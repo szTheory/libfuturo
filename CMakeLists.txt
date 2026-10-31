@@ -15,6 +15,7 @@ file(WRITE "${_required_targets}" "libfuturo\n")
 
 function(add_required_consumer_test test_name target_name)
   add_test(NAME "${test_name}" COMMAND "$<TARGET_FILE:${target_name}>")
+  set_tests_properties("${test_name}" PROPERTIES TIMEOUT 30)
   file(APPEND "${_required_tests}" "${test_name}\n")
   file(APPEND "${_required_targets}" "${target_name}\n")
 endfunction()
@@ -82,6 +83,20 @@ set_tests_properties(nesturbator_probe PROPERTIES
     "nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass"
   TIMEOUT 15
 )
+
+file(STRINGS "${_required_tests}" _registered_required_tests)
+foreach(test_name IN LISTS _registered_required_tests)
+  get_property(_test_timeout_is_set TEST "${test_name}" PROPERTY TIMEOUT SET)
+  if(NOT _test_timeout_is_set)
+    message(FATAL_ERROR
+      "Required CTest '${test_name}' must have an explicit execution timeout")
+  endif()
+  get_property(_test_timeout TEST "${test_name}" PROPERTY TIMEOUT)
+  if(NOT _test_timeout MATCHES "^[1-9][0-9]*$")
+    message(FATAL_ERROR
+      "Required CTest '${test_name}' has invalid execution timeout '${_test_timeout}'")
+  endif()
+endforeach()
 
 set(_owned_c_targets
   libfuturo synthetic_host synthetic_session synthetic_boundaries nesturbator_probe
