@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Executable Synthetic Session
 status: executing
-stopped_at: Completed 01-04-PLAN.md
-last_updated: "2026-10-31T23:19:41.295Z"
+stopped_at: Plan 01-05 Task 1 blocking-human package/license checkpoint
+last_updated: "2026-10-31T23:58:04Z"
 last_activity: 2026-10-31
-last_activity_desc: Completed Phase 01 Plan 04; Plan 05 still needs account facts and a separate authorization decision
-state_head: 6b8c3f2ad8a0cb04fec1fcf6f449ebac64bc3f4a
+last_activity_desc: Prepared and verified the 20-file source-only publication candidate; awaiting the maintainer decision.
+state_head: 08523d33b1365efcf4b9d7b9881f556565a204a9
 progress:
   total_phases: 4
   completed_phases: 0
@@ -29,28 +29,28 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 
 Phase: 01 (Executable Synthetic Session) — EXECUTING
 Plan: 5 of 5
-Status: Ready to execute
-Last activity: 2026-10-31 — Completed Plan 01-04; Plan 01-05 still needs account facts and a separate authorization decision
+Status: Halted at Plan 01-05 Task 1 maintainer decision
+Last activity: 2026-10-31 — Prepared and verified the 20-file source-only candidate; awaiting the maintainer decision
 
 Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 2
-- Average duration: 7.5 minutes
-- Total execution time: 15 minutes
+- Total plans completed: 4
+- Average duration: 9 minutes
+- Total execution time: 36 minutes
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 1. Executable Synthetic Session | 2 | 15 min | 7.5 min |
+| 1. Executable Synthetic Session | 4 | 36 min | 9 min |
 | 2–4 | Not started | - | - |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (8 min), 01-02 (7 min)
-- Trend: Two observations; too little data for a reliable trend
+- Last 5 plans: 01-01 (8 min), 01-02 (7 min), 01-03 (11 min), 01-04 (10 min)
+- Trend: Four observations; too little data for a reliable trend
 
 **Per-Plan Metrics:**
 
@@ -91,7 +91,7 @@ None yet.
 
 - **Remaining real-core evidence:** Public nesturbator commit `2338608ab184f040620a30d17756f5e06a42d4e3` built as a static library and passed the create/destroy probe on macOS 26.6.2 arm64. Cartridge/frame behavior, the generated save fixture, host-write preservation, and relocated installation remain untested; the full real-core gate is pending. See [roadmap evidence limits](ROADMAP.md#coverage-and-evidence-limits).
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing nesturbator/muhtari stops remain intact; public consumer builds must not invoke them indirectly.
-- Plan 01-05 GitHub publication and hosted activation remain stopped pending actual repository owner and visibility, account plan and included usage, overage/payment/budget state, measured run minutes, expected volume, and an accepted spend cap; the metadata lookup returned inconclusive HTTP 404 and no billing/usage tool was available.
+- Plan 01-05 Task 1 is stopped at the maintainer decision. The full history includes local workstation paths and internal planning/account evidence; the prepared source-only candidate excludes those records and imports no history. A proposed Apache-2.0 license is confined to that local review candidate until approved. The internal setup record is corrected. No repository has been created, and no public upload or hosted run is approved.
 
 ## Deferred Items
 
@@ -103,7 +103,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-10-31T23:19:41.282Z
-Stopped at: Completed 01-04-PLAN.md
+Last session: 2026-10-31T23:58:04Z
+Stopped at: Plan 01-05 Task 1 blocking-human package/license checkpoint
 Resume file: None
-Next useful action: Resolve the pending account and billing facts, then review Plan 01-05's blocking publication and hosted-activation decision.
+Next useful action: Maintainer: approve or decline publication of the exact local source-only candidate and its proposed Apache-2.0 license, plus one bounded manual public macOS arm64 run. If approved, the agent rechecks destination/account prerequisites before creating or activating anything.
