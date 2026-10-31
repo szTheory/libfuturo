@@ -1,0 +1,64 @@
+cmake_minimum_required(VERSION 3.25)
+project(libfuturo VERSION 0.1.0 LANGUAGES C)
+
+set(CMAKE_C_STANDARD 17)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+include(CTest)
+
+set(_required_tests "${CMAKE_BINARY_DIR}/required-tests.txt")
+set(_required_targets "${CMAKE_BINARY_DIR}/required-targets.txt")
+file(WRITE "${_required_tests}" "")
+file(WRITE "${_required_targets}" "libfuturo\nsynthetic_host\n")
+
+function(add_required_consumer_test test_name target_name)
+  add_test(NAME "${test_name}" COMMAND "$<TARGET_FILE:${target_name}>")
+  file(APPEND "${_required_tests}" "${test_name}\n")
+  file(APPEND "${_required_targets}" "${target_name}\n")
+endfunction()
+
+find_package(Git QUIET)
+set(LIBFUTURO_BUILD_ID "unversioned")
+if(GIT_FOUND)
+  execute_process(
+    COMMAND "${GIT_EXECUTABLE}" rev-parse --short=12 HEAD
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    RESULT_VARIABLE _git_result
+    OUTPUT_VARIABLE _git_revision
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+  )
+  if(_git_result EQUAL 0 AND NOT _git_revision STREQUAL "")
+    set(LIBFUTURO_BUILD_ID "${_git_revision}")
+    execute_process(
+      COMMAND "${GIT_EXECUTABLE}" status --porcelain
+      WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+      RESULT_VARIABLE _git_status_result
+      OUTPUT_VARIABLE _git_status
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      ERROR_QUIET
+    )
+    if(_git_status_result EQUAL 0 AND NOT _git_status STREQUAL "")
+      string(APPEND LIBFUTURO_BUILD_ID "-dirty")
+    endif()
+  endif()
+endif()
+
+add_library(libfuturo STATIC src/synthetic.c)
+target_include_directories(libfuturo PUBLIC
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+)
+target_compile_definitions(libfuturo PRIVATE "LF_BUILD_ID=\"${LIBFUTURO_BUILD_ID}\"")
+
+add_executable(synthetic_host examples/synthetic/main.c)
+target_link_libraries(synthetic_host PRIVATE libfuturo)
+add_required_consumer_test(synthetic_tracer synthetic_host)
+
+set(_owned_c_targets libfuturo synthetic_host)
+foreach(target_name IN LISTS _owned_c_targets)
+  target_compile_options("${target_name}" PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+    -fsanitize=address,undefined -fno-omit-frame-pointer
+  )
+endforeach()
+target_link_options(synthetic_host PRIVATE -fsanitize=address,undefined)
