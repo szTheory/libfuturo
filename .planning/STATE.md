@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Executable Synthetic Session
 status: executing
-stopped_at: Completed 01-01-PLAN.md
-last_updated: "2026-10-31T22:45:24.927Z"
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-10-31T22:56:36.266Z"
 last_activity: 2026-10-31
-last_activity_desc: Phase 01 execution started
-state_head: 2a4a5fc9db0f3bd6cc618ddef2e87a6806dbd981
+last_activity_desc: Completed Phase 01 Plan 02; Plan 03 is ready
+state_head: 986bf9cfbb69c1e3b64ceacea098388e34c7ef33
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 5
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -28,34 +28,36 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 01 (Executable Synthetic Session) — EXECUTING
-Plan: 2 of 5
+Plan: 3 of 5
 Status: Ready to execute
-Last activity: 2026-10-31 — Phase 01 execution started
+Last activity: 2026-10-31 — Completed Plan 01-02; Plan 01-03 is ready
 
 Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
-- Average duration: Not available — no execution
-- Total execution time: 0 hours
+- Total plans completed: 2
+- Average duration: 7.5 minutes
+- Total execution time: 15 minutes
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 1–4 | Not planned | No execution | Not available |
+| 1. Executable Synthetic Session | 2 | 15 min | 7.5 min |
+| 2–4 | Not started | - | - |
 
 **Recent Trend:**
-- Last 5 plans: None
-- Trend: Not available — no completed plans
+- Last 5 plans: 01-01 (8 min), 01-02 (7 min)
+- Trend: Two observations; too little data for a reliable trend
 
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 01 P01 | 8 min | 2 tasks | 9 files |
+| Phase 01 P02 | 7 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -69,6 +71,9 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - Specification and automated checks co-evolve from Phase 1. Phase 4 owns complete installed-consumer/conformance/automation acceptance; this does not defer early testing.
 - [Phase 01]: Keep the C API experimental, opaque-owned, synchronous, and serialized per instance.
 - [Phase 01]: Define synthetic-v1 with integer steps, Gray8 video, native signed-16 mono audio, and in-memory media.
+- [Phase 01]: Use the exact public nesturbator commit 2338608ab184f040620a30d17756f5e06a42d4e3 through the embedded static target.
+- [Phase 01]: Keep the Phase 1 real-core probe to create/destroy; frame, A/V, and durable-save acceptance remain later work.
+- [Phase 01]: Track source API, binary ABI, behavior, persistent-media, and snapshot compatibility as separate claims.
 
 ### Pending Todos
 
@@ -76,7 +81,7 @@ None yet.
 
 ### Blockers/Concerns
 
-- **Unverified feasibility:** Public nesturbator pin/package, actual adapter mapping, generated save fixture, host-write preservation and relocated installation remain untested. Source review supports a bounded first experiment, not completion/support claims. See [roadmap evidence limits](ROADMAP.md#coverage-and-evidence-limits).
+- **Remaining real-core evidence:** Public nesturbator commit `2338608ab184f040620a30d17756f5e06a42d4e3` built as a static library and passed the create/destroy probe on macOS 26.6.2 arm64. Cartridge/frame behavior, the generated save fixture, host-write preservation, and relocated installation remain untested; the full real-core gate is pending. See [roadmap evidence limits](ROADMAP.md#coverage-and-evidence-limits).
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing nesturbator/muhtari stops remain intact; public consumer builds must not invoke them indirectly.
 
 ## Deferred Items
@@ -89,7 +94,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-10-31T22:44:35.663Z
-Stopped at: Completed 01-01-PLAN.md
+Last session: 2026-10-31T22:56:36.253Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None
 Next useful action: Run $gsd-execute-phase 1; Plan 05 pauses for maintainer approval before public upload or hosted CI dispatch.

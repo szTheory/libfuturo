@@ -11,7 +11,7 @@ These requirements define the initial experimental native headless milestone. â€
 ### Contract and SDK
 
 - [ ] **SPEC-01**: Core and host authors can implement the baseline from normative rules defining valid lifecycle states, ownership/lifetimes, time/input semantics, limits, errors and the owning layer's postconditions.
-- [ ] **SPEC-02**: An adopter can identify which contract surfaces are experimental and distinguish source API, binary ABI, core behavior, persistent-media and snapshot compatibility claims.
+- [x] **SPEC-02**: An adopter can identify which contract surfaces are experimental and distinguish source API, binary ABI, core behavior, persistent-media and snapshot compatibility claims.
 - [ ] **SDK-01**: A host author can compile a C consumer against the public SDK without implementation-private headers, language-specific objects or UI/device-library types crossing its interface.
 
 ### Core Execution and I/O
@@ -97,7 +97,7 @@ Requirements and phase mappings are confirmed. Each approved v1 requirement has 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | SPEC-01 | Phase 4 | Pending |
-| SPEC-02 | Phase 1 | Pending |
+| SPEC-02 | Phase 1 | Complete |
 | SDK-01 | Phase 1 | Pending |
 | CORE-01 | Phase 1 | Complete |
 | CORE-02 | Phase 1 | Pending |

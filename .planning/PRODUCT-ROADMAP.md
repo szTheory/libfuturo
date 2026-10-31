@@ -1,6 +1,6 @@
 # libfuturo product direction
 
-Updated 2026-10-31 at initialization completion. [PROJECT.md](PROJECT.md) owns accepted product direction, [REQUIREMENTS.md](REQUIREMENTS.md) contains the approved v1 requirements and [ROADMAP.md](ROADMAP.md) owns the approved four-phase vertical-slice commitments. Implementation has not started. This rolling view is not a second task tracker or a support claim.
+Updated 2026-10-31 after the Plan 01-02 public-pin probe. [PROJECT.md](PROJECT.md) owns accepted product direction, [REQUIREMENTS.md](REQUIREMENTS.md) contains the approved v1 requirements and [ROADMAP.md](ROADMAP.md) owns the approved four-phase vertical-slice commitments. Phase 1 implementation is underway. This rolling view is not a second task tracker or a support claim.
 
 ## Immediate — approved initial milestone
 
@@ -8,11 +8,11 @@ Updated 2026-10-31 at initialization completion. [PROJECT.md](PROJECT.md) owns a
 
 **Sequence:** develop the contract/SDK/host/conformance against a small synthetic core; start a thin nesturbator adapter early; retain the actual real-core consumer proof as the completion gate. Use selected trusted core libraries linked into the host process. Synthetic-only success cannot close the milestone.
 
-**Prerequisites:** a reproducible public core/package pin, lawful generated save-capable fixture, explicit ownership/time/error rules and a tested installed-consumer route.
+**Prerequisites:** a lawful generated save-capable fixture, explicit ownership/time/error rules, a real-core session and a tested installed-consumer route. The exact public nesturbator pin `2338608ab184f040620a30d17756f5e06a42d4e3` has now built as a static library and passed create/destroy on macOS 26.6.2 arm64; this does not prove its adapter session, saves or installed-consumer behavior.
 
-**Decisive unknowns:** exact package availability, adapter mappings, save identity/import/write behavior and the cost of the selected verification path. Source reviews are promising but no implementation or runtime qualification exists here.
+**Decisive unknowns:** real adapter mappings and frame behavior, generated save identity/import/write behavior, installed-consumer portability, and the cost of the selected verification path. The source pin and lifecycle prerequisite are resolved for the named local profile only; broader runtime qualification remains open.
 
-**Promotion/defer trigger:** approved REQUIREMENTS.md and ROADMAP.md define scope and phase commitments. Phase 1 discussion is the next entry point. A material core blocker may promote muhtari or the researched SameBoy fallback through an explicit revision preserving the real-core/progress outcome. Preserve existing upstream stops.
+**Promotion/defer trigger:** approved REQUIREMENTS.md and ROADMAP.md define scope and phase commitments. Phase 1 continues with boundary/failure coverage and CI planning; the next decisive real-core evidence remains the Phase 2 session. A material core blocker may promote muhtari or the researched SameBoy fallback through an explicit revision preserving the real-core/progress outcome. Preserve existing upstream stops.
 
 ## Near — proposed comparisons and actual play
 
