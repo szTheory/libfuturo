@@ -2,6 +2,8 @@
 
 Status: maintainer working preferences for this project, with implementation details to align to the installed GSD version during initialization. These notes do not install, patch or configure GSD.
 
+The maintainer's recurring discussion/research, verification and CI/CD preferences are now implemented as project guidance in [.planning/WORKFLOW.md](../../.planning/WORKFLOW.md), linked from AGENTS.md and injected into relevant GSD roles through the project-local workflow skill. Use that current policy; this bootstrap document remains its upstream rationale.
+
 ## Initialize from context, then keep project-owned truth
 
 Run `$gsd-new-project @START-HERE.md` in this workspace. Read the bootstrap pack first and use it as the opening project description. Follow the actual skill's required questions, configuration and approvals. If its structured question tool is unavailable, use its documented text fallback; elapsed time is not an answer. Do not silently fill material scope or authority choices.

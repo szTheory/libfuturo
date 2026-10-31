@@ -60,7 +60,38 @@
   },
   "project_code": null,
   "phase_naming": "sequential",
-  "agent_skills": {},
+  "agent_skills": {
+    "gsd-project-researcher": [
+      ".planning/skills/libfuturo-workflow"
+    ],
+    "gsd-phase-researcher": [
+      ".planning/skills/libfuturo-workflow"
+    ],
+    "gsd-roadmapper": [
+      ".planning/skills/libfuturo-workflow"
+    ],
+    "gsd-planner": [
+      ".planning/skills/libfuturo-workflow"
+    ],
+    "gsd-plan-checker": [
+      ".planning/skills/libfuturo-workflow"
+    ],
+    "gsd-executor": [
+      ".planning/skills/libfuturo-workflow"
+    ],
+    "gsd-verifier": [
+      ".planning/skills/libfuturo-workflow"
+    ],
+    "gsd-nyquist-auditor": [
+      ".planning/skills/libfuturo-workflow"
+    ],
+    "gsd-code-reviewer": [
+      ".planning/skills/libfuturo-workflow"
+    ],
+    "gsd-integration-checker": [
+      ".planning/skills/libfuturo-workflow"
+    ]
+  },
   "claude_md_path": "./.claude/CLAUDE.md",
   "plan_review": {
     "source_grounding": true,
