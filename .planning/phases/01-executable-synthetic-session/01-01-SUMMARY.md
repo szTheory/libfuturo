@@ -111,7 +111,7 @@ coverage:
         status: pass
     human_judgment: false
   - id: D8
-    description: Successful create/use/destroy clears the owner, and copied host buffers survive later calls and destruction; allocator-failure cleanup is implemented but its controlled test is assigned to Plan 03.
+    description: Successful create/use/destroy clears the owning handle, and copied host buffers survive subsequent calls and instance destruction.
     requirement: CORE-02
     verification:
       - kind: integration
