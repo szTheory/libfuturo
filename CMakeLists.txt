@@ -9,7 +9,7 @@ include(CTest)
 set(_required_tests "${CMAKE_BINARY_DIR}/required-tests.txt")
 set(_required_targets "${CMAKE_BINARY_DIR}/required-targets.txt")
 file(WRITE "${_required_tests}" "")
-file(WRITE "${_required_targets}" "libfuturo\nsynthetic_host\n")
+file(WRITE "${_required_targets}" "libfuturo\n")
 
 function(add_required_consumer_test test_name target_name)
   add_test(NAME "${test_name}" COMMAND "$<TARGET_FILE:${target_name}>")
@@ -54,7 +54,11 @@ add_executable(synthetic_host examples/synthetic/main.c)
 target_link_libraries(synthetic_host PRIVATE libfuturo)
 add_required_consumer_test(synthetic_tracer synthetic_host)
 
-set(_owned_c_targets libfuturo synthetic_host)
+add_executable(synthetic_session tests/synthetic_session.c)
+target_link_libraries(synthetic_session PRIVATE libfuturo)
+add_required_consumer_test(synthetic_session synthetic_session)
+
+set(_owned_c_targets libfuturo synthetic_host synthetic_session)
 foreach(target_name IN LISTS _owned_c_targets)
   target_compile_options("${target_name}" PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
@@ -62,3 +66,4 @@ foreach(target_name IN LISTS _owned_c_targets)
   )
 endforeach()
 target_link_options(synthetic_host PRIVATE -fsanitize=address,undefined)
+target_link_options(synthetic_session PRIVATE -fsanitize=address,undefined)

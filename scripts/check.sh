@@ -17,16 +17,19 @@ if ! command -v xcrun >/dev/null 2>&1; then
 fi
 CLANG_PATH="$(xcrun --find clang)"
 SDK_PATH="$(xcrun --show-sdk-path)"
+SDK_VERSION="$(xcrun --show-sdk-version)"
+MACOS_PRODUCT="$(sw_vers -productName)"
+MACOS_VERSION="$(sw_vers -productVersion)"
 if [[ -z "$CLANG_PATH" || -z "$SDK_PATH" || ! -d "$SDK_PATH" ]]; then
   printf '%s\n' 'error: selected Clang or macOS SDK is unavailable' >&2
   exit 2
 fi
 
-printf 'Profile: %s/%s\n' "$OS_NAME" "$ARCH_NAME"
-printf 'Clang: %s\n' "$("$CLANG_PATH" --version | head -n 1)"
-printf 'CMake: %s\n' "$(cmake --version | head -n 1)"
-printf 'CTest: %s\n' "$(ctest --version | head -n 1)"
-printf 'SDK: %s\n' "$SDK_PATH"
+printf 'Profile: %s %s (%s/%s)\n' "$MACOS_PRODUCT" "$MACOS_VERSION" "$OS_NAME" "$ARCH_NAME"
+printf 'Clang: %s (%s)\n' "$CLANG_PATH" "$("$CLANG_PATH" --version | head -n 1)"
+printf 'CMake: %s (%s)\n' "$(command -v cmake)" "$(cmake --version | head -n 1)"
+printf 'CTest: %s (%s)\n' "$(command -v ctest)" "$(ctest --version | head -n 1)"
+printf 'SDK: macOS %s at %s\n' "$SDK_VERSION" "$SDK_PATH"
 
 BUILD_DIR="$ROOT_DIR/build/check"
 cmake -S "$ROOT_DIR" -B "$BUILD_DIR" \
@@ -71,14 +74,21 @@ done
 
 CTEST_LOG="$BUILD_DIR/ctest-output.log"
 CTEST_JUNIT="$BUILD_DIR/ctest-results.junit.xml"
-if ctest --test-dir "$BUILD_DIR" --output-on-failure --no-tests=error \
+if ASAN_OPTIONS="${ASAN_OPTIONS:+${ASAN_OPTIONS}:}halt_on_error=1" \
+    UBSAN_OPTIONS="${UBSAN_OPTIONS:+${UBSAN_OPTIONS}:}halt_on_error=1:print_stacktrace=1" \
+    ctest --test-dir "$BUILD_DIR" --output-on-failure --no-tests=error \
     --output-junit "$CTEST_JUNIT" 2>&1 | tee "$CTEST_LOG"; then
   :
 else
   exit "$?"
 fi
 
-if grep -Eiq 'AddressSanitizer|UndefinedBehaviorSanitizer|runtime error:' "$CTEST_LOG"; then
+if [[ ! -s "$CTEST_JUNIT" ]]; then
+  printf '%s\n' 'error: CTest did not produce its named-test report' >&2
+  exit 4
+fi
+if grep -Eiq 'AddressSanitizer|UndefinedBehaviorSanitizer|runtime error:' \
+    "$CTEST_LOG" "$CTEST_JUNIT"; then
   printf '%s\n' 'error: sanitizer diagnostics were reported' >&2
   exit 4
 fi
