@@ -33,12 +33,62 @@ printf 'SDK: macOS %s at %s\n' "$SDK_VERSION" "$SDK_PATH"
 printf 'GitHub runner image: ImageOS=%s ImageVersion=%s\n' \
   "${ImageOS:-not-provided}" "${ImageVersion:-not-provided}"
 
-cmake "-DWORKFLOW_FILE=$ROOT_DIR/.github/workflows/native.yml" \
-  -P "$ROOT_DIR/cmake/CheckWorkflow.cmake"
-
 BUILD_DIR="$ROOT_DIR/build/check"
 NETWORK_CONFIGURE_TIMEOUT_SECONDS=300
 BUILD_TIMEOUT_SECONDS=180
+
+WORKFLOW_CONTROL_FILES=()
+cleanup_workflow_controls() {
+  local control_file
+  if (( ${#WORKFLOW_CONTROL_FILES[@]} == 0 )); then
+    return
+  fi
+  for control_file in "${WORKFLOW_CONTROL_FILES[@]}"; do
+    rm -f "$control_file"
+  done
+}
+trap cleanup_workflow_controls EXIT
+
+assert_workflow_rejects_event() {
+  local trigger_key="$1"
+  local label="$2"
+  local control_file
+  local checker_output
+
+  control_file="$(mktemp "${TMPDIR:-/tmp}/libfuturo-workflow.XXXXXX")"
+  WORKFLOW_CONTROL_FILES+=("$control_file")
+  if ! awk -v trigger_key="$trigger_key" '
+      { print }
+      $0 == "  workflow_dispatch:" {
+        print "  " trigger_key ":"
+        inserted += 1
+      }
+      END { if (inserted != 1) exit 1 }
+    ' "$ROOT_DIR/.github/workflows/native.yml" > "$control_file"; then
+    printf 'error: could not create the %s workflow negative control\n' "$label" >&2
+    return 1
+  fi
+
+  if checker_output="$(cmake "-DWORKFLOW_FILE=$control_file" \
+      -P "$ROOT_DIR/cmake/CheckWorkflow.cmake" 2>&1)"; then
+    printf 'error: workflow checker accepted %s extra event key\n' "$label" >&2
+    return 1
+  fi
+  if ! grep -Fq 'workflow contract: unexpected trigger' <<< "$checker_output"; then
+    printf 'error: %s negative control failed for an unexpected reason:\n%s\n' \
+      "$label" "$checker_output" >&2
+    return 1
+  fi
+  printf 'Workflow checker rejected %s extra event key\n' "$label"
+}
+
+cmake "-DWORKFLOW_FILE=$ROOT_DIR/.github/workflows/native.yml" \
+  -P "$ROOT_DIR/cmake/CheckWorkflow.cmake"
+assert_workflow_rejects_event "push" "unquoted"
+assert_workflow_rejects_event '"push"' "double-quoted"
+assert_workflow_rejects_event "'pull_request'" "single-quoted"
+cleanup_workflow_controls
+trap - EXIT
 
 terminate_process_tree() {
   local target_pid="$1"

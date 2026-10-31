@@ -45,11 +45,20 @@ foreach(_line IN LISTS _workflow_lines)
     set(_inside_on FALSE)
   endif()
 
-  if(_inside_on AND _line MATCHES "^  ([A-Za-z0-9_-]+):[ \t]*$")
+  set(_trigger_key "")
+  if(_inside_on AND _line MATCHES "^  ([A-Za-z0-9_-]+):")
+    set(_trigger_key "${CMAKE_MATCH_1}")
+  elseif(_inside_on AND _line MATCHES "^  \"([A-Za-z0-9_-]+)\":")
+    set(_trigger_key "${CMAKE_MATCH_1}")
+  elseif(_inside_on AND _line MATCHES "^  '([A-Za-z0-9_-]+)':")
+    set(_trigger_key "${CMAKE_MATCH_1}")
+  endif()
+
+  if(NOT _trigger_key STREQUAL "")
     math(EXPR _trigger_count "${_trigger_count} + 1")
-    if(NOT CMAKE_MATCH_1 STREQUAL "workflow_dispatch")
+    if(NOT _trigger_key STREQUAL "workflow_dispatch")
       message(FATAL_ERROR
-        "workflow contract: unexpected trigger '${CMAKE_MATCH_1}'; only workflow_dispatch is allowed")
+        "workflow contract: unexpected trigger '${_trigger_key}'; only workflow_dispatch is allowed")
     endif()
   endif()
 
