@@ -17,12 +17,12 @@ These requirements define the initial experimental native headless milestone. â€
 ### Core Execution and I/O
 
 - [x] **CORE-01**: A host can query core/build identity, supported baseline capabilities and applicable numeric limits, with unsupported capabilities reported explicitly.
-- [ ] **CORE-02**: A host can create, use and destroy an owned instance under documented serialized-call rules, including cleanup after partial initialization failure.
+- [x] **CORE-02**: A host can create, use and destroy an owned instance under documented serialized-call rules, including cleanup after partial initialization failure.
 - [ ] **CORE-03**: A host can load bounded content and effective machine configuration, with refused load/validation/allocation failure preserving the prior usable session as specified.
-- [ ] **CORE-04**: A host can supply logical controller input and determine its declared sampling/ordering semantics for the selected profile.
-- [ ] **CORE-05**: A host can request bounded guest work and receive the declared time unit, actual progress, stop reason and any permitted atomic-quantum overshoot.
-- [ ] **CORE-06**: A host can consume software video with sufficient format, dimensions, stride/extent and ownership/lifetime information to interpret the produced output correctly.
-- [ ] **CORE-07**: A host can consume bounded audio output with explicit encoding, rate, channels/layout, produced count and ownership/lifetime.
+- [x] **CORE-04**: A host can supply logical controller input and determine its declared sampling/ordering semantics for the selected profile.
+- [x] **CORE-05**: A host can request bounded guest work and receive the declared time unit, actual progress, stop reason and any permitted atomic-quantum overshoot.
+- [x] **CORE-06**: A host can consume software video with sufficient format, dimensions, stride/extent and ownership/lifetime information to interpret the produced output correctly.
+- [x] **CORE-07**: A host can consume bounded audio output with explicit encoding, rate, channels/layout, produced count and ownership/lifetime.
 - [ ] **CORE-08**: A host can distinguish invalid, unsupported, over-limit and resource-exhaustion results and determine their documented state effects without treating partial guest progress as full success.
 
 ### Persistent Game Saves
@@ -34,7 +34,7 @@ These requirements define the initial experimental native headless milestone. â€
 
 ### Synthetic Core and Conformance
 
-- [ ] **CONF-01**: An integrator can run a small synthetic core through the same public host boundary to obtain prescribed input, execution, A/V and persistent-media results.
+- [x] **CONF-01**: An integrator can run a small synthetic core through the same public host boundary to obtain prescribed input, execution, A/V and persistent-media results.
 - [ ] **CONF-02**: An integrator can exercise deterministic invalid/unsupported requests, buffer boundaries, bounded-output pressure and controlled resource failures without relying on a real game to trigger them.
 - [ ] **CONF-03**: A maintainer can demonstrate that conformance checks detect deliberate implementation violations and report the relevant obligation and failure instead of passing vacuously.
 
@@ -100,18 +100,18 @@ Requirements and phase mappings are confirmed. Each approved v1 requirement has 
 | SPEC-02 | Phase 1 | Complete |
 | SDK-01 | Phase 1 | Pending |
 | CORE-01 | Phase 1 | Complete |
-| CORE-02 | Phase 1 | Pending |
+| CORE-02 | Phase 1 | Complete |
 | CORE-03 | Phase 2 | Pending |
-| CORE-04 | Phase 1 | Pending |
-| CORE-05 | Phase 1 | Pending |
-| CORE-06 | Phase 1 | Pending |
-| CORE-07 | Phase 1 | Pending |
+| CORE-04 | Phase 1 | Complete |
+| CORE-05 | Phase 1 | Complete |
+| CORE-06 | Phase 1 | Complete |
+| CORE-07 | Phase 1 | Complete |
 | CORE-08 | Phase 2 | Pending |
 | SAVE-01 | Phase 3 | Pending |
 | SAVE-02 | Phase 3 | Pending |
 | SAVE-03 | Phase 3 | Pending |
 | SAVE-04 | Phase 3 | Pending |
-| CONF-01 | Phase 1 | Pending |
+| CONF-01 | Phase 1 | Complete |
 | CONF-02 | Phase 2 | Pending |
 | CONF-03 | Phase 4 | Pending |
 | REAL-01 | Phase 2 | Pending |

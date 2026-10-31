@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Executable Synthetic Session
 status: executing
-stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-10-31T22:56:36.266Z"
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-10-31T23:08:39.329Z"
 last_activity: 2026-10-31
 last_activity_desc: Completed Phase 01 Plan 02; Plan 03 is ready
-state_head: 986bf9cfbb69c1e3b64ceacea098388e34c7ef33
+state_head: fc0b130362aafea2c96a747948fe3f4096d74c5c
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 5
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 01 (Executable Synthetic Session) — EXECUTING
-Plan: 3 of 5
+Plan: 4 of 5
 Status: Ready to execute
 Last activity: 2026-10-31 — Completed Plan 01-02; Plan 01-03 is ready
 
@@ -58,6 +58,7 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 01 P01 | 8 min | 2 tasks | 9 files |
 | Phase 01 P02 | 7 min | 2 tasks | 5 files |
+| Phase 01 P03 | 11 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -74,6 +75,8 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 01]: Use the exact public nesturbator commit 2338608ab184f040620a30d17756f5e06a42d4e3 through the embedded static target.
 - [Phase 01]: Keep the Phase 1 real-core probe to create/destroy; frame, A/V, and durable-save acceptance remain later work.
 - [Phase 01]: Track source API, binary ABI, behavior, persistent-media, and snapshot compatibility as separate claims.
+- [Phase 01]: Keep src/synthetic.c unchanged because public lifecycle and boundary cases passed against the existing implementation.
+- [Phase 01]: Calibrate the independent session oracle with the same literal comparison, requiring a successful normal run and exact wrong-video mismatch.
 
 ### Pending Todos
 
@@ -94,7 +97,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-10-31T22:56:36.253Z
-Stopped at: Completed 01-02-PLAN.md
+Last session: 2026-10-31T23:08:39.315Z
+Stopped at: Completed 01-03-PLAN.md
 Resume file: None
 Next useful action: Run $gsd-execute-phase 1; Plan 05 pauses for maintainer approval before public upload or hosted CI dispatch.

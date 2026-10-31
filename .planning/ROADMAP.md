@@ -49,7 +49,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 4. Bounded execution reports the declared guest-time unit, actual progress, stop reason and permitted atomic-quantum overshoot; the consumer does not mistake a guest-work bound for a wall-time guarantee.
 5. The runnable synthetic example produces independently prescribed input/execution/A/V/persistent-media results, and the initial canonical local/CI checks exercise successful sessions plus representative invalid requests and buffer boundaries rather than only compilation.
 
-**Plans:** 5 planned; 2/5 complete
+**Plans:** 3/5 plans executedned; 2/5 complete
 **Wave 1**
 - [x] 01-01-PLAN.md
 
@@ -57,7 +57,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 - [x] 01-02-PLAN.md
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 01-03-PLAN.md
+- [x] 01-03-PLAN.md
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 01-04-PLAN.md
@@ -124,7 +124,7 @@ Execution order, after the relevant phase planning: Phase 1 → Phase 2 → Phas
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Executable Synthetic Session | 2/5 | In Progress | - |
+| 1. Executable Synthetic Session | 3/5 | In Progress | - |
 | 2. Real-Core Session and Defined Failures | 0/TBD | Not started | - |
 | 3. Game Progress Across Process Restart | 0/TBD | Not started | - |
 | 4. Reproducible Installed Consumer | 0/TBD | Not started | - |
