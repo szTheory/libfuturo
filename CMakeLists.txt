@@ -59,6 +59,14 @@ add_required_consumer_test(synthetic_tracer synthetic_host)
 add_executable(synthetic_session tests/synthetic_session.c)
 target_link_libraries(synthetic_session PRIVATE libfuturo)
 add_required_consumer_test(synthetic_session synthetic_session)
+add_test(
+  NAME oracle_negative_control
+  COMMAND "${CMAKE_COMMAND}"
+    "-DSYNTHETIC_SESSION_EXE=$<TARGET_FILE:synthetic_session>"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectOracleFailure.cmake"
+)
+file(APPEND "${_required_tests}" "oracle_negative_control\n")
+set_tests_properties(oracle_negative_control PROPERTIES TIMEOUT 15)
 
 add_executable(synthetic_boundaries tests/synthetic_boundaries.c)
 target_link_libraries(synthetic_boundaries PRIVATE libfuturo)
