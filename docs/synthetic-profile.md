@@ -41,6 +41,8 @@ Positive-work calls produce the final-step image as row-major `LF_VIDEO_GRAY8`, 
 
 Audio uses native-endian signed `int16_t` samples, mono interleaved, with rate numerator/denominator `8000/1`. Each executed step appends `[a * 16, -a * 16]`. Capacity and produced counts are measured in samples. The maximum call produces eight samples. The caller owns both output buffers and their contents after return, later calls, and instance destruction; the library retains no output pointer.
 
+All guest progress, accumulator values, sample values, extents, and sample counts use bounded integer arithmetic. The profile performs no floating-point conversion or rounding. This describes the synthetic profile only; it does not promise a host-time rate or asynchronous cancellation.
+
 Every successful positive advance reports the requested and actual steps, sampled buttons, cumulative position, budget-reached stop reason, zero overshoot, and complete audio/video metadata. Successful zero-work calls report zero actual work, false validity flags, and zero output counts/extents while retaining the profile's format metadata. A valid result record on rejection is initialized deterministically with zero actual work, overshoot, output validity/counts/extents, unchanged cumulative state, and `LF_STOP_REJECTED`.
 
 ## In-memory media
@@ -71,6 +73,8 @@ This is an in-memory guest result. The profile does not import media, access fil
 | `LF_OK` | Queries and copies do not advance guest state; input replacement does not advance it; only positive-work advance changes guest state. |
 
 Each extensible record begins with `struct_size`. This revision accepts exactly `sizeof(record)` and does not inspect other fields until that size is validated. Required pointers must refer to valid, aligned, readable/writable memory as appropriate. The caller must keep output buffers disjoint from records and instance storage. A C API around trusted native code is not a sandbox: a faulty in-process core can still crash or corrupt its host.
+
+The canonical boundary test exercises work counts `0`, `1`, `4`, and `5`; the eight-step lifetime limit and rejected ninth step; input masks `0`, `3`, and `4`; and short, exact, and one-over capacities. For a packed two-row image, stride `1` is invalid and capacities `0` or `3` are short while `4` and `5` are sufficient. At stride `3`, the touched extent is five bytes and row padding remains host-owned. A `SIZE_MAX` stride is rejected when checked extent arithmetic overflows, before output access. A one-step audio call needs two samples: capacities `0` and `1` reject, while `2` and `3` succeed. Media-copy capacities `3`, `4`, and `5` cover short, exact, and one-over cases. Rejected advances preserve guest position, media generation, pending input, and output buffers; a following valid call is compared with a clean reference instance. These checks are representative public-boundary evidence for this profile, not an exhaustive claim about arbitrary native pointers or other profiles.
 
 ## Compatibility and fixture provenance
 

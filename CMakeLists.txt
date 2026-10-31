@@ -60,6 +60,10 @@ add_executable(synthetic_session tests/synthetic_session.c)
 target_link_libraries(synthetic_session PRIVATE libfuturo)
 add_required_consumer_test(synthetic_session synthetic_session)
 
+add_executable(synthetic_boundaries tests/synthetic_boundaries.c)
+target_link_libraries(synthetic_boundaries PRIVATE libfuturo)
+add_required_consumer_test(synthetic_boundaries synthetic_boundaries)
+
 add_executable(nesturbator_probe tests/nesturbator_probe.c)
 target_link_libraries(nesturbator_probe PRIVATE nesturbator::nesturbator)
 target_compile_definitions(nesturbator_probe PRIVATE
@@ -71,7 +75,9 @@ set_tests_properties(nesturbator_probe PROPERTIES
   TIMEOUT 15
 )
 
-set(_owned_c_targets libfuturo synthetic_host synthetic_session nesturbator_probe)
+set(_owned_c_targets
+  libfuturo synthetic_host synthetic_session synthetic_boundaries nesturbator_probe
+)
 foreach(target_name IN LISTS _owned_c_targets)
   target_compile_options("${target_name}" PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
@@ -80,4 +86,5 @@ foreach(target_name IN LISTS _owned_c_targets)
 endforeach()
 target_link_options(synthetic_host PRIVATE -fsanitize=address,undefined)
 target_link_options(synthetic_session PRIVATE -fsanitize=address,undefined)
+target_link_options(synthetic_boundaries PRIVATE -fsanitize=address,undefined)
 target_link_options(nesturbator_probe PRIVATE -fsanitize=address,undefined)

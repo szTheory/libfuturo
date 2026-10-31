@@ -113,6 +113,14 @@ if (( ${#REQUIRED_TESTS[@]} == 0 || ${#REQUIRED_TARGETS[@]} == 0 )); then
   exit 3
 fi
 
+EXPECTED_REQUIRED_TESTS=(synthetic_tracer synthetic_session synthetic_boundaries nesturbator_probe)
+for test_name in "${EXPECTED_REQUIRED_TESTS[@]}"; do
+  if ! printf '%s\n' "${REQUIRED_TESTS[@]}" | grep -Fqx "$test_name"; then
+    printf 'error: canonical required test is not registered: %s\n' "$test_name" >&2
+    exit 3
+  fi
+done
+
 if run_bounded "required CMake build" "$BUILD_TIMEOUT_SECONDS" \
     cmake --build "$BUILD_DIR" --target "${REQUIRED_TARGETS[@]}"; then
   :
