@@ -16,7 +16,7 @@ These requirements define the initial experimental native headless milestone. â€
 
 ### Core Execution and I/O
 
-- [ ] **CORE-01**: A host can query core/build identity, supported baseline capabilities and applicable numeric limits, with unsupported capabilities reported explicitly.
+- [x] **CORE-01**: A host can query core/build identity, supported baseline capabilities and applicable numeric limits, with unsupported capabilities reported explicitly.
 - [ ] **CORE-02**: A host can create, use and destroy an owned instance under documented serialized-call rules, including cleanup after partial initialization failure.
 - [ ] **CORE-03**: A host can load bounded content and effective machine configuration, with refused load/validation/allocation failure preserving the prior usable session as specified.
 - [ ] **CORE-04**: A host can supply logical controller input and determine its declared sampling/ordering semantics for the selected profile.
@@ -99,7 +99,7 @@ Requirements and phase mappings are confirmed. Each approved v1 requirement has 
 | SPEC-01 | Phase 4 | Pending |
 | SPEC-02 | Phase 1 | Pending |
 | SDK-01 | Phase 1 | Pending |
-| CORE-01 | Phase 1 | Pending |
+| CORE-01 | Phase 1 | Complete |
 | CORE-02 | Phase 1 | Pending |
 | CORE-03 | Phase 2 | Pending |
 | CORE-04 | Phase 1 | Pending |
