@@ -50,6 +50,21 @@ The maintainer has approved the [requirements](REQUIREMENTS.md) and this four-ph
 5. The runnable synthetic example produces independently prescribed input/execution/A/V/persistent-media results, and the initial canonical local/CI checks exercise successful sessions plus representative invalid requests and buffer boundaries rather than only compilation.
 
 **Plans:** Not planned
+**Wave 1**
+- [ ] 01-01-PLAN.md
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 01-02-PLAN.md
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 01-03-PLAN.md
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 01-04-PLAN.md
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 01-05-PLAN.md
+
 **UI hint:** no
 
 ### Phase 2: Real-Core Session and Defined Failures
@@ -109,7 +124,7 @@ Execution order, after the relevant phase planning: Phase 1 → Phase 2 → Phas
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Executable Synthetic Session | 0/TBD | Not started | - |
+| 1. Executable Synthetic Session | 0/5 | Planned     | - |
 | 2. Real-Core Session and Defined Failures | 0/TBD | Not started | - |
 | 3. Game Progress Across Process Restart | 0/TBD | Not started | - |
 | 4. Reproducible Installed Consumer | 0/TBD | Not started | - |
