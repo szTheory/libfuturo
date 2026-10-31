@@ -75,7 +75,7 @@ add_required_consumer_test(synthetic_boundaries synthetic_boundaries)
 add_executable(nesturbator_probe tests/nesturbator_probe.c)
 target_link_libraries(nesturbator_probe PRIVATE nesturbator::nesturbator)
 target_compile_definitions(nesturbator_probe PRIVATE
-  "LIBFUTURO_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_commit}\"")
+  "LIBFUTURO_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
 add_required_consumer_test(nesturbator_probe nesturbator_probe)
 set_tests_properties(nesturbator_probe PROPERTIES
   PASS_REGULAR_EXPRESSION
