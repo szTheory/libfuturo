@@ -30,7 +30,7 @@ observations and the bounded create/destroy probe. That probe does not exercise
 cartridge loading, frames, audio/video, durable saves, or restore. The installed
 and relocated consumer journey remains Phase 4 work.
 
-The locally prepared GitHub Actions workflow is gated and has not been run on a
-hosted runner. Its account-bound cost and activation prerequisites are recorded
-in [docs/ci-activation.md](docs/ci-activation.md). No hosted result is implied
-by a successful local check.
+The GitHub Actions workflow is manual-only and gated by a repository variable.
+It has not been run on a hosted runner; a successful local check does not imply
+a hosted result. See [CI activation](docs/ci-activation.md) for the workflow
+configuration and runner cost policy.

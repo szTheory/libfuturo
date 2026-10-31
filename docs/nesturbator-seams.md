@@ -64,6 +64,6 @@ dependency fetch to 300 seconds, the required build to 180 seconds, and the
 probe test to 15 seconds; Git connection and low-speed limits bound stalled
 transfers sooner.
 
-The actual command, tool identities, and CTest result are recorded in the
-[Plan 01-02 summary](../.planning/phases/01-executable-synthetic-session/01-02-SUMMARY.md).
-The untracked raw CTest log and JUnit report remain in `build/check/`.
+The exact command and required test scope are documented in the
+[developer guide](development.md). Local logs and reports are build outputs,
+not source artifacts.
