@@ -4,9 +4,12 @@
 **Phase:** 01-executable-synthetic-session
 **Status:** Incomplete
 
-GitHub Actions activation needs account and billing facts that were not available
-to this local plan. The current evidence and complete pending-facts table are in
-[`docs/ci-activation.md`](../../../docs/ci-activation.md).
+Read-only account review completed on 2026-10-31. The authenticated owner and
+account billing controls were inspected; the destination is absent from the
+authenticated owner-repository listing. Detailed evidence and the current
+publication blockers are recorded in
+[`01-05-SUMMARY.md`](01-05-SUMMARY.md). This review does not authorize creating
+the repository, publishing files, or running hosted CI.
 
 ## Environment Variables
 
@@ -20,27 +23,39 @@ plan does not set it, and its current remote value was not inspected.
 
 ## Dashboard Configuration
 
-- [ ] Confirm the actual repository owner and intended visibility. The
-  read-only lookup for `szTheory/libfuturo` returned HTTP 404, which is
-  inconclusive about existence or access.
-- [ ] In the owner account's **Settings → Billing and licensing → Actions**,
-  record the plan, included compute, overage/payment/budget state, and any
-  accepted spend cap. No billing/usage tool was available to inspect these.
-- [ ] Confirm the standard runner SKU and measure rounded billable minutes per
-  run and expected run volume before any potentially paid execution.
-- [ ] Review the concrete code and CI package. Repository creation/upload,
-  setting the activation variable, enabling triggers, and hosted dispatch each
-  remain outside this plan and require the separate approval called for by
-  Plan 05.
+- [x] Confirm the authenticated owner and intended public destination. The
+  target is absent from the paginated owner-repository listing using the
+  authenticated account's `repo` scope. Recheck the destination immediately
+  before any future creation; intended public visibility can only be confirmed
+  after creation.
+- [x] Inspect the personal plan, included compute, current Actions billing,
+  payment-method presence, and Actions budget/stop setting through the account's
+  read-only billing pages. Exact evidence is in `01-05-SUMMARY.md`; payment
+  identifiers are omitted.
+- [x] Confirm the selected standard `macos-15` arm64 runner and current published
+  pricing. The workflow bounds one manual run to 20 minutes with no retry;
+  public standard-runner compute is currently free, while a private 20-minute
+  run would have a published upper estimate of $1.24 before included compute.
+  This is not permission to dispatch privately.
+- [x] Prepare and review a clean source-only candidate that excludes internal
+  planning/account records, the original history, and its workstation paths.
+  The exact staged tree and file list are recorded in
+  [`01-05-PUBLIC-CANDIDATE.md`](01-05-PUBLIC-CANDIDATE.md). Its proposed
+  Apache-2.0 license remains unapproved and is only in the local candidate.
+- [ ] Decide whether to approve publication of this exact candidate under the
+  proposed license and one bounded manual hosted run. Destination absence and
+  public visibility prerequisites must be rechecked before any remote action.
 
 ## Verification
 
-The agent ran the local canonical route and verified the gated workflow
-contract. No repository settings changed and no hosted workflow ran. After the
-pending facts are supplied and the separate authorization is granted, the
-maintainer can decide whether to proceed with publication and activation.
+The agent reran the local canonical route on the exact source-only candidate;
+all five required CTests passed and the workflow contract is locally checked.
+No repository settings changed and no hosted workflow ran. The remaining user
+decision is whether to approve the proposed license, exact package, and one
+bounded public hosted run.
 
 ---
 
-**Once all items complete:** update this status only after the pending account
-facts and required authorization are actually resolved.
+**Once all items complete:** update this status only after the license and
+notices are resolved, the exact package is approved, and the required hosted
+verification has actually passed.
