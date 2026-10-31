@@ -6,6 +6,8 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 include(CTest)
 
+include(cmake/NesturbatorProbe.cmake)
+
 set(_required_tests "${CMAKE_BINARY_DIR}/required-tests.txt")
 set(_required_targets "${CMAKE_BINARY_DIR}/required-targets.txt")
 file(WRITE "${_required_tests}" "")
@@ -58,7 +60,16 @@ add_executable(synthetic_session tests/synthetic_session.c)
 target_link_libraries(synthetic_session PRIVATE libfuturo)
 add_required_consumer_test(synthetic_session synthetic_session)
 
-set(_owned_c_targets libfuturo synthetic_host synthetic_session)
+add_executable(nesturbator_probe tests/nesturbator_probe.c)
+target_link_libraries(nesturbator_probe PRIVATE nesturbator::nesturbator)
+add_required_consumer_test(nesturbator_probe nesturbator_probe)
+set_tests_properties(nesturbator_probe PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass"
+  TIMEOUT 15
+)
+
+set(_owned_c_targets libfuturo synthetic_host synthetic_session nesturbator_probe)
 foreach(target_name IN LISTS _owned_c_targets)
   target_compile_options("${target_name}" PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
@@ -67,3 +78,4 @@ foreach(target_name IN LISTS _owned_c_targets)
 endforeach()
 target_link_options(synthetic_host PRIVATE -fsanitize=address,undefined)
 target_link_options(synthetic_session PRIVATE -fsanitize=address,undefined)
+target_link_options(nesturbator_probe PRIVATE -fsanitize=address,undefined)

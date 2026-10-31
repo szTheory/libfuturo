@@ -32,11 +32,62 @@ printf 'CTest: %s (%s)\n' "$(command -v ctest)" "$(ctest --version | head -n 1)"
 printf 'SDK: macOS %s at %s\n' "$SDK_VERSION" "$SDK_PATH"
 
 BUILD_DIR="$ROOT_DIR/build/check"
-cmake -S "$ROOT_DIR" -B "$BUILD_DIR" \
-  -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_C_COMPILER="$CLANG_PATH" \
-  -DCMAKE_OSX_ARCHITECTURES=arm64 \
-  -DCMAKE_OSX_SYSROOT="$SDK_PATH"
+NETWORK_CONFIGURE_TIMEOUT_SECONDS=300
+BUILD_TIMEOUT_SECONDS=180
+
+terminate_process_tree() {
+  local target_pid="$1"
+  local signal_name="$2"
+  local child_pids child_pid
+  child_pids="$(pgrep -P "$target_pid" 2>/dev/null || true)"
+  for child_pid in $child_pids; do
+    terminate_process_tree "$child_pid" "$signal_name"
+  done
+  kill "-$signal_name" "$target_pid" 2>/dev/null || true
+}
+
+run_bounded() {
+  local label="$1"
+  local timeout_seconds="$2"
+  shift 2
+
+  printf 'Running %s (timeout %ss)\n' "$label" "$timeout_seconds"
+  "$@" &
+  local command_pid=$!
+  local started_at=$SECONDS
+  local timed_out=0
+  while kill -0 "$command_pid" 2>/dev/null; do
+    if (( SECONDS - started_at >= timeout_seconds )); then
+      timed_out=1
+      terminate_process_tree "$command_pid" TERM
+      sleep 2
+      terminate_process_tree "$command_pid" KILL
+      break
+    fi
+    sleep 1
+  done
+
+  local command_status=0
+  wait "$command_pid" || command_status=$?
+  if (( timed_out )); then
+    printf 'error: %s exceeded its %ss timeout\n' "$label" "$timeout_seconds" >&2
+    return 124
+  fi
+  return "$command_status"
+}
+
+if run_bounded "CMake configure and public dependency fetch" \
+    "$NETWORK_CONFIGURE_TIMEOUT_SECONDS" \
+    cmake -S "$ROOT_DIR" -B "$BUILD_DIR" \
+      -DCMAKE_BUILD_TYPE=Debug \
+      -DCMAKE_C_COMPILER="$CLANG_PATH" \
+      -DCMAKE_OSX_ARCHITECTURES=arm64 \
+      -DCMAKE_OSX_SYSROOT="$SDK_PATH" \
+      -DFETCHCONTENT_QUIET=OFF; then
+  :
+else
+  exit "$?"
+fi
 
 TEST_MANIFEST="$BUILD_DIR/required-tests.txt"
 TARGET_MANIFEST="$BUILD_DIR/required-targets.txt"
@@ -62,7 +113,12 @@ if (( ${#REQUIRED_TESTS[@]} == 0 || ${#REQUIRED_TARGETS[@]} == 0 )); then
   exit 3
 fi
 
-cmake --build "$BUILD_DIR" --target "${REQUIRED_TARGETS[@]}"
+if run_bounded "required CMake build" "$BUILD_TIMEOUT_SECONDS" \
+    cmake --build "$BUILD_DIR" --target "${REQUIRED_TARGETS[@]}"; then
+  :
+else
+  exit "$?"
+fi
 
 DISCOVERED_TESTS="$(ctest --test-dir "$BUILD_DIR" --show-only)"
 for test_name in "${REQUIRED_TESTS[@]}"; do
@@ -76,7 +132,7 @@ CTEST_LOG="$BUILD_DIR/ctest-output.log"
 CTEST_JUNIT="$BUILD_DIR/ctest-results.junit.xml"
 if ASAN_OPTIONS="${ASAN_OPTIONS:+${ASAN_OPTIONS}:}halt_on_error=1" \
     UBSAN_OPTIONS="${UBSAN_OPTIONS:+${UBSAN_OPTIONS}:}halt_on_error=1:print_stacktrace=1" \
-    ctest --test-dir "$BUILD_DIR" --output-on-failure --no-tests=error \
+    ctest --test-dir "$BUILD_DIR" --output-on-failure --verbose --no-tests=error \
     --output-junit "$CTEST_JUNIT" 2>&1 | tee "$CTEST_LOG"; then
   :
 else
@@ -98,3 +154,9 @@ for test_name in "${REQUIRED_TESTS[@]}"; do
     exit 4
   fi
 done
+if ! grep -Fq \
+    'nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass' \
+    "$CTEST_LOG"; then
+  printf '%s\n' 'error: pinned nesturbator lifecycle marker is missing' >&2
+  exit 4
+fi
