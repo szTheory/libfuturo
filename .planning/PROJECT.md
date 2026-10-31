@@ -1,0 +1,129 @@
+# libfuturo
+
+## What This Is
+
+libfuturo is an independent open-source interface between console emulator cores and their hosts, intended for core authors, host integrators and tool builders. It develops a specification, a small C-compatible SDK, executable conformance and focused reference integrations together. Excellent native and browser play are the destination; the initial milestone proves the integration contract through a native headless consumer and a real core.
+
+## Core Value
+
+A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
+
+## Requirements
+
+### Validated
+
+(None yet — implementation and consumer evidence are still required. Accepted product decisions are not validated runtime capabilities.)
+
+### Active
+
+These are the accepted initial direction expressed as implementation hypotheses. Detailed requirements and the milestone phase structure follow in REQUIREMENTS.md and ROADMAP.md after their workflow gates.
+
+- [ ] Define the smallest coherent native contract for identity/capabilities, instance lifecycle, authorized media/configuration, logical input, bounded guest execution, software video/audio, persistent game-save exchange, errors, limits and teardown.
+- [ ] Provide a small C-compatible SDK whose public declarations, examples, compatibility notes and tests agree with the normative rules.
+- [ ] Implement a synthetic conformance core with prescribed outputs and controlled faults so development and deterministic CI can progress before real-core integration is complete.
+- [ ] Provide a headless reference host and a separate installed consumer that uses only public installed files and declared dependencies.
+- [ ] Integrate nesturbator as the preferred first real core through a thin libfuturo-owned adapter around its existing public C library, using an exact publicly reproducible source/package pin.
+- [ ] Demonstrate real-core create/load/input/advance/A/V/close behavior with owned generated fixtures, truthful guest progress and documented output ownership/lifetimes.
+- [ ] Demonstrate game-written persistent progress across two fresh host processes: export bytes, commit through host storage, reopen, import before execution and observe continued game progress. A controlled failed host write preserves the prior committed save.
+- [ ] Exercise defined invalid, unsupported, short-buffer and resource-bound cases at the public core/host boundary; calibrate consequential assertions with deliberate faults so a broken implementation cannot silently pass.
+- [ ] Provide one canonical local/CI verification route, reproducible consumer instructions and an honest record of which core/host/build/target profiles were actually exercised.
+
+Synthetic-only success cannot complete the milestone. If the real-core input or integration is unavailable, independent contract/host/conformance work may continue while the real-core gate remains pending.
+
+### Out of Scope
+
+**Initial milestone deferrals:**
+
+- Full player GUI, physical-device qualification and visible play — the selected first outcome is an integrator-facing headless proof; it cannot establish latency, pacing, focus, controller or accessibility quality on devices.
+- Browser play qualification — remains a major product goal, with an actual browser binding and consumer required before a shared stability or browser-support promise.
+- Independently installable native plugins, stable plugin ABI/loading and crash isolation — the accepted initial deployment links selected trusted core libraries into the host process.
+- Mandatory machine snapshots — game-save persistence is required; continuation snapshots are separate and optional. If native restore is offered, rejection must preserve the active machine and committed progress; an incapable core/adapter must report restore unsupported before mutation.
+- Rewind, run-ahead, rollback/netplay, portable cross-core/build states and stable input movies — need real snapshot, timing, determinism and external-effect evidence first.
+- Mandatory libretro bridge or host-side legacy loader — different compatibility routes to select when a consumer needs them; neither may weaken the native contract.
+- A second real-core integration as a hidden first-milestone dependency — muhtari is the leading next comparison, subject to explicit later scope and feasibility evidence.
+- Broad OS/device/core support and numerical performance promises — only executed named profiles can be qualified; no thresholds are invented from source inspection.
+
+**Product exclusions:**
+
+- PC-game/Proton compatibility runtime, storefront, account service, universal media database or monolithic player application — separate domains outside the console core/host contract.
+- Host UI frameworks, physical device APIs, application configuration files, credentials and synchronization policy inside the core semantics — hosts and consuming products own those concerns.
+- Mandatory tracing, universal debugger, game-specific interpretation or AI actions in the hot path — optional tool consumers must justify bounded capabilities separately.
+
+## Context
+
+### Starting point and research
+
+This is a greenfield project with authored upstream context and research, not an implemented SDK. [START-HERE.md](../START-HERE.md) and [the bootstrap brief](../docs/bootstrap/brief.md) describe the purpose and ambitious destination; [the research synthesis](../docs/research/upstream-2026-10-31/RECOMMENDATIONS.md) retains source-backed alternatives and counterarguments. Explicit maintainer choices and current project-owned planning artifacts govern accepted execution scope.
+
+The maintainer requested substantial fresh-context GPT-6 Luna research before scope questioning, including relevant stakeholder perspectives, primary sources, adversarial review and a stop at diminishing returns. That work is retained under [upstream research](../docs/research/upstream-2026-10-31/RECOMMENDATIONS.md). Further research should target concrete unknowns that can change a decision; executable prototypes should settle runtime questions.
+
+### First proof and core coordination
+
+The accepted sequence is synthetic conformance core for development/CI, an early thin nesturbator adapter, then a real installed-consumer acceptance gate. The synthetic implementation supplies known patterns and controllable failures; it does not emulate NES hardware or substitute for real integration.
+
+Read-only reviews found existing public C library/installed-package seams in [nesturbator](../docs/research/upstream-2026-10-31/09-nesturbator-integration.md) and [muhtari](../docs/research/upstream-2026-10-31/10-muhtari-integration.md). Nesturbator is the preferred first candidate because its source-level contract covers frame execution, caller-owned A/V, logical input, battery saves and snapshots. Its frame granularity, tick overshoot, palette conversion, battery-span imports and identity rules must be mapped honestly; no arbitrary-cycle/sub-frame promise is inferred.
+
+Muhtari is the leading later comparison for Atari 7800 device/save topology and rate differences. Its reviewed public API exposes HSC/EEPROM persistence but lacks machine snapshots. SameBoy remains a fallback or independently authored comparison, rather than another required first integration. A substitution must preserve the accepted real-core/progress outcome and record its evidence and scope consequences.
+
+The cores retain one canonical machine implementation and their existing libretro routes. A libfuturo-owned adapter can use their existing public library APIs without requiring simultaneous upstream libfuturo releases. Coordinate changes upstream only for a concrete unsupported requirement that cannot be adapted honestly. Source inspection suggests feasibility; no core/package/binding has been built or executed here.
+
+The maintainer reports successful RetroArch use and substantial nesturbator gameplay through ES-DE on Steam Deck. This is user-reported evidence for that existing host route, not independently verified qualification of a libfuturo adapter.
+
+### Runtime, support and adoption
+
+Selected trusted cores initially run in-process, linked with the consumer. A faulty native core can crash or corrupt its host; a C API is not a sandbox. Malformed media and save inputs still need bounded validation and defined failure behavior. Independent plugin deployment or untrusted-core containment would change the current architecture and scope.
+
+Local tool-availability observations identified macOS arm64, Xcode clang, CMake and Ninja. macOS arm64 is the practical first native candidate; compiler/toolchain pins, commands and exact supported rows remain planning/implementation work. Linux headless CI may add a separately executed row. Windows, Linux devices, Steam Deck and browsers remain unqualified for libfuturo until the corresponding consumer path runs.
+
+The first adopter is the developer integrating a core/host through public artifacts. A clean separate consumer proves a useful packaging boundary; independently authored adoption is a stronger later signal. Playstead is an intended consumer, not a service dependency or authority over this project's scope. Owned cores can accelerate negotiation, but shared authors/conventions are not independent evidence of generality. Contrasting media, timing, graphics and external consumers must challenge broad promises before they harden.
+
+## Constraints
+
+- **Semantics:** Specify ownership, lifetimes, allowed calls, guest-time units/sample points, actual progress, limits, failures and observable effects. Guest-work bounds do not imply wall-time deadlines or hard preemption. Start with serialized public calls per instance; interleaving, concurrency and linked-machine scheduling are separate evidence claims.
+- **Binding:** Use a small C-compatible public surface and straightforward C glue around the selected C core. Keep language-specific objects, exceptions/panics and allocator ownership behind explicit boundaries. Exact signatures, language standard and build/toolchain versions remain downstream choices.
+- **Output and hosts:** Software output is the initial profile route, not a universal GPU readback requirement. Hosts own presentation, physical input, storage and pacing. Core-private bounded capture callbacks may be adapted without exposing public host reentry during advancement. No mandatory detailed input trace or fabricated timestamp precision.
+- **Progress:** Separate persistent game media, machine snapshots, host durable revisions/checkpoints and input recordings. Storage acknowledgments must correspond to the exact bytes/generation written; a dirty flag or serialization result is not durability. Avoid adding cloud/revision/database machinery without a consumer.
+- **Reproducibility:** Build/test from this checkout and exact declared public sources/artifacts. No hidden sibling-checkout includes, unreleased local changes, proprietary firmware or commercial content in public tests. Generated fixtures need source, provenance and applicable notices.
+- **Cross-project authority:** Preserve nesturbator's existing CI/campaign stop and muhtari's unresolved host-flow evidence. Read-only investigation did not authorize changes, workflow advancement or operational runs in either repository. A future libfuturo consumer check must not invoke stopped upstream gates indirectly.
+- **Dependencies:** Prefer small, flat dependency trees and owned understandable helpers when they reduce lifetime cost. Copied code still needs rights, provenance, tests and an update owner; complex parser/crypto/platform/media work can justify maintained dependencies. Keep host-only and test-only dependencies outside the SDK's mandatory runtime surface.
+- **Licensing and privacy:** Open source is accepted; Apache-2.0 is planned for new original work, subject to rights/notice verification before application. Upstream components retain their own terms. Keep credentials, PII, raw private saves and restricted content out of tracked files, fixtures and logs.
+- **Evidence:** Distinguish source observation, implementation, executed tests, supported profiles and user-reported play. Conformance is not hardware accuracy; shared-core adapter parity is route consistency. Required unexpected skips/cancellations or absent proof cannot become green.
+- **Workflow and authority:** Follow installed GSD validation/configuration/requirements/roadmap gates. No automatic phase/milestone advance, publication, external account action, hardware run or renewed operational budget is implied. No calendar deadline or implementation budget has been selected.
+
+## Key Decisions
+
+Choices below are accepted direction; outcomes remain pending until evidence exists.
+
+| Decision | Rationale | Outcome |
+|----------|-----------|---------|
+| Independent open-source project named libfuturo | Own coherent core/host semantics without affiliation or unmeasured superiority claims | — Pending implementation/adoption evidence |
+| Spec, small C-compatible SDK, conformance and focused references co-evolve in one repository | Keep obligations, examples and checks aligned while semantics change | — Pending integration evidence |
+| Native headless integrator proof first | Prove the central consumer seam with controlled scope while preserving native/browser ambitions | — Pending real consumer |
+| Synthetic conformance core first; real-core gate mandatory | Enable deterministic development and faults while preventing synthetic-only completion | — Pending both paths |
+| Nesturbator preferred first; muhtari leading next comparison | Existing owned C APIs permit direct adapters and concrete upstream negotiation | — Pending public pin/build/consumer proof |
+| Game-written persistent saves across fresh processes are initial acceptance | Preserving progress is distinct from merely producing output or snapshot bytes | — Pending restart/failure proof |
+| Selected trusted source/static integration initially | Fits existing library seams and defers plugin ABI/loader/isolation obligations | — Pending implementation; shared-process consequence accepted |
+| Native restore is optional but rejection-safe if offered | Legacy or core limitations cannot weaken the native recovery postcondition | — Pending feasibility and targeted proof |
+| Small flat dependencies with deliberate copying/ownership | Limit maintenance/security cost without hand-owning complex subsystems unnecessarily | — Pending concrete dependencies |
+| Rolling product direction separate from active milestone commitments | Preserve ambitious horizons without turning candidates into current requirements | — Pending milestone roadmap selection |
+
+## Evolution
+
+This document evolves at meaningful phase transitions and milestone boundaries. Keep [PRODUCT-ROADMAP.md](PRODUCT-ROADMAP.md) as the rolling immediate/near/mid/long view; detailed selected-milestone tasks belong in ROADMAP.md once approved.
+
+After each phase transition:
+
+1. Move invalidated requirements out of active scope with the reason; move validated requirements to Validated only with implementation and verification evidence.
+2. Add newly accepted requirements and record material decisions, constraints or blockers.
+3. Refresh What This Is and current context if behavior or direction changed.
+4. Update affected product horizons and promotion triggers when evidence changes what should happen next; avoid repeating the full research dossier.
+
+At milestone selection and audit/close:
+
+1. Review all sections and whether the core value remains the right priority.
+2. Reconcile actual delivered/partial outcomes, unrun profiles and remaining debt.
+3. Review deferrals and alternatives; explain why the next outcome wins.
+4. Refresh the rolling product roadmap within the actual lifecycle step, preserving the distinction between accepted immediate scope and proposed future direction.
+
+---
+*Last updated: 2026-10-31 after maintainer approval to create PROJECT.md.*
