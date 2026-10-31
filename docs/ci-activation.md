@@ -28,7 +28,10 @@ the activation guard, or a workflow that has not been dispatched, is unrun
 evidence and never a required passing check. The local CMake contract checker
 verifies the selected runner, manual trigger, read-only permission, full-SHA
 checkout, disabled credential persistence, activation guard, and canonical
-command before the local build starts.
+command before the local build starts. The checker passed the authored file and
+rejected a temporary copy whose only change replaced the canonical command.
+That is a local configuration check, not GitHub-side workflow validation or a
+hosted run.
 
 GitHub's [workflow syntax reference](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
 documents manual `workflow_dispatch`, job permissions, timeouts, and
