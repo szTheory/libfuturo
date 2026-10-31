@@ -1,7 +1,7 @@
 # Requirements: libfuturo
 
 **Defined:** 2026-10-31  
-**Status:** v1 requirements approved by the maintainer; implementation and phase mapping remain pending.  
+**Status:** v1 requirements and phase mappings approved by the maintainer; implementation pending.
 **Core Value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
 
 ## v1 Requirements
@@ -92,17 +92,42 @@ Workflow behavior follows [WORKFLOW.md](WORKFLOW.md): automate repeatable engine
 
 ## Traceability
 
-Requirements are confirmed. Phase mapping follows the project-structure choice and roadmap creation.
+Requirements and phase mappings are confirmed. Each approved v1 requirement has one primary acceptance phase in the approved [roadmap](ROADMAP.md). The maintainer selected vertical slices. Mappings do not claim implementation or verification, and work may begin before its primary acceptance phase.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| SPEC-01 | Phase 4 | Pending |
+| SPEC-02 | Phase 1 | Pending |
+| SDK-01 | Phase 1 | Pending |
+| CORE-01 | Phase 1 | Pending |
+| CORE-02 | Phase 1 | Pending |
+| CORE-03 | Phase 2 | Pending |
+| CORE-04 | Phase 1 | Pending |
+| CORE-05 | Phase 1 | Pending |
+| CORE-06 | Phase 1 | Pending |
+| CORE-07 | Phase 1 | Pending |
+| CORE-08 | Phase 2 | Pending |
+| SAVE-01 | Phase 3 | Pending |
+| SAVE-02 | Phase 3 | Pending |
+| SAVE-03 | Phase 3 | Pending |
+| SAVE-04 | Phase 3 | Pending |
+| CONF-01 | Phase 1 | Pending |
+| CONF-02 | Phase 2 | Pending |
+| CONF-03 | Phase 4 | Pending |
+| REAL-01 | Phase 2 | Pending |
+| REAL-02 | Phase 3 | Pending |
+| CONS-01 | Phase 4 | Pending |
+| CONS-02 | Phase 4 | Pending |
+| AUTO-01 | Phase 4 | Pending |
+| AUTO-02 | Phase 4 | Pending |
+| AUTO-03 | Phase 4 | Pending |
 
 **Coverage:**
 
 - v1 requirements: 25 approved
-- Mapped to phases: 0 — roadmap not yet created
-- Unmapped: 25 — awaiting roadmap phase mapping
+- Mapped to phases: 25 — exactly one primary phase each; roadmap approved
+- Unmapped: 0
 
 ---
 *Requirements drafted: 2026-10-31 from accepted project direction and completed research.*
-*Last updated: 2026-10-31 after maintainer requirements confirmation.*
+*Last updated: 2026-10-31 after maintainer approval of the four-phase roadmap and its mappings.*

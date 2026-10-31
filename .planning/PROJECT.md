@@ -16,7 +16,7 @@ A core and host can integrate correctly from explicit, testable rules, with pred
 
 ### Active
 
-These are the accepted initial direction expressed as implementation hypotheses. [REQUIREMENTS.md](REQUIREMENTS.md) now contains the approved detailed requirements; the milestone phase structure still follows in ROADMAP.md after the project-structure and roadmap gates.
+These are the accepted initial direction expressed as implementation hypotheses. [REQUIREMENTS.md](REQUIREMENTS.md) contains the approved detailed requirements, mapped into the approved four-phase [ROADMAP.md](ROADMAP.md). Each vertical slice delivers a usable consumer capability with its specification, implementation and automated checks together. Implementation remains unstarted.
 
 - [ ] Define the smallest coherent native contract for identity/capabilities, instance lifecycle, authorized media/configuration, logical input, bounded guest execution, software video/audio, persistent game-save exchange, errors, limits and teardown.
 - [ ] Provide a small C-compatible SDK whose public declarations, examples, compatibility notes and tests agree with the normative rules.
@@ -106,11 +106,12 @@ Choices below are accepted direction; outcomes remain pending until evidence exi
 | Selected trusted source/static integration initially | Fits existing library seams and defers plugin ABI/loader/isolation obligations | — Pending implementation; shared-process consequence accepted |
 | Native restore is optional but rejection-safe if offered | Legacy or core limitations cannot weaken the native recovery postcondition | — Pending feasibility and targeted proof |
 | Small flat dependencies with deliberate copying/ownership | Limit maintenance/security cost without hand-owning complex subsystems unnecessarily | — Pending concrete dependencies |
-| Rolling product direction separate from active milestone commitments | Preserve ambitious horizons without turning candidates into current requirements | — Pending milestone roadmap selection |
+| Rolling product direction separate from active milestone commitments | Preserve ambitious horizons without turning candidates into current requirements | — Initial roadmap approved; ongoing upkeep required |
+| Vertical slices for initial phases | Expose working integration capabilities early and carry their specification, implementation and verification together | — Four-phase structure approved; execution pending |
 
 ## Evolution
 
-This document evolves at meaningful phase transitions and milestone boundaries. Keep [PRODUCT-ROADMAP.md](PRODUCT-ROADMAP.md) as the rolling immediate/near/mid/long view; detailed selected-milestone tasks belong in ROADMAP.md once approved.
+This document evolves at meaningful phase transitions and milestone boundaries. Keep [PRODUCT-ROADMAP.md](PRODUCT-ROADMAP.md) as the rolling immediate/near/mid/long view; detailed selected-milestone commitments belong in the approved [ROADMAP.md](ROADMAP.md).
 
 After each phase transition:
 
@@ -127,4 +128,4 @@ At milestone selection and audit/close:
 4. Refresh the rolling product roadmap within the actual lifecycle step, preserving the distinction between accepted immediate scope and proposed future direction.
 
 ---
-*Last updated: 2026-10-31 after maintainer approval to create PROJECT.md.*
+*Last updated: 2026-10-31 after requirements, workflow defaults and four-phase roadmap approval; initialization complete.*

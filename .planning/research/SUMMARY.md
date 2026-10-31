@@ -28,7 +28,7 @@ Muhtari is the leading next core comparison; actual native play, browser qualifi
 
 | Area | Confidence | Remaining evidence |
 |---|---|---|
-| Product/first outcome | High | Explicit maintainer direction; detailed requirements pending |
+| Product/first outcome | High | Explicit maintainer direction; requirements and roadmap approved, implementation pending |
 | Public owned-core API fit | High for inspected source | Pin and execute the actual package/adapter |
 | Architecture and sequence | Medium | First installed synthetic/real consumers must challenge it |
 | Persistence and failure rules | Medium | Real save fixture, host write fault and fresh-process reopen |
@@ -44,4 +44,4 @@ Phase planning should investigate public core/artifact pins, frame/output/save A
 - [Updated owned-core sequence](../../docs/research/upstream-2026-10-31/11-owned-core-sequence.md).
 - [Full synthesis, primary references and evidence limits](../../docs/research/upstream-2026-10-31/RECOMMENDATIONS.md).
 
-*Research is ready for requirements scoping. No libfuturo implementation, conformance, core run or target support is claimed.*
+*Initialization is complete; approved requirements and roadmap govern phase work. No libfuturo implementation, conformance, core run or target support is claimed.*

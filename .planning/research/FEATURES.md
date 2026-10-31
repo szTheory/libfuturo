@@ -1,6 +1,6 @@
 # Feature research
 
-Researched 2026-10-31. This distills the completed research against the accepted native headless direction. Detailed requirements remain subject to confirmation.
+Researched 2026-10-31. This distills the completed research against the accepted native headless direction. [REQUIREMENTS.md](../REQUIREMENTS.md) and [ROADMAP.md](../ROADMAP.md) now own the approved scope and phase commitments; this feature landscape remains research rationale.
 
 ## Initial capability groups
 

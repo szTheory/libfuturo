@@ -1,8 +1,8 @@
 # libfuturo product direction
 
-Updated 2026-10-31 during initialization. [PROJECT.md](PROJECT.md) owns accepted product direction and [REQUIREMENTS.md](REQUIREMENTS.md) contains the approved v1 requirements. Project-structure selection and active milestone phase approval remain pending; this rolling view is not a second task tracker or a support claim.
+Updated 2026-10-31 at initialization completion. [PROJECT.md](PROJECT.md) owns accepted product direction, [REQUIREMENTS.md](REQUIREMENTS.md) contains the approved v1 requirements and [ROADMAP.md](ROADMAP.md) owns the approved four-phase vertical-slice commitments. Implementation has not started. This rolling view is not a second task tracker or a support claim.
 
-## Immediate — accepted outcome and requirements, phase structure pending
+## Immediate — approved initial milestone
 
 **Outcome:** a developer uses public installed artifacts to run one real core through a native headless consumer, exchange logical input and described A/V, handle defined failures, preserve game-written saves across process restart and close correctly.
 
@@ -12,7 +12,7 @@ Updated 2026-10-31 during initialization. [PROJECT.md](PROJECT.md) owns accepted
 
 **Decisive unknowns:** exact package availability, adapter mappings, save identity/import/write behavior and the cost of the selected verification path. Source reviews are promising but no implementation or runtime qualification exists here.
 
-**Promotion/defer trigger:** approved REQUIREMENTS.md defines scope; ROADMAP.md will assign its phase commitments after the remaining structure/roadmap choices. A material core blocker may promote muhtari or the researched SameBoy fallback while preserving the real-core/progress outcome and recording the change. Preserve existing upstream stops.
+**Promotion/defer trigger:** approved REQUIREMENTS.md and ROADMAP.md define scope and phase commitments. Phase 1 discussion is the next entry point. A material core blocker may promote muhtari or the researched SameBoy fallback through an explicit revision preserving the real-core/progress outcome. Preserve existing upstream stops.
 
 ## Near — proposed comparisons and actual play
 

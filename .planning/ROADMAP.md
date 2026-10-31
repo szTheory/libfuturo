@@ -1,0 +1,123 @@
+# Roadmap: libfuturo
+
+**Status:** APPROVED — ready for Phase 1 discussion; execution not started
+
+**Milestone:** Initial experimental native headless integration
+
+**Project mode:** mvp — vertical slices
+
+**Granularity:** standard
+
+## Overview
+
+A host integrator first runs a prescribed synthetic session through the public C SDK, then runs a real nesturbator session through the same boundary, preserves game-written progress across fresh processes, and reproduces the complete journey from a relocated installation. Each slice develops its normative rules, implementation, examples and automated checks together. The final slice closes the complete public adoption and acceptance route; specification and testing begin in Phase 1.
+
+The maintainer has approved the [requirements](REQUIREMENTS.md) and this four-phase vertical-slice roadmap. No phase is planned or complete, and implementation has not started. The next entry point is `$gsd-discuss-phase 1`; phase planning and execution follow their own workflow boundaries. No core run or target qualification is claimed.
+
+## Phases
+
+- [ ] **Phase 1: Executable Synthetic Session** - A C host runs a prescribed session through the public SDK with explicit input, guest progress, outputs and lifecycle.
+- [ ] **Phase 2: Real-Core Session and Defined Failures** - The same host runs a publicly pinned nesturbator adapter and observes truthful load, execution and failure behavior.
+- [ ] **Phase 3: Game Progress Across Process Restart** - The real fixture writes persistent progress that a fresh process restores, with failed host writes preserving the previous commit.
+- [ ] **Phase 4: Reproducible Installed Consumer** - An integrator reproduces the complete proof from relocated public artifacts and receives calibrated, truthful verification results.
+
+## Delivery and Acceptance Rules
+
+- Requirement mappings identify one primary phase responsible for final acceptance. Work may start earlier and later slices retain regression coverage. In particular, Phase 4 owns complete baseline specification/conformance/automation acceptance, not their initial creation.
+- Phase 1 includes a bounded initial nesturbator adapter build/load probe against a declared public pin and an explicit mapping of timing, output and save seams. Phase 2 completes the real session before save semantics and the baseline are finalized. A public-pin/API blocker is recorded immediately; synthetic work cannot replace the real-core gate.
+- From Phase 1, expose a canonical local verification entry point and have this project's CI invoke the same checks for the delivered slice. Include meaningful happy, error and boundary assertions with independently stated expected results. Extend that route with real-adapter, save-restart and installed-consumer checks as those capabilities arrive. Calibrate consequential assertions when introduced; Phase 4 closes complete coverage and required-result aggregation.
+- Phase planning names the observable result, public consumer boundary, executable command, failure case and oracle for each acceptance behavior. The agent performs repeatable engineering verification and records actual references/results under [WORKFLOW.md](WORKFLOW.md). Maintainer approval and required phase boundaries remain separate decisions.
+- Public checks use this checkout and declared public inputs. Build only the needed upstream library targets with unrelated upstream tests/campaigns disabled. No private sibling includes, unreleased local changes, other-project edits, upstream workflow advancement, stopped campaigns or hardware runs are implied.
+- The selected deployment is trusted in-process source/static integration. Native callers obey documented pointer, handle and lifetime preconditions; defined errors do not provide crash containment. Capabilities and numeric limits describe the actual selected core/profile.
+- Guest-work bounds, declared atomic-quantum overshoot and actual guest progress remain separate from wall-time deadlines or preemption. The first real profile is frame-oriented; do not invent arbitrary-cycle yields, sub-frame input precision or concurrency.
+- The host owns storage and durable acknowledgment. Persistent game media, machine snapshots and host durable revisions are separate concepts. Snapshot restore remains unsupported unless its rejection-without-mutation guarantee is established; snapshots are not a completion dependency.
+- Browser/player GUI work, muhtari comparison, plugins, crash isolation and other [v2 requirements](REQUIREMENTS.md#v2-requirements) remain deferred. Refresh the [rolling product roadmap](PRODUCT-ROADMAP.md) at meaningful transitions without promoting candidates implicitly.
+
+## Phase Details
+
+### Phase 1: Executable Synthetic Session
+
+**Goal:** A host author can compile and run a small C program against the public SDK and observe a complete prescribed synthetic session with explicit ownership, timing and output behavior.
+**Mode:** mvp
+**Depends on:** Nothing (first phase)
+**Requirements:** SPEC-02, SDK-01, CORE-01, CORE-02, CORE-04, CORE-05, CORE-06, CORE-07, CONF-01
+**Success Criteria** (what must be TRUE):
+
+1. A C host compiles using public SDK declarations without implementation-private headers, language objects or UI/device types; its documentation identifies experimental surfaces and separates API, ABI, behavior, persistent-media and snapshot compatibility claims.
+2. The host queries synthetic identity, capabilities and applicable limits, sees explicit unsupported results, and creates/uses/destroys an owned instance under serialized-call rules, including cleanup after a controlled partial-initialization failure.
+3. Logical input produces prescribed software video and bounded audio through the public host path, with the sample ordering, format, dimensions/stride/extent, audio layout/count/rate and buffer ownership/lifetimes sufficient to interpret the results.
+4. Bounded execution reports the declared guest-time unit, actual progress, stop reason and permitted atomic-quantum overshoot; the consumer does not mistake a guest-work bound for a wall-time guarantee.
+5. The runnable synthetic example produces independently prescribed input/execution/A/V/persistent-media results, and the initial canonical local/CI checks exercise successful sessions plus representative invalid requests and buffer boundaries rather than only compilation.
+
+**Plans:** Not planned
+**UI hint:** no
+
+### Phase 2: Real-Core Session and Defined Failures
+
+**Goal:** An integrator can run a publicly reproducible real NES core through the same headless host boundary and determine what remains usable after refused or incomplete operations.
+**Mode:** mvp
+**Depends on:** Phase 1
+**Requirements:** CORE-03, CORE-08, CONF-02, REAL-01
+**Success Criteria** (what must be TRUE):
+
+1. The host creates, loads, supplies logical input, advances, consumes described software A/V and closes an exact public nesturbator pin through a thin libfuturo-owned adapter using its existing public C library; the generated cartridge and narrow library build require no private sibling files or upstream campaign execution.
+2. For the selected frame-oriented profile, the host observes the real input sampling boundary, output conversion/layout, actual guest progress, stop reason and supported limits without fabricated timing precision or unsupported capabilities.
+3. Bounded content and effective machine configuration load successfully; refused validation and controlled allocation failures preserve the prior usable session according to the documented load postcondition.
+4. The host distinguishes invalid, unsupported, over-limit and resource-exhaustion results, observes their specified state effects, and cannot count partial guest progress or an incomplete frame as full success.
+5. Deterministic synthetic scenarios exercise short/boundary buffers, bounded-output pressure and controlled resource failures through the public boundary; the canonical route includes the real adapter and detects a deliberately wrong consequential result for the behavior it asserts.
+
+**Plans:** Not planned
+**UI hint:** no
+
+### Phase 3: Game Progress Across Process Restart
+
+**Goal:** A host integrator can preserve real game-written progress across fresh processes and recover the previous committed save after a controlled host-storage failure.
+**Mode:** mvp
+**Depends on:** Phase 2
+**Requirements:** SAVE-01, SAVE-02, SAVE-03, SAVE-04, REAL-02
+**Success Criteria** (what must be TRUE):
+
+1. The host obtains stable copies of real game-written persistent bytes with the loaded session's identity, geometry and change information, without retaining an invalidated live core pointer or treating host imports as guest writes.
+2. Before execution begins, the host imports compatible saved bytes; wrong identity or size is refused before live save contents change, with checks covering the real adapter's writable-span mapping and synthetic failure cases.
+3. One host process runs the generated save-capable cartridge and commits game-written progress, exits, and a second fresh process loads/imports those bytes and observes the independently expected continued progress through the real core.
+4. A controlled host write failure leaves the previous committed save recoverable, while successful acknowledgment names the exact payload/generation actually written; serialization or a dirty flag alone never counts as durable storage.
+5. An integrator regenerates the real input/A/V/save fixtures from owned source and recorded generation inputs, checks their identities and applicable rights/notices, and runs the save/restart and failed-write checks through the growing canonical verification route.
+
+**Plans:** Not planned
+**UI hint:** no
+
+### Phase 4: Reproducible Installed Consumer
+
+**Goal:** A new integrator can reproduce the complete native headless journey using installed public artifacts and tell exactly which contract obligations and profile were verified.
+**Mode:** mvp
+**Depends on:** Phase 3
+**Requirements:** SPEC-01, CONF-03, CONS-01, CONS-02, AUTO-01, AUTO-02, AUTO-03
+**Success Criteria** (what must be TRUE):
+
+1. A separate consumer builds and runs the real input/A/V/save-restart journey against a staged and relocated SDK/core installation using only installed public files and declared dependencies, without source-tree or original staging-path access.
+2. A new integrator follows documented public inputs and commands to reproduce the supported proof and identify the exact core, host, build, target profile and artifact identities exercised; unrun/unsupported profiles remain explicit.
+3. Core and host authors can implement the baseline from normative lifecycle, ownership/lifetime, time/input, limit, error and owning-layer postcondition rules that agree with the public declarations, examples and verified behavior.
+4. Deliberate bounded implementation violations cause conformance to fail with the relevant obligation and actionable failure; the controls demonstrate that the consequential assertions are not vacuous.
+5. One canonical required route runs locally and in this project's CI across real-adapter, relocated-consumer and fresh-process save seams; aggregation rejects required failure, unexpected skip/cancellation or missing proof, keeps advisory/unsupported statuses distinct, and supplies agent-executed verification references and truthful outcomes to the maintainer.
+
+**Plans:** Not planned
+**UI hint:** no
+
+## Progress
+
+Execution order, after the relevant phase planning: Phase 1 → Phase 2 → Phase 3 → Phase 4. No plan count is estimated before planning.
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Executable Synthetic Session | 0/TBD | Not started | - |
+| 2. Real-Core Session and Defined Failures | 0/TBD | Not started | - |
+| 3. Game Progress Across Process Restart | 0/TBD | Not started | - |
+| 4. Reproducible Installed Consumer | 0/TBD | Not started | - |
+
+## Coverage and Evidence Limits
+
+All 25 approved v1 requirements map exactly once to a primary phase: 9 in Phase 1, 4 in Phase 2, 5 in Phase 3 and 7 in Phase 4. All remain Pending in [REQUIREMENTS.md](REQUIREMENTS.md#traceability). No v2 requirement is assigned.
+
+The [research summary](research/SUMMARY.md), [nesturbator source review](../docs/research/upstream-2026-10-31/09-nesturbator-integration.md) and [owned-core sequence](../docs/research/upstream-2026-10-31/11-owned-core-sequence.md) informed the approved order. They are source observations and recommendations, not runtime proof. Exact public pin/package availability, adapter behavior, generated fixture/save behavior, host commit failure behavior and installed portability remain untested. macOS arm64 is the practical first native candidate; a supported profile and toolchain inputs must be selected and executed during phase work. Other rows require their own evidence.
+
+A failed public-core prerequisite must remain visible. Independent synthetic/contract/host work may continue within authorized scope, but the real-core gate stays pending. Substituting another core requires an explicit requirements/roadmap revision preserving the accepted real-core/progress outcome. This roadmap does not authorize publication or renew any upstream safety stop.
