@@ -20,7 +20,7 @@ A host author compiles a C program using public SDK declarations and observes a 
 | Real-core probe | Full-SHA nesturbator embedded static target | Separate build/link/create/destroy feasibility proof; no cartridge/frame run. |
 | Data layer | In-memory synthetic guest media only | No database or host durability in this phase. |
 | Auth, UI, device APIs | None | Native SDK and headless consumer have no service/UI layer. |
-| Hosted checks | GitHub Actions standard `macos-15` arm64 | Prepared locally; owner/account cost and activation remain gated. |
+| Hosted checks | GitHub Actions standard `macos-15` arm64 | Plan 04 prepares locally; Plan 05 gates actual owner/account cost and concrete publication approval, then requires a successful hosted run before Phase 1 acceptance. |
 | Layout | `include/libfuturo/`, `src/`, `examples/synthetic/`, `tests/`, `cmake/`, `scripts/` | Small public/private/test boundaries with no private consumer include path. |
 
 ## Stack touched in Phase 1

@@ -249,14 +249,14 @@ Apple says Xcode/Command Line Tools include Clang and the macOS SDK; CLI develop
 
 ## Validation Architecture
 
-The config contains the exact line `"nyquist_validation": true,` `[VERIFIED: .planning/config.json:25]`, so include validation architecture. No build/test files exist yet; harness/script are Wave 0 work. `[CITED: START-HERE.md; .planning/phases/01-executable-synthetic-session/01-CONTEXT.md]`
+The config contains the exact line `"nyquist_validation": true,` `[VERIFIED: .planning/config.json:25]`, so include validation architecture. No build/test files exist yet; Plan 01 creates the harness/script in Wave 1, with infrastructure expansions in Waves 2–4 and gated hosted acceptance in Wave 5. No separate Wave 0 plan exists. `[CITED: START-HERE.md; .planning/phases/01-executable-synthetic-session/01-CONTEXT.md]`
 
 ### Test Framework
 
 | Property | Value |
 |----------|-------|
 | Framework | CMake 3.25+ and CTest; plain C assertions |
-| Config | CMake/test registration to add in Wave 0 |
+| Config | CMake/test registration to add in Plan 01, Wave 1 |
 | Quick run | `./scripts/check.sh` — proposed, not implemented/run |
 | Full suite | `./scripts/check.sh` — same local/CI command, proposed |
 
@@ -266,26 +266,25 @@ Script should configure arm64, build SDK/synthetic consumer and embedded core ta
 
 | Req | Behavior | Test | Command | Exists? |
 |-----|----------|------|---------|---------|
-| SPEC-02 | Experimental status/compatibility axes are clear | Docs review | `./scripts/check.sh` + review | No, Wave 0 |
-| SDK-01 | Public C consumer compiles without private includes | Compile/smoke | `./scripts/check.sh` | No, Wave 0 |
-| CORE-01 | Synthetic identity/capabilities/limits/unsupported | Contract | `./scripts/check.sh` | No, Wave 0 |
-| CORE-02 | Lifecycle, serialization, partial-init cleanup | Contract | `./scripts/check.sh` | No, Wave 0 |
-| CORE-04 | Input sampling/order | Contract | `./scripts/check.sh` | No, Wave 0 |
-| CORE-05 | Literal progress/stop/overshoot | Contract | `./scripts/check.sh` | No, Wave 0 |
-| CORE-06 | Video metadata/extent/lifetime/short buffer | Boundary | `./scripts/check.sh` | No, Wave 0 |
-| CORE-07 | Audio format/rate/layout/count/capacity | Boundary | `./scripts/check.sh` | No, Wave 0 |
-| CONF-01 | Public host matches independent session oracle | Integration | `./scripts/check.sh` | No, Wave 0 |
+| SPEC-02 | Experimental status/compatibility axes are clear | Docs review | `./scripts/check.sh` + review | No, Waves 1/2/4 |
+| SDK-01 | Public C consumer compiles without private includes | Compile/smoke | `./scripts/check.sh` | No, Wave 1 |
+| CORE-01 | Synthetic identity/capabilities/limits/unsupported | Contract | `./scripts/check.sh` | No, Wave 1 |
+| CORE-02 | Lifecycle, serialization, partial-init cleanup | Contract | `./scripts/check.sh` | No, Waves 1/3 |
+| CORE-04 | Input sampling/order | Contract | `./scripts/check.sh` | No, Waves 1/3 |
+| CORE-05 | Literal progress/stop/overshoot | Contract | `./scripts/check.sh` | No, Waves 1/3 |
+| CORE-06 | Video metadata/extent/lifetime/short buffer | Boundary | `./scripts/check.sh` | No, Waves 1/3 |
+| CORE-07 | Audio format/rate/layout/count/capacity | Boundary | `./scripts/check.sh` | No, Waves 1/3 |
+| CONF-01 | Public host matches independent session oracle | Integration | `./scripts/check.sh` | No, Waves 1/3 |
 
 Add one invalid request, controlled init failure, preflight no-progress check and a wrong expected literal that demonstrably fails. Keep source build/link result separate from real-core session proof.
 
-### Wave 0 Gaps
+### Infrastructure by Plan Wave
 
-- [ ] Public C declarations and experimental/compatibility notes.
-- [ ] CMake project, synthetic core, C host and CTest registration.
-- [ ] Generated fixture and independent literal oracle.
-- [ ] Partial-init cleanup, invalid/buffer-boundary cases and wrong-expectation control.
-- [ ] Canonical script and macOS arm64 GitHub workflow invoking it.
-- [ ] Full-SHA FetchContent and bounded core link/create/destroy probe.
+- [ ] Wave 1 / Plan 01: public C declarations, compatibility notes, CMake, synthetic core, C host, CTest, canonical script, generated fixture and independent literal oracle.
+- [ ] Wave 2 / Plan 02: full-SHA FetchContent and bounded core build/link/create/destroy probe; compatibility/seam notes.
+- [ ] Wave 3 / Plan 03: partial-init cleanup, invalid/buffer-boundary cases and wrong-expectation control.
+- [ ] Wave 4 / Plan 04: locally prepared macOS arm64 workflow invoking the canonical script and calibrated configuration checker.
+- [ ] Wave 5 / Plan 05 acceptance gate: concrete review/account authorization, conditional publication/activation and actual successful hosted run. This creates no separate test foundation and cannot pass by local configuration inspection.
 
 ## Security Domain
 
@@ -329,9 +328,11 @@ No training-only technical facts are presented. Recommendations are labeled and 
 
 ## Open Questions and Evidence Limits
 
-1. **Will exact pinned source build/link/create on arm64?** CMake/header support is source-reviewed; no probe ran. Plan a bounded libfuturo-owned compile/link/create/destroy check, not upstream tests/campaigns.
-2. **What will CI cost this account?** Need repository visibility, owner plan, remaining included usage, billing/budget state, runner SKU and run-volume estimate before activation.
-3. **Does the release archive contain the expected package?** Name/checksum are public; contents were not fetched. Prefer source, or inspect and verify the archive before use.
+1. **Will exact pinned source build/link/create on arm64? — RESOLVED: execution-gate disposition, runtime unproven.** Plan 02 task 1 is the bounded arm64 compile/link/create/destroy acceptance gate for the exact full-SHA source. Header/CMake review is not runtime proof; a failed or unavailable pin remains a visible blocker and synthetic success cannot replace it. No upstream tests/campaigns are authorized.
+2. **What will CI cost this account? — RESOLVED: account-gated disposition, actual billing facts unproven.** Plan 04 records actual repository visibility, owner plan, included usage, billing/budget/payment state, standard runner SKU and bounded run-volume estimate where authorized access allows. Plan 05 requires those actual-account facts and concrete maintainer approval before publication/activation. Published rates alone do not resolve this evidence; missing access/facts preserve the stop and Phase 1 remains incomplete until the required hosted job succeeds.
+3. **Does the release archive contain the expected package? — RESOLVED: not applicable to the selected acquisition route.** Plans select full-SHA FetchContent source and do not use the release archive. Archive contents remain uninspected, with no archive/package qualification claim. Any later switch to the archive must reopen its checksum/content/license validation before use.
+
+These markers close research question disposition only. They do not mark runtime/account evidence as proved or waive the Plan 02/05 acceptance gates.
 
 No upstream/libfuturo build or test, cartridge/frame run, save round-trip, upstream campaign, hardware run, installed consumer or billing inspection occurred.
 

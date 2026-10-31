@@ -40,6 +40,6 @@ Output: `items: []`; coverage applicable/resolved/unresolved all zero, verificat
 ## Other unresolved prerequisites
 
 - Public nesturbator pin build/link/create/destroy is source-supported but unexecuted. Plan 02 runs it early; a failure stays visible and cannot be replaced by synthetic success.
-- GitHub actual owner plan, usage, visibility, budget/payment settings and run volume remain unknown. Plan 04 prepares the record/workflow locally; no repository creation/upload or activation is authorized by planning. Pending activation is not CI pass.
+- GitHub actual owner plan, usage, visibility, budget/payment settings and run volume remain unknown. Plan 04 prepares the record/workflow locally; Plan 05 gates publication/activation on verified account facts and concrete approval, then requires an actual successful hosted run. No repository creation/upload or activation is authorized by planning. Pending activation is not CI pass and leaves Phase 1 incomplete.
 - Proposed `./scripts/check.sh` and all implementation paths are pending creation by Plan 01; there is no prior proven command. Cold source acquisition/build duration is unmeasured; sixty seconds is a feedback target, not a false bound. Use bounded command timeouts and report actual latency.
 - Compiler patch identity is observed per run; `macos-15` pins OS major/architecture, not a provider image patch. No compatibility/performance/other-platform or installed-consumer claim follows.

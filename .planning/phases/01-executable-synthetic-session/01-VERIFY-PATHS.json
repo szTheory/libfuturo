@@ -6,7 +6,7 @@
   "working_directory": "checkout root",
   "script_exists_at_planning": false,
   "executed": false,
-  "downstream_order": ["01-01 Task 2", "01-02", "01-03", "01-04"],
+  "downstream_order": ["01-01 Task 2", "01-02", "01-03", "01-04", "01-05"],
   "builtin_probe": {
     "command": "gsd_run check verify-command-paths 1",
     "status": "not_applicable",
