@@ -1,8 +1,8 @@
 # libfuturo product direction
 
-Updated 2026-10-31 during initialization. [PROJECT.md](PROJECT.md) owns accepted product direction. Detailed requirements and the active milestone phase structure are still to be scoped and approved through GSD; this rolling view is not a second task tracker or a support claim.
+Updated 2026-10-31 during initialization. [PROJECT.md](PROJECT.md) owns accepted product direction and [REQUIREMENTS.md](REQUIREMENTS.md) contains the approved v1 requirements. Project-structure selection and active milestone phase approval remain pending; this rolling view is not a second task tracker or a support claim.
 
-## Immediate — accepted outcome, detailed scope pending
+## Immediate — accepted outcome and requirements, phase structure pending
 
 **Outcome:** a developer uses public installed artifacts to run one real core through a native headless consumer, exchange logical input and described A/V, handle defined failures, preserve game-written saves across process restart and close correctly.
 
@@ -12,7 +12,7 @@ Updated 2026-10-31 during initialization. [PROJECT.md](PROJECT.md) owns accepted
 
 **Decisive unknowns:** exact package availability, adapter mappings, save identity/import/write behavior and the cost of the selected verification path. Source reviews are promising but no implementation or runtime qualification exists here.
 
-**Promotion/defer trigger:** accepted REQUIREMENTS.md/ROADMAP.md define executable commitments. A material core blocker may promote muhtari or the researched SameBoy fallback while preserving the real-core/progress outcome and recording the change. Preserve existing upstream stops.
+**Promotion/defer trigger:** approved REQUIREMENTS.md defines scope; ROADMAP.md will assign its phase commitments after the remaining structure/roadmap choices. A material core blocker may promote muhtari or the researched SameBoy fallback while preserving the real-core/progress outcome and recording the change. Preserve existing upstream stops.
 
 ## Near — proposed comparisons and actual play
 

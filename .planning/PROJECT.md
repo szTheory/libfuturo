@@ -16,7 +16,7 @@ A core and host can integrate correctly from explicit, testable rules, with pred
 
 ### Active
 
-These are the accepted initial direction expressed as implementation hypotheses. Detailed requirements and the milestone phase structure follow in REQUIREMENTS.md and ROADMAP.md after their workflow gates.
+These are the accepted initial direction expressed as implementation hypotheses. [REQUIREMENTS.md](REQUIREMENTS.md) now contains the approved detailed requirements; the milestone phase structure still follows in ROADMAP.md after the project-structure and roadmap gates.
 
 - [ ] Define the smallest coherent native contract for identity/capabilities, instance lifecycle, authorized media/configuration, logical input, bounded guest execution, software video/audio, persistent game-save exchange, errors, limits and teardown.
 - [ ] Provide a small C-compatible SDK whose public declarations, examples, compatibility notes and tests agree with the normative rules.
