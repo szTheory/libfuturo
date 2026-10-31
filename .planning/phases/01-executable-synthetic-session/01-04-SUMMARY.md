@@ -79,7 +79,6 @@ coverage:
     human_judgment: false
   - id: D4
     description: The prepared single-job workflow uses the selected macOS arm64 runner, immutable read-only checkout, explicit activation gate, and the canonical local command; its local checker rejects a changed command.
-    requirement: AUTO-01
     verification:
       - kind: other
         ref: "cmake -DWORKFLOW_FILE=.github/workflows/native.yml -P cmake/CheckWorkflow.cmake; pass for authored file and fail for temporary changed-command copy"
@@ -89,7 +88,7 @@ coverage:
         status: pass
     human_judgment: false
   - id: D5
-    description: Account identity, repository visibility/existence, plan and billing state, run volume, spend cap, publication approval, and hosted execution remain unresolved and unclaimed.
+    description: The authenticated GitHub login is szTheory; target repository existence/visibility, plan and billing state, run volume, spend cap, publication approval, and hosted execution remain unresolved and unclaimed.
     requirement: SPEC-02
     verification:
       - kind: other
