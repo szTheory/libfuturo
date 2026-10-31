@@ -30,6 +30,11 @@ printf 'Clang: %s (%s)\n' "$CLANG_PATH" "$("$CLANG_PATH" --version | head -n 1)"
 printf 'CMake: %s (%s)\n' "$(command -v cmake)" "$(cmake --version | head -n 1)"
 printf 'CTest: %s (%s)\n' "$(command -v ctest)" "$(ctest --version | head -n 1)"
 printf 'SDK: macOS %s at %s\n' "$SDK_VERSION" "$SDK_PATH"
+printf 'GitHub runner image: ImageOS=%s ImageVersion=%s\n' \
+  "${ImageOS:-not-provided}" "${ImageVersion:-not-provided}"
+
+cmake "-DWORKFLOW_FILE=$ROOT_DIR/.github/workflows/native.yml" \
+  -P "$ROOT_DIR/cmake/CheckWorkflow.cmake"
 
 BUILD_DIR="$ROOT_DIR/build/check"
 NETWORK_CONFIGURE_TIMEOUT_SECONDS=300
