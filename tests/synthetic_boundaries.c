@@ -117,6 +117,7 @@ static int result_is_rejected(const lf_run_result *result,
                               uint64_t expected_position) {
   return result->struct_size == sizeof(*result) &&
          result->actual_units == 0U && result->overshoot_units == 0U &&
+         result->sampled_buttons == 0U &&
          result->video_valid == 0U && result->audio_valid == 0U &&
          result->video_extent_bytes == 0U &&
          result->audio_produced_samples == 0U &&
@@ -685,6 +686,7 @@ static int test_work_and_lifetime_boundaries(void) {
   request = make_request(0U, NULL, 0U, 0U, NULL, 0U);
   CHECK(lf_advance(instance, &request, &result) == LF_OK &&
             result.actual_units == 0U && result.cumulative_units == 0U &&
+            result.sampled_buttons == 0U &&
             result.video_valid == 0U && result.audio_valid == 0U &&
             result.video_extent_bytes == 0U &&
             result.audio_produced_samples == 0U &&
@@ -730,6 +732,7 @@ static int test_work_and_lifetime_boundaries(void) {
   result = (lf_run_result){.struct_size = sizeof(result)};
   CHECK(lf_advance(instance, &request, &result) == LF_OK &&
             result.actual_units == 0U && result.cumulative_units == 8U &&
+            result.sampled_buttons == 0U &&
             result.video_valid == 0U && result.audio_valid == 0U,
         "zero work at the lifetime boundary remains a no-op");
   CHECK(lf_destroy(&instance) == LF_OK, "work boundary owner destroyed");

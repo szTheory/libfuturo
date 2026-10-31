@@ -43,7 +43,7 @@ Audio uses native-endian signed `int16_t` samples, mono interleaved, with rate n
 
 All guest progress, accumulator values, sample values, extents, and sample counts use bounded integer arithmetic. The profile performs no floating-point conversion or rounding. This describes the synthetic profile only; it does not promise a host-time rate or asynchronous cancellation.
 
-Every successful positive advance reports the requested and actual steps, sampled buttons, cumulative position, budget-reached stop reason, zero overshoot, and complete audio/video metadata. Successful zero-work calls report zero actual work, false validity flags, and zero output counts/extents while retaining the profile's format metadata. A valid result record on rejection is initialized deterministically with zero actual work, overshoot, output validity/counts/extents, unchanged cumulative state, and `LF_STOP_REJECTED`.
+Every successful positive advance reports the requested and actual steps, sampled buttons, cumulative position, budget-reached stop reason, zero overshoot, and complete audio/video metadata. Successful zero-work calls report zero actual work, zero `sampled_buttons`, false validity flags, and zero output counts/extents while retaining the profile's format metadata. Rejected calls with a valid result record also leave `sampled_buttons` at zero. Consumers should treat this field as meaningful only when `actual_units` is positive. A valid result record on rejection is initialized deterministically with zero actual work, overshoot, output validity/counts/extents, unchanged cumulative state, and `LF_STOP_REJECTED`.
 
 ## In-memory media
 
