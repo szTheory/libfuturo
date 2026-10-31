@@ -255,7 +255,6 @@ lf_status lf_advance(lf_instance *instance, const lf_run_request *request,
     return LF_INVALID_ARGUMENT;
   }
   out->cumulative_units = instance->cumulative_units;
-  out->sampled_buttons = instance->pending_buttons;
   if (request == NULL) {
     return LF_INVALID_ARGUMENT;
   }
