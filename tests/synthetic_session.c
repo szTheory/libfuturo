@@ -30,7 +30,7 @@ static int check_capability(const char *name, lf_capability capability,
   return 1;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
   lf_profile profile = {.struct_size = sizeof(profile)};
   lf_instance *instance = NULL;
   uint8_t video[3][4];
@@ -42,6 +42,14 @@ int main(void) {
   size_t retained_audio_count = 0U;
   size_t row_index = 0U;
   int exit_code = 0;
+  int wrong_expected_video = 0;
+
+  if (argc == 2 && strcmp(argv[1], "--wrong-expected-video") == 0) {
+    wrong_expected_video = 1;
+  } else if (argc != 1) {
+    (void)fprintf(stderr, "synthetic_session: unknown argument\n");
+    return 2;
+  }
 
   REQUIRE(lf_get_profile("synthetic-v1", &profile) == LF_OK,
           "synthetic-v1 profile query");
@@ -145,8 +153,18 @@ int main(void) {
                 result.audio_produced_samples == expected->audio_sample_count,
             "audio output metadata");
     for (size_t pixel = 0U; pixel < 4U; ++pixel) {
-      REQUIRE(video[row_index][pixel] == expected->video_bytes[pixel],
-              "independent literal video byte");
+      uint8_t expected_pixel = expected->video_bytes[pixel];
+      if (wrong_expected_video && row_index == 2U && pixel == 3U) {
+        expected_pixel = 13U;
+      }
+      if (video[row_index][pixel] != expected_pixel) {
+        (void)fprintf(stderr,
+                      "synthetic_session: video mismatch at row %zu pixel %zu expected=%u actual=%u\n",
+                      row_index, pixel, (unsigned int)expected_pixel,
+                      (unsigned int)video[row_index][pixel]);
+        exit_code = 1;
+        goto cleanup;
+      }
     }
     for (size_t sample = 0U; sample < expected->audio_sample_count; ++sample) {
       REQUIRE(audio[row_index][sample] == expected->audio_samples[sample],
