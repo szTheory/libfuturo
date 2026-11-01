@@ -64,3 +64,17 @@ The manual-only activation gate and pending owner/account review remain unchange
 _Fixed: 2026-10-31T23:33:35Z_  
 _Fixer: the agent (gsd-code-fixer)_  
 _Iteration: 1_
+
+## Current-source verification refresh — 2026-11-01
+
+The following fixes extend the historical record above. Fresh `./scripts/check.sh` rebuilt the changed declarations/tests and passed all required CTests plus the relocated installed-consumer save/restart route. See `evidence/refresh-check.log` and `evidence/refresh-required-results.tsv`. No hosted job or publication ran.
+
+## Fixed Issues
+
+### CR-02: [RESOLVED — original severity: BLOCKER] Escaped YAML event key bypasses the manual-only gate
+
+The deliberately narrow scanner now rejects every noncanonical entry in the `on` block and unsupported top-level YAML syntax, including escaped keys, tags, aliases and flow forms. Canonical controls preserve literal backslashes through awk's environment and reject escaped push and merge-key entries as well as the three existing spellings. The authored manual-only workflow passes.
+
+### WR-04: [RESOLVED — original severity: WARNING] Overlapping audio and video spans can corrupt successful output
+
+The public header, shared ownership obligation and synthetic profile explicitly require declared audio/video destinations to be disjoint from each other and records/instance storage. Overlap is invalid caller use with no detection promise. A new public boundary test verifies exactly adjacent spans in one allocation retain independent literal audio/video output and trailing canaries. This clarifies caller validity without changing the C layout or claiming overlap rejection.

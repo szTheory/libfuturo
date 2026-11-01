@@ -42,6 +42,12 @@ Before verification/UAT:
 
 The installed `workflow.human_verify_mode: end-of-phase` avoids ordinary mid-flight verification halts; it does not remove decision/action gates, explicit blocking-human requirements or the verify-work workflow's final confirmation when everything is auto-covered. Preserve those required gates and report precisely what still needs input. Do not claim unattended behavior that instructions/configuration have not established, invent an unsupported zero-UAT config value, enable automatic phase advance, or fake passing coverage to suppress a prompt.
 
+## Completed-phase verification refreshes
+
+When refreshing a stale verifier record, distinguish historical exact-source acceptance from current-source qualification. Preserve a completed, approved hosted checkpoint at its recorded commit and label later source hosted-unqualified when the accepted scope does so. Do not turn a stale fingerprint into a renewed publication/run requirement or budget; cite an explicit current requirement before adding that gate. Re-run current local checks and recompute the report fingerprint through the supported owner. Keep source-identity limits visible.
+
+A refresh does not execute the completed plans again. Reconcile generated state after `phase.complete`: retain the actual completed-plan total and milestone gaps, and route to the next stale phase instead of starting a new milestone because all plan summaries exist.
+
 ## CI/CD and release efficiency
 
 Whenever authoring, monitoring, reviewing or responding to a CI/release run, use available timings, logs and relevant history to look for clear avoidable toil: duplicate builds/setup, repeated dependency installs, unnecessary serialization, irrelevant jobs, stale cache misses, excessive retries or redundant polling. Consider queue/setup time separately from execution and inspect the critical path. This is a short part of the current work, not a mandatory extra audit on every run.

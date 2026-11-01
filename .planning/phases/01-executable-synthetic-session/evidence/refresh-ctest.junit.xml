@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Darwin-clang"
+	tests="14"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname="MacBook-Pro.local"
+	time="7"
+	timestamp="2026-11-01T12:36:07"
+	>
+	<testcase name="synthetic_tracer" classname="synthetic_tracer" time="0.246216" status="run">
+		<properties/>
+		<system-out>profile: synthetic-v1 core=synthetic build=09b9b5379c09-dirty api=1 behavior=1
+limits: input-mask=3 work/call=4 guest/session=8 quantum=1 overshoot=0
+capability logical-input: LF_OK, supported=1
+capability bounded-execution: LF_OK, supported=1
+capability software-video: LF_OK, supported=1
+capability audio: LF_OK, supported=1
+capability in-memory-media-copy: LF_OK, supported=1
+capability snapshot: LF_UNSUPPORTED, supported=0
+capability hardware-video: LF_UNSUPPORTED, supported=0
+capability concurrent-use: LF_UNSUPPORTED, supported=0
+call 1 input=0 requested=1 actual=1 cumulative=1 stop=LF_STOP_BUDGET_REACHED overshoot=0
+  video=Gray8 2x2 stride=2 extent=4 bytes=1,1,0,2
+  audio=S16_NATIVE mono interleaved rate=8000/1 samples=2: 16 -16
+  media=synthetic-media-v1 extent=4 generation=1 bytes=76,70,1,1
+call 2 input=1 requested=2 actual=2 cumulative=3 stop=LF_STOP_BUDGET_REACHED overshoot=0
+  video=Gray8 2x2 stride=2 extent=4 bytes=3,5,1,8
+  audio=S16_NATIVE mono interleaved rate=8000/1 samples=4: 48 -48 80 -80
+  me...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="synthetic_session" classname="synthetic_session" time="0.240285" status="run">
+		<properties/>
+		<system-out>synthetic_session: three literal session rows passed
+</system-out>
+	</testcase>
+	<testcase name="oracle_negative_control" classname="oracle_negative_control" time="0.116374" status="run">
+		<properties/>
+		<system-out>-- oracle_negative_control: detected expected video mismatch (normal exit 0, wrong exit 1)
+</system-out>
+	</testcase>
+	<testcase name="synthetic_boundaries" classname="synthetic_boundaries" time="0.221481" status="run">
+		<properties/>
+		<system-out>synthetic_boundaries: lifecycle and public boundary cases passed
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_probe" classname="nesturbator_probe" time="0.0601343" status="run">
+		<properties/>
+		<system-out>nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_session" classname="nesturbator_session" time="0.269306" status="run">
+		<properties/>
+		<system-out>nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass frames=8 ticks=5718168 audio_samples=799
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_save_restart" classname="nesturbator_save_restart" time="0.387825" status="run">
+		<properties/>
+		<system-out>-- nesturbator_save_restart: fixture-digest=sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 result=pass
+-- nesturbator_save_restart: real-save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass
+-- nesturbator_save_restart: failed-write-recovery=old-commit-old-ack-fresh-restorer result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_load_failures" classname="nesturbator_load_failures" time="1.049" status="run">
+		<properties/>
+		<system-out>nesturbator_session: load-failures refused-loads=13 allocations=1 result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_frame_failures" classname="nesturbator_frame_failures" time="0.273894" status="run">
+		<properties/>
+		<system-out>nesturbator_session: jam-terminal latch-and-reload result=pass
+nesturbator_session: frame-failures capacities=checked jam=latched,reload-recovers result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_oracle_negative_control" classname="nesturbator_oracle_negative_control" time="0.654583" status="run">
+		<properties/>
+		<system-out>-- nesturbator_oracle_negative_control: detected expected RGB mismatch (normal exit 0, wrong exit 1)
+</system-out>
+	</testcase>
+	<testcase name="conformance" classname="conformance" time="0.627089" status="run">
+		<properties/>
+		<system-out>-- conformance: positive API assertions pass; isolated load and guest-time violations fail with their exact obligation diagnostics
+</system-out>
+	</testcase>
+	<testcase name="required_result_controls" classname="required_result_controls" time="0.00534179" status="run">
+		<properties/>
+		<system-out>-- required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported result=pass
+</system-out>
+	</testcase>
+	<testcase name="process_tree_cleanup" classname="process_tree_cleanup" time="3.2525" status="run">
+		<properties/>
+		<system-out>process_tree_cleanup: late TERM-resistant descendant stopped after leader exit; result=pass
+</system-out>
+	</testcase>
+	<testcase name="contract_traceability" classname="contract_traceability" time="0.00996571" status="run">
+		<properties/>
+		<system-out>-- contract traceability: eight shared obligations map to the public API, both profiles, example, and executable assertions
+</system-out>
+	</testcase>
+</testsuite>

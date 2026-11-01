@@ -74,3 +74,7 @@ created: "2026-11-01"
 | Threats found | 0 |
 | Closed | 16 |
 | Open | 0 |
+
+## Current-source recheck — 2026-11-01
+
+The plan-authored register remains closed at ASVS level 1. Current source still validates output bounds before mutation, preserves caller ownership, verifies the dependency before adding it, and guards the manual-only workflow. The refreshed code review strengthened trigger scanning against escaped/merge syntax and clarified disjoint output spans. The fresh canonical route passed its calibrated controls, lifecycle/boundary checks, and all required route results (`evidence/refresh-check.log`). Historical hosted/publication evidence and the accepted in-process trust risk retain their original scope; no authority was renewed.

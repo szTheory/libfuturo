@@ -3,6 +3,14 @@ phase: 01
 review: 01-REVIEW.md
 titles: json
 findings:
+  - id: CR-02
+    severity: critical
+    disposition: fixed
+    title: "[RESOLVED — original severity: BLOCKER] Escaped YAML event key bypasses the manual-only gate"
+  - id: WR-04
+    severity: warning
+    disposition: fixed
+    title: "[RESOLVED — original severity: WARNING] Overlapping audio and video spans can corrupt successful output"
   - id: CR-01
     severity: critical
     disposition: fixed
@@ -20,14 +28,16 @@ findings:
     disposition: fixed
     title: "Most required CTests have no execution timeout"
 open: 0
-total: 4
-recorded: 2026-10-31T23:37:16.706Z
+total: 6
+recorded: 2026-11-01T17:38:21.958Z
 ---
 
 # Phase 01: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
+| CR-02 | critical | fixed | 01-REVIEW-FIX.md |
+| WR-04 | warning | fixed | 01-REVIEW-FIX.md |
 | CR-01 | critical | fixed | 01-REVIEW-FIX.md (not in the current review) |
 | WR-01 | warning | fixed | 01-REVIEW-FIX.md (not in the current review) |
 | WR-02 | warning | fixed | 01-REVIEW-FIX.md (not in the current review) |

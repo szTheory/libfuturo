@@ -1,7 +1,7 @@
 ---
 phase: "01"
 slug: "executable-synthetic-session"
-status: complete
+status: validated
 nyquist_compliant: true
 wave_0_complete: false
 created: "2026-10-31"
@@ -86,7 +86,7 @@ All Phase 1 product behaviors have an automated verification path. Plan 05's con
 - [x] Feedback latency assessed: latest local CTest suite was 0.39 seconds; the exact full-command wall time was not separately measured here. Earlier cold dependency populate/configure was 3.2 seconds.
 - [x] `nyquist_compliant: true` set in frontmatter after this audit.
 
-**Validation:** complete. The identity-bound publication approval remains documented separately in `01-05-SUMMARY.md`.
+**Validation:** validated. The identity-bound publication approval remains documented separately in `01-05-SUMMARY.md`.
 
 ## Validation Audit 2026-11-01
 
@@ -95,3 +95,7 @@ All Phase 1 product behaviors have an automated verification path. Plan 05's con
 | Gaps found | 0 |
 | Resolved | 14 |
 | Escalated | 0 |
+
+## Current-source reconciliation
+
+On 2026-11-01, the five Phase 1 CTests passed from `build/check` (0.44 seconds). The existing requirement/task map covers all nine Phase 1 requirements; no missing test harness was found. A fresh `./scripts/check.sh` source rebuild then passed all 14 required CTests and all 15 required route results, including the relocated installed consumer; see `evidence/refresh-check.log` and `evidence/refresh-required-results.tsv`. The focused review found and resolved the escaped-trigger and output-span contract gaps; current verifier evidence is recorded in `01-VERIFICATION.md`. The original hosted run remains evidence only for its original source identity; no new dispatch is authorized. `wave_0_complete: false` is preserved because no Wave 0 ran.

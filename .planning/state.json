@@ -25,9 +25,9 @@
     }
   ],
   "next": {
-    "command": "/gsd-execute-phase 01",
-    "label": "Refresh stale Phase 1 verification",
-    "reason": "Milestone audit found CORE-03 partial and all four verifier reports stale; resume completed-plan verification gates while preserving spent hosted authority"
+    "command": "$gsd-execute-phase 02",
+    "label": "Refresh Phase 02 verification",
+    "reason": "Phase 01 refresh passed; Phase 02\u201304 fingerprints remain stale and milestone remains open for CORE-03"
   },
-  "updated_at": "2026-11-01T17:23:01Z"
+  "updated_at": "2026-11-01T17:53:34Z"
 }

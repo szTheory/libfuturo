@@ -1,10 +1,11 @@
 ---
 phase: 01-executable-synthetic-session
-verified: 2026-11-01T00:39:03Z
+verified: 2026-11-01T17:51:51Z
 status: passed
-score: 28/28 must-haves verified
+score: 20/20 must-haves verified
 covered_files:
   - .github/workflows/native.yml
+  - .gitignore
   - .planning/phases/01-executable-synthetic-session/01-01-PLAN.md
   - .planning/phases/01-executable-synthetic-session/01-01-SUMMARY.md
   - .planning/phases/01-executable-synthetic-session/01-02-PLAN.md
@@ -14,28 +15,53 @@ covered_files:
   - .planning/phases/01-executable-synthetic-session/01-04-PLAN.md
   - .planning/phases/01-executable-synthetic-session/01-04-SUMMARY.md
   - .planning/phases/01-executable-synthetic-session/01-05-PLAN.md
+  - .planning/phases/01-executable-synthetic-session/01-05-PUBLIC-CANDIDATE.md
   - .planning/phases/01-executable-synthetic-session/01-05-SUMMARY.md
+  - .planning/phases/01-executable-synthetic-session/01-ASSUMPTIONS.md
+  - .planning/phases/01-executable-synthetic-session/01-CONTEXT.md
+  - .planning/phases/01-executable-synthetic-session/01-PROFILE.md
+  - .planning/phases/01-executable-synthetic-session/01-REVIEW-DISPOSITION.md
+  - .planning/phases/01-executable-synthetic-session/01-REVIEW-FIX.md
+  - .planning/phases/01-executable-synthetic-session/01-REVIEW.md
+  - .planning/phases/01-executable-synthetic-session/01-SECURITY.md
+  - .planning/phases/01-executable-synthetic-session/01-UI-REVIEW.md
+  - .planning/phases/01-executable-synthetic-session/01-USER-SETUP.md
+  - .planning/phases/01-executable-synthetic-session/01-VALIDATION.md
+  - .planning/phases/01-executable-synthetic-session/evidence/refresh-check.log
+  - .planning/phases/01-executable-synthetic-session/evidence/refresh-ctest.junit.xml
+  - .planning/phases/01-executable-synthetic-session/evidence/refresh-identity.txt
+  - .planning/phases/01-executable-synthetic-session/evidence/refresh-required-results.tsv
   - CMakeLists.txt
   - LICENSE
   - README.md
+  - cmake/CheckContract.cmake
   - cmake/CheckWorkflow.cmake
   - cmake/ExpectOracleFailure.cmake
   - cmake/NesturbatorProbe.cmake
   - docs/ci-activation.md
+  - docs/contract.md
   - docs/development.md
   - docs/nesturbator-seams.md
   - docs/synthetic-profile.md
   - examples/synthetic/main.c
   - include/libfuturo/libfuturo.h
   - scripts/check.sh
+  - src/libfuturo_internal.h
+  - src/nesturbator_adapter.c
   - src/synthetic.c
   - tests/nesturbator_probe.c
   - tests/synthetic_boundaries.c
   - tests/synthetic_oracle.h
   - tests/synthetic_session.c
-covered_digest: "v4:sha256:7ab5799dbab8308c9a52dae360323bb43e52992f2f2cc394169a66620847a45f"
+covered_digest: "v4:sha256:9c6c9c242c54b7983caafa5088e61b776f878bc9f2cd394055bf30f62e80830b"
 behavior_unverified: 0
 overrides_applied: 0
+re_verification:
+  previous_status: passed
+  previous_score: 28/28
+  gaps_closed: []
+  gaps_remaining: []
+  regressions: []
 decision_coverage:
   honored: 12
   total: 12
@@ -45,9 +71,9 @@ decision_coverage:
 # Phase 1: Executable Synthetic Session Verification Report
 
 **Phase Goal:** As a host author, I want to compile and run a small C program against the public SDK, so that I can observe a complete prescribed synthetic session with explicit ownership, timing, and output behavior.
-**Verified:** 2026-11-01T00:39:03Z
+**Verified:** 2026-11-01T17:51:51Z
 **Status:** passed
-**Re-verification:** No — initial verification
+**Re-verification:** Yes — stale-report refresh against current source and retained evidence; the prior report passed, and this refresh did not repeat its approved hosted checkpoint.
 
 ## User Flow Coverage
 
@@ -55,173 +81,186 @@ User story: “As a host author, I want to compile and run a small C program aga
 
 | Step | Expected | Evidence | Status |
 |---|---|---|---|
-| Build and run the checkout-local consumer | `./scripts/check.sh` builds the public C host and runs the required checks from the checkout root. | `README.md`, `docs/development.md`, and the final saved `build/check/ctest-output.log`; generated consumer flags contain only `include/`. | ✓ |
-| Inspect the selected profile | The host prints identity, build, limits, supported capabilities, and explicit unsupported results. | `synthetic_tracer` output in `build/check/ctest-output.log`; profile and capability checks in `examples/synthetic/main.c` and `tests/synthetic_session.c`. | ✓ |
-| Observe the prescribed session | Three calls with input/work `(0,1)`, `(1,2)`, `(2,1)` report cumulative steps `1,3,4` and the expected video, audio, and in-memory media bytes. | `examples/synthetic/main.c` output matches the independent literal oracle in `tests/synthetic_oracle.h`; `synthetic_session` passes in the final five-test local run and the hosted run. | ✓ |
-| Check ownership and limits | Output buffers remain host-owned; the owner handle clears on destruction; bounded work and representative failure boundaries are explicit. | `docs/synthetic-profile.md`, `synthetic_boundaries`, and the test-owned fail-on-second-allocation case. | ✓ |
-| Reach the outcome | A host author can run the complete experimental synthetic session and interpret its ownership, guest-time, and A/V/media output. | The public C host, its observed output, independent value assertions, and exact-source hosted CTest run establish the stated outcome. | ✓ |
+| Build and run the checkout-local C consumer | C17 host compiles from the public header and runs through the selected native check route. | examples/synthetic/main.c includes the public header; generated host compile flags contain only include/. CMake links the host to libfuturo_test, built from the same implementation sources as libfuturo with sanitizer instrumentation; the production target is also built/exported. | ✓ |
+| Inspect the selected profile | Identity, limits, supported features, and unsupported results are explicit. | The actual synthetic_tracer output in evidence/refresh-check.log prints synthetic-v1, limits, five supported capabilities, and unsupported snapshot, hardware-video, and concurrent-use results. | ✓ |
+| Observe the prescribed session | Inputs 0, 1, 2 with work 1, 2, 1 yield cumulative steps 1, 3, 4 and the stated video, audio, and media bytes. | The tracer log contains all three rows; independent literal comparisons in tests/synthetic_session.c pass. | ✓ |
+| Check ownership, time, and failure bounds | Output buffers remain host-owned; guest progress has explicit units and limits; representative failures preserve state. | synthetic_session and synthetic_boundaries pass. The latter covers partial allocation failure, rejection atomicity, limits, arithmetic, capacities, canaries, and adjacent disjoint spans. | ✓ |
+| Reach the stated outcome | A host author can interpret this synthetic profile's complete output and its limitations. | The program prints the exact output values and metadata; docs/synthetic-profile.md, README.md, and docs/development.md describe ownership, time, experimental compatibility, and the in-memory-only media boundary. | ✓ |
+
+The MVP user-story validator returned true. The programmatic user flow is complete. The current source tree remains hosted-unqualified after the original approved checkpoint; the milestone audit explicitly treats that as a profile limitation and directs this refresh to reuse the historical hosted evidence.
 
 ## Goal Achievement
 
 ### Observable Truths
 
-| # | Truth | Status | Evidence |
-|---:|---|---|---|
-| 1 | A C host builds from public SDK declarations, and adopter documentation separates experimental source API, ABI, behavior, persistent-media, and snapshot compatibility claims. | ✓ VERIFIED | `examples/synthetic/main.c` includes the public header; generated host/session compile flags have only `-I.../include`. `docs/synthetic-profile.md` has a five-axis compatibility table and limits. |
-| 2 | The host queries synthetic identity, capabilities and limits, receives explicit unsupported results, and exercises owned create/use/destroy plus partial-init cleanup under serialized-call rules. | ✓ VERIFIED | `synthetic_tracer` and `synthetic_session` assert identity/capabilities; `synthetic_boundaries` verifies cleanup after the second allocation fails and repeated null-owner destruction. The profile docs state serialized-call rules. |
-| 3 | Logical input produces prescribed bounded software video/audio with interpretable ordering, metadata, capacities, and ownership. | ✓ VERIFIED | `synthetic_session` compares all three rows to independent literals; `synthetic_boundaries` checks capacities, strides, padding, canaries, and unchanged buffers. |
-| 4 | Bounded work reports guest-time unit, actual progress, stop reason, and overshoot, without claiming a wall-time deadline. | ✓ VERIFIED | The public result/profile contain these fields; the example and independent test check requested/actual/cumulative steps, `LF_STOP_BUDGET_REACHED`, and zero overshoot. Docs explicitly disclaim wall-time guarantees. |
-| 5 | The runnable example produces independent input/execution/A/V/in-memory-media results, and local plus CI checks exercise success and representative invalid/buffer cases. | ✓ VERIFIED | `synthetic_tracer`, `synthetic_session`, `synthetic_boundaries`, `oracle_negative_control`, and `nesturbator_probe` all passed locally. The one hosted run passed the same five tests. “Media” here is the four-byte synthetic in-memory result; no durable-save behavior is claimed. |
+The five roadmap success criteria are included. Plan declarations that restate them are mapped to the same evidence instead of being double-counted; distinct plan-only truths are listed separately.
 
-### Plan-Specific Must-Haves
+| # | Source | Truth | Status | Evidence |
+|---:|---|---|---|---|
+| 1 | Roadmap SC1 | A C host builds with public SDK declarations, and adopter docs distinguish experimental API, ABI, behavior, persistent-media, and snapshot compatibility. | ✓ VERIFIED | Public header and CMake public include interface; generated consumer flags have only include/. Compatibility axes appear in the synthetic profile, README, and developer guide. |
+| 2 | Roadmap SC2 | The host queries identity, capabilities, and limits; unsupported features are explicit; owned lifecycle, serialization, and partial-init cleanup are covered. | ✓ VERIFIED | synthetic_session checks profile/capabilities; synthetic_boundaries runs the fail-on-second-allocation case, balanced cleanup, null-owner clearing, and repeat-null destruction. Serialized-call rules are explicit in the header/profile docs. |
+| 3 | Roadmap SC3 | Logical input yields prescribed bounded software video/audio with enough ordering, format, extent, and ownership metadata to interpret it. | ✓ VERIFIED | The three rows in tests/synthetic_oracle.h are literal and compared by synthetic_session; output metadata and retained host buffers are asserted. |
+| 4 | Roadmap SC4 | Bounded execution reports guest-time units, actual progress, stop reason, and overshoot without implying a wall-time deadline. | ✓ VERIFIED | Profile and result records, tracer output, literal assertions, limit tests, and explicit wall-time disclaimer agree. |
+| 5 | Roadmap SC5; Plan 05 hosted criterion | The canonical local route exercises success and representative invalid/boundary controls, and the approved selected-profile hosted job passes on the reviewed source commit. | ✓ VERIFIED | The retained current-source local route passed all 14 CTests and 15 required result rows. Hosted run 41255584562 passed the required checks on the exact reviewed source commit c11145bb5b4197c5a65ef8cc570f1eededdd7ea4, as Plan 05 specifies. Later local fixes are not claimed as hosted-validated. |
+| 6 | Plan 01-01 | Spec-less and unclassified assumptions remain flagged instead of being described as SPEC-resolved. | ✓ VERIFIED | 01-ASSUMPTIONS.md still records 12 unresolved rows, including four unclassified rows; the profile/docs retain the stated limits. |
+| 7 | Plan 01-02 | The exact public Nesturbator pin builds, links, creates, and destroys without content loading or frame execution. | ✓ VERIFIED | NesturbatorProbe.cmake verifies public origin/full SHA; nesturbator_probe prints the exact revision and create/destroy marker in the retained local run. |
+| 8 | Plan 01-02 | The real-core feasibility probe remains distinct from synthetic acceptance. | ✓ VERIFIED | Separate nesturbator_probe target and required CTest; the code invokes only create/destroy. Synthetic checks cannot satisfy that CTest. |
+| 9 | Plan 01-02 | Input, timing, output-extent, and mutable-media seams are documented as source observations with later boundaries. | ✓ VERIFIED | docs/nesturbator-seams.md separates source observations from runtime evidence and assigns frame/session and durable-save work to later acceptance. |
+| 10 | Plan 01-02 | The probe introduces no sibling-checkout dependency, upstream test/campaign execution, or broader support claim. | ✓ VERIFIED | CMake probe fetches the exact public pin in the build tree, selects the library target, and the local probe calls only create/destroy. No sibling path or upstream test is in the route. |
+| 11 | Plan 01-03 | Invalid or undersized requests reject before progress and preserve state and caller buffers. | ✓ VERIFIED | synthetic_boundaries compares rejected results/media/output canaries and a subsequent valid call against a clean reference instance. The named test passed in this verification. |
+| 12 | Plan 01-03 | Work, lifetime, input, record, arithmetic, stride, and output capacities have public-boundary coverage at and around limits. | ✓ VERIFIED | synthetic_boundaries covers work 0/1/4/5, lifetime 8/9, masks, undersized/oversized records, SIZE_MAX stride, exact/adjacent capacities, padding/tail canaries, and media-copy bounds. |
+| 13 | Plan 01-03 | The same session assertion rejects a deliberately wrong expected video value, and its wrapper rejects unrelated failures. | ✓ VERIFIED | oracle_negative_control requires normal success, then exact exit 1 and the named expected=13 actual=12 mismatch; it passed in the retained full check. |
+| 14 | Plan 01-03 | The unresolved concurrency, idempotency, boundary, and precision assumptions remain labeled unresolved. | ✓ VERIFIED | 01-ASSUMPTIONS.md retains 12 unresolved rows and explicitly limits concurrency, interruption, and general precision claims. |
+| 15 | Plan 01-04 | The prepared workflow selects one macOS arm64 runner, invokes the canonical script, and records actual runner/toolchain identity when available. | ✓ VERIFIED | Current workflow and local checker select only macos-15 and ./scripts/check.sh; the historical job records its actual image/toolchain, while the current local check records macOS 26.6.2 arm64, Clang 21, CMake/CTest 4.4.3, and SDK 26.5. |
+| 16 | Plans 01-04/01-05 | Account, cost, destination, and authorization gates preceded publication and activation; local preparation alone did not trigger remote changes. | ✓ VERIFIED | 01-04-SUMMARY.md and 01-USER-SETUP.md preserve the pending state before the separate Plan 05 decision; the final account/approval record documents the later authorized action. |
+| 17 | Plan 01-04 | The local checker rejects route/trigger changes and the canonical script requires named successful checks. | ✓ VERIFIED | refresh-check.log records rejection of unquoted, quoted, escaped, and merge-key trigger controls. refresh-required-results.tsv records all 15 required route results passing locally. |
+| 18 | Plan 01-05 | Only the approved source-only package was published to the intended public destination after destination and rights review. | ✓ VERIFIED | 01-05-PUBLIC-CANDIDATE.md records the approved 20-file tree and exclusions; docs/ci-activation.md records the public destination and exact initial commit. |
+| 19 | Plan 01-05 | The single approved hosted run passed the required checks on the exact reviewed initial source commit. | ✓ VERIFIED (historical scope) | docs/ci-activation.md binds run 41255584562 to c11145bb5b4197c5a65ef8cc570f1eededdd7ea4 and records all five required CTests passing. This does not cover later local review-fix content. |
+| 20 | Plan 01-05 | Missing, skipped, cancelled, or failed hosted evidence cannot count as acceptance; hosted verification is agent-owned and publication/account authorization is maintainer-owned. | ✓ VERIFIED | Workflow remains manual and activation-gated; the canonical script rejects missing/skipped/failed required tests; Plan 05 record separates approval from agent-run verification and records the one-run limit. |
 
-| Plan | Must-have | Status | Evidence |
-|---|---|---|---|
-| 01-01 | Public-only C consumer runs the literal three-call session. | ✓ VERIFIED | `CMakeLists.txt` links `synthetic_host` to `libfuturo`; compile flags expose only `include/`; the named tracer prints all three expected rows. |
-| 01-01 | Identity, build, capabilities, unsupported results, limits, ownership rules, and compatibility axes are explicit. | ✓ VERIFIED | Public records and query functions in the header/source; example checks and prints them; profile documentation names the compatibility axes. |
-| 01-01 | Input sampling, guest progress, stop, zero overshoot, output formats, media copy, and lifetimes match the profile. | ✓ VERIFIED | `synthetic_session` checks the three literal rows and metadata; `docs/synthetic-profile.md` defines the matching contract. |
-| 01-01 | Canonical local check registers real CTests on Darwin/arm64 with assertions enabled; other targets stay unqualified. | ✓ VERIFIED | `scripts/check.sh` rejects other target profiles and requires the five names; CMake uses `-UNDEBUG` and sanitizers; docs disclaim other targets. |
-| 01-01 | Spec-less/unclassified assumption rows remain flagged rather than being presented as SPEC-resolved. | ✓ VERIFIED | `01-ASSUMPTIONS.md` retains all 12 rows as unresolved and identifies four as unclassified; code/docs do not claim these as general guarantees. |
-| 01-02 | Exact public Nesturbator pin builds, links, creates and destroys without loading content or running a frame. | ✓ VERIFIED | `cmake/NesturbatorProbe.cmake` verifies public origin and full SHA; the CTest marker confirms create/destroy only. The individual probe passed locally. |
-| 01-02 | The real-core prerequisite remains distinct from synthetic acceptance. | ✓ VERIFIED | Nesturbator has a separate target, CTest, required-test entry, and seam documentation. The probe contains no load/frame call. |
-| 01-02 | Input, timing, output-extent, and mutable-media seams are documented as source observations with later boundaries. | ✓ VERIFIED | `docs/nesturbator-seams.md` labels source facts separately from runtime evidence and assigns later adapter/save work. |
-| 01-02 | No sibling checkout, upstream test/campaign, or broader support claim is introduced by the probe. | ✓ VERIFIED | CMake fetches the exact public pin under the build tree; only the library target and local probe are built. The docs limit runtime evidence to lifecycle. |
-| 01-03 | Invalid and undersized public requests preserve state and caller buffers before guest progress. | ✓ VERIFIED | `synthetic_boundaries` exercises malformed records, masks, over-limit work, stride overflow, and short buffers; it checks canaries/media and compares the next valid call with a clean reference. |
-| 01-03 | Partial initialization frees acquired memory exactly once and leaves a null handle; repeat-null destruction is safe. | ✓ VERIFIED | The named boundary test's allocator tracks allocations/frees and fails specifically on allocation two; the test passed under the final local sanitizer build. |
-| 01-03 | Zero/exact/over-limit work, arithmetic, records, masks, extents, and sample boundaries have public-boundary coverage. | ✓ VERIFIED | `tests/synthetic_boundaries.c` covers work `0/1/4/5`, lifetime `8/9`, masks, record sizes, `SIZE_MAX` stride, exact/short/over capacities, and tails. |
-| 01-03 | The same value assertion detects the deliberately wrong video byte, and unrelated process/setup failures cannot pass as the negative control. | ✓ VERIFIED | `cmake/ExpectOracleFailure.cmake` requires a successful normal run plus the exact exit code and mismatch diagnostic; `oracle_negative_control` passed locally and on hosted CI. |
-| 01-03 | Unresolved edge assumptions stay flagged and are not promoted to general guarantees. | ✓ VERIFIED | `01-ASSUMPTIONS.md` remains at 12 unresolved; `01-03-SUMMARY.md` and current profile docs constrain evidence to `synthetic-v1`. |
-| 01-04 | Checkout-local instructions reproduce the synthetic consumer and distinguish it from the bounded upstream probe. | ✓ VERIFIED | `README.md` and `docs/development.md` give the command and test meanings; they state the Nesturbator probe is create/destroy only. |
-| 01-04 | The prepared macOS arm64 workflow calls exactly the canonical command and logs its actual image/toolchain. | ✓ VERIFIED | Workflow invokes only `./scripts/check.sh` on `macos-15`; the hosted log records runner/image and selected toolchain through the script. |
-| 01-04 | The local-preparation boundary did not bypass account facts/authorization; subsequent publication and activation followed the recorded gate. | ✓ VERIFIED | `01-04-SUMMARY.md` records no publication/activation; `01-05-SUMMARY.md` and `01-USER-SETUP.md` record the later account review and approval before the single run. |
-| 01-04 | Configuration and the canonical script reject testless, missing, skipped, or changed-route success. | ✓ VERIFIED | `CheckWorkflow.cmake` checks the route/trigger/runner/permissions; `scripts/check.sh` requires registered test names, checks discovery and requires every named result to pass. |
-| 01-04 | Public docs show compatibility limits and later real-session, durable, installed, and other-profile boundaries. | ✓ VERIFIED | README, developer guide, synthetic profile, and seam map explicitly distinguish those limits. |
-| 01-05 | Owner/account/cost and exact content were reviewed before publication and hosted execution. | ✓ VERIFIED | Private phase summary and setup record document the account decision; `01-05-PUBLIC-CANDIDATE.md` identifies the approved tree and source commit. |
-| 01-05 | Only the approved source-only package was published to the previously absent public destination. | ✓ VERIFIED | Read-only GitHub queries show a public `szTheory/libfuturo`, initial commit `c11145bb5b4197c5a65ef8cc570f1eededdd7ea4` with no parents, and no `.planning` files; its tree matches the reviewed 20-file candidate. |
-| 01-05 | The approved standard arm64 job ran the canonical command on the reviewed SHA and all required checks passed. | ✓ VERIFIED | Run `41255584562` is bound to the exact SHA; its job and steps succeeded and logs show all five named CTests passed. |
-| 01-05 | Missing, skipped, cancelled, failed, or unauthorized evidence cannot count as acceptance; hosted verification is agent-owned. | ✓ VERIFIED | The workflow is manual and activation-gated; the script fails on missing/skipped/failed required tests; docs label skipped jobs unrun. The only hosted run completed successfully without skips. |
+**Score:** 20/20 distinct truths verified (0 present, behavior-unverified).
 
-**Score:** 28/28 combined roadmap and plan truths verified (0 present, behavior-unverified).
+### Plan Must-Have Crosswalk
 
-## Required Artifacts
+All 23 plan-level truth declarations were checked; overlapping statements are mapped to the roadmap or distinct truth above.
+
+| Plan | Declared truths | Evidence mapping | Result |
+|---|---:|---|---|
+| 01-01 | 5 | Rows 1–4 cover public consumer, profile, output, and timing; row 6 covers unresolved assumptions. | ✓ |
+| 01-02 | 4 | Rows 7–10. | ✓ |
+| 01-03 | 5 | Rows 2, 5, 11–14 cover lifecycle, approved hosted route, boundary controls, oracle sensitivity, and assumptions. | ✓ |
+| 01-04 | 5 | Rows 1, 5, 15–17 cover adopter docs, approved hosted route, account gating, and configuration controls. | ✓ |
+| 01-05 | 4 | Rows 5, 16, 18–20 cover the exact reviewed-source hosted requirement, approved publication, authorization, and acceptance controls. | 4 verified |
+
+### Required Artifacts
+
+verify.artifacts reported 16/16 declared plan artifacts present and substantive. Manual wiring checks follow.
 
 | Artifact | Expected | Status | Details |
 |---|---|---|---|
-| `include/libfuturo/libfuturo.h` | Public opaque C SDK declarations | ✓ VERIFIED | Exists and is substantive; consumed by the example, implementation, and C tests. Public consumer flags include only `include/`. |
-| `src/synthetic.c` | Owned synthetic instance and bounded operations | ✓ VERIFIED | Implements profile/capability queries, allocator-backed lifecycle, input, bounded advance, preflight, and host media copy; linked into `libfuturo`. |
-| `examples/synthetic/main.c` | Runnable public C host | ✓ VERIFIED | Calls query/create/input/advance/media-copy/destroy and prints values from output buffers; registered as `synthetic_tracer`. |
-| `tests/synthetic_oracle.h` | Independent literal expected values | ✓ VERIFIED | Three fixed rows are defined separately from production source and included by `synthetic_session` only. |
-| `tests/synthetic_session.c` | Public consumer value and metadata assertions | ✓ VERIFIED | Calls the public API and compares result fields and bytes to the literal oracle; includes a wrong-expectation mode. |
-| `tests/synthetic_boundaries.c` | Public-boundary failures and limits | ✓ VERIFIED | Exercises allocation cleanup, state preservation, numeric/record boundaries, canaries, and output ownership. |
-| `cmake/ExpectOracleFailure.cmake` | Calibrated negative-control wrapper | ✓ VERIFIED | Runs normal and deliberately wrong modes with bounded subprocesses and exact result/diagnostic checks. |
-| `cmake/NesturbatorProbe.cmake` | Exact public source pin and selected static target | ✓ VERIFIED | Verifies build-tree location, public origin, exact SHA, and clean checkout before adding the library. |
-| `tests/nesturbator_probe.c` | Public lifecycle feasibility consumer | ✓ VERIFIED | Links to `nesturbator::nesturbator`, checks the embedded source identity, and performs create/destroy only. |
-| `docs/synthetic-profile.md` | Normative profile, ownership, timing, output, and compatibility limits | ✓ VERIFIED | Defines exact synthetic-v1 semantics and explicitly disclaims durable saves, snapshot support, real-core behavior, and wall-time guarantees. |
-| `docs/nesturbator-seams.md` | Source-grounded adapter and rights boundaries | ✓ VERIFIED | Separates source observations from probe evidence and maps later real-session/save responsibilities. |
-| `scripts/check.sh` | Canonical local selected-profile route | ✓ VERIFIED | Configures/builds explicit targets, enforces the required test manifest, and rejects missing/skipped/failed tests and sanitizer diagnostics. |
-| `CMakeLists.txt` | Target/test registration and public include wiring | ✓ VERIFIED | Registers the host, all five required tests, independent test binary, and public include interface; generated flags corroborate the boundary. |
-| `.github/workflows/native.yml` | Manual-only, gated hosted job | ✓ VERIFIED | Single read-only `macos-15` job invokes the canonical local script; the exact workflow ran successfully on the reviewed commit. |
-| `cmake/CheckWorkflow.cmake` | Local CI contract check | ✓ VERIFIED | Called before configure/build; checks trigger, job, runner, permissions, immutable checkout, activation guard, and canonical command. |
-| `README.md` | Public adopter entry point | ✓ VERIFIED | Links the SDK example, profile, developer guide, evidence limits, and hosted result. |
-| `docs/development.md` | Reproducible source-tree instructions | ✓ VERIFIED | Gives prerequisites, command, test meanings, current support profile, and unqualified boundaries. |
-| `docs/ci-activation.md` | Account/publication and exact-run evidence | ✓ VERIFIED | Records approval, public target, one exact hosted run, image/toolchain, tests, and limits. |
-| `LICENSE` | Approved project license in public candidate | ✓ VERIFIED | Present in the exact reviewed/published source tree. |
+| include/libfuturo/libfuturo.h | Public opaque C API | ✓ VERIFIED | C17-compatible public records/functions; consumers include this header. |
+| src/synthetic.c | Synthetic state and bounded operations | ✓ VERIFIED | Implements profile/capability queries, owned lifecycle, input, bounded advance, media copy/import, and preflight checks; linked into both library targets. |
+| examples/synthetic/main.c | Runnable public C host | ✓ VERIFIED | Calls profile/capability queries, create, input, advance, media copy, destroy; prints returned values. |
+| tests/synthetic_oracle.h | Independent literal results | ✓ VERIFIED | Fixed rows live outside the production implementation; only the public consumer test includes them. |
+| tests/synthetic_session.c | Public consumer/value assertions | ✓ VERIFIED | Compares metadata and result bytes to independent literals and checks retention after calls and destruction. |
+| tests/synthetic_boundaries.c | Failure and limit controls | ✓ VERIFIED | Covers controlled allocation failure, lifecycle, record/mask/work/stride/capacity boundaries, no-progress and canaries. |
+| cmake/ExpectOracleFailure.cmake | Calibrated negative control | ✓ VERIFIED | Runs normal mode and the deliberate wrong-video mode with bounded execution and exact diagnostic checks. |
+| cmake/NesturbatorProbe.cmake | Exact public source pin | ✓ VERIFIED | Validates origin/revision before adding only the selected static target. |
+| tests/nesturbator_probe.c | Public lifecycle probe | ✓ VERIFIED | Confirms source SHA and invokes create/destroy only. |
+| CMakeLists.txt | Target, interface, and CTest wiring | ✓ VERIFIED | Builds libfuturo and an instrumented libfuturo_test; only public include/ reaches consumer targets. |
+| scripts/check.sh | Canonical local route | ✓ VERIFIED | Checks profile, target/test manifests, required result rows, and current workflow controls. |
+| cmake/CheckWorkflow.cmake | Local workflow contract checker | ✓ VERIFIED | Accepts the authored manual-only workflow; fails on noncanonical trigger and top-level syntax. |
+| .github/workflows/native.yml | Gated arm64 workflow | ✓ VERIFIED | One manual, read-only macOS 15 job invokes ./scripts/check.sh. |
+| docs/synthetic-profile.md | Normative synthetic rules | ✓ VERIFIED | Defines ownership, input, time, buffers, errors, compatibility axes, and in-memory media only. |
+| docs/nesturbator-seams.md | Source/evidence boundary map | ✓ VERIFIED | Keeps source observations distinct from runtime qualification and later-phase work. |
+| docs/development.md, README.md, docs/ci-activation.md | Adopter and CI evidence | ✓ VERIFIED | Link the example, commands, support boundaries, activation gate, and historical run record. |
+| docs/contract.md, LICENSE | Shared contract and reviewed publication material | ✓ VERIFIED | Shared ownership obligations include disjoint output spans; Apache-2.0 license is in the approved source tree. |
 
-All listed artifacts exist, contain substantive implementation or documentation, and are connected to the public consumer or canonical check as applicable. Dynamic output flows through the real in-process implementation; it does not terminate at a mock or static fallback.
+The synthetic host and tests link to libfuturo_test, a sanitizer-instrumented build from the same implementation translation units as libfuturo. Their generated include flags contain only include/. The normal libfuturo target is built/exported separately. This is checkout-source verification; it does not reclassify Phase 4's installed real-core consumer as a Phase 1 synthetic-package test.
 
-## Key Link Verification
+### Key Link Verification
+
+The mechanical verify.key-links query returned 5/14 because it searches for literal target names in source and cannot follow CMake relationships or external approval/run records. Manual tracing confirmed the links below.
 
 | From | To | Via | Status | Details |
 |---|---|---|---|---|
-| `examples/synthetic/main.c` | `include/libfuturo/libfuturo.h` / `libfuturo` | CMake public include interface and target link | ✓ WIRED | Header include, target registration, and generated compile flags confirm only public `include/`. |
-| `tests/synthetic_session.c` | `tests/synthetic_oracle.h` | Direct value comparison | ✓ WIRED | The test includes the literal fixture and compares expected fields/bytes against public-call outputs. |
-| `scripts/check.sh` | `CMakeLists.txt` | CMake generation of required test/target manifests | ✓ WIRED | Script configures CMake, consumes both manifests, checks all five names, and runs the CTests. |
-| `cmake/NesturbatorProbe.cmake` | `nesturbator::nesturbator` | Pinned FetchContent source and static link | ✓ WIRED | Exact verified source target is added and linked to the probe. |
-| `scripts/check.sh` | `tests/nesturbator_probe.c` | Required CTest and marker | ✓ WIRED | CMake registers the executable/test, script requires its name and exact identity/lifecycle marker. |
-| `tests/synthetic_boundaries.c` | Public SDK | Direct API calls | ✓ WIRED | The test includes the public header and uses only public operations plus test-owned allocators/buffers. |
-| `cmake/ExpectOracleFailure.cmake` | `tests/synthetic_session.c` | Normal run and exact wrong-value invocation | ✓ WIRED | CMake passes the built test path; wrapper checks normal success then expected mismatch. |
-| `scripts/check.sh` | Boundary/oracle CTests | CMake test manifest | ✓ WIRED | Both `synthetic_boundaries` and `oracle_negative_control` are mandatory and checked as passed. |
-| `.github/workflows/native.yml` | `scripts/check.sh` | Sole hosted run step | ✓ WIRED | Workflow and hosted log both show `./scripts/check.sh`. |
-| `scripts/check.sh` | `cmake/CheckWorkflow.cmake` | Pre-build contract check | ✓ WIRED | Script runs the checker and its unexpected-trigger controls before CMake configure/build. |
-| `README.md` | `docs/development.md` | Adopter link | ✓ WIRED | README links the checkout-local developer instructions and supported command. |
-| Approval record | Public GitHub destination | Candidate review and approved publication | ✓ WIRED | Candidate/tree and account records identify the approved content; remote repository is public under the intended owner. |
-| `.github/workflows/native.yml` | `scripts/check.sh` | Approved manual dispatch | ✓ WIRED | The only hosted run exercised the sole workflow command. |
-| Run `41255584562` metadata/logs | Phase 1 acceptance | Exact head SHA, successful job, actual named CTests | ✓ WIRED | Remote metadata binds the successful `workflow_dispatch` to the approved commit; logs show all five tests passed. |
+| examples/synthetic/main.c | Public header and library | CMake public include and static target | ✓ WIRED | synthetic_host receives only include/; it links the source-equivalent instrumented target. |
+| tests/synthetic_session.c | tests/synthetic_oracle.h | Direct include and value assertions | ✓ WIRED | The test compares all session fields/bytes against literal rows. |
+| scripts/check.sh | CMakeLists.txt | Configure, generated required-test/target manifests, CTest | ✓ WIRED | The script consumes the manifests and rejects missing, skipped, or failed checks. |
+| cmake/NesturbatorProbe.cmake | nesturbator::nesturbator | Full-SHA FetchContent and static link | ✓ WIRED | The pin is verified before the library target is added. |
+| scripts/check.sh | tests/nesturbator_probe.c | Required CTest and exact marker | ✓ WIRED | The current local route ran the probe and logged the exact revision/lifecycle marker. |
+| tests/synthetic_boundaries.c | Public SDK | Direct calls | ✓ WIRED | It includes only the public header and uses test-owned allocations/buffers. |
+| cmake/ExpectOracleFailure.cmake | tests/synthetic_session.c | Normal run and deliberate wrong literal | ✓ WIRED | The wrapper requires a successful baseline and the named mismatch. |
+| scripts/check.sh | Boundary/oracle tests | Required CTest manifest | ✓ WIRED | All synthetic boundary/oracle tests are required and passed in the retained check. |
+| .github/workflows/native.yml | scripts/check.sh | Sole workflow run step | ✓ WIRED | The workflow calls the canonical script directly; historical run exercised it. |
+| scripts/check.sh | cmake/CheckWorkflow.cmake | Pre-build config checks | ✓ WIRED | Positive workflow plus five trigger-syntax controls ran before configure/build. |
+| README.md | docs/development.md | Adopter link | ✓ WIRED | README links the checkout-local instructions and profile limits. |
+| Approval record | Public GitHub destination | Recorded review and authorization | ✓ WIRED | Candidate, account and publication records identify the approved content and destination. |
+| .github/workflows/native.yml | Hosted route | Manual dispatch | ✓ WIRED | The only recorded dispatch used this route on the original public candidate. |
+| Hosted run record | Plan 05 acceptance | Source SHA and test logs | ✓ WIRED | Run 41255584562 binds the successful required job to the exact reviewed source commit c11145bb5b4197c5a65ef8cc570f1eededdd7ea4. The later local source revision remains hosted-unqualified. |
 
-`gsd_run query verify.key-links` mechanically reported nine links as false: seven because its path matcher did not follow C/CMake indirection, and two because the plan describes approval/run evidence rather than using a relative file path. Manual source, generated-flag, CTest, GitHub metadata, and log traces above establish each connection; none is orphaned.
+### Data-Flow Trace (Level 4)
 
-## Data-Flow Trace (Level 4)
-
-| Artifact | Data variable | Source | Produces real data | Status |
+| Artifact | Data | Source | Produces real data | Status |
 |---|---|---|---|---|
-| `examples/synthetic/main.c` | `video`, `audio`, `media`, `result`, `media_info` | `lf_advance` mutates the owned synthetic instance and writes bounded outputs; `lf_copy_media` copies the instance bytes to host memory | Yes — linked `src/synthetic.c`, not a mock | ✓ FLOWING |
-| `tests/synthetic_session.c` | Actual output arrays/result records | Public operations on a newly created instance; expected values come separately from `tests/synthetic_oracle.h` | Yes — real implementation output compared with independently fixed literals | ✓ FLOWING |
+| synthetic_host | Profile/result records, video/audio buffers, media copy | Public API calls into src/synthetic.c | Yes — implementation updates guest state and writes caller buffers; tracer output matches separate literals | ✓ FLOWING |
 
-## Behavioral Spot-Checks
+There is no dynamic UI or database in this headless phase. No rendered value ends in a hardcoded empty result or mock.
 
-| Behavior | Command | Result | Status |
+### Behavioral Spot-Checks
+
+| Behavior | Command / Evidence | Result | Status |
 |---|---|---|---|
-| Public host prints the complete three-call flow | `ctest --test-dir build/check --output-on-failure --verbose -R '^synthetic_tracer$'` | Exit 0; identity/capabilities, input/work rows, exact A/V/media bytes, stop reasons, and cumulative progress printed. | ✓ PASS |
-| Partial-init cleanup, invalid requests, and buffer/state boundaries | `ctest --test-dir build/check --output-on-failure --verbose -R '^synthetic_boundaries$'` | Exit 0; lifecycle and public-boundary cases passed. | ✓ PASS |
-| Canonical final local route | `./scripts/check.sh` (saved final-state report) | `build/check/ctest-output.log` and JUnit report show all five required tests passed, no skips, and no sanitizer diagnostics; final CTest total was 0.48 seconds. | ✓ PASS |
-| Hosted selected-profile acceptance | Read-only `gh run view 41255584562` and `--log` | One successful `workflow_dispatch` on `main` at `c11145bb5b4197c5a65ef8cc570f1eededdd7ea4`; all five named tests ran and passed. `gh run list --workflow native.yml` returns only this run. | ✓ PASS |
+| Current canonical local route | ./scripts/check.sh retained in evidence/refresh-check.log and refresh-required-results.tsv | Exit 0; 14/14 CTests and 15/15 required route rows passed, including installed save/restart. Identity records a dirty worktree at 09b9b5379c09-dirty; tested fixes were later committed as 18e41d8. | ✓ PASS (local) |
+| Session and invariant behavior | ctest --test-dir build/check --output-on-failure -R '^(synthetic_session\|synthetic_boundaries)$' | Exit 0; 2/2 named tests passed in 0.16 seconds. This verification ran only these named tests, not the full suite. | ✓ PASS |
+| Approved hosted checkpoint on reviewed source | docs/ci-activation.md | Run 41255584562 passed the required hosted checks on reviewed commit c11145bb5b4197c5a65ef8cc570f1eededdd7ea4; the one-run approval was preserved. | ✓ PASS (historical scope) |
 
-## Probe Execution
-
-No shell probe script is declared; the phase's probe is the required `nesturbator_probe` CTest.
+### Probe Execution
 
 | Probe | Command | Result | Status |
 |---|---|---|---|
-| `nesturbator_probe` | `ctest --test-dir build/check --output-on-failure --verbose -R '^nesturbator_probe$'` | Exit 0; `source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass`. No cartridge or frame call occurs. | PASS |
+| nesturbator_probe | ./scripts/check.sh retained local CTest result | Exit 0; exact public pin 2338608ab184f040620a30d17756f5e06a42d4e3, create/destroy only. | PASS |
 
-## Test Quality Audit
+The probe does not load content, execute a frame, or replace Phase 2's real-session acceptance.
 
-| Test File | Linked Requirements | Active | Skipped | Circular | Assertion Level | Verdict |
-|---|---|---:|---:|---:|---|---|
-| `tests/synthetic_session.c` + `tests/synthetic_oracle.h` | CORE-01, CORE-04, CORE-05, CORE-06, CORE-07, CONF-01 | Yes | 0 | No | Value and multi-step behavioral assertions against independent literals | PASS |
-| `tests/synthetic_boundaries.c` | CORE-02, CORE-04, CORE-05, CORE-06, CORE-07, CONF-01 | Yes | 0 | No | Behavioral failure/postcondition, state, allocation, and exact-boundary assertions | PASS |
-| `tests/nesturbator_probe.c` | SPEC-02 probe prerequisite | Yes | 0 | No | Exact source identity and create/destroy result | PASS |
-| `cmake/ExpectOracleFailure.cmake` | CONF-01 | Yes | 0 | No | Same assertion path must fail with exact wrong-value diagnostic | PASS |
+### Requirements Coverage
 
-Disabled-test scan found no skipped or pending tests. No test writes generated expected values or derives the oracle from production behavior. No insufficient assertion case was found for the phase requirements.
-
-## Requirements Coverage
-
-| Requirement | Source Plans | Description | Status | Evidence |
+| Requirement | Source plan | Description | Status | Evidence |
 |---|---|---|---|---|
-| SPEC-02 | 01-01, 01-02, 01-04, 01-05 | Distinguish experimental source API, binary ABI, behavior, persistent-media, and snapshot claims. | ✓ SATISFIED | Compatibility tables and boundaries in README/profile/seam/developer docs; exact public source and approval records. |
-| SDK-01 | 01-01, 01-04, 01-05 | Compile a C host against public SDK declarations without private, language-object, or UI/device types. | ✓ SATISFIED | Public header and host; generated consumer flags only include `include/`; local and hosted consumers pass. |
-| CORE-01 | 01-01 | Query core/build identity, supported baseline capabilities and limits, and explicit unsupported capabilities. | ✓ SATISFIED | Example/session assertions and observed tracer output. |
-| CORE-02 | 01-01, 01-03 | Own, use, and destroy an instance under documented serialized-call rules, including partial-init cleanup. | ✓ SATISFIED | Profile docs, lifecycle code, fail-second allocator and destruction assertions in `synthetic_boundaries`. |
-| CORE-04 | 01-01, 01-03 | Supply logical input and determine sampling/order semantics. | ✓ SATISFIED | `LF_INPUT_AT_ADVANCE_START`, three literal rows, and invalid-input preservation cases. |
-| CORE-05 | 01-01, 01-03 | Request bounded guest work and receive time unit, progress, stop reason, and overshoot. | ✓ SATISFIED | Public profile/result, independent rows and `0/1/4/5` plus lifetime-boundary cases; docs separate guest work from wall time. |
-| CORE-06 | 01-01, 01-03 | Consume software video with format, dimensions, stride/extent, and ownership. | ✓ SATISFIED | Gray8 metadata and bytes in session; exact/short/overflow/padding/canary cases in boundary test. |
-| CORE-07 | 01-01, 01-03 | Consume bounded audio with encoding, rate, channels/layout, count, and ownership. | ✓ SATISFIED | Signed-16 mono 8000/1 sample assertions, capacities and untouched tails. |
-| CONF-01 | 01-01, 01-03, 01-04, 01-05 | Run a synthetic core through the public host boundary for prescribed input, execution, A/V, and media results. | ✓ SATISFIED | Three-call literal oracle, public host, boundary controls, assertion negative control, local and exact-source hosted checks. Media is in-memory synthetic output, not durable storage. |
+| SPEC-02 | 01-01, 01-02, 01-04, 01-05 | Identify experimental source API and distinguish ABI, behavior, persistent media, and snapshots. | ✓ SATISFIED | Public compatibility tables and seam notes; hosted/source claims remain SHA-scoped. |
+| SDK-01 | 01-01, 01-04, 01-05 | Compile a C consumer from public declarations without private implementation/UI/device types. | ✓ SATISFIED | Public include flags and runnable host/session tests. |
+| CORE-01 | 01-01 | Query identity, baseline capabilities, limits, and explicit unsupported results. | ✓ SATISFIED | Profile/capability assertions and tracer output. |
+| CORE-02 | 01-01, 01-03 | Create/use/destroy an owned instance with serialized-call rules and partial-init cleanup. | ✓ SATISFIED | Lifecycle and fail-second allocator cases in synthetic_boundaries. |
+| CORE-04 | 01-01, 01-03 | Supply input with declared sampling/ordering semantics. | ✓ SATISFIED | Literal multi-step input rows and rejection-state comparisons. |
+| CORE-05 | 01-01, 01-03 | Request bounded guest work and report unit, actual progress, stop, and overshoot. | ✓ SATISFIED | Result assertions, bounds, and no-wall-time documentation. |
+| CORE-06 | 01-01, 01-03 | Consume interpretable bounded software video with format, dimensions, extent, and ownership. | ✓ SATISFIED | Gray8 metadata/literals, stride/capacity tests, canaries, and retained host buffers. |
+| CORE-07 | 01-01, 01-03 | Consume bounded audio with encoding, rate, layout, count, and lifetime. | ✓ SATISFIED | Native S16 mono/interleaved assertions and exact/short sample capacities. |
+| CONF-01 | 01-01, 01-03, 01-04, 01-05 | Run the synthetic core through the public host boundary for prescribed input, execution, A/V, and in-memory persistent-media results. | ✓ SATISFIED | Independent literal session and media results. D-10 limits this to in-memory guest media; it is not durable-save proof. |
 
-All requirement IDs declared by the five plans match the Phase 1 roadmap/REQUIREMENTS mapping. No additional requirement is mapped to Phase 1 without a claiming plan; no Phase 1 requirement is orphaned.
+No requirement mapped to Phase 1 is orphaned. CORE-03 maps to Phase 2 and is outside this phase's acceptance.
 
-## Decision Coverage
+### Decision Coverage
 
-All trackable `01-CONTEXT.md` decisions are honored by shipped artifacts: 12/12, with none unhonored. This non-blocking gate does not change the verdict.
+All trackable decisions from 01-CONTEXT.md were checked against phase plans, summaries, implementation, and current workflow records. The GSD gate reported: “All trackable CONTEXT.md decisions are honored by shipped artifacts.”
 
-## Anti-Patterns Found
+**Decision coverage:** 12/12 honored; non-blocking.
+
+### Test Quality Audit
+
+| Test file | Linked requirement | Active | Circular expected values | Assertion strength | Verdict |
+|---|---|---:|---|---|---|
+| tests/synthetic_session.c + tests/synthetic_oracle.h | SDK-01, CORE-01, CORE-04–07, CONF-01 | Yes | No — literal rows are separate from src/synthetic.c | Behavioral/value assertions over all three calls and bytes | PASS |
+| tests/synthetic_boundaries.c | CORE-02, CORE-04–07, CONF-01 | Yes | No — uses literal expected buffers and a clean reference instance | Behavioral assertions on failures, state, lifetimes, and bounds | PASS |
+| tests/nesturbator_probe.c | SPEC-02 feasibility evidence | Yes | No | Status and exact source/lifecycle marker | PASS |
+
+**Disabled tests on these requirements:** 0. No skipped-test markers were found in linked Phase 1 tests.
+**Circular patterns detected:** 0. No expected session values are generated from the implementation.
+**Insufficient assertions:** 0. Selected-profile behavior has value-level and multi-call checks.
+
+### Anti-Patterns Found
 
 | File | Line | Pattern | Severity | Impact |
 |---|---:|---|---|---|
-| Product source, tests, build files, and public docs | — | No debt markers, placeholders, empty implementations, disabled tests, or circular expected-value generation found. | — | No implementation stub or anti-pattern blocks the goal. |
+| — | — | None in Phase 1 implementation, consumer, build, or documentation files | — | No debt markers, placeholders, empty implementations, or console-log-only paths found. Test allocator NULL branches and mktemp template are intentional control behavior. |
 
-The existing `01-REVIEW.md` is clean for its stated five publication/documentation files; code and consumer-boundary findings above were independently verified here.
+### Other Phase Gates
 
-## Human Verification Required
+- **Validation:** validated; no Wave 0 was invented (wave_0_complete: false). Retained current-source check covers all 14 CTests and all 15 required route rows.
+- **Security:** authored ASVS level 1 register reports 16 threats closed and 0 open; accepted trusted in-process risk remains explicit.
+- **UI:** not applicable; this is a native headless C SDK with no interface to audit.
+- **Prohibitions:** no must_haves.prohibitions block appears in the five plans; no bespoke unresolved prohibition item is recorded in 01-ASSUMPTIONS.md.
 
-None. The user story's observable outcome is deterministic CLI output with exact numeric/value assertions. The hosted integration was read-only verified from the unique run metadata and logs; no visual or subjective judgment remains.
+### Human Verification Required
 
-## Gaps Summary
+None. The headless consumer's output and behavior were exercised by agent-run checks, and the historical hosted checkpoint is bound to the reviewed source commit. No manual UAT is being assigned.
 
-No Phase 1 goal or requirement gaps remain. The completed evidence establishes the experimental public-C source-tree synthetic session and one bounded pinned-core lifecycle probe. It does **not** establish real-core gameplay, persistent-save import or recovery, installed/relocated consumption, browser behavior, or another target's support; those are outside this phase's verified outcome and are not claimed. The corrected roadmap, updated Plan 05 summary, and current project state all identify Phase 1 as complete and Phase 2 as ready to plan.
+### Gaps Summary
+
+The synthetic session, public C boundary, ownership/time/output rules, boundary failures, exact-pin lifecycle probe, documentation, canonical local route, and approved hosted checkpoint all meet the Phase 1 acceptance as scoped. The hosted run is valid for the exact reviewed public source commit c11145bb5b4197c5a65ef8cc570f1eededdd7ea4. Current local fixes at 18e41d842398aa43f1a48d4f83116d55e35c4efa passed the retained local route, but the refreshed report does not claim a hosted run for that later source revision.
+
+**Current profile limitation:** hosted execution after the original Phase 1 checkpoint is unqualified. The milestone audit identifies this as a scope/profile limit, directs this stale-report refresh to preserve the completed checkpoint, and prohibits repeating the spent allowance. No publication or dispatch occurred during this refresh.
 
 ---
 
-_Verified: 2026-11-01T00:39:03Z_  
+_Verified: 2026-11-01T17:51:51Z_
 _Verifier: the agent (gsd-verifier)_
