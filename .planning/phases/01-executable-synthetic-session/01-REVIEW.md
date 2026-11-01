@@ -1,28 +1,14 @@
 ---
 phase: 01-executable-synthetic-session
-reviewed: 2026-10-31T23:35:27Z
+reviewed: 2026-11-01T00:22:23Z
 depth: standard
-files_reviewed: 19
+files_reviewed: 5
 files_reviewed_list:
-  - .gitignore
-  - .github/workflows/native.yml
-  - CMakeLists.txt
+  - LICENSE
   - README.md
-  - cmake/CheckWorkflow.cmake
-  - cmake/ExpectOracleFailure.cmake
-  - cmake/NesturbatorProbe.cmake
   - docs/ci-activation.md
   - docs/development.md
   - docs/nesturbator-seams.md
-  - docs/synthetic-profile.md
-  - examples/synthetic/main.c
-  - include/libfuturo/libfuturo.h
-  - scripts/check.sh
-  - src/synthetic.c
-  - tests/nesturbator_probe.c
-  - tests/synthetic_boundaries.c
-  - tests/synthetic_oracle.h
-  - tests/synthetic_session.c
 findings:
   critical: 0
   warning: 0
@@ -33,14 +19,25 @@ status: clean
 
 # Phase 01: Code Review Report
 
-**Reviewed:** 2026-10-31T23:35:27Z  
-**Depth:** standard  
-**Files Reviewed:** 19  
+**Reviewed:** 2026-11-01T00:22:23Z
+**Depth:** standard
+**Files Reviewed:** 5
 **Status:** clean
 
 ## Summary
 
-All four findings from the first review are resolved in the current source and regression checks. Nesturbator is populated and its origin, full revision, and tracked/untracked worktree status are validated before `add_subdirectory`. Zero-work and rejected advances leave `sampled_buttons` at zero, and the profile documentation defines it as meaningful only when `actual_units` is positive; boundary checks set pending input and assert the zero metadata. The workflow checker recognizes unquoted, double-quoted, and single-quoted event keys, with negative controls for each spelling. Every required CTest receives a positive timeout, and CMake rejects a missing or non-positive timeout. No new issues were found. No tests were run for this re-review, as instructed.
+All five scoped publication files were reviewed. Their licensing, provenance,
+hosted-run identity and result, and deferred behavior claims match the published
+candidate and available source evidence. All reviewed files meet quality
+standards. No issues found.
+
+The published initial commit is `c11145bb5b4197c5a65ef8cc570f1eededdd7ea4`
+with tree `8ee3f3cff9a3bb08d77c04c96165b53d0668f28a`; its recursive tree contains
+the 20 documented files, including the approved Apache-2.0 license. The public
+run [41255584562](https://github.com/szTheory/libfuturo/actions/runs/41255584562)
+used that commit via `workflow_dispatch`, completed successfully, and ran all
+five named CTests. The exact pinned Nesturbator source and its MIT copyright
+notice match the seam documentation.
 
 ## Narrative Findings (AI reviewer)
 
@@ -48,6 +45,6 @@ No current findings.
 
 ---
 
-_Reviewed: 2026-10-31T23:35:27Z_  
-_Reviewer: the agent (gsd-code-reviewer)_  
+_Reviewed: 2026-11-01T00:22:23Z_
+_Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_
