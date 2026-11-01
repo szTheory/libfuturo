@@ -1,0 +1,27 @@
+#ifndef LIBFUTURO_INTERNAL_H
+#define LIBFUTURO_INTERNAL_H
+
+#include <libfuturo/libfuturo.h>
+
+typedef struct lf_nesturbator_state lf_nesturbator_state;
+
+lf_status lf_nesturbator_query_profile(lf_profile *out);
+lf_status lf_nesturbator_create(lf_allocate_fn allocate,
+                                lf_deallocate_fn deallocate,
+                                void *allocator_context,
+                                lf_nesturbator_state **out);
+void lf_nesturbator_destroy(lf_nesturbator_state **owned);
+lf_status lf_nesturbator_load(lf_nesturbator_state *state,
+                              const lf_load_request *request,
+                              lf_load_result *out);
+lf_status lf_nesturbator_set_input(lf_nesturbator_state *state,
+                                   const lf_input *input);
+lf_status lf_nesturbator_advance(lf_nesturbator_state *state,
+                                 const lf_run_request *request,
+                                 lf_run_result *out);
+lf_status lf_nesturbator_media_unsupported(lf_nesturbator_state *state,
+                                           uint8_t *destination,
+                                           size_t capacity_bytes,
+                                           lf_media_info *out);
+
+#endif

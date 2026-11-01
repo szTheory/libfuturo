@@ -47,7 +47,7 @@ if(GIT_FOUND)
   endif()
 endif()
 
-add_library(libfuturo STATIC src/synthetic.c)
+add_library(libfuturo STATIC src/synthetic.c src/nesturbator_adapter.c)
 target_link_libraries(libfuturo PRIVATE nesturbator::nesturbator)
 target_include_directories(libfuturo PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"

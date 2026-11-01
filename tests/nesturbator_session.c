@@ -22,22 +22,24 @@
 #define FIXTURE_VECTOR_OFFSET (FIXTURE_PRG_BYTES - 6U)
 #define VIDEO_WIDTH 256U
 #define VIDEO_HEIGHT 240U
-#define VIDEO_STRIDE_BYTES (VIDEO_WIDTH * 3U)
-#define VIDEO_EXTENT_BYTES (VIDEO_STRIDE_BYTES * VIDEO_HEIGHT)
+#define VIDEO_ROW_PADDING_BYTES 5U
+#define VIDEO_STRIDE_BYTES (VIDEO_WIDTH * 3U + VIDEO_ROW_PADDING_BYTES)
+#define VIDEO_EXTENT_BYTES \
+  (VIDEO_STRIDE_BYTES * (VIDEO_HEIGHT - 1U) + VIDEO_WIDTH * 3U)
 #define AUDIO_MAX_SAMPLES 799U
 #define FIXTURE_MAX_WARMUP_FRAMES 120U
 
 /* The original 6502 program clears the first nametable, disables APU output,
-   then samples controller A at each vblank. A pressed A writes palette entry
-   $06 to the universal background color; released A writes $2B. CHR tile zero
-   is all zeroes, so every visible background pixel uses that universal color.
-   NESTURBATOR's public palette accessor returns XRGB8888: entry $06 is
-   0x00690A00 (RGB 69 0A 00), and entry $2B is 0x0041E5A1 (RGB 41 E5 A1).
-   These literals were fixed from the exact pin's public palette table before
-   running the generated cartridge; this test does not derive them from the
-   adapter conversion or observed frame bytes. */
+   then reads controller A at each vblank. Port 0 A selects palette entry $06,
+   port 1 A selects $2B, and neither selects $16. CHR tile zero is all zeroes,
+   so every visible background pixel uses that universal color. The exact pin's
+   public XRGB8888 palette values are $06=0x00690A00, $2B=0x0041E5A1, and
+   $16=0x00BA3100. These RGB literals were fixed before running the generated
+   cartridge; this test does not derive them from the adapter conversion or
+   observed frame bytes. */
 static const uint8_t k_pressed_rgb[3] = {0x69U, 0x0AU, 0x00U};
-static const uint8_t k_released_rgb[3] = {0x41U, 0xE5U, 0xA1U};
+static const uint8_t k_port1_rgb[3] = {0x41U, 0xE5U, 0xA1U};
+static const uint8_t k_released_rgb[3] = {0xBAU, 0x31U, 0x00U};
 
 /* Offsets are relative to $8000. The final JMP returns to the vblank wait at
    $803D. Each short branch is hand-calculated from its following instruction. */
@@ -75,12 +77,17 @@ static const uint8_t k_fixture_program[] = {
     0x8DU, 0x16U, 0x40U,      /* STA $4016: strobe controller */
     0xA9U, 0x00U,             /* LDA #$00 */
     0x8DU, 0x16U, 0x40U,      /* STA $4016: latch controller */
-    0xADU, 0x16U, 0x40U,      /* LDA $4016: serial A bit */
+    0xADU, 0x16U, 0x40U,      /* LDA $4016: port 0 serial A bit */
     0x29U, 0x01U,             /* AND #$01 */
-    0xF0U, 0x04U,             /* BEQ color_released */
-    0xA9U, 0x06U,             /* LDA #$06, pressed backdrop */
+    0xD0U, 0x0BU,             /* BNE port0_pressed */
+    0xADU, 0x17U, 0x40U,      /* LDA $4017: port 1 serial A bit */
+    0x29U, 0x01U,             /* AND #$01 */
+    0xF0U, 0x08U,             /* BEQ color_released */
+    0xA9U, 0x2BU,             /* LDA #$2B, port 1 backdrop */
+    0xD0U, 0x06U,             /* BNE color_selected */
+    0xA9U, 0x06U,             /* port0_pressed: LDA #$06 */
     0xD0U, 0x02U,             /* BNE color_selected */
-    0xA9U, 0x2BU,             /* color_released: LDA #$2B */
+    0xA9U, 0x16U,             /* color_released: LDA #$16 */
     0x85U, 0x00U,             /* color_selected: STA $00 */
     0xA9U, 0x3FU,             /* LDA #$3F */
     0x8DU, 0x06U, 0x20U,      /* STA $2006: palette high */
@@ -106,6 +113,8 @@ static uint8_t k_video[VIDEO_EXTENT_BYTES];
 static uint8_t k_retained_video[VIDEO_EXTENT_BYTES];
 static int16_t k_audio[AUDIO_MAX_SAMPLES];
 static int16_t k_retained_audio[AUDIO_MAX_SAMPLES];
+static uint8_t k_interleaved_video[2][VIDEO_EXTENT_BYTES];
+static int16_t k_interleaved_audio[2][AUDIO_MAX_SAMPLES];
 
 #define REQUIRE(condition, label)                                            \
   do {                                                                        \
@@ -202,6 +211,31 @@ static int frame_is_literal_rgb(const uint8_t *video,
   return 1;
 }
 
+static int video_padding_is_untouched(const uint8_t *video) {
+  size_t y = 0U;
+  size_t padding = 0U;
+  for (y = 0U; y + 1U < VIDEO_HEIGHT; ++y) {
+    const size_t row_offset = y * VIDEO_STRIDE_BYTES;
+    for (padding = 0U; padding < VIDEO_ROW_PADDING_BYTES; ++padding) {
+      if (video[row_offset + VIDEO_WIDTH * 3U + padding] != 0xA5U) {
+        return 0;
+      }
+    }
+  }
+  return 1;
+}
+
+static int bytes_equal_value(const uint8_t *bytes, size_t count,
+                            uint8_t expected) {
+  size_t index = 0U;
+  for (index = 0U; index < count; ++index) {
+    if (bytes[index] != expected) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
 static int run_color_case(lf_instance *instance, uint32_t buttons,
                           const uint8_t expected_rgb[3], uint64_t *frames,
                           uint64_t *last_ticks, size_t *last_audio_count) {
@@ -257,6 +291,12 @@ static int run_color_case(lf_instance *instance, uint32_t buttons,
                     result.cumulative_units, result.cumulative_core_ticks);
       return 0;
     }
+    if (!video_padding_is_untouched(k_video)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: video row padding changed at attempt %zu\n",
+                    attempt);
+      return 0;
+    }
     for (sample = 0U; sample < result.audio_produced_samples; ++sample) {
       if (k_audio[sample] != 0) {
         (void)fprintf(stderr,
@@ -290,6 +330,74 @@ static int run_color_case(lf_instance *instance, uint32_t buttons,
   return 0;
 }
 
+static int advance_interleaved_frame(lf_instance *instance, uint32_t buttons,
+                                     const uint8_t expected_rgb[3],
+                                     uint8_t *video, int16_t *audio,
+                                     uint64_t *frames, uint64_t *last_ticks,
+                                     int *literal_seen) {
+  lf_run_request request = {
+      .struct_size = sizeof(request),
+      .work_units = 1U,
+      .video_data = video,
+      .video_capacity_bytes = VIDEO_EXTENT_BYTES,
+      .video_stride_bytes = VIDEO_STRIDE_BYTES,
+      .audio_data = audio,
+      .audio_capacity_samples = AUDIO_MAX_SAMPLES,
+  };
+  lf_run_result result = {.struct_size = sizeof(result)};
+  lf_status status = LF_INVALID_ARGUMENT;
+  size_t sample = 0U;
+  memset(video, 0xA5, VIDEO_EXTENT_BYTES);
+  for (sample = 0U; sample < AUDIO_MAX_SAMPLES; ++sample) {
+    audio[sample] = INT16_C(1234);
+  }
+
+  status = lf_advance(instance, &request, &result);
+  if (status != LF_OK || result.requested_units != 1U ||
+      result.actual_units != 1U || result.sampled_buttons != buttons ||
+      result.cumulative_units != *frames + 1U ||
+      result.stop_reason != LF_STOP_BUDGET_REACHED ||
+      result.video_valid != 1U || result.audio_valid != 1U ||
+      result.time_unit != LF_TIME_FRAME || result.core_ticks_valid != 1U ||
+      result.core_tick_time_unit != LF_TIME_NES_HALF_MASTER_TICK ||
+      result.cumulative_core_ticks <= *last_ticks ||
+      result.video_format != LF_VIDEO_RGB24 ||
+      result.video_stride_bytes != VIDEO_STRIDE_BYTES ||
+      result.video_extent_bytes != VIDEO_EXTENT_BYTES ||
+      (result.audio_produced_samples != 798U &&
+       result.audio_produced_samples != 799U) ||
+      !video_padding_is_untouched(video)) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: interleaved frame failed status=%d "
+                  "buttons=%u frames=%" PRIu64 " ticks=%" PRIu64 "\n",
+                  (int)status, result.sampled_buttons, result.cumulative_units,
+                  result.cumulative_core_ticks);
+    return 0;
+  }
+  for (sample = 0U; sample < result.audio_produced_samples; ++sample) {
+    if (audio[sample] != 0) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: interleaved PCM sample %zu was %d\n",
+                    sample, (int)audio[sample]);
+      return 0;
+    }
+  }
+  for (sample = result.audio_produced_samples; sample < AUDIO_MAX_SAMPLES;
+       ++sample) {
+    if (audio[sample] != INT16_C(1234)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: interleaved audio tail changed\n");
+      return 0;
+    }
+  }
+  *frames = result.cumulative_units;
+  *last_ticks = result.cumulative_core_ticks;
+  if (frame_is_literal_rgb(video, expected_rgb)) {
+    *literal_seen = 1;
+  }
+  return 1;
+}
+
 static int check_capability(lf_capability capability, lf_status expected_status,
                             uint32_t expected_supported) {
   uint32_t supported = UINT32_MAX;
@@ -316,6 +424,7 @@ int main(void) {
   };
   lf_profile profile = {.struct_size = sizeof(profile)};
   lf_instance *instance = NULL;
+  lf_instance *interleaved_instance = NULL;
   lf_instance *synthetic_instance = NULL;
   lf_load_request load_request = {0};
   lf_load_result load_result = {.struct_size = sizeof(load_result)};
@@ -326,6 +435,8 @@ int main(void) {
   lf_run_result pre_load_result = {.struct_size = sizeof(pre_load_result)};
   uint64_t completed_frames = 0U;
   uint64_t last_ticks = 0U;
+  uint64_t interleaved_frames = 0U;
+  uint64_t interleaved_ticks = 0U;
   size_t last_audio_count = 0U;
   size_t retained_audio_count = 0U;
   size_t fixture_bytes = 0U;
@@ -353,7 +464,7 @@ int main(void) {
               profile.video_width == VIDEO_WIDTH &&
               profile.video_height == VIDEO_HEIGHT &&
               profile.video_bytes_per_pixel == 3U &&
-              profile.min_video_stride_bytes == VIDEO_STRIDE_BYTES,
+              profile.min_video_stride_bytes == VIDEO_WIDTH * 3U,
           "real RGB24 video profile");
   REQUIRE(profile.audio_encoding == LF_AUDIO_S16_NATIVE &&
               profile.audio_layout == LF_AUDIO_INTERLEAVED &&
@@ -418,6 +529,63 @@ int main(void) {
   memset(k_fixture, 0xA5, sizeof(k_fixture));
 
   {
+    lf_run_request zero_request = {
+        .struct_size = sizeof(zero_request),
+        .work_units = 0U,
+    };
+    lf_run_result zero_result = {.struct_size = sizeof(zero_result)};
+    REQUIRE(lf_advance(instance, &zero_request, &zero_result) == LF_OK &&
+                zero_result.actual_units == 0U &&
+                zero_result.cumulative_units == 0U &&
+                zero_result.video_valid == 0U && zero_result.audio_valid == 0U &&
+                zero_result.core_ticks_valid == 0U &&
+                zero_result.video_extent_bytes == 0U &&
+                zero_result.audio_produced_samples == 0U,
+            "zero work succeeds without A/V buffers or guest progress");
+  }
+
+  {
+    lf_run_request excess_request = {
+        .struct_size = sizeof(excess_request),
+        .work_units = 2U,
+        .video_data = k_video,
+        .video_capacity_bytes = sizeof(k_video),
+        .video_stride_bytes = VIDEO_STRIDE_BYTES,
+        .audio_data = k_audio,
+        .audio_capacity_samples = AUDIO_MAX_SAMPLES,
+    };
+    lf_run_result excess_result = {.struct_size = sizeof(excess_result)};
+    memset(k_video, 0xA5, sizeof(k_video));
+    for (size_t sample = 0U; sample < AUDIO_MAX_SAMPLES; ++sample) {
+      k_audio[sample] = INT16_C(1234);
+    }
+    REQUIRE(lf_advance(instance, &excess_request, &excess_result) ==
+                LF_LIMIT_EXCEEDED &&
+                excess_result.requested_units == 2U &&
+                excess_result.actual_units == 0U &&
+                excess_result.cumulative_units == 0U &&
+                excess_result.core_ticks_valid == 0U &&
+                excess_result.video_valid == 0U && excess_result.audio_valid == 0U,
+            "two-frame request is rejected before guest execution");
+    REQUIRE(bytes_equal_value(k_video, sizeof(k_video), 0xA5U) &&
+                video_padding_is_untouched(k_video),
+            "over-budget request leaves video canaries untouched");
+    for (size_t sample = 0U; sample < AUDIO_MAX_SAMPLES; ++sample) {
+      REQUIRE(k_audio[sample] == INT16_C(1234),
+              "over-budget request leaves audio canaries untouched");
+    }
+  }
+
+  {
+    lf_input invalid_input = {
+        .struct_size = sizeof(invalid_input),
+        .buttons = UINT32_C(0x00010000),
+    };
+    REQUIRE(lf_set_input(instance, &invalid_input) == LF_INVALID_ARGUMENT,
+            "real input rejects bits above both controller masks");
+  }
+
+  {
     uint8_t media_byte = 0xA5U;
     lf_media_info media_info = {.struct_size = sizeof(media_info)};
     REQUIRE(lf_copy_media(instance, &media_byte, sizeof(media_byte),
@@ -453,11 +621,73 @@ int main(void) {
   REQUIRE(run_color_case(instance, 0U, k_released_rgb, &completed_frames,
                         &last_ticks, &last_audio_count),
           "released controller selects literal released color");
+  REQUIRE(run_color_case(instance, UINT32_C(0x00000100), k_port1_rgb,
+                        &completed_frames, &last_ticks, &last_audio_count),
+          "port 1 controller A selects its distinct literal color");
   REQUIRE(last_audio_count == 798U || last_audio_count == 799U,
           "final frame reports exact bounded sample count");
 
+  {
+    lf_load_request interleaved_load = {
+        .struct_size = sizeof(interleaved_load),
+        .content_data = k_fixture,
+        .content_size_bytes = fixture_bytes,
+        .configuration_id = NULL,
+    };
+    lf_load_result interleaved_load_result = {
+        .struct_size = sizeof(interleaved_load_result),
+    };
+    lf_input primary_input = {
+        .struct_size = sizeof(primary_input),
+        .buttons = 1U,
+    };
+    lf_input secondary_input = {
+        .struct_size = sizeof(secondary_input),
+        .buttons = UINT32_C(0x00000100),
+    };
+    int primary_literal_seen = 0;
+    int secondary_literal_seen = 0;
+
+    fixture_bytes = build_fixture(k_fixture, sizeof(k_fixture));
+    REQUIRE(fixture_bytes == FIXTURE_TOTAL_BYTES &&
+                lf_create("nesturbator-ntsc-v1", &options,
+                          &interleaved_instance) == LF_OK &&
+                interleaved_instance != NULL,
+            "independent real instance creation");
+    interleaved_load.content_size_bytes = fixture_bytes;
+    REQUIRE(lf_load(interleaved_instance, &interleaved_load,
+                    &interleaved_load_result) == LF_OK &&
+                interleaved_load_result.loaded == 1U,
+            "second instance loads its own generated NROM");
+    memset(k_fixture, 0xA5, sizeof(k_fixture));
+    REQUIRE(lf_set_input(instance, &primary_input) == LF_OK &&
+                lf_set_input(interleaved_instance, &secondary_input) == LF_OK,
+            "interleaved instances receive different pending inputs");
+    for (size_t attempt = 0U;
+         attempt < FIXTURE_MAX_WARMUP_FRAMES &&
+         (!primary_literal_seen || !secondary_literal_seen);
+         ++attempt) {
+      REQUIRE(advance_interleaved_frame(
+                  instance, primary_input.buttons, k_pressed_rgb,
+                  k_interleaved_video[0], k_interleaved_audio[0],
+                  &completed_frames, &last_ticks, &primary_literal_seen),
+              "first instance advances with independent input and scratch");
+      REQUIRE(advance_interleaved_frame(
+                  interleaved_instance, secondary_input.buttons, k_port1_rgb,
+                  k_interleaved_video[1], k_interleaved_audio[1],
+                  &interleaved_frames, &interleaved_ticks,
+                  &secondary_literal_seen),
+              "second instance advances with independent input and scratch");
+    }
+    REQUIRE(primary_literal_seen && secondary_literal_seen,
+            "sequential instance interleaving preserves both histories");
+  }
+
   REQUIRE(lf_destroy(&instance) == LF_OK && instance == NULL,
           "real instance destruction clears owner");
+  REQUIRE(lf_destroy(&interleaved_instance) == LF_OK &&
+              interleaved_instance == NULL,
+          "interleaved instance destruction clears owner");
   REQUIRE(tracker.invalid_frees == 0U && tracker.live == 0U &&
               tracker.allocations == tracker.frees,
           "caller allocator reclaims core, scratch, and owner allocations");
@@ -476,5 +706,6 @@ int main(void) {
 
 cleanup:
   (void)lf_destroy(&instance);
+  (void)lf_destroy(&interleaved_instance);
   return exit_code;
 }
