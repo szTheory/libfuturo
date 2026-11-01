@@ -108,6 +108,19 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 5. An integrator regenerates the real input/A/V/save fixtures from owned source and recorded generation inputs, checks their identities and applicable rights/notices, and runs the save/restart and failed-write checks through the growing canonical verification route.
 
 **Plans:** Not planned
+**Wave 1**
+- [ ] 03-01-PLAN.md
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 03-02-PLAN.md
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 03-03-PLAN.md
+
+**Cross-cutting constraints:**
+- Repeating the same import after successful load and before positive guest advancement leaves the same live media bytes and does not increment guest-change generation; import after positive advancement is rejected without mutation.
+- Imports are serialized per instance; concurrent use remains unsupported, and tests make no simultaneous importer/guest-advance guarantee.
+
 **UI hint:** no
 
 ### Phase 4: Reproducible Installed Consumer
@@ -135,7 +148,7 @@ Execution order, after the relevant phase planning: Phase 1 → Phase 2 → Phas
 |-------|----------------|--------|-----------|
 | 1. Executable Synthetic Session | 5/5 | Complete    | 2026-10-31 |
 | 2. Real-Core Session and Defined Failures | 3/3 | Complete    | 2026-11-01 |
-| 3. Game Progress Across Process Restart | 0/TBD | Not started | - |
+| 3. Game Progress Across Process Restart | 0/3 | Planned     | - |
 | 4. Reproducible Installed Consumer | 0/TBD | Not started | - |
 
 ## Coverage and Evidence Limits
