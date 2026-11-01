@@ -95,8 +95,7 @@ coverage:
       - kind: other
         ref: ".planning/phases/02-real-core-session-and-defined-failures/02-SOURCE-AUDIT.md#02-08-actual-source-evidence-reconciliation"
         status: pass
-    human_judgment: true
-    rationale: "Automated cases establish the listed finite partitions, but the unclassified parser-input remainder needs verifier reconciliation before CORE-03 can close."
+    human_judgment: false
 
 duration: 38min
 completed: 2026-11-01

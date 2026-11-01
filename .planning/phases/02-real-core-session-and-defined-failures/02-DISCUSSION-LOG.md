@@ -12,7 +12,7 @@
 - The maintainer asked for a recommendation and said, “I think discuss is generally better.” The agent recommended a focused discussion of the undefined broad-coverage acceptance boundary. The maintainer then invoked `$gsd-discuss-phase 02`.
 - The maintainer explicitly requested all relevant decision areas be considered through subagent fan-out, relevant engineering/security/product/maintenance lenses, primary-source research as useful, and an adversarial pass until diminishing returns. The instruction included synthesizing coherent recommendations and following them, with a preference for small flat dependency trees and understandable owned helpers.
 - Selection is therefore delegated recommendation-following within the accepted scope. The agent did not run an invented four-question interview or attribute individual answers/approval phrases to the maintainer. Material new scope, authority, risk or operational budgets are not delegated by this record.
-- The three existing completed plans are retained. The intended next workflow is additional gap planning, not replanning those delivered plans from scratch.
+- At the time of the initial discussion, the three original plans were retained and the recommendation was gap-closure planning, not rewriting delivered work. Plans 02-04–02-08 are now complete; the remaining task is verifier reconciliation.
 
 ## Bounded parser-input coverage
 
@@ -47,6 +47,16 @@
 ## Adversarial pass and research stop
 
 Three distinct fresh-context advisor researchers returned comparisons. A fourth reviewed the combined recommendation and corrected finite-matrix wording, exact-limit semantics, media-oracle validity, real-state calibration and sanitizer artifact contamination. The combined recommendation was presented in chat before capture. No material new product decision remained within the exact-pin interpretation; further general research would not replace the next executable evidence. Detailed sources/limits are in `02-GAP-DISCUSSION-FINDINGS.md`, which supplements the original `02-RESEARCH.md`.
+
+## Post-execution CORE-03 reconciliation
+
+| Option | Description | Selected |
+|---|---|---|
+| Refresh phase-goal verification against the completed matrix and current evidence | Reconcile the exact-pin source map and executed corpus/preservation/instrumentation/installed results with the remaining CORE-03 and REAL-01 flags | Yes, under delegated recommendation selection |
+| Create another parser-coverage plan now | Add tests only if a specific relevant parser partition is missing from the accepted matrix | No; wait for the current verifier to identify a concrete gap |
+| Add fuzzing or revise CORE-03 scope | Start a new discovery campaign or change the accepted requirement | No; neither is supported by current evidence |
+
+**Rationale:** The current `02-VERIFICATION.md` is dated 18:06 UTC and predates plans 02-04–02-08. The completed route later recorded 307/307 matrix cases, 21 allocation layouts, 19/19 CTests and 21/21 required result rows, exact-pin parser instrumentation and separate installed load/refusal proof. Three fresh-context GSD advisor reviews (acceptance/verifier, parser/security, adversarial) found no concrete omitted in-scope parser class. They also agreed the finite count alone cannot close CORE-03: the source audit deliberately leaves CORE-03 and REAL-01 probes for parent-verifier reconciliation. Keep CORE-03 pending until a current verifier resolves those flags; make a new plan only for a specifically identified remaining partition. No user judgment, broader scope, fuzz run or renewed operational budget is needed for that engineering review.
 
 ## the agent's Discretion
 

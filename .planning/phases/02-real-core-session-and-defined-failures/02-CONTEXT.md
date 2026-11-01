@@ -1,12 +1,12 @@
 # Phase 02: Real-Core Session and Defined Failures - Context
 
 **Gathered:** 2026-11-01
-**Status:** Ready for gap-closure planning; CORE-03 remains pending
+**Status:** Gap plans 02-04–02-08 are complete; CORE-03 awaits current verifier reconciliation
 
 <domain>
 ## Phase Boundary
 
-Close the current CORE-03 engineering coverage gap: a host loads bounded content and effective configuration, and refused validation/allocation preserves its prior usable session. The three completed Phase 02 plans remain historical delivered work. Add gap-closure plans rather than rewriting or executing them again.
+Close the current CORE-03 engineering coverage gap: a host loads bounded content and effective configuration, and refused validation/allocation preserves its prior usable session. The original plans and gap-closure plans 02-04–02-08 are complete. Refresh goal verification against their evidence before creating any more plan; do not rewrite or execute completed plans again.
 
 This discussion clarifies verification of the existing exact-pin, native public C consumer profile. It does not revise CORE-03 down to the already passing named cases or add a new core, cartridge compatibility promise, public API, runtime deployment model, platform, or milestone. CORE-08, CONF-02 and REAL-01 retain regression coverage.
 
@@ -33,6 +33,9 @@ This discussion clarifies verification of the existing exact-pin, native public 
 - **D-11:** CORE-03 remains unchecked until the planned corpus, preservation assertions and calibrated controls actually pass and verification reconciles the evidence. Record source/core identity, generation inputs/corpus identity, finite bounds, commands, outcomes, instrumented scope and remaining limits. Finish shared source/docs changes before refreshing affected Phase 01/03/04 snapshots. Existing completed summaries, local qualification limits and historical hosted evidence remain intact.
 - **D-12:** Use small project-owned C helpers and existing CMake/CTest/public-consumer infrastructure; add a dependency only for a demonstrated benefit that outweighs its lifetime cost. Keep the exact public core pin and trusted in-process deployment. The hosted allowance remains spent; no publication, hardware run, stopped upstream campaign, sibling edit or broader support qualification is authorized. Required engineering verification remains agent-owned.
 
+### Post-execution CORE-03 reconciliation
+- **D-13:** Refresh Phase 02 goal verification against the completed gap-closure evidence before planning any more cases. The existing `02-VERIFICATION.md` is dated 18:06 UTC and predates plans 02-04–02-08; its statement that no broader corpus exists does not evaluate the later 307-case matrix, allocation sweep, instrumentation evidence or installed-consumer proof. Do not close CORE-03 from the case count alone: the parent verifier must reconcile the remaining CORE-03 and REAL-01 unclassified probes against the exact-pin source map and executed evidence. Keep CORE-03 pending until that review resolves it. Create another plan only if the current verifier identifies a concrete, relevant parser partition that remains uncovered; discuss that specific gap before planning. No fuzz campaign or requirement-scope revision is selected.
+
 ### the agent's Discretion
 - Select concrete case IDs/counts, representative board/layout cases, boundary interaction sampling, deterministic generation algorithm/seed, helper/file organization, multi-frame observation count, and bounded test timeouts during gap planning. These must implement the coverage matrix rather than quietly dropping expensive classes or weakening oracles.
 - Choose a minimal test-only sanitizer build mechanism and inspect its actual compiler flags; do not build a second parser or copy the core's validation algorithm into the expected-status oracle.
@@ -50,10 +53,13 @@ This discussion clarifies verification of the existing exact-pin, native public 
 - `.planning/REQUIREMENTS.md` — CORE-03 and retained CORE-08/CONF-02/REAL-01 obligations.
 - `.planning/ROADMAP.md` — Phase 02 acceptance and later snapshot-refresh boundaries.
 - `.planning/WORKFLOW.md` — bounded due diligence, agent-owned verification and execution continuity.
-- `.planning/phases/02-real-core-session-and-defined-failures/02-VERIFICATION.md` — current engineering gap; no user-run UAT obligation.
-- `.planning/phases/02-real-core-session-and-defined-failures/02-VALIDATION.md` — historical named-case coverage and unclosed broad parser input space.
+- `.planning/phases/02-real-core-session-and-defined-failures/02-VERIFICATION.md` — existing verifier report, dated before gap-plan execution; its remaining flags need current reconciliation.
+- `.planning/phases/02-real-core-session-and-defined-failures/02-VALIDATION.md` — historical named-case coverage and post-execution evidence reconciliation.
 - `.planning/phases/02-real-core-session-and-defined-failures/02-RESEARCH.md` — original technical research, retained as the primary research artifact.
 - `.planning/phases/02-real-core-session-and-defined-failures/02-GAP-DISCUSSION-FINDINGS.md` — source-backed alternatives, adversarial corrections and evidence limits from this discussion; supplements the existing `02-RESEARCH.md`.
+- `.planning/phases/02-real-core-session-and-defined-failures/02-LOAD-MATRIX.md` — finite exact-pin parser-input partitions, generation bounds, literal statuses and exclusions.
+- `.planning/phases/02-real-core-session-and-defined-failures/02-SOURCE-AUDIT.md` — post-execution mapping of source partitions, instrumentation and unresolved verifier probes.
+- `.planning/phases/02-real-core-session-and-defined-failures/02-08-SUMMARY.md` — final gap-plan execution results and current local route identity.
 
 ### Contract and implementation seams
 - `docs/contract.md` — lifecycle/load/error/ownership and persistent-media obligations.
@@ -78,8 +84,8 @@ External primary source links and their precise evidentiary limits are retained 
 ## Existing Code Insights
 
 ### Reusable Assets
-- `reject_load_and_compare` already compares named refusals and same-history next-frame continuation; its unconditional allocator-call equality is suitable only for applicable preflight paths.
-- Existing save-capable generated fixture/media-copy checks can establish persistent-byte preservation without machine snapshots.
+- The fixed 307-case load corpus, 21 allocation layouts, preservation comparator, calibrated controls and source partition map are implemented and recorded in the post-execution artifacts.
+- The installed consumer provides separate load/refusal and save/restart proof without duplicating the full source corpus.
 - Real literal A/V oracles and failure wrappers supply patterns for specific diagnostic negative controls.
 
 ### Established Patterns
@@ -88,9 +94,9 @@ External primary source links and their precise evidentiary limits are retained 
 - Required CTest inventory/result markers and separate relocated installation proof.
 
 ### Integration Points
-- Extend the public load consumer, required CTest/marker inventory and profile coverage documentation.
+- Refresh phase-goal verification using the current source audit, finite matrix and executed summaries; reconcile the remaining CORE-03/REAL-01 flags.
 - Keep test-only instrumentation separate from the normal installed archives and exact-pin source validation.
-- Preserve the previous Phase 02 implementation and existing save/installed-consumer journey as regression coverage.
+- Reuse completed source and installed-consumer evidence; add tests only for a concrete relevant partition named by current verification.
 
 </code_context>
 
@@ -99,6 +105,7 @@ External primary source links and their precise evidentiary limits are retained 
 
 - The maintainer preferred discussion before planning this ambiguous acceptance gap, requested all relevant decision areas be considered through bounded subagent research and an adversarial pass, and delegated following a coherent set of recommendations within current project goals. These decisions are selected under that delegation, not represented as answers to an interview that did not occur.
 - Prefer a small understandable owned helper over another dependency when the tradeoff supports it; retain provenance/licensing if anything is copied.
+- The three current post-execution reviews found no concrete omitted in-scope parser class. They recommend fresh goal verification because the existing report predates the completed matrix; the two source/probe flags remain open for that verifier and must not be auto-cleared.
 
 </specifics>
 
