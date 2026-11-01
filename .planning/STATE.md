@@ -113,6 +113,7 @@ None yet.
 ### Blockers/Concerns
 
 - **Phase 2 — CORE-03 parser coverage:** The named malformed/truncated/unsupported, size, and allocator cases pass with same-history checks. The broader unclassified parser-input space remains unverified, so CORE-03 stays pending. No later phase currently claims this gap; assign bounded follow-up verification or explicitly revise the requirement before milestone close. See [verification](phases/02-real-core-session-and-defined-failures/02-VERIFICATION.md).
+- **Phase 1/2 verification snapshots:** Their reports now read stale because later phases changed shared source/docs. Their test suites pass in the Phase 3 canonical run; run `$gsd-audit-uat` before final milestone close to review and refresh the earlier verification records.
 - **Profile limits:** Phases 1–3 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, other targets, and installed-consumer behavior remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing nesturbator/muhtari stops remain intact; public consumer builds must not invoke them indirectly.
 - **One-time publication/CI authority:** `szTheory/libfuturo` is public from the approved 20-file source-only tree under Apache-2.0. Run 41255584562 was the single approved hosted dispatch and succeeded. Its allowance is spent; no further hosted dispatch or retry is authorized by that approval.
