@@ -1844,6 +1844,9 @@ int main(int argc, char **argv) {
   lf_instance *interleaved_instance = NULL;
   lf_instance *synthetic_instance = NULL;
   lf_load_request load_request = {0};
+  lf_load_request synthetic_load_request = {
+      .struct_size = sizeof(synthetic_load_request),
+  };
   lf_load_result load_result = {.struct_size = sizeof(load_result)};
   lf_run_request pre_load_request = {
       .struct_size = sizeof(pre_load_request),
@@ -1909,9 +1912,13 @@ int main(int argc, char **argv) {
   REQUIRE(lf_create("synthetic-v1", &options, &synthetic_instance) == LF_OK &&
               synthetic_instance != NULL,
           "synthetic instance remains available");
-  REQUIRE(lf_load(synthetic_instance, NULL, &load_result) == LF_UNSUPPORTED &&
-              load_result.loaded == 0U,
-          "synthetic profile rejects cartridge loading as unsupported");
+  REQUIRE(lf_load(synthetic_instance, &synthetic_load_request, &load_result) ==
+                  LF_UNSUPPORTED &&
+              load_result.struct_size == sizeof(load_result) &&
+              load_result.loaded == 0U &&
+              load_result.content_size_bytes == 0U &&
+              load_result.effective_configuration_id == NULL,
+          "synthetic profile rejects a valid load request as unsupported");
   REQUIRE(lf_destroy(&synthetic_instance) == LF_OK &&
               synthetic_instance == NULL,
           "synthetic instance destruction after unsupported load");
