@@ -42,6 +42,164 @@ typedef struct lf_load_case {
   uint32_t executable;
 } lf_load_case;
 
+typedef enum lf_matrix_format {
+  LF_MATRIX_FORMAT_INES = 0,
+  LF_MATRIX_FORMAT_NES2
+} lf_matrix_format;
+
+typedef enum lf_matrix_size_mode {
+  LF_MATRIX_SIZE_LINEAR = 0,
+  LF_MATRIX_SIZE_EXPONENT
+} lf_matrix_size_mode;
+
+typedef enum lf_matrix_extent_mode {
+  LF_MATRIX_EXTENT_EXACT = 0,
+  LF_MATRIX_EXTENT_EXPLICIT,
+  LF_MATRIX_EXTENT_DELTA
+} lf_matrix_extent_mode;
+
+typedef struct lf_load_matrix_case {
+  const char *id;
+  lf_status expected_status;
+  lf_matrix_format format;
+  uint16_t mapper;
+  uint8_t submapper;
+  lf_matrix_size_mode prg_mode;
+  uint16_t prg_value;
+  lf_matrix_size_mode chr_mode;
+  uint16_t chr_value;
+  uint8_t prg_ram_shift;
+  uint8_t prg_nvram_shift;
+  uint8_t chr_ram_shift;
+  uint8_t chr_nvram_shift;
+  uint8_t battery;
+  uint8_t trainer;
+  const char *configuration_id;
+  uint8_t magic_corrupt_index;
+  uint8_t magic_corrupt_mask;
+  lf_matrix_extent_mode extent_mode;
+  size_t extent_bytes;
+  int32_t extent_delta;
+} lf_load_matrix_case;
+
+#define LF_LOAD_LAYOUT_CASE_COUNT 62U
+#define LF_MX_ENTRY(id_value, status_value, format_value, mapper_value,       \
+                    submapper_value, prg_mode_value, prg_value_value,        \
+                    chr_mode_value, chr_value_value, work_value, nv_value,   \
+                    chr_ram_value, chr_nv_value, battery_value,              \
+                    trainer_value, configuration_value, corrupt_index_value, \
+                    corrupt_mask_value, extent_mode_value, extent_value,     \
+                    extent_delta_value)                                      \
+  {                                                                           \
+    .id = id_value, .expected_status = status_value,                         \
+    .format = format_value, .mapper = mapper_value,                         \
+    .submapper = submapper_value, .prg_mode = prg_mode_value,                \
+    .prg_value = prg_value_value, .chr_mode = chr_mode_value,                \
+    .chr_value = chr_value_value, .prg_ram_shift = work_value,               \
+    .prg_nvram_shift = nv_value, .chr_ram_shift = chr_ram_value,             \
+    .chr_nvram_shift = chr_nv_value, .battery = battery_value,               \
+    .trainer = trainer_value, .configuration_id = configuration_value,       \
+    .magic_corrupt_index = corrupt_index_value,                              \
+    .magic_corrupt_mask = corrupt_mask_value,                                \
+    .extent_mode = extent_mode_value, .extent_bytes = extent_value,           \
+    .extent_delta = extent_delta_value                                        \
+  }
+#define LF_MX_N(id_value, status_value, mapper_value, submapper_value,       \
+                prg_value_value, chr_value_value)                            \
+  LF_MX_ENTRY(id_value, status_value, LF_MATRIX_FORMAT_NES2, mapper_value,   \
+              submapper_value, LF_MATRIX_SIZE_LINEAR, prg_value_value,       \
+              LF_MATRIX_SIZE_LINEAR, chr_value_value, 0U, 0U, 0U, 0U, 0U,   \
+              0U, NULL, UINT8_MAX, 0U, LF_MATRIX_EXTENT_EXACT, 0U, 0)
+#define LF_MX_N_RAM(id_value, status_value, mapper_value, submapper_value,   \
+                    prg_value_value, chr_value_value, work_value, nv_value,  \
+                    chr_ram_value, chr_nv_value, battery_value, trainer_value) \
+  LF_MX_ENTRY(id_value, status_value, LF_MATRIX_FORMAT_NES2, mapper_value,   \
+              submapper_value, LF_MATRIX_SIZE_LINEAR, prg_value_value,       \
+              LF_MATRIX_SIZE_LINEAR, chr_value_value, work_value, nv_value,  \
+              chr_ram_value, chr_nv_value, battery_value, trainer_value,     \
+              NULL, UINT8_MAX, 0U, LF_MATRIX_EXTENT_EXACT, 0U, 0)
+#define LF_MX_N_EXP_P(id_value, status_value, mapper_value, submapper_value, \
+                      prg_byte_value, chr_value_value)                      \
+  LF_MX_ENTRY(id_value, status_value, LF_MATRIX_FORMAT_NES2, mapper_value,   \
+              submapper_value, LF_MATRIX_SIZE_EXPONENT, prg_byte_value,      \
+              LF_MATRIX_SIZE_LINEAR, chr_value_value, 0U, 0U, 0U, 0U, 0U,  \
+              0U, NULL, UINT8_MAX, 0U, LF_MATRIX_EXTENT_EXACT, 0U, 0)
+#define LF_MX_N_EXP_P_SPAN(id_value, status_value, mapper_value,              \
+                           submapper_value, prg_byte_value, chr_value_value, \
+                           span_value)                                       \
+  LF_MX_ENTRY(id_value, status_value, LF_MATRIX_FORMAT_NES2, mapper_value,   \
+              submapper_value, LF_MATRIX_SIZE_EXPONENT, prg_byte_value,      \
+              LF_MATRIX_SIZE_LINEAR, chr_value_value, 0U, 0U, 0U, 0U, 0U,  \
+              0U, NULL, UINT8_MAX, 0U, LF_MATRIX_EXTENT_EXPLICIT,             \
+              span_value, 0)
+#define LF_MX_N_EXP_C(id_value, status_value, mapper_value, submapper_value, \
+                      prg_value_value, chr_byte_value)                      \
+  LF_MX_ENTRY(id_value, status_value, LF_MATRIX_FORMAT_NES2, mapper_value,   \
+              submapper_value, LF_MATRIX_SIZE_LINEAR, prg_value_value,       \
+              LF_MATRIX_SIZE_EXPONENT, chr_byte_value, 0U, 0U, 0U, 0U, 0U,  \
+              0U, NULL, UINT8_MAX, 0U, LF_MATRIX_EXTENT_EXACT, 0U, 0)
+#define LF_MX_N_EXP_C_SPAN(id_value, status_value, mapper_value,              \
+                           submapper_value, prg_value_value, chr_byte_value, \
+                           span_value)                                       \
+  LF_MX_ENTRY(id_value, status_value, LF_MATRIX_FORMAT_NES2, mapper_value,   \
+              submapper_value, LF_MATRIX_SIZE_LINEAR, prg_value_value,       \
+              LF_MATRIX_SIZE_EXPONENT, chr_byte_value, 0U, 0U, 0U, 0U, 0U,  \
+              0U, NULL, UINT8_MAX, 0U, LF_MATRIX_EXTENT_EXPLICIT,             \
+              span_value, 0)
+#define LF_MX_N_EXP_BOTH(id_value, status_value, mapper_value,                \
+                         submapper_value, prg_byte_value, chr_byte_value)   \
+  LF_MX_ENTRY(id_value, status_value, LF_MATRIX_FORMAT_NES2, mapper_value,   \
+              submapper_value, LF_MATRIX_SIZE_EXPONENT, prg_byte_value,      \
+              LF_MATRIX_SIZE_EXPONENT, chr_byte_value, 0U, 0U, 0U, 0U, 0U,  \
+              0U, NULL, UINT8_MAX, 0U, LF_MATRIX_EXTENT_EXACT, 0U, 0)
+#define LF_MX_N_EXP_BOTH_SPAN(id_value, status_value, mapper_value,           \
+                              submapper_value, prg_byte_value,               \
+                              chr_byte_value, span_value)                    \
+  LF_MX_ENTRY(id_value, status_value, LF_MATRIX_FORMAT_NES2, mapper_value,   \
+              submapper_value, LF_MATRIX_SIZE_EXPONENT, prg_byte_value,      \
+              LF_MATRIX_SIZE_EXPONENT, chr_byte_value, 0U, 0U, 0U, 0U, 0U,  \
+              0U, NULL, UINT8_MAX, 0U, LF_MATRIX_EXTENT_EXPLICIT,             \
+              span_value, 0)
+#define LF_MX_N_RAM_TRAINER(id_value, status_value, mapper_value,             \
+                            submapper_value, prg_value_value, chr_value_value, \
+                            work_value, nv_value, battery_value)             \
+  LF_MX_N_RAM(id_value, status_value, mapper_value, submapper_value,         \
+              prg_value_value, chr_value_value, work_value, nv_value, 0U,    \
+              0U, battery_value, 1U)
+#define LF_MX_N_SPAN(id_value, status_value, mapper_value, submapper_value,  \
+                     prg_value_value, chr_value_value, span_value)          \
+  LF_MX_ENTRY(id_value, status_value, LF_MATRIX_FORMAT_NES2, mapper_value,   \
+              submapper_value, LF_MATRIX_SIZE_LINEAR, prg_value_value,       \
+              LF_MATRIX_SIZE_LINEAR, chr_value_value, 0U, 0U, 0U, 0U, 0U,  \
+              0U, NULL, UINT8_MAX, 0U, LF_MATRIX_EXTENT_EXPLICIT,             \
+              span_value, 0)
+#define LF_MX_N_DELTA(id_value, status_value, mapper_value, submapper_value, \
+                      prg_value_value, chr_value_value, delta_value)        \
+  LF_MX_ENTRY(id_value, status_value, LF_MATRIX_FORMAT_NES2, mapper_value,   \
+              submapper_value, LF_MATRIX_SIZE_LINEAR, prg_value_value,       \
+              LF_MATRIX_SIZE_LINEAR, chr_value_value, 0U, 0U, 0U, 0U, 0U,  \
+              0U, NULL, UINT8_MAX, 0U, LF_MATRIX_EXTENT_DELTA, 0U, delta_value)
+#define LF_MX_I(id_value, status_value, mapper_value, prg_value_value,       \
+                chr_value_value, battery_value, trainer_value)               \
+  LF_MX_ENTRY(id_value, status_value, LF_MATRIX_FORMAT_INES, mapper_value,   \
+              0U, LF_MATRIX_SIZE_LINEAR, prg_value_value,                    \
+              LF_MATRIX_SIZE_LINEAR, chr_value_value, 0U, 0U, 0U, 0U,       \
+              battery_value, trainer_value, NULL, UINT8_MAX, 0U,             \
+              LF_MATRIX_EXTENT_EXACT, 0U, 0)
+#define LF_MX_I_SPAN(id_value, status_value, mapper_value, prg_value_value,  \
+                     chr_value_value, battery_value, trainer_value,          \
+                     span_value)                                             \
+  LF_MX_ENTRY(id_value, status_value, LF_MATRIX_FORMAT_INES, mapper_value,   \
+              0U, LF_MATRIX_SIZE_LINEAR, prg_value_value,                    \
+              LF_MATRIX_SIZE_LINEAR, chr_value_value, 0U, 0U, 0U, 0U,       \
+              battery_value, trainer_value, NULL, UINT8_MAX, 0U,             \
+              LF_MATRIX_EXTENT_EXPLICIT, span_value, 0)
+#define LF_MX_N_UNKNOWN_BAD_MAGIC(id_value)                                   \
+  LF_MX_ENTRY(id_value, LF_UNSUPPORTED, LF_MATRIX_FORMAT_NES2, 3U, 0U,       \
+              LF_MATRIX_SIZE_LINEAR, 1U, LF_MATRIX_SIZE_LINEAR, 1U,          \
+              0U, 0U, 0U, 0U, 1U, 0U, "unknown", 0U, 1U,                    \
+              LF_MATRIX_EXTENT_EXACT, 0U, 0)
+
 #define LF_LOAD_ADMISSION_CASE_COUNT 66U
 #define LF_LOAD_HEADER(...) {__VA_ARGS__}
 #define LF_LOAD_CASE(id_value, status_value, header_value, extent_value,       \
@@ -362,6 +520,122 @@ _Static_assert(sizeof(lf_load_admission_cases) /
                        sizeof(lf_load_admission_cases[0]) ==
                    LF_LOAD_ADMISSION_CASE_COUNT,
                "A/H matrix must contain exactly 66 fixed cases");
+
+static const lf_load_matrix_case lf_load_layout_cases[] = {
+    LF_MX_N("S01-01", LF_INVALID_ARGUMENT, 0U, 0U, 0U, 1U),
+    LF_MX_N("S01-02", LF_OK, 0U, 0U, 1U, 1U),
+    LF_MX_N("S01-03", LF_OK, 0U, 0U, 2U, 1U),
+    LF_MX_N("S01-04", LF_INVALID_ARGUMENT, 0U, 0U, 3U, 1U),
+    LF_MX_N("S02-01", LF_INVALID_ARGUMENT, 0U, 0U, 1U, 0U),
+    LF_MX_N("S02-02", LF_OK, 0U, 0U, 1U, 1U),
+    LF_MX_N("S02-03", LF_INVALID_ARGUMENT, 0U, 0U, 1U, 2U),
+    LF_MX_N("S03-01", LF_OK, 2U, 0U, 256U, 0U),
+    LF_MX_N("S03-02", LF_INVALID_ARGUMENT, 2U, 0U, 257U, 0U),
+    LF_MX_N_SPAN("S03-03", LF_INVALID_ARGUMENT, 2U, 0U, 3839U, 0U, 16U),
+    LF_MX_N_SPAN("S04-01", LF_INVALID_ARGUMENT, 4U, 0U, 2U, 256U, 16U),
+    LF_MX_N_SPAN("S04-02", LF_INVALID_ARGUMENT, 4U, 0U, 2U, 3839U, 16U),
+    LF_MX_N_EXP_P("S05-01", LF_OK, 0U, 0U, 56U, 1U),
+    LF_MX_N_EXP_P("S05-02", LF_OK, 0U, 0U, 60U, 1U),
+    LF_MX_N_EXP_P("S05-03", LF_INVALID_ARGUMENT, 0U, 0U, 57U, 1U),
+    LF_MX_N_EXP_P("S05-04", LF_INVALID_ARGUMENT, 0U, 0U, 0U, 1U),
+    LF_MX_N_EXP_P_SPAN("S05-05", LF_INVALID_ARGUMENT, 0U, 0U, 0xfcU, 1U,
+                       16U),
+    LF_MX_N_EXP_P_SPAN("S05-06", LF_INVALID_ARGUMENT, 0U, 0U, 0xffU, 1U,
+                       16U),
+    LF_MX_N_EXP_C("S06-01", LF_OK, 0U, 0U, 1U, 52U),
+    LF_MX_N_EXP_C("S06-02", LF_INVALID_ARGUMENT, 0U, 0U, 1U, 53U),
+    LF_MX_N_EXP_C("S06-03", LF_INVALID_ARGUMENT, 0U, 0U, 1U, 0U),
+    LF_MX_N_EXP_C_SPAN("S06-04", LF_INVALID_ARGUMENT, 0U, 0U, 1U, 0xfcU,
+                       16U),
+    LF_MX_N_EXP_C_SPAN("S06-05", LF_INVALID_ARGUMENT, 0U, 0U, 1U, 0xffU,
+                       16U),
+    LF_MX_N_EXP_BOTH("S07-01", LF_OK, 0U, 0U, 56U, 52U),
+    LF_MX_N_EXP_P("S08-01", LF_INVALID_ARGUMENT, 2U, 0U, 52U, 0U),
+    LF_MX_N_EXP_P("S08-02", LF_OK, 2U, 0U, 76U, 0U),
+    LF_MX_N_EXP_P("S08-03", LF_OK, 2U, 0U, 88U, 0U),
+    LF_MX_N_EXP_P_SPAN("S08-04", LF_INVALID_ARGUMENT, 2U, 0U, 89U, 0U,
+                       16U),
+    LF_MX_N_EXP_C("S09-01", LF_OK, 0U, 0U, 1U, 52U),
+    LF_MX_N_EXP_P("S09-02", LF_OK, 0U, 0U, 56U, 1U),
+
+    LF_MX_I_SPAN("E01-01", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 0U, 0U),
+    LF_MX_I_SPAN("E01-02", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 0U, 1U),
+    LF_MX_I_SPAN("E01-03", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 0U, 15U),
+    LF_MX_I_SPAN("E01-04", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 0U, 16U),
+    LF_MX_I_SPAN("E01-05", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 0U,
+                 16399U),
+    LF_MX_I_SPAN("E01-06", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 0U,
+                 16400U),
+    LF_MX_I_SPAN("E01-07", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 0U,
+                 24591U),
+    LF_MX_I_SPAN("E01-08", LF_OK, 0U, 1U, 1U, 0U, 0U, 24592U),
+    LF_MX_I_SPAN("E01-09", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 0U,
+                 24593U),
+    LF_MX_I_SPAN("E02-01", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 1U, 0U, 16U),
+    LF_MX_I_SPAN("E02-02", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 1U, 0U, 527U),
+    LF_MX_I_SPAN("E02-03", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 1U, 0U, 528U),
+    LF_MX_I_SPAN("E02-04", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 1U, 0U,
+                 16911U),
+    LF_MX_I_SPAN("E02-05", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 1U, 0U,
+                 16912U),
+    LF_MX_I_SPAN("E02-06", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 1U, 0U,
+                 25103U),
+    LF_MX_I_SPAN("E02-07", LF_OK, 0U, 1U, 1U, 1U, 0U, 25104U),
+    LF_MX_I_SPAN("E02-08", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 1U, 0U,
+                 25105U),
+    LF_MX_I_SPAN("E03-01", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 1U,
+                 24592U),
+    LF_MX_I_SPAN("E03-02", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 0U,
+                 25104U),
+    LF_MX_ENTRY("E04-01", LF_INVALID_ARGUMENT, LF_MATRIX_FORMAT_NES2, 1U,
+                0U, LF_MATRIX_SIZE_LINEAR, 2U, LF_MATRIX_SIZE_LINEAR, 0U,
+                0U, 0U, 7U, 0U, 0U, 1U, NULL, UINT8_MAX, 0U,
+                LF_MATRIX_EXTENT_DELTA, 0U, -1),
+    LF_MX_ENTRY("E04-02", LF_OK, LF_MATRIX_FORMAT_NES2, 1U, 0U,
+                LF_MATRIX_SIZE_LINEAR, 2U, LF_MATRIX_SIZE_LINEAR, 0U, 0U,
+                0U, 7U, 0U, 0U, 1U, NULL, UINT8_MAX, 0U,
+                LF_MATRIX_EXTENT_EXACT, 0U, 0),
+    LF_MX_ENTRY("E04-03", LF_INVALID_ARGUMENT, LF_MATRIX_FORMAT_NES2, 1U,
+                0U, LF_MATRIX_SIZE_LINEAR, 2U, LF_MATRIX_SIZE_LINEAR, 0U,
+                0U, 0U, 7U, 0U, 0U, 1U, NULL, UINT8_MAX, 0U,
+                LF_MATRIX_EXTENT_DELTA, 0U, 1),
+    LF_MX_N_RAM("E05-01", LF_OK, 1U, 0U, 2U, 1U, 7U, 7U, 0U, 0U, 1U,
+                1U),
+
+    LF_MX_ENTRY("X01-01", LF_OK, LF_MATRIX_FORMAT_NES2, 0U, 0U,
+                LF_MATRIX_SIZE_EXPONENT, 56U, LF_MATRIX_SIZE_EXPONENT, 52U,
+                0U, 0U, 0U, 0U, 0U, 1U, NULL, UINT8_MAX, 0U,
+                LF_MATRIX_EXTENT_EXACT, 0U, 0),
+    LF_MX_ENTRY("X01-02", LF_INVALID_ARGUMENT, LF_MATRIX_FORMAT_NES2, 0U,
+                0U, LF_MATRIX_SIZE_EXPONENT, 56U, LF_MATRIX_SIZE_EXPONENT,
+                52U, 0U, 0U, 0U, 0U, 0U, 1U, NULL, UINT8_MAX, 0U,
+                LF_MATRIX_EXTENT_DELTA, 0U, -512),
+    LF_MX_N_RAM("X02-01", LF_OK, 1U, 0U, 32U, 1U, 0U, 9U, 0U, 0U, 1U,
+                1U),
+    LF_MX_N_RAM("X02-02", LF_INVALID_ARGUMENT, 1U, 0U, 32U, 2U, 0U, 9U,
+                0U, 0U, 1U, 1U),
+    LF_MX_ENTRY("X03-01", LF_OK, LF_MATRIX_FORMAT_NES2, 4U, 4U,
+                LF_MATRIX_SIZE_LINEAR, 2U, LF_MATRIX_SIZE_LINEAR, 0U, 0U,
+                7U, 7U, 0U, 1U, 1U, NULL, UINT8_MAX, 0U,
+                LF_MATRIX_EXTENT_EXACT, 0U, 0),
+    LF_MX_ENTRY("X03-02", LF_INVALID_ARGUMENT, LF_MATRIX_FORMAT_NES2, 4U,
+                5U, LF_MATRIX_SIZE_LINEAR, 2U, LF_MATRIX_SIZE_LINEAR, 0U,
+                0U, 7U, 7U, 0U, 1U, 1U, NULL, UINT8_MAX, 0U,
+                LF_MATRIX_EXTENT_EXACT, 0U, 0),
+    LF_MX_ENTRY("X04-01", LF_INVALID_ARGUMENT, LF_MATRIX_FORMAT_NES2, 3U,
+                0U, LF_MATRIX_SIZE_LINEAR, 1U, LF_MATRIX_SIZE_LINEAR, 1U,
+                0U, 0U, 0U, 0U, 0U, 1U, NULL, UINT8_MAX, 0U,
+                LF_MATRIX_EXTENT_EXACT, 0U, 0),
+    LF_MX_ENTRY("X04-02", LF_INVALID_ARGUMENT, LF_MATRIX_FORMAT_NES2, 3U,
+                0U, LF_MATRIX_SIZE_LINEAR, 1U, LF_MATRIX_SIZE_LINEAR, 1U,
+                0U, 0U, 0U, 0U, 0U, 1U, NULL, UINT8_MAX, 0U,
+                LF_MATRIX_EXTENT_DELTA, 0U, -1),
+    LF_MX_N_UNKNOWN_BAD_MAGIC("X04-03"),
+};
+
+_Static_assert(sizeof(lf_load_layout_cases) / sizeof(lf_load_layout_cases[0]) ==
+                   LF_LOAD_LAYOUT_CASE_COUNT,
+               "S/E/X matrix must contain exactly 62 fixed cases");
 
 #undef LF_RESULT_OK
 #undef LF_RESULT_BAD_LONG
