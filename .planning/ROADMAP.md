@@ -1,6 +1,6 @@
 # Roadmap: libfuturo
 
-**Status:** APPROVED — Phase 1 complete; Phase 2 planned, ready to execute
+**Status:** APPROVED — Phases 1–2 complete; Phase 3 ready to plan
 
 **Milestone:** Initial experimental native headless integration
 
@@ -12,12 +12,12 @@
 
 A host integrator first runs a prescribed synthetic session through the public C SDK, then runs a real nesturbator session through the same boundary, preserves game-written progress across fresh processes, and reproduces the complete journey from a relocated installation. Each slice develops its normative rules, implementation, examples and automated checks together. The final slice closes the complete public adoption and acceptance route; specification and testing begin in Phase 1.
 
-The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase vertical-slice roadmap. Phase 1 is complete: the synthetic consumer and bounded exact-pin create/destroy probe were verified, and the single approved public macOS arm64 run passed. Phase 2 is planned in three sequential waves and passed independent plan review. No full real-core session, load-failure behavior, save round trip, installed consumer, or broader target qualification is claimed; the one hosted run allowance remains spent.
+The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase vertical-slice roadmap. Phase 1's synthetic consumer and Phase 2's exact-pin Nesturbator session both pass locally on macOS arm64. Phase 2 also verifies named load/frame failures, synthetic boundaries, and calibrated real-output checks through `./scripts/check.sh` (9/9 required tests passed). CORE-03 remains pending for broad parser-input coverage. Save/restart, relocated installation, hosted CI for Phase 2, hardware, and other target qualification are not claimed; the earlier one-run hosted allowance remains spent.
 
 ## Phases
 
 - [x] **Phase 1: Executable Synthetic Session** - A C host runs a prescribed session through the public SDK with explicit input, guest progress, outputs and lifecycle. (completed 2026-10-31)
-- [ ] **Phase 2: Real-Core Session and Defined Failures** - The same host runs a publicly pinned nesturbator adapter and observes truthful load, execution and failure behavior.
+- [x] **Phase 2: Real-Core Session and Defined Failures** - The same host runs a publicly pinned nesturbator adapter and observes truthful load, execution and failure behavior. (completed 2026-11-01)
 - [ ] **Phase 3: Game Progress Across Process Restart** - The real fixture writes persistent progress that a fresh process restores, with failed host writes preserving the previous commit.
 - [ ] **Phase 4: Reproducible Installed Consumer** - An integrator reproduces the complete proof from relocated public artifacts and receives calibrated, truthful verification results.
 
@@ -81,7 +81,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 4. The host distinguishes invalid, unsupported, over-limit and resource-exhaustion results, observes their specified state effects, and cannot count partial guest progress or an incomplete frame as full success.
 5. Deterministic synthetic scenarios exercise short/boundary buffers, bounded-output pressure and controlled resource failures through the public boundary; the canonical route includes the real adapter and detects a deliberately wrong consequential result for the behavior it asserts.
 
-**Plans:** 0/3 complete; three sequential waves
+**Plans:** 3/3 complete; three sequential waves
 
 **Wave 1**
 - [x] 02-01-PLAN.md
@@ -134,14 +134,14 @@ Execution order, after the relevant phase planning: Phase 1 → Phase 2 → Phas
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Executable Synthetic Session | 5/5 | Complete    | 2026-10-31 |
-| 2. Real-Core Session and Defined Failures | 3/3 | In Progress | - |
+| 2. Real-Core Session and Defined Failures | 3/3 | Complete    | 2026-11-01 |
 | 3. Game Progress Across Process Restart | 0/TBD | Not started | - |
 | 4. Reproducible Installed Consumer | 0/TBD | Not started | - |
 
 ## Coverage and Evidence Limits
 
-All 25 approved v1 requirements map exactly once to a primary phase: 9 in Phase 1, 4 in Phase 2, 5 in Phase 3 and 7 in Phase 4. All nine Phase 1 requirements are complete; the remaining 16 are Pending in [REQUIREMENTS.md](REQUIREMENTS.md#traceability). No v2 requirement is assigned.
+All 25 approved v1 requirements map exactly once to a primary phase: 9 in Phase 1, 4 in Phase 2, 5 in Phase 3 and 7 in Phase 4. The nine Phase 1 requirements and three Phase 2 requirements are complete; CORE-03 remains pending for broad parser-input coverage, as do the 12 requirements primarily accepted in Phases 3 and 4. See [REQUIREMENTS.md](REQUIREMENTS.md#traceability). No v2 requirement is assigned.
 
-The [research summary](research/SUMMARY.md), [nesturbator source review](../docs/research/upstream-2026-10-31/09-nesturbator-integration.md) and [owned-core sequence](../docs/research/upstream-2026-10-31/11-owned-core-sequence.md) informed the approved order. They are source observations and recommendations, not runtime proof. The exact public pin `2338608ab184f040620a30d17756f5e06a42d4e3` is now confirmed in the local tree; its static library built and its create/destroy probe passed on macOS 26.6.2 arm64. Adapter frame behavior, generated fixture/save behavior, host commit failure behavior and installed portability remain untested. The local checks used Apple Clang 21.0.0.21000101, CMake/CTest 4.4.3, and macOS SDK 26.5; that does not imply broader support. Other target rows require their own evidence.
+The [research summary](research/SUMMARY.md), [nesturbator source review](../docs/research/upstream-2026-10-31/09-nesturbator-integration.md) and [owned-core sequence](../docs/research/upstream-2026-10-31/11-owned-core-sequence.md) informed the approved order. They are source observations and recommendations, not runtime proof. The exact public pin `2338608ab184f040620a30d17756f5e06a42d4e3` built as a static library and passed a generated NROM session, literal A/V checks, and named load/frame failure cases through the public consumer on macOS 26.6.2 arm64. The final canonical route passed 9/9 required checks with Apple Clang 21.0.1.101, CMake/CTest 4.4.3, and macOS SDK 26.5. CORE-03's broad unclassified parser-input space, save/restart, host commit failure, relocated installation, hosted Phase 2 CI, hardware, and other target rows remain unverified.
 
 A failed public-core prerequisite must remain visible. Independent synthetic/contract/host work may continue within authorized scope, but the real-core gate stays pending. Substituting another core requires an explicit requirements/roadmap revision preserving the accepted real-core/progress outcome. This roadmap does not authorize publication or renew any upstream safety stop.

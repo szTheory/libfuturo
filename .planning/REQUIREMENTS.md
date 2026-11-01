@@ -1,7 +1,7 @@
 # Requirements: libfuturo
 
 **Defined:** 2026-10-31  
-**Status:** v1 requirements and phase mappings are approved; the nine Phase 1 requirements are complete and the remaining 16 v1 requirements are pending.
+**Status:** v1 requirements and phase mappings are approved; 12 of 25 v1 requirements are verified, and 13 remain pending. CORE-03 remains pending for broad parser-input coverage.
 **Core Value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
 
 ## v1 Requirements
@@ -130,4 +130,4 @@ Requirements and phase mappings are confirmed. Each approved v1 requirement has 
 
 ---
 *Requirements drafted: 2026-10-31 from accepted project direction and completed research.*
-*Last updated: 2026-10-31 after maintainer approval of the four-phase roadmap and its mappings.*
+*Last updated: 2026-11-01 after Phase 2 verification; CORE-03 remains pending for broad parser-input coverage.*

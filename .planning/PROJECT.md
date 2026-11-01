@@ -12,23 +12,20 @@ A core and host can integrate correctly from explicit, testable rules, with pred
 
 ### Validated
 
-(None yet — implementation and consumer evidence are still required. Accepted product decisions are not validated runtime capabilities.)
+- ✓ **SPEC-02, SDK-01, CORE-01, CORE-02, CORE-04–07, CONF-01** — Phase 1 public C consumer and synthetic session on local macOS arm64.
+- ✓ **CORE-08, CONF-02, REAL-01** — Phase 2 named real/synthetic failure behavior and exact-pin Nesturbator session through the public consumer on local macOS arm64.
 
 ### Active
 
-These are the accepted initial direction expressed as implementation hypotheses. [REQUIREMENTS.md](REQUIREMENTS.md) contains the approved detailed requirements, mapped into the approved four-phase [ROADMAP.md](ROADMAP.md). Each vertical slice delivers a usable consumer capability with its specification, implementation and automated checks together. Implementation remains unstarted.
+These accepted v1 requirements remain open in [REQUIREMENTS.md](REQUIREMENTS.md), mapped into the approved four-phase [ROADMAP.md](ROADMAP.md). Phase 1 and Phase 2 have delivered working local consumer paths; the remaining requirements are:
 
-- [ ] Define the smallest coherent native contract for identity/capabilities, instance lifecycle, authorized media/configuration, logical input, bounded guest execution, software video/audio, persistent game-save exchange, errors, limits and teardown.
-- [ ] Provide a small C-compatible SDK whose public declarations, examples, compatibility notes and tests agree with the normative rules.
-- [ ] Implement a synthetic conformance core with prescribed outputs and controlled faults so development and deterministic CI can progress before real-core integration is complete.
-- [ ] Provide a headless reference host and a separate installed consumer that uses only public installed files and declared dependencies.
-- [ ] Integrate nesturbator as the preferred first real core through a thin libfuturo-owned adapter around its existing public C library, using an exact publicly reproducible source/package pin.
-- [ ] Demonstrate real-core create/load/input/advance/A/V/close behavior with owned generated fixtures, truthful guest progress and documented output ownership/lifetimes.
-- [ ] Demonstrate game-written persistent progress across two fresh host processes: export bytes, commit through host storage, reopen, import before execution and observe continued game progress. A controlled failed host write preserves the prior committed save.
-- [ ] Exercise defined invalid, unsupported, short-buffer and resource-bound cases at the public core/host boundary; calibrate consequential assertions with deliberate faults so a broken implementation cannot silently pass.
-- [ ] Provide one canonical local/CI verification route, reproducible consumer instructions and an honest record of which core/host/build/target profiles were actually exercised.
+- [ ] **SPEC-01:** Complete the normative baseline rules and keep them aligned with declarations, examples and verified behavior.
+- [ ] **CORE-03:** Complete broad parser-input coverage; named malformed, unsupported, size and allocation cases pass, but the unclassified parser-input space remains unverified.
+- [ ] **SAVE-01–04 and REAL-02:** Prove real game-save identity, import/export, fresh-process continuation, generated save-fixture provenance, and preservation after a failed host write.
+- [ ] **CONS-01–02:** Build and run the complete journey from a staged and relocated installation using only public installed files and declared dependencies.
+- [ ] **CONF-03 and AUTO-01–03:** Complete deliberate-violation conformance, installed/save-aware canonical verification, and truthful required-result aggregation.
 
-Synthetic-only success cannot complete the milestone. If the real-core input or integration is unavailable, independent contract/host/conformance work may continue while the real-core gate remains pending.
+Synthetic-only success cannot complete the milestone. Save/restart and installed-consumer evidence remain mandatory; the local Phase 2 real-core run does not establish hosted, hardware, or cross-platform support.
 
 ### Out of Scope
 
@@ -53,19 +50,19 @@ Synthetic-only success cannot complete the milestone. If the real-core input or 
 
 ### Starting point and research
 
-This is a greenfield project with authored upstream context and research, not an implemented SDK. [START-HERE.md](../START-HERE.md) and [the bootstrap brief](../docs/bootstrap/brief.md) describe the purpose and ambitious destination; [the research synthesis](../docs/research/upstream-2026-10-31/RECOMMENDATIONS.md) retains source-backed alternatives and counterarguments. Explicit maintainer choices and current project-owned planning artifacts govern accepted execution scope.
+The project began as a greenfield effort with authored upstream context and research. It now has an experimental C SDK, a synthetic conformance path, and a thin adapter that has run the selected real core through a public consumer. [START-HERE.md](../START-HERE.md) and [the bootstrap brief](../docs/bootstrap/brief.md) describe the purpose and ambitious destination; [the research synthesis](../docs/research/upstream-2026-10-31/RECOMMENDATIONS.md) retains source-backed alternatives and counterarguments. Explicit maintainer choices and current project-owned planning artifacts govern accepted execution scope.
 
 The maintainer requested substantial fresh-context GPT-6 Luna research before scope questioning, including relevant stakeholder perspectives, primary sources, adversarial review and a stop at diminishing returns. That work is retained under [upstream research](../docs/research/upstream-2026-10-31/RECOMMENDATIONS.md). Further research should target concrete unknowns that can change a decision; executable prototypes should settle runtime questions.
 
 ### First proof and core coordination
 
-The accepted sequence is synthetic conformance core for development/CI, an early thin nesturbator adapter, then a real installed-consumer acceptance gate. The synthetic implementation supplies known patterns and controllable failures; it does not emulate NES hardware or substitute for real integration.
+Phase 1 delivered the synthetic conformance core and public host path; Phase 2 added a thin nesturbator adapter and passed a generated real-core session with literal output and named failure checks. The synthetic implementation supplies known patterns and controllable failures; it does not emulate NES hardware or substitute for the still-required save/restart and installed-consumer proof.
 
 Read-only reviews found existing public C library/installed-package seams in [nesturbator](../docs/research/upstream-2026-10-31/09-nesturbator-integration.md) and [muhtari](../docs/research/upstream-2026-10-31/10-muhtari-integration.md). Nesturbator is the preferred first candidate because its source-level contract covers frame execution, caller-owned A/V, logical input, battery saves and snapshots. Its frame granularity, tick overshoot, palette conversion, battery-span imports and identity rules must be mapped honestly; no arbitrary-cycle/sub-frame promise is inferred.
 
 Muhtari is the leading later comparison for Atari 7800 device/save topology and rate differences. Its reviewed public API exposes HSC/EEPROM persistence but lacks machine snapshots. SameBoy remains a fallback or independently authored comparison, rather than another required first integration. A substitution must preserve the accepted real-core/progress outcome and record its evidence and scope consequences.
 
-The cores retain one canonical machine implementation and their existing libretro routes. A libfuturo-owned adapter can use their existing public library APIs without requiring simultaneous upstream libfuturo releases. Coordinate changes upstream only for a concrete unsupported requirement that cannot be adapted honestly. Source inspection suggests feasibility; no core/package/binding has been built or executed here.
+The cores retain one canonical machine implementation and their existing libretro routes. The libfuturo-owned adapter uses the pinned nesturbator public C library without requiring an upstream libfuturo release. The exact pin `2338608ab184f040620a30d17756f5e06a42d4e3` built and ran through the public consumer on local macOS arm64. No installed-consumer or other-target qualification is established. Coordinate changes upstream only for a concrete unsupported requirement that cannot be adapted honestly.
 
 The maintainer reports successful RetroArch use and substantial nesturbator gameplay through ES-DE on Steam Deck. This is user-reported evidence for that existing host route, not independently verified qualification of a libfuturo adapter.
 
@@ -73,7 +70,7 @@ The maintainer reports successful RetroArch use and substantial nesturbator game
 
 Selected trusted cores initially run in-process, linked with the consumer. A faulty native core can crash or corrupt its host; a C API is not a sandbox. Malformed media and save inputs still need bounded validation and defined failure behavior. Independent plugin deployment or untrusted-core containment would change the current architecture and scope.
 
-Local tool-availability observations identified macOS arm64, Xcode clang, CMake and Ninja. macOS arm64 is the practical first native candidate; compiler/toolchain pins, commands and exact supported rows remain planning/implementation work. Linux headless CI may add a separately executed row. Windows, Linux devices, Steam Deck and browsers remain unqualified for libfuturo until the corresponding consumer path runs.
+The executed Phase 1 and Phase 2 profile is local macOS 26.6.2 arm64 with Apple Clang 21.0.1.101, CMake/CTest 4.4.3 and SDK 26.5. This establishes only the named local consumer path. Linux headless CI, Windows, Linux devices, Steam Deck and browsers remain unqualified until their corresponding consumer paths run.
 
 The first adopter is the developer integrating a core/host through public artifacts. A clean separate consumer proves a useful packaging boundary; independently authored adoption is a stronger later signal. Playstead is an intended consumer, not a service dependency or authority over this project's scope. Owned cores can accelerate negotiation, but shared authors/conventions are not independent evidence of generality. Contrasting media, timing, graphics and external consumers must challenge broad promises before they harden.
 
@@ -93,21 +90,21 @@ The first adopter is the developer integrating a core/host through public artifa
 
 ## Key Decisions
 
-Choices below are accepted direction; outcomes remain pending until evidence exists.
+Choices below are accepted direction; outcomes are limited to the evidence stated in each row, with later acceptance criteria still open.
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
 | Independent open-source project named libfuturo | Own coherent core/host semantics without affiliation or unmeasured superiority claims | — Pending implementation/adoption evidence |
-| Spec, small C-compatible SDK, conformance and focused references co-evolve in one repository | Keep obligations, examples and checks aligned while semantics change | — Pending integration evidence |
-| Native headless integrator proof first | Prove the central consumer seam with controlled scope while preserving native/browser ambitions | — Pending real consumer |
-| Synthetic conformance core first; real-core gate mandatory | Enable deterministic development and faults while preventing synthetic-only completion | — Pending both paths |
-| Nesturbator preferred first; muhtari leading next comparison | Existing owned C APIs permit direct adapters and concrete upstream negotiation | — Pending public pin/build/consumer proof |
+| Spec, small C-compatible SDK, conformance and focused references co-evolve in one repository | Keep obligations, examples and checks aligned while semantics change | Synthetic and selected real-core consumers pass locally; save and installed-consumer evidence pending |
+| Native headless integrator proof first | Prove the central consumer seam with controlled scope while preserving native/browser ambitions | Synthetic and real-core public paths pass on local macOS arm64; save/restart and installed consumer pending |
+| Synthetic conformance core first; real-core gate mandatory | Enable deterministic development and faults while preventing synthetic-only completion | Synthetic path and exact-pin real session pass locally; persistence acceptance pending |
+| Nesturbator preferred first; muhtari leading next comparison | Existing owned C APIs permit direct adapters and concrete upstream negotiation | Exact public pin and thin adapter session pass on local macOS arm64; broader compatibility unqualified |
 | Game-written persistent saves across fresh processes are initial acceptance | Preserving progress is distinct from merely producing output or snapshot bytes | — Pending restart/failure proof |
-| Selected trusted source/static integration initially | Fits existing library seams and defers plugin ABI/loader/isolation obligations | — Pending implementation; shared-process consequence accepted |
+| Selected trusted source/static integration initially | Fits existing library seams and defers plugin ABI/loader/isolation obligations | Exact-pin static library used in-process by the tested local consumer; crash isolation remains deferred |
 | Native restore is optional but rejection-safe if offered | Legacy or core limitations cannot weaken the native recovery postcondition | — Pending feasibility and targeted proof |
 | Small flat dependencies with deliberate copying/ownership | Limit maintenance/security cost without hand-owning complex subsystems unnecessarily | — Pending concrete dependencies |
 | Rolling product direction separate from active milestone commitments | Preserve ambitious horizons without turning candidates into current requirements | — Initial roadmap approved; ongoing upkeep required |
-| Vertical slices for initial phases | Expose working integration capabilities early and carry their specification, implementation and verification together | — Four-phase structure approved; execution pending |
+| Vertical slices for initial phases | Expose working integration capabilities early and carry their specification, implementation and verification together | Phases 1 and 2 complete; save/restart and installed-consumer phases remain |
 
 ## Evolution
 
@@ -128,4 +125,4 @@ At milestone selection and audit/close:
 4. Refresh the rolling product roadmap within the actual lifecycle step, preserving the distinction between accepted immediate scope and proposed future direction.
 
 ---
-*Last updated: 2026-10-31 after requirements, workflow defaults and four-phase roadmap approval; initialization complete.*
+*Last updated: 2026-11-01 after Phase 2; selected-profile local real-core evidence recorded, with CORE-03 broad parser coverage still pending.*
