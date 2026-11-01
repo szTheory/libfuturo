@@ -2,32 +2,28 @@
 
 **Generated:** 2026-10-31
 **Phase:** 01-executable-synthetic-session
-**Status:** Incomplete
+**Status:** Complete
 
-Read-only account review completed on 2026-10-31. The authenticated owner and
-account billing controls were inspected; the destination is absent from the
-authenticated owner-repository listing. Detailed evidence and the current
-publication blockers are recorded in
-[`01-05-SUMMARY.md`](01-05-SUMMARY.md). This review does not authorize creating
-the repository, publishing files, or running hosted CI.
+Read-only account review and the maintainer's publication decision are complete.
+The approved source-only package was published to `szTheory/libfuturo`, and its
+single bounded manual hosted run passed. Detailed account and run evidence is in
+[`01-05-SUMMARY.md`](01-05-SUMMARY.md).
 
 ## Environment Variables
 
 No local secrets or credentials are required. Do not add GitHub credentials to
-the checkout. The repository variable below is a future activation switch; this
-plan does not set it, and its current remote value was not inspected.
+the checkout. The repository variable below enables the approved manual
+workflow; no other secrets are configured by this plan.
 
 | Status | Variable | Source | Add to |
 | --- | --- | --- | --- |
-| [ ] | `LIBFUTURO_CI_ACTIVATED` | Repository Settings → Actions → Variables; only after account review and separate approval | GitHub repository variables |
+| [x] | `LIBFUTURO_CI_ACTIVATED` | Set to `true` after the approved publication decision | `szTheory/libfuturo` repository variables |
 
 ## Dashboard Configuration
 
 - [x] Confirm the authenticated owner and intended public destination. The
-  target is absent from the paginated owner-repository listing using the
-  authenticated account's `repo` scope. Recheck the destination immediately
-  before any future creation; intended public visibility can only be confirmed
-  after creation.
+  target was absent from the paginated owner-repository listing immediately
+  before creation; the created repository is verified public under `szTheory`.
 - [x] Inspect the personal plan, included compute, current Actions billing,
   payment-method presence, and Actions budget/stop setting through the account's
   read-only billing pages. Exact evidence is in `01-05-SUMMARY.md`; payment
@@ -39,23 +35,20 @@ plan does not set it, and its current remote value was not inspected.
   This is not permission to dispatch privately.
 - [x] Prepare and review a clean source-only candidate that excludes internal
   planning/account records, the original history, and its workstation paths.
-  The exact staged tree and file list are recorded in
-  [`01-05-PUBLIC-CANDIDATE.md`](01-05-PUBLIC-CANDIDATE.md). Its proposed
-  Apache-2.0 license remains unapproved and is only in the local candidate.
-- [ ] Decide whether to approve publication of this exact candidate under the
-  proposed license and one bounded manual hosted run. Destination absence and
-  public visibility prerequisites must be rechecked before any remote action.
+  The exact initial tree and file list are recorded in
+  [`01-05-PUBLIC-CANDIDATE.md`](01-05-PUBLIC-CANDIDATE.md). The maintainer
+  approved the package and Apache-2.0 license before publication.
+- [x] Approve publication and one bounded manual hosted run; destination absence
+  and public visibility prerequisites were rechecked before remote action.
 
 ## Verification
 
-The agent reran the local canonical route on the exact source-only candidate;
-all five required CTests passed and the workflow contract is locally checked.
-No repository settings changed and no hosted workflow ran. The remaining user
-decision is whether to approve the proposed license, exact package, and one
-bounded public hosted run.
+The local canonical route passed on both the approved initial candidate and the
+follow-up documentation tree. The one hosted run passed all five required
+CTests on the exact initial source commit. No additional run or retry occurred.
 
 ---
 
-**Once all items complete:** update this status only after the license and
-notices are resolved, the exact package is approved, and the required hosted
-verification has actually passed.
+**Complete:** the approved package was published and the required hosted
+verification passed. Broader real-core session, save, and installation work
+remains with its assigned later phases.
