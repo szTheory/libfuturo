@@ -4,6 +4,11 @@
 
 #include <libfuturo/libfuturo.h>
 
+/* Happy-path example for the shared obligations indexed in docs/contract.md:
+   LC-LIFE-01, LC-OWN-01, LC-LOAD-01, LC-INPUT-01, LC-TIME-01, LC-LIMIT-01,
+   LC-ERROR-01, and LC-HOST-01. Profile-specific refusal cases are tested
+   separately. */
+
 static const char *status_name(lf_status status) {
   switch (status) {
     case LF_OK: return "LF_OK";

@@ -6,6 +6,14 @@ The selected library is linked into the host process. Error results do not
 contain a faulty native core, and this integration makes no crash-isolation
 claim.
 
+Shared obligations are defined in the [native contract](contract.md):
+[LC-LIFE-01](contract.md#lc-life-01), [LC-OWN-01](contract.md#lc-own-01),
+[LC-LOAD-01](contract.md#lc-load-01), [LC-INPUT-01](contract.md#lc-input-01),
+[LC-TIME-01](contract.md#lc-time-01), [LC-LIMIT-01](contract.md#lc-limit-01),
+[LC-ERROR-01](contract.md#lc-error-01), and
+[LC-HOST-01](contract.md#lc-host-01). This file remains authoritative for
+Nesturbator-specific values and profile behavior.
+
 ## Identity and effective configuration
 
 | Field | Value |
@@ -23,6 +31,10 @@ loader is called. The adapter does not invent configuration controls the core
 does not expose.
 
 ## Content loading and replacement
+
+This profile supplies the exact state transition and status details for
+[LC-LOAD-01](contract.md#lc-load-01) and
+[LC-ERROR-01](contract.md#lc-error-01).
 
 The caller supplies an in-memory content span and a complete
 `lf_load_request`. The pointer must refer to at least `content_size_bytes`
@@ -56,6 +68,10 @@ parser input or imply that arbitrary native pointers can be validated.
 
 ## Ownership and native call preconditions
 
+These profile-specific lifetimes and call rules implement
+[LC-LIFE-01](contract.md#lc-life-01) and
+[LC-OWN-01](contract.md#lc-own-01).
+
 | Object | Owner and lifetime |
 |---|---|
 | `lf_instance` | The host owns the opaque handle returned by `lf_create` and must serialize operations, including destroy. |
@@ -71,6 +87,11 @@ extension fields are inspected. These are caller preconditions; the native
 adapter is not a memory-safety boundary.
 
 ## Input, frames, video, and audio
+
+This profile supplies the exact input and guest-time rules for
+[LC-INPUT-01](contract.md#lc-input-01),
+[LC-TIME-01](contract.md#lc-time-01), and
+[LC-LIMIT-01](contract.md#lc-limit-01).
 
 | Field | Selected profile behavior |
 |---|---|
@@ -107,6 +128,10 @@ does not count the frame as completed.
 
 ## Persistent media and extent
 
+This profile's media identity and import rules implement
+[LC-HOST-01](contract.md#lc-host-01) and
+[LC-OWN-01](contract.md#lc-own-01).
+
 `lf_profile.media_extent_bytes` describes a static profile extent when one is
 known. This profile reports zero to mark that the writable save span depends on
 loaded content. Zero does not mean media support is absent. After a successful
@@ -138,6 +163,10 @@ guarantee.
 | Callback reentry or cancellation | Not provided. Adapter work is synchronous and exposes no public host callback during frame execution. |
 
 ## Errors and postconditions
+
+This table supplies the exact selected-profile postconditions for
+[LC-ERROR-01](contract.md#lc-error-01) and
+[LC-LIMIT-01](contract.md#lc-limit-01).
 
 | Result | Frame/input postcondition |
 |---|---|

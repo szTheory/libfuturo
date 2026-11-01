@@ -2,7 +2,17 @@
 
 `synthetic-v1` is a deterministic development and conformance profile for the experimental libfuturo C source API. It demonstrates one public host/core boundary. It does not emulate console hardware or qualify a real core.
 
+Shared obligations are defined in the [native contract](contract.md):
+[LC-LIFE-01](contract.md#lc-life-01), [LC-OWN-01](contract.md#lc-own-01),
+[LC-LOAD-01](contract.md#lc-load-01), [LC-INPUT-01](contract.md#lc-input-01),
+[LC-TIME-01](contract.md#lc-time-01), [LC-LIMIT-01](contract.md#lc-limit-01),
+[LC-ERROR-01](contract.md#lc-error-01), and
+[LC-HOST-01](contract.md#lc-host-01). This file remains authoritative for
+synthetic-v1 values and profile-specific outcomes.
+
 ## Identity, capabilities, and limits
+
+Profile-specific bounds and capabilities for [LC-LIMIT-01](contract.md#lc-limit-01).
 
 The profile reports `core_id=synthetic`, API revision `1`, behavior revision `1`, and a configure-time build identifier. Profile strings are immutable library-owned storage valid while the linked library remains live. The build identifier identifies the source revision observed at configure time; it is not a compatibility promise.
 
@@ -29,6 +39,10 @@ may be interleaved by sequential calls; that does not qualify concurrent calls.
 
 ## Input and state transitions
 
+Profile-specific sampling and guest-unit rules for
+[LC-INPUT-01](contract.md#lc-input-01) and
+[LC-TIME-01](contract.md#lc-time-01).
+
 An instance starts at step `n=0`, accumulator `a=0`, pending input `0`, media bytes `[76,70,0,0]`, and guest generation `0`. A valid `lf_set_input` replaces pending logical buttons without advancing guest state. At the start of the next positive-work `lf_advance`, the current input is sampled once and held for every step in that call. A zero-work advance does not sample input or produce output. Repeating an advance is stateful; it advances again.
 
 For each executed step, increment `n` by one and add `sampled_buttons + 1` to `a`. Input bits outside mask `3` are invalid. Work above four units or beyond the remaining eight-step lifetime returns `LF_LIMIT_EXCEEDED` before progress. The remaining-work comparison uses subtraction; this profile has no partial-success stop.
@@ -43,6 +57,10 @@ The prescribed session uses these input masks and requested work units:
 
 ## Audio and video outputs
 
+Output ownership and profile limits follow
+[LC-OWN-01](contract.md#lc-own-01) and
+[LC-LIMIT-01](contract.md#lc-limit-01).
+
 Positive-work calls produce the final-step image as row-major `LF_VIDEO_GRAY8`, width 2, height 2, one byte per pixel. The host supplies a byte pointer, capacity, and byte stride of at least 2. The touched extent is `(height - 1) * stride + width`; arithmetic is checked before guest progress or output writes. At packed stride 2, the extent is four bytes. Pixels are `[n, a, sampled_input, n + a]`. Row padding and bytes beyond the touched extent remain unchanged.
 
 Audio uses native-endian signed `int16_t` samples, mono interleaved, with rate numerator/denominator `8000/1`. Each executed step appends `[a * 16, -a * 16]`. Capacity and produced counts are measured in samples. The maximum call produces eight samples. The caller owns both output buffers and their contents after return, later calls, and instance destruction; the library retains no output pointer.
@@ -53,6 +71,10 @@ Every successful positive advance reports the requested and actual steps, sample
 
 ## In-memory media
 
+This section supplies this profile's load and media rules for
+[LC-LOAD-01](contract.md#lc-load-01) and
+[LC-HOST-01](contract.md#lc-host-01).
+
 `lf_profile.media_extent_bytes` is the profile's static fixed extent when known. This profile reports `4`. A zero value explicitly marks a content-dependent/dynamic extent. `lf_media_info.extent_bytes` reports the exact writable span for currently loaded content; the synthetic profile's fixed four-byte allocation also reports `4` before its test content is loaded.
 
 After each positive call, the synthetic guest's four media bytes are `[76,70,n,a]`, with identity `synthetic-media-v1`, extent four, and guest generation `n`. `lf_copy_media` copies these bytes into a bounded host buffer and never returns a mutable core span. A zero- or short-capacity copy returns `LF_BUFFER_TOO_SMALL` without changing the destination or guest state. A copied host buffer remains valid after later calls and destruction. The media identity names the writable media kind/slot; the host envelope associates its bytes with loaded content and effective configuration.
@@ -62,6 +84,11 @@ One project-owned four-byte test signature, `LFT1`, is accepted by `lf_load` onl
 `lf_import_media` accepts exactly four bytes with identity `synthetic-media-v1` only after that successful test load and before the first positive guest advance. It validates timing, identity, and exact extent before copying. Malformed input, a wrong extent, or an import before load/after positive advancement returns `LF_INVALID_ARGUMENT`; a different well-formed media identity returns `LF_UNSUPPORTED`. A host import does not increment guest generation, and repeating the same import is idempotent. The profile remains in-memory only: it does not access files, acknowledge durable storage, or demonstrate recovery across process restart.
 
 ## Ownership, errors, and postconditions
+
+These profile-owned lifecycle, memory-lifetime, and status details implement
+[LC-LIFE-01](contract.md#lc-life-01),
+[LC-OWN-01](contract.md#lc-own-01), and
+[LC-ERROR-01](contract.md#lc-error-01).
 
 | Object | Owner and lifetime |
 |---|---|
