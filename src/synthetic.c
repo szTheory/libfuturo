@@ -364,6 +364,9 @@ lf_status lf_load(lf_instance *instance, const lf_load_request *request,
     return lf_nesturbator_load(instance->nesturbator, request, out);
   }
   *out = (lf_load_result){.struct_size = sizeof(*out)};
+  if (request == NULL || request->struct_size != sizeof(*request)) {
+    return LF_INVALID_ARGUMENT;
+  }
   (void)request;
   return LF_UNSUPPORTED;
 }

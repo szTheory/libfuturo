@@ -492,6 +492,7 @@ static int run_advance_rejection_case(rejected_advance_case which,
   lf_media_info after_info = {.struct_size = sizeof(after_info)};
   lf_media_info reference_info = {.struct_size = sizeof(reference_info)};
   lf_status status = LF_OK;
+  uint32_t expected_requested_units = 1U;
   int succeeded = 0;
 
   memset(video, 0xA5, sizeof(video));
@@ -520,19 +521,23 @@ static int run_advance_rejection_case(rejected_advance_case which,
     case REJECT_NULL_REQUEST:
       status = lf_advance(subject, NULL, &result);
       expected_status = LF_INVALID_ARGUMENT;
+      expected_requested_units = 0U;
       break;
     case REJECT_SHORT_REQUEST_RECORD:
       request.struct_size -= 1U;
       status = lf_advance(subject, &request, &result);
+      expected_requested_units = 0U;
       break;
     case REJECT_LARGE_REQUEST_RECORD:
       request.struct_size += 1U;
       status = lf_advance(subject, &request, &result);
+      expected_requested_units = 0U;
       break;
     case REJECT_OVER_LIMIT_WORK:
       request.work_units = 5U;
       request.audio_capacity_samples = 10U;
       status = lf_advance(subject, &request, &result);
+      expected_requested_units = 5U;
       break;
     case REJECT_SHORT_STRIDE:
       request.video_stride_bytes = 1U;
@@ -575,12 +580,12 @@ static int run_advance_rejection_case(rejected_advance_case which,
       request.audio_capacity_samples = 2U;
       status = lf_advance(subject, &request, &result);
       expected_status = LF_BUFFER_TOO_SMALL;
+      expected_requested_units = 4U;
       break;
   }
 
   if (status != expected_status || !result_is_rejected(&result, 1U) ||
-      result.requested_units !=
-          (which == REJECT_FOUR_WORK_ONE_STEP_AUDIO ? 4U : 1U)) {
+      result.requested_units != expected_requested_units) {
     (void)fprintf(stderr,
                   "synthetic_boundaries: %s returned status=%d and progress=%u\n",
                   label, (int)status, result.actual_units);
