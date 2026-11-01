@@ -207,3 +207,34 @@ reconciles the selected native evidence and residual source partitions. The
 307-case count alone does not close CORE-03. `nyquist_compliant: false` and
 the requirements checkbox state are unchanged by this execution plan; hosted
 current-profile evidence remains unsupported, and no authority was renewed.
+
+## Validation Audit 2026-11-01
+
+| Metric | Count |
+|---|---|
+| Gaps found | 1 |
+| Resolved | 1 |
+| Escalated | 1 |
+
+## Gap-closure execution reconciliation — 2026-11-01
+
+The validation audit identified a concrete missing parser partition: iNES v1
+with mapper 1, 32 KiB PRG, and zero CHR-ROM banks, which uses implicit CHR RAM.
+Task I04-01 now exercises that input through the public consumer using the
+existing generated executable battery fixture with its CHR-ROM bank omitted.
+The required assertion covers `LF_OK`, active-load metadata, caller-buffer
+independence, balanced cleanup, and three continuation frames against the
+existing literal save-media oracle.
+
+| Requirement / task | Required automated check | Observable result | Status |
+|---|---|---|---|
+| CORE-03 / I04-01 | `build/check/nesturbator_load_corpus --ines-legacy-chr-ram` and `./scripts/check.sh` | Public iNES v1 implicit-CHR-RAM load succeeds; three expected continuation frames and save-media checks pass | Pass — final route: 20/20 CTests and 22/22 required result rows, including both relocated installed-consumer journeys |
+
+This closes the identified I04-01 test gap only. CORE-03's broader parser-input
+completeness remains unresolved; no further finite missing behavior was
+identified in this audit, and the 307-case count is not treated as proof of
+completeness. Keep the requirement pending and `nyquist_compliant: false`
+until the parent verifier reconciles the selected finite evidence and the
+remaining source partitions. The escalation is engineering reconciliation,
+not a manual-only test or accepted risk. Hosted CI, hardware, and upstream or
+sibling-repository runs remain unperformed.

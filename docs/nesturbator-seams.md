@@ -155,8 +155,12 @@ hardware accuracy, hosted CI, or OS-crash/power-loss durability.
 ## Current bounded load and installed evidence
 
 The current gap-closure route is `./scripts/check.sh`. In a passing local run
-it requires 19/19 CTests and 21/21 required rows: those CTests plus distinct
-installed save/restart and installed load/refusal proofs. Its load corpus
+it requires 20/20 CTests and 22/22 required rows: those CTests plus distinct
+installed save/restart and installed load/refusal proofs. One separate CTest
+loads iNES v1 mapper 1 with zero CHR-ROM banks, then checks three continuation
+frames against the save-media oracle; it is not counted in the 307-case matrix.
+The load corpus uses an exact-size allocation for each submitted matrix span
+and verifies that ASan marks the first byte after that span inaccessible. It
 executes 307/307 matrix cases; the allocation test observes complete failure
 ordinal coverage for 21 valid layout classes in unloaded and loaded histories.
 The positives and two calibrated oracle controls remain separate rows, so a

@@ -17,15 +17,15 @@ findings:
     title: "Synthetic load accepts malformed content fields as unsupported"
 open: 0
 total: 3
-recorded: 2026-11-01T18:02:39.601Z
+recorded: 2026-11-01T21:54:04.505Z
 ---
 
 # Phase 02: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | fixed | 02-REVIEW-FIX.md |
-| WR-02 | warning | fixed | 02-REVIEW-FIX.md |
+| WR-01 | warning | fixed | 02-REVIEW-FIX.md  (not in the current review)|
+| WR-02 | warning | fixed | 02-REVIEW-FIX.md  (not in the current review)|
 | CR-01 | critical | fixed | `src/synthetic.c`, `tests/synthetic_boundaries.c`, `tests/nesturbator_session.c`; `./scripts/check.sh` passed 9/9 (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.

@@ -229,6 +229,7 @@ EXPECTED_REQUIRED_TESTS=(
   instrumentation_scope
   nesturbator_load_allocations
   nesturbator_load_positives
+  nesturbator_ines_legacy_chr_ram
   nesturbator_load_oracle_controls
   nesturbator_save_restart
   nesturbator_load_failures
@@ -421,6 +422,7 @@ nesturbator_load_corpus|nesturbator_load_corpus: source=2338608ab184f040620a30d1
 instrumentation_scope|instrumentation_scope: controls=6 actual_units=22 normal_archives=clean assertion-complete=true result=pass
 nesturbator_load_allocations|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=allocations layout_count=21 observed_ordinals=complete histories=unloaded,loaded ownership-balanced=true assertion-complete=true result=pass
 nesturbator_load_positives|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=positives cases=default-explicit,replacement-reset,trainer-p05 assertion-complete=true result=pass
+nesturbator_ines_legacy_chr_ram|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 mode=ines-v1-implicit-chr-ram case=I04-01 status=LF_OK continuation-frames=3 result=pass
 nesturbator_load_oracle_controls|nesturbator_load_oracle_controls: normal=pass wrong-status=ordinary-mismatch divergence=media-bytes offset=0 result=pass
 nesturbator_load_failures|nesturbator_session: load-failures refused-loads=13 allocations=1 result=pass
 nesturbator_frame_failures|nesturbator_session: frame-failures capacities=checked jam=latched,reload-recovers result=pass

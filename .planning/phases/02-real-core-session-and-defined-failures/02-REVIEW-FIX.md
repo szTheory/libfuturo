@@ -18,3 +18,19 @@ Updated docs/nesturbator-seams.md to the current fourteen CTests plus separate r
 ## Verification
 
 The final canonical regression check and preserved evidence are recorded in [02-VERIFICATION.md](02-VERIFICATION.md). No production implementation or test logic changed.
+
+## Additional Phase 02 review fixes — 2026-11-01
+
+The gap-closure review found two evidence issues, both corrected:
+
+- The load-matrix fixture now allocates each case at its submitted extent. It
+  verifies that AddressSanitizer marks the first byte after the content span
+  inaccessible and checks the submitted bytes remain unchanged after the
+  public load call.
+- The current route inventory now includes the separate I04-01 iNES v1
+  implicit-CHR-RAM test and reports 20 CTests plus 22 required result rows.
+
+The final `./scripts/check.sh` run passed 20/20 CTests and 22/22 required
+results, including both relocated installed-consumer journeys. The standard
+follow-up review of the span helper and updated documents was clean with no
+findings. CORE-03's broader parser-input completeness remains pending.

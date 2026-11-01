@@ -47,9 +47,10 @@ The required CTest inventory is:
 | `oracle_negative_control` | Confirms the synthetic literal oracle rejects its deliberately wrong expected byte. |
 | `nesturbator_probe` | Builds the exact pin and creates/destroys an instance through its public C API. |
 | `nesturbator_session` | Loads a generated NROM, samples input, checks full-frame RGB24 and silent PCM against literals, and verifies ownership cleanup. |
-| `nesturbator_load_corpus` | Executes all 307 literal load-matrix cases with unloaded/loaded-refusal preservation or classification-only destruction as assigned. |
+| `nesturbator_load_corpus` | Executes all 307 literal load-matrix cases with an exact-size ASan boundary at each submitted content extent, plus unloaded/loaded-refusal preservation or classification-only destruction as assigned. |
 | `nesturbator_load_allocations` | Sweeps every observed allocation ordinal in 21 valid layout classes over unloaded and loaded histories. |
 | `nesturbator_load_positives` | Checks separate default/explicit-default, replacement/reset, and known trainer executable positives. |
+| `nesturbator_ines_legacy_chr_ram` | Loads an iNES v1 MMC1 image with zero CHR-ROM banks through the public API and checks three continuation frames against the save-media oracle. |
 | `nesturbator_load_oracle_controls` | Requires ordinary status-mismatch and subject-only media-divergence diagnostics after normal controls pass. |
 | `instrumentation_scope` | Verifies actual sanitizer flags for the exact-pin test-only core/CPU, both libfuturo units, and load corpus, plus clean normal archives. |
 | `nesturbator_save_restart` | Runs fixture generation, save writer, fresh committed restorer, controlled failed update, and fresh recovery restorer. |
@@ -66,8 +67,8 @@ consumer save/restart and focused load-refusal checks and validates them with
 the same result route as distinct required rows. The installed load consumer
 uses only relocated public targets and copied project-owned fixtures; it
 checks seven selected refusals and replacement/reset without rebuilding the
-full corpus. The current route has 19 required CTests and two separately
-proven installed-consumer rows (21 required rows total). A required result
+full corpus. The current route has 20 required CTests and two separately
+proven installed-consumer rows (22 required rows total). A required result
 passes only when it is registered, enabled, executed, and has its expected
 evidence. Missing, failed, skipped, cancelled, or evidence-free required
 results fail the command. Advisory and unsupported results are kept separate
