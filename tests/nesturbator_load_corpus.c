@@ -2766,6 +2766,168 @@ cleanup:
   return ok;
 }
 
+static int run_ines_implicit_chr_ram_positive(void) {
+  enum {
+    LEGACY_CHR_RAM_CONTENT_BYTES =
+        LF_NESTURBATOR_SAVE_FIXTURE_HEADER_BYTES +
+        LF_NESTURBATOR_SAVE_FIXTURE_PRG_BYTES,
+    LEGACY_CHR_RAM_GUARD_BYTES = 32U
+  };
+  load_allocation_tracker subject_tracker = {0};
+  load_allocation_tracker control_tracker = {0};
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  uint8_t original_fixture[LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES];
+  uint8_t subject_storage[LEGACY_CHR_RAM_GUARD_BYTES +
+                          LEGACY_CHR_RAM_CONTENT_BYTES +
+                          LEGACY_CHR_RAM_GUARD_BYTES];
+  uint8_t control_storage[LEGACY_CHR_RAM_GUARD_BYTES +
+                          LEGACY_CHR_RAM_CONTENT_BYTES +
+                          LEGACY_CHR_RAM_GUARD_BYTES];
+  uint8_t *subject_fixture = subject_storage + LEGACY_CHR_RAM_GUARD_BYTES;
+  uint8_t *control_fixture = control_storage + LEGACY_CHR_RAM_GUARD_BYTES;
+  uint8_t fixture_digest[32];
+  size_t original_extent = 0U;
+  size_t frame = 0U;
+  lf_load_result subject_load = {.struct_size = sizeof(subject_load)};
+  lf_load_result control_load = {.struct_size = sizeof(control_load)};
+  media_observation subject_media;
+  media_observation control_media;
+  lf_run_result frame_result = {.struct_size = sizeof(frame_result)};
+  uint64_t previous_generation = 0U;
+  uint64_t previous_ticks = 0U;
+  int ok = 0;
+
+  memset(subject_storage, 0xa5, sizeof(subject_storage));
+  memset(control_storage, 0xa5, sizeof(control_storage));
+  original_extent = lf_build_nesturbator_save_fixture(
+      original_fixture, sizeof(original_fixture));
+  if (original_extent != sizeof(original_fixture) ||
+      !lf_nesturbator_save_fixture_sha256(original_fixture, original_extent,
+                                          fixture_digest) ||
+      !lf_save_oracle_sha256_matches(fixture_digest, sizeof(fixture_digest)) ||
+      original_fixture[5] != LF_NESTURBATOR_SAVE_FIXTURE_CHR_BANKS ||
+      original_extent != (size_t)LEGACY_CHR_RAM_CONTENT_BYTES +
+                             LF_NESTURBATOR_SAVE_FIXTURE_CHR_BYTES) {
+    (void)fprintf(stderr,
+                  "load_corpus: ines_chr_ram_original_fixture_failed\n");
+    goto cleanup;
+  }
+
+  /* Keep the known executable header and PRG intact, select iNES v1 implicit
+     CHR RAM with a zero CHR-ROM count, and omit the original CHR-ROM bank. */
+  memcpy(subject_fixture, original_fixture,
+         (size_t)LEGACY_CHR_RAM_CONTENT_BYTES);
+  memcpy(control_fixture, original_fixture,
+         (size_t)LEGACY_CHR_RAM_CONTENT_BYTES);
+  subject_fixture[5] = 0U;
+  control_fixture[5] = 0U;
+  if (memcmp(subject_fixture, control_fixture,
+             (size_t)LEGACY_CHR_RAM_CONTENT_BYTES) != 0 ||
+      subject_fixture[5] != 0U || control_fixture[5] != 0U ||
+      memcmp(subject_fixture + LF_NESTURBATOR_SAVE_FIXTURE_HEADER_BYTES,
+             original_fixture + LF_NESTURBATOR_SAVE_FIXTURE_HEADER_BYTES,
+             LF_NESTURBATOR_SAVE_FIXTURE_PRG_BYTES) != 0 ||
+      !load_tracker_create(&subject_tracker, &subject) ||
+      !load_tracker_create(&control_tracker, &control)) {
+    (void)fprintf(stderr,
+                  "load_corpus: ines_chr_ram_fixture_setup_failed\n");
+    goto cleanup;
+  }
+
+  {
+    const lf_load_request subject_request = {
+        .struct_size = sizeof(subject_request),
+        .content_data = subject_fixture,
+        .content_size_bytes = (size_t)LEGACY_CHR_RAM_CONTENT_BYTES,
+        .configuration_id = NULL,
+    };
+    const lf_load_request control_request = {
+        .struct_size = sizeof(control_request),
+        .content_data = control_fixture,
+        .content_size_bytes = (size_t)LEGACY_CHR_RAM_CONTENT_BYTES,
+        .configuration_id = LF_SAVE_ORACLE_CONFIGURATION_IDENTITY,
+    };
+    const lf_status subject_status =
+        lf_load(subject, &subject_request, &subject_load);
+    const lf_status control_status =
+        lf_load(control, &control_request, &control_load);
+    if (subject_status != LF_OK || control_status != LF_OK ||
+        !load_result_is_active(&subject_load,
+                               (size_t)LEGACY_CHR_RAM_CONTENT_BYTES) ||
+        !load_result_is_active(&control_load,
+                               (size_t)LEGACY_CHR_RAM_CONTENT_BYTES)) {
+      (void)fprintf(stderr,
+                    "load_corpus: ines_chr_ram_status_mismatch case=I04-01 expected=LF_OK actual_subject=%s actual_control=%s\n",
+                    load_status_name(subject_status),
+                    load_status_name(control_status));
+      goto cleanup;
+    }
+  }
+
+  if (!load_copy_media_with_zero_generation(subject, &subject_media, 1) ||
+      !load_copy_media_with_zero_generation(control, &control_media, 1) ||
+      !load_media_equal(&subject_media, &control_media) ||
+      !load_media_zeroed(&subject_media) || subject_media.generation != 0U ||
+      !load_has_byte_guard(subject_storage, LEGACY_CHR_RAM_CONTENT_BYTES,
+                           UINT8_C(0xa5)) ||
+      !load_has_byte_guard(control_storage, LEGACY_CHR_RAM_CONTENT_BYTES,
+                           UINT8_C(0xa5))) {
+    (void)fprintf(stderr,
+                  "load_corpus: ines_chr_ram_initial_state_failed case=I04-01\n");
+    goto cleanup;
+  }
+
+  /* A successful load owns its content. Change each caller span before guest
+     work, then require both copies to continue the known literal save oracle. */
+  memset(subject_fixture, 0xa5, (size_t)LEGACY_CHR_RAM_CONTENT_BYTES);
+  memset(control_fixture, 0x5a, (size_t)LEGACY_CHR_RAM_CONTENT_BYTES);
+  for (frame = 1U; frame <= 3U; ++frame) {
+    const uint32_t buttons = frame == 2U ? UINT32_C(0x0001) : 0U;
+    if (!load_advance_pair_frame(subject, control, buttons, 1, buttons,
+                                 0U, "I04-01", &frame_result) ||
+        !load_positive_run_result(&frame_result, frame, buttons,
+                                  previous_ticks) ||
+        !load_copy_media(subject, &subject_media) ||
+        !load_copy_media(control, &control_media) ||
+        !load_media_equal(&subject_media, &control_media) ||
+        !load_positive_default_media(&subject_media, (uint8_t)frame,
+                                     previous_generation)) {
+      (void)fprintf(stderr,
+                    "load_corpus: ines_chr_ram_continuation_failed case=I04-01 frame=%zu\n",
+                    frame);
+      goto cleanup;
+    }
+    previous_generation = subject_media.generation;
+    previous_ticks = frame_result.cumulative_core_ticks;
+  }
+  ok = 1;
+
+cleanup:
+  if (subject != NULL && lf_destroy(&subject) != LF_OK) {
+    ok = 0;
+  }
+  if (control != NULL && lf_destroy(&control) != LF_OK) {
+    ok = 0;
+  }
+  if (!load_tracker_balanced(&subject_tracker) ||
+      !load_tracker_balanced(&control_tracker) ||
+      !load_has_byte_guard(subject_storage, LEGACY_CHR_RAM_CONTENT_BYTES,
+                           UINT8_C(0xa5)) ||
+      !load_has_byte_guard(control_storage, LEGACY_CHR_RAM_CONTENT_BYTES,
+                           UINT8_C(0xa5))) {
+    ok = 0;
+  }
+  if (ok != 0) {
+    (void)printf(
+        "nesturbator_load_corpus: source=%s profile=%s "
+        "mode=ines-v1-implicit-chr-ram case=I04-01 status=LF_OK "
+        "continuation-frames=3 result=pass\n",
+        LIBFUTURO_NESTURBATOR_SOURCE_REVISION, LOAD_PROFILE_ID);
+  }
+  return ok;
+}
+
 static int run_known_positive_replacement(void) {
   if (!run_positive_default_and_explicit() ||
       !run_positive_replacement_reset() || !run_positive_trainer()) {
@@ -2819,7 +2981,7 @@ int main(int argc, char **argv) {
   int ok = 0;
   if (argc != 2 || argv == NULL) {
     (void)fprintf(stderr,
-                  "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--all|--manifest|--allocations|--positives|--wrong-status|--diverge-state\n");
+                  "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--all|--manifest|--allocations|--positives|--wrong-status|--diverge-state|--ines-legacy-chr-ram\n");
     return 2;
   }
   if (strcmp(argv[1], "--tracer") == 0) {
@@ -2858,7 +3020,10 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "--diverge-state") == 0) {
     return run_diverge_state_control();
   }
+  if (strcmp(argv[1], "--ines-legacy-chr-ram") == 0) {
+    return run_ines_implicit_chr_ram_positive() == 0 ? 1 : 0;
+  }
   (void)fprintf(stderr,
-                "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--all|--manifest|--allocations|--positives|--wrong-status|--diverge-state\n");
+                "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--all|--manifest|--allocations|--positives|--wrong-status|--diverge-state|--ines-legacy-chr-ram\n");
   return 2;
 }

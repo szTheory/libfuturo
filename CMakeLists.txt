@@ -175,6 +175,14 @@ set_tests_properties(nesturbator_load_positives PROPERTIES
     "nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=positives cases=default-explicit,replacement-reset,trainer-p05 assertion-complete=true result=pass"
   TIMEOUT 30
 )
+add_required_consumer_test(nesturbator_ines_legacy_chr_ram nesturbator_load_corpus
+  --ines-legacy-chr-ram
+)
+set_tests_properties(nesturbator_ines_legacy_chr_ram PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 mode=ines-v1-implicit-chr-ram case=I04-01 status=LF_OK continuation-frames=3 result=pass"
+  TIMEOUT 30
+)
 add_test(
   NAME nesturbator_load_oracle_controls
   COMMAND "${CMAKE_COMMAND}"

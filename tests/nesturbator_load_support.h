@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <sanitizer/asan_interface.h>
+
 #define LF_LOAD_CORPUS_MAX_LIVE_ENTRIES 128U
 #define LF_LOAD_CORPUS_MAX_LIVE_BYTES ((size_t)96U * 1024U * 1024U)
 #define LF_LOAD_CORPUS_MAX_SINGLE_ALLOCATION ((size_t)8U * 1024U * 1024U)
@@ -51,35 +53,18 @@ typedef struct load_content_span {
   uint8_t *storage;
   uint8_t *bytes;
   size_t capacity_bytes;
+  size_t max_capacity_bytes;
   size_t storage_bytes;
   size_t peak_owned_bytes;
 } load_content_span;
 
 static int load_content_span_create(load_content_span *span,
                                     size_t capacity_bytes) {
-  size_t index = 0U;
-  if (span == NULL || capacity_bytes > LF_LOAD_CORPUS_MAX_LIVE_BYTES ||
-      capacity_bytes > SIZE_MAX - 2U * 32U) {
+  if (span == NULL || capacity_bytes > LF_LOAD_CORPUS_MAX_LIVE_BYTES) {
     return 0;
   }
   memset(span, 0, sizeof(*span));
-  span->storage_bytes = capacity_bytes + 2U * 32U;
-  if (span->storage_bytes > LF_LOAD_CORPUS_MAX_LIVE_BYTES) {
-    return 0;
-  }
-  span->storage = malloc(span->storage_bytes);
-  if (span->storage == NULL) {
-    return 0;
-  }
-  span->bytes = span->storage + 32U;
-  span->capacity_bytes = capacity_bytes;
-  span->peak_owned_bytes = span->storage_bytes;
-  memset(span->storage, UINT8_C(0xa5), 32U);
-  memset(span->bytes + capacity_bytes, UINT8_C(0xa5), 32U);
-  for (index = 0U; index < capacity_bytes; ++index) {
-    span->bytes[index] =
-        (uint8_t)((index * (size_t)17U + (size_t)3U) & (size_t)0xffU);
-  }
+  span->max_capacity_bytes = capacity_bytes;
   return 1;
 }
 
@@ -87,20 +72,45 @@ static int load_content_span_prepare(load_content_span *span,
                                      const uint8_t header[16],
                                      size_t actual_extent) {
   size_t index = 0U;
-  if (span == NULL || span->storage == NULL || span->bytes == NULL ||
-      header == NULL || actual_extent > span->capacity_bytes ||
-      span->storage_bytes > LF_LOAD_CORPUS_MAX_LIVE_BYTES) {
+  size_t allocation_bytes = actual_extent == 0U ? 1U : actual_extent;
+  if (span == NULL || header == NULL ||
+      actual_extent > span->max_capacity_bytes ||
+      allocation_bytes > LF_LOAD_CORPUS_MAX_LIVE_BYTES) {
     return 0;
   }
-  memset(span->storage, UINT8_C(0xa5), 32U);
-  memset(span->bytes + span->capacity_bytes, UINT8_C(0xa5), 32U);
-  memcpy(span->bytes, header, 16U);
+
+  /* Give every parser call an allocation whose ASan right redzone starts at
+     the submitted extent. A reusable maximum-size allocation leaves short
+     and truncated inputs addressable through its unused tail. */
+  if (span->storage == NULL || span->capacity_bytes != actual_extent) {
+    uint8_t *replacement = malloc(allocation_bytes);
+    if (replacement == NULL) {
+      return 0;
+    }
+    free(span->storage);
+    span->storage = replacement;
+    span->capacity_bytes = actual_extent;
+    span->storage_bytes = allocation_bytes;
+    if (span->peak_owned_bytes < allocation_bytes) {
+      span->peak_owned_bytes = allocation_bytes;
+    }
+    span->bytes = actual_extent == 0U ? span->storage + 1U : span->storage;
+    for (index = 0U; index < actual_extent; ++index) {
+      span->bytes[index] =
+          (uint8_t)((index * (size_t)17U + (size_t)3U) & (size_t)0xffU);
+    }
+  }
+  if (actual_extent != 0U) {
+    const size_t header_bytes =
+        actual_extent < 16U ? actual_extent : 16U;
+    memcpy(span->bytes, header, header_bytes);
+  }
   for (index = 0U; index < actual_extent && index < 16U; ++index) {
     if (span->bytes[index] != header[index]) {
       return 0;
     }
   }
-  return 1;
+  return __asan_address_is_poisoned(span->bytes + actual_extent) != 0;
 }
 
 static int load_content_span_unchanged(const load_content_span *span,
@@ -109,14 +119,10 @@ static int load_content_span_unchanged(const load_content_span *span,
   size_t index = 0U;
   if (span == NULL || span->storage == NULL || span->bytes == NULL ||
       header == NULL || actual_extent > span->capacity_bytes ||
-      span->storage_bytes > LF_LOAD_CORPUS_MAX_LIVE_BYTES) {
+      actual_extent != span->capacity_bytes ||
+      span->storage_bytes > LF_LOAD_CORPUS_MAX_LIVE_BYTES ||
+      __asan_address_is_poisoned(span->bytes + actual_extent) == 0) {
     return 0;
-  }
-  for (index = 0U; index < 32U; ++index) {
-    if (span->storage[index] != UINT8_C(0xa5) ||
-        span->bytes[span->capacity_bytes + index] != UINT8_C(0xa5)) {
-      return 0;
-    }
   }
   for (index = 0U; index < actual_extent; ++index) {
     const uint8_t expected =
