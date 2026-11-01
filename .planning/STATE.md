@@ -4,7 +4,7 @@ current_phase: 3
 current_phase_name: Game Progress Across Process Restart
 status: planning
 stopped_at: Phase 2 complete, ready to plan Phase 3
-last_updated: "2026-11-01T10:26:03Z"
+last_updated: "2026-11-01T10:26:47Z"
 last_activity: 2026-11-01
 last_activity_desc: Phase 2 complete, transitioned to Phase 3
 state_head: ea3907a4955ffb241b70ab545928b78a9d7179fe
@@ -100,7 +100,7 @@ None yet.
 
 ### Blockers/Concerns
 
-- **Phase 2 — CORE-03 parser coverage:** The named malformed/truncated/unsupported, size, and allocator cases pass with same-history checks. The broader unclassified parser-input space remains unverified, so CORE-03 stays pending. See [verification](phases/02-real-core-session-and-defined-failures/02-VERIFICATION.md).
+- **Phase 2 — CORE-03 parser coverage:** The named malformed/truncated/unsupported, size, and allocator cases pass with same-history checks. The broader unclassified parser-input space remains unverified, so CORE-03 stays pending. No later phase currently claims this gap; assign bounded follow-up verification or explicitly revise the requirement before milestone close. See [verification](phases/02-real-core-session-and-defined-failures/02-VERIFICATION.md).
 - **Phases 3–4 — persistence and installation:** A save-capable generated fixture, fresh-process save restoration, host-write failure preservation, and relocated installed-consumer behavior remain untested.
 - **Profile limits:** Phase 2 evidence is local macOS 26.6.2 arm64 only. Phase 2 hosted CI, hardware, and other targets were not run; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing nesturbator/muhtari stops remain intact; public consumer builds must not invoke them indirectly.
@@ -116,7 +116,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-11-01T10:26:03Z
+Last session: 2026-11-01T10:26:47Z
 Stopped at: Phase 2 complete, ready to plan Phase 3
 Resume file: None
-Next useful action: Maintainer: run `$gsd-discuss-phase 3` to prepare the game-save-across-restart phase. Phase 3 has not started; Phase 2's automated local checks passed, and no new hosted CI or upstream operation is authorized.
+Next useful action: Maintainer: run `$gsd-discuss-phase 3` to prepare the game-save-across-restart phase and assign an explicit follow-up for the open CORE-03 parser gap. Phase 3 has not started; Phase 2's automated local checks passed, and no new hosted CI or upstream operation is authorized.
