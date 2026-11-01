@@ -1,8 +1,58 @@
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <inttypes.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <libfuturo/libfuturo.h>
+
+#include "nesturbator_save_fixture.h"
+#include "nesturbator_save_oracle.h"
+
+#define SAVE_FIXTURE_RAM_BYTES LF_SAVE_ORACLE_EXTENT_BYTES
+#define SAVE_FIXTURE_EXPECTED_BYTE LF_SAVE_ORACLE_COMMITTED_BYTE
+#define SAVE_FIXTURE_CONTINUATION_BYTE LF_SAVE_ORACLE_CONTINUATION_BYTE
+#define SAVE_CONTENT_IDENTITY LF_SAVE_ORACLE_CONTENT_IDENTITY
+#define SAVE_MEDIA_IDENTITY LF_SAVE_ORACLE_MEDIA_IDENTITY
+#define SAVE_CONFIGURATION_IDENTITY LF_SAVE_ORACLE_CONFIGURATION_IDENTITY
+
+static const uint8_t k_save_magic[8] = {'L', 'F', 'S', 'A', 'V', 'E', '1', 0};
+
+typedef struct save_envelope_header {
+  uint8_t magic[8];
+  uint32_t version;
+  uint32_t header_bytes;
+  uint64_t extent_bytes;
+  uint64_t guest_generation;
+  char content_identity[LF_SAVE_ORACLE_CONTENT_IDENTITY_CAPACITY];
+  char configuration_identity[LF_SAVE_ORACLE_CONFIGURATION_IDENTITY_CAPACITY];
+  char media_identity[LF_SAVE_ORACLE_MEDIA_IDENTITY_CAPACITY];
+} save_envelope_header;
+
+#define SAVE_ENVELOPE_HEADER_BYTES \
+  (8U + 4U + 4U + 8U + 8U + \
+   LF_SAVE_ORACLE_CONTENT_IDENTITY_CAPACITY + \
+   LF_SAVE_ORACLE_CONFIGURATION_IDENTITY_CAPACITY + \
+   LF_SAVE_ORACLE_MEDIA_IDENTITY_CAPACITY)
+#define SAVE_ENVELOPE_MAX_BYTES \
+  (SAVE_ENVELOPE_HEADER_BYTES + SAVE_FIXTURE_RAM_BYTES)
+
+typedef enum save_stage_result {
+  SAVE_STAGE_FAILED = 0,
+  SAVE_STAGE_COMMITTED = 1,
+  SAVE_STAGE_INJECTED_PREFIX_FAILURE = 2
+} save_stage_result;
+
+typedef struct save_acknowledgment {
+  const uint8_t *payload;
+  size_t extent_bytes;
+  uint64_t guest_generation;
+  int committed;
+} save_acknowledgment;
 
 #define NESTURBATOR_REVISION "2338608ab184f040620a30d17756f5e06a42d4e3"
 #define FIXTURE_HEADER_BYTES 16U
@@ -19,6 +69,10 @@
   (VIDEO_STRIDE_BYTES * (VIDEO_HEIGHT - 1U) + VIDEO_WIDTH * 3U)
 #define AUDIO_MAX_SAMPLES 799U
 #define FIXTURE_MAX_WARMUP_FRAMES 120U
+
+static uint8_t k_save_fixture[LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES];
+static uint8_t k_video[VIDEO_EXTENT_BYTES];
+static int16_t k_audio[AUDIO_MAX_SAMPLES];
 
 static const uint8_t k_program[] = {
     0x78U, 0xD8U, 0xA2U, 0x40U, 0x8EU, 0x17U, 0x40U, 0xA9U, 0x00U,
@@ -97,7 +151,948 @@ static int video_padding_is_untouched(const uint8_t *video) {
   return 1;
 }
 
-int main(void) {
+static void save_fixture_digest_hex(const uint8_t digest[32], char hex[65]) {
+  static const char digits[] = "0123456789abcdef";
+  size_t index = 0U;
+  for (index = 0U; index < 32U; ++index) {
+    hex[index * 2U] = digits[(size_t)(digest[index] >> 4U)];
+    hex[index * 2U + 1U] = digits[(size_t)(digest[index] & 0x0FU)];
+  }
+  hex[64] = '\0';
+}
+
+static int emit_save_fixture(const char *destination) {
+  uint8_t fixture[LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES];
+  uint8_t digest[32];
+  char digest_hex[65];
+  const size_t fixture_bytes =
+      lf_build_nesturbator_save_fixture(fixture, sizeof(fixture));
+  FILE *output = NULL;
+  size_t written = 0U;
+  int write_failed = 0;
+  int close_failed = 0;
+  if (destination == NULL || destination[0] == '\0' || fixture_bytes == 0U ||
+      !lf_nesturbator_save_fixture_sha256(fixture, fixture_bytes, digest)) {
+    return 1;
+  }
+  output = fopen(destination, "wb");
+  if (output == NULL) {
+    return 1;
+  }
+  written = fwrite(fixture, 1U, fixture_bytes, output);
+  write_failed = written != fixture_bytes || ferror(output) != 0;
+  close_failed = fclose(output) != 0;
+  if (write_failed || close_failed) {
+    return 1;
+  }
+  save_fixture_digest_hex(digest, digest_hex);
+  (void)printf("nesturbator_session: emitted generated-mmc1-battery bytes=%zu "
+               "sha256=%s fixture-source=project-authored-generated-test-data "
+               "notice=Apache-2.0\n",
+               fixture_bytes, digest_hex);
+  return 0;
+}
+
+static int write_all_fd(int fd, const void *bytes, size_t extent_bytes) {
+  const uint8_t *cursor = (const uint8_t *)bytes;
+  size_t written = 0U;
+  while (written < extent_bytes) {
+    const ssize_t amount = write(fd, cursor + written, extent_bytes - written);
+    if (amount < 0 && errno == EINTR) {
+      continue;
+    }
+    if (amount <= 0) {
+      return 0;
+    }
+    written += (size_t)amount;
+  }
+  return 1;
+}
+
+static int read_all_fd(int fd, void *bytes, size_t extent_bytes) {
+  uint8_t *cursor = (uint8_t *)bytes;
+  size_t received = 0U;
+  while (received < extent_bytes) {
+    const ssize_t amount = read(fd, cursor + received, extent_bytes - received);
+    if (amount < 0 && errno == EINTR) {
+      continue;
+    }
+    if (amount <= 0) {
+      return 0;
+    }
+    received += (size_t)amount;
+  }
+  return 1;
+}
+
+static void encode_u32_le(uint8_t output[4], uint32_t value) {
+  size_t index = 0U;
+  for (index = 0U; index < 4U; ++index) {
+    output[index] = (uint8_t)(value >> (unsigned int)(index * 8U));
+  }
+}
+
+static uint32_t decode_u32_le(const uint8_t input[4]) {
+  uint32_t value = 0U;
+  size_t index = 0U;
+  for (index = 0U; index < 4U; ++index) {
+    value |= (uint32_t)input[index] << (unsigned int)(index * 8U);
+  }
+  return value;
+}
+
+static void encode_u64_le(uint8_t output[8], uint64_t value) {
+  size_t index = 0U;
+  for (index = 0U; index < 8U; ++index) {
+    output[index] = (uint8_t)(value >> (unsigned int)(index * 8U));
+  }
+}
+
+static uint64_t decode_u64_le(const uint8_t input[8]) {
+  uint64_t value = 0U;
+  size_t index = 0U;
+  for (index = 0U; index < 8U; ++index) {
+    value |= (uint64_t)input[index] << (unsigned int)(index * 8U);
+  }
+  return value;
+}
+
+static int encode_save_envelope_header(
+    const save_envelope_header *header,
+    uint8_t encoded[SAVE_ENVELOPE_HEADER_BYTES]) {
+  size_t offset = 0U;
+  if (header == NULL || encoded == NULL) {
+    return 0;
+  }
+  memcpy(encoded + offset, header->magic, sizeof(header->magic));
+  offset += sizeof(header->magic);
+  encode_u32_le(encoded + offset, header->version);
+  offset += 4U;
+  encode_u32_le(encoded + offset, header->header_bytes);
+  offset += 4U;
+  encode_u64_le(encoded + offset, header->extent_bytes);
+  offset += 8U;
+  encode_u64_le(encoded + offset, header->guest_generation);
+  offset += 8U;
+  memcpy(encoded + offset, header->content_identity,
+         sizeof(header->content_identity));
+  offset += sizeof(header->content_identity);
+  memcpy(encoded + offset, header->configuration_identity,
+         sizeof(header->configuration_identity));
+  offset += sizeof(header->configuration_identity);
+  memcpy(encoded + offset, header->media_identity,
+         sizeof(header->media_identity));
+  offset += sizeof(header->media_identity);
+  return offset == (size_t)SAVE_ENVELOPE_HEADER_BYTES;
+}
+
+static int decode_save_envelope_header(
+    const uint8_t encoded[SAVE_ENVELOPE_HEADER_BYTES],
+    save_envelope_header *header) {
+  size_t offset = 0U;
+  if (encoded == NULL || header == NULL) {
+    return 0;
+  }
+  memset(header, 0, sizeof(*header));
+  memcpy(header->magic, encoded + offset, sizeof(header->magic));
+  offset += sizeof(header->magic);
+  header->version = decode_u32_le(encoded + offset);
+  offset += 4U;
+  header->header_bytes = decode_u32_le(encoded + offset);
+  offset += 4U;
+  header->extent_bytes = decode_u64_le(encoded + offset);
+  offset += 8U;
+  header->guest_generation = decode_u64_le(encoded + offset);
+  offset += 8U;
+  memcpy(header->content_identity, encoded + offset,
+         sizeof(header->content_identity));
+  offset += sizeof(header->content_identity);
+  memcpy(header->configuration_identity, encoded + offset,
+         sizeof(header->configuration_identity));
+  offset += sizeof(header->configuration_identity);
+  memcpy(header->media_identity, encoded + offset,
+         sizeof(header->media_identity));
+  offset += sizeof(header->media_identity);
+  return offset == (size_t)SAVE_ENVELOPE_HEADER_BYTES;
+}
+
+static int read_save_file_bytes(const char *path, uint8_t *buffer,
+                                size_t capacity_bytes, size_t *actual_bytes) {
+  struct stat file_status;
+  uint8_t trailing = 0U;
+  size_t file_bytes = 0U;
+  ssize_t trailing_count = 0;
+  int fd = -1;
+  int success = 0;
+  if (path == NULL || buffer == NULL || actual_bytes == NULL) {
+    return 0;
+  }
+  fd = open(path, O_RDONLY);
+  if (fd < 0 || fstat(fd, &file_status) != 0 ||
+      !S_ISREG(file_status.st_mode) || file_status.st_size < 0 ||
+      (uintmax_t)file_status.st_size > (uintmax_t)capacity_bytes) {
+    goto cleanup;
+  }
+  file_bytes = (size_t)file_status.st_size;
+  if (!read_all_fd(fd, buffer, file_bytes)) {
+    goto cleanup;
+  }
+  trailing_count = read(fd, &trailing, sizeof(trailing));
+  if (trailing_count != 0) {
+    goto cleanup;
+  }
+  if (close(fd) != 0) {
+    fd = -1;
+    goto cleanup;
+  }
+  fd = -1;
+  *actual_bytes = file_bytes;
+  success = 1;
+
+cleanup:
+  if (fd >= 0) {
+    (void)close(fd);
+  }
+  return success;
+}
+
+static int save_bytes_match_literal(const uint8_t *bytes, size_t extent_bytes,
+                                    uint8_t first_byte) {
+  return lf_save_oracle_matches(bytes, extent_bytes, first_byte);
+}
+
+static int advance_save_guest_frame(lf_instance *instance) {
+  lf_run_request request = {
+      .struct_size = sizeof(request),
+      .work_units = 1U,
+      .video_data = k_video,
+      .video_capacity_bytes = sizeof(k_video),
+      .video_stride_bytes = VIDEO_STRIDE_BYTES,
+      .audio_data = k_audio,
+      .audio_capacity_samples = AUDIO_MAX_SAMPLES,
+  };
+  lf_run_result result = {.struct_size = sizeof(result)};
+  memset(k_video, 0xA5, sizeof(k_video));
+  memset(k_audio, 0, sizeof(k_audio));
+  return lf_advance(instance, &request, &result) == LF_OK &&
+         result.requested_units == 1U && result.actual_units == 1U &&
+         result.cumulative_units > 0U && result.video_valid == 1U &&
+         result.audio_valid == 1U && result.core_ticks_valid == 1U;
+}
+
+static int make_save_envelope_header(save_envelope_header *header,
+                                     const lf_media_info *media_info) {
+  int content_length = 0;
+  int configuration_length = 0;
+  int media_length = 0;
+  if (header == NULL || media_info == NULL || media_info->identity == NULL ||
+      media_info->extent_bytes == 0U) {
+    return 0;
+  }
+  memset(header, 0, sizeof(*header));
+  memcpy(header->magic, k_save_magic, sizeof(header->magic));
+  header->version = 1U;
+  header->header_bytes = (uint32_t)SAVE_ENVELOPE_HEADER_BYTES;
+  header->extent_bytes = (uint64_t)media_info->extent_bytes;
+  header->guest_generation = media_info->guest_generation;
+  content_length = snprintf(header->content_identity,
+                           sizeof(header->content_identity), "%s",
+                           SAVE_CONTENT_IDENTITY);
+  configuration_length = snprintf(
+      header->configuration_identity, sizeof(header->configuration_identity),
+      "%s", SAVE_CONFIGURATION_IDENTITY);
+  media_length = snprintf(header->media_identity, sizeof(header->media_identity),
+                          "%s", media_info->identity);
+  return content_length >= 0 &&
+         (size_t)content_length < sizeof(header->content_identity) &&
+         configuration_length >= 0 &&
+         (size_t)configuration_length <
+             sizeof(header->configuration_identity) &&
+         media_length >= 0 &&
+         (size_t)media_length < sizeof(header->media_identity);
+}
+
+static save_stage_result stage_save_envelope(
+    const char *destination, const save_envelope_header *header,
+    const uint8_t *payload, int inject_partial_write_failure) {
+  char temporary_path[4096];
+  uint8_t encoded_header[SAVE_ENVELOPE_HEADER_BYTES];
+  size_t injected_payload_bytes = 0U;
+  int fd = -1;
+  int close_result = 0;
+  int temporary_created = 0;
+  int path_length = 0;
+  save_stage_result result = SAVE_STAGE_FAILED;
+  if (destination == NULL || destination[0] == '\0' || header == NULL ||
+      payload == NULL || inject_partial_write_failure < 0 ||
+      inject_partial_write_failure > 1 || header->version != 1U ||
+      header->header_bytes != (uint32_t)SAVE_ENVELOPE_HEADER_BYTES ||
+      header->extent_bytes == 0U ||
+      header->extent_bytes > (uint64_t)SAVE_FIXTURE_RAM_BYTES ||
+      !encode_save_envelope_header(header, encoded_header)) {
+    return SAVE_STAGE_FAILED;
+  }
+  path_length = snprintf(temporary_path, sizeof(temporary_path),
+                        "%s.tmp.XXXXXX", destination);
+  if (path_length < 0 || (size_t)path_length >= sizeof(temporary_path)) {
+    return SAVE_STAGE_FAILED;
+  }
+  fd = mkstemp(temporary_path);
+  if (fd < 0) {
+    return SAVE_STAGE_FAILED;
+  }
+  temporary_created = 1;
+  if (fchmod(fd, S_IRUSR | S_IWUSR) != 0) {
+    goto cleanup;
+  }
+  if (inject_partial_write_failure != 0) {
+    injected_payload_bytes = (size_t)header->extent_bytes / 2U;
+    if (injected_payload_bytes == 0U ||
+        !write_all_fd(fd, encoded_header, sizeof(encoded_header)) ||
+        !write_all_fd(fd, payload, injected_payload_bytes)) {
+      goto cleanup;
+    }
+    result = SAVE_STAGE_INJECTED_PREFIX_FAILURE;
+    goto cleanup;
+  }
+  if (!write_all_fd(fd, encoded_header, sizeof(encoded_header)) ||
+      !write_all_fd(fd, payload, (size_t)header->extent_bytes)) {
+    goto cleanup;
+  }
+  close_result = close(fd);
+  fd = -1;
+  if (close_result == 0 && rename(temporary_path, destination) == 0) {
+    result = SAVE_STAGE_COMMITTED;
+  }
+
+cleanup:
+  if (fd >= 0) {
+    (void)close(fd);
+  }
+  if (temporary_created != 0 && result != SAVE_STAGE_COMMITTED &&
+      unlink(temporary_path) != 0 && errno != ENOENT) {
+    result = SAVE_STAGE_FAILED;
+  }
+  return result;
+}
+
+static int acknowledge_committed_save(const char *path,
+                                      const save_envelope_header *expected,
+                                      const uint8_t *payload,
+                                      save_acknowledgment *acknowledgment) {
+  struct stat file_status;
+  uint8_t buffer[1024];
+  uint8_t actual_header[SAVE_ENVELOPE_HEADER_BYTES];
+  uint8_t expected_header[SAVE_ENVELOPE_HEADER_BYTES];
+  size_t expected_file_bytes = 0U;
+  size_t remaining = 0U;
+  int fd = -1;
+  int success = 0;
+  if (path == NULL || expected == NULL || payload == NULL ||
+      acknowledgment == NULL || expected->version != 1U ||
+      expected->header_bytes != (uint32_t)SAVE_ENVELOPE_HEADER_BYTES ||
+      expected->extent_bytes == 0U ||
+      expected->extent_bytes > (uint64_t)SAVE_FIXTURE_RAM_BYTES ||
+      expected->extent_bytes > (uint64_t)(SIZE_MAX -
+                                           (size_t)SAVE_ENVELOPE_HEADER_BYTES) ||
+      !encode_save_envelope_header(expected, expected_header)) {
+    return 0;
+  }
+  expected_file_bytes = (size_t)SAVE_ENVELOPE_HEADER_BYTES +
+                        (size_t)expected->extent_bytes;
+  fd = open(path, O_RDONLY);
+  if (fd < 0 || fstat(fd, &file_status) != 0 ||
+      !S_ISREG(file_status.st_mode) || file_status.st_size < 0 ||
+      (uintmax_t)file_status.st_size != (uintmax_t)expected_file_bytes ||
+      !read_all_fd(fd, actual_header, sizeof(actual_header)) ||
+      memcmp(actual_header, expected_header, sizeof(actual_header)) != 0) {
+    goto cleanup;
+  }
+  remaining = (size_t)expected->extent_bytes;
+  while (remaining > 0U) {
+    const size_t offset = (size_t)expected->extent_bytes - remaining;
+    const size_t amount = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
+    if (!read_all_fd(fd, buffer, amount) ||
+        memcmp(buffer, payload + offset, amount) != 0) {
+      goto cleanup;
+    }
+    remaining -= amount;
+  }
+  {
+    uint8_t trailing = 0U;
+    const ssize_t amount = read(fd, &trailing, sizeof(trailing));
+    if (amount != 0) {
+      goto cleanup;
+    }
+  }
+  if (fd >= 0 && close(fd) != 0) {
+    fd = -1;
+    goto cleanup;
+  }
+  fd = -1;
+  acknowledgment->payload = payload;
+  acknowledgment->extent_bytes = (size_t)expected->extent_bytes;
+  acknowledgment->guest_generation = expected->guest_generation;
+  acknowledgment->committed = 1;
+  success = 1;
+
+cleanup:
+  if (fd >= 0) {
+    (void)close(fd);
+  }
+  return success;
+}
+
+static int save_acknowledgments_match(
+    const save_acknowledgment *left, const save_acknowledgment *right) {
+  if (left == NULL || right == NULL || left->committed != right->committed ||
+      left->extent_bytes != right->extent_bytes ||
+      left->guest_generation != right->guest_generation) {
+    return 0;
+  }
+  if (left->committed == 0) {
+    return left->payload == NULL && right->payload == NULL &&
+           left->extent_bytes == 0U && left->guest_generation == 0U;
+  }
+  return left->committed == 1 && left->payload != NULL &&
+         right->payload != NULL && left->extent_bytes > 0U &&
+         memcmp(left->payload, right->payload, left->extent_bytes) == 0;
+}
+
+static save_stage_result commit_save_envelope(
+    const char *path, const save_envelope_header *header,
+    const uint8_t *payload, int inject_partial_write_failure,
+    save_acknowledgment *host_acknowledgment) {
+  save_acknowledgment committed_acknowledgment = {0};
+  save_stage_result stage_result = SAVE_STAGE_FAILED;
+  if (host_acknowledgment == NULL) {
+    return SAVE_STAGE_FAILED;
+  }
+  stage_result = stage_save_envelope(path, header, payload,
+                                     inject_partial_write_failure);
+  if (stage_result != SAVE_STAGE_COMMITTED) {
+    return stage_result;
+  }
+  if (!acknowledge_committed_save(path, header, payload,
+                                  &committed_acknowledgment)) {
+    return SAVE_STAGE_FAILED;
+  }
+  *host_acknowledgment = committed_acknowledgment;
+  return SAVE_STAGE_COMMITTED;
+}
+
+static int read_save_envelope(const char *path, save_envelope_header *header,
+                              uint8_t **payload_out) {
+  struct stat file_status;
+  uint8_t encoded_header[SAVE_ENVELOPE_HEADER_BYTES];
+  int fd = -1;
+  uint8_t *payload = NULL;
+  uint8_t trailing = 0U;
+  size_t expected_file_bytes = 0U;
+  ssize_t trailing_count = 0;
+  if (path == NULL || header == NULL || payload_out == NULL) {
+    return 0;
+  }
+  *payload_out = NULL;
+  fd = open(path, O_RDONLY);
+  if (fd < 0 || fstat(fd, &file_status) != 0 ||
+      !S_ISREG(file_status.st_mode) || file_status.st_size < 0 ||
+      (uintmax_t)file_status.st_size < (uintmax_t)sizeof(encoded_header) ||
+      !read_all_fd(fd, encoded_header, sizeof(encoded_header)) ||
+      !decode_save_envelope_header(encoded_header, header) ||
+      memcmp(header->magic, k_save_magic, sizeof(k_save_magic)) != 0 ||
+      header->version != 1U ||
+      header->header_bytes != (uint32_t)SAVE_ENVELOPE_HEADER_BYTES ||
+      header->extent_bytes == 0U ||
+      header->extent_bytes > (uint64_t)SAVE_FIXTURE_RAM_BYTES ||
+      header->extent_bytes >
+          (uint64_t)(SIZE_MAX - (size_t)SAVE_ENVELOPE_HEADER_BYTES) ||
+      memchr(header->content_identity, '\0',
+             sizeof(header->content_identity)) == NULL ||
+      memchr(header->configuration_identity, '\0',
+             sizeof(header->configuration_identity)) == NULL ||
+      memchr(header->media_identity, '\0', sizeof(header->media_identity)) ==
+          NULL) {
+    goto cleanup;
+  }
+  expected_file_bytes = (size_t)SAVE_ENVELOPE_HEADER_BYTES +
+                        (size_t)header->extent_bytes;
+  if ((uintmax_t)file_status.st_size != (uintmax_t)expected_file_bytes) {
+    goto cleanup;
+  }
+  payload = (uint8_t *)malloc((size_t)header->extent_bytes);
+  if (payload == NULL ||
+      !read_all_fd(fd, payload, (size_t)header->extent_bytes)) {
+    goto cleanup;
+  }
+  trailing_count = read(fd, &trailing, sizeof(trailing));
+  if (trailing_count != 0) {
+    goto cleanup;
+  }
+  if (fd >= 0 && close(fd) != 0) {
+    fd = -1;
+    goto cleanup;
+  }
+  fd = -1;
+  *payload_out = payload;
+  payload = NULL;
+  return 1;
+
+cleanup:
+  free(payload);
+  if (fd >= 0) {
+    (void)close(fd);
+  }
+  return 0;
+}
+
+static int load_save_fixture(lf_instance **instance,
+                             lf_load_result *load_result) {
+  lf_load_request request = {.struct_size = sizeof(request)};
+  const size_t fixture_bytes =
+      lf_build_nesturbator_save_fixture(k_save_fixture, sizeof(k_save_fixture));
+  uint8_t digest[32];
+  char digest_hex[65];
+  lf_status status = LF_OK;
+  if (instance == NULL || load_result == NULL || fixture_bytes == 0U) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: generated MMC1 fixture has invalid extent\n");
+    return 0;
+  }
+  if (!lf_nesturbator_save_fixture_sha256(k_save_fixture, fixture_bytes, digest) ||
+      !lf_save_oracle_sha256_matches(digest, sizeof(digest))) {
+    if (lf_nesturbator_save_fixture_sha256(k_save_fixture, fixture_bytes, digest)) {
+      save_fixture_digest_hex(digest, digest_hex);
+      (void)fprintf(stderr,
+                    "nesturbator_session: generated MMC1 fixture digest mismatch: %s\n",
+                    digest_hex);
+    } else {
+      (void)fprintf(stderr,
+                    "nesturbator_session: could not calculate generated fixture digest\n");
+    }
+    return 0;
+  }
+  if (*instance == NULL &&
+      (lf_create("nesturbator-ntsc-v1", NULL, instance) != LF_OK ||
+       *instance == NULL)) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: could not create save fixture instance\n");
+    return 0;
+  }
+  request.content_data = k_save_fixture;
+  request.content_size_bytes = fixture_bytes;
+  load_result->struct_size = sizeof(*load_result);
+  status = lf_load(*instance, &request, load_result);
+  if (status != LF_OK ||
+      load_result->loaded != 1U ||
+      load_result->content_size_bytes != fixture_bytes ||
+      load_result->effective_configuration_id == NULL ||
+      strcmp(load_result->effective_configuration_id,
+             SAVE_CONFIGURATION_IDENTITY) != 0) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: MMC1 load status=%d loaded=%u bytes=%zu config=%s\n",
+                  (int)status, load_result->loaded,
+                  load_result->content_size_bytes,
+                  load_result->effective_configuration_id == NULL
+                      ? "<null>"
+                      : load_result->effective_configuration_id);
+    (void)lf_destroy(instance);
+    return 0;
+  }
+  memset(k_save_fixture, 0xA5, sizeof(k_save_fixture));
+  return 1;
+}
+
+static int run_save_writer(const char *directory) {
+  char save_path[4096] = {0};
+  uint8_t media[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t repeated[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t later[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t first_envelope[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t repeated_envelope[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t *snapshot = NULL;
+  lf_media_info media_info = {.struct_size = sizeof(media_info)};
+  lf_media_info repeated_info = {.struct_size = sizeof(repeated_info)};
+  lf_media_info later_info = {.struct_size = sizeof(later_info)};
+  lf_load_result load_result = {.struct_size = sizeof(load_result)};
+  save_envelope_header header;
+  save_acknowledgment first_acknowledgment = {0};
+  save_acknowledgment repeated_acknowledgment = {0};
+  lf_instance *instance = NULL;
+  size_t frame = 0U;
+  size_t first_envelope_bytes = 0U;
+  size_t repeated_envelope_bytes = 0U;
+  int result = 1;
+  const char *failure = "path";
+  const int path_length = snprintf(save_path, sizeof(save_path), "%s/save.bin",
+                                  directory);
+  if (path_length < 0 || (size_t)path_length >= sizeof(save_path)) {
+    goto cleanup;
+  }
+  failure = "MMC1 fixture load";
+  if (!load_save_fixture(&instance, &load_result)) {
+    goto cleanup;
+  }
+  failure = "battery guest advance or span capture";
+  for (frame = 0U; frame < (size_t)FIXTURE_MAX_WARMUP_FRAMES; ++frame) {
+    memset(media, 0xA5, sizeof(media));
+    if (!advance_save_guest_frame(instance) ||
+        lf_copy_media(instance, media, sizeof(media), &media_info) != LF_OK ||
+        media_info.extent_bytes != sizeof(media) ||
+        media_info.identity == NULL ||
+        strcmp(media_info.identity, SAVE_MEDIA_IDENTITY) != 0) {
+      goto cleanup;
+    }
+    if (media[0] == (uint8_t)SAVE_FIXTURE_EXPECTED_BYTE) {
+      break;
+    }
+  }
+  if (frame == (size_t)FIXTURE_MAX_WARMUP_FRAMES ||
+      media_info.guest_generation == 0U ||
+      !save_bytes_match_literal(media, sizeof(media),
+                                (uint8_t)SAVE_FIXTURE_EXPECTED_BYTE)) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: save guest did not reach literal byte "
+                  "%u (last=%u extent=%zu generation=%" PRIu64 ")\n",
+                  (unsigned int)SAVE_FIXTURE_EXPECTED_BYTE,
+                  (unsigned int)media[0], media_info.extent_bytes,
+                  media_info.guest_generation);
+    goto cleanup;
+  }
+  failure = "stable copy and generation after a later guest write";
+  snapshot = (uint8_t *)malloc(sizeof(media));
+  if (snapshot == NULL) {
+    goto cleanup;
+  }
+  memcpy(snapshot, media, sizeof(media));
+  memset(repeated, 0xA5, sizeof(repeated));
+  if (lf_copy_media(instance, repeated, sizeof(repeated), &repeated_info) !=
+          LF_OK ||
+      repeated_info.extent_bytes != media_info.extent_bytes ||
+      repeated_info.guest_generation != media_info.guest_generation ||
+      repeated_info.identity == NULL || media_info.identity == NULL ||
+      strcmp(repeated_info.identity, media_info.identity) != 0 ||
+      memcmp(repeated, snapshot, sizeof(repeated)) != 0 ||
+      !advance_save_guest_frame(instance) ||
+      lf_copy_media(instance, later, sizeof(later), &later_info) != LF_OK ||
+      later_info.guest_generation <= media_info.guest_generation ||
+      !save_bytes_match_literal(later, sizeof(later),
+                                (uint8_t)SAVE_FIXTURE_CONTINUATION_BYTE) ||
+      !save_bytes_match_literal(snapshot, sizeof(media),
+                                (uint8_t)SAVE_FIXTURE_EXPECTED_BYTE) ||
+      !make_save_envelope_header(&header, &media_info)) {
+    goto cleanup;
+  }
+  failure = "same-directory envelope stage/rename";
+  if (commit_save_envelope(save_path, &header, snapshot, 0,
+                           &first_acknowledgment) != SAVE_STAGE_COMMITTED ||
+      first_acknowledgment.committed != 1 ||
+      first_acknowledgment.payload != snapshot ||
+      first_acknowledgment.extent_bytes != sizeof(media) ||
+      first_acknowledgment.guest_generation != media_info.guest_generation ||
+      !read_save_file_bytes(save_path, first_envelope,
+                            sizeof(first_envelope), &first_envelope_bytes)) {
+    goto cleanup;
+  }
+  failure = "byte-identical repeated commit and exact acknowledgment";
+  if (commit_save_envelope(save_path, &header, snapshot, 0,
+                           &repeated_acknowledgment) != SAVE_STAGE_COMMITTED ||
+      repeated_acknowledgment.committed != 1 ||
+      repeated_acknowledgment.payload != snapshot ||
+      repeated_acknowledgment.extent_bytes != sizeof(media) ||
+      repeated_acknowledgment.guest_generation != media_info.guest_generation ||
+      first_acknowledgment.guest_generation !=
+          repeated_acknowledgment.guest_generation ||
+      !read_save_file_bytes(save_path, repeated_envelope,
+                            sizeof(repeated_envelope),
+                            &repeated_envelope_bytes) ||
+      repeated_envelope_bytes != first_envelope_bytes ||
+      memcmp(first_envelope, repeated_envelope, first_envelope_bytes) != 0) {
+    goto cleanup;
+  }
+  result = 0;
+
+cleanup:
+  (void)lf_destroy(&instance);
+  free(snapshot);
+  if (result != 0) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: save writer failed at %s\n", failure);
+  } else {
+    (void)printf("nesturbator_save_writer: guest-byte=3 generation=%" PRIu64
+                 " committed-payload=exact idempotent-commit=byte-identical "
+                 "result=pass\n",
+                 media_info.guest_generation);
+  }
+  return result;
+}
+
+static int verify_live_media(lf_instance *instance, const uint8_t *expected,
+                             size_t extent_bytes, uint64_t generation) {
+  uint8_t actual[SAVE_FIXTURE_RAM_BYTES];
+  lf_media_info info = {.struct_size = sizeof(info)};
+  if (extent_bytes > sizeof(actual)) {
+    return 0;
+  }
+  memset(actual, 0xA5, sizeof(actual));
+  return lf_copy_media(instance, actual, sizeof(actual), &info) == LF_OK &&
+         info.extent_bytes == extent_bytes &&
+         info.guest_generation == generation && info.identity != NULL &&
+         strcmp(info.identity, SAVE_MEDIA_IDENTITY) == 0 &&
+         memcmp(actual, expected, extent_bytes) == 0;
+}
+
+static int only_committed_save_remains(const char *path) {
+  char directory_path[4096] = {0};
+  const char *separator = NULL;
+  const char *basename = NULL;
+  DIR *directory = NULL;
+  struct dirent *entry = NULL;
+  size_t directory_bytes = 0U;
+  size_t matching_files = 0U;
+  int success = 0;
+  if (path == NULL || path[0] == '\0') {
+    return 0;
+  }
+  separator = strrchr(path, '/');
+  basename = separator == NULL ? path : separator + 1;
+  if (separator == NULL) {
+    memcpy(directory_path, ".", 2U);
+  } else if (separator == path) {
+    memcpy(directory_path, "/", 2U);
+  } else {
+    directory_bytes = (size_t)(separator - path);
+    if (directory_bytes >= sizeof(directory_path)) {
+      return 0;
+    }
+    memcpy(directory_path, path, directory_bytes);
+    directory_path[directory_bytes] = '\0';
+  }
+  directory = opendir(directory_path);
+  if (directory == NULL) {
+    return 0;
+  }
+  errno = 0;
+  while ((entry = readdir(directory)) != NULL) {
+    if (strcmp(entry->d_name, ".") == 0 ||
+        strcmp(entry->d_name, "..") == 0) {
+      continue;
+    }
+    if (strcmp(entry->d_name, basename) != 0) {
+      goto cleanup;
+    }
+    matching_files += 1U;
+  }
+  success = errno == 0 && matching_files == 1U;
+
+cleanup:
+  if (closedir(directory) != 0) {
+    success = 0;
+  }
+  return success;
+}
+
+static int run_save_failed_writer(const char *path) {
+  save_envelope_header previous_header;
+  save_envelope_header attempted_header;
+  save_envelope_header recovered_header;
+  uint8_t initial[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t imported[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t advanced[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t *previous_payload = NULL;
+  uint8_t *recovered_payload = NULL;
+  lf_media_info initial_info = {.struct_size = sizeof(initial_info)};
+  lf_media_info imported_info = {.struct_size = sizeof(imported_info)};
+  lf_media_info advanced_info = {.struct_size = sizeof(advanced_info)};
+  lf_load_result load_result = {.struct_size = sizeof(load_result)};
+  save_acknowledgment previous_acknowledgment = {0};
+  save_acknowledgment host_acknowledgment = {0};
+  save_acknowledgment recovered_acknowledgment = {0};
+  save_stage_result failed_stage_result = SAVE_STAGE_FAILED;
+  lf_instance *instance = NULL;
+  int result = 1;
+  if (!read_save_envelope(path, &previous_header, &previous_payload) ||
+      strcmp(previous_header.content_identity, SAVE_CONTENT_IDENTITY) != 0 ||
+      strcmp(previous_header.configuration_identity,
+             SAVE_CONFIGURATION_IDENTITY) != 0 ||
+      strcmp(previous_header.media_identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      previous_header.guest_generation == 0U ||
+      !save_bytes_match_literal(previous_payload,
+                                (size_t)previous_header.extent_bytes,
+                                (uint8_t)SAVE_FIXTURE_EXPECTED_BYTE) ||
+      !acknowledge_committed_save(path, &previous_header, previous_payload,
+                                  &previous_acknowledgment) ||
+      previous_acknowledgment.committed != 1 ||
+      previous_acknowledgment.payload != previous_payload ||
+      previous_acknowledgment.guest_generation !=
+          previous_header.guest_generation ||
+      !load_save_fixture(&instance, &load_result) ||
+      strcmp(load_result.effective_configuration_id,
+             previous_header.configuration_identity) != 0 ||
+      lf_copy_media(instance, initial, sizeof(initial), &initial_info) !=
+          LF_OK ||
+      initial_info.guest_generation != 0U ||
+      initial_info.extent_bytes != (size_t)previous_header.extent_bytes ||
+      !save_bytes_match_literal(initial, sizeof(initial), 0U) ||
+      lf_import_media(instance, previous_header.media_identity,
+                      previous_payload,
+                      (size_t)previous_header.extent_bytes) != LF_OK ||
+      lf_copy_media(instance, imported, sizeof(imported), &imported_info) !=
+          LF_OK ||
+      imported_info.guest_generation != initial_info.guest_generation ||
+      memcmp(imported, previous_payload,
+             (size_t)previous_header.extent_bytes) != 0 ||
+      !advance_save_guest_frame(instance) ||
+      lf_copy_media(instance, advanced, sizeof(advanced), &advanced_info) !=
+          LF_OK ||
+      advanced_info.guest_generation == 0U ||
+      !save_bytes_match_literal(advanced, sizeof(advanced),
+                                (uint8_t)SAVE_FIXTURE_CONTINUATION_BYTE) ||
+      !make_save_envelope_header(&attempted_header, &advanced_info)) {
+    goto cleanup;
+  }
+  host_acknowledgment = previous_acknowledgment;
+  failed_stage_result = commit_save_envelope(
+      path, &attempted_header, advanced, 1, &host_acknowledgment);
+  if (failed_stage_result != SAVE_STAGE_INJECTED_PREFIX_FAILURE ||
+      !save_acknowledgments_match(&host_acknowledgment,
+                                  &previous_acknowledgment) ||
+      !only_committed_save_remains(path) ||
+      !read_save_envelope(path, &recovered_header, &recovered_payload) ||
+      memcmp(&recovered_header, &previous_header,
+             sizeof(previous_header)) != 0 ||
+      memcmp(recovered_payload, previous_payload,
+             (size_t)previous_header.extent_bytes) != 0 ||
+      !acknowledge_committed_save(path, &recovered_header, recovered_payload,
+                                  &recovered_acknowledgment) ||
+      !save_acknowledgments_match(&recovered_acknowledgment,
+                                  &host_acknowledgment) ||
+      previous_acknowledgment.guest_generation !=
+          previous_header.guest_generation) {
+    goto cleanup;
+  }
+  result = 0;
+
+cleanup:
+  (void)lf_destroy(&instance);
+  free(previous_payload);
+  free(recovered_payload);
+  if (result != 0) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: injected save failure did not preserve the prior commit and acknowledgment\n");
+  } else {
+    (void)printf("nesturbator_save_failure_writer: prefix-write=failed-before-rename "
+                 "host-ack=previous-exact previous-payload=exact previous-generation=%" PRIu64
+                 " attempted-generation=%" PRIu64 " stage-cleanup=pass "
+                 "result=pass\n",
+                 previous_acknowledgment.guest_generation,
+                 advanced_info.guest_generation);
+  }
+  return result;
+}
+
+static int run_save_restorer(const char *path) {
+  save_envelope_header header;
+  uint8_t *payload = NULL;
+  uint8_t initial[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t after_import[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t continued[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t wrong_payload[SAVE_FIXTURE_RAM_BYTES];
+  lf_media_info initial_info = {.struct_size = sizeof(initial_info)};
+  lf_media_info imported_info = {.struct_size = sizeof(imported_info)};
+  lf_media_info continued_info = {.struct_size = sizeof(continued_info)};
+  lf_load_result load_result = {.struct_size = sizeof(load_result)};
+  lf_instance *instance = NULL;
+  int result = 1;
+  if (!read_save_envelope(path, &header, &payload) ||
+      strcmp(header.content_identity, SAVE_CONTENT_IDENTITY) != 0 ||
+      strcmp(header.media_identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      lf_create("nesturbator-ntsc-v1", NULL, &instance) != LF_OK ||
+      instance == NULL ||
+      lf_import_media(instance, SAVE_MEDIA_IDENTITY, payload,
+                      (size_t)header.extent_bytes) != LF_INVALID_ARGUMENT ||
+      !load_save_fixture(&instance, &load_result)) {
+    goto cleanup;
+  }
+  if (strcmp(header.configuration_identity,
+             load_result.effective_configuration_id) != 0 ||
+      header.extent_bytes != (uint64_t)SAVE_FIXTURE_RAM_BYTES ||
+      header.guest_generation == 0U ||
+      lf_copy_media(instance, initial, sizeof(initial), &initial_info) !=
+          LF_OK ||
+      initial_info.extent_bytes != (size_t)header.extent_bytes ||
+      initial_info.guest_generation != 0U ||
+      !save_bytes_match_literal(initial, sizeof(initial), 0U) ||
+      lf_import_media(instance, "wrong-save-kind", payload,
+                      (size_t)header.extent_bytes) != LF_UNSUPPORTED ||
+      lf_import_media(instance, SAVE_MEDIA_IDENTITY, payload,
+                      (size_t)header.extent_bytes - 1U) != LF_INVALID_ARGUMENT ||
+      !verify_live_media(instance, initial, sizeof(initial),
+                         initial_info.guest_generation)) {
+    goto cleanup;
+  }
+  if (!save_bytes_match_literal(payload, (size_t)header.extent_bytes,
+                                (uint8_t)SAVE_FIXTURE_EXPECTED_BYTE) ||
+      lf_import_media(instance, SAVE_MEDIA_IDENTITY, payload,
+                      (size_t)header.extent_bytes) != LF_OK ||
+      lf_import_media(instance, SAVE_MEDIA_IDENTITY, payload,
+                      (size_t)header.extent_bytes) != LF_OK ||
+      lf_copy_media(instance, after_import, sizeof(after_import),
+                    &imported_info) != LF_OK ||
+      imported_info.guest_generation != initial_info.guest_generation ||
+      imported_info.extent_bytes != initial_info.extent_bytes ||
+      imported_info.identity == NULL || initial_info.identity == NULL ||
+      strcmp(imported_info.identity, initial_info.identity) != 0 ||
+      memcmp(after_import, payload, (size_t)header.extent_bytes) != 0 ||
+      !advance_save_guest_frame(instance) ||
+      lf_copy_media(instance, continued, sizeof(continued), &continued_info) !=
+          LF_OK ||
+      continued_info.guest_generation <= imported_info.guest_generation ||
+      !save_bytes_match_literal(continued, sizeof(continued),
+                                (uint8_t)SAVE_FIXTURE_CONTINUATION_BYTE)) {
+    goto cleanup;
+  }
+  memcpy(wrong_payload, continued, sizeof(wrong_payload));
+  wrong_payload[0] = 0x7FU;
+  if (lf_import_media(instance, SAVE_MEDIA_IDENTITY, wrong_payload,
+                      (size_t)header.extent_bytes) != LF_INVALID_ARGUMENT ||
+      !verify_live_media(instance, continued, sizeof(continued),
+                         continued_info.guest_generation)) {
+    goto cleanup;
+  }
+  result = 0;
+
+cleanup:
+  (void)lf_destroy(&instance);
+  free(payload);
+  if (result != 0) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: fresh save restorer failed validation or literal continuation\n");
+  } else {
+    (void)printf("nesturbator_save_restorer: imported-byte=3 continuation=4 "
+                 "generation=%" PRIu64 " result=pass\n",
+                 continued_info.guest_generation);
+  }
+  return result;
+}
+
+int main(int argc, char **argv) {
+  if (argc == 3 && strcmp(argv[1], "--emit-save-fixture") == 0) {
+    return emit_save_fixture(argv[2]);
+  }
+  if (argc == 3 && strcmp(argv[1], "--save-writer") == 0) {
+    return run_save_writer(argv[2]);
+  }
+  if (argc == 3 && strcmp(argv[1], "--save-failed-writer") == 0) {
+    return run_save_failed_writer(argv[2]);
+  }
+  if (argc == 3 && strcmp(argv[1], "--save-restorer") == 0) {
+    return run_save_restorer(argv[2]);
+  }
+  if (argc != 1) {
+    (void)fprintf(stderr, "nesturbator_installed_consumer: unknown mode\n");
+    return 2;
+  }
   uint8_t fixture[FIXTURE_TOTAL_BYTES];
   uint8_t video[VIDEO_EXTENT_BYTES];
   int16_t audio[AUDIO_MAX_SAMPLES];

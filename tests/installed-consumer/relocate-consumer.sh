@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 MODE=${1---smoke}
-if [ "$MODE" != "--smoke" ]; then
+if [ "$MODE" != "--smoke" ] && [ "$MODE" != "--save-restart" ]; then
   echo "relocation consumer: unsupported mode '$MODE'" >&2
   exit 2
 fi
@@ -86,7 +86,11 @@ protect_original_paths() {
   chmod 000 "$BUILD_DIR"
   chmod 000 "$ROOT_DIR"
 }
-printf 'format=libfuturo-relocation-smoke-v1\n' > "$REPORT_TMP"
+if [ "$MODE" = "--save-restart" ]; then
+  printf 'format=libfuturo-relocation-save-restart-v1\n' > "$REPORT_TMP"
+else
+  printf 'format=libfuturo-relocation-smoke-v1\n' > "$REPORT_TMP"
+fi
 printf 'run_id=%s\n' "$NONCE" >> "$REPORT_TMP"
 printf 'isolation=candidate-directory-permissions\n' >> "$REPORT_TMP"
 
@@ -209,6 +213,8 @@ fi
 /bin/cp "$STAGE_PREFIX/LICENSE" "$STAGE_PREFIX/share/licenses/nesturbator/LICENSE"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/CMakeLists.txt" "$CONSUMER_SOURCE/CMakeLists.txt"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/nesturbator_session.c" "$CONSUMER_SOURCE/nesturbator_session.c"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/nesturbator_save_fixture.h" "$CONSUMER_SOURCE/nesturbator_save_fixture.h"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/nesturbator_save_oracle.h" "$CONSUMER_SOURCE/nesturbator_save_oracle.h"
 /bin/mv "$STAGE_ROOT" "$SCRATCH/original-stage"
 /bin/mv "$SCRATCH/original-stage/prefix" "$MOVED_PREFIX"
 /bin/rmdir "$SCRATCH/original-stage"
@@ -314,6 +320,84 @@ if ! grep -Fq \
 fi
 printf 'success-marker=nesturbator_installed_consumer\n' >> "$REPORT_TMP"
 cat "$CONSUMER_BUILD/package-resolution.txt" >> "$REPORT_TMP"
+
+if [ "$MODE" = "--save-restart" ]; then
+  SAVE_SCRATCH="$SCRATCH/save-restart"
+  SAVE_WORK_DIR="$SAVE_SCRATCH/storage"
+  FIXTURE_PATH="$SAVE_SCRATCH/generated-mmc1-battery.nes"
+  SAVE_PATH="$SAVE_WORK_DIR/save.bin"
+  /bin/mkdir -p "$SAVE_WORK_DIR"
+
+  run_isolated_stage fixture-generation 10 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" \
+    "$CONSUMER_BUILD/nesturbator_installed_consumer" \
+    --emit-save-fixture "$FIXTURE_PATH"
+  FIXTURE_MARKER='nesturbator_session: emitted generated-mmc1-battery bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 fixture-source=project-authored-generated-test-data notice=Apache-2.0'
+  if ! grep -Fq "$FIXTURE_MARKER" "$SCRATCH/fixture-generation.log"; then
+    echo 'relocation consumer: fixture digest, provenance, or notice marker is missing' >&2
+    cat "$SCRATCH/fixture-generation.log" >&2
+    exit 1
+  fi
+  FIXTURE_HASH=$(/usr/bin/shasum -a 256 "$FIXTURE_PATH" | awk '{print $1}')
+  if [ "$FIXTURE_HASH" != 2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 ]; then
+    echo 'relocation consumer: generated fixture file digest did not match its literal identity' >&2
+    exit 1
+  fi
+  printf 'fixture-digest=sha256:%s\n' "$FIXTURE_HASH" >> "$REPORT_TMP"
+  printf 'fixture-source=project-authored-generated-test-data\n' >> "$REPORT_TMP"
+  printf 'fixture-notice=Apache-2.0\n' >> "$REPORT_TMP"
+  printf 'save-oracle=separate-literal-byte-and-continuation-expectations\n' >> "$REPORT_TMP"
+
+  run_isolated_stage writer 20 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" \
+    "$CONSUMER_BUILD/nesturbator_installed_consumer" \
+    --save-writer "$SAVE_WORK_DIR"
+  WRITER_MARKER='nesturbator_save_writer: guest-byte=3 generation=3 committed-payload=exact idempotent-commit=byte-identical result=pass'
+  if ! grep -Fq "$WRITER_MARKER" "$SCRATCH/writer.log"; then
+    echo 'relocation consumer: writer result marker is missing or incorrect' >&2
+    cat "$SCRATCH/writer.log" >&2
+    exit 1
+  fi
+  run_isolated_stage committed-restorer 20 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" \
+    "$CONSUMER_BUILD/nesturbator_installed_consumer" \
+    --save-restorer "$SAVE_PATH"
+  RESTORER_MARKER='nesturbator_save_restorer: imported-byte=3 continuation=4'
+  if ! grep -Fq "$RESTORER_MARKER" "$SCRATCH/committed-restorer.log"; then
+    echo 'relocation consumer: fresh process did not restore the committed save' >&2
+    cat "$SCRATCH/committed-restorer.log" >&2
+    exit 1
+  fi
+  run_isolated_stage failed-update 20 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" \
+    "$CONSUMER_BUILD/nesturbator_installed_consumer" \
+    --save-failed-writer "$SAVE_PATH"
+  FAILURE_MARKER='nesturbator_save_failure_writer: prefix-write=failed-before-rename host-ack=previous-exact previous-payload=exact previous-generation=3 attempted-generation=1 stage-cleanup=pass result=pass'
+  if ! grep -Fq "$FAILURE_MARKER" "$SCRATCH/failed-update.log"; then
+    echo 'relocation consumer: controlled failed update did not preserve the prior save' >&2
+    cat "$SCRATCH/failed-update.log" >&2
+    exit 1
+  fi
+  run_isolated_stage fresh-restorer 20 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" \
+    "$CONSUMER_BUILD/nesturbator_installed_consumer" \
+    --save-restorer "$SAVE_PATH"
+  if ! grep -Fq "$RESTORER_MARKER" "$SCRATCH/fresh-restorer.log"; then
+    echo 'relocation consumer: fresh process did not recover the prior committed save' >&2
+    cat "$SCRATCH/fresh-restorer.log" >&2
+    exit 1
+  fi
+  /bin/rm -rf "$SAVE_SCRATCH"
+  [ ! -e "$SAVE_SCRATCH" ] || { echo 'relocation consumer: save scratch cleanup failed' >&2; exit 1; }
+  printf 'save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass\n' >> "$REPORT_TMP"
+  printf 'prior-save-recovery=old-commit-old-ack-fresh-restorer result=pass\n' >> "$REPORT_TMP"
+  printf 'save-scratch-cleanup=passed\n' >> "$REPORT_TMP"
+fi
 /bin/mkdir -p "$REPORT_ROOT"
 /bin/cp "$REPORT_TMP" "$REPORT_PATH"
 REPORT_REL=$(printf '%s' "$REPORT_PATH" | sed "s|^$ROOT_DIR/||")
