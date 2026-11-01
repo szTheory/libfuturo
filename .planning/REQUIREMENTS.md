@@ -10,7 +10,7 @@ These requirements define the initial experimental native headless milestone. â€
 
 ### Contract and SDK
 
-- [ ] **SPEC-01**: Core and host authors can implement the baseline from normative rules defining valid lifecycle states, ownership/lifetimes, time/input semantics, limits, errors and the owning layer's postconditions.
+- [x] **SPEC-01**: Core and host authors can implement the baseline from normative rules defining valid lifecycle states, ownership/lifetimes, time/input semantics, limits, errors and the owning layer's postconditions.
 - [x] **SPEC-02**: An adopter can identify which contract surfaces are experimental and distinguish source API, binary ABI, core behavior, persistent-media and snapshot compatibility claims.
 - [x] **SDK-01**: A host author can compile a C consumer against the public SDK without implementation-private headers, language-specific objects or UI/device-library types crossing its interface.
 
@@ -36,7 +36,7 @@ These requirements define the initial experimental native headless milestone. â€
 
 - [x] **CONF-01**: An integrator can run a small synthetic core through the same public host boundary to obtain prescribed input, execution, A/V and persistent-media results.
 - [x] **CONF-02**: An integrator can exercise deterministic invalid/unsupported requests, buffer boundaries, bounded-output pressure and controlled resource failures without relying on a real game to trigger them.
-- [ ] **CONF-03**: A maintainer can demonstrate that conformance checks detect deliberate implementation violations and report the relevant obligation and failure instead of passing vacuously.
+- [x] **CONF-03**: A maintainer can demonstrate that conformance checks detect deliberate implementation violations and report the relevant obligation and failure instead of passing vacuously.
 
 ### Real-Core Proof
 
@@ -96,7 +96,7 @@ Requirements and phase mappings are confirmed. Each approved v1 requirement has 
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SPEC-01 | Phase 4 | Pending |
+| SPEC-01 | Phase 4 | Complete |
 | SPEC-02 | Phase 1 | Complete |
 | SDK-01 | Phase 1 | Complete |
 | CORE-01 | Phase 1 | Complete |
@@ -113,7 +113,7 @@ Requirements and phase mappings are confirmed. Each approved v1 requirement has 
 | SAVE-04 | Phase 3 | Complete |
 | CONF-01 | Phase 1 | Complete |
 | CONF-02 | Phase 2 | Complete |
-| CONF-03 | Phase 4 | Pending |
+| CONF-03 | Phase 4 | Complete |
 | REAL-01 | Phase 2 | Complete |
 | REAL-02 | Phase 3 | Complete |
 | CONS-01 | Phase 4 | Pending |
