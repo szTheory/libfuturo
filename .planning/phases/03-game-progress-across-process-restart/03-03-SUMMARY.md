@@ -124,6 +124,7 @@ The summary commit and the final state/roadmap commit follow the production comm
 - **RED:** The new `nesturbator_save_restart` target ran before implementation and exited 8 because its required old-commit recovery assertion was absent; the writer and two restorers already passed. `gsd_run check tdd-red-evidence` returned `RED_EVIDENCE_OK` for `build/check/tdd-red-03-03-task1.json` and its JUnit report.
 - **GREEN:** The focused `nesturbator_save_restart` CTest passed after implementation.
 - `./scripts/check.sh` passed after Task 1 and after Task 2; each run configured and built the local targets and passed all 10 required CTests, including the fixture digest, successful save, failed update, fresh restore, existing negative controls, and other required checks.
+- The final closeout `./scripts/check.sh` also passed after summary, state, roadmap, and requirements updates; all 10 required CTests passed again.
 - `git diff --check` passed for the implementation and documentation changes.
 
 ## TDD Notes
@@ -160,3 +161,12 @@ Phase 3's real save/restart and controlled pre-rename recovery plan is complete.
 ---
 *Phase: 03-game-progress-across-process-restart*
 *Completed: 2026-11-01*
+
+## Self-Check: PASSED
+
+- The summary file exists at the expected phase path.
+- Task commits `7e20ac0`, `c08e8cf`, and `c489989`, plus summary commit `637c9aa`, are ancestors of the current HEAD.
+
+## Execution Guard Note
+
+The guard invocation immediately before appending the self-check passed, but its non-absolute-root fallback diagnostic differed from the supplied guard text. The pinned and actual roots still matched. This was caught during closeout; all remaining writes and commits use the supplied guard verbatim.

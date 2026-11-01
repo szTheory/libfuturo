@@ -30,7 +30,7 @@ These requirements define the initial experimental native headless milestone. â€
 - [x] **SAVE-01**: A host can obtain stable copies of game-written persistent media with the identity, geometry and change information needed to store the correct bytes for the loaded session.
 - [x] **SAVE-02**: A host can import compatible persistent bytes before the selected profile begins execution, rejecting wrong identity or size before changing the live save contents.
 - [x] **SAVE-03**: A fresh host process can restore the first process's committed game-save bytes and observe expected continued progress through the real core and generated fixture.
-- [ ] **SAVE-04**: A host write failure preserves the previous committed save, and a successful save acknowledgment corresponds to the exact payload/generation written.
+- [x] **SAVE-04**: A host write failure preserves the previous committed save, and a successful save acknowledgment corresponds to the exact payload/generation written.
 
 ### Synthetic Core and Conformance
 
@@ -110,7 +110,7 @@ Requirements and phase mappings are confirmed. Each approved v1 requirement has 
 | SAVE-01 | Phase 3 | Complete |
 | SAVE-02 | Phase 3 | Complete |
 | SAVE-03 | Phase 3 | Complete |
-| SAVE-04 | Phase 3 | Pending |
+| SAVE-04 | Phase 3 | Complete |
 | CONF-01 | Phase 1 | Complete |
 | CONF-02 | Phase 2 | Complete |
 | CONF-03 | Phase 4 | Pending |
