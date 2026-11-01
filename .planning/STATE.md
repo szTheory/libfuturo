@@ -4,10 +4,10 @@ current_phase: 04
 current_phase_name: Reproducible Installed Consumer
 status: executing
 stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-11-01T15:12:01.447Z"
+last_updated: "2026-11-01T15:12:42.304Z"
 last_activity: 2026-11-01
 last_activity_desc: Phase 04 execution started
-state_head: e1b4cebfaeb9030717c26f6b57fb3ae6a13ee11c
+state_head: 7d399786aca74ed76a21c4454a8b99e326495899
 progress:
   total_phases: 4
   completed_phases: 3
@@ -107,6 +107,7 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 03]: Treat rename as the ordinary local save commit point and limit evidence to serialized pre-rename failure recovery.
 - [Phase 03]: Two distinct fresh restorers recover the committed generated save, and the local macOS arm64 check passes; OS-crash, power-loss, post-rename, multi-writer, cross-core, and broader platform recovery remain unqualified.
 - [Phase 04]: Use the exact pinned Nesturbator CMake package as a separately declared dependency, then assert its imported config and archive, the libfuturo config and archive, and the public include directory all resolve under the moved prefix. — The package remains relocatable and preserves separate package identity/notices. Explicit path assertions and a real downstream link show that the consumer used installed artifacts rather than source or build files.
+- [Phase 04]: Use reversible directory permission blocking during the installed-consumer configure, build, and run stages; keep normal and SIGTERM cleanup controls as required path-isolation prerequisites. — The macOS sandbox-exec candidate was unavailable in this environment. Directory permission blocking was tested against the actual checkout, build, and stage paths; the child probes failed to traverse/read them, and both ordinary completion and deliberate SIGTERM restored the exact prior modes. This is local proof, not a security sandbox.
 
 ### Pending Todos
 
