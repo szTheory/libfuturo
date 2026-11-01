@@ -201,9 +201,10 @@ lf_status lf_advance(lf_instance *instance, const lf_run_request *request,
 /* Copies the exact loaded persistent-media span into caller-owned storage.
    The copy is independent of later calls. The media identity describes the
    media kind/slot; associate the bytes with loaded content and configuration
-   in the host. Calls on one instance must be serialized. The returned
-   generation is source guest-write information, not a host revision or
-   durability acknowledgment. LC-OWN-01, LC-HOST-01. */
+   in the host. For the Nesturbator profile, generation counts source guest
+   writes since the latest successful content load and resets to zero on that
+   load. Calls on one instance must be serialized. Generation is not a host
+   revision or durability acknowledgment. LC-OWN-01, LC-HOST-01. */
 lf_status lf_copy_media(lf_instance *instance, uint8_t *destination,
                         size_t capacity_bytes, lf_media_info *out);
 /* Imports caller-owned bytes into the matching loaded media span. The source

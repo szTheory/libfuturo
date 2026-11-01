@@ -853,6 +853,43 @@ _Static_assert(sizeof(lf_load_board_ram_cases) /
                    LF_LOAD_BOARD_RAM_CASE_COUNT,
                "B/R/I matrix must contain exactly 179 fixed cases");
 
+typedef struct lf_load_allocation_class {
+  const char *id;
+  const char *matrix_case_id;
+  const lf_load_matrix_case *custom_case;
+} lf_load_allocation_class;
+
+#define LF_LOAD_ALLOCATION_CLASS_COUNT 21U
+
+static const lf_load_matrix_case lf_load_allocation_f03 =
+    LF_MX_I("H04-03", LF_OK, 0U, 1U, 1U, 0U, 1U);
+static const lf_load_matrix_case lf_load_allocation_f04 =
+    LF_MX_N_RAM("B00-03+trainer", LF_OK, 0U, 0U, 1U, 0U, 0U, 0U, 7U, 0U,
+                0U, 1U);
+static const lf_load_matrix_case lf_load_allocation_f13 =
+    LF_MX_N_RAM("mapper1-P512-C-R-W32", LF_OK, 1U, 0U, 32U, 0U, 9U, 0U,
+                7U, 0U, 0U, 0U);
+
+static const lf_load_allocation_class lf_load_allocation_classes[] = {
+    {"F01", "B00-01", NULL}, {"F02", "B00-03", NULL},
+    {"F03", "H04-03", &lf_load_allocation_f03},
+    {"F04", "B00-03+trainer", &lf_load_allocation_f04},
+    {"F05", "B20-03", NULL}, {"F06", "B20-06", NULL},
+    {"F07", "B30-06", NULL}, {"F08", "B70-03", NULL},
+    {"F09", "B12-01", NULL}, {"F10", "B12-02", NULL},
+    {"F11", "B12-05", NULL}, {"F12", "B12-08", NULL},
+    {"F13", "mapper1-P512-C-R-W32", &lf_load_allocation_f13},
+    {"F14", "B12-09", NULL}, {"F15", "E05-01", NULL},
+    {"F16", "E04-02", NULL}, {"F17", "B41-01", NULL},
+    {"F18", "B41-02", NULL}, {"F19", "B41-03", NULL},
+    {"F20", "B40-08", NULL}, {"F21", "X03-01", NULL},
+};
+
+_Static_assert(sizeof(lf_load_allocation_classes) /
+                       sizeof(lf_load_allocation_classes[0]) ==
+                   LF_LOAD_ALLOCATION_CLASS_COUNT,
+               "D-06 allocation layout list must contain exactly 21 classes");
+
 #undef LF_MX_B_RAM
 #undef LF_MX_B_R
 #undef LF_MX_B_N

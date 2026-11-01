@@ -33,6 +33,7 @@ struct lf_nesturbator_state {
   uint32_t palette[LF_NESTURBATOR_NATIVE_PALETTE_ENTRIES];
   uint64_t cumulative_frames;
   uint64_t cumulative_ticks;
+  uint64_t media_generation_base;
   uint32_t pending_buttons;
   size_t content_size_bytes;
   int loaded;
@@ -277,6 +278,7 @@ lf_status lf_nesturbator_load(lf_nesturbator_state *state,
   state->content_size_bytes = request->content_size_bytes;
   state->cumulative_frames = 0U;
   state->cumulative_ticks = 0U;
+  state->media_generation_base = nesturbator_save_generation(state->core);
   state->ticks_valid = 0;
   state->pending_buttons = 0U;
   fill_load_result(state, out);
@@ -482,6 +484,10 @@ lf_status lf_nesturbator_copy_media(lf_nesturbator_state *state,
   }
 
   guest_generation = nesturbator_save_generation(state->core);
+  if (guest_generation < state->media_generation_base) {
+    return LF_INVALID_ARGUMENT;
+  }
+  guest_generation -= state->media_generation_base;
   memcpy(destination, source, extent_bytes);
   *out = (lf_media_info){
       .struct_size = sizeof(*out),
