@@ -1,17 +1,17 @@
 ---
-status: testing
+status: complete
 phase: 02-Real-Core Session and Defined Failures
 source:
   - 02-01-SUMMARY.md
   - 02-02-SUMMARY.md
   - 02-03-SUMMARY.md
 started: 2026-11-01T03:42:54.081Z
-updated: 2026-11-01T03:42:54.081Z
+updated: 2026-11-01T10:21:54.229Z
 ---
 
 ## Current Test
 
-All nine deliverables below are covered by passing automated checks. Awaiting maintainer confirmation of this evidence summary.
+[testing complete]
 
 ## Tests
 
@@ -96,6 +96,3 @@ None reported.
 - CORE-03 remains pending for broad parser-input coverage; the passing checks cover the named refusal and allocation cases only.
 - No additional hosted CI dispatch or hardware execution was performed.
 
-## Confirmation
-
-Awaiting maintainer confirmation of the automated evidence summary above.
