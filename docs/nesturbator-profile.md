@@ -63,6 +63,7 @@ parser input or imply that arbitrary native pointers can be validated.
 | Configuration ID | Borrowed from the host only for the load call; NULL selects the effective default. |
 | Custom allocator and context | Both callbacks must be provided together, return malloc-aligned storage, and remain usable until instance destruction. The context is borrowed. |
 | Load result configuration string | Immutable adapter-owned storage, valid while the linked library remains live. |
+| `lf_media_info.identity` | Immutable library-owned string, valid until its instance is destroyed or the linked library code is unloaded, whichever happens first. Copy it to retain it longer. |
 
 As with any C API, a non-NULL pointer must be valid, suitably aligned, and
 readable or writable for the declared span. `struct_size` is checked before
@@ -121,7 +122,9 @@ guest-write generation. `lf_import_media` accepts only the matching identity
 and exact loaded extent after successful load and before the first positive
 advance; all checks complete before the live span is changed. The host import
 does not count as a guest write. Durable storage and its acknowledgments remain
-host responsibilities.
+host responsibilities. The `lf_media_info.identity` pointer is immutable and
+library-owned; it remains valid until its instance is destroyed or the linked
+library code is unloaded, whichever happens first. Copy it to retain it longer.
 
 Calls on one instance, including import, copy, advance, and destruction, must be
 serialized. This profile makes no concurrent-use or cross-thread coherence
