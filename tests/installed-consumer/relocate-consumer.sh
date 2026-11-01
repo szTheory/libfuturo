@@ -12,6 +12,7 @@ if [ "$OS_NAME" != Darwin ] || [ "$ARCH_NAME" != arm64 ]; then
   exit 2
 fi
 ROOT_DIR=$(CDPATH= cd "$(dirname "$0")/../.." && pwd -P)
+. "$ROOT_DIR/scripts/process-tree-cleanup.sh"
 BUILD_DIR="$ROOT_DIR/build/check"
 if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
   echo "relocation consumer: configure the canonical build first with ./scripts/check.sh" >&2
@@ -50,6 +51,7 @@ STAGE_PREFIX="$STAGE_ROOT/prefix"
 MOVED_PREFIX="$SCRATCH/moved-prefix"
 CONSUMER_SOURCE="$SCRATCH/consumer-source"
 CONSUMER_BUILD="$SCRATCH/consumer-build"
+AMBIENT_NESTURBATOR_DIR="$SCRATCH/ambient-nesturbator"
 REPORT_TMP="$SCRATCH/relocation-report.txt"
 REPORT_ROOT="$BUILD_DIR/relocation-reports"
 REPORT_PATH="$REPORT_ROOT/relocate-$NONCE.txt"
@@ -256,38 +258,78 @@ if [ -e "$STAGE_ROOT" ] || [ -e "$STAGE_PREFIX" ]; then
   exit 1
 fi
 
-kill_tree() {
-  target_pid=$1
-  signal_name=$2
-  for child_pid in $(pgrep -P "$target_pid" 2>/dev/null || true); do
-    kill_tree "$child_pid" "$signal_name"
-  done
-  kill -"$signal_name" "$target_pid" 2>/dev/null || true
-}
 run_bounded() {
   label=$1
   timeout_seconds=$2
   shift 2
-  "$@" > "$SCRATCH/$label.log" 2>&1 &
-  command_pid=$!
+
+  LF_PROCESS_TREE_ACTIVE_PID=
+  LF_PROCESS_TREE_CANCEL_SIGNAL=none
+  LF_PROCESS_TREE_CLEANUP_ACTIVE=0
+  LF_PROCESS_TREE_CLEANUP_FAILED=0
+  trap 'lf_process_tree_cancel_handler HUP' HUP
+  trap 'lf_process_tree_cancel_handler INT' INT
+  trap 'lf_process_tree_cancel_handler TERM' TERM
+
+  lf_process_tree_start "$@" > "$SCRATCH/$label.log" 2>&1
+  command_pid=$LF_PROCESS_TREE_ROOT
+  LF_PROCESS_TREE_ACTIVE_PID=$command_pid
   started_at=$(date +%s)
   timed_out=0
+  cleanup_failed=0
   while kill -0 "$command_pid" 2>/dev/null; do
+    [ "$LF_PROCESS_TREE_CANCEL_SIGNAL" = none ] || break
     now=$(date +%s)
     if [ $((now - started_at)) -ge "$timeout_seconds" ]; then
       timed_out=1
-      kill_tree "$command_pid" TERM
-      /bin/sleep 1
-      kill_tree "$command_pid" KILL
+      LF_PROCESS_TREE_CLEANUP_ACTIVE=1
+      if ! lf_process_tree_terminate "$command_pid"; then
+        cleanup_failed=1
+      else
+        LF_PROCESS_TREE_ACTIVE_PID=
+      fi
+      LF_PROCESS_TREE_CLEANUP_ACTIVE=0
       break
     fi
-    /bin/sleep 1
+    /bin/sleep 1 || true
   done
+
+  if [ "$LF_PROCESS_TREE_CANCEL_SIGNAL" != none ] &&
+      [ "$LF_PROCESS_TREE_ACTIVE_PID" = "$command_pid" ] &&
+      [ "$LF_PROCESS_TREE_CLEANUP_FAILED" -eq 0 ] &&
+      [ "$LF_PROCESS_TREE_CLEANUP_ACTIVE" -eq 0 ] &&
+      kill -0 "$command_pid" 2>/dev/null; then
+    LF_PROCESS_TREE_CLEANUP_ACTIVE=1
+    if ! lf_process_tree_terminate "$command_pid"; then
+      cleanup_failed=1
+    else
+      LF_PROCESS_TREE_ACTIVE_PID=
+    fi
+    LF_PROCESS_TREE_CLEANUP_ACTIVE=0
+  fi
+
   if wait "$command_pid"; then
     command_status=0
   else
     command_status=$?
   fi
+  LF_PROCESS_TREE_ACTIVE_PID=
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  bounded_signal=$LF_PROCESS_TREE_CANCEL_SIGNAL
+  if [ "$LF_PROCESS_TREE_CLEANUP_FAILED" -ne 0 ]; then
+    cleanup_failed=1
+  fi
+  if [ "$cleanup_failed" -ne 0 ]; then
+    echo "relocation consumer: $label cleanup did not stop its process group" >&2
+    return 125
+  fi
+  case "$bounded_signal" in
+    HUP) return 129 ;;
+    INT) return 130 ;;
+    TERM) return 143 ;;
+  esac
   if [ "$timed_out" -eq 1 ]; then
     echo "relocation consumer: $label exceeded ${timeout_seconds}s" >&2
     return 124
@@ -319,11 +361,16 @@ run_isolated_stage() {
   printf 'isolation_stage=%s checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\n' \
     "$stage_name" >> "$REPORT_TMP"
 }
+mkdir -p "$AMBIENT_NESTURBATOR_DIR"
+cat > "$AMBIENT_NESTURBATOR_DIR/nesturbatorConfig.cmake" <<'CMAKE'
+message(FATAL_ERROR "ambient nesturbator_DIR package was incorrectly selected")
+CMAKE
 run_isolated_stage configure 60 /usr/bin/env -i \
   "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
   "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
   -S "$CONSUMER_SOURCE" -B "$CONSUMER_BUILD" \
   -DEXPECTED_INSTALL_PREFIX="$MOVED_PREFIX" \
+  -Dnesturbator_DIR="$AMBIENT_NESTURBATOR_DIR" \
   -DCMAKE_PREFIX_PATH="$MOVED_PREFIX" \
   -DCMAKE_FIND_ROOT_PATH="$MOVED_PREFIX" \
   -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
@@ -340,7 +387,18 @@ run_isolated_stage configure 60 /usr/bin/env -i \
 run_isolated_stage build 60 /usr/bin/env -i \
   "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
   "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
-  --build "$CONSUMER_BUILD" --target nesturbator_installed_consumer --parallel 2
+  --build "$CONSUMER_BUILD" \
+  --target nesturbator_installed_consumer nesturbator_installed_link_check \
+  --parallel 2
+PLAIN_LINK_CHECK="$CONSUMER_BUILD/nesturbator_installed_link_check"
+if [ ! -x "$PLAIN_LINK_CHECK" ]; then
+  echo 'relocation consumer: unsanitized downstream link check is missing' >&2
+  exit 1
+fi
+PLAIN_LINK_HASH=$(/usr/bin/shasum -a 256 "$PLAIN_LINK_CHECK" | awk '{print $1}')
+printf 'plain_consumer_link=no-sanitizer-runtime-required:pass\n' >> "$REPORT_TMP"
+printf 'plain_consumer_executable_sha256=sha256:%s\n' "$PLAIN_LINK_HASH" \
+  >> "$REPORT_TMP"
 run_isolated_stage run 30 /usr/bin/env -i \
   "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
   "DEVELOPER_DIR=$DEVELOPER_DIR" \
@@ -355,6 +413,8 @@ fi
 printf 'success-marker=nesturbator_installed_consumer\n' >> "$REPORT_TMP"
 printf 'consumer-av-marker=source:2338608ab184f040620a30d17756f5e06a42d4e3 profile:nesturbator-ntsc-v1 input,frame,av:pass\n' >> "$REPORT_TMP"
 cat "$CONSUMER_BUILD/package-resolution.txt" >> "$REPORT_TMP"
+printf 'ambient_nesturbator_override=ignored\n' >> "$REPORT_TMP"
+printf 'ambient_nesturbator_redirect=ignored\n' >> "$REPORT_TMP"
 
 if [ "$MODE" = "--save-restart" ]; then
   SAVE_SCRATCH="$SCRATCH/save-restart"
@@ -452,8 +512,7 @@ printf 'cmake=%s\n' "$CMAKE_VERSION" >> "$REPORT_TMP"
 printf 'ctest=%s\n' "$CTEST_VERSION" >> "$REPORT_TMP"
 printf 'sdk=macOS-%s\n' "$SDK_VERSION" >> "$REPORT_TMP"
 printf 'build_type=Debug\n' >> "$REPORT_TMP"
-printf 'c_standard=C17\n' >> "$REPORT_TMP"
-printf 'sanitizers=address,undefined\n' >> "$REPORT_TMP"
+printf 'consumer_sanitizers=address,undefined\n' >> "$REPORT_TMP"
 printf 'identity_digest_claim=exact-byte-identifiers-only; authenticity=no; reproducibility=no\n' \
   >> "$REPORT_TMP"
 printf 'consumer_executable_sha256=sha256:%s\n' "$CONSUMER_HASH" >> "$REPORT_TMP"

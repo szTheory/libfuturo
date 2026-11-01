@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
+. "$ROOT_DIR/scripts/process-tree-cleanup.sh"
 
 OS_NAME="$(uname -s)"
 ARCH_NAME="$(uname -m)"
@@ -90,40 +91,76 @@ assert_workflow_rejects_event "'pull_request'" "single-quoted"
 cleanup_workflow_controls
 trap - EXIT
 
-terminate_process_tree() {
-  local target_pid="$1"
-  local signal_name="$2"
-  local child_pids child_pid
-  child_pids="$(pgrep -P "$target_pid" 2>/dev/null || true)"
-  for child_pid in $child_pids; do
-    terminate_process_tree "$child_pid" "$signal_name"
-  done
-  kill "-$signal_name" "$target_pid" 2>/dev/null || true
-}
-
 run_bounded() {
   local label="$1"
   local timeout_seconds="$2"
   shift 2
 
+  LF_PROCESS_TREE_ACTIVE_PID=
+  LF_PROCESS_TREE_CANCEL_SIGNAL=none
+  LF_PROCESS_TREE_CLEANUP_ACTIVE=0
+  LF_PROCESS_TREE_CLEANUP_FAILED=0
+  trap 'lf_process_tree_cancel_handler INT' INT
+  trap 'lf_process_tree_cancel_handler TERM' TERM
+  trap 'lf_process_tree_cancel_handler HUP' HUP
+  trap 'lf_process_tree_cancel_handler QUIT' QUIT
+
   printf 'Running %s (timeout %ss)\n' "$label" "$timeout_seconds"
-  "$@" &
-  local command_pid=$!
+  lf_process_tree_start "$@"
+  local command_pid=$LF_PROCESS_TREE_ROOT
+  LF_PROCESS_TREE_ACTIVE_PID="$command_pid"
   local started_at=$SECONDS
   local timed_out=0
+  local cleanup_failed=0
   while kill -0 "$command_pid" 2>/dev/null; do
-    if (( SECONDS - started_at >= timeout_seconds )); then
-      timed_out=1
-      terminate_process_tree "$command_pid" TERM
-      sleep 2
-      terminate_process_tree "$command_pid" KILL
+    if [[ "$LF_PROCESS_TREE_CANCEL_SIGNAL" != none ]]; then
       break
     fi
-    sleep 1
+    if (( SECONDS - started_at >= timeout_seconds )); then
+      timed_out=1
+      LF_PROCESS_TREE_CLEANUP_ACTIVE=1
+      if ! lf_process_tree_terminate "$command_pid"; then
+        cleanup_failed=1
+      else
+        LF_PROCESS_TREE_ACTIVE_PID=
+      fi
+      LF_PROCESS_TREE_CLEANUP_ACTIVE=0
+      break
+    fi
+    sleep 1 || true
   done
+
+  # A signal can arrive after the trap is installed but before the new PID is
+  # registered. Clean up that just-started group before returning cancellation.
+  if [[ "$LF_PROCESS_TREE_CANCEL_SIGNAL" != none && "$LF_PROCESS_TREE_ACTIVE_PID" == "$command_pid" &&
+        "$LF_PROCESS_TREE_CLEANUP_FAILED" == 0 && "$LF_PROCESS_TREE_CLEANUP_ACTIVE" == 0 ]] &&
+      kill -0 "$command_pid" 2>/dev/null; then
+    LF_PROCESS_TREE_CLEANUP_ACTIVE=1
+    if ! lf_process_tree_terminate "$command_pid"; then
+      cleanup_failed=1
+    else
+      LF_PROCESS_TREE_ACTIVE_PID=
+    fi
+    LF_PROCESS_TREE_CLEANUP_ACTIVE=0
+  fi
 
   local command_status=0
   wait "$command_pid" || command_status=$?
+  LF_PROCESS_TREE_ACTIVE_PID=
+  trap - INT TERM HUP QUIT
+  if [[ "$LF_PROCESS_TREE_CLEANUP_FAILED" != 0 ]]; then
+    cleanup_failed=1
+  fi
+  if (( cleanup_failed )); then
+    printf 'error: bounded %s left a process alive after cleanup\n' "$label" >&2
+    return 125
+  fi
+  case "$LF_PROCESS_TREE_CANCEL_SIGNAL" in
+    INT) return 130 ;;
+    TERM) return 143 ;;
+    HUP) return 129 ;;
+    QUIT) return 131 ;;
+  esac
   if (( timed_out )); then
     printf 'error: %s exceeded its %ss timeout\n' "$label" "$timeout_seconds" >&2
     return 124
@@ -181,6 +218,7 @@ EXPECTED_REQUIRED_TESTS=(
   nesturbator_oracle_negative_control
   conformance
   required_result_controls
+  process_tree_cleanup
   contract_traceability
 )
 EXPECTED_TEST_LIST="$(printf '%s\n' "${EXPECTED_REQUIRED_TESTS[@]}" | LC_ALL=C sort)"
@@ -194,6 +232,7 @@ fi
 
 EXPECTED_REQUIRED_TARGETS=(
   libfuturo
+  libfuturo_test
   synthetic_host
   synthetic_session
   synthetic_boundaries
@@ -245,7 +284,8 @@ CTEST_INVENTORY="$BUILD_DIR/ctest-inventory.json"
 CTEST_PROCESS_FACTS="$BUILD_DIR/ctest-process-facts.txt"
 REQUIRED_RESULTS="$BUILD_DIR/required-results.tsv"
 EXPECTED_MARKERS_FILE="$BUILD_DIR/expected-result-markers.txt"
-rm -f "$CTEST_LOG" "$CTEST_JUNIT" "$CTEST_INVENTORY" "$CTEST_PROCESS_FACTS"
+rm -f "$CTEST_LOG" "$CTEST_JUNIT" "$CTEST_INVENTORY" \
+  "$CTEST_PROCESS_FACTS"
 
 if ! ctest --test-dir "$BUILD_DIR" --show-only=json-v1 > "$CTEST_INVENTORY"; then
   printf '%s\n' 'error: CTest could not produce its fresh JSON-v1 test inventory' >&2
@@ -254,26 +294,51 @@ fi
 
 CTEST_PID=
 CTEST_SIGNAL=none
+CTEST_CLEANUP_STARTED=no
 on_ctest_signal() {
   CTEST_SIGNAL="$1"
-  if [[ -n "$CTEST_PID" ]] && kill -0 "$CTEST_PID" 2>/dev/null; then
-    kill -TERM "$CTEST_PID" 2>/dev/null || true
+  if [[ -n "$CTEST_PID" && "$CTEST_CLEANUP_STARTED" == no ]]; then
+    CTEST_CLEANUP_STARTED=yes
+    lf_process_tree_begin_cleanup "$CTEST_PID"
   fi
 }
 trap 'on_ctest_signal INT' INT
 trap 'on_ctest_signal TERM' TERM
 trap 'on_ctest_signal HUP' HUP
 trap 'on_ctest_signal QUIT' QUIT
-ASAN_OPTIONS="${ASAN_OPTIONS:+${ASAN_OPTIONS}:}halt_on_error=1" \
-  UBSAN_OPTIONS="${UBSAN_OPTIONS:+${UBSAN_OPTIONS}:}halt_on_error=1:print_stacktrace=1" \
+lf_process_tree_start env \
+  "ASAN_OPTIONS=${ASAN_OPTIONS:+${ASAN_OPTIONS}:}halt_on_error=1" \
+  "UBSAN_OPTIONS=${UBSAN_OPTIONS:+${UBSAN_OPTIONS}:}halt_on_error=1:print_stacktrace=1" \
   ctest --test-dir "$BUILD_DIR" --output-on-failure --verbose --no-tests=error \
-  --output-junit "$CTEST_JUNIT" > "$CTEST_LOG" 2>&1 &
-CTEST_PID=$!
+  --output-junit "$CTEST_JUNIT" > "$CTEST_LOG" 2>&1
+CTEST_PID=$LF_PROCESS_TREE_ROOT
+if [[ "$CTEST_SIGNAL" != none && "$CTEST_CLEANUP_STARTED" == no ]]; then
+  # A signal may arrive between installing the trap and registering the PID.
+  CTEST_CLEANUP_STARTED=yes
+  lf_process_tree_begin_cleanup "$CTEST_PID"
+fi
 CTEST_STATUS=0
 if wait "$CTEST_PID" 2>/dev/null; then
   CTEST_STATUS=0
 else
   CTEST_STATUS=$?
+fi
+if [[ "$CTEST_SIGNAL" != none && -n "$CTEST_PID" ]]; then
+  # Bash may interrupt wait when a trapped signal arrives. Keep the process
+  # group ID until its descendants and direct child have stopped and been reaped.
+  if ! lf_process_tree_finish_cleanup "$CTEST_PID"; then
+    printf '%s\n' 'error: CTest process group remained alive after cancellation cleanup' >&2
+    exit 6
+  fi
+  FINAL_CTEST_STATUS=0
+  if wait "$CTEST_PID" 2>/dev/null; then
+    FINAL_CTEST_STATUS=0
+  else
+    FINAL_CTEST_STATUS=$?
+  fi
+  if [[ "$FINAL_CTEST_STATUS" != 127 ]]; then
+    CTEST_STATUS="$FINAL_CTEST_STATUS"
+  fi
 fi
 if [[ "$CTEST_SIGNAL" == none && "$CTEST_STATUS" == 130 ]]; then
   CTEST_SIGNAL=INT
@@ -322,6 +387,7 @@ nesturbator_save_restart|nesturbator_save_restart: real-save-restart=writer,comm
 nesturbator_save_restart|nesturbator_save_restart: failed-write-recovery=old-commit-old-ack-fresh-restorer result=pass
 conformance|conformance: positive API assertions pass; isolated load and guest-time violations fail with their exact obligation diagnostics
 required_result_controls|required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported result=pass
+process_tree_cleanup|process_tree_cleanup: late TERM-resistant descendant stopped after leader exit; result=pass
 MARKERS
 
 if ! grep -Eiq 'AddressSanitizer|UndefinedBehaviorSanitizer|runtime error:' \
