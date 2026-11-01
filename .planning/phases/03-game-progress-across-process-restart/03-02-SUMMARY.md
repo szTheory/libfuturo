@@ -101,7 +101,7 @@ status: complete
 - Keep synthetic content bounded to one signature rather than adding a general cartridge or media format.
 - Preserve the split between media kind/slot identity and the host envelope's content/configuration identity.
 
-## Verification
+## Test Results
 
 - RED: the new `synthetic_boundaries` test built and failed on the intended `lf_load` success assertion; `gsd_run check tdd-red-evidence` returned `RED_EVIDENCE_OK` for its JUnit result.
 - GREEN: the targeted `synthetic_boundaries` CTest passed after implementation.
