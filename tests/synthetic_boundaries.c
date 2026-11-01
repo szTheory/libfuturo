@@ -427,6 +427,106 @@ cleanup:
   return succeeded;
 }
 
+static int test_synthetic_media_import_timing(void) {
+  lf_instance *subject = NULL;
+  lf_instance *reference = NULL;
+  const uint8_t content[] = {'L', 'F', 'T', '1'};
+  const uint8_t saved_media[4] = {'S', 'A', 'V', 'E'};
+  const uint8_t default_media[4] = {76U, 70U, 0U, 0U};
+  const uint8_t advanced_media[4] = {76U, 70U, 1U, 1U};
+  uint8_t actual_media[4] = {0U};
+  lf_media_info actual_info = {.struct_size = sizeof(actual_info)};
+  lf_load_request request = {
+      .struct_size = sizeof(request),
+      .content_data = content,
+      .content_size_bytes = sizeof(content),
+      .configuration_id = NULL,
+  };
+  lf_load_result load_result = {.struct_size = sizeof(load_result)};
+  lf_input pending = {.struct_size = sizeof(pending), .buttons = 3U};
+  int succeeded = 0;
+
+  CHECK_GOTO(lf_create("synthetic-v1", NULL, &subject) == LF_OK &&
+                 lf_create("synthetic-v1", NULL, &reference) == LF_OK,
+             "synthetic import instances created");
+  CHECK_GOTO(lf_load(subject, &request, &load_result) == LF_OK &&
+                 load_result.loaded == 1U &&
+                 load_result.content_size_bytes == sizeof(content) &&
+                 load_result.effective_configuration_id != NULL &&
+                 strcmp(load_result.effective_configuration_id,
+                        "synthetic-default") == 0,
+             "one owned synthetic test content loads successfully");
+  CHECK_GOTO(copy_media(subject, actual_media, &actual_info) &&
+                 media_is(actual_media, &actual_info, default_media, 0U),
+             "successful load resets synthetic media and guest generation");
+  load_result = (lf_load_result){.struct_size = sizeof(load_result)};
+  CHECK_GOTO(lf_load(reference, &request, &load_result) == LF_OK &&
+                 load_result.loaded == 1U,
+             "reference instance loads the same test content");
+
+  CHECK_GOTO(lf_import_media(subject, "synthetic-media-v1", saved_media,
+                             sizeof(saved_media)) == LF_OK &&
+                 copy_media(subject, actual_media, &actual_info) &&
+                 media_is(actual_media, &actual_info, saved_media, 0U),
+             "valid pre-advance import preserves guest generation");
+  CHECK_GOTO(lf_import_media(subject, "synthetic-media-v1", saved_media,
+                             sizeof(saved_media)) == LF_OK &&
+                 copy_media(subject, actual_media, &actual_info) &&
+                 media_is(actual_media, &actual_info, saved_media, 0U),
+             "repeating the same import is idempotent");
+  CHECK_GOTO(lf_import_media(subject, "synthetic-media-v1", NULL,
+                             sizeof(saved_media)) == LF_INVALID_ARGUMENT &&
+                 copy_media(subject, actual_media, &actual_info) &&
+                 media_is(actual_media, &actual_info, saved_media, 0U),
+             "malformed null media source is rejected unchanged");
+  CHECK_GOTO(lf_import_media(subject, "synthetic-media-v1", saved_media, 0U) ==
+                     LF_INVALID_ARGUMENT &&
+                 copy_media(subject, actual_media, &actual_info) &&
+                 media_is(actual_media, &actual_info, saved_media, 0U),
+             "empty media span is rejected unchanged");
+  CHECK_GOTO(lf_import_media(subject, "synthetic-media-v2", saved_media,
+                             sizeof(saved_media)) == LF_UNSUPPORTED &&
+                 copy_media(subject, actual_media, &actual_info) &&
+                 media_is(actual_media, &actual_info, saved_media, 0U),
+             "wrong media identity is rejected unchanged");
+  CHECK_GOTO(lf_import_media(subject, "synthetic-media-v1", saved_media,
+                             sizeof(saved_media) - 1U) == LF_INVALID_ARGUMENT &&
+                 copy_media(subject, actual_media, &actual_info) &&
+                 media_is(actual_media, &actual_info, saved_media, 0U),
+             "short media extent is rejected unchanged");
+  {
+    const uint8_t oversized_media[5] = {'S', 'A', 'V', 'E', '!'};
+    CHECK_GOTO(lf_import_media(subject, "synthetic-media-v1", oversized_media,
+                               sizeof(oversized_media)) == LF_INVALID_ARGUMENT &&
+                   copy_media(subject, actual_media, &actual_info) &&
+                   media_is(actual_media, &actual_info, saved_media, 0U),
+               "long media extent is rejected unchanged");
+  }
+
+  CHECK_GOTO(lf_import_media(reference, "synthetic-media-v1", saved_media,
+                             sizeof(saved_media)) == LF_OK &&
+                 advance_seed(subject) && advance_seed(reference) &&
+                 lf_set_input(subject, &pending) == LF_OK &&
+                 lf_set_input(reference, &pending) == LF_OK,
+             "matching sessions advance after compatible imports");
+  CHECK_GOTO(lf_import_media(subject, "synthetic-media-v1", saved_media,
+                             sizeof(saved_media)) == LF_INVALID_ARGUMENT &&
+                 copy_media(subject, actual_media, &actual_info) &&
+                 media_is(actual_media, &actual_info, advanced_media, 1U) &&
+                 compare_followup(subject, reference),
+             "late import is rejected without changing media or history");
+  succeeded = 1;
+
+cleanup:
+  if (subject != NULL) {
+    (void)lf_destroy(&subject);
+  }
+  if (reference != NULL) {
+    (void)lf_destroy(&reference);
+  }
+  return succeeded;
+}
+
 static int run_create_failure_preserves_peer(size_t fail_on_call) {
   allocation_tracker failed_tracker = {0};
   allocation_tracker peer_tracker = {0};
@@ -1093,6 +1193,9 @@ int main(void) {
     return 1;
   }
   if (!test_capability_and_synthetic_load_boundaries()) {
+    return 1;
+  }
+  if (!test_synthetic_media_import_timing()) {
     return 1;
   }
   if (!test_create_failure_peer_independence()) {
