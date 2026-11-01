@@ -19,6 +19,7 @@
 #define LF_SYNTHETIC_AUDIO_RATE_DENOMINATOR 1U
 #define LF_SYNTHETIC_MEDIA_EXTENT 4U
 
+static const uint8_t k_synthetic_import_test_content[] = {'L', 'F', 'T', '1'};
 static const char k_synthetic_profile_id[] = "synthetic-v1";
 static const char k_synthetic_core_id[] = "synthetic";
 static const char k_synthetic_media_identity[] = "synthetic-media-v1";
@@ -37,6 +38,8 @@ struct lf_instance {
   uint32_t pending_buttons;
   uint8_t *media;
   uint64_t media_generation;
+  int synthetic_content_loaded;
+  int synthetic_positive_advance_started;
   lf_allocate_fn allocate;
   lf_deallocate_fn deallocate;
   void *allocator_context;
@@ -173,6 +176,7 @@ static lf_status advance_synthetic(lf_instance *instance,
     return LF_BUFFER_TOO_SMALL;
   }
 
+  instance->synthetic_positive_advance_started = 1;
   for (step_index = 0U; step_index < work_units; ++step_index) {
     const size_t audio_index = (size_t)step_index * 2U;
     instance->cumulative_units += 1U;
@@ -365,8 +369,32 @@ lf_status lf_load(lf_instance *instance, const lf_load_request *request,
       request->content_data == NULL || request->content_size_bytes == 0U) {
     return LF_INVALID_ARGUMENT;
   }
-  (void)request;
-  return LF_UNSUPPORTED;
+
+  if (request->content_size_bytes != sizeof(k_synthetic_import_test_content) ||
+      memcmp(request->content_data, k_synthetic_import_test_content,
+             sizeof(k_synthetic_import_test_content)) != 0 ||
+      (request->configuration_id != NULL &&
+       strcmp(request->configuration_id, k_synthetic_configuration_id) != 0)) {
+    return LF_UNSUPPORTED;
+  }
+
+  instance->cumulative_units = 0U;
+  instance->accumulator = 0U;
+  instance->pending_buttons = 0U;
+  instance->media[0] = 76U;
+  instance->media[1] = 70U;
+  instance->media[2] = 0U;
+  instance->media[3] = 0U;
+  instance->media_generation = 0U;
+  instance->synthetic_content_loaded = 1;
+  instance->synthetic_positive_advance_started = 0;
+  *out = (lf_load_result){
+      .struct_size = sizeof(*out),
+      .loaded = 1U,
+      .content_size_bytes = sizeof(k_synthetic_import_test_content),
+      .effective_configuration_id = k_synthetic_configuration_id,
+  };
+  return LF_OK;
 }
 
 lf_status lf_advance(lf_instance *instance, const lf_run_request *request,
@@ -425,5 +453,16 @@ lf_status lf_import_media(lf_instance *instance, const char *identity,
     return lf_nesturbator_import_media(instance->nesturbator, identity,
                                        source, extent_bytes);
   }
-  return LF_UNSUPPORTED;
+  if (!instance->synthetic_content_loaded ||
+      instance->synthetic_positive_advance_started) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (strcmp(identity, k_synthetic_media_identity) != 0) {
+    return LF_UNSUPPORTED;
+  }
+  if (extent_bytes != LF_SYNTHETIC_MEDIA_EXTENT) {
+    return LF_INVALID_ARGUMENT;
+  }
+  memcpy(instance->media, source, LF_SYNTHETIC_MEDIA_EXTENT);
+  return LF_OK;
 }
