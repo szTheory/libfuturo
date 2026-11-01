@@ -44,6 +44,28 @@ function(assert_control name applicability outcome registered enabled executed p
   endif()
 endfunction()
 
+# These controls freeze the report-routing contract independently from a live
+# relocation. This initial predicate intentionally captures the existing
+# generic save/restart acceptance so the focused load-only negative control can
+# demonstrate that one consumer row cannot stand in for the other.
+function(consumer_report_proof consumer_name report output_proof)
+  set(_proof FALSE)
+  if(report MATCHES "format=libfuturo-relocation-save-restart-v1"
+     AND report MATCHES "save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass")
+    set(_proof TRUE)
+  endif()
+  set("${output_proof}" "${_proof}" PARENT_SCOPE)
+endfunction()
+
+function(assert_consumer_control name consumer_name report expected)
+  consumer_report_proof("${consumer_name}" "${report}" _proof)
+  if(expected STREQUAL "accept" AND NOT _proof)
+    message(FATAL_ERROR "consumer-result control '${name}' was unexpectedly rejected")
+  elseif(expected STREQUAL "reject" AND _proof)
+    message(FATAL_ERROR "consumer-result control '${name}' was unexpectedly accepted")
+  endif()
+endfunction()
+
 if(RESULT_CASES STREQUAL "all")
   assert_control(baseline required passed TRUE TRUE TRUE TRUE TRUE accept)
   assert_control(missing_registration required missing FALSE FALSE FALSE FALSE FALSE reject)
@@ -56,8 +78,28 @@ if(RESULT_CASES STREQUAL "all")
   assert_control(advisory_pass advisory passed TRUE TRUE TRUE TRUE TRUE accept)
   assert_control(advisory_failure advisory failed TRUE TRUE TRUE FALSE TRUE accept)
   assert_control(unsupported_missing unsupported missing FALSE FALSE FALSE FALSE FALSE accept)
+  set(_save_consumer_report
+    "format=libfuturo-relocation-save-restart-v1\nsave-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass\n")
+  set(_load_consumer_report
+    "${_save_consumer_report}load-refusal=passed\nload-refusal-exit=0\nload-refusal-marker=nesturbator_installed_load: refusals=7 replacement=reset continuation-frames=3 result=pass\nload-refusal-executable-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nload-refusal-elapsed-seconds=4\nload-refusal-timed-out=no\nload-refusal-signal=none\nisolation_stage=load-refusal checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\ninstalled_file_sha256=lib/liblibfuturo.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\ninstalled_file_sha256=lib/libnesturbator.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")
+  assert_consumer_control(save_restart_row installed_consumer_save_restart
+    "${_save_consumer_report}" accept)
+  assert_consumer_control(load_complete installed_consumer_load_refusal
+    "${_load_consumer_report}" accept)
+  assert_consumer_control(load_missing_marker installed_consumer_load_refusal
+    "${_save_consumer_report}" reject)
+  assert_consumer_control(load_nonzero_child installed_consumer_load_refusal
+    "${_load_consumer_report}load-refusal-exit=8\n" reject)
+  assert_consumer_control(load_timeout installed_consumer_load_refusal
+    "${_load_consumer_report}load-refusal-timed-out=yes\n" reject)
+  assert_consumer_control(load_cancelled installed_consumer_load_refusal
+    "${_load_consumer_report}load-refusal-signal=TERM\n" reject)
+  assert_consumer_control(save_only_is_not_load installed_consumer_load_refusal
+    "${_save_consumer_report}" reject)
+  assert_consumer_control(complete_save_row installed_consumer_save_restart
+    "${_load_consumer_report}" accept)
   message(STATUS
-    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported result=pass")
+    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only result=pass")
   return()
 endif()
 
