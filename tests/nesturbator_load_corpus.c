@@ -634,20 +634,34 @@ static int run_tracer(void) {
   return ok;
 }
 
+static int run_admission_red_skeleton(void) {
+  (void)printf("load_corpus: admission executed=0/expected=%u\n",
+               LF_LOAD_ADMISSION_CASE_COUNT);
+  return 0;
+}
+
 int main(int argc, char **argv) {
   int ok = 0;
-  if (argc != 2 || argv == NULL || strcmp(argv[1], "--tracer") != 0) {
-    (void)fprintf(stderr, "usage: nesturbator_load_corpus --tracer\n");
+  if (argc != 2 || argv == NULL) {
+    (void)fprintf(stderr,
+                  "usage: nesturbator_load_corpus --tracer|--admission\n");
     return 2;
   }
-  ok = run_tracer();
-  if (ok == 0) {
-    return 1;
+  if (strcmp(argv[1], "--tracer") == 0) {
+    ok = run_tracer();
+    if (ok == 0) {
+      return 1;
+    }
+    (void)printf(
+        "nesturbator_load_corpus: source=%s profile=nesturbator-ntsc-v1 "
+        "recipe=lf-load-matrix-1 mode=tracer assertions=complete "
+        "cleanup=complete result=pass\n",
+        LIBFUTURO_NESTURBATOR_SOURCE_REVISION);
+    return 0;
   }
-  (void)printf(
-      "nesturbator_load_corpus: source=%s profile=nesturbator-ntsc-v1 "
-      "recipe=lf-load-matrix-1 mode=tracer assertions=complete "
-      "cleanup=complete result=pass\n",
-      LIBFUTURO_NESTURBATOR_SOURCE_REVISION);
-  return 0;
+  if (strcmp(argv[1], "--admission") == 0) {
+    return run_admission_red_skeleton();
+  }
+  (void)fprintf(stderr, "usage: nesturbator_load_corpus --tracer|--admission\n");
+  return 2;
 }
