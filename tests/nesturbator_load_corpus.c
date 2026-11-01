@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #ifndef LIBFUTURO_NESTURBATOR_SOURCE_REVISION
 #error "The selected Nesturbator source revision must be compiled into the consumer"
@@ -27,9 +28,12 @@
 #define LOAD_AUDIO_STORAGE_BYTES ((size_t)LOAD_AUDIO_CAPACITY * sizeof(int16_t))
 #define LOAD_PROFILE_ID "nesturbator-ntsc-v1"
 #define LOAD_MAX_REQUEST_BYTES ((size_t)67108864U)
-#define LOAD_MAX_ACCESSIBLE_BYTES ((size_t)67108865U)
+#define LOAD_MAX_ACCESSIBLE_BYTES LF_LOAD_CORPUS_MAX_ACCESSIBLE_SPAN
 #define LOAD_CONFIG_STORAGE_BYTES (LOAD_GUARD_BYTES + LF_SAVE_ORACLE_CONFIGURATION_IDENTITY_CAPACITY + LOAD_GUARD_BYTES)
-#define LOAD_MANIFEST_ENTRY_BYTES 512U
+#define LOAD_MANIFEST_ENTRY_BYTES 1024U
+
+#define LF_LOAD_CLASSIFICATION_CASE_COUNT                                  \
+  (LF_LOAD_ADMISSION_CASE_COUNT + LF_LOAD_LAYOUT_CASE_COUNT)
 
 typedef struct guarded_request {
   uint8_t before[LOAD_GUARD_BYTES];
@@ -66,6 +70,187 @@ static const char *load_status_name(lf_status status) {
       return "LF_RESOURCE_EXHAUSTED";
   }
   return "LF_UNKNOWN";
+}
+
+static int load_matrix_size_bytes(lf_matrix_size_mode mode, uint16_t value,
+                                  size_t unit, size_t *size_bytes) {
+  if (size_bytes == NULL) {
+    return 0;
+  }
+  if (mode == LF_MATRIX_SIZE_LINEAR) {
+    return load_size_multiply_checked((size_t)value, unit, size_bytes);
+  }
+  if (mode == LF_MATRIX_SIZE_EXPONENT && value <= UINT8_MAX) {
+    const uint8_t encoded = (uint8_t)value;
+    const unsigned int exponent = (unsigned int)(encoded >> 2);
+    const size_t multiplier =
+        (size_t)((unsigned int)(encoded & 3U) * 2U + 1U);
+    size_t base = 0U;
+    if (exponent >= sizeof(size_t) * CHAR_BIT) {
+      return 0;
+    }
+    base = (size_t)1U << exponent;
+    return load_size_multiply_checked(base, multiplier, size_bytes);
+  }
+  return 0;
+}
+
+static int load_matrix_declared_extent(const lf_load_matrix_case *matrix_case,
+                                       size_t *extent_bytes) {
+  size_t prg_bytes = 0U;
+  size_t chr_bytes = 0U;
+  size_t total = 0U;
+  if (matrix_case == NULL || extent_bytes == NULL ||
+      !load_matrix_size_bytes(matrix_case->prg_mode,
+                              matrix_case->prg_value, (size_t)16U * 1024U,
+                              &prg_bytes) ||
+      !load_matrix_size_bytes(matrix_case->chr_mode,
+                              matrix_case->chr_value, (size_t)8U * 1024U,
+                              &chr_bytes) ||
+      !load_size_add_checked(16U, matrix_case->trainer != 0U ? 512U : 0U,
+                             &total) ||
+      !load_size_add_checked(total, prg_bytes, &total) ||
+      !load_size_add_checked(total, chr_bytes, &total)) {
+    return 0;
+  }
+  *extent_bytes = total;
+  return 1;
+}
+
+static int load_matrix_case_build(const lf_load_matrix_case *matrix_case,
+                                  lf_load_case *load_case,
+                                  int *declared_size_representable) {
+  size_t declared_extent = 0U;
+  size_t actual_extent = 0U;
+  int representable = 0;
+  if (matrix_case == NULL || load_case == NULL ||
+      matrix_case->id == NULL || matrix_case->id[0] == '\0' ||
+      matrix_case->mapper > 4095U || matrix_case->submapper > 15U ||
+      matrix_case->battery > 1U || matrix_case->trainer > 1U ||
+      matrix_case->prg_ram_shift > 15U ||
+      matrix_case->prg_nvram_shift > 15U ||
+      matrix_case->chr_ram_shift > 15U ||
+      matrix_case->chr_nvram_shift > 15U) {
+    return 0;
+  }
+  memset(load_case, 0, sizeof(*load_case));
+  load_case->id = matrix_case->id;
+  load_case->expected_status = matrix_case->expected_status;
+  load_case->configuration_id = matrix_case->configuration_id;
+  load_case->request_variant = LF_LOAD_REQUEST_VALID;
+  load_case->request_size_variant = LF_LOAD_SIZE_EXACT;
+  load_case->result_variant = LF_LOAD_RESULT_VALID;
+  load_case->result_size_variant = LF_LOAD_SIZE_EXACT;
+
+  load_case->header[0] = UINT8_C(0x4e);
+  load_case->header[1] = UINT8_C(0x45);
+  load_case->header[2] = UINT8_C(0x53);
+  load_case->header[3] = UINT8_C(0x1a);
+  if (matrix_case->format == LF_MATRIX_FORMAT_INES) {
+    if (matrix_case->mapper > 15U ||
+        matrix_case->prg_mode != LF_MATRIX_SIZE_LINEAR ||
+        matrix_case->chr_mode != LF_MATRIX_SIZE_LINEAR ||
+        matrix_case->prg_value > UINT8_MAX ||
+        matrix_case->chr_value > UINT8_MAX || matrix_case->submapper != 0U ||
+        matrix_case->prg_ram_shift != 0U ||
+        matrix_case->prg_nvram_shift != 0U ||
+        matrix_case->chr_ram_shift != 0U ||
+        matrix_case->chr_nvram_shift != 0U) {
+      return 0;
+    }
+    load_case->header[4] = (uint8_t)matrix_case->prg_value;
+    load_case->header[5] = (uint8_t)matrix_case->chr_value;
+    load_case->header[6] = (uint8_t)((matrix_case->mapper << 4) |
+                                     (matrix_case->battery << 1) |
+                                     (matrix_case->trainer << 2));
+  } else if (matrix_case->format == LF_MATRIX_FORMAT_NES2) {
+    if ((matrix_case->prg_mode == LF_MATRIX_SIZE_LINEAR &&
+         matrix_case->prg_value > 0x0fffU) ||
+        (matrix_case->chr_mode == LF_MATRIX_SIZE_LINEAR &&
+         matrix_case->chr_value > 0x0fffU) ||
+        (matrix_case->prg_mode == LF_MATRIX_SIZE_EXPONENT &&
+         matrix_case->prg_value > UINT8_MAX) ||
+        (matrix_case->chr_mode == LF_MATRIX_SIZE_EXPONENT &&
+         matrix_case->chr_value > UINT8_MAX)) {
+      return 0;
+    }
+    load_case->header[6] = (uint8_t)(((matrix_case->mapper & 0x0fU) << 4) |
+                                     ((unsigned int)matrix_case->battery << 1) |
+                                     ((unsigned int)matrix_case->trainer << 2));
+    load_case->header[7] = (uint8_t)(0x08U | (matrix_case->mapper & 0xf0U));
+    load_case->header[8] = (uint8_t)(((unsigned int)matrix_case->submapper << 4) |
+                                     ((matrix_case->mapper >> 8) & 0x0fU));
+    if (matrix_case->prg_mode == LF_MATRIX_SIZE_LINEAR) {
+      load_case->header[4] = (uint8_t)(matrix_case->prg_value & 0xffU);
+    } else {
+      load_case->header[4] = (uint8_t)matrix_case->prg_value;
+    }
+    if (matrix_case->chr_mode == LF_MATRIX_SIZE_LINEAR) {
+      load_case->header[5] = (uint8_t)(matrix_case->chr_value & 0xffU);
+    } else {
+      load_case->header[5] = (uint8_t)matrix_case->chr_value;
+    }
+    if (matrix_case->prg_mode == LF_MATRIX_SIZE_EXPONENT) {
+      load_case->header[9] |= UINT8_C(0x0f);
+    } else {
+      load_case->header[9] |=
+          (uint8_t)((matrix_case->prg_value >> 8) & 0x0fU);
+    }
+    if (matrix_case->chr_mode == LF_MATRIX_SIZE_EXPONENT) {
+      load_case->header[9] |= UINT8_C(0xf0);
+    } else {
+      load_case->header[9] |=
+          (uint8_t)(((matrix_case->chr_value >> 8) & 0x0fU) << 4);
+    }
+    load_case->header[10] =
+        (uint8_t)((matrix_case->prg_nvram_shift << 4) |
+                  matrix_case->prg_ram_shift);
+    load_case->header[11] =
+        (uint8_t)((matrix_case->chr_nvram_shift << 4) |
+                  matrix_case->chr_ram_shift);
+  } else {
+    return 0;
+  }
+  if (matrix_case->magic_corrupt_index != UINT8_MAX) {
+    if (matrix_case->magic_corrupt_index >= 4U ||
+        matrix_case->magic_corrupt_mask == 0U) {
+      return 0;
+    }
+    load_case->header[matrix_case->magic_corrupt_index] ^=
+        matrix_case->magic_corrupt_mask;
+  }
+
+  representable =
+      load_matrix_declared_extent(matrix_case, &declared_extent);
+  if (matrix_case->extent_mode == LF_MATRIX_EXTENT_EXACT) {
+    if (!representable) {
+      return 0;
+    }
+    actual_extent = declared_extent;
+  } else if (matrix_case->extent_mode == LF_MATRIX_EXTENT_EXPLICIT) {
+    actual_extent = matrix_case->extent_bytes;
+  } else if (matrix_case->extent_mode == LF_MATRIX_EXTENT_DELTA) {
+    int64_t adjusted = 0;
+    if (!representable) {
+      return 0;
+    }
+    adjusted = (int64_t)declared_extent + (int64_t)matrix_case->extent_delta;
+    if (adjusted < 0 || (uint64_t)adjusted > SIZE_MAX) {
+      return 0;
+    }
+    actual_extent = (size_t)adjusted;
+  } else {
+    return 0;
+  }
+  if (actual_extent > LOAD_MAX_ACCESSIBLE_BYTES ||
+      actual_extent > LF_LOAD_CORPUS_MAX_LIVE_BYTES) {
+    return 0;
+  }
+  load_case->actual_extent = actual_extent;
+  if (declared_size_representable != NULL) {
+    *declared_size_representable = representable;
+  }
+  return 1;
 }
 
 static int load_same_profile(const lf_profile *left,
@@ -769,7 +954,8 @@ static int load_unloaded_advance_rejected(lf_instance *instance,
 }
 
 static int load_run_unloaded_case(const lf_load_case *load_case,
-                                  load_content_span *span) {
+                                  load_content_span *span,
+                                  lf_status *actual_status) {
   load_allocation_tracker tracker = {0};
   load_allocation_tracker tracker_before;
   lf_instance *instance = NULL;
@@ -805,6 +991,9 @@ static int load_run_unloaded_case(const lf_load_case *load_case,
   tracker_before = tracker;
   calls_before = tracker.calls;
   status = lf_load(instance, request_pointer, result_pointer);
+  if (actual_status != NULL) {
+    *actual_status = status;
+  }
   if (status != load_case->expected_status ||
       !load_case_result_matches(load_case, result_pointer, 0U, 0U) ||
       !load_case_io_unchanged(load_case, span, &request, &result,
@@ -841,7 +1030,8 @@ cleanup:
 }
 
 static int load_run_accepted_case(const lf_load_case *load_case,
-                                  load_content_span *span) {
+                                  load_content_span *span,
+                                  lf_status *actual_status) {
   load_allocation_tracker tracker = {0};
   lf_instance *instance = NULL;
   guarded_request request;
@@ -866,6 +1056,9 @@ static int load_run_accepted_case(const lf_load_case *load_case,
     goto cleanup;
   }
   status = lf_load(instance, request_pointer, result_pointer);
+  if (actual_status != NULL) {
+    *actual_status = status;
+  }
   if (status != LF_OK ||
       !load_case_result_matches(load_case, result_pointer, 1U,
                                 load_case->actual_extent) ||
@@ -892,7 +1085,8 @@ cleanup:
 }
 
 static int load_run_loaded_refusal_case(const lf_load_case *load_case,
-                                        load_content_span *span) {
+                                        load_content_span *span,
+                                        lf_status *actual_status) {
   load_allocation_tracker subject_tracker = {0};
   load_allocation_tracker control_tracker = {0};
   load_allocation_tracker subject_before;
@@ -982,6 +1176,9 @@ static int load_run_loaded_refusal_case(const lf_load_case *load_case,
   subject_before = subject_tracker;
   calls_before = subject_tracker.calls;
   status = lf_load(subject, request_pointer, result_pointer);
+  if (actual_status != NULL) {
+    *actual_status = status;
+  }
   if (status != load_case->expected_status ||
       !load_case_result_matches(load_case, result_pointer, 1U,
                                 fixture_extent) ||
@@ -1033,29 +1230,167 @@ cleanup:
   return ok;
 }
 
-static int load_admission_ids_unique(void) {
+static int load_expected_status_is_known(lf_status status) {
+  return status == LF_OK || status == LF_INVALID_ARGUMENT ||
+         status == LF_UNSUPPORTED || status == LF_LIMIT_EXCEEDED ||
+         status == LF_BUFFER_TOO_SMALL || status == LF_RESOURCE_EXHAUSTED;
+}
+
+static int validate_case_inventory(void) {
+  const size_t admission_count = sizeof(lf_load_admission_cases) /
+                                 sizeof(lf_load_admission_cases[0]);
+  const size_t layout_count = sizeof(lf_load_layout_cases) /
+                              sizeof(lf_load_layout_cases[0]);
+  const size_t count = admission_count + layout_count;
   size_t left = 0U;
   size_t right = 0U;
-  const size_t count = sizeof(lf_load_admission_cases) /
-                       sizeof(lf_load_admission_cases[0]);
-  if (count != LF_LOAD_ADMISSION_CASE_COUNT) {
+  if (admission_count != LF_LOAD_ADMISSION_CASE_COUNT ||
+      layout_count != LF_LOAD_LAYOUT_CASE_COUNT ||
+      count != LF_LOAD_CLASSIFICATION_CASE_COUNT ||
+      count > LF_LOAD_CORPUS_MAX_DESCRIPTORS) {
+    (void)fprintf(stderr,
+                  "load_corpus: inventory_count=%zu expected=%u ceiling=%u\n",
+                  count, (unsigned int)LF_LOAD_CLASSIFICATION_CASE_COUNT,
+                  (unsigned int)LF_LOAD_CORPUS_MAX_DESCRIPTORS);
     return 0;
   }
   for (left = 0U; left < count; ++left) {
-    if (lf_load_admission_cases[left].id == NULL ||
-        lf_load_admission_cases[left].id[0] == '\0') {
+    const char *left_id = left < admission_count
+                              ? lf_load_admission_cases[left].id
+                              : lf_load_layout_cases[left - admission_count].id;
+    const lf_status left_status =
+        left < admission_count
+            ? lf_load_admission_cases[left].expected_status
+            : lf_load_layout_cases[left - admission_count].expected_status;
+    if (left_id == NULL || left_id[0] == '\0' ||
+        !load_expected_status_is_known(left_status)) {
+      (void)fprintf(stderr, "load_corpus: invalid_inventory_record index=%zu\n",
+                    left);
       return 0;
     }
     for (right = left + 1U; right < count; ++right) {
-      if (strcmp(lf_load_admission_cases[left].id,
-                 lf_load_admission_cases[right].id) == 0) {
-        (void)fprintf(stderr, "load_corpus: duplicate_case id=%s\n",
-                      lf_load_admission_cases[left].id);
+      const char *right_id =
+          right < admission_count
+              ? lf_load_admission_cases[right].id
+              : lf_load_layout_cases[right - admission_count].id;
+      if (right_id != NULL && strcmp(left_id, right_id) == 0) {
+        (void)fprintf(stderr, "load_corpus: duplicate_case id=%s\n", left_id);
         return 0;
       }
     }
   }
   return 1;
+}
+
+static int load_matrix_case_digest(const lf_load_case *load_case,
+                                   load_content_span *span,
+                                   char digest_hex[65]) {
+  uint8_t digest[32];
+  size_t index = 0U;
+  if (load_case == NULL || span == NULL || digest_hex == NULL ||
+      !load_content_span_prepare(span, load_case->header,
+                                 load_case->actual_extent) ||
+      !lf_nesturbator_save_fixture_sha256(span->bytes,
+                                          load_case->actual_extent, digest)) {
+    return 0;
+  }
+  for (index = 0U; index < sizeof(digest); ++index) {
+    const int written = snprintf(digest_hex + index * 2U,
+                                 65U - index * 2U, "%02x", digest[index]);
+    if (written != 2) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int run_classification_matrix(void) {
+  load_content_span span = {0};
+  size_t index = 0U;
+  size_t executed = 0U;
+  int ok = 0;
+  if (!validate_case_inventory() ||
+      !load_content_span_create(&span, LOAD_MAX_ACCESSIBLE_BYTES)) {
+    (void)fprintf(stderr, "load_corpus: layout_matrix_setup_failed\n");
+    return 0;
+  }
+  for (index = 0U; index < LF_LOAD_LAYOUT_CASE_COUNT; ++index) {
+    const lf_load_matrix_case *matrix_case = &lf_load_layout_cases[index];
+    lf_load_case load_case;
+    lf_status actual_status = LF_INVALID_ARGUMENT;
+    char content_digest[65];
+    const char *history = NULL;
+    clock_t started = clock();
+    clock_t finished = (clock_t)0;
+    double elapsed_seconds = 0.0;
+    int declared_size_representable = 0;
+    int case_ok = 0;
+    if (!load_matrix_case_build(matrix_case, &load_case,
+                                &declared_size_representable) ||
+        !load_content_span_prepare(&span, load_case.header,
+                                   load_case.actual_extent) ||
+        !load_matrix_case_digest(&load_case, &span, content_digest)) {
+      (void)fprintf(stderr, "load_corpus: layout_case_setup_failed case=%s\n",
+                    matrix_case->id);
+      goto cleanup;
+    }
+    (void)declared_size_representable;
+    if (load_case.expected_status == LF_OK) {
+      history = "classification-only-load-destroy";
+      case_ok = load_run_accepted_case(&load_case, &span, &actual_status);
+    } else {
+      history = "unloaded+loaded-refusal";
+      case_ok = load_run_unloaded_case(&load_case, &span, &actual_status);
+      if (case_ok != 0) {
+        case_ok = load_run_loaded_refusal_case(&load_case, &span,
+                                               &actual_status);
+      }
+    }
+    if (case_ok == 0 || actual_status != load_case.expected_status ||
+        !load_content_span_unchanged(&span, load_case.header,
+                                     load_case.actual_extent)) {
+      (void)fprintf(stderr,
+                    "load_corpus: layout_case_failed case=%s expected=%s actual=%s\n",
+                    load_case.id, load_status_name(load_case.expected_status),
+                    load_status_name(actual_status));
+      goto cleanup;
+    }
+    finished = clock();
+    if (started != (clock_t)-1 && finished != (clock_t)-1 &&
+        finished >= started && CLOCKS_PER_SEC > 0) {
+      elapsed_seconds = (double)(finished - started) /
+                        (double)CLOCKS_PER_SEC;
+    } else {
+      elapsed_seconds = -1.0;
+    }
+    (void)printf(
+        "load_corpus: case_id=%s expected_status=%s actual_status=%s "
+        "history=%s content_digest=%s observation_result=pass "
+        "elapsed_seconds=%.6f\n",
+        load_case.id, load_status_name(load_case.expected_status),
+        load_status_name(actual_status), history, content_digest,
+        elapsed_seconds);
+    ++executed;
+  }
+  if (executed != LF_LOAD_LAYOUT_CASE_COUNT) {
+    (void)fprintf(stderr, "load_corpus: layouts_executed=%zu expected=%u\n",
+                  executed, (unsigned int)LF_LOAD_LAYOUT_CASE_COUNT);
+    goto cleanup;
+  }
+  ok = 1;
+cleanup:
+  load_content_span_destroy(&span);
+  if (ok != 0) {
+    (void)printf(
+        "nesturbator_load_corpus: source=%s profile=%s "
+        "recipe=lf-load-matrix-1 mode=layouts executed=%zu/expected=%u "
+        "immediate-media=full continuation-frames=3 "
+        "unreachable=ram-shift>15,exponent-width>=64,size-add-after-board-bounds "
+        "assertion-complete=true result=pass\n",
+        LIBFUTURO_NESTURBATOR_SOURCE_REVISION, LOAD_PROFILE_ID, executed,
+        (unsigned int)LF_LOAD_LAYOUT_CASE_COUNT);
+  }
+  return ok;
 }
 
 static int load_format_case_manifest(const lf_load_case *load_case,
@@ -1098,10 +1433,12 @@ static int load_format_case_manifest(const lf_load_case *load_case,
   }
   written = snprintf(
       entry, LOAD_MANIFEST_ENTRY_BYTES,
-      "recipe=lf-load-matrix-1;id=%s;expected=%s;header=%s;extent=%zu;"
+      "recipe=lf-load-matrix-1;case_id=%s;expected_status=%s;"
+      "actual_status=not-run;header=%s;extent=%zu;"
       "configuration=%s;request=%u/%u;result=%u/%u;content_null=%u;"
       "instance_null=%u;history=%s;classification_only=%u;"
-      "generator=(17*i+3)%%256;content_sha256=%s\n",
+      "observation_result=not-run;elapsed_seconds=not-run;"
+      "generator=(17*i+3)%%256;content_digest=%s\n",
       load_case->id, load_status_name(load_case->expected_status), header_hex,
       load_case->actual_extent,
       load_case->configuration_id == NULL ? "default"
@@ -1116,23 +1453,115 @@ static int load_format_case_manifest(const lf_load_case *load_case,
   return written > 0 && (size_t)written < LOAD_MANIFEST_ENTRY_BYTES;
 }
 
-static int run_admission_manifest(void) {
+static int load_format_layout_manifest(const lf_load_matrix_case *matrix_case,
+                                      load_content_span *span,
+                                      char entry[LOAD_MANIFEST_ENTRY_BYTES]) {
+  lf_load_case load_case;
+  uint8_t digest[32];
+  char digest_hex[sizeof(digest) * 2U + 1U];
+  char header_hex[sizeof(load_case.header) * 2U + 1U];
+  char declared_extent_text[32];
+  size_t declared_extent = 0U;
+  size_t index = 0U;
+  int declared_size_representable = 0;
+  int written = 0;
+  const char *format_name = NULL;
+  const char *prg_mode_name = NULL;
+  const char *chr_mode_name = NULL;
+  const char *history = NULL;
+  if (matrix_case == NULL || span == NULL || entry == NULL ||
+      !load_matrix_case_build(matrix_case, &load_case,
+                              &declared_size_representable) ||
+      !load_content_span_prepare(span, load_case.header,
+                                 load_case.actual_extent) ||
+      !lf_nesturbator_save_fixture_sha256(span->bytes,
+                                          load_case.actual_extent, digest)) {
+    return 0;
+  }
+  if (declared_size_representable != 0) {
+    if (!load_matrix_declared_extent(matrix_case, &declared_extent)) {
+      return 0;
+    }
+    written = snprintf(declared_extent_text, sizeof(declared_extent_text),
+                       "%zu", declared_extent);
+  } else {
+    written = snprintf(declared_extent_text, sizeof(declared_extent_text),
+                       "size_t-overflow");
+  }
+  if (written <= 0 || (size_t)written >= sizeof(declared_extent_text)) {
+    return 0;
+  }
+  format_name = matrix_case->format == LF_MATRIX_FORMAT_NES2 ? "NES2" : "iNES";
+  prg_mode_name = matrix_case->prg_mode == LF_MATRIX_SIZE_EXPONENT
+                      ? "exponent-byte"
+                      : "linear-units";
+  chr_mode_name = matrix_case->chr_mode == LF_MATRIX_SIZE_EXPONENT
+                      ? "exponent-byte"
+                      : "linear-units";
+  history = load_case.expected_status == LF_OK
+                ? "classification-only-load-destroy"
+                : "unloaded+loaded-refusal";
+  for (index = 0U; index < sizeof(load_case.header); ++index) {
+    const int byte_written =
+        snprintf(header_hex + index * 2U, sizeof(header_hex) - index * 2U,
+                 "%02x", load_case.header[index]);
+    if (byte_written != 2) {
+      return 0;
+    }
+  }
+  for (index = 0U; index < sizeof(digest); ++index) {
+    const int byte_written =
+        snprintf(digest_hex + index * 2U, sizeof(digest_hex) - index * 2U,
+                 "%02x", digest[index]);
+    if (byte_written != 2) {
+      return 0;
+    }
+  }
+  written = snprintf(
+      entry, LOAD_MANIFEST_ENTRY_BYTES,
+      "recipe=lf-load-matrix-1;case_id=%s;expected_status=%s;"
+      "actual_status=not-run;format=%s;mapper=%u;submapper=%u;"
+      "prg_mode=%s;prg_value=%u;chr_mode=%s;chr_value=%u;"
+      "ram_shifts=%u,%u,%u,%u;battery=%u;trainer=%u;configuration=%s;"
+      "extent_mode=%u;declared_extent=%s;actual_extent=%zu;header=%s;"
+      "history=%s;classification_only=%u;observation_result=not-run;"
+      "elapsed_seconds=not-run;generator=(17*i+3)%%256;content_digest=%s\n",
+      matrix_case->id, load_status_name(load_case.expected_status),
+      format_name, (unsigned int)matrix_case->mapper,
+      (unsigned int)matrix_case->submapper, prg_mode_name,
+      (unsigned int)matrix_case->prg_value, chr_mode_name,
+      (unsigned int)matrix_case->chr_value,
+      (unsigned int)matrix_case->prg_ram_shift,
+      (unsigned int)matrix_case->prg_nvram_shift,
+      (unsigned int)matrix_case->chr_ram_shift,
+      (unsigned int)matrix_case->chr_nvram_shift,
+      (unsigned int)matrix_case->battery, (unsigned int)matrix_case->trainer,
+      matrix_case->configuration_id == NULL ? "default"
+                                            : matrix_case->configuration_id,
+      (unsigned int)matrix_case->extent_mode, declared_extent_text,
+      load_case.actual_extent, header_hex, history,
+      load_case.expected_status == LF_OK ? 1U : 0U, digest_hex);
+  return written > 0 && (size_t)written < LOAD_MANIFEST_ENTRY_BYTES;
+}
+
+static int run_manifest(void) {
   load_content_span span = {0};
-  uint8_t manifest[LF_LOAD_ADMISSION_CASE_COUNT *
+  uint8_t manifest[LF_LOAD_CLASSIFICATION_CASE_COUNT *
                    LOAD_MANIFEST_ENTRY_BYTES];
   uint8_t manifest_digest[32];
   char manifest_digest_hex[sizeof(manifest_digest) * 2U + 1U];
   size_t index = 0U;
   size_t manifest_size = 0U;
   int ok = 0;
-  if (!load_admission_ids_unique() ||
+  if (!validate_case_inventory() ||
       !load_content_span_create(&span, LOAD_MAX_ACCESSIBLE_BYTES)) {
     return 0;
   }
   (void)printf("nesturbator_load_corpus: source=%s recipe=lf-load-matrix-1 "
-               "mode=manifest count=%u\n",
+               "mode=manifest count=%u expected=%u\n",
                LIBFUTURO_NESTURBATOR_SOURCE_REVISION,
-               LF_LOAD_ADMISSION_CASE_COUNT);
+               (unsigned int)LF_LOAD_CLASSIFICATION_CASE_COUNT,
+               (unsigned int)LF_LOAD_CLASSIFICATION_CASE_COUNT);
   for (index = 0U; index < LF_LOAD_ADMISSION_CASE_COUNT; ++index) {
     char entry[LOAD_MANIFEST_ENTRY_BYTES];
     size_t measured_entry_size = 0U;
@@ -1149,6 +1578,26 @@ static int run_admission_manifest(void) {
     manifest_size += measured_entry_size;
     (void)fputs(entry, stdout);
   }
+  for (index = 0U; index < LF_LOAD_LAYOUT_CASE_COUNT; ++index) {
+    char entry[LOAD_MANIFEST_ENTRY_BYTES];
+    size_t measured_entry_size = 0U;
+    if (!load_format_layout_manifest(&lf_load_layout_cases[index], &span,
+                                     entry)) {
+      goto cleanup;
+    }
+    measured_entry_size = strlen(entry);
+    if (measured_entry_size == 0U ||
+        measured_entry_size > sizeof(manifest) - manifest_size) {
+      goto cleanup;
+    }
+    memcpy(manifest + manifest_size, entry, measured_entry_size);
+    manifest_size += measured_entry_size;
+    (void)fputs(entry, stdout);
+  }
+  if (manifest_size == 0U ||
+      LF_LOAD_CLASSIFICATION_CASE_COUNT > LF_LOAD_CORPUS_MAX_DESCRIPTORS) {
+    goto cleanup;
+  }
   if (!lf_nesturbator_save_fixture_sha256(manifest, manifest_size,
                                           manifest_digest)) {
     goto cleanup;
@@ -1162,7 +1611,11 @@ static int run_admission_manifest(void) {
       goto cleanup;
     }
   }
-  (void)printf("manifest_sha256=%s\n", manifest_digest_hex);
+  (void)printf("manifest_sha256=%s rows=%u\n", manifest_digest_hex,
+               (unsigned int)LF_LOAD_CLASSIFICATION_CASE_COUNT);
+  (void)puts("partition_exclusions=ram-shift>15-not-representable;"
+             "exponent-width>=64-not-representable-on-64-bit;"
+             "size-add-overflow-after-profile-board-bounds-unreachable");
   ok = 1;
 cleanup:
   load_content_span_destroy(&span);
@@ -1174,7 +1627,7 @@ static int run_admission(void) {
   size_t index = 0U;
   size_t executed = 0U;
   int ok = 0;
-  if (!load_admission_ids_unique() ||
+  if (!validate_case_inventory() ||
       !load_content_span_create(&span, LOAD_MAX_ACCESSIBLE_BYTES)) {
     (void)fprintf(stderr, "load_corpus: admission_setup_failed\n");
     return 0;
@@ -1189,11 +1642,11 @@ static int run_admission(void) {
       goto cleanup;
     }
     if (load_case->expected_status == LF_OK) {
-      case_ok = load_run_accepted_case(load_case, &span);
+      case_ok = load_run_accepted_case(load_case, &span, NULL);
     } else {
-      case_ok = load_run_unloaded_case(load_case, &span);
+      case_ok = load_run_unloaded_case(load_case, &span, NULL);
       if (case_ok != 0 && load_case->instance_null == 0U) {
-        case_ok = load_run_loaded_refusal_case(load_case, &span);
+        case_ok = load_run_loaded_refusal_case(load_case, &span, NULL);
       }
     }
     if (case_ok == 0 ||
@@ -1259,7 +1712,7 @@ int main(int argc, char **argv) {
   int ok = 0;
   if (argc != 2 || argv == NULL) {
     (void)fprintf(stderr,
-                  "usage: nesturbator_load_corpus --tracer|--admission|--manifest\n");
+                  "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--manifest\n");
     return 2;
   }
   if (strcmp(argv[1], "--tracer") == 0) {
@@ -1277,10 +1730,13 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "--admission") == 0) {
     return run_admission() == 0 ? 1 : 0;
   }
+  if (strcmp(argv[1], "--layouts") == 0) {
+    return run_classification_matrix() == 0 ? 1 : 0;
+  }
   if (strcmp(argv[1], "--manifest") == 0) {
-    return run_admission_manifest() == 0 ? 1 : 0;
+    return run_manifest() == 0 ? 1 : 0;
   }
   (void)fprintf(stderr,
-                "usage: nesturbator_load_corpus --tracer|--admission|--manifest\n");
+                "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--manifest\n");
   return 2;
 }
