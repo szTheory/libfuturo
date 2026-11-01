@@ -67,7 +67,8 @@ One project-owned four-byte test signature, `LFT1`, is accepted by `lf_load` onl
 |---|---|
 | `lf_instance` | Host owns the opaque handle returned by `lf_create`; `lf_destroy` frees it and clears the owning handle. Destroying an already-null owner is a successful no-op. Stale aliases are invalid caller use. |
 | Custom allocator context | Borrowed from the host until destruction. Allocation and deallocation callbacks must be paired, meet normal C alignment requirements, and not reenter the instance. |
-| Profile/media identity strings | Immutable library-owned strings valid while linked code remains live. |
+| Profile identity strings | Immutable library-owned strings valid while linked code remains live. |
+| `lf_media_info.identity` | Immutable library-owned string, valid until its instance is destroyed or the linked library code is unloaded, whichever happens first. Copy it to retain it longer. |
 | Video/audio destination | Host-owned memory; the core writes only within checked capacities and retains no pointer. |
 | Copied media bytes | Host-owned copy with no dependency on the instance after `lf_copy_media` returns. |
 | Imported media source | Borrowed readable host memory for the duration of `lf_import_media`; the bytes are copied into the instance. |

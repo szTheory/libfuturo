@@ -135,6 +135,8 @@ typedef struct lf_run_result {
 
 typedef struct lf_media_info {
   size_t struct_size;
+  /* Immutable library-owned string, valid until this instance is destroyed
+     or the linked library code is unloaded, whichever happens first. */
   const char *identity;
   size_t extent_bytes;
   uint64_t guest_generation;
