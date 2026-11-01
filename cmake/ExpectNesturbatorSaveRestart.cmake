@@ -85,6 +85,24 @@ if(NOT "${writer_result}" STREQUAL "0" OR writer_marker EQUAL -1)
 endif()
 
 execute_process(
+  COMMAND "${NESTURBATOR_SESSION_EXE}" --save-restorer "${save_path}"
+  RESULT_VARIABLE committed_restorer_result
+  OUTPUT_VARIABLE committed_restorer_stdout
+  ERROR_VARIABLE committed_restorer_stderr
+  TIMEOUT 20
+)
+set(committed_restorer_output
+  "${committed_restorer_stdout}\n${committed_restorer_stderr}")
+string(FIND "${committed_restorer_output}"
+  "nesturbator_save_restorer: imported-byte=3 continuation=4"
+  committed_restorer_marker)
+if(NOT "${committed_restorer_result}" STREQUAL "0" OR
+   committed_restorer_marker EQUAL -1)
+  fail_save_test(
+    "nesturbator_save_restart: fresh restorer could not recover the successful commit\n${committed_restorer_output}")
+endif()
+
+execute_process(
   COMMAND "${NESTURBATOR_SESSION_EXE}" --save-failed-writer "${save_path}"
   RESULT_VARIABLE failure_result
   OUTPUT_VARIABLE failure_stdout
@@ -120,6 +138,6 @@ file(REMOVE_RECURSE "${save_scratch_dir}")
 message(STATUS
   "nesturbator_save_restart: fixture-digest=sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 result=pass")
 message(STATUS
-  "nesturbator_save_restart: real-save-restart=writer,failed-update,fresh-restorer result=pass")
+  "nesturbator_save_restart: real-save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass")
 message(STATUS
   "nesturbator_save_restart: failed-write-recovery=old-commit-old-ack-fresh-restorer result=pass")
