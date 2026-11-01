@@ -4,10 +4,10 @@ current_phase: 2
 current_phase_name: Real-Core Session and Defined Failures
 status: planning
 stopped_at: Phase 01 complete, ready to plan Phase 2
-last_updated: "2026-11-01T00:33:16.024Z"
+last_updated: "2026-11-01T00:48:10.462Z"
 last_activity: 2026-10-31
-last_activity_desc: Phase 01 complete, transitioned to Phase 2
-state_head: 95db156ca4169b807f9ea0084b0fba8c2d69f3ad
+last_activity_desc: Phase 1 learnings and handoff rules recorded; Phase 2 MVP goal needs story-format update before planning
+state_head: 6450f66e7c2afcb9af7cac526439b34099f5cc07
 progress:
   total_phases: 4
   completed_phases: 1
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 Phase: 2 — Real-Core Session and Defined Failures
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-10-31 — Phase 01 complete, transitioned to Phase 2
+Last activity: 2026-10-31 — Phase 1 learnings and handoff rules recorded
 
 Progress: [███░░░░░░░] 25%
 
@@ -105,7 +105,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-11-01T00:34:16Z
+Last session: 2026-11-01T00:48:10Z
 Stopped at: Phase 01 complete, ready to plan Phase 2
 Resume file: None
-Next useful action: Maintainer: start Phase 2 planning when ready. Phase 1 is complete; its real-core probe was limited to create/destroy, and the Phase 1 publication/run approval does not authorize another CI dispatch or upstream operation.
+Next useful action: Maintainer: run `$gsd-mvp-phase 2` to set a valid user-story goal and begin Phase 2 planning. The current Phase 2 goal fails the MVP story-format check. Phase 2 has not started; Phase 1's hosted-run approval is spent, and no additional CI dispatch or upstream operation is authorized.

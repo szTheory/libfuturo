@@ -1,6 +1,14 @@
 # Maintainer workflow defaults
 
-Accepted 2026-10-31. These are standing project instructions for GSD discussion, planning, execution, verification and CI/CD/release work. They apply without the maintainer repeating boilerplate. Current user decisions, selected scope, existing stops and actual execution permissions still govern. Product requirements live in PROJECT.md/REQUIREMENTS.md/ROADMAP.md; this file owns how the engineering work is conducted.
+Accepted and updated 2026-10-31 from Phase 1 closeout feedback. These are standing project instructions for GSD discussion, planning, execution, verification and CI/CD/release work. They apply without the maintainer repeating boilerplate. Current user decisions, selected scope, existing stops and actual execution permissions still govern. Product requirements live in PROJECT.md/REQUIREMENTS.md/ROADMAP.md; this file owns how the engineering work is conducted.
+
+## Execution continuity and handoffs
+
+1. Continue authorized work through implementation, appropriate verification and review. Do not stop after a subtask or routine check. Stop at a real phase/milestone boundary or when an actual decision or authority gate needs the maintainer; do not start the next phase without authorization.
+2. At the end of each major GSD workflow, give a short, direct closeout: what completed, what checks passed or remain, any real limitation, and who acts next.
+3. Name one exact next OpenGSD command and say what it will do. Use the project state and inspect known workflow gates before recommending a route; a generic “ready to plan” or “run progress” is not enough when a specific phase command is known.
+4. Explicitly say whether it is safe to clear context. Say yes only when decisions, evidence, and current position are durable in `.planning` or another named artifact and committed or preserved. If not, keep working or state what remains unrecorded.
+5. Keep the handoff readable in a few lines. Avoid unexplained GSD jargon, boilerplate, and raw workflow metadata. Link artifacts for details instead of repeating them.
 
 ## Discussion and consequential decisions
 

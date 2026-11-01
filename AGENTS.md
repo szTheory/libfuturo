@@ -12,7 +12,11 @@ Explicit current user decisions govern. After initialization, `.planning/PROJECT
 - Read available context before asking. Ask when an answer changes scope, authority, risk, cost, irreversible action or an actual workflow boundary. Recommend a concrete option and explain its tradeoff. Follow the invoked GSD workflow's required questions; avoid additional acknowledgment gates.
 - Before GSD discussion, planning, execution or verification, and before authoring, monitoring or reviewing CI/CD and release work, read [.planning/WORKFLOW.md](.planning/WORKFLOW.md). It defines the maintainer's standing defaults for bounded research fan-out, recommendation feedback, agent-owned verification and evidence-led CI efficiency. Apply these without asking the maintainer to paste boilerplate again.
 - Continue authorized work through implementation, appropriate tests and review. Preserve unresolved stops; a prior approval does not create authority for another milestone, hardware run, public release or renewed budget.
-- Finish with the actual outcome, concrete remaining blocker and who acts next. Keep detailed logs and internal workflow metadata in linked project artifacts. Give progress updates when new information arrives.
+- Finish with the actual outcome, checks, remaining limitation, and who acts next. At the end of a major GSD workflow, give one exact next OpenGSD command and briefly say what it will do; do not end with only “ready for Phase N.”
+- Say plainly whether it is safe to clear context. Confirm that decisions, evidence, and current position are saved in `.planning` and committed or otherwise preserved; if anything is not durable, keep working or name it clearly.
+- Keep closeouts short and scannable: outcome, verification, remaining limits, next command, and clear-to-clear status. Avoid process jargon, boilerplate, and log dumps; put detail in linked artifacts.
+- Continue through the authorized work inside a phase. Stop at a real phase or milestone boundary, or when a consequential decision or authority gate needs the maintainer. Do not cross into the next phase without authorization; name the exact command for the next actor.
+- Give progress updates when new information arrives.
 - For authorized lightweight delegation in Codex, prefer GPT-6 Luna (`gpt-6-luna`) at extra-high (`xhigh`) reasoning effort. Use stronger synthesis/review when the tradeoff warrants it. Follow installed GSD model-resolution rules; do not invent config keys or treat a model preference as permission to spawn.
 
 ## Product and architecture
