@@ -40,7 +40,7 @@ patterns-established:
   - "Real-core expected A/V values are fixed literals independent of adapter conversion code."
   - "Core-specific allocation, conversion, load, input, and frame calls stay inside the private backend."
 
-requirements-completed: [REAL-01, CORE-03, CORE-08]
+requirements-completed: [REAL-01]
 
 # Coverage metadata
 coverage:
