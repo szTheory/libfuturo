@@ -1,6 +1,6 @@
 # Roadmap: libfuturo
 
-**Status:** APPROVED — Phase 1 complete; Phase 2 ready to plan
+**Status:** APPROVED — Phase 1 complete; Phase 2 planned, ready to execute
 
 **Milestone:** Initial experimental native headless integration
 
@@ -12,7 +12,7 @@
 
 A host integrator first runs a prescribed synthetic session through the public C SDK, then runs a real nesturbator session through the same boundary, preserves game-written progress across fresh processes, and reproduces the complete journey from a relocated installation. Each slice develops its normative rules, implementation, examples and automated checks together. The final slice closes the complete public adoption and acceptance route; specification and testing begin in Phase 1.
 
-The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase vertical-slice roadmap. Phase 1 is complete: the synthetic consumer and bounded exact-pin create/destroy probe were verified, and the single approved public macOS arm64 run passed. Phase 2 is ready to plan. No full real-core session, save round trip, installed consumer, or broader target qualification is claimed.
+The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase vertical-slice roadmap. Phase 1 is complete: the synthetic consumer and bounded exact-pin create/destroy probe were verified, and the single approved public macOS arm64 run passed. Phase 2 is planned in three sequential waves and passed independent plan review. No full real-core session, load-failure behavior, save round trip, installed consumer, or broader target qualification is claimed; the one hosted run allowance remains spent.
 
 ## Phases
 
@@ -69,7 +69,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 
 ### Phase 2: Real-Core Session and Defined Failures
 
-**Goal:** An integrator can run a publicly reproducible real NES core through the same headless host boundary and determine what remains usable after refused or incomplete operations.
+**Goal:** As a host integrator, I want to run a real NES core through libfuturo, so that I can observe defined failure behavior.
 **Mode:** mvp
 **Depends on:** Phase 1
 **Requirements:** CORE-03, CORE-08, CONF-02, REAL-01
@@ -81,7 +81,16 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 4. The host distinguishes invalid, unsupported, over-limit and resource-exhaustion results, observes their specified state effects, and cannot count partial guest progress or an incomplete frame as full success.
 5. Deterministic synthetic scenarios exercise short/boundary buffers, bounded-output pressure and controlled resource failures through the public boundary; the canonical route includes the real adapter and detects a deliberately wrong consequential result for the behavior it asserts.
 
-**Plans:** Not planned
+**Plans:** 0/3 complete; three sequential waves
+
+**Wave 1**
+- [ ] 02-01-PLAN.md
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 02-02-PLAN.md
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 02-03-PLAN.md
 **UI hint:** no
 
 ### Phase 3: Game Progress Across Process Restart
@@ -125,7 +134,7 @@ Execution order, after the relevant phase planning: Phase 1 → Phase 2 → Phas
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Executable Synthetic Session | 5/5 | Complete    | 2026-10-31 |
-| 2. Real-Core Session and Defined Failures | 0/TBD | Not started | - |
+| 2. Real-Core Session and Defined Failures | 0/3 | Planned | - |
 | 3. Game Progress Across Process Restart | 0/TBD | Not started | - |
 | 4. Reproducible Installed Consumer | 0/TBD | Not started | - |
 
