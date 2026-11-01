@@ -14,7 +14,7 @@ file(WRITE "${_required_tests}" "")
 file(WRITE "${_required_targets}" "libfuturo\n")
 
 function(add_required_consumer_test test_name target_name)
-  add_test(NAME "${test_name}" COMMAND "$<TARGET_FILE:${target_name}>")
+  add_test(NAME "${test_name}" COMMAND "$<TARGET_FILE:${target_name}>" ${ARGN})
   set_tests_properties("${test_name}" PROPERTIES TIMEOUT 30)
   file(APPEND "${_required_tests}" "${test_name}\n")
   file(APPEND "${_required_targets}" "${target_name}\n")
@@ -98,6 +98,8 @@ set_tests_properties(nesturbator_session PROPERTIES
   TIMEOUT 30
 )
 
+add_required_consumer_test(nesturbator_load_failures nesturbator_session --load-failures)
+set_tests_properties(nesturbator_load_failures PROPERTIES TIMEOUT 60)
 file(STRINGS "${_required_tests}" _registered_required_tests)
 foreach(test_name IN LISTS _registered_required_tests)
   get_property(_test_timeout_is_set TEST "${test_name}" PROPERTY TIMEOUT SET)
