@@ -17,6 +17,30 @@ if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
   echo "relocation consumer: configure the canonical build first with ./scripts/check.sh" >&2
   exit 2
 fi
+SOURCE_COMMIT=$(git -C "$ROOT_DIR" rev-parse HEAD)
+SOURCE_STATUS=$(git -C "$ROOT_DIR" status --porcelain=v1 --untracked-files=all)
+if [ -n "$SOURCE_STATUS" ]; then
+  SOURCE_WORKTREE=dirty
+else
+  SOURCE_WORKTREE=clean
+fi
+EXPECTED_CORE_ORIGIN=$(sed -nE 's/^set\(_nesturbator_repository "([^"]+)"\)$/\1/p' \
+  "$ROOT_DIR/cmake/NesturbatorProbe.cmake")
+EXPECTED_CORE_COMMIT=$(sed -nE 's/^set\(_nesturbator_commit "([^"]+)"\)$/\1/p' \
+  "$ROOT_DIR/cmake/NesturbatorProbe.cmake")
+CORE_SOURCE=$(sed -n 's/^nesturbator_SOURCE_DIR:STATIC=//p' "$BUILD_DIR/CMakeCache.txt")
+if [ -z "$SOURCE_COMMIT" ] || [ -z "$EXPECTED_CORE_ORIGIN" ] ||
+   [ -z "$EXPECTED_CORE_COMMIT" ] || [ -z "$CORE_SOURCE" ]; then
+  echo 'relocation consumer: could not establish source or dependency identity' >&2
+  exit 1
+fi
+CORE_ORIGIN=$(git -C "$CORE_SOURCE" remote get-url origin)
+CORE_COMMIT=$(git -C "$CORE_SOURCE" rev-parse HEAD)
+if [ "$CORE_ORIGIN" != "$EXPECTED_CORE_ORIGIN" ] ||
+   [ "$CORE_COMMIT" != "$EXPECTED_CORE_COMMIT" ]; then
+  echo 'relocation consumer: acquired dependency identity differs from the declared pin' >&2
+  exit 1
+fi
 umask 077
 SCRATCH=$(mktemp -d /private/tmp/libfuturo-relocate.XXXXXX)
 NONCE=$(basename "$SCRATCH")
@@ -93,6 +117,10 @@ else
 fi
 printf 'run_id=%s\n' "$NONCE" >> "$REPORT_TMP"
 printf 'isolation=candidate-directory-permissions\n' >> "$REPORT_TMP"
+printf 'source_commit=%s\n' "$SOURCE_COMMIT" >> "$REPORT_TMP"
+printf 'source_worktree=%s\n' "$SOURCE_WORKTREE" >> "$REPORT_TMP"
+printf 'dependency_origin=%s\n' "$CORE_ORIGIN" >> "$REPORT_TMP"
+printf 'dependency_commit=%s\n' "$CORE_COMMIT" >> "$REPORT_TMP"
 
 # Calibrate normal cleanup against the real checkout, build, and staging paths.
 /bin/mkdir -p "$CONTROL_STAGE"
@@ -197,6 +225,11 @@ fi
 CMAKE_BIN=$(command -v cmake)
 CLANG_PATH=$(xcrun --find clang)
 SDK_PATH=$(xcrun --show-sdk-path)
+SDK_VERSION=$(xcrun --show-sdk-version)
+MACOS_VERSION=$(sw_vers -productVersion)
+CLANG_VERSION=$("$CLANG_PATH" --version | head -n 1)
+CMAKE_VERSION=$("$CMAKE_BIN" --version | head -n 1)
+CTEST_VERSION=$(ctest --version | head -n 1)
 DEVELOPER_DIR=$(xcode-select -p)
 TOOL_PATH="$(dirname "$CMAKE_BIN"):$(dirname "$CLANG_PATH"):/usr/bin:/bin:/usr/sbin:/sbin:/Library/Apple/usr/bin"
 /bin/mkdir -p "$SCRATCH/home" "$CONSUMER_SOURCE" "$STAGE_PREFIX"
@@ -405,6 +438,42 @@ if [ "$MODE" = "--save-restart" ]; then
   printf 'prior-save-recovery=old-commit-old-ack-fresh-restorer result=pass\n' >> "$REPORT_TMP"
   printf 'save-scratch-cleanup=passed\n' >> "$REPORT_TMP"
 fi
+
+CONSUMER_EXECUTABLE="$CONSUMER_BUILD/nesturbator_installed_consumer"
+if [ ! -x "$CONSUMER_EXECUTABLE" ]; then
+  echo 'relocation consumer: downstream executable is missing after the run' >&2
+  exit 1
+fi
+CONSUMER_HASH=$(/usr/bin/shasum -a 256 "$CONSUMER_EXECUTABLE" | awk '{print $1}')
+printf 'target_profile=Darwin/arm64\n' >> "$REPORT_TMP"
+printf 'os_version=macOS-%s\n' "$MACOS_VERSION" >> "$REPORT_TMP"
+printf 'compiler=%s\n' "$CLANG_VERSION" >> "$REPORT_TMP"
+printf 'cmake=%s\n' "$CMAKE_VERSION" >> "$REPORT_TMP"
+printf 'ctest=%s\n' "$CTEST_VERSION" >> "$REPORT_TMP"
+printf 'sdk=macOS-%s\n' "$SDK_VERSION" >> "$REPORT_TMP"
+printf 'build_type=Debug\n' >> "$REPORT_TMP"
+printf 'c_standard=C17\n' >> "$REPORT_TMP"
+printf 'sanitizers=address,undefined\n' >> "$REPORT_TMP"
+printf 'identity_digest_claim=exact-byte-identifiers-only; authenticity=no; reproducibility=no\n' \
+  >> "$REPORT_TMP"
+printf 'consumer_executable_sha256=sha256:%s\n' "$CONSUMER_HASH" >> "$REPORT_TMP"
+
+INSTALLED_FILES="$SCRATCH/installed-files.txt"
+find "$MOVED_PREFIX" -type f -print | LC_ALL=C sort > "$INSTALLED_FILES"
+INSTALLED_FILE_COUNT=0
+while IFS= read -r installed_file; do
+  [ -n "$installed_file" ] || continue
+  installed_relative=${installed_file#"$MOVED_PREFIX"/}
+  installed_hash=$(/usr/bin/shasum -a 256 "$installed_file" | awk '{print $1}')
+  printf 'installed_file_sha256=%s sha256:%s\n' \
+    "$installed_relative" "$installed_hash" >> "$REPORT_TMP"
+  INSTALLED_FILE_COUNT=$((INSTALLED_FILE_COUNT + 1))
+done < "$INSTALLED_FILES"
+if [ "$INSTALLED_FILE_COUNT" -eq 0 ]; then
+  echo 'relocation consumer: no installed public files were available to identify' >&2
+  exit 1
+fi
+printf 'installed_file_count=%s\n' "$INSTALLED_FILE_COUNT" >> "$REPORT_TMP"
 /bin/mkdir -p "$REPORT_ROOT"
 /bin/cp "$REPORT_TMP" "$REPORT_PATH"
 REPORT_REL=$(printf '%s' "$REPORT_PATH" | sed "s|^$ROOT_DIR/||")

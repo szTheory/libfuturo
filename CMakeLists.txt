@@ -213,6 +213,14 @@ add_test(
 file(APPEND "${_required_tests}" "required_result_controls\n")
 set_tests_properties(required_result_controls PROPERTIES TIMEOUT 15)
 
+add_test(
+  NAME contract_traceability
+  COMMAND "${CMAKE_COMMAND}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckContract.cmake"
+)
+file(APPEND "${_required_tests}" "contract_traceability\n")
+set_tests_properties(contract_traceability PROPERTIES TIMEOUT 15)
+
 file(STRINGS "${_required_tests}" _registered_required_tests)
 foreach(test_name IN LISTS _registered_required_tests)
   get_property(_test_timeout_is_set TEST "${test_name}" PROPERTY TIMEOUT SET)
