@@ -22,10 +22,14 @@
 #define LOAD_VIDEO_HEIGHT 240U
 #define LOAD_VIDEO_STRIDE 772U
 #define LOAD_VIDEO_CAPACITY ((size_t)LOAD_VIDEO_STRIDE * LOAD_VIDEO_HEIGHT)
-#define LOAD_VIDEO_EXTENT +  ((size_t)(LOAD_VIDEO_HEIGHT - 1U) * LOAD_VIDEO_STRIDE + +   (size_t)LOAD_VIDEO_WIDTH * 3U)
+#define LOAD_VIDEO_EXTENT ((size_t)(LOAD_VIDEO_HEIGHT - 1U) * LOAD_VIDEO_STRIDE + (size_t)LOAD_VIDEO_WIDTH * 3U)
 #define LOAD_AUDIO_CAPACITY 799U
-#define LOAD_AUDIO_STORAGE_BYTES +  ((size_t)LOAD_AUDIO_CAPACITY * sizeof(int16_t))
+#define LOAD_AUDIO_STORAGE_BYTES ((size_t)LOAD_AUDIO_CAPACITY * sizeof(int16_t))
 #define LOAD_PROFILE_ID "nesturbator-ntsc-v1"
+#define LOAD_MAX_REQUEST_BYTES ((size_t)67108864U)
+#define LOAD_MAX_ACCESSIBLE_BYTES ((size_t)67108865U)
+#define LOAD_CONFIG_STORAGE_BYTES (LOAD_GUARD_BYTES + LF_SAVE_ORACLE_CONFIGURATION_IDENTITY_CAPACITY + LOAD_GUARD_BYTES)
+#define LOAD_MANIFEST_ENTRY_BYTES 512U
 
 typedef struct guarded_request {
   uint8_t before[LOAD_GUARD_BYTES];
@@ -607,6 +611,623 @@ cleanup:
   return ok;
 }
 
+static size_t load_struct_size_value(size_t exact,
+                                     lf_load_size_variant variant) {
+  switch (variant) {
+    case LF_LOAD_SIZE_EXACT:
+      return exact;
+    case LF_LOAD_SIZE_ZERO:
+      return 0U;
+    case LF_LOAD_SIZE_SHORT:
+      return exact - 1U;
+    case LF_LOAD_SIZE_LONG:
+      return exact + 1U;
+  }
+  return SIZE_MAX;
+}
+
+static int load_case_is_preflight(const lf_load_case *load_case) {
+  return load_case != NULL &&
+         (load_case->request_variant != LF_LOAD_REQUEST_VALID ||
+          load_case->result_variant != LF_LOAD_RESULT_VALID ||
+          load_case->content_pointer_null != 0U ||
+          load_case->actual_extent == 0U ||
+          load_case->actual_extent > LOAD_MAX_REQUEST_BYTES ||
+          (load_case->configuration_id != NULL &&
+           strcmp(load_case->configuration_id,
+                  LF_SAVE_ORACLE_CONFIGURATION_IDENTITY) != 0));
+}
+
+static int load_build_case_records(
+    const lf_load_case *load_case, load_content_span *span,
+    guarded_request *request, guarded_result *result,
+    uint8_t configuration[LOAD_CONFIG_STORAGE_BYTES],
+    guarded_request *request_before, guarded_result *result_before,
+    uint8_t configuration_before[LOAD_CONFIG_STORAGE_BYTES],
+    const lf_load_request **request_pointer,
+    lf_load_result **result_pointer) {
+  const size_t config_capacity = (size_t)LF_SAVE_ORACLE_CONFIGURATION_IDENTITY_CAPACITY;
+  size_t config_bytes = 0U;
+  if (load_case == NULL || span == NULL || request == NULL || result == NULL ||
+      configuration == NULL || request_before == NULL || result_before == NULL ||
+      configuration_before == NULL || request_pointer == NULL ||
+      result_pointer == NULL) {
+    return 0;
+  }
+  memset(configuration, 0xa5, LOAD_CONFIG_STORAGE_BYTES);
+  if (load_case->configuration_id != NULL) {
+    config_bytes = strlen(load_case->configuration_id) + 1U;
+    if (config_bytes > config_capacity) {
+      return 0;
+    }
+    memcpy(configuration + LOAD_GUARD_BYTES, load_case->configuration_id,
+           config_bytes);
+  }
+  memset(request, 0xa5, sizeof(*request));
+  request->value.struct_size =
+      load_struct_size_value(sizeof(request->value),
+                             load_case->request_size_variant);
+  request->value.content_data =
+      load_case->content_pointer_null != 0U ? NULL : span->bytes;
+  request->value.content_size_bytes = load_case->actual_extent;
+  request->value.configuration_id =
+      load_case->configuration_id == NULL
+          ? NULL
+          : (const char *)(const void *)(configuration + LOAD_GUARD_BYTES);
+  *request_pointer =
+      load_case->request_variant == LF_LOAD_REQUEST_NULL ? NULL : &request->value;
+
+  memset(result, 0xa5, sizeof(*result));
+  result->value.struct_size =
+      load_struct_size_value(sizeof(result->value),
+                             load_case->result_size_variant);
+  result->value.loaded = UINT32_MAX;
+  result->value.content_size_bytes = SIZE_MAX;
+  result->value.effective_configuration_id = "sentinel";
+  *result_pointer =
+      load_case->result_variant == LF_LOAD_RESULT_NULL ? NULL : &result->value;
+  memcpy(request_before, request, sizeof(*request));
+  memcpy(result_before, result, sizeof(*result));
+  memcpy(configuration_before, configuration, LOAD_CONFIG_STORAGE_BYTES);
+  return 1;
+}
+
+static int load_case_io_unchanged(
+    const lf_load_case *load_case, const load_content_span *span,
+    const guarded_request *request, const guarded_result *result,
+    const uint8_t configuration[LOAD_CONFIG_STORAGE_BYTES],
+    const guarded_request *request_before,
+    const guarded_result *result_before,
+    const uint8_t configuration_before[LOAD_CONFIG_STORAGE_BYTES]) {
+  if (load_case == NULL || span == NULL || request == NULL || result == NULL ||
+      configuration == NULL || request_before == NULL || result_before == NULL ||
+      configuration_before == NULL ||
+      memcmp(request, request_before, sizeof(*request)) != 0 ||
+      memcmp(configuration, configuration_before, LOAD_CONFIG_STORAGE_BYTES) !=
+          0 ||
+      !load_content_span_unchanged(span, load_case->header,
+                                   load_case->actual_extent) ||
+      !load_has_byte_guard((const uint8_t *)(const void *)request,
+                           sizeof(request->value), UINT8_C(0xa5))) {
+    return 0;
+  }
+  if (load_case->result_variant == LF_LOAD_RESULT_NULL ||
+      load_case->result_variant == LF_LOAD_RESULT_BAD_SIZE) {
+    return memcmp(result, result_before, sizeof(*result)) == 0;
+  }
+  return load_has_byte_guard((const uint8_t *)(const void *)result,
+                             sizeof(result->value), UINT8_C(0xa5));
+}
+
+static int load_case_result_matches(const lf_load_case *load_case,
+                                    const lf_load_result *result,
+                                    uint32_t loaded,
+                                    size_t content_extent) {
+  if (load_case == NULL || load_case->result_variant != LF_LOAD_RESULT_VALID) {
+    return 1;
+  }
+  return loaded == 0U ? load_result_is_unloaded(result)
+                      : load_result_is_active(result, content_extent);
+}
+
+static int load_unloaded_advance_rejected(lf_instance *instance,
+                                          const char *case_id) {
+  _Alignas(max_align_t)
+      uint8_t video[LOAD_GUARD_BYTES + LOAD_VIDEO_EXTENT + LOAD_GUARD_BYTES];
+  _Alignas(max_align_t)
+      uint8_t audio[LOAD_GUARD_BYTES + LOAD_AUDIO_STORAGE_BYTES +
+                    LOAD_GUARD_BYTES];
+  uint8_t video_before[sizeof(video)];
+  uint8_t audio_before[sizeof(audio)];
+  lf_run_request request = {
+      .struct_size = sizeof(request), .work_units = 1U,
+      .video_data = video + LOAD_GUARD_BYTES,
+      .video_capacity_bytes = LOAD_VIDEO_EXTENT,
+      .video_stride_bytes = LOAD_VIDEO_STRIDE,
+      .audio_data = (int16_t *)(void *)(audio + LOAD_GUARD_BYTES),
+      .audio_capacity_samples = LOAD_AUDIO_CAPACITY,
+  };
+  lf_run_result result = {.struct_size = sizeof(result)};
+  lf_status status = LF_INVALID_ARGUMENT;
+  if (instance == NULL) {
+    return 0;
+  }
+  memset(video, 0x5a, sizeof(video));
+  memset(audio, 0x5a, sizeof(audio));
+  memcpy(video_before, video, sizeof(video));
+  memcpy(audio_before, audio, sizeof(audio));
+  status = lf_advance(instance, &request, &result);
+  if (status != LF_INVALID_ARGUMENT ||
+      memcmp(video, video_before, sizeof(video)) != 0 ||
+      memcmp(audio, audio_before, sizeof(audio)) != 0) {
+    (void)fprintf(stderr,
+                  "load_corpus: unloaded_advance_changed_output case=%s\n",
+                  case_id);
+    return 0;
+  }
+  return 1;
+}
+
+static int load_run_unloaded_case(const lf_load_case *load_case,
+                                  load_content_span *span) {
+  load_allocation_tracker tracker = {0};
+  load_allocation_tracker tracker_before;
+  lf_instance *instance = NULL;
+  guarded_request request;
+  guarded_request request_before;
+  guarded_result result;
+  guarded_result result_before;
+  uint8_t configuration[LOAD_CONFIG_STORAGE_BYTES];
+  uint8_t configuration_before[LOAD_CONFIG_STORAGE_BYTES];
+  const lf_load_request *request_pointer = NULL;
+  lf_load_result *result_pointer = NULL;
+  size_t calls_before = 0U;
+  lf_status status = LF_INVALID_ARGUMENT;
+  int ok = 0;
+
+  if (load_case == NULL || span == NULL ||
+      !load_content_span_unchanged(span, load_case->header,
+                                   load_case->actual_extent)) {
+    return 0;
+  }
+  if (load_case->instance_null == 0U &&
+      !load_tracker_create(&tracker, &instance)) {
+    (void)fprintf(stderr, "load_corpus: unloaded_instance_failed case=%s\n",
+                  load_case->id);
+    goto cleanup;
+  }
+  if (!load_build_case_records(load_case, span, &request, &result,
+                              configuration, &request_before, &result_before,
+                              configuration_before, &request_pointer,
+                              &result_pointer)) {
+    goto cleanup;
+  }
+  tracker_before = tracker;
+  calls_before = tracker.calls;
+  status = lf_load(instance, request_pointer, result_pointer);
+  if (status != load_case->expected_status ||
+      !load_case_result_matches(load_case, result_pointer, 0U, 0U) ||
+      !load_case_io_unchanged(load_case, span, &request, &result,
+                              configuration, &request_before, &result_before,
+                              configuration_before) ||
+      (instance != NULL &&
+       (!load_tracker_same_live_set(&tracker_before, &tracker) ||
+        tracker.invalid_frees != tracker_before.invalid_frees ||
+        tracker.bound_exceeded != tracker_before.bound_exceeded ||
+        (load_case_is_preflight(load_case) && tracker.calls != calls_before)))) {
+    (void)fprintf(stderr,
+                  "load_corpus: unloaded_case_mismatch case=%s expected=%s actual=%s\n",
+                  load_case->id, load_status_name(load_case->expected_status),
+                  load_status_name(status));
+    goto cleanup;
+  }
+  if (instance != NULL &&
+      !load_unloaded_advance_rejected(instance, load_case->id)) {
+    goto cleanup;
+  }
+  ok = 1;
+
+cleanup:
+  if (instance != NULL && lf_destroy(&instance) != LF_OK) {
+    ok = 0;
+  }
+  if (load_case != NULL && load_case->instance_null == 0U &&
+      !load_tracker_balanced(&tracker)) {
+    (void)fprintf(stderr, "load_corpus: unloaded_case_cleanup case=%s\n",
+                  load_case->id);
+    ok = 0;
+  }
+  return ok;
+}
+
+static int load_run_accepted_case(const lf_load_case *load_case,
+                                  load_content_span *span) {
+  load_allocation_tracker tracker = {0};
+  lf_instance *instance = NULL;
+  guarded_request request;
+  guarded_request request_before;
+  guarded_result result;
+  guarded_result result_before;
+  uint8_t configuration[LOAD_CONFIG_STORAGE_BYTES];
+  uint8_t configuration_before[LOAD_CONFIG_STORAGE_BYTES];
+  const lf_load_request *request_pointer = NULL;
+  lf_load_result *result_pointer = NULL;
+  lf_status status = LF_INVALID_ARGUMENT;
+  int ok = 0;
+
+  if (load_case == NULL || span == NULL ||
+      load_case->expected_status != LF_OK || load_case->executable != 0U ||
+      !load_tracker_create(&tracker, &instance) ||
+      !load_build_case_records(load_case, span, &request, &result,
+                               configuration, &request_before, &result_before,
+                               configuration_before, &request_pointer,
+                               &result_pointer)) {
+    (void)fprintf(stderr, "load_corpus: accepted_case_setup_failed\n");
+    goto cleanup;
+  }
+  status = lf_load(instance, request_pointer, result_pointer);
+  if (status != LF_OK ||
+      !load_case_result_matches(load_case, result_pointer, 1U,
+                                load_case->actual_extent) ||
+      !load_case_io_unchanged(load_case, span, &request, &result,
+                              configuration, &request_before, &result_before,
+                              configuration_before)) {
+    (void)fprintf(stderr,
+                  "load_corpus: accepted_case_mismatch case=%s expected=LF_OK actual=%s\n",
+                  load_case->id, load_status_name(status));
+    goto cleanup;
+  }
+  ok = 1;
+
+cleanup:
+  if (instance != NULL && lf_destroy(&instance) != LF_OK) {
+    ok = 0;
+  }
+  if (!load_tracker_balanced(&tracker)) {
+    (void)fprintf(stderr, "load_corpus: accepted_case_cleanup case=%s\n",
+                  load_case == NULL ? "<null>" : load_case->id);
+    ok = 0;
+  }
+  return ok;
+}
+
+static int load_run_loaded_refusal_case(const lf_load_case *load_case,
+                                        load_content_span *span) {
+  load_allocation_tracker subject_tracker = {0};
+  load_allocation_tracker control_tracker = {0};
+  load_allocation_tracker subject_before;
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  uint8_t fixture[LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES];
+  uint8_t fixture_digest[32];
+  size_t fixture_extent = 0U;
+  guarded_request request;
+  guarded_request request_before;
+  guarded_result result;
+  guarded_result result_before;
+  uint8_t configuration[LOAD_CONFIG_STORAGE_BYTES];
+  uint8_t configuration_before[LOAD_CONFIG_STORAGE_BYTES];
+  const lf_load_request *request_pointer = NULL;
+  lf_load_result *result_pointer = NULL;
+  lf_load_result initial_subject = {.struct_size = sizeof(initial_subject)};
+  lf_load_result initial_control = {.struct_size = sizeof(initial_control)};
+  lf_profile profile_before;
+  lf_profile profile_after;
+  media_observation media_before;
+  media_observation subject_media;
+  media_observation control_media;
+  lf_status status = LF_INVALID_ARGUMENT;
+  size_t index = 0U;
+  size_t calls_before = 0U;
+  int ok = 0;
+
+  if (load_case == NULL || span == NULL || load_case->expected_status == LF_OK ||
+      load_case->instance_null != 0U ||
+      !load_content_span_unchanged(span, load_case->header,
+                                   load_case->actual_extent)) {
+    return 0;
+  }
+  fixture_extent =
+      lf_build_nesturbator_save_fixture(fixture, sizeof(fixture));
+  if (fixture_extent != sizeof(fixture) ||
+      !lf_nesturbator_save_fixture_sha256(fixture, fixture_extent,
+                                          fixture_digest) ||
+      !lf_save_oracle_sha256_matches(fixture_digest, sizeof(fixture_digest)) ||
+      !load_tracker_create(&subject_tracker, &subject) ||
+      !load_tracker_create(&control_tracker, &control) ||
+      !load_instance_fixture(subject, fixture, fixture_extent,
+                             &initial_subject) ||
+      !load_instance_fixture(control, fixture, fixture_extent,
+                             &initial_control)) {
+    (void)fprintf(stderr, "load_corpus: loaded_setup_failed case=%s\n",
+                  load_case->id);
+    goto cleanup;
+  }
+  for (index = 0U; index < 3U; ++index) {
+    const uint32_t buttons = index == 1U ? UINT32_C(0x0001) : 0U;
+    if (!load_advance_pair_frame(subject, control, buttons, 1, buttons, 0U,
+                                 load_case->id)) {
+      goto cleanup;
+    }
+  }
+  if (!load_copy_media(subject, &media_before) ||
+      !load_copy_media(control, &control_media) ||
+      !load_media_equal(&media_before, &control_media) ||
+      strcmp(media_before.identity, LF_SAVE_ORACLE_MEDIA_IDENTITY) != 0 ||
+      media_before.extent_bytes != LF_SAVE_ORACLE_EXTENT_BYTES ||
+      media_before.generation == 0U ||
+      !lf_save_oracle_matches(media_before.bytes, media_before.extent_bytes,
+                              LF_SAVE_ORACLE_COMMITTED_BYTE) ||
+      !load_snapshot_profile(&profile_before)) {
+    (void)fprintf(stderr, "load_corpus: loaded_baseline_failed case=%s\n",
+                  load_case->id);
+    goto cleanup;
+  }
+  if (lf_set_input(subject, &(lf_input){
+                       .struct_size = sizeof(lf_input),
+                       .buttons = UINT32_C(0x0001),
+                   }) != LF_OK ||
+      lf_set_input(control, &(lf_input){
+                       .struct_size = sizeof(lf_input),
+                       .buttons = UINT32_C(0x0001),
+                   }) != LF_OK ||
+      !load_build_case_records(load_case, span, &request, &result,
+                               configuration, &request_before, &result_before,
+                               configuration_before, &request_pointer,
+                               &result_pointer)) {
+    (void)fprintf(stderr, "load_corpus: loaded_request_setup_failed case=%s\n",
+                  load_case->id);
+    goto cleanup;
+  }
+  subject_before = subject_tracker;
+  calls_before = subject_tracker.calls;
+  status = lf_load(subject, request_pointer, result_pointer);
+  if (status != load_case->expected_status ||
+      !load_case_result_matches(load_case, result_pointer, 1U,
+                                fixture_extent) ||
+      !load_case_io_unchanged(load_case, span, &request, &result,
+                              configuration, &request_before, &result_before,
+                              configuration_before) ||
+      !load_snapshot_profile(&profile_after) ||
+      !load_same_profile(&profile_before, &profile_after) ||
+      !load_copy_media(subject, &subject_media) ||
+      !load_copy_media(control, &control_media) ||
+      !load_media_equal(&media_before, &subject_media) ||
+      !load_media_equal(&media_before, &control_media) ||
+      !load_tracker_same_live_set(&subject_before, &subject_tracker) ||
+      subject_tracker.invalid_frees != subject_before.invalid_frees ||
+      subject_tracker.bound_exceeded != subject_before.bound_exceeded ||
+      (load_case_is_preflight(load_case) &&
+       subject_tracker.calls != calls_before)) {
+    (void)fprintf(stderr,
+                  "load_corpus: loaded_case_mismatch case=%s expected=%s actual=%s\n",
+                  load_case->id, load_status_name(load_case->expected_status),
+                  load_status_name(status));
+    goto cleanup;
+  }
+  if (!load_advance_pair_frame(subject, control, 0U, 0,
+                               UINT32_C(0x0001), 1U, load_case->id) ||
+      !load_advance_pair_frame(subject, control, UINT32_C(0x0100), 1,
+                               UINT32_C(0x0100), 2U, load_case->id) ||
+      !load_advance_pair_frame(subject, control, 0U, 1, 0U, 3U,
+                               load_case->id)) {
+    goto cleanup;
+  }
+  ok = 1;
+
+cleanup:
+  if (subject != NULL && lf_destroy(&subject) != LF_OK) {
+    ok = 0;
+  }
+  if (control != NULL && lf_destroy(&control) != LF_OK) {
+    ok = 0;
+  }
+  if (!load_tracker_balanced(&subject_tracker) ||
+      !load_tracker_balanced(&control_tracker)) {
+    (void)fprintf(stderr,
+                  "load_corpus: loaded_case_cleanup case=%s subject_live=%zu control_live=%zu\n",
+                  load_case == NULL ? "<null>" : load_case->id,
+                  subject_tracker.live, control_tracker.live);
+    ok = 0;
+  }
+  return ok;
+}
+
+static int load_admission_ids_unique(void) {
+  size_t left = 0U;
+  size_t right = 0U;
+  const size_t count = sizeof(lf_load_admission_cases) /
+                       sizeof(lf_load_admission_cases[0]);
+  if (count != LF_LOAD_ADMISSION_CASE_COUNT) {
+    return 0;
+  }
+  for (left = 0U; left < count; ++left) {
+    if (lf_load_admission_cases[left].id == NULL ||
+        lf_load_admission_cases[left].id[0] == '\0') {
+      return 0;
+    }
+    for (right = left + 1U; right < count; ++right) {
+      if (strcmp(lf_load_admission_cases[left].id,
+                 lf_load_admission_cases[right].id) == 0) {
+        (void)fprintf(stderr, "load_corpus: duplicate_case id=%s\n",
+                      lf_load_admission_cases[left].id);
+        return 0;
+      }
+    }
+  }
+  return 1;
+}
+
+static int load_format_case_manifest(const lf_load_case *load_case,
+                                     load_content_span *span,
+                                     char entry[LOAD_MANIFEST_ENTRY_BYTES]) {
+  uint8_t digest[32];
+  char digest_hex[sizeof(digest) * 2U + 1U];
+  char header_hex[sizeof(load_case->header) * 2U + 1U];
+  size_t index = 0U;
+  int written = 0;
+  const char *history = NULL;
+  if (load_case == NULL || span == NULL ||
+      entry == NULL ||
+      !load_content_span_prepare(span, load_case->header,
+                                 load_case->actual_extent) ||
+      !lf_nesturbator_save_fixture_sha256(span->bytes,
+                                          load_case->actual_extent, digest)) {
+    return 0;
+  }
+  history = load_case->expected_status == LF_OK
+                ? "classification-only"
+                : (load_case->instance_null != 0U
+                       ? "unloaded-null-instance"
+                       : "unloaded+loaded-refusal");
+  for (index = 0U; index < sizeof(load_case->header); ++index) {
+    const int byte_written =
+        snprintf(header_hex + index * 2U, sizeof(header_hex) - index * 2U,
+                 "%02x", load_case->header[index]);
+    if (byte_written != 2) {
+      return 0;
+    }
+  }
+  for (index = 0U; index < sizeof(digest); ++index) {
+    const int byte_written =
+        snprintf(digest_hex + index * 2U, sizeof(digest_hex) - index * 2U,
+                 "%02x", digest[index]);
+    if (byte_written != 2) {
+      return 0;
+    }
+  }
+  written = snprintf(
+      entry, LOAD_MANIFEST_ENTRY_BYTES,
+      "recipe=lf-load-matrix-1;id=%s;expected=%s;header=%s;extent=%zu;"
+      "configuration=%s;request=%u/%u;result=%u/%u;content_null=%u;"
+      "instance_null=%u;history=%s;classification_only=%u;"
+      "generator=(17*i+3)%%256;content_sha256=%s\n",
+      load_case->id, load_status_name(load_case->expected_status), header_hex,
+      load_case->actual_extent,
+      load_case->configuration_id == NULL ? "default"
+                                          : load_case->configuration_id,
+      (unsigned int)load_case->request_variant,
+      (unsigned int)load_case->request_size_variant,
+      (unsigned int)load_case->result_variant,
+      (unsigned int)load_case->result_size_variant,
+      (unsigned int)load_case->content_pointer_null,
+      (unsigned int)load_case->instance_null, history,
+      load_case->expected_status == LF_OK ? 1U : 0U, digest_hex);
+  return written > 0 && (size_t)written < LOAD_MANIFEST_ENTRY_BYTES;
+}
+
+static int run_admission_manifest(void) {
+  load_content_span span = {0};
+  uint8_t manifest[LF_LOAD_ADMISSION_CASE_COUNT *
+                   LOAD_MANIFEST_ENTRY_BYTES];
+  uint8_t manifest_digest[32];
+  char manifest_digest_hex[sizeof(manifest_digest) * 2U + 1U];
+  size_t index = 0U;
+  size_t manifest_size = 0U;
+  int ok = 0;
+  if (!load_admission_ids_unique() ||
+      !load_content_span_create(&span, LOAD_MAX_ACCESSIBLE_BYTES)) {
+    return 0;
+  }
+  (void)printf("nesturbator_load_corpus: source=%s recipe=lf-load-matrix-1 "
+               "mode=manifest count=%u\n",
+               LIBFUTURO_NESTURBATOR_SOURCE_REVISION,
+               LF_LOAD_ADMISSION_CASE_COUNT);
+  for (index = 0U; index < LF_LOAD_ADMISSION_CASE_COUNT; ++index) {
+    char entry[LOAD_MANIFEST_ENTRY_BYTES];
+    size_t measured_entry_size = 0U;
+    if (!load_format_case_manifest(&lf_load_admission_cases[index], &span,
+                                   entry)) {
+      goto cleanup;
+    }
+    measured_entry_size = strlen(entry);
+    if (measured_entry_size == 0U ||
+        measured_entry_size > sizeof(manifest) - manifest_size) {
+      goto cleanup;
+    }
+    memcpy(manifest + manifest_size, entry, measured_entry_size);
+    manifest_size += measured_entry_size;
+    (void)fputs(entry, stdout);
+  }
+  if (!lf_nesturbator_save_fixture_sha256(manifest, manifest_size,
+                                          manifest_digest)) {
+    goto cleanup;
+  }
+  for (index = 0U; index < sizeof(manifest_digest); ++index) {
+    const int byte_written =
+        snprintf(manifest_digest_hex + index * 2U,
+                 sizeof(manifest_digest_hex) - index * 2U, "%02x",
+                 manifest_digest[index]);
+    if (byte_written != 2) {
+      goto cleanup;
+    }
+  }
+  (void)printf("manifest_sha256=%s\n", manifest_digest_hex);
+  ok = 1;
+cleanup:
+  load_content_span_destroy(&span);
+  return ok;
+}
+
+static int run_admission(void) {
+  load_content_span span = {0};
+  size_t index = 0U;
+  size_t executed = 0U;
+  int ok = 0;
+  if (!load_admission_ids_unique() ||
+      !load_content_span_create(&span, LOAD_MAX_ACCESSIBLE_BYTES)) {
+    (void)fprintf(stderr, "load_corpus: admission_setup_failed\n");
+    return 0;
+  }
+  for (index = 0U; index < LF_LOAD_ADMISSION_CASE_COUNT; ++index) {
+    const lf_load_case *load_case = &lf_load_admission_cases[index];
+    int case_ok = 0;
+    if (!load_content_span_prepare(&span, load_case->header,
+                                   load_case->actual_extent)) {
+      (void)fprintf(stderr, "load_corpus: generator_overrun case=%s\n",
+                    load_case->id);
+      goto cleanup;
+    }
+    if (load_case->expected_status == LF_OK) {
+      case_ok = load_run_accepted_case(load_case, &span);
+    } else {
+      case_ok = load_run_unloaded_case(load_case, &span);
+      if (case_ok != 0 && load_case->instance_null == 0U) {
+        case_ok = load_run_loaded_refusal_case(load_case, &span);
+      }
+    }
+    if (case_ok == 0 ||
+        !load_content_span_unchanged(&span, load_case->header,
+                                     load_case->actual_extent)) {
+      (void)fprintf(stderr,
+                    "load_corpus: admission_case_failed case=%s expected=%s\n",
+                    load_case->id,
+                    load_status_name(load_case->expected_status));
+      goto cleanup;
+    }
+    (void)printf("load_corpus: case=%s expected=%s result=pass\n",
+                 load_case->id, load_status_name(load_case->expected_status));
+    ++executed;
+  }
+  if (executed != LF_LOAD_ADMISSION_CASE_COUNT) {
+    (void)fprintf(stderr, "load_corpus: admission_count=%zu expected=%u\n",
+                  executed, LF_LOAD_ADMISSION_CASE_COUNT);
+    goto cleanup;
+  }
+  ok = 1;
+cleanup:
+  load_content_span_destroy(&span);
+  if (ok != 0) {
+    (void)printf(
+        "nesturbator_load_corpus: source=%s profile=nesturbator-ntsc-v1 "
+        "recipe=lf-load-matrix-1 mode=admission executed=%zu/expected=%u "
+        "full-media,three-frame result=pass\n",
+        LIBFUTURO_NESTURBATOR_SOURCE_REVISION, executed,
+        LF_LOAD_ADMISSION_CASE_COUNT);
+  }
+  return ok;
+}
+
 static int run_tracer(void) {
   uint8_t fixture[LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES];
   uint8_t digest[32];
@@ -634,17 +1255,11 @@ static int run_tracer(void) {
   return ok;
 }
 
-static int run_admission_red_skeleton(void) {
-  (void)printf("load_corpus: admission executed=0/expected=%u\n",
-               LF_LOAD_ADMISSION_CASE_COUNT);
-  return 0;
-}
-
 int main(int argc, char **argv) {
   int ok = 0;
   if (argc != 2 || argv == NULL) {
     (void)fprintf(stderr,
-                  "usage: nesturbator_load_corpus --tracer|--admission\n");
+                  "usage: nesturbator_load_corpus --tracer|--admission|--manifest\n");
     return 2;
   }
   if (strcmp(argv[1], "--tracer") == 0) {
@@ -660,8 +1275,12 @@ int main(int argc, char **argv) {
     return 0;
   }
   if (strcmp(argv[1], "--admission") == 0) {
-    return run_admission_red_skeleton();
+    return run_admission() == 0 ? 1 : 0;
   }
-  (void)fprintf(stderr, "usage: nesturbator_load_corpus --tracer|--admission\n");
+  if (strcmp(argv[1], "--manifest") == 0) {
+    return run_admission_manifest() == 0 ? 1 : 0;
+  }
+  (void)fprintf(stderr,
+                "usage: nesturbator_load_corpus --tracer|--admission|--manifest\n");
   return 2;
 }
