@@ -270,7 +270,7 @@ if ! grep -Fq \
 fi
 for required_marker in \
   'nesturbator_save_restart: fixture-digest=sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 result=pass' \
-  'nesturbator_save_restart: real-save-restart=writer,failed-update,fresh-restorer result=pass' \
+  'nesturbator_save_restart: real-save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass' \
   'nesturbator_save_restart: failed-write-recovery=old-commit-old-ack-fresh-restorer result=pass'; do
   if ! grep -Fq "$required_marker" "$CTEST_LOG"; then
     printf 'error: required Nesturbator save/restart result marker is missing: %s\n' \
