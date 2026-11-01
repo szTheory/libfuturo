@@ -1,10 +1,20 @@
 cmake_minimum_required(VERSION 3.25)
 project(libfuturo_installed_consumer LANGUAGES C)
 
+set(CMAKE_C_STANDARD 17)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
 if(NOT DEFINED EXPECTED_INSTALL_PREFIX OR EXPECTED_INSTALL_PREFIX STREQUAL "")
   message(FATAL_ERROR "EXPECTED_INSTALL_PREFIX is required")
 endif()
 file(REAL_PATH "${EXPECTED_INSTALL_PREFIX}" _expected_prefix)
+
+# A package redirect must not be able to replace the core selected by the
+# installed libfuturo package config.
+file(MAKE_DIRECTORY "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}")
+file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/nesturbator-config.cmake"
+  "message(FATAL_ERROR \"Nesturbator package redirect was incorrectly selected\")\n")
 
 find_package(libfuturo CONFIG REQUIRED
   PATHS "${_expected_prefix}/lib/cmake/libfuturo"
@@ -94,8 +104,40 @@ target_compile_definitions(nesturbator_installed_consumer PRIVATE
   "LIBFUTURO_NESTURBATOR_SOURCE_REVISION=\"2338608ab184f040620a30d17756f5e06a42d4e3\"")
 target_compile_options(nesturbator_installed_consumer PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
-  -fno-omit-frame-pointer
+  -fsanitize=address,undefined -fno-omit-frame-pointer
 )
 target_link_options(nesturbator_installed_consumer PRIVATE
   -fsanitize=address,undefined
 )
+
+# A normal downstream link must not need sanitizer runtimes from the installed
+# static archive. This target deliberately has no sanitizer compile or link flags.
+add_executable(nesturbator_installed_link_check
+  nesturbator_session.c
+  nesturbator_save_fixture.h
+  nesturbator_save_oracle.h
+)
+target_link_libraries(nesturbator_installed_link_check PRIVATE
+  libfuturo::libfuturo
+)
+target_compile_definitions(nesturbator_installed_link_check PRIVATE
+  "LIBFUTURO_NESTURBATOR_SOURCE_REVISION=\"2338608ab184f040620a30d17756f5e06a42d4e3\""
+)
+target_compile_options(nesturbator_installed_link_check PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+)
+
+get_target_property(_consumer_c_standard nesturbator_installed_consumer C_STANDARD)
+get_target_property(_consumer_c_standard_required
+  nesturbator_installed_consumer C_STANDARD_REQUIRED)
+get_target_property(_consumer_c_extensions
+  nesturbator_installed_consumer C_EXTENSIONS)
+if(NOT _consumer_c_standard STREQUAL "17" OR
+   NOT _consumer_c_standard_required OR _consumer_c_extensions)
+  message(FATAL_ERROR
+    "installed consumer must use required C17 with C extensions disabled")
+endif()
+file(APPEND "${CMAKE_BINARY_DIR}/package-resolution.txt"
+  "c_standard=C${_consumer_c_standard}\n"
+  "c_standard_required=${_consumer_c_standard_required}\n"
+  "c_extensions=${_consumer_c_extensions}\n")

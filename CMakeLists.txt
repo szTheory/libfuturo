@@ -14,7 +14,7 @@ set(_required_tests "${CMAKE_BINARY_DIR}/required-tests.txt")
 set(_required_targets "${CMAKE_BINARY_DIR}/required-targets.txt")
 set(_required_route_results "${CMAKE_BINARY_DIR}/required-route-results.txt")
 file(WRITE "${_required_tests}" "")
-file(WRITE "${_required_targets}" "libfuturo\n")
+file(WRITE "${_required_targets}" "libfuturo\nlibfuturo_test\n")
 
 function(add_required_consumer_test test_name target_name)
   add_test(NAME "${test_name}" COMMAND "$<TARGET_FILE:${target_name}>" ${ARGN})
@@ -61,11 +61,25 @@ target_compile_definitions(libfuturo PRIVATE
   "LF_BUILD_ID=\"${LIBFUTURO_BUILD_ID}\""
   "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
 
+# Keep the installed library free of test-only sanitizer runtime requirements.
+# Local conformance and behavior tests link this private instrumented build.
+add_library(libfuturo_test STATIC src/synthetic.c src/nesturbator_adapter.c)
+target_link_libraries(libfuturo_test PRIVATE nesturbator::nesturbator)
+target_include_directories(libfuturo_test PUBLIC
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+)
+target_compile_definitions(libfuturo_test PRIVATE
+  "LF_BUILD_ID=\"${LIBFUTURO_BUILD_ID}\""
+  "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
+
 set(_libfuturo_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/libfuturo")
+set(LIBFUTURO_NESTURBATOR_CMAKE_DIR
+  "${CMAKE_INSTALL_LIBDIR}/cmake/nesturbator")
 configure_package_config_file(
   cmake/libfuturoConfig.cmake.in
   "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfig.cmake"
   INSTALL_DESTINATION "${_libfuturo_cmake_dir}"
+  PATH_VARS LIBFUTURO_NESTURBATOR_CMAKE_DIR
 )
 write_basic_package_version_file(
   "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfigVersion.cmake"
@@ -90,11 +104,11 @@ install(FILES
 install(FILES LICENSE DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/libfuturo")
 
 add_executable(synthetic_host examples/synthetic/main.c)
-target_link_libraries(synthetic_host PRIVATE libfuturo)
+target_link_libraries(synthetic_host PRIVATE libfuturo_test)
 add_required_consumer_test(synthetic_tracer synthetic_host)
 
 add_executable(synthetic_session tests/synthetic_session.c)
-target_link_libraries(synthetic_session PRIVATE libfuturo)
+target_link_libraries(synthetic_session PRIVATE libfuturo_test)
 add_required_consumer_test(synthetic_session synthetic_session)
 add_test(
   NAME oracle_negative_control
@@ -106,7 +120,7 @@ file(APPEND "${_required_tests}" "oracle_negative_control\n")
 set_tests_properties(oracle_negative_control PROPERTIES TIMEOUT 15)
 
 add_executable(synthetic_boundaries tests/synthetic_boundaries.c)
-target_link_libraries(synthetic_boundaries PRIVATE libfuturo)
+target_link_libraries(synthetic_boundaries PRIVATE libfuturo_test)
 add_required_consumer_test(synthetic_boundaries synthetic_boundaries)
 
 add_executable(nesturbator_probe tests/nesturbator_probe.c)
@@ -121,7 +135,7 @@ set_tests_properties(nesturbator_probe PROPERTIES
 )
 
 add_executable(nesturbator_session tests/nesturbator_session.c)
-target_link_libraries(nesturbator_session PRIVATE libfuturo)
+target_link_libraries(nesturbator_session PRIVATE libfuturo_test)
 target_compile_definitions(nesturbator_session PRIVATE
   "LIBFUTURO_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
 add_required_consumer_test(nesturbator_session nesturbator_session)
@@ -157,7 +171,7 @@ file(APPEND "${_required_tests}" "nesturbator_oracle_negative_control\n")
 set_tests_properties(nesturbator_oracle_negative_control PROPERTIES TIMEOUT 30)
 
 add_executable(conformance_positive tests/conformance.c)
-target_link_libraries(conformance_positive PRIVATE libfuturo)
+target_link_libraries(conformance_positive PRIVATE libfuturo_test)
 
 # Keep these deliberate implementation defects in private test-only libraries.
 # The install/export rules above continue to publish only the normal target.
@@ -214,6 +228,13 @@ file(APPEND "${_required_tests}" "required_result_controls\n")
 set_tests_properties(required_result_controls PROPERTIES TIMEOUT 15)
 
 add_test(
+  NAME process_tree_cleanup
+  COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/scripts/probe-process-tree-cleanup.sh"
+)
+file(APPEND "${_required_tests}" "process_tree_cleanup\n")
+set_tests_properties(process_tree_cleanup PROPERTIES TIMEOUT 15)
+
+add_test(
   NAME contract_traceability
   COMMAND "${CMAKE_COMMAND}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckContract.cmake"
@@ -245,7 +266,7 @@ file(APPEND "${_required_route_results}"
 )
 
 set(_owned_c_targets
-  libfuturo synthetic_host synthetic_session synthetic_boundaries nesturbator_probe
+  libfuturo_test synthetic_host synthetic_session synthetic_boundaries nesturbator_probe
   nesturbator_session conformance_positive
   conformance_clear_on_unsupported_load_core conformance_clear_on_unsupported_load
   conformance_double_guest_units_core conformance_double_guest_units

@@ -30,7 +30,12 @@ builds a separate public C consumer from the relocated installation. The
 consumer exercises real Nesturbator input, audio/video, and the generated
 save/restart journey. The source checkout, build tree, and original staging
 path are made unavailable during the consumer's configure, build, and run
-stages. No upstream test suite or campaign is run.
+stages. The installed package resolves Nesturbator from its colocated package
+directory, even when the consumer supplies a conflicting `nesturbator_DIR` or
+CMake package redirect. The installed libfuturo archive has no sanitizer runtime
+requirement; in-tree checks use a private instrumented build, and the relocated
+consumer compiles its own C17 sources with AddressSanitizer and UBSan. No
+upstream test suite or campaign is run.
 
 The required CTest inventory is:
 
@@ -48,6 +53,7 @@ The required CTest inventory is:
 | `nesturbator_oracle_negative_control` | Requires the normal session to pass and an intentionally wrong video expectation to fail with the exact RGB mismatch. |
 | `conformance` | Requires the normal public conformance consumer to pass and two isolated implementation defects to fail with their exact obligation diagnostics. |
 | `required_result_controls` | Exercises required missing-registration, missing-report, disabled, failed, skipped, cancelled, and evidence-free cases, plus advisory and unsupported classifications. |
+| `process_tree_cleanup` | Confirms process-group escalation stops a TERM-resistant child created during cleanup, even after the group leader exits. |
 | `contract_traceability` | Checks that all shared obligation IDs still map to the public header, profile documentation, example, and conformance assertions. |
 
 After CTest, the canonical command runs the required relocated installed
@@ -63,10 +69,11 @@ The canonical command writes these files under `build/check/`:
 
 - `verification-identity.txt` — line-oriented identity record containing the
   full libfuturo source commit and clean/dirty worktree state; Nesturbator's
-  public origin and exact commit; Debug, C17, sanitizer and `Darwin/arm64`
-  settings; compiler, CMake, CTest, SDK, and OS versions; generated fixture
-  identity; sorted relative installed-file SHA-256 digests; the installed
-  consumer executable digest; and required-result references and outcomes.
+  public origin and exact commit; Debug, enforced consumer C17, test/consumer
+  sanitizer and `Darwin/arm64` settings; compiler, CMake, CTest, SDK, and OS
+  versions; generated fixture identity; sorted relative installed-file SHA-256
+  digests; the installed consumer executable digest; and required-result
+  references and outcomes.
 - `required-results.tsv` — one applicability, outcome, and detail row per
   canonical route result, with registration, execution, proof, and
   result-reference fields.

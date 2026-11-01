@@ -1,7 +1,27 @@
 @PACKAGE_INIT@
 
-include(CMakeFindDependencyMacro)
-find_dependency(nesturbator CONFIG REQUIRED)
+set(_libfuturo_nesturbator_cmake_dir
+  "@PACKAGE_LIBFUTURO_NESTURBATOR_CMAKE_DIR@")
+if(NOT EXISTS "${_libfuturo_nesturbator_cmake_dir}/nesturbatorConfig.cmake")
+  set(libfuturo_FOUND FALSE)
+  set(libfuturo_NOT_FOUND_MESSAGE
+    "The colocated Nesturbator package is missing from ${_libfuturo_nesturbator_cmake_dir}")
+  return()
+endif()
+
+# CMake package redirects run before ordinary package search paths, including
+# PATHS and NO_DEFAULT_PATH. Include the colocated config directly so neither a
+# caller-provided nesturbator_DIR nor a redirect can substitute another core.
+set(nesturbator_DIR "${_libfuturo_nesturbator_cmake_dir}")
+set(nesturbator_FOUND TRUE)
+include("${_libfuturo_nesturbator_cmake_dir}/nesturbatorConfig.cmake")
+if(NOT TARGET nesturbator::nesturbator OR NOT nesturbator_FOUND)
+  set(libfuturo_FOUND FALSE)
+  set(libfuturo_NOT_FOUND_MESSAGE
+    "The colocated Nesturbator package did not provide nesturbator::nesturbator")
+  return()
+endif()
+unset(_libfuturo_nesturbator_cmake_dir)
 
 include("${CMAKE_CURRENT_LIST_DIR}/libfuturoTargets.cmake")
 check_required_components(libfuturo)

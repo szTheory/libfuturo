@@ -212,7 +212,10 @@ the build tree and checks open, write, and close failures.
 The local consumer runs generated original cartridge data through public
 libfuturo calls against the exact pin. The measured local row is macOS 26.6.2
 arm64 with Apple Clang 21.0.1.101, CMake/CTest 4.4.3, and macOS SDK 26.5. It
-does not establish persistent-save durability, machine snapshots, an installed
-or relocated package, hardware accuracy, browser behavior, hosted CI, or
-another host/target row. See [the adapter seam notes](nesturbator-seams.md) for
-the required local test route, historical probe scope, and fixture provenance.
+now also establishes one installed, relocated package and a public consumer
+using the exact Nesturbator pin, including the generated fixture's A/V and
+save/restart journey. It does not establish persistent-save durability,
+machine snapshots, general package compatibility, hardware accuracy, browser
+behavior, hosted CI, or another host/target row. See [the adapter seam
+notes](nesturbator-seams.md) for the required local test route, historical
+probe scope, and fixture provenance.
