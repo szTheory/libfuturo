@@ -149,11 +149,11 @@ target_link_libraries(nesturbator_load_corpus PRIVATE libfuturo_test)
 target_compile_definitions(nesturbator_load_corpus PRIVATE
   "LIBFUTURO_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
 add_required_consumer_test(nesturbator_load_corpus nesturbator_load_corpus
-  --tracer
+  --admission
 )
 set_tests_properties(nesturbator_load_corpus PROPERTIES
   PASS_REGULAR_EXPRESSION
-    "nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=tracer assertions=complete cleanup=complete result=pass"
+    "nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=admission executed=66/expected=66 full-media,three-frame result=pass"
   TIMEOUT 180
 )
 add_test(
