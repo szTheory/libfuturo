@@ -173,6 +173,19 @@ set_tests_properties(nesturbator_load_positives PROPERTIES
   TIMEOUT 30
 )
 add_test(
+  NAME nesturbator_load_oracle_controls
+  COMMAND "${CMAKE_COMMAND}"
+    "-DNESTURBATOR_LOAD_CORPUS_EXE=$<TARGET_FILE:nesturbator_load_corpus>"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectNesturbatorLoadFailure.cmake"
+)
+file(APPEND "${_required_tests}" "nesturbator_load_oracle_controls\n")
+file(APPEND "${_required_targets}" "nesturbator_load_corpus\n")
+set_tests_properties(nesturbator_load_oracle_controls PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "nesturbator_load_oracle_controls: normal=pass wrong-status=ordinary-mismatch divergence=media-bytes offset=0 result=pass"
+  TIMEOUT 50
+)
+add_test(
   NAME nesturbator_save_restart
   COMMAND "${CMAKE_COMMAND}"
     "-DNESTURBATOR_SESSION_EXE=$<TARGET_FILE:nesturbator_session>"
