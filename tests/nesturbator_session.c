@@ -1,7 +1,16 @@
+#define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE 1
+
+#include <errno.h>
+#include <fcntl.h>
 #include <inttypes.h>
+#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include <libfuturo/libfuturo.h>
 
@@ -28,6 +37,56 @@
   (VIDEO_STRIDE_BYTES * (VIDEO_HEIGHT - 1U) + VIDEO_WIDTH * 3U)
 #define AUDIO_MAX_SAMPLES 799U
 #define FIXTURE_MAX_WARMUP_FRAMES 120U
+#define SAVE_FIXTURE_RAM_BYTES 8192U
+#define SAVE_FIXTURE_PRG_BANKS 2U
+#define SAVE_FIXTURE_PRG_BYTES (32U * 1024U)
+#define SAVE_FIXTURE_VECTOR_OFFSET (SAVE_FIXTURE_PRG_BYTES - 6U)
+#define SAVE_FIXTURE_TOTAL_BYTES \
+  (FIXTURE_HEADER_BYTES + SAVE_FIXTURE_PRG_BYTES + FIXTURE_CHR_BYTES)
+#define SAVE_FIXTURE_EXPECTED_BYTE 3U
+#define SAVE_FIXTURE_CONTINUATION_BYTE 4U
+#define SAVE_CONTENT_IDENTITY "libfuturo-mmc1-battery-fixture-v1"
+#define SAVE_MEDIA_IDENTITY "nesturbator-save-ram-v1"
+#define SAVE_CONFIGURATION_IDENTITY "nesturbator-default"
+#define SAVE_CONTENT_IDENTITY_CAPACITY 64U
+#define SAVE_CONFIGURATION_IDENTITY_CAPACITY 40U
+#define SAVE_MEDIA_IDENTITY_CAPACITY 40U
+
+extern char **environ;
+
+static const uint8_t k_save_magic[8] = {'L', 'F', 'S', 'A', 'V', 'E', '1', 0};
+static const uint8_t k_save_fixture_program[] = {
+    0x78U,                   /* SEI */
+    0xD8U,                   /* CLD */
+    0xA9U, 0x00U,             /* LDA #$00 */
+    0x8DU, 0x00U, 0x20U,      /* STA $2000: disable NMI */
+    0x8DU, 0x01U, 0x20U,      /* STA $2001: disable rendering */
+    0xADU, 0x02U, 0x20U,      /* wait: LDA $2002 */
+    0x10U, 0xFBU,             /* BPL wait */
+    0xADU, 0x00U, 0x60U,      /* LDA $6000 */
+    0x18U,                   /* CLC */
+    0x69U, 0x01U,             /* ADC #$01 */
+    0x8DU, 0x00U, 0x60U,      /* STA $6000: guest changes battery RAM */
+    0x4CU, 0x0AU, 0x80U       /* JMP wait */
+};
+
+typedef struct save_envelope_header {
+  uint8_t magic[8];
+  uint32_t version;
+  uint32_t header_bytes;
+  uint64_t extent_bytes;
+  uint64_t guest_generation;
+  char content_identity[SAVE_CONTENT_IDENTITY_CAPACITY];
+  char configuration_identity[SAVE_CONFIGURATION_IDENTITY_CAPACITY];
+  char media_identity[SAVE_MEDIA_IDENTITY_CAPACITY];
+} save_envelope_header;
+
+typedef struct save_acknowledgment {
+  const uint8_t *payload;
+  size_t extent_bytes;
+  uint64_t guest_generation;
+  int committed;
+} save_acknowledgment;
 
 /* The original 6502 program clears the first nametable, disables APU output,
    then reads controller A at each vblank. Port 0 A selects palette entry $06,
@@ -119,7 +178,7 @@ typedef struct allocation_tracker {
   void *live_allocations[2048];
 } allocation_tracker;
 
-static uint8_t k_fixture[FIXTURE_TOTAL_BYTES];
+static uint8_t k_fixture[SAVE_FIXTURE_TOTAL_BYTES];
 static uint8_t k_video[VIDEO_EXTENT_BYTES];
 static uint8_t k_retained_video[VIDEO_EXTENT_BYTES];
 static int16_t k_audio[AUDIO_MAX_SAMPLES];
@@ -211,6 +270,37 @@ static size_t build_fixture(uint8_t *destination, size_t capacity) {
   for (vector_offset = 0U; vector_offset < 6U; vector_offset += 2U) {
     const size_t offset = (size_t)FIXTURE_PRG_OFFSET +
                           (size_t)FIXTURE_VECTOR_OFFSET + vector_offset;
+    destination[offset] = (uint8_t)(reset_vector & UINT16_C(0x00FF));
+    destination[offset + 1U] =
+        (uint8_t)((reset_vector >> 8U) & UINT16_C(0x00FF));
+  }
+  return total_bytes;
+}
+
+static size_t build_save_fixture(uint8_t *destination, size_t capacity) {
+  static const uint16_t reset_vector = UINT16_C(0x8000);
+  const size_t total_bytes = (size_t)SAVE_FIXTURE_TOTAL_BYTES;
+  size_t vector_offset = 0U;
+
+  if (destination == NULL || capacity < total_bytes ||
+      sizeof(k_save_fixture_program) > (size_t)FIXTURE_PRG_BYTES) {
+    return 0U;
+  }
+  memset(destination, 0, total_bytes);
+  destination[0] = (uint8_t)'N';
+  destination[1] = (uint8_t)'E';
+  destination[2] = (uint8_t)'S';
+  destination[3] = 0x1AU;
+  destination[4] = (uint8_t)SAVE_FIXTURE_PRG_BANKS;
+  destination[5] = (uint8_t)FIXTURE_CHR_BANKS;
+  destination[6] = 0x12U; /* MMC1 mapper and battery-backed PRG RAM. */
+  memset(destination + FIXTURE_PRG_OFFSET, 0xEA,
+         (size_t)FIXTURE_PRG_BYTES);
+  memcpy(destination + FIXTURE_PRG_OFFSET, k_save_fixture_program,
+         sizeof(k_save_fixture_program));
+  for (vector_offset = 0U; vector_offset < 6U; vector_offset += 2U) {
+    const size_t offset = (size_t)FIXTURE_PRG_OFFSET +
+                          (size_t)SAVE_FIXTURE_VECTOR_OFFSET + vector_offset;
     destination[offset] = (uint8_t)(reset_vector & UINT16_C(0x00FF));
     destination[offset + 1U] =
         (uint8_t)((reset_vector >> 8U) & UINT16_C(0x00FF));
@@ -1884,8 +1974,558 @@ cleanup:
   return exit_code;
 }
 
+static int write_all_fd(int fd, const void *bytes, size_t extent_bytes) {
+  const uint8_t *cursor = (const uint8_t *)bytes;
+  size_t written = 0U;
+  while (written < extent_bytes) {
+    const ssize_t amount = write(fd, cursor + written, extent_bytes - written);
+    if (amount < 0 && errno == EINTR) {
+      continue;
+    }
+    if (amount <= 0) {
+      return 0;
+    }
+    written += (size_t)amount;
+  }
+  return 1;
+}
+
+static int read_all_fd(int fd, void *bytes, size_t extent_bytes) {
+  uint8_t *cursor = (uint8_t *)bytes;
+  size_t received = 0U;
+  while (received < extent_bytes) {
+    const ssize_t amount = read(fd, cursor + received, extent_bytes - received);
+    if (amount < 0 && errno == EINTR) {
+      continue;
+    }
+    if (amount <= 0) {
+      return 0;
+    }
+    received += (size_t)amount;
+  }
+  return 1;
+}
+
+static int save_bytes_match_literal(const uint8_t *bytes, size_t extent_bytes,
+                                    uint8_t first_byte) {
+  size_t index = 0U;
+  if (bytes == NULL || extent_bytes != (size_t)SAVE_FIXTURE_RAM_BYTES ||
+      bytes[0] != first_byte) {
+    return 0;
+  }
+  for (index = 1U; index < extent_bytes; ++index) {
+    if (bytes[index] != 0U) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int advance_save_guest_frame(lf_instance *instance) {
+  lf_run_request request = {
+      .struct_size = sizeof(request),
+      .work_units = 1U,
+      .video_data = k_video,
+      .video_capacity_bytes = sizeof(k_video),
+      .video_stride_bytes = VIDEO_STRIDE_BYTES,
+      .audio_data = k_audio,
+      .audio_capacity_samples = AUDIO_MAX_SAMPLES,
+  };
+  lf_run_result result = {.struct_size = sizeof(result)};
+  memset(k_video, 0xA5, sizeof(k_video));
+  memset(k_audio, 0, sizeof(k_audio));
+  return lf_advance(instance, &request, &result) == LF_OK &&
+         result.requested_units == 1U && result.actual_units == 1U &&
+         result.cumulative_units > 0U && result.video_valid == 1U &&
+         result.audio_valid == 1U && result.core_ticks_valid == 1U;
+}
+
+static int make_save_envelope_header(save_envelope_header *header,
+                                     const lf_media_info *media_info) {
+  int content_length = 0;
+  int configuration_length = 0;
+  int media_length = 0;
+  if (header == NULL || media_info == NULL || media_info->identity == NULL ||
+      media_info->extent_bytes == 0U) {
+    return 0;
+  }
+  memset(header, 0, sizeof(*header));
+  memcpy(header->magic, k_save_magic, sizeof(header->magic));
+  header->version = 1U;
+  header->header_bytes = (uint32_t)sizeof(*header);
+  header->extent_bytes = (uint64_t)media_info->extent_bytes;
+  header->guest_generation = media_info->guest_generation;
+  content_length = snprintf(header->content_identity,
+                           sizeof(header->content_identity), "%s",
+                           SAVE_CONTENT_IDENTITY);
+  configuration_length = snprintf(
+      header->configuration_identity, sizeof(header->configuration_identity),
+      "%s", SAVE_CONFIGURATION_IDENTITY);
+  media_length = snprintf(header->media_identity, sizeof(header->media_identity),
+                          "%s", media_info->identity);
+  return content_length >= 0 &&
+         (size_t)content_length < sizeof(header->content_identity) &&
+         configuration_length >= 0 &&
+         (size_t)configuration_length <
+             sizeof(header->configuration_identity) &&
+         media_length >= 0 &&
+         (size_t)media_length < sizeof(header->media_identity);
+}
+
+static int stage_save_envelope(const char *destination,
+                               const save_envelope_header *header,
+                               const uint8_t *payload) {
+  char temporary_path[4096];
+  int fd = -1;
+  int close_result = 0;
+  int succeeded = 0;
+  int path_length = 0;
+  if (destination == NULL || destination[0] == '\0' || header == NULL ||
+      payload == NULL || header->extent_bytes == 0U ||
+      header->extent_bytes > (uint64_t)SIZE_MAX) {
+    return 0;
+  }
+  path_length = snprintf(temporary_path, sizeof(temporary_path),
+                        "%s.tmp.XXXXXX", destination);
+  if (path_length < 0 || (size_t)path_length >= sizeof(temporary_path)) {
+    return 0;
+  }
+  fd = mkstemp(temporary_path);
+  if (fd < 0) {
+    return 0;
+  }
+  if (fchmod(fd, S_IRUSR | S_IWUSR) == 0 &&
+      write_all_fd(fd, header, sizeof(*header)) &&
+      write_all_fd(fd, payload, (size_t)header->extent_bytes)) {
+    close_result = close(fd);
+    fd = -1;
+    if (close_result == 0 && rename(temporary_path, destination) == 0) {
+      succeeded = 1;
+    }
+  }
+  if (fd >= 0) {
+    (void)close(fd);
+  }
+  if (!succeeded) {
+    (void)unlink(temporary_path);
+  }
+  return succeeded;
+}
+
+static int acknowledge_committed_save(const char *path,
+                                      const save_envelope_header *expected,
+                                      const uint8_t *payload,
+                                      save_acknowledgment *acknowledgment) {
+  uint8_t buffer[1024];
+  save_envelope_header actual;
+  size_t remaining = 0U;
+  int fd = -1;
+  int success = 0;
+  if (path == NULL || expected == NULL || payload == NULL ||
+      acknowledgment == NULL || expected->extent_bytes > (uint64_t)SIZE_MAX) {
+    return 0;
+  }
+  fd = open(path, O_RDONLY);
+  if (fd < 0 || !read_all_fd(fd, &actual, sizeof(actual)) ||
+      memcmp(&actual, expected, sizeof(actual)) != 0) {
+    goto cleanup;
+  }
+  remaining = (size_t)expected->extent_bytes;
+  while (remaining > 0U) {
+    const size_t offset = (size_t)expected->extent_bytes - remaining;
+    const size_t amount = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
+    if (!read_all_fd(fd, buffer, amount) ||
+        memcmp(buffer, payload + offset, amount) != 0) {
+      goto cleanup;
+    }
+    remaining -= amount;
+  }
+  {
+    uint8_t trailing = 0U;
+    const ssize_t amount = read(fd, &trailing, sizeof(trailing));
+    if (amount != 0) {
+      goto cleanup;
+    }
+  }
+  acknowledgment->payload = payload;
+  acknowledgment->extent_bytes = (size_t)expected->extent_bytes;
+  acknowledgment->guest_generation = expected->guest_generation;
+  acknowledgment->committed = 1;
+  success = 1;
+
+cleanup:
+  if (fd >= 0 && close(fd) != 0) {
+    success = 0;
+  }
+  return success;
+}
+
+static int read_save_envelope(const char *path, save_envelope_header *header,
+                              uint8_t **payload_out) {
+  int fd = -1;
+  uint8_t *payload = NULL;
+  uint8_t trailing = 0U;
+  ssize_t trailing_count = 0;
+  if (path == NULL || header == NULL || payload_out == NULL) {
+    return 0;
+  }
+  *payload_out = NULL;
+  fd = open(path, O_RDONLY);
+  if (fd < 0 || !read_all_fd(fd, header, sizeof(*header)) ||
+      memcmp(header->magic, k_save_magic, sizeof(k_save_magic)) != 0 ||
+      header->version != 1U ||
+      header->header_bytes != (uint32_t)sizeof(*header) ||
+      header->extent_bytes == 0U ||
+      header->extent_bytes > (uint64_t)SAVE_FIXTURE_RAM_BYTES ||
+      memchr(header->content_identity, '\0',
+             sizeof(header->content_identity)) == NULL ||
+      memchr(header->configuration_identity, '\0',
+             sizeof(header->configuration_identity)) == NULL ||
+      memchr(header->media_identity, '\0', sizeof(header->media_identity)) ==
+          NULL) {
+    goto cleanup;
+  }
+  payload = (uint8_t *)malloc((size_t)header->extent_bytes);
+  if (payload == NULL ||
+      !read_all_fd(fd, payload, (size_t)header->extent_bytes)) {
+    goto cleanup;
+  }
+  trailing_count = read(fd, &trailing, sizeof(trailing));
+  if (trailing_count != 0) {
+    goto cleanup;
+  }
+  *payload_out = payload;
+  payload = NULL;
+
+cleanup:
+  free(payload);
+  if (fd >= 0 && close(fd) != 0) {
+    free(*payload_out);
+    *payload_out = NULL;
+  }
+  return *payload_out != NULL;
+}
+
+static int load_save_fixture(lf_instance **instance,
+                             lf_load_result *load_result) {
+  lf_load_request request = {.struct_size = sizeof(request)};
+  const size_t fixture_bytes = build_save_fixture(k_fixture, sizeof(k_fixture));
+  lf_status status = LF_OK;
+  if (instance == NULL || load_result == NULL || fixture_bytes == 0U) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: generated MMC1 fixture has invalid extent\n");
+    return 0;
+  }
+  if (*instance == NULL &&
+      (lf_create("nesturbator-ntsc-v1", NULL, instance) != LF_OK ||
+       *instance == NULL)) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: could not create save fixture instance\n");
+    return 0;
+  }
+  request.content_data = k_fixture;
+  request.content_size_bytes = fixture_bytes;
+  load_result->struct_size = sizeof(*load_result);
+  status = lf_load(*instance, &request, load_result);
+  if (status != LF_OK ||
+      load_result->loaded != 1U ||
+      load_result->content_size_bytes != fixture_bytes ||
+      load_result->effective_configuration_id == NULL ||
+      strcmp(load_result->effective_configuration_id,
+             SAVE_CONFIGURATION_IDENTITY) != 0) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: MMC1 load status=%d loaded=%u bytes=%zu config=%s\n",
+                  (int)status, load_result->loaded,
+                  load_result->content_size_bytes,
+                  load_result->effective_configuration_id == NULL
+                      ? "<null>"
+                      : load_result->effective_configuration_id);
+    (void)lf_destroy(instance);
+    return 0;
+  }
+  memset(k_fixture, 0xA5, sizeof(k_fixture));
+  return 1;
+}
+
+static int run_save_writer(const char *directory) {
+  char save_path[4096] = {0};
+  uint8_t media[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t repeated[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t later[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t *snapshot = NULL;
+  lf_media_info media_info = {.struct_size = sizeof(media_info)};
+  lf_media_info repeated_info = {.struct_size = sizeof(repeated_info)};
+  lf_media_info later_info = {.struct_size = sizeof(later_info)};
+  lf_load_result load_result = {.struct_size = sizeof(load_result)};
+  save_envelope_header header;
+  save_acknowledgment acknowledgment = {0};
+  lf_instance *instance = NULL;
+  size_t frame = 0U;
+  int result = 1;
+  const char *failure = "path";
+  const int path_length = snprintf(save_path, sizeof(save_path), "%s/save.bin",
+                                  directory);
+  if (path_length < 0 || (size_t)path_length >= sizeof(save_path)) {
+    goto cleanup;
+  }
+  failure = "MMC1 fixture load";
+  if (!load_save_fixture(&instance, &load_result)) {
+    goto cleanup;
+  }
+  failure = "battery guest advance or span capture";
+  for (frame = 0U; frame < (size_t)FIXTURE_MAX_WARMUP_FRAMES; ++frame) {
+    memset(media, 0xA5, sizeof(media));
+    if (!advance_save_guest_frame(instance) ||
+        lf_copy_media(instance, media, sizeof(media), &media_info) != LF_OK ||
+        media_info.extent_bytes != sizeof(media) ||
+        media_info.identity == NULL ||
+        strcmp(media_info.identity, SAVE_MEDIA_IDENTITY) != 0) {
+      goto cleanup;
+    }
+    if (media[0] == (uint8_t)SAVE_FIXTURE_EXPECTED_BYTE) {
+      break;
+    }
+  }
+  if (frame == (size_t)FIXTURE_MAX_WARMUP_FRAMES ||
+      media_info.guest_generation == 0U ||
+      !save_bytes_match_literal(media, sizeof(media),
+                                (uint8_t)SAVE_FIXTURE_EXPECTED_BYTE)) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: save guest did not reach literal byte "
+                  "%u (last=%u extent=%zu generation=%" PRIu64 ")\n",
+                  (unsigned int)SAVE_FIXTURE_EXPECTED_BYTE,
+                  (unsigned int)media[0], media_info.extent_bytes,
+                  media_info.guest_generation);
+    goto cleanup;
+  }
+  failure = "stable copy and generation after a later guest write";
+  snapshot = (uint8_t *)malloc(sizeof(media));
+  if (snapshot == NULL) {
+    goto cleanup;
+  }
+  memcpy(snapshot, media, sizeof(media));
+  memset(repeated, 0xA5, sizeof(repeated));
+  if (lf_copy_media(instance, repeated, sizeof(repeated), &repeated_info) !=
+          LF_OK ||
+      repeated_info.extent_bytes != media_info.extent_bytes ||
+      repeated_info.guest_generation != media_info.guest_generation ||
+      repeated_info.identity == NULL || media_info.identity == NULL ||
+      strcmp(repeated_info.identity, media_info.identity) != 0 ||
+      memcmp(repeated, snapshot, sizeof(repeated)) != 0 ||
+      !advance_save_guest_frame(instance) ||
+      lf_copy_media(instance, later, sizeof(later), &later_info) != LF_OK ||
+      later_info.guest_generation <= media_info.guest_generation ||
+      !save_bytes_match_literal(later, sizeof(later),
+                                (uint8_t)SAVE_FIXTURE_CONTINUATION_BYTE) ||
+      !save_bytes_match_literal(snapshot, sizeof(media),
+                                (uint8_t)SAVE_FIXTURE_EXPECTED_BYTE) ||
+      !make_save_envelope_header(&header, &media_info)) {
+    goto cleanup;
+  }
+  failure = "same-directory envelope stage/rename";
+  if (!stage_save_envelope(save_path, &header, snapshot)) {
+    goto cleanup;
+  }
+  failure = "exact committed-payload acknowledgment";
+  if (!acknowledge_committed_save(save_path, &header, snapshot,
+                                 &acknowledgment) ||
+      acknowledgment.committed != 1 || acknowledgment.payload != snapshot ||
+      acknowledgment.extent_bytes != sizeof(media) ||
+      acknowledgment.guest_generation != media_info.guest_generation) {
+    goto cleanup;
+  }
+  result = 0;
+
+cleanup:
+  (void)lf_destroy(&instance);
+  free(snapshot);
+  if (result != 0) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: save writer failed at %s\n", failure);
+  } else {
+    (void)printf("nesturbator_save_writer: guest-byte=3 generation=%" PRIu64
+                 " committed-payload=exact result=pass\n",
+                 media_info.guest_generation);
+  }
+  return result;
+}
+
+static int verify_live_media(lf_instance *instance, const uint8_t *expected,
+                             size_t extent_bytes, uint64_t generation) {
+  uint8_t actual[SAVE_FIXTURE_RAM_BYTES];
+  lf_media_info info = {.struct_size = sizeof(info)};
+  if (extent_bytes > sizeof(actual)) {
+    return 0;
+  }
+  memset(actual, 0xA5, sizeof(actual));
+  return lf_copy_media(instance, actual, sizeof(actual), &info) == LF_OK &&
+         info.extent_bytes == extent_bytes &&
+         info.guest_generation == generation && info.identity != NULL &&
+         strcmp(info.identity, SAVE_MEDIA_IDENTITY) == 0 &&
+         memcmp(actual, expected, extent_bytes) == 0;
+}
+
+static int run_save_restorer(const char *path) {
+  save_envelope_header header;
+  uint8_t *payload = NULL;
+  uint8_t initial[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t after_import[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t continued[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t wrong_payload[SAVE_FIXTURE_RAM_BYTES];
+  lf_media_info initial_info = {.struct_size = sizeof(initial_info)};
+  lf_media_info imported_info = {.struct_size = sizeof(imported_info)};
+  lf_media_info continued_info = {.struct_size = sizeof(continued_info)};
+  lf_load_result load_result = {.struct_size = sizeof(load_result)};
+  lf_instance *instance = NULL;
+  int result = 1;
+  if (!read_save_envelope(path, &header, &payload) ||
+      strcmp(header.content_identity, SAVE_CONTENT_IDENTITY) != 0 ||
+      strcmp(header.media_identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      lf_create("nesturbator-ntsc-v1", NULL, &instance) != LF_OK ||
+      instance == NULL ||
+      lf_import_media(instance, SAVE_MEDIA_IDENTITY, payload,
+                      (size_t)header.extent_bytes) != LF_INVALID_ARGUMENT ||
+      !load_save_fixture(&instance, &load_result)) {
+    goto cleanup;
+  }
+  if (strcmp(header.configuration_identity,
+             load_result.effective_configuration_id) != 0 ||
+      header.extent_bytes != (uint64_t)SAVE_FIXTURE_RAM_BYTES ||
+      header.guest_generation == 0U ||
+      lf_copy_media(instance, initial, sizeof(initial), &initial_info) !=
+          LF_OK ||
+      initial_info.extent_bytes != (size_t)header.extent_bytes ||
+      initial_info.guest_generation != 0U ||
+      !save_bytes_match_literal(initial, sizeof(initial), 0U) ||
+      lf_import_media(instance, "wrong-save-kind", payload,
+                      (size_t)header.extent_bytes) != LF_UNSUPPORTED ||
+      lf_import_media(instance, SAVE_MEDIA_IDENTITY, payload,
+                      (size_t)header.extent_bytes - 1U) != LF_INVALID_ARGUMENT ||
+      !verify_live_media(instance, initial, sizeof(initial),
+                         initial_info.guest_generation)) {
+    goto cleanup;
+  }
+  if (!save_bytes_match_literal(payload, (size_t)header.extent_bytes,
+                                (uint8_t)SAVE_FIXTURE_EXPECTED_BYTE) ||
+      lf_import_media(instance, SAVE_MEDIA_IDENTITY, payload,
+                      (size_t)header.extent_bytes) != LF_OK ||
+      lf_import_media(instance, SAVE_MEDIA_IDENTITY, payload,
+                      (size_t)header.extent_bytes) != LF_OK ||
+      lf_copy_media(instance, after_import, sizeof(after_import),
+                    &imported_info) != LF_OK ||
+      imported_info.guest_generation != initial_info.guest_generation ||
+      imported_info.extent_bytes != initial_info.extent_bytes ||
+      imported_info.identity == NULL || initial_info.identity == NULL ||
+      strcmp(imported_info.identity, initial_info.identity) != 0 ||
+      memcmp(after_import, payload, (size_t)header.extent_bytes) != 0 ||
+      !advance_save_guest_frame(instance) ||
+      lf_copy_media(instance, continued, sizeof(continued), &continued_info) !=
+          LF_OK ||
+      continued_info.guest_generation <= imported_info.guest_generation ||
+      !save_bytes_match_literal(continued, sizeof(continued),
+                                (uint8_t)SAVE_FIXTURE_CONTINUATION_BYTE)) {
+    goto cleanup;
+  }
+  memcpy(wrong_payload, continued, sizeof(wrong_payload));
+  wrong_payload[0] = 0x7FU;
+  if (lf_import_media(instance, SAVE_MEDIA_IDENTITY, wrong_payload,
+                      (size_t)header.extent_bytes) != LF_INVALID_ARGUMENT ||
+      !verify_live_media(instance, continued, sizeof(continued),
+                         continued_info.guest_generation)) {
+    goto cleanup;
+  }
+  result = 0;
+
+cleanup:
+  (void)lf_destroy(&instance);
+  free(payload);
+  if (result != 0) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: fresh save restorer failed validation or literal continuation\n");
+  } else {
+    (void)printf("nesturbator_save_restorer: imported-byte=3 continuation=4 "
+                 "generation=%" PRIu64 " result=pass\n",
+                 continued_info.guest_generation);
+  }
+  return result;
+}
+
+static int spawn_save_process(const char *executable, const char *mode,
+                              const char *path) {
+  char *const arguments[] = {(char *)executable, (char *)mode, (char *)path,
+                             NULL};
+  pid_t child = 0;
+  int status = 0;
+  int wait_result = 0;
+  if (posix_spawn(&child, executable, NULL, NULL, arguments, environ) != 0) {
+    return 0;
+  }
+  do {
+    wait_result = waitpid(child, &status, 0);
+  } while (wait_result < 0 && errno == EINTR);
+  return wait_result == child && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
+static int exercise_save_restart(const char *executable) {
+  char working_directory[4096];
+  char directory_template[4096];
+  char directory[4096] = {0};
+  char save_path[4096] = {0};
+  size_t restorer = 0U;
+  int directory_length = 0;
+  int save_path_length = 0;
+  int success = 0;
+  if (executable == NULL || getcwd(working_directory,
+                                   sizeof(working_directory)) == NULL) {
+    return 0;
+  }
+  directory_length = snprintf(directory_template, sizeof(directory_template),
+                              "%s/nesturbator-save-XXXXXX",
+                              working_directory);
+  if (directory_length < 0 ||
+      (size_t)directory_length >= sizeof(directory_template) ||
+      mkdtemp(directory_template) == NULL) {
+    return 0;
+  }
+  (void)snprintf(directory, sizeof(directory), "%s", directory_template);
+  save_path_length = snprintf(save_path, sizeof(save_path), "%s/save.bin",
+                              directory);
+  if (save_path_length < 0 || (size_t)save_path_length >= sizeof(save_path) ||
+      !spawn_save_process(executable, "--save-writer", directory)) {
+    goto cleanup;
+  }
+  for (restorer = 0U; restorer < 2U; ++restorer) {
+    if (!spawn_save_process(executable, "--save-restorer", save_path)) {
+      goto cleanup;
+    }
+  }
+  success = 1;
+
+cleanup:
+  if (save_path[0] != '\0') {
+    (void)unlink(save_path);
+  }
+  if (directory[0] != '\0') {
+    (void)rmdir(directory);
+  }
+  if (success) {
+    (void)printf("nesturbator_save_session: writer-exited-before-restorers=2 "
+                 "same-envelope=independent-literal result=pass\n");
+  } else {
+    (void)fprintf(stderr,
+                  "nesturbator_session: sequential save/restart process journey failed\n");
+  }
+  return success;
+}
+
 int main(int argc, char **argv) {
   const uint8_t *pressed_expected_rgb = k_pressed_rgb;
+  if (argc == 3 && strcmp(argv[1], "--save-writer") == 0) {
+    return run_save_writer(argv[2]);
+  }
+  if (argc == 3 && strcmp(argv[1], "--save-restorer") == 0) {
+    return run_save_restorer(argv[2]);
+  }
   if (argc == 3 && strcmp(argv[1], "--emit-fixture") == 0) {
     return emit_fixture(argv[2]);
   }
@@ -1969,13 +2609,13 @@ int main(int argc, char **argv) {
               strcmp(profile.effective_configuration_id,
                      "nesturbator-default") == 0 &&
               profile.media_extent_bytes == 0U,
-          "real content configuration and unsupported media boundary");
+          "real content configuration and dynamic loaded media extent");
   REQUIRE(lf_get_capability("nesturbator-ntsc-v1", LF_CAP_LOGICAL_INPUT,
                             &supported) == LF_OK && supported == 1U,
           "logical input capability");
   REQUIRE(lf_get_capability("nesturbator-ntsc-v1", LF_CAP_IN_MEMORY_MEDIA_COPY,
-                            &supported) == LF_UNSUPPORTED && supported == 0U,
-          "real media copy remains unsupported");
+                            &supported) == LF_OK && supported == 1U,
+          "real media copy capability is supported");
   REQUIRE(check_capability(LF_CAP_SNAPSHOT, LF_UNSUPPORTED, 0U) &&
               check_capability(LF_CAP_HARDWARE_VIDEO, LF_UNSUPPORTED, 0U) &&
               check_capability(LF_CAP_CONCURRENT_USE, LF_UNSUPPORTED, 0U),
@@ -2086,7 +2726,7 @@ int main(int argc, char **argv) {
     REQUIRE(lf_copy_media(instance, &media_byte, sizeof(media_byte),
                           &media_info) == LF_UNSUPPORTED &&
                 media_byte == 0xA5U && media_info.identity == NULL,
-            "real media copy remains unsupported without output mutation");
+            "non-battery NROM has no media span and leaves output unchanged");
   }
 
   {
@@ -2191,6 +2831,10 @@ int main(int argc, char **argv) {
   REQUIRE(retained_audio_count > 0U && k_retained_audio[0] == 0 &&
               k_retained_audio[retained_audio_count - 1U] == 0,
           "host-owned audio copy survives destruction");
+  if (!exercise_save_restart(argv[0])) {
+    exit_code = 1;
+    goto cleanup;
+  }
   (void)printf(
       "nesturbator_session: source=%s profile=nesturbator-ntsc-v1 "
       "fixture=generated-nrom load,input,frame,av,close result=pass "

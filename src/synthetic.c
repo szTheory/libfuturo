@@ -242,11 +242,8 @@ lf_status lf_get_capability(const char *profile_id, lf_capability capability,
       *supported = 1U;
       return LF_OK;
     case LF_CAP_IN_MEMORY_MEDIA_COPY:
-      if (is_synthetic_profile(profile_id)) {
-        *supported = 1U;
-        return LF_OK;
-      }
-      return LF_UNSUPPORTED;
+      *supported = 1U;
+      return LF_OK;
     case LF_CAP_SNAPSHOT:
     case LF_CAP_HARDWARE_VIDEO:
     case LF_CAP_CONCURRENT_USE:
@@ -402,8 +399,8 @@ lf_status lf_copy_media(lf_instance *instance, uint8_t *destination,
     return LF_INVALID_ARGUMENT;
   }
   if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
-    return lf_nesturbator_media_unsupported(instance->nesturbator, destination,
-                                            capacity_bytes, out);
+    return lf_nesturbator_copy_media(instance->nesturbator, destination,
+                                     capacity_bytes, out);
   }
   if (capacity_bytes < LF_SYNTHETIC_MEDIA_EXTENT) {
     return LF_BUFFER_TOO_SMALL;
@@ -416,4 +413,17 @@ lf_status lf_copy_media(lf_instance *instance, uint8_t *destination,
       .guest_generation = instance->media_generation,
   };
   return LF_OK;
+}
+
+lf_status lf_import_media(lf_instance *instance, const char *identity,
+                          const uint8_t *source, size_t extent_bytes) {
+  if (instance == NULL || identity == NULL || identity[0] == '\0' ||
+      source == NULL || extent_bytes == 0U) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
+    return lf_nesturbator_import_media(instance->nesturbator, identity,
+                                       source, extent_bytes);
+  }
+  return LF_UNSUPPORTED;
 }
