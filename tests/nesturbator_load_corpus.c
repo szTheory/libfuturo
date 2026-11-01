@@ -33,7 +33,8 @@
 #define LOAD_MANIFEST_ENTRY_BYTES 1024U
 
 #define LF_LOAD_CLASSIFICATION_CASE_COUNT                                  \
-  (LF_LOAD_ADMISSION_CASE_COUNT + LF_LOAD_LAYOUT_CASE_COUNT)
+  (LF_LOAD_ADMISSION_CASE_COUNT + LF_LOAD_LAYOUT_CASE_COUNT +              \
+   LF_LOAD_BOARD_RAM_CASE_COUNT)
 
 typedef struct guarded_request {
   uint8_t before[LOAD_GUARD_BYTES];
@@ -1236,16 +1237,48 @@ static int load_expected_status_is_known(lf_status status) {
          status == LF_BUFFER_TOO_SMALL || status == LF_RESOURCE_EXHAUSTED;
 }
 
+typedef struct load_expected_row {
+  const char *prefix;
+  uint8_t expected_count;
+} load_expected_row;
+
+static const load_expected_row load_expected_rows[] = {
+    {"A01", 4U}, {"A02", 4U}, {"A03", 3U}, {"A04", 4U},
+    {"A05", 3U}, {"A06", 5U}, {"H01", 4U}, {"H02", 3U},
+    {"H03", 3U}, {"H04", 3U}, {"H05", 6U}, {"H06", 4U},
+    {"H07", 8U}, {"H08", 10U}, {"H09", 2U}, {"S01", 4U},
+    {"S02", 3U}, {"S03", 3U}, {"S04", 2U}, {"S05", 6U},
+    {"S06", 5U}, {"S07", 1U}, {"S08", 4U}, {"S09", 2U},
+    {"E01", 9U}, {"E02", 8U}, {"E03", 2U}, {"E04", 3U},
+    {"E05", 1U}, {"X01", 2U}, {"X02", 2U}, {"X03", 2U},
+    {"X04", 3U}, {"B00", 4U}, {"B01", 7U}, {"B20", 6U},
+    {"B21", 6U}, {"B30", 6U}, {"B31", 7U}, {"B70", 3U},
+    {"B71", 7U}, {"B10", 11U}, {"B11", 9U}, {"B12", 9U},
+    {"B13", 10U}, {"B40", 8U}, {"B41", 4U}, {"B42", 9U},
+    {"B43", 8U}, {"B50", 4U}, {"R01", 8U}, {"R02", 8U},
+    {"R03", 8U}, {"R04", 8U}, {"R05", 5U}, {"R06", 4U},
+    {"R07", 2U}, {"R08", 8U}, {"I01", 4U}, {"I02", 2U},
+    {"I03", 4U},
+};
+
 static int validate_case_inventory(void) {
   const size_t admission_count = sizeof(lf_load_admission_cases) /
                                  sizeof(lf_load_admission_cases[0]);
   const size_t layout_count = sizeof(lf_load_layout_cases) /
                               sizeof(lf_load_layout_cases[0]);
-  const size_t count = admission_count + layout_count;
+  const size_t board_ram_count = sizeof(lf_load_board_ram_cases) /
+                                 sizeof(lf_load_board_ram_cases[0]);
+  const size_t count = admission_count + layout_count + board_ram_count;
+  const size_t expected_row_count =
+      sizeof(load_expected_rows) / sizeof(load_expected_rows[0]);
+  uint16_t observed_ids[sizeof(load_expected_rows) /
+                        sizeof(load_expected_rows[0])] = {0U};
+  size_t expected_total = 0U;
   size_t left = 0U;
-  size_t right = 0U;
+  size_t row = 0U;
   if (admission_count != LF_LOAD_ADMISSION_CASE_COUNT ||
       layout_count != LF_LOAD_LAYOUT_CASE_COUNT ||
+      board_ram_count != LF_LOAD_BOARD_RAM_CASE_COUNT ||
       count != LF_LOAD_CLASSIFICATION_CASE_COUNT ||
       count > LF_LOAD_CORPUS_MAX_DESCRIPTORS) {
     (void)fprintf(stderr,
@@ -1254,29 +1287,77 @@ static int validate_case_inventory(void) {
                   (unsigned int)LF_LOAD_CORPUS_MAX_DESCRIPTORS);
     return 0;
   }
+  for (row = 0U; row < expected_row_count; ++row) {
+    expected_total += load_expected_rows[row].expected_count;
+  }
+  if (expected_total != count) {
+    (void)fprintf(stderr,
+                  "load_corpus: row_inventory_count=%zu expected=%zu\n",
+                  expected_total, count);
+    return 0;
+  }
   for (left = 0U; left < count; ++left) {
-    const char *left_id = left < admission_count
-                              ? lf_load_admission_cases[left].id
-                              : lf_load_layout_cases[left - admission_count].id;
-    const lf_status left_status =
-        left < admission_count
-            ? lf_load_admission_cases[left].expected_status
-            : lf_load_layout_cases[left - admission_count].expected_status;
+    const char *left_id = NULL;
+    lf_status left_status = LF_INVALID_ARGUMENT;
+    size_t row_index = 0U;
+    unsigned int ordinal = 0U;
+    uint16_t id_bit = 0U;
+    if (left < admission_count) {
+      left_id = lf_load_admission_cases[left].id;
+      left_status = lf_load_admission_cases[left].expected_status;
+    } else if (left < admission_count + layout_count) {
+      const size_t layout_index = left - admission_count;
+      left_id = lf_load_layout_cases[layout_index].id;
+      left_status = lf_load_layout_cases[layout_index].expected_status;
+    } else {
+      const size_t board_ram_index = left - admission_count - layout_count;
+      left_id = lf_load_board_ram_cases[board_ram_index].id;
+      left_status = lf_load_board_ram_cases[board_ram_index].expected_status;
+    }
     if (left_id == NULL || left_id[0] == '\0' ||
         !load_expected_status_is_known(left_status)) {
       (void)fprintf(stderr, "load_corpus: invalid_inventory_record index=%zu\n",
                     left);
       return 0;
     }
-    for (right = left + 1U; right < count; ++right) {
-      const char *right_id =
-          right < admission_count
-              ? lf_load_admission_cases[right].id
-              : lf_load_layout_cases[right - admission_count].id;
-      if (right_id != NULL && strcmp(left_id, right_id) == 0) {
-        (void)fprintf(stderr, "load_corpus: duplicate_case id=%s\n", left_id);
-        return 0;
+    if (strlen(left_id) != 6U || left_id[3] != '-' ||
+        left_id[4] < '0' || left_id[4] > '9' ||
+        left_id[5] < '0' || left_id[5] > '9') {
+      (void)fprintf(stderr, "load_corpus: malformed_case_id id=%s\n", left_id);
+      return 0;
+    }
+    ordinal = (unsigned int)(left_id[4] - '0') * 10U +
+              (unsigned int)(left_id[5] - '0');
+    for (row_index = 0U; row_index < expected_row_count; ++row_index) {
+      if (strncmp(left_id, load_expected_rows[row_index].prefix, 3U) == 0) {
+        break;
       }
+    }
+    if (row_index == expected_row_count ||
+        ordinal == 0U ||
+        ordinal > load_expected_rows[row_index].expected_count) {
+      (void)fprintf(stderr, "load_corpus: unexpected_case_id id=%s\n", left_id);
+      return 0;
+    }
+    id_bit = (uint16_t)(UINT16_C(1) << (ordinal - 1U));
+    if ((observed_ids[row_index] & id_bit) != 0U) {
+      (void)fprintf(stderr, "load_corpus: duplicate_case id=%s\n", left_id);
+      return 0;
+    }
+    observed_ids[row_index] |= id_bit;
+  }
+  for (row = 0U; row < expected_row_count; ++row) {
+    const uint16_t complete_mask =
+        (uint16_t)((UINT16_C(1) << load_expected_rows[row].expected_count) -
+                   UINT16_C(1));
+    if (observed_ids[row] != complete_mask) {
+      (void)fprintf(stderr,
+                    "load_corpus: incomplete_case_row row=%s observed=%u "
+                    "expected=%u\n",
+                    load_expected_rows[row].prefix,
+                    (unsigned int)observed_ids[row],
+                    (unsigned int)complete_mask);
+      return 0;
     }
   }
   return 1;
@@ -1304,18 +1385,15 @@ static int load_matrix_case_digest(const lf_load_case *load_case,
   return 1;
 }
 
-static int run_classification_matrix(void) {
-  load_content_span span = {0};
+static int run_matrix_batch(const lf_load_matrix_case *matrix_cases,
+                            size_t first, size_t end,
+                            load_content_span *span, size_t *executed) {
   size_t index = 0U;
-  size_t executed = 0U;
-  int ok = 0;
-  if (!validate_case_inventory() ||
-      !load_content_span_create(&span, LOAD_MAX_ACCESSIBLE_BYTES)) {
-    (void)fprintf(stderr, "load_corpus: layout_matrix_setup_failed\n");
+  if (matrix_cases == NULL || span == NULL || executed == NULL || first > end) {
     return 0;
   }
-  for (index = 0U; index < LF_LOAD_LAYOUT_CASE_COUNT; ++index) {
-    const lf_load_matrix_case *matrix_case = &lf_load_layout_cases[index];
+  for (index = first; index < end; ++index) {
+    const lf_load_matrix_case *matrix_case = &matrix_cases[index];
     lf_load_case load_case;
     lf_status actual_status = LF_INVALID_ARGUMENT;
     char content_digest[65];
@@ -1327,33 +1405,35 @@ static int run_classification_matrix(void) {
     int case_ok = 0;
     if (!load_matrix_case_build(matrix_case, &load_case,
                                 &declared_size_representable) ||
-        !load_content_span_prepare(&span, load_case.header,
+        !load_content_span_prepare(span, load_case.header,
                                    load_case.actual_extent) ||
-        !load_matrix_case_digest(&load_case, &span, content_digest)) {
-      (void)fprintf(stderr, "load_corpus: layout_case_setup_failed case=%s\n",
+        !load_matrix_case_digest(&load_case, span, content_digest)) {
+      (void)fprintf(stderr,
+                    "load_corpus: classification_case_setup_failed case=%s\n",
                     matrix_case->id);
-      goto cleanup;
+      return 0;
     }
     (void)declared_size_representable;
     if (load_case.expected_status == LF_OK) {
       history = "classification-only-load-destroy";
-      case_ok = load_run_accepted_case(&load_case, &span, &actual_status);
+      case_ok = load_run_accepted_case(&load_case, span, &actual_status);
     } else {
       history = "unloaded+loaded-refusal";
-      case_ok = load_run_unloaded_case(&load_case, &span, &actual_status);
+      case_ok = load_run_unloaded_case(&load_case, span, &actual_status);
       if (case_ok != 0) {
-        case_ok = load_run_loaded_refusal_case(&load_case, &span,
+        case_ok = load_run_loaded_refusal_case(&load_case, span,
                                                &actual_status);
       }
     }
     if (case_ok == 0 || actual_status != load_case.expected_status ||
-        !load_content_span_unchanged(&span, load_case.header,
+        !load_content_span_unchanged(span, load_case.header,
                                      load_case.actual_extent)) {
       (void)fprintf(stderr,
-                    "load_corpus: layout_case_failed case=%s expected=%s actual=%s\n",
+                    "load_corpus: classification_case_failed case=%s "
+                    "expected=%s actual=%s\n",
                     load_case.id, load_status_name(load_case.expected_status),
                     load_status_name(actual_status));
-      goto cleanup;
+      return 0;
     }
     finished = clock();
     if (started != (clock_t)-1 && finished != (clock_t)-1 &&
@@ -1370,17 +1450,24 @@ static int run_classification_matrix(void) {
         load_case.id, load_status_name(load_case.expected_status),
         load_status_name(actual_status), history, content_digest,
         elapsed_seconds);
-    ++executed;
+    ++(*executed);
   }
-  if (executed != LF_LOAD_LAYOUT_CASE_COUNT) {
-    (void)fprintf(stderr, "load_corpus: layouts_executed=%zu expected=%u\n",
-                  executed, (unsigned int)LF_LOAD_LAYOUT_CASE_COUNT);
-    goto cleanup;
+  return 1;
+}
+
+static int run_classification_matrix(void) {
+  load_content_span span = {0};
+  size_t executed = 0U;
+  int ok = 0;
+  if (!validate_case_inventory() ||
+      !load_content_span_create(&span, LOAD_MAX_ACCESSIBLE_BYTES)) {
+    (void)fprintf(stderr, "load_corpus: layout_matrix_setup_failed\n");
+    return 0;
   }
-  ok = 1;
-cleanup:
+  ok = run_matrix_batch(lf_load_layout_cases, 0U,
+                        LF_LOAD_LAYOUT_CASE_COUNT, &span, &executed);
   load_content_span_destroy(&span);
-  if (ok != 0) {
+  if (ok != 0 && executed == LF_LOAD_LAYOUT_CASE_COUNT) {
     (void)printf(
         "nesturbator_load_corpus: source=%s profile=%s "
         "recipe=lf-load-matrix-1 mode=layouts executed=%zu/expected=%u "
@@ -1389,6 +1476,8 @@ cleanup:
         "assertion-complete=true result=pass\n",
         LIBFUTURO_NESTURBATOR_SOURCE_REVISION, LOAD_PROFILE_ID, executed,
         (unsigned int)LF_LOAD_LAYOUT_CASE_COUNT);
+  } else {
+    ok = 0;
   }
   return ok;
 }
@@ -1544,6 +1633,35 @@ static int load_format_layout_manifest(const lf_load_matrix_case *matrix_case,
   return written > 0 && (size_t)written < LOAD_MANIFEST_ENTRY_BYTES;
 }
 
+static int load_manifest_append_matrix_range(
+    uint8_t *manifest, size_t capacity, size_t *manifest_size,
+    size_t *manifest_rows, const lf_load_matrix_case *matrix_cases,
+    size_t first, size_t end, load_content_span *span) {
+  size_t index = 0U;
+  if (manifest == NULL || manifest_size == NULL || manifest_rows == NULL ||
+      matrix_cases == NULL || span == NULL || first > end ||
+      *manifest_size > capacity) {
+    return 0;
+  }
+  for (index = first; index < end; ++index) {
+    char entry[LOAD_MANIFEST_ENTRY_BYTES];
+    size_t measured_entry_size = 0U;
+    if (!load_format_layout_manifest(&matrix_cases[index], span, entry)) {
+      return 0;
+    }
+    measured_entry_size = strlen(entry);
+    if (measured_entry_size == 0U ||
+        measured_entry_size > capacity - *manifest_size) {
+      return 0;
+    }
+    memcpy(manifest + *manifest_size, entry, measured_entry_size);
+    *manifest_size += measured_entry_size;
+    ++(*manifest_rows);
+    (void)fputs(entry, stdout);
+  }
+  return 1;
+}
+
 static int run_manifest(void) {
   load_content_span span = {0};
   uint8_t manifest[LF_LOAD_CLASSIFICATION_CASE_COUNT *
@@ -1552,6 +1670,7 @@ static int run_manifest(void) {
   char manifest_digest_hex[sizeof(manifest_digest) * 2U + 1U];
   size_t index = 0U;
   size_t manifest_size = 0U;
+  size_t manifest_rows = 0U;
   int ok = 0;
   if (!validate_case_inventory() ||
       !load_content_span_create(&span, LOAD_MAX_ACCESSIBLE_BYTES)) {
@@ -1576,25 +1695,22 @@ static int run_manifest(void) {
     }
     memcpy(manifest + manifest_size, entry, measured_entry_size);
     manifest_size += measured_entry_size;
+    ++manifest_rows;
     (void)fputs(entry, stdout);
   }
-  for (index = 0U; index < LF_LOAD_LAYOUT_CASE_COUNT; ++index) {
-    char entry[LOAD_MANIFEST_ENTRY_BYTES];
-    size_t measured_entry_size = 0U;
-    if (!load_format_layout_manifest(&lf_load_layout_cases[index], &span,
-                                     entry)) {
-      goto cleanup;
-    }
-    measured_entry_size = strlen(entry);
-    if (measured_entry_size == 0U ||
-        measured_entry_size > sizeof(manifest) - manifest_size) {
-      goto cleanup;
-    }
-    memcpy(manifest + manifest_size, entry, measured_entry_size);
-    manifest_size += measured_entry_size;
-    (void)fputs(entry, stdout);
+  if (!load_manifest_append_matrix_range(
+          manifest, sizeof(manifest), &manifest_size, &manifest_rows,
+          lf_load_layout_cases, 0U, 30U, &span) ||
+      !load_manifest_append_matrix_range(
+          manifest, sizeof(manifest), &manifest_size, &manifest_rows,
+          lf_load_board_ram_cases, 0U, LF_LOAD_BOARD_RAM_CASE_COUNT, &span) ||
+      !load_manifest_append_matrix_range(
+          manifest, sizeof(manifest), &manifest_size, &manifest_rows,
+          lf_load_layout_cases, 30U, LF_LOAD_LAYOUT_CASE_COUNT, &span)) {
+    goto cleanup;
   }
   if (manifest_size == 0U ||
+      manifest_rows != LF_LOAD_CLASSIFICATION_CASE_COUNT ||
       LF_LOAD_CLASSIFICATION_CASE_COUNT > LF_LOAD_CORPUS_MAX_DESCRIPTORS) {
     goto cleanup;
   }
@@ -1622,7 +1738,7 @@ cleanup:
   return ok;
 }
 
-static int run_admission(void) {
+static int run_admission(size_t *executed_out, int print_summary) {
   load_content_span span = {0};
   size_t index = 0U;
   size_t executed = 0U;
@@ -1670,7 +1786,10 @@ static int run_admission(void) {
   ok = 1;
 cleanup:
   load_content_span_destroy(&span);
-  if (ok != 0) {
+  if (executed_out != NULL) {
+    *executed_out = executed;
+  }
+  if (ok != 0 && print_summary != 0) {
     (void)printf(
         "nesturbator_load_corpus: source=%s profile=nesturbator-ntsc-v1 "
         "recipe=lf-load-matrix-1 mode=admission executed=%zu/expected=%u "
@@ -1679,6 +1798,50 @@ cleanup:
         LF_LOAD_ADMISSION_CASE_COUNT);
   }
   return ok;
+}
+
+static int run_all(void) {
+  load_content_span span = {0};
+  size_t admission_executed = 0U;
+  size_t matrix_executed = 0U;
+  size_t executed = 0U;
+  int ok = 0;
+  if (!run_admission(&admission_executed, 0) ||
+      admission_executed != LF_LOAD_ADMISSION_CASE_COUNT) {
+    return 0;
+  }
+  if (!load_content_span_create(&span, LOAD_MAX_ACCESSIBLE_BYTES)) {
+    (void)fprintf(stderr, "load_corpus: all_matrix_setup_failed\n");
+    return 0;
+  }
+  ok = run_matrix_batch(lf_load_layout_cases, 0U, 30U, &span,
+                        &matrix_executed);
+  if (ok != 0) {
+    ok = run_matrix_batch(lf_load_board_ram_cases, 0U,
+                          LF_LOAD_BOARD_RAM_CASE_COUNT, &span,
+                          &matrix_executed);
+  }
+  if (ok != 0) {
+    ok = run_matrix_batch(lf_load_layout_cases, 30U,
+                          LF_LOAD_LAYOUT_CASE_COUNT, &span,
+                          &matrix_executed);
+  }
+  executed = admission_executed + matrix_executed;
+  load_content_span_destroy(&span);
+  if (ok == 0 || executed != LF_LOAD_CLASSIFICATION_CASE_COUNT) {
+    (void)fprintf(stderr,
+                  "load_corpus: all_executed=%zu expected=%u\n", executed,
+                  (unsigned int)LF_LOAD_CLASSIFICATION_CASE_COUNT);
+    return 0;
+  }
+  (void)printf(
+      "nesturbator_load_corpus: source=%s profile=%s "
+      "recipe=lf-load-matrix-1 mode=all executed=%zu/expected=%u "
+      "immediate-media=full continuation-frames=3 assertion-complete=true "
+      "result=pass\n",
+      LIBFUTURO_NESTURBATOR_SOURCE_REVISION, LOAD_PROFILE_ID, executed,
+      (unsigned int)LF_LOAD_CLASSIFICATION_CASE_COUNT);
+  return 1;
 }
 
 static int run_tracer(void) {
@@ -1712,7 +1875,7 @@ int main(int argc, char **argv) {
   int ok = 0;
   if (argc != 2 || argv == NULL) {
     (void)fprintf(stderr,
-                  "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--manifest\n");
+                  "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--all|--manifest\n");
     return 2;
   }
   if (strcmp(argv[1], "--tracer") == 0) {
@@ -1728,15 +1891,18 @@ int main(int argc, char **argv) {
     return 0;
   }
   if (strcmp(argv[1], "--admission") == 0) {
-    return run_admission() == 0 ? 1 : 0;
+    return run_admission(NULL, 1) == 0 ? 1 : 0;
   }
   if (strcmp(argv[1], "--layouts") == 0) {
     return run_classification_matrix() == 0 ? 1 : 0;
+  }
+  if (strcmp(argv[1], "--all") == 0) {
+    return run_all() == 0 ? 1 : 0;
   }
   if (strcmp(argv[1], "--manifest") == 0) {
     return run_manifest() == 0 ? 1 : 0;
   }
   (void)fprintf(stderr,
-                "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--manifest\n");
+                "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--all|--manifest\n");
   return 2;
 }
