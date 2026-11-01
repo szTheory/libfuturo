@@ -1871,11 +1871,71 @@ static int run_tracer(void) {
   return ok;
 }
 
+static int run_allocation_probe(void) {
+  load_content_span span = {0};
+  load_allocation_tracker tracker = {0};
+  lf_instance *instance = NULL;
+  lf_load_case load_case;
+  guarded_request request;
+  guarded_request request_before;
+  guarded_result result;
+  guarded_result result_before;
+  uint8_t configuration[LOAD_CONFIG_STORAGE_BYTES];
+  uint8_t configuration_before[LOAD_CONFIG_STORAGE_BYTES];
+  const lf_load_request *request_pointer = NULL;
+  lf_load_result *result_pointer = NULL;
+  lf_status status = LF_INVALID_ARGUMENT;
+  int ok = 0;
+
+  if (strcmp(lf_load_board_ram_cases[0].id, "B00-01") != 0 ||
+      !load_matrix_case_build(&lf_load_board_ram_cases[0], &load_case, NULL) ||
+      load_case.expected_status != LF_OK ||
+      !load_content_span_create(&span, load_case.actual_extent) ||
+      !load_content_span_prepare(&span, load_case.header,
+                                 load_case.actual_extent) ||
+      !load_run_accepted_case(&load_case, &span, NULL) ||
+      !load_tracker_create(&tracker, &instance) ||
+      !load_build_case_records(&load_case, &span, &request, &result,
+                               configuration, &request_before, &result_before,
+                               configuration_before, &request_pointer,
+                               &result_pointer)) {
+    (void)fprintf(stderr, "load_corpus: allocation_probe_setup_failed\n");
+    goto cleanup;
+  }
+  tracker.fail_on_call = tracker.calls + 1U;
+  status = lf_load(instance, request_pointer, result_pointer);
+  if (status != LF_RESOURCE_EXHAUSTED) {
+    (void)fprintf(stderr,
+                  "load_corpus: allocation_status_mismatch layout=F01 case=B00-01 expected=LF_RESOURCE_EXHAUSTED actual=%s\n",
+                  load_status_name(status));
+    goto cleanup;
+  }
+  if (!load_result_is_unloaded(result_pointer) ||
+      !load_case_io_unchanged(&load_case, &span, &request, &result,
+                              configuration, &request_before, &result_before,
+                              configuration_before)) {
+    (void)fprintf(stderr,
+                  "load_corpus: allocation_probe_preservation_failed layout=F01 case=B00-01\n");
+    goto cleanup;
+  }
+  ok = 1;
+
+cleanup:
+  if (instance != NULL && lf_destroy(&instance) != LF_OK) {
+    ok = 0;
+  }
+  if (!load_tracker_balanced(&tracker)) {
+    ok = 0;
+  }
+  load_content_span_destroy(&span);
+  return ok;
+}
+
 int main(int argc, char **argv) {
   int ok = 0;
   if (argc != 2 || argv == NULL) {
     (void)fprintf(stderr,
-                  "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--all|--manifest\n");
+                  "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--all|--manifest|--allocations\n");
     return 2;
   }
   if (strcmp(argv[1], "--tracer") == 0) {
@@ -1902,7 +1962,10 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "--manifest") == 0) {
     return run_manifest() == 0 ? 1 : 0;
   }
+  if (strcmp(argv[1], "--allocations") == 0) {
+    return run_allocation_probe() == 0 ? 1 : 0;
+  }
   (void)fprintf(stderr,
-                "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--all|--manifest\n");
+                "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--all|--manifest|--allocations\n");
   return 2;
 }
