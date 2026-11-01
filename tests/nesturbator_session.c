@@ -2524,6 +2524,9 @@ int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "--save-writer") == 0) {
     return run_save_writer(argv[2]);
   }
+  if (argc == 2 && strcmp(argv[1], "--save-restart") == 0) {
+    return exercise_save_restart(argv[0]) ? 0 : 1;
+  }
   if (argc == 3 && strcmp(argv[1], "--save-restorer") == 0) {
     return run_save_restorer(argv[2]);
   }
