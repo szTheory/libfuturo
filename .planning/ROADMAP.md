@@ -125,7 +125,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 
 ### Phase 4: Reproducible Installed Consumer
 
-**Goal:** A new integrator can reproduce the complete native headless journey using installed public artifacts and tell exactly which contract obligations and profile were verified.
+**Goal:** As a new integrator, I want to reproduce the complete native headless journey using installed public artifacts, so that I can tell exactly which contract obligations and profile were verified.
 **Mode:** mvp
 **Depends on:** Phase 3
 **Requirements:** SPEC-01, CONF-03, CONS-01, CONS-02, AUTO-01, AUTO-02, AUTO-03
