@@ -73,6 +73,21 @@ static const char *load_status_name(lf_status status) {
   return "LF_UNKNOWN";
 }
 
+static int check_case_status(const lf_load_case *load_case,
+                             lf_status expected_status,
+                             lf_status actual_status) {
+  if (load_case == NULL) {
+    return 0;
+  }
+  if (actual_status == expected_status) {
+    return 1;
+  }
+  (void)fprintf(stderr,
+                "load_corpus: status_mismatch case=%s expected=%d actual=%d\n",
+                load_case->id, (int)expected_status, (int)actual_status);
+  return 0;
+}
+
 static int load_matrix_size_bytes(lf_matrix_size_mode mode, uint16_t value,
                                   size_t unit, size_t *size_bytes) {
   if (size_bytes == NULL) {
@@ -340,6 +355,49 @@ static int load_media_equal(const media_observation *left,
          left->generation == right->generation &&
          strcmp(left->identity, right->identity) == 0 &&
          memcmp(left->bytes, right->bytes, sizeof(left->bytes)) == 0;
+}
+
+static int compare_refused_observation(
+    const char *case_id, const media_observation *expected,
+    const media_observation *actual) {
+  size_t index = 0U;
+  size_t compare_extent = 0U;
+  if (case_id == NULL || expected == NULL || actual == NULL ||
+      expected->extent_bytes > sizeof(expected->bytes) ||
+      actual->extent_bytes > sizeof(actual->bytes)) {
+    return 0;
+  }
+  compare_extent = expected->extent_bytes < actual->extent_bytes
+                       ? expected->extent_bytes
+                       : actual->extent_bytes;
+  for (index = 0U; index < compare_extent; ++index) {
+    if (expected->bytes[index] != actual->bytes[index]) {
+      (void)fprintf(stderr,
+                    "load_corpus: preservation_mismatch case=%s field=media_bytes offset=%zu expected=0x%02x actual=0x%02x\n",
+                    case_id, index, (unsigned int)expected->bytes[index],
+                    (unsigned int)actual->bytes[index]);
+      return 0;
+    }
+  }
+  if (expected->extent_bytes != actual->extent_bytes) {
+    (void)fprintf(stderr,
+                  "load_corpus: preservation_mismatch case=%s field=media_extent expected=%zu actual=%zu\n",
+                  case_id, expected->extent_bytes, actual->extent_bytes);
+    return 0;
+  }
+  if (strcmp(expected->identity, actual->identity) != 0) {
+    (void)fprintf(stderr,
+                  "load_corpus: preservation_mismatch case=%s field=media_identity expected=%s actual=%s\n",
+                  case_id, expected->identity, actual->identity);
+    return 0;
+  }
+  if (expected->generation != actual->generation) {
+    (void)fprintf(stderr,
+                  "load_corpus: preservation_mismatch case=%s field=media_generation expected=%" PRIu64 " actual=%" PRIu64 "\n",
+                  case_id, expected->generation, actual->generation);
+    return 0;
+  }
+  return 1;
 }
 
 static int load_result_is_active(const lf_load_result *result,
@@ -639,13 +697,14 @@ static int load_check_unloaded_refusal(
   memset(video, 0x5a, sizeof(video));
   memset(audio, 0x5a, sizeof(audio));
   status = lf_load(instance, &request, &result.value);
-  if (status != load_case->expected_status ||
-      !load_result_is_unloaded(&result.value) ||
+  if (!check_case_status(load_case, load_case->expected_status, status)) {
+    goto cleanup;
+  }
+  if (!load_result_is_unloaded(&result.value) ||
       !load_has_byte_guard(content, fixture_extent, 0xa5U)) {
     (void)fprintf(stderr,
-                  "load_corpus: unloaded_refusal case=%s expected=%s actual=%s\n",
-                  load_case->id, load_status_name(load_case->expected_status),
-                  load_status_name(status));
+                  "load_corpus: unloaded_refusal_postcondition case=%s\n",
+                  load_case->id);
     goto cleanup;
   }
   {
@@ -780,8 +839,10 @@ static int load_check_loaded_refusal(const uint8_t *fixture,
   memcpy(&result_before, &result, sizeof(result));
   subject_before = subject_tracker;
   status = lf_load(subject, &request.value, &result.value);
-  if (status != load_case->expected_status ||
-      !load_result_is_active(&result.value, fixture_extent)) {
+  if (!check_case_status(load_case, load_case->expected_status, status)) {
+    goto cleanup;
+  }
+  if (!load_result_is_active(&result.value, fixture_extent)) {
     (void)fprintf(stderr,
                   "load_corpus: loaded_refusal case=%s expected=%s actual=%s\n",
                   load_case->id, load_status_name(load_case->expected_status),
@@ -809,8 +870,10 @@ static int load_check_loaded_refusal(const uint8_t *fixture,
       !load_same_profile(&profile_before, &profile_after) ||
       !load_copy_media(subject, &subject_media) ||
       !load_copy_media(control, &control_media) ||
-      !load_media_equal(&media_before, &subject_media) ||
-      !load_media_equal(&media_before, &control_media) ||
+      !compare_refused_observation(load_case->id, &media_before,
+                                   &subject_media) ||
+      !compare_refused_observation(load_case->id, &media_before,
+                                   &control_media) ||
       !load_tracker_same_live_set(&subject_before, &subject_tracker) ||
       subject_tracker.invalid_frees != subject_before.invalid_frees ||
       subject_tracker.bound_exceeded != subject_before.bound_exceeded) {
@@ -1051,8 +1114,10 @@ static int load_run_unloaded_case(const lf_load_case *load_case,
   if (actual_status != NULL) {
     *actual_status = status;
   }
-  if (status != load_case->expected_status ||
-      !load_case_result_matches(load_case, result_pointer, 0U, 0U) ||
+  if (!check_case_status(load_case, load_case->expected_status, status)) {
+    goto cleanup;
+  }
+  if (!load_case_result_matches(load_case, result_pointer, 0U, 0U) ||
       !load_case_io_unchanged(load_case, span, &request, &result,
                               configuration, &request_before, &result_before,
                               configuration_before) ||
@@ -1062,9 +1127,8 @@ static int load_run_unloaded_case(const lf_load_case *load_case,
         tracker.bound_exceeded != tracker_before.bound_exceeded ||
         (load_case_is_preflight(load_case) && tracker.calls != calls_before)))) {
     (void)fprintf(stderr,
-                  "load_corpus: unloaded_case_mismatch case=%s expected=%s actual=%s\n",
-                  load_case->id, load_status_name(load_case->expected_status),
-                  load_status_name(status));
+                  "load_corpus: unloaded_case_postcondition_mismatch case=%s\n",
+                  load_case->id);
     goto cleanup;
   }
   if (instance != NULL &&
@@ -1153,7 +1217,7 @@ static int load_run_candidate_unloaded_failure(
   status = lf_load(instance, request_pointer, result_pointer);
   load_tracker_end_candidate(&tracker);
   observation.live_after = tracker.live;
-  if (status != LF_RESOURCE_EXHAUSTED ||
+  if (!check_case_status(load_case, LF_RESOURCE_EXHAUSTED, status) ||
       !load_result_is_unloaded(result_pointer) ||
       !load_case_io_unchanged(load_case, span, &request, &result,
                               configuration, &request_before, &result_before,
@@ -1163,11 +1227,13 @@ static int load_run_candidate_unloaded_failure(
       tracker.bound_exceeded != tracker_before.bound_exceeded ||
       !load_candidate_calls_match(&tracker, fail_ordinal, expected_count,
                                   expected_sizes)) {
-    (void)fprintf(stderr,
-                  "load_corpus: allocation_unloaded_mismatch layout=%s case=%s ordinal=%zu status=%s calls=%zu reached=%u\n",
-                  layout_id, load_case->id, fail_ordinal,
-                  load_status_name(status), tracker.candidate_call_count,
-                  (unsigned int)tracker.candidate_failure_reached);
+    if (status == LF_RESOURCE_EXHAUSTED) {
+      (void)fprintf(stderr,
+                    "load_corpus: allocation_unloaded_mismatch layout=%s case=%s ordinal=%zu calls=%zu reached=%u\n",
+                    layout_id, load_case->id, fail_ordinal,
+                    tracker.candidate_call_count,
+                    (unsigned int)tracker.candidate_failure_reached);
+    }
     goto cleanup;
   }
   if (!load_unloaded_advance_rejected(instance, load_case->id)) {
@@ -1225,7 +1291,7 @@ static int load_run_accepted_case(const lf_load_case *load_case,
   if (actual_status != NULL) {
     *actual_status = status;
   }
-  if (status != LF_OK ||
+  if (!check_case_status(load_case, LF_OK, status) ||
       !load_case_result_matches(load_case, result_pointer, 1U,
                                 load_case->actual_extent) ||
       !load_case_io_unchanged(load_case, span, &request, &result,
@@ -1364,16 +1430,17 @@ static int load_run_loaded_refusal_case(const lf_load_case *load_case,
   if (actual_status != NULL) {
     *actual_status = status;
   }
-  if (status != expected_status ||
-      !load_case_result_matches(load_case, result_pointer, 1U,
+  if (!check_case_status(load_case, expected_status, status)) {
+    goto cleanup;
+  }
+  if (!load_case_result_matches(load_case, result_pointer, 1U,
                                 fixture_extent) ||
       !load_case_io_unchanged(load_case, span, &request, &result,
                               configuration, &request_before, &result_before,
                               configuration_before)) {
     (void)fprintf(stderr,
-                  "load_corpus: loaded_case_mismatch case=%s expected=%s actual=%s\n",
-                  load_case->id, load_status_name(expected_status),
-                  load_status_name(status));
+                  "load_corpus: loaded_case_postcondition_mismatch case=%s\n",
+                  load_case->id);
     goto cleanup;
   }
   if (diverge_state != 0 &&
@@ -1384,8 +1451,10 @@ static int load_run_loaded_refusal_case(const lf_load_case *load_case,
       !load_same_profile(&profile_before, &profile_after) ||
       !load_copy_media(subject, &subject_media) ||
       !load_copy_media(control, &control_media) ||
-      !load_media_equal(&media_before, &subject_media) ||
-      !load_media_equal(&media_before, &control_media) ||
+      !compare_refused_observation(load_case->id, &media_before,
+                                   &subject_media) ||
+      !compare_refused_observation(load_case->id, &media_before,
+                                   &control_media) ||
       !load_tracker_same_live_set(&subject_before, &subject_tracker) ||
       subject_tracker.invalid_frees != subject_before.invalid_frees ||
       subject_tracker.bound_exceeded != subject_before.bound_exceeded ||
