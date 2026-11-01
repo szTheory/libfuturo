@@ -103,6 +103,14 @@ add_required_consumer_test(nesturbator_frame_failures nesturbator_session
   --frame-failures
 )
 set_tests_properties(nesturbator_frame_failures PROPERTIES TIMEOUT 30)
+add_test(
+  NAME nesturbator_oracle_negative_control
+  COMMAND "${CMAKE_COMMAND}"
+    "-DNESTURBATOR_SESSION_EXE=$<TARGET_FILE:nesturbator_session>"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectNesturbatorOracleFailure.cmake"
+)
+file(APPEND "${_required_tests}" "nesturbator_oracle_negative_control\n")
+set_tests_properties(nesturbator_oracle_negative_control PROPERTIES TIMEOUT 30)
 
 file(STRINGS "${_required_tests}" _registered_required_tests)
 foreach(test_name IN LISTS _registered_required_tests)
