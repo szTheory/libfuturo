@@ -57,10 +57,11 @@ After each positive call, the synthetic guest's four media bytes are `[76,70,n,a
 
 This is an in-memory guest result. The profile does not import media, access files, acknowledge durable storage, or demonstrate recovery across process restart.
 
-The profile does not load cartridge content. A well-formed `lf_load` request
-returns `LF_UNSUPPORTED`; a missing request or a record with the wrong
-`struct_size` returns `LF_INVALID_ARGUMENT`. Either result leaves guest state
-and pending input unchanged.
+The profile does not load cartridge content. An `lf_load` request with a
+non-NULL, non-empty content span returns `LF_UNSUPPORTED`; a missing request,
+missing content pointer, empty span, or record with the wrong `struct_size`
+returns `LF_INVALID_ARGUMENT`. Either result leaves guest state and pending
+input unchanged.
 
 ## Ownership, errors, and postconditions
 
