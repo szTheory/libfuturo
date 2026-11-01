@@ -1,18 +1,19 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 02
+current_phase_name: Real-Core Session and Defined Failures
 status: gaps_found
-stopped_at: Phase 02 refreshed; CORE-03 coverage gap awaits gap-closure planning
-last_updated: "2026-11-01T18:08:45Z"
+stopped_at: Phase 02 CORE-03 context gathered; gap planning next; acceptance remains pending
+last_updated: "2026-11-01T18:29:55.649Z"
 last_activity: 2026-11-01
-last_activity_desc: Phase 02 checks and review fixes pass; fresh verifier reports CORE-03 gap
-state_head: 18e41d842398aa43f1a48d4f83116d55e35c4efa
+last_activity_desc: focused gap discussion captured after three research lenses and an adversarial pass; no product checks or implementation ran
+state_head: fc59d753c156e66188537407fcb6948fd98c97c9
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 15
   completed_plans: 15
-  percent: 100
+  percent: 75
 ---
 
 # Project State
@@ -22,16 +23,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-01)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 02 verification refreshed; plan bounded CORE-03 gap closure before further snapshot refreshes
+**Current focus:** Phase 02 CORE-03 discussion captured; create additional gap-closure plans from 02-CONTEXT.md
 
 ## Current Position
 
 Phase: 02 — Real-Core Session and Defined Failures (current verification: gaps_found)
 Plan: 3 of 3 complete; no plans re-executed; all 15 milestone plan summaries retained
 Status: Named behaviors pass; broader CORE-03 parser-input coverage remains pending
-Last activity: 2026-11-01 — final canonical local check passed; two documentation review warnings fixed; verifier refreshed with a current fingerprint
+Last activity: 2026-11-01 — focused gap discussion captured after three research lenses and an adversarial pass; no product checks or implementation ran
 
-Progress: all planned tasks complete; Phase 02 acceptance and milestone close remain pending
+Progress: [████████░░] 75%
 
 ## Performance Metrics
 
@@ -138,7 +139,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-11-01T18:08:45Z
-Stopped at: Phase 02 verification refresh complete; acceptance remains pending for CORE-03
-Resume file: .planning/phases/02-real-core-session-and-defined-failures/02-VERIFICATION.md
-Next useful action: Maintainer runs `$gsd-plan-phase 02 --gaps` to define bounded parser-input coverage and closure criteria. No user-run product tests are assigned. Do not re-execute the three completed plans. The final `./scripts/check.sh` passed fourteen CTests and the separate relocated consumer (all fifteen required outcomes); evidence is preserved under the Phase 02 evidence directory. Standard review found two stale-documentation warnings, both fixed and recorded; no confirmed implementation defect was found. Current CORE-03 remains partial, not accepted risk or human UAT. Phase 01 is stale again only because the reviewed README/seam corrections changed covered files; Phases 03–04 also require later supported refresh. Complete pending shared source/docs work before repeating those snapshots to avoid duplicate refreshes. No phase.complete call, next-phase execution, hosted run, release, publication or archive was performed. Historical hosted acceptance remains bound to its original identity and spent allowance. Decisions, evidence and current position are saved in .planning for the local commit; no user action is needed to preserve this handoff.
+Last session: 2026-11-01T18:29:55.506Z
+Stopped at: Phase 02 CORE-03 context gathered; gap planning next; acceptance remains pending
+Resume file: .planning/phases/02-real-core-session-and-defined-failures/02-CONTEXT.md
+Next useful action: Maintainer runs `$gsd-plan-phase 02 --gaps` to create additional closure plans from .planning/phases/02-real-core-session-and-defined-failures/02-CONTEXT.md. Preserve the three completed Phase 02 plans and all 15 completed milestone summaries. The selected interpretation is a finite exact-pin partition corpus with public battery-session preservation and calibrated status/state controls, not a reduction to existing named cases. CORE-03 remains pending; current verification remains gaps_found. Case enumeration, finite execution bounds and isolated parser instrumentation feasibility belong to planning/execution. Complete shared source/docs work before refreshing affected Phase 01/03/04 snapshots. No user-run product tests, next-phase work, hosted dispatch, fuzz campaign, sibling changes, publication, release or archive are authorized by this discussion. Context, source-backed research and alternatives are saved beside the Phase 02 verification record.
