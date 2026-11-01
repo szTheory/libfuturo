@@ -165,6 +165,8 @@ typedef struct lf_profile {
   uint32_t audio_channels;
   size_t min_video_stride_bytes;
   size_t max_audio_samples_per_call;
+  /* Zero means this profile's exact media extent depends on the loaded content;
+     successful lf_copy_media calls report the loaded extent. */
   size_t media_extent_bytes;
   size_t max_content_bytes;
   const char *effective_configuration_id;
@@ -183,8 +185,20 @@ lf_status lf_load(lf_instance *instance, const lf_load_request *request,
                   lf_load_result *out);
 lf_status lf_advance(lf_instance *instance, const lf_run_request *request,
                      lf_run_result *out);
+/* Copies the exact loaded persistent-media span into caller-owned storage.
+   The copy is independent of later calls. The media identity describes the
+   media kind/slot; associate the bytes with loaded content and configuration
+   in the host. Calls on one instance must be serialized. The returned
+   generation is source guest-write information, not a host revision or
+   durability acknowledgment. */
 lf_status lf_copy_media(lf_instance *instance, uint8_t *destination,
                         size_t capacity_bytes, lf_media_info *out);
+/* Imports caller-owned bytes into the matching loaded media span. The source
+   must remain readable for the call. Import is allowed after a successful
+   load and before the first positive guest advance; it does not count as a
+   guest write. Calls on one instance must be serialized. */
+lf_status lf_import_media(lf_instance *instance, const char *identity,
+                          const uint8_t *source, size_t extent_bytes);
 
 #ifdef __cplusplus
 }

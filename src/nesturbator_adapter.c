@@ -18,6 +18,7 @@
 #define LF_NESTURBATOR_NATIVE_PALETTE_ENTRIES 512U
 
 static const char k_profile_id[] = "nesturbator-ntsc-v1";
+static const char k_media_identity[] = "nesturbator-save-ram-v1";
 static const char k_core_id[] = "nesturbator";
 static const char k_configuration_id[] = "nesturbator-default";
 static const char k_build_id[] = "nesturbator-" LF_NESTURBATOR_SOURCE_REVISION;
@@ -35,6 +36,7 @@ struct lf_nesturbator_state {
   uint32_t pending_buttons;
   size_t content_size_bytes;
   int loaded;
+  int positive_advance_started;
   int halted;
   int ticks_valid;
 };
@@ -270,6 +272,7 @@ lf_status lf_nesturbator_load(lf_nesturbator_state *state,
     return map_core_status(core_status);
   }
   state->loaded = 1;
+  state->positive_advance_started = 0;
   state->halted = 0;
   state->content_size_bytes = request->content_size_bytes;
   state->cumulative_frames = 0U;
@@ -372,6 +375,7 @@ lf_status lf_nesturbator_advance(lf_nesturbator_state *state,
   frame.video_pitch = LF_NESTURBATOR_VIDEO_WIDTH;
   frame.audio = state->native_audio;
   frame.audio_capacity = LF_NESTURBATOR_MAX_AUDIO_SAMPLES;
+  state->positive_advance_started = 1;
   core_status = nesturbator_run_frame(state->core, &frame);
   if (core_status == NESTURBATOR_STOP_JAM) {
     state->halted = 1;
@@ -431,15 +435,91 @@ lf_status lf_nesturbator_advance(lf_nesturbator_state *state,
   return LF_OK;
 }
 
-lf_status lf_nesturbator_media_unsupported(lf_nesturbator_state *state,
-                                           uint8_t *destination,
-                                           size_t capacity_bytes,
-                                           lf_media_info *out) {
-  (void)destination;
-  (void)capacity_bytes;
-  (void)out;
-  if (state == NULL) {
+static lf_status get_save_span(lf_nesturbator_state *state, uint8_t **data,
+                               size_t *size) {
+  nesturbator_status core_status = NESTURBATOR_OK;
+  *data = NULL;
+  *size = 0U;
+  core_status = nesturbator_get_memory(state->core,
+                                       NESTURBATOR_MEMORY_SAVE_RAM, data,
+                                       size);
+  if (core_status != NESTURBATOR_OK) {
+    return map_core_status(core_status);
+  }
+  if (*data == NULL && *size == 0U) {
+    return LF_UNSUPPORTED;
+  }
+  if (*data == NULL || *size == 0U) {
     return LF_INVALID_ARGUMENT;
   }
-  return LF_UNSUPPORTED;
+  if (*size > LF_NESTURBATOR_MAX_CONTENT_BYTES) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  return LF_OK;
+}
+
+lf_status lf_nesturbator_copy_media(lf_nesturbator_state *state,
+                                    uint8_t *destination,
+                                    size_t capacity_bytes,
+                                    lf_media_info *out) {
+  uint8_t *source = NULL;
+  size_t extent_bytes = 0U;
+  uint64_t guest_generation = 0U;
+  lf_status status = LF_OK;
+  if (state == NULL || destination == NULL || out == NULL ||
+      out->struct_size != sizeof(*out)) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (!state->loaded) {
+    return LF_INVALID_ARGUMENT;
+  }
+  status = get_save_span(state, &source, &extent_bytes);
+  if (status != LF_OK) {
+    return status;
+  }
+  if (capacity_bytes < extent_bytes) {
+    return LF_BUFFER_TOO_SMALL;
+  }
+
+  guest_generation = nesturbator_save_generation(state->core);
+  memcpy(destination, source, extent_bytes);
+  *out = (lf_media_info){
+      .struct_size = sizeof(*out),
+      .identity = k_media_identity,
+      .extent_bytes = extent_bytes,
+      .guest_generation = guest_generation,
+  };
+  return LF_OK;
+}
+
+lf_status lf_nesturbator_import_media(lf_nesturbator_state *state,
+                                      const char *identity,
+                                      const uint8_t *source,
+                                      size_t extent_bytes) {
+  uint8_t *destination = NULL;
+  size_t loaded_extent_bytes = 0U;
+  lf_status status = LF_OK;
+  if (state == NULL || identity == NULL || identity[0] == '\0' ||
+      source == NULL || extent_bytes == 0U) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (!state->loaded || state->positive_advance_started) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (strcmp(identity, k_media_identity) != 0) {
+    return LF_UNSUPPORTED;
+  }
+  status = get_save_span(state, &destination, &loaded_extent_bytes);
+  if (status != LF_OK) {
+    return status;
+  }
+  if (extent_bytes > LF_NESTURBATOR_MAX_CONTENT_BYTES) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  if (extent_bytes != loaded_extent_bytes) {
+    return LF_INVALID_ARGUMENT;
+  }
+
+  memcpy(destination, source, extent_bytes);
+  return LF_OK;
 }

@@ -19,9 +19,13 @@ lf_status lf_nesturbator_set_input(lf_nesturbator_state *state,
 lf_status lf_nesturbator_advance(lf_nesturbator_state *state,
                                  const lf_run_request *request,
                                  lf_run_result *out);
-lf_status lf_nesturbator_media_unsupported(lf_nesturbator_state *state,
-                                           uint8_t *destination,
-                                           size_t capacity_bytes,
-                                           lf_media_info *out);
+lf_status lf_nesturbator_copy_media(lf_nesturbator_state *state,
+                                    uint8_t *destination,
+                                    size_t capacity_bytes,
+                                    lf_media_info *out);
+lf_status lf_nesturbator_import_media(lf_nesturbator_state *state,
+                                      const char *identity,
+                                      const uint8_t *source,
+                                      size_t extent_bytes);
 
 #endif
