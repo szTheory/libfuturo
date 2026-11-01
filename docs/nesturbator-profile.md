@@ -60,11 +60,32 @@ passes the adapter's extent gate, then remains subject to core validation.
 
 For load failures, the consumer test checks the active metadata, caller content
 bytes, pending input and next frame against an untouched instance with the same
-successful input/frame history. It injects failure at each allocation position
-observed during a valid generated NROM load through the caller's allocator,
-including the core's forwarded cartridge allocation. This establishes the
-selected transaction cases for this pin; it does not classify every possible
-parser input or imply that arbitrary native pointers can be validated.
+successful input/frame history. The current bounded route executes all 307
+literal cases in [the load matrix](../.planning/phases/02-real-core-session-and-defined-failures/02-LOAD-MATRIX.md):
+records/configuration and header admission (A/H), NES 2 size encodings (S),
+supported and neighboring refused boards (B), RAM/battery interpretations
+(R/I), exact payload and trainer extents (E), and cross-field interactions
+(X). The canonical log reports `executed=307/expected=307`, with each actual
+status equal to that case's independent literal expectation. Refusal histories
+compare unloaded and loaded battery-backed instances; classification-only
+accepted descriptors are destroyed without guest execution. This is finite
+evidence for the listed partitions, not a claim that the count alone classifies
+all parser behavior.
+
+Allocation injection covers 21 valid generated layout classes and every
+observed candidate-allocation ordinal in each class. The current marker reports
+complete ordinal coverage for unloaded and loaded histories and balanced
+ownership. Separate executable positives retain default/explicit-default,
+replacement/reset, and the known trainer guest. Wrong-status and subject-only
+divergence controls pass only when the ordinary comparator emits their intended
+diagnostics. The focused relocated public consumer separately checks seven
+selected refusals and P03 replacement: all 8192 media bytes and metadata are
+compared immediately before continuation, followed by three complete matched
+frames. These observations establish selected transaction cases for this pin;
+they do not classify every possible parser input or imply that arbitrary
+native pointers can be validated. Current run references and exact digests are
+recorded under `build/check/verification-identity.txt`, `ctest-output.log`,
+`required-results.tsv`, `instrumentation-scope.txt`, and the relocation report.
 
 ## Ownership and native call preconditions
 
@@ -214,11 +235,13 @@ the build tree and checks open, write, and close failures.
 
 The local consumer runs generated original cartridge data through public
 libfuturo calls against the exact pin. The measured local row is macOS 26.6.2
-arm64 with Apple Clang 21.0.1.101, CMake/CTest 4.4.3, and macOS SDK 26.5. It
-now also establishes one installed, relocated package and a public consumer
-using the exact Nesturbator pin, including the generated fixture's A/V and
-save/restart journey. It does not establish persistent-save durability,
-machine snapshots, general package compatibility, hardware accuracy, browser
-behavior, hosted CI, or another host/target row. See [the adapter seam
-notes](nesturbator-seams.md) for the required local test route, historical
-probe scope, and fixture provenance.
+arm64 with Apple Clang 21.0.0.21000101, CMake/CTest 4.4.3, and macOS SDK 26.5.
+The canonical route now establishes one installed, relocated package and a
+public consumer using the exact Nesturbator pin, including A/V, save/restart,
+seven selected load refusals, and replacement/reset. It does not establish
+persistent-save durability, machine snapshots, general package compatibility,
+hardware accuracy, browser behavior, hosted CI, or another host/target row.
+CORE-03 remains pending: the two unclassified probes still require verifier
+reconciliation, and this finite successful run is not automatic closure. See
+[the adapter seam notes](nesturbator-seams.md) for the route, historical probe
+scope, instrumentation boundary, and fixture provenance.
