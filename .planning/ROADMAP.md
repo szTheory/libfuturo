@@ -1,6 +1,6 @@
 # Roadmap: libfuturo
 
-**Status:** APPROVED — Phases 1–2 complete; Phase 3 ready to plan
+**Status:** APPROVED — Phases 1–3 complete; Phase 4 ready to plan
 
 **Milestone:** Initial experimental native headless integration
 
@@ -12,13 +12,13 @@
 
 A host integrator first runs a prescribed synthetic session through the public C SDK, then runs a real nesturbator session through the same boundary, preserves game-written progress across fresh processes, and reproduces the complete journey from a relocated installation. Each slice develops its normative rules, implementation, examples and automated checks together. The final slice closes the complete public adoption and acceptance route; specification and testing begin in Phase 1.
 
-The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase vertical-slice roadmap. Phase 1's synthetic consumer and Phase 2's exact-pin Nesturbator session both pass locally on macOS arm64. Phase 2 also verifies named load/frame failures, synthetic boundaries, and calibrated real-output checks through `./scripts/check.sh` (9/9 required tests passed). CORE-03 remains pending for broad parser-input coverage. Save/restart, relocated installation, hosted CI for Phase 2, hardware, and other target qualification are not claimed; the earlier one-run hosted allowance remains spent.
+The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase vertical-slice roadmap. Phases 1–3 pass through the public consumer on local macOS arm64; Phase 3 verified generated-fixture save/restart and controlled pre-rename recovery. The final `./scripts/check.sh` route passed all 10 required tests. CORE-03 remains pending for broad parser-input coverage. Relocated installation, hosted CI, hardware, and other-target qualification are not claimed; the earlier one-run hosted allowance remains spent.
 
 ## Phases
 
 - [x] **Phase 1: Executable Synthetic Session** - A C host runs a prescribed session through the public SDK with explicit input, guest progress, outputs and lifecycle. (completed 2026-10-31)
 - [x] **Phase 2: Real-Core Session and Defined Failures** - The same host runs a publicly pinned nesturbator adapter and observes truthful load, execution and failure behavior. (completed 2026-11-01)
-- [ ] **Phase 3: Game Progress Across Process Restart** - The real fixture writes persistent progress that a fresh process restores, with failed host writes preserving the previous commit.
+- [x] **Phase 3: Game Progress Across Process Restart** - The real fixture writes persistent progress that a fresh process restores, with failed host writes preserving the previous commit. (completed 2026-11-01)
 - [ ] **Phase 4: Reproducible Installed Consumer** - An integrator reproduces the complete proof from relocated public artifacts and receives calibrated, truthful verification results.
 
 ## Delivery and Acceptance Rules
@@ -107,7 +107,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 4. A controlled host write failure leaves the previous committed save recoverable, while successful acknowledgment names the exact payload/generation actually written; serialization or a dirty flag alone never counts as durable storage.
 5. An integrator regenerates the real input/A/V/save fixtures from owned source and recorded generation inputs, checks their identities and applicable rights/notices, and runs the save/restart and failed-write checks through the growing canonical verification route.
 
-**Plans:** 3/3 plans executed; 2/3 complete
+**Plans:** 3/3 plans complete; phase verification passed
 **Wave 1**
 - [x] 03-01-PLAN.md
 
@@ -148,13 +148,13 @@ Execution order, after the relevant phase planning: Phase 1 → Phase 2 → Phas
 |-------|----------------|--------|-----------|
 | 1. Executable Synthetic Session | 5/5 | Complete    | 2026-10-31 |
 | 2. Real-Core Session and Defined Failures | 3/3 | Complete    | 2026-11-01 |
-| 3. Game Progress Across Process Restart | 3/3 | In Progress | - |
+| 3. Game Progress Across Process Restart | 3/3 | Complete    | 2026-11-01 |
 | 4. Reproducible Installed Consumer | 0/TBD | Not started | - |
 
 ## Coverage and Evidence Limits
 
-All 25 approved v1 requirements map exactly once to a primary phase: 9 in Phase 1, 4 in Phase 2, 5 in Phase 3 and 7 in Phase 4. The nine Phase 1 requirements and three Phase 2 requirements are complete; CORE-03 remains pending for broad parser-input coverage, as do the 12 requirements primarily accepted in Phases 3 and 4. No later phase currently claims CORE-03's unclassified parser-input gap, so assign bounded follow-up verification or explicitly revise the requirement before milestone close. See [REQUIREMENTS.md](REQUIREMENTS.md#traceability). No v2 requirement is assigned.
+All 25 approved v1 requirements map exactly once to a primary phase: 9 in Phase 1, 4 in Phase 2, 5 in Phase 3 and 7 in Phase 4. The Phase 1–3 requirements are verified except CORE-03's broad parser-input coverage; the seven requirements primarily accepted in Phase 4 remain pending. No later phase currently claims CORE-03's unclassified parser-input gap, so assign bounded follow-up verification or explicitly revise the requirement before milestone close. See [REQUIREMENTS.md](REQUIREMENTS.md#traceability). No v2 requirement is assigned.
 
-The [research summary](research/SUMMARY.md), [nesturbator source review](../docs/research/upstream-2026-10-31/09-nesturbator-integration.md) and [owned-core sequence](../docs/research/upstream-2026-10-31/11-owned-core-sequence.md) informed the approved order. They are source observations and recommendations, not runtime proof. The exact public pin `2338608ab184f040620a30d17756f5e06a42d4e3` built as a static library and passed a generated NROM session, literal A/V checks, and named load/frame failure cases through the public consumer on macOS 26.6.2 arm64. The final canonical route passed 9/9 required checks with Apple Clang 21.0.1.101, CMake/CTest 4.4.3, and macOS SDK 26.5. CORE-03's broad unclassified parser-input space, save/restart, host commit failure, relocated installation, hosted Phase 2 CI, hardware, and other target rows remain unverified.
+The [research summary](research/SUMMARY.md), [nesturbator source review](../docs/research/upstream-2026-10-31/09-nesturbator-integration.md) and [owned-core sequence](../docs/research/upstream-2026-10-31/11-owned-core-sequence.md) informed the approved order. They are source observations and recommendations, not runtime proof. The exact public pin `2338608ab184f040620a30d17756f5e06a42d4e3` passed a generated NROM session, literal A/V checks, named load/frame failures, generated-fixture save/restart, and controlled pre-rename recovery through the public consumer on local macOS 26.6.2 arm64. The final canonical route passed 10/10 required checks with Apple Clang 21.0.1.101, CMake/CTest 4.4.3, and macOS SDK 26.5. CORE-03's broad unclassified parser-input space, relocated installation, hosted CI, hardware, and other-target rows remain unverified.
 
-A failed public-core prerequisite must remain visible. Independent synthetic/contract/host work may continue within authorized scope, but the real-core gate stays pending. Substituting another core requires an explicit requirements/roadmap revision preserving the accepted real-core/progress outcome. This roadmap does not authorize publication or renew any upstream safety stop.
+A future failure in the selected real-core route must remain visible and preserve the accepted real-core/progress outcome; any core substitution requires an explicit requirements/roadmap revision. This roadmap does not authorize publication or renew any upstream safety stop.
