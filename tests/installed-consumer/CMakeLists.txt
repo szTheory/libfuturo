@@ -82,7 +82,11 @@ file(WRITE "${CMAKE_BINARY_DIR}/package-resolution.txt"
   "nesturbator-config=${_nesturbator_config_relative}\n"
   "public-include=${_public_include_relative}\n")
 
-add_executable(nesturbator_installed_consumer nesturbator_session.c)
+add_executable(nesturbator_installed_consumer
+  nesturbator_session.c
+  nesturbator_save_fixture.h
+  nesturbator_save_oracle.h
+)
 target_link_libraries(nesturbator_installed_consumer PRIVATE
   libfuturo::libfuturo
 )
