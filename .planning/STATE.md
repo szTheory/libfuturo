@@ -2,11 +2,11 @@
 gsd_state_version: "1.0"
 current_phase: 04
 status: completed
-stopped_at: Phase 04 verified — initial milestone audit remains
-last_updated: "2026-11-01T17:06:35.000Z"
+stopped_at: Milestone audit gaps found — CORE-03 partial and all phase verification records stale
+last_updated: "2026-11-01T17:23:01Z"
 last_activity: 2026-11-01
-last_activity_desc: Phase 04 verification and Nyquist audit complete
-state_head: 865d54f55a11c369bb6ec2587ae43a031a551abd
+last_activity_desc: Initial milestone audit complete; closure blocked by coverage and stale verification
+state_head: dcb12c36ab38794ddaf34a306f5be544d0332a18
 progress:
   total_phases: 4
   completed_phases: 4
@@ -22,14 +22,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-01)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 04 is complete; initial milestone audit remains
+**Current focus:** Milestone audit found closure gaps; refresh phase verification and close CORE-03
 
 ## Current Position
 
 Phase: 04 — Reproducible Installed Consumer
 Plan: 4 of 4 complete
-Status: Phase verified; milestone audit remains
-Last activity: 2026-11-01 — verification and Nyquist audit complete
+Status: Phase plans complete; milestone audit found gaps
+Last activity: 2026-11-01 — milestone audit and retained-evidence cross-reference complete
 
 Progress: [██████████] 100%
 
@@ -80,7 +80,7 @@ Progress: [██████████] 100%
 Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); working defaults are in [WORKFLOW.md](WORKFLOW.md).
 
 - The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap; 24 requirements are verified and CORE-03's broad parser-input space remains pending.
-- The initial outcome is a native headless public consumer with a real nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. Phases 1–4 are complete; the initial milestone audit remains.
+- The initial outcome is a native headless public consumer with a real nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. Phases 1–4 plans are complete; the [milestone audit](v1-MILESTONE-AUDIT.md) found CORE-03 partial and all four verifier reports stale. The milestone remains open.
 - Trusted in-process source/static cores are accepted; plugins, isolation, browser/player GUI work and muhtari comparison are deferred. Snapshot restore remains unsupported unless rejection safety is established.
 - Specification and automated checks co-evolve from Phase 1. Phase 4 completed installed-consumer/conformance/automation acceptance; this did not defer early testing.
 - [Phase 01]: Keep the C API experimental, opaque-owned, synchronous, and serialized per instance.
@@ -121,7 +121,9 @@ None yet.
 ### Blockers/Concerns
 
 - **Phase 2 — CORE-03 parser coverage:** The named malformed/truncated/unsupported, size, and allocator cases pass with same-history checks. The broader unclassified parser-input space remains unverified, so CORE-03 stays pending. No later phase currently claims this gap; assign bounded follow-up verification or explicitly revise the requirement before milestone close. See [verification](phases/02-real-core-session-and-defined-failures/02-VERIFICATION.md).
-- **Phase 1/2 verification snapshots:** Their reports now read stale because later phases changed shared source/docs. The Phase 4 canonical route reran the regression suite successfully; review and refresh the earlier verification records before milestone close.
+- **All phase verification snapshots:** The supported freshness query marks Phases 1–3 stale after shared source/docs changed and Phase 4 stale after a newer clean-source run replaced covered evidence. Historical phase verdicts are passing, and retained current-source results pass, but neither refreshes verifier fingerprints. Resume `$gsd-execute-phase 01`, then the remaining phase verification gates. `verify-work` alone cannot refresh them. See [audit](v1-MILESTONE-AUDIT.md).
+- **Phase 1 validation metadata:** Its legacy `status: complete` is not the current `validated` state. Audit discovery classifies it NOT-VALIDATED; `$gsd-validate-phase 1` should reconcile the existing evidence without inventing wave-0 execution.
+- **Milestone version metadata:** The initial milestone is named but has no release version in ROADMAP/state. The audit uses v1 only for the accepted requirement set; choose/reconcile a release version before a later archive/tag action.
 - **Profile limits:** Phases 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing nesturbator/muhtari stops remain intact; public consumer builds must not invoke them indirectly.
 - **One-time publication/CI authority:** `szTheory/libfuturo` is public from the approved 20-file source-only tree under Apache-2.0. Run 41255584562 was the single approved hosted dispatch and succeeded. Its allowance is spent; no further hosted dispatch or retry is authorized by that approval.
@@ -136,7 +138,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-11-01T17:06:35.000Z
-Stopped at: Phase 04 verification and Nyquist audit complete; initial milestone audit remains
-Resume file: Phase 04 verification and phase closeout records
-Next useful action: Run $gsd-audit-milestone to review CORE-03 and stale Phase 1/2 verification snapshots before milestone close.
+Last session: 2026-11-01T17:23:01Z
+Stopped at: Milestone audit complete with gaps; no closure phase or archive started
+Resume file: .planning/v1-MILESTONE-AUDIT.md; .planning/audits/v1-evidence.json
+Next useful action: Maintainer runs `$gsd-execute-phase 01` to resume the stale verifier gates for completed plans. Preserve the spent hosted/publication allowance; later phases also need verifier refresh. The audit records Phase 1 validation reconciliation and a proposed bounded CORE-03 closure phase. Context is safe to clear after local audit preservation; no user-run product tests are assigned.

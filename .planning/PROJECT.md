@@ -23,7 +23,7 @@ One accepted v1 requirement remains open in [REQUIREMENTS.md](REQUIREMENTS.md), 
 
 - [ ] **CORE-03:** Complete broad parser-input coverage; named malformed, unsupported, size and allocation cases pass, but the unclassified parser-input space remains unverified.
 
-Synthetic-only success cannot complete the milestone. Phase 4 established the relocated installed-consumer and save/restart route on local macOS arm64, including controlled pre-rename recovery. The initial milestone still needs CORE-03 disposition and cross-phase review of stale Phase 1/2 verification snapshots. This does not establish hosted, hardware, or other-target support.
+Synthetic-only success cannot complete the milestone. Phase 4 established the relocated installed-consumer and save/restart route on local macOS arm64, including controlled pre-rename recovery. The [milestone audit](v1-MILESTONE-AUDIT.md) supports 24/25 requirements and found no broken integration flow, but CORE-03 remains partial and all four phase verifier records are stale. Supported verifier refresh and Phase 1 legacy validation reconciliation remain before milestone close. This does not establish hosted, hardware, or other-target support.
 
 ### Out of Scope
 
@@ -54,7 +54,7 @@ The maintainer requested substantial fresh-context GPT-6 Luna research before sc
 
 ### First proof and core coordination
 
-Phase 1 delivered the synthetic conformance core and public host path; Phase 2 added a thin nesturbator adapter and passed a generated real-core session with literal output and named failure checks; Phase 3 verified generated-fixture save/restart and controlled pre-rename recovery. The synthetic implementation supplies known patterns and controllable failures; it does not emulate NES hardware or substitute for the remaining installed-consumer proof.
+Phase 1 delivered the synthetic conformance core and public host path; Phase 2 added a thin nesturbator adapter and passed a generated real-core session with literal output and named failure checks; Phase 3 verified generated-fixture save/restart and controlled pre-rename recovery. The synthetic implementation supplies known patterns and controllable failures; it does not emulate NES hardware. Phase 4 separately established the relocated installed-consumer proof.
 
 Read-only reviews found existing public C library/installed-package seams in [nesturbator](../docs/research/upstream-2026-10-31/09-nesturbator-integration.md) and [muhtari](../docs/research/upstream-2026-10-31/10-muhtari-integration.md). Nesturbator is the preferred first candidate because its source-level contract covers frame execution, caller-owned A/V, logical input, battery saves and snapshots. Its frame granularity, tick overshoot, palette conversion, battery-span imports and identity rules must be mapped honestly; no arbitrary-cycle/sub-frame promise is inferred.
 
@@ -102,7 +102,7 @@ Choices below are accepted direction; outcomes are limited to the evidence state
 | Native restore is optional but rejection-safe if offered | Legacy or core limitations cannot weaken the native recovery postcondition | — Pending feasibility and targeted proof |
 | Small flat dependencies with deliberate copying/ownership | Limit maintenance/security cost without hand-owning complex subsystems unnecessarily | — Pending concrete dependencies |
 | Rolling product direction separate from active milestone commitments | Preserve ambitious horizons without turning candidates into current requirements | — Initial roadmap approved; ongoing upkeep required |
-| Vertical slices for initial phases | Expose working integration capabilities early and carry their specification, implementation and verification together | Phases 1–4 complete; initial milestone audit remains for CORE-03 and stale Phase 1/2 verification snapshots |
+| Vertical slices for initial phases | Expose working integration capabilities early and carry their specification, implementation and verification together | Phases 1–4 plans complete; audit found CORE-03 partial, all four verifier records stale, and legacy Phase 1 validation metadata |
 
 ## Evolution
 
@@ -123,4 +123,4 @@ At milestone selection and audit/close:
 4. Refresh the rolling product roadmap within the actual lifecycle step, preserving the distinction between accepted immediate scope and proposed future direction.
 
 ---
-*Last updated: 2026-11-01 after Phase 4; relocated installed-consumer and save/restart routes verified locally, with CORE-03 broad parser coverage still pending.*
+*Last updated: 2026-11-01 after milestone audit; retained local integration/save/installed routes pass, with CORE-03 partial and stale verifier records blocking close.*

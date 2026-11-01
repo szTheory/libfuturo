@@ -1,0 +1,902 @@
+{
+  "captured_at": "2026-11-01T17:20:02+00:00",
+  "audit_scope": "Initial experimental native headless integration (approved v1 requirement set)",
+  "milestone_release_version": null,
+  "execution_mode": "read-only retained-evidence audit; no product tests run",
+  "source_commit": "dcb12c36ab38794ddaf34a306f5be544d0332a18",
+  "source_worktree_at_recorded_execution": "clean",
+  "product_delta_since_recorded_execution": false,
+  "identity": {
+    "format": "libfuturo-verification-identity-v1",
+    "run_id": "libfuturo-relocate.v19mmV",
+    "isolation": "candidate-directory-permissions",
+    "source_commit": "dcb12c36ab38794ddaf34a306f5be544d0332a18",
+    "source_worktree": "clean",
+    "dependency_origin": "https://github.com/szTheory/nesturbator.git",
+    "dependency_commit": "2338608ab184f040620a30d17756f5e06a42d4e3",
+    "normal-control": "blocked-and-restored",
+    "interruption-control": "blocked-and-restored",
+    "isolation_stage": [
+      "configure checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed",
+      "build checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed",
+      "run checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed",
+      "fixture-generation checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed",
+      "writer checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed",
+      "committed-restorer checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed",
+      "failed-update checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed",
+      "fresh-restorer checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed"
+    ],
+    "plain_consumer_link": "no-sanitizer-runtime-required:pass",
+    "plain_consumer_executable_sha256": "sha256:42e265f2f414822a147c418644aed99e793a95bc079bb3731cfc462403ed42d5",
+    "success-marker": "nesturbator_installed_consumer",
+    "consumer-av-marker": "source:2338608ab184f040620a30d17756f5e06a42d4e3 profile:nesturbator-ntsc-v1 input,frame,av:pass",
+    "libfuturo-archive": "lib/liblibfuturo.a",
+    "nesturbator-archive": "lib/libnesturbator.a",
+    "libfuturo-config": "lib/cmake/libfuturo/libfuturoConfig.cmake",
+    "nesturbator-config": "lib/cmake/nesturbator/nesturbatorConfig.cmake",
+    "public-include": "include",
+    "c_standard": "C17",
+    "c_standard_required": "ON",
+    "c_extensions": "OFF",
+    "ambient_nesturbator_override": "ignored",
+    "ambient_nesturbator_redirect": "ignored",
+    "fixture-marker": "generated-mmc1-battery,digest,provenance,notice:pass",
+    "fixture-digest": "sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9",
+    "fixture-source": "project-authored-generated-test-data",
+    "fixture-notice": "Apache-2.0",
+    "save-oracle": "separate-literal-byte-and-continuation-expectations",
+    "writer-marker": "guest-byte:3,commit:exact,idempotent:byte-identical:pass",
+    "committed-restorer-marker": "imported-byte:3,continuation:4:pass",
+    "failed-update-marker": "prior-save,prior-ack,stage-cleanup:pass",
+    "fresh-restorer-marker": "imported-byte:3,continuation:4:pass",
+    "save-restart": "writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass",
+    "prior-save-recovery": "old-commit-old-ack-fresh-restorer result=pass",
+    "save-scratch-cleanup": "passed",
+    "target_profile": "Darwin/arm64",
+    "os_version": "macOS-26.6.2",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+    "cmake": "cmake version 4.4.3",
+    "ctest": "ctest version 4.4.3",
+    "sdk": "macOS-26.5",
+    "build_type": "Debug",
+    "consumer_sanitizers": "address,undefined",
+    "identity_digest_claim": "exact-byte-identifiers-only; authenticity=no; reproducibility=no",
+    "consumer_executable_sha256": "sha256:690f69ae3bedb6507b0e0cfef45b9a961a1535f8590e078ae6abb9145873e6e4",
+    "installed_file_sha256": [
+      "LICENSE sha256:4cb11312555fd29cd753da2c92771282efbba5287d9b7167038146f57e869ca6",
+      "include/libfuturo/libfuturo.h sha256:3ef75e99cece361b63faff88beb290f9f67d9f2bea8561ca8052d6f4db351cc2",
+      "include/nesturbator.h sha256:724814cf9389e7254564a8a626a869a77acfa4b25feb869f78244c8f9ab59d00",
+      "lib/cmake/libfuturo/libfuturoConfig.cmake sha256:71fe2bcd9f5ae500c6e2520c67d888469a2e2acf2aa4ec10c027342648389548",
+      "lib/cmake/libfuturo/libfuturoConfigVersion.cmake sha256:bcfadc3a489a3340bf62e83ccd41b9b9de34c51e5bc281539cad9e5a7bd947f6",
+      "lib/cmake/libfuturo/libfuturoTargets-debug.cmake sha256:022679d90a32c017370c3831105c959a806f8a0e12e0209159c365157d88dd40",
+      "lib/cmake/libfuturo/libfuturoTargets.cmake sha256:2e54be9c90d184af742c9d3ad133fcf0d9cce94d89826fc76c5722baceb7d6c9",
+      "lib/cmake/nesturbator/nesturbatorConfig.cmake sha256:dd79da551aa2b0df7ad37913a978f2e8cfdbe0fe8dc892df4fbf1eac3fed25ed",
+      "lib/cmake/nesturbator/nesturbatorConfigVersion.cmake sha256:3b7fc827545a7678f6a4c59bb97cc4c50abd52e8a1fc5743f8190588c3f1fcd4",
+      "lib/cmake/nesturbator/nesturbatorTargets-debug.cmake sha256:3fc69300f783f4b1a2f52d7694a490a1b872108c6fc978b8d3f32e12027a2b00",
+      "lib/cmake/nesturbator/nesturbatorTargets.cmake sha256:3278b0ef96a986debe83a0b5aa93eceedc9c229a36a7ece7bed8ce039e6fb7cb",
+      "lib/liblibfuturo.a sha256:d7a9e4e3097a85f1ffaceb9ef7c6c5e4396cffb9b7755baaece0b50ab47d4edb",
+      "lib/libnesturbator.a sha256:76ea3af74d87f2e694bb506a3aa33dcb97fce37cdb6806412d78ef41c3e34676",
+      "lib/pkgconfig/nesturbator.pc sha256:de37ab6cf74323ccee16ed8f13fb40609a843b5f670f0fbe49d10950499a9fa9",
+      "share/licenses/libfuturo/LICENSE sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "share/licenses/nesturbator/LICENSE sha256:4cb11312555fd29cd753da2c92771282efbba5287d9b7167038146f57e869ca6"
+    ],
+    "installed_file_count": "16",
+    "ctest_inventory_ref": "ctest-inventory.json",
+    "ctest_junit_ref": "ctest-results.junit.xml",
+    "ctest_log_ref": "ctest-output.log",
+    "ctest_process_facts_ref": "ctest-process-facts.txt",
+    "required_result_rows_ref": "required-results.tsv",
+    "relocation_report_ref": "relocation-reports/relocate-libfuturo-relocate.v19mmV.txt",
+    "unsupported|hosted_current_profile|unsupported|missing|not-qualified-for-selected-profile|FALSE|FALSE|FALSE|FALSE|selected-profile": "Darwin-arm64"
+  },
+  "ctest": {
+    "total": 14,
+    "passed": 14,
+    "failed": 0,
+    "skipped": 0,
+    "tests": [
+      "synthetic_tracer",
+      "synthetic_session",
+      "oracle_negative_control",
+      "synthetic_boundaries",
+      "nesturbator_probe",
+      "nesturbator_session",
+      "nesturbator_save_restart",
+      "nesturbator_load_failures",
+      "nesturbator_frame_failures",
+      "nesturbator_oracle_negative_control",
+      "conformance",
+      "required_result_controls",
+      "process_tree_cleanup",
+      "contract_traceability"
+    ]
+  },
+  "required_results": [
+    {
+      "kind": "ctest",
+      "name": "synthetic_tracer",
+      "applicability": "required",
+      "outcome": "passed",
+      "detail": "",
+      "registered": "TRUE",
+      "enabled": "TRUE",
+      "executed": "TRUE",
+      "proof": "TRUE",
+      "result_ref": "ctest-results.junit.xml#synthetic_tracer"
+    },
+    {
+      "kind": "ctest",
+      "name": "synthetic_session",
+      "applicability": "required",
+      "outcome": "passed",
+      "detail": "",
+      "registered": "TRUE",
+      "enabled": "TRUE",
+      "executed": "TRUE",
+      "proof": "TRUE",
+      "result_ref": "ctest-results.junit.xml#synthetic_session"
+    },
+    {
+      "kind": "ctest",
+      "name": "oracle_negative_control",
+      "applicability": "required",
+      "outcome": "passed",
+      "detail": "",
+      "registered": "TRUE",
+      "enabled": "TRUE",
+      "executed": "TRUE",
+      "proof": "TRUE",
+      "result_ref": "ctest-results.junit.xml#oracle_negative_control"
+    },
+    {
+      "kind": "ctest",
+      "name": "synthetic_boundaries",
+      "applicability": "required",
+      "outcome": "passed",
+      "detail": "",
+      "registered": "TRUE",
+      "enabled": "TRUE",
+      "executed": "TRUE",
+      "proof": "TRUE",
+      "result_ref": "ctest-results.junit.xml#synthetic_boundaries"
+    },
+    {
+      "kind": "ctest",
+      "name": "nesturbator_probe",
+      "applicability": "required",
+      "outcome": "passed",
+      "detail": "",
+      "registered": "TRUE",
+      "enabled": "TRUE",
+      "executed": "TRUE",
+      "proof": "TRUE",
+      "result_ref": "ctest-results.junit.xml#nesturbator_probe"
+    },
+    {
+      "kind": "ctest",
+      "name": "nesturbator_session",
+      "applicability": "required",
+      "outcome": "passed",
+      "detail": "",
+      "registered": "TRUE",
+      "enabled": "TRUE",
+      "executed": "TRUE",
+      "proof": "TRUE",
+      "result_ref": "ctest-results.junit.xml#nesturbator_session"
+    },
+    {
+      "kind": "ctest",
+      "name": "nesturbator_save_restart",
+      "applicability": "required",
+      "outcome": "passed",
+      "detail": "",
+      "registered": "TRUE",
+      "enabled": "TRUE",
+      "executed": "TRUE",
+      "proof": "TRUE",
+      "result_ref": "ctest-results.junit.xml#nesturbator_save_restart"
+    },
+    {
+      "kind": "ctest",
+      "name": "nesturbator_load_failures",
+      "applicability": "required",
+      "outcome": "passed",
+      "detail": "",
+      "registered": "TRUE",
+      "enabled": "TRUE",
+      "executed": "TRUE",
+      "proof": "TRUE",
+      "result_ref": "ctest-results.junit.xml#nesturbator_load_failures"
+    },
+    {
+      "kind": "ctest",
+      "name": "nesturbator_frame_failures",
+      "applicability": "required",
+      "outcome": "passed",
+      "detail": "",
+      "registered": "TRUE",
+      "enabled": "TRUE",
+      "executed": "TRUE",
+      "proof": "TRUE",
+      "result_ref": "ctest-results.junit.xml#nesturbator_frame_failures"
+    },
+    {
+      "kind": "ctest",
+      "name": "nesturbator_oracle_negative_control",
+      "applicability": "required",
+      "outcome": "passed",
+      "detail": "",
+      "registered": "TRUE",
+      "enabled": "TRUE",
+      "executed": "TRUE",
+      "proof": "TRUE",
+      "result_ref": "ctest-results.junit.xml#nesturbator_oracle_negative_control"
+    },
+    {
+      "kind": "ctest",
+      "name": "conformance",
+      "applicability": "required",
+      "outcome": "passed",
+      "detail": "",
+      "registered": "TRUE",
+      "enabled": "TRUE",
+      "executed": "TRUE",
+      "proof": "TRUE",
+      "result_ref": "ctest-results.junit.xml#conformance"
+    },
+    {
+      "kind": "ctest",
+      "name": "required_result_controls",
+      "applicability": "required",
+      "outcome": "passed",
+      "detail": "",
+      "registered": "TRUE",
+      "enabled": "TRUE",
+      "executed": "TRUE",
+      "proof": "TRUE",
+      "result_ref": "ctest-results.junit.xml#required_result_controls"
+    },
+    {
+      "kind": "ctest",
+      "name": "process_tree_cleanup",
+      "applicability": "required",
+      "outcome": "passed",
+      "detail": "",
+      "registered": "TRUE",
+      "enabled": "TRUE",
+      "executed": "TRUE",
+      "proof": "TRUE",
+      "result_ref": "ctest-results.junit.xml#process_tree_cleanup"
+    },
+    {
+      "kind": "ctest",
+      "name": "contract_traceability",
+      "applicability": "required",
+      "outcome": "passed",
+      "detail": "",
+      "registered": "TRUE",
+      "enabled": "TRUE",
+      "executed": "TRUE",
+      "proof": "TRUE",
+      "result_ref": "ctest-results.junit.xml#contract_traceability"
+    },
+    {
+      "kind": "consumer",
+      "name": "installed_consumer_save_restart",
+      "applicability": "required",
+      "outcome": "passed",
+      "detail": "",
+      "registered": "TRUE",
+      "enabled": "TRUE",
+      "executed": "TRUE",
+      "proof": "TRUE",
+      "result_ref": "relocation-reports/relocate-libfuturo-relocate.v19mmV.txt"
+    },
+    {
+      "kind": "unsupported",
+      "name": "hosted_current_profile",
+      "applicability": "unsupported",
+      "outcome": "missing",
+      "detail": "not-qualified-for-selected-profile",
+      "registered": "FALSE",
+      "enabled": "FALSE",
+      "executed": "FALSE",
+      "proof": "FALSE",
+      "result_ref": "selected-profile=Darwin-arm64"
+    }
+  ],
+  "process_facts": {
+    "format": "libfuturo-ctest-process-v1",
+    "ctest_pid": "85827",
+    "exit_status": "0",
+    "signal": "none",
+    "timed_out": "no",
+    "inventory": "ctest-inventory.json",
+    "junit": "ctest-results.junit.xml",
+    "log": "ctest-output.log",
+    "sanitizer_diagnostics": "no"
+  },
+  "evidence_files": [
+    {
+      "path": "build/check/verification-identity.txt",
+      "sha256": "779d89444a928de85dbb2be5b9d00160cf8f5dc2860c26bb28b338e194a0eb1a"
+    },
+    {
+      "path": "build/check/ctest-inventory.json",
+      "sha256": "6a0bd78d807a481ff8dc915edac012e2c12b3a3f47de4ebb6e44f71739fe7824"
+    },
+    {
+      "path": "build/check/ctest-results.junit.xml",
+      "sha256": "c855826684eb9388c539f9a7830e0a86e2af9af7033c843d9d85930512a26392"
+    },
+    {
+      "path": "build/check/ctest-output.log",
+      "sha256": "643c7e67daab94fc6394c1e062463de02b7da377b7f4668ae2fda9b41094ffda"
+    },
+    {
+      "path": "build/check/ctest-process-facts.txt",
+      "sha256": "aa63bc43d3e40a6a70a8348a24491bd774f4f9848dcba34001d6e5f517563b7c"
+    },
+    {
+      "path": "build/check/required-results.tsv",
+      "sha256": "ff1aff4c1eca7f3af3f5a67ea6213155b1ea28d52fb00e4aee3d5b213c3cf56f"
+    },
+    {
+      "path": "build/check/relocation-reports/relocate-libfuturo-relocate.v19mmV.txt",
+      "sha256": "fa2a5f681dfbd45ca896140a8cce753e1c1498147d94853082ee9d09aab73bd6"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "SPEC-01",
+      "description": "Core and host authors can implement the baseline from normative rules defining valid lifecycle states, ownership/lifetimes, time/input semantics, limits, errors and the owning layer's postconditions.",
+      "phase": 4,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/04-reproducible-installed-consumer/04-03-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/04-reproducible-installed-consumer/04-03-SUMMARY.md"
+      ],
+      "verification_row": "| SPEC-01 | 04-03 | Implementable normative rules for lifecycle, ownership/lifetime, time/input, limits, errors, and postconditions. | \u2713 SATISFIED | Eight stable obligations map to declarations, examples, profile rules, and executable assertions; contract_traceability passed. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "SPEC-02",
+      "description": "An adopter can identify which contract surfaces are experimental and distinguish source API, binary ABI, core behavior, persistent-media and snapshot compatibility claims.",
+      "phase": 1,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-PLAN.md",
+        ".planning/phases/01-executable-synthetic-session/01-02-PLAN.md",
+        ".planning/phases/01-executable-synthetic-session/01-04-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-SUMMARY.md",
+        ".planning/phases/01-executable-synthetic-session/01-02-SUMMARY.md",
+        ".planning/phases/01-executable-synthetic-session/01-04-SUMMARY.md"
+      ],
+      "verification_row": "| SPEC-02 | 01-01, 01-02, 01-04, 01-05 | Distinguish experimental source API, binary ABI, behavior, persistent-media, and snapshot claims. | \u2713 SATISFIED | Compatibility tables and boundaries in README/profile/seam/developer docs; exact public source and approval records. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "SDK-01",
+      "description": "A host author can compile a C consumer against the public SDK without implementation-private headers, language-specific objects or UI/device-library types crossing its interface.",
+      "phase": 1,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-PLAN.md",
+        ".planning/phases/01-executable-synthetic-session/01-04-PLAN.md",
+        ".planning/phases/01-executable-synthetic-session/01-05-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-SUMMARY.md",
+        ".planning/phases/01-executable-synthetic-session/01-04-SUMMARY.md",
+        ".planning/phases/01-executable-synthetic-session/01-05-SUMMARY.md"
+      ],
+      "verification_row": "| SDK-01 | 01-01, 01-04, 01-05 | Compile a C host against public SDK declarations without private, language-object, or UI/device types. | \u2713 SATISFIED | Public header and host; generated consumer flags only include `include/`; local and hosted consumers pass. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "CORE-01",
+      "description": "A host can query core/build identity, supported baseline capabilities and applicable numeric limits, with unsupported capabilities reported explicitly.",
+      "phase": 1,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-SUMMARY.md"
+      ],
+      "verification_row": "| CORE-01 | 01-01 | Query core/build identity, supported baseline capabilities and limits, and explicit unsupported capabilities. | \u2713 SATISFIED | Example/session assertions and observed tracer output. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "CORE-02",
+      "description": "A host can create, use and destroy an owned instance under documented serialized-call rules, including cleanup after partial initialization failure.",
+      "phase": 1,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-PLAN.md",
+        ".planning/phases/01-executable-synthetic-session/01-03-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-SUMMARY.md",
+        ".planning/phases/01-executable-synthetic-session/01-03-SUMMARY.md"
+      ],
+      "verification_row": "| CORE-02 | 01-01, 01-03 | Own, use, and destroy an instance under documented serialized-call rules, including partial-init cleanup. | \u2713 SATISFIED | Profile docs, lifecycle code, fail-second allocator and destruction assertions in `synthetic_boundaries`. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "CORE-03",
+      "description": "A host can load bounded content and effective machine configuration, with refused load/validation/allocation failure preserving the prior usable session as specified.",
+      "phase": 2,
+      "checked": false,
+      "traceability_status": "Pending",
+      "claimed_by_plans": [
+        ".planning/phases/02-real-core-session-and-defined-failures/02-01-PLAN.md",
+        ".planning/phases/02-real-core-session-and-defined-failures/02-02-PLAN.md"
+      ],
+      "completed_by_plans": [],
+      "verification_row": "| CORE-03 | 02-01, 02-02 | Load bounded content/configuration and preserve the previous usable session on refused validation or allocation failure. | PARTIAL \u2014 remains pending; do not mark complete | Named invalid/truncated/unsupported-content, configuration, size, and allocator cases passed with same-history controls. The broader unclassified parser-input space remains unverified and is explicitly outside this report\u2019s completion claim. |",
+      "status": "partial"
+    },
+    {
+      "id": "CORE-04",
+      "description": "A host can supply logical controller input and determine its declared sampling/ordering semantics for the selected profile.",
+      "phase": 1,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-PLAN.md",
+        ".planning/phases/01-executable-synthetic-session/01-03-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-SUMMARY.md",
+        ".planning/phases/01-executable-synthetic-session/01-03-SUMMARY.md"
+      ],
+      "verification_row": "| CORE-04 | 01-01, 01-03 | Supply logical input and determine sampling/order semantics. | \u2713 SATISFIED | `LF_INPUT_AT_ADVANCE_START`, three literal rows, and invalid-input preservation cases. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "CORE-05",
+      "description": "A host can request bounded guest work and receive the declared time unit, actual progress, stop reason and any permitted atomic-quantum overshoot.",
+      "phase": 1,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-PLAN.md",
+        ".planning/phases/01-executable-synthetic-session/01-03-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-SUMMARY.md",
+        ".planning/phases/01-executable-synthetic-session/01-03-SUMMARY.md"
+      ],
+      "verification_row": "| CORE-05 | 01-01, 01-03 | Request bounded guest work and receive time unit, progress, stop reason, and overshoot. | \u2713 SATISFIED | Public profile/result, independent rows and `0/1/4/5` plus lifetime-boundary cases; docs separate guest work from wall time. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "CORE-06",
+      "description": "A host can consume software video with sufficient format, dimensions, stride/extent and ownership/lifetime information to interpret the produced output correctly.",
+      "phase": 1,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-PLAN.md",
+        ".planning/phases/01-executable-synthetic-session/01-03-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-SUMMARY.md",
+        ".planning/phases/01-executable-synthetic-session/01-03-SUMMARY.md"
+      ],
+      "verification_row": "| CORE-06 | 01-01, 01-03 | Consume software video with format, dimensions, stride/extent, and ownership. | \u2713 SATISFIED | Gray8 metadata and bytes in session; exact/short/overflow/padding/canary cases in boundary test. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "CORE-07",
+      "description": "A host can consume bounded audio output with explicit encoding, rate, channels/layout, produced count and ownership/lifetime.",
+      "phase": 1,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-PLAN.md",
+        ".planning/phases/01-executable-synthetic-session/01-03-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-SUMMARY.md",
+        ".planning/phases/01-executable-synthetic-session/01-03-SUMMARY.md"
+      ],
+      "verification_row": "| CORE-07 | 01-01, 01-03 | Consume bounded audio with encoding, rate, channels/layout, count, and ownership. | \u2713 SATISFIED | Signed-16 mono 8000/1 sample assertions, capacities and untouched tails. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "CORE-08",
+      "description": "A host can distinguish invalid, unsupported, over-limit and resource-exhaustion results and determine their documented state effects without treating partial guest progress as full success.",
+      "phase": 2,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/02-real-core-session-and-defined-failures/02-01-PLAN.md",
+        ".planning/phases/02-real-core-session-and-defined-failures/02-02-PLAN.md",
+        ".planning/phases/02-real-core-session-and-defined-failures/02-03-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/02-real-core-session-and-defined-failures/02-03-SUMMARY.md"
+      ],
+      "verification_row": "| CORE-08 | 02-01, 02-02, 02-03 | Distinguish status classes and state effects without counting incomplete work as success. | SATISFIED for the Phase 02 scope | Real and synthetic status, capacity, checked-extent, frame, and JAM assertions passed. Near-lifetime maximum counters remain unqualified. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "SAVE-01",
+      "description": "A host can obtain stable copies of game-written persistent media with the identity, geometry and change information needed to store the correct bytes for the loaded session.",
+      "phase": 3,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/03-game-progress-across-process-restart/03-01-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/03-game-progress-across-process-restart/03-01-SUMMARY.md"
+      ],
+      "verification_row": "| SAVE-01 | 03-01 | Stable real-media copy with identity, extent and generation | SATISFIED | Real copy and mutation lifetime assertions pass through the public consumer. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "SAVE-02",
+      "description": "A host can import compatible persistent bytes before the selected profile begins execution, rejecting wrong identity or size before changing the live save contents.",
+      "phase": 3,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/03-game-progress-across-process-restart/03-01-PLAN.md",
+        ".planning/phases/03-game-progress-across-process-restart/03-02-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/03-game-progress-across-process-restart/03-01-SUMMARY.md",
+        ".planning/phases/03-game-progress-across-process-restart/03-02-SUMMARY.md"
+      ],
+      "verification_row": "| SAVE-02 | 03-01, 03-02 | Compatible pre-advance import and rejection before live-media mutation | SATISFIED | Real and synthetic import success, timing, identity/extent, late refusal and unchanged-state checks pass. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "SAVE-03",
+      "description": "A fresh host process can restore the first process's committed game-save bytes and observe expected continued progress through the real core and generated fixture.",
+      "phase": 3,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/03-game-progress-across-process-restart/03-01-PLAN.md",
+        ".planning/phases/03-game-progress-across-process-restart/03-03-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/03-game-progress-across-process-restart/03-01-SUMMARY.md",
+        ".planning/phases/03-game-progress-across-process-restart/03-03-SUMMARY.md"
+      ],
+      "verification_row": "| SAVE-03 | 03-01, 03-03 | Fresh process restores game-written bytes and observes continued progress | SATISFIED | Two independent restorer processes compare the literal continuation. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "SAVE-04",
+      "description": "A host write failure preserves the previous committed save, and a successful save acknowledgment corresponds to the exact payload/generation written.",
+      "phase": 3,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/03-game-progress-across-process-restart/03-03-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/03-game-progress-across-process-restart/03-03-SUMMARY.md"
+      ],
+      "verification_row": "| SAVE-04 | 03-03 | Failed host write preserves old commit/ack; successful ack matches payload/generation | SATISFIED for controlled pre-rename failure | Exact payload/generation acknowledgment, byte-identical commit, failure recovery, and final restorer pass. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "CONF-01",
+      "description": "An integrator can run a small synthetic core through the same public host boundary to obtain prescribed input, execution, A/V and persistent-media results.",
+      "phase": 1,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-PLAN.md",
+        ".planning/phases/01-executable-synthetic-session/01-03-PLAN.md",
+        ".planning/phases/01-executable-synthetic-session/01-04-PLAN.md",
+        ".planning/phases/01-executable-synthetic-session/01-05-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/01-executable-synthetic-session/01-01-SUMMARY.md",
+        ".planning/phases/01-executable-synthetic-session/01-03-SUMMARY.md",
+        ".planning/phases/01-executable-synthetic-session/01-04-SUMMARY.md",
+        ".planning/phases/01-executable-synthetic-session/01-05-SUMMARY.md"
+      ],
+      "verification_row": "| CONF-01 | 01-01, 01-03, 01-04, 01-05 | Run a synthetic core through the public host boundary for prescribed input, execution, A/V, and media results. | \u2713 SATISFIED | Three-call literal oracle, public host, boundary controls, assertion negative control, local and exact-source hosted checks. Media is in-memory synthetic output, not durable storage. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "CONF-02",
+      "description": "An integrator can exercise deterministic invalid/unsupported requests, buffer boundaries, bounded-output pressure and controlled resource failures without relying on a real game to trigger them.",
+      "phase": 2,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/02-real-core-session-and-defined-failures/02-03-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/02-real-core-session-and-defined-failures/02-03-SUMMARY.md"
+      ],
+      "verification_row": "| CONF-02 | 02-03 | Exercise deterministic invalid/unsupported, buffer, output-pressure, and controlled resource failures through the synthetic public boundary. | SATISFIED | synthetic_boundaries passed with canaries, state preservation, and same-history continuation. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "CONF-03",
+      "description": "A maintainer can demonstrate that conformance checks detect deliberate implementation violations and report the relevant obligation and failure instead of passing vacuously.",
+      "phase": 4,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/04-reproducible-installed-consumer/04-03-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/04-reproducible-installed-consumer/04-03-SUMMARY.md"
+      ],
+      "verification_row": "| CONF-03 | 04-03, 04-04 | Deliberate violations fail conformance with the relevant obligation and failure. | \u2713 SATISFIED | Positive run and two isolated negative variants pass the exact-output harness; the required conformance CTest passed. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "REAL-01",
+      "description": "An integrator can run an exact publicly reproducible nesturbator pin through a thin adapter using its existing public C library and the libfuturo host/consumer path; synthetic-only success cannot satisfy this gate.",
+      "phase": 2,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/02-real-core-session-and-defined-failures/02-01-PLAN.md",
+        ".planning/phases/02-real-core-session-and-defined-failures/02-02-PLAN.md",
+        ".planning/phases/02-real-core-session-and-defined-failures/02-03-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/02-real-core-session-and-defined-failures/02-01-SUMMARY.md",
+        ".planning/phases/02-real-core-session-and-defined-failures/02-02-SUMMARY.md",
+        ".planning/phases/02-real-core-session-and-defined-failures/02-03-SUMMARY.md"
+      ],
+      "verification_row": "| REAL-01 | 02-01, 02-02, 02-03 | Run the exact public Nesturbator pin through a thin adapter and public C consumer. | SATISFIED for the selected local profile | The exact-pin real session and calibrated literal oracle passed on macOS arm64. No general compatibility or other-target claim is made. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "REAL-02",
+      "description": "An integrator can reproduce the real-core input/A/V/save proof using owned generated cartridge fixtures with recorded source, generation inputs, identity and applicable rights/notices.",
+      "phase": 3,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/03-game-progress-across-process-restart/03-01-PLAN.md",
+        ".planning/phases/03-game-progress-across-process-restart/03-03-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/03-game-progress-across-process-restart/03-01-SUMMARY.md",
+        ".planning/phases/03-game-progress-across-process-restart/03-03-SUMMARY.md"
+      ],
+      "verification_row": "| REAL-02 | 03-01, 03-03 | Reproducible owned fixture with source, inputs, identity and rights/notices | SATISFIED | Generator, separate oracle, identity, digest, and provenance are present; the maintainer confirmed the rights/notices statement in `03-UAT.md` test 10. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "CONS-01",
+      "description": "A separate consumer can build and run against a staged and relocated SDK/core installation using only installed public files and declared dependencies.",
+      "phase": 4,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/04-reproducible-installed-consumer/04-01-PLAN.md",
+        ".planning/phases/04-reproducible-installed-consumer/04-02-PLAN.md",
+        ".planning/phases/04-reproducible-installed-consumer/04-04-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/04-reproducible-installed-consumer/04-01-SUMMARY.md",
+        ".planning/phases/04-reproducible-installed-consumer/04-02-SUMMARY.md",
+        ".planning/phases/04-reproducible-installed-consumer/04-04-SUMMARY.md"
+      ],
+      "verification_row": "| CONS-01 | 04-01, 04-02, 04-04 | Separate consumer uses only installed public artifacts and declared dependencies from a moved prefix. | \u2713 SATISFIED | Relocation assertions, imported package paths, real A/V, and fresh-process save/restart are recorded in the required consumer report. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "CONS-02",
+      "description": "A new integrator can reproduce the supported consumer proof from documented public inputs and determine the exact core/host/build/target profile and artifact identity exercised.",
+      "phase": 4,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/04-reproducible-installed-consumer/04-04-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/04-reproducible-installed-consumer/04-04-SUMMARY.md"
+      ],
+      "verification_row": "| CONS-02 | 04-04 | Documented proof identifies exact source/core/build/target profile and tested artifacts. | \u2713 SATISFIED | Identity includes source and worktree state, dependency origin/revision, compiler/CMake/CTest/SDK, OS/architecture, fixture, installed-file hashes, executable hash, and result references. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "AUTO-01",
+      "description": "A contributor can run one canonical required verification route locally and in CI for the selected native profile, including the real adapter, installed-consumer and save-restart seams.",
+      "phase": 4,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/04-reproducible-installed-consumer/04-01-PLAN.md",
+        ".planning/phases/04-reproducible-installed-consumer/04-02-PLAN.md",
+        ".planning/phases/04-reproducible-installed-consumer/04-04-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/04-reproducible-installed-consumer/04-01-SUMMARY.md",
+        ".planning/phases/04-reproducible-installed-consumer/04-02-SUMMARY.md",
+        ".planning/phases/04-reproducible-installed-consumer/04-04-SUMMARY.md"
+      ],
+      "verification_row": "| AUTO-01 | 04-01, 04-02, 04-04 | One canonical local/CI route covers real adapter, installed consumer, and save/restart. | \u2713 SATISFIED (route capability) | Local canonical results pass; the manual CI workflow invokes the same script. No hosted Phase 04 run is claimed; its current-profile row is explicitly unsupported. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "AUTO-02",
+      "description": "The maintainer receives executable verification references and truthful outcomes for the initial acceptance behaviors, with agent-verifiable checks performed by the agent rather than assigned as user-run UAT.",
+      "phase": 4,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/04-reproducible-installed-consumer/04-04-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/04-reproducible-installed-consumer/04-04-SUMMARY.md"
+      ],
+      "verification_row": "| AUTO-02 | 04-04 | Maintainer receives executable references and truthful agent-run outcomes. | \u2713 SATISFIED | TSV rows point to JUnit or the relocation report, and the identity links the evidence files; no user-run check is assigned. |",
+      "status": "satisfied"
+    },
+    {
+      "id": "AUTO-03",
+      "description": "Required-check aggregation rejects a deliberately failed, unexpectedly skipped/cancelled or missing required proof while retaining explicitly advisory/unsupported outcomes as distinct statuses.",
+      "phase": 4,
+      "checked": true,
+      "traceability_status": "Complete",
+      "claimed_by_plans": [
+        ".planning/phases/04-reproducible-installed-consumer/04-04-PLAN.md"
+      ],
+      "completed_by_plans": [
+        ".planning/phases/04-reproducible-installed-consumer/04-04-SUMMARY.md"
+      ],
+      "verification_row": "| AUTO-03 | 04-04 | Required failures/skips/cancellations/missing proof fail, while advisory/unsupported applicability stays distinct. | \u2713 SATISFIED | Validator logic and controls cover negative categories; 15 required rows pass and hosted current-profile remains a separate unsupported row. |",
+      "status": "satisfied"
+    }
+  ],
+  "phases": [
+    {
+      "phase": 1,
+      "directory": ".planning/phases/01-executable-synthetic-session",
+      "verification": ".planning/phases/01-executable-synthetic-session/01-VERIFICATION.md",
+      "reported_status": "passed",
+      "freshness": {
+        "status": "stale",
+        "next_action": "Verification is stale \u2014 covered source files changed after the verifier last ran: \"CMakeLists.txt\", \"README.md\", \"docs/development.md\", \"docs/nesturbator-seams.md\", \"docs/synthetic-profile.md\" and 5 more. Re-run execute-phase for this phase: it resumes at the verification gates and re-runs the verifier, regenerating VERIFICATION.md and its digest. verify-work alone cannot refresh a stale report.",
+        "next_command": "$gsd-execute-phase 01",
+        "route": "execute-phase",
+        "moved_files": [
+          "CMakeLists.txt",
+          "README.md",
+          "docs/development.md",
+          "docs/nesturbator-seams.md",
+          "docs/synthetic-profile.md",
+          "examples/synthetic/main.c",
+          "include/libfuturo/libfuturo.h",
+          "scripts/check.sh",
+          "src/synthetic.c",
+          "tests/synthetic_boundaries.c"
+        ]
+      },
+      "validation": {
+        "file": ".planning/phases/01-executable-synthetic-session/01-VALIDATION.md",
+        "status": "complete",
+        "nyquist_compliant": true,
+        "wave_0_complete": false,
+        "audit_classification": "NOT-VALIDATED"
+      }
+    },
+    {
+      "phase": 2,
+      "directory": ".planning/phases/02-real-core-session-and-defined-failures",
+      "verification": ".planning/phases/02-real-core-session-and-defined-failures/02-VERIFICATION.md",
+      "reported_status": "passed",
+      "freshness": {
+        "status": "stale",
+        "next_action": "Verification is stale \u2014 covered source files changed after the verifier last ran: \"CMakeLists.txt\", \"docs/development.md\", \"docs/nesturbator-profile.md\", \"docs/nesturbator-seams.md\", \"docs/synthetic-profile.md\" and 8 more. Re-run execute-phase for this phase: it resumes at the verification gates and re-runs the verifier, regenerating VERIFICATION.md and its digest. verify-work alone cannot refresh a stale report.",
+        "next_command": "$gsd-execute-phase 02",
+        "route": "execute-phase",
+        "moved_files": [
+          "CMakeLists.txt",
+          "docs/development.md",
+          "docs/nesturbator-profile.md",
+          "docs/nesturbator-seams.md",
+          "docs/synthetic-profile.md",
+          "examples/synthetic/main.c",
+          "include/libfuturo/libfuturo.h",
+          "scripts/check.sh",
+          "src/libfuturo_internal.h",
+          "src/nesturbator_adapter.c",
+          "src/synthetic.c",
+          "tests/nesturbator_session.c",
+          "tests/synthetic_boundaries.c"
+        ]
+      },
+      "validation": {
+        "file": ".planning/phases/02-real-core-session-and-defined-failures/02-VALIDATION.md",
+        "status": "validated",
+        "nyquist_compliant": true,
+        "wave_0_complete": true,
+        "audit_classification": "COMPLIANT"
+      }
+    },
+    {
+      "phase": 3,
+      "directory": ".planning/phases/03-game-progress-across-process-restart",
+      "verification": ".planning/phases/03-game-progress-across-process-restart/03-VERIFICATION.md",
+      "reported_status": "passed",
+      "freshness": {
+        "status": "stale",
+        "next_action": "Verification is stale \u2014 covered source files changed after the verifier last ran: \"CMakeLists.txt\", \"docs/nesturbator-profile.md\", \"docs/synthetic-profile.md\", \"include/libfuturo/libfuturo.h\", \"scripts/check.sh\" and 1 more. Re-run execute-phase for this phase: it resumes at the verification gates and re-runs the verifier, regenerating VERIFICATION.md and its digest. verify-work alone cannot refresh a stale report.",
+        "next_command": "$gsd-execute-phase 03",
+        "route": "execute-phase",
+        "moved_files": [
+          "CMakeLists.txt",
+          "docs/nesturbator-profile.md",
+          "docs/synthetic-profile.md",
+          "include/libfuturo/libfuturo.h",
+          "scripts/check.sh",
+          "src/synthetic.c"
+        ]
+      },
+      "validation": {
+        "file": ".planning/phases/03-game-progress-across-process-restart/03-VALIDATION.md",
+        "status": "validated",
+        "nyquist_compliant": true,
+        "wave_0_complete": true,
+        "audit_classification": "COMPLIANT"
+      }
+    },
+    {
+      "phase": 4,
+      "directory": ".planning/phases/04-reproducible-installed-consumer",
+      "verification": ".planning/phases/04-reproducible-installed-consumer/04-VERIFICATION.md",
+      "reported_status": "passed",
+      "freshness": {
+        "status": "stale",
+        "next_action": "Verification is stale \u2014 covered source files changed after the verifier last ran: \"build/check/ctest-inventory.json\", \"build/check/ctest-output.log\", \"build/check/ctest-process-facts.txt\", \"build/check/ctest-results.junit.xml\", \"build/check/required-results.tsv\" and 1 more. Re-run execute-phase for this phase: it resumes at the verification gates and re-runs the verifier, regenerating VERIFICATION.md and its digest. verify-work alone cannot refresh a stale report.",
+        "next_command": "$gsd-execute-phase 04",
+        "route": "execute-phase",
+        "moved_files": [
+          "build/check/ctest-inventory.json",
+          "build/check/ctest-output.log",
+          "build/check/ctest-process-facts.txt",
+          "build/check/ctest-results.junit.xml",
+          "build/check/required-results.tsv",
+          "build/check/verification-identity.txt"
+        ]
+      },
+      "validation": {
+        "file": ".planning/phases/04-reproducible-installed-consumer/04-VALIDATION.md",
+        "status": "validated",
+        "nyquist_compliant": true,
+        "wave_0_complete": true,
+        "audit_classification": "COMPLIANT"
+      }
+    }
+  ],
+  "orphaned_requirements": [],
+  "integration": {
+    "wired": 18,
+    "total": 18,
+    "broken": 0,
+    "flows_complete": 7,
+    "flows_total": 7,
+    "flows_broken": 0,
+    "agent": "gsd-integration-checker",
+    "model": "gpt-6-luna",
+    "effort": "xhigh"
+  }
+}
