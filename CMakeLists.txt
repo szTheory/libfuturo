@@ -189,6 +189,34 @@ set_tests_properties(nesturbator_load_oracle_controls PROPERTIES
   TIMEOUT 50
 )
 add_test(
+  NAME instrumentation_scope
+  COMMAND "${CMAKE_COMMAND}"
+    "-DMODE=all"
+    "-DCOMPILE_COMMANDS=${CMAKE_BINARY_DIR}/compile_commands.json"
+    "-DUNIT_LIST=${CMAKE_BINARY_DIR}/instrumented-core-units.txt"
+    "-DPROJECT_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+    "-DNESTURBATOR_SOURCE_DIR=${nesturbator_SOURCE_DIR}"
+    "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+    "-DSCOPE_OUTPUT=${CMAKE_BINARY_DIR}/instrumentation-scope.txt"
+    "-DLIBFUTURO_ARCHIVE=$<TARGET_FILE:libfuturo>"
+    "-DNESTURBATOR_ARCHIVE=$<TARGET_FILE:nesturbator>"
+    "-DINSTRUMENTED_ARCHIVE=$<TARGET_FILE:nesturbator_instrumented>"
+    "-DNM_TOOL=${CMAKE_NM}"
+    "-DCORPUS_LINK_COMMAND=${CMAKE_BINARY_DIR}/CMakeFiles/nesturbator_load_corpus.dir/link.txt"
+    "-DCORPUS_EXECUTABLE=$<TARGET_FILE:nesturbator_load_corpus>"
+    "-DNESTURBATOR_REVISION=${_nesturbator_verified_revision}"
+    "-DCOMPILER_ID=${CMAKE_C_COMPILER_ID}"
+    "-DCOMPILER_VERSION=${CMAKE_C_COMPILER_VERSION}"
+    "-DTARGET_PROFILE=${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}-${CMAKE_OSX_ARCHITECTURES}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckInstrumentationScope.cmake"
+)
+file(APPEND "${_required_tests}" "instrumentation_scope\n")
+set_tests_properties(instrumentation_scope PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "instrumentation_scope: controls=6 actual_units=22 normal_archives=clean assertion-complete=true result=pass"
+  TIMEOUT 15
+)
+add_test(
   NAME nesturbator_save_restart
   COMMAND "${CMAKE_COMMAND}"
     "-DNESTURBATOR_SESSION_EXE=$<TARGET_FILE:nesturbator_session>"

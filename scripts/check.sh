@@ -216,6 +216,7 @@ EXPECTED_REQUIRED_TESTS=(
   nesturbator_probe
   nesturbator_session
   nesturbator_load_corpus
+  instrumentation_scope
   nesturbator_load_allocations
   nesturbator_load_positives
   nesturbator_load_oracle_controls
@@ -387,6 +388,7 @@ cat > "$EXPECTED_MARKERS_FILE" <<'MARKERS'
 nesturbator_probe|nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass
 nesturbator_session|nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass
 nesturbator_load_corpus|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass
+instrumentation_scope|instrumentation_scope: controls=6 actual_units=22 normal_archives=clean assertion-complete=true result=pass
 nesturbator_load_allocations|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=allocations layout_count=21 observed_ordinals=complete histories=unloaded,loaded ownership-balanced=true assertion-complete=true result=pass
 nesturbator_load_positives|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=positives cases=default-explicit,replacement-reset,trainer-p05 assertion-complete=true result=pass
 nesturbator_load_oracle_controls|nesturbator_load_oracle_controls: normal=pass wrong-status=ordinary-mismatch divergence=media-bytes offset=0 result=pass
@@ -426,6 +428,19 @@ cmake \
   "-DPRIVATE_ROOT=$ROOT_DIR" \
   -P "$ROOT_DIR/cmake/ValidateRequiredResults.cmake"
 
+INSTRUMENTATION_SCOPE="$BUILD_DIR/instrumentation-scope.txt"
+if [[ ! -s "$INSTRUMENTATION_SCOPE" ]]; then
+  printf '%s\n' 'error: actual instrumentation scope evidence is missing' >&2
+  exit 5
+fi
+INSTRUMENTATION_SCOPE_DIGEST="$(
+  cmake -E sha256sum "$INSTRUMENTATION_SCOPE" | awk '{print $1}'
+)"
+if [[ ! "$INSTRUMENTATION_SCOPE_DIGEST" =~ ^[0-9a-f]{64}$ ]]; then
+  printf '%s\n' 'error: could not compute instrumentation scope evidence digest' >&2
+  exit 5
+fi
+
 IDENTITY_RECORD="$BUILD_DIR/verification-identity.txt"
 IDENTITY_TMP="$IDENTITY_RECORD.tmp"
 {
@@ -436,6 +451,8 @@ IDENTITY_TMP="$IDENTITY_RECORD.tmp"
   printf 'ctest_log_ref=ctest-output.log\n'
   printf 'ctest_process_facts_ref=ctest-process-facts.txt\n'
   printf 'required_result_rows_ref=required-results.tsv\n'
+  printf 'instrumentation_scope_ref=instrumentation-scope.txt\n'
+  printf 'instrumentation_scope_sha256=%s\n' "$INSTRUMENTATION_SCOPE_DIGEST"
   printf 'relocation_report_ref=%s\n' "${RELOCATION_REPORT#"$BUILD_DIR"/}"
   cat "$REQUIRED_RESULTS"
 } > "$IDENTITY_TMP"
