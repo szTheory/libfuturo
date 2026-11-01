@@ -81,7 +81,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 4. The host distinguishes invalid, unsupported, over-limit and resource-exhaustion results, observes their specified state effects, and cannot count partial guest progress or an incomplete frame as full success.
 5. Deterministic synthetic scenarios exercise short/boundary buffers, bounded-output pressure and controlled resource failures through the public boundary; the canonical route includes the real adapter and detects a deliberately wrong consequential result for the behavior it asserts.
 
-**Plans:** 4/8 complete; original plans retained. Four checked gap-closure plans remain ready for execution in sequential waves 5–8. Current runtime verification remains gaps_found for CORE-03.
+**Plans:** 8/8 plans executed. All gap-closure plans have summaries; the current Phase 02 verification still reports the broad CORE-03 parser-input gap.
 
 **Wave 1**
 - [x] 02-01-PLAN.md
@@ -107,7 +107,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 **Wave 8** *(blocked on Wave 7 completion)*
 - [x] 02-08-PLAN.md — Focused installed proof, fail-closed aggregation and evidence reconciliation
 
-[Finite matrix](phases/02-real-core-session-and-defined-failures/02-LOAD-MATRIX.md) and [planning checks](phases/02-real-core-session-and-defined-failures/02-GAP-PLAN-CHECK.md). No new runtime result is claimed.
+[Finite matrix](phases/02-real-core-session-and-defined-failures/02-LOAD-MATRIX.md) and [planning checks](phases/02-real-core-session-and-defined-failures/02-GAP-PLAN-CHECK.md). The latest I04-01 public-load result is recorded in [validation](phases/02-real-core-session-and-defined-failures/02-VALIDATION.md); it does not close the broader CORE-03 gap.
 **UI hint:** no
 
 ### Phase 3: Game Progress Across Process Restart
