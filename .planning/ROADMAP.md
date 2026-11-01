@@ -109,7 +109,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 
 **Plans:** Not planned
 **Wave 1**
-- [ ] 03-01-PLAN.md
+- [x] 03-01-PLAN.md
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 03-02-PLAN.md
@@ -148,7 +148,7 @@ Execution order, after the relevant phase planning: Phase 1 → Phase 2 → Phas
 |-------|----------------|--------|-----------|
 | 1. Executable Synthetic Session | 5/5 | Complete    | 2026-10-31 |
 | 2. Real-Core Session and Defined Failures | 3/3 | Complete    | 2026-11-01 |
-| 3. Game Progress Across Process Restart | 0/3 | Planned     | - |
+| 3. Game Progress Across Process Restart | 1/3 | In Progress | - |
 | 4. Reproducible Installed Consumer | 0/TBD | Not started | - |
 
 ## Coverage and Evidence Limits

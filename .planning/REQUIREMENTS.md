@@ -27,9 +27,9 @@ These requirements define the initial experimental native headless milestone. â€
 
 ### Persistent Game Saves
 
-- [ ] **SAVE-01**: A host can obtain stable copies of game-written persistent media with the identity, geometry and change information needed to store the correct bytes for the loaded session.
-- [ ] **SAVE-02**: A host can import compatible persistent bytes before the selected profile begins execution, rejecting wrong identity or size before changing the live save contents.
-- [ ] **SAVE-03**: A fresh host process can restore the first process's committed game-save bytes and observe expected continued progress through the real core and generated fixture.
+- [x] **SAVE-01**: A host can obtain stable copies of game-written persistent media with the identity, geometry and change information needed to store the correct bytes for the loaded session.
+- [x] **SAVE-02**: A host can import compatible persistent bytes before the selected profile begins execution, rejecting wrong identity or size before changing the live save contents.
+- [x] **SAVE-03**: A fresh host process can restore the first process's committed game-save bytes and observe expected continued progress through the real core and generated fixture.
 - [ ] **SAVE-04**: A host write failure preserves the previous committed save, and a successful save acknowledgment corresponds to the exact payload/generation written.
 
 ### Synthetic Core and Conformance
@@ -41,7 +41,7 @@ These requirements define the initial experimental native headless milestone. â€
 ### Real-Core Proof
 
 - [x] **REAL-01**: An integrator can run an exact publicly reproducible nesturbator pin through a thin adapter using its existing public C library and the libfuturo host/consumer path; synthetic-only success cannot satisfy this gate.
-- [ ] **REAL-02**: An integrator can reproduce the real-core input/A/V/save proof using owned generated cartridge fixtures with recorded source, generation inputs, identity and applicable rights/notices.
+- [x] **REAL-02**: An integrator can reproduce the real-core input/A/V/save proof using owned generated cartridge fixtures with recorded source, generation inputs, identity and applicable rights/notices.
 
 Nesturbator is the preferred selected candidate. If its public pin, API or fixture proves unsuitable, a core substitution must preserve these observable outcomes and be recorded as an explicit requirement/roadmap revision. No criterion depends on private sibling-checkout paths, unreleased local changes, or restarting stopped upstream CI/campaigns.
 
@@ -107,15 +107,15 @@ Requirements and phase mappings are confirmed. Each approved v1 requirement has 
 | CORE-06 | Phase 1 | Complete |
 | CORE-07 | Phase 1 | Complete |
 | CORE-08 | Phase 2 | Complete |
-| SAVE-01 | Phase 3 | Pending |
-| SAVE-02 | Phase 3 | Pending |
-| SAVE-03 | Phase 3 | Pending |
+| SAVE-01 | Phase 3 | Complete |
+| SAVE-02 | Phase 3 | Complete |
+| SAVE-03 | Phase 3 | Complete |
 | SAVE-04 | Phase 3 | Pending |
 | CONF-01 | Phase 1 | Complete |
 | CONF-02 | Phase 2 | Complete |
 | CONF-03 | Phase 4 | Pending |
 | REAL-01 | Phase 2 | Complete |
-| REAL-02 | Phase 3 | Pending |
+| REAL-02 | Phase 3 | Complete |
 | CONS-01 | Phase 4 | Pending |
 | CONS-02 | Phase 4 | Pending |
 | AUTO-01 | Phase 4 | Pending |
