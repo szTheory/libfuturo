@@ -84,6 +84,10 @@ set_tests_properties(nesturbator_probe PROPERTIES
   TIMEOUT 15
 )
 
+add_executable(nesturbator_session tests/nesturbator_session.c)
+target_link_libraries(nesturbator_session PRIVATE libfuturo)
+add_required_consumer_test(nesturbator_session nesturbator_session)
+
 file(STRINGS "${_required_tests}" _registered_required_tests)
 foreach(test_name IN LISTS _registered_required_tests)
   get_property(_test_timeout_is_set TEST "${test_name}" PROPERTY TIMEOUT SET)
@@ -100,6 +104,7 @@ endforeach()
 
 set(_owned_c_targets
   libfuturo synthetic_host synthetic_session synthetic_boundaries nesturbator_probe
+  nesturbator_session
 )
 foreach(target_name IN LISTS _owned_c_targets)
   target_compile_options("${target_name}" PRIVATE
@@ -111,3 +116,4 @@ target_link_options(synthetic_host PRIVATE -fsanitize=address,undefined)
 target_link_options(synthetic_session PRIVATE -fsanitize=address,undefined)
 target_link_options(synthetic_boundaries PRIVATE -fsanitize=address,undefined)
 target_link_options(nesturbator_probe PRIVATE -fsanitize=address,undefined)
+target_link_options(nesturbator_session PRIVATE -fsanitize=address,undefined)
