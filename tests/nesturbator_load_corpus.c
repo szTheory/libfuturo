@@ -644,10 +644,10 @@ int main(int argc, char **argv) {
   if (ok == 0) {
     return 1;
   }
-  /*
-   * The RED commit requires CTest to reject this missing assertion-complete
-   * marker. The GREEN change emits the plan's exact marker after cleanup.
-   */
-  (void)printf("nesturbator_load_corpus: tracer assertions passed; completion marker pending\n");
+  (void)printf(
+      "nesturbator_load_corpus: source=%s profile=nesturbator-ntsc-v1 "
+      "recipe=lf-load-matrix-1 mode=tracer assertions=complete "
+      "cleanup=complete result=pass\n",
+      LIBFUTURO_NESTURBATOR_SOURCE_REVISION);
   return 0;
 }
