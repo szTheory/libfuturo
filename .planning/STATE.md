@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Real-Core Session and Defined Failures
 status: executing
-stopped_at: Completed 02-04-PLAN.md
-last_updated: "2026-11-01T19:29:50.197Z"
+stopped_at: Completed 02-05-PLAN.md
+last_updated: "2026-11-01T19:56:06.026Z"
 last_activity: 2026-11-01
 last_activity_desc: Phase 02 execution started
-state_head: 0ff85457ef0d3fd7ec7c3d6f710f1258f6146f1b
+state_head: 6317ea2db3216143cec93ca46507c9b007c1681d
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 20
-  completed_plans: 16
+  completed_plans: 17
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-01)
 ## Current Position
 
 Phase: 02 (Real-Core Session and Defined Failures) — EXECUTING
-Plan: 5 of 8
+Plan: 6 of 8
 Status: Ready to execute
 Acceptance: CORE-03 and Phase 02 runtime verification remain pending
 Last activity: 2026-11-01 — Phase 02 execution started
@@ -76,6 +76,7 @@ Progress: [████████░░] 75%
 | Phase 04 P3 | 10 min | 2 tasks | 10 files |
 | Phase 04 P4 | 17 min | 2 tasks | 6 files |
 | Phase 02 P04 | 20min | 2 tasks | 5 files |
+| Phase 02 P05 | 23min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -117,6 +118,7 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 04]: Keep generated fixture construction and literal save expectations in separate consumer-owned headers. — This keeps the expected save bytes independent from the code that generates the MMC1 test image.
 - [Phase 04]: Use stable IDs for shared contract obligations and keep profile-specific values in profile documentation. — This ties public declarations, examples, profiles, and conformance assertions to one shared normative baseline while preserving each selected core profile as the authority for its own concrete limits and behavior.
 - [Phase 04]: Classify CTest cancellation from a recorded process signal and exit status alongside the fresh JSON inventory and JUnit report. — The local CTest interruption probe showed SIGTERM exits 143 and leaves JUnit absent, while ordinary failure, timeout, and missing registration have other report/log evidence. JUnit alone cannot identify cancellation, so the route retains parent-process facts and fails closed when they are absent.
+- [Phase 02]: The full load corpus is a fixed 307-ID inventory in canonical A/H/S/B/R/I/E/X order; accepted classifications never advance guest state, and CORE-03 stays pending for the remaining gap plans.
 
 ### Pending Todos
 
@@ -141,7 +143,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-11-01T19:29:50.019Z
-Stopped at: Completed 02-04-PLAN.md
+Last session: 2026-11-01T19:56:05.822Z
+Stopped at: Completed 02-05-PLAN.md
 Resume file: None
-Next useful action: Maintainer runs `$gsd-execute-phase 02 --gaps-only` to implement and verify only the five new closure plans (02-04–02-08). The finite matrix fixes 307 static cases, 21 allocation layouts, public battery-session preservation, calibrated status/state controls and resource bounds before execution. Preserve the three completed Phase 02 plans and all 15 completed milestone summaries. CORE-03 remains pending and runtime verification remains gaps_found; this planning run produced no implementation, product tests or new qualification. Finish shared source/docs work before separately refreshing affected Phase 01/03/04 snapshots. No next-phase work, hosted dispatch, fuzz campaign, sibling changes, publication, release or archive is authorized. Plans, matrix, decisions, validation reconciliation and checker evidence are saved in the Phase 02 directory; see 02-GAP-PLAN-CHECK.md. It is safe to clear context after the planning commit; the maintainer acts next by starting gap execution.
+Next useful action: The phase orchestrator continues `$gsd-execute-phase 02 --gaps-only` with Plans 02-06 through 02-08; Plans 02-04 and 02-05 are implemented. The fixed 307-case matrix and canonical local route pass. CORE-03 remains pending for the remaining allocation/positive-path, instrumentation and installed-proof work, followed by Phase 02 verification. Preserve the completed Phase 02 evidence and milestone summaries. Finish shared source/docs work before separately refreshing affected Phase 01/03/04 snapshots. No next-phase work, hosted dispatch, fuzz campaign, sibling changes, publication, release or archive is authorized. Plans, matrix, decisions, validation reconciliation, implementation and checker evidence are saved in the Phase 02 directory. It is safe to clear context after the execution and metadata commits; the phase orchestrator acts next.
