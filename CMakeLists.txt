@@ -5,6 +5,8 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 include(CTest)
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
 
 include(cmake/NesturbatorProbe.cmake)
 
@@ -48,13 +50,43 @@ if(GIT_FOUND)
 endif()
 
 add_library(libfuturo STATIC src/synthetic.c src/nesturbator_adapter.c)
+add_library(libfuturo::libfuturo ALIAS libfuturo)
 target_link_libraries(libfuturo PRIVATE nesturbator::nesturbator)
 target_include_directories(libfuturo PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+  "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
 )
 target_compile_definitions(libfuturo PRIVATE
   "LF_BUILD_ID=\"${LIBFUTURO_BUILD_ID}\""
   "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
+
+set(_libfuturo_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/libfuturo")
+configure_package_config_file(
+  cmake/libfuturoConfig.cmake.in
+  "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfig.cmake"
+  INSTALL_DESTINATION "${_libfuturo_cmake_dir}"
+)
+write_basic_package_version_file(
+  "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfigVersion.cmake"
+  VERSION "${PROJECT_VERSION}"
+  COMPATIBILITY ExactVersion
+)
+install(TARGETS libfuturo EXPORT libfuturoTargets
+  ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+  INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+)
+install(FILES include/libfuturo/libfuturo.h
+  DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/libfuturo"
+)
+install(EXPORT libfuturoTargets FILE libfuturoTargets.cmake
+  NAMESPACE libfuturo:: DESTINATION "${_libfuturo_cmake_dir}"
+)
+install(FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfigVersion.cmake"
+  DESTINATION "${_libfuturo_cmake_dir}"
+)
+install(FILES LICENSE DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/libfuturo")
 
 add_executable(synthetic_host examples/synthetic/main.c)
 target_link_libraries(synthetic_host PRIVATE libfuturo)
