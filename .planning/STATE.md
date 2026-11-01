@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 01
-current_phase_name: Executable Synthetic Session
-status: executing
-stopped_at: Plan 01-05 Task 1 blocking-human package/license checkpoint
-last_updated: "2026-10-31T23:58:04Z"
+current_phase: 2
+current_phase_name: Real-Core Session and Defined Failures
+status: planning
+stopped_at: Phase 01 complete, ready to plan Phase 2
+last_updated: "2026-11-01T00:33:16.024Z"
 last_activity: 2026-10-31
-last_activity_desc: Prepared and verified the 20-file source-only publication candidate; awaiting the maintainer decision.
-state_head: 08523d33b1365efcf4b9d7b9881f556565a204a9
+last_activity_desc: Phase 01 complete, transitioned to Phase 2
+state_head: 95db156ca4169b807f9ea0084b0fba8c2d69f3ad
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 5
-  completed_plans: 4
-  percent: 0
+  completed_plans: 5
+  percent: 25
 ---
 
 # Project State
@@ -23,34 +23,34 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-31)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 01 — Executable Synthetic Session
+**Current focus:** Phase 2 — Real-Core Session and Defined Failures
 
 ## Current Position
 
-Phase: 01 (Executable Synthetic Session) — EXECUTING
-Plan: 5 of 5
-Status: Halted at Plan 01-05 Task 1 maintainer decision
-Last activity: 2026-10-31 — Prepared and verified the 20-file source-only candidate; awaiting the maintainer decision
+Phase: 2 — Real-Core Session and Defined Failures
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-10-31 — Phase 01 complete, transitioned to Phase 2
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [███░░░░░░░] 25%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 4
-- Average duration: 9 minutes
-- Total execution time: 36 minutes
+- Total plans completed: 5
+- Average duration: 12.6 minutes
+- Total execution time: 63 minutes
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 1. Executable Synthetic Session | 4 | 36 min | 9 min |
+| 1. Executable Synthetic Session | 5 | 63 min | 12.6 min |
 | 2–4 | Not started | - | - |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (8 min), 01-02 (7 min), 01-03 (11 min), 01-04 (10 min)
-- Trend: Four observations; too little data for a reliable trend
+- Last 5 plans: 01-01 (8 min), 01-02 (7 min), 01-03 (11 min), 01-04 (10 min), 01-05 (27 min)
+- Trend: Five observations; too little data for a reliable trend
 
 **Per-Plan Metrics:**
 
@@ -60,6 +60,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P02 | 7 min | 2 tasks | 5 files |
 | Phase 01 P03 | 11 min | 2 tasks | 6 files |
 | Phase 01 P04 | 10 min | 2 tasks | 7 files |
+| Phase 01 P05 | 27 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -67,7 +68,7 @@ Progress: [░░░░░░░░░░] 0%
 
 Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); working defaults are in [WORKFLOW.md](WORKFLOW.md).
 
-- The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap; every requirement remains Pending.
+- The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap; all nine Phase 1 requirements are complete and the remaining 16 are pending.
 - The initial outcome is a native headless public consumer with a real nesturbator adapter and game-written saves across fresh processes. Synthetic success is insufficient; start the real adapter probe during Phase 1.
 - Trusted in-process source/static cores are accepted; plugins, isolation, browser/player GUI work and muhtari comparison are deferred. Snapshot restore remains unsupported unless rejection safety is established.
 - Specification and automated checks co-evolve from Phase 1. Phase 4 owns complete installed-consumer/conformance/automation acceptance; this does not defer early testing.
@@ -80,7 +81,8 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 01]: Calibrate the independent session oracle with the same literal comparison, requiring a successful normal run and exact wrong-video mismatch.
 - [Phase 01]: Use standard macos-15 arm64 hosted execution and log the actual provider image and toolchain versions on each run.
 - [Phase 01]: Pin official actions/checkout v7.0.1 to full SHA 3d3c42e5aac5ba805825da76410c181273ba90b1 and disable credential persistence.
-- [Phase 01]: Keep GitHub Actions manual-only and activation-gated until actual account facts and separate authorization are available.
+- [Phase 01]: Keep GitHub Actions manual-only and activation-gated. The one approved public macOS arm64 run succeeded and its allowance is spent; a later dispatch requires separate authorization.
+- [Phase 01]: Publish only the approved 20-file source-only tree under Apache-2.0 without importing the planning/history-bearing repository; the initial public commit is `c11145bb5b4197c5a65ef8cc570f1eededdd7ea4`.
 - [Phase 01]: Do not configure cache or artifact upload without measured timing value or an identified retention need.
 
 ### Pending Todos
@@ -91,7 +93,7 @@ None yet.
 
 - **Remaining real-core evidence:** Public nesturbator commit `2338608ab184f040620a30d17756f5e06a42d4e3` built as a static library and passed the create/destroy probe on macOS 26.6.2 arm64. Cartridge/frame behavior, the generated save fixture, host-write preservation, and relocated installation remain untested; the full real-core gate is pending. See [roadmap evidence limits](ROADMAP.md#coverage-and-evidence-limits).
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing nesturbator/muhtari stops remain intact; public consumer builds must not invoke them indirectly.
-- Plan 01-05 Task 1 is stopped at the maintainer decision. The full history includes local workstation paths and internal planning/account evidence; the prepared source-only candidate excludes those records and imports no history. A proposed Apache-2.0 license is confined to that local review candidate until approved. The internal setup record is corrected. No repository has been created, and no public upload or hosted run is approved.
+- **One-time publication/CI authority:** `szTheory/libfuturo` is public from the approved 20-file source-only tree under Apache-2.0. Run 41255584562 was the single approved hosted dispatch and succeeded. No further hosted dispatch, retry, repository change, or sibling/upstream operation is authorized by that approval.
 
 ## Deferred Items
 
@@ -103,7 +105,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-10-31T23:58:04Z
-Stopped at: Plan 01-05 Task 1 blocking-human package/license checkpoint
+Last session: 2026-11-01T00:34:16Z
+Stopped at: Phase 01 complete, ready to plan Phase 2
 Resume file: None
-Next useful action: Maintainer: approve or decline publication of the exact local source-only candidate and its proposed Apache-2.0 license, plus one bounded manual public macOS arm64 run. If approved, the agent rechecks destination/account prerequisites before creating or activating anything.
+Next useful action: Maintainer: start Phase 2 planning when ready. Phase 1 is complete; its real-core probe was limited to create/destroy, and the Phase 1 publication/run approval does not authorize another CI dispatch or upstream operation.

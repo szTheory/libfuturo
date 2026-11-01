@@ -1,18 +1,21 @@
 # Local public source candidate review
 
-**Status:** Prepared for maintainer review only. This tree has not been uploaded,
-licensed publicly, or activated for hosted CI.
+**Review-time status:** Prepared for maintainer review before approval. The
+approved tree was subsequently published; the public run and follow-up evidence
+commit are recorded in `01-05-SUMMARY.md` and `docs/ci-activation.md`.
 
 ## Exact candidate
 
 - Workspace-local tree: `build/public-candidate/repo/` (ignored build output; see this checkout, not the public package)
 - Staged Git tree: `8ee3f3cff9a3bb08d77c04c96165b53d0668f28a`
+- Initial public commit: `c11145bb5b4197c5a65ef8cc570f1eededdd7ea4`
+- Follow-up hosted-evidence docs commit: `fa1908a` (same 20-file package)
 - Contents: 20 files, 3,222 lines, including the proposed Apache-2.0 `LICENSE`
-- Git history: none imported; the candidate is an initial source-only tree with
-  no commit yet.
+- Git history: none imported; the public repository begins with the approved
+  source-only commit above.
 - License source: canonical Apache License 2.0 text from the Apache Software
-  Foundation, <https://www.apache.org/licenses/LICENSE-2.0.txt>. Its use here
-  remains a proposal pending maintainer approval.
+  Foundation, <https://www.apache.org/licenses/LICENSE-2.0.txt>. The maintainer
+  approved its application to this candidate before publication.
 
 ## Included files
 
@@ -51,8 +54,8 @@ The candidate contains libfuturo's authored source, tests, build configuration,
 and user-facing documentation. `docs/nesturbator-seams.md` records the exact
 Nesturbator source pin and its MIT license. No Nesturbator source or fixture is
 vendored in this tree; the canonical check fetches that public dependency into
-an ignored build directory. The project license is therefore proposed only for
-this candidate and is not present on the main checkout.
+an ignored build directory. The approved Apache-2.0 text is now also present in
+the private main checkout.
 
 ## Checks on this exact tree
 
@@ -66,8 +69,7 @@ this candidate and is not present on the main checkout.
 - Staged-tree scan found no `/Users/` paths, `.planning` references, common
   GitHub/AWS token formats, or private-key headers.
 
-This is source-tree verification only. It does not imply a hosted result,
-installation qualification, or a grant of the proposed license. Before any
-publication, recheck the absent `szTheory/libfuturo` destination and public
-visibility, record the maintainer's approval of the exact contents/license and
-one manual run, and publish only this staged tree.
+The approved initial source-tree commit was published and passed the one
+manual hosted run described in the private Phase 01 summary. The follow-up
+documentation commit records that result. This does not qualify installation,
+relocation, or deferred real-core behavior.

@@ -21,7 +21,7 @@ created: "2026-10-31"
 | **Config file** | `CMakeLists.txt` — Plan 01 / Wave 1 creates it |
 | **Quick run command** | `./scripts/check.sh` — Plan 01 / Wave 1 creates it |
 | **Full suite command** | `./scripts/check.sh` |
-| **Measured runtime** | Latest local CTest suite: 0.39 seconds; Plan 02 recorded a 3.2-second cold dependency populate/configure. Full canonical command remains bounded by its 300-second configure/fetch and 180-second build limits. |
+| **Measured runtime** | Final closeout local CTest suite: 0.48 seconds; Plan 02 recorded a 3.2-second cold dependency populate/configure. Full canonical command remains bounded by its 300-second configure/fetch and 180-second build limits. |
 
 ---
 
@@ -53,7 +53,7 @@ created: "2026-10-31"
 | 01-05 task 1 | 05 | 5 | SDK-01, CONF-01 acceptance prerequisite | T-01-13,T-01-14 | Reviewed contents and owner/cost/visibility/access prerequisites preceded explicit publication/run authorization | identity-bound authority evidence, not product test | `01-05-PUBLIC-CANDIDATE.md` and `01-05-SUMMARY.md` approval record; `./scripts/check.sh` remained green before publication | Approval recorded for exact candidate tree `8ee3f3c`; separate from product-test coverage | complete (approval recorded) |
 | 01-05 task 2 | 05 | 5 | SDK-01, CONF-01 | T-01-14,T-01-15 | Reviewed source runs real arm64 CI; every required check executes and passes on the bound source; skipped/cancelled/missing proof fails acceptance | hosted integration | `gh run view 41255584562 --repo szTheory/libfuturo --json databaseId,headSha,headBranch,event,status,conclusion,jobs,url,workflowName,createdAt,updatedAt`; `gh run view 41255584562 --repo szTheory/libfuturo --log` | Existing hosted record: `workflow_dispatch`, SHA `c11145b`; all five named CTests passed, no skipped job/step | green (hosted) |
 
-*The canonical route ran locally during this audit on macOS 26.6.2 arm64 with Apple Clang 21.0.0, CMake/CTest 4.4.3, and SDK 26.5. All five required CTests passed, with no sanitizer diagnostics. The public hosted run and identity-bound approval are separately recorded below and in Plan 05 artifacts.*
+*The final closeout canonical route ran locally on macOS 26.6.2 arm64 with Apple Clang 21.0.0, CMake/CTest 4.4.3, and SDK 26.5. All five required CTests passed in 0.48 seconds, with no sanitizer diagnostics. The public hosted run and identity-bound approval are separately recorded below and in Plan 05 artifacts.*
 
 ---
 

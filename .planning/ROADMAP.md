@@ -1,6 +1,6 @@
 # Roadmap: libfuturo
 
-**Status:** APPROVED — Phase 1 execution in progress
+**Status:** APPROVED — Phase 1 complete; Phase 2 ready to plan
 
 **Milestone:** Initial experimental native headless integration
 
@@ -12,11 +12,11 @@
 
 A host integrator first runs a prescribed synthetic session through the public C SDK, then runs a real nesturbator session through the same boundary, preserves game-written progress across fresh processes, and reproduces the complete journey from a relocated installation. Each slice develops its normative rules, implementation, examples and automated checks together. The final slice closes the complete public adoption and acceptance route; specification and testing begin in Phase 1.
 
-The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase vertical-slice roadmap. Phase 1 execution is underway: the synthetic consumer and bounded exact-pin build/create/destroy probe are complete, while Plan 01-03 is next. No full real-core session, save round trip, installed consumer, or broader target qualification is claimed.
+The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase vertical-slice roadmap. Phase 1 is complete: the synthetic consumer and bounded exact-pin create/destroy probe were verified, and the single approved public macOS arm64 run passed. Phase 2 is ready to plan. No full real-core session, save round trip, installed consumer, or broader target qualification is claimed.
 
 ## Phases
 
-- [ ] **Phase 1: Executable Synthetic Session** - A C host runs a prescribed session through the public SDK with explicit input, guest progress, outputs and lifecycle.
+- [x] **Phase 1: Executable Synthetic Session** - A C host runs a prescribed session through the public SDK with explicit input, guest progress, outputs and lifecycle. (completed 2026-10-31)
 - [ ] **Phase 2: Real-Core Session and Defined Failures** - The same host runs a publicly pinned nesturbator adapter and observes truthful load, execution and failure behavior.
 - [ ] **Phase 3: Game Progress Across Process Restart** - The real fixture writes persistent progress that a fresh process restores, with failed host writes preserving the previous commit.
 - [ ] **Phase 4: Reproducible Installed Consumer** - An integrator reproduces the complete proof from relocated public artifacts and receives calibrated, truthful verification results.
@@ -37,7 +37,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 
 ### Phase 1: Executable Synthetic Session
 
-**Goal:** A host author can compile and run a small C program against the public SDK and observe a complete prescribed synthetic session with explicit ownership, timing and output behavior.
+**Goal:** As a host author, I want to compile and run a small C program against the public SDK, so that I can observe a complete prescribed synthetic session with explicit ownership, timing, and output behavior.
 **Mode:** mvp
 **Depends on:** Nothing (first phase)
 **Requirements:** SPEC-02, SDK-01, CORE-01, CORE-02, CORE-04, CORE-05, CORE-06, CORE-07, CONF-01
@@ -49,7 +49,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 4. Bounded execution reports the declared guest-time unit, actual progress, stop reason and permitted atomic-quantum overshoot; the consumer does not mistake a guest-work bound for a wall-time guarantee.
 5. The runnable synthetic example produces independently prescribed input/execution/A/V/persistent-media results, and the initial canonical local/CI checks exercise successful sessions plus representative invalid requests and buffer boundaries rather than only compilation.
 
-**Plans:** 4/5 plans executed; 4/5 complete
+**Plans:** 5/5 plans executed; 5/5 complete
 **Wave 1**
 - [x] 01-01-PLAN.md
 
@@ -63,7 +63,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 - [x] 01-04-PLAN.md
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 01-05-PLAN.md
+- [x] 01-05-PLAN.md
 
 **UI hint:** no
 
@@ -124,14 +124,14 @@ Execution order, after the relevant phase planning: Phase 1 → Phase 2 → Phas
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Executable Synthetic Session | 4/5 | In Progress | - |
+| 1. Executable Synthetic Session | 5/5 | Complete    | 2026-10-31 |
 | 2. Real-Core Session and Defined Failures | 0/TBD | Not started | - |
 | 3. Game Progress Across Process Restart | 0/TBD | Not started | - |
 | 4. Reproducible Installed Consumer | 0/TBD | Not started | - |
 
 ## Coverage and Evidence Limits
 
-All 25 approved v1 requirements map exactly once to a primary phase: 9 in Phase 1, 4 in Phase 2, 5 in Phase 3 and 7 in Phase 4. `SPEC-02` and `CORE-01` are complete; the remaining 23 are Pending in [REQUIREMENTS.md](REQUIREMENTS.md#traceability). No v2 requirement is assigned.
+All 25 approved v1 requirements map exactly once to a primary phase: 9 in Phase 1, 4 in Phase 2, 5 in Phase 3 and 7 in Phase 4. All nine Phase 1 requirements are complete; the remaining 16 are Pending in [REQUIREMENTS.md](REQUIREMENTS.md#traceability). No v2 requirement is assigned.
 
 The [research summary](research/SUMMARY.md), [nesturbator source review](../docs/research/upstream-2026-10-31/09-nesturbator-integration.md) and [owned-core sequence](../docs/research/upstream-2026-10-31/11-owned-core-sequence.md) informed the approved order. They are source observations and recommendations, not runtime proof. The exact public pin `2338608ab184f040620a30d17756f5e06a42d4e3` is now confirmed in the local tree; its static library built and its create/destroy probe passed on macOS 26.6.2 arm64. Adapter frame behavior, generated fixture/save behavior, host commit failure behavior and installed portability remain untested. The local checks used Apple Clang 21.0.0.21000101, CMake/CTest 4.4.3, and macOS SDK 26.5; that does not imply broader support. Other target rows require their own evidence.
 
