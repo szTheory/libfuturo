@@ -10,6 +10,7 @@ extern "C" {
 
 typedef struct lf_instance lf_instance;
 
+/* Status meanings and operation postconditions: LC-ERROR-01. */
 typedef enum lf_status {
   LF_OK = 0,
   LF_INVALID_ARGUMENT = 1,
@@ -174,17 +175,23 @@ typedef struct lf_profile {
   const char *effective_configuration_id;
 } lf_profile;
 
+/* Profile values and bounds are profile-owned: LC-LIMIT-01. */
 lf_status lf_get_profile(const char *profile_id, lf_profile *out);
 lf_status lf_get_capability(const char *profile_id, lf_capability capability,
                             uint32_t *supported);
+/* The host owns and serializes the instance handle: LC-LIFE-01. */
 lf_status lf_create(const char *profile_id, const lf_create_options *options,
                     lf_instance **out);
 lf_status lf_destroy(lf_instance **owned);
+/* Pending logical input and guest-time sampling: LC-INPUT-01, LC-TIME-01. */
 lf_status lf_set_input(lf_instance *instance, const lf_input *input);
 /* Loads content into the selected profile. The input byte span is borrowed
-   only for this call; successful implementations own any retained copy. */
+   only for this call; successful implementations own any retained copy.
+   Load state effects and input ownership: LC-LOAD-01, LC-OWN-01. */
 lf_status lf_load(lf_instance *instance, const lf_load_request *request,
                   lf_load_result *out);
+/* Guest work, output ownership, and profile bounds: LC-TIME-01, LC-OWN-01,
+   LC-LIMIT-01. */
 lf_status lf_advance(lf_instance *instance, const lf_run_request *request,
                      lf_run_result *out);
 /* Copies the exact loaded persistent-media span into caller-owned storage.
@@ -192,13 +199,14 @@ lf_status lf_advance(lf_instance *instance, const lf_run_request *request,
    media kind/slot; associate the bytes with loaded content and configuration
    in the host. Calls on one instance must be serialized. The returned
    generation is source guest-write information, not a host revision or
-   durability acknowledgment. */
+   durability acknowledgment. LC-OWN-01, LC-HOST-01. */
 lf_status lf_copy_media(lf_instance *instance, uint8_t *destination,
                         size_t capacity_bytes, lf_media_info *out);
 /* Imports caller-owned bytes into the matching loaded media span. The source
    must remain readable for the call. Import is allowed after a successful
    load and before the first positive guest advance; it does not count as a
-   guest write. Calls on one instance must be serialized. */
+   guest write. Calls on one instance must be serialized. LC-OWN-01,
+   LC-HOST-01. */
 lf_status lf_import_media(lf_instance *instance, const char *identity,
                           const uint8_t *source, size_t extent_bytes);
 
