@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Real-Core Session and Defined Failures
-status: executing
-stopped_at: Completed 02-07-PLAN.md
-last_updated: "2026-11-01T20:41:22.637Z"
+status: verifying
+stopped_at: Completed 02-08-PLAN.md; awaiting parent Phase 02 review and verification
+last_updated: "2026-11-01T21:22:17.952Z"
 last_activity: 2026-11-01
 last_activity_desc: Phase 02 execution started
-state_head: 193e9b236ca1dcddddcef570c877138f293466a3
+state_head: e5bd42e3aab2514a51946ae17b3f0ef181e8b6ea
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 20
-  completed_plans: 19
+  completed_plans: 20
   percent: 75
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-01)
 
 Phase: 02 (Real-Core Session and Defined Failures) — EXECUTING
 Plan: 8 of 8
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Acceptance: CORE-03 and Phase 02 runtime verification remain pending
 Last activity: 2026-11-01 — Phase 02 execution started
 
@@ -79,6 +79,7 @@ Progress: [████████░░] 75%
 | Phase 02 P05 | 23min | 2 tasks | 5 files |
 | Phase 02 P06 | 22min | 2 tasks | 9 files |
 | Phase 02 P07 | 11min | 2 tasks | 4 files |
+| Phase 02 P08 | 38min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -126,6 +127,10 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 02]: Calibrate wrong-status and real state divergence through shared public-consumer comparators
 - [Phase 02]: Compile the exact pinned core and CPU with ASan/UBSan only in noninstalled test targets; keep normal installed targets on the ordinary archive.
 - [Phase 02]: Use actual compiler records, target object ownership, link command, archive symbols, and the retained installed-consumer route as separate instrumentation evidence.
+- [Phase 02]: Keep installed load/refusal and save/restart as distinct required results; neither proof substitutes for the other.
+- [Phase 02]: Treat the 307 cases and 21 allocation layouts as finite selected-pin evidence; CORE-03 remains pending for verifier reconciliation.
+- [Phase 02]: Keep ASan/UBSan parser instrumentation in private test targets and keep ordinary installed artifacts sanitizer-runtime-free.
+- [Phase 02]: Preserve serialized synchronous operation limits and the separate unsupported concurrent/cancellation domains.
 
 ### Pending Todos
 
@@ -150,7 +155,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-11-01T20:41:22.492Z
-Stopped at: Completed 02-07-PLAN.md
+Last session: 2026-11-01T21:22:03.377Z
+Stopped at: Completed 02-08-PLAN.md; awaiting parent Phase 02 review and verification
 Resume file: None
 Next useful action: The phase orchestrator continues `$gsd-execute-phase 02 --gaps-only` with Plan 02-08. Plans 02-04 through 02-07 are implemented; the fixed 307-case matrix, sanitizer scope controls, and canonical local route pass. CORE-03 remains pending for focused installed proof and Phase 02 verification. Preserve the completed Phase 02 evidence and milestone summaries. Finish shared source/docs work before separately refreshing affected Phase 01/03/04 snapshots. No next-phase work, hosted dispatch, fuzz campaign, sibling changes, publication, release or archive is authorized. Plans, matrix, decisions, validation reconciliation, implementation and checker evidence are saved in the Phase 02 directory. It is safe to clear context after the execution and metadata commits; the phase orchestrator acts next.

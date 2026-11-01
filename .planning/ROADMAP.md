@@ -12,7 +12,7 @@
 
 A host integrator first runs a prescribed synthetic session through the public C SDK, then runs a real nesturbator session through the same boundary, preserves game-written progress across fresh processes, and reproduces the complete journey from a relocated installation. Each slice develops its normative rules, implementation, examples and automated checks together. The final slice closes the complete public adoption and acceptance route; specification and testing begin in Phase 1.
 
-The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase vertical-slice roadmap. Phases 1–4 pass through the public consumer on local macOS arm64; Phase 3 verified generated-fixture save/restart and controlled pre-rename recovery, and Phase 4 verified the same journey from relocated installed artifacts. The final `./scripts/check.sh` route passed 14/14 CTests and all 15 required result rows. CORE-03 remains pending for broad parser-input coverage. Hosted execution after Phase 1, hardware, and other-target qualification are not claimed; the earlier one-run hosted allowance remains spent.
+The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase vertical-slice roadmap. Phases 1–4 have local public-consumer evidence on macOS arm64; Phase 3 verified generated-fixture save/restart and controlled pre-rename recovery, and Phase 4 verified the same journey from relocated installed artifacts. The current `./scripts/check.sh` route passed 19/19 CTests and all 21 required result rows, including distinct installed save/restart and load/refusal proofs. Phase 02 plans are executed, but the phase remains in progress pending verifier review; CORE-03 remains pending for the unclassified parser-input remainder. Hosted execution after Phase 1, hardware, and other-target qualification are not claimed; the earlier one-run hosted allowance remains spent.
 
 ## Phases
 
@@ -105,7 +105,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 - [x] 02-07-PLAN.md — Isolated parser/CPU instrumentation and normal archive checks
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 02-08-PLAN.md — Focused installed proof, fail-closed aggregation and evidence reconciliation
+- [x] 02-08-PLAN.md — Focused installed proof, fail-closed aggregation and evidence reconciliation
 
 [Finite matrix](phases/02-real-core-session-and-defined-failures/02-LOAD-MATRIX.md) and [planning checks](phases/02-real-core-session-and-defined-failures/02-GAP-PLAN-CHECK.md). No new runtime result is claimed.
 **UI hint:** no
@@ -176,7 +176,7 @@ Execution order, after the relevant phase planning: Phase 1 → Phase 2 → Phas
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Executable Synthetic Session | 5/5 | Complete    | 2026-10-31 |
-| 2. Real-Core Session and Defined Failures | 7/8 | In Progress — gap closure; CORE-03 pending | Pending |
+| 2. Real-Core Session and Defined Failures | 8/8 | In Progress — gap closure; CORE-03 pending | Pending |
 | 3. Game Progress Across Process Restart | 3/3 | Complete    | 2026-11-01 |
 | 4. Reproducible Installed Consumer | 4/4 | Complete    | 2026-11-01 |
 
