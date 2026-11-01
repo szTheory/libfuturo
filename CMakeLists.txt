@@ -12,6 +12,7 @@ include(cmake/NesturbatorProbe.cmake)
 
 set(_required_tests "${CMAKE_BINARY_DIR}/required-tests.txt")
 set(_required_targets "${CMAKE_BINARY_DIR}/required-targets.txt")
+set(_required_route_results "${CMAKE_BINARY_DIR}/required-route-results.txt")
 file(WRITE "${_required_tests}" "")
 file(WRITE "${_required_targets}" "libfuturo\n")
 
@@ -203,6 +204,15 @@ file(APPEND "${_required_tests}" "conformance\n")
 file(APPEND "${_required_targets}" "conformance\n")
 set_tests_properties(conformance PROPERTIES TIMEOUT 45)
 
+add_test(
+  NAME required_result_controls
+  COMMAND "${CMAKE_COMMAND}"
+    -DRESULT_CASES=all
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ValidateRequiredResults.cmake"
+)
+file(APPEND "${_required_tests}" "required_result_controls\n")
+set_tests_properties(required_result_controls PROPERTIES TIMEOUT 15)
+
 file(STRINGS "${_required_tests}" _registered_required_tests)
 foreach(test_name IN LISTS _registered_required_tests)
   get_property(_test_timeout_is_set TEST "${test_name}" PROPERTY TIMEOUT SET)
@@ -216,6 +226,15 @@ foreach(test_name IN LISTS _registered_required_tests)
       "Required CTest '${test_name}' has invalid execution timeout '${_test_timeout}'")
   endif()
 endforeach()
+
+file(WRITE "${_required_route_results}" "")
+foreach(test_name IN LISTS _registered_required_tests)
+  file(APPEND "${_required_route_results}" "ctest|${test_name}|required\n")
+endforeach()
+file(APPEND "${_required_route_results}"
+  "consumer|installed_consumer_save_restart|required\n"
+  "unsupported|hosted_current_profile|unsupported\n"
+)
 
 set(_owned_c_targets
   libfuturo synthetic_host synthetic_session synthetic_boundaries nesturbator_probe
