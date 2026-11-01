@@ -23,7 +23,7 @@ These requirements define the initial experimental native headless milestone. â€
 - [x] **CORE-05**: A host can request bounded guest work and receive the declared time unit, actual progress, stop reason and any permitted atomic-quantum overshoot.
 - [x] **CORE-06**: A host can consume software video with sufficient format, dimensions, stride/extent and ownership/lifetime information to interpret the produced output correctly.
 - [x] **CORE-07**: A host can consume bounded audio output with explicit encoding, rate, channels/layout, produced count and ownership/lifetime.
-- [ ] **CORE-08**: A host can distinguish invalid, unsupported, over-limit and resource-exhaustion results and determine their documented state effects without treating partial guest progress as full success.
+- [x] **CORE-08**: A host can distinguish invalid, unsupported, over-limit and resource-exhaustion results and determine their documented state effects without treating partial guest progress as full success.
 
 ### Persistent Game Saves
 
@@ -35,12 +35,12 @@ These requirements define the initial experimental native headless milestone. â€
 ### Synthetic Core and Conformance
 
 - [x] **CONF-01**: An integrator can run a small synthetic core through the same public host boundary to obtain prescribed input, execution, A/V and persistent-media results.
-- [ ] **CONF-02**: An integrator can exercise deterministic invalid/unsupported requests, buffer boundaries, bounded-output pressure and controlled resource failures without relying on a real game to trigger them.
+- [x] **CONF-02**: An integrator can exercise deterministic invalid/unsupported requests, buffer boundaries, bounded-output pressure and controlled resource failures without relying on a real game to trigger them.
 - [ ] **CONF-03**: A maintainer can demonstrate that conformance checks detect deliberate implementation violations and report the relevant obligation and failure instead of passing vacuously.
 
 ### Real-Core Proof
 
-- [ ] **REAL-01**: An integrator can run an exact publicly reproducible nesturbator pin through a thin adapter using its existing public C library and the libfuturo host/consumer path; synthetic-only success cannot satisfy this gate.
+- [x] **REAL-01**: An integrator can run an exact publicly reproducible nesturbator pin through a thin adapter using its existing public C library and the libfuturo host/consumer path; synthetic-only success cannot satisfy this gate.
 - [ ] **REAL-02**: An integrator can reproduce the real-core input/A/V/save proof using owned generated cartridge fixtures with recorded source, generation inputs, identity and applicable rights/notices.
 
 Nesturbator is the preferred selected candidate. If its public pin, API or fixture proves unsuitable, a core substitution must preserve these observable outcomes and be recorded as an explicit requirement/roadmap revision. No criterion depends on private sibling-checkout paths, unreleased local changes, or restarting stopped upstream CI/campaigns.
@@ -106,15 +106,15 @@ Requirements and phase mappings are confirmed. Each approved v1 requirement has 
 | CORE-05 | Phase 1 | Complete |
 | CORE-06 | Phase 1 | Complete |
 | CORE-07 | Phase 1 | Complete |
-| CORE-08 | Phase 2 | Pending |
+| CORE-08 | Phase 2 | Complete |
 | SAVE-01 | Phase 3 | Pending |
 | SAVE-02 | Phase 3 | Pending |
 | SAVE-03 | Phase 3 | Pending |
 | SAVE-04 | Phase 3 | Pending |
 | CONF-01 | Phase 1 | Complete |
-| CONF-02 | Phase 2 | Pending |
+| CONF-02 | Phase 2 | Complete |
 | CONF-03 | Phase 4 | Pending |
-| REAL-01 | Phase 2 | Pending |
+| REAL-01 | Phase 2 | Complete |
 | REAL-02 | Phase 3 | Pending |
 | CONS-01 | Phase 4 | Pending |
 | CONS-02 | Phase 4 | Pending |

@@ -137,17 +137,20 @@ the controller's second serial bit (port 0 B) and executes opcode `$02` when
 that button is pressed. The consumer first proves a complete frame with B
 released, then observes the latched stop after B is selected.
 
-Plan 02-03 Task 2 will add the deliberate build-output emission mode. The
-reproducible identity recipe is:
+The consumer exposes a deliberate build-output emission mode. The reproducible
+identity recipe is:
 
 ```sh
 build/check/nesturbator_session --emit-fixture build/check/nesturbator-nrom.bin
 shasum -a 256 build/check/nesturbator-nrom.bin
 ```
 
-The emitted file and SHA-256 outcome remain pending until that task implements
-and runs the mode. Normal CTest sessions generate bytes in memory and do not
-write ROM files.
+The observed SHA-256 is
+`e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235` for the
+24,592-byte output. Repeated emissions compared byte-for-byte and produced the
+same hash. Normal CTest sessions generate bytes in memory and do not write ROM
+files; this explicit command writes only the caller-requested destination under
+the build tree and checks open, write, and close failures.
 
 ## Evidence limits
 

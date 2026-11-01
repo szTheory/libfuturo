@@ -1,15 +1,15 @@
 ---
 phase: "02"
 slug: "real-core-session-and-defined-failures"
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: complete
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-10-31"
 ---
 
 # Phase 02 — Validation Strategy
 
-> Reconciled with three plans and three sequential waves. All implementation checks below are pending. Planning performed source inspection and plan-structure validation only; no configure, build, test, core launch or hosted action ran.
+> Reconciled after all three plans. The final local `./scripts/check.sh` run passed all nine required CTests on macOS 26.6.2 arm64 with Apple Clang 21.0.1.101, CMake/CTest 4.4.3, and macOS SDK 26.5. No hosted action or hardware run was made.
 
 ## Test Infrastructure
 
@@ -17,47 +17,47 @@ created: "2026-10-31"
 |----------|-------|
 | **Framework** | CMake 3.25+ / CTest with project-owned C17 consumers |
 | **Config file** | `CMakeLists.txt`, `cmake/NesturbatorProbe.cmake` |
-| **Quick run command** | `./scripts/check.sh` after implementation; no Phase 02 quick target exists yet |
+| **Quick run command** | `./scripts/check.sh` |
 | **Full suite command** | `./scripts/check.sh` |
-| **Estimated runtime** | Not measured for Phase 02; the existing Phase 01 warm CTest suite ran in under one second, but real-core cold configure/build cost remains unknown |
+| **Observed warm runtime** | 5.1–6.7 seconds for local runs, including configure, required-target build, workflow-contract checks, and nine CTests; no cold-cache or hosted timing claim |
 
 ## Sampling Rate
 
-- **After each implementation task:** Run `./scripts/check.sh` as required by each plan; use focused already-built CTest targets only for failure diagnosis, without replacing the canonical task gate.
-- **After each plan wave:** Run `./scripts/check.sh` when the wave's code is integrated.
-- **Before `$gsd-verify-work`:** Run the full local canonical route against the final source.
+- **After each implementation task:** Focused CTests supported diagnosis; `./scripts/check.sh` was run after the task changes and again after all three plans.
+- **After each plan wave:** The canonical command passed for the completed work through the final Phase 02 run.
+- **Before `$gsd-verify-work`:** The final source passed `./scripts/check.sh` with all nine required tests and sanitizer checks.
 - **Hosted CI:** Remains unauthorized under the spent one-time run allowance; local verification must not imply hosted evidence.
-- **Max feedback latency:** Measure the Phase 02 route during implementation; keep CTest feedback distinct from cold dependency-fetch and build time.
+- **Max feedback latency:** The latest warm local route took 5.1 seconds overall, with a 2.61-second CTest suite; an earlier warm route took 6.7 seconds. Cold dependency-fetch and hosted timings remain unmeasured.
 
 ## Requirement Verification Map
 
-| Requirement | Planned automated check | Existing coverage | Required evidence |
-|-------------|-------------------------|-------------------|-------------------|
-| CORE-03 | `./scripts/check.sh` with a public C consumer and controlled allocator case | Synthetic load behavior exists; real cartridge load and failed-load preservation are untested | Valid load succeeds; refused and injected allocation-failed loads preserve adapter/core state and caller buffers, compared against an untouched same-sequence control |
-| CORE-08 | `./scripts/check.sh` with public status/result assertions | Synthetic invalid, bounds, and allocator patterns exist; real frame-stop behavior is untested | Invalid, unsupported, over-limit, and resource exhaustion remain distinguishable; only complete frames advance reported frame progress; incomplete JAM output is invalid |
-| CONF-02 | `./scripts/check.sh` with deterministic synthetic boundary scenarios | Existing short-buffer and allocation-failure cases provide patterns; unsupported and output-pressure coverage is incomplete | Exact and one-under capacities, unsupported requests, bounded-output pressure, and selected allocation failures each assert status, state, and buffer effects |
-| REAL-01 | `./scripts/check.sh` with the exact pinned real adapter and a public C host | The exact public pin's create/destroy probe exists; full session coverage does not | Generated project-owned cartridge, logical input, completed frame progress, independently literal A/V oracle, and close all pass through the public consumer boundary |
+| Requirement | Planned automated check | Execution result | Evidence and remaining limit |
+|-------------|-------------------------|------------------|-----------------------------|
+| CORE-03 | `./scripts/check.sh` with a public C consumer and controlled allocator case | Named load cases pass; requirement remains pending | `nesturbator_load_failures` checks valid load, named refusals, and injected allocation failure against same-history controls. The previously flagged broad parser edge is not claimed complete. |
+| CORE-08 | `./scripts/check.sh` with public status/result assertions | Pass for documented Phase 02 behavior | `synthetic_boundaries`, `nesturbator_load_failures`, and `nesturbator_frame_failures` distinguish classes and verify state/output effects; JAM does not publish partial frame progress. |
+| CONF-02 | `./scripts/check.sh` with deterministic synthetic boundary scenarios | Pass | `synthetic_boundaries` checks unsupported/invalid, limits, buffer pressure, allocator failures, canaries, and same-history continuation without a real game. |
+| REAL-01 | `./scripts/check.sh` with the exact pinned real adapter and a public C host | Pass for the selected pin/profile | `nesturbator_session` and `nesturbator_oracle_negative_control` load the generated NROM through the public consumer and calibrate the literal RGB comparison. This does not claim general title/board compatibility or another target. |
 
-The test harnesses and new cases above are required implementation work, not existing proof. Use project-owned generated content; do not add ROM binaries or introduce a test framework dependency.
+All required cases use project-authored generated content. No ROM payload is tracked and no test framework dependency was added.
 
 ## Exact Plan / Task / Wave Map
 
 | Task ID | Wave | Requirement | Observable behavior / oracle | Required test or gate created/extended | Command | Execution |
 |---------|------|-------------|------------------------------|----------------------------------------|---------|-----------|
-| 02-01-01 | 1 | REAL-01, CORE-03, CORE-08 | Original C-generated NROM loads through public calls; input selects literal RGB output; explicit PCM/count/frame/tick metadata; close and ownership | `nesturbator_session`, required target and exact-pin session marker | `./scripts/check.sh` | Pending |
-| 02-01-02 | 1 | REAL-01, CORE-08 | Zero/one/two frames, both input ports, sequential instance interleaving, stride/tails and retained output | `nesturbator_session` expanded, thin backend/private declarations | `./scripts/check.sh` | Pending |
-| 02-02-01 | 2 | CORE-03, CORE-08 | Same-history continuation and caller-buffer/metadata comparison after malformed/refused/config/limit/forwarded allocation-failed load | `nesturbator_load_failures` via `--load-failures` | `./scripts/check.sh` | Pending |
-| 02-02-02 | 2 | CORE-08, REAL-01 | Exact/one-under/one-over A/V extents, checked overflow, incomplete JAM invalid output, latched repeat/reload recovery and seam/provenance recipe | `nesturbator_frame_failures` via `--frame-failures` | `./scripts/check.sh` | Pending |
-| 02-03-01 | 3 | CONF-02, CORE-08 | Synthetic invalid/unsupported/limit/resource/pressure cases, canaries and unchanged continuation | Existing `synthetic_boundaries` extended | `./scripts/check.sh` | Pending |
-| 02-03-02 | 3 | REAL-01, CONF-02 | Normal real literal oracle succeeds; one wrong expected byte fails the identical comparison with exit 1 and exact diagnostic; every scoped test is required | `nesturbator_oracle_negative_control`, canonical manifests/markers and existing workflow contract | `./scripts/check.sh` | Pending |
+| 02-01-01 | 1 | REAL-01, CORE-03, CORE-08 | Original C-generated NROM loads through public calls; input selects literal RGB output; explicit PCM/count/frame/tick metadata; close and ownership | `nesturbator_session`, required target and exact-pin session marker | `./scripts/check.sh` | Pass — Phase 02 Plan 02-01 summary and final route |
+| 02-01-02 | 1 | REAL-01, CORE-08 | Zero/one/two frames, both input ports, sequential instance interleaving, stride/tails and retained output | `nesturbator_session` expanded, thin backend/private declarations | `./scripts/check.sh` | Pass — Phase 02 Plan 02-01 summary and final route |
+| 02-02-01 | 2 | CORE-03, CORE-08 | Same-history continuation and caller-buffer/metadata comparison after malformed/refused/config/limit/forwarded allocation-failed load | `nesturbator_load_failures` via `--load-failures` | `./scripts/check.sh` | Pass — Phase 02 Plan 02-02 summary and final route |
+| 02-02-02 | 2 | CORE-08, REAL-01 | Exact/one-under/one-over A/V extents, checked overflow, incomplete JAM invalid output, latched repeat/reload recovery and seam/provenance recipe | `nesturbator_frame_failures` via `--frame-failures` | `./scripts/check.sh` | Pass — Phase 02 Plan 02-02 summary and final route |
+| 02-03-01 | 3 | CONF-02, CORE-08 | Synthetic invalid/unsupported/limit/resource/pressure cases, canaries and unchanged continuation | Extended `synthetic_boundaries` | `./scripts/check.sh` | Pass — final 9/9 local CTests |
+| 02-03-02 | 3 | REAL-01, CONF-02 | Normal real literal oracle succeeds; one wrong expected byte fails the identical comparison with exit 1 and exact diagnostic; every scoped test is required | `nesturbator_oracle_negative_control`, canonical manifests/markers and existing workflow contract | `./scripts/check.sh` | Pass — final 9/9 local CTests and manual fixture identity check |
 
-Wave 1 creates the missing real consumer, fixture and backend in executable tracer/expansion tasks. Wave 2 consumes that proven route; Wave 3 consumes the real failure route and calibrates its oracle. Shared implementation/test/CMake files force serial waves; no same-wave plan has overlapping ownership. No separate foundation-only Wave 0 task is needed. `wave_0_complete` remains false until the missing support actually exists and passes.
+Wave 1 created the real consumer, fixture and backend; Wave 2 added transactional-load and frame-failure cases; Wave 3 completed synthetic pressure, real-oracle calibration and canonical aggregation. The scoped implementation is present and passes, so `wave_0_complete` is true.
 
-All task gates include an observable `<fails_when>`. Missing tests, failures, timeouts, unexpected skips or absent real-session markers prevent acceptance. Current harnesses do not exist yet; new test names are implementation deliverables, not present proof. Each CTest has an explicit timeout; the calibration wrapper bounds both children and distinguishes expected mismatch from crashes/unrelated failures. The canonical configure/build bounds remain distinct from the under-60-second test feedback target; Phase 02 runtime remains unmeasured.
+All task gates include an observable `<fails_when>`. Missing tests, failures, timeouts, unexpected skips or absent real-session/failure/calibration markers prevent acceptance. Each CTest has an explicit timeout; the calibration wrapper bounds both children to 10 seconds and distinguishes expected mismatch from crashes or unrelated failures. The latest CTest run completed in 2.61 seconds; earlier warm runs completed in 3.35 seconds.
 
 ## Resolved Planning Choices and Pending Experiments
 
-The four research questions are resolved as execution choices, not observed results: one refused-content category versus unsupported API/configuration requests; provisional RGB24 with independent literals and the explicit raw-index fallback rule; complete-frame work separate from successful cumulative ticks; and original generated NROM with input-visible video and prescribed PCM silence/counts. The real fixture experiment is bounded to at most 120 completed frames per input case and a 30-second CTest timeout. Failure requires defect investigation and truthful unverified status; format fallback requires the source-supported condition plus an independently passing raw-index oracle and synchronized declarations/extents/docs before acceptance. See the research's resolved-planning-decision section and Plan 02-01 Task 1 for exact oracles and failure actions. A1/A2/A3, unclassified parser boundaries and lifetime maxima remain pending/unqualified.
+The selected refused-content mapping, RGB24 literals, complete-frame progress fields, and generated NROM path have local runtime evidence through the exact public pin. The real fixture experiment remains bounded to at most 120 completed frames per input case and a 30-second CTest timeout. The independent wrong-byte control confirms the RGB oracle rejects an altered expected red byte. No raw-index fallback was needed. The broad CORE-03 parser edge and near-lifetime maxima remain unqualified; save/restart and installed-consumer evidence remain in later phases.
 
 Seam/provenance documentation now belongs to Plan 02-02 Task 2 (five files); Plan 02-03 consumes its recipe and links it, completing optional fixture emission in Task 2. Plan 02-03 modifies nine unique files. All three waves and all six automated task gates are preserved. Each threat model applies the scoped ASVS level 1 lens, disclaims certification and blocks acceptance on unresolved high- or critical-severity findings.
 
@@ -65,13 +65,13 @@ Seam/provenance documentation now belongs to Plan 02-02 Task 2 (five files); Pla
 
 | Original probe item | Plan representation | Resolution / remaining limit |
 |---------------------|---------------------|------------------------------|
-| CORE-03 unclassified | 02-01 and 02-02 `must_haves.assumptions` | Flagged-unverified; planned transaction comparisons cover named postconditions, not every parser input |
-| CORE-08 boundary | 02-01/02-02 plain-string truths; tasks 02-01-02 and 02-02-01/02 | Explicit planned checks for zero/one/two work, 64 MiB admission edges, exact/short/excess capacities and overflow; pending execution |
-| CORE-08 precision | 02-01/02-02 plain-string truths and task 02-02-02 | Exact checked integer extents, frame counts separate from successful cumulative ticks, no fabricated partial JAM ticks; near-lifetime maximum remains flagged |
-| CONF-02 concurrency | 02-03 plain-string truth plus assumption; tasks 02-01-02 and 02-03-01 | Serialized synchronous calls and unsupported concurrency are explicit; interruption/parallel safety remains unsupported/unqualified |
-| REAL-01 unclassified | 02-01/02-03 assumptions and first tracer | Generated fixture/RGB suitability pending decisive public-consumer check; no general compatibility/accuracy/save/installed/other-target claim |
+| CORE-03 unclassified | 02-01 and 02-02 `must_haves.assumptions` | Named malformed/refused/allocation cases preserve state; broad parser-input space remains flagged and CORE-03 stays pending |
+| CORE-08 boundary | 02-01/02-02 plain-string truths; tasks 02-01-02 and 02-02-01/02 | Pass: bounded work, exact/short/excess capacities, checked overflow and state effects are covered by required CTests |
+| CORE-08 precision | 02-01/02-02 plain-string truths and task 02-02-02 | Pass for tested frames and JAM: no partial frame/ticks are reported; near-lifetime maximum remains unqualified |
+| CONF-02 concurrency | 02-03 plain-string truth plus assumption; tasks 02-01-02 and 02-03-01 | Resolved only for the serialized synchronous contract and explicit unsupported capability; interruption/parallel safety remains unsupported/unqualified |
+| REAL-01 unclassified | 02-01/02-03 assumptions and first tracer | Pass for the exact pin, one generated NROM and public consumer path; no general compatibility/accuracy/save/installed/other-target claim |
 
-No probe item was silently dismissed or marked verified by planning. No backstop edge was invented. Bespoke transparency and preserved-authority prohibitions are descriptor-less, flagged-unverified frontmatter items. Generic memory safety/content validation is handled by the per-plan threat models, not duplicated as values prohibitions.
+No probe item is treated as verified only by planning. The preserved-authority prohibition remains in force: no hosted dispatch, hardware run, or sibling/upstream operation was made. Generic memory safety/content validation is handled by the per-plan threat models, not duplicated as values prohibitions.
 
 ## Source Coverage and Planning Checks
 
@@ -88,6 +88,6 @@ None expected. The approved product behaviors are agent-verifiable through the p
 - [x] Every planned task has an automated verify command and a concrete failure signal.
 - [x] No three consecutive tasks lack automated verification.
 - [x] Wave 1 tracer creates missing consumer/fixture support before dependent expansion checks.
-- [ ] The exact source/artifact identity is used by the real adapter test.
-- [ ] Required checks reject a deliberately wrong consequential result.
-- [ ] `nyquist_compliant: true` is set only after implementation checks pass.
+- [x] The exact source/artifact identity is used by the real adapter test.
+- [x] Required checks reject a deliberately wrong consequential result.
+- [x] `nyquist_compliant: true` is set only after implementation checks pass.
