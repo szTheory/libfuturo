@@ -61,16 +61,20 @@ path remains available with B released; pressing B reaches JAM after an
 already completed frame. Both variants are generated in memory during normal
 tests, so no raw cartridge bytes are tracked.
 
-Plan 02-03 Task 2 will implement and verify an explicit file-emission mode for
-the reproducible SHA-256 recipe:
+The consumer implements an explicit file-emission mode for the reproducible
+SHA-256 recipe:
 
 ```sh
 build/check/nesturbator_session --emit-fixture build/check/nesturbator-nrom.bin
 shasum -a 256 build/check/nesturbator-nrom.bin
 ```
 
-The command requests a build-output file; it is not the default consumer path.
-The emitted file and hash outcome remain pending until Plan 02-03 Task 2 runs.
+The observed SHA-256 is
+`e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235` for the
+24,592-byte output. Two emitted files compared byte-for-byte and produced the
+same hash. This explicit command requests a build-output file; it is not the
+default consumer path. It checks open, write, and close failures, and normal
+CTest runs generate bytes in memory without writing ROM files.
 
 ## Measured local consumer evidence
 
@@ -78,8 +82,11 @@ The emitted file and hash outcome remain pending until Plan 02-03 Task 2 runs.
 the existing project workflow. It builds only the pinned static library and
 libfuturo-owned targets; it does not run Nesturbator's upstream tests or
 campaigns. The required CTests include the generated happy-path session,
-`nesturbator_load_failures`, and `nesturbator_frame_failures`, alongside the
-existing synthetic and source-identity checks.
+`nesturbator_load_failures`, `nesturbator_frame_failures`, and
+`nesturbator_oracle_negative_control`, alongside the existing synthetic and
+source-identity checks. The calibration runs the ordinary literal comparison
+successfully, then changes one expected red byte and requires the exact
+row/pixel/channel mismatch with exit status 1.
 
 The regular real consumer loaded the generated NROM, supplied input, advanced
 eight frames, compared literal RGB24 and silent PCM, and reported 5,718,168
