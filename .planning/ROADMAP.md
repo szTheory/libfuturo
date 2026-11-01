@@ -81,7 +81,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 4. The host distinguishes invalid, unsupported, over-limit and resource-exhaustion results, observes their specified state effects, and cannot count partial guest progress or an incomplete frame as full success.
 5. Deterministic synthetic scenarios exercise short/boundary buffers, bounded-output pressure and controlled resource failures through the public boundary; the canonical route includes the real adapter and detects a deliberately wrong consequential result for the behavior it asserts.
 
-**Plans:** 3/8 complete; original plans retained. Five checked gap-closure plans are ready for execution in sequential waves 4–8. Current runtime verification remains gaps_found for CORE-03.
+**Plans:** 4/8 complete; original plans retained. Four checked gap-closure plans remain ready for execution in sequential waves 5–8. Current runtime verification remains gaps_found for CORE-03.
 
 **Wave 1**
 - [x] 02-01-PLAN.md
@@ -93,7 +93,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 - [x] 02-03-PLAN.md
 
 **Wave 4** *(consumes completed Wave 3; gap closure begins)*
-- [ ] 02-04-PLAN.md — Public battery-preservation tracer and 66 admission/header cases
+- [x] 02-04-PLAN.md — Public battery-preservation tracer and 66 admission/header cases
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 02-05-PLAN.md — Complete finite 307-case parser matrix
@@ -176,7 +176,7 @@ Execution order, after the relevant phase planning: Phase 1 → Phase 2 → Phas
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Executable Synthetic Session | 5/5 | Complete    | 2026-10-31 |
-| 2. Real-Core Session and Defined Failures | 3/8 | Planned — gap closure; CORE-03 pending | Pending |
+| 2. Real-Core Session and Defined Failures | 4/8 | In Progress — gap closure; CORE-03 pending | Pending |
 | 3. Game Progress Across Process Restart | 3/3 | Complete    | 2026-11-01 |
 | 4. Reproducible Installed Consumer | 4/4 | Complete    | 2026-11-01 |
 

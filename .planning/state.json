@@ -25,9 +25,9 @@
     }
   ],
   "next": {
-    "command": "$gsd-execute-phase 02 --gaps-only",
-    "label": "Execute Phase 02 gap plans",
-    "reason": "Five checked closure plans are unrun; CORE-03 acceptance remains pending"
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step",
+    "reason": "Phase 2 of 4 · 75% · executing"
   },
-  "updated_at": "2026-11-01T19:03:27Z"
+  "updated_at": "2026-11-01T19:29:48.996Z"
 }
