@@ -124,6 +124,18 @@ typedef struct lf_load_matrix_case {
               submapper_value, LF_MATRIX_SIZE_EXPONENT, prg_byte_value,      \
               LF_MATRIX_SIZE_LINEAR, chr_value_value, 0U, 0U, 0U, 0U, 0U,  \
               0U, NULL, UINT8_MAX, 0U, LF_MATRIX_EXTENT_EXACT, 0U, 0)
+#define LF_MX_N_EXP_P_RAM(id_value, status_value, mapper_value,              \
+                          submapper_value, prg_byte_value)                  \
+  LF_MX_ENTRY(id_value, status_value, LF_MATRIX_FORMAT_NES2, mapper_value,   \
+              submapper_value, LF_MATRIX_SIZE_EXPONENT, prg_byte_value,      \
+              LF_MATRIX_SIZE_LINEAR, 0U, 0U, 0U, 7U, 0U, 0U, 0U, NULL,     \
+              UINT8_MAX, 0U, LF_MATRIX_EXTENT_EXACT, 0U, 0)
+#define LF_MX_N_EXP_P_RAM_SPAN(id_value, status_value, mapper_value,          \
+                               submapper_value, prg_byte_value, span_value) \
+  LF_MX_ENTRY(id_value, status_value, LF_MATRIX_FORMAT_NES2, mapper_value,   \
+              submapper_value, LF_MATRIX_SIZE_EXPONENT, prg_byte_value,      \
+              LF_MATRIX_SIZE_LINEAR, 0U, 0U, 0U, 7U, 0U, 0U, 0U, NULL,     \
+              UINT8_MAX, 0U, LF_MATRIX_EXTENT_EXPLICIT, span_value, 0)
 #define LF_MX_N_EXP_P_SPAN(id_value, status_value, mapper_value,              \
                            submapper_value, prg_byte_value, chr_value_value, \
                            span_value)                                       \
@@ -529,9 +541,14 @@ static const lf_load_matrix_case lf_load_layout_cases[] = {
     LF_MX_N("S02-01", LF_INVALID_ARGUMENT, 0U, 0U, 1U, 0U),
     LF_MX_N("S02-02", LF_OK, 0U, 0U, 1U, 1U),
     LF_MX_N("S02-03", LF_INVALID_ARGUMENT, 0U, 0U, 1U, 2U),
-    LF_MX_N("S03-01", LF_OK, 2U, 0U, 256U, 0U),
-    LF_MX_N("S03-02", LF_INVALID_ARGUMENT, 2U, 0U, 257U, 0U),
-    LF_MX_N_SPAN("S03-03", LF_INVALID_ARGUMENT, 2U, 0U, 3839U, 0U, 16U),
+    LF_MX_N_RAM("S03-01", LF_OK, 2U, 0U, 256U, 0U, 0U, 0U, 7U, 0U,
+                0U, 0U),
+    LF_MX_N_RAM("S03-02", LF_INVALID_ARGUMENT, 2U, 0U, 257U, 0U, 0U, 0U,
+                7U, 0U, 0U, 0U),
+    LF_MX_ENTRY("S03-03", LF_INVALID_ARGUMENT, LF_MATRIX_FORMAT_NES2, 2U,
+                0U, LF_MATRIX_SIZE_LINEAR, 3839U, LF_MATRIX_SIZE_LINEAR, 0U,
+                0U, 0U, 7U, 0U, 0U, 0U, NULL, UINT8_MAX, 0U,
+                LF_MATRIX_EXTENT_EXPLICIT, 16U, 0),
     LF_MX_N_SPAN("S04-01", LF_INVALID_ARGUMENT, 4U, 0U, 2U, 256U, 16U),
     LF_MX_N_SPAN("S04-02", LF_INVALID_ARGUMENT, 4U, 0U, 2U, 3839U, 16U),
     LF_MX_N_EXP_P("S05-01", LF_OK, 0U, 0U, 56U, 1U),
@@ -550,11 +567,11 @@ static const lf_load_matrix_case lf_load_layout_cases[] = {
     LF_MX_N_EXP_C_SPAN("S06-05", LF_INVALID_ARGUMENT, 0U, 0U, 1U, 0xffU,
                        16U),
     LF_MX_N_EXP_BOTH("S07-01", LF_OK, 0U, 0U, 56U, 52U),
-    LF_MX_N_EXP_P("S08-01", LF_INVALID_ARGUMENT, 2U, 0U, 52U, 0U),
-    LF_MX_N_EXP_P("S08-02", LF_OK, 2U, 0U, 76U, 0U),
-    LF_MX_N_EXP_P("S08-03", LF_OK, 2U, 0U, 88U, 0U),
-    LF_MX_N_EXP_P_SPAN("S08-04", LF_INVALID_ARGUMENT, 2U, 0U, 89U, 0U,
-                       16U),
+    LF_MX_N_EXP_P_RAM("S08-01", LF_INVALID_ARGUMENT, 2U, 0U, 52U),
+    LF_MX_N_EXP_P_RAM("S08-02", LF_OK, 2U, 0U, 76U),
+    LF_MX_N_EXP_P_RAM("S08-03", LF_OK, 2U, 0U, 88U),
+    LF_MX_N_EXP_P_RAM_SPAN("S08-04", LF_INVALID_ARGUMENT, 2U, 0U, 89U,
+                           16U),
     LF_MX_N_EXP_C("S09-01", LF_OK, 0U, 0U, 1U, 52U),
     LF_MX_N_EXP_P("S09-02", LF_OK, 0U, 0U, 56U, 1U),
 
@@ -571,17 +588,17 @@ static const lf_load_matrix_case lf_load_layout_cases[] = {
     LF_MX_I_SPAN("E01-08", LF_OK, 0U, 1U, 1U, 0U, 0U, 24592U),
     LF_MX_I_SPAN("E01-09", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 0U,
                  24593U),
-    LF_MX_I_SPAN("E02-01", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 1U, 0U, 16U),
-    LF_MX_I_SPAN("E02-02", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 1U, 0U, 527U),
-    LF_MX_I_SPAN("E02-03", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 1U, 0U, 528U),
-    LF_MX_I_SPAN("E02-04", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 1U, 0U,
+    LF_MX_I_SPAN("E02-01", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 1U, 16U),
+    LF_MX_I_SPAN("E02-02", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 1U, 527U),
+    LF_MX_I_SPAN("E02-03", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 1U, 528U),
+    LF_MX_I_SPAN("E02-04", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 1U,
                  16911U),
-    LF_MX_I_SPAN("E02-05", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 1U, 0U,
+    LF_MX_I_SPAN("E02-05", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 1U,
                  16912U),
-    LF_MX_I_SPAN("E02-06", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 1U, 0U,
+    LF_MX_I_SPAN("E02-06", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 1U,
                  25103U),
-    LF_MX_I_SPAN("E02-07", LF_OK, 0U, 1U, 1U, 1U, 0U, 25104U),
-    LF_MX_I_SPAN("E02-08", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 1U, 0U,
+    LF_MX_I_SPAN("E02-07", LF_OK, 0U, 1U, 1U, 0U, 1U, 25104U),
+    LF_MX_I_SPAN("E02-08", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 1U,
                  25105U),
     LF_MX_I_SPAN("E03-01", LF_INVALID_ARGUMENT, 0U, 1U, 1U, 0U, 1U,
                  24592U),
@@ -624,11 +641,11 @@ static const lf_load_matrix_case lf_load_layout_cases[] = {
                 LF_MATRIX_EXTENT_EXACT, 0U, 0),
     LF_MX_ENTRY("X04-01", LF_INVALID_ARGUMENT, LF_MATRIX_FORMAT_NES2, 3U,
                 0U, LF_MATRIX_SIZE_LINEAR, 1U, LF_MATRIX_SIZE_LINEAR, 1U,
-                0U, 0U, 0U, 0U, 0U, 1U, NULL, UINT8_MAX, 0U,
+                0U, 0U, 0U, 0U, 1U, 0U, NULL, UINT8_MAX, 0U,
                 LF_MATRIX_EXTENT_EXACT, 0U, 0),
     LF_MX_ENTRY("X04-02", LF_INVALID_ARGUMENT, LF_MATRIX_FORMAT_NES2, 3U,
                 0U, LF_MATRIX_SIZE_LINEAR, 1U, LF_MATRIX_SIZE_LINEAR, 1U,
-                0U, 0U, 0U, 0U, 0U, 1U, NULL, UINT8_MAX, 0U,
+                0U, 0U, 0U, 0U, 1U, 0U, NULL, UINT8_MAX, 0U,
                 LF_MATRIX_EXTENT_DELTA, 0U, -1),
     LF_MX_N_UNKNOWN_BAD_MAGIC("X04-03"),
 };

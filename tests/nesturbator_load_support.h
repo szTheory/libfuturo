@@ -9,6 +9,25 @@
 #define LF_LOAD_CORPUS_MAX_LIVE_ENTRIES 128U
 #define LF_LOAD_CORPUS_MAX_LIVE_BYTES ((size_t)96U * 1024U * 1024U)
 #define LF_LOAD_CORPUS_MAX_SINGLE_ALLOCATION ((size_t)8U * 1024U * 1024U)
+#define LF_LOAD_CORPUS_MAX_DESCRIPTORS 384U
+#define LF_LOAD_CORPUS_MAX_ACCESSIBLE_SPAN ((size_t)67108865U)
+
+static int load_size_add_checked(size_t left, size_t right, size_t *result) {
+  if (result == NULL || right > SIZE_MAX - left) {
+    return 0;
+  }
+  *result = left + right;
+  return 1;
+}
+
+static int load_size_multiply_checked(size_t left, size_t right,
+                                      size_t *result) {
+  if (result == NULL || (left != 0U && right > SIZE_MAX / left)) {
+    return 0;
+  }
+  *result = left * right;
+  return 1;
+}
 
 typedef struct load_allocation_tracker {
   void *live_allocations[LF_LOAD_CORPUS_MAX_LIVE_ENTRIES];
