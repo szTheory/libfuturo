@@ -97,9 +97,13 @@ set_tests_properties(nesturbator_session PROPERTIES
     "nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass"
   TIMEOUT 30
 )
-
 add_required_consumer_test(nesturbator_load_failures nesturbator_session --load-failures)
 set_tests_properties(nesturbator_load_failures PROPERTIES TIMEOUT 60)
+add_required_consumer_test(nesturbator_frame_failures nesturbator_session
+  --frame-failures
+)
+set_tests_properties(nesturbator_frame_failures PROPERTIES TIMEOUT 30)
+
 file(STRINGS "${_required_tests}" _registered_required_tests)
 foreach(test_name IN LISTS _registered_required_tests)
   get_property(_test_timeout_is_set TEST "${test_name}" PROPERTY TIMEOUT SET)

@@ -117,6 +117,15 @@ static int16_t k_audio[AUDIO_MAX_SAMPLES];
 static int16_t k_retained_audio[AUDIO_MAX_SAMPLES];
 static uint8_t k_interleaved_video[2][VIDEO_EXTENT_BYTES];
 static int16_t k_interleaved_audio[2][AUDIO_MAX_SAMPLES];
+static uint8_t k_frame_subject_video[VIDEO_EXTENT_BYTES + 1U];
+static uint8_t k_frame_control_video[VIDEO_EXTENT_BYTES + 1U];
+static uint8_t k_frame_subject_video_before[VIDEO_EXTENT_BYTES + 1U];
+static uint8_t k_frame_control_video_before[VIDEO_EXTENT_BYTES + 1U];
+static int16_t k_frame_subject_audio[AUDIO_MAX_SAMPLES + 1U];
+static int16_t k_frame_control_audio[AUDIO_MAX_SAMPLES + 1U];
+static int16_t k_frame_subject_audio_before[AUDIO_MAX_SAMPLES + 1U];
+static int16_t k_frame_control_audio_before[AUDIO_MAX_SAMPLES + 1U];
+static lf_run_result k_last_pair_result;
 
 #define REQUIRE(condition, label)                                            \
   do {                                                                        \
@@ -198,6 +207,45 @@ static size_t build_fixture(uint8_t *destination, size_t capacity) {
         (uint8_t)((reset_vector >> 8U) & UINT16_C(0x00FF));
   }
   return total_bytes;
+}
+
+static size_t build_jam_fixture(uint8_t *destination, size_t capacity) {
+  static const uint8_t controller_a_test[] = {0x29U, 0x01U, 0xD0U, 0x0BU};
+  const size_t total_bytes = build_fixture(destination, capacity);
+  uint8_t *program = NULL;
+  size_t index = 0U;
+  const size_t program_size = sizeof(k_fixture_program);
+
+  if (total_bytes == 0U) {
+    return 0U;
+  }
+  program = destination + FIXTURE_PRG_OFFSET;
+  for (index = 0U;
+       index + sizeof(controller_a_test) <= program_size; ++index) {
+    if (memcmp(program + index, controller_a_test,
+                sizeof(controller_a_test)) == 0) {
+      const size_t insert_at = index + sizeof(controller_a_test);
+      const size_t jam_offset = program_size + 7U;
+      const size_t branch_after = insert_at + 7U;
+      const size_t branch_distance = jam_offset - branch_after;
+      if (branch_distance > (size_t)INT8_MAX) {
+        return 0U;
+      }
+      memmove(program + insert_at + 7U, program + insert_at,
+              program_size - insert_at);
+      program[index + 3U] = 0x12U;
+      program[insert_at] = 0xADU;
+      program[insert_at + 1U] = 0x16U;
+      program[insert_at + 2U] = 0x40U;
+      program[insert_at + 3U] = 0x29U;
+      program[insert_at + 4U] = 0x01U;
+      program[insert_at + 5U] = 0xD0U;
+      program[insert_at + 6U] = (uint8_t)branch_distance;
+      program[jam_offset] = 0x02U;
+      return total_bytes;
+    }
+  }
+  return 0U;
 }
 
 static int frame_is_literal_rgb(const uint8_t *video,
@@ -468,7 +516,6 @@ static int create_loaded_test_instance(allocation_tracker *tracker,
          load_result_preserves_active(&result, fixture_size);
 }
 
-
 static int advance_pair_without_setting_input(lf_instance *subject,
                                               lf_instance *control,
                                               uint32_t expected_buttons) {
@@ -517,9 +564,824 @@ static int advance_pair_without_setting_input(lf_instance *subject,
       memcmp(subject_audio, control_audio, sizeof(subject_audio)) != 0) {
     return 0;
   }
+  k_last_pair_result = subject_result;
   return 1;
 }
 
+static int frame_result_is_rejected(const lf_run_result *result,
+                                    uint64_t expected_frames,
+                                    uint64_t expected_ticks,
+                                    uint32_t expected_ticks_valid) {
+  return result->struct_size == sizeof(*result) &&
+         result->actual_units == 0U && result->overshoot_units == 0U &&
+         result->sampled_buttons == 0U && result->video_valid == 0U &&
+         result->audio_valid == 0U && result->video_extent_bytes == 0U &&
+         result->audio_produced_samples == 0U &&
+         result->cumulative_units == expected_frames &&
+         result->cumulative_core_ticks == expected_ticks &&
+         result->core_ticks_valid == expected_ticks_valid &&
+         result->stop_reason == LF_STOP_REJECTED;
+}
+
+static lf_run_request make_frame_request(uint32_t work_units,
+                                         size_t video_capacity,
+                                         size_t video_stride,
+                                         size_t audio_capacity) {
+  return (lf_run_request){
+      .struct_size = sizeof(lf_run_request),
+      .work_units = work_units,
+      .video_data = k_frame_subject_video,
+      .video_capacity_bytes = video_capacity,
+      .video_stride_bytes = video_stride,
+      .audio_data = k_frame_subject_audio,
+      .audio_capacity_samples = audio_capacity,
+  };
+}
+
+static void reset_frame_canaries(void) {
+  memset(k_frame_subject_video, 0xA5, sizeof(k_frame_subject_video));
+  memset(k_frame_control_video, 0xA5, sizeof(k_frame_control_video));
+  for (size_t index = 0U; index < AUDIO_MAX_SAMPLES + 1U; ++index) {
+    k_frame_subject_audio[index] = INT16_C(1234);
+    k_frame_control_audio[index] = INT16_C(1234);
+  }
+}
+
+static int reject_frame_and_compare(lf_instance *subject,
+                                    lf_instance *control,
+                                    allocation_tracker *subject_tracker,
+                                    allocation_tracker *control_tracker,
+                                    lf_run_request request,
+                                    lf_status expected_status,
+                                    uint32_t pending_buttons,
+                                    const char *label) {
+  const uint64_t expected_frames = k_last_pair_result.cumulative_units;
+  const uint64_t expected_ticks = k_last_pair_result.cumulative_core_ticks;
+  const uint32_t expected_ticks_valid =
+      k_last_pair_result.core_ticks_valid;
+  const size_t subject_calls_before = subject_tracker->calls;
+  const size_t control_calls_before = control_tracker->calls;
+  lf_run_result result = {.struct_size = sizeof(result)};
+  lf_status status = LF_INVALID_ARGUMENT;
+
+  reset_frame_canaries();
+  memcpy(k_frame_subject_video_before, k_frame_subject_video,
+         sizeof(k_frame_subject_video));
+  memcpy(k_frame_control_video_before, k_frame_control_video,
+         sizeof(k_frame_control_video));
+  memcpy(k_frame_subject_audio_before, k_frame_subject_audio,
+         sizeof(k_frame_subject_audio));
+  memcpy(k_frame_control_audio_before, k_frame_control_audio,
+         sizeof(k_frame_control_audio));
+  request.video_data = k_frame_subject_video;
+  request.audio_data = k_frame_subject_audio;
+  if (lf_set_input(subject, &(lf_input){
+                       .struct_size = sizeof(lf_input),
+                       .buttons = pending_buttons,
+                   }) != LF_OK ||
+      lf_set_input(control, &(lf_input){
+                       .struct_size = sizeof(lf_input),
+                       .buttons = pending_buttons,
+                   }) != LF_OK) {
+    (void)fprintf(stderr, "nesturbator_session: %s input setup failed\n", label);
+    return 0;
+  }
+  status = lf_advance(subject, &request, &result);
+  if (status != expected_status ||
+      !frame_result_is_rejected(&result, expected_frames, expected_ticks,
+                                expected_ticks_valid) ||
+      subject_tracker->calls != subject_calls_before ||
+      control_tracker->calls != control_calls_before ||
+      memcmp(k_frame_subject_video, k_frame_subject_video_before,
+             sizeof(k_frame_subject_video)) != 0 ||
+      memcmp(k_frame_control_video, k_frame_control_video_before,
+             sizeof(k_frame_control_video)) != 0 ||
+      memcmp(k_frame_subject_audio, k_frame_subject_audio_before,
+             sizeof(k_frame_subject_audio)) != 0 ||
+      memcmp(k_frame_control_audio, k_frame_control_audio_before,
+             sizeof(k_frame_control_audio)) != 0) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: %s rejection changed result, state, or buffers\n",
+                  label);
+    return 0;
+  }
+  if (!advance_pair_without_setting_input(subject, control, pending_buttons)) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: %s did not preserve next-frame continuation\n",
+                  label);
+    return 0;
+  }
+  return 1;
+}
+
+static int advance_pair_with_capacities(lf_instance *subject,
+                                        lf_instance *control,
+                                        allocation_tracker *subject_tracker,
+                                        allocation_tracker *control_tracker,
+                                        size_t video_capacity,
+                                        size_t video_stride,
+                                        size_t audio_capacity,
+                                        uint32_t pending_buttons,
+                                        const char *label) {
+  const uint64_t prior_frames = k_last_pair_result.cumulative_units;
+  const uint64_t prior_ticks = k_last_pair_result.cumulative_core_ticks;
+  const size_t subject_calls_before = subject_tracker->calls;
+  const size_t control_calls_before = control_tracker->calls;
+  lf_run_request subject_request = make_frame_request(
+      1U, video_capacity, video_stride, audio_capacity);
+  lf_run_request control_request = subject_request;
+  lf_run_result subject_result = {.struct_size = sizeof(subject_result)};
+  lf_run_result control_result = {.struct_size = sizeof(control_result)};
+  lf_status subject_status = LF_INVALID_ARGUMENT;
+  lf_status control_status = LF_INVALID_ARGUMENT;
+  size_t index = 0U;
+
+  reset_frame_canaries();
+  control_request.video_data = k_frame_control_video;
+  control_request.audio_data = k_frame_control_audio;
+  if (lf_set_input(subject, &(lf_input){
+                       .struct_size = sizeof(lf_input),
+                       .buttons = pending_buttons,
+                   }) != LF_OK ||
+      lf_set_input(control, &(lf_input){
+                       .struct_size = sizeof(lf_input),
+                       .buttons = pending_buttons,
+                   }) != LF_OK) {
+    (void)fprintf(stderr, "nesturbator_session: %s input setup failed\n", label);
+    return 0;
+  }
+  subject_status = lf_advance(subject, &subject_request, &subject_result);
+  control_status = lf_advance(control, &control_request, &control_result);
+  if (subject_status != LF_OK || control_status != LF_OK ||
+      subject_result.actual_units != 1U || control_result.actual_units != 1U ||
+      subject_result.cumulative_units != prior_frames + 1U ||
+      control_result.cumulative_units != prior_frames + 1U ||
+      subject_result.core_ticks_valid != 1U ||
+      control_result.core_ticks_valid != 1U ||
+      subject_result.cumulative_core_ticks <= prior_ticks ||
+      control_result.cumulative_core_ticks <= prior_ticks ||
+      subject_result.cumulative_core_ticks != control_result.cumulative_core_ticks ||
+      subject_result.video_valid != 1U || control_result.video_valid != 1U ||
+      subject_result.audio_valid != 1U || control_result.audio_valid != 1U ||
+      subject_result.video_extent_bytes !=
+          (VIDEO_HEIGHT - 1U) * video_stride + VIDEO_WIDTH * 3U ||
+      control_result.video_extent_bytes != subject_result.video_extent_bytes ||
+      subject_result.audio_produced_samples < 798U ||
+      subject_result.audio_produced_samples > AUDIO_MAX_SAMPLES ||
+      control_result.audio_produced_samples !=
+          subject_result.audio_produced_samples ||
+      subject_result.sampled_buttons != pending_buttons ||
+      control_result.sampled_buttons != pending_buttons ||
+      subject_tracker->calls != subject_calls_before ||
+      control_tracker->calls != control_calls_before ||
+      memcmp(k_frame_subject_video, k_frame_control_video,
+             sizeof(k_frame_subject_video)) != 0 ||
+      memcmp(k_frame_subject_audio, k_frame_control_audio,
+             sizeof(k_frame_subject_audio)) != 0) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: %s successful bounded frame diverged\n",
+                  label);
+    return 0;
+  }
+  for (index = 0U; index < subject_result.audio_produced_samples; ++index) {
+    if (index >= audio_capacity) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: %s wrote beyond audio capacity\n",
+                    label);
+      return 0;
+    }
+  }
+  for (index = subject_result.audio_produced_samples;
+       index < AUDIO_MAX_SAMPLES + 1U; ++index) {
+    if (k_frame_subject_audio[index] != INT16_C(1234) ||
+        k_frame_control_audio[index] != INT16_C(1234)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: %s changed audio tail canary\n",
+                    label);
+      return 0;
+    }
+  }
+  if (video_stride == VIDEO_STRIDE_BYTES) {
+    size_t row = 0U;
+    for (row = 0U; row + 1U < VIDEO_HEIGHT; ++row) {
+      for (index = 0U; index < VIDEO_ROW_PADDING_BYTES; ++index) {
+        const size_t offset = row * video_stride + VIDEO_WIDTH * 3U + index;
+        if (k_frame_subject_video[offset] != 0xA5U ||
+            k_frame_control_video[offset] != 0xA5U) {
+          (void)fprintf(stderr,
+                        "nesturbator_session: %s changed row padding\n", label);
+          return 0;
+        }
+      }
+    }
+  }
+  if (video_capacity == subject_result.video_extent_bytes + 1U &&
+      (k_frame_subject_video[subject_result.video_extent_bytes] != 0xA5U ||
+       k_frame_control_video[subject_result.video_extent_bytes] != 0xA5U)) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: %s changed video trailing canary\n",
+                  label);
+    return 0;
+  }
+  k_last_pair_result = subject_result;
+  return 1;
+}
+
+static int exercise_jam_terminal_case(void) {
+  allocation_tracker subject_tracker = {0};
+  allocation_tracker control_tracker = {0};
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  uint8_t jam_fixture[FIXTURE_TOTAL_BYTES];
+  uint8_t malformed[FIXTURE_TOTAL_BYTES];
+  uint8_t replacement[FIXTURE_TOTAL_BYTES];
+  size_t fixture_size = 0U;
+  uint64_t last_valid_frames = 0U;
+  uint64_t last_valid_ticks = 0U;
+  size_t subject_calls_before = 0U;
+  int exit_code = 1;
+
+  fixture_size = build_fixture(k_fixture, sizeof(k_fixture));
+  if (fixture_size != FIXTURE_TOTAL_BYTES ||
+      !create_loaded_test_instance(&subject_tracker, &subject, k_fixture,
+                                   fixture_size) ||
+      !create_loaded_test_instance(&control_tracker, &control, k_fixture,
+                                   fixture_size)) {
+    (void)fprintf(stderr, "nesturbator_session: JAM pair setup failed\n");
+    goto cleanup;
+  }
+  for (size_t frame = 0U; frame < 3U; ++frame) {
+    const uint32_t buttons = frame == 1U ? 1U : 0U;
+    if (lf_set_input(subject, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = buttons,
+                     }) != LF_OK ||
+        lf_set_input(control, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = buttons,
+                     }) != LF_OK ||
+        !advance_pair_without_setting_input(subject, control, buttons)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: JAM prior-history setup failed\n");
+      goto cleanup;
+    }
+  }
+  fixture_size = build_jam_fixture(jam_fixture, sizeof(jam_fixture));
+  if (fixture_size != FIXTURE_TOTAL_BYTES) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: could not build generated JAM fixture\n");
+    goto cleanup;
+  }
+  {
+    lf_load_request request = {
+        .struct_size = sizeof(request),
+        .content_data = jam_fixture,
+        .content_size_bytes = fixture_size,
+        .configuration_id = NULL,
+    };
+    lf_load_result subject_result = {.struct_size = sizeof(subject_result)};
+    lf_load_result control_result = {.struct_size = sizeof(control_result)};
+    if (lf_load(subject, &request, &subject_result) != LF_OK ||
+        lf_load(control, &request, &control_result) != LF_OK ||
+        !load_result_preserves_active(&subject_result, fixture_size) ||
+        !load_result_preserves_active(&control_result, fixture_size) ||
+        !advance_pair_without_setting_input(subject, control, 0U)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: generated JAM fixture did not complete a normal frame\n");
+      goto cleanup;
+    }
+  }
+  last_valid_frames = k_last_pair_result.cumulative_units;
+  last_valid_ticks = k_last_pair_result.cumulative_core_ticks;
+  if (last_valid_frames != 1U || k_last_pair_result.core_ticks_valid != 1U ||
+      lf_set_input(subject, &(lf_input){
+                       .struct_size = sizeof(lf_input),
+                       .buttons = 2U,
+                   }) != LF_OK) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: JAM input setup did not follow a full frame\n");
+    goto cleanup;
+  }
+  reset_frame_canaries();
+  memcpy(k_frame_subject_video_before, k_frame_subject_video,
+         sizeof(k_frame_subject_video));
+  memcpy(k_frame_subject_audio_before, k_frame_subject_audio,
+         sizeof(k_frame_subject_audio));
+  {
+    lf_run_request request = make_frame_request(
+        1U, sizeof(k_frame_subject_video), VIDEO_STRIDE_BYTES,
+        AUDIO_MAX_SAMPLES);
+    lf_run_result result = {.struct_size = sizeof(result)};
+    lf_status status = LF_INVALID_ARGUMENT;
+    subject_calls_before = subject_tracker.calls;
+    status = lf_advance(subject, &request, &result);
+    if (status != LF_OK ||
+        result.stop_reason != LF_STOP_CORE_HALTED ||
+        result.actual_units != 0U || result.overshoot_units != 0U ||
+        result.cumulative_units != last_valid_frames ||
+        result.core_ticks_valid != 0U ||
+        result.cumulative_core_ticks != last_valid_ticks ||
+        result.video_valid != 0U || result.audio_valid != 0U ||
+        result.video_extent_bytes != 0U ||
+        result.audio_produced_samples != 0U ||
+        subject_tracker.calls != subject_calls_before ||
+        memcmp(k_frame_subject_video, k_frame_subject_video_before,
+               sizeof(k_frame_subject_video)) != 0 ||
+        memcmp(k_frame_subject_audio, k_frame_subject_audio_before,
+               sizeof(k_frame_subject_audio)) != 0) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: JAM outcome status=%d stop=%d actual=%u "
+                    "overshoot=%u frames=%" PRIu64 " ticks=%" PRIu64 " valid=%u/%u/%u "
+                    "extent=%zu samples=%zu expected_frames=%" PRIu64 " "
+                    "expected_ticks=%" PRIu64 " calls=%zu/%zu\n",
+                    (int)status, (int)result.stop_reason, result.actual_units,
+                    result.overshoot_units, result.cumulative_units,
+                    result.cumulative_core_ticks, result.core_ticks_valid,
+                    result.video_valid, result.audio_valid,
+                    result.video_extent_bytes, result.audio_produced_samples,
+                    last_valid_frames, last_valid_ticks, subject_tracker.calls,
+                    subject_calls_before);
+      goto cleanup;
+    }
+  }
+  {
+    lf_run_request request = make_frame_request(0U, 0U, 0U, 0U);
+    lf_run_result result = {.struct_size = sizeof(result)};
+    request.video_data = NULL;
+    request.audio_data = NULL;
+    reset_frame_canaries();
+    subject_calls_before = subject_tracker.calls;
+    if (lf_advance(subject, &request, &result) != LF_OK ||
+        result.stop_reason != LF_STOP_CORE_HALTED ||
+        result.actual_units != 0U || result.overshoot_units != 0U ||
+        result.cumulative_units != last_valid_frames ||
+        result.core_ticks_valid != 0U ||
+        result.cumulative_core_ticks != last_valid_ticks ||
+        result.video_valid != 0U || result.audio_valid != 0U ||
+        result.video_extent_bytes != 0U ||
+        result.audio_produced_samples != 0U ||
+        subject_tracker.calls != subject_calls_before ||
+        !bytes_equal_value(k_frame_subject_video,
+                           sizeof(k_frame_subject_video), 0xA5U)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: zero-work call hid terminal JAM state\n");
+      goto cleanup;
+    }
+    for (size_t sample = 0U; sample < AUDIO_MAX_SAMPLES + 1U; ++sample) {
+      if (k_frame_subject_audio[sample] != INT16_C(1234)) {
+        (void)fprintf(stderr,
+                      "nesturbator_session: halted zero-work call changed PCM storage\n");
+        goto cleanup;
+      }
+    }
+  }
+  for (size_t repeat = 0U; repeat < 2U; ++repeat) {
+    lf_run_request request = make_frame_request(
+        1U, sizeof(k_frame_subject_video), VIDEO_STRIDE_BYTES,
+        AUDIO_MAX_SAMPLES);
+    lf_run_result result = {.struct_size = sizeof(result)};
+    reset_frame_canaries();
+    subject_calls_before = subject_tracker.calls;
+    if (lf_advance(subject, &request, &result) != LF_OK ||
+        result.stop_reason != LF_STOP_CORE_HALTED ||
+        result.actual_units != 0U || result.overshoot_units != 0U ||
+        result.cumulative_units != last_valid_frames ||
+        result.core_ticks_valid != 0U ||
+        result.cumulative_core_ticks != last_valid_ticks ||
+        result.video_valid != 0U || result.audio_valid != 0U ||
+        result.video_extent_bytes != 0U ||
+        result.audio_produced_samples != 0U ||
+        subject_tracker.calls != subject_calls_before ||
+        !bytes_equal_value(k_frame_subject_video,
+                           sizeof(k_frame_subject_video), 0xA5U)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: JAM terminal latch did not persist\n");
+      goto cleanup;
+    }
+    for (size_t sample = 0U; sample < AUDIO_MAX_SAMPLES + 1U; ++sample) {
+      if (k_frame_subject_audio[sample] != INT16_C(1234)) {
+        (void)fprintf(stderr,
+                      "nesturbator_session: halted call changed PCM storage\n");
+        goto cleanup;
+      }
+    }
+  }
+  (void)build_fixture(malformed, sizeof(malformed));
+  malformed[0] = (uint8_t)'X';
+  {
+    lf_load_request request = {
+        .struct_size = sizeof(request),
+        .content_data = malformed,
+        .content_size_bytes = sizeof(malformed),
+        .configuration_id = NULL,
+    };
+    lf_load_result result = {.struct_size = sizeof(result)};
+    if (lf_load(subject, &request, &result) != LF_INVALID_ARGUMENT ||
+        !load_result_preserves_active(&result, fixture_size)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: refused reload changed halted metadata\n");
+      goto cleanup;
+    }
+  }
+  {
+    lf_run_request request = make_frame_request(
+        1U, sizeof(k_frame_subject_video), VIDEO_STRIDE_BYTES,
+        AUDIO_MAX_SAMPLES);
+    lf_run_result result = {.struct_size = sizeof(result)};
+    reset_frame_canaries();
+    if (lf_advance(subject, &request, &result) != LF_OK ||
+        result.stop_reason != LF_STOP_CORE_HALTED ||
+        result.actual_units != 0U || result.cumulative_units != last_valid_frames ||
+        result.core_ticks_valid != 0U ||
+        result.cumulative_core_ticks != last_valid_ticks ||
+        result.video_valid != 0U || result.audio_valid != 0U ||
+        !bytes_equal_value(k_frame_subject_video,
+                           sizeof(k_frame_subject_video), 0xA5U)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: refused reload cleared JAM latch\n");
+      goto cleanup;
+    }
+  }
+  fixture_size = build_fixture(replacement, sizeof(replacement));
+  {
+    lf_load_request request = {
+        .struct_size = sizeof(request),
+        .content_data = replacement,
+        .content_size_bytes = fixture_size,
+        .configuration_id = NULL,
+    };
+    lf_load_result result = {.struct_size = sizeof(result)};
+    lf_run_request run_request = make_frame_request(
+        1U, sizeof(k_frame_subject_video), VIDEO_STRIDE_BYTES,
+        AUDIO_MAX_SAMPLES);
+    lf_run_result run_result = {.struct_size = sizeof(run_result)};
+    if (lf_set_input(subject, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = 1U,
+                     }) != LF_OK ||
+        lf_load(subject, &request, &result) != LF_OK ||
+        !load_result_preserves_active(&result, fixture_size)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: successful load did not recover halted core\n");
+      goto cleanup;
+    }
+    memset(replacement, 0xA5, sizeof(replacement));
+    reset_frame_canaries();
+    if (lf_advance(subject, &run_request, &run_result) != LF_OK ||
+        run_result.stop_reason != LF_STOP_BUDGET_REACHED ||
+        run_result.actual_units != 1U || run_result.cumulative_units != 1U ||
+        run_result.sampled_buttons != 0U || run_result.core_ticks_valid != 1U ||
+        run_result.video_valid != 1U || run_result.audio_valid != 1U ||
+        run_result.audio_produced_samples < 798U ||
+        run_result.audio_produced_samples > AUDIO_MAX_SAMPLES) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: recovered core did not complete a new frame\n");
+      goto cleanup;
+    }
+  }
+  if (lf_destroy(&subject) != LF_OK || subject != NULL ||
+      lf_destroy(&control) != LF_OK || control != NULL ||
+      subject_tracker.invalid_frees != 0U || control_tracker.invalid_frees != 0U ||
+      subject_tracker.live != 0U || control_tracker.live != 0U ||
+      subject_tracker.allocations != subject_tracker.frees ||
+      control_tracker.allocations != control_tracker.frees) {
+    (void)fprintf(stderr, "nesturbator_session: JAM test cleanup failed\n");
+    goto cleanup;
+  }
+  (void)printf("nesturbator_session: jam-terminal latch-and-reload result=pass\n");
+  exit_code = 0;
+
+cleanup:
+  (void)lf_destroy(&subject);
+  (void)lf_destroy(&control);
+  return exit_code;
+}
+
+static int exercise_frame_failures(void) {
+  allocation_tracker subject_tracker = {0};
+  allocation_tracker control_tracker = {0};
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  uint8_t fixture[FIXTURE_TOTAL_BYTES];
+  size_t fixture_size = 0U;
+  int exit_code = 1;
+
+  fixture_size = build_fixture(fixture, sizeof(fixture));
+  if (fixture_size != FIXTURE_TOTAL_BYTES ||
+      !create_test_instance(&subject_tracker, &subject) ||
+      !create_test_instance(&control_tracker, &control)) {
+    (void)fprintf(stderr, "nesturbator_session: frame-failure pair creation failed\n");
+    goto cleanup;
+  }
+  {
+    lf_run_request request = make_frame_request(
+        1U, sizeof(k_frame_subject_video), VIDEO_STRIDE_BYTES,
+        AUDIO_MAX_SAMPLES);
+    lf_run_result result = {.struct_size = sizeof(result)};
+    reset_frame_canaries();
+    memcpy(k_frame_subject_video_before, k_frame_subject_video,
+           sizeof(k_frame_subject_video));
+    memcpy(k_frame_subject_audio_before, k_frame_subject_audio,
+           sizeof(k_frame_subject_audio));
+    if (lf_advance(subject, &request, &result) != LF_INVALID_ARGUMENT ||
+        !frame_result_is_rejected(&result, 0U, 0U, 0U) ||
+        memcmp(k_frame_subject_video, k_frame_subject_video_before,
+               sizeof(k_frame_subject_video)) != 0 ||
+        memcmp(k_frame_subject_audio, k_frame_subject_audio_before,
+               sizeof(k_frame_subject_audio)) != 0) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: advance before load was not rejected atomically\n");
+      goto cleanup;
+    }
+  }
+  {
+    lf_load_request request = {
+        .struct_size = sizeof(request),
+        .content_data = fixture,
+        .content_size_bytes = fixture_size,
+        .configuration_id = NULL,
+    };
+    lf_load_result subject_result = {.struct_size = sizeof(subject_result)};
+    lf_load_result control_result = {.struct_size = sizeof(control_result)};
+    if (lf_load(subject, &request, &subject_result) != LF_OK ||
+        lf_load(control, &request, &control_result) != LF_OK ||
+        !load_result_preserves_active(&subject_result, fixture_size) ||
+        !load_result_preserves_active(&control_result, fixture_size)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: frame-failure pair load failed\n");
+      goto cleanup;
+    }
+  }
+  k_last_pair_result = (lf_run_result){.struct_size = sizeof(lf_run_result)};
+  for (size_t frame = 0U; frame < 3U; ++frame) {
+    const uint32_t buttons = frame == 1U ? 1U : 0U;
+    if (lf_set_input(subject, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = buttons,
+                     }) != LF_OK ||
+        lf_set_input(control, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = buttons,
+                     }) != LF_OK ||
+        !advance_pair_without_setting_input(subject, control, buttons)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: frame-failure history setup failed\n");
+      goto cleanup;
+    }
+  }
+
+  {
+    lf_run_request request = make_frame_request(
+        1U, VIDEO_EXTENT_BYTES, VIDEO_STRIDE_BYTES, AUDIO_MAX_SAMPLES);
+    lf_run_request saved_request = request;
+    request.struct_size -= 1U;
+    if (!reject_frame_and_compare(subject, control, &subject_tracker,
+                                  &control_tracker, request, LF_INVALID_ARGUMENT,
+                                  UINT32_C(0x0100), "undersized request record")) {
+      goto cleanup;
+    }
+    request = saved_request;
+    request.struct_size = sizeof(request) + 1U;
+    if (!reject_frame_and_compare(subject, control, &subject_tracker,
+                                  &control_tracker, request, LF_INVALID_ARGUMENT,
+                                  1U, "oversized request record")) {
+      goto cleanup;
+    }
+    request = saved_request;
+    reset_frame_canaries();
+    memcpy(k_frame_subject_video_before, k_frame_subject_video,
+           sizeof(k_frame_subject_video));
+    memcpy(k_frame_subject_audio_before, k_frame_subject_audio,
+           sizeof(k_frame_subject_audio));
+    {
+      lf_run_result short_result = {
+          .struct_size = sizeof(lf_run_result) - 1U,
+          .actual_units = UINT32_C(0x12345678),
+          .cumulative_units = UINT64_MAX,
+      };
+      lf_run_result short_result_before = short_result;
+      if (lf_set_input(subject, &(lf_input){
+                           .struct_size = sizeof(lf_input),
+                           .buttons = 2U,
+                       }) != LF_OK ||
+          lf_set_input(control, &(lf_input){
+                           .struct_size = sizeof(lf_input),
+                           .buttons = 2U,
+                       }) != LF_OK ||
+          lf_advance(subject, &request, &short_result) != LF_INVALID_ARGUMENT ||
+          memcmp(&short_result, &short_result_before, sizeof(short_result)) != 0 ||
+          memcmp(k_frame_subject_video, k_frame_subject_video_before,
+                 sizeof(k_frame_subject_video)) != 0 ||
+          memcmp(k_frame_subject_audio, k_frame_subject_audio_before,
+                 sizeof(k_frame_subject_audio)) != 0 ||
+          !advance_pair_without_setting_input(subject, control, 2U)) {
+        (void)fprintf(stderr,
+                      "nesturbator_session: short result record changed frame state\n");
+        goto cleanup;
+      }
+    }
+    reset_frame_canaries();
+    memcpy(k_frame_subject_video_before, k_frame_subject_video,
+           sizeof(k_frame_subject_video));
+    memcpy(k_frame_subject_audio_before, k_frame_subject_audio,
+           sizeof(k_frame_subject_audio));
+    if (lf_set_input(subject, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = 1U,
+                     }) != LF_OK ||
+        lf_set_input(control, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = 1U,
+                     }) != LF_OK ||
+        lf_advance(subject, &request, NULL) != LF_INVALID_ARGUMENT ||
+        memcmp(k_frame_subject_video, k_frame_subject_video_before,
+               sizeof(k_frame_subject_video)) != 0 ||
+        memcmp(k_frame_subject_audio, k_frame_subject_audio_before,
+               sizeof(k_frame_subject_audio)) != 0 ||
+        !advance_pair_without_setting_input(subject, control, 1U)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: null result record changed frame state\n");
+      goto cleanup;
+    }
+  }
+
+  for (size_t invalid_case = 0U; invalid_case < 2U; ++invalid_case) {
+    const uint32_t pending = invalid_case == 0U ? 1U : UINT32_C(0x0100);
+    const lf_input invalid_input = {
+        .struct_size = sizeof(lf_input),
+        .buttons = invalid_case == 0U ? pending : UINT32_C(0x00010000),
+    };
+    if (lf_set_input(subject, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = pending,
+                     }) != LF_OK ||
+        lf_set_input(control, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = pending,
+                     }) != LF_OK) {
+      goto cleanup;
+    }
+    {
+      lf_input malformed_input = invalid_input;
+      if (invalid_case == 0U) {
+        malformed_input.struct_size -= 1U;
+      }
+      if (lf_set_input(subject, &malformed_input) != LF_INVALID_ARGUMENT ||
+          !advance_pair_without_setting_input(subject, control, pending)) {
+        (void)fprintf(stderr,
+                      "nesturbator_session: invalid input changed pending state\n");
+        goto cleanup;
+      }
+    }
+  }
+
+  {
+    lf_run_request request = make_frame_request(
+        0U, 0U, 0U, 0U);
+    lf_run_result subject_result = {.struct_size = sizeof(subject_result)};
+    lf_run_result control_result = {.struct_size = sizeof(control_result)};
+    const uint64_t prior_frames = k_last_pair_result.cumulative_units;
+    const uint64_t prior_ticks = k_last_pair_result.cumulative_core_ticks;
+    const uint32_t prior_ticks_valid = k_last_pair_result.core_ticks_valid;
+    const size_t subject_calls_before = subject_tracker.calls;
+    const size_t control_calls_before = control_tracker.calls;
+    request.video_data = NULL;
+    request.audio_data = NULL;
+    if (lf_set_input(subject, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = 2U,
+                     }) != LF_OK ||
+        lf_set_input(control, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = 2U,
+                     }) != LF_OK ||
+        lf_advance(subject, &request, &subject_result) != LF_OK ||
+        lf_advance(control, &request, &control_result) != LF_OK ||
+        subject_result.actual_units != 0U || control_result.actual_units != 0U ||
+        subject_result.stop_reason != LF_STOP_BUDGET_REACHED ||
+        control_result.stop_reason != LF_STOP_BUDGET_REACHED ||
+        subject_result.video_valid != 0U || subject_result.audio_valid != 0U ||
+        subject_result.video_extent_bytes != 0U ||
+        subject_result.audio_produced_samples != 0U ||
+        subject_result.cumulative_units != prior_frames ||
+        control_result.cumulative_units != prior_frames ||
+        subject_result.cumulative_core_ticks != prior_ticks ||
+        control_result.cumulative_core_ticks != prior_ticks ||
+        subject_result.core_ticks_valid != prior_ticks_valid ||
+        control_result.core_ticks_valid != prior_ticks_valid ||
+        subject_tracker.calls != subject_calls_before ||
+        control_tracker.calls != control_calls_before ||
+        !advance_pair_without_setting_input(subject, control, 2U)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: zero-work call was not a no-op\n");
+      goto cleanup;
+    }
+  }
+
+  {
+    const size_t padded_extent =
+        (VIDEO_HEIGHT - 1U) * VIDEO_STRIDE_BYTES + VIDEO_WIDTH * 3U;
+    lf_run_request request = make_frame_request(
+        2U, padded_extent, VIDEO_STRIDE_BYTES, AUDIO_MAX_SAMPLES);
+    if (!reject_frame_and_compare(subject, control, &subject_tracker,
+                                  &control_tracker, request, LF_LIMIT_EXCEEDED,
+                                  UINT32_C(0x0100), "two requested frames") ||
+        !reject_frame_and_compare(subject, control, &subject_tracker,
+                                  &control_tracker,
+                                  make_frame_request(1U, padded_extent,
+                                                     VIDEO_WIDTH * 3U - 1U,
+                                                     AUDIO_MAX_SAMPLES),
+                                  LF_INVALID_ARGUMENT, 1U,
+                                  "stride below minimum") ||
+        !reject_frame_and_compare(subject, control, &subject_tracker,
+                                  &control_tracker,
+                                  make_frame_request(1U, padded_extent - 1U,
+                                                     VIDEO_STRIDE_BYTES,
+                                                     AUDIO_MAX_SAMPLES),
+                                  LF_BUFFER_TOO_SMALL, 2U,
+                                  "video one under exact extent") ||
+        !reject_frame_and_compare(subject, control, &subject_tracker,
+                                  &control_tracker,
+                                  make_frame_request(1U, padded_extent,
+                                                     VIDEO_STRIDE_BYTES, 0U),
+                                  LF_BUFFER_TOO_SMALL, 1U,
+                                  "audio capacity zero") ||
+        !reject_frame_and_compare(subject, control, &subject_tracker,
+                                  &control_tracker,
+                                  make_frame_request(1U, padded_extent,
+                                                     VIDEO_STRIDE_BYTES, 798U),
+                                  LF_BUFFER_TOO_SMALL, 2U,
+                                  "audio capacity 798") ||
+        !reject_frame_and_compare(subject, control, &subject_tracker,
+                                  &control_tracker,
+                                  make_frame_request(1U, sizeof(k_frame_subject_video),
+                                                     SIZE_MAX,
+                                                     AUDIO_MAX_SAMPLES),
+                                  LF_LIMIT_EXCEEDED, 1U,
+                                  "SIZE_MAX stride multiplication") ||
+        !reject_frame_and_compare(subject, control, &subject_tracker,
+                                  &control_tracker,
+                                  make_frame_request(
+                                      1U, sizeof(k_frame_subject_video),
+                                      SIZE_MAX / (VIDEO_HEIGHT - 1U),
+                                      AUDIO_MAX_SAMPLES),
+                                  LF_LIMIT_EXCEEDED, 2U,
+                                  "SIZE_MAX stride addition")) {
+      goto cleanup;
+    }
+  }
+
+  {
+    const size_t padded_extent =
+        (VIDEO_HEIGHT - 1U) * VIDEO_STRIDE_BYTES + VIDEO_WIDTH * 3U;
+    const size_t minimum_stride = VIDEO_WIDTH * 3U;
+    const size_t minimum_extent =
+        (VIDEO_HEIGHT - 1U) * minimum_stride + VIDEO_WIDTH * 3U;
+    if (!advance_pair_with_capacities(subject, control, &subject_tracker,
+                                      &control_tracker, padded_extent,
+                                      VIDEO_STRIDE_BYTES, AUDIO_MAX_SAMPLES,
+                                      1U, "padded exact video extent") ||
+        !advance_pair_with_capacities(subject, control, &subject_tracker,
+                                      &control_tracker, padded_extent + 1U,
+                                      VIDEO_STRIDE_BYTES, AUDIO_MAX_SAMPLES,
+                                      UINT32_C(0x0100),
+                                      "padded video extent plus one") ||
+        !advance_pair_with_capacities(subject, control, &subject_tracker,
+                                      &control_tracker, minimum_extent,
+                                      minimum_stride, AUDIO_MAX_SAMPLES, 2U,
+                                      "minimum stride exact video extent") ||
+        !advance_pair_with_capacities(subject, control, &subject_tracker,
+                                      &control_tracker, minimum_extent,
+                                      minimum_stride, 799U, 1U,
+                                      "audio exact capacity 799") ||
+        !advance_pair_with_capacities(subject, control, &subject_tracker,
+                                      &control_tracker, minimum_extent,
+                                      minimum_stride, 800U,
+                                      UINT32_C(0x0100),
+                                      "audio capacity 800 plus tail")) {
+      goto cleanup;
+    }
+  }
+
+  if (lf_destroy(&subject) != LF_OK || subject != NULL ||
+      lf_destroy(&control) != LF_OK || control != NULL ||
+      subject_tracker.invalid_frees != 0U || control_tracker.invalid_frees != 0U ||
+      subject_tracker.live != 0U || control_tracker.live != 0U ||
+      subject_tracker.allocations != subject_tracker.frees ||
+      control_tracker.allocations != control_tracker.frees ||
+      exercise_jam_terminal_case() != 0) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: frame-failure cleanup/JAM checks failed\n");
+    goto cleanup;
+  }
+  (void)printf("nesturbator_session: frame-failures capacities=checked jam=latched,reload-recovers result=pass\n");
+  exit_code = 0;
+
+cleanup:
+  (void)lf_destroy(&subject);
+  (void)lf_destroy(&control);
+  return exit_code;
+}
 
 static int reject_load_and_compare(lf_instance *subject, lf_instance *control,
                                    allocation_tracker *subject_tracker,
@@ -959,10 +1821,12 @@ cleanup:
   return exit_code;
 }
 
-
 int main(int argc, char **argv) {
   if (argc == 2 && strcmp(argv[1], "--load-failures") == 0) {
     return exercise_load_failure_cases();
+  }
+  if (argc == 2 && strcmp(argv[1], "--frame-failures") == 0) {
+    return exercise_frame_failures();
   }
   if (argc != 1) {
     (void)fprintf(stderr, "nesturbator_session: unknown mode\n");

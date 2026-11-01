@@ -69,11 +69,92 @@ readable or writable for the declared span. `struct_size` is checked before
 extension fields are inspected. These are caller preconditions; the native
 adapter is not a memory-safety boundary.
 
+## Input, frames, video, and audio
+
+| Field | Selected profile behavior |
+|---|---|
+| Work unit | One complete NES frame; `max_work_units=1`, with one frame as the atomic unit and zero frame-unit overshoot. |
+| Session frame limit | At most `UINT32_MAX` completed frames per loaded session; the adapter rejects further positive work before entering the core. |
+| Input mask | Bits 0–7 are port 0 A/B/Select/Start/Up/Down/Left/Right; bits 8–15 are port 1 in the same order. Other bits are invalid. |
+| Input sample point | The pending masks are sampled when the next positive `lf_advance` starts. Input changes cannot affect a frame already in progress. |
+| Cumulative progress | `cumulative_units` counts completed frames. `cumulative_core_ticks` is Nesturbulator's cumulative NES half-master-clock tick count, not per-call work. Instruction-boundary completion may overshoot the nominal tick target; no wall-time deadline or sub-frame precision is promised. |
+| Video | 256 × 240 `LF_VIDEO_RGB24`, byte order R, G, B. The host supplies a byte stride of at least 768 and a byte capacity. |
+| Video touched extent | Checked extent is `(height - 1) * stride + width * 3`. Only those pixel bytes are written; row padding and bytes after the extent remain unchanged. |
+| Audio | Native-endian signed 16-bit mono interleaved PCM at 48,000/1 Hz. A successful frame produces 798 or 799 samples. |
+| Audio capacity | Every positive frame request must supply at least 799 samples. Only the reported produced samples are copied, leaving the remaining caller tail unchanged. |
+
+The adapter allocates bounded native video/audio scratch at instance creation
+and performs no caller-allocator calls during `lf_advance`. It validates all
+extents and capacities before asking Nesturbator to advance. Native partial
+output is copied to host buffers only after a complete frame. Both output
+buffers remain host-owned; the core and adapter retain no output pointer.
+
+## Stop behavior, capabilities, and state effects
+
+| Result | Observable postcondition |
+|---|---|
+| `LF_OK`, positive completed frame | `actual_units=1`; complete video and audio are valid; completed-frame count advances once; successful cumulative core ticks are valid. |
+| `LF_OK`, zero work | No guest work or output writes; validity flags and produced extents/counts are zero; the normal stop reason is `LF_STOP_BUDGET_REACHED`. |
+| `LF_OK`, `LF_STOP_CORE_HALTED` | The pinned core returned `NESTURBATOR_STOP_JAM`. `actual_units=0`, overshoot is zero, cumulative completed frames do not change, current video/audio/tick validity is false, and output buffers remain untouched. The result retains the last successful cumulative tick value as history only; it is not a partial JAM measurement. |
+| Further calls after JAM | The stop remains latched and positive calls keep the same public effects. A refused replacement load preserves the latch. A successful content load resets it and begins a new frame history. |
+| Rejected frame request | Invalid records/pointers return `LF_INVALID_ARGUMENT`; work above one frame or an overflowing checked extent returns `LF_LIMIT_EXCEEDED`; short video/audio capacity returns `LF_BUFFER_TOO_SMALL`. These preflight errors report zero newly completed work and leave guest continuation and caller buffers unchanged. |
+
+JAM can occur after the linked core has internally advanced partway through a
+frame. The adapter does not claim rollback of that internal state, exact partial
+ticks, or protection from a faulty core. It merely withholds incomplete A/V and
+does not count the frame as completed.
+
+| Capability | Result |
+|---|---|
+| Logical input, bounded execution, software video, audio | Supported. |
+| In-memory media copy | `LF_UNSUPPORTED`; this profile does not provide save-memory exchange in this phase. |
+| Machine snapshot, hardware video, concurrent use | `LF_UNSUPPORTED`. Calls on one instance must be serialized. |
+| Callback reentry or cancellation | Not provided. Adapter work is synchronous and exposes no public host callback during frame execution. |
+
+## Errors and postconditions
+
+| Result | Frame/input postcondition |
+|---|---|
+| `LF_INVALID_ARGUMENT` | An unloaded session, malformed record, missing required pointer, invalid input mask, or too-short stride is rejected without a frame or output write. A malformed result record is left untouched. Non-NULL pointer validity remains a caller precondition. |
+| `LF_UNSUPPORTED` | Known unavailable profile configuration/capability requests have no guest effect. |
+| `LF_LIMIT_EXCEEDED` | Work or checked stride-extent overflow is rejected before guest progress. |
+| `LF_BUFFER_TOO_SMALL` | Capacity is checked before the core frame call; A/V buffers, frame count, and tick history remain unchanged. |
+| `LF_RESOURCE_EXHAUSTED` | Creation or candidate content allocation failure returns without leaking a partial instance or replacing an active cartridge. Frame advance itself allocates nothing. |
+| `LF_OK` with `LF_STOP_CORE_HALTED` | A partial core stop is reported separately from a successful frame; see the JAM row above. |
+
+## Fixture provenance and identity recipe
+
+`tests/nesturbator_session.c` generates the test cartridge from original
+project-authored C data. The generator uses a zero-filled iNES v1 header with
+one 16 KiB PRG bank and one 8 KiB CHR bank, the fixed 6502 program in that file,
+and reset/interrupt vectors set to `$8000`. The generated image is 24,592 bytes.
+The code is original test content under this repository's Apache-2.0 license;
+no upstream test helper, commercial ROM, BIOS, or other protected media is
+copied or tracked.
+
+The separate JAM variant is generated from the same image. It adds a check for
+the controller's second serial bit (port 0 B) and executes opcode `$02` when
+that button is pressed. The consumer first proves a complete frame with B
+released, then observes the latched stop after B is selected.
+
+Plan 02-03 Task 2 will add the deliberate build-output emission mode. The
+reproducible identity recipe is:
+
+```sh
+build/check/nesturbator_session --emit-fixture build/check/nesturbator-nrom.bin
+shasum -a 256 build/check/nesturbator-nrom.bin
+```
+
+The emitted file and SHA-256 outcome remain pending until that task implements
+and runs the mode. Normal CTest sessions generate bytes in memory and do not
+write ROM files.
+
 ## Evidence limits
 
 The local consumer runs generated original cartridge data through public
-libfuturo calls against the exact pin. The fixture source and its reproducible
-identity recipe are recorded in [the adapter seam notes](nesturbator-seams.md).
-This profile does not establish persistent-save durability, machine snapshots,
-an installed or relocated package, hardware accuracy, browser behavior, or
-another host/target row.
+libfuturo calls against the exact pin. The measured local row is macOS 26.6.2
+arm64 with Apple Clang 21.0.1.101, CMake/CTest 4.4.3, and macOS SDK 26.5. It
+does not establish persistent-save durability, machine snapshots, an installed
+or relocated package, hardware accuracy, browser behavior, hosted CI, or
+another host/target row. See [the adapter seam notes](nesturbator-seams.md) for
+the required local test route, historical probe scope, and fixture provenance.
