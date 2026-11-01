@@ -1185,6 +1185,39 @@ static int test_advance_rejections(void) {
   return test_result_record_rejection();
 }
 
+static int test_adjacent_output_spans(void) {
+  struct {
+    int16_t audio[2];
+    uint8_t video[4];
+    uint8_t guard[2];
+  } buffers;
+  lf_instance *instance = NULL;
+  lf_run_result result = {.struct_size = sizeof(result)};
+  lf_run_request request = make_request(1U, buffers.video, 4U, 2U,
+                                       buffers.audio, 2U);
+  const uint8_t expected_video[4] = {1U, 1U, 0U, 2U};
+  int passed = 0;
+
+  memset(&buffers, 0x5a, sizeof(buffers));
+  CHECK_GOTO((uint8_t *)buffers.audio + sizeof(buffers.audio) == buffers.video,
+             "output spans are exactly adjacent");
+  CHECK_GOTO(lf_create("synthetic-v1", NULL, &instance) == LF_OK,
+             "adjacent output create");
+  CHECK_GOTO(lf_advance(instance, &request, &result) == LF_OK,
+             "adjacent disjoint output spans are accepted");
+  CHECK_GOTO(result.video_valid && result.audio_valid &&
+                 result.video_extent_bytes == 4U &&
+                 result.audio_produced_samples == 2U &&
+                 buffers.audio[0] == 16 && buffers.audio[1] == -16 &&
+                 memcmp(buffers.video, expected_video, 4U) == 0 &&
+                 buffers.guard[0] == 0x5a && buffers.guard[1] == 0x5a,
+             "adjacent spans retain independent literal audio and video");
+  passed = 1;
+cleanup:
+  (void)lf_destroy(&instance);
+  return passed;
+}
+
 int main(void) {
   if (!test_allocator_lifecycle()) {
     return 1;
@@ -1208,6 +1241,9 @@ int main(void) {
     return 1;
   }
   if (!test_valid_output_boundaries()) {
+    return 1;
+  }
+  if (!test_adjacent_output_spans()) {
     return 1;
   }
   if (!test_work_and_lifetime_boundaries()) {

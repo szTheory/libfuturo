@@ -95,6 +95,10 @@ typedef struct lf_load_result {
   const char *effective_configuration_id;
 } lf_load_result;
 
+/* Host precondition: the declared video and audio destination spans must be
+ * disjoint from each other, request/result records, and instance storage.
+ * Aliasing those spans is invalid caller use; runtime detection is not promised.
+ * Adjacent, non-overlapping spans in one allocation are permitted. */
 typedef struct lf_run_request {
   size_t struct_size;
   uint32_t work_units;

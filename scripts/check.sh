@@ -58,7 +58,8 @@ assert_workflow_rejects_event() {
 
   control_file="$(mktemp "${TMPDIR:-/tmp}/libfuturo-workflow.XXXXXX")"
   WORKFLOW_CONTROL_FILES+=("$control_file")
-  if ! awk -v trigger_key="$trigger_key" '
+  if ! LF_WORKFLOW_CONTROL_TRIGGER="$trigger_key" awk '
+      BEGIN { trigger_key = ENVIRON["LF_WORKFLOW_CONTROL_TRIGGER"] }
       { print }
       $0 == "  workflow_dispatch:" {
         print "  " trigger_key ":"
@@ -88,6 +89,8 @@ cmake "-DWORKFLOW_FILE=$ROOT_DIR/.github/workflows/native.yml" \
 assert_workflow_rejects_event "push" "unquoted"
 assert_workflow_rejects_event '"push"' "double-quoted"
 assert_workflow_rejects_event "'pull_request'" "single-quoted"
+assert_workflow_rejects_event '"\u0070ush"' "escaped"
+assert_workflow_rejects_event '<<' "merge-key"
 cleanup_workflow_controls
 trap - EXIT
 
