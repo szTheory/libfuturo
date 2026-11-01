@@ -38,8 +38,17 @@
    cartridge; this test does not derive them from the adapter conversion or
    observed frame bytes. */
 static const uint8_t k_pressed_rgb[3] = {0x69U, 0x0AU, 0x00U};
+static const uint8_t k_wrong_expected_rgb[3] = {0x68U, 0x0AU, 0x00U};
 static const uint8_t k_port1_rgb[3] = {0x41U, 0xE5U, 0xA1U};
 static const uint8_t k_released_rgb[3] = {0xBAU, 0x31U, 0x00U};
+
+typedef struct rgb_mismatch {
+  size_t row;
+  size_t pixel;
+  char channel;
+  uint8_t expected;
+  uint8_t actual;
+} rgb_mismatch;
 
 /* Offsets are relative to $8000. The final JMP returns to the vblank wait at
    $803D. Each short branch is hand-calculated from its following instruction. */
@@ -248,22 +257,39 @@ static size_t build_jam_fixture(uint8_t *destination, size_t capacity) {
   return 0U;
 }
 
-static int frame_is_literal_rgb(const uint8_t *video,
-                                const uint8_t expected_rgb[3]) {
+static int frame_matches_literal_rgb(const uint8_t *video,
+                                     const uint8_t expected_rgb[3],
+                                     rgb_mismatch *mismatch) {
+  static const char channels[] = {'R', 'G', 'B'};
   size_t y = 0U;
   size_t x = 0U;
+  size_t channel = 0U;
   for (y = 0U; y < VIDEO_HEIGHT; ++y) {
     const size_t row_offset = y * VIDEO_STRIDE_BYTES;
     for (x = 0U; x < VIDEO_WIDTH; ++x) {
       const size_t pixel_offset = row_offset + x * 3U;
-      if (video[pixel_offset] != expected_rgb[0] ||
-          video[pixel_offset + 1U] != expected_rgb[1] ||
-          video[pixel_offset + 2U] != expected_rgb[2]) {
-        return 0;
+      for (channel = 0U; channel < 3U; ++channel) {
+        if (video[pixel_offset + channel] != expected_rgb[channel]) {
+          if (mismatch != NULL) {
+            *mismatch = (rgb_mismatch){
+                .row = y,
+                .pixel = x,
+                .channel = channels[channel],
+                .expected = expected_rgb[channel],
+                .actual = video[pixel_offset + channel],
+            };
+          }
+          return 0;
+        }
       }
     }
   }
   return 1;
+}
+
+static int frame_is_literal_rgb(const uint8_t *video,
+                                const uint8_t expected_rgb[3]) {
+  return frame_matches_literal_rgb(video, expected_rgb, NULL);
 }
 
 static int video_padding_is_untouched(const uint8_t *video) {
@@ -295,6 +321,7 @@ static int run_color_case(lf_instance *instance, uint32_t buttons,
                           const uint8_t expected_rgb[3], uint64_t *frames,
                           uint64_t *last_ticks, size_t *last_audio_count) {
   lf_input input = {.struct_size = sizeof(input), .buttons = buttons};
+  rgb_mismatch last_mismatch = {0};
   size_t attempt = 0U;
 
   if (lf_set_input(instance, &input) != LF_OK) {
@@ -372,16 +399,52 @@ static int run_color_case(lf_instance *instance, uint32_t buttons,
     *frames = result.cumulative_units;
     *last_ticks = result.cumulative_core_ticks;
     *last_audio_count = result.audio_produced_samples;
-    if (frame_is_literal_rgb(k_video, expected_rgb)) {
+    if (frame_matches_literal_rgb(k_video, expected_rgb, &last_mismatch)) {
       return 1;
     }
   }
 
   (void)fprintf(stderr,
-                "nesturbator_session: literal RGB %02X %02X %02X did not appear "
-                "within %u completed frames\n",
-                (unsigned int)expected_rgb[0], (unsigned int)expected_rgb[1],
-                (unsigned int)expected_rgb[2], FIXTURE_MAX_WARMUP_FRAMES);
+                "nesturbator_session: video mismatch row=%zu pixel=%zu "
+                "channel=%c expected=0x%02X actual=0x%02X\n",
+                last_mismatch.row, last_mismatch.pixel,
+                last_mismatch.channel, (unsigned int)last_mismatch.expected,
+                (unsigned int)last_mismatch.actual);
+  return 0;
+}
+
+static int emit_fixture(const char *destination) {
+  uint8_t fixture[FIXTURE_TOTAL_BYTES];
+  const size_t fixture_bytes = build_fixture(fixture, sizeof(fixture));
+  FILE *output = NULL;
+  size_t written = 0U;
+  int write_failed = 0;
+  int close_failed = 0;
+
+  if (destination == NULL || destination[0] == '\0' ||
+      fixture_bytes != (size_t)FIXTURE_TOTAL_BYTES) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: fixture destination or generated extent is invalid\n");
+    return 1;
+  }
+  output = fopen(destination, "wb");
+  if (output == NULL) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: could not open fixture destination '%s'\n",
+                  destination);
+    return 1;
+  }
+  written = fwrite(fixture, 1U, fixture_bytes, output);
+  write_failed = written != fixture_bytes || ferror(output) != 0;
+  close_failed = fclose(output) != 0;
+  if (write_failed || close_failed) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: fixture write/close failed for '%s'\n",
+                  destination);
+    return 1;
+  }
+  (void)printf("nesturbator_session: emitted generated-nrom bytes=%zu\n",
+               fixture_bytes);
   return 0;
 }
 
@@ -1822,13 +1885,19 @@ cleanup:
 }
 
 int main(int argc, char **argv) {
+  const uint8_t *pressed_expected_rgb = k_pressed_rgb;
+  if (argc == 3 && strcmp(argv[1], "--emit-fixture") == 0) {
+    return emit_fixture(argv[2]);
+  }
   if (argc == 2 && strcmp(argv[1], "--load-failures") == 0) {
     return exercise_load_failure_cases();
   }
   if (argc == 2 && strcmp(argv[1], "--frame-failures") == 0) {
     return exercise_frame_failures();
   }
-  if (argc != 1) {
+  if (argc == 2 && strcmp(argv[1], "--wrong-expected-video") == 0) {
+    pressed_expected_rgb = k_wrong_expected_rgb;
+  } else if (argc != 1) {
     (void)fprintf(stderr, "nesturbator_session: unknown mode\n");
     return 2;
   }
@@ -2036,7 +2105,7 @@ int main(int argc, char **argv) {
             "valid refusal result preserves active load metadata");
   }
 
-  REQUIRE(run_color_case(instance, 1U, k_pressed_rgb, &completed_frames,
+  REQUIRE(run_color_case(instance, 1U, pressed_expected_rgb, &completed_frames,
                         &last_ticks, &last_audio_count),
           "controller A selects literal pressed color");
   memcpy(k_retained_video, k_video, sizeof(k_retained_video));

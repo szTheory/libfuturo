@@ -168,7 +168,17 @@ if (( ${#REQUIRED_TESTS[@]} == 0 || ${#REQUIRED_TARGETS[@]} == 0 )); then
   exit 3
 fi
 
-EXPECTED_REQUIRED_TESTS=(synthetic_tracer synthetic_session synthetic_boundaries oracle_negative_control nesturbator_probe nesturbator_session)
+EXPECTED_REQUIRED_TESTS=(
+  synthetic_tracer
+  synthetic_session
+  synthetic_boundaries
+  oracle_negative_control
+  nesturbator_probe
+  nesturbator_session
+  nesturbator_load_failures
+  nesturbator_frame_failures
+  nesturbator_oracle_negative_control
+)
 for test_name in "${EXPECTED_REQUIRED_TESTS[@]}"; do
   if ! printf '%s\n' "${REQUIRED_TESTS[@]}" | grep -Fqx "$test_name"; then
     printf 'error: canonical required test is not registered: %s\n' "$test_name" >&2
@@ -206,6 +216,10 @@ if [[ ! -s "$CTEST_JUNIT" ]]; then
   printf '%s\n' 'error: CTest did not produce its named-test report' >&2
   exit 4
 fi
+if [[ ! -s "$CTEST_LOG" ]]; then
+  printf '%s\n' 'error: CTest did not produce its required-result log' >&2
+  exit 4
+fi
 if grep -Eiq 'AddressSanitizer|UndefinedBehaviorSanitizer|runtime error:' \
     "$CTEST_LOG" "$CTEST_JUNIT"; then
   printf '%s\n' 'error: sanitizer diagnostics were reported' >&2
@@ -227,5 +241,29 @@ if ! grep -Fq \
     'nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass' \
     "$CTEST_LOG"; then
   printf '%s\n' 'error: pinned nesturbator real-session marker is missing' >&2
+  exit 4
+fi
+if ! grep -Fq \
+    'nesturbator_session: load-failures refused-loads=13 allocations=1 result=pass' \
+    "$CTEST_LOG"; then
+  printf '%s\n' 'error: pinned nesturbator load-failure marker is missing' >&2
+  exit 4
+fi
+if ! grep -Fq \
+    'nesturbator_session: frame-failures capacities=checked jam=latched,reload-recovers result=pass' \
+    "$CTEST_LOG"; then
+  printf '%s\n' 'error: pinned nesturbator frame-failure marker is missing' >&2
+  exit 4
+fi
+if ! grep -Fq \
+    'nesturbator_session: jam-terminal latch-and-reload result=pass' \
+    "$CTEST_LOG"; then
+  printf '%s\n' 'error: pinned nesturbator JAM recovery marker is missing' >&2
+  exit 4
+fi
+if ! grep -Fq \
+    'nesturbator_oracle_negative_control: detected expected RGB mismatch (normal exit 0, wrong exit 1)' \
+    "$CTEST_LOG"; then
+  printf '%s\n' 'error: calibrated nesturbator oracle marker is missing' >&2
   exit 4
 fi
