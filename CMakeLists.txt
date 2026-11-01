@@ -105,7 +105,9 @@ add_test(
 )
 file(APPEND "${_required_tests}" "nesturbator_save_restart\n")
 file(APPEND "${_required_targets}" "nesturbator_session\n")
-set_tests_properties(nesturbator_save_restart PROPERTIES TIMEOUT 60)
+# The fixture, digest, and four consumer-process budgets total 100 seconds;
+# leave 50 seconds for CMake and CTest overhead and cleanup diagnostics.
+set_tests_properties(nesturbator_save_restart PROPERTIES TIMEOUT 150)
 add_required_consumer_test(nesturbator_load_failures nesturbator_session --load-failures)
 set_tests_properties(nesturbator_load_failures PROPERTIES TIMEOUT 60)
 add_required_consumer_test(nesturbator_frame_failures nesturbator_session
