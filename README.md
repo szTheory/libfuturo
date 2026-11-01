@@ -35,9 +35,10 @@ consumer loads that NROM, samples input, advances complete frames, and checks
 literal RGB24 and silent PCM output through the public C boundary. Its failure
 modes test refused loads, bounded output, and the terminal JAM state.
 
-These source-tree checks do not prove durable saves or fresh-process restart;
-those remain Phase 3 work. Installed and relocated consumption remains Phase 4
-work. No other target or hardware accuracy is qualified.
+The local route also verifies game-save restoration across fresh processes,
+recovery from a controlled pre-rename write failure, and the same journey from
+a relocated SDK/core installation. This does not establish OS-crash or
+power-loss durability. No other target or hardware accuracy is qualified.
 
 The GitHub Actions workflow remains manual-only and gated by a repository
 variable. The previously approved hosted run covered the Phase 1 source

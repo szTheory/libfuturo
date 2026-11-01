@@ -11,7 +11,7 @@
     {
       "number": "2",
       "name": "Real-Core Session and Defined Failures",
-      "status": "complete"
+      "status": "gaps_found"
     },
     {
       "number": "3",
@@ -25,9 +25,9 @@
     }
   ],
   "next": {
-    "command": "$gsd-execute-phase 02",
-    "label": "Refresh Phase 02 verification",
-    "reason": "Phase 01 refresh passed; Phase 02\u201304 fingerprints remain stale and milestone remains open for CORE-03"
+    "command": "$gsd-plan-phase 02 --gaps",
+    "label": "Plan CORE-03 coverage closure",
+    "reason": "Phase 02 verification refreshed with a parser-input coverage gap; finish shared source/docs changes before later fingerprint refreshes"
   },
-  "updated_at": "2026-11-01T17:53:34Z"
+  "updated_at": "2026-11-01T18:08:45Z"
 }

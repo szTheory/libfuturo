@@ -1,15 +1,15 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 01
-status: completed
-stopped_at: Phase 01 verification refreshed; waiting for authorization to refresh Phase 02
-last_updated: "2026-11-01T17:53:34Z"
+current_phase: 02
+status: gaps_found
+stopped_at: Phase 02 refreshed; CORE-03 coverage gap awaits gap-closure planning
+last_updated: "2026-11-01T18:08:45Z"
 last_activity: 2026-11-01
-last_activity_desc: Phase 01 refresh passed; milestone open for remaining stale verifications and CORE-03
+last_activity_desc: Phase 02 checks and review fixes pass; fresh verifier reports CORE-03 gap
 state_head: 18e41d842398aa43f1a48d4f83116d55e35c4efa
 progress:
   total_phases: 4
-  completed_phases: 4
+  completed_phases: 3
   total_plans: 15
   completed_plans: 15
   percent: 100
@@ -22,16 +22,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-01)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 01 refresh complete; Phase 02 verifier refresh awaits maintainer invocation
+**Current focus:** Phase 02 verification refreshed; plan bounded CORE-03 gap closure before further snapshot refreshes
 
 ## Current Position
 
-Phase: 01 — Executable Synthetic Session (verification refreshed)
-Plan: 5 of 5 complete; no plans re-executed
-Status: Phase 01 verified; milestone remains open
-Last activity: 2026-11-01 — local checks, review fixes, validation reconciliation, and verifier refresh passed
+Phase: 02 — Real-Core Session and Defined Failures (current verification: gaps_found)
+Plan: 3 of 3 complete; no plans re-executed; all 15 milestone plan summaries retained
+Status: Named behaviors pass; broader CORE-03 parser-input coverage remains pending
+Last activity: 2026-11-01 — final canonical local check passed; two documentation review warnings fixed; verifier refreshed with a current fingerprint
 
-Progress: [██████████] 100%
+Progress: all planned tasks complete; Phase 02 acceptance and milestone close remain pending
 
 ## Performance Metrics
 
@@ -81,7 +81,7 @@ Progress: [██████████] 100%
 Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); working defaults are in [WORKFLOW.md](WORKFLOW.md).
 
 - The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap; 24 requirements are verified and CORE-03's broad parser-input space remains pending.
-- The initial outcome is a native headless public consumer with a real nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. Phases 1–4 plans are complete; the [milestone audit](v1-MILESTONE-AUDIT.md) found CORE-03 partial and stale verifier reports; Phase 01 has since been refreshed. The milestone remains open.
+- The initial outcome is a native headless public consumer with a real nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. Phases 1–4 plans are complete; the [milestone audit](v1-MILESTONE-AUDIT.md) found CORE-03 partial and stale verifier reports; Phase 02 has since been refreshed with a CORE-03 gap; Phase 01 was refreshed but is stale again after the current shared-doc fixes. The milestone remains open.
 - Trusted in-process source/static cores are accepted; plugins, isolation, browser/player GUI work and muhtari comparison are deferred. Snapshot restore remains unsupported unless rejection safety is established.
 - Specification and automated checks co-evolve from Phase 1. Phase 4 completed installed-consumer/conformance/automation acceptance; this did not defer early testing.
 - [Phase 01]: Keep the C API experimental, opaque-owned, synchronous, and serialized per instance.
@@ -121,8 +121,8 @@ None yet.
 
 ### Blockers/Concerns
 
-- **Phase 2 — CORE-03 parser coverage:** The named malformed/truncated/unsupported, size, and allocator cases pass with same-history checks. The broader unclassified parser-input space remains unverified, so CORE-03 stays pending. No later phase currently claims this gap; assign bounded follow-up verification or explicitly revise the requirement before milestone close. See [verification](phases/02-real-core-session-and-defined-failures/02-VERIFICATION.md).
-- **Remaining phase verification snapshots:** Phase 01 now passes with a current fingerprint, preserved local evidence, resolved code-review findings, and validated metadata. Phases 02–04 still report stale; resume `$gsd-execute-phase 02` at the real phase boundary. `verify-work` alone cannot refresh them. The historical [audit](v1-MILESTONE-AUDIT.md) remains unchanged.
+- **Phase 2 — CORE-03 parser coverage:** The refreshed verifier reports gaps_found. The named malformed/truncated/unsupported, size, and allocator cases pass with same-history checks. The broader unclassified parser-input space remains unverified, so CORE-03 stays pending. No later phase currently claims this gap; assign bounded follow-up verification or explicitly revise the requirement before milestone close. See [verification](phases/02-real-core-session-and-defined-failures/02-VERIFICATION.md).
+- **Remaining phase verification snapshots:** Phase 01 now passes with a current fingerprint, preserved local evidence, resolved code-review findings, and validated metadata. Phase 02 now has a current `gaps_found` report for CORE-03. Phases 03–04 remain stale, and the two shared documentation fixes made Phase 01 stale again (README.md and docs/nesturbator-seams.md only). Plan the Phase 02 gap first, finish source/docs changes, then refresh the affected snapshots; `verify-work` alone cannot refresh fingerprints. The historical [audit](v1-MILESTONE-AUDIT.md) remains unchanged.
 - **Milestone version metadata:** The initial milestone is named but has no release version in ROADMAP/state. The audit uses v1 only for the accepted requirement set; choose/reconcile a release version before a later archive/tag action.
 - **Profile limits:** Phases 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing nesturbator/muhtari stops remain intact; public consumer builds must not invoke them indirectly.
@@ -138,7 +138,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-11-01T17:53:34Z
-Stopped at: Phase 01 refresh complete; waiting for maintainer to authorize Phase 02 refresh
-Resume file: .planning/phases/01-executable-synthetic-session/01-VERIFICATION.md
-Next useful action: Maintainer runs `$gsd-execute-phase 02` to refresh its stale verification through the required gates. No user-run product tests are assigned. CORE-03 remains partial and requires bounded follow-up or an explicit requirement revision before milestone close. Phases 03–04 will also need verifier refresh. Phase 01's legacy validation status is reconciled without claiming Wave 0 ran. Historical hosted acceptance stays bound to its approved original commit; current hosted execution remains unqualified and the allowance remains spent. Phase 01 decisions/evidence are saved in .planning and preserved in local git history; no new phase, publication, hosted run, release or archive was started.
+Last session: 2026-11-01T18:08:45Z
+Stopped at: Phase 02 verification refresh complete; acceptance remains pending for CORE-03
+Resume file: .planning/phases/02-real-core-session-and-defined-failures/02-VERIFICATION.md
+Next useful action: Maintainer runs `$gsd-plan-phase 02 --gaps` to define bounded parser-input coverage and closure criteria. No user-run product tests are assigned. Do not re-execute the three completed plans. The final `./scripts/check.sh` passed fourteen CTests and the separate relocated consumer (all fifteen required outcomes); evidence is preserved under the Phase 02 evidence directory. Standard review found two stale-documentation warnings, both fixed and recorded; no confirmed implementation defect was found. Current CORE-03 remains partial, not accepted risk or human UAT. Phase 01 is stale again only because the reviewed README/seam corrections changed covered files; Phases 03–04 also require later supported refresh. Complete pending shared source/docs work before repeating those snapshots to avoid duplicate refreshes. No phase.complete call, next-phase execution, hosted run, release, publication or archive was performed. Historical hosted acceptance remains bound to its original identity and spent allowance. Decisions, evidence and current position are saved in .planning for the local commit; no user action is needed to preserve this handoff.

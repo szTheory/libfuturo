@@ -2,8 +2,8 @@
 phase: "02"
 slug: "real-core-session-and-defined-failures"
 status: validated
-nyquist_compliant: true
-wave_0_complete: true
+nyquist_compliant: false
+wave_0_complete: false
 created: "2026-10-31"
 ---
 
@@ -51,7 +51,7 @@ All required cases use project-authored generated content. No ROM payload is tra
 | 02-03-01 | 3 | CONF-02, CORE-08 | Synthetic invalid/unsupported/limit/resource/pressure cases, missing/empty load spans, canaries and unchanged continuation | Extended `synthetic_boundaries` | `./scripts/check.sh` | Pass — final 9/9 local CTests, including post-review load-span assertions |
 | 02-03-02 | 3 | REAL-01, CONF-02 | Normal real literal oracle succeeds; one wrong expected byte fails the identical comparison with exit 1 and exact diagnostic; every scoped test is required | `nesturbator_oracle_negative_control`, canonical manifests/markers and existing workflow contract | `./scripts/check.sh` | Pass — final 9/9 local CTests and manual fixture identity check |
 
-Wave 1 created the real consumer, fixture and backend; Wave 2 added transactional-load and frame-failure cases; Wave 3 completed synthetic pressure, real-oracle calibration and canonical aggregation. The scoped implementation is present and passes, so `wave_0_complete` is true.
+Wave 1 created the real consumer, fixture and backend; Wave 2 added transactional-load and frame-failure cases; Wave 3 completed synthetic pressure, real-oracle calibration and canonical aggregation. The scoped implementation is present and passes. No separate Wave 0 execution is recorded, so `wave_0_complete` remains false; later passing tests do not prove a historical preparation wave ran.
 
 All task gates include an observable `<fails_when>`. Missing tests, failures, timeouts, unexpected skips or absent real-session/failure/calibration markers prevent acceptance. Each CTest has an explicit timeout; the calibration wrapper bounds both children to 10 seconds and distinguishes expected mismatch from crashes or unrelated failures. The latest CTest run completed in 2.61 seconds; earlier warm runs completed in 3.35 seconds.
 
@@ -90,7 +90,7 @@ None expected. The approved product behaviors are agent-verifiable through the p
 - [x] Wave 1 tracer creates missing consumer/fixture support before dependent expansion checks.
 - [x] The exact source/artifact identity is used by the real adapter test.
 - [x] Required checks reject a deliberately wrong consequential result.
-- [x] `nyquist_compliant: true` is set only after implementation checks pass.
+- [ ] Full requirement coverage: CORE-03 remains partial; `nyquist_compliant` is false until bounded follow-up closes the parser-input gap.
 
 ## Validation Audit 2026-11-01
 
@@ -99,3 +99,17 @@ None expected. The approved product behaviors are agent-verifiable through the p
 | Gaps found | 0 |
 | Resolved | 0 |
 | Escalated | 0 |
+
+## Current-Source Refresh — 2026-11-01
+
+The current `./scripts/check.sh` exited 0: fourteen CTests and the separate relocated installed-consumer journey passed. Evidence: [check log](evidence/refresh-check.log), [JUnit](evidence/refresh-ctest.junit.xml), [required outcomes](evidence/refresh-required-results.tsv), and [identity](evidence/refresh-identity.txt). The local profile is macOS 26.6.2 arm64, Apple Clang 21.0.0, CMake/CTest 4.4.3 and SDK 26.5. The identity truthfully records a dirty tree because this refresh log was created before the check; no production source was edited by this refresh.
+
+All six planned automated task gates retain passing executable coverage. CORE-03's already-recorded broader parser-input gap remains unresolved engineering work, not manual UAT or accepted risk. This refresh adds no test-expansion scope and assigns no user-run product tests. `nyquist_compliant: false` records partial requirement coverage; `status: validated` records that the audit ran. Historical nine-test observations above remain historical. Current hosted execution is unsupported/unrun and no allowance was renewed.
+
+## Validation Audit 2026-11-01
+
+| Metric | Count |
+|---|---|
+| Gaps found | 1 |
+| Resolved | 0 |
+| Escalated | 1 |

@@ -110,8 +110,9 @@ across process restarts.
 
 `./scripts/check.sh` requires the CTest plus exact fixture-digest,
 writer/failure/restorer, and old-commit recovery result markers. On the
-measured local macOS arm64 environment, all ten required CTests passed,
-including this separate-process route. This evidence covers an ordinary local
+measured local macOS arm64 environment, the current route passes fourteen
+required CTests and a separate relocated installed-consumer save/restart
+journey. This evidence covers an ordinary local
 process exit/relaunch and a controlled pre-rename write failure only. It makes
 no hosted CI, upstream workflow, hardware, OS-crash, power-loss, post-rename,
 corruption, multi-writer, or cross-core recovery claim.
@@ -145,9 +146,12 @@ and padded stride, both `SIZE_MAX` extent-overflow paths, audio capacities
 generated JAM case verifies withheld partial outputs/ticks, repeated halted
 calls, preservation across refused load, and recovery after successful load.
 
-The measured environment is local macOS 26.6.2 arm64, Apple Clang 21.0.1.101,
-CMake/CTest 4.4.3, and macOS SDK 26.5. These results do not qualify another
-target, installed consumer, hardware accuracy, or hosted CI.
+The measured environment is local macOS 26.6.2 arm64, Apple Clang 21.0.0
+(clang-2100.1.1.101), CMake/CTest 4.4.3, and macOS SDK 26.5. The current canonical
+route also checks the relocated installed consumer described in
+[development.md](development.md), including fresh-process save restoration and
+controlled pre-rename recovery. These results do not qualify another target,
+hardware accuracy, hosted CI, or OS-crash/power-loss durability.
 
 ## Historical bounded lifecycle probe
 

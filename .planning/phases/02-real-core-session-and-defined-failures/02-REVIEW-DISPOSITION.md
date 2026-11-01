@@ -3,20 +3,30 @@ phase: 02
 review: 02-REVIEW.md
 titles: json
 findings:
+  - id: WR-01
+    severity: warning
+    disposition: fixed
+    title: "README still describes completed checks as future work"
+  - id: WR-02
+    severity: warning
+    disposition: fixed
+    title: "Seam evidence still reports the pre-Phase-04 test scope"
   - id: CR-01
     severity: critical
     disposition: fixed
     title: "Synthetic load accepts malformed content fields as unsupported"
 open: 0
-total: 1
-recorded: "2026-11-01T03:32:08Z"
+total: 3
+recorded: 2026-11-01T18:02:39.601Z
 ---
 
 # Phase 02: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| CR-01 | critical | fixed | `src/synthetic.c`, `tests/synthetic_boundaries.c`, `tests/nesturbator_session.c`; `./scripts/check.sh` passed 9/9 |
+| WR-01 | warning | fixed | 02-REVIEW-FIX.md |
+| WR-02 | warning | fixed | 02-REVIEW-FIX.md |
+| CR-01 | critical | fixed | `src/synthetic.c`, `tests/synthetic_boundaries.c`, `tests/nesturbator_session.c`; `./scripts/check.sh` passed 9/9 (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.

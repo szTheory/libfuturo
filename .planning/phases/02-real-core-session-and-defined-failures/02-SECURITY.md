@@ -60,3 +60,17 @@ The Plan 02-03 fixture-emitter flag is addressed: `--emit-fixture` writes genera
 - [x] `status: verified` set in frontmatter
 
 **Approval:** verified 2026-11-01
+
+## Current-Source Refresh — 2026-11-01
+
+The plan-authored register was checked at the configured level 1 depth against current adapter extent checks, allocator ownership/cleanup, staged A/V publication, delayed load metadata commit, exact-public-pin source admission, and the positive/wrong-byte oracle wrapper. The current canonical check passed the corresponding failure, canary, allocator, oracle and aggregation controls; see [preserved evidence](evidence/refresh-check.log). No new accepted risk or trust boundary is introduced. The existing trusted in-process crash risk remains accepted under the project policy; these controls do not isolate a core crash.
+
+All ten unique plan threats retain their recorded dispositions and `threats_open: 0`. This scoped mitigation review does not close CORE-03's broader parser-input acceptance gap or claim general parser safety. No hosted, hardware or sibling-repository operation was performed.
+
+## Security Audit 2026-11-01
+
+| Metric | Count |
+|---|---|
+| Threats found | 10 |
+| Closed | 10 |
+| Open | 0 |

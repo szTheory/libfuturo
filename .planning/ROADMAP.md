@@ -17,7 +17,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 ## Phases
 
 - [x] **Phase 1: Executable Synthetic Session** - A C host runs a prescribed session through the public SDK with explicit input, guest progress, outputs and lifecycle. (completed 2026-10-31)
-- [x] **Phase 2: Real-Core Session and Defined Failures** - The same host runs a publicly pinned nesturbator adapter and observes truthful load, execution and failure behavior. (completed 2026-11-01)
+- [ ] **Phase 2: Real-Core Session and Defined Failures** - The same host runs a publicly pinned nesturbator adapter and observes truthful load, execution and failure behavior. (plans complete; 2026-11-01 refresh found CORE-03 acceptance gap)
 - [x] **Phase 3: Game Progress Across Process Restart** - The real fixture writes persistent progress that a fresh process restores, with failed host writes preserving the previous commit. (completed 2026-11-01)
 - [x] **Phase 4: Reproducible Installed Consumer** - An integrator reproduces the complete proof from relocated public artifacts and receives calibrated, truthful verification results. (completed 2026-11-01)
 
@@ -81,7 +81,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 4. The host distinguishes invalid, unsupported, over-limit and resource-exhaustion results, observes their specified state effects, and cannot count partial guest progress or an incomplete frame as full success.
 5. Deterministic synthetic scenarios exercise short/boundary buffers, bounded-output pressure and controlled resource failures through the public boundary; the canonical route includes the real adapter and detects a deliberately wrong consequential result for the behavior it asserts.
 
-**Plans:** 3/3 complete; three sequential waves
+**Plans:** 3/3 complete; three sequential waves. Current verification: gaps_found for CORE-03; no plan re-execution required.
 
 **Wave 1**
 - [x] 02-01-PLAN.md
@@ -159,13 +159,13 @@ Execution order, after the relevant phase planning: Phase 1 → Phase 2 → Phas
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Executable Synthetic Session | 5/5 | Complete    | 2026-10-31 |
-| 2. Real-Core Session and Defined Failures | 3/3 | Complete    | 2026-11-01 |
+| 2. Real-Core Session and Defined Failures | 3/3 | Gap found: CORE-03 | Pending |
 | 3. Game Progress Across Process Restart | 3/3 | Complete    | 2026-11-01 |
 | 4. Reproducible Installed Consumer | 4/4 | Complete    | 2026-11-01 |
 
 ## Coverage and Evidence Limits
 
-All 25 approved v1 requirements map exactly once to a primary phase: 9 in Phase 1, 4 in Phase 2, 5 in Phase 3 and 7 in Phase 4. Phase 4 passed verification; its canonical route also passes the earlier phases' regression checks. The [milestone audit](v1-MILESTONE-AUDIT.md) supports 24/25 requirements and traces 18/18 integration connections and 7/7 retained-evidence flows. Phase 01’s verification refresh now passes with a current fingerprint and retained local evidence; its legacy validation status is reconciled as `validated` without inventing Wave 0. Phases 02–04 remain stale after shared source/docs or covered evidence changed. Resume `$gsd-execute-phase 02` before the later phase gates; the historical audit does not restamp fingerprints. The Phase 01 refresh also fixed escaped-trigger scanning and clarified disjoint output spans, with a clean focused review and passing canonical route. CORE-03's broad parser-input coverage is the sole pending v1 requirement. No later phase currently claims CORE-03's unclassified parser-input gap, so assign bounded follow-up verification or explicitly revise the requirement before milestone close. See [REQUIREMENTS.md](REQUIREMENTS.md#traceability). No v2 requirement is assigned.
+All 25 approved v1 requirements map exactly once to a primary phase: 9 in Phase 1, 4 in Phase 2, 5 in Phase 3 and 7 in Phase 4. Phase 4 passed verification; its canonical route also passes the earlier phases' regression checks. The [milestone audit](v1-MILESTONE-AUDIT.md) supports 24/25 requirements and traces 18/18 integration connections and 7/7 retained-evidence flows. Phase 01’s verification refresh now passes with a current fingerprint and retained local evidence; its legacy validation status is reconciled as `validated` without inventing Wave 0. Phase 02 now has a current `gaps_found` report: the named cases pass but broad CORE-03 parser-input coverage is pending. Its refreshed local canonical route and review fixes pass. The shared README/seam corrections made Phase 01 stale again; Phases 03–04 remain stale. Run `$gsd-plan-phase 02 --gaps` to define bounded coverage, complete shared source/docs work, then refresh affected snapshots; the historical audit does not restamp fingerprints. The Phase 01 refresh also fixed escaped-trigger scanning and clarified disjoint output spans, with a clean focused review and passing canonical route. CORE-03's broad parser-input coverage is the sole pending v1 requirement. No later phase currently claims CORE-03's unclassified parser-input gap, so assign bounded follow-up verification or explicitly revise the requirement before milestone close. See [REQUIREMENTS.md](REQUIREMENTS.md#traceability). No v2 requirement is assigned.
 
 The [research summary](research/SUMMARY.md), [nesturbator source review](../docs/research/upstream-2026-10-31/09-nesturbator-integration.md) and [owned-core sequence](../docs/research/upstream-2026-10-31/11-owned-core-sequence.md) informed the approved order. They are source observations and recommendations, not runtime proof. The exact public pin `2338608ab184f040620a30d17756f5e06a42d4e3` passed a generated NROM session, literal A/V checks, named load/frame failures, generated-fixture save/restart, and controlled pre-rename recovery through the public consumer on local macOS 26.6.2 arm64. The retained clean-source canonical route passed 14/14 CTests and all 15 required result rows with Apple Clang 21.0.0 (clang-2100.1.1.101), CMake/CTest 4.4.3, and macOS SDK 26.5. The audit inspected that run without rerunning product tests. The relocated consumer and save/restart route are verified for this profile. CORE-03's broad unclassified parser-input space, hosted CI after Phase 1, hardware, and other-target rows remain unverified.
 

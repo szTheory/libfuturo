@@ -23,7 +23,7 @@ One accepted v1 requirement remains open in [REQUIREMENTS.md](REQUIREMENTS.md), 
 
 - [ ] **CORE-03:** Complete broad parser-input coverage; named malformed, unsupported, size and allocation cases pass, but the unclassified parser-input space remains unverified.
 
-Synthetic-only success cannot complete the milestone. Phase 4 established the relocated installed-consumer and save/restart route on local macOS arm64, including controlled pre-rename recovery. The [milestone audit](v1-MILESTONE-AUDIT.md) supports 24/25 requirements and found no broken integration flow, but CORE-03 remains partial. Phase 01’s supported verifier refresh and legacy validation reconciliation now pass; Phase 02–04 verifier records remain stale before milestone close. This does not establish hosted, hardware, or other-target support.
+Synthetic-only success cannot complete the milestone. Phase 4 established the relocated installed-consumer and save/restart route on local macOS arm64, including controlled pre-rename recovery. The [milestone audit](v1-MILESTONE-AUDIT.md) supports 24/25 requirements and found no broken integration flow, but CORE-03 remains partial. Phase 01’s supported verifier refresh and legacy validation reconciliation now pass; Phase 02 now has a current `gaps_found` report for CORE-03. The shared README/seam fixes made Phase 01 stale again; Phase 03/04 records remain stale before milestone close. This does not establish hosted, hardware, or other-target support.
 
 ### Out of Scope
 
@@ -102,7 +102,7 @@ Choices below are accepted direction; outcomes are limited to the evidence state
 | Native restore is optional but rejection-safe if offered | Legacy or core limitations cannot weaken the native recovery postcondition | — Pending feasibility and targeted proof |
 | Small flat dependencies with deliberate copying/ownership | Limit maintenance/security cost without hand-owning complex subsystems unnecessarily | — Pending concrete dependencies |
 | Rolling product direction separate from active milestone commitments | Preserve ambitious horizons without turning candidates into current requirements | — Initial roadmap approved; ongoing upkeep required |
-| Vertical slices for initial phases | Expose working integration capabilities early and carry their specification, implementation and verification together | Phases 1–4 plans complete; audit found CORE-03 partial and stale verifier records; Phase 01 refresh and validation reconciliation now pass, with Phases 02–04 still stale |
+| Vertical slices for initial phases | Expose working integration capabilities early and carry their specification, implementation and verification together | Phases 1–4 plans complete; audit found CORE-03 partial and stale verifier records; Phase 01 refresh and validation reconciliation now pass, Phase 02 refreshed with CORE-03 gap; Phase 01 stale again after shared-doc fixes and Phases 03–04 still stale |
 
 ## Evolution
 
@@ -123,4 +123,4 @@ At milestone selection and audit/close:
 4. Refresh the rolling product roadmap within the actual lifecycle step, preserving the distinction between accepted immediate scope and proposed future direction.
 
 ---
-*Last updated: 2026-11-01 after Phase 01 verification refresh; current local checks and review pass, with CORE-03 partial and Phase 02–04 stale verifier records blocking milestone close.*
+*Last updated: 2026-11-01 after Phase 02 verification refresh; current local checks and documentation review fixes pass, with CORE-03 partial and affected Phase 01/03/04 verifier records requiring later refresh.*
