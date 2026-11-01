@@ -18,8 +18,8 @@ if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
   exit 2
 fi
 umask 077
-NONCE="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 SCRATCH=$(mktemp -d /private/tmp/libfuturo-relocate.XXXXXX)
+NONCE=$(basename "$SCRATCH")
 CONTROL_STAGE="$BUILD_DIR/.relocation-control-$NONCE"
 STAGE_ROOT="$BUILD_DIR/relocation-stage-$NONCE"
 STAGE_PREFIX="$STAGE_ROOT/prefix"
@@ -87,6 +87,7 @@ protect_original_paths() {
   chmod 000 "$ROOT_DIR"
 }
 printf 'format=libfuturo-relocation-smoke-v1\n' > "$REPORT_TMP"
+printf 'run_id=%s\n' "$NONCE" >> "$REPORT_TMP"
 printf 'isolation=candidate-directory-permissions\n' >> "$REPORT_TMP"
 
 # Calibrate normal cleanup against the real checkout, build, and staging paths.
@@ -110,13 +111,12 @@ printf 'normal-control=blocked-and-restored\n' >> "$REPORT_TMP"
 
 # A separate helper proves cleanup after deliberate SIGTERM.
 INTERRUPT_HELPER="$SCRATCH/interruption-control.sh"
-INTERRUPT_FIFO="$SCRATCH/interruption.fifo"
 INTERRUPT_READY="$SCRATCH/interruption.ready"
 INTERRUPT_RESULT="$SCRATCH/interruption.result"
 cat > "$INTERRUPT_HELPER" <<'SH'
 #!/bin/sh
 set -eu
-source_dir=$1; build_dir=$2; stage_dir=$3; fifo=$4; ready_file=$5; result_file=$6
+source_dir=$1; build_dir=$2; stage_dir=$3; ready_file=$4; result_file=$5
 source_mode=$(stat -f %Lp "$source_dir")
 build_mode=$(stat -f %Lp "$build_dir")
 stage_mode=$(stat -f %Lp "$stage_dir")
@@ -149,12 +149,11 @@ for path in "$source_dir/CMakeLists.txt" "$build_dir/CMakeCache.txt" "$stage_dir
   fi
 done
 : > "$ready_file"
-read value < "$fifo" 2>/dev/null || true
+while :; do :; done
 SH
 chmod 700 "$INTERRUPT_HELPER"
-/usr/bin/mkfifo "$INTERRUPT_FIFO"
 /bin/sh "$INTERRUPT_HELPER" "$ROOT_DIR" "$BUILD_DIR" "$CONTROL_STAGE" \
-  "$INTERRUPT_FIFO" "$INTERRUPT_READY" "$INTERRUPT_RESULT" &
+  "$INTERRUPT_READY" "$INTERRUPT_RESULT" &
 HELPER_PID=$!
 attempt=0
 while [ ! -f "$INTERRUPT_READY" ] && [ "$attempt" -lt 100 ]; do
@@ -182,6 +181,10 @@ for path in "$ROOT_DIR/CMakeLists.txt" "$BUILD_DIR/CMakeCache.txt" "$CONTROL_STA
 done
 printf 'interruption-control=blocked-and-restored\n' >> "$REPORT_TMP"
 /bin/rm -rf "$CONTROL_STAGE"
+if [ -e "$REPORT_PATH" ]; then
+  echo "relocation consumer: generated evidence path already exists: $REPORT_PATH" >&2
+  exit 1
+fi
 
 if ! command -v cmake >/dev/null 2>&1; then
   echo 'relocation consumer: cmake is unavailable' >&2
