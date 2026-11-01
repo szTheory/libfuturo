@@ -385,6 +385,26 @@ static int test_capability_and_synthetic_load_boundaries(void) {
                  result.effective_configuration_id == NULL,
              "missing load request differs from unsupported profile operation");
 
+  request.content_data = NULL;
+  memset(&result, 0xA5, sizeof(result));
+  result.struct_size = sizeof(result);
+  CHECK_GOTO(lf_load(subject, &request, &result) == LF_INVALID_ARGUMENT &&
+                 result.struct_size == sizeof(result) && result.loaded == 0U &&
+                 result.content_size_bytes == 0U &&
+                 result.effective_configuration_id == NULL,
+             "missing content pointer is rejected before unsupported operation");
+
+  request.content_data = content;
+  request.content_size_bytes = 0U;
+  memset(&result, 0xA5, sizeof(result));
+  result.struct_size = sizeof(result);
+  CHECK_GOTO(lf_load(subject, &request, &result) == LF_INVALID_ARGUMENT &&
+                 result.struct_size == sizeof(result) && result.loaded == 0U &&
+                 result.content_size_bytes == 0U &&
+                 result.effective_configuration_id == NULL,
+             "empty content span is rejected before unsupported operation");
+
+  request.content_size_bytes = sizeof(content);
   request.struct_size -= 1U;
   memset(&result, 0xA5, sizeof(result));
   result.struct_size = sizeof(result);

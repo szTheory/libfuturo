@@ -146,6 +146,8 @@ Both plan tasks had `tdd="true"` and were exercised with separate RED and GREEN 
 
 - Final `./scripts/check.sh` passed all nine required local CTests, including the existing workflow contract check, on macOS 26.6.2 arm64 with Apple Clang 21.0.1.101, CMake/CTest 4.4.3 and SDK 26.5.
 - Final CTest execution completed in 2.61 seconds; the full warm canonical route took 5.1 seconds. Another warm run took 6.7 seconds.
+- After code review found that synthetic load classified missing or empty content spans as unsupported, the implementation now returns `LF_INVALID_ARGUMENT` for both malformed spans. Public-boundary checks verify initialized results and unchanged continuation, and the real-session test now uses a valid non-empty span when asserting `LF_UNSUPPORTED`.
+- The canonical `./scripts/check.sh` was rerun after this review fix and passed all nine required CTests.
 - The pinned source identity was `2338608ab184f040620a30d17756f5e06a42d4e3`. Two explicit fixture emissions were each 24,592 bytes and had SHA256 `e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235`.
 - `git diff --check` and `bash -n scripts/check.sh` passed. The new test code also passed the configured sanitizer checks through the canonical route.
 - Evidence is local to the selected macOS arm64 profile. No hosted action, hardware execution, sibling-repository operation, installed-consumer qualification, save/restart proof, general compatibility or accuracy claim was made.

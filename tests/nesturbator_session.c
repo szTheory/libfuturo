@@ -1915,6 +1915,8 @@ int main(int argc, char **argv) {
   lf_load_request load_request = {0};
   lf_load_request synthetic_load_request = {
       .struct_size = sizeof(synthetic_load_request),
+      .content_data = k_fixture_program,
+      .content_size_bytes = sizeof(k_fixture_program),
   };
   lf_load_result load_result = {.struct_size = sizeof(load_result)};
   lf_run_request pre_load_request = {
