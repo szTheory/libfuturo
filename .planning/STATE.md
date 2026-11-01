@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 3
 current_phase_name: Game Progress Across Process Restart
 status: planning
-stopped_at: Phase 2 complete, ready to plan Phase 3
-last_updated: "2026-11-01T10:26:47Z"
+stopped_at: Phase 3 context gathered
+last_updated: "2026-11-01T10:36:03.787Z"
 last_activity: 2026-11-01
 last_activity_desc: Phase 2 complete, transitioned to Phase 3
-state_head: ea3907a4955ffb241b70ab545928b78a9d7179fe
+state_head: 61571d6e1f85b6d37a12043705cfc77ccb7142d9
 progress:
   total_phases: 4
   completed_phases: 2
@@ -116,7 +116,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-11-01T10:26:47Z
-Stopped at: Phase 2 complete, ready to plan Phase 3
-Resume file: None
+Last session: 2026-11-01T10:36:03.690Z
+Stopped at: Phase 3 context gathered
+Resume file: .planning/phases/03-game-progress-across-process-restart/03-CONTEXT.md
 Next useful action: Maintainer: run `$gsd-discuss-phase 3` to prepare the game-save-across-restart phase and assign an explicit follow-up for the open CORE-03 parser gap. Phase 3 has not started; Phase 2's automated local checks passed, and no new hosted CI or upstream operation is authorized.
