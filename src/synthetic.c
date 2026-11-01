@@ -179,7 +179,11 @@ static lf_status advance_synthetic(lf_instance *instance,
   instance->synthetic_positive_advance_started = 1;
   for (step_index = 0U; step_index < work_units; ++step_index) {
     const size_t audio_index = (size_t)step_index * 2U;
+#if defined(LF_CONFORMANCE_VARIANT_DOUBLE_GUEST_UNITS)
+    instance->cumulative_units += 2U;
+#else
     instance->cumulative_units += 1U;
+#endif
     instance->accumulator += instance->pending_buttons + 1U;
     request->audio_data[audio_index] = (int16_t)(instance->accumulator * 16U);
     request->audio_data[audio_index + 1U] =
@@ -375,6 +379,9 @@ lf_status lf_load(lf_instance *instance, const lf_load_request *request,
              sizeof(k_synthetic_import_test_content)) != 0 ||
       (request->configuration_id != NULL &&
        strcmp(request->configuration_id, k_synthetic_configuration_id) != 0)) {
+#if defined(LF_CONFORMANCE_VARIANT_CLEAR_ON_UNSUPPORTED_LOAD)
+    instance->synthetic_content_loaded = 0;
+#endif
     return LF_UNSUPPORTED;
   }
 

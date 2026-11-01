@@ -73,6 +73,22 @@ require_text("tests/nesturbator_session.c" "exercise_frame_failures"
   "real profile frame assertion")
 require_text("cmake/ExpectNesturbatorSaveRestart.cmake"
   "old-commit-old-ack-fresh-restorer" "durable host save assertion")
+require_text("tests/conformance.c" "LC-LOAD-01"
+  "load-preservation conformance assertion")
+require_text("tests/conformance.c" "LC-TIME-01"
+  "guest-time conformance assertion")
+require_text("cmake/ExpectConformanceFailure.cmake"
+  "unsupported-load-preservation expected=LF_OK observed=LF_INVALID_ARGUMENT"
+  "load-preservation negative control")
+require_text("cmake/ExpectConformanceFailure.cmake"
+  "guest-unit-accounting expected=requested:1,actual:1,cumulative:1"
+  "guest-time negative control")
+require_text("src/synthetic.c" "LF_CONFORMANCE_VARIANT_CLEAR_ON_UNSUPPORTED_LOAD"
+  "private unsupported-load variant")
+require_text("src/synthetic.c" "LF_CONFORMANCE_VARIANT_DOUBLE_GUEST_UNITS"
+  "private guest-time variant")
+require_text("CMakeLists.txt" "add_custom_target(conformance"
+  "grouped conformance target")
 
 message(STATUS
   "contract traceability: eight shared obligations map to the public API, both profiles, example, and executable assertions")
