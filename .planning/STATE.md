@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Reproducible Installed Consumer
 status: executing
-stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-11-01T15:12:42.304Z"
+stopped_at: Completed 04-02-PLAN.md
+last_updated: "2026-11-01T15:20:30.443Z"
 last_activity: 2026-11-01
 last_activity_desc: Phase 04 execution started
-state_head: 7d399786aca74ed76a21c4454a8b99e326495899
+state_head: 7dec6699855bb25ae87deb5bf96f9f37dd13525d
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 15
-  completed_plans: 12
+  completed_plans: 13
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-01)
 ## Current Position
 
 Phase: 04 (Reproducible Installed Consumer) — EXECUTING
-Plan: 2 of 4
+Plan: 3 of 4
 Status: Ready to execute
 Last activity: 2026-11-01 — Phase 04 execution started
 
@@ -70,6 +70,7 @@ Progress: [████████░░] 75%
 | Phase 03 P02 | 4min | 2 tasks | 4 files |
 | Phase 03 P03 | 18min | 2 tasks | 5 files |
 | Phase 04 P1 | 12 min | 2 tasks | 5 files |
+| Phase 04 P2 | 8 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -108,6 +109,7 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 03]: Two distinct fresh restorers recover the committed generated save, and the local macOS arm64 check passes; OS-crash, power-loss, post-rename, multi-writer, cross-core, and broader platform recovery remain unqualified.
 - [Phase 04]: Use the exact pinned Nesturbator CMake package as a separately declared dependency, then assert its imported config and archive, the libfuturo config and archive, and the public include directory all resolve under the moved prefix. — The package remains relocatable and preserves separate package identity/notices. Explicit path assertions and a real downstream link show that the consumer used installed artifacts rather than source or build files.
 - [Phase 04]: Use reversible directory permission blocking during the installed-consumer configure, build, and run stages; keep normal and SIGTERM cleanup controls as required path-isolation prerequisites. — The macOS sandbox-exec candidate was unavailable in this environment. Directory permission blocking was tested against the actual checkout, build, and stage paths; the child probes failed to traverse/read them, and both ordinary completion and deliberate SIGTERM restored the exact prior modes. This is local proof, not a security sandbox.
+- [Phase 04]: Keep generated fixture construction and literal save expectations in separate consumer-owned headers. — This keeps the expected save bytes independent from the code that generates the MMC1 test image.
 
 ### Pending Todos
 
@@ -131,7 +133,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-11-01T15:12:01.324Z
-Stopped at: Completed 04-01-PLAN.md
-Resume file: .planning/phases/04-reproducible-installed-consumer/04-02-PLAN.md
+Last session: 2026-11-01T15:20:30.332Z
+Stopped at: Completed 04-02-PLAN.md
+Resume file: .planning/phases/04-reproducible-installed-consumer/04-03-PLAN.md
 Next useful action: Run $gsd-plan-phase 4 to plan the installed-consumer proof and acceptance coverage.
