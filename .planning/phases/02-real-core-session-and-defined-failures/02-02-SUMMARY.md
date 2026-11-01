@@ -77,7 +77,7 @@ coverage:
     human_judgment: true
     rationale: "Automation checks runtime values but cannot sign off that the profile wording is the intended host-consumer contract."
 
-duration: 13min
+duration: 15min
 completed: 2026-10-31
 status: complete
 ---
@@ -88,9 +88,9 @@ Public Nesturbator consumer tests now cover refused replacement loads, checked f
 
 ## Performance
 
-- **Duration:** 13 minutes
+- **Duration:** 15 minutes
 - **Started:** 2026-11-01T02:47:42Z
-- **Completed:** 2026-11-01T03:01:07Z
+- **Completed:** 2026-11-01T03:02:47Z
 - **Tasks:** 2
 - **Files modified:** 4
 
