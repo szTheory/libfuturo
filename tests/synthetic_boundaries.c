@@ -41,7 +41,9 @@ typedef enum rejected_advance_case {
   REJECT_ZERO_VIDEO_CAPACITY,
   REJECT_SHORT_VIDEO_CAPACITY,
   REJECT_ZERO_AUDIO_CAPACITY,
-  REJECT_SHORT_AUDIO_CAPACITY
+  REJECT_SHORT_AUDIO_CAPACITY,
+  REJECT_SHORT_PADDED_VIDEO_CAPACITY,
+  REJECT_FOUR_WORK_ONE_STEP_AUDIO
 } rejected_advance_case;
 
 static void *tracked_allocate(void *context, size_t bytes) {
@@ -331,6 +333,148 @@ static int test_sequential_instance_independence(void) {
   return 1;
 }
 
+static int test_capability_and_synthetic_load_boundaries(void) {
+  lf_instance *subject = NULL;
+  lf_instance *reference = NULL;
+  lf_input input = {.struct_size = sizeof(input), .buttons = 3U};
+  const uint8_t content[1] = {0x5AU};
+  lf_load_request request = {
+      .struct_size = sizeof(request),
+      .content_data = content,
+      .content_size_bytes = sizeof(content),
+      .configuration_id = NULL,
+  };
+  lf_load_result result = {.struct_size = sizeof(result)};
+  uint32_t supported = UINT32_MAX;
+  int succeeded = 0;
+
+  CHECK_GOTO(lf_get_capability("synthetic-v1", LF_CAP_LOGICAL_INPUT,
+                               &supported) == LF_OK && supported == 1U,
+             "supported capability is reported independently");
+  CHECK_GOTO(lf_get_capability("synthetic-v1", LF_CAP_CONCURRENT_USE,
+                               &supported) == LF_UNSUPPORTED &&
+                 supported == 0U,
+             "concurrent calls are explicitly unsupported");
+  CHECK_GOTO(lf_get_capability("synthetic-v1", (lf_capability)999,
+                               &supported) == LF_INVALID_ARGUMENT &&
+                 supported == 0U,
+             "unknown capability differs from a known unavailable one");
+
+  CHECK_GOTO(lf_create("synthetic-v1", NULL, &subject) == LF_OK,
+             "synthetic load subject created");
+  CHECK_GOTO(lf_create("synthetic-v1", NULL, &reference) == LF_OK,
+             "synthetic load reference created");
+  CHECK_GOTO(advance_seed(subject) && advance_seed(reference) &&
+                 lf_set_input(subject, &input) == LF_OK &&
+                 lf_set_input(reference, &input) == LF_OK,
+             "synthetic load histories and pending input match");
+
+  memset(&result, 0xA5, sizeof(result));
+  result.struct_size = sizeof(result);
+  CHECK_GOTO(lf_load(subject, &request, &result) == LF_UNSUPPORTED &&
+                 result.struct_size == sizeof(result) && result.loaded == 0U &&
+                 result.content_size_bytes == 0U &&
+                 result.effective_configuration_id == NULL,
+             "valid synthetic load request reports unsupported without effects");
+
+  memset(&result, 0xA5, sizeof(result));
+  result.struct_size = sizeof(result);
+  CHECK_GOTO(lf_load(subject, NULL, &result) == LF_INVALID_ARGUMENT &&
+                 result.struct_size == sizeof(result) && result.loaded == 0U &&
+                 result.content_size_bytes == 0U &&
+                 result.effective_configuration_id == NULL,
+             "missing load request differs from unsupported profile operation");
+
+  request.struct_size -= 1U;
+  memset(&result, 0xA5, sizeof(result));
+  result.struct_size = sizeof(result);
+  CHECK_GOTO(lf_load(subject, &request, &result) == LF_INVALID_ARGUMENT &&
+                 result.struct_size == sizeof(result) && result.loaded == 0U &&
+                 result.content_size_bytes == 0U &&
+                 result.effective_configuration_id == NULL,
+             "malformed load record is rejected before unsupported operation");
+  CHECK_GOTO(content[0] == 0x5AU && compare_followup(subject, reference),
+             "unsupported and invalid load requests preserve pending input and history");
+  succeeded = 1;
+
+cleanup:
+  if (subject != NULL) {
+    (void)lf_destroy(&subject);
+  }
+  if (reference != NULL) {
+    (void)lf_destroy(&reference);
+  }
+  return succeeded;
+}
+
+static int run_create_failure_preserves_peer(size_t fail_on_call) {
+  allocation_tracker failed_tracker = {0};
+  allocation_tracker peer_tracker = {0};
+  lf_create_options failed_options = tracked_options(&failed_tracker);
+  lf_create_options peer_options = tracked_options(&peer_tracker);
+  lf_instance *peer = NULL;
+  lf_instance *reference = NULL;
+  lf_instance *failed_output = NULL;
+  int succeeded = 0;
+
+  failed_tracker.fail_on_call = fail_on_call;
+  if (lf_create("synthetic-v1", &peer_options, &peer) != LF_OK ||
+      lf_create("synthetic-v1", NULL, &reference) != LF_OK ||
+      !advance_seed(peer) || !advance_seed(reference)) {
+    (void)fprintf(stderr,
+                  "synthetic_boundaries: allocator peer setup failed at call %zu\n",
+                  fail_on_call);
+    goto cleanup;
+  }
+  {
+    lf_input pending = {.struct_size = sizeof(pending), .buttons = 3U};
+    if (lf_set_input(peer, &pending) != LF_OK ||
+        lf_set_input(reference, &pending) != LF_OK) {
+      (void)fprintf(stderr,
+                    "synthetic_boundaries: allocator peer input failed at call %zu\n",
+                    fail_on_call);
+      goto cleanup;
+    }
+  }
+
+  failed_output = peer;
+  if (lf_create("synthetic-v1", &failed_options, &failed_output) !=
+          LF_RESOURCE_EXHAUSTED ||
+      failed_output != NULL || failed_tracker.calls != fail_on_call ||
+      failed_tracker.live != 0U || failed_tracker.duplicate_frees != 0U ||
+      peer_tracker.live != 2U || !compare_followup(peer, reference)) {
+    (void)fprintf(stderr,
+                  "synthetic_boundaries: create allocation failure %zu affected its peer\n",
+                  fail_on_call);
+    goto cleanup;
+  }
+  succeeded = 1;
+
+cleanup:
+  if (peer != NULL) {
+    (void)lf_destroy(&peer);
+  }
+  if (reference != NULL) {
+    (void)lf_destroy(&reference);
+  }
+  if (peer_tracker.live != 0U || peer_tracker.allocations != peer_tracker.frees ||
+      failed_tracker.live != 0U) {
+    (void)fprintf(stderr,
+                  "synthetic_boundaries: create allocation failure %zu leaked allocations\n",
+                  fail_on_call);
+    succeeded = 0;
+  }
+  return succeeded;
+}
+
+static int test_create_failure_peer_independence(void) {
+  CHECK(run_create_failure_preserves_peer(1U),
+        "first create allocation failure preserves independent session");
+  CHECK(run_create_failure_preserves_peer(2U),
+        "second create allocation failure preserves independent session");
+  return 1;
+}
+
 static int run_advance_rejection_case(rejected_advance_case which,
                                       const char *label,
                                       lf_status expected_status) {
@@ -419,9 +563,24 @@ static int run_advance_rejection_case(rejected_advance_case which,
       status = lf_advance(subject, &request, &result);
       expected_status = LF_BUFFER_TOO_SMALL;
       break;
+    case REJECT_SHORT_PADDED_VIDEO_CAPACITY:
+      request.video_stride_bytes = 3U;
+      request.video_capacity_bytes = 4U;
+      status = lf_advance(subject, &request, &result);
+      expected_status = LF_BUFFER_TOO_SMALL;
+      break;
+    case REJECT_FOUR_WORK_ONE_STEP_AUDIO:
+      request.work_units = 4U;
+      request.video_capacity_bytes = 4U;
+      request.audio_capacity_samples = 2U;
+      status = lf_advance(subject, &request, &result);
+      expected_status = LF_BUFFER_TOO_SMALL;
+      break;
   }
 
-  if (status != expected_status || !result_is_rejected(&result, 1U)) {
+  if (status != expected_status || !result_is_rejected(&result, 1U) ||
+      result.requested_units !=
+          (which == REJECT_FOUR_WORK_ONE_STEP_AUDIO ? 4U : 1U)) {
     (void)fprintf(stderr,
                   "synthetic_boundaries: %s returned status=%d and progress=%u\n",
                   label, (int)status, result.actual_units);
@@ -890,6 +1049,14 @@ static int test_advance_rejections(void) {
                                    "short audio capacity",
                                    LF_BUFFER_TOO_SMALL),
         "short audio capacity is failure-atomic");
+  CHECK(run_advance_rejection_case(REJECT_SHORT_PADDED_VIDEO_CAPACITY,
+                                   "one-under padded video extent",
+                                   LF_BUFFER_TOO_SMALL),
+        "one-under padded video extent is failure-atomic");
+  CHECK(run_advance_rejection_case(REJECT_FOUR_WORK_ONE_STEP_AUDIO,
+                                   "four work units with one-step audio capacity",
+                                   LF_BUFFER_TOO_SMALL),
+        "bounded audio pressure is failure-atomic");
   return test_result_record_rejection();
 }
 
@@ -898,6 +1065,12 @@ int main(void) {
     return 1;
   }
   if (!test_sequential_instance_independence()) {
+    return 1;
+  }
+  if (!test_capability_and_synthetic_load_boundaries()) {
+    return 1;
+  }
+  if (!test_create_failure_peer_independence()) {
     return 1;
   }
   if (!test_input_rejections()) {
