@@ -44,21 +44,97 @@ function(assert_control name applicability outcome registered enabled executed p
   endif()
 endfunction()
 
-# These controls freeze the report-routing contract independently from a live
-# relocation. This initial predicate intentionally captures the existing
-# generic save/restart acceptance so the focused load-only negative control can
-# demonstrate that one consumer row cannot stand in for the other.
-function(consumer_report_proof consumer_name report output_proof)
+function(consumer_report_value report key output_value)
+  set(_value "")
+  string(REPLACE "\r" "" _report_lines "${report}")
+  string(REPLACE "\n" ";" _report_lines "${_report_lines}")
+  foreach(_line IN LISTS _report_lines)
+    if(_line MATCHES "^${key}=(.*)$")
+      set(_value "${CMAKE_MATCH_1}")
+    endif()
+  endforeach()
+  set("${output_value}" "${_value}" PARENT_SCOPE)
+endfunction()
+
+function(consumer_report_has_line report expected_line output_present)
+  set(_present FALSE)
+  string(REPLACE "\r" "" _report_lines "${report}")
+  string(REPLACE "\n" ";" _report_lines "${_report_lines}")
+  foreach(_line IN LISTS _report_lines)
+    if(_line STREQUAL "${expected_line}")
+      set(_present TRUE)
+      break()
+    endif()
+  endforeach()
+  set("${output_present}" "${_present}" PARENT_SCOPE)
+endfunction()
+
+function(consumer_report_proof consumer_name report output_proof output_detail)
   set(_proof FALSE)
-  if(report MATCHES "format=libfuturo-relocation-save-restart-v1"
-     AND report MATCHES "save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass")
-    set(_proof TRUE)
+  set(_detail "required-consumer-proof-missing")
+  consumer_report_value("${report}" "format" _format)
+  if(consumer_name STREQUAL "installed_consumer_save_restart")
+    consumer_report_value("${report}" "save-restart" _save_restart)
+    if(_format STREQUAL "libfuturo-relocation-save-restart-v1"
+       AND _save_restart STREQUAL "writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass")
+      set(_proof TRUE)
+      set(_detail "save-restart-proof-complete")
+    endif()
+  elseif(consumer_name STREQUAL "installed_consumer_load_refusal")
+    # The relocation producer records load-refusal=passed only after its child
+    # CTest matches the exact installed-load success marker and the isolated
+    # stage returns zero.
+    consumer_report_value("${report}" "load-refusal" _load_refusal)
+    consumer_report_value("${report}" "load-refusal-exit" _load_exit)
+    consumer_report_value("${report}" "load-refusal-executable-sha256" _load_hash)
+    consumer_report_value("${report}" "load-refusal-elapsed-seconds" _load_elapsed)
+    consumer_report_has_line("${report}"
+      "isolation_stage=load-refusal checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed"
+      _load_stage_present)
+    set(_libfuturo_hash "")
+    set(_nesturbator_hash "")
+    string(REPLACE "\r" "" _report_lines "${report}")
+    string(REPLACE "\n" ";" _report_lines "${_report_lines}")
+    foreach(_line IN LISTS _report_lines)
+      if(_line MATCHES "^installed_file_sha256=lib/liblibfuturo[.]a sha256:([0-9a-f]+)$")
+        set(_libfuturo_hash "${CMAKE_MATCH_1}")
+      elseif(_line MATCHES "^installed_file_sha256=lib/libnesturbator[.]a sha256:([0-9a-f]+)$")
+        set(_nesturbator_hash "${CMAKE_MATCH_1}")
+      endif()
+    endforeach()
+    string(LENGTH "${_load_hash}" _load_hash_length)
+    string(LENGTH "${_libfuturo_hash}" _libfuturo_hash_length)
+    string(LENGTH "${_nesturbator_hash}" _nesturbator_hash_length)
+    if(_format STREQUAL "libfuturo-relocation-save-restart-v1"
+       AND _load_refusal STREQUAL "passed"
+       AND _load_exit STREQUAL "0"
+       AND _load_stage_present
+       AND _load_hash MATCHES "^sha256:[0-9a-f]+$"
+       AND _load_hash_length EQUAL 71
+       AND _load_elapsed MATCHES "^[0-9]+$"
+       AND _libfuturo_hash_length EQUAL 64
+       AND _nesturbator_hash_length EQUAL 64)
+      set(_proof TRUE)
+      set(_detail "load-refusal-marker-child-isolation-identities-complete")
+    elseif(NOT _load_refusal STREQUAL "passed")
+      set(_detail "load-refusal-marker-missing")
+    elseif(NOT _load_exit STREQUAL "0")
+      set(_detail "load-refusal-child-nonzero")
+    elseif(NOT _load_hash_length EQUAL 71 OR NOT _libfuturo_hash_length EQUAL 64
+       OR NOT _nesturbator_hash_length EQUAL 64)
+      set(_detail "load-refusal-artifact-identity-missing")
+    else()
+      set(_detail "load-refusal-stage-or-cost-missing")
+    endif()
+  else()
+    set(_detail "unknown-consumer-name")
   endif()
   set("${output_proof}" "${_proof}" PARENT_SCOPE)
+  set("${output_detail}" "${_detail}" PARENT_SCOPE)
 endfunction()
 
 function(assert_consumer_control name consumer_name report expected)
-  consumer_report_proof("${consumer_name}" "${report}" _proof)
+  consumer_report_proof("${consumer_name}" "${report}" _proof _detail)
   if(expected STREQUAL "accept" AND NOT _proof)
     message(FATAL_ERROR "consumer-result control '${name}' was unexpectedly rejected")
   elseif(expected STREQUAL "reject" AND _proof)
@@ -81,7 +157,7 @@ if(RESULT_CASES STREQUAL "all")
   set(_save_consumer_report
     "format=libfuturo-relocation-save-restart-v1\nsave-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass\n")
   set(_load_consumer_report
-    "${_save_consumer_report}load-refusal=passed\nload-refusal-exit=0\nload-refusal-marker=nesturbator_installed_load: refusals=7 replacement=reset continuation-frames=3 result=pass\nload-refusal-executable-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nload-refusal-elapsed-seconds=4\nload-refusal-timed-out=no\nload-refusal-signal=none\nisolation_stage=load-refusal checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\ninstalled_file_sha256=lib/liblibfuturo.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\ninstalled_file_sha256=lib/libnesturbator.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")
+    "${_save_consumer_report}load-refusal=passed\nload-refusal-exit=0\nload-refusal-executable-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nload-refusal-elapsed-seconds=4\nisolation_stage=load-refusal checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\ninstalled_file_sha256=lib/liblibfuturo.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\ninstalled_file_sha256=lib/libnesturbator.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")
   assert_consumer_control(save_restart_row installed_consumer_save_restart
     "${_save_consumer_report}" accept)
   assert_consumer_control(load_complete installed_consumer_load_refusal
@@ -91,15 +167,17 @@ if(RESULT_CASES STREQUAL "all")
   assert_consumer_control(load_nonzero_child installed_consumer_load_refusal
     "${_load_consumer_report}load-refusal-exit=8\n" reject)
   assert_consumer_control(load_timeout installed_consumer_load_refusal
-    "${_load_consumer_report}load-refusal-timed-out=yes\n" reject)
+    "${_load_consumer_report}load-refusal=timed-out\nload-refusal-exit=124\n" reject)
   assert_consumer_control(load_cancelled installed_consumer_load_refusal
-    "${_load_consumer_report}load-refusal-signal=TERM\n" reject)
+    "${_load_consumer_report}load-refusal=cancelled\nload-refusal-exit=143\n" reject)
   assert_consumer_control(save_only_is_not_load installed_consumer_load_refusal
     "${_save_consumer_report}" reject)
   assert_consumer_control(complete_save_row installed_consumer_save_restart
     "${_load_consumer_report}" accept)
+  assert_consumer_control(unknown_consumer unknown_required_consumer
+    "${_load_consumer_report}" reject)
   message(STATUS
-    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only result=pass")
+    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer result=pass")
   return()
 endif()
 
@@ -330,6 +408,10 @@ foreach(_row IN LISTS _route_rows)
       endif()
     endforeach()
   elseif(_kind STREQUAL "consumer")
+    if(NOT _name STREQUAL "installed_consumer_save_restart"
+       AND NOT _name STREQUAL "installed_consumer_load_refusal")
+      message(FATAL_ERROR "unknown required consumer result name '${_name}'")
+    endif()
     set(_registered TRUE)
     set(_enabled TRUE)
     set(_result_ref "")
@@ -337,20 +419,17 @@ foreach(_row IN LISTS _route_rows)
       set(_executed TRUE)
       set(_report TRUE)
       file(READ "${RELOCATION_REPORT}" _consumer_report)
-      if(_consumer_report MATCHES "format=libfuturo-relocation-save-restart-v1"
-         AND _consumer_report MATCHES "save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass")
+      consumer_report_proof("${_name}" "${_consumer_report}" _proof _detail)
+      file(RELATIVE_PATH _result_ref "${RESULT_BASE_DIR}" "${RELOCATION_REPORT}")
+      string(FIND "${_consumer_report}" "${PRIVATE_ROOT}" _private_path_index)
+      if(NOT _private_path_index EQUAL -1)
+        set(_proof FALSE)
+        set(_detail "absolute-local-path-in-report")
+      endif()
+      if(_proof)
         set(_outcome "passed")
-        set(_proof TRUE)
-        file(RELATIVE_PATH _result_ref "${RESULT_BASE_DIR}" "${RELOCATION_REPORT}")
-        string(FIND "${_consumer_report}" "${PRIVATE_ROOT}" _private_path_index)
-        if(NOT _private_path_index EQUAL -1)
-          set(_proof FALSE)
-          set(_outcome "failed")
-          set(_detail "absolute-local-path-in-report")
-        endif()
       else()
         set(_outcome "failed")
-        set(_detail "required-consumer-proof-missing")
       endif()
     else()
       set(_detail "report-missing")
