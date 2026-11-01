@@ -72,6 +72,7 @@ coverage:
     human_judgment: false
   - id: D3
     description: "The canonical local route requires all scoped synthetic, real-session, load-failure, frame-failure and oracle-calibration tests and records the generated fixture identity."
+    requirement: CORE-08
     verification:
       - kind: integration
         ref: "./scripts/check.sh — final local run, nine required CTests"
