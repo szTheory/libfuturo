@@ -1,7 +1,7 @@
 ---
 phase: "02"
 slug: "real-core-session-and-defined-failures"
-status: complete
+status: validated
 nyquist_compliant: true
 wave_0_complete: true
 created: "2026-10-31"
@@ -35,7 +35,7 @@ created: "2026-10-31"
 |-------------|-------------------------|------------------|-----------------------------|
 | CORE-03 | `./scripts/check.sh` with a public C consumer and controlled allocator case | Named load cases pass; requirement remains pending | `nesturbator_load_failures` checks valid load, named refusals, and injected allocation failure against same-history controls. The previously flagged broad parser edge is not claimed complete. |
 | CORE-08 | `./scripts/check.sh` with public status/result assertions | Pass for documented Phase 02 behavior | `synthetic_boundaries`, `nesturbator_load_failures`, and `nesturbator_frame_failures` distinguish classes and verify state/output effects; JAM does not publish partial frame progress. |
-| CONF-02 | `./scripts/check.sh` with deterministic synthetic boundary scenarios | Pass | `synthetic_boundaries` checks unsupported/invalid, limits, buffer pressure, allocator failures, canaries, and same-history continuation without a real game. |
+| CONF-02 | `./scripts/check.sh` with deterministic synthetic boundary scenarios | Pass | `synthetic_boundaries` checks unsupported/invalid operations, missing and empty load spans, limits, buffer pressure, allocator failures, canaries, and same-history continuation without a real game. |
 | REAL-01 | `./scripts/check.sh` with the exact pinned real adapter and a public C host | Pass for the selected pin/profile | `nesturbator_session` and `nesturbator_oracle_negative_control` load the generated NROM through the public consumer and calibrate the literal RGB comparison. This does not claim general title/board compatibility or another target. |
 
 All required cases use project-authored generated content. No ROM payload is tracked and no test framework dependency was added.
@@ -48,7 +48,7 @@ All required cases use project-authored generated content. No ROM payload is tra
 | 02-01-02 | 1 | REAL-01, CORE-08 | Zero/one/two frames, both input ports, sequential instance interleaving, stride/tails and retained output | `nesturbator_session` expanded, thin backend/private declarations | `./scripts/check.sh` | Pass — Phase 02 Plan 02-01 summary and final route |
 | 02-02-01 | 2 | CORE-03, CORE-08 | Same-history continuation and caller-buffer/metadata comparison after malformed/refused/config/limit/forwarded allocation-failed load | `nesturbator_load_failures` via `--load-failures` | `./scripts/check.sh` | Pass — Phase 02 Plan 02-02 summary and final route |
 | 02-02-02 | 2 | CORE-08, REAL-01 | Exact/one-under/one-over A/V extents, checked overflow, incomplete JAM invalid output, latched repeat/reload recovery and seam/provenance recipe | `nesturbator_frame_failures` via `--frame-failures` | `./scripts/check.sh` | Pass — Phase 02 Plan 02-02 summary and final route |
-| 02-03-01 | 3 | CONF-02, CORE-08 | Synthetic invalid/unsupported/limit/resource/pressure cases, canaries and unchanged continuation | Extended `synthetic_boundaries` | `./scripts/check.sh` | Pass — final 9/9 local CTests |
+| 02-03-01 | 3 | CONF-02, CORE-08 | Synthetic invalid/unsupported/limit/resource/pressure cases, missing/empty load spans, canaries and unchanged continuation | Extended `synthetic_boundaries` | `./scripts/check.sh` | Pass — final 9/9 local CTests, including post-review load-span assertions |
 | 02-03-02 | 3 | REAL-01, CONF-02 | Normal real literal oracle succeeds; one wrong expected byte fails the identical comparison with exit 1 and exact diagnostic; every scoped test is required | `nesturbator_oracle_negative_control`, canonical manifests/markers and existing workflow contract | `./scripts/check.sh` | Pass — final 9/9 local CTests and manual fixture identity check |
 
 Wave 1 created the real consumer, fixture and backend; Wave 2 added transactional-load and frame-failure cases; Wave 3 completed synthetic pressure, real-oracle calibration and canonical aggregation. The scoped implementation is present and passes, so `wave_0_complete` is true.
@@ -91,3 +91,11 @@ None expected. The approved product behaviors are agent-verifiable through the p
 - [x] The exact source/artifact identity is used by the real adapter test.
 - [x] Required checks reject a deliberately wrong consequential result.
 - [x] `nyquist_compliant: true` is set only after implementation checks pass.
+
+## Validation Audit 2026-11-01
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |

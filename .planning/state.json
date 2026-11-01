@@ -25,9 +25,9 @@
     }
   ],
   "next": {
-    "command": "$gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 2 of 4 · 25% · executing"
+    "command": "$gsd-verify-work 2",
+    "label": "Confirm Phase 2 coverage",
+    "reason": "Verification passed; awaiting maintainer confirmation of automated evidence"
   },
-  "updated_at": "2026-11-01T03:04:11.822Z"
+  "updated_at": "2026-11-01T03:24:16.013Z"
 }
