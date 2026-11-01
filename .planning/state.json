@@ -21,13 +21,13 @@
     {
       "number": "4",
       "name": "Reproducible Installed Consumer",
-      "status": "in_progress"
+      "status": "complete"
     }
   ],
   "next": {
-    "command": "/gsd-progress --next",
-    "label": "Advance to the next step (verify)",
-    "reason": "Phase 4 of 4 · 75% · ready to verify"
+    "command": "/gsd-audit-milestone",
+    "label": "Audit the initial milestone",
+    "reason": "Review CORE-03 and stale Phase 1/2 verification snapshots before milestone close"
   },
-  "updated_at": "2026-11-01T15:49:29.293Z"
+  "updated_at": "2026-11-01T17:06:35.153Z"
 }

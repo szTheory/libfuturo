@@ -1,19 +1,18 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 04
-current_phase_name: Reproducible Installed Consumer
-status: verifying
-stopped_at: Completed 04-04-PLAN.md; canonical route green
-last_updated: "2026-11-01T15:49:29.280Z"
+status: completed
+stopped_at: Phase 04 verified — initial milestone audit remains
+last_updated: "2026-11-01T17:06:35.000Z"
 last_activity: 2026-11-01
-last_activity_desc: Phase 04 execution started
-state_head: 88587f52f3c5abfa70cc55d8dd3b5bf6bb05f743
+last_activity_desc: Phase 04 verification and Nyquist audit complete
+state_head: 865d54f55a11c369bb6ec2587ae43a031a551abd
 progress:
   total_phases: 4
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 15
   completed_plans: 15
-  percent: 75
+  percent: 100
 ---
 
 # Project State
@@ -23,23 +22,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-01)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 04 — Reproducible Installed Consumer
+**Current focus:** Phase 04 is complete; initial milestone audit remains
 
 ## Current Position
 
-Phase: 04 (Reproducible Installed Consumer) — EXECUTING
-Plan: 4 of 4
-Status: Phase complete — ready for verification
-Last activity: 2026-11-01 — Phase 04 execution started
+Phase: 04 — Reproducible Installed Consumer
+Plan: 4 of 4 complete
+Status: Phase verified; milestone audit remains
+Last activity: 2026-11-01 — verification and Nyquist audit complete
 
-Progress: [████████░░] 75%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 11
-- Average duration: 12.8 minutes
-- Total execution time: 141 minutes
+- Total plans completed: 15
+- Average duration: 12.5 minutes
+- Total execution time: 188 minutes
 
 **By Phase:**
 
@@ -48,10 +47,10 @@ Progress: [████████░░] 75%
 | 1. Executable Synthetic Session | 5 | 63 min | 12.6 min |
 | 2. Real-Core Session and Defined Failures | 3 | 43 min | 14.3 min |
 | 3. Game Progress Across Process Restart | 3 | 35 min | 11.7 min |
-| 4. Reproducible Installed Consumer | Not started | - | - |
+| 4. Reproducible Installed Consumer | 4 | 47 min | 11.8 min |
 
 **Recent Trend:**
-- Last 5 plans: 02-02 (15 min), 02-03 (16 min), 03-01 (13 min), 03-02 (4 min), 03-03 (18 min)
+- Last 5 plans: 03-03 (18 min), 04-01 (12 min), 04-02 (8 min), 04-03 (10 min), 04-04 (17 min)
 - Trend: Five observations; too little data for a reliable trend
 
 **Per-Plan Metrics:**
@@ -80,10 +79,10 @@ Progress: [████████░░] 75%
 
 Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); working defaults are in [WORKFLOW.md](WORKFLOW.md).
 
-- The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap; 17 requirements are verified and 8 remain pending, including CORE-03's broad parser-input space.
-- The initial outcome is a native headless public consumer with a real nesturbator adapter and game-written saves across fresh processes. Phases 1–3 are complete; Phase 4 owns installed-consumer acceptance.
+- The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap; 24 requirements are verified and CORE-03's broad parser-input space remains pending.
+- The initial outcome is a native headless public consumer with a real nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. Phases 1–4 are complete; the initial milestone audit remains.
 - Trusted in-process source/static cores are accepted; plugins, isolation, browser/player GUI work and muhtari comparison are deferred. Snapshot restore remains unsupported unless rejection safety is established.
-- Specification and automated checks co-evolve from Phase 1. Phase 4 owns complete installed-consumer/conformance/automation acceptance; this does not defer early testing.
+- Specification and automated checks co-evolve from Phase 1. Phase 4 completed installed-consumer/conformance/automation acceptance; this did not defer early testing.
 - [Phase 01]: Keep the C API experimental, opaque-owned, synchronous, and serialized per instance.
 - [Phase 01]: Define synthetic-v1 with integer steps, Gray8 video, native signed-16 mono audio, and in-memory media.
 - [Phase 01]: Use the exact public nesturbator commit 2338608ab184f040620a30d17756f5e06a42d4e3 through the embedded static target.
@@ -122,8 +121,8 @@ None yet.
 ### Blockers/Concerns
 
 - **Phase 2 — CORE-03 parser coverage:** The named malformed/truncated/unsupported, size, and allocator cases pass with same-history checks. The broader unclassified parser-input space remains unverified, so CORE-03 stays pending. No later phase currently claims this gap; assign bounded follow-up verification or explicitly revise the requirement before milestone close. See [verification](phases/02-real-core-session-and-defined-failures/02-VERIFICATION.md).
-- **Phase 1/2 verification snapshots:** Their reports now read stale because later phases changed shared source/docs. Their test suites pass in the Phase 3 canonical run; run `$gsd-audit-uat` before final milestone close to review and refresh the earlier verification records.
-- **Profile limits:** Phases 1–3 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, other targets, and installed-consumer behavior remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
+- **Phase 1/2 verification snapshots:** Their reports now read stale because later phases changed shared source/docs. The Phase 4 canonical route reran the regression suite successfully; review and refresh the earlier verification records before milestone close.
+- **Profile limits:** Phases 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing nesturbator/muhtari stops remain intact; public consumer builds must not invoke them indirectly.
 - **One-time publication/CI authority:** `szTheory/libfuturo` is public from the approved 20-file source-only tree under Apache-2.0. Run 41255584562 was the single approved hosted dispatch and succeeded. Its allowance is spent; no further hosted dispatch or retry is authorized by that approval.
 
@@ -137,7 +136,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-11-01T15:47:30.339Z
-Stopped at: Completed 04-04-PLAN.md; canonical route green
-Resume file: Phase 04 review and verification gates
-Next useful action: Run $gsd-plan-phase 4 to plan the installed-consumer proof and acceptance coverage.
+Last session: 2026-11-01T17:06:35.000Z
+Stopped at: Phase 04 verification and Nyquist audit complete; initial milestone audit remains
+Resume file: Phase 04 verification and phase closeout records
+Next useful action: Run $gsd-audit-milestone to review CORE-03 and stale Phase 1/2 verification snapshots before milestone close.

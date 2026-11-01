@@ -15,17 +15,15 @@ A core and host can integrate correctly from explicit, testable rules, with pred
 - ✓ **SPEC-02, SDK-01, CORE-01, CORE-02, CORE-04–07, CONF-01** — Phase 1 public C consumer and synthetic session on local macOS arm64.
 - ✓ **CORE-08, CONF-02, REAL-01** — Phase 2 named real/synthetic failure behavior and exact-pin Nesturbator session through the public consumer on local macOS arm64.
 - ✓ **SAVE-01–04, REAL-02** — Phase 3 stable save copy/import, two fresh-process restorers, controlled pre-rename failure recovery, and generated fixture provenance through the public consumer on local macOS arm64.
+- ✓ **SPEC-01, CONF-03, CONS-01–02, AUTO-01–03** — Phase 4 normative baseline, calibrated conformance, relocated installed consumer, and fail-closed canonical verification on local macOS arm64.
 
 ### Active
 
-These accepted v1 requirements remain open in [REQUIREMENTS.md](REQUIREMENTS.md), mapped into the approved four-phase [ROADMAP.md](ROADMAP.md). Phases 1–3 have delivered working local consumer paths; the remaining requirements are:
+One accepted v1 requirement remains open in [REQUIREMENTS.md](REQUIREMENTS.md), mapped into the approved four-phase [ROADMAP.md](ROADMAP.md). Phases 1–4 delivered working local consumer paths; the remaining requirement is:
 
-- [ ] **SPEC-01:** Complete the normative baseline rules and keep them aligned with declarations, examples and verified behavior.
 - [ ] **CORE-03:** Complete broad parser-input coverage; named malformed, unsupported, size and allocation cases pass, but the unclassified parser-input space remains unverified.
-- [ ] **CONS-01–02:** Build and run the complete journey from a staged and relocated installation using only public installed files and declared dependencies.
-- [ ] **CONF-03 and AUTO-01–03:** Complete deliberate-violation conformance, installed/save-aware canonical verification, and truthful required-result aggregation.
 
-Synthetic-only success cannot complete the milestone. Phase 3 established save/restart through the selected real profile on local macOS arm64, including controlled pre-rename recovery; this does not establish hosted, hardware, cross-platform, or installed-consumer support. Phase 4 owns the installed-consumer proof.
+Synthetic-only success cannot complete the milestone. Phase 4 established the relocated installed-consumer and save/restart route on local macOS arm64, including controlled pre-rename recovery. The initial milestone still needs CORE-03 disposition and cross-phase review of stale Phase 1/2 verification snapshots. This does not establish hosted, hardware, or other-target support.
 
 ### Out of Scope
 
@@ -62,7 +60,7 @@ Read-only reviews found existing public C library/installed-package seams in [ne
 
 Muhtari is the leading later comparison for Atari 7800 device/save topology and rate differences. Its reviewed public API exposes HSC/EEPROM persistence but lacks machine snapshots. SameBoy remains a fallback or independently authored comparison, rather than another required first integration. A substitution must preserve the accepted real-core/progress outcome and record its evidence and scope consequences.
 
-The cores retain one canonical machine implementation and their existing libretro routes. The libfuturo-owned adapter uses the pinned nesturbator public C library without requiring an upstream libfuturo release. The exact pin `2338608ab184f040620a30d17756f5e06a42d4e3` ran through the public consumer on local macOS arm64. Phase 3 added a project-generated MMC1 battery fixture, two fresh-process restore checks, and recovery from a controlled pre-rename host write failure. No installed-consumer or other-target qualification is established. Coordinate changes upstream only for a concrete unsupported requirement that cannot be adapted honestly.
+The cores retain one canonical machine implementation and their existing libretro routes. The libfuturo-owned adapter uses the pinned nesturbator public C library without requiring an upstream libfuturo release. The exact pin `2338608ab184f040620a30d17756f5e06a42d4e3` ran through the public consumer on local macOS arm64. Phase 3 added a project-generated MMC1 battery fixture, two fresh-process restore checks, and recovery from a controlled pre-rename host write failure. Phase 4 verified the same journey from relocated installed artifacts on that profile. Other-target qualification is not established. Coordinate changes upstream only for a concrete unsupported requirement that cannot be adapted honestly.
 
 The maintainer reports successful RetroArch use and substantial nesturbator gameplay through ES-DE on Steam Deck. This is user-reported evidence for that existing host route, not independently verified qualification of a libfuturo adapter.
 
@@ -70,7 +68,7 @@ The maintainer reports successful RetroArch use and substantial nesturbator game
 
 Selected trusted cores initially run in-process, linked with the consumer. A faulty native core can crash or corrupt its host; a C API is not a sandbox. Malformed media and save inputs still need bounded validation and defined failure behavior. Independent plugin deployment or untrusted-core containment would change the current architecture and scope.
 
-The executed Phase 1–3 profiles are local macOS 26.6.2 arm64 with Apple Clang 21.0.1.101, CMake/CTest 4.4.3 and SDK 26.5. This establishes only the named local consumer path. Linux headless CI, Windows, Linux devices, Steam Deck and browsers remain unqualified until their corresponding consumer paths run.
+The executed Phase 1–4 profiles are local macOS 26.6.2 arm64 with Apple Clang 21.0.1.101, CMake/CTest 4.4.3 and SDK 26.5. This establishes only the named local consumer path. Hosted execution after Phase 1, Linux, Windows, Linux devices, Steam Deck and browsers remain unqualified until their corresponding consumer paths run.
 
 The first adopter is the developer integrating a core/host through public artifacts. A clean separate consumer proves a useful packaging boundary; independently authored adoption is a stronger later signal. Playstead is an intended consumer, not a service dependency or authority over this project's scope. Owned cores can accelerate negotiation, but shared authors/conventions are not independent evidence of generality. Contrasting media, timing, graphics and external consumers must challenge broad promises before they harden.
 
@@ -95,16 +93,16 @@ Choices below are accepted direction; outcomes are limited to the evidence state
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
 | Independent open-source project named libfuturo | Own coherent core/host semantics without affiliation or unmeasured superiority claims | — Pending implementation/adoption evidence |
-| Spec, small C-compatible SDK, conformance and focused references co-evolve in one repository | Keep obligations, examples and checks aligned while semantics change | Synthetic, selected real-core, save/restart and controlled failure consumers pass locally; installed-consumer evidence pending |
-| Native headless integrator proof first | Prove the central consumer seam with controlled scope while preserving native/browser ambitions | Synthetic, real-core and save/restart public paths pass on local macOS arm64; installed consumer pending |
-| Synthetic conformance core first; real-core gate mandatory | Enable deterministic development and faults while preventing synthetic-only completion | Synthetic path, exact-pin real session, and save/restart pass locally; installed-consumer acceptance remains pending |
+| Spec, small C-compatible SDK, conformance and focused references co-evolve in one repository | Keep obligations, examples and checks aligned while semantics change | Synthetic, selected real-core, save/restart, controlled failure and relocated installed-consumer paths pass locally |
+| Native headless integrator proof first | Prove the central consumer seam with controlled scope while preserving native/browser ambitions | Complete synthetic, real-core, save/restart and installed-consumer routes pass on local macOS arm64 |
+| Synthetic conformance core first; real-core gate mandatory | Enable deterministic development and faults while preventing synthetic-only completion | Synthetic path, exact-pin real session, save/restart, and installed-consumer acceptance pass locally |
 | Nesturbator preferred first; muhtari leading next comparison | Existing owned C APIs permit direct adapters and concrete upstream negotiation | Exact public pin and thin adapter session pass on local macOS arm64; broader compatibility unqualified |
 | Game-written persistent saves across fresh processes are initial acceptance | Preserving progress is distinct from merely producing output or snapshot bytes | Two separate fresh restorers and controlled pre-rename recovery pass on the selected local macOS arm64 profile; broader crash/platform guarantees remain unqualified |
 | Selected trusted source/static integration initially | Fits existing library seams and defers plugin ABI/loader/isolation obligations | Exact-pin static library used in-process by the tested local consumer; crash isolation remains deferred |
 | Native restore is optional but rejection-safe if offered | Legacy or core limitations cannot weaken the native recovery postcondition | — Pending feasibility and targeted proof |
 | Small flat dependencies with deliberate copying/ownership | Limit maintenance/security cost without hand-owning complex subsystems unnecessarily | — Pending concrete dependencies |
 | Rolling product direction separate from active milestone commitments | Preserve ambitious horizons without turning candidates into current requirements | — Initial roadmap approved; ongoing upkeep required |
-| Vertical slices for initial phases | Expose working integration capabilities early and carry their specification, implementation and verification together | Phases 1–3 complete; installed-consumer acceptance remains in Phase 4 |
+| Vertical slices for initial phases | Expose working integration capabilities early and carry their specification, implementation and verification together | Phases 1–4 complete; initial milestone audit remains for CORE-03 and stale Phase 1/2 verification snapshots |
 
 ## Evolution
 
@@ -125,4 +123,4 @@ At milestone selection and audit/close:
 4. Refresh the rolling product roadmap within the actual lifecycle step, preserving the distinction between accepted immediate scope and proposed future direction.
 
 ---
-*Last updated: 2026-11-01 after Phase 3; selected-profile save/restart and controlled pre-rename recovery verified locally, with CORE-03 broad parser coverage still pending.*
+*Last updated: 2026-11-01 after Phase 4; relocated installed-consumer and save/restart routes verified locally, with CORE-03 broad parser coverage still pending.*
