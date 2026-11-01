@@ -156,6 +156,14 @@ set_tests_properties(nesturbator_load_corpus PROPERTIES
     "nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass"
   TIMEOUT 180
 )
+add_required_consumer_test(nesturbator_load_allocations nesturbator_load_corpus
+  --allocations
+)
+set_tests_properties(nesturbator_load_allocations PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=allocations layout_count=21 observed_ordinals=complete histories=unloaded,loaded ownership-balanced=true assertion-complete=true result=pass"
+  TIMEOUT 180
+)
 add_test(
   NAME nesturbator_save_restart
   COMMAND "${CMAKE_COMMAND}"

@@ -37,6 +37,7 @@ typedef struct load_allocation_tracker {
   size_t allocations;
   size_t frees;
   size_t calls;
+  size_t fail_on_call;
   size_t invalid_frees;
   uint32_t bound_exceeded;
 } load_allocation_tracker;
