@@ -101,7 +101,6 @@ add_test(
   NAME nesturbator_save_restart
   COMMAND "${CMAKE_COMMAND}"
     "-DNESTURBATOR_SESSION_EXE=$<TARGET_FILE:nesturbator_session>"
-    "-DNESTURBATOR_SAVE_FIXTURE=${CMAKE_CURRENT_BINARY_DIR}/nesturbator-save-fixture.nes"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectNesturbatorSaveRestart.cmake"
 )
 file(APPEND "${_required_tests}" "nesturbator_save_restart\n")

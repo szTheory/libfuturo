@@ -175,6 +175,7 @@ EXPECTED_REQUIRED_TESTS=(
   oracle_negative_control
   nesturbator_probe
   nesturbator_session
+  nesturbator_save_restart
   nesturbator_load_failures
   nesturbator_frame_failures
   nesturbator_oracle_negative_control
@@ -195,7 +196,7 @@ fi
 
 DISCOVERED_TESTS="$(ctest --test-dir "$BUILD_DIR" --show-only)"
 for test_name in "${REQUIRED_TESTS[@]}"; do
-  if ! grep -Eq "^[[:space:]]*Test #[0-9]+: ${test_name}$" <<< "$DISCOVERED_TESTS"; then
+  if ! grep -Eq "^[[:space:]]*Test[[:space:]]+#[0-9]+: ${test_name}$" <<< "$DISCOVERED_TESTS"; then
     printf 'error: required test is missing or disabled: %s\n' "$test_name" >&2
     exit 3
   fi
@@ -226,7 +227,7 @@ if grep -Eiq 'AddressSanitizer|UndefinedBehaviorSanitizer|runtime error:' \
   exit 4
 fi
 for test_name in "${REQUIRED_TESTS[@]}"; do
-  if ! grep -Eq "^[[:space:]]*[0-9]+/[0-9]+ Test #[0-9]+: ${test_name} .*Passed([[:space:]]|$)" "$CTEST_LOG"; then
+  if ! grep -Eq "^[[:space:]]*[0-9]+/[0-9]+ Test[[:space:]]+#[0-9]+: ${test_name} .*Passed([[:space:]]|$)" "$CTEST_LOG"; then
     printf 'error: required test did not pass: %s\n' "$test_name" >&2
     exit 4
   fi
@@ -267,3 +268,13 @@ if ! grep -Fq \
   printf '%s\n' 'error: calibrated nesturbator oracle marker is missing' >&2
   exit 4
 fi
+for required_marker in \
+  'nesturbator_save_restart: fixture-digest=sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 result=pass' \
+  'nesturbator_save_restart: real-save-restart=writer,failed-update,fresh-restorer result=pass' \
+  'nesturbator_save_restart: failed-write-recovery=old-commit-old-ack-fresh-restorer result=pass'; do
+  if ! grep -Fq "$required_marker" "$CTEST_LOG"; then
+    printf 'error: required Nesturbator save/restart result marker is missing: %s\n' \
+      "$required_marker" >&2
+    exit 4
+  fi
+done
