@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 4
+current_phase: 04
 current_phase_name: Reproducible Installed Consumer
-status: planning
-stopped_at: Phase 4 context gathered
-last_updated: "2026-11-01T13:57:00.704Z"
+status: executing
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-11-01T15:12:01.447Z"
 last_activity: 2026-11-01
-last_activity_desc: Phase 03 complete, transitioned to Phase 4
-state_head: 8124008b4d1a0037af28d86405f8557be5e5bc90
+last_activity_desc: Phase 04 execution started
+state_head: e1b4cebfaeb9030717c26f6b57fb3ae6a13ee11c
 progress:
   total_phases: 4
   completed_phases: 3
-  total_plans: 11
-  completed_plans: 11
+  total_plans: 15
+  completed_plans: 12
   percent: 75
 ---
 
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-11-01)
 
 ## Current Position
 
-Phase: 4 — Reproducible Installed Consumer
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-11-01 — Phase 03 complete, transitioned to Phase 4
+Phase: 04 (Reproducible Installed Consumer) — EXECUTING
+Plan: 2 of 4
+Status: Ready to execute
+Last activity: 2026-11-01 — Phase 04 execution started
 
 Progress: [████████░░] 75%
 
@@ -69,6 +69,7 @@ Progress: [████████░░] 75%
 | Phase 03 P01 | 13min | 2 tasks | 8 files |
 | Phase 03 P02 | 4min | 2 tasks | 4 files |
 | Phase 03 P03 | 18min | 2 tasks | 5 files |
+| Phase 04 P1 | 12 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -105,6 +106,7 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 03]: Keep content/configuration identity, save serialization, and durable acknowledgment in the host consumer.
 - [Phase 03]: Treat rename as the ordinary local save commit point and limit evidence to serialized pre-rename failure recovery.
 - [Phase 03]: Two distinct fresh restorers recover the committed generated save, and the local macOS arm64 check passes; OS-crash, power-loss, post-rename, multi-writer, cross-core, and broader platform recovery remain unqualified.
+- [Phase 04]: Use the exact pinned Nesturbator CMake package as a separately declared dependency, then assert its imported config and archive, the libfuturo config and archive, and the public include directory all resolve under the moved prefix. — The package remains relocatable and preserves separate package identity/notices. Explicit path assertions and a real downstream link show that the consumer used installed artifacts rather than source or build files.
 
 ### Pending Todos
 
@@ -128,7 +130,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-11-01T13:56:08.451Z
-Stopped at: Phase 4 context gathered
-Resume file: .planning/phases/04-reproducible-installed-consumer/04-CONTEXT.md
+Last session: 2026-11-01T15:12:01.324Z
+Stopped at: Completed 04-01-PLAN.md
+Resume file: .planning/phases/04-reproducible-installed-consumer/04-02-PLAN.md
 Next useful action: Run $gsd-plan-phase 4 to plan the installed-consumer proof and acceptance coverage.

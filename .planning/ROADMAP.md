@@ -137,7 +137,19 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 4. Deliberate bounded implementation violations cause conformance to fail with the relevant obligation and actionable failure; the controls demonstrate that the consequential assertions are not vacuous.
 5. One canonical required route runs locally and in this project's CI across real-adapter, relocated-consumer and fresh-process save seams; aggregation rejects required failure, unexpected skip/cancellation or missing proof, keeps advisory/unsupported statuses distinct, and supplies agent-executed verification references and truthful outcomes to the maintainer.
 
-**Plans:** Not planned
+**Plans:** 1/4 plans executed
+Plans:
+**Wave 1**
+- [x] 04-01-PLAN.md — Relocated installed consumer tracer
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 04-02-PLAN.md — Complete real-core save/restart from installed artifacts
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 04-03-PLAN.md — Normative baseline and calibrated conformance
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 04-04-PLAN.md — Identity record and fail-closed canonical verification
 **UI hint:** no
 
 ## Progress
@@ -149,7 +161,7 @@ Execution order, after the relevant phase planning: Phase 1 → Phase 2 → Phas
 | 1. Executable Synthetic Session | 5/5 | Complete    | 2026-10-31 |
 | 2. Real-Core Session and Defined Failures | 3/3 | Complete    | 2026-11-01 |
 | 3. Game Progress Across Process Restart | 3/3 | Complete    | 2026-11-01 |
-| 4. Reproducible Installed Consumer | 0/TBD | Not started | - |
+| 4. Reproducible Installed Consumer | 1/4 | In Progress | - |
 
 ## Coverage and Evidence Limits
 
