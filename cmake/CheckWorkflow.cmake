@@ -39,6 +39,16 @@ set(_expected_concurrency_group
   "  group: \${{ github.workflow }}-\${{ github.ref }}")
 
 foreach(_line IN LISTS _workflow_lines)
+  # This checker accepts the repository's narrow YAML spelling, not arbitrary
+  # YAML. Fail closed on alternate root keys, aliases, tags and flow forms.
+  if(NOT _line MATCHES "^[ \t]*(#.*)?$" AND NOT _line MATCHES "^[ ]")
+    if(NOT _line STREQUAL "name: Native validation"
+       AND NOT _line STREQUAL "on:"
+       AND NOT _line STREQUAL "concurrency:"
+       AND NOT _line STREQUAL "jobs:")
+      message(FATAL_ERROR "workflow contract: unsupported top-level YAML syntax: ${_line}")
+    endif()
+  endif()
   if(_line STREQUAL "on:")
     set(_inside_on TRUE)
   elseif(_inside_on AND _line MATCHES "^[A-Za-z_][A-Za-z0-9_-]*:")
@@ -46,6 +56,12 @@ foreach(_line IN LISTS _workflow_lines)
   endif()
 
   set(_trigger_key "")
+  if(_inside_on AND NOT _line STREQUAL "on:"
+     AND NOT _line MATCHES "^[ \t]*(#.*)?$"
+     AND NOT _line STREQUAL "  workflow_dispatch:")
+    message(FATAL_ERROR
+      "workflow contract: unexpected trigger syntax; only literal workflow_dispatch is allowed: ${_line}")
+  endif()
   if(_inside_on AND _line MATCHES "^  ([A-Za-z0-9_-]+):")
     set(_trigger_key "${CMAKE_MATCH_1}")
   elseif(_inside_on AND _line MATCHES "^  \"([A-Za-z0-9_-]+)\":")
