@@ -1,0 +1,317 @@
+#!/bin/sh
+set -eu
+MODE=${1---smoke}
+if [ "$MODE" != "--smoke" ]; then
+  echo "relocation consumer: unsupported mode '$MODE'" >&2
+  exit 2
+fi
+OS_NAME=$(uname -s)
+ARCH_NAME=$(uname -m)
+if [ "$OS_NAME" != Darwin ] || [ "$ARCH_NAME" != arm64 ]; then
+  echo "relocation consumer: D-06 control requires Darwin/arm64; found $OS_NAME/$ARCH_NAME" >&2
+  exit 2
+fi
+ROOT_DIR=$(CDPATH= cd "$(dirname "$0")/../.." && pwd -P)
+BUILD_DIR="$ROOT_DIR/build/check"
+if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
+  echo "relocation consumer: configure the canonical build first with ./scripts/check.sh" >&2
+  exit 2
+fi
+umask 077
+NONCE="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+SCRATCH=$(mktemp -d /private/tmp/libfuturo-relocate.XXXXXX)
+CONTROL_STAGE="$BUILD_DIR/.relocation-control-$NONCE"
+STAGE_ROOT="$BUILD_DIR/relocation-stage-$NONCE"
+STAGE_PREFIX="$STAGE_ROOT/prefix"
+MOVED_PREFIX="$SCRATCH/moved-prefix"
+CONSUMER_SOURCE="$SCRATCH/consumer-source"
+CONSUMER_BUILD="$SCRATCH/consumer-build"
+REPORT_TMP="$SCRATCH/relocation-report.txt"
+REPORT_ROOT="$BUILD_DIR/relocation-reports"
+REPORT_PATH="$REPORT_ROOT/relocate-$NONCE.txt"
+ROOT_MODE=$(stat -f %Lp "$ROOT_DIR")
+BUILD_MODE=$(stat -f %Lp "$BUILD_DIR")
+PATHS_PROTECTED=0
+HELPER_PID=
+restore_original_paths() {
+  restore_error=0
+  chmod "$ROOT_MODE" "$ROOT_DIR" 2>/dev/null || restore_error=1
+  chmod "$BUILD_MODE" "$BUILD_DIR" 2>/dev/null || restore_error=1
+  if [ "$restore_error" -ne 0 ]; then
+    echo "relocation consumer: could not restore original source/build permissions" >&2
+    return 1
+  fi
+  PATHS_PROTECTED=0
+}
+cleanup() {
+  cleanup_status=$?
+  trap - EXIT
+  if [ -n "$HELPER_PID" ]; then
+    kill -TERM "$HELPER_PID" 2>/dev/null || true
+    wait "$HELPER_PID" 2>/dev/null || true
+  fi
+  if [ "$PATHS_PROTECTED" -eq 1 ]; then
+    restore_original_paths || cleanup_status=1
+  fi
+  [ ! -d "$CONTROL_STAGE" ] || /bin/rm -rf "$CONTROL_STAGE"
+  [ ! -d "$STAGE_ROOT" ] || /bin/rm -rf "$STAGE_ROOT"
+  /bin/rm -rf "$SCRATCH"
+  exit "$cleanup_status"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+cd "$SCRATCH"
+probe_original_paths() {
+  /bin/sh -c '
+    source_dir=$1; build_dir=$2; stage_dir=$3
+    source_file=$4; build_file=$5; stage_file=$6
+    for path in "$source_dir" "$build_dir" "$stage_dir"; do
+      if (CDPATH= cd "$path" >/dev/null 2>&1); then
+        printf "original directory remained traversable: %s\n" "$path" >&2
+        exit 1
+      fi
+    done
+    for path in "$source_file" "$build_file" "$stage_file"; do
+      if [ -r "$path" ]; then
+        printf "original file remained readable: %s\n" "$path" >&2
+        exit 1
+      fi
+    done
+  ' probe "$1" "$2" "$3" "$1/CMakeLists.txt" "$2/CMakeCache.txt" "$4"
+}
+protect_original_paths() {
+  PATHS_PROTECTED=1
+  chmod 000 "$BUILD_DIR"
+  chmod 000 "$ROOT_DIR"
+}
+printf 'format=libfuturo-relocation-smoke-v1\n' > "$REPORT_TMP"
+printf 'isolation=candidate-directory-permissions\n' >> "$REPORT_TMP"
+
+# Calibrate normal cleanup against the real checkout, build, and staging paths.
+/bin/mkdir -p "$CONTROL_STAGE"
+printf 'stage-control\n' > "$CONTROL_STAGE/marker"
+CONTROL_STAGE_MODE=$(stat -f %Lp "$CONTROL_STAGE")
+chmod 000 "$CONTROL_STAGE"
+protect_original_paths
+if ! probe_original_paths "$ROOT_DIR" "$BUILD_DIR" "$CONTROL_STAGE" "$CONTROL_STAGE/marker"; then
+  restore_original_paths
+  chmod "$CONTROL_STAGE_MODE" "$CONTROL_STAGE"
+  echo 'relocation consumer: normal isolation control did not block every original path' >&2
+  exit 1
+fi
+restore_original_paths
+chmod "$CONTROL_STAGE_MODE" "$CONTROL_STAGE"
+for path in "$ROOT_DIR/CMakeLists.txt" "$BUILD_DIR/CMakeCache.txt" "$CONTROL_STAGE/marker"; do
+  [ -r "$path" ] || { echo "relocation consumer: normal control did not restore $path" >&2; exit 1; }
+done
+printf 'normal-control=blocked-and-restored\n' >> "$REPORT_TMP"
+
+# A separate helper proves cleanup after deliberate SIGTERM.
+INTERRUPT_HELPER="$SCRATCH/interruption-control.sh"
+INTERRUPT_FIFO="$SCRATCH/interruption.fifo"
+INTERRUPT_READY="$SCRATCH/interruption.ready"
+INTERRUPT_RESULT="$SCRATCH/interruption.result"
+cat > "$INTERRUPT_HELPER" <<'SH'
+#!/bin/sh
+set -eu
+source_dir=$1; build_dir=$2; stage_dir=$3; fifo=$4; ready_file=$5; result_file=$6
+source_mode=$(stat -f %Lp "$source_dir")
+build_mode=$(stat -f %Lp "$build_dir")
+stage_mode=$(stat -f %Lp "$stage_dir")
+restored=0
+restore() {
+  [ "$restored" -eq 0 ] || return 0
+  chmod "$source_mode" "$source_dir" 2>/dev/null || return 1
+  chmod "$build_mode" "$build_dir" 2>/dev/null || return 1
+  chmod "$stage_mode" "$stage_dir" 2>/dev/null || return 1
+  restored=1
+  if [ "$(stat -f %Lp "$source_dir")" = "$source_mode" ] &&
+     [ "$(stat -f %Lp "$build_dir")" = "$build_mode" ] &&
+     [ "$(stat -f %Lp "$stage_dir")" = "$stage_mode" ]; then
+    printf 'restored\n' > "$result_file"
+  else
+    printf 'restore-failed\n' > "$result_file"
+    return 1
+  fi
+}
+on_signal() { restore; exit 143; }
+trap restore EXIT
+trap on_signal HUP INT TERM
+chmod 000 "$stage_dir"
+chmod 000 "$build_dir"
+chmod 000 "$source_dir"
+for path in "$source_dir/CMakeLists.txt" "$build_dir/CMakeCache.txt" "$stage_dir/marker"; do
+  if [ -r "$path" ] || (CDPATH= cd "$(dirname "$path")" >/dev/null 2>&1); then
+    echo "interruption probe found an accessible original path: $path" >&2
+    exit 1
+  fi
+done
+: > "$ready_file"
+read value < "$fifo" 2>/dev/null || true
+SH
+chmod 700 "$INTERRUPT_HELPER"
+/usr/bin/mkfifo "$INTERRUPT_FIFO"
+/bin/sh "$INTERRUPT_HELPER" "$ROOT_DIR" "$BUILD_DIR" "$CONTROL_STAGE" \
+  "$INTERRUPT_FIFO" "$INTERRUPT_READY" "$INTERRUPT_RESULT" &
+HELPER_PID=$!
+attempt=0
+while [ ! -f "$INTERRUPT_READY" ] && [ "$attempt" -lt 100 ]; do
+  /bin/sleep 0.05
+  attempt=$((attempt + 1))
+done
+if [ ! -f "$INTERRUPT_READY" ]; then
+  echo 'relocation consumer: interruption control did not reach its blocked state' >&2
+  exit 1
+fi
+kill -TERM "$HELPER_PID"
+if wait "$HELPER_PID"; then
+  helper_status=0
+else
+  helper_status=$?
+fi
+HELPER_PID=
+if [ "$helper_status" -ne 143 ] || [ ! -f "$INTERRUPT_RESULT" ] ||
+    [ "$(cat "$INTERRUPT_RESULT")" != restored ]; then
+  echo "relocation consumer: interrupted control failed cleanup (exit $helper_status)" >&2
+  exit 1
+fi
+for path in "$ROOT_DIR/CMakeLists.txt" "$BUILD_DIR/CMakeCache.txt" "$CONTROL_STAGE/marker"; do
+  [ -r "$path" ] || { echo "relocation consumer: interruption did not restore $path" >&2; exit 1; }
+done
+printf 'interruption-control=blocked-and-restored\n' >> "$REPORT_TMP"
+/bin/rm -rf "$CONTROL_STAGE"
+
+if ! command -v cmake >/dev/null 2>&1; then
+  echo 'relocation consumer: cmake is unavailable' >&2
+  exit 2
+fi
+CMAKE_BIN=$(command -v cmake)
+CLANG_PATH=$(xcrun --find clang)
+SDK_PATH=$(xcrun --show-sdk-path)
+DEVELOPER_DIR=$(xcode-select -p)
+TOOL_PATH="$(dirname "$CMAKE_BIN"):$(dirname "$CLANG_PATH"):/usr/bin:/bin:/usr/sbin:/sbin:/Library/Apple/usr/bin"
+/bin/mkdir -p "$SCRATCH/home" "$CONSUMER_SOURCE" "$STAGE_PREFIX"
+"$CMAKE_BIN" --build "$BUILD_DIR" --target libfuturo --parallel 2
+"$CMAKE_BIN" --install "$BUILD_DIR" --prefix "$STAGE_PREFIX"
+if [ ! -f "$STAGE_PREFIX/lib/cmake/libfuturo/libfuturoConfig.cmake" ] ||
+   [ ! -f "$STAGE_PREFIX/lib/cmake/nesturbator/nesturbatorConfig.cmake" ] ||
+   [ ! -f "$STAGE_PREFIX/share/licenses/libfuturo/LICENSE" ] ||
+   [ ! -f "$STAGE_PREFIX/LICENSE" ]; then
+  echo 'relocation consumer: installed package config, archive, or notice is missing' >&2
+  exit 1
+fi
+/bin/mkdir -p "$STAGE_PREFIX/share/licenses/nesturbator"
+/bin/cp "$STAGE_PREFIX/LICENSE" "$STAGE_PREFIX/share/licenses/nesturbator/LICENSE"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/CMakeLists.txt" "$CONSUMER_SOURCE/CMakeLists.txt"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/nesturbator_session.c" "$CONSUMER_SOURCE/nesturbator_session.c"
+/bin/mv "$STAGE_ROOT" "$SCRATCH/original-stage"
+/bin/mv "$SCRATCH/original-stage/prefix" "$MOVED_PREFIX"
+/bin/rmdir "$SCRATCH/original-stage"
+if [ -e "$STAGE_ROOT" ] || [ -e "$STAGE_PREFIX" ]; then
+  echo 'relocation consumer: original staging path still exists after relocation' >&2
+  exit 1
+fi
+
+kill_tree() {
+  target_pid=$1
+  signal_name=$2
+  for child_pid in $(pgrep -P "$target_pid" 2>/dev/null || true); do
+    kill_tree "$child_pid" "$signal_name"
+  done
+  kill -"$signal_name" "$target_pid" 2>/dev/null || true
+}
+run_bounded() {
+  label=$1
+  timeout_seconds=$2
+  shift 2
+  "$@" > "$SCRATCH/$label.log" 2>&1 &
+  command_pid=$!
+  started_at=$(date +%s)
+  timed_out=0
+  while kill -0 "$command_pid" 2>/dev/null; do
+    now=$(date +%s)
+    if [ $((now - started_at)) -ge "$timeout_seconds" ]; then
+      timed_out=1
+      kill_tree "$command_pid" TERM
+      /bin/sleep 1
+      kill_tree "$command_pid" KILL
+      break
+    fi
+    /bin/sleep 1
+  done
+  if wait "$command_pid"; then
+    command_status=0
+  else
+    command_status=$?
+  fi
+  if [ "$timed_out" -eq 1 ]; then
+    echo "relocation consumer: $label exceeded ${timeout_seconds}s" >&2
+    return 124
+  fi
+  if [ "$command_status" -ne 0 ]; then
+    echo "relocation consumer: $label failed (exit $command_status)" >&2
+    cat "$SCRATCH/$label.log" >&2
+    return "$command_status"
+  fi
+}
+run_isolated_stage() {
+  stage_name=$1
+  timeout_limit=$2
+  shift 2
+  protect_original_paths
+  if ! probe_original_paths "$ROOT_DIR" "$BUILD_DIR" "$STAGE_ROOT" \
+      "$STAGE_ROOT/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake"; then
+    restore_original_paths
+    echo "relocation consumer: $stage_name isolation probe did not block original paths" >&2
+    return 1
+  fi
+  if run_bounded "$stage_name" "$timeout_limit" "$@"; then
+    stage_status=0
+  else
+    stage_status=$?
+  fi
+  restore_original_paths
+  [ "$stage_status" -eq 0 ] || return "$stage_status"
+  printf '%s=passed\n' "$stage_name" >> "$REPORT_TMP"
+}
+run_isolated_stage configure 60 /usr/bin/env -i \
+  "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+  "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
+  -S "$CONSUMER_SOURCE" -B "$CONSUMER_BUILD" \
+  -DEXPECTED_INSTALL_PREFIX="$MOVED_PREFIX" \
+  -DCMAKE_PREFIX_PATH="$MOVED_PREFIX" \
+  -DCMAKE_FIND_ROOT_PATH="$MOVED_PREFIX" \
+  -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
+  -DCMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH=FALSE \
+  -DCMAKE_FIND_USE_PACKAGE_ROOT_PATH=FALSE \
+  -DCMAKE_FIND_USE_PACKAGE_REGISTRY=FALSE \
+  -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=FALSE \
+  -DCMAKE_FIND_PACKAGE_NO_PACKAGE_REGISTRY=TRUE \
+  -DCMAKE_FIND_PACKAGE_NO_SYSTEM_PACKAGE_REGISTRY=TRUE \
+  -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_C_COMPILER="$CLANG_PATH" \
+  -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DCMAKE_OSX_SYSROOT="$SDK_PATH"
+run_isolated_stage build 60 /usr/bin/env -i \
+  "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+  "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
+  --build "$CONSUMER_BUILD" --target nesturbator_installed_consumer --parallel 2
+run_isolated_stage run 30 /usr/bin/env -i \
+  "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+  "DEVELOPER_DIR=$DEVELOPER_DIR" \
+  "$CONSUMER_BUILD/nesturbator_installed_consumer"
+if ! grep -Fq \
+  'nesturbator_installed_consumer: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass' \
+  "$SCRATCH/run.log"; then
+  echo 'relocation consumer: installed session did not emit its exact success marker' >&2
+  cat "$SCRATCH/run.log" >&2
+  exit 1
+fi
+printf 'success-marker=nesturbator_installed_consumer\n' >> "$REPORT_TMP"
+cat "$CONSUMER_BUILD/package-resolution.txt" >> "$REPORT_TMP"
+/bin/mkdir -p "$REPORT_ROOT"
+/bin/cp "$REPORT_TMP" "$REPORT_PATH"
+REPORT_REL=$(printf '%s' "$REPORT_PATH" | sed "s|^$ROOT_DIR/||")
+printf 'relocation consumer: smoke passed; evidence=%s\n' "$REPORT_REL"
