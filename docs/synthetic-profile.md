@@ -21,6 +21,12 @@ The profile supports logical input, bounded execution, Gray8 software video, sig
 
 These guest-work limits do not promise a wall-time deadline, preemption, or cancellation. Each call is synchronous. Callers serialize all calls per instance, including destruction; callbacks must not reenter that instance. No concurrency or interruption guarantee is provided.
 
+`LF_CAP_SNAPSHOT`, `LF_CAP_HARDWARE_VIDEO`, and
+`LF_CAP_CONCURRENT_USE` are known capabilities that return `LF_UNSUPPORTED`
+with `supported=0`. An unknown capability identifier returns
+`LF_INVALID_ARGUMENT` and also clears `supported` to zero. Independent instances
+may be interleaved by sequential calls; that does not qualify concurrent calls.
+
 ## Input and state transitions
 
 An instance starts at step `n=0`, accumulator `a=0`, pending input `0`, media bytes `[76,70,0,0]`, and guest generation `0`. A valid `lf_set_input` replaces pending logical buttons without advancing guest state. At the start of the next positive-work `lf_advance`, the current input is sampled once and held for every step in that call. A zero-work advance does not sample input or produce output. Repeating an advance is stateful; it advances again.
@@ -51,6 +57,11 @@ After each positive call, the synthetic guest's four media bytes are `[76,70,n,a
 
 This is an in-memory guest result. The profile does not import media, access files, acknowledge durable storage, or demonstrate recovery across process restart.
 
+The profile does not load cartridge content. A well-formed `lf_load` request
+returns `LF_UNSUPPORTED`; a missing request or a record with the wrong
+`struct_size` returns `LF_INVALID_ARGUMENT`. Either result leaves guest state
+and pending input unchanged.
+
 ## Ownership, errors, and postconditions
 
 | Object | Owner and lifetime |
@@ -74,7 +85,7 @@ This is an in-memory guest result. The profile does not import media, access fil
 
 Each extensible record begins with `struct_size`. This revision accepts exactly `sizeof(record)` and does not inspect other fields until that size is validated. Required pointers must refer to valid, aligned, readable/writable memory as appropriate. The caller must keep output buffers disjoint from records and instance storage. A C API around trusted native code is not a sandbox: a faulty in-process core can still crash or corrupt its host.
 
-The canonical boundary test exercises work counts `0`, `1`, `4`, and `5`; the eight-step lifetime limit and rejected ninth step; input masks `0`, `3`, and `4`; and short, exact, and one-over capacities. For a packed two-row image, stride `1` is invalid and capacities `0` or `3` are short while `4` and `5` are sufficient. At stride `3`, the touched extent is five bytes and row padding remains host-owned. A `SIZE_MAX` stride is rejected when checked extent arithmetic overflows, before output access. A one-step audio call needs two samples: capacities `0` and `1` reject, while `2` and `3` succeed. Media-copy capacities `3`, `4`, and `5` cover short, exact, and one-over cases. Rejected advances preserve guest position, media generation, pending input, and output buffers; a following valid call is compared with a clean reference instance. These checks are representative public-boundary evidence for this profile, not an exhaustive claim about arbitrary native pointers or other profiles.
+The canonical boundary test exercises work counts `0`, `1`, `4`, and `5`; the eight-step lifetime limit and rejected ninth step; input masks `0`, `3`, and `4`; and short, exact, and one-over capacities. For a packed two-row image, stride `1` is invalid and capacities `0` or `3` are short while `4` and `5` are sufficient. At stride `3`, the touched extent is five bytes: capacity `5` succeeds while the one-under capacity `4` is rejected before progress or writes. Row padding and trailing canaries remain host-owned. A `SIZE_MAX` stride is rejected when checked extent arithmetic overflows, before output access. A one-step audio call needs two samples: capacities `0` and `1` reject, while `2` and `3` succeed. A four-step call needs eight samples; a two-sample capacity demonstrates bounded-output pressure, while capacity `8` or `9` succeeds. Media-copy capacities `3`, `4`, and `5` cover short, exact, and one-over cases. Rejected advances preserve guest position, media generation, pending input, and output buffers; a following valid call is compared with a clean reference instance. Allocation refusal at each create allocation leaves no owner and frees every partial allocation; an independently tracked session still matches its same-history control. These checks are representative public-boundary evidence for this profile, not an exhaustive claim about arbitrary native pointers or other profiles.
 
 ## Compatibility and fixture provenance
 
