@@ -99,7 +99,7 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 - [x] 02-05-PLAN.md — Complete finite 307-case parser matrix
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 02-06-PLAN.md — 21 allocation layouts, executable positives and status/state calibration
+- [x] 02-06-PLAN.md — 21 allocation layouts, executable positives and status/state calibration
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 02-07-PLAN.md — Isolated parser/CPU instrumentation and normal archive checks
@@ -176,7 +176,7 @@ Execution order, after the relevant phase planning: Phase 1 → Phase 2 → Phas
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Executable Synthetic Session | 5/5 | Complete    | 2026-10-31 |
-| 2. Real-Core Session and Defined Failures | 5/8 | In Progress — gap closure; CORE-03 pending | Pending |
+| 2. Real-Core Session and Defined Failures | 6/8 | In Progress — gap closure; CORE-03 pending | Pending |
 | 3. Game Progress Across Process Restart | 3/3 | Complete    | 2026-11-01 |
 | 4. Reproducible Installed Consumer | 4/4 | Complete    | 2026-11-01 |
 

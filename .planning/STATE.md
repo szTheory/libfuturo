@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Real-Core Session and Defined Failures
 status: executing
-stopped_at: Completed 02-05-PLAN.md
-last_updated: "2026-11-01T19:56:06.026Z"
+stopped_at: Completed 02-06-PLAN.md
+last_updated: "2026-11-01T20:24:29.722Z"
 last_activity: 2026-11-01
 last_activity_desc: Phase 02 execution started
-state_head: 6317ea2db3216143cec93ca46507c9b007c1681d
+state_head: 708b8570ddcb9912cd97c1577e462627186671c0
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 20
-  completed_plans: 17
+  completed_plans: 18
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-01)
 ## Current Position
 
 Phase: 02 (Real-Core Session and Defined Failures) — EXECUTING
-Plan: 6 of 8
+Plan: 7 of 8
 Status: Ready to execute
 Acceptance: CORE-03 and Phase 02 runtime verification remain pending
 Last activity: 2026-11-01 — Phase 02 execution started
@@ -77,6 +77,7 @@ Progress: [████████░░] 75%
 | Phase 04 P4 | 17 min | 2 tasks | 6 files |
 | Phase 02 P04 | 20min | 2 tasks | 5 files |
 | Phase 02 P05 | 23min | 2 tasks | 5 files |
+| Phase 02 P06 | 22min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -119,6 +120,9 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 04]: Use stable IDs for shared contract obligations and keep profile-specific values in profile documentation. — This ties public declarations, examples, profiles, and conformance assertions to one shared normative baseline while preserving each selected core profile as the authority for its own concrete limits and behavior.
 - [Phase 04]: Classify CTest cancellation from a recorded process signal and exit status alongside the fresh JSON inventory and JUnit report. — The local CTest interruption probe showed SIGTERM exits 143 and leaves JUnit absent, while ordinary failure, timeout, and missing registration have other report/log evidence. JUnit alone cannot identify cancellation, so the route retains parent-process facts and fails closed when they are absent.
 - [Phase 02]: The full load corpus is a fixed 307-ID inventory in canonical A/H/S/B/R/I/E/X order; accepted classifications never advance guest state, and CORE-03 stays pending for the remaining gap plans.
+- [Phase 02]: Normalize selected-core save generation to the public loaded-session generation
+- [Phase 02]: Measure each candidate allocation baseline before injecting every observed ordinal in both session histories
+- [Phase 02]: Calibrate wrong-status and real state divergence through shared public-consumer comparators
 
 ### Pending Todos
 
@@ -143,7 +147,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-11-01T19:56:05.822Z
-Stopped at: Completed 02-05-PLAN.md
+Last session: 2026-11-01T20:24:29.583Z
+Stopped at: Completed 02-06-PLAN.md
 Resume file: None
 Next useful action: The phase orchestrator continues `$gsd-execute-phase 02 --gaps-only` with Plans 02-06 through 02-08; Plans 02-04 and 02-05 are implemented. The fixed 307-case matrix and canonical local route pass. CORE-03 remains pending for the remaining allocation/positive-path, instrumentation and installed-proof work, followed by Phase 02 verification. Preserve the completed Phase 02 evidence and milestone summaries. Finish shared source/docs work before separately refreshing affected Phase 01/03/04 snapshots. No next-phase work, hosted dispatch, fuzz campaign, sibling changes, publication, release or archive is authorized. Plans, matrix, decisions, validation reconciliation, implementation and checker evidence are saved in the Phase 02 directory. It is safe to clear context after the execution and metadata commits; the phase orchestrator acts next.
