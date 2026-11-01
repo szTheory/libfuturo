@@ -557,6 +557,41 @@ static int load_advance_pair_frame(lf_instance *subject,
   return ok;
 }
 
+static int load_advance_single_frame(lf_instance *instance,
+                                     const char *case_id) {
+  _Alignas(max_align_t)
+      uint8_t video[LOAD_GUARD_BYTES + LOAD_VIDEO_CAPACITY + LOAD_GUARD_BYTES];
+  _Alignas(max_align_t)
+      uint8_t audio[LOAD_GUARD_BYTES + LOAD_AUDIO_STORAGE_BYTES +
+                    LOAD_GUARD_BYTES];
+  lf_run_request request = {
+      .struct_size = sizeof(request),
+      .work_units = 1U,
+      .video_data = video + LOAD_GUARD_BYTES,
+      .video_capacity_bytes = LOAD_VIDEO_CAPACITY,
+      .video_stride_bytes = LOAD_VIDEO_STRIDE,
+      .audio_data = (int16_t *)(void *)(audio + LOAD_GUARD_BYTES),
+      .audio_capacity_samples = LOAD_AUDIO_CAPACITY,
+  };
+  lf_run_result result = {.struct_size = sizeof(result)};
+  if (instance == NULL) {
+    return 0;
+  }
+  memset(video, 0xa5, sizeof(video));
+  memset(audio, 0xa5, sizeof(audio));
+  if (lf_advance(instance, &request, &result) != LF_OK ||
+      result.actual_units != 1U || result.video_valid != 1U ||
+      result.audio_valid != 1U || result.core_ticks_valid != 1U ||
+      !load_has_byte_guard(video, LOAD_VIDEO_CAPACITY, 0xa5U) ||
+      !load_has_byte_guard(audio, LOAD_AUDIO_STORAGE_BYTES, 0xa5U)) {
+    (void)fprintf(stderr,
+                  "load_corpus: diverge_state_advance_failed case=%s\n",
+                  case_id);
+    return 0;
+  }
+  return 1;
+}
+
 static int load_check_unloaded_refusal(
     const uint8_t *fixture, size_t fixture_extent,
     const lf_load_case *load_case) {
@@ -1221,7 +1256,8 @@ static int load_run_loaded_refusal_case(const lf_load_case *load_case,
                                         const char *layout_id,
                                         size_t fail_ordinal,
                                         size_t expected_count,
-                                        const size_t *expected_sizes) {
+                                        const size_t *expected_sizes,
+                                        int diverge_state) {
   load_allocation_tracker subject_tracker = {0};
   load_allocation_tracker control_tracker = {0};
   load_allocation_tracker subject_before;
@@ -1333,8 +1369,18 @@ static int load_run_loaded_refusal_case(const lf_load_case *load_case,
                                 fixture_extent) ||
       !load_case_io_unchanged(load_case, span, &request, &result,
                               configuration, &request_before, &result_before,
-                              configuration_before) ||
-      !load_snapshot_profile(&profile_after) ||
+                              configuration_before)) {
+    (void)fprintf(stderr,
+                  "load_corpus: loaded_case_mismatch case=%s expected=%s actual=%s\n",
+                  load_case->id, load_status_name(expected_status),
+                  load_status_name(status));
+    goto cleanup;
+  }
+  if (diverge_state != 0 &&
+      !load_advance_single_frame(subject, load_case->id)) {
+    goto cleanup;
+  }
+  if (!load_snapshot_profile(&profile_after) ||
       !load_same_profile(&profile_before, &profile_after) ||
       !load_copy_media(subject, &subject_media) ||
       !load_copy_media(control, &control_media) ||
@@ -1584,7 +1630,7 @@ static int run_matrix_batch(const lf_load_matrix_case *matrix_cases,
       if (case_ok != 0) {
         case_ok = load_run_loaded_refusal_case(&load_case, span,
                                                &actual_status, NULL, 0U, 0U,
-                                               NULL);
+                                               NULL, 0);
       }
     }
     if (case_ok == 0 || actual_status != load_case.expected_status ||
@@ -1925,7 +1971,7 @@ static int run_admission(size_t *executed_out, int print_summary) {
       case_ok = load_run_unloaded_case(load_case, &span, NULL);
       if (case_ok != 0 && load_case->instance_null == 0U) {
         case_ok = load_run_loaded_refusal_case(load_case, &span, NULL, NULL,
-                                               0U, 0U, NULL);
+                                               0U, 0U, NULL, 0);
       }
     }
     if (case_ok == 0 ||
@@ -2191,7 +2237,7 @@ static int run_candidate_allocation_classes(void) {
                                      refusal_case.actual_extent) ||
           !load_run_loaded_refusal_case(
               &refusal_case, &span, NULL, allocation_class->id, ordinal,
-              observed_count, observed_sizes)) {
+              observed_count, observed_sizes, 0)) {
         (void)fprintf(stderr,
                       "load_corpus: allocation_ordinal_failed layout=%s source_case=%s ordinal=%zu observed_count=%zu\n",
                       allocation_class->id, allocation_class->matrix_case_id,
@@ -2664,6 +2710,42 @@ static int run_known_positive_replacement(void) {
   return 1;
 }
 
+static int run_wrong_status_control(void) {
+  load_content_span span = {0};
+  lf_load_case wrong_status = lf_load_tracer_h01_01;
+  int result = 0;
+  if (!load_content_span_create(&span, LOAD_MAX_ACCESSIBLE_BYTES)) {
+    (void)fprintf(stderr, "load_corpus: wrong_status_setup_failed\n");
+    return 1;
+  }
+  wrong_status.expected_status = LF_OK;
+  if (!load_content_span_prepare(&span, wrong_status.header,
+                                wrong_status.actual_extent)) {
+    load_content_span_destroy(&span);
+    (void)fprintf(stderr, "load_corpus: wrong_status_setup_failed\n");
+    return 1;
+  }
+  result = load_run_unloaded_case(&wrong_status, &span, NULL);
+  load_content_span_destroy(&span);
+  return result == 0 ? 1 : 0;
+}
+
+static int run_diverge_state_control(void) {
+  load_content_span span = {0};
+  int result = 0;
+  if (!load_content_span_create(&span, LOAD_MAX_ACCESSIBLE_BYTES) ||
+      !load_content_span_prepare(&span, lf_load_tracer_h01_01.header,
+                                lf_load_tracer_h01_01.actual_extent)) {
+    load_content_span_destroy(&span);
+    (void)fprintf(stderr, "load_corpus: diverge_state_setup_failed\n");
+    return 1;
+  }
+  result = load_run_loaded_refusal_case(
+      &lf_load_tracer_h01_01, &span, NULL, NULL, 0U, 0U, NULL, 1);
+  load_content_span_destroy(&span);
+  return result == 0 ? 1 : 0;
+}
+
 int main(int argc, char **argv) {
   int ok = 0;
   if (argc != 2 || argv == NULL) {
@@ -2700,6 +2782,12 @@ int main(int argc, char **argv) {
   }
   if (strcmp(argv[1], "--positives") == 0) {
     return run_known_positive_replacement() == 0 ? 1 : 0;
+  }
+  if (strcmp(argv[1], "--wrong-status") == 0) {
+    return run_wrong_status_control();
+  }
+  if (strcmp(argv[1], "--diverge-state") == 0) {
+    return run_diverge_state_control();
   }
   (void)fprintf(stderr,
                 "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--all|--manifest|--allocations|--positives|--wrong-status|--diverge-state\n");
