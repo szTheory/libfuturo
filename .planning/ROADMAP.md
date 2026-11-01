@@ -107,12 +107,12 @@ The maintainer approved the [requirements](REQUIREMENTS.md) and this four-phase 
 4. A controlled host write failure leaves the previous committed save recoverable, while successful acknowledgment names the exact payload/generation actually written; serialization or a dirty flag alone never counts as durable storage.
 5. An integrator regenerates the real input/A/V/save fixtures from owned source and recorded generation inputs, checks their identities and applicable rights/notices, and runs the save/restart and failed-write checks through the growing canonical verification route.
 
-**Plans:** Not planned
+**Plans:** 2/3 plans executed; 2/3 complete
 **Wave 1**
 - [x] 03-01-PLAN.md
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 03-02-PLAN.md
+- [x] 03-02-PLAN.md
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 03-03-PLAN.md
@@ -148,7 +148,7 @@ Execution order, after the relevant phase planning: Phase 1 → Phase 2 → Phas
 |-------|----------------|--------|-----------|
 | 1. Executable Synthetic Session | 5/5 | Complete    | 2026-10-31 |
 | 2. Real-Core Session and Defined Failures | 3/3 | Complete    | 2026-11-01 |
-| 3. Game Progress Across Process Restart | 1/3 | In Progress | - |
+| 3. Game Progress Across Process Restart | 2/3 | In Progress | - |
 | 4. Reproducible Installed Consumer | 0/TBD | Not started | - |
 
 ## Coverage and Evidence Limits
