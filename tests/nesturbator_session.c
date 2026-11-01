@@ -14,6 +14,16 @@
 
 #include <libfuturo/libfuturo.h>
 
+#include "nesturbator_save_fixture.h"
+#include "nesturbator_save_oracle.h"
+
+#define SAVE_FIXTURE_RAM_BYTES LF_SAVE_ORACLE_EXTENT_BYTES
+#define SAVE_FIXTURE_EXPECTED_BYTE LF_SAVE_ORACLE_COMMITTED_BYTE
+#define SAVE_FIXTURE_CONTINUATION_BYTE LF_SAVE_ORACLE_CONTINUATION_BYTE
+#define SAVE_CONTENT_IDENTITY LF_SAVE_ORACLE_CONTENT_IDENTITY
+#define SAVE_MEDIA_IDENTITY LF_SAVE_ORACLE_MEDIA_IDENTITY
+#define SAVE_CONFIGURATION_IDENTITY LF_SAVE_ORACLE_CONFIGURATION_IDENTITY
+
 #ifndef LIBFUTURO_NESTURBATOR_SOURCE_REVISION
 #define LIBFUTURO_NESTURBATOR_SOURCE_REVISION "unverified"
 #endif
@@ -37,38 +47,10 @@
   (VIDEO_STRIDE_BYTES * (VIDEO_HEIGHT - 1U) + VIDEO_WIDTH * 3U)
 #define AUDIO_MAX_SAMPLES 799U
 #define FIXTURE_MAX_WARMUP_FRAMES 120U
-#define SAVE_FIXTURE_RAM_BYTES 8192U
-#define SAVE_FIXTURE_PRG_BANKS 2U
-#define SAVE_FIXTURE_PRG_BYTES (32U * 1024U)
-#define SAVE_FIXTURE_VECTOR_OFFSET (SAVE_FIXTURE_PRG_BYTES - 6U)
-#define SAVE_FIXTURE_TOTAL_BYTES \
-  (FIXTURE_HEADER_BYTES + SAVE_FIXTURE_PRG_BYTES + FIXTURE_CHR_BYTES)
-#define SAVE_FIXTURE_EXPECTED_BYTE 3U
-#define SAVE_FIXTURE_CONTINUATION_BYTE 4U
-#define SAVE_CONTENT_IDENTITY "libfuturo-mmc1-battery-fixture-v1"
-#define SAVE_MEDIA_IDENTITY "nesturbator-save-ram-v1"
-#define SAVE_CONFIGURATION_IDENTITY "nesturbator-default"
-#define SAVE_CONTENT_IDENTITY_CAPACITY 64U
-#define SAVE_CONFIGURATION_IDENTITY_CAPACITY 40U
-#define SAVE_MEDIA_IDENTITY_CAPACITY 40U
 
 extern char **environ;
 
 static const uint8_t k_save_magic[8] = {'L', 'F', 'S', 'A', 'V', 'E', '1', 0};
-static const uint8_t k_save_fixture_program[] = {
-    0x78U,                   /* SEI */
-    0xD8U,                   /* CLD */
-    0xA9U, 0x00U,             /* LDA #$00 */
-    0x8DU, 0x00U, 0x20U,      /* STA $2000: disable NMI */
-    0x8DU, 0x01U, 0x20U,      /* STA $2001: disable rendering */
-    0xADU, 0x02U, 0x20U,      /* wait: LDA $2002 */
-    0x10U, 0xFBU,             /* BPL wait */
-    0xADU, 0x00U, 0x60U,      /* LDA $6000 */
-    0x18U,                   /* CLC */
-    0x69U, 0x01U,             /* ADC #$01 */
-    0x8DU, 0x00U, 0x60U,      /* STA $6000: guest changes battery RAM */
-    0x4CU, 0x0AU, 0x80U       /* JMP wait */
-};
 
 typedef struct save_envelope_header {
   uint8_t magic[8];
@@ -76,9 +58,9 @@ typedef struct save_envelope_header {
   uint32_t header_bytes;
   uint64_t extent_bytes;
   uint64_t guest_generation;
-  char content_identity[SAVE_CONTENT_IDENTITY_CAPACITY];
-  char configuration_identity[SAVE_CONFIGURATION_IDENTITY_CAPACITY];
-  char media_identity[SAVE_MEDIA_IDENTITY_CAPACITY];
+  char content_identity[LF_SAVE_ORACLE_CONTENT_IDENTITY_CAPACITY];
+  char configuration_identity[LF_SAVE_ORACLE_CONFIGURATION_IDENTITY_CAPACITY];
+  char media_identity[LF_SAVE_ORACLE_MEDIA_IDENTITY_CAPACITY];
 } save_envelope_header;
 
 typedef struct save_acknowledgment {
@@ -178,7 +160,7 @@ typedef struct allocation_tracker {
   void *live_allocations[2048];
 } allocation_tracker;
 
-static uint8_t k_fixture[SAVE_FIXTURE_TOTAL_BYTES];
+static uint8_t k_fixture[LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES];
 static uint8_t k_video[VIDEO_EXTENT_BYTES];
 static uint8_t k_retained_video[VIDEO_EXTENT_BYTES];
 static int16_t k_audio[AUDIO_MAX_SAMPLES];
@@ -270,37 +252,6 @@ static size_t build_fixture(uint8_t *destination, size_t capacity) {
   for (vector_offset = 0U; vector_offset < 6U; vector_offset += 2U) {
     const size_t offset = (size_t)FIXTURE_PRG_OFFSET +
                           (size_t)FIXTURE_VECTOR_OFFSET + vector_offset;
-    destination[offset] = (uint8_t)(reset_vector & UINT16_C(0x00FF));
-    destination[offset + 1U] =
-        (uint8_t)((reset_vector >> 8U) & UINT16_C(0x00FF));
-  }
-  return total_bytes;
-}
-
-static size_t build_save_fixture(uint8_t *destination, size_t capacity) {
-  static const uint16_t reset_vector = UINT16_C(0x8000);
-  const size_t total_bytes = (size_t)SAVE_FIXTURE_TOTAL_BYTES;
-  size_t vector_offset = 0U;
-
-  if (destination == NULL || capacity < total_bytes ||
-      sizeof(k_save_fixture_program) > (size_t)FIXTURE_PRG_BYTES) {
-    return 0U;
-  }
-  memset(destination, 0, total_bytes);
-  destination[0] = (uint8_t)'N';
-  destination[1] = (uint8_t)'E';
-  destination[2] = (uint8_t)'S';
-  destination[3] = 0x1AU;
-  destination[4] = (uint8_t)SAVE_FIXTURE_PRG_BANKS;
-  destination[5] = (uint8_t)FIXTURE_CHR_BANKS;
-  destination[6] = 0x12U; /* MMC1 mapper and battery-backed PRG RAM. */
-  memset(destination + FIXTURE_PRG_OFFSET, 0xEA,
-         (size_t)FIXTURE_PRG_BYTES);
-  memcpy(destination + FIXTURE_PRG_OFFSET, k_save_fixture_program,
-         sizeof(k_save_fixture_program));
-  for (vector_offset = 0U; vector_offset < 6U; vector_offset += 2U) {
-    const size_t offset = (size_t)FIXTURE_PRG_OFFSET +
-                          (size_t)SAVE_FIXTURE_VECTOR_OFFSET + vector_offset;
     destination[offset] = (uint8_t)(reset_vector & UINT16_C(0x00FF));
     destination[offset + 1U] =
         (uint8_t)((reset_vector >> 8U) & UINT16_C(0x00FF));
@@ -535,6 +486,47 @@ static int emit_fixture(const char *destination) {
   }
   (void)printf("nesturbator_session: emitted generated-nrom bytes=%zu\n",
                fixture_bytes);
+  return 0;
+}
+
+static void save_fixture_digest_hex(const uint8_t digest[32], char hex[65]) {
+  static const char digits[] = "0123456789abcdef";
+  size_t index = 0U;
+  for (index = 0U; index < 32U; ++index) {
+    hex[index * 2U] = digits[(size_t)(digest[index] >> 4U)];
+    hex[index * 2U + 1U] = digits[(size_t)(digest[index] & 0x0FU)];
+  }
+  hex[64] = '\0';
+}
+
+static int emit_save_fixture(const char *destination) {
+  uint8_t fixture[LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES];
+  uint8_t digest[32];
+  char digest_hex[65];
+  const size_t fixture_bytes =
+      lf_build_nesturbator_save_fixture(fixture, sizeof(fixture));
+  FILE *output = NULL;
+  size_t written = 0U;
+  int write_failed = 0;
+  int close_failed = 0;
+  if (destination == NULL || destination[0] == '\0' || fixture_bytes == 0U ||
+      !lf_nesturbator_save_fixture_sha256(fixture, fixture_bytes, digest)) {
+    return 1;
+  }
+  output = fopen(destination, "wb");
+  if (output == NULL) {
+    return 1;
+  }
+  written = fwrite(fixture, 1U, fixture_bytes, output);
+  write_failed = written != fixture_bytes || ferror(output) != 0;
+  close_failed = fclose(output) != 0;
+  if (write_failed || close_failed) {
+    return 1;
+  }
+  save_fixture_digest_hex(digest, digest_hex);
+  (void)printf("nesturbator_session: emitted generated-mmc1-battery bytes=%zu "
+               "sha256=%s\n",
+               fixture_bytes, digest_hex);
   return 0;
 }
 
@@ -2008,17 +2000,7 @@ static int read_all_fd(int fd, void *bytes, size_t extent_bytes) {
 
 static int save_bytes_match_literal(const uint8_t *bytes, size_t extent_bytes,
                                     uint8_t first_byte) {
-  size_t index = 0U;
-  if (bytes == NULL || extent_bytes != (size_t)SAVE_FIXTURE_RAM_BYTES ||
-      bytes[0] != first_byte) {
-    return 0;
-  }
-  for (index = 1U; index < extent_bytes; ++index) {
-    if (bytes[index] != 0U) {
-      return 0;
-    }
-  }
-  return 1;
+  return lf_save_oracle_matches(bytes, extent_bytes, first_byte);
 }
 
 static int advance_save_guest_frame(lf_instance *instance) {
@@ -2209,11 +2191,27 @@ cleanup:
 static int load_save_fixture(lf_instance **instance,
                              lf_load_result *load_result) {
   lf_load_request request = {.struct_size = sizeof(request)};
-  const size_t fixture_bytes = build_save_fixture(k_fixture, sizeof(k_fixture));
+  const size_t fixture_bytes =
+      lf_build_nesturbator_save_fixture(k_fixture, sizeof(k_fixture));
+  uint8_t digest[32];
+  char digest_hex[65];
   lf_status status = LF_OK;
   if (instance == NULL || load_result == NULL || fixture_bytes == 0U) {
     (void)fprintf(stderr,
                   "nesturbator_session: generated MMC1 fixture has invalid extent\n");
+    return 0;
+  }
+  if (!lf_nesturbator_save_fixture_sha256(k_fixture, fixture_bytes, digest) ||
+      !lf_save_oracle_sha256_matches(digest, sizeof(digest))) {
+    if (lf_nesturbator_save_fixture_sha256(k_fixture, fixture_bytes, digest)) {
+      save_fixture_digest_hex(digest, digest_hex);
+      (void)fprintf(stderr,
+                    "nesturbator_session: generated MMC1 fixture digest mismatch: %s\n",
+                    digest_hex);
+    } else {
+      (void)fprintf(stderr,
+                    "nesturbator_session: could not calculate generated fixture digest\n");
+    }
     return 0;
   }
   if (*instance == NULL &&
@@ -2520,6 +2518,9 @@ cleanup:
 
 int main(int argc, char **argv) {
   const uint8_t *pressed_expected_rgb = k_pressed_rgb;
+  if (argc == 3 && strcmp(argv[1], "--emit-save-fixture") == 0) {
+    return emit_save_fixture(argv[2]);
+  }
   if (argc == 3 && strcmp(argv[1], "--save-writer") == 0) {
     return run_save_writer(argv[2]);
   }
