@@ -22,7 +22,7 @@ redistribution that includes this statically linked library.
 | libfuturo source API | Experimental. Names, declarations, and behavior may change; this plan makes no stability promise. |
 | Binary ABI | No stable plugin ABI or cross-build binary compatibility is promised. This integration links a source-built static library into the host process. |
 | nesturbator behavior | The public header reports behavior revision 9, separately from ABI version 1 and library version 0.1.12. The full source pin identifies the tested code, not interchangeable behavior across revisions. |
-| Persistent media | The source core exposes a mutable battery-backed memory span, but libfuturo reports media-copy unsupported in this profile. This phase does not prove save compatibility or host persistence. |
+| Persistent media | The source core exposes a mutable battery-backed memory span. The selected profile supports host-owned copy/import for a loaded cartridge; the generated MMC1 fixture and local consumer prove this one pinned profile's ordinary save/restart path. This is not a cross-core or cross-version save format. |
 | Snapshots | The public adapter reports snapshot support as unavailable. The source header's state format version 3 is not an interchangeability promise. Restore remains optional future work. |
 
 The complete selected profile, public ownership rules, limits, and status
@@ -43,7 +43,7 @@ below.
 | Video | The caller supplies `uint16_t` pixels for 256×240 output and a pitch in pixels. The core API has no allocation-capacity argument. | The adapter owns bounded native scratch, converts through the pinned public palette into RGB24 R/G/B bytes, checks host stride/extent, and publishes only a complete frame. |
 | Audio | Caller-owned mono signed-16 PCM at 48,000/1 Hz; completed frames produce 798 or 799 samples. | The adapter reserves 799 native samples, requires that conservative capacity before positive work, and copies only the produced sample count. |
 | JAM | `NESTURBATOR_STOP_JAM` is latched. Frame output fields are not written; the core may have advanced internally before stopping. | The adapter returns `LF_OK` with `LF_STOP_CORE_HALTED`, no newly completed frame, invalid current A/V and tick validity, and untouched host buffers. It retains only the last valid cumulative tick value as history. Successful load clears the latch; failed load does not. |
-| Battery memory | `nesturbator_get_memory` returns a mutable pointer whose lifetime ends at unload, later successful load, or destroy. The core does no file I/O. | libfuturo reports in-memory media copy unsupported for this profile in Phase 2; no save import/export or durable acknowledgment is claimed. |
+| Battery memory | `nesturbator_get_memory` returns the mutable `NESTURBATOR_MEMORY_SAVE_RAM` span. Its pointer is valid until unload, a later successful load, or destroy. The source reports a guest-write generation; host import does not increment it. The core does no file I/O. | The profile's static `media_extent_bytes` is zero because extent depends on loaded content. After load, `lf_media_info.extent_bytes` reports the exact exposed span. The generated MMC1 fixture returns 8 KiB. `lf_copy_media` makes a caller-owned copy and captures the generation; `lf_import_media` accepts the matching media identity and exact loaded extent after load and before positive guest execution. Calls on an instance are serialized. The host owns content/configuration association, envelope serialization, files, and acknowledgments. |
 
 ## Generated fixture provenance and identity
 
@@ -76,15 +76,56 @@ same hash. This explicit command requests a build-output file; it is not the
 default consumer path. It checks open, write, and close failures, and normal
 CTest runs generate bytes in memory without writing ROM files.
 
+## Measured save-span identity
+
+The save consumer uses the project-owned MMC1 battery fixture described in
+[nesturbator-save-fixture.md](nesturbator-save-fixture.md). It is generated at
+40,976 bytes and is checked against the independent SHA-256 literal
+`2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9` before
+load. The host envelope records that content identity, effective configuration
+identity `nesturbator-default`, and media identity `nesturbator-save-ram-v1`
+separately. The observed loaded writable span is exactly 8,192 bytes; the
+profile's zero static extent means "loaded extent determines size," not
+"unsupported."
+
+## Bounded save and restart evidence
+
+The required `nesturbator_save_restart` CTest runs the same consumer in ordered
+processes through the CMake driver. The first writer advances the generated
+guest to literal byte `0x03` at guest generation 3, copies the bytes and
+generation together, writes a bounded fixed-endian envelope to a unique
+same-directory temporary file, and treats successful rename as the commit
+point. It acknowledges only after rename and verifies that a second commit of
+the same snapshot produces byte-identical file data and the same captured
+guest generation. The host does not assign a durable revision.
+
+A separate update process reads and imports that committed payload before
+guest execution, advances its new instance to byte `0x04` (its source-local
+generation is 1), then injects a prefix-write failure before rename. It emits
+no new acknowledgment, removes the stage, and confirms the prior file bytes
+and prior acknowledgment still match exactly. A final fresh process imports
+the prior commit and independently verifies continuation to byte `0x04`.
+Guest generations are scoped to their source instance and are not compared
+across process restarts.
+
+`./scripts/check.sh` requires the CTest plus exact fixture-digest,
+writer/failure/restorer, and old-commit recovery result markers. On the
+measured local macOS arm64 environment, all ten required CTests passed,
+including this separate-process route. This evidence covers an ordinary local
+process exit/relaunch and a controlled pre-rename write failure only. It makes
+no hosted CI, upstream workflow, hardware, OS-crash, power-loss, post-rename,
+corruption, multi-writer, or cross-core recovery claim.
+
 ## Measured local consumer evidence
 
 `./scripts/check.sh` is the canonical local command and the command reached by
 the existing project workflow. It builds only the pinned static library and
 libfuturo-owned targets; it does not run Nesturbator's upstream tests or
 campaigns. The required CTests include the generated happy-path session,
-`nesturbator_load_failures`, `nesturbator_frame_failures`, and
-`nesturbator_oracle_negative_control`, alongside the existing synthetic and
-source-identity checks. The calibration runs the ordinary literal comparison
+`nesturbator_save_restart`, `nesturbator_load_failures`,
+`nesturbator_frame_failures`, and `nesturbator_oracle_negative_control`,
+alongside the existing synthetic and source-identity checks. The calibration
+runs the ordinary literal comparison
 successfully, then changes one expected red byte and requires the exact
 row/pixel/channel mismatch with exit status 1.
 
