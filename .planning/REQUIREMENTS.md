@@ -47,14 +47,14 @@ Nesturbator is the preferred selected candidate. If its public pin, API or fixtu
 
 ### Installed Consumer and Adoption
 
-- [ ] **CONS-01**: A separate consumer can build and run against a staged and relocated SDK/core installation using only installed public files and declared dependencies.
-- [ ] **CONS-02**: A new integrator can reproduce the supported consumer proof from documented public inputs and determine the exact core/host/build/target profile and artifact identity exercised.
+- [x] **CONS-01**: A separate consumer can build and run against a staged and relocated SDK/core installation using only installed public files and declared dependencies.
+- [x] **CONS-02**: A new integrator can reproduce the supported consumer proof from documented public inputs and determine the exact core/host/build/target profile and artifact identity exercised.
 
 ### Automated Verification
 
-- [ ] **AUTO-01**: A contributor can run one canonical required verification route locally and in CI for the selected native profile, including the real adapter, installed-consumer and save-restart seams.
-- [ ] **AUTO-02**: The maintainer receives executable verification references and truthful outcomes for the initial acceptance behaviors, with agent-verifiable checks performed by the agent rather than assigned as user-run UAT.
-- [ ] **AUTO-03**: Required-check aggregation rejects a deliberately failed, unexpectedly skipped/cancelled or missing required proof while retaining explicitly advisory/unsupported outcomes as distinct statuses.
+- [x] **AUTO-01**: A contributor can run one canonical required verification route locally and in CI for the selected native profile, including the real adapter, installed-consumer and save-restart seams.
+- [x] **AUTO-02**: The maintainer receives executable verification references and truthful outcomes for the initial acceptance behaviors, with agent-verifiable checks performed by the agent rather than assigned as user-run UAT.
+- [x] **AUTO-03**: Required-check aggregation rejects a deliberately failed, unexpectedly skipped/cancelled or missing required proof while retaining explicitly advisory/unsupported outcomes as distinct statuses.
 
 ## v2 Requirements
 
@@ -116,11 +116,11 @@ Requirements and phase mappings are confirmed. Each approved v1 requirement has 
 | CONF-03 | Phase 4 | Complete |
 | REAL-01 | Phase 2 | Complete |
 | REAL-02 | Phase 3 | Complete |
-| CONS-01 | Phase 4 | Pending |
-| CONS-02 | Phase 4 | Pending |
-| AUTO-01 | Phase 4 | Pending |
-| AUTO-02 | Phase 4 | Pending |
-| AUTO-03 | Phase 4 | Pending |
+| CONS-01 | Phase 4 | Complete |
+| CONS-02 | Phase 4 | Complete |
+| AUTO-01 | Phase 4 | Complete |
+| AUTO-02 | Phase 4 | Complete |
+| AUTO-03 | Phase 4 | Complete |
 
 **Coverage:**
 

@@ -21,13 +21,13 @@
     {
       "number": "4",
       "name": "Reproducible Installed Consumer",
-      "status": "pending"
+      "status": "in_progress"
     }
   ],
   "next": {
-    "command": "$gsd-progress --next",
-    "label": "Advance to the next step (plan phase 4)",
-    "reason": "Phase 4 of 4 — needs a plan"
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step (verify)",
+    "reason": "Phase 4 of 4 · 75% · ready to verify"
   },
-  "updated_at": "2026-11-01T13:41:49.577Z"
+  "updated_at": "2026-11-01T15:49:29.293Z"
 }

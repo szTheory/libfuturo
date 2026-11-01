@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Reproducible Installed Consumer
-status: executing
-stopped_at: Completed 04-03-PLAN.md
-last_updated: "2026-11-01T15:30:55.066Z"
+status: verifying
+stopped_at: Completed 04-04-PLAN.md; canonical route green
+last_updated: "2026-11-01T15:49:29.280Z"
 last_activity: 2026-11-01
 last_activity_desc: Phase 04 execution started
-state_head: 6822a6ab764e8d267b6e7a6e03e985feeaf2ec9b
+state_head: 88587f52f3c5abfa70cc55d8dd3b5bf6bb05f743
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 15
-  completed_plans: 13
+  completed_plans: 15
   percent: 75
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-01)
 
 Phase: 04 (Reproducible Installed Consumer) — EXECUTING
 Plan: 4 of 4
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-01 — Phase 04 execution started
 
 Progress: [████████░░] 75%
@@ -72,6 +72,7 @@ Progress: [████████░░] 75%
 | Phase 04 P1 | 12 min | 2 tasks | 5 files |
 | Phase 04 P2 | 8 min | 2 tasks | 5 files |
 | Phase 04 P3 | 10 min | 2 tasks | 10 files |
+| Phase 04 P4 | 17 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -112,6 +113,7 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 04]: Use reversible directory permission blocking during the installed-consumer configure, build, and run stages; keep normal and SIGTERM cleanup controls as required path-isolation prerequisites. — The macOS sandbox-exec candidate was unavailable in this environment. Directory permission blocking was tested against the actual checkout, build, and stage paths; the child probes failed to traverse/read them, and both ordinary completion and deliberate SIGTERM restored the exact prior modes. This is local proof, not a security sandbox.
 - [Phase 04]: Keep generated fixture construction and literal save expectations in separate consumer-owned headers. — This keeps the expected save bytes independent from the code that generates the MMC1 test image.
 - [Phase 04]: Use stable IDs for shared contract obligations and keep profile-specific values in profile documentation. — This ties public declarations, examples, profiles, and conformance assertions to one shared normative baseline while preserving each selected core profile as the authority for its own concrete limits and behavior.
+- [Phase 04]: Classify CTest cancellation from a recorded process signal and exit status alongside the fresh JSON inventory and JUnit report. — The local CTest interruption probe showed SIGTERM exits 143 and leaves JUnit absent, while ordinary failure, timeout, and missing registration have other report/log evidence. JUnit alone cannot identify cancellation, so the route retains parent-process facts and fails closed when they are absent.
 
 ### Pending Todos
 
@@ -135,7 +137,7 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 
 ## Session Continuity
 
-Last session: 2026-11-01T15:30:50.793Z
-Stopped at: Completed 04-03-PLAN.md
-Resume file: .planning/phases/04-reproducible-installed-consumer/04-04-PLAN.md
+Last session: 2026-11-01T15:47:30.339Z
+Stopped at: Completed 04-04-PLAN.md; canonical route green
+Resume file: Phase 04 review and verification gates
 Next useful action: Run $gsd-plan-phase 4 to plan the installed-consumer proof and acceptance coverage.
