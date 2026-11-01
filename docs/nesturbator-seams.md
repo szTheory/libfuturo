@@ -109,15 +109,14 @@ Guest generations are scoped to their source instance and are not compared
 across process restarts.
 
 `./scripts/check.sh` requires the CTest plus exact fixture-digest,
-writer/failure/restorer, and old-commit recovery result markers. On the
-measured local macOS arm64 environment, the current route passes fourteen
-required CTests and a separate relocated installed-consumer save/restart
-journey. This evidence covers an ordinary local
+writer/failure/restorer, and old-commit recovery result markers. The earlier
+local macOS arm64 route passed fourteen required CTests and a separate
+relocated installed-consumer save/restart journey. That historical evidence covers an ordinary local
 process exit/relaunch and a controlled pre-rename write failure only. It makes
 no hosted CI, upstream workflow, hardware, OS-crash, power-loss, post-rename,
 corruption, multi-writer, or cross-core recovery claim.
 
-## Measured local consumer evidence
+## Earlier measured local consumer evidence
 
 `./scripts/check.sh` is the canonical local command and the command reached by
 the existing project workflow. It builds only the pinned static library and
@@ -146,12 +145,48 @@ and padded stride, both `SIZE_MAX` extent-overflow paths, audio capacities
 generated JAM case verifies withheld partial outputs/ticks, repeated halted
 calls, preservation across refused load, and recovery after successful load.
 
-The measured environment is local macOS 26.6.2 arm64, Apple Clang 21.0.0
-(clang-2100.1.1.101), CMake/CTest 4.4.3, and macOS SDK 26.5. The current canonical
-route also checks the relocated installed consumer described in
+The measured environment for that route was local macOS 26.6.2 arm64, Apple
+Clang 21.0.0 (clang-2100.1.1.101), CMake/CTest 4.4.3, and macOS SDK 26.5. That
+route also checked the relocated installed consumer described in
 [development.md](development.md), including fresh-process save restoration and
 controlled pre-rename recovery. These results do not qualify another target,
 hardware accuracy, hosted CI, or OS-crash/power-loss durability.
+
+## Current bounded load and installed evidence
+
+The current gap-closure route is `./scripts/check.sh`. In a passing local run
+it requires 19/19 CTests and 21/21 required rows: those CTests plus distinct
+installed save/restart and installed load/refusal proofs. Its load corpus
+executes 307/307 matrix cases; the allocation test observes complete failure
+ordinal coverage for 21 valid layout classes in unloaded and loaded histories.
+The positives and two calibrated oracle controls remain separate rows, so a
+passing corpus count cannot substitute for preservation, success, or comparator
+evidence. The installed consumer proves seven selected refusals and P03
+replacement through moved public artifacts, with immediate full 8192-byte
+media comparison before three matched continuation frames.
+
+The selected dependency is `https://github.com/szTheory/nesturbulator.git` at
+`2338608ab184f040620a30d17756f5e06a42d4e3`. The local profile is macOS 26.6.2
+arm64, Apple Clang 21.0.0.21000101, CMake/CTest 4.4.3, SDK 26.5, Debug. The
+current instrumentation evidence has 22 actual flag records: 19 exact-pin
+core units (including `cartridge.c` and the CPU object), two libfuturo
+implementation units, and the load-corpus consumer, each compiled with
+AddressSanitizer, UBSan, and frame pointers. The normal installed archives and
+downstream consumer link have no sanitizer-runtime requirement; the separate
+instrumented core is test-only. This is exact-pin local compiler evidence, not
+memory-safety certification or qualification of other targets.
+
+The run identity records configure/build/CTest time, corpus/allocation/control/
+instrumentation CTest duration, relocation duration, and installed load-child
+duration in seconds, together with source/core, corpus, instrumentation and
+installed-artifact digests. The final 02-08 summary identifies the selected
+successful run and its actual values. Route success does not clear the two
+unclassified probes: CORE-03 and REAL-01 remain flagged for verifier
+reconciliation. The project makes no claim of hidden-state equality, arbitrary
+cartridge gameplay or accuracy, near-lifetime maximum behavior, partial-JAM
+timing, concurrent operation, cancellation, hardware/browser/other-target
+support, hosted CI, durability beyond the controlled local route, or crash
+containment. Calls on one instance remain serialized synchronous operations.
 
 ## Historical bounded lifecycle probe
 

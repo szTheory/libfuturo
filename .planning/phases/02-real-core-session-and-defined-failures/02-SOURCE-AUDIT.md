@@ -82,3 +82,53 @@ No accepted source item is unplanned. Deferred/excluded items remain: coverage-g
 Dependency graph:02-04 consumes already completed02-03 and creates the public full-media comparator/generator/required target;02-05 consumes those to fill all 307 cases;02-06 consumes classifications to sweep21 allocation classes and calibrate the ordinary oracle;02-07 instruments the same verified source and checks actual flags/normal artifacts;02-08 consumes all prior evidence for focused installed proof, distinct aggregation and final review/docs. Waves4–8 are sequential because shared corpus/CMake/check.sh/route contracts overlap; same-wave file overlap is absent. Every task modifies at most5 files; task counts2/2/2/2/3. Calibration factor0.5/confidence`med` comes from five historical samples. No new one-way decision or user setup is introduced.
 
 Tracked-source recheck used git ls-files for all existing paths named as context/pattern/edit targets, including public headers, source consumer/adapter, owned fixture/oracle, CMake/scripts/docs and installed-consumer inputs. New intended files are explicitly listed in plan artifact sections; generated build outputs are read-only test evidence/executables, never edit targets. API detector detected:true is reconciled in COVERAGE.md as no **new** integration rather than fabricated capabilities. Assumption-delta detected:false and absent ORM/UI/install scope add no checkpoints/tasks. All five fresh edge entries and bespoke transparency/authority prohibitions are carried in new plan must-haves; generic security stays in unique threat registers T-02-10 throughT-02-19 plus reservedSC.
+
+## 02-08 actual source/evidence reconciliation — 2026-11-01
+
+This execution appendix preserves the earlier audit's `COVERED = planned`
+meaning and its dated source/planning assumptions. It records current execution
+separately; it does not convert the old rows into retroactive runtime claims.
+The exact selected source is Nesturbulator commit
+`2338608ab184f040620a30d17756f5e06a42d4e3` from its public origin. The fresh
+canonical run identity and evidence are in `build/check/verification-identity.txt`,
+`required-results.tsv`, `ctest-output.log`, `ctest-results.junit.xml`,
+`load-matrix-manifest-final.log`, `instrumentation-scope.txt`, and the
+relocation report. Each manifest descriptor carries its literal expected
+status, case inputs, assigned history, and content digest. The CTest output
+records per-case observations and assertion-complete totals; the public
+comparator exits the corpus on a status or postcondition mismatch. Some compact
+A/H log rows print the expected status and `result=pass` rather than repeating
+the actual status text, so those rows are evidence of the comparator result,
+not a separately serialized actual-status field.
+
+| Relevant source partition | Current case/evidence mapping | Result / remaining scope |
+|---|---|---|
+| Request records, null/size/configuration gates, actual near/exact/over extents | A01–A06 in `nesturbator_load_corpus`; installed subset includes unknown config and 64 MiB exact/over spans | All matrix cases passed; malformed record assertions use only documented writable bytes. |
+| Format identification, magic, short header, selectors, reserved fields | H01–H09 in `nesturbator_load_corpus` | All 43 H cases passed their independent literal status; no claim of every internal branch. |
+| NES 2 linear/exponent size encodings, zero values, mixed encodings, overflow-capable multipliers | S01–S09 in `nesturbator_load_corpus` | All S cases passed; unrepresentable 64-bit exponent-width encodings are explicitly excluded; representable multiplier overflow is covered. |
+| Supported board geometry and adjacent unsupported mapper/submapper/size values | B00–B50 in `nesturbator_load_corpus` | All listed supported/refused neighbors passed; board rejection may precede extent admission on this pin. |
+| RAM/NVRAM shifts and totals, battery consistency, CHR memory policy, iNES implied RAM | R01–R08 and I01–I03 in `nesturbator_load_corpus` | All listed classes passed. Accepted post-board memory sizes make size_t addition overflow unreachable on the selected 64-bit profile; 32-bit behavior remains unqualified. |
+| Payload extents, truncation/trailing bytes, trainer offsets and interactions | E01–E05 and X01–X04 in `nesturbator_load_corpus` | All listed cases passed; accepted classification images are destroyed without advancing arbitrary guest code. |
+| Candidate allocation transaction and cleanup | F01–F21 in `nesturbator_load_allocations` | 21/21 valid layouts, every observed ordinal, unloaded/loaded histories, balanced live ownership. No conclusion beyond the observed layouts and 32-position bound. |
+| Executable behavior and comparator calibration | P01–P05 and C01/C02 in positives/oracle-control CTests | Separate unchanged guests pass; deliberately wrong status and subject-only advance fail with intended ordinary comparator diagnostics. |
+| Installed trust boundary | A04-02, H01-01, B50-01, E02-06, A05-02/A05-03, selected F11 and P03 in relocated load child | Exact marker/exit zero, path isolation, installed public artifacts, immediate full-media check before three matched frames; no full corpus duplicated at installed boundary. |
+| Parser instrumentation / installed artifact distinction | `instrumentation-scope` CTest and `instrumentation-scope.txt` | 22 actual records (19 exact-pin core units including parser and CPU, 2 libfuturo units, corpus consumer); ASan/UBSan and frame pointers present. Normal installed archives/link have no sanitizer runtime. |
+| Fail-closed route and route cost | `required_result_controls`, `required-results.tsv`, `verification-identity.txt` | 19/19 CTests plus two separately evidenced installed consumer rows (21/21 required); hosted current-profile row remains unsupported. Identity includes source/core/corpus/instrumentation/artifact hashes and each route duration. |
+
+The corpus executed 307/307 cases, but CORE-03 remains pending because its
+unclassified probe is not auto-resolved by finite count. REAL-01's unclassified
+probe likewise remains flagged until verifier reconciliation; no broad board,
+gameplay, accuracy, platform, hardware, browser, hosted, durability, hidden
+state, concurrent-operation, cancellation, or crash-containment claim follows.
+CORE-08 retains separate integer completed frames and valid cumulative ticks;
+near-lifetime maxima and partial-JAM timing stay unqualified. CONF-02 evidence
+remains serialized synchronous calls and sequential independent instances;
+concurrent use and cancellation are unsupported. Historical no-CONTEXT,
+probe-only, no-media, and previous counts describe their original dates and are
+superseded by D-01–D-12 and the current evidence above, not silently rewritten.
+
+Threats T-02-18, T-02-19, and T-02-SC have current local mitigation evidence
+from the installed consumer, negative aggregation controls, and exact-pin
+instrumentation/artifact identity respectively. This execution does not amend
+requirement status or refresh the Phase 01/03/04 snapshots. The parent
+verifier remains the next actor for phase acceptance.

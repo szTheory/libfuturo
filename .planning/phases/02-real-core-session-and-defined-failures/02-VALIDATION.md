@@ -155,3 +155,55 @@ Parser internal instrumentation is not established by historical owned-target fl
 Level0 internal discovery used current tracked implementation and the verified acquired public exact pin; `--gaps` skipped new research and preserved original02-RESEARCH.md. Current findings supplement it. Graph context is disabled. Estimate calibration factor0.5/sample_count5/confidence`med` was applied to each new plan. The fresh API detector returned detected:true from scope wording; [COVERAGE.md](COVERAGE.md) explains no new external integration and preserves the historical implemented interface. The parent's assumption-delta scan returned detected:false; no new architecture checkpoint is invented. No ORM/schema path, registry package install, UI task or new one-way decision is in scope.
 
 Only planning/schema/structure/path/diff checks establish this plan set's integrity. No runtime count/identity/timing result is asserted here. CORE-03 stays unchecked until all relevant classes, preservation assertions, calibrated controls, required instrumentation/installed evidence and final verification actually pass. Shared source/docs fixes finish before any separately authorized Phase 01/03/04 verifier refresh. The spent hosted allowance, existing upstream/sibling stops and phase boundary remain intact.
+
+## 02-08 execution reconciliation — 2026-11-01
+
+The planning-only task rows above are retained as historical planning state.
+Plans 02-08 Tasks 1 and 2 executed and committed; Task 3 records this
+append-only evidence reconciliation. The canonical route for the completed
+Task 2 implementation passed 19/19 required CTests and 21/21 required rows
+(19 CTests plus distinct installed save/restart and installed load/refusal
+rows). The final post-documentation rerun is recorded in the current
+`build/check/verification-identity.txt`, `required-results.tsv`,
+`ctest-output.log`, `ctest-results.junit.xml`, `instrumentation-scope.txt`,
+and relocation report. The identity includes per-stage elapsed seconds and
+source/core/corpus/instrumentation/installed artifact references and digests.
+
+| Executed obligation | Actual evidence and result |
+|---|---|
+| A/H request, configuration, record, real extent, magic, and header admission | `ctest-output.log#nesturbator_load_corpus`: 66 cases passed their independent literal status and assigned preservation/classification behavior. |
+| S size encodings, B board/submapper geometry, R RAM/battery, I legacy implied RAM, E payload/trainer extents, X interactions | Same corpus marker: all 307 manifest cases executed with `executed=307/expected=307`; current case records include expected/actual status, history, digest, and observation result. See `02-LOAD-MATRIX.md` for exact IDs and the partition accountability map. |
+| F01–F21 candidate allocation classes | `ctest-output.log#nesturbator_load_allocations`: 21/21 layouts, all observed ordinals, unloaded and loaded histories, balanced ownership. |
+| P01–P05 separate executable positives | `ctest-output.log#nesturbator_load_positives`: default/explicit configuration, existing NROM session, replacement/reset, retained JAM regression, and known trainer executable fixture pass as assigned. |
+| C01/C02 calibrated controls | `ctest-output.log#nesturbator_load_oracle_controls`: normal counterpart passes; wrong status produces ordinary mismatch; subject-only advance is caught by immediate media mismatch at offset zero. |
+| T-02-18 installed refusal proof | Relocation report: isolated installed load child exits zero with its exact assertion marker; seven selected refusals plus P03 replacement, full immediate media comparison, and three continuation frames. |
+| T-02-19 distinct aggregation proof | `ctest-output.log#required_result_controls`: missing marker, nonzero, timeout, cancellation, save-only, and unknown consumer controls fail closed; complete report proves two distinct consumer rows. |
+| T-02-SC exact pin/artifact scope | `ctest-output.log#instrumentation_scope` and `instrumentation-scope.txt`: 22/22 actual per-unit flag records, exact pinned core including `cartridge.c` and CPU object, both libfuturo units and corpus consumer; normal installed archives and downstream link remain free of sanitizer-runtime requirements. |
+
+The load corpus identities derive from recipe `lf-load-matrix-1`, independent
+literal descriptors, generator overrides, actual extents, assigned histories,
+and content digests. It distinguishes unloaded plus battery-backed refusal
+histories from classification-only successful load/destroy cases. The selected
+largest span is 67,108,865 bytes; test-owned live storage remains bounded at
+96 MiB/128 entries, per-candidate request at 8 MiB, allocation ordinals at 32,
+and the source CTest at 180 seconds. Twenty-one observed layout classes have
+complete ordinal coverage. The 8192-byte battery image is compared in full
+immediately after refusal and before three matched continuation frames in
+the preservation cases and installed selected cases.
+
+Instrumentation succeeded; the isolated-build contingency did not occur, so
+there is no D-09 fallback failure to record. This remains selected-profile
+compiler evidence, not a memory-safety certification. Board-policy rejections
+can precede payload-extent checks on this exact pin. Encodings beyond the
+64-bit representation, accepted size-addition overflow after board admission,
+32-bit behavior, near-lifetime frame maxima, partial-JAM timing, concurrent
+use, and cancellation remain unreachable or unqualified as described by the
+matrix and profile. Historical entries that said there was no CONTEXT, only a
+probe, or no media evidence describe their original planning date; D-01–D-12
+and the later public battery/media observations supersede those assumptions.
+
+CORE-03 and REAL-01 remain flagged unclassified until the parent verifier
+reconciles the selected native evidence and residual source partitions. The
+307-case count alone does not close CORE-03. `nyquist_compliant: false` and
+the requirements checkbox state are unchanged by this execution plan; hosted
+current-profile evidence remains unsupported, and no authority was renewed.

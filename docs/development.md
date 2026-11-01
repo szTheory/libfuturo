@@ -47,6 +47,11 @@ The required CTest inventory is:
 | `oracle_negative_control` | Confirms the synthetic literal oracle rejects its deliberately wrong expected byte. |
 | `nesturbator_probe` | Builds the exact pin and creates/destroys an instance through its public C API. |
 | `nesturbator_session` | Loads a generated NROM, samples input, checks full-frame RGB24 and silent PCM against literals, and verifies ownership cleanup. |
+| `nesturbator_load_corpus` | Executes all 307 literal load-matrix cases with unloaded/loaded-refusal preservation or classification-only destruction as assigned. |
+| `nesturbator_load_allocations` | Sweeps every observed allocation ordinal in 21 valid layout classes over unloaded and loaded histories. |
+| `nesturbator_load_positives` | Checks separate default/explicit-default, replacement/reset, and known trainer executable positives. |
+| `nesturbator_load_oracle_controls` | Requires ordinary status-mismatch and subject-only media-divergence diagnostics after normal controls pass. |
+| `instrumentation_scope` | Verifies actual sanitizer flags for the exact-pin test-only core/CPU, both libfuturo units, and load corpus, plus clean normal archives. |
 | `nesturbator_save_restart` | Runs fixture generation, save writer, fresh committed restorer, controlled failed update, and fresh recovery restorer. |
 | `nesturbator_load_failures` | Compares refused loads and the controlled allocation refusal against same-history session state. |
 | `nesturbator_frame_failures` | Checks output bounds, terminal JAM reporting, and reload recovery. |
@@ -57,11 +62,17 @@ The required CTest inventory is:
 | `contract_traceability` | Checks that all shared obligation IDs still map to the public header, profile documentation, example, and conformance assertions. |
 
 After CTest, the canonical command runs the required relocated installed
-consumer save/restart check and validates it with the same result route. A
-required result passes only when it is registered, enabled, executed, and has
-its expected evidence. Missing, failed, skipped, cancelled, or evidence-free
-required results fail the command. Advisory and unsupported results are kept
-separate and do not count as required passes.
+consumer save/restart and focused load-refusal checks and validates them with
+the same result route as distinct required rows. The installed load consumer
+uses only relocated public targets and copied project-owned fixtures; it
+checks seven selected refusals and replacement/reset without rebuilding the
+full corpus. The current route has 19 required CTests and two separately
+proven installed-consumer rows (21 required rows total). A required result
+passes only when it is registered, enabled, executed, and has its expected
+evidence. Missing, failed, skipped, cancelled, or evidence-free required
+results fail the command. Advisory and unsupported results are kept separate
+and do not count as required passes; the hosted current-profile row remains
+unsupported.
 
 ## Identity and result files
 
@@ -83,12 +94,22 @@ The canonical command writes these files under `build/check/`:
   process exit/signal facts. JUnit is not used alone to classify cancellation.
 - `relocation-reports/` — consumer-owned report with package-resolution paths,
   per-stage path-isolation results, generated fixture digest and provenance,
-  and exact installed package and consumer executable hashes.
+  exact installed package and consumer executable hashes, and the focused
+  load-refusal child outcome and executable identity.
+- `instrumentation-scope.txt` — actual per-translation-unit sanitizer and
+  frame-pointer evidence, including the exact pinned core/CPU and consumer
+  units; normal installed archives remain sanitizer-runtime-free.
 
 All paths in the identity and consumer reports are relative. Digests identify
 the exact bytes tested; they do not prove authenticity or bit-for-bit
 reproducibility. The generated MMC1 fixture is project-authored test data, and
 its save expectations are maintained separately as literal oracle data.
+
+The identity records elapsed configure, required build, CTest, corpus,
+allocation, control, instrumentation, relocation, and installed load-child
+time for each run. Refer to its timing fields with the associated `run_id`;
+these are local observed costs, not a performance guarantee. The final Phase
+02-08 reconciliation records the exact successful run used for its results.
 
 ## Evidence limits
 
