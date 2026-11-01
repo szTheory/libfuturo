@@ -113,3 +113,45 @@ All six planned automated task gates retain passing executable coverage. CORE-03
 | Gaps found | 1 |
 | Resolved | 0 |
 | Escalated | 1 |
+
+## Gap-closure planning reconciliation — 2026-11-01
+
+This appendix is planning only. It preserves the historical audits and executed results above. The new `02-CONTEXT.md` (D-01–D-12) and `02-GAP-DISCUSSION-FINDINGS.md` postdate original research/pattern/validation assumptions; their bounded battery-session/parser-instrumentation acceptance governs plans 02-04–02-08. No product test, build, implementation, hosted action or requirement completion ran during this planning task. `nyquist_compliant: false`, historical `wave_0_complete: false` and CORE-03 pending are unchanged. Existing source patterns were rechecked against tracked files; no ignored runtime mirror is an edit target.
+
+The new finite planning contract is [02-LOAD-MATRIX.md](02-LOAD-MATRIX.md): 61 rows expand to exactly 307 static cases; 66 admission/header cases precede241 size/board/RAM/iNES/extent/interaction cases. Twenty-one valid layout classes sweep every observed candidate allocation ordinal 1..N, bounded at32; unloaded and nonempty battery-backed histories are explicit. Fixed largest actual span67108865 bytes, test-owned live storage96 MiB/128 tracked entries, candidate allocation8 MiB, 3 warmup+3 continuation frames per instance, corpus/allocation timeout180 seconds, control children 15/total 50, instrumentation15 and focused installed child30 within existing relocation300. The matrix records source-derived literal statuses, independent generator inputs and selected64-bit unreachable encodings; no parser-under-test oracle or arbitrary mutated guest execution is permitted.
+
+| Plan/task | Wave | Requirements | Required observable gate | Execution state |
+|---|---|---|---|---|
+| 02-04/1 | 4 | CORE-03/08, REAL-01 | Public H01-01 tracer; immediate8192-byte media/identity/extent/generation and three-frame metadata/input/tick/A/V preservation | Planned, unrun; must pass before expansion |
+| 02-04/2 | 4 | CORE-03/08, REAL-01 | Required66 A/H cases with real near/exact/over-limit spans and valid/invalid record postconditions | Planned, unrun |
+| 02-05/1 | 5 | CORE-03/08 | Fixed62 S/E/X size/trainer/extent/interaction cases through same ordinary comparator | Planned, unrun |
+| 02-05/2 | 5 | CORE-03/08, REAL-01 | Required complete307-case matrix with every relevant partition accounted for | Planned, unrun |
+| 02-06/1 | 6 | CORE-03/08, CONF-02, REAL-01 | Required21 allocation layouts/all observed failure ordinals and separate unchanged-executable positives/replacement/reset | Planned, unrun |
+| 02-06/2 | 6 | CORE-03/08, REAL-01 | Normal tracer pass; wrong literal status and real subject-only guest advance fail ordinary comparisons with exact diagnostics | Planned, unrun |
+| 02-07/1 | 7 | CORE-03/08, REAL-01 | Same verified dependency compiled into isolated test-only core/CPU and linked to corpus | Planned, unrun |
+| 02-07/2 | 7 | CORE-03/08, REAL-01 | Required actual compiler/link/symbol evidence plus missing-flag/CPU/contamination controls | Planned, unrun |
+| 02-08/1 | 8 | CORE-03/08, REAL-01 | Seven focused installed refusals+replacement, nonempty media and three-frame proof in existing isolated relocation/save route | Planned, unrun |
+| 02-08/2 | 8 | CORE-03/08, CONF-02, REAL-01 | Distinct installed-load row; missing/wrong focused report controls, current identities and measured route cost | Planned, unrun |
+| 02-08/3 | 8 | All phase IDs | Focused review/fixes; final canonical evidence and append-only partition/source reconciliation | Planned, unrun |
+
+All tasks specify automated commands immediately followed by observable `fails_when` conditions. The inherited canonical command is exactly `./scripts/check.sh`. The additional `build/check/nesturbator_load_corpus --layouts` executable is a new build output produced/registered by 02-04 and extended by02-05, not a preexisting tracked source or a mirror edit target. Existing real literal/JAM/load, synthetic pressure/resource, wrong-RGB/conformance, installed save/restart and fail-closed aggregation regressions remain required. No historical plan is re-executed merely because the canonical regression suite runs.
+
+### Fresh spec-less probe reconciliation
+
+| Fresh probe entry | Plan representation | Planned criterion / retained limit |
+|---|---|---|
+| CORE-03 / unclassified / unresolved | Explicit flagged assumptions02-04–02-08 | Selected finite matrix/preservation interpretation, all observed failure indices and accountable parser partitions; pending actual evidence and manual engineering reconciliation, never auto-dismissed |
+| CORE-08 / boundary | Plain must-have truths02-04 and02-08 | Real zero/near/exact/over spans; INVALID/UNSUPPORTED/LIMIT/RESOURCE; retained work/capacity/overflow regressions |
+| CORE-08 / precision | Plain must-have truths02-04 and02-08 | Integer completed frames and separately valid cumulative source ticks; JAM partial time and near-lifetime maxima stay unqualified |
+| CONF-02 / concurrency | Plain truth plus unsupported-remainder assumption02-06/02-08 | Synchronous serialized calls, explicit unsupported concurrent capability, sequential instances only; no arbitrary interruption/cancellation guarantee |
+| REAL-01 / unclassified / unresolved | Explicit flagged assumptions02-04–02-08 | Exact selected native public source/core/consumer qualification and unchanged known guest fixture; no general gameplay/accuracy/board/platform promise |
+
+Five probe entries are preserved: three have explicit defensible criteria, two unclassified entries remain flagged unresolved until engineering/verifier reconciliation. No SPEC exists. Two-stage prohibition recall retained only bespoke evidence-transparency and preserved-authority constraints as descriptor-less flagged items in02-04/02-08. Routine buffer/resource correctness and generic security are referred to the per-plan STRIDE registers, not duplicated as values prohibitions. No user-dependent product test is invented.
+
+Parser internal instrumentation is not established by historical owned-target flags. Plan 02-07 requires a separate noninstalled exact-pin core/CPU and actual per-unit flag evidence, with normal installed archives/links checked separately. If its isolated-build contingency occurs, record the concrete failure and parser instrumentation as unestablished; a missing required scope gate remains failed/open, and functional passes do not become memory-safety proof.
+
+### Planning gates and closure authority
+
+Level0 internal discovery used current tracked implementation and the verified acquired public exact pin; `--gaps` skipped new research and preserved original02-RESEARCH.md. Current findings supplement it. Graph context is disabled. Estimate calibration factor0.5/sample_count5/confidence`med` was applied to each new plan. The fresh API detector returned detected:true from scope wording; [COVERAGE.md](COVERAGE.md) explains no new external integration and preserves the historical implemented interface. The parent's assumption-delta scan returned detected:false; no new architecture checkpoint is invented. No ORM/schema path, registry package install, UI task or new one-way decision is in scope.
+
+Only planning/schema/structure/path/diff checks establish this plan set's integrity. No runtime count/identity/timing result is asserted here. CORE-03 stays unchecked until all relevant classes, preservation assertions, calibrated controls, required instrumentation/installed evidence and final verification actually pass. Shared source/docs fixes finish before any separately authorized Phase 01/03/04 verifier refresh. The spent hosted allowance, existing upstream/sibling stops and phase boundary remain intact.
