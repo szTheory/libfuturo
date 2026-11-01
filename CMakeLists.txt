@@ -4,11 +4,14 @@ project(libfuturo VERSION 0.1.0 LANGUAGES C)
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(CTest)
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
 include(cmake/NesturbatorProbe.cmake)
+include(cmake/NesturbatorInstrumented.cmake)
+add_instrumented_nesturbator()
 
 set(_required_tests "${CMAKE_BINARY_DIR}/required-tests.txt")
 set(_required_targets "${CMAKE_BINARY_DIR}/required-targets.txt")
@@ -64,7 +67,7 @@ target_compile_definitions(libfuturo PRIVATE
 # Keep the installed library free of test-only sanitizer runtime requirements.
 # Local conformance and behavior tests link this private instrumented build.
 add_library(libfuturo_test STATIC src/synthetic.c src/nesturbator_adapter.c)
-target_link_libraries(libfuturo_test PRIVATE nesturbator::nesturbator)
+target_link_libraries(libfuturo_test PRIVATE nesturbator_instrumented)
 target_include_directories(libfuturo_test PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
