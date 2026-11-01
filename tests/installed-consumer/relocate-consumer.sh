@@ -283,7 +283,8 @@ run_isolated_stage() {
   fi
   restore_original_paths
   [ "$stage_status" -eq 0 ] || return "$stage_status"
-  printf '%s=passed\n' "$stage_name" >> "$REPORT_TMP"
+  printf 'isolation_stage=%s checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\n' \
+    "$stage_name" >> "$REPORT_TMP"
 }
 run_isolated_stage configure 60 /usr/bin/env -i \
   "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
@@ -319,6 +320,7 @@ if ! grep -Fq \
   exit 1
 fi
 printf 'success-marker=nesturbator_installed_consumer\n' >> "$REPORT_TMP"
+printf 'consumer-av-marker=source:2338608ab184f040620a30d17756f5e06a42d4e3 profile:nesturbator-ntsc-v1 input,frame,av:pass\n' >> "$REPORT_TMP"
 cat "$CONSUMER_BUILD/package-resolution.txt" >> "$REPORT_TMP"
 
 if [ "$MODE" = "--save-restart" ]; then
@@ -339,6 +341,7 @@ if [ "$MODE" = "--save-restart" ]; then
     cat "$SCRATCH/fixture-generation.log" >&2
     exit 1
   fi
+  printf 'fixture-marker=generated-mmc1-battery,digest,provenance,notice:pass\n' >> "$REPORT_TMP"
   FIXTURE_HASH=$(/usr/bin/shasum -a 256 "$FIXTURE_PATH" | awk '{print $1}')
   if [ "$FIXTURE_HASH" != 2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 ]; then
     echo 'relocation consumer: generated fixture file digest did not match its literal identity' >&2
@@ -360,6 +363,7 @@ if [ "$MODE" = "--save-restart" ]; then
     cat "$SCRATCH/writer.log" >&2
     exit 1
   fi
+  printf 'writer-marker=guest-byte:3,commit:exact,idempotent:byte-identical:pass\n' >> "$REPORT_TMP"
   run_isolated_stage committed-restorer 20 /usr/bin/env -i \
     "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
     "DEVELOPER_DIR=$DEVELOPER_DIR" \
@@ -371,6 +375,7 @@ if [ "$MODE" = "--save-restart" ]; then
     cat "$SCRATCH/committed-restorer.log" >&2
     exit 1
   fi
+  printf 'committed-restorer-marker=imported-byte:3,continuation:4:pass\n' >> "$REPORT_TMP"
   run_isolated_stage failed-update 20 /usr/bin/env -i \
     "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
     "DEVELOPER_DIR=$DEVELOPER_DIR" \
@@ -382,6 +387,7 @@ if [ "$MODE" = "--save-restart" ]; then
     cat "$SCRATCH/failed-update.log" >&2
     exit 1
   fi
+  printf 'failed-update-marker=prior-save,prior-ack,stage-cleanup:pass\n' >> "$REPORT_TMP"
   run_isolated_stage fresh-restorer 20 /usr/bin/env -i \
     "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
     "DEVELOPER_DIR=$DEVELOPER_DIR" \
@@ -392,6 +398,7 @@ if [ "$MODE" = "--save-restart" ]; then
     cat "$SCRATCH/fresh-restorer.log" >&2
     exit 1
   fi
+  printf 'fresh-restorer-marker=imported-byte:3,continuation:4:pass\n' >> "$REPORT_TMP"
   /bin/rm -rf "$SAVE_SCRATCH"
   [ ! -e "$SAVE_SCRATCH" ] || { echo 'relocation consumer: save scratch cleanup failed' >&2; exit 1; }
   printf 'save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass\n' >> "$REPORT_TMP"
@@ -401,4 +408,8 @@ fi
 /bin/mkdir -p "$REPORT_ROOT"
 /bin/cp "$REPORT_TMP" "$REPORT_PATH"
 REPORT_REL=$(printf '%s' "$REPORT_PATH" | sed "s|^$ROOT_DIR/||")
-printf 'relocation consumer: smoke passed; evidence=%s\n' "$REPORT_REL"
+if [ "$MODE" = "--save-restart" ]; then
+  printf 'relocation consumer: save/restart passed; evidence=%s\n' "$REPORT_REL"
+else
+  printf 'relocation consumer: smoke passed; evidence=%s\n' "$REPORT_REL"
+fi
