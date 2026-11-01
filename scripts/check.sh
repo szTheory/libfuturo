@@ -179,13 +179,58 @@ EXPECTED_REQUIRED_TESTS=(
   nesturbator_load_failures
   nesturbator_frame_failures
   nesturbator_oracle_negative_control
+  conformance
+  required_result_controls
+  contract_traceability
 )
+EXPECTED_TEST_LIST="$(printf '%s\n' "${EXPECTED_REQUIRED_TESTS[@]}" | LC_ALL=C sort)"
+ACTUAL_TEST_LIST="$(printf '%s\n' "${REQUIRED_TESTS[@]}" | LC_ALL=C sort)"
+if [[ "$ACTUAL_TEST_LIST" != "$EXPECTED_TEST_LIST" ]]; then
+  printf '%s\n' 'error: required-test manifest differs from the canonical inventory' >&2
+  diff -u <(printf '%s\n' "$EXPECTED_TEST_LIST") \
+    <(printf '%s\n' "$ACTUAL_TEST_LIST") >&2 || true
+  exit 3
+fi
+
+EXPECTED_REQUIRED_TARGETS=(
+  libfuturo
+  synthetic_host
+  synthetic_session
+  synthetic_boundaries
+  nesturbator_probe
+  nesturbator_session
+  conformance
+)
+EXPECTED_TARGET_LIST="$(printf '%s\n' "${EXPECTED_REQUIRED_TARGETS[@]}" | LC_ALL=C sort)"
+ACTUAL_TARGET_LIST="$(printf '%s\n' "${REQUIRED_TARGETS[@]}" | LC_ALL=C sort -u)"
+if [[ "$ACTUAL_TARGET_LIST" != "$EXPECTED_TARGET_LIST" ]]; then
+  printf '%s\n' 'error: required-target manifest differs from the canonical target set' >&2
+  diff -u <(printf '%s\n' "$EXPECTED_TARGET_LIST") \
+    <(printf '%s\n' "$ACTUAL_TARGET_LIST") >&2 || true
+  exit 3
+fi
+
+RESULT_MANIFEST="$BUILD_DIR/required-route-results.txt"
+if [[ ! -s "$RESULT_MANIFEST" ]]; then
+  printf '%s\n' 'error: CMake registered no required route results' >&2
+  exit 3
+fi
+EXPECTED_ROUTE_ROWS=()
 for test_name in "${EXPECTED_REQUIRED_TESTS[@]}"; do
-  if ! printf '%s\n' "${REQUIRED_TESTS[@]}" | grep -Fqx "$test_name"; then
-    printf 'error: canonical required test is not registered: %s\n' "$test_name" >&2
-    exit 3
-  fi
+  EXPECTED_ROUTE_ROWS+=("ctest|$test_name|required")
 done
+EXPECTED_ROUTE_ROWS+=(
+  'consumer|installed_consumer_save_restart|required'
+  'unsupported|hosted_current_profile|unsupported'
+)
+EXPECTED_ROUTE_LIST="$(printf '%s\n' "${EXPECTED_ROUTE_ROWS[@]}" | LC_ALL=C sort)"
+ACTUAL_ROUTE_LIST="$(LC_ALL=C sort "$RESULT_MANIFEST")"
+if [[ "$ACTUAL_ROUTE_LIST" != "$EXPECTED_ROUTE_LIST" ]]; then
+  printf '%s\n' 'error: canonical required-result manifest differs from its expected route' >&2
+  diff -u <(printf '%s\n' "$EXPECTED_ROUTE_LIST") \
+    <(printf '%s\n' "$ACTUAL_ROUTE_LIST") >&2 || true
+  exit 3
+fi
 
 if run_bounded "required CMake build" "$BUILD_TIMEOUT_SECONDS" \
     cmake --build "$BUILD_DIR" --target "${REQUIRED_TARGETS[@]}"; then
@@ -194,87 +239,135 @@ else
   exit "$?"
 fi
 
-DISCOVERED_TESTS="$(ctest --test-dir "$BUILD_DIR" --show-only)"
-for test_name in "${REQUIRED_TESTS[@]}"; do
-  if ! grep -Eq "^[[:space:]]*Test[[:space:]]+#[0-9]+: ${test_name}$" <<< "$DISCOVERED_TESTS"; then
-    printf 'error: required test is missing or disabled: %s\n' "$test_name" >&2
-    exit 3
-  fi
-done
-
 CTEST_LOG="$BUILD_DIR/ctest-output.log"
 CTEST_JUNIT="$BUILD_DIR/ctest-results.junit.xml"
-if ASAN_OPTIONS="${ASAN_OPTIONS:+${ASAN_OPTIONS}:}halt_on_error=1" \
-    UBSAN_OPTIONS="${UBSAN_OPTIONS:+${UBSAN_OPTIONS}:}halt_on_error=1:print_stacktrace=1" \
-    ctest --test-dir "$BUILD_DIR" --output-on-failure --verbose --no-tests=error \
-    --output-junit "$CTEST_JUNIT" 2>&1 | tee "$CTEST_LOG"; then
-  :
-else
-  exit "$?"
+CTEST_INVENTORY="$BUILD_DIR/ctest-inventory.json"
+CTEST_PROCESS_FACTS="$BUILD_DIR/ctest-process-facts.txt"
+REQUIRED_RESULTS="$BUILD_DIR/required-results.tsv"
+EXPECTED_MARKERS_FILE="$BUILD_DIR/expected-result-markers.txt"
+rm -f "$CTEST_LOG" "$CTEST_JUNIT" "$CTEST_INVENTORY" "$CTEST_PROCESS_FACTS"
+
+if ! ctest --test-dir "$BUILD_DIR" --show-only=json-v1 > "$CTEST_INVENTORY"; then
+  printf '%s\n' 'error: CTest could not produce its fresh JSON-v1 test inventory' >&2
+  exit 4
 fi
 
-if [[ ! -s "$CTEST_JUNIT" ]]; then
-  printf '%s\n' 'error: CTest did not produce its named-test report' >&2
-  exit 4
-fi
-if [[ ! -s "$CTEST_LOG" ]]; then
-  printf '%s\n' 'error: CTest did not produce its required-result log' >&2
-  exit 4
-fi
-if grep -Eiq 'AddressSanitizer|UndefinedBehaviorSanitizer|runtime error:' \
-    "$CTEST_LOG" "$CTEST_JUNIT"; then
-  printf '%s\n' 'error: sanitizer diagnostics were reported' >&2
-  exit 4
-fi
-for test_name in "${REQUIRED_TESTS[@]}"; do
-  if ! grep -Eq "^[[:space:]]*[0-9]+/[0-9]+ Test[[:space:]]+#[0-9]+: ${test_name} .*Passed([[:space:]]|$)" "$CTEST_LOG"; then
-    printf 'error: required test did not pass: %s\n' "$test_name" >&2
-    exit 4
+CTEST_PID=
+CTEST_SIGNAL=none
+on_ctest_signal() {
+  CTEST_SIGNAL="$1"
+  if [[ -n "$CTEST_PID" ]] && kill -0 "$CTEST_PID" 2>/dev/null; then
+    kill -TERM "$CTEST_PID" 2>/dev/null || true
   fi
-done
-if ! grep -Fq \
-    'nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass' \
-    "$CTEST_LOG"; then
-  printf '%s\n' 'error: pinned nesturbator lifecycle marker is missing' >&2
-  exit 4
+}
+trap 'on_ctest_signal INT' INT
+trap 'on_ctest_signal TERM' TERM
+trap 'on_ctest_signal HUP' HUP
+trap 'on_ctest_signal QUIT' QUIT
+ASAN_OPTIONS="${ASAN_OPTIONS:+${ASAN_OPTIONS}:}halt_on_error=1" \
+  UBSAN_OPTIONS="${UBSAN_OPTIONS:+${UBSAN_OPTIONS}:}halt_on_error=1:print_stacktrace=1" \
+  ctest --test-dir "$BUILD_DIR" --output-on-failure --verbose --no-tests=error \
+  --output-junit "$CTEST_JUNIT" > "$CTEST_LOG" 2>&1 &
+CTEST_PID=$!
+CTEST_STATUS=0
+if wait "$CTEST_PID" 2>/dev/null; then
+  CTEST_STATUS=0
+else
+  CTEST_STATUS=$?
 fi
-if ! grep -Fq \
-    'nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass' \
-    "$CTEST_LOG"; then
-  printf '%s\n' 'error: pinned nesturbator real-session marker is missing' >&2
-  exit 4
+if [[ "$CTEST_SIGNAL" == none && "$CTEST_STATUS" == 130 ]]; then
+  CTEST_SIGNAL=INT
+elif [[ "$CTEST_SIGNAL" == none && "$CTEST_STATUS" == 143 ]]; then
+  CTEST_SIGNAL=TERM
+elif [[ "$CTEST_SIGNAL" == none && "$CTEST_STATUS" == 131 ]]; then
+  CTEST_SIGNAL=QUIT
 fi
-if ! grep -Fq \
-    'nesturbator_session: load-failures refused-loads=13 allocations=1 result=pass' \
-    "$CTEST_LOG"; then
-  printf '%s\n' 'error: pinned nesturbator load-failure marker is missing' >&2
-  exit 4
-fi
-if ! grep -Fq \
-    'nesturbator_session: frame-failures capacities=checked jam=latched,reload-recovers result=pass' \
-    "$CTEST_LOG"; then
-  printf '%s\n' 'error: pinned nesturbator frame-failure marker is missing' >&2
-  exit 4
-fi
-if ! grep -Fq \
-    'nesturbator_session: jam-terminal latch-and-reload result=pass' \
-    "$CTEST_LOG"; then
-  printf '%s\n' 'error: pinned nesturbator JAM recovery marker is missing' >&2
-  exit 4
-fi
-if ! grep -Fq \
-    'nesturbator_oracle_negative_control: detected expected RGB mismatch (normal exit 0, wrong exit 1)' \
-    "$CTEST_LOG"; then
-  printf '%s\n' 'error: calibrated nesturbator oracle marker is missing' >&2
-  exit 4
-fi
-for required_marker in \
-  'nesturbator_save_restart: fixture-digest=sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 result=pass' \
-  'nesturbator_save_restart: real-save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass' \
-  'nesturbator_save_restart: failed-write-recovery=old-commit-old-ack-fresh-restorer result=pass'; do
-  if ! grep -Fq "$required_marker" "$CTEST_LOG"; then
-    printf 'error: required Nesturbator save/restart result marker is missing: %s\n' \
-      "$required_marker" >&2
-    exit 4
+printf 'format=libfuturo-ctest-process-v1\nctest_pid=%s\nexit_status=%s\nsignal=%s\ntimed_out=no\ninventory=ctest-inventory.json\njunit=ctest-results.junit.xml\nlog=ctest-output.log\n' \
+  "$CTEST_PID" "$CTEST_STATUS" "$CTEST_SIGNAL" > "$CTEST_PROCESS_FACTS"
+CTEST_PID=
+trap - INT TERM HUP
+trap - QUIT
+cat "$CTEST_LOG"
+
+RELOCATION_LOG="$BUILD_DIR/relocation-consumer.log"
+RELOCATION_REPORT="$BUILD_DIR/relocation-reports/absent-required-report.txt"
+RELOCATION_STATUS=0
+if [[ "$CTEST_SIGNAL" == none ]]; then
+  rm -f "$RELOCATION_LOG"
+  if run_bounded "relocated installed consumer save/restart" 300 \
+      sh tests/installed-consumer/relocate-consumer.sh --save-restart \
+      > "$RELOCATION_LOG" 2>&1; then
+    :
+  else
+    RELOCATION_STATUS=$?
   fi
-done
+  cat "$RELOCATION_LOG"
+  RELOCATION_REPORT_REL="$(sed -n \
+    's/^relocation consumer: save\/restart passed; evidence=//p' \
+    "$RELOCATION_LOG" | tail -n 1)"
+  if [[ -n "$RELOCATION_REPORT_REL" && -f "$ROOT_DIR/$RELOCATION_REPORT_REL" ]]; then
+    RELOCATION_REPORT="$ROOT_DIR/$RELOCATION_REPORT_REL"
+  fi
+fi
+
+cat > "$EXPECTED_MARKERS_FILE" <<'MARKERS'
+nesturbator_probe|nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass
+nesturbator_session|nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass
+nesturbator_load_failures|nesturbator_session: load-failures refused-loads=13 allocations=1 result=pass
+nesturbator_frame_failures|nesturbator_session: frame-failures capacities=checked jam=latched,reload-recovers result=pass
+nesturbator_frame_failures|nesturbator_session: jam-terminal latch-and-reload result=pass
+nesturbator_oracle_negative_control|nesturbator_oracle_negative_control: detected expected RGB mismatch (normal exit 0, wrong exit 1)
+nesturbator_save_restart|nesturbator_save_restart: fixture-digest=sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 result=pass
+nesturbator_save_restart|nesturbator_save_restart: real-save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass
+nesturbator_save_restart|nesturbator_save_restart: failed-write-recovery=old-commit-old-ack-fresh-restorer result=pass
+conformance|conformance: positive API assertions pass; isolated load and guest-time violations fail with their exact obligation diagnostics
+required_result_controls|required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported result=pass
+MARKERS
+
+if ! grep -Eiq 'AddressSanitizer|UndefinedBehaviorSanitizer|runtime error:' \
+    "$CTEST_LOG" "$CTEST_JUNIT" 2>/dev/null; then
+  SANITIZER_DIAGNOSTICS=no
+else
+  SANITIZER_DIAGNOSTICS=yes
+fi
+printf 'sanitizer_diagnostics=%s\n' "$SANITIZER_DIAGNOSTICS" \
+  >> "$CTEST_PROCESS_FACTS"
+
+rm -f "$REQUIRED_RESULTS"
+cmake \
+  "-DRESULT_CASES=actual" \
+  "-DRESULT_MANIFEST=$RESULT_MANIFEST" \
+  "-DEXPECTED_MARKERS_FILE=$EXPECTED_MARKERS_FILE" \
+  "-DCTEST_INVENTORY=$CTEST_INVENTORY" \
+  "-DCTEST_JUNIT=$CTEST_JUNIT" \
+  "-DCTEST_LOG=$CTEST_LOG" \
+  "-DCTEST_PROCESS_FACTS=$CTEST_PROCESS_FACTS" \
+  "-DRELOCATION_REPORT=$RELOCATION_REPORT" \
+  "-DRESULT_OUTPUT=$REQUIRED_RESULTS" \
+  "-DRESULT_BASE_DIR=$BUILD_DIR" \
+  "-DPRIVATE_ROOT=$ROOT_DIR" \
+  -P "$ROOT_DIR/cmake/ValidateRequiredResults.cmake"
+
+IDENTITY_RECORD="$BUILD_DIR/verification-identity.txt"
+IDENTITY_TMP="$IDENTITY_RECORD.tmp"
+{
+  printf 'format=libfuturo-verification-identity-v1\n'
+  sed '/^format=/d' "$RELOCATION_REPORT"
+  printf 'ctest_inventory_ref=ctest-inventory.json\n'
+  printf 'ctest_junit_ref=ctest-results.junit.xml\n'
+  printf 'ctest_log_ref=ctest-output.log\n'
+  printf 'ctest_process_facts_ref=ctest-process-facts.txt\n'
+  printf 'required_result_rows_ref=required-results.tsv\n'
+  printf 'relocation_report_ref=%s\n' "${RELOCATION_REPORT#"$BUILD_DIR"/}"
+  cat "$REQUIRED_RESULTS"
+} > "$IDENTITY_TMP"
+mv "$IDENTITY_TMP" "$IDENTITY_RECORD"
+if grep -Fq "$ROOT_DIR" "$IDENTITY_RECORD" || grep -Eq '(^|[=|])(/Users/|/private/tmp/)' "$IDENTITY_RECORD"; then
+  printf '%s\n' 'error: verification identity record contains an absolute local path' >&2
+  exit 5
+fi
+if [[ "$RELOCATION_STATUS" -ne 0 ]]; then
+  printf 'error: relocated consumer route failed with exit %s\n' "$RELOCATION_STATUS" >&2
+  exit 5
+fi
+printf 'Verification identity: build/check/verification-identity.txt\n'

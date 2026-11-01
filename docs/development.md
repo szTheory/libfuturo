@@ -1,101 +1,98 @@
-# Local development
+# Local development and verification
 
 ## Required local profile
 
-The current required native profile is macOS on Apple Silicon (`Darwin/arm64`).
-The canonical script rejects other OS/architecture combinations. This records
-the selected profile; it does not claim that other targets are incompatible or
-qualified.
+The selected native evidence profile is macOS on Apple Silicon (`Darwin/arm64`).
+The canonical command rejects other OS and architecture combinations; this
+describes the profile that was exercised, not compatibility or qualification
+for other targets.
 
-Install or provide:
+Provide:
 
-- A C17 compiler. The selected local profile uses Apple Clang from the macOS
-  Command Line Tools or Xcode.
-- The macOS SDK and `xcrun`/`sw_vers` utilities supplied by Apple's developer
-  tools.
-- CMake 3.25 or newer. CTest is included with CMake.
-- Git, for the pinned source checkout and source identity.
+- C17 and Apple Clang from the macOS Command Line Tools or Xcode.
+- The macOS SDK and Apple's `xcrun`, `sw_vers`, and `xcode-select` tools.
+- CMake 3.25 or newer, including CTest.
+- Git, for the source and exact dependency identities.
 - Network access to the public `szTheory/nesturbator` Git repository on the
-  first configure when its FetchContent source is not already in the build
-  tree.
+  first configure when the pinned source is not already in the build tree.
 
-## Build and run required checks
+## Canonical command
 
-Run this command from the checkout root:
+From the checkout root, run:
 
 ```sh
 ./scripts/check.sh
 ```
 
-It configures a Debug build for arm64 using the Clang and SDK selected by
-`xcrun`, builds the project's required targets, and runs every required CTest.
-The public C consumers include only the SDK header; they do not depend on
-implementation-private headers or UI/device libraries. Build products, the
-CTest log, and the JUnit report are written under `build/check/`.
+The command configures a Debug arm64 build with the compiler and SDK selected
+by `xcrun`, builds the required CMake targets, runs the required CTests, and
+builds a separate public C consumer from the relocated installation. The
+consumer exercises real Nesturbator input, audio/video, and the generated
+save/restart journey. The source checkout, build tree, and original staging
+path are made unavailable during the consumer's configure, build, and run
+stages. No upstream test suite or campaign is run.
 
-The script checks that every required test is registered, discoverable, and
-reported as passed. It fails on missing or disabled tests, non-passing test
-results (including skips), sanitizer diagnostics, absent reports, or missing
-consumer success markers. It checks markers only after CTest has written its
-actual log. The build tree records the full source pin
-`2338608ab184f040620a30d17756f5e06a42d4e3`; no upstream test suite or campaign
-is run.
+The required CTest inventory is:
 
-The nine required modes are:
-
-| Required CTest | Mode and evidence |
+| Required CTest | Evidence |
 | --- | --- |
 | `synthetic_tracer` | Runs the public C example through `synthetic-v1`. |
-| `synthetic_session` | Compares the prescribed synthetic session against independent literal input, progress, A/V, and in-memory media values. |
-| `synthetic_boundaries` | Covers invalid and unsupported requests, limits, exact/short/over output extents, pressure, allocation failures, and unchanged continuation. |
+| `synthetic_session` | Checks the prescribed session against independent literal input, progress, A/V, and in-memory media values. |
+| `synthetic_boundaries` | Covers invalid and unsupported requests, limits, output extents, pressure, allocation failures, and unchanged continuation. |
 | `oracle_negative_control` | Confirms the synthetic literal oracle rejects its deliberately wrong expected byte. |
-| `nesturbator_probe` | Builds the exact pin and creates/destroys an instance through its public C API; this historical probe does not load a cartridge. |
-| `nesturbator_session` | Loads the generated NROM, samples input, checks complete-frame RGB24 and silent PCM against literals, then verifies ownership cleanup. Its pass marker is emitted only after the required assertions. |
-| `nesturbator_load_failures` | Runs `--load-failures` and compares refused loads and the controlled allocation refusal against same-history session state. |
-| `nesturbator_frame_failures` | Runs `--frame-failures` and checks bounded output, terminal JAM reporting, and successful reload recovery. |
-| `nesturbator_oracle_negative_control` | Runs the normal real session successfully, then `--wrong-expected-video`; only the ordinary exit 1 and exact literal RGB mismatch diagnostic pass. Each child is bounded to 10 seconds. |
+| `nesturbator_probe` | Builds the exact pin and creates/destroys an instance through its public C API. |
+| `nesturbator_session` | Loads a generated NROM, samples input, checks full-frame RGB24 and silent PCM against literals, and verifies ownership cleanup. |
+| `nesturbator_save_restart` | Runs fixture generation, save writer, fresh committed restorer, controlled failed update, and fresh recovery restorer. |
+| `nesturbator_load_failures` | Compares refused loads and the controlled allocation refusal against same-history session state. |
+| `nesturbator_frame_failures` | Checks output bounds, terminal JAM reporting, and reload recovery. |
+| `nesturbator_oracle_negative_control` | Requires the normal session to pass and an intentionally wrong video expectation to fail with the exact RGB mismatch. |
+| `conformance` | Requires the normal public conformance consumer to pass and two isolated implementation defects to fail with their exact obligation diagnostics. |
+| `required_result_controls` | Exercises required missing-registration, missing-report, disabled, failed, skipped, cancelled, and evidence-free cases, plus advisory and unsupported classifications. |
+| `contract_traceability` | Checks that all shared obligation IDs still map to the public header, profile documentation, example, and conformance assertions. |
 
-The normal real-session and calibration CTests have 30-second limits. The
-canonical route runs all required cases on the selected profile and checks the
-real happy-path, failure-mode, and calibration markers after the CTest log
-exists. The oracle calibration is separate evidence from the positive real
-session.
+After CTest, the canonical command runs the required relocated installed
+consumer save/restart check and validates it with the same result route. A
+required result passes only when it is registered, enabled, executed, and has
+its expected evidence. Missing, failed, skipped, cancelled, or evidence-free
+required results fail the command. Advisory and unsupported results are kept
+separate and do not count as required passes.
 
-## Generated real-core fixture identity
+## Identity and result files
 
-The session consumer contains the original project-authored C generator and a
-fixed 6502 program. It emits a zero-filled iNES v1 header with one 16 KiB PRG
-bank and one 8 KiB CHR bank, copies the program into PRG ROM, and writes the
-reset/interrupt vectors as `$8000`. The resulting file is 24,592 bytes. The
-generator is original repository content; no upstream helper, ROM/BIOS bytes,
-or copied fixture is used.
+The canonical command writes these files under `build/check/`:
 
-The default session builds the fixture in memory. To reproduce a file identity,
-first build the consumer with the canonical command, then request an explicit
-build-tree destination:
+- `verification-identity.txt` — line-oriented identity record containing the
+  full libfuturo source commit and clean/dirty worktree state; Nesturbator's
+  public origin and exact commit; Debug, C17, sanitizer and `Darwin/arm64`
+  settings; compiler, CMake, CTest, SDK, and OS versions; generated fixture
+  identity; sorted relative installed-file SHA-256 digests; the installed
+  consumer executable digest; and required-result references and outcomes.
+- `required-results.tsv` — one applicability, outcome, and detail row per
+  canonical route result, with registration, execution, proof, and
+  result-reference fields.
+- `ctest-inventory.json` — fresh CTest JSON-v1 registration inventory.
+- `ctest-results.junit.xml`, `ctest-output.log`, and
+  `ctest-process-facts.txt` — CTest results, human-readable output, and parent
+  process exit/signal facts. JUnit is not used alone to classify cancellation.
+- `relocation-reports/` — consumer-owned report with package-resolution paths,
+  per-stage path-isolation results, generated fixture digest and provenance,
+  and exact installed package and consumer executable hashes.
 
-```sh
-build/check/nesturbator_session --emit-fixture build/check/nesturbator-nrom.bin
-shasum -a 256 build/check/nesturbator-nrom.bin
-```
+All paths in the identity and consumer reports are relative. Digests identify
+the exact bytes tested; they do not prove authenticity or bit-for-bit
+reproducibility. The generated MMC1 fixture is project-authored test data, and
+its save expectations are maintained separately as literal oracle data.
 
-Observed SHA-256: `e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235`.
-Two independently emitted files compared byte-for-byte and produced this same
-hash. The emitter writes only when this explicit mode and destination are
-provided; it checks open, write, and close results. Generated payloads belong
-under `build/` and are not tracked.
+## Evidence limits
 
-## Current result and evidence limits
+The current run establishes the selected local macOS arm64 profile and the
+exact pinned Nesturbator source through the public relocated consumer. The
+single previously approved hosted dispatch covered an earlier Phase 1 source
+candidate; its allowance is spent, and this phase does not dispatch or retry
+hosted CI.
 
-The observed local environment is macOS 26.6.2 arm64, Apple Clang 21.0.1.101,
-CMake 4.4.3, CTest 4.4.3, and macOS SDK 26.5. These results apply to this local
-source build and the exact Nesturbator pin. No current-profile hosted run has
-been dispatched; the manual-only workflow remains activation-gated, and the
-previously approved hosted run covered the Phase 1 source candidate.
-
-The real consumer proves one generated NROM session and the named in-process
-load/frame failures. It does not prove general title or board compatibility,
-durable saves, host-write preservation, fresh-process restart, installed or
-relocated consumption, browser behavior, another target, or hardware accuracy.
-Save and restart evidence remains Phase 3 work; installed consumption remains
-Phase 4 work. A native in-process API is not fault containment.
+This evidence does not qualify other operating systems or architectures,
+browser play, hardware accuracy, a clean-machine sandbox, general title or
+board compatibility, or crash isolation. Nesturbator remains a trusted
+in-process core. The broader unclassified parser-input coverage tracked by
+`CORE-03` remains pending.
