@@ -303,8 +303,9 @@ static int load_snapshot_profile(lf_profile *profile) {
          profile->effective_configuration_id != NULL;
 }
 
-static int load_copy_media(lf_instance *instance,
-                           media_observation *observation) {
+static int load_copy_media_with_zero_generation(
+    lf_instance *instance, media_observation *observation,
+    int allow_zero_generation) {
   lf_media_info information = {.struct_size = sizeof(information)};
   lf_status status = LF_INVALID_ARGUMENT;
 
@@ -316,7 +317,7 @@ static int load_copy_media(lf_instance *instance,
                          sizeof(observation->bytes), &information);
   if (status != LF_OK || information.identity == NULL ||
       information.extent_bytes != sizeof(observation->bytes) ||
-      information.guest_generation == 0U ||
+      (allow_zero_generation == 0 && information.guest_generation == 0U) ||
       strlen(information.identity) >= sizeof(observation->identity)) {
     return 0;
   }
@@ -325,6 +326,11 @@ static int load_copy_media(lf_instance *instance,
   observation->extent_bytes = information.extent_bytes;
   observation->generation = information.guest_generation;
   return 1;
+}
+
+static int load_copy_media(lf_instance *instance,
+                           media_observation *observation) {
+  return load_copy_media_with_zero_generation(instance, observation, 0);
 }
 
 static int load_media_equal(const media_observation *left,
@@ -378,15 +384,26 @@ static int load_tracker_create(load_allocation_tracker *tracker,
          *instance != NULL;
 }
 
+static int load_instance_fixture_configuration(
+    lf_instance *instance, const uint8_t *fixture, size_t fixture_extent,
+    const char *configuration_id, lf_load_result *result);
+
 static int load_instance_fixture(lf_instance *instance,
                                  const uint8_t *fixture,
                                  size_t fixture_extent,
                                  lf_load_result *result) {
+  return load_instance_fixture_configuration(instance, fixture,
+                                             fixture_extent, NULL, result);
+}
+
+static int load_instance_fixture_configuration(
+    lf_instance *instance, const uint8_t *fixture, size_t fixture_extent,
+    const char *configuration_id, lf_load_result *result) {
   const lf_load_request request = {
       .struct_size = sizeof(request),
       .content_data = fixture,
       .content_size_bytes = fixture_extent,
-      .configuration_id = NULL,
+      .configuration_id = configuration_id,
   };
   if (result == NULL) {
     return 0;
@@ -447,7 +464,8 @@ static int load_advance_pair_frame(lf_instance *subject,
                                    int set_pending_input,
                                    uint32_t expected_buttons,
                                    unsigned int continuation_index,
-                                   const char *case_id) {
+                                   const char *case_id,
+                                   lf_run_result *subject_result_out) {
   _Alignas(max_align_t)
       uint8_t subject_video[LOAD_GUARD_BYTES + LOAD_VIDEO_CAPACITY +
                             LOAD_GUARD_BYTES];
@@ -531,6 +549,9 @@ static int load_advance_pair_frame(lf_instance *subject,
                   "load_corpus: save_oracle_mismatch case=%s frame=%u\n",
                   case_id, continuation_index);
     return 0;
+  }
+  if (subject_result_out != NULL) {
+    *subject_result_out = subject_result;
   }
   ok = 1;
   return ok;
@@ -673,7 +694,7 @@ static int load_check_loaded_refusal(const uint8_t *fixture,
     const uint32_t buttons = index == 1U ? 1U : 0U;
     if (!load_advance_pair_frame(subject, control, buttons, 1,
                                  buttons, 0U,
-                                 load_case->id)) {
+                                 load_case->id, NULL)) {
       goto cleanup;
     }
   }
@@ -770,11 +791,11 @@ static int load_check_loaded_refusal(const uint8_t *fixture,
     goto cleanup;
   }
   if (!load_advance_pair_frame(subject, control, 0U, 0,
-                               UINT32_C(0x0001), 1U, load_case->id) ||
+                               UINT32_C(0x0001), 1U, load_case->id, NULL) ||
       !load_advance_pair_frame(subject, control, UINT32_C(0x0100), 1,
-                               UINT32_C(0x0100), 2U, load_case->id) ||
+                               UINT32_C(0x0100), 2U, load_case->id, NULL) ||
       !load_advance_pair_frame(subject, control, 0U, 1, 0U, 3U,
-                               load_case->id)) {
+                               load_case->id, NULL)) {
     goto cleanup;
   }
   ok = 1;
@@ -1030,6 +1051,115 @@ cleanup:
   return ok;
 }
 
+static int load_candidate_calls_match(
+    const load_allocation_tracker *tracker, size_t fail_ordinal,
+    size_t expected_count, const size_t *expected_sizes) {
+  size_t index = 0U;
+  if (tracker == NULL || expected_sizes == NULL || fail_ordinal == 0U ||
+      fail_ordinal > expected_count ||
+      tracker->candidate_failure_reached != 1U ||
+      tracker->candidate_call_count < fail_ordinal ||
+      tracker->candidate_call_count > LF_LOAD_CORPUS_MAX_CANDIDATE_CALLS) {
+    return 0;
+  }
+  for (index = 0U; index < fail_ordinal; ++index) {
+    if (tracker->candidate_call_sizes[index] != expected_sizes[index] ||
+        tracker->candidate_call_sizes[index] == 0U ||
+        tracker->candidate_call_sizes[index] >
+            LF_LOAD_CORPUS_MAX_SINGLE_ALLOCATION) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+typedef struct allocation_refusal_observation {
+  size_t live_before;
+  size_t live_after;
+  int destroy_balanced;
+} allocation_refusal_observation;
+
+static int load_run_candidate_unloaded_failure(
+    const lf_load_case *load_case, load_content_span *span,
+    const char *layout_id, size_t fail_ordinal, size_t expected_count,
+    const size_t *expected_sizes) {
+  load_allocation_tracker tracker = {0};
+  load_allocation_tracker tracker_before;
+  lf_instance *instance = NULL;
+  guarded_request request;
+  guarded_request request_before;
+  guarded_result result;
+  guarded_result result_before;
+  uint8_t configuration[LOAD_CONFIG_STORAGE_BYTES];
+  uint8_t configuration_before[LOAD_CONFIG_STORAGE_BYTES];
+  const lf_load_request *request_pointer = NULL;
+  lf_load_result *result_pointer = NULL;
+  allocation_refusal_observation observation = {0};
+  lf_status status = LF_INVALID_ARGUMENT;
+  int ok = 0;
+
+  if (load_case == NULL || span == NULL || layout_id == NULL ||
+      fail_ordinal == 0U || expected_sizes == NULL ||
+      !load_content_span_unchanged(span, load_case->header,
+                                   load_case->actual_extent) ||
+      !load_tracker_create(&tracker, &instance) ||
+      !load_build_case_records(load_case, span, &request, &result,
+                               configuration, &request_before, &result_before,
+                               configuration_before, &request_pointer,
+                               &result_pointer)) {
+    (void)fprintf(stderr,
+                  "load_corpus: allocation_unloaded_setup_failed layout=%s case=%s\n",
+                  layout_id, load_case == NULL ? "<null>" : load_case->id);
+    goto cleanup;
+  }
+  tracker_before = tracker;
+  observation.live_before = tracker.live;
+  load_tracker_begin_candidate(&tracker, fail_ordinal);
+  status = lf_load(instance, request_pointer, result_pointer);
+  load_tracker_end_candidate(&tracker);
+  observation.live_after = tracker.live;
+  if (status != LF_RESOURCE_EXHAUSTED ||
+      !load_result_is_unloaded(result_pointer) ||
+      !load_case_io_unchanged(load_case, span, &request, &result,
+                              configuration, &request_before, &result_before,
+                              configuration_before) ||
+      !load_tracker_same_live_set(&tracker_before, &tracker) ||
+      tracker.invalid_frees != tracker_before.invalid_frees ||
+      tracker.bound_exceeded != tracker_before.bound_exceeded ||
+      !load_candidate_calls_match(&tracker, fail_ordinal, expected_count,
+                                  expected_sizes)) {
+    (void)fprintf(stderr,
+                  "load_corpus: allocation_unloaded_mismatch layout=%s case=%s ordinal=%zu status=%s calls=%zu reached=%u\n",
+                  layout_id, load_case->id, fail_ordinal,
+                  load_status_name(status), tracker.candidate_call_count,
+                  (unsigned int)tracker.candidate_failure_reached);
+    goto cleanup;
+  }
+  if (!load_unloaded_advance_rejected(instance, load_case->id)) {
+    goto cleanup;
+  }
+  ok = 1;
+
+cleanup:
+  if (instance != NULL && lf_destroy(&instance) != LF_OK) {
+    ok = 0;
+  }
+  observation.destroy_balanced = load_tracker_balanced(&tracker);
+  if (!observation.destroy_balanced) {
+    ok = 0;
+  }
+  if (ok != 0) {
+    (void)printf(
+        "allocation_observation: layout_id=%s case=%s observed_count=%zu "
+        "failure_ordinal=%zu requested_bytes=%zu history=unloaded "
+        "live_before=%zu live_after=%zu destroy_balance=complete\n",
+        layout_id, load_case->id, expected_count, fail_ordinal,
+        expected_sizes[fail_ordinal - 1U], observation.live_before,
+        observation.live_after);
+  }
+  return ok;
+}
+
 static int load_run_accepted_case(const lf_load_case *load_case,
                                   load_content_span *span,
                                   lf_status *actual_status) {
@@ -1087,7 +1217,11 @@ cleanup:
 
 static int load_run_loaded_refusal_case(const lf_load_case *load_case,
                                         load_content_span *span,
-                                        lf_status *actual_status) {
+                                        lf_status *actual_status,
+                                        const char *layout_id,
+                                        size_t fail_ordinal,
+                                        size_t expected_count,
+                                        const size_t *expected_sizes) {
   load_allocation_tracker subject_tracker = {0};
   load_allocation_tracker control_tracker = {0};
   load_allocation_tracker subject_before;
@@ -1112,12 +1246,19 @@ static int load_run_loaded_refusal_case(const lf_load_case *load_case,
   media_observation subject_media;
   media_observation control_media;
   lf_status status = LF_INVALID_ARGUMENT;
+  const lf_status expected_status =
+      fail_ordinal == 0U ? load_case == NULL ? LF_INVALID_ARGUMENT
+                                            : load_case->expected_status
+                         : LF_RESOURCE_EXHAUSTED;
   size_t index = 0U;
   size_t calls_before = 0U;
+  size_t live_after_refusal = 0U;
   int ok = 0;
 
-  if (load_case == NULL || span == NULL || load_case->expected_status == LF_OK ||
+  if (load_case == NULL || span == NULL ||
+      (load_case->expected_status == LF_OK && fail_ordinal == 0U) ||
       load_case->instance_null != 0U ||
+      (fail_ordinal != 0U && expected_sizes == NULL) ||
       !load_content_span_unchanged(span, load_case->header,
                                    load_case->actual_extent)) {
     return 0;
@@ -1141,7 +1282,7 @@ static int load_run_loaded_refusal_case(const lf_load_case *load_case,
   for (index = 0U; index < 3U; ++index) {
     const uint32_t buttons = index == 1U ? UINT32_C(0x0001) : 0U;
     if (!load_advance_pair_frame(subject, control, buttons, 1, buttons, 0U,
-                                 load_case->id)) {
+                                 load_case->id, NULL)) {
       goto cleanup;
     }
   }
@@ -1176,11 +1317,18 @@ static int load_run_loaded_refusal_case(const lf_load_case *load_case,
   }
   subject_before = subject_tracker;
   calls_before = subject_tracker.calls;
+  if (fail_ordinal != 0U) {
+    load_tracker_begin_candidate(&subject_tracker, fail_ordinal);
+  }
   status = lf_load(subject, request_pointer, result_pointer);
+  live_after_refusal = subject_tracker.live;
+  if (fail_ordinal != 0U) {
+    load_tracker_end_candidate(&subject_tracker);
+  }
   if (actual_status != NULL) {
     *actual_status = status;
   }
-  if (status != load_case->expected_status ||
+  if (status != expected_status ||
       !load_case_result_matches(load_case, result_pointer, 1U,
                                 fixture_extent) ||
       !load_case_io_unchanged(load_case, span, &request, &result,
@@ -1195,20 +1343,23 @@ static int load_run_loaded_refusal_case(const lf_load_case *load_case,
       !load_tracker_same_live_set(&subject_before, &subject_tracker) ||
       subject_tracker.invalid_frees != subject_before.invalid_frees ||
       subject_tracker.bound_exceeded != subject_before.bound_exceeded ||
+      (fail_ordinal != 0U &&
+       !load_candidate_calls_match(&subject_tracker, fail_ordinal,
+                                   expected_count, expected_sizes)) ||
       (load_case_is_preflight(load_case) &&
        subject_tracker.calls != calls_before)) {
     (void)fprintf(stderr,
                   "load_corpus: loaded_case_mismatch case=%s expected=%s actual=%s\n",
-                  load_case->id, load_status_name(load_case->expected_status),
+                  load_case->id, load_status_name(expected_status),
                   load_status_name(status));
     goto cleanup;
   }
   if (!load_advance_pair_frame(subject, control, 0U, 0,
-                               UINT32_C(0x0001), 1U, load_case->id) ||
+                               UINT32_C(0x0001), 1U, load_case->id, NULL) ||
       !load_advance_pair_frame(subject, control, UINT32_C(0x0100), 1,
-                               UINT32_C(0x0100), 2U, load_case->id) ||
+                               UINT32_C(0x0100), 2U, load_case->id, NULL) ||
       !load_advance_pair_frame(subject, control, 0U, 1, 0U, 3U,
-                               load_case->id)) {
+                               load_case->id, NULL)) {
     goto cleanup;
   }
   ok = 1;
@@ -1227,6 +1378,16 @@ cleanup:
                   load_case == NULL ? "<null>" : load_case->id,
                   subject_tracker.live, control_tracker.live);
     ok = 0;
+  }
+  if (ok != 0 && fail_ordinal != 0U) {
+    (void)printf(
+        "allocation_observation: layout_id=%s case=%s observed_count=%zu "
+        "failure_ordinal=%zu requested_bytes=%zu history=loaded "
+        "live_before=%zu live_after=%zu destroy_balance=complete\n",
+        layout_id == NULL ? load_case->id : layout_id, load_case->id,
+        expected_count, fail_ordinal,
+        expected_sizes[fail_ordinal - 1U], subject_before.live,
+        live_after_refusal);
   }
   return ok;
 }
@@ -1422,7 +1583,8 @@ static int run_matrix_batch(const lf_load_matrix_case *matrix_cases,
       case_ok = load_run_unloaded_case(&load_case, span, &actual_status);
       if (case_ok != 0) {
         case_ok = load_run_loaded_refusal_case(&load_case, span,
-                                               &actual_status);
+                                               &actual_status, NULL, 0U, 0U,
+                                               NULL);
       }
     }
     if (case_ok == 0 || actual_status != load_case.expected_status ||
@@ -1762,7 +1924,8 @@ static int run_admission(size_t *executed_out, int print_summary) {
     } else {
       case_ok = load_run_unloaded_case(load_case, &span, NULL);
       if (case_ok != 0 && load_case->instance_null == 0U) {
-        case_ok = load_run_loaded_refusal_case(load_case, &span, NULL);
+        case_ok = load_run_loaded_refusal_case(load_case, &span, NULL, NULL,
+                                               0U, 0U, NULL);
       }
     }
     if (case_ok == 0 ||
@@ -1871,11 +2034,33 @@ static int run_tracer(void) {
   return ok;
 }
 
-static int run_allocation_probe(void) {
-  load_content_span span = {0};
+static const lf_load_matrix_case *load_find_allocation_matrix_case(
+    const char *case_id) {
+  size_t index = 0U;
+  if (case_id == NULL) {
+    return NULL;
+  }
+  for (index = 0U; index < LF_LOAD_LAYOUT_CASE_COUNT; ++index) {
+    if (strcmp(lf_load_layout_cases[index].id, case_id) == 0) {
+      return &lf_load_layout_cases[index];
+    }
+  }
+  for (index = 0U; index < LF_LOAD_BOARD_RAM_CASE_COUNT; ++index) {
+    if (strcmp(lf_load_board_ram_cases[index].id, case_id) == 0) {
+      return &lf_load_board_ram_cases[index];
+    }
+  }
+  return NULL;
+}
+
+static int load_candidate_baseline(const lf_load_case *load_case,
+                                   load_content_span *span,
+                                   const char *layout_id,
+                                   size_t observed_sizes[
+                                       LF_LOAD_CORPUS_MAX_CANDIDATE_CALLS],
+                                   size_t *observed_count) {
   load_allocation_tracker tracker = {0};
   lf_instance *instance = NULL;
-  lf_load_case load_case;
   guarded_request request;
   guarded_request request_before;
   guarded_result result;
@@ -1884,39 +2069,52 @@ static int run_allocation_probe(void) {
   uint8_t configuration_before[LOAD_CONFIG_STORAGE_BYTES];
   const lf_load_request *request_pointer = NULL;
   lf_load_result *result_pointer = NULL;
+  size_t index = 0U;
   lf_status status = LF_INVALID_ARGUMENT;
   int ok = 0;
 
-  if (strcmp(lf_load_board_ram_cases[0].id, "B00-01") != 0 ||
-      !load_matrix_case_build(&lf_load_board_ram_cases[0], &load_case, NULL) ||
-      load_case.expected_status != LF_OK ||
-      !load_content_span_create(&span, load_case.actual_extent) ||
-      !load_content_span_prepare(&span, load_case.header,
-                                 load_case.actual_extent) ||
-      !load_run_accepted_case(&load_case, &span, NULL) ||
+  if (load_case == NULL || span == NULL || layout_id == NULL ||
+      observed_sizes == NULL || observed_count == NULL ||
+      load_case->expected_status != LF_OK || load_case->executable != 0U ||
       !load_tracker_create(&tracker, &instance) ||
-      !load_build_case_records(&load_case, &span, &request, &result,
+      !load_build_case_records(load_case, span, &request, &result,
                                configuration, &request_before, &result_before,
                                configuration_before, &request_pointer,
                                &result_pointer)) {
-    (void)fprintf(stderr, "load_corpus: allocation_probe_setup_failed\n");
+    (void)fprintf(stderr,
+                  "load_corpus: allocation_baseline_setup_failed layout=%s case=%s\n",
+                  layout_id == NULL ? "<null>" : layout_id,
+                  load_case == NULL ? "<null>" : load_case->id);
     goto cleanup;
   }
-  tracker.fail_on_call = tracker.calls + 1U;
+  load_tracker_begin_candidate(&tracker, 0U);
   status = lf_load(instance, request_pointer, result_pointer);
-  if (status != LF_RESOURCE_EXHAUSTED) {
+  load_tracker_end_candidate(&tracker);
+  if (status != LF_OK ||
+      !load_case_result_matches(load_case, result_pointer, 1U,
+                                load_case->actual_extent) ||
+      !load_case_io_unchanged(load_case, span, &request, &result,
+                              configuration, &request_before, &result_before,
+                              configuration_before) ||
+      tracker.candidate_failure_reached != 0U || tracker.bound_exceeded != 0U ||
+      tracker.candidate_call_count == 0U ||
+      tracker.candidate_call_count > LF_LOAD_CORPUS_MAX_CANDIDATE_CALLS) {
     (void)fprintf(stderr,
-                  "load_corpus: allocation_status_mismatch layout=F01 case=B00-01 expected=LF_RESOURCE_EXHAUSTED actual=%s\n",
-                  load_status_name(status));
+                  "load_corpus: allocation_baseline_mismatch layout=%s case=%s status=%s observed_count=%zu\n",
+                  layout_id, load_case->id, load_status_name(status),
+                  tracker.candidate_call_count);
     goto cleanup;
   }
-  if (!load_result_is_unloaded(result_pointer) ||
-      !load_case_io_unchanged(&load_case, &span, &request, &result,
-                              configuration, &request_before, &result_before,
-                              configuration_before)) {
-    (void)fprintf(stderr,
-                  "load_corpus: allocation_probe_preservation_failed layout=F01 case=B00-01\n");
-    goto cleanup;
+  *observed_count = tracker.candidate_call_count;
+  for (index = 0U; index < *observed_count; ++index) {
+    const size_t bytes = tracker.candidate_call_sizes[index];
+    if (bytes == 0U || bytes > LF_LOAD_CORPUS_MAX_SINGLE_ALLOCATION) {
+      (void)fprintf(stderr,
+                    "load_corpus: allocation_baseline_bound layout=%s case=%s ordinal=%zu bytes=%zu\n",
+                    layout_id, load_case->id, index + 1U, bytes);
+      goto cleanup;
+    }
+    observed_sizes[index] = bytes;
   }
   ok = 1;
 
@@ -1925,17 +2123,552 @@ cleanup:
     ok = 0;
   }
   if (!load_tracker_balanced(&tracker)) {
+    (void)fprintf(stderr,
+                  "load_corpus: allocation_baseline_cleanup layout=%s live=%zu bytes=%zu\n",
+                  layout_id == NULL ? "<null>" : layout_id,
+                  tracker.live, tracker.live_bytes);
     ok = 0;
   }
-  load_content_span_destroy(&span);
+  if (ok != 0) {
+    (void)printf("allocation_baseline: layout_id=%s case=%s observed_count=%zu requested_bytes=",
+                 layout_id, load_case->id, *observed_count);
+    for (index = 0U; index < *observed_count; ++index) {
+      (void)printf("%s%zu", index == 0U ? "" : ",",
+                   observed_sizes[index]);
+    }
+    (void)puts(" destroy_balance=complete");
+  }
   return ok;
+}
+
+static int run_candidate_allocation_classes(void) {
+  load_content_span span = {0};
+  size_t layout_index = 0U;
+  size_t observed_ordinals = 0U;
+  int ok = 0;
+
+  if (!validate_case_inventory() ||
+      !load_content_span_create(&span, LOAD_MAX_ACCESSIBLE_BYTES)) {
+    (void)fprintf(stderr, "load_corpus: allocation_sweep_setup_failed\n");
+    return 0;
+  }
+  for (layout_index = 0U;
+       layout_index < LF_LOAD_ALLOCATION_CLASS_COUNT; ++layout_index) {
+    const lf_load_allocation_class *allocation_class =
+        &lf_load_allocation_classes[layout_index];
+    const lf_load_matrix_case *matrix_case =
+        allocation_class->custom_case != NULL
+            ? allocation_class->custom_case
+            : load_find_allocation_matrix_case(
+                  allocation_class->matrix_case_id);
+    lf_load_case load_case;
+    size_t observed_sizes[LF_LOAD_CORPUS_MAX_CANDIDATE_CALLS] = {0};
+    size_t observed_count = 0U;
+    size_t ordinal = 0U;
+
+    if (matrix_case == NULL ||
+        strcmp(matrix_case->id, allocation_class->matrix_case_id) != 0 ||
+        !load_matrix_case_build(matrix_case, &load_case, NULL) ||
+        load_case.expected_status != LF_OK || load_case.executable != 0U ||
+        !load_content_span_prepare(&span, load_case.header,
+                                   load_case.actual_extent) ||
+        !load_candidate_baseline(&load_case, &span, allocation_class->id,
+                                 observed_sizes, &observed_count)) {
+      (void)fprintf(stderr,
+                    "load_corpus: allocation_layout_failed layout=%s source_case=%s\n",
+                    allocation_class->id, allocation_class->matrix_case_id);
+      goto cleanup;
+    }
+    for (ordinal = 1U; ordinal <= observed_count; ++ordinal) {
+      lf_load_case refusal_case = load_case;
+      refusal_case.expected_status = LF_RESOURCE_EXHAUSTED;
+      if (!load_content_span_prepare(&span, refusal_case.header,
+                                     refusal_case.actual_extent) ||
+          !load_run_candidate_unloaded_failure(
+              &refusal_case, &span, allocation_class->id, ordinal,
+              observed_count, observed_sizes) ||
+          !load_content_span_prepare(&span, refusal_case.header,
+                                     refusal_case.actual_extent) ||
+          !load_run_loaded_refusal_case(
+              &refusal_case, &span, NULL, allocation_class->id, ordinal,
+              observed_count, observed_sizes)) {
+        (void)fprintf(stderr,
+                      "load_corpus: allocation_ordinal_failed layout=%s source_case=%s ordinal=%zu observed_count=%zu\n",
+                      allocation_class->id, allocation_class->matrix_case_id,
+                      ordinal, observed_count);
+        goto cleanup;
+      }
+      ++observed_ordinals;
+    }
+  }
+  ok = observed_ordinals > 0U;
+
+cleanup:
+  load_content_span_destroy(&span);
+  if (ok != 0 && layout_index == LF_LOAD_ALLOCATION_CLASS_COUNT) {
+    (void)printf(
+        "nesturbator_load_corpus: source=%s profile=%s "
+        "recipe=lf-load-matrix-1 mode=allocations layout_count=%u "
+        "observed_ordinals=complete histories=unloaded,loaded "
+        "ownership-balanced=true assertion-complete=true result=pass\n",
+        LIBFUTURO_NESTURBATOR_SOURCE_REVISION, LOAD_PROFILE_ID,
+        (unsigned int)LF_LOAD_ALLOCATION_CLASS_COUNT);
+  } else {
+    ok = 0;
+  }
+  return ok;
+}
+
+static int load_media_zeroed(const media_observation *observation) {
+  size_t index = 0U;
+  if (observation == NULL ||
+      observation->extent_bytes != LF_SAVE_ORACLE_EXTENT_BYTES) {
+    return 0;
+  }
+  for (index = 0U; index < observation->extent_bytes; ++index) {
+    if (observation->bytes[index] != 0U) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int load_positive_default_media(const media_observation *observation,
+                                       uint8_t first_byte,
+                                       uint64_t previous_generation) {
+  return observation != NULL &&
+         strcmp(observation->identity, LF_SAVE_ORACLE_MEDIA_IDENTITY) == 0 &&
+         observation->generation > previous_generation &&
+         lf_save_oracle_matches(observation->bytes,
+                                observation->extent_bytes, first_byte);
+}
+
+static int load_positive_trainer_media(const media_observation *observation,
+                                       uint8_t first_byte,
+                                       uint64_t previous_generation) {
+  size_t index = 0U;
+  if (observation == NULL ||
+      strcmp(observation->identity, LF_SAVE_ORACLE_MEDIA_IDENTITY) != 0 ||
+      observation->extent_bytes != LF_SAVE_ORACLE_EXTENT_BYTES ||
+      observation->generation <= previous_generation) {
+    return 0;
+  }
+  for (index = 0U; index < observation->extent_bytes; ++index) {
+    uint8_t expected = 0U;
+    if (index == 0U) {
+      expected = first_byte;
+    } else if (index >= 4096U && index < 4608U) {
+      const size_t trainer_index = index - 4096U;
+      expected =
+          (uint8_t)((trainer_index * (size_t)17U + (size_t)3U) & 0xffU);
+    }
+    if (observation->bytes[index] != expected) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int load_trainer_seed_matches(const media_observation *observation) {
+  size_t index = 0U;
+  if (observation == NULL ||
+      strcmp(observation->identity, LF_SAVE_ORACLE_MEDIA_IDENTITY) != 0 ||
+      observation->extent_bytes != LF_SAVE_ORACLE_EXTENT_BYTES ||
+      observation->generation != 0U) {
+    return 0;
+  }
+  for (index = 0U; index < observation->extent_bytes; ++index) {
+    const uint8_t expected =
+        index >= 4096U && index < 4608U
+            ? (uint8_t)(((index - 4096U) * (size_t)17U + (size_t)3U) & 0xffU)
+            : 0U;
+    if (observation->bytes[index] != expected) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int load_positive_run_result(const lf_run_result *result,
+                                    uint64_t expected_frames,
+                                    uint32_t expected_buttons,
+                                    uint64_t previous_ticks) {
+  return result != NULL && result->struct_size == sizeof(*result) &&
+         result->actual_units == 1U && result->overshoot_units == 0U &&
+         result->cumulative_units == expected_frames &&
+         result->core_ticks_valid == 1U &&
+         result->cumulative_core_ticks > previous_ticks &&
+         result->sampled_buttons == expected_buttons &&
+         result->video_valid == 1U && result->audio_valid == 1U &&
+         result->stop_reason == LF_STOP_BUDGET_REACHED;
+}
+
+static int run_positive_default_and_explicit(void) {
+  load_allocation_tracker subject_tracker = {0};
+  load_allocation_tracker control_tracker = {0};
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  uint8_t fixture[LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES];
+  uint8_t fixture_digest[32];
+  size_t fixture_extent = 0U;
+  lf_load_result subject_load = {.struct_size = sizeof(subject_load)};
+  lf_load_result control_load = {.struct_size = sizeof(control_load)};
+  media_observation subject_media;
+  media_observation control_media;
+  lf_run_result frame_result = {.struct_size = sizeof(frame_result)};
+  uint64_t previous_generation = 0U;
+  uint64_t previous_ticks = 0U;
+  size_t frame = 0U;
+  int ok = 0;
+
+  fixture_extent =
+      lf_build_nesturbator_save_fixture(fixture, sizeof(fixture));
+  if (fixture_extent != sizeof(fixture) ||
+      !lf_nesturbator_save_fixture_sha256(fixture, fixture_extent,
+                                          fixture_digest) ||
+      !lf_save_oracle_sha256_matches(fixture_digest, sizeof(fixture_digest)) ||
+      !load_tracker_create(&subject_tracker, &subject) ||
+      !load_tracker_create(&control_tracker, &control) ||
+      !load_instance_fixture_configuration(subject, fixture, fixture_extent,
+                                           NULL, &subject_load) ||
+      !load_instance_fixture_configuration(
+          control, fixture, fixture_extent,
+          LF_SAVE_ORACLE_CONFIGURATION_IDENTITY, &control_load) ||
+      !load_result_is_active(&subject_load, fixture_extent) ||
+      !load_result_is_active(&control_load, fixture_extent) ||
+      !load_copy_media_with_zero_generation(subject, &subject_media, 1) ||
+      !load_copy_media_with_zero_generation(control, &control_media, 1) ||
+      !load_media_equal(&subject_media, &control_media) ||
+      subject_media.generation != 0U || !load_media_zeroed(&subject_media)) {
+    (void)fprintf(stderr, "load_corpus: positive_default_setup_failed\n");
+    goto cleanup;
+  }
+  memset(fixture, 0xa5, sizeof(fixture));
+  for (frame = 1U; frame <= 3U; ++frame) {
+    const uint32_t buttons = frame == 2U ? UINT32_C(0x0001) : 0U;
+    if (!load_advance_pair_frame(subject, control, buttons, 1, buttons, 0U,
+                                 "P01", &frame_result) ||
+        !load_positive_run_result(&frame_result, frame, buttons,
+                                  previous_ticks) ||
+        !load_copy_media(subject, &subject_media) ||
+        !load_copy_media(control, &control_media) ||
+        !load_media_equal(&subject_media, &control_media) ||
+        !load_positive_default_media(&subject_media, (uint8_t)frame,
+                                     previous_generation)) {
+      (void)fprintf(stderr,
+                    "load_corpus: positive_default_frame_failed frame=%zu\n",
+                    frame);
+      goto cleanup;
+    }
+    previous_generation = subject_media.generation;
+    previous_ticks = frame_result.cumulative_core_ticks;
+  }
+  ok = 1;
+
+cleanup:
+  if (subject != NULL && lf_destroy(&subject) != LF_OK) {
+    ok = 0;
+  }
+  if (control != NULL && lf_destroy(&control) != LF_OK) {
+    ok = 0;
+  }
+  if (!load_tracker_balanced(&subject_tracker) ||
+      !load_tracker_balanced(&control_tracker)) {
+    ok = 0;
+  }
+  if (ok != 0) {
+    (void)puts("positive_case: P01 default-and-explicit configuration, three literal frames, copied content=pass");
+  }
+  return ok;
+}
+
+static int run_positive_replacement_reset(void) {
+  load_allocation_tracker subject_tracker = {0};
+  load_allocation_tracker control_tracker = {0};
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  uint8_t fixture[LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES];
+  uint8_t fixture_digest[32];
+  size_t fixture_extent = 0U;
+  lf_load_result initial_subject = {.struct_size = sizeof(initial_subject)};
+  lf_load_result initial_control = {.struct_size = sizeof(initial_control)};
+  lf_load_result replacement_subject = {
+      .struct_size = sizeof(replacement_subject)};
+  lf_load_result replacement_control = {
+      .struct_size = sizeof(replacement_control)};
+  lf_profile profile_before;
+  lf_profile profile_after;
+  media_observation media_before;
+  media_observation control_media;
+  lf_run_result old_result = {.struct_size = sizeof(old_result)};
+  lf_run_result new_result = {.struct_size = sizeof(new_result)};
+  uint64_t previous_generation = 0U;
+  uint64_t previous_ticks = 0U;
+  size_t frame = 0U;
+  int ok = 0;
+
+  fixture_extent =
+      lf_build_nesturbator_save_fixture(fixture, sizeof(fixture));
+  if (fixture_extent != sizeof(fixture) ||
+      !lf_nesturbator_save_fixture_sha256(fixture, fixture_extent,
+                                          fixture_digest) ||
+      !lf_save_oracle_sha256_matches(fixture_digest, sizeof(fixture_digest)) ||
+      !load_tracker_create(&subject_tracker, &subject) ||
+      !load_tracker_create(&control_tracker, &control) ||
+      !load_instance_fixture(subject, fixture, fixture_extent,
+                             &initial_subject) ||
+      !load_instance_fixture(control, fixture, fixture_extent,
+                             &initial_control)) {
+    (void)fprintf(stderr, "load_corpus: positive_replacement_setup_failed\n");
+    goto cleanup;
+  }
+  for (frame = 1U; frame <= 3U; ++frame) {
+    const uint32_t buttons = frame == 2U ? UINT32_C(0x0001) : 0U;
+    if (!load_advance_pair_frame(subject, control, buttons, 1, buttons, 0U,
+                                 "P03-old", &old_result) ||
+        !load_positive_run_result(&old_result, frame, buttons,
+                                  previous_ticks) ||
+        !load_copy_media(subject, &media_before) ||
+        !lf_save_oracle_matches(media_before.bytes, media_before.extent_bytes,
+                                (uint8_t)frame)) {
+      (void)fprintf(stderr,
+                    "load_corpus: positive_replacement_old_frame_failed frame=%zu\n",
+                    frame);
+      goto cleanup;
+    }
+    previous_generation = media_before.generation;
+    previous_ticks = old_result.cumulative_core_ticks;
+  }
+  if (old_result.cumulative_units != 3U ||
+      old_result.core_ticks_valid != 1U ||
+      lf_set_input(subject, &(lf_input){
+                       .struct_size = sizeof(lf_input),
+                       .buttons = UINT32_C(0x0001),
+                   }) != LF_OK ||
+      lf_set_input(control, &(lf_input){
+                       .struct_size = sizeof(lf_input),
+                       .buttons = UINT32_C(0x0001),
+                   }) != LF_OK ||
+      !load_snapshot_profile(&profile_before)) {
+    (void)fprintf(stderr,
+                  "load_corpus: positive_replacement_old_state_failed\n");
+    goto cleanup;
+  }
+  {
+    const int subject_replacement_ok =
+        load_instance_fixture_configuration(subject, fixture, fixture_extent,
+                                            NULL, &replacement_subject);
+    const int control_replacement_ok = load_instance_fixture_configuration(
+        control, fixture, fixture_extent,
+        LF_SAVE_ORACLE_CONFIGURATION_IDENTITY, &replacement_control);
+    const int subject_media_ok =
+        load_copy_media_with_zero_generation(subject, &media_before, 1);
+    const int control_media_ok =
+        load_copy_media_with_zero_generation(control, &control_media, 1);
+    const int profile_ok = load_snapshot_profile(&profile_after);
+    const int profile_equal =
+        profile_ok && load_same_profile(&profile_before, &profile_after);
+    if (!subject_replacement_ok || !control_replacement_ok ||
+        !load_result_is_active(&replacement_subject, fixture_extent) ||
+        !load_result_is_active(&replacement_control, fixture_extent) ||
+        !profile_equal || !subject_media_ok || !control_media_ok ||
+        !load_media_equal(&media_before, &control_media) ||
+        media_before.generation != 0U || !load_media_zeroed(&media_before)) {
+    (void)fprintf(stderr,
+                    "load_corpus: positive_replacement_reset_state_failed subject_load=%d control_load=%d subject_result=%u/%zu control_result=%u/%zu profile_equal=%d media_copy=%d,%d identity=%s extent=%zu generation=%" PRIu64 " zero=%d\n",
+                    subject_replacement_ok, control_replacement_ok,
+                    (unsigned int)replacement_subject.loaded,
+                    replacement_subject.content_size_bytes,
+                    (unsigned int)replacement_control.loaded,
+                    replacement_control.content_size_bytes, profile_equal,
+                    subject_media_ok, control_media_ok, media_before.identity,
+                    media_before.extent_bytes, media_before.generation,
+                    load_media_zeroed(&media_before));
+      goto cleanup;
+    }
+  }
+  memset(fixture, 0xa5, sizeof(fixture));
+  previous_generation = 0U;
+  previous_ticks = 0U;
+  for (frame = 1U; frame <= 3U; ++frame) {
+    const uint32_t buttons = frame == 1U ? 0U
+                             : frame == 2U ? UINT32_C(0x0100)
+                                           : 0U;
+    if (!load_advance_pair_frame(subject, control, buttons, frame == 1U ? 0 : 1,
+                                 buttons, 0U, "P03-new", &new_result) ||
+        !load_positive_run_result(&new_result, frame, buttons,
+                                  previous_ticks) ||
+        !load_copy_media(subject, &media_before) ||
+        !load_copy_media(control, &control_media) ||
+        !load_media_equal(&media_before, &control_media) ||
+        !load_positive_default_media(&media_before, (uint8_t)frame,
+                                     previous_generation)) {
+      (void)fprintf(stderr,
+                    "load_corpus: positive_replacement_new_frame_failed frame=%zu\n",
+                    frame);
+      goto cleanup;
+    }
+    if (frame == 1U &&
+        (old_result.cumulative_core_ticks <= new_result.cumulative_core_ticks ||
+         new_result.cumulative_units != 1U ||
+         new_result.sampled_buttons != 0U)) {
+      (void)fprintf(stderr,
+                    "load_corpus: positive_replacement_history_not_reset\n");
+      goto cleanup;
+    }
+    previous_generation = media_before.generation;
+    previous_ticks = new_result.cumulative_core_ticks;
+  }
+  ok = 1;
+
+cleanup:
+  if (subject != NULL && lf_destroy(&subject) != LF_OK) {
+    ok = 0;
+  }
+  if (control != NULL && lf_destroy(&control) != LF_OK) {
+    ok = 0;
+  }
+  if (!load_tracker_balanced(&subject_tracker) ||
+      !load_tracker_balanced(&control_tracker)) {
+    ok = 0;
+  }
+  if (ok != 0) {
+    (void)puts("positive_case: P03 replacement reset frame/tick/input/media state and copied content=pass");
+  }
+  return ok;
+}
+
+static int run_positive_trainer(void) {
+  load_allocation_tracker subject_tracker = {0};
+  load_allocation_tracker control_tracker = {0};
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  uint8_t fixture[LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES];
+  uint8_t trainer_fixture[LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES + 512U];
+  uint8_t fixture_digest[32];
+  size_t fixture_extent = 0U;
+  size_t trainer_index = 0U;
+  size_t frame = 0U;
+  lf_load_result subject_load = {.struct_size = sizeof(subject_load)};
+  lf_load_result control_load = {.struct_size = sizeof(control_load)};
+  media_observation subject_media;
+  media_observation control_media;
+  lf_run_result frame_result = {.struct_size = sizeof(frame_result)};
+  uint64_t previous_generation = 0U;
+  uint64_t previous_ticks = 0U;
+  int ok = 0;
+
+  fixture_extent =
+      lf_build_nesturbator_save_fixture(fixture, sizeof(fixture));
+  if (fixture_extent != sizeof(fixture) ||
+      !lf_nesturbator_save_fixture_sha256(fixture, fixture_extent,
+                                          fixture_digest) ||
+      !lf_save_oracle_sha256_matches(fixture_digest, sizeof(fixture_digest))) {
+    (void)fprintf(stderr, "load_corpus: positive_trainer_fixture_failed\n");
+    goto cleanup;
+  }
+  memcpy(trainer_fixture, fixture, LF_NESTURBATOR_SAVE_FIXTURE_HEADER_BYTES);
+  trainer_fixture[6] = (uint8_t)(trainer_fixture[6] | UINT8_C(0x04));
+  for (trainer_index = 0U; trainer_index < 512U; ++trainer_index) {
+    trainer_fixture[LF_NESTURBATOR_SAVE_FIXTURE_HEADER_BYTES + trainer_index] =
+        (uint8_t)((trainer_index * (size_t)17U + (size_t)3U) & 0xffU);
+  }
+  memcpy(trainer_fixture + LF_NESTURBATOR_SAVE_FIXTURE_HEADER_BYTES + 512U,
+         fixture + LF_NESTURBATOR_SAVE_FIXTURE_HEADER_BYTES,
+         fixture_extent - LF_NESTURBATOR_SAVE_FIXTURE_HEADER_BYTES);
+  for (trainer_index = 0U;
+       trainer_index < LF_NESTURBATOR_SAVE_FIXTURE_HEADER_BYTES;
+       ++trainer_index) {
+    const uint8_t expected = trainer_index == 6U
+                                 ? (uint8_t)(fixture[trainer_index] |
+                                             UINT8_C(0x04))
+                                 : fixture[trainer_index];
+    if (trainer_fixture[trainer_index] != expected) {
+      (void)fprintf(stderr,
+                    "load_corpus: positive_trainer_header_mismatch offset=%zu\n",
+                    trainer_index);
+      goto cleanup;
+    }
+  }
+  if (memcmp(trainer_fixture + LF_NESTURBATOR_SAVE_FIXTURE_HEADER_BYTES +
+                 512U,
+             fixture + LF_NESTURBATOR_SAVE_FIXTURE_HEADER_BYTES,
+             fixture_extent - LF_NESTURBATOR_SAVE_FIXTURE_HEADER_BYTES) != 0 ||
+      !load_tracker_create(&subject_tracker, &subject) ||
+      !load_tracker_create(&control_tracker, &control) ||
+      !load_instance_fixture_configuration(
+          subject, trainer_fixture, sizeof(trainer_fixture), NULL,
+          &subject_load) ||
+      !load_instance_fixture_configuration(
+          control, trainer_fixture, sizeof(trainer_fixture),
+          LF_SAVE_ORACLE_CONFIGURATION_IDENTITY, &control_load) ||
+      !load_result_is_active(&subject_load, sizeof(trainer_fixture)) ||
+      !load_result_is_active(&control_load, sizeof(trainer_fixture)) ||
+      !load_copy_media_with_zero_generation(subject, &subject_media, 1) ||
+      !load_copy_media_with_zero_generation(control, &control_media, 1) ||
+      !load_media_equal(&subject_media, &control_media) ||
+      !load_trainer_seed_matches(&subject_media)) {
+    (void)fprintf(stderr,
+                  "load_corpus: positive_trainer_load_or_seed_failed\n");
+    goto cleanup;
+  }
+  memset(trainer_fixture, 0xa5, sizeof(trainer_fixture));
+  for (frame = 1U; frame <= 3U; ++frame) {
+    const uint32_t buttons = frame == 2U ? UINT32_C(0x0001) : 0U;
+    if (!load_advance_pair_frame(subject, control, buttons, 1, buttons, 0U,
+                                 "P05", &frame_result) ||
+        !load_positive_run_result(&frame_result, frame, buttons,
+                                  previous_ticks) ||
+        !load_copy_media(subject, &subject_media) ||
+        !load_copy_media(control, &control_media) ||
+        !load_media_equal(&subject_media, &control_media) ||
+        !load_positive_trainer_media(&subject_media, (uint8_t)frame,
+                                     previous_generation)) {
+      (void)fprintf(stderr,
+                    "load_corpus: positive_trainer_frame_failed frame=%zu\n",
+                    frame);
+      goto cleanup;
+    }
+    previous_generation = subject_media.generation;
+    previous_ticks = frame_result.cumulative_core_ticks;
+  }
+  ok = 1;
+
+cleanup:
+  if (subject != NULL && lf_destroy(&subject) != LF_OK) {
+    ok = 0;
+  }
+  if (control != NULL && lf_destroy(&control) != LF_OK) {
+    ok = 0;
+  }
+  if (!load_tracker_balanced(&subject_tracker) ||
+      !load_tracker_balanced(&control_tracker)) {
+    ok = 0;
+  }
+  if (ok != 0) {
+    (void)puts("positive_case: P05 trainer seed offsets 4096..4607 and three frames=pass");
+  }
+  return ok;
+}
+
+static int run_known_positive_replacement(void) {
+  if (!run_positive_default_and_explicit() ||
+      !run_positive_replacement_reset() || !run_positive_trainer()) {
+    return 0;
+  }
+  (void)printf(
+      "nesturbator_load_corpus: source=%s profile=%s "
+      "recipe=lf-load-matrix-1 mode=positives cases=default-explicit,replacement-reset,trainer-p05 "
+      "assertion-complete=true result=pass\n",
+      LIBFUTURO_NESTURBATOR_SOURCE_REVISION, LOAD_PROFILE_ID);
+  return 1;
 }
 
 int main(int argc, char **argv) {
   int ok = 0;
   if (argc != 2 || argv == NULL) {
     (void)fprintf(stderr,
-                  "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--all|--manifest|--allocations\n");
+                  "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--all|--manifest|--allocations|--positives|--wrong-status|--diverge-state\n");
     return 2;
   }
   if (strcmp(argv[1], "--tracer") == 0) {
@@ -1963,9 +2696,12 @@ int main(int argc, char **argv) {
     return run_manifest() == 0 ? 1 : 0;
   }
   if (strcmp(argv[1], "--allocations") == 0) {
-    return run_allocation_probe() == 0 ? 1 : 0;
+    return run_candidate_allocation_classes() == 0 ? 1 : 0;
+  }
+  if (strcmp(argv[1], "--positives") == 0) {
+    return run_known_positive_replacement() == 0 ? 1 : 0;
   }
   (void)fprintf(stderr,
-                "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--all|--manifest|--allocations\n");
+                "usage: nesturbator_load_corpus --tracer|--admission|--layouts|--all|--manifest|--allocations|--positives|--wrong-status|--diverge-state\n");
   return 2;
 }

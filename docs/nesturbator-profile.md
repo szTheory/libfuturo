@@ -142,8 +142,11 @@ and validates its pointer and extent before copying or importing bytes.
 The identity `nesturbator-save-ram-v1` names the writable save-RAM kind/slot.
 It does not identify a cartridge or configuration. The host's save envelope
 associates the bytes with its loaded-content and effective-configuration
-identity. `lf_copy_media` returns a stable host-owned copy and the core's
-guest-write generation. `lf_import_media` accepts only the matching identity
+identity. `lf_copy_media` returns a stable host-owned copy and the source
+guest-write generation since the most recent successful content load. A
+successful replacement starts this session-relative generation at zero; the
+adapter measures it from Nesturbator's monotonic core counter. `lf_import_media`
+accepts only the matching identity
 and exact loaded extent after successful load and before the first positive
 advance; all checks complete before the live span is changed. The host import
 does not count as a guest write. Durable storage and its acknowledgments remain

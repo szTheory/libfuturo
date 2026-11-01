@@ -217,6 +217,7 @@ EXPECTED_REQUIRED_TESTS=(
   nesturbator_session
   nesturbator_load_corpus
   nesturbator_load_allocations
+  nesturbator_load_positives
   nesturbator_save_restart
   nesturbator_load_failures
   nesturbator_frame_failures
@@ -386,6 +387,7 @@ nesturbator_probe|nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42
 nesturbator_session|nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass
 nesturbator_load_corpus|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass
 nesturbator_load_allocations|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=allocations layout_count=21 observed_ordinals=complete histories=unloaded,loaded ownership-balanced=true assertion-complete=true result=pass
+nesturbator_load_positives|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=positives cases=default-explicit,replacement-reset,trainer-p05 assertion-complete=true result=pass
 nesturbator_load_failures|nesturbator_session: load-failures refused-loads=13 allocations=1 result=pass
 nesturbator_frame_failures|nesturbator_session: frame-failures capacities=checked jam=latched,reload-recovers result=pass
 nesturbator_frame_failures|nesturbator_session: jam-terminal latch-and-reload result=pass
