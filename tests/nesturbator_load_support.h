@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define LF_LOAD_CORPUS_MAX_LIVE_ENTRIES 128U
 #define LF_LOAD_CORPUS_MAX_LIVE_BYTES ((size_t)96U * 1024U * 1024U)
@@ -20,6 +21,98 @@ typedef struct load_allocation_tracker {
   size_t invalid_frees;
   uint32_t bound_exceeded;
 } load_allocation_tracker;
+
+typedef struct load_content_span {
+  uint8_t *storage;
+  uint8_t *bytes;
+  size_t capacity_bytes;
+  size_t storage_bytes;
+  size_t peak_owned_bytes;
+} load_content_span;
+
+static int load_content_span_create(load_content_span *span,
+                                    size_t capacity_bytes) {
+  size_t index = 0U;
+  if (span == NULL || capacity_bytes > LF_LOAD_CORPUS_MAX_LIVE_BYTES ||
+      capacity_bytes > SIZE_MAX - 2U * 32U) {
+    return 0;
+  }
+  memset(span, 0, sizeof(*span));
+  span->storage_bytes = capacity_bytes + 2U * 32U;
+  if (span->storage_bytes > LF_LOAD_CORPUS_MAX_LIVE_BYTES) {
+    return 0;
+  }
+  span->storage = malloc(span->storage_bytes);
+  if (span->storage == NULL) {
+    return 0;
+  }
+  span->bytes = span->storage + 32U;
+  span->capacity_bytes = capacity_bytes;
+  span->peak_owned_bytes = span->storage_bytes;
+  memset(span->storage, UINT8_C(0xa5), 32U);
+  memset(span->bytes + capacity_bytes, UINT8_C(0xa5), 32U);
+  for (index = 0U; index < capacity_bytes; ++index) {
+    span->bytes[index] =
+        (uint8_t)((index * (size_t)17U + (size_t)3U) & (size_t)0xffU);
+  }
+  return 1;
+}
+
+static int load_content_span_prepare(load_content_span *span,
+                                     const uint8_t header[16],
+                                     size_t actual_extent) {
+  size_t index = 0U;
+  if (span == NULL || span->storage == NULL || span->bytes == NULL ||
+      header == NULL || actual_extent > span->capacity_bytes ||
+      span->storage_bytes > LF_LOAD_CORPUS_MAX_LIVE_BYTES) {
+    return 0;
+  }
+  memset(span->storage, UINT8_C(0xa5), 32U);
+  memset(span->bytes + span->capacity_bytes, UINT8_C(0xa5), 32U);
+  memcpy(span->bytes, header, 16U);
+  for (index = 0U; index < actual_extent && index < 16U; ++index) {
+    if (span->bytes[index] != header[index]) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int load_content_span_unchanged(const load_content_span *span,
+                                       const uint8_t header[16],
+                                       size_t actual_extent) {
+  size_t index = 0U;
+  if (span == NULL || span->storage == NULL || span->bytes == NULL ||
+      header == NULL || actual_extent > span->capacity_bytes ||
+      span->storage_bytes > LF_LOAD_CORPUS_MAX_LIVE_BYTES) {
+    return 0;
+  }
+  for (index = 0U; index < 32U; ++index) {
+    if (span->storage[index] != UINT8_C(0xa5) ||
+        span->bytes[span->capacity_bytes + index] != UINT8_C(0xa5)) {
+      return 0;
+    }
+  }
+  for (index = 0U; index < actual_extent; ++index) {
+    const uint8_t expected =
+        index < 16U
+            ? header[index]
+            : (uint8_t)((index * (size_t)17U + (size_t)3U) &
+                        (size_t)0xffU);
+    if (span->bytes[index] != expected) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static void load_content_span_destroy(load_content_span *span) {
+  if (span == NULL) {
+    return;
+  }
+  free(span->storage);
+  memset(span, 0, sizeof(*span));
+}
 
 static void *load_tracked_allocate(void *context, size_t bytes) {
   load_allocation_tracker *tracker = context;
