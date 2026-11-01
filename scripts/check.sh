@@ -215,6 +215,7 @@ EXPECTED_REQUIRED_TESTS=(
   oracle_negative_control
   nesturbator_probe
   nesturbator_session
+  nesturbator_load_corpus
   nesturbator_save_restart
   nesturbator_load_failures
   nesturbator_frame_failures
@@ -241,6 +242,7 @@ EXPECTED_REQUIRED_TARGETS=(
   synthetic_boundaries
   nesturbator_probe
   nesturbator_session
+  nesturbator_load_corpus
   conformance
 )
 EXPECTED_TARGET_LIST="$(printf '%s\n' "${EXPECTED_REQUIRED_TARGETS[@]}" | LC_ALL=C sort)"
@@ -381,6 +383,7 @@ fi
 cat > "$EXPECTED_MARKERS_FILE" <<'MARKERS'
 nesturbator_probe|nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass
 nesturbator_session|nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass
+nesturbator_load_corpus|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=tracer assertions=complete cleanup=complete result=pass
 nesturbator_load_failures|nesturbator_session: load-failures refused-loads=13 allocations=1 result=pass
 nesturbator_frame_failures|nesturbator_session: frame-failures capacities=checked jam=latched,reload-recovers result=pass
 nesturbator_frame_failures|nesturbator_session: jam-terminal latch-and-reload result=pass
