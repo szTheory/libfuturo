@@ -248,6 +248,7 @@ fi
 /bin/cp "$STAGE_PREFIX/LICENSE" "$STAGE_PREFIX/share/licenses/nesturbator/LICENSE"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/CMakeLists.txt" "$CONSUMER_SOURCE/CMakeLists.txt"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/nesturbator_session.c" "$CONSUMER_SOURCE/nesturbator_session.c"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/nesturbator_load.c" "$CONSUMER_SOURCE/nesturbator_load.c"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/nesturbator_save_fixture.h" "$CONSUMER_SOURCE/nesturbator_save_fixture.h"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/nesturbator_save_oracle.h" "$CONSUMER_SOURCE/nesturbator_save_oracle.h"
 /bin/mv "$STAGE_ROOT" "$SCRATCH/original-stage"
@@ -389,6 +390,7 @@ run_isolated_stage build 60 /usr/bin/env -i \
   "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
   --build "$CONSUMER_BUILD" \
   --target nesturbator_installed_consumer nesturbator_installed_link_check \
+    nesturbator_installed_load \
   --parallel 2
 PLAIN_LINK_CHECK="$CONSUMER_BUILD/nesturbator_installed_link_check"
 if [ ! -x "$PLAIN_LINK_CHECK" ]; then
@@ -398,6 +400,37 @@ fi
 PLAIN_LINK_HASH=$(/usr/bin/shasum -a 256 "$PLAIN_LINK_CHECK" | awk '{print $1}')
 printf 'plain_consumer_link=no-sanitizer-runtime-required:pass\n' >> "$REPORT_TMP"
 printf 'plain_consumer_executable_sha256=sha256:%s\n' "$PLAIN_LINK_HASH" \
+  >> "$REPORT_TMP"
+LOAD_REFUSAL_STARTED=$(date +%s)
+if run_isolated_stage load-refusal 30 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" ctest --test-dir "$CONSUMER_BUILD" \
+    --output-on-failure --verbose --no-tests=error \
+    --output-junit "$SCRATCH/load-refusal.junit.xml"; then
+  LOAD_REFUSAL_STATUS=0
+else
+  LOAD_REFUSAL_STATUS=$?
+  exit "$LOAD_REFUSAL_STATUS"
+fi
+LOAD_REFUSAL_ELAPSED=$(($(date +%s) - LOAD_REFUSAL_STARTED))
+LOAD_REFUSAL_EXECUTABLE="$CONSUMER_BUILD/nesturbator_installed_load"
+if [ ! -x "$LOAD_REFUSAL_EXECUTABLE" ]; then
+  echo 'relocation consumer: focused installed-load executable is missing' >&2
+  exit 1
+fi
+LOAD_REFUSAL_HASH=$(/usr/bin/shasum -a 256 "$LOAD_REFUSAL_EXECUTABLE" | awk '{print $1}')
+if ! grep -Fq \
+  'nesturbator_installed_load: refusals=7 replacement=reset continuation-frames=3 result=pass' \
+  "$SCRATCH/load-refusal.log"; then
+  echo 'relocation consumer: installed load/refusal marker is missing or incorrect' >&2
+  cat "$SCRATCH/load-refusal.log" >&2
+  exit 1
+fi
+printf 'load-refusal=passed\n' >> "$REPORT_TMP"
+printf 'load-refusal-exit=%s\n' "$LOAD_REFUSAL_STATUS" >> "$REPORT_TMP"
+printf 'load-refusal-executable-sha256=sha256:%s\n' "$LOAD_REFUSAL_HASH" \
+  >> "$REPORT_TMP"
+printf 'load-refusal-elapsed-seconds=%s\n' "$LOAD_REFUSAL_ELAPSED" \
   >> "$REPORT_TMP"
 run_isolated_stage run 30 /usr/bin/env -i \
   "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \

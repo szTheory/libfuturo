@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 project(libfuturo_installed_consumer LANGUAGES C)
+include(CTest)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -125,6 +126,27 @@ target_compile_definitions(nesturbator_installed_link_check PRIVATE
 )
 target_compile_options(nesturbator_installed_link_check PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+)
+
+add_executable(nesturbator_installed_load
+  nesturbator_load.c
+  nesturbator_save_fixture.h
+  nesturbator_save_oracle.h
+)
+target_link_libraries(nesturbator_installed_load PRIVATE
+  libfuturo::libfuturo
+)
+target_compile_definitions(nesturbator_installed_load PRIVATE
+  "LIBFUTURO_NESTURBATOR_SOURCE_REVISION=\"2338608ab184f040620a30d17756f5e06a42d4e3\"")
+target_compile_options(nesturbator_installed_load PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+)
+add_test(NAME nesturbator_installed_load
+  COMMAND "$<TARGET_FILE:nesturbator_installed_load>")
+set_tests_properties(nesturbator_installed_load PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "nesturbator_installed_load: refusals=7 replacement=reset continuation-frames=3 result=pass"
+  TIMEOUT 30
 )
 
 get_target_property(_consumer_c_standard nesturbator_installed_consumer C_STANDARD)
