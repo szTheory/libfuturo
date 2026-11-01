@@ -101,6 +101,8 @@ static const uint8_t k_fixture_program[] = {
 };
 
 typedef struct allocation_tracker {
+  size_t calls;
+  size_t fail_on_call;
   size_t allocations;
   size_t frees;
   size_t live;
@@ -128,6 +130,11 @@ static int16_t k_interleaved_audio[2][AUDIO_MAX_SAMPLES];
 static void *tracked_allocate(void *context, size_t bytes) {
   allocation_tracker *tracker = context;
   size_t slot = 0U;
+  tracker->calls += 1U;
+  if (tracker->fail_on_call != 0U &&
+      tracker->fail_on_call == tracker->calls) {
+    return NULL;
+  }
   void *allocation = malloc(bytes);
   if (allocation == NULL) {
     return NULL;
@@ -414,7 +421,553 @@ static int check_capability(lf_capability capability, lf_status expected_status,
   return 1;
 }
 
-int main(void) {
+static uint64_t hash_content(const uint8_t *bytes, size_t count) {
+  uint64_t hash = UINT64_C(14695981039346656037);
+  size_t index = 0U;
+  for (index = 0U; index < count; ++index) {
+    hash ^= bytes[index];
+    hash *= UINT64_C(1099511628211);
+  }
+  return hash;
+}
+
+static int load_result_preserves_active(const lf_load_result *result,
+                                        size_t content_size) {
+  return result->struct_size == sizeof(*result) && result->loaded == 1U &&
+         result->content_size_bytes == content_size &&
+         result->effective_configuration_id != NULL &&
+         strcmp(result->effective_configuration_id,
+                "nesturbator-default") == 0;
+}
+
+static int create_test_instance(allocation_tracker *tracker,
+                                lf_instance **instance) {
+  lf_create_options options = {
+      .struct_size = sizeof(options),
+      .allocate = tracked_allocate,
+      .deallocate = tracked_deallocate,
+      .allocator_context = tracker,
+  };
+  return lf_create("nesturbator-ntsc-v1", &options, instance) == LF_OK &&
+         *instance != NULL;
+}
+
+static int create_loaded_test_instance(allocation_tracker *tracker,
+                                       lf_instance **instance,
+                                       const uint8_t *fixture,
+                                       size_t fixture_size) {
+  lf_load_request request = {
+      .struct_size = sizeof(request),
+      .content_data = fixture,
+      .content_size_bytes = fixture_size,
+      .configuration_id = NULL,
+  };
+  lf_load_result result = {.struct_size = sizeof(result)};
+  return create_test_instance(tracker, instance) &&
+         lf_load(*instance, &request, &result) == LF_OK &&
+         load_result_preserves_active(&result, fixture_size);
+}
+
+
+static int advance_pair_without_setting_input(lf_instance *subject,
+                                              lf_instance *control,
+                                              uint32_t expected_buttons) {
+  uint8_t subject_video[VIDEO_EXTENT_BYTES];
+  uint8_t control_video[VIDEO_EXTENT_BYTES];
+  int16_t subject_audio[AUDIO_MAX_SAMPLES];
+  int16_t control_audio[AUDIO_MAX_SAMPLES];
+  lf_run_request subject_request = {
+      .struct_size = sizeof(subject_request),
+      .work_units = 1U,
+      .video_data = subject_video,
+      .video_capacity_bytes = sizeof(subject_video),
+      .video_stride_bytes = VIDEO_STRIDE_BYTES,
+      .audio_data = subject_audio,
+      .audio_capacity_samples = AUDIO_MAX_SAMPLES,
+  };
+  lf_run_request control_request = subject_request;
+  lf_run_result subject_result = {.struct_size = sizeof(subject_result)};
+  lf_run_result control_result = {.struct_size = sizeof(control_result)};
+  lf_status subject_status = LF_INVALID_ARGUMENT;
+  lf_status control_status = LF_INVALID_ARGUMENT;
+
+  control_request.video_data = control_video;
+  control_request.audio_data = control_audio;
+  memset(subject_video, 0xA5, sizeof(subject_video));
+  memset(control_video, 0xA5, sizeof(control_video));
+  for (size_t index = 0U; index < AUDIO_MAX_SAMPLES; ++index) {
+    subject_audio[index] = INT16_C(1234);
+    control_audio[index] = INT16_C(1234);
+  }
+  subject_status = lf_advance(subject, &subject_request, &subject_result);
+  control_status = lf_advance(control, &control_request, &control_result);
+  if (subject_status != LF_OK || control_status != LF_OK ||
+      subject_result.actual_units != 1U || control_result.actual_units != 1U ||
+      subject_result.overshoot_units != control_result.overshoot_units ||
+      subject_result.sampled_buttons != expected_buttons ||
+      control_result.sampled_buttons != expected_buttons ||
+      subject_result.cumulative_units != control_result.cumulative_units ||
+      subject_result.cumulative_core_ticks != control_result.cumulative_core_ticks ||
+      subject_result.core_ticks_valid != control_result.core_ticks_valid ||
+      subject_result.video_valid != 1U || control_result.video_valid != 1U ||
+      subject_result.audio_valid != 1U || control_result.audio_valid != 1U ||
+      subject_result.video_extent_bytes != control_result.video_extent_bytes ||
+      subject_result.audio_produced_samples != control_result.audio_produced_samples ||
+      memcmp(subject_video, control_video, sizeof(subject_video)) != 0 ||
+      memcmp(subject_audio, control_audio, sizeof(subject_audio)) != 0) {
+    return 0;
+  }
+  return 1;
+}
+
+
+static int reject_load_and_compare(lf_instance *subject, lf_instance *control,
+                                   allocation_tracker *subject_tracker,
+                                   const lf_load_request *request,
+                                   lf_status expected_status,
+                                   const uint8_t *caller_bytes,
+                                   size_t caller_size,
+                                   uint32_t pending_buttons,
+                                   const char *label) {
+  lf_load_result result = {
+      .struct_size = sizeof(result),
+      .loaded = UINT32_MAX,
+      .content_size_bytes = SIZE_MAX,
+      .effective_configuration_id = "sentinel",
+  };
+  const size_t calls_before = subject_tracker->calls;
+  const uint64_t content_before = caller_bytes == NULL
+                                      ? 0U
+                                      : hash_content(caller_bytes, caller_size);
+  lf_status status = LF_INVALID_ARGUMENT;
+
+  if (lf_set_input(subject, &(lf_input){
+                       .struct_size = sizeof(lf_input),
+                       .buttons = pending_buttons,
+                   }) != LF_OK ||
+      lf_set_input(control, &(lf_input){
+                       .struct_size = sizeof(lf_input),
+                       .buttons = pending_buttons,
+                   }) != LF_OK) {
+    (void)fprintf(stderr, "nesturbator_session: %s input setup failed\n", label);
+    return 0;
+  }
+  status = lf_load(subject, request, &result);
+  if (status != expected_status ||
+      !load_result_preserves_active(&result, FIXTURE_TOTAL_BYTES) ||
+      subject_tracker->calls != calls_before ||
+      (caller_bytes != NULL &&
+       content_before != hash_content(caller_bytes, caller_size))) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: %s refusal status/result/storage failed\n",
+                  label);
+    return 0;
+  }
+  if (!advance_pair_without_setting_input(subject, control, pending_buttons)) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: %s did not preserve same-history continuation\n",
+                  label);
+    return 0;
+  }
+  return 1;
+}
+
+static int exercise_load_failure_cases(void) {
+  static const size_t max_content_bytes = (size_t)64U * 1024U * 1024U;
+  allocation_tracker subject_tracker = {0};
+  allocation_tracker control_tracker = {0};
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  uint8_t malformed[FIXTURE_TOTAL_BYTES];
+  uint8_t unsupported_mapper[FIXTURE_TOTAL_BYTES];
+  uint8_t *extent_storage = NULL;
+  uint8_t replacement[FIXTURE_TOTAL_BYTES];
+  size_t fixture_size = 0U;
+  size_t observed_load_allocations = 0U;
+  int exit_code = 1;
+
+  fixture_size = build_fixture(k_fixture, sizeof(k_fixture));
+  if (fixture_size != FIXTURE_TOTAL_BYTES ||
+      !create_loaded_test_instance(&subject_tracker, &subject, k_fixture,
+                                   fixture_size) ||
+      !create_loaded_test_instance(&control_tracker, &control, k_fixture,
+                                   fixture_size)) {
+    (void)fprintf(stderr, "nesturbator_session: load-failure pair setup failed\n");
+    goto cleanup;
+  }
+  for (size_t frame = 0U; frame < 3U; ++frame) {
+    const uint32_t buttons = frame == 1U ? 1U : 0U;
+    if (lf_set_input(subject, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = buttons,
+                     }) != LF_OK ||
+        lf_set_input(control, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = buttons,
+                     }) != LF_OK ||
+        !advance_pair_without_setting_input(subject, control, buttons)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: load-failure history setup failed\n");
+      goto cleanup;
+    }
+  }
+
+  {
+    lf_load_request request = {
+        .struct_size = sizeof(request),
+        .content_data = k_fixture,
+        .content_size_bytes = fixture_size,
+        .configuration_id = NULL,
+    };
+    lf_load_result short_result = {
+        .struct_size = sizeof(lf_load_result) - 1U,
+        .loaded = UINT32_C(0x12345678),
+        .content_size_bytes = SIZE_MAX - 1U,
+        .effective_configuration_id = "unchanged",
+    };
+    lf_load_result short_result_before = short_result;
+    const uint32_t pending_buttons = UINT32_C(0x0100);
+    if (lf_set_input(subject, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = pending_buttons,
+                     }) != LF_OK ||
+        lf_set_input(control, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = pending_buttons,
+                     }) != LF_OK ||
+        lf_load(subject, &request, &short_result) != LF_INVALID_ARGUMENT ||
+        memcmp(&short_result, &short_result_before, sizeof(short_result)) != 0 ||
+        lf_load(subject, &request, NULL) != LF_INVALID_ARGUMENT ||
+        !advance_pair_without_setting_input(subject, control, pending_buttons)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: malformed result record changed state\n");
+      goto cleanup;
+    }
+    request.struct_size -= 1U;
+    if (!reject_load_and_compare(subject, control, &subject_tracker, &request,
+                                 LF_INVALID_ARGUMENT, k_fixture, fixture_size,
+                                 1U, "short request record")) {
+      goto cleanup;
+    }
+  }
+
+  memset(malformed, 0, sizeof(malformed));
+  fixture_size = build_fixture(malformed, sizeof(malformed));
+  if (fixture_size != FIXTURE_TOTAL_BYTES) {
+    goto cleanup;
+  }
+  malformed[0] = (uint8_t)'X';
+  {
+    lf_load_request request = {
+        .struct_size = sizeof(request),
+        .content_data = NULL,
+        .content_size_bytes = fixture_size,
+        .configuration_id = NULL,
+    };
+    if (!reject_load_and_compare(subject, control, &subject_tracker, NULL,
+                                 LF_INVALID_ARGUMENT, NULL, 0U, 2U,
+                                 "null request")) {
+      goto cleanup;
+    }
+    if (!reject_load_and_compare(subject, control, &subject_tracker, &request,
+                                 LF_INVALID_ARGUMENT, NULL, 0U, 1U,
+                                 "null content pointer")) {
+      goto cleanup;
+    }
+    request.content_data = malformed;
+    request.content_size_bytes = 0U;
+    if (!reject_load_and_compare(subject, control, &subject_tracker, &request,
+                                 LF_INVALID_ARGUMENT, malformed,
+                                 sizeof(malformed), 2U, "empty content")) {
+      goto cleanup;
+    }
+    request.content_size_bytes = 1U;
+    if (!reject_load_and_compare(subject, control, &subject_tracker, &request,
+                                 LF_INVALID_ARGUMENT, malformed, 1U, 1U,
+                                 "one-byte header")) {
+      goto cleanup;
+    }
+    request.content_data = k_fixture;
+    request.content_size_bytes = FIXTURE_HEADER_BYTES + FIXTURE_PRG_BYTES - 1U;
+    if (!reject_load_and_compare(subject, control, &subject_tracker, &request,
+                                 LF_INVALID_ARGUMENT, k_fixture,
+                                 request.content_size_bytes, 2U,
+                                 "truncated PRG")) {
+      goto cleanup;
+    }
+    request.content_size_bytes = FIXTURE_TOTAL_BYTES - 1U;
+    if (!reject_load_and_compare(subject, control, &subject_tracker, &request,
+                                 LF_INVALID_ARGUMENT, k_fixture,
+                                 request.content_size_bytes, 1U,
+                                 "truncated CHR")) {
+      goto cleanup;
+    }
+    request.content_data = malformed;
+    request.content_size_bytes = sizeof(malformed);
+    if (!reject_load_and_compare(subject, control, &subject_tracker, &request,
+                                 LF_INVALID_ARGUMENT, malformed,
+                                 sizeof(malformed), 2U,
+                                 "malformed header")) {
+      goto cleanup;
+    }
+  }
+
+  fixture_size = build_fixture(unsupported_mapper, sizeof(unsupported_mapper));
+  if (fixture_size != FIXTURE_TOTAL_BYTES) {
+    goto cleanup;
+  }
+  unsupported_mapper[6] = 0x50U;
+  {
+    lf_load_request request = {
+        .struct_size = sizeof(request),
+        .content_data = unsupported_mapper,
+        .content_size_bytes = sizeof(unsupported_mapper),
+        .configuration_id = NULL,
+    };
+    if (!reject_load_and_compare(subject, control, &subject_tracker, &request,
+                                 LF_INVALID_ARGUMENT, unsupported_mapper,
+                                 sizeof(unsupported_mapper), 1U,
+                                 "unsupported mapper")) {
+      goto cleanup;
+    }
+    request.content_data = k_fixture;
+    request.content_size_bytes = fixture_size;
+    request.configuration_id = "nesturbator-unknown";
+    if (!reject_load_and_compare(subject, control, &subject_tracker, &request,
+                                 LF_UNSUPPORTED, k_fixture, fixture_size, 2U,
+                                 "unsupported configuration")) {
+      goto cleanup;
+    }
+    request.configuration_id = NULL;
+  }
+
+  extent_storage = malloc(max_content_bytes + 1U);
+  if (extent_storage == NULL) {
+    (void)fprintf(stderr, "nesturbator_session: content extent allocation failed\n");
+    goto cleanup;
+  }
+  memset(extent_storage, 0xA5, max_content_bytes + 1U);
+  (void)build_fixture(extent_storage, max_content_bytes + 1U);
+  {
+    lf_load_request request = {
+        .struct_size = sizeof(request),
+        .content_data = extent_storage,
+        .content_size_bytes = max_content_bytes - 1U,
+        .configuration_id = NULL,
+    };
+    if (!reject_load_and_compare(subject, control, &subject_tracker, &request,
+                                 LF_INVALID_ARGUMENT, extent_storage,
+                                 request.content_size_bytes, 1U,
+                                 "64 MiB minus one passes admission")) {
+      goto cleanup;
+    }
+    request.content_size_bytes = max_content_bytes;
+    if (!reject_load_and_compare(subject, control, &subject_tracker, &request,
+                                 LF_INVALID_ARGUMENT, extent_storage,
+                                 request.content_size_bytes, 2U,
+                                 "exact 64 MiB passes admission")) {
+      goto cleanup;
+    }
+    request.content_size_bytes = max_content_bytes + 1U;
+    if (!reject_load_and_compare(subject, control, &subject_tracker, &request,
+                                 LF_LIMIT_EXCEEDED, extent_storage,
+                                 request.content_size_bytes, 1U,
+                                 "one over 64 MiB rejected before core")) {
+      goto cleanup;
+    }
+  }
+
+  {
+    allocation_tracker baseline_tracker = {0};
+    lf_instance *baseline = NULL;
+    size_t calls_before_load = 0U;
+    lf_load_request request = {
+        .struct_size = sizeof(request),
+        .content_data = k_fixture,
+        .content_size_bytes = FIXTURE_TOTAL_BYTES,
+        .configuration_id = NULL,
+    };
+    lf_load_result result = {.struct_size = sizeof(result)};
+    if (!create_loaded_test_instance(&baseline_tracker, &baseline, k_fixture,
+                                     FIXTURE_TOTAL_BYTES)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: valid load allocation baseline failed\n");
+      (void)lf_destroy(&baseline);
+      goto cleanup;
+    }
+    /* The public allocator hook sees every adapter and forwarded core allocation. */
+    calls_before_load = baseline_tracker.calls;
+    if (lf_load(baseline, &request, &result) != LF_OK ||
+        !load_result_preserves_active(&result, FIXTURE_TOTAL_BYTES) ||
+        baseline_tracker.calls <= calls_before_load ||
+        lf_destroy(&baseline) != LF_OK || baseline != NULL ||
+        baseline_tracker.invalid_frees != 0U || baseline_tracker.live != 0U ||
+        baseline_tracker.allocations != baseline_tracker.frees) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: valid load allocation baseline cleanup failed\n");
+      goto cleanup;
+    }
+    observed_load_allocations = baseline_tracker.calls - calls_before_load;
+    if (observed_load_allocations == 0U) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: valid load used no caller allocation hooks\n");
+      goto cleanup;
+    }
+  }
+
+  for (size_t failure_position = 1U;
+       failure_position <= observed_load_allocations; ++failure_position) {
+    allocation_tracker failed_tracker = {0};
+    allocation_tracker failed_control_tracker = {0};
+    lf_instance *failed_subject = NULL;
+    lf_instance *failed_control = NULL;
+    lf_load_request request = {
+        .struct_size = sizeof(request),
+        .content_data = k_fixture,
+        .content_size_bytes = FIXTURE_TOTAL_BYTES,
+        .configuration_id = NULL,
+    };
+    lf_load_result result = {.struct_size = sizeof(result)};
+    size_t live_before = 0U;
+    size_t calls_before = 0U;
+
+    if (!create_loaded_test_instance(&failed_tracker, &failed_subject,
+                                     k_fixture, FIXTURE_TOTAL_BYTES) ||
+        !create_loaded_test_instance(&failed_control_tracker, &failed_control,
+                                     k_fixture, FIXTURE_TOTAL_BYTES)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: injected-allocation pair setup failed\n");
+      (void)lf_destroy(&failed_subject);
+      (void)lf_destroy(&failed_control);
+      goto cleanup;
+    }
+    for (size_t frame = 0U; frame < 3U; ++frame) {
+      const uint32_t buttons = frame == 1U ? 1U : 0U;
+      if (lf_set_input(failed_subject, &(lf_input){
+                           .struct_size = sizeof(lf_input),
+                           .buttons = buttons,
+                       }) != LF_OK ||
+          lf_set_input(failed_control, &(lf_input){
+                           .struct_size = sizeof(lf_input),
+                           .buttons = buttons,
+                       }) != LF_OK ||
+          !advance_pair_without_setting_input(failed_subject, failed_control,
+                                               buttons)) {
+        (void)fprintf(stderr,
+                      "nesturbator_session: injected-allocation history setup failed\n");
+        (void)lf_destroy(&failed_subject);
+        (void)lf_destroy(&failed_control);
+        goto cleanup;
+      }
+    }
+    live_before = failed_tracker.live;
+    calls_before = failed_tracker.calls;
+    failed_tracker.fail_on_call = calls_before + failure_position;
+    if (lf_set_input(failed_subject, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = 1U,
+                     }) != LF_OK ||
+        lf_set_input(failed_control, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = 1U,
+                     }) != LF_OK ||
+        lf_load(failed_subject, &request, &result) != LF_RESOURCE_EXHAUSTED ||
+        !load_result_preserves_active(&result, FIXTURE_TOTAL_BYTES) ||
+        failed_tracker.live != live_before ||
+        failed_tracker.calls != calls_before + failure_position ||
+        !advance_pair_without_setting_input(failed_subject, failed_control, 1U) ||
+        lf_destroy(&failed_subject) != LF_OK || failed_subject != NULL ||
+        lf_destroy(&failed_control) != LF_OK || failed_control != NULL ||
+        failed_tracker.invalid_frees != 0U ||
+        failed_control_tracker.invalid_frees != 0U ||
+        failed_tracker.live != 0U || failed_control_tracker.live != 0U ||
+        failed_tracker.allocations != failed_tracker.frees ||
+        failed_control_tracker.allocations != failed_control_tracker.frees) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: forwarded load allocation failure was not atomic\n");
+      (void)lf_destroy(&failed_subject);
+      (void)lf_destroy(&failed_control);
+      goto cleanup;
+    }
+  }
+
+  fixture_size = build_fixture(replacement, sizeof(replacement));
+  {
+    lf_load_request request = {
+        .struct_size = sizeof(request),
+        .content_data = replacement,
+        .content_size_bytes = fixture_size,
+        .configuration_id = NULL,
+    };
+    lf_load_result result = {.struct_size = sizeof(result)};
+    lf_run_request run_request = {
+        .struct_size = sizeof(run_request),
+        .work_units = 1U,
+        .video_data = k_video,
+        .video_capacity_bytes = sizeof(k_video),
+        .video_stride_bytes = VIDEO_STRIDE_BYTES,
+        .audio_data = k_audio,
+        .audio_capacity_samples = AUDIO_MAX_SAMPLES,
+    };
+    lf_run_result run_result = {.struct_size = sizeof(run_result)};
+    if (lf_set_input(subject, &(lf_input){
+                         .struct_size = sizeof(lf_input),
+                         .buttons = 1U,
+                     }) != LF_OK ||
+        lf_load(subject, &request, &result) != LF_OK ||
+        !load_result_preserves_active(&result, fixture_size)) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: successful replacement failed\n");
+      goto cleanup;
+    }
+    memset(replacement, 0xA5, sizeof(replacement));
+    memset(k_video, 0xA5, sizeof(k_video));
+    for (size_t index = 0U; index < AUDIO_MAX_SAMPLES; ++index) {
+      k_audio[index] = INT16_C(1234);
+    }
+    if (lf_advance(subject, &run_request, &run_result) != LF_OK ||
+        run_result.actual_units != 1U || run_result.cumulative_units != 1U ||
+        run_result.sampled_buttons != 0U || run_result.video_valid != 1U ||
+        run_result.audio_valid != 1U ||
+        !run_color_case(subject, 0U, k_released_rgb, &(uint64_t){1U},
+                        &(uint64_t){run_result.cumulative_core_ticks},
+                        &(size_t){run_result.audio_produced_samples})) {
+      (void)fprintf(stderr,
+                    "nesturbator_session: replacement lost input reset or owned content copy\n");
+      goto cleanup;
+    }
+  }
+
+  if (lf_destroy(&subject) != LF_OK || subject != NULL ||
+      lf_destroy(&control) != LF_OK || control != NULL ||
+      subject_tracker.invalid_frees != 0U || control_tracker.invalid_frees != 0U ||
+      subject_tracker.live != 0U || control_tracker.live != 0U ||
+      subject_tracker.allocations != subject_tracker.frees ||
+      control_tracker.allocations != control_tracker.frees) {
+    (void)fprintf(stderr,
+                  "nesturbator_session: load-failure cleanup was not exact\n");
+    goto cleanup;
+  }
+  (void)printf("nesturbator_session: load-failures refused-loads=%u allocations=%zu result=pass\n",
+               13U, observed_load_allocations);
+  exit_code = 0;
+
+cleanup:
+  (void)lf_destroy(&subject);
+  (void)lf_destroy(&control);
+  free(extent_storage);
+  return exit_code;
+}
+
+
+int main(int argc, char **argv) {
+  if (argc == 2 && strcmp(argv[1], "--load-failures") == 0) {
+    return exercise_load_failure_cases();
+  }
+  if (argc != 1) {
+    (void)fprintf(stderr, "nesturbator_session: unknown mode\n");
+    return 2;
+  }
   allocation_tracker tracker = {0};
   lf_create_options options = {
       .struct_size = sizeof(options),
