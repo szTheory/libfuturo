@@ -64,7 +64,7 @@ coverage:
         status: pass
     human_judgment: false
   - id: D9
-    description: "The single local route covers all 13 required CTests, including conformance and contract traceability, plus the relocated consumer save/restart journey."
+    description: "The single local route covers all 14 required CTests, including conformance, process-group cleanup, and contract traceability, plus the relocated consumer save/restart journey."
     requirement: AUTO-01
     verification:
       - kind: integration
@@ -95,7 +95,7 @@ status: complete
 
 # Phase 4 Plan 4: Canonical Identity-Bound Verification Summary
 
-**The canonical macOS arm64 route now validates 13 required CTests and the relocated real-core save/restart consumer, with fail-closed results and exact artifact identity.**
+**The canonical macOS arm64 route now validates 14 required CTests and the relocated real-core save/restart consumer, with fail-closed results and exact artifact identity.**
 
 ## Performance
 
@@ -111,6 +111,7 @@ status: complete
 - Added a CMake-native validator that rejects every required missing or negative result and keeps advisory/unsupported applicability separate from outcome.
 - Extended `./scripts/check.sh` to verify exact required test, target, and route manifests; run CTest and the relocated consumer save/restart journey; and emit a path-free identity record.
 - The committed-source canonical run passed 13 CTests and 14 required route checks. Its identity record names source commit `88587f52f3c5abfa70cc55d8dd3b5bf6bb05f743`, the exact Nesturbator pin, local toolchain/profile, fixture digest, 16 installed-file digests, consumer executable digest, and relative result references.
+- After phase-level review fixes, the canonical route passed all 14 CTests and all 15 required result rows, including installed-consumer A/V and save/restart. The route now also checks package redirect resistance, plain consumer linking without sanitizer runtimes, required C17 mode, and cleanup of a TERM-resistant descendant created during cancellation. Current evidence is in `build/check/verification-identity.txt`.
 - Updated `docs/development.md` with the full test inventory, reproduction command, result files, and unrun/unsupported evidence boundaries.
 
 ## Task Commits
@@ -143,13 +144,19 @@ None — both tasks and their required checks completed within the selected loca
 
 An early validator iteration rejected successful CTest rows because its log matcher omitted CTest's dot padding. The matcher was corrected, and the full canonical route passed again against the committed source revision.
 
+## Phase-Level Review and Regression
+
+- The final standard-depth review found no remaining issues. The disposition ledger records fixes for all findings from earlier review iterations.
+- The final local route passed 14/14 required CTests and 15/15 required result rows on macOS 26.6.2 arm64 with Apple Clang 21, CMake/CTest 4.4.3, and SDK 26.5. Hosted current-profile verification remains explicitly unsupported.
+- The Nesturbator package redirect controls, C17 consumer settings, plain non-sanitized link, and late-descendant process-group cleanup are recorded in the current identity and relocation reports.
+
 ## User Setup Required
 
 None.
 
 ## Next Phase Readiness
 
-Plan implementation is complete. The configured phase code review, regression gate, and verifier remain before the Phase 4 closeout; no Phase 5 work is included.
+The plan implementation, final code review, security record, and regression gate are complete. The phase-goal verdict is recorded in `04-VERIFICATION.md`; no Phase 5 work is included.
 
 ---
 *Phase: 04-reproducible-installed-consumer*
