@@ -155,6 +155,54 @@ add_test(
 file(APPEND "${_required_tests}" "nesturbator_oracle_negative_control\n")
 set_tests_properties(nesturbator_oracle_negative_control PROPERTIES TIMEOUT 30)
 
+add_executable(conformance_positive tests/conformance.c)
+target_link_libraries(conformance_positive PRIVATE libfuturo)
+
+# Keep these deliberate implementation defects in private test-only libraries.
+# The install/export rules above continue to publish only the normal target.
+function(add_conformance_variant executable_name library_name variant_definition)
+  add_library(${library_name} STATIC
+    src/synthetic.c
+    src/nesturbator_adapter.c
+  )
+  target_link_libraries(${library_name} PRIVATE nesturbator::nesturbator)
+  target_include_directories(${library_name} PUBLIC
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+  )
+  target_compile_definitions(${library_name} PRIVATE
+    "LF_BUILD_ID=\"${LIBFUTURO_BUILD_ID}\""
+    "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\""
+    "${variant_definition}=1"
+  )
+  add_executable(${executable_name} tests/conformance.c)
+  target_link_libraries(${executable_name} PRIVATE ${library_name})
+endfunction()
+
+add_conformance_variant(conformance_clear_on_unsupported_load
+  conformance_clear_on_unsupported_load_core
+  LF_CONFORMANCE_VARIANT_CLEAR_ON_UNSUPPORTED_LOAD
+)
+add_conformance_variant(conformance_double_guest_units
+  conformance_double_guest_units_core
+  LF_CONFORMANCE_VARIANT_DOUBLE_GUEST_UNITS
+)
+add_custom_target(conformance DEPENDS
+  conformance_positive
+  conformance_clear_on_unsupported_load
+  conformance_double_guest_units
+)
+add_test(
+  NAME conformance
+  COMMAND "${CMAKE_COMMAND}"
+    "-DCONFORMANCE_EXE=$<TARGET_FILE:conformance_positive>"
+    "-DCONFORMANCE_LOAD_VARIANT_EXE=$<TARGET_FILE:conformance_clear_on_unsupported_load>"
+    "-DCONFORMANCE_TIME_VARIANT_EXE=$<TARGET_FILE:conformance_double_guest_units>"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectConformanceFailure.cmake"
+)
+file(APPEND "${_required_tests}" "conformance\n")
+file(APPEND "${_required_targets}" "conformance\n")
+set_tests_properties(conformance PROPERTIES TIMEOUT 45)
+
 file(STRINGS "${_required_tests}" _registered_required_tests)
 foreach(test_name IN LISTS _registered_required_tests)
   get_property(_test_timeout_is_set TEST "${test_name}" PROPERTY TIMEOUT SET)
@@ -171,7 +219,9 @@ endforeach()
 
 set(_owned_c_targets
   libfuturo synthetic_host synthetic_session synthetic_boundaries nesturbator_probe
-  nesturbator_session
+  nesturbator_session conformance_positive
+  conformance_clear_on_unsupported_load_core conformance_clear_on_unsupported_load
+  conformance_double_guest_units_core conformance_double_guest_units
 )
 foreach(target_name IN LISTS _owned_c_targets)
   target_compile_options("${target_name}" PRIVATE
@@ -184,3 +234,10 @@ target_link_options(synthetic_session PRIVATE -fsanitize=address,undefined)
 target_link_options(synthetic_boundaries PRIVATE -fsanitize=address,undefined)
 target_link_options(nesturbator_probe PRIVATE -fsanitize=address,undefined)
 target_link_options(nesturbator_session PRIVATE -fsanitize=address,undefined)
+target_link_options(conformance_positive PRIVATE -fsanitize=address,undefined)
+target_link_options(conformance_clear_on_unsupported_load PRIVATE
+  -fsanitize=address,undefined
+)
+target_link_options(conformance_double_guest_units PRIVATE
+  -fsanitize=address,undefined
+)
