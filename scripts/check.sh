@@ -168,7 +168,7 @@ if (( ${#REQUIRED_TESTS[@]} == 0 || ${#REQUIRED_TARGETS[@]} == 0 )); then
   exit 3
 fi
 
-EXPECTED_REQUIRED_TESTS=(synthetic_tracer synthetic_session synthetic_boundaries oracle_negative_control nesturbator_probe)
+EXPECTED_REQUIRED_TESTS=(synthetic_tracer synthetic_session synthetic_boundaries oracle_negative_control nesturbator_probe nesturbator_session)
 for test_name in "${EXPECTED_REQUIRED_TESTS[@]}"; do
   if ! printf '%s\n' "${REQUIRED_TESTS[@]}" | grep -Fqx "$test_name"; then
     printf 'error: canonical required test is not registered: %s\n' "$test_name" >&2
@@ -221,5 +221,11 @@ if ! grep -Fq \
     'nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass' \
     "$CTEST_LOG"; then
   printf '%s\n' 'error: pinned nesturbator lifecycle marker is missing' >&2
+  exit 4
+fi
+if ! grep -Fq \
+    'nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass' \
+    "$CTEST_LOG"; then
+  printf '%s\n' 'error: pinned nesturbator real-session marker is missing' >&2
   exit 4
 fi

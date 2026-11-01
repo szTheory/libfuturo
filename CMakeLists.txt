@@ -48,10 +48,13 @@ if(GIT_FOUND)
 endif()
 
 add_library(libfuturo STATIC src/synthetic.c)
+target_link_libraries(libfuturo PRIVATE nesturbator::nesturbator)
 target_include_directories(libfuturo PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
-target_compile_definitions(libfuturo PRIVATE "LF_BUILD_ID=\"${LIBFUTURO_BUILD_ID}\"")
+target_compile_definitions(libfuturo PRIVATE
+  "LF_BUILD_ID=\"${LIBFUTURO_BUILD_ID}\""
+  "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
 
 add_executable(synthetic_host examples/synthetic/main.c)
 target_link_libraries(synthetic_host PRIVATE libfuturo)
@@ -86,7 +89,14 @@ set_tests_properties(nesturbator_probe PROPERTIES
 
 add_executable(nesturbator_session tests/nesturbator_session.c)
 target_link_libraries(nesturbator_session PRIVATE libfuturo)
+target_compile_definitions(nesturbator_session PRIVATE
+  "LIBFUTURO_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
 add_required_consumer_test(nesturbator_session nesturbator_session)
+set_tests_properties(nesturbator_session PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass"
+  TIMEOUT 30
+)
 
 file(STRINGS "${_required_tests}" _registered_required_tests)
 foreach(test_name IN LISTS _registered_required_tests)

@@ -20,6 +20,7 @@ static const char *stop_name(lf_stop_reason stop_reason) {
   switch (stop_reason) {
     case LF_STOP_BUDGET_REACHED: return "LF_STOP_BUDGET_REACHED";
     case LF_STOP_REJECTED: return "LF_STOP_REJECTED";
+    case LF_STOP_CORE_HALTED: return "LF_STOP_CORE_HALTED";
   }
   return "unknown stop reason";
 }
