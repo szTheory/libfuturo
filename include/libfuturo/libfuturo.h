@@ -31,7 +31,11 @@ typedef enum lf_capability {
 } lf_capability;
 
 typedef enum lf_time_unit {
-  LF_TIME_SYNTHETIC_STEP = 1
+  LF_TIME_SYNTHETIC_STEP = 1,
+  /* One completed machine frame; not elapsed host time. */
+  LF_TIME_FRAME = 2,
+  /* Source-reported cumulative NES ticks, in half-master-clock periods. */
+  LF_TIME_NES_HALF_MASTER_TICK = 3
 } lf_time_unit;
 
 typedef enum lf_input_sampling {
@@ -39,7 +43,8 @@ typedef enum lf_input_sampling {
 } lf_input_sampling;
 
 typedef enum lf_video_format {
-  LF_VIDEO_GRAY8 = 1
+  LF_VIDEO_GRAY8 = 1,
+  LF_VIDEO_RGB24 = 2
 } lf_video_format;
 
 typedef enum lf_audio_encoding {
@@ -52,7 +57,8 @@ typedef enum lf_audio_layout {
 
 typedef enum lf_stop_reason {
   LF_STOP_BUDGET_REACHED = 1,
-  LF_STOP_REJECTED = 2
+  LF_STOP_REJECTED = 2,
+  LF_STOP_CORE_HALTED = 3
 } lf_stop_reason;
 
 typedef void *(*lf_allocate_fn)(void *context, size_t bytes);
@@ -67,8 +73,26 @@ typedef struct lf_create_options {
 
 typedef struct lf_input {
   size_t struct_size;
+  /* synthetic-v1 uses bits 0-1. nesturbator-ntsc-v1 uses bits 0-7 for
+     port 0 (A, B, Select, Start, Up, Down, Left, Right) and bits 8-15 for
+     port 1 in the same order. */
   uint32_t buttons;
 } lf_input;
+
+typedef struct lf_load_request {
+  size_t struct_size;
+  const void *content_data;
+  size_t content_size_bytes;
+  /* NULL selects the profile's default configuration. */
+  const char *configuration_id;
+} lf_load_request;
+
+typedef struct lf_load_result {
+  size_t struct_size;
+  uint32_t loaded;
+  size_t content_size_bytes;
+  const char *effective_configuration_id;
+} lf_load_result;
 
 typedef struct lf_run_request {
   size_t struct_size;
@@ -88,8 +112,13 @@ typedef struct lf_run_result {
   uint32_t sampled_buttons;
   uint32_t video_valid;
   uint32_t audio_valid;
+  /* Completed work in `time_unit`; for the real profile this is frames. */
   uint64_t cumulative_units;
+  /* Cumulative source-reported guest ticks; validity is independent of frames. */
+  uint32_t core_ticks_valid;
+  uint64_t cumulative_core_ticks;
   lf_time_unit time_unit;
+  lf_time_unit core_tick_time_unit;
   lf_stop_reason stop_reason;
   lf_video_format video_format;
   lf_audio_encoding audio_encoding;
@@ -137,6 +166,8 @@ typedef struct lf_profile {
   size_t min_video_stride_bytes;
   size_t max_audio_samples_per_call;
   size_t media_extent_bytes;
+  size_t max_content_bytes;
+  const char *effective_configuration_id;
 } lf_profile;
 
 lf_status lf_get_profile(const char *profile_id, lf_profile *out);
@@ -146,6 +177,10 @@ lf_status lf_create(const char *profile_id, const lf_create_options *options,
                     lf_instance **out);
 lf_status lf_destroy(lf_instance **owned);
 lf_status lf_set_input(lf_instance *instance, const lf_input *input);
+/* Loads content into the selected profile. The input byte span is borrowed
+   only for this call; successful implementations own any retained copy. */
+lf_status lf_load(lf_instance *instance, const lf_load_request *request,
+                  lf_load_result *out);
 lf_status lf_advance(lf_instance *instance, const lf_run_request *request,
                      lf_run_result *out);
 lf_status lf_copy_media(lf_instance *instance, uint8_t *destination,
