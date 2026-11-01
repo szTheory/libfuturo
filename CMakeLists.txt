@@ -97,6 +97,16 @@ set_tests_properties(nesturbator_session PROPERTIES
     "nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass"
   TIMEOUT 30
 )
+add_test(
+  NAME nesturbator_save_restart
+  COMMAND "${CMAKE_COMMAND}"
+    "-DNESTURBATOR_SESSION_EXE=$<TARGET_FILE:nesturbator_session>"
+    "-DNESTURBATOR_SAVE_FIXTURE=${CMAKE_CURRENT_BINARY_DIR}/nesturbator-save-fixture.nes"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectNesturbatorSaveRestart.cmake"
+)
+file(APPEND "${_required_tests}" "nesturbator_save_restart\n")
+file(APPEND "${_required_targets}" "nesturbator_session\n")
+set_tests_properties(nesturbator_save_restart PROPERTIES TIMEOUT 60)
 add_required_consumer_test(nesturbator_load_failures nesturbator_session --load-failures)
 set_tests_properties(nesturbator_load_failures PROPERTIES TIMEOUT 60)
 add_required_consumer_test(nesturbator_frame_failures nesturbator_session
