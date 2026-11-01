@@ -4,10 +4,10 @@ current_phase: 4
 current_phase_name: Reproducible Installed Consumer
 status: planning
 stopped_at: Phase 4 context gathered
-last_updated: "2026-11-01T13:56:08.602Z"
+last_updated: "2026-11-01T13:57:00.704Z"
 last_activity: 2026-11-01
 last_activity_desc: Phase 03 complete, transitioned to Phase 4
-state_head: fbbfbbeea0c8a026ef65dcca80c14972314433bf
+state_head: 8124008b4d1a0037af28d86405f8557be5e5bc90
 progress:
   total_phases: 4
   completed_phases: 3
@@ -131,4 +131,4 @@ Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requireme
 Last session: 2026-11-01T13:56:08.451Z
 Stopped at: Phase 4 context gathered
 Resume file: .planning/phases/04-reproducible-installed-consumer/04-CONTEXT.md
-Next useful action: Run $gsd-discuss-phase 4 to set Phase 4 context before planning the installed-consumer proof.
+Next useful action: Run $gsd-plan-phase 4 to plan the installed-consumer proof and acceptance coverage.
