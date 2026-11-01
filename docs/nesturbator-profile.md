@@ -104,10 +104,33 @@ frame. The adapter does not claim rollback of that internal state, exact partial
 ticks, or protection from a faulty core. It merely withholds incomplete A/V and
 does not count the frame as completed.
 
+## Persistent media and extent
+
+`lf_profile.media_extent_bytes` describes a static profile extent when one is
+known. This profile reports zero to mark that the writable save span depends on
+loaded content. Zero does not mean media support is absent. After a successful
+load, `lf_media_info.extent_bytes` reports the exact writable span returned by
+the pinned core for that loaded cartridge. The adapter fetches that live span
+and validates its pointer and extent before copying or importing bytes.
+
+The identity `nesturbator-save-ram-v1` names the writable save-RAM kind/slot.
+It does not identify a cartridge or configuration. The host's save envelope
+associates the bytes with its loaded-content and effective-configuration
+identity. `lf_copy_media` returns a stable host-owned copy and the core's
+guest-write generation. `lf_import_media` accepts only the matching identity
+and exact loaded extent after successful load and before the first positive
+advance; all checks complete before the live span is changed. The host import
+does not count as a guest write. Durable storage and its acknowledgments remain
+host responsibilities.
+
+Calls on one instance, including import, copy, advance, and destruction, must be
+serialized. This profile makes no concurrent-use or cross-thread coherence
+guarantee.
+
 | Capability | Result |
 |---|---|
 | Logical input, bounded execution, software video, audio | Supported. |
-| In-memory media copy | `LF_UNSUPPORTED`; this profile does not provide save-memory exchange in this phase. |
+| In-memory media copy/import | Supported for the loaded cartridge's writable save-RAM span, when the pinned core exposes one. |
 | Machine snapshot, hardware video, concurrent use | `LF_UNSUPPORTED`. Calls on one instance must be serialized. |
 | Callback reentry or cancellation | Not provided. Adapter work is synchronous and exposes no public host callback during frame execution. |
 
