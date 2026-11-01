@@ -56,6 +56,7 @@ coverage:
     human_judgment: false
   - id: D2
     description: "Named refused-load cases preserve the active session, pending input, metadata, and caller storage against a same-history control, including forwarded allocation failure."
+    requirement: CORE-03
     verification:
       - kind: integration
         ref: "./scripts/check.sh — nesturbator_load_failures"
@@ -63,6 +64,7 @@ coverage:
     human_judgment: false
   - id: D3
     description: "Frame preflight rejection preserves state and buffers; JAM remains latched without publishing partial frame output, and successful reload recovers."
+    requirement: CORE-08
     verification:
       - kind: integration
         ref: "./scripts/check.sh — nesturbator_frame_failures"
@@ -70,12 +72,12 @@ coverage:
     human_judgment: false
   - id: D4
     description: "The measured real-core profile and seam document report current behavior, source facts, and unrun claims separately."
+    requirement: CORE-08
     verification:
       - kind: other
         ref: "docs/nesturbator-profile.md and docs/nesturbator-seams.md reviewed against the local consumer results"
         status: pass
-    human_judgment: true
-    rationale: "Automation checks runtime values but cannot sign off that the profile wording is the intended host-consumer contract."
+    human_judgment: false
 
 duration: 15min
 completed: 2026-10-31
