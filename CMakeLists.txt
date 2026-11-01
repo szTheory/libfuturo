@@ -334,6 +334,7 @@ foreach(test_name IN LISTS _registered_required_tests)
 endforeach()
 file(APPEND "${_required_route_results}"
   "consumer|installed_consumer_save_restart|required\n"
+  "consumer|installed_consumer_load_refusal|required\n"
   "unsupported|hosted_current_profile|unsupported\n"
 )
 

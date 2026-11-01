@@ -37,6 +37,10 @@ printf 'GitHub runner image: ImageOS=%s ImageVersion=%s\n' \
 BUILD_DIR="$ROOT_DIR/build/check"
 NETWORK_CONFIGURE_TIMEOUT_SECONDS=300
 BUILD_TIMEOUT_SECONDS=180
+CONFIGURE_ELAPSED_SECONDS=
+BUILD_ELAPSED_SECONDS=
+CTEST_ELAPSED_SECONDS=
+RELOCATION_ELAPSED_SECONDS=
 
 WORKFLOW_CONTROL_FILES=()
 cleanup_workflow_controls() {
@@ -151,6 +155,12 @@ run_bounded() {
   wait "$command_pid" || command_status=$?
   LF_PROCESS_TREE_ACTIVE_PID=
   trap - INT TERM HUP QUIT
+  local elapsed_seconds=$((SECONDS - started_at))
+  case "$label" in
+    "CMake configure and public dependency fetch") CONFIGURE_ELAPSED_SECONDS="$elapsed_seconds" ;;
+    "required CMake build") BUILD_ELAPSED_SECONDS="$elapsed_seconds" ;;
+    "relocated installed consumer save/restart") RELOCATION_ELAPSED_SECONDS="$elapsed_seconds" ;;
+  esac
   if [[ "$LF_PROCESS_TREE_CLEANUP_FAILED" != 0 ]]; then
     cleanup_failed=1
   fi
@@ -269,6 +279,7 @@ for test_name in "${EXPECTED_REQUIRED_TESTS[@]}"; do
 done
 EXPECTED_ROUTE_ROWS+=(
   'consumer|installed_consumer_save_restart|required'
+  'consumer|installed_consumer_load_refusal|required'
   'unsupported|hosted_current_profile|unsupported'
 )
 EXPECTED_ROUTE_LIST="$(printf '%s\n' "${EXPECTED_ROUTE_ROWS[@]}" | LC_ALL=C sort)"
@@ -304,6 +315,7 @@ fi
 CTEST_PID=
 CTEST_SIGNAL=none
 CTEST_CLEANUP_STARTED=no
+CTEST_STARTED_AT=$SECONDS
 on_ctest_signal() {
   CTEST_SIGNAL="$1"
   if [[ -n "$CTEST_PID" && "$CTEST_CLEANUP_STARTED" == no ]]; then
@@ -356,12 +368,30 @@ elif [[ "$CTEST_SIGNAL" == none && "$CTEST_STATUS" == 143 ]]; then
 elif [[ "$CTEST_SIGNAL" == none && "$CTEST_STATUS" == 131 ]]; then
   CTEST_SIGNAL=QUIT
 fi
+CTEST_ELAPSED_SECONDS=$((SECONDS - CTEST_STARTED_AT))
 printf 'format=libfuturo-ctest-process-v1\nctest_pid=%s\nexit_status=%s\nsignal=%s\ntimed_out=no\ninventory=ctest-inventory.json\njunit=ctest-results.junit.xml\nlog=ctest-output.log\n' \
   "$CTEST_PID" "$CTEST_STATUS" "$CTEST_SIGNAL" > "$CTEST_PROCESS_FACTS"
 CTEST_PID=
 trap - INT TERM HUP
 trap - QUIT
 cat "$CTEST_LOG"
+
+ctest_case_elapsed_seconds() {
+  local test_name="$1"
+  local elapsed
+  elapsed="$({ grep -F "<testcase name=\"$test_name\"" "$CTEST_JUNIT" || true; } \
+    | sed -nE 's/.* time="([0-9]+([.][0-9]+)?)".*/\1/p' | head -n 1)"
+  if [[ ! "$elapsed" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+    printf 'error: CTest JUnit has no finite elapsed time for %s\n' "$test_name" >&2
+    return 1
+  fi
+  printf '%s' "$elapsed"
+}
+
+CORPUS_CTEST_SECONDS="$(ctest_case_elapsed_seconds nesturbator_load_corpus)"
+ALLOCATION_CTEST_SECONDS="$(ctest_case_elapsed_seconds nesturbator_load_allocations)"
+CONTROL_CTEST_SECONDS="$(ctest_case_elapsed_seconds required_result_controls)"
+INSTRUMENTATION_CTEST_SECONDS="$(ctest_case_elapsed_seconds instrumentation_scope)"
 
 RELOCATION_LOG="$BUILD_DIR/relocation-consumer.log"
 RELOCATION_REPORT="$BUILD_DIR/relocation-reports/absent-required-report.txt"
@@ -400,7 +430,7 @@ nesturbator_save_restart|nesturbator_save_restart: fixture-digest=sha256:2282919
 nesturbator_save_restart|nesturbator_save_restart: real-save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass
 nesturbator_save_restart|nesturbator_save_restart: failed-write-recovery=old-commit-old-ack-fresh-restorer result=pass
 conformance|conformance: positive API assertions pass; isolated load and guest-time violations fail with their exact obligation diagnostics
-required_result_controls|required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported result=pass
+required_result_controls|required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer result=pass
 process_tree_cleanup|process_tree_cleanup: late TERM-resistant descendant stopped after leader exit; result=pass
 MARKERS
 
@@ -440,6 +470,25 @@ if [[ ! "$INSTRUMENTATION_SCOPE_DIGEST" =~ ^[0-9a-f]{64}$ ]]; then
   printf '%s\n' 'error: could not compute instrumentation scope evidence digest' >&2
   exit 5
 fi
+CTEST_LOG_DIGEST="$(cmake -E sha256sum "$CTEST_LOG" | awk '{print $1}')"
+CTEST_JUNIT_DIGEST="$(cmake -E sha256sum "$CTEST_JUNIT" | awk '{print $1}')"
+CTEST_INVENTORY_DIGEST="$(cmake -E sha256sum "$CTEST_INVENTORY" | awk '{print $1}')"
+for digest in "$CTEST_LOG_DIGEST" "$CTEST_JUNIT_DIGEST" "$CTEST_INVENTORY_DIGEST"; do
+  if [[ ! "$digest" =~ ^[0-9a-f]{64}$ ]]; then
+    printf '%s\n' 'error: could not compute a current CTest evidence digest' >&2
+    exit 5
+  fi
+done
+LOAD_REFUSAL_ELAPSED_SECONDS="$(sed -n \
+  's/^load-refusal-elapsed-seconds=\([0-9][0-9]*\)$/\1/p' "$RELOCATION_REPORT")"
+if [[ ! "$CONFIGURE_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
+      ! "$BUILD_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
+      ! "$CTEST_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
+      ! "$RELOCATION_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
+      ! "$LOAD_REFUSAL_ELAPSED_SECONDS" =~ ^[0-9]+$ ]]; then
+  printf '%s\n' 'error: one or more required route elapsed measurements are missing' >&2
+  exit 5
+fi
 
 IDENTITY_RECORD="$BUILD_DIR/verification-identity.txt"
 IDENTITY_TMP="$IDENTITY_RECORD.tmp"
@@ -451,8 +500,22 @@ IDENTITY_TMP="$IDENTITY_RECORD.tmp"
   printf 'ctest_log_ref=ctest-output.log\n'
   printf 'ctest_process_facts_ref=ctest-process-facts.txt\n'
   printf 'required_result_rows_ref=required-results.tsv\n'
+  printf 'load_corpus_evidence_ref=ctest-output.log#nesturbator_load_corpus\n'
+  printf 'load_corpus_evidence_sha256=%s\n' "$CTEST_LOG_DIGEST"
   printf 'instrumentation_scope_ref=instrumentation-scope.txt\n'
   printf 'instrumentation_scope_sha256=%s\n' "$INSTRUMENTATION_SCOPE_DIGEST"
+  printf 'ctest_log_sha256=%s\n' "$CTEST_LOG_DIGEST"
+  printf 'ctest_junit_sha256=%s\n' "$CTEST_JUNIT_DIGEST"
+  printf 'ctest_inventory_sha256=%s\n' "$CTEST_INVENTORY_DIGEST"
+  printf 'configure_elapsed_seconds=%s\n' "$CONFIGURE_ELAPSED_SECONDS"
+  printf 'required_build_elapsed_seconds=%s\n' "$BUILD_ELAPSED_SECONDS"
+  printf 'ctest_elapsed_seconds=%s\n' "$CTEST_ELAPSED_SECONDS"
+  printf 'corpus_ctest_elapsed_seconds=%s\n' "$CORPUS_CTEST_SECONDS"
+  printf 'allocation_ctest_elapsed_seconds=%s\n' "$ALLOCATION_CTEST_SECONDS"
+  printf 'control_ctest_elapsed_seconds=%s\n' "$CONTROL_CTEST_SECONDS"
+  printf 'instrumentation_ctest_elapsed_seconds=%s\n' "$INSTRUMENTATION_CTEST_SECONDS"
+  printf 'relocation_elapsed_seconds=%s\n' "$RELOCATION_ELAPSED_SECONDS"
+  printf 'load_refusal_child_elapsed_seconds=%s\n' "$LOAD_REFUSAL_ELAPSED_SECONDS"
   printf 'relocation_report_ref=%s\n' "${RELOCATION_REPORT#"$BUILD_DIR"/}"
   cat "$REQUIRED_RESULTS"
 } > "$IDENTITY_TMP"
