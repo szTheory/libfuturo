@@ -2327,6 +2327,44 @@ cleanup:
   return success;
 }
 
+static int save_acknowledgments_match(
+    const save_acknowledgment *left, const save_acknowledgment *right) {
+  if (left == NULL || right == NULL || left->committed != right->committed ||
+      left->extent_bytes != right->extent_bytes ||
+      left->guest_generation != right->guest_generation) {
+    return 0;
+  }
+  if (left->committed == 0) {
+    return left->payload == NULL && right->payload == NULL &&
+           left->extent_bytes == 0U && left->guest_generation == 0U;
+  }
+  return left->committed == 1 && left->payload != NULL &&
+         right->payload != NULL && left->extent_bytes > 0U &&
+         memcmp(left->payload, right->payload, left->extent_bytes) == 0;
+}
+
+static save_stage_result commit_save_envelope(
+    const char *path, const save_envelope_header *header,
+    const uint8_t *payload, int inject_partial_write_failure,
+    save_acknowledgment *host_acknowledgment) {
+  save_acknowledgment committed_acknowledgment = {0};
+  save_stage_result stage_result = SAVE_STAGE_FAILED;
+  if (host_acknowledgment == NULL) {
+    return SAVE_STAGE_FAILED;
+  }
+  stage_result = stage_save_envelope(path, header, payload,
+                                     inject_partial_write_failure);
+  if (stage_result != SAVE_STAGE_COMMITTED) {
+    return stage_result;
+  }
+  if (!acknowledge_committed_save(path, header, payload,
+                                  &committed_acknowledgment)) {
+    return SAVE_STAGE_FAILED;
+  }
+  *host_acknowledgment = committed_acknowledgment;
+  return SAVE_STAGE_COMMITTED;
+}
+
 static int read_save_envelope(const char *path, save_envelope_header *header,
                               uint8_t **payload_out) {
   struct stat file_status;
@@ -2530,10 +2568,8 @@ static int run_save_writer(const char *directory) {
     goto cleanup;
   }
   failure = "same-directory envelope stage/rename";
-  if (stage_save_envelope(save_path, &header, snapshot, 0) !=
-          SAVE_STAGE_COMMITTED ||
-      !acknowledge_committed_save(save_path, &header, snapshot,
-                                  &first_acknowledgment) ||
+  if (commit_save_envelope(save_path, &header, snapshot, 0,
+                           &first_acknowledgment) != SAVE_STAGE_COMMITTED ||
       first_acknowledgment.committed != 1 ||
       first_acknowledgment.payload != snapshot ||
       first_acknowledgment.extent_bytes != sizeof(media) ||
@@ -2543,10 +2579,8 @@ static int run_save_writer(const char *directory) {
     goto cleanup;
   }
   failure = "byte-identical repeated commit and exact acknowledgment";
-  if (stage_save_envelope(save_path, &header, snapshot, 0) !=
-          SAVE_STAGE_COMMITTED ||
-      !acknowledge_committed_save(save_path, &header, snapshot,
-                                  &repeated_acknowledgment) ||
+  if (commit_save_envelope(save_path, &header, snapshot, 0,
+                           &repeated_acknowledgment) != SAVE_STAGE_COMMITTED ||
       repeated_acknowledgment.committed != 1 ||
       repeated_acknowledgment.payload != snapshot ||
       repeated_acknowledgment.extent_bytes != sizeof(media) ||
@@ -2656,8 +2690,9 @@ static int run_save_failed_writer(const char *path) {
   lf_media_info advanced_info = {.struct_size = sizeof(advanced_info)};
   lf_load_result load_result = {.struct_size = sizeof(load_result)};
   save_acknowledgment previous_acknowledgment = {0};
-  save_acknowledgment failed_acknowledgment = {0};
+  save_acknowledgment host_acknowledgment = {0};
   save_acknowledgment recovered_acknowledgment = {0};
+  save_stage_result failed_stage_result = SAVE_STAGE_FAILED;
   lf_instance *instance = NULL;
   int result = 1;
   if (!read_save_envelope(path, &previous_header, &previous_payload) ||
@@ -2697,10 +2732,15 @@ static int run_save_failed_writer(const char *path) {
       advanced_info.guest_generation == 0U ||
       !save_bytes_match_literal(advanced, sizeof(advanced),
                                 (uint8_t)SAVE_FIXTURE_CONTINUATION_BYTE) ||
-      !make_save_envelope_header(&attempted_header, &advanced_info) ||
-      stage_save_envelope(path, &attempted_header, advanced, 1) !=
-          SAVE_STAGE_INJECTED_PREFIX_FAILURE ||
-      failed_acknowledgment.committed != 0 ||
+      !make_save_envelope_header(&attempted_header, &advanced_info)) {
+    goto cleanup;
+  }
+  host_acknowledgment = previous_acknowledgment;
+  failed_stage_result = commit_save_envelope(
+      path, &attempted_header, advanced, 1, &host_acknowledgment);
+  if (failed_stage_result != SAVE_STAGE_INJECTED_PREFIX_FAILURE ||
+      !save_acknowledgments_match(&host_acknowledgment,
+                                  &previous_acknowledgment) ||
       !only_committed_save_remains(path) ||
       !read_save_envelope(path, &recovered_header, &recovered_payload) ||
       memcmp(&recovered_header, &previous_header,
@@ -2709,14 +2749,8 @@ static int run_save_failed_writer(const char *path) {
              (size_t)previous_header.extent_bytes) != 0 ||
       !acknowledge_committed_save(path, &recovered_header, recovered_payload,
                                   &recovered_acknowledgment) ||
-      recovered_acknowledgment.committed != 1 ||
-      recovered_acknowledgment.extent_bytes !=
-          previous_acknowledgment.extent_bytes ||
-      recovered_acknowledgment.guest_generation !=
-          previous_acknowledgment.guest_generation ||
-      memcmp(recovered_acknowledgment.payload,
-             previous_acknowledgment.payload,
-             previous_acknowledgment.extent_bytes) != 0 ||
+      !save_acknowledgments_match(&recovered_acknowledgment,
+                                  &host_acknowledgment) ||
       previous_acknowledgment.guest_generation !=
           previous_header.guest_generation) {
     goto cleanup;
@@ -2732,7 +2766,7 @@ cleanup:
                   "nesturbator_session: injected save failure did not preserve the prior commit and acknowledgment\n");
   } else {
     (void)printf("nesturbator_save_failure_writer: prefix-write=failed-before-rename "
-                 "new-ack=none previous-payload=exact previous-generation=%" PRIu64
+                 "host-ack=previous-exact previous-payload=exact previous-generation=%" PRIu64
                  " attempted-generation=%" PRIu64 " stage-cleanup=pass "
                  "result=pass\n",
                  previous_acknowledgment.guest_generation,

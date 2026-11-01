@@ -111,7 +111,7 @@ execute_process(
 )
 set(failure_output "${failure_stdout}\n${failure_stderr}")
 string(FIND "${failure_output}"
-  "nesturbator_save_failure_writer: prefix-write=failed-before-rename new-ack=none previous-payload=exact previous-generation=3 attempted-generation=1 stage-cleanup=pass result=pass"
+  "nesturbator_save_failure_writer: prefix-write=failed-before-rename host-ack=previous-exact previous-payload=exact previous-generation=3 attempted-generation=1 stage-cleanup=pass result=pass"
   failure_marker)
 if(NOT "${failure_result}" STREQUAL "0" OR failure_marker EQUAL -1)
   fail_save_test(
