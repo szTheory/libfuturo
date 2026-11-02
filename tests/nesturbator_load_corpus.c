@@ -312,7 +312,7 @@ static int load_snapshot_profile(lf_profile *profile) {
   }
   memset(profile, 0, sizeof(*profile));
   profile->struct_size = sizeof(*profile);
-  return lf_get_profile(LOAD_PROFILE_ID, profile) == LF_OK &&
+  return lf_get_profile(LOAD_PROFILE_ID, NULL, profile) == LF_OK &&
          profile->profile_id != NULL && profile->core_id != NULL &&
          profile->build_id != NULL &&
          profile->effective_configuration_id != NULL;
