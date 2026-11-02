@@ -28,13 +28,13 @@ Numbering continues from the completed v1.0 Phases 1–4. Execute Phase 5, then 
   2. A consumer creates and loads the selected NTSC digital-joystick profile using a recorded reproducible public Muhtari pin and permitted owned diagnostic; after a refused load, the prior session remains usable with unchanged expected continuation behavior.
   3. The consumer submits joystick state at the documented sample point and advances bounded frame work; reported progress, indexed pixels, and audio match independent expected values, and declared buffer boundaries remain intact.
   4. A separate consumer configures, builds, and runs that session after the installed prefix is relocated, resolving public headers, libraries, and declared dependencies without source-tree, build-tree, or sibling-checkout paths.
-**Plans:** 3 plans
+**Plans:** 1/3 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 05-01-PLAN.md — Run the installed Muhtari tracer with truthful metadata and independent two-port indexed/audio expectations.
+- [x] 05-01-PLAN.md — Run the installed Muhtari tracer with truthful metadata and independent two-port indexed/audio expectations.
 
-**Wave 2** *(blocked on Wave 1 completion)*
+**Wave 2**
 - [ ] 05-02-PLAN.md — Prove refused-load continuation, exact output/work boundaries, and ordinary oracle failure controls.
 
 **Wave 3** *(blocked on Wave 2 completion)*
@@ -92,7 +92,7 @@ All 7 approved v1.1 requirements map to exactly one phase. None is verified by r
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 5. Installed Muhtari Session | v1.1 | 0/TBD | Not started | - |
+| 5. Installed Muhtari Session | v1.1 | 1/3 | In Progress | - |
 | 6. Durable Muhtari Progress and Verification | v1.1 | 0/TBD | Not started | - |
 
 Plan counts are determined during phase planning. Approval of this roadmap precedes phase discussion/planning/execution; there is no automatic phase advance.

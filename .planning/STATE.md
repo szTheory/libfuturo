@@ -5,16 +5,16 @@ milestone_name: Muhtari Second-Core Contract Proof
 current_phase: 5
 current_phase_name: Installed Muhtari Session
 status: executing
-stopped_at: Phase 5 planning complete
-last_updated: "2026-11-02T17:26:11.490Z"
+stopped_at: Completed 05-01-PLAN.md
+last_updated: "2026-11-02T18:31:46.334Z"
 last_activity: 2026-11-02
-last_activity_desc: Phase 5 plans passed independent review and planning gates; execution has not started
-state_head: dff16f5cf990f84d0d0b9e10c197e46299b2dcdb
+last_activity_desc: Phase 5 plan 1 completed; plans 2 and 3 remain
+state_head: 3c8d8f8845ea1e6af4683af563a5339fe6d7fdc2
 progress:
   total_phases: 2
   completed_phases: 0
   total_plans: 3
-  completed_plans: 0
+  completed_plans: 1
 ---
 
 # Project State
@@ -24,20 +24,20 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-02)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 5 is planned for the bounded Muhtari second-core proof. Execution has not started and still needs separate authorization; software release target 0.1.0 remains unpublished.
+**Current focus:** Phase 5 — Installed Muhtari Session
 
 ## Current Position
 
-Phase: 5 (Installed Muhtari Session) — READY TO EXECUTE
-Plan: 0 of 3 in current phase
+Phase: 5 (Installed Muhtari Session) — EXECUTING
+Plan: 2 of 3
 Status: Ready to execute
-Last activity: 2026-11-02 — Phase 5 plans passed independent review and planning gates; execution has not started
+Last activity: 2026-11-02 — Phase 5 execution started
 
-Progress: [░░░░░░░░░░] 0% (v1.1; no implementation or verification completed)
+Progress: [░░░░░░░░░░] 0% (v1.1; Phase 5 is underway, with no phase-level requirements closed yet)
 
 ## Performance Metrics
 
-Active v1.1: 0 completed execution plans; Phase 5 has 3 planned plans and Phase 6 remains unplanned. The metrics below are retained v1.0 history and do not count toward v1.1 progress.
+Active v1.1: 1 completed execution plan; Phase 5 has 2 plans remaining and Phase 6 remains unplanned. The metrics below are retained v1.0 history and do not count toward v1.1 progress.
 
 **Velocity:**
 - Total plans completed: 20
@@ -81,6 +81,7 @@ Active v1.1: 0 completed execution plans; Phase 5 has 3 planned plans and Phase 
 | Phase 02 P06 | 22min | 2 tasks | 9 files |
 | Phase 02 P07 | 11min | 2 tasks | 4 files |
 | Phase 02 P08 | 38min | 3 tasks | 11 files |
+| Phase 05-installed-muhtari-session P01 | 51min | 2 tasks | 24 files |
 
 ## Accumulated Context
 
@@ -135,13 +136,16 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 02]: Treat the 307 cases and 21 allocation layouts as finite selected-pin evidence; the verifier closed CORE-03 only for the accepted source-mapped profile scope.
 - [Phase 02]: Keep ASan/UBSan parser instrumentation in private test targets and keep ordinary installed artifacts sanitizer-runtime-free.
 - [Phase 02]: Preserve serialized synchronous operation limits and the separate unsupported concurrent/cancellation domains.
+- [Phase 05-installed-muhtari-session]: Keep Muhtari optional and default-off; the canonical proof explicitly enables it and asserts the configured cache value.
+- [Phase 05-installed-muhtari-session]: Use a project-authored diagnostic with literal expected indexed pixels, sample counts, and canonical PCM hashes derived before runtime comparison.
+- [Phase 05-installed-muhtari-session]: Report guest frame advances and native core ticks separately; the selected Muhtari API does not expose source tick values.
 
 ### Pending Todos
 
 None yet.
 
 ### Blockers/Concerns
-- **Muhtari feasibility remains unexecuted:** The research public pin and permitted owned diagnostic are source-inspected candidates. Phase 5 must establish a reproducible executable fixture, independent expected indexed/audio/progress values, and truthful rational-cadence/input mapping. No sibling status or v1.0 result supplies that evidence.
+- **Phase 5 acceptance remains in progress:** Plan 05-01 executed the exact public Muhtari pin and owned diagnostic through the relocated consumer with independent input, indexed-video, audio, and progress checks. Plans 05-02 and 05-03 still cover refused-load continuation, boundary controls, default-off consumption, and the public example. Phase requirements remain pending until those checks finish.
 - **Release boundary:** OpenGSD milestone `v1.0` and first software release target `0.1.0` are separate. The product has not been released; GSD auto-tagging is disabled so milestone completion cannot create a product-looking `v1.0` tag. Product tag `v0.1.0` is reserved for the actual release.
 - **Profile limits:** Phase 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing Nesturbator/Muhtari stops remain intact; public consumer builds must not invoke them indirectly. The selected integration uses public source and libfuturo-owned verification only.
@@ -153,11 +157,11 @@ No open artifact items were acknowledged at v1.0 close. Initial product deferral
 
 ## Session Continuity
 
-Last session: 2026-11-02T17:22:01Z
-Stopped at: Phase 5 planning complete; execution not started
-Resume file: .planning/phases/05-installed-muhtari-session/05-01-PLAN.md
-Next useful action: Run $gsd-execute-phase 5 to execute the three approved plan waves. Execution still requires separate authorization.
+Last session: 2026-11-02T18:31:46.319Z
+Stopped at: Completed 05-01-PLAN.md
+Resume file: None
+Next useful action: Continue Phase 5 with $gsd-execute-phase 5, resuming at plan 05-02. No user action is needed for this already authorized phase.
 
 ## Operator Next Steps
 
-- Run `$gsd-execute-phase 5` to execute the three approved Phase 5 plan waves. Execution still requires separate authorization.
+- Continue Phase 5 with `$gsd-execute-phase 5`; it resumes at plan 05-02 and stops at the Phase 5 boundary.
