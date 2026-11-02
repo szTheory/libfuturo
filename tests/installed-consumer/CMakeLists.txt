@@ -319,6 +319,18 @@ if(EXPECTED_MUHTARI_ENABLED)
     "LIBFUTURO_MUHTARI_SOURCE_REVISION=\"${_muhtari_source_revision}\"")
   target_compile_options(muhtari_installed_link_check PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+
+  add_executable(muhtari_save_installed_consumer
+    muhtari_save.c muhtari_save_oracle.h muhtari_oracle.h)
+  target_link_libraries(muhtari_save_installed_consumer PRIVATE
+    libfuturo::libfuturo)
+  target_compile_definitions(muhtari_save_installed_consumer PRIVATE
+    "LIBFUTURO_MUHTARI_SOURCE_REVISION=\"${_muhtari_source_revision}\"")
+  target_compile_options(muhtari_save_installed_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+    -fsanitize=address,undefined -fno-omit-frame-pointer)
+  target_link_options(muhtari_save_installed_consumer PRIVATE
+    -fsanitize=address,undefined)
 endif()
 
 add_executable(nesturbator_installed_load

@@ -2,7 +2,8 @@
 set -eu
 MODE=${1---smoke}
 if [ "$MODE" != "--smoke" ] && [ "$MODE" != "--save-restart" ] &&
-   [ "$MODE" != "--muhtari-session" ]; then
+   [ "$MODE" != "--muhtari-session" ] &&
+   [ "$MODE" != "--muhtari-save-restart" ]; then
   echo "relocation consumer: unsupported mode '$MODE'" >&2
   exit 2
 fi
@@ -75,6 +76,8 @@ AMBIENT_MUHTARI_DIR="$SCRATCH/ambient-muhtari"
 REPORT_TMP="$SCRATCH/relocation-report.txt"
 REPORT_ROOT="$BUILD_DIR/relocation-reports"
 REPORT_PATH="$REPORT_ROOT/relocate-$NONCE.txt"
+MUHTARI_SAVE_FIXTURE_CACHE=
+MUHTARI_SAVE_FIXTURE_PATH=
 ROOT_MODE=$(stat -f %Lp "$ROOT_DIR")
 BUILD_MODE=$(stat -f %Lp "$BUILD_DIR")
 PATHS_PROTECTED=0
@@ -109,6 +112,33 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 cd "$SCRATCH"
+if [ "$MODE" = "--muhtari-save-restart" ]; then
+  MUHTARI_SAVE_FIXTURE_CACHE="$BUILD_DIR/muhtari-save-fixtures/battery-4642ded6d026f456acf798a43efb081b76987018.a78"
+  MUHTARI_SAVE_FIXTURE_PATH="$SCRATCH/pinned-muhtari-battery.a78"
+  if ! git -C "$ROOT_DIR" check-ignore -q \
+      "${MUHTARI_SAVE_FIXTURE_CACHE#"$ROOT_DIR"/}"; then
+    echo 'relocation consumer: Muhtari save fixture cache is not ignored build output' >&2
+    exit 1
+  fi
+  if [ ! -f "$MUHTARI_SAVE_FIXTURE_CACHE" ] ||
+     [ "$(/usr/bin/shasum -a 256 "$MUHTARI_SAVE_FIXTURE_CACHE" | awk '{print $1}')" != \
+       10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4 ]; then
+    /bin/mkdir -p "$(dirname "$MUHTARI_SAVE_FIXTURE_CACHE")"
+    /bin/cp "$MUHTARI_SOURCE/tests/diag/battery.a78" \
+      "$MUHTARI_SAVE_FIXTURE_CACHE"
+  fi
+  MUHTARI_SAVE_FIXTURE_HASH=$(/usr/bin/shasum -a 256 \
+    "$MUHTARI_SAVE_FIXTURE_CACHE" | awk '{print $1}')
+  if [ "$MUHTARI_SAVE_FIXTURE_HASH" != \
+       10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4 ] ||
+     ! awk -F '\t' \
+       '$1 == "tests/diag/battery.a78" && $2 == "this-repo" && $3 == "4642ded6d026f456acf798a43efb081b76987018" && $4 == "MIT" && $5 == "10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4" && $6 == "-" { found = 1 } END { exit !found }' \
+       "$MUHTARI_SOURCE/tests/roms/manifest.txt"; then
+    echo 'relocation consumer: pinned MIT Muhtari battery fixture verification failed' >&2
+    exit 1
+  fi
+  /bin/cp "$MUHTARI_SAVE_FIXTURE_CACHE" "$MUHTARI_SAVE_FIXTURE_PATH"
+fi
 probe_original_paths() {
   /bin/sh -c '
     source_dir=$1; build_dir=$2; stage_dir=$3
@@ -136,6 +166,8 @@ if [ "$MODE" = "--save-restart" ]; then
   printf 'format=libfuturo-relocation-save-restart-v1\n' > "$REPORT_TMP"
 elif [ "$MODE" = "--muhtari-session" ]; then
   printf 'format=libfuturo-relocation-muhtari-session-v1\n' > "$REPORT_TMP"
+elif [ "$MODE" = "--muhtari-save-restart" ]; then
+  printf 'format=libfuturo-relocation-muhtari-save-restart-v1\n' > "$REPORT_TMP"
 else
   printf 'format=libfuturo-relocation-smoke-v1\n' > "$REPORT_TMP"
 fi
@@ -147,6 +179,16 @@ printf 'dependency_origin=%s\n' "$CORE_ORIGIN" >> "$REPORT_TMP"
 printf 'dependency_commit=%s\n' "$CORE_COMMIT" >> "$REPORT_TMP"
 printf 'muhtari_dependency_origin=%s\n' "$MUHTARI_ORIGIN" >> "$REPORT_TMP"
 printf 'muhtari_dependency_commit=%s\n' "$MUHTARI_COMMIT" >> "$REPORT_TMP"
+if [ "$MODE" = "--muhtari-save-restart" ]; then
+  printf 'muhtari-save-fixture-cache=%s\n' \
+    "${MUHTARI_SAVE_FIXTURE_CACHE#"$ROOT_DIR"/}" >> "$REPORT_TMP"
+  printf 'muhtari-save-fixture-source-commit=4642ded6d026f456acf798a43efb081b76987018\n' \
+    >> "$REPORT_TMP"
+  printf 'muhtari-save-fixture-license=MIT\n' >> "$REPORT_TMP"
+  printf 'muhtari-save-fixture-bytes=16512\n' >> "$REPORT_TMP"
+  printf 'muhtari-save-fixture-sha256=sha256:%s\n' \
+    "$MUHTARI_SAVE_FIXTURE_HASH" >> "$REPORT_TMP"
+fi
 
 # Calibrate normal cleanup against the real checkout, build, and staging paths.
 /bin/mkdir -p "$CONTROL_STAGE"
@@ -284,6 +326,8 @@ fi
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_session.c" "$CONSUMER_SOURCE/muhtari_session.c"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_fixture.h" "$CONSUMER_SOURCE/muhtari_fixture.h"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_oracle.h" "$CONSUMER_SOURCE/muhtari_oracle.h"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_save.c" "$CONSUMER_SOURCE/muhtari_save.c"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_save_oracle.h" "$CONSUMER_SOURCE/muhtari_save_oracle.h"
 /bin/cp "$ROOT_DIR/cmake/ExpectMuhtariOracleFailure.cmake" "$CONSUMER_SOURCE/ExpectMuhtariOracleFailure.cmake"
 /bin/mv "$STAGE_ROOT" "$SCRATCH/original-stage"
 /bin/mv "$SCRATCH/original-stage/prefix" "$MOVED_PREFIX"
@@ -431,7 +475,7 @@ run_isolated_stage build 60 /usr/bin/env -i \
   --build "$CONSUMER_BUILD" \
   --target nesturbator_installed_consumer nesturbator_installed_link_check \
     nesturbator_installed_load muhtari_installed_consumer \
-    muhtari_installed_link_check \
+    muhtari_installed_link_check muhtari_save_installed_consumer \
   --parallel 2
 PLAIN_LINK_CHECK="$CONSUMER_BUILD/nesturbator_installed_link_check"
 if [ ! -x "$PLAIN_LINK_CHECK" ]; then
@@ -743,6 +787,70 @@ if [ "$MODE" = "--save-restart" ]; then
   printf 'save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass\n' >> "$REPORT_TMP"
   printf 'prior-save-recovery=old-commit-old-ack-fresh-restorer result=pass\n' >> "$REPORT_TMP"
   printf 'save-scratch-cleanup=passed\n' >> "$REPORT_TMP"
+elif [ "$MODE" = "--muhtari-save-restart" ]; then
+  SAVE_SCRATCH="$SCRATCH/muhtari-save-restart"
+  SAVE_WORK_DIR="$SAVE_SCRATCH/storage"
+  SAVE_PATH="$SAVE_WORK_DIR/battery.save"
+  MUHTARI_SAVE_EXECUTABLE="$CONSUMER_BUILD/muhtari_save_installed_consumer"
+  /bin/mkdir -p "$SAVE_WORK_DIR"
+  if [ ! -x "$MUHTARI_SAVE_EXECUTABLE" ]; then
+    echo 'relocation consumer: installed Muhtari save executable is missing' >&2
+    exit 1
+  fi
+  MUHTARI_SAVE_EXECUTABLE_HASH=$(/usr/bin/shasum -a 256 \
+    "$MUHTARI_SAVE_EXECUTABLE" | awk '{print $1}')
+  MUHTARI_SAVE_LIBFUTURO_HASH=$(/usr/bin/shasum -a 256 \
+    "$MOVED_PREFIX/lib/liblibfuturo.a" | awk '{print $1}')
+  MUHTARI_SAVE_CORE_HASH=$(/usr/bin/shasum -a 256 \
+    "$MOVED_PREFIX/lib/libmuhtari.a" | awk '{print $1}')
+  MUHTARI_SAVE_SOURCE_MARKER='muhtari_save_writer: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d fixture=4642ded6d026f456acf798a43efb081b76987018@10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4 license=MIT extent=34816 progress=1/1 committed=rename-readback'
+  MUHTARI_RESTORER_MARKER='muhtari_save_restorer: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d fixture=4642ded6d026f456acf798a43efb081b76987018@10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4 configuration=muhtari-ntsc-battery-diagnostic media=muhtari-battery-v1 extent=34816 import=before-guest-work restored=1/1 continuation=2/2 result=pass'
+
+  MUHTARI_SAVE_WRITER_STARTED=$(date +%s)
+  run_isolated_stage muhtari-save-writer 45 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" "$MUHTARI_SAVE_EXECUTABLE" \
+    --writer "$MUHTARI_SAVE_FIXTURE_PATH" "$SAVE_PATH"
+  MUHTARI_SAVE_WRITER_ELAPSED=$(($(date +%s) - MUHTARI_SAVE_WRITER_STARTED))
+  if ! grep -Fq "$MUHTARI_SAVE_SOURCE_MARKER" \
+      "$SCRATCH/muhtari-save-writer.log"; then
+    echo 'relocation consumer: Muhtari save writer marker is missing or incorrect' >&2
+    cat "$SCRATCH/muhtari-save-writer.log" >&2
+    exit 1
+  fi
+  printf 'muhtari-save-writer=passed\n' >> "$REPORT_TMP"
+  printf 'muhtari-save-writer-marker=%s generation=core-token-only\n' \
+    "$MUHTARI_SAVE_SOURCE_MARKER" >> "$REPORT_TMP"
+  printf 'muhtari-save-writer-exit=0\n' >> "$REPORT_TMP"
+  printf 'muhtari-save-writer-elapsed-seconds=%s\n' \
+    "$MUHTARI_SAVE_WRITER_ELAPSED" >> "$REPORT_TMP"
+
+  MUHTARI_SAVE_RESTORER_STARTED=$(date +%s)
+  run_isolated_stage muhtari-save-fresh-restorer 45 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" "$MUHTARI_SAVE_EXECUTABLE" \
+    --restorer "$MUHTARI_SAVE_FIXTURE_PATH" "$SAVE_PATH"
+  MUHTARI_SAVE_RESTORER_ELAPSED=$(($(date +%s) - MUHTARI_SAVE_RESTORER_STARTED))
+  if ! grep -Fq "$MUHTARI_RESTORER_MARKER" \
+      "$SCRATCH/muhtari-save-fresh-restorer.log"; then
+    echo 'relocation consumer: fresh Muhtari process did not restore and continue 1/1 to 2/2' >&2
+    cat "$SCRATCH/muhtari-save-fresh-restorer.log" >&2
+    exit 1
+  fi
+  printf 'muhtari-save-fresh-restorer=passed\n' >> "$REPORT_TMP"
+  printf 'muhtari-save-restorer-marker=%s\n' \
+    "$MUHTARI_RESTORER_MARKER" >> "$REPORT_TMP"
+  printf 'muhtari-save-restorer-exit=0\n' >> "$REPORT_TMP"
+  printf 'muhtari-save-restorer-elapsed-seconds=%s\n' \
+    "$MUHTARI_SAVE_RESTORER_ELAPSED" >> "$REPORT_TMP"
+  printf 'muhtari-save-restart=writer-1/1,committed-fresh-restorer-2/2 result=pass\n' \
+    >> "$REPORT_TMP"
+  printf 'muhtari-save-executable-sha256=sha256:%s\n' \
+    "$MUHTARI_SAVE_EXECUTABLE_HASH" >> "$REPORT_TMP"
+  printf 'muhtari-save-libfuturo-archive-sha256=sha256:%s\n' \
+    "$MUHTARI_SAVE_LIBFUTURO_HASH" >> "$REPORT_TMP"
+  printf 'muhtari-save-core-archive-sha256=sha256:%s\n' \
+    "$MUHTARI_SAVE_CORE_HASH" >> "$REPORT_TMP"
 fi
 
 CONSUMER_EXECUTABLE="$CONSUMER_BUILD/nesturbator_installed_consumer"
@@ -786,6 +894,8 @@ if [ "$MODE" = "--save-restart" ]; then
   printf 'relocation consumer: save/restart passed; evidence=%s\n' "$REPORT_REL"
 elif [ "$MODE" = "--muhtari-session" ]; then
   printf 'relocation consumer: Muhtari session passed; evidence=%s\n' "$REPORT_REL"
+elif [ "$MODE" = "--muhtari-save-restart" ]; then
+  printf 'relocation consumer: Muhtari save/restart passed; evidence=%s\n' "$REPORT_REL"
 else
   printf 'relocation consumer: smoke passed; evidence=%s\n' "$REPORT_REL"
 fi
