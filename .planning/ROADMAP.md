@@ -58,14 +58,16 @@ Plans:
   3. A controlled host commit failure leaves the previous durable save intact; a fresh process can still recover it and continue the diagnostic, without treating a copied payload or dirty indication as a durable commit.
   4. One `./scripts/check.sh` invocation includes the Muhtari installed-session and save/restart proofs and reports missing, skipped, failed, and unsupported results distinctly; absent or unsuccessful required evidence cannot produce overall success.
   5. A deliberate output mismatch makes the independent oracle and the required canonical result fail, while the corresponding unmodified run succeeds.
-**Plans**: 3 plans
+**Plans**: 0/4 plans executed
 
 Plans:
+
 **Wave 1**
 - [ ] 06-01-PLAN.md — Trace Muhtari battery progress across a relocated installed consumer.
 
-**Wave 2** *(depends on Wave 1)*
+**Wave 2** *(depends on Wave 1; the two plans run independently)*
 - [ ] 06-02-PLAN.md — Reject incompatible saves and recover the prior commit after pre-rename failure.
+- [ ] 06-04-PLAN.md — Migrate all remaining profile and capability callers while preserving their default selections.
 
 **Wave 3** *(depends on Wave 2)*
 - [ ] 06-03-PLAN.md — Require identity-bound save evidence and a calibrated save-oracle failure in the canonical check.
@@ -103,6 +105,6 @@ All 7 approved v1.1 requirements map to exactly one phase. None is verified by r
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 5. Installed Muhtari Session | v1.1 | 3/3 | Complete    | 2026-11-02 |
-| 6. Durable Muhtari Progress and Verification | v1.1 | 0/TBD | Not started | - |
+| 6. Durable Muhtari Progress and Verification | v1.1 | 0/4 | Planned     | - |
 
 Plan counts are determined during phase planning. Approval of this roadmap precedes phase discussion/planning/execution; there is no automatic phase advance.

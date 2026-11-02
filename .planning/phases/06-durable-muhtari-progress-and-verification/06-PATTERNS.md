@@ -1,8 +1,8 @@
 # Phase 6: Durable Muhtari Progress and Verification - Pattern Map
 
 **Mapped:** 2026-11-02  
-**Files analyzed:** 25 new or modified files  
-**Analogs found:** 25 / 25
+**Files analyzed:** 27 new or modified files
+**Analogs found:** 27 / 27
 
 ## File Classification
 
@@ -27,10 +27,12 @@
 | `tests/installed-consumer/muhtari_save.c` (new) | test | file-I/O | `tests/installed-consumer/nesturbator_session.c` | role-match |
 | `tests/installed-consumer/muhtari_save_fixture.h` (new) | test | file-I/O | `tests/installed-consumer/nesturbator_save_fixture.h` | role-match |
 | `tests/installed-consumer/muhtari_save_oracle.h` (new) | test | transform | `tests/installed-consumer/nesturbator_save_oracle.h` | role-match |
+| `docs/muhtari-save-fixture.md` (new) | documentation | reference | `docs/nesturbator-save-fixture.md` | role-match |
 | `tests/installed-consumer/CMakeLists.txt` | config | batch | same file, installed consumer targets | exact |
 | `tests/installed-consumer/relocate-consumer.sh` | test | batch | same file, isolated child stages and report | exact |
 | `CMakeLists.txt` | config | batch | same file, required tests and result manifest | exact |
 | `cmake/ValidateRequiredResults.cmake` | utility | transform | same file, consumer proof/classification | exact |
+| `cmake/ValidateMuhtariDocs.cmake` (new) | utility | semantic check | `cmake/ValidateRequiredResults.cmake` | role-match |
 | `cmake/ExpectMuhtariOracleFailure.cmake` | test | batch | same file, normal and wrong-oracle child | exact |
 | `scripts/check.sh` | utility | batch | same file, canonical verification route | exact |
 
@@ -236,6 +238,14 @@ consumer|installed_muhtari_session|required
 Add a distinct Muhtari save/restart consumer row and teach `consumer_report_proof` to require its own evidence field and marker, source pin, child status, and artifact identities (`cmake/ValidateRequiredResults.cmake:72-83, 592-618`). Do not fold the new proof into the session row.
 
 The existing Muhtari oracle wrapper first requires a normal success, then requires an ordinary assertion failure and exact mismatch marker for the deliberately wrong expectation (`cmake/ExpectMuhtariOracleFailure.cmake:10-50`). Add a save/progress mismatch through the same comparator used by normal acceptance; keep the indexed-output control as its own check.
+
+### Fixture provenance and documentation contract checks
+
+**Files:** `docs/muhtari-save-fixture.md` and `cmake/ValidateMuhtariDocs.cmake`.
+
+**Analogs:** `docs/nesturbator-save-fixture.md` for separating fixture source from authored expectations, and `cmake/ValidateRequiredResults.cmake` for executable semantic checks over structured evidence.
+
+Keep the fixture document's upstream commit/license/manifest digest separate from the independently authored byte/progress oracle. The CMake documentation validator should inspect the public contract, Muhtari profile, and fixture note for the selected/default configuration IDs, topology, media identity/extent, ownership/import boundary, exact fixture provenance, and local evidence qualification. This validator checks claims against explicit Phase 6 contract constants; it does not treat upstream expectations as executed evidence.
 
 Finally, keep `scripts/check.sh` as the canonical route. Its required-test inventory and route rows are explicit (`scripts/check.sh:227-255, 295-304`); update those lists together with CMake registration. Preserve the current classifications for missing, disabled, failed, skipped, cancelled, unsupported, incomplete, and advisory results in `cmake/ValidateRequiredResults.cmake:498-640`.
 

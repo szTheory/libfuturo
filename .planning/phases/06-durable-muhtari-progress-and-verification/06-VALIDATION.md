@@ -19,7 +19,7 @@ created: "2026-11-02"
 |----------|-------|
 | **Framework** | C17 tests registered with CTest |
 | **Config file** | `CMakeLists.txt` |
-| **Quick run command** | `cmake --build build/check --target conformance muhtari_session muhtari_media_contract required_result_controls muhtari_save_oracle_negative_control && ctest --test-dir build/check --output-on-failure -R '^(conformance|muhtari_session|muhtari_media_contract|required_result_controls|muhtari_save_oracle_negative_control)$' --no-tests=error` |
+| **Quick run command** | `cmake --build build/check --target conformance muhtari_session required_result_controls muhtari_save_oracle_negative_control && ctest --test-dir build/check --output-on-failure -R '^(conformance|muhtari_session|required_result_controls|muhtari_save_oracle_negative_control)$' --no-tests=error` |
 | **Full suite command** | `./scripts/check.sh` |
 | **Estimated runtime** | Not measured for Phase 6; record timing on the first canonical run. |
 
@@ -27,7 +27,7 @@ created: "2026-11-02"
 
 ## Sampling Rate
 
-- **After every task commit:** Run the targeted build and CTest command above for changed API, adapter, consumer, or result-validation behavior.
+- **After every task commit:** Run that task's mapped command below; use the quick-run command for API, adapter, consumer, and result-validation changes.
 - **After every plan wave:** Run `./scripts/check.sh`, including the relocated installed consumer and required-result aggregation.
 - **Before `$gsd-verify-work`:** Run the full canonical command and retain its report/artifact identities.
 - **Max feedback latency:** Measure from the first local run; do not assume the full relocated route is a quick check.
@@ -38,18 +38,24 @@ created: "2026-11-02"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 06-01-01 | 01 | 1 | SAVE-05 | T-06-01 / — | Config discovery reports the selected input mask and media support; null selection preserves the Phase 5 default. | API contract | `cmake --build build/check --target conformance muhtari_media_contract && ctest --test-dir build/check --output-on-failure -R '^(conformance|muhtari_media_contract)$' --no-tests=error` | Existing conformance; new Muhtari config assertions required | ⬜ pending |
-| 06-01-02 | 01 | 1 | SAVE-05 | T-06-01 / — | Invalid envelope identity or extent is rejected before import and leaves active media unchanged; compatible import occurs before positive guest advance. | Installed consumer | `cmake --build build/check --target muhtari_session && ctest --test-dir build/check --output-on-failure -R '^muhtari_session$' --no-tests=error` | Existing Muhtari session; save/media assertions required | ⬜ pending |
-| 06-01-03 | 01 | 1 | SAVE-06 | T-06-01 / — | A fresh restorer recovers the committed bytes; a failed pre-rename update preserves the prior save and a second fresh process recovers it. | Multi-process installed consumer | `./scripts/check.sh` | Existing relocation/save harness; Muhtari process modes required | ⬜ pending |
-| 06-01-04 | 01 | 1 | AUTO-04 | T-06-02 / — | Session and save/restart are distinct required results; a raw wrong battery/progress expectation fails and the canonical route requires that failure. | Result aggregation and negative control | `cmake --build build/check --target required_result_controls muhtari_save_oracle_negative_control && ctest --test-dir build/check --output-on-failure -R '^(required_result_controls|muhtari_save_oracle_negative_control)$' --no-tests=error && ./scripts/check.sh` | Existing result controls; new save result and negative control required | ⬜ pending |
+| 06-01-01 | 01 | 1 | SAVE-05, SAVE-06 | T-06-01 / T-06-03 | The selected diagnostic is discoverable, copied through the installed boundary, committed at 1/1, and restored by a fresh process at independent 2/2 progress. | Relocated installed tracer | `sh tests/installed-consumer/relocate-consumer.sh --muhtari-save-restart` | Consumer, fixture/oracle headers, and route are Plan 06-01 deliverables | ⬜ pending |
+| 06-01-02 | 01 | 1 | SAVE-05 | T-06-02 | Contract/profile/provenance statements match selected IDs, topology, extent, ownership, import timing, fixture pin, and evidence limits. | Semantic documentation validation | `cmake -DROOT=. -P cmake/ValidateMuhtariDocs.cmake` | `cmake/ValidateMuhtariDocs.cmake` is an explicit Plan 06-01 deliverable | ⬜ pending |
+| 06-02-01 | 02 | 2 | SAVE-05 | T-06-04 | Incompatible envelope fields and extent fail before import and leave all active media bytes unchanged; valid import then succeeds before guest work. | Installed consumer rejection path | `sh tests/installed-consumer/relocate-consumer.sh --muhtari-save-restart` | Save consumer/oracle from Plan 06-01; rejection modes added by this task | ⬜ pending |
+| 06-02-02 | 02 | 2 | SAVE-06 | T-06-05 | Partial pre-rename failure preserves the exact prior envelope/acknowledgment, removes staging data, and a fresh process recovers the previous state. | Multi-process installed consumer | `sh tests/installed-consumer/relocate-consumer.sh --muhtari-save-restart` | Four process stages become deliverables in this task | ⬜ pending |
+| 06-04-01 | 04 | 2 | SAVE-05 | T-06-10 / T-06-SC | Examples and core conformance/session callers use the new signatures with null selection and preserve their former profiles. | Canonical caller build and regression suite | `./scripts/check.sh` | Four call-site files are Plan 06-04 Task 1 deliverables | ⬜ pending |
+| 06-04-02 | 04 | 2 | SAVE-05 | T-06-10 / T-06-SC | Nesturbator, boundary, and disabled optional Muhtari callers retain default metadata behavior and compile. | Canonical caller build and regression suite | `./scripts/check.sh` | Five call-site files are Plan 06-04 Task 2 deliverables | ⬜ pending |
+| 06-03-01 | 03 | 3 | AUTO-04 | T-06-07 / T-06-09 | The canonical route requires separate Muhtari session/save results and validates every save identity and stage result without collapsing negative statuses. | Required-result route | `./scripts/check.sh` | CMake/result validator/shell route changes are explicit Plan 06-03 Task 1 deliverables | ⬜ pending |
+| 06-03-02 | 03 | 3 | AUTO-04 | T-06-08 | Normal save comparison passes, while a deliberately wrong literal fails through the same comparator and its required wrapper observes the precise mismatch. | Oracle negative control | `cmake --build build/check --target required_result_controls muhtari_save_oracle_negative_control && ctest --test-dir build/check --output-on-failure -R '^(required_result_controls|muhtari_save_oracle_negative_control)$' --no-tests=error && ./scripts/check.sh` | Negative-control target and comparator wrapper are explicit Plan 06-03 Task 2 deliverables | ⬜ pending |
 
 ---
 
 ## Wave 0 Requirements
 
 - [ ] Extend the installed Muhtari consumer with battery configuration, copy/import rejection, independent full-span oracle, and fresh-process save modes.
-- [ ] Register the new media contract, save/restart required result, and wrong-save/progress oracle control in the existing CMake/CTest route.
+- [ ] Add semantic validation for configuration, ownership, fixture provenance, and evidence-limit documentation.
+- [ ] Register the separate save/restart required result and wrong-save/progress oracle control in the existing CMake/CTest route.
 - [ ] Extend the relocated consumer report with source pin and installed executable/core artifact identities for the new save proof.
+- [ ] Migrate every existing profile/capability query caller to the configuration-aware signature while preserving its default selection.
 
 ---
 
