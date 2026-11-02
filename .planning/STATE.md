@@ -5,16 +5,16 @@ milestone_name: Muhtari Second-Core Contract Proof
 current_phase: 06
 current_phase_name: Durable Muhtari Progress and Verification
 status: executing
-stopped_at: Completed 06-02-PLAN.md
-last_updated: "2026-11-02T22:34:37.996Z"
+stopped_at: Completed 06-04-PLAN.md; Plan 06-03 is now runnable
+last_updated: "2026-11-02T22:46:11.450Z"
 last_activity: 2026-11-02
 last_activity_desc: Phase 06 Plan 02 complete; Plan 03 next
-state_head: f6b960e2ed7511329218f43b2dccc059b3ef8dc5
+state_head: 305e6b2fa2c60f8bc66fd9a1e8d88bf587235e52
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 7
-  completed_plans: 5
+  completed_plans: 6
 ---
 
 # Project State
@@ -88,6 +88,7 @@ Active v1.1: 5 completed execution plans; Phase 5 is complete and Phase 6 is in 
 | Phase 05 P03 | 24min | 3 tasks | 14 files |
 | Phase 06 P01 | 9min | 2 tasks | 10 files |
 | Phase 06 P02 | 9min | 3 tasks | 6 files |
+| Phase 06 P04 | 8min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -155,6 +156,7 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 06]: Reject incompatible Muhtari save envelopes before import and prove the active media span remains unchanged.
 - [Phase 06]: Limit failure evidence to partial pre-rename staging failure, prior-file and acknowledgment preservation, and distinct fresh recovery.
 - [Phase 06]: Keep the diagnostic source pin and manifest digest separate from literal byte and progress expectations.
+- [Phase 06]: All remaining profile and capability queries pass NULL to preserve each consumer’s existing default selection under the configuration-aware API.
 
 ### Pending Todos
 
@@ -166,6 +168,7 @@ None yet.
 - **Profile limits:** Phase 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing Nesturbator/Muhtari stops remain intact; public consumer builds must not invoke them indirectly. The selected integration uses public source and libfuturo-owned verification only.
 - **One-time publication/CI authority:** `szTheory/libfuturo` is public from the approved 20-file source-only tree under Apache-2.0. Run 41255584562 was the single approved hosted dispatch and succeeded. Its allowance is spent; no further hosted dispatch or retry is authorized by that approval.
+- The canonical ./scripts/check.sh route fails in muhtari_package_modes because its temporary enabled-consumer copy omits tracked muhtari_save.c and muhtari_save_oracle.h required by the copied CMakeLists.txt; see Phase 06 deferred-items.md.
 
 ## Deferred Items
 
@@ -173,8 +176,8 @@ No open artifact items were acknowledged at v1.0 close. Initial product deferral
 
 ## Session Continuity
 
-Last session: 2026-11-02T22:34:37.920Z
-Stopped at: Completed 06-02-PLAN.md
+Last session: 2026-11-02T22:46:10.846Z
+Stopped at: Completed 06-04-PLAN.md; Plan 06-03 is now runnable
 Resume file: None
 Next useful action: Continue Phase 6 execution with Plan 02; Plan 06-01 is complete.
 
