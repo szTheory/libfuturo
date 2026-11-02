@@ -28,7 +28,12 @@ Numbering continues from the completed v1.0 Phases 1–4. Execute Phase 5, then 
   2. A consumer creates and loads the selected NTSC digital-joystick profile using a recorded reproducible public Muhtari pin and permitted owned diagnostic; after a refused load, the prior session remains usable with unchanged expected continuation behavior.
   3. The consumer submits joystick state at the documented sample point and advances bounded frame work; reported progress, indexed pixels, and audio match independent expected values, and declared buffer boundaries remain intact.
   4. A separate consumer configures, builds, and runs that session after the installed prefix is relocated, resolving public headers, libraries, and declared dependencies without source-tree, build-tree, or sibling-checkout paths.
-**Plans**: TBD
+**Plans:** 3 plans
+
+Plans:
+- [ ] 05-01-PLAN.md — Run the installed Muhtari tracer with truthful metadata and independent two-port indexed/audio expectations.
+- [ ] 05-02-PLAN.md — Prove refused-load continuation, exact output/work boundaries, and ordinary oracle failure controls.
+- [ ] 05-03-PLAN.md — Verify default-off package consumption and align the public example, contract, and reproduction evidence.
 
 **Execution and verification seams**:
 
