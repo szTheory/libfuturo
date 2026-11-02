@@ -805,6 +805,9 @@ elif [ "$MODE" = "--muhtari-save-restart" ]; then
     "$MOVED_PREFIX/lib/libmuhtari.a" | awk '{print $1}')
   MUHTARI_SAVE_SOURCE_MARKER='muhtari_save_writer: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d fixture=4642ded6d026f456acf798a43efb081b76987018@10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4 license=MIT extent=34816 progress=1/1 committed=rename-readback'
   MUHTARI_RESTORER_MARKER='muhtari_save_restorer: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d fixture=4642ded6d026f456acf798a43efb081b76987018@10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4 configuration=muhtari-ntsc-battery-diagnostic media=muhtari-battery-v1 extent=34816 import=before-guest-work restored=1/1 continuation=2/2 result=pass'
+  MUHTARI_REJECTION_MARKER='muhtari_save_rejections: cases=10 invalid-imports=0 unchanged-live-span=34816 valid-import=before-guest-work result=pass'
+  MUHTARI_FAILURE_MARKER='muhtari_save_failure_writer: prefix-write=failed-before-rename committed-file=previous-exact host-ack=previous-exact previous=1/1 attempted=2/2 generation-ack=preserved stage-cleanup=pass result=pass'
+  MUHTARI_RECOVERY_MARKER='muhtari_save_recovery: prior-commit=1/1 recovered=1/1 continuation=2/2 process=fresh result=pass'
 
   MUHTARI_SAVE_WRITER_STARTED=$(date +%s)
   run_isolated_stage muhtari-save-writer 45 /usr/bin/env -i \
@@ -837,13 +840,59 @@ elif [ "$MODE" = "--muhtari-save-restart" ]; then
     cat "$SCRATCH/muhtari-save-fresh-restorer.log" >&2
     exit 1
   fi
+  if ! grep -Fq "$MUHTARI_REJECTION_MARKER" \
+      "$SCRATCH/muhtari-save-fresh-restorer.log"; then
+    echo 'relocation consumer: invalid Muhtari envelopes did not prove pre-import preservation' >&2
+    cat "$SCRATCH/muhtari-save-fresh-restorer.log" >&2
+    exit 1
+  fi
   printf 'muhtari-save-fresh-restorer=passed\n' >> "$REPORT_TMP"
   printf 'muhtari-save-restorer-marker=%s\n' \
     "$MUHTARI_RESTORER_MARKER" >> "$REPORT_TMP"
+  printf 'muhtari-save-rejections-marker=%s\n' \
+    "$MUHTARI_REJECTION_MARKER" >> "$REPORT_TMP"
   printf 'muhtari-save-restorer-exit=0\n' >> "$REPORT_TMP"
   printf 'muhtari-save-restorer-elapsed-seconds=%s\n' \
     "$MUHTARI_SAVE_RESTORER_ELAPSED" >> "$REPORT_TMP"
-  printf 'muhtari-save-restart=writer-1/1,committed-fresh-restorer-2/2 result=pass\n' \
+
+  MUHTARI_SAVE_FAILURE_STARTED=$(date +%s)
+  run_isolated_stage muhtari-save-failed-update 45 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" "$MUHTARI_SAVE_EXECUTABLE" \
+    --failed-update "$MUHTARI_SAVE_FIXTURE_PATH" "$SAVE_PATH"
+  MUHTARI_SAVE_FAILURE_ELAPSED=$(($(date +%s) - MUHTARI_SAVE_FAILURE_STARTED))
+  if ! grep -Fq "$MUHTARI_FAILURE_MARKER" \
+      "$SCRATCH/muhtari-save-failed-update.log"; then
+    echo 'relocation consumer: partial Muhtari update did not preserve the prior commit' >&2
+    cat "$SCRATCH/muhtari-save-failed-update.log" >&2
+    exit 1
+  fi
+  printf 'muhtari-save-failed-update=passed\n' >> "$REPORT_TMP"
+  printf 'muhtari-save-failure-marker=%s\n' \
+    "$MUHTARI_FAILURE_MARKER" >> "$REPORT_TMP"
+  printf 'muhtari-save-failed-update-exit=0\n' >> "$REPORT_TMP"
+  printf 'muhtari-save-failed-update-elapsed-seconds=%s\n' \
+    "$MUHTARI_SAVE_FAILURE_ELAPSED" >> "$REPORT_TMP"
+
+  MUHTARI_SAVE_RECOVERY_STARTED=$(date +%s)
+  run_isolated_stage muhtari-save-recovery 45 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" "$MUHTARI_SAVE_EXECUTABLE" \
+    --recovery "$MUHTARI_SAVE_FIXTURE_PATH" "$SAVE_PATH"
+  MUHTARI_SAVE_RECOVERY_ELAPSED=$(($(date +%s) - MUHTARI_SAVE_RECOVERY_STARTED))
+  if ! grep -Fq "$MUHTARI_RECOVERY_MARKER" \
+      "$SCRATCH/muhtari-save-recovery.log"; then
+    echo 'relocation consumer: distinct fresh Muhtari recovery did not restore the previous commit' >&2
+    cat "$SCRATCH/muhtari-save-recovery.log" >&2
+    exit 1
+  fi
+  printf 'muhtari-save-recovery=passed\n' >> "$REPORT_TMP"
+  printf 'muhtari-save-recovery-marker=%s\n' \
+    "$MUHTARI_RECOVERY_MARKER" >> "$REPORT_TMP"
+  printf 'muhtari-save-recovery-exit=0\n' >> "$REPORT_TMP"
+  printf 'muhtari-save-recovery-elapsed-seconds=%s\n' \
+    "$MUHTARI_SAVE_RECOVERY_ELAPSED" >> "$REPORT_TMP"
+  printf 'muhtari-save-restart=writer,committed-fresh-restorer,failed-update,fresh-recovery result=pass\n' \
     >> "$REPORT_TMP"
   printf 'muhtari-save-executable-sha256=sha256:%s\n' \
     "$MUHTARI_SAVE_EXECUTABLE_HASH" >> "$REPORT_TMP"
