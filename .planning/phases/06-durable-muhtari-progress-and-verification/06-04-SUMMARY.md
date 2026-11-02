@@ -122,6 +122,8 @@ No implementation deviations. The installed Nesturbator load consumer was alread
 
 The canonical `./scripts/check.sh` run configured and built the changed targets, then passed 27 of 28 CTests. `muhtari_package_modes` failed when it configured the enabled relocated consumer because its temporary source-copy list omits tracked `muhtari_save.c` and `muhtari_save_oracle.h`, which the copied installed-consumer CMake file now requires. Its default-off downstream consumer configured, built, and passed before that later failure. The issue predates this plan and lies outside its caller-migration files; it is recorded in `deferred-items.md` and the broken-windows ledger. The canonical script stopped before its remaining relocation and result-aggregation stages.
 
+The GSD `state.update-progress` handler also returned `updated: false` because milestone phase scope resolved as `unscoped`; it deliberately withheld the visible percentage update. STATE frontmatter now records 6/7 plans, its current pointer remains Plan 3 of 4 (the next incomplete plan), and the roadmap row records 3/4. The body progress line remains 71% until GSD can resolve the milestone phase scope.
+
 ## Verification
 
 - The changed source/example targets built successfully with CMake.
