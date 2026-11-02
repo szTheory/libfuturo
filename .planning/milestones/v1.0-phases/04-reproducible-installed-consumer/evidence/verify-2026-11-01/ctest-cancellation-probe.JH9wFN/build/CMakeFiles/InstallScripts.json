@@ -1,0 +1,7 @@
+{
+	"InstallScripts" : 
+	[
+		"$HOME/projects/libfuturo/build/check/ctest-cancellation-probe.JH9wFN/build/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

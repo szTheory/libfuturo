@@ -1,0 +1,236 @@
+Profile: macOS 26.6.2 (Darwin/arm64)
+Clang: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang (Apple clang version 21.0.0 (clang-2100.1.1.101))
+CMake: /opt/homebrew/bin/cmake (cmake version 4.4.3)
+CTest: /opt/homebrew/bin/ctest (ctest version 4.4.3)
+SDK: macOS 26.5 at /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
+GitHub runner image: ImageOS=not-provided ImageVersion=not-provided
+-- workflow contract: manual-only macos-15 arm64 job, read-only checkout, activation guard, and canonical command verified
+Workflow checker rejected unquoted extra event key
+Workflow checker rejected double-quoted extra event key
+Workflow checker rejected single-quoted extra event key
+Workflow checker rejected escaped extra event key
+Workflow checker rejected merge-key extra event key
+Running CMake configure and public dependency fetch (timeout 300s)
+-- Populating nesturbator
+-- Configuring done (0.1s)
+-- Generating done (0.0s)
+-- Build files have been written to: $HOME/projects/libfuturo/build/check/_deps/nesturbator-subbuild
+[ 11%] Performing update step for 'nesturbator-populate'
+-- Already at requested ref: 2338608ab184f040620a30d17756f5e06a42d4e3
+[ 22%] No patch step for 'nesturbator-populate'
+[ 33%] No configure step for 'nesturbator-populate'
+[ 44%] No build step for 'nesturbator-populate'
+[ 55%] No install step for 'nesturbator-populate'
+[ 66%] No test step for 'nesturbator-populate'
+[ 77%] Completed 'nesturbator-populate'
+[100%] Built target nesturbator-populate
+-- Configuring done (0.6s)
+-- Generating done (0.1s)
+-- Build files have been written to: $HOME/projects/libfuturo/build/check
+Running required CMake build (timeout 180s)
+[  4%] Built target nesturbator_cpu
+[ 86%] Built target nesturbator
+[100%] Built target libfuturo
+[  4%] Built target nesturbator_cpu
+[ 86%] Built target nesturbator
+[100%] Built target libfuturo_test
+[  4%] Built target nesturbator_cpu
+[ 80%] Built target nesturbator
+[ 92%] Built target libfuturo_test
+[100%] Built target synthetic_host
+[  4%] Built target nesturbator_cpu
+[ 80%] Built target nesturbator
+[ 92%] Built target libfuturo_test
+[100%] Built target synthetic_session
+[  4%] Built target nesturbator_cpu
+[ 80%] Built target nesturbator
+[ 92%] Built target libfuturo_test
+[100%] Built target synthetic_boundaries
+[  4%] Built target nesturbator_cpu
+[ 90%] Built target nesturbator
+[100%] Built target nesturbator_probe
+[  4%] Built target nesturbator_cpu
+[ 80%] Built target nesturbator
+[ 92%] Built target libfuturo_test
+[100%] Built target nesturbator_session
+[  2%] Built target nesturbator_cpu
+[ 57%] Built target nesturbator
+[ 65%] Built target conformance_double_guest_units_core
+[ 71%] Built target conformance_double_guest_units
+[ 80%] Built target libfuturo_test
+[ 85%] Built target conformance_positive
+[ 94%] Built target conformance_clear_on_unsupported_load_core
+[100%] Built target conformance_clear_on_unsupported_load
+[100%] Built target conformance
+UpdateCTestConfiguration  from :$HOME/projects/libfuturo/build/check/DartConfiguration.tcl
+Parse Config file:$HOME/projects/libfuturo/build/check/DartConfiguration.tcl
+Test project $HOME/projects/libfuturo/build/check
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+      Start  1: synthetic_tracer
+
+1: Test command: $HOME/projects/libfuturo/build/check/synthetic_host
+1: Working Directory: $HOME/projects/libfuturo/build/check
+1: Test timeout computed to be: 30
+1: profile: synthetic-v1 core=synthetic build=ec8e22b20adc-dirty api=1 behavior=1
+1: limits: input-mask=3 work/call=4 guest/session=8 quantum=1 overshoot=0
+1: capability logical-input: LF_OK, supported=1
+1: capability bounded-execution: LF_OK, supported=1
+1: capability software-video: LF_OK, supported=1
+1: capability audio: LF_OK, supported=1
+1: capability in-memory-media-copy: LF_OK, supported=1
+1: capability snapshot: LF_UNSUPPORTED, supported=0
+1: capability hardware-video: LF_UNSUPPORTED, supported=0
+1: capability concurrent-use: LF_UNSUPPORTED, supported=0
+1: call 1 input=0 requested=1 actual=1 cumulative=1 stop=LF_STOP_BUDGET_REACHED overshoot=0
+1:   video=Gray8 2x2 stride=2 extent=4 bytes=1,1,0,2
+1:   audio=S16_NATIVE mono interleaved rate=8000/1 samples=2: 16 -16
+1:   media=synthetic-media-v1 extent=4 generation=1 bytes=76,70,1,1
+1: call 2 input=1 requested=2 actual=2 cumulative=3 stop=LF_STOP_BUDGET_REACHED overshoot=0
+1:   video=Gray8 2x2 stride=2 extent=4 bytes=3,5,1,8
+1:   audio=S16_NATIVE mono interleaved rate=8000/1 samples=4: 48 -48 80 -80
+1:   media=synthetic-media-v1 extent=4 generation=3 bytes=76,70,3,5
+1: call 3 input=2 requested=1 actual=1 cumulative=4 stop=LF_STOP_BUDGET_REACHED overshoot=0
+1:   video=Gray8 2x2 stride=2 extent=4 bytes=4,8,2,12
+1:   audio=S16_NATIVE mono interleaved rate=8000/1 samples=2: 128 -128
+1:   media=synthetic-media-v1 extent=4 generation=4 bytes=76,70,4,8
+ 1/14 Test  #1: synthetic_tracer ......................   Passed    0.07 sec
+test 2
+      Start  2: synthetic_session
+
+2: Test command: $HOME/projects/libfuturo/build/check/synthetic_session
+2: Working Directory: $HOME/projects/libfuturo/build/check
+2: Test timeout computed to be: 30
+2: synthetic_session: three literal session rows passed
+ 2/14 Test  #2: synthetic_session .....................   Passed    0.06 sec
+test 3
+      Start  3: oracle_negative_control
+
+3: Test command: /opt/homebrew/bin/cmake "-DSYNTHETIC_SESSION_EXE=$HOME/projects/libfuturo/build/check/synthetic_session" "-P" "$HOME/projects/libfuturo/cmake/ExpectOracleFailure.cmake"
+3: Working Directory: $HOME/projects/libfuturo/build/check
+3: Test timeout computed to be: 15
+3: -- oracle_negative_control: detected expected video mismatch (normal exit 0, wrong exit 1)
+ 3/14 Test  #3: oracle_negative_control ...............   Passed    0.13 sec
+test 4
+      Start  4: synthetic_boundaries
+
+4: Test command: $HOME/projects/libfuturo/build/check/synthetic_boundaries
+4: Working Directory: $HOME/projects/libfuturo/build/check
+4: Test timeout computed to be: 30
+4: synthetic_boundaries: lifecycle and public boundary cases passed
+ 4/14 Test  #4: synthetic_boundaries ..................   Passed    0.06 sec
+test 5
+      Start  5: nesturbator_probe
+
+5: Test command: $HOME/projects/libfuturo/build/check/nesturbator_probe
+5: Working Directory: $HOME/projects/libfuturo/build/check
+5: Test timeout computed to be: 15
+5: nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass
+ 5/14 Test  #5: nesturbator_probe .....................   Passed    0.07 sec
+test 6
+      Start  6: nesturbator_session
+
+6: Test command: $HOME/projects/libfuturo/build/check/nesturbator_session
+6: Working Directory: $HOME/projects/libfuturo/build/check
+6: Test timeout computed to be: 30
+6: nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass frames=8 ticks=5718168 audio_samples=799
+ 6/14 Test  #6: nesturbator_session ...................   Passed    0.11 sec
+test 7
+      Start  7: nesturbator_save_restart
+
+7: Test command: /opt/homebrew/bin/cmake "-DNESTURBATOR_SESSION_EXE=$HOME/projects/libfuturo/build/check/nesturbator_session" "-P" "$HOME/projects/libfuturo/cmake/ExpectNesturbatorSaveRestart.cmake"
+7: Working Directory: $HOME/projects/libfuturo/build/check
+7: Test timeout computed to be: 150
+7: -- nesturbator_save_restart: fixture-digest=sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 result=pass
+7: -- nesturbator_save_restart: real-save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass
+7: -- nesturbator_save_restart: failed-write-recovery=old-commit-old-ack-fresh-restorer result=pass
+ 7/14 Test  #7: nesturbator_save_restart ..............   Passed    0.35 sec
+test 8
+      Start  8: nesturbator_load_failures
+
+8: Test command: $HOME/projects/libfuturo/build/check/nesturbator_session "--load-failures"
+8: Working Directory: $HOME/projects/libfuturo/build/check
+8: Test timeout computed to be: 60
+8: nesturbator_session: load-failures refused-loads=13 allocations=1 result=pass
+ 8/14 Test  #8: nesturbator_load_failures .............   Passed    1.12 sec
+test 9
+      Start  9: nesturbator_frame_failures
+
+9: Test command: $HOME/projects/libfuturo/build/check/nesturbator_session "--frame-failures"
+9: Working Directory: $HOME/projects/libfuturo/build/check
+9: Test timeout computed to be: 30
+9: nesturbator_session: jam-terminal latch-and-reload result=pass
+9: nesturbator_session: frame-failures capacities=checked jam=latched,reload-recovers result=pass
+ 9/14 Test  #9: nesturbator_frame_failures ............   Passed    0.27 sec
+test 10
+      Start 10: nesturbator_oracle_negative_control
+
+10: Test command: /opt/homebrew/bin/cmake "-DNESTURBATOR_SESSION_EXE=$HOME/projects/libfuturo/build/check/nesturbator_session" "-P" "$HOME/projects/libfuturo/cmake/ExpectNesturbatorOracleFailure.cmake"
+10: Working Directory: $HOME/projects/libfuturo/build/check
+10: Test timeout computed to be: 30
+10: -- nesturbator_oracle_negative_control: detected expected RGB mismatch (normal exit 0, wrong exit 1)
+10/14 Test #10: nesturbator_oracle_negative_control ...   Passed    0.74 sec
+test 11
+      Start 11: conformance
+
+11: Test command: /opt/homebrew/bin/cmake "-DCONFORMANCE_EXE=$HOME/projects/libfuturo/build/check/conformance_positive" "-DCONFORMANCE_LOAD_VARIANT_EXE=$HOME/projects/libfuturo/build/check/conformance_clear_on_unsupported_load" "-DCONFORMANCE_TIME_VARIANT_EXE=$HOME/projects/libfuturo/build/check/conformance_double_guest_units" "-P" "$HOME/projects/libfuturo/cmake/ExpectConformanceFailure.cmake"
+11: Working Directory: $HOME/projects/libfuturo/build/check
+11: Test timeout computed to be: 45
+11: -- conformance: positive API assertions pass; isolated load and guest-time violations fail with their exact obligation diagnostics
+11/14 Test #11: conformance ...........................   Passed    0.23 sec
+test 12
+      Start 12: required_result_controls
+
+12: Test command: /opt/homebrew/bin/cmake "-DRESULT_CASES=all" "-P" "$HOME/projects/libfuturo/cmake/ValidateRequiredResults.cmake"
+12: Working Directory: $HOME/projects/libfuturo/build/check
+12: Test timeout computed to be: 15
+12: -- required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported result=pass
+12/14 Test #12: required_result_controls ..............   Passed    0.01 sec
+test 13
+      Start 13: process_tree_cleanup
+
+13: Test command: /bin/sh "$HOME/projects/libfuturo/scripts/probe-process-tree-cleanup.sh"
+13: Working Directory: $HOME/projects/libfuturo/build/check
+13: Test timeout computed to be: 15
+13: process_tree_cleanup: late TERM-resistant descendant stopped after leader exit; result=pass
+13/14 Test #13: process_tree_cleanup ..................   Passed    2.36 sec
+test 14
+      Start 14: contract_traceability
+
+14: Test command: /opt/homebrew/bin/cmake "-P" "$HOME/projects/libfuturo/cmake/CheckContract.cmake"
+14: Working Directory: $HOME/projects/libfuturo/build/check
+14: Test timeout computed to be: 15
+14: -- contract traceability: eight shared obligations map to the public API, both profiles, example, and executable assertions
+14/14 Test #14: contract_traceability .................   Passed    0.01 sec
+
+100% tests passed out of 14
+
+Total Test time (real) =   5.61 sec
+Running relocated installed consumer save/restart (timeout 300s)
+[  4%] Built target nesturbator_cpu
+[ 86%] Built target nesturbator
+[100%] Built target libfuturo
+-- Install configuration: "Debug"
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.nex3mx/prefix/lib/libnesturbator.a
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.nex3mx/prefix/include/nesturbator.h
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.nex3mx/prefix/lib/cmake/nesturbator/nesturbatorTargets.cmake
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.nex3mx/prefix/lib/cmake/nesturbator/nesturbatorTargets-debug.cmake
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.nex3mx/prefix/lib/cmake/nesturbator/nesturbatorConfig.cmake
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.nex3mx/prefix/lib/cmake/nesturbator/nesturbatorConfigVersion.cmake
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.nex3mx/prefix/lib/pkgconfig/nesturbator.pc
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.nex3mx/prefix/LICENSE
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.nex3mx/prefix/lib/liblibfuturo.a
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.nex3mx/prefix/include/libfuturo/libfuturo.h
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.nex3mx/prefix/lib/cmake/libfuturo/libfuturoTargets.cmake
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.nex3mx/prefix/lib/cmake/libfuturo/libfuturoTargets-debug.cmake
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.nex3mx/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.nex3mx/prefix/lib/cmake/libfuturo/libfuturoConfigVersion.cmake
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.nex3mx/prefix/share/licenses/libfuturo/LICENSE
+relocation consumer: save/restart passed; evidence=build/check/relocation-reports/relocate-libfuturo-relocate.nex3mx.txt
+-- required_result_validation: required=15 passed=15 advisory_and_unsupported=separate result=pass
+Verification identity: build/check/verification-identity.txt

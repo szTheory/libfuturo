@@ -1,18 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 02
-current_phase_name: Real-Core Session and Defined Failures
-status: verifying
-stopped_at: Phase 02 context updated after gap-plan execution; refresh verification before any new plan
-last_updated: "2026-11-01T22:51:44.860Z"
-last_activity: 2026-11-01
-state_head: fced6867067ae36b1f31f8ed2650ec6a10afc6f4
+milestone: v1.0
+status: Awaiting next milestone
+stopped_at: OpenGSD v1.0 milestone archived — next milestone not selected
+last_updated: "2026-11-02T03:20:21.276Z"
+last_activity: 2026-11-02
+last_activity_desc: Milestone v1.0 completed and archived
+state_head: c4d908401ba4b89471812c8edb9e80dff44fd3ff
 progress:
   total_phases: 4
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 20
   completed_plans: 20
-  percent: 75
+milestone_name: Initial experimental native headless integration
+current_phase: 04
 ---
 
 # Project State
@@ -22,37 +23,33 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-01)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 02 — Real-Core Session and Defined Failures
+**Current focus:** OpenGSD v1.0 is archived; plan the next milestone when authorized. Software release target 0.1.0 remains unpublished.
 
 ## Current Position
 
-Phase: 02 (Real-Core Session and Defined Failures) — EXECUTING
-Plan: 8 of 8
-Status: Phase complete — ready for verification
-Acceptance: CORE-03 and Phase 02 runtime verification remain pending
-Last activity: 2026-11-01
-
-Progress: [████████░░] 75%
+Phase: Milestone v1.0 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-01 — Milestone v1.0 completed and archived
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 15
-- Average duration: 12.5 minutes
-- Total execution time: 188 minutes
+- Total plans completed: 20
+- Average duration: 15.1 minutes
+- Total execution time: 302 minutes
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 1. Executable Synthetic Session | 5 | 63 min | 12.6 min |
-| 2. Real-Core Session and Defined Failures | 3 | 43 min | 14.3 min |
+| 2. Real-Core Session and Defined Failures | 8 | 157 min | 19.6 min |
 | 3. Game Progress Across Process Restart | 3 | 35 min | 11.7 min |
 | 4. Reproducible Installed Consumer | 4 | 47 min | 11.8 min |
-| 01 | 5 | - | - |
 
 **Recent Trend:**
-- Last 5 plans: 03-03 (18 min), 04-01 (12 min), 04-02 (8 min), 04-03 (10 min), 04-04 (17 min)
+- Last 5 plans: 02-04 (20 min), 02-05 (23 min), 02-06 (22 min), 02-07 (11 min), 02-08 (38 min)
 - Trend: Five observations; too little data for a reliable trend
 
 **Per-Plan Metrics:**
@@ -86,8 +83,8 @@ Progress: [████████░░] 75%
 
 Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); working defaults are in [WORKFLOW.md](WORKFLOW.md).
 
-- The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap; 24 requirements are verified and CORE-03's broad parser-input space remains pending.
-- The initial outcome is a native headless public consumer with a real nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. The original 15 plans are complete; Phase 02 gap plans 02-04 through 02-07 are implemented and 02-08 remains; the [milestone audit](v1-MILESTONE-AUDIT.md) found CORE-03 partial and stale verifier reports; Phase 02 has since been refreshed with a CORE-03 gap; Phase 01 was refreshed but is stale again after the current shared-doc fixes. The milestone remains open.
+- The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap. Phase 01–04 verifiers pass for the accepted local profile. CORE-03 covers the finite exact-pin parser partition and load-preservation evidence, not exhaustive parser safety.
+- The initial outcome is a native headless public consumer with a real Nesturbulator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. All four phases and 20 unique plans are complete. The [archived OpenGSD v1.0 milestone audit](milestones/v1.0-MILESTONE-AUDIT.md) passes 25/25 requirements, 22/22 integration seams, and 7/7 end-to-end flows; the original v1 requirement-set audit and prior 24/25 snapshot are retained.
 - Trusted in-process source/static cores are accepted; plugins, isolation, browser/player GUI work and muhtari comparison are deferred. Snapshot restore remains unsupported unless rejection safety is established.
 - Specification and automated checks co-evolve from Phase 1. Phase 4 completed installed-consumer/conformance/automation acceptance; this did not defer early testing.
 - [Phase 01]: Keep the C API experimental, opaque-owned, synchronous, and serialized per instance.
@@ -103,10 +100,10 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 01]: Publish only the approved 20-file source-only tree under Apache-2.0 without importing the planning/history-bearing repository; the initial public commit is `c11145bb5b4197c5a65ef8cc570f1eededdd7ea4`.
 - [Phase 01]: Do not configure cache or artifact upload without measured timing value or an identified retention need.
 - [Phase 02]: Keep the pinned Nesturbator adapter thin and report frame progress, source-reported ticks, and software A/V as separate measured values.
-- [Phase 02]: Named refused-load and frame/JAM cases preserve the prior usable session; broader CORE-03 parser-input coverage remains pending.
+- [Phase 02]: The exact-pin session, public load-failure cases, 307 parser cases, 21 allocation layouts, and current source-map reconciliation verify CORE-03 for the accepted finite profile; exhaustive parser safety is not claimed.
 - [Phase 02]: Classify missing or malformed synthetic load spans as invalid arguments; a well-formed request can still be unsupported.
-- [Phase 02]: `./scripts/check.sh` is the canonical local/CI command and requires the nine scoped checks, including calibrated negative controls.
-- [Phase 02]: Evidence is limited to the selected local macOS arm64 profile; no hosted, hardware, installed-consumer, or other-target claim is made. Phase 3 separately established local save/restart behavior.
+- [Phase 02]: `./scripts/check.sh` is the canonical local/CI command; the current run passed 20 CTests and 22 required result rows, including calibrated negative controls and installed consumers.
+- [Phase 02]: Evidence is limited to the selected local macOS arm64 profile; installed load/refusal proof is included. Hosted, hardware, and other-target qualification remain unclaimed; Phase 3 separately established local save/restart behavior.
 - [Phase 03]: Media copy and import are serialized per instance; no cross-thread coherence is claimed.
 - [Phase 03]: Save content identity uses the generated cartridge SHA-256; configuration and media identity remain distinct.
 - [Phase 03]: Imports are accepted only after content load and before the first positive guest advancement.
@@ -120,14 +117,14 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 04]: Keep generated fixture construction and literal save expectations in separate consumer-owned headers. — This keeps the expected save bytes independent from the code that generates the MMC1 test image.
 - [Phase 04]: Use stable IDs for shared contract obligations and keep profile-specific values in profile documentation. — This ties public declarations, examples, profiles, and conformance assertions to one shared normative baseline while preserving each selected core profile as the authority for its own concrete limits and behavior.
 - [Phase 04]: Classify CTest cancellation from a recorded process signal and exit status alongside the fresh JSON inventory and JUnit report. — The local CTest interruption probe showed SIGTERM exits 143 and leaves JUnit absent, while ordinary failure, timeout, and missing registration have other report/log evidence. JUnit alone cannot identify cancellation, so the route retains parent-process facts and fails closed when they are absent.
-- [Phase 02]: The full load corpus is a fixed 307-ID inventory in canonical A/H/S/B/R/I/E/X order; accepted classifications never advance guest state, and CORE-03 stays pending for the remaining gap plans.
+- [Phase 02]: The full load corpus is a fixed 307-ID inventory in canonical A/H/S/B/R/I/E/X order; accepted classifications never advance guest state. Source-map reconciliation and current execution close CORE-03 for the accepted finite exact-pin scope, not exhaustive parser safety.
 - [Phase 02]: Normalize selected-core save generation to the public loaded-session generation
 - [Phase 02]: Measure each candidate allocation baseline before injecting every observed ordinal in both session histories
 - [Phase 02]: Calibrate wrong-status and real state divergence through shared public-consumer comparators
 - [Phase 02]: Compile the exact pinned core and CPU with ASan/UBSan only in noninstalled test targets; keep normal installed targets on the ordinary archive.
 - [Phase 02]: Use actual compiler records, target object ownership, link command, archive symbols, and the retained installed-consumer route as separate instrumentation evidence.
 - [Phase 02]: Keep installed load/refusal and save/restart as distinct required results; neither proof substitutes for the other.
-- [Phase 02]: Treat the 307 cases and 21 allocation layouts as finite selected-pin evidence; CORE-03 remains pending for verifier reconciliation.
+- [Phase 02]: Treat the 307 cases and 21 allocation layouts as finite selected-pin evidence; the verifier closed CORE-03 only for the accepted source-mapped profile scope.
 - [Phase 02]: Keep ASan/UBSan parser instrumentation in private test targets and keep ordinary installed artifacts sanitizer-runtime-free.
 - [Phase 02]: Preserve serialized synchronous operation limits and the separate unsupported concurrent/cancellation domains.
 
@@ -136,25 +133,22 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 None yet.
 
 ### Blockers/Concerns
-
-- **Phase 2 — CORE-03 parser coverage:** The refreshed verifier reports gaps_found. The named malformed/truncated/unsupported, size, and allocator cases pass with same-history checks. The broader unclassified parser-input space remains unverified, so CORE-03 stays pending. Plans 02-04–02-07 are implemented; Plan 02-08 remains for focused installed proof and final reconciliation before milestone close. See [verification](phases/02-real-core-session-and-defined-failures/02-VERIFICATION.md).
-- **Remaining phase verification snapshots:** Phase 01 now passes with a current fingerprint, preserved local evidence, resolved code-review findings, and validated metadata. Phase 02 now has a current `gaps_found` report for CORE-03. Phases 03–04 remain stale, and the two shared documentation fixes made Phase 01 stale again (README.md and docs/nesturbator-seams.md only). Execute the checked Phase 02 gap plans, finish source/docs changes, then separately refresh the affected snapshots; `verify-work` alone cannot refresh fingerprints. The historical [audit](v1-MILESTONE-AUDIT.md) remains unchanged.
-- **Milestone version metadata:** The initial milestone is named but has no release version in ROADMAP/state. The audit uses v1 only for the accepted requirement set; choose/reconcile a release version before a later archive/tag action.
-- **Profile limits:** Phases 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
+- **Release boundary:** OpenGSD milestone `v1.0` and first software release target `0.1.0` are separate. The product has not been released; GSD auto-tagging is disabled so milestone completion cannot create a product-looking `v1.0` tag. Product tag `v0.1.0` is reserved for the actual release.
+- **Profile limits:** Phase 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing nesturbator/muhtari stops remain intact; public consumer builds must not invoke them indirectly.
 - **One-time publication/CI authority:** `szTheory/libfuturo` is public from the approved 20-file source-only tree under Apache-2.0. Run 41255584562 was the single approved hosted dispatch and succeeded. Its allowance is spent; no further hosted dispatch or retry is authorized by that approval.
 
 ## Deferred Items
 
-Initial product deferrals live in [REQUIREMENTS.md](REQUIREMENTS.md#v2-requirements) and [PRODUCT-ROADMAP.md](PRODUCT-ROADMAP.md); none is silently promoted here.
-
-| Category | Item | Status | Deferred At | Milestone |
-|----------|------|--------|-------------|-----------|
-| Milestone close | No milestone has closed | Not applicable | - | - |
+No open artifact items were acknowledged at v1.0 close. Initial product deferrals remain in the [v1.0 requirements archive](milestones/v1.0-REQUIREMENTS.md#v2-requirements) and [PRODUCT-ROADMAP.md](PRODUCT-ROADMAP.md); none is silently promoted here.
 
 ## Session Continuity
 
-Last session: 2026-11-01T22:51:44.368Z
-Stopped at: Phase 02 context updated after gap-plan execution; refresh verification before any new plan
-Resume file: .planning/phases/02-real-core-session-and-defined-failures/02-CONTEXT.md
-Next useful action: Run $gsd-verify-work 02 to classify completed automated evidence and refresh the goal verifier before planning more.
+Last session: 2026-11-02T02:54:24Z
+Stopped at: OpenGSD v1.0 milestone archived; next milestone scope remains unselected
+Resume file: None
+Next useful action: Run $gsd-new-milestone to choose the next outcome and define fresh requirements; do not infer a software release from the planning milestone.
+
+## Operator Next Steps
+
+- Start the next milestone with $gsd-new-milestone

@@ -1,0 +1,121 @@
+format=libfuturo-verification-identity-v1
+run_id=libfuturo-relocate.khjpTT
+isolation=candidate-directory-permissions
+source_commit=c4d908401ba4b89471812c8edb9e80dff44fd3ff
+source_worktree=dirty
+dependency_origin=https://github.com/szTheory/nesturbator.git
+dependency_commit=2338608ab184f040620a30d17756f5e06a42d4e3
+normal-control=blocked-and-restored
+interruption-control=blocked-and-restored
+isolation_stage=configure checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+isolation_stage=build checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+plain_consumer_link=no-sanitizer-runtime-required:pass
+plain_consumer_executable_sha256=sha256:f9384a73e5fe95590b4c46db197ca0f408fb1797530109939b524ed82c6ce86b
+isolation_stage=load-refusal checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+load-refusal=passed
+load-refusal-exit=0
+load-refusal-executable-sha256=sha256:e18092cbeef961891a266cf639d48d14f3ea5d76fdf73f6fbf7237428570d01c
+load-refusal-elapsed-seconds=7
+isolation_stage=run checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+success-marker=nesturbator_installed_consumer
+consumer-av-marker=source:2338608ab184f040620a30d17756f5e06a42d4e3 profile:nesturbator-ntsc-v1 input,frame,av:pass
+libfuturo-archive=lib/liblibfuturo.a
+nesturbator-archive=lib/libnesturbator.a
+libfuturo-config=lib/cmake/libfuturo/libfuturoConfig.cmake
+nesturbator-config=lib/cmake/nesturbator/nesturbatorConfig.cmake
+public-include=include
+c_standard=C17
+c_standard_required=ON
+c_extensions=OFF
+ambient_nesturbator_override=ignored
+ambient_nesturbator_redirect=ignored
+isolation_stage=fixture-generation checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+fixture-marker=generated-mmc1-battery,digest,provenance,notice:pass
+fixture-digest=sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9
+fixture-source=project-authored-generated-test-data
+fixture-notice=Apache-2.0
+save-oracle=separate-literal-byte-and-continuation-expectations
+isolation_stage=writer checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+writer-marker=guest-byte:3,commit:exact,idempotent:byte-identical:pass
+isolation_stage=committed-restorer checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+committed-restorer-marker=imported-byte:3,continuation:4:pass
+isolation_stage=failed-update checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+failed-update-marker=prior-save,prior-ack,stage-cleanup:pass
+isolation_stage=fresh-restorer checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+fresh-restorer-marker=imported-byte:3,continuation:4:pass
+save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass
+prior-save-recovery=old-commit-old-ack-fresh-restorer result=pass
+save-scratch-cleanup=passed
+target_profile=Darwin/arm64
+os_version=macOS-26.6.2
+compiler=Apple clang version 21.0.0 (clang-2100.1.1.101)
+cmake=cmake version 4.4.3
+ctest=ctest version 4.4.3
+sdk=macOS-26.5
+build_type=Debug
+consumer_sanitizers=address,undefined
+identity_digest_claim=exact-byte-identifiers-only; authenticity=no; reproducibility=no
+consumer_executable_sha256=sha256:cdbf4c04ad4bc06f69d32b1921eef682c82b0e7e0e2a1c431a9dce4804e33148
+installed_file_sha256=LICENSE sha256:4cb11312555fd29cd753da2c92771282efbba5287d9b7167038146f57e869ca6
+installed_file_sha256=include/libfuturo/libfuturo.h sha256:9213b06c9cabe5df8b783849e52a288b6697844b5c038eb129a913580af18018
+installed_file_sha256=include/nesturbator.h sha256:724814cf9389e7254564a8a626a869a77acfa4b25feb869f78244c8f9ab59d00
+installed_file_sha256=lib/cmake/libfuturo/libfuturoConfig.cmake sha256:71fe2bcd9f5ae500c6e2520c67d888469a2e2acf2aa4ec10c027342648389548
+installed_file_sha256=lib/cmake/libfuturo/libfuturoConfigVersion.cmake sha256:bcfadc3a489a3340bf62e83ccd41b9b9de34c51e5bc281539cad9e5a7bd947f6
+installed_file_sha256=lib/cmake/libfuturo/libfuturoTargets-debug.cmake sha256:022679d90a32c017370c3831105c959a806f8a0e12e0209159c365157d88dd40
+installed_file_sha256=lib/cmake/libfuturo/libfuturoTargets.cmake sha256:2e54be9c90d184af742c9d3ad133fcf0d9cce94d89826fc76c5722baceb7d6c9
+installed_file_sha256=lib/cmake/nesturbator/nesturbatorConfig.cmake sha256:dd79da551aa2b0df7ad37913a978f2e8cfdbe0fe8dc892df4fbf1eac3fed25ed
+installed_file_sha256=lib/cmake/nesturbator/nesturbatorConfigVersion.cmake sha256:3b7fc827545a7678f6a4c59bb97cc4c50abd52e8a1fc5743f8190588c3f1fcd4
+installed_file_sha256=lib/cmake/nesturbator/nesturbatorTargets-debug.cmake sha256:3fc69300f783f4b1a2f52d7694a490a1b872108c6fc978b8d3f32e12027a2b00
+installed_file_sha256=lib/cmake/nesturbator/nesturbatorTargets.cmake sha256:3278b0ef96a986debe83a0b5aa93eceedc9c229a36a7ece7bed8ce039e6fb7cb
+installed_file_sha256=lib/liblibfuturo.a sha256:866894454d5bfbd3751ac5f6d949fa84f1b0749eecca08d1559cefb0a449371a
+installed_file_sha256=lib/libnesturbator.a sha256:e1a6aeaebe02e10ac0f11f9d7d8e1b7522b926cbda39b94bbfab81f7788494d0
+installed_file_sha256=lib/pkgconfig/nesturbator.pc sha256:de37ab6cf74323ccee16ed8f13fb40609a843b5f670f0fbe49d10950499a9fa9
+installed_file_sha256=share/licenses/libfuturo/LICENSE sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+installed_file_sha256=share/licenses/nesturbator/LICENSE sha256:4cb11312555fd29cd753da2c92771282efbba5287d9b7167038146f57e869ca6
+installed_file_count=16
+ctest_inventory_ref=ctest-inventory.json
+ctest_junit_ref=ctest-results.junit.xml
+ctest_log_ref=ctest-output.log
+ctest_process_facts_ref=ctest-process-facts.txt
+required_result_rows_ref=required-results.tsv
+load_corpus_evidence_ref=ctest-output.log#nesturbator_load_corpus
+load_corpus_evidence_sha256=4a64a7aa033adf074f2e7b1d3a6bf339a46ed010d9812a634bea0452b68a0359
+instrumentation_scope_ref=instrumentation-scope.txt
+instrumentation_scope_sha256=fc50e12cb90bfa9da5c5a49daf83db62e0cbd837d8c77d95afd58a805bde6b7a
+ctest_log_sha256=4a64a7aa033adf074f2e7b1d3a6bf339a46ed010d9812a634bea0452b68a0359
+ctest_junit_sha256=5e53bfebd01f2ef1cc2f104b223033c833c192d1e3b19fbc0c8edf7db06bb2f5
+ctest_inventory_sha256=7bce50d8a2cada06873bc614b39d205eba05f01b0b6a0ba1e2b91c646be460c9
+configure_elapsed_seconds=1
+required_build_elapsed_seconds=2
+ctest_elapsed_seconds=54
+corpus_ctest_elapsed_seconds=39.3935
+allocation_ctest_elapsed_seconds=3.35209
+control_ctest_elapsed_seconds=0.010123
+instrumentation_ctest_elapsed_seconds=1.74857
+relocation_elapsed_seconds=17
+load_refusal_child_elapsed_seconds=7
+relocation_report_ref=relocation-reports/relocate-libfuturo-relocate.khjpTT.txt
+kind|name|applicability|outcome|detail|registered|enabled|executed|proof|result_ref
+ctest|synthetic_tracer|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#synthetic_tracer
+ctest|synthetic_session|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#synthetic_session
+ctest|oracle_negative_control|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#oracle_negative_control
+ctest|synthetic_boundaries|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#synthetic_boundaries
+ctest|nesturbator_probe|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#nesturbator_probe
+ctest|nesturbator_session|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#nesturbator_session
+ctest|nesturbator_load_corpus|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#nesturbator_load_corpus
+ctest|nesturbator_load_allocations|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#nesturbator_load_allocations
+ctest|nesturbator_load_positives|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#nesturbator_load_positives
+ctest|nesturbator_ines_legacy_chr_ram|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#nesturbator_ines_legacy_chr_ram
+ctest|nesturbator_load_oracle_controls|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#nesturbator_load_oracle_controls
+ctest|instrumentation_scope|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#instrumentation_scope
+ctest|nesturbator_save_restart|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#nesturbator_save_restart
+ctest|nesturbator_load_failures|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#nesturbator_load_failures
+ctest|nesturbator_frame_failures|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#nesturbator_frame_failures
+ctest|nesturbator_oracle_negative_control|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#nesturbator_oracle_negative_control
+ctest|conformance|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#conformance
+ctest|required_result_controls|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#required_result_controls
+ctest|process_tree_cleanup|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#process_tree_cleanup
+ctest|contract_traceability|required|passed||TRUE|TRUE|TRUE|TRUE|ctest-results.junit.xml#contract_traceability
+consumer|installed_consumer_save_restart|required|passed|save-restart-proof-complete|TRUE|TRUE|TRUE|TRUE|relocation-reports/relocate-libfuturo-relocate.khjpTT.txt
+consumer|installed_consumer_load_refusal|required|passed|load-refusal-marker-child-isolation-identities-complete|TRUE|TRUE|TRUE|TRUE|relocation-reports/relocate-libfuturo-relocate.khjpTT.txt
+unsupported|hosted_current_profile|unsupported|missing|not-qualified-for-selected-profile|FALSE|FALSE|FALSE|FALSE|selected-profile=Darwin-arm64

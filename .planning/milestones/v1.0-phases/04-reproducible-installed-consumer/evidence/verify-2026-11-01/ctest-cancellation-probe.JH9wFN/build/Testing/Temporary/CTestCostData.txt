@@ -1,0 +1,6 @@
+ordinary_failure 0 0
+ordinary_skip 0 0
+timeout_case 0 0
+disabled_case 0 0
+proofless_success 1 0.0080575
+---

@@ -1,0 +1,201 @@
+{
+  "backtraceGraph" : 
+  {
+    "commands" : 
+    [
+      "add_test"
+    ],
+    "files" : 
+    [
+      "$HOME/projects/libfuturo/build/check/ctest-cancellation-probe.JH9wFN/source/CMakeLists.txt"
+    ],
+    "nodes" : 
+    [
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 5,
+        "parent" : 0
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 6,
+        "parent" : 2
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 8,
+        "parent" : 4
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 10,
+        "parent" : 6
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 12,
+        "parent" : 8
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 17,
+        "parent" : 10
+      }
+    ]
+  },
+  "kind" : "ctestInfo",
+  "tests" : 
+  [
+    {
+      "backtrace" : 1,
+      "command" : 
+      [
+        "/bin/sh",
+        "-c",
+        "exit 1"
+      ],
+      "name" : "ordinary_failure",
+      "properties" : 
+      [
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check/ctest-cancellation-probe.JH9wFN/build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 3,
+      "command" : 
+      [
+        "/bin/sh",
+        "-c",
+        "exit 77"
+      ],
+      "name" : "ordinary_skip",
+      "properties" : 
+      [
+        {
+          "name" : "SKIP_RETURN_CODE",
+          "value" : 77
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check/ctest-cancellation-probe.JH9wFN/build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 5,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-E",
+        "sleep",
+        "5"
+      ],
+      "name" : "timeout_case",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 1.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check/ctest-cancellation-probe.JH9wFN/build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 7,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-E",
+        "echo",
+        "disabled"
+      ],
+      "name" : "disabled_case",
+      "properties" : 
+      [
+        {
+          "name" : "DISABLED",
+          "value" : true
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check/ctest-cancellation-probe.JH9wFN/build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 9,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DSTART_MARKER=$HOME/projects/libfuturo/build/check/ctest-cancellation-probe.JH9wFN/build/interrupted.started",
+        "-P",
+        "$HOME/projects/libfuturo/build/check/ctest-cancellation-probe.JH9wFN/source/interrupt.cmake"
+      ],
+      "name" : "interrupted_case",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 15.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check/ctest-cancellation-probe.JH9wFN/build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 11,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-E",
+        "echo",
+        "ordinary-pass"
+      ],
+      "name" : "proofless_success",
+      "properties" : 
+      [
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check/ctest-cancellation-probe.JH9wFN/build"
+        }
+      ]
+    }
+  ],
+  "version" : 
+  {
+    "major" : 1,
+    "minor" : 0
+  }
+}

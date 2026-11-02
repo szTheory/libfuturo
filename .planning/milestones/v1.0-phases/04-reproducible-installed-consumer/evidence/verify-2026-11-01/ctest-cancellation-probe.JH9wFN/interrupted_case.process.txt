@@ -1,0 +1,10 @@
+format=libfuturo-ctest-interruption-v1
+inventory=ctest-cancellation-probe.JH9wFN/inventory.json
+junit=interrupted_case.junit.xml
+log=interrupted_case.log
+ctest_pid=11503
+signal_requested=TERM
+pid_alive_before_signal=yes
+wait_exit_status=143
+wait_status_matches_SIGTERM=yes
+junit_present=no

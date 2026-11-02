@@ -1,0 +1,13 @@
+Test project $HOME/projects/libfuturo/build/check/ctest-cancellation-probe.JH9wFN/build
+    Start 3: timeout_case
+sh: /bin/ps: Operation not permitted
+1/1 Test #3: timeout_case .....................***Timeout   1.01 sec
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   1.01 sec
+
+The following tests FAILED:
+	  3 - timeout_case (Timeout)
+Errors while running CTest

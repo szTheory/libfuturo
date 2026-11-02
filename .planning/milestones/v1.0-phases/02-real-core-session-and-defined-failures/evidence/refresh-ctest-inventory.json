@@ -1,0 +1,496 @@
+{
+  "backtraceGraph" : 
+  {
+    "commands" : 
+    [
+      "add_test",
+      "add_required_consumer_test"
+    ],
+    "files" : 
+    [
+      "$HOME/projects/libfuturo/CMakeLists.txt"
+    ],
+    "nodes" : 
+    [
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 108,
+        "parent" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 20,
+        "parent" : 1
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 112,
+        "parent" : 3
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 20,
+        "parent" : 4
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 113,
+        "parent" : 6
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 124,
+        "parent" : 8
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 20,
+        "parent" : 9
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 130,
+        "parent" : 11
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 20,
+        "parent" : 12
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 141,
+        "parent" : 14
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 20,
+        "parent" : 15
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 147,
+        "parent" : 17
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 158,
+        "parent" : 19
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 20,
+        "parent" : 20
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 160,
+        "parent" : 22
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 20,
+        "parent" : 23
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 164,
+        "parent" : 25
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 209,
+        "parent" : 27
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 221,
+        "parent" : 29
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 230,
+        "parent" : 31
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 237,
+        "parent" : 33
+      }
+    ]
+  },
+  "kind" : "ctestInfo",
+  "tests" : 
+  [
+    {
+      "backtrace" : 2,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/synthetic_host"
+      ],
+      "name" : "synthetic_tracer",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 5,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/synthetic_session"
+      ],
+      "name" : "synthetic_session",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 7,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DSYNTHETIC_SESSION_EXE=$HOME/projects/libfuturo/build/check/synthetic_session",
+        "-P",
+        "$HOME/projects/libfuturo/cmake/ExpectOracleFailure.cmake"
+      ],
+      "name" : "oracle_negative_control",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 15.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 10,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/synthetic_boundaries"
+      ],
+      "name" : "synthetic_boundaries",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 13,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/nesturbator_probe"
+      ],
+      "name" : "nesturbator_probe",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 15.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 16,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/nesturbator_session"
+      ],
+      "name" : "nesturbator_session",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 18,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DNESTURBATOR_SESSION_EXE=$HOME/projects/libfuturo/build/check/nesturbator_session",
+        "-P",
+        "$HOME/projects/libfuturo/cmake/ExpectNesturbatorSaveRestart.cmake"
+      ],
+      "name" : "nesturbator_save_restart",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 150.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 21,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/nesturbator_session",
+        "--load-failures"
+      ],
+      "name" : "nesturbator_load_failures",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 60.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 24,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/nesturbator_session",
+        "--frame-failures"
+      ],
+      "name" : "nesturbator_frame_failures",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 26,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DNESTURBATOR_SESSION_EXE=$HOME/projects/libfuturo/build/check/nesturbator_session",
+        "-P",
+        "$HOME/projects/libfuturo/cmake/ExpectNesturbatorOracleFailure.cmake"
+      ],
+      "name" : "nesturbator_oracle_negative_control",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 28,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DCONFORMANCE_EXE=$HOME/projects/libfuturo/build/check/conformance_positive",
+        "-DCONFORMANCE_LOAD_VARIANT_EXE=$HOME/projects/libfuturo/build/check/conformance_clear_on_unsupported_load",
+        "-DCONFORMANCE_TIME_VARIANT_EXE=$HOME/projects/libfuturo/build/check/conformance_double_guest_units",
+        "-P",
+        "$HOME/projects/libfuturo/cmake/ExpectConformanceFailure.cmake"
+      ],
+      "name" : "conformance",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 45.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 30,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DRESULT_CASES=all",
+        "-P",
+        "$HOME/projects/libfuturo/cmake/ValidateRequiredResults.cmake"
+      ],
+      "name" : "required_result_controls",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 15.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 32,
+      "command" : 
+      [
+        "/bin/sh",
+        "$HOME/projects/libfuturo/scripts/probe-process-tree-cleanup.sh"
+      ],
+      "name" : "process_tree_cleanup",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 15.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 34,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-P",
+        "$HOME/projects/libfuturo/cmake/CheckContract.cmake"
+      ],
+      "name" : "contract_traceability",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 15.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    }
+  ],
+  "version" : 
+  {
+    "major" : 1,
+    "minor" : 0
+  }
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="(empty)"
+	tests="1"
+	failures="0"
+	disabled="1"
+	skipped="0"
+	hostname=""
+	time="0"
+	timestamp="2026-11-01T20:01:32"
+	>
+	<testcase name="disabled_case" classname="disabled_case" time="0" status="disabled">
+		<properties/>
+		<system-out>Disabled</system-out>
+	</testcase>
+</testsuite>

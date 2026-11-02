@@ -1,0 +1,756 @@
+{
+  "backtraceGraph" : 
+  {
+    "commands" : 
+    [
+      "add_test",
+      "add_required_consumer_test"
+    ],
+    "files" : 
+    [
+      "$HOME/projects/libfuturo/CMakeLists.txt"
+    ],
+    "nodes" : 
+    [
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 111,
+        "parent" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 23,
+        "parent" : 1
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 115,
+        "parent" : 3
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 23,
+        "parent" : 4
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 116,
+        "parent" : 6
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 127,
+        "parent" : 8
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 23,
+        "parent" : 9
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 133,
+        "parent" : 11
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 23,
+        "parent" : 12
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 144,
+        "parent" : 14
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 23,
+        "parent" : 15
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 154,
+        "parent" : 17
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 23,
+        "parent" : 18
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 162,
+        "parent" : 20
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 23,
+        "parent" : 21
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 170,
+        "parent" : 23
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 23,
+        "parent" : 24
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 178,
+        "parent" : 26
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 23,
+        "parent" : 27
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 186,
+        "parent" : 29
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 199,
+        "parent" : 31
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 227,
+        "parent" : 33
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 238,
+        "parent" : 35
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 23,
+        "parent" : 36
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 240,
+        "parent" : 38
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 23,
+        "parent" : 39
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 244,
+        "parent" : 41
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 289,
+        "parent" : 43
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 301,
+        "parent" : 45
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 310,
+        "parent" : 47
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 317,
+        "parent" : 49
+      }
+    ]
+  },
+  "kind" : "ctestInfo",
+  "tests" : 
+  [
+    {
+      "backtrace" : 2,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/synthetic_host"
+      ],
+      "name" : "synthetic_tracer",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 5,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/synthetic_session"
+      ],
+      "name" : "synthetic_session",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 7,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DSYNTHETIC_SESSION_EXE=$HOME/projects/libfuturo/build/check/synthetic_session",
+        "-P",
+        "$HOME/projects/libfuturo/cmake/ExpectOracleFailure.cmake"
+      ],
+      "name" : "oracle_negative_control",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 15.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 10,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/synthetic_boundaries"
+      ],
+      "name" : "synthetic_boundaries",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 13,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/nesturbator_probe"
+      ],
+      "name" : "nesturbator_probe",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 15.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 16,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/nesturbator_session"
+      ],
+      "name" : "nesturbator_session",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 19,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/nesturbator_load_corpus",
+        "--all"
+      ],
+      "name" : "nesturbator_load_corpus",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 180.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 22,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/nesturbator_load_corpus",
+        "--allocations"
+      ],
+      "name" : "nesturbator_load_allocations",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=allocations layout_count=21 observed_ordinals=complete histories=unloaded,loaded ownership-balanced=true assertion-complete=true result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 180.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 25,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/nesturbator_load_corpus",
+        "--positives"
+      ],
+      "name" : "nesturbator_load_positives",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=positives cases=default-explicit,replacement-reset,trainer-p05 assertion-complete=true result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 28,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/nesturbator_load_corpus",
+        "--ines-legacy-chr-ram"
+      ],
+      "name" : "nesturbator_ines_legacy_chr_ram",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 mode=ines-v1-implicit-chr-ram case=I04-01 status=LF_OK continuation-frames=3 result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 30,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DNESTURBATOR_LOAD_CORPUS_EXE=$HOME/projects/libfuturo/build/check/nesturbator_load_corpus",
+        "-P",
+        "$HOME/projects/libfuturo/cmake/ExpectNesturbatorLoadFailure.cmake"
+      ],
+      "name" : "nesturbator_load_oracle_controls",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "nesturbator_load_oracle_controls: normal=pass wrong-status=ordinary-mismatch divergence=media-bytes offset=0 result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 50.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 32,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DMODE=all",
+        "-DCOMPILE_COMMANDS=$HOME/projects/libfuturo/build/check/compile_commands.json",
+        "-DUNIT_LIST=$HOME/projects/libfuturo/build/check/instrumented-core-units.txt",
+        "-DPROJECT_SOURCE_DIR=$HOME/projects/libfuturo",
+        "-DNESTURBATOR_SOURCE_DIR=$HOME/projects/libfuturo/build/check/_deps/nesturbator-src",
+        "-DBUILD_DIR=$HOME/projects/libfuturo/build/check",
+        "-DSCOPE_OUTPUT=$HOME/projects/libfuturo/build/check/instrumentation-scope.txt",
+        "-DLIBFUTURO_ARCHIVE=$HOME/projects/libfuturo/build/check/liblibfuturo.a",
+        "-DNESTURBATOR_ARCHIVE=$HOME/projects/libfuturo/build/check/_deps/nesturbator-build/libnesturbator.a",
+        "-DINSTRUMENTED_ARCHIVE=$HOME/projects/libfuturo/build/check/libnesturbator_instrumented.a",
+        "-DNM_TOOL=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/nm",
+        "-DCORPUS_LINK_COMMAND=$HOME/projects/libfuturo/build/check/CMakeFiles/nesturbator_load_corpus.dir/link.txt",
+        "-DCORPUS_EXECUTABLE=$HOME/projects/libfuturo/build/check/nesturbator_load_corpus",
+        "-DNESTURBATOR_REVISION=2338608ab184f040620a30d17756f5e06a42d4e3",
+        "-DCOMPILER_ID=AppleClang",
+        "-DCOMPILER_VERSION=21.0.0.21000101",
+        "-DTARGET_PROFILE=Darwin-arm64-arm64",
+        "-P",
+        "$HOME/projects/libfuturo/cmake/CheckInstrumentationScope.cmake"
+      ],
+      "name" : "instrumentation_scope",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "instrumentation_scope: controls=6 actual_units=22 normal_archives=clean assertion-complete=true result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 15.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 34,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DNESTURBATOR_SESSION_EXE=$HOME/projects/libfuturo/build/check/nesturbator_session",
+        "-P",
+        "$HOME/projects/libfuturo/cmake/ExpectNesturbatorSaveRestart.cmake"
+      ],
+      "name" : "nesturbator_save_restart",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 150.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 37,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/nesturbator_session",
+        "--load-failures"
+      ],
+      "name" : "nesturbator_load_failures",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 60.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 40,
+      "command" : 
+      [
+        "$HOME/projects/libfuturo/build/check/nesturbator_session",
+        "--frame-failures"
+      ],
+      "name" : "nesturbator_frame_failures",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 42,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DNESTURBATOR_SESSION_EXE=$HOME/projects/libfuturo/build/check/nesturbator_session",
+        "-P",
+        "$HOME/projects/libfuturo/cmake/ExpectNesturbatorOracleFailure.cmake"
+      ],
+      "name" : "nesturbator_oracle_negative_control",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 44,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DCONFORMANCE_EXE=$HOME/projects/libfuturo/build/check/conformance_positive",
+        "-DCONFORMANCE_LOAD_VARIANT_EXE=$HOME/projects/libfuturo/build/check/conformance_clear_on_unsupported_load",
+        "-DCONFORMANCE_TIME_VARIANT_EXE=$HOME/projects/libfuturo/build/check/conformance_double_guest_units",
+        "-P",
+        "$HOME/projects/libfuturo/cmake/ExpectConformanceFailure.cmake"
+      ],
+      "name" : "conformance",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 45.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 46,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DRESULT_CASES=all",
+        "-P",
+        "$HOME/projects/libfuturo/cmake/ValidateRequiredResults.cmake"
+      ],
+      "name" : "required_result_controls",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 15.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 48,
+      "command" : 
+      [
+        "/bin/sh",
+        "$HOME/projects/libfuturo/scripts/probe-process-tree-cleanup.sh"
+      ],
+      "name" : "process_tree_cleanup",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 15.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    },
+    {
+      "backtrace" : 50,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-P",
+        "$HOME/projects/libfuturo/cmake/CheckContract.cmake"
+      ],
+      "name" : "contract_traceability",
+      "properties" : 
+      [
+        {
+          "name" : "TIMEOUT",
+          "value" : 15.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "$HOME/projects/libfuturo/build/check"
+        }
+      ]
+    }
+  ],
+  "version" : 
+  {
+    "major" : 1,
+    "minor" : 0
+  }
+}

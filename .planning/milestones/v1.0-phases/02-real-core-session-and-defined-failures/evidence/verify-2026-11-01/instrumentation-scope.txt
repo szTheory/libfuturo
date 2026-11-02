@@ -1,0 +1,43 @@
+format=libfuturo-instrumentation-scope-v1
+source_origin=https://github.com/szTheory/nesturbator.git
+source_revision=2338608ab184f040620a30d17756f5e06a42d4e3
+source_gate=origin,full_revision,clean_source_passed
+compiler=AppleClang 21.0.0.21000101
+target_profile=Darwin-arm64-arm64
+compile_database_ref=compile_commands.json
+unit_manifest_ref=instrumented-core-units.txt
+consumer_link_ref=CMakeFiles/nesturbator_load_corpus.dir/link.txt
+normal_archive_libfuturo=liblibfuturo.a sha256:e3c22e3163d1dc8ed242c443487157b428237190fcf7680db8ac0eb96ab3be4b sanitizer_symbols=none
+normal_archive_nesturbator=libnesturbator.a sha256:ef70d50d3795f25a7508058bec0bd56a3a2aeb000d811c98b86ad69b0ba47580 sanitizer_symbols=none
+instrumented_archive=libnesturbator_instrumented.a sha256:dca969edfdda615dcabb7680d07a69a8a4bc66acca6071f5de26ab47a521a3cd
+corpus_link=libfuturo_test+nesturbator_instrumented sanitizer_runtime=address,undefined
+instrumented_core_units=19 cartridge=present cpu_object=present
+instrumented_consumer_units=libfuturo_test:2 nesturbator_load_corpus:1
+actual_flag_records=22 of 22
+other_test_consumers=synthetic_host,synthetic_session,synthetic_boundaries,nesturbator_session,nesturbator_load_corpus,conformance_positive use the private instrumented core through libfuturo_test
+runtime_only_core_consumers=nesturbator_probe,conformance_clear_on_unsupported_load,conformance_double_guest_units use the ordinary Nesturbator archive; their owned wrapper/defect code is separately ASan/UBSan compiled
+installed_targets=libfuturo and nesturbator use ordinary sanitizer-free archives
+normal_downstream_link=retained relocated-consumer save/restart gate
+limitations=selected exact pin and local target profile only; no fuzzing or other-platform qualification
+unit=libfuturo_test|src/nesturbator_adapter.c|asan_ubsan=yes|frame_pointer=yes
+unit=libfuturo_test|src/synthetic.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented_cpu|src/cpu.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/apu.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/bus.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/cartridge.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/crc32.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/frame.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/instance.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/mapper_axrom.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/mapper_cnrom.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/mapper_mmc1.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/mapper_mmc3.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/mapper_nrom.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/mapper_uxrom.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/palette.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/palette_ntsc.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/ppu.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/state.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/synth.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_instrumented|src/testcard.c|asan_ubsan=yes|frame_pointer=yes
+unit=nesturbator_load_corpus|tests/nesturbator_load_corpus.c|asan_ubsan=yes|frame_pointer=yes

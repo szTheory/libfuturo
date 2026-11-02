@@ -8,22 +8,25 @@ libfuturo is an independent open-source interface between console emulator cores
 
 A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
 
+## Current State
+
+OpenGSD milestone v1.0, **Initial experimental native headless integration**, is complete and archived. Its 25 approved requirements, four phases and 20 plans passed for the selected local macOS 26.6.2 arm64 profile. This closes a planning milestone; it does not declare a software release. The first software release target remains 0.1.0 and has not been published or tagged. The one approved hosted run covered Phase 1; that allowance is spent, and other platforms, hardware and hosted current-profile execution remain unqualified.
+
+## Next Milestone Goals
+
+No next milestone has been selected. Muhtari comparison, a native playable host, a browser binding and independent adoption remain candidates in [PRODUCT-ROADMAP.md](PRODUCT-ROADMAP.md), not accepted requirements. Use `$gsd-new-milestone` to choose the next outcome and define its requirements.
+
 ## Requirements
 
 ### Validated
 
 - ✓ **SPEC-02, SDK-01, CORE-01, CORE-02, CORE-04–07, CONF-01** — Phase 1 public C consumer and synthetic session on local macOS arm64.
-- ✓ **CORE-08, CONF-02, REAL-01** — Phase 2 named real/synthetic failure behavior and exact-pin Nesturbator session through the public consumer on local macOS arm64.
+- ✓ **CORE-03, CORE-08, CONF-02, REAL-01** — Phase 2 finite parser-partition, allocation, real/synthetic failure, and exact-pin Nesturbator consumer evidence on local macOS arm64. CORE-03 is verified for the accepted finite selected-pin scope, not exhaustive parser safety.
 - ✓ **SAVE-01–04, REAL-02** — Phase 3 stable save copy/import, two fresh-process restorers, controlled pre-rename failure recovery, and generated fixture provenance through the public consumer on local macOS arm64.
 - ✓ **SPEC-01, CONF-03, CONS-01–02, AUTO-01–03** — Phase 4 normative baseline, calibrated conformance, relocated installed consumer, and fail-closed canonical verification on local macOS arm64.
 
 ### Active
-
-One accepted v1 requirement remains open in [REQUIREMENTS.md](REQUIREMENTS.md), mapped into the approved four-phase [ROADMAP.md](ROADMAP.md). Phases 1–4 delivered working local consumer paths; the remaining requirement is:
-
-- [ ] **CORE-03:** Complete broad parser-input coverage; named malformed, unsupported, size and allocation cases pass, but the unclassified parser-input space remains unverified.
-
-Synthetic-only success cannot complete the milestone. Phase 4 established the relocated installed-consumer and save/restart route on local macOS arm64, including controlled pre-rename recovery. The [milestone audit](v1-MILESTONE-AUDIT.md) supports 24/25 requirements and found no broken integration flow, but CORE-03 remains partial. Phase 01’s supported verifier refresh and legacy validation reconciliation now pass; Phase 02 now has a current `gaps_found` report for CORE-03. The shared README/seam fixes made Phase 01 stale again; Phase 03/04 records remain stale before milestone close. This does not establish hosted, hardware, or other-target support.
+No accepted v1 requirement remains active. CORE-03 is verified for the accepted finite exact-pin parser partition and load-preservation scope; this does not establish exhaustive parser safety. All four phases have completed plans and current passing verifier reports, and the v1.0 OpenGSD milestone audit passes. The first software release target is 0.1.0 but has not been published. Hosted CI after Phase 1, hardware, and other-target qualification remain unsupported or unrun; the hosted-run allowance remains spent.
 
 ### Out of Scope
 
@@ -68,7 +71,7 @@ The maintainer reports successful RetroArch use and substantial nesturbator game
 
 Selected trusted cores initially run in-process, linked with the consumer. A faulty native core can crash or corrupt its host; a C API is not a sandbox. Malformed media and save inputs still need bounded validation and defined failure behavior. Independent plugin deployment or untrusted-core containment would change the current architecture and scope.
 
-The executed Phase 1–4 profiles are local macOS 26.6.2 arm64 with Apple Clang 21.0.1.101, CMake/CTest 4.4.3 and SDK 26.5. This establishes only the named local consumer path. Hosted execution after Phase 1, Linux, Windows, Linux devices, Steam Deck and browsers remain unqualified until their corresponding consumer paths run.
+The executed Phase 1–4 profiles are local macOS 26.6.2 arm64 with Apple Clang 21.0.0 (clang-2100.1.1.101), CMake/CTest 4.4.3 and SDK 26.5. This establishes only the named local consumer path. Hosted execution after Phase 1, Linux, Windows, Linux devices, Steam Deck and browsers remain unqualified until their corresponding consumer paths run.
 
 The first adopter is the developer integrating a core/host through public artifacts. A clean separate consumer proves a useful packaging boundary; independently authored adoption is a stronger later signal. Playstead is an intended consumer, not a service dependency or authority over this project's scope. Owned cores can accelerate negotiation, but shared authors/conventions are not independent evidence of generality. Contrasting media, timing, graphics and external consumers must challenge broad promises before they harden.
 
@@ -92,17 +95,24 @@ Choices below are accepted direction; outcomes are limited to the evidence state
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Independent open-source project named libfuturo | Own coherent core/host semantics without affiliation or unmeasured superiority claims | — Pending implementation/adoption evidence |
+| Independent open-source project named libfuturo | Own coherent core/host semantics without affiliation or unmeasured superiority claims | The approved source-only package is public under Apache-2.0; independent adoption and a software release remain unmeasured/unpublished. |
+| Experimental C API with opaque owned instances and serialized synchronous calls | Keep lifecycle, ownership and guest progress explicit at the public boundary | Synthetic and selected real-core consumer paths pass; concurrency, cancellation and crash containment remain outside the claim. |
 | Spec, small C-compatible SDK, conformance and focused references co-evolve in one repository | Keep obligations, examples and checks aligned while semantics change | Synthetic, selected real-core, save/restart, controlled failure and relocated installed-consumer paths pass locally |
 | Native headless integrator proof first | Prove the central consumer seam with controlled scope while preserving native/browser ambitions | Complete synthetic, real-core, save/restart and installed-consumer routes pass on local macOS arm64 |
 | Synthetic conformance core first; real-core gate mandatory | Enable deterministic development and faults while preventing synthetic-only completion | Synthetic path, exact-pin real session, save/restart, and installed-consumer acceptance pass locally |
 | Nesturbator preferred first; muhtari leading next comparison | Existing owned C APIs permit direct adapters and concrete upstream negotiation | Exact public pin and thin adapter session pass on local macOS arm64; broader compatibility unqualified |
+| Pin real-core source and generate fixture/oracle independently | Keep public reproduction exact and expected results independent from fixture generation | Nesturbulator pin `2338608ab184f040620a30d17756f5e06a42d4e3` and owned generated fixture pass through the consumer; no upstream workflow was run during this milestone. |
+| Keep parser instrumentation private to tests and describe parser coverage as finite | Catch selected malformed-input and allocation failures without contaminating installed artifacts or overstating safety | The accepted exact-pin corpus and private ASan/UBSan route pass; exhaustive parser safety is not claimed. |
 | Game-written persistent saves across fresh processes are initial acceptance | Preserving progress is distinct from merely producing output or snapshot bytes | Two separate fresh restorers and controlled pre-rename recovery pass on the selected local macOS arm64 profile; broader crash/platform guarantees remain unqualified |
+| Keep durable save identity and commit policy in the host | A core's write generation is not a host's durable revision | The host envelope, exact payload acknowledgment and same-directory rename pass the selected restart/failure journey; multi-writer and power-loss recovery remain unqualified. |
 | Selected trusted source/static integration initially | Fits existing library seams and defers plugin ABI/loader/isolation obligations | Exact-pin static library used in-process by the tested local consumer; crash isolation remains deferred |
+| Require relocated installed-consumer proof and fail-closed result aggregation | Verify what a separate adopter receives and distinguish missing, failed, skipped and unsupported evidence | The relocated real-core/save journey and current canonical route pass on local macOS arm64; other profiles remain unqualified. |
 | Native restore is optional but rejection-safe if offered | Legacy or core limitations cannot weaken the native recovery postcondition | — Pending feasibility and targeted proof |
 | Small flat dependencies with deliberate copying/ownership | Limit maintenance/security cost without hand-owning complex subsystems unnecessarily | — Pending concrete dependencies |
 | Rolling product direction separate from active milestone commitments | Preserve ambitious horizons without turning candidates into current requirements | — Initial roadmap approved; ongoing upkeep required |
-| Vertical slices for initial phases | Expose working integration capabilities early and carry their specification, implementation and verification together | Phases 1–4 plans complete; audit found CORE-03 partial and stale verifier records; Phase 01 refresh and validation reconciliation now pass, Phase 02 refreshed with CORE-03 gap; Phase 01 stale again after shared-doc fixes and Phases 03–04 still stale |
+| Software SemVer and OpenGSD milestone IDs are separate | Software releases communicate public API maturity; GSD milestones organize planning and phase work | First software release target is 0.1.0 while this completed planning cycle is OpenGSD v1.0; product tags are created only for actual software releases. GSD auto-tagging is disabled. |
+| Use OpenGSD's standard milestone and continuous phase numbering | Keep internal planning identifiers conventional and independent from product release versions | Current milestone is OpenGSD v1.0; phases 1–4 remain unchanged and the next phase continues at 5 rather than resetting. |
+| Vertical slices for initial phases | Expose working integration capabilities early and carry their specification, implementation and verification together | All four phases and 20 plans are complete with current passing verifiers; Phase 02 passes for its accepted finite exact-pin scope; the v1.0 milestone audit passes. |
 
 ## Evolution
 
@@ -123,4 +133,4 @@ At milestone selection and audit/close:
 4. Refresh the rolling product roadmap within the actual lifecycle step, preserving the distinction between accepted immediate scope and proposed future direction.
 
 ---
-*Last updated: 2026-11-01 after Phase 02 verification refresh; current local checks and documentation review fixes pass, with CORE-03 partial and affected Phase 01/03/04 verifier records requiring later refresh.*
+*Last updated: 2026-11-01 after OpenGSD v1.0 milestone close; the selected local profile passed all four phase verifiers and the milestone audit, while the first software release remains unpublished.*

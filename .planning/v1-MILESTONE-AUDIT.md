@@ -2,194 +2,112 @@
 milestone: v1
 milestone_name: Initial experimental native headless integration
 milestone_release_version: null
-audited: "2026-11-01T17:20:02+00:00"
-status: gaps_found
+audited: "2026-11-02T02:14:04Z"
+status: passed
 scores:
-  requirements: 24/25
-  phases: 0/4
-  historical_phase_reports: 4/4
-  integration: 18/18
+  requirements: 25/25
+  phases: 4/4
+  integration: 22/22
   flows: 7/7
 gaps:
-  requirements:
-    - id: CORE-03
-      status: partial
-      phase: "02"
-      claimed_by_plans:
-        - .planning/phases/02-real-core-session-and-defined-failures/02-01-PLAN.md
-        - .planning/phases/02-real-core-session-and-defined-failures/02-02-PLAN.md
-      completed_by_plans: []
-      verification_status: passed
-      requirement_verification_status: partial
-      evidence: "Phase 02 report passes its named plan behaviors but explicitly leaves CORE-03 partial. REQUIREMENTS.md is unchecked; no SUMMARY completes it. Broader parser-input load-preservation evidence is absent."
-  phases:
-    - phase: "01"
-      status: stale
-      report: .planning/phases/01-executable-synthetic-session/01-VERIFICATION.md
-      evidence: "CMakeLists.txt; README.md; docs/development.md; docs/nesturbator-seams.md; docs/synthetic-profile.md; examples/synthetic/main.c; include/libfuturo/libfuturo.h; scripts/check.sh; src/synthetic.c; tests/synthetic_boundaries.c"
-      next_command: "$gsd-execute-phase 01"
-    - phase: "02"
-      status: stale
-      report: .planning/phases/02-real-core-session-and-defined-failures/02-VERIFICATION.md
-      evidence: "CMakeLists.txt; docs/development.md; docs/nesturbator-profile.md; docs/nesturbator-seams.md; docs/synthetic-profile.md; examples/synthetic/main.c; include/libfuturo/libfuturo.h; scripts/check.sh; src/libfuturo_internal.h; src/nesturbator_adapter.c; src/synthetic.c; tests/nesturbator_session.c; tests/synthetic_boundaries.c"
-      next_command: "$gsd-execute-phase 02"
-    - phase: "03"
-      status: stale
-      report: .planning/phases/03-game-progress-across-process-restart/03-VERIFICATION.md
-      evidence: "CMakeLists.txt; docs/nesturbator-profile.md; docs/synthetic-profile.md; include/libfuturo/libfuturo.h; scripts/check.sh; src/synthetic.c"
-      next_command: "$gsd-execute-phase 03"
-    - phase: "04"
-      status: stale
-      report: .planning/phases/04-reproducible-installed-consumer/04-VERIFICATION.md
-      evidence: "build/check/ctest-inventory.json; build/check/ctest-output.log; build/check/ctest-process-facts.txt; build/check/ctest-results.junit.xml; build/check/required-results.tsv; build/check/verification-identity.txt"
-      next_command: "$gsd-execute-phase 04"
+  requirements: []
+  phases: []
   integration: []
   flows: []
-orphaned_requirements: []
-tech_debt:
-  - phase: 01-executable-synthetic-session
-    items:
-      - "Legacy VALIDATION.md uses status complete, outside the current validated/draft contract; run validate-phase 1 to reconcile. Discovery only; not auto-invoked."
-  - phase: 04-reproducible-installed-consumer
-    items:
-      - "Deliberate implementation variants calibrate two of eight obligations, as approved; broader mutation coverage is optional future debt, not a missing selected acceptance behavior."
+  orphaned_requirements: []
+tech_debt: []
 nyquist:
-  compliant_phases: ["02", "03", "04"]
+  compliant_phases: ["01", "02", "03", "04"]
   partial_phases: []
-  not_validated_phases: ["01"]
+  not_validated_phases: []
   missing_phases: []
-  overall: not_validated
+  overall: compliant
 evidence:
-  execution: retained_local_results_only
-  product_tests_run_during_audit: false
+  execution: current_retained_local_results
+  canonical_route_run_during_audit: true
+  hosted_dispatch_during_audit: false
   snapshot: .planning/audits/v1-evidence.json
+  historical_snapshot: .planning/audits/v1-evidence-2026-11-01.json
   integration_report: .planning/audits/v1-INTEGRATION.md
 ---
 
-# Initial milestone audit — gaps found
+# Initial milestone audit — passed
 
-The milestone is **not ready to archive**. The three-source cross-reference supports 24 of 25 v1 requirements on the selected local profile; CORE-03 remains partial. All four historical phase reports say `passed`, but the supported GSD freshness check marks every report stale. The current retained regression results and cross-phase trace are green; they do not replace verifier refresh or complete parser coverage.
+This is the audit copy under the accepted **v1 requirement-set label**, captured before the versioning decision. The current OpenGSD milestone audit is [v1.0-MILESTONE-AUDIT.md](v1.0-MILESTONE-AUDIT.md); it records software release target 0.1.0 and is the report the completion workflow should use.
 
-## Scope and definition of done
+The approved four-phase initial milestone passes its current audit. All 25 requirements are checked, verified, and linked to completed plan summaries; all four current phase verifiers pass; the integration review found 22/22 expected seams and 7/7 end-to-end flows. No blocking gap remains in the accepted scope.
 
-Scope is the approved four-phase **Initial experimental native headless integration** milestone, all 15 plans, and all 25 approved v1 requirements. The definition of done requires every v1 requirement to be implemented and verified, a real core through public installed artifacts, generated fixtures, fresh-process save recovery, calibrated controls, truthful result aggregation, and aligned source/artifact identity. No v2 candidate is included.
+## Scope and decision
 
-The roadmap names this initial milestone without assigning a release version, so `init.milestone-op` returns null version/name and reports zero completed phases despite the explicit completed checklists and progress table. This audit uses **v1** solely as the accepted requirement-set identifier and filename. It does not invent a semantic release version or a release/tag decision. The explicit roadmap and phase artifacts establish the four-phase scope. Reconcile version metadata before a later archive/tag action.
+This audit covers the **Initial experimental native headless integration** requirement set, four completed phases, 20 plans, and 25 v1 requirements. `v1` is the accepted requirement-set label, not an assigned release version. The roadmap and state still have no release version, so this audit does not archive the milestone or create a tag. Resolve the release version before the later archive workflow.
 
-## Evidence and score meaning
+## Evidence summary
 
 | Dimension | Result | Meaning |
-|---|---|---|
-| Requirements | 24/25 supported; 1 partial | Traceability + verification rows + summary completion lists agree. Current verifier freshness is tracked separately. |
-| Phase verification | 0/4 fresh; 4/4 historical passes | All reports exist; every current fingerprint check is stale. |
-| Integration | 18/18 wired | All expected export/consumer/data connections traced. |
-| End-to-end flows | 7/7 complete in retained evidence | No demonstrated broken flow; coverage limits remain explicit. |
-| Retained canonical results | 14/14 CTests; 15/15 required rows passed | Clean source identity; no audit-time product execution. |
+|---|---:|---|
+| Requirements | 25/25 satisfied | REQUIREMENTS checkboxes, phase verification rows, and SUMMARY completion lists agree. |
+| Phase verification | 4/4 passed | Supported freshness queries pass for Phases 01–04. Scores are 20/20, 19/19, 15/15, and 9/9 truths. |
+| Integration seams | 22/22 wired | No missing or orphaned expected connections. |
+| End-to-end flows | 7/7 complete | Synthetic, real-core, refusal, save/restart, failure recovery, relocated consumer, and evidence aggregation flows pass. |
+| Canonical local route | 20/20 CTests; 22/22 required rows | Includes separate installed save/restart and load/refusal proofs. |
+| Instrumentation controls | 10 passed; 22/22 actual flag records | Positive scope evidence plus controls rejecting sanitizer disables and frame-pointer removal. Installed archives/links remain sanitizer-runtime-free. |
+| Nyquist validation | 4/4 compliant | All phase validation reports use `status: validated` and declare coverage. |
+| Security registers | 0 open threats | Each phase's configured scoped threat review records no open threats. |
 
-The workflow-required integration checker traced the current C/CMake implementation and retained evidence. The orchestrator independently parsed the JUnit/results/process records, checked required referenced files and eight isolated consumer stages, compared the recorded clean source to the current product files, queried all four verification statuses, and performed the requirements cross-reference. [Integration detail](audits/v1-INTEGRATION.md) and [durable evidence snapshot](audits/v1-evidence.json) preserve the findings.
+The final canonical run is `libfuturo-relocate.lVXlbr`. It records source commit `c4d908401ba4b89471812c8edb9e80dff44fd3ff` with a **dirty worktree**, macOS 26.6.2 arm64, Apple Clang 21.0.0.101, CMake/CTest 4.4.3, SDK 26.5, and Nesturbulator `2338608ab184f040620a30d17756f5e06a42d4e3`. Installed artifact identities and run reports are preserved under [current run evidence](phases/02-real-core-session-and-defined-failures/evidence/verify-2026-11-02/) and summarized in [the evidence snapshot](audits/v1-evidence.json). The prior audit and its evidence are preserved as [the 2026-11-01 report](audits/v1-MILESTONE-AUDIT-2026-11-01.md) and [snapshot](audits/v1-evidence-2026-11-01.json).
 
-The retained run identifies source `dcb12c36ab38794ddaf34a306f5be544d0332a18`, worktree `clean`, and run `libfuturo-relocate.v19mmV`. Its selected profile is macOS 26.6.2 arm64, Apple Clang 21.0.0 (clang-2100.1.1.101), CMake/CTest 4.4.3, SDK 26.5, Debug, with address/undefined instrumentation on the tested consumer. It uses exact Nesturbator revision `2338608ab184f040620a30d17756f5e06a42d4e3`. This clean run is newer than the dirty-source run referenced in Phase 4’s original report. Product files have no delta from the retained clean source at audit capture. Planning-only audit edits do not change that implementation.
-
-No product tests were rerun during this audit: the audit contract aggregates existing verifications and integration evidence. Fresh document/evidence consistency checks validate this report, rather than implying a new product run. Raw mutable build evidence remains under `build/check`; the committed snapshot preserves identities, statuses, references and hashes for later reconciliation without copying machine-identifying log content.
+One code-review finding in the instrumentation-scope checker was fixed: the checker now rejects sanitizer-disable and frame-pointer-removal flags, with four added negative controls. The final canonical route ran after that change and passed. No hosted workflow was dispatched; the single approved hosted-run allowance remains spent.
 
 ## Three-source requirement cross-reference
 
-All 25 traceability entries have a verification row and at least one claiming plan. There are no orphaned requirements. Every satisfied row is checked in REQUIREMENTS.md and listed in at least one SUMMARY `requirements-completed` field. CORE-03 is unchecked, explicitly partial in Phase 2, and absent from every summary completion list. Phase 2’s overall `passed` value is not used to override its requirement-level partial result.
+Every approved requirement has one primary phase, a satisfied verification row, and at least one completed plan summary. There are no orphaned requirements.
 
-| Requirement | Primary phase | REQUIREMENTS | VERIFICATION row | Completing summaries | Audit status |
+| Requirement | Phase | REQUIREMENTS | VERIFICATION | Completing summaries | Result |
 |---|---:|---|---|---|---|
-| SPEC-01 | 4 | Checked / Complete | SATISFIED | 04-03 | satisfied |
-| SPEC-02 | 1 | Checked / Complete | SATISFIED | 01-01, 01-02, 01-04 | satisfied |
-| SDK-01 | 1 | Checked / Complete | SATISFIED | 01-01, 01-04, 01-05 | satisfied |
-| CORE-01 | 1 | Checked / Complete | SATISFIED | 01-01 | satisfied |
-| CORE-02 | 1 | Checked / Complete | SATISFIED | 01-01, 01-03 | satisfied |
-| CORE-03 | 2 | Unchecked / Pending | PARTIAL | None | partial |
-| CORE-04 | 1 | Checked / Complete | SATISFIED | 01-01, 01-03 | satisfied |
-| CORE-05 | 1 | Checked / Complete | SATISFIED | 01-01, 01-03 | satisfied |
-| CORE-06 | 1 | Checked / Complete | SATISFIED | 01-01, 01-03 | satisfied |
-| CORE-07 | 1 | Checked / Complete | SATISFIED | 01-01, 01-03 | satisfied |
-| CORE-08 | 2 | Checked / Complete | SATISFIED | 02-03 | satisfied |
-| SAVE-01 | 3 | Checked / Complete | SATISFIED | 03-01 | satisfied |
-| SAVE-02 | 3 | Checked / Complete | SATISFIED | 03-01, 03-02 | satisfied |
-| SAVE-03 | 3 | Checked / Complete | SATISFIED | 03-01, 03-03 | satisfied |
-| SAVE-04 | 3 | Checked / Complete | SATISFIED | 03-03 | satisfied |
-| CONF-01 | 1 | Checked / Complete | SATISFIED | 01-01, 01-03, 01-04, 01-05 | satisfied |
-| CONF-02 | 2 | Checked / Complete | SATISFIED | 02-03 | satisfied |
-| CONF-03 | 4 | Checked / Complete | SATISFIED | 04-03 | satisfied |
-| REAL-01 | 2 | Checked / Complete | SATISFIED | 02-01, 02-02, 02-03 | satisfied |
-| REAL-02 | 3 | Checked / Complete | SATISFIED | 03-01, 03-03 | satisfied |
-| CONS-01 | 4 | Checked / Complete | SATISFIED | 04-01, 04-02, 04-04 | satisfied |
-| CONS-02 | 4 | Checked / Complete | SATISFIED | 04-04 | satisfied |
-| AUTO-01 | 4 | Checked / Complete | SATISFIED | 04-01, 04-02, 04-04 | satisfied |
-| AUTO-02 | 4 | Checked / Complete | SATISFIED | 04-04 | satisfied |
-| AUTO-03 | 4 | Checked / Complete | SATISFIED | 04-04 | satisfied |
+| SPEC-01 | 4 | Checked | Satisfied | 04-03 | Satisfied |
+| SPEC-02 | 1 | Checked | Satisfied | 01-01, 01-02, 01-04 | Satisfied |
+| SDK-01 | 1 | Checked | Satisfied | 01-01, 01-04, 01-05 | Satisfied |
+| CORE-01 | 1 | Checked | Satisfied | 01-01 | Satisfied |
+| CORE-02 | 1 | Checked | Satisfied | 01-01, 01-03 | Satisfied |
+| CORE-03 | 2 | Checked | Satisfied for accepted finite exact-pin scope | 02-08 | Satisfied within scope |
+| CORE-04 | 1 | Checked | Satisfied | 01-01, 01-03 | Satisfied |
+| CORE-05 | 1 | Checked | Satisfied | 01-01, 01-03 | Satisfied |
+| CORE-06 | 1 | Checked | Satisfied | 01-01, 01-03 | Satisfied |
+| CORE-07 | 1 | Checked | Satisfied | 01-01, 01-03 | Satisfied |
+| CORE-08 | 2 | Checked | Satisfied | 02-03 | Satisfied |
+| SAVE-01 | 3 | Checked | Satisfied | 03-01 | Satisfied |
+| SAVE-02 | 3 | Checked | Satisfied | 03-01, 03-02 | Satisfied |
+| SAVE-03 | 3 | Checked | Satisfied | 03-01, 03-03 | Satisfied |
+| SAVE-04 | 3 | Checked | Satisfied | 03-03 | Satisfied |
+| CONF-01 | 1 | Checked | Satisfied | 01-01, 01-03, 01-04, 01-05 | Satisfied |
+| CONF-02 | 2 | Checked | Satisfied | 02-03 | Satisfied |
+| CONF-03 | 4 | Checked | Satisfied | 04-03 | Satisfied |
+| REAL-01 | 2 | Checked | Satisfied for selected pin/profile | 02-01, 02-02, 02-03 | Satisfied within scope |
+| REAL-02 | 3 | Checked | Satisfied | 03-01, 03-03 | Satisfied |
+| CONS-01 | 4 | Checked | Satisfied | 04-01, 04-02, 04-04 | Satisfied |
+| CONS-02 | 4 | Checked | Satisfied | 04-04 | Satisfied |
+| AUTO-01 | 4 | Checked | Satisfied locally; hosted unrun | 04-01, 04-02, 04-04 | Satisfied within selected profile |
+| AUTO-02 | 4 | Checked | Satisfied | 04-04 | Satisfied |
+| AUTO-03 | 4 | Checked | Satisfied | 04-04 | Satisfied |
 
-The snapshot stores the full requirement text, claiming/completing plan paths, exact verification row, and traceability state for every row. This is a three-source acceptance check, not merely a count of checked boxes.
+CORE-03 is closed for the accepted finite parser partition and load-preservation scope after source-map review, the 307-case matrix, the supplemental iNES v1 implicit-CHR-RAM case, observed allocation failures, same-history preservation checks, and selected installed refusal evidence. This does not claim exhaustive parser safety, arbitrary-byte fuzz coverage, or qualification on another platform.
 
-## Blocking gap: CORE-03 load preservation
+## Integration and end-to-end flows
 
-**What is established:** bounded valid content, named malformed/truncated/unsupported content, configuration and size refusals, and controlled allocation failure preserve the previous usable session in same-history tests. The loader is connected through the real adapter and public consumer.
+The workflow-required integration checker found all 22 expected seams wired, including the public SDK and synthetic path, exact-pin adapter and parser corpus, instrumentation evidence, game-written save import/export, fresh-process recovery, relocatable installed artifacts, conformance, fail-closed result aggregation, and CI-to-canonical-command wiring. All seven end-to-end flows are complete in the current retained local evidence. The [integration report](audits/v1-INTEGRATION.md) records the provides/consumes map and qualification limits.
 
-**What is missing:** broader parser-input classification and evidence for the prior-session postcondition across those classes. No later phase accepted or completed this gap. It remains an engineering verification gap; no runtime break is asserted and no user-run product test is needed. The approved requirement stays unchanged and unchecked. This forces `gaps_found`, regardless of passing nominal flows.
+## Accepted limits
 
-**Recommended closure:** select a bounded follow-up phase for CORE-03. Define a finite generated malformed-content/configuration matrix from the selected parser’s admission rules, including length/header/mapper/truncation and relevant allocation boundaries. Through the public C consumer, assert exact rejection/status behavior, unchanged metadata/input/media as applicable, and continuation against an independently matched control. Keep the exact public dependency pin, generated lawful inputs, serialized-call trust model, and canonical route. Fix demonstrated adapter defects in this repository; an upstream limitation needs an explicit disposition rather than an unauthorized upstream edit. Do not promise exhaustive arbitrary-byte or malicious-native-code containment.
+- Qualification is limited to the selected exact pin and local macOS 26.6.2 arm64 profile. Hosted current-profile execution remains unsupported and unrun; the prior one-run allowance is spent.
+- CORE-03 evidence is finite and source-mapped; it is not exhaustive parser-safety proof.
+- Save recovery covers serialized fresh-process relaunch and a controlled pre-rename failure. OS-crash, power-loss, post-rename, multi-writer, cross-core, and broader-platform recovery are unqualified.
+- Trusted in-process integration provides no crash containment. Other platforms, browser behavior, hardware accuracy, and broad title/board compatibility remain unqualified.
+- Two of eight shared normative obligations have deliberate implementation variants, as accepted by the Phase 04 plan. Broader mutation coverage is optional future work, not a missed milestone requirement.
 
-If the maintainer instead wants narrower acceptance, that requires an explicit requirement revision with its remaining risk stated. This audit does not accept that risk or silently revise scope.
+These are explicit profile and evidence limits, not open requirements or broken flows in the approved scope. No new phase, hosted run, publication, or upstream/sibling operation is authorized by this audit.
 
-## Phase verification freshness
+## Next actor
 
-| Phase | Historical verdict | Current supported status | Reason / required refresh |
-|---|---|---|---|
-| 01 | passed | stale | Later phases changed shared source/docs. `$gsd-execute-phase 01` resumes the verifier gates. |
-| 02 | passed | stale | Later phases changed shared source/docs. `$gsd-execute-phase 02` resumes the verifier gates. |
-| 03 | passed | stale | Later phases changed shared source/docs. `$gsd-execute-phase 03` resumes the verifier gates. |
-| 04 | passed | stale | A newer run replaced covered evidence files; source behavior is not reported broken. `$gsd-execute-phase 04` resumes the verifier gates. |
+The **maintainer** acts next at the milestone boundary. The version decision is recorded in [the OpenGSD v1.0 audit](v1.0-MILESTONE-AUDIT.md): the software release target is 0.1.0, not yet published. Use that versioned audit for any later `$gsd-complete-milestone 1.0` workflow. The milestone remains unarchived; no software release or tag has been made.
 
-The exact changed-file lists are in the snapshot. Phase 3 and Phase 4 staleness is newly surfaced beyond the existing project note about Phases 1/2. Historical reports and fingerprints are preserved; this audit does not restamp them from passing test counts. The installed tool explicitly says `verify-work` alone cannot refresh a stale report; use `execute-phase`, which resumes at verification gates for completed plans. Reuse existing historical hosted approval/evidence and preserve the spent allowance; no new dispatch or publication is authorized.
-
-## Integration and flows
-
-The integration checker found no missing connection, orphaned operation, or broken nominal/error flow. Its 18 seams connect the public SDK and synthetic path, pinned real adapter, media/import/save/recovery, installed package/dependency, downstream consumer, normative contract, manifests, aggregation/identity, and CI invocation. Its seven flows are synthetic session, real session, named failure behavior, save/restart, failed-write recovery, relocated installed adoption, and required evidence aggregation. [Full path and requirement map](audits/v1-INTEGRATION.md).
-
-The CORE-03 path is wired but only partially verified; it is not mislabeled as a runtime connection failure. CI-to-script wiring is verified independently from hosted execution.
-
-## Nyquist validation discovery
-
-The `verify:post` validate-phase capability is active. Discovery only was performed; this audit did not auto-invoke validate-phase.
-
-| Phase | VALIDATION.md | Recorded status / fields | Audit classification | Action |
-|---|---|---|---|---|
-| 01 | Present | `status: complete`, `nyquist_compliant: true`, `wave_0_complete: false`; task rows green/approved | NOT-VALIDATED (legacy schema) | `$gsd-validate-phase 1` |
-| 02 | Present | `status: validated`, compliant true, wave 0 true; planned task checks pass | COMPLIANT for planned checks | CORE-03 breadth remains a separate requirement gap |
-| 03 | Present | `status: validated`, compliant true, wave 0 true; all six task checks covered | COMPLIANT | None for discovery |
-| 04 | Present | `status: validated`, compliant true, wave 0 true; all eight task checks have passing evidence | COMPLIANT | None for discovery |
-
-Phase 1’s old `complete` value cannot establish compliance under the current contract, which requires `status: validated`. Its task map and historical audit exist, so this is a legacy record requiring reconciliation, not a newly discovered failed product test. Its false wave-0 field is intentional historical representation of no separate wave-0 plan; do not flip it just to obtain green metadata. Phase 2’s planned-task validation does not discharge its explicitly pending requirement.
-
-## Debt and accepted evidence limits
-
-- All recorded code-review findings have fixed dispositions and zero open items; all four SECURITY.md reports record verified mitigation status. These are historical scoped audits, not new security certification.
-- Conformance mutation controls cover the two obligations selected in the approved Phase 4 plan. Expanding mutation calibration to the other six is optional future work; it does not make the current CONF-03 acceptance unsatisfied.
-- Current hosted execution, other OS/architectures, browser/native player behavior, hardware accuracy, broad game/board compatibility, crash containment, and general save recovery remain unqualified. They are scope/profile limits, not silently added closure work.
-- Save recovery covers serialized local process restart and controlled pre-rename failure. It does not establish OS-crash/power-loss/post-rename/multiple-writer/cross-core guarantees.
-- The single authorized Phase 1 hosted dispatch is spent. No hosted retry, upstream campaign, hardware run, sibling modification, publication, tagging, or release was performed or renewed.
-
-## Routing and next actor
-
-The **maintainer initiates the next workflow** at this milestone boundary. Recommended next command:
-
-```text
-$gsd-execute-phase 01
-```
-
-It resumes Phase 1’s verification gates for already completed plans and refreshes the stale report. Preserve the completed publication/hosted checkpoint as historical evidence; do not repeat it. Refresh the remaining stale phase reports with their listed execute-phase commands. Run `$gsd-validate-phase 1` to reconcile the legacy validation file; discovery here does not run that workflow.
-
-Then select bounded parser-gap closure using the standard audit route:
-
-```text
-$gsd-phase --insert 4 "Close gap: CORE-03 load-failure preservation"
-```
-
-Use the new phase number returned by insertion for discuss → plan → execute. This command is a recommendation, not an already authorized new phase or an executed scope change. Re-audit after the requirement and verification records are complete. Do not archive the milestone based on the current historical passes.
-
-The audit, evidence snapshot, integration findings, remaining limits and next position are saved under `.planning`. Context can be cleared once the document checks and local preservation step recorded at closeout are complete.
+The version decision is now recorded in [the current OpenGSD v1.0 audit](v1.0-MILESTONE-AUDIT.md). The audit, current evidence snapshot, integration report, phase verifications, requirements cross-reference, and current position are saved under `.planning`. The worktree is uncommitted because this environment cannot write `.git`; the files remain preserved in the shared workspace. Context can be cleared safely; the milestone remains unarchived pending the maintainer's completion approval.

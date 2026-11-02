@@ -1,0 +1,9 @@
+format=libfuturo-ctest-process-v1
+ctest_pid=79492
+exit_status=0
+signal=none
+timed_out=no
+inventory=ctest-inventory.json
+junit=ctest-results.junit.xml
+log=ctest-output.log
+sanitizer_diagnostics=no

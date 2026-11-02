@@ -1,0 +1,5 @@
+Test project $HOME/projects/libfuturo/build/check/ctest-cancellation-probe.JH9wFN/build
+    Start 4: disabled_case
+1/1 Test #4: disabled_case ....................***Not Run (Disabled)   0.00 sec
+No tests were found!!!
+Errors while running CTest

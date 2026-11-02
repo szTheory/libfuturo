@@ -1,0 +1,7 @@
+ordinary_failure	8	ordinary_failure.junit.xml	ordinary_failure.log
+ordinary_skip	0	ordinary_skip.junit.xml	ordinary_skip.log
+timeout_case	8	timeout_case.junit.xml	timeout_case.log
+disabled_case	8	disabled_case.junit.xml	disabled_case.log
+proofless_success	0	proofless_success.junit.xml	proofless_success.log
+missing_registration	8	missing_registration.junit.xml	missing_registration.log
+interrupted_case	143	interrupted_case.junit.xml	interrupted_case.log

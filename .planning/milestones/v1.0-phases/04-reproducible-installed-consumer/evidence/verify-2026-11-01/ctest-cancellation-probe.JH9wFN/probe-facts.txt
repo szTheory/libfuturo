@@ -1,0 +1,8 @@
+format=libfuturo-ctest-probe-v1
+inventory=inventory.json
+cases=cases.tsv
+absent_registration=missing_registration
+absent_report=absent-report.junit.xml
+absent_report_exists=no
+expected_proof=expected-proof: present
+proofless_success_marker=absent
