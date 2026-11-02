@@ -1,0 +1,10 @@
+{
+  "command": "ctest --test-dir build/check --output-on-failure -R '^muhtari_session$' --no-tests=error --output-junit $HOME/projects/libfuturo/build/check/task2-red-counts.xml",
+  "exitCode": 8,
+  "output": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"Darwin-clang\" tests=\"1\" failures=\"1\" disabled=\"0\" skipped=\"0\" hostname=\"Mac\" time=\"0\" timestamp=\"2026-11-02T13:21:58\">\n<testcase name=\"muhtari_session\" classname=\"muhtari_session\" time=\"0.335628\" status=\"fail\">\n<failure message=\"Failed\"/>\n<properties/>\n<system-out>muhtari_session: steady pixels row0=33 row223=33 row224=33 expected=51\nmuhtari_session: each direction on both ports reaches distinct guest output failed\n</system-out>\n</testcase>\n</testsuite>\n",
+  "targetTest": "muhtari_session",
+  "targetFile": "tests/installed-consumer/muhtari_session.c",
+  "expected": "With the independently recalculated 15-interval sample count vector, the consumer still fails on direction controls when built against the original fixture, proving the fixture must be extended.",
+  "actual": "The original fixture passed the first two fire calls, release and simultaneous-fire controls, then port-0 Up produced raw index 0x33 instead of expected 0x51. The 15-call audio count checks before that assertion passed.",
+  "semanticAssessment": "The RED is the intended missing fixture behavior. The count oracle correction was independently calculated from the documented 8,190-tick startup, 119,402-tick steady intervals, and 88/13,125 sample accumulator. Runtime observations were not used to set expected counts."
+}
