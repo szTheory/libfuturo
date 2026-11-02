@@ -114,17 +114,32 @@ B-edge intervals. The fixed TIA mix curve maps raw channel level 15 to
 source event stream without reading PCM from the core under test.
 
 The independently calculated PCM stream applies the documented 16-tap,
-64-phase Q23 windowed-sinc reconstruction. Each B-edge level change contributes
-its signed delta times the phase-interpolated coefficients; the sample phase
-advances by 88 modulo 13,125 per master tick. The integrated Q23 signal is
-scaled by 128, passed through the fixed Q30 DC blocker
-`y = x - x_previous + R*y_previous` with `R=1,070,934,451`, and rounded to
-signed int16 with nearest/ties-away-from-zero. The expected digest hashes the
-complete PCM call encoded explicitly as little-endian signed 16-bit samples.
-The expected values were generated from this timing, TIA recurrence, mix
-curve, kernel integration and blocker arithmetic before comparing runtime
-output; the installed consumer only calculates a digest of actual PCM and
-compares it with these literals.
+64-phase Q23 windowed-sinc reconstruction. For phase `p=0..63` and tap
+`j=0..15`, integrate
+`sinc(x) * I0(8*sqrt(1-(x/7.5)^2))/I0(8)` over the intersection of
+`[j-7-p/64-0.5, j-7-p/64+0.5]` and `[-7.5,7.5]`. Composite Simpson
+integration at 128, 256 and 512 subdivisions gives the same rounded values;
+each cell is rounded to Q23 and tap 7 or 8 is corrected so the row sums to
+8,388,608. The event phase selects and interpolates adjacent rows using the
+sample fraction modulo 13,125, with signed nearest/ties-away-from-zero
+rounding. This is the pinned core's published reconstruction specification,
+not a captured PCM sequence ([audio derivation at the exact source pin](https://github.com/szTheory/muhtari/blob/d5fd241e3f4d701d73867cc2e465c56a6fe6793d/docs/hardware/audio.md)).
+
+Each TIA B-edge level change contributes its signed delta times those
+phase-interpolated coefficients. The sample phase advances by 88 modulo
+13,125 per master tick; the impulse response is integrated, scaled by 128,
+then passed through the fixed Q30 DC blocker
+`y = x - x_previous + R*y_previous` with `R=1,070,934,451`. Feedback division
+truncates toward zero; final signed-int16 conversion rounds nearest with ties
+away from zero. The first interval uses the zero-start handoff state and the
+event sequence derived from the published TIA A/B recurrence
+([TIA derivation](https://github.com/szTheory/muhtari/blob/d5fd241e3f4d701d73867cc2e465c56a6fe6793d/docs/hardware/tia.md)); the handoff, first interval and carry rules are documented in the
+[embedding contract](https://github.com/szTheory/muhtari/blob/d5fd241e3f4d701d73867cc2e465c56a6fe6793d/docs/embedding.md#the-first-frame-after-load).
+The expected digest hashes the complete PCM call encoded explicitly as
+little-endian signed 16-bit samples. The expected values were generated from
+the timing, TIA recurrence, mix curve, kernel integration and blocker
+arithmetic before comparing runtime output; the installed consumer only
+calculates a digest of actual PCM and compares it with these literals.
 
 For call 1, the sample accumulator starts at zero and runs 8,190 ticks:
 `floor(8190 × 88 / 13125) = 54`. For each later call `k` (1-based after the
