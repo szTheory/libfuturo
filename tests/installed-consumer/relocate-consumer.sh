@@ -146,13 +146,13 @@ probe_original_paths() {
     source_file=$4; build_file=$5; stage_file=$6
     for path in "$source_dir" "$build_dir" "$stage_dir"; do
       if (CDPATH= cd "$path" >/dev/null 2>&1); then
-        printf "original directory remained traversable: %s\n" "$path" >&2
+        printf "original directory remained traversable\n" >&2
         exit 1
       fi
     done
     for path in "$source_file" "$build_file" "$stage_file"; do
       if [ -r "$path" ]; then
-        printf "original file remained readable: %s\n" "$path" >&2
+        printf "original file remained readable\n" >&2
         exit 1
       fi
     done

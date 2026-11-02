@@ -37,11 +37,12 @@ aggregate is `0xFF` except these independently expected counter bytes:
 | `0x6800` | SaveKey EEPROM counter low byte | `0x01` | `0x02` |
 | `0x6801` | SaveKey EEPROM counter high byte | `0x00` | `0x00` |
 
-The offset derivation is source-based inference from the exact pinned
-diagnostic and layout documentation until the installed consumer executes.
-The acceptance values remain literal and independent when executed; the
-consumer does not calculate expected bytes from the fixture or its observed
-output. It compares the complete aggregate, not only the four counter bytes.
+The offset derivation is source-derived from the exact pinned diagnostic and
+layout documentation. The installed consumer verified the full 34,816-byte
+aggregate at both the 1/1 and 2/2 checkpoints. The acceptance values remain
+literal and independent; the consumer does not calculate expected bytes from
+the fixture or its observed output. It compares the complete aggregate, not
+only the four counter bytes.
 
 ## Envelope, commit point, and bounded failure case
 

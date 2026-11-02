@@ -1,7 +1,7 @@
 if(DEFINED MUHTARI_SAVE_EXE AND NOT MUHTARI_SAVE_EXE STREQUAL "")
   if(NOT EXISTS "${MUHTARI_SAVE_EXE}")
     message(FATAL_ERROR
-      "muhtari_save_oracle_negative_control: executable does not exist: ${MUHTARI_SAVE_EXE}")
+      "muhtari_save_oracle_negative_control: required consumer executable is unavailable")
   endif()
   if(NOT DEFINED MUHTARI_SAVE_FIXTURE OR
      NOT EXISTS "${MUHTARI_SAVE_FIXTURE}")
@@ -60,7 +60,7 @@ if(NOT DEFINED MUHTARI_SESSION_EXE OR MUHTARI_SESSION_EXE STREQUAL "")
 endif()
 if(NOT EXISTS "${MUHTARI_SESSION_EXE}")
   message(FATAL_ERROR
-    "muhtari_oracle_negative_control: executable does not exist: ${MUHTARI_SESSION_EXE}")
+    "muhtari_oracle_negative_control: required session executable is unavailable")
 endif()
 
 execute_process(
