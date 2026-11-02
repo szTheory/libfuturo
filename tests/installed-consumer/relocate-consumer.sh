@@ -112,7 +112,8 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 cd "$SCRATCH"
-if [ "$MODE" = "--muhtari-save-restart" ]; then
+if [ "$MODE" = "--save-restart" ] ||
+   [ "$MODE" = "--muhtari-save-restart" ]; then
   MUHTARI_SAVE_FIXTURE_CACHE="$BUILD_DIR/muhtari-save-fixtures/battery-4642ded6d026f456acf798a43efb081b76987018.a78"
   MUHTARI_SAVE_FIXTURE_PATH="$SCRATCH/pinned-muhtari-battery.a78"
   if ! git -C "$ROOT_DIR" check-ignore -q \
@@ -179,7 +180,8 @@ printf 'dependency_origin=%s\n' "$CORE_ORIGIN" >> "$REPORT_TMP"
 printf 'dependency_commit=%s\n' "$CORE_COMMIT" >> "$REPORT_TMP"
 printf 'muhtari_dependency_origin=%s\n' "$MUHTARI_ORIGIN" >> "$REPORT_TMP"
 printf 'muhtari_dependency_commit=%s\n' "$MUHTARI_COMMIT" >> "$REPORT_TMP"
-if [ "$MODE" = "--muhtari-save-restart" ]; then
+if [ "$MODE" = "--save-restart" ] ||
+   [ "$MODE" = "--muhtari-save-restart" ]; then
   printf 'muhtari-save-fixture-cache=%s\n' \
     "${MUHTARI_SAVE_FIXTURE_CACHE#"$ROOT_DIR"/}" >> "$REPORT_TMP"
   printf 'muhtari-save-fixture-source-commit=4642ded6d026f456acf798a43efb081b76987018\n' \
@@ -787,7 +789,9 @@ if [ "$MODE" = "--save-restart" ]; then
   printf 'save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass\n' >> "$REPORT_TMP"
   printf 'prior-save-recovery=old-commit-old-ack-fresh-restorer result=pass\n' >> "$REPORT_TMP"
   printf 'save-scratch-cleanup=passed\n' >> "$REPORT_TMP"
-elif [ "$MODE" = "--muhtari-save-restart" ]; then
+fi
+if [ "$MODE" = "--save-restart" ] ||
+   [ "$MODE" = "--muhtari-save-restart" ]; then
   SAVE_SCRATCH="$SCRATCH/muhtari-save-restart"
   SAVE_WORK_DIR="$SAVE_SCRATCH/storage"
   SAVE_PATH="$SAVE_WORK_DIR/battery.save"

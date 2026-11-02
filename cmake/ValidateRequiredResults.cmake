@@ -275,6 +275,138 @@ function(consumer_report_proof consumer_name report output_proof output_detail)
     else()
       set(_detail "muhtari-normal-link-or-marker-incomplete")
     endif()
+  elseif(consumer_name STREQUAL "installed_muhtari_save_restart")
+    consumer_report_value("${report}" "muhtari_dependency_commit" _source_pin)
+    consumer_report_value("${report}" "muhtari-save-fixture-source-commit" _fixture_source)
+    consumer_report_value("${report}" "muhtari-save-fixture-license" _fixture_license)
+    consumer_report_value("${report}" "muhtari-save-fixture-bytes" _fixture_bytes)
+    consumer_report_value("${report}" "muhtari-save-fixture-sha256" _fixture_hash)
+    consumer_report_value("${report}" "muhtari-save-restart" _save_result)
+    consumer_report_value("${report}" "muhtari-save-writer" _writer)
+    consumer_report_value("${report}" "muhtari-save-writer-exit" _writer_exit)
+    consumer_report_value("${report}" "muhtari-save-writer-elapsed-seconds" _writer_elapsed)
+    consumer_report_value("${report}" "muhtari-save-writer-marker" _writer_marker)
+    consumer_report_value("${report}" "muhtari-save-fresh-restorer" _restorer)
+    consumer_report_value("${report}" "muhtari-save-restorer-exit" _restorer_exit)
+    consumer_report_value("${report}" "muhtari-save-restorer-elapsed-seconds" _restorer_elapsed)
+    consumer_report_value("${report}" "muhtari-save-restorer-marker" _restorer_marker)
+    consumer_report_value("${report}" "muhtari-save-rejections-marker" _rejection_marker)
+    consumer_report_value("${report}" "muhtari-save-failed-update" _failure)
+    consumer_report_value("${report}" "muhtari-save-failed-update-exit" _failure_exit)
+    consumer_report_value("${report}" "muhtari-save-failed-update-elapsed-seconds" _failure_elapsed)
+    consumer_report_value("${report}" "muhtari-save-failure-marker" _failure_marker)
+    consumer_report_value("${report}" "muhtari-save-recovery" _recovery)
+    consumer_report_value("${report}" "muhtari-save-recovery-exit" _recovery_exit)
+    consumer_report_value("${report}" "muhtari-save-recovery-elapsed-seconds" _recovery_elapsed)
+    consumer_report_value("${report}" "muhtari-save-recovery-marker" _recovery_marker)
+    consumer_report_value("${report}" "muhtari-save-executable-sha256" _executable_hash)
+    consumer_report_value("${report}" "muhtari-save-libfuturo-archive-sha256" _libfuturo_hash)
+    consumer_report_value("${report}" "muhtari-save-core-archive-sha256" _core_hash)
+    consumer_report_has_line("${report}"
+      "isolation_stage=muhtari-save-writer checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed"
+      _writer_stage)
+    consumer_report_has_line("${report}"
+      "isolation_stage=muhtari-save-fresh-restorer checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed"
+      _restorer_stage)
+    consumer_report_has_line("${report}"
+      "isolation_stage=muhtari-save-failed-update checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed"
+      _failure_stage)
+    consumer_report_has_line("${report}"
+      "isolation_stage=muhtari-save-recovery checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed"
+      _recovery_stage)
+    set(_writer_marker_expected
+      "muhtari_save_writer: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d fixture=4642ded6d026f456acf798a43efb081b76987018@10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4 license=MIT extent=34816 progress=1/1 committed=rename-readback generation=core-token-only")
+    set(_restorer_marker_expected
+      "muhtari_save_restorer: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d fixture=4642ded6d026f456acf798a43efb081b76987018@10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4 configuration=muhtari-ntsc-battery-diagnostic media=muhtari-battery-v1 extent=34816 import=before-guest-work restored=1/1 continuation=2/2 result=pass")
+    set(_rejection_marker_expected
+      "muhtari_save_rejections: cases=10 invalid-imports=0 unchanged-live-span=34816 valid-import=before-guest-work result=pass")
+    set(_failure_marker_expected
+      "muhtari_save_failure_writer: prefix-write=failed-before-rename committed-file=previous-exact host-ack=previous-exact previous=1/1 attempted=2/2 generation-ack=preserved stage-cleanup=pass result=pass")
+    set(_recovery_marker_expected
+      "muhtari_save_recovery: prior-commit=1/1 recovered=1/1 continuation=2/2 process=fresh result=pass")
+    set(_writer_marker_present FALSE)
+    set(_restorer_marker_present FALSE)
+    set(_rejection_marker_present FALSE)
+    set(_failure_marker_present FALSE)
+    set(_recovery_marker_present FALSE)
+    if(_writer_marker STREQUAL _writer_marker_expected)
+      set(_writer_marker_present TRUE)
+    endif()
+    if(_restorer_marker STREQUAL _restorer_marker_expected)
+      set(_restorer_marker_present TRUE)
+    endif()
+    if(_rejection_marker STREQUAL _rejection_marker_expected)
+      set(_rejection_marker_present TRUE)
+    endif()
+    if(_failure_marker STREQUAL _failure_marker_expected)
+      set(_failure_marker_present TRUE)
+    endif()
+    if(_recovery_marker STREQUAL _recovery_marker_expected)
+      set(_recovery_marker_present TRUE)
+    endif()
+    set(_installed_libfuturo_hash "")
+    set(_installed_muhtari_hash "")
+    string(REPLACE "\r" "" _report_lines "${report}")
+    string(REPLACE "\n" ";" _report_lines "${_report_lines}")
+    foreach(_line IN LISTS _report_lines)
+      if(_line MATCHES "^installed_file_sha256=lib/liblibfuturo[.]a sha256:([0-9a-f]+)$")
+        set(_installed_libfuturo_hash "${CMAKE_MATCH_1}")
+      elseif(_line MATCHES "^installed_file_sha256=lib/libmuhtari[.]a sha256:([0-9a-f]+)$")
+        set(_installed_muhtari_hash "${CMAKE_MATCH_1}")
+      endif()
+    endforeach()
+    string(LENGTH "${_fixture_hash}" _fixture_hash_length)
+    string(LENGTH "${_executable_hash}" _executable_hash_length)
+    string(LENGTH "${_libfuturo_hash}" _libfuturo_hash_length)
+    string(LENGTH "${_core_hash}" _core_hash_length)
+    string(LENGTH "${_installed_libfuturo_hash}" _installed_libfuturo_hash_length)
+    string(LENGTH "${_installed_muhtari_hash}" _installed_muhtari_hash_length)
+    if(_source_pin STREQUAL "d5fd241e3f4d701d73867cc2e465c56a6fe6793d"
+       AND _fixture_source STREQUAL "4642ded6d026f456acf798a43efb081b76987018"
+       AND _fixture_license STREQUAL "MIT" AND _fixture_bytes STREQUAL "16512"
+       AND _fixture_hash STREQUAL "sha256:10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4"
+       AND _save_result STREQUAL "writer,committed-fresh-restorer,failed-update,fresh-recovery result=pass"
+       AND _writer STREQUAL "passed" AND _writer_exit STREQUAL "0"
+       AND _writer_elapsed MATCHES "^[0-9]+$" AND _writer_marker_present
+       AND _restorer STREQUAL "passed" AND _restorer_exit STREQUAL "0"
+       AND _restorer_elapsed MATCHES "^[0-9]+$" AND _restorer_marker_present
+       AND _rejection_marker_present
+       AND _failure STREQUAL "passed" AND _failure_exit STREQUAL "0"
+       AND _failure_elapsed MATCHES "^[0-9]+$" AND _failure_marker_present
+       AND _recovery STREQUAL "passed" AND _recovery_exit STREQUAL "0"
+       AND _recovery_elapsed MATCHES "^[0-9]+$" AND _recovery_marker_present
+       AND _writer_stage AND _restorer_stage AND _failure_stage AND _recovery_stage
+       AND _executable_hash MATCHES "^sha256:[0-9a-f]+$"
+       AND _executable_hash_length EQUAL 71
+       AND _libfuturo_hash MATCHES "^sha256:[0-9a-f]+$"
+       AND _libfuturo_hash_length EQUAL 71
+       AND _core_hash MATCHES "^sha256:[0-9a-f]+$" AND _core_hash_length EQUAL 71
+       AND _installed_libfuturo_hash_length EQUAL 64
+       AND _installed_muhtari_hash_length EQUAL 64
+       AND _libfuturo_hash STREQUAL "sha256:${_installed_libfuturo_hash}"
+       AND _core_hash STREQUAL "sha256:${_installed_muhtari_hash}"
+       AND (_format STREQUAL "libfuturo-relocation-save-restart-v1"
+         OR _format STREQUAL "libfuturo-relocation-muhtari-save-restart-v1"))
+      set(_proof TRUE)
+      set(_detail "muhtari-save-source-fixture-four-stages-installed-identities-complete")
+    elseif(NOT _source_pin STREQUAL "d5fd241e3f4d701d73867cc2e465c56a6fe6793d")
+      set(_detail "muhtari-save-source-pin-missing-or-wrong")
+    elseif(NOT _writer_exit STREQUAL "0" OR NOT _restorer_exit STREQUAL "0"
+       OR NOT _failure_exit STREQUAL "0" OR NOT _recovery_exit STREQUAL "0")
+      set(_detail "muhtari-save-child-nonzero-timeout-or-cancelled")
+    elseif(NOT _writer_stage OR NOT _restorer_stage OR NOT _failure_stage
+       OR NOT _recovery_stage OR NOT _writer_marker_present
+       OR NOT _restorer_marker_present OR NOT _rejection_marker_present
+       OR NOT _failure_marker_present OR NOT _recovery_marker_present)
+      set(_detail "muhtari-save-stage-or-marker-incomplete")
+    elseif(NOT _executable_hash_length EQUAL 71
+       OR NOT _libfuturo_hash_length EQUAL 71 OR NOT _core_hash_length EQUAL 71
+       OR NOT _installed_libfuturo_hash_length EQUAL 64
+       OR NOT _installed_muhtari_hash_length EQUAL 64)
+      set(_detail "muhtari-save-installed-artifact-identity-missing")
+    else()
+      set(_detail "muhtari-save-fixture-or-child-proof-incomplete")
+    endif()
   else()
     set(_detail "unknown-consumer-name")
   endif()
@@ -358,8 +490,30 @@ if(RESULT_CASES STREQUAL "all")
     "${_muhtari_consumer_report}muhtari-frame-boundaries=cancelled\nmuhtari-frame-boundaries-exit=143\n" reject)
   assert_consumer_control(muhtari_unexpected_unsupported installed_muhtari_session
     "${_muhtari_consumer_report}muhtari-frame-boundaries=unsupported\n" reject)
+  set(_muhtari_save_report
+    "format=libfuturo-relocation-save-restart-v1\nmuhtari_dependency_commit=d5fd241e3f4d701d73867cc2e465c56a6fe6793d\nmuhtari-save-fixture-source-commit=4642ded6d026f456acf798a43efb081b76987018\nmuhtari-save-fixture-license=MIT\nmuhtari-save-fixture-bytes=16512\nmuhtari-save-fixture-sha256=sha256:10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4\nmuhtari-save-writer=passed\nmuhtari-save-writer-exit=0\nmuhtari-save-writer-elapsed-seconds=2\nmuhtari-save-writer-marker=muhtari_save_writer: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d fixture=4642ded6d026f456acf798a43efb081b76987018@10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4 license=MIT extent=34816 progress=1/1 committed=rename-readback generation=core-token-only\nmuhtari-save-fresh-restorer=passed\nmuhtari-save-restorer-exit=0\nmuhtari-save-restorer-elapsed-seconds=3\nmuhtari-save-restorer-marker=muhtari_save_restorer: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d fixture=4642ded6d026f456acf798a43efb081b76987018@10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4 configuration=muhtari-ntsc-battery-diagnostic media=muhtari-battery-v1 extent=34816 import=before-guest-work restored=1/1 continuation=2/2 result=pass\nmuhtari-save-rejections-marker=muhtari_save_rejections: cases=10 invalid-imports=0 unchanged-live-span=34816 valid-import=before-guest-work result=pass\nmuhtari-save-failed-update=passed\nmuhtari-save-failed-update-exit=0\nmuhtari-save-failed-update-elapsed-seconds=4\nmuhtari-save-failure-marker=muhtari_save_failure_writer: prefix-write=failed-before-rename committed-file=previous-exact host-ack=previous-exact previous=1/1 attempted=2/2 generation-ack=preserved stage-cleanup=pass result=pass\nmuhtari-save-recovery=passed\nmuhtari-save-recovery-exit=0\nmuhtari-save-recovery-elapsed-seconds=5\nmuhtari-save-recovery-marker=muhtari_save_recovery: prior-commit=1/1 recovered=1/1 continuation=2/2 process=fresh result=pass\nmuhtari-save-restart=writer,committed-fresh-restorer,failed-update,fresh-recovery result=pass\nmuhtari-save-executable-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nmuhtari-save-libfuturo-archive-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nmuhtari-save-core-archive-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nisolation_stage=muhtari-save-writer checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\nisolation_stage=muhtari-save-fresh-restorer checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\nisolation_stage=muhtari-save-failed-update checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\nisolation_stage=muhtari-save-recovery checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\ninstalled_file_sha256=lib/liblibfuturo.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\ninstalled_file_sha256=lib/libmuhtari.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")
+  assert_consumer_control(muhtari_save_complete installed_muhtari_save_restart
+    "${_muhtari_save_report}" accept)
+  assert_consumer_control(muhtari_save_missing_marker installed_muhtari_save_restart
+    "${_muhtari_save_report}muhtari-save-recovery-marker=missing\n" reject)
+  assert_consumer_control(muhtari_save_wrong_source_pin installed_muhtari_save_restart
+    "${_muhtari_save_report}muhtari_dependency_commit=wrong\n" reject)
+  string(REPLACE
+    "installed_file_sha256=lib/libmuhtari.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "" _muhtari_save_without_archive "${_muhtari_save_report}")
+  assert_consumer_control(muhtari_save_missing_archive_identity
+    installed_muhtari_save_restart "${_muhtari_save_without_archive}" reject)
+  string(REPLACE
+    "muhtari-save-executable-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "" _muhtari_save_without_executable "${_muhtari_save_report}")
+  assert_consumer_control(muhtari_save_missing_executable_identity
+    installed_muhtari_save_restart "${_muhtari_save_without_executable}" reject)
+  assert_consumer_control(muhtari_save_nonzero_child installed_muhtari_save_restart
+    "${_muhtari_save_report}muhtari-save-failed-update-exit=8\n" reject)
+  assert_consumer_control(muhtari_save_cancelled_child installed_muhtari_save_restart
+    "${_muhtari_save_report}muhtari-save-recovery=cancelled\nmuhtari-save-recovery-exit=143\n" reject)
   message(STATUS
-    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,muhtari-missing-boundaries,muhtari-missing-oracle-control,muhtari-missing-archive,muhtari-nonzero-boundary,muhtari-timeout-boundary,muhtari-cancelled-boundary,muhtari-unexpected-unsupported result=pass")
+    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,muhtari-missing-boundaries,muhtari-missing-oracle-control,muhtari-missing-archive,muhtari-nonzero-boundary,muhtari-timeout-boundary,muhtari-cancelled-boundary,muhtari-unexpected-unsupported,muhtari-save-complete,muhtari-save-missing-marker,muhtari-save-wrong-source-pin,muhtari-save-missing-archive,muhtari-save-missing-executable,muhtari-save-nonzero-child,muhtari-save-cancelled-child result=pass")
   return()
 endif()
 
@@ -592,7 +746,8 @@ foreach(_row IN LISTS _route_rows)
   elseif(_kind STREQUAL "consumer")
     if(NOT _name STREQUAL "installed_consumer_save_restart"
        AND NOT _name STREQUAL "installed_consumer_load_refusal"
-       AND NOT _name STREQUAL "installed_muhtari_session")
+       AND NOT _name STREQUAL "installed_muhtari_session"
+       AND NOT _name STREQUAL "installed_muhtari_save_restart")
       message(FATAL_ERROR "unknown required consumer result name '${_name}'")
     endif()
     set(_registered TRUE)
