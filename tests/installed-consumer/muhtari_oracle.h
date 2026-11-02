@@ -25,7 +25,7 @@
 
 static const size_t lf_muhtari_oracle_sample_counts[LF_MUHTARI_ORACLE_FRAME_COUNT] = {
     54U, 801U, 801U, 800U, 801U, 800U, 801U, 800U, 801U, 800U,
-    801U, 800U, 801U, 801U, 800U};
+    801U, 801U, 800U, 801U, 800U};
 
 static const char *const
     lf_muhtari_oracle_pcm_sha256[LF_MUHTARI_ORACLE_FRAME_COUNT] = {
