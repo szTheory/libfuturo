@@ -148,4 +148,3 @@ The summary and deferred item exist. Task commits `5793a29` and `305e6b2` are an
 ---
 *Phase: 06-durable-muhtari-progress-and-verification*
 *Completed: 2026-11-02*
-
