@@ -285,7 +285,7 @@ if(LIBFUTURO_ENABLE_MUHTARI)
   file(APPEND "${_required_tests}" "muhtari_package_modes\n")
   set_tests_properties(muhtari_package_modes PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable core-target-conflicts=nesturbator,muhtari override=exact-source-gate result=pass"
+      "muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable core-target-conflicts=nesturbator,muhtari pipe-prefix=accepted override=exact-source-gate result=pass"
     TIMEOUT 600)
 endif()
 set(_muhtari_archive_argument "")

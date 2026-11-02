@@ -67,7 +67,7 @@ The required CTest inventory is:
 | `muhtari_guest_limit` | Checks the exact cumulative frame limit through a private noninstalled test seam. |
 | `muhtari_test_seam_scope` | Confirms that the test-only frame-limit seam is absent from the production archive. |
 | `muhtari_example` | Generates the owned diagnostic, verifies its exact size, SHA-256 and provenance, then runs the public C example. |
-| `muhtari_package_modes` | Builds and consumes a fresh default-off installation, rejects conflicting preloaded core targets, and checks explicit source-override rejection. |
+| `muhtari_package_modes` | Builds and consumes default-off and enabled installations, rejects conflicting preloaded core targets, checks a pipe-containing relocated prefix, and rejects an explicit source override. |
 | `nesturbator_load_corpus` | Executes all 307 literal load-matrix cases with an exact-size ASan boundary at each submitted content extent, plus unloaded/loaded-refusal preservation or classification-only destruction as assigned. |
 | `nesturbator_load_allocations` | Sweeps every observed allocation ordinal in 21 valid layout classes over unloaded and loaded histories. |
 | `nesturbator_load_positives` | Checks separate default/explicit-default, replacement/reset, and known trainer executable positives. |
