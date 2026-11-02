@@ -1,0 +1,10 @@
+{
+  "command": "build/check/muhtari_session",
+  "exitCode": 1,
+  "output": "TAP version 13\n1..1\nnot ok 1 - Muhtari profile query succeeds (status 1)\n",
+  "targetTest": "Muhtari profile query succeeds (status 1)",
+  "targetFile": "tests/installed-consumer/muhtari_session.c",
+  "expected": "lf_get_profile(\"muhtari-ntsc-v1\", ...) returns LF_OK for the selected public profile",
+  "actual": "The target test executed and observed status 1 (LF_INVALID_ARGUMENT) because the profile is not implemented.",
+  "semanticAssessment": "The target executed its profile-query assertion and failed for the planned missing-profile behavior; compilation and test setup succeeded."
+}
