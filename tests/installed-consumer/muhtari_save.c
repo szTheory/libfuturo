@@ -24,6 +24,19 @@
 #define VIDEO_BYTES (320U * 242U)
 #define AUDIO_SAMPLES 801U
 
+typedef struct save_acknowledgment {
+  const uint8_t *payload;
+  size_t extent_bytes;
+  uint64_t guest_generation;
+  int committed;
+} save_acknowledgment;
+
+typedef enum save_commit_status {
+  SAVE_COMMIT_FAILED = 0,
+  SAVE_COMMIT_COMMITTED = 1,
+  SAVE_COMMIT_INJECTED_PREFIX_FAILURE = 2
+} save_commit_status;
+
 static const uint8_t k_save_magic[8] = {'L', 'F', 'M', 'U', 'S', 'A', 'V', '1'};
 
 static int fail(const char *message) {
@@ -358,8 +371,61 @@ cleanup:
   return ok;
 }
 
-static int commit_save(const char *path, const uint8_t *header,
-                       const uint8_t *media) {
+static int acknowledge_committed_file(const char *path,
+                                     const uint8_t *expected_save,
+                                     size_t expected_size,
+                                     save_acknowledgment *acknowledgment) {
+  uint8_t *readback = NULL;
+  size_t readback_size = 0U;
+  int ok = 0;
+  if (path == NULL || expected_save == NULL || acknowledgment == NULL ||
+      expected_size !=
+          (size_t)SAVE_HEADER_BYTES + (size_t)LF_MUHTARI_SAVE_MEDIA_BYTES ||
+      !read_save_file(path, &readback, &readback_size) ||
+      readback_size != expected_size ||
+      memcmp(readback, expected_save, expected_size) != 0) {
+    goto cleanup;
+  }
+  *acknowledgment = (save_acknowledgment){
+      .payload = expected_save + SAVE_HEADER_BYTES,
+      .extent_bytes = LF_MUHTARI_SAVE_MEDIA_BYTES,
+      .guest_generation = get_u64_le(expected_save + 24U),
+      .committed = 1,
+  };
+  ok = 1;
+
+cleanup:
+  free(readback);
+  return ok;
+}
+
+static int acknowledgments_match(const save_acknowledgment *left,
+                                 const save_acknowledgment *right) {
+  return left != NULL && right != NULL && left->committed == 1 &&
+         right->committed == 1 && left->payload != NULL &&
+         right->payload != NULL && left->extent_bytes == right->extent_bytes &&
+         left->extent_bytes == LF_MUHTARI_SAVE_MEDIA_BYTES &&
+         left->guest_generation == right->guest_generation &&
+         memcmp(left->payload, right->payload, left->extent_bytes) == 0;
+}
+
+static int acknowledgment_matches_media(const save_acknowledgment *acknowledgment,
+                                        const uint8_t *media,
+                                        uint64_t generation) {
+  return acknowledgment != NULL && media != NULL &&
+         acknowledgment->committed == 1 &&
+         acknowledgment->payload != NULL &&
+         acknowledgment->extent_bytes == LF_MUHTARI_SAVE_MEDIA_BYTES &&
+         acknowledgment->guest_generation == generation &&
+         memcmp(acknowledgment->payload, media,
+                LF_MUHTARI_SAVE_MEDIA_BYTES) == 0;
+}
+
+static save_commit_status commit_save(const char *path, const uint8_t *header,
+                                      const uint8_t *media,
+                                      int inject_partial_write_failure,
+                                      save_acknowledgment *acknowledgment,
+                                      int *temporary_removed) {
   static const char suffix[] = ".stage.XXXXXX";
   size_t path_size = 0U;
   const size_t total_size =
@@ -369,13 +435,21 @@ static int commit_save(const char *path, const uint8_t *header,
   uint8_t *readback = NULL;
   size_t readback_size = 0U;
   int descriptor = -1;
-  int ok = 0;
-  if (path == NULL || header == NULL || media == NULL) {
-    return 0;
+  int temporary_created = 0;
+  save_commit_status result = SAVE_COMMIT_FAILED;
+  save_acknowledgment next_acknowledgment = {0};
+  if (temporary_removed != NULL) {
+    *temporary_removed = 0;
+  }
+  if (path == NULL || header == NULL || media == NULL ||
+      acknowledgment == NULL || temporary_removed == NULL ||
+      (inject_partial_write_failure != 0 &&
+       inject_partial_write_failure != 1)) {
+    return SAVE_COMMIT_FAILED;
   }
   path_size = strlen(path);
   if (path_size > SIZE_MAX - sizeof(suffix)) {
-    return 0;
+    return SAVE_COMMIT_FAILED;
   }
   temporary_path = (char *)malloc(path_size + sizeof(suffix));
   expected = (uint8_t *)malloc(total_size);
@@ -387,7 +461,23 @@ static int commit_save(const char *path, const uint8_t *header,
   memcpy(expected, header, SAVE_HEADER_BYTES);
   memcpy(expected + SAVE_HEADER_BYTES, media, LF_MUHTARI_SAVE_MEDIA_BYTES);
   descriptor = mkstemp(temporary_path);
-  if (descriptor < 0 || !write_all(descriptor, expected, total_size)) {
+  if (descriptor < 0) {
+    goto cleanup;
+  }
+  temporary_created = 1;
+  if (inject_partial_write_failure != 0) {
+    const size_t partial_payload_bytes =
+        (size_t)LF_MUHTARI_SAVE_MEDIA_BYTES / 2U;
+    if (!write_all(descriptor, expected, SAVE_HEADER_BYTES) ||
+        partial_payload_bytes == 0U ||
+        !write_all(descriptor, expected + SAVE_HEADER_BYTES,
+                   partial_payload_bytes)) {
+      goto cleanup;
+    }
+    result = SAVE_COMMIT_INJECTED_PREFIX_FAILURE;
+    goto cleanup;
+  }
+  if (!write_all(descriptor, expected, total_size)) {
     goto cleanup;
   }
   if (close(descriptor) != 0) {
@@ -398,22 +488,37 @@ static int commit_save(const char *path, const uint8_t *header,
   if (rename(temporary_path, path) != 0 ||
       !read_save_file(path, &readback, &readback_size) ||
       readback_size != total_size ||
-      memcmp(readback, expected, total_size) != 0) {
+      memcmp(readback, expected, total_size) != 0 ||
+      !acknowledge_committed_file(path, expected, total_size,
+                                  &next_acknowledgment)) {
     goto cleanup;
   }
-  ok = 1;
+  next_acknowledgment.payload = media;
+  *acknowledgment = next_acknowledgment;
+  result = SAVE_COMMIT_COMMITTED;
 
 cleanup:
   if (descriptor >= 0) {
     (void)close(descriptor);
   }
-  if (ok == 0 && temporary_path != NULL) {
-    (void)unlink(temporary_path);
+  if (temporary_created != 0 && result != SAVE_COMMIT_COMMITTED) {
+    if (unlink(temporary_path) == 0 || errno == ENOENT) {
+      if (access(temporary_path, F_OK) == -1 && errno == ENOENT) {
+        *temporary_removed = 1;
+      } else {
+        result = SAVE_COMMIT_FAILED;
+      }
+    } else {
+      result = SAVE_COMMIT_FAILED;
+    }
+    if (*temporary_removed == 0) {
+      result = SAVE_COMMIT_FAILED;
+    }
   }
   free(readback);
   free(expected);
   free(temporary_path);
-  return ok;
+  return result;
 }
 
 static int verify_discovery(void) {
@@ -514,6 +619,8 @@ static int run_writer(const char *fixture_path, const char *save_path) {
   uint8_t content_digest[32];
   uint8_t *media = NULL;
   uint8_t header[SAVE_HEADER_BYTES];
+  save_acknowledgment acknowledgment = {0};
+  int temporary_removed = 0;
   lf_media_info info = {.struct_size = sizeof(info)};
   lf_instance *instance = NULL;
   int result = 1;
@@ -530,7 +637,10 @@ static int run_writer(const char *fixture_path, const char *save_path) {
     goto cleanup;
   }
   make_save_header(header, content_digest, info.guest_generation);
-  if (!commit_save(save_path, header, media)) {
+  if (commit_save(save_path, header, media, 0, &acknowledgment,
+                  &temporary_removed) != SAVE_COMMIT_COMMITTED ||
+      !acknowledgment_matches_media(&acknowledgment, media,
+                                    info.guest_generation)) {
     (void)fail("same-directory staged commit and exact readback");
     goto cleanup;
   }
@@ -619,6 +729,95 @@ cleanup:
   return result;
 }
 
+static int run_failed_update(const char *fixture_path, const char *save_path) {
+  const size_t expected_save_size =
+      (size_t)SAVE_HEADER_BYTES + (size_t)LF_MUHTARI_SAVE_MEDIA_BYTES;
+  uint8_t *content = NULL;
+  size_t content_size = 0U;
+  uint8_t content_digest[32];
+  uint8_t *saved = NULL;
+  size_t saved_size = 0U;
+  uint8_t *current = NULL;
+  size_t current_size = 0U;
+  uint8_t *media = NULL;
+  uint8_t header[SAVE_HEADER_BYTES];
+  size_t import_calls = 0U;
+  save_acknowledgment previous_acknowledgment = {0};
+  save_acknowledgment host_acknowledgment = {0};
+  save_commit_status commit_status = SAVE_COMMIT_FAILED;
+  lf_media_info info = {.struct_size = sizeof(info)};
+  lf_instance *instance = NULL;
+  int temporary_removed = 0;
+  int result = 1;
+  media = (uint8_t *)malloc(LF_MUHTARI_SAVE_MEDIA_BYTES);
+  if (media == NULL || !verify_discovery() ||
+      !lf_muhtari_oracle_sha256_self_check() ||
+      !read_fixture(fixture_path, &content, &content_size, content_digest) ||
+      !read_save_file(save_path, &saved, &saved_size) ||
+      saved_size != expected_save_size ||
+      !validate_save_header(saved, content_digest) ||
+      !lf_muhtari_save_oracle_matches(saved + SAVE_HEADER_BYTES,
+                                      UINT8_C(1)) ||
+      !acknowledge_committed_file(save_path, saved, saved_size,
+                                  &previous_acknowledgment) ||
+      !acknowledgment_matches_media(
+          &previous_acknowledgment, saved + SAVE_HEADER_BYTES,
+          get_u64_le(saved + 24U)) ||
+      !create_loaded_instance(content, content_size, &instance) ||
+      !copy_media(instance, media, &info) ||
+      !lf_muhtari_save_oracle_is_fresh(media) ||
+      !import_save_envelope(instance, saved, saved_size, content_digest,
+                            &import_calls) ||
+      import_calls != 1U || !copy_media(instance, media, &info) ||
+      !lf_muhtari_save_oracle_matches(media, UINT8_C(1)) ||
+      !advance_to_progress(instance, media, UINT8_C(2), &info) ||
+      !lf_muhtari_save_oracle_matches(media, UINT8_C(2))) {
+    (void)fail("failed update restores the previous commit and reaches 2/2");
+    goto cleanup;
+  }
+
+  host_acknowledgment = previous_acknowledgment;
+  make_save_header(header, content_digest, info.guest_generation);
+  commit_status = commit_save(save_path, header, media, 1,
+                              &host_acknowledgment, &temporary_removed);
+  if (commit_status != SAVE_COMMIT_INJECTED_PREFIX_FAILURE ||
+      temporary_removed == 0 ||
+      !acknowledgments_match(&host_acknowledgment,
+                             &previous_acknowledgment) ||
+      !read_save_file(save_path, &current, &current_size) ||
+      current_size != saved_size ||
+      memcmp(current, saved, saved_size) != 0) {
+    (void)fail("partial pre-rename failure preserves the old save and acknowledgment");
+    goto cleanup;
+  }
+
+  (void)printf(
+      "muhtari_save_failure_writer: prefix-write=failed-before-rename "
+      "committed-file=previous-exact host-ack=previous-exact "
+      "previous=1/1 attempted=2/2 generation-ack=preserved "
+      "stage-cleanup=pass result=pass\n");
+  result = 0;
+
+cleanup:
+  (void)lf_destroy(&instance);
+  free(content);
+  free(saved);
+  free(current);
+  free(media);
+  return result;
+}
+
+static int run_fresh_recovery(const char *fixture_path,
+                              const char *save_path) {
+  if (run_restorer(fixture_path, save_path) != 0) {
+    return 1;
+  }
+  (void)printf(
+      "muhtari_save_recovery: prior-commit=1/1 recovered=1/1 "
+      "continuation=2/2 process=fresh result=pass\n");
+  return 0;
+}
+
 int main(int argc, char **argv) {
   if (argc == 4 && strcmp(argv[1], "--writer") == 0) {
     return run_writer(argv[2], argv[3]);
@@ -626,8 +825,15 @@ int main(int argc, char **argv) {
   if (argc == 4 && strcmp(argv[1], "--restorer") == 0) {
     return run_restorer(argv[2], argv[3]);
   }
+  if (argc == 4 && strcmp(argv[1], "--failed-update") == 0) {
+    return run_failed_update(argv[2], argv[3]);
+  }
+  if (argc == 4 && strcmp(argv[1], "--recovery") == 0) {
+    return run_fresh_recovery(argv[2], argv[3]);
+  }
   (void)fprintf(stderr,
-                "usage: %s (--writer|--restorer) <fixture.a78> <save-file>\n",
+                "usage: %s (--writer|--restorer|--failed-update|--recovery) "
+                "<fixture.a78> <save-file>\n",
                 argv[0]);
   return 2;
 }
