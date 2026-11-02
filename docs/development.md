@@ -42,7 +42,8 @@ Muhtari session, including refusal continuation, indexed video and audio. The
 source checkout, build tree, and original staging path are unavailable during
 the relocated consumer's configure, build, and run stages. The installed
 package resolves declared cores from its colocated package directories, even
-when the consumer supplies conflicting package paths or redirects. The
+when the consumer supplies conflicting package paths or redirects, and rejects
+same-named imported core targets whose archives point elsewhere. The
 installed libfuturo archive has no sanitizer runtime requirement; in-tree
 checks use private instrumented builds, and the relocated Muhtari session
 consumer compiles its own C17 sources with AddressSanitizer and UBSan. The
@@ -66,7 +67,7 @@ The required CTest inventory is:
 | `muhtari_guest_limit` | Checks the exact cumulative frame limit through a private noninstalled test seam. |
 | `muhtari_test_seam_scope` | Confirms that the test-only frame-limit seam is absent from the production archive. |
 | `muhtari_example` | Generates the owned diagnostic, verifies its exact size, SHA-256 and provenance, then runs the public C example. |
-| `muhtari_package_modes` | Builds and consumes a fresh default-off installation and checks explicit source-override rejection. |
+| `muhtari_package_modes` | Builds and consumes a fresh default-off installation, rejects conflicting preloaded core targets, and checks explicit source-override rejection. |
 | `nesturbator_load_corpus` | Executes all 307 literal load-matrix cases with an exact-size ASan boundary at each submitted content extent, plus unloaded/loaded-refusal preservation or classification-only destruction as assigned. |
 | `nesturbator_load_allocations` | Sweeps every observed allocation ordinal in 21 valid layout classes over unloaded and loaded histories. |
 | `nesturbator_load_positives` | Checks separate default/explicit-default, replacement/reset, and known trainer executable positives. |

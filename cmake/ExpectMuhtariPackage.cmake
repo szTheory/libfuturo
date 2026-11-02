@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 foreach(_required_var IN ITEMS PROJECT_ROOT PACKAGE_TEST_ROOT PACKAGE_C_COMPILER
-    PACKAGE_OSX_ARCHITECTURES PACKAGE_OSX_SYSROOT)
+    PACKAGE_OSX_ARCHITECTURES PACKAGE_OSX_SYSROOT PACKAGE_SOURCE_BUILD)
   if(NOT DEFINED ${_required_var} OR "${${_required_var}}" STREQUAL "")
     message(FATAL_ERROR
       "muhtari_package_modes: required variable ${_required_var} is missing")
@@ -37,6 +37,35 @@ function(run_checked label timeout_seconds)
   endif()
   set(_stdout "${_stdout}" PARENT_SCOPE)
   set(_stderr "${_stderr}" PARENT_SCOPE)
+endfunction()
+
+function(run_core_identity_conflict core_name install_prefix expected_muhtari)
+  set(_conflict_build "${_scratch_root}/${core_name}-conflict-build")
+  execute_process(
+    COMMAND "${CMAKE_COMMAND}" -S "${_consumer_source}" -B "${_conflict_build}"
+      "-DEXPECTED_INSTALL_PREFIX=${install_prefix}"
+      "-DEXPECTED_MUHTARI_ENABLED=${expected_muhtari}"
+      "-DLIBFUTURO_PRELOADED_CORE_CONFLICT=${core_name}"
+      "-DCMAKE_BUILD_TYPE=Debug"
+      "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
+      "-DCMAKE_OSX_ARCHITECTURES=${PACKAGE_OSX_ARCHITECTURES}"
+      "-DCMAKE_OSX_SYSROOT=${PACKAGE_OSX_SYSROOT}"
+    RESULT_VARIABLE _result
+    OUTPUT_VARIABLE _stdout
+    ERROR_VARIABLE _stderr
+    TIMEOUT 60
+  )
+  if(NOT "${_result}" STREQUAL "0")
+    message(FATAL_ERROR
+      "muhtari_package_modes: ${core_name} target conflict configure failed (${_result})\n${_stdout}\n${_stderr}")
+  endif()
+  set(_marker
+    "core_identity_conflict: core=${core_name} rejected=pass")
+  string(FIND "${_stdout}\n${_stderr}" "${_marker}" _marker_index)
+  if(_marker_index EQUAL -1)
+    message(FATAL_ERROR
+      "muhtari_package_modes: ${core_name} target conflict control lacked its marker\n${_stdout}\n${_stderr}")
+  endif()
 endfunction()
 
 execute_process(COMMAND date +%s OUTPUT_VARIABLE _default_start
@@ -116,6 +145,27 @@ if(_consumer_marker EQUAL -1)
     "muhtari_package_modes: downstream default-off consumer marker is missing\n${_consumer_output}")
 endif()
 
+run_core_identity_conflict(nesturbator "${_install_prefix}" OFF)
+
+# Reuse the current enabled build's selected artifacts to verify that a
+# preloaded Muhtari target cannot substitute another archive either.
+set(_enabled_prefix "${_scratch_root}/enabled-prefix")
+run_checked("enabled package install for identity controls" 90
+  "${CMAKE_COMMAND}" --install "${PACKAGE_SOURCE_BUILD}"
+  --prefix "${_enabled_prefix}")
+foreach(_required_artifact IN ITEMS
+    "${_enabled_prefix}/lib/cmake/libfuturo/libfuturoConfig.cmake"
+    "${_enabled_prefix}/lib/cmake/nesturbator/nesturbatorConfig.cmake"
+    "${_enabled_prefix}/lib/cmake/muhtari/muhtariConfig.cmake"
+    "${_enabled_prefix}/lib/libnesturbator.a"
+    "${_enabled_prefix}/lib/libmuhtari.a")
+  if(NOT EXISTS "${_required_artifact}")
+    message(FATAL_ERROR
+      "muhtari_package_modes: enabled identity-control artifact is missing: ${_required_artifact}")
+  endif()
+endforeach()
+run_core_identity_conflict(muhtari "${_enabled_prefix}" ON)
+
 execute_process(COMMAND date +%s OUTPUT_VARIABLE _override_start
   OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE _date_result)
 if(NOT "${_date_result}" STREQUAL "0" OR NOT _override_start MATCHES "^[0-9]+$")
@@ -156,4 +206,4 @@ math(EXPR _default_seconds "${_override_start} - ${_default_start}")
 math(EXPR _override_seconds "${_end} - ${_override_start}")
 file(REMOVE_RECURSE "${_scratch_root}")
 message(STATUS
-  "muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable override=exact-source-gate result=pass default-off-seconds=${_default_seconds} override-seconds=${_override_seconds}")
+  "muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable core-target-conflicts=nesturbator,muhtari override=exact-source-gate result=pass default-off-seconds=${_default_seconds} override-seconds=${_override_seconds}")

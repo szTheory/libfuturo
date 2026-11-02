@@ -14,6 +14,56 @@ if(NOT DEFINED EXPECTED_MUHTARI_ENABLED)
 endif()
 file(REAL_PATH "${EXPECTED_INSTALL_PREFIX}" _expected_prefix)
 
+# A package config must reject a same-named imported core selected from a
+# different installation before it exposes libfuturo's imported target.
+if(DEFINED LIBFUTURO_PRELOADED_CORE_CONFLICT)
+  set(_foreign_core_dir "${CMAKE_BINARY_DIR}/foreign-core")
+  file(MAKE_DIRECTORY "${_foreign_core_dir}")
+  if(LIBFUTURO_PRELOADED_CORE_CONFLICT STREQUAL "nesturbator")
+    set(_foreign_core_archive "${_foreign_core_dir}/libnesturbator.a")
+    file(WRITE "${_foreign_core_archive}" "foreign Nesturbator archive\n")
+    add_library(nesturbator::nesturbator STATIC IMPORTED GLOBAL)
+    set_target_properties(nesturbator::nesturbator PROPERTIES
+      IMPORTED_CONFIGURATIONS DEBUG
+      IMPORTED_LOCATION_DEBUG "${_foreign_core_archive}")
+  elseif(LIBFUTURO_PRELOADED_CORE_CONFLICT STREQUAL "muhtari")
+    if(NOT EXPECTED_MUHTARI_ENABLED)
+      message(FATAL_ERROR
+        "Muhtari target conflict requires an enabled installed package")
+    endif()
+    include("${_expected_prefix}/lib/cmake/nesturbator/nesturbatorConfig.cmake")
+    if(NOT TARGET nesturbator::nesturbator)
+      message(FATAL_ERROR
+        "could not preload the colocated Nesturbator target for Muhtari conflict control")
+    endif()
+    set(_foreign_core_archive "${_foreign_core_dir}/libmuhtari.a")
+    file(WRITE "${_foreign_core_archive}" "foreign Muhtari archive\n")
+    add_library(muhtari::muhtari STATIC IMPORTED GLOBAL)
+    set_target_properties(muhtari::muhtari PROPERTIES
+      IMPORTED_CONFIGURATIONS DEBUG
+      IMPORTED_LOCATION_DEBUG "${_foreign_core_archive}")
+  else()
+    message(FATAL_ERROR
+      "unsupported preloaded core conflict '${LIBFUTURO_PRELOADED_CORE_CONFLICT}'")
+  endif()
+
+  find_package(libfuturo CONFIG QUIET
+    PATHS "${_expected_prefix}/lib/cmake/libfuturo"
+    NO_DEFAULT_PATH)
+  if(libfuturo_FOUND)
+    message(FATAL_ERROR
+      "libfuturo accepted conflicting preloaded ${LIBFUTURO_PRELOADED_CORE_CONFLICT} target")
+  endif()
+  if(NOT libfuturo_NOT_FOUND_MESSAGE MATCHES
+      "does not resolve to the colocated archive")
+    message(FATAL_ERROR
+      "the ${LIBFUTURO_PRELOADED_CORE_CONFLICT} conflict was not rejected by the identity check: '${libfuturo_NOT_FOUND_MESSAGE}'")
+  endif()
+  message(STATUS
+    "core_identity_conflict: core=${LIBFUTURO_PRELOADED_CORE_CONFLICT} rejected=pass")
+  return()
+endif()
+
 # A package redirect must not be able to replace the core selected by the
 # installed libfuturo package config.
 file(MAKE_DIRECTORY "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}")
