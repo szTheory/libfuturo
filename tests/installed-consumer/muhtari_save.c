@@ -613,6 +613,52 @@ static int advance_to_progress(lf_instance *instance, uint8_t *media,
   return 0;
 }
 
+static int run_save_oracle_probe(const char *fixture_path,
+                                 int deliberately_wrong) {
+  uint8_t *content = NULL;
+  size_t content_size = 0U;
+  uint8_t content_digest[32];
+  uint8_t *media = NULL;
+  lf_media_info info = {.struct_size = sizeof(info)};
+  lf_instance *instance = NULL;
+  int result = 1;
+
+  media = (uint8_t *)malloc(LF_MUHTARI_SAVE_MEDIA_BYTES);
+  if (media == NULL ||
+      !read_fixture(fixture_path, &content, &content_size, content_digest) ||
+      !create_loaded_instance(content, content_size, &instance) ||
+      !copy_media(instance, media, &info) ||
+      !advance_to_progress(instance, media, UINT8_C(1), &info)) {
+    (void)fail("save oracle probe reaches normal 1/1 progress");
+    goto cleanup;
+  }
+
+  if (deliberately_wrong != 0) {
+    if (lf_muhtari_save_oracle_matches(media, UINT8_C(2))) {
+      (void)fail("deliberately wrong 2/2 expectation unexpectedly matched");
+      goto cleanup;
+    }
+    (void)fprintf(stderr,
+                  "muhtari_save_oracle: full-span mismatch expected=2/2 "
+                  "actual=1/1\n");
+    result = 1;
+  } else {
+    if (!lf_muhtari_save_oracle_matches(media, UINT8_C(1))) {
+      (void)fail("normal full-span 1/1 expectation");
+      goto cleanup;
+    }
+    (void)printf(
+        "muhtari_save_oracle: normal full-span progress=1/1 result=pass\n");
+    result = 0;
+  }
+
+cleanup:
+  (void)lf_destroy(&instance);
+  free(content);
+  free(media);
+  return result;
+}
+
 static int run_writer(const char *fixture_path, const char *save_path) {
   uint8_t *content = NULL;
   size_t content_size = 0U;
@@ -819,6 +865,12 @@ static int run_fresh_recovery(const char *fixture_path,
 }
 
 int main(int argc, char **argv) {
+  if (argc == 3 && strcmp(argv[1], "--oracle-positive") == 0) {
+    return run_save_oracle_probe(argv[2], 0);
+  }
+  if (argc == 3 && strcmp(argv[1], "--wrong-save-oracle") == 0) {
+    return run_save_oracle_probe(argv[2], 1);
+  }
   if (argc == 4 && strcmp(argv[1], "--writer") == 0) {
     return run_writer(argv[2], argv[3]);
   }
@@ -833,7 +885,9 @@ int main(int argc, char **argv) {
   }
   (void)fprintf(stderr,
                 "usage: %s (--writer|--restorer|--failed-update|--recovery) "
-                "<fixture.a78> <save-file>\n",
-                argv[0]);
+                "<fixture.a78> <save-file>\n"
+                "       %s (--oracle-positive|--wrong-save-oracle) "
+                "<fixture.a78>\n",
+                argv[0], argv[0]);
   return 2;
 }
