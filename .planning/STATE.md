@@ -5,10 +5,10 @@ milestone_name: Muhtari Second-Core Contract Proof
 current_phase: 5
 current_phase_name: Installed Muhtari Session
 status: planning
-stopped_at: Phase 5 context gathered
-last_updated: "2026-11-02T17:21:28.904Z"
+stopped_at: Phase 5 planning complete
+last_updated: "2026-11-02T17:22:01Z"
 last_activity: 2026-11-02
-last_activity_desc: Maintainer approved the seven-requirement v1.1 roadmap across Phases 5–6
+last_activity_desc: Phase 5 plans passed independent review and planning gates; execution has not started
 state_head: 6cc085aa65fb3794cd0085a5c734318f4d6c4098
 progress:
   total_phases: 2
@@ -24,20 +24,20 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-02)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** OpenGSD v1.1 roadmap is approved for the bounded Muhtari second-core proof. Phase 5 discussion is next; software release target 0.1.0 remains unpublished.
+**Current focus:** Phase 5 is planned for the bounded Muhtari second-core proof. Execution has not started and still needs separate authorization; software release target 0.1.0 remains unpublished.
 
 ## Current Position
 
 Phase: 5 (Installed Muhtari Session) — READY TO EXECUTE
-Plan: Not started; plan count TBD
-Status: Roadmap approved; Phase 5 discussion is next; execution not started
-Last activity: 2026-11-02 — Maintainer approved the seven-requirement v1.1 roadmap across Phases 5–6
+Plan: 0/3 execution plans complete; 3 plans in 3 sequential waves
+Status: Phase 5 planning and independent review complete; execution has not started and requires separate authorization
+Last activity: 2026-11-02 — Phase 5 plans passed independent review and planning gates; execution has not started
 
 Progress: [░░░░░░░░░░] 0% (v1.1; no implementation or verification completed)
 
 ## Performance Metrics
 
-Active v1.1: 0 completed plans; plan counts remain TBD. The metrics below are retained v1.0 history and do not count toward v1.1 progress.
+Active v1.1: 0 completed execution plans; Phase 5 has 3 planned plans and Phase 6 remains unplanned. The metrics below are retained v1.0 history and do not count toward v1.1 progress.
 
 **Velocity:**
 - Total plans completed: 20
@@ -153,11 +153,11 @@ No open artifact items were acknowledged at v1.0 close. Initial product deferral
 
 ## Session Continuity
 
-Last session: 2026-11-02T16:18:28.360Z
-Stopped at: Phase 5 context gathered
-Resume file: .planning/phases/05-installed-muhtari-session/05-CONTEXT.md
-Next useful action: Run $gsd-plan-phase 5 to create the Phase 5 implementation plan from the saved decisions. Execution still requires separate authorization.
+Last session: 2026-11-02T17:22:01Z
+Stopped at: Phase 5 planning complete; execution not started
+Resume file: .planning/phases/05-installed-muhtari-session/05-01-PLAN.md
+Next useful action: Run $gsd-execute-phase 5 to execute the three approved plan waves. Execution still requires separate authorization.
 
 ## Operator Next Steps
 
-- Run `$gsd-discuss-phase 5` to gather Phase 5 implementation context. Phase execution still requires its own authorization.
+- Run `$gsd-execute-phase 5` to execute the three approved Phase 5 plan waves. Execution still requires separate authorization.
