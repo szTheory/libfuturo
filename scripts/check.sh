@@ -188,10 +188,16 @@ if run_bounded "CMake configure and public dependency fetch" \
       -DCMAKE_C_COMPILER="$CLANG_PATH" \
       -DCMAKE_OSX_ARCHITECTURES=arm64 \
       -DCMAKE_OSX_SYSROOT="$SDK_PATH" \
-      -DFETCHCONTENT_QUIET=OFF; then
+      -DFETCHCONTENT_QUIET=OFF \
+      -DLIBFUTURO_ENABLE_MUHTARI=ON; then
   :
 else
   exit "$?"
+fi
+
+if ! grep -Fqx 'LIBFUTURO_ENABLE_MUHTARI:BOOL=ON' "$BUILD_DIR/CMakeCache.txt"; then
+  printf '%s\n' 'error: canonical configure did not retain LIBFUTURO_ENABLE_MUHTARI=ON' >&2
+  exit 3
 fi
 
 TEST_MANIFEST="$BUILD_DIR/required-tests.txt"
@@ -225,6 +231,7 @@ EXPECTED_REQUIRED_TESTS=(
   oracle_negative_control
   nesturbator_probe
   nesturbator_session
+  muhtari_session
   nesturbator_load_corpus
   instrumentation_scope
   nesturbator_load_allocations
@@ -257,6 +264,7 @@ EXPECTED_REQUIRED_TARGETS=(
   synthetic_boundaries
   nesturbator_probe
   nesturbator_session
+  muhtari_session
   nesturbator_load_corpus
   conformance
 )
@@ -281,6 +289,7 @@ done
 EXPECTED_ROUTE_ROWS+=(
   'consumer|installed_consumer_save_restart|required'
   'consumer|installed_consumer_load_refusal|required'
+  'consumer|installed_muhtari_session|required'
   'unsupported|hosted_current_profile|unsupported'
 )
 EXPECTED_ROUTE_LIST="$(printf '%s\n' "${EXPECTED_ROUTE_ROWS[@]}" | LC_ALL=C sort)"
@@ -418,6 +427,7 @@ fi
 cat > "$EXPECTED_MARKERS_FILE" <<'MARKERS'
 nesturbator_probe|nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass
 nesturbator_session|nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass
+muhtari_session|muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass
 nesturbator_load_corpus|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass
 instrumentation_scope|instrumentation_scope: controls=10 actual_units=22 normal_archives=clean assertion-complete=true result=pass
 nesturbator_load_allocations|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=allocations layout_count=21 observed_ordinals=complete histories=unloaded,loaded ownership-balanced=true assertion-complete=true result=pass
@@ -432,7 +442,7 @@ nesturbator_save_restart|nesturbator_save_restart: fixture-digest=sha256:2282919
 nesturbator_save_restart|nesturbator_save_restart: real-save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass
 nesturbator_save_restart|nesturbator_save_restart: failed-write-recovery=old-commit-old-ack-fresh-restorer result=pass
 conformance|conformance: positive API assertions pass; isolated load and guest-time violations fail with their exact obligation diagnostics
-required_result_controls|required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer result=pass
+required_result_controls|required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link result=pass
 process_tree_cleanup|process_tree_cleanup: late TERM-resistant descendant stopped after leader exit; result=pass
 MARKERS
 

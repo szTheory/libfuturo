@@ -1,7 +1,8 @@
 #!/bin/sh
 set -eu
 MODE=${1---smoke}
-if [ "$MODE" != "--smoke" ] && [ "$MODE" != "--save-restart" ]; then
+if [ "$MODE" != "--smoke" ] && [ "$MODE" != "--save-restart" ] &&
+   [ "$MODE" != "--muhtari-session" ]; then
   echo "relocation consumer: unsupported mode '$MODE'" >&2
   exit 2
 fi
@@ -30,8 +31,17 @@ EXPECTED_CORE_ORIGIN=$(sed -nE 's/^set\(_nesturbator_repository "([^"]+)"\)$/\1/
 EXPECTED_CORE_COMMIT=$(sed -nE 's/^set\(_nesturbator_commit "([^"]+)"\)$/\1/p' \
   "$ROOT_DIR/cmake/NesturbatorProbe.cmake")
 CORE_SOURCE=$(sed -n 's/^nesturbator_SOURCE_DIR:STATIC=//p' "$BUILD_DIR/CMakeCache.txt")
+EXPECTED_MUHTARI_ORIGIN=$(sed -nE 's/^set\(_muhtari_repository "([^"]+)"\)$/\1/p' \
+  "$ROOT_DIR/cmake/MuhtariProbe.cmake")
+EXPECTED_MUHTARI_COMMIT=$(sed -nE 's/^set\(_muhtari_commit "([^"]+)"\)$/\1/p' \
+  "$ROOT_DIR/cmake/MuhtariProbe.cmake")
+MUHTARI_SOURCE=$(sed -n 's/^muhtari_SOURCE_DIR:STATIC=//p' "$BUILD_DIR/CMakeCache.txt")
+MUHTARI_ENABLED=$(sed -n 's/^LIBFUTURO_ENABLE_MUHTARI:BOOL=//p' \
+  "$BUILD_DIR/CMakeCache.txt")
 if [ -z "$SOURCE_COMMIT" ] || [ -z "$EXPECTED_CORE_ORIGIN" ] ||
-   [ -z "$EXPECTED_CORE_COMMIT" ] || [ -z "$CORE_SOURCE" ]; then
+   [ -z "$EXPECTED_CORE_COMMIT" ] || [ -z "$CORE_SOURCE" ] ||
+   [ -z "$EXPECTED_MUHTARI_ORIGIN" ] || [ -z "$EXPECTED_MUHTARI_COMMIT" ] ||
+   [ -z "$MUHTARI_SOURCE" ] || [ "$MUHTARI_ENABLED" != ON ]; then
   echo 'relocation consumer: could not establish source or dependency identity' >&2
   exit 1
 fi
@@ -40,6 +50,15 @@ CORE_COMMIT=$(git -C "$CORE_SOURCE" rev-parse HEAD)
 if [ "$CORE_ORIGIN" != "$EXPECTED_CORE_ORIGIN" ] ||
    [ "$CORE_COMMIT" != "$EXPECTED_CORE_COMMIT" ]; then
   echo 'relocation consumer: acquired dependency identity differs from the declared pin' >&2
+  exit 1
+fi
+MUHTARI_ORIGIN=$(git -C "$MUHTARI_SOURCE" remote get-url origin)
+MUHTARI_COMMIT=$(git -C "$MUHTARI_SOURCE" rev-parse HEAD)
+MUHTARI_STATUS=$(git -C "$MUHTARI_SOURCE" status --porcelain=v1 --untracked-files=all)
+if [ "$MUHTARI_ORIGIN" != "$EXPECTED_MUHTARI_ORIGIN" ] ||
+   [ "$MUHTARI_COMMIT" != "$EXPECTED_MUHTARI_COMMIT" ] ||
+   [ -n "$MUHTARI_STATUS" ]; then
+  echo 'relocation consumer: acquired Muhtari identity or clean-source check failed' >&2
   exit 1
 fi
 umask 077
@@ -52,6 +71,7 @@ MOVED_PREFIX="$SCRATCH/moved-prefix"
 CONSUMER_SOURCE="$SCRATCH/consumer-source"
 CONSUMER_BUILD="$SCRATCH/consumer-build"
 AMBIENT_NESTURBATOR_DIR="$SCRATCH/ambient-nesturbator"
+AMBIENT_MUHTARI_DIR="$SCRATCH/ambient-muhtari"
 REPORT_TMP="$SCRATCH/relocation-report.txt"
 REPORT_ROOT="$BUILD_DIR/relocation-reports"
 REPORT_PATH="$REPORT_ROOT/relocate-$NONCE.txt"
@@ -114,6 +134,8 @@ protect_original_paths() {
 }
 if [ "$MODE" = "--save-restart" ]; then
   printf 'format=libfuturo-relocation-save-restart-v1\n' > "$REPORT_TMP"
+elif [ "$MODE" = "--muhtari-session" ]; then
+  printf 'format=libfuturo-relocation-muhtari-session-v1\n' > "$REPORT_TMP"
 else
   printf 'format=libfuturo-relocation-smoke-v1\n' > "$REPORT_TMP"
 fi
@@ -123,6 +145,8 @@ printf 'source_commit=%s\n' "$SOURCE_COMMIT" >> "$REPORT_TMP"
 printf 'source_worktree=%s\n' "$SOURCE_WORKTREE" >> "$REPORT_TMP"
 printf 'dependency_origin=%s\n' "$CORE_ORIGIN" >> "$REPORT_TMP"
 printf 'dependency_commit=%s\n' "$CORE_COMMIT" >> "$REPORT_TMP"
+printf 'muhtari_dependency_origin=%s\n' "$MUHTARI_ORIGIN" >> "$REPORT_TMP"
+printf 'muhtari_dependency_commit=%s\n' "$MUHTARI_COMMIT" >> "$REPORT_TMP"
 
 # Calibrate normal cleanup against the real checkout, build, and staging paths.
 /bin/mkdir -p "$CONTROL_STAGE"
@@ -239,7 +263,13 @@ TOOL_PATH="$(dirname "$CMAKE_BIN"):$(dirname "$CLANG_PATH"):/usr/bin:/bin:/usr/s
 "$CMAKE_BIN" --install "$BUILD_DIR" --prefix "$STAGE_PREFIX"
 if [ ! -f "$STAGE_PREFIX/lib/cmake/libfuturo/libfuturoConfig.cmake" ] ||
    [ ! -f "$STAGE_PREFIX/lib/cmake/nesturbator/nesturbatorConfig.cmake" ] ||
+   [ ! -f "$STAGE_PREFIX/lib/cmake/muhtari/muhtariConfig.cmake" ] ||
+   [ ! -f "$STAGE_PREFIX/lib/cmake/muhtari/muhtariConfigVersion.cmake" ] ||
+   [ ! -f "$STAGE_PREFIX/lib/libmuhtari.a" ] ||
+   [ ! -f "$STAGE_PREFIX/include/muhtari.h" ] ||
    [ ! -f "$STAGE_PREFIX/share/licenses/libfuturo/LICENSE" ] ||
+   [ ! -f "$STAGE_PREFIX/share/licenses/muhtari/LICENSE" ] ||
+   [ ! -f "$STAGE_PREFIX/share/licenses/muhtari/THIRD-PARTY-NOTICES.md" ] ||
    [ ! -f "$STAGE_PREFIX/LICENSE" ]; then
   echo 'relocation consumer: installed package config, archive, or notice is missing' >&2
   exit 1
@@ -251,6 +281,9 @@ fi
 /bin/cp "$ROOT_DIR/tests/installed-consumer/nesturbator_load.c" "$CONSUMER_SOURCE/nesturbator_load.c"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/nesturbator_save_fixture.h" "$CONSUMER_SOURCE/nesturbator_save_fixture.h"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/nesturbator_save_oracle.h" "$CONSUMER_SOURCE/nesturbator_save_oracle.h"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_session.c" "$CONSUMER_SOURCE/muhtari_session.c"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_fixture.h" "$CONSUMER_SOURCE/muhtari_fixture.h"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_oracle.h" "$CONSUMER_SOURCE/muhtari_oracle.h"
 /bin/mv "$STAGE_ROOT" "$SCRATCH/original-stage"
 /bin/mv "$SCRATCH/original-stage/prefix" "$MOVED_PREFIX"
 /bin/rmdir "$SCRATCH/original-stage"
@@ -366,12 +399,18 @@ mkdir -p "$AMBIENT_NESTURBATOR_DIR"
 cat > "$AMBIENT_NESTURBATOR_DIR/nesturbatorConfig.cmake" <<'CMAKE'
 message(FATAL_ERROR "ambient nesturbator_DIR package was incorrectly selected")
 CMAKE
+mkdir -p "$AMBIENT_MUHTARI_DIR"
+cat > "$AMBIENT_MUHTARI_DIR/muhtariConfig.cmake" <<'CMAKE'
+message(FATAL_ERROR "ambient muhtari_DIR package was incorrectly selected")
+CMAKE
 run_isolated_stage configure 60 /usr/bin/env -i \
   "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
   "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
   -S "$CONSUMER_SOURCE" -B "$CONSUMER_BUILD" \
   -DEXPECTED_INSTALL_PREFIX="$MOVED_PREFIX" \
+  -DEXPECTED_MUHTARI_ENABLED=ON \
   -Dnesturbator_DIR="$AMBIENT_NESTURBATOR_DIR" \
+  -Dmuhtari_DIR="$AMBIENT_MUHTARI_DIR" \
   -DCMAKE_PREFIX_PATH="$MOVED_PREFIX" \
   -DCMAKE_FIND_ROOT_PATH="$MOVED_PREFIX" \
   -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
@@ -390,7 +429,8 @@ run_isolated_stage build 60 /usr/bin/env -i \
   "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
   --build "$CONSUMER_BUILD" \
   --target nesturbator_installed_consumer nesturbator_installed_link_check \
-    nesturbator_installed_load \
+    nesturbator_installed_load muhtari_installed_consumer \
+    muhtari_installed_link_check \
   --parallel 2
 PLAIN_LINK_CHECK="$CONSUMER_BUILD/nesturbator_installed_link_check"
 if [ ! -x "$PLAIN_LINK_CHECK" ]; then
@@ -400,6 +440,28 @@ fi
 PLAIN_LINK_HASH=$(/usr/bin/shasum -a 256 "$PLAIN_LINK_CHECK" | awk '{print $1}')
 printf 'plain_consumer_link=no-sanitizer-runtime-required:pass\n' >> "$REPORT_TMP"
 printf 'plain_consumer_executable_sha256=sha256:%s\n' "$PLAIN_LINK_HASH" \
+  >> "$REPORT_TMP"
+MUHTARI_LINK_CHECK="$CONSUMER_BUILD/muhtari_installed_link_check"
+if [ ! -x "$MUHTARI_LINK_CHECK" ]; then
+  echo 'relocation consumer: unsanitized Muhtari downstream link check is missing' >&2
+  exit 1
+fi
+MUHTARI_LINK_HASH=$(/usr/bin/shasum -a 256 "$MUHTARI_LINK_CHECK" | awk '{print $1}')
+if run_isolated_stage muhtari-plain-link 30 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" "$MUHTARI_LINK_CHECK"; then
+  :
+else
+  exit "$?"
+fi
+MUHTARI_MARKER='muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass'
+if ! grep -Fq "$MUHTARI_MARKER" "$SCRATCH/muhtari-plain-link.log"; then
+  echo 'relocation consumer: unsanitized Muhtari link did not run the installed session' >&2
+  cat "$SCRATCH/muhtari-plain-link.log" >&2
+  exit 1
+fi
+printf 'muhtari_plain_link=no-sanitizer-runtime-required:pass\n' >> "$REPORT_TMP"
+printf 'muhtari_plain_executable_sha256=sha256:%s\n' "$MUHTARI_LINK_HASH" \
   >> "$REPORT_TMP"
 LOAD_REFUSAL_STARTED=$(date +%s)
 if run_isolated_stage load-refusal 30 /usr/bin/env -i \
@@ -432,6 +494,60 @@ printf 'load-refusal-executable-sha256=sha256:%s\n' "$LOAD_REFUSAL_HASH" \
   >> "$REPORT_TMP"
 printf 'load-refusal-elapsed-seconds=%s\n' "$LOAD_REFUSAL_ELAPSED" \
   >> "$REPORT_TMP"
+MUHTARI_FIXTURE_PATH="$SCRATCH/generated-muhtari-diagnostic.a78"
+if run_isolated_stage muhtari-fixture-generation 10 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" \
+    "$CONSUMER_BUILD/muhtari_installed_consumer" \
+    --emit-fixture "$MUHTARI_FIXTURE_PATH"; then
+  :
+else
+  exit "$?"
+fi
+if [ ! -f "$MUHTARI_FIXTURE_PATH" ] ||
+   ! grep -Fq \
+     'muhtari_fixture: bytes=16512 source=project-authored-C-generator license=Apache-2.0 output=build-only result=pass' \
+     "$SCRATCH/muhtari-fixture-generation.log"; then
+  echo 'relocation consumer: Muhtari diagnostic extent or provenance is missing' >&2
+  cat "$SCRATCH/muhtari-fixture-generation.log" >&2
+  exit 1
+fi
+MUHTARI_FIXTURE_HASH=$(/usr/bin/shasum -a 256 "$MUHTARI_FIXTURE_PATH" | awk '{print $1}')
+printf 'muhtari-fixture-bytes=16512\n' >> "$REPORT_TMP"
+printf 'muhtari-fixture-sha256=sha256:%s\n' "$MUHTARI_FIXTURE_HASH" \
+  >> "$REPORT_TMP"
+printf 'muhtari-fixture-provenance=project-authored-C-generator license=Apache-2.0 output=build-only\n' \
+  >> "$REPORT_TMP"
+printf 'muhtari-fixture-generator=C17 %s\n' "$CLANG_VERSION" >> "$REPORT_TMP"
+printf 'muhtari-fixture-generation: checked=16512 source=project-authored-C-generator license=Apache-2.0 output=build-only result=pass\n' \
+  >> "$REPORT_TMP"
+MUHTARI_SESSION_STARTED=$(date +%s)
+if run_isolated_stage muhtari-session 30 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" ctest --test-dir "$CONSUMER_BUILD" \
+    -R '^muhtari_installed_consumer$' --output-on-failure --verbose \
+    --no-tests=error --output-junit "$SCRATCH/muhtari-session.junit.xml"; then
+  MUHTARI_SESSION_STATUS=0
+else
+  MUHTARI_SESSION_STATUS=$?
+  exit "$MUHTARI_SESSION_STATUS"
+fi
+MUHTARI_SESSION_ELAPSED=$(($(date +%s) - MUHTARI_SESSION_STARTED))
+MUHTARI_SESSION_EXECUTABLE="$CONSUMER_BUILD/muhtari_installed_consumer"
+if [ ! -x "$MUHTARI_SESSION_EXECUTABLE" ] ||
+   ! grep -Fq "$MUHTARI_MARKER" "$SCRATCH/muhtari-session.log"; then
+  echo 'relocation consumer: installed Muhtari session marker is missing or incorrect' >&2
+  cat "$SCRATCH/muhtari-session.log" >&2
+  exit 1
+fi
+MUHTARI_SESSION_HASH=$(/usr/bin/shasum -a 256 "$MUHTARI_SESSION_EXECUTABLE" | awk '{print $1}')
+printf 'muhtari-session=passed\n' >> "$REPORT_TMP"
+printf 'muhtari-session-exit=%s\n' "$MUHTARI_SESSION_STATUS" >> "$REPORT_TMP"
+printf 'muhtari-session-executable-sha256=sha256:%s\n' "$MUHTARI_SESSION_HASH" \
+  >> "$REPORT_TMP"
+printf 'muhtari-session-elapsed-seconds=%s\n' "$MUHTARI_SESSION_ELAPSED" \
+  >> "$REPORT_TMP"
+printf 'muhtari-session-marker=%s\n' "$MUHTARI_MARKER" >> "$REPORT_TMP"
 run_isolated_stage run 30 /usr/bin/env -i \
   "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
   "DEVELOPER_DIR=$DEVELOPER_DIR" \
@@ -444,6 +560,7 @@ if ! grep -Fq \
   exit 1
 fi
 printf 'success-marker=nesturbator_installed_consumer\n' >> "$REPORT_TMP"
+printf 'success-marker=muhtari_installed_consumer\n' >> "$REPORT_TMP"
 printf 'consumer-av-marker=source:2338608ab184f040620a30d17756f5e06a42d4e3 profile:nesturbator-ntsc-v1 input,frame,av:pass\n' >> "$REPORT_TMP"
 cat "$CONSUMER_BUILD/package-resolution.txt" >> "$REPORT_TMP"
 printf 'ambient_nesturbator_override=ignored\n' >> "$REPORT_TMP"
@@ -571,6 +688,8 @@ printf 'installed_file_count=%s\n' "$INSTALLED_FILE_COUNT" >> "$REPORT_TMP"
 REPORT_REL=$(printf '%s' "$REPORT_PATH" | sed "s|^$ROOT_DIR/||")
 if [ "$MODE" = "--save-restart" ]; then
   printf 'relocation consumer: save/restart passed; evidence=%s\n' "$REPORT_REL"
+elif [ "$MODE" = "--muhtari-session" ]; then
+  printf 'relocation consumer: Muhtari session passed; evidence=%s\n' "$REPORT_REL"
 else
   printf 'relocation consumer: smoke passed; evidence=%s\n' "$REPORT_REL"
 fi

@@ -33,7 +33,9 @@ typedef enum lf_capability {
 
 typedef enum lf_time_unit {
   LF_TIME_SYNTHETIC_STEP = 1,
-  /* One completed machine frame; not elapsed host time. */
+  /* One completed profile frame-advance interval. The initial interval may
+     be shorter than later intervals; this is guest-work progress, not an
+     assertion that every unit has equal elapsed duration. */
   LF_TIME_FRAME = 2,
   /* Source-reported cumulative NES ticks, in half-master-clock periods. */
   LF_TIME_NES_HALF_MASTER_TICK = 3
@@ -45,7 +47,8 @@ typedef enum lf_input_sampling {
 
 typedef enum lf_video_format {
   LF_VIDEO_GRAY8 = 1,
-  LF_VIDEO_RGB24 = 2
+  LF_VIDEO_RGB24 = 2,
+  LF_VIDEO_INDEX8 = 3
 } lf_video_format;
 
 typedef enum lf_audio_encoding {
@@ -76,7 +79,8 @@ typedef struct lf_input {
   size_t struct_size;
   /* synthetic-v1 uses bits 0-1. nesturbator-ntsc-v1 uses bits 0-7 for
      port 0 (A, B, Select, Start, Up, Down, Left, Right) and bits 8-15 for
-     port 1 in the same order. */
+     port 1 in the same order. muhtari-ntsc-v1 uses bit 0 and bits 4-7 for
+     port 0 (Button 1, Up, Down, Left, Right) and bits 8, 12-15 for port 1. */
   uint32_t buttons;
 } lf_input;
 
@@ -177,6 +181,10 @@ typedef struct lf_profile {
   size_t media_extent_bytes;
   size_t max_content_bytes;
   const char *effective_configuration_id;
+  /* Exact steady-state frame rate when declared. Both are positive integers,
+     or both are zero when cadence is undeclared or inapplicable. */
+  uint32_t frame_rate_numerator;
+  uint32_t frame_rate_denominator;
 } lf_profile;
 
 /* Profile values and bounds are profile-owned: LC-LIMIT-01. */

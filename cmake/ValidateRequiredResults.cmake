@@ -126,6 +126,77 @@ function(consumer_report_proof consumer_name report output_proof output_detail)
     else()
       set(_detail "load-refusal-stage-or-cost-missing")
     endif()
+  elseif(consumer_name STREQUAL "installed_muhtari_session")
+    consumer_report_value("${report}" "muhtari-session" _session)
+    consumer_report_value("${report}" "muhtari-session-exit" _exit)
+    consumer_report_value("${report}" "muhtari-session-executable-sha256" _hash)
+    consumer_report_value("${report}" "muhtari-session-elapsed-seconds" _elapsed)
+    consumer_report_value("${report}" "muhtari-session-marker" _marker)
+    consumer_report_value("${report}" "muhtari_plain_link" _plain_link)
+    consumer_report_value("${report}" "muhtari_plain_executable_sha256" _plain_hash)
+    consumer_report_value("${report}" "muhtari-fixture-bytes" _fixture_bytes)
+    consumer_report_value("${report}" "muhtari-fixture-sha256" _fixture_hash)
+    consumer_report_value("${report}" "muhtari-fixture-provenance" _fixture_provenance)
+    consumer_report_value("${report}" "muhtari-fixture-generator" _fixture_generator)
+    consumer_report_has_line("${report}"
+      "isolation_stage=muhtari-session checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed"
+      _stage_present)
+    consumer_report_has_line("${report}"
+      "isolation_stage=muhtari-fixture-generation checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed"
+      _fixture_stage_present)
+    consumer_report_has_line("${report}" "success-marker=muhtari_installed_consumer"
+      _success_marker_present)
+    consumer_report_has_line("${report}" "muhtari-version=0.10.0"
+      _version_present)
+    consumer_report_has_line("${report}"
+      "muhtari-fixture-generation: checked=16512 source=project-authored-C-generator license=Apache-2.0 output=build-only result=pass"
+      _fixture_marker_present)
+    set(_core_hashes 0)
+    string(REPLACE "\r" "" _report_lines "${report}")
+    string(REPLACE "\n" ";" _report_lines "${_report_lines}")
+    foreach(_line IN LISTS _report_lines)
+      if(_line MATCHES "^installed_file_sha256=lib/lib(libfuturo|nesturbator|muhtari)[.]a sha256:[0-9a-f]+$")
+        math(EXPR _core_hashes "${_core_hashes} + 1")
+      endif()
+    endforeach()
+    string(LENGTH "${_hash}" _hash_length)
+    string(LENGTH "${_plain_hash}" _plain_hash_length)
+    string(LENGTH "${_fixture_hash}" _fixture_hash_length)
+    if((_format STREQUAL "libfuturo-relocation-save-restart-v1"
+         OR _format STREQUAL "libfuturo-relocation-muhtari-session-v1")
+       AND _session STREQUAL "passed" AND _exit STREQUAL "0"
+       AND _hash MATCHES "^sha256:[0-9a-f]+$" AND _hash_length EQUAL 71
+       AND _elapsed MATCHES "^[0-9]+$"
+       AND _marker STREQUAL "muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass"
+       AND _plain_link STREQUAL "no-sanitizer-runtime-required:pass"
+       AND _plain_hash MATCHES "^sha256:[0-9a-f]+$" AND _plain_hash_length EQUAL 71
+       AND _fixture_bytes STREQUAL "16512"
+       AND _fixture_hash MATCHES "^sha256:[0-9a-f]+$"
+       AND _fixture_hash_length EQUAL 71
+       AND _fixture_provenance STREQUAL "project-authored-C-generator license=Apache-2.0 output=build-only"
+       AND _fixture_generator MATCHES "^C17 Apple clang version "
+       AND _stage_present AND _fixture_stage_present AND _success_marker_present
+       AND _fixture_marker_present AND _version_present AND _core_hashes EQUAL 3)
+      set(_proof TRUE)
+      set(_detail "muhtari-marker-isolation-normal-link-identities-complete")
+    elseif(NOT _session STREQUAL "passed" OR NOT _success_marker_present)
+      set(_detail "muhtari-session-marker-missing")
+    elseif(NOT _exit STREQUAL "0")
+      set(_detail "muhtari-session-child-nonzero")
+    elseif(NOT _stage_present OR NOT _fixture_stage_present
+       OR NOT _elapsed MATCHES "^[0-9]+$")
+      set(_detail "muhtari-session-stage-or-cost-missing")
+    elseif(NOT _version_present OR NOT _fixture_marker_present
+       OR NOT (_fixture_hash_length EQUAL 71)
+       OR NOT (_fixture_bytes STREQUAL "16512")
+       OR _fixture_generator STREQUAL "")
+      set(_detail "muhtari-fixture-or-package-version-missing")
+    elseif(_core_hashes LESS 3 OR NOT (_hash_length EQUAL 71)
+       OR NOT (_plain_hash_length EQUAL 71))
+      set(_detail "muhtari-session-artifact-identity-missing")
+    else()
+      set(_detail "muhtari-normal-link-or-marker-incomplete")
+    endif()
   else()
     set(_detail "unknown-consumer-name")
   endif()
@@ -176,8 +247,18 @@ if(RESULT_CASES STREQUAL "all")
     "${_load_consumer_report}" accept)
   assert_consumer_control(unknown_consumer unknown_required_consumer
     "${_load_consumer_report}" reject)
+  set(_muhtari_consumer_report
+    "format=libfuturo-relocation-save-restart-v1\nmuhtari-session=passed\nmuhtari-session-exit=0\nmuhtari-session-executable-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nmuhtari-session-elapsed-seconds=4\nmuhtari-session-marker=muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass\nmuhtari_plain_link=no-sanitizer-runtime-required:pass\nmuhtari_plain_executable_sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nmuhtari-fixture-bytes=16512\nmuhtari-fixture-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nmuhtari-fixture-provenance=project-authored-C-generator license=Apache-2.0 output=build-only\nmuhtari-fixture-generator=C17 Apple clang version 21.0.0\nisolation_stage=muhtari-session checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\nisolation_stage=muhtari-fixture-generation checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\nsuccess-marker=muhtari_installed_consumer\nmuhtari-version=0.10.0\nmuhtari-fixture-generation: checked=16512 source=project-authored-C-generator license=Apache-2.0 output=build-only result=pass\ninstalled_file_sha256=lib/liblibfuturo.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\ninstalled_file_sha256=lib/libnesturbator.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\ninstalled_file_sha256=lib/libmuhtari.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")
+  assert_consumer_control(muhtari_complete installed_muhtari_session
+    "${_muhtari_consumer_report}" accept)
+  assert_consumer_control(muhtari_missing_marker installed_muhtari_session
+    "${_muhtari_consumer_report}muhtari-session-marker=corrupt\n" reject)
+  assert_consumer_control(muhtari_nonzero_child installed_muhtari_session
+    "${_muhtari_consumer_report}muhtari-session-exit=8\n" reject)
+  assert_consumer_control(muhtari_missing_normal_link installed_muhtari_session
+    "${_muhtari_consumer_report}muhtari_plain_link=missing\n" reject)
   message(STATUS
-    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer result=pass")
+    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link result=pass")
   return()
 endif()
 
@@ -409,7 +490,8 @@ foreach(_row IN LISTS _route_rows)
     endforeach()
   elseif(_kind STREQUAL "consumer")
     if(NOT _name STREQUAL "installed_consumer_save_restart"
-       AND NOT _name STREQUAL "installed_consumer_load_refusal")
+       AND NOT _name STREQUAL "installed_consumer_load_refusal"
+       AND NOT _name STREQUAL "installed_muhtari_session")
       message(FATAL_ERROR "unknown required consumer result name '${_name}'")
     endif()
     set(_registered TRUE)

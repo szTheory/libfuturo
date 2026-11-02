@@ -4,6 +4,7 @@
 #include <libfuturo/libfuturo.h>
 
 typedef struct lf_nesturbator_state lf_nesturbator_state;
+typedef struct lf_muhtari_state lf_muhtari_state;
 
 lf_status lf_nesturbator_query_profile(lf_profile *out);
 lf_status lf_nesturbator_create(lf_allocate_fn allocate,
@@ -27,5 +28,20 @@ lf_status lf_nesturbator_import_media(lf_nesturbator_state *state,
                                       const char *identity,
                                       const uint8_t *source,
                                       size_t extent_bytes);
+
+lf_status lf_muhtari_query_profile(lf_profile *out);
+lf_status lf_muhtari_create(lf_allocate_fn allocate,
+                             lf_deallocate_fn deallocate,
+                             void *allocator_context,
+                             lf_muhtari_state **out);
+void lf_muhtari_destroy(lf_muhtari_state **owned);
+lf_status lf_muhtari_load(lf_muhtari_state *state,
+                          const lf_load_request *request,
+                          lf_load_result *out);
+lf_status lf_muhtari_set_input(lf_muhtari_state *state,
+                               const lf_input *input);
+lf_status lf_muhtari_advance(lf_muhtari_state *state,
+                             const lf_run_request *request,
+                             lf_run_result *out);
 
 #endif

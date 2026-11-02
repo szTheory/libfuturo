@@ -9,9 +9,15 @@ include(CTest)
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
+option(LIBFUTURO_ENABLE_MUHTARI
+  "Build and install the optional Muhtari profile" OFF)
+
 include(cmake/NesturbatorProbe.cmake)
 include(cmake/NesturbatorInstrumented.cmake)
 add_instrumented_nesturbator()
+if(LIBFUTURO_ENABLE_MUHTARI)
+  include(cmake/MuhtariProbe.cmake)
+endif()
 
 set(_required_tests "${CMAKE_BINARY_DIR}/required-tests.txt")
 set(_required_targets "${CMAKE_BINARY_DIR}/required-targets.txt")
@@ -56,6 +62,16 @@ endif()
 add_library(libfuturo STATIC src/synthetic.c src/nesturbator_adapter.c)
 add_library(libfuturo::libfuturo ALIAS libfuturo)
 target_link_libraries(libfuturo PRIVATE nesturbator::nesturbator)
+if(LIBFUTURO_ENABLE_MUHTARI)
+  target_sources(libfuturo PRIVATE src/muhtari_adapter.c)
+  target_link_libraries(libfuturo PRIVATE muhtari::muhtari)
+  target_compile_definitions(libfuturo PRIVATE
+    LF_HAS_MUHTARI=1
+    "LF_MUHTARI_SOURCE_REVISION=\"${_muhtari_verified_revision}\"")
+  set(LIBFUTURO_MUHTARI_ENABLED TRUE)
+else()
+  set(LIBFUTURO_MUHTARI_ENABLED FALSE)
+endif()
 target_include_directories(libfuturo PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
   "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
@@ -78,11 +94,13 @@ target_compile_definitions(libfuturo_test PRIVATE
 set(_libfuturo_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/libfuturo")
 set(LIBFUTURO_NESTURBATOR_CMAKE_DIR
   "${CMAKE_INSTALL_LIBDIR}/cmake/nesturbator")
+set(LIBFUTURO_MUHTARI_CMAKE_DIR
+  "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
 configure_package_config_file(
   cmake/libfuturoConfig.cmake.in
   "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfig.cmake"
   INSTALL_DESTINATION "${_libfuturo_cmake_dir}"
-  PATH_VARS LIBFUTURO_NESTURBATOR_CMAKE_DIR
+  PATH_VARS LIBFUTURO_NESTURBATOR_CMAKE_DIR LIBFUTURO_MUHTARI_CMAKE_DIR
 )
 write_basic_package_version_file(
   "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfigVersion.cmake"
@@ -106,6 +124,38 @@ install(FILES
 )
 install(FILES LICENSE DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/libfuturo")
 
+if(LIBFUTURO_ENABLE_MUHTARI)
+  file(STRINGS "${muhtari_SOURCE_DIR}/version.txt" _muhtari_package_version
+    LIMIT_COUNT 1)
+  if(NOT _muhtari_package_version MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+    message(FATAL_ERROR "Pinned Muhtari version.txt is invalid")
+  endif()
+  set(_muhtari_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
+  configure_package_config_file(
+    cmake/muhtariConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfig.cmake"
+    INSTALL_DESTINATION "${_muhtari_cmake_dir}")
+  write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfigVersion.cmake"
+    VERSION "${_muhtari_package_version}"
+    COMPATIBILITY ExactVersion)
+  install(TARGETS muhtari EXPORT muhtariTargets
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+  install(FILES "${muhtari_SOURCE_DIR}/include/muhtari.h"
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+  install(EXPORT muhtariTargets FILE muhtariTargets.cmake
+    NAMESPACE muhtari:: DESTINATION "${_muhtari_cmake_dir}")
+  install(FILES
+      "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfig.cmake"
+      "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfigVersion.cmake"
+    DESTINATION "${_muhtari_cmake_dir}")
+  install(FILES
+      "${muhtari_SOURCE_DIR}/LICENSE"
+      "${muhtari_SOURCE_DIR}/THIRD-PARTY-NOTICES.md"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/muhtari")
+endif()
+
 add_executable(synthetic_host examples/synthetic/main.c)
 target_link_libraries(synthetic_host PRIVATE libfuturo_test)
 add_required_consumer_test(synthetic_tracer synthetic_host)
@@ -116,11 +166,26 @@ add_required_consumer_test(synthetic_session synthetic_session)
 
 add_executable(muhtari_session tests/installed-consumer/muhtari_session.c)
 target_link_libraries(muhtari_session PRIVATE libfuturo)
+if(LIBFUTURO_ENABLE_MUHTARI)
+  target_compile_definitions(muhtari_session PRIVATE
+    "LIBFUTURO_MUHTARI_SOURCE_REVISION=\"${_muhtari_verified_revision}\"")
+endif()
 target_compile_options(muhtari_session PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
   -fsanitize=address,undefined -fno-omit-frame-pointer
 )
 target_link_options(muhtari_session PRIVATE -fsanitize=address,undefined)
+if(LIBFUTURO_ENABLE_MUHTARI)
+  add_required_consumer_test(muhtari_session muhtari_session)
+  set_tests_properties(muhtari_session PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "muhtari_session: source=${_muhtari_verified_revision} profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass"
+    TIMEOUT 30)
+endif()
+set(_muhtari_archive_argument "")
+if(LIBFUTURO_ENABLE_MUHTARI)
+  set(_muhtari_archive_argument "$<TARGET_FILE:muhtari>")
+endif()
 add_test(
   NAME oracle_negative_control
   COMMAND "${CMAKE_COMMAND}"
@@ -221,6 +286,10 @@ add_test(
     "-DCORPUS_LINK_COMMAND=${CMAKE_BINARY_DIR}/CMakeFiles/nesturbator_load_corpus.dir/link.txt"
     "-DCORPUS_EXECUTABLE=$<TARGET_FILE:nesturbator_load_corpus>"
     "-DNESTURBATOR_REVISION=${_nesturbator_verified_revision}"
+    "-DLIBFUTURO_MUHTARI_ENABLED=${LIBFUTURO_ENABLE_MUHTARI}"
+    "-DMUHTARI_SOURCE_DIR=${muhtari_SOURCE_DIR}"
+    "-DMUHTARI_REVISION=${_muhtari_verified_revision}"
+    "-DMUHTARI_ARCHIVE=${_muhtari_archive_argument}"
     "-DCOMPILER_ID=${CMAKE_C_COMPILER_ID}"
     "-DCOMPILER_VERSION=${CMAKE_C_COMPILER_VERSION}"
     "-DTARGET_PROFILE=${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}-${CMAKE_OSX_ARCHITECTURES}"
@@ -351,6 +420,7 @@ endforeach()
 file(APPEND "${_required_route_results}"
   "consumer|installed_consumer_save_restart|required\n"
   "consumer|installed_consumer_load_refusal|required\n"
+  "consumer|installed_muhtari_session|required\n"
   "unsupported|hosted_current_profile|unsupported\n"
 )
 
