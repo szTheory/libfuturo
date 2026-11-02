@@ -20,15 +20,26 @@ Muhtari-specific values and behavior.
 | Profile / core | `muhtari-ntsc-v1` / `muhtari` |
 | Source origin / commit | `https://github.com/szTheory/muhtari.git` / `d5fd241e3f4d701d73867cc2e465c56a6fe6793d` |
 | API / behavior revision | `7` / `6` |
-| Effective configuration | `muhtari-ntsc-joystick-default` |
-| Region, firmware, devices | NTSC, no BIOS, one-button joystick on each port |
+| Effective configurations | Default: `muhtari-ntsc-joystick-default`; diagnostic: `muhtari-ntsc-battery-diagnostic` |
+| Default region, firmware, devices | NTSC, no BIOS, one-button joystick on each port |
 | Maximum content extent | 1,048,704 bytes |
 
 The adapter requires the exact Muhtari API and a nonzero reported behavior
 revision, and checks the fixed NTSC dimensions, cadence and sound format at
 creation and before load. It does not add mutable emulator options. A NULL
 configuration ID selects `muhtari-ntsc-joystick-default`; that identifier is
-also accepted explicitly. Other well-formed IDs return `LF_UNSUPPORTED`.
+also accepted explicitly. The battery-diagnostic selector is also accepted;
+other well-formed IDs return `LF_UNSUPPORTED`. Profile and capability queries
+use the same selector as load so their metadata describes the effective
+configuration.
+
+| Selector | Input mask | Device topology | In-memory media copy/import |
+|---|---:|---|---|
+| `NULL` or `muhtari-ntsc-joystick-default` | `0xF1F1` | NTSC, no BIOS, joystick on both ports, HSC off, expansion off | Unsupported; `media_extent_bytes=0` |
+| `muhtari-ntsc-battery-diagnostic` | `0xF1` | NTSC, no BIOS, joystick on Muhtari port 1 (libfuturo input port 0), HSC plus SaveKey on Muhtari port 2 | Supported; exact loaded extent is 34,816 bytes |
+
+The battery diagnostic is additive: the Phase 5 default selector, two-port
+joystick behavior, and unsupported media capability remain unchanged.
 
 Muhtari is an optional SDK dependency. The base configuration leaves it off.
 An enabled installation includes a colocated `muhtari::muhtari` static target,
@@ -39,9 +50,11 @@ tree before configuration.
 ## Content loading and replacement
 
 The caller supplies a nonempty in-memory A78 image. The adapter enforces the
-1,048,704-byte limit before parsing and selects NTSC, both joystick ports,
-HSC off and expansion off. Muhtari validates the image and copies accepted
-content during the load call; the caller may then release or change its bytes.
+1,048,704-byte limit before parsing. The default selector uses NTSC, both
+joystick ports, HSC off and expansion off; the battery-diagnostic selector
+uses the diagnostic topology in the table above. Muhtari validates the image
+and copies accepted content during the load call; the caller may then release
+or change its bytes.
 
 | Result | Active session and result postcondition |
 |---|---|
@@ -119,12 +132,34 @@ derived from the owned diagnostic and published timing/audio arithmetic
 before comparing the runtime output; the detailed sequence and hashes are in
 the [fixture record](muhtari-session-fixture.md).
 
+## Persistent media and save identity
+
+Only `muhtari-ntsc-battery-diagnostic` advertises
+`LF_CAP_IN_MEMORY_MEDIA_COPY`. Once that configuration has loaded the pinned
+HSC-plus-SaveKey diagnostic, the media identity is `muhtari-battery-v1` and
+the exact aggregate extent is 34,816 bytes: 2,048 HSC bytes followed by 32,768
+SaveKey EEPROM bytes. The extent is load-dependent; consumers MUST check the
+returned `lf_media_info.identity` and `extent_bytes` rather than infer them
+from the profile alone.
+
+`lf_copy_media` copies into stable caller-owned bytes. The adapter never
+exposes or retains the native Muhtari media pointer. The host save envelope
+keeps loaded-content digest, effective configuration, media identity, exact
+extent, and guest generation as distinct fields. Consumers MUST validate the
+bounded envelope and all identities before import. `lf_import_media` is valid
+only after successful load and before the first positive guest advance; a
+rejected envelope leaves active media unchanged. Guest generation is a core
+change token, not a host revision or durable acknowledgment. File staging,
+rename, readback, recovery, and durable acknowledgment remain host-owned.
+
 ## Capabilities, errors and evidence boundary
 
 | Capability | Result |
 |---|---|
 | Logical input, bounded execution, software video and audio | Supported. |
-| In-memory media copy/import, snapshots, hardware video and concurrent use | `LF_UNSUPPORTED`. |
+| In-memory media copy/import with the default selector | `LF_UNSUPPORTED`. |
+| In-memory media copy/import with the battery-diagnostic selector | Supported for the exact loaded span described above. |
+| Snapshots, hardware video and concurrent use | `LF_UNSUPPORTED`. |
 
 Malformed inputs return `LF_INVALID_ARGUMENT`; a known unavailable
 configuration or capability returns `LF_UNSUPPORTED`; content/work/extents
