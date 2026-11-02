@@ -61,6 +61,11 @@ set(_profile_claims
   "other well-formed IDs return `LF_UNSUPPORTED`"
   "0xF1F1"
   "0xF1"
+  "| `NULL` or `muhtari-ntsc-joystick-default` | `0xF1F1` |"
+  "| `muhtari-ntsc-battery-diagnostic` | `0xF1` |"
+  "Input mask (default configuration)"
+  "Input mask (battery diagnostic configuration)"
+  "port 1 input bits are supported"
   "joystick on both ports, HSC off, expansion off"
   "joystick on Muhtari port 1 (libfuturo input port 0), HSC plus SaveKey on Muhtari port 2"
   "LF_CAP_IN_MEMORY_MEDIA_COPY"
@@ -86,6 +91,8 @@ reject_phrase("docs/muhtari-profile.md" "${_profile}"
   "power-loss safe")
 reject_phrase("docs/muhtari-profile.md" "${_profile}"
   "multi-writer safe")
+reject_phrase("docs/muhtari-profile.md" "${_profile}"
+  "battery recovery or joystick evidence from the separate Phase 6 fixture has not been run")
 
 set(_fixture_claims
   "d5fd241e3f4d701d73867cc2e465c56a6fe6793d"
@@ -97,7 +104,8 @@ set(_fixture_claims
   "muhtari-battery-v1"
   "34,816 bytes"
   "muhtari_save_oracle.h"
-  "source-based inference"
+  "The offset derivation is source-derived from the exact pinned diagnostic and layout documentation."
+  "The installed consumer verified the full 34,816-byte aggregate at both the 1/1 and 2/2 checkpoints."
   "1/1"
   "2/2"
   "0x0100"
@@ -123,6 +131,8 @@ foreach(_claim IN LISTS _fixture_claims)
 endforeach()
 reject_phrase("docs/muhtari-save-fixture.md" "${_fixture}"
   "power-loss durability is proven")
+reject_phrase("docs/muhtari-save-fixture.md" "${_fixture}"
+  "until the installed consumer executes")
 reject_phrase("docs/muhtari-save-fixture.md" "${_fixture}"
   "multi-writer behavior is supported")
 

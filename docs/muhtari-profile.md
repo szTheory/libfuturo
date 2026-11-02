@@ -93,7 +93,8 @@ native API is not a sandbox.
 
 | Field | Selected profile behavior |
 |---|---|
-| Input mask | `0xF1F1`: port 0 bit 0 Button 1, bits 4–7 Up/Down/Left/Right; port 1 uses the same controls at bits 8 and 12–15. |
+| Input mask (default configuration) | `0xF1F1`: port 0 bit 0 Button 1, bits 4–7 Up/Down/Left/Right; port 1 uses the same controls at bits 8 and 12–15. |
+| Input mask (battery diagnostic configuration) | `0xF1`: port 0 bit 0 Button 1 and bits 4–7 Up/Down/Left/Right; no port 1 input bits are supported. |
 | Input sample point | The first packet is applied before fast boot's first opcode. Later packets are sampled at the start of the next positive advance, at VBLANK. `lf_set_input` alone does no guest work. |
 | Work unit | One completed profile frame-advance interval; maximum one unit per call, one-unit atomic quantum, zero reported overshoot. |
 | Cadence | Steady state is `39375000/656711` frames per second. This rational cadence does not make the first partial interval a full-length frame. |
@@ -208,9 +209,11 @@ still works. Canonical local evidence is recorded by `./scripts/check.sh` and
 its relocation report; those results qualify the exact pinned Muhtari source,
 owned fixture, installed artifacts and recorded local macOS arm64 toolchain.
 They do not qualify another source revision, compiler, platform, hosted CI,
-hardware, or browser execution. The core remains linked in-process, software
-release `0.1.0` remains unpublished, and battery recovery or joystick evidence
-from the separate Phase 6 fixture has not been run here.
+hardware, or browser execution. The four-process battery save/recovery journey
+from the Phase 6 fixture passed on this local profile. This does not qualify
+other joystick behavior, platform coverage, or the other environments listed
+above. The core remains linked in-process, and software release `0.1.0` remains
+unpublished.
 
 The initial qualification is limited to the exact local build and moved
 installation exercised by the recorded public consumer. It does not qualify
