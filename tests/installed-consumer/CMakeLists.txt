@@ -192,6 +192,12 @@ if(EXPECTED_MUHTARI_ENABLED)
     PASS_REGULAR_EXPRESSION
       "muhtari_session: source=${_muhtari_source_revision} profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass"
     TIMEOUT 30)
+  add_test(NAME muhtari_installed_load_refusals
+    COMMAND "$<TARGET_FILE:muhtari_installed_consumer>" --load-refusals)
+  set_tests_properties(muhtari_installed_load_refusals PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass"
+    TIMEOUT 30)
 
   # This downstream link intentionally has no sanitizer runtime flags.
   add_executable(muhtari_installed_link_check

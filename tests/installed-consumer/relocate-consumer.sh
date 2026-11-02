@@ -467,6 +467,7 @@ LOAD_REFUSAL_STARTED=$(date +%s)
 if run_isolated_stage load-refusal 30 /usr/bin/env -i \
     "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
     "DEVELOPER_DIR=$DEVELOPER_DIR" ctest --test-dir "$CONSUMER_BUILD" \
+    -R '^nesturbator_installed_load$' \
     --output-on-failure --verbose --no-tests=error \
     --output-junit "$SCRATCH/load-refusal.junit.xml"; then
   LOAD_REFUSAL_STATUS=0
@@ -548,6 +549,37 @@ printf 'muhtari-session-executable-sha256=sha256:%s\n' "$MUHTARI_SESSION_HASH" \
 printf 'muhtari-session-elapsed-seconds=%s\n' "$MUHTARI_SESSION_ELAPSED" \
   >> "$REPORT_TMP"
 printf 'muhtari-session-marker=%s\n' "$MUHTARI_MARKER" >> "$REPORT_TMP"
+
+MUHTARI_LOAD_REFUSAL_STARTED=$(date +%s)
+if run_isolated_stage muhtari-load-refusal 30 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" ctest --test-dir "$CONSUMER_BUILD" \
+    -R '^muhtari_installed_load_refusals$' \
+    --output-on-failure --verbose --no-tests=error \
+    --output-junit "$SCRATCH/muhtari-load-refusal.junit.xml"; then
+  MUHTARI_LOAD_REFUSAL_STATUS=0
+else
+  MUHTARI_LOAD_REFUSAL_STATUS=$?
+  exit "$MUHTARI_LOAD_REFUSAL_STATUS"
+fi
+MUHTARI_LOAD_REFUSAL_ELAPSED=$(($(date +%s) - MUHTARI_LOAD_REFUSAL_STARTED))
+if [ ! -x "$MUHTARI_SESSION_EXECUTABLE" ] ||
+   ! grep -Fq \
+     'muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass' \
+     "$SCRATCH/muhtari-load-refusal.log"; then
+  echo 'relocation consumer: installed Muhtari load-refusal marker is missing or incorrect' >&2
+  cat "$SCRATCH/muhtari-load-refusal.log" >&2
+  exit 1
+fi
+MUHTARI_LOAD_REFUSAL_HASH=$(/usr/bin/shasum -a 256 "$MUHTARI_SESSION_EXECUTABLE" | awk '{print $1}')
+printf 'muhtari-load-refusal=passed\n' >> "$REPORT_TMP"
+printf 'muhtari-load-refusal-exit=%s\n' "$MUHTARI_LOAD_REFUSAL_STATUS" >> "$REPORT_TMP"
+printf 'muhtari-load-refusal-executable-sha256=sha256:%s\n' \
+  "$MUHTARI_LOAD_REFUSAL_HASH" >> "$REPORT_TMP"
+printf 'muhtari-load-refusal-elapsed-seconds=%s\n' \
+  "$MUHTARI_LOAD_REFUSAL_ELAPSED" >> "$REPORT_TMP"
+printf 'muhtari-load-refusal-marker=cases:8 histories:loaded,unloaded continuation:3 allocation-ordinals:measured default-reset:pass\n' \
+  >> "$REPORT_TMP"
 run_isolated_stage run 30 /usr/bin/env -i \
   "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
   "DEVELOPER_DIR=$DEVELOPER_DIR" \

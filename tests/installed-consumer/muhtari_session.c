@@ -7,6 +7,7 @@
 
 #include <inttypes.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifndef LIBFUTURO_MUHTARI_SOURCE_REVISION
@@ -123,7 +124,7 @@ static int output_tail_is_untouched(const int16_t *audio, size_t produced) {
 static int advance_and_check(lf_instance *instance, uint32_t buttons,
                              uint8_t expected_color, size_t interval_index,
                              uint8_t *video, int16_t *audio,
-                             lf_run_result *result) {
+                             lf_run_result *result, int submit_input) {
   const size_t expected_samples =
       lf_muhtari_oracle_sample_counts[interval_index];
   lf_input input = {.struct_size = sizeof(input), .buttons = buttons};
@@ -136,7 +137,7 @@ static int advance_and_check(lf_instance *instance, uint32_t buttons,
       .audio_data = audio,
       .audio_capacity_samples = (size_t)AUDIO_BUFFER_SAMPLES,
   };
-  if (lf_set_input(instance, &input) != LF_OK) {
+  if (submit_input != 0 && lf_set_input(instance, &input) != LF_OK) {
     return 0;
   }
   memset(video, OUTPUT_SENTINEL, VIDEO_BUFFER_BYTES);
@@ -227,6 +228,569 @@ static int advance_and_check(lf_instance *instance, uint32_t buttons,
   return 1;
 }
 
+static int load_result_matches(const lf_load_result *result, int loaded,
+                               size_t content_bytes) {
+  return result != NULL && result->struct_size == sizeof(*result) &&
+         result->loaded == (loaded != 0 ? 1U : 0U) &&
+         result->content_size_bytes == (loaded != 0 ? content_bytes : 0U) &&
+         (loaded != 0
+              ? result->effective_configuration_id != NULL &&
+                    strcmp(result->effective_configuration_id,
+                           "muhtari-ntsc-joystick-default") == 0
+              : result->effective_configuration_id == NULL);
+}
+
+static void digest_bytes(const uint8_t *bytes, size_t count, uint8_t digest[32]) {
+  lf_muhtari_oracle_sha256 context;
+  lf_muhtari_oracle_sha256_init(&context);
+  lf_muhtari_oracle_sha256_update(&context, bytes, count);
+  lf_muhtari_oracle_sha256_finish(&context, digest);
+}
+
+typedef struct load_refusal_case {
+  const char *name;
+  lf_status expected;
+  lf_load_request request;
+  const lf_load_request *request_pointer;
+  const uint8_t *content;
+  size_t content_bytes;
+} load_refusal_case;
+
+typedef struct load_allocation_tracker {
+  void *live[32];
+  size_t live_count;
+  size_t calls;
+  size_t successful_allocations;
+  size_t frees;
+  size_t fail_at_call;
+  size_t failed_allocations;
+  size_t invalid_frees;
+} load_allocation_tracker;
+
+static void *load_tracked_allocate(void *context, size_t bytes) {
+  load_allocation_tracker *tracker = (load_allocation_tracker *)context;
+  void *allocation = NULL;
+  if (tracker == NULL) {
+    return NULL;
+  }
+  tracker->calls += 1U;
+  if (tracker->fail_at_call != 0U && tracker->calls == tracker->fail_at_call) {
+    tracker->failed_allocations += 1U;
+    return NULL;
+  }
+  if (tracker->live_count >= sizeof(tracker->live) / sizeof(tracker->live[0])) {
+    return NULL;
+  }
+  allocation = malloc(bytes == 0U ? 1U : bytes);
+  if (allocation == NULL) {
+    return NULL;
+  }
+  tracker->live[tracker->live_count] = allocation;
+  tracker->live_count += 1U;
+  tracker->successful_allocations += 1U;
+  return allocation;
+}
+
+static void load_tracked_deallocate(void *context, void *allocation) {
+  load_allocation_tracker *tracker = (load_allocation_tracker *)context;
+  if (tracker == NULL || allocation == NULL) {
+    return;
+  }
+  for (size_t index = 0U; index < tracker->live_count; ++index) {
+    if (tracker->live[index] == allocation) {
+      tracker->live[index] = tracker->live[tracker->live_count - 1U];
+      tracker->live[tracker->live_count - 1U] = NULL;
+      tracker->live_count -= 1U;
+      tracker->frees += 1U;
+      free(allocation);
+      return;
+    }
+  }
+  tracker->invalid_frees += 1U;
+}
+
+static int create_tracked_instance(load_allocation_tracker *tracker,
+                                   lf_instance **instance) {
+  const lf_create_options options = {
+      .struct_size = sizeof(options),
+      .allocate = load_tracked_allocate,
+      .deallocate = load_tracked_deallocate,
+      .allocator_context = tracker,
+  };
+  return tracker != NULL && instance != NULL &&
+         lf_create("muhtari-ntsc-v1", &options, instance) == LF_OK &&
+         *instance != NULL;
+}
+
+static int load_fixture(lf_instance *instance, const uint8_t *content,
+                        size_t content_bytes, const char *configuration,
+                        lf_load_result *result) {
+  const lf_load_request request = {
+      .struct_size = sizeof(request),
+      .content_data = content,
+      .content_size_bytes = content_bytes,
+      .configuration_id = configuration,
+  };
+  *result = (lf_load_result){.struct_size = sizeof(*result)};
+  return lf_load(instance, &request, result) == LF_OK &&
+         load_result_matches(result, 1, content_bytes);
+}
+
+static int attempt_refusal(const load_refusal_case *test_case,
+                           lf_instance *subject, int was_loaded,
+                           size_t active_extent, uint8_t *content_snapshot,
+                           size_t snapshot_bytes) {
+  lf_load_result result = {.struct_size = sizeof(result)};
+  uint8_t before_digest[32] = {0};
+  uint8_t after_digest[32] = {0};
+  if (test_case == NULL || subject == NULL ||
+      (test_case->content != NULL &&
+       (content_snapshot == NULL || snapshot_bytes != test_case->content_bytes))) {
+    return 0;
+  }
+  if (test_case->content != NULL) {
+    digest_bytes(test_case->content, test_case->content_bytes, before_digest);
+    memcpy(content_snapshot, test_case->content, snapshot_bytes);
+  }
+  result = (lf_load_result){.struct_size = sizeof(result)};
+  if (lf_load(subject, test_case->request_pointer, &result) !=
+          test_case->expected ||
+      !load_result_matches(&result, was_loaded, active_extent)) {
+    (void)fprintf(stderr,
+                  "muhtari_session: refusal case=%s status/state mismatch\n",
+                  test_case->name);
+    return 0;
+  }
+  if (test_case->content != NULL) {
+    digest_bytes(test_case->content, test_case->content_bytes, after_digest);
+    if (memcmp(before_digest, after_digest, sizeof(before_digest)) != 0 ||
+        memcmp(content_snapshot, test_case->content, snapshot_bytes) != 0) {
+      (void)fprintf(stderr,
+                    "muhtari_session: refusal case=%s caller bytes changed\n",
+                    test_case->name);
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int continue_after_refusal(const load_refusal_case *test_case,
+                                  const uint8_t *fixture,
+                                  size_t fixture_bytes, int loaded_history) {
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  lf_load_result subject_load = {.struct_size = sizeof(subject_load)};
+  lf_load_result control_load = {.struct_size = sizeof(control_load)};
+  lf_load_result unloaded_result = {.struct_size = sizeof(unloaded_result)};
+  lf_run_result subject_run = {.struct_size = sizeof(subject_run)};
+  lf_run_result control_run = {.struct_size = sizeof(control_run)};
+  uint8_t *candidate_snapshot = NULL;
+  uint8_t subject_video[VIDEO_BUFFER_BYTES];
+  uint8_t control_video[VIDEO_BUFFER_BYTES];
+  int16_t subject_audio[AUDIO_BUFFER_SAMPLES];
+  int16_t control_audio[AUDIO_BUFFER_SAMPLES];
+  int ok = 0;
+
+  if (test_case->content != NULL) {
+    candidate_snapshot = (uint8_t *)malloc(test_case->content_bytes);
+    if (candidate_snapshot == NULL) {
+      goto cleanup;
+    }
+  }
+  if (lf_create("muhtari-ntsc-v1", NULL, &subject) != LF_OK ||
+      subject == NULL) {
+    goto cleanup;
+  }
+  if (loaded_history != 0) {
+    if (lf_create("muhtari-ntsc-v1", NULL, &control) != LF_OK ||
+        control == NULL ||
+        !load_fixture(subject, fixture, fixture_bytes,
+                      "muhtari-ntsc-joystick-default", &subject_load) ||
+        !load_fixture(control, fixture, fixture_bytes,
+                      "muhtari-ntsc-joystick-default", &control_load) ||
+        !advance_and_check(subject, UINT32_C(0x0001),
+                           LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR, 0U,
+                           subject_video, subject_audio, &subject_run, 1) ||
+        !advance_and_check(control, UINT32_C(0x0001),
+                           LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR, 0U,
+                           control_video, control_audio, &control_run, 1)) {
+      goto cleanup;
+    }
+    if (lf_set_input(subject,
+                     &(lf_input){.struct_size = sizeof(lf_input),
+                                 .buttons = UINT32_C(0x0100)}) != LF_OK ||
+        lf_set_input(control,
+                     &(lf_input){.struct_size = sizeof(lf_input),
+                                 .buttons = UINT32_C(0x0100)}) != LF_OK) {
+      goto cleanup;
+    }
+    if (!attempt_refusal(test_case, subject, 1, fixture_bytes,
+                         candidate_snapshot, test_case->content_bytes)) {
+      goto cleanup;
+    }
+    for (size_t step = 0U; step < 3U; ++step) {
+      const uint32_t input = step == 0U ? UINT32_C(0x0100)
+                              : step == 1U ? UINT32_C(0x0000)
+                                           : UINT32_C(0x0101);
+      const uint8_t color = step == 0U ? LF_MUHTARI_ORACLE_PORT1_FIRE_COLOR
+                             : step == 1U ? LF_MUHTARI_ORACLE_RELEASED_COLOR
+                                          : LF_MUHTARI_ORACLE_BOTH_FIRE_COLOR;
+      const size_t interval_index = step + 1U;
+      if (!advance_and_check(subject, input, color, interval_index,
+                             subject_video, subject_audio, &subject_run,
+                             step != 0U) ||
+          !advance_and_check(control, input, color, interval_index,
+                             control_video, control_audio, &control_run,
+                             step != 0U) ||
+          memcmp(subject_video, control_video, sizeof(subject_video)) != 0 ||
+          memcmp(subject_audio, control_audio, sizeof(subject_audio)) != 0) {
+        (void)fprintf(stderr,
+                      "muhtari_session: refusal case=%s continuation=%zu mismatch\n",
+                      test_case->name, step + 1U);
+        goto cleanup;
+      }
+    }
+  } else {
+    if (!attempt_refusal(test_case, subject, 0, 0U, candidate_snapshot,
+                         test_case->content_bytes) ||
+        !load_fixture(subject, fixture, fixture_bytes, NULL, &unloaded_result) ||
+        !advance_and_check(subject, UINT32_C(0x0001),
+                           LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR, 0U,
+                           subject_video, subject_audio, &subject_run, 1)) {
+      goto cleanup;
+    }
+  }
+  ok = 1;
+cleanup:
+  if (lf_destroy(&subject) != LF_OK || lf_destroy(&control) != LF_OK) {
+    ok = 0;
+  }
+  free(candidate_snapshot);
+  return ok;
+}
+
+static int tracker_unchanged(const load_allocation_tracker *tracker,
+                             const void *const *expected,
+                             size_t expected_count) {
+  if (tracker == NULL || tracker->live_count != expected_count ||
+      tracker->invalid_frees != 0U) {
+    return 0;
+  }
+  for (size_t index = 0U; index < expected_count; ++index) {
+    int found = 0;
+    for (size_t live = 0U; live < tracker->live_count; ++live) {
+      if (tracker->live[live] == expected[index]) {
+        found = 1;
+        break;
+      }
+    }
+    if (found == 0) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static size_t measure_candidate_allocations(const uint8_t *fixture,
+                                            size_t fixture_bytes) {
+  load_allocation_tracker tracker = {0};
+  lf_instance *instance = NULL;
+  lf_load_result result = {.struct_size = sizeof(result)};
+  size_t calls_before = 0U;
+  size_t allocations = 0U;
+  if (!create_tracked_instance(&tracker, &instance)) {
+    goto cleanup;
+  }
+  if (!load_fixture(instance, fixture, fixture_bytes, NULL, &result)) {
+    goto cleanup;
+  }
+  calls_before = tracker.calls;
+  if (!load_fixture(instance, fixture, fixture_bytes, NULL, &result)) {
+    goto cleanup;
+  }
+  allocations = tracker.calls - calls_before;
+cleanup:
+  if (lf_destroy(&instance) != LF_OK || tracker.live_count != 0U ||
+      tracker.invalid_frees != 0U) {
+    allocations = 0U;
+  }
+  return allocations;
+}
+
+static int allocator_refusal_continues(const uint8_t *fixture,
+                                       size_t fixture_bytes,
+                                       size_t ordinal) {
+  load_allocation_tracker tracker = {0};
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  lf_load_result loaded = {.struct_size = sizeof(loaded)};
+  lf_load_result refused = {.struct_size = sizeof(refused)};
+  lf_run_result subject_run = {.struct_size = sizeof(subject_run)};
+  lf_run_result control_run = {.struct_size = sizeof(control_run)};
+  uint8_t subject_video[VIDEO_BUFFER_BYTES];
+  uint8_t control_video[VIDEO_BUFFER_BYTES];
+  int16_t subject_audio[AUDIO_BUFFER_SAMPLES];
+  int16_t control_audio[AUDIO_BUFFER_SAMPLES];
+  void *live_before[32] = {0};
+  size_t live_count_before = 0U;
+  size_t calls_before = 0U;
+  int ok = 0;
+
+  if (!create_tracked_instance(&tracker, &subject) ||
+      lf_create("muhtari-ntsc-v1", NULL, &control) != LF_OK ||
+      control == NULL ||
+      !load_fixture(subject, fixture, fixture_bytes, NULL, &loaded) ||
+      !load_fixture(control, fixture, fixture_bytes, NULL, &loaded) ||
+      !advance_and_check(subject, UINT32_C(0x0001),
+                         LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR, 0U,
+                         subject_video, subject_audio, &subject_run, 1) ||
+      !advance_and_check(control, UINT32_C(0x0001),
+                         LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR, 0U,
+                         control_video, control_audio, &control_run, 1) ||
+      lf_set_input(subject,
+                   &(lf_input){.struct_size = sizeof(lf_input),
+                               .buttons = UINT32_C(0x0100)}) != LF_OK ||
+      lf_set_input(control,
+                   &(lf_input){.struct_size = sizeof(lf_input),
+                               .buttons = UINT32_C(0x0100)}) != LF_OK) {
+    goto cleanup;
+  }
+
+  calls_before = tracker.calls;
+  live_count_before = tracker.live_count;
+  memcpy(live_before, tracker.live,
+         live_count_before * sizeof(live_before[0]));
+  tracker.fail_at_call = calls_before + ordinal;
+  refused.struct_size = sizeof(refused);
+  if (lf_load(subject,
+              &(lf_load_request){.struct_size = sizeof(lf_load_request),
+                                 .content_data = fixture,
+                                 .content_size_bytes = fixture_bytes},
+              &refused) != LF_RESOURCE_EXHAUSTED ||
+      !load_result_matches(&refused, 1, fixture_bytes) ||
+      tracker.failed_allocations != 1U ||
+      tracker.calls != calls_before + ordinal ||
+      !tracker_unchanged(&tracker, (const void *const *)live_before,
+                         live_count_before)) {
+    (void)fprintf(stderr,
+                  "muhtari_session: allocation-refusal ordinal=%zu state/ownership mismatch\n",
+                  ordinal);
+    goto cleanup;
+  }
+  tracker.fail_at_call = 0U;
+  for (size_t step = 0U; step < 3U; ++step) {
+    const uint32_t input = step == 0U ? UINT32_C(0x0100)
+                            : step == 1U ? UINT32_C(0x0000)
+                                         : UINT32_C(0x0101);
+    const uint8_t color = step == 0U ? LF_MUHTARI_ORACLE_PORT1_FIRE_COLOR
+                           : step == 1U ? LF_MUHTARI_ORACLE_RELEASED_COLOR
+                                        : LF_MUHTARI_ORACLE_BOTH_FIRE_COLOR;
+    const size_t interval_index = step + 1U;
+    if (!advance_and_check(subject, input, color, interval_index,
+                           subject_video, subject_audio, &subject_run,
+                           step != 0U) ||
+        !advance_and_check(control, input, color, interval_index,
+                           control_video, control_audio, &control_run,
+                           step != 0U) ||
+        memcmp(subject_video, control_video, sizeof(subject_video)) != 0 ||
+        memcmp(subject_audio, control_audio, sizeof(subject_audio)) != 0) {
+      goto cleanup;
+    }
+  }
+  ok = 1;
+cleanup:
+  if (lf_destroy(&subject) != LF_OK || lf_destroy(&control) != LF_OK ||
+      tracker.live_count != 0U || tracker.invalid_frees != 0U ||
+      tracker.successful_allocations != tracker.frees) {
+    ok = 0;
+  }
+  return ok;
+}
+
+static int replacement_resets(const char *initial_configuration,
+                              const char *replacement_configuration) {
+  uint8_t content[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
+  uint8_t video[VIDEO_BUFFER_BYTES];
+  int16_t audio[AUDIO_BUFFER_SAMPLES];
+  lf_instance *instance = NULL;
+  lf_load_result loaded = {.struct_size = sizeof(loaded)};
+  lf_load_result replaced = {.struct_size = sizeof(replaced)};
+  lf_run_result result = {.struct_size = sizeof(result)};
+  const size_t content_bytes =
+      lf_build_muhtari_fixture(content, sizeof(content));
+  int ok = 0;
+
+  if (content_bytes != sizeof(content) ||
+      lf_create("muhtari-ntsc-v1", NULL, &instance) != LF_OK ||
+      instance == NULL ||
+      !load_fixture(instance, content, content_bytes, initial_configuration,
+                    &loaded) ||
+      !advance_and_check(instance, UINT32_C(0x0001),
+                         LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR, 0U, video, audio,
+                         &result, 1) ||
+      lf_set_input(instance,
+                   &(lf_input){.struct_size = sizeof(lf_input),
+                               .buttons = UINT32_C(0x0100)}) != LF_OK ||
+      !load_fixture(instance, content, content_bytes,
+                    replacement_configuration, &replaced) ||
+      replaced.content_size_bytes != content_bytes ||
+      replaced.effective_configuration_id == NULL ||
+      strcmp(replaced.effective_configuration_id,
+             "muhtari-ntsc-joystick-default") != 0) {
+    goto cleanup;
+  }
+
+  /* A successful replacement owns its bytes before the caller can change them. */
+  content[0] ^= UINT8_C(0xFF);
+  memset(video, OUTPUT_SENTINEL, sizeof(video));
+  for (size_t index = 0U; index < AUDIO_BUFFER_SAMPLES; ++index) {
+    audio[index] = AUDIO_SENTINEL;
+  }
+  result.struct_size = sizeof(result);
+  if (lf_advance(instance,
+                 &(lf_run_request){.struct_size = sizeof(lf_run_request),
+                                   .work_units = 1U,
+                                   .video_data = video,
+                                   .video_capacity_bytes = sizeof(video),
+                                   .video_stride_bytes = VIDEO_STRIDE,
+                                   .audio_data = audio,
+                                   .audio_capacity_samples = AUDIO_BUFFER_SAMPLES},
+                 &result) != LF_OK ||
+      result.actual_units != 1U || result.sampled_buttons != 0U ||
+      result.cumulative_units != 1U || result.audio_produced_samples != 54U ||
+      result.video_valid != 1U || result.audio_valid != 1U ||
+      !lf_muhtari_oracle_pcm_matches(audio, 54U, 0U, (char[65]){0}) ||
+      !output_tail_is_untouched(audio, 54U) || !padding_is_untouched(video)) {
+    goto cleanup;
+  }
+  if (!advance_and_check(instance, UINT32_C(0x0001),
+                         LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR, 1U, video, audio,
+                         &result, 1)) {
+    goto cleanup;
+  }
+  ok = 1;
+cleanup:
+  if (lf_destroy(&instance) != LF_OK) {
+    ok = 0;
+  }
+  return ok;
+}
+
+static int run_load_refusals(void) {
+  static const char unavailable_configuration[] = "muhtari-ntsc-pal";
+  const size_t max_plus_one = (size_t)1048704U + 1U;
+  uint8_t *oversized_content = (uint8_t *)malloc(max_plus_one);
+  uint8_t unsupported_2600[2048] = {0};
+  uint8_t fixture[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
+  const size_t fixture_bytes = lf_build_muhtari_fixture(fixture, sizeof(fixture));
+  load_refusal_case cases[8];
+  size_t case_count = 0U;
+  int result = 1;
+
+  if (oversized_content == NULL || fixture_bytes != sizeof(fixture)) {
+    goto cleanup;
+  }
+  memset(oversized_content, UINT8_C(0x69), max_plus_one);
+  cases[case_count++] = (load_refusal_case){
+      .name = "null-request", .expected = LF_INVALID_ARGUMENT,
+      .request_pointer = NULL};
+  cases[case_count] = (load_refusal_case){
+      .name = "bad-record-size", .expected = LF_INVALID_ARGUMENT,
+      .request = {.struct_size = sizeof(lf_load_request) - 1U,
+                  .content_data = fixture, .content_size_bytes = fixture_bytes},
+      .content = fixture, .content_bytes = fixture_bytes};
+  cases[case_count].request_pointer = &cases[case_count].request;
+  case_count += 1U;
+  cases[case_count] = (load_refusal_case){
+      .name = "null-content", .expected = LF_INVALID_ARGUMENT,
+      .request = {.struct_size = sizeof(lf_load_request),
+                  .content_data = NULL, .content_size_bytes = fixture_bytes}};
+  cases[case_count].request_pointer = &cases[case_count].request;
+  case_count += 1U;
+  cases[case_count] = (load_refusal_case){
+      .name = "empty-content", .expected = LF_INVALID_ARGUMENT,
+      .request = {.struct_size = sizeof(lf_load_request),
+                  .content_data = fixture, .content_size_bytes = 0U},
+      .content = fixture, .content_bytes = fixture_bytes};
+  cases[case_count].request_pointer = &cases[case_count].request;
+  case_count += 1U;
+  cases[case_count] = (load_refusal_case){
+      .name = "unavailable-configuration", .expected = LF_UNSUPPORTED,
+      .request = {.struct_size = sizeof(lf_load_request),
+                  .content_data = fixture, .content_size_bytes = fixture_bytes,
+                  .configuration_id = unavailable_configuration},
+      .content = fixture, .content_bytes = fixture_bytes};
+  cases[case_count].request_pointer = &cases[case_count].request;
+  case_count += 1U;
+  cases[case_count] = (load_refusal_case){
+      .name = "content-limit-plus-one", .expected = LF_LIMIT_EXCEEDED,
+      .request = {.struct_size = sizeof(lf_load_request),
+                  .content_data = oversized_content,
+                  .content_size_bytes = max_plus_one},
+      .content = oversized_content, .content_bytes = max_plus_one};
+  cases[case_count].request_pointer = &cases[case_count].request;
+  case_count += 1U;
+  cases[case_count] = (load_refusal_case){
+      .name = "native-truncated-a78", .expected = LF_INVALID_ARGUMENT,
+      .request = {.struct_size = sizeof(lf_load_request),
+                  .content_data = fixture,
+                  .content_size_bytes = LF_MUHTARI_FIXTURE_HEADER_BYTES},
+      .content = fixture, .content_bytes = fixture_bytes};
+  cases[case_count].request_pointer = &cases[case_count].request;
+  case_count += 1U;
+  cases[case_count] = (load_refusal_case){
+      .name = "native-unsupported-2600", .expected = LF_UNSUPPORTED,
+      .request = {.struct_size = sizeof(lf_load_request),
+                  .content_data = unsupported_2600,
+                  .content_size_bytes = sizeof(unsupported_2600)},
+      .content = unsupported_2600, .content_bytes = sizeof(unsupported_2600)};
+  cases[case_count].request_pointer = &cases[case_count].request;
+  case_count += 1U;
+
+  if (case_count != sizeof(cases) / sizeof(cases[0])) {
+    goto cleanup;
+  }
+  for (size_t index = 0U; index < case_count; ++index) {
+    if (!continue_after_refusal(&cases[index], fixture, fixture_bytes, 1) ||
+        !continue_after_refusal(&cases[index], fixture, fixture_bytes, 0)) {
+      goto cleanup;
+    }
+  }
+
+  {
+    const size_t observed_allocations =
+        measure_candidate_allocations(fixture, fixture_bytes);
+    if (observed_allocations == 0U) {
+      (void)fail("candidate allocation baseline is measured and balanced");
+      goto cleanup;
+    }
+    for (size_t ordinal = 1U; ordinal <= observed_allocations; ++ordinal) {
+      if (!allocator_refusal_continues(fixture, fixture_bytes, ordinal)) {
+        (void)fprintf(stderr,
+                      "muhtari_session: allocation refusal ordinal=%zu failed\n",
+                      ordinal);
+        goto cleanup;
+      }
+    }
+    if (!replacement_resets(NULL, "muhtari-ntsc-joystick-default") ||
+        !replacement_resets("muhtari-ntsc-joystick-default", NULL)) {
+      (void)fail("successful default/explicit replacement resets input and progress");
+      goto cleanup;
+    }
+  }
+
+  result = 0;
+cleanup:
+  free(oversized_content);
+  if (result == 0) {
+    (void)printf("muhtari_load_refusals: cases=%zu histories=loaded,unloaded "
+                 "continuation=3 allocation-ordinals=measured "
+                 "default-reset=pass result=pass\n",
+                 case_count);
+  }
+  return result;
+}
+
 static int run_session(void) {
   lf_profile profile = {.struct_size = sizeof(profile)};
   lf_instance *instance = NULL;
@@ -281,7 +845,7 @@ static int run_session(void) {
 
   if (!advance_and_check(instance, UINT32_C(0x0001),
                          LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR, 0U, video, audio,
-                         &first_result)) {
+                         &first_result, 1)) {
     (void)fail("first partial port-0 session and 54-sample audio interval");
     goto cleanup;
   }
@@ -301,7 +865,7 @@ static int run_session(void) {
   }
   if (!advance_and_check(instance, UINT32_C(0x0100),
                          LF_MUHTARI_ORACLE_PORT1_FIRE_COLOR, 1U, video, audio,
-                         &steady_result) ||
+                         &steady_result, 1) ||
       memcmp(first_video_copy +
                  (size_t)(LF_MUHTARI_ORACLE_FIRST_BACKGROUND_ROW + 1U) *
                      VIDEO_STRIDE,
@@ -317,10 +881,10 @@ static int run_session(void) {
 
   if (!advance_and_check(instance, 0U,
                          LF_MUHTARI_ORACLE_RELEASED_COLOR, 2U, video, audio,
-                         &control_result) ||
+                         &control_result, 1) ||
       !advance_and_check(instance, UINT32_C(0x0101),
                          LF_MUHTARI_ORACLE_BOTH_FIRE_COLOR, 3U, video, audio,
-                         &control_result)) {
+                         &control_result, 1)) {
     (void)fail("released and both-fire inputs have distinct guest output");
     goto cleanup;
   }
@@ -345,7 +909,7 @@ static int run_session(void) {
       const size_t interval_index = index + 4U;
       if (!advance_and_check(instance, direction_cases[index].input,
                              direction_cases[index].color, interval_index,
-                             video, audio, &control_result)) {
+                             video, audio, &control_result, 1)) {
         (void)fail("each direction on both ports reaches distinct guest output");
         goto cleanup;
       }
@@ -354,13 +918,13 @@ static int run_session(void) {
 
   if (!advance_and_check(instance, UINT32_C(0x2010),
                          LF_MUHTARI_ORACLE_PORT0_UP_COLOR, 12U, video, audio,
-                         &control_result) ||
+                         &control_result, 1) ||
       !advance_and_check(instance, UINT32_C(0x2010),
                          LF_MUHTARI_ORACLE_PORT0_UP_COLOR, 13U, video, audio,
-                         &control_result) ||
+                         &control_result, 1) ||
       !advance_and_check(instance, UINT32_C(0x8000),
                          LF_MUHTARI_ORACLE_PORT1_RIGHT_COLOR, 14U, video,
-                         audio, &control_result)) {
+                         audio, &control_result, 1)) {
     (void)fail("mixed inputs, repeated held input, and later change have distinct output");
     goto cleanup;
   }
@@ -427,8 +991,12 @@ int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "--emit-fixture") == 0) {
     return emit_fixture(argv[2]);
   }
+  if (argc == 2 && strcmp(argv[1], "--load-refusals") == 0) {
+    return run_load_refusals();
+  }
   if (argc != 1) {
-    (void)fprintf(stderr, "usage: muhtari_session [--emit-fixture build-path]\n");
+    (void)fprintf(stderr,
+                  "usage: muhtari_session [--emit-fixture build-path|--load-refusals]\n");
     return 2;
   }
   return run_session();
