@@ -5,16 +5,16 @@ milestone_name: Muhtari Second-Core Contract Proof
 current_phase: 5
 current_phase_name: Installed Muhtari Session
 status: executing
-stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-11-02T18:31:46.334Z"
+stopped_at: Completed 05-02-PLAN.md
+last_updated: "2026-11-02T19:03:34.024Z"
 last_activity: 2026-11-02
 last_activity_desc: Phase 5 plan 1 completed; plans 2 and 3 remain
-state_head: 3c8d8f8845ea1e6af4683af563a5339fe6d7fdc2
+state_head: e135fee74af1ebd037a216a19977c1c7ce80d783
 progress:
   total_phases: 2
   completed_phases: 0
   total_plans: 3
-  completed_plans: 1
+  completed_plans: 2
 ---
 
 # Project State
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-02)
 ## Current Position
 
 Phase: 5 (Installed Muhtari Session) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-11-02 — Phase 5 execution started
 
@@ -82,6 +82,7 @@ Active v1.1: 1 completed execution plan; Phase 5 has 2 plans remaining and Phase
 | Phase 02 P07 | 11min | 2 tasks | 4 files |
 | Phase 02 P08 | 38min | 3 tasks | 11 files |
 | Phase 05-installed-muhtari-session P01 | 51min | 2 tasks | 24 files |
+| Phase 05 P02 | 29min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -139,6 +140,9 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 05-installed-muhtari-session]: Keep Muhtari optional and default-off; the canonical proof explicitly enables it and asserts the configured cache value.
 - [Phase 05-installed-muhtari-session]: Use a project-authored diagnostic with literal expected indexed pixels, sample counts, and canonical PCM hashes derived before runtime comparison.
 - [Phase 05-installed-muhtari-session]: Report guest frame advances and native core ticks separately; the selected Muhtari API does not expose source tick values.
+- [Phase 05]: Use public LF_LIMIT_EXCEEDED for max-content-plus-one; the pinned native ERR_UNSUPPORTED_SIZE path is unreachable behind the same host bound.
+- [Phase 05]: Keep the cumulative UINT32_MAX seed seam private to a noninstalled test target.
+- [Phase 05]: Preserve Plan 05-01 independent Muhtari fixture and oracle expectations.
 
 ### Pending Todos
 
@@ -157,8 +161,8 @@ No open artifact items were acknowledged at v1.0 close. Initial product deferral
 
 ## Session Continuity
 
-Last session: 2026-11-02T18:31:46.319Z
-Stopped at: Completed 05-01-PLAN.md
+Last session: 2026-11-02T19:03:34.010Z
+Stopped at: Completed 05-02-PLAN.md
 Resume file: None
 Next useful action: Continue Phase 5 with $gsd-execute-phase 5, resuming at plan 05-02. No user action is needed for this already authorized phase.
 
