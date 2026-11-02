@@ -31,8 +31,13 @@ Numbering continues from the completed v1.0 Phases 1–4. Execute Phase 5, then 
 **Plans:** 3 plans
 
 Plans:
+**Wave 1**
 - [ ] 05-01-PLAN.md — Run the installed Muhtari tracer with truthful metadata and independent two-port indexed/audio expectations.
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 05-02-PLAN.md — Prove refused-load continuation, exact output/work boundaries, and ordinary oracle failure controls.
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 05-03-PLAN.md — Verify default-off package consumption and align the public example, contract, and reproduction evidence.
 
 **Execution and verification seams**:
