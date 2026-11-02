@@ -129,6 +129,16 @@ durable commit. The host owns save serialization, file or device writes,
 recovery, and any durable acknowledgment. Core support for media access does
 not imply file I/O, crash safety, or cross-profile save compatibility.
 
+For the Muhtari battery diagnostic, `lf_copy_media` returns the exact loaded
+`muhtari-battery-v1` span as caller-owned bytes; the adapter does not expose or
+retain Muhtari's native media pointer. The host associates the span with its
+loaded-content digest and effective configuration. Before `lf_import_media`,
+the host MUST validate the save envelope's framing, content and configuration
+identity, media identity, and exact loaded extent. It MUST import only after a
+successful load and before the first positive guest advance. A rejected
+envelope MUST leave the active media span unchanged. The reported guest
+generation remains a core change token, not a durable acknowledgment.
+
 ## Traceability index
 
 The examples illustrate normal public use. The cited conformance and
@@ -144,7 +154,7 @@ profiles; they do not broaden the support matrix.
 | [LC-TIME-01](#lc-time-01) | `lf_run_request`, `lf_run_result`, `lf_time_unit`, `lf_profile` cadence fields | Both public examples check profile metadata and completed guest work. | [Synthetic time](synthetic-profile.md#input-and-state-transitions); [Nesturbator time](nesturbator-profile.md#input-frames-video-and-audio); [Muhtari time](muhtari-profile.md#input-frames-video-and-audio) | [`check_common_profile_declarations`](../tests/conformance.c) checks existing formats and `0/0` cadence; `muhtari_example` and the relocated consumer check exact Muhtari cadence and startup progress. |
 | [LC-LIMIT-01](#lc-limit-01) | `lf_profile`, `lf_run_request`, `lf_run_result` | Both public examples read selected profile limits and submit bounded output spans. | [Synthetic bounds](synthetic-profile.md#identity-capabilities-and-limits); [Nesturbator bounds](nesturbator-profile.md#input-frames-video-and-audio); [Muhtari bounds](muhtari-profile.md#input-frames-video-and-audio) | [`test_work_and_lifetime_boundaries`](../tests/synthetic_boundaries.c), `exercise_frame_failures`, and the relocated Muhtari frame-boundary assertions. |
 | [LC-ERROR-01](#lc-error-01) | `lf_status` and all status-returning declarations | Both public examples report failed public operations. | [Synthetic postconditions](synthetic-profile.md#ownership-errors-and-postconditions); [Nesturbator postconditions](nesturbator-profile.md#errors-and-postconditions); [Muhtari postconditions](muhtari-profile.md#capabilities-errors-and-evidence-boundary) | `synthetic_boundaries`, `exercise_load_failure_cases`, `exercise_frame_failures`, and the relocated Muhtari refusal/boundary assertions. |
-| [LC-HOST-01](#lc-host-01) | `lf_media_info`, `lf_copy_media`, `lf_import_media` | [`main`](../examples/synthetic/main.c) copies media into host storage. | [Synthetic media](synthetic-profile.md#in-memory-media); [Nesturbator media](nesturbator-profile.md#persistent-media-and-extent) | [`ExpectNesturbatorSaveRestart.cmake`](../cmake/ExpectNesturbatorSaveRestart.cmake) checks commit, fresh restore, and prior-save recovery. |
+| [LC-HOST-01](#lc-host-01) | `lf_media_info`, `lf_copy_media`, `lf_import_media` | [`main`](../examples/synthetic/main.c) copies media into host storage. | [Synthetic media](synthetic-profile.md#in-memory-media); [Nesturbator media](nesturbator-profile.md#persistent-media-and-extent); [Muhtari media](muhtari-profile.md#persistent-media-and-save-identity) | [`ExpectNesturbatorSaveRestart.cmake`](../cmake/ExpectNesturbatorSaveRestart.cmake) and the relocated Muhtari save/restart journey check commit, rejection, fresh restore, and prior-save recovery. |
 
 ## Reading the profile rules
 
