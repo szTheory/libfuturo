@@ -1,8 +1,8 @@
 # Phase 6: Durable Muhtari Progress and Verification - Pattern Map
 
 **Mapped:** 2026-11-02  
-**Files analyzed:** 27 new or modified files
-**Analogs found:** 27 / 27
+**Files analyzed:** 26 planned new or modified files after folding fixture provenance constants into the consumer/oracle
+**Analogs found:** 26 / 26
 
 ## File Classification
 
@@ -25,7 +25,6 @@
 | `tests/installed-consumer/nesturbator_load.c` | test | request-response | same file, installed profile query | exact |
 | `tests/installed-consumer/muhtari_session.c` | test | request-response | same file, default Muhtari assertions | exact |
 | `tests/installed-consumer/muhtari_save.c` (new) | test | file-I/O | `tests/installed-consumer/nesturbator_session.c` | role-match |
-| `tests/installed-consumer/muhtari_save_fixture.h` (new) | test | file-I/O | `tests/installed-consumer/nesturbator_save_fixture.h` | role-match |
 | `tests/installed-consumer/muhtari_save_oracle.h` (new) | test | transform | `tests/installed-consumer/nesturbator_save_oracle.h` | role-match |
 | `docs/muhtari-save-fixture.md` (new) | documentation | reference | `docs/nesturbator-save-fixture.md` | role-match |
 | `tests/installed-consumer/CMakeLists.txt` | config | batch | same file, installed consumer targets | exact |
@@ -193,7 +192,7 @@ The acknowledgment follows rename and exact final-file readback, including the h
 
 ### Fixture provenance and independent save oracle
 
-**Files:** new `tests/installed-consumer/muhtari_save_fixture.h` and `tests/installed-consumer/muhtari_save_oracle.h`.
+**Files:** `tests/installed-consumer/muhtari_save.c` and `tests/installed-consumer/muhtari_save_oracle.h`; fixture provenance constants are folded into these files.
 
 **Analogs:** `tests/installed-consumer/relocate-consumer.sh:672-693`, `tests/installed-consumer/nesturbator_save_oracle.h:8-39`, and `docs/nesturbator-save-fixture.md:23-36`.
 
@@ -241,11 +240,11 @@ The existing Muhtari oracle wrapper first requires a normal success, then requir
 
 ### Fixture provenance and documentation contract checks
 
-**Files:** `docs/muhtari-save-fixture.md` and `cmake/ValidateMuhtariDocs.cmake`.
+**Files:** `docs/contract.md`, `docs/muhtari-profile.md`, `docs/muhtari-save-fixture.md`, and `cmake/ValidateMuhtariDocs.cmake`.
 
-**Analogs:** `docs/nesturbator-save-fixture.md` for separating fixture source from authored expectations, and `cmake/ValidateRequiredResults.cmake` for executable semantic checks over structured evidence.
+**Analogs:** `docs/contract.md:121-130` and `docs/muhtari-profile.md:16-37,122-135` for contract/profile additions; `docs/nesturbator-save-fixture.md` for separating fixture source from authored expectations; and `cmake/ValidateRequiredResults.cmake:72-83,592-640` for executable semantic checks over structured claims and fail-closed evidence.
 
-Keep the fixture document's upstream commit/license/manifest digest separate from the independently authored byte/progress oracle. The CMake documentation validator should inspect the public contract, Muhtari profile, and fixture note for the selected/default configuration IDs, topology, media identity/extent, ownership/import boundary, exact fixture provenance, and local evidence qualification. This validator checks claims against explicit Phase 6 contract constants; it does not treat upstream expectations as executed evidence.
+Keep the fixture document's upstream commit/license/manifest digest separate from the independently authored byte/progress oracle. Record D-05's partial pre-rename failure boundary and exact evidence limits in the fixture note. The CMake documentation validator should inspect the public contract, Muhtari profile, and fixture note for the selected/default configuration IDs, topology, media identity/extent, ownership/import boundary, exact fixture provenance, and local evidence qualification. This validator checks claims against explicit Phase 6 contract constants; it does not treat upstream expectations as executed evidence. The new validator is an executable documentation test: its closest code analog is semantic evidence validation in `cmake/ValidateRequiredResults.cmake`, and its closest content analog is `docs/nesturbator-save-fixture.md`.
 
 Finally, keep `scripts/check.sh` as the canonical route. Its required-test inventory and route rows are explicit (`scripts/check.sh:227-255, 295-304`); update those lists together with CMake registration. Preserve the current classifications for missing, disabled, failed, skipped, cancelled, unsupported, incomplete, and advisory results in `cmake/ValidateRequiredResults.cmake:498-640`.
 
