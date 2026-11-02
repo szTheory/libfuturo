@@ -1,12 +1,23 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v1.1",
-  "phases": [],
+  "milestone": "v1.1 — Muhtari Second-Core Contract Proof",
+  "phases": [
+    {
+      "number": "5",
+      "name": "Installed Muhtari Session",
+      "status": "pending"
+    },
+    {
+      "number": "6",
+      "name": "Durable Muhtari Progress and Verification",
+      "status": "pending"
+    }
+  ],
   "next": {
-    "command": "$gsd-discuss-phase",
-    "label": "Discuss the first phase",
-    "reason": "Project initialized — plan your first phase"
+    "command": "$gsd-progress --next",
+    "label": "Advance to the next step",
+    "reason": "Phase 1 of 2 · executing"
   },
-  "updated_at": "2026-11-02T15:34:40.322Z"
+  "updated_at": "2026-11-02T17:26:11.502Z"
 }
