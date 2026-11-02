@@ -1098,7 +1098,7 @@ static int valid_boundary_outputs(size_t stride, size_t video_capacity,
       }
     }
   }
-  for (size_t index = video_capacity; index < sizeof(video); ++index) {
+  for (size_t index = extent; index < sizeof(video); ++index) {
     if (video[index] != OUTPUT_SENTINEL) {
       goto cleanup;
     }
