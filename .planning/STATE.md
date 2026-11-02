@@ -31,13 +31,13 @@ See: .planning/PROJECT.md (updated 2026-11-02)
 Phase: 5 (Installed Muhtari Session) — EXECUTING
 Plan: 3 of 3
 Status: Ready to execute
-Last activity: 2026-11-02 — Phase 5 execution started
+Last activity: 2026-11-02 — Phase 5 Plan 05-02 completed; Plan 05-03 remains.
 
 Progress: [░░░░░░░░░░] 0% (v1.1; Phase 5 is underway, with no phase-level requirements closed yet)
 
 ## Performance Metrics
 
-Active v1.1: 1 completed execution plan; Phase 5 has 2 plans remaining and Phase 6 remains unplanned. The metrics below are retained v1.0 history and do not count toward v1.1 progress.
+Active v1.1: 2 completed execution plans; Phase 5 has 1 plan remaining and Phase 6 remains unplanned. The metrics below are retained v1.0 history and do not count toward v1.1 progress.
 
 **Velocity:**
 - Total plans completed: 20
@@ -149,7 +149,7 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 None yet.
 
 ### Blockers/Concerns
-- **Phase 5 acceptance remains in progress:** Plan 05-01 executed the exact public Muhtari pin and owned diagnostic through the relocated consumer with independent input, indexed-video, audio, and progress checks. Plans 05-02 and 05-03 still cover refused-load continuation, boundary controls, default-off consumption, and the public example. Phase requirements remain pending until those checks finish.
+- **Phase 5 acceptance remains in progress:** Plans 05-01 and 05-02 have completed the exact public Muhtari installed session, independent oracle, refusal-continuation, boundary, and required-proof checks. Plan 05-03 remains for default-off consumption and the public example. Phase requirements remain pending until that plan finishes.
 - **Release boundary:** OpenGSD milestone `v1.0` and first software release target `0.1.0` are separate. The product has not been released; GSD auto-tagging is disabled so milestone completion cannot create a product-looking `v1.0` tag. Product tag `v0.1.0` is reserved for the actual release.
 - **Profile limits:** Phase 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing Nesturbator/Muhtari stops remain intact; public consumer builds must not invoke them indirectly. The selected integration uses public source and libfuturo-owned verification only.
@@ -164,8 +164,8 @@ No open artifact items were acknowledged at v1.0 close. Initial product deferral
 Last session: 2026-11-02T19:03:34.010Z
 Stopped at: Completed 05-02-PLAN.md
 Resume file: None
-Next useful action: Continue Phase 5 with $gsd-execute-phase 5, resuming at plan 05-02. No user action is needed for this already authorized phase.
+Next useful action: Continue Phase 5 with $gsd-execute-phase 5, resuming at plan 05-03 and stopping at the Phase 5 boundary. No user action is needed for this already authorized phase.
 
 ## Operator Next Steps
 
-- Continue Phase 5 with `$gsd-execute-phase 5`; it resumes at plan 05-02 and stops at the Phase 5 boundary.
+- Continue Phase 5 with `$gsd-execute-phase 5`; it resumes at plan 05-03 and stops at the Phase 5 boundary.
