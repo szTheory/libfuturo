@@ -206,6 +206,39 @@ if(LIBFUTURO_ENABLE_MUHTARI)
       "muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1"
     TIMEOUT 50)
 
+  add_executable(muhtari_save_oracle_probe
+    tests/installed-consumer/muhtari_save.c
+    tests/installed-consumer/muhtari_oracle.h
+    tests/installed-consumer/muhtari_save_oracle.h
+  )
+  target_link_libraries(muhtari_save_oracle_probe PRIVATE libfuturo)
+  target_compile_definitions(muhtari_save_oracle_probe PRIVATE
+    "LIBFUTURO_MUHTARI_SOURCE_REVISION=\"${_muhtari_verified_revision}\"")
+  target_compile_options(muhtari_save_oracle_probe PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+    -fsanitize=address,undefined -fno-omit-frame-pointer
+  )
+  target_link_options(muhtari_save_oracle_probe PRIVATE
+    -fsanitize=address,undefined
+  )
+  add_test(
+    NAME muhtari_save_oracle_negative_control
+    COMMAND "${CMAKE_COMMAND}"
+      "-DMUHTARI_SAVE_EXE=$<TARGET_FILE:muhtari_save_oracle_probe>"
+      "-DMUHTARI_SAVE_FIXTURE=${muhtari_SOURCE_DIR}/tests/diag/battery.a78"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectMuhtariOracleFailure.cmake"
+  )
+  file(APPEND "${_required_tests}" "muhtari_save_oracle_negative_control\n")
+  file(APPEND "${_required_targets}" "muhtari_save_oracle_probe\n")
+  set_tests_properties(muhtari_save_oracle_negative_control PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "muhtari_save_oracle_negative_control: detected expected full-span mismatch normal-exit=0 wrong-exit=1"
+    TIMEOUT 70
+  )
+  add_custom_target(muhtari_save_oracle_negative_control
+    DEPENDS muhtari_save_oracle_probe
+  )
+
   add_executable(muhtari_host examples/muhtari/main.c)
   target_link_libraries(muhtari_host PRIVATE libfuturo)
   target_compile_options(muhtari_host PRIVATE
@@ -489,6 +522,12 @@ add_test(
 )
 file(APPEND "${_required_tests}" "required_result_controls\n")
 set_tests_properties(required_result_controls PROPERTIES TIMEOUT 15)
+add_custom_target(required_result_controls
+  COMMAND "${CMAKE_COMMAND}"
+    -DRESULT_CASES=all
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ValidateRequiredResults.cmake"
+  VERBATIM
+)
 
 add_test(
   NAME process_tree_cleanup

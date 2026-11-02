@@ -896,6 +896,39 @@ if [ "$MODE" = "--save-restart" ] ||
   printf 'muhtari-save-recovery-exit=0\n' >> "$REPORT_TMP"
   printf 'muhtari-save-recovery-elapsed-seconds=%s\n' \
     "$MUHTARI_SAVE_RECOVERY_ELAPSED" >> "$REPORT_TMP"
+
+  MUHTARI_SAVE_ORACLE_WRAPPER="$SCRATCH/ExpectMuhtariOracleFailure.cmake"
+  /bin/cp "$ROOT_DIR/cmake/ExpectMuhtariOracleFailure.cmake" \
+    "$MUHTARI_SAVE_ORACLE_WRAPPER"
+  MUHTARI_SAVE_ORACLE_STARTED=$(date +%s)
+  if run_isolated_stage muhtari-save-oracle-negative-control 70 \
+      /usr/bin/env -i "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" \
+      "TMPDIR=$SCRATCH" "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
+      "-DMUHTARI_SAVE_EXE=$MUHTARI_SAVE_EXECUTABLE" \
+      "-DMUHTARI_SAVE_FIXTURE=$MUHTARI_SAVE_FIXTURE_PATH" \
+      -P "$MUHTARI_SAVE_ORACLE_WRAPPER"; then
+    :
+  else
+    echo 'relocation consumer: Muhtari save oracle mismatch control failed' >&2
+    cat "$SCRATCH/muhtari-save-oracle-negative-control.log" >&2
+    exit 1
+  fi
+  MUHTARI_SAVE_ORACLE_ELAPSED=$(($(date +%s) - MUHTARI_SAVE_ORACLE_STARTED))
+  MUHTARI_SAVE_ORACLE_MARKER='muhtari_save_oracle_negative_control: detected expected full-span mismatch normal-exit=0 wrong-exit=1'
+  if ! grep -Fq "$MUHTARI_SAVE_ORACLE_MARKER" \
+      "$SCRATCH/muhtari-save-oracle-negative-control.log"; then
+    echo 'relocation consumer: save oracle wrapper omitted its exact mismatch marker' >&2
+    cat "$SCRATCH/muhtari-save-oracle-negative-control.log" >&2
+    exit 1
+  fi
+  printf 'muhtari-save-oracle-negative-control=passed\n' >> "$REPORT_TMP"
+  printf 'muhtari-save-oracle-negative-control-exit=0\n' >> "$REPORT_TMP"
+  printf 'muhtari-save-oracle-negative-control-elapsed-seconds=%s\n' \
+    "$MUHTARI_SAVE_ORACLE_ELAPSED" >> "$REPORT_TMP"
+  printf 'muhtari-save-oracle-negative-control-executable-sha256=sha256:%s\n' \
+    "$MUHTARI_SAVE_EXECUTABLE_HASH" >> "$REPORT_TMP"
+  printf 'muhtari-save-oracle-negative-control-marker=%s\n' \
+    "$MUHTARI_SAVE_ORACLE_MARKER" >> "$REPORT_TMP"
   printf 'muhtari-save-restart=writer,committed-fresh-restorer,failed-update,fresh-recovery result=pass\n' \
     >> "$REPORT_TMP"
   printf 'muhtari-save-executable-sha256=sha256:%s\n' \
