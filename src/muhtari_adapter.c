@@ -70,17 +70,15 @@ static lf_status map_core_status(muhtari_status status) {
     case MUHTARI_STATUS_ERR_BUFFER_TOO_SMALL:
       return LF_BUFFER_TOO_SMALL;
     case MUHTARI_STATUS_ERR_UNSUPPORTED_2600:
-    case MUHTARI_STATUS_ERR_UNSUPPORTED_SIZE:
     case MUHTARI_STATUS_ERR_UNSUPPORTED_BOARD:
     case MUHTARI_STATUS_ERR_UNSUPPORTED_REGION:
     case MUHTARI_STATUS_ERR_UNSUPPORTED_DEVICE:
-      /* The adapter's identical content ceiling normally intercepts this
-         native size status; retain the correct classification defensively. */
       return LF_UNSUPPORTED;
     case MUHTARI_STATUS_ERR_ARGUMENT:
     case MUHTARI_STATUS_ERR_STRUCT_SIZE:
     case MUHTARI_STATUS_ERR_INVALID_IMAGE:
     case MUHTARI_STATUS_ERR_TRUNCATED_IMAGE:
+    case MUHTARI_STATUS_ERR_UNSUPPORTED_SIZE:
     case MUHTARI_STATUS_ERR_BIOS_REJECTED_CART:
     case MUHTARI_STATUS_ERR_INVALID_BIOS:
     case MUHTARI_STATUS_ERR_INVALID_HSC:
