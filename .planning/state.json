@@ -11,13 +11,13 @@
     {
       "number": "6",
       "name": "Durable Muhtari Progress and Verification",
-      "status": "in_progress"
+      "status": "complete"
     }
   ],
   "next": {
-    "command": "/gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 2 of 2 · 50% · executing"
+    "command": "$gsd-new-milestone",
+    "label": "Start a new milestone",
+    "reason": "All phases complete — start a new milestone"
   },
-  "updated_at": "2026-11-02T22:05:24.837Z"
+  "updated_at": "2026-11-02T23:37:55.344Z"
 }

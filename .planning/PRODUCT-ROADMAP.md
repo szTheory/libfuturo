@@ -1,6 +1,6 @@
 # libfuturo product direction
 
-Updated 2026-11-02 after Phase 5's local installed Muhtari session proof. [PROJECT.md](PROJECT.md) owns accepted product direction, [the archived v1.0 requirements](milestones/v1.0-REQUIREMENTS.md) record the completed initial integration, and [the archived v1.0 roadmap](milestones/v1.0-ROADMAP.md) records its four phases. Phase 5 now has current local macOS arm64 evidence for the selected exact-pinned Muhtari profile, the default-off package boundary, and its public consumer example; the exact source/artifact run identity is recorded in the Phase 5 summary and relative `build/check/` evidence. CORE-03 remains verified only for the accepted finite Nesturbator exact-pin parser partition and load-preservation scope, not exhaustive parser safety. Hosted CI after Phase 1, hardware, and other-target qualification remain unclaimed; the hosted allowance is spent. OpenGSD milestones are planning metadata; software release `0.1.0` remains unpublished. This rolling view is not a second task tracker or a support claim.
+Updated 2026-11-02 after Phase 6's local installed Muhtari save/recovery proof. [PROJECT.md](PROJECT.md) owns accepted product direction, [the archived v1.0 requirements](milestones/v1.0-REQUIREMENTS.md) record the completed initial integration, and [the archived v1.0 roadmap](milestones/v1.0-ROADMAP.md) records its four phases. Phases 5–6 of v1.1 now have passing verification for the selected exact-pinned Muhtari profile, default-off package boundary, public example, and relocated battery save/recovery route; source and artifact identities are recorded in phase summaries and `build/check/` evidence. CORE-03 remains verified only for the accepted finite Nesturbator exact-pin parser partition and load-preservation scope, not exhaustive parser safety. Hosted CI after Phase 1, hardware, and other-target qualification remain unclaimed; the hosted allowance is spent. OpenGSD milestones are planning metadata; software release `0.1.0` remains unpublished. This rolling view is not a second task tracker or a support claim.
 
 ## Delivered — initial native headless integration (OpenGSD v1.0)
 
@@ -20,17 +20,23 @@ Updated 2026-11-02 after Phase 5's local installed Muhtari session proof. [PROJE
 
 **Evidence:** the Phase 5 fixture is 16,512 bytes with SHA-256 `783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256`; its generator is project-authored and Apache-2.0. The Muhtari source pin is `d5fd241e3f4d701d73867cc2e465c56a6fe6793d`. Current package, executable and toolchain identities are recorded by `build/check/verification-identity.txt` and the relocation report linked from it. This evidence is local macOS arm64 and is not broad parser-safety, platform, hardware or hosted qualification.
 
-**Remaining verification:** Phase 6's battery-progress recovery remains unexecuted. The separate owned MIT diagnostic reference is upstream commit `4642ded6d026f456acf798a43efb081b76987018`, with manifest SHA-256 `10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4`; it has not been run here and gives no joystick-response evidence. Muhtari exposes no native tick getter, so Phase 5 establishes completed profile intervals rather than native ticks. Phase 6 remains its own delivery and verification boundary.
+**Remaining verification:** Phase 6 completed the battery-progress recovery proof below. Muhtari exposes no native tick getter, so Phase 5 establishes completed profile intervals rather than native ticks. The seven approved v1.1 requirements are verified for the selected local macOS arm64 profile; other platforms, hosted CI, hardware, browser, and release qualification are not established.
 
 **Authority/evidence limits:** the selected cores remain trusted in-process libraries. This phase does not authorize sibling repository operations, upstream CI/campaigns, hosted CI, hardware, browser execution, publication, or release. The hosted allowance remains spent, software release `0.1.0` remains unpublished, and local macOS arm64 is the only qualified profile.
 
-## Immediate — durable Muhtari progress and verification (OpenGSD v1.1 Phase 6 approved)
+## Delivered — durable Muhtari progress and verification (OpenGSD v1.1 Phase 6)
 
-**Outcome:** extend the installed public consumer to preserve and recover host-owned game progress across fresh processes, with explicit commit acknowledgment, failure recovery, and complete evidence validation. The active v1.1 milestone approves this phase after the Phase 5 session proof; see [ROADMAP.md](ROADMAP.md).
+**Outcome:** the relocated installed consumer identifies, copies, commits and restores Muhtari battery progress across fresh processes. It rejects incompatible identity/extent before import, preserves the last committed save after a controlled partial pre-rename failure, and continues from 1/1 to 2/2 against an independent full-span oracle.
 
-**Prerequisites:** use the separately pinned owned MIT battery diagnostic reference recorded above only after Phase 6 planning confirms its exact fixture path and manifest. It proves a persistence behavior only when the new installed route executes it; the source pin and manifest digest alone are not runtime evidence.
+**Evidence:** the selected diagnostic uses Muhtari source commit `d5fd241e3f4d701d73867cc2e465c56a6fe6793d` and fixture commit `4642ded6d026f456acf798a43efb081b76987018` with manifest SHA-256 `10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4`. The canonical route passed 29/29 CTests and 33/33 required results, including four distinct save/recovery processes and a normal-first deliberate mismatch control. Run identities and relative report paths are in the Phase 6 summary and `build/check/` evidence.
 
-**Boundary:** keep the NTSC digital-joystick profile, raw indexed-byte semantics, and trusted in-process model. Do not add snapshots, palette presentation, other controller/region matrices, player UI, browser execution, stable ABI claims, hosted/hardware qualification, or sibling operations to persistence work.
+**Remaining verification:** none within the accepted v1.1 profile. Evidence is local macOS arm64 and serialized ordinary process relaunch; it does not establish power-loss durability, post-rename failure recovery, multi-writer safety, generalized retries, other platforms, hosted CI, hardware, browser execution, or release qualification.
+
+**Authority/evidence limits:** the selected cores remain trusted in-process libraries. No sibling repository operation, upstream CI/campaign, hosted run, hardware run, publication, or release was authorized. The hosted allowance remains spent and software release `0.1.0` remains unpublished.
+
+## Immediate — next acceptance outcome not selected
+
+The v1.1 phase sequence is complete. A maintainer milestone audit must reconcile its outcomes and select any next immediate scope; this rolling roadmap does not authorize another phase or milestone.
 
 ## Near — actual play and pre-stability contract challenges
 

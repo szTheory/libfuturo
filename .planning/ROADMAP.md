@@ -14,7 +14,7 @@ One exact-pinned Muhtari NTSC digital-joystick profile challenges the experiment
 Numbering continues from the completed v1.0 Phases 1–4. Execute Phase 5, then Phase 6; each phase requires its own authorization.
 
 - [x] **Phase 5: Installed Muhtari Session** - A separate installed consumer observes a truthful, bounded real-core session and refused-load preservation. (completed 2026-11-02)
-- [ ] **Phase 6: Durable Muhtari Progress and Verification** - The installed consumer restores committed game progress across fresh processes and detects persistence/output/verification failures.
+- [x] **Phase 6: Durable Muhtari Progress and Verification** - The installed consumer restores committed game progress across fresh processes and detects persistence/output/verification failures. (completed 2026-11-02)
 
 ## Phase Details
 
@@ -58,7 +58,7 @@ Plans:
   3. A controlled host commit failure leaves the previous durable save intact; a fresh process can still recover it and continue the diagnostic, without treating a copied payload or dirty indication as a durable commit.
   4. One `./scripts/check.sh` invocation includes the Muhtari installed-session and save/restart proofs and reports missing, skipped, failed, and unsupported results distinctly; absent or unsuccessful required evidence cannot produce overall success.
   5. A deliberate output mismatch makes the independent oracle and the required canonical result fail, while the corresponding unmodified run succeeds.
-**Plans**: 4/4 plans executed
+**Plans**: 4/4 plans complete
 
 Plans:
 
@@ -105,6 +105,6 @@ All 7 approved v1.1 requirements map to exactly one phase. None is verified by r
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 5. Installed Muhtari Session | v1.1 | 3/3 | Complete    | 2026-11-02 |
-| 6. Durable Muhtari Progress and Verification | v1.1 | 4/4 | In Progress | - |
+| 6. Durable Muhtari Progress and Verification | v1.1 | 4/4 | Complete    | 2026-11-02 |
 
 Plan counts are determined during phase planning. Approval of this roadmap precedes phase discussion/planning/execution; there is no automatic phase advance.

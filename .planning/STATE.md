@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 milestone_name: Muhtari Second-Core Contract Proof
 current_phase: 06
-current_phase_name: Durable Muhtari Progress and Verification
-status: executing
-stopped_at: Completed 06-03-PLAN.md; Phase 06 plans are complete and phase verification is next
-last_updated: "2026-11-02T23:09:37.218Z"
+status: completed
+stopped_at: Phase 06 verified and complete; v1.1 milestone review is next
+last_updated: "2026-11-02T23:42:09Z"
 last_activity: 2026-11-02
-last_activity_desc: Phase 06 Plans 01–04 executed; phase verification is next
-state_head: 6c875c6b521d0420f16089de33b1a6695d577f28
+last_activity_desc: Phase 06 verification and post-completion transition complete
+state_head: ba9f7c57661326020f42a29c41525700fb19fccb
 progress:
   total_phases: 2
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 7
   completed_plans: 7
+  percent: 100
 ---
 
 # Project State
@@ -24,23 +24,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-02)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 06 — Durable Muhtari Progress and Verification
+**Current focus:** v1.1 phase outcomes verified; milestone review is next
 
 ## Current Position
 
-Phase: 06 (Durable Muhtari Progress and Verification) — EXECUTING
-Plan: 4 of 4
-Status: Plan execution complete; phase verification pending
-Last activity: 2026-11-02 — Phase 06 Plans 01–04 executed; phase verification is next
+Phase: 06 (last phase; complete)
+Plan: 4 of 4 complete
+Status: Milestone v1.1 ready for audit
+Last activity: 2026-11-02 — Phase 06 verification and transition complete
 
-Progress: Phase 5 is complete; all four Phase 6 plans are executed, with phase verification pending.
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
-Active v1.1: 7 completed execution plans; Phase 5 is complete and all four Phase 6 plans are executed, with phase verification pending.
+Active v1.1: all seven plans across Phases 5–6 and all seven approved requirements are verified for the selected local macOS arm64 profile; milestone audit/archive remains pending.
 
 **Velocity:**
-- Total plans completed: 24
+- Total plans completed: 27
 - Average duration: 13.0 minutes
 - Total execution time: 311 minutes
 
@@ -99,8 +99,8 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 
 - The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap. Phase 01–04 verifiers pass for the accepted local profile. CORE-03 covers the finite exact-pin parser partition and load-preservation evidence, not exhaustive parser safety.
 - The initial outcome is a native headless public consumer with a real Nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. All four phases and 20 unique plans are complete. The [archived OpenGSD v1.0 milestone audit](milestones/v1.0-MILESTONE-AUDIT.md) passes 25/25 requirements, 22/22 integration seams, and 7/7 end-to-end flows; the original v1 requirement-set audit and prior 24/25 snapshot are retained.
-- The maintainer approved seven v1.1 requirements and the two-phase roadmap for one NTSC digital-joystick Muhtari profile, truthful indexed values and exact rational cadence, a relocated consumer, and host-owned game-progress recovery. Phase 5 covers CORE-09, REAL-03, CORE-10, and CONS-03; Phase 6 covers SAVE-05, SAVE-06, and AUTO-04.
-- Phase 5 delivers the real session through installed public artifacts early; Phase 6 extends the same consumer with identity/extent rejection, durable battery restart/failure recovery, and calibrated fail-closed canonical verification. Required checks are agent-owned; none has run for v1.1.
+- The maintainer approved seven v1.1 requirements and the two-phase roadmap for one NTSC digital-joystick Muhtari profile, truthful indexed values and exact rational cadence, a relocated consumer, and host-owned game-progress recovery. Phases 5–6 cover CORE-09, REAL-03, CORE-10, CONS-03, SAVE-05, SAVE-06, and AUTO-04; all have passing phase verification for the selected local macOS arm64 profile.
+- Phase 5 delivered the real session through installed public artifacts; Phase 6 added identity/extent rejection, durable battery restart/failure recovery, and calibrated fail-closed canonical verification. The final canonical route passed 29/29 CTests and 33/33 required results, covering both phases; milestone audit/archive remains pending.
 - Muhtari's public API review found battery-backed media but no machine-state API; v1.1 does not claim snapshots or broad controller/region support. The v1.1 decision research and candidate triggers are recorded in [the options note](research/v1.1-options.md) and [rolling product roadmap](PRODUCT-ROADMAP.md).
 - Trusted in-process source/static cores remain the accepted trust model; plugins and isolation are deferred. Native player and browser hosts, finer-time/state work, and newer Nesturbator migration remain separate outcomes with evidence-based promotion triggers.
 - Specification and automated checks co-evolve from Phase 1. Phase 4 completed installed-consumer/conformance/automation acceptance; this did not defer early testing.
@@ -150,7 +150,7 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 05]: Use public LF_LIMIT_EXCEEDED for max-content-plus-one; the pinned native ERR_UNSUPPORTED_SIZE path is unreachable behind the same host bound.
 - [Phase 05]: Keep the cumulative UINT32_MAX seed seam private to a noninstalled test target.
 - [Phase 05]: Preserve Plan 05-01 independent Muhtari fixture and oracle expectations.
-- [Phase 05]: Keep the pinned MIT battery diagnostic as a Phase 6 reference only; its pin and manifest digest are not runtime or joystick-response evidence.
+- [Phase 05]: The pinned MIT battery diagnostic was exercised in Phase 6's installed save/recovery journey; its pin and manifest digest are separate from runtime evidence and do not qualify unrelated joystick behavior.
 - [Phase 06]: Keep one Muhtari profile; NULL remains the joystick default and the battery diagnostic exposes only port-0 joystick input.
 - [Phase 06]: Expose the diagnostic's validated layout-v1 battery aggregate as muhtari-battery-v1 through owned media copy/import.
 - [Phase 06]: Prove 1/1 battery commit and pre-work fresh-process continuation to 2/2 through relocated installed artifacts.
@@ -178,11 +178,11 @@ No open artifact items were acknowledged at v1.0 close. Initial product deferral
 
 ## Session Continuity
 
-Last session: 2026-11-02T23:09:37.042Z
-Stopped at: Completed 06-03-PLAN.md; Phase 06 plans are complete and phase verification is next
+Last session: 2026-11-02T23:42:09Z
+Stopped at: Phase 06 verified and complete; v1.1 milestone review is next
 Resume file: None
-Next useful action: Run phase-level verification against the four completed Phase 06 plans and their canonical local check evidence.
+Next useful action: Run `$gsd-complete-milestone v1.1` to audit and archive the completed milestone.
 
 ## Operator Next Steps
 
-- `$gsd-verify-work` — review Phase 06 deliverables after the automated phase verifier reconciles the completed plan evidence.
+- `$gsd-complete-milestone v1.1` — audit Phase 5–6 outcomes, archive v1.1, and prepare for a separately authorized next milestone.

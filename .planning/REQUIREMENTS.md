@@ -2,7 +2,7 @@
 
 **Milestone:** OpenGSD v1.1 — Muhtari Second-Core Contract Proof  
 **Defined:** 2026-11-02  
-**Status:** In progress; SAVE-05, SAVE-06, and AUTO-04 have passing local evidence, with Phase 6 verification pending.
+**Status:** All seven approved v1.1 requirements passed phase verification for the selected local macOS arm64 profile; milestone audit/archive remains pending.
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
 
 ## v1.1 Requirements
@@ -45,7 +45,7 @@ These remain candidates on the rolling product roadmap and are not v1.1 requirem
 
 ## Traceability
 
-All seven approved requirements map to exactly one owning phase in the proposed v1.1 roadmap. The roadmap awaits maintainer approval; all requirements remain unverified.
+All seven approved requirements map to exactly one owning phase in the approved v1.1 roadmap. Every requirement passed its owning phase's verification for the selected local macOS arm64 profile; the milestone audit/archive remains pending.
 
 | Requirement | Phase | Status |
 |---|---:|---|
