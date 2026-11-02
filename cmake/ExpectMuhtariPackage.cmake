@@ -124,6 +124,14 @@ file(COPY_FILE "${PROJECT_ROOT}/tests/installed-consumer/CMakeLists.txt"
   "${_consumer_source}/CMakeLists.txt")
 file(COPY_FILE "${PROJECT_ROOT}/tests/installed-consumer/muhtari_disabled.c"
   "${_consumer_source}/muhtari_disabled.c")
+foreach(_consumer_source_file IN ITEMS
+    nesturbator_session.c nesturbator_load.c nesturbator_save_fixture.h
+    nesturbator_save_oracle.h muhtari_session.c muhtari_fixture.h
+    muhtari_oracle.h)
+  file(COPY_FILE
+    "${PROJECT_ROOT}/tests/installed-consumer/${_consumer_source_file}"
+    "${_consumer_source}/${_consumer_source_file}")
+endforeach()
 run_checked("default-off downstream configure" 60
   "${CMAKE_COMMAND}" -S "${_consumer_source}" -B "${_consumer_build}"
   "-DEXPECTED_INSTALL_PREFIX=${_install_prefix}"
@@ -149,7 +157,7 @@ run_core_identity_conflict(nesturbator "${_install_prefix}" OFF)
 
 # Reuse the current enabled build's selected artifacts to verify that a
 # preloaded Muhtari target cannot substitute another archive either.
-set(_enabled_prefix "${_scratch_root}/enabled-prefix")
+set(_enabled_prefix "${_scratch_root}/enabled|prefix")
 run_checked("enabled package install for identity controls" 90
   "${CMAKE_COMMAND}" --install "${PACKAGE_SOURCE_BUILD}"
   --prefix "${_enabled_prefix}")
@@ -164,6 +172,14 @@ foreach(_required_artifact IN ITEMS
       "muhtari_package_modes: enabled identity-control artifact is missing: ${_required_artifact}")
   endif()
 endforeach()
+run_checked("enabled package configure from a pipe-containing prefix" 60
+  "${CMAKE_COMMAND}" -S "${_consumer_source}"
+  -B "${_scratch_root}/pipe-prefix-consumer-build"
+  "-DEXPECTED_INSTALL_PREFIX=${_enabled_prefix}"
+  -DEXPECTED_MUHTARI_ENABLED=ON
+  "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
+  "-DCMAKE_OSX_ARCHITECTURES=${PACKAGE_OSX_ARCHITECTURES}"
+  "-DCMAKE_OSX_SYSROOT=${PACKAGE_OSX_SYSROOT}")
 run_core_identity_conflict(muhtari "${_enabled_prefix}" ON)
 
 execute_process(COMMAND date +%s OUTPUT_VARIABLE _override_start
@@ -206,4 +222,4 @@ math(EXPR _default_seconds "${_override_start} - ${_default_start}")
 math(EXPR _override_seconds "${_end} - ${_override_start}")
 file(REMOVE_RECURSE "${_scratch_root}")
 message(STATUS
-  "muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable core-target-conflicts=nesturbator,muhtari override=exact-source-gate result=pass default-off-seconds=${_default_seconds} override-seconds=${_override_seconds}")
+  "muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable core-target-conflicts=nesturbator,muhtari pipe-prefix=accepted override=exact-source-gate result=pass default-off-seconds=${_default_seconds} override-seconds=${_override_seconds}")

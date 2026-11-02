@@ -59,6 +59,11 @@ if(DEFINED LIBFUTURO_PRELOADED_CORE_CONFLICT)
     message(FATAL_ERROR
       "the ${LIBFUTURO_PRELOADED_CORE_CONFLICT} conflict was not rejected by the identity check: '${libfuturo_NOT_FOUND_MESSAGE}'")
   endif()
+  if(NOT libfuturo_NOT_FOUND_MESSAGE MATCHES
+      "${LIBFUTURO_PRELOADED_CORE_CONFLICT}::${LIBFUTURO_PRELOADED_CORE_CONFLICT}")
+    message(FATAL_ERROR
+      "the ${LIBFUTURO_PRELOADED_CORE_CONFLICT} conflict was rejected by the wrong core identity check: '${libfuturo_NOT_FOUND_MESSAGE}'")
+  endif()
   message(STATUS
     "core_identity_conflict: core=${LIBFUTURO_PRELOADED_CORE_CONFLICT} rejected=pass")
   return()

@@ -64,41 +64,36 @@ function(_libfuturo_validate_colocated_archive target package_cmake_dir
   endforeach()
   list(REMOVE_DUPLICATES _location_properties)
 
-  set(_locations "")
+  set(_found_location FALSE)
   foreach(_property IN LISTS _location_properties)
     get_target_property(_location "${target}" "${_property}")
     if(_location AND NOT _location MATCHES "-NOTFOUND$")
-      list(APPEND _locations "${_property}|${_location}")
+      set(_found_location TRUE)
+      if(NOT IS_ABSOLUTE "${_location}" OR NOT EXISTS "${_location}")
+        set("${out_valid}" FALSE PARENT_SCOPE)
+        set("${out_message}"
+          "The existing ${target} target does not resolve to the colocated archive (${_property} is missing or non-absolute: ${_location})"
+          PARENT_SCOPE)
+        return()
+      endif()
+      file(REAL_PATH "${_location}" _location_real)
+      if(NOT "${_location_real}" STREQUAL "${_expected_archive_real}")
+        set("${out_valid}" FALSE PARENT_SCOPE)
+        set("${out_message}"
+          "The existing ${target} target does not resolve to the colocated archive (${_property} resolves to ${_location_real}, expected ${_expected_archive_real})"
+          PARENT_SCOPE)
+        return()
+      endif()
     endif()
   endforeach()
-  if(NOT _locations)
+
+  if(NOT _found_location)
     set("${out_valid}" FALSE PARENT_SCOPE)
     set("${out_message}"
       "The existing ${target} target does not resolve to the colocated archive (no imported archive location)"
       PARENT_SCOPE)
     return()
   endif()
-
-  foreach(_location_record IN LISTS _locations)
-    string(REPLACE "|" ";" _location_fields "${_location_record}")
-    list(GET _location_fields 0 _property)
-    list(GET _location_fields 1 _location)
-    if(NOT IS_ABSOLUTE "${_location}" OR NOT EXISTS "${_location}")
-      set("${out_valid}" FALSE PARENT_SCOPE)
-      set("${out_message}"
-        "The existing ${target} target does not resolve to the colocated archive (${_property} is missing or non-absolute: ${_location})"
-        PARENT_SCOPE)
-      return()
-    endif()
-    file(REAL_PATH "${_location}" _location_real)
-    if(NOT "${_location_real}" STREQUAL "${_expected_archive_real}")
-      set("${out_valid}" FALSE PARENT_SCOPE)
-      set("${out_message}"
-        "The existing ${target} target does not resolve to the colocated archive (${_property} resolves to ${_location_real}, expected ${_expected_archive_real})"
-        PARENT_SCOPE)
-      return()
-    endif()
-  endforeach()
 
   set("${out_valid}" TRUE PARENT_SCOPE)
   set("${out_message}" "" PARENT_SCOPE)
