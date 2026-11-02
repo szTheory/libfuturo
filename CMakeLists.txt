@@ -113,6 +113,14 @@ add_required_consumer_test(synthetic_tracer synthetic_host)
 add_executable(synthetic_session tests/synthetic_session.c)
 target_link_libraries(synthetic_session PRIVATE libfuturo_test)
 add_required_consumer_test(synthetic_session synthetic_session)
+
+add_executable(muhtari_session tests/installed-consumer/muhtari_session.c)
+target_link_libraries(muhtari_session PRIVATE libfuturo)
+target_compile_options(muhtari_session PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  -fsanitize=address,undefined -fno-omit-frame-pointer
+)
+target_link_options(muhtari_session PRIVATE -fsanitize=address,undefined)
 add_test(
   NAME oracle_negative_control
   COMMAND "${CMAKE_COMMAND}"
