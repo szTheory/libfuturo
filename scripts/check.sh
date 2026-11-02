@@ -237,6 +237,7 @@ EXPECTED_REQUIRED_TESTS=(
   muhtari_oracle_negative_control
   muhtari_guest_limit
   muhtari_test_seam_scope
+  muhtari_package_modes
   nesturbator_load_corpus
   instrumentation_scope
   nesturbator_load_allocations
@@ -440,6 +441,7 @@ muhtari_frame_boundaries|muhtari_frame_boundaries: rejected=14 unsupported-input
 muhtari_oracle_negative_control|muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1
 muhtari_guest_limit|muhtari_guest_limit: cumulative=UINT32_MAX exact one-over=rejected zero-work=noop next-native-interval=oracle-match allocation-free-advances=4 create-failure-ordinals=complete setup-allocations=measured result=pass
 muhtari_test_seam_scope|muhtari_test_seam_scope: production=absent test=private result=pass
+muhtari_package_modes|muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable override=exact-source-gate result=pass
 nesturbator_load_corpus|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass
 instrumentation_scope|instrumentation_scope: controls=10 actual_units=22 normal_archives=clean assertion-complete=true result=pass
 nesturbator_load_allocations|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=allocations layout_count=21 observed_ordinals=complete histories=unloaded,loaded ownership-balanced=true assertion-complete=true result=pass

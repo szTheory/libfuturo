@@ -138,6 +138,48 @@ file(WRITE "${CMAKE_BINARY_DIR}/package-resolution.txt"
   "public-include=${_public_include_relative}\n"
   "${_muhtari_resolution}")
 
+option(LIBFUTURO_CONSUMER_PACKAGE_ONLY
+  "Build only a small public package-boundary consumer" OFF)
+if(LIBFUTURO_CONSUMER_PACKAGE_ONLY)
+  if(EXPECTED_MUHTARI_ENABLED OR libfuturo_MUHTARI_ENABLED)
+    message(FATAL_ERROR
+      "package-only control expected the default Muhtari-disabled package")
+  endif()
+  if(TARGET muhtari::muhtari OR muhtari_FOUND)
+    message(FATAL_ERROR
+      "default installed package exposed a Muhtari imported target")
+  endif()
+  foreach(_forbidden IN ITEMS
+      "${_expected_prefix}/include/muhtari.h"
+      "${_expected_prefix}/lib/libmuhtari.a"
+      "${_expected_prefix}/lib/cmake/muhtari"
+      "${_expected_prefix}/share/licenses/muhtari")
+    if(EXISTS "${_forbidden}")
+      message(FATAL_ERROR
+        "default installed package contains an optional Muhtari artifact: ${_forbidden}")
+    endif()
+  endforeach()
+  get_target_property(_base_link_requirements libfuturo::libfuturo
+    INTERFACE_LINK_LIBRARIES)
+  if(_base_link_requirements MATCHES "[Mm]uhtari")
+    message(FATAL_ERROR
+      "default installed package links an optional Muhtari dependency: ${_base_link_requirements}")
+  endif()
+
+  add_executable(muhtari_disabled_consumer muhtari_disabled.c)
+  target_link_libraries(muhtari_disabled_consumer PRIVATE
+    libfuturo::libfuturo)
+  target_compile_options(muhtari_disabled_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME muhtari_disabled_consumer
+    COMMAND "$<TARGET_FILE:muhtari_disabled_consumer>")
+  set_tests_properties(muhtari_disabled_consumer PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "muhtari_disabled: unknown-profile=explicit base-profile=usable result=pass"
+    TIMEOUT 30)
+  return()
+endif()
+
 add_executable(nesturbator_installed_consumer
   nesturbator_session.c
   nesturbator_save_fixture.h

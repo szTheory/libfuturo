@@ -251,6 +251,22 @@ if(LIBFUTURO_ENABLE_MUHTARI)
     PASS_REGULAR_EXPRESSION
       "muhtari_test_seam_scope: production=absent test=private result=pass"
     TIMEOUT 15)
+
+  add_test(
+    NAME muhtari_package_modes
+    COMMAND "${CMAKE_COMMAND}"
+      "-DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+      "-DPACKAGE_TEST_ROOT=${CMAKE_BINARY_DIR}"
+      "-DPACKAGE_C_COMPILER=${CMAKE_C_COMPILER}"
+      "-DPACKAGE_OSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}"
+      "-DPACKAGE_OSX_SYSROOT=${CMAKE_OSX_SYSROOT}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectMuhtariPackage.cmake"
+  )
+  file(APPEND "${_required_tests}" "muhtari_package_modes\n")
+  set_tests_properties(muhtari_package_modes PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable override=exact-source-gate result=pass"
+    TIMEOUT 600)
 endif()
 set(_muhtari_archive_argument "")
 if(LIBFUTURO_ENABLE_MUHTARI)
