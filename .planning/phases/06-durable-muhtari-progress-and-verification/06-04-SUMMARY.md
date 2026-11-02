@@ -124,11 +124,16 @@ The canonical `./scripts/check.sh` run configured and built the changed targets,
 
 The GSD `state.update-progress` handler also returned `updated: false` because milestone phase scope resolved as `unscoped`; it deliberately withheld the visible percentage update. STATE frontmatter now records 6/7 plans, its current pointer remains Plan 3 of 4 (the next incomplete plan), and the roadmap row records 3/4. The body progress line remains 71% until GSD can resolve the milestone phase scope.
 
+### Same-phase resolution
+
+The package-mode omission was fixed after this plan by adding `muhtari_save.c` and `muhtari_save_oracle.h` to the source-copy list in `cmake/ExpectMuhtariPackage.cmake`. The focused `muhtari_package_modes` CTest passes with that fix. The full canonical check will be rerun after Plan 06-03 integrates its required-result gates.
+
 ## Verification
 
 - The changed source/example targets built successfully with CMake.
 - The focused CTest set passed 7/7: synthetic tracer/session/boundaries, Muhtari example, Nesturbator session/load positives, and conformance.
 - The installed Muhtari-disabled consumer passed its focused CTest.
+- After the package-mode source-copy fix, `ctest --test-dir build/check --output-on-failure -R '^muhtari_package_modes$' --no-tests=error` passed 1/1.
 - `git diff --check` passed before the task commits.
 - The full canonical check did **not** pass: one unrelated `muhtari_package_modes` test failed for the source-copy omission above; no claim is made that the remaining script stages ran.
 - The relocated installed Nesturbator load consumer was verified in Plan 06-01 after its migration and was not changed here.
@@ -139,7 +144,7 @@ None.
 
 ## Next Phase Readiness
 
-Caller migration is complete, and Plan 06-03 is now runnable. The canonical check remains blocked by the package-mode temporary source-copy omission; that fix is still inside Phase 06. No user-run test or external action is needed.
+Caller migration is complete, and Plan 06-03 is now runnable. The package-mode staging defect is fixed and its focused CTest passes; the full canonical check remains to be rerun after Plan 06-03. No user-run test or external action is needed.
 
 ## Self-Check: PASSED
 
