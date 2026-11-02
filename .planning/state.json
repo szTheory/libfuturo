@@ -6,7 +6,7 @@
     {
       "number": "5",
       "name": "Installed Muhtari Session",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "6",
@@ -19,5 +19,5 @@
     "label": "Advance to the next step",
     "reason": "Phase 1 of 2 · executing"
   },
-  "updated_at": "2026-11-02T18:31:45.442Z"
+  "updated_at": "2026-11-02T19:03:33.114Z"
 }
