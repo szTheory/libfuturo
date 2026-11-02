@@ -468,3 +468,11 @@ lf_status lf_muhtari_advance(lf_muhtari_state *state,
   out->audio_produced_samples = (size_t)frame.audio_count;
   return LF_OK;
 }
+
+#ifdef LF_MUHTARI_TESTING
+void lf_muhtari_test_seed_progress(lf_muhtari_state *state, uint64_t frames) {
+  if (state != NULL) {
+    state->cumulative_frames = frames;
+  }
+}
+#endif

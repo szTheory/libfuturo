@@ -205,6 +205,52 @@ if(LIBFUTURO_ENABLE_MUHTARI)
     PASS_REGULAR_EXPRESSION
       "muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1"
     TIMEOUT 50)
+
+  # The cumulative guest-limit seam is compiled into this private adapter
+  # archive only; neither it nor its test symbol is installed or exported.
+  add_library(muhtari_test_adapter STATIC src/muhtari_adapter.c)
+  target_include_directories(muhtari_test_adapter PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+  )
+  target_link_libraries(muhtari_test_adapter PRIVATE muhtari::muhtari)
+  target_compile_definitions(muhtari_test_adapter PRIVATE
+    LF_MUHTARI_TESTING=1
+    "LF_MUHTARI_SOURCE_REVISION=\"${_muhtari_verified_revision}\"")
+  target_compile_options(muhtari_test_adapter PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+    -fsanitize=address,undefined -fno-omit-frame-pointer)
+
+  add_executable(muhtari_boundaries tests/muhtari_boundaries.c)
+  target_include_directories(muhtari_boundaries PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  target_link_libraries(muhtari_boundaries PRIVATE muhtari_test_adapter)
+  target_compile_options(muhtari_boundaries PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+    -fsanitize=address,undefined -fno-omit-frame-pointer)
+  target_link_options(muhtari_boundaries PRIVATE -fsanitize=address,undefined)
+  add_required_consumer_test(muhtari_guest_limit muhtari_boundaries)
+  set_tests_properties(muhtari_guest_limit PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "muhtari_guest_limit: cumulative=UINT32_MAX exact one-over=rejected zero-work=noop next-native-interval=oracle-match allocation-free-advances=4 create-failure-ordinals=complete setup-allocations=measured result=pass"
+    TIMEOUT 45)
+
+  add_test(
+    NAME muhtari_test_seam_scope
+    COMMAND "${CMAKE_COMMAND}"
+      "-DNM_TOOL=${CMAKE_NM}"
+      "-DPRODUCTION_ARCHIVE=$<TARGET_FILE:libfuturo>"
+      "-DTEST_ADAPTER_ARCHIVE=$<TARGET_FILE:muhtari_test_adapter>"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckMuhtariTestSeam.cmake"
+  )
+  file(APPEND "${_required_tests}" "muhtari_test_seam_scope\n")
+  file(APPEND "${_required_targets}" "muhtari_test_adapter\n")
+  set_tests_properties(muhtari_test_seam_scope PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "muhtari_test_seam_scope: production=absent test=private result=pass"
+    TIMEOUT 15)
 endif()
 set(_muhtari_archive_argument "")
 if(LIBFUTURO_ENABLE_MUHTARI)
