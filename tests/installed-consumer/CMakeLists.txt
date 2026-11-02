@@ -9,6 +9,9 @@ set(CMAKE_C_EXTENSIONS OFF)
 if(NOT DEFINED EXPECTED_INSTALL_PREFIX OR EXPECTED_INSTALL_PREFIX STREQUAL "")
   message(FATAL_ERROR "EXPECTED_INSTALL_PREFIX is required")
 endif()
+if(NOT DEFINED EXPECTED_MUHTARI_ENABLED)
+  set(EXPECTED_MUHTARI_ENABLED OFF)
+endif()
 file(REAL_PATH "${EXPECTED_INSTALL_PREFIX}" _expected_prefix)
 
 # A package redirect must not be able to replace the core selected by the
@@ -16,6 +19,8 @@ file(REAL_PATH "${EXPECTED_INSTALL_PREFIX}" _expected_prefix)
 file(MAKE_DIRECTORY "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}")
 file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/nesturbator-config.cmake"
   "message(FATAL_ERROR \"Nesturbator package redirect was incorrectly selected\")\n")
+file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/muhtari-config.cmake"
+  "message(FATAL_ERROR \"Muhtari package redirect was incorrectly selected\")\n")
 
 find_package(libfuturo CONFIG REQUIRED
   PATHS "${_expected_prefix}/lib/cmake/libfuturo"
@@ -24,6 +29,11 @@ find_package(libfuturo CONFIG REQUIRED
 
 if(NOT TARGET libfuturo::libfuturo OR NOT TARGET nesturbator::nesturbator)
   message(FATAL_ERROR "installed package did not provide both declared targets")
+endif()
+if(EXPECTED_MUHTARI_ENABLED AND NOT libfuturo_MUHTARI_ENABLED)
+  message(FATAL_ERROR "installed package did not report Muhtari as enabled")
+elseif(NOT EXPECTED_MUHTARI_ENABLED AND libfuturo_MUHTARI_ENABLED)
+  message(FATAL_ERROR "installed package enabled Muhtari unexpectedly")
 endif()
 
 function(assert_under_prefix candidate description)
@@ -64,6 +74,40 @@ imported_location(nesturbator::nesturbator _nesturbator_archive)
 assert_under_prefix("${_libfuturo_archive}" "libfuturo archive")
 assert_under_prefix("${_nesturbator_archive}" "Nesturbator archive")
 
+set(_muhtari_resolution "muhtari-enabled=${libfuturo_MUHTARI_ENABLED}\n")
+if(EXPECTED_MUHTARI_ENABLED)
+  if(NOT TARGET muhtari::muhtari OR NOT muhtari_FOUND)
+    message(FATAL_ERROR "installed package did not provide muhtari::muhtari")
+  endif()
+  assert_under_prefix("${muhtari_DIR}/muhtariConfig.cmake"
+    "Muhtari package config")
+  assert_under_prefix("${muhtari_DIR}/muhtariConfigVersion.cmake"
+    "Muhtari package version config")
+  file(READ "${muhtari_DIR}/muhtariConfigVersion.cmake"
+    _muhtari_version_config)
+  if(NOT _muhtari_version_config MATCHES
+     "set\\(PACKAGE_VERSION \\\"0\\.10\\.0\\\"\\)")
+    message(FATAL_ERROR
+      "installed Muhtari package version does not match pinned version.txt (0.10.0)")
+  endif()
+  imported_location(muhtari::muhtari _muhtari_archive)
+  assert_under_prefix("${_muhtari_archive}" "Muhtari archive")
+  assert_under_prefix("${_expected_prefix}/include/muhtari.h"
+    "Muhtari public header")
+  assert_under_prefix("${_expected_prefix}/share/licenses/muhtari/LICENSE"
+    "Muhtari license")
+  assert_under_prefix("${_expected_prefix}/share/licenses/muhtari/THIRD-PARTY-NOTICES.md"
+    "Muhtari third-party notices")
+  file(RELATIVE_PATH _muhtari_archive_relative "${_expected_prefix}"
+    "${_muhtari_archive}")
+  file(RELATIVE_PATH _muhtari_config_relative "${_expected_prefix}"
+    "${muhtari_DIR}/muhtariConfig.cmake")
+  file(RELATIVE_PATH _muhtari_version_config_relative "${_expected_prefix}"
+    "${muhtari_DIR}/muhtariConfigVersion.cmake")
+  set(_muhtari_resolution
+    "${_muhtari_resolution}muhtari-version=0.10.0\nmuhtari-archive=${_muhtari_archive_relative}\nmuhtari-config=${_muhtari_config_relative}\nmuhtari-version-config=${_muhtari_version_config_relative}\nmuhtari-header=include/muhtari.h\nmuhtari-license=share/licenses/muhtari/LICENSE\nmuhtari-notices=share/licenses/muhtari/THIRD-PARTY-NOTICES.md\n")
+endif()
+
 get_target_property(_public_includes libfuturo::libfuturo
   INTERFACE_INCLUDE_DIRECTORIES)
 set(_public_include "")
@@ -91,7 +135,8 @@ file(WRITE "${CMAKE_BINARY_DIR}/package-resolution.txt"
   "nesturbator-archive=${_nesturbator_archive_relative}\n"
   "libfuturo-config=${_libfuturo_config_relative}\n"
   "nesturbator-config=${_nesturbator_config_relative}\n"
-  "public-include=${_public_include_relative}\n")
+  "public-include=${_public_include_relative}\n"
+  "${_muhtari_resolution}")
 
 add_executable(nesturbator_installed_consumer
   nesturbator_session.c
@@ -127,6 +172,37 @@ target_compile_definitions(nesturbator_installed_link_check PRIVATE
 target_compile_options(nesturbator_installed_link_check PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
 )
+
+if(EXPECTED_MUHTARI_ENABLED)
+  set(_muhtari_source_revision "d5fd241e3f4d701d73867cc2e465c56a6fe6793d")
+  add_executable(muhtari_installed_consumer
+    muhtari_session.c muhtari_fixture.h muhtari_oracle.h)
+  target_link_libraries(muhtari_installed_consumer PRIVATE
+    libfuturo::libfuturo)
+  target_compile_definitions(muhtari_installed_consumer PRIVATE
+    "LIBFUTURO_MUHTARI_SOURCE_REVISION=\"${_muhtari_source_revision}\"")
+  target_compile_options(muhtari_installed_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+    -fsanitize=address,undefined -fno-omit-frame-pointer)
+  target_link_options(muhtari_installed_consumer PRIVATE
+    -fsanitize=address,undefined)
+  add_test(NAME muhtari_installed_consumer
+    COMMAND "$<TARGET_FILE:muhtari_installed_consumer>")
+  set_tests_properties(muhtari_installed_consumer PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "muhtari_session: source=${_muhtari_source_revision} profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass"
+    TIMEOUT 30)
+
+  # This downstream link intentionally has no sanitizer runtime flags.
+  add_executable(muhtari_installed_link_check
+    muhtari_session.c muhtari_fixture.h muhtari_oracle.h)
+  target_link_libraries(muhtari_installed_link_check PRIVATE
+    libfuturo::libfuturo)
+  target_compile_definitions(muhtari_installed_link_check PRIVATE
+    "LIBFUTURO_MUHTARI_SOURCE_REVISION=\"${_muhtari_source_revision}\"")
+  target_compile_options(muhtari_installed_link_check PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+endif()
 
 add_executable(nesturbator_installed_load
   nesturbator_load.c

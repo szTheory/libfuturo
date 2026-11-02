@@ -87,6 +87,8 @@ static void fill_profile(lf_profile *out) {
       .media_extent_bytes = 0U,
       .max_content_bytes = LF_NESTURBATOR_MAX_CONTENT_BYTES,
       .effective_configuration_id = k_configuration_id,
+      .frame_rate_numerator = 0U,
+      .frame_rate_denominator = 0U,
   };
 }
 

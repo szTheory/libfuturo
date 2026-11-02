@@ -139,7 +139,8 @@ function(assert_target_record_count json record_count target expected_count)
 endfunction()
 
 function(assert_no_normal_compile_sanitizers json record_count)
-  set(_normal_targets libfuturo nesturbator nesturbator_cpu)
+  set(_normal_targets libfuturo nesturbator nesturbator_cpu
+    muhtari muhtari_objs muhtari_cpu muhtari_cartdb)
   if(record_count GREATER 0)
     math(EXPR _last_index "${record_count} - 1")
     foreach(_index RANGE 0 ${_last_index})
@@ -384,7 +385,8 @@ function(run_actual)
       COMPILE_COMMANDS UNIT_LIST PROJECT_SOURCE_DIR NESTURBATOR_SOURCE_DIR
       BUILD_DIR SCOPE_OUTPUT LIBFUTURO_ARCHIVE NESTURBATOR_ARCHIVE
       INSTRUMENTED_ARCHIVE NM_TOOL CORPUS_LINK_COMMAND CORPUS_EXECUTABLE
-      NESTURBATOR_REVISION COMPILER_ID COMPILER_VERSION TARGET_PROFILE)
+      NESTURBATOR_REVISION COMPILER_ID COMPILER_VERSION TARGET_PROFILE
+      LIBFUTURO_MUHTARI_ENABLED)
     if(NOT DEFINED ${_required} OR "${${_required}}" STREQUAL "")
       scope_fail("actual mode is missing required input ${_required}")
     endif()
@@ -392,6 +394,17 @@ function(run_actual)
   if(NOT NESTURBATOR_REVISION STREQUAL
      "2338608ab184f040620a30d17756f5e06a42d4e3")
     scope_fail("verified source pin does not match the approved revision")
+  endif()
+  if(LIBFUTURO_MUHTARI_ENABLED)
+    foreach(_required MUHTARI_SOURCE_DIR MUHTARI_REVISION MUHTARI_ARCHIVE)
+      if(NOT DEFINED ${_required} OR "${${_required}}" STREQUAL "")
+        scope_fail("Muhtari-enabled mode is missing required input ${_required}")
+      endif()
+    endforeach()
+    if(NOT MUHTARI_REVISION STREQUAL
+       "d5fd241e3f4d701d73867cc2e465c56a6fe6793d")
+      scope_fail("verified Muhtari source pin does not match the approved revision")
+    endif()
   endif()
 
   load_compile_database(_json _record_count)
@@ -467,7 +480,27 @@ function(run_actual)
     libfuturo src/synthetic.c "${PROJECT_SOURCE_DIR}" FALSE)
   assert_unit_record("${_json}" "${_record_count}"
     libfuturo src/nesturbator_adapter.c "${PROJECT_SOURCE_DIR}" FALSE)
-  assert_target_record_count("${_json}" "${_record_count}" libfuturo 2)
+  set(_libfuturo_units 2)
+  if(LIBFUTURO_MUHTARI_ENABLED)
+    assert_unit_record("${_json}" "${_record_count}"
+      libfuturo src/muhtari_adapter.c "${PROJECT_SOURCE_DIR}" FALSE)
+    math(EXPR _libfuturo_units "${_libfuturo_units} + 1")
+    foreach(_source src/instance.c src/frame.c src/synth.c src/testcard.c
+        src/bus.c src/tia.c src/pokey.c src/riot.c src/maria.c src/boot.c
+        src/sha1.c src/cart.c src/ports.c)
+      assert_unit_record("${_json}" "${_record_count}"
+        muhtari_objs "${_source}" "${MUHTARI_SOURCE_DIR}" FALSE)
+    endforeach()
+    assert_unit_record("${_json}" "${_record_count}"
+      muhtari_cpu src/cpu.c "${MUHTARI_SOURCE_DIR}" FALSE)
+    assert_unit_record("${_json}" "${_record_count}"
+      muhtari_cartdb src/cartdb.c "${MUHTARI_SOURCE_DIR}" FALSE)
+    assert_target_record_count("${_json}" "${_record_count}" muhtari_objs 13)
+    assert_target_record_count("${_json}" "${_record_count}" muhtari_cpu 1)
+    assert_target_record_count("${_json}" "${_record_count}" muhtari_cartdb 1)
+  endif()
+  assert_target_record_count("${_json}" "${_record_count}" libfuturo
+    "${_libfuturo_units}")
   assert_no_normal_compile_sanitizers("${_json}" "${_record_count}")
 
   if(NOT EXISTS "${CORPUS_LINK_COMMAND}" OR NOT EXISTS "${CORPUS_EXECUTABLE}")
@@ -510,6 +543,22 @@ function(run_actual)
       set(_nesturbator_sha "${_archive_sha}")
     endif()
   endforeach()
+  if(LIBFUTURO_MUHTARI_ENABLED)
+    if(NOT EXISTS "${MUHTARI_ARCHIVE}")
+      scope_fail("normal Muhtari archive is missing")
+    endif()
+    execute_process(COMMAND "${NM_TOOL}" -u "${MUHTARI_ARCHIVE}"
+      RESULT_VARIABLE _muhtari_nm_result OUTPUT_VARIABLE _muhtari_nm_output
+      ERROR_VARIABLE _muhtari_nm_error)
+    if(NOT _muhtari_nm_result EQUAL 0)
+      scope_fail("selected nm could not inspect normal Muhtari archive: ${_muhtari_nm_error}")
+    endif()
+    if(_muhtari_nm_output MATCHES "U[ \t]+_*asan"
+       OR _muhtari_nm_output MATCHES "U[ \t]+_*ubsan")
+      scope_fail("normal Muhtari archive references a sanitizer runtime")
+    endif()
+    file(SHA256 "${MUHTARI_ARCHIVE}" _muhtari_sha)
+  endif()
   if(NOT EXISTS "${INSTRUMENTED_ARCHIVE}")
     scope_fail("instrumented Nesturbator archive is missing")
   endif()
@@ -545,6 +594,7 @@ function(run_actual)
     "unit_manifest_ref=instrumented-core-units.txt\n"
     "consumer_link_ref=CMakeFiles/nesturbator_load_corpus.dir/link.txt\n"
     "normal_archive_libfuturo=liblibfuturo.a sha256:${_libfuturo_sha} sanitizer_symbols=none\n"
+    "normal_libfuturo_compile_units=${_libfuturo_units} sanitizer_flags=none\n"
     "normal_archive_nesturbator=libnesturbator.a sha256:${_nesturbator_sha} sanitizer_symbols=none\n"
     "instrumented_archive=libnesturbator_instrumented.a sha256:${_instrumented_sha}\n"
     "corpus_link=libfuturo_test+nesturbator_instrumented sanitizer_runtime=address,undefined\n"
@@ -557,6 +607,24 @@ function(run_actual)
     "normal_downstream_link=retained relocated-consumer save/restart gate\n"
     "limitations=selected exact pin and local target profile only; no fuzzing or other-platform qualification\n"
   )
+  if(LIBFUTURO_MUHTARI_ENABLED)
+    string(REPLACE
+      "source_origin=https://github.com/szTheory/nesturbator.git\n"
+      "source_origin=https://github.com/szTheory/nesturbator.git\nmuhtari_source_origin=https://github.com/szTheory/muhtari.git\nmuhtari_source_revision=${MUHTARI_REVISION}\nmuhtari_source_gate=origin,full_revision,clean_source_passed\n"
+      _evidence "${_evidence}")
+    string(REPLACE
+      "installed_targets=libfuturo and nesturbator use ordinary sanitizer-free archives\n"
+      "installed_targets=libfuturo, nesturbator, and Muhtari use ordinary sanitizer-free archives\n"
+      _evidence "${_evidence}")
+    string(REPLACE
+      "normal_archive_nesturbator=libnesturbator.a sha256:${_nesturbator_sha} sanitizer_symbols=none\n"
+      "normal_archive_nesturbator=libnesturbator.a sha256:${_nesturbator_sha} sanitizer_symbols=none\nnormal_archive_muhtari=libmuhtari.a sha256:${_muhtari_sha} sanitizer_symbols=none\n"
+      _evidence "${_evidence}")
+    string(REPLACE
+      "other_test_consumers=synthetic_host,synthetic_session,synthetic_boundaries,nesturbator_session,nesturbator_load_corpus,conformance_positive use the private instrumented core through libfuturo_test\n"
+      "other_test_consumers=synthetic_host,synthetic_session,synthetic_boundaries,nesturbator_session,nesturbator_load_corpus,muhtari_session,conformance_positive use the private instrumented core through libfuturo_test except the Muhtari adapter uses its ordinary archive\n"
+      _evidence "${_evidence}")
+  endif()
   foreach(_unit IN LISTS _unit_evidence)
     string(APPEND _evidence "unit=${_unit}\n")
   endforeach()

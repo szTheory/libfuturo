@@ -25,10 +25,14 @@ static const char k_synthetic_core_id[] = "synthetic";
 static const char k_synthetic_media_identity[] = "synthetic-media-v1";
 static const char k_synthetic_configuration_id[] = "synthetic-default";
 static const char k_nesturbator_profile_id[] = "nesturbator-ntsc-v1";
+#if defined(LF_HAS_MUHTARI)
+static const char k_muhtari_profile_id[] = "muhtari-ntsc-v1";
+#endif
 
 typedef enum lf_owner_kind {
   LF_OWNER_SYNTHETIC = 1,
-  LF_OWNER_NESTURBATOR = 2
+  LF_OWNER_NESTURBATOR = 2,
+  LF_OWNER_MUHTARI = 3
 } lf_owner_kind;
 
 struct lf_instance {
@@ -44,6 +48,7 @@ struct lf_instance {
   lf_deallocate_fn deallocate;
   void *allocator_context;
   lf_nesturbator_state *nesturbator;
+  lf_muhtari_state *muhtari;
 };
 
 static void *default_allocate(void *context, size_t bytes) {
@@ -64,6 +69,15 @@ static int is_synthetic_profile(const char *profile_id) {
 static int is_nesturbator_profile(const char *profile_id) {
   return profile_id != NULL &&
          strcmp(profile_id, k_nesturbator_profile_id) == 0;
+}
+
+static int is_muhtari_profile(const char *profile_id) {
+#if defined(LF_HAS_MUHTARI)
+  return profile_id != NULL && strcmp(profile_id, k_muhtari_profile_id) == 0;
+#else
+  (void)profile_id;
+  return 0;
+#endif
 }
 
 static int checked_synthetic_video_extent(size_t stride, size_t *extent) {
@@ -111,6 +125,8 @@ static void fill_synthetic_profile(lf_profile *out) {
       .media_extent_bytes = LF_SYNTHETIC_MEDIA_EXTENT,
       .max_content_bytes = 0U,
       .effective_configuration_id = k_synthetic_configuration_id,
+      .frame_rate_numerator = 0U,
+      .frame_rate_denominator = 0U,
   };
 }
 
@@ -135,7 +151,13 @@ static void release_instance_payload(lf_instance *instance) {
     }
     return;
   }
-  lf_nesturbator_destroy(&instance->nesturbator);
+  if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
+    lf_nesturbator_destroy(&instance->nesturbator);
+  } else {
+#if defined(LF_HAS_MUHTARI)
+    lf_muhtari_destroy(&instance->muhtari);
+#endif
+  }
 }
 
 static lf_status advance_synthetic(lf_instance *instance,
@@ -230,6 +252,11 @@ lf_status lf_get_profile(const char *profile_id, lf_profile *out) {
   if (is_nesturbator_profile(profile_id)) {
     return lf_nesturbator_query_profile(out);
   }
+#if defined(LF_HAS_MUHTARI)
+  if (is_muhtari_profile(profile_id)) {
+    return lf_muhtari_query_profile(out);
+  }
+#endif
   return LF_INVALID_ARGUMENT;
 }
 
@@ -239,9 +266,28 @@ lf_status lf_get_capability(const char *profile_id, lf_capability capability,
     return LF_INVALID_ARGUMENT;
   }
   *supported = 0U;
-  if (!is_synthetic_profile(profile_id) && !is_nesturbator_profile(profile_id)) {
+  if (!is_synthetic_profile(profile_id) && !is_nesturbator_profile(profile_id) &&
+      !is_muhtari_profile(profile_id)) {
     return LF_INVALID_ARGUMENT;
   }
+#if defined(LF_HAS_MUHTARI)
+  if (is_muhtari_profile(profile_id)) {
+    switch (capability) {
+      case LF_CAP_LOGICAL_INPUT:
+      case LF_CAP_BOUNDED_EXECUTION:
+      case LF_CAP_SOFTWARE_VIDEO:
+      case LF_CAP_AUDIO:
+        break;
+      case LF_CAP_IN_MEMORY_MEDIA_COPY:
+      case LF_CAP_SNAPSHOT:
+      case LF_CAP_HARDWARE_VIDEO:
+      case LF_CAP_CONCURRENT_USE:
+        return LF_UNSUPPORTED;
+      default:
+        return LF_INVALID_ARGUMENT;
+    }
+  }
+#endif
   switch (capability) {
     case LF_CAP_LOGICAL_INPUT:
     case LF_CAP_BOUNDED_EXECUTION:
@@ -271,7 +317,8 @@ lf_status lf_create(const char *profile_id, const lf_create_options *options,
     return LF_INVALID_ARGUMENT;
   }
   *out = NULL;
-  if (!is_synthetic_profile(profile_id) && !is_nesturbator_profile(profile_id)) {
+  if (!is_synthetic_profile(profile_id) && !is_nesturbator_profile(profile_id) &&
+      !is_muhtari_profile(profile_id)) {
     return LF_INVALID_ARGUMENT;
   }
   if (options != NULL) {
@@ -308,6 +355,22 @@ lf_status lf_create(const char *profile_id, const lf_create_options *options,
     *out = instance;
     return LF_OK;
   }
+
+#if defined(LF_HAS_MUHTARI)
+  if (is_muhtari_profile(profile_id)) {
+    instance->owner_kind = LF_OWNER_MUHTARI;
+    {
+      const lf_status status = lf_muhtari_create(
+          allocate, deallocate, allocator_context, &instance->muhtari);
+      if (status != LF_OK) {
+        deallocate(allocator_context, instance);
+        return status;
+      }
+    }
+    *out = instance;
+    return LF_OK;
+  }
+#endif
 
   instance->owner_kind = LF_OWNER_NESTURBATOR;
   {
@@ -348,6 +411,11 @@ lf_status lf_set_input(lf_instance *instance, const lf_input *input) {
   if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
     return lf_nesturbator_set_input(instance->nesturbator, input);
   }
+#if defined(LF_HAS_MUHTARI)
+  if (instance->owner_kind == LF_OWNER_MUHTARI) {
+    return lf_muhtari_set_input(instance->muhtari, input);
+  }
+#endif
   if (input->struct_size != sizeof(*input) ||
       (input->buttons & ~LF_SYNTHETIC_INPUT_MASK) != 0U) {
     return LF_INVALID_ARGUMENT;
@@ -368,6 +436,11 @@ lf_status lf_load(lf_instance *instance, const lf_load_request *request,
   if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
     return lf_nesturbator_load(instance->nesturbator, request, out);
   }
+#if defined(LF_HAS_MUHTARI)
+  if (instance->owner_kind == LF_OWNER_MUHTARI) {
+    return lf_muhtari_load(instance->muhtari, request, out);
+  }
+#endif
   *out = (lf_load_result){.struct_size = sizeof(*out)};
   if (request == NULL || request->struct_size != sizeof(*request) ||
       request->content_data == NULL || request->content_size_bytes == 0U) {
@@ -412,6 +485,11 @@ lf_status lf_advance(lf_instance *instance, const lf_run_request *request,
   if (instance != NULL && instance->owner_kind == LF_OWNER_NESTURBATOR) {
     return lf_nesturbator_advance(instance->nesturbator, request, out);
   }
+#if defined(LF_HAS_MUHTARI)
+  if (instance != NULL && instance->owner_kind == LF_OWNER_MUHTARI) {
+    return lf_muhtari_advance(instance->muhtari, request, out);
+  }
+#endif
   *out = (lf_run_result){
       .struct_size = sizeof(*out),
       .stop_reason = LF_STOP_REJECTED,
@@ -437,6 +515,11 @@ lf_status lf_copy_media(lf_instance *instance, uint8_t *destination,
     return lf_nesturbator_copy_media(instance->nesturbator, destination,
                                      capacity_bytes, out);
   }
+#if defined(LF_HAS_MUHTARI)
+  if (instance->owner_kind == LF_OWNER_MUHTARI) {
+    return LF_UNSUPPORTED;
+  }
+#endif
   if (capacity_bytes < LF_SYNTHETIC_MEDIA_EXTENT) {
     return LF_BUFFER_TOO_SMALL;
   }
@@ -460,6 +543,11 @@ lf_status lf_import_media(lf_instance *instance, const char *identity,
     return lf_nesturbator_import_media(instance->nesturbator, identity,
                                        source, extent_bytes);
   }
+#if defined(LF_HAS_MUHTARI)
+  if (instance->owner_kind == LF_OWNER_MUHTARI) {
+    return LF_UNSUPPORTED;
+  }
+#endif
   if (!instance->synthetic_content_loaded ||
       instance->synthetic_positive_advance_started) {
     return LF_INVALID_ARGUMENT;

@@ -23,5 +23,27 @@ if(NOT TARGET nesturbator::nesturbator OR NOT nesturbator_FOUND)
 endif()
 unset(_libfuturo_nesturbator_cmake_dir)
 
+set(libfuturo_MUHTARI_ENABLED "@LIBFUTURO_MUHTARI_ENABLED@")
+if(libfuturo_MUHTARI_ENABLED)
+  set(_libfuturo_muhtari_cmake_dir
+    "@PACKAGE_LIBFUTURO_MUHTARI_CMAKE_DIR@")
+  if(NOT EXISTS "${_libfuturo_muhtari_cmake_dir}/muhtariConfig.cmake")
+    set(libfuturo_FOUND FALSE)
+    set(libfuturo_NOT_FOUND_MESSAGE
+      "The colocated Muhtari package is missing from ${_libfuturo_muhtari_cmake_dir}")
+    return()
+  endif()
+  set(muhtari_DIR "${_libfuturo_muhtari_cmake_dir}")
+  set(muhtari_FOUND TRUE)
+  include("${_libfuturo_muhtari_cmake_dir}/muhtariConfig.cmake")
+  if(NOT TARGET muhtari::muhtari OR NOT muhtari_FOUND)
+    set(libfuturo_FOUND FALSE)
+    set(libfuturo_NOT_FOUND_MESSAGE
+      "The colocated Muhtari package did not provide muhtari::muhtari")
+    return()
+  endif()
+  unset(_libfuturo_muhtari_cmake_dir)
+endif()
+
 include("${CMAKE_CURRENT_LIST_DIR}/libfuturoTargets.cmake")
 check_required_components(libfuturo)
