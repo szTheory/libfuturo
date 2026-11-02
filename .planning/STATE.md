@@ -5,11 +5,11 @@ milestone_name: Muhtari Second-Core Contract Proof
 current_phase: 6
 current_phase_name: Durable Muhtari Progress and Verification
 status: planning
-stopped_at: Phase 05 complete, ready to plan Phase 6
-last_updated: "2026-11-02T20:14:32.925Z"
+stopped_at: Phase 6 context gathered
+last_updated: "2026-11-02T20:52:51.339Z"
 last_activity: 2026-11-02
 last_activity_desc: Phase 05 complete, transitioned to Phase 6
-state_head: 0d545fae3f1c214b42787bab10b8debde17dda1c
+state_head: 9e00dc8ba8b2052dfeea79060ed66444457c4f03
 progress:
   total_phases: 2
   completed_phases: 1
@@ -164,9 +164,9 @@ No open artifact items were acknowledged at v1.0 close. Initial product deferral
 
 ## Session Continuity
 
-Last session: 2026-11-02T19:29:23.428Z
-Stopped at: Phase 05 complete, ready to plan Phase 6
-Resume file: None
+Last session: 2026-11-02T20:52:51.303Z
+Stopped at: Phase 6 context gathered
+Resume file: .planning/phases/06-durable-muhtari-progress-and-verification/06-CONTEXT.md
 Next useful action: Run $gsd-plan-phase 6 to plan Phase 6; execution remains at the phase boundary.
 
 ## Operator Next Steps
