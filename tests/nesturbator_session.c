@@ -613,7 +613,7 @@ static int check_capability(lf_capability capability, lf_status expected_status,
                             uint32_t expected_supported) {
   uint32_t supported = UINT32_MAX;
   const lf_status status =
-      lf_get_capability("nesturbator-ntsc-v1", capability, &supported);
+      lf_get_capability("nesturbator-ntsc-v1", NULL, capability, &supported);
   if (status != expected_status || supported != expected_supported) {
     (void)fprintf(stderr,
                   "nesturbator_session: capability %d expected status=%d "
@@ -2925,7 +2925,7 @@ int main(int argc, char **argv) {
   REQUIRE(strcmp(LIBFUTURO_NESTURBATOR_SOURCE_REVISION,
                  NESTURBATOR_EXPECTED_SOURCE_REVISION) == 0,
           "exact pinned source revision");
-  REQUIRE(lf_get_profile("nesturbator-ntsc-v1", &profile) == LF_OK,
+  REQUIRE(lf_get_profile("nesturbator-ntsc-v1", NULL, &profile) == LF_OK,
           "real profile query");
   REQUIRE(profile.struct_size == sizeof(profile) &&
               strcmp(profile.profile_id, "nesturbator-ntsc-v1") == 0 &&
@@ -2958,11 +2958,13 @@ int main(int argc, char **argv) {
                      "nesturbator-default") == 0 &&
               profile.media_extent_bytes == 0U,
           "real content configuration and dynamic loaded media extent");
-  REQUIRE(lf_get_capability("nesturbator-ntsc-v1", LF_CAP_LOGICAL_INPUT,
-                            &supported) == LF_OK && supported == 1U,
+  REQUIRE(lf_get_capability("nesturbator-ntsc-v1", NULL,
+                            LF_CAP_LOGICAL_INPUT, &supported) == LF_OK &&
+              supported == 1U,
           "logical input capability");
-  REQUIRE(lf_get_capability("nesturbator-ntsc-v1", LF_CAP_IN_MEMORY_MEDIA_COPY,
-                            &supported) == LF_OK && supported == 1U,
+  REQUIRE(lf_get_capability("nesturbator-ntsc-v1", NULL,
+                            LF_CAP_IN_MEMORY_MEDIA_COPY, &supported) ==
+              LF_OK && supported == 1U,
           "real media copy capability is supported");
   REQUIRE(check_capability(LF_CAP_SNAPSHOT, LF_UNSUPPORTED, 0U) &&
               check_capability(LF_CAP_HARDWARE_VIDEO, LF_UNSUPPORTED, 0U) &&

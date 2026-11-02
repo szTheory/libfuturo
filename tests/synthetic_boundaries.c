@@ -348,15 +348,18 @@ static int test_capability_and_synthetic_load_boundaries(void) {
   uint32_t supported = UINT32_MAX;
   int succeeded = 0;
 
-  CHECK_GOTO(lf_get_capability("synthetic-v1", LF_CAP_LOGICAL_INPUT,
-                               &supported) == LF_OK && supported == 1U,
+  CHECK_GOTO(lf_get_capability("synthetic-v1", NULL,
+                               LF_CAP_LOGICAL_INPUT, &supported) == LF_OK &&
+                 supported == 1U,
              "supported capability is reported independently");
-  CHECK_GOTO(lf_get_capability("synthetic-v1", LF_CAP_CONCURRENT_USE,
-                               &supported) == LF_UNSUPPORTED &&
+  CHECK_GOTO(lf_get_capability("synthetic-v1", NULL,
+                               LF_CAP_CONCURRENT_USE, &supported) ==
+                     LF_UNSUPPORTED &&
                  supported == 0U,
              "concurrent calls are explicitly unsupported");
-  CHECK_GOTO(lf_get_capability("synthetic-v1", (lf_capability)999,
-                               &supported) == LF_INVALID_ARGUMENT &&
+  CHECK_GOTO(lf_get_capability("synthetic-v1", NULL,
+                               (lf_capability)999, &supported) ==
+                     LF_INVALID_ARGUMENT &&
                  supported == 0U,
              "unknown capability differs from a known unavailable one");
 
@@ -1084,12 +1087,12 @@ static int test_other_record_boundaries(void) {
   memset(&profile, 0xB4, sizeof(profile));
   profile.struct_size = sizeof(profile) - 1U;
   memcpy(&profile_before, &profile, sizeof(profile));
-  CHECK(lf_get_profile("synthetic-v1", &profile) == LF_INVALID_ARGUMENT &&
+  CHECK(lf_get_profile("synthetic-v1", NULL, &profile) == LF_INVALID_ARGUMENT &&
             memcmp(&profile, &profile_before, sizeof(profile)) == 0,
         "undersized profile record remains untouched");
   profile.struct_size = sizeof(profile) + 1U;
   memcpy(&profile_before, &profile, sizeof(profile));
-  CHECK(lf_get_profile("synthetic-v1", &profile) == LF_INVALID_ARGUMENT &&
+  CHECK(lf_get_profile("synthetic-v1", NULL, &profile) == LF_INVALID_ARGUMENT &&
             memcmp(&profile, &profile_before, sizeof(profile)) == 0,
         "oversized profile record remains untouched");
 

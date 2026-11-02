@@ -17,15 +17,16 @@ int main(void) {
   lf_instance *disabled_instance = NULL;
   lf_instance *base_instance = NULL;
   uint32_t supported = UINT32_MAX;
-  lf_status status = lf_get_profile(muhtari_profile_id, &disabled_profile);
+  lf_status status =
+      lf_get_profile(muhtari_profile_id, NULL, &disabled_profile);
   if (status != LF_INVALID_ARGUMENT || disabled_profile.profile_id != NULL ||
       disabled_profile.frame_rate_numerator != 0U ||
       disabled_profile.frame_rate_denominator != 0U) {
     return fail("disabled Muhtari profile must be unknown", status);
   }
 
-  status = lf_get_capability(muhtari_profile_id, LF_CAP_LOGICAL_INPUT,
-                             &supported);
+  status = lf_get_capability(muhtari_profile_id, NULL,
+                             LF_CAP_LOGICAL_INPUT, &supported);
   if (status != LF_INVALID_ARGUMENT || supported != 0U) {
     return fail("disabled Muhtari capability must be unknown and unsupported",
                 status);
@@ -36,14 +37,14 @@ int main(void) {
     return fail("disabled Muhtari create must transfer no ownership", status);
   }
 
-  status = lf_get_profile("nesturbator-ntsc-v1", &base_profile);
+  status = lf_get_profile("nesturbator-ntsc-v1", NULL, &base_profile);
   if (status != LF_OK || base_profile.profile_id == NULL ||
       strcmp(base_profile.profile_id, "nesturbator-ntsc-v1") != 0 ||
       base_profile.video_format != LF_VIDEO_RGB24) {
     return fail("base installed profile remains usable", status);
   }
-  status = lf_get_capability("nesturbator-ntsc-v1", LF_CAP_LOGICAL_INPUT,
-                             &supported);
+  status = lf_get_capability("nesturbator-ntsc-v1", NULL,
+                             LF_CAP_LOGICAL_INPUT, &supported);
   if (status != LF_OK || supported != 1U) {
     return fail("base installed capability remains usable", status);
   }
