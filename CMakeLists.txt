@@ -221,7 +221,7 @@ add_test(
 file(APPEND "${_required_tests}" "instrumentation_scope\n")
 set_tests_properties(instrumentation_scope PROPERTIES
   PASS_REGULAR_EXPRESSION
-    "instrumentation_scope: controls=6 actual_units=22 normal_archives=clean assertion-complete=true result=pass"
+    "instrumentation_scope: controls=10 actual_units=22 normal_archives=clean assertion-complete=true result=pass"
   TIMEOUT 15
 )
 add_test(
