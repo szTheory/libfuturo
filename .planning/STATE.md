@@ -4,17 +4,17 @@ milestone: v1.1
 milestone_name: Muhtari Second-Core Contract Proof
 current_phase: 5
 current_phase_name: Installed Muhtari Session
-status: executing
-stopped_at: Completed 05-02-PLAN.md
-last_updated: "2026-11-02T19:03:34.024Z"
+status: verifying
+stopped_at: Completed 05-03-PLAN.md
+last_updated: "2026-11-02T19:31:16.839Z"
 last_activity: 2026-11-02
-last_activity_desc: Phase 5 plan 1 completed; plans 2 and 3 remain
-state_head: e135fee74af1ebd037a216a19977c1c7ce80d783
+last_activity_desc: Phase 5 Plan 05-03 completed; the phase is ready for verification.
+state_head: 3f37d57bf98fe085692a521274004d23a72d26b3
 progress:
   total_phases: 2
   completed_phases: 0
   total_plans: 3
-  completed_plans: 2
+  completed_plans: 3
 ---
 
 # Project State
@@ -30,8 +30,8 @@ See: .planning/PROJECT.md (updated 2026-11-02)
 
 Phase: 5 (Installed Muhtari Session) — EXECUTING
 Plan: 3 of 3
-Status: Ready to execute
-Last activity: 2026-11-02 — Phase 5 Plan 05-02 completed; Plan 05-03 remains.
+Status: Phase complete — ready for verification
+Last activity: 2026-11-02 — Phase 5 Plan 05-03 completed; the phase is ready for verification.
 
 Progress: [░░░░░░░░░░] 0% (v1.1; Phase 5 is underway, with no phase-level requirements closed yet)
 
@@ -83,6 +83,7 @@ Active v1.1: 2 completed execution plans; Phase 5 has 1 plan remaining and Phase
 | Phase 02 P08 | 38min | 3 tasks | 11 files |
 | Phase 05-installed-muhtari-session P01 | 51min | 2 tasks | 24 files |
 | Phase 05 P02 | 29min | 3 tasks | 10 files |
+| Phase 05 P03 | 24min | 3 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -143,13 +144,14 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 05]: Use public LF_LIMIT_EXCEEDED for max-content-plus-one; the pinned native ERR_UNSUPPORTED_SIZE path is unreachable behind the same host bound.
 - [Phase 05]: Keep the cumulative UINT32_MAX seed seam private to a noninstalled test target.
 - [Phase 05]: Preserve Plan 05-01 independent Muhtari fixture and oracle expectations.
+- [Phase 05]: Keep the pinned MIT battery diagnostic as a Phase 6 reference only; its pin and manifest digest are not runtime or joystick-response evidence.
 
 ### Pending Todos
 
 None yet.
 
 ### Blockers/Concerns
-- **Phase 5 acceptance remains in progress:** Plans 05-01 and 05-02 have completed the exact public Muhtari installed session, independent oracle, refusal-continuation, boundary, and required-proof checks. Plan 05-03 remains for default-off consumption and the public example. Phase requirements remain pending until that plan finishes.
+
 - **Release boundary:** OpenGSD milestone `v1.0` and first software release target `0.1.0` are separate. The product has not been released; GSD auto-tagging is disabled so milestone completion cannot create a product-looking `v1.0` tag. Product tag `v0.1.0` is reserved for the actual release.
 - **Profile limits:** Phase 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing Nesturbator/Muhtari stops remain intact; public consumer builds must not invoke them indirectly. The selected integration uses public source and libfuturo-owned verification only.
@@ -161,10 +163,10 @@ No open artifact items were acknowledged at v1.0 close. Initial product deferral
 
 ## Session Continuity
 
-Last session: 2026-11-02T19:03:34.010Z
-Stopped at: Completed 05-02-PLAN.md
+Last session: 2026-11-02T19:29:23.428Z
+Stopped at: Completed 05-03-PLAN.md
 Resume file: None
-Next useful action: Continue Phase 5 with $gsd-execute-phase 5, resuming at plan 05-03 and stopping at the Phase 5 boundary. No user action is needed for this already authorized phase.
+Next useful action: Run $gsd-verify-work 5 to verify Phase 5, then stop at the phase boundary. Phase 6 remains unstarted.
 
 ## Operator Next Steps
 

@@ -11,9 +11,9 @@ This milestone tests whether the experimental public host contract transfers to 
 
 ### Profile and Real-Core Session
 
-- [ ] **CORE-09**: A host can query the selected profile's exact rational frame cadence, indexed 8-bit color-number video format and geometry, supported input and sampling semantics, audio format and bounds, and applicable limits; unsupported capabilities are explicit.
-- [ ] **REAL-03**: An integrator can create and load the selected NTSC digital-joystick Muhtari profile through the public C API using an exact reproducible public source pin and a permitted owned fixture; a refused load preserves the prior usable session.
-- [ ] **CORE-10**: A host can submit joystick state at the documented sample point, advance bounded frame work, and verify reported progress plus indexed video and audio results against independent expected values within declared buffer bounds.
+- [x] **CORE-09**: A host can query the selected profile's exact rational frame cadence, indexed 8-bit color-number video format and geometry, supported input and sampling semantics, audio format and bounds, and applicable limits; unsupported capabilities are explicit.
+- [x] **REAL-03**: An integrator can create and load the selected NTSC digital-joystick Muhtari profile through the public C API using an exact reproducible public source pin and a permitted owned fixture; a refused load preserves the prior usable session.
+- [x] **CORE-10**: A host can submit joystick state at the documented sample point, advance bounded frame work, and verify reported progress plus indexed video and audio results against independent expected values within declared buffer bounds.
 
 ### Host-Owned Persistent Progress
 
@@ -22,7 +22,7 @@ This milestone tests whether the experimental public host contract transfers to 
 
 ### Installed Consumer and Verification
 
-- [ ] **CONS-03**: A separate relocated consumer can build and run the Muhtari proof using installed public artifacts and declared dependencies without source-tree or sibling-checkout paths.
+- [x] **CONS-03**: A separate relocated consumer can build and run the Muhtari proof using installed public artifacts and declared dependencies without source-tree or sibling-checkout paths.
 - [ ] **AUTO-04**: The canonical local verification route includes the Muhtari installed-consumer and save/restart proof, distinguishes missing, skipped, failed, and unsupported results, and demonstrates that a deliberate output mismatch fails the independent oracle.
 
 ## Deferred Outcomes
@@ -49,12 +49,12 @@ All seven approved requirements map to exactly one owning phase in the proposed 
 
 | Requirement | Phase | Status |
 |---|---:|---|
-| CORE-09 | Phase 5 | Pending |
-| REAL-03 | Phase 5 | Pending |
-| CORE-10 | Phase 5 | Pending |
+| CORE-09 | Phase 5 | Complete |
+| REAL-03 | Phase 5 | Complete |
+| CORE-10 | Phase 5 | Complete |
 | SAVE-05 | Phase 6 | Pending |
 | SAVE-06 | Phase 6 | Pending |
-| CONS-03 | Phase 5 | Pending |
+| CONS-03 | Phase 5 | Complete |
 | AUTO-04 | Phase 6 | Pending |
 
 ---
