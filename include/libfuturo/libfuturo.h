@@ -188,9 +188,11 @@ typedef struct lf_profile {
 } lf_profile;
 
 /* Profile values and bounds are profile-owned: LC-LIMIT-01. */
-lf_status lf_get_profile(const char *profile_id, lf_profile *out);
-lf_status lf_get_capability(const char *profile_id, lf_capability capability,
-                            uint32_t *supported);
+lf_status lf_get_profile(const char *profile_id, const char *configuration_id,
+                         lf_profile *out);
+lf_status lf_get_capability(const char *profile_id,
+                            const char *configuration_id,
+                            lf_capability capability, uint32_t *supported);
 /* The host owns and serializes the instance handle: LC-LIFE-01. */
 lf_status lf_create(const char *profile_id, const lf_create_options *options,
                     lf_instance **out);

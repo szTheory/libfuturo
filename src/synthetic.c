@@ -240,28 +240,38 @@ static lf_status advance_synthetic(lf_instance *instance,
   return LF_OK;
 }
 
-lf_status lf_get_profile(const char *profile_id, lf_profile *out) {
+lf_status lf_get_profile(const char *profile_id, const char *configuration_id,
+                         lf_profile *out) {
   if (out == NULL || out->struct_size != sizeof(*out)) {
     return LF_INVALID_ARGUMENT;
   }
   *out = (lf_profile){.struct_size = sizeof(*out)};
   if (is_synthetic_profile(profile_id)) {
+    if (configuration_id != NULL) {
+      return LF_UNSUPPORTED;
+    }
     fill_synthetic_profile(out);
     return LF_OK;
   }
   if (is_nesturbator_profile(profile_id)) {
+    if (configuration_id != NULL) {
+      return LF_UNSUPPORTED;
+    }
     return lf_nesturbator_query_profile(out);
   }
 #if defined(LF_HAS_MUHTARI)
   if (is_muhtari_profile(profile_id)) {
-    return lf_muhtari_query_profile(out);
+    return lf_muhtari_query_profile(configuration_id, out);
   }
 #endif
   return LF_INVALID_ARGUMENT;
 }
 
-lf_status lf_get_capability(const char *profile_id, lf_capability capability,
-                            uint32_t *supported) {
+lf_status lf_get_capability(const char *profile_id,
+                            const char *configuration_id,
+                            lf_capability capability, uint32_t *supported) {
+  lf_muhtari_configuration muhtari_configuration =
+      LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT;
   if (supported == NULL) {
     return LF_INVALID_ARGUMENT;
   }
@@ -272,6 +282,11 @@ lf_status lf_get_capability(const char *profile_id, lf_capability capability,
   }
 #if defined(LF_HAS_MUHTARI)
   if (is_muhtari_profile(profile_id)) {
+    const lf_status status = lf_muhtari_resolve_configuration(
+        configuration_id, &muhtari_configuration);
+    if (status != LF_OK) {
+      return status;
+    }
     switch (capability) {
       case LF_CAP_LOGICAL_INPUT:
       case LF_CAP_BOUNDED_EXECUTION:
@@ -279,6 +294,12 @@ lf_status lf_get_capability(const char *profile_id, lf_capability capability,
       case LF_CAP_AUDIO:
         break;
       case LF_CAP_IN_MEMORY_MEDIA_COPY:
+        if (muhtari_configuration ==
+            LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC) {
+          *supported = 1U;
+          return LF_OK;
+        }
+        return LF_UNSUPPORTED;
       case LF_CAP_SNAPSHOT:
       case LF_CAP_HARDWARE_VIDEO:
       case LF_CAP_CONCURRENT_USE:
@@ -287,7 +308,12 @@ lf_status lf_get_capability(const char *profile_id, lf_capability capability,
         return LF_INVALID_ARGUMENT;
     }
   }
+#else
+  (void)muhtari_configuration;
 #endif
+  if (configuration_id != NULL) {
+    return LF_UNSUPPORTED;
+  }
   switch (capability) {
     case LF_CAP_LOGICAL_INPUT:
     case LF_CAP_BOUNDED_EXECUTION:
@@ -517,7 +543,8 @@ lf_status lf_copy_media(lf_instance *instance, uint8_t *destination,
   }
 #if defined(LF_HAS_MUHTARI)
   if (instance->owner_kind == LF_OWNER_MUHTARI) {
-    return LF_UNSUPPORTED;
+    return lf_muhtari_copy_media(instance->muhtari, destination,
+                                 capacity_bytes, out);
   }
 #endif
   if (capacity_bytes < LF_SYNTHETIC_MEDIA_EXTENT) {
@@ -545,7 +572,8 @@ lf_status lf_import_media(lf_instance *instance, const char *identity,
   }
 #if defined(LF_HAS_MUHTARI)
   if (instance->owner_kind == LF_OWNER_MUHTARI) {
-    return LF_UNSUPPORTED;
+    return lf_muhtari_import_media(instance->muhtari, identity, source,
+                                   extent_bytes);
   }
 #endif
   if (!instance->synthetic_content_loaded ||

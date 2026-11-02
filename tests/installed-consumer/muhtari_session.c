@@ -30,12 +30,14 @@ static int fail(const char *message) {
   return 1;
 }
 
-static int profile_matches(const lf_profile *profile) {
+static int profile_matches(const lf_profile *profile,
+                           const char *configuration_id,
+                           uint32_t input_mask) {
   return profile->profile_id != NULL &&
          strcmp(profile->profile_id, "muhtari-ntsc-v1") == 0 &&
          profile->core_id != NULL && strcmp(profile->core_id, "muhtari") == 0 &&
          profile->api_revision == 7U && profile->behavior_revision == 6U &&
-         profile->input_mask == UINT32_C(0xF1F1) &&
+         profile->input_mask == input_mask &&
          profile->max_work_units == 1U &&
          profile->max_guest_units == UINT32_MAX &&
          profile->atomic_quantum_units == 1U &&
@@ -56,8 +58,7 @@ static int profile_matches(const lf_profile *profile) {
          profile->max_audio_samples_per_call == 801U &&
          profile->max_content_bytes == 1048704U &&
          profile->effective_configuration_id != NULL &&
-         strcmp(profile->effective_configuration_id,
-                "muhtari-ntsc-joystick-default") == 0;
+         strcmp(profile->effective_configuration_id, configuration_id) == 0;
 }
 
 static int capabilities_match(void) {
@@ -77,7 +78,8 @@ static int capabilities_match(void) {
   for (size_t index = 0U; index < sizeof(supported) / sizeof(supported[0]);
        ++index) {
     value = 0U;
-    if (lf_get_capability("muhtari-ntsc-v1", supported[index], &value) !=
+    if (lf_get_capability("muhtari-ntsc-v1", NULL, supported[index],
+                          &value) !=
             LF_OK ||
         value != 1U) {
       return 0;
@@ -86,11 +88,25 @@ static int capabilities_match(void) {
   for (size_t index = 0U;
        index < sizeof(unsupported) / sizeof(unsupported[0]); ++index) {
     value = 1U;
-    if (lf_get_capability("muhtari-ntsc-v1", unsupported[index], &value) !=
+    if (lf_get_capability("muhtari-ntsc-v1", NULL, unsupported[index],
+                          &value) !=
             LF_UNSUPPORTED ||
         value != 0U) {
       return 0;
     }
+  }
+  value = 0U;
+  if (lf_get_capability("muhtari-ntsc-v1",
+                        "muhtari-ntsc-battery-diagnostic",
+                        LF_CAP_IN_MEMORY_MEDIA_COPY, &value) != LF_OK ||
+      value != 1U) {
+    return 0;
+  }
+  value = 0U;
+  if (lf_get_capability("muhtari-ntsc-v1", "unknown-configuration",
+                        LF_CAP_LOGICAL_INPUT, &value) != LF_UNSUPPORTED ||
+      value != 0U) {
+    return 0;
   }
   return 1;
 }
@@ -1214,6 +1230,8 @@ static int run_frame_boundaries(void) {
 
 static int run_session(void) {
   lf_profile profile = {.struct_size = sizeof(profile)};
+  lf_profile explicit_default_profile = {.struct_size = sizeof(profile)};
+  lf_profile diagnostic_profile = {.struct_size = sizeof(profile)};
   lf_instance *instance = NULL;
   uint8_t content[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
   uint8_t video[VIDEO_BUFFER_BYTES];
@@ -1233,8 +1251,23 @@ static int run_session(void) {
     (void)fail("test-only SHA-256 matches the published abc vector");
     goto cleanup;
   }
-  if (lf_get_profile("muhtari-ntsc-v1", &profile) != LF_OK ||
-      !profile_matches(&profile)) {
+  if (lf_get_profile("muhtari-ntsc-v1", NULL, &profile) != LF_OK ||
+      !profile_matches(&profile, "muhtari-ntsc-joystick-default",
+                       UINT32_C(0xF1F1)) ||
+      lf_get_profile("muhtari-ntsc-v1",
+                     "muhtari-ntsc-joystick-default",
+                     &explicit_default_profile) != LF_OK ||
+      !profile_matches(&explicit_default_profile,
+                       "muhtari-ntsc-joystick-default",
+                       UINT32_C(0xF1F1)) ||
+      lf_get_profile("muhtari-ntsc-v1",
+                     "muhtari-ntsc-battery-diagnostic",
+                     &diagnostic_profile) != LF_OK ||
+      !profile_matches(&diagnostic_profile,
+                       "muhtari-ntsc-battery-diagnostic",
+                       UINT32_C(0xF1)) ||
+      lf_get_profile("muhtari-ntsc-v1", "unknown-configuration",
+                     &diagnostic_profile) != LF_UNSUPPORTED) {
     (void)fail("profile metadata matches the selected NTSC contract");
     goto cleanup;
   }

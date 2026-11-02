@@ -9,6 +9,9 @@
 #endif
 
 #define LF_MUHTARI_INPUT_MASK UINT32_C(0x0000F1F1)
+#define LF_MUHTARI_DIAGNOSTIC_INPUT_MASK UINT32_C(0x000000F1)
+#define LF_MUHTARI_BATTERY_EXTENT ((size_t)34816U)
+#define LF_MUHTARI_BATTERY_LAYOUT_VERSION 1U
 #define LF_MUHTARI_VIDEO_WIDTH 320U
 #define LF_MUHTARI_VIDEO_HEIGHT 242U
 #define LF_MUHTARI_VIDEO_EXTENT \
@@ -19,6 +22,9 @@
 static const char k_profile_id[] = "muhtari-ntsc-v1";
 static const char k_core_id[] = "muhtari";
 static const char k_configuration_id[] = "muhtari-ntsc-joystick-default";
+static const char k_battery_configuration_id[] =
+    "muhtari-ntsc-battery-diagnostic";
+static const char k_battery_identity[] = "muhtari-battery-v1";
 static const char k_build_id[] = "muhtari-" LF_MUHTARI_SOURCE_REVISION;
 
 struct lf_muhtari_state {
@@ -31,9 +37,35 @@ struct lf_muhtari_state {
   uint64_t cumulative_frames;
   uint32_t pending_buttons;
   size_t content_size_bytes;
+  lf_muhtari_configuration configuration;
   int loaded;
   int halted;
+  int positive_advance_started;
 };
+
+lf_status lf_muhtari_resolve_configuration(
+    const char *configuration_id, lf_muhtari_configuration *out) {
+  if (out == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (configuration_id == NULL ||
+      strcmp(configuration_id, k_configuration_id) == 0) {
+    *out = LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT;
+    return LF_OK;
+  }
+  if (strcmp(configuration_id, k_battery_configuration_id) == 0) {
+    *out = LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC;
+    return LF_OK;
+  }
+  return LF_UNSUPPORTED;
+}
+
+static const char *configuration_id_for(
+    lf_muhtari_configuration configuration) {
+  return configuration == LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC
+             ? k_battery_configuration_id
+             : k_configuration_id;
+}
 
 static int checked_video_extent(size_t stride, size_t *extent) {
   const size_t rows_before_last = (size_t)LF_MUHTARI_VIDEO_HEIGHT - 1U;
@@ -106,8 +138,8 @@ static lf_status read_profile_info(muhtari *core, muhtari_info *info) {
   return info_matches_profile(info) ? LF_OK : LF_UNSUPPORTED;
 }
 
-static void fill_profile(lf_profile *out,
-                         const muhtari_versions *versions) {
+static void fill_profile(lf_profile *out, const muhtari_versions *versions,
+                         lf_muhtari_configuration configuration) {
   *out = (lf_profile){
       .struct_size = sizeof(*out),
       .profile_id = k_profile_id,
@@ -115,7 +147,10 @@ static void fill_profile(lf_profile *out,
       .build_id = k_build_id,
       .api_revision = versions->api,
       .behavior_revision = versions->behaviour_revision,
-      .input_mask = LF_MUHTARI_INPUT_MASK,
+      .input_mask = configuration ==
+                            LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC
+                        ? LF_MUHTARI_DIAGNOSTIC_INPUT_MASK
+                        : LF_MUHTARI_INPUT_MASK,
       .max_work_units = 1U,
       .max_guest_units = UINT32_MAX,
       .atomic_quantum_units = 1U,
@@ -135,17 +170,27 @@ static void fill_profile(lf_profile *out,
       .max_audio_samples_per_call = LF_MUHTARI_MAX_AUDIO_SAMPLES,
       .media_extent_bytes = 0U,
       .max_content_bytes = LF_MUHTARI_MAX_CONTENT_BYTES,
-      .effective_configuration_id = k_configuration_id,
+      .effective_configuration_id = configuration_id_for(configuration),
       .frame_rate_numerator = 39375000U,
       .frame_rate_denominator = 656711U,
   };
 }
 
-lf_status lf_muhtari_query_profile(lf_profile *out) {
+lf_status lf_muhtari_query_profile(const char *configuration_id,
+                                   lf_profile *out) {
+  lf_muhtari_configuration configuration =
+      LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT;
   muhtari_versions versions;
   muhtari_status core_status = MUHTARI_STATUS_OK;
   if (out == NULL || out->struct_size != sizeof(*out)) {
     return LF_INVALID_ARGUMENT;
+  }
+  {
+    const lf_status status =
+        lf_muhtari_resolve_configuration(configuration_id, &configuration);
+    if (status != LF_OK) {
+      return status;
+    }
   }
   memset(&versions, 0, sizeof(versions));
   versions.size = (uint32_t)sizeof(versions);
@@ -156,7 +201,7 @@ lf_status lf_muhtari_query_profile(lf_profile *out) {
     return core_status == MUHTARI_STATUS_OK ? LF_UNSUPPORTED
                                              : map_core_status(core_status);
   }
-  fill_profile(out, &versions);
+  fill_profile(out, &versions, configuration);
   return LF_OK;
 }
 
@@ -257,7 +302,7 @@ static void fill_load_result(const lf_muhtari_state *state,
   out->loaded = state != NULL && state->loaded != 0 ? 1U : 0U;
   out->content_size_bytes = out->loaded != 0U ? state->content_size_bytes : 0U;
   out->effective_configuration_id =
-      out->loaded != 0U ? k_configuration_id : NULL;
+      out->loaded != 0U ? configuration_id_for(state->configuration) : NULL;
 }
 
 lf_status lf_muhtari_load(lf_muhtari_state *state,
@@ -265,6 +310,8 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
                           lf_load_result *out) {
   muhtari_media media;
   muhtari_info info;
+  lf_muhtari_configuration configuration =
+      LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT;
   muhtari_status core_status = MUHTARI_STATUS_OK;
   if (out == NULL || out->struct_size != sizeof(*out)) {
     return LF_INVALID_ARGUMENT;
@@ -278,9 +325,12 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
       request->content_data == NULL || request->content_size_bytes == 0U) {
     return LF_INVALID_ARGUMENT;
   }
-  if (request->configuration_id != NULL &&
-      strcmp(request->configuration_id, k_configuration_id) != 0) {
-    return LF_UNSUPPORTED;
+  {
+    const lf_status status = lf_muhtari_resolve_configuration(
+        request->configuration_id, &configuration);
+    if (status != LF_OK) {
+      return status;
+    }
   }
   if (request->content_size_bytes > LF_MUHTARI_MAX_CONTENT_BYTES) {
     return LF_LIMIT_EXCEEDED;
@@ -294,9 +344,15 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
   media.region = MUHTARI_REGION_NTSC;
   media.image = request->content_data;
   media.image_size = request->content_size_bytes;
-  media.hsc_mode = MUHTARI_HSC_OFF;
+  media.hsc_mode = configuration ==
+                           LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC
+                       ? MUHTARI_HSC_ON
+                       : MUHTARI_HSC_OFF;
   media.port[0] = MUHTARI_PORT_JOYSTICK;
-  media.port[1] = MUHTARI_PORT_JOYSTICK;
+  media.port[1] = configuration ==
+                          LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC
+                      ? MUHTARI_PORT_SAVEKEY
+                      : MUHTARI_PORT_JOYSTICK;
   media.expansion = MUHTARI_EXPANSION_OFF;
   core_status = muhtari_load(state->core, &media);
   if (core_status != MUHTARI_STATUS_OK) {
@@ -306,22 +362,29 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
   state->loaded = 1;
   state->halted = 0;
   state->content_size_bytes = request->content_size_bytes;
+  state->configuration = configuration;
   state->cumulative_frames = 0U;
   state->pending_buttons = 0U;
+  state->positive_advance_started = 0;
   *out = (lf_load_result){
       .struct_size = sizeof(*out),
       .loaded = 1U,
       .content_size_bytes = request->content_size_bytes,
-      .effective_configuration_id = k_configuration_id,
+      .effective_configuration_id = configuration_id_for(configuration),
   };
   return LF_OK;
 }
 
 lf_status lf_muhtari_set_input(lf_muhtari_state *state,
                                const lf_input *input) {
+  const uint32_t input_mask =
+      state != NULL && state->configuration ==
+                           LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC
+          ? LF_MUHTARI_DIAGNOSTIC_INPUT_MASK
+          : LF_MUHTARI_INPUT_MASK;
   if (state == NULL || input == NULL ||
       input->struct_size != sizeof(*input) ||
-      (input->buttons & ~LF_MUHTARI_INPUT_MASK) != 0U) {
+      (input->buttons & ~input_mask) != 0U) {
     return LF_INVALID_ARGUMENT;
   }
   state->pending_buttons = input->buttons;
@@ -340,12 +403,16 @@ static void fill_run_metadata(lf_run_result *out) {
   out->audio_channels = 1U;
 }
 
-static muhtari_input_ex make_core_input(uint32_t buttons) {
+static muhtari_input_ex make_core_input(
+    uint32_t buttons, lf_muhtari_configuration configuration) {
   muhtari_input_ex input;
   memset(&input, 0, sizeof(input));
   input.size = (uint32_t)sizeof(input);
   input.port[0].device = MUHTARI_PORT_JOYSTICK;
-  input.port[1].device = MUHTARI_PORT_JOYSTICK;
+  input.port[1].device = configuration ==
+                                 LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC
+                             ? MUHTARI_PORT_SAVEKEY
+                             : MUHTARI_PORT_JOYSTICK;
   for (size_t port = 0U; port < 2U; ++port) {
     const uint32_t shift = (uint32_t)(port * 8U);
     const uint32_t port_buttons = (buttons >> shift) & UINT32_C(0xFF);
@@ -421,7 +488,7 @@ lf_status lf_muhtari_advance(lf_muhtari_state *state,
     return LF_BUFFER_TOO_SMALL;
   }
 
-  input = make_core_input(state->pending_buttons);
+  input = make_core_input(state->pending_buttons, state->configuration);
   core_status = muhtari_set_input_ex(state->core, &input);
   if (core_status != MUHTARI_STATUS_OK) {
     return map_core_status(core_status);
@@ -436,6 +503,7 @@ lf_status lf_muhtari_advance(lf_muhtari_state *state,
   frame.video = state->native_video;
   frame.audio = state->native_audio;
   frame.audio_capacity = LF_MUHTARI_MAX_AUDIO_SAMPLES;
+  state->positive_advance_started = 1;
   core_status = muhtari_run_frame(state->core, &frame);
   if (core_status == MUHTARI_STATUS_ERR_BIOS_REJECTED_CART) {
     state->halted = 1;
@@ -466,6 +534,89 @@ lf_status lf_muhtari_advance(lf_muhtari_state *state,
   out->stop_reason = LF_STOP_BUDGET_REACHED;
   out->video_extent_bytes = video_extent;
   out->audio_produced_samples = (size_t)frame.audio_count;
+  return LF_OK;
+}
+
+static lf_status get_battery_span(lf_muhtari_state *state,
+                                  muhtari_battery_info *battery) {
+  muhtari_status core_status = MUHTARI_STATUS_OK;
+  memset(battery, 0, sizeof(*battery));
+  battery->size = (uint32_t)sizeof(*battery);
+  core_status = muhtari_get_battery(state->core, battery);
+  if (core_status != MUHTARI_STATUS_OK) {
+    return map_core_status(core_status);
+  }
+  if (battery->data == NULL || battery->layout_version !=
+                                   LF_MUHTARI_BATTERY_LAYOUT_VERSION ||
+      battery->bytes != LF_MUHTARI_BATTERY_EXTENT ||
+      battery->hsc_attached != 1U || battery->eeprom_port != 2U ||
+      battery->eeprom_device != MUHTARI_PORT_SAVEKEY) {
+    return LF_UNSUPPORTED;
+  }
+  return LF_OK;
+}
+
+lf_status lf_muhtari_copy_media(lf_muhtari_state *state,
+                                uint8_t *destination,
+                                size_t capacity_bytes, lf_media_info *out) {
+  muhtari_battery_info battery;
+  lf_status status = LF_OK;
+  if (state == NULL || destination == NULL || out == NULL ||
+      out->struct_size != sizeof(*out)) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (!state->loaded) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (state->configuration !=
+      LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC) {
+    return LF_UNSUPPORTED;
+  }
+  status = get_battery_span(state, &battery);
+  if (status != LF_OK) {
+    return status;
+  }
+  if (capacity_bytes < battery.bytes) {
+    return LF_BUFFER_TOO_SMALL;
+  }
+  memcpy(destination, battery.data, battery.bytes);
+  *out = (lf_media_info){
+      .struct_size = sizeof(*out),
+      .identity = k_battery_identity,
+      .extent_bytes = battery.bytes,
+      .guest_generation = battery.generation,
+  };
+  return LF_OK;
+}
+
+lf_status lf_muhtari_import_media(lf_muhtari_state *state,
+                                  const char *identity,
+                                  const uint8_t *source,
+                                  size_t extent_bytes) {
+  muhtari_battery_info battery;
+  lf_status status = LF_OK;
+  if (state == NULL || identity == NULL || identity[0] == '\0' ||
+      source == NULL || extent_bytes == 0U) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (!state->loaded || state->positive_advance_started) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (state->configuration !=
+      LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC) {
+    return LF_UNSUPPORTED;
+  }
+  if (strcmp(identity, k_battery_identity) != 0) {
+    return LF_UNSUPPORTED;
+  }
+  status = get_battery_span(state, &battery);
+  if (status != LF_OK) {
+    return status;
+  }
+  if (extent_bytes != battery.bytes) {
+    return LF_INVALID_ARGUMENT;
+  }
+  memcpy(battery.data, source, battery.bytes);
   return LF_OK;
 }
 
