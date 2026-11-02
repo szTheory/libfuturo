@@ -284,6 +284,7 @@ fi
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_session.c" "$CONSUMER_SOURCE/muhtari_session.c"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_fixture.h" "$CONSUMER_SOURCE/muhtari_fixture.h"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_oracle.h" "$CONSUMER_SOURCE/muhtari_oracle.h"
+/bin/cp "$ROOT_DIR/cmake/ExpectMuhtariOracleFailure.cmake" "$CONSUMER_SOURCE/ExpectMuhtariOracleFailure.cmake"
 /bin/mv "$STAGE_ROOT" "$SCRATCH/original-stage"
 /bin/mv "$SCRATCH/original-stage/prefix" "$MOVED_PREFIX"
 /bin/rmdir "$SCRATCH/original-stage"
@@ -580,6 +581,69 @@ printf 'muhtari-load-refusal-elapsed-seconds=%s\n' \
   "$MUHTARI_LOAD_REFUSAL_ELAPSED" >> "$REPORT_TMP"
 printf 'muhtari-load-refusal-marker=cases:8 histories:loaded,unloaded continuation:3 allocation-ordinals:measured default-reset:pass\n' \
   >> "$REPORT_TMP"
+
+MUHTARI_BOUNDARIES_STARTED=$(date +%s)
+if run_isolated_stage muhtari-frame-boundaries 90 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" ctest --test-dir "$CONSUMER_BUILD" \
+    -R '^muhtari_installed_frame_boundaries$' \
+    --output-on-failure --verbose --no-tests=error \
+    --output-junit "$SCRATCH/muhtari-frame-boundaries.junit.xml"; then
+  MUHTARI_BOUNDARIES_STATUS=0
+else
+  MUHTARI_BOUNDARIES_STATUS=$?
+  exit "$MUHTARI_BOUNDARIES_STATUS"
+fi
+MUHTARI_BOUNDARIES_ELAPSED=$(($(date +%s) - MUHTARI_BOUNDARIES_STARTED))
+MUHTARI_BOUNDARIES_MARKER='muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass'
+if [ ! -x "$MUHTARI_SESSION_EXECUTABLE" ] ||
+   ! grep -Fq "$MUHTARI_BOUNDARIES_MARKER" \
+     "$SCRATCH/muhtari-frame-boundaries.log"; then
+  echo 'relocation consumer: installed Muhtari frame-boundary marker is missing or incorrect' >&2
+  cat "$SCRATCH/muhtari-frame-boundaries.log" >&2
+  exit 1
+fi
+MUHTARI_BOUNDARIES_HASH=$(/usr/bin/shasum -a 256 "$MUHTARI_SESSION_EXECUTABLE" | awk '{print $1}')
+printf 'muhtari-frame-boundaries=passed\n' >> "$REPORT_TMP"
+printf 'muhtari-frame-boundaries-exit=%s\n' "$MUHTARI_BOUNDARIES_STATUS" >> "$REPORT_TMP"
+printf 'muhtari-frame-boundaries-executable-sha256=sha256:%s\n' \
+  "$MUHTARI_BOUNDARIES_HASH" >> "$REPORT_TMP"
+printf 'muhtari-frame-boundaries-elapsed-seconds=%s\n' \
+  "$MUHTARI_BOUNDARIES_ELAPSED" >> "$REPORT_TMP"
+printf 'muhtari-frame-boundaries-marker=%s\n' "$MUHTARI_BOUNDARIES_MARKER" \
+  >> "$REPORT_TMP"
+
+MUHTARI_ORACLE_CONTROL_STARTED=$(date +%s)
+if run_isolated_stage muhtari-oracle-negative-control 50 /usr/bin/env -i \
+    "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+    "DEVELOPER_DIR=$DEVELOPER_DIR" ctest --test-dir "$CONSUMER_BUILD" \
+    -R '^muhtari_installed_oracle_negative_control$' \
+    --output-on-failure --verbose --no-tests=error \
+    --output-junit "$SCRATCH/muhtari-oracle-negative-control.junit.xml"; then
+  MUHTARI_ORACLE_CONTROL_STATUS=0
+else
+  MUHTARI_ORACLE_CONTROL_STATUS=$?
+  exit "$MUHTARI_ORACLE_CONTROL_STATUS"
+fi
+MUHTARI_ORACLE_CONTROL_ELAPSED=$(($(date +%s) - MUHTARI_ORACLE_CONTROL_STARTED))
+MUHTARI_ORACLE_CONTROL_MARKER='muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1'
+if [ ! -x "$MUHTARI_SESSION_EXECUTABLE" ] ||
+   ! grep -Fq "$MUHTARI_ORACLE_CONTROL_MARKER" \
+     "$SCRATCH/muhtari-oracle-negative-control.log"; then
+  echo 'relocation consumer: installed Muhtari oracle-control proof is missing or incorrect' >&2
+  cat "$SCRATCH/muhtari-oracle-negative-control.log" >&2
+  exit 1
+fi
+MUHTARI_ORACLE_CONTROL_HASH=$(/usr/bin/shasum -a 256 "$MUHTARI_SESSION_EXECUTABLE" | awk '{print $1}')
+printf 'muhtari-oracle-negative-control=passed\n' >> "$REPORT_TMP"
+printf 'muhtari-oracle-negative-control-exit=%s\n' "$MUHTARI_ORACLE_CONTROL_STATUS" >> "$REPORT_TMP"
+printf 'muhtari-oracle-negative-control-executable-sha256=sha256:%s\n' \
+  "$MUHTARI_ORACLE_CONTROL_HASH" >> "$REPORT_TMP"
+printf 'muhtari-oracle-negative-control-elapsed-seconds=%s\n' \
+  "$MUHTARI_ORACLE_CONTROL_ELAPSED" >> "$REPORT_TMP"
+printf 'muhtari-oracle-negative-control-marker=%s\n' \
+  "$MUHTARI_ORACLE_CONTROL_MARKER" >> "$REPORT_TMP"
+
 run_isolated_stage run 30 /usr/bin/env -i \
   "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
   "DEVELOPER_DIR=$DEVELOPER_DIR" \

@@ -198,6 +198,20 @@ if(EXPECTED_MUHTARI_ENABLED)
     PASS_REGULAR_EXPRESSION
       "muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass"
     TIMEOUT 30)
+  add_test(NAME muhtari_installed_frame_boundaries
+    COMMAND "$<TARGET_FILE:muhtari_installed_consumer>" --frame-boundaries)
+  set_tests_properties(muhtari_installed_frame_boundaries PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass"
+    TIMEOUT 90)
+  add_test(NAME muhtari_installed_oracle_negative_control
+    COMMAND "${CMAKE_COMMAND}"
+      "-DMUHTARI_SESSION_EXE=$<TARGET_FILE:muhtari_installed_consumer>"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectMuhtariOracleFailure.cmake")
+  set_tests_properties(muhtari_installed_oracle_negative_control PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1"
+    TIMEOUT 50)
 
   # This downstream link intentionally has no sanitizer runtime flags.
   add_executable(muhtari_installed_link_check

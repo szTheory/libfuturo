@@ -181,6 +181,30 @@ if(LIBFUTURO_ENABLE_MUHTARI)
     PASS_REGULAR_EXPRESSION
       "muhtari_session: source=${_muhtari_verified_revision} profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass"
     TIMEOUT 30)
+  add_required_consumer_test(muhtari_load_refusals muhtari_session
+    --load-refusals)
+  set_tests_properties(muhtari_load_refusals PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass"
+    TIMEOUT 60)
+  add_required_consumer_test(muhtari_frame_boundaries muhtari_session
+    --frame-boundaries)
+  set_tests_properties(muhtari_frame_boundaries PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass"
+    TIMEOUT 90)
+  add_test(
+    NAME muhtari_oracle_negative_control
+    COMMAND "${CMAKE_COMMAND}"
+      "-DMUHTARI_SESSION_EXE=$<TARGET_FILE:muhtari_session>"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectMuhtariOracleFailure.cmake"
+  )
+  file(APPEND "${_required_tests}" "muhtari_oracle_negative_control\n")
+  file(APPEND "${_required_targets}" "muhtari_session\n")
+  set_tests_properties(muhtari_oracle_negative_control PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1"
+    TIMEOUT 50)
 endif()
 set(_muhtari_archive_argument "")
 if(LIBFUTURO_ENABLE_MUHTARI)
