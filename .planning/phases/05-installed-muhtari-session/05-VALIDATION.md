@@ -20,13 +20,13 @@ updated: "2026-11-02"
 | **Config file** | `CMakeLists.txt`; canonical test inventory in `scripts/check.sh` |
 | **Quick run command** | `ctest --test-dir build/check --output-on-failure -R '^muhtari_(session|load_refusals|frame_boundaries|oracle_negative_control|guest_limit|test_seam_scope|package_modes|example)$' --no-tests=error` |
 | **Full suite command** | `./scripts/check.sh` |
-| **Estimated runtime** | About 122 seconds from the latest canonical run's recorded configure, build, CTest, and relocation stages |
+| **Estimated runtime** | About 137 seconds from the latest canonical run's recorded configure, build, CTest, and relocation stages |
 
 ## Sampling Rate
 
 - Run the task-specific command in the map after a task change; all eight task rows now have automated evidence.
 - Run `./scripts/check.sh` after each plan wave and before `$gsd-verify-work`.
-- **Measured feedback latency:** The latest full route recorded configure 2s, required build 5s, CTest 87s, and relocation 28s (about 122s combined). The slowest Phase 05 CTest was `muhtari_package_modes` at 11.55s; the focused behavior tests were under 0.4s each. See `build/check/verification-identity.txt` and `build/check/ctest-results.junit.xml`.
+- **Measured feedback latency:** The latest full route recorded configure 2s, required build 5s, CTest 95s, and relocation 35s (about 137s combined). The slowest Phase 05 CTest was `muhtari_package_modes` at 15.08s; the focused behavior tests were under 0.5s each. See `build/check/verification-identity.txt` and `build/check/ctest-results.junit.xml`.
 
 ## Per-Task Verification Map
 
@@ -37,7 +37,7 @@ updated: "2026-11-02"
 | 05-02-01 | 02 | 2 | REAL-03 | T-05-06 | Refused replacement loads preserve prior state and independently expected continuation; successful replacement resets the session. | public and installed consumer | `build/check/muhtari_session --load-refusals`; `sh tests/installed-consumer/relocate-consumer.sh --muhtari-session` | `tests/installed-consumer/muhtari_session.c`; `tests/installed-consumer/relocate-consumer.sh` | `ctest-results.junit.xml#muhtari_load_refusals`; relocation report `#muhtari-load-refusal-marker` | green |
 | 05-02-02 | 02 | 2 | CORE-09, CORE-10 | T-05-07, T-05-08 | Valid and rejected buffer/input/work thresholds preserve state; the ordinary indexed comparator detects a deliberate mismatch. | boundary and negative control | `build/check/muhtari_session --frame-boundaries`; `cmake -DMUHTARI_SESSION_EXE=build/check/muhtari_session -P cmake/ExpectMuhtariOracleFailure.cmake` | `tests/installed-consumer/muhtari_session.c`; `cmake/ExpectMuhtariOracleFailure.cmake` | `ctest-results.junit.xml#muhtari_frame_boundaries`; `ctest-results.junit.xml#muhtari_oracle_negative_control`; relocation report boundary and oracle-control markers | green |
 | 05-02-03 | 02 | 2 | CORE-09, CORE-10, CONS-03 | T-05-07, T-05-08 | Exact cumulative limit and one-over rejection are exercised; the canonical inventory rejects incomplete installed proof. | private boundary and canonical inventory | `ctest --test-dir build/check --output-on-failure -R '^(muhtari_guest_limit|muhtari_test_seam_scope)$' --no-tests=error`; `./scripts/check.sh` | `tests/muhtari_boundaries.c`; `cmake/ValidateRequiredResults.cmake`; `scripts/check.sh` | `ctest-results.junit.xml#muhtari_guest_limit`; `ctest-results.junit.xml#muhtari_test_seam_scope`; `required-results.tsv#installed_muhtari_session` | green |
-| 05-03-01 | 03 | 3 | CONS-03 | T-05-09 | A fresh default-off installed SDK works without Muhtari artifacts, and source-directory override is rejected by its intended gate. | installed package control | `ctest --test-dir build/check --output-on-failure -R '^muhtari_package_modes$' --no-tests=error`; `./scripts/check.sh` | `cmake/ExpectMuhtariPackage.cmake`; `tests/installed-consumer/muhtari_disabled.c` | `ctest-results.junit.xml#muhtari_package_modes`; latest run measured package control 11.55s | green |
+| 05-03-01 | 03 | 3 | CONS-03 | T-05-04, T-05-09, T-05-SC | Fresh default-off consumption works without Muhtari artifacts; mismatched preloaded Nesturbator and Muhtari targets are rejected; an enabled package configures from a prefix containing `|`; source-directory override is rejected. | installed package identity controls | `ctest --test-dir build/check --output-on-failure -R '^muhtari_package_modes$' --no-tests=error`; `./scripts/check.sh` | `cmake/ExpectMuhtariPackage.cmake`; `cmake/libfuturoConfig.cmake.in`; `tests/installed-consumer/CMakeLists.txt` | `ctest-results.junit.xml#muhtari_package_modes` marker `core-target-conflicts=nesturbator,muhtari pipe-prefix=accepted`; latest CTest 15.08s | green |
 | 05-03-02 | 03 | 3 | CORE-09, CORE-10 | T-05-10 | The public example uses the owned fixture, selected metadata, bounded output, and host-owned buffers. | example smoke | `cmake --build build/check --target muhtari_host muhtari_session`; `ctest --test-dir build/check --output-on-failure -R '^muhtari_example$' --no-tests=error` | `examples/muhtari/main.c`; `cmake/ExpectMuhtariExample.cmake` | `ctest-results.junit.xml#muhtari_example`; fixture digest/provenance and example marker in canonical CTest output | green |
 | 05-03-03 | 03 | 3 | CORE-09, REAL-03, CORE-10, CONS-03 | T-05-10 | Shared declarations, conformance, traceability, package, example, and exact local installed evidence agree. | conformance and full route | `./scripts/check.sh` | `tests/conformance.c`; `cmake/CheckContract.cmake`; `scripts/check.sh` | `ctest-results.junit.xml#conformance`; `ctest-results.junit.xml#contract_traceability`; `required-results.tsv` | green |
 
@@ -51,9 +51,9 @@ All Phase 05 behaviors have automated verification. No user-run verification is 
 
 ## Evidence Scope
 
-The latest canonical evidence is run `libfuturo-relocate.wijgAS`: 28/28 CTests passed and all 31 required result rows passed. It includes the Muhtari normal, refusal, boundary, negative-control, installed-artifact identity, package-mode, example, guest-limit, and seam-scope checks. The hosted current-profile row remains explicitly unsupported and is outside this local Phase 05 qualification.
+The latest canonical evidence is run `libfuturo-relocate.uWLLkb`: 28/28 CTests passed and all 31 required result rows passed. The package-mode control includes conflicting preloaded Nesturbator and Muhtari targets, a successful enabled configure from a prefix containing `|`, and the source-override rejection. The run also includes the Muhtari normal, refusal, boundary, negative-control, relocated installed-artifact, example, guest-limit, and seam-scope checks. The hosted current-profile row remains explicitly unsupported and is outside this local Phase 05 qualification.
 
-The run identity records source commit `55c2a35f5da77a3f79f4198fcc8013827db6bae4` with a dirty worktree. `05-03-SUMMARY.md` records that the final task contents used by this run were committed unchanged as `3f37d57`; the validation refresh changes only this documentation file. Fixture, dependency, installed archive, and executable identities are retained in `build/check/verification-identity.txt` and the relocation report. Evidence is local to the recorded macOS arm64 toolchain and does not claim hosted CI, hardware, or other-target qualification.
+The run identity records source commit `60412c9425ffa4782ccf346e737db4fa2e601dda` with a dirty worktree; the path-handling fix exercised by this run was committed unchanged after the run. Fixture, dependency, installed archive, and executable identities are retained in `build/check/verification-identity.txt` and `build/check/relocation-reports/relocate-libfuturo-relocate.uWLLkb.txt`. Evidence is local to the recorded macOS 26.6.2 arm64 toolchain and does not claim hosted CI, hardware, or other-target qualification.
 
 ## Validation Sign-Off
 
@@ -61,7 +61,7 @@ The run identity records source commit `55c2a35f5da77a3f79f4198fcc8013827db6bae4
 - [x] Sampling continuity: no task is missing automated evidence.
 - [x] No standalone Wave 0 was required; the first tracer supplied and ran the test harness.
 - [x] No watch-mode flags are used.
-- [x] Feedback latency is measured: approximately 122 seconds for the canonical run; the slowest individual Phase 05 CTest was 11.55 seconds.
+- [x] Feedback latency is measured: approximately 137 seconds for the canonical run; the slowest individual Phase 05 CTest was 15.08 seconds.
 - [x] `nyquist_compliant: true` is set in frontmatter.
 
 **Approval:** Automated evidence complete; no manual judgment was required (2026-11-02).

@@ -66,3 +66,13 @@ The audit inspected the phase plans, summaries, source, package controls and ins
 - [x] `status: verified` set in frontmatter
 
 **Approval:** verified 2026-11-02
+
+## Security Audit 2026-11-02
+
+| Metric | Count |
+|---|---|
+| Threats found | 11 |
+| Closed | 11 |
+| Open | 0 |
+
+This post-fix recheck confirmed both preloaded core targets are rejected by their own colocated archive checks. The canonical evidence was run `libfuturo-relocate.uWLLkb` (28/28 CTests and 31/31 required results); the audit did not rerun tests. The recorded scope remains local macOS 26.6.2 arm64.

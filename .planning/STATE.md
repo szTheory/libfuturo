@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 milestone: v1.1
 milestone_name: Muhtari Second-Core Contract Proof
-current_phase: 5
-current_phase_name: Installed Muhtari Session
-status: verifying
-stopped_at: Completed 05-03-PLAN.md
-last_updated: "2026-11-02T19:31:16.839Z"
+current_phase: 6
+current_phase_name: Durable Muhtari Progress and Verification
+status: planning
+stopped_at: Phase 05 complete, ready to plan Phase 6
+last_updated: "2026-11-02T20:14:32.925Z"
 last_activity: 2026-11-02
-last_activity_desc: Phase 5 Plan 05-03 completed; the phase is ready for verification.
-state_head: 3f37d57bf98fe085692a521274004d23a72d26b3
+last_activity_desc: Phase 05 complete, transitioned to Phase 6
+state_head: 0d545fae3f1c214b42787bab10b8debde17dda1c
 progress:
   total_phases: 2
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 3
   completed_plans: 3
 ---
@@ -24,23 +24,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-02)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 5 — Installed Muhtari Session
+**Current focus:** Phase 6 — Durable Muhtari Progress and Verification
 
 ## Current Position
 
-Phase: 5 (Installed Muhtari Session) — EXECUTING
-Plan: 3 of 3
-Status: Phase complete — ready for verification
-Last activity: 2026-11-02 — Phase 5 Plan 05-03 completed; the phase is ready for verification.
+Phase: 6 — Durable Muhtari Progress and Verification
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-02 — Phase 05 complete, transitioned to Phase 6
 
-Progress: [░░░░░░░░░░] 0% (v1.1; Phase 5 is underway, with no phase-level requirements closed yet)
+Progress: 50% (v1.1; Phase 5 is complete; Phase 6 remains unstarted)
 
 ## Performance Metrics
 
-Active v1.1: 2 completed execution plans; Phase 5 has 1 plan remaining and Phase 6 remains unplanned. The metrics below are retained v1.0 history and do not count toward v1.1 progress.
+Active v1.1: 3 completed execution plans; Phase 5 is complete and Phase 6 remains unplanned.
 
 **Velocity:**
-- Total plans completed: 20
+- Total plans completed: 23
 - Average duration: 15.1 minutes
 - Total execution time: 302 minutes
 
@@ -52,6 +52,7 @@ Active v1.1: 2 completed execution plans; Phase 5 has 1 plan remaining and Phase
 | 2. Real-Core Session and Defined Failures | 8 | 157 min | 19.6 min |
 | 3. Game Progress Across Process Restart | 3 | 35 min | 11.7 min |
 | 4. Reproducible Installed Consumer | 4 | 47 min | 11.8 min |
+| 05 | 3 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: 02-04 (20 min), 02-05 (23 min), 02-06 (22 min), 02-07 (11 min), 02-08 (38 min)
@@ -164,10 +165,10 @@ No open artifact items were acknowledged at v1.0 close. Initial product deferral
 ## Session Continuity
 
 Last session: 2026-11-02T19:29:23.428Z
-Stopped at: Completed 05-03-PLAN.md
+Stopped at: Phase 05 complete, ready to plan Phase 6
 Resume file: None
-Next useful action: Run $gsd-verify-work 5 to verify Phase 5, then stop at the phase boundary. Phase 6 remains unstarted.
+Next useful action: Run $gsd-plan-phase 6 to plan Phase 6; execution remains at the phase boundary.
 
 ## Operator Next Steps
 
-- Continue Phase 5 with `$gsd-execute-phase 5`; it resumes at plan 05-03 and stops at the Phase 5 boundary.
+- Plan Phase 6 with `$gsd-plan-phase 6`; Phase 6 execution remains outside the authorization for this turn.
