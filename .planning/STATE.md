@@ -5,16 +5,16 @@ milestone_name: Muhtari Second-Core Contract Proof
 current_phase: 06
 current_phase_name: Durable Muhtari Progress and Verification
 status: executing
-stopped_at: Completed 06-01-PLAN.md
-last_updated: "2026-11-02T22:20:49.977Z"
+stopped_at: Completed 06-02-PLAN.md
+last_updated: "2026-11-02T22:34:37.996Z"
 last_activity: 2026-11-02
-last_activity_desc: Phase 06 Plan 01 complete; Plan 02 next
-state_head: 6aa05fdd42e5170ade51c7a7cc375dbc8ed0ca05
+last_activity_desc: Phase 06 Plan 02 complete; Plan 03 next
+state_head: f6b960e2ed7511329218f43b2dccc059b3ef8dc5
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 7
-  completed_plans: 4
+  completed_plans: 5
 ---
 
 # Project State
@@ -29,15 +29,15 @@ See: .planning/PROJECT.md (updated 2026-11-02)
 ## Current Position
 
 Phase: 06 (Durable Muhtari Progress and Verification) — EXECUTING
-Plan: 2 of 4
+Plan: 3 of 4
 Status: Ready to execute
-Last activity: 2026-11-02 — Phase 06 Plan 01 complete; Plan 02 next
+Last activity: 2026-11-02 — Phase 06 Plan 02 complete; Plan 03 next
 
-Progress: 57% (v1.1; 4 of 7 plans complete; Phase 5 is complete and Phase 6 Plan 1 of 4 is complete)
+Progress: 71% (v1.1; 5 of 7 plans complete; Phase 5 is complete and Phase 6 Plans 1 and 2 of 4 are complete)
 
 ## Performance Metrics
 
-Active v1.1: 4 completed execution plans; Phase 5 is complete and Phase 6 is in progress (Plan 1 of 4 complete).
+Active v1.1: 5 completed execution plans; Phase 5 is complete and Phase 6 is in progress (Plans 1 and 2 of 4 complete).
 
 **Velocity:**
 - Total plans completed: 24
@@ -52,11 +52,11 @@ Active v1.1: 4 completed execution plans; Phase 5 is complete and Phase 6 is in 
 | 2. Real-Core Session and Defined Failures | 8 | 157 min | 19.6 min |
 | 3. Game Progress Across Process Restart | 3 | 35 min | 11.7 min |
 | 4. Reproducible Installed Consumer | 4 | 47 min | 11.8 min |
-| 05 | 3 | - | - |
-| 06 | 1 | 9 min | 9.0 min |
+| 05 | 3 | 104 min | 34.7 min |
+| 06 | 2 | 18 min | 9.0 min |
 
 **Recent Trend:**
-- Last 5 plans: 02-08 (38 min), 05-01 (51 min), 05-02 (29 min), 05-03 (24 min), 06-01 (9 min)
+- Last 5 plans: 05-01 (51 min), 05-02 (29 min), 05-03 (24 min), 06-01 (9 min), 06-02 (9 min)
 - Trend: Five observations; too little data for a reliable trend
 
 **Per-Plan Metrics:**
@@ -87,6 +87,7 @@ Active v1.1: 4 completed execution plans; Phase 5 is complete and Phase 6 is in 
 | Phase 05 P02 | 29min | 3 tasks | 10 files |
 | Phase 05 P03 | 24min | 3 tasks | 14 files |
 | Phase 06 P01 | 9min | 2 tasks | 10 files |
+| Phase 06 P02 | 9min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -151,6 +152,9 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 06]: Keep one Muhtari profile; NULL remains the joystick default and the battery diagnostic exposes only port-0 joystick input.
 - [Phase 06]: Expose the diagnostic's validated layout-v1 battery aggregate as muhtari-battery-v1 through owned media copy/import.
 - [Phase 06]: Prove 1/1 battery commit and pre-work fresh-process continuation to 2/2 through relocated installed artifacts.
+- [Phase 06]: Reject incompatible Muhtari save envelopes before import and prove the active media span remains unchanged.
+- [Phase 06]: Limit failure evidence to partial pre-rename staging failure, prior-file and acknowledgment preservation, and distinct fresh recovery.
+- [Phase 06]: Keep the diagnostic source pin and manifest digest separate from literal byte and progress expectations.
 
 ### Pending Todos
 
@@ -169,8 +173,8 @@ No open artifact items were acknowledged at v1.0 close. Initial product deferral
 
 ## Session Continuity
 
-Last session: 2026-11-02T22:20:49.907Z
-Stopped at: Completed 06-01-PLAN.md
+Last session: 2026-11-02T22:34:37.920Z
+Stopped at: Completed 06-02-PLAN.md
 Resume file: None
 Next useful action: Continue Phase 6 execution with Plan 02; Plan 06-01 is complete.
 

@@ -2,7 +2,7 @@
 
 **Milestone:** OpenGSD v1.1 — Muhtari Second-Core Contract Proof  
 **Defined:** 2026-11-02  
-**Status:** Approved for roadmap planning; no v1.1 requirements are verified yet.  
+**Status:** In progress; SAVE-05 and SAVE-06 are verified for the selected local profile, while AUTO-04 remains pending.
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
 
 ## v1.1 Requirements
@@ -17,8 +17,8 @@ This milestone tests whether the experimental public host contract transfers to 
 
 ### Host-Owned Persistent Progress
 
-- [ ] **SAVE-05**: A host can identify, copy, and import the selected profile's battery-backed media for the loaded content; incompatible identity or extent is rejected before changing active save data.
-- [ ] **SAVE-06**: A fresh host process can restore the prior process's committed battery bytes and verify continued diagnostic progress; a failed host commit preserves the previous durable save.
+- [x] **SAVE-05**: A host can identify, copy, and import the selected profile's battery-backed media for the loaded content; incompatible identity or extent is rejected before changing active save data.
+- [x] **SAVE-06**: A fresh host process can restore the prior process's committed battery bytes and verify continued diagnostic progress; a failed host commit preserves the previous durable save.
 
 ### Installed Consumer and Verification
 
@@ -52,8 +52,8 @@ All seven approved requirements map to exactly one owning phase in the proposed 
 | CORE-09 | Phase 5 | Complete |
 | REAL-03 | Phase 5 | Complete |
 | CORE-10 | Phase 5 | Complete |
-| SAVE-05 | Phase 6 | Pending |
-| SAVE-06 | Phase 6 | Pending |
+| SAVE-05 | Phase 6 | Complete |
+| SAVE-06 | Phase 6 | Complete |
 | CONS-03 | Phase 5 | Complete |
 | AUTO-04 | Phase 6 | Pending |
 
