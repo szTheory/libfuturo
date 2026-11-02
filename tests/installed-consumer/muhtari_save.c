@@ -167,6 +167,114 @@ static int validate_save_header(const uint8_t *header,
          fixed_field_matches(header + 104U, 24U, "muhtari-battery-v1");
 }
 
+static int copy_media(lf_instance *instance, uint8_t *media,
+                      lf_media_info *info);
+
+static int import_save_envelope(lf_instance *instance, const uint8_t *save,
+                                size_t save_size,
+                                const uint8_t content_digest[32],
+                                size_t *import_calls) {
+  const size_t expected_save_size =
+      (size_t)SAVE_HEADER_BYTES + (size_t)LF_MUHTARI_SAVE_MEDIA_BYTES;
+  if (instance == NULL || save == NULL || content_digest == NULL ||
+      import_calls == NULL || save_size != expected_save_size ||
+      !validate_save_header(save, content_digest)) {
+    return 0;
+  }
+  ++*import_calls;
+  return lf_import_media(instance, "muhtari-battery-v1",
+                         save + SAVE_HEADER_BYTES,
+                         LF_MUHTARI_SAVE_MEDIA_BYTES) == LF_OK;
+}
+
+static int rejects_save_without_media_change(
+    lf_instance *instance, const uint8_t *candidate, size_t candidate_size,
+    const uint8_t content_digest[32], const uint8_t *baseline,
+    uint8_t *observed, size_t *import_calls) {
+  lf_media_info info = {.struct_size = sizeof(info)};
+  size_t calls_before = 0U;
+  if (import_calls == NULL) {
+    return 0;
+  }
+  calls_before = *import_calls;
+  if (import_save_envelope(instance, candidate, candidate_size,
+                           content_digest, import_calls) ||
+      *import_calls != calls_before || !copy_media(instance, observed, &info)) {
+    return 0;
+  }
+  return memcmp(observed, baseline, LF_MUHTARI_SAVE_MEDIA_BYTES) == 0;
+}
+
+static int verify_rejected_envelopes(lf_instance *instance,
+                                     const uint8_t *valid_save,
+                                     size_t valid_save_size,
+                                     const uint8_t content_digest[32],
+                                     const uint8_t *baseline,
+                                     uint8_t *observed,
+                                     size_t *import_calls) {
+  const size_t expected_save_size =
+      (size_t)SAVE_HEADER_BYTES + (size_t)LF_MUHTARI_SAVE_MEDIA_BYTES;
+  uint8_t *candidate = NULL;
+  size_t rejected_cases = 0U;
+  int ok = 0;
+  if (valid_save == NULL || valid_save_size != expected_save_size ||
+      content_digest == NULL || baseline == NULL || observed == NULL ||
+      import_calls == NULL) {
+    return 0;
+  }
+  candidate = (uint8_t *)malloc(expected_save_size + 1U);
+  if (candidate == NULL) {
+    return 0;
+  }
+
+#define CHECK_REJECTED_MUTATION(statement)                                  \
+  do {                                                                      \
+    memcpy(candidate, valid_save, expected_save_size);                      \
+    statement;                                                              \
+    if (!rejects_save_without_media_change(                                 \
+            instance, candidate, expected_save_size, content_digest,        \
+            baseline, observed, import_calls)) {                            \
+      goto cleanup;                                                         \
+    }                                                                       \
+    ++rejected_cases;                                                       \
+  } while (0)
+
+  CHECK_REJECTED_MUTATION(candidate[0] ^= UINT8_C(0x01));
+  CHECK_REJECTED_MUTATION(put_u32_le(candidate + 8U, SAVE_VERSION + 1U));
+  CHECK_REJECTED_MUTATION(put_u32_le(candidate + 12U, SAVE_HEADER_BYTES + 1U));
+  CHECK_REJECTED_MUTATION(candidate[32U] ^= UINT8_C(0x01));
+  CHECK_REJECTED_MUTATION(candidate[64U] ^= UINT8_C(0x01));
+  CHECK_REJECTED_MUTATION(candidate[104U] ^= UINT8_C(0x01));
+  CHECK_REJECTED_MUTATION(
+      put_u64_le(candidate + 16U, LF_MUHTARI_SAVE_MEDIA_BYTES + 1U));
+  CHECK_REJECTED_MUTATION(
+      candidate[64U + sizeof("muhtari-ntsc-battery-diagnostic")] =
+          UINT8_C(0xA5));
+
+  memcpy(candidate, valid_save, expected_save_size);
+  if (!rejects_save_without_media_change(
+          instance, candidate, expected_save_size - 1U, content_digest,
+          baseline, observed, import_calls)) {
+    goto cleanup;
+  }
+  ++rejected_cases;
+
+  memcpy(candidate, valid_save, expected_save_size);
+  candidate[expected_save_size] = UINT8_C(0xA5);
+  if (!rejects_save_without_media_change(
+          instance, candidate, expected_save_size + 1U, content_digest,
+          baseline, observed, import_calls)) {
+    goto cleanup;
+  }
+  ++rejected_cases;
+  ok = rejected_cases == 10U;
+
+cleanup:
+#undef CHECK_REJECTED_MUTATION
+  free(candidate);
+  return ok;
+}
+
 static int write_all(int descriptor, const uint8_t *bytes, size_t size) {
   size_t written = 0U;
   while (written < size) {
@@ -452,11 +560,14 @@ static int run_restorer(const char *fixture_path, const char *save_path) {
   uint8_t *saved = NULL;
   size_t saved_size = 0U;
   uint8_t *media = NULL;
+  uint8_t *baseline = NULL;
   lf_media_info info = {.struct_size = sizeof(info)};
   lf_instance *instance = NULL;
+  size_t import_calls = 0U;
   int result = 1;
   media = (uint8_t *)malloc(LF_MUHTARI_SAVE_MEDIA_BYTES);
-  if (media == NULL || !verify_discovery() ||
+  baseline = (uint8_t *)malloc(LF_MUHTARI_SAVE_MEDIA_BYTES);
+  if (media == NULL || baseline == NULL || !verify_discovery() ||
       !lf_muhtari_oracle_sha256_self_check() ||
       !read_fixture(fixture_path, &content, &content_size, content_digest) ||
       !read_save_file(save_path, &saved, &saved_size) ||
@@ -470,9 +581,13 @@ static int run_restorer(const char *fixture_path, const char *save_path) {
     (void)fail("restorer validates identities and fresh baseline");
     goto cleanup;
   }
-  if (lf_import_media(instance, "muhtari-battery-v1",
-                      saved + SAVE_HEADER_BYTES,
-                      LF_MUHTARI_SAVE_MEDIA_BYTES) != LF_OK ||
+  memcpy(baseline, media, LF_MUHTARI_SAVE_MEDIA_BYTES);
+  if (!verify_rejected_envelopes(instance, saved, saved_size, content_digest,
+                                 baseline, media, &import_calls) ||
+      import_calls != 0U ||
+      !import_save_envelope(instance, saved, saved_size, content_digest,
+                            &import_calls) ||
+      import_calls != 1U ||
       !copy_media(instance, media, &info) ||
       !lf_muhtari_save_oracle_matches(media, UINT8_C(1))) {
     (void)fail("restorer imports the committed media before guest work");
@@ -490,6 +605,9 @@ static int run_restorer(const char *fixture_path, const char *save_path) {
       LIBFUTURO_MUHTARI_SOURCE_REVISION,
       LF_MUHTARI_SAVE_FIXTURE_SOURCE_COMMIT, LF_MUHTARI_SAVE_FIXTURE_SHA256,
       info.extent_bytes);
+  (void)printf(
+      "muhtari_save_rejections: cases=10 invalid-imports=0 "
+      "unchanged-live-span=34816 valid-import=before-guest-work result=pass\n");
   result = 0;
 
 cleanup:
@@ -497,6 +615,7 @@ cleanup:
   free(content);
   free(saved);
   free(media);
+  free(baseline);
   return result;
 }
 
