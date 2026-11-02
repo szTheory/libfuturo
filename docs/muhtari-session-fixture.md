@@ -14,9 +14,15 @@ and reset/NMI/IRQ vectors to `$C000`; no BIOS is supplied. The remaining ROM
 bytes are NOP-filled. The admission recipe was checked against the pinned
 Muhtari image parser and public `muhtari_media` contract.
 
-The original 6502 program disables interrupts and decimal arithmetic, sets
-TIA channel 0 volume `$0F`, waveform `$04`, and divider `$00`, then loops over
-both TIA fire inputs. Its branches write a distinct value to MARIA BACKGRND:
+The original 6502 program starts at `$C000`, disables interrupts and decimal
+arithmetic, and sets TIA channel 0 to volume `$0F`, waveform `$04`, and divider
+`$00`. The input loop begins at `$C00E`. Fire is checked through `INPT4` and
+`INPT5`; when both are released, `LDA #mask; BIT $0280; BEQ target` checks
+active-low SWCHA direction pins in port-0 then port-1 order. The selected
+literal is written to MARIA BACKGRND at `$C091`, and the loop jumps back to
+`$C00E`.
+
+Fire combinations select:
 
 | Port 0 fire | Port 1 fire | Raw index value |
 |---|---|---:|
@@ -25,9 +31,45 @@ both TIA fire inputs. Its branches write a distinct value to MARIA BACKGRND:
 | released | released | `$33` |
 | pressed | pressed | `$44` |
 
-The input setup is part of the recipe so both physical ports affect guest
-execution and visible raw index output. Input mapping tests that exercise all
-directions and both ports are recorded by the expanded session test.
+When neither fire button is pressed, the first matching direction selects a
+distinct raw index:
+
+| Input | SWCHA active-low mask | Raw index |
+|---|---:|---:|
+| Port 0 Up | `$10` | `$51` |
+| Port 0 Down | `$20` | `$52` |
+| Port 0 Left | `$40` | `$53` |
+| Port 0 Right | `$80` | `$54` |
+| Port 1 Up | `$01` | `$61` |
+| Port 1 Down | `$02` | `$62` |
+| Port 1 Left | `$04` | `$63` |
+| Port 1 Right | `$08` | `$64` |
+
+The priority is port-0 Up, Down, Left, Right, then port-1 Up, Down, Left,
+Right. Therefore the mixed libfuturo mask `$2010` (port-0 Up and port-1 Down)
+selects `$51`; the test also checks those controls individually, so a swapped
+or shifted mapping changes a separately asserted case.
+
+The installed public consumer submits this 15-advance sequence. Masks use the
+public libfuturo bit assignments; `$0000` means all controls released.
+
+| Advance | Mask | Expected raw index | Observation |
+|---:|---:|---:|---|
+| 1 | `$0001` | `$11` | Port-0 Button 1; supplied before the first opcode |
+| 2 | `$0100` | `$22` | Port-1 Button 1; `set_input` plus zero-work advance first leaves progress at 1 |
+| 3 | `$0000` | `$33` | Both fire buttons released |
+| 4 | `$0101` | `$44` | Both fire buttons pressed |
+| 5 | `$0010` | `$51` | Port-0 Up |
+| 6 | `$0020` | `$52` | Port-0 Down |
+| 7 | `$0040` | `$53` | Port-0 Left |
+| 8 | `$0080` | `$54` | Port-0 Right |
+| 9 | `$1000` | `$61` | Port-1 Up |
+| 10 | `$2000` | `$62` | Port-1 Down |
+| 11 | `$4000` | `$63` | Port-1 Left |
+| 12 | `$8000` | `$64` | Port-1 Right |
+| 13 | `$2010` | `$51` | Mixed port-0 Up + port-1 Down; priority selects port-0 Up |
+| 14 | `$2010` | `$51` | Same held mask advances another interval and produces another image |
+| 15 | `$8000` | `$64` | Later input change to port-1 Right |
 
 ## Independent startup image derivation
 
@@ -41,7 +83,7 @@ store costs 14 master ticks. Before the first input read the setup uses
 |---|---:|
 | `LDA $000C`; first BMI not taken | 26 |
 | `LDA $000D`; second BMI taken, including its branch dummy cycle | 30 |
-| `LDA #$11`; `JMP $C02E`; `STA $0020` | 36 |
+| `LDA #$11`; `JMP $C091`; `STA $0020` | 36 |
 | **Total after handoff** | **174** |
 
 The MARIA BACKGRND write is therefore at raster line 240, tick 198. MARIA
@@ -52,33 +94,78 @@ depends only on the fixture instruction recipe and documented timing, not on
 captured pixels. The consumer then compares every expected active pixel and
 checks stride padding and bytes after the extent.
 
-The same loop puts `$22` on screen when only port 1 fire is pressed and `$33`
-when both fire inputs are released. The runtime output serves only as the
-comparison subject. A mismatch remains a failure; an observed value is never
-copied into the oracle.
+The same loop puts `$22` on screen for port-1-only fire and `$33` when both
+fire inputs are released. The both-fire path uses `$44`; direction paths use
+the table above. Each later steady image contains the selected raw color in
+all `320 × 242` active pixels. Runtime output serves only as the comparison
+subject. A mismatch remains a failure; an observed value is never copied into
+the oracle.
 
 ## Audio and progress oracle
 
-The initial tracer checks the public audio format, the 54-sample partial
-startup count, an 801-sample steady upper observation, non-silence, and
-untouched capacity tails. The fixture configures TIA audio channel 0 with
-`AUDV0=$0F`, `AUDC0=$04`, and `AUDF0=$00`; it does not assert public source
-tick values. Muhtari exposes frame advances but no core-tick getter through
-this adapter, so `core_ticks_valid` is false and the tick count remains zero.
+The fixture writes `AUDV0=$0F`, `AUDC0=$04` and `AUDF0=$00`. The no-BIOS
+handoff begins with the TIA's hidden zero-start logic already advanced on its
+absolute 456-tick lattice while volume is zero. The writes occur at relative
+master ticks 37, 59 and 81; mode 4 is active before its first B edge at tick
+64. With the prior silent pulse state at `$0F`, the first audio-level change
+after the mode write occurs at tick 744, followed by alternating 224/232-tick
+B-edge intervals. The fixed TIA mix curve maps raw channel level 15 to
+`18,360 × 2/3 = 12,240` normalized current units. These facts specify the
+source event stream without reading PCM from the core under test.
 
-The profile's startup interval is 8,190 ticks, followed by 119,402-tick
-steady intervals. From the independent sample accumulator `88/13125`,
-`floor(total_ticks × 88 / 13125)` gives 54 samples initially. Repeating the
-arithmetic over successive intervals yields 801, 801, 800, 801, 800, 801,
-800 for calls two through eight. These are sample-count expectations only;
-they do not convert frame units into reported ticks.
+The independently calculated PCM stream applies the documented 16-tap,
+64-phase Q23 windowed-sinc reconstruction. Each B-edge level change contributes
+its signed delta times the phase-interpolated coefficients; the sample phase
+advances by 88 modulo 13,125 per master tick. The integrated Q23 signal is
+scaled by 128, passed through the fixed Q30 DC blocker
+`y = x - x_previous + R*y_previous` with `R=1,070,934,451`, and rounded to
+signed int16 with nearest/ties-away-from-zero. The expected digest hashes the
+complete PCM call encoded explicitly as little-endian signed 16-bit samples.
+The expected values were generated from this timing, TIA recurrence, mix
+curve, kernel integration and blocker arithmetic before comparing runtime
+output; the installed consumer only calculates a digest of actual PCM and
+compares it with these literals.
+
+For call 1, the sample accumulator starts at zero and runs 8,190 ticks:
+`floor(8190 × 88 / 13125) = 54`. For each later call `k` (1-based after the
+startup call), the expected count is
+`floor((8190+k×119402)×88/13125) - floor((8190+(k-1)×119402)×88/13125)`.
+This yields all 15 call counts below. Counts and PCM expectations validate
+the consumer boundary; they do not synthesize or report native core ticks.
+The adapter exposes no tick getter, so `core_ticks_valid=0` and the tick
+count remains zero.
+
+The complete finite expectation table records the input result, number of
+samples, and SHA-256 of every PCM call:
+
+| Advance | Mask | Raw index | Samples | PCM SHA-256 (canonical little-endian S16) |
+|---:|---:|---:|---:|---|
+| 1 | `$0001` | `$11` | 54 | `fb41844364ec4a777d23f430416dd2ad5d8d4140824e9e56b96ded43b830854b` |
+| 2 | `$0100` | `$22` | 801 | `2c8ebfc099b8c89d6b332be438b0efe5a72a957582ffa273baf3f6b1de1e829e` |
+| 3 | `$0000` | `$33` | 801 | `e9962af07750cf89fb391c0f614b93ddca864654888f82fd02795ea789039b12` |
+| 4 | `$0101` | `$44` | 800 | `7255cb571bc7b274ddbef84838114400ceaaaac76ab7e5fd1292bcb214d89b70` |
+| 5 | `$0010` | `$51` | 801 | `980e16f8e70303f99f8388261bfac745ced5321ccec02eef7823463f418a41aa` |
+| 6 | `$0020` | `$52` | 800 | `955707f0202495f2fa2871625734acc613efd79c322d04c86c82595642de72a8` |
+| 7 | `$0040` | `$53` | 801 | `93a0be09e4e0af765777cc06a2df09f3827471db9b18d10a792507842539b9fb` |
+| 8 | `$0080` | `$54` | 800 | `9a6e602bb2e65dec142e1ef47e9ef8a26ea51a3f2541b9e8cac45825f52f1757` |
+| 9 | `$1000` | `$61` | 801 | `bdf01306accb602ee8f51b96b513185efddcd6a65156aca3af621ea4651802ab` |
+| 10 | `$2000` | `$62` | 800 | `57ed718ffd46bea2ca6fa6dfdec9e2a7df4bf48cdaa64d3f12bf7c2a1f445fd6` |
+| 11 | `$4000` | `$63` | 801 | `e08ab2af6be4c450c54155a208e2611e5c393ab946b5c3f90d13e17735956ed3` |
+| 12 | `$8000` | `$64` | 801 | `b72f89b6dd668fb490cb8fbdbff149b5fc13da51fba5f691f7bc3bf2c0c24319` |
+| 13 | `$2010` | `$51` | 800 | `a78f073437b866b8780d068585705e63eed97fac21a1334d8eba2bae22c95af1` |
+| 14 | `$2010` | `$51` | 801 | `9790aedf8a6eb74929a0cf31710aa7ac2715737f2e455bd4283aae6879a979d0` |
+| 15 | `$8000` | `$64` | 800 | `25878cf4f2a29d87440e3889536591e21b28669f654b06920983ee36797a0220` |
+
+Each interval also checks that produced PCM is non-silent, unused audio
+capacity remains untouched, and the caller-owned first image/audio copies
+survive all later advances and instance destruction.
 
 ## Recorded generator identity and scope
 
-The first relocated consumer generated 16,512 bytes using the project C17
-generator compiled by Apple clang 21.0.0 (`clang-2100.1.1.101`). Its measured
-SHA-256 was
-`621b1105d0c052b5912dc37321ca3e61c079671b5c889182c71c16cb4f247db2`.
+The relocated consumer generated 16,512 bytes using the project C17
+generator compiled by Apple clang 21.0.0 (`clang-2100.1.1.101`). After adding
+direction reads, its measured SHA-256 is
+`783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256`.
 The exact core source pin is
 `https://github.com/szTheory/muhtari.git` at
 `d5fd241e3f4d701d73867cc2e465c56a6fe6793d`.

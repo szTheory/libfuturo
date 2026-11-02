@@ -95,9 +95,16 @@ fixture and oracle are described in the
 
 For audio sample counts, Muhtari's fixed accumulator advances by 88 for every
 master tick and wraps at 13,125. From a zero startup remainder, the first
-8,190-tick interval yields `floor(8190 × 88 / 13125) = 54`. The next intervals
-produce the documented 800/801 cadence. The full eight-call independent
-count vector and audio observations are recorded with the fixture evidence.
+8,190-tick interval yields `floor(8190 × 88 / 13125) = 54`. Later counts are
+successive differences of `floor((8190+n×119402)×88/13125)`, giving the
+independently calculated 15-call vector
+`54, 801, 801, 800, 801, 800, 801, 800, 801, 800, 801, 801, 800, 801, 800`.
+The installed consumer checks all ten supported controls, released and mixed
+inputs, repeated held input, a later change, every raw index image, and the
+complete PCM digest for each interval. Expected pixels and PCM values are
+derived from the owned diagnostic and published timing/audio arithmetic
+before comparing the runtime output; the detailed sequence and hashes are in
+the [fixture record](muhtari-session-fixture.md).
 
 ## Capabilities, errors and evidence boundary
 
