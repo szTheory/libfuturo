@@ -6,6 +6,11 @@
 typedef struct lf_nesturbator_state lf_nesturbator_state;
 typedef struct lf_muhtari_state lf_muhtari_state;
 
+typedef enum lf_muhtari_configuration {
+  LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT = 0,
+  LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC = 1
+} lf_muhtari_configuration;
+
 lf_status lf_nesturbator_query_profile(lf_profile *out);
 lf_status lf_nesturbator_create(lf_allocate_fn allocate,
                                 lf_deallocate_fn deallocate,
@@ -29,7 +34,10 @@ lf_status lf_nesturbator_import_media(lf_nesturbator_state *state,
                                       const uint8_t *source,
                                       size_t extent_bytes);
 
-lf_status lf_muhtari_query_profile(lf_profile *out);
+lf_status lf_muhtari_resolve_configuration(
+    const char *configuration_id, lf_muhtari_configuration *out);
+lf_status lf_muhtari_query_profile(const char *configuration_id,
+                                   lf_profile *out);
 lf_status lf_muhtari_create(lf_allocate_fn allocate,
                              lf_deallocate_fn deallocate,
                              void *allocator_context,
@@ -43,5 +51,12 @@ lf_status lf_muhtari_set_input(lf_muhtari_state *state,
 lf_status lf_muhtari_advance(lf_muhtari_state *state,
                              const lf_run_request *request,
                              lf_run_result *out);
+lf_status lf_muhtari_copy_media(lf_muhtari_state *state,
+                                uint8_t *destination,
+                                size_t capacity_bytes, lf_media_info *out);
+lf_status lf_muhtari_import_media(lf_muhtari_state *state,
+                                  const char *identity,
+                                  const uint8_t *source,
+                                  size_t extent_bytes);
 
 #endif
