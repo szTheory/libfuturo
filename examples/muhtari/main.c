@@ -20,7 +20,7 @@ static int require_capability(const char *name, lf_capability capability,
                               uint32_t expected_supported) {
   uint32_t supported = UINT32_MAX;
   const lf_status status =
-      lf_get_capability("muhtari-ntsc-v1", capability, &supported);
+      lf_get_capability("muhtari-ntsc-v1", NULL, capability, &supported);
   if (status != expected_status || supported != expected_supported) {
     (void)fprintf(stderr,
                   "muhtari_host: capability %s expected status=%d supported=%u, "
@@ -205,7 +205,8 @@ int main(int argc, char **argv) {
     goto cleanup;
   }
   {
-    const lf_status status = lf_get_profile("muhtari-ntsc-v1", &profile);
+    const lf_status status =
+        lf_get_profile("muhtari-ntsc-v1", NULL, &profile);
     if (status != LF_OK) {
       (void)fail("profile query", status);
       goto cleanup;
