@@ -1,0 +1,10 @@
+{
+  "command": "ctest --test-dir build/check --output-on-failure -R '^muhtari_session$' --no-tests=error --output-junit build/check/task2-red-controls.xml",
+  "exitCode": 8,
+  "output": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"Darwin-clang\" tests=\"1\" failures=\"1\" disabled=\"0\" skipped=\"0\" hostname=\"Mac\" time=\"0\" timestamp=\"2026-11-02T13:20:12\">\n<testcase name=\"muhtari_session\" classname=\"muhtari_session\" time=\"0.394959\" status=\"fail\">\n<failure message=\"Failed\"/>\n<properties/>\n<system-out>muhtari_session: steady pixels row0=33 row223=33 row224=33 expected=51\nmuhtari_session: each direction on both ports reaches distinct guest output failed\n</system-out>\n</testcase>\n</testsuite>\n",
+  "targetTest": "muhtari_session",
+  "targetFile": "tests/installed-consumer/muhtari_session.c",
+  "expected": "The port-0 Up-only input produces independently assigned raw index color 0x51 through the public consumer, after the released and both-fire controls pass.",
+  "actual": "CTest discovered and ran muhtari_session. The first fire and port-1 fire, released input, and both-fire checks passed, as did the preceding independently derived PCM comparisons. The first direction case (port-0 Up) failed with raw index 0x33, the release color, instead of 0x51 because the currently compiled fixture has no directional response.",
+  "semanticAssessment": "This is the expected RED for direction input-to-output behavior: the public API test compiled, loaded the owned diagnostic, and passed all controls preceding port-0 Up before failing at the planned assertion. It is not a setup or compilation failure."
+}

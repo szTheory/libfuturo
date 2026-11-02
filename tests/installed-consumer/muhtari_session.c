@@ -315,6 +315,16 @@ static int run_session(void) {
     goto cleanup;
   }
 
+  if (!advance_and_check(instance, 0U,
+                         LF_MUHTARI_ORACLE_RELEASED_COLOR, 2U, video, audio,
+                         &control_result) ||
+      !advance_and_check(instance, UINT32_C(0x0101),
+                         LF_MUHTARI_ORACLE_BOTH_FIRE_COLOR, 3U, video, audio,
+                         &control_result)) {
+    (void)fail("released and both-fire inputs have distinct guest output");
+    goto cleanup;
+  }
+
   {
     static const struct {
       uint32_t input;
@@ -332,7 +342,7 @@ static int run_session(void) {
     for (size_t index = 0U;
          index < sizeof(direction_cases) / sizeof(direction_cases[0]);
          ++index) {
-      const size_t interval_index = index + 2U;
+      const size_t interval_index = index + 4U;
       if (!advance_and_check(instance, direction_cases[index].input,
                              direction_cases[index].color, interval_index,
                              video, audio, &control_result)) {
@@ -343,13 +353,13 @@ static int run_session(void) {
   }
 
   if (!advance_and_check(instance, UINT32_C(0x2010),
-                         LF_MUHTARI_ORACLE_PORT0_UP_COLOR, 10U, video, audio,
+                         LF_MUHTARI_ORACLE_PORT0_UP_COLOR, 12U, video, audio,
                          &control_result) ||
       !advance_and_check(instance, UINT32_C(0x2010),
-                         LF_MUHTARI_ORACLE_PORT0_UP_COLOR, 11U, video, audio,
+                         LF_MUHTARI_ORACLE_PORT0_UP_COLOR, 13U, video, audio,
                          &control_result) ||
       !advance_and_check(instance, UINT32_C(0x8000),
-                         LF_MUHTARI_ORACLE_PORT1_RIGHT_COLOR, 12U, video,
+                         LF_MUHTARI_ORACLE_PORT1_RIGHT_COLOR, 14U, video,
                          audio, &control_result)) {
     (void)fail("mixed inputs, repeated held input, and later change have distinct output");
     goto cleanup;
