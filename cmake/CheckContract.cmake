@@ -38,6 +38,12 @@ foreach(_path IN ITEMS
     examples/synthetic/main.c)
   require_file("${_path}" "shared contract reference target")
 endforeach()
+foreach(_path IN ITEMS
+    docs/muhtari-profile.md
+    examples/muhtari/main.c
+    tests/installed-consumer/muhtari_session.c)
+  require_file("${_path}" "Muhtari format/cadence reference target")
+endforeach()
 
 foreach(_obligation IN LISTS _obligations)
   foreach(_path IN ITEMS
@@ -90,5 +96,31 @@ require_text("src/synthetic.c" "LF_CONFORMANCE_VARIANT_DOUBLE_GUEST_UNITS"
 require_text("CMakeLists.txt" "add_custom_target(conformance"
   "grouped conformance target")
 
+# INDEX8 and cadence are profile declarations rather than new LC obligations.
+# Keep their shared wording tied to the actual profile, example, consumer, and
+# the existing profiles' explicit undeclared-cadence assertions.
+require_text("docs/contract.md" "LF_VIDEO_INDEX8"
+  "raw indexed-byte contract")
+require_text("docs/contract.md" "means cadence is undeclared or inapplicable"
+  "undeclared cadence contract")
+require_text("docs/muhtari-profile.md" "39375000/656711"
+  "Muhtari exact cadence declaration")
+require_text("examples/muhtari/main.c" "profile.video_format != LF_VIDEO_INDEX8"
+  "public example indexed-format assertion")
+require_text("examples/muhtari/main.c" "expected_samples[2] = {54U, 801U}"
+  "public example startup and steady sample assertion")
+require_text("tests/installed-consumer/muhtari_session.c"
+  "profile->video_format == LF_VIDEO_INDEX8"
+  "installed Muhtari indexed-format assertion")
+require_text("tests/installed-consumer/muhtari_session.c"
+  "profile->frame_rate_numerator == 39375000U"
+  "installed Muhtari exact-cadence assertion")
+require_text("tests/installed-consumer/muhtari_session.c"
+  "indexed_image_matches" "installed raw-index image assertion")
+require_text("tests/conformance.c" "profile.frame_rate_numerator != 0U"
+  "existing profiles undeclared-cadence assertion")
+require_text("tests/conformance.c" "LF_VIDEO_RGB24"
+  "existing real profile format assertion")
+
 message(STATUS
-  "contract traceability: eight shared obligations map to the public API, both profiles, example, and executable assertions")
+  "contract traceability: eight shared obligations and INDEX8/cadence declarations map to the public API, profiles, examples, and executable assertions")

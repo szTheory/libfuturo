@@ -8,6 +8,43 @@ static const uint8_t k_supported_content[4] = {'L', 'F', 'T', '1'};
 static const uint8_t k_unsupported_content[4] = {'N', 'O', 'P', 'E'};
 static const char k_media_identity[] = "synthetic-media-v1";
 
+static const char *status_name(lf_status status);
+
+static int check_common_profile_declarations(void) {
+  static const struct {
+    const char *profile_id;
+    lf_video_format video_format;
+    uint32_t bytes_per_pixel;
+    lf_time_unit time_unit;
+  } expected[] = {
+      {"synthetic-v1", LF_VIDEO_GRAY8, 1U, LF_TIME_SYNTHETIC_STEP},
+      {"nesturbator-ntsc-v1", LF_VIDEO_RGB24, 3U, LF_TIME_FRAME},
+  };
+
+  for (size_t index = 0U; index < sizeof(expected) / sizeof(expected[0]);
+       ++index) {
+    lf_profile profile = {.struct_size = sizeof(profile)};
+    const lf_status status = lf_get_profile(expected[index].profile_id,
+                                             &profile);
+    if (status != LF_OK ||
+        profile.video_format != expected[index].video_format ||
+        profile.video_bytes_per_pixel != expected[index].bytes_per_pixel ||
+        profile.time_unit != expected[index].time_unit ||
+        profile.frame_rate_numerator != 0U ||
+        profile.frame_rate_denominator != 0U) {
+      (void)fprintf(stderr,
+                    "conformance: common profile format/cadence mismatch for %s "
+                    "status=%s format=%d bpp=%u unit=%d cadence=%u/%u\n",
+                    expected[index].profile_id, status_name(status),
+                    (int)profile.video_format, profile.video_bytes_per_pixel,
+                    (int)profile.time_unit, profile.frame_rate_numerator,
+                    profile.frame_rate_denominator);
+      return 1;
+    }
+  }
+  return 0;
+}
+
 static const char *status_name(lf_status status) {
   switch (status) {
     case LF_OK:
@@ -217,9 +254,12 @@ int main(int argc, char **argv) {
     (void)fprintf(stderr, "conformance: unknown mode\n");
     return 2;
   }
-  if (check_load_state() != 0 || check_guest_units() != 0) {
+  if (check_common_profile_declarations() != 0 || check_load_state() != 0 ||
+      check_guest_units() != 0) {
     return 1;
   }
+  (void)printf("conformance: profile-format-cadence=synthetic:GRAY8:0/0,"
+               "nesturbator:RGB24:0/0 result=pass\n");
   (void)printf("conformance: LC-LOAD-01,LC-TIME-01 result=pass\n");
   return 0;
 }
