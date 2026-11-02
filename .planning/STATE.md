@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v1.1
 milestone_name: Muhtari Second-Core Contract Proof
 status: planning
-last_updated: "2026-11-02T15:34:40.320Z"
+last_updated: "2026-11-02T15:43:27Z"
 last_activity: 2026-11-02
 progress:
-  total_phases: 0
+  total_phases: 2
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,17 +20,20 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-02)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** OpenGSD v1.1 is defining a bounded Muhtari second-core contract proof. Software release target 0.1.0 remains unpublished.
+**Current focus:** OpenGSD v1.1 roadmap is approved for the bounded Muhtari second-core proof. Phase 5 discussion is next; software release target 0.1.0 remains unpublished.
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-11-02 — Milestone v1.1 started
+Phase: 5 (Installed Muhtari Session), first of 2 milestone phases (5–6)
+Plan: Not started; plan count TBD
+Status: Roadmap approved; Phase 5 discussion is next; execution not started
+Last activity: 2026-11-02 — Maintainer approved the seven-requirement v1.1 roadmap across Phases 5–6
 
+Progress: [░░░░░░░░░░] 0% (v1.1; no implementation or verification completed)
 
 ## Performance Metrics
+
+Active v1.1: 0 completed plans; plan counts remain TBD. The metrics below are retained v1.0 history and do not count toward v1.1 progress.
 
 **Velocity:**
 - Total plans completed: 20
@@ -83,7 +86,8 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 
 - The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap. Phase 01–04 verifiers pass for the accepted local profile. CORE-03 covers the finite exact-pin parser partition and load-preservation evidence, not exhaustive parser safety.
 - The initial outcome is a native headless public consumer with a real Nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. All four phases and 20 unique plans are complete. The [archived OpenGSD v1.0 milestone audit](milestones/v1.0-MILESTONE-AUDIT.md) passes 25/25 requirements, 22/22 integration seams, and 7/7 end-to-end flows; the original v1 requirement-set audit and prior 24/25 snapshot are retained.
-- The maintainer selected Muhtari as the v1.1 second-core proof: one bounded public profile, truthful indexed video and regional cadence, a relocated consumer, and host-owned game-progress recovery across fresh processes. Detailed requirements and phases remain pending approval.
+- The maintainer approved seven v1.1 requirements and the two-phase roadmap for one NTSC digital-joystick Muhtari profile, truthful indexed values and exact rational cadence, a relocated consumer, and host-owned game-progress recovery. Phase 5 covers CORE-09, REAL-03, CORE-10, and CONS-03; Phase 6 covers SAVE-05, SAVE-06, and AUTO-04.
+- Phase 5 delivers the real session through installed public artifacts early; Phase 6 extends the same consumer with identity/extent rejection, durable battery restart/failure recovery, and calibrated fail-closed canonical verification. Required checks are agent-owned; none has run for v1.1.
 - Muhtari's public API review found battery-backed media but no machine-state API; v1.1 does not claim snapshots or broad controller/region support. The v1.1 decision research and candidate triggers are recorded in [the options note](research/v1.1-options.md) and [rolling product roadmap](PRODUCT-ROADMAP.md).
 - Trusted in-process source/static cores remain the accepted trust model; plugins and isolation are deferred. Native player and browser hosts, finer-time/state work, and newer Nesturbator migration remain separate outcomes with evidence-based promotion triggers.
 - Specification and automated checks co-evolve from Phase 1. Phase 4 completed installed-consumer/conformance/automation acceptance; this did not defer early testing.
@@ -133,6 +137,7 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 None yet.
 
 ### Blockers/Concerns
+- **Muhtari feasibility remains unexecuted:** The research public pin and permitted owned diagnostic are source-inspected candidates. Phase 5 must establish a reproducible executable fixture, independent expected indexed/audio/progress values, and truthful rational-cadence/input mapping. No sibling status or v1.0 result supplies that evidence.
 - **Release boundary:** OpenGSD milestone `v1.0` and first software release target `0.1.0` are separate. The product has not been released; GSD auto-tagging is disabled so milestone completion cannot create a product-looking `v1.0` tag. Product tag `v0.1.0` is reserved for the actual release.
 - **Profile limits:** Phase 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing Nesturbator/Muhtari stops remain intact; public consumer builds must not invoke them indirectly. The selected integration uses public source and libfuturo-owned verification only.
@@ -144,11 +149,11 @@ No open artifact items were acknowledged at v1.0 close. Initial product deferral
 
 ## Session Continuity
 
-Last session: 2026-11-02T15:34:40Z
-Stopped at: OpenGSD v1.1 selected; defining requirements and roadmap
+Last session: 2026-11-02T15:43:27Z
+Stopped at: OpenGSD v1.1 roadmap approved with complete 7/7 requirement mapping; Phase 5 discussion is next
 Resume file: None
-Next useful action: Approve the v1.1 requirements, then review the generated phase roadmap; do not infer a software release from the planning milestone.
+Next useful action: Commit the approved roadmap artifacts, then run `$gsd-discuss-phase 5` to resolve the first slice's concrete implementation choices before planning. No tests, external workflows, sibling operations, or v1.1 execution were run by the roadmapper.
 
 ## Operator Next Steps
 
-- Continue the active $gsd-new-milestone workflow; no phase execution is authorized until its roadmap is approved.
+- Run `$gsd-discuss-phase 5` after the approved roadmap artifacts are committed. Phase execution still requires its own authorization.

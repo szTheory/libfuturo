@@ -21,6 +21,6 @@
 
 **Tag:** None. GSD tag creation is disabled. Product tag `v0.1.0` remains reserved for the actual software release, which has not been published.
 
-**What's next:** OpenGSD v1.1 — Muhtari Second-Core Contract Proof — is selected. Requirements and phase mapping are being defined; phase execution starts only after the generated roadmap is approved.
+**What's next:** OpenGSD v1.1 — Muhtari Second-Core Contract Proof — is selected with an approved two-phase roadmap (Phases 5–6). Phase 5 discussion is next; phase execution has not started.
 
 ---

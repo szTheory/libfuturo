@@ -1,6 +1,6 @@
 # libfuturo product direction
 
-Updated 2026-11-02 after OpenGSD milestone v1.0 close and selection of the v1.1 outcome. [PROJECT.md](PROJECT.md) owns accepted product direction, [the archived v1.0 requirements](milestones/v1.0-REQUIREMENTS.md) record the completed requirement set, and [the archived v1.0 roadmap](milestones/v1.0-ROADMAP.md) records its four phases. The current canonical route passed 20/20 CTests and all 22 required rows on local macOS arm64, including Phase 02's iNES v1 implicit-CHR-RAM proof. CORE-03 is verified for the accepted finite exact-pin parser partition and load-preservation scope, not exhaustive parser safety. All four phase verifiers and the milestone audit passed. Hosted CI after Phase 1, hardware, and other-target qualification remain unclaimed; the hosted allowance is spent. OpenGSD milestones are planning metadata; software release `0.1.0` remains unpublished. This rolling view is not a second task tracker or a support claim.
+Updated 2026-11-02 after OpenGSD milestone v1.0 close, selection of the v1.1 outcome, and approval of its two-phase roadmap. [PROJECT.md](PROJECT.md) owns accepted product direction, [the archived v1.0 requirements](milestones/v1.0-REQUIREMENTS.md) record the completed requirement set, and [the archived v1.0 roadmap](milestones/v1.0-ROADMAP.md) records its four phases. The current canonical route passed 20/20 CTests and all 22 required rows on local macOS arm64, including Phase 02's iNES v1 implicit-CHR-RAM proof. CORE-03 is verified for the accepted finite exact-pin parser partition and load-preservation scope, not exhaustive parser safety. All four phase verifiers and the milestone audit passed. Hosted CI after Phase 1, hardware, and other-target qualification remain unclaimed; the hosted allowance is spent. OpenGSD milestones are planning metadata; software release `0.1.0` remains unpublished. This rolling view is not a second task tracker or a support claim.
 
 ## Delivered — initial native headless integration (OpenGSD v1.0)
 
@@ -16,7 +16,7 @@ Updated 2026-11-02 after OpenGSD milestone v1.0 close and selection of the v1.1 
 
 ## Immediate — second-core contract proof (OpenGSD v1.1 selected)
 
-**Outcome:** a separate installed consumer runs one exact-pinned, supported Muhtari profile through libfuturo, checking truthful frame/input/video/audio behavior and host-owned game-progress recovery across fresh processes. Requirements and phase mapping are being defined in the active milestone.
+**Outcome:** a separate installed consumer runs one exact-pinned, supported Muhtari profile through libfuturo, checking truthful frame/input/video/audio behavior and host-owned game-progress recovery across fresh processes. The active v1.1 commitment is approved in two phases; see [ROADMAP.md](ROADMAP.md).
 
 **Boundary:** choose one NTSC digital-joystick configuration and a permitted battery-progress fixture. Describe indexed pixels and regional cadence accurately; do not label color indices as RGB or grayscale. Keep snapshots, other controller/region matrices, player UI, browser execution, stable ABI claims, and unrelated core changes out of this proof.
 

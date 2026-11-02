@@ -45,17 +45,17 @@ These remain candidates on the rolling product roadmap and are not v1.1 requirem
 
 ## Traceability
 
-Phase mapping will be filled by the v1.1 roadmapper after roadmap generation. All listed requirements are currently unverified.
+All seven approved requirements map to exactly one owning phase in the proposed v1.1 roadmap. The roadmap awaits maintainer approval; all requirements remain unverified.
 
 | Requirement | Phase | Status |
 |---|---:|---|
-| CORE-09 | — | Pending |
-| REAL-03 | — | Pending |
-| CORE-10 | — | Pending |
-| SAVE-05 | — | Pending |
-| SAVE-06 | — | Pending |
-| CONS-03 | — | Pending |
-| AUTO-04 | — | Pending |
+| CORE-09 | Phase 5 | Pending |
+| REAL-03 | Phase 5 | Pending |
+| CORE-10 | Phase 5 | Pending |
+| SAVE-05 | Phase 6 | Pending |
+| SAVE-06 | Phase 6 | Pending |
+| CONS-03 | Phase 5 | Pending |
+| AUTO-04 | Phase 6 | Pending |
 
 ---
 *Defined 2026-11-02 from the approved v1.1 Muhtari second-core outcome. See [decision research](research/v1.1-options.md) for the retained comparison, public-source findings, and authority limits.*

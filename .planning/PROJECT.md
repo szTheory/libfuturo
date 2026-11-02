@@ -10,7 +10,7 @@ A core and host can integrate correctly from explicit, testable rules, with pred
 
 ## Current State
 
-OpenGSD milestone v1.0, **Initial experimental native headless integration**, is complete and archived. Its 25 approved requirements, four phases and 20 plans passed for the selected local macOS 26.6.2 arm64 profile. OpenGSD v1.1 is selected for a Muhtari second-core contract proof; requirements and phase mapping are being defined. This is planning work, not a software release. The first software release target remains 0.1.0 and has not been published or tagged. The one approved hosted run covered Phase 1; that allowance is spent, and other platforms, hardware and hosted current-profile execution remain unqualified.
+OpenGSD milestone v1.0, **Initial experimental native headless integration**, is complete and archived. Its 25 approved requirements, four phases and 20 plans passed for the selected local macOS 26.6.2 arm64 profile. OpenGSD v1.1 is selected for a Muhtari second-core contract proof; its seven requirements and two-phase roadmap (Phases 5–6) are approved. This is planning work, not a software release. The first software release target remains 0.1.0 and has not been published or tagged. The one approved hosted run covered Phase 1; that allowance is spent, and other platforms, hardware and hosted current-profile execution remain unqualified.
 
 ## Current Milestone: v1.1 Muhtari Second-Core Contract Proof
 
@@ -144,4 +144,4 @@ At milestone selection and audit/close:
 4. Refresh the rolling product roadmap within the actual lifecycle step, preserving the distinction between accepted immediate scope and proposed future direction.
 
 ---
-*Last updated: 2026-11-02 after selecting the Muhtari second-core outcome for OpenGSD v1.1; requirements and phase mapping are being defined, while software release 0.1.0 remains unpublished.*
+*Last updated: 2026-11-02 after approval of the Muhtari second-core roadmap for OpenGSD v1.1; phase execution has not started and software release 0.1.0 remains unpublished.*
