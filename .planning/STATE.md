@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v1.1
 milestone_name: Muhtari Second-Core Contract Proof
-current_phase: 6
+current_phase: 06
 current_phase_name: Durable Muhtari Progress and Verification
 status: executing
-stopped_at: Phase 6 context gathered
-last_updated: "2026-11-02T22:05:24.823Z"
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-11-02T22:20:49.977Z"
 last_activity: 2026-11-02
-last_activity_desc: Phase 05 complete, transitioned to Phase 6
-state_head: 60e0b3fbeca8fb943376717bb070691da8429127
+last_activity_desc: Phase 06 Plan 01 complete; Plan 02 next
+state_head: 6aa05fdd42e5170ade51c7a7cc375dbc8ed0ca05
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 7
-  completed_plans: 3
+  completed_plans: 4
 ---
 
 # Project State
@@ -24,25 +24,25 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-02)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 6 — Durable Muhtari Progress and Verification
+**Current focus:** Phase 06 — Durable Muhtari Progress and Verification
 
 ## Current Position
 
-Phase: 6 (Durable Muhtari Progress and Verification) — READY TO EXECUTE
-Plan: Not started
+Phase: 06 (Durable Muhtari Progress and Verification) — EXECUTING
+Plan: 2 of 4
 Status: Ready to execute
-Last activity: 2026-11-02 — Phase 05 complete, transitioned to Phase 6
+Last activity: 2026-11-02 — Phase 06 Plan 01 complete; Plan 02 next
 
-Progress: 50% (v1.1; Phase 5 is complete; Phase 6 remains unstarted)
+Progress: 57% (v1.1; 4 of 7 plans complete; Phase 5 is complete and Phase 6 Plan 1 of 4 is complete)
 
 ## Performance Metrics
 
-Active v1.1: 3 completed execution plans; Phase 5 is complete and Phase 6 remains unplanned.
+Active v1.1: 4 completed execution plans; Phase 5 is complete and Phase 6 is in progress (Plan 1 of 4 complete).
 
 **Velocity:**
-- Total plans completed: 23
-- Average duration: 15.1 minutes
-- Total execution time: 302 minutes
+- Total plans completed: 24
+- Average duration: 13.0 minutes
+- Total execution time: 311 minutes
 
 **By Phase:**
 
@@ -53,9 +53,10 @@ Active v1.1: 3 completed execution plans; Phase 5 is complete and Phase 6 remain
 | 3. Game Progress Across Process Restart | 3 | 35 min | 11.7 min |
 | 4. Reproducible Installed Consumer | 4 | 47 min | 11.8 min |
 | 05 | 3 | - | - |
+| 06 | 1 | 9 min | 9.0 min |
 
 **Recent Trend:**
-- Last 5 plans: 02-04 (20 min), 02-05 (23 min), 02-06 (22 min), 02-07 (11 min), 02-08 (38 min)
+- Last 5 plans: 02-08 (38 min), 05-01 (51 min), 05-02 (29 min), 05-03 (24 min), 06-01 (9 min)
 - Trend: Five observations; too little data for a reliable trend
 
 **Per-Plan Metrics:**
@@ -85,6 +86,7 @@ Active v1.1: 3 completed execution plans; Phase 5 is complete and Phase 6 remain
 | Phase 05-installed-muhtari-session P01 | 51min | 2 tasks | 24 files |
 | Phase 05 P02 | 29min | 3 tasks | 10 files |
 | Phase 05 P03 | 24min | 3 tasks | 14 files |
+| Phase 06 P01 | 9min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -146,6 +148,9 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 05]: Keep the cumulative UINT32_MAX seed seam private to a noninstalled test target.
 - [Phase 05]: Preserve Plan 05-01 independent Muhtari fixture and oracle expectations.
 - [Phase 05]: Keep the pinned MIT battery diagnostic as a Phase 6 reference only; its pin and manifest digest are not runtime or joystick-response evidence.
+- [Phase 06]: Keep one Muhtari profile; NULL remains the joystick default and the battery diagnostic exposes only port-0 joystick input.
+- [Phase 06]: Expose the diagnostic's validated layout-v1 battery aggregate as muhtari-battery-v1 through owned media copy/import.
+- [Phase 06]: Prove 1/1 battery commit and pre-work fresh-process continuation to 2/2 through relocated installed artifacts.
 
 ### Pending Todos
 
@@ -164,11 +169,11 @@ No open artifact items were acknowledged at v1.0 close. Initial product deferral
 
 ## Session Continuity
 
-Last session: 2026-11-02T20:52:51.303Z
-Stopped at: Phase 6 context gathered
-Resume file: .planning/phases/06-durable-muhtari-progress-and-verification/06-CONTEXT.md
-Next useful action: Run $gsd-plan-phase 6 to plan Phase 6; execution remains at the phase boundary.
+Last session: 2026-11-02T22:20:49.907Z
+Stopped at: Completed 06-01-PLAN.md
+Resume file: None
+Next useful action: Continue Phase 6 execution with Plan 02; Plan 06-01 is complete.
 
 ## Operator Next Steps
 
-- Plan Phase 6 with `$gsd-plan-phase 6`; Phase 6 execution remains outside the authorization for this turn.
+- `$gsd-execute-phase 6` — continue the remaining Phase 6 plans from Plan 02.
