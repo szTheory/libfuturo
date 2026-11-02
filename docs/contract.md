@@ -83,6 +83,19 @@ separate measurements with independent validity; an implementation MUST NOT
 derive one from the other unless the profile explicitly defines that
 relationship.
 
+`LF_TIME_FRAME` counts completed profile frame-advance intervals. A profile
+may define its first successful interval as partial; callers MUST use the
+profile's startup rule and MUST NOT treat cumulative frames as equal-duration
+wall-clock time. `lf_profile.frame_rate_numerator` and
+`frame_rate_denominator` declare exact steady-state cadence only when both are
+positive. `0/0` means cadence is undeclared or inapplicable; callers MUST NOT
+substitute an assumed rate. Synthetic and Nesturbator currently report `0/0`.
+
+`LF_VIDEO_INDEX8` means each output byte is the raw color-number value defined
+by the selected profile. It is neither grayscale nor RGB, and the library does
+not apply palette lookup or color conversion. Presentation and palette policy
+belong to the host.
+
 <a id="lc-limit-01"></a>
 ### LC-LIMIT-01 — bounds and preflight rejection
 
@@ -124,13 +137,13 @@ profiles; they do not broaden the support matrix.
 
 | Obligation | Public declarations | Example | Profile rule | Executable assertion |
 |---|---|---|---|---|
-| [LC-LIFE-01](#lc-life-01) | `lf_create`, `lf_destroy` in [`libfuturo.h`](../include/libfuturo/libfuturo.h) | [`main`](../examples/synthetic/main.c) creates and destroys its owner. | [Synthetic ownership](synthetic-profile.md#ownership-errors-and-postconditions); [Nesturbator ownership](nesturbator-profile.md#ownership-and-native-call-preconditions) | [`test_allocator_lifecycle`](../tests/synthetic_boundaries.c) and the `nesturbator_probe` CTest. |
-| [LC-OWN-01](#lc-own-01) | `lf_load`, `lf_advance`, `lf_copy_media`, `lf_import_media` | [`main`](../examples/synthetic/main.c) retains host-owned output copies. | [Synthetic ownership](synthetic-profile.md#ownership-errors-and-postconditions); [Nesturbator ownership](nesturbator-profile.md#ownership-and-native-call-preconditions); [Muhtari ownership](muhtari-profile.md#ownership-and-call-preconditions) | `synthetic_session`, `nesturbator_session` and the relocated `muhtari_installed_consumer` buffer-lifetime assertions. |
-| [LC-LOAD-01](#lc-load-01) | `lf_load`, `lf_load_request`, `lf_load_result` | [`main`](../examples/synthetic/main.c) demonstrates the successful load path. | [Synthetic load effects](synthetic-profile.md#in-memory-media); [Nesturbator replacement](nesturbator-profile.md#content-loading-and-replacement) | [`check_load_state`](../tests/conformance.c) with the [`ExpectConformanceFailure` harness](../cmake/ExpectConformanceFailure.cmake), plus `test_capability_and_synthetic_load_boundaries` and `exercise_load_failure_cases`. |
-| [LC-INPUT-01](#lc-input-01) | `lf_input`, `lf_set_input` | [`main`](../examples/synthetic/main.c) supplies a sequence of logical masks. | [Synthetic sampling](synthetic-profile.md#input-and-state-transitions); [Nesturbator sampling](nesturbator-profile.md#input-frames-video-and-audio); [Muhtari sampling](muhtari-profile.md#input-frames-video-and-audio) | `synthetic_session`, `nesturbator_session` and the relocated `muhtari_installed_consumer` input/result assertions. |
-| [LC-TIME-01](#lc-time-01) | `lf_run_request`, `lf_run_result`, `lf_time_unit` | [`main`](../examples/synthetic/main.c) checks requested and cumulative guest units. | [Synthetic time](synthetic-profile.md#input-and-state-transitions); [Nesturbator time](nesturbator-profile.md#input-frames-video-and-audio); [Muhtari time](muhtari-profile.md#input-frames-video-and-audio) | [`check_guest_units`](../tests/conformance.c) with the [`ExpectConformanceFailure` harness](../cmake/ExpectConformanceFailure.cmake), plus synthetic, Nesturbator and relocated Muhtari progression assertions. |
-| [LC-LIMIT-01](#lc-limit-01) | `lf_profile`, `lf_run_request`, `lf_run_result` | [`main`](../examples/synthetic/main.c) reads the selected profile limits. | [Synthetic bounds](synthetic-profile.md#identity-capabilities-and-limits); [Nesturbator bounds](nesturbator-profile.md#input-frames-video-and-audio) | [`test_work_and_lifetime_boundaries`](../tests/synthetic_boundaries.c) and `exercise_frame_failures`. |
-| [LC-ERROR-01](#lc-error-01) | `lf_status` and all status-returning declarations | [`main`](../examples/synthetic/main.c) reports status results. | [Synthetic postconditions](synthetic-profile.md#ownership-errors-and-postconditions); [Nesturbator postconditions](nesturbator-profile.md#errors-and-postconditions) | `synthetic_boundaries`, `exercise_load_failure_cases`, and `exercise_frame_failures`. |
+| [LC-LIFE-01](#lc-life-01) | `lf_create`, `lf_destroy` in [`libfuturo.h`](../include/libfuturo/libfuturo.h) | [`synthetic main`](../examples/synthetic/main.c) and [`Muhtari main`](../examples/muhtari/main.c) create and destroy their owners. | [Synthetic ownership](synthetic-profile.md#ownership-errors-and-postconditions); [Nesturbator ownership](nesturbator-profile.md#ownership-and-native-call-preconditions); [Muhtari ownership](muhtari-profile.md#ownership-and-call-preconditions) | [`test_allocator_lifecycle`](../tests/synthetic_boundaries.c), the `nesturbator_probe` CTest, and `muhtari_example`. |
+| [LC-OWN-01](#lc-own-01) | `lf_load`, `lf_advance`, `lf_copy_media`, `lf_import_media` | [`synthetic main`](../examples/synthetic/main.c) and [`Muhtari main`](../examples/muhtari/main.c) retain host-owned output spans. | [Synthetic ownership](synthetic-profile.md#ownership-errors-and-postconditions); [Nesturbator ownership](nesturbator-profile.md#ownership-and-native-call-preconditions); [Muhtari ownership](muhtari-profile.md#ownership-and-call-preconditions) | `synthetic_session`, `nesturbator_session` and the relocated `muhtari_installed_consumer` buffer-lifetime assertions. |
+| [LC-LOAD-01](#lc-load-01) | `lf_load`, `lf_load_request`, `lf_load_result` | [`synthetic main`](../examples/synthetic/main.c) and [`Muhtari main`](../examples/muhtari/main.c) demonstrate successful load. | [Synthetic load effects](synthetic-profile.md#in-memory-media); [Nesturbator replacement](nesturbator-profile.md#content-loading-and-replacement); [Muhtari replacement](muhtari-profile.md#content-loading-and-replacement) | [`check_load_state`](../tests/conformance.c) with the [`ExpectConformanceFailure` harness](../cmake/ExpectConformanceFailure.cmake), plus synthetic, Nesturbator and relocated Muhtari refusal/continuation assertions. |
+| [LC-INPUT-01](#lc-input-01) | `lf_input`, `lf_set_input` | [`synthetic main`](../examples/synthetic/main.c) and [`Muhtari main`](../examples/muhtari/main.c) supply logical masks. | [Synthetic sampling](synthetic-profile.md#input-and-state-transitions); [Nesturbator sampling](nesturbator-profile.md#input-frames-video-and-audio); [Muhtari sampling](muhtari-profile.md#input-frames-video-and-audio) | `synthetic_session`, `nesturbator_session`, `muhtari_example` and the relocated `muhtari_installed_consumer` input/result assertions. |
+| [LC-TIME-01](#lc-time-01) | `lf_run_request`, `lf_run_result`, `lf_time_unit`, `lf_profile` cadence fields | Both public examples check profile metadata and completed guest work. | [Synthetic time](synthetic-profile.md#input-and-state-transitions); [Nesturbator time](nesturbator-profile.md#input-frames-video-and-audio); [Muhtari time](muhtari-profile.md#input-frames-video-and-audio) | [`check_common_profile_declarations`](../tests/conformance.c) checks existing formats and `0/0` cadence; `muhtari_example` and the relocated consumer check exact Muhtari cadence and startup progress. |
+| [LC-LIMIT-01](#lc-limit-01) | `lf_profile`, `lf_run_request`, `lf_run_result` | Both public examples read selected profile limits and submit bounded output spans. | [Synthetic bounds](synthetic-profile.md#identity-capabilities-and-limits); [Nesturbator bounds](nesturbator-profile.md#input-frames-video-and-audio); [Muhtari bounds](muhtari-profile.md#input-frames-video-and-audio) | [`test_work_and_lifetime_boundaries`](../tests/synthetic_boundaries.c), `exercise_frame_failures`, and the relocated Muhtari frame-boundary assertions. |
+| [LC-ERROR-01](#lc-error-01) | `lf_status` and all status-returning declarations | Both public examples report failed public operations. | [Synthetic postconditions](synthetic-profile.md#ownership-errors-and-postconditions); [Nesturbator postconditions](nesturbator-profile.md#errors-and-postconditions); [Muhtari postconditions](muhtari-profile.md#capabilities-errors-and-evidence-boundary) | `synthetic_boundaries`, `exercise_load_failure_cases`, `exercise_frame_failures`, and the relocated Muhtari refusal/boundary assertions. |
 | [LC-HOST-01](#lc-host-01) | `lf_media_info`, `lf_copy_media`, `lf_import_media` | [`main`](../examples/synthetic/main.c) copies media into host storage. | [Synthetic media](synthetic-profile.md#in-memory-media); [Nesturbator media](nesturbator-profile.md#persistent-media-and-extent) | [`ExpectNesturbatorSaveRestart.cmake`](../cmake/ExpectNesturbatorSaveRestart.cmake) checks commit, fresh restore, and prior-save recovery. |
 
 ## Reading the profile rules
@@ -141,3 +154,12 @@ content limits, capability support, status mapping, and result postconditions.
 The shared baseline does not promise a stable source API, binary ABI,
 cross-compiler layout, sandbox, browser runtime, or behavior beyond the
 profiles and evidence linked here.
+
+## Source and binary compatibility
+
+The appended cadence fields change the size of `lf_profile`, and
+`LF_VIDEO_INDEX8` adds a public enum value. Consumers must rebuild against the
+matching header and library after these experimental source changes; an older
+binary consumer is not promised layout or enum compatibility. A profile's
+`api_revision` identifies the linked source core's API revision. It is not a
+libfuturo ABI version or a promise of binary stability.
