@@ -23,6 +23,8 @@
 #define OUTPUT_SENTINEL UINT8_C(0xA5)
 #define AUDIO_SENTINEL INT16_C(0x5A5A)
 
+static int g_wrong_index_oracle = 0;
+
 static int fail(const char *message) {
   (void)fprintf(stderr, "muhtari_session: %s failed\n", message);
   return 1;
@@ -121,6 +123,38 @@ static int output_tail_is_untouched(const int16_t *audio, size_t produced) {
   return 1;
 }
 
+static int indexed_image_matches(const uint8_t *video, size_t stride,
+                                 size_t interval_index, uint8_t color) {
+  if (video == NULL || stride < (size_t)VIDEO_WIDTH ||
+      interval_index >= LF_MUHTARI_ORACLE_FRAME_COUNT) {
+    return 0;
+  }
+  for (size_t y = 0U; y < (size_t)VIDEO_HEIGHT; ++y) {
+    for (size_t x = 0U; x < (size_t)VIDEO_WIDTH; ++x) {
+      uint8_t expected = color;
+      if (interval_index == 0U &&
+          (y < LF_MUHTARI_ORACLE_FIRST_BACKGROUND_ROW ||
+           (y == LF_MUHTARI_ORACLE_FIRST_BACKGROUND_ROW &&
+            x < LF_MUHTARI_ORACLE_FIRST_CHANGED_PIXEL))) {
+        expected = UINT8_C(0x00);
+      }
+      if (g_wrong_index_oracle != 0 && interval_index == 0U && y == 0U &&
+          x == 0U) {
+        expected = UINT8_C(0x01);
+      }
+      if (video[y * stride + x] != expected) {
+        (void)fprintf(stderr,
+                      "muhtari_oracle: index mismatch row=%zu pixel=%zu "
+                      "expected=0x%02x actual=0x%02x\n",
+                      y, x, (unsigned int)expected,
+                      (unsigned int)video[y * stride + x]);
+        return 0;
+      }
+    }
+  }
+  return 1;
+}
+
 static int advance_and_check(lf_instance *instance, uint32_t buttons,
                              uint8_t expected_color, size_t interval_index,
                              uint8_t *video, int16_t *audio,
@@ -170,33 +204,8 @@ static int advance_and_check(lf_instance *instance, uint32_t buttons,
                   result->audio_produced_samples, result->video_extent_bytes);
     return 0;
   }
-  if (interval_index == 0U) {
-    if (!lf_muhtari_oracle_first_image(video, VIDEO_STRIDE, expected_color)) {
-      (void)fprintf(stderr,
-                    "muhtari_session: first pixels row0=%02x row223=%02x "
-                    "row224={%02x,%02x,%02x,%02x,%02x,%02x,%02x,%02x} "
-                    "row225=%02x row241={%02x,%02x} expected=%02x\n",
-                    video[0], video[223U * VIDEO_STRIDE],
-                    video[224U * VIDEO_STRIDE],
-                    video[224U * VIDEO_STRIDE + 45U],
-                    video[224U * VIDEO_STRIDE + 46U],
-                    video[224U * VIDEO_STRIDE + 47U],
-                    video[224U * VIDEO_STRIDE + 59U],
-                    video[224U * VIDEO_STRIDE + 60U],
-                    video[224U * VIDEO_STRIDE + 61U],
-                    video[224U * VIDEO_STRIDE + 319U],
-                    video[225U * VIDEO_STRIDE],
-                    video[241U * VIDEO_STRIDE],
-                    video[241U * VIDEO_STRIDE + 319U], expected_color);
-      return 0;
-    }
-  } else if (!lf_muhtari_oracle_steady_image(video, VIDEO_STRIDE,
-                                               expected_color)) {
-    (void)fprintf(stderr,
-                  "muhtari_session: steady pixels row0=%02x row223=%02x "
-                  "row224=%02x expected=%02x\n",
-                  video[0], video[223U * VIDEO_STRIDE],
-                  video[224U * VIDEO_STRIDE], expected_color);
+  if (!indexed_image_matches(video, VIDEO_STRIDE, interval_index,
+                             expected_color)) {
     return 0;
   }
   {
@@ -791,6 +800,418 @@ cleanup:
   return result;
 }
 
+typedef enum boundary_rejection {
+  BOUNDARY_SHORT_REQUEST,
+  BOUNDARY_LARGE_REQUEST,
+  BOUNDARY_SHORT_RESULT,
+  BOUNDARY_LARGE_RESULT,
+  BOUNDARY_NULL_RESULT,
+  BOUNDARY_UNLOADED,
+  BOUNDARY_NULL_VIDEO,
+  BOUNDARY_NULL_AUDIO,
+  BOUNDARY_TWO_WORK_UNITS,
+  BOUNDARY_SHORT_STRIDE,
+  BOUNDARY_OVERFLOWING_STRIDE,
+  BOUNDARY_OVERFLOWING_STRIDE_ADD,
+  BOUNDARY_SHORT_VIDEO_CAPACITY,
+  BOUNDARY_SHORT_AUDIO_CAPACITY
+} boundary_rejection;
+
+static int boundary_pair_create(lf_instance **subject, lf_instance **control,
+                                int load) {
+  uint8_t fixture[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
+  const size_t fixture_bytes = lf_build_muhtari_fixture(fixture, sizeof(fixture));
+  lf_load_result result = {.struct_size = sizeof(result)};
+  if (fixture_bytes != sizeof(fixture) ||
+      lf_create("muhtari-ntsc-v1", NULL, subject) != LF_OK ||
+      lf_create("muhtari-ntsc-v1", NULL, control) != LF_OK) {
+    return 0;
+  }
+  if (load != 0 &&
+      (!load_fixture(*subject, fixture, fixture_bytes, NULL, &result) ||
+       !load_fixture(*control, fixture, fixture_bytes, NULL, &result))) {
+    return 0;
+  }
+  return 1;
+}
+
+static int boundary_queue_input(lf_instance *subject, lf_instance *control,
+                                uint32_t buttons) {
+  const lf_input input = {.struct_size = sizeof(input), .buttons = buttons};
+  return lf_set_input(subject, &input) == LF_OK &&
+         lf_set_input(control, &input) == LF_OK;
+}
+
+static int boundary_followup(lf_instance *subject, lf_instance *control,
+                             uint32_t buttons) {
+  uint8_t subject_video[VIDEO_BUFFER_BYTES];
+  uint8_t control_video[VIDEO_BUFFER_BYTES];
+  int16_t subject_audio[AUDIO_BUFFER_SAMPLES];
+  int16_t control_audio[AUDIO_BUFFER_SAMPLES];
+  lf_run_result subject_result = {.struct_size = sizeof(subject_result)};
+  lf_run_result control_result = {.struct_size = sizeof(control_result)};
+  const uint8_t expected_color =
+      buttons == UINT32_C(0x0001) ? LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR
+      : buttons == UINT32_C(0x0100) ? LF_MUHTARI_ORACLE_PORT1_FIRE_COLOR
+      : buttons == UINT32_C(0x0101) ? LF_MUHTARI_ORACLE_BOTH_FIRE_COLOR
+                                    : LF_MUHTARI_ORACLE_RELEASED_COLOR;
+  return advance_and_check(subject, buttons, expected_color, 0U,
+                           subject_video, subject_audio, &subject_result, 0) &&
+         advance_and_check(control, buttons, expected_color, 0U,
+                           control_video, control_audio, &control_result, 0) &&
+         memcmp(subject_video, control_video, sizeof(subject_video)) == 0 &&
+         memcmp(subject_audio, control_audio, sizeof(subject_audio)) == 0;
+}
+
+static int boundary_result_is_rejected(const lf_run_result *result) {
+  return result != NULL && result->struct_size == sizeof(*result) &&
+         result->actual_units == 0U && result->overshoot_units == 0U &&
+         result->sampled_buttons == 0U && result->video_valid == 0U &&
+         result->audio_valid == 0U && result->cumulative_units == 0U &&
+         result->video_extent_bytes == 0U &&
+         result->audio_produced_samples == 0U &&
+         result->stop_reason == LF_STOP_REJECTED;
+}
+
+static int reject_frame_and_continue(boundary_rejection which,
+                                     const char *name) {
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  uint8_t subject_video[VIDEO_BUFFER_BYTES];
+  int16_t subject_audio[AUDIO_BUFFER_SAMPLES];
+  uint8_t video_before[VIDEO_BUFFER_BYTES];
+  int16_t audio_before[AUDIO_BUFFER_SAMPLES];
+  lf_run_request request = {
+      .struct_size = sizeof(request),
+      .work_units = 1U,
+      .video_data = subject_video,
+      .video_capacity_bytes = sizeof(subject_video),
+      .video_stride_bytes = VIDEO_STRIDE,
+      .audio_data = subject_audio,
+      .audio_capacity_samples = AUDIO_BUFFER_SAMPLES,
+  };
+  lf_run_result result;
+  lf_run_result result_before;
+  const size_t out_struct_size = sizeof(result);
+  lf_status expected = LF_INVALID_ARGUMENT;
+  int load = which != BOUNDARY_UNLOADED;
+  int ok = 0;
+
+  if (!boundary_pair_create(&subject, &control, load) || subject == NULL ||
+      control == NULL) {
+    goto cleanup;
+  }
+  if (load != 0 && !boundary_queue_input(subject, control, UINT32_C(0x0100))) {
+    goto cleanup;
+  }
+  switch (which) {
+  case BOUNDARY_SHORT_REQUEST:
+    request.struct_size -= 1U;
+    break;
+  case BOUNDARY_LARGE_REQUEST:
+    request.struct_size += 1U;
+    break;
+  case BOUNDARY_SHORT_RESULT:
+    expected = LF_INVALID_ARGUMENT;
+    break;
+  case BOUNDARY_LARGE_RESULT:
+    expected = LF_INVALID_ARGUMENT;
+    break;
+  case BOUNDARY_NULL_RESULT:
+    break;
+  case BOUNDARY_UNLOADED:
+    break;
+  case BOUNDARY_NULL_VIDEO:
+    request.video_data = NULL;
+    break;
+  case BOUNDARY_NULL_AUDIO:
+    request.audio_data = NULL;
+    break;
+  case BOUNDARY_TWO_WORK_UNITS:
+    request.work_units = 2U;
+    expected = LF_LIMIT_EXCEEDED;
+    break;
+  case BOUNDARY_SHORT_STRIDE:
+    request.video_stride_bytes = (size_t)VIDEO_WIDTH - 1U;
+    break;
+  case BOUNDARY_OVERFLOWING_STRIDE:
+    request.video_stride_bytes = SIZE_MAX;
+    expected = LF_LIMIT_EXCEEDED;
+    break;
+  case BOUNDARY_OVERFLOWING_STRIDE_ADD:
+    request.video_stride_bytes =
+        SIZE_MAX / ((size_t)VIDEO_HEIGHT - 1U);
+    expected = LF_LIMIT_EXCEEDED;
+    break;
+  case BOUNDARY_SHORT_VIDEO_CAPACITY:
+    request.video_stride_bytes = (size_t)VIDEO_WIDTH;
+    request.video_capacity_bytes =
+        (size_t)VIDEO_WIDTH * (size_t)VIDEO_HEIGHT - 1U;
+    expected = LF_BUFFER_TOO_SMALL;
+    break;
+  case BOUNDARY_SHORT_AUDIO_CAPACITY:
+    request.audio_capacity_samples = 800U;
+    expected = LF_BUFFER_TOO_SMALL;
+    break;
+  }
+
+  memset(subject_video, OUTPUT_SENTINEL, sizeof(subject_video));
+  for (size_t index = 0U; index < AUDIO_BUFFER_SAMPLES; ++index) {
+    subject_audio[index] = AUDIO_SENTINEL;
+  }
+  memcpy(video_before, subject_video, sizeof(subject_video));
+  memcpy(audio_before, subject_audio, sizeof(subject_audio));
+  memset(&result, 0x5A, sizeof(result));
+  result.struct_size = out_struct_size;
+  if (which == BOUNDARY_SHORT_RESULT) {
+    result.struct_size -= 1U;
+  } else if (which == BOUNDARY_LARGE_RESULT) {
+    result.struct_size += 1U;
+  }
+  result_before = result;
+  {
+    const lf_status status =
+        which == BOUNDARY_NULL_RESULT
+            ? lf_advance(subject, &request, NULL)
+            : lf_advance(subject, &request, &result);
+    if (status != expected) {
+      (void)fprintf(stderr,
+                    "muhtari_frame_boundaries: case=%s status=%d expected=%d\n",
+                    name, (int)status, (int)expected);
+      goto cleanup;
+    }
+  }
+  if (memcmp(subject_video, video_before, sizeof(subject_video)) != 0 ||
+      memcmp(subject_audio, audio_before, sizeof(subject_audio)) != 0) {
+    (void)fprintf(stderr,
+                  "muhtari_frame_boundaries: case=%s changed output before rejection\n",
+                  name);
+    goto cleanup;
+  }
+  if (which == BOUNDARY_SHORT_RESULT || which == BOUNDARY_LARGE_RESULT) {
+    if (memcmp(&result, &result_before, sizeof(result)) != 0) {
+      goto cleanup;
+    }
+  } else if (which != BOUNDARY_NULL_RESULT &&
+             !boundary_result_is_rejected(&result)) {
+    (void)fprintf(stderr,
+                  "muhtari_frame_boundaries: case=%s result was not a zero-work rejection\n",
+                  name);
+    goto cleanup;
+  }
+
+  if (load == 0) {
+    uint8_t fixture[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
+    const size_t fixture_bytes =
+        lf_build_muhtari_fixture(fixture, sizeof(fixture));
+    lf_load_result loaded = {.struct_size = sizeof(loaded)};
+    if (!load_fixture(subject, fixture, fixture_bytes, NULL, &loaded) ||
+        !load_fixture(control, fixture, fixture_bytes, NULL, &loaded) ||
+        !boundary_queue_input(subject, control, UINT32_C(0x0100))) {
+      goto cleanup;
+    }
+  }
+  ok = boundary_followup(subject, control, UINT32_C(0x0100));
+cleanup:
+  if (lf_destroy(&subject) != LF_OK || lf_destroy(&control) != LF_OK) {
+    ok = 0;
+  }
+  return ok;
+}
+
+static int reject_input_and_continue(size_t struct_size, uint32_t buttons,
+                                     const char *name) {
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  lf_input input = {.struct_size = sizeof(input), .buttons = buttons};
+  int ok = 0;
+  if (!boundary_pair_create(&subject, &control, 1) || subject == NULL ||
+      control == NULL ||
+      !boundary_queue_input(subject, control, UINT32_C(0x0100))) {
+    goto cleanup;
+  }
+  input.struct_size = struct_size;
+  if (lf_set_input(subject, &input) != LF_INVALID_ARGUMENT ||
+      !boundary_followup(subject, control, UINT32_C(0x0100))) {
+    (void)fprintf(stderr,
+                  "muhtari_frame_boundaries: input case=%s altered pending input\n",
+                  name);
+    goto cleanup;
+  }
+  ok = 1;
+cleanup:
+  if (lf_destroy(&subject) != LF_OK || lf_destroy(&control) != LF_OK) {
+    ok = 0;
+  }
+  return ok;
+}
+
+static int valid_boundary_outputs(size_t stride, size_t video_capacity,
+                                  size_t audio_capacity) {
+  uint8_t content[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
+  uint8_t video[80000U];
+  int16_t audio[805U];
+  lf_instance *instance = NULL;
+  lf_load_result loaded = {.struct_size = sizeof(loaded)};
+  lf_run_result result = {.struct_size = sizeof(result)};
+  lf_run_request request = {
+      .struct_size = sizeof(request), .work_units = 1U,
+      .video_data = video, .video_capacity_bytes = video_capacity,
+      .video_stride_bytes = stride, .audio_data = audio,
+      .audio_capacity_samples = audio_capacity,
+  };
+  const size_t fixture_bytes = lf_build_muhtari_fixture(content, sizeof(content));
+  const size_t extent = stride * ((size_t)VIDEO_HEIGHT - 1U) +
+                        (size_t)VIDEO_WIDTH;
+  int ok = 0;
+  if (video_capacity > sizeof(video) || audio_capacity > 805U ||
+      fixture_bytes != sizeof(content) ||
+      lf_create("muhtari-ntsc-v1", NULL, &instance) != LF_OK ||
+      instance == NULL ||
+      !load_fixture(instance, content, fixture_bytes, NULL, &loaded) ||
+      lf_set_input(instance,
+                   &(lf_input){.struct_size = sizeof(lf_input),
+                               .buttons = UINT32_C(0x0100)}) != LF_OK) {
+    goto cleanup;
+  }
+  memset(video, OUTPUT_SENTINEL, sizeof(video));
+  for (size_t index = 0U; index < 805U; ++index) {
+    audio[index] = AUDIO_SENTINEL;
+  }
+  if (lf_advance(instance, &request, &result) != LF_OK ||
+      result.actual_units != 1U || result.cumulative_units != 1U ||
+      result.sampled_buttons != UINT32_C(0x0100) ||
+      result.audio_produced_samples != LF_MUHTARI_ORACLE_FIRST_FRAME_SAMPLES ||
+      result.video_extent_bytes != extent ||
+      !indexed_image_matches(video, stride, 0U,
+                             LF_MUHTARI_ORACLE_PORT1_FIRE_COLOR) ||
+      !lf_muhtari_oracle_pcm_matches(
+          audio, LF_MUHTARI_ORACLE_FIRST_FRAME_SAMPLES, 0U, (char[65]){0}) ||
+      !output_tail_is_untouched(audio,
+                                LF_MUHTARI_ORACLE_FIRST_FRAME_SAMPLES)) {
+    goto cleanup;
+  }
+  for (size_t row = 0U; row < (size_t)VIDEO_HEIGHT; ++row) {
+    for (size_t x = (size_t)VIDEO_WIDTH; x < stride; ++x) {
+      if (video[row * stride + x] != OUTPUT_SENTINEL) {
+        goto cleanup;
+      }
+    }
+  }
+  for (size_t index = video_capacity; index < sizeof(video); ++index) {
+    if (video[index] != OUTPUT_SENTINEL) {
+      goto cleanup;
+    }
+  }
+  ok = 1;
+cleanup:
+  if (lf_destroy(&instance) != LF_OK) {
+    ok = 0;
+  }
+  return ok;
+}
+
+static int zero_work_is_noop(void) {
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  uint8_t video[VIDEO_BUFFER_BYTES];
+  int16_t audio[AUDIO_BUFFER_SAMPLES];
+  lf_run_result result = {.struct_size = sizeof(result)};
+  lf_run_request request = {
+      .struct_size = sizeof(request), .work_units = 0U,
+      .video_data = video, .video_capacity_bytes = 0U,
+      .video_stride_bytes = 0U, .audio_data = audio,
+      .audio_capacity_samples = 0U,
+  };
+  int ok = 0;
+  if (!boundary_pair_create(&subject, &control, 1) || subject == NULL ||
+      control == NULL ||
+      !boundary_queue_input(subject, control, UINT32_C(0x0100))) {
+    goto cleanup;
+  }
+  memset(video, OUTPUT_SENTINEL, sizeof(video));
+  for (size_t index = 0U; index < AUDIO_BUFFER_SAMPLES; ++index) {
+    audio[index] = AUDIO_SENTINEL;
+  }
+  if (lf_advance(subject, &request, &result) != LF_OK ||
+      result.actual_units != 0U || result.cumulative_units != 0U ||
+      result.video_valid != 0U || result.audio_valid != 0U ||
+      result.stop_reason != LF_STOP_BUDGET_REACHED ||
+      !padding_is_untouched(video) || !output_tail_is_untouched(audio, 0U) ||
+      !boundary_followup(subject, control, UINT32_C(0x0100))) {
+    goto cleanup;
+  }
+  ok = 1;
+cleanup:
+  if (lf_destroy(&subject) != LF_OK || lf_destroy(&control) != LF_OK) {
+    ok = 0;
+  }
+  return ok;
+}
+
+static int run_frame_boundaries(void) {
+  static const struct {
+    boundary_rejection which;
+    const char *name;
+  } rejected[] = {
+      {BOUNDARY_SHORT_REQUEST, "short-request"},
+      {BOUNDARY_LARGE_REQUEST, "large-request"},
+      {BOUNDARY_SHORT_RESULT, "short-result"},
+      {BOUNDARY_LARGE_RESULT, "large-result"},
+      {BOUNDARY_NULL_RESULT, "null-result"},
+      {BOUNDARY_UNLOADED, "unloaded"},
+      {BOUNDARY_NULL_VIDEO, "null-video"},
+      {BOUNDARY_NULL_AUDIO, "null-audio"},
+      {BOUNDARY_TWO_WORK_UNITS, "two-work-units"},
+      {BOUNDARY_SHORT_STRIDE, "stride-319"},
+      {BOUNDARY_OVERFLOWING_STRIDE, "stride-multiplication-overflow"},
+      {BOUNDARY_OVERFLOWING_STRIDE_ADD, "stride-addition-overflow"},
+      {BOUNDARY_SHORT_VIDEO_CAPACITY, "video-extent-minus-one"},
+      {BOUNDARY_SHORT_AUDIO_CAPACITY, "audio-capacity-800"},
+  };
+  static const unsigned int unsupported_input_bits[] = {1U, 2U, 3U, 9U, 10U, 11U};
+  const size_t exact_extent =
+      (size_t)VIDEO_WIDTH * (size_t)VIDEO_HEIGHT;
+  const size_t padded_stride = (size_t)VIDEO_WIDTH + 1U;
+  const size_t padded_extent = padded_stride * ((size_t)VIDEO_HEIGHT - 1U) +
+                               (size_t)VIDEO_WIDTH;
+  for (size_t index = 0U; index < sizeof(rejected) / sizeof(rejected[0]);
+       ++index) {
+    if (!reject_frame_and_continue(rejected[index].which,
+                                   rejected[index].name)) {
+      return fail("rejected frame preflight preserves pending input and continuation");
+    }
+  }
+  if (!reject_input_and_continue(sizeof(lf_input) - 1U, UINT32_C(0x0100),
+                                 "short-input-record") ||
+      !reject_input_and_continue(sizeof(lf_input) + 1U, UINT32_C(0x0100),
+                                 "large-input-record")) {
+    return fail("invalid input records preserve pending input");
+  }
+  for (size_t index = 0U;
+       index < sizeof(unsupported_input_bits) / sizeof(unsupported_input_bits[0]);
+       ++index) {
+    const unsigned int bit = unsupported_input_bits[index];
+    if (!reject_input_and_continue(sizeof(lf_input), UINT32_C(1) << bit,
+                                   "unsupported-input-bit")) {
+      return fail("every unsupported input bit preserves pending input");
+    }
+  }
+  if (!zero_work_is_noop() ||
+      !valid_boundary_outputs((size_t)VIDEO_WIDTH, exact_extent, 801U) ||
+      !valid_boundary_outputs((size_t)VIDEO_WIDTH, exact_extent + 1U, 802U) ||
+      !valid_boundary_outputs(padded_stride, padded_extent, 801U) ||
+      !valid_boundary_outputs((size_t)VIDEO_WIDTH, exact_extent, 802U)) {
+    return fail("zero/one work and exact stride, extent, audio thresholds");
+  }
+  (void)printf("muhtari_frame_boundaries: rejected=%zu unsupported-input-bits=6 "
+               "stride=319,320,321 video-extent=minus-one,exact,plus-one "
+               "stride-overflow=multiply,add audio-capacity=800,801,802 "
+               "zero-work=noop result=pass\n",
+               sizeof(rejected) / sizeof(rejected[0]));
+  return 0;
+}
+
 static int run_session(void) {
   lf_profile profile = {.struct_size = sizeof(profile)};
   lf_instance *instance = NULL;
@@ -994,9 +1415,16 @@ int main(int argc, char **argv) {
   if (argc == 2 && strcmp(argv[1], "--load-refusals") == 0) {
     return run_load_refusals();
   }
+  if (argc == 2 && strcmp(argv[1], "--frame-boundaries") == 0) {
+    return run_frame_boundaries();
+  }
+  if (argc == 2 && strcmp(argv[1], "--wrong-index-oracle") == 0) {
+    g_wrong_index_oracle = 1;
+    return run_session();
+  }
   if (argc != 1) {
     (void)fprintf(stderr,
-                  "usage: muhtari_session [--emit-fixture build-path|--load-refusals]\n");
+                  "usage: muhtari_session [--emit-fixture build-path|--load-refusals|--frame-boundaries|--wrong-index-oracle]\n");
     return 2;
   }
   return run_session();
