@@ -121,12 +121,11 @@ static int output_tail_is_untouched(const int16_t *audio, size_t produced) {
 }
 
 static int advance_and_check(lf_instance *instance, uint32_t buttons,
-                             uint8_t expected_color, int first_frame,
+                             uint8_t expected_color, size_t interval_index,
                              uint8_t *video, int16_t *audio,
                              lf_run_result *result) {
-  const size_t expected_samples = first_frame != 0
-                                      ? (size_t)LF_MUHTARI_ORACLE_FIRST_FRAME_SAMPLES
-                                      : (size_t)LF_MUHTARI_ORACLE_STEADY_FRAME_SAMPLES;
+  const size_t expected_samples =
+      lf_muhtari_oracle_sample_counts[interval_index];
   lf_input input = {.struct_size = sizeof(input), .buttons = buttons};
   lf_run_request request = {
       .struct_size = sizeof(request),
@@ -157,7 +156,8 @@ static int advance_and_check(lf_instance *instance, uint32_t buttons,
       result->requested_units != 1U || result->actual_units != 1U ||
       result->overshoot_units != 0U || result->sampled_buttons != buttons ||
       result->video_valid != 1U || result->audio_valid != 1U ||
-      result->cumulative_units == 0U || result->core_ticks_valid != 0U ||
+      result->cumulative_units != (uint64_t)interval_index + 1U ||
+      result->core_ticks_valid != 0U ||
       result->cumulative_core_ticks != 0U || result->video_format != LF_VIDEO_INDEX8 ||
       result->audio_produced_samples != expected_samples ||
       result->video_extent_bytes !=
@@ -169,7 +169,7 @@ static int advance_and_check(lf_instance *instance, uint32_t buttons,
                   result->audio_produced_samples, result->video_extent_bytes);
     return 0;
   }
-  if (first_frame != 0) {
+  if (interval_index == 0U) {
     if (!lf_muhtari_oracle_first_image(video, VIDEO_STRIDE, expected_color)) {
       (void)fprintf(stderr,
                     "muhtari_session: first pixels row0=%02x row223=%02x "
@@ -198,6 +198,21 @@ static int advance_and_check(lf_instance *instance, uint32_t buttons,
                   video[224U * VIDEO_STRIDE], expected_color);
     return 0;
   }
+  {
+    char actual_pcm[65];
+    if (!lf_muhtari_oracle_pcm_matches(audio, expected_samples,
+                                       interval_index, actual_pcm)) {
+      (void)fprintf(stderr,
+                    "muhtari_session: PCM interval=%zu samples=%zu "
+                    "expected=%s actual=%s\n",
+                    interval_index + 1U, expected_samples,
+                    interval_index < LF_MUHTARI_ORACLE_FRAME_COUNT
+                        ? lf_muhtari_oracle_pcm_sha256[interval_index]
+                        : "out-of-range",
+                    actual_pcm);
+      return 0;
+    }
+  }
   if (!padding_is_untouched(video) ||
       !output_tail_is_untouched(audio, expected_samples) ||
       !lf_muhtari_oracle_audio_non_silent(audio, expected_samples)) {
@@ -224,10 +239,15 @@ static int run_session(void) {
   lf_run_result first_result = {.struct_size = sizeof(first_result)};
   lf_run_result zero_result = {.struct_size = sizeof(zero_result)};
   lf_run_result steady_result = {.struct_size = sizeof(steady_result)};
+  lf_run_result control_result = {.struct_size = sizeof(control_result)};
   const size_t content_bytes =
       lf_build_muhtari_fixture(content, sizeof(content));
   int result = 1;
 
+  if (!lf_muhtari_oracle_sha256_self_check()) {
+    (void)fail("test-only SHA-256 matches the published abc vector");
+    goto cleanup;
+  }
   if (lf_get_profile("muhtari-ntsc-v1", &profile) != LF_OK ||
       !profile_matches(&profile)) {
     (void)fail("profile metadata matches the selected NTSC contract");
@@ -260,9 +280,8 @@ static int run_session(void) {
   }
 
   if (!advance_and_check(instance, UINT32_C(0x0001),
-                         LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR, 1, video, audio,
-                         &first_result) ||
-      first_result.cumulative_units != 1U) {
+                         LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR, 0U, video, audio,
+                         &first_result)) {
     (void)fail("first partial port-0 session and 54-sample audio interval");
     goto cleanup;
   }
@@ -281,9 +300,8 @@ static int run_session(void) {
     }
   }
   if (!advance_and_check(instance, UINT32_C(0x0100),
-                         LF_MUHTARI_ORACLE_PORT1_FIRE_COLOR, 0, video, audio,
+                         LF_MUHTARI_ORACLE_PORT1_FIRE_COLOR, 1U, video, audio,
                          &steady_result) ||
-      steady_result.cumulative_units != 2U ||
       memcmp(first_video_copy +
                  (size_t)(LF_MUHTARI_ORACLE_FIRST_BACKGROUND_ROW + 1U) *
                      VIDEO_STRIDE,
@@ -297,10 +315,67 @@ static int run_session(void) {
     goto cleanup;
   }
 
+  {
+    static const struct {
+      uint32_t input;
+      uint8_t color;
+    } direction_cases[] = {
+        {UINT32_C(0x0010), LF_MUHTARI_ORACLE_PORT0_UP_COLOR},
+        {UINT32_C(0x0020), LF_MUHTARI_ORACLE_PORT0_DOWN_COLOR},
+        {UINT32_C(0x0040), LF_MUHTARI_ORACLE_PORT0_LEFT_COLOR},
+        {UINT32_C(0x0080), LF_MUHTARI_ORACLE_PORT0_RIGHT_COLOR},
+        {UINT32_C(0x1000), LF_MUHTARI_ORACLE_PORT1_UP_COLOR},
+        {UINT32_C(0x2000), LF_MUHTARI_ORACLE_PORT1_DOWN_COLOR},
+        {UINT32_C(0x4000), LF_MUHTARI_ORACLE_PORT1_LEFT_COLOR},
+        {UINT32_C(0x8000), LF_MUHTARI_ORACLE_PORT1_RIGHT_COLOR},
+    };
+    for (size_t index = 0U;
+         index < sizeof(direction_cases) / sizeof(direction_cases[0]);
+         ++index) {
+      const size_t interval_index = index + 2U;
+      if (!advance_and_check(instance, direction_cases[index].input,
+                             direction_cases[index].color, interval_index,
+                             video, audio, &control_result)) {
+        (void)fail("each direction on both ports reaches distinct guest output");
+        goto cleanup;
+      }
+    }
+  }
+
+  if (!advance_and_check(instance, UINT32_C(0x2010),
+                         LF_MUHTARI_ORACLE_PORT0_UP_COLOR, 10U, video, audio,
+                         &control_result) ||
+      !advance_and_check(instance, UINT32_C(0x2010),
+                         LF_MUHTARI_ORACLE_PORT0_UP_COLOR, 11U, video, audio,
+                         &control_result) ||
+      !advance_and_check(instance, UINT32_C(0x8000),
+                         LF_MUHTARI_ORACLE_PORT1_RIGHT_COLOR, 12U, video,
+                         audio, &control_result)) {
+    (void)fail("mixed inputs, repeated held input, and later change have distinct output");
+    goto cleanup;
+  }
+  if (!lf_muhtari_oracle_first_image(first_video_copy, VIDEO_STRIDE,
+                                     LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR) ||
+      !lf_muhtari_oracle_pcm_matches(first_audio_copy,
+                                     LF_MUHTARI_ORACLE_FIRST_FRAME_SAMPLES,
+                                     0U, (char[65]){0})) {
+    (void)fail("retained first-call outputs remain valid through later frames");
+    goto cleanup;
+  }
+
   result = 0;
 cleanup:
   if (lf_destroy(&instance) != LF_OK || instance != NULL) {
     (void)fail("instance destruction clears caller ownership");
+    result = 1;
+  }
+  if (result == 0 &&
+      (!lf_muhtari_oracle_first_image(first_video_copy, VIDEO_STRIDE,
+                                      LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR) ||
+       !lf_muhtari_oracle_pcm_matches(first_audio_copy,
+                                      LF_MUHTARI_ORACLE_FIRST_FRAME_SAMPLES,
+                                      0U, (char[65]){0}))) {
+    (void)fail("retained caller-owned outputs survive instance destruction");
     result = 1;
   }
   if (result == 0) {

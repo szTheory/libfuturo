@@ -1,0 +1,10 @@
+{
+  "command": "ctest --test-dir build/check --output-on-failure -R '^muhtari_session$' --no-tests=error --output-junit build/check/task2-red.xml",
+  "exitCode": 8,
+  "output": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"Darwin-clang\"\n\ttests=\"1\"\n\tfailures=\"1\"\n\tdisabled=\"0\"\n\tskipped=\"0\"\n\thostname=\"Mac\"\n\ttime=\"0\"\n\ttimestamp=\"2026-11-02T13:16:49\"\n\t>\n\t<testcase name=\"muhtari_session\" classname=\"muhtari_session\" time=\"0.278652\" status=\"fail\">\n\t\t<failure message=\"Failed\"/>\n\t\t<properties/>\n\t\t<system-out>muhtari_session: steady pixels row0=33 row223=33 row224=33 expected=51\nmuhtari_session: each direction on both ports reaches distinct guest output failed\n</system-out>\n\t</testcase>\n</testsuite>\n",
+  "targetTest": "muhtari_session",
+  "targetFile": "tests/installed-consumer/muhtari_session.c",
+  "expected": "The port-0 Up-only input produces the independently assigned steady raw index color 0x51 through the public consumer.",
+  "actual": "The target reached the port-0 Up image assertion and observed 0x33, the release color, instead of 0x51. The preceding first and second PCM digest assertions passed.",
+  "semanticAssessment": "CTest discovered and executed the named muhtari_session test. The public API test compiled, loaded its owned diagnostic, passed the first two frames including the independent PCM comparisons, then failed on the planned port-0 Up output assertion because the fixture currently ignores directions. This is the intended RED for the missing direction-to-output behavior, not a setup or compilation failure."
+}
