@@ -24,8 +24,8 @@ static int check_common_profile_declarations(void) {
   for (size_t index = 0U; index < sizeof(expected) / sizeof(expected[0]);
        ++index) {
     lf_profile profile = {.struct_size = sizeof(profile)};
-    const lf_status status = lf_get_profile(expected[index].profile_id,
-                                             &profile);
+    const lf_status status =
+        lf_get_profile(expected[index].profile_id, NULL, &profile);
     if (status != LF_OK ||
         profile.video_format != expected[index].video_format ||
         profile.video_bytes_per_pixel != expected[index].bytes_per_pixel ||

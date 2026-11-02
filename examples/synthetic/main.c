@@ -39,7 +39,8 @@ static int require_capability(const char *name, const char *profile_id,
                               lf_capability capability, lf_status expected_status,
                               uint32_t expected_supported) {
   uint32_t supported = UINT32_MAX;
-  const lf_status status = lf_get_capability(profile_id, capability, &supported);
+  const lf_status status =
+      lf_get_capability(profile_id, NULL, capability, &supported);
   if (status != expected_status || supported != expected_supported) {
     (void)fprintf(stderr,
                   "synthetic_host: capability %s expected %s/%u, got %s/%u\n",
@@ -68,7 +69,7 @@ int main(void) {
   size_t row_index = 0U;
 
   {
-    const lf_status status = lf_get_profile("synthetic-v1", &profile);
+    const lf_status status = lf_get_profile("synthetic-v1", NULL, &profile);
     if (status != LF_OK) {
       report_status("profile query", status);
       goto cleanup;
