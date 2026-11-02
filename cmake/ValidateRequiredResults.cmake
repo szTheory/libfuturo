@@ -132,6 +132,21 @@ function(consumer_report_proof consumer_name report output_proof output_detail)
     consumer_report_value("${report}" "muhtari-session-executable-sha256" _hash)
     consumer_report_value("${report}" "muhtari-session-elapsed-seconds" _elapsed)
     consumer_report_value("${report}" "muhtari-session-marker" _marker)
+    consumer_report_value("${report}" "muhtari-load-refusal" _refusal)
+    consumer_report_value("${report}" "muhtari-load-refusal-exit" _refusal_exit)
+    consumer_report_value("${report}" "muhtari-load-refusal-executable-sha256" _refusal_hash)
+    consumer_report_value("${report}" "muhtari-load-refusal-elapsed-seconds" _refusal_elapsed)
+    consumer_report_value("${report}" "muhtari-load-refusal-marker" _refusal_marker)
+    consumer_report_value("${report}" "muhtari-frame-boundaries" _boundaries)
+    consumer_report_value("${report}" "muhtari-frame-boundaries-exit" _boundaries_exit)
+    consumer_report_value("${report}" "muhtari-frame-boundaries-executable-sha256" _boundaries_hash)
+    consumer_report_value("${report}" "muhtari-frame-boundaries-elapsed-seconds" _boundaries_elapsed)
+    consumer_report_value("${report}" "muhtari-frame-boundaries-marker" _boundaries_marker)
+    consumer_report_value("${report}" "muhtari-oracle-negative-control" _oracle_control)
+    consumer_report_value("${report}" "muhtari-oracle-negative-control-exit" _oracle_exit)
+    consumer_report_value("${report}" "muhtari-oracle-negative-control-executable-sha256" _oracle_hash)
+    consumer_report_value("${report}" "muhtari-oracle-negative-control-elapsed-seconds" _oracle_elapsed)
+    consumer_report_value("${report}" "muhtari-oracle-negative-control-marker" _oracle_marker)
     consumer_report_value("${report}" "muhtari_plain_link" _plain_link)
     consumer_report_value("${report}" "muhtari_plain_executable_sha256" _plain_hash)
     consumer_report_value("${report}" "muhtari-fixture-bytes" _fixture_bytes)
@@ -144,6 +159,15 @@ function(consumer_report_proof consumer_name report output_proof output_detail)
     consumer_report_has_line("${report}"
       "isolation_stage=muhtari-fixture-generation checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed"
       _fixture_stage_present)
+    consumer_report_has_line("${report}"
+      "isolation_stage=muhtari-load-refusal checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed"
+      _refusal_stage_present)
+    consumer_report_has_line("${report}"
+      "isolation_stage=muhtari-frame-boundaries checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed"
+      _boundaries_stage_present)
+    consumer_report_has_line("${report}"
+      "isolation_stage=muhtari-oracle-negative-control checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed"
+      _oracle_stage_present)
     consumer_report_has_line("${report}" "success-marker=muhtari_installed_consumer"
       _success_marker_present)
     consumer_report_has_line("${report}" "muhtari-version=0.10.0"
@@ -152,16 +176,38 @@ function(consumer_report_proof consumer_name report output_proof output_detail)
       "muhtari-fixture-generation: checked=16512 source=project-authored-C-generator license=Apache-2.0 output=build-only result=pass"
       _fixture_marker_present)
     set(_core_hashes 0)
+    set(_libfuturo_archive_hash "")
+    set(_nesturbator_archive_hash "")
+    set(_muhtari_archive_hash "")
     string(REPLACE "\r" "" _report_lines "${report}")
     string(REPLACE "\n" ";" _report_lines "${_report_lines}")
     foreach(_line IN LISTS _report_lines)
-      if(_line MATCHES "^installed_file_sha256=lib/lib(libfuturo|nesturbator|muhtari)[.]a sha256:[0-9a-f]+$")
+      if(_line MATCHES "^installed_file_sha256=lib/liblibfuturo[.]a sha256:([0-9a-f]+)$")
+        set(_libfuturo_archive_hash "${CMAKE_MATCH_1}")
+        math(EXPR _core_hashes "${_core_hashes} + 1")
+      elseif(_line MATCHES "^installed_file_sha256=lib/libnesturbator[.]a sha256:([0-9a-f]+)$")
+        set(_nesturbator_archive_hash "${CMAKE_MATCH_1}")
+        math(EXPR _core_hashes "${_core_hashes} + 1")
+      elseif(_line MATCHES "^installed_file_sha256=lib/libmuhtari[.]a sha256:([0-9a-f]+)$")
+        set(_muhtari_archive_hash "${CMAKE_MATCH_1}")
         math(EXPR _core_hashes "${_core_hashes} + 1")
       endif()
     endforeach()
     string(LENGTH "${_hash}" _hash_length)
     string(LENGTH "${_plain_hash}" _plain_hash_length)
     string(LENGTH "${_fixture_hash}" _fixture_hash_length)
+    string(LENGTH "${_refusal_hash}" _refusal_hash_length)
+    string(LENGTH "${_boundaries_hash}" _boundaries_hash_length)
+    string(LENGTH "${_oracle_hash}" _oracle_hash_length)
+    string(LENGTH "${_libfuturo_archive_hash}" _libfuturo_archive_hash_length)
+    string(LENGTH "${_nesturbator_archive_hash}" _nesturbator_archive_hash_length)
+    string(LENGTH "${_muhtari_archive_hash}" _muhtari_archive_hash_length)
+    set(_refusal_expected_marker
+      "cases:8 histories:loaded,unloaded continuation:3 allocation-ordinals:measured default-reset:pass")
+    set(_boundaries_expected_marker
+      "muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass")
+    set(_oracle_expected_marker
+      "muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1")
     if((_format STREQUAL "libfuturo-relocation-save-restart-v1"
          OR _format STREQUAL "libfuturo-relocation-muhtari-session-v1")
        AND _session STREQUAL "passed" AND _exit STREQUAL "0"
@@ -175,25 +221,57 @@ function(consumer_report_proof consumer_name report output_proof output_detail)
        AND _fixture_hash_length EQUAL 71
        AND _fixture_provenance STREQUAL "project-authored-C-generator license=Apache-2.0 output=build-only"
        AND _fixture_generator MATCHES "^C17 Apple clang version "
+       AND _refusal STREQUAL "passed" AND _refusal_exit STREQUAL "0"
+       AND _refusal_hash STREQUAL _hash AND _refusal_hash_length EQUAL 71
+       AND _refusal_elapsed MATCHES "^[0-9]+$"
+       AND _refusal_marker STREQUAL "cases:8 histories:loaded,unloaded continuation:3 allocation-ordinals:measured default-reset:pass"
+       AND _boundaries STREQUAL "passed" AND _boundaries_exit STREQUAL "0"
+       AND _boundaries_hash STREQUAL _hash AND _boundaries_hash_length EQUAL 71
+       AND _boundaries_elapsed MATCHES "^[0-9]+$"
+       AND _boundaries_marker STREQUAL _boundaries_expected_marker
+       AND _oracle_control STREQUAL "passed" AND _oracle_exit STREQUAL "0"
+       AND _oracle_hash STREQUAL _hash AND _oracle_hash_length EQUAL 71
+       AND _oracle_elapsed MATCHES "^[0-9]+$"
+       AND _oracle_marker STREQUAL _oracle_expected_marker
        AND _stage_present AND _fixture_stage_present AND _success_marker_present
-       AND _fixture_marker_present AND _version_present AND _core_hashes EQUAL 3)
+       AND _refusal_stage_present AND _boundaries_stage_present AND _oracle_stage_present
+       AND _fixture_marker_present AND _version_present AND _core_hashes EQUAL 3
+       AND _libfuturo_archive_hash_length EQUAL 64
+       AND _nesturbator_archive_hash_length EQUAL 64
+       AND _muhtari_archive_hash_length EQUAL 64)
       set(_proof TRUE)
-      set(_detail "muhtari-marker-isolation-normal-link-identities-complete")
+      set(_detail "muhtari-normal-refusal-boundary-control-identities-complete")
     elseif(NOT _session STREQUAL "passed" OR NOT _success_marker_present)
       set(_detail "muhtari-session-marker-missing")
     elseif(NOT _exit STREQUAL "0")
       set(_detail "muhtari-session-child-nonzero")
+    elseif(NOT _refusal_exit STREQUAL "0" OR NOT _boundaries_exit STREQUAL "0"
+       OR NOT _oracle_exit STREQUAL "0")
+      set(_detail "muhtari-child-nonzero-timeout-or-cancelled")
     elseif(NOT _stage_present OR NOT _fixture_stage_present
-       OR NOT _elapsed MATCHES "^[0-9]+$")
-      set(_detail "muhtari-session-stage-or-cost-missing")
+       OR NOT _refusal_stage_present OR NOT _boundaries_stage_present
+       OR NOT _oracle_stage_present OR NOT _elapsed MATCHES "^[0-9]+$"
+       OR NOT _refusal_elapsed MATCHES "^[0-9]+$"
+       OR NOT _boundaries_elapsed MATCHES "^[0-9]+$"
+       OR NOT _oracle_elapsed MATCHES "^[0-9]+$")
+      set(_detail "muhtari-stage-or-child-cost-missing")
     elseif(NOT _version_present OR NOT _fixture_marker_present
        OR NOT (_fixture_hash_length EQUAL 71)
        OR NOT (_fixture_bytes STREQUAL "16512")
        OR _fixture_generator STREQUAL "")
       set(_detail "muhtari-fixture-or-package-version-missing")
     elseif(_core_hashes LESS 3 OR NOT (_hash_length EQUAL 71)
-       OR NOT (_plain_hash_length EQUAL 71))
+       OR NOT (_plain_hash_length EQUAL 71)
+       OR NOT (_refusal_hash_length EQUAL 71)
+       OR NOT (_boundaries_hash_length EQUAL 71)
+       OR NOT (_oracle_hash_length EQUAL 71)
+       OR NOT (_libfuturo_archive_hash_length EQUAL 64)
+       OR NOT (_nesturbator_archive_hash_length EQUAL 64)
+       OR NOT (_muhtari_archive_hash_length EQUAL 64))
       set(_detail "muhtari-session-artifact-identity-missing")
+    elseif(NOT _refusal STREQUAL "passed" OR NOT _boundaries STREQUAL "passed"
+       OR NOT _oracle_control STREQUAL "passed")
+      set(_detail "muhtari-required-refusal-boundary-or-control-proof-missing")
     else()
       set(_detail "muhtari-normal-link-or-marker-incomplete")
     endif()
@@ -248,7 +326,7 @@ if(RESULT_CASES STREQUAL "all")
   assert_consumer_control(unknown_consumer unknown_required_consumer
     "${_load_consumer_report}" reject)
   set(_muhtari_consumer_report
-    "format=libfuturo-relocation-save-restart-v1\nmuhtari-session=passed\nmuhtari-session-exit=0\nmuhtari-session-executable-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nmuhtari-session-elapsed-seconds=4\nmuhtari-session-marker=muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass\nmuhtari_plain_link=no-sanitizer-runtime-required:pass\nmuhtari_plain_executable_sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nmuhtari-fixture-bytes=16512\nmuhtari-fixture-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nmuhtari-fixture-provenance=project-authored-C-generator license=Apache-2.0 output=build-only\nmuhtari-fixture-generator=C17 Apple clang version 21.0.0\nisolation_stage=muhtari-session checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\nisolation_stage=muhtari-fixture-generation checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\nsuccess-marker=muhtari_installed_consumer\nmuhtari-version=0.10.0\nmuhtari-fixture-generation: checked=16512 source=project-authored-C-generator license=Apache-2.0 output=build-only result=pass\ninstalled_file_sha256=lib/liblibfuturo.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\ninstalled_file_sha256=lib/libnesturbator.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\ninstalled_file_sha256=lib/libmuhtari.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")
+    "format=libfuturo-relocation-muhtari-session-v1\nmuhtari-session=passed\nmuhtari-session-exit=0\nmuhtari-session-executable-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nmuhtari-session-elapsed-seconds=4\nmuhtari-session-marker=muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass\nmuhtari-load-refusal=passed\nmuhtari-load-refusal-exit=0\nmuhtari-load-refusal-executable-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nmuhtari-load-refusal-elapsed-seconds=4\nmuhtari-load-refusal-marker=cases:8 histories:loaded,unloaded continuation:3 allocation-ordinals:measured default-reset:pass\nmuhtari-frame-boundaries=passed\nmuhtari-frame-boundaries-exit=0\nmuhtari-frame-boundaries-executable-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nmuhtari-frame-boundaries-elapsed-seconds=4\nmuhtari-frame-boundaries-marker=muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass\nmuhtari-oracle-negative-control=passed\nmuhtari-oracle-negative-control-exit=0\nmuhtari-oracle-negative-control-executable-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nmuhtari-oracle-negative-control-elapsed-seconds=4\nmuhtari-oracle-negative-control-marker=muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1\nmuhtari_plain_link=no-sanitizer-runtime-required:pass\nmuhtari_plain_executable_sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nmuhtari-fixture-bytes=16512\nmuhtari-fixture-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nmuhtari-fixture-provenance=project-authored-C-generator license=Apache-2.0 output=build-only\nmuhtari-fixture-generator=C17 Apple clang version 21.0.0\nisolation_stage=muhtari-session checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\nisolation_stage=muhtari-fixture-generation checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\nisolation_stage=muhtari-load-refusal checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\nisolation_stage=muhtari-frame-boundaries checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\nisolation_stage=muhtari-oracle-negative-control checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\nsuccess-marker=muhtari_installed_consumer\nmuhtari-version=0.10.0\nmuhtari-fixture-generation: checked=16512 source=project-authored-C-generator license=Apache-2.0 output=build-only result=pass\ninstalled_file_sha256=lib/liblibfuturo.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\ninstalled_file_sha256=lib/libnesturbator.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\ninstalled_file_sha256=lib/libmuhtari.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")
   assert_consumer_control(muhtari_complete installed_muhtari_session
     "${_muhtari_consumer_report}" accept)
   assert_consumer_control(muhtari_missing_marker installed_muhtari_session
@@ -257,8 +335,31 @@ if(RESULT_CASES STREQUAL "all")
     "${_muhtari_consumer_report}muhtari-session-exit=8\n" reject)
   assert_consumer_control(muhtari_missing_normal_link installed_muhtari_session
     "${_muhtari_consumer_report}muhtari_plain_link=missing\n" reject)
+  assert_consumer_control(muhtari_legacy_only installed_muhtari_session
+    "${_save_consumer_report}" reject)
+  assert_consumer_control(muhtari_missing_normal installed_muhtari_session
+    "${_muhtari_consumer_report}muhtari-session=missing\n" reject)
+  assert_consumer_control(muhtari_missing_refusal installed_muhtari_session
+    "${_muhtari_consumer_report}muhtari-load-refusal=missing\n" reject)
+  assert_consumer_control(muhtari_missing_boundaries installed_muhtari_session
+    "${_muhtari_consumer_report}muhtari-frame-boundaries=missing\n" reject)
+  assert_consumer_control(muhtari_missing_oracle_control installed_muhtari_session
+    "${_muhtari_consumer_report}muhtari-oracle-negative-control=missing\n" reject)
+  string(REPLACE
+    "installed_file_sha256=lib/libmuhtari.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "" _muhtari_without_archive "${_muhtari_consumer_report}")
+  assert_consumer_control(muhtari_missing_archive_identity installed_muhtari_session
+    "${_muhtari_without_archive}" reject)
+  assert_consumer_control(muhtari_nonzero_boundary_child installed_muhtari_session
+    "${_muhtari_consumer_report}muhtari-frame-boundaries-exit=8\n" reject)
+  assert_consumer_control(muhtari_timeout_boundary_child installed_muhtari_session
+    "${_muhtari_consumer_report}muhtari-frame-boundaries=timed-out\nmuhtari-frame-boundaries-exit=124\n" reject)
+  assert_consumer_control(muhtari_cancelled_boundary_child installed_muhtari_session
+    "${_muhtari_consumer_report}muhtari-frame-boundaries=cancelled\nmuhtari-frame-boundaries-exit=143\n" reject)
+  assert_consumer_control(muhtari_unexpected_unsupported installed_muhtari_session
+    "${_muhtari_consumer_report}muhtari-frame-boundaries=unsupported\n" reject)
   message(STATUS
-    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link result=pass")
+    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,muhtari-missing-boundaries,muhtari-missing-oracle-control,muhtari-missing-archive,muhtari-nonzero-boundary,muhtari-timeout-boundary,muhtari-cancelled-boundary,muhtari-unexpected-unsupported result=pass")
   return()
 endif()
 
