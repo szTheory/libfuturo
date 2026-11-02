@@ -264,19 +264,19 @@ No new product assumptions are required. The implementation must resolve the fol
 |---|--------------------|---------|---------------|
 | E1 | A compact project-owned diagnostic can make both joystick ports affect a public output and still provide tractable independent index/audio expectations without a general assembler. | Summary / Common Pitfalls | If not, Phase 5 cannot truthfully prove guest input mapping at the current consumer boundary; the smallest test-only fixture-generation tool or an agreed contract adjustment may be needed. |
 
-## Open Questions
+## Open Questions (RESOLVED for planning)
 
-1. **Can one small original diagnostic expose each port through the public output boundary?**
+1. **Can one small original diagnostic expose each port through the public output boundary? (RESOLVED)**
    - What we know: Muhtari can run the extended input packet and outputs INDEX8 plus audio; libfuturo does not expose arbitrary CPU RAM, and D-06 requires observable use of both ports.
-   - What's unclear: The smallest 7800 ROM/control flow that reads both inputs, produces deterministic distinguishable results, and stays maintainable without an assembler.
-   - Recommendation: Settle this inside the first vertical tracer using public installed artifacts; keep fixture bytes and the oracle separate, and only add a test-only tool if a C generator/static byte fixture is inadequate.
+   - Planning resolution: Plan 05-01 Tasks 1–2 select an original C-built 7800 linear diagnostic that makes both joystick ports observable through raw INDEX8 output and produces deterministic non-silent TIA audio. Fixture construction and independently authored indexed/audio expectations remain separate, per D-06/D-07.
+   - Execution evidence still required: The first relocated installed-consumer tracer must establish the admitted ROM/control flow, two-port observations, and independent expected values. Source inspection has not proven this fixture works. A test-only generation tool remains evidence-triggered under D-07 if the selected C builder is inadequate; no runtime dependency or contract change is implied.
 
-2. **Which install/export implementation best represents the optional core?**
+2. **Which install/export implementation best represents the optional core? (RESOLVED)**
    - What we know: Embedded Muhtari CMake returns before its install/export code; the existing consumer expects dependencies and archives beneath one moved prefix.
-   - What's unclear: Whether the parent can export the concrete `muhtari` target cleanly in the current libfuturo export set or whether a separately installed declared Muhtari package is easier under the optional build.
-   - Recommendation: Start with the libfuturo-owned same-prefix export; verify target location, include directory, config resolution, link command, and moved execution. Use the separate install only if that concrete trial exposes a real constraint.
+   - Planning resolution: Plan 05-01 Task 1 selects a libfuturo-owned same-prefix Muhtari install/export, with its declared `muhtari::muhtari` target and a colocated package config generated from `cmake/muhtariConfig.cmake.in`, conditional on the default-off Muhtari option. The package includes the public header, normal archive, license, and notices per D-11/D-12.
+   - Execution evidence still required: The first relocated installed-consumer tracer must establish exportability, target/include/config locations, the downstream link, and moved execution. The selected approach is a planning decision, not an executed package result.
 
-These are implementation experiments within already approved scope, not questions that require another product interview.
+Both planning choices are resolved by Plan 05-01 within the approved scope. Their runtime feasibility remains an acceptance risk for its first tracer; no implementation, build, test, or qualification result is claimed here.
 
 ## Environment Availability
 
