@@ -58,7 +58,17 @@ Plans:
   3. A controlled host commit failure leaves the previous durable save intact; a fresh process can still recover it and continue the diagnostic, without treating a copied payload or dirty indication as a durable commit.
   4. One `./scripts/check.sh` invocation includes the Muhtari installed-session and save/restart proofs and reports missing, skipped, failed, and unsupported results distinctly; absent or unsuccessful required evidence cannot produce overall success.
   5. A deliberate output mismatch makes the independent oracle and the required canonical result fail, while the corresponding unmodified run succeeds.
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+**Wave 1**
+- [ ] 06-01-PLAN.md — Trace Muhtari battery progress across a relocated installed consumer.
+
+**Wave 2** *(depends on Wave 1)*
+- [ ] 06-02-PLAN.md — Reject incompatible saves and recover the prior commit after pre-rename failure.
+
+**Wave 3** *(depends on Wave 2)*
+- [ ] 06-03-PLAN.md — Require identity-bound save evidence and a calibrated save-oracle failure in the canonical check.
 
 **Execution and verification seams**:
 
