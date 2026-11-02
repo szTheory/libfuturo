@@ -15,7 +15,7 @@
 
 **Verification:** 25/25 requirements, 22/22 integration seams, 7/7 end-to-end flows, 20/20 CTests and 22/22 required result rows. The open-artifact audit had no open or previously acknowledged items.
 
-**Stats:** The committed phase range changes 159 files (+33,041/−334 lines, including source, tests, documentation, evidence and planning). The range spans 2026-10-31 to 2026-11-01. Final verification used a dirty worktree; the archive commits are outside this phase range, and source-refresh edits remain uncommitted.
+**Stats:** The committed phase range changes 159 files (+33,041/−334 lines, including source, tests, documentation, evidence and planning). The range spans 2026-10-31 to 2026-11-01. Final verification used a dirty worktree; its source and contract refresh changes were later committed in `8842758`. The archive and closeout commits are outside this phase range.
 
 **Git range:** `6ced3d9` → `c4d9084`.
 
