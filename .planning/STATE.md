@@ -152,8 +152,8 @@ No open artifact items were acknowledged at v1.0 close. Initial product deferral
 Last session: 2026-11-02T15:43:27Z
 Stopped at: OpenGSD v1.1 roadmap approved with complete 7/7 requirement mapping; Phase 5 discussion is next
 Resume file: None
-Next useful action: Commit the approved roadmap artifacts, then run `$gsd-discuss-phase 5` to resolve the first slice's concrete implementation choices before planning. No tests, external workflows, sibling operations, or v1.1 execution were run by the roadmapper.
+Next useful action: Run `$gsd-discuss-phase 5` to resolve the first slice's concrete implementation choices before planning. No tests, external workflows, sibling operations, or v1.1 execution were run by the roadmapper.
 
 ## Operator Next Steps
 
-- Run `$gsd-discuss-phase 5` after the approved roadmap artifacts are committed. Phase execution still requires its own authorization.
+- Run `$gsd-discuss-phase 5` to gather Phase 5 implementation context. Phase execution still requires its own authorization.
