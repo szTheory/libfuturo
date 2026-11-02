@@ -54,8 +54,14 @@ content during the load call; the caller may then release or change its bytes.
 The adapter checks the native profile information before the load call. A
 successful load is committed only after Muhtari returns success; no later
 metadata check can report refusal after the native core has replaced its
-session. Refusal continuation and replacement edge cases are exercised in
-the following plan, not claimed by this initial route.
+session. The installed public consumer checks eight refused-load cases across
+loaded and unloaded histories, then compares three continuation intervals
+against independent expectations. These cases include invalid request records,
+missing or empty content, an unavailable configuration, content above the
+profile limit, a truncated image, and a well-formed unsupported cartridge.
+Allocation-refusal ordinals are measured and checked separately. Failed loads
+preserve the prior session and caller bytes; successful default or explicit
+replacement resets pending input and frame progress.
 
 ## Ownership and call preconditions
 
@@ -93,6 +99,13 @@ image is partial: rows not scanned since load are zero-filled. The independent
 fixture and oracle are described in the
 [Muhtari diagnostic record](muhtari-session-fixture.md).
 
+The same consumer checks rejected input bits, malformed requests, zero work,
+work above the one-frame limit, minimum stride and checked-extent boundaries,
+stride overflow, and audio capacities immediately below, at, and above the
+801-sample bound. Rejected calls preserve pending input, progress, and output
+canaries; valid boundary calls retain the exact raw indexed image and PCM
+expectations.
+
 For audio sample counts, Muhtari's fixed accumulator advances by 88 for every
 master tick and wraps at 13,125. From a zero startup remainder, the first
 8,190-tick interval yields `floor(8190 × 88 / 13125) = 54`. Later counts are
@@ -120,6 +133,49 @@ capacity returns `LF_BUFFER_TOO_SMALL`; allocation refusal returns
 `LF_RESOURCE_EXHAUSTED`. Preflight rejects do not submit pending input or
 advance the guest. The accepted in-process core remains trusted and can affect
 its host if it fails.
+
+## Building and consuming the optional package
+
+The Muhtari profile is excluded from a normal default-off build. To build and
+run the opted-in public example from this checkout:
+
+```sh
+cmake -S . -B build/muhtari -DCMAKE_BUILD_TYPE=Debug \
+  -DLIBFUTURO_ENABLE_MUHTARI=ON
+cmake --build build/muhtari --target libfuturo muhtari_host muhtari_session
+ctest --test-dir build/muhtari --output-on-failure \
+  -R '^muhtari_example$' --no-tests=error
+```
+
+`muhtari_host` accepts a host-owned A78 file path. The checked smoke test uses
+the project-authored `muhtari_session --emit-fixture` mode, verifies its exact
+byte count, SHA-256 and license provenance, and then runs the public example.
+No commercial image or upstream runner is needed for that route.
+
+An ordinary installed consumer can use the SDK without Muhtari:
+
+```sh
+cmake -S . -B build/base -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/base --target libfuturo
+cmake --install build/base --prefix build/base-prefix
+cmake -S tests/installed-consumer -B build/base-consumer \
+  -DEXPECTED_INSTALL_PREFIX="$PWD/build/base-prefix" \
+  -DEXPECTED_MUHTARI_ENABLED=OFF \
+  -DLIBFUTURO_CONSUMER_PACKAGE_ONLY=ON
+cmake --build build/base-consumer --target muhtari_disabled_consumer
+ctest --test-dir build/base-consumer --output-on-failure \
+  -R '^muhtari_disabled_consumer$' --no-tests=error
+```
+
+The installed consumer asserts that Muhtari has no imported target, header,
+archive, package configuration or link requirement and that the base profile
+still works. Canonical local evidence is recorded by `./scripts/check.sh` and
+its relocation report; those results qualify the exact pinned Muhtari source,
+owned fixture, installed artifacts and recorded local macOS arm64 toolchain.
+They do not qualify another source revision, compiler, platform, hosted CI,
+hardware, or browser execution. The core remains linked in-process, software
+release `0.1.0` remains unpublished, and battery recovery or joystick evidence
+from the separate Phase 6 fixture has not been run here.
 
 The initial qualification is limited to the exact local build and moved
 installation exercised by the recorded public consumer. It does not qualify
