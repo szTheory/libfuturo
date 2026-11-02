@@ -47,7 +47,7 @@ The installed `workflow.human_verify_mode: end-of-phase` avoids ordinary mid-fli
 
 When refreshing a stale verifier record, distinguish historical exact-source acceptance from current-source qualification. Preserve a completed, approved hosted checkpoint at its recorded commit and label later source hosted-unqualified when the accepted scope does so. Do not turn a stale fingerprint into a renewed publication/run requirement or budget; cite an explicit current requirement before adding that gate. Re-run current local checks and recompute the report fingerprint through the supported owner. Keep source-identity limits visible.
 
-A refresh does not execute the completed plans again. Reconcile generated state after `phase.complete`: retain the actual completed-plan total and milestone gaps, and route to the next stale phase instead of starting a new milestone because all plan summaries exist.
+A refresh does not execute the completed plans again. Reconcile generated state after `phase.complete`: count unique plan summaries rather than accepting an incremented counter when a previously completed phase is revisited; retain the actual completed-plan total and milestone gaps; route to the next stale phase instead of starting a new milestone because all plan summaries exist. This prevents a re-closed phase from being double-counted in `STATE.md`. The generated `.planning/state.json` may still recommend `$gsd-new-milestone` because its smart-entry snapshot sees every roadmap phase checked complete; when a completed phase or report is stale, follow that phase’s `verification.status.next_command` first and keep the milestone open.
 
 ## CI/CD and release efficiency
 

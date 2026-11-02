@@ -123,5 +123,6 @@ hosted CI.
 This evidence does not qualify other operating systems or architectures,
 browser play, hardware accuracy, a clean-machine sandbox, general title or
 board compatibility, or crash isolation. Nesturbator remains a trusted
-in-process core. The broader unclassified parser-input coverage tracked by
-`CORE-03` remains pending.
+in-process core. `CORE-03` is verified for the accepted finite exact-pin parser
+partition and load-preservation scope; exhaustive parser-input safety remains
+unqualified.

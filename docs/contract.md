@@ -45,9 +45,11 @@ strings remain valid only for the lifetime stated by the applicable profile
 and linked library.
 
 The host MUST keep declared audio and video destination spans disjoint from
-each other, request/result records, and instance storage. Adjacent spans in
-one allocation are permitted. Overlap is invalid caller use; the library
-does not promise runtime detection or valid outputs for such a call.
+each other, request/result records, and instance storage. For `lf_copy_media`,
+the full declared destination capacity span MUST be disjoint from its
+`lf_media_info` output record and instance storage. Adjacent spans in one
+allocation are permitted. Overlap is invalid caller use; the library does not
+promise runtime detection or valid outputs for such a call.
 
 <a id="lc-load-01"></a>
 ### LC-LOAD-01 — load state changes

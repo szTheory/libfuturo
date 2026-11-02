@@ -105,7 +105,10 @@ These profile-specific lifetimes and call rules implement
 As with any C API, a non-NULL pointer must be valid, suitably aligned, and
 readable or writable for the declared span. `struct_size` is checked before
 extension fields are inspected. These are caller preconditions; the native
-adapter is not a memory-safety boundary.
+adapter is not a memory-safety boundary. For `lf_copy_media`, the full
+declared destination capacity span must be disjoint from its `lf_media_info`
+output record and instance storage. Overlap is invalid caller use; runtime
+detection is not promised.
 
 ## Input, frames, video, and audio
 
@@ -241,7 +244,8 @@ public consumer using the exact Nesturbator pin, including A/V, save/restart,
 seven selected load refusals, and replacement/reset. It does not establish
 persistent-save durability, machine snapshots, general package compatibility,
 hardware accuracy, browser behavior, hosted CI, or another host/target row.
-CORE-03 remains pending: the two unclassified probes still require verifier
-reconciliation, and this finite successful run is not automatic closure. See
-[the adapter seam notes](nesturbator-seams.md) for the route, historical probe
+The current Phase 02 verifier closes CORE-03 for the accepted finite exact-pin
+parser partition and load-preservation scope. This does not establish
+exhaustive parser safety; broader input behavior remains unqualified. See [the
+adapter seam notes](nesturbator-seams.md) for the route, historical probe
 scope, instrumentation boundary, and fixture provenance.

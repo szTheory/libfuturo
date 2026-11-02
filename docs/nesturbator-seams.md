@@ -184,13 +184,16 @@ The run identity records configure/build/CTest time, corpus/allocation/control/
 instrumentation CTest duration, relocation duration, and installed load-child
 duration in seconds, together with source/core, corpus, instrumentation and
 installed-artifact digests. The final 02-08 summary identifies the selected
-successful run and its actual values. Route success does not clear the two
-unclassified probes: CORE-03 and REAL-01 remain flagged for verifier
-reconciliation. The project makes no claim of hidden-state equality, arbitrary
-cartridge gameplay or accuracy, near-lifetime maximum behavior, partial-JAM
-timing, concurrent operation, cancellation, hardware/browser/other-target
-support, hosted CI, durability beyond the controlled local route, or crash
-containment. Calls on one instance remain serialized synchronous operations.
+successful run and its actual values. The current Phase 02 verifier satisfies
+CORE-03 for the accepted finite exact-pin source partition and load-preservation
+scope, and REAL-01 for the selected local profile. The matrix and allocation
+layouts do not establish exhaustive parser safety. The project also makes no
+claim of hidden-state equality, arbitrary cartridge gameplay or accuracy,
+near-lifetime maximum behavior, partial-JAM timing, concurrent operation,
+cancellation, hardware/browser/other-target support, hosted CI, durability
+beyond the controlled local route, or crash containment. Calls on one instance
+remain serialized synchronous operations. See the current Phase 02 verification
+record for the exact scope.
 
 ## Historical bounded lifecycle probe
 

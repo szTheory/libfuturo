@@ -1,7 +1,7 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": null,
+  "milestone": "v1.0",
   "phases": [
     {
       "number": "1",
@@ -11,7 +11,7 @@
     {
       "number": "2",
       "name": "Real-Core Session and Defined Failures",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "3",
@@ -25,9 +25,9 @@
     }
   ],
   "next": {
-    "command": "$gsd-progress --next",
-    "label": "Advance to the next step (verify)",
-    "reason": "Phase 2 of 4 · 75% · ready to verify"
+    "command": "$gsd-progress",
+    "label": "Show progress",
+    "reason": "Unsure of state — showing progress"
   },
-  "updated_at": "2026-11-01T21:22:17.970Z"
+  "updated_at": "2026-11-02T03:20:21.284Z"
 }

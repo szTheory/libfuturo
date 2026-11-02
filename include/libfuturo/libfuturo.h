@@ -203,8 +203,10 @@ lf_status lf_advance(lf_instance *instance, const lf_run_request *request,
    media kind/slot; associate the bytes with loaded content and configuration
    in the host. For the Nesturbator profile, generation counts source guest
    writes since the latest successful content load and resets to zero on that
-   load. Calls on one instance must be serialized. Generation is not a host
-   revision or durability acknowledgment. LC-OWN-01, LC-HOST-01. */
+   load. The full destination capacity span must be disjoint from `out` and
+   instance storage; overlap is invalid caller use and runtime detection is
+   not promised. Calls on one instance must be serialized. Generation is not
+   a host revision or durability acknowledgment. LC-OWN-01, LC-HOST-01. */
 lf_status lf_copy_media(lf_instance *instance, uint8_t *destination,
                         size_t capacity_bytes, lf_media_info *out);
 /* Imports caller-owned bytes into the matching loaded media span. The source
