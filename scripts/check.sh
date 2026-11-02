@@ -234,6 +234,7 @@ EXPECTED_REQUIRED_TESTS=(
   muhtari_session
   muhtari_load_refusals
   muhtari_frame_boundaries
+  muhtari_example
   muhtari_oracle_negative_control
   muhtari_guest_limit
   muhtari_test_seam_scope
@@ -271,6 +272,7 @@ EXPECTED_REQUIRED_TARGETS=(
   nesturbator_probe
   nesturbator_session
   muhtari_session
+  muhtari_host
   muhtari_boundaries
   muhtari_test_adapter
   nesturbator_load_corpus
@@ -438,6 +440,7 @@ nesturbator_session|nesturbator_session: source=2338608ab184f040620a30d17756f5e0
 muhtari_session|muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass
 muhtari_load_refusals|muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass
 muhtari_frame_boundaries|muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass
+muhtari_example|muhtari_example: fixture=owned-a78-linear-16k bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256 source=project-authored-C-generator license=Apache-2.0 example=partial-and-steady-public-session result=pass
 muhtari_oracle_negative_control|muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1
 muhtari_guest_limit|muhtari_guest_limit: cumulative=UINT32_MAX exact one-over=rejected zero-work=noop next-native-interval=oracle-match allocation-free-advances=4 create-failure-ordinals=complete setup-allocations=measured result=pass
 muhtari_test_seam_scope|muhtari_test_seam_scope: production=absent test=private result=pass

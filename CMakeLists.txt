@@ -206,6 +206,25 @@ if(LIBFUTURO_ENABLE_MUHTARI)
       "muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1"
     TIMEOUT 50)
 
+  add_executable(muhtari_host examples/muhtari/main.c)
+  target_link_libraries(muhtari_host PRIVATE libfuturo)
+  target_compile_options(muhtari_host PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(
+    NAME muhtari_example
+    COMMAND "${CMAKE_COMMAND}"
+      "-DMUHTARI_SESSION_EXE=$<TARGET_FILE:muhtari_session>"
+      "-DMUHTARI_HOST_EXE=$<TARGET_FILE:muhtari_host>"
+      "-DMUHTARI_TEST_ROOT=${CMAKE_BINARY_DIR}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectMuhtariExample.cmake"
+  )
+  file(APPEND "${_required_tests}" "muhtari_example\n")
+  file(APPEND "${_required_targets}" "muhtari_host\n")
+  set_tests_properties(muhtari_example PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "muhtari_example: fixture=owned-a78-linear-16k bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256 source=project-authored-C-generator license=Apache-2.0 example=partial-and-steady-public-session result=pass"
+    TIMEOUT 60)
+
   # The cumulative guest-limit seam is compiled into this private adapter
   # archive only; neither it nor its test symbol is installed or exported.
   add_library(muhtari_test_adapter STATIC src/muhtari_adapter.c)
