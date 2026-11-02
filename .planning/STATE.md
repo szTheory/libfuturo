@@ -5,16 +5,16 @@ milestone_name: Muhtari Second-Core Contract Proof
 current_phase: 06
 current_phase_name: Durable Muhtari Progress and Verification
 status: executing
-stopped_at: Completed 06-04-PLAN.md; Plan 06-03 is now runnable
-last_updated: "2026-11-02T22:47:20.639Z"
+stopped_at: Completed 06-03-PLAN.md; Phase 06 plans are complete and phase verification is next
+last_updated: "2026-11-02T23:09:37.218Z"
 last_activity: 2026-11-02
-last_activity_desc: Phase 06 Plan 04 complete; Plan 03 is now runnable
-state_head: 99b6e4f24ca9133c8a2d742914ccc5eaf498b204
+last_activity_desc: Phase 06 Plans 01–04 executed; phase verification is next
+state_head: 6c875c6b521d0420f16089de33b1a6695d577f28
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 7
-  completed_plans: 6
+  completed_plans: 7
 ---
 
 # Project State
@@ -29,15 +29,15 @@ See: .planning/PROJECT.md (updated 2026-11-02)
 ## Current Position
 
 Phase: 06 (Durable Muhtari Progress and Verification) — EXECUTING
-Plan: 3 of 4
-Status: Ready to execute
-Last activity: 2026-11-02 — Phase 06 Plan 04 complete; Plan 03 is now runnable
+Plan: 4 of 4
+Status: Plan execution complete; phase verification pending
+Last activity: 2026-11-02 — Phase 06 Plans 01–04 executed; phase verification is next
 
-Progress: 71% (v1.1; 5 of 7 plans complete; Phase 5 is complete and Phase 6 Plans 1 and 2 of 4 are complete)
+Progress: Phase 5 is complete; all four Phase 6 plans are executed, with phase verification pending.
 
 ## Performance Metrics
 
-Active v1.1: 6 completed execution plans; Phase 5 is complete and Phase 6 is in progress (Plans 1, 2, and 4 of 4 complete; Plan 3 is now runnable).
+Active v1.1: 7 completed execution plans; Phase 5 is complete and all four Phase 6 plans are executed, with phase verification pending.
 
 **Velocity:**
 - Total plans completed: 24
@@ -53,10 +53,10 @@ Active v1.1: 6 completed execution plans; Phase 5 is complete and Phase 6 is in 
 | 3. Game Progress Across Process Restart | 3 | 35 min | 11.7 min |
 | 4. Reproducible Installed Consumer | 4 | 47 min | 11.8 min |
 | 05 | 3 | 104 min | 34.7 min |
-| 06 | 2 | 18 min | 9.0 min |
+| 06 | 4 | 47 min | 11.8 min |
 
 **Recent Trend:**
-- Last 5 plans: 05-01 (51 min), 05-02 (29 min), 05-03 (24 min), 06-01 (9 min), 06-02 (9 min)
+- Last 5 plans: 05-03 (24 min), 06-01 (9 min), 06-02 (9 min), 06-04 (8 min), 06-03 (18 min)
 - Trend: Five observations; too little data for a reliable trend
 
 **Per-Plan Metrics:**
@@ -89,6 +89,7 @@ Active v1.1: 6 completed execution plans; Phase 5 is complete and Phase 6 is in 
 | Phase 06 P01 | 9min | 2 tasks | 10 files |
 | Phase 06 P02 | 9min | 3 tasks | 6 files |
 | Phase 06 P04 | 8min | 2 tasks | 9 files |
+| Phase 06 P03 | 21 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -157,6 +158,8 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 06]: Limit failure evidence to partial pre-rename staging failure, prior-file and acknowledgment preservation, and distinct fresh recovery.
 - [Phase 06]: Keep the diagnostic source pin and manifest digest separate from literal byte and progress expectations.
 - [Phase 06]: All remaining profile and capability queries pass NULL to preserve each consumer’s existing default selection under the configuration-aware API.
+- [Phase 06]: Bind required Muhtari save/restart evidence to the diagnostic source pin, relocated artifacts, child statuses, and distinct stage markers.
+- [Phase 06]: Calibrate the save oracle with a successful normal run followed by an exact same-comparator byte/progress mismatch, while retaining the separate INDEX8 mismatch control.
 
 ### Pending Todos
 
@@ -168,7 +171,6 @@ None yet.
 - **Profile limits:** Phase 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing Nesturbator/Muhtari stops remain intact; public consumer builds must not invoke them indirectly. The selected integration uses public source and libfuturo-owned verification only.
 - **One-time publication/CI authority:** `szTheory/libfuturo` is public from the approved 20-file source-only tree under Apache-2.0. Run 41255584562 was the single approved hosted dispatch and succeeded. Its allowance is spent; no further hosted dispatch or retry is authorized by that approval.
-- The canonical ./scripts/check.sh route fails in muhtari_package_modes because its temporary enabled-consumer copy omits tracked muhtari_save.c and muhtari_save_oracle.h required by the copied CMakeLists.txt; see Phase 06 deferred-items.md.
 
 ## Deferred Items
 
@@ -176,11 +178,11 @@ No open artifact items were acknowledged at v1.0 close. Initial product deferral
 
 ## Session Continuity
 
-Last session: 2026-11-02T22:46:10.846Z
-Stopped at: Completed 06-04-PLAN.md; Plan 06-03 is now runnable
+Last session: 2026-11-02T23:09:37.042Z
+Stopped at: Completed 06-03-PLAN.md; Phase 06 plans are complete and phase verification is next
 Resume file: None
-Next useful action: Run Plan 06-03 now that its dependency on Plan 06-04 is complete.
+Next useful action: Run phase-level verification against the four completed Phase 06 plans and their canonical local check evidence.
 
 ## Operator Next Steps
 
-- `$gsd-execute-phase 6` — continue the remaining Phase 6 plans from Plan 02.
+- `$gsd-verify-work` — review Phase 06 deliverables after the automated phase verifier reconciles the completed plan evidence.

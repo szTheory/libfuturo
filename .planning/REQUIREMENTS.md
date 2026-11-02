@@ -2,7 +2,7 @@
 
 **Milestone:** OpenGSD v1.1 — Muhtari Second-Core Contract Proof  
 **Defined:** 2026-11-02  
-**Status:** In progress; SAVE-05 and SAVE-06 are verified for the selected local profile, while AUTO-04 remains pending.
+**Status:** In progress; SAVE-05, SAVE-06, and AUTO-04 have passing local evidence, with Phase 6 verification pending.
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
 
 ## v1.1 Requirements
@@ -23,7 +23,7 @@ This milestone tests whether the experimental public host contract transfers to 
 ### Installed Consumer and Verification
 
 - [x] **CONS-03**: A separate relocated consumer can build and run the Muhtari proof using installed public artifacts and declared dependencies without source-tree or sibling-checkout paths.
-- [ ] **AUTO-04**: The canonical local verification route includes the Muhtari installed-consumer and save/restart proof, distinguishes missing, skipped, failed, and unsupported results, and demonstrates that a deliberate output mismatch fails the independent oracle.
+- [x] **AUTO-04**: The canonical local verification route includes the Muhtari installed-consumer and save/restart proof, distinguishes missing, skipped, failed, and unsupported results, and demonstrates that a deliberate output mismatch fails the independent oracle.
 
 ## Deferred Outcomes
 
@@ -55,7 +55,7 @@ All seven approved requirements map to exactly one owning phase in the proposed 
 | SAVE-05 | Phase 6 | Complete |
 | SAVE-06 | Phase 6 | Complete |
 | CONS-03 | Phase 5 | Complete |
-| AUTO-04 | Phase 6 | Pending |
+| AUTO-04 | Phase 6 | Complete |
 
 ---
 *Defined 2026-11-02 from the approved v1.1 Muhtari second-core outcome. See [decision research](research/v1.1-options.md) for the retained comparison, public-source findings, and authority limits.*

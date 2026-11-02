@@ -139,3 +139,8 @@ Each task was committed atomically:
 
 None.
 
+## Self-Check: PASSED
+
+- The summary file exists at the required phase path.
+- Task commits `eccad11` and `f485043`, plus the initial summary commit `6c875c6`, are ancestors of HEAD.
+
