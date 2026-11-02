@@ -127,7 +127,7 @@ file(COPY_FILE "${PROJECT_ROOT}/tests/installed-consumer/muhtari_disabled.c"
 foreach(_consumer_source_file IN ITEMS
     nesturbator_session.c nesturbator_load.c nesturbator_save_fixture.h
     nesturbator_save_oracle.h muhtari_session.c muhtari_fixture.h
-    muhtari_oracle.h)
+    muhtari_oracle.h muhtari_save.c muhtari_save_oracle.h)
   file(COPY_FILE
     "${PROJECT_ROOT}/tests/installed-consumer/${_consumer_source_file}"
     "${_consumer_source}/${_consumer_source_file}")
