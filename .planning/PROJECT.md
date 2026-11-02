@@ -10,11 +10,18 @@ A core and host can integrate correctly from explicit, testable rules, with pred
 
 ## Current State
 
-OpenGSD milestone v1.0, **Initial experimental native headless integration**, is complete and archived. Its 25 approved requirements, four phases and 20 plans passed for the selected local macOS 26.6.2 arm64 profile. This closes a planning milestone; it does not declare a software release. The first software release target remains 0.1.0 and has not been published or tagged. The one approved hosted run covered Phase 1; that allowance is spent, and other platforms, hardware and hosted current-profile execution remain unqualified.
+OpenGSD milestone v1.0, **Initial experimental native headless integration**, is complete and archived. Its 25 approved requirements, four phases and 20 plans passed for the selected local macOS 26.6.2 arm64 profile. OpenGSD v1.1 is selected for a Muhtari second-core contract proof; requirements and phase mapping are being defined. This is planning work, not a software release. The first software release target remains 0.1.0 and has not been published or tagged. The one approved hosted run covered Phase 1; that allowance is spent, and other platforms, hardware and hosted current-profile execution remain unqualified.
 
-## Next Milestone Goals
+## Current Milestone: v1.1 Muhtari Second-Core Contract Proof
 
-No next milestone has been selected. Muhtari comparison, a native playable host, a browser binding and independent adoption remain candidates in [PRODUCT-ROADMAP.md](PRODUCT-ROADMAP.md), not accepted requirements. Use `$gsd-new-milestone` to choose the next outcome and define its requirements.
+**Goal:** A separate consumer runs one exact-pinned Muhtari profile through libfuturo and observes truthful frame, input, video/audio, and host-owned save/restart behavior, showing which parts of the experimental contract transfer to another system.
+
+**Target features:**
+- One bounded NTSC digital-joystick profile backed by a reproducible public Muhtari source and a permitted battery-progress fixture.
+- Profile metadata and video output describe the selected region and indexed-color values truthfully; no implicit RGB or grayscale interpretation.
+- A relocated installed consumer verifies game-written progress across fresh processes and rejection/failure behavior while preserving the previous committed save.
+
+Snapshots, other regions and controller families, player UI, browser support, stable ABI claims, sibling edits/workflows, hosted runs, hardware, and other-platform qualification remain outside this milestone.
 
 ## Requirements
 
@@ -26,7 +33,9 @@ No next milestone has been selected. Muhtari comparison, a native playable host,
 - ✓ **SPEC-01, CONF-03, CONS-01–02, AUTO-01–03** — Phase 4 normative baseline, calibrated conformance, relocated installed consumer, and fail-closed canonical verification on local macOS arm64.
 
 ### Active
-No accepted v1 requirement remains active. CORE-03 is verified for the accepted finite exact-pin parser partition and load-preservation scope; this does not establish exhaustive parser safety. All four phases have completed plans and current passing verifier reports, and the v1.0 OpenGSD milestone audit passes. The first software release target is 0.1.0 but has not been published. Hosted CI after Phase 1, hardware, and other-target qualification remain unsupported or unrun; the hosted-run allowance remains spent.
+- [ ] **Muhtari second-core profile:** one public installed consumer proves a bounded real-core session, truthful input/time/A/V metadata, and host-owned game-progress recovery across fresh processes.
+- [ ] **Contract extension where required:** represent indexed video and regional frame cadence without mislabeling native values or widening unrelated core semantics.
+- [ ] **Reproducible evidence:** pin the public source and fixture, use an independent output/save oracle, and retain the canonical local verification route without invoking sibling workflows.
 
 ### Out of Scope
 
@@ -38,7 +47,7 @@ No accepted v1 requirement remains active. CORE-03 is verified for the accepted 
 - Mandatory machine snapshots — game-save persistence is required; continuation snapshots are separate and optional. If native restore is offered, rejection must preserve the active machine and committed progress; an incapable core/adapter must report restore unsupported before mutation.
 - Rewind, run-ahead, rollback/netplay, portable cross-core/build states and stable input movies — need real snapshot, timing, determinism and external-effect evidence first.
 - Mandatory libretro bridge or host-side legacy loader — different compatibility routes to select when a consumer needs them; neither may weaken the native contract.
-- A second real-core integration as a hidden first-milestone dependency — muhtari is the leading next comparison, subject to explicit later scope and feasibility evidence.
+- A second real-core integration as a hidden v1.0 completion dependency — v1.0 did not require Muhtari; v1.1 now scopes the second-core proof explicitly.
 - Broad OS/device/core support and numerical performance promises — only executed named profiles can be qualified; no thresholds are invented from source inspection.
 
 **Product exclusions:**
@@ -61,7 +70,7 @@ Phase 1 delivered the synthetic conformance core and public host path; Phase 2 a
 
 Read-only reviews found existing public C library/installed-package seams in [nesturbator](../docs/research/upstream-2026-10-31/09-nesturbator-integration.md) and [muhtari](../docs/research/upstream-2026-10-31/10-muhtari-integration.md). Nesturbator is the preferred first candidate because its source-level contract covers frame execution, caller-owned A/V, logical input, battery saves and snapshots. Its frame granularity, tick overshoot, palette conversion, battery-span imports and identity rules must be mapped honestly; no arbitrary-cycle/sub-frame promise is inferred.
 
-Muhtari is the leading later comparison for Atari 7800 device/save topology and rate differences. Its reviewed public API exposes HSC/EEPROM persistence but lacks machine snapshots. SameBoy remains a fallback or independently authored comparison, rather than another required first integration. A substitution must preserve the accepted real-core/progress outcome and record its evidence and scope consequences.
+Muhtari is selected for the v1.1 second-core comparison of Atari 7800 input, indexed output, regional cadence, and HSC/EEPROM persistence. The reviewed public API exposes persistent battery media but lacks machine snapshots. The selected profile is bounded; it does not claim support for every Atari device, region, or game. SameBoy remains a fallback or independently authored comparison, rather than an additional requirement.
 
 The cores retain one canonical machine implementation and their existing libretro routes. The libfuturo-owned adapter uses the pinned nesturbator public C library without requiring an upstream libfuturo release. The exact pin `2338608ab184f040620a30d17756f5e06a42d4e3` ran through the public consumer on local macOS arm64. Phase 3 added a project-generated MMC1 battery fixture, two fresh-process restore checks, and recovery from a controlled pre-rename host write failure. Phase 4 verified the same journey from relocated installed artifacts on that profile. Other-target qualification is not established. Coordinate changes upstream only for a concrete unsupported requirement that cannot be adapted honestly.
 
@@ -100,8 +109,10 @@ Choices below are accepted direction; outcomes are limited to the evidence state
 | Spec, small C-compatible SDK, conformance and focused references co-evolve in one repository | Keep obligations, examples and checks aligned while semantics change | Synthetic, selected real-core, save/restart, controlled failure and relocated installed-consumer paths pass locally |
 | Native headless integrator proof first | Prove the central consumer seam with controlled scope while preserving native/browser ambitions | Complete synthetic, real-core, save/restart and installed-consumer routes pass on local macOS arm64 |
 | Synthetic conformance core first; real-core gate mandatory | Enable deterministic development and faults while preventing synthetic-only completion | Synthetic path, exact-pin real session, save/restart, and installed-consumer acceptance pass locally |
-| Nesturbator preferred first; muhtari leading next comparison | Existing owned C APIs permit direct adapters and concrete upstream negotiation | Exact public pin and thin adapter session pass on local macOS arm64; broader compatibility unqualified |
-| Pin real-core source and generate fixture/oracle independently | Keep public reproduction exact and expected results independent from fixture generation | Nesturbulator pin `2338608ab184f040620a30d17756f5e06a42d4e3` and owned generated fixture pass through the consumer; no upstream workflow was run during this milestone. |
+| Nesturbator preferred first; Muhtari selected for the second-core proof | Existing public C APIs allow thin adapters while the contract remains experimental | The exact Nesturbator pin passed on local macOS arm64; Muhtari is selected for v1.1, with its profile and public source still to be verified through libfuturo's consumer |
+| Use canonical upstream name Nesturbator | The public project is `szTheory/nesturbator` | Current docs and future planning use Nesturbator; historical API evidence remains pinned to commit `2338608ab184f040620a30d17756f5e06a42d4e3` |
+| Challenge cross-system semantics before broad compatibility claims | A same-core version refresh and a host runtime test different layers than a second core | v1.1 selects Muhtari; finer-time/state, native play, browser qualification, and a newer public Nesturbator pin remain separately triggered outcomes |
+| Pin real-core source and generate fixture/oracle independently | Keep public reproduction exact and expected results independent from fixture generation | Nesturbator pin `2338608ab184f040620a30d17756f5e06a42d4e3` and owned generated fixture pass through the consumer; no upstream workflow was run during this milestone. |
 | Keep parser instrumentation private to tests and describe parser coverage as finite | Catch selected malformed-input and allocation failures without contaminating installed artifacts or overstating safety | The accepted exact-pin corpus and private ASan/UBSan route pass; exhaustive parser safety is not claimed. |
 | Game-written persistent saves across fresh processes are initial acceptance | Preserving progress is distinct from merely producing output or snapshot bytes | Two separate fresh restorers and controlled pre-rename recovery pass on the selected local macOS arm64 profile; broader crash/platform guarantees remain unqualified |
 | Keep durable save identity and commit policy in the host | A core's write generation is not a host's durable revision | The host envelope, exact payload acknowledgment and same-directory rename pass the selected restart/failure journey; multi-writer and power-loss recovery remain unqualified. |
@@ -133,4 +144,4 @@ At milestone selection and audit/close:
 4. Refresh the rolling product roadmap within the actual lifecycle step, preserving the distinction between accepted immediate scope and proposed future direction.
 
 ---
-*Last updated: 2026-11-01 after OpenGSD v1.0 milestone close; the selected local profile passed all four phase verifiers and the milestone audit, while the first software release remains unpublished.*
+*Last updated: 2026-11-02 after selecting the Muhtari second-core outcome for OpenGSD v1.1; requirements and phase mapping are being defined, while software release 0.1.0 remains unpublished.*

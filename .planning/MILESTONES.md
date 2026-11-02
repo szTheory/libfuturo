@@ -8,7 +8,7 @@
 
 **Key accomplishments:**
 - Established the experimental public C API, synthetic conformance core, normative contract and independent literal checks.
-- Ran the exact pinned Nesturbulator through the public consumer, with finite parser/load and allocation failure evidence and private test-only ASan/UBSan instrumentation.
+- Ran the exact pinned Nesturbator through the public consumer, with finite parser/load and allocation failure evidence and private test-only ASan/UBSan instrumentation.
 - Added host-owned save identity and commit handling, two fresh-process restorers, and controlled pre-rename failure recovery using generated fixtures and a separate oracle.
 - Built a separate consumer that completes the real session and save/restart journey from relocated installed artifacts.
 - Passed the canonical local route, all four phase verifiers, and the milestone audit for the accepted macOS arm64 profile.
@@ -21,6 +21,6 @@
 
 **Tag:** None. GSD tag creation is disabled. Product tag `v0.1.0` remains reserved for the actual software release, which has not been published.
 
-**What's next:** No next milestone is selected. Run `$gsd-new-milestone` to choose its outcome and define fresh requirements.
+**What's next:** OpenGSD v1.1 — Muhtari Second-Core Contract Proof — is selected. Requirements and phase mapping are being defined; phase execution starts only after the generated roadmap is approved.
 
 ---

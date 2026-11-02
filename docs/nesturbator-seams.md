@@ -169,7 +169,7 @@ evidence. The installed consumer proves seven selected refusals and P03
 replacement through moved public artifacts, with immediate full 8192-byte
 media comparison before three matched continuation frames.
 
-The selected dependency is `https://github.com/szTheory/nesturbulator.git` at
+The selected dependency is `https://github.com/szTheory/nesturbator.git` at
 `2338608ab184f040620a30d17756f5e06a42d4e3`. The local profile is macOS 26.6.2
 arm64, Apple Clang 21.0.0.21000101, CMake/CTest 4.4.3, SDK 26.5, Debug. The
 current instrumentation evidence has 22 actual flag records: 19 exact-pin

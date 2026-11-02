@@ -1,33 +1,12 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v1.0",
-  "phases": [
-    {
-      "number": "1",
-      "name": "Executable Synthetic Session",
-      "status": "complete"
-    },
-    {
-      "number": "2",
-      "name": "Real-Core Session and Defined Failures",
-      "status": "complete"
-    },
-    {
-      "number": "3",
-      "name": "Game Progress Across Process Restart",
-      "status": "complete"
-    },
-    {
-      "number": "4",
-      "name": "Reproducible Installed Consumer",
-      "status": "complete"
-    }
-  ],
+  "milestone": "v1.1",
+  "phases": [],
   "next": {
-    "command": "$gsd-progress",
-    "label": "Show progress",
-    "reason": "Unsure of state — showing progress"
+    "command": "$gsd-discuss-phase",
+    "label": "Discuss the first phase",
+    "reason": "Project initialized — plan your first phase"
   },
-  "updated_at": "2026-11-02T03:20:21.284Z"
+  "updated_at": "2026-11-02T15:34:40.322Z"
 }

@@ -88,7 +88,7 @@ Tracked-source recheck used git ls-files for all existing paths named as context
 This execution appendix preserves the earlier audit's `COVERED = planned`
 meaning and its dated source/planning assumptions. It records current execution
 separately; it does not convert the old rows into retroactive runtime claims.
-The exact selected source is Nesturbulator commit
+The exact selected source is Nesturbator commit
 `2338608ab184f040620a30d17756f5e06a42d4e3` from its public origin. The fresh
 canonical run identity and evidence are in `build/check/verification-identity.txt`,
 `required-results.tsv`, `ctest-output.log`, `ctest-results.junit.xml`,
@@ -145,7 +145,7 @@ The final canonical route `libfuturo-relocate.lVXlbr` is preserved in
 [`evidence/verify-2026-11-02`](evidence/verify-2026-11-02). Its identity records
 source commit `c4d908401ba4b89471812c8edb9e80dff44fd3ff`, a dirty worktree, the
 selected macOS 26.6.2 arm64 profile, Apple Clang 21.0.0.101, CMake/CTest 4.4.3,
-and the exact Nesturbulator pin. The route passed all 20 CTests and 22 required
+and the exact Nesturbator pin. The route passed all 20 CTests and 22 required
 rows, including both installed consumers. `instrumentation-scope` passed with
 10 flag-disabling/frame-pointer negative controls and 22/22 actual flag
 records; ordinary installed archives remain sanitizer-runtime-free. The

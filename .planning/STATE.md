@@ -1,36 +1,34 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.0
-status: Awaiting next milestone
-stopped_at: OpenGSD v1.0 milestone archived — next milestone not selected
-last_updated: "2026-11-02T03:25:48Z"
+milestone: v1.1
+milestone_name: Muhtari Second-Core Contract Proof
+status: planning
+last_updated: "2026-11-02T15:34:40.320Z"
 last_activity: 2026-11-02
-last_activity_desc: Milestone v1.0 completed and archived
-state_head: c4d908401ba4b89471812c8edb9e80dff44fd3ff
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 20
-  completed_plans: 20
-milestone_name: Initial experimental native headless integration
-current_phase: 04
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-01)
+See: .planning/PROJECT.md (updated 2026-11-02)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** OpenGSD v1.0 is archived; plan the next milestone when authorized. Software release target 0.1.0 remains unpublished.
+**Current focus:** OpenGSD v1.1 is defining a bounded Muhtari second-core contract proof. Software release target 0.1.0 remains unpublished.
 
 ## Current Position
 
-Phase: Milestone v1.0 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-11-01 — Milestone v1.0 completed and archived
+Status: Defining requirements
+Last activity: 2026-11-02 — Milestone v1.1 started
+
 
 ## Performance Metrics
 
@@ -84,8 +82,10 @@ Last activity: 2026-11-01 — Milestone v1.0 completed and archived
 Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); working defaults are in [WORKFLOW.md](WORKFLOW.md).
 
 - The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap. Phase 01–04 verifiers pass for the accepted local profile. CORE-03 covers the finite exact-pin parser partition and load-preservation evidence, not exhaustive parser safety.
-- The initial outcome is a native headless public consumer with a real Nesturbulator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. All four phases and 20 unique plans are complete. The [archived OpenGSD v1.0 milestone audit](milestones/v1.0-MILESTONE-AUDIT.md) passes 25/25 requirements, 22/22 integration seams, and 7/7 end-to-end flows; the original v1 requirement-set audit and prior 24/25 snapshot are retained.
-- Trusted in-process source/static cores are accepted; plugins, isolation, browser/player GUI work and muhtari comparison are deferred. Snapshot restore remains unsupported unless rejection safety is established.
+- The initial outcome is a native headless public consumer with a real Nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. All four phases and 20 unique plans are complete. The [archived OpenGSD v1.0 milestone audit](milestones/v1.0-MILESTONE-AUDIT.md) passes 25/25 requirements, 22/22 integration seams, and 7/7 end-to-end flows; the original v1 requirement-set audit and prior 24/25 snapshot are retained.
+- The maintainer selected Muhtari as the v1.1 second-core proof: one bounded public profile, truthful indexed video and regional cadence, a relocated consumer, and host-owned game-progress recovery across fresh processes. Detailed requirements and phases remain pending approval.
+- Muhtari's public API review found battery-backed media but no machine-state API; v1.1 does not claim snapshots or broad controller/region support. The v1.1 decision research and candidate triggers are recorded in [the options note](research/v1.1-options.md) and [rolling product roadmap](PRODUCT-ROADMAP.md).
+- Trusted in-process source/static cores remain the accepted trust model; plugins and isolation are deferred. Native player and browser hosts, finer-time/state work, and newer Nesturbator migration remain separate outcomes with evidence-based promotion triggers.
 - Specification and automated checks co-evolve from Phase 1. Phase 4 completed installed-consumer/conformance/automation acceptance; this did not defer early testing.
 - [Phase 01]: Keep the C API experimental, opaque-owned, synchronous, and serialized per instance.
 - [Phase 01]: Define synthetic-v1 with integer steps, Gray8 video, native signed-16 mono audio, and in-memory media.
@@ -135,7 +135,7 @@ None yet.
 ### Blockers/Concerns
 - **Release boundary:** OpenGSD milestone `v1.0` and first software release target `0.1.0` are separate. The product has not been released; GSD auto-tagging is disabled so milestone completion cannot create a product-looking `v1.0` tag. Product tag `v0.1.0` is reserved for the actual release.
 - **Profile limits:** Phase 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
-- **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing nesturbator/muhtari stops remain intact; public consumer builds must not invoke them indirectly.
+- **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing Nesturbator/Muhtari stops remain intact; public consumer builds must not invoke them indirectly. The selected integration uses public source and libfuturo-owned verification only.
 - **One-time publication/CI authority:** `szTheory/libfuturo` is public from the approved 20-file source-only tree under Apache-2.0. Run 41255584562 was the single approved hosted dispatch and succeeded. Its allowance is spent; no further hosted dispatch or retry is authorized by that approval.
 
 ## Deferred Items
@@ -144,11 +144,11 @@ No open artifact items were acknowledged at v1.0 close. Initial product deferral
 
 ## Session Continuity
 
-Last session: 2026-11-02T03:25:48Z
-Stopped at: OpenGSD v1.0 milestone archived; next milestone scope remains unselected
+Last session: 2026-11-02T15:34:40Z
+Stopped at: OpenGSD v1.1 selected; defining requirements and roadmap
 Resume file: None
-Next useful action: Run $gsd-new-milestone to choose the next outcome and define fresh requirements; do not infer a software release from the planning milestone.
+Next useful action: Approve the v1.1 requirements, then review the generated phase roadmap; do not infer a software release from the planning milestone.
 
 ## Operator Next Steps
 
-- Start the next milestone with $gsd-new-milestone
+- Continue the active $gsd-new-milestone workflow; no phase execution is authorized until its roadmap is approved.

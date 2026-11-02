@@ -9,7 +9,7 @@
 
 ### What Was Built
 - Experimental C API, synthetic conformance core, normative contract and public consumer checks.
-- Thin adapter for the exact pinned Nesturbulator build, with finite parser/load and allocation coverage.
+- Thin adapter for the exact pinned Nesturbator build, with finite parser/load and allocation coverage.
 - Host-managed save envelopes and recovery through two fresh processes, including a controlled pre-rename write failure.
 - Relocatable installed packages and a separate consumer that completes the real-core A/V and save/restart journey.
 - A canonical required-verification route with fail-closed result aggregation and exact artifact identity.
@@ -54,7 +54,7 @@
 
 | Milestone | Required CTests | Requirement outcomes | Dependency additions |
 |-----------|-----------------|-----------------------|----------------------|
-| v1.0 | 20 passed | 25/25 complete for the accepted profile | Exact pinned Nesturbulator source dependency; no dependency-count comparison captured. |
+| v1.0 | 20 passed | 25/25 complete for the accepted profile | Exact pinned Nesturbator source dependency; no dependency-count comparison captured. |
 
 ### Top Lessons (Verified Across Milestones)
 

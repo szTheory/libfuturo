@@ -95,6 +95,6 @@ and logs are preserved in the shared evidence at
 [`Phase 02 evidence`](../02-real-core-session-and-defined-failures/evidence/verify-2026-11-02/).
 
 The hosted current-profile row remains unsupported and unrun. These results
-qualify only the selected local macOS arm64 profile and exact Nesturbulator
+qualify only the selected local macOS arm64 profile and exact Nesturbator
 pin; they do not claim other targets, browser behavior, hardware accuracy, or
 exhaustive parser safety.

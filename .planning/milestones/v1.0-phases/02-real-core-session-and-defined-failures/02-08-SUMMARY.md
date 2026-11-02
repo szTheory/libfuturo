@@ -141,7 +141,7 @@ The separate plan-metadata commit records this SUMMARY and sequential state/road
 
 ## Final Canonical Route
 
-`./scripts/check.sh` exited 0 on macOS 26.6.2 arm64 with Apple Clang 21.0.0.21000101, CMake/CTest 4.4.3, SDK 26.5, Debug, and Nesturbulator source commit `2338608ab184f040620a30d17756f5e06a42d4e3`.
+`./scripts/check.sh` exited 0 on macOS 26.6.2 arm64 with Apple Clang 21.0.0.21000101, CMake/CTest 4.4.3, SDK 26.5, Debug, and Nesturbator source commit `2338608ab184f040620a30d17756f5e06a42d4e3`.
 
 - 19/19 required CTests passed; the required-result validator reported 21/21 rows passed (19 CTests, installed save/restart, installed load/refusal). The hosted current-profile row remains unsupported.
 - The corpus marker reports `executed=307/expected=307`, full immediate media checks, and three continuation frames. Allocation coverage reports 21 layouts, complete observed ordinals in unloaded and loaded histories, and balanced ownership.

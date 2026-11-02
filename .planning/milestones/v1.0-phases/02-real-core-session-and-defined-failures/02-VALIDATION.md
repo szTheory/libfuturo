@@ -212,7 +212,7 @@ that historical status for the accepted finite Phase 02 scope.
 
 The canonical `./scripts/check.sh` passed on the selected macOS 26.6.2 arm64
 profile at source commit `e23ed6f7b078fc1b0bb104390b115bea78bfd4bb`, with the
-pinned Nesturbulator source at `2338608ab184f040620a30d17756f5e06a42d4e3`.
+pinned Nesturbator source at `2338608ab184f040620a30d17756f5e06a42d4e3`.
 All 20 required CTests and 22 required result rows passed, including the 307
 fixed corpus cases, 21 allocation layouts, parser instrumentation controls,
 both installed-consumer proofs, and the supplemental I04-01 case. The hosted

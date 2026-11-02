@@ -123,7 +123,7 @@ This profile supplies the exact input and guest-time rules for
 | Session frame limit | At most `UINT32_MAX` completed frames per loaded session; the adapter rejects further positive work before entering the core. |
 | Input mask | Bits 0–7 are port 0 A/B/Select/Start/Up/Down/Left/Right; bits 8–15 are port 1 in the same order. Other bits are invalid. |
 | Input sample point | The pending masks are sampled when the next positive `lf_advance` starts. Input changes cannot affect a frame already in progress. |
-| Cumulative progress | `cumulative_units` counts completed frames. `cumulative_core_ticks` is Nesturbulator's cumulative NES half-master-clock tick count, not per-call work. Instruction-boundary completion may overshoot the nominal tick target; no wall-time deadline or sub-frame precision is promised. |
+| Cumulative progress | `cumulative_units` counts completed frames. `cumulative_core_ticks` is Nesturbator's cumulative NES half-master-clock tick count, not per-call work. Instruction-boundary completion may overshoot the nominal tick target; no wall-time deadline or sub-frame precision is promised. |
 | Video | 256 × 240 `LF_VIDEO_RGB24`, byte order R, G, B. The host supplies a byte stride of at least 768 and a byte capacity. |
 | Video touched extent | Checked extent is `(height - 1) * stride + width * 3`. Only those pixel bytes are written; row padding and bytes after the extent remain unchanged. |
 | Audio | Native-endian signed 16-bit mono interleaved PCM at 48,000/1 Hz. A successful frame produces 798 or 799 samples. |

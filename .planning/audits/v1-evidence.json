@@ -27,7 +27,7 @@
     "run_id": "libfuturo-relocate.lVXlbr",
     "source_commit": "c4d908401ba4b89471812c8edb9e80dff44fd3ff",
     "source_worktree": "dirty",
-    "dependency_origin": "https://github.com/szTheory/nesturbulator.git",
+    "dependency_origin": "https://github.com/szTheory/nesturbator.git",
     "dependency_commit": "2338608ab184f040620a30d17756f5e06a42d4e3",
     "target_profile": "Darwin/arm64",
     "os_version": "macOS 26.6.2",
@@ -54,7 +54,7 @@
   },
   "qualification_limits": [
     "CORE-03 covers the accepted finite exact-pin parser partition and load-preservation scope; it is not exhaustive parser-safety qualification.",
-    "Only the selected local macOS arm64 profile and exact Nesturbulator pin are qualified.",
+    "Only the selected local macOS arm64 profile and exact Nesturbator pin are qualified.",
     "Hosted current-profile execution is unsupported and unrun; its approval allowance is spent.",
     "Save recovery covers serialized fresh-process relaunch and controlled pre-rename failure; OS-crash, power-loss, post-rename, multi-writer, cross-core and other-platform guarantees remain unqualified.",
     "Trusted in-process native integration does not provide crash containment; broader board/title compatibility and hardware accuracy are unqualified.",
