@@ -68,6 +68,7 @@ The required CTest inventory is:
 | `muhtari_test_seam_scope` | Confirms that the test-only frame-limit seam is absent from the production archive. |
 | `muhtari_example` | Generates the owned diagnostic, verifies its exact size, SHA-256 and provenance, then runs the public C example. |
 | `muhtari_package_modes` | Builds and consumes default-off and enabled installations, rejects conflicting preloaded core targets, checks a pipe-containing relocated prefix, and rejects an explicit source override. |
+| `installed_macos_host` | Builds the native AppKit consumer from the moved installed package and verifies native launch, content/retry, input, timing, display and shutdown evidence. |
 | `nesturbator_load_corpus` | Executes all 307 literal load-matrix cases with an exact-size ASan boundary at each submitted content extent, plus unloaded/loaded-refusal preservation or classification-only destruction as assigned. |
 | `nesturbator_load_allocations` | Sweeps every observed allocation ordinal in 21 valid layout classes over unloaded and loaded histories. |
 | `nesturbator_load_positives` | Checks separate default/explicit-default, replacement/reset, and known trainer executable positives. |
@@ -85,8 +86,10 @@ The required CTest inventory is:
 
 After CTest, the canonical command runs the required relocated installed
 consumer routes `installed_consumer_save_restart`,
-`installed_consumer_load_refusal`, and `installed_muhtari_session` and records
-them as distinct results. The combined Muhtari proof uses one installed
+`installed_consumer_load_refusal`, `installed_muhtari_session`, and
+`installed_macos_host` and records them as distinct results. The host route
+also runs its own fresh CTest inventory from a relocated prefix and records
+native-process status and sanitized artifact evidence. The combined Muhtari proof uses one installed
 session executable for its normal session, refusal, frame-boundary and oracle
 controls. The independent `muhtari_example` smoke route uses the same owned
 fixture emitter from the in-tree Muhtari session target. `muhtari_package_modes`
@@ -120,7 +123,9 @@ The canonical command writes these files under `build/check/`:
   per-stage path-isolation results, generated fixture digest and provenance,
   exact installed package and consumer executable hashes, the selected
   Muhtari source and fixture identity, and refusal/boundary/oracle child
-  outcomes tied to the same installed executable.
+  outcomes tied to the same installed executable. The macOS-host report has a
+  separate relocated-prefix identity and refers to sanitized CTest inventory,
+  JUnit, log, process facts, package resolution, and executable/archive hashes.
 - `instrumentation-scope.txt` — actual per-translation-unit sanitizer and
   frame-pointer evidence, including the exact pinned core/CPU and consumer
   units; normal installed archives remain sanitizer-runtime-free.
@@ -137,6 +142,9 @@ costs appear in `ctest-output.log`. Refer to any timing with the associated
 `run_id`; these are local observed costs, not a performance guarantee.
 
 ## Evidence limits
+
+For the optional interactive AppKit launch, mapped controls, display behavior,
+and current Phase 7 limits, see the [native macOS host guide](native-macos-host.md).
 
 The current run establishes the selected local macOS arm64 profile and the
 exact pinned Nesturbator and Muhtari sources through public consumers. The
