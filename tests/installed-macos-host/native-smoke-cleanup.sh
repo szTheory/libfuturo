@@ -33,8 +33,9 @@ native_smoke_find_owned_pids() {
 
     if smoke_process_command=$("$smoke_ps_command" -p "$smoke_candidate_pid" -o command= 2>/dev/null); then
       if [ -z "$smoke_process_command" ]; then
-        echo "native host smoke: ps returned no command for PID $smoke_candidate_pid" >&2
-        return 2
+        # pgrep and ps are separate calls. A successful empty response means
+        # this candidate exited between them; continue checking other PIDs.
+        continue
       fi
     else
       smoke_ps_status=$?

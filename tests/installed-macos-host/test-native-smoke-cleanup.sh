@@ -274,6 +274,7 @@ fake_pgrep() {
   case "$DISCOVERY_SCENARIO" in
     pgrep-error) return 2 ;;
     no-match) return 1 ;;
+    multi-disappearance) printf '41\n42\n' ;;
     *) printf '41\n' ;;
   esac
 }
@@ -281,6 +282,15 @@ fake_pgrep() {
 fake_ps() {
   case "$DISCOVERY_SCENARIO" in
     ps-error) return 2 ;;
+    ps-status-one) return 1 ;;
+    disappeared) return 0 ;;
+    multi-disappearance)
+      case "$2" in
+        41) return 0 ;;
+        42) printf 'installed_macos_host --test-result-file %s\n' "$DISCOVERY_RESULT_FILE" ;;
+        *) return 2 ;;
+      esac
+      ;;
     not-owned) printf 'installed_macos_host --content fixture.nes\n' ;;
     *) printf 'installed_macos_host --test-result-file %s\n' "$DISCOVERY_RESULT_FILE" ;;
   esac
@@ -476,6 +486,20 @@ else
 fi
 native_smoke_wait_for_owned_app_exit fake_discovery_app_state fake_app_sleep 3
 
+DISCOVERY_SCENARIO=disappeared
+if fake_discovery_app_state; then
+  echo 'a candidate that disappeared before ps was incorrectly reported as running' >&2
+  exit 1
+else
+  [ "$?" -eq 1 ]
+fi
+native_smoke_wait_for_owned_app_exit fake_discovery_app_state fake_app_sleep 3
+
+DISCOVERY_SCENARIO=multi-disappearance
+DISCOVERED_PIDS=$(native_smoke_find_owned_pids \
+  fake_pgrep fake_ps installed_macos_host "$DISCOVERY_RESULT_FILE")
+[ "$DISCOVERED_PIDS" = 42 ]
+
 DISCOVERY_SCENARIO=not-owned
 if native_smoke_find_owned_pids \
     fake_pgrep fake_ps installed_macos_host "$DISCOVERY_RESULT_FILE"; then
@@ -487,6 +511,7 @@ fi
 
 run_inspection_error_case pgrep-error
 run_inspection_error_case ps-error
+run_inspection_error_case ps-status-one
 
 LAUNCHER_SCENARIO=unknown
 reset_launcher
@@ -584,4 +609,4 @@ verify_ctest_zero_exit_contract() {
 
 verify_ctest_zero_exit_contract
 
-echo 'native_smoke_cleanup: supervisor=waitid-wnowait race-control=pass unknown=preserved stop=bounded-term-kill-poll-controls child=already-exited-waited scratch-preserved result=pass'
+echo 'native_smoke_cleanup: supervisor=waitid-wnowait race-control=pass unknown=preserved discovered-disappearance=confirmed stop=bounded-term-kill-poll-controls child=already-exited-waited scratch-preserved result=pass'
