@@ -126,6 +126,8 @@ int main(int argc, const char *argv[]) {
 
     dispatch_semaphore_t firstAdvanceEntered = dispatch_semaphore_create(0);
     dispatch_semaphore_t releaseFirstAdvance = dispatch_semaphore_create(0);
+    dispatch_semaphore_t secondAdvanceEntered = dispatch_semaphore_create(0);
+    dispatch_semaphore_t releaseSecondAdvance = dispatch_semaphore_create(0);
     dispatch_semaphore_t stopped = dispatch_semaphore_create(0);
     __block LFHostSession *session = nil;
     __block LFInputState *state = nil;
@@ -134,8 +136,15 @@ int main(int argc, const char *argv[]) {
     __block NSUInteger frameCount = 0U;
     __block NSUInteger advanceCount = 0U;
     __block NSUInteger advanceStartedCount = 0U;
+    __block NSUInteger inputSampleCount = 0U;
+    __block NSUInteger mainSentinelCount = 0U;
+    NSMutableData *sampledMaskBytes = [NSMutableData
+        dataWithLength:(sizeof(kCases) / sizeof(kCases[0]) + 1U) *
+                      sizeof(uint32_t)];
+    __block uint32_t mostRecentSample = 0U;
+    __block NSUInteger callOrderStage = 0U;
+    __block BOOL callOrderPassed = YES;
     __block BOOL barrierTimedOut = NO;
-    __block BOOL mainSentinelWhileBlocked = NO;
     __block BOOL callbackFailed = NO;
     __block BOOL opened = NO;
     __block BOOL steadyStarted = NO;
@@ -145,20 +154,64 @@ int main(int argc, const char *argv[]) {
     LFHostSessionObserver observer = ^(LFHostSessionEvent event,
                                        LFHostFrame *frame,
                                        NSData *audioSamples,
-                                       NSUInteger audioCapacitySamples) {
+                                       NSUInteger audioCapacitySamples,
+                                       uint32_t inputButtons) {
       if (event == LFHostSessionEventAdvanceStarted) {
         ++advanceStartedCount;
-        if (advanceStartedCount == 1U) {
+        if (callOrderStage != 0U) {
+          callOrderPassed = NO;
+        }
+        callOrderStage = 1U;
+        if (advanceStartedCount == 2U) {
           dispatch_semaphore_signal(firstAdvanceEntered);
           const dispatch_time_t limit =
               dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5U * NSEC_PER_SEC));
           if (dispatch_semaphore_wait(releaseFirstAdvance, limit) != 0) {
             barrierTimedOut = YES;
           }
+        } else if (advanceStartedCount == 3U) {
+          dispatch_semaphore_signal(secondAdvanceEntered);
+          const dispatch_time_t limit =
+              dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5U * NSEC_PER_SEC));
+          if (dispatch_semaphore_wait(releaseSecondAdvance, limit) != 0) {
+            barrierTimedOut = YES;
+          }
         }
         return;
       }
+      if (event == LFHostSessionEventInputSampled) {
+        uint32_t expectedMask = UINT32_MAX;
+        if (inputSampleCount == 0U) {
+          expectedMask = UINT32_C(0x0001);
+        } else if (inputSampleCount <= sizeof(kCases) / sizeof(kCases[0])) {
+          expectedMask = kCases[inputSampleCount - 1U].buttons;
+        }
+        if (callOrderStage != 1U ||
+            inputSampleCount > sizeof(kCases) / sizeof(kCases[0]) ||
+            inputButtons != expectedMask) {
+          callOrderPassed = NO;
+        }
+        if (inputSampleCount <= sizeof(kCases) / sizeof(kCases[0])) {
+          uint32_t *sampledMasks = sampledMaskBytes.mutableBytes;
+          sampledMasks[inputSampleCount] = inputButtons;
+        }
+        ++inputSampleCount;
+        mostRecentSample = inputButtons;
+        callOrderStage = 2U;
+        return;
+      }
+      if (event == LFHostSessionEventCoreAdvanceStarted) {
+        if (callOrderStage != 2U || inputButtons != mostRecentSample) {
+          callOrderPassed = NO;
+        }
+        callOrderStage = 3U;
+        return;
+      }
       if (event == LFHostSessionEventAdvanceFinished) {
+        if (callOrderStage != 3U || inputButtons != mostRecentSample) {
+          callOrderPassed = NO;
+        }
+        callOrderStage = 0U;
         const BOOL valid = frame != nil && audioSamples != nil &&
                            audioCapacitySamples == 801U &&
                            (audioSamples.length % sizeof(int16_t)) == 0U &&
@@ -166,14 +219,15 @@ int main(int argc, const char *argv[]) {
                                audioCapacitySamples * sizeof(int16_t);
         if (!valid) {
           pcmStorageValid = NO;
-          callbackFailed = YES;
+          callOrderPassed = NO;
           return;
         }
         pcmOraclePassed = pcmOraclePassed &&
-            lf_muhtari_oracle_pcm_matches(
-                (const int16_t *)audioSamples.bytes,
-                audioSamples.length / sizeof(int16_t), advanceCount,
-                (char[65]){0}) != 0;
+            (advanceCount >= LF_MUHTARI_ORACLE_FRAME_COUNT ||
+             lf_muhtari_oracle_pcm_matches(
+                 (const int16_t *)audioSamples.bytes,
+                 audioSamples.length / sizeof(int16_t), advanceCount,
+                 (char[65]){0}) != 0);
         ++advanceCount;
       }
     };
@@ -182,39 +236,61 @@ int main(int argc, const char *argv[]) {
         initWithFrameHandler:^(LFHostFrame *frame) {
           const NSUInteger frameIndex = frameCount;
           ++frameCount;
-          if (frameIndex >= sizeof(kCases) / sizeof(kCases[0])) {
+          if (frameIndex > sizeof(kCases) / sizeof(kCases[0])) {
             callbackFailed = YES;
             [session stopWithCompletion:^{
               dispatch_semaphore_signal(stopped);
             }];
             return;
           }
+          const NSUInteger testIndex = frameIndex == 0U ? 0U : frameIndex - 1U;
+          const uint8_t expectedColor = frameIndex == 0U
+              ? LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR
+              : kCases[testIndex].color;
+          const uint32_t expectedMask = frameIndex == 0U
+              ? UINT32_C(0x0001)
+              : kCases[testIndex].buttons;
           const BOOL imageMatches = frameIndex == 0U
               ? lf_muhtari_oracle_first_image(
-                    frame.rawIndices.bytes, 320U, kCases[frameIndex].color) != 0
+                    frame.rawIndices.bytes, 320U, expectedColor) != 0
               : lf_muhtari_oracle_steady_image(
-                    frame.rawIndices.bytes, 320U, kCases[frameIndex].color) != 0;
+                    frame.rawIndices.bytes, 320U, expectedColor) != 0;
           if (frame.sequence != frameIndex + 1U || !imageMatches) {
             callbackFailed = YES;
+            const uint32_t *observedMasks = sampledMaskBytes.bytes;
+            const uint32_t observedMask = frameIndex < inputSampleCount
+                ? observedMasks[frameIndex]
+                : UINT32_MAX;
             (void)fprintf(stderr,
-                          "host_input_session: frame %lu did not match input "
-                          "mask 0x%04x and color 0x%02x\n",
+                          "host_input_session: frame %lu sampled 0x%04x; "
+                          "expected 0x%04x with color 0x%02x, first-row="
+                          "%02x/%02x and next-row=%02x\n",
                           (unsigned long)frame.sequence,
-                          kCases[frameIndex].buttons, kCases[frameIndex].color);
+                          observedMask,
+                          expectedMask, expectedColor,
+                          ((const uint8_t *)frame.rawIndices.bytes)
+                              [224U * 320U + 64U],
+                          ((const uint8_t *)frame.rawIndices.bytes)
+                              [224U * 320U + 319U],
+                          ((const uint8_t *)frame.rawIndices.bytes)
+                              [225U * 320U]);
             [session stopWithCompletion:^{
               dispatch_semaphore_signal(stopped);
             }];
             return;
           }
-          if (frameIndex + 1U == sizeof(kCases) / sizeof(kCases[0])) {
+          if (frameIndex == sizeof(kCases) / sizeof(kCases[0])) {
             [session stopWithCompletion:^{
               dispatch_semaphore_signal(stopped);
             }];
             return;
           }
-          const uint32_t nextMask = kCases[frameIndex + 1U].buttons;
-          transition_to_mask(view, currentMask, nextMask);
-          currentMask = nextMask;
+          if (frameIndex >= 2U) {
+            const NSUInteger nextTestIndex = frameIndex;
+            const uint32_t nextMask = kCases[nextTestIndex].buttons;
+            transition_to_mask(view, currentMask, nextMask);
+            currentMask = nextMask;
+          }
           if (frameIndex == 0U) {
             [session startSteadyUpdatesWithCompletion:^(BOOL success,
                                                         NSError *error) {
@@ -253,14 +329,17 @@ int main(int argc, const char *argv[]) {
                       opened = success;
                     }];
 
-    const dispatch_time_t enterLimit =
-        dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5U * NSEC_PER_SEC));
-    if (dispatch_semaphore_wait(firstAdvanceEntered, enterLimit) != 0) {
+    __block BOOL firstBarrierEntered = NO;
+    if (!run_loop_until(^{
+          if (!firstBarrierEntered &&
+              semaphore_completed_now(firstAdvanceEntered)) {
+            firstBarrierEntered = YES;
+          }
+          return (BOOL)(firstBarrierEntered || callbackFailed);
+        }, 5.0) || callbackFailed) {
       [session stopWithCompletion:^{ dispatch_semaphore_signal(stopped); }];
-      (void)run_loop_until(^{
-        return semaphore_completed_now(stopped);
-      }, 5.0);
-      return fail("advance barrier was not reached");
+      (void)run_loop_until(^{ return semaphore_completed_now(stopped); }, 5.0);
+      return fail("first steady-frame barrier was not reached");
     }
 
     __block BOOL mainInputProcessed = NO;
@@ -275,7 +354,7 @@ int main(int argc, const char *argv[]) {
                                    transition_to_mask(view, currentMask,
                                                       kCases[0].buttons);
                                    currentMask = kCases[0].buttons;
-                                   mainSentinelWhileBlocked = YES;
+                                   ++mainSentinelCount;
                                    mainInputProcessed = YES;
                                    dispatch_semaphore_signal(releaseFirstAdvance);
                                  }];
@@ -286,6 +365,48 @@ int main(int argc, const char *argv[]) {
         return semaphore_completed_now(stopped);
       }, 5.0);
       return fail("main-thread input sentinel did not run during the barrier");
+    }
+
+    __block BOOL secondBarrierEntered = NO;
+    const BOOL secondBarrierWaited = run_loop_until(^{
+          if (!secondBarrierEntered &&
+              semaphore_completed_now(secondAdvanceEntered)) {
+            secondBarrierEntered = YES;
+          }
+          return (BOOL)(secondBarrierEntered || callbackFailed);
+        }, 5.0);
+    if (callbackFailed) {
+      (void)run_loop_until(^{ return semaphore_completed_now(stopped); }, 5.0);
+      [state stopObserving];
+      return fail("native input and real-core oracle sequence");
+    }
+    if (!secondBarrierWaited || !secondBarrierEntered) {
+      dispatch_semaphore_signal(releaseSecondAdvance);
+      [session stopWithCompletion:^{ dispatch_semaphore_signal(stopped); }];
+      (void)run_loop_until(^{ return semaphore_completed_now(stopped); }, 5.0);
+      return fail("focus-loss barrier was not reached");
+    }
+
+    __block BOOL focusSentinelProcessed = NO;
+    (void)[NSTimer
+        scheduledTimerWithTimeInterval:0.001
+                               repeats:NO
+                                 block:^(NSTimer *timer) {
+                                   (void)timer;
+                                   [[NSNotificationCenter defaultCenter]
+                                       postNotificationName:
+                                           NSApplicationDidResignActiveNotification
+                                                     object:NSApp];
+                                   currentMask = 0U;
+                                   ++mainSentinelCount;
+                                   focusSentinelProcessed = YES;
+                                   dispatch_semaphore_signal(releaseSecondAdvance);
+                                 }];
+    if (!run_loop_until(^{ return focusSentinelProcessed; }, 2.0)) {
+      dispatch_semaphore_signal(releaseSecondAdvance);
+      [session stopWithCompletion:^{ dispatch_semaphore_signal(stopped); }];
+      (void)run_loop_until(^{ return semaphore_completed_now(stopped); }, 5.0);
+      return fail("main-thread focus-loss sentinel did not run during the barrier");
     }
 
     if (!run_loop_until(^{
@@ -299,16 +420,29 @@ int main(int argc, const char *argv[]) {
     }
     [state stopObserving];
 
+    BOOL sampledMasksMatch = YES;
+    const uint32_t *sampledMasks = sampledMaskBytes.bytes;
+    sampledMasksMatch = sampledMasks[0] == UINT32_C(0x0001);
+    for (NSUInteger index = 0U; index < sizeof(kCases) / sizeof(kCases[0]);
+         ++index) {
+      sampledMasksMatch = sampledMasksMatch &&
+                          sampledMasks[index + 1U] == kCases[index].buttons;
+    }
+
     if (!opened || !steadyStarted || callbackFailed || barrierTimedOut ||
-        !mainSentinelWhileBlocked || frameCount != sizeof(kCases) / sizeof(kCases[0]) ||
-        advanceCount != frameCount || !pcmStorageValid || !pcmOraclePassed) {
+        mainSentinelCount != 2U ||
+        frameCount != sizeof(kCases) / sizeof(kCases[0]) + 1U ||
+        advanceCount != frameCount || inputSampleCount != frameCount ||
+        callOrderStage != 0U || !callOrderPassed || !sampledMasksMatch ||
+        !pcmStorageValid ||
+        !pcmOraclePassed) {
       return fail("native input and real-core oracle sequence");
     }
 
     (void)printf(
-        "host_input_session: samples=15 native=10 release=pass both=pass "
+        "host_input_session: samples=16 native=10 release=pass both=pass "
         "mixed=pass held=pass later-change=pass queue-barrier=pass "
-        "main-sentinel=pass pcm=valid result=pass\n");
+        "focus-loss=pass call-order=pass main-sentinel=2 pcm=valid result=pass\n");
     return EXIT_SUCCESS;
   }
 }

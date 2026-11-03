@@ -205,7 +205,7 @@ if(BUILD_TESTING)
   )
   set_tests_properties(host_input_session PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "host_input_session: samples=15 native=10 release=pass both=pass mixed=pass held=pass later-change=pass queue-barrier=pass main-sentinel=pass pcm=valid result=pass"
+      "host_input_session: samples=16 native=10 release=pass both=pass mixed=pass held=pass later-change=pass queue-barrier=pass focus-loss=pass call-order=pass main-sentinel=2 pcm=valid result=pass"
     TIMEOUT 20
   )
 

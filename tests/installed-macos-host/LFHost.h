@@ -6,6 +6,7 @@
 #import <dispatch/dispatch.h>
 
 #include <stddef.h>
+#include <stdint.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -50,12 +51,15 @@ typedef NS_ENUM(NSUInteger, LFHostSessionEvent) {
   LFHostSessionEventLoadFinished = 7,
   LFHostSessionEventOutputBuffersAllocated = 8,
   LFHostSessionEventLoadAccepted = 9,
+  LFHostSessionEventInputSampled = 10,
+  LFHostSessionEventCoreAdvanceStarted = 11,
 };
 
 typedef void (^LFHostSessionObserver)(LFHostSessionEvent event,
                                       LFHostFrame *_Nullable frame,
                                       NSData *_Nullable audioSamples,
-                                      NSUInteger audioCapacitySamples);
+                                      NSUInteger audioCapacitySamples,
+                                      uint32_t inputButtons);
 typedef void * _Nullable (^LFHostOutputAllocator)(size_t count, size_t size);
 
 /* Private installed-host contract. Frames are immutable owned snapshots.
@@ -73,6 +77,8 @@ typedef void * _Nullable (^LFHostOutputAllocator)(size_t count, size_t size);
                                clock:(nullable LFHostClock)clock
                             observer:(nullable LFHostSessionObserver)observer
                      outputAllocator:(nullable LFHostOutputAllocator)outputAllocator;
+/* Thread-safe publication; the serial owner reads the latest mask before
+   each lf_set_input/lf_advance pair. */
 - (void)setInputButtons:(uint32_t)buttons;
 - (void)openContentAtPath:(NSString *)path completion:(LFHostCompletion)completion;
 - (void)startSteadyUpdatesWithCompletion:(LFHostCompletion)completion;

@@ -81,7 +81,9 @@ int main(int argc, const char *argv[]) {
     LFHostSessionObserver observer = ^(LFHostSessionEvent event,
                                        LFHostFrame *frame,
                                        NSData *audioSamples,
-                                       NSUInteger audioCapacitySamples) {
+                                       NSUInteger audioCapacitySamples,
+                                       uint32_t inputButtons) {
+      (void)inputButtons;
       if (event == LFHostSessionEventAdvanceStarted) {
         if (activeCalls != 0U || !contentReleased) {
           observerFailed = YES;
