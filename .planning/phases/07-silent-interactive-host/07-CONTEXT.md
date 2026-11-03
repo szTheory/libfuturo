@@ -113,6 +113,10 @@ The maintainer prefers copying a small, understandable helper over adding a depe
 
 No new capability was added. Keep configurable key remapping, Finder document registration/drag-and-drop, palette settings, calibrated 4:3/CRT presentation, broader player features, new profiles/platforms, and crash isolation outside this phase. Phase 8 adds audio.
 
+## User-Observed Execution Feedback (2026-11-03)
+
+The maintainer reports that the native window opens with a black canvas and visible port legend, but pressing W/A/S/D/F produces an OS-style alert beep. Treat the key response as a concrete 07-03 responder/focus symptom to reproduce and resolve through the native view. The screenshot alone does not establish a rendering defect; 07-05 owns the separate displayed-surface and palette oracle.
+
 </deferred>
 
 ---
