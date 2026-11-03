@@ -53,6 +53,7 @@ typedef NS_ENUM(NSUInteger, LFHostSessionEvent) {
   LFHostSessionEventLoadAccepted = 9,
   LFHostSessionEventInputSampled = 10,
   LFHostSessionEventCoreAdvanceStarted = 11,
+  LFHostSessionEventOutputBuffersReleased = 12,
 };
 
 typedef void (^LFHostSessionObserver)(LFHostSessionEvent event,

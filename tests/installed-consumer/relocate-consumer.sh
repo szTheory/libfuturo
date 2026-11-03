@@ -614,7 +614,7 @@ if [ "$MODE" = "--macos-host" ]; then
       "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
       "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
       --build "$HOST_CONSUMER_BUILD" --target installed_macos_host \
-      host_tracer host_content host_input host_input_session --parallel 2; then
+      host_tracer host_content host_input host_input_session host_timing --parallel 2; then
     :
   else
     exit "$?"
@@ -632,6 +632,11 @@ if [ "$MODE" = "--macos-host" ]; then
   TRACER_MARKER='host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass'
   CONTENT_MARKER='host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass'
   INPUT_MARKER='host_input: mappings=10 repeats=pass focus=first-responder,window,app lost result=pass'
+  TIMING_MARKER='host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered result=pass'
+  LIFECYCLE_CLOSE_MARKER='installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass'
+  LIFECYCLE_QUIT_MARKER='installed_macos_host: lifecycle=quit phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass'
+  LIFECYCLE_ERROR_MARKER='installed_macos_host: lifecycle=close phase=load-error owner-drained=pass main-sentinel=pass error-suppressed=pass destroy=once result=pass'
+  LIFECYCLE_MARKER='native_lifecycle: cases=advance-close,advance-quit,load-error-close result=pass'
   if ! grep -Fq "$HOST_MARKER" "$SCRATCH/macos-host.log"; then
     echo 'relocation consumer: installed native host did not emit its exact smoke marker' >&2
     cat "$SCRATCH/macos-host.log" >&2
@@ -662,12 +667,30 @@ if [ "$MODE" = "--macos-host" ]; then
     cat "$SCRATCH/macos-host.log" >&2
     exit 1
   fi
+  if ! grep -Fq "$TIMING_MARKER" "$SCRATCH/macos-host.log"; then
+    echo 'relocation consumer: exact cadence and stop-order tests did not emit their marker' >&2
+    cat "$SCRATCH/macos-host.log" >&2
+    exit 1
+  fi
+  for marker in "$LIFECYCLE_CLOSE_MARKER" "$LIFECYCLE_QUIT_MARKER" \
+      "$LIFECYCLE_ERROR_MARKER" "$LIFECYCLE_MARKER"; do
+    if ! grep -Fq "$marker" "$SCRATCH/macos-host.log"; then
+      echo 'relocation consumer: native shutdown lifecycle evidence is incomplete' >&2
+      cat "$SCRATCH/macos-host.log" >&2
+      exit 1
+    fi
+  done
   printf 'macos-host=passed\n' >> "$REPORT_TMP"
   printf 'macos-host-marker=%s\n' "$HOST_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-open-retry-marker=%s\n' "$OPEN_RETRY_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-cli-retry-marker=%s\n' "$CLI_RETRY_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-tracer-marker=%s\n' "$TRACER_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-input-marker=%s\n' "$INPUT_MARKER" >> "$REPORT_TMP"
+  printf 'macos-host-timing-marker=%s\n' "$TIMING_MARKER" >> "$REPORT_TMP"
+  printf 'macos-host-lifecycle-close-marker=%s\n' "$LIFECYCLE_CLOSE_MARKER" >> "$REPORT_TMP"
+  printf 'macos-host-lifecycle-quit-marker=%s\n' "$LIFECYCLE_QUIT_MARKER" >> "$REPORT_TMP"
+  printf 'macos-host-lifecycle-error-marker=%s\n' "$LIFECYCLE_ERROR_MARKER" >> "$REPORT_TMP"
+  printf 'macos-host-lifecycle-marker=%s\n' "$LIFECYCLE_MARKER" >> "$REPORT_TMP"
 fi
 MUHTARI_SESSION_STARTED=$(date +%s)
 if run_isolated_stage muhtari-session 30 /usr/bin/env -i \
