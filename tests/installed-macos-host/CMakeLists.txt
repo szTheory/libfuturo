@@ -222,6 +222,11 @@ target_compile_options(host_display PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
+add_executable(native_smoke_supervisor native-smoke-supervisor.c)
+target_compile_options(native_smoke_supervisor PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+)
+
 if(BUILD_TESTING)
   add_test(NAME host_tracer
     COMMAND "$<TARGET_FILE:host_tracer>" "${MUHTARI_FIXTURE_PATH}"
@@ -273,13 +278,24 @@ if(BUILD_TESTING)
     TIMEOUT 30
   )
 
+  # Supervise the installed executable directly so signals stay with a retained
+  # child identity; native_open_retry separately covers LaunchServices bundle opening.
   add_test(NAME native_window_smoke
     COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-smoke.sh"
       "$<TARGET_BUNDLE_DIR:installed_macos_host>"
       "${MUHTARI_FIXTURE_PATH}"
+      "$<TARGET_FILE:native_smoke_supervisor>"
   )
   set_tests_properties(native_window_smoke PROPERTIES
     TIMEOUT 60
+  )
+
+  add_test(NAME native_smoke_cleanup_controls
+    COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/test-native-smoke-cleanup.sh"
+      "$<TARGET_FILE:native_smoke_supervisor>"
+  )
+  set_tests_properties(native_smoke_cleanup_controls PROPERTIES
+    TIMEOUT 30
   )
 
   add_test(NAME native_open_retry
