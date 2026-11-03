@@ -1,6 +1,6 @@
 ---
 phase: 07-silent-interactive-host
-verified: 2026-11-03T08:33:12Z
+verified: 2026-11-03T08:35:20Z
 status: human_needed
 score: 10/10 must-haves verified
 covered_files:
@@ -19,6 +19,7 @@ covered_files:
   - .planning/phases/07-silent-interactive-host/07-06-SUMMARY.md
   - .planning/phases/07-silent-interactive-host/07-REVIEW.md
   - .planning/phases/07-silent-interactive-host/07-SECURITY.md
+  - .planning/phases/07-silent-interactive-host/07-UAT.md
   - .planning/phases/07-silent-interactive-host/07-VALIDATION.md
   - CMakeLists.txt
   - cmake/CheckMacOSHostEvidence.cmake
@@ -47,7 +48,7 @@ covered_files:
   - tests/installed-macos-host/run-native-lifecycle.sh
   - tests/installed-macos-host/run-native-open-retry.sh
   - tests/installed-macos-host/run-native-smoke.sh
-covered_digest: "v4:sha256:e485c9fbaae9d4f3cc7bb736073bea9b0c34d68de5926c7d0e8fc65c2c4e0542"
+covered_digest: "v4:sha256:28bf1092bcdbeda22ee5d9ac5960e964ccf6b78418f1ec25e47607ab3165aefa"
 behavior_unverified: 0
 overrides_applied: 0
 unresolved_assumptions:
@@ -128,9 +129,9 @@ human_verification:
 # Phase 7: Silent Interactive Host Verification Report
 
 **Phase Goal:** The maintainer can launch a separate macOS host from a relocated package, try a locally supplied A78 accepted by the selected Muhtari profile without audio, and control it with the keyboard. The generated diagnostic remains the automated fixture; trying a separate title is optional and does not gate completion.
-**Verified:** 2026-11-03T08:33:12Z
+**Verified:** 2026-11-03T08:35:20Z
 **Status:** human_needed
-**Verification refresh:** Yes — after commit `9cce985` and the final canonical run
+**Verification refresh:** Yes — after finalizing the 07-06 summary and UAT handoff; code remains at `9cce985`
 
 ## Goal Achievement
 
@@ -216,7 +217,7 @@ HOST-05 is assigned to Phase 8 and is not a Phase 7 requirement. Phase 7 opens n
 
 ## Human Verification Required
 
-The code and local behavior evidence pass. Human input is needed only to decide how the intentionally descriptor-less assumptions and prohibitions should be represented as normative acceptance boundaries; the tests do not resolve them. The exact unresolved items remain in frontmatter above. The display screenshot's black canvas is not evidence of a defect: generated diagnostic pixels passed actual layer capture. No separate title run is requested.
+The code and local behavior evidence pass. Human input is needed only to decide how the intentionally descriptor-less assumptions and prohibitions should be represented as normative acceptance boundaries; the tests do not resolve them. These four decisions are saved as pending in [07-UAT.md](07-UAT.md); the exact unresolved items remain in frontmatter above. The display screenshot's black canvas is not evidence of a defect: generated diagnostic pixels passed actual layer capture. No separate title run is requested.
 
 ## Gaps Summary
 
@@ -224,5 +225,5 @@ No implementation gap was found in the six Phase 7 requirements. The final canon
 
 ---
 
-_Verified: 2026-11-03T08:33:12Z_  
+_Verified: 2026-11-03T08:35:20Z_
 _Verifier: the agent (gsd-verifier)_
