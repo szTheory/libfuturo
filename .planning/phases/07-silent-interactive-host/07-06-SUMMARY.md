@@ -16,7 +16,7 @@ affects: [phase-8-audio, native-host]
 actuals:
   tokens: 25326
   tasks: 2
-  commits: 3
+  commits: 4
 
 tech-stack:
   added: []
@@ -35,6 +35,10 @@ key-files:
     - docs/development.md
     - .planning/phases/07-silent-interactive-host/07-VALIDATION.md
     - .planning/PRODUCT-ROADMAP.md
+    - tests/installed-macos-host/LFInputState.h
+    - tests/installed-macos-host/LFInputState.m
+    - tests/installed-macos-host/LFInputTests.m
+    - tests/installed-macos-host/main.m
 
 key-decisions:
   - "Keep the root CTest execution result separate from the required identity/isolation proof for the relocated host."
@@ -56,7 +60,7 @@ coverage:
         ref: "./scripts/check.sh — required installed_macos_host identity/isolation row; macos-host-package-resolution=libfuturo,nesturbator,muhtari:relocated"
         status: pass
       - kind: integration
-        ref: "build/check/relocation-reports/relocate-libfuturo-relocate.Z8m3MK.txt — source/artifact hashes and all three blocked-path stages"
+        ref: "build/check/relocation-reports/relocate-libfuturo-relocate.OipK4p.txt — source/artifact hashes and all three blocked-path stages"
         status: pass
     human_judgment: false
   - id: D2
@@ -82,11 +86,11 @@ coverage:
         status: pass
     human_judgment: false
   - id: D4
-    description: All ten native keys map to their selected logical controls, focus loss clears held state, and mapped responder events do not reach AppKit's default beep handling.
+    description: W/A/S/D/F map by typed letter or US physical position, aliases hold independently, unmapped keys are consumed without entering AppKit text handling, and focus loss clears held state.
     requirement: HOST-04
     verification:
       - kind: unit
-        ref: "relocated host CTest host_input — ten mappings, repeats, focus-loss paths and native event handling"
+        ref: "relocated host CTest host_input — ten logical controls, typed-letter/US-position aliases, independent alias holds, unmapped-key consumption, repeats and focus-loss paths"
         status: pass
       - kind: integration
         ref: "./scripts/check.sh — macos-host-input-marker and native window smoke"
@@ -199,25 +203,27 @@ status: complete
 - Calibrated the production validator with a valid report and negative controls for missing registration/report/markers, failed or timed-out children, skipped/cancelled/disabled/evidence-free tests, incorrect pins and artifact identity, missing isolation, headless-only and unexpected unsupported evidence.
 - Documented the actual moved-package local launch route, controls, content limits, cadence, shutdown behavior, silent PCM scratch, palette provenance and approximation, display geometry, and trust/scope limits.
 - Reconciled the Phase 7 validation map and rolling roadmap. Ten spec-less assumptions and three descriptor-less prohibitions remain explicitly unresolved for the phase verifier.
+- Addressed the maintainer's report that W/A/S/D/F produced system beeps: the native view now recognizes typed letters as well as the existing US physical positions, tracks aliases independently while held, and consumes unmapped game-view keys.
 
 ## Task Commits
 
 1. **Task 1: require relocated native-host evidence** — `c2dbfb4` (`feat(07-06): require relocated host evidence`).
    **Review fix:** `4ec8055` (`fix(07-06): reject malformed host ctest pid`).
 2. **Task 2: publish the local host route and final coverage** — `297f9bb` (`docs(phase-07): publish native host route and coverage`).
+3. **Maintainer-reported input follow-up:** accept typed W/A/S/D/F letters, preserve US-position controls, and consume unmapped game-view keys — `9cce985` (`fix(07-03): accept typed keys without system beeps`).
 
 ## Checks Run
 
 - cmake -DRESULT_CASES=all -P cmake/ValidateRequiredResults.cmake — production and host evidence controls passed, including the `pid-trailing-garbage` rejection and all isolated failure mutations. The malformed-PID control failed against the original parser and passed after the anchored expression was committed.
 - git diff --check, bash -n scripts/check.sh, and sh -n tests/installed-consumer/relocate-consumer.sh — passed.
-- `./scripts/check.sh` — passed after the source fix and final product documentation on macOS 26.6.2 arm64: 30/30 CTests and 35/35 required results. The relocated host passed all nine nested tests, with a separate passing identity/isolation result.
-- Final root run identity: `libfuturo-relocate.SIbjzw`; current source commit: `4ec8055c4c3d6facd138366b458fb005025ba09d`; source worktree recorded dirty because planning/user-local files were present. Exact dependency pins are Nesturbator `2338608ab184f040620a30d17756f5e06a42d4e3` and Muhtari `d5fd241e3f4d701d73867cc2e465c56a6fe6793d`.
-- Final host report: `build/check/relocation-reports/relocate-libfuturo-relocate.Z8m3MK.txt`, SHA-256 `70a7e34cd3e83aaf326308a63d110e576572565d6adaa2a7057bd736a6196ab8`. It includes all nine named host CTests, native launch/presentation/retry/lifecycle markers, hashes for the moved artifacts, and fresh CTest process facts.
-- Final measured route: configure 1 s, required build 3 s, root CTest 109 s, relocated consumer 29 s. The host-only nested suite also passed in this run.
-- GSD code review examined 24 Phase 7 source files and found one warning; the full-decimal PID check and calibrated negative control fixed it. The per-finding disposition is recorded in `07-REVIEW-DISPOSITION.md`.
-- GSD security audit closed all 17 unique declared threat rows at tailored ASVS L1 verification depth, including one low-severity accepted in-process trust risk; `threats_open: 0`. This is not an ASVS conformance claim.
+- `./scripts/check.sh` — passed after the committed input fix on macOS 26.6.2 arm64: 30/30 CTests and 35/35 required results. The relocated host passed all nine nested tests, including the expanded input marker, with a separate passing identity/isolation result. The focused `host_input` target also passed.
+- Final root run identity: `libfuturo-relocate.JKP6qK`; source commit: `9cce985dd358eac6a0b0580a53e27634adba9d90`; source worktree recorded dirty because planning/user-local files were present. Exact dependency pins are Nesturbator `2338608ab184f040620a30d17756f5e06a42d4e3` and Muhtari `d5fd241e3f4d701d73867cc2e465c56a6fe6793d`.
+- Final relocated host report: `build/check/relocation-reports/relocate-libfuturo-relocate.OipK4p.txt`, SHA-256 `86fecb19df246b4ceba442eded140519481659df1bef1fb86063e4cabdb015f1`. It includes all nine named host CTests, the typed-letter/US-position/alias input marker, native launch/presentation/retry/lifecycle markers, moved-artifact hashes, and fresh CTest process facts.
+- Final measured route: configure 1 s, required build 3 s, root CTest 109 s, relocated consumer 30 s. The host-only nested suite also passed in this run.
+- GSD code review examined 25 Phase 7 files and found one warning; the full-decimal PID check and calibrated negative control fixed it. Follow-up reviews found no additional input-fix findings. The per-finding disposition is recorded in `07-REVIEW-DISPOSITION.md`.
+- GSD security audit closed all 17 unique declared threat rows at tailored ASVS L1 verification depth, including one low-severity accepted in-process trust risk; a focused re-audit confirmed the input alias change did not reopen T-07-07/T-07-08. `threats_open: 0`. This is not an ASVS conformance claim.
 - Nyquist classification reports all six requirements automatically covered; `07-VALIDATION.md` maps both Plan 07-06 tasks and remains explicit about unresolved assumptions/prohibitions.
-- The screenshot showed a black canvas without visible loaded content. The generated diagnostic passed actual layer-pixel capture; the relocated route passed native launch/presentation, Open-panel retry and CLI retry checks. A user-title run was not performed and is optional.
+- The screenshot showed a black canvas without visible loaded content. The generated diagnostic passed actual layer-pixel capture; the relocated route passed native launch/presentation, Open-panel retry and CLI retry checks. The reported key beeps led to typed-letter aliases and unmapped-key consumption; a separate title run was not performed and remains optional.
 
 ## Decisions and Scope Limits
 
@@ -229,13 +235,13 @@ status: complete
 
 ## Issues Encountered
 
-- LaunchServices returned `kLSNoExecutableErr` in the default sandbox despite a valid signed arm64 host bundle. A scoped native GUI run passed the launch check and the complete canonical route.
+- LaunchServices returned `kLSNoExecutableErr` when the canonical check ran inside the default sandbox. The required escalated native GUI run launched the relocated app and passed the complete canonical route.
 - Validator calibration exposed two valid producer details: the consumer report contains multiple distinct success markers, and fixture-generation provenance is emitted as a colon-form line. The production validator now recognizes these exact forms and rejects conflicting/missing evidence.
 - Code review found that the positive CTest PID expression allowed trailing text. The validator now requires the entire PID field to be a positive decimal integer, and the production-control suite rejects `1234garbage` for the expected reason.
 
 ## User Setup Required
 
-None. The documented title launch is optional local dogfooding, not acceptance UAT.
+No user-run title test is required. The verifier's four decision items are saved in `07-UAT.md`; the separate-title run remains optional.
 
 ## Next Phase Readiness
 
