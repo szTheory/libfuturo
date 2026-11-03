@@ -69,6 +69,9 @@ int main(int argc, const char *argv[]) {
     __block BOOL steadyStarted = NO;
     __block BOOL observerFailed = NO;
     __block BOOL callbackFailed = NO;
+    __block BOOL contentReleasedBeforeAdvance = NO;
+    __block BOOL contentReleased = NO;
+    __block BOOL overlapRejected = NO;
 
     LFHostClock clock = ^uint64_t{
       @synchronized(clockLock) {
@@ -80,7 +83,7 @@ int main(int argc, const char *argv[]) {
                                        NSData *audioSamples,
                                        NSUInteger audioCapacitySamples) {
       if (event == LFHostSessionEventAdvanceStarted) {
-        if (activeCalls != 0U) {
+        if (activeCalls != 0U || !contentReleased) {
           observerFailed = YES;
         }
         ++activeCalls;
@@ -124,6 +127,11 @@ int main(int argc, const char *argv[]) {
         }
         return;
       }
+      if (event == LFHostSessionEventContentReleased) {
+        contentReleased = YES;
+        contentReleasedBeforeAdvance = startedCalls == 0U;
+        return;
+      }
       if (event == LFHostSessionEventInstanceDestroyed) {
         ++destroyEvents;
       }
@@ -138,8 +146,8 @@ int main(int argc, const char *argv[]) {
             [session setInputButtons:0U];
             [session
                 startSteadyUpdatesWithCompletion:^(BOOL success,
-                                                    NSString *message) {
-                  (void)message;
+                                                    NSError *error) {
+                  (void)error;
                   ++startCompletions;
                   steadyStarted = success;
                   if (!success) {
@@ -171,17 +179,28 @@ int main(int argc, const char *argv[]) {
     }
 
     [session setInputButtons:UINT32_C(0x0001)];
-    [session openContentAtPath:[NSString stringWithUTF8String:argv[1]]
-                    completion:^(BOOL success, NSString *message) {
+    NSString *fixturePath = [NSString stringWithUTF8String:argv[1]];
+    [session openContentAtPath:fixturePath
+                    completion:^(BOOL success, NSError *error) {
                       ++openCompletions;
                       opened = success;
                       if (!success) {
                         (void)fprintf(stderr, "host_tracer: open error: %s\n",
-                                      message.UTF8String);
-                      callbackFailed = YES;
+                                      error.localizedDescription.UTF8String);
+                        callbackFailed = YES;
                         [session stopWithCompletion:^{
                           dispatch_semaphore_signal(stopped);
                         }];
+                      }
+                    }];
+    [session openContentAtPath:fixturePath
+                    completion:^(BOOL success, NSError *error) {
+                      ++openCompletions;
+                      overlapRejected = !success &&
+                          [error.domain isEqualToString:LFHostSessionErrorDomain] &&
+                          error.code == LFHostSessionErrorInvalidRequest;
+                      if (!overlapRejected) {
+                        callbackFailed = YES;
                       }
                     }];
 
@@ -195,14 +214,15 @@ int main(int argc, const char *argv[]) {
 
     if (observerFailed || callbackFailed || !opened || !steadyStarted ||
         frameCount != 2U ||
-        openCompletions != 1U || startCompletions != 1U ||
+        openCompletions != 2U || startCompletions != 1U || !overlapRejected ||
         startedCalls != 2U || finishedCalls != 2U || activeCalls != 0U ||
         maximumActiveCalls != 1U || destroyEvents != 1U ||
         firstSamples != LF_MUHTARI_ORACLE_FIRST_FRAME_SAMPLES ||
         steadySamples != LF_MUHTARI_ORACLE_STEADY_FRAME_SAMPLES ||
         firstCapacity != 801U || steadyCapacity != 801U ||
         !firstImageValid || !steadyImageValid || !firstPcmValid ||
-        !steadyPcmValid || !snapshotStayedImmutable) {
+        !steadyPcmValid || !snapshotStayedImmutable ||
+        !contentReleasedBeforeAdvance) {
       if (firstFrame != nil && !firstImageValid) {
         const uint8_t *pixels = firstFrame.rawIndices.bytes;
         size_t mismatch = 0U;
@@ -253,7 +273,7 @@ int main(int argc, const char *argv[]) {
 
     (void)printf("host_tracer: profile=muhtari-ntsc-v1 startup=partial "
                  "steady=pass pcm=pass immutable=pass capacity=801 "
-                 "serialized=pass destroy=once result=pass\n");
+                 "serialized=pass overlap=pass ownership=pass destroy=once result=pass\n");
     return EXIT_SUCCESS;
   }
 }

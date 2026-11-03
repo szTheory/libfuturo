@@ -60,19 +60,37 @@
  */
 
 #import "LFHost.h"
+#import "LFContentReader.h"
 
 #include <libfuturo/libfuturo.h>
 
-#include <errno.h>
-#include <fcntl.h>
 #include <inttypes.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <time.h>
-#include <unistd.h>
+
+NSString *const LFHostSessionErrorDomain =
+    @"org.libfuturo.installed-host.session";
+NSString *const LFHostSessionCoreStatusKey = @"lf_core_status";
+
+static NSError *lf_session_error(LFHostSessionErrorCode code,
+                                 NSString *description,
+                                 NSNumber *coreStatus,
+                                 NSError *underlyingError) {
+  NSMutableDictionary *userInfo = [NSMutableDictionary dictionaryWithObject:description
+                                                                      forKey:NSLocalizedDescriptionKey];
+  if (coreStatus != nil) {
+    userInfo[LFHostSessionCoreStatusKey] = coreStatus;
+  }
+  if (underlyingError != nil) {
+    userInfo[NSUnderlyingErrorKey] = underlyingError;
+  }
+  return [NSError errorWithDomain:LFHostSessionErrorDomain
+                             code:code
+                         userInfo:userInfo];
+}
 
 static const uint32_t kWarmNTSCPalette[256] = {
     0x000000, 0x1e1e1e, 0x333333, 0x454545, 0x575757, 0x676767, 0x767676,
@@ -153,69 +171,6 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   return YES;
 }
 
-static uint8_t *lf_read_content(const char *path, size_t maxBytes,
-                                size_t *sizeOut) {
-  struct stat before = {0};
-  struct stat after = {0};
-  uint8_t *bytes = NULL;
-  size_t size = 0U;
-  size_t offset = 0U;
-  int descriptor = -1;
-  int closeStatus = 0;
-  if (path == NULL || path[0] == '\0' || sizeOut == NULL) {
-    return NULL;
-  }
-  descriptor = open(path, O_RDONLY | O_CLOEXEC);
-  if (descriptor < 0 || fstat(descriptor, &before) != 0 ||
-      !S_ISREG(before.st_mode) || before.st_size <= 0 ||
-      (uintmax_t)before.st_size > (uintmax_t)maxBytes ||
-      (uintmax_t)before.st_size > (uintmax_t)SIZE_MAX) {
-    if (descriptor >= 0) {
-      (void)close(descriptor);
-    }
-    return NULL;
-  }
-  size = (size_t)before.st_size;
-  bytes = (uint8_t *)malloc(size);
-  if (bytes == NULL) {
-    (void)close(descriptor);
-    return NULL;
-  }
-  while (offset < size) {
-    const ssize_t count = read(descriptor, bytes + offset, size - offset);
-    if (count < 0 && errno == EINTR) {
-      continue;
-    }
-    if (count <= 0) {
-      free(bytes);
-      (void)close(descriptor);
-      return NULL;
-    }
-    offset += (size_t)count;
-  }
-  {
-    uint8_t extra = 0U;
-    ssize_t count = 0;
-    do {
-      count = read(descriptor, &extra, 1U);
-    } while (count < 0 && errno == EINTR);
-    if (count != 0 || fstat(descriptor, &after) != 0 ||
-        before.st_dev != after.st_dev || before.st_ino != after.st_ino ||
-        before.st_size != after.st_size) {
-      free(bytes);
-      (void)close(descriptor);
-      return NULL;
-    }
-  }
-  closeStatus = close(descriptor);
-  if (closeStatus != 0) {
-    free(bytes);
-    return NULL;
-  }
-  *sizeOut = size;
-  return bytes;
-}
-
 static NSData *lf_display_bytes(NSData *raw) {
   if (raw.length != (NSUInteger)(320U * 242U)) {
     return nil;
@@ -238,6 +193,7 @@ static NSData *lf_display_bytes(NSData *raw) {
   dispatch_queue_t _callbackQueue;
   LFHostClock _clock;
   LFHostSessionObserver _observer;
+  LFHostOutputAllocator _outputAllocator;
   dispatch_source_t _timer;
   lf_instance *_instance;
   lf_profile _profile;
@@ -254,10 +210,12 @@ static NSData *lf_display_bytes(NSData *raw) {
   BOOL _stopQueued;
   BOOL _stopFinished;
   BOOL _callReserved;
+  BOOL _opening;
   BOOL _opened;
   BOOL _mainInvalidationPending;
   LFHostFrame *_latestFrame;
   NSMutableArray<LFHostStopCompletion> *_stopCompletions;
+  LFContentReader *_contentReader;
 }
 
 - (instancetype)initWithFrameHandler:(LFHostFrameHandler)frameHandler {
@@ -271,6 +229,18 @@ static NSData *lf_display_bytes(NSData *raw) {
                        callbackQueue:(dispatch_queue_t)callbackQueue
                                clock:(LFHostClock)clock
                             observer:(LFHostSessionObserver)observer {
+  return [self initWithFrameHandler:frameHandler
+                      callbackQueue:callbackQueue
+                              clock:clock
+                           observer:observer
+                    outputAllocator:nil];
+}
+
+- (instancetype)initWithFrameHandler:(LFHostFrameHandler)frameHandler
+                       callbackQueue:(dispatch_queue_t)callbackQueue
+                               clock:(LFHostClock)clock
+                            observer:(LFHostSessionObserver)observer
+                     outputAllocator:(LFHostOutputAllocator)outputAllocator {
   self = [super init];
   if (self != nil) {
     static uint64_t nextGeneration = 0U;
@@ -286,8 +256,16 @@ static NSData *lf_display_bytes(NSData *raw) {
       _clock = ^uint64_t{ return lf_monotonic_nanoseconds(); };
     }
     _observer = [observer copy];
+    if (outputAllocator != nil) {
+      _outputAllocator = [outputAllocator copy];
+    } else {
+      _outputAllocator = ^void *(size_t count, size_t size) {
+        return calloc(count, size);
+      };
+    }
     _frameHandler = [frameHandler copy];
     _stopCompletions = [NSMutableArray array];
+    _contentReader = [[LFContentReader alloc] init];
   }
   return self;
 }
@@ -316,12 +294,12 @@ static NSData *lf_display_bytes(NSData *raw) {
 
 - (void)deliverOpenCompletion:(LFHostCompletion)completion
                       success:(BOOL)success
-                      message:(NSString *)message {
+                        error:(NSError *)error {
   if (completion == nil) {
     return;
   }
   dispatch_async(_callbackQueue, ^{
-    completion(success, message);
+    completion(success, error);
   });
 }
 
@@ -525,21 +503,41 @@ static NSData *lf_display_bytes(NSData *raw) {
 }
 
 - (void)openContentAtPath:(NSString *)path completion:(LFHostCompletion)completion {
-  if (path.length == 0U || [self isStopping]) {
+  BOOL canOpen = NO;
+  @synchronized(self) {
+    canOpen = path.length > 0U && !_stopping && !_opening && !_opened;
+    if (canOpen) {
+      _opening = YES;
+    }
+  }
+  if (!canOpen) {
     [self deliverOpenCompletion:completion success:NO
-                        message:@"The selected content could not be opened."];
+                          error:lf_session_error(
+                                    LFHostSessionErrorInvalidRequest,
+                                    @"The selected content could not be opened.",
+                                    nil, nil)];
     return;
   }
   dispatch_async(_queue, ^{
     if ([self isStopping]) {
-      [self deliverOpenCompletion:completion success:NO
-                          message:@"The selected content could not be opened."];
+      [self stopWithCompletion:^{
+        [self deliverOpenCompletion:completion success:NO
+                              error:lf_session_error(
+                                        LFHostSessionErrorInvalidRequest,
+                                        @"The selected content could not be opened.",
+                                        nil, nil)];
+      }];
       return;
     }
     self->_profile = (lf_profile){.struct_size = sizeof(self->_profile)};
     if (![self reserveCoreCall]) {
-      [self deliverOpenCompletion:completion success:NO
-                          message:@"The selected content could not be opened."];
+      [self stopWithCompletion:^{
+        [self deliverOpenCompletion:completion success:NO
+                              error:lf_session_error(
+                                        LFHostSessionErrorInvalidRequest,
+                                        @"The selected content could not be opened.",
+                                        nil, nil)];
+      }];
       return;
     }
     const lf_status profileStatus =
@@ -551,78 +549,120 @@ static NSData *lf_display_bytes(NSData *raw) {
         message = @"The installed profile is unavailable.";
       }
       [self stopWithCompletion:^{
-        [self deliverOpenCompletion:completion success:NO message:message];
+        [self deliverOpenCompletion:completion
+                            success:NO
+                              error:lf_session_error(
+                                        LFHostSessionErrorProfile, message,
+                                        @(profileStatus), nil)];
       }];
       return;
     }
-    size_t contentSize = 0U;
-    uint8_t *contentBytes = lf_read_content(path.fileSystemRepresentation,
-                                            self->_profile.max_content_bytes,
-                                            &contentSize);
-    if (contentBytes == NULL) {
+    NSError *readerError = nil;
+    NSData *contentBytes = [self->_contentReader
+        readAtPath:path
+      maximumBytes:self->_profile.max_content_bytes
+             error:&readerError];
+    if (contentBytes == nil) {
       [self stopWithCompletion:^{
         [self deliverOpenCompletion:completion success:NO
-                            message:@"The selected content is invalid or unavailable."];
+                              error:lf_session_error(
+                                        LFHostSessionErrorReader,
+                                        @"The selected content is invalid or unavailable.",
+                                        nil, readerError)];
       }];
       return;
     }
     if (![self reserveCoreCall]) {
-      free(contentBytes);
+      contentBytes = nil;
       [self stopWithCompletion:^{
         [self deliverOpenCompletion:completion success:NO
-                            message:@"The selected content could not be opened."];
+                              error:lf_session_error(
+                                        LFHostSessionErrorInvalidRequest,
+                                        @"The selected content could not be opened.",
+                                        nil, nil)];
       }];
       return;
     }
     lf_status status = lf_create("muhtari-ntsc-v1", NULL, &self->_instance);
     [self releaseCoreCall];
+    if (self->_instance != NULL && self->_observer != nil) {
+      self->_observer(LFHostSessionEventInstanceCreated, nil, nil, 0U);
+    }
     if (status != LF_OK || self->_instance == NULL) {
-      free(contentBytes);
+      contentBytes = nil;
       [self stopWithCompletion:^{
         [self deliverOpenCompletion:completion success:NO
-                            message:@"The session could not be created."];
+                              error:lf_session_error(
+                                        LFHostSessionErrorCreate,
+                                        @"The session could not be created.",
+                                        @(status), nil)];
       }];
       return;
     }
     lf_load_request load = {
         .struct_size = sizeof(load),
-        .content_data = contentBytes,
-        .content_size_bytes = contentSize,
+        .content_data = contentBytes.bytes,
+        .content_size_bytes = contentBytes.length,
         .configuration_id = NULL,
     };
     lf_load_result loaded = {.struct_size = sizeof(loaded)};
     if (![self reserveCoreCall]) {
-      free(contentBytes);
+      contentBytes = nil;
       [self stopWithCompletion:^{
         [self deliverOpenCompletion:completion success:NO
-                            message:@"The selected content could not be loaded."];
+                              error:lf_session_error(
+                                        LFHostSessionErrorLoad,
+                                        @"The selected content could not be loaded.",
+                                        nil, nil)];
       }];
       return;
     }
+    if (self->_observer != nil) {
+      self->_observer(LFHostSessionEventLoadStarted, nil, nil, 0U);
+    }
     status = lf_load(self->_instance, &load, &loaded);
     [self releaseCoreCall];
-    free(contentBytes);
+    contentBytes = nil;
+    if (self->_observer != nil) {
+      self->_observer(LFHostSessionEventContentReleased, nil, nil, 0U);
+      self->_observer(LFHostSessionEventLoadFinished, nil, nil, 0U);
+    }
     if (status != LF_OK || loaded.loaded != 1U ||
-        loaded.content_size_bytes != contentSize) {
+        loaded.content_size_bytes != load.content_size_bytes) {
       [self stopWithCompletion:^{
         [self deliverOpenCompletion:completion success:NO
-                            message:@"The selected content could not be loaded."];
+                              error:lf_session_error(
+                                        LFHostSessionErrorLoad,
+                                        @"The selected content could not be loaded.",
+                                        @(status), nil)];
       }];
       return;
+    }
+    if (self->_observer != nil) {
+      self->_observer(LFHostSessionEventLoadAccepted, nil, nil, 0U);
     }
     self->_videoBytes = (size_t)self->_profile.video_width *
                         (size_t)self->_profile.video_height;
     self->_audioCapacity = self->_profile.max_audio_samples_per_call;
-    self->_video = (uint8_t *)calloc(self->_videoBytes, sizeof(*self->_video));
-    self->_audio = (int16_t *)calloc(self->_audioCapacity, sizeof(*self->_audio));
+    self->_video = (uint8_t *)self->_outputAllocator(self->_videoBytes,
+                                                     sizeof(*self->_video));
+    self->_audio = (int16_t *)self->_outputAllocator(self->_audioCapacity,
+                                                      sizeof(*self->_audio));
     if (self->_video == NULL || self->_audio == NULL) {
       [self stopWithCompletion:^{
         [self deliverOpenCompletion:completion success:NO
-                            message:@"The session output buffers could not be allocated."];
+                              error:lf_session_error(
+                                        LFHostSessionErrorOutputAllocation,
+                                        @"The session output buffers could not be allocated.",
+                                        nil, nil)];
       }];
       return;
     }
+    if (self->_observer != nil) {
+      self->_observer(LFHostSessionEventOutputBuffersAllocated, nil, nil, 0U);
+    }
     @synchronized(self) {
+      self->_opening = NO;
       self->_opened = YES;
     }
     self->_clockOrigin = self->_clock();
@@ -630,11 +670,14 @@ static NSData *lf_display_bytes(NSData *raw) {
     if (![self advanceOne]) {
       [self stopWithCompletion:^{
         [self deliverOpenCompletion:completion success:NO
-                            message:@"The first profile interval failed."];
+                              error:lf_session_error(
+                                        LFHostSessionErrorAdvance,
+                                        @"The first profile interval failed.",
+                                        nil, nil)];
       }];
       return;
     }
-    [self deliverOpenCompletion:completion success:YES message:@""];
+    [self deliverOpenCompletion:completion success:YES error:nil];
   });
 }
 
@@ -648,12 +691,15 @@ static NSData *lf_display_bytes(NSData *raw) {
       started = [self startTimer];
     }
     if (started) {
-      [self deliverOpenCompletion:completion success:YES message:@""];
+      [self deliverOpenCompletion:completion success:YES error:nil];
       return;
     }
     [self stopWithCompletion:^{
       [self deliverOpenCompletion:completion success:NO
-                          message:@"The profile scheduler could not start."];
+                            error:lf_session_error(
+                                      LFHostSessionErrorScheduler,
+                                      @"The profile scheduler could not start.",
+                                      nil, nil)];
     }];
   });
 }

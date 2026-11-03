@@ -24,6 +24,8 @@ typedef struct ReaderProbe {
   BOOL truncateBeforeRead;
   BOOL growAfterFirstRead;
   BOOL interruptFirstRead;
+  const char *growthPath;
+  const char *truncatePath;
 } ReaderProbe;
 
 static int fail(const char *caseName) {
@@ -77,17 +79,28 @@ static LFContentReader *readerWithProbe(ReaderProbe *probe) {
       return -1;
     }
     if (probe->truncateBeforeRead && probe->readCalls == 1U) {
-      if (ftruncate(descriptor, 0) != 0) {
+      const int writer = open(probe->truncatePath,
+                              O_WRONLY | O_CLOEXEC);
+      if (writer < 0 || ftruncate(writer, 0) != 0) {
+        if (writer >= 0) {
+          (void)close(writer);
+        }
         return -1;
       }
+      (void)close(writer);
     }
     const ssize_t result = read(descriptor, bytes, count);
     if (result > 0 && probe->growAfterFirstRead && probe->readCalls == 1U) {
       const uint8_t extra = UINT8_C(0xA5);
-      if (pwrite(descriptor, &extra, sizeof(extra),
-                 (off_t)probe->fileSize) != 1) {
+      const int writer = open(probe->growthPath, O_WRONLY | O_CLOEXEC);
+      if (writer < 0 ||
+          pwrite(writer, &extra, sizeof(extra), (off_t)probe->fileSize) != 1) {
+        if (writer >= 0) {
+          (void)close(writer);
+        }
         return -1;
       }
+      (void)close(writer);
     }
     return result;
   };
@@ -116,13 +129,19 @@ static int checkSizeCases(NSString *directory) {
     if (!writeSizedFile(path, sizes[index])) {
       return fail("create size fixture");
     }
-    NSError *error = nil;
-    NSData *content = [[LFContentReader alloc]
-        readAtPath:path maximumBytes:kMaximumBytes error:&error];
     const BOOL shouldSucceed = sizes[index] > 0U && sizes[index] <= kMaximumBytes;
+    ReaderProbe probe = {0};
+    NSError *error = nil;
+    NSData *content = [readerWithProbe(&probe)
+        readAtPath:path maximumBytes:kMaximumBytes error:&error];
     if ((content != nil) != shouldSucceed ||
         (content != nil && content.length != sizes[index]) ||
-        (content == nil && error == nil)) {
+        (content == nil && error == nil) || probe.openCalls != 1U ||
+        probe.closeCalls != 1U ||
+        probe.statCalls != (shouldSucceed ? 2U : 1U) ||
+        probe.allocationCalls != (shouldSucceed ? 1U : 0U) ||
+        probe.freeCalls != (shouldSucceed ? 1U : 0U) ||
+        (shouldSucceed ? probe.readCalls < 2U : probe.readCalls != 0U)) {
       (void)unlink(path.fileSystemRepresentation);
       return fail("empty and exact extent boundaries");
     }
@@ -136,11 +155,14 @@ static int checkNonRegularCases(NSString *directory) {
   if (mkdir(directoryPath.fileSystemRepresentation, S_IRWXU) != 0) {
     return fail("create directory fixture");
   }
+  ReaderProbe directoryProbe = {0};
   NSError *error = nil;
-  NSData *content = [[LFContentReader alloc]
+  NSData *content = [readerWithProbe(&directoryProbe)
       readAtPath:directoryPath maximumBytes:kMaximumBytes error:&error];
   (void)rmdir(directoryPath.fileSystemRepresentation);
-  if (content != nil || error == nil) {
+  if (content != nil || error == nil || directoryProbe.openCalls != 1U ||
+      directoryProbe.statCalls != 1U || directoryProbe.readCalls != 0U ||
+      directoryProbe.allocationCalls != 0U || directoryProbe.closeCalls != 1U) {
     return fail("reject directory");
   }
 
@@ -148,11 +170,14 @@ static int checkNonRegularCases(NSString *directory) {
   if (mkfifo(fifoPath.fileSystemRepresentation, S_IRUSR | S_IWUSR) != 0) {
     return fail("create fifo fixture");
   }
+  ReaderProbe fifoProbe = {0};
   error = nil;
-  content = [[LFContentReader alloc]
+  content = [readerWithProbe(&fifoProbe)
       readAtPath:fifoPath maximumBytes:kMaximumBytes error:&error];
   (void)unlink(fifoPath.fileSystemRepresentation);
-  if (content != nil || error == nil) {
+  if (content != nil || error == nil || fifoProbe.openCalls != 1U ||
+      fifoProbe.statCalls != 1U || fifoProbe.readCalls != 0U ||
+      fifoProbe.allocationCalls != 0U || fifoProbe.closeCalls != 1U) {
     return fail("reject fifo without blocking");
   }
   return EXIT_SUCCESS;
@@ -163,12 +188,15 @@ static int checkUnreadableFile(NSString *directory) {
   if (!writeSizedFile(path, 1U) || chmod(path.fileSystemRepresentation, 0U) != 0) {
     return fail("create unreadable fixture");
   }
+  ReaderProbe probe = {0};
   NSError *error = nil;
-  NSData *content = [[LFContentReader alloc]
+  NSData *content = [readerWithProbe(&probe)
       readAtPath:path maximumBytes:kMaximumBytes error:&error];
   (void)chmod(path.fileSystemRepresentation, S_IRUSR | S_IWUSR);
   (void)unlink(path.fileSystemRepresentation);
-  if (content != nil || error == nil) {
+  if (content != nil || error == nil || probe.openCalls != 1U ||
+      probe.statCalls != 0U || probe.allocationCalls != 0U ||
+      probe.closeCalls != 0U) {
     return fail("reject unreadable file");
   }
   return EXIT_SUCCESS;
@@ -180,12 +208,26 @@ static int checkInjectedFailures(NSString *directory) {
     return fail("create injected fixture");
   }
 
-  ReaderProbe openProbe = {.rejectOpen = YES};
+  NSString *missingPath = [directory stringByAppendingPathComponent:
+      @"generated-sentinel-missing.a78"];
+  ReaderProbe missingProbe = {0};
   NSError *error = nil;
-  NSData *content = [readerWithProbe(&openProbe)
+  NSData *content = [readerWithProbe(&missingProbe)
+      readAtPath:missingPath maximumBytes:kMaximumBytes error:&error];
+  if (content != nil || error == nil ||
+      error.code != LFContentReaderErrorOpen || missingProbe.openCalls != 1U ||
+      missingProbe.closeCalls != 0U || missingProbe.allocationCalls != 0U ||
+      [error.localizedDescription containsString:missingPath.lastPathComponent]) {
+    (void)unlink(path.fileSystemRepresentation);
+    return fail("missing file refusal without path disclosure");
+  }
+
+  ReaderProbe openProbe = {.rejectOpen = YES};
+  error = nil;
+  content = [readerWithProbe(&openProbe)
       readAtPath:path maximumBytes:kMaximumBytes error:&error];
   if (content != nil || error == nil || openProbe.closeCalls != 0U ||
-      openProbe.allocationCalls != 0U ||
+      openProbe.openCalls != 1U || openProbe.allocationCalls != 0U ||
       [error.localizedDescription containsString:path.lastPathComponent]) {
     (void)unlink(path.fileSystemRepresentation);
     return fail("generic open refusal");
@@ -202,7 +244,8 @@ static int checkInjectedFailures(NSString *directory) {
     return fail("allocation refusal cleanup");
   }
 
-  ReaderProbe shortProbe = {.truncateBeforeRead = YES};
+  ReaderProbe shortProbe = {.truncateBeforeRead = YES,
+                            .truncatePath = path.fileSystemRepresentation};
   error = nil;
   content = [readerWithProbe(&shortProbe)
       readAtPath:path maximumBytes:kMaximumBytes error:&error];
@@ -218,7 +261,9 @@ static int checkInjectedFailures(NSString *directory) {
     (void)unlink(path.fileSystemRepresentation);
     return fail("recreate injected fixture");
   }
-  ReaderProbe growthProbe = {.fileSize = 32U, .growAfterFirstRead = YES};
+  ReaderProbe growthProbe = {.fileSize = 32U,
+                             .growAfterFirstRead = YES,
+                             .growthPath = path.fileSystemRepresentation};
   error = nil;
   content = [readerWithProbe(&growthProbe)
       readAtPath:path maximumBytes:kMaximumBytes error:&error];

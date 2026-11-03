@@ -626,10 +626,16 @@ if [ "$MODE" = "--macos-host" ]; then
     exit "$?"
   fi
   HOST_MARKER='installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass'
-  TRACER_MARKER='host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass destroy=once result=pass'
+  OPEN_RETRY_MARKER='installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass'
+  TRACER_MARKER='host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass'
   CONTENT_MARKER='host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass'
   if ! grep -Fq "$HOST_MARKER" "$SCRATCH/macos-host.log"; then
     echo 'relocation consumer: installed native host did not emit its exact smoke marker' >&2
+    cat "$SCRATCH/macos-host.log" >&2
+    exit 1
+  fi
+  if ! grep -Fq "$OPEN_RETRY_MARKER" "$SCRATCH/macos-host.log"; then
+    echo 'relocation consumer: native picker cancel/error/retry flow did not emit its exact marker' >&2
     cat "$SCRATCH/macos-host.log" >&2
     exit 1
   fi
@@ -645,6 +651,7 @@ if [ "$MODE" = "--macos-host" ]; then
   fi
   printf 'macos-host=passed\n' >> "$REPORT_TMP"
   printf 'macos-host-marker=%s\n' "$HOST_MARKER" >> "$REPORT_TMP"
+  printf 'macos-host-open-retry-marker=%s\n' "$OPEN_RETRY_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-tracer-marker=%s\n' "$TRACER_MARKER" >> "$REPORT_TMP"
 fi
 MUHTARI_SESSION_STARTED=$(date +%s)

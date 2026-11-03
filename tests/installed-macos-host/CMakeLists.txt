@@ -104,8 +104,10 @@ find_library(APPKIT_FRAMEWORK AppKit REQUIRED)
 find_library(FOUNDATION_FRAMEWORK Foundation REQUIRED)
 find_library(QUARTZCORE_FRAMEWORK QuartzCore REQUIRED)
 find_library(COREGRAPHICS_FRAMEWORK CoreGraphics REQUIRED)
+find_library(UNIFORMTYPEIDENTIFIERS_FRAMEWORK UniformTypeIdentifiers REQUIRED)
 
-add_executable(installed_macos_host MACOSX_BUNDLE main.m LFHostSession.m)
+add_executable(installed_macos_host MACOSX_BUNDLE
+  main.m LFHostSession.m LFContentReader.m)
 set_target_properties(installed_macos_host PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.installed-host
   MACOSX_BUNDLE_BUNDLE_NAME libfuturo
@@ -118,13 +120,14 @@ target_link_libraries(installed_macos_host PRIVATE
   "${FOUNDATION_FRAMEWORK}"
   "${QUARTZCORE_FRAMEWORK}"
   "${COREGRAPHICS_FRAMEWORK}"
+  "${UNIFORMTYPEIDENTIFIERS_FRAMEWORK}"
 )
 target_compile_options(installed_macos_host PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
-add_executable(host_tracer LFHostTests.m LFHostSession.m)
+add_executable(host_tracer LFHostTests.m LFHostSession.m LFContentReader.m)
 target_include_directories(host_tracer PRIVATE "${MUHTARI_ORACLE_INCLUDE_DIR}")
 target_link_libraries(host_tracer PRIVATE
   libfuturo::libfuturo
@@ -135,7 +138,7 @@ target_compile_options(host_tracer PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
-add_executable(host_content LFContentTests.m)
+add_executable(host_content LFContentTests.m LFContentReader.m)
 target_link_libraries(host_content PRIVATE "${FOUNDATION_FRAMEWORK}")
 target_compile_options(host_content PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
@@ -148,7 +151,7 @@ if(BUILD_TESTING)
   )
   set_tests_properties(host_tracer PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass destroy=once result=pass"
+      "host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass"
     TIMEOUT 15
   )
 
@@ -167,6 +170,17 @@ if(BUILD_TESTING)
   set_tests_properties(native_window_smoke PROPERTIES
     PASS_REGULAR_EXPRESSION
       "installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass"
+    TIMEOUT 60
+  )
+
+  add_test(NAME native_open_retry
+    COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-open-retry.sh"
+      "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+      "${MUHTARI_FIXTURE_PATH}"
+  )
+  set_tests_properties(native_open_retry PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass"
     TIMEOUT 60
   )
 endif()
