@@ -16,30 +16,44 @@ RESULT_FILE=$SCRATCH/result.txt
 PROGRESS_FILE=$RESULT_FILE.progress
 OPEN_PID=
 current_test_pids() {
-  for CANDIDATE_PID in $(/usr/bin/pgrep -x installed_macos_host 2>/dev/null || true); do
-    PROCESS_COMMAND=$(/bin/ps -p "$CANDIDATE_PID" -o command= 2>/dev/null || true)
-    case "$PROCESS_COMMAND" in
-      *"$RESULT_FILE"*) echo "$CANDIDATE_PID" ;;
-    esac
-  done
+  native_smoke_find_owned_pids /usr/bin/pgrep /bin/ps installed_macos_host "$RESULT_FILE"
 }
 signal_test_app() {
-  SIGNAL=$1
-  for CANDIDATE_PID in $(current_test_pids); do
-    /bin/kill "-$SIGNAL" "$CANDIDATE_PID" 2>/dev/null || true
-  done
+  native_smoke_signal_owned_processes \
+    /usr/bin/pgrep /bin/ps installed_macos_host "$RESULT_FILE" /bin/kill "$1"
 }
 test_app_is_running() {
-  [ -n "$(current_test_pids)" ]
+  if TEST_APP_PIDS=$(current_test_pids); then
+    if [ -n "$TEST_APP_PIDS" ]; then
+      return 0
+    fi
+    echo 'native host smoke: process inspection returned an empty running-process list' >&2
+    return 2
+  else
+    TEST_APP_DISCOVERY_STATUS=$?
+    case "$TEST_APP_DISCOVERY_STATUS" in
+      1) return 1 ;;
+      *) echo 'native host smoke: could not establish whether the owned app is running' >&2; return 2 ;;
+    esac
+  fi
 }
 cleanup_sleep() {
   /bin/sleep "$1"
 }
 terminate_test_app() {
-  native_smoke_terminate_owned_app signal_test_app test_app_is_running cleanup_sleep 50 50
+  native_smoke_terminate_owned_process signal_test_app test_app_is_running cleanup_sleep 50 50
 }
 preserve_smoke_scratch() {
-  echo "native host smoke: owned app did not exit after SIGKILL; preserving $1; owned PIDs: $(current_test_pids)" >&2
+  if PRESERVED_OWNED_PIDS=$(current_test_pids); then
+    echo "native host smoke: cleanup could not be confirmed; preserving $1; owned PIDs: $PRESERVED_OWNED_PIDS" >&2
+  else
+    PRESERVE_DISCOVERY_STATUS=$?
+    if [ "$PRESERVE_DISCOVERY_STATUS" -eq 1 ]; then
+      echo "native host smoke: cleanup could not be confirmed; preserving $1; no matching app process remains" >&2
+    else
+      echo "native host smoke: process state is unknown; preserving $1" >&2
+    fi
+  fi
 }
 remove_smoke_scratch() {
   /bin/rm -rf "$1"
@@ -102,13 +116,14 @@ if ! /usr/bin/grep -Fqx "$PRODUCTION_VIEW_EXPECTED" "$RESULT_FILE"; then
   echo 'native host smoke: production-view result marker is missing' >&2
   exit 1
 fi
-ATTEMPT=0
-while [ -n "$(current_test_pids)" ] && [ "$ATTEMPT" -lt 50 ]; do
-  /bin/sleep 0.1
-  ATTEMPT=$((ATTEMPT + 1))
-done
-if [ -n "$(current_test_pids)" ]; then
-  echo 'native host smoke: app wrote success but did not exit' >&2
+if native_smoke_wait_for_owned_app_exit test_app_is_running cleanup_sleep 50; then
+  :
+else
+  APP_EXIT_STATUS=$?
+  case "$APP_EXIT_STATUS" in
+    1) echo 'native host smoke: app wrote success but did not exit' >&2 ;;
+    *) echo 'native host smoke: app exit could not be confirmed because process inspection failed' >&2 ;;
+  esac
   exit 1
 fi
 stop_open_launcher
