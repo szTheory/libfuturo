@@ -213,8 +213,8 @@ native_smoke_terminate_owned_process() {
 }
 
 # Bound TERM/KILL polling of the supervised app and reap the supervisor only
-# after its status confirms that the app exited. The app result file determines
-# smoke success; the app's exit status is used only to reap its supervisor.
+# after its status confirms that the app exited. Smoke success requires both the
+# expected result markers and a zero app exit status.
 native_smoke_stop_owned_child() {
   smoke_child_pid=$1
   smoke_child_signal_command=$2
