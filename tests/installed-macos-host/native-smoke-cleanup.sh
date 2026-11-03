@@ -62,6 +62,7 @@ native_smoke_find_owned_pids() {
 # remain distinct; malformed or missing status is also unknown.
 native_smoke_read_supervisor_state() {
   smoke_supervisor_status_path=$1
+  smoke_supervisor_exit_status=
   if smoke_supervisor_status_line=$(cat "$smoke_supervisor_status_path" 2>/dev/null); then
     :
   else
@@ -78,6 +79,7 @@ native_smoke_read_supervisor_state() {
       ;;
     exited)
       [ "$#" -eq 3 ] || return 2
+      smoke_supervisor_exit_status=$2
       smoke_supervisor_ack=$3
       ;;
     unknown)
@@ -91,6 +93,21 @@ native_smoke_read_supervisor_state() {
   esac
   case "$smoke_supervisor_ack" in
     ''|*[!0-9]*) return 2 ;;
+  esac
+}
+
+native_smoke_require_successful_app_exit() {
+  smoke_app_exit_status=$1
+  case "$smoke_app_exit_status" in
+    0) return 0 ;;
+    ''|*[!0-9]*)
+      echo 'native host smoke: app exit status is malformed' >&2
+      return 1
+      ;;
+    *)
+      echo "native host smoke: app exited with status $smoke_app_exit_status after writing success markers" >&2
+      return 1
+      ;;
   esac
 }
 
