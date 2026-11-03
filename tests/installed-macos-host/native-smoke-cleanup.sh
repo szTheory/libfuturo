@@ -298,8 +298,13 @@ native_smoke_cleanup_failed_run() {
   fi
 
   if [ "$smoke_cleanup_status" -eq 0 ]; then
-    "$smoke_remove_scratch_command" "$smoke_scratch_path"
-    return $?
+    if "$smoke_remove_scratch_command" "$smoke_scratch_path"; then
+      return 0
+    else
+      smoke_remove_status=$?
+      "$smoke_preserve_scratch_command" "$smoke_scratch_path" || true
+      return "$smoke_remove_status"
+    fi
   fi
 
   "$smoke_preserve_scratch_command" "$smoke_scratch_path" || true
@@ -313,8 +318,13 @@ native_smoke_cleanup_successful_run() {
   smoke_scratch_path=$4
 
   if "$smoke_stop_launcher_command"; then
-    "$smoke_remove_scratch_command" "$smoke_scratch_path"
-    return $?
+    if "$smoke_remove_scratch_command" "$smoke_scratch_path"; then
+      return 0
+    else
+      smoke_remove_status=$?
+      "$smoke_preserve_scratch_command" "$smoke_scratch_path" || true
+      return "$smoke_remove_status"
+    fi
   else
     smoke_stop_status=$?
   fi

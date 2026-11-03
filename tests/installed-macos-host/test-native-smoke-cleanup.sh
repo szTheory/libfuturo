@@ -3,6 +3,24 @@ set -eu
 
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
 . "$SCRIPT_DIR/native-smoke-cleanup.sh"
+CTEST_CONTROL_DIR=
+
+cleanup_ctest_control() {
+  if [ -z "$CTEST_CONTROL_DIR" ]; then
+    return 0
+  fi
+  rm -f "$CTEST_CONTROL_DIR/fail-after-marker.sh" \
+    "$CTEST_CONTROL_DIR/ctest-output.txt" \
+    "$CTEST_CONTROL_DIR/CTestTestfile.cmake" \
+    "$CTEST_CONTROL_DIR/Testing/Temporary/LastTestsFailed.log" \
+    "$CTEST_CONTROL_DIR/Testing/Temporary/CTestCostData.txt" \
+    "$CTEST_CONTROL_DIR/Testing/Temporary/LastTest.log"
+  rmdir "$CTEST_CONTROL_DIR/Testing/Temporary" 2>/dev/null || true
+  rmdir "$CTEST_CONTROL_DIR/Testing" 2>/dev/null || true
+  rmdir "$CTEST_CONTROL_DIR" 2>/dev/null || true
+  CTEST_CONTROL_DIR=
+}
+trap cleanup_ctest_control EXIT
 
 SCENARIO=
 SIGNAL_STAGE=
@@ -126,6 +144,11 @@ fake_preserve_scratch() {
 
 fake_remove_scratch() {
   REMOVED_SCRATCH=$1
+}
+
+fake_remove_scratch_failure() {
+  REMOVED_SCRATCH="failed:$1"
+  return 1
 }
 
 reset_launcher() {
@@ -350,6 +373,21 @@ native_smoke_cleanup_successful_run \
 [ "$REMOVED_SCRATCH" = /tmp/success-scratch ]
 [ -z "$PRESERVED_SCRATCH" ]
 
+LAUNCHER_SCENARIO=graceful
+reset_launcher
+PRESERVED_SCRATCH=
+REMOVED_SCRATCH=
+if native_smoke_cleanup_successful_run \
+    fake_stop_launcher fake_preserve_scratch fake_remove_scratch_failure \
+    /tmp/remove-failure-scratch; then
+  echo 'successful cleanup accepted a scratch-removal failure' >&2
+  exit 1
+else
+  [ "$?" -eq 1 ]
+fi
+[ "$REMOVED_SCRATCH" = failed:/tmp/remove-failure-scratch ]
+[ "$PRESERVED_SCRATCH" = /tmp/remove-failure-scratch ]
+
 LAUNCHER_SCENARIO=stuck
 reset_launcher
 reset_app
@@ -486,5 +524,54 @@ native_smoke_stop_owned_child \
   cleanup_sleep 2 2 real_reap_launcher
 [ -z "$REAL_LAUNCHER_SIGNALS" ]
 [ "$REAL_LAUNCHER_REAPED" -eq 1 ]
+
+verify_ctest_zero_exit_contract() {
+  if awk '
+    /set_tests_properties\(native_window_smoke PROPERTIES/ { in_block = 1 }
+    in_block && /PASS_REGULAR_EXPRESSION/ { found = 1 }
+    in_block && /^[[:space:]]*\)/ { in_block = 0 }
+    END { exit found ? 0 : 1 }
+  ' "$SCRIPT_DIR/CMakeLists.txt"; then
+    echo 'native_window_smoke still uses PASS_REGULAR_EXPRESSION' >&2
+    return 1
+  fi
+
+  if ! command -v ctest >/dev/null 2>&1; then
+    echo 'ctest is required for the cleanup failure oracle control' >&2
+    return 1
+  fi
+
+  CTEST_CONTROL_DIR=$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/native-smoke-ctest.XXXXXX")
+  CTEST_CONTROL_COMMAND=$CTEST_CONTROL_DIR/fail-after-marker.sh
+  CTEST_CONTROL_LOG=$CTEST_CONTROL_DIR/ctest-output.txt
+  printf '%s\n' \
+    '#!/bin/sh' \
+    'printf "%s\n" "native_window_smoke: cleanup=confirmed scratch=removed result=pass"' \
+    'exit 2' > "$CTEST_CONTROL_COMMAND"
+  chmod +x "$CTEST_CONTROL_COMMAND"
+  printf 'add_test(cleanup_failure_oracle "%s")\n' \
+    "$CTEST_CONTROL_COMMAND" > "$CTEST_CONTROL_DIR/CTestTestfile.cmake"
+
+  if (cd "$CTEST_CONTROL_DIR" && ctest --output-on-failure) > "$CTEST_CONTROL_LOG" 2>&1; then
+    echo 'CTest accepted a command that printed the success marker and exited 2' >&2
+    cat "$CTEST_CONTROL_LOG" >&2
+    return 1
+  fi
+  if ! grep -Fq 'native_window_smoke: cleanup=confirmed scratch=removed result=pass' \
+      "$CTEST_CONTROL_LOG"; then
+    echo 'CTest control did not print the expected pre-failure marker' >&2
+    cat "$CTEST_CONTROL_LOG" >&2
+    return 1
+  fi
+  if ! grep -Fq '***Failed' "$CTEST_CONTROL_LOG"; then
+    echo 'CTest control did not report the marker-then-failure command as failed' >&2
+    cat "$CTEST_CONTROL_LOG" >&2
+    return 1
+  fi
+
+  cleanup_ctest_control
+}
+
+verify_ctest_zero_exit_contract
 
 echo 'native_smoke_cleanup: inspection-errors=unknown launcher=bounded-term-kill-reaped scratch-preserved result=pass'
