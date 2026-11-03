@@ -31,41 +31,8 @@ SUPERVISOR_SEQUENCE=0
 current_test_pids() {
   native_smoke_find_owned_pids /usr/bin/pgrep /bin/ps installed_macos_host "$RESULT_FILE"
 }
-read_supervisor_state() {
-  if SUPERVISOR_LINE=$(/bin/cat "$SUPERVISOR_STATUS" 2>/dev/null); then
-    :
-  else
-    return 2
-  fi
-  set -- $SUPERVISOR_LINE
-  SUPERVISOR_STATE=${1:-}
-  SUPERVISOR_ACK=0
-  case "$SUPERVISOR_STATE" in
-    running)
-      [ "$#" -eq 2 ] || return 2
-      SUPERVISOR_ACK=$2
-      ;;
-    exited)
-      [ "$#" -eq 3 ] || return 2
-      SUPERVISOR_ACK=$3
-      ;;
-    unknown)
-      [ "$#" -eq 3 ] || return 2
-      SUPERVISOR_ACK=$2
-      ;;
-    *) return 2 ;;
-  esac
-  case "$SUPERVISOR_ACK" in
-    ''|*[!0-9]*) return 2 ;;
-  esac
-}
 test_app_is_running() {
-  read_supervisor_state || return 2
-  case "$SUPERVISOR_STATE" in
-    running) return 0 ;;
-    exited) return 1 ;;
-    *) echo 'native host smoke: supervisor could not establish app state' >&2; return 2 ;;
-  esac
+  native_smoke_supervisor_is_running "$SUPERVISOR_STATUS"
 }
 signal_test_app() {
   if test_app_is_running; then
@@ -84,8 +51,9 @@ signal_test_app() {
 
   SIGNAL_ATTEMPT=0
   while [ "$SIGNAL_ATTEMPT" -lt 20 ]; do
-    if read_supervisor_state && [ "$SUPERVISOR_ACK" -ge "$SUPERVISOR_SEQUENCE" ]; then
-      [ "$SUPERVISOR_STATE" != unknown ] || return 2
+    if native_smoke_read_supervisor_state "$SUPERVISOR_STATUS" && \
+        [ "$smoke_supervisor_ack" -ge "$SUPERVISOR_SEQUENCE" ]; then
+      [ "$smoke_supervisor_state" != unknown ] || return 2
       return 0
     fi
     /bin/sleep 0.1

@@ -10,21 +10,25 @@ fi
 SUPERVISOR=$1
 "$SUPERVISOR" --test-exit-reuse-control
 CTEST_CONTROL_DIR=
+SUPERVISOR_STATUS_CONTROL_FILE=
 
 cleanup_ctest_control() {
-  if [ -z "$CTEST_CONTROL_DIR" ]; then
-    return 0
+  if [ -n "$CTEST_CONTROL_DIR" ]; then
+    rm -f "$CTEST_CONTROL_DIR/fail-after-marker.sh" \
+      "$CTEST_CONTROL_DIR/ctest-output.txt" \
+      "$CTEST_CONTROL_DIR/CTestTestfile.cmake" \
+      "$CTEST_CONTROL_DIR/Testing/Temporary/LastTestsFailed.log" \
+      "$CTEST_CONTROL_DIR/Testing/Temporary/CTestCostData.txt" \
+      "$CTEST_CONTROL_DIR/Testing/Temporary/LastTest.log"
+    rmdir "$CTEST_CONTROL_DIR/Testing/Temporary" 2>/dev/null || true
+    rmdir "$CTEST_CONTROL_DIR/Testing" 2>/dev/null || true
+    rmdir "$CTEST_CONTROL_DIR" 2>/dev/null || true
+    CTEST_CONTROL_DIR=
   fi
-  rm -f "$CTEST_CONTROL_DIR/fail-after-marker.sh" \
-    "$CTEST_CONTROL_DIR/ctest-output.txt" \
-    "$CTEST_CONTROL_DIR/CTestTestfile.cmake" \
-    "$CTEST_CONTROL_DIR/Testing/Temporary/LastTestsFailed.log" \
-    "$CTEST_CONTROL_DIR/Testing/Temporary/CTestCostData.txt" \
-    "$CTEST_CONTROL_DIR/Testing/Temporary/LastTest.log"
-  rmdir "$CTEST_CONTROL_DIR/Testing/Temporary" 2>/dev/null || true
-  rmdir "$CTEST_CONTROL_DIR/Testing" 2>/dev/null || true
-  rmdir "$CTEST_CONTROL_DIR" 2>/dev/null || true
-  CTEST_CONTROL_DIR=
+  if [ -n "$SUPERVISOR_STATUS_CONTROL_FILE" ]; then
+    rm -f "$SUPERVISOR_STATUS_CONTROL_FILE"
+    SUPERVISOR_STATUS_CONTROL_FILE=
+  fi
 }
 trap cleanup_ctest_control EXIT
 
@@ -350,6 +354,65 @@ fake_unknown_termination() {
     fake_unknown_supervisor_signal fake_unknown_supervisor_state \
     fake_app_sleep 3 3
 }
+
+fake_supervisor_status_is_running() {
+  native_smoke_supervisor_is_running "$SUPERVISOR_STATUS_CONTROL_FILE"
+}
+
+fake_supervisor_status_signal() {
+  fake_supervisor_status_is_running
+  SUPERVISOR_STATUS_SIGNAL=$?
+  case "$SUPERVISOR_STATUS_SIGNAL" in
+    1) return 0 ;;
+    2) return 2 ;;
+    *) return 0 ;;
+  esac
+}
+
+fake_terminate_supervisor_status() {
+  native_smoke_terminate_owned_process \
+    fake_supervisor_status_signal fake_supervisor_status_is_running \
+    fake_app_sleep 1 1
+}
+
+SUPERVISOR_STATUS_CONTROL_FILE=${TMPDIR:-/tmp}/native-smoke-status-control-$$
+printf 'running 0\n' > "$SUPERVISOR_STATUS_CONTROL_FILE"
+native_smoke_supervisor_is_running "$SUPERVISOR_STATUS_CONTROL_FILE"
+printf 'exited 0 0\n' > "$SUPERVISOR_STATUS_CONTROL_FILE"
+if native_smoke_supervisor_is_running "$SUPERVISOR_STATUS_CONTROL_FILE"; then
+  echo 'a confirmed supervisor exit was incorrectly reported as running' >&2
+  exit 1
+else
+  [ "$?" -eq 1 ]
+fi
+printf 'unknown 0 1\n' > "$SUPERVISOR_STATUS_CONTROL_FILE"
+if native_smoke_supervisor_is_running "$SUPERVISOR_STATUS_CONTROL_FILE"; then
+  echo 'unknown supervisor status was incorrectly treated as running' >&2
+  exit 1
+else
+  [ "$?" -eq 2 ]
+fi
+reset_app
+reset_launcher
+LAUNCHER_SCENARIO=graceful
+if native_smoke_cleanup_failed_run \
+    fake_stop_launcher fake_terminate_supervisor_status fake_preserve_scratch \
+    fake_remove_scratch /tmp/unknown-supervisor-scratch; then
+  echo 'unknown supervisor status incorrectly allowed scratch removal' >&2
+  exit 1
+else
+  [ "$?" -eq 2 ]
+fi
+[ "$PRESERVED_SCRATCH" = /tmp/unknown-supervisor-scratch ]
+[ -z "$REMOVED_SCRATCH" ]
+
+printf 'unknown 0 invalid\n' > "$SUPERVISOR_STATUS_CONTROL_FILE"
+if native_smoke_read_supervisor_state "$SUPERVISOR_STATUS_CONTROL_FILE"; then
+  echo 'malformed supervisor status was incorrectly accepted' >&2
+  exit 1
+else
+  [ "$?" -eq 2 ]
+fi
 
 run_cleanup_case graceful
 run_cleanup_case kill
