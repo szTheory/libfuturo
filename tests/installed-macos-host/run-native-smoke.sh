@@ -54,6 +54,7 @@ trap 'exit 143' TERM
 OPEN_PID=$!
 
 EXPECTED='installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass'
+PRODUCTION_VIEW_EXPECTED='installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass'
 ATTEMPT=0
 while [ ! -f "$RESULT_FILE" ] && [ "$ATTEMPT" -lt 200 ]; do
   /bin/sleep 0.1
@@ -66,6 +67,10 @@ fi
 if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT_FILE"; then
   echo 'native host smoke: app produced an unexpected result' >&2
   /bin/cat "$RESULT_FILE" >&2
+  exit 1
+fi
+if ! /usr/bin/grep -Fqx "$PRODUCTION_VIEW_EXPECTED" "$RESULT_FILE"; then
+  echo 'native host smoke: production-view result marker is missing' >&2
   exit 1
 fi
 ATTEMPT=0
