@@ -28,6 +28,20 @@ function(macos_host_line_present report expected output_present)
   set("${output_present}" "${_present}" PARENT_SCOPE)
 endfunction()
 
+function(macos_host_ctest_line_present log expected output_present)
+  set(_present FALSE)
+  string(REPLACE "\r" "" _normalized "${log}")
+  string(REPLACE "\n" ";" _lines "${_normalized}")
+  foreach(_line IN LISTS _lines)
+    if(_line STREQUAL "${expected}" OR
+       _line MATCHES "^[0-9]+: ${expected}$")
+      set(_present TRUE)
+      break()
+    endif()
+  endforeach()
+  set("${output_present}" "${_present}" PARENT_SCOPE)
+endfunction()
+
 function(macos_host_report_proof report artifact_root output_proof output_detail)
   set(_proof FALSE)
   set(_detail "host-report-format-invalid")
@@ -72,7 +86,8 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
     macos-host-ctest-junit-ref macos-host-ctest-junit-sha256
     macos-host-ctest-log-ref macos-host-ctest-log-sha256
     macos-host-ctest-process-facts-ref macos-host-ctest-process-facts-sha256
-    macos-host-marker macos-host-open-retry-marker macos-host-cli-retry-marker
+    macos-host-marker macos-host-production-view-marker
+    macos-host-open-retry-marker macos-host-cli-retry-marker
     macos-host-tracer-marker macos-host-content-marker macos-host-input-marker
     macos-host-timing-marker macos-host-display-marker
     macos-host-lifecycle-close-marker macos-host-lifecycle-quit-marker
@@ -224,6 +239,7 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
 
   set(_marker_checks
     "macos-host-marker|installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass"
+    "macos-host-production-view-marker|installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass"
     "macos-host-open-retry-marker|installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass"
     "macos-host-cli-retry-marker|installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass"
     "macos-host-tracer-marker|host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass"
@@ -543,6 +559,15 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
       return()
     endif()
   endforeach()
+  macos_host_value("${report}" "macos-host-production-view-marker"
+    _production_view_marker _unused)
+  macos_host_ctest_line_present("${_ctest_log}" "${_production_view_marker}"
+    _production_view_log_marker_present)
+  if(NOT _production_view_log_marker_present)
+    set("${output_proof}" FALSE PARENT_SCOPE)
+    set("${output_detail}" "host-ctest-log-marker-missing" PARENT_SCOPE)
+    return()
+  endif()
 
   file(READ "${_artifact_path_ctest_process_facts}" _process_facts)
   macos_host_value("${_process_facts}" "ctest_pid" _ctest_pid _unused)
@@ -651,18 +676,19 @@ function(macos_host_control_report root output_report)
   set(_process "format=libfuturo-host-ctest-process-v1\nctest_pid=1234\nexit_status=0\nsignal=none\ntimed_out=no\n")
   set(_resolution "format=libfuturo-host-package-resolution-v1\nlibfuturo=lib/cmake/libfuturo\nnesturbator=lib/cmake/nesturbator\nmuhtari=lib/cmake/muhtari\n")
   set(_markers
-    "installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass\n"
-    "installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass\n"
-    "installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass\n"
-    "host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass\n"
-    "host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass\n"
-    "host_input: mappings=10 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=pass\n"
-    "host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered result=pass\n"
-    "host_display: indices=13 channels=RGBA8 alpha=opaque raw=unchanged startup=partial capture=layer-scale1,2 geometry=fit,letterbox,nonmultiple,downscale,nearest mailbox=latest,one-invalidation raw-control=detected rgb-control=detected result=pass\n"
-    "installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass\n"
-    "installed_macos_host: lifecycle=quit phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass\n"
-    "installed_macos_host: lifecycle=close phase=load-error owner-drained=pass main-sentinel=pass error-suppressed=pass destroy=once result=pass\n"
-    "native_lifecycle: cases=advance-close,advance-quit,load-error-close result=pass\n")
+    "7: installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass\n"
+    "7: installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass\n"
+    "8: installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass\n"
+    "8: installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass\n"
+    "1: host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass\n"
+    "2: host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass\n"
+    "3: host_input: mappings=10 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=pass\n"
+    "5: host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered result=pass\n"
+    "6: host_display: indices=13 channels=RGBA8 alpha=opaque raw=unchanged startup=partial capture=layer-scale1,2 geometry=fit,letterbox,nonmultiple,downscale,nearest mailbox=latest,one-invalidation raw-control=detected rgb-control=detected result=pass\n"
+    "9: installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass\n"
+    "9: installed_macos_host: lifecycle=quit phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass\n"
+    "9: installed_macos_host: lifecycle=close phase=load-error owner-drained=pass main-sentinel=pass error-suppressed=pass destroy=once result=pass\n"
+    "9: native_lifecycle: cases=advance-close,advance-quit,load-error-close result=pass\n")
   string(JOIN "" _log ${_markers})
 
   set(_report
@@ -689,6 +715,7 @@ function(macos_host_control_report root output_report)
     "macos-host-ctest-log-ref=relocation-reports/host-artifacts/control/ctest-log.txt\n"
     "macos-host-ctest-process-facts-ref=relocation-reports/host-artifacts/control/process-facts.txt\n"
     "macos-host-marker=installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass\n"
+    "macos-host-production-view-marker=installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass\n"
     "macos-host-open-retry-marker=installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass\n"
     "macos-host-cli-retry-marker=installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass\n"
     "macos-host-tracer-marker=host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass\n"
@@ -801,6 +828,34 @@ function(macos_host_run_controls)
     _missing_native_marker "${_valid_report}")
   macos_host_assert_control("missing-native-marker" "${_missing_native_marker}"
     "${_artifact_root}" host-native-window-marker-missing reject)
+  reset_valid_host_control()
+  string(REGEX REPLACE
+    "macos-host-production-view-marker=[^\n]*\n" ""
+    _missing_production_view_marker "${_valid_report}")
+  macos_host_assert_control("missing-production-view-report-marker"
+    "${_missing_production_view_marker}" "${_artifact_root}"
+    host-required-field-missing-or-duplicate reject)
+  reset_valid_host_control()
+  string(REPLACE
+    "macos-host-production-view-marker=installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass"
+    "macos-host-production-view-marker=missing"
+    _changed_production_view_marker "${_valid_report}")
+  macos_host_assert_control("changed-production-view-report-marker"
+    "${_changed_production_view_marker}" "${_artifact_root}"
+    host-required-marker-missing reject)
+  reset_valid_host_control()
+  file(READ "${_root}/relocation-reports/host-artifacts/control/ctest-log.txt"
+    _production_view_log)
+  string(REPLACE
+    "7: installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass\n"
+    ""
+    _missing_production_view_log "${_production_view_log}")
+  macos_host_replace_control_artifact("${_root}" "${_valid_report}"
+    ctest_log "${_missing_production_view_log}"
+    _missing_production_view_log_report)
+  macos_host_assert_control("missing-production-view-log-marker"
+    "${_missing_production_view_log_report}" "${_artifact_root}"
+    host-ctest-log-marker-missing reject)
   reset_valid_host_control()
   file(READ "${_root}/relocation-reports/host-artifacts/control/process-facts.txt"
     _process)

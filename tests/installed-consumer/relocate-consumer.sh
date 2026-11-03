@@ -731,6 +731,7 @@ if [ "$MODE" = "--macos-host" ]; then
     exit "$?"
   fi
   HOST_MARKER='installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass'
+  PRODUCTION_VIEW_MARKER='installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass'
   OPEN_RETRY_MARKER='installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass'
   CLI_RETRY_MARKER='installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass'
   TRACER_MARKER='host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass'
@@ -744,6 +745,15 @@ if [ "$MODE" = "--macos-host" ]; then
   LIFECYCLE_MARKER='native_lifecycle: cases=advance-close,advance-quit,load-error-close result=pass'
   if ! grep -Fq "$HOST_MARKER" "$SCRATCH/macos-host.log"; then
     echo 'relocation consumer: installed native host did not emit its exact smoke marker' >&2
+    cat "$SCRATCH/macos-host.log" >&2
+    exit 1
+  fi
+  PRODUCTION_VIEW_MARKER_COUNT=$(awk -v marker="$PRODUCTION_VIEW_MARKER" \
+    'length($0) >= length(marker) && \
+     substr($0, length($0) - length(marker) + 1) == marker { count++ } \
+     END { print count + 0 }' "$SCRATCH/macos-host.log")
+  if [ "$PRODUCTION_VIEW_MARKER_COUNT" -ne 1 ]; then
+    echo 'relocation consumer: production-view smoke marker is missing or duplicated' >&2
     cat "$SCRATCH/macos-host.log" >&2
     exit 1
   fi
@@ -792,6 +802,8 @@ if [ "$MODE" = "--macos-host" ]; then
   done
   printf 'macos-host=passed\n' >> "$REPORT_TMP"
   printf 'macos-host-marker=%s\n' "$HOST_MARKER" >> "$REPORT_TMP"
+  printf 'macos-host-production-view-marker=%s\n' "$PRODUCTION_VIEW_MARKER" \
+    >> "$REPORT_TMP"
   printf 'macos-host-open-retry-marker=%s\n' "$OPEN_RETRY_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-cli-retry-marker=%s\n' "$CLI_RETRY_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-tracer-marker=%s\n' "$TRACER_MARKER" >> "$REPORT_TMP"

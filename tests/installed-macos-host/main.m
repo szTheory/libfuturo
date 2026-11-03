@@ -11,6 +11,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,6 +22,31 @@ static NSString *lf_test_result_path = nil;
 static NSString *lf_test_progress_path = nil;
 static BOOL lf_test_panel_flow = NO;
 static BOOL lf_test_cli_retry = NO;
+static BOOL lf_test_production_view = NO;
+static BOOL lf_test_production_view_passed = NO;
+
+static const char *lf_production_view_marker =
+    "installed_macos_host: production-view=LFHostView input=port0-fire "
+    "startup-rgb=pass geometry=320:242,fit,letterbox "
+    "capture=backing-rgba controls=rgb,geometry result=pass\n";
+
+typedef enum {
+  LFProductionViewMatch = 0,
+  LFProductionViewRGBMismatch = 1,
+  LFProductionViewGeometryMismatch = 2,
+} LFProductionViewResult;
+
+typedef struct {
+  CGRect bounds;
+  CGRect videoFrame;
+  CGFloat backingScale;
+  size_t pixelWidth;
+  size_t pixelHeight;
+  size_t bytesPerRow;
+  NSData *rgbaBytes;
+  BOOL geometryFlipped;
+  BOOL nearestFilters;
+} LFProductionViewCapture;
 
 typedef NS_ENUM(NSUInteger, LFHostTestDrainMode) {
   LFHostTestDrainModeNone = 0,
@@ -32,6 +58,7 @@ typedef NS_ENUM(NSUInteger, LFHostTestDrainMode) {
 static LFHostTestDrainMode lf_test_drain_mode = LFHostTestDrainModeNone;
 
 static BOOL lf_write_test_result(NSString *path);
+static void lf_append_test_progress(NSString *line);
 static const char *lf_test_result_marker(void);
 static void lf_append_test_progress(NSString *line);
 
@@ -40,6 +67,8 @@ static void lf_append_test_progress(NSString *line);
 @property(nonatomic, readonly) uint64_t completedPresentations;
 - (void)showFrame:(LFHostFrame *)frame;
 - (void)clearFrame;
+- (BOOL)captureProductionViewForFrame:(LFHostFrame *)frame
+                              result:(LFProductionViewCapture *)capture;
 @end
 
 @implementation LFHostView {
@@ -167,7 +196,299 @@ static void lf_append_test_progress(NSString *line);
 - (uint64_t)completedPresentations {
   return _completedPresentations;
 }
+- (BOOL)captureProductionViewForFrame:(LFHostFrame *)frame
+                              result:(LFProductionViewCapture *)capture {
+  if (![NSThread isMainThread] || frame == nil || capture == NULL ||
+      self.window == nil || !self.window.isVisible || self.hidden ||
+      self.layer == nil || _videoLayer == nil ||
+      _videoLayer.superlayer != self.layer || _videoLayer.contents == nil ||
+      _frame != frame || frame.generation == 0U || frame.sequence == 0U ||
+      _lastPresentedGeneration != frame.generation ||
+      _lastPresentedSequence != frame.sequence) {
+    return NO;
+  }
+
+  const CGRect bounds = self.layer.bounds;
+  const CGFloat backingScale = self.window.backingScaleFactor;
+  if (!isfinite(bounds.origin.x) || !isfinite(bounds.origin.y) ||
+      !isfinite(bounds.size.width) || !isfinite(bounds.size.height) ||
+      !isfinite(backingScale) || backingScale <= 0.0 ||
+      bounds.size.width <= 0.0 || bounds.size.height <= 0.0 ||
+      CGRectIsEmpty(_videoLayer.frame) ||
+      !isfinite(_videoLayer.frame.origin.x) ||
+      !isfinite(_videoLayer.frame.origin.y) ||
+      !isfinite(_videoLayer.frame.size.width) ||
+      !isfinite(_videoLayer.frame.size.height)) {
+    return NO;
+  }
+
+  const double pixelWidthValue =
+      ceil((double)bounds.size.width * backingScale);
+  const double pixelHeightValue =
+      ceil((double)bounds.size.height * backingScale);
+  if (!isfinite(pixelWidthValue) || !isfinite(pixelHeightValue) ||
+      pixelWidthValue < 1.0 || pixelHeightValue < 1.0 ||
+      pixelWidthValue > 4096.0 || pixelHeightValue > 4096.0) {
+    return NO;
+  }
+  const size_t pixelWidth = (size_t)pixelWidthValue;
+  const size_t pixelHeight = (size_t)pixelHeightValue;
+  if (pixelWidth > SIZE_MAX / 4U ||
+      pixelHeight > SIZE_MAX / (pixelWidth * 4U)) {
+    return NO;
+  }
+  const size_t bytesPerRow = pixelWidth * 4U;
+  const size_t byteCount = bytesPerRow * pixelHeight;
+  if (byteCount > 64U * 1024U * 1024U) {
+    return NO;
+  }
+
+  NSMutableData *pixels = [NSMutableData dataWithLength:byteCount];
+  if (pixels == nil) {
+    return NO;
+  }
+  CGColorSpaceRef colorSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  if (colorSpace == NULL) {
+    return NO;
+  }
+  const CGBitmapInfo bitmapInfo =
+      (CGBitmapInfo)kCGBitmapByteOrder32Big |
+      (CGBitmapInfo)kCGImageAlphaPremultipliedLast;
+  CGContextRef context = CGBitmapContextCreate(
+      pixels.mutableBytes, pixelWidth, pixelHeight, 8U, bytesPerRow,
+      colorSpace, bitmapInfo);
+  CGColorSpaceRelease(colorSpace);
+  if (context == NULL) {
+    return NO;
+  }
+
+  CGContextSetInterpolationQuality(context, kCGInterpolationNone);
+  CGContextTranslateCTM(context, 0.0, (CGFloat)pixelHeight);
+  CGContextScaleCTM(context, backingScale, -backingScale);
+  CGContextTranslateCTM(context, -bounds.origin.x, -bounds.origin.y);
+  [self.layer renderInContext:context];
+  CGContextFlush(context);
+  CGContextRelease(context);
+
+  capture->bounds = bounds;
+  capture->videoFrame = _videoLayer.frame;
+  capture->backingScale = backingScale;
+  capture->pixelWidth = pixelWidth;
+  capture->pixelHeight = pixelHeight;
+  capture->bytesPerRow = bytesPerRow;
+  capture->rgbaBytes = [pixels copy];
+  capture->geometryFlipped = self.layer.geometryFlipped;
+  capture->nearestFilters =
+      [_videoLayer.magnificationFilter isEqualToString:kCAFilterNearest] &&
+      [_videoLayer.minificationFilter isEqualToString:kCAFilterNearest];
+  return capture->rgbaBytes.length == byteCount;
+}
 @end
+
+static BOOL lf_production_pixel_offset_at_source_position(
+    const LFProductionViewCapture *capture, CGFloat sourceX, CGFloat sourceY,
+    size_t *offset) {
+  if (capture == NULL || capture->rgbaBytes == nil || offset == NULL ||
+      !isfinite(sourceX) || !isfinite(sourceY) || sourceX < 0.0 ||
+      sourceY < 0.0 || sourceX >= 320.0 || sourceY >= 242.0 ||
+      capture->backingScale <= 0.0 || CGRectIsEmpty(capture->videoFrame)) {
+    return NO;
+  }
+  const CGFloat pointX = capture->videoFrame.origin.x +
+      (sourceX * capture->videoFrame.size.width / 320.0);
+  const CGFloat sourceProgress = sourceY / 242.0;
+  const CGFloat pointY = capture->geometryFlipped
+      ? capture->videoFrame.origin.y + sourceProgress * capture->videoFrame.size.height
+      : capture->videoFrame.origin.y +
+            (1.0 - sourceProgress) * capture->videoFrame.size.height;
+  const CGFloat pixelXValue = floor((pointX - capture->bounds.origin.x) *
+                                    capture->backingScale);
+  /* The backing bitmap's first memory row is the bottom row in Quartz. */
+  const CGFloat pixelYValue = floor(
+      (capture->geometryFlipped
+           ? capture->bounds.origin.y + capture->bounds.size.height - pointY
+           : pointY - capture->bounds.origin.y) *
+      capture->backingScale);
+  if (!isfinite(pixelXValue) || !isfinite(pixelYValue) ||
+      pixelXValue < 0.0 || pixelYValue < 0.0 ||
+      pixelXValue >= (CGFloat)capture->pixelWidth ||
+      pixelYValue >= (CGFloat)capture->pixelHeight) {
+    return NO;
+  }
+  const size_t pixelX = (size_t)pixelXValue;
+  const size_t pixelY = (size_t)pixelYValue;
+  if (pixelY > SIZE_MAX / capture->bytesPerRow) {
+    return NO;
+  }
+  *offset = pixelY * capture->bytesPerRow + pixelX * 4U;
+  return *offset <= capture->rgbaBytes.length - 4U;
+}
+
+static BOOL lf_production_pixel_offset(const LFProductionViewCapture *capture,
+                                      uint32_t sourceX, uint32_t sourceY,
+                                      size_t *offset) {
+  return lf_production_pixel_offset_at_source_position(
+      capture, (CGFloat)sourceX + 0.5, (CGFloat)sourceY + 0.5, offset);
+}
+
+static BOOL lf_production_pixel_is(const LFProductionViewCapture *capture,
+                                   const uint8_t *pixels, size_t x, size_t y,
+                                   uint8_t red, uint8_t green, uint8_t blue,
+                                   uint8_t alpha) {
+  if (capture == NULL || pixels == NULL || x >= capture->pixelWidth ||
+      y >= capture->pixelHeight || y > SIZE_MAX / capture->bytesPerRow) {
+    return NO;
+  }
+  const size_t offset = y * capture->bytesPerRow + x * 4U;
+  return offset <= capture->rgbaBytes.length - 4U &&
+         pixels[offset] == red && pixels[offset + 1U] == green &&
+         pixels[offset + 2U] == blue && pixels[offset + 3U] == alpha;
+}
+
+static LFProductionViewResult lf_compare_production_rgb(
+    const LFProductionViewCapture *capture, const uint8_t *pixels) {
+  for (uint32_t sourceY = 0U; sourceY < 242U; ++sourceY) {
+    for (uint32_t sourceX = 0U; sourceX < 320U; ++sourceX) {
+      size_t offset = 0U;
+      if (!lf_production_pixel_offset(capture, sourceX, sourceY, &offset)) {
+        return LFProductionViewRGBMismatch;
+      }
+      const BOOL warm = sourceY > 224U ||
+                        (sourceY == 224U && sourceX >= 64U);
+      const uint8_t expectedRed = warm ? 58U : 0U;
+      const uint8_t expectedGreen = warm ? 43U : 0U;
+      if (pixels[offset] != expectedRed ||
+          pixels[offset + 1U] != expectedGreen ||
+          pixels[offset + 2U] != 0U || pixels[offset + 3U] != 255U) {
+        lf_append_test_progress([NSString
+            stringWithFormat:
+                @"production-view: rgb-mismatch source=%u,%u actual=%u,%u,%u,%u expected=%u,%u,0,255\n",
+                sourceX, sourceY, pixels[offset], pixels[offset + 1U],
+                pixels[offset + 2U], pixels[offset + 3U], expectedRed,
+                expectedGreen]);
+        return LFProductionViewRGBMismatch;
+      }
+    }
+  }
+
+  const CGFloat pixelScaleX =
+      capture->videoFrame.size.width * capture->backingScale / 320.0;
+  const CGFloat pixelScaleY =
+      capture->videoFrame.size.height * capture->backingScale / 242.0;
+  const long roundedScaleX = lround(pixelScaleX);
+  const long roundedScaleY = lround(pixelScaleY);
+  if (roundedScaleX > 1L && roundedScaleX <= 16L &&
+      roundedScaleX == roundedScaleY &&
+      fabs(pixelScaleX - (CGFloat)roundedScaleX) < 0.01 &&
+      fabs(pixelScaleY - (CGFloat)roundedScaleY) < 0.01) {
+    const struct {
+      uint32_t sourceX;
+      uint32_t sourceY;
+      BOOL warm;
+    } transitions[] = {{63U, 224U, NO}, {64U, 223U, NO}, {64U, 224U, YES}};
+    for (size_t transitionIndex = 0U;
+         transitionIndex < sizeof(transitions) / sizeof(transitions[0]);
+         ++transitionIndex) {
+      for (long subY = 0L; subY < roundedScaleY; ++subY) {
+        for (long subX = 0L; subX < roundedScaleX; ++subX) {
+          size_t offset = 0U;
+          const CGFloat sourceX = (CGFloat)transitions[transitionIndex].sourceX +
+              ((CGFloat)subX + 0.5) / (CGFloat)roundedScaleX;
+          const CGFloat sourceY = (CGFloat)transitions[transitionIndex].sourceY +
+              ((CGFloat)subY + 0.5) / (CGFloat)roundedScaleY;
+          const BOOL warm = transitions[transitionIndex].warm;
+          const uint8_t expectedRed = warm ? 58U : 0U;
+          const uint8_t expectedGreen = warm ? 43U : 0U;
+          if (!lf_production_pixel_offset_at_source_position(
+                  capture, sourceX, sourceY, &offset) ||
+              pixels[offset] != expectedRed ||
+              pixels[offset + 1U] != expectedGreen || pixels[offset + 2U] != 0U ||
+              pixels[offset + 3U] != 255U) {
+            return LFProductionViewRGBMismatch;
+          }
+        }
+      }
+    }
+  }
+  return LFProductionViewMatch;
+}
+
+static LFProductionViewResult lf_compare_production_geometry(
+    const LFProductionViewCapture *capture, CGRect actualFrame,
+    BOOL nearestFilters) {
+  if (capture == NULL || capture->rgbaBytes == nil || !nearestFilters ||
+      !isfinite(capture->backingScale) || capture->backingScale <= 0.0 ||
+      !isfinite(capture->bounds.size.width) ||
+      !isfinite(capture->bounds.size.height)) {
+    return LFProductionViewGeometryMismatch;
+  }
+  const CGFloat scale = capture->backingScale;
+  const CGFloat availableWidth =
+      floor(capture->bounds.size.width * scale + 0.5);
+  const CGFloat availableHeight =
+      floor(capture->bounds.size.height * scale + 0.5);
+  if (availableWidth < 1.0 || availableHeight < 1.0 ||
+      fabs(availableWidth - (CGFloat)capture->pixelWidth) > 1.0 ||
+      fabs(availableHeight - (CGFloat)capture->pixelHeight) > 1.0) {
+    return LFProductionViewGeometryMismatch;
+  }
+
+  const CGFloat widthScale = availableWidth / 320.0;
+  const CGFloat heightScale = availableHeight / 242.0;
+  const CGFloat fitScale = fmin(widthScale, heightScale);
+  CGFloat expectedWidth = 0.0;
+  CGFloat expectedHeight = 0.0;
+  if (fitScale >= 1.0) {
+    const CGFloat integerScale = floor(fitScale);
+    expectedWidth = 320.0 * integerScale;
+    expectedHeight = 242.0 * integerScale;
+  } else if (widthScale <= heightScale) {
+    expectedWidth = availableWidth;
+    expectedHeight = floor(expectedWidth * 242.0 / 320.0 + 0.5);
+    if (expectedHeight > availableHeight) {
+      expectedHeight = availableHeight;
+      expectedWidth = floor(expectedHeight * 320.0 / 242.0 + 0.5);
+    }
+  } else {
+    expectedHeight = availableHeight;
+    expectedWidth = floor(expectedHeight * 320.0 / 242.0 + 0.5);
+    if (expectedWidth > availableWidth) {
+      expectedWidth = availableWidth;
+      expectedHeight = floor(expectedWidth * 242.0 / 320.0 + 0.5);
+    }
+  }
+  const CGFloat expectedX = floor((availableWidth - expectedWidth) / 2.0);
+  const CGFloat expectedY = floor((availableHeight - expectedHeight) / 2.0);
+  const CGFloat actualX =
+      (actualFrame.origin.x - capture->bounds.origin.x) * scale;
+  const CGFloat actualY =
+      (actualFrame.origin.y - capture->bounds.origin.y) * scale;
+  const CGFloat actualWidth = actualFrame.size.width * scale;
+  const CGFloat actualHeight = actualFrame.size.height * scale;
+  if (expectedX <= 0.0 || expectedY <= 0.0 ||
+      fabs(actualX - expectedX) > 1.0 ||
+      fabs(actualY - expectedY) > 1.0 ||
+      fabs(actualWidth - expectedWidth) > 1.0 ||
+      fabs(actualHeight - expectedHeight) > 1.0) {
+    return LFProductionViewGeometryMismatch;
+  }
+
+  const uint8_t *pixels = capture->rgbaBytes.bytes;
+  const size_t horizontalMid = capture->pixelHeight / 2U;
+  const size_t verticalMid = capture->pixelWidth / 2U;
+  if (!lf_production_pixel_is(capture, pixels, 0U, horizontalMid,
+                              0U, 0U, 0U, 255U) ||
+      !lf_production_pixel_is(capture, pixels, capture->pixelWidth - 1U,
+                              horizontalMid, 0U, 0U, 0U, 255U) ||
+      !lf_production_pixel_is(capture, pixels, verticalMid, 0U,
+                              0U, 0U, 0U, 255U) ||
+      !lf_production_pixel_is(capture, pixels, verticalMid,
+                              capture->pixelHeight - 1U,
+                              0U, 0U, 0U, 255U)) {
+    return LFProductionViewGeometryMismatch;
+  }
+  return LFProductionViewMatch;
+}
 
 @interface LFHostApplicationDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate>
 @property(nonatomic, copy) NSString *contentPath;
@@ -175,6 +496,7 @@ static void lf_append_test_progress(NSString *line);
 @property(nonatomic, copy) NSString *testRetryPath;
 @property(nonatomic) BOOL testPanelFlow;
 @property(nonatomic) BOOL testCliRetry;
+@property(nonatomic) BOOL testProductionView;
 @property(nonatomic) LFHostTestDrainMode testDrainMode;
 @property(nonatomic) NSUInteger closeAfterPresentations;
 @property(nonatomic) int exitCode;
@@ -186,6 +508,8 @@ static void lf_append_test_progress(NSString *line);
 - (void)requestDrainWithCompletion:(dispatch_block_t)completion;
 - (void)requestTestDrain:(NSTimer *)timer;
 - (void)releaseTestGuestBarrier:(NSTimer *)timer;
+- (BOOL)verifyProductionViewFrame:(LFHostFrame *)frame;
+- (void)failProductionViewCheck;
 @end
 
 @implementation LFHostApplicationDelegate {
@@ -206,6 +530,10 @@ static void lf_append_test_progress(NSString *line);
   BOOL _steadyUpdatesStarted;
   BOOL _testCancelWasIdle;
   BOOL _testFlowFailed;
+  BOOL _productionViewCheckFinished;
+  BOOL _productionViewFailureStarted;
+  BOOL _productionInputSampled;
+  BOOL _productionInputSeedSeen;
   BOOL _testFailOutputAllocationOnNextOpen;
   BOOL _testCliRetryPanelShown;
   BOOL _testDrainBarrierScheduled;
@@ -401,6 +729,112 @@ static void lf_append_test_progress(NSString *line);
     [session stopWithCompletion:finishDrain];
   }
 }
+- (BOOL)verifyProductionViewFrame:(LFHostFrame *)frame {
+  NSAssert([NSThread isMainThread],
+           @"production-view capture must run on AppKit");
+  lf_append_test_progress(@"production-view: verification-started\n");
+  if (!self.testProductionView || frame == nil ||
+      frame.generation == 0U || frame.generation != _activeGeneration ||
+      frame.sequence != 1U) {
+    lf_append_test_progress(@"production-view: first-frame-invalid\n");
+    return NO;
+  }
+  @synchronized(self) {
+    if (!_productionInputSampled || !_productionInputSeedSeen) {
+      lf_append_test_progress(@"production-view: input-seed-invalid\n");
+      return NO;
+    }
+  }
+
+  LFProductionViewCapture capture = {0};
+  lf_append_test_progress(@"production-view: capture-started\n");
+  const BOOL captured =
+      [_gameView captureProductionViewForFrame:frame result:&capture];
+  lf_append_test_progress(captured
+                              ? @"production-view: capture-finished\n"
+                              : @"production-view: capture-failed\n");
+  if (!captured ||
+      capture.rgbaBytes == nil || capture.rgbaBytes.length < 4U ||
+      capture.pixelWidth == 0U || capture.pixelHeight == 0U) {
+    lf_append_test_progress(@"production-view: capture-invalid\n");
+    return NO;
+  }
+  if (lf_compare_production_rgb(&capture, capture.rgbaBytes.bytes) !=
+      LFProductionViewMatch) {
+    lf_append_test_progress(@"production-view: rgb-mismatch\n");
+    return NO;
+  }
+  if (lf_compare_production_geometry(&capture, capture.videoFrame,
+                                     capture.nearestFilters) !=
+      LFProductionViewMatch) {
+    lf_append_test_progress(@"production-view: geometry-mismatch\n");
+    return NO;
+  }
+
+  NSMutableData *corruptedPixels = [capture.rgbaBytes mutableCopy];
+  size_t transitionOffset = 0U;
+  if (corruptedPixels == nil ||
+      !lf_production_pixel_offset(&capture, 64U, 224U, &transitionOffset)) {
+    return NO;
+  }
+  ((uint8_t *)corruptedPixels.mutableBytes)[transitionOffset] ^= 1U;
+  const LFProductionViewResult corruptedRGB = lf_compare_production_rgb(
+      &capture, corruptedPixels.bytes);
+  const LFProductionViewResult restoredRGB = lf_compare_production_rgb(
+      &capture, capture.rgbaBytes.bytes);
+  if (corruptedRGB != LFProductionViewRGBMismatch ||
+      restoredRGB != LFProductionViewMatch) {
+    lf_append_test_progress(@"production-view: rgb-control-failed\n");
+    return NO;
+  }
+
+  CGRect corruptedFrame = capture.videoFrame;
+  corruptedFrame.size.width += 2.0 / capture.backingScale;
+  const LFProductionViewResult corruptedGeometry =
+      lf_compare_production_geometry(&capture, corruptedFrame,
+                                     capture.nearestFilters);
+  const LFProductionViewResult restoredGeometry =
+      lf_compare_production_geometry(&capture, capture.videoFrame,
+                                     capture.nearestFilters);
+  if (corruptedGeometry != LFProductionViewGeometryMismatch ||
+      restoredGeometry != LFProductionViewMatch) {
+    lf_append_test_progress(@"production-view: geometry-control-failed\n");
+    return NO;
+  }
+
+  lf_append_test_progress([NSString
+      stringWithFormat:
+          @"production-view-observation backing-scale=%.2f bounds=%.0fx%.0f backing=%zux%zu video=%.0f,%.0f,%.0fx%.0f rgba=8,32,srgb,opaque flipped=%d\n",
+          (double)capture.backingScale,
+          (double)capture.bounds.size.width,
+          (double)capture.bounds.size.height, capture.pixelWidth,
+          capture.pixelHeight,
+          (double)((capture.videoFrame.origin.x - capture.bounds.origin.x) *
+                   capture.backingScale),
+          (double)((capture.videoFrame.origin.y - capture.bounds.origin.y) *
+                   capture.backingScale),
+          (double)(capture.videoFrame.size.width * capture.backingScale),
+          (double)(capture.videoFrame.size.height * capture.backingScale),
+          capture.geometryFlipped]);
+  lf_append_test_progress(@"production-view: verification-passed\n");
+  return YES;
+}
+- (void)failProductionViewCheck {
+  NSAssert([NSThread isMainThread],
+           @"production-view failure cleanup must run on AppKit");
+  if (_productionViewFailureStarted) {
+    return;
+  }
+  _productionViewFailureStarted = YES;
+  self.exitCode = EXIT_FAILURE;
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  [self requestDrainWithCompletion:^{
+    LFHostApplicationDelegate *strongSelf = weakSelf;
+    if (strongSelf != nil) {
+      [strongSelf->_window performClose:nil];
+    }
+  }];
+}
 - (void)startHost {
   if (_didStart) {
     return;
@@ -472,6 +906,9 @@ static void lf_append_test_progress(NSString *line);
                              container.bounds.size.width,
                              container.bounds.size.height]);
   }
+  if (self.testProductionView) {
+    lf_append_test_progress(@"production-view: window-visible\n");
+  }
 
   NSMenu *mainMenu = [[NSMenu alloc] initWithTitle:@"libfuturo"];
   NSMenuItem *fileItem = [[NSMenuItem alloc] initWithTitle:@"File"
@@ -493,6 +930,15 @@ static void lf_append_test_progress(NSString *line);
         strongSelf->_session == nil ||
         frame.generation != strongSelf->_activeGeneration) {
       return;
+    }
+    if (strongSelf.testProductionView &&
+        !strongSelf->_productionViewCheckFinished) {
+      strongSelf->_productionViewCheckFinished = YES;
+      if (![strongSelf verifyProductionViewFrame:frame]) {
+        [strongSelf failProductionViewCheck];
+        return;
+      }
+      lf_test_production_view_passed = YES;
     }
     if (!strongSelf->_steadyUpdatesStarted) {
       strongSelf->_steadyUpdatesStarted = YES;
@@ -813,6 +1259,30 @@ static void lf_append_test_progress(NSString *line);
         }
       };
     }
+    if (strongSelf.testProductionView) {
+      __weak LFHostApplicationDelegate *observerSelf = strongSelf;
+      observer = ^(LFHostSessionEvent event, LFHostFrame *frame,
+                   NSData *audioSamples, NSUInteger capacity,
+                   uint32_t inputButtons) {
+        (void)frame;
+        (void)audioSamples;
+        (void)capacity;
+        if (event != LFHostSessionEventInputSampled) {
+          return;
+        }
+        LFHostApplicationDelegate *observedSelf = observerSelf;
+        if (observedSelf == nil) {
+          return;
+        }
+        @synchronized(observedSelf) {
+          if (!observedSelf->_productionInputSampled) {
+            observedSelf->_productionInputSampled = YES;
+            observedSelf->_productionInputSeedSeen =
+                inputButtons == UINT32_C(0x0001);
+          }
+        }
+      };
+    }
     LFHostOutputAllocator allocator = nil;
     if (failOutputAllocation) {
       allocator = ^void *(size_t count, size_t size) {
@@ -838,6 +1308,9 @@ static void lf_append_test_progress(NSString *line);
             return;
           }
           frameSelf->_activeGeneration = frame.generation;
+          if (frameSelf.testProductionView && frame.sequence == 1U) {
+            lf_append_test_progress(@"production-view: first-frame\n");
+          }
           [frameSelf->_gameView showFrame:frame];
         }
         callbackQueue:dispatch_get_main_queue()
@@ -846,7 +1319,9 @@ static void lf_append_test_progress(NSString *line);
       outputAllocator:allocator];
     weakSession = session;
     strongSelf->_session = session;
-    [session setInputButtons:strongSelf->_inputState.buttons];
+    [session setInputButtons:strongSelf.testProductionView
+                                 ? UINT32_C(0x0001)
+                                 : strongSelf->_inputState.buttons];
     [session openContentAtPath:path completion:^(BOOL success, NSError *error) {
       LFHostApplicationDelegate *completedSelf = weakSelf;
       if (completedSelf == nil || completedSelf->_session != weakSession) {
@@ -1251,11 +1726,13 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
                                BOOL *testCliRetry,
                                LFHostTestDrainMode *testDrainMode,
                                NSUInteger *closeAfterPresentations,
-                               NSString **testResultPath) {
+                               NSString **testResultPath,
+                               BOOL *testProductionView) {
   BOOL foundContent = NO;
   BOOL foundResultPath = NO;
   BOOL foundRetryPath = NO;
   BOOL foundDrainMode = NO;
+  BOOL foundProductionView = NO;
   NSMutableArray<NSString *> *failurePaths = [NSMutableArray array];
   NSUInteger closeCount = 0U;
   for (int index = 1; index < argc; ++index) {
@@ -1332,6 +1809,12 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         return NO;
       }
       foundResultPath = YES;
+    } else if (strcmp(argv[index], "--test-production-view") == 0) {
+      if (foundProductionView) {
+        return NO;
+      }
+      foundProductionView = YES;
+      *testProductionView = YES;
     } else {
       return NO;
     }
@@ -1353,6 +1836,12 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   }
   if (foundDrainMode &&
       (!foundContent || !foundResultPath || closeCount != 0U ||
+       *testPanelFlow || *testCliRetry || failurePaths.count != 0U ||
+       foundRetryPath)) {
+    return NO;
+  }
+  if (*testProductionView &&
+      (!foundContent || !foundResultPath || closeCount == 0U || foundDrainMode ||
        *testPanelFlow || *testCliRetry || failurePaths.count != 0U ||
        foundRetryPath)) {
     return NO;
@@ -1392,26 +1881,36 @@ static const char *lf_test_result_marker(void) {
 }
 
 static BOOL lf_write_test_result(NSString *path) {
+  if (lf_test_production_view && !lf_test_production_view_passed) {
+    return NO;
+  }
   const char *marker = lf_test_result_marker();
   const size_t markerLength = strlen(marker);
+  const size_t productionMarkerLength =
+      lf_test_production_view ? strlen(lf_production_view_marker) : 0U;
   int descriptor = open(path.fileSystemRepresentation,
                         O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC,
                         S_IRUSR | S_IWUSR);
   if (descriptor < 0) {
     return NO;
   }
-  size_t offset = 0U;
-  while (offset < markerLength) {
-    const ssize_t count = write(descriptor, marker + offset,
-                                markerLength - offset);
-    if (count < 0 && errno == EINTR) {
-      continue;
+  const char *markers[] = {marker, lf_production_view_marker};
+  const size_t lengths[] = {markerLength, productionMarkerLength};
+  const size_t markerCount = lf_test_production_view ? 2U : 1U;
+  for (size_t markerIndex = 0U; markerIndex < markerCount; ++markerIndex) {
+    size_t offset = 0U;
+    while (offset < lengths[markerIndex]) {
+      const ssize_t count = write(descriptor, markers[markerIndex] + offset,
+                                  lengths[markerIndex] - offset);
+      if (count < 0 && errno == EINTR) {
+        continue;
+      }
+      if (count <= 0) {
+        (void)close(descriptor);
+        return NO;
+      }
+      offset += (size_t)count;
     }
-    if (count <= 0) {
-      (void)close(descriptor);
-      return NO;
-    }
-    offset += (size_t)count;
   }
   return close(descriptor) == 0;
 }
@@ -1454,20 +1953,25 @@ int main(int argc, const char *argv[]) {
     NSString *testResultPath = nil;
     BOOL testPanelFlow = NO;
     BOOL testCliRetry = NO;
+    BOOL testProductionView = NO;
     LFHostTestDrainMode testDrainMode = LFHostTestDrainModeNone;
     NSUInteger closeAfterPresentations = 0U;
     if (!lf_parse_arguments(argc, argv, &contentPath,
                             &testFailurePaths, &testRetryPath, &testPanelFlow,
                             &testCliRetry, &testDrainMode,
-                            &closeAfterPresentations, &testResultPath)) {
+                            &closeAfterPresentations, &testResultPath,
+                            &testProductionView)) {
       (void)fprintf(stderr,
-                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path]\n");
+                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view]] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path]\n");
       return EXIT_FAILURE;
     }
     lf_test_result_path = testResultPath;
     lf_test_panel_flow = testPanelFlow;
     lf_test_cli_retry = testCliRetry;
-    if ((testPanelFlow || testCliRetry) && testResultPath != nil) {
+    lf_test_production_view = testProductionView;
+    lf_test_production_view_passed = NO;
+    if ((testPanelFlow || testCliRetry || testProductionView) &&
+        testResultPath != nil) {
       lf_test_progress_path = [testResultPath stringByAppendingString:@".progress"];
     }
     lf_test_drain_mode = testDrainMode;
@@ -1487,6 +1991,7 @@ int main(int argc, const char *argv[]) {
     delegate.testRetryPath = testRetryPath;
     delegate.testPanelFlow = testPanelFlow;
     delegate.testCliRetry = testCliRetry;
+    delegate.testProductionView = testProductionView;
     delegate.testDrainMode = testDrainMode;
     delegate.closeAfterPresentations = closeAfterPresentations;
     [application setDelegate:delegate];

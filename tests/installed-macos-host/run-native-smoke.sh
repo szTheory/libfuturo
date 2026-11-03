@@ -11,6 +11,7 @@ CONTENT_PATH=$2
 TEMP_ROOT=${TMPDIR:-/tmp}
 SCRATCH=$(/usr/bin/mktemp -d "$TEMP_ROOT/libfuturo-host-smoke.XXXXXX")
 RESULT_FILE=$SCRATCH/result.txt
+PROGRESS_FILE=$RESULT_FILE.progress
 OPEN_PID=
 current_test_pids() {
   for CANDIDATE_PID in $(/usr/bin/pgrep -x installed_macos_host 2>/dev/null || true); do
@@ -49,6 +50,7 @@ trap 'exit 143' TERM
 
 /usr/bin/open -W -n -a "$APP_BUNDLE" --args \
   --content "$CONTENT_PATH" \
+  --test-production-view \
   --test-close-after-presentations 2 \
   --test-result-file "$RESULT_FILE" &
 OPEN_PID=$!
@@ -62,6 +64,9 @@ while [ ! -f "$RESULT_FILE" ] && [ "$ATTEMPT" -lt 200 ]; do
 done
 if [ ! -f "$RESULT_FILE" ]; then
   echo 'native host smoke: app produced no result within 20 seconds' >&2
+  if [ -f "$PROGRESS_FILE" ]; then
+    /bin/cat "$PROGRESS_FILE" >&2
+  fi
   exit 1
 fi
 if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT_FILE"; then
@@ -85,3 +90,4 @@ fi
 stop_open_launcher
 
 /bin/cat "$RESULT_FILE"
+/usr/bin/grep '^production-view-observation ' "$PROGRESS_FILE"
