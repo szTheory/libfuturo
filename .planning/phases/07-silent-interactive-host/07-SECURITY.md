@@ -30,7 +30,7 @@ created: "2026-11-03"
 | T-07-04 | Denial of service | LFContentReader | high | mitigate | Same-descriptor regularity/extent checks, bounded exact read and boundary tests; `host_content` | closed |
 | T-07-05 | Information disclosure | native errors and process output | high | mitigate | Generic errors, generated sentinels and sanitized retained reports; reader and route assertions | closed |
 | T-07-06 | Tampering | failed-load retry lifecycle | high | mitigate | Stop barrier, single destruction, ownership counters and real retry; lifecycle and retry tests | closed |
-| T-07-07 | Tampering | input publication | medium | mitigate | Fixed mapping, synchronized sampling and installed-core oracle; `host_input` and `host_input_session` | closed |
+| T-07-07 | Tampering | input publication | medium | mitigate | Fixed ten-control map from typed letters or US key positions, per-key alias hold tracking, synchronized sampling, and unmapped-event consumption; `host_input` and `host_input_session` | closed |
 | T-07-08 | Denial of service | held controls after focus loss | medium | mitigate | Clear controls on all three focus-loss callbacks; native responder tests | closed |
 | T-07-09 | Tampering | stop/reservation coordinator | high | mitigate | Shared linearization lock and both-order close/reservation tests; `host_timing` | closed |
 | T-07-10 | Denial of service | deadline scheduling | medium | mitigate | Checked rational deadlines, one reservation and overdue skipping; scheduler controls | closed |
@@ -53,6 +53,7 @@ created: "2026-11-03"
 | Audit Date | Threats Total | Closed | Open | Run By |
 |---|---:|---:|---:|---|
 | 2026-11-03 | 17 | 17 | 0 | GSD security auditor; evidence review by orchestrator |
+| 2026-11-03 | 17 | 17 | 0 | GSD security auditor; focused input-follow-up review |
 
 ## Sign-Off
 

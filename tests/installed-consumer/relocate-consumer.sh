@@ -735,7 +735,7 @@ if [ "$MODE" = "--macos-host" ]; then
   CLI_RETRY_MARKER='installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass'
   TRACER_MARKER='host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass'
   CONTENT_MARKER='host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass'
-  INPUT_MARKER='host_input: mappings=10 repeats=pass focus=first-responder,window,app lost result=pass'
+  INPUT_MARKER='host_input: mappings=10 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=pass'
   TIMING_MARKER='host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered result=pass'
   DISPLAY_MARKER='host_display: indices=13 channels=RGBA8 alpha=opaque raw=unchanged startup=partial capture=layer-scale1,2 geometry=fit,letterbox,nonmultiple,downscale,nearest mailbox=latest,one-invalidation raw-control=detected rgb-control=detected result=pass'
   LIFECYCLE_CLOSE_MARKER='installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass'

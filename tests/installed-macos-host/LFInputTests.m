@@ -10,6 +10,17 @@ typedef struct {
   uint32_t buttons;
 } LFInputMappingCase;
 
+@interface LFInputRoutingProbe : LFInputView
+@property(nonatomic) BOOL interpretedKeyEvents;
+@end
+
+@implementation LFInputRoutingProbe
+- (void)interpretKeyEvents:(NSArray<NSEvent *> *)eventArray {
+  (void)eventArray;
+  self.interpretedKeyEvents = YES;
+}
+@end
+
 static NSEvent *keyboard_event(NSEventType type, unsigned short keyCode,
                                NSString *characters, BOOL repeated) {
   return [NSEvent keyEventWithType:type
@@ -81,6 +92,47 @@ static BOOL test_remaining_mappings(void) {
     }
   }
   return YES;
+}
+
+static BOOL test_layout_letters_and_unmapped_key_consumption(void) {
+  static const LFInputMappingCase cases[] = {
+      {10U, @"w", UINT32_C(0x1000)},
+      {12U, @"a", UINT32_C(0x4000)},
+      {6U, @"s", UINT32_C(0x2000)},
+      {8U, @"d", UINT32_C(0x8000)},
+      {9U, @"f", UINT32_C(0x0100)},
+  };
+  LFInputState *state = [[LFInputState alloc] initWithButtonsHandler:nil];
+  LFInputView *view = [[LFInputView alloc] initWithFrame:NSZeroRect];
+  view.inputState = state;
+  for (NSUInteger index = 0U;
+       index < sizeof(cases) / sizeof(cases[0]); ++index) {
+    send_key(view, cases[index].keyCode, cases[index].characters, YES, NO);
+    if (!input_state_has(state, cases[index].buttons)) {
+      return NO;
+    }
+    send_key(view, cases[index].keyCode, cases[index].characters, NO, NO);
+    if (!input_state_has(state, 0U)) {
+      return NO;
+    }
+  }
+
+  send_key(view, 13U, @"w", YES, NO);
+  send_key(view, 10U, @"w", YES, NO);
+  send_key(view, 13U, @"w", NO, NO);
+  if (!input_state_has(state, UINT32_C(0x1000))) {
+    return NO;
+  }
+  send_key(view, 10U, @"w", NO, NO);
+  if (!input_state_has(state, 0U)) {
+    return NO;
+  }
+
+  LFInputRoutingProbe *probe =
+      [[LFInputRoutingProbe alloc] initWithFrame:NSZeroRect];
+  probe.inputState = state;
+  send_key(probe, 7U, @"x", YES, NO);
+  return input_state_has(state, 0U) && !probe.interpretedKeyEvents;
 }
 
 static BOOL test_independent_held_keys(void) {
@@ -179,6 +231,8 @@ int main(void) {
         {"port 1 W key sets and clears bit 12", test_port1_w_mapping},
         {"remaining nine key mappings set and clear their bits",
          test_remaining_mappings},
+        {"letter aliases hold independently and unmapped keys are consumed",
+         test_layout_letters_and_unmapped_key_consumption},
         {"repeats, interleaved releases, opposing keys and unknown keys preserve independent state",
          test_independent_held_keys},
         {"null key events do not mutate a joystick bit",
@@ -201,7 +255,7 @@ int main(void) {
     }
     (void)printf("1..%lu\n",
                  (unsigned long)(sizeof(tests) / sizeof(tests[0])));
-    (void)printf("# host_input: mappings=10 repeats=pass focus=first-responder,window,app lost result=%s\n",
+    (void)printf("# host_input: mappings=10 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=%s\n",
                  failures == 0U ? "pass" : "fail");
     return failures == 0U ? EXIT_SUCCESS : EXIT_FAILURE;
   }

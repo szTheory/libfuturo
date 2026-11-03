@@ -66,10 +66,12 @@ The visible legend maps the two ports as follows:
 | 0 | Arrow keys | Space |
 | 1 | W / A / S / D | F |
 
-Only the host view receives these mapped keys. Repeated key events are
-consumed, and held input clears when the view, window, or application loses
-focus. Input is sampled immediately before each serialized `lf_advance`; a
-tap shorter than one frame can be missed.
+The host recognizes W / A / S / D / F by typed letter and by the matching US
+physical key position, so the letter controls work across keyboard layouts.
+Other keys are consumed by the game view without reaching AppKit's text-input
+handler. Repeated key events are consumed, and held input clears when the view,
+window, or application loses focus. Input is sampled immediately before each
+serialized `lf_advance`; a tap shorter than one frame can be missed.
 
 The display preserves the profile's 320 × 242 raster ratio, letterboxes when
 needed, and uses nearest-neighbor scaling. Raw INDEX8 output remains separate

@@ -242,7 +242,7 @@ if(BUILD_TESTING)
   add_test(NAME host_input COMMAND "$<TARGET_FILE:host_input>")
   set_tests_properties(host_input PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "host_input: mappings=10 repeats=pass focus=first-responder,window,app lost result=pass"
+      "host_input: mappings=10 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=pass"
     TIMEOUT 15
   )
 

@@ -1,8 +1,8 @@
 ---
 phase: 07-silent-interactive-host
-reviewed: 2026-11-03T08:00:27Z
+reviewed: 2026-11-03T08:27:31Z
 depth: standard
-files_reviewed: 24
+files_reviewed: 25
 files_reviewed_list:
   - CMakeLists.txt
   - cmake/CheckMacOSHostEvidence.cmake
@@ -28,6 +28,7 @@ files_reviewed_list:
   - tests/installed-macos-host/LFDisplayAdapter.h
   - tests/installed-macos-host/LFDisplayAdapter.m
   - tests/installed-macos-host/LFDisplayTests.m
+  - docs/native-macos-host.md
 findings:
   critical: 0
   warning: 1
@@ -38,14 +39,14 @@ status: issues_found
 
 # Phase 07: Code Review Report
 
-**Reviewed:** 2026-11-03T08:00:27Z  
+**Reviewed:** 2026-11-03T08:27:31Z
 **Depth:** standard  
-**Files Reviewed:** 24  
+**Files Reviewed:** 25
 **Status:** issues_found
 
 ## Summary
 
-Reviewed the native host, content/input/display adapters, lifecycle harnesses, relocation scripts, and required-result validators. One evidence-validation defect allows malformed process identity to pass the host evidence gate.
+Reviewed the native host, content/input/display adapters, lifecycle harnesses, relocation scripts, and required-result validators. One evidence-validation defect allows malformed process identity to pass the host evidence gate. Follow-up reviews of the input-beep fix since `0c61f57` found no additional bugs in typed-letter/US-position routing, independent alias hold state, consumption of unmapped game-view keys, tests, marker propagation, or documentation.
 
 ## Warnings
 

@@ -3,6 +3,7 @@
 
 @implementation LFInputState {
   LFInputButtonsHandler _buttonsHandler;
+  NSMutableDictionary<NSNumber *, NSNumber *> *_pressedKeys;
   uint32_t _buttons;
   BOOL _observing;
 }
@@ -34,10 +35,32 @@ static uint32_t lf_buttons_for_key_code(unsigned short keyCode) {
   }
 }
 
+static uint32_t lf_buttons_for_characters(NSString *characters) {
+  if (characters.length != 1U) {
+    return 0U;
+  }
+  const unichar character = [characters.lowercaseString characterAtIndex:0U];
+  switch (character) {
+    case 'f':
+      return UINT32_C(0x0100);
+    case 'w':
+      return UINT32_C(0x1000);
+    case 's':
+      return UINT32_C(0x2000);
+    case 'a':
+      return UINT32_C(0x4000);
+    case 'd':
+      return UINT32_C(0x8000);
+    default:
+      return 0U;
+  }
+}
+
 - (instancetype)initWithButtonsHandler:(LFInputButtonsHandler)handler {
   self = [super init];
   if (self != nil) {
     _buttonsHandler = [handler copy];
+    _pressedKeys = [NSMutableDictionary dictionary];
   }
   return self;
 }
@@ -47,21 +70,33 @@ static uint32_t lf_buttons_for_key_code(unsigned short keyCode) {
   if (event == nil) {
     return NO;
   }
-  const uint32_t bit = lf_buttons_for_key_code(event.keyCode);
+  uint32_t bit = lf_buttons_for_key_code(event.keyCode);
   if (bit == 0U) {
-    return NO;
+    bit = lf_buttons_for_characters(event.charactersIgnoringModifiers);
   }
   uint32_t updated = 0U;
   BOOL changed = NO;
   @synchronized(self) {
     const uint32_t previous = _buttons;
-    updated = pressed ? (previous | bit) : (previous & ~bit);
+    NSNumber *key = @(event.keyCode);
+    if (pressed) {
+      if (bit != 0U) {
+        _pressedKeys[key] = @(bit);
+      }
+    } else {
+      [_pressedKeys removeObjectForKey:key];
+    }
+    for (NSNumber *pressedBit in _pressedKeys.allValues) {
+      updated |= pressedBit.unsignedIntValue;
+    }
     changed = updated != previous;
     _buttons = updated;
   }
   if (changed && _buttonsHandler != nil) {
     _buttonsHandler(updated);
   }
+  /* The game view has no text input; consume unmapped events to avoid the
+   * default NSView key handler beeping for keys without an action. */
   return YES;
 }
 
@@ -75,6 +110,7 @@ static uint32_t lf_buttons_for_key_code(unsigned short keyCode) {
   BOOL changed = NO;
   @synchronized(self) {
     changed = _buttons != 0U;
+    [_pressedKeys removeAllObjects];
     _buttons = 0U;
   }
   if (changed && _buttonsHandler != nil) {
