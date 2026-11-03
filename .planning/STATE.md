@@ -4,17 +4,17 @@ milestone: v1.2
 milestone_name: Native Interactive Host
 current_phase: 08
 current_phase_name: Native Audio Output
-status: Plan 08-02 ready to execute
-stopped_at: Completed 08-01-PLAN.md
-last_updated: "2026-11-03T17:38:58.772Z"
+status: Phase 08 complete — ready for verification
+stopped_at: Completed 08-02-PLAN.md
+last_updated: "2026-11-03T18:07:27.119Z"
 last_activity: 2026-11-03
-last_activity_desc: Plan 08-01 verified; Plan 08-02 unblocked
-state_head: 88b6106d2e8ccf0640950b4ab3b724513f0cd8de
+last_activity_desc: Plan 08-02 completed; canonical checks passed
+state_head: 1a2535390f9337e8642391a07c8bcf826ba186b0
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 9
-  completed_plans: 8
+  completed_plans: 9
   percent: 50
 ---
 
@@ -31,8 +31,8 @@ See: .planning/PROJECT.md (updated 2026-11-03)
 
 Phase: 08 (Native Audio Output) — EXECUTING
 Plan: 2 of 2
-Status: Plan 08-02 ready to execute
-Last activity: 2026-11-03 — Plan 08-01 verified; Plan 08-02 unblocked
+Status: Phase 08 complete — ready for verification
+Last activity: 2026-11-03 — Plan 08-02 completed; canonical checks passed
 
 Progress: [█████░░░░░] 50% of v1.2
 
@@ -99,6 +99,7 @@ Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirem
 | Phase 7 P05 | 34 min | 2 tasks | 11 files |
 | Phase 07 P07 | 48 min | 2 tasks | 9 files |
 | Phase 08 P01 | 79 | 2 tasks | 15 files |
+| Phase 08 P02 | 30 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -106,7 +107,7 @@ Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirem
 
 Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); working defaults are in [WORKFLOW.md](WORKFLOW.md).
 
-- v1.2 selects one installed-package macOS native host through only `muhtari-ntsc-v1`, using the current public API. HOST-01–04, HOST-06 and HOST-07 map to Phase 7 (silent interactive dogfood host); HOST-05 maps to Phase 8 (native PCM audio). The generated diagnostic remains the automated fixture; an optional local-title try is not a completion gate or compatibility claim. Phase 7 has six reviewed plans, with 07-01 through 07-05 implemented and checked; final evidence enforcement and canonical acceptance remain. Phase 8 remains unplanned.
+- v1.2 selects one installed-package macOS native host through only `muhtari-ntsc-v1`, using the current public API. HOST-01–04, HOST-06 and HOST-07 map to Phase 7 (silent interactive dogfood host); HOST-05 maps to Phase 8 (native PCM audio). The generated diagnostic remains the automated fixture; an optional local-title try is not a completion gate or compatibility claim. Phase 7 has six reviewed plans, with 07-01 through 07-05 implemented and checked; final evidence enforcement and canonical acceptance remain. Phase 8 has two plans for HOST-05; Plan 08-01 is complete and Plan 08-02 is next.
 - Apple system frameworks with a thin Objective-C shell are the recommended host implementation. `lf_advance` is synchronous and serialized, with no wall-clock deadline or cancellation; guest work stays off event/audio callback threads, and close waits for an in-flight call without promising a bounded wait if it hangs. No Playstead adoption, machine state, finer-time/event input, browser work, SDL3, additional cores/profiles/platforms, hardware qualification, hosted CI, publication, or release is selected. Phase planning must establish actual native-host evidence rather than reuse headless results as proof of presentation/audio.
 - The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap. Phase 01–04 verifiers pass for the accepted local profile. CORE-03 covers the finite exact-pin parser partition and load-preservation evidence, not exhaustive parser safety.
 - The initial outcome is a native headless public consumer with a real Nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. All four phases and 20 unique plans are complete. The [archived OpenGSD v1.0 milestone audit](milestones/v1.0-MILESTONE-AUDIT.md) passes 25/25 requirements, 22/22 integration seams, and 7/7 end-to-end flows; the original v1 requirement-set audit and prior 24/25 snapshot are retained.
@@ -182,6 +183,9 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 08]: Drop the newest whole packet on bounded pool exhaustion without blocking the session owner.
 - [Phase 08]: Keep the five-slot pool and three-buffer prime provisional; measured delay and drops are not product targets.
 - [Phase 08]: Treat playback completion and output-node format as system-path evidence, not proof of physical audibility.
+- [Phase 08]: Keep manual rendering as deterministic source/order coverage; only the live relocated run qualifies the system output path.
+- [Phase 08]: Retain five fixed slots and report drop and prime measurements without treating them as targets.
+- [Phase 08]: Close coverage pauses after owner-call reservation immediately before the actual core call; it does not imply cancellation or bounded shutdown for a hung core.
 
 ### Pending Todos
 
@@ -193,7 +197,7 @@ None yet.
 - **Profile limits:** Phase 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing Nesturbator/Muhtari stops remain intact; public consumer builds must not invoke them indirectly. The selected integration uses public source and libfuturo-owned verification only.
 - **One-time publication/CI authority:** `szTheory/libfuturo` is public from the approved 20-file source-only tree under Apache-2.0. Run 41255584562 was the single approved hosted dispatch and succeeded. Its allowance is spent; no further hosted dispatch or retry is authorized by that approval.
-- **Phase 08 live app launch stop:** The canonical local run built the host but LaunchServices rejected the relocated app as corrupt and reported `kLSNoExecutableErr`; the smoke supervisor retained `unknown` state before receiving an app instance. A targeted process query found no matching host or supervisor process, but the launch cause remains unresolved. Preserve the smoke scratch directory and do not launch again until the bundle-resolution failure is understood. See [08-01 execution status](phases/08-native-audio-output/08-01-EXECUTION-STATUS.md).
+- **Phase 08 LaunchServices finding:** Earlier app-open attempts from inside the workspace sandbox failed before returning an app instance. The retained bundle passed its no-launch preflight, and the focused smoke plus canonical relocated-host run passed outside that sandbox. The sandbox boundary is the leading explanation, but remains an inference. The original no-launch stop is cleared; future errors preserve sanitized bundle evidence. See [08-01 execution status](phases/08-native-audio-output/08-01-EXECUTION-STATUS.md).
 
 ## Deferred Items
 
@@ -201,11 +205,11 @@ No open artifact items were acknowledged at either v1.0 or v1.1 close. Initial p
 
 ## Session Continuity
 
-Last session: 2026-11-03T17:35:56.724Z
-Stopped at: Completed 08-01-PLAN.md
+Last session: 2026-11-03T18:06:35.913Z
+Stopped at: Completed 08-02-PLAN.md
 Resume file: None
-Next useful action: Continue with $gsd-execute-phase 08 for Plan 08-02; launch the host only if implementation changes or a concrete evidence gap needs the exact canonical check.
+Next useful action: Continue with $gsd-execute-phase 08 for Plan 08-02; rerun the canonical check after its implementation changes.
 
 ## Operator Next Steps
 
-- Phase 08 is executing, Plan 08-01 has uncommitted implementation and passing non-GUI parser controls, and its required live app verification is blocked by the unresolved LaunchServices failure. Keep Plan 08-02 gated; after the cause is resolved, use `$gsd-execute-phase 08` to resume.
+- Phase 08 is executing. Plan 08-01 is implemented and verified by the focused live smoke and canonical local check. Plan 08-02 is unblocked and will add deterministic pool/manual-render tests, identity-bound live-audio evidence, lifecycle coverage, and accurate host documentation. Use `$gsd-execute-phase 08` to continue.
