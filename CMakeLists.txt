@@ -258,6 +258,19 @@ if(LIBFUTURO_ENABLE_MUHTARI)
       "muhtari_example: fixture=owned-a78-linear-16k bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256 source=project-authored-C-generator license=Apache-2.0 example=partial-and-steady-public-session result=pass"
     TIMEOUT 60)
 
+  add_test(
+    NAME installed_macos_host
+    COMMAND sh
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer/relocate-consumer.sh"
+      --macos-host
+  )
+  file(APPEND "${_required_tests}" "installed_macos_host\n")
+  set_tests_properties(installed_macos_host PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass"
+    RUN_SERIAL TRUE
+    TIMEOUT 300)
+
   # The cumulative guest-limit seam is compiled into this private adapter
   # archive only; neither it nor its test symbol is installed or exported.
   add_library(muhtari_test_adapter STATIC src/muhtari_adapter.c)
