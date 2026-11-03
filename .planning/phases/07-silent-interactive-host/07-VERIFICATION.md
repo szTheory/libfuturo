@@ -1,10 +1,9 @@
 ---
 phase: 07-silent-interactive-host
-verified: 2026-11-03T08:35:20Z
+verified: 2026-11-03T10:04:01Z
 status: human_needed
-score: 10/10 must-haves verified
+score: 9/10 must-haves verified
 covered_files:
-  - .planning/PRODUCT-ROADMAP.md
   - .planning/phases/07-silent-interactive-host/07-01-PLAN.md
   - .planning/phases/07-silent-interactive-host/07-01-SUMMARY.md
   - .planning/phases/07-silent-interactive-host/07-02-PLAN.md
@@ -17,11 +16,28 @@ covered_files:
   - .planning/phases/07-silent-interactive-host/07-05-SUMMARY.md
   - .planning/phases/07-silent-interactive-host/07-06-PLAN.md
   - .planning/phases/07-silent-interactive-host/07-06-SUMMARY.md
+  - .planning/phases/07-silent-interactive-host/07-CONTEXT.md
+  - .planning/phases/07-silent-interactive-host/07-RESEARCH.md
+  - .planning/phases/07-silent-interactive-host/07-REVIEW-DISPOSITION.md
   - .planning/phases/07-silent-interactive-host/07-REVIEW.md
   - .planning/phases/07-silent-interactive-host/07-SECURITY.md
   - .planning/phases/07-silent-interactive-host/07-UAT.md
+  - .planning/phases/07-silent-interactive-host/07-UI-REVIEW.md
   - .planning/phases/07-silent-interactive-host/07-VALIDATION.md
+  - .planning/phases/07-silent-interactive-host/COVERAGE.md
   - CMakeLists.txt
+  - build/check/ctest-inventory.json
+  - build/check/ctest-output.log
+  - build/check/ctest-process-facts.txt
+  - build/check/ctest-results.junit.xml
+  - build/check/relocation-reports/host-artifacts/libfuturo-relocate.yKfwhM/ctest-inventory.json
+  - build/check/relocation-reports/host-artifacts/libfuturo-relocate.yKfwhM/ctest-junit.xml
+  - build/check/relocation-reports/host-artifacts/libfuturo-relocate.yKfwhM/ctest-log.txt
+  - build/check/relocation-reports/host-artifacts/libfuturo-relocate.yKfwhM/ctest-process-facts.txt
+  - build/check/relocation-reports/relocate-libfuturo-relocate.lTSWL3.txt
+  - build/check/relocation-reports/relocate-libfuturo-relocate.yKfwhM.txt
+  - build/check/required-results.tsv
+  - build/check/verification-identity.txt
   - cmake/CheckMacOSHostEvidence.cmake
   - cmake/ValidateRequiredResults.cmake
   - docs/development.md
@@ -48,7 +64,7 @@ covered_files:
   - tests/installed-macos-host/run-native-lifecycle.sh
   - tests/installed-macos-host/run-native-open-retry.sh
   - tests/installed-macos-host/run-native-smoke.sh
-covered_digest: "v4:sha256:28bf1092bcdbeda22ee5d9ac5960e964ccf6b78418f1ec25e47607ab3165aefa"
+covered_digest: "v4:sha256:3821717955a56a1e6b390f83ba6ffdb2b815975b5f254f8ef87d69f6590c4331"
 behavior_unverified: 0
 overrides_applied: 0
 unresolved_assumptions:
@@ -112,26 +128,26 @@ unverified_prohibitions:
   - statement: "MUST NOT present the emulator palette approximation or exposed 320:242 raster as calibrated Atari hardware or CRT output."
     status: unresolved
 human_verification:
-  - test: "Review the ten spec-less assumption flags listed in unresolved_assumptions and decide whether to supply normative acceptance boundaries, retain them as explicitly unresolved, or reopen phase scope."
-    expected: "Each assumption remains visible and is not treated as resolved by finite test evidence; any desired normative contract is recorded explicitly."
-    why_human: "The plans intentionally omit descriptors for these assumptions; test results cannot define the missing contract."
-  - test: "Resolve or explicitly retain the caller-title path/bytes prohibition."
-    expected: "A human decision records whether the current generated-only evidence is sufficient for this prohibition or whether additional specified coverage is required."
-    why_human: "The prohibition is descriptor-less and its tests do not establish its full scope."
-  - test: "Resolve or explicitly retain the cadence/realtime and bounded-cancellation prohibition."
-    expected: "The accepted wording remains limited to the measured rational target and ordered drain, with no real-time or bounded-call-cancellation claim."
-    why_human: "This is a normative claim boundary, not something passing scheduler tests can decide."
-  - test: "Resolve or explicitly retain the palette/raster calibration prohibition."
-    expected: "The palette and 320:242 raster remain described as an emulator approximation and are not represented as calibrated Atari/CRT output."
-    why_human: "Local layer capture proves the selected presentation path, not hardware calibration or authority to make that claim."
+  - test: "Inspect one rendered frame from the production LFHostView or native window."
+    expected: "The visible window shows the generated diagnostic with the documented orientation, colors, 320:242 fit, and letterboxing."
+    why_human: "The passing pixel oracle captures a test-created CALayer. The native smoke confirms visible-window presentation callbacks and production layer contents, but it does not capture production-view pixels."
+  - test: "Retain or revise the prohibition on persisting caller-title paths or bytes."
+    expected: "The accepted decision to keep this prohibition unresolved remains explicit; no wider privacy guarantee is inferred from generated-fixture evidence."
+    why_human: "This is a normative boundary that the current finite tests cannot decide."
+  - test: "Retain or revise the prohibition on real-time cadence and bounded cancellation claims."
+    expected: "Claims stay limited to the rational cadence target and ordered drain; no real-time or bounded hung-call cancellation guarantee is made."
+    why_human: "The tests demonstrate selected scheduler and teardown cases, not a normative real-time or cancellation contract."
+  - test: "Retain or revise the prohibition on hardware-calibration claims."
+    expected: "The palette remains an emulator approximation and the raster is not described as calibrated Atari or CRT output."
+    why_human: "Local layer captures do not establish hardware calibration or authority to make that claim."
 ---
 
 # Phase 7: Silent Interactive Host Verification Report
 
 **Phase Goal:** The maintainer can launch a separate macOS host from a relocated package, try a locally supplied A78 accepted by the selected Muhtari profile without audio, and control it with the keyboard. The generated diagnostic remains the automated fixture; trying a separate title is optional and does not gate completion.
-**Verified:** 2026-11-03T08:35:20Z
+**Verified:** 2026-11-03T10:04:01Z
 **Status:** human_needed
-**Verification refresh:** Yes — after finalizing the 07-06 summary and UAT handoff; code remains at `9cce985`
+**Verification refresh:** Initial-mode verification against current code and current supplied run evidence; source HEAD is `69c34584c11cc9fd65839a87a3c35ccf30c9ceaa`.
 
 ## Goal Achievement
 
@@ -139,91 +155,99 @@ human_verification:
 
 | # | Truth | Status | Evidence |
 |---|---|---|---|
-| 1 | A separate host configures and links only against relocated installed artifacts. | ✓ VERIFIED | Relocated report records source/build/staging unavailable during configure, build, and run; package resolution is `libfuturo,nesturbator,muhtari:relocated`; artifact identities are hashed. |
-| 2 | Caller content uses only `muhtari-ntsc-v1`; the generated diagnostic exercises the same content path and content failures permit retry. | ✓ VERIFIED | The nine-test host inventory passed `host_content`, `native_open_retry`, and native CLI retry; report includes generic error and retry markers. No separate title run is claimed or required. |
-| 3 | The native window presents 320 × 242 INDEX8 output through a deterministic documented palette while preserving raw indices. | ✓ VERIFIED | `host_display` marker records 13 indices, explicit RGBA8/opaque channels, raw unchanged, startup capture at scales 1 and 2, fit/letterbox/nonmultiple/downscale/nearest geometry, mailbox limits, and detected raw/RGB negative controls. The black screenshot canvas is not treated as a display failure. |
-| 4 | Keyboard input maps all ten logical controls and samples the latest state at advance start; focus loss clears held keys. | ✓ VERIFIED | `LFInputState.m` maps by US physical key positions and falls back to typed `W/A/S/D/F` aliases; pressed controls are tracked per native key so aliases release independently. The view consumes every non-null event, including unmapped keys, avoiding `NSView` beep handling. `LFInputTests.m` covers typed aliases with non-US physical key codes, independent alias releases, and confirms an unmapped key is not sent to `interpretKeyEvents`. The fresh `host_input` marker records `mappings=10`, `layout=letters-and-US-position`, `aliases=independent`, `unmapped=consumed`; `host_input_session` also passed. |
-| 5 | Guest work follows the immediate first interval and exact rational cadence, keeps one in-flight advance, and close drains reserved work before one destroy. | ✓ VERIFIED | `host_timing`, `host_tracer`, and `native_lifecycle` passed with immediate 54-sample start, rational ordinal/boundary checks, overload skip, max-inflight 1, stale callback filtering, responsive main sentinel, drained close/quit/error, and destroy-once markers. |
-| 6 | The host stays silent while supplying bounded PCM scratch to Muhtari. | ✓ VERIFIED | `host_tracer` reports capacity 801 and PCM pass; public guide states scratch is discarded and no audio device is opened. Audio output remains Phase 8. |
-| 7 | The canonical check requires fresh relocated host execution and identity evidence, and rejects incomplete or malformed host evidence. | ✓ VERIFIED | Current code registers a required `installed_macos_host` result, separates the host report from headless evidence, and runs calibrated controls through `CheckMacOSHostEvidence.cmake`; WR-01 full PID anchoring is fixed at source commit `4ec8055` with a rejecting malformed-PID control. |
-| 8 | Host instructions match the moved-package launch form, controls, timing, palette limits, cleanup limits, and optional-title scope. | ✓ VERIFIED | `docs/native-macos-host.md` and `docs/development.md` document the AppKit `.app`, content routes, keys, timing, silent scratch, approximation, ordered close, and optional dogfooding boundary. |
-| 9 | The project's completion evidence preserves unresolved assumption/prohibition flags and distinguishes finite tested behavior from normative intent. | ✓ VERIFIED | All ten assumptions and three prohibitions remain explicitly unresolved in the 07-06 summary and are copied verbatim into this report's frontmatter. |
-| 10 | The phase's six requirements are covered by executable local evidence, while Phase 8 audio remains separate. | ✓ VERIFIED | The final recorded canonical run at commit `9cce985dd358eac6a0b0580a53e27634adba9d90` passed 30/30 CTests and 35/35 required results on macOS 26.6.2 arm64. The fresh relocated report `build/check/relocation-reports/relocate-libfuturo-relocate.OipK4p.txt` matches SHA-256 `86fecb19df246b4ceba442eded140519481659df1bef1fb86063e4cabdb015f1`; its exact nine-test inventory and moved artifact identities pass validation. The local title try is optional. |
+| 1 | A separate native host configures and links only against relocated installed artifacts, launches a visible window, and presents startup and steady frames. | ✓ VERIFIED | `./scripts/check.sh` evidence at the stated HEAD: `installed_macos_host` passed; the fresh host report records the moved-prefix resolution `libfuturo,nesturbator,muhtari:relocated`, denied-path configure/build/run stages, and native window/presentation/close markers. |
+| 2 | Caller A78 content and the generated diagnostic share one bounded path and use only the default `muhtari-ntsc-v1` profile; invalid opens recover to idle and can retry. | ✓ VERIFIED | `host_content`, `native_open_retry`, and the picker/CLI retry cases passed in the nine-test relocated suite. `LFContentReader.m` implements the bounded regular-file read; `main.m` routes both entry points through `LFHostSession.openContentAtPath`. No separate-title compatibility claim is made. |
+| 3 | The production native view displays the expected literal colors and startup pixels with the documented 320:242 geometry, nearest scaling, and letterboxing. | ? UNCERTAIN | `host_display` passed independent raw/RGB checks, literal palette samples, startup capture, geometry cases, and negative controls. The production `LFHostView` uses the same `LFDisplayAdapter` image and geometry helpers, and the native smoke confirms a visible window and completed presentation callbacks. However, the pixel capture uses a test-created `CALayer`, not the production view/window; its final rendered pixels were not captured. |
+| 4 | Keyboard input maps all ten logical controls, clears held keys on focus loss, and samples the latest mask immediately before each advance. | ✓ VERIFIED | `host_input`, `host_input_session`, and native smoke input cases passed. `LFInputState.m` tracks native key transitions and focus clears; `LFHostSession.m` submits the current mask before `lf_advance`. |
+| 5 | The first advance runs immediately, each call advances at most one frame, and later work follows the exact rational cadence without catch-up bursts or overlap. | ✓ VERIFIED | `host_tracer` and `host_timing` passed, including the 54-sample initial interval, 801-sample scratch capacity, rational boundary/deadline checks, overload skipping, and maximum in-flight count of one. |
+| 6 | Stop prevents new reservations, drains already-reserved work, destroys/frees once afterward, and invalid content cleanup leaves the host usable. | ✓ VERIFIED | `native_lifecycle`, `native_open_retry`, `host_content`, and `host_timing` passed. Session reservation/stop share synchronization; teardown is serialized after reserved guest work. No bounded cancellation of a hung synchronous core call is promised. |
+| 7 | The host provides bounded PCM scratch to Muhtari without opening an audio device. | ✓ VERIFIED | `host_tracer` confirms 801 offered samples and expected fixture output. The relocated report and `docs/native-macos-host.md` confirm the host discards PCM and has no output-device path. Audio output remains Phase 8. |
+| 8 | The canonical check requires fresh relocated-host execution and identity evidence, and rejects incomplete or malformed evidence. | ✓ VERIFIED | The current run reports 35/35 required rows and 30/30 root CTests. `CheckMacOSHostEvidence.cmake` is called through `ValidateRequiredResults.cmake`; required-result controls exercise missing, altered, disabled/skipped/cancelled, and identity/evidence failure cases. |
+| 9 | Public host instructions match the moved-package launch, content, controls, timing, palette, cleanup limits, and optional-title boundary. | ✓ VERIFIED | `docs/native-macos-host.md` and `docs/development.md` were inspected against the current host parser and session implementation; they describe the default profile, reader bound, controls, cadence, no-audio scratch, approximation, ordered close, and optional title try. |
+| 10 | Evidence keeps all ten spec-less assumptions and three prohibitions visibly unresolved and does not infer broader guarantees. | ✓ VERIFIED | The exact ten assumptions and three prohibitions are retained in this report and the phase artifacts; `07-UAT.md` records all four scope decisions as accepted passes with no widened contract. |
 
-**Score:** 10/10 truths verified (0 present, behavior-unverified)
+**Score:** 9/10 truths verified (0 present, behavior-unverified; 1 requires human verification)
 
-## Required Artifacts
+### Required Artifacts
 
-| Artifact | Expected | Status | Details |
+| Artifact group | Expected | Status | Details |
 |---|---|---|---|
-| `tests/installed-macos-host/CMakeLists.txt`, `main.m`, `LFHostSession.m`, `LFHostTests.m` | Relocated native consumer, AppKit entry, serial owner, and real-core oracle | ✓ VERIFIED | Plan 07-01 artifact query: 4/4 substantive; report records all nine host tests and native process evidence. |
-| `LFContentReader.m`, `LFContentTests.m` | Bounded same-descriptor read and boundary coverage | ✓ VERIFIED | Plan 07-02 artifact query: 2/2; `host_content` and retry cases pass in report. |
-| `LFInputState.m`, `LFInputTests.m` | Ten-control mapping and focus-release behavior | ✓ VERIFIED | Plan 07-03 artifact query: 2/2; ten mappings and focus paths in passing host markers. |
-| `LFHostTimingTests.m`, `LFHostSession.m` | Deadline/reservation/stop behavior | ✓ VERIFIED | Plan 07-04 artifact query: 2/2; passing timing and lifecycle markers. |
-| `LFDisplayAdapter.m`, `LFDisplayTests.m`, palette notices | Raw-to-RGB conversion, actual capture, geometry and provenance | ✓ VERIFIED | Plan 07-05 artifact query: 3/3; passing layer capture and controls. |
-| `cmake/CheckMacOSHostEvidence.cmake`, `docs/native-macos-host.md`, `07-VALIDATION.md` | Evidence validator, user route, validation map | ✓ VERIFIED | Plan 07-06 artifact query: 3/3; implementation inspected at producer, root registration, and required-results consumer. |
+| Plan 07-01 artifacts | Relocated native consumer, AppKit entry, serial session owner, installed-core oracle | ✓ VERIFIED | Supported artifact query passed 4/4; implementation and current host report inspected. |
+| Plan 07-02 artifacts | Bounded reader and boundary tests | ✓ VERIFIED | Artifact query passed 2/2; `host_content` and retry evidence passed. |
+| Plan 07-03 artifacts | Ten-control mapping and focus release | ✓ VERIFIED | Artifact query passed 2/2; `host_input` and session input evidence passed. |
+| Plan 07-04 artifacts | Cadence and reservation/stop behavior | ✓ VERIFIED | Artifact query passed 2/2; `host_timing` and lifecycle evidence passed. |
+| Plan 07-05 artifacts | Display adapter, display tests, palette provenance | ✓ VERIFIED | Artifact query passed 3/3; raw/RGB and test-layer pixel oracles passed. Production-view pixel capture remains the human item in truth 3. |
+| Plan 07-06 artifacts | Evidence validator, launch guide, validation map | ✓ VERIFIED | Artifact query passed 3/3; wiring traced through root registration and required-results validation. |
 
-## Key Link Verification
+All 16 declared plan artifacts passed the GSD artifact query. No missing or stub artifact was found.
+
+### Key Link Verification
 
 | From | To | Via | Status | Details |
 |---|---|---|---|---|
-| Root `installed_macos_host` CTest | Relocated host route | Required CTest invokes `relocate-consumer.sh --macos-host` | ✓ WIRED | `CMakeLists.txt` registration, `scripts/check.sh` inventory, and report's exact native marker. |
-| Host content opening | Shared bounded reader | `--content` and Open-panel completion share the session load route | ✓ WIRED | `main.m`, `LFContentReader.m`, and passing content/open-retry markers. |
-| Native input responder | Session advance | Latest synchronized mask sampled before `lf_set_input`/`lf_advance` | ✓ WIRED | `LFInputState.m`, `LFHostSession.m`, and `host_input_session` evidence. |
-| Session snapshot | Display adapter and AppKit layer | Immutable raw frame converted to a separate surface and presented | ✓ WIRED | `LFHostSession.m`, `LFDisplayAdapter.m`, view wiring in `main.m`, and actual layer capture marker. |
-| Required-results validator | Relocated report | Exact test names, markers, process facts, identities, and hashes | ✓ WIRED | `ValidateRequiredResults.cmake` passes `MACOS_HOST_REPORT` into shared validator; distinct consumer row is required. |
+| Root `installed_macos_host` CTest | `relocate-consumer.sh --macos-host` | Registered required test route | ✓ WIRED | `CMakeLists.txt`, `scripts/check.sh`, relocated report, and required result row agree. |
+| Open panel and `--content` | `LFContentReader` | Both reach `LFHostSession.openContentAtPath` | ✓ WIRED | Production route and content/retry tests inspected. |
+| Native input responders | Session advance | Current mask is submitted before `lf_advance` | ✓ WIRED | `LFInputState.m` and `LFHostSession.m`; exercised by `host_input_session`. |
+| Session snapshot | Adapter and AppKit display layer | Owned INDEX8 snapshot converts to separate surface and is passed to `LFHostView` | ✓ WIRED | `LFHostSession.m`, `LFDisplayAdapter.m`, and `main.m`; actual window callbacks pass. Pixel-level production-view result remains uncertain as recorded above. |
+| Host report producer | Required-results validator | Current inventories, process facts, markers, source/pin identities, and hashes | ✓ WIRED | `relocate-consumer.sh`, `CheckMacOSHostEvidence.cmake`, and `ValidateRequiredResults.cmake` use a distinct relocated-host report. |
 
-The installed link-check helper could not parse several descriptive component names in the plans as file paths; those checks returned `Source file not found` for malformed `from:` fields. Manual tracing above follows the corresponding real files and confirms the production links. This is a plan-link syntax limitation, not an observed missing implementation.
+The GSD key-link helper could not parse some descriptive plan `from:` labels as source paths. Manual tracing of the actual files confirms these links; this is a plan-link syntax limitation, not an observed broken connection.
 
-## Data-Flow Trace (Level 4)
+### Data-Flow Trace (Level 4)
 
 | Artifact | Data variable | Source | Produces real data | Status |
 |---|---|---|---|---|
-| `LFHostSession.m` → `LFDisplayAdapter.m` → native view | Raw INDEX8 frame and immutable display surface | Installed Muhtari `lf_advance` result, copied into owned snapshot and converted for layer presentation | Yes; real installed core and actual native layer capture | ✓ FLOWING |
-| `LFInputState.m` → session | Logical input mask | Typed or US-position aliases from native events, with per-native-key tracking and focus clearing; sampled immediately before the guest advance | Yes; unit alias/unmapped routing cases and real Muhtari frame responses | ✓ FLOWING |
-| Native content route | Caller bytes | Same-descriptor bounded regular-file reader; generated A78 used by acceptance | Yes; separate title remains optional and untested | ✓ FLOWING |
+| Session → display adapter → `LFHostView` | Raw INDEX8 frame and immutable RGBA surface | Installed Muhtari `lf_advance`, copied into the owned snapshot | Yes; current real-core relocated tests and native presentation callbacks | ✓ FLOWING |
+| Input state → session | Logical input mask | Native key events and focus state, sampled before guest advance | Yes; physical/typed key and real-session tests pass | ✓ FLOWING |
+| Content route | Caller bytes | Same-descriptor bounded file read; generated A78 is the acceptance fixture | Yes for the generated fixture and tested local file route; separate title remains optional | ✓ FLOWING |
 
-## Behavioral Spot-Checks
+### Behavioral Spot-Checks
 
 | Behavior | Command/evidence | Result | Status |
 |---|---|---|---|
-| Canonical phase acceptance | Recorded final `./scripts/check.sh` run at commit `9cce985dd358eac6a0b0580a53e27634adba9d90` | 30/30 CTests and 35/35 required results passed on macOS 26.6.2 arm64; host report `libfuturo-relocate.OipK4p` matched the recorded SHA-256 | ✓ PASS |
-| Relocated native suite | Fresh report `build/check/relocation-reports/relocate-libfuturo-relocate.OipK4p.txt` | Nine named host CTests and all native window, typed/physical keyboard alias, unmapped-key consumption, timing, content, display and lifecycle markers passed; moved artifact identities and process facts present. Report SHA-256: `86fecb19df246b4ceba442eded140519481659df1bef1fb86063e4cabdb015f1`. | ✓ PASS |
-| Host evidence negative controls | `cmake -DRESULT_CASES=all -P cmake/ValidateRequiredResults.cmake` per final summary | Valid control passes; malformed PID, missing/invalid evidence mutations reject for expected reasons | ✓ PASS |
-| Optional separate title | Not run | Explicitly optional; no compatibility claim follows | ? SKIP (out of scope) |
+| Canonical local acceptance | Supplied current `./scripts/check.sh` run at HEAD `69c34584c11cc9fd65839a87a3c35ccf30c9ceaa` | macOS 26.6.2 arm64; 30/30 root CTests, 9/9 relocated-host CTests, 35/35 required rows | ✓ PASS |
+| Relocated native process | `build/check/relocation-reports/host-artifacts/libfuturo-relocate.yKfwhM/ctest-process-facts.txt` | `exit_status=0`, `signal=none`, `timed_out=no`; nested result inventory has all nine tests passing | ✓ PASS |
+| Current report identity | `build/check/verification-identity.txt` and `build/check/relocation-reports/relocate-libfuturo-relocate.yKfwhM.txt` | Run `libfuturo-relocate.lTSWL3`; fresh host report contains the native marker and artifact identities | ✓ PASS |
 
-## Probe Execution
+The canonical command was not rerun during this refresh, as requested. No plan was rerun and no implementation file was changed.
 
-Not applicable: this phase is an installed native host/evidence-validator phase, and no probe script is declared by its plans or summaries.
+### Probe Execution
 
-## Requirements Coverage
+Not applicable. This host/evidence phase declares no `probe-*.sh` probe; no probe path was found in plans or summaries.
 
-| Requirement | Source Plan | Description | Status | Evidence |
+### Requirements Coverage
+
+| Requirement | Source plans | Description | Status | Evidence |
 |---|---|---|---|---|
-| HOST-01 | 07-01, 07-06 | Separate host resolves only relocated installation | ✓ SATISFIED | Denied source/build/staging path stages, package resolution, hashed moved artifacts, required host report. |
-| HOST-02 | 07-01, 07-02, 07-06 | Caller A78 through default profile, generated fixture acceptance | ✓ SATISFIED | Bounded reader matrix; picker/CLI retry and profile markers. |
-| HOST-03 | 07-01, 07-05, 07-06 | Deterministic palette, native display and raw index preservation | ✓ SATISFIED | Independent raw/RGB oracles, actual layer capture at 1×/2×, geometry and mismatch controls. |
-| HOST-04 | 07-03, 07-06 | Every logical control and advance-start sampling | ✓ SATISFIED | Ten mappings, focus clearing, cross-queue sample oracle. |
-| HOST-06 | 07-01, 07-03, 07-04, 07-05, 07-06 | Event responsiveness, one advance, exact cadence and first interval | ✓ SATISFIED | Installed timing/input/tracer/lifecycle checks with one in-flight and 54-sample startup evidence. |
-| HOST-07 | 07-01, 07-02, 07-04, 07-06 | Ordered close and controlled invalid-content cleanup | ✓ SATISFIED | Close/quit/load-error lifecycle, retry and destroy-once markers. |
+| HOST-01 | 07-01, 07-06 | Separate host resolves the relocated installed package | ✓ SATISFIED | Fresh package-resolution, denied-path stages, artifact identities, and native host result. |
+| HOST-02 | 07-01, 07-02, 07-06 | Local A78 uses the selected default profile and shared content route | ✓ SATISFIED | Generated diagnostic, bounded-reader cases, picker/CLI retry, and no title-specific branch. No arbitrary-title guarantee is inferred. |
+| HOST-03 | 07-01, 07-05, 07-06 | Native display preserves indices and applies documented palette/raster | ? NEEDS HUMAN | Adapter, literal palette and test-layer geometry/pixels pass; production view/window pixels were not directly captured. |
+| HOST-04 | 07-03, 07-06 | All logical keyboard controls work and sample at advance start | ✓ SATISFIED | Ten mappings, focus clearing, and cross-queue input sampling tests pass. |
+| HOST-06 | 07-01, 07-03, 07-04, 07-05, 07-06 | Responsive native loop, one frame per advance, exact target and first interval | ✓ SATISFIED | Timing, input, tracer, and lifecycle results pass; claims stay limited to the documented target and observed cases. |
+| HOST-07 | 07-01, 07-02, 07-04, 07-06 | Ordered close and invalid-content cleanup | ✓ SATISFIED | Close/quit/error lifecycle, retry, and destroy-once results pass. |
 
-HOST-05 is assigned to Phase 8 and is not a Phase 7 requirement. Phase 7 opens no audio device and discards bounded PCM scratch.
+HOST-05 is assigned to Phase 8. Phase 7 provides/discards bounded PCM scratch and opens no audio device. A separate title run is optional and is not an acceptance gate.
 
-## Anti-Patterns Found
+### Anti-Patterns Found
 
 | File | Line | Pattern | Severity | Impact |
 |---|---:|---|---|---|
-| None | — | No unresolved debt markers, placeholder implementations, or user-facing hardcoded empty-data stubs found in reviewed phase files. | — | The `return NULL` matches in `main.m` and `LFDisplayAdapter.m` are checked error returns, not empty component implementations. |
+| None | — | No actual TODO/FIXME/XXX debt markers, placeholder implementations, empty user-visible data paths, or console-only implementations were found in the covered implementation files. | — | Grep false positives were temporary-name `XXXXXX` templates and ordinary `exit` calls; neither is a stub or debt marker. |
 
-## Human Verification Required
+### Human Verification Required
 
-The code and local behavior evidence pass. Human input is needed only to decide how the intentionally descriptor-less assumptions and prohibitions should be represented as normative acceptance boundaries; the tests do not resolve them. These four decisions are saved as pending in [07-UAT.md](07-UAT.md); the exact unresolved items remain in frontmatter above. The display screenshot's black canvas is not evidence of a defect: generated diagnostic pixels passed actual layer capture. No separate title run is requested.
+1. **Production-view pixels** — inspect a rendered frame from the production `LFHostView` or native window. Expected: the diagnostic appears upright with the expected colors, 320:242 fit, and letterboxing. The automated pixel oracle constructs a separate test layer; the native smoke checks presentation callbacks but does not capture production-view pixels.
+2. **Caller-path/bytes prohibition** — retain its accepted unresolved wording; no broader privacy guarantee is inferred from the generated-fixture evidence.
+3. **Cadence/cancellation prohibition** — retain its accepted unresolved wording; no real-time or bounded hung-call cancellation guarantee is inferred.
+4. **Palette/raster prohibition** — retain its accepted unresolved wording; no hardware-calibration claim is inferred. A separate title run or canonical test rerun is not requested.
 
-## Gaps Summary
+The ten spec-less assumptions remain visible as unresolved in frontmatter. `07-UAT.md` already records the accepted disposition to retain them, so no additional assumption review is requested here.
 
-No implementation gap was found in the six Phase 7 requirements. The final canonical local run and identity-bound relocated host evidence support goal achievement. The report remains `human_needed` because ten spec-less assumptions and three descriptor-less prohibitions are explicitly unresolved and require human disposition; no test result is used to silently close them. The security record is a tailored level-1 reference and makes no ASVS conformance claim. Audio output, broader platform coverage, hosted CI, hardware calibration, title compatibility, and bounded cancellation of a hung in-process core call are outside this phase's accepted scope.
+### Gaps Summary
+
+No missing implementation artifact or disconnected required code path was found. The current supplied canonical run and relocated-host reports support the local macOS arm64 flow, keyboard input, no-audio operation, file retry, cadence, and ordered cleanup. Status is `human_needed` because the production view's final pixels were not directly captured and the three judgment prohibitions remain explicitly unresolved. This does not block the automated local checks or imply a separate-title, broader compatibility, hardware-calibration, real-time, or hung-call-cancellation guarantee.
 
 ---
 
-_Verified: 2026-11-03T08:35:20Z_
+_Verified: 2026-11-03T10:04:01Z_  
 _Verifier: the agent (gsd-verifier)_
