@@ -26,13 +26,13 @@ created: "2026-11-03"
 |-----------|----------|-----------|----------|-------------|------------|--------|
 | T-08-01 | Tampering | Pool slot and generation accounting | high | mitigate | Checked slot/token transitions, generation identity, lock-free atomic retirement, and duplicate/stale/reordered/concurrent tests. | closed |
 | T-08-02 | Denial of Service | PCM pool allocation and exhaustion | medium | mitigate | Five preallocated slots, 801-frame bound, checked packet sizes, and nonblocking drop-newest accounting. | closed |
-| T-08-03 | Tampering | Completion callback versus close/reopen | high | mitigate | Disarm scheduling, stop player and engine on the control path, retain callback state through quiescence, then release once. | closed |
+| T-08-03 | Tampering | Completion callback versus close/reopen | high | mitigate | Close the atomic schedule-admission gate and drain in-flight submission leases; stop player and engine on the control path; retain callback state through quiescence, then release once. | closed |
 | T-08-04 | Information Disclosure | PCM and relocated evidence | medium | mitigate | Keep generated PCM transient; emit bounded formats/counts/status and sanitize local paths in evidence. | closed |
 | T-08-09 | Denial of Service | Trusted in-process `lf_advance` during close | medium | accept | No cancellation or wall-clock deadline exists; close may wait for a core call to return. This accepted limitation is documented and not represented as bounded shutdown. | closed |
 | T-08-SC | Tampering | Package installation | high | mitigate | Add no package dependency; use the existing relocated core libraries and Apple system AVFAudio framework. | closed |
 | T-08-05 | Tampering | Completion tokens and generation isolation | high | mitigate | Validate exact slot/generation/sequence tokens and reject duplicate, stale, reordered, or concurrent invalid retirement. | closed |
 | T-08-06 | Denial of Service | Fixed audio pool | medium | mitigate | Enforce slot/frame limits and count whole-packet drops without allocation or owner blocking. | closed |
-| T-08-07 | Tampering | Audio-active close and callback storage | high | mitigate | Verify disarm, owner-call drain, separate stop postconditions, callback quiescence, and one-time destruction/release. | closed |
+| T-08-07 | Tampering | Audio-active close and callback storage | high | mitigate | Verify lease-drained disarm, owner-call drain, separate stop postconditions, callback quiescence, and one-time destruction/release. | closed |
 | T-08-08 | Information Disclosure | Audio tests and host guide | low | mitigate | Keep PCM/content/private paths out of output; document system-path evidence without claiming speaker audibility. | closed |
 
 *Status: open · closed · open — below high threshold (non-blocking)*

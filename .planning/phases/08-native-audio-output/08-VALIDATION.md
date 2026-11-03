@@ -22,7 +22,7 @@ created: "2026-11-03"
 | **Config file** | `tests/installed-macos-host/CMakeLists.txt` |
 | **Quick run command** | `./scripts/check.sh` |
 | **Full suite command** | `./scripts/check.sh` |
-| **Observed runtime** | Final canonical run's CTest log starts at 13:03 and ends at 13:05 EST on 2026-11-03 (minute precision); it passed 30/30 top-level CTests and 35/35 required results. In the relocated host suite, `host_audio` took 0.19 s, `host_timing` 0.29 s, and the live output smoke 1.49 s. |
+| **Observed runtime** | Final canonical CTest run ended at 13:39 EST on 2026-11-03; it passed 30/30 top-level CTests and 35/35 required results. In the relocated host suite, `host_audio` took 0.20 s, `host_timing` 0.29 s, and the live output smoke 1.87 s. |
 
 ---
 
@@ -42,7 +42,7 @@ created: "2026-11-03"
 | 08-01-01 | 01 | 1 | HOST-05 | T-08-01, T-08-03 | The relocated installed consumer schedules generated Muhtari PCM through the live S16 mono 48 kHz route; acceptance requires lock-free callback atomics, a `.dataPlayedBack` completion, nonzero output format, and separate stopped-state postconditions. Exact 54/800/801-frame scheduling and sample order are checked by the manual-render test. | integration (live output) | `./scripts/check.sh` (required relocated live-audio smoke) | ✅ `native_window_smoke` | ✅ green |
 | 08-01-02 | 01 | 1 | HOST-05 | T-08-04 | The native smoke parser validates the live-audio marker and rejects missing/contradictory fields, including missing or false PlayerNode/engine stopped states, zero completion/output rate, and zero output channels. | smoke protocol control | `./scripts/check.sh` (audio marker and stop-state/format negative controls) | ✅ `test-native-smoke-cleanup.sh` | ✅ green |
 | 08-02-01 | 02 | 2 | HOST-05 | T-08-01, T-08-02, T-08-05 | The fixed pool enforces exact 54/800/801 frame lengths, checked bounds, drop-newest, token/generation ownership, duplicate/stale rejection, concurrent retirement and lock-free completion atomics. Production PlayerNode manual rendering proves S16 mono 48 kHz sample order and exact block lengths; report controls require the identity-bound live smoke marker and reject altered/missing evidence. | unit + integration (offline/evidence) | `./scripts/check.sh` (registered pool/manual-render and evidence controls) | ✅ `LFHostAudioTests.m`, `required_result_controls` | ✅ green |
-| 08-02-02 | 02 | 2 | HOST-05 | T-08-07 | Closing during an in-flight guest call with scheduled buffers disarms scheduling, retains pending callback state until the core call returns, separately stops the player and engine, waits for quiescence, then destroys/releases once. False stopped-state evidence is rejected. | lifecycle | `./scripts/check.sh` (audio-active close race and stop-omission controls) | ✅ `LFHostTimingTests.m`, `required_result_controls` | ✅ green |
+| 08-02-02 | 02 | 2 | HOST-05 | T-08-03, T-08-07 | Close atomically seals audio schedule admission, waits for submissions already holding a lease, drains a reserved owner call, separately stops the player and engine, waits for callback quiescence, then destroys/releases once. Negative coverage verifies new leases are rejected while close waits for an active lease; false stopped-state evidence is rejected. | lifecycle + concurrency | `./scripts/check.sh` (`host_audio`, `host_timing`, live smoke, and stop-omission controls) | ✅ `LFHostAudioTests.m`, `LFHostTimingTests.m`, `required_result_controls` | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -77,9 +77,9 @@ No user-run checks are assigned. The verified host profile is macOS 26.6.2 arm64
 
 ## Verification Evidence
 
-- `build/check/Testing/Temporary/LastTest.log` records the final canonical CTest run on 2026-11-03, ending at 13:05 EST; all 30 top-level CTests passed. `build/check/verification-identity.txt` records 35/35 required results passed.
-- `build/check/relocation-reports/relocate-libfuturo-relocate.biPwyK.txt` contains the identity-bound macOS host evidence, including the audio test marker and live marker (`48,000 Hz`, 2 output channels, `dataPlayedBack=1`, both stop states true). Its host CTest artifacts record `host_audio` (0.19 s), `host_timing` (0.29 s), and `native_window_smoke` (1.49 s) as passed.
-- `build/check/relocation-reports/host-artifacts/libfuturo-relocate.biPwyK/ctest-log.txt` records the passing live smoke and parser controls. `build/check/relocation-reports/host-artifacts/libfuturo-relocate.biPwyK/ctest-junit.xml` records per-test durations and results.
+- `build/check/Testing/Temporary/LastTest.log` records the final canonical CTest run on 2026-11-03, ending at 13:39 EST; all 30 top-level CTests passed. `build/check/verification-identity.txt` records run `libfuturo-relocate.Rrt9gQ` and 35/35 required results passed.
+- `build/check/relocation-reports/relocate-libfuturo-relocate.Gv882y.txt` contains the identity-bound macOS host evidence, including the `close=lease-drained` test marker and live marker (`48,000 Hz`, 2 output channels, `dataPlayedBack=1`, both stop states true). Its host CTest artifacts record `host_audio` (0.20 s), `host_timing` (0.29 s), and `native_window_smoke` (1.87 s) as passed.
+- `build/check/relocation-reports/host-artifacts/libfuturo-relocate.Gv882y/ctest-log.txt` records the passing live smoke and parser controls. `build/check/relocation-reports/host-artifacts/libfuturo-relocate.Gv882y/ctest-junit.xml` records per-test durations and results.
 - A focused rerun after adding the zero-channel negative control passed: `ctest --test-dir build/phase08-plan02-host -R '^native_smoke_cleanup_controls$' --output-on-failure` (1/1, 0.15 s).
 
 ## Source Audit

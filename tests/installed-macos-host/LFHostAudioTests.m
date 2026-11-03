@@ -4,10 +4,12 @@
 #include "LFAudioBufferPool.h"
 
 #include <pthread.h>
+#include <sched.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 typedef enum {
   LFHostAudioCallbackRetirePool = 0,
@@ -22,6 +24,12 @@ typedef struct {
   BOOL duplicateRejected;
 } LFHostAudioRetirement;
 
+typedef struct {
+  lf_audio_buffer_pool *pool;
+  atomic_bool started;
+  atomic_bool disarmed;
+} LFHostAudioDisarm;
+
 static BOOL callback_action_is_allowed(LFHostAudioCallbackAction action) {
   return action == LFHostAudioCallbackRetirePool;
 }
@@ -33,6 +41,23 @@ static void *retire_concurrently(void *context) {
   retirement->duplicateRejected = !lf_audio_buffer_pool_retire(
       retirement->pool, retirement->token, true);
   return NULL;
+}
+
+static void *disarm_concurrently(void *context) {
+  LFHostAudioDisarm *disarm = context;
+  atomic_store_explicit(&disarm->started, true, memory_order_release);
+  lf_audio_buffer_pool_disarm(disarm->pool);
+  atomic_store_explicit(&disarm->disarmed, true, memory_order_release);
+  return NULL;
+}
+
+static BOOL before_deadline(const struct timespec *deadline) {
+  struct timespec now = {0, 0};
+  if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+    return NO;
+  }
+  return now.tv_sec < deadline->tv_sec ||
+         (now.tv_sec == deadline->tv_sec && now.tv_nsec < deadline->tv_nsec);
 }
 
 static int fail(const char *message) {
@@ -153,9 +178,47 @@ static BOOL run_pool_checks(void) {
     return NO;
   }
 
-  lf_audio_buffer_pool_disarm(&pool);
-  return lf_audio_buffer_pool_claim(&pool, 54U, &invalid) ==
-         LF_AUDIO_BUFFER_DISARMED;
+  if (!lf_audio_buffer_pool_schedule_begin(&pool)) {
+    return NO;
+  }
+  LFHostAudioDisarm disarm = {.pool = &pool};
+  atomic_init(&disarm.started, false);
+  atomic_init(&disarm.disarmed, false);
+  pthread_t disarmThread;
+  if (pthread_create(&disarmThread, NULL, disarm_concurrently, &disarm) != 0) {
+    lf_audio_buffer_pool_schedule_end(&pool);
+    return NO;
+  }
+  struct timespec deadline = {0, 0};
+  BOOL hasDeadline = clock_gettime(CLOCK_MONOTONIC, &deadline) == 0 ? YES : NO;
+  if (hasDeadline) {
+    deadline.tv_sec += 10;
+  }
+  while (!atomic_load_explicit(&disarm.started, memory_order_acquire) &&
+         hasDeadline && before_deadline(&deadline)) {
+    (void)sched_yield();
+  }
+  BOOL admissionClosed = NO;
+  while (hasDeadline && before_deadline(&deadline)) {
+    if (!lf_audio_buffer_pool_schedule_begin(&pool)) {
+      admissionClosed = YES;
+      break;
+    }
+    lf_audio_buffer_pool_schedule_end(&pool);
+    (void)sched_yield();
+  }
+  const BOOL returnedBeforeLeaseEnded =
+      atomic_load_explicit(&disarm.disarmed, memory_order_acquire) ? YES : NO;
+  lf_audio_buffer_pool_schedule_end(&pool);
+  const int joinStatus = pthread_join(disarmThread, NULL);
+  if (!admissionClosed || returnedBeforeLeaseEnded || joinStatus != 0 ||
+      !atomic_load_explicit(&disarm.disarmed, memory_order_acquire) ||
+      lf_audio_buffer_pool_schedule_begin(&pool) ||
+      lf_audio_buffer_pool_claim(&pool, 54U, &invalid) !=
+          LF_AUDIO_BUFFER_DISARMED) {
+    return NO;
+  }
+  return YES;
 }
 
 static BOOL run_manual_render_checks(void) {
@@ -270,7 +333,8 @@ int main(void) {
         "host_audio: pool=capacity5 frames=54,800,801 bounds=checked "
         "drop=newest tokens=duplicate,stale rejected retirement=concurrent "
         "lock-free=10/10 manual=s16-mono-48000 blocks=54,800,801 order=pass "
-        "completion=retired callback=pool-only forbidden-controls=guest,player-stop-rejected "
+        "completion=retired callback=pool-only close=lease-drained "
+        "forbidden-controls=guest,player-stop-rejected "
         "result=pass\n");
     return EXIT_SUCCESS;
   }

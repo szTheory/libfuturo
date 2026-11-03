@@ -34,7 +34,8 @@ typedef struct lf_audio_buffer_pool {
   atomic_uint_fast32_t callbacks_in_flight;
   atomic_uint_fast32_t callbacks_pending;
   atomic_bool callbacks_enabled;
-  atomic_bool scheduling_enabled;
+  /* High bit closes admission; low bits count owner-side schedule leases. */
+  atomic_uint_fast32_t scheduling_state;
   uint32_t generation;
   size_t next_slot;
 } lf_audio_buffer_pool;
@@ -48,6 +49,10 @@ typedef enum lf_audio_buffer_claim_result {
 
 bool lf_audio_buffer_pool_init(lf_audio_buffer_pool *pool);
 bool lf_audio_buffer_pool_begin_generation(lf_audio_buffer_pool *pool);
+/* Hold a lease across claim, copy, and AVFAudio submission; disarm closes the
+   gate and waits until every admitted submission releases its lease. */
+bool lf_audio_buffer_pool_schedule_begin(lf_audio_buffer_pool *pool);
+void lf_audio_buffer_pool_schedule_end(lf_audio_buffer_pool *pool);
 void lf_audio_buffer_pool_disarm(lf_audio_buffer_pool *pool);
 lf_audio_buffer_claim_result lf_audio_buffer_pool_claim(
     lf_audio_buffer_pool *pool, size_t frame_count,

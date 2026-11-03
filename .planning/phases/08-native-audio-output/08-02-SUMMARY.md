@@ -73,9 +73,12 @@ coverage:
         status: pass
     human_judgment: false
   - id: D3
-    description: "Audio close disarms new schedules, drains a reserved owner call, verifies separate stop states and callback quiescence before destruction, and documents the unbounded hung-core limitation."
+    description: "Audio close closes schedule admission and drains active submission leases plus a reserved owner call, verifies separate stop states and callback quiescence before destruction, and documents the unbounded hung-core limitation."
     requirement: HOST-05
     verification:
+      - kind: integration
+        ref: "./scripts/check.sh: relocated host_audio CTest"
+        status: pass
       - kind: integration
         ref: "./scripts/check.sh: host_timing CTest"
         status: pass
@@ -104,12 +107,14 @@ status: complete
 - Added a required `host_audio` test for five-slot bounds, 54/800/801-frame packets, newest-packet drops, token/generation checks, concurrent retirement, and all ten completion atomics being lock-free. AVAudioEngine manual rendering verifies ordered known blocks through the production scheduling path, exact frame lengths, retirement, and stopped states.
 - Required the relocated evidence report to carry the unique live marker from `native_window_smoke`; parser controls reject missing or altered format, completion, player-stop, engine-stop, and identity fields.
 - Added close ordering coverage for a reserved owner call with scheduled audio: stop disarms future schedules, the pending call is allowed to return, player and engine postconditions are checked separately, callback accounting reaches quiescence, and core destruction/release happen once.
+- Closed the review-found schedule/disarm race with an atomic admission gate and short-lived scheduling leases held through AVAudio submission. Disarm seals admission and waits for admitted submissions; a concurrent regression test proves the gate rejects new leases and waits for the held lease.
 - Updated the host guide to distinguish the live system-output boundary from offline rendering and physical audibility, and to retain the unbounded wait if trusted in-process `lf_advance` hangs.
 
 ## Verification
 
-- Final `./scripts/check.sh` passed after the last code and documentation changes: CTest **30/30**, relocated required results **35/35**, and the evidence validator reported success.
-- The relocated live marker recorded native S16 mono 48 kHz input, 48 kHz stereo system output, one `.dataPlayedBack` completion, one pool drop, 361 ms prime delay, and both player and engine stopped. Drop and prime values are observations, not acceptance targets.
+- Final `./scripts/check.sh` passed after the final code change: CTest **30/30**, relocated required results **35/35**, and the evidence validator reported success.
+- The relocated live marker recorded native S16 mono 48 kHz input, 48 kHz stereo system output, one `.dataPlayedBack` completion, one pool drop, 363 ms prime delay, and both player and engine stopped. Drop and prime values are observations, not acceptance targets.
+- The relocated `host_audio` marker includes `close=lease-drained`; the audio test passed in 0.20 s, and the native output smoke passed in 1.87 s.
 - `host_audio` and `host_timing` focused tests passed during implementation; `contract_traceability` passed after the documentation-only wrap change.
 - The initial in-sandbox AVFAudio test attempt could not initialize the framework. The focused and final canonical runs passed outside the workspace sandbox under the authorized Phase 08 check scope.
 
@@ -134,7 +139,7 @@ None - plan executed within its accepted scope. The close test uses the existing
 
 ## Issues Encountered
 
-The AVFAudio manual-render initialization did not work inside the workspace sandbox. Running the focused host checks and final canonical relocated check outside the sandbox resolved the environment limitation; no app-open or LaunchServices failure occurred during this plan.
+The AVFAudio manual-render initialization did not work inside the workspace sandbox. Running the focused host checks and final canonical relocated check outside the sandbox resolved the environment limitation; no app-open or LaunchServices failure occurred during this plan. The final evidence run is `libfuturo-relocate.Rrt9gQ`; it carries the live audio result in `relocate-libfuturo-relocate.Gv882y.txt`.
 
 ## User Setup Required
 

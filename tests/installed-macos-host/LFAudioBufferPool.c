@@ -2,6 +2,12 @@
 #include "LFAudioBufferPool.h"
 
 #include <limits.h>
+#include <sched.h>
+
+#define LF_AUDIO_SCHEDULING_CLOSED \
+  ((uint_fast32_t)UINT32_C(1) << 31U)
+#define LF_AUDIO_SCHEDULING_LEASES_MASK \
+  (LF_AUDIO_SCHEDULING_CLOSED - (uint_fast32_t)1U)
 
 static uint_fast64_t lf_audio_token_value(uint32_t generation,
                                           uint32_t sequence) {
@@ -22,7 +28,7 @@ bool lf_audio_buffer_pool_init(lf_audio_buffer_pool *pool) {
   atomic_init(&pool->callbacks_in_flight, 0U);
   atomic_init(&pool->callbacks_pending, 0U);
   atomic_init(&pool->callbacks_enabled, true);
-  atomic_init(&pool->scheduling_enabled, true);
+  atomic_init(&pool->scheduling_state, 0U);
   pool->generation = 1U;
   pool->next_slot = 0U;
   return true;
@@ -35,6 +41,9 @@ bool lf_audio_buffer_pool_begin_generation(lf_audio_buffer_pool *pool) {
                            memory_order_acquire) != 0U ||
       atomic_load_explicit(&pool->callbacks_pending,
                            memory_order_acquire) != 0U ||
+      (atomic_load_explicit(&pool->scheduling_state,
+                            memory_order_acquire) &
+       LF_AUDIO_SCHEDULING_LEASES_MASK) != 0U ||
       pool->generation == UINT32_MAX) {
     return false;
   }
@@ -50,14 +59,47 @@ bool lf_audio_buffer_pool_begin_generation(lf_audio_buffer_pool *pool) {
   atomic_store_explicit(&pool->data_played_back, UINT64_C(0),
                         memory_order_relaxed);
   atomic_store_explicit(&pool->callbacks_enabled, true, memory_order_release);
-  atomic_store_explicit(&pool->scheduling_enabled, true, memory_order_release);
+  atomic_store_explicit(&pool->scheduling_state, 0U, memory_order_release);
   return true;
+}
+
+bool lf_audio_buffer_pool_schedule_begin(lf_audio_buffer_pool *pool) {
+  if (pool == NULL) {
+    return false;
+  }
+  uint_fast32_t state =
+      atomic_load_explicit(&pool->scheduling_state, memory_order_acquire);
+  for (;;) {
+    if ((state & LF_AUDIO_SCHEDULING_CLOSED) != 0U ||
+        (state & LF_AUDIO_SCHEDULING_LEASES_MASK) ==
+            LF_AUDIO_SCHEDULING_LEASES_MASK) {
+      return false;
+    }
+    if (atomic_compare_exchange_weak_explicit(
+            &pool->scheduling_state, &state, state + 1U,
+            memory_order_acq_rel, memory_order_acquire)) {
+      return true;
+    }
+  }
+}
+
+void lf_audio_buffer_pool_schedule_end(lf_audio_buffer_pool *pool) {
+  if (pool != NULL) {
+    (void)atomic_fetch_sub_explicit(&pool->scheduling_state, 1U,
+                                    memory_order_release);
+  }
 }
 
 void lf_audio_buffer_pool_disarm(lf_audio_buffer_pool *pool) {
   if (pool != NULL) {
-    atomic_store_explicit(&pool->scheduling_enabled, false,
-                          memory_order_release);
+    (void)atomic_fetch_or_explicit(&pool->scheduling_state,
+                                   LF_AUDIO_SCHEDULING_CLOSED,
+                                   memory_order_acq_rel);
+    while ((atomic_load_explicit(&pool->scheduling_state,
+                                 memory_order_acquire) &
+            LF_AUDIO_SCHEDULING_LEASES_MASK) != 0U) {
+      (void)sched_yield();
+    }
   }
 }
 
@@ -68,8 +110,9 @@ lf_audio_buffer_claim_result lf_audio_buffer_pool_claim(
       frame_count > LF_AUDIO_BUFFER_POOL_MAX_FRAMES) {
     return LF_AUDIO_BUFFER_INVALID;
   }
-  if (!atomic_load_explicit(&pool->scheduling_enabled,
-                            memory_order_acquire)) {
+  if ((atomic_load_explicit(&pool->scheduling_state,
+                            memory_order_acquire) &
+       LF_AUDIO_SCHEDULING_CLOSED) != 0U) {
     return LF_AUDIO_BUFFER_DISARMED;
   }
 
@@ -181,7 +224,10 @@ bool lf_audio_buffer_pool_reconcile_stopped(lf_audio_buffer_pool *pool) {
       atomic_load_explicit(&pool->callbacks_in_flight,
                            memory_order_acquire) != 0U ||
       atomic_load_explicit(&pool->callbacks_pending,
-                           memory_order_acquire) != 0U) {
+                           memory_order_acquire) != 0U ||
+      (atomic_load_explicit(&pool->scheduling_state,
+                            memory_order_acquire) &
+       LF_AUDIO_SCHEDULING_LEASES_MASK) != 0U) {
     return false;
   }
   for (size_t index = 0U; index < LF_AUDIO_BUFFER_POOL_CAPACITY; ++index) {
@@ -190,8 +236,8 @@ bool lf_audio_buffer_pool_reconcile_stopped(lf_audio_buffer_pool *pool) {
     pool->slots[index].next_sequence = 0U;
   }
   atomic_store_explicit(&pool->outstanding, 0U, memory_order_release);
-  atomic_store_explicit(&pool->scheduling_enabled, false,
-                        memory_order_release);
+  atomic_store_explicit(&pool->scheduling_state,
+                        LF_AUDIO_SCHEDULING_CLOSED, memory_order_release);
   if (pool->generation < UINT32_MAX) {
     ++pool->generation;
   }

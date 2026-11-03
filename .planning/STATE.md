@@ -3,19 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.2
 milestone_name: Native Interactive Host
 current_phase: 08
-current_phase_name: Native Audio Output
-status: Phase 08 complete — ready for verification
-stopped_at: Completed 08-02-PLAN.md
-last_updated: "2026-11-03T18:08:27.052Z"
+status: completed
+stopped_at: Phase 08 complete — all phases complete
+last_updated: "2026-11-03T18:46:11.159Z"
 last_activity: 2026-11-03
-last_activity_desc: Plan 08-02 completed; canonical checks passed
-state_head: 3c9cdb49805107ead1184a47d950c798a3a13718
+last_activity_desc: Phase 08 complete
+state_head: 9b6d3d8e37b03f4c374a839f5e2f77889da972f4
 progress:
   total_phases: 2
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 9
   completed_plans: 9
-  percent: 50
+  percent: 100
 ---
 
 # Project State
@@ -25,23 +24,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 08 — Native Audio Output
+**Current focus:** Milestone v1.2 closeout — all phases verified; audit/archive pending.
 
 ## Current Position
 
-Phase: 08 (Native Audio Output) — EXECUTING
-Plan: 2 of 2
-Status: Phase 08 complete — ready for verification
-Last activity: 2026-11-03 — Plan 08-02 completed; canonical checks passed
+Phase: 08
+Plan: Not started
+Status: All phases complete
+Last activity: 2026-11-03 — Phase 08 complete
 
-Progress: [█████░░░░░] 50% of v1.2
+Progress: [██████████] 100% of v1.2
 
 ## Performance Metrics
 
 Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirements passed verification for the selected local macOS arm64 profile; the audit passed and the milestone is archived.
 
 **Velocity:**
-- Total plans completed: 34
+- Total plans completed: 36
 - Average duration: 15.5 minutes
 - Total execution time: 496 minutes
 
@@ -56,6 +55,7 @@ Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirem
 | 05 | 3 | 104 min | 34.7 min |
 | 06 | 4 | 47 min | 11.8 min |
 | 07 | 7 | - | - |
+| 08 | 2 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: 07-01 (68 min), 07-02 (25 min), 07-03 (28 min), 07-04 (30 min), 07-05 (34 min)
@@ -107,7 +107,7 @@ Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirem
 
 Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); working defaults are in [WORKFLOW.md](WORKFLOW.md).
 
-- v1.2 selects one installed-package macOS native host through only `muhtari-ntsc-v1`, using the current public API. HOST-01–04, HOST-06 and HOST-07 map to Phase 7 (silent interactive dogfood host); HOST-05 maps to Phase 8 (native PCM audio). The generated diagnostic remains the automated fixture; an optional local-title try is not a completion gate or compatibility claim. Phase 7 has six reviewed plans, with 07-01 through 07-05 implemented and checked; final evidence enforcement and canonical acceptance remain. Phase 8 has two plans for HOST-05; Plan 08-01 is complete and Plan 08-02 is next.
+- v1.2 selected one installed-package macOS native host through only `muhtari-ntsc-v1`, using the current public API. HOST-01–04, HOST-06 and HOST-07 were delivered in Phase 7; HOST-05 was delivered in Phase 8. Both phases are verified for the selected local macOS profile. The generated diagnostic remains the automated fixture; an optional local-title try is not a completion gate or compatibility claim. Milestone audit and archive remain pending.
 - Apple system frameworks with a thin Objective-C shell are the recommended host implementation. `lf_advance` is synchronous and serialized, with no wall-clock deadline or cancellation; guest work stays off event/audio callback threads, and close waits for an in-flight call without promising a bounded wait if it hangs. No Playstead adoption, machine state, finer-time/event input, browser work, SDL3, additional cores/profiles/platforms, hardware qualification, hosted CI, publication, or release is selected. Phase planning must establish actual native-host evidence rather than reuse headless results as proof of presentation/audio.
 - The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap. Phase 01–04 verifiers pass for the accepted local profile. CORE-03 covers the finite exact-pin parser partition and load-preservation evidence, not exhaustive parser safety.
 - The initial outcome is a native headless public consumer with a real Nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. All four phases and 20 unique plans are complete. The [archived OpenGSD v1.0 milestone audit](milestones/v1.0-MILESTONE-AUDIT.md) passes 25/25 requirements, 22/22 integration seams, and 7/7 end-to-end flows; the original v1 requirement-set audit and prior 24/25 snapshot are retained.
@@ -205,11 +205,11 @@ No open artifact items were acknowledged at either v1.0 or v1.1 close. Initial p
 
 ## Session Continuity
 
-Last session: 2026-11-03T18:08:26.822Z
-Stopped at: Completed 08-02-PLAN.md
+Last session: 2026-11-03T18:47:09Z
+Stopped at: Phase 08 verified and complete; milestone boundary
 Resume file: None
-Next useful action: Run $gsd-verify-work 08 to review Phase 08 completion and close its verification gate.
+Next useful action: Run $gsd-audit-milestone to check v1.2 requirements, cross-phase integration, and end-to-end flows before archiving.
 
 ## Operator Next Steps
 
-- Phase 08 plan execution is complete. The canonical local acceptance passes, and all Plan 08-02 deliverables have passing automated coverage. Use `$gsd-verify-work 08` to review and close the phase verification gate. Evidence remains local macOS arm64; physical audibility and bounded shutdown for a hung in-process core are not claimed.
+- Phase 08 is verified and complete. The final canonical check passed 30/30 CTests and 35/35 required results; the live macOS output evidence is local to macOS 26.6.2 arm64. Use `$gsd-audit-milestone` to check v1.2 requirements, cross-phase integration, and end-to-end flows before archiving. Physical speaker audibility and bounded shutdown for a hung in-process core are not claimed; no user-run audio check is needed.

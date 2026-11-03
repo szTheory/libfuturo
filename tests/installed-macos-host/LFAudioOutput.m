@@ -194,13 +194,19 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
     return NO;
   }
 
+  if (!lf_audio_buffer_pool_schedule_begin(&_callbackState->pool)) {
+    return NO;
+  }
+
   lf_audio_buffer_token token = {0U, 0U, 0U};
   const lf_audio_buffer_claim_result claim = lf_audio_buffer_pool_claim(
       &_callbackState->pool, sampleCount, &token);
   if (claim == LF_AUDIO_BUFFER_DROPPED) {
+    lf_audio_buffer_pool_schedule_end(&_callbackState->pool);
     return YES;
   }
   if (claim != LF_AUDIO_BUFFER_CLAIMED) {
+    lf_audio_buffer_pool_schedule_end(&_callbackState->pool);
     return NO;
   }
 
@@ -230,6 +236,7 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
             }
             lf_audio_buffer_pool_callback_finished(&callbackState->pool);
           }];
+  lf_audio_buffer_pool_schedule_end(&_callbackState->pool);
 
   if (observePlayback) {
     _playbackMarkerScheduled = YES;

@@ -31,7 +31,7 @@
 **Milestone Goal:** A separate macOS native host consumes a relocated installed libfuturo package through only `muhtari-ntsc-v1`. Phase 7 provides the earliest silent dogfood route with caller-supplied content, indexed video, keyboard controls, profile cadence, defined cleanup, and automated production-view pixels/geometry evidence; Phase 8 adds PCM audio. A user-selected title is optional and does not establish broad compatibility.
 
 - [x] **Phase 7: Silent Interactive Host** - Run caller-supplied content through relocated installed artifacts, present video, accept keyboard input, follow the profile cadence, and close or reject content with controlled cleanup. (completed 2026-11-03)
-- [ ] **Phase 8: Native Audio Output** - Deliver the profile's PCM through the macOS audio path and preserve safe lifecycle behavior while audio is active.
+- [x] **Phase 8: Native Audio Output** - Deliver the profile's PCM through the macOS audio path and preserve safe lifecycle behavior while audio is active. (completed 2026-11-03)
 
 ## Phase Details
 
@@ -78,7 +78,7 @@
   1. Returned signed-16 mono PCM at 48 kHz reaches the macOS audio path during the interactive session.
   2. The audio callback consumes prepared PCM without calling libfuturo or doing guest work.
   3. Closing an active audio session stops audio and new scheduling, waits for any in-flight guest call to return, and releases the instance and owned buffers using Phase 7's cleanup behavior.
-**Plans**: 2/2 plans executed
+**Plans**: 2/2 plans complete
 Plans:
 **Wave 1**
 - [x] 08-01-PLAN.md — Deliver live Muhtari PCM through the macOS host and fail-closed native smoke
@@ -96,7 +96,7 @@ HOST-07 remains assigned to Phase 7; Phase 8 rechecks the lifecycle with audio a
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 7. Silent Interactive Host | 7/7 | Complete    | 2026-11-03 |
-| 8. Native Audio Output | 2/2 | In Progress | - |
+| 8. Native Audio Output | 2/2 | Complete    | 2026-11-03 |
 
 ## Scope and Acceptance Limits
 
