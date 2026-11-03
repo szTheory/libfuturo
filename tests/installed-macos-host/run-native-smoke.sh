@@ -198,7 +198,9 @@ if ! native_smoke_validate_app_result "$RESULT_FILE" "$EXPECTED" \
     "$PRODUCTION_VIEW_EXPECTED"; then
   exit 1
 fi
-if native_smoke_wait_for_app_termination test_app_is_running cleanup_sleep 50; then
+# The exact instance can still be stopping after its result is written. Keep
+# this wait bounded, with enough grace for the ordered audio teardown to finish.
+if native_smoke_wait_for_app_termination test_app_is_running cleanup_sleep 200; then
   APP_TERMINATION_CONFIRMED=1
 else
   APP_TERMINATION_STATUS=$?
