@@ -292,7 +292,10 @@ if(BUILD_TESTING)
       "$<TARGET_FILE:native_smoke_supervisor>"
   )
   set_tests_properties(native_window_smoke PROPERTIES
-    TIMEOUT 60
+    # Inner bounds are 30 s for LaunchServices, 20 s for the result, and 14 s
+    # for cleanup (two 2 s acknowledgement waits and two 5 s termination waits).
+    # Keep 56 s beyond that 64 s sum for setup, scheduling, and process teardown.
+    TIMEOUT 120
   )
 
   add_test(NAME native_smoke_cleanup_controls
