@@ -5,7 +5,7 @@ status: validated
 nyquist_compliant: true
 wave_0_complete: true
 created: "2026-11-02"
-updated: "2026-11-02"
+updated: "2026-11-03"
 ---
 
 # Phase 05 — Validation Strategy
@@ -53,9 +53,11 @@ All Phase 05 behaviors have automated verification. No user-run verification is 
 
 The original Phase 05 canonical run `libfuturo-relocate.uWLLkb` passed 28/28 CTests and all 31 required result rows. Its package-mode control includes conflicting preloaded Nesturbator and Muhtari targets, a successful enabled configure from a prefix containing `|`, and the source-override rejection. The hosted current-profile row remains explicitly unsupported and is outside this local Phase 05 qualification.
 
-The refreshed canonical run on 2026-11-03 passed 29/29 CTests and all 33 required result rows, including the Muhtari installed save/restart proof. `contract_traceability` also ran `ValidateMuhtariDocs.cmake`, checking the selector, media ownership, fixture provenance, commit boundary, and evidence-limit claims. Its relocation report is `build/check/relocation-reports/relocate-libfuturo-relocate.zPESyb.txt`; the identity file records the selected source/dependency pins and local macOS 26.6.2 arm64 toolchain. This evidence does not claim hosted CI, hardware, or other-target qualification.
+The refreshed canonical run on 2026-11-03 passed 29/29 CTests and all 33 required result rows, including the Muhtari installed save/restart proof. `contract_traceability` also ran `ValidateMuhtariDocs.cmake`, checking the selector, media ownership, fixture provenance, commit boundary, and evidence-limit claims. The latest run is `libfuturo-relocate.AyoK5w`, with relocation report `build/check/relocation-reports/relocate-libfuturo-relocate.AyoK5w.txt`; the identity file records the selected source/dependency pins and local macOS 26.6.2 arm64 toolchain. This evidence does not claim hosted CI, hardware, or other-target qualification.
 
 The original run identity records source commit `60412c9425ffa4782ccf346e737db4fa2e601dda` with a dirty worktree; the path-handling fix exercised by that run was committed unchanged afterward. The refreshed run identity records source commit `ed4523d0346e19eab25d37088dc1ff650049dac9` with a dirty worktree because the documentation-validator registration was checked before commit. The tested bytes are preserved in the committed fix.
+
+The latest run identity records source commit `cf1ea3708c448c737e15993c06991fa3cec3c91d` and marks the worktree dirty. It includes the validator registration preserved in commit `9c0a483`.
 
 ## Validation Sign-Off
 
