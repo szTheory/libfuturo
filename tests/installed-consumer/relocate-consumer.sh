@@ -339,6 +339,16 @@ fi
 if [ "$MODE" = "--macos-host" ]; then
   /bin/mkdir -p "$HOST_CONSUMER_SOURCE"
   /bin/cp -R "$ROOT_DIR/tests/installed-macos-host/." "$HOST_CONSUMER_SOURCE/"
+  if [ ! -f "$HOST_CONSUMER_SOURCE/MUHTARI-PALETTE-NOTICES.md" ] ||
+     ! grep -Fq 'd5fd241e3f4d701d73867cc2e465c56a6fe6793d' \
+       "$HOST_CONSUMER_SOURCE/MUHTARI-PALETTE-NOTICES.md" ||
+     ! grep -Fq '## MIT License' \
+       "$HOST_CONSUMER_SOURCE/MUHTARI-PALETTE-NOTICES.md" ||
+     ! grep -Fq '## BSD 3-Clause License' \
+       "$HOST_CONSUMER_SOURCE/MUHTARI-PALETTE-NOTICES.md"; then
+    echo 'relocation consumer: copied palette source is missing its provenance or licenses' >&2
+    exit 1
+  fi
   /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_oracle.h" \
     "$HOST_CONSUMER_SOURCE/muhtari_oracle.h"
   /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_fixture.h" \
@@ -614,7 +624,8 @@ if [ "$MODE" = "--macos-host" ]; then
       "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
       "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
       --build "$HOST_CONSUMER_BUILD" --target installed_macos_host \
-      host_tracer host_content host_input host_input_session host_timing --parallel 2; then
+      host_tracer host_content host_input host_input_session host_timing \
+      host_display --parallel 2; then
     :
   else
     exit "$?"
@@ -633,6 +644,7 @@ if [ "$MODE" = "--macos-host" ]; then
   CONTENT_MARKER='host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass'
   INPUT_MARKER='host_input: mappings=10 repeats=pass focus=first-responder,window,app lost result=pass'
   TIMING_MARKER='host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered result=pass'
+  DISPLAY_MARKER='host_display: indices=13 channels=RGBA8 alpha=opaque raw=unchanged startup=partial capture=layer-scale1,2 geometry=fit,letterbox,nonmultiple,downscale,nearest mailbox=latest,one-invalidation raw-control=detected rgb-control=detected result=pass'
   LIFECYCLE_CLOSE_MARKER='installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass'
   LIFECYCLE_QUIT_MARKER='installed_macos_host: lifecycle=quit phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass'
   LIFECYCLE_ERROR_MARKER='installed_macos_host: lifecycle=close phase=load-error owner-drained=pass main-sentinel=pass error-suppressed=pass destroy=once result=pass'
@@ -672,6 +684,11 @@ if [ "$MODE" = "--macos-host" ]; then
     cat "$SCRATCH/macos-host.log" >&2
     exit 1
   fi
+  if ! grep -Fq "$DISPLAY_MARKER" "$SCRATCH/macos-host.log"; then
+    echo 'relocation consumer: native display and actual-pixel oracle did not emit its marker' >&2
+    cat "$SCRATCH/macos-host.log" >&2
+    exit 1
+  fi
   for marker in "$LIFECYCLE_CLOSE_MARKER" "$LIFECYCLE_QUIT_MARKER" \
       "$LIFECYCLE_ERROR_MARKER" "$LIFECYCLE_MARKER"; do
     if ! grep -Fq "$marker" "$SCRATCH/macos-host.log"; then
@@ -687,6 +704,7 @@ if [ "$MODE" = "--macos-host" ]; then
   printf 'macos-host-tracer-marker=%s\n' "$TRACER_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-input-marker=%s\n' "$INPUT_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-timing-marker=%s\n' "$TIMING_MARKER" >> "$REPORT_TMP"
+  printf 'macos-host-display-marker=%s\n' "$DISPLAY_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-lifecycle-close-marker=%s\n' "$LIFECYCLE_CLOSE_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-lifecycle-quit-marker=%s\n' "$LIFECYCLE_QUIT_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-lifecycle-error-marker=%s\n' "$LIFECYCLE_ERROR_MARKER" >> "$REPORT_TMP"
