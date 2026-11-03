@@ -100,6 +100,18 @@ endif()
 message(STATUS
   "installed_macos_host_packages: libfuturo=relocated Nesturbator=relocated Muhtari=relocated")
 
+file(RELATIVE_PATH _libfuturo_package_relative
+  "${_expected_prefix}" "${libfuturo_DIR}")
+file(RELATIVE_PATH _nesturbator_package_relative
+  "${_expected_prefix}" "${nesturbator_DIR}")
+file(RELATIVE_PATH _muhtari_package_relative
+  "${_expected_prefix}" "${muhtari_DIR}")
+file(WRITE "${CMAKE_BINARY_DIR}/package-resolution.txt"
+  "format=libfuturo-host-package-resolution-v1\n"
+  "libfuturo=${_libfuturo_package_relative}\n"
+  "nesturbator=${_nesturbator_package_relative}\n"
+  "muhtari=${_muhtari_package_relative}\n")
+
 find_library(APPKIT_FRAMEWORK AppKit REQUIRED)
 find_library(FOUNDATION_FRAMEWORK Foundation REQUIRED)
 find_library(QUARTZCORE_FRAMEWORK QuartzCore REQUIRED)

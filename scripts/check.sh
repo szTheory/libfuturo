@@ -304,6 +304,7 @@ EXPECTED_ROUTE_ROWS+=(
   'consumer|installed_consumer_load_refusal|required'
   'consumer|installed_muhtari_session|required'
   'consumer|installed_muhtari_save_restart|required'
+  'consumer|installed_macos_host|required'
   'unsupported|hosted_current_profile|unsupported'
 )
 EXPECTED_ROUTE_LIST="$(printf '%s\n' "${EXPECTED_ROUTE_ROWS[@]}" | LC_ALL=C sort)"
@@ -417,6 +418,15 @@ ALLOCATION_CTEST_SECONDS="$(ctest_case_elapsed_seconds nesturbator_load_allocati
 CONTROL_CTEST_SECONDS="$(ctest_case_elapsed_seconds required_result_controls)"
 INSTRUMENTATION_CTEST_SECONDS="$(ctest_case_elapsed_seconds instrumentation_scope)"
 
+MACOS_HOST_REPORT="$BUILD_DIR/relocation-reports/absent-macos-host-report.txt"
+MACOS_HOST_REPORT_REL="$(sed -nE \
+  's/^[0-9]+: relocation consumer: macOS host passed; evidence=(.*)$/\1/p' \
+  "$CTEST_LOG" | tail -n 1)"
+if [[ -n "$MACOS_HOST_REPORT_REL" && "$MACOS_HOST_REPORT_REL" != /* &&
+      -f "$ROOT_DIR/$MACOS_HOST_REPORT_REL" ]]; then
+  MACOS_HOST_REPORT="$ROOT_DIR/$MACOS_HOST_REPORT_REL"
+fi
+
 RELOCATION_LOG="$BUILD_DIR/relocation-consumer.log"
 RELOCATION_REPORT="$BUILD_DIR/relocation-reports/absent-required-report.txt"
 RELOCATION_STATUS=0
@@ -465,6 +475,7 @@ nesturbator_save_restart|nesturbator_save_restart: real-save-restart=writer,comm
 nesturbator_save_restart|nesturbator_save_restart: failed-write-recovery=old-commit-old-ack-fresh-restorer result=pass
 conformance|conformance: positive API assertions pass; isolated load and guest-time violations fail with their exact obligation diagnostics
 required_result_controls|required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,muhtari-missing-boundaries,muhtari-missing-oracle-control,muhtari-missing-archive,muhtari-nonzero-boundary,muhtari-timeout-boundary,muhtari-cancelled-boundary,muhtari-unexpected-unsupported,muhtari-save-complete,muhtari-save-missing-marker,muhtari-save-wrong-source-pin,muhtari-save-missing-archive,muhtari-save-missing-executable,muhtari-save-missing-oracle-control,muhtari-save-wrong-oracle-marker,muhtari-save-oracle-nonzero-child,muhtari-save-nonzero-child,muhtari-save-cancelled-child result=pass
+required_result_controls|macos_host_evidence_controls: cases=complete,missing-registration,missing-report,native-marker,nonzero,timeout,cancelled,skipped,disabled,evidence-free,wrong-pin,wrong-source,package-resolution,artifact-identities,isolation-stage,headless-only,unsupported,duplicate,absolute-path result=pass
 muhtari_save_oracle_negative_control|muhtari_save_oracle_negative_control: detected expected full-span mismatch normal-exit=0 wrong-exit=1
 process_tree_cleanup|process_tree_cleanup: late TERM-resistant descendant stopped after leader exit; result=pass
 MARKERS
@@ -488,6 +499,8 @@ cmake \
   "-DCTEST_LOG=$CTEST_LOG" \
   "-DCTEST_PROCESS_FACTS=$CTEST_PROCESS_FACTS" \
   "-DRELOCATION_REPORT=$RELOCATION_REPORT" \
+  "-DMACOS_HOST_REPORT=$MACOS_HOST_REPORT" \
+  "-DMACOS_HOST_ARTIFACT_ROOT=$BUILD_DIR" \
   "-DRESULT_OUTPUT=$REQUIRED_RESULTS" \
   "-DRESULT_BASE_DIR=$BUILD_DIR" \
   "-DPRIVATE_ROOT=$ROOT_DIR" \
@@ -552,6 +565,14 @@ IDENTITY_TMP="$IDENTITY_RECORD.tmp"
   printf 'relocation_elapsed_seconds=%s\n' "$RELOCATION_ELAPSED_SECONDS"
   printf 'load_refusal_child_elapsed_seconds=%s\n' "$LOAD_REFUSAL_ELAPSED_SECONDS"
   printf 'relocation_report_ref=%s\n' "${RELOCATION_REPORT#"$BUILD_DIR"/}"
+  if [[ -f "$MACOS_HOST_REPORT" ]]; then
+    printf 'macos_host_report_ref=%s\n' "${MACOS_HOST_REPORT#"$BUILD_DIR"/}"
+    printf 'macos_host_report_sha256=sha256:%s\n' \
+      "$(cmake -E sha256sum "$MACOS_HOST_REPORT" | awk '{print $1}')"
+  else
+    printf 'macos_host_report_ref=missing\n'
+    printf 'macos_host_report_sha256=missing\n'
+  fi
   cat "$REQUIRED_RESULTS"
 } > "$IDENTITY_TMP"
 mv "$IDENTITY_TMP" "$IDENTITY_RECORD"

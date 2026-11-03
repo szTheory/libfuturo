@@ -79,6 +79,7 @@ AMBIENT_MUHTARI_DIR="$SCRATCH/ambient-muhtari"
 REPORT_TMP="$SCRATCH/relocation-report.txt"
 REPORT_ROOT="$BUILD_DIR/relocation-reports"
 REPORT_PATH="$REPORT_ROOT/relocate-$NONCE.txt"
+HOST_REPORT_PUBLISHED=0
 MUHTARI_SAVE_FIXTURE_CACHE=
 MUHTARI_SAVE_FIXTURE_PATH=
 ROOT_MODE=$(stat -f %Lp "$ROOT_DIR")
@@ -104,6 +105,11 @@ cleanup() {
   fi
   if [ "$PATHS_PROTECTED" -eq 1 ]; then
     restore_original_paths || cleanup_status=1
+  fi
+  if [ "$MODE" = "--macos-host" ] &&
+     [ "$HOST_REPORT_PUBLISHED" -eq 0 ] &&
+     [ -f "$SCRATCH/macos-host.process-facts.txt" ]; then
+    preserve_failed_macos_host_evidence || cleanup_status=1
   fi
   [ ! -d "$CONTROL_STAGE" ] || /bin/rm -rf "$CONTROL_STAGE"
   [ ! -d "$STAGE_ROOT" ] || /bin/rm -rf "$STAGE_ROOT"
@@ -422,6 +428,16 @@ run_bounded() {
   trap 'exit 130' INT
   trap 'exit 143' TERM
   bounded_signal=$LF_PROCESS_TREE_CANCEL_SIGNAL
+  if [ "$label" = macos-host ]; then
+    if [ -z "$bounded_signal" ]; then
+      bounded_signal=none
+    fi
+    elapsed_seconds=$(( $(date +%s) - started_at ))
+    printf 'format=libfuturo-host-ctest-process-v1\nctest_pid=%s\nexit_status=%s\nsignal=%s\ntimed_out=%s\nelapsed_seconds=%s\n' \
+      "$command_pid" "$command_status" "$bounded_signal" \
+      "$([ "$timed_out" -eq 1 ] && printf yes || printf no)" \
+      "$elapsed_seconds" > "$SCRATCH/macos-host.process-facts.txt"
+  fi
   if [ "$LF_PROCESS_TREE_CLEANUP_FAILED" -ne 0 ]; then
     cleanup_failed=1
   fi
@@ -464,6 +480,66 @@ run_isolated_stage() {
   [ "$stage_status" -eq 0 ] || return "$stage_status"
   printf 'isolation_stage=%s checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\n' \
     "$stage_name" >> "$REPORT_TMP"
+}
+sanitize_macos_host_evidence() {
+  input_path=$1
+  output_path=$2
+  sed \
+    -e "s|$ROOT_DIR|<checkout>|g" \
+    -e "s|$BUILD_DIR|<build>|g" \
+    -e "s|$SCRATCH|<scratch>|g" \
+    -e 's|/Users/[^[:space:]\"]*|<user-path>|g' \
+    -e 's|/private/\(tmp\|var\)/[^[:space:]\"]*|<private-path>|g' \
+    "$input_path" > "$output_path"
+}
+copy_macos_host_artifact() {
+  artifact_kind=$1
+  artifact_source=$2
+  artifact_name=$3
+  artifact_relative_ref="relocation-reports/host-artifacts/$NONCE/$artifact_name"
+  artifact_destination="$BUILD_DIR/$artifact_relative_ref"
+  if [ ! -f "$artifact_source" ]; then
+    echo "relocation consumer: required native host artifact is missing: $artifact_name" >&2
+    return 1
+  fi
+  /bin/mkdir -p "$(dirname "$artifact_destination")"
+  /bin/cp "$artifact_source" "$artifact_destination"
+  artifact_source_hash=$(/usr/bin/shasum -a 256 "$artifact_source" | awk '{print $1}')
+  artifact_copy_hash=$(/usr/bin/shasum -a 256 "$artifact_destination" | awk '{print $1}')
+  if [ "$artifact_source_hash" != "$artifact_copy_hash" ]; then
+    echo "relocation consumer: preserved native host artifact changed: $artifact_name" >&2
+    return 1
+  fi
+  printf 'macos-host-artifact=%s|%s|sha256:%s\n' \
+    "$artifact_kind" "$artifact_relative_ref" "$artifact_copy_hash" \
+    >> "$REPORT_TMP"
+}
+preserve_failed_macos_host_evidence() {
+  failure_evidence_dir="$REPORT_ROOT/host-failures/$NONCE"
+  failure_manifest="$failure_evidence_dir/summary.txt"
+  /bin/mkdir -p "$failure_evidence_dir"
+  printf 'format=libfuturo-macos-host-failure-evidence-v1\n' > "$failure_manifest"
+  for evidence_name in macos-host-inventory.json macos-host.junit.xml \
+      macos-host.log macos-host.process-facts.txt macos-host-report.txt; do
+    case "$evidence_name" in
+      macos-host-inventory.json) evidence_source="$SCRATCH/$evidence_name" ;;
+      macos-host.junit.xml) evidence_source="$SCRATCH/$evidence_name" ;;
+      macos-host.log) evidence_source="$SCRATCH/$evidence_name" ;;
+      macos-host.process-facts.txt) evidence_source="$SCRATCH/$evidence_name" ;;
+      macos-host-report.txt) evidence_source="$REPORT_TMP" ;;
+    esac
+    if [ -f "$evidence_source" ]; then
+      evidence_safe_name=${evidence_name#macos-host-}
+      evidence_safe_path="$failure_evidence_dir/$evidence_safe_name"
+      sanitize_macos_host_evidence "$evidence_source" "$evidence_safe_path"
+      evidence_hash=$(/usr/bin/shasum -a 256 "$evidence_safe_path" | awk '{print $1}')
+      printf 'evidence=relocation-reports/host-failures/%s/%s sha256:%s\n' \
+        "$NONCE" "$evidence_safe_name" \
+        "$evidence_hash" >> "$failure_manifest"
+    fi
+  done
+  failure_report_ref="${failure_manifest#"$BUILD_DIR"/}"
+  printf 'relocation consumer: host failure evidence=%s\n' "$failure_report_ref" >&2
 }
 mkdir -p "$AMBIENT_NESTURBATOR_DIR"
 cat > "$AMBIENT_NESTURBATOR_DIR/nesturbatorConfig.cmake" <<'CMAKE'
@@ -630,6 +706,23 @@ if [ "$MODE" = "--macos-host" ]; then
   else
     exit "$?"
   fi
+  if run_isolated_stage macos-host-inventory 30 ctest \
+      --test-dir "$HOST_CONSUMER_BUILD" --show-only=json-v1; then
+    /bin/cp "$SCRATCH/macos-host-inventory.log" \
+      "$SCRATCH/macos-host-inventory.json"
+  else
+    exit "$?"
+  fi
+  if [ ! -f "$HOST_CONSUMER_BUILD/package-resolution.txt" ] ||
+     ! grep -Fq 'libfuturo=lib/cmake/libfuturo' \
+       "$HOST_CONSUMER_BUILD/package-resolution.txt" ||
+     ! grep -Fq 'nesturbator=lib/cmake/nesturbator' \
+       "$HOST_CONSUMER_BUILD/package-resolution.txt" ||
+     ! grep -Fq 'muhtari=lib/cmake/muhtari' \
+       "$HOST_CONSUMER_BUILD/package-resolution.txt"; then
+    echo 'relocation consumer: host packages did not resolve from the moved prefix' >&2
+    exit 1
+  fi
   if run_isolated_stage macos-host 90 ctest \
       --test-dir "$HOST_CONSUMER_BUILD" --output-on-failure --verbose \
       --no-tests=error --output-junit "$SCRATCH/macos-host.junit.xml"; then
@@ -705,10 +798,81 @@ if [ "$MODE" = "--macos-host" ]; then
   printf 'macos-host-input-marker=%s\n' "$INPUT_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-timing-marker=%s\n' "$TIMING_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-display-marker=%s\n' "$DISPLAY_MARKER" >> "$REPORT_TMP"
+  printf 'macos-host-content-marker=%s\n' "$CONTENT_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-lifecycle-close-marker=%s\n' "$LIFECYCLE_CLOSE_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-lifecycle-quit-marker=%s\n' "$LIFECYCLE_QUIT_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-lifecycle-error-marker=%s\n' "$LIFECYCLE_ERROR_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-lifecycle-marker=%s\n' "$LIFECYCLE_MARKER" >> "$REPORT_TMP"
+  printf 'macos-host-package-resolution=libfuturo,nesturbator,muhtari:relocated\n' \
+    >> "$REPORT_TMP"
+  printf 'macos-host-ctest-result=passed\n' >> "$REPORT_TMP"
+  printf 'macos-host-ctest-exit=0\nmacos-host-ctest-signal=none\nmacos-host-ctest-timed-out=no\n' \
+    >> "$REPORT_TMP"
+  for host_test in host_tracer host_content host_input host_input_session \
+      host_timing host_display native_window_smoke native_open_retry native_lifecycle; do
+    printf 'macos-host-ctest-test=%s|passed\n' "$host_test" >> "$REPORT_TMP"
+  done
+  printf 'macos-host-ctest-inventory-ref=relocation-reports/host-artifacts/%s/ctest-inventory.json\n' \
+    "$NONCE" >> "$REPORT_TMP"
+  printf 'macos-host-ctest-junit-ref=relocation-reports/host-artifacts/%s/ctest-junit.xml\n' \
+    "$NONCE" >> "$REPORT_TMP"
+  printf 'macos-host-ctest-log-ref=relocation-reports/host-artifacts/%s/ctest-log.txt\n' \
+    "$NONCE" >> "$REPORT_TMP"
+  printf 'macos-host-ctest-process-facts-ref=relocation-reports/host-artifacts/%s/ctest-process-facts.txt\n' \
+    "$NONCE" >> "$REPORT_TMP"
+
+  HOST_EVIDENCE_TMP="$SCRATCH/macos-host-evidence"
+  /bin/mkdir -p "$HOST_EVIDENCE_TMP"
+  sanitize_macos_host_evidence "$SCRATCH/macos-host-inventory.json" \
+    "$HOST_EVIDENCE_TMP/ctest-inventory.json"
+  sanitize_macos_host_evidence "$SCRATCH/macos-host.junit.xml" \
+    "$HOST_EVIDENCE_TMP/ctest-junit.xml"
+  sanitize_macos_host_evidence "$SCRATCH/macos-host.log" \
+    "$HOST_EVIDENCE_TMP/ctest-log.txt"
+  sanitize_macos_host_evidence "$SCRATCH/macos-host.process-facts.txt" \
+    "$HOST_EVIDENCE_TMP/ctest-process-facts.txt"
+  sanitize_macos_host_evidence \
+    "$HOST_CONSUMER_BUILD/package-resolution.txt" \
+    "$HOST_EVIDENCE_TMP/package-resolution.txt"
+
+  copy_macos_host_artifact libfuturo_archive \
+    "$MOVED_PREFIX/lib/liblibfuturo.a" lib/liblibfuturo.a
+  copy_macos_host_artifact nesturbator_archive \
+    "$MOVED_PREFIX/lib/libnesturbator.a" lib/libnesturbator.a
+  copy_macos_host_artifact muhtari_archive \
+    "$MOVED_PREFIX/lib/libmuhtari.a" lib/libmuhtari.a
+  copy_macos_host_artifact diagnostic_fixture "$MUHTARI_FIXTURE_PATH" \
+    diagnostic-fixture.a78
+  copy_macos_host_artifact host_executable \
+    "$HOST_CONSUMER_BUILD/installed_macos_host.app/Contents/MacOS/installed_macos_host" \
+    installed_macos_host
+  for host_test in host_tracer host_content host_input host_input_session \
+      host_timing host_display; do
+    copy_macos_host_artifact "${host_test}_executable" \
+      "$HOST_CONSUMER_BUILD/$host_test" "$host_test"
+  done
+  copy_macos_host_artifact package_resolution \
+    "$HOST_EVIDENCE_TMP/package-resolution.txt" package-resolution.txt
+  copy_macos_host_artifact ctest_inventory \
+    "$HOST_EVIDENCE_TMP/ctest-inventory.json" ctest-inventory.json
+  copy_macos_host_artifact ctest_junit \
+    "$HOST_EVIDENCE_TMP/ctest-junit.xml" ctest-junit.xml
+  copy_macos_host_artifact ctest_log \
+    "$HOST_EVIDENCE_TMP/ctest-log.txt" ctest-log.txt
+  copy_macos_host_artifact ctest_process_facts \
+    "$HOST_EVIDENCE_TMP/ctest-process-facts.txt" ctest-process-facts.txt
+  printf 'macos-host-ctest-inventory-sha256=sha256:%s\n' \
+    "$(/usr/bin/shasum -a 256 "$HOST_EVIDENCE_TMP/ctest-inventory.json" | awk '{print $1}')" \
+    >> "$REPORT_TMP"
+  printf 'macos-host-ctest-junit-sha256=sha256:%s\n' \
+    "$(/usr/bin/shasum -a 256 "$HOST_EVIDENCE_TMP/ctest-junit.xml" | awk '{print $1}')" \
+    >> "$REPORT_TMP"
+  printf 'macos-host-ctest-log-sha256=sha256:%s\n' \
+    "$(/usr/bin/shasum -a 256 "$HOST_EVIDENCE_TMP/ctest-log.txt" | awk '{print $1}')" \
+    >> "$REPORT_TMP"
+  printf 'macos-host-ctest-process-facts-sha256=sha256:%s\n' \
+    "$(/usr/bin/shasum -a 256 "$HOST_EVIDENCE_TMP/ctest-process-facts.txt" | awk '{print $1}')" \
+    >> "$REPORT_TMP"
 fi
 MUHTARI_SESSION_STARTED=$(date +%s)
 if run_isolated_stage muhtari-session 30 /usr/bin/env -i \
@@ -1114,8 +1278,18 @@ if [ "$INSTALLED_FILE_COUNT" -eq 0 ]; then
   exit 1
 fi
 printf 'installed_file_count=%s\n' "$INSTALLED_FILE_COUNT" >> "$REPORT_TMP"
+if [ "$MODE" = "--macos-host" ]; then
+  cmake \
+    -DMACOS_HOST_EVIDENCE_MODE=actual \
+    "-DMACOS_HOST_REPORT=$REPORT_TMP" \
+    "-DMACOS_HOST_ARTIFACT_ROOT=$BUILD_DIR" \
+    -P "$ROOT_DIR/cmake/CheckMacOSHostEvidence.cmake"
+fi
 /bin/mkdir -p "$REPORT_ROOT"
 /bin/cp "$REPORT_TMP" "$REPORT_PATH"
+if [ "$MODE" = "--macos-host" ]; then
+  HOST_REPORT_PUBLISHED=1
+fi
 REPORT_REL=$(printf '%s' "$REPORT_PATH" | sed "s|^$ROOT_DIR/||")
 if [ "$MODE" = "--save-restart" ]; then
   printf 'relocation consumer: save/restart passed; evidence=%s\n' "$REPORT_REL"
