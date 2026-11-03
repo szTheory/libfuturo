@@ -46,7 +46,7 @@ This boundary does not select Playstead integration, machine-state APIs, finer-t
 - ✓ **SAVE-05, SAVE-06, AUTO-04** — Phase 6's identity-checked battery copy/import, fresh-process save recovery, controlled pre-rename recovery, and fail-closed canonical verification on local macOS arm64.
 
 ### Active
-No unverified v1.1 requirements remain within the selected local profile. v1.2's outcome is selected; its atomic, verifiable requirements are being defined.
+No unverified v1.1 requirements remain within the selected local profile. v1.2 has seven approved requirements, HOST-01–HOST-07, for the installed one-profile native interactive host; they are awaiting phase mapping in the roadmap.
 
 ### Out of Scope
 
