@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
+include("${CMAKE_CURRENT_LIST_DIR}/CheckMacOSHostEvidence.cmake")
 
 function(evaluate_result applicability outcome registered enabled executed proof report output_accepted output_required_pass)
   if(NOT applicability MATCHES "^(required|advisory|unsupported)$")
@@ -427,6 +428,14 @@ function(consumer_report_proof consumer_name report output_proof output_detail)
     else()
       set(_detail "muhtari-save-fixture-or-child-proof-incomplete")
     endif()
+  elseif(consumer_name STREQUAL "installed_macos_host")
+    if(DEFINED MACOS_HOST_ARTIFACT_ROOT)
+      macos_host_report_proof("${report}" "${MACOS_HOST_ARTIFACT_ROOT}"
+        _proof _detail)
+    else()
+      set(_proof FALSE)
+      set(_detail "host-evidence-artifact-root-missing")
+    endif()
   else()
     set(_detail "unknown-consumer-name")
   endif()
@@ -455,6 +464,9 @@ if(RESULT_CASES STREQUAL "all")
   assert_control(advisory_pass advisory passed TRUE TRUE TRUE TRUE TRUE accept)
   assert_control(advisory_failure advisory failed TRUE TRUE TRUE FALSE TRUE accept)
   assert_control(unsupported_missing unsupported missing FALSE FALSE FALSE FALSE FALSE accept)
+  set(MACOS_HOST_ARTIFACT_ROOT
+    "${CMAKE_CURRENT_BINARY_DIR}/macos-host-evidence-controls")
+  macos_host_run_controls()
   set(_save_consumer_report
     "format=libfuturo-relocation-save-restart-v1\nsave-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass\n")
   set(_load_consumer_report
@@ -554,7 +566,7 @@ endif()
 
 foreach(_required_var RESULT_MANIFEST EXPECTED_MARKERS_FILE CTEST_INVENTORY
     CTEST_JUNIT CTEST_LOG CTEST_PROCESS_FACTS RELOCATION_REPORT RESULT_OUTPUT
-    RESULT_BASE_DIR PRIVATE_ROOT)
+    MACOS_HOST_REPORT MACOS_HOST_ARTIFACT_ROOT RESULT_BASE_DIR PRIVATE_ROOT)
   if(NOT DEFINED ${_required_var} OR "${${_required_var}}" STREQUAL "")
     message(FATAL_ERROR "${_required_var} is required for actual result validation")
   endif()
@@ -778,18 +790,29 @@ foreach(_row IN LISTS _route_rows)
     if(NOT _name STREQUAL "installed_consumer_save_restart"
        AND NOT _name STREQUAL "installed_consumer_load_refusal"
        AND NOT _name STREQUAL "installed_muhtari_session"
-       AND NOT _name STREQUAL "installed_muhtari_save_restart")
+       AND NOT _name STREQUAL "installed_muhtari_save_restart"
+       AND NOT _name STREQUAL "installed_macos_host")
       message(FATAL_ERROR "unknown required consumer result name '${_name}'")
     endif()
     set(_registered TRUE)
     set(_enabled TRUE)
     set(_result_ref "")
-    if(EXISTS "${RELOCATION_REPORT}" AND NOT IS_DIRECTORY "${RELOCATION_REPORT}")
+    if(_name STREQUAL "installed_macos_host")
+      set(_consumer_report_path "${MACOS_HOST_REPORT}")
+    else()
+      set(_consumer_report_path "${RELOCATION_REPORT}")
+    endif()
+    if(EXISTS "${_consumer_report_path}" AND
+       NOT IS_DIRECTORY "${_consumer_report_path}")
       set(_executed TRUE)
       set(_report TRUE)
-      file(READ "${RELOCATION_REPORT}" _consumer_report)
+      file(READ "${_consumer_report_path}" _consumer_report)
       consumer_report_proof("${_name}" "${_consumer_report}" _proof _detail)
-      file(RELATIVE_PATH _result_ref "${RESULT_BASE_DIR}" "${RELOCATION_REPORT}")
+      file(RELATIVE_PATH _result_ref "${RESULT_BASE_DIR}" "${_consumer_report_path}")
+      if(_result_ref MATCHES "^([.][.]|/)")
+        set(_proof FALSE)
+        set(_detail "outside-result-base-report")
+      endif()
       string(FIND "${_consumer_report}" "${PRIVATE_ROOT}" _private_path_index)
       if(NOT _private_path_index EQUAL -1)
         set(_proof FALSE)
