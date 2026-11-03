@@ -5,16 +5,16 @@ milestone_name: Native Interactive Host
 current_phase: 7
 current_phase_name: Silent Interactive Host
 status: executing
-stopped_at: Completed 07-02-PLAN.md
-last_updated: "2026-11-03T05:44:50.209Z"
+stopped_at: Completed 07-03-PLAN.md
+last_updated: "2026-11-03T06:17:55.330Z"
 last_activity: 2026-11-03
-last_activity_desc: Phase 7 execution started
-state_head: ce3966224ccc1e5b1dc2577ebedfe217793fb50a
+last_activity_desc: Plan 07-03 completed; canonical checks passed; Phase 7 execution continues
+state_head: 8b76d08cb7fcbe41759486fe67c2b055aff8e1d0
 progress:
   total_phases: 2
   completed_phases: 0
   total_plans: 6
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-03)
 ## Current Position
 
 Phase: 7 (Silent Interactive Host) — EXECUTING
-Plan: 3 of 6
+Plan: 4 of 6
 Status: Ready to execute
-Last activity: 2026-11-02 — Phase 7 execution started
+Last activity: 2026-11-03 — Plans 07-01 through 07-03 completed; continuing Phase 7
 
 Progress: [░░░░░░░░░░] 0% of v1.2
 
@@ -41,9 +41,9 @@ Progress: [░░░░░░░░░░] 0% of v1.2
 Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirements passed verification for the selected local macOS arm64 profile; the audit passed and the milestone is archived.
 
 **Velocity:**
-- Total plans completed: 27
-- Average duration: 13.0 minutes
-- Total execution time: 311 minutes
+- Total plans completed: 30
+- Average duration: 14.4 minutes
+- Total execution time: 432 minutes
 
 **By Phase:**
 
@@ -55,10 +55,11 @@ Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirem
 | 4. Reproducible Installed Consumer | 4 | 47 min | 11.8 min |
 | 05 | 3 | 104 min | 34.7 min |
 | 06 | 4 | 47 min | 11.8 min |
+| 07 | 3 | 121 min | 40.3 min |
 
 **Recent Trend:**
-- Last 5 plans: 05-03 (24 min), 06-01 (9 min), 06-02 (9 min), 06-04 (8 min), 06-03 (18 min)
-- Trend: Five observations; too little data for a reliable trend
+- Last 5 plans: 06-04 (8 min), 06-03 (18 min), 07-01 (68 min), 07-02 (25 min), 07-03 (28 min)
+- Trend: 29.4 min average; three Phase 7 observations are too few to infer a durable change
 
 **Per-Plan Metrics:**
 
@@ -93,6 +94,7 @@ Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirem
 | Phase 06 P03 | 21 min | 2 tasks | 6 files |
 | Phase 07 P01 | 68 min | 2 tasks | 10 files |
 | Phase 7 P02 | 25 min | 2 tasks | 11 files |
+| Phase 7 P03 | 28 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -100,7 +102,7 @@ Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirem
 
 Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); working defaults are in [WORKFLOW.md](WORKFLOW.md).
 
-- v1.2 selects one installed-package macOS native host through only `muhtari-ntsc-v1`, using the current public API. HOST-01–04, HOST-06 and HOST-07 map to Phase 7 (silent interactive dogfood host); HOST-05 maps to Phase 8 (native PCM audio). The generated diagnostic remains the automated fixture; an optional local-title try is not a completion gate or compatibility claim. Phase 7 has six plans that passed plan review and requirement/decision coverage; implementation has not started, and Phase 8 remains unplanned.
+- v1.2 selects one installed-package macOS native host through only `muhtari-ntsc-v1`, using the current public API. HOST-01–04, HOST-06 and HOST-07 map to Phase 7 (silent interactive dogfood host); HOST-05 maps to Phase 8 (native PCM audio). The generated diagnostic remains the automated fixture; an optional local-title try is not a completion gate or compatibility claim. Phase 7 has six reviewed plans, with 07-01 through 07-03 implemented and checked; cadence/shutdown, indexed display pixels, and final canonical evidence remain. Phase 8 remains unplanned.
 - Apple system frameworks with a thin Objective-C shell are the recommended host implementation. `lf_advance` is synchronous and serialized, with no wall-clock deadline or cancellation; guest work stays off event/audio callback threads, and close waits for an in-flight call without promising a bounded wait if it hangs. No Playstead adoption, machine state, finer-time/event input, browser work, SDL3, additional cores/profiles/platforms, hardware qualification, hosted CI, publication, or release is selected. Phase planning must establish actual native-host evidence rather than reuse headless results as proof of presentation/audio.
 - The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap. Phase 01–04 verifiers pass for the accepted local profile. CORE-03 covers the finite exact-pin parser partition and load-preservation evidence, not exhaustive parser safety.
 - The initial outcome is a native headless public consumer with a real Nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. All four phases and 20 unique plans are complete. The [archived OpenGSD v1.0 milestone audit](milestones/v1.0-MILESTONE-AUDIT.md) passes 25/25 requirements, 22/22 integration seams, and 7/7 end-to-end flows; the original v1 requirement-set audit and prior 24/25 snapshot are retained.
@@ -167,6 +169,8 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 06]: Calibrate the save oracle with a successful normal run followed by an exact same-comparator byte/progress mismatch, while retaining the separate INDEX8 mismatch control.
 - [Phase 07]: Use a consumer-local .app bundle for AppKit activation after the plain executable failed in the selected macOS launch environment. — The visible relocated-window smoke passed through LaunchServices with the minimal bundle.
 - [Phase 07]: Keep public core calls and buffers on one serial session queue and publish immutable snapshots through a configured callback queue. — The real-core tracer verifies serialized advances, retained-frame immutability, and ordered one-time destruction.
+- [Phase 7]: Map W/A/S/D/F by physical US key position and consume mapped responder events — The selected physical positions are explicit in accessible host help, and consuming mapped events prevents them from falling through to default AppKit key handling.
+- [Phase 7]: Sample the newest synchronized button mask immediately before lf_set_input and one lf_advance — A deterministic owner-queue barrier and the installed Muhtari raw-frame oracle prove that main-thread key/focus updates during queued guest work affect the next advance.
 
 ### Pending Todos
 
@@ -174,7 +178,7 @@ None yet.
 
 ### Blockers/Concerns
 
-- **v1.2 acceptance:** Phase 7 plans cover all six assigned requirements and all 14 locked decisions, with agent-owned checks for the silent host's relocated consumer, video, keyboard input, cadence, and cleanup. These are planning results; no Phase 7 implementation or canonical build/test route has run. Phase 8 still needs its own plan for PCM output and callback isolation. No hosted CI, hardware, or sibling operations were run or authorized.
+- **v1.2 acceptance:** Phase 7 has 3/6 plans complete. The latest canonical run passed 30/30 CTests and 34/34 required rows on local macOS arm64, including the relocated host and native input path. Plans 07-04 through 07-06 still need to establish exact pacing/shutdown, actual displayed palette pixels, and complete final evidence; the screenshot's black canvas remains under investigation in 07-05. Phase 8 still needs its own plan for PCM output and callback isolation. No hosted CI, hardware, or sibling operations were run or authorized.
 - **Release boundary:** OpenGSD milestone `v1.0` and first software release target `0.1.0` are separate. The product has not been released; GSD auto-tagging is disabled so milestone completion cannot create a product-looking `v1.0` tag. Product tag `v0.1.0` is reserved for the actual release.
 - **Profile limits:** Phase 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing Nesturbator/Muhtari stops remain intact; public consumer builds must not invoke them indirectly. The selected integration uses public source and libfuturo-owned verification only.
@@ -186,11 +190,11 @@ No open artifact items were acknowledged at either v1.0 or v1.1 close. Initial p
 
 ## Session Continuity
 
-Last session: 2026-11-03T05:44:50.183Z
-Stopped at: Completed 07-02-PLAN.md
+Last session: 2026-11-03T06:17:49.073Z
+Stopped at: Completed 07-03-PLAN.md
 Resume file: None
-Next useful action: `$gsd-execute-phase 7` implements and verifies the six reviewed Phase 7 plans.
+Next useful action: `$gsd-execute-phase 7` continues with cadence and shutdown plan 07-04.
 
 ## Operator Next Steps
 
-- Phase 7 has six reviewed plans and is ready to execute. Use `$gsd-execute-phase 7`; Phase 8 remains unplanned.
+- Phase 7 is executing, with 07-01 through 07-03 complete. Use `$gsd-execute-phase 7` to continue 07-04 through 07-06; Phase 8 remains unplanned.
