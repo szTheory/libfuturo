@@ -18,6 +18,7 @@
 
 static NSString *lf_test_result_path = nil;
 static BOOL lf_test_panel_flow = NO;
+static BOOL lf_test_cli_retry = NO;
 
 static BOOL lf_write_test_result(NSString *path);
 
@@ -125,6 +126,7 @@ static BOOL lf_write_test_result(NSString *path);
 @property(nonatomic, copy) NSArray<NSString *> *testFailurePaths;
 @property(nonatomic, copy) NSString *testRetryPath;
 @property(nonatomic) BOOL testPanelFlow;
+@property(nonatomic) BOOL testCliRetry;
 @property(nonatomic) NSUInteger closeAfterPresentations;
 @property(nonatomic) int exitCode;
 @property(nonatomic, readonly) BOOL testCloseCompleted;
@@ -150,6 +152,7 @@ static BOOL lf_write_test_result(NSString *path);
   BOOL _testCancelWasIdle;
   BOOL _testFlowFailed;
   BOOL _testFailOutputAllocationOnNextOpen;
+  BOOL _testCliRetryPanelShown;
   uint64_t _activeGeneration;
   NSUInteger _testPanelStep;
   NSUInteger _testPanelCancels;
@@ -302,7 +305,7 @@ static BOOL lf_write_test_result(NSString *path);
                          selectedURL:response == NSModalResponseOK ? panel.URL : nil];
     }
   }];
-  if (self.testPanelFlow) {
+  if (self.testPanelFlow || self.testCliRetry) {
     const NSUInteger panelStep = _testPanelStep;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
                                  (int64_t)(250U * NSEC_PER_MSEC)),
@@ -312,7 +315,13 @@ static BOOL lf_write_test_result(NSString *path);
           strongSelf->_testPanelStep != panelStep) {
         return;
       }
-      if (panelStep == 0U) {
+      if (strongSelf.testCliRetry && panelStep == 0U) {
+        NSURL *selectedURL = [NSURL fileURLWithPath:strongSelf.testRetryPath];
+        [panel orderOut:nil];
+        [strongSelf completeOpenPanel:panel
+                             response:NSModalResponseOK
+                           selectedURL:selectedURL];
+      } else if (panelStep == 0U && strongSelf.testPanelFlow) {
         [panel cancel:nil];
       } else if (panelStep >= 1U &&
                  panelStep <= strongSelf.testFailurePaths.count) {
@@ -364,6 +373,8 @@ static BOOL lf_write_test_result(NSString *path);
       _testFailOutputAllocationOnNextOpen = YES;
     }
     ++_testPanelStep;
+  } else if (self.testCliRetry) {
+    ++_testSelections;
   }
   [self beginOpenContentAtPath:selectedURL.path];
 }
@@ -385,7 +396,7 @@ static BOOL lf_write_test_result(NSString *path);
     BOOL failOutputAllocation = strongSelf->_testFailOutputAllocationOnNextOpen;
     strongSelf->_testFailOutputAllocationOnNextOpen = NO;
     LFHostSessionObserver observer = nil;
-    if (strongSelf.testPanelFlow) {
+    if (strongSelf.testPanelFlow || strongSelf.testCliRetry) {
       @synchronized(strongSelf) {
         strongSelf->_testOpenCreateCountBefore = strongSelf->_testInstancesCreated;
         strongSelf->_testOpenLoadCountBefore = strongSelf->_testLoadsStarted;
@@ -494,7 +505,7 @@ static BOOL lf_write_test_result(NSString *path);
     return;
   }
   _opening = NO;
-  if (self.testPanelFlow) {
+  if (self.testPanelFlow || self.testCliRetry) {
     @synchronized(self) {
       const NSUInteger createDelta =
           _testInstancesCreated - _testOpenCreateCountBefore;
@@ -548,7 +559,7 @@ static BOOL lf_write_test_result(NSString *path);
   alert.messageText = @"Could not open content";
   alert.informativeText =
       @"The selected content could not be opened. Check that it is supported and try again.";
-  if (self.testPanelFlow) {
+  if (self.testPanelFlow || self.testCliRetry) {
     @synchronized(self) {
       for (NSString *failurePath in self.testFailurePaths) {
         if ([alert.messageText containsString:failurePath] ||
@@ -573,18 +584,21 @@ static BOOL lf_write_test_result(NSString *path);
       return;
     }
     strongSelf->_errorAlert = nil;
-    if (strongSelf.testPanelFlow) {
+    if (strongSelf.testPanelFlow || strongSelf.testCliRetry) {
       @synchronized(strongSelf) {
         ++strongSelf->_testErrorsDismissed;
       }
     }
     [strongSelf updateOpenAction];
-    if (strongSelf.testPanelFlow &&
+    if (strongSelf.testCliRetry && !strongSelf->_testCliRetryPanelShown) {
+      strongSelf->_testCliRetryPanelShown = YES;
+      [strongSelf showOpenPanel];
+    } else if (strongSelf.testPanelFlow &&
         strongSelf->_testPanelStep <= strongSelf.testFailurePaths.count + 1U) {
       [strongSelf showOpenPanel];
     }
   }];
-  if (self.testPanelFlow) {
+  if (self.testPanelFlow || self.testCliRetry) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
                                  (int64_t)(250U * NSEC_PER_MSEC)),
                    dispatch_get_main_queue(), ^{
@@ -659,6 +673,22 @@ static BOOL lf_write_test_result(NSString *path);
           exit(EXIT_FAILURE);
         }
       }
+    } else if (lf_test_cli_retry) {
+      @synchronized(self) {
+        const BOOL countersMatch =
+            !_testFlowFailed && _testCliRetryPanelShown &&
+            _testErrorsShown == 1U && _testErrorsDismissed == 1U &&
+            _testSelections == 1U && _testReaderFailures == 0U &&
+            _testLoadFailures == 1U && _testOutputAllocationFailures == 0U &&
+            _testInstancesCreated == 2U && _testLoadsStarted == 2U &&
+            _testLoadsFinished == 2U && _testLoadsAccepted == 1U &&
+            _testContentReleased == 2U && _testBuffersAllocated == 1U &&
+            _testInstancesDestroyed == 2U && _testAdvancesStarted >= 2U;
+        if (!countersMatch) {
+          (void)fprintf(stderr, "native host CLI retry: flow oracle failed\n");
+          exit(EXIT_FAILURE);
+        }
+      }
     }
     if (lf_test_result_path != nil &&
         !lf_write_test_result(lf_test_result_path)) {
@@ -668,6 +698,9 @@ static BOOL lf_write_test_result(NSString *path);
     if (lf_test_panel_flow) {
       (void)printf("installed_macos_host: picker=present cancel=idle reader=6 "
                    "load=2 allocation=1 retry=presented result=pass\n");
+    } else if (lf_test_cli_retry) {
+      (void)printf("installed_macos_host: cli=invalid-load "
+                   "error=after-cleanup retry=presented result=pass\n");
     } else {
       (void)printf("installed_macos_host: profile=muhtari-ntsc-v1 "
                    "native-window=pass presentation=pass close=pass result=pass\n");
@@ -686,6 +719,7 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
                                NSArray<NSString *> **testFailurePaths,
                                NSString **testRetryPath,
                                BOOL *testPanelFlow,
+                               BOOL *testCliRetry,
                                NSUInteger *closeAfterPresentations,
                                NSString **testResultPath) {
   BOOL foundContent = NO;
@@ -708,6 +742,17 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         return NO;
       }
       *testPanelFlow = YES;
+    } else if (strcmp(argv[index], "--test-cli-retry") == 0 &&
+               index + 1 < argc) {
+      if (*testCliRetry || foundRetryPath) {
+        return NO;
+      }
+      *testRetryPath = [NSString stringWithUTF8String:argv[++index]];
+      if (*testRetryPath == nil || (*testRetryPath).length == 0U) {
+        return NO;
+      }
+      *testCliRetry = YES;
+      foundRetryPath = YES;
     } else if (strcmp(argv[index], "--test-panel-failure") == 0 &&
                index + 1 < argc) {
       NSString *failurePath = [NSString stringWithUTF8String:argv[++index]];
@@ -749,17 +794,23 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   if (foundContent && *testPanelFlow) {
     return NO;
   }
-  if (!*testPanelFlow && (failurePaths.count != 0U || foundRetryPath)) {
+  if (*testPanelFlow &&
+      (*testCliRetry || failurePaths.count == 0U || !foundRetryPath)) {
     return NO;
   }
-  if (*testPanelFlow &&
-      (failurePaths.count == 0U || !foundRetryPath)) {
+  if (*testCliRetry &&
+      (!foundContent || failurePaths.count != 0U || !foundRetryPath)) {
+    return NO;
+  }
+  if (!*testPanelFlow && !*testCliRetry &&
+      (failurePaths.count != 0U || foundRetryPath)) {
     return NO;
   }
   *testFailurePaths = [failurePaths copy];
   *closeAfterPresentations = closeCount;
   if ((foundResultPath && closeCount == 0U) ||
-      (*testPanelFlow && (!foundResultPath || closeCount == 0U))) {
+      ((*testPanelFlow || *testCliRetry) &&
+       (!foundResultPath || closeCount == 0U))) {
     return NO;
   }
   return YES;
@@ -769,6 +820,9 @@ static BOOL lf_write_test_result(NSString *path) {
   const char *marker = lf_test_panel_flow
       ? "installed_macos_host: picker=present cancel=idle reader=6 load=2 "
         "allocation=1 retry=presented result=pass\n"
+      : lf_test_cli_retry
+      ? "installed_macos_host: cli=invalid-load error=after-cleanup "
+        "retry=presented result=pass\n"
       : "installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass "
         "presentation=pass close=pass result=pass\n";
   const size_t markerLength = strlen(marker);
@@ -801,16 +855,19 @@ int main(int argc, const char *argv[]) {
     NSString *testRetryPath = nil;
     NSString *testResultPath = nil;
     BOOL testPanelFlow = NO;
+    BOOL testCliRetry = NO;
     NSUInteger closeAfterPresentations = 0U;
     if (!lf_parse_arguments(argc, argv, &contentPath,
                             &testFailurePaths, &testRetryPath, &testPanelFlow,
+                            &testCliRetry,
                             &closeAfterPresentations, &testResultPath)) {
       (void)fprintf(stderr,
-                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path]\n");
+                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path]\n");
       return EXIT_FAILURE;
     }
     lf_test_result_path = testResultPath;
     lf_test_panel_flow = testPanelFlow;
+    lf_test_cli_retry = testCliRetry;
     if (!NSApplicationLoad()) {
       (void)fprintf(stderr, "The native application environment is unavailable.\n");
       return EXIT_FAILURE;
@@ -826,6 +883,7 @@ int main(int argc, const char *argv[]) {
     delegate.testFailurePaths = testFailurePaths;
     delegate.testRetryPath = testRetryPath;
     delegate.testPanelFlow = testPanelFlow;
+    delegate.testCliRetry = testCliRetry;
     delegate.closeAfterPresentations = closeAfterPresentations;
     [application setDelegate:delegate];
     [delegate startHost];
