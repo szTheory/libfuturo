@@ -8,6 +8,8 @@ fi
 
 APP_BUNDLE=$1
 CONTENT_PATH=$2
+SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
+. "$SCRIPT_DIR/native-smoke-cleanup.sh"
 TEMP_ROOT=${TMPDIR:-/tmp}
 SCRATCH=$(/usr/bin/mktemp -d "$TEMP_ROOT/libfuturo-host-smoke.XXXXXX")
 RESULT_FILE=$SCRATCH/result.txt
@@ -21,10 +23,26 @@ current_test_pids() {
     esac
   done
 }
-stop_test_app() {
+signal_test_app() {
+  SIGNAL=$1
   for CANDIDATE_PID in $(current_test_pids); do
-    /bin/kill -TERM "$CANDIDATE_PID" 2>/dev/null || true
+    /bin/kill "-$SIGNAL" "$CANDIDATE_PID" 2>/dev/null || true
   done
+}
+test_app_is_running() {
+  [ -n "$(current_test_pids)" ]
+}
+cleanup_sleep() {
+  /bin/sleep "$1"
+}
+terminate_test_app() {
+  native_smoke_terminate_owned_app signal_test_app test_app_is_running cleanup_sleep 50 50
+}
+preserve_smoke_scratch() {
+  echo "native host smoke: owned app did not exit after SIGKILL; preserving $1; owned PIDs: $(current_test_pids)" >&2
+}
+remove_smoke_scratch() {
+  /bin/rm -rf "$1"
 }
 stop_open_launcher() {
   if [ -n "$OPEN_PID" ]; then
@@ -37,16 +55,22 @@ cleanup() {
   STATUS=$?
   trap - EXIT
   if [ "$STATUS" -ne 0 ]; then
-    stop_test_app
-    stop_open_launcher
+    if ! native_smoke_cleanup_failed_run \
+        stop_open_launcher terminate_test_app preserve_smoke_scratch \
+        remove_smoke_scratch "$SCRATCH"; then
+      exit "$STATUS"
+    fi
+  else
+    remove_smoke_scratch "$SCRATCH"
   fi
-  /bin/rm -rf "$SCRATCH"
   exit "$STATUS"
 }
 trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+/bin/sh "$SCRIPT_DIR/test-native-smoke-cleanup.sh"
 
 /usr/bin/open -W -n -a "$APP_BUNDLE" --args \
   --content "$CONTENT_PATH" \
