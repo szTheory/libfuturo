@@ -4,22 +4,26 @@
 **Defined:** 2026-11-02  
 **Core Value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
 
-This milestone proves one native interactive consumer of the installed package through the existing `muhtari-ntsc-v1` profile. The evidence and rationale are in [v1.2 native-host scoping evidence](research/v1.2-native-host.md).
+This milestone delivers an early local dogfood path through one native host and the existing `muhtari-ntsc-v1` profile. The project-authored diagnostic remains the deterministic automated fixture; the host itself must accept caller-supplied content without diagnostic-specific behavior. The evidence and rationale are in [v1.2 native-host scoping evidence](research/v1.2-native-host.md).
 
 ## v1 Requirements
 
 ### Installed Native Consumer
 
 - [ ] **HOST-01**: A separate macOS host can configure and link against a relocated installation of `libfuturo::libfuturo` without resolving headers, libraries, or dependencies from the source or build tree.
-- [ ] **HOST-02**: The host accepts caller-supplied content, selects only `muhtari-ntsc-v1`, and opens the project-authored Muhtari diagnostic through the public libfuturo profile and session APIs.
+- [ ] **HOST-02**: The host accepts a caller-supplied A78 path through only the default `muhtari-ntsc-v1` profile and does not require diagnostic-specific content or output; automated acceptance uses the project-authored Muhtari diagnostic.
 
 ### Interactive Session
 
 - [ ] **HOST-03**: The host presents Muhtari's 320 × 242 INDEX8 frames using a documented, deterministic host palette mapping while preserving the source pixel indices.
 - [ ] **HOST-04**: Keyboard input maps to every logical joystick control supported by the selected profile and is applied at the profile's documented advance-start sampling point.
 - [ ] **HOST-05**: Returned Muhtari signed-16 mono PCM at 48 kHz is delivered through the macOS audio path, and the audio callback makes no libfuturo calls.
-- [ ] **HOST-06**: The scheduler submits at most one frame per `lf_advance`, uses the profile's exact `39375000/656711` steady-state cadence, and respects the documented first-interval rule without synthesizing guest ticks.
-- [ ] **HOST-07**: Closing the host stops scheduling and audio, destroys the libfuturo instance, and releases owned session/content buffers; unreadable or invalid content produces a controlled error and the same cleanup.
+- [ ] **HOST-06**: The host keeps native event handling independent of serialized guest work, submits at most one frame per `lf_advance`, uses the profile's exact `39375000/656711` steady-state cadence, and respects the documented first-interval rule without synthesizing guest ticks.
+- [ ] **HOST-07**: Closing the host stops new scheduling and audio, waits for any in-flight guest call to return, then destroys the libfuturo instance and releases owned session/content buffers; unreadable or invalid content produces a controlled error and the same cleanup.
+
+## Dogfood Path
+
+After Phase 7, the maintainer can point the silent interactive host at a local A78 file accepted by the selected Muhtari profile and try it; Phase 8 adds audio. This is a dogfooding affordance, not a named-title completion gate or a supported-games claim. Automated acceptance continues to use the owned diagnostic. Keep user content outside the repository, logs, and planning artifacts.
 
 ## Future Requirements
 
@@ -53,22 +57,22 @@ Acknowledged routes that require a separate acceptance boundary and roadmap.
 | Browser/Wasm consumer | Browser scheduling, storage, audio restrictions, and lifecycle need an actual browser acceptance route. |
 | SDL3 or another third-party host framework | The selected proof is one macOS host; Apple system frameworks are the recommended low-dependency route. Revisit if shared desktop support is selected. |
 | Physical controller discovery, multiple core profiles, or another core | The milestone selects keyboard input and the existing Muhtari NTSC profile only. |
-| Full player UX, broad game compatibility, or hardware accuracy | A generated diagnostic proves host plumbing, not general play quality or console accuracy. |
+| Full player UX, broad game compatibility, or hardware accuracy | A local caller-supplied title enables dogfooding only when the pinned Muhtari profile accepts it; automated diagnostic checks and a single user-selected title do not establish general play quality, a compatibility list, or console accuracy. |
 | Other-platform or hardware qualification | Local macOS arm64 is the only qualified target; no hardware check is authorized here. |
 | Hosted CI, publication, or software release | The hosted-CI allowance is spent; release `0.1.0` remains unpublished. This milestone grants no new operational authority. |
 
 ## Traceability
 
-The proposed v1.2 roadmap assigns every approved requirement exactly once; roadmap approval is pending.
+The approved v1.2 roadmap assigns every requirement exactly once; implementation has not started.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | HOST-01 | Phase 7 | Pending |
 | HOST-02 | Phase 7 | Pending |
 | HOST-03 | Phase 7 | Pending |
-| HOST-04 | Phase 8 | Pending |
+| HOST-04 | Phase 7 | Pending |
 | HOST-05 | Phase 8 | Pending |
-| HOST-06 | Phase 8 | Pending |
+| HOST-06 | Phase 7 | Pending |
 | HOST-07 | Phase 7 | Pending |
 
 **Coverage:**
@@ -78,4 +82,4 @@ The proposed v1.2 roadmap assigns every approved requirement exactly once; roadm
 
 ---
 *Requirements defined: 2026-11-02*  
-*Last updated: 2026-11-02 with proposed v1.2 roadmap traceability; requirements remain unimplemented*
+*Last updated: 2026-11-03 after dogfood-scope clarification and approved phase refinement; requirements remain unimplemented*

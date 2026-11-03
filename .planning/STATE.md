@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 milestone: v1.2
 milestone_name: Native Interactive Host
 current_phase: 7
-current_phase_name: Installed Visual Host
+current_phase_name: Silent Interactive Host
 status: planning
-stopped_at: v1.2 roadmap approved; Phase 7 discussion is next; implementation has not started
-last_updated: "2026-11-03T02:37:31Z"
-last_activity: 2026-11-02
+stopped_at: v1.2 dogfood scope and high-level roadmap refined; Phase 7 discussion is next; implementation has not started
+last_updated: "2026-11-03T02:47:26Z"
+last_activity: 2026-11-03
 state_head: 0e3bb0017c959c5e3e9ba5cc97311f9258aa1b6f
 progress:
   total_phases: 2
@@ -21,17 +21,17 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-02)
+See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.2 Native Interactive Host — roadmap approval before Phase 7 discussion
+**Current focus:** v1.2 Native Interactive Host — clarify Phase 7's silent dogfood host before planning
 
 ## Current Position
 
-Phase: 7 — Installed Visual Host (first of 2 phases in v1.2; not started)
+Phase: 7 — Silent Interactive Host (first of 2 phases in v1.2; not started)
 Plan: 0 of TBD
-Status: Roadmap approved; Phase 7 not started
-Last activity: 2026-11-02 — v1.2 roadmap approved; Phase 7 discussion is next
+Status: High-level roadmap approved and refined; Phase 7 discussion and planning remain
+Last activity: 2026-11-03 — v1.2 dogfood scope and phase order recorded; Phase 7 discussion is next
 
 Progress: [░░░░░░░░░░] 0% of v1.2
 
@@ -97,8 +97,8 @@ Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirem
 
 Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); working defaults are in [WORKFLOW.md](WORKFLOW.md).
 
-- v1.2 selects one installed-package macOS native host through only `muhtari-ntsc-v1`, using the current public API. Seven approved HOST requirements map to proposed Phase 7 (installed visual host and cleanup/errors) and Phase 8 (keyboard controls, PCM audio and exact frame cadence); roadmap approval remains pending and implementation has not started.
-- Apple system frameworks with a thin Objective-C shell are the recommended host implementation. No Playstead adoption, machine state, finer-time/event input, browser work, SDL3, additional cores/profiles/platforms, hardware qualification, hosted CI, publication, or release is selected. Acceptance planning must establish actual native-host evidence rather than reusing headless results as proof of presentation/audio.
+- v1.2 selects one installed-package macOS native host through only `muhtari-ntsc-v1`, using the current public API. HOST-01–04, HOST-06 and HOST-07 map to Phase 7 (silent interactive dogfood host); HOST-05 maps to Phase 8 (native PCM audio). The generated diagnostic remains the automated fixture; an optional local-title try is not a completion gate or compatibility claim. The high-level roadmap is approved and refined, but Phase 7 discussion/planning and implementation have not started.
+- Apple system frameworks with a thin Objective-C shell are the recommended host implementation. `lf_advance` is synchronous and serialized, with no wall-clock deadline or cancellation; guest work stays off event/audio callback threads, and close waits for an in-flight call without promising a bounded wait if it hangs. No Playstead adoption, machine state, finer-time/event input, browser work, SDL3, additional cores/profiles/platforms, hardware qualification, hosted CI, publication, or release is selected. Phase planning must establish actual native-host evidence rather than reuse headless results as proof of presentation/audio.
 - The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap. Phase 01–04 verifiers pass for the accepted local profile. CORE-03 covers the finite exact-pin parser partition and load-preservation evidence, not exhaustive parser safety.
 - The initial outcome is a native headless public consumer with a real Nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. All four phases and 20 unique plans are complete. The [archived OpenGSD v1.0 milestone audit](milestones/v1.0-MILESTONE-AUDIT.md) passes 25/25 requirements, 22/22 integration seams, and 7/7 end-to-end flows; the original v1 requirement-set audit and prior 24/25 snapshot are retained.
 - The maintainer approved seven v1.1 requirements and the two-phase roadmap for one NTSC digital-joystick Muhtari profile, truthful indexed values and exact rational cadence, a relocated consumer, and host-owned game-progress recovery. Phases 5–6 cover CORE-09, REAL-03, CORE-10, CONS-03, SAVE-05, SAVE-06, and AUTO-04; all have passing phase verification for the selected local macOS arm64 profile.
@@ -181,11 +181,11 @@ No open artifact items were acknowledged at either v1.0 or v1.1 close. Initial p
 
 ## Session Continuity
 
-Last session: 2026-11-03T02:37:31Z
-Stopped at: v1.2 roadmap approved; Phase 7 not started
+Last session: 2026-11-03T02:47:26Z
+Stopped at: v1.2 dogfood scope and high-level roadmap refined; Phase 7 not started
 Resume file: None
-Next useful action: `$gsd-discuss-phase 7` resolves the installed visual host's implementation and acceptance choices before any phase plan is created.
+Next useful action: `$gsd-discuss-phase 7` resolves the silent interactive host's implementation and acceptance choices before any phase plan is created.
 
 ## Operator Next Steps
 
-- The v1.2 roadmap is approved and committed. Use `$gsd-discuss-phase 7` to clarify the installed visual host; Phase 7 and Phase 8 have not started.
+- The v1.2 high-level roadmap is approved, refined, and committed. Use `$gsd-discuss-phase 7` to clarify the silent interactive host; Phase 7 and Phase 8 have not started.

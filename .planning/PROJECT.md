@@ -10,18 +10,19 @@ A core and host can integrate correctly from explicit, testable rules, with pred
 
 ## Current State
 
-OpenGSD milestones v1.0 and v1.1 are complete and archived. The v1.1 milestone audit passed all seven requirements across Phases 5–6 for the selected local macOS 26.6.2 arm64 profile; its canonical route passed 29/29 CTests and 33/33 required result rows. Milestone v1.2 is selected and in requirements definition. This remains planning and experimental SDK work, not a software release. The first software release target is 0.1.0 and has not been published or tagged; GSD auto-tagging is disabled. The one approved hosted run covered Phase 1; that allowance is spent, and other platforms, hardware and hosted current-profile execution remain unqualified.
+OpenGSD milestones v1.0 and v1.1 are complete and archived. The v1.1 milestone audit passed all seven requirements across Phases 5–6 for the selected local macOS 26.6.2 arm64 profile; its canonical route passed 29/29 CTests and 33/33 required result rows. Milestone v1.2 is selected with seven requirements and an approved two-phase high-level roadmap. Phase 7 is scoped to the earliest silent dogfood host; Phase 8 adds audio. No phase plan or implementation has started. This remains planning and experimental SDK work, not a software release. The first software release target is 0.1.0 and has not been published or tagged; GSD auto-tagging is disabled. The one approved hosted run covered Phase 1; that allowance is spent, and other platforms, hardware and hosted current-profile execution remain unqualified.
 
 ## Current Milestone: v1.2 Native Interactive Host
 
-**Goal:** Establish one visible, interactive native consumer of the installed libfuturo package using the existing Muhtari NTSC profile on the selected macOS arm64 environment.
+**Goal:** Give the maintainer an early local dogfood route through one native host consuming the installed libfuturo package and existing Muhtari NTSC profile on the selected macOS arm64 environment.
 
 **Target features:**
 - A small native host links the installed package and does not depend on source-tree or build-tree paths.
-- One Muhtari NTSC session presents its indexed video and audio, accepts host input, and advances using the profile's declared guest cadence.
+- The host accepts a caller-supplied A78 path without diagnostic-specific behavior. The generated diagnostic remains the automated fixture.
+- Phase 7 presents indexed video, maps keyboard controls, and follows the profile's cadence, enabling a silent local title try when the pinned profile accepts the content. Phase 8 adds PCM audio.
 - A thin macOS reference host uses Apple system frameworks as the current implementation direction; it is not a general player or a portability claim.
 
-This boundary does not select Playstead integration, machine-state APIs, finer-time/event input, browser support, another core/profile, hardware qualification, or release work. Detailed requirements are being defined before Phase 7 planning.
+The optional user-title try is not a completion gate or a supported-games claim. This boundary does not select Playstead integration, machine-state APIs, finer-time/event input, browser support, another core/profile, hardware qualification, or release work. Detailed phase discussion and plans remain downstream; Phase 7 has not started.
 
 <details>
 <summary>Archived OpenGSD milestone v1.1 — Muhtari Second-Core Contract Proof</summary>
@@ -46,7 +47,7 @@ This boundary does not select Playstead integration, machine-state APIs, finer-t
 - ✓ **SAVE-05, SAVE-06, AUTO-04** — Phase 6's identity-checked battery copy/import, fresh-process save recovery, controlled pre-rename recovery, and fail-closed canonical verification on local macOS arm64.
 
 ### Active
-No unverified v1.1 requirements remain within the selected local profile. v1.2 has seven approved requirements, HOST-01–HOST-07, for the installed one-profile native interactive host; they are awaiting phase mapping in the roadmap.
+No unverified v1.1 requirements remain within the selected local profile. v1.2 has seven approved requirements, HOST-01–HOST-07, for the installed one-profile native host. HOST-01–04, HOST-06 and HOST-07 map to the silent interactive Phase 7; HOST-05 maps to Phase 8 audio. Both phases remain unplanned and unstarted.
 
 ### Out of Scope
 
@@ -121,7 +122,7 @@ Choices below are accepted direction; outcomes are limited to the evidence state
 | Experimental C API with opaque owned instances and serialized synchronous calls | Keep lifecycle, ownership and guest progress explicit at the public boundary | Synthetic and selected real-core consumer paths pass; Muhtari reports completed guest intervals because its selected API exposes no native tick getter. Concurrency, cancellation and crash containment remain outside the claim. |
 | Spec, small C-compatible SDK, conformance and focused references co-evolve in one repository | Keep obligations, examples and checks aligned while semantics change | Synthetic, selected real-core, save/restart, controlled failure and relocated installed-consumer paths pass locally |
 | Native headless integrator proof first | Prove the central consumer seam with controlled scope while preserving native/browser ambitions | Complete synthetic, real-core, save/restart and installed-consumer routes pass on local macOS arm64 |
-| One-profile native interactive host follows the completed headless proofs | Close the visible host integration gap without bundling a player adoption, snapshot, timing-contract or browser claim | v1.2 selects the installed Muhtari NTSC profile on macOS; exact user-visible requirements and Phase 7 plan remain to be defined |
+| One-profile native host follows the completed headless proofs | Reach an early local dogfood session while keeping the generated diagnostic as the repeatable oracle and separating audio from the first silent host | v1.2 accepts caller-supplied A78 paths through the installed Muhtari NTSC profile. Phase 7 delivers video, keyboard and cadence for a silent try; Phase 8 adds PCM audio. A user-selected title is optional and does not create a compatibility claim. See [v1.2 native-host scoping evidence](research/v1.2-native-host.md). |
 | Synthetic conformance core first; real-core gate mandatory | Enable deterministic development and faults while preventing synthetic-only completion | Synthetic path, exact-pin real session, save/restart, and installed-consumer acceptance pass locally |
 | Nesturbator preferred first; Muhtari selected for the second-core proof | Existing public C APIs allow thin adapters while the contract remains experimental | The exact Nesturbator and Muhtari pins passed selected installed-consumer session/save journeys on local macOS arm64; broader support remains unqualified |
 | Use canonical upstream name Nesturbator | The public project is `szTheory/nesturbator` | Current docs and future planning use Nesturbator; historical API evidence remains pinned to commit `2338608ab184f040620a30d17756f5e06a42d4e3` |
