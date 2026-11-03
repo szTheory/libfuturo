@@ -59,47 +59,23 @@ remove_smoke_scratch() {
   /bin/rm -rf "$1"
 }
 open_launcher_is_running() {
-  if OPEN_PROCESS_STATE=$(/bin/ps -p "$OPEN_PID" -o stat= 2>/dev/null); then
-    if [ -z "$OPEN_PROCESS_STATE" ]; then
-      return 1
-    fi
-    case "$OPEN_PROCESS_STATE" in
-      *Z*) return 1 ;;
-      *) return 0 ;;
-    esac
-  else
-    echo "native host smoke: ps failed while inspecting open PID $OPEN_PID" >&2
-    return 2
-  fi
+  native_smoke_launcher_is_running "$OPEN_PID" "$RESULT_FILE" /bin/ps /bin/kill
 }
 signal_open_launcher() {
-  OPEN_SIGNAL=$1
-  if /bin/kill "-$OPEN_SIGNAL" "$OPEN_PID" 2>/dev/null; then
-    return 0
-  fi
-
-  if open_launcher_is_running; then
-    echo "native host smoke: could not send SIG$OPEN_SIGNAL to open PID $OPEN_PID" >&2
-    return 2
-  else
-    OPEN_STATE_STATUS=$?
-    case "$OPEN_STATE_STATUS" in
-      1) return 0 ;;
-      *) return 2 ;;
-    esac
-  fi
+  native_smoke_signal_launcher \
+    "$OPEN_PID" "$RESULT_FILE" /bin/ps /bin/kill "$1"
+}
+reap_open_launcher() {
+  wait "$1" 2>/dev/null || true
 }
 stop_open_launcher() {
   if [ -z "$OPEN_PID" ]; then
     return 0
   fi
 
-  if native_smoke_terminate_owned_process \
-      signal_open_launcher open_launcher_is_running cleanup_sleep 20 10; then
-    # ps has already confirmed this exact child is gone or is a zombie, so wait
-    # can reap it without blocking on a live launcher. Ignore the launcher's
-    # exit status; the app result file is the smoke result contract.
-    wait "$OPEN_PID" 2>/dev/null || true
+  if native_smoke_stop_owned_child \
+      "$OPEN_PID" signal_open_launcher open_launcher_is_running \
+      cleanup_sleep 20 10 reap_open_launcher; then
     OPEN_PID=
     return 0
   else
