@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v1.2
 milestone_name: Native Interactive Host
-current_phase: 08
-status: completed
+status: Awaiting next milestone
 stopped_at: Phase 08 complete — all phases complete
-last_updated: "2026-11-03T18:46:11.159Z"
+last_updated: "2026-11-03T21:05:13.884Z"
 last_activity: 2026-11-03
-last_activity_desc: Phase 08 complete
-state_head: 9b6d3d8e37b03f4c374a839f5e2f77889da972f4
+last_activity_desc: Milestone v1.2 completed and archived
+state_head: 45f2630af7c47450aafe5cdf92aac1b78231a6f9
 progress:
   total_phases: 2
   completed_phases: 2
   total_plans: 9
   completed_plans: 9
   percent: 100
+current_phase: 08
 ---
 
 # Project State
@@ -24,25 +24,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Milestone v1.2 closeout — all phases verified; audit/archive pending.
+**Current focus:** v1.2 is archived. No next milestone scope has been selected; `$gsd-new-milestone` is the next workflow.
 
 ## Current Position
 
-Phase: 08
-Plan: Not started
-Status: All phases complete
-Last activity: 2026-11-03 — Phase 08 complete
-
-Progress: [██████████] 100% of v1.2
+Phase: Milestone v1.2 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-03 — Milestone v1.2 completed and archived
 
 ## Performance Metrics
 
-Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirements passed verification for the selected local macOS arm64 profile; the audit passed and the milestone is archived.
+Closed v1.2: both phases and all seven requirements passed fresh verification for the selected local macOS arm64 profile. The milestone audit found no blocking gaps and recorded two non-blocking implementation warnings plus advisory UI follow-ups; the archive is complete.
 
 **Velocity:**
 - Total plans completed: 36
-- Average duration: 15.5 minutes
-- Total execution time: 496 minutes
+- Average duration: 23.4 minutes
+- Total execution time: 843 minutes
 
 **By Phase:**
 
@@ -54,12 +52,12 @@ Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirem
 | 4. Reproducible Installed Consumer | 4 | 47 min | 11.8 min |
 | 05 | 3 | 104 min | 34.7 min |
 | 06 | 4 | 47 min | 11.8 min |
-| 07 | 7 | - | - |
-| 08 | 2 | - | - |
+| 07 | 7 | 281 min | 40.1 min |
+| 08 | 2 | 109 min | 54.5 min |
 
 **Recent Trend:**
-- Last 5 plans: 07-01 (68 min), 07-02 (25 min), 07-03 (28 min), 07-04 (30 min), 07-05 (34 min)
-- Trend: 37.0 min average; five Phase 7 observations are too few to infer a durable change
+- Last 5 plans: 07-05 (34 min), 07-06 (48 min), 07-07 (48 min), 08-01 (79 min), 08-02 (30 min)
+- Trend: 47.8 min average; these five observations are too few to infer a durable change
 
 **Per-Plan Metrics:**
 
@@ -97,8 +95,9 @@ Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirem
 | Phase 7 P03 | 28 min | 2 tasks | 9 files |
 | Phase 7 P04 | 30 min | 2 tasks | 8 files |
 | Phase 7 P05 | 34 min | 2 tasks | 11 files |
+| Phase 7 P06 | 48 min | 2 tasks | — |
 | Phase 07 P07 | 48 min | 2 tasks | 9 files |
-| Phase 08 P01 | 79 | 2 tasks | 15 files |
+| Phase 08 P01 | 79 min | 2 tasks | 15 files |
 | Phase 08 P02 | 30 min | 2 tasks | 9 files |
 
 ## Accumulated Context
@@ -193,23 +192,25 @@ None yet.
 
 ### Blockers/Concerns
 
-- **Release boundary:** OpenGSD milestone `v1.0` and first software release target `0.1.0` are separate. The product has not been released; GSD auto-tagging is disabled so milestone completion cannot create a product-looking `v1.0` tag. Product tag `v0.1.0` is reserved for the actual release.
-- **Profile limits:** Phase 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
+- **Release boundary:** OpenGSD milestones `v1.0`–`v1.2` are planning records and are separate from software release `0.1.0`. The product has not been released; GSD auto-tagging is disabled. Product tag `v0.1.0` is reserved for the actual release.
+- **Profile limits:** Phases 1–8 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing Nesturbator/Muhtari stops remain intact; public consumer builds must not invoke them indirectly. The selected integration uses public source and libfuturo-owned verification only.
 - **One-time publication/CI authority:** `szTheory/libfuturo` is public from the approved 20-file source-only tree under Apache-2.0. Run 41255584562 was the single approved hosted dispatch and succeeded. Its allowance is spent; no further hosted dispatch or retry is authorized by that approval.
 - **Phase 08 LaunchServices finding:** Earlier app-open attempts from inside the workspace sandbox failed before returning an app instance. The retained bundle passed its no-launch preflight, and the focused smoke plus canonical relocated-host run passed outside that sandbox. The sandbox boundary is the leading explanation, but remains an inference. The original no-launch stop is cleared; future errors preserve sanitized bundle evidence. See [08-01 execution status](phases/08-native-audio-output/08-01-EXECUTION-STATUS.md).
+- **v1.2 follow-ups:** The host does not validate the full audio format tuple before interpreting PCM, the outer host timeout is shorter than the nested smoke timeout, and both UI reviews recommend further status/sizing polish. These are non-blocking and remain in [the v1.2 audit](milestones/v1.2-MILESTONE-AUDIT.md).
 
 ## Deferred Items
 
-No open artifact items were acknowledged at either v1.0 or v1.1 close. Initial product deferrals remain in the [v1.0 requirements archive](milestones/v1.0-REQUIREMENTS.md#v2-requirements) and [PRODUCT-ROADMAP.md](PRODUCT-ROADMAP.md); none is silently promoted here.
+No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale production-view diagnosis was reconciled with passing Phase 7 Plan 07-07 evidence and archived as resolved. Initial product deferrals remain in the [v1.0 requirements archive](milestones/v1.0-REQUIREMENTS.md#v2-requirements) and [PRODUCT-ROADMAP.md](PRODUCT-ROADMAP.md); none is silently promoted here.
 
 ## Session Continuity
 
-Last session: 2026-11-03T18:47:09Z
-Stopped at: Phase 08 verified and complete; milestone boundary
+Last session: 2026-11-03T21:05:13Z
+Stopped at: v1.2 Native Interactive Host archived
 Resume file: None
-Next useful action: Run $gsd-audit-milestone to check v1.2 requirements, cross-phase integration, and end-to-end flows before archiving.
+Next useful action: Run $gsd-new-milestone to select the next outcome, define its requirements and create its active roadmap.
 
 ## Operator Next Steps
 
-- Phase 08 is verified and complete. The final canonical check passed 30/30 CTests and 35/35 required results; the live macOS output evidence is local to macOS 26.6.2 arm64. Use `$gsd-audit-milestone` to check v1.2 requirements, cross-phase integration, and end-to-end flows before archiving. Physical speaker audibility and bounded shutdown for a hung in-process core are not claimed; no user-run audio check is needed.
+
+- Start the next milestone with `$gsd-new-milestone`; it opens scope selection and creates fresh requirements and an active roadmap. No v1.3 scope is preselected.

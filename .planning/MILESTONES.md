@@ -1,5 +1,30 @@
 # Project Milestones
 
+## v1.2 Native Interactive Host (Shipped: 2026-11-03)
+
+**Delivered:** A separate relocated macOS host accepts caller-supplied content through the selected Muhtari profile, presents the production view, handles keyboard input and guest pacing, and sends PCM through the native audio path.
+
+**Phases completed:** 2 phases, 9 plans, 18 tasks
+
+**Key accomplishments:**
+- Caller content now opens through one bounded reader, and the installed native host recovers from load failures to a working retry.
+- Both joystick ports now use silent native key handling, with focus-safe release and advance-start sampling verified against installed Muhtari output.
+- The relocated native smoke now proves generated startup pixels and 320:242 raster geometry at the actual production LFHostView boundary.
+- A bounded AVAudioPlayerNode path now carries the installed Muhtari session's PCM to macOS output, with live success gated on playback and stop evidence.
+- Added deterministic pool and offline-render coverage, required identity-bound live output evidence, and verified reserved-call audio teardown before destruction.
+
+**Verification:** Both phase verifiers passed. All seven requirements passed for the selected local macOS 26.6.2 arm64 profile; the canonical route passed 30/30 CTests and 35/35 required results. The milestone audit found no blocking requirement, integration or end-to-end gaps. It retains two non-blocking implementation warnings and advisory UI follow-ups; see the [audit](milestones/v1.2-MILESTONE-AUDIT.md).
+
+**Stats:** 94 files changed (+17,989/−70 lines across source, tests, documentation, evidence and planning); 24 primary C/Objective-C source files changed (+8,508/−0 lines); 2 phases, 9 plans, 18 tasks; 2 calendar days (2026-11-02 → 2026-11-03).
+
+**Git range:** `a2b70f1` → `0df5978`.
+
+**Tag:** None. GSD tag creation is disabled; software release `0.1.0` remains unpublished.
+
+**What's next:** No next milestone scope is selected. Run `$gsd-new-milestone` to choose an outcome, define fresh requirements and establish its roadmap.
+
+---
+
 ## v1.1 Muhtari Second-Core Contract Proof (Shipped: 2026-11-02)
 
 **Phases completed:** 2 phases, 7 plans, 17 tasks

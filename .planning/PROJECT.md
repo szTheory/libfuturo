@@ -2,7 +2,7 @@
 
 ## What This Is
 
-libfuturo is an independent open-source interface between console emulator cores and their hosts, intended for core authors, host integrators and tool builders. It develops a specification, a small C-compatible SDK, executable conformance and focused reference integrations together. Excellent native and browser play are the destination; the experimental contract now has native headless consumer evidence through selected Nesturbator and Muhtari integrations.
+libfuturo is an independent open-source interface between console emulator cores and their hosts, intended for core authors, host integrators and tool builders. It develops a specification, a small C-compatible SDK, executable conformance and focused reference integrations together. Excellent native and browser play are the destination; the experimental contract now has native headless consumer evidence and one interactive macOS host through selected Nesturbator and Muhtari integrations.
 
 ## Core Value
 
@@ -10,19 +10,26 @@ A core and host can integrate correctly from explicit, testable rules, with pred
 
 ## Current State
 
-OpenGSD milestones v1.0 and v1.1 are complete and archived. The v1.1 milestone audit passed all seven requirements across Phases 5–6 for the selected local macOS 26.6.2 arm64 profile; its canonical route passed 29/29 CTests and 33/33 required result rows. Milestone v1.2 is selected with seven requirements and an approved two-phase high-level roadmap. Phase 7 is scoped to the earliest silent dogfood host; Phase 8 adds audio. No phase plan or implementation has started. This remains planning and experimental SDK work, not a software release. The first software release target is 0.1.0 and has not been published or tagged; GSD auto-tagging is disabled. The one approved hosted run covered Phase 1; that allowance is spent, and other platforms, hardware and hosted current-profile execution remain unqualified.
+OpenGSD milestones v1.0–v1.2 are complete and archived. For v1.2, both phases and all seven requirements passed fresh verification; the canonical local macOS 26.6.2 arm64 route passed 30/30 CTests and 35/35 required results. The milestone audit found no blocking gaps and records a HOST-05 audio metadata guard warning, an outer host-test timeout warning, and advisory UI follow-ups. The project remains experimental and is not a software release. The first software release target is 0.1.0 and remains unpublished; GSD tag creation is disabled. The one approved hosted run covered Phase 1; that allowance is spent, and other platforms, hardware and hosted current-profile execution remain unqualified.
 
-## Current Milestone: v1.2 Native Interactive Host
+## Next Milestone Goals
+
+No next milestone scope, budget or authority has been selected. Use `$gsd-new-milestone` to choose one outcome from the candidate directions in [PRODUCT-ROADMAP.md](PRODUCT-ROADMAP.md), define its acceptance boundary and create fresh requirements. Preserve the existing hosted-CI, hardware, sibling-repository and release limits.
+
+<details>
+<summary>Archived OpenGSD milestone v1.2 — Native Interactive Host</summary>
 
 **Goal:** Give the maintainer an early local dogfood route through one native host consuming the installed libfuturo package and existing Muhtari NTSC profile on the selected macOS arm64 environment.
 
-**Target features:**
-- A small native host links the installed package and does not depend on source-tree or build-tree paths.
-- The host accepts a caller-supplied A78 path without diagnostic-specific behavior. The generated diagnostic remains the automated fixture.
-- Phase 7 presents indexed video, maps keyboard controls, and follows the profile's cadence, enabling a silent local title try when the pinned profile accepts the content. Phase 8 adds PCM audio.
-- A thin macOS reference host uses Apple system frameworks as the current implementation direction; it is not a general player or a portability claim.
+**Delivered:** A separate relocated macOS host accepts caller-supplied A78 content through `muhtari-ntsc-v1`; it presents indexed video, maps keyboard controls, follows the profile cadence, handles content errors and retry, and sends PCM through the macOS audio path. Automated evidence captures literal generated-diagnostic pixels and geometry from the production `LFHostView` and binds the result to relocated artifacts.
 
-The optional user-title try is not a completion gate or a supported-games claim. This boundary does not select Playstead integration, machine-state APIs, finer-time/event input, browser support, another core/profile, hardware qualification, or release work. Detailed phase discussion and plans remain downstream; Phase 7 has not started.
+**Verification:** Both phase verifiers passed; 7/7 requirements, 30/30 CTests and 35/35 required results passed for the selected local macOS 26.6.2 arm64 route. See the [v1.2 roadmap archive](milestones/v1.2-ROADMAP.md), [requirements archive](milestones/v1.2-REQUIREMENTS.md), and [milestone audit](milestones/v1.2-MILESTONE-AUDIT.md).
+
+**Known follow-ups:** The audit records that HOST-05 does not validate the full audio-format metadata tuple before interpreting samples, and that the outer relocated-host test timeout is shorter than the nested smoke-test timeout. Phase 7 and 8 UI reviews each recommend further status and sizing polish. These were recorded as non-blocking debt; they do not broaden the selected acceptance claims.
+
+**Scope limits:** The local host is not a general player or portability claim. A separate title try is optional and does not establish compatibility. This milestone does not select Playstead integration, machine-state APIs, finer-time/event input, browser support, another core/profile, hardware qualification, hosted execution or release work.
+
+</details>
 
 <details>
 <summary>Archived OpenGSD milestone v1.1 — Muhtari Second-Core Contract Proof</summary>
@@ -45,9 +52,10 @@ The optional user-title try is not a completion gate or a supported-games claim.
 - ✓ **SPEC-01, CONF-03, CONS-01–02, AUTO-01–03** — Phase 4 normative baseline, calibrated conformance, relocated installed consumer, and fail-closed canonical verification on local macOS arm64.
 - ✓ **CORE-09, REAL-03, CORE-10, CONS-03** — Phase 5's selected Muhtari session, truthful profile and A/V observations, refused-load behavior, and relocated installed consumer on local macOS arm64.
 - ✓ **SAVE-05, SAVE-06, AUTO-04** — Phase 6's identity-checked battery copy/import, fresh-process save recovery, controlled pre-rename recovery, and fail-closed canonical verification on local macOS arm64.
+- ✓ **HOST-01–HOST-07** — v1.2's relocated one-profile macOS host, bounded caller-content flow, production-view video evidence, keyboard input, guest cadence, native audio path and ordered shutdown; verified for the selected local macOS arm64 profile.
 
 ### Active
-No unverified v1.1 requirements remain within the selected local profile. v1.2 has seven approved requirements, HOST-01–HOST-07, for the installed one-profile native host. HOST-01–04, HOST-06 and HOST-07 map to the silent interactive Phase 7; HOST-05 maps to Phase 8 audio. Both phases remain unplanned and unstarted.
+No unverified requirements remain within the selected local profiles. Requirements for the next milestone will be defined after its outcome and acceptance boundary are chosen.
 
 ### Out of Scope
 
@@ -92,9 +100,9 @@ The maintainer reports successful RetroArch use and substantial nesturbator game
 
 Selected trusted cores initially run in-process, linked with the consumer. A faulty native core can crash or corrupt its host; a C API is not a sandbox. Malformed media and save inputs still need bounded validation and defined failure behavior. Independent plugin deployment or untrusted-core containment would change the current architecture and scope.
 
-The executed Phase 1–4 profiles are local macOS 26.6.2 arm64 with Apple Clang 21.0.0 (clang-2100.1.1.101), CMake/CTest 4.4.3 and SDK 26.5. This establishes only the named local consumer path. Hosted execution after Phase 1, Linux, Windows, Linux devices, Steam Deck and browsers remain unqualified until their corresponding consumer paths run.
+The executed Phase 1–8 profiles are local macOS 26.6.2 arm64; this establishes only the named local consumer paths. Hosted execution after Phase 1, Linux, Windows, Linux devices, Steam Deck and browsers remain unqualified until their corresponding consumer paths run.
 
-The checkout currently contains about 18,000 lines of C source and headers across the SDK, adapters, examples, and tests. The primary stack is C17 with CMake and CTest; selected core libraries are linked into the native consumer process. Both v1.1 phase verifications and its milestone audit pass for the selected local macOS arm64 profile. No new user feedback or product debt changed the accepted direction during v1.1.
+The checkout contains about 26,500 lines across C, Objective-C and headers in the SDK, adapters, examples, native host and tests. The SDK remains C17 with CMake and CTest; the reference host uses Objective-C and Apple AppKit, QuartzCore and AVFAudio outside the SDK's mandatory runtime surface. The v1.2 audit passed requirements and integration checks while preserving the metadata, timeout and UI follow-ups described above. No evidence from this milestone qualifies a different platform, profile or core.
 
 The first adopter is the developer integrating a core/host through public artifacts. A clean separate consumer proves a useful packaging boundary; independently authored adoption is a stronger later signal. Playstead is an intended consumer, not a service dependency or authority over this project's scope. Owned cores can accelerate negotiation, but shared authors/conventions are not independent evidence of generality. Contrasting media, timing, graphics and external consumers must challenge broad promises before they harden.
 
@@ -122,7 +130,13 @@ Choices below are accepted direction; outcomes are limited to the evidence state
 | Experimental C API with opaque owned instances and serialized synchronous calls | Keep lifecycle, ownership and guest progress explicit at the public boundary | Synthetic and selected real-core consumer paths pass; Muhtari reports completed guest intervals because its selected API exposes no native tick getter. Concurrency, cancellation and crash containment remain outside the claim. |
 | Spec, small C-compatible SDK, conformance and focused references co-evolve in one repository | Keep obligations, examples and checks aligned while semantics change | Synthetic, selected real-core, save/restart, controlled failure and relocated installed-consumer paths pass locally |
 | Native headless integrator proof first | Prove the central consumer seam with controlled scope while preserving native/browser ambitions | Complete synthetic, real-core, save/restart and installed-consumer routes pass on local macOS arm64 |
-| One-profile native host follows the completed headless proofs | Reach an early local dogfood session while keeping the generated diagnostic as the repeatable oracle and separating audio from the first silent host | v1.2 accepts caller-supplied A78 paths through the installed Muhtari NTSC profile. Phase 7 delivers video, keyboard and cadence for a silent try; Phase 8 adds PCM audio. A user-selected title is optional and does not create a compatibility claim. See [v1.2 native-host scoping evidence](research/v1.2-native-host.md). |
+| One-profile native host follows the completed headless proofs | Reach an early local dogfood session while keeping the generated diagnostic as the repeatable oracle and separating audio from the first silent host | v1.2 delivered caller-supplied A78 paths through the relocated installed Muhtari NTSC profile, production-view video evidence, keyboard and cadence, and PCM on the macOS output path. A user-selected title is optional and creates no compatibility claim. The audit's metadata, timeout and UI follow-ups remain recorded. See [v1.2 native-host scoping evidence](research/v1.2-native-host.md). |
+| Keep caller-content loading bounded and recoverable | Picker and command-line paths must share validation and cleanup without leaking private paths | Both entry points use the same bounded reader and session-open path; malformed or unreadable content reaches ordered cleanup and can retry. |
+| Sample native input at the documented guest boundary | UI events can arrive while serialized guest work is running | All ten selected logical controls use documented physical key positions, focus loss releases held input, and the session samples the latest mask before `lf_set_input` and `lf_advance`. |
+| Keep native event handling independent from guest work | Synchronous core calls can block and cannot be preempted by the host | Core work stays on a serialized owner; rational deadlines skip expired frames instead of catching up, and close drains reserved work before destruction. A genuinely hung core call remains unbounded. |
+| Verify pixels at the production host boundary | A separate test layer cannot establish that the real view presents the expected raster | The relocated smoke captures the attached `LFHostView`, checks literal RGBA and observed fit/letterbox geometry, and requires identity-bound marker evidence plus negative controls. |
+| Keep native audio bounded and separate from guest work | Audio callbacks must not call libfuturo or block on core work | Preallocated buffers, a fixed pool and control-path teardown passed the local system-output checks. Pool/prime measurements are provisional; playback completion does not establish physical audibility. |
+| Bind host evidence to the relocated artifacts and exact child results | A native-window callback alone does not prove the installed consumer or process completed correctly | The canonical route requires the relocated identities, report/log markers, ordered tests and child-exit facts; missing or altered evidence is rejected. |
 | Synthetic conformance core first; real-core gate mandatory | Enable deterministic development and faults while preventing synthetic-only completion | Synthetic path, exact-pin real session, save/restart, and installed-consumer acceptance pass locally |
 | Nesturbator preferred first; Muhtari selected for the second-core proof | Existing public C APIs allow thin adapters while the contract remains experimental | The exact Nesturbator and Muhtari pins passed selected installed-consumer session/save journeys on local macOS arm64; broader support remains unqualified |
 | Use canonical upstream name Nesturbator | The public project is `szTheory/nesturbator` | Current docs and future planning use Nesturbator; historical API evidence remains pinned to commit `2338608ab184f040620a30d17756f5e06a42d4e3` |
@@ -133,13 +147,13 @@ Choices below are accepted direction; outcomes are limited to the evidence state
 | Game-written persistent saves across fresh processes are initial acceptance | Preserving progress is distinct from merely producing output or snapshot bytes | Nesturbator and Muhtari save/recovery journeys pass on local macOS arm64, including Muhtari's fresh-process 1/1 restore and 2/2 continuation after a controlled staging failure; broader crash/platform guarantees remain unqualified |
 | Keep durable save identity and commit policy in the host | A core's write generation is not a host's durable revision | Both tested host save journeys acknowledge exact persisted bytes; Muhtari additionally binds the envelope to content/configuration/media identity and exact extent. Multi-writer and power-loss recovery remain unqualified. |
 | Selected trusted source/static integration initially | Fits existing library seams and defers plugin ABI/loader/isolation obligations | Exact-pin static library used in-process by the tested local consumer; crash isolation remains deferred |
-| Require relocated installed-consumer proof and fail-closed result aggregation | Verify what a separate adopter receives and distinguish missing, failed, skipped and unsupported evidence | The Muhtari four-process save/recovery journey and canonical route pass with 29/29 CTests and 33/33 required results on local macOS arm64; the hosted profile remains explicitly unsupported and other profiles remain unqualified. |
+| Require relocated installed-consumer proof and fail-closed result aggregation | Verify what a separate adopter receives and distinguish missing, failed, skipped and unsupported evidence | The v1.1 save/recovery and v1.2 native-host routes pass with 29/29 and 30/30 CTests respectively and all required result rows; the hosted profile remains explicitly unsupported and other profiles remain unqualified. |
 | Native restore is optional but rejection-safe if offered | Legacy or core limitations cannot weaken the native recovery postcondition | — Pending feasibility and targeted proof |
 | Small flat dependencies with deliberate copying/ownership | Limit maintenance/security cost without hand-owning complex subsystems unnecessarily | — Pending concrete dependencies |
 | Rolling product direction separate from active milestone commitments | Preserve ambitious horizons without turning candidates into current requirements | — Initial roadmap approved; ongoing upkeep required |
-| Software SemVer and OpenGSD milestone IDs are separate | Software releases communicate public API maturity; GSD milestones organize planning and phase work | The first software release target is 0.1.0; OpenGSD v1.0 and v1.1 are planning milestones. Product tags are created only for actual software releases, and GSD auto-tagging is disabled. |
-| Use OpenGSD's standard milestone and continuous phase numbering | Keep internal planning identifiers conventional and independent from product release versions | OpenGSD v1.1 and Phases 5–6 are archived; future phases continue from 7 if later approved. |
-| Vertical slices for initial phases | Expose working integration capabilities early and carry their specification, implementation and verification together | Phases 1–6 and 27 plans have passing phase verifiers; both milestone audits pass for their accepted local profiles, including v1.1's seven plans and 17 tasks. |
+| Software SemVer and OpenGSD milestone IDs are separate | Software releases communicate public API maturity; GSD milestones organize planning and phase work | The first software release target is 0.1.0; OpenGSD v1.0–v1.2 are planning milestones. Product tags are created only for actual software releases, and GSD auto-tagging is disabled. |
+| Use OpenGSD's standard milestone and continuous phase numbering | Keep internal planning identifiers conventional and independent from product release versions | OpenGSD v1.0–v1.2 and Phases 1–8 are archived; the next phase continues at 9 if later approved. |
+| Vertical slices for initial phases | Expose working integration capabilities early and carry their specification, implementation and verification together | Phases 1–8 and 36 plans have passing phase verifiers. v1.1 passed its milestone audit; v1.2 passed requirements and integration checks with the two implementation warnings and UI follow-ups retained as non-blocking debt. |
 
 ## Evolution
 
@@ -160,4 +174,4 @@ At milestone selection and audit/close:
 4. Refresh the rolling product roadmap within the actual lifecycle step, preserving the distinction between accepted immediate scope and proposed future direction.
 
 ---
-*Last updated: 2026-11-02 after the OpenGSD v1.1 milestone audit and archive; software release 0.1.0 remains unpublished.*
+*Last updated: 2026-11-03 after the OpenGSD v1.2 milestone audit and archive; software release 0.1.0 remains unpublished.*

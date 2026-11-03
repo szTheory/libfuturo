@@ -74,6 +74,47 @@
 - Plan execution time: 151 minutes in STATE.md (104 minutes for Phase 5 and 47 for Phase 6); research, review, verification refresh, and closeout overhead are excluded.
 - No reliable billing or model-cost totals were captured.
 
+## Milestone: v1.2 — Native Interactive Host
+
+**Completed:** 2026-11-03
+
+**Phases:** 2 | **Plans:** 9 | **Tasks:** 18 | **Sessions:** not tracked consistently
+
+### What Was Built
+- A separate relocated macOS consumer with a bounded caller-content reader, AppKit window, keyboard controls, rational guest cadence, controlled retry, and ordered shutdown.
+- Production `LFHostView` pixel and geometry evidence for the generated diagnostic, with identity-bound report/log markers and RGB, geometry and missing-evidence controls.
+- A bounded preallocated AVAudioPlayerNode path for Muhtari PCM, with callback isolation, live system-output evidence and audio-active shutdown checks.
+- A canonical local route requiring relocated artifact identities, process facts and all host results.
+
+### What Worked
+- The installed consumer remained the evidence boundary for content, pixels, input, cadence, lifecycle and audio output.
+- Independent literal oracles and deliberate corruption/missing-marker controls showed that the production path fails closed when its evidence is wrong or absent.
+- The UAT gap was closed with a real-view capture rather than a manually confirmed screenshot; the final phase verifiers and canonical route were refreshed after the fix.
+- Existing limits remained explicit: local macOS arm64 only, no physical audibility claim, no hosted dispatch, and no software release.
+
+### What Was Inefficient
+- AppKit and AVFAudio launch checks failed inside the workspace sandbox; retaining the exact bundle and running the bounded canonical route in the supported local environment resolved the issue without broad cleanup.
+- The relocated consumer's 90-second outer timeout remains shorter than the nested native smoke's 120-second timeout. Align the budgets with cleanup headroom before a slow run reaches this boundary.
+- The diagnose-only record for G-07-1 remained active after Plan 07-07 and UAT had resolved the gap. Reconcile persistent debug state with later verification before the milestone audit.
+
+### Patterns Established
+- Capture output from the actual production view and bind it to the relocated app, installed artifacts, child exit facts, and a required report/log marker.
+- Keep deterministic smoke-only input and capture modes private to the consumer; do not widen the public SDK to accommodate host tests.
+- Use fixed preallocated audio slots, keep core calls out of callbacks, and verify callback quiescence and separate player/engine stop states before destruction.
+- Treat UI review recommendations and system playback evidence according to their real limits; do not infer visual judgment or physical audibility from automated checks.
+
+### Key Lessons
+1. A synthetic layer can validate a display adapter but cannot replace an assertion on the production view; plan the actual consumer capture seam as an acceptance requirement.
+2. Bound nested checks so the outer supervisor allows the full inner timeout plus process cleanup.
+3. Run platform-framework checks in the supported GUI/audio environment and preserve exact failure evidence before attempting another route.
+4. When later work resolves a diagnosed gap, close the durable diagnosis record before the milestone audit so stale state does not obscure the current evidence.
+
+### Cost Observations
+- Model mix: not captured consistently.
+- Sessions: not counted.
+- Plan execution time: 390 minutes from the nine plan summaries; verification, review and closeout overhead are excluded.
+- Milestone commit range: two calendar days, 2026-11-02 to 2026-11-03.
+
 ---
 
 ## Cross-Milestone Trends
@@ -84,6 +125,7 @@
 |-----------|----------|--------|------------|
 | v1.0 | Not tracked | 4 | Moved from greenfield scope to a verified native headless consumer path with a real core and installed package. |
 | v1.1 | Not tracked | 2 | Proved a second pinned core through an installed consumer and added its host-owned battery recovery to the canonical route. |
+| v1.2 | Not tracked | 2 | Added a relocated interactive macOS host with production-view evidence and a bounded live audio path. |
 
 ### Cumulative Quality
 
@@ -91,6 +133,7 @@
 |-----------|-----------------|-----------------------|----------------------|
 | v1.0 | 20 passed | 25/25 complete for the accepted profile | Exact pinned Nesturbator source dependency; no dependency-count comparison captured. |
 | v1.1 | 29 passed | 7/7 complete for the accepted local profile | Optional, default-off pinned Muhtari source dependency; no dependency-count comparison captured. |
+| v1.2 | 30 passed | 7/7 complete for the selected local profile | No package dependency; macOS host uses Apple AppKit, QuartzCore and AVFAudio. |
 
 ### Top Lessons (Verified Across Milestones)
 
