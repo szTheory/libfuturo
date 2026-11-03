@@ -2,20 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v1.1
 milestone_name: Muhtari Second-Core Contract Proof
-current_phase: 06
-current_phase_name: last phase; complete
-status: completed
-stopped_at: Phase 06 verified and complete; v1.1 milestone review is next
-last_updated: "2026-11-03T00:32:33.229Z"
+status: Awaiting next milestone
+stopped_at: v1.1 audited and archived; no next milestone is selected
+last_updated: "2026-11-03T00:40:28Z"
 last_activity: 2026-11-02
-last_activity_desc: Phase 06 verification and post-completion transition complete
-state_head: d0f28dc6e3768f3fae38598c7f53e7322c27a209
+last_activity_desc: Milestone v1.1 completed and archived
+state_head: 1bf129f6c0eb020b16899f3bd30df41c7f15aeb9
 progress:
   total_phases: 2
   completed_phases: 2
   total_plans: 7
   completed_plans: 7
-  percent: 100
+current_phase: 06
+current_phase_name: last phase; complete
 ---
 
 # Project State
@@ -25,20 +24,18 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-02)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.1 phase outcomes verified; milestone review is next
+**Current focus:** Planning the next milestone
 
 ## Current Position
 
-Phase: 06 (last phase; complete)
-Plan: 4 of 4 complete
-Status: Milestone v1.1 ready for audit
-Last activity: 2026-11-02 — Phase 06 verification and transition complete
-
-Progress: [██████████] 100%
+Phase: Milestone v1.1 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-02 — Milestone v1.1 completed and archived
 
 ## Performance Metrics
 
-Active v1.1: all seven plans across Phases 5–6 and all seven approved requirements are verified for the selected local macOS arm64 profile; milestone audit/archive remains pending.
+Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirements passed verification for the selected local macOS arm64 profile; the audit passed and the milestone is archived.
 
 **Velocity:**
 - Total plans completed: 27
@@ -101,7 +98,7 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap. Phase 01–04 verifiers pass for the accepted local profile. CORE-03 covers the finite exact-pin parser partition and load-preservation evidence, not exhaustive parser safety.
 - The initial outcome is a native headless public consumer with a real Nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. All four phases and 20 unique plans are complete. The [archived OpenGSD v1.0 milestone audit](milestones/v1.0-MILESTONE-AUDIT.md) passes 25/25 requirements, 22/22 integration seams, and 7/7 end-to-end flows; the original v1 requirement-set audit and prior 24/25 snapshot are retained.
 - The maintainer approved seven v1.1 requirements and the two-phase roadmap for one NTSC digital-joystick Muhtari profile, truthful indexed values and exact rational cadence, a relocated consumer, and host-owned game-progress recovery. Phases 5–6 cover CORE-09, REAL-03, CORE-10, CONS-03, SAVE-05, SAVE-06, and AUTO-04; all have passing phase verification for the selected local macOS arm64 profile.
-- Phase 5 delivered the real session through installed public artifacts; Phase 6 added identity/extent rejection, durable battery restart/failure recovery, and calibrated fail-closed canonical verification. The final canonical route passed 29/29 CTests and 33/33 required results, covering both phases; milestone audit/archive remains pending.
+- Phase 5 delivered the real session through installed public artifacts; Phase 6 added identity/extent rejection, durable battery restart/failure recovery, and calibrated fail-closed canonical verification. The final canonical route passed 29/29 CTests and 33/33 required results; the milestone audit passed and v1.1 is archived.
 - Muhtari's public API review found battery-backed media but no machine-state API; v1.1 does not claim snapshots or broad controller/region support. The v1.1 decision research and candidate triggers are recorded in [the options note](research/v1.1-options.md) and [rolling product roadmap](PRODUCT-ROADMAP.md).
 - Trusted in-process source/static cores remain the accepted trust model; plugins and isolation are deferred. Native player and browser hosts, finer-time/state work, and newer Nesturbator migration remain separate outcomes with evidence-based promotion triggers.
 - Specification and automated checks co-evolve from Phase 1. Phase 4 completed installed-consumer/conformance/automation acceptance; this did not defer early testing.
@@ -175,15 +172,15 @@ None yet.
 
 ## Deferred Items
 
-No open artifact items were acknowledged at v1.0 close. Initial product deferrals remain in the [v1.0 requirements archive](milestones/v1.0-REQUIREMENTS.md#v2-requirements) and [PRODUCT-ROADMAP.md](PRODUCT-ROADMAP.md); none is silently promoted here.
+No open artifact items were acknowledged at either v1.0 or v1.1 close. Initial product deferrals remain in the [v1.0 requirements archive](milestones/v1.0-REQUIREMENTS.md#v2-requirements) and [PRODUCT-ROADMAP.md](PRODUCT-ROADMAP.md); none is silently promoted here.
 
 ## Session Continuity
 
-Last session: 2026-11-02T23:42:09Z
-Stopped at: Phase 06 verified and complete; v1.1 milestone review is next
+Last session: 2026-11-03T00:40:28Z
+Stopped at: v1.1 audited and archived; no next milestone is selected
 Resume file: None
-Next useful action: Run `$gsd-complete-milestone v1.1` to audit and archive the completed milestone.
+Next useful action: Run `$gsd-new-milestone` to define the next outcome and requirements.
 
 ## Operator Next Steps
 
-- `$gsd-complete-milestone v1.1` — audit Phase 5–6 outcomes, archive v1.1, and prepare for a separately authorized next milestone.
+- Start the next milestone with `$gsd-new-milestone`.

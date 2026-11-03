@@ -1,5 +1,26 @@
 # Project Milestones
 
+## v1.1 Muhtari Second-Core Contract Proof (Shipped: 2026-11-02)
+
+**Phases completed:** 2 phases, 7 plans, 17 tasks
+
+**Key accomplishments:**
+- The exact-pinned Muhtari core now runs through a moved public installation, with all ten joystick controls checked against independent INDEX8 and PCM expectations.
+- Installed Muhtari refusal continuation, exact public frame preflights, a calibrated indexed-output negative control, and a private cumulative guest-limit test are required by the canonical check.
+- A fresh default-off SDK consumer, a fixture-driven public Muhtari example, and executable INDEX8/cadence traceability complete the Phase 5 integration.
+- Configuration-aware discovery now selects an owned 34,816-byte Muhtari battery span, and a relocated consumer restores 1/1 progress in a fresh process and continues to 2/2.
+- The installed Muhtari consumer now rejects incompatible saves without live-media changes and recovers the prior 1/1 commit after a controlled pre-rename failure.
+- The canonical check now requires distinct relocated Muhtari save evidence and a normal-first same-comparator proof that rejects an intentional battery-byte or progress mismatch.
+- Existing synthetic, Nesturbator, and Muhtari callers now pass NULL through configuration-aware discovery while retaining their prior default selections.
+
+**Verification:** Both phase verifiers and the milestone audit passed for the selected local macOS arm64 profile: 7/7 requirements, 5/5 integration seams, 3/3 end-to-end flows, 29/29 CTests, and 33/33 required result rows. The open-artifact audit found no open or previously acknowledged items.
+
+**Tag:** None. GSD tag creation is disabled; software release 0.1.0 remains unpublished.
+
+**What's next:** No next milestone is selected. Use `$gsd-new-milestone` to define one.
+
+---
+
 ## v1.0 Initial experimental native headless integration (Completed: 2026-11-01)
 
 **Delivered:** An experimental C SDK and host contract now run a synthetic session and a pinned real core through a relocated installed consumer, including defined failure behavior and game-save recovery across process restart.

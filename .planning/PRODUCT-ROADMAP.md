@@ -1,6 +1,6 @@
 # libfuturo product direction
 
-Updated 2026-11-02 after Phase 6's local installed Muhtari save/recovery proof. [PROJECT.md](PROJECT.md) owns accepted product direction, [the archived v1.0 requirements](milestones/v1.0-REQUIREMENTS.md) record the completed initial integration, and [the archived v1.0 roadmap](milestones/v1.0-ROADMAP.md) records its four phases. Phases 5–6 of v1.1 now have passing verification for the selected exact-pinned Muhtari profile, default-off package boundary, public example, and relocated battery save/recovery route; source and artifact identities are recorded in phase summaries and `build/check/` evidence. CORE-03 remains verified only for the accepted finite Nesturbator exact-pin parser partition and load-preservation scope, not exhaustive parser safety. Hosted CI after Phase 1, hardware, and other-target qualification remain unclaimed; the hosted allowance is spent. OpenGSD milestones are planning metadata; software release `0.1.0` remains unpublished. This rolling view is not a second task tracker or a support claim.
+Updated 2026-11-02 after the v1.1 milestone audit and archive. [PROJECT.md](PROJECT.md) owns accepted product direction; the [v1.0 archive](milestones/v1.0-ROADMAP.md) and [v1.1 archive](milestones/v1.1-ROADMAP.md) record their phase commitments and the [v1.1 audit](milestones/v1.1-MILESTONE-AUDIT.md) records the closeout evidence. All seven v1.1 requirements passed for the selected local macOS arm64 profile; the canonical Muhtari route passed 29/29 CTests and 33/33 required results. CORE-03 remains verified only for the accepted finite Nesturbator exact-pin parser partition and load-preservation scope, not exhaustive parser safety. Hosted CI after Phase 1, hardware, and other-target qualification remain unclaimed; the hosted allowance is spent. OpenGSD milestones are planning metadata; software release `0.1.0` remains unpublished. The next immediate acceptance outcome is unselected. This rolling view is not a second task tracker or a support claim.
 
 ## Delivered — initial native headless integration (OpenGSD v1.0)
 
@@ -36,7 +36,7 @@ Updated 2026-11-02 after Phase 6's local installed Muhtari save/recovery proof. 
 
 ## Immediate — next acceptance outcome not selected
 
-The v1.1 phase sequence is complete. A maintainer milestone audit must reconcile its outcomes and select any next immediate scope; this rolling roadmap does not authorize another phase or milestone.
+The v1.1 audit passed and its phase and milestone records are archived. No next immediate outcome is selected; define future scope through `$gsd-new-milestone`. This rolling roadmap does not authorize another phase or milestone.
 
 ## Near — actual play and pre-stability contract challenges
 
