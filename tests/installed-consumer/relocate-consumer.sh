@@ -613,7 +613,8 @@ if [ "$MODE" = "--macos-host" ]; then
   if run_isolated_stage macos-host-build 90 /usr/bin/env -i \
       "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
       "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
-      --build "$HOST_CONSUMER_BUILD" --target installed_macos_host host_tracer host_content host_input --parallel 2; then
+      --build "$HOST_CONSUMER_BUILD" --target installed_macos_host \
+      host_tracer host_content host_input host_input_session --parallel 2; then
     :
   else
     exit "$?"

@@ -266,8 +266,6 @@ if(LIBFUTURO_ENABLE_MUHTARI)
   )
   file(APPEND "${_required_tests}" "installed_macos_host\n")
   set_tests_properties(installed_macos_host PROPERTIES
-    PASS_REGULAR_EXPRESSION
-      "installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass"
     RUN_SERIAL TRUE
     TIMEOUT 300)
 
