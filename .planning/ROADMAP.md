@@ -45,9 +45,9 @@
   3. The native window visibly presents Muhtari's 320 × 242 INDEX8 output using a documented deterministic host palette mapping, with original pixel indices preserved.
   4. Keyboard input maps all logical joystick controls for the selected profile and is sampled at the documented advance-start point.
   5. Native event handling remains responsive while serialized guest calls run; the host advances no more than one frame per call at the exact profile cadence and first-interval rule. Closing stops new work, waits for an in-flight call to return, then destroys the instance and releases owned buffers; unreadable or invalid content reaches the same controlled cleanup.
-**Plans**: 0/6 plans executed
+**Plans**: 1/6 plans executed
 **Wave 1**
-- [ ] 07-01-PLAN.md — Launch one relocated native session from content selection through presentation and close
+- [x] 07-01-PLAN.md — Launch one relocated native session from content selection through presentation and close
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 07-02-PLAN.md — Open caller-selected content through a bounded common file reader
@@ -84,7 +84,7 @@ HOST-07 remains assigned to Phase 7; Phase 8 rechecks the lifecycle with audio a
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 7. Silent Interactive Host | 0/6 | Planned     | - |
+| 7. Silent Interactive Host | 1/6 | In Progress | - |
 | 8. Native Audio Output | 0/TBD | Not started | - |
 
 ## Scope and Acceptance Limits

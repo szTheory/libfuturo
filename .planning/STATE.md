@@ -4,17 +4,17 @@ milestone: v1.2
 milestone_name: Native Interactive Host
 current_phase: 7
 current_phase_name: Silent Interactive Host
-status: ready to execute
-stopped_at: Phase 7 planning complete; ready to execute
-last_updated: "2026-11-03T03:59:45.951Z"
+status: executing
+stopped_at: Completed 07-01-PLAN.md
+last_updated: "2026-11-03T05:15:59.647Z"
 last_activity: 2026-11-03
-last_activity_desc: Phase 7 planning complete
-state_head: 106fe78205c3377306c99a0cbef3eba653f11f1a
+last_activity_desc: Phase 7 execution started
+state_head: 8c934a48605e25a48b35daaa8f40360c7d25622f
 progress:
   total_phases: 2
   completed_phases: 0
   total_plans: 6
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.2 Native Interactive Host — execute Phase 7 from six reviewed plans
+**Current focus:** Phase 7 — Silent Interactive Host
 
 ## Current Position
 
-Phase: 7 (Silent Interactive Host) — READY TO EXECUTE
-Plan: 0 of 6
+Phase: 7 (Silent Interactive Host) — EXECUTING
+Plan: 2 of 6
 Status: Ready to execute
-Last activity: 2026-11-02 — Phase 7 planning complete
+Last activity: 2026-11-02 — Phase 7 execution started
 
 Progress: [░░░░░░░░░░] 0% of v1.2
 
@@ -91,6 +91,7 @@ Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirem
 | Phase 06 P02 | 9min | 3 tasks | 6 files |
 | Phase 06 P04 | 8min | 2 tasks | 9 files |
 | Phase 06 P03 | 21 min | 2 tasks | 6 files |
+| Phase 07 P01 | 68 min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -163,6 +164,8 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 06]: All remaining profile and capability queries pass NULL to preserve each consumer’s existing default selection under the configuration-aware API.
 - [Phase 06]: Bind required Muhtari save/restart evidence to the diagnostic source pin, relocated artifacts, child statuses, and distinct stage markers.
 - [Phase 06]: Calibrate the save oracle with a successful normal run followed by an exact same-comparator byte/progress mismatch, while retaining the separate INDEX8 mismatch control.
+- [Phase 07]: Use a consumer-local .app bundle for AppKit activation after the plain executable failed in the selected macOS launch environment. — The visible relocated-window smoke passed through LaunchServices with the minimal bundle.
+- [Phase 07]: Keep public core calls and buffers on one serial session queue and publish immutable snapshots through a configured callback queue. — The real-core tracer verifies serialized advances, retained-frame immutability, and ordered one-time destruction.
 
 ### Pending Todos
 
@@ -182,9 +185,9 @@ No open artifact items were acknowledged at either v1.0 or v1.1 close. Initial p
 
 ## Session Continuity
 
-Last session: 2026-11-03T03:59:24.318Z
-Stopped at: Phase 7 planning complete; ready to execute
-Resume file: .planning/phases/07-silent-interactive-host/07-01-PLAN.md
+Last session: 2026-11-03T05:15:59.618Z
+Stopped at: Completed 07-01-PLAN.md
+Resume file: None
 Next useful action: `$gsd-execute-phase 7` implements and verifies the six reviewed Phase 7 plans.
 
 ## Operator Next Steps
