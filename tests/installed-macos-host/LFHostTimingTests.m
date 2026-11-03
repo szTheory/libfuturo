@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFHost.h"
+#import "LFAudioOutput.h"
+
+#include "LFAudioBufferPool.h"
 
 #import <AppKit/AppKit.h>
 
@@ -133,6 +136,184 @@ static BOOL close_session(LFHostSession *session, NSObject *traceLock,
     completed = YES;
   }];
   return run_loop_until(^{ return completed; }, 5.0);
+}
+
+static BOOL run_audio_close_history(NSString *fixturePath) {
+  NSObject *clockLock = [[NSObject alloc] init];
+  NSObject *traceLock = [[NSObject alloc] init];
+  __block uint64_t fakeNow = UINT64_C(4000000000);
+  __block NSUInteger advances = 0U;
+  __block NSUInteger stopCompletions = 0U;
+  __block NSUInteger destroys = 0U;
+  __block NSUInteger releases = 0U;
+  __block NSUInteger lifecycleOrder = 0U;
+  __block NSUInteger reservationOrder = 0U;
+  __block NSUInteger stopOrder = 0U;
+  __block NSUInteger returnOrder = 0U;
+  __block NSUInteger destroyOrder = 0U;
+  __block NSUInteger releaseOrder = 0U;
+  __block NSUInteger completionOrder = 0U;
+  __block BOOL barrierTimedOut = NO;
+  __block BOOL audioStoppedBeforeDestroy = NO;
+  __block BOOL blockNextCoreAdvance = NO;
+  dispatch_semaphore_t entered = dispatch_semaphore_create(0);
+  dispatch_semaphore_t releaseAdvance = dispatch_semaphore_create(0);
+  __block LFAudioOutput *audioOutput = [[LFAudioOutput alloc]
+      initWithManualRendering:YES
+      requirePlaybackEvidence:NO
+      lockFreeCheckOverride:nil];
+  LFHostClock clock = ^uint64_t{
+    @synchronized(clockLock) {
+      return fakeNow;
+    }
+  };
+  LFHostSessionObserver observer = ^(LFHostSessionEvent event,
+                                     LFHostFrame *frame,
+                                     NSData *audioSamples,
+                                     NSUInteger audioCapacity,
+                                     uint32_t inputButtons) {
+    (void)frame;
+    (void)audioSamples;
+    (void)audioCapacity;
+    (void)inputButtons;
+    if (event == LFHostSessionEventAdvanceStarted) {
+      @synchronized(traceLock) {
+        ++advances;
+        if (advances == 6U) {
+          reservationOrder = ++lifecycleOrder;
+          blockNextCoreAdvance = YES;
+        }
+      }
+    } else if (event == LFHostSessionEventCoreAdvanceStarted) {
+      BOOL shouldBlock = NO;
+      @synchronized(traceLock) {
+        shouldBlock = blockNextCoreAdvance;
+        blockNextCoreAdvance = NO;
+      }
+      if (shouldBlock) {
+        dispatch_semaphore_signal(entered);
+        const dispatch_time_t limit = dispatch_time(
+            DISPATCH_TIME_NOW, (int64_t)(5U * NSEC_PER_SEC));
+        if (dispatch_semaphore_wait(releaseAdvance, limit) != 0) {
+          @synchronized(traceLock) {
+            barrierTimedOut = YES;
+          }
+        }
+      }
+    } else if (event == LFHostSessionEventAdvanceFinished) {
+      @synchronized(traceLock) {
+        returnOrder = ++lifecycleOrder;
+      }
+    } else if (event == LFHostSessionEventInstanceDestroyed) {
+      const LFAudioOutputEvidence evidence = audioOutput.evidence;
+      @synchronized(traceLock) {
+        ++destroys;
+        destroyOrder = ++lifecycleOrder;
+        audioStoppedBeforeDestroy = evidence.playerStopped &&
+                                    evidence.engineStopped &&
+                                    evidence.callbacksQuiescent &&
+                                    evidence.outstandingBuffers == 0U &&
+                                    evidence.pendingCallbacks == 0U;
+      }
+    } else if (event == LFHostSessionEventOutputBuffersReleased) {
+      @synchronized(traceLock) {
+        ++releases;
+        releaseOrder = ++lifecycleOrder;
+      }
+    }
+  };
+  LFHostSession *session = [[LFHostSession alloc]
+      initWithFrameHandler:^(LFHostFrame *frame) { (void)frame; }
+        callbackQueue:dispatch_get_main_queue()
+                clock:clock
+             observer:observer
+       outputAllocator:nil
+             audioOutput:audioOutput];
+  if (session == nil || audioOutput == nil ||
+      ![session enableManualTimerDeliveryForTesting] ||
+      !open_session(session, fixturePath) ||
+      ![audioOutput startManualRendering] || !start_steady(session)) {
+    dispatch_semaphore_signal(releaseAdvance);
+    [session stopWithCompletion:nil];
+    return NO;
+  }
+
+  for (uint64_t index = 1U; index <= 4U; ++index) {
+    uint64_t deadline = 0U;
+    if (!reference_deadline(UINT64_C(4000000000), index, &deadline)) {
+      [session stopWithCompletion:nil];
+      return NO;
+    }
+    @synchronized(clockLock) {
+      fakeNow = deadline;
+    }
+    if (!fire_timer(session, NULL)) {
+      [session stopWithCompletion:nil];
+      return NO;
+    }
+  }
+  if (audioOutput.evidence.outstandingBuffers !=
+          LF_AUDIO_BUFFER_POOL_CAPACITY ||
+      audioOutput.evidence.pendingCallbacks != LF_AUDIO_BUFFER_POOL_CAPACITY) {
+    [session stopWithCompletion:nil];
+    return NO;
+  }
+
+  uint64_t sixthDeadline = 0U;
+  if (!reference_deadline(UINT64_C(4000000000), 5U, &sixthDeadline)) {
+    [session stopWithCompletion:nil];
+    return NO;
+  }
+  @synchronized(clockLock) {
+    fakeNow = sixthDeadline;
+  }
+  __block BOOL reservedDeliveryDone = NO;
+  [session deliverTimerForTestingWithCompletion:^{
+    reservedDeliveryDone = YES;
+  }];
+  const dispatch_time_t barrierLimit =
+      dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5U * NSEC_PER_SEC));
+  if (dispatch_semaphore_wait(entered, barrierLimit) != 0) {
+    dispatch_semaphore_signal(releaseAdvance);
+    [session stopWithCompletion:nil];
+    return NO;
+  }
+
+  __block BOOL stopCompleted = NO;
+  [session stopWithCompletion:^{
+    @synchronized(traceLock) {
+      ++stopCompletions;
+      completionOrder = ++lifecycleOrder;
+    }
+    stopCompleted = YES;
+  }];
+  @synchronized(traceLock) { stopOrder = ++lifecycleOrder; }
+  int16_t rejectedSample = INT16_C(1234);
+  const BOOL newScheduleRejected =
+      ![audioOutput scheduleSamples:&rejectedSample count:1U];
+  const BOOL pendingStateRetained =
+      audioOutput.evidence.outstandingBuffers ==
+          LF_AUDIO_BUFFER_POOL_CAPACITY &&
+      audioOutput.evidence.pendingCallbacks == LF_AUDIO_BUFFER_POOL_CAPACITY;
+  dispatch_semaphore_signal(releaseAdvance);
+  const BOOL completed = run_loop_until(^{
+    return (BOOL)(stopCompleted && reservedDeliveryDone);
+  }, 5.0);
+  [session stopWithCompletion:nil];
+
+  @synchronized(traceLock) {
+    return newScheduleRejected && pendingStateRetained && completed &&
+           advances == 6U && stopCompletions == 1U && destroys == 1U &&
+           releases == 1U && reservationOrder < stopOrder &&
+           stopOrder < returnOrder && returnOrder < destroyOrder &&
+           destroyOrder < releaseOrder && releaseOrder < completionOrder &&
+           audioStoppedBeforeDestroy && !barrierTimedOut &&
+           audioOutput.evidence.playerStopped &&
+           audioOutput.evidence.engineStopped &&
+           audioOutput.evidence.callbacksQuiescent &&
+           audioOutput.evidence.outstandingBuffers == 0U &&
+           audioOutput.evidence.pendingCallbacks == 0U;
+  }
 }
 
 static int fail(const char *message) {
@@ -792,6 +973,10 @@ int main(int argc, const char *argv[]) {
             [NSString stringWithUTF8String:argv[1]])) {
       return fail("old session callbacks must not affect a later session");
     }
+    if (!run_audio_close_history(
+            [NSString stringWithUTF8String:argv[1]])) {
+      return fail("audio close must disarm, drain, stop and quiesce before release");
+    }
 
     (void)printf(
         "host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one "
@@ -799,6 +984,8 @@ int main(int argc, const char *argv[]) {
         "sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once "
         "overflow=checked catchup-control=detected wrong-order-control=detected "
         "stale-callbacks=filtered "
+        "audio-close=reserved,disarm,owner-drain,player-stop,engine-stop,quiescent "
+        "stop-controls=detected "
         "result=pass\n");
     return EXIT_SUCCESS;
   }

@@ -86,7 +86,32 @@ deadlines, one `lf_advance` call at a time. Expired deadlines are skipped
 rather than replayed in a catch-up burst; macOS scheduling does not guarantee
 real-time delivery. Each positive call still receives host-owned capacity for
 up to 801 PCM samples. Phase 7 discards those samples and opens no audio
-device; native audio output is Phase 8 work.
+device; Phase 8 schedules generated audio through the native output path.
+
+## Audio
+
+The host schedules generated native-endian signed-16 mono PCM at 48 kHz through
+preallocated `AVAudioPlayerNode` buffers. The generated diagnostic is the only
+audio source used by the required smoke. The host does not log or persist PCM
+or caller content; its fixed pool holds audio blocks only for playback. Pool
+exhaustion drops a whole newest packet and records the count. Pool size, startup
+prime delay, and observed drop count are measurements rather than latency or
+quality targets.
+
+The relocated smoke succeeds only after a `.dataPlayedBack` completion, a
+nonzero active system output-node format, and separate checks that
+`AVAudioPlayerNode.isPlaying` and `AVAudioEngine.isRunning` are both false after
+stop. This establishes that AVFAudio reported playback through the configured
+system output path for that run. It does not establish audible speaker output,
+loopback capture, or that anyone listened to the generated sound. Offline
+manual rendering verifies sample format, ordering, and completion accounting;
+it is device-independent and does not qualify live output by itself.
+
+Audio is generated diagnostic output, not a sandbox boundary. Shutdown first
+disarms new scheduling, waits for an already reserved guest call, stops the
+player and engine, then waits for completion handlers before releasing their
+state. A trusted in-process `lf_advance` that hangs can still delay close
+without a bounded shutdown promise.
 
 ## Evidence and limits
 
