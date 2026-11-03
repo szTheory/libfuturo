@@ -107,11 +107,12 @@ loopback capture, or that anyone listened to the generated sound. Offline
 manual rendering verifies sample format, ordering, and completion accounting;
 it is device-independent and does not qualify live output by itself.
 
-Audio is generated diagnostic output, not a sandbox boundary. Shutdown first
-disarms new scheduling, waits for an already reserved guest call, stops the
-player and engine, then waits for completion handlers before releasing their
-state. A trusted in-process `lf_advance` that hangs can still delay close
-without a bounded shutdown promise.
+Audio is generated diagnostic output, not a sandbox boundary. Shutdown closes
+audio schedule admission and waits for any submission already admitted to
+finish before the session owner drains, stops the player and engine, then waits
+for completion handlers before releasing their state. A trusted in-process
+`lf_advance` that hangs can still delay close without a bounded shutdown
+promise.
 
 ## Evidence and limits
 
