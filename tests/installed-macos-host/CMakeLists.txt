@@ -176,6 +176,19 @@ target_compile_options(host_input_session PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
+add_executable(host_timing LFHostTimingTests.m LFHostSession.m LFContentReader.m)
+target_include_directories(host_timing PRIVATE
+  "${MUHTARI_ORACLE_INCLUDE_DIR}")
+target_link_libraries(host_timing PRIVATE
+  libfuturo::libfuturo
+  "${APPKIT_FRAMEWORK}"
+  "${FOUNDATION_FRAMEWORK}"
+)
+target_compile_options(host_timing PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
+)
+
 if(BUILD_TESTING)
   add_test(NAME host_tracer
     COMMAND "$<TARGET_FILE:host_tracer>" "${MUHTARI_FIXTURE_PATH}"
@@ -209,6 +222,15 @@ if(BUILD_TESTING)
     TIMEOUT 20
   )
 
+  add_test(NAME host_timing
+    COMMAND "$<TARGET_FILE:host_timing>" "${MUHTARI_FIXTURE_PATH}"
+  )
+  set_tests_properties(host_timing PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered result=pass"
+    TIMEOUT 20
+  )
+
   add_test(NAME native_window_smoke
     COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-smoke.sh"
       "$<TARGET_BUNDLE_DIR:installed_macos_host>"
@@ -229,5 +251,16 @@ if(BUILD_TESTING)
     PASS_REGULAR_EXPRESSION
       "installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass"
     TIMEOUT 60
+  )
+
+  add_test(NAME native_lifecycle
+    COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-lifecycle.sh"
+      "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+      "${MUHTARI_FIXTURE_PATH}"
+  )
+  set_tests_properties(native_lifecycle PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "native_lifecycle: cases=advance-close,advance-quit,load-error-close result=pass"
+    TIMEOUT 90
   )
 endif()

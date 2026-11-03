@@ -21,7 +21,17 @@ static NSString *lf_test_result_path = nil;
 static BOOL lf_test_panel_flow = NO;
 static BOOL lf_test_cli_retry = NO;
 
+typedef NS_ENUM(NSUInteger, LFHostTestDrainMode) {
+  LFHostTestDrainModeNone = 0,
+  LFHostTestDrainModeWindowClose = 1,
+  LFHostTestDrainModeTerminate = 2,
+  LFHostTestDrainModeLoadErrorClose = 3,
+};
+
+static LFHostTestDrainMode lf_test_drain_mode = LFHostTestDrainModeNone;
+
 static BOOL lf_write_test_result(NSString *path);
+static const char *lf_test_result_marker(void);
 
 @interface LFHostView : LFInputView
 @property(nonatomic, copy) void (^presentationHandler)(LFHostFrame *frame);
@@ -128,11 +138,17 @@ static BOOL lf_write_test_result(NSString *path);
 @property(nonatomic, copy) NSString *testRetryPath;
 @property(nonatomic) BOOL testPanelFlow;
 @property(nonatomic) BOOL testCliRetry;
+@property(nonatomic) LFHostTestDrainMode testDrainMode;
 @property(nonatomic) NSUInteger closeAfterPresentations;
 @property(nonatomic) int exitCode;
 @property(nonatomic, readonly) BOOL testCloseCompleted;
 - (void)startHost;
 - (void)openContent:(nullable id)sender;
+- (BOOL)finishDrainTest;
+- (void)blockGuestCallForDrainTest;
+- (void)requestDrainWithCompletion:(dispatch_block_t)completion;
+- (void)requestTestDrain:(NSTimer *)timer;
+- (void)releaseTestGuestBarrier:(NSTimer *)timer;
 @end
 
 @implementation LFHostApplicationDelegate {
@@ -155,6 +171,37 @@ static BOOL lf_write_test_result(NSString *path);
   BOOL _testFlowFailed;
   BOOL _testFailOutputAllocationOnNextOpen;
   BOOL _testCliRetryPanelShown;
+  BOOL _testDrainBarrierScheduled;
+  BOOL _testDrainRequestReturned;
+  BOOL _testDrainMainSentinel;
+  BOOL _testDrainKeyConsumed;
+  BOOL _testDrainResizeHandled;
+  BOOL _testDrainBarrierTimedOut;
+  BOOL _testDrainCompletionSeen;
+  BOOL _testDrainErrorSuppressed;
+  BOOL _testDrainWindowClosed;
+  BOOL _testDrainApplicationWillTerminate;
+  BOOL _drainInitiated;
+  BOOL _terminationReplyPending;
+  dispatch_semaphore_t _testDrainRelease;
+  NSMutableArray<dispatch_block_t> *_drainCompletions;
+  NSUInteger _testDrainEventOrder;
+  NSUInteger _testDrainAdvanceStartedOrder;
+  NSUInteger _testDrainInputSampledOrder;
+  NSUInteger _testDrainCoreAdvanceStartedOrder;
+  NSUInteger _testDrainAdvanceFinishedOrder;
+  NSUInteger _testDrainLoadStartedOrder;
+  NSUInteger _testDrainLoadFinishedOrder;
+  NSUInteger _testDrainContentReleasedOrder;
+  NSUInteger _testDrainDestroyOrder;
+  NSUInteger _testDrainBuffersReleasedOrder;
+  NSUInteger _testDrainCompletionOrder;
+  NSUInteger _testDrainAdvanceFinishedCount;
+  NSUInteger _testDrainLoadStartedCount;
+  NSUInteger _testDrainLoadFinishedCount;
+  NSUInteger _testDrainContentReleasedCount;
+  NSUInteger _testDrainDestroyCount;
+  NSUInteger _testDrainBuffersReleasedCount;
   uint64_t _activeGeneration;
   NSUInteger _testPanelStep;
   NSUInteger _testPanelCancels;
@@ -183,11 +230,148 @@ static BOOL lf_write_test_result(NSString *path);
   (void)notification;
   [self startHost];
 }
+- (void)blockGuestCallForDrainTest {
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    LFHostApplicationDelegate *strongSelf = weakSelf;
+    if (strongSelf != nil) {
+      [NSTimer scheduledTimerWithTimeInterval:0.05
+                                       target:strongSelf
+                                     selector:@selector(requestTestDrain:)
+                                     userInfo:nil
+                                      repeats:NO];
+    }
+  });
+  const dispatch_time_t limit =
+      dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8U * NSEC_PER_SEC));
+  if (dispatch_semaphore_wait(_testDrainRelease, limit) != 0) {
+    @synchronized(self) {
+      _testDrainBarrierTimedOut = YES;
+    }
+  }
+}
+- (void)requestTestDrain:(NSTimer *)timer {
+  (void)timer;
+  NSAssert([NSThread isMainThread], @"drain test actions must run on AppKit");
+  if (self.testDrainMode == LFHostTestDrainModeTerminate) {
+    _testDrainRequestReturned = YES;
+    NSTimer *sentinelTimer = [NSTimer
+        timerWithTimeInterval:0.05
+                       target:self
+                     selector:@selector(releaseTestGuestBarrier:)
+                     userInfo:nil
+                      repeats:NO];
+    [[NSRunLoop mainRunLoop] addTimer:sentinelTimer
+                              forMode:NSRunLoopCommonModes];
+    [NSApp terminate:nil];
+  } else {
+    [_window performClose:nil];
+    [_window performClose:nil];
+    _testDrainRequestReturned = YES;
+    NSTimer *sentinelTimer = [NSTimer
+        timerWithTimeInterval:0.05
+                       target:self
+                     selector:@selector(releaseTestGuestBarrier:)
+                     userInfo:nil
+                      repeats:NO];
+    [[NSRunLoop mainRunLoop] addTimer:sentinelTimer
+                              forMode:NSRunLoopCommonModes];
+  }
+}
+- (void)releaseTestGuestBarrier:(NSTimer *)timer {
+  (void)timer;
+  NSAssert([NSThread isMainThread], @"drain test sentinel must run on AppKit");
+  NSEvent *keyDown = [NSEvent
+      keyEventWithType:NSEventTypeKeyDown
+             location:NSZeroPoint
+        modifierFlags:0
+            timestamp:NSProcessInfo.processInfo.systemUptime
+         windowNumber:_window.windowNumber
+              context:nil
+           characters:@"w"
+  charactersIgnoringModifiers:@"w"
+            isARepeat:NO
+              keyCode:13U];
+  NSEvent *keyUp = [NSEvent
+      keyEventWithType:NSEventTypeKeyUp
+             location:NSZeroPoint
+        modifierFlags:0
+            timestamp:NSProcessInfo.processInfo.systemUptime
+         windowNumber:_window.windowNumber
+              context:nil
+           characters:@"w"
+  charactersIgnoringModifiers:@"w"
+            isARepeat:NO
+              keyCode:13U];
+  [_gameView keyDown:keyDown];
+  _testDrainKeyConsumed = (_inputState.buttons & UINT32_C(0x1000)) != 0U;
+  [_gameView keyUp:keyUp];
+  NSRect resizedFrame = _window.frame;
+  resizedFrame.size.width += 1.0;
+  [_window setFrame:resizedFrame display:YES];
+  _testDrainResizeHandled = _window.frame.size.width == resizedFrame.size.width;
+  _statusLabel.stringValue = @"Shutdown drain is responsive";
+  _testDrainMainSentinel =
+      _testDrainKeyConsumed && _inputState.buttons == 0U &&
+      _testDrainResizeHandled &&
+      [_statusLabel.stringValue isEqualToString:@"Shutdown drain is responsive"];
+  dispatch_semaphore_signal(_testDrainRelease);
+}
+- (void)requestDrainWithCompletion:(dispatch_block_t)completion {
+  NSAssert([NSThread isMainThread], @"session drain requests must run on AppKit");
+  _closeRequested = YES;
+  if (_openPanel != nil) {
+    [_openPanel cancel:nil];
+  }
+  if (completion != nil) {
+    if (_drainCompletions == nil) {
+      _drainCompletions = [NSMutableArray array];
+    }
+    [_drainCompletions addObject:[completion copy]];
+  }
+  if (_drainInitiated) {
+    return;
+  }
+  _drainInitiated = YES;
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  void (^finishDrain)(void) = ^{
+    LFHostApplicationDelegate *strongSelf = weakSelf;
+    if (strongSelf == nil) {
+      return;
+    }
+    strongSelf->_closeReady = YES;
+    strongSelf->_testDrainCompletionSeen =
+        strongSelf.testDrainMode != LFHostTestDrainModeNone;
+    if (strongSelf->_testDrainCompletionSeen) {
+      @synchronized(strongSelf) {
+        strongSelf->_testDrainCompletionOrder =
+            ++strongSelf->_testDrainEventOrder;
+      }
+    }
+    NSArray<dispatch_block_t> *completions =
+        strongSelf->_drainCompletions != nil
+            ? [strongSelf->_drainCompletions copy]
+            : @[];
+    [strongSelf->_drainCompletions removeAllObjects];
+    for (dispatch_block_t drainCompletion in completions) {
+      drainCompletion();
+    }
+  };
+  LFHostSession *session = _session;
+  if (session == nil) {
+    dispatch_async(dispatch_get_main_queue(), finishDrain);
+  } else {
+    [session stopWithCompletion:finishDrain];
+  }
+}
 - (void)startHost {
   if (_didStart) {
     return;
   }
   _didStart = YES;
+  if (self.testDrainMode != LFHostTestDrainModeNone) {
+    _testDrainRelease = dispatch_semaphore_create(0);
+  }
   [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
   const NSRect windowFrame = NSMakeRect(0.0, 0.0, 680.0, 540.0);
   _window = [[NSWindow alloc]
@@ -422,7 +606,8 @@ static BOOL lf_write_test_result(NSString *path);
     BOOL failOutputAllocation = strongSelf->_testFailOutputAllocationOnNextOpen;
     strongSelf->_testFailOutputAllocationOnNextOpen = NO;
     LFHostSessionObserver observer = nil;
-    if (strongSelf.testPanelFlow || strongSelf.testCliRetry) {
+    if (strongSelf.testPanelFlow || strongSelf.testCliRetry ||
+        strongSelf.testDrainMode != LFHostTestDrainModeNone) {
       @synchronized(strongSelf) {
         strongSelf->_testOpenCreateCountBefore = strongSelf->_testInstancesCreated;
         strongSelf->_testOpenLoadCountBefore = strongSelf->_testLoadsStarted;
@@ -443,22 +628,52 @@ static BOOL lf_write_test_result(NSString *path);
         if (observerSelf == nil) {
           return;
         }
+        BOOL shouldBlockGuest = NO;
         @synchronized(observerSelf) {
-          if (destroyed && event != LFHostSessionEventInstanceDestroyed) {
+          const BOOL isDrainTest =
+              observerSelf.testDrainMode != LFHostTestDrainModeNone;
+          const NSUInteger eventOrder =
+              isDrainTest ? ++observerSelf->_testDrainEventOrder : 0U;
+          if (destroyed &&
+              event != LFHostSessionEventInstanceDestroyed &&
+              event != LFHostSessionEventOutputBuffersReleased) {
             observerSelf->_testFlowFailed = YES;
           }
           switch (event) {
             case LFHostSessionEventAdvanceStarted:
               ++observerSelf->_testAdvancesStarted;
+              if (isDrainTest && observerSelf->_testAdvancesStarted == 2U) {
+                observerSelf->_testDrainAdvanceStartedOrder = eventOrder;
+                if (observerSelf.testDrainMode ==
+                    LFHostTestDrainModeWindowClose ||
+                    observerSelf.testDrainMode ==
+                        LFHostTestDrainModeTerminate) {
+                  shouldBlockGuest =
+                      !observerSelf->_testDrainBarrierScheduled;
+                }
+              }
               break;
             case LFHostSessionEventInstanceCreated:
               ++observerSelf->_testInstancesCreated;
               break;
             case LFHostSessionEventLoadStarted:
               ++observerSelf->_testLoadsStarted;
+              if (isDrainTest) {
+                ++observerSelf->_testDrainLoadStartedCount;
+                observerSelf->_testDrainLoadStartedOrder = eventOrder;
+                if (observerSelf.testDrainMode ==
+                    LFHostTestDrainModeLoadErrorClose) {
+                  shouldBlockGuest =
+                      !observerSelf->_testDrainBarrierScheduled;
+                }
+              }
               break;
             case LFHostSessionEventLoadFinished:
               ++observerSelf->_testLoadsFinished;
+              if (isDrainTest) {
+                ++observerSelf->_testDrainLoadFinishedCount;
+                observerSelf->_testDrainLoadFinishedOrder = eventOrder;
+              }
               break;
             case LFHostSessionEventLoadAccepted:
               ++observerSelf->_testLoadsAccepted;
@@ -468,6 +683,10 @@ static BOOL lf_write_test_result(NSString *path);
               break;
             case LFHostSessionEventContentReleased:
               ++observerSelf->_testContentReleased;
+              if (isDrainTest) {
+                ++observerSelf->_testDrainContentReleasedCount;
+                observerSelf->_testDrainContentReleasedOrder = eventOrder;
+              }
               break;
             case LFHostSessionEventInstanceDestroyed:
               if (destroyed) {
@@ -475,12 +694,42 @@ static BOOL lf_write_test_result(NSString *path);
               }
               destroyed = YES;
               ++observerSelf->_testInstancesDestroyed;
+              if (isDrainTest) {
+                ++observerSelf->_testDrainDestroyCount;
+                observerSelf->_testDrainDestroyOrder = eventOrder;
+              }
               break;
             case LFHostSessionEventAdvanceFinished:
+              if (isDrainTest) {
+                ++observerSelf->_testDrainAdvanceFinishedCount;
+                observerSelf->_testDrainAdvanceFinishedOrder = eventOrder;
+              }
+              break;
             case LFHostSessionEventInputSampled:
+              if (isDrainTest &&
+                  observerSelf->_testAdvancesStarted == 2U) {
+                observerSelf->_testDrainInputSampledOrder = eventOrder;
+              }
+              break;
             case LFHostSessionEventCoreAdvanceStarted:
+              if (isDrainTest &&
+                  observerSelf->_testAdvancesStarted == 2U) {
+                observerSelf->_testDrainCoreAdvanceStartedOrder = eventOrder;
+              }
+              break;
+            case LFHostSessionEventOutputBuffersReleased:
+              if (isDrainTest) {
+                ++observerSelf->_testDrainBuffersReleasedCount;
+                observerSelf->_testDrainBuffersReleasedOrder = eventOrder;
+              }
               break;
           }
+          if (shouldBlockGuest) {
+            observerSelf->_testDrainBarrierScheduled = YES;
+          }
+        }
+        if (shouldBlockGuest) {
+          [observerSelf blockGuestCallForDrainTest];
         }
       };
     }
@@ -519,6 +768,11 @@ static BOOL lf_write_test_result(NSString *path);
       [completedSelf updateOpenAction];
       if (success) {
         return;
+      }
+      if (completedSelf.testDrainMode ==
+              LFHostTestDrainModeLoadErrorClose &&
+          completedSelf->_closeRequested) {
+        completedSelf->_testDrainErrorSuppressed = YES;
       }
       [completedSelf showOpenError:error];
     }];
@@ -647,6 +901,40 @@ static BOOL lf_write_test_result(NSString *path);
   (void)sender;
   return YES;
 }
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
+  if (_closeReady) {
+    return NSTerminateNow;
+  }
+  if (_terminationReplyPending) {
+    return NSTerminateLater;
+  }
+  _terminationReplyPending = YES;
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  [self requestDrainWithCompletion:^{
+    LFHostApplicationDelegate *strongSelf = weakSelf;
+    if (strongSelf == nil) {
+      return;
+    }
+    [sender replyToApplicationShouldTerminate:YES];
+  }];
+  return NSTerminateLater;
+}
+- (void)applicationWillTerminate:(NSNotification *)notification {
+  (void)notification;
+  _testDrainApplicationWillTerminate =
+      self.testDrainMode != LFHostTestDrainModeNone;
+  [_inputState stopObserving];
+  [_gameView clearFrame];
+  if (self.testDrainMode != LFHostTestDrainModeNone) {
+    if (![self finishDrainTest] ||
+        !lf_write_test_result(lf_test_result_path)) {
+      exit(EXIT_FAILURE);
+    }
+    (void)fputs(lf_test_result_marker(), stdout);
+    (void)fflush(stdout);
+    exit(EXIT_SUCCESS);
+  }
+}
 - (BOOL)windowShouldClose:(NSWindow *)sender {
   (void)sender;
   if (_closeReady) {
@@ -663,30 +951,30 @@ static BOOL lf_write_test_result(NSString *path);
     return YES;
   }
   if (!_closeRequested) {
-    _closeRequested = YES;
-    if (_openPanel != nil) {
-      [_openPanel cancel:nil];
-    }
     __weak LFHostApplicationDelegate *weakSelf = self;
-    LFHostSession *session = _session;
-    if (session == nil) {
-      _closeReady = YES;
-      [_window performClose:nil];
-    } else {
-      [session stopWithCompletion:^{
+    [self requestDrainWithCompletion:^{
         LFHostApplicationDelegate *strongSelf = weakSelf;
         if (strongSelf == nil) {
           return;
         }
-        strongSelf->_closeReady = YES;
-        [strongSelf->_window performClose:nil];
+        if (strongSelf.testDrainMode ==
+            LFHostTestDrainModeLoadErrorClose) {
+          dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                       (int64_t)(50U * NSEC_PER_MSEC)),
+                         dispatch_get_main_queue(), ^{
+            [strongSelf->_window performClose:nil];
+          });
+        } else {
+          [strongSelf->_window performClose:nil];
+        }
       }];
-    }
   }
   return NO;
 }
 - (void)windowWillClose:(NSNotification *)notification {
   (void)notification;
+  _testDrainWindowClosed =
+      self.testDrainMode != LFHostTestDrainModeNone;
   [_inputState stopObserving];
   if (self.closeAfterPresentations > 0U && _testCloseCompleted) {
     if (lf_test_panel_flow) {
@@ -746,6 +1034,100 @@ static BOOL lf_write_test_result(NSString *path);
 - (BOOL)testCloseCompleted {
   return _testCloseCompleted;
 }
+- (BOOL)finishDrainTest {
+  const BOOL advanceCase =
+      self.testDrainMode == LFHostTestDrainModeWindowClose ||
+      self.testDrainMode == LFHostTestDrainModeTerminate;
+  const BOOL errorCase =
+      self.testDrainMode == LFHostTestDrainModeLoadErrorClose;
+  BOOL ordered = NO;
+  if (advanceCase) {
+    ordered = _testDrainAdvanceStartedOrder > 0U &&
+              _testDrainAdvanceStartedOrder < _testDrainInputSampledOrder &&
+              _testDrainInputSampledOrder < _testDrainCoreAdvanceStartedOrder &&
+              _testDrainCoreAdvanceStartedOrder < _testDrainAdvanceFinishedOrder &&
+              _testDrainAdvanceFinishedOrder < _testDrainDestroyOrder;
+  } else if (errorCase) {
+    ordered = _testDrainLoadStartedOrder > 0U &&
+              _testDrainLoadStartedOrder < _testDrainContentReleasedOrder &&
+              _testDrainContentReleasedOrder < _testDrainLoadFinishedOrder &&
+              _testDrainLoadFinishedOrder < _testDrainDestroyOrder;
+  }
+  const BOOL common =
+      _testDrainBarrierScheduled && !_testDrainBarrierTimedOut &&
+      _testDrainRequestReturned && _testDrainMainSentinel &&
+      _testDrainCompletionSeen && _testDrainCompletionOrder > 0U && ordered &&
+      _testDrainDestroyCount == 1U &&
+      _testDrainBuffersReleasedCount == 1U &&
+      _testDrainDestroyOrder < _testDrainBuffersReleasedOrder &&
+      _testDrainBuffersReleasedOrder < _testDrainCompletionOrder &&
+      _testInstancesCreated == 1U && _testInstancesDestroyed == 1U &&
+      _testLoadsFinished == 1U && _testContentReleased == 1U;
+  const BOOL caseSpecific =
+      errorCase
+          ? (_testDrainLoadStartedCount == 1U &&
+             _testDrainLoadFinishedCount == 1U &&
+             _testDrainContentReleasedCount == 1U &&
+             _testDrainErrorSuppressed && _errorAlert == nil &&
+             _testAdvancesStarted == 0U && _testBuffersAllocated == 0U &&
+             _testDrainWindowClosed && _testDrainApplicationWillTerminate)
+          : (_testAdvancesStarted == 2U &&
+             _testDrainLoadStartedCount == 1U &&
+             _testDrainLoadFinishedCount == 1U &&
+             _testDrainContentReleasedCount == 1U &&
+             _testDrainAdvanceFinishedCount == 2U &&
+             _testDrainAdvanceFinishedOrder < _testDrainDestroyOrder &&
+             _testBuffersAllocated == 1U &&
+             _testDrainKeyConsumed && _testDrainResizeHandled &&
+             (self.testDrainMode == LFHostTestDrainModeTerminate
+                  ? _testDrainApplicationWillTerminate
+                  : (_testDrainWindowClosed &&
+                     _testDrainApplicationWillTerminate)));
+  const BOOL passed = common && caseSpecific;
+  if (!passed) {
+    (void)fprintf(stderr,
+                  "native host lifecycle: drain oracle failed mode=%lu "
+                  "advances=%lu loads=%lu destroyed=%lu released=%lu "
+                  "timeout=%d sentinel=%d error-suppressed=%d\n",
+                  (unsigned long)self.testDrainMode,
+                  (unsigned long)_testAdvancesStarted,
+                  (unsigned long)_testDrainLoadStartedCount,
+                  (unsigned long)_testDrainDestroyCount,
+                  (unsigned long)_testDrainBuffersReleasedCount,
+                  _testDrainBarrierTimedOut, _testDrainMainSentinel,
+                  _testDrainErrorSuppressed);
+    if (lf_test_result_path != nil) {
+      NSString *diagnostic = [NSString
+          stringWithFormat:
+              @"installed_macos_host: lifecycle=failed mode=%lu advances=%lu "
+               "advance-finishes=%lu loads=%lu load-finishes=%lu "
+               "content-released=%lu destroyed=%lu buffers-released=%lu "
+               "completion=%d request-returned=%d sentinel=%d timeout=%d "
+               "window-closed=%d will-terminate=%d error-suppressed=%d\n",
+              (unsigned long)self.testDrainMode,
+              (unsigned long)_testAdvancesStarted,
+              (unsigned long)_testDrainAdvanceFinishedCount,
+              (unsigned long)_testDrainLoadStartedCount,
+              (unsigned long)_testDrainLoadFinishedCount,
+              (unsigned long)_testDrainContentReleasedCount,
+              (unsigned long)_testDrainDestroyCount,
+              (unsigned long)_testDrainBuffersReleasedCount,
+              _testDrainCompletionSeen, _testDrainRequestReturned,
+              _testDrainMainSentinel, _testDrainBarrierTimedOut,
+              _testDrainWindowClosed, _testDrainApplicationWillTerminate,
+              _testDrainErrorSuppressed];
+      NSData *bytes = [diagnostic dataUsingEncoding:NSUTF8StringEncoding];
+      int descriptor = open(lf_test_result_path.fileSystemRepresentation,
+                            O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC,
+                            S_IRUSR | S_IWUSR);
+      if (descriptor >= 0) {
+        (void)write(descriptor, bytes.bytes, bytes.length);
+        (void)close(descriptor);
+      }
+    }
+  }
+  return passed;
+}
 @end
 
 static BOOL lf_parse_arguments(int argc, const char *argv[],
@@ -754,11 +1136,13 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
                                NSString **testRetryPath,
                                BOOL *testPanelFlow,
                                BOOL *testCliRetry,
+                               LFHostTestDrainMode *testDrainMode,
                                NSUInteger *closeAfterPresentations,
                                NSString **testResultPath) {
   BOOL foundContent = NO;
   BOOL foundResultPath = NO;
   BOOL foundRetryPath = NO;
+  BOOL foundDrainMode = NO;
   NSMutableArray<NSString *> *failurePaths = [NSMutableArray array];
   NSUInteger closeCount = 0U;
   for (int index = 1; index < argc; ++index) {
@@ -787,6 +1171,20 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
       }
       *testCliRetry = YES;
       foundRetryPath = YES;
+    } else if (strcmp(argv[index], "--test-drain-close") == 0 ||
+               strcmp(argv[index], "--test-drain-quit") == 0 ||
+               strcmp(argv[index], "--test-drain-close-error") == 0) {
+      if (foundDrainMode) {
+        return NO;
+      }
+      foundDrainMode = YES;
+      if (strcmp(argv[index], "--test-drain-close") == 0) {
+        *testDrainMode = LFHostTestDrainModeWindowClose;
+      } else if (strcmp(argv[index], "--test-drain-quit") == 0) {
+        *testDrainMode = LFHostTestDrainModeTerminate;
+      } else {
+        *testDrainMode = LFHostTestDrainModeLoadErrorClose;
+      }
     } else if (strcmp(argv[index], "--test-panel-failure") == 0 &&
                index + 1 < argc) {
       NSString *failurePath = [NSString stringWithUTF8String:argv[++index]];
@@ -840,9 +1238,15 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
       (failurePaths.count != 0U || foundRetryPath)) {
     return NO;
   }
+  if (foundDrainMode &&
+      (!foundContent || !foundResultPath || closeCount != 0U ||
+       *testPanelFlow || *testCliRetry || failurePaths.count != 0U ||
+       foundRetryPath)) {
+    return NO;
+  }
   *testFailurePaths = [failurePaths copy];
   *closeAfterPresentations = closeCount;
-  if ((foundResultPath && closeCount == 0U) ||
+  if ((foundResultPath && closeCount == 0U && !foundDrainMode) ||
       ((*testPanelFlow || *testCliRetry) &&
        (!foundResultPath || closeCount == 0U))) {
     return NO;
@@ -850,8 +1254,21 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   return YES;
 }
 
-static BOOL lf_write_test_result(NSString *path) {
-  const char *marker = lf_test_panel_flow
+static const char *lf_test_result_marker(void) {
+  if (lf_test_drain_mode == LFHostTestDrainModeWindowClose) {
+    return "installed_macos_host: lifecycle=close phase=advance "
+           "owner-drained=pass main-sentinel=pass destroy=once result=pass\n";
+  }
+  if (lf_test_drain_mode == LFHostTestDrainModeTerminate) {
+    return "installed_macos_host: lifecycle=quit phase=advance "
+           "owner-drained=pass main-sentinel=pass destroy=once result=pass\n";
+  }
+  if (lf_test_drain_mode == LFHostTestDrainModeLoadErrorClose) {
+    return "installed_macos_host: lifecycle=close phase=load-error "
+           "owner-drained=pass main-sentinel=pass error-suppressed=pass "
+           "destroy=once result=pass\n";
+  }
+  return lf_test_panel_flow
       ? "installed_macos_host: picker=present cancel=idle reader=6 load=2 "
         "allocation=1 retry=presented result=pass\n"
       : lf_test_cli_retry
@@ -859,6 +1276,10 @@ static BOOL lf_write_test_result(NSString *path) {
         "retry=presented result=pass\n"
       : "installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass "
         "presentation=pass close=pass result=pass\n";
+}
+
+static BOOL lf_write_test_result(NSString *path) {
+  const char *marker = lf_test_result_marker();
   const size_t markerLength = strlen(marker);
   int descriptor = open(path.fileSystemRepresentation,
                         O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC,
@@ -890,18 +1311,20 @@ int main(int argc, const char *argv[]) {
     NSString *testResultPath = nil;
     BOOL testPanelFlow = NO;
     BOOL testCliRetry = NO;
+    LFHostTestDrainMode testDrainMode = LFHostTestDrainModeNone;
     NSUInteger closeAfterPresentations = 0U;
     if (!lf_parse_arguments(argc, argv, &contentPath,
                             &testFailurePaths, &testRetryPath, &testPanelFlow,
-                            &testCliRetry,
+                            &testCliRetry, &testDrainMode,
                             &closeAfterPresentations, &testResultPath)) {
       (void)fprintf(stderr,
-                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path]\n");
+                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path]\n");
       return EXIT_FAILURE;
     }
     lf_test_result_path = testResultPath;
     lf_test_panel_flow = testPanelFlow;
     lf_test_cli_retry = testCliRetry;
+    lf_test_drain_mode = testDrainMode;
     if (!NSApplicationLoad()) {
       (void)fprintf(stderr, "The native application environment is unavailable.\n");
       return EXIT_FAILURE;
@@ -918,10 +1341,19 @@ int main(int argc, const char *argv[]) {
     delegate.testRetryPath = testRetryPath;
     delegate.testPanelFlow = testPanelFlow;
     delegate.testCliRetry = testCliRetry;
+    delegate.testDrainMode = testDrainMode;
     delegate.closeAfterPresentations = closeAfterPresentations;
     [application setDelegate:delegate];
     [delegate startHost];
     [application run];
+    if (testDrainMode != LFHostTestDrainModeNone) {
+      if (![delegate finishDrainTest] ||
+          !lf_write_test_result(testResultPath)) {
+        return EXIT_FAILURE;
+      }
+      (void)fputs(lf_test_result_marker(), stdout);
+      (void)fflush(stdout);
+    }
     return delegate.exitCode;
   }
 }

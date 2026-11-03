@@ -210,6 +210,10 @@ static NSData *lf_display_bytes(NSData *raw) {
   BOOL _stopQueued;
   BOOL _stopFinished;
   BOOL _callReserved;
+  BOOL _timerStarted;
+  BOOL _manualTimerDelivery;
+  BOOL _testAdvanceOneOverdueDeadline;
+  uint64_t _testScheduledDeadline;
   BOOL _opening;
   BOOL _opened;
   BOOL _mainInvalidationPending;
@@ -435,66 +439,140 @@ static NSData *lf_display_bytes(NSData *raw) {
   });
 }
 
-- (BOOL)startTimer {
+- (BOOL)enableManualTimerDeliveryForTesting {
   @synchronized(self) {
-    if (_stopping) {
+    if (_stopping || _opened || _timerStarted) {
       return NO;
     }
-    _timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0U, 0U, _queue);
-    if (_timer == nil) {
-      return NO;
-    }
-    __weak LFHostSession *weakSelf = self;
-    dispatch_source_set_event_handler(_timer, ^{
-      [weakSelf handleTimer];
-    });
-    dispatch_resume(_timer);
+    _manualTimerDelivery = YES;
   }
-  _nextDeadlineIndex = 1U;
-  [self scheduleNextDeadline];
   return YES;
 }
 
-- (void)scheduleNextDeadline {
-  if (_timer == nil || [self isStopping]) {
-    return;
+- (BOOL)enableCatchUpFaultForTesting {
+  @synchronized(self) {
+    if (_stopping || _opened || _timerStarted) {
+      return NO;
+    }
+    _testAdvanceOneOverdueDeadline = YES;
+  }
+  return YES;
+}
+
+- (void)deliverTimerForTestingWithCompletion:(dispatch_block_t)completion {
+  dispatch_async(_queue, ^{
+    [self handleTimer];
+    if (completion != nil) {
+      dispatch_async(self->_callbackQueue, completion);
+    }
+  });
+}
+
+- (void)readTimingStateForTesting:
+    (void (^)(uint64_t nextIndex, uint64_t deadline, BOOL active))completion {
+  dispatch_async(_queue, ^{
+    const uint64_t nextIndex = self->_nextDeadlineIndex;
+    const uint64_t deadline = self->_testScheduledDeadline;
+    BOOL active = NO;
+    @synchronized(self) {
+      active = self->_timerStarted && !self->_stopping;
+    }
+    dispatch_async(self->_callbackQueue, ^{
+      completion(nextIndex, deadline, active);
+    });
+  });
+}
+
+- (void)barrierOwnerForTesting:(dispatch_block_t)completion {
+  dispatch_async(_queue, completion);
+}
+
+- (BOOL)startTimer {
+  @synchronized(self) {
+    if (_stopping || _timerStarted) {
+      return NO;
+    }
+    _timerStarted = YES;
+    if (!_manualTimerDelivery) {
+      _timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0U, 0U, _queue);
+      if (_timer == nil) {
+        _timerStarted = NO;
+        return NO;
+      }
+      __weak LFHostSession *weakSelf = self;
+      dispatch_source_set_event_handler(_timer, ^{
+        [weakSelf handleTimer];
+      });
+      dispatch_resume(_timer);
+    }
+  }
+  _nextDeadlineIndex = 1U;
+  if (![self scheduleNextDeadline]) {
+    return NO;
+  }
+  return YES;
+}
+
+- (BOOL)scheduleNextDeadline {
+  BOOL active = NO;
+  BOOL manual = NO;
+  @synchronized(self) {
+    active = _timerStarted && !_stopping;
+    manual = _manualTimerDelivery;
+  }
+  if (!active) {
+    return NO;
   }
   const uint64_t now = _clock();
   uint64_t deadline = 0U;
   if (!lf_deadline(_clockOrigin, _nextDeadlineIndex, &deadline)) {
-    [self stopWithCompletion:nil];
-    return;
+    return NO;
   }
   if (deadline <= now) {
-    const __uint128_t elapsed = now >= _clockOrigin ? now - _clockOrigin : 0U;
-    const __uint128_t periodDenominator =
-        (__uint128_t)656711U * UINT64_C(1000000000);
-    __uint128_t next = (elapsed * UINT64_C(39375000)) /
-                           periodDenominator +
-                       1U;
-    if (next <= _nextDeadlineIndex) {
-      next = (__uint128_t)_nextDeadlineIndex + 1U;
+    if (_testAdvanceOneOverdueDeadline) {
+      if (_nextDeadlineIndex == UINT64_MAX) {
+        return NO;
+      }
+      ++_nextDeadlineIndex;
+    } else {
+      const __uint128_t elapsed =
+          now >= _clockOrigin ? now - _clockOrigin : 0U;
+      const __uint128_t periodDenominator =
+          (__uint128_t)656711U * UINT64_C(1000000000);
+      __uint128_t next = (elapsed * UINT64_C(39375000)) /
+                             periodDenominator +
+                         1U;
+      if (next <= _nextDeadlineIndex) {
+        next = (__uint128_t)_nextDeadlineIndex + 1U;
+      }
+      if (next > UINT64_MAX) {
+        return NO;
+      }
+      _nextDeadlineIndex = (uint64_t)next;
     }
-    if (next > UINT64_MAX) {
-      [self stopWithCompletion:nil];
-      return;
-    }
-    _nextDeadlineIndex = (uint64_t)next;
     if (!lf_deadline(_clockOrigin, _nextDeadlineIndex, &deadline)) {
-      [self stopWithCompletion:nil];
-      return;
+      return NO;
     }
   }
   const uint64_t delay = deadline > now ? deadline - now : 1U;
   const int64_t boundedDelay = delay > (uint64_t)INT64_MAX
                                    ? INT64_MAX
                                    : (int64_t)delay;
+  _testScheduledDeadline = deadline;
+  if (manual) {
+    return YES;
+  }
   dispatch_source_set_timer(_timer, dispatch_time(DISPATCH_TIME_NOW, boundedDelay),
                             DISPATCH_TIME_FOREVER, 0U);
+  return YES;
 }
 
 - (void)handleTimer {
-  if ([self isStopping]) {
+  BOOL active = NO;
+  @synchronized(self) {
+    active = _timerStarted && !_stopping;
+  }
+  if (!active) {
     return;
   }
   const uint64_t now = _clock();
@@ -504,7 +582,9 @@ static NSData *lf_display_bytes(NSData *raw) {
     return;
   }
   if (now < deadline) {
-    [self scheduleNextDeadline];
+    if (![self scheduleNextDeadline]) {
+      [self stopWithCompletion:nil];
+    }
     return;
   }
   if (![self advanceOne]) {
@@ -514,7 +594,9 @@ static NSData *lf_display_bytes(NSData *raw) {
   if (_nextDeadlineIndex < UINT64_MAX) {
     ++_nextDeadlineIndex;
   }
-  [self scheduleNextDeadline];
+  if (![self scheduleNextDeadline]) {
+    [self stopWithCompletion:nil];
+  }
 }
 
 - (void)openContentAtPath:(NSString *)path completion:(LFHostCompletion)completion {
@@ -726,6 +808,8 @@ static NSData *lf_display_bytes(NSData *raw) {
   BOOL finishImmediately = NO;
   @synchronized(self) {
     _stopping = YES;
+    _timerStarted = NO;
+    _testScheduledDeadline = 0U;
     if (_stopFinished) {
       finishImmediately = completion != nil;
     } else if (completion != nil) {
@@ -758,6 +842,10 @@ static NSData *lf_display_bytes(NSData *raw) {
     self->_video = NULL;
     free(self->_audio);
     self->_audio = NULL;
+    if (self->_observer != nil) {
+      self->_observer(LFHostSessionEventOutputBuffersReleased, nil, nil, 0U,
+                      0U);
+    }
     self->_videoBytes = 0U;
     self->_audioCapacity = 0U;
     NSArray<LFHostStopCompletion> *completions = nil;
