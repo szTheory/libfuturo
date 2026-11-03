@@ -73,3 +73,11 @@ The run identity records source commit `60412c9425ffa4782ccf346e737db4fa2e601dda
 | Gaps found | 8 |
 | Resolved | 8 |
 | Escalated | 0 |
+
+## Validation Audit 2026-11-03
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
