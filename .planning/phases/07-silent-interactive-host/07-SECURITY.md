@@ -40,6 +40,10 @@ created: "2026-11-03"
 | T-07-14 | Tampering | host evidence validator | high | mitigate | Exact identity, inventory, marker, status and calibrated negative controls, including malformed PID | closed |
 | T-07-15 | Repudiation | report provenance | medium | mitigate | Fresh process facts, hashes, source pins and sanitized relative paths; separate required result rows | closed |
 | T-07-16 | Information disclosure | durable host records | high | mitigate | Generated fixtures only, output leak checks and relative report references | closed |
+| T-07-17 | Tampering | production LFHostView pixel proof | high | mitigate | Matching generation/sequence capture, literal RGBA and actual-frame geometry oracle with corrupted-observation controls; relocated native smoke | closed |
+| T-07-18 | Tampering | production-view report/log contract | high | mitigate | Exact marker required in report and digest-bound log, with missing/changed-marker controls; canonical evidence validator | closed |
+| T-07-19 | Information disclosure | capture and diagnostics | medium | mitigate | Bounded in-memory capture, generated content and sanitized relative observations; relocated native smoke | closed |
+| T-07-20 | Denial of service | smoke failure/exit | medium | mitigate | Bounded waits, owned-process cleanup and required child exit; relocated native smoke | closed |
 | T-07-SC | Tampering | package installation | high | mitigate | Existing exact source pins only; no registry installs or new dependencies | closed |
 
 ## Accepted Risks Log
@@ -54,6 +58,7 @@ created: "2026-11-03"
 |---|---:|---:|---:|---|
 | 2026-11-03 | 17 | 17 | 0 | GSD security auditor; evidence review by orchestrator |
 | 2026-11-03 | 17 | 17 | 0 | GSD security auditor; focused input-follow-up review |
+| 2026-11-03 | 21 | 21 | 0 | GSD security auditor; Phase 07 Plan 07 review |
 
 ## Sign-Off
 
@@ -62,4 +67,12 @@ created: "2026-11-03"
 - [x] `threats_open: 0` confirmed
 - [x] `status: verified` set in frontmatter
 
-**Approval:** verified 2026-11-03. The configured L1 audit closed 16 mitigations and documented one accepted low-severity risk. This is a tailored native-host level-1 reference, not an ASVS conformance claim. The ten spec-less assumptions and three descriptor-less prohibitions remain unresolved as directed by the Phase 7 plans.
+**Approval:** verified 2026-11-03. The configured L1 audit closed 20 mitigations and documented one accepted low-severity risk. This is a tailored native-host level-1 reference, not an ASVS conformance claim. The ten spec-less assumptions and three descriptor-less prohibitions remain unresolved as directed by the Phase 7 plans.
+
+## Security Audit 2026-11-03
+
+| Metric | Count |
+|---|---|
+| Threats found | 21 |
+| Closed | 21 |
+| Open | 0 |
