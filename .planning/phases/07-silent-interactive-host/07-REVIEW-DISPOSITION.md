@@ -9,13 +9,13 @@ findings:
     title: "CTest PID validation accepts trailing garbage"
 open: 0
 total: 1
-recorded: 2026-11-03T08:01:25Z
+recorded: 2026-11-03T14:17:36Z
 ---
 
 # Phase 07: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | fixed | `4ec8055`: require the full CTest PID field to match positive decimal digits; `pid-trailing-garbage` negative control rejects malformed input |
+| WR-01 | warning | fixed | `4ec8055`: require the full CTest PID field to match positive decimal digits; `pid-trailing-garbage` negative control rejects malformed input (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
