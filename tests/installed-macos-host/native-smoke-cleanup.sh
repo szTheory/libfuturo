@@ -164,21 +164,45 @@ native_smoke_cleanup_failed_run() {
   smoke_preserve_scratch_command=$3
   smoke_remove_scratch_command=$4
   smoke_scratch_path=$5
+  smoke_cleanup_status=0
 
   if "$smoke_stop_launcher_command"; then
     :
   else
     smoke_cleanup_status=$?
-    "$smoke_preserve_scratch_command" "$smoke_scratch_path" || true
-    return "$smoke_cleanup_status"
   fi
 
   if "$smoke_terminate_owned_command"; then
+    :
+  else
+    smoke_terminate_status=$?
+    if [ "$smoke_terminate_status" -eq 2 ] || [ "$smoke_cleanup_status" -eq 0 ]; then
+      smoke_cleanup_status=$smoke_terminate_status
+    fi
+  fi
+
+  if [ "$smoke_cleanup_status" -eq 0 ]; then
+    "$smoke_remove_scratch_command" "$smoke_scratch_path"
+    return $?
+  fi
+
+  "$smoke_preserve_scratch_command" "$smoke_scratch_path" || true
+  return "$smoke_cleanup_status"
+}
+
+native_smoke_cleanup_successful_run() {
+  smoke_stop_launcher_command=$1
+  smoke_preserve_scratch_command=$2
+  smoke_remove_scratch_command=$3
+  smoke_scratch_path=$4
+
+  if "$smoke_stop_launcher_command"; then
     "$smoke_remove_scratch_command" "$smoke_scratch_path"
     return $?
   else
-    smoke_cleanup_status=$?
-    "$smoke_preserve_scratch_command" "$smoke_scratch_path" || true
-    return "$smoke_cleanup_status"
+    smoke_stop_status=$?
   fi
+
+  "$smoke_preserve_scratch_command" "$smoke_scratch_path" || true
+  return "$smoke_stop_status"
 }

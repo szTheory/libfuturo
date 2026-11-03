@@ -58,24 +58,76 @@ preserve_smoke_scratch() {
 remove_smoke_scratch() {
   /bin/rm -rf "$1"
 }
+open_launcher_is_running() {
+  if OPEN_PROCESS_STATE=$(/bin/ps -p "$OPEN_PID" -o stat= 2>/dev/null); then
+    if [ -z "$OPEN_PROCESS_STATE" ]; then
+      return 1
+    fi
+    case "$OPEN_PROCESS_STATE" in
+      *Z*) return 1 ;;
+      *) return 0 ;;
+    esac
+  else
+    echo "native host smoke: ps failed while inspecting open PID $OPEN_PID" >&2
+    return 2
+  fi
+}
+signal_open_launcher() {
+  OPEN_SIGNAL=$1
+  if /bin/kill "-$OPEN_SIGNAL" "$OPEN_PID" 2>/dev/null; then
+    return 0
+  fi
+
+  if open_launcher_is_running; then
+    echo "native host smoke: could not send SIG$OPEN_SIGNAL to open PID $OPEN_PID" >&2
+    return 2
+  else
+    OPEN_STATE_STATUS=$?
+    case "$OPEN_STATE_STATUS" in
+      1) return 0 ;;
+      *) return 2 ;;
+    esac
+  fi
+}
 stop_open_launcher() {
-  if [ -n "$OPEN_PID" ]; then
-    /bin/kill -TERM "$OPEN_PID" 2>/dev/null || true
+  if [ -z "$OPEN_PID" ]; then
+    return 0
+  fi
+
+  if native_smoke_terminate_owned_process \
+      signal_open_launcher open_launcher_is_running cleanup_sleep 20 10; then
+    # ps has already confirmed this exact child is gone or is a zombie, so wait
+    # can reap it without blocking on a live launcher. Ignore the launcher's
+    # exit status; the app result file is the smoke result contract.
     wait "$OPEN_PID" 2>/dev/null || true
     OPEN_PID=
+    return 0
+  else
+    return $?
   fi
 }
 cleanup() {
   STATUS=$?
   trap - EXIT
   if [ "$STATUS" -ne 0 ]; then
-    if ! native_smoke_cleanup_failed_run \
+    if native_smoke_cleanup_failed_run \
         stop_open_launcher terminate_test_app preserve_smoke_scratch \
         remove_smoke_scratch "$SCRATCH"; then
-      exit "$STATUS"
+      :
+    else
+      CLEANUP_STATUS=$?
+      if [ "$CLEANUP_STATUS" -eq 2 ]; then
+        echo 'native host smoke: cleanup ended with unknown process state' >&2
+      fi
     fi
   else
-    remove_smoke_scratch "$SCRATCH"
+    if native_smoke_cleanup_successful_run \
+        stop_open_launcher preserve_smoke_scratch remove_smoke_scratch "$SCRATCH"; then
+      :
+    else
+      CLEANUP_STATUS=$?
+      exit "$CLEANUP_STATUS"
+    fi
   fi
   exit "$STATUS"
 }
@@ -126,7 +178,6 @@ else
   esac
   exit 1
 fi
-stop_open_launcher
 
 /bin/cat "$RESULT_FILE"
 /usr/bin/grep '^production-view-observation ' "$PROGRESS_FILE"
