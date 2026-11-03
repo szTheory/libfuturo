@@ -105,7 +105,7 @@ find_library(FOUNDATION_FRAMEWORK Foundation REQUIRED)
 find_library(QUARTZCORE_FRAMEWORK QuartzCore REQUIRED)
 find_library(COREGRAPHICS_FRAMEWORK CoreGraphics REQUIRED)
 
-add_executable(installed_macos_host MACOSX_BUNDLE main.m)
+add_executable(installed_macos_host MACOSX_BUNDLE main.m LFHostSession.m)
 set_target_properties(installed_macos_host PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.installed-host
   MACOSX_BUNDLE_BUNDLE_NAME libfuturo
@@ -124,7 +124,7 @@ target_compile_options(installed_macos_host PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
-add_executable(host_tracer LFHostTests.m)
+add_executable(host_tracer LFHostTests.m LFHostSession.m)
 target_include_directories(host_tracer PRIVATE "${MUHTARI_ORACLE_INCLUDE_DIR}")
 target_link_libraries(host_tracer PRIVATE
   libfuturo::libfuturo
