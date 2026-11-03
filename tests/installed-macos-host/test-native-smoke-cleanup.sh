@@ -19,6 +19,7 @@ LAUNCHER_KILL_CHECKS=0
 LAUNCHER_TERM_POLLS=0
 LAUNCHER_KILL_POLLS=0
 LAUNCHER_STOPPED=0
+LAUNCHER_REAPED=0
 APP_SIGNAL_BEFORE_CONFIRMED=0
 REMOVED_SCRATCH=
 PRESERVED_SCRATCH=
@@ -105,13 +106,18 @@ fake_launcher_sleep() {
 }
 
 fake_stop_launcher() {
-  if native_smoke_terminate_owned_process \
-      fake_launcher_signal fake_launcher_is_running fake_launcher_sleep 3 3; then
+  if native_smoke_stop_owned_child \
+      51 fake_launcher_signal fake_launcher_is_running fake_launcher_sleep \
+      3 3 fake_reap_launcher; then
     LAUNCHER_STOPPED=1
     return 0
   else
     return $?
   fi
+}
+
+fake_reap_launcher() {
+  LAUNCHER_REAPED=1
 }
 
 fake_preserve_scratch() {
@@ -130,6 +136,7 @@ reset_launcher() {
   LAUNCHER_TERM_POLLS=0
   LAUNCHER_KILL_POLLS=0
   LAUNCHER_STOPPED=0
+  LAUNCHER_REAPED=0
 }
 
 reset_app() {
@@ -203,23 +210,27 @@ run_launcher_stop_case() {
       [ "$LAUNCHER_TERM_POLLS" -eq 2 ]
       [ "$LAUNCHER_KILL_POLLS" -eq 0 ]
       [ "$LAUNCHER_STOPPED" -eq 1 ]
+      [ "$LAUNCHER_REAPED" -eq 1 ]
       ;;
     kill)
       [ "$LAUNCHER_SIGNALS" = 'TERM KILL' ]
       [ "$LAUNCHER_TERM_POLLS" -eq 3 ]
       [ "$LAUNCHER_KILL_POLLS" -eq 1 ]
       [ "$LAUNCHER_STOPPED" -eq 1 ]
+      [ "$LAUNCHER_REAPED" -eq 1 ]
       ;;
     stuck)
       [ "$LAUNCHER_SIGNALS" = 'TERM KILL' ]
       [ "$LAUNCHER_TERM_POLLS" -eq 3 ]
       [ "$LAUNCHER_KILL_POLLS" -eq 3 ]
       [ "$LAUNCHER_STOPPED" -eq 0 ]
+      [ "$LAUNCHER_REAPED" -eq 0 ]
       ;;
     unknown)
       [ "$LAUNCHER_SIGNALS" = TERM ]
       [ "$LAUNCHER_TERM_POLLS" -eq 0 ]
       [ "$LAUNCHER_STOPPED" -eq 0 ]
+      [ "$LAUNCHER_REAPED" -eq 0 ]
       ;;
   esac
 }
@@ -376,4 +387,104 @@ fi
 
 run_inspection_error_case pgrep-error
 run_inspection_error_case ps-error
+
+LAUNCHER_IDENTITY_SCENARIO=
+LAUNCHER_IDENTITY_TOKEN=/tmp/native-smoke-run-identity-token
+LAUNCHER_IDENTITY_SIGNALS=
+LAUNCHER_KILL_ZERO_STATUS=0
+fake_launcher_identity_ps() {
+  case "$LAUNCHER_IDENTITY_SCENARIO" in
+    reused) printf 'S /usr/bin/unrelated --other-run\n' ;;
+    disappeared) return 0 ;;
+    unknown) return 2 ;;
+    running) printf 'S /usr/bin/open --test-result-file %s\n' "$LAUNCHER_IDENTITY_TOKEN" ;;
+    *) echo "unexpected launcher identity scenario: $LAUNCHER_IDENTITY_SCENARIO" >&2; return 2 ;;
+  esac
+}
+fake_launcher_identity_kill() {
+  case "$1" in
+    -0) return "$LAUNCHER_KILL_ZERO_STATUS" ;;
+    *) LAUNCHER_IDENTITY_SIGNALS="${LAUNCHER_IDENTITY_SIGNALS}${LAUNCHER_IDENTITY_SIGNALS:+ }$1 $2" ;;
+  esac
+}
+
+LAUNCHER_IDENTITY_SCENARIO=reused
+native_smoke_signal_launcher 91 "$LAUNCHER_IDENTITY_TOKEN" \
+  fake_launcher_identity_ps fake_launcher_identity_kill TERM
+[ -z "$LAUNCHER_IDENTITY_SIGNALS" ]
+
+LAUNCHER_IDENTITY_SCENARIO=disappeared
+if native_smoke_launcher_is_running 91 "$LAUNCHER_IDENTITY_TOKEN" \
+    fake_launcher_identity_ps fake_launcher_identity_kill; then
+  echo 'a confirmed missing launcher was incorrectly reported as running' >&2
+  exit 1
+else
+  [ "$?" -eq 1 ]
+fi
+native_smoke_signal_launcher 91 "$LAUNCHER_IDENTITY_TOKEN" \
+  fake_launcher_identity_ps fake_launcher_identity_kill TERM
+[ -z "$LAUNCHER_IDENTITY_SIGNALS" ]
+
+LAUNCHER_IDENTITY_SCENARIO=unknown
+if native_smoke_signal_launcher 91 "$LAUNCHER_IDENTITY_TOKEN" \
+    fake_launcher_identity_ps fake_launcher_identity_kill TERM; then
+  echo 'launcher inspection failure was incorrectly accepted' >&2
+  exit 1
+else
+  [ "$?" -eq 2 ]
+fi
+[ -z "$LAUNCHER_IDENTITY_SIGNALS" ]
+
+LAUNCHER_SCENARIO=unknown
+reset_launcher
+PRESERVED_SCRATCH=
+REMOVED_SCRATCH=
+if native_smoke_cleanup_successful_run \
+    fake_stop_launcher fake_preserve_scratch fake_remove_scratch /tmp/unknown-launcher-scratch; then
+  echo 'unknown launcher state incorrectly allowed success cleanup' >&2
+  exit 1
+else
+  [ "$?" -eq 2 ]
+fi
+[ "$PRESERVED_SCRATCH" = /tmp/unknown-launcher-scratch ]
+[ -z "$REMOVED_SCRATCH" ]
+[ "$LAUNCHER_REAPED" -eq 0 ]
+
+# Exercise the same launcher-stop helper used by the wrapper with a real shell
+# child that exits before cleanup begins. No signal may reach the stale PID, and
+# the shell child must still be passed to wait for its saved status.
+REAL_LAUNCHER_TOKEN="native-smoke-open-child-$$"
+REAL_LAUNCHER_PID=
+REAL_LAUNCHER_SIGNALS=
+REAL_LAUNCHER_REAPED=0
+real_launcher_is_running() {
+  native_smoke_launcher_is_running \
+    "$REAL_LAUNCHER_PID" "$REAL_LAUNCHER_TOKEN" /bin/ps real_launcher_kill
+}
+real_launcher_signal() {
+  native_smoke_signal_launcher \
+    "$REAL_LAUNCHER_PID" "$REAL_LAUNCHER_TOKEN" /bin/ps real_launcher_kill "$1"
+}
+real_launcher_kill() {
+  case "$1" in
+    -0) /bin/kill -0 "$2" 2>/dev/null ;;
+    *)
+      REAL_LAUNCHER_SIGNALS="${REAL_LAUNCHER_SIGNALS}${REAL_LAUNCHER_SIGNALS:+ }$1 $2"
+      /bin/kill "$1" "$2" 2>/dev/null
+      ;;
+  esac
+}
+real_reap_launcher() {
+  REAL_LAUNCHER_REAPED=1
+  wait "$1"
+}
+/bin/sh -c 'exit 0' "$REAL_LAUNCHER_TOKEN" &
+REAL_LAUNCHER_PID=$!
+/bin/sleep 0.05
+native_smoke_stop_owned_child \
+  "$REAL_LAUNCHER_PID" real_launcher_signal real_launcher_is_running \
+  cleanup_sleep 2 2 real_reap_launcher
+[ -z "$REAL_LAUNCHER_SIGNALS" ]
+[ "$REAL_LAUNCHER_REAPED" -eq 1 ]
+
 echo 'native_smoke_cleanup: inspection-errors=unknown launcher=bounded-term-kill-reaped scratch-preserved result=pass'

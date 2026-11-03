@@ -158,6 +158,122 @@ native_smoke_terminate_owned_process() {
     "$smoke_running_command" "$smoke_sleep_command" "$smoke_kill_attempts"
 }
 
+# The launcher is a shell child, but its PID may be reaped asynchronously and
+# reused before cleanup runs. Its command line carries this run's unique result
+# path, so only a process that still has that identity may receive a signal.
+# Return 0 for this launcher running, 1 for confirmed exit or PID reuse, and 2
+# when inspection cannot establish identity.
+native_smoke_launcher_is_running() {
+  smoke_launcher_pid=$1
+  smoke_launcher_identity=$2
+  smoke_launcher_ps_command=$3
+  smoke_launcher_kill_command=$4
+
+  if smoke_launcher_process=$(
+      "$smoke_launcher_ps_command" -ww -p "$smoke_launcher_pid" \
+        -o stat= -o command= 2>/dev/null); then
+    if [ -z "$smoke_launcher_process" ]; then
+      return 1
+    fi
+
+    smoke_launcher_state=${smoke_launcher_process%% *}
+    smoke_launcher_command=${smoke_launcher_process#* }
+    while [ "${smoke_launcher_command# }" != "$smoke_launcher_command" ]; do
+      smoke_launcher_command=${smoke_launcher_command# }
+    done
+    if [ -z "$smoke_launcher_command" ]; then
+      echo "native host smoke: ps returned no command for launcher PID $smoke_launcher_pid" >&2
+      return 2
+    fi
+
+    case "$smoke_launcher_state" in
+      *Z*) return 1 ;;
+    esac
+    case "$smoke_launcher_command" in
+      *"$smoke_launcher_identity"*) return 0 ;;
+      *) return 1 ;;
+    esac
+  else
+    smoke_launcher_ps_status=$?
+    if "$smoke_launcher_kill_command" -0 "$smoke_launcher_pid" 2>/dev/null; then
+      echo "native host smoke: ps failed while inspecting open PID $smoke_launcher_pid" >&2
+      return 2
+    else
+      smoke_launcher_kill_status=$?
+    fi
+
+    if [ "$smoke_launcher_ps_status" -eq 1 ] && [ "$smoke_launcher_kill_status" -eq 1 ]; then
+      return 1
+    fi
+    echo "native host smoke: process state is unknown for open PID $smoke_launcher_pid" >&2
+    return 2
+  fi
+}
+
+# Recheck the unique command-line identity immediately before signaling. If the
+# child exited or its PID was reused, treat that as normal completion and never
+# signal the unrelated process.
+native_smoke_signal_launcher() {
+  smoke_launcher_pid=$1
+  smoke_launcher_identity=$2
+  smoke_launcher_ps_command=$3
+  smoke_launcher_kill_command=$4
+  smoke_launcher_signal=$5
+
+  if native_smoke_launcher_is_running \
+      "$smoke_launcher_pid" "$smoke_launcher_identity" \
+      "$smoke_launcher_ps_command" "$smoke_launcher_kill_command"; then
+    if "$smoke_launcher_kill_command" "-$smoke_launcher_signal" \
+        "$smoke_launcher_pid" 2>/dev/null; then
+      return 0
+    else
+      smoke_launcher_signal_status=$?
+    fi
+
+    if native_smoke_launcher_is_running \
+        "$smoke_launcher_pid" "$smoke_launcher_identity" \
+        "$smoke_launcher_ps_command" "$smoke_launcher_kill_command"; then
+      echo "native host smoke: could not send SIG$smoke_launcher_signal to open PID $smoke_launcher_pid (status $smoke_launcher_signal_status)" >&2
+      return 2
+    else
+      smoke_launcher_state_status=$?
+      case "$smoke_launcher_state_status" in
+        1) return 0 ;;
+        *) return 2 ;;
+      esac
+    fi
+  else
+    smoke_launcher_state_status=$?
+    case "$smoke_launcher_state_status" in
+      1) return 0 ;;
+      *) return 2 ;;
+    esac
+  fi
+}
+
+# Bound TERM/KILL polling and reap the shell child only after its process state
+# is confirmed. The wait callback is allowed to report a nonzero open exit code;
+# the app result file, not `open`'s status, determines smoke success.
+native_smoke_stop_owned_child() {
+  smoke_child_pid=$1
+  smoke_child_signal_command=$2
+  smoke_child_running_command=$3
+  smoke_child_sleep_command=$4
+  smoke_child_term_attempts=$5
+  smoke_child_kill_attempts=$6
+  smoke_child_reap_command=$7
+
+  if native_smoke_terminate_owned_process \
+      "$smoke_child_signal_command" "$smoke_child_running_command" \
+      "$smoke_child_sleep_command" "$smoke_child_term_attempts" \
+      "$smoke_child_kill_attempts"; then
+    "$smoke_child_reap_command" "$smoke_child_pid" || true
+    return 0
+  else
+    return $?
+  fi
+}
+
 native_smoke_cleanup_failed_run() {
   smoke_stop_launcher_command=$1
   smoke_terminate_owned_command=$2
