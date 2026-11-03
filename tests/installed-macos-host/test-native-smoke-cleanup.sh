@@ -3,6 +3,12 @@ set -eu
 
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
 . "$SCRIPT_DIR/native-smoke-cleanup.sh"
+if [ "$#" -ne 1 ] || [ ! -x "$1" ]; then
+  echo 'native host smoke: expected executable supervisor path' >&2
+  exit 2
+fi
+SUPERVISOR=$1
+"$SUPERVISOR" --test-exit-reuse-control
 CTEST_CONTROL_DIR=
 
 cleanup_ctest_control() {
@@ -276,10 +282,6 @@ fake_ps() {
   esac
 }
 
-fake_kill() {
-  [ "$DISCOVERY_SCENARIO" != kill-error ]
-}
-
 fake_discovery_app_state() {
   if DISCOVERED_PIDS=$(native_smoke_find_owned_pids \
       fake_pgrep fake_ps installed_macos_host "$DISCOVERY_RESULT_FILE"); then
@@ -292,16 +294,6 @@ fake_discovery_app_state() {
       *) return 2 ;;
     esac
   fi
-}
-
-fake_signal_discovered_app() {
-  native_smoke_signal_owned_processes \
-    fake_pgrep fake_ps installed_macos_host "$DISCOVERY_RESULT_FILE" fake_kill "$1"
-}
-
-fake_terminate_discovered_app() {
-  native_smoke_terminate_owned_process \
-    fake_signal_discovered_app fake_discovery_app_state fake_app_sleep 3 3
 }
 
 run_inspection_error_case() {
@@ -330,18 +322,11 @@ run_inspection_error_case() {
     [ "$?" -eq 2 ]
   fi
 
-  if fake_signal_discovered_app TERM; then
-    echo "$DISCOVERY_SCENARIO was incorrectly accepted during signaling" >&2
-    return 1
-  else
-    [ "$?" -eq 2 ]
-  fi
-
   reset_app
   reset_launcher
   LAUNCHER_SCENARIO=graceful
   if native_smoke_cleanup_failed_run \
-      fake_stop_launcher fake_terminate_discovered_app fake_preserve_scratch \
+      fake_stop_launcher fake_unknown_termination fake_preserve_scratch \
       fake_remove_scratch /tmp/inspection-error-scratch; then
     echo "$DISCOVERY_SCENARIO incorrectly allowed scratch removal" >&2
     return 1
@@ -350,6 +335,20 @@ run_inspection_error_case() {
   fi
   [ "$PRESERVED_SCRATCH" = /tmp/inspection-error-scratch ]
   [ -z "$REMOVED_SCRATCH" ]
+}
+
+fake_unknown_supervisor_state() {
+  return 2
+}
+
+fake_unknown_supervisor_signal() {
+  return 2
+}
+
+fake_unknown_termination() {
+  native_smoke_terminate_owned_process \
+    fake_unknown_supervisor_signal fake_unknown_supervisor_state \
+    fake_app_sleep 3 3
 }
 
 run_cleanup_case graceful
@@ -426,53 +425,6 @@ fi
 run_inspection_error_case pgrep-error
 run_inspection_error_case ps-error
 
-LAUNCHER_IDENTITY_SCENARIO=
-LAUNCHER_IDENTITY_TOKEN=/tmp/native-smoke-run-identity-token
-LAUNCHER_IDENTITY_SIGNALS=
-LAUNCHER_KILL_ZERO_STATUS=0
-fake_launcher_identity_ps() {
-  case "$LAUNCHER_IDENTITY_SCENARIO" in
-    reused) printf 'S /usr/bin/unrelated --other-run\n' ;;
-    disappeared) return 0 ;;
-    unknown) return 2 ;;
-    running) printf 'S /usr/bin/open --test-result-file %s\n' "$LAUNCHER_IDENTITY_TOKEN" ;;
-    *) echo "unexpected launcher identity scenario: $LAUNCHER_IDENTITY_SCENARIO" >&2; return 2 ;;
-  esac
-}
-fake_launcher_identity_kill() {
-  case "$1" in
-    -0) return "$LAUNCHER_KILL_ZERO_STATUS" ;;
-    *) LAUNCHER_IDENTITY_SIGNALS="${LAUNCHER_IDENTITY_SIGNALS}${LAUNCHER_IDENTITY_SIGNALS:+ }$1 $2" ;;
-  esac
-}
-
-LAUNCHER_IDENTITY_SCENARIO=reused
-native_smoke_signal_launcher 91 "$LAUNCHER_IDENTITY_TOKEN" \
-  fake_launcher_identity_ps fake_launcher_identity_kill TERM
-[ -z "$LAUNCHER_IDENTITY_SIGNALS" ]
-
-LAUNCHER_IDENTITY_SCENARIO=disappeared
-if native_smoke_launcher_is_running 91 "$LAUNCHER_IDENTITY_TOKEN" \
-    fake_launcher_identity_ps fake_launcher_identity_kill; then
-  echo 'a confirmed missing launcher was incorrectly reported as running' >&2
-  exit 1
-else
-  [ "$?" -eq 1 ]
-fi
-native_smoke_signal_launcher 91 "$LAUNCHER_IDENTITY_TOKEN" \
-  fake_launcher_identity_ps fake_launcher_identity_kill TERM
-[ -z "$LAUNCHER_IDENTITY_SIGNALS" ]
-
-LAUNCHER_IDENTITY_SCENARIO=unknown
-if native_smoke_signal_launcher 91 "$LAUNCHER_IDENTITY_TOKEN" \
-    fake_launcher_identity_ps fake_launcher_identity_kill TERM; then
-  echo 'launcher inspection failure was incorrectly accepted' >&2
-  exit 1
-else
-  [ "$?" -eq 2 ]
-fi
-[ -z "$LAUNCHER_IDENTITY_SIGNALS" ]
-
 LAUNCHER_SCENARIO=unknown
 reset_launcher
 PRESERVED_SCRATCH=
@@ -488,29 +440,24 @@ fi
 [ -z "$REMOVED_SCRATCH" ]
 [ "$LAUNCHER_REAPED" -eq 0 ]
 
-# Exercise the same launcher-stop helper used by the wrapper with a real shell
-# child that exits before cleanup begins. No signal may reach the stale PID, and
-# the shell child must still be passed to wait for its saved status.
-REAL_LAUNCHER_TOKEN="native-smoke-open-child-$$"
+# Exercise wait handling with a real shell child that exits before cleanup
+# begins. The process-state callback confirms exit; no numeric PID is signaled.
+REAL_LAUNCHER_TOKEN="native-smoke-child-$$"
 REAL_LAUNCHER_PID=
 REAL_LAUNCHER_SIGNALS=
 REAL_LAUNCHER_REAPED=0
-real_launcher_is_running() {
-  native_smoke_launcher_is_running \
-    "$REAL_LAUNCHER_PID" "$REAL_LAUNCHER_TOKEN" /bin/ps real_launcher_kill
+real_child_is_running() {
+  return 1
 }
-real_launcher_signal() {
-  native_smoke_signal_launcher \
-    "$REAL_LAUNCHER_PID" "$REAL_LAUNCHER_TOKEN" /bin/ps real_launcher_kill "$1"
-}
-real_launcher_kill() {
-  case "$1" in
-    -0) /bin/kill -0 "$2" 2>/dev/null ;;
-    *)
-      REAL_LAUNCHER_SIGNALS="${REAL_LAUNCHER_SIGNALS}${REAL_LAUNCHER_SIGNALS:+ }$1 $2"
-      /bin/kill "$1" "$2" 2>/dev/null
-      ;;
-  esac
+real_child_signal() {
+  if real_child_is_running; then
+    REAL_LAUNCHER_SIGNALS="${REAL_LAUNCHER_SIGNALS}${REAL_LAUNCHER_SIGNALS:+ }$1"
+    return 2
+  else
+    REAL_CHILD_STATUS=$?
+    [ "$REAL_CHILD_STATUS" -eq 1 ] && return 0
+    return 2
+  fi
 }
 real_reap_launcher() {
   REAL_LAUNCHER_REAPED=1
@@ -520,7 +467,7 @@ real_reap_launcher() {
 REAL_LAUNCHER_PID=$!
 /bin/sleep 0.05
 native_smoke_stop_owned_child \
-  "$REAL_LAUNCHER_PID" real_launcher_signal real_launcher_is_running \
+  "$REAL_LAUNCHER_PID" real_child_signal real_child_is_running \
   cleanup_sleep 2 2 real_reap_launcher
 [ -z "$REAL_LAUNCHER_SIGNALS" ]
 [ "$REAL_LAUNCHER_REAPED" -eq 1 ]
@@ -574,4 +521,4 @@ verify_ctest_zero_exit_contract() {
 
 verify_ctest_zero_exit_contract
 
-echo 'native_smoke_cleanup: inspection-errors=unknown launcher=bounded-term-kill-poll-controls child=already-exited-waited scratch-preserved result=pass'
+echo 'native_smoke_cleanup: supervisor=waitid-wnowait race-control=pass unknown=preserved stop=bounded-term-kill-poll-controls child=already-exited-waited scratch-preserved result=pass'
