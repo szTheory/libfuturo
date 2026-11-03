@@ -103,10 +103,12 @@ static int lf_write_status(NSString *statusPath, const char *state,
 @property(nonatomic, strong) NSError *launchError;
 @property(nonatomic) BOOL launchCompleted;
 @property(nonatomic) BOOL terminationRequested;
-@property(nonatomic) BOOL normalTerminationSent;
+@property(nonatomic) BOOL normalTerminationAttempted;
 @property(nonatomic) BOOL forceTerminationRequested;
+@property(nonatomic) BOOL forceTerminationSent;
 @property(nonatomic) BOOL failed;
 @property(nonatomic) uint64_t forceDeadlineMilliseconds;
+@property(nonatomic) uint64_t forceVerificationDeadlineMilliseconds;
 - (BOOL)handleRequest:(LFTerminationRequest)request sequence:(uint64_t)sequence;
 - (int)runWithBundlePath:(NSString *)bundlePath
                arguments:(NSArray<NSString *> *)arguments;
@@ -139,11 +141,15 @@ static int lf_write_status(NSString *statusPath, const char *state,
   if (self.application.isTerminated) {
     return [self publishState:"terminated" errorCode:0];
   }
-  if (![self.application terminate] && !self.application.isTerminated) {
-    [self publishUnknown:EIO message:"normal termination request was rejected"];
-    return NO;
+  BOOL requestSent = [self.application terminate];
+  if (!requestSent && !self.application.isTerminated) {
+    // LaunchServices may report that the app is no longer running before its
+    // retained NSRunningApplication instance reflects termination. Keep that
+    // exact instance and let the run loop observe it before declaring failure.
+    (void)fprintf(stderr,
+                  "native smoke supervisor: normal termination request was not sent; waiting for exact-instance state\n");
   }
-  self.normalTerminationSent = YES;
+  self.normalTerminationAttempted = YES;
   self.forceDeadlineMilliseconds =
       lf_monotonic_milliseconds() + UINT64_C(5000);
   return [self publishState:"running" errorCode:0];
@@ -158,22 +164,16 @@ static int lf_write_status(NSString *statusPath, const char *state,
   if (self.application.isTerminated) {
     return [self publishState:"terminated" errorCode:0];
   }
-  if (!self.normalTerminationSent) {
+  if (!self.normalTerminationAttempted) {
     self.terminationRequested = YES;
     if (![self requestNormalTermination]) {
       return NO;
     }
+    if (self.application.isTerminated) {
+      return [self publishState:"terminated" errorCode:0];
+    }
   }
   self.forceTerminationRequested = YES;
-  const uint64_t now = lf_monotonic_milliseconds();
-  if (now >= self.forceDeadlineMilliseconds) {
-    if (![self.application forceTerminate] &&
-        !self.application.isTerminated) {
-      [self publishUnknown:EIO message:"force termination request was rejected"];
-      return NO;
-    }
-    self.forceTerminationRequested = NO;
-  }
   return [self publishState:"running" errorCode:0];
 }
 
@@ -316,14 +316,32 @@ static int lf_write_status(NSString *statusPath, const char *state,
       }
       return 0;
     }
+    const uint64_t now = lf_monotonic_milliseconds();
     if (self.forceTerminationRequested &&
-        lf_monotonic_milliseconds() >= self.forceDeadlineMilliseconds) {
-      if (![self.application forceTerminate] &&
-          !self.application.isTerminated) {
-        [self publishUnknown:EIO message:"force termination request was rejected"];
-        return 2;
+        now >= self.forceDeadlineMilliseconds) {
+      BOOL requestSent = [self.application forceTerminate];
+      if (self.application.isTerminated) {
+        if (![self publishState:"terminated" errorCode:0]) {
+          return 2;
+        }
+        return 0;
       }
       self.forceTerminationRequested = NO;
+      self.forceTerminationSent = YES;
+      self.forceVerificationDeadlineMilliseconds = now + UINT64_C(5000);
+      if (!requestSent) {
+        (void)fprintf(stderr,
+                      "native smoke supervisor: force termination request was not sent; waiting for exact-instance state\n");
+      }
+      if (![self publishState:"running" errorCode:0]) {
+        return 2;
+      }
+    }
+    if (self.forceTerminationSent &&
+        now >= self.forceVerificationDeadlineMilliseconds) {
+      [self publishUnknown:ETIMEDOUT
+                    message:"exact app instance did not terminate within 5 seconds after force termination"];
+      return 2;
     }
 
     (void)CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.02, true);
