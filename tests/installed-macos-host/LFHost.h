@@ -5,6 +5,8 @@
 #import <Foundation/Foundation.h>
 #import <dispatch/dispatch.h>
 
+#include <stddef.h>
+
 NS_ASSUME_NONNULL_BEGIN
 
 @interface LFHostFrame : NSObject
@@ -21,20 +23,40 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 typedef void (^LFHostFrameHandler)(LFHostFrame *frame);
-typedef void (^LFHostCompletion)(BOOL success, NSString *message);
+typedef void (^LFHostCompletion)(BOOL success, NSError *_Nullable error);
 typedef void (^LFHostStopCompletion)(void);
 typedef uint64_t (^LFHostClock)(void);
+
+FOUNDATION_EXPORT NSString *const LFHostSessionErrorDomain;
+FOUNDATION_EXPORT NSString *const LFHostSessionCoreStatusKey;
+typedef NS_ENUM(NSInteger, LFHostSessionErrorCode) {
+  LFHostSessionErrorInvalidRequest = 1,
+  LFHostSessionErrorProfile = 2,
+  LFHostSessionErrorReader = 3,
+  LFHostSessionErrorCreate = 4,
+  LFHostSessionErrorLoad = 5,
+  LFHostSessionErrorOutputAllocation = 6,
+  LFHostSessionErrorAdvance = 7,
+  LFHostSessionErrorScheduler = 8,
+};
 
 typedef NS_ENUM(NSUInteger, LFHostSessionEvent) {
   LFHostSessionEventAdvanceStarted = 1,
   LFHostSessionEventAdvanceFinished = 2,
   LFHostSessionEventInstanceDestroyed = 3,
+  LFHostSessionEventContentReleased = 4,
+  LFHostSessionEventInstanceCreated = 5,
+  LFHostSessionEventLoadStarted = 6,
+  LFHostSessionEventLoadFinished = 7,
+  LFHostSessionEventOutputBuffersAllocated = 8,
+  LFHostSessionEventLoadAccepted = 9,
 };
 
 typedef void (^LFHostSessionObserver)(LFHostSessionEvent event,
                                       LFHostFrame *_Nullable frame,
                                       NSData *_Nullable audioSamples,
                                       NSUInteger audioCapacitySamples);
+typedef void * _Nullable (^LFHostOutputAllocator)(size_t count, size_t size);
 
 /* Private installed-host contract. Frames are immutable owned snapshots.
    Observer calls run on the session's serial core-owner queue; frame handlers
@@ -46,6 +68,11 @@ typedef void (^LFHostSessionObserver)(LFHostSessionEvent event,
                        callbackQueue:(dispatch_queue_t)callbackQueue
                                clock:(nullable LFHostClock)clock
                             observer:(nullable LFHostSessionObserver)observer;
+- (instancetype)initWithFrameHandler:(LFHostFrameHandler)frameHandler
+                       callbackQueue:(dispatch_queue_t)callbackQueue
+                               clock:(nullable LFHostClock)clock
+                            observer:(nullable LFHostSessionObserver)observer
+                     outputAllocator:(nullable LFHostOutputAllocator)outputAllocator;
 - (void)setInputButtons:(uint32_t)buttons;
 - (void)openContentAtPath:(NSString *)path completion:(LFHostCompletion)completion;
 - (void)startSteadyUpdatesWithCompletion:(LFHostCompletion)completion;

@@ -37,7 +37,7 @@ typedef struct LFContentReaderHooks {
 
 @interface LFContentReader : NSObject
 - (instancetype)init;
-- (instancetype)initWithHooks:(const LFContentReaderHooks *)hooks;
+- (instancetype)initWithHooks:(const LFContentReaderHooks * _Nullable)hooks;
 - (nullable NSData *)readAtPath:(NSString *)path
                    maximumBytes:(size_t)maximumBytes
                           error:(NSError * _Nullable * _Nullable)error;
