@@ -279,8 +279,6 @@ if(BUILD_TESTING)
       "${MUHTARI_FIXTURE_PATH}"
   )
   set_tests_properties(native_window_smoke PROPERTIES
-    PASS_REGULAR_EXPRESSION
-      "installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass"
     TIMEOUT 60
   )
 

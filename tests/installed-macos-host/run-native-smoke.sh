@@ -155,5 +155,15 @@ else
   exit 1
 fi
 
-/bin/cat "$RESULT_FILE"
-/usr/bin/grep '^production-view-observation ' "$PROGRESS_FILE"
+SMOKE_RESULT_OUTPUT=$(/bin/cat "$RESULT_FILE")
+PRODUCTION_VIEW_OUTPUT=$(/usr/bin/grep '^production-view-observation ' "$PROGRESS_FILE")
+if native_smoke_cleanup_successful_run \
+    stop_open_launcher preserve_smoke_scratch remove_smoke_scratch "$SCRATCH"; then
+  trap - EXIT
+  printf '%s\n' "$SMOKE_RESULT_OUTPUT" "$PRODUCTION_VIEW_OUTPUT"
+  echo 'native_window_smoke: cleanup=confirmed scratch=removed result=pass'
+else
+  SUCCESS_CLEANUP_STATUS=$?
+  trap - EXIT
+  exit "$SUCCESS_CLEANUP_STATUS"
+fi
