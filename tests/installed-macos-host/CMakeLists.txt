@@ -135,6 +135,13 @@ target_compile_options(host_tracer PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
+add_executable(host_content LFContentTests.m)
+target_link_libraries(host_content PRIVATE "${FOUNDATION_FRAMEWORK}")
+target_compile_options(host_content PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
+)
+
 if(BUILD_TESTING)
   add_test(NAME host_tracer
     COMMAND "$<TARGET_FILE:host_tracer>" "${MUHTARI_FIXTURE_PATH}"
@@ -142,6 +149,13 @@ if(BUILD_TESTING)
   set_tests_properties(host_tracer PROPERTIES
     PASS_REGULAR_EXPRESSION
       "host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass destroy=once result=pass"
+    TIMEOUT 15
+  )
+
+  add_test(NAME host_content COMMAND "$<TARGET_FILE:host_content>")
+  set_tests_properties(host_content PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass"
     TIMEOUT 15
   )
 

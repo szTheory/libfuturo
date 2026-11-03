@@ -1,0 +1,9 @@
+{
+  "command": "cmake --build build/check/host-debug-build --target host_content --parallel 2",
+  "exitCode": 2,
+  "targetTest": "host_content",
+  "expected": "The reader behavior tests compile and fail to link until LFContentReader is implemented.",
+  "actual": "The test executable reached link and failed only because LFContentReader had no implementation yet.",
+  "output": "Undefined symbols for architecture arm64: _OBJC_CLASS_$_LFContentReader",
+  "semanticAssessment": "The host_content target and cases registered successfully; the failure is the intended test-first red state."
+}
