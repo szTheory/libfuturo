@@ -574,4 +574,4 @@ verify_ctest_zero_exit_contract() {
 
 verify_ctest_zero_exit_contract
 
-echo 'native_smoke_cleanup: inspection-errors=unknown launcher=bounded-term-kill-reaped scratch-preserved result=pass'
+echo 'native_smoke_cleanup: inspection-errors=unknown launcher=bounded-term-kill-poll-controls child=already-exited-waited scratch-preserved result=pass'
