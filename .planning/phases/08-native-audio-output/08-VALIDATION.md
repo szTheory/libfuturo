@@ -2,9 +2,9 @@
 phase: "08"
 slug: "native-audio-output"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase)
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-11-03"
 ---
 
@@ -22,7 +22,7 @@ created: "2026-11-03"
 | **Config file** | `tests/installed-macos-host/CMakeLists.txt` |
 | **Quick run command** | `./scripts/check.sh` |
 | **Full suite command** | `./scripts/check.sh` |
-| **Estimated runtime** | Existing baseline is about 2 minutes; added AVFAudio setup and live output time are unmeasured and must be recorded on first run. |
+| **Observed runtime** | Final canonical run's CTest log starts at 13:03 and ends at 13:05 EST on 2026-11-03 (minute precision); it passed 30/30 top-level CTests and 35/35 required results. In the relocated host suite, `host_audio` took 0.19 s, `host_timing` 0.29 s, and the live output smoke 1.49 s. |
 
 ---
 
@@ -31,7 +31,7 @@ created: "2026-11-03"
 - **After every task commit:** Run `./scripts/check.sh`; use a focused CTest only when it runs against the same fresh relocated consumer artifacts.
 - **After every plan wave:** Run `./scripts/check.sh`.
 - **Before `$gsd-verify-work`:** Full suite must be green, including the live system-output smoke.
-- **Max feedback latency:** The existing canonical route takes about 2 minutes; measure the added audio path during its first run.
+- **Max feedback latency:** The canonical run took approximately 2 minutes based on the rounded 13:03–13:05 log timestamps; exact whole-command wall time is not recorded. The relocated native host CTest suite took 19 s; its live output smoke took 1.49 s.
 
 ---
 
@@ -39,10 +39,10 @@ created: "2026-11-03"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 08-01-01 | 01 | 1 | HOST-05 | T-08-01, T-08-03 | The relocated installed consumer delivers generated 54/800/801-frame PCM to the active output route; callback atomics are lock-free and `.dataPlayedBack`, nonzero output format, and stopped-state postconditions are required. | integration (live output) | `./scripts/check.sh` (required relocated live-audio smoke) | ❌ W0 | ⬜ pending |
-| 08-01-02 | 01 | 1 | HOST-05 | T-08-04 | The native smoke result parser requires the live-audio fields and separately rejects missing or contradictory player/engine stopped-state fields. | smoke protocol control | `./scripts/check.sh` (audio marker and stop-state negative controls) | ❌ W0 | ⬜ pending |
-| 08-02-01 | 02 | 2 | HOST-05 | T-08-01, T-08-02, T-08-05 | The fixed pool enforces exact 54/800/801 frame lengths, bounded drop accounting, token/generation ownership and lock-free completion atomics; manual rendering preserves S16 mono 48 kHz order, while relocation/evidence requires the live smoke marker. | unit + integration (offline/evidence) | `./scripts/check.sh` (registered pool/manual-render and evidence controls) | ❌ W0 | ⬜ pending |
-| 08-02-02 | 02 | 2 | HOST-05 | T-08-07 | Closing during an in-flight guest call and playback disarms scheduling, drains completion references, proves both stopped-state postconditions and their omission controls, then destroys/releases once. | lifecycle | `./scripts/check.sh` (audio-active close race and stop-omission controls) | ❌ W0 | ⬜ pending |
+| 08-01-01 | 01 | 1 | HOST-05 | T-08-01, T-08-03 | The relocated installed consumer schedules generated Muhtari PCM through the live S16 mono 48 kHz route; acceptance requires lock-free callback atomics, a `.dataPlayedBack` completion, nonzero output format, and separate stopped-state postconditions. Exact 54/800/801-frame scheduling and sample order are checked by the manual-render test. | integration (live output) | `./scripts/check.sh` (required relocated live-audio smoke) | ✅ `native_window_smoke` | ✅ green |
+| 08-01-02 | 01 | 1 | HOST-05 | T-08-04 | The native smoke parser validates the live-audio marker and rejects missing/contradictory fields, including missing or false PlayerNode/engine stopped states, zero completion/output rate, and zero output channels. | smoke protocol control | `./scripts/check.sh` (audio marker and stop-state/format negative controls) | ✅ `test-native-smoke-cleanup.sh` | ✅ green |
+| 08-02-01 | 02 | 2 | HOST-05 | T-08-01, T-08-02, T-08-05 | The fixed pool enforces exact 54/800/801 frame lengths, checked bounds, drop-newest, token/generation ownership, duplicate/stale rejection, concurrent retirement and lock-free completion atomics. Production PlayerNode manual rendering proves S16 mono 48 kHz sample order and exact block lengths; report controls require the identity-bound live smoke marker and reject altered/missing evidence. | unit + integration (offline/evidence) | `./scripts/check.sh` (registered pool/manual-render and evidence controls) | ✅ `LFHostAudioTests.m`, `required_result_controls` | ✅ green |
+| 08-02-02 | 02 | 2 | HOST-05 | T-08-07 | Closing during an in-flight guest call with scheduled buffers disarms scheduling, retains pending callback state until the core call returns, separately stops the player and engine, waits for quiescence, then destroys/releases once. False stopped-state evidence is rejected. | lifecycle | `./scripts/check.sh` (audio-active close race and stop-omission controls) | ✅ `LFHostTimingTests.m`, `required_result_controls` | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -50,30 +50,37 @@ created: "2026-11-03"
 
 ## Wave 0 Requirements
 
-- [ ] Add a fixed AVAudioPCMBuffer pool and registered tests for slot ownership, exact frame lengths, bounded exhaustion policy, completion ordering, and generation reset.
-- [ ] Add AVAudioPlayerNode manual-render coverage for signed-16 mono 48 kHz blocks, exact 54/800/801-frame playback order, and completion accounting without a device.
-- [ ] Extend the relocated native-host smoke, identity-bound report/log validation, and missing-evidence controls for live output-node delivery.
-- [ ] Extend active-audio lifecycle coverage to prove stop and callback quiescence precede core destruction and buffer release.
-- [ ] No new test framework or third-party dependency is required; the existing CMake / CTest infrastructure is present.
+- [x] Add a fixed AVAudioPCMBuffer pool and registered tests for slot ownership, exact frame lengths, bounded exhaustion policy, completion ordering, and generation reset.
+- [x] Add AVAudioPlayerNode manual-render coverage for signed-16 mono 48 kHz blocks, exact 54/800/801-frame playback order, and completion accounting without a device.
+- [x] Extend the relocated native-host smoke, identity-bound report/log validation, and missing-evidence controls for live output-node delivery.
+- [x] Extend active-audio lifecycle coverage to prove stop and callback quiescence precede core destruction and buffer release.
+- [x] No new test framework or third-party dependency was required; the existing CMake / CTest infrastructure was reused.
 
 ---
 
 ## Manual-Only Verifications
 
-No user-run checks are assigned. The required automated evidence proves the live macOS output node is active and consumes generated nonzero PCM. Speaker playback, loopback capture, listening quality, and physical-device behavior are outside HOST-05 and are not claimed.
+No user-run checks are assigned. The verified host profile is macOS 26.6.2 arm64; other OS/architecture combinations are not qualified by this phase. The required automated evidence proves the live macOS output node is active and reports `.dataPlayedBack` for generated nonzero PCM. It does not prove physical speaker audibility, loopback capture, listening quality, or behavior on other physical devices. A hung in-process core call can still delay close without a bounded-time promise.
 
 ---
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency measured after adding the audio route
-- [ ] `nyquist_compliant: true` set in frontmatter after validation
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency measured after adding the audio route
+- [x] `nyquist_compliant: true` set in frontmatter after validation
 
-**Approval:** pending plan and validation review
+**Validation:** Automated coverage audit complete; all four task rows are green. No user-run judgment is needed.
+
+## Verification Evidence
+
+- `build/check/Testing/Temporary/LastTest.log` records the final canonical CTest run on 2026-11-03, ending at 13:05 EST; all 30 top-level CTests passed. `build/check/verification-identity.txt` records 35/35 required results passed.
+- `build/check/relocation-reports/relocate-libfuturo-relocate.biPwyK.txt` contains the identity-bound macOS host evidence, including the audio test marker and live marker (`48,000 Hz`, 2 output channels, `dataPlayedBack=1`, both stop states true). Its host CTest artifacts record `host_audio` (0.19 s), `host_timing` (0.29 s), and `native_window_smoke` (1.49 s) as passed.
+- `build/check/relocation-reports/host-artifacts/libfuturo-relocate.biPwyK/ctest-log.txt` records the passing live smoke and parser controls. `build/check/relocation-reports/host-artifacts/libfuturo-relocate.biPwyK/ctest-junit.xml` records per-test durations and results.
+- A focused rerun after adding the zero-channel negative control passed: `ctest --test-dir build/phase08-plan02-host -R '^native_smoke_cleanup_controls$' --output-on-failure` (1/1, 0.15 s).
 
 ## Source Audit
 
@@ -90,3 +97,11 @@ No user-run checks are assigned. The required automated evidence proves the live
 | CONTEXT | No Phase 08 CONTEXT.md; maintainer chose to continue with research. | — | COVERED | No inferred user decisions are invented; provisional pool/prime values remain labeled as assumptions. |
 | EDGE PROBE | HOST-05 unclassified/unresolved edge result. | 08-01, 08-02 | FLAGGED | Preserved as an unresolved assumption in each plan; no resolution fabricated. |
 | PROHIBITION PROBE | No SPEC prohibitions; precision pass keeps privacy/evidence-boundary constraints. | 08-01, 08-02 | FLAGGED | Must-NOTs remain descriptor-less and flagged-unverified in plan frontmatter. |
+
+## Validation Audit 2026-11-03
+
+| Metric | Count |
+|---|---|
+| Gaps found | 1 |
+| Resolved | 1 |
+| Escalated | 0 |
