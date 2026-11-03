@@ -2,6 +2,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdbool.h>
@@ -314,21 +315,45 @@ static int send_requested_signal(pid_t child_pid, int signal_number,
 
 static int parse_command(const char *command_line, int *signal_number,
                          unsigned long *sequence) {
-  char signal_text[16];
-  char trailing_text[2];
-  if (sscanf(command_line, "%15s %lu %1s", signal_text, sequence,
-             trailing_text) != 2) {
+  int parsed_signal;
+  const char *sequence_text;
+  if (strncmp(command_line, "TERM ", 5U) == 0) {
+    parsed_signal = SIGTERM;
+    sequence_text = command_line + 5U;
+  } else if (strncmp(command_line, "KILL ", 5U) == 0) {
+    parsed_signal = SIGKILL;
+    sequence_text = command_line + 5U;
+  } else {
     return -1;
   }
-  if (strcmp(signal_text, "TERM") == 0) {
-    *signal_number = SIGTERM;
-    return 0;
+
+  if (*sequence_text == '\0') {
+    return -1;
   }
-  if (strcmp(signal_text, "KILL") == 0) {
-    *signal_number = SIGKILL;
-    return 0;
+
+  unsigned long parsed_sequence = 0UL;
+  for (const unsigned char *character =
+           (const unsigned char *)sequence_text;
+       *character != (unsigned char)'\0'; ++character) {
+    if (*character < (unsigned char)'0' ||
+        *character > (unsigned char)'9') {
+      return -1;
+    }
+    unsigned long digit =
+        (unsigned long)(*character - (unsigned char)'0');
+    if (parsed_sequence > (ULONG_MAX - digit) / 10UL) {
+      return -1;
+    }
+    parsed_sequence = parsed_sequence * 10UL + digit;
   }
-  return -1;
+
+  if (parsed_sequence == 0UL) {
+    return -1;
+  }
+
+  *signal_number = parsed_signal;
+  *sequence = parsed_sequence;
+  return 0;
 }
 
 static int run_supervisor(const char *status_path, char **program_argv) {
@@ -361,6 +386,7 @@ static int run_supervisor(const char *status_path, char **program_argv) {
 
   char input_buffer[512];
   size_t buffered = 0;
+  bool discarding_line = false;
   for (;;) {
     int exit_status = 0;
     int error_number = 0;
@@ -424,30 +450,44 @@ static int run_supervisor(const char *status_path, char **program_argv) {
     }
     for (ssize_t index = 0; index < read_count; ++index) {
       if (read_buffer[index] == '\n') {
-        input_buffer[buffered] = '\0';
-        int signal_number = 0;
-        unsigned long command_sequence = 0;
-        if (parse_command(input_buffer, &signal_number,
-                          &command_sequence) != 0 ||
-            command_sequence <= last_sequence) {
-          (void)write_status(status_path, "unknown", EINVAL,
-                             last_sequence);
+        if (discarding_line) {
+          discarding_line = false;
         } else {
-          int signal_status = send_requested_signal(
-              child_pid, signal_number, command_sequence, status_path);
-          if (signal_status == 0 || signal_status == 1 ||
-              signal_status == 2) {
-            last_sequence = command_sequence;
+          input_buffer[buffered] = '\0';
+          int signal_number = 0;
+          unsigned long command_sequence = 0UL;
+          if (parse_command(input_buffer, &signal_number,
+                            &command_sequence) != 0) {
+            (void)fprintf(stderr,
+                          "native smoke supervisor: malformed control command ignored\n");
+          } else if (command_sequence <= last_sequence) {
+            (void)fprintf(stderr,
+                          "native smoke supervisor: stale control sequence ignored\n");
+          } else {
+            int signal_status = send_requested_signal(
+                child_pid, signal_number, command_sequence, status_path);
+            if (signal_status == 0 || signal_status == 1 ||
+                signal_status == 2) {
+              last_sequence = command_sequence;
+            }
           }
         }
         buffered = 0;
+      } else if (discarding_line) {
+        continue;
+      } else if (read_buffer[index] == '\0') {
+        buffered = 0;
+        discarding_line = true;
+        (void)fprintf(stderr,
+                      "native smoke supervisor: malformed control command ignored\n");
       } else if (buffered + 1 < sizeof(input_buffer)) {
         input_buffer[buffered] = read_buffer[index];
         buffered += 1;
       } else {
         buffered = 0;
-        (void)write_status(status_path, "unknown", EOVERFLOW,
-                           last_sequence);
+        discarding_line = true;
+        (void)fprintf(stderr,
+                      "native smoke supervisor: oversized control command ignored\n");
       }
     }
   }

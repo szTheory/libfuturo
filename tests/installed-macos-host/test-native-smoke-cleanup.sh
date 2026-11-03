@@ -13,6 +13,9 @@ CTEST_CONTROL_DIR=
 SUPERVISOR_STATUS_CONTROL_FILE=
 APP_EXIT_CONTROL_DIR=
 APP_EXIT_SUPERVISOR_PID=
+PROTOCOL_CONTROL_DIR=
+PROTOCOL_SUPERVISOR_PID=
+PROTOCOL_FD_OPEN=0
 
 cleanup_ctest_control() {
   if [ -n "$CTEST_CONTROL_DIR" ]; then
@@ -43,6 +46,23 @@ cleanup_ctest_control() {
       "$APP_EXIT_CONTROL_DIR/control.fifo"
     rmdir "$APP_EXIT_CONTROL_DIR" 2>/dev/null || true
     APP_EXIT_CONTROL_DIR=
+  fi
+  if [ -n "$PROTOCOL_SUPERVISOR_PID" ]; then
+    kill -KILL "$PROTOCOL_SUPERVISOR_PID" 2>/dev/null || true
+    wait "$PROTOCOL_SUPERVISOR_PID" 2>/dev/null || true
+    PROTOCOL_SUPERVISOR_PID=
+  fi
+  if [ "$PROTOCOL_FD_OPEN" -eq 1 ]; then
+    exec 9>&-
+    PROTOCOL_FD_OPEN=0
+  fi
+  if [ -n "$PROTOCOL_CONTROL_DIR" ]; then
+    rm -f "$PROTOCOL_CONTROL_DIR/status.txt" \
+      "$PROTOCOL_CONTROL_DIR/control.fifo" \
+      "$PROTOCOL_CONTROL_DIR/ready.txt" \
+      "$PROTOCOL_CONTROL_DIR/supervisor.log"
+    rmdir "$PROTOCOL_CONTROL_DIR" 2>/dev/null || true
+    PROTOCOL_CONTROL_DIR=
   fi
 }
 trap cleanup_ctest_control EXIT
@@ -523,6 +543,81 @@ if native_smoke_require_successful_app_exit "$APP_EXIT_STATUS"; then
 fi
 [ ! -s "$APP_SUCCESS_MARKER_OUTPUT" ]
 
+# Exercise the real private control protocol without AppKit. Invalid signed,
+# zero, overflowing, oversized, and malformed requests must leave the sequence
+# available for a valid TERM; a duplicate stale KILL must not block later TERM
+# and KILL requests.
+PROTOCOL_CONTROL_DIR=$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/native-smoke-protocol.XXXXXX")
+PROTOCOL_STATUS_FILE=$PROTOCOL_CONTROL_DIR/status.txt
+PROTOCOL_CONTROL_FIFO=$PROTOCOL_CONTROL_DIR/control.fifo
+PROTOCOL_READY_FILE=$PROTOCOL_CONTROL_DIR/ready.txt
+PROTOCOL_LOG_FILE=$PROTOCOL_CONTROL_DIR/supervisor.log
+/usr/bin/mkfifo "$PROTOCOL_CONTROL_FIFO"
+exec 9<> "$PROTOCOL_CONTROL_FIFO"
+PROTOCOL_FD_OPEN=1
+"$SUPERVISOR" "$PROTOCOL_STATUS_FILE" -- /bin/sh -c \
+  'trap "" TERM; printf ready > "$1"; i=0; while [ "$i" -lt 40 ]; do /bin/sleep 0.05; i=$((i + 1)); done; exit 0' \
+  app "$PROTOCOL_READY_FILE" <&9 2>"$PROTOCOL_LOG_FILE" &
+PROTOCOL_SUPERVISOR_PID=$!
+
+wait_for_protocol_status() {
+  PROTOCOL_EXPECTED_STATUS=$1
+  PROTOCOL_ATTEMPT=0
+  while [ "$PROTOCOL_ATTEMPT" -lt 100 ]; do
+    if PROTOCOL_ACTUAL_STATUS=$(cat "$PROTOCOL_STATUS_FILE" 2>/dev/null); then
+      if [ "$PROTOCOL_ACTUAL_STATUS" = "$PROTOCOL_EXPECTED_STATUS" ]; then
+        return 0
+      fi
+    fi
+    /bin/sleep 0.02
+    PROTOCOL_ATTEMPT=$((PROTOCOL_ATTEMPT + 1))
+  done
+  echo "protocol control expected '$PROTOCOL_EXPECTED_STATUS', got '${PROTOCOL_ACTUAL_STATUS:-missing}'" >&2
+  cat "$PROTOCOL_LOG_FILE" >&2 || true
+  return 1
+}
+
+wait_for_protocol_status 'running 0'
+PROTOCOL_ATTEMPT=0
+while [ ! -f "$PROTOCOL_READY_FILE" ] && [ "$PROTOCOL_ATTEMPT" -lt 100 ]; do
+  /bin/sleep 0.02
+  PROTOCOL_ATTEMPT=$((PROTOCOL_ATTEMPT + 1))
+done
+[ -f "$PROTOCOL_READY_FILE" ]
+{
+  printf '%s\n' \
+    'TERM -1' \
+    'TERM +1' \
+    'TERM 0' \
+    'TERM 18446744073709551616' \
+    'KILL 2 trailing' \
+    'KILL  2'
+  printf 'KILL 2\000ignored\n'
+  PROTOCOL_LONG_LINE_COUNT=0
+  while [ "$PROTOCOL_LONG_LINE_COUNT" -lt 512 ]; do
+    printf x
+    PROTOCOL_LONG_LINE_COUNT=$((PROTOCOL_LONG_LINE_COUNT + 1))
+  done
+  printf 'KILL 2\n'
+  printf 'TERM 1\n'
+} >&9
+wait_for_protocol_status 'running 1'
+
+printf 'KILL 1\n' >&9
+printf 'TERM 2\n' >&9
+wait_for_protocol_status 'running 2'
+printf 'KILL 3\n' >&9
+wait_for_protocol_status 'exited 137 3'
+if wait "$PROTOCOL_SUPERVISOR_PID"; then
+  PROTOCOL_SUPERVISOR_STATUS=0
+else
+  PROTOCOL_SUPERVISOR_STATUS=$?
+fi
+PROTOCOL_SUPERVISOR_PID=
+exec 9>&-
+PROTOCOL_FD_OPEN=0
+[ "$PROTOCOL_SUPERVISOR_STATUS" -eq 137 ]
+
 run_cleanup_case graceful
 run_cleanup_case kill
 run_cleanup_case stuck
@@ -708,4 +803,4 @@ verify_ctest_zero_exit_contract() {
 
 verify_ctest_zero_exit_contract
 
-echo 'native_smoke_cleanup: supervisor=waitid-wnowait race-control=pass unknown=preserved discovered-disappearance=confirmed stop=bounded-term-kill-poll-controls child=already-exited-waited scratch-preserved result=pass'
+echo 'native_smoke_cleanup: supervisor=waitid-wnowait race-control=pass protocol=signed-overflow-stale-rejected term-kill-valid unknown=preserved discovered-disappearance=confirmed stop=bounded-term-kill-poll-controls child=already-exited-waited scratch-preserved result=pass'
