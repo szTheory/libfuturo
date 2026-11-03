@@ -102,6 +102,13 @@ if native_smoke_validate_app_result "$CONTROL_RESULT.tmp" "$EXPECTED" \
   echo 'zero output rate was accepted' >&2
   exit 1
 fi
+sed 's/output-channels=2/output-channels=0/' "$CONTROL_RESULT" \
+  > "$CONTROL_RESULT.tmp"
+if native_smoke_validate_app_result "$CONTROL_RESULT.tmp" "$EXPECTED" \
+    "$PRODUCTION" 2>/dev/null; then
+  echo 'zero output channel count was accepted' >&2
+  exit 1
+fi
 
 CONTROL_MODE=
 CONTROL_STATE=running
