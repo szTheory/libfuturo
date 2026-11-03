@@ -4,7 +4,7 @@ milestone: v1.1
 milestone_name: Muhtari Second-Core Contract Proof
 status: Awaiting next milestone
 stopped_at: v1.1 audited and archived; no next milestone is selected
-last_updated: "2026-11-03T00:40:28Z"
+last_updated: "2026-11-03T00:43:28Z"
 last_activity: 2026-11-02
 last_activity_desc: Milestone v1.1 completed and archived
 state_head: 1bf129f6c0eb020b16899f3bd30df41c7f15aeb9
@@ -176,7 +176,7 @@ No open artifact items were acknowledged at either v1.0 or v1.1 close. Initial p
 
 ## Session Continuity
 
-Last session: 2026-11-03T00:40:28Z
+Last session: 2026-11-03T00:43:28Z
 Stopped at: v1.1 audited and archived; no next milestone is selected
 Resume file: None
 Next useful action: Run `$gsd-new-milestone` to define the next outcome and requirements.
