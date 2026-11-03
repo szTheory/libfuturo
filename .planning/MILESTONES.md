@@ -17,7 +17,7 @@
 
 **Tag:** None. GSD tag creation is disabled; software release 0.1.0 remains unpublished.
 
-**What's next:** No next milestone is selected. Use `$gsd-new-milestone` to define one.
+**What's next:** OpenGSD v1.2 Native Interactive Host is selected, with the approved Phase 7–8 roadmap in [ROADMAP.md](ROADMAP.md). Phase 7 has not started; use `$gsd-discuss-phase 7` to clarify its implementation and acceptance approach.
 
 ---
 
