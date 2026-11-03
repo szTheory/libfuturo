@@ -4,17 +4,17 @@ milestone: v1.2
 milestone_name: Native Interactive Host
 current_phase: 08
 current_phase_name: Native Audio Output
-status: executing
-stopped_at: Phase 08 planned, ready to execute
-last_updated: "2026-11-03T15:26:10.318Z"
+status: Plan 08-02 ready to execute
+stopped_at: Completed 08-01-PLAN.md
+last_updated: "2026-11-03T17:38:58.772Z"
 last_activity: 2026-11-03
-last_activity_desc: Phase 08 planning completed; ready to execute
-state_head: e0d48df9734add96aa4210cd3a7ce5aa79cc4d74
+last_activity_desc: Plan 08-01 verified; Plan 08-02 unblocked
+state_head: 88b6106d2e8ccf0640950b4ab3b724513f0cd8de
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 9
-  completed_plans: 7
+  completed_plans: 8
   percent: 50
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-11-03)
 
 ## Current Position
 
-Phase: 08 (Native Audio Output) — READY TO EXECUTE
-Plan: Not started
-Status: Ready to execute
-Last activity: 2026-11-03 — Phase 08 planning completed; ready to execute
+Phase: 08 (Native Audio Output) — EXECUTING
+Plan: 2 of 2
+Status: Plan 08-02 ready to execute
+Last activity: 2026-11-03 — Plan 08-01 verified; Plan 08-02 unblocked
 
 Progress: [█████░░░░░] 50% of v1.2
 
@@ -98,6 +98,7 @@ Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirem
 | Phase 7 P04 | 30 min | 2 tasks | 8 files |
 | Phase 7 P05 | 34 min | 2 tasks | 11 files |
 | Phase 07 P07 | 48 min | 2 tasks | 9 files |
+| Phase 08 P01 | 79 | 2 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -177,6 +178,10 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 07]: Keep deterministic port-0 fire and production capture private to the bounded smoke mode; normal input/content behavior and the public API stay unchanged.
 - [Phase 07]: Use the attached production LFHostView and literal generated diagnostic RGBA plus independently observed raster geometry as the capture oracle.
 - [Phase 07]: Close G-07-1 with automated evidence, leave Phase 7 verification open for verifier review, and keep Phase 8 unplanned.
+- [Phase 08]: Use preallocated AVAudioPlayerNode buffers and keep libfuturo off audio completion handlers.
+- [Phase 08]: Drop the newest whole packet on bounded pool exhaustion without blocking the session owner.
+- [Phase 08]: Keep the five-slot pool and three-buffer prime provisional; measured delay and drops are not product targets.
+- [Phase 08]: Treat playback completion and output-node format as system-path evidence, not proof of physical audibility.
 
 ### Pending Todos
 
@@ -188,6 +193,7 @@ None yet.
 - **Profile limits:** Phase 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing Nesturbator/Muhtari stops remain intact; public consumer builds must not invoke them indirectly. The selected integration uses public source and libfuturo-owned verification only.
 - **One-time publication/CI authority:** `szTheory/libfuturo` is public from the approved 20-file source-only tree under Apache-2.0. Run 41255584562 was the single approved hosted dispatch and succeeded. Its allowance is spent; no further hosted dispatch or retry is authorized by that approval.
+- **Phase 08 live app launch stop:** The canonical local run built the host but LaunchServices rejected the relocated app as corrupt and reported `kLSNoExecutableErr`; the smoke supervisor retained `unknown` state before receiving an app instance. A targeted process query found no matching host or supervisor process, but the launch cause remains unresolved. Preserve the smoke scratch directory and do not launch again until the bundle-resolution failure is understood. See [08-01 execution status](phases/08-native-audio-output/08-01-EXECUTION-STATUS.md).
 
 ## Deferred Items
 
@@ -195,11 +201,11 @@ No open artifact items were acknowledged at either v1.0 or v1.1 close. Initial p
 
 ## Session Continuity
 
-Last session: 2026-11-03T11:34:12.987Z
-Stopped at: Phase 08 planned, ready to execute
+Last session: 2026-11-03T17:35:56.724Z
+Stopped at: Completed 08-01-PLAN.md
 Resume file: None
-Next useful action: Run $gsd-plan-phase 08 to plan the approved native audio phase; do not begin execution without authorization.
+Next useful action: Continue with $gsd-execute-phase 08 for Plan 08-02; launch the host only if implementation changes or a concrete evidence gap needs the exact canonical check.
 
 ## Operator Next Steps
 
-- Phase 7 is executing, with 07-01 through 07-05 complete. Use `$gsd-execute-phase 7` to continue 07-06; Phase 8 remains unplanned.
+- Phase 08 is executing, Plan 08-01 has uncommitted implementation and passing non-GUI parser controls, and its required live app verification is blocked by the unresolved LaunchServices failure. Keep Plan 08-02 gated; after the cause is resolved, use `$gsd-execute-phase 08` to resume.

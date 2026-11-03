@@ -78,10 +78,10 @@
   1. Returned signed-16 mono PCM at 48 kHz reaches the macOS audio path during the interactive session.
   2. The audio callback consumes prepared PCM without calling libfuturo or doing guest work.
   3. Closing an active audio session stops audio and new scheduling, waits for any in-flight guest call to return, and releases the instance and owned buffers using Phase 7's cleanup behavior.
-**Plans**: 2 plans
+**Plans**: 1/2 plans executed
 Plans:
 **Wave 1**
-- [ ] 08-01-PLAN.md — Deliver live Muhtari PCM through the macOS host and fail-closed native smoke
+- [x] 08-01-PLAN.md — Deliver live Muhtari PCM through the macOS host and fail-closed native smoke
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 08-02-PLAN.md — Verify pool/lifecycle behavior and bind live output into relocated evidence
@@ -96,7 +96,7 @@ HOST-07 remains assigned to Phase 7; Phase 8 rechecks the lifecycle with audio a
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 7. Silent Interactive Host | 7/7 | Complete    | 2026-11-03 |
-| 8. Native Audio Output | 0/2 | Not started | - |
+| 8. Native Audio Output | 1/2 | In Progress | - |
 
 ## Scope and Acceptance Limits
 
