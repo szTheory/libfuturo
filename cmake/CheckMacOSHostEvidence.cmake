@@ -549,7 +549,7 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
   macos_host_value("${_process_facts}" "exit_status" _process_exit _unused)
   macos_host_value("${_process_facts}" "signal" _process_signal _unused)
   macos_host_value("${_process_facts}" "timed_out" _process_timeout _unused)
-  if(NOT _ctest_pid MATCHES "^[1-9][0-9]*" OR
+  if(NOT _ctest_pid MATCHES "^[1-9][0-9]*$" OR
      NOT _process_exit STREQUAL "0" OR
      NOT _process_signal STREQUAL "none" OR
      NOT _process_timeout STREQUAL "no")
@@ -925,11 +925,20 @@ function(macos_host_run_controls)
   macos_host_assert_control("absolute-path" "${_absolute_path}"
     "${_artifact_root}" host-evidence-artifact-ref-unsafe reject)
   reset_valid_host_control()
+  file(READ "${_root}/relocation-reports/host-artifacts/control/process-facts.txt"
+    _process)
+  string(REPLACE "ctest_pid=1234" "ctest_pid=1234garbage"
+    _process_bad_pid "${_process}")
+  macos_host_replace_control_artifact("${_root}" "${_valid_report}"
+    ctest_process_facts "${_process_bad_pid}" _bad_pid)
+  macos_host_assert_control("pid-trailing-garbage" "${_bad_pid}"
+    "${_artifact_root}" host-ctest-process-facts-invalid reject)
+  reset_valid_host_control()
   string(APPEND _valid_report "source_commit=ffffffffffffffffffffffffffffffffffffffff\n")
   macos_host_assert_control("duplicate-conflicting-field" "${_valid_report}"
     "${_artifact_root}" host-report-duplicate-field reject)
   message(STATUS
-    "macos_host_evidence_controls: cases=complete,missing-registration,missing-report,native-marker,nonzero,timeout,cancelled,skipped,disabled,evidence-free,wrong-pin,wrong-source,package-resolution,artifact-identities,isolation-stage,headless-only,unsupported,duplicate,absolute-path result=pass")
+    "macos_host_evidence_controls: cases=complete,missing-registration,missing-report,native-marker,nonzero,timeout,cancelled,skipped,disabled,evidence-free,wrong-pin,wrong-source,package-resolution,artifact-identities,isolation-stage,headless-only,unsupported,duplicate,absolute-path,pid-trailing-garbage result=pass")
 endfunction()
 
 if(DEFINED MACOS_HOST_EVIDENCE_MODE AND
