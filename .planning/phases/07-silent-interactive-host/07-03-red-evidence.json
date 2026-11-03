@@ -1,0 +1,10 @@
+{
+  "command": "build/check/host-debug-build/host_input",
+  "exitCode": 1,
+  "targetTest": "port 1 W key sets and clears bit 12",
+  "targetFile": "tests/installed-macos-host/LFInputTests.m",
+  "expected": "A W key-down sets port 1 Up (0x1000), and matching key-up releases it.",
+  "actual": "The named TAP assertion failed because the unimplemented input state left the mask at zero.",
+  "output": "TAP version 13\nnot ok 1 - port 1 W key sets and clears bit 12\nnot ok 2 - remaining nine key mappings set and clear their bits\nnot ok 3 - repeats, interleaved releases, opposing keys and unknown keys preserve independent state\nnot ok 4 - resigning the first responder releases all held keys\nnot ok 5 - window and application resignation clear keys and teardown unregisters observers\n1..5\n# host_input: mappings=10 repeats=pass focus=first-responder,window,app lost result=fail\n",
+  "semanticAssessment": "The target test executed and failed on the planned logical-mask assertion. Build and event creation succeeded; the failure is the missing W-to-port-1-Up mapping, not setup, parsing, or test discovery."
+}

@@ -145,6 +145,16 @@ target_compile_options(host_content PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
+add_executable(host_input LFInputTests.m LFInputState.m)
+target_link_libraries(host_input PRIVATE
+  "${APPKIT_FRAMEWORK}"
+  "${FOUNDATION_FRAMEWORK}"
+)
+target_compile_options(host_input PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
+)
+
 if(BUILD_TESTING)
   add_test(NAME host_tracer
     COMMAND "$<TARGET_FILE:host_tracer>" "${MUHTARI_FIXTURE_PATH}"
@@ -159,6 +169,13 @@ if(BUILD_TESTING)
   set_tests_properties(host_content PROPERTIES
     PASS_REGULAR_EXPRESSION
       "host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass"
+    TIMEOUT 15
+  )
+
+  add_test(NAME host_input COMMAND "$<TARGET_FILE:host_input>")
+  set_tests_properties(host_input PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "host_input: mappings=10 repeats=pass focus=first-responder,window,app lost result=pass"
     TIMEOUT 15
   )
 
