@@ -1,0 +1,158 @@
+cmake_minimum_required(VERSION 3.25)
+project(libfuturo_installed_macos_host LANGUAGES C OBJC)
+include(CTest)
+
+set(CMAKE_C_STANDARD 17)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+if(NOT DEFINED EXPECTED_INSTALL_PREFIX OR EXPECTED_INSTALL_PREFIX STREQUAL "")
+  message(FATAL_ERROR "EXPECTED_INSTALL_PREFIX is required")
+endif()
+if(NOT DEFINED MUHTARI_FIXTURE_PATH OR MUHTARI_FIXTURE_PATH STREQUAL "")
+  message(FATAL_ERROR "MUHTARI_FIXTURE_PATH is required")
+endif()
+if(NOT EXISTS "${MUHTARI_FIXTURE_PATH}")
+  message(FATAL_ERROR "MUHTARI_FIXTURE_PATH does not exist")
+endif()
+if(NOT DEFINED MUHTARI_ORACLE_INCLUDE_DIR OR
+   NOT EXISTS "${MUHTARI_ORACLE_INCLUDE_DIR}/muhtari_oracle.h")
+  message(FATAL_ERROR "MUHTARI_ORACLE_INCLUDE_DIR must contain muhtari_oracle.h")
+endif()
+
+file(REAL_PATH "${EXPECTED_INSTALL_PREFIX}" _expected_prefix)
+file(MAKE_DIRECTORY "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}")
+file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/nesturbator-config.cmake"
+  "message(FATAL_ERROR \"ambient Nesturbator redirect was selected\")\n")
+file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/muhtari-config.cmake"
+  "message(FATAL_ERROR \"ambient Muhtari redirect was selected\")\n")
+
+find_package(libfuturo CONFIG REQUIRED
+  PATHS "${_expected_prefix}/lib/cmake/libfuturo"
+  NO_DEFAULT_PATH
+)
+if(NOT TARGET libfuturo::libfuturo OR
+   NOT TARGET nesturbator::nesturbator OR
+   NOT TARGET muhtari::muhtari)
+  message(FATAL_ERROR "installed package did not provide all pinned targets")
+endif()
+if(NOT libfuturo_MUHTARI_ENABLED)
+  message(FATAL_ERROR "installed package does not enable the Muhtari profile")
+endif()
+
+function(assert_under_prefix candidate description)
+  if(NOT EXISTS "${candidate}")
+    message(FATAL_ERROR "${description} does not exist")
+  endif()
+  file(REAL_PATH "${candidate}" _real_candidate)
+  string(FIND "${_real_candidate}" "${_expected_prefix}/" _prefix_index)
+  if(NOT _prefix_index EQUAL 0)
+    message(FATAL_ERROR "${description} escaped the moved prefix")
+  endif()
+endfunction()
+
+function(assert_imported_archive target description output_variable)
+  foreach(property IMPORTED_LOCATION IMPORTED_LOCATION_NOCONFIG
+      IMPORTED_LOCATION_DEBUG IMPORTED_LOCATION_RELEASE
+      IMPORTED_LOCATION_RELWITHDEBINFO IMPORTED_LOCATION_MINSIZEREL)
+    get_target_property(candidate "${target}" "${property}")
+    if(candidate AND NOT candidate MATCHES "-NOTFOUND$")
+      assert_under_prefix("${candidate}" "${description} archive")
+      set("${output_variable}" "${candidate}" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+  message(FATAL_ERROR "${target} has no imported archive location")
+endfunction()
+
+assert_under_prefix("${libfuturo_DIR}/libfuturoConfig.cmake"
+  "libfuturo package config")
+assert_under_prefix("${nesturbator_DIR}/nesturbatorConfig.cmake"
+  "Nesturbator package config")
+assert_under_prefix("${muhtari_DIR}/muhtariConfig.cmake"
+  "Muhtari package config")
+assert_imported_archive(libfuturo::libfuturo libfuturo _libfuturo_archive)
+assert_imported_archive(nesturbator::nesturbator Nesturbator _nesturbator_archive)
+assert_imported_archive(muhtari::muhtari Muhtari _muhtari_archive)
+assert_under_prefix("${_expected_prefix}/include/libfuturo/libfuturo.h"
+  "libfuturo public header")
+assert_under_prefix("${_expected_prefix}/include/muhtari.h"
+  "Muhtari public header")
+
+get_target_property(_nesturbator_includes nesturbator::nesturbator
+  INTERFACE_INCLUDE_DIRECTORIES)
+set(_nesturbator_header_found FALSE)
+foreach(include_directory IN LISTS _nesturbator_includes)
+  if(IS_ABSOLUTE "${include_directory}" AND IS_DIRECTORY "${include_directory}")
+    file(GLOB_RECURSE _nesturbator_headers "${include_directory}/*.h")
+    if(_nesturbator_headers)
+      list(GET _nesturbator_headers 0 _nesturbator_header)
+      assert_under_prefix("${_nesturbator_header}" "Nesturbator public header")
+      set(_nesturbator_header_found TRUE)
+      break()
+    endif()
+  endif()
+endforeach()
+if(NOT _nesturbator_header_found)
+  message(FATAL_ERROR "installed Nesturbator public header is missing")
+endif()
+
+message(STATUS
+  "installed_macos_host_packages: libfuturo=relocated Nesturbator=relocated Muhtari=relocated")
+
+find_library(APPKIT_FRAMEWORK AppKit REQUIRED)
+find_library(FOUNDATION_FRAMEWORK Foundation REQUIRED)
+find_library(QUARTZCORE_FRAMEWORK QuartzCore REQUIRED)
+find_library(COREGRAPHICS_FRAMEWORK CoreGraphics REQUIRED)
+
+add_executable(installed_macos_host MACOSX_BUNDLE main.m)
+set_target_properties(installed_macos_host PROPERTIES
+  MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.installed-host
+  MACOSX_BUNDLE_BUNDLE_NAME libfuturo
+  MACOSX_BUNDLE_SHORT_VERSION_STRING 0.1
+  MACOSX_BUNDLE_BUNDLE_VERSION 0.1.0
+)
+target_link_libraries(installed_macos_host PRIVATE
+  libfuturo::libfuturo
+  "${APPKIT_FRAMEWORK}"
+  "${FOUNDATION_FRAMEWORK}"
+  "${QUARTZCORE_FRAMEWORK}"
+  "${COREGRAPHICS_FRAMEWORK}"
+)
+target_compile_options(installed_macos_host PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
+)
+
+add_executable(host_tracer LFHostTests.m)
+target_include_directories(host_tracer PRIVATE "${MUHTARI_ORACLE_INCLUDE_DIR}")
+target_link_libraries(host_tracer PRIVATE
+  libfuturo::libfuturo
+  "${FOUNDATION_FRAMEWORK}"
+)
+target_compile_options(host_tracer PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
+)
+
+if(BUILD_TESTING)
+  add_test(NAME host_tracer
+    COMMAND "$<TARGET_FILE:host_tracer>" "${MUHTARI_FIXTURE_PATH}"
+  )
+  set_tests_properties(host_tracer PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass destroy=once result=pass"
+    TIMEOUT 15
+  )
+
+  add_test(NAME native_window_smoke
+    COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-smoke.sh"
+      "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+      "${MUHTARI_FIXTURE_PATH}"
+  )
+  set_tests_properties(native_window_smoke PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass"
+    TIMEOUT 60
+  )
+endif()

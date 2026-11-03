@@ -1,0 +1,221 @@
+/* SPDX-License-Identifier: MIT */
+#import "LFHost.h"
+
+#include "muhtari_oracle.h"
+
+#include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+static int fail(const char *message) {
+  (void)fprintf(stderr, "host_tracer: %s failed\n", message);
+  return 1;
+}
+
+static uint64_t monotonic_nanoseconds(void) {
+  struct timespec now = {0, 0};
+  if (clock_gettime(CLOCK_MONOTONIC, &now) != 0 || now.tv_sec < 0 ||
+      now.tv_nsec < 0) {
+    return 0U;
+  }
+  return (uint64_t)now.tv_sec * UINT64_C(1000000000) +
+         (uint64_t)now.tv_nsec;
+}
+
+static BOOL pcm_matches(NSData *samples, NSUInteger expectedCount,
+                        size_t oracleIndex) {
+  if (samples.length != expectedCount * sizeof(int16_t)) {
+    return NO;
+  }
+  char actual[65];
+  return lf_muhtari_oracle_pcm_matches((const int16_t *)samples.bytes,
+                                        expectedCount, oracleIndex, actual) != 0;
+}
+
+int main(int argc, const char *argv[]) {
+  @autoreleasepool {
+    if (argc != 2 || argv[1] == NULL || argv[1][0] == '\0') {
+      return fail("fixture argument");
+    }
+
+    dispatch_queue_t callbackQueue =
+        dispatch_queue_create("org.libfuturo.host.tracer.callbacks",
+                              DISPATCH_QUEUE_SERIAL);
+    dispatch_semaphore_t stopped = dispatch_semaphore_create(0);
+    NSObject *clockLock = [[NSObject alloc] init];
+    __block uint64_t clockOffset = 0U;
+    __block LFHostSession *session = nil;
+    __block LFHostFrame *firstFrame = nil;
+    __block NSData *retainedFirstRaw = nil;
+    __block NSUInteger frameCount = 0U;
+    __block NSUInteger openCompletions = 0U;
+    __block NSUInteger startCompletions = 0U;
+    __block NSUInteger startedCalls = 0U;
+    __block NSUInteger finishedCalls = 0U;
+    __block NSUInteger activeCalls = 0U;
+    __block NSUInteger maximumActiveCalls = 0U;
+    __block NSUInteger destroyEvents = 0U;
+    __block NSUInteger firstSamples = 0U;
+    __block NSUInteger steadySamples = 0U;
+    __block NSUInteger firstCapacity = 0U;
+    __block NSUInteger steadyCapacity = 0U;
+    __block BOOL firstImageValid = NO;
+    __block BOOL steadyImageValid = NO;
+    __block BOOL firstPcmValid = NO;
+    __block BOOL steadyPcmValid = NO;
+    __block BOOL snapshotStayedImmutable = NO;
+    __block BOOL opened = NO;
+    __block BOOL steadyStarted = NO;
+    __block BOOL failed = NO;
+
+    LFHostClock clock = ^uint64_t{
+      @synchronized(clockLock) {
+        return monotonic_nanoseconds() + clockOffset;
+      }
+    };
+    LFHostSessionObserver observer = ^(LFHostSessionEvent event,
+                                       LFHostFrame *frame,
+                                       NSData *audioSamples,
+                                       NSUInteger audioCapacitySamples) {
+      if (event == LFHostSessionEventAdvanceStarted) {
+        if (activeCalls != 0U) {
+          failed = YES;
+        }
+        ++activeCalls;
+        ++startedCalls;
+        if (activeCalls > maximumActiveCalls) {
+          maximumActiveCalls = activeCalls;
+        }
+        return;
+      }
+      if (event == LFHostSessionEventAdvanceFinished) {
+        if (activeCalls != 1U || frame == nil || audioSamples == nil ||
+            audioCapacitySamples != 801U) {
+          failed = YES;
+        }
+        if (activeCalls > 0U) {
+          --activeCalls;
+        }
+        ++finishedCalls;
+        if (frame == nil || audioSamples == nil) {
+          return;
+        }
+        if (frame.sequence == 1U) {
+          firstSamples = frame.audioProducedSamples;
+          firstCapacity = audioCapacitySamples;
+          firstImageValid =
+              lf_muhtari_oracle_first_image(frame.rawIndices.bytes, 320U,
+                                             UINT8_C(0x11)) != 0;
+          firstPcmValid = pcm_matches(audioSamples, firstSamples, 0U);
+          @synchronized(clockLock) {
+            clockOffset = UINT64_C(20000000);
+          }
+        } else if (frame.sequence == 2U) {
+          steadySamples = frame.audioProducedSamples;
+          steadyCapacity = audioCapacitySamples;
+          steadyImageValid =
+              lf_muhtari_oracle_steady_image(frame.rawIndices.bytes, 320U,
+                                             UINT8_C(0x33)) != 0;
+          steadyPcmValid = pcm_matches(audioSamples, steadySamples, 1U);
+          snapshotStayedImmutable =
+              firstFrame != nil && retainedFirstRaw != nil &&
+              [retainedFirstRaw isEqualToData:firstFrame.rawIndices];
+        } else {
+          failed = YES;
+        }
+        return;
+      }
+      if (event == LFHostSessionEventInstanceDestroyed) {
+        ++destroyEvents;
+      }
+    };
+
+    session = [[LFHostSession alloc]
+        initWithFrameHandler:^(LFHostFrame *frame) {
+          ++frameCount;
+          if (frame.sequence == 1U) {
+            firstFrame = frame;
+            retainedFirstRaw = [frame.rawIndices copy];
+            [session
+                startSteadyUpdatesWithCompletion:^(BOOL success,
+                                                    NSString *message) {
+                  (void)message;
+                  ++startCompletions;
+                  steadyStarted = success;
+                  if (!success) {
+                    failed = YES;
+                    [session stopWithCompletion:^{
+                      dispatch_semaphore_signal(stopped);
+                    }];
+                  }
+                }];
+          } else if (frame.sequence == 2U) {
+            [session stopWithCompletion:^{
+              dispatch_semaphore_signal(stopped);
+            }];
+          } else {
+            failed = YES;
+            [session stopWithCompletion:^{
+              dispatch_semaphore_signal(stopped);
+            }];
+          }
+        }
+        callbackQueue:callbackQueue
+                clock:clock
+             observer:observer];
+    if (session == nil) {
+      return fail("session construction");
+    }
+
+    [session openContentAtPath:[NSString stringWithUTF8String:argv[1]]
+                    completion:^(BOOL success, NSString *message) {
+                      ++openCompletions;
+                      opened = success;
+                      if (!success) {
+                        (void)fprintf(stderr, "host_tracer: open error: %s\n",
+                                      message.UTF8String);
+                        failed = YES;
+                        [session stopWithCompletion:^{
+                          dispatch_semaphore_signal(stopped);
+                        }];
+                      }
+                    }];
+
+    const dispatch_time_t timeout =
+        dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10U * NSEC_PER_SEC));
+    if (dispatch_semaphore_wait(stopped, timeout) != 0) {
+      [session stopWithCompletion:^{ dispatch_semaphore_signal(stopped); }];
+      return fail("bounded stop");
+    }
+    dispatch_sync(callbackQueue, ^{});
+
+    if (failed || !opened || !steadyStarted || frameCount != 2U ||
+        openCompletions != 1U || startCompletions != 1U ||
+        startedCalls != 2U || finishedCalls != 2U || activeCalls != 0U ||
+        maximumActiveCalls != 1U || destroyEvents != 1U ||
+        firstSamples != LF_MUHTARI_ORACLE_FIRST_FRAME_SAMPLES ||
+        steadySamples != LF_MUHTARI_ORACLE_STEADY_FRAME_SAMPLES ||
+        firstCapacity != 801U || steadyCapacity != 801U ||
+        !firstImageValid || !steadyImageValid || !firstPcmValid ||
+        !steadyPcmValid || !snapshotStayedImmutable) {
+      (void)fprintf(stderr,
+                    "host_tracer: frames=%lu calls=%lu/%lu active=%lu "
+                    "destroy=%lu samples=%lu,%lu capacity=%lu,%lu "
+                    "startup=%d steady=%d pcm=%d,%d immutable=%d\n",
+                    (unsigned long)frameCount, (unsigned long)startedCalls,
+                    (unsigned long)finishedCalls, (unsigned long)activeCalls,
+                    (unsigned long)destroyEvents, (unsigned long)firstSamples,
+                    (unsigned long)steadySamples, (unsigned long)firstCapacity,
+                    (unsigned long)steadyCapacity, firstImageValid,
+                    steadyImageValid, firstPcmValid, steadyPcmValid,
+                    snapshotStayedImmutable);
+      return EXIT_FAILURE;
+    }
+
+    (void)printf("host_tracer: profile=muhtari-ntsc-v1 startup=partial "
+                 "steady=pass pcm=pass immutable=pass capacity=801 "
+                 "serialized=pass destroy=once result=pass\n");
+    return EXIT_SUCCESS;
+  }
+}
