@@ -26,7 +26,10 @@ tech-stack:
     - Private smoke mode gates deterministic input and capture without changing normal runs or public API.
     - Production presentation evidence is checked at the attached view-owned layer tree after matching transaction completion.
 key-files:
-  created: [.planning/phases/07-silent-interactive-host/07-07-SUMMARY.md]
+  created:
+    - .planning/phases/07-silent-interactive-host/07-07-SUMMARY.md
+    - tests/installed-macos-host/native-smoke-cleanup.sh
+    - tests/installed-macos-host/test-native-smoke-cleanup.sh
   modified:
     - tests/installed-macos-host/main.m
     - tests/installed-macos-host/run-native-smoke.sh
@@ -124,6 +127,14 @@ The `required_result_controls` CTest passed, including the production-marker con
 
 No hosted CI dispatch, hardware run, audio output, sibling repository operation, user title, whole-desktop capture or visual maintainer review occurred. The evidence is for the generated project-owned diagnostic, one observed macOS arm64 backing scale and the relocated installed consumer only.
 
+## Code Review Follow-up
+
+The Phase 07 source review found that failure cleanup signaled the owned AppKit process but did not confirm its exit before deleting scratch. Commit `80e4371` added bounded TERM polling, SIGKILL escalation for only the process carrying this smoke's unique result path, and scratch preservation if that process still survives. A shell control inside the existing native-smoke CTest covers graceful exit, escalation and stuck-process preservation before its single AppKit launch.
+
+After that fix, `./scripts/check.sh` exited 0 on macOS 26.6.2 arm64: root CTest passed 30/30 in 121.47 seconds, relocated host CTest passed 9/9 in 21.56 seconds, and all 35 required result rows passed. The cleanup marker `native_smoke_cleanup: term=waited escalation=kill-confirmed stuck=preserved result=pass` and the production-view marker appear in the fresh host log. The smoke reports CTest exit 0; a post-run process query found no matching `installed_macos_host` or `libfuturo-host-smoke` process.
+
+The overall run is `libfuturo-relocate.OEnzZK`, with source commit `80e4371943ba187991c2752c8838ab1bc052457f` and the worktree recorded dirty due to unrelated local paths and planning artifacts. The nested host report is `build/check/relocation-reports/relocate-libfuturo-relocate.fPVn1f.txt` (SHA-256 `73594ef7d2bea84ff818493d04499e2701d64b0d2272dee9a35ee4546aa11e80`); its CTest log and JUnit SHA-256 values are `c176408baf33900eb5e9ea305d7b5ff152d8c6f9b24cc056ae3467c42ab4e277` and `4bf5f4a41dd85263a15309af3c36a4d80e8266bc60a56100dfdb797622f8cd0d`. The overall consumer report SHA-256 is `e6b23af6d02fe5f42df9a3f1138c6d603e967154b23454866a22770253aa100b`. Dependency pins remain Nesturbator `2338608ab184f040620a30d17756f5e06a42d4e3` and Muhtari `d5fd241e3f4d701d73867cc2e465c56a6fe6793d`.
+
 ## TDD Gate Compliance
 
 - **RED:** `./scripts/check.sh` exited 1 because the registered `native_window_smoke` target ran and failed the planned missing-production-view-marker assertion; its nested JUnit report showed 8 passing tests and exactly that one failing test. `gsd_run check tdd-red-evidence build/check/07-07-red-evidence.json --raw` returned `RED_EVIDENCE_OK`. The recorded semantic assessment confirms this was an assertion on missing evidence, not a build, fixture or discovery failure.
@@ -139,7 +150,8 @@ No hosted CI dispatch, hardware run, audio output, sibling repository operation,
 ## Files Created/Modified
 
 - `tests/installed-macos-host/main.m` — private port-0 seed, first completed production-view capture, independent RGB/geometry oracle and corruption controls.
-- `tests/installed-macos-host/run-native-smoke.sh` — require the dedicated marker and owned-process completion; preserve failure without a false legacy success marker.
+- `tests/installed-macos-host/run-native-smoke.sh` — require the dedicated marker and owned-process completion; preserve failure without a false legacy success marker and wait for owned-app exit on failure.
+- `tests/installed-macos-host/native-smoke-cleanup.sh` and `test-native-smoke-cleanup.sh` — bounded process cleanup and TERM/KILL/preservation regression control.
 - `tests/installed-consumer/relocate-consumer.sh` — carry the production marker into the relocated identity-bound report.
 - `cmake/CheckMacOSHostEvidence.cmake` — fail-closed report/log marker validation and omission/change controls.
 - `.planning/phases/07-silent-interactive-host/07-06-SUMMARY.md`, `07-VALIDATION.md`, `07-UAT.md`, `ROADMAP.md`, and `PRODUCT-ROADMAP.md` — correct historical evidence, close the UAT gap, and reconcile current plan/evidence state.

@@ -40,7 +40,7 @@ created: "2026-11-02"
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
 | 07-01/T1, 07-06/T1 | 01, 06 | 1, 6 | HOST-01 | T-07-01, T-07-14, T-07-15, T-07-SC | Host configures and links only from relocated installed artifacts | Installed consumer + identity-bound report | `./scripts/check.sh` | ✅ verified | ✅ pass |
 | 07-01/T1, 07-02/T1–T2, 07-06/T1 | 01, 02, 06 | 1, 2, 6 | HOST-02 | T-07-04, T-07-05, T-07-06, T-07-14, T-07-16 | Shared bounded reader rejects invalid input before unbounded allocation; generated diagnostic uses the same load path | Integration + boundary | `./scripts/check.sh` | ✅ verified | ✅ pass |
-| 07-01/T1–T2, 07-05/T1–T2, 07-06/T1, 07-07/T1 | 01, 05, 06, 07 | 1, 5–6, 6, 7 | HOST-03 | T-07-12, T-07-13, T-07-14, T-07-16, T-07-17, T-07-18, T-07-19 | Raw INDEX8 remains unchanged; separate test-layer RGB/geometry checks are distinguished from the relocated production LFHostView literal RGBA, actual-frame fit/letterbox, nearest-pixel replication, and required marker/control checks | Unit + separate-layer + relocated production-view integration | `./scripts/check.sh` | ✅ verified | ✅ pass |
+| 07-01/T1–T2, 07-05/T1–T2, 07-06/T1, 07-07/T1 | 01, 05, 06, 07 | 1, 5–6, 6, 7 | HOST-03 | T-07-12, T-07-13, T-07-14, T-07-16, T-07-17, T-07-18, T-07-19, T-07-20 | Raw INDEX8 remains unchanged; separate test-layer RGB/geometry checks are distinguished from relocated production LFHostView literal RGBA, actual-frame fit/letterbox, nearest-pixel replication, required marker controls, and bounded owned-app cleanup | Unit + separate-layer + relocated production-view integration and cleanup control | `./scripts/check.sh` | ✅ verified | ✅ pass |
 | 07-03/T1–T2, 07-06/T1 | 03, 06 | 3, 6 | HOST-04 | T-07-07, T-07-08, T-07-14, T-07-15 | Typed letters and US physical positions map to ten logical controls; aliases hold independently, unmapped keys are consumed, and focus loss clears held input | Unit + relocated host integration | `./scripts/check.sh` | ✅ verified | ✅ pass |
 | 07-01/T1, 07-03/T2, 07-04/T1–T2, 07-05/T2, 07-06/T1 | 01, 03, 04, 05, 06 | 1, 3, 4, 5, 6 | HOST-06 | T-07-02, T-07-09, T-07-10, T-07-11, T-07-14, T-07-15, T-07-SC | Immediate partial startup, exact rational deadlines, one in-flight call, and no catch-up burst are observable | Deterministic scheduler + relocated host | `./scripts/check.sh` | ✅ verified | ✅ pass |
 | 07-01/T1, 07-02/T2, 07-04/T2, 07-06/T1 | 01, 02, 04, 06 | 1, 2, 4, 6 | HOST-07 | T-07-03, T-07-06, T-07-09, T-07-11, T-07-14, T-07-15, T-07-16 | Close/error stops new reservations, waits for an in-flight call, destroys once, frees buffers, and returns to idle | Lifecycle + file boundary | `./scripts/check.sh` | ✅ verified | ✅ pass |
@@ -76,7 +76,7 @@ All phase behaviors are expected to have agent-run automated verification in the
 - [x] No watch-mode flags.
 - [x] Set `nyquist_compliant: true` only after the phase validation gate confirms coverage.
 
-**Approval:** all six requirements and both tasks in Plan 07-06 have automated or documentation-bound verification; exact canonical run identity is recorded in `build/check/verification-identity.txt`.
+**Approval:** all six requirements and all tasks through Plan 07-07 have automated or documentation-bound verification; the latest canonical run identity is recorded in `build/check/verification-identity.txt`.
 
 ## Validation Audit 2026-11-03
 

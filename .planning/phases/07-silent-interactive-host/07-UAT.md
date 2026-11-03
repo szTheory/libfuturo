@@ -3,7 +3,7 @@ status: verified
 phase: 07-silent-interactive-host
 source: [07-VERIFICATION.md]
 started: 2026-11-03T08:34:15Z
-updated: 2026-11-03T11:17:58Z
+updated: 2026-11-03T11:57:10Z
 ---
 
 ## Current Test
@@ -165,7 +165,7 @@ expected: The relocated installed host's production `LFHostView` presents the ge
 actual: Private relocated-smoke mode set port-0 fire (`0x0001`) before the first advance, then captured the attached production `LFHostView` after its first completed presentation and before steady updates. A bounded opaque sRGB RGBA8 backing capture matched the literal full startup raster, including black rows 0–223, the transition at (64,224) to `(58,43,0,255)`, row/column neighbors, lower-right pixels, and 3×3 nearest-pixel replication at the observed 3-pixel scale. The actual video-layer frame and composed capture matched centered 320:242 fit/letterboxing with nearest filters and sampled black bars. RGB-channel and geometry corruption controls were rejected by the same comparators; missing and changed marker controls were rejected by the canonical validator.
 result: pass
 source: automated
-verification: `./scripts/check.sh`; [.planning/phases/07-silent-interactive-host/07-07-SUMMARY.md](07-07-SUMMARY.md); `build/check/relocation-reports/relocate-libfuturo-relocate.yb07hC.txt`; `build/check/relocation-reports/host-artifacts/libfuturo-relocate.yb07hC/ctest-log.txt`; `build/check/relocation-reports/host-artifacts/libfuturo-relocate.yb07hC/ctest-junit.xml`.
+verification: `./scripts/check.sh`; [.planning/phases/07-silent-interactive-host/07-07-SUMMARY.md](07-07-SUMMARY.md); current report `build/check/relocation-reports/relocate-libfuturo-relocate.fPVn1f.txt`; current CTest log/JUnit under `build/check/relocation-reports/host-artifacts/libfuturo-relocate.fPVn1f/`.
 
 ## Summary
 
@@ -176,7 +176,7 @@ pending: 0
 skipped: 0
 blocked: 0
 
-## Current Run
+## Earlier G-07-1 Acceptance Run
 
 - Command: `./scripts/check.sh` on macOS 26.6.2 arm64; source commit `1132a46f7e6c174f4863b3c4c0749f775560a43b`, source worktree recorded dirty because planning changes and unrelated local paths were present. Exact dependency commits were Nesturbator `2338608ab184f040620a30d17756f5e06a42d4e3` and Muhtari `d5fd241e3f4d701d73867cc2e465c56a6fe6793d`.
 - Outcome: exit 0; root CTest 30/30 passed in 114.27 s; the nested relocated host CTest passed 9/9 with process exit 0; all 35/35 required result rows passed. The native production-view smoke passed in 0.87 s and its owned app exited before the test passed.
@@ -185,6 +185,13 @@ blocked: 0
 - The registered `required_result_controls` CTest passed. Its production-marker controls rejected: omitted report field as `host-required-field-missing-or-duplicate`, changed report marker as `host-required-marker-missing`, and a digest-updated log with the marker omitted as `host-ctest-log-marker-missing`. The same canonical suite confirms RGB and geometry corruption controls fail their respective comparators.
 - The first sandboxed attempt could not launch through LaunchServices; the maintainer-authorized GUI-capable canonical run passed. No user-launched app was stopped. No hosted CI dispatch, hardware run, audio output, sibling operation, or separate title run occurred.
 - Detailed identities and artifacts: `build/check/verification-identity.txt`, `build/check/relocation-reports/relocate-libfuturo-relocate.adkvtZ.txt`, and the relocated host report/log/JUnit paths above.
+
+## Current Run
+
+- Command: `./scripts/check.sh` on macOS 26.6.2 arm64 after the native-smoke failure-cleanup fix; source commit `80e4371943ba187991c2752c8838ab1bc052457f`, worktree recorded dirty due to planning artifacts and unrelated local paths. Nesturbator and Muhtari dependency commits are unchanged.
+- Outcome: exit 0; root CTest 30/30 passed in 121.47 s; relocated host CTest 9/9 passed in 21.56 s; all 35/35 required result rows passed.
+- The native smoke's cleanup control passed graceful TERM, KILL escalation, and stuck-process scratch preservation before the one AppKit launch. The production-view marker and cleanup marker appear in the digest-bound host CTest log. The smoke and CTest both exited 0; a post-run process query found no matching test app or smoke process.
+- Current identities: overall run `libfuturo-relocate.OEnzZK`; host report run `libfuturo-relocate.fPVn1f`. The host report SHA-256 is `73594ef7d2bea84ff818493d04499e2701d64b0d2272dee9a35ee4546aa11e80`, and its CTest log/JUnit SHA-256 values are `c176408baf33900eb5e9ea305d7b5ff152d8c6f9b24cc056ae3467c42ab4e277` and `4bf5f4a41dd85263a15309af3c36a4d80e8266bc60a56100dfdb797622f8cd0d`.
 
 ## Gaps
 
