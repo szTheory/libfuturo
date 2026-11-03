@@ -124,3 +124,5 @@ require_text("tests/conformance.c" "LF_VIDEO_RGB24"
 
 message(STATUS
   "contract traceability: eight shared obligations and INDEX8/cadence declarations map to the public API, profiles, examples, and executable assertions")
+
+include("${CMAKE_CURRENT_LIST_DIR}/ValidateMuhtariDocs.cmake")
