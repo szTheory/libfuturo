@@ -59,23 +59,23 @@ Acknowledged routes that require a separate acceptance boundary and roadmap.
 
 ## Traceability
 
-Roadmap phase assignments are pending.
+The proposed v1.2 roadmap assigns every approved requirement exactly once; roadmap approval is pending.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| HOST-01 | Pending | Pending |
-| HOST-02 | Pending | Pending |
-| HOST-03 | Pending | Pending |
-| HOST-04 | Pending | Pending |
-| HOST-05 | Pending | Pending |
-| HOST-06 | Pending | Pending |
-| HOST-07 | Pending | Pending |
+| HOST-01 | Phase 7 | Pending |
+| HOST-02 | Phase 7 | Pending |
+| HOST-03 | Phase 7 | Pending |
+| HOST-04 | Phase 8 | Pending |
+| HOST-05 | Phase 8 | Pending |
+| HOST-06 | Phase 8 | Pending |
+| HOST-07 | Phase 7 | Pending |
 
 **Coverage:**
 - v1 requirements: 7 total
-- Mapped to phases: 0
-- Unmapped: 7
+- Mapped to phases: 7
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-11-02*  
-*Last updated: 2026-11-02 after v1.2 requirement approval*
+*Last updated: 2026-11-02 with proposed v1.2 roadmap traceability; requirements remain unimplemented*

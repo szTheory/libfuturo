@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v1.2
 milestone_name: Native Interactive Host
 status: planning
-last_updated: "2026-11-03T01:28:20.587Z"
+last_updated: "2026-11-03T01:33:15Z"
 last_activity: 2026-11-02
 progress:
-  total_phases: 0
+  total_phases: 2
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,15 +20,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-02)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Planning the next milestone
+**Current focus:** v1.2 Native Interactive Host — roadmap approval before Phase 7 discussion
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-11-02 — Milestone v1.2 started
+Phase: 7 — Installed Visual Host (first of 2 phases in v1.2; not started)
+Plan: 0 of TBD
+Status: Awaiting roadmap approval
+Last activity: 2026-11-02 — Seven approved host requirements mapped to proposed Phases 7–8
 
+Progress: [░░░░░░░░░░] 0% of v1.2
 
 ## Performance Metrics
 
@@ -92,6 +93,8 @@ Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirem
 
 Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); working defaults are in [WORKFLOW.md](WORKFLOW.md).
 
+- v1.2 selects one installed-package macOS native host through only `muhtari-ntsc-v1`, using the current public API. Seven approved HOST requirements map to proposed Phase 7 (installed visual host and cleanup/errors) and Phase 8 (keyboard controls, PCM audio and exact frame cadence); roadmap approval remains pending and implementation has not started.
+- Apple system frameworks with a thin Objective-C shell are the recommended host implementation. No Playstead adoption, machine state, finer-time/event input, browser work, SDL3, additional cores/profiles/platforms, hardware qualification, hosted CI, publication, or release is selected. Acceptance planning must establish actual native-host evidence rather than reusing headless results as proof of presentation/audio.
 - The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap. Phase 01–04 verifiers pass for the accepted local profile. CORE-03 covers the finite exact-pin parser partition and load-preservation evidence, not exhaustive parser safety.
 - The initial outcome is a native headless public consumer with a real Nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. All four phases and 20 unique plans are complete. The [archived OpenGSD v1.0 milestone audit](milestones/v1.0-MILESTONE-AUDIT.md) passes 25/25 requirements, 22/22 integration seams, and 7/7 end-to-end flows; the original v1 requirement-set audit and prior 24/25 snapshot are retained.
 - The maintainer approved seven v1.1 requirements and the two-phase roadmap for one NTSC digital-joystick Muhtari profile, truthful indexed values and exact rational cadence, a relocated consumer, and host-owned game-progress recovery. Phases 5–6 cover CORE-09, REAL-03, CORE-10, CONS-03, SAVE-05, SAVE-06, and AUTO-04; all have passing phase verification for the selected local macOS arm64 profile.
@@ -162,6 +165,7 @@ None yet.
 
 ### Blockers/Concerns
 
+- **v1.2 acceptance:** Phase plans must define agent-owned checks for visible INDEX8/palette output, every supported keyboard control, native PCM delivery, callback isolation, exact cadence/first interval, and cleanup/failure behavior through the relocated installed consumer. This roadmap performs no builds, tests, CI, hardware, or sibling operations.
 - **Release boundary:** OpenGSD milestone `v1.0` and first software release target `0.1.0` are separate. The product has not been released; GSD auto-tagging is disabled so milestone completion cannot create a product-looking `v1.0` tag. Product tag `v0.1.0` is reserved for the actual release.
 - **Profile limits:** Phase 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing Nesturbator/Muhtari stops remain intact; public consumer builds must not invoke them indirectly. The selected integration uses public source and libfuturo-owned verification only.
@@ -173,11 +177,11 @@ No open artifact items were acknowledged at either v1.0 or v1.1 close. Initial p
 
 ## Session Continuity
 
-Last session: 2026-11-03T00:43:28Z
-Stopped at: v1.1 audited and archived; no next milestone is selected
+Last session: 2026-11-03T01:33:15Z
+Stopped at: v1.2 roadmap written for approval; requirements approved and mapped, no implementation started
 Resume file: None
-Next useful action: Run `$gsd-new-milestone` to define the next outcome and requirements.
+Next useful action: Orchestrator presents the saved roadmap for maintainer approval and commits after approval. Then `$gsd-discuss-phase 7` resolves the installed visual host's material implementation and acceptance choices.
 
 ## Operator Next Steps
 
-- Start the next milestone with `$gsd-new-milestone`.
+- Maintainer reviews the proposed v1.2 roadmap; orchestrator records the outcome and commits. After approval, use `$gsd-discuss-phase 7`. Do not start Phase 7 or Phase 8 during this planning-only handoff.
