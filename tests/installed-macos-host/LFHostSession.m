@@ -322,18 +322,17 @@ static NSData *lf_display_bytes(NSData *raw) {
 }
 
 - (void)setInputButtons:(uint32_t)buttons {
-  dispatch_async(_queue, ^{
-    if (![self isStopping]) {
-      self->_inputButtons = buttons;
+  @synchronized(self) {
+    if (!_stopping) {
+      _inputButtons = buttons;
     }
-  });
+  }
 }
 
 - (BOOL)advanceOne {
   if (_instance == NULL || ![self reserveCoreCall]) {
     return NO;
   }
-  lf_input input = {.struct_size = sizeof(input), .buttons = _inputButtons};
   lf_run_request request = {
       .struct_size = sizeof(request),
       .work_units = 1U,
@@ -345,12 +344,26 @@ static NSData *lf_display_bytes(NSData *raw) {
   };
   lf_run_result result = {.struct_size = sizeof(result)};
   if (_observer != nil) {
-    _observer(LFHostSessionEventAdvanceStarted, nil, nil, _audioCapacity);
+    _observer(LFHostSessionEventAdvanceStarted, nil, nil, _audioCapacity, 0U);
+  }
+  uint32_t latestButtons = 0U;
+  @synchronized(self) {
+    latestButtons = _inputButtons;
+  }
+  lf_input input = {.struct_size = sizeof(input), .buttons = latestButtons};
+  if (_observer != nil) {
+    _observer(LFHostSessionEventInputSampled, nil, nil, _audioCapacity,
+              latestButtons);
   }
   const lf_status inputStatus = lf_set_input(_instance, &input);
-  const lf_status advanceStatus = inputStatus == LF_OK
-                                      ? lf_advance(_instance, &request, &result)
-                                      : inputStatus;
+  lf_status advanceStatus = inputStatus;
+  if (inputStatus == LF_OK) {
+    if (_observer != nil) {
+      _observer(LFHostSessionEventCoreAdvanceStarted, nil, nil,
+                _audioCapacity, latestButtons);
+    }
+    advanceStatus = lf_advance(_instance, &request, &result);
+  }
   [self releaseCoreCall];
   if (inputStatus != LF_OK || advanceStatus != LF_OK ||
       result.requested_units != 1U || result.actual_units != 1U ||
@@ -361,7 +374,8 @@ static NSData *lf_display_bytes(NSData *raw) {
       result.audio_produced_samples > _audioCapacity ||
       result.core_ticks_valid != 0U || result.cumulative_core_ticks != 0U) {
     if (_observer != nil) {
-      _observer(LFHostSessionEventAdvanceFinished, nil, nil, _audioCapacity);
+      _observer(LFHostSessionEventAdvanceFinished, nil, nil, _audioCapacity,
+                latestButtons);
     }
     return NO;
   }
@@ -369,7 +383,8 @@ static NSData *lf_display_bytes(NSData *raw) {
   NSData *rgba = lf_display_bytes(raw);
   if (rgba == nil) {
     if (_observer != nil) {
-      _observer(LFHostSessionEventAdvanceFinished, nil, nil, _audioCapacity);
+      _observer(LFHostSessionEventAdvanceFinished, nil, nil, _audioCapacity,
+                latestButtons);
     }
     return NO;
   }
@@ -383,7 +398,7 @@ static NSData *lf_display_bytes(NSData *raw) {
     NSData *audioSamples = [NSData dataWithBytes:_audio
                                            length:result.audio_produced_samples * sizeof(*_audio)];
     _observer(LFHostSessionEventAdvanceFinished, frame, audioSamples,
-              _audioCapacity);
+              _audioCapacity, latestButtons);
   }
   [self publishFrame:frame];
   return YES;
@@ -586,7 +601,7 @@ static NSData *lf_display_bytes(NSData *raw) {
     lf_status status = lf_create("muhtari-ntsc-v1", NULL, &self->_instance);
     [self releaseCoreCall];
     if (self->_instance != NULL && self->_observer != nil) {
-      self->_observer(LFHostSessionEventInstanceCreated, nil, nil, 0U);
+      self->_observer(LFHostSessionEventInstanceCreated, nil, nil, 0U, 0U);
     }
     if (status != LF_OK || self->_instance == NULL) {
       contentBytes = nil;
@@ -618,14 +633,14 @@ static NSData *lf_display_bytes(NSData *raw) {
       return;
     }
     if (self->_observer != nil) {
-      self->_observer(LFHostSessionEventLoadStarted, nil, nil, 0U);
+      self->_observer(LFHostSessionEventLoadStarted, nil, nil, 0U, 0U);
     }
     status = lf_load(self->_instance, &load, &loaded);
     [self releaseCoreCall];
     contentBytes = nil;
     if (self->_observer != nil) {
-      self->_observer(LFHostSessionEventContentReleased, nil, nil, 0U);
-      self->_observer(LFHostSessionEventLoadFinished, nil, nil, 0U);
+      self->_observer(LFHostSessionEventContentReleased, nil, nil, 0U, 0U);
+      self->_observer(LFHostSessionEventLoadFinished, nil, nil, 0U, 0U);
     }
     if (status != LF_OK || loaded.loaded != 1U ||
         loaded.content_size_bytes != load.content_size_bytes) {
@@ -639,7 +654,7 @@ static NSData *lf_display_bytes(NSData *raw) {
       return;
     }
     if (self->_observer != nil) {
-      self->_observer(LFHostSessionEventLoadAccepted, nil, nil, 0U);
+      self->_observer(LFHostSessionEventLoadAccepted, nil, nil, 0U, 0U);
     }
     self->_videoBytes = (size_t)self->_profile.video_width *
                         (size_t)self->_profile.video_height;
@@ -659,7 +674,8 @@ static NSData *lf_display_bytes(NSData *raw) {
       return;
     }
     if (self->_observer != nil) {
-      self->_observer(LFHostSessionEventOutputBuffersAllocated, nil, nil, 0U);
+      self->_observer(LFHostSessionEventOutputBuffersAllocated, nil, nil, 0U,
+                      0U);
     }
     @synchronized(self) {
       self->_opening = NO;
@@ -734,7 +750,8 @@ static NSData *lf_display_bytes(NSData *raw) {
     if (self->_instance != NULL) {
       (void)lf_destroy(&self->_instance);
       if (self->_observer != nil) {
-        self->_observer(LFHostSessionEventInstanceDestroyed, nil, nil, 0U);
+        self->_observer(LFHostSessionEventInstanceDestroyed, nil, nil, 0U,
+                        0U);
       }
     }
     free(self->_video);

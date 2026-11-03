@@ -433,10 +433,12 @@ static BOOL lf_write_test_result(NSString *path);
       }
       __block BOOL destroyed = NO;
       observer = ^(LFHostSessionEvent event, LFHostFrame *frame,
-                   NSData *audioSamples, NSUInteger capacity) {
+                   NSData *audioSamples, NSUInteger capacity,
+                   uint32_t inputButtons) {
         (void)frame;
         (void)audioSamples;
         (void)capacity;
+        (void)inputButtons;
         LFHostApplicationDelegate *observerSelf = weakSelf;
         if (observerSelf == nil) {
           return;
@@ -475,6 +477,8 @@ static BOOL lf_write_test_result(NSString *path);
               ++observerSelf->_testInstancesDestroyed;
               break;
             case LFHostSessionEventAdvanceFinished:
+            case LFHostSessionEventInputSampled:
+            case LFHostSessionEventCoreAdvanceStarted:
               break;
           }
         }
