@@ -80,6 +80,18 @@ native_smoke_read_supervisor_state() {
     exited)
       [ "$#" -eq 3 ] || return 2
       smoke_supervisor_exit_status=$2
+      case "$smoke_supervisor_exit_status" in
+        ''|*[!0123456789]*) return 2 ;;
+      esac
+      while [ "${smoke_supervisor_exit_status#0}" != "$smoke_supervisor_exit_status" ]; do
+        smoke_supervisor_exit_status=${smoke_supervisor_exit_status#0}
+      done
+      [ -n "$smoke_supervisor_exit_status" ] || smoke_supervisor_exit_status=0
+      [ "${#smoke_supervisor_exit_status}" -le 3 ] || return 2
+      case "$smoke_supervisor_exit_status" in
+        0|[1-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5]) ;;
+        *) return 2 ;;
+      esac
       smoke_supervisor_ack=$3
       ;;
     unknown)

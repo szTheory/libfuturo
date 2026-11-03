@@ -163,6 +163,11 @@ fake_reap_launcher() {
   LAUNCHER_REAPED=1
 }
 
+SUPERVISOR_STATUS_REAPED=0
+fake_reap_status_supervisor() {
+  SUPERVISOR_STATUS_REAPED=1
+}
+
 fake_preserve_scratch() {
   PRESERVED_SCRATCH=$1
 }
@@ -438,6 +443,45 @@ if native_smoke_read_supervisor_state "$SUPERVISOR_STATUS_CONTROL_FILE"; then
 else
   [ "$?" -eq 2 ]
 fi
+
+printf 'exited 0000 0\n' > "$SUPERVISOR_STATUS_CONTROL_FILE"
+native_smoke_read_supervisor_state "$SUPERVISOR_STATUS_CONTROL_FILE"
+[ "$smoke_supervisor_exit_status" = 0 ]
+
+for MALFORMED_EXIT_STATUS in invalid -1 256 18446744073709551616; do
+  printf 'exited %s 0\n' "$MALFORMED_EXIT_STATUS" > "$SUPERVISOR_STATUS_CONTROL_FILE"
+  if native_smoke_supervisor_is_running "$SUPERVISOR_STATUS_CONTROL_FILE"; then
+    echo "malformed exited status '$MALFORMED_EXIT_STATUS' was accepted" >&2
+    exit 1
+  else
+    [ "$?" -eq 2 ]
+  fi
+
+  SUPERVISOR_STATUS_REAPED=0
+  if native_smoke_stop_owned_child \
+      71 fake_supervisor_status_signal fake_supervisor_status_is_running \
+      fake_app_sleep 1 1 fake_reap_status_supervisor; then
+    echo "malformed exited status '$MALFORMED_EXIT_STATUS' entered the reap path" >&2
+    exit 1
+  else
+    [ "$?" -eq 2 ]
+  fi
+  [ "$SUPERVISOR_STATUS_REAPED" -eq 0 ]
+
+  reset_app
+  reset_launcher
+  LAUNCHER_SCENARIO=graceful
+  if native_smoke_cleanup_failed_run \
+      fake_stop_launcher fake_terminate_supervisor_status fake_preserve_scratch \
+      fake_remove_scratch /tmp/malformed-supervisor-scratch; then
+    echo "malformed exited status '$MALFORMED_EXIT_STATUS' incorrectly allowed scratch removal" >&2
+    exit 1
+  else
+    [ "$?" -eq 2 ]
+  fi
+  [ "$PRESERVED_SCRATCH" = /tmp/malformed-supervisor-scratch ]
+  [ -z "$REMOVED_SCRATCH" ]
+done
 
 # A child may write valid smoke results and then exit unsuccessfully. Its
 # supervisor records and returns that exact status; the runner's success gate
