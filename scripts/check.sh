@@ -240,6 +240,7 @@ EXPECTED_REQUIRED_TESTS=(
   muhtari_guest_limit
   muhtari_test_seam_scope
   muhtari_package_modes
+  installed_macos_host
   nesturbator_load_corpus
   instrumentation_scope
   nesturbator_load_allocations
@@ -444,6 +445,7 @@ muhtari_session|muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d
 muhtari_load_refusals|muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass
 muhtari_frame_boundaries|muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass
 muhtari_example|muhtari_example: fixture=owned-a78-linear-16k bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256 source=project-authored-C-generator license=Apache-2.0 example=partial-and-steady-public-session result=pass
+installed_macos_host|installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass
 muhtari_oracle_negative_control|muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1
 muhtari_guest_limit|muhtari_guest_limit: cumulative=UINT32_MAX exact one-over=rejected zero-work=noop next-native-interval=oracle-match allocation-free-advances=4 create-failure-ordinals=complete setup-allocations=measured result=pass
 muhtari_test_seam_scope|muhtari_test_seam_scope: production=absent test=private result=pass
