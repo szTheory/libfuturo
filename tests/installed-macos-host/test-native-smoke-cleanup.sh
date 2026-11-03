@@ -204,8 +204,7 @@ native_smoke_cleanup_successful_run \
 
 reset_control_case stuck
 if native_smoke_cleanup_failed_run \
-    fake_stop_supervised_app fake_preserve_scratch fake_remove_scratch \
-    /tmp/native-smoke-scratch; then
+    fake_stop_supervised_app fake_preserve_scratch /tmp/native-smoke-scratch; then
   echo 'cleanup accepted an app instance that survived force termination' >&2
   exit 1
 else
@@ -214,6 +213,20 @@ fi
 [ "$CONTROL_REQUESTS" = 'TERMINATE FORCE_TERMINATE' ]
 [ "$CONTROL_REAPED" -eq 0 ]
 [ "$CONTROL_PRESERVED" = /tmp/native-smoke-scratch ]
+[ -z "$CONTROL_REMOVED" ]
+
+reset_control_case graceful
+if native_smoke_cleanup_failed_run \
+    fake_stop_supervised_app fake_preserve_scratch \
+    /tmp/native-smoke-failed-confirmed; then
+  :
+else
+  echo 'failed run cleanup rejected confirmed app termination' >&2
+  exit 1
+fi
+[ "$CONTROL_STATE" = terminated ]
+[ "$CONTROL_REAPED" -eq 1 ]
+[ "$CONTROL_PRESERVED" = /tmp/native-smoke-failed-confirmed ]
 [ -z "$CONTROL_REMOVED" ]
 
 reset_control_case graceful
@@ -232,4 +245,4 @@ fi
 [ -z "$CONTROL_REMOVED" ]
 [ -z "$CONTROL_MARKER" ]
 
-printf 'native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-unknown result=pass\n'
+printf 'native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass\n'

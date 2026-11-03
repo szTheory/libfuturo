@@ -73,17 +73,17 @@ preserve_smoke_scratch() {
   if native_smoke_read_supervisor_state "$SUPERVISOR_STATUS"; then
     case "$smoke_supervisor_state" in
       starting|running)
-        echo "native host smoke: cleanup could not be confirmed; preserving $1; app state=$smoke_supervisor_state" >&2
+        echo "native host smoke: preserving diagnostic scratch $1; app state=$smoke_supervisor_state" >&2
         ;;
       terminated)
-        echo "native host smoke: supervisor cleanup could not be confirmed; preserving $1; app termination was reported" >&2
+        echo "native host smoke: preserving diagnostic scratch $1; exact app termination was reported" >&2
         ;;
       unknown)
-        echo "native host smoke: app state is unknown; preserving $1" >&2
+        echo "native host smoke: preserving diagnostic scratch $1; app state is unknown" >&2
         ;;
     esac
   else
-    echo "native host smoke: supervisor state could not be read; preserving $1" >&2
+    echo "native host smoke: preserving diagnostic scratch $1; supervisor state could not be read" >&2
   fi
 }
 remove_smoke_scratch() {
@@ -118,8 +118,7 @@ cleanup() {
   trap - EXIT
   if [ "$STATUS" -ne 0 ]; then
     if native_smoke_cleanup_failed_run \
-        stop_supervised_app preserve_smoke_scratch remove_smoke_scratch \
-        "$SCRATCH"; then
+        stop_supervised_app preserve_smoke_scratch "$SCRATCH"; then
       :
     else
       CLEANUP_STATUS=$?
