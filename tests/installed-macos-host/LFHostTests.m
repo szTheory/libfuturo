@@ -67,7 +67,8 @@ int main(int argc, const char *argv[]) {
     __block BOOL snapshotStayedImmutable = NO;
     __block BOOL opened = NO;
     __block BOOL steadyStarted = NO;
-    __block BOOL failed = NO;
+    __block BOOL observerFailed = NO;
+    __block BOOL callbackFailed = NO;
 
     LFHostClock clock = ^uint64_t{
       @synchronized(clockLock) {
@@ -80,7 +81,7 @@ int main(int argc, const char *argv[]) {
                                        NSUInteger audioCapacitySamples) {
       if (event == LFHostSessionEventAdvanceStarted) {
         if (activeCalls != 0U) {
-          failed = YES;
+          observerFailed = YES;
         }
         ++activeCalls;
         ++startedCalls;
@@ -92,7 +93,7 @@ int main(int argc, const char *argv[]) {
       if (event == LFHostSessionEventAdvanceFinished) {
         if (activeCalls != 1U || frame == nil || audioSamples == nil ||
             audioCapacitySamples != 801U) {
-          failed = YES;
+          observerFailed = YES;
         }
         if (activeCalls > 0U) {
           --activeCalls;
@@ -118,11 +119,8 @@ int main(int argc, const char *argv[]) {
               lf_muhtari_oracle_steady_image(frame.rawIndices.bytes, 320U,
                                              UINT8_C(0x33)) != 0;
           steadyPcmValid = pcm_matches(audioSamples, steadySamples, 1U);
-          snapshotStayedImmutable =
-              firstFrame != nil && retainedFirstRaw != nil &&
-              [retainedFirstRaw isEqualToData:firstFrame.rawIndices];
         } else {
-          failed = YES;
+          observerFailed = YES;
         }
         return;
       }
@@ -137,6 +135,7 @@ int main(int argc, const char *argv[]) {
           if (frame.sequence == 1U) {
             firstFrame = frame;
             retainedFirstRaw = [frame.rawIndices copy];
+            [session setInputButtons:0U];
             [session
                 startSteadyUpdatesWithCompletion:^(BOOL success,
                                                     NSString *message) {
@@ -144,18 +143,21 @@ int main(int argc, const char *argv[]) {
                   ++startCompletions;
                   steadyStarted = success;
                   if (!success) {
-                    failed = YES;
+                    callbackFailed = YES;
                     [session stopWithCompletion:^{
                       dispatch_semaphore_signal(stopped);
                     }];
                   }
                 }];
           } else if (frame.sequence == 2U) {
+            snapshotStayedImmutable =
+                retainedFirstRaw != nil &&
+                [retainedFirstRaw isEqualToData:firstFrame.rawIndices];
             [session stopWithCompletion:^{
               dispatch_semaphore_signal(stopped);
             }];
           } else {
-            failed = YES;
+            callbackFailed = YES;
             [session stopWithCompletion:^{
               dispatch_semaphore_signal(stopped);
             }];
@@ -168,6 +170,7 @@ int main(int argc, const char *argv[]) {
       return fail("session construction");
     }
 
+    [session setInputButtons:UINT32_C(0x0001)];
     [session openContentAtPath:[NSString stringWithUTF8String:argv[1]]
                     completion:^(BOOL success, NSString *message) {
                       ++openCompletions;
@@ -175,7 +178,7 @@ int main(int argc, const char *argv[]) {
                       if (!success) {
                         (void)fprintf(stderr, "host_tracer: open error: %s\n",
                                       message.UTF8String);
-                        failed = YES;
+                      callbackFailed = YES;
                         [session stopWithCompletion:^{
                           dispatch_semaphore_signal(stopped);
                         }];
@@ -190,7 +193,8 @@ int main(int argc, const char *argv[]) {
     }
     dispatch_sync(callbackQueue, ^{});
 
-    if (failed || !opened || !steadyStarted || frameCount != 2U ||
+    if (observerFailed || callbackFailed || !opened || !steadyStarted ||
+        frameCount != 2U ||
         openCompletions != 1U || startCompletions != 1U ||
         startedCalls != 2U || finishedCalls != 2U || activeCalls != 0U ||
         maximumActiveCalls != 1U || destroyEvents != 1U ||
@@ -199,6 +203,40 @@ int main(int argc, const char *argv[]) {
         firstCapacity != 801U || steadyCapacity != 801U ||
         !firstImageValid || !steadyImageValid || !firstPcmValid ||
         !steadyPcmValid || !snapshotStayedImmutable) {
+      if (firstFrame != nil && !firstImageValid) {
+        const uint8_t *pixels = firstFrame.rawIndices.bytes;
+        size_t mismatch = 0U;
+        for (; mismatch < firstFrame.rawIndices.length; ++mismatch) {
+          const size_t y = mismatch / 320U;
+          const size_t x = mismatch % 320U;
+          uint8_t expected = 0U;
+          if (y == LF_MUHTARI_ORACLE_FIRST_BACKGROUND_ROW &&
+              x >= LF_MUHTARI_ORACLE_FIRST_CHANGED_PIXEL) {
+            expected = UINT8_C(0x11);
+          } else if (y > LF_MUHTARI_ORACLE_FIRST_BACKGROUND_ROW) {
+            expected = UINT8_C(0x11);
+          }
+          if (pixels[mismatch] != expected) {
+            break;
+          }
+        }
+        const size_t y = mismatch / 320U;
+        const size_t x = mismatch % 320U;
+        const uint8_t expected =
+            (y == LF_MUHTARI_ORACLE_FIRST_BACKGROUND_ROW &&
+             x >= LF_MUHTARI_ORACLE_FIRST_CHANGED_PIXEL) ||
+                    y > LF_MUHTARI_ORACLE_FIRST_BACKGROUND_ROW
+                ? UINT8_C(0x11)
+                : UINT8_C(0x00);
+        (void)fprintf(stderr,
+                      "host_tracer: first image mismatch offset=%lu actual=%02x "
+                      "expected=%02x\n",
+                      (unsigned long)mismatch,
+                      mismatch < firstFrame.rawIndices.length
+                          ? pixels[mismatch]
+                          : UINT8_C(0x00),
+                      expected);
+      }
       (void)fprintf(stderr,
                     "host_tracer: frames=%lu calls=%lu/%lu active=%lu "
                     "destroy=%lu samples=%lu,%lu capacity=%lu,%lu "

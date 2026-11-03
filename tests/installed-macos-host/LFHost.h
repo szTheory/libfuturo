@@ -36,6 +36,9 @@ typedef void (^LFHostSessionObserver)(LFHostSessionEvent event,
                                       NSData *_Nullable audioSamples,
                                       NSUInteger audioCapacitySamples);
 
+/* Private installed-host contract. Frames are immutable owned snapshots.
+   Observer calls run on the session's serial core-owner queue; frame handlers
+   and completions run on the configured callback queue. */
 @interface LFHostSession : NSObject
 @property(nonatomic, copy) LFHostFrameHandler frameHandler;
 - (instancetype)initWithFrameHandler:(LFHostFrameHandler)frameHandler;
@@ -43,9 +46,10 @@ typedef void (^LFHostSessionObserver)(LFHostSessionEvent event,
                        callbackQueue:(dispatch_queue_t)callbackQueue
                                clock:(nullable LFHostClock)clock
                             observer:(nullable LFHostSessionObserver)observer;
+- (void)setInputButtons:(uint32_t)buttons;
 - (void)openContentAtPath:(NSString *)path completion:(LFHostCompletion)completion;
 - (void)startSteadyUpdatesWithCompletion:(LFHostCompletion)completion;
-- (void)stopWithCompletion:(LFHostStopCompletion)completion;
+- (void)stopWithCompletion:(nullable LFHostStopCompletion)completion;
 @end
 
 NS_ASSUME_NONNULL_END

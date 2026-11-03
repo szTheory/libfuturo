@@ -3,7 +3,8 @@ set -eu
 MODE=${1---smoke}
 if [ "$MODE" != "--smoke" ] && [ "$MODE" != "--save-restart" ] &&
    [ "$MODE" != "--muhtari-session" ] &&
-   [ "$MODE" != "--muhtari-save-restart" ]; then
+   [ "$MODE" != "--muhtari-save-restart" ] &&
+   [ "$MODE" != "--macos-host" ]; then
   echo "relocation consumer: unsupported mode '$MODE'" >&2
   exit 2
 fi
@@ -71,6 +72,8 @@ STAGE_PREFIX="$STAGE_ROOT/prefix"
 MOVED_PREFIX="$SCRATCH/moved-prefix"
 CONSUMER_SOURCE="$SCRATCH/consumer-source"
 CONSUMER_BUILD="$SCRATCH/consumer-build"
+HOST_CONSUMER_SOURCE="$SCRATCH/macos-host-source"
+HOST_CONSUMER_BUILD="$SCRATCH/macos-host-build"
 AMBIENT_NESTURBATOR_DIR="$SCRATCH/ambient-nesturbator"
 AMBIENT_MUHTARI_DIR="$SCRATCH/ambient-muhtari"
 REPORT_TMP="$SCRATCH/relocation-report.txt"
@@ -169,6 +172,8 @@ elif [ "$MODE" = "--muhtari-session" ]; then
   printf 'format=libfuturo-relocation-muhtari-session-v1\n' > "$REPORT_TMP"
 elif [ "$MODE" = "--muhtari-save-restart" ]; then
   printf 'format=libfuturo-relocation-muhtari-save-restart-v1\n' > "$REPORT_TMP"
+elif [ "$MODE" = "--macos-host" ]; then
+  printf 'format=libfuturo-relocation-macos-host-v1\n' > "$REPORT_TMP"
 else
   printf 'format=libfuturo-relocation-smoke-v1\n' > "$REPORT_TMP"
 fi
@@ -331,6 +336,12 @@ fi
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_save.c" "$CONSUMER_SOURCE/muhtari_save.c"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_save_oracle.h" "$CONSUMER_SOURCE/muhtari_save_oracle.h"
 /bin/cp "$ROOT_DIR/cmake/ExpectMuhtariOracleFailure.cmake" "$CONSUMER_SOURCE/ExpectMuhtariOracleFailure.cmake"
+if [ "$MODE" = "--macos-host" ]; then
+  /bin/mkdir -p "$HOST_CONSUMER_SOURCE"
+  /bin/cp -R "$ROOT_DIR/tests/installed-macos-host/." "$HOST_CONSUMER_SOURCE/"
+  /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_oracle.h" \
+    "$HOST_CONSUMER_SOURCE/muhtari_oracle.h"
+fi
 /bin/mv "$STAGE_ROOT" "$SCRATCH/original-stage"
 /bin/mv "$SCRATCH/original-stage/prefix" "$MOVED_PREFIX"
 /bin/rmdir "$SCRATCH/original-stage"
@@ -569,6 +580,65 @@ printf 'muhtari-fixture-provenance=project-authored-C-generator license=Apache-2
 printf 'muhtari-fixture-generator=C17 %s\n' "$CLANG_VERSION" >> "$REPORT_TMP"
 printf 'muhtari-fixture-generation: checked=16512 source=project-authored-C-generator license=Apache-2.0 output=build-only result=pass\n' \
   >> "$REPORT_TMP"
+if [ "$MODE" = "--macos-host" ]; then
+  if run_isolated_stage macos-host-configure 60 /usr/bin/env -i \
+      "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+      "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
+      -S "$HOST_CONSUMER_SOURCE" -B "$HOST_CONSUMER_BUILD" \
+      -DEXPECTED_INSTALL_PREFIX="$MOVED_PREFIX" \
+      -DMUHTARI_FIXTURE_PATH="$MUHTARI_FIXTURE_PATH" \
+      -DMUHTARI_ORACLE_INCLUDE_DIR="$HOST_CONSUMER_SOURCE" \
+      -Dnesturbator_DIR="$AMBIENT_NESTURBATOR_DIR" \
+      -Dmuhtari_DIR="$AMBIENT_MUHTARI_DIR" \
+      -DCMAKE_PREFIX_PATH="$MOVED_PREFIX" \
+      -DCMAKE_FIND_ROOT_PATH="$MOVED_PREFIX" \
+      -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
+      -DCMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH=FALSE \
+      -DCMAKE_FIND_USE_PACKAGE_ROOT_PATH=FALSE \
+      -DCMAKE_FIND_USE_PACKAGE_REGISTRY=FALSE \
+      -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=FALSE \
+      -DCMAKE_FIND_PACKAGE_NO_PACKAGE_REGISTRY=TRUE \
+      -DCMAKE_FIND_PACKAGE_NO_SYSTEM_PACKAGE_REGISTRY=TRUE \
+      -DCMAKE_BUILD_TYPE=Debug \
+      -DCMAKE_C_COMPILER="$CLANG_PATH" \
+      -DCMAKE_OBJC_COMPILER="$CLANG_PATH" \
+      -DCMAKE_OSX_ARCHITECTURES=arm64 \
+      -DCMAKE_OSX_SYSROOT="$SDK_PATH"; then
+    :
+  else
+    exit "$?"
+  fi
+  if run_isolated_stage macos-host-build 90 /usr/bin/env -i \
+      "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+      "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
+      --build "$HOST_CONSUMER_BUILD" --target installed_macos_host host_tracer --parallel 2; then
+    :
+  else
+    exit "$?"
+  fi
+  if run_isolated_stage macos-host 90 ctest \
+      --test-dir "$HOST_CONSUMER_BUILD" --output-on-failure --verbose \
+      --no-tests=error --output-junit "$SCRATCH/macos-host.junit.xml"; then
+    :
+  else
+    exit "$?"
+  fi
+  HOST_MARKER='installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass'
+  TRACER_MARKER='host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass destroy=once result=pass'
+  if ! grep -Fq "$HOST_MARKER" "$SCRATCH/macos-host.log"; then
+    echo 'relocation consumer: installed native host did not emit its exact smoke marker' >&2
+    cat "$SCRATCH/macos-host.log" >&2
+    exit 1
+  fi
+  if ! grep -Fq "$TRACER_MARKER" "$SCRATCH/macos-host.log"; then
+    echo 'relocation consumer: installed host tracer did not emit its exact marker' >&2
+    cat "$SCRATCH/macos-host.log" >&2
+    exit 1
+  fi
+  printf 'macos-host=passed\n' >> "$REPORT_TMP"
+  printf 'macos-host-marker=%s\n' "$HOST_MARKER" >> "$REPORT_TMP"
+  printf 'macos-host-tracer-marker=%s\n' "$TRACER_MARKER" >> "$REPORT_TMP"
+fi
 MUHTARI_SESSION_STARTED=$(date +%s)
 if run_isolated_stage muhtari-session 30 /usr/bin/env -i \
     "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
@@ -982,6 +1052,9 @@ elif [ "$MODE" = "--muhtari-session" ]; then
   printf 'relocation consumer: Muhtari session passed; evidence=%s\n' "$REPORT_REL"
 elif [ "$MODE" = "--muhtari-save-restart" ]; then
   printf 'relocation consumer: Muhtari save/restart passed; evidence=%s\n' "$REPORT_REL"
+elif [ "$MODE" = "--macos-host" ]; then
+  printf '%s\n' 'installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass'
+  printf 'relocation consumer: macOS host passed; evidence=%s\n' "$REPORT_REL"
 else
   printf 'relocation consumer: smoke passed; evidence=%s\n' "$REPORT_REL"
 fi
