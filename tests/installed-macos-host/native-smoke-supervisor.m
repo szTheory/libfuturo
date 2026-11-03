@@ -19,10 +19,11 @@
 #include <time.h>
 #include <unistd.h>
 
-typedef enum {
-  LFRequestTerminate,
-  LFRequestForceTerminate,
-} LFTerminationRequest;
+#include "native-smoke-protocol.h"
+
+static bool lf_supervisor_protocol_handler(void *context,
+                                           LFTerminationRequest request,
+                                           uint64_t sequence);
 
 static uint64_t lf_monotonic_milliseconds(void) {
   struct timespec now;
@@ -93,47 +94,9 @@ static int lf_write_status(NSString *statusPath, const char *state,
   return 0;
 }
 
-static bool lf_parse_request(const char *line, LFTerminationRequest *request,
-                             uint64_t *sequence) {
-  const char *digits;
-  if (strncmp(line, "TERMINATE ", 10U) == 0) {
-    *request = LFRequestTerminate;
-    digits = line + 10U;
-  } else if (strncmp(line, "FORCE_TERMINATE ", 16U) == 0) {
-    *request = LFRequestForceTerminate;
-    digits = line + 16U;
-  } else {
-    return false;
-  }
-
-  if (*digits == '\0') {
-    return false;
-  }
-  uint64_t parsed = 0U;
-  for (const unsigned char *character = (const unsigned char *)digits;
-       *character != (unsigned char)'\0'; ++character) {
-    if (*character < (unsigned char)'0' ||
-        *character > (unsigned char)'9') {
-      return false;
-    }
-    uint64_t digit = (uint64_t)(*character - (unsigned char)'0');
-    if (parsed > (UINT64_MAX - digit) / UINT64_C(10)) {
-      return false;
-    }
-    parsed = parsed * UINT64_C(10) + digit;
-  }
-  if (parsed == 0U) {
-    return false;
-  }
-  *sequence = parsed;
-  return true;
-}
-
 @interface LFNativeSmokeSupervisor : NSObject {
 @private
-  char _controlLine[512];
-  size_t _controlLineLength;
-  BOOL _discardingControlLine;
+  LFSmokeProtocol _controlProtocol;
 }
 @property(nonatomic, copy) NSString *statusPath;
 @property(nonatomic, strong) NSRunningApplication *application;
@@ -143,8 +106,8 @@ static bool lf_parse_request(const char *line, LFTerminationRequest *request,
 @property(nonatomic) BOOL normalTerminationSent;
 @property(nonatomic) BOOL forceTerminationRequested;
 @property(nonatomic) BOOL failed;
-@property(nonatomic) uint64_t lastSequence;
 @property(nonatomic) uint64_t forceDeadlineMilliseconds;
+- (BOOL)handleRequest:(LFTerminationRequest)request sequence:(uint64_t)sequence;
 - (int)runWithBundlePath:(NSString *)bundlePath
                arguments:(NSArray<NSString *> *)arguments;
 @end
@@ -152,8 +115,9 @@ static bool lf_parse_request(const char *line, LFTerminationRequest *request,
 @implementation LFNativeSmokeSupervisor
 
 - (BOOL)publishState:(const char *)state errorCode:(int)errorCode {
-  if (lf_write_status(self.statusPath, state, self.lastSequence, errorCode) ==
-      0) {
+  if (lf_write_status(self.statusPath, state,
+                      lf_smoke_protocol_last_sequence(&_controlProtocol),
+                      errorCode) == 0) {
     return YES;
   }
   (void)fprintf(stderr, "native smoke supervisor: cannot write status: %s\n",
@@ -213,21 +177,8 @@ static bool lf_parse_request(const char *line, LFTerminationRequest *request,
   return [self publishState:"running" errorCode:0];
 }
 
-- (BOOL)handleRequestLine:(const char *)line {
-  LFTerminationRequest request;
-  uint64_t sequence = 0U;
-  if (!lf_parse_request(line, &request, &sequence)) {
-    (void)fprintf(stderr,
-                  "native smoke supervisor: malformed control request ignored\n");
-    return YES;
-  }
-  if (sequence <= self.lastSequence) {
-    (void)fprintf(stderr,
-                  "native smoke supervisor: stale control request ignored\n");
-    return YES;
-  }
-
-  self.lastSequence = sequence;
+- (BOOL)handleRequest:(LFTerminationRequest)request sequence:(uint64_t)sequence {
+  (void)sequence;
   if (self.application == nil) {
     if (request == LFRequestForceTerminate) {
       [self publishUnknown:ESRCH
@@ -281,31 +232,11 @@ static bool lf_parse_request(const char *line, LFTerminationRequest *request,
     return NO;
   }
 
-  for (ssize_t index = 0; index < count; ++index) {
-    char character = bytes[index];
-    if (character == '\n') {
-      if (!_discardingControlLine) {
-        _controlLine[_controlLineLength] = '\0';
-        if (![self handleRequestLine:_controlLine]) {
-          return NO;
-        }
-      }
-      _controlLineLength = 0U;
-      _discardingControlLine = NO;
-    } else if (_discardingControlLine) {
-      continue;
-    } else if (character == '\0' ||
-               _controlLineLength + 1U >= sizeof(_controlLine)) {
-      _controlLineLength = 0U;
-      _discardingControlLine = YES;
-      (void)fprintf(stderr,
-                    "native smoke supervisor: malformed or oversized control request ignored\n");
-    } else {
-      _controlLine[_controlLineLength] = character;
-      ++_controlLineLength;
-    }
-  }
-  return YES;
+  return lf_smoke_protocol_feed(&_controlProtocol, bytes, (size_t)count,
+                                lf_supervisor_protocol_handler,
+                                (__bridge void *)self)
+             ? YES
+             : NO;
 }
 
 - (BOOL)launchBundleAtPath:(NSString *)bundlePath
@@ -370,6 +301,7 @@ static bool lf_parse_request(const char *line, LFTerminationRequest *request,
 
 - (int)runWithBundlePath:(NSString *)bundlePath
                arguments:(NSArray<NSString *> *)arguments {
+  lf_smoke_protocol_init(&_controlProtocol);
   if (![self publishState:"starting" errorCode:0]) {
     return 2;
   }
@@ -405,6 +337,13 @@ static bool lf_parse_request(const char *line, LFTerminationRequest *request,
   }
 }
 @end
+
+static bool lf_supervisor_protocol_handler(void *context,
+                                           LFTerminationRequest request,
+                                           uint64_t sequence) {
+  LFNativeSmokeSupervisor *supervisor = (__bridge LFNativeSmokeSupervisor *)context;
+  return [supervisor handleRequest:request sequence:sequence] ? true : false;
+}
 
 int main(int argc, char **argv) {
   @autoreleasepool {
