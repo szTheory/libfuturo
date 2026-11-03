@@ -282,13 +282,15 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
   [self disarm];
   if (_player != nil) {
     [_player stop];
-    _playerStopped = !_player.isPlaying;
+    _playerStopped = [self playerStoppedPostconditionForIsPlaying:
+                                 _player.isPlaying];
   } else {
     _playerStopped = YES;
   }
   if (_engine != nil) {
     [_engine stop];
-    _engineStopped = !_engine.isRunning;
+    _engineStopped = [self engineStoppedPostconditionForIsRunning:
+                                 _engine.isRunning];
   } else {
     _engineStopped = YES;
   }
@@ -316,11 +318,27 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
 }
 
 - (LFAudioOutputEvidence)evidence {
-  LFAudioOutputEvidence result = {0.0, 0U, 0U, 0U, 0U, false, false, false,
-                                  false, false};
+  LFAudioOutputEvidence result = {
+      .outputSampleRate = 0.0,
+      .outputChannels = 0U,
+      .dataPlayedBackCount = 0U,
+      .outstandingBuffers = 0U,
+      .pendingCallbacks = 0U,
+      .droppedPackets = 0U,
+      .primeDelayMilliseconds = 0U,
+      .lockFree = false,
+      .outputFormatValid = false,
+      .playerStopped = false,
+      .engineStopped = false,
+      .callbacksQuiescent = false,
+  };
   if (_callbackState != nil) {
     result.dataPlayedBackCount = (uint64_t)lf_audio_buffer_pool_data_played_back(
         &_callbackState->pool);
+    result.outstandingBuffers =
+        (uint64_t)lf_audio_buffer_pool_outstanding(&_callbackState->pool);
+    result.pendingCallbacks =
+        (uint64_t)lf_audio_buffer_pool_callbacks_pending(&_callbackState->pool);
     result.droppedPackets =
         (uint64_t)lf_audio_buffer_pool_dropped_packets(&_callbackState->pool);
   }
@@ -362,6 +380,14 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
 
 - (AVAudioFormat *)sourceFormat {
   return _sourceFormat;
+}
+
+- (BOOL)playerStoppedPostconditionForIsPlaying:(BOOL)isPlaying {
+  return !isPlaying;
+}
+
+- (BOOL)engineStoppedPostconditionForIsRunning:(BOOL)isRunning {
+  return !isRunning;
 }
 
 @end

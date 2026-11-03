@@ -90,6 +90,8 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
     macos-host-open-retry-marker macos-host-cli-retry-marker
     macos-host-tracer-marker macos-host-content-marker macos-host-input-marker
     macos-host-timing-marker macos-host-display-marker
+    macos-host-audio-test-marker macos-host-audio-marker
+    macos-host-audio-evidence
     macos-host-lifecycle-close-marker macos-host-lifecycle-quit-marker
     macos-host-lifecycle-error-marker macos-host-lifecycle-marker)
   foreach(_field IN LISTS _required_fields)
@@ -151,7 +153,7 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
   endif()
 
   set(_expected_tests host_tracer host_content host_input host_input_session
-    host_timing host_display native_window_smoke native_smoke_cleanup_controls
+    host_timing host_display host_audio native_window_smoke native_smoke_cleanup_controls
     native_smoke_protocol_controls native_open_retry native_lifecycle)
   set(_reported_tests)
   string(REPLACE "\r" "" _normalized "${report}")
@@ -252,8 +254,9 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
     "macos-host-content-marker|host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass"
     "macos-host-content-marker|host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass"
     "macos-host-input-marker|host_input: mappings=10 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=pass"
-    "macos-host-timing-marker|host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered result=pass"
+    "macos-host-timing-marker|host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered audio-close=reserved,disarm,owner-drain,player-stop,engine-stop,quiescent stop-controls=detected result=pass"
     "macos-host-display-marker|host_display: indices=13 channels=RGBA8 alpha=opaque raw=unchanged startup=partial capture=layer-scale1,2 geometry=fit,letterbox,nonmultiple,downscale,nearest mailbox=latest,one-invalidation raw-control=detected rgb-control=detected result=pass"
+    "macos-host-audio-test-marker|host_audio: pool=capacity5 frames=54,800,801 bounds=checked drop=newest tokens=duplicate,stale rejected retirement=concurrent lock-free=10/10 manual=s16-mono-48000 blocks=54,800,801 order=pass completion=retired callback=pool-only forbidden-controls=guest,player-stop-rejected result=pass"
     "macos-host-lifecycle-close-marker|installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass"
     "macos-host-lifecycle-quit-marker|installed_macos_host: lifecycle=quit phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass"
     "macos-host-lifecycle-error-marker|installed_macos_host: lifecycle=close phase=load-error owner-drained=pass main-sentinel=pass error-suppressed=pass destroy=once result=pass"
@@ -274,11 +277,30 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
       return()
     endif()
   endforeach()
+  macos_host_value("${report}" "macos-host-audio-marker"
+    _audio_marker _audio_marker_count)
+  if(NOT _audio_marker_count EQUAL 1 OR
+     NOT _audio_marker MATCHES
+       "^installed_macos_host: audio=system source=s16-native,mono,48000 output-rate=[1-9][0-9]* output-channels=[1-9][0-9]* dataPlayedBack=[1-9][0-9]* pool-drops=[0-9]+ prime-delay-ms=[0-9]+ player-stopped=true engine-stopped=true result=pass$")
+    set("${output_proof}" FALSE PARENT_SCOPE)
+    set("${output_detail}" "host-audio-marker-invalid" PARENT_SCOPE)
+    return()
+  endif()
+  macos_host_value("${report}" "macos-host-audio-evidence"
+    _audio_evidence_summary _audio_evidence_summary_count)
+  if(NOT _audio_evidence_summary_count EQUAL 1 OR
+     NOT _audio_evidence_summary STREQUAL
+       "system-path,completion,format,player-stop,engine-stop:validated")
+    set("${output_proof}" FALSE PARENT_SCOPE)
+    set("${output_detail}" "host-audio-evidence-summary-invalid" PARENT_SCOPE)
+    return()
+  endif()
 
   set(_artifact_kinds libfuturo_archive nesturbator_archive muhtari_archive
     diagnostic_fixture host_executable host_tracer_executable
     host_content_executable host_input_executable
     host_input_session_executable host_timing_executable host_display_executable
+    host_audio_executable
     package_resolution ctest_inventory ctest_junit ctest_log ctest_process_facts)
   set(_artifact_seen)
   string(REPLACE "\r" "" _normalized "${report}")
@@ -351,7 +373,7 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
   endforeach()
   foreach(_artifact_kind host_executable host_tracer_executable
       host_content_executable host_input_executable host_input_session_executable
-      host_timing_executable host_display_executable)
+      host_timing_executable host_display_executable host_audio_executable)
     if(NOT EXISTS "${_artifact_path_${_artifact_kind}}")
       set("${output_proof}" FALSE PARENT_SCOPE)
       set("${output_detail}" "host-executable-identity-missing" PARENT_SCOPE)
@@ -584,8 +606,15 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
     set("${output_detail}" "host-ctest-log-marker-missing" PARENT_SCOPE)
     return()
   endif()
+  macos_host_ctest_line_present("${_ctest_log}" "8: ${_audio_marker}"
+    _audio_log_marker_present)
+  if(NOT _audio_log_marker_present)
+    set("${output_proof}" FALSE PARENT_SCOPE)
+    set("${output_detail}" "host-audio-marker-not-bound-to-smoke" PARENT_SCOPE)
+    return()
+  endif()
   macos_host_line_present("${_ctest_log}"
-    "8: native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass"
+    "9: native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass"
     _cleanup_controls_log_marker_present)
   if(NOT _cleanup_controls_log_marker_present)
     set("${output_proof}" FALSE PARENT_SCOPE)
@@ -593,7 +622,7 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
     return()
   endif()
   macos_host_line_present("${_ctest_log}"
-    "9: native_smoke_protocol_controls: malformed=signed,zero,overflow,trailing nul=ignored oversized=ignored stale=rejected recovery=handled result=pass"
+    "10: native_smoke_protocol_controls: malformed=signed,zero,overflow,trailing nul=ignored oversized=ignored stale=rejected recovery=handled result=pass"
     _protocol_controls_log_marker_present)
   if(NOT _protocol_controls_log_marker_present)
     set("${output_proof}" FALSE PARENT_SCOPE)
@@ -602,7 +631,7 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
   endif()
   macos_host_value("${report}" "macos-host-open-retry-marker"
     _open_retry_marker _unused)
-  macos_host_line_present("${_ctest_log}" "10: ${_open_retry_marker}"
+  macos_host_line_present("${_ctest_log}" "11: ${_open_retry_marker}"
     _open_retry_log_marker_present)
   if(NOT _open_retry_log_marker_present)
     set("${output_proof}" FALSE PARENT_SCOPE)
@@ -611,7 +640,7 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
   endif()
   macos_host_value("${report}" "macos-host-cli-retry-marker"
     _cli_retry_marker _unused)
-  macos_host_line_present("${_ctest_log}" "10: ${_cli_retry_marker}"
+  macos_host_line_present("${_ctest_log}" "11: ${_cli_retry_marker}"
     _cli_retry_log_marker_present)
   if(NOT _cli_retry_log_marker_present)
     set("${output_proof}" FALSE PARENT_SCOPE)
@@ -712,7 +741,7 @@ endfunction()
 function(macos_host_control_report root output_report)
   file(MAKE_DIRECTORY "${root}")
   set(_names host_tracer host_content host_input host_input_session host_timing
-    host_display native_window_smoke native_smoke_cleanup_controls
+    host_display host_audio native_window_smoke native_smoke_cleanup_controls
     native_smoke_protocol_controls native_open_retry native_lifecycle)
   set(_inventory_tests "")
   set(_junit_cases "")
@@ -723,25 +752,27 @@ function(macos_host_control_report root output_report)
   endforeach()
   string(REGEX REPLACE ",$" "" _inventory_tests "${_inventory_tests}")
   set(_inventory "{\"kind\":\"ctestInfo\",\"tests\":[${_inventory_tests}]}\n")
-  set(_junit "<testsuites><testsuite tests=\"11\" failures=\"0\" disabled=\"0\" skipped=\"0\">\n${_junit_cases}</testsuite></testsuites>\n")
+  set(_junit "<testsuites><testsuite tests=\"12\" failures=\"0\" disabled=\"0\" skipped=\"0\">\n${_junit_cases}</testsuite></testsuites>\n")
   set(_process "format=libfuturo-host-ctest-process-v1\nctest_pid=1234\nexit_status=0\nsignal=none\ntimed_out=no\n")
   set(_resolution "format=libfuturo-host-package-resolution-v1\nlibfuturo=lib/cmake/libfuturo\nnesturbator=lib/cmake/nesturbator\nmuhtari=lib/cmake/muhtari\n")
   set(_markers
-    "7: installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass\n"
-    "7: installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass\n"
-    "10: installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass\n"
-    "10: installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass\n"
+    "8: installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass\n"
+    "8: installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass\n"
+    "11: installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass\n"
+    "11: installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass\n"
     "1: host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass\n"
     "2: host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass\n"
     "3: host_input: mappings=10 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=pass\n"
-    "5: host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered result=pass\n"
+    "5: host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered audio-close=reserved,disarm,owner-drain,player-stop,engine-stop,quiescent stop-controls=detected result=pass\n"
     "6: host_display: indices=13 channels=RGBA8 alpha=opaque raw=unchanged startup=partial capture=layer-scale1,2 geometry=fit,letterbox,nonmultiple,downscale,nearest mailbox=latest,one-invalidation raw-control=detected rgb-control=detected result=pass\n"
-    "8: native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass\n"
-    "9: native_smoke_protocol_controls: malformed=signed,zero,overflow,trailing nul=ignored oversized=ignored stale=rejected recovery=handled result=pass\n"
-    "11: installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass\n"
-    "11: installed_macos_host: lifecycle=quit phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass\n"
-    "11: installed_macos_host: lifecycle=close phase=load-error owner-drained=pass main-sentinel=pass error-suppressed=pass destroy=once result=pass\n"
-    "11: native_lifecycle: cases=advance-close,advance-quit,load-error-close result=pass\n")
+    "7: host_audio: pool=capacity5 frames=54,800,801 bounds=checked drop=newest tokens=duplicate,stale rejected retirement=concurrent lock-free=10/10 manual=s16-mono-48000 blocks=54,800,801 order=pass completion=retired callback=pool-only forbidden-controls=guest,player-stop-rejected result=pass\n"
+    "8: installed_macos_host: audio=system source=s16-native,mono,48000 output-rate=48000 output-channels=2 dataPlayedBack=1 pool-drops=0 prime-delay-ms=41 player-stopped=true engine-stopped=true result=pass\n"
+    "9: native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass\n"
+    "10: native_smoke_protocol_controls: malformed=signed,zero,overflow,trailing nul=ignored oversized=ignored stale=rejected recovery=handled result=pass\n"
+    "12: installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass\n"
+    "12: installed_macos_host: lifecycle=quit phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass\n"
+    "12: installed_macos_host: lifecycle=close phase=load-error owner-drained=pass main-sentinel=pass error-suppressed=pass destroy=once result=pass\n"
+    "12: native_lifecycle: cases=advance-close,advance-quit,load-error-close result=pass\n")
   string(JOIN "" _log ${_markers})
 
   set(_report
@@ -774,8 +805,11 @@ function(macos_host_control_report root output_report)
     "macos-host-tracer-marker=host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass\n"
     "macos-host-content-marker=host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass\n"
     "macos-host-input-marker=host_input: mappings=10 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=pass\n"
-    "macos-host-timing-marker=host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered result=pass\n"
+    "macos-host-timing-marker=host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered audio-close=reserved,disarm,owner-drain,player-stop,engine-stop,quiescent stop-controls=detected result=pass\n"
     "macos-host-display-marker=host_display: indices=13 channels=RGBA8 alpha=opaque raw=unchanged startup=partial capture=layer-scale1,2 geometry=fit,letterbox,nonmultiple,downscale,nearest mailbox=latest,one-invalidation raw-control=detected rgb-control=detected result=pass\n"
+    "macos-host-audio-test-marker=host_audio: pool=capacity5 frames=54,800,801 bounds=checked drop=newest tokens=duplicate,stale rejected retirement=concurrent lock-free=10/10 manual=s16-mono-48000 blocks=54,800,801 order=pass completion=retired callback=pool-only forbidden-controls=guest,player-stop-rejected result=pass\n"
+    "macos-host-audio-marker=installed_macos_host: audio=system source=s16-native,mono,48000 output-rate=48000 output-channels=2 dataPlayedBack=1 pool-drops=0 prime-delay-ms=41 player-stopped=true engine-stopped=true result=pass\n"
+    "macos-host-audio-evidence=system-path,completion,format,player-stop,engine-stop:validated\n"
     "macos-host-lifecycle-close-marker=installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass\n"
     "macos-host-lifecycle-quit-marker=installed_macos_host: lifecycle=quit phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass\n"
     "macos-host-lifecycle-error-marker=installed_macos_host: lifecycle=close phase=load-error owner-drained=pass main-sentinel=pass error-suppressed=pass destroy=once result=pass\n"
@@ -799,6 +833,7 @@ function(macos_host_control_report root output_report)
     "host_input_session_executable|relocation-reports/host-artifacts/control/host_input_session|input session bytes\n"
     "host_timing_executable|relocation-reports/host-artifacts/control/host_timing|timing bytes\n"
     "host_display_executable|relocation-reports/host-artifacts/control/host_display|display bytes\n"
+    "host_audio_executable|relocation-reports/host-artifacts/control/host_audio|audio bytes\n"
     "package_resolution|relocation-reports/host-artifacts/control/package-resolution.txt|${_resolution}"
     "ctest_inventory|relocation-reports/host-artifacts/control/ctest-inventory.json|${_inventory}"
     "ctest_junit|relocation-reports/host-artifacts/control/ctest-junit.xml|${_junit}"
@@ -929,10 +964,56 @@ function(macos_host_run_controls)
     "${_changed_production_view_marker}" "${_artifact_root}"
     host-required-marker-missing reject)
   reset_valid_host_control()
+  string(REGEX REPLACE "macos-host-audio-marker=[^\n]*\n" ""
+    _missing_audio_marker "${_valid_report}")
+  macos_host_assert_control("missing-live-audio-marker"
+    "${_missing_audio_marker}" "${_artifact_root}"
+    host-required-field-missing-or-duplicate reject)
+  reset_valid_host_control()
+  string(REPLACE
+    "source=s16-native,mono,48000 output-rate=48000"
+    "source=s16-native,stereo,48000 output-rate=48000"
+    _audio_wrong_source "${_valid_report}")
+  macos_host_assert_control("altered-audio-source-format"
+    "${_audio_wrong_source}" "${_artifact_root}"
+    host-audio-marker-invalid reject)
+  reset_valid_host_control()
+  string(REPLACE
+    "source=s16-native,mono,48000 output-rate=48000"
+    "source=s16-native,mono,48000 output-rate=0"
+    _audio_zero_rate "${_valid_report}")
+  macos_host_assert_control("zero-audio-output-rate"
+    "${_audio_zero_rate}" "${_artifact_root}"
+    host-audio-marker-invalid reject)
+  reset_valid_host_control()
+  string(REPLACE "dataPlayedBack=1" "dataPlayedBack=0"
+    _audio_zero_completion "${_valid_report}")
+  macos_host_assert_control("zero-audio-completion-count"
+    "${_audio_zero_completion}" "${_artifact_root}"
+    host-audio-marker-invalid reject)
+  reset_valid_host_control()
+  string(REPLACE "player-stopped=true" "player-stopped=false"
+    _audio_player_running "${_valid_report}")
+  macos_host_assert_control("player-stop-omitted"
+    "${_audio_player_running}" "${_artifact_root}"
+    host-audio-marker-invalid reject)
+  reset_valid_host_control()
+  string(REPLACE "engine-stopped=true" "engine-stopped=false"
+    _audio_engine_running "${_valid_report}")
+  macos_host_assert_control("engine-stop-omitted"
+    "${_audio_engine_running}" "${_artifact_root}"
+    host-audio-marker-invalid reject)
+  reset_valid_host_control()
+  string(REPLACE "output-rate=48000" "output-rate=44100"
+    _audio_identity_mismatch "${_valid_report}")
+  macos_host_assert_control("live-audio-marker-unbound"
+    "${_audio_identity_mismatch}" "${_artifact_root}"
+    host-audio-marker-not-bound-to-smoke reject)
+  reset_valid_host_control()
   file(READ "${_root}/relocation-reports/host-artifacts/control/ctest-log.txt"
     _production_view_log)
   string(REPLACE
-    "7: installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass\n"
+    "8: installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass\n"
     ""
     _missing_production_view_log "${_production_view_log}")
   macos_host_replace_control_artifact("${_root}" "${_valid_report}"
@@ -945,7 +1026,7 @@ function(macos_host_run_controls)
   file(READ "${_root}/relocation-reports/host-artifacts/control/ctest-log.txt"
     _cleanup_controls_log)
   string(REPLACE
-    "8: native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass\n"
+    "9: native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass\n"
     ""
     _missing_cleanup_controls_log "${_cleanup_controls_log}")
   macos_host_replace_control_artifact("${_root}" "${_valid_report}"
@@ -958,7 +1039,7 @@ function(macos_host_run_controls)
   file(READ "${_root}/relocation-reports/host-artifacts/control/ctest-log.txt"
     _protocol_controls_log)
   string(REPLACE
-    "9: native_smoke_protocol_controls: malformed=signed,zero,overflow,trailing nul=ignored oversized=ignored stale=rejected recovery=handled result=pass\n"
+    "10: native_smoke_protocol_controls: malformed=signed,zero,overflow,trailing nul=ignored oversized=ignored stale=rejected recovery=handled result=pass\n"
     ""
     _missing_protocol_controls_log "${_protocol_controls_log}")
   macos_host_replace_control_artifact("${_root}" "${_valid_report}"
@@ -971,7 +1052,7 @@ function(macos_host_run_controls)
   file(READ "${_root}/relocation-reports/host-artifacts/control/ctest-log.txt"
     _cleanup_wrong_test_log)
   string(REPLACE
-    "8: native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass\n"
+    "9: native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass\n"
     "7: native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass\n"
     _cleanup_wrong_test_log "${_cleanup_wrong_test_log}")
   macos_host_replace_control_artifact("${_root}" "${_valid_report}"
@@ -983,7 +1064,7 @@ function(macos_host_run_controls)
   file(READ "${_root}/relocation-reports/host-artifacts/control/ctest-log.txt"
     _protocol_wrong_test_log)
   string(REPLACE
-    "9: native_smoke_protocol_controls: malformed=signed,zero,overflow,trailing nul=ignored oversized=ignored stale=rejected recovery=handled result=pass\n"
+    "10: native_smoke_protocol_controls: malformed=signed,zero,overflow,trailing nul=ignored oversized=ignored stale=rejected recovery=handled result=pass\n"
     "8: native_smoke_protocol_controls: malformed=signed,zero,overflow,trailing nul=ignored oversized=ignored stale=rejected recovery=handled result=pass\n"
     _protocol_wrong_test_log "${_protocol_wrong_test_log}")
   macos_host_replace_control_artifact("${_root}" "${_valid_report}"
@@ -995,11 +1076,11 @@ function(macos_host_run_controls)
   file(READ "${_root}/relocation-reports/host-artifacts/control/ctest-log.txt"
     _retry_log)
   string(REPLACE
-    "10: installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass\n"
+    "11: installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass\n"
     "8: installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass\n"
     _retry_wrong_test_log "${_retry_log}")
   string(REPLACE
-    "10: installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass\n"
+    "11: installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass\n"
     "8: installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass\n"
     _retry_wrong_test_log "${_retry_wrong_test_log}")
   macos_host_replace_control_artifact("${_root}" "${_valid_report}"
@@ -1144,7 +1225,7 @@ function(macos_host_run_controls)
   macos_host_assert_control("duplicate-conflicting-field" "${_valid_report}"
     "${_artifact_root}" host-report-duplicate-field reject)
   message(STATUS
-    "macos_host_evidence_controls: cases=complete,missing-registration,reordered-report-tests,reordered-inventory-tests,reordered-junit-tests,missing-report,native-marker,missing-cleanup-marker,missing-protocol-marker,cleanup-marker-wrong-test,protocol-marker-wrong-test,retry-markers-wrong-test,nonzero,timeout,cancelled,skipped,disabled,evidence-free,wrong-pin,wrong-source,package-resolution,artifact-identities,isolation-stage,headless-only,unsupported,duplicate,absolute-path,pid-trailing-garbage result=pass")
+    "macos_host_evidence_controls: cases=complete,missing-registration,reordered-report-tests,reordered-inventory-tests,reordered-junit-tests,missing-report,native-marker,missing-cleanup-marker,missing-protocol-marker,cleanup-marker-wrong-test,protocol-marker-wrong-test,retry-markers-wrong-test,audio-missing-format-completion-player-stop-engine-stop-identity,nonzero,timeout,cancelled,skipped,disabled,evidence-free,wrong-pin,wrong-source,package-resolution,artifact-identities,isolation-stage,headless-only,unsupported,duplicate,absolute-path,pid-trailing-garbage result=pass")
 endfunction()
 
 if(DEFINED MACOS_HOST_EVIDENCE_MODE AND

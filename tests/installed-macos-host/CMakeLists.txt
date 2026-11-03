@@ -232,6 +232,16 @@ target_compile_options(host_display PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
+add_executable(host_audio LFHostAudioTests.m LFAudioBufferPool.c LFAudioOutput.m)
+target_link_libraries(host_audio PRIVATE
+  "${FOUNDATION_FRAMEWORK}"
+  "${AVFAUDIO_FRAMEWORK}"
+)
+target_compile_options(host_audio PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
+)
+
 add_executable(native_smoke_supervisor
   native-smoke-supervisor.m native-smoke-protocol.c)
 target_link_libraries(native_smoke_supervisor PRIVATE
@@ -289,7 +299,7 @@ if(BUILD_TESTING)
   )
   set_tests_properties(host_timing PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered result=pass"
+      "host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered audio-close=reserved,disarm,owner-drain,player-stop,engine-stop,quiescent stop-controls=detected result=pass"
     TIMEOUT 20
   )
 
@@ -299,6 +309,13 @@ if(BUILD_TESTING)
   set_tests_properties(host_display PROPERTIES
     PASS_REGULAR_EXPRESSION
       "host_display: indices=13 channels=RGBA8 alpha=opaque raw=unchanged startup=partial capture=layer-scale1,2 geometry=fit,letterbox,nonmultiple,downscale,nearest mailbox=latest,one-invalidation raw-control=detected rgb-control=detected result=pass"
+    TIMEOUT 30
+  )
+
+  add_test(NAME host_audio COMMAND "$<TARGET_FILE:host_audio>")
+  set_tests_properties(host_audio PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "host_audio: pool=capacity5 frames=54,800,801 bounds=checked drop=newest tokens=duplicate,stale rejected retirement=concurrent lock-free=10/10 manual=s16-mono-48000 blocks=54,800,801 order=pass completion=retired callback=pool-only forbidden-controls=guest,player-stop-rejected result=pass"
     TIMEOUT 30
   )
 

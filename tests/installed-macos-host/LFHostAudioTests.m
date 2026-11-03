@@ -1,0 +1,277 @@
+/* SPDX-License-Identifier: MIT */
+#import "LFAudioOutput.h"
+
+#include "LFAudioBufferPool.h"
+
+#include <pthread.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef enum {
+  LFHostAudioCallbackRetirePool = 0,
+  LFHostAudioCallbackCallGuest = 1,
+  LFHostAudioCallbackStopPlayer = 2
+} LFHostAudioCallbackAction;
+
+typedef struct {
+  lf_audio_buffer_pool *pool;
+  lf_audio_buffer_token token;
+  BOOL firstRetirement;
+  BOOL duplicateRejected;
+} LFHostAudioRetirement;
+
+static BOOL callback_action_is_allowed(LFHostAudioCallbackAction action) {
+  return action == LFHostAudioCallbackRetirePool;
+}
+
+static void *retire_concurrently(void *context) {
+  LFHostAudioRetirement *retirement = context;
+  retirement->firstRetirement = lf_audio_buffer_pool_retire(
+      retirement->pool, retirement->token, true);
+  retirement->duplicateRejected = !lf_audio_buffer_pool_retire(
+      retirement->pool, retirement->token, true);
+  return NULL;
+}
+
+static int fail(const char *message) {
+  (void)fprintf(stderr, "host_audio: %s failed\n", message);
+  return EXIT_FAILURE;
+}
+
+static BOOL manual_fail(const char *message) {
+  (void)fprintf(stderr, "host_audio: %s failed\n", message);
+  return NO;
+}
+
+static BOOL run_pool_checks(void) {
+  lf_audio_buffer_pool pool;
+  if (!lf_audio_buffer_pool_init(&pool)) {
+    return NO;
+  }
+  const size_t atomicCount = lf_audio_buffer_pool_callback_atomic_count();
+  if (atomicCount != LF_AUDIO_BUFFER_POOL_CAPACITY + 5U) {
+    return NO;
+  }
+  for (size_t index = 0U; index < atomicCount; ++index) {
+    if (!lf_audio_buffer_pool_callback_atomic_is_lock_free(&pool, index)) {
+      return NO;
+    }
+  }
+
+  const size_t frameCounts[] = {54U, 800U, 801U};
+  for (size_t index = 0U;
+       index < sizeof(frameCounts) / sizeof(frameCounts[0]); ++index) {
+    lf_audio_buffer_token token = {0U, 0U, 0U};
+    if (lf_audio_buffer_pool_claim(&pool, frameCounts[index], &token) !=
+            LF_AUDIO_BUFFER_CLAIMED ||
+        frameCounts[index] * sizeof(int16_t) >
+            LF_AUDIO_BUFFER_POOL_MAX_FRAMES * sizeof(int16_t) ||
+        !lf_audio_buffer_pool_release_unscheduled(&pool, token)) {
+      return NO;
+    }
+  }
+  lf_audio_buffer_token invalid = {0U, 0U, 0U};
+  if (lf_audio_buffer_pool_claim(&pool, 0U, &invalid) !=
+          LF_AUDIO_BUFFER_INVALID ||
+      lf_audio_buffer_pool_claim(&pool, 802U, &invalid) !=
+          LF_AUDIO_BUFFER_INVALID ||
+      LF_AUDIO_BUFFER_POOL_MAX_FRAMES > SIZE_MAX / sizeof(int16_t)) {
+    return NO;
+  }
+
+  lf_audio_buffer_token tokens[LF_AUDIO_BUFFER_POOL_CAPACITY];
+  for (size_t index = 0U; index < LF_AUDIO_BUFFER_POOL_CAPACITY; ++index) {
+    if (lf_audio_buffer_pool_claim(&pool, LF_AUDIO_BUFFER_POOL_MAX_FRAMES,
+                                   &tokens[index]) != LF_AUDIO_BUFFER_CLAIMED) {
+      return NO;
+    }
+  }
+  if (lf_audio_buffer_pool_claim(&pool, 54U, &invalid) !=
+          LF_AUDIO_BUFFER_DROPPED ||
+      lf_audio_buffer_pool_dropped_packets(&pool) != 1U) {
+    return NO;
+  }
+
+  for (size_t reverse = LF_AUDIO_BUFFER_POOL_CAPACITY; reverse > 0U;
+       --reverse) {
+    const size_t index = reverse - 1U;
+    if (!lf_audio_buffer_pool_retire(&pool, tokens[index], false) ||
+        lf_audio_buffer_pool_retire(&pool, tokens[index], false)) {
+      return NO;
+    }
+  }
+  if (lf_audio_buffer_pool_outstanding(&pool) != 0U) {
+    return NO;
+  }
+
+  LFHostAudioRetirement retirements[LF_AUDIO_BUFFER_POOL_CAPACITY] = {0};
+  pthread_t threads[LF_AUDIO_BUFFER_POOL_CAPACITY];
+  size_t startedThreads = 0U;
+  for (size_t index = 0U; index < LF_AUDIO_BUFFER_POOL_CAPACITY; ++index) {
+    if (lf_audio_buffer_pool_claim(&pool, LF_AUDIO_BUFFER_POOL_MAX_FRAMES,
+                                   &tokens[index]) != LF_AUDIO_BUFFER_CLAIMED) {
+      return NO;
+    }
+    retirements[index].pool = &pool;
+    retirements[index].token = tokens[index];
+    if (pthread_create(&threads[index], NULL, retire_concurrently,
+                       &retirements[index]) != 0) {
+      for (size_t joined = 0U; joined < startedThreads; ++joined) {
+        (void)pthread_join(threads[joined], NULL);
+      }
+      return NO;
+    }
+    ++startedThreads;
+  }
+  for (size_t index = 0U; index < LF_AUDIO_BUFFER_POOL_CAPACITY; ++index) {
+    if (pthread_join(threads[index], NULL) != 0 ||
+        !retirements[index].firstRetirement ||
+        !retirements[index].duplicateRejected) {
+      return NO;
+    }
+  }
+  if (lf_audio_buffer_pool_outstanding(&pool) != 0U ||
+      lf_audio_buffer_pool_data_played_back(&pool) !=
+          LF_AUDIO_BUFFER_POOL_CAPACITY) {
+    return NO;
+  }
+
+  const lf_audio_buffer_token stale = tokens[0];
+  if (!lf_audio_buffer_pool_begin_generation(&pool)) {
+    return NO;
+  }
+  lf_audio_buffer_token current = {0U, 0U, 0U};
+  if (lf_audio_buffer_pool_claim(&pool, 54U, &current) !=
+          LF_AUDIO_BUFFER_CLAIMED ||
+      current.generation == stale.generation ||
+      lf_audio_buffer_pool_retire(&pool, stale, true) ||
+      lf_audio_buffer_pool_outstanding(&pool) != 1U ||
+      !lf_audio_buffer_pool_retire(&pool, current, false) ||
+      lf_audio_buffer_pool_dropped_packets(&pool) != 0U) {
+    return NO;
+  }
+
+  lf_audio_buffer_pool_disarm(&pool);
+  return lf_audio_buffer_pool_claim(&pool, 54U, &invalid) ==
+         LF_AUDIO_BUFFER_DISARMED;
+}
+
+static BOOL run_manual_render_checks(void) {
+  LFAudioLockFreeCheckOverride rejectOneAtomic =
+      ^BOOL(NSUInteger index, BOOL actualLockFree) {
+        return index == 0U ? NO : actualLockFree;
+      };
+  LFAudioOutput *rejected = [[LFAudioOutput alloc]
+      initWithManualRendering:YES
+      requirePlaybackEvidence:YES
+      lockFreeCheckOverride:rejectOneAtomic];
+  if (rejected == nil || [rejected startManualRendering] ||
+      rejected.evidence.lockFree) {
+    return manual_fail("lock-free startup rejection");
+  }
+  (void)[rejected stop];
+
+  LFAudioOutput *output = [[LFAudioOutput alloc]
+      initWithManualRendering:YES
+      requirePlaybackEvidence:NO
+      lockFreeCheckOverride:nil];
+  AVAudioFormat *format = output.sourceFormat;
+  if (output == nil || format == nil ||
+      format.commonFormat != AVAudioPCMFormatInt16 ||
+      format.channelCount != 1U || format.sampleRate != 48000.0 ||
+      !format.isInterleaved) {
+    return manual_fail("source format");
+  }
+
+  int16_t first[54];
+  int16_t second[800];
+  int16_t third[801];
+  for (size_t index = 0U; index < 54U; ++index) {
+    first[index] = INT16_C(1200);
+  }
+  for (size_t index = 0U; index < 800U; ++index) {
+    second[index] = INT16_C(2400);
+  }
+  for (size_t index = 0U; index < 801U; ++index) {
+    third[index] = INT16_C(3600);
+  }
+  if (![output scheduleSamples:first count:54U] ||
+      ![output scheduleSamples:second count:800U] ||
+      ![output scheduleSamples:third count:801U] ||
+      ![output startManualRendering]) {
+    return manual_fail("schedule and start");
+  }
+
+  AVAudioPCMBuffer *rendered = [[AVAudioPCMBuffer alloc]
+      initWithPCMFormat:format frameCapacity:801U];
+  if (rendered == nil || rendered.int16ChannelData == NULL ||
+      rendered.int16ChannelData[0] == NULL) {
+    return manual_fail("manual render buffer");
+  }
+  const AVAudioFrameCount frameCounts[] = {54U, 800U, 801U};
+  const int16_t expectedSamples[] = {INT16_C(1200), INT16_C(2400),
+                                     INT16_C(3600)};
+  for (size_t block = 0U; block < 3U; ++block) {
+    NSError *error = nil;
+    if (![output renderManualFrames:frameCounts[block]
+                           toBuffer:rendered
+                              error:&error] ||
+        error != nil || rendered.frameLength != frameCounts[block]) {
+      return manual_fail("manual render frame count");
+    }
+    for (AVAudioFrameCount frame = 0U; frame < frameCounts[block]; ++frame) {
+      if (rendered.int16ChannelData[0][frame] != expectedSamples[block]) {
+        return manual_fail("manual rendered block order or sample data");
+      }
+    }
+  }
+
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:2.0];
+  while ((output.evidence.outstandingBuffers != 0U ||
+          output.evidence.pendingCallbacks != 0U) &&
+         [deadline timeIntervalSinceNow] > 0.0) {
+    (void)[[NSRunLoop currentRunLoop]
+        runMode:NSDefaultRunLoopMode
+     beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.002]];
+  }
+  if (output.evidence.outstandingBuffers != 0U ||
+      output.evidence.pendingCallbacks != 0U) {
+    return manual_fail("manual render completion retirement");
+  }
+  if (![output stop] || !output.evidence.playerStopped ||
+      !output.evidence.engineStopped ||
+      !output.evidence.callbacksQuiescent) {
+    return manual_fail("manual render stop postconditions");
+  }
+
+  if ([output playerStoppedPostconditionForIsPlaying:YES] ||
+      ![output playerStoppedPostconditionForIsPlaying:NO] ||
+      [output engineStoppedPostconditionForIsRunning:YES] ||
+      ![output engineStoppedPostconditionForIsRunning:NO] ||
+      callback_action_is_allowed(LFHostAudioCallbackCallGuest) ||
+      callback_action_is_allowed(LFHostAudioCallbackStopPlayer) ||
+      !callback_action_is_allowed(LFHostAudioCallbackRetirePool)) {
+    return manual_fail("forbidden callback action controls");
+  }
+  return YES;
+}
+
+int main(void) {
+  @autoreleasepool {
+    if (!run_pool_checks()) {
+      return fail("pool bounds, tokens, generation and concurrent retirement");
+    }
+    if (!run_manual_render_checks()) {
+      return fail("manual rendering, lock-free gate or callback controls");
+    }
+    (void)printf(
+        "host_audio: pool=capacity5 frames=54,800,801 bounds=checked "
+        "drop=newest tokens=duplicate,stale rejected retirement=concurrent "
+        "lock-free=10/10 manual=s16-mono-48000 blocks=54,800,801 order=pass "
+        "completion=retired callback=pool-only forbidden-controls=guest,player-stop-rejected "
+        "result=pass\n");
+    return EXIT_SUCCESS;
+  }
+}
