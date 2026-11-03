@@ -105,6 +105,7 @@ find_library(FOUNDATION_FRAMEWORK Foundation REQUIRED)
 find_library(QUARTZCORE_FRAMEWORK QuartzCore REQUIRED)
 find_library(COREGRAPHICS_FRAMEWORK CoreGraphics REQUIRED)
 find_library(UNIFORMTYPEIDENTIFIERS_FRAMEWORK UniformTypeIdentifiers REQUIRED)
+find_program(CODESIGN_EXECUTABLE codesign REQUIRED)
 
 add_executable(installed_macos_host MACOSX_BUNDLE
   main.m LFHostSession.m LFContentReader.m LFInputState.m)
@@ -113,6 +114,12 @@ set_target_properties(installed_macos_host PROPERTIES
   MACOSX_BUNDLE_BUNDLE_NAME libfuturo
   MACOSX_BUNDLE_SHORT_VERSION_STRING 0.1
   MACOSX_BUNDLE_BUNDLE_VERSION 0.1.0
+)
+add_custom_command(TARGET installed_macos_host POST_BUILD
+  COMMAND "${CODESIGN_EXECUTABLE}" --force --sign -
+    "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+  COMMENT "Signing the completed host app bundle"
+  VERBATIM
 )
 target_link_libraries(installed_macos_host PRIVATE
   libfuturo::libfuturo
@@ -155,6 +162,20 @@ target_compile_options(host_input PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
+add_executable(host_input_session
+  LFHostInputTests.m LFHostSession.m LFContentReader.m LFInputState.m)
+target_include_directories(host_input_session PRIVATE
+  "${MUHTARI_ORACLE_INCLUDE_DIR}")
+target_link_libraries(host_input_session PRIVATE
+  libfuturo::libfuturo
+  "${APPKIT_FRAMEWORK}"
+  "${FOUNDATION_FRAMEWORK}"
+)
+target_compile_options(host_input_session PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
+)
+
 if(BUILD_TESTING)
   add_test(NAME host_tracer
     COMMAND "$<TARGET_FILE:host_tracer>" "${MUHTARI_FIXTURE_PATH}"
@@ -177,6 +198,15 @@ if(BUILD_TESTING)
     PASS_REGULAR_EXPRESSION
       "host_input: mappings=10 repeats=pass focus=first-responder,window,app lost result=pass"
     TIMEOUT 15
+  )
+
+  add_test(NAME host_input_session
+    COMMAND "$<TARGET_FILE:host_input_session>" "${MUHTARI_FIXTURE_PATH}"
+  )
+  set_tests_properties(host_input_session PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "host_input_session: samples=15 native=10 release=pass both=pass mixed=pass held=pass later-change=pass queue-barrier=pass main-sentinel=pass pcm=valid result=pass"
+    TIMEOUT 20
   )
 
   add_test(NAME native_window_smoke
