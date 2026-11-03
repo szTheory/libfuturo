@@ -761,7 +761,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
       "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
       --build "$HOST_CONSUMER_BUILD" --target installed_macos_host \
       host_tracer host_content host_input host_input_session host_timing \
-      host_display native_smoke_supervisor native_smoke_protocol_controls \
+      host_display host_audio native_smoke_supervisor native_smoke_protocol_controls \
       --parallel 2; then
     :
   else
@@ -872,8 +872,9 @@ if [ "$HOST_MODE" -eq 1 ]; then
   TRACER_MARKER='host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass'
   CONTENT_MARKER='host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass'
   INPUT_MARKER='host_input: mappings=10 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=pass'
-  TIMING_MARKER='host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered result=pass'
+  TIMING_MARKER='host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered audio-close=reserved,disarm,owner-drain,player-stop,engine-stop,quiescent stop-controls=detected result=pass'
   DISPLAY_MARKER='host_display: indices=13 channels=RGBA8 alpha=opaque raw=unchanged startup=partial capture=layer-scale1,2 geometry=fit,letterbox,nonmultiple,downscale,nearest mailbox=latest,one-invalidation raw-control=detected rgb-control=detected result=pass'
+  AUDIO_TEST_MARKER='host_audio: pool=capacity5 frames=54,800,801 bounds=checked drop=newest tokens=duplicate,stale rejected retirement=concurrent lock-free=10/10 manual=s16-mono-48000 blocks=54,800,801 order=pass completion=retired callback=pool-only forbidden-controls=guest,player-stop-rejected result=pass'
   LIFECYCLE_CLOSE_MARKER='installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass'
   LIFECYCLE_QUIT_MARKER='installed_macos_host: lifecycle=quit phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass'
   LIFECYCLE_ERROR_MARKER='installed_macos_host: lifecycle=close phase=load-error owner-drained=pass main-sentinel=pass error-suppressed=pass destroy=once result=pass'
@@ -927,6 +928,11 @@ if [ "$HOST_MODE" -eq 1 ]; then
     cat "$SCRATCH/macos-host.log" >&2
     exit 1
   fi
+  if ! grep -Fq "$AUDIO_TEST_MARKER" "$SCRATCH/macos-host.log"; then
+    echo 'relocation consumer: fixed-pool and manual-render audio tests did not emit their marker' >&2
+    cat "$SCRATCH/macos-host.log" >&2
+    exit 1
+  fi
   for marker in "$LIFECYCLE_CLOSE_MARKER" "$LIFECYCLE_QUIT_MARKER" \
       "$LIFECYCLE_ERROR_MARKER" "$LIFECYCLE_MARKER"; do
     if ! grep -Fq "$marker" "$SCRATCH/macos-host.log"; then
@@ -945,6 +951,28 @@ if [ "$HOST_MODE" -eq 1 ]; then
   printf 'macos-host-input-marker=%s\n' "$INPUT_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-timing-marker=%s\n' "$TIMING_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-display-marker=%s\n' "$DISPLAY_MARKER" >> "$REPORT_TMP"
+  printf 'macos-host-audio-test-marker=%s\n' "$AUDIO_TEST_MARKER" >> "$REPORT_TMP"
+  AUDIO_MARKER_COUNT=$(awk '
+    /installed_macos_host: audio=system / {
+      line = $0
+      sub(/^[0-9]+: /, "", line)
+      marker = line
+      count++
+    }
+    END { print count + 0 }
+  ' "$SCRATCH/macos-host.log")
+  AUDIO_MARKER=$(awk '/installed_macos_host: audio=system / {
+    line = $0
+    sub(/^[0-9]+: /, "", line)
+    print line
+  }' "$SCRATCH/macos-host.log")
+  if [ "$AUDIO_MARKER_COUNT" -ne 1 ] || [ -z "$AUDIO_MARKER" ]; then
+    echo 'relocation consumer: live-audio marker is missing or duplicated in native smoke evidence' >&2
+    exit 1
+  fi
+  printf 'macos-host-audio-marker=%s\n' "$AUDIO_MARKER" >> "$REPORT_TMP"
+  printf 'macos-host-audio-evidence=system-path,completion,format,player-stop,engine-stop:validated\n' \
+    >> "$REPORT_TMP"
   printf 'macos-host-content-marker=%s\n' "$CONTENT_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-lifecycle-close-marker=%s\n' "$LIFECYCLE_CLOSE_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-lifecycle-quit-marker=%s\n' "$LIFECYCLE_QUIT_MARKER" >> "$REPORT_TMP"
@@ -956,7 +984,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
   printf 'macos-host-ctest-exit=0\nmacos-host-ctest-signal=none\nmacos-host-ctest-timed-out=no\n' \
     >> "$REPORT_TMP"
   for host_test in host_tracer host_content host_input host_input_session \
-      host_timing host_display native_window_smoke native_smoke_cleanup_controls \
+      host_timing host_display host_audio native_window_smoke native_smoke_cleanup_controls \
       native_smoke_protocol_controls native_open_retry native_lifecycle; do
     printf 'macos-host-ctest-test=%s|passed\n' "$host_test" >> "$REPORT_TMP"
   done
@@ -995,7 +1023,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
     "$HOST_CONSUMER_BUILD/installed_macos_host.app/Contents/MacOS/installed_macos_host" \
     installed_macos_host
   for host_test in host_tracer host_content host_input host_input_session \
-      host_timing host_display; do
+      host_timing host_display host_audio; do
     copy_macos_host_artifact "${host_test}_executable" \
       "$HOST_CONSUMER_BUILD/$host_test" "$host_test"
   done

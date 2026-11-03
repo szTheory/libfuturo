@@ -18,6 +18,8 @@ typedef struct LFAudioOutputEvidence {
   double outputSampleRate;
   uint32_t outputChannels;
   uint64_t dataPlayedBackCount;
+  uint64_t outstandingBuffers;
+  uint64_t pendingCallbacks;
   uint64_t droppedPackets;
   uint64_t primeDelayMilliseconds;
   bool lockFree;
@@ -45,6 +47,8 @@ typedef struct LFAudioOutputEvidence {
 - (LFAudioOutputEvidence)evidence;
 - (nullable NSString *)liveEvidenceMarker;
 - (AVAudioFormat *)sourceFormat;
+- (BOOL)playerStoppedPostconditionForIsPlaying:(BOOL)isPlaying;
+- (BOOL)engineStoppedPostconditionForIsRunning:(BOOL)isRunning;
 @end
 
 NS_ASSUME_NONNULL_END
