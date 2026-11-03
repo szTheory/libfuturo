@@ -222,7 +222,8 @@ target_compile_options(host_display PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
-add_executable(native_smoke_supervisor native-smoke-supervisor.m)
+add_executable(native_smoke_supervisor
+  native-smoke-supervisor.m native-smoke-protocol.c)
 target_link_libraries(native_smoke_supervisor PRIVATE
   "${APPKIT_FRAMEWORK}"
   "${FOUNDATION_FRAMEWORK}"
@@ -230,6 +231,14 @@ target_link_libraries(native_smoke_supervisor PRIVATE
 target_compile_options(native_smoke_supervisor PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
+)
+
+# This control target compiles the same protocol implementation used by the
+# supervisor and deliberately links no AppKit or Foundation frameworks.
+add_executable(native_smoke_protocol_controls
+  test-native-smoke-protocol.c native-smoke-protocol.c)
+target_compile_options(native_smoke_protocol_controls PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
 )
 
 if(BUILD_TESTING)
@@ -303,6 +312,15 @@ if(BUILD_TESTING)
   )
   set_tests_properties(native_smoke_cleanup_controls PROPERTIES
     TIMEOUT 30
+  )
+
+  add_test(NAME native_smoke_protocol_controls
+    COMMAND "$<TARGET_FILE:native_smoke_protocol_controls>"
+  )
+  set_tests_properties(native_smoke_protocol_controls PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "native_smoke_protocol_controls: malformed=signed,zero,overflow,trailing nul=ignored oversized=ignored stale=rejected recovery=handled result=pass"
+    TIMEOUT 10
   )
 
   add_test(NAME native_open_retry
