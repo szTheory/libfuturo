@@ -1,6 +1,6 @@
 # libfuturo product direction
 
-Updated 2026-11-02 after the v1.1 milestone audit and archive. [PROJECT.md](PROJECT.md) owns accepted product direction; the [v1.0 archive](milestones/v1.0-ROADMAP.md) and [v1.1 archive](milestones/v1.1-ROADMAP.md) record their phase commitments and the [v1.1 audit](milestones/v1.1-MILESTONE-AUDIT.md) records the closeout evidence. All seven v1.1 requirements passed for the selected local macOS arm64 profile; the canonical Muhtari route passed 29/29 CTests and 33/33 required results. CORE-03 remains verified only for the accepted finite Nesturbator exact-pin parser partition and load-preservation scope, not exhaustive parser safety. Hosted CI after Phase 1, hardware, and other-target qualification remain unclaimed; the hosted allowance is spent. OpenGSD milestones are planning metadata; software release `0.1.0` remains unpublished. The next immediate acceptance outcome is unselected. This rolling view is not a second task tracker or a support claim.
+Updated 2026-11-03 after selecting OpenGSD v1.2. [PROJECT.md](PROJECT.md) owns accepted product direction; the [v1.0 archive](milestones/v1.0-ROADMAP.md) and [v1.1 archive](milestones/v1.1-ROADMAP.md) record their phase commitments and the [v1.1 audit](milestones/v1.1-MILESTONE-AUDIT.md) records the closeout evidence. All seven v1.1 requirements passed for the selected local macOS arm64 profile; the canonical Muhtari route passed 29/29 CTests and 33/33 required results. CORE-03 remains verified only for the accepted finite Nesturbator exact-pin parser partition and load-preservation scope, not exhaustive parser safety. Hosted CI after Phase 1, hardware, and other-target qualification remain unclaimed; the hosted allowance is spent. OpenGSD milestones are planning metadata; software release `0.1.0` remains unpublished. v1.2 selects a one-profile native interactive host; its detailed requirements and roadmap are being defined. This rolling view is not a second task tracker or a support claim.
 
 ## Delivered — initial native headless integration (OpenGSD v1.0)
 
@@ -34,15 +34,14 @@ Updated 2026-11-02 after the v1.1 milestone audit and archive. [PROJECT.md](PROJ
 
 **Authority/evidence limits:** the selected cores remain trusted in-process libraries. No sibling repository operation, upstream CI/campaign, hosted run, hardware run, publication, or release was authorized. The hosted allowance remains spent and software release `0.1.0` remains unpublished.
 
-## Immediate — next acceptance outcome not selected
+## Immediate — native interactive reference host (OpenGSD v1.2 selected)
 
-The v1.1 audit passed and its phase and milestone records are archived. No next immediate outcome is selected; define future scope through `$gsd-new-milestone`. This rolling roadmap does not authorize another phase or milestone.
+The v1.1 audit passed and its phase and milestone records are archived. v1.2 selects one thin macOS host using the installed libfuturo package and the existing `muhtari-ntsc-v1` profile. The accepted direction is an interactive session with video, host input, audio and guest-cadence pacing; detailed testable behavior and lifecycle requirements remain in definition, and Phase 7 has not been planned or started. Apple system frameworks are the recommended host surface for this Mac-only proof to keep third-party dependencies out of the tree; use an external host library only if the acceptance goal changes to a shared desktop host. This does not qualify Playstead, broad player UX, another profile/core, snapshots, fine-time input, browser, hardware, other platforms, hosted current-profile CI, or release. The hosted allowance remains spent and software release `0.1.0` remains unpublished.
 
 ## Near — actual play and pre-stability contract challenges
 
 | Candidate outcome | Prerequisite / decisive unknown | Promotion trigger |
 |---|---|---|
-| Thin native playable reference host | Usable core seam; measured output/device integration and focus/lifecycle handling | Actual play, pacing, or physical input becomes the next acceptance outcome; keep SDL3 host-only and optional |
 | Finer-time input or machine-state challenge | A named tool/adopter need or an approaching compatibility promise; exact public source and fixture | Resolve the relevant semantics before promising them; do not combine this into v1.1 |
 | Nesturbator version requalification | A newer reproducible public source/package with a material behavior or API change | Test migration against the same NES profile; count it as version evidence, not cross-core generalization |
 | Actual browser binding and lifecycle proof | A selected core/toolchain and a concrete browser consumer | Browser need or a shared stability promise; exercise loading, scheduling, A/V, storage, and recovery in a real browser |

@@ -10,11 +10,18 @@ A core and host can integrate correctly from explicit, testable rules, with pred
 
 ## Current State
 
-OpenGSD milestones v1.0 and v1.1 are complete and archived. The v1.1 milestone audit passed all seven requirements across Phases 5–6 for the selected local macOS 26.6.2 arm64 profile; its canonical route passed 29/29 CTests and 33/33 required result rows. This remains planning and experimental SDK work, not a software release. The first software release target is 0.1.0 and has not been published or tagged; GSD auto-tagging is disabled. The one approved hosted run covered Phase 1; that allowance is spent, and other platforms, hardware and hosted current-profile execution remain unqualified.
+OpenGSD milestones v1.0 and v1.1 are complete and archived. The v1.1 milestone audit passed all seven requirements across Phases 5–6 for the selected local macOS 26.6.2 arm64 profile; its canonical route passed 29/29 CTests and 33/33 required result rows. Milestone v1.2 is selected and in requirements definition. This remains planning and experimental SDK work, not a software release. The first software release target is 0.1.0 and has not been published or tagged; GSD auto-tagging is disabled. The one approved hosted run covered Phase 1; that allowance is spent, and other platforms, hardware and hosted current-profile execution remain unqualified.
 
-## Next Milestone Goals
+## Current Milestone: v1.2 Native Interactive Host
 
-No next milestone has been selected. Define its outcome and requirements through `$gsd-new-milestone`; completion of v1.1 does not authorize a new phase or milestone.
+**Goal:** Establish one visible, interactive native consumer of the installed libfuturo package using the existing Muhtari NTSC profile on the selected macOS arm64 environment.
+
+**Target features:**
+- A small native host links the installed package and does not depend on source-tree or build-tree paths.
+- One Muhtari NTSC session presents its indexed video and audio, accepts host input, and advances using the profile's declared guest cadence.
+- A thin macOS reference host uses Apple system frameworks as the current implementation direction; it is not a general player or a portability claim.
+
+This boundary does not select Playstead integration, machine-state APIs, finer-time/event input, browser support, another core/profile, hardware qualification, or release work. Detailed requirements are being defined before Phase 7 planning.
 
 <details>
 <summary>Archived OpenGSD milestone v1.1 — Muhtari Second-Core Contract Proof</summary>
@@ -39,13 +46,13 @@ No next milestone has been selected. Define its outcome and requirements through
 - ✓ **SAVE-05, SAVE-06, AUTO-04** — Phase 6's identity-checked battery copy/import, fresh-process save recovery, controlled pre-rename recovery, and fail-closed canonical verification on local macOS arm64.
 
 ### Active
-No unverified v1.1 requirements remain within the selected local profile. Next milestone scope awaits maintainer selection.
+No unverified v1.1 requirements remain within the selected local profile. v1.2's outcome is selected; its atomic, verifiable requirements are being defined.
 
 ### Out of Scope
 
 **Initial milestone deferrals:**
 
-- Full player GUI, physical-device qualification and visible play — the selected first outcome is an integrator-facing headless proof; it cannot establish latency, pacing, focus, controller or accessibility quality on devices.
+- Full product player GUI, Playstead integration, physical-device qualification and broad visible-play claims — v1.2 selects only a thin one-profile native reference host; it cannot establish product UX, hardware accuracy, broad game compatibility or other-platform behavior.
 - Browser play qualification — remains a major product goal, with an actual browser binding and consumer required before a shared stability or browser-support promise.
 - Independently installable native plugins, stable plugin ABI/loading and crash isolation — the accepted initial deployment links selected trusted core libraries into the host process.
 - Mandatory machine snapshots — game-save persistence is required; continuation snapshots are separate and optional. If native restore is offered, rejection must preserve the active machine and committed progress; an incapable core/adapter must report restore unsupported before mutation.
@@ -114,6 +121,7 @@ Choices below are accepted direction; outcomes are limited to the evidence state
 | Experimental C API with opaque owned instances and serialized synchronous calls | Keep lifecycle, ownership and guest progress explicit at the public boundary | Synthetic and selected real-core consumer paths pass; Muhtari reports completed guest intervals because its selected API exposes no native tick getter. Concurrency, cancellation and crash containment remain outside the claim. |
 | Spec, small C-compatible SDK, conformance and focused references co-evolve in one repository | Keep obligations, examples and checks aligned while semantics change | Synthetic, selected real-core, save/restart, controlled failure and relocated installed-consumer paths pass locally |
 | Native headless integrator proof first | Prove the central consumer seam with controlled scope while preserving native/browser ambitions | Complete synthetic, real-core, save/restart and installed-consumer routes pass on local macOS arm64 |
+| One-profile native interactive host follows the completed headless proofs | Close the visible host integration gap without bundling a player adoption, snapshot, timing-contract or browser claim | v1.2 selects the installed Muhtari NTSC profile on macOS; exact user-visible requirements and Phase 7 plan remain to be defined |
 | Synthetic conformance core first; real-core gate mandatory | Enable deterministic development and faults while preventing synthetic-only completion | Synthetic path, exact-pin real session, save/restart, and installed-consumer acceptance pass locally |
 | Nesturbator preferred first; Muhtari selected for the second-core proof | Existing public C APIs allow thin adapters while the contract remains experimental | The exact Nesturbator and Muhtari pins passed selected installed-consumer session/save journeys on local macOS arm64; broader support remains unqualified |
 | Use canonical upstream name Nesturbator | The public project is `szTheory/nesturbator` | Current docs and future planning use Nesturbator; historical API evidence remains pinned to commit `2338608ab184f040620a30d17756f5e06a42d4e3` |
