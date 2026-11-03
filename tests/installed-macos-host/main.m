@@ -441,14 +441,14 @@ static void lf_append_test_progress(NSString *line);
       @"The warm NTSC colors are an emulator palette approximation, not calibrated Atari hardware or CRT output.";
   [_inputState observeWindow:_window application:NSApp];
   _statusLabel = [NSTextField labelWithString:
-      @"Port 0: Arrows + Space     Port 1: W/A/S/D + F (US positions)"];
+      @"Port 0: Arrows + Space     Port 1: W/A/S/D + F"];
   _statusLabel.frame = NSMakeRect(16.0, 12.0,
                                   MAX(container.bounds.size.width - 132.0, 1.0),
                                   20.0);
   _statusLabel.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
   _statusLabel.accessibilityLabel = _statusLabel.stringValue;
   _statusLabel.accessibilityHelp =
-      @"W, A, S, D, and F use their US keyboard physical key positions. Held-key input is sampled at the start of each guest advance; a tap shorter than one frame can be missed. Display colors use a warm NTSC emulator palette approximation, not calibrated Atari hardware or CRT output.";
+      @"W, A, S, D, and F are recognized by their typed letters and their US keyboard physical positions. Other keys in the game view are ignored. Held-key input is sampled at the start of each guest advance; a tap shorter than one frame can be missed. Display colors use a warm NTSC emulator palette approximation, not calibrated Atari hardware or CRT output.";
   _openButton = [NSButton buttonWithTitle:@"Open…"
                                    target:self
                                    action:@selector(openContent:)];

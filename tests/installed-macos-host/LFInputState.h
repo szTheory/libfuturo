@@ -13,6 +13,7 @@ typedef void (^LFInputButtonsHandler)(uint32_t buttons);
 @interface LFInputState : NSObject
 @property(nonatomic, readonly) uint32_t buttons;
 - (instancetype)initWithButtonsHandler:(nullable LFInputButtonsHandler)handler;
+/* Returns YES for every nonnil event so the game view consumes non-game keys. */
 - (BOOL)handleKeyEvent:(NSEvent *_Nullable)event pressed:(BOOL)pressed;
 - (void)clearAll;
 - (void)observeWindow:(nullable NSWindow *)window
