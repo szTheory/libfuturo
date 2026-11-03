@@ -4,9 +4,15 @@ MODE=${1---smoke}
 if [ "$MODE" != "--smoke" ] && [ "$MODE" != "--save-restart" ] &&
    [ "$MODE" != "--muhtari-session" ] &&
    [ "$MODE" != "--muhtari-save-restart" ] &&
-   [ "$MODE" != "--macos-host" ]; then
+   [ "$MODE" != "--macos-host" ] &&
+   [ "$MODE" != "--macos-host-preflight" ]; then
   echo "relocation consumer: unsupported mode '$MODE'" >&2
   exit 2
+fi
+HOST_MODE=0
+if [ "$MODE" = "--macos-host" ] ||
+   [ "$MODE" = "--macos-host-preflight" ]; then
+  HOST_MODE=1
 fi
 OS_NAME=$(uname -s)
 ARCH_NAME=$(uname -m)
@@ -74,12 +80,14 @@ CONSUMER_SOURCE="$SCRATCH/consumer-source"
 CONSUMER_BUILD="$SCRATCH/consumer-build"
 HOST_CONSUMER_SOURCE="$SCRATCH/macos-host-source"
 HOST_CONSUMER_BUILD="$SCRATCH/macos-host-build"
+HOST_APP_BUNDLE="$HOST_CONSUMER_BUILD/installed_macos_host.app"
 AMBIENT_NESTURBATOR_DIR="$SCRATCH/ambient-nesturbator"
 AMBIENT_MUHTARI_DIR="$SCRATCH/ambient-muhtari"
 REPORT_TMP="$SCRATCH/relocation-report.txt"
 REPORT_ROOT="$BUILD_DIR/relocation-reports"
 REPORT_PATH="$REPORT_ROOT/relocate-$NONCE.txt"
 HOST_REPORT_PUBLISHED=0
+KEEP_SCRATCH=0
 MUHTARI_SAVE_FIXTURE_CACHE=
 MUHTARI_SAVE_FIXTURE_PATH=
 ROOT_MODE=$(stat -f %Lp "$ROOT_DIR")
@@ -106,14 +114,21 @@ cleanup() {
   if [ "$PATHS_PROTECTED" -eq 1 ]; then
     restore_original_paths || cleanup_status=1
   fi
-  if [ "$MODE" = "--macos-host" ] &&
+  if [ "$HOST_MODE" -eq 1 ] &&
      [ "$HOST_REPORT_PUBLISHED" -eq 0 ] &&
-     [ -f "$SCRATCH/macos-host.process-facts.txt" ]; then
+     { [ -f "$SCRATCH/macos-host.process-facts.txt" ] ||
+       [ -d "$HOST_APP_BUNDLE" ] ||
+       [ -f "$SCRATCH/macos-host-bundle-preflight.txt" ]; }; then
     preserve_failed_macos_host_evidence || cleanup_status=1
   fi
   [ ! -d "$CONTROL_STAGE" ] || /bin/rm -rf "$CONTROL_STAGE"
   [ ! -d "$STAGE_ROOT" ] || /bin/rm -rf "$STAGE_ROOT"
-  /bin/rm -rf "$SCRATCH"
+  if [ "$KEEP_SCRATCH" -eq 1 ]; then
+    printf 'relocation consumer: diagnostic scratch retained at %s\n' \
+      "$SCRATCH" >&2
+  else
+    /bin/rm -rf "$SCRATCH"
+  fi
   exit "$cleanup_status"
 }
 trap cleanup EXIT
@@ -180,6 +195,8 @@ elif [ "$MODE" = "--muhtari-save-restart" ]; then
   printf 'format=libfuturo-relocation-muhtari-save-restart-v1\n' > "$REPORT_TMP"
 elif [ "$MODE" = "--macos-host" ]; then
   printf 'format=libfuturo-relocation-macos-host-v1\n' > "$REPORT_TMP"
+elif [ "$MODE" = "--macos-host-preflight" ]; then
+  printf 'format=libfuturo-relocation-macos-host-preflight-v1\n' > "$REPORT_TMP"
 else
   printf 'format=libfuturo-relocation-smoke-v1\n' > "$REPORT_TMP"
 fi
@@ -342,7 +359,7 @@ fi
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_save.c" "$CONSUMER_SOURCE/muhtari_save.c"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_save_oracle.h" "$CONSUMER_SOURCE/muhtari_save_oracle.h"
 /bin/cp "$ROOT_DIR/cmake/ExpectMuhtariOracleFailure.cmake" "$CONSUMER_SOURCE/ExpectMuhtariOracleFailure.cmake"
-if [ "$MODE" = "--macos-host" ]; then
+if [ "$HOST_MODE" -eq 1 ]; then
   /bin/mkdir -p "$HOST_CONSUMER_SOURCE"
   /bin/cp -R "$ROOT_DIR/tests/installed-macos-host/." "$HOST_CONSUMER_SOURCE/"
   if [ ! -f "$HOST_CONSUMER_SOURCE/MUHTARI-PALETTE-NOTICES.md" ] ||
@@ -492,6 +509,12 @@ sanitize_macos_host_evidence() {
     -e 's|/private/\(tmp\|var\)/[^[:space:]\"]*|<private-path>|g' \
     "$input_path" > "$output_path"
 }
+bundle_executable_basename_is_safe() {
+  case "$1" in
+    ''|.|..|*/*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
 copy_macos_host_artifact() {
   artifact_kind=$1
   artifact_source=$2
@@ -520,12 +543,14 @@ preserve_failed_macos_host_evidence() {
   /bin/mkdir -p "$failure_evidence_dir"
   printf 'format=libfuturo-macos-host-failure-evidence-v1\n' > "$failure_manifest"
   for evidence_name in macos-host-inventory.json macos-host.junit.xml \
-      macos-host.log macos-host.process-facts.txt macos-host-report.txt; do
+      macos-host.log macos-host.process-facts.txt \
+      macos-host-bundle-preflight.txt macos-host-report.txt; do
     case "$evidence_name" in
       macos-host-inventory.json) evidence_source="$SCRATCH/$evidence_name" ;;
       macos-host.junit.xml) evidence_source="$SCRATCH/$evidence_name" ;;
       macos-host.log) evidence_source="$SCRATCH/$evidence_name" ;;
       macos-host.process-facts.txt) evidence_source="$SCRATCH/$evidence_name" ;;
+      macos-host-bundle-preflight.txt) evidence_source="$SCRATCH/$evidence_name" ;;
       macos-host-report.txt) evidence_source="$REPORT_TMP" ;;
     esac
     if [ -f "$evidence_source" ]; then
@@ -538,6 +563,41 @@ preserve_failed_macos_host_evidence() {
         "$evidence_hash" >> "$failure_manifest"
     fi
   done
+  if [ -d "$HOST_APP_BUNDLE" ]; then
+    failure_bundle="$failure_evidence_dir/installed_macos_host.app"
+    /usr/bin/ditto "$HOST_APP_BUNDLE" "$failure_bundle"
+    bundle_executable_hash=unavailable
+    if source_executable_name=$(/usr/libexec/PlistBuddy \
+        -c 'Print :CFBundleExecutable' "$HOST_APP_BUNDLE/Contents/Info.plist" \
+        2>/dev/null) &&
+       copied_executable_name=$(/usr/libexec/PlistBuddy \
+        -c 'Print :CFBundleExecutable' "$failure_bundle/Contents/Info.plist" \
+        2>/dev/null) &&
+       [ "$source_executable_name" = "$copied_executable_name" ] &&
+       bundle_executable_basename_is_safe "$source_executable_name" &&
+       [ -f "$HOST_APP_BUNDLE/Contents/MacOS/$source_executable_name" ] &&
+       [ -f "$failure_bundle/Contents/MacOS/$copied_executable_name" ]; then
+      source_executable_hash=$(/usr/bin/shasum -a 256 \
+        "$HOST_APP_BUNDLE/Contents/MacOS/$source_executable_name" \
+        | awk '{print $1}')
+      copied_executable_hash=$(/usr/bin/shasum -a 256 \
+        "$failure_bundle/Contents/MacOS/$copied_executable_name" \
+        | awk '{print $1}')
+      if [ "$source_executable_hash" != "$copied_executable_hash" ]; then
+        echo 'relocation consumer: preserved host executable changed' >&2
+        return 1
+      fi
+      bundle_executable_hash="sha256:$copied_executable_hash"
+    fi
+    if /usr/bin/codesign --verify --deep --strict "$failure_bundle"; then
+      copied_signature=valid
+    else
+      copied_signature=invalid
+    fi
+    printf 'bundle=relocation-reports/host-failures/%s/installed_macos_host.app executable=%s signature=%s\n' \
+      "$NONCE" "$bundle_executable_hash" "$copied_signature" \
+      >> "$failure_manifest"
+  fi
   failure_report_ref="${failure_manifest#"$BUILD_DIR"/}"
   printf 'relocation consumer: host failure evidence=%s\n' "$failure_report_ref" >&2
 }
@@ -668,7 +728,7 @@ printf 'muhtari-fixture-provenance=project-authored-C-generator license=Apache-2
 printf 'muhtari-fixture-generator=C17 %s\n' "$CLANG_VERSION" >> "$REPORT_TMP"
 printf 'muhtari-fixture-generation: checked=16512 source=project-authored-C-generator license=Apache-2.0 output=build-only result=pass\n' \
   >> "$REPORT_TMP"
-if [ "$MODE" = "--macos-host" ]; then
+if [ "$HOST_MODE" -eq 1 ]; then
   if run_isolated_stage macos-host-configure 60 /usr/bin/env -i \
       "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
       "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
@@ -707,10 +767,11 @@ if [ "$MODE" = "--macos-host" ]; then
   else
     exit "$?"
   fi
-  if run_isolated_stage macos-host-inventory 30 ctest \
-      --test-dir "$HOST_CONSUMER_BUILD" --show-only=json-v1; then
-    /bin/cp "$SCRATCH/macos-host-inventory.log" \
-      "$SCRATCH/macos-host-inventory.json"
+  if run_isolated_stage macos-host-bundle-preflight-controls 30 \
+      /usr/bin/env -i "PATH=$TOOL_PATH" "TMPDIR=$SCRATCH" \
+      /bin/sh "$HOST_CONSUMER_SOURCE/test-native-app-bundle-preflight.sh" \
+      "$HOST_CONSUMER_SOURCE/native-app-bundle-preflight.sh"; then
+    :
   else
     exit "$?"
   fi
@@ -724,9 +785,82 @@ if [ "$MODE" = "--macos-host" ]; then
     echo 'relocation consumer: host packages did not resolve from the moved prefix' >&2
     exit 1
   fi
+  if run_isolated_stage macos-host-bundle-preflight 30 /usr/bin/env -i \
+      "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+      "DEVELOPER_DIR=$DEVELOPER_DIR" /bin/sh \
+      "$HOST_CONSUMER_SOURCE/native-app-bundle-preflight.sh" \
+      "$HOST_APP_BUNDLE" "$SCRATCH/macos-host-bundle-preflight.txt"; then
+    :
+  else
+    exit "$?"
+  fi
+  if [ "$MODE" = "--macos-host-preflight" ]; then
+    host_preflight_dir="$REPORT_ROOT/host-preflights/$NONCE"
+    /bin/mkdir -p "$host_preflight_dir"
+    /usr/bin/ditto "$HOST_APP_BUNDLE" \
+      "$host_preflight_dir/installed_macos_host.app"
+    sanitize_macos_host_evidence "$SCRATCH/macos-host-bundle-preflight.txt" \
+      "$host_preflight_dir/bundle-preflight.txt"
+    sanitize_macos_host_evidence "$SCRATCH/macos-host-build.log" \
+      "$host_preflight_dir/build.log"
+    /bin/cp "$MUHTARI_FIXTURE_PATH" "$host_preflight_dir/muhtari-fixture.a78"
+    /bin/cp "$HOST_CONSUMER_BUILD/native_smoke_supervisor" \
+      "$host_preflight_dir/native_smoke_supervisor"
+    /bin/cp "$HOST_CONSUMER_SOURCE/native-app-bundle-preflight.sh" \
+      "$host_preflight_dir/native-app-bundle-preflight.sh"
+    /bin/cp "$HOST_CONSUMER_SOURCE/run-native-smoke.sh" \
+      "$host_preflight_dir/run-native-smoke.sh"
+    /bin/cp "$HOST_CONSUMER_SOURCE/native-smoke-cleanup.sh" \
+      "$host_preflight_dir/native-smoke-cleanup.sh"
+    /bin/cp "$HOST_CONSUMER_SOURCE/test-native-smoke-cleanup.sh" \
+      "$host_preflight_dir/test-native-smoke-cleanup.sh"
+    host_executable_name=$(/usr/libexec/PlistBuddy \
+      -c 'Print :CFBundleExecutable' \
+      "$host_preflight_dir/installed_macos_host.app/Contents/Info.plist")
+    host_executable_hash=$(/usr/bin/shasum -a 256 \
+      "$host_preflight_dir/installed_macos_host.app/Contents/MacOS/$host_executable_name" \
+      | awk '{print $1}')
+    host_fixture_hash=$(/usr/bin/shasum -a 256 \
+      "$host_preflight_dir/muhtari-fixture.a78" | awk '{print $1}')
+    if ! /usr/bin/codesign --verify --deep --strict \
+        "$host_preflight_dir/installed_macos_host.app"; then
+      echo 'relocation consumer: preserved preflight bundle no longer verifies' >&2
+      exit 1
+    fi
+    printf 'format=libfuturo-macos-host-preflight-artifact-v1\n' \
+      > "$host_preflight_dir/summary.txt"
+    printf 'bundle=installed_macos_host.app\nexecutable_sha256=sha256:%s\n' \
+      "$host_executable_hash" >> "$host_preflight_dir/summary.txt"
+    printf 'fixture=muhtari-fixture.a78\nfixture_sha256=sha256:%s\n' \
+      "$host_fixture_hash" >> "$host_preflight_dir/summary.txt"
+    printf 'native_smoke_supervisor=native_smoke_supervisor\n' \
+      >> "$host_preflight_dir/summary.txt"
+    printf 'bundle_preflight=bundle-preflight.txt\nbuild_log=build.log\n' \
+      >> "$host_preflight_dir/summary.txt"
+    printf 'focused_smoke=/bin/sh run-native-smoke.sh installed_macos_host.app muhtari-fixture.a78 native_smoke_supervisor\n' \
+      >> "$host_preflight_dir/summary.txt"
+    printf 'retained_scratch=%s\n' "$SCRATCH" \
+      >> "$host_preflight_dir/summary.txt"
+    HOST_REPORT_PUBLISHED=1
+    KEEP_SCRATCH=1
+    printf 'relocation consumer: no-launch macOS host preflight passed; evidence=%s/summary.txt\n' \
+      "${host_preflight_dir#"$BUILD_DIR"/}"
+    printf 'relocation consumer: one-smoke command: /bin/sh "%s/run-native-smoke.sh" "%s" "%s" "%s"\n' \
+      "$HOST_CONSUMER_SOURCE" "$HOST_APP_BUNDLE" "$MUHTARI_FIXTURE_PATH" \
+      "$HOST_CONSUMER_BUILD/native_smoke_supervisor"
+    exit 0
+  fi
+  if run_isolated_stage macos-host-inventory 30 ctest \
+      --test-dir "$HOST_CONSUMER_BUILD" --show-only=json-v1; then
+    /bin/cp "$SCRATCH/macos-host-inventory.log" \
+      "$SCRATCH/macos-host-inventory.json"
+  else
+    exit "$?"
+  fi
   if run_isolated_stage macos-host 90 ctest \
       --test-dir "$HOST_CONSUMER_BUILD" --output-on-failure --verbose \
-      --no-tests=error --output-junit "$SCRATCH/macos-host.junit.xml"; then
+      --no-tests=error --stop-on-failure \
+      --output-junit "$SCRATCH/macos-host.junit.xml"; then
     :
   else
     exit "$?"

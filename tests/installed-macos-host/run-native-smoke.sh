@@ -142,6 +142,13 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+if ! /bin/sh "$SCRIPT_DIR/native-app-bundle-preflight.sh" \
+    "$APP_BUNDLE" "$SCRATCH/bundle-preflight.txt"; then
+  echo 'native host smoke: app bundle failed its no-launch preflight' >&2
+  /bin/cat "$SCRATCH/bundle-preflight.txt" >&2
+  exit 1
+fi
+
 /bin/sh "$SCRIPT_DIR/test-native-smoke-cleanup.sh"
 
 /usr/bin/mkfifo "$SUPERVISOR_CONTROL"
