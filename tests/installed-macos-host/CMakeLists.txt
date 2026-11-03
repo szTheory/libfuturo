@@ -180,7 +180,7 @@ if(BUILD_TESTING)
   )
   set_tests_properties(native_open_retry PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass"
+      "installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass"
     TIMEOUT 60
   )
 endif()

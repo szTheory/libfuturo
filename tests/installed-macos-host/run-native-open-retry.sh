@@ -18,6 +18,7 @@ OVERSIZED_PATH=$SCRATCH/oversized.a78
 MALFORMED_PATH=$SCRATCH/malformed.a78
 UNSUPPORTED_PATH=$SCRATCH/unsupported.a78
 RESULT_FILE=$SCRATCH/result.txt
+CLI_RESULT_FILE=$SCRATCH/cli-result.txt
 cleanup() {
   STATUS=$?
   /bin/rm -rf "$SCRATCH"
@@ -56,4 +57,17 @@ if [ ! -f "$RESULT_FILE" ] || ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT_FILE"; t
   exit 1
 fi
 
+/usr/bin/open -W -n -a "$APP_BUNDLE" --args \
+  --content "$MALFORMED_PATH" \
+  --test-cli-retry "$CONTENT_PATH" \
+  --test-close-after-presentations 2 \
+  --test-result-file "$CLI_RESULT_FILE"
+
+CLI_EXPECTED='installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass'
+if [ ! -f "$CLI_RESULT_FILE" ] || ! /usr/bin/grep -Fqx "$CLI_EXPECTED" "$CLI_RESULT_FILE"; then
+  echo "native host CLI retry: app exited without its success result" >&2
+  exit 1
+fi
+
 /bin/cat "$RESULT_FILE"
+/bin/cat "$CLI_RESULT_FILE"
