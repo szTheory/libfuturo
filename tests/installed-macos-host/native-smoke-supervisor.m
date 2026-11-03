@@ -281,10 +281,17 @@ static int lf_write_status(NSString *statusPath, const char *state,
     return NO;
   }
   if (self.launchError != nil || self.application == nil) {
-    const char *detail = self.launchError.localizedDescription.UTF8String;
-    if (detail != NULL) {
-      (void)fprintf(stderr, "native smoke supervisor: LaunchServices: %s\n",
-                    detail);
+    if (self.launchError != nil) {
+      const char *domain = self.launchError.domain.UTF8String;
+      const char *detail = self.launchError.localizedDescription.UTF8String;
+      const char *userInfo = self.launchError.userInfo.description.UTF8String;
+      (void)fprintf(stderr,
+                    "native smoke supervisor: LaunchServices NSError "
+                    "domain=%s code=%ld description=%s userInfo=%s\n",
+                    domain == NULL ? "(null)" : domain,
+                    (long)self.launchError.code,
+                    detail == NULL ? "(null)" : detail,
+                    userInfo == NULL ? "(null)" : userInfo);
     }
     [self publishUnknown:ENOENT message:"LaunchServices could not open the app bundle"];
     return NO;

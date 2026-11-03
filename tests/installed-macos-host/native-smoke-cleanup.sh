@@ -66,6 +66,50 @@ native_smoke_validate_app_result() {
     echo 'native host smoke: production-view result marker is missing' >&2
     return 1
   fi
+  native_smoke_validate_audio_result "$smoke_result_path"
+}
+
+native_smoke_validate_audio_result() {
+  smoke_result_path=$1
+  smoke_audio_line_count=0
+  smoke_audio_line=
+  while IFS= read -r smoke_result_line; do
+    case "$smoke_result_line" in
+      'installed_macos_host: audio='*)
+        smoke_audio_line_count=$((smoke_audio_line_count + 1))
+        smoke_audio_line=$smoke_result_line
+        ;;
+    esac
+  done < "$smoke_result_path"
+  if [ "$smoke_audio_line_count" -ne 1 ]; then
+    echo 'native host smoke: live-audio result marker is missing or duplicated' >&2
+    return 1
+  fi
+  if ! printf '%s\n' "$smoke_audio_line" | awk '
+      function integer_field(field, key, allow_zero, value) {
+        if (index(field, key "=") != 1) return 0
+        value = substr(field, length(key) + 2)
+        if (value !~ /^[0-9]+$/) return 0
+        return allow_zero || value + 0 > 0
+      }
+      {
+        if (NF != 11 || $1 != "installed_macos_host:" ||
+            $2 != "audio=system" ||
+            $3 != "source=s16-native,mono,48000" ||
+            !integer_field($4, "output-rate", 0) ||
+            !integer_field($5, "output-channels", 0) ||
+            !integer_field($6, "dataPlayedBack", 0) ||
+            !integer_field($7, "pool-drops", 1) ||
+            !integer_field($8, "prime-delay-ms", 1) ||
+            $9 != "player-stopped=true" ||
+            $10 != "engine-stopped=true" || $11 != "result=pass") {
+          exit 1
+        }
+      }
+    '; then
+    echo 'native host smoke: live-audio result marker is invalid' >&2
+    return 1
+  fi
 }
 
 # Return 0 while the retained app instance is starting or running, 1 only after

@@ -13,6 +13,7 @@ trap 'exit 143' TERM
 
 EXPECTED='installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass'
 PRODUCTION='installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass'
+AUDIO='installed_macos_host: audio=system source=s16-native,mono,48000 output-rate=48000 output-channels=2 dataPlayedBack=1 pool-drops=0 prime-delay-ms=41 player-stopped=true engine-stopped=true result=pass'
 
 printf 'starting 0\n' > "$CONTROL_STATUS"
 native_smoke_read_supervisor_state "$CONTROL_STATUS"
@@ -58,8 +59,49 @@ if native_smoke_validate_app_result "$CONTROL_RESULT" "$EXPECTED" "$PRODUCTION" 
   echo 'result without the production-view marker was accepted' >&2
   exit 1
 fi
-printf '%s\n' "$EXPECTED" "$PRODUCTION" > "$CONTROL_RESULT"
+printf '%s\n' "$EXPECTED" "$PRODUCTION" "$AUDIO" > "$CONTROL_RESULT"
 native_smoke_validate_app_result "$CONTROL_RESULT" "$EXPECTED" "$PRODUCTION"
+
+sed 's/ player-stopped=true//' "$CONTROL_RESULT" > "$CONTROL_RESULT.tmp"
+if native_smoke_validate_app_result "$CONTROL_RESULT.tmp" "$EXPECTED" \
+    "$PRODUCTION" 2>/dev/null; then
+  echo 'missing player-stopped field was accepted' >&2
+  exit 1
+fi
+sed 's/ player-stopped=true/player-stopped=false/' "$CONTROL_RESULT" \
+  > "$CONTROL_RESULT.tmp"
+if native_smoke_validate_app_result "$CONTROL_RESULT.tmp" "$EXPECTED" \
+    "$PRODUCTION" 2>/dev/null; then
+  echo 'false player-stopped state was accepted' >&2
+  exit 1
+fi
+sed 's/ engine-stopped=true//' "$CONTROL_RESULT" > "$CONTROL_RESULT.tmp"
+if native_smoke_validate_app_result "$CONTROL_RESULT.tmp" "$EXPECTED" \
+    "$PRODUCTION" 2>/dev/null; then
+  echo 'missing engine-stopped field was accepted' >&2
+  exit 1
+fi
+sed 's/ engine-stopped=true/engine-stopped=false/' "$CONTROL_RESULT" \
+  > "$CONTROL_RESULT.tmp"
+if native_smoke_validate_app_result "$CONTROL_RESULT.tmp" "$EXPECTED" \
+    "$PRODUCTION" 2>/dev/null; then
+  echo 'false engine-stopped state was accepted' >&2
+  exit 1
+fi
+sed 's/dataPlayedBack=1/dataPlayedBack=0/' "$CONTROL_RESULT" \
+  > "$CONTROL_RESULT.tmp"
+if native_smoke_validate_app_result "$CONTROL_RESULT.tmp" "$EXPECTED" \
+    "$PRODUCTION" 2>/dev/null; then
+  echo 'zero dataPlayedBack count was accepted' >&2
+  exit 1
+fi
+sed 's/output-rate=48000/output-rate=0/' "$CONTROL_RESULT" \
+  > "$CONTROL_RESULT.tmp"
+if native_smoke_validate_app_result "$CONTROL_RESULT.tmp" "$EXPECTED" \
+    "$PRODUCTION" 2>/dev/null; then
+  echo 'zero output rate was accepted' >&2
+  exit 1
+fi
 
 CONTROL_MODE=
 CONTROL_STATE=running
