@@ -40,6 +40,40 @@
 - Plan execution time: 302 minutes total in STATE.md; this excludes research and closeout overhead.
 - Notable: 20 plans completed over roughly 26 hours of calendar time from the first to last committed phase task; the repository's closeout worktree included further uncommitted changes.
 
+## Milestone: v1.1 — Muhtari Second-Core Contract Proof
+
+**Completed:** 2026-11-02
+**Phases:** 2 | **Plans:** 7 | **Tasks:** 17 | **Sessions:** not tracked consistently
+
+### What Was Built
+- A truthful, exact-pinned Muhtari session through relocated installed artifacts, with independent joystick, indexed-video, audio, and cadence expectations.
+- Host-owned Muhtari battery discovery, identity and extent rejection, fresh-process restore, and controlled pre-rename failure recovery.
+- A default-off public package integration and example, with canonical verification requiring the session, save/restart proof, calibrated negative controls, and contract documentation validation.
+
+### What Worked
+- The installed consumer stayed the evidence boundary for both session and persistence behavior; separate literal expectations and deliberate mismatches tested the same oracles used by normal runs.
+- Explicit local-profile limits and existing upstream safety stops remained intact while the second core was added.
+- The final canonical route and fresh phase verifications provided consistent evidence for the milestone audit.
+
+### What Was Inefficient
+- Code review found that the Muhtari documentation validator existed but was not part of the canonical check. Wiring it into the required route and rerunning the complete route added a correction cycle; keep required validators connected to the canonical command and assert their result in traceability evidence.
+- A phase verification fingerprint became stale after the review fix and required a refresh. As in v1.0, finish shared source and documentation changes before refreshing verifiers.
+
+### Patterns Established
+- Add second-core profile queries without changing existing defaults by passing NULL at configuration-aware discovery call sites.
+- Bind save results to the diagnostic source pin, relocated artifacts, fresh-process status, and independent byte/progress expectations.
+- Treat contract-documentation validation as a required canonical result alongside compiled tests and consumer evidence.
+
+### Key Lessons
+1. Verify the whole canonical route after wiring a previously separate validator; a present script does not establish it runs in the shipped check.
+2. Keep phase-verification fingerprints as the final evidence refresh after shared code, docs, and review fixes settle.
+3. Preserve the selected profile and failure boundary in audit conclusions; ordinary fresh-process recovery does not establish power-loss or cross-platform guarantees.
+
+### Cost Observations
+- Model mix and session count: not captured consistently.
+- Plan execution time: 151 minutes in STATE.md (104 minutes for Phase 5 and 47 for Phase 6); research, review, verification refresh, and closeout overhead are excluded.
+- No reliable billing or model-cost totals were captured.
+
 ---
 
 ## Cross-Milestone Trends
@@ -49,13 +83,17 @@
 | Milestone | Sessions | Phases | Key Change |
 |-----------|----------|--------|------------|
 | v1.0 | Not tracked | 4 | Moved from greenfield scope to a verified native headless consumer path with a real core and installed package. |
+| v1.1 | Not tracked | 2 | Proved a second pinned core through an installed consumer and added its host-owned battery recovery to the canonical route. |
 
 ### Cumulative Quality
 
 | Milestone | Required CTests | Requirement outcomes | Dependency additions |
 |-----------|-----------------|-----------------------|----------------------|
 | v1.0 | 20 passed | 25/25 complete for the accepted profile | Exact pinned Nesturbator source dependency; no dependency-count comparison captured. |
+| v1.1 | 29 passed | 7/7 complete for the accepted local profile | Optional, default-off pinned Muhtari source dependency; no dependency-count comparison captured. |
 
 ### Top Lessons (Verified Across Milestones)
 
-No cross-milestone lessons are established yet; revisit after a later milestone.
+- Keep selected profiles, independent oracles, installed-consumer boundaries, and evidence limits explicit across real-core integrations.
+- Finish shared source and documentation changes before refreshing phase verification fingerprints and the milestone audit.
+- Ensure every required validator is wired into the canonical route and appears in its structured result evidence.
