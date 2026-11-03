@@ -11,6 +11,8 @@ SUPERVISOR=$1
 "$SUPERVISOR" --test-exit-reuse-control
 CTEST_CONTROL_DIR=
 SUPERVISOR_STATUS_CONTROL_FILE=
+APP_EXIT_CONTROL_DIR=
+APP_EXIT_SUPERVISOR_PID=
 
 cleanup_ctest_control() {
   if [ -n "$CTEST_CONTROL_DIR" ]; then
@@ -28,6 +30,19 @@ cleanup_ctest_control() {
   if [ -n "$SUPERVISOR_STATUS_CONTROL_FILE" ]; then
     rm -f "$SUPERVISOR_STATUS_CONTROL_FILE"
     SUPERVISOR_STATUS_CONTROL_FILE=
+  fi
+  if [ -n "$APP_EXIT_SUPERVISOR_PID" ]; then
+    kill -KILL "$APP_EXIT_SUPERVISOR_PID" 2>/dev/null || true
+    wait "$APP_EXIT_SUPERVISOR_PID" 2>/dev/null || true
+    APP_EXIT_SUPERVISOR_PID=
+  fi
+  if [ -n "$APP_EXIT_CONTROL_DIR" ]; then
+    rm -f "$APP_EXIT_CONTROL_DIR/result.txt" \
+      "$APP_EXIT_CONTROL_DIR/status.txt" \
+      "$APP_EXIT_CONTROL_DIR/success-marker.txt" \
+      "$APP_EXIT_CONTROL_DIR/control.fifo"
+    rmdir "$APP_EXIT_CONTROL_DIR" 2>/dev/null || true
+    APP_EXIT_CONTROL_DIR=
   fi
 }
 trap cleanup_ctest_control EXIT
@@ -423,6 +438,46 @@ if native_smoke_read_supervisor_state "$SUPERVISOR_STATUS_CONTROL_FILE"; then
 else
   [ "$?" -eq 2 ]
 fi
+
+# A child may write valid smoke results and then exit unsuccessfully. Its
+# supervisor records and returns that exact status; the runner's success gate
+# must reject it before the CTest success marker can be printed.
+APP_EXIT_CONTROL_DIR=$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/native-smoke-app-exit.XXXXXX")
+APP_EXIT_RESULT_FILE=$APP_EXIT_CONTROL_DIR/result.txt
+APP_EXIT_STATUS_FILE=$APP_EXIT_CONTROL_DIR/status.txt
+APP_EXIT_CONTROL_FIFO=$APP_EXIT_CONTROL_DIR/control.fifo
+/usr/bin/mkfifo "$APP_EXIT_CONTROL_FIFO"
+exec 9<> "$APP_EXIT_CONTROL_FIFO"
+"$SUPERVISOR" "$APP_EXIT_STATUS_FILE" -- /bin/sh -c \
+  'printf "%s\\n" "installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass" > "$1"; exit 23' \
+  app "$APP_EXIT_RESULT_FILE" <&9 &
+APP_EXIT_SUPERVISOR_PID=$!
+if wait "$APP_EXIT_SUPERVISOR_PID"; then
+  APP_EXIT_SUPERVISOR_STATUS=0
+else
+  APP_EXIT_SUPERVISOR_STATUS=$?
+fi
+APP_EXIT_SUPERVISOR_PID=
+exec 9>&-
+[ "$APP_EXIT_SUPERVISOR_STATUS" -eq 23 ]
+[ "$(cat "$APP_EXIT_STATUS_FILE")" = 'exited 23 0' ]
+grep -Fqx \
+  'installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass' \
+  "$APP_EXIT_RESULT_FILE"
+native_smoke_read_supervisor_state "$APP_EXIT_STATUS_FILE"
+APP_EXIT_STATUS=$smoke_supervisor_exit_status
+if native_smoke_require_successful_app_exit "$APP_EXIT_STATUS"; then
+  echo 'success markers with a nonzero app exit were incorrectly accepted' >&2
+  exit 1
+else
+  [ "$?" -eq 1 ]
+fi
+APP_SUCCESS_MARKER_OUTPUT=$APP_EXIT_CONTROL_DIR/success-marker.txt
+if native_smoke_require_successful_app_exit "$APP_EXIT_STATUS"; then
+  echo 'native_window_smoke: cleanup=confirmed scratch=removed result=pass' \
+    > "$APP_SUCCESS_MARKER_OUTPUT"
+fi
+[ ! -s "$APP_SUCCESS_MARKER_OUTPUT" ]
 
 run_cleanup_case graceful
 run_cleanup_case kill

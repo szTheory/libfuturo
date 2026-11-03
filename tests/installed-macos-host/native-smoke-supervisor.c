@@ -378,7 +378,7 @@ static int run_supervisor(const char *status_path, char **program_argv) {
         (void)perror("native smoke supervisor: waitpid");
         return 2;
       }
-      return 0;
+      return exit_status;
     }
     if (state == CHILD_UNKNOWN) {
       (void)write_status(status_path, "unknown", error_number,

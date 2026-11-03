@@ -166,13 +166,16 @@ if ! /usr/bin/grep -Fqx "$PRODUCTION_VIEW_EXPECTED" "$RESULT_FILE"; then
   exit 1
 fi
 if native_smoke_wait_for_owned_app_exit test_app_is_running cleanup_sleep 50; then
-  :
+  APP_EXIT_STATUS=$smoke_supervisor_exit_status
 else
   APP_EXIT_STATUS=$?
   case "$APP_EXIT_STATUS" in
     1) echo 'native host smoke: app wrote success but did not exit' >&2 ;;
     *) echo 'native host smoke: app exit could not be confirmed because process inspection failed' >&2 ;;
   esac
+  exit 1
+fi
+if ! native_smoke_require_successful_app_exit "$APP_EXIT_STATUS"; then
   exit 1
 fi
 
