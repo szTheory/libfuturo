@@ -67,7 +67,7 @@ decision_coverage:
 **Status:** passed  
 **Re-verification:** No — the prior report had no gaps section; this verification used the initial-mode contract against the refreshed evidence.
 
-This report checks the current code and recorded canonical outputs, not summary claims. No tests were rerun during this verification because the task explicitly prohibited running them. The latest recorded run and its identity were inspected directly.
+This report checks the current code and recorded canonical outputs, not summary claims. The canonical ./scripts/check.sh regression route was run before this verification and passed 29/29 CTests plus 33/33 required results (run AyoK5w). No additional test executions were performed during this static review.
 
 ## Goal Achievement
 
