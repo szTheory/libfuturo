@@ -11,9 +11,8 @@ CONTENT_PATH=$2
 SUPERVISOR=$3
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
 . "$SCRIPT_DIR/native-smoke-cleanup.sh"
-APP_EXECUTABLE=$APP_BUNDLE/Contents/MacOS/installed_macos_host
-if [ ! -x "$APP_EXECUTABLE" ]; then
-  echo "native host smoke: app executable is missing: $APP_EXECUTABLE" >&2
+if [ ! -d "$APP_BUNDLE" ]; then
+  echo "native host smoke: app bundle is missing: $APP_BUNDLE" >&2
   exit 2
 fi
 if [ ! -x "$SUPERVISOR" ]; then
@@ -28,13 +27,15 @@ SUPERVISOR_CONTROL=$SCRATCH/supervisor-control
 SUPERVISOR_STATUS=$SCRATCH/supervisor-status
 SUPERVISOR_PID=
 SUPERVISOR_SEQUENCE=0
-current_test_pids() {
-  native_smoke_find_owned_pids /usr/bin/pgrep /bin/ps installed_macos_host "$RESULT_FILE"
-}
 test_app_is_running() {
-  native_smoke_supervisor_is_running "$SUPERVISOR_STATUS"
+  native_smoke_supervisor_app_is_running "$SUPERVISOR_STATUS"
 }
-signal_test_app() {
+request_test_app_termination() {
+  case "$1" in
+    TERMINATE) SUPERVISOR_ACTION=TERMINATE ;;
+    FORCE_TERMINATE) SUPERVISOR_ACTION=FORCE_TERMINATE ;;
+    *) echo 'native host smoke: invalid supervisor termination request' >&2; return 2 ;;
+  esac
   if test_app_is_running; then
     :
   else
@@ -44,8 +45,8 @@ signal_test_app() {
   fi
 
   SUPERVISOR_SEQUENCE=$((SUPERVISOR_SEQUENCE + 1))
-  if ! printf '%s %s\n' "$1" "$SUPERVISOR_SEQUENCE" >&3; then
-    echo 'native host smoke: could not send a signal request to the supervisor' >&2
+  if ! printf '%s %s\n' "$SUPERVISOR_ACTION" "$SUPERVISOR_SEQUENCE" >&3; then
+    echo 'native host smoke: could not send a termination request to the supervisor' >&2
     return 2
   fi
 
@@ -53,31 +54,36 @@ signal_test_app() {
   while [ "$SIGNAL_ATTEMPT" -lt 20 ]; do
     if native_smoke_read_supervisor_state "$SUPERVISOR_STATUS" && \
         [ "$smoke_supervisor_ack" -ge "$SUPERVISOR_SEQUENCE" ]; then
-      [ "$smoke_supervisor_state" != unknown ] || return 2
+      case "$smoke_supervisor_state" in
+        starting|running|terminated) ;;
+        *) return 2 ;;
+      esac
       return 0
     fi
     /bin/sleep 0.1
     SIGNAL_ATTEMPT=$((SIGNAL_ATTEMPT + 1))
   done
-  echo 'native host smoke: supervisor did not acknowledge its signal request' >&2
+  echo 'native host smoke: supervisor did not acknowledge its termination request' >&2
   return 2
 }
 cleanup_sleep() {
   /bin/sleep "$1"
 }
-terminate_test_app() {
-  native_smoke_terminate_owned_process signal_test_app test_app_is_running cleanup_sleep 50 50
-}
 preserve_smoke_scratch() {
-  if PRESERVED_OWNED_PIDS=$(current_test_pids); then
-    echo "native host smoke: cleanup could not be confirmed; preserving $1; owned PIDs: $PRESERVED_OWNED_PIDS" >&2
+  if native_smoke_read_supervisor_state "$SUPERVISOR_STATUS"; then
+    case "$smoke_supervisor_state" in
+      starting|running)
+        echo "native host smoke: cleanup could not be confirmed; preserving $1; app state=$smoke_supervisor_state" >&2
+        ;;
+      terminated)
+        echo "native host smoke: supervisor cleanup could not be confirmed; preserving $1; app termination was reported" >&2
+        ;;
+      unknown)
+        echo "native host smoke: app state is unknown; preserving $1" >&2
+        ;;
+    esac
   else
-    PRESERVE_DISCOVERY_STATUS=$?
-    if [ "$PRESERVE_DISCOVERY_STATUS" -eq 1 ]; then
-      echo "native host smoke: cleanup could not be confirmed; preserving $1; no matching app process remains" >&2
-    else
-      echo "native host smoke: process state is unknown; preserving $1" >&2
-    fi
+    echo "native host smoke: supervisor state could not be read; preserving $1" >&2
   fi
 }
 remove_smoke_scratch() {
@@ -85,16 +91,22 @@ remove_smoke_scratch() {
   /bin/rm -rf "$1"
 }
 reap_supervisor() {
-  wait "$1" 2>/dev/null || true
+  if wait "$1" 2>/dev/null; then
+    return 0
+  else
+    REAP_STATUS=$?
+    echo "native host smoke: supervisor exited with status $REAP_STATUS after app termination" >&2
+    return 2
+  fi
 }
 stop_supervised_app() {
   if [ -z "$SUPERVISOR_PID" ]; then
     return 0
   fi
 
-  if native_smoke_stop_owned_child \
-      "$SUPERVISOR_PID" signal_test_app test_app_is_running \
-      cleanup_sleep 20 10 reap_supervisor; then
+  if native_smoke_stop_supervised_app \
+      "$SUPERVISOR_PID" request_test_app_termination test_app_is_running \
+      cleanup_sleep 50 50 reap_supervisor; then
     SUPERVISOR_PID=
     return 0
   else
@@ -106,8 +118,8 @@ cleanup() {
   trap - EXIT
   if [ "$STATUS" -ne 0 ]; then
     if native_smoke_cleanup_failed_run \
-        stop_supervised_app terminate_test_app preserve_smoke_scratch \
-        remove_smoke_scratch "$SCRATCH"; then
+        stop_supervised_app preserve_smoke_scratch remove_smoke_scratch \
+        "$SCRATCH"; then
       :
     else
       CLEANUP_STATUS=$?
@@ -131,11 +143,11 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-/bin/sh "$SCRIPT_DIR/test-native-smoke-cleanup.sh" "$SUPERVISOR"
+/bin/sh "$SCRIPT_DIR/test-native-smoke-cleanup.sh"
 
 /usr/bin/mkfifo "$SUPERVISOR_CONTROL"
 exec 3<> "$SUPERVISOR_CONTROL"
-"$SUPERVISOR" "$SUPERVISOR_STATUS" -- "$APP_EXECUTABLE" \
+"$SUPERVISOR" "$SUPERVISOR_STATUS" "$APP_BUNDLE" -- \
   --content "$CONTENT_PATH" \
   --test-production-view \
   --test-close-after-presentations 2 \
@@ -146,6 +158,26 @@ EXPECTED='installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass prese
 PRODUCTION_VIEW_EXPECTED='installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass'
 ATTEMPT=0
 while [ ! -f "$RESULT_FILE" ] && [ "$ATTEMPT" -lt 200 ]; do
+  if [ -f "$SUPERVISOR_STATUS" ]; then
+    if native_smoke_read_supervisor_state "$SUPERVISOR_STATUS"; then
+      case "$smoke_supervisor_state" in
+        terminated)
+          echo 'native host smoke: app terminated without producing a success result' >&2
+          [ ! -f "$PROGRESS_FILE" ] || /bin/cat "$PROGRESS_FILE" >&2
+          exit 1
+          ;;
+        unknown)
+          echo 'native host smoke: LaunchServices app state became unknown' >&2
+          /bin/cat "$SUPERVISOR_STATUS" >&2
+          [ ! -f "$PROGRESS_FILE" ] || /bin/cat "$PROGRESS_FILE" >&2
+          exit 1
+          ;;
+      esac
+    else
+      echo 'native host smoke: supervisor status is missing or malformed' >&2
+      exit 1
+    fi
+  fi
   /bin/sleep 0.1
   ATTEMPT=$((ATTEMPT + 1))
 done
@@ -156,36 +188,37 @@ if [ ! -f "$RESULT_FILE" ]; then
   fi
   exit 1
 fi
-if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT_FILE"; then
-  echo 'native host smoke: app produced an unexpected result' >&2
-  /bin/cat "$RESULT_FILE" >&2
+if ! native_smoke_validate_app_result "$RESULT_FILE" "$EXPECTED" \
+    "$PRODUCTION_VIEW_EXPECTED"; then
   exit 1
 fi
-if ! /usr/bin/grep -Fqx "$PRODUCTION_VIEW_EXPECTED" "$RESULT_FILE"; then
-  echo 'native host smoke: production-view result marker is missing' >&2
-  exit 1
-fi
-if native_smoke_wait_for_owned_app_exit test_app_is_running cleanup_sleep 50; then
-  APP_EXIT_STATUS=$smoke_supervisor_exit_status
+if native_smoke_wait_for_app_termination test_app_is_running cleanup_sleep 50; then
+  APP_TERMINATION_CONFIRMED=1
 else
-  APP_EXIT_STATUS=$?
-  case "$APP_EXIT_STATUS" in
-    1) echo 'native host smoke: app wrote success but did not exit' >&2 ;;
-    *) echo 'native host smoke: app exit could not be confirmed because process inspection failed' >&2 ;;
+  APP_TERMINATION_STATUS=$?
+  case "$APP_TERMINATION_STATUS" in
+    1) echo 'native host smoke: app wrote success but did not terminate' >&2 ;;
+    *) echo 'native host smoke: exact app termination could not be confirmed' >&2 ;;
   esac
   exit 1
 fi
-if ! native_smoke_require_successful_app_exit "$APP_EXIT_STATUS"; then
+[ "$APP_TERMINATION_CONFIRMED" -eq 1 ] || {
+  echo 'native host smoke: success requires confirmed exact-instance termination' >&2
   exit 1
-fi
+}
 
 SMOKE_RESULT_OUTPUT=$(/bin/cat "$RESULT_FILE")
 PRODUCTION_VIEW_OUTPUT=$(/usr/bin/grep '^production-view-observation ' "$PROGRESS_FILE")
-if native_smoke_cleanup_successful_run \
-    stop_supervised_app preserve_smoke_scratch remove_smoke_scratch "$SCRATCH"; then
-  trap - EXIT
+# LaunchServices exposes no child exit code. Passing requires both exact app
+# result markers above and isTerminated confirmation for its returned instance.
+report_smoke_success() {
   printf '%s\n' "$SMOKE_RESULT_OUTPUT" "$PRODUCTION_VIEW_OUTPUT"
   echo 'native_window_smoke: cleanup=confirmed scratch=removed result=pass'
+}
+if native_smoke_cleanup_successful_run \
+    stop_supervised_app preserve_smoke_scratch remove_smoke_scratch \
+    "$SCRATCH" report_smoke_success; then
+  trap - EXIT
 else
   SUCCESS_CLEANUP_STATUS=$?
   trap - EXIT

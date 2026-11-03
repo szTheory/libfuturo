@@ -222,9 +222,14 @@ target_compile_options(host_display PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
-add_executable(native_smoke_supervisor native-smoke-supervisor.c)
+add_executable(native_smoke_supervisor native-smoke-supervisor.m)
+target_link_libraries(native_smoke_supervisor PRIVATE
+  "${APPKIT_FRAMEWORK}"
+  "${FOUNDATION_FRAMEWORK}"
+)
 target_compile_options(native_smoke_supervisor PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
 if(BUILD_TESTING)
@@ -278,8 +283,8 @@ if(BUILD_TESTING)
     TIMEOUT 30
   )
 
-  # Supervise the installed executable directly so signals stay with a retained
-  # child identity; native_open_retry separately covers LaunchServices bundle opening.
+  # Launch a fresh bundle instance through LaunchServices and retain its exact
+  # NSRunningApplication for normal and forced termination.
   add_test(NAME native_window_smoke
     COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-smoke.sh"
       "$<TARGET_BUNDLE_DIR:installed_macos_host>"
@@ -292,7 +297,6 @@ if(BUILD_TESTING)
 
   add_test(NAME native_smoke_cleanup_controls
     COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/test-native-smoke-cleanup.sh"
-      "$<TARGET_FILE:native_smoke_supervisor>"
   )
   set_tests_properties(native_smoke_cleanup_controls PROPERTIES
     TIMEOUT 30
