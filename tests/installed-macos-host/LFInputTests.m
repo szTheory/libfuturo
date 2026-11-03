@@ -118,6 +118,16 @@ static BOOL test_independent_held_keys(void) {
   return input_state_has(state, 0U);
 }
 
+static BOOL test_null_key_event_is_ignored(void) {
+  LFInputState *state = [[LFInputState alloc] initWithButtonsHandler:nil];
+  if ([state handleKeyEvent:nil pressed:YES] ||
+      !input_state_has(state, 0U)) {
+    return NO;
+  }
+  return ![state handleKeyEvent:nil pressed:NO] &&
+         input_state_has(state, 0U);
+}
+
 static BOOL test_first_responder_loss_clears(void) {
   LFInputState *state = [[LFInputState alloc] initWithButtonsHandler:nil];
   LFInputView *view = [[LFInputView alloc] initWithFrame:NSZeroRect];
@@ -171,6 +181,8 @@ int main(void) {
          test_remaining_mappings},
         {"repeats, interleaved releases, opposing keys and unknown keys preserve independent state",
          test_independent_held_keys},
+        {"null key events do not mutate a joystick bit",
+         test_null_key_event_is_ignored},
         {"resigning the first responder releases all held keys",
          test_first_responder_loss_clears},
         {"window and application resignation clear keys and teardown unregisters observers",

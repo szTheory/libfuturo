@@ -13,7 +13,7 @@ typedef void (^LFInputButtonsHandler)(uint32_t buttons);
 @interface LFInputState : NSObject
 @property(nonatomic, readonly) uint32_t buttons;
 - (instancetype)initWithButtonsHandler:(nullable LFInputButtonsHandler)handler;
-- (BOOL)handleKeyEvent:(NSEvent *)event pressed:(BOOL)pressed;
+- (BOOL)handleKeyEvent:(NSEvent *_Nullable)event pressed:(BOOL)pressed;
 - (void)clearAll;
 - (void)observeWindow:(nullable NSWindow *)window
           application:(NSApplication *)application;

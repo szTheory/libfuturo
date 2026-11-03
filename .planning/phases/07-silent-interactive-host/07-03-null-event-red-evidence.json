@@ -1,0 +1,10 @@
+{
+  "command": "ctest --test-dir build/check/host-debug-build -R '^host_input$' --output-on-failure --verbose",
+  "exitCode": 8,
+  "targetTest": "null key events do not mutate a joystick bit",
+  "targetFile": "tests/installed-macos-host/LFInputTests.m",
+  "expected": "Passing nil to LFInputState.handleKeyEvent must be ignored without changing the logical button mask.",
+  "actual": "The assertion failed because Objective-C nil property access returned key code 0, which is the A key and set port 1 Left.",
+  "output": "TAP version 13\nok 1 - port 1 W key sets and clears bit 12\nok 2 - remaining nine key mappings set and clear their bits\nok 3 - repeats, interleaved releases, opposing keys and unknown keys preserve independent state\nnot ok 4 - null key events do not mutate a joystick bit\nok 5 - resigning the first responder releases all held keys\nok 6 - window and application resignation clear keys and teardown unregisters observers\n1..6\n# host_input: mappings=10 repeats=pass focus=first-responder,window,app lost result=fail",
+  "semanticAssessment": "Valid RED: the test executable built, executed its responder tests, and failed specifically on nil-event mutation. Other responder assertions passed; this is the targeted null-input defect, not a setup or discovery failure."
+}
