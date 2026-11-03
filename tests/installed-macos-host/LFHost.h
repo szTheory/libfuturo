@@ -4,6 +4,7 @@
 
 #import <Foundation/Foundation.h>
 #import <dispatch/dispatch.h>
+#import "LFDisplayAdapter.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -15,12 +16,12 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) uint64_t sequence;
 @property(nonatomic, readonly) NSUInteger audioProducedSamples;
 @property(nonatomic, copy, readonly) NSData *rawIndices;
-@property(nonatomic, copy, readonly) NSData *rgbaBytes;
+@property(nonatomic, strong, readonly) LFDisplaySurface *displaySurface;
 - (instancetype)initWithGeneration:(uint64_t)generation
                            sequence:(uint64_t)sequence
                audioProducedSamples:(NSUInteger)audioProducedSamples
                          rawIndices:(NSData *)rawIndices
-                          rgbaBytes:(NSData *)rgbaBytes;
+                  displaySurface:(LFDisplaySurface *)displaySurface;
 @end
 
 typedef void (^LFHostFrameHandler)(LFHostFrame *frame);
@@ -54,6 +55,7 @@ typedef NS_ENUM(NSUInteger, LFHostSessionEvent) {
   LFHostSessionEventInputSampled = 10,
   LFHostSessionEventCoreAdvanceStarted = 11,
   LFHostSessionEventOutputBuffersReleased = 12,
+  LFHostSessionEventFrameInvalidationScheduled = 13,
 };
 
 typedef void (^LFHostSessionObserver)(LFHostSessionEvent event,

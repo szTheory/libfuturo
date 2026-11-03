@@ -108,7 +108,7 @@ find_library(UNIFORMTYPEIDENTIFIERS_FRAMEWORK UniformTypeIdentifiers REQUIRED)
 find_program(CODESIGN_EXECUTABLE codesign REQUIRED)
 
 add_executable(installed_macos_host MACOSX_BUNDLE
-  main.m LFHostSession.m LFContentReader.m LFInputState.m)
+  main.m LFHostSession.m LFContentReader.m LFInputState.m LFDisplayAdapter.m)
 set_target_properties(installed_macos_host PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.installed-host
   MACOSX_BUNDLE_BUNDLE_NAME libfuturo
@@ -134,11 +134,13 @@ target_compile_options(installed_macos_host PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
-add_executable(host_tracer LFHostTests.m LFHostSession.m LFContentReader.m)
+add_executable(host_tracer
+  LFHostTests.m LFHostSession.m LFContentReader.m LFDisplayAdapter.m)
 target_include_directories(host_tracer PRIVATE "${MUHTARI_ORACLE_INCLUDE_DIR}")
 target_link_libraries(host_tracer PRIVATE
   libfuturo::libfuturo
   "${FOUNDATION_FRAMEWORK}"
+  "${COREGRAPHICS_FRAMEWORK}"
 )
 target_compile_options(host_tracer PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
@@ -163,13 +165,15 @@ target_compile_options(host_input PRIVATE
 )
 
 add_executable(host_input_session
-  LFHostInputTests.m LFHostSession.m LFContentReader.m LFInputState.m)
+  LFHostInputTests.m LFHostSession.m LFContentReader.m LFInputState.m
+  LFDisplayAdapter.m)
 target_include_directories(host_input_session PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}")
 target_link_libraries(host_input_session PRIVATE
   libfuturo::libfuturo
   "${APPKIT_FRAMEWORK}"
   "${FOUNDATION_FRAMEWORK}"
+  "${COREGRAPHICS_FRAMEWORK}"
 )
 target_compile_options(host_input_session PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
@@ -177,14 +181,31 @@ target_compile_options(host_input_session PRIVATE
 )
 
 add_executable(host_timing LFHostTimingTests.m LFHostSession.m LFContentReader.m)
+target_sources(host_timing PRIVATE LFDisplayAdapter.m)
 target_include_directories(host_timing PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}")
 target_link_libraries(host_timing PRIVATE
   libfuturo::libfuturo
   "${APPKIT_FRAMEWORK}"
   "${FOUNDATION_FRAMEWORK}"
+  "${COREGRAPHICS_FRAMEWORK}"
 )
 target_compile_options(host_timing PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
+)
+
+add_executable(host_display
+  LFDisplayTests.m LFHostSession.m LFContentReader.m LFDisplayAdapter.m)
+target_include_directories(host_display PRIVATE
+  "${MUHTARI_ORACLE_INCLUDE_DIR}")
+target_link_libraries(host_display PRIVATE
+  libfuturo::libfuturo
+  "${FOUNDATION_FRAMEWORK}"
+  "${COREGRAPHICS_FRAMEWORK}"
+  "${QUARTZCORE_FRAMEWORK}"
+)
+target_compile_options(host_display PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
@@ -229,6 +250,15 @@ if(BUILD_TESTING)
     PASS_REGULAR_EXPRESSION
       "host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered result=pass"
     TIMEOUT 20
+  )
+
+  add_test(NAME host_display
+    COMMAND "$<TARGET_FILE:host_display>" "${MUHTARI_FIXTURE_PATH}"
+  )
+  set_tests_properties(host_display PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "host_display: indices=13 channels=RGBA8 alpha=opaque raw=unchanged startup=partial capture=layer-scale1,2 geometry=fit,letterbox,nonmultiple,downscale,nearest mailbox=latest,one-invalidation raw-control=detected rgb-control=detected result=pass"
+    TIMEOUT 30
   )
 
   add_test(NAME native_window_smoke

@@ -18,6 +18,7 @@
 #include <unistd.h>
 
 static NSString *lf_test_result_path = nil;
+static NSString *lf_test_progress_path = nil;
 static BOOL lf_test_panel_flow = NO;
 static BOOL lf_test_cli_retry = NO;
 
@@ -32,6 +33,7 @@ static LFHostTestDrainMode lf_test_drain_mode = LFHostTestDrainModeNone;
 
 static BOOL lf_write_test_result(NSString *path);
 static const char *lf_test_result_marker(void);
+static void lf_append_test_progress(NSString *line);
 
 @interface LFHostView : LFInputView
 @property(nonatomic, copy) void (^presentationHandler)(LFHostFrame *frame);
@@ -44,6 +46,8 @@ static const char *lf_test_result_marker(void);
   LFHostFrame *_frame;
   CALayer *_videoLayer;
   uint64_t _completedPresentations;
+  uint64_t _lastPresentedGeneration;
+  uint64_t _lastPresentedSequence;
 }
 - (BOOL)wantsUpdateLayer {
   return YES;
@@ -56,7 +60,7 @@ static const char *lf_test_result_marker(void);
   backingLayer.backgroundColor = NSColor.blackColor.CGColor;
   backingLayer.masksToBounds = YES;
   _videoLayer = [CALayer layer];
-  _videoLayer.contentsGravity = kCAGravityResizeAspect;
+  _videoLayer.contentsGravity = kCAGravityResize;
   _videoLayer.magnificationFilter = kCAFilterNearest;
   _videoLayer.minificationFilter = kCAFilterNearest;
   _videoLayer.autoresizingMask = kCALayerWidthSizable | kCALayerHeightSizable;
@@ -65,13 +69,39 @@ static const char *lf_test_result_marker(void);
 }
 - (void)layout {
   [super layout];
-  _videoLayer.frame = self.layer.bounds;
+  [self updateVideoGeometry];
+}
+- (void)viewDidChangeBackingProperties {
+  [super viewDidChangeBackingProperties];
+  [self updateVideoGeometry];
+}
+- (void)updateVideoGeometry {
+  if (self.layer == nil) {
+    return;
+  }
+  const CGFloat backingScale = self.window != nil
+                                   ? self.window.backingScaleFactor
+                                   : self.layer.contentsScale;
+  self.layer.contentsScale = backingScale > 0.0 ? backingScale : 1.0;
+  _videoLayer.contentsScale = self.layer.contentsScale;
+  _videoLayer.frame = [LFDisplayAdapter
+      destinationRectForBounds:self.layer.bounds
+                  backingScale:self.layer.contentsScale];
+  if (_frame != nil) {
+    [self updateLayer];
+  }
 }
 - (void)showFrame:(LFHostFrame *)frame {
   if (![NSThread isMainThread] || frame == nil) {
     return;
   }
   _frame = frame;
+  if ((lf_test_panel_flow || lf_test_cli_retry) && frame.sequence <= 3U) {
+    lf_append_test_progress([NSString
+        stringWithFormat:@"view-frame: generation=%llu sequence=%llu\n",
+                             (unsigned long long)frame.generation,
+                             (unsigned long long)frame.sequence]);
+  }
   [self setNeedsDisplay:YES];
   [self updateLayer];
 }
@@ -81,27 +111,13 @@ static const char *lf_test_result_marker(void);
   [self setNeedsDisplay:YES];
 }
 - (void)updateLayer {
-  if (_frame == nil || _frame.rgbaBytes.length != (NSUInteger)(320U * 242U * 4U)) {
+  if (_frame == nil || _frame.displaySurface.rgbaBytes.length !=
+                            (NSUInteger)(LFDisplayWidth * LFDisplayHeight *
+                                         LFDisplayBytesPerPixel)) {
     return;
   }
-  CGDataProviderRef provider = CGDataProviderCreateWithCFData(
-      (__bridge CFDataRef)_frame.rgbaBytes);
-  if (provider == NULL) {
-    return;
-  }
-  CGColorSpaceRef colorSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-  if (colorSpace == NULL) {
-    CGDataProviderRelease(provider);
-    return;
-  }
-  const CGBitmapInfo bitmapInfo =
-      (CGBitmapInfo)kCGBitmapByteOrder32Big |
-      (CGBitmapInfo)kCGImageAlphaPremultipliedLast;
-  CGImageRef image = CGImageCreate(320U, 242U, 8U, 32U, 320U * 4U,
-                                   colorSpace, bitmapInfo, provider, NULL, false,
-                                   kCGRenderingIntentDefault);
-  CGColorSpaceRelease(colorSpace);
-  CGDataProviderRelease(provider);
+  CGImageRef image =
+      [LFDisplayAdapter copyCGImageForSurface:_frame.displaySurface];
   if (image == NULL) {
     return;
   }
@@ -111,21 +127,42 @@ static const char *lf_test_result_marker(void);
   [CATransaction setCompletionBlock:^{
     dispatch_async(dispatch_get_main_queue(), ^{
       LFHostView *strongSelf = weakSelf;
-      if (strongSelf == nil || strongSelf->_frame.generation != frame.generation ||
+      if (strongSelf == nil ||
+          strongSelf->_frame.generation != frame.generation ||
           strongSelf.window == nil || !strongSelf.window.isVisible ||
           strongSelf->_videoLayer.contents == nil) {
         return;
       }
+      if (frame.generation < strongSelf->_lastPresentedGeneration ||
+          (strongSelf->_lastPresentedGeneration == frame.generation &&
+           frame.sequence <= strongSelf->_lastPresentedSequence)) {
+        return;
+      }
+      strongSelf->_lastPresentedGeneration = frame.generation;
+      strongSelf->_lastPresentedSequence = frame.sequence;
       ++strongSelf->_completedPresentations;
+      if ((lf_test_panel_flow || lf_test_cli_retry) &&
+          strongSelf->_completedPresentations <= 3U) {
+        lf_append_test_progress([NSString
+            stringWithFormat:@"presentation: count=%llu generation=%llu sequence=%llu\n",
+                                 (unsigned long long)strongSelf->_completedPresentations,
+                                 (unsigned long long)frame.generation,
+                                 (unsigned long long)frame.sequence]);
+      }
       if (strongSelf.presentationHandler != nil) {
         strongSelf.presentationHandler(frame);
       }
     });
   }];
-  _videoLayer.frame = self.layer.bounds;
   _videoLayer.contents = (__bridge id)image;
   [CATransaction commit];
   CGImageRelease(image);
+  if ((lf_test_panel_flow || lf_test_cli_retry) && frame.sequence <= 3U) {
+    lf_append_test_progress([NSString
+        stringWithFormat:@"layer-set: generation=%llu sequence=%llu\n",
+                             (unsigned long long)frame.generation,
+                             (unsigned long long)frame.sequence]);
+  }
 }
 - (uint64_t)completedPresentations {
   return _completedPresentations;
@@ -399,6 +436,9 @@ static const char *lf_test_result_marker(void);
   _gameView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   _gameView.wantsLayer = YES;
   _gameView.inputState = _inputState;
+  _gameView.accessibilityLabel = @"Atari 7800 display";
+  _gameView.accessibilityHelp =
+      @"The warm NTSC colors are an emulator palette approximation, not calibrated Atari hardware or CRT output.";
   [_inputState observeWindow:_window application:NSApp];
   _statusLabel = [NSTextField labelWithString:
       @"Port 0: Arrows + Space     Port 1: W/A/S/D + F (US positions)"];
@@ -408,7 +448,7 @@ static const char *lf_test_result_marker(void);
   _statusLabel.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
   _statusLabel.accessibilityLabel = _statusLabel.stringValue;
   _statusLabel.accessibilityHelp =
-      @"W, A, S, D, and F use their US keyboard physical key positions. Held-key input is sampled at the start of each guest advance; a tap shorter than one frame can be missed.";
+      @"W, A, S, D, and F use their US keyboard physical key positions. Held-key input is sampled at the start of each guest advance; a tap shorter than one frame can be missed. Display colors use a warm NTSC emulator palette approximation, not calibrated Atari hardware or CRT output.";
   _openButton = [NSButton buttonWithTitle:@"Open…"
                                    target:self
                                    action:@selector(openContent:)];
@@ -424,6 +464,14 @@ static const char *lf_test_result_marker(void);
   [_window makeKeyAndOrderFront:nil];
   [NSApp activateIgnoringOtherApps:YES];
   [_window makeFirstResponder:_gameView];
+  if (self.testPanelFlow || self.testCliRetry) {
+    lf_append_test_progress([NSString
+        stringWithFormat:@"window: visible=%d key=%d screens=%lu content=%.0fx%.0f\n",
+                             _window.isVisible, _window.isKeyWindow,
+                             (unsigned long)NSScreen.screens.count,
+                             container.bounds.size.width,
+                             container.bounds.size.height]);
+  }
 
   NSMenu *mainMenu = [[NSMenu alloc] initWithTitle:@"libfuturo"];
   NSMenuItem *fileItem = [[NSMenuItem alloc] initWithTitle:@"File"
@@ -448,9 +496,18 @@ static const char *lf_test_result_marker(void);
     }
     if (!strongSelf->_steadyUpdatesStarted) {
       strongSelf->_steadyUpdatesStarted = YES;
+      if (strongSelf.testPanelFlow || strongSelf.testCliRetry) {
+        lf_append_test_progress(@"steady-start: requested\n");
+      }
       [strongSelf->_session
           startSteadyUpdatesWithCompletion:^(BOOL success, NSError *error) {
             LFHostApplicationDelegate *completedSelf = weakSelf;
+            if (completedSelf != nil &&
+                (completedSelf.testPanelFlow || completedSelf.testCliRetry)) {
+              lf_append_test_progress(success
+                                          ? @"steady-start: success\n"
+                                          : @"steady-start: failed\n");
+            }
             if (completedSelf == nil || success) {
               return;
             }
@@ -486,6 +543,10 @@ static const char *lf_test_result_marker(void);
     return;
   }
   NSOpenPanel *panel = [NSOpenPanel openPanel];
+  if (self.testPanelFlow || self.testCliRetry) {
+    lf_append_test_progress([NSString
+        stringWithFormat:@"panel: step=%lu\n", (unsigned long)_testPanelStep]);
+  }
   panel.canChooseFiles = YES;
   panel.canChooseDirectories = NO;
   panel.allowsMultipleSelection = NO;
@@ -546,6 +607,12 @@ static const char *lf_test_result_marker(void);
     return;
   }
   _openPanel = nil;
+  if (self.testPanelFlow || self.testCliRetry) {
+    lf_append_test_progress([NSString
+        stringWithFormat:@"panel-result: step=%lu selected=%d\n",
+                             (unsigned long)_testPanelStep,
+                             response == NSModalResponseOK && selectedURL != nil]);
+  }
   if (_closeRequested) {
     [self updateOpenAction];
     return;
@@ -593,6 +660,11 @@ static const char *lf_test_result_marker(void);
     return;
   }
   _opening = YES;
+  if (self.testPanelFlow || self.testCliRetry) {
+    lf_append_test_progress([NSString
+        stringWithFormat:@"open-begin: panel-step=%lu\n",
+                             (unsigned long)_testPanelStep]);
+  }
   _activeGeneration = 0U;
   _steadyUpdatesStarted = NO;
   [_gameView clearFrame];
@@ -642,6 +714,12 @@ static const char *lf_test_result_marker(void);
           switch (event) {
             case LFHostSessionEventAdvanceStarted:
               ++observerSelf->_testAdvancesStarted;
+              if ((observerSelf.testPanelFlow || observerSelf.testCliRetry) &&
+                  observerSelf->_testAdvancesStarted <= 3U) {
+                lf_append_test_progress([NSString
+                    stringWithFormat:@"advance-started: count=%lu\n",
+                                         (unsigned long)observerSelf->_testAdvancesStarted]);
+              }
               if (isDrainTest && observerSelf->_testAdvancesStarted == 2U) {
                 observerSelf->_testDrainAdvanceStartedOrder = eventOrder;
                 if (observerSelf.testDrainMode ==
@@ -723,6 +801,8 @@ static const char *lf_test_result_marker(void);
                 observerSelf->_testDrainBuffersReleasedOrder = eventOrder;
               }
               break;
+            case LFHostSessionEventFrameInvalidationScheduled:
+              break;
           }
           if (shouldBlockGuest) {
             observerSelf->_testDrainBarrierScheduled = YES;
@@ -745,6 +825,14 @@ static const char *lf_test_result_marker(void);
     LFHostSession *session = [[LFHostSession alloc]
         initWithFrameHandler:^(LFHostFrame *frame) {
           LFHostApplicationDelegate *frameSelf = weakSelf;
+          if (frameSelf != nil &&
+              (frameSelf.testPanelFlow || frameSelf.testCliRetry) &&
+              frame.sequence <= 3U) {
+            lf_append_test_progress([NSString
+                stringWithFormat:@"session-frame: generation=%llu sequence=%llu\n",
+                                     (unsigned long long)frame.generation,
+                                     (unsigned long long)frame.sequence]);
+          }
           if (frameSelf == nil || frameSelf->_closeRequested ||
               frameSelf->_session != weakSession) {
             return;
@@ -767,7 +855,18 @@ static const char *lf_test_result_marker(void);
       completedSelf->_opening = NO;
       [completedSelf updateOpenAction];
       if (success) {
+        if (completedSelf.testPanelFlow || completedSelf.testCliRetry) {
+          lf_append_test_progress(@"open-result: success\n");
+        }
         return;
+      }
+      if (completedSelf.testPanelFlow || completedSelf.testCliRetry) {
+        lf_append_test_progress([NSString
+            stringWithFormat:@"open-result: failure errors=%lu reader=%lu load=%lu allocation=%lu\n",
+                                 (unsigned long)completedSelf->_testErrorsShown,
+                                 (unsigned long)completedSelf->_testReaderFailures,
+                                 (unsigned long)completedSelf->_testLoadFailures,
+                                 (unsigned long)completedSelf->_testOutputAllocationFailures]);
       }
       if (completedSelf.testDrainMode ==
               LFHostTestDrainModeLoadErrorClose &&
@@ -838,6 +937,12 @@ static const char *lf_test_result_marker(void);
         _testFlowFailed = YES;
       }
       ++_testErrorsShown;
+      lf_append_test_progress([NSString
+          stringWithFormat:@"error-shown: count=%lu reader=%lu load=%lu allocation=%lu\n",
+                               (unsigned long)_testErrorsShown,
+                               (unsigned long)_testReaderFailures,
+                               (unsigned long)_testLoadFailures,
+                               (unsigned long)_testOutputAllocationFailures]);
     }
   }
   NSAlert *alert = [[NSAlert alloc] init];
@@ -977,6 +1082,14 @@ static const char *lf_test_result_marker(void);
       self.testDrainMode != LFHostTestDrainModeNone;
   [_inputState stopObserving];
   if (self.closeAfterPresentations > 0U && _testCloseCompleted) {
+    if (self.testPanelFlow || self.testCliRetry) {
+      lf_append_test_progress([NSString
+          stringWithFormat:@"window-close: presentations=%llu errors=%lu dismissed=%lu selections=%lu\n",
+                               (unsigned long long)_gameView.completedPresentations,
+                               (unsigned long)_testErrorsShown,
+                               (unsigned long)_testErrorsDismissed,
+                               (unsigned long)_testSelections]);
+    }
     if (lf_test_panel_flow) {
       @synchronized(self) {
         const BOOL countersMatch =
@@ -1303,6 +1416,36 @@ static BOOL lf_write_test_result(NSString *path) {
   return close(descriptor) == 0;
 }
 
+static void lf_append_test_progress(NSString *line) {
+  if (lf_test_progress_path == nil || line == nil) {
+    return;
+  }
+  NSData *bytes = [line dataUsingEncoding:NSUTF8StringEncoding];
+  if (bytes == nil) {
+    return;
+  }
+  int descriptor = open(lf_test_progress_path.fileSystemRepresentation,
+                        O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC,
+                        S_IRUSR | S_IWUSR);
+  if (descriptor < 0) {
+    return;
+  }
+  size_t offset = 0U;
+  while (offset < bytes.length) {
+    const ssize_t count = write(descriptor,
+                                (const uint8_t *)bytes.bytes + offset,
+                                bytes.length - offset);
+    if (count < 0 && errno == EINTR) {
+      continue;
+    }
+    if (count <= 0) {
+      break;
+    }
+    offset += (size_t)count;
+  }
+  (void)close(descriptor);
+}
+
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
     NSString *contentPath = nil;
@@ -1324,6 +1467,9 @@ int main(int argc, const char *argv[]) {
     lf_test_result_path = testResultPath;
     lf_test_panel_flow = testPanelFlow;
     lf_test_cli_retry = testCliRetry;
+    if ((testPanelFlow || testCliRetry) && testResultPath != nil) {
+      lf_test_progress_path = [testResultPath stringByAppendingString:@".progress"];
+    }
     lf_test_drain_mode = testDrainMode;
     if (!NSApplicationLoad()) {
       (void)fprintf(stderr, "The native application environment is unavailable.\n");
