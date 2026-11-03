@@ -75,14 +75,14 @@ coverage:
         status: pass
     human_judgment: false
   - id: D3
-    description: Raw INDEX8 snapshots remain intact while independently expected RGB pixels pass actual native layer capture, startup, geometry and negative-control checks.
+    description: Raw INDEX8 snapshots remain intact and independent literal RGB and geometry checks pass on the separately constructed test layer; this plan's relocated native smoke confirms presentation callbacks and exit but does not inspect production LFHostView pixels. See the dated correction below and Plan 07-07 for production-view evidence.
     requirement: HOST-03
     verification:
       - kind: automated_ui
-        ref: "relocated host CTest host_display — layer capture at backing scales 1 and 2; raw and RGB mismatch controls detected"
+        ref: "relocated host CTest host_display — capture of the test-created layer at backing scales 1 and 2; raw and RGB mismatch controls detected"
         status: pass
       - kind: integration
-        ref: "./scripts/check.sh — macos-host-display-marker in fresh relocated-host evidence"
+        ref: "./scripts/check.sh — host_display and native-window callback/exit markers in fresh relocated-host evidence; neither captured production LFHostView pixels"
         status: pass
     human_judgment: false
   - id: D4
@@ -186,7 +186,7 @@ status: complete
 
 # Phase 7 Plan 06: Relocated Host Evidence and User Guide
 
-**The canonical route now requires fresh, fail-closed evidence that the moved installed native host launches, presents pixels, handles input and shuts down correctly.**
+**The canonical route requires fresh, fail-closed evidence that the moved host launches, handles input and shuts down; this run did not capture production-view pixels.**
 
 ## Performance
 
@@ -223,7 +223,13 @@ status: complete
 - GSD code review examined 25 Phase 7 files and found one warning; the full-decimal PID check and calibrated negative control fixed it. Follow-up reviews found no additional input-fix findings. The per-finding disposition is recorded in `07-REVIEW-DISPOSITION.md`.
 - GSD security audit closed all 17 unique declared threat rows at tailored ASVS L1 verification depth, including one low-severity accepted in-process trust risk; a focused re-audit confirmed the input alias change did not reopen T-07-07/T-07-08. `threats_open: 0`. This is not an ASVS conformance claim.
 - Nyquist classification reports all six requirements automatically covered; `07-VALIDATION.md` maps both Plan 07-06 tasks and remains explicit about unresolved assumptions/prohibitions.
-- The screenshot showed a black canvas without visible loaded content. The generated diagnostic passed actual layer-pixel capture; the relocated route passed native launch/presentation, Open-panel retry and CLI retry checks. The reported key beeps led to typed-letter aliases and unmapped-key consumption; a separate title run was not performed and remains optional.
+- The screenshot showed a black canvas without visible loaded content. The generated diagnostic passed pixel capture from a separately constructed test layer; the relocated route passed native launch/presentation callbacks, Open-panel retry, CLI retry, and process-exit checks. This run did not inspect pixels or geometry from production `LFHostView`. The reported key beeps led to typed-letter aliases and unmapped-key consumption; a separate title run was not performed and remains optional.
+
+## Dated evidence correction — 2026-11-03
+
+This later correction preserves the 07-06 commands, results, dates, and artifact identities above. Plan 07-05's `host_display` used deterministic port-0 fire and verified literal pixels and geometry on a separately constructed test `CALayer` tree; it did not establish pixels or geometry from production `LFHostView`. Plan 07-06's relocated smoke supplied released input and proved native-window presentation callbacks, close, retry behavior, and owned-process exit; it did not capture production pixels.
+
+The verifier diagnosed this gap as G-07-1 / UAT test 25. Plan 07-07 subsequently added a private relocated-smoke mode that seeds port-0 fire before the first advance, captures the attached production view after its first completed presentation, checks literal RGBA and independently computed 320:242 fit/letterboxing, and requires calibrated RGB/geometry and report/log marker rejection controls. Its actual execution record is [07-07-SUMMARY.md](07-07-SUMMARY.md). On the passing post-commit run, source commit `1132a46f7e6c174f4863b3c4c0749f775560a43b` and relocated host report `build/check/relocation-reports/relocate-libfuturo-relocate.yb07hC.txt` bind the installed artifacts and process facts. The production-view observation is in `build/check/relocation-reports/host-artifacts/libfuturo-relocate.yb07hC/ctest-junit.xml` and its digest-bound log; it recorded backing scale 2, view bounds 656×480 points / 1312×960 pixels, and a centered 960×726 backing-pixel video frame at (176,117). The dedicated `macos-host-production-view-marker` is present once in the report/log. This local software raster check does not establish hardware color calibration, multiple-display behavior, or a separate title run.
 
 ## Decisions and Scope Limits
 
@@ -254,5 +260,5 @@ Phase 7 is at its verification boundary. Phase 8 remains unplanned and requires 
 ## Self-Check: PASSED
 
 - The summary and implementation commit are present.
-- The final canonical run and fresh relocated-host report are recorded above, and the review finding is marked fixed in the disposition ledger.
-- All six deliverables classify as automatically covered by passing checks; unresolved assumptions and prohibitions remain visible above.
+- The original canonical run and fresh relocated-host report are recorded above as Plan 07-06 history; its checks did not include production-view capture. The later G-07-1 result is linked separately in the dated correction.
+- All six Plan 07-06 deliverables classify as automatically covered by their original checks; unresolved assumptions and prohibitions remain visible above, and the new production-view claim is assigned to Plan 07-07.

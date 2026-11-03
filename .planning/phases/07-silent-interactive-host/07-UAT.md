@@ -1,9 +1,9 @@
 ---
-status: diagnosed
+status: verified
 phase: 07-silent-interactive-host
 source: [07-VERIFICATION.md]
 started: 2026-11-03T08:34:15Z
-updated: 2026-11-03T10:13:21Z
+updated: 2026-11-03T11:17:58Z
 ---
 
 ## Current Test
@@ -162,49 +162,55 @@ verification: 07-CONTEXT.md D-12/D-13; 07-05-SUMMARY.md; current canonical run.
 
 ### 25. Production host view presents diagnostic pixels
 expected: The relocated installed host's production `LFHostView` presents the generated diagnostic frame with literal expected RGB pixels and raster geometry, verified through the real host view wiring.
-actual: Existing pixel assertions exercise a separately created test layer. Native host smoke confirms frame delivery and presentation callbacks but does not inspect pixels from `LFHostView`.
-result: issue
-source: verifier
-severity: major
-verification: 07-VERIFICATION.md; 07-UI-REVIEW.md; current canonical run.
+actual: Private relocated-smoke mode set port-0 fire (`0x0001`) before the first advance, then captured the attached production `LFHostView` after its first completed presentation and before steady updates. A bounded opaque sRGB RGBA8 backing capture matched the literal full startup raster, including black rows 0–223, the transition at (64,224) to `(58,43,0,255)`, row/column neighbors, lower-right pixels, and 3×3 nearest-pixel replication at the observed 3-pixel scale. The actual video-layer frame and composed capture matched centered 320:242 fit/letterboxing with nearest filters and sampled black bars. RGB-channel and geometry corruption controls were rejected by the same comparators; missing and changed marker controls were rejected by the canonical validator.
+result: pass
+source: automated
+verification: `./scripts/check.sh`; [.planning/phases/07-silent-interactive-host/07-07-SUMMARY.md](07-07-SUMMARY.md); `build/check/relocation-reports/relocate-libfuturo-relocate.yb07hC.txt`; `build/check/relocation-reports/host-artifacts/libfuturo-relocate.yb07hC/ctest-log.txt`; `build/check/relocation-reports/host-artifacts/libfuturo-relocate.yb07hC/ctest-junit.xml`.
 
 ## Summary
 
 total: 25
-passed: 24
-issues: 1
+passed: 25
+issues: 0
 pending: 0
 skipped: 0
 blocked: 0
 
 ## Current Run
 
-- Command: `./scripts/check.sh` on macOS 26.6.2 arm64, source commit `69c34584c11cc9fd65839a87a3c35ccf30c9ceaa`.
-- Outcome: 30/30 top-level CTests, 9/9 relocated macOS host tests, and 35/35 required result rows passed.
-- Native-window smoke, picker/CLI retry, and close/quit/error lifecycle passed. Each native test waits for its owned app process to exit before passing; the nested and root CTest processes both recorded exit status 0.
-- The first sandboxed attempt could not use LaunchServices; the authorized run with GUI access passed. No user-launched app was stopped.
-- Detailed local evidence: `build/check/verification-identity.txt` and `build/check/relocation-reports/relocate-libfuturo-relocate.yKfwhM.txt`.
+- Command: `./scripts/check.sh` on macOS 26.6.2 arm64; source commit `1132a46f7e6c174f4863b3c4c0749f775560a43b`, source worktree recorded dirty because planning changes and unrelated local paths were present. Exact dependency commits were Nesturbator `2338608ab184f040620a30d17756f5e06a42d4e3` and Muhtari `d5fd241e3f4d701d73867cc2e465c56a6fe6793d`.
+- Outcome: exit 0; root CTest 30/30 passed in 114.27 s; the nested relocated host CTest passed 9/9 with process exit 0; all 35/35 required result rows passed. The native production-view smoke passed in 0.87 s and its owned app exited before the test passed.
+- The dedicated marker `installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass` appears exactly once in the report and digest-bound CTest log. The report `build/check/relocation-reports/relocate-libfuturo-relocate.yb07hC.txt` has SHA-256 `2ce16f8686b55ec5eff8889741d4c7cd73bcf7aebbf5b9af675a36454e9797ab`; it binds installed libfuturo archive SHA-256 `47cd293f7bd41bfcf7b6fb4b93c1d21b5df8d8325fb373f34dce414ea0b1d03b`, the generated diagnostic fixture, moved dependencies, CTest inventory/log/JUnit, and child process facts.
+- The actual capture recorded backing scale 2, view bounds 656×480 points / 1312×960 pixels, and a centered video-layer frame of 960×726 backing pixels at offset (176,117); RGBA8 sRGB opaque, nearest filters, and `geometryFlipped=0`. The original layer-only capture and this production-view capture are separate evidence boundaries.
+- The registered `required_result_controls` CTest passed. Its production-marker controls rejected: omitted report field as `host-required-field-missing-or-duplicate`, changed report marker as `host-required-marker-missing`, and a digest-updated log with the marker omitted as `host-ctest-log-marker-missing`. The same canonical suite confirms RGB and geometry corruption controls fail their respective comparators.
+- The first sandboxed attempt could not launch through LaunchServices; the maintainer-authorized GUI-capable canonical run passed. No user-launched app was stopped. No hosted CI dispatch, hardware run, audio output, sibling operation, or separate title run occurred.
+- Detailed identities and artifacts: `build/check/verification-identity.txt`, `build/check/relocation-reports/relocate-libfuturo-relocate.adkvtZ.txt`, and the relocated host report/log/JUnit paths above.
 
 ## Gaps
 
 - id: G-07-1
   truth: "The relocated installed host's production LFHostView presents generated diagnostic pixels and raster geometry correctly."
-  status: failed
-  reason: "Pixel assertions cover a separately created test layer; native smoke does not capture or inspect the production LFHostView output."
-  severity: major
+  status: resolved
+  reason: "Plan 07-07 adds passing actual-view pixels/geometry evidence and makes its exact marker mandatory in the fresh relocated report and digest-bound CTest log."
   test: 25
-  root_cause: "`host_display` sets deterministic port-0 fire but captures an independently constructed layer without compiling/instantiating private `LFHostView`; native app smoke uses released input (zero) and records presentation completion/exit only, with no pixel or raster readback."
+  closed_by: "Plan 07-07, commit 1132a46; see 07-07-SUMMARY.md."
+  root_cause: "At diagnosis, `host_display` set deterministic port-0 fire but captured an independently constructed layer without instantiating private `LFHostView`; native app smoke used released input and recorded presentation completion/exit only, with no pixel or raster readback."
+  resolution: "The private relocated mode seeds input before the first advance, reads the actual view-owned layer tree after matching generation/sequence presentation, compares literal RGBA and actual-frame fit, checks transition replication at the observed scale, calibrates RGB/geometry mutations, and requires report/log evidence with semantic missing/changed-marker controls."
   artifacts:
     - path: "tests/installed-macos-host/LFDisplayTests.m"
-      issue: "Checks pixels from a test-created CALayer tree; this target omits main.m and the production LFHostView."
+      diagnosis: "The original host_display target checked a test-created CALayer tree and omitted main.m; this remains a separate test-layer result, not a substitute for the new smoke."
     - path: "tests/installed-macos-host/main.m"
-      issue: "LFHostView is private here and exposes completed-presentation callbacks, but no test pixel or geometry readback."
+      diagnosis: "At diagnosis, private LFHostView had no test readback; Plan 07-07 adds private actual-view capture and its calibrated oracle."
     - path: "tests/installed-macos-host/run-native-smoke.sh"
-      issue: "Relocated smoke requires presentation/close/result markers and child exit, but no captured pixel or raster geometry evidence."
+      diagnosis: "At diagnosis, smoke required callback/close/result markers and child exit only; Plan 07-07 requires a dedicated production-view marker after pixel and geometry checks."
     - path: ".planning/STATE.md"
-      issue: "The v1.2 blocker summary overstates separate test-layer pixel capture as actual production display-pixel evidence."
-  missing:
+      diagnosis: "The prior summary blurred separate-layer capture and native presentation; the dated correction now links the production-view evidence separately."
+  original_missing:
     - "A test-only way for relocated app smoke to select port-0 fire before first advance, producing the existing deterministic nonblack diagnostic frame."
     - "Pixel and 320:242 fit/letterbox geometry assertions from the actual production LFHostView after presentation completes, including an independent literal RGB oracle."
-    - "A required smoke result marker for the production-view pixel and geometry assertions, plus corrected STATE.md wording that distinguishes test-layer from production-view evidence."
+    - "A required smoke result marker for the production-view pixel and geometry assertions, plus corrected historical wording that distinguishes test-layer from production-view evidence."
+  resolved_evidence:
+    - "Literal RGB passes from the relocated production LFHostView, including `(64,224)` and all 3×3 replicated backing pixels at observed integer fit scale 3."
+    - "Independent actual-frame fit/letterbox, nearest-filter, orientation, and black-bar checks pass at backing scale 2."
+    - "Report and CTest log each contain one exact dedicated marker; omission/change controls reject with their expected validator categories."
   debug_session: ".planning/debug/production-host-view-pixel-evidence.md"
