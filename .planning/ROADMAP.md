@@ -30,7 +30,7 @@
 
 **Milestone Goal:** A separate macOS native host consumes a relocated installed libfuturo package through only `muhtari-ntsc-v1`. Phase 7 provides the earliest silent dogfood route with caller-supplied content, indexed video, keyboard controls, profile cadence, defined cleanup, and automated production-view pixels/geometry evidence; Phase 8 adds PCM audio. A user-selected title is optional and does not establish broad compatibility.
 
-- [ ] **Phase 7: Silent Interactive Host** - Run caller-supplied content through relocated installed artifacts, present video, accept keyboard input, follow the profile cadence, and close or reject content with controlled cleanup.
+- [x] **Phase 7: Silent Interactive Host** - Run caller-supplied content through relocated installed artifacts, present video, accept keyboard input, follow the profile cadence, and close or reject content with controlled cleanup. (completed 2026-11-03)
 - [ ] **Phase 8: Native Audio Output** - Deliver the profile's PCM through the macOS audio path and preserve safe lifecycle behavior while audio is active.
 
 ## Phase Details
@@ -89,7 +89,7 @@ HOST-07 remains assigned to Phase 7; Phase 8 rechecks the lifecycle with audio a
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 7. Silent Interactive Host | 7/7 | In Progress | - |
+| 7. Silent Interactive Host | 7/7 | Complete    | 2026-11-03 |
 | 8. Native Audio Output | 0/TBD | Not started | - |
 
 ## Scope and Acceptance Limits
