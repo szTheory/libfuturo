@@ -107,7 +107,7 @@ find_library(COREGRAPHICS_FRAMEWORK CoreGraphics REQUIRED)
 find_library(UNIFORMTYPEIDENTIFIERS_FRAMEWORK UniformTypeIdentifiers REQUIRED)
 
 add_executable(installed_macos_host MACOSX_BUNDLE
-  main.m LFHostSession.m LFContentReader.m)
+  main.m LFHostSession.m LFContentReader.m LFInputState.m)
 set_target_properties(installed_macos_host PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.installed-host
   MACOSX_BUNDLE_BUNDLE_NAME libfuturo

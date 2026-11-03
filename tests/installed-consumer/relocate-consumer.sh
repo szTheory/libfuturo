@@ -613,7 +613,7 @@ if [ "$MODE" = "--macos-host" ]; then
   if run_isolated_stage macos-host-build 90 /usr/bin/env -i \
       "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
       "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
-      --build "$HOST_CONSUMER_BUILD" --target installed_macos_host host_tracer host_content --parallel 2; then
+      --build "$HOST_CONSUMER_BUILD" --target installed_macos_host host_tracer host_content host_input --parallel 2; then
     :
   else
     exit "$?"
@@ -630,6 +630,7 @@ if [ "$MODE" = "--macos-host" ]; then
   CLI_RETRY_MARKER='installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass'
   TRACER_MARKER='host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass'
   CONTENT_MARKER='host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass'
+  INPUT_MARKER='host_input: mappings=10 repeats=pass focus=first-responder,window,app lost result=pass'
   if ! grep -Fq "$HOST_MARKER" "$SCRATCH/macos-host.log"; then
     echo 'relocation consumer: installed native host did not emit its exact smoke marker' >&2
     cat "$SCRATCH/macos-host.log" >&2
@@ -655,11 +656,17 @@ if [ "$MODE" = "--macos-host" ]; then
     cat "$SCRATCH/macos-host.log" >&2
     exit 1
   fi
+  if ! grep -Fq "$INPUT_MARKER" "$SCRATCH/macos-host.log"; then
+    echo 'relocation consumer: native input responder/focus tests did not emit their exact marker' >&2
+    cat "$SCRATCH/macos-host.log" >&2
+    exit 1
+  fi
   printf 'macos-host=passed\n' >> "$REPORT_TMP"
   printf 'macos-host-marker=%s\n' "$HOST_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-open-retry-marker=%s\n' "$OPEN_RETRY_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-cli-retry-marker=%s\n' "$CLI_RETRY_MARKER" >> "$REPORT_TMP"
   printf 'macos-host-tracer-marker=%s\n' "$TRACER_MARKER" >> "$REPORT_TMP"
+  printf 'macos-host-input-marker=%s\n' "$INPUT_MARKER" >> "$REPORT_TMP"
 fi
 MUHTARI_SESSION_STARTED=$(date +%s)
 if run_isolated_stage muhtari-session 30 /usr/bin/env -i \

@@ -45,6 +45,9 @@ static BOOL test_port1_w_mapping(void) {
   LFInputState *state = [[LFInputState alloc] initWithButtonsHandler:nil];
   LFInputView *view = [[LFInputView alloc] initWithFrame:NSZeroRect];
   view.inputState = state;
+  if (!view.acceptsFirstResponder) {
+    return NO;
+  }
   send_key(view, 13U, @"w", YES, NO);
   const BOOL pressed = input_state_has(state, UINT32_C(0x1000));
   send_key(view, 13U, @"w", NO, NO);
@@ -148,8 +151,8 @@ static BOOL test_focus_notifications_and_teardown(void) {
   if (!input_state_has(state, 0U)) {
     return NO;
   }
-  send_key(view, 13U, @"w", YES, NO);
   [state stopObserving];
+  send_key(view, 13U, @"w", YES, NO);
   [[NSNotificationCenter defaultCenter]
       postNotificationName:NSWindowDidResignKeyNotification
                     object:nil];

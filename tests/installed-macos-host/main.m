@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 
 #import "LFHost.h"
+#import "LFInputState.h"
 
 #import <AppKit/AppKit.h>
 #import <CoreGraphics/CoreGraphics.h>
@@ -22,7 +23,7 @@ static BOOL lf_test_cli_retry = NO;
 
 static BOOL lf_write_test_result(NSString *path);
 
-@interface LFHostView : NSView
+@interface LFHostView : LFInputView
 @property(nonatomic, copy) void (^presentationHandler)(LFHostFrame *frame);
 @property(nonatomic, readonly) uint64_t completedPresentations;
 - (void)showFrame:(LFHostFrame *)frame;
@@ -142,6 +143,7 @@ static BOOL lf_write_test_result(NSString *path);
   NSOpenPanel *_openPanel;
   NSAlert *_errorAlert;
   LFHostSession *_session;
+  LFInputState *_inputState;
   BOOL _closeRequested;
   BOOL _closeReady;
   BOOL _printedSuccess;
@@ -198,19 +200,31 @@ static BOOL lf_write_test_result(NSString *path);
   _window.delegate = self;
   NSView *container = [[NSView alloc] initWithFrame:windowFrame];
   container.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  _inputState = [[LFInputState alloc]
+      initWithButtonsHandler:^(uint32_t buttons) {
+        LFHostApplicationDelegate *strongSelf = weakSelf;
+        if (strongSelf != nil && strongSelf->_session != nil) {
+          [strongSelf->_session setInputButtons:buttons];
+        }
+      }];
   _gameView = [[LFHostView alloc]
       initWithFrame:NSMakeRect(12.0, 40.0,
                               MAX(container.bounds.size.width - 24.0, 1.0),
                               MAX(container.bounds.size.height - 60.0, 1.0))];
   _gameView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   _gameView.wantsLayer = YES;
+  _gameView.inputState = _inputState;
+  [_inputState observeWindow:_window application:NSApp];
   _statusLabel = [NSTextField labelWithString:
-      @"Port 0: Arrow keys + Space     Port 1: W/A/S/D + F"];
+      @"Port 0: Arrows + Space     Port 1: W/A/S/D + F (US positions)"];
   _statusLabel.frame = NSMakeRect(16.0, 12.0,
                                   MAX(container.bounds.size.width - 132.0, 1.0),
                                   20.0);
   _statusLabel.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
   _statusLabel.accessibilityLabel = _statusLabel.stringValue;
+  _statusLabel.accessibilityHelp =
+      @"W, A, S, D, and F use their US keyboard physical key positions. Held-key input is sampled at the start of each guest advance; a tap shorter than one frame can be missed.";
   _openButton = [NSButton buttonWithTitle:@"Open…"
                                    target:self
                                    action:@selector(openContent:)];
@@ -225,6 +239,7 @@ static BOOL lf_write_test_result(NSString *path);
   [_window center];
   [_window makeKeyAndOrderFront:nil];
   [NSApp activateIgnoringOtherApps:YES];
+  [_window makeFirstResponder:_gameView];
 
   NSMenu *mainMenu = [[NSMenu alloc] initWithTitle:@"libfuturo"];
   NSMenuItem *fileItem = [[NSMenuItem alloc] initWithTitle:@"File"
@@ -240,7 +255,6 @@ static BOOL lf_write_test_result(NSString *path);
   [mainMenu addItem:fileItem];
   NSApp.mainMenu = mainMenu;
 
-  __weak LFHostApplicationDelegate *weakSelf = self;
   _gameView.presentationHandler = ^(LFHostFrame *frame) {
     LFHostApplicationDelegate *strongSelf = weakSelf;
     if (strongSelf == nil || strongSelf->_closeRequested ||
@@ -365,6 +379,7 @@ static BOOL lf_write_test_result(NSString *path);
     } else {
       [self updateOpenAction];
     }
+    [self restoreGameViewFocus];
     return;
   }
   if (self.testPanelFlow) {
@@ -376,7 +391,18 @@ static BOOL lf_write_test_result(NSString *path);
   } else if (self.testCliRetry) {
     ++_testSelections;
   }
+  [self restoreGameViewFocus];
   [self beginOpenContentAtPath:selectedURL.path];
+}
+- (void)restoreGameViewFocus {
+  if (!_closeRequested && _window.isKeyWindow && _openPanel == nil &&
+      _errorAlert == nil && _gameView != nil) {
+    [_window makeFirstResponder:_gameView];
+  }
+}
+- (void)windowDidBecomeKey:(NSNotification *)notification {
+  (void)notification;
+  [self restoreGameViewFocus];
 }
 - (void)beginOpenContentAtPath:(NSString *)path {
   if (_opening || _closeRequested || path.length == 0U) {
@@ -479,6 +505,7 @@ static BOOL lf_write_test_result(NSString *path);
       outputAllocator:allocator];
     weakSession = session;
     strongSelf->_session = session;
+    [session setInputButtons:strongSelf->_inputState.buttons];
     [session openContentAtPath:path completion:^(BOOL success, NSError *error) {
       LFHostApplicationDelegate *completedSelf = weakSelf;
       if (completedSelf == nil || completedSelf->_session != weakSession) {
@@ -597,6 +624,7 @@ static BOOL lf_write_test_result(NSString *path);
         strongSelf->_testPanelStep <= strongSelf.testFailurePaths.count + 1U) {
       [strongSelf showOpenPanel];
     }
+    [strongSelf restoreGameViewFocus];
   }];
   if (self.testPanelFlow || self.testCliRetry) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
@@ -620,6 +648,7 @@ static BOOL lf_write_test_result(NSString *path);
   if (_closeReady) {
     if (self.closeAfterPresentations > 0U && !_printedSuccess) {
       if (!_window.isVisible ||
+          _window.firstResponder != _gameView ||
           _gameView.completedPresentations < self.closeAfterPresentations) {
         self.exitCode = 1;
         return YES;
@@ -654,6 +683,7 @@ static BOOL lf_write_test_result(NSString *path);
 }
 - (void)windowWillClose:(NSNotification *)notification {
   (void)notification;
+  [_inputState stopObserving];
   if (self.closeAfterPresentations > 0U && _testCloseCompleted) {
     if (lf_test_panel_flow) {
       @synchronized(self) {
