@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v1.2
 milestone_name: Native Interactive Host
-current_phase: 7
+current_phase: 07
 current_phase_name: Silent Interactive Host
-status: executing
-stopped_at: Completed 07-05-PLAN.md
-last_updated: "2026-11-03T07:21:40Z"
+status: verifying
+stopped_at: Completed 07-07-PLAN.md
+last_updated: "2026-11-03T11:34:13.199Z"
 last_activity: 2026-11-03
-last_activity_desc: Plan 07-05 completed; canonical checks passed; Phase 7 execution continues
-state_head: ca62df377c3b94f361f6f3a3af4bdfe1b67c77a6
+last_activity_desc: Plan 07-07 complete; local canonical checks passed; Phase 7 awaits verifier review.
+state_head: 963f22bac7f01f7f9092242ee67a4a64bae65b10
 progress:
   total_phases: 2
   completed_phases: 0
-  total_plans: 6
-  completed_plans: 5
+  total_plans: 7
+  completed_plans: 7
   percent: 0
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 7 — Silent Interactive Host
+**Current focus:** Phase 07 — Silent Interactive Host
 
 ## Current Position
 
-Phase: 7 (Silent Interactive Host) — EXECUTING
-Plan: 6 of 6
-Status: Ready to execute
-Last activity: 2026-11-03 — Plans 07-01 through 07-05 completed; continuing Phase 7
+Phase: 07 (Silent Interactive Host) — EXECUTING
+Plan: 7 of 7
+Status: Phase complete — ready for verification
+Last activity: 2026-11-03 — Phase 07 execution started
 
 Progress: [░░░░░░░░░░] 0% of v1.2
 
@@ -97,6 +97,7 @@ Closed v1.1: all seven plans across Phases 5–6 and all seven approved requirem
 | Phase 7 P03 | 28 min | 2 tasks | 9 files |
 | Phase 7 P04 | 30 min | 2 tasks | 8 files |
 | Phase 7 P05 | 34 min | 2 tasks | 11 files |
+| Phase 07 P07 | 48 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -173,6 +174,9 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 - [Phase 07]: Keep public core calls and buffers on one serial session queue and publish immutable snapshots through a configured callback queue. — The real-core tracer verifies serialized advances, retained-frame immutability, and ordered one-time destruction.
 - [Phase 7]: Map W/A/S/D/F by physical US key position and consume mapped responder events — The selected physical positions are explicit in accessible host help, and consuming mapped events prevents them from falling through to default AppKit key handling.
 - [Phase 7]: Sample the newest synchronized button mask immediately before lf_set_input and one lf_advance — A deterministic owner-queue barrier and the installed Muhtari raw-frame oracle prove that main-thread key/focus updates during queued guest work affect the next advance.
+- [Phase 07]: Keep deterministic port-0 fire and production capture private to the bounded smoke mode; normal input/content behavior and the public API stay unchanged.
+- [Phase 07]: Use the attached production LFHostView and literal generated diagnostic RGBA plus independently observed raster geometry as the capture oracle.
+- [Phase 07]: Close G-07-1 with automated evidence, leave Phase 7 verification open for verifier review, and keep Phase 8 unplanned.
 
 ### Pending Todos
 
@@ -180,7 +184,6 @@ None yet.
 
 ### Blockers/Concerns
 
-- **v1.2 acceptance:** Phase 7 has 5/6 plans complete. The latest canonical run passed 30/30 CTests, 9/9 relocated macOS host tests, and 35/35 required rows on local macOS arm64. The generated diagnostic's literal RGB and raster checks currently capture a separately created test layer; relocated app smoke verifies frame delivery and presentation callbacks but does not inspect the production `LFHostView` pixels or geometry. UAT gap G-07-1 is diagnosed; a targeted plan must add that automated evidence and correct this boundary in the canonical validator. Phase 8 still needs its own plan for PCM output and callback isolation. No hosted CI, hardware, or sibling operations were run or authorized.
 - **Release boundary:** OpenGSD milestone `v1.0` and first software release target `0.1.0` are separate. The product has not been released; GSD auto-tagging is disabled so milestone completion cannot create a product-looking `v1.0` tag. Product tag `v0.1.0` is reserved for the actual release.
 - **Profile limits:** Phase 1–4 evidence is local macOS 26.6.2 arm64 only. Hosted CI after Phase 1, hardware, and other targets remain unverified; the one approved hosted dispatch from Phase 1 remains spent.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing Nesturbator/Muhtari stops remain intact; public consumer builds must not invoke them indirectly. The selected integration uses public source and libfuturo-owned verification only.
@@ -192,10 +195,10 @@ No open artifact items were acknowledged at either v1.0 or v1.1 close. Initial p
 
 ## Session Continuity
 
-Last session: 2026-11-03T07:21:40Z
-Stopped at: Completed 07-05-PLAN.md
+Last session: 2026-11-03T11:34:12.987Z
+Stopped at: Completed 07-07-PLAN.md
 Resume file: None
-Next useful action: `$gsd-execute-phase 7` continues with final evidence gate plan 07-06.
+Next useful action: $gsd-verify-work 7 rechecks Phase 7 against the updated production-view evidence; keep Phase 8 unplanned.
 
 ## Operator Next Steps
 

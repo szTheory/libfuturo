@@ -4,7 +4,7 @@
 
 - ✅ **v1.0 Initial experimental native headless integration** — completed and archived 2026-11-01; Phases 1–4, 20 plans. See the [roadmap archive](milestones/v1.0-ROADMAP.md), [requirements archive](milestones/v1.0-REQUIREMENTS.md), and [milestone audit](milestones/v1.0-MILESTONE-AUDIT.md).
 - ✅ **v1.1 Muhtari Second-Core Contract Proof** — completed and archived 2026-11-02; Phases 5–6, 7 plans, 17 tasks. All seven requirements passed the milestone audit for the selected local macOS arm64 profile; the canonical route passed 29/29 CTests and 33/33 required result rows. See the [roadmap archive](milestones/v1.1-ROADMAP.md), [requirements archive](milestones/v1.1-REQUIREMENTS.md), and [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md).
-- 📋 **v1.2 Native Interactive Host** — approved high-level Phases 7–8; Phase 7 has seven reviewed plans, with 07-07 executing the production-view evidence closure, and Phase 8 remains unplanned.
+- 📋 **v1.2 Native Interactive Host** — approved high-level Phases 7–8; all seven Phase 7 plan summaries are complete, verification is open pending verifier review, and Phase 8 remains unplanned.
 
 ## Phases
 
@@ -45,7 +45,7 @@
   3. The native window presents Muhtari's 320 × 242 INDEX8 output using a documented deterministic host palette mapping, with original pixel indices preserved; the generated diagnostic passes independent RGB checks on both the test-created layer and relocated production `LFHostView`, including actual fit/letterbox geometry.
   4. Keyboard input maps all logical joystick controls for the selected profile and is sampled at the documented advance-start point.
   5. Native event handling remains responsive while serialized guest calls run; the host advances no more than one frame per call at the exact profile cadence and first-interval rule. Closing stops new work, waits for an in-flight call to return, then destroys the instance and releases owned buffers; unreadable or invalid content reaches the same controlled cleanup.
-**Plans**: 6/7 plans completed; Plan 07-07 is in progress until its summary is finalized
+**Plans**: 7/7 plans complete
 **Wave 1**
 - [x] 07-01-PLAN.md — Launch one relocated native session from content selection through presentation and close
 
@@ -65,9 +65,9 @@
 - [x] 07-06-PLAN.md — Require complete relocated native-host evidence in the canonical check
 
 **Wave 7** *(gap closure after Wave 6)*
-- [ ] 07-07-PLAN.md — Capture production LFHostView pixels and geometry in required relocated evidence
+- [x] 07-07-PLAN.md — Capture production LFHostView pixels and geometry in required relocated evidence
 
-**Verification**: Open pending Phase 7 verifier review after Plan 07-07 summary and coverage reconciliation. Plan execution does not close the phase gate.
+**Verification**: Open pending Phase 7 verifier review. Plan execution does not close the phase gate.
 **UI hint**: yes
 
 ### Phase 8: Native Audio Output
@@ -89,7 +89,7 @@ HOST-07 remains assigned to Phase 7; Phase 8 rechecks the lifecycle with audio a
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 7. Silent Interactive Host | 6/7 | In Progress | - |
+| 7. Silent Interactive Host | 7/7 | In Progress | - |
 | 8. Native Audio Output | 0/TBD | Not started | - |
 
 ## Scope and Acceptance Limits

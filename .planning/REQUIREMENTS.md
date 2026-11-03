@@ -10,16 +10,16 @@ This milestone delivers an early local dogfood path through one native host and 
 
 ### Installed Native Consumer
 
-- [ ] **HOST-01**: A separate macOS host can configure and link against a relocated installation of `libfuturo::libfuturo` without resolving headers, libraries, or dependencies from the source or build tree.
+- [x] **HOST-01**: A separate macOS host can configure and link against a relocated installation of `libfuturo::libfuturo` without resolving headers, libraries, or dependencies from the source or build tree.
 - [ ] **HOST-02**: The host accepts a caller-supplied A78 path through only the default `muhtari-ntsc-v1` profile and does not require diagnostic-specific content or output; automated acceptance uses the project-authored Muhtari diagnostic.
 
 ### Interactive Session
 
-- [ ] **HOST-03**: The host presents Muhtari's 320 × 242 INDEX8 frames using a documented, deterministic host palette mapping while preserving the source pixel indices.
+- [x] **HOST-03**: The host presents Muhtari's 320 × 242 INDEX8 frames using a documented, deterministic host palette mapping while preserving the source pixel indices.
 - [ ] **HOST-04**: Keyboard input maps to every logical joystick control supported by the selected profile and is applied at the profile's documented advance-start sampling point.
 - [ ] **HOST-05**: Returned Muhtari signed-16 mono PCM at 48 kHz is delivered through the macOS audio path, and the audio callback makes no libfuturo calls.
-- [ ] **HOST-06**: The host keeps native event handling independent of serialized guest work, submits at most one frame per `lf_advance`, uses the profile's exact `39375000/656711` steady-state cadence, and respects the documented first-interval rule without synthesizing guest ticks.
-- [ ] **HOST-07**: Closing the host stops new scheduling and audio, waits for any in-flight guest call to return, then destroys the libfuturo instance and releases owned session/content buffers; unreadable or invalid content produces a controlled error and the same cleanup.
+- [x] **HOST-06**: The host keeps native event handling independent of serialized guest work, submits at most one frame per `lf_advance`, uses the profile's exact `39375000/656711` steady-state cadence, and respects the documented first-interval rule without synthesizing guest ticks.
+- [x] **HOST-07**: Closing the host stops new scheduling and audio, waits for any in-flight guest call to return, then destroys the libfuturo instance and releases owned session/content buffers; unreadable or invalid content produces a controlled error and the same cleanup.
 
 ## Dogfood Path
 
@@ -67,13 +67,13 @@ The approved v1.2 roadmap assigns every requirement exactly once; implementation
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| HOST-01 | Phase 7 | Pending |
+| HOST-01 | Phase 7 | Complete |
 | HOST-02 | Phase 7 | Pending |
-| HOST-03 | Phase 7 | Pending |
+| HOST-03 | Phase 7 | Complete |
 | HOST-04 | Phase 7 | Pending |
 | HOST-05 | Phase 8 | Pending |
-| HOST-06 | Phase 7 | Pending |
-| HOST-07 | Phase 7 | Pending |
+| HOST-06 | Phase 7 | Complete |
+| HOST-07 | Phase 7 | Complete |
 
 **Coverage:**
 - v1 requirements: 7 total
