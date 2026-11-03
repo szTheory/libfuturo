@@ -44,6 +44,9 @@ static uint32_t lf_buttons_for_key_code(unsigned short keyCode) {
 
 - (BOOL)handleKeyEvent:(NSEvent *)event pressed:(BOOL)pressed {
   NSAssert([NSThread isMainThread], @"AppKit key state must update on main");
+  if (event == nil) {
+    return NO;
+  }
   const uint32_t bit = lf_buttons_for_key_code(event.keyCode);
   if (bit == 0U) {
     return NO;
