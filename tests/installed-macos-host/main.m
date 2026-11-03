@@ -2,6 +2,7 @@
 
 #import "LFHost.h"
 #import "LFInputState.h"
+#import "LFAudioOutput.h"
 
 #import <AppKit/AppKit.h>
 #import <CoreGraphics/CoreGraphics.h>
@@ -24,6 +25,7 @@ static BOOL lf_test_panel_flow = NO;
 static BOOL lf_test_cli_retry = NO;
 static BOOL lf_test_production_view = NO;
 static BOOL lf_test_production_view_passed = NO;
+static LFAudioOutput *lf_live_audio_output = nil;
 
 static const char *lf_production_view_marker =
     "installed_macos_host: production-view=LFHostView input=port0-fire "
@@ -510,6 +512,8 @@ static LFProductionViewResult lf_compare_production_geometry(
 - (void)releaseTestGuestBarrier:(NSTimer *)timer;
 - (BOOL)verifyProductionViewFrame:(LFHostFrame *)frame;
 - (void)failProductionViewCheck;
+- (void)waitForAudioPlaybackThenClose;
+- (void)pollAudioPlaybackBeforeClose;
 @end
 
 @implementation LFHostApplicationDelegate {
@@ -534,6 +538,8 @@ static LFProductionViewResult lf_compare_production_geometry(
   BOOL _productionViewFailureStarted;
   BOOL _productionInputSampled;
   BOOL _productionInputSeedSeen;
+  BOOL _audioPlaybackWaitScheduled;
+  dispatch_time_t _audioPlaybackWaitDeadline;
   BOOL _testFailOutputAllocationOnNextOpen;
   BOOL _testCliRetryPanelShown;
   BOOL _testDrainBarrierScheduled;
@@ -728,6 +734,41 @@ static LFProductionViewResult lf_compare_production_geometry(
   } else {
     [session stopWithCompletion:finishDrain];
   }
+}
+- (void)waitForAudioPlaybackThenClose {
+  NSAssert([NSThread isMainThread],
+           @"audio-smoke completion polling must run on AppKit");
+  if (_audioPlaybackWaitScheduled || _closeRequested) {
+    return;
+  }
+  _audioPlaybackWaitScheduled = YES;
+  _audioPlaybackWaitDeadline =
+      dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5U * NSEC_PER_SEC));
+  [self pollAudioPlaybackBeforeClose];
+}
+- (void)pollAudioPlaybackBeforeClose {
+  NSAssert([NSThread isMainThread],
+           @"audio-smoke completion polling must run on AppKit");
+  if (_closeRequested || !_audioPlaybackWaitScheduled) {
+    return;
+  }
+  if ([lf_live_audio_output hasDataPlayedBack]) {
+    _audioPlaybackWaitScheduled = NO;
+    [_window performClose:nil];
+    return;
+  }
+  if (dispatch_time(DISPATCH_TIME_NOW, 0) >= _audioPlaybackWaitDeadline) {
+    self.exitCode = 1;
+    _audioPlaybackWaitScheduled = NO;
+    [_window performClose:nil];
+    return;
+  }
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                               (int64_t)(10U * NSEC_PER_MSEC)),
+                 dispatch_get_main_queue(), ^{
+    [weakSelf pollAudioPlaybackBeforeClose];
+  });
 }
 - (BOOL)verifyProductionViewFrame:(LFHostFrame *)frame {
   NSAssert([NSThread isMainThread],
@@ -964,6 +1005,11 @@ static LFProductionViewResult lf_compare_production_geometry(
     if (strongSelf->_closeRequested || strongSelf.closeAfterPresentations == 0U ||
         strongSelf->_gameView.completedPresentations <
             strongSelf.closeAfterPresentations) {
+      return;
+    }
+    if (strongSelf.testProductionView &&
+        ![lf_live_audio_output hasDataPlayedBack]) {
+      [strongSelf waitForAudioPlaybackThenClose];
       return;
     }
     [strongSelf->_window performClose:nil];
@@ -1291,6 +1337,17 @@ static LFProductionViewResult lf_compare_production_geometry(
         return NULL;
       };
     }
+    const BOOL enableAudioOutput =
+        !strongSelf.testPanelFlow && !strongSelf.testCliRetry &&
+        strongSelf.testDrainMode == LFHostTestDrainModeNone;
+    LFAudioOutput *audioOutput =
+        enableAudioOutput
+            ? [[LFAudioOutput alloc]
+                  initWithManualRendering:NO
+                  requirePlaybackEvidence:strongSelf.testProductionView
+                  lockFreeCheckOverride:nil]
+            : nil;
+    lf_live_audio_output = audioOutput;
     __block __weak LFHostSession *weakSession = nil;
     LFHostSession *session = [[LFHostSession alloc]
         initWithFrameHandler:^(LFHostFrame *frame) {
@@ -1316,7 +1373,8 @@ static LFProductionViewResult lf_compare_production_geometry(
         callbackQueue:dispatch_get_main_queue()
                 clock:nil
              observer:observer
-      outputAllocator:allocator];
+      outputAllocator:allocator
+          audioOutput:audioOutput];
     weakSession = session;
     strongSelf->_session = session;
     [session setInputButtons:strongSelf.testProductionView
@@ -1361,6 +1419,17 @@ static LFProductionViewResult lf_compare_production_geometry(
 }
 - (void)showOpenError:(NSError *)error {
   if (_closeRequested || _errorAlert != nil) {
+    return;
+  }
+  if (self.testProductionView) {
+    self.exitCode = 1;
+    __weak LFHostApplicationDelegate *weakSelf = self;
+    [self requestDrainWithCompletion:^{
+      LFHostApplicationDelegate *strongSelf = weakSelf;
+      if (strongSelf != nil) {
+        [strongSelf->_window performClose:nil];
+      }
+    }];
     return;
   }
   _opening = NO;
@@ -1884,19 +1953,31 @@ static BOOL lf_write_test_result(NSString *path) {
   if (lf_test_production_view && !lf_test_production_view_passed) {
     return NO;
   }
+  NSString *audioMarker = nil;
+  if (lf_test_production_view) {
+    audioMarker = [lf_live_audio_output liveEvidenceMarker];
+    if (audioMarker == nil) {
+      return NO;
+    }
+  }
   const char *marker = lf_test_result_marker();
   const size_t markerLength = strlen(marker);
   const size_t productionMarkerLength =
       lf_test_production_view ? strlen(lf_production_view_marker) : 0U;
+  const char *audioMarkerBytes = audioMarker.UTF8String;
+  const size_t audioMarkerLength =
+      audioMarkerBytes != NULL ? strlen(audioMarkerBytes) : 0U;
   int descriptor = open(path.fileSystemRepresentation,
                         O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC,
                         S_IRUSR | S_IWUSR);
   if (descriptor < 0) {
     return NO;
   }
-  const char *markers[] = {marker, lf_production_view_marker};
-  const size_t lengths[] = {markerLength, productionMarkerLength};
-  const size_t markerCount = lf_test_production_view ? 2U : 1U;
+  const char *markers[] = {marker, lf_production_view_marker,
+                           audioMarkerBytes};
+  const size_t lengths[] = {markerLength, productionMarkerLength,
+                            audioMarkerLength};
+  const size_t markerCount = lf_test_production_view ? 3U : 1U;
   for (size_t markerIndex = 0U; markerIndex < markerCount; ++markerIndex) {
     size_t offset = 0U;
     while (offset < lengths[markerIndex]) {

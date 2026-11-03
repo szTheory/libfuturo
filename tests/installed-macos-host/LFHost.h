@@ -11,6 +11,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+@class LFAudioOutput;
+
 @interface LFHostFrame : NSObject
 @property(nonatomic, readonly) uint64_t generation;
 @property(nonatomic, readonly) uint64_t sequence;
@@ -80,6 +82,12 @@ typedef void * _Nullable (^LFHostOutputAllocator)(size_t count, size_t size);
                                clock:(nullable LFHostClock)clock
                             observer:(nullable LFHostSessionObserver)observer
                      outputAllocator:(nullable LFHostOutputAllocator)outputAllocator;
+- (instancetype)initWithFrameHandler:(LFHostFrameHandler)frameHandler
+                       callbackQueue:(dispatch_queue_t)callbackQueue
+                               clock:(nullable LFHostClock)clock
+                            observer:(nullable LFHostSessionObserver)observer
+                     outputAllocator:(nullable LFHostOutputAllocator)outputAllocator
+                         audioOutput:(nullable LFAudioOutput *)audioOutput;
 /* Thread-safe publication; the serial owner reads the latest mask before
    each lf_set_input/lf_advance pair. */
 - (void)setInputButtons:(uint32_t)buttons;

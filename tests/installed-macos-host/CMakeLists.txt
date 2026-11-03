@@ -117,10 +117,12 @@ find_library(FOUNDATION_FRAMEWORK Foundation REQUIRED)
 find_library(QUARTZCORE_FRAMEWORK QuartzCore REQUIRED)
 find_library(COREGRAPHICS_FRAMEWORK CoreGraphics REQUIRED)
 find_library(UNIFORMTYPEIDENTIFIERS_FRAMEWORK UniformTypeIdentifiers REQUIRED)
+find_library(AVFAUDIO_FRAMEWORK AVFAudio REQUIRED)
 find_program(CODESIGN_EXECUTABLE codesign REQUIRED)
 
 add_executable(installed_macos_host MACOSX_BUNDLE
-  main.m LFHostSession.m LFContentReader.m LFInputState.m LFDisplayAdapter.m)
+  main.m LFHostSession.m LFContentReader.m LFInputState.m LFDisplayAdapter.m
+  LFAudioBufferPool.c LFAudioOutput.m)
 set_target_properties(installed_macos_host PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.installed-host
   MACOSX_BUNDLE_BUNDLE_NAME libfuturo
@@ -140,6 +142,7 @@ target_link_libraries(installed_macos_host PRIVATE
   "${QUARTZCORE_FRAMEWORK}"
   "${COREGRAPHICS_FRAMEWORK}"
   "${UNIFORMTYPEIDENTIFIERS_FRAMEWORK}"
+  "${AVFAUDIO_FRAMEWORK}"
 )
 target_compile_options(installed_macos_host PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
@@ -147,12 +150,14 @@ target_compile_options(installed_macos_host PRIVATE
 )
 
 add_executable(host_tracer
-  LFHostTests.m LFHostSession.m LFContentReader.m LFDisplayAdapter.m)
+  LFHostTests.m LFHostSession.m LFContentReader.m LFDisplayAdapter.m
+  LFAudioBufferPool.c LFAudioOutput.m)
 target_include_directories(host_tracer PRIVATE "${MUHTARI_ORACLE_INCLUDE_DIR}")
 target_link_libraries(host_tracer PRIVATE
   libfuturo::libfuturo
   "${FOUNDATION_FRAMEWORK}"
   "${COREGRAPHICS_FRAMEWORK}"
+  "${AVFAUDIO_FRAMEWORK}"
 )
 target_compile_options(host_tracer PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
@@ -178,7 +183,7 @@ target_compile_options(host_input PRIVATE
 
 add_executable(host_input_session
   LFHostInputTests.m LFHostSession.m LFContentReader.m LFInputState.m
-  LFDisplayAdapter.m)
+  LFDisplayAdapter.m LFAudioBufferPool.c LFAudioOutput.m)
 target_include_directories(host_input_session PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}")
 target_link_libraries(host_input_session PRIVATE
@@ -186,6 +191,7 @@ target_link_libraries(host_input_session PRIVATE
   "${APPKIT_FRAMEWORK}"
   "${FOUNDATION_FRAMEWORK}"
   "${COREGRAPHICS_FRAMEWORK}"
+  "${AVFAUDIO_FRAMEWORK}"
 )
 target_compile_options(host_input_session PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
@@ -193,7 +199,8 @@ target_compile_options(host_input_session PRIVATE
 )
 
 add_executable(host_timing LFHostTimingTests.m LFHostSession.m LFContentReader.m)
-target_sources(host_timing PRIVATE LFDisplayAdapter.m)
+target_sources(host_timing PRIVATE LFDisplayAdapter.m LFAudioBufferPool.c
+  LFAudioOutput.m)
 target_include_directories(host_timing PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}")
 target_link_libraries(host_timing PRIVATE
@@ -201,6 +208,7 @@ target_link_libraries(host_timing PRIVATE
   "${APPKIT_FRAMEWORK}"
   "${FOUNDATION_FRAMEWORK}"
   "${COREGRAPHICS_FRAMEWORK}"
+  "${AVFAUDIO_FRAMEWORK}"
 )
 target_compile_options(host_timing PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
@@ -208,7 +216,8 @@ target_compile_options(host_timing PRIVATE
 )
 
 add_executable(host_display
-  LFDisplayTests.m LFHostSession.m LFContentReader.m LFDisplayAdapter.m)
+  LFDisplayTests.m LFHostSession.m LFContentReader.m LFDisplayAdapter.m
+  LFAudioBufferPool.c LFAudioOutput.m)
 target_include_directories(host_display PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}")
 target_link_libraries(host_display PRIVATE
@@ -216,6 +225,7 @@ target_link_libraries(host_display PRIVATE
   "${FOUNDATION_FRAMEWORK}"
   "${COREGRAPHICS_FRAMEWORK}"
   "${QUARTZCORE_FRAMEWORK}"
+  "${AVFAUDIO_FRAMEWORK}"
 )
 target_compile_options(host_display PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG

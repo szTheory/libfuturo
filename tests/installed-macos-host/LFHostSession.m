@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFHost.h"
 #import "LFContentReader.h"
+#import "LFAudioOutput.h"
 
 #include <libfuturo/libfuturo.h>
 
@@ -78,6 +79,7 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   LFHostClock _clock;
   LFHostSessionObserver _observer;
   LFHostOutputAllocator _outputAllocator;
+  LFAudioOutput *_audioOutput;
   dispatch_source_t _timer;
   lf_instance *_instance;
   lf_profile _profile;
@@ -129,6 +131,20 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
                                clock:(LFHostClock)clock
                             observer:(LFHostSessionObserver)observer
                      outputAllocator:(LFHostOutputAllocator)outputAllocator {
+  return [self initWithFrameHandler:frameHandler
+                      callbackQueue:callbackQueue
+                              clock:clock
+                           observer:observer
+                    outputAllocator:outputAllocator
+                        audioOutput:nil];
+}
+
+- (instancetype)initWithFrameHandler:(LFHostFrameHandler)frameHandler
+                       callbackQueue:(dispatch_queue_t)callbackQueue
+                               clock:(LFHostClock)clock
+                            observer:(LFHostSessionObserver)observer
+                     outputAllocator:(LFHostOutputAllocator)outputAllocator
+                         audioOutput:(LFAudioOutput *)audioOutput {
   self = [super init];
   if (self != nil) {
     static uint64_t nextGeneration = 0U;
@@ -144,6 +160,7 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       _clock = ^uint64_t{ return lf_monotonic_nanoseconds(); };
     }
     _observer = [observer copy];
+    _audioOutput = audioOutput;
     if (outputAllocator != nil) {
       _outputAllocator = [outputAllocator copy];
     } else {
@@ -261,6 +278,15 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       result.video_stride_bytes != 320U || result.video_extent_bytes != _videoBytes ||
       result.audio_produced_samples > _audioCapacity ||
       result.core_ticks_valid != 0U || result.cumulative_core_ticks != 0U) {
+    if (_observer != nil) {
+      _observer(LFHostSessionEventAdvanceFinished, nil, nil, _audioCapacity,
+                latestButtons);
+    }
+    return NO;
+  }
+  if (_audioOutput != nil && result.audio_produced_samples > 0U &&
+      ![_audioOutput scheduleSamples:_audio
+                               count:result.audio_produced_samples]) {
     if (_observer != nil) {
       _observer(LFHostSessionEventAdvanceFinished, nil, nil, _audioCapacity,
                 latestButtons);
@@ -712,6 +738,7 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     }
     timer = _timer;
   }
+  [_audioOutput disarm];
   if (timer != nil) {
     dispatch_source_cancel(timer);
   }
@@ -722,6 +749,9 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     return;
   }
   dispatch_async(_queue, ^{
+    if (self->_audioOutput != nil) {
+      (void)[self->_audioOutput stop];
+    }
     if (self->_instance != NULL) {
       (void)lf_destroy(&self->_instance);
       if (self->_observer != nil) {
