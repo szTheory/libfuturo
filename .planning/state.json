@@ -1,23 +1,23 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v1.1 — Muhtari Second-Core Contract Proof",
+  "milestone": "v1.2 — Native Interactive Host",
   "phases": [
     {
-      "number": "5",
-      "name": "Installed Muhtari Session",
-      "status": "complete"
+      "number": "7",
+      "name": "Installed Visual Host",
+      "status": "pending"
     },
     {
-      "number": "6",
-      "name": "Durable Muhtari Progress and Verification",
-      "status": "complete"
+      "number": "8",
+      "name": "Paced Interactive Audio",
+      "status": "pending"
     }
   ],
   "next": {
-    "command": "$gsd-new-milestone",
-    "label": "Start next milestone",
-    "reason": "v1.1 is archived and no next milestone is selected"
+    "command": "$gsd-progress --next",
+    "label": "Advance to the next step (plan phase 7)",
+    "reason": "Phase 1 of 2 — needs a plan"
   },
-  "updated_at": "2026-11-03T00:43:28Z"
+  "updated_at": "2026-11-03T02:38:10.037Z"
 }
