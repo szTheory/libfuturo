@@ -4,7 +4,7 @@
 
 - ✅ **v1.0 Initial experimental native headless integration** — completed and archived 2026-11-01; Phases 1–4, 20 plans. See the [roadmap archive](milestones/v1.0-ROADMAP.md), [requirements archive](milestones/v1.0-REQUIREMENTS.md), and [milestone audit](milestones/v1.0-MILESTONE-AUDIT.md).
 - ✅ **v1.1 Muhtari Second-Core Contract Proof** — completed and archived 2026-11-02; Phases 5–6, 7 plans, 17 tasks. All seven requirements passed the milestone audit for the selected local macOS arm64 profile; the canonical route passed 29/29 CTests and 33/33 required result rows. See the [roadmap archive](milestones/v1.1-ROADMAP.md), [requirements archive](milestones/v1.1-REQUIREMENTS.md), and [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md).
-- 📋 **v1.2 Native Interactive Host** — approved high-level Phases 7–8; seven requirements, no phase plans or implementation started.
+- 📋 **v1.2 Native Interactive Host** — approved high-level Phases 7–8; Phase 7 has six reviewed plans, Phase 8 remains unplanned, and implementation has not started.
 
 ## Phases
 
@@ -45,7 +45,24 @@
   3. The native window visibly presents Muhtari's 320 × 242 INDEX8 output using a documented deterministic host palette mapping, with original pixel indices preserved.
   4. Keyboard input maps all logical joystick controls for the selected profile and is sampled at the documented advance-start point.
   5. Native event handling remains responsive while serialized guest calls run; the host advances no more than one frame per call at the exact profile cadence and first-interval rule. Closing stops new work, waits for an in-flight call to return, then destroys the instance and releases owned buffers; unreadable or invalid content reaches the same controlled cleanup.
-**Plans**: TBD
+**Plans**: 0/6 plans executed
+**Wave 1**
+- [ ] 07-01-PLAN.md — Launch one relocated native session from content selection through presentation and close
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 07-02-PLAN.md — Open caller-selected content through a bounded common file reader
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 07-03-PLAN.md — Control both joysticks through the game view's native responder chain
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 07-04-PLAN.md — Preserve exact guest pacing under timer delay and sustained overload
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 07-05-PLAN.md — Render raw indices through an independently checked native display adapter
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 07-06-PLAN.md — Require complete relocated native-host evidence in the canonical check
 **UI hint**: yes
 
 ### Phase 8: Native Audio Output
@@ -67,7 +84,7 @@ HOST-07 remains assigned to Phase 7; Phase 8 rechecks the lifecycle with audio a
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 7. Silent Interactive Host | 0/TBD | Not started | - |
+| 7. Silent Interactive Host | 0/6 | Planned     | - |
 | 8. Native Audio Output | 0/TBD | Not started | - |
 
 ## Scope and Acceptance Limits
