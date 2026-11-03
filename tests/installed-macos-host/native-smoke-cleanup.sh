@@ -57,6 +57,60 @@ native_smoke_find_owned_pids() {
   return 1
 }
 
+# Read the supervisor's atomically published state. Running, exited, and unknown
+# remain distinct; malformed or missing status is also unknown.
+native_smoke_read_supervisor_state() {
+  smoke_supervisor_status_path=$1
+  if smoke_supervisor_status_line=$(cat "$smoke_supervisor_status_path" 2>/dev/null); then
+    :
+  else
+    return 2
+  fi
+
+  set -- $smoke_supervisor_status_line
+  smoke_supervisor_state=${1:-}
+  smoke_supervisor_ack=0
+  case "$smoke_supervisor_state" in
+    running)
+      [ "$#" -eq 2 ] || return 2
+      smoke_supervisor_ack=$2
+      ;;
+    exited)
+      [ "$#" -eq 3 ] || return 2
+      smoke_supervisor_ack=$3
+      ;;
+    unknown)
+      [ "$#" -eq 3 ] || return 2
+      smoke_supervisor_ack=$2
+      case "$3" in
+        ''|*[!0-9]*) return 2 ;;
+      esac
+      ;;
+    *) return 2 ;;
+  esac
+  case "$smoke_supervisor_ack" in
+    ''|*[!0-9]*) return 2 ;;
+  esac
+}
+
+# Return 0 for running, 1 only for a confirmed exit, and 2 for unknown state.
+native_smoke_supervisor_is_running() {
+  if native_smoke_read_supervisor_state "$1"; then
+    :
+  else
+    return 2
+  fi
+  case "$smoke_supervisor_state" in
+    running) return 0 ;;
+    exited) return 1 ;;
+    unknown)
+      echo 'native host smoke: supervisor reported unknown app state' >&2
+      return 2
+      ;;
+    *) return 2 ;;
+  esac
+}
+
 # The running callback returns 0 for running, 1 for confirmed exit, and 2 for
 # unknown. The wait helper returns 0 for confirmed exit, 1 for a bounded timeout,
 # and 2 when it cannot establish process state.
