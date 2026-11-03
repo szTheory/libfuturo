@@ -182,17 +182,11 @@ native_smoke_stop_supervised_app() {
 native_smoke_cleanup_failed_run() {
   smoke_stop_supervisor_command=$1
   smoke_preserve_scratch_command=$2
-  smoke_remove_scratch_command=$3
-  smoke_scratch_path=$4
+  smoke_scratch_path=$3
 
   if "$smoke_stop_supervisor_command"; then
-    if "$smoke_remove_scratch_command" "$smoke_scratch_path"; then
-      return 0
-    else
-      smoke_remove_status=$?
-      "$smoke_preserve_scratch_command" "$smoke_scratch_path" || true
-      return "$smoke_remove_status"
-    fi
+    "$smoke_preserve_scratch_command" "$smoke_scratch_path" || true
+    return 0
   else
     smoke_stop_status=$?
   fi
