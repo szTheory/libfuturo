@@ -1,9 +1,9 @@
 ---
-status: verified
+status: complete
 phase: 07-silent-interactive-host
 source: [07-VERIFICATION.md]
 started: 2026-11-03T08:34:15Z
-updated: 2026-11-03T11:57:10Z
+updated: 2026-11-03T14:11:48.349Z
 ---
 
 ## Current Test
@@ -188,10 +188,11 @@ blocked: 0
 
 ## Current Run
 
-- Command: `./scripts/check.sh` on macOS 26.6.2 arm64 after the native-smoke failure-cleanup fix; source commit `80e4371943ba187991c2752c8838ab1bc052457f`, worktree recorded dirty due to planning artifacts and unrelated local paths. Nesturbator and Muhtari dependency commits are unchanged.
-- Outcome: exit 0; root CTest 30/30 passed in 121.47 s; relocated host CTest 9/9 passed in 21.56 s; all 35/35 required result rows passed.
-- The native smoke's cleanup control passed graceful TERM, KILL escalation, and stuck-process scratch preservation before the one AppKit launch. The production-view marker and cleanup marker appear in the digest-bound host CTest log. The smoke and CTest both exited 0; a post-run process query found no matching test app or smoke process.
-- Current identities: overall run `libfuturo-relocate.OEnzZK`; host report run `libfuturo-relocate.fPVn1f`. The host report SHA-256 is `73594ef7d2bea84ff818493d04499e2701d64b0d2272dee9a35ee4546aa11e80`, and its CTest log/JUnit SHA-256 values are `c176408baf33900eb5e9ea305d7b5ff152d8c6f9b24cc056ae3467c42ab4e277` and `4bf5f4a41dd85263a15309af3c36a4d80e8266bc60a56100dfdb797622f8cd0d`.
+- Command: `./scripts/check.sh` on macOS 26.6.2 arm64, using the established elevated mode required for LaunchServices to open the relocated GUI app. HEAD was `4a1a12a589f48e43875467efdba4858fb1f03f2b`; the worktree was dirty with the in-scope evidence/supervisor changes and unrelated local paths. Nesturbator and Muhtari pins were unchanged.
+- Outcome: exit 0; root CTest 30/30 passed in 119.91 s; relocated host CTest 11/11 passed in 19.80 s; all 35/35 required result rows passed. The supported local profile is macOS 26.6.2 arm64; hosted CI remains unsupported and was not dispatched.
+- The native smoke required its exact production-view, cleanup, protocol, retry and lifecycle evidence. The report and digest-bound CTest log include all required markers and all ordered test rows. The exact LaunchServices app and CTest process facts both report exit 0; a post-run process query found no test app or smoke supervisor.
+- This run follows an observed supervisor false-negative: the app had written its success result, but `terminate()` returned false and the supervisor discarded the exact instance before confirming termination. The supervisor now continues observing that instance through bounded normal and force termination windows. The current relocated native-window run passed.
+- Current identities: overall run `libfuturo-relocate.cLkc3G`; host report run `libfuturo-relocate.1oNMlS`. The host report SHA-256 is `d974c006f326b84461f9e60d137f2bda0f2bdd04bac734f679b16cf80391fe1f`; its CTest log/JUnit hashes are `bc397cfe6a08f71ec20040a6cc20d990c5b6741c8e9b1aa5298d44f542388791` and `e57c31745dca6daf572630e80ea0e8ebf34f0cc38635c0d871dfa0768b24144d`. Full identities are in `build/check/verification-identity.txt` and the host report's artifact directory.
 
 ## Gaps
 
