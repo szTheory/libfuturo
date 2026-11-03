@@ -701,7 +701,8 @@ if [ "$MODE" = "--macos-host" ]; then
       "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
       --build "$HOST_CONSUMER_BUILD" --target installed_macos_host \
       host_tracer host_content host_input host_input_session host_timing \
-      host_display --parallel 2; then
+      host_display native_smoke_supervisor native_smoke_protocol_controls \
+      --parallel 2; then
     :
   else
     exit "$?"
@@ -821,7 +822,8 @@ if [ "$MODE" = "--macos-host" ]; then
   printf 'macos-host-ctest-exit=0\nmacos-host-ctest-signal=none\nmacos-host-ctest-timed-out=no\n' \
     >> "$REPORT_TMP"
   for host_test in host_tracer host_content host_input host_input_session \
-      host_timing host_display native_window_smoke native_open_retry native_lifecycle; do
+      host_timing host_display native_window_smoke native_smoke_cleanup_controls \
+      native_smoke_protocol_controls native_open_retry native_lifecycle; do
     printf 'macos-host-ctest-test=%s|passed\n' "$host_test" >> "$REPORT_TMP"
   done
   printf 'macos-host-ctest-inventory-ref=relocation-reports/host-artifacts/%s/ctest-inventory.json\n' \

@@ -308,7 +308,8 @@ if(BUILD_TESTING)
   )
 
   add_test(NAME native_smoke_cleanup_controls
-    COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/test-native-smoke-cleanup.sh"
+    COMMAND /bin/sh
+      "${CMAKE_CURRENT_SOURCE_DIR}/test-native-smoke-cleanup.sh"
   )
   set_tests_properties(native_smoke_cleanup_controls PROPERTIES
     TIMEOUT 30
