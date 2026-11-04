@@ -5,10 +5,10 @@ milestone_name: NES Through LibFuturo
 current_phase: 9
 current_phase_name: context gathered; waiting on eligible external release receipt
 status: Blocked on candidate receipt; version-specific work not authorized
-stopped_at: Quick tasks 261104-ajd and 261104-bj7 are recorded with installed-host verification gaps; Phase 9 remains awaiting publisher evidence
-last_updated: "2026-11-04T13:48:37.204Z"
+stopped_at: Debug session avfaudio-host-timing confirmed a workspace-sandbox AVFAudio boundary; focused host_timing passes outside it, while the full canonical route remains unverified
+last_updated: "2026-11-04T14:07:10Z"
 last_activity: 2026-11-04
-last_activity_desc: Recorded GSD Quick 261104-bj7; outer host timeout is corrected, while the installed-host route still aborts in host_timing
+last_activity_desc: Resolved the repeated host_timing abort as a workspace-sandbox AVFAudio boundary; next run the full canonical check outside the sandbox
 state_head: "0bd6c99711ec80f487d47a6ff9a3338e3c7f37a9"
 progress:
   total_phases: 2
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-11-03)
 Phase: 9 — context gathered; waiting on eligible external release receipt
 Plan: —
 Status: Blocked on candidate receipt; version-specific work not authorized
-Last activity: 2026-11-04 — Quick task 261104-bj7 recorded with the recurring installed-host failure preserved as a gap
+Last activity: 2026-11-04 — Debug session confirmed the recurring AVFAudio abort is sandbox-specific; complete route requalification remains
 
 
 ## Performance Metrics
@@ -217,13 +217,13 @@ No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale 
 
 ## Session Continuity
 
-Last session: 2026-11-04T13:48:37.183Z
-Stopped at: Quick task 261104-bj7; its 180-second outer limit is recorded, but the canonical installed-host route again stopped at host_timing with an AVFAudio component exception. The same route gap remains on 261104-ajd. Phase 9 remains blocked on publisher evidence.
-Resume file: .planning/quick/261104-bj7-increase-the-outer-relocated-macos-host-/261104-bj7-VERIFICATION.md
-Next useful action: Diagnose the repeated host_timing AVFAudio `comp != nullptr` abort before rerunning the full canonical route; determine whether the test setup or host initialization is responsible, then reach host_audio and native-window checks. Keep both quick-task gaps explicit. When new Nesturbator release evidence arrives, refresh Phase 9 with `$gsd-discuss-phase 9`; plan only if the gate changes.
+Last session: 2026-11-04T14:04:30Z
+Stopped at: Debug session `avfaudio-host-timing` resolved the repeated `host_timing` abort: the identical current executable and fixture fail inside the workspace sandbox and pass outside it. Four bounded outside-sandbox focused runs passed; no source change was needed. The full canonical route and `host_audio`/native-window coverage remain unverified. Phase 9 remains blocked on publisher evidence.
+Resume file: .planning/debug/resolved/avfaudio-host-timing.md
+Next useful action: Run `./scripts/check.sh` once through the authorized outside-sandbox path. If it passes, refresh the 261104-ajd and 261104-bj7 verification records with the full-route evidence, while keeping metadata failure-injection and signal-cancellation gaps explicit. When new Nesturbator release evidence arrives, refresh Phase 9 with `$gsd-discuss-phase 9`; plan only if the gate changes.
 
 ## Operator Next Steps
 
 
 - While Phase 9's external release receipt and notice gap remain open, continue independent LibFuturo work through `$gsd-quick`; do not re-litigate or plan against the unchanged gate.
-- Next independent follow-up: investigate the recurring `host_timing` AVFAudio initialization abort that prevents the installed-host route from reaching `host_audio` and native-window tests. Avoid another full canonical run until its cause is isolated. Keep Phase 9 parked until upstream supplies the eligible receipt and passing provider evidence; then run `$gsd-discuss-phase 9` before `$gsd-plan-phase 9`.
+- Next independent follow-up: perform one full canonical `./scripts/check.sh` run outside the workspace sandbox, now that focused same-binary comparisons confirmed the sandbox boundary. Reconcile the earlier installed-host task gaps only if this route reaches and passes them. Keep Phase 9 parked until upstream supplies the eligible receipt and passing provider evidence; then run `$gsd-discuss-phase 9` before `$gsd-plan-phase 9`.
