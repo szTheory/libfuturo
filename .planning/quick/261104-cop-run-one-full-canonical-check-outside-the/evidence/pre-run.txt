@@ -1,0 +1,60 @@
+source_head=23299cc4bc285fc74fef59cf8d2c6144847d2c06
+started_at_utc=2026-11-04T14:20:07Z
+
+tracked_worktree_status:
+?? .DS_Store
+?? .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/
+?? .planning/research/.cache/
+?? docs/coordination/
+?? macos-host-evidence-controls/
+
+tracked_diff_names:
+
+staged_diff_names:
+
+tracked_diff_stat:
+
+tracked_diff_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  -
+
+preexisting_unrelated_untracked_inventory:
+.DS_Store
+.planning/research/.cache/1313cb6602342a9cd870b4dc0974aee13053e4443c34a070f9bcfba921768b77.json
+.planning/research/.cache/239b35fb58447c39b2686d366808f67d11af62785ace381fbe19129da02449ae.json
+.planning/research/.cache/23fd502164852d2270b7e4b49fb27226d145a6e6636b4ce936d8c481a445a491.json
+.planning/research/.cache/2f805ef44e08245c1bbb159b045c69125a788eb0b5dbd30951ed2e3f6e677f9e.json
+.planning/research/.cache/3bd328cefff790f0e9c4a96f31860429d5097ada20ec8ca11aebeeed1f7bfa58.json
+.planning/research/.cache/3e8622b52850469bfaeeb2c45ce2941ba5e7e838a32c817b64e3d5e55cf4d99b.json
+.planning/research/.cache/49e67acb28c4c5083084e18f7e07bb54322c59b13ed611b9eba2f1722331d207.json
+.planning/research/.cache/641d1be158d344ba67a3385f3e16ab723869bfe932b53203ca6537fcc50c7c60.json
+.planning/research/.cache/792b647a820be7a7a48e26c3ea8afb105d93204a01ff17fcad94bfd46d0aa169.json
+.planning/research/.cache/84fd1bf43906b17a0ed677cdf13345535e2b52c2c836245481616ded20170fcc.json
+.planning/research/.cache/8917d183fffdb3146f5a5e23335d1bae3dcab77c072786b5faff19ccc23e1c0a.json
+.planning/research/.cache/915d5ab48f37eb1427a71292218a5e2b49278aa943ae26363ec76293f40f2a2a.json
+.planning/research/.cache/98bb0fbf1939d4fd7a3faba2375d4aa67027dce86128a9b474f5000d31a97c27.json
+.planning/research/.cache/a4c0b6e3d6e5c74354f3e78ac5c80acfa41ac7683928e54d946e1c48e91466d3.json
+.planning/research/.cache/ae5f654fc4e962b5e38780a6713fd4a2e8dc3584bf2e130aacb718da93f017ff.json
+.planning/research/.cache/cbcb457f460b43f9d19cdc06542d12b00bef2a5af6b516507a156539cedc39b4.json
+.planning/research/.cache/ceef4b96818747dc2293f94524bdfe8729ace4dc65fd33ca34ea10c163b842a3.json
+.planning/research/.cache/ddec930f922c80835f58d7e550fc4f706f04b8e8f3bfeec3867c5defd2ba5531.json
+.planning/research/.cache/e2f7d9ea504b5dd46bdae9e4db02b0f22070f13f34c26c52ac12a114f379245d.json
+.planning/research/.cache/ea3fdd45388b91426bde23d55c8cdd02960987def7f9246453ebbd501598adc5.json
+docs/coordination/README.md
+docs/coordination/next-milestone-continuation-prompt-2026-11-02.md
+docs/coordination/next-milestone-ecosystem-context-2026-11-02.md
+docs/coordination/next-milestone-ecosystem-context.md
+macos-host-evidence-controls/relocation-artifacts/control/liblibfuturo.a
+macos-host-evidence-controls/relocation-artifacts/control/libmuhtari.a
+macos-host-evidence-controls/relocation-artifacts/control/libnesturbator.a
+macos-host-evidence-controls/relocation-reports/host-artifacts/control/ctest-inventory.json
+macos-host-evidence-controls/relocation-reports/host-artifacts/control/ctest-junit.xml
+macos-host-evidence-controls/relocation-reports/host-artifacts/control/ctest-log.txt
+macos-host-evidence-controls/relocation-reports/host-artifacts/control/diagnostic.a78
+macos-host-evidence-controls/relocation-reports/host-artifacts/control/host_content
+macos-host-evidence-controls/relocation-reports/host-artifacts/control/host_display
+macos-host-evidence-controls/relocation-reports/host-artifacts/control/host_input
+macos-host-evidence-controls/relocation-reports/host-artifacts/control/host_input_session
+macos-host-evidence-controls/relocation-reports/host-artifacts/control/host_timing
+macos-host-evidence-controls/relocation-reports/host-artifacts/control/host_tracer
+macos-host-evidence-controls/relocation-reports/host-artifacts/control/installed_macos_host
+macos-host-evidence-controls/relocation-reports/host-artifacts/control/package-resolution.txt
+macos-host-evidence-controls/relocation-reports/host-artifacts/control/process-facts.txt

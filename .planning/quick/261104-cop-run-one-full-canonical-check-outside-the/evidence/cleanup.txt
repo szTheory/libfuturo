@@ -1,0 +1,72 @@
+boundary=outside-workspace-sandbox (read-only process/path inspection)
+checked_at_utc=2026-11-04T14:26:57Z
+
+Recorded canonical process facts:
+format=libfuturo-ctest-process-v1
+ctest_pid=70537
+exit_status=0
+signal=none
+timed_out=no
+inventory=ctest-inventory.json
+junit=ctest-results.junit.xml
+log=ctest-output.log
+sanitizer_diagnostics=no
+
+Recorded nested host process facts:
+format=libfuturo-host-ctest-process-v1
+ctest_pid=73921
+exit_status=0
+signal=none
+timed_out=no
+elapsed_seconds=32
+
+Recorded PIDs after run:
+pid=70537 absent
+pid=73921 absent
+
+Named native test processes after run:
+host_tracer=absent
+host_content=absent
+host_input=absent
+host_input_session=absent
+host_timing=absent
+host_display=absent
+host_audio=absent
+installed_macos_host=absent
+native_smoke_supervisor=absent
+ctest=absent
+
+Run-specific scratch and staging paths:
+ABSENT /private/tmp/libfuturo-relocate.gg2LWQ
+ABSENT build/check/relocation-stage-libfuturo-relocate.gg2LWQ
+ABSENT build/check/.relocation-control-libfuturo-relocate.gg2LWQ
+
+Protected original paths accessible and present:
+READABLE CMakeLists.txt
+READABLE tests/installed-consumer/relocate-consumer.sh
+READABLE build/check/CMakeCache.txt
+checkout_mode=755
+build_check_mode=755
+
+Native cleanup markers:
+.planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/build/check/relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/ctest-junit.xml:57:		<system-out>native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass
+.planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/build/check/relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/ctest-junit.xml:58:installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass
+.planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/build/check/relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/ctest-junit.xml:60:installed_macos_host: audio=system source=s16-native,mono,48000 output-rate=48000 output-channels=2 dataPlayedBack=1 pool-drops=1 prime-delay-ms=363 player-stopped=true engine-stopped=true result=pass
+.planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/build/check/relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/ctest-junit.xml:62:native_window_smoke: cleanup=confirmed scratch=removed result=pass
+.planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/build/check/relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/ctest-junit.xml:67:		<system-out>native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass
+.planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/build/check/relocation-reports/relocate-libfuturo-relocate.gg2LWQ.txt:10:normal-control=blocked-and-restored
+.planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/build/check/relocation-reports/relocate-libfuturo-relocate.gg2LWQ.txt:11:interruption-control=blocked-and-restored
+.planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/build/check/relocation-reports/relocate-libfuturo-relocate.gg2LWQ.txt:37:macos-host-marker=installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass
+.planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/build/check/relocation-reports/relocate-libfuturo-relocate.gg2LWQ.txt:46:macos-host-audio-marker=installed_macos_host: audio=system source=s16-native,mono,48000 output-rate=48000 output-channels=2 dataPlayedBack=1 pool-drops=1 prime-delay-ms=363 player-stopped=true engine-stopped=true result=pass
+.planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/build/check/relocation-reports/relocate-libfuturo-relocate.gg2LWQ.txt:54:macos-host-ctest-result=passed
+.planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/build/check/relocation-reports/relocate-libfuturo-relocate.gg2LWQ.txt:55:macos-host-ctest-exit=0
+
+Tracked working-tree state after run:
+23299cc4bc285fc74fef59cf8d2c6144847d2c06
+?? .DS_Store
+?? .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/canonical-check.exit
+?? .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/canonical-check.log
+?? .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/
+?? .planning/research/.cache/
+?? docs/coordination/
+?? macos-host-evidence-controls/

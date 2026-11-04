@@ -50,8 +50,8 @@ coverage:
     requirement: WR-01
     verification:
       - kind: integration
-        ref: "./scripts/check.sh -> build/check/required-results.tsv; build/check/relocation-reports/host-failures/libfuturo-relocate.UTw88j/macos-host.junit.xml"
-        status: fail
+        ref: ".planning/quick/261104-cop-run-one-full-canonical-check-outside-the/261104-cop-VERIFICATION.md#installed-host-route"
+        status: pass
     human_judgment: false
 duration: "about 2 minutes for canonical check"
 completed: 2026-11-04
@@ -72,10 +72,10 @@ status: partial
 
 - The shell syntax check passed.
 - The timeout relationship assertion passed: outer 180 seconds; `native_window_smoke` 120 seconds; `native_lifecycle` 90 seconds; margin 60 seconds.
-- One `./scripts/check.sh` run completed in about 109 seconds and exited 1. Root CTest passed 29/30 tests; the required `installed_macos_host` result failed. The run then completed the relocated save/restart route successfully, but overall required-result validation reported two failed entries.
-- The nested relocated host route passed `host_tracer`, then `host_timing` aborted during `AVAudioPlayerNode` initialization with AVFAudio `required condition is false: comp != nullptr`. `host_audio` and the native-window tests were not reached. The nested CTest exited with status 8, no signal, and no timeout.
-- The generic process-tree cleanup control passed. No recorded run exercised the live `run_bounded` signal-cancellation transition, so that runtime branch remains unverified despite the relevant handler and restoration code being unchanged.
-- The harness completed; the attributable test PID was absent afterward. No native-window test was launched.
+- The original `./scripts/check.sh` run completed in about 109 seconds and exited 1. Root CTest passed 29/30 tests; the required host result failed at `host_timing` before audio or native-window tests. This failure remains historical in the original evidence.
+- **Dated reconciliation (2026-11-04):** the sole outside-sandbox canonical run for quick task 261104-cop exited 0 and passed root CTest 30/30 plus all 35 required results. The relocated macOS host run `libfuturo-relocate.gg2LWQ` passed all 12 nested tests, including audio and native-window cleanup. Its report and run-bound artifacts are retained in the [COP verification record](../261104-cop-run-one-full-canonical-check-outside-the/261104-cop-VERIFICATION.md#installed-host-route).
+- The live `run_bounded` signal-cancellation transition remains unverified: the passing canonical run had no signal, and its generic process-tree and native smoke cleanup controls do not exercise that branch.
+- In the new run, both recorded CTest PIDs and all named native test/app processes were absent afterward; the native window smoke reported `close=pass`, `cleanup=confirmed`, and `scratch=removed`. No termination was needed.
 - Fresh evidence: `.planning/quick/261104-bj7-increase-the-outer-relocated-macos-host-/canonical-check.log` and `.exit`; `build/check/required-results.tsv`; `build/check/ctest-results.junit.xml`; `build/check/relocation-reports/host-failures/libfuturo-relocate.UTw88j/`; and the passing save/restart report `build/check/relocation-reports/relocate-libfuturo-relocate.L3w2n9.txt`.
 
 ## Task Commit
@@ -84,9 +84,7 @@ status: partial
 
 ## Remaining Gap
 
-The timeout relationship is corrected, but the canonical installed-host route remains incomplete because `host_timing` aborts before `host_audio` and native-window checks. The AVFAudio failure repeats the prior installed-host blocker and does not establish a regression from this timeout edit. Keep both this task and the earlier audio metadata task's full-route verification gap visible until the failure is isolated and the route completes.
-
-The live signal-cancellation cleanup transition was not exercised by the canonical route; source review and the generic process-tree control do not establish that specific runtime path.
+The earlier AVFAudio abort remains a historical failure and was reproduced only inside the workspace sandbox; the later current-source outside-sandbox route passed without a source change. The full-route gap is closed for the selected local macOS profile, but this quick task remains partial because live `run_bounded` signal cancellation was not exercised. The AJD metadata failure-injection gap also remains open.
 
 ## Scope
 
@@ -94,7 +92,7 @@ No phase requirements, Phase 9 gate, public API, dependency, upstream repository
 
 ## Self-Check
 
-PASSED — the implementation, plan, summary, verification report, and state row are present. The timeout assertions and evidence are recorded with the remaining route and signal-path gaps stated explicitly.
+PASSED — the implementation, plan, summary, verification report, and state row are present. The timeout and full-route evidence are recorded, and the signal-cancellation gap remains explicit.
 
 ---
 *Quick task: 261104-bj7*

@@ -42,8 +42,8 @@ coverage:
     requirement: HOST-05
     verification:
       - kind: integration
-        ref: "./scripts/check.sh -> build/check/ctest-results.junit.xml#installed_macos_host"
-        status: fail
+        ref: ".planning/quick/261104-cop-run-one-full-canonical-check-outside-the/261104-cop-VERIFICATION.md#installed-host-route"
+        status: pass
     human_judgment: false
 duration: "not measured"
 completed: 2026-11-04
@@ -65,8 +65,8 @@ status: partial
 
 - **RED:** `ctest --test-dir build/check -R '^installed_macos_host$' --output-on-failure --no-tests=error` exited 8 because the target assertion reported `audio metadata accepted unsupported profile.rate-numerator-zero=0`. This was the intended failure for the missing tuple validation; captured under `build/check/relocation-reports/host-failures/libfuturo-relocate.Kv8qsU/`.
 - **Tracer:** In the final canonical run, `host_tracer` passed. Its stable marker is emitted only after the metadata matrix and existing pinned real-core assertions pass, including startup PCM, steady PCM, frame immutability, capacity, serialization, and one-time destruction.
-- **Canonical check:** `./scripts/check.sh` exited 1. Root CTest passed 29/30 tests; `installed_macos_host` failed because nested `host_timing` aborted while `LFAudioOutput` initialized `AVAudioPlayerNode`, with AVFAudio reporting `required condition is false: comp != nullptr`. The host route then lacked its completion report. Evidence is in `build/check/required-results.tsv` and `build/check/relocation-reports/host-failures/libfuturo-relocate.5rPVET/`.
-- The host route stopped at `host_timing`; `host_audio` and subsequent host tests did not run. Therefore the established audio-output behavior is not re-proven in this run.
+- **Historical canonical check:** the saved `./scripts/check.sh` run exited 1. Root CTest passed 29/30 tests; `installed_macos_host` failed because nested `host_timing` aborted while `LFAudioOutput` initialized `AVAudioPlayerNode`, with AVFAudio reporting `required condition is false: comp != nullptr`. That failed run and its evidence remain unchanged under the original task record and `build/check/relocation-reports/host-failures/libfuturo-relocate.5rPVET/`.
+- **Dated reconciliation (2026-11-04):** the sole full canonical run for quick task 261104-cop exited 0 outside the workspace sandbox. Root CTest passed 30/30 and all 35 required results passed; relocated installed-host run `libfuturo-relocate.gg2LWQ` passed all 12 nested checks, including `host_audio`, native-window smoke/cleanup, open retry, and lifecycle. The audio system-path marker reported validated format/completion, `dataPlayedBack=1`, player stop, and engine stop. See the [retained COP run evidence](../261104-cop-run-one-full-canonical-check-outside-the/261104-cop-VERIFICATION.md#installed-host-route); the earlier failure remains historical.
 - Cleanup behavior was reviewed through control flow only. No fault-injected live session exercised metadata rejection through cleanup.
 
 ## Task Commits
@@ -76,7 +76,7 @@ status: partial
 
 ## Issues Encountered
 
-The complete installed host check is incomplete due to AVFAudio failing to create its player component in `host_timing`. The captured stack points to `LFAudioOutput` initialization, outside this task's source scope; no unrelated audio implementation or test files were changed. The task is recorded as partial until the required host route can complete.
+The earlier installed-host run failed because AVFAudio could not initialize its player component in `host_timing`; the later outside-sandbox canonical route passed without source changes, matching the resolved sandbox-boundary diagnosis. The changed metadata rejection path still lacks live failure injection through `advanceOne` and cleanup, so this implementation task remains partial.
 
 ## Scope and Authority
 

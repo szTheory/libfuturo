@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Darwin-clang"
+	tests="30"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname="Mac"
+	time="129"
+	timestamp="2026-11-04T09:20:36"
+	>
+	<testcase name="synthetic_tracer" classname="synthetic_tracer" time="0.225796" status="run">
+		<properties/>
+		<system-out>profile: synthetic-v1 core=synthetic build=23299cc4bc28-dirty api=1 behavior=1
+limits: input-mask=3 work/call=4 guest/session=8 quantum=1 overshoot=0
+capability logical-input: LF_OK, supported=1
+capability bounded-execution: LF_OK, supported=1
+capability software-video: LF_OK, supported=1
+capability audio: LF_OK, supported=1
+capability in-memory-media-copy: LF_OK, supported=1
+capability snapshot: LF_UNSUPPORTED, supported=0
+capability hardware-video: LF_UNSUPPORTED, supported=0
+capability concurrent-use: LF_UNSUPPORTED, supported=0
+call 1 input=0 requested=1 actual=1 cumulative=1 stop=LF_STOP_BUDGET_REACHED overshoot=0
+  video=Gray8 2x2 stride=2 extent=4 bytes=1,1,0,2
+  audio=S16_NATIVE mono interleaved rate=8000/1 samples=2: 16 -16
+  media=synthetic-media-v1 extent=4 generation=1 bytes=76,70,1,1
+call 2 input=1 requested=2 actual=2 cumulative=3 stop=LF_STOP_BUDGET_REACHED overshoot=0
+  video=Gray8 2x2 stride=2 extent=4 bytes=3,5,1,8
+  audio=S16_NATIVE mono interleaved rate=8000/1 samples=4: 48 -48 80 -80
+  me...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="synthetic_session" classname="synthetic_session" time="0.194289" status="run">
+		<properties/>
+		<system-out>synthetic_session: three literal session rows passed
+</system-out>
+	</testcase>
+	<testcase name="muhtari_session" classname="muhtari_session" time="0.212902" status="run">
+		<properties/>
+		<system-out>muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_load_refusals" classname="muhtari_load_refusals" time="0.323181" status="run">
+		<properties/>
+		<system-out>muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_frame_boundaries" classname="muhtari_frame_boundaries" time="0.0844813" status="run">
+		<properties/>
+		<system-out>muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_oracle_negative_control" classname="muhtari_oracle_negative_control" time="0.138088" status="run">
+		<properties/>
+		<system-out>-- muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1
+</system-out>
+	</testcase>
+	<testcase name="muhtari_save_oracle_negative_control" classname="muhtari_save_oracle_negative_control" time="0.280419" status="run">
+		<properties/>
+		<system-out>-- muhtari_save_oracle_negative_control: detected expected full-span mismatch normal-exit=0 wrong-exit=1
+</system-out>
+	</testcase>
+	<testcase name="muhtari_example" classname="muhtari_example" time="0.217561" status="run">
+		<properties/>
+		<system-out>-- muhtari_example: fixture=owned-a78-linear-16k bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256 source=project-authored-C-generator license=Apache-2.0 example=partial-and-steady-public-session result=pass
+</system-out>
+	</testcase>
+	<testcase name="installed_macos_host" classname="installed_macos_host" time="62.4958" status="run">
+		<properties/>
+		<system-out>[ 10%] Built target muhtari_cartdb
+[ 35%] Built target muhtari_objs
+[ 40%] Built target nesturbator_cpu
+[ 40%] Built target muhtari_cpu
+[ 42%] Built target muhtari
+[ 90%] Built target nesturbator
+[100%] Built target libfuturo
+-- Install configuration: "Debug"
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.gg2LWQ/prefix/lib/libnesturbator.a
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.gg2LWQ/prefix/include/nesturbator.h
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.gg2LWQ/prefix/lib/cmake/nesturbator/nesturbatorTargets.cmake
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.gg2LWQ/prefix/lib/cmake/nesturbator/nesturbatorTargets-debug.cmake
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.gg2LWQ/prefix/lib/cmake/nesturbator/nesturbatorConfig.cmake
+-- Installing: $HOME/projects/libfu...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="muhtari_guest_limit" classname="muhtari_guest_limit" time="0.0763318" status="run">
+		<properties/>
+		<system-out>muhtari_guest_limit: cumulative=UINT32_MAX exact one-over=rejected zero-work=noop next-native-interval=oracle-match allocation-free-advances=4 create-failure-ordinals=complete setup-allocations=measured result=pass (creation-ordinals=4 setup=5)
+</system-out>
+	</testcase>
+	<testcase name="muhtari_test_seam_scope" classname="muhtari_test_seam_scope" time="0.0241687" status="run">
+		<properties/>
+		<system-out>-- muhtari_test_seam_scope: production=absent test=private result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_package_modes" classname="muhtari_package_modes" time="8.72614" status="run">
+		<properties/>
+		<system-out>-- muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable core-target-conflicts=nesturbator,muhtari pipe-prefix=accepted override=exact-source-gate result=pass default-off-seconds=6 override-seconds=3
+</system-out>
+	</testcase>
+	<testcase name="oracle_negative_control" classname="oracle_negative_control" time="0.13486" status="run">
+		<properties/>
+		<system-out>-- oracle_negative_control: detected expected video mismatch (normal exit 0, wrong exit 1)
+</system-out>
+	</testcase>
+	<testcase name="synthetic_boundaries" classname="synthetic_boundaries" time="0.214406" status="run">
+		<properties/>
+		<system-out>synthetic_boundaries: lifecycle and public boundary cases passed
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_probe" classname="nesturbator_probe" time="0.0723171" status="run">
+		<properties/>
+		<system-out>nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_session" classname="nesturbator_session" time="0.376885" status="run">
+		<properties/>
+		<system-out>nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass frames=8 ticks=5718168 audio_samples=799
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_load_corpus" classname="nesturbator_load_corpus" time="38.3725" status="run">
+		<properties/>
+		<system-out>load_corpus: case=A01-01 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A01-02 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A01-03 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A01-04 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A02-01 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A02-02 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A02-03 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A02-04 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A03-01 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A03-02 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A03-03 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A04-01 expected=LF_UNSUPPORTED result=pass
+load_corpus: case=A04-02 expected=LF_UNSUPPORTED result=pass
+load_corpus: case=A04-03 expected=LF_OK result=pass
+load_corpus: case=A04-04 expected=LF_OK result=pass
+load_corpus: case=A05-01 expected=LF_INVALID_ARGUMENT result=pass
+load_c...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_load_allocations" classname="nesturbator_load_allocations" time="3.23177" status="run">
+		<properties/>
+		<system-out>allocation_baseline: layout_id=F01 case=B00-01 observed_count=1 requested_bytes=24592 destroy_balance=complete
+allocation_observation: layout_id=F01 case=B00-01 observed_count=1 failure_ordinal=1 requested_bytes=24592 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+allocation_observation: layout_id=F01 case=B00-01 observed_count=1 failure_ordinal=1 requested_bytes=24592 history=loaded live_before=6 live_after=6 destroy_balance=complete
+allocation_baseline: layout_id=F02 case=B00-03 observed_count=1 requested_bytes=24592 destroy_balance=complete
+allocation_observation: layout_id=F02 case=B00-03 observed_count=1 failure_ordinal=1 requested_bytes=24592 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+allocation_observation: layout_id=F02 case=B00-03 observed_count=1 failure_ordinal=1 requested_bytes=24592 history=loaded live_before=6 live_after=6 destroy_balance=complete
+allocation_baseline: layout_id=F03 case=H04-03 observed_count=1 requested_bytes=33296 destroy_balance=...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_load_positives" classname="nesturbator_load_positives" time="0.353681" status="run">
+		<properties/>
+		<system-out>positive_case: P01 default-and-explicit configuration, three literal frames, copied content=pass
+positive_case: P03 replacement reset frame/tick/input/media state and copied content=pass
+positive_case: P05 trainer seed offsets 4096..4607 and three frames=pass
+nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=positives cases=default-explicit,replacement-reset,trainer-p05 assertion-complete=true result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_ines_legacy_chr_ram" classname="nesturbator_ines_legacy_chr_ram" time="0.137141" status="run">
+		<properties/>
+		<system-out>nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 mode=ines-v1-implicit-chr-ram case=I04-01 status=LF_OK continuation-frames=3 result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_load_oracle_controls" classname="nesturbator_load_oracle_controls" time="0.433605" status="run">
+		<properties/>
+		<system-out>-- nesturbator_load_oracle_controls: normal=pass wrong-status=ordinary-mismatch divergence=media-bytes offset=0 result=pass
+</system-out>
+	</testcase>
+	<testcase name="instrumentation_scope" classname="instrumentation_scope" time="4.27927" status="run">
+		<properties/>
+		<system-out>-- instrumentation_scope: controls=10 actual_units=22 normal_archives=clean assertion-complete=true result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_save_restart" classname="nesturbator_save_restart" time="0.40803" status="run">
+		<properties/>
+		<system-out>-- nesturbator_save_restart: fixture-digest=sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 result=pass
+-- nesturbator_save_restart: real-save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass
+-- nesturbator_save_restart: failed-write-recovery=old-commit-old-ack-fresh-restorer result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_load_failures" classname="nesturbator_load_failures" time="1.53543" status="run">
+		<properties/>
+		<system-out>nesturbator_session: load-failures refused-loads=13 allocations=1 result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_frame_failures" classname="nesturbator_frame_failures" time="0.944948" status="run">
+		<properties/>
+		<system-out>nesturbator_session: jam-terminal latch-and-reload result=pass
+nesturbator_session: frame-failures capacities=checked jam=latched,reload-recovers result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_oracle_negative_control" classname="nesturbator_oracle_negative_control" time="2.3668" status="run">
+		<properties/>
+		<system-out>-- nesturbator_oracle_negative_control: detected expected RGB mismatch (normal exit 0, wrong exit 1)
+</system-out>
+	</testcase>
+	<testcase name="conformance" classname="conformance" time="0.651951" status="run">
+		<properties/>
+		<system-out>-- conformance: positive API assertions pass; isolated load and guest-time violations fail with their exact obligation diagnostics
+</system-out>
+	</testcase>
+	<testcase name="required_result_controls" classname="required_result_controls" time="0.721373" status="run">
+		<properties/>
+		<system-out>-- macos_host_evidence_controls: cases=complete,missing-registration,reordered-report-tests,reordered-inventory-tests,reordered-junit-tests,missing-report,native-marker,missing-cleanup-marker,missing-protocol-marker,cleanup-marker-wrong-test,protocol-marker-wrong-test,retry-markers-wrong-test,audio-missing-format-completion-player-stop-engine-stop-identity,nonzero,timeout,cancelled,skipped,disabled,evidence-free,wrong-pin,wrong-source,package-resolution,artifact-identities,isolation-stage,headless-only,unsupported,duplicate,absolute-path,pid-trailing-garbage result=pass
+-- required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,mu...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="process_tree_cleanup" classname="process_tree_cleanup" time="2.25603" status="run">
+		<properties/>
+		<system-out>process_tree_cleanup: late TERM-resistant descendant stopped after leader exit; result=pass
+</system-out>
+	</testcase>
+	<testcase name="contract_traceability" classname="contract_traceability" time="0.0154324" status="run">
+		<properties/>
+		<system-out>-- contract traceability: eight shared obligations and INDEX8/cadence declarations map to the public API, profiles, examples, and executable assertions
+-- muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and local evidence limits verified
+</system-out>
+	</testcase>
+</testsuite>

@@ -1,0 +1,135 @@
+UpdateCTestConfiguration  from :<scratch>/macos-host-build/DartConfiguration.tcl
+Parse Config file:<scratch>/macos-host-build/DartConfiguration.tcl
+Test project <scratch>/macos-host-build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+      Start  1: host_tracer
+
+1: Test command: <scratch>/macos-host-build/host_tracer "<scratch>/generated-muhtari-diagnostic.a78"
+1: Working Directory: <scratch>/macos-host-build
+1: Test timeout computed to be: 15
+1: host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass
+ 1/12 Test  #1: host_tracer ......................   Passed    0.18 sec
+test 2
+      Start  2: host_content
+
+2: Test command: <scratch>/macos-host-build/host_content
+2: Working Directory: <scratch>/macos-host-build
+2: Test timeout computed to be: 15
+2: host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass
+ 2/12 Test  #2: host_content .....................   Passed    0.14 sec
+test 3
+      Start  3: host_input
+
+3: Test command: <scratch>/macos-host-build/host_input
+3: Working Directory: <scratch>/macos-host-build
+3: Test timeout computed to be: 15
+3: TAP version 13
+3: ok 1 - port 1 W key sets and clears bit 12
+3: ok 2 - remaining nine key mappings set and clear their bits
+3: ok 3 - letter aliases hold independently and unmapped keys are consumed
+3: ok 4 - repeats, interleaved releases, opposing keys and unknown keys preserve independent state
+3: ok 5 - null key events do not mutate a joystick bit
+3: ok 6 - resigning the first responder releases all held keys
+3: ok 7 - window and application resignation clear keys and teardown unregisters observers
+3: 1..7
+3: # host_input: mappings=10 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=pass
+ 3/12 Test  #3: host_input .......................   Passed    0.18 sec
+test 4
+      Start  4: host_input_session
+
+4: Test command: <scratch>/macos-host-build/host_input_session "<scratch>/generated-muhtari-diagnostic.a78"
+4: Working Directory: <scratch>/macos-host-build
+4: Test timeout computed to be: 20
+4: host_input_session: samples=16 native=10 release=pass both=pass mixed=pass held=pass later-change=pass queue-barrier=pass focus-loss=pass call-order=pass main-sentinel=2 pcm=valid result=pass
+ 4/12 Test  #4: host_input_session ...............   Passed    0.43 sec
+test 5
+      Start  5: host_timing
+
+5: Test command: <scratch>/macos-host-build/host_timing "<scratch>/generated-muhtari-diagnostic.a78"
+5: Working Directory: <scratch>/macos-host-build
+5: Test timeout computed to be: 20
+5: host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered audio-close=reserved,disarm,owner-drain,player-stop,engine-stop,quiescent stop-controls=detected result=pass
+ 5/12 Test  #5: host_timing ......................   Passed    0.25 sec
+test 6
+      Start  6: host_display
+
+6: Test command: <scratch>/macos-host-build/host_display "<scratch>/generated-muhtari-diagnostic.a78"
+6: Working Directory: <scratch>/macos-host-build
+6: Test timeout computed to be: 30
+6: host_display: indices=13 channels=RGBA8 alpha=opaque raw=unchanged startup=partial capture=layer-scale1,2 geometry=fit,letterbox,nonmultiple,downscale,nearest mailbox=latest,one-invalidation raw-control=detected rgb-control=detected result=pass
+ 6/12 Test  #6: host_display .....................   Passed    0.17 sec
+test 7
+      Start  7: host_audio
+
+7: Test command: <scratch>/macos-host-build/host_audio
+7: Working Directory: <scratch>/macos-host-build
+7: Test timeout computed to be: 30
+7: host_audio: pool=capacity5 frames=54,800,801 bounds=checked drop=newest tokens=duplicate,stale rejected retirement=concurrent lock-free=10/10 manual=s16-mono-48000 blocks=54,800,801 order=pass completion=retired callback=pool-only close=lease-drained forbidden-controls=guest,player-stop-rejected result=pass
+ 7/12 Test  #7: host_audio .......................   Passed    0.20 sec
+test 8
+      Start  8: native_window_smoke
+
+8: Test command: <scratch>/macos-host-source/run-native-smoke.sh "<scratch>/macos-host-build/installed_macos_host.app" "<scratch>/generated-muhtari-diagnostic.a78" "<scratch>/macos-host-build/native_smoke_supervisor"
+8: Working Directory: <scratch>/macos-host-build
+8: Test timeout computed to be: 120
+8: native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass
+8: installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass
+8: installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass
+8: installed_macos_host: audio=system source=s16-native,mono,48000 output-rate=48000 output-channels=2 dataPlayedBack=1 pool-drops=1 prime-delay-ms=363 player-stopped=true engine-stopped=true result=pass
+8: production-view-observation backing-scale=2.00 bounds=656x480 backing=1312x960 video=176,117,960x726 rgba=8,32,srgb,opaque flipped=0
+8: native_window_smoke: cleanup=confirmed scratch=removed result=pass
+ 8/12 Test  #8: native_window_smoke ..............   Passed   14.82 sec
+test 9
+      Start  9: native_smoke_cleanup_controls
+
+9: Test command: /bin/sh "<scratch>/macos-host-source/test-native-smoke-cleanup.sh"
+9: Working Directory: <scratch>/macos-host-build
+9: Test timeout computed to be: 30
+9: native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass
+ 9/12 Test  #9: native_smoke_cleanup_controls ....   Passed    0.23 sec
+test 10
+      Start 10: native_smoke_protocol_controls
+
+10: Test command: <scratch>/macos-host-build/native_smoke_protocol_controls
+10: Working Directory: <scratch>/macos-host-build
+10: Test timeout computed to be: 10
+10: native smoke supervisor: malformed control request ignored
+10: native smoke supervisor: malformed control request ignored
+10: native smoke supervisor: malformed control request ignored
+10: native smoke supervisor: malformed control request ignored
+10: native smoke supervisor: malformed control request ignored
+10: native smoke supervisor: stale control request ignored
+10: native smoke supervisor: malformed or oversized control request ignored
+10: native smoke supervisor: malformed or oversized control request ignored
+10: native_smoke_protocol_controls: malformed=signed,zero,overflow,trailing nul=ignored oversized=ignored stale=rejected recovery=handled result=pass
+10/12 Test #10: native_smoke_protocol_controls ...   Passed    0.17 sec
+test 11
+      Start 11: native_open_retry
+
+11: Test command: <scratch>/macos-host-source/run-native-open-retry.sh "<scratch>/macos-host-build/installed_macos_host.app" "<scratch>/generated-muhtari-diagnostic.a78"
+11: Working Directory: <scratch>/macos-host-build
+11: Test timeout computed to be: 60
+11: installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass
+11: installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass
+11/12 Test #11: native_open_retry ................   Passed   13.53 sec
+test 12
+      Start 12: native_lifecycle
+
+12: Test command: <scratch>/macos-host-source/run-native-lifecycle.sh "<scratch>/macos-host-build/installed_macos_host.app" "<scratch>/generated-muhtari-diagnostic.a78"
+12: Working Directory: <scratch>/macos-host-build
+12: Test timeout computed to be: 90
+12: installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass
+12: installed_macos_host: lifecycle=quit phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass
+12: installed_macos_host: lifecycle=close phase=load-error owner-drained=pass main-sentinel=pass error-suppressed=pass destroy=once result=pass
+12: native_lifecycle: cases=advance-close,advance-quit,load-error-close result=pass
+12/12 Test #12: native_lifecycle .................   Passed    1.98 sec
+
+100% tests passed out of 12
+
+Total Test time (real) =  32.30 sec

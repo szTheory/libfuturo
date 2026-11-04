@@ -1,0 +1,163 @@
+format=libfuturo-relocation-save-restart-v1
+run_id=libfuturo-relocate.Vx8RPW
+isolation=candidate-directory-permissions
+source_commit=23299cc4bc285fc74fef59cf8d2c6144847d2c06
+source_worktree=dirty
+dependency_origin=https://github.com/szTheory/nesturbator.git
+dependency_commit=2338608ab184f040620a30d17756f5e06a42d4e3
+muhtari_dependency_origin=https://github.com/szTheory/muhtari.git
+muhtari_dependency_commit=d5fd241e3f4d701d73867cc2e465c56a6fe6793d
+muhtari-save-fixture-cache=build/check/muhtari-save-fixtures/battery-4642ded6d026f456acf798a43efb081b76987018.a78
+muhtari-save-fixture-source-commit=4642ded6d026f456acf798a43efb081b76987018
+muhtari-save-fixture-license=MIT
+muhtari-save-fixture-bytes=16512
+muhtari-save-fixture-sha256=sha256:10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4
+normal-control=blocked-and-restored
+interruption-control=blocked-and-restored
+isolation_stage=configure checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+isolation_stage=build checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+plain_consumer_link=no-sanitizer-runtime-required:pass
+plain_consumer_executable_sha256=sha256:5669fe865bd900dc93e93073be1722447e92a55aac0e0bc90503164f272422ea
+isolation_stage=muhtari-plain-link checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari_plain_link=no-sanitizer-runtime-required:pass
+muhtari_plain_executable_sha256=sha256:a1cfde5f70b6b94a30cf0d07924faa040913a9b24ae0f63b4a2fc426aa08e52f
+isolation_stage=load-refusal checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+load-refusal=passed
+load-refusal-exit=0
+load-refusal-executable-sha256=sha256:49518938a8ae8b3e06c0be2470fb1ec628431e27f3ace43fa50b9d05a16a12ff
+load-refusal-elapsed-seconds=7
+isolation_stage=muhtari-fixture-generation checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari-fixture-bytes=16512
+muhtari-fixture-sha256=sha256:783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+muhtari-fixture-provenance=project-authored-C-generator license=Apache-2.0 output=build-only
+muhtari-fixture-generator=C17 Apple clang version 21.0.0 (clang-2100.1.1.101)
+muhtari-fixture-generation: checked=16512 source=project-authored-C-generator license=Apache-2.0 output=build-only result=pass
+isolation_stage=muhtari-session checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari-session=passed
+muhtari-session-exit=0
+muhtari-session-executable-sha256=sha256:a9909d687cc5fc68092614fd7fb5b51523112613e515d8e0a3d88b94486b4c47
+muhtari-session-elapsed-seconds=1
+muhtari-session-marker=muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass
+isolation_stage=muhtari-load-refusal checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari-load-refusal=passed
+muhtari-load-refusal-exit=0
+muhtari-load-refusal-executable-sha256=sha256:a9909d687cc5fc68092614fd7fb5b51523112613e515d8e0a3d88b94486b4c47
+muhtari-load-refusal-elapsed-seconds=1
+muhtari-load-refusal-marker=cases:8 histories:loaded,unloaded continuation:3 allocation-ordinals:measured default-reset:pass
+isolation_stage=muhtari-frame-boundaries checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari-frame-boundaries=passed
+muhtari-frame-boundaries-exit=0
+muhtari-frame-boundaries-executable-sha256=sha256:a9909d687cc5fc68092614fd7fb5b51523112613e515d8e0a3d88b94486b4c47
+muhtari-frame-boundaries-elapsed-seconds=1
+muhtari-frame-boundaries-marker=muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass
+isolation_stage=muhtari-oracle-negative-control checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari-oracle-negative-control=passed
+muhtari-oracle-negative-control-exit=0
+muhtari-oracle-negative-control-executable-sha256=sha256:a9909d687cc5fc68092614fd7fb5b51523112613e515d8e0a3d88b94486b4c47
+muhtari-oracle-negative-control-elapsed-seconds=1
+muhtari-oracle-negative-control-marker=muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1
+isolation_stage=run checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+success-marker=nesturbator_installed_consumer
+success-marker=muhtari_installed_consumer
+consumer-av-marker=source:2338608ab184f040620a30d17756f5e06a42d4e3 profile:nesturbator-ntsc-v1 input,frame,av:pass
+libfuturo-archive=lib/liblibfuturo.a
+nesturbator-archive=lib/libnesturbator.a
+libfuturo-config=lib/cmake/libfuturo/libfuturoConfig.cmake
+nesturbator-config=lib/cmake/nesturbator/nesturbatorConfig.cmake
+public-include=include
+muhtari-enabled=TRUE
+muhtari-version=0.10.0
+muhtari-archive=lib/libmuhtari.a
+muhtari-config=lib/cmake/muhtari/muhtariConfig.cmake
+muhtari-version-config=lib/cmake/muhtari/muhtariConfigVersion.cmake
+muhtari-header=include/muhtari.h
+muhtari-license=share/licenses/muhtari/LICENSE
+muhtari-notices=share/licenses/muhtari/THIRD-PARTY-NOTICES.md
+c_standard=C17
+c_standard_required=ON
+c_extensions=OFF
+ambient_nesturbator_override=ignored
+ambient_nesturbator_redirect=ignored
+isolation_stage=fixture-generation checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+fixture-marker=generated-mmc1-battery,digest,provenance,notice:pass
+fixture-digest=sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9
+fixture-source=project-authored-generated-test-data
+fixture-notice=Apache-2.0
+save-oracle=separate-literal-byte-and-continuation-expectations
+isolation_stage=writer checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+writer-marker=guest-byte:3,commit:exact,idempotent:byte-identical:pass
+isolation_stage=committed-restorer checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+committed-restorer-marker=imported-byte:3,continuation:4:pass
+isolation_stage=failed-update checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+failed-update-marker=prior-save,prior-ack,stage-cleanup:pass
+isolation_stage=fresh-restorer checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+fresh-restorer-marker=imported-byte:3,continuation:4:pass
+save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass
+prior-save-recovery=old-commit-old-ack-fresh-restorer result=pass
+save-scratch-cleanup=passed
+isolation_stage=muhtari-save-writer checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari-save-writer=passed
+muhtari-save-writer-marker=muhtari_save_writer: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d fixture=4642ded6d026f456acf798a43efb081b76987018@10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4 license=MIT extent=34816 progress=1/1 committed=rename-readback generation=core-token-only
+muhtari-save-writer-exit=0
+muhtari-save-writer-elapsed-seconds=1
+isolation_stage=muhtari-save-fresh-restorer checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari-save-fresh-restorer=passed
+muhtari-save-restorer-marker=muhtari_save_restorer: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d fixture=4642ded6d026f456acf798a43efb081b76987018@10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4 configuration=muhtari-ntsc-battery-diagnostic media=muhtari-battery-v1 extent=34816 import=before-guest-work restored=1/1 continuation=2/2 result=pass
+muhtari-save-rejections-marker=muhtari_save_rejections: cases=10 invalid-imports=0 unchanged-live-span=34816 valid-import=before-guest-work result=pass
+muhtari-save-restorer-exit=0
+muhtari-save-restorer-elapsed-seconds=1
+isolation_stage=muhtari-save-failed-update checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari-save-failed-update=passed
+muhtari-save-failure-marker=muhtari_save_failure_writer: prefix-write=failed-before-rename committed-file=previous-exact host-ack=previous-exact previous=1/1 attempted=2/2 generation-ack=preserved stage-cleanup=pass result=pass
+muhtari-save-failed-update-exit=0
+muhtari-save-failed-update-elapsed-seconds=1
+isolation_stage=muhtari-save-recovery checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari-save-recovery=passed
+muhtari-save-recovery-marker=muhtari_save_recovery: prior-commit=1/1 recovered=1/1 continuation=2/2 process=fresh result=pass
+muhtari-save-recovery-exit=0
+muhtari-save-recovery-elapsed-seconds=1
+isolation_stage=muhtari-save-oracle-negative-control checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari-save-oracle-negative-control=passed
+muhtari-save-oracle-negative-control-exit=0
+muhtari-save-oracle-negative-control-elapsed-seconds=1
+muhtari-save-oracle-negative-control-executable-sha256=sha256:1c376f454c21bd982aa5cc3fb367d2ee99c88d5a15ec2b2a74dce79f320c73d7
+muhtari-save-oracle-negative-control-marker=muhtari_save_oracle_negative_control: detected expected full-span mismatch normal-exit=0 wrong-exit=1
+muhtari-save-restart=writer,committed-fresh-restorer,failed-update,fresh-recovery result=pass
+muhtari-save-executable-sha256=sha256:1c376f454c21bd982aa5cc3fb367d2ee99c88d5a15ec2b2a74dce79f320c73d7
+muhtari-save-libfuturo-archive-sha256=sha256:68d0a0596ff46be8ed8247ee944ecb053d530c3b5960170bd00265fd061171c7
+muhtari-save-core-archive-sha256=sha256:17a22c5d77e8bf850f0486b70356b8dad95476a702cf2383479ec5a33f815315
+target_profile=Darwin/arm64
+os_version=macOS-26.6.2
+compiler=Apple clang version 21.0.0 (clang-2100.1.1.101)
+cmake=cmake version 4.4.3
+ctest=ctest version 4.4.3
+sdk=macOS-26.5
+build_type=Debug
+consumer_sanitizers=address,undefined
+identity_digest_claim=exact-byte-identifiers-only; authenticity=no; reproducibility=no
+consumer_executable_sha256=sha256:d5ff461174f86b1a71ff027743d3e3cfdfe7fb97eb681e1bde75809aaef7d985
+installed_file_sha256=LICENSE sha256:4cb11312555fd29cd753da2c92771282efbba5287d9b7167038146f57e869ca6
+installed_file_sha256=include/libfuturo/libfuturo.h sha256:f4c2d6e676513de618ee50c07c050b5fe86a1318e48caf73a256efdd488c7459
+installed_file_sha256=include/muhtari.h sha256:ea47416945847c2dcfbfe935c959c1527e1f714a89c34da49d575778767daf66
+installed_file_sha256=include/nesturbator.h sha256:724814cf9389e7254564a8a626a869a77acfa4b25feb869f78244c8f9ab59d00
+installed_file_sha256=lib/cmake/libfuturo/libfuturoConfig.cmake sha256:0a08a32b72ae2046c1069f60ec4eb353990f8d0b65f2a58c6aa112441dd0336b
+installed_file_sha256=lib/cmake/libfuturo/libfuturoConfigVersion.cmake sha256:bcfadc3a489a3340bf62e83ccd41b9b9de34c51e5bc281539cad9e5a7bd947f6
+installed_file_sha256=lib/cmake/libfuturo/libfuturoTargets-debug.cmake sha256:022679d90a32c017370c3831105c959a806f8a0e12e0209159c365157d88dd40
+installed_file_sha256=lib/cmake/libfuturo/libfuturoTargets.cmake sha256:170718b390a7011a25ae675148d764c4baa5f8de90cfed0d44419364d71f6550
+installed_file_sha256=lib/cmake/muhtari/muhtariConfig.cmake sha256:a69b270f7dade72e9792101da82adcce6761a978511234f16b98c090f0cd3793
+installed_file_sha256=lib/cmake/muhtari/muhtariConfigVersion.cmake sha256:00a437079772f9751c15bc98841128f8c0940c9139d35d5b0d6f93c08dfd04f7
+installed_file_sha256=lib/cmake/muhtari/muhtariTargets-debug.cmake sha256:170bbafd68eeabde2860fadf8abe0a662da69e09b63d58f83f3513f0cf64903d
+installed_file_sha256=lib/cmake/muhtari/muhtariTargets.cmake sha256:6fe4d6aa9d5a3cbb22b705dc0019380a387983ee9c091a56942d30225193e361
+installed_file_sha256=lib/cmake/nesturbator/nesturbatorConfig.cmake sha256:dd79da551aa2b0df7ad37913a978f2e8cfdbe0fe8dc892df4fbf1eac3fed25ed
+installed_file_sha256=lib/cmake/nesturbator/nesturbatorConfigVersion.cmake sha256:3b7fc827545a7678f6a4c59bb97cc4c50abd52e8a1fc5743f8190588c3f1fcd4
+installed_file_sha256=lib/cmake/nesturbator/nesturbatorTargets-debug.cmake sha256:3fc69300f783f4b1a2f52d7694a490a1b872108c6fc978b8d3f32e12027a2b00
+installed_file_sha256=lib/cmake/nesturbator/nesturbatorTargets.cmake sha256:3278b0ef96a986debe83a0b5aa93eceedc9c229a36a7ece7bed8ce039e6fb7cb
+installed_file_sha256=lib/liblibfuturo.a sha256:68d0a0596ff46be8ed8247ee944ecb053d530c3b5960170bd00265fd061171c7
+installed_file_sha256=lib/libmuhtari.a sha256:17a22c5d77e8bf850f0486b70356b8dad95476a702cf2383479ec5a33f815315
+installed_file_sha256=lib/libnesturbator.a sha256:c331affe80523ef85d6de62951f51c2dc6d7a797a00c42373668f07c4b9ab4c2
+installed_file_sha256=lib/pkgconfig/nesturbator.pc sha256:de37ab6cf74323ccee16ed8f13fb40609a843b5f670f0fbe49d10950499a9fa9
+installed_file_sha256=share/licenses/libfuturo/LICENSE sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+installed_file_sha256=share/licenses/muhtari/LICENSE sha256:7fab3464f2469a1510eb082b2c7de713aa0bcd4219e8ccca223313ce2857fdfe
+installed_file_sha256=share/licenses/muhtari/THIRD-PARTY-NOTICES.md sha256:e971b3c58e8b25d624d52e5ecd4b503112122f839f3e29156f199cfc9f32795b
+installed_file_sha256=share/licenses/nesturbator/LICENSE sha256:4cb11312555fd29cd753da2c92771282efbba5287d9b7167038146f57e869ca6
+installed_file_count=24

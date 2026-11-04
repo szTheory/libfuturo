@@ -1,0 +1,175 @@
+format=libfuturo-relocation-macos-host-v1
+run_id=libfuturo-relocate.gg2LWQ
+isolation=candidate-directory-permissions
+source_commit=23299cc4bc285fc74fef59cf8d2c6144847d2c06
+source_worktree=dirty
+dependency_origin=https://github.com/szTheory/nesturbator.git
+dependency_commit=2338608ab184f040620a30d17756f5e06a42d4e3
+muhtari_dependency_origin=https://github.com/szTheory/muhtari.git
+muhtari_dependency_commit=d5fd241e3f4d701d73867cc2e465c56a6fe6793d
+normal-control=blocked-and-restored
+interruption-control=blocked-and-restored
+isolation_stage=configure checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+isolation_stage=build checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+plain_consumer_link=no-sanitizer-runtime-required:pass
+plain_consumer_executable_sha256=sha256:627c39063a27989740d562d2932d311f7c800f2bbba85e1e42174299d63b650f
+isolation_stage=muhtari-plain-link checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari_plain_link=no-sanitizer-runtime-required:pass
+muhtari_plain_executable_sha256=sha256:adab9e1f3e06611b4ef7061b853231349ebb314ba5558d2e3c33e1b0ac3fcc8d
+isolation_stage=load-refusal checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+load-refusal=passed
+load-refusal-exit=0
+load-refusal-executable-sha256=sha256:a7e9730dd28adce8420f70a5e936b3e4bb584f36254ca6f7cfc70b336a536cc2
+load-refusal-elapsed-seconds=8
+isolation_stage=muhtari-fixture-generation checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari-fixture-bytes=16512
+muhtari-fixture-sha256=sha256:783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+muhtari-fixture-provenance=project-authored-C-generator license=Apache-2.0 output=build-only
+muhtari-fixture-generator=C17 Apple clang version 21.0.0 (clang-2100.1.1.101)
+muhtari-fixture-generation: checked=16512 source=project-authored-C-generator license=Apache-2.0 output=build-only result=pass
+isolation_stage=macos-host-configure checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+isolation_stage=macos-host-build checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+isolation_stage=macos-host-bundle-preflight-controls checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+isolation_stage=macos-host-bundle-preflight checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+isolation_stage=macos-host-inventory checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+isolation_stage=macos-host checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+macos-host=passed
+macos-host-marker=installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass
+macos-host-production-view-marker=installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass
+macos-host-open-retry-marker=installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass
+macos-host-cli-retry-marker=installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass
+macos-host-tracer-marker=host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass
+macos-host-input-marker=host_input: mappings=10 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=pass
+macos-host-timing-marker=host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered audio-close=reserved,disarm,owner-drain,player-stop,engine-stop,quiescent stop-controls=detected result=pass
+macos-host-display-marker=host_display: indices=13 channels=RGBA8 alpha=opaque raw=unchanged startup=partial capture=layer-scale1,2 geometry=fit,letterbox,nonmultiple,downscale,nearest mailbox=latest,one-invalidation raw-control=detected rgb-control=detected result=pass
+macos-host-audio-test-marker=host_audio: pool=capacity5 frames=54,800,801 bounds=checked drop=newest tokens=duplicate,stale rejected retirement=concurrent lock-free=10/10 manual=s16-mono-48000 blocks=54,800,801 order=pass completion=retired callback=pool-only close=lease-drained forbidden-controls=guest,player-stop-rejected result=pass
+macos-host-audio-marker=installed_macos_host: audio=system source=s16-native,mono,48000 output-rate=48000 output-channels=2 dataPlayedBack=1 pool-drops=1 prime-delay-ms=363 player-stopped=true engine-stopped=true result=pass
+macos-host-audio-evidence=system-path,completion,format,player-stop,engine-stop:validated
+macos-host-content-marker=host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass
+macos-host-lifecycle-close-marker=installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass
+macos-host-lifecycle-quit-marker=installed_macos_host: lifecycle=quit phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass
+macos-host-lifecycle-error-marker=installed_macos_host: lifecycle=close phase=load-error owner-drained=pass main-sentinel=pass error-suppressed=pass destroy=once result=pass
+macos-host-lifecycle-marker=native_lifecycle: cases=advance-close,advance-quit,load-error-close result=pass
+macos-host-package-resolution=libfuturo,nesturbator,muhtari:relocated
+macos-host-ctest-result=passed
+macos-host-ctest-exit=0
+macos-host-ctest-signal=none
+macos-host-ctest-timed-out=no
+macos-host-ctest-test=host_tracer|passed
+macos-host-ctest-test=host_content|passed
+macos-host-ctest-test=host_input|passed
+macos-host-ctest-test=host_input_session|passed
+macos-host-ctest-test=host_timing|passed
+macos-host-ctest-test=host_display|passed
+macos-host-ctest-test=host_audio|passed
+macos-host-ctest-test=native_window_smoke|passed
+macos-host-ctest-test=native_smoke_cleanup_controls|passed
+macos-host-ctest-test=native_smoke_protocol_controls|passed
+macos-host-ctest-test=native_open_retry|passed
+macos-host-ctest-test=native_lifecycle|passed
+macos-host-ctest-inventory-ref=relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/ctest-inventory.json
+macos-host-ctest-junit-ref=relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/ctest-junit.xml
+macos-host-ctest-log-ref=relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/ctest-log.txt
+macos-host-ctest-process-facts-ref=relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/ctest-process-facts.txt
+macos-host-artifact=libfuturo_archive|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/lib/liblibfuturo.a|sha256:c32f625db29821bd665fe52481e6a6c74e8113d316842b76921181a6b0d67417
+macos-host-artifact=nesturbator_archive|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/lib/libnesturbator.a|sha256:3e917a311e22cd37b6c730779290e93e25f35760e9b65438a82ee87357fa8fd0
+macos-host-artifact=muhtari_archive|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/lib/libmuhtari.a|sha256:4387b429566a1640403f7fa9044ed1f7156dcbbdae48b814230594a26f7d689d
+macos-host-artifact=diagnostic_fixture|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/diagnostic-fixture.a78|sha256:783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+macos-host-artifact=host_executable|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/installed_macos_host|sha256:06ee4821ab6c2cf61af871fbe3c28d6713f44f3452c14766379311c4a6d74ca9
+macos-host-artifact=host_tracer_executable|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/host_tracer|sha256:3784ba91d039dcb249b48a70c3082a31ae3b2bdadbaec9c2158dd60c7706f1a2
+macos-host-artifact=host_content_executable|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/host_content|sha256:b413716b65e866ca743bb2cb327974f66d2e2f6a161b4a1540575c085369a73c
+macos-host-artifact=host_input_executable|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/host_input|sha256:0853d07190bb29713308202db28c6d43b36d64aa76ad244ce51859ebe9a5147b
+macos-host-artifact=host_input_session_executable|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/host_input_session|sha256:0c904492c174a4da0e09b47dd6e02422a182c1c34d6f2c29d2170d4cd10a0580
+macos-host-artifact=host_timing_executable|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/host_timing|sha256:6e89463ba8625d39c5d9447a330f2cc70ab099b48c85f1444c7db65227e40015
+macos-host-artifact=host_display_executable|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/host_display|sha256:694fe4bf56ce08648ad40a1074c77c1a8a05e5860dc0a877aa2d58bbcd218a6c
+macos-host-artifact=host_audio_executable|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/host_audio|sha256:49b12a50532b283114a5720aa51c233a33db21111ad89161d741b8f8c771def8
+macos-host-artifact=package_resolution|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/package-resolution.txt|sha256:be7ca61157ae38533537f62e2e6b96709c0619cca2ab64fc746e73dc96f4b3f6
+macos-host-artifact=ctest_inventory|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/ctest-inventory.json|sha256:a5dc39682f10afed45ebace9026b4e3ed84303610943d505f01e8ac6d8bd37f2
+macos-host-artifact=ctest_junit|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/ctest-junit.xml|sha256:d4b4120114169cb19ad773925ccb4c6887102c9fb6a3724a88c91dafe33f8c1d
+macos-host-artifact=ctest_log|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/ctest-log.txt|sha256:2e4a6110484300acfdff76cb10be0734820f06eec45155e621caa91663b4d19c
+macos-host-artifact=ctest_process_facts|relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/ctest-process-facts.txt|sha256:2531b19a39f657dae5e8159d5cbb137f0cb3a7b546c3a8a4661f7688c8032654
+macos-host-ctest-inventory-sha256=sha256:a5dc39682f10afed45ebace9026b4e3ed84303610943d505f01e8ac6d8bd37f2
+macos-host-ctest-junit-sha256=sha256:d4b4120114169cb19ad773925ccb4c6887102c9fb6a3724a88c91dafe33f8c1d
+macos-host-ctest-log-sha256=sha256:2e4a6110484300acfdff76cb10be0734820f06eec45155e621caa91663b4d19c
+macos-host-ctest-process-facts-sha256=sha256:2531b19a39f657dae5e8159d5cbb137f0cb3a7b546c3a8a4661f7688c8032654
+isolation_stage=muhtari-session checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari-session=passed
+muhtari-session-exit=0
+muhtari-session-executable-sha256=sha256:ab750961dcf12b723ed9f0dc76ef38604a238d8615c55fedceb9a3da0bb19b26
+muhtari-session-elapsed-seconds=1
+muhtari-session-marker=muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass
+isolation_stage=muhtari-load-refusal checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari-load-refusal=passed
+muhtari-load-refusal-exit=0
+muhtari-load-refusal-executable-sha256=sha256:ab750961dcf12b723ed9f0dc76ef38604a238d8615c55fedceb9a3da0bb19b26
+muhtari-load-refusal-elapsed-seconds=1
+muhtari-load-refusal-marker=cases:8 histories:loaded,unloaded continuation:3 allocation-ordinals:measured default-reset:pass
+isolation_stage=muhtari-frame-boundaries checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari-frame-boundaries=passed
+muhtari-frame-boundaries-exit=0
+muhtari-frame-boundaries-executable-sha256=sha256:ab750961dcf12b723ed9f0dc76ef38604a238d8615c55fedceb9a3da0bb19b26
+muhtari-frame-boundaries-elapsed-seconds=1
+muhtari-frame-boundaries-marker=muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass
+isolation_stage=muhtari-oracle-negative-control checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+muhtari-oracle-negative-control=passed
+muhtari-oracle-negative-control-exit=0
+muhtari-oracle-negative-control-executable-sha256=sha256:ab750961dcf12b723ed9f0dc76ef38604a238d8615c55fedceb9a3da0bb19b26
+muhtari-oracle-negative-control-elapsed-seconds=1
+muhtari-oracle-negative-control-marker=muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1
+isolation_stage=run checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed
+success-marker=nesturbator_installed_consumer
+success-marker=muhtari_installed_consumer
+consumer-av-marker=source:2338608ab184f040620a30d17756f5e06a42d4e3 profile:nesturbator-ntsc-v1 input,frame,av:pass
+libfuturo-archive=lib/liblibfuturo.a
+nesturbator-archive=lib/libnesturbator.a
+libfuturo-config=lib/cmake/libfuturo/libfuturoConfig.cmake
+nesturbator-config=lib/cmake/nesturbator/nesturbatorConfig.cmake
+public-include=include
+muhtari-enabled=TRUE
+muhtari-version=0.10.0
+muhtari-archive=lib/libmuhtari.a
+muhtari-config=lib/cmake/muhtari/muhtariConfig.cmake
+muhtari-version-config=lib/cmake/muhtari/muhtariConfigVersion.cmake
+muhtari-header=include/muhtari.h
+muhtari-license=share/licenses/muhtari/LICENSE
+muhtari-notices=share/licenses/muhtari/THIRD-PARTY-NOTICES.md
+c_standard=C17
+c_standard_required=ON
+c_extensions=OFF
+ambient_nesturbator_override=ignored
+ambient_nesturbator_redirect=ignored
+target_profile=Darwin/arm64
+os_version=macOS-26.6.2
+compiler=Apple clang version 21.0.0 (clang-2100.1.1.101)
+cmake=cmake version 4.4.3
+ctest=ctest version 4.4.3
+sdk=macOS-26.5
+build_type=Debug
+consumer_sanitizers=address,undefined
+identity_digest_claim=exact-byte-identifiers-only; authenticity=no; reproducibility=no
+consumer_executable_sha256=sha256:74130d20324cfd34574ae17b410036d2eb614f770339c249da731cbfd18ac02e
+installed_file_sha256=LICENSE sha256:4cb11312555fd29cd753da2c92771282efbba5287d9b7167038146f57e869ca6
+installed_file_sha256=include/libfuturo/libfuturo.h sha256:f4c2d6e676513de618ee50c07c050b5fe86a1318e48caf73a256efdd488c7459
+installed_file_sha256=include/muhtari.h sha256:ea47416945847c2dcfbfe935c959c1527e1f714a89c34da49d575778767daf66
+installed_file_sha256=include/nesturbator.h sha256:724814cf9389e7254564a8a626a869a77acfa4b25feb869f78244c8f9ab59d00
+installed_file_sha256=lib/cmake/libfuturo/libfuturoConfig.cmake sha256:0a08a32b72ae2046c1069f60ec4eb353990f8d0b65f2a58c6aa112441dd0336b
+installed_file_sha256=lib/cmake/libfuturo/libfuturoConfigVersion.cmake sha256:bcfadc3a489a3340bf62e83ccd41b9b9de34c51e5bc281539cad9e5a7bd947f6
+installed_file_sha256=lib/cmake/libfuturo/libfuturoTargets-debug.cmake sha256:022679d90a32c017370c3831105c959a806f8a0e12e0209159c365157d88dd40
+installed_file_sha256=lib/cmake/libfuturo/libfuturoTargets.cmake sha256:170718b390a7011a25ae675148d764c4baa5f8de90cfed0d44419364d71f6550
+installed_file_sha256=lib/cmake/muhtari/muhtariConfig.cmake sha256:a69b270f7dade72e9792101da82adcce6761a978511234f16b98c090f0cd3793
+installed_file_sha256=lib/cmake/muhtari/muhtariConfigVersion.cmake sha256:00a437079772f9751c15bc98841128f8c0940c9139d35d5b0d6f93c08dfd04f7
+installed_file_sha256=lib/cmake/muhtari/muhtariTargets-debug.cmake sha256:170bbafd68eeabde2860fadf8abe0a662da69e09b63d58f83f3513f0cf64903d
+installed_file_sha256=lib/cmake/muhtari/muhtariTargets.cmake sha256:6fe4d6aa9d5a3cbb22b705dc0019380a387983ee9c091a56942d30225193e361
+installed_file_sha256=lib/cmake/nesturbator/nesturbatorConfig.cmake sha256:dd79da551aa2b0df7ad37913a978f2e8cfdbe0fe8dc892df4fbf1eac3fed25ed
+installed_file_sha256=lib/cmake/nesturbator/nesturbatorConfigVersion.cmake sha256:3b7fc827545a7678f6a4c59bb97cc4c50abd52e8a1fc5743f8190588c3f1fcd4
+installed_file_sha256=lib/cmake/nesturbator/nesturbatorTargets-debug.cmake sha256:3fc69300f783f4b1a2f52d7694a490a1b872108c6fc978b8d3f32e12027a2b00
+installed_file_sha256=lib/cmake/nesturbator/nesturbatorTargets.cmake sha256:3278b0ef96a986debe83a0b5aa93eceedc9c229a36a7ece7bed8ce039e6fb7cb
+installed_file_sha256=lib/liblibfuturo.a sha256:c32f625db29821bd665fe52481e6a6c74e8113d316842b76921181a6b0d67417
+installed_file_sha256=lib/libmuhtari.a sha256:4387b429566a1640403f7fa9044ed1f7156dcbbdae48b814230594a26f7d689d
+installed_file_sha256=lib/libnesturbator.a sha256:3e917a311e22cd37b6c730779290e93e25f35760e9b65438a82ee87357fa8fd0
+installed_file_sha256=lib/pkgconfig/nesturbator.pc sha256:de37ab6cf74323ccee16ed8f13fb40609a843b5f670f0fbe49d10950499a9fa9
+installed_file_sha256=share/licenses/libfuturo/LICENSE sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+installed_file_sha256=share/licenses/muhtari/LICENSE sha256:7fab3464f2469a1510eb082b2c7de713aa0bcd4219e8ccca223313ce2857fdfe
+installed_file_sha256=share/licenses/muhtari/THIRD-PARTY-NOTICES.md sha256:e971b3c58e8b25d624d52e5ecd4b503112122f839f3e29156f199cfc9f32795b
+installed_file_sha256=share/licenses/nesturbator/LICENSE sha256:4cb11312555fd29cd753da2c92771282efbba5287d9b7167038146f57e869ca6
+installed_file_count=24

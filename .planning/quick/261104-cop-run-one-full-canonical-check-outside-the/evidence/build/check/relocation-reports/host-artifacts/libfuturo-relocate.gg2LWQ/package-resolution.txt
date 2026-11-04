@@ -1,0 +1,4 @@
+format=libfuturo-host-package-resolution-v1
+libfuturo=lib/cmake/libfuturo
+nesturbator=lib/cmake/nesturbator
+muhtari=lib/cmake/muhtari
