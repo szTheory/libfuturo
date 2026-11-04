@@ -1,20 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.2
-milestone_name: Native Interactive Host
-status: Awaiting next milestone
-stopped_at: Phase 08 complete — all phases complete
-last_updated: "2026-11-03T21:05:13.884Z"
+milestone: v1.3
+milestone_name: NES Through LibFuturo
+status: planning
+last_updated: "2026-11-04T00:43:38.626Z"
 last_activity: 2026-11-03
-last_activity_desc: Milestone v1.2 completed and archived
-state_head: 45f2630af7c47450aafe5cdf92aac1b78231a6f9
 progress:
-  total_phases: 2
-  completed_phases: 2
-  total_plans: 9
-  completed_plans: 9
-  percent: 100
-current_phase: 08
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -24,14 +20,15 @@ current_phase: 08
 See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.2 is archived. No next milestone scope has been selected; `$gsd-new-milestone` is the next workflow.
+**Current focus:** v1.3 NES Through LibFuturo is open and its milestone requirements and roadmap are being defined.
 
 ## Current Position
 
-Phase: Milestone v1.2 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-11-03 — Milestone v1.2 completed and archived
+Status: Defining requirements
+Last activity: 2026-11-03 — Milestone v1.3 started
+
 
 ## Performance Metrics
 
@@ -106,7 +103,7 @@ Closed v1.2: both phases and all seven requirements passed fresh verification fo
 
 Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); working defaults are in [WORKFLOW.md](WORKFLOW.md).
 
-- v1.2 selected one installed-package macOS native host through only `muhtari-ntsc-v1`, using the current public API. HOST-01–04, HOST-06 and HOST-07 were delivered in Phase 7; HOST-05 was delivered in Phase 8. Both phases are verified for the selected local macOS profile. The generated diagnostic remains the automated fixture; an optional local-title try is not a completion gate or compatibility claim. Milestone audit and archive remain pending.
+- v1.2 selected one installed-package macOS native host through only `muhtari-ntsc-v1`, using the current public API. HOST-01–04, HOST-06 and HOST-07 were delivered in Phase 7; HOST-05 was delivered in Phase 8. Both phases are verified for the selected local macOS profile. The generated diagnostic remains the automated fixture; an optional local-title try is not a completion gate or compatibility claim. The milestone audit passed and v1.2 is archived; see [the audit](milestones/v1.2-MILESTONE-AUDIT.md).
 - Apple system frameworks with a thin Objective-C shell are the recommended host implementation. `lf_advance` is synchronous and serialized, with no wall-clock deadline or cancellation; guest work stays off event/audio callback threads, and close waits for an in-flight call without promising a bounded wait if it hangs. No Playstead adoption, machine state, finer-time/event input, browser work, SDL3, additional cores/profiles/platforms, hardware qualification, hosted CI, publication, or release is selected. Phase planning must establish actual native-host evidence rather than reuse headless results as proof of presentation/audio.
 - The maintainer approved all 25 v1 requirements and the four-phase mvp vertical-slice roadmap. Phase 01–04 verifiers pass for the accepted local profile. CORE-03 covers the finite exact-pin parser partition and load-preservation evidence, not exhaustive parser safety.
 - The initial outcome is a native headless public consumer with a real Nesturbator adapter, game-written saves across fresh processes, and a relocated installed-consumer route. All four phases and 20 unique plans are complete. The [archived OpenGSD v1.0 milestone audit](milestones/v1.0-MILESTONE-AUDIT.md) passes 25/25 requirements, 22/22 integration seams, and 7/7 end-to-end flows; the original v1 requirement-set audit and prior 24/25 snapshot are retained.
@@ -205,12 +202,12 @@ No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale 
 
 ## Session Continuity
 
-Last session: 2026-11-03T21:05:13Z
-Stopped at: v1.2 Native Interactive Host archived
+Last session: 2026-11-04T00:43:38Z
+Stopped at: v1.3 milestone opened; requirements and roadmap are being defined
 Resume file: None
-Next useful action: Run $gsd-new-milestone to select the next outcome, define its requirements and create its active roadmap.
+Next useful action: Complete requirement scoping and approve the v1.3 roadmap before discussing Phase 9.
 
 ## Operator Next Steps
 
 
-- Start the next milestone with `$gsd-new-milestone`; it opens scope selection and creates fresh requirements and an active roadmap. No v1.3 scope is preselected.
+- Finish defining the v1.3 requirements and approve its roadmap. Then run `$gsd-discuss-phase 9` to clarify Phase 9 before planning or execution.

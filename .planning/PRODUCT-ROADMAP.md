@@ -42,11 +42,19 @@ The v1.1 audit passed and its phase and milestone records are archived. Phase 7 
 
 Phase 8 delivered the selected profile's PCM to the macOS audio path, kept libfuturo calls out of the audio callback, and preserved safe active-audio shutdown. Both plans and all 9/9 verifier must-haves pass. The final relocated run reports playback completion, a nonzero output format, and stopped player/engine states. This does not establish physical speaker audibility or qualify other profiles, devices, or platforms. The milestone audit records two non-blocking implementation warnings and advisory UI follow-ups.
 
-## Immediate — choose the next milestone outcome
+## Immediate — v1.3 NES Through LibFuturo
 
-v1.2 is archived with all nine plans complete and both phase reports current. Its audit found no blocking requirement or integration gaps; the two implementation warnings and UI follow-ups remain recorded. No v1.3 scope is selected. Use `$gsd-new-milestone` to choose one next outcome from the candidates below and define fresh requirements and acceptance. This does not renew hosted-CI, hardware, sibling-repository, publication or software-release authority.
+The selected next outcome is one released Nesturbator NTSC gameplay route through a relocated installed LibFuturo consumer and LibFuturo-owned host, using one licensed scenario and an independent gameplay oracle. This is an OpenGSD milestone, not a software release or a broad NES compatibility claim.
+
+**Hard entry gate:** Do not pin or qualify the reported v9 candidate until Nesturbator publishes the exact package/source identity, version-bound NTSC profile and build identity, licensed scenario identity and use/notice terms, and the exact-candidate plus resulting-main hosted CI results. These status items have not been live-checked from this checkout. Nesturbator owns its package/profile/scenario preparation; LibFuturo consumes the published receipt. Before the gate passes, LibFuturo work is limited to candidate-independent preparation and must not claim NES qualification.
+
+**LibFuturo-owned proof:** The relocated consumer cannot reach into the checkout, build tree or staging directory; the host uses the public `lf_*` API; an independent oracle checks a defined input sequence and expected gameplay result; evidence binds the receipt, fixture/license, install, binaries and reports and rejects wrong identity, fixture, oracle result, output metadata/capacity, missing proof or failed cleanup. Use only cadence and format stated in the release. If cadence is undeclared, use manually stepped gameplay or leave real-time pacing open. macOS arm64 remains the evidence-backed target candidate, subject to the receipt and final phase acceptance criteria.
+
+This does not renew hosted CI for LibFuturo, hardware, sibling-repository operations, publication, or software-release authority. It does not qualify broad NES/game compatibility, other platforms, browser behavior, Playstead adoption, snapshots, crash isolation, API/ABI stability, or physical audibility.
 
 ## Near — actual play and pre-stability contract challenges
+
+Playstead adoption is a separate later outcome. Promote it only when a specific Playstead consumer boundary and its own installed-artifact proof are selected; a LibFuturo-owned host does not establish Playstead integration.
 
 | Candidate outcome | Prerequisite / decisive unknown | Promotion trigger |
 |---|---|---|

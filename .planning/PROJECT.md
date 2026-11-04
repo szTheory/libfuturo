@@ -10,11 +10,19 @@ A core and host can integrate correctly from explicit, testable rules, with pred
 
 ## Current State
 
-OpenGSD milestones v1.0–v1.2 are complete and archived. For v1.2, both phases and all seven requirements passed fresh verification; the canonical local macOS 26.6.2 arm64 route passed 30/30 CTests and 35/35 required results. The milestone audit found no blocking gaps and records a HOST-05 audio metadata guard warning, an outer host-test timeout warning, and advisory UI follow-ups. The project remains experimental and is not a software release. The first software release target is 0.1.0 and remains unpublished; GSD tag creation is disabled. The one approved hosted run covered Phase 1; that allowance is spent, and other platforms, hardware and hosted current-profile execution remain unqualified.
+OpenGSD milestones v1.0–v1.2 are complete and archived. For v1.2, both phases and all seven requirements passed fresh verification; the canonical local macOS 26.6.2 arm64 route passed 30/30 CTests and 35/35 required results. The milestone audit found no blocking gaps and records a HOST-05 audio metadata guard warning, an outer host-test timeout warning, and advisory UI follow-ups. The project remains experimental and is not a software release. The first software release target is 0.1.0 and remains unpublished; GSD tag creation is disabled. The one approved hosted run covered Phase 1; that allowance is spent, and other platforms, hardware and hosted current-profile execution remain unqualified. OpenGSD v1.3 is now being defined around one gated Nesturbator gameplay route; the release receipt and required hosted CI gate have not been independently checked in this milestone workflow.
 
-## Next Milestone Goals
+## Current Milestone: v1.3 NES Through LibFuturo
 
-No next milestone scope, budget or authority has been selected. Use `$gsd-new-milestone` to choose one outcome from the candidate directions in [PRODUCT-ROADMAP.md](PRODUCT-ROADMAP.md), define its acceptance boundary and create fresh requirements. Preserve the existing hosted-CI, hardware, sibling-repository and release limits.
+**Goal:** Prove one released Nesturbator NTSC profile through a relocated installed LibFuturo consumer and LibFuturo-owned native host, using one licensed gameplay scenario and an independent oracle.
+
+**Target features:**
+- Require the exact package/profile/scenario receipt and the specified exact-candidate and resulting-main hosted CI results before pinning or qualifying the release.
+- Run one licensed NES gameplay scenario through the public `lf_*` API and verify input, guest progress, output, and orderly cleanup independently of an upstream scenario runner.
+- Bind evidence to released package/profile, fixture and license, installed package, consumer/host binaries, and run results; reject identity mismatches and missing or invalid evidence.
+- Limit timing and format claims to the released profile metadata; use manually stepped gameplay if cadence is undeclared. Target one native platform, with macOS arm64 as the evidence-backed default subject to the released receipt.
+
+The exact version-bound profile remains open until the hard entry gate is evidenced. This does not select Playstead integration, broader NES compatibility, other platforms, browser support, hardware qualification, sibling-repository work, hosted execution from this checkout, or software release activity.
 
 <details>
 <summary>Archived OpenGSD milestone v1.2 — Native Interactive Host</summary>
@@ -55,7 +63,11 @@ No next milestone scope, budget or authority has been selected. Use `$gsd-new-mi
 - ✓ **HOST-01–HOST-07** — v1.2's relocated one-profile macOS host, bounded caller-content flow, production-view video evidence, keyboard input, guest cadence, native audio path and ordered shutdown; verified for the selected local macOS arm64 profile.
 
 ### Active
-No unverified requirements remain within the selected local profiles. Requirements for the next milestone will be defined after its outcome and acceptance boundary are chosen.
+
+- The released Nesturbator package, version-bound NTSC profile, licensed scenario and required upstream CI results must be evidenced before any version-specific integration is pinned or qualified.
+- A relocated installed consumer and LibFuturo-owned host run one licensed gameplay scenario through the released profile and verify input, progress, output and cleanup with an independent oracle.
+- Evidence binds the package/profile receipt, fixture and license, installed package, binaries and run reports, and rejects mismatched identity, fixture/license, expected output, metadata/capacity, missing evidence or failed cleanup.
+- Timing and format claims use only declared profile values; if cadence is absent, the route is manually stepped or pacing remains unresolved. Qualification is limited to one selected native target.
 
 ### Out of Scope
 
@@ -174,4 +186,4 @@ At milestone selection and audit/close:
 4. Refresh the rolling product roadmap within the actual lifecycle step, preserving the distinction between accepted immediate scope and proposed future direction.
 
 ---
-*Last updated: 2026-11-03 after the OpenGSD v1.2 milestone audit and archive; software release 0.1.0 remains unpublished.*
+*Last updated: 2026-11-03 after opening OpenGSD v1.3; software release 0.1.0 remains unpublished.*
