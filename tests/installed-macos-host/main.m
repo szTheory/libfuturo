@@ -608,6 +608,7 @@ static LFProductionViewResult lf_compare_production_geometry(
   BOOL _testDrainBarrierTimedOut;
   BOOL _testDrainCompletionSeen;
   BOOL _testDrainErrorSuppressed;
+  BOOL _testDrainOpenUnavailable;
   BOOL _testDrainWindowClosed;
   BOOL _testDrainApplicationWillTerminate;
   BOOL _drainInitiated;
@@ -751,12 +752,24 @@ static LFProductionViewResult lf_compare_production_geometry(
   _testDrainMainSentinel =
       _testDrainKeyConsumed && _inputState.buttons == 0U &&
       _testDrainResizeHandled &&
+      _testDrainOpenUnavailable &&
       [_statusLabel.stringValue isEqualToString:@"Shutdown drain is responsive"];
   dispatch_semaphore_signal(_testDrainRelease);
 }
 - (void)requestDrainWithCompletion:(dispatch_block_t)completion {
   NSAssert([NSThread isMainThread], @"session drain requests must run on AppKit");
   _closeRequested = YES;
+  [self updateOpenAction];
+  if (self.testDrainMode != LFHostTestDrainModeNone) {
+    _testDrainOpenUnavailable =
+        [self verifyOpenActionForTest:@"closing-drain"
+                              enabled:NO
+                   pressKeyEquivalent:YES
+                           activePanel:_openPanel];
+    lf_append_test_progress([NSString
+        stringWithFormat:@"drain-open-action: disabled=%d\n",
+                             _testDrainOpenUnavailable]);
+  }
   if (_openPanel != nil) {
     [_openPanel cancel:nil];
   }
@@ -1253,7 +1266,8 @@ static LFProductionViewResult lf_compare_production_geometry(
                         enabled:(BOOL)enabled
              pressKeyEquivalent:(BOOL)pressKeyEquivalent
                      activePanel:(NSOpenPanel *)activePanel {
-  if (!(self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry)) {
+  if (!(self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry ||
+        self.testDrainMode != LFHostTestDrainModeNone)) {
     return YES;
   }
   [_fileMenu update];
@@ -1440,7 +1454,8 @@ static LFProductionViewResult lf_compare_production_geometry(
 }
 - (void)openContent:(id)sender {
   (void)sender;
-  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry ||
+      self.testDrainMode != LFHostTestDrainModeNone) {
     ++_testOpenActionInvocations;
   }
   if (![self canOpenContent]) {
@@ -1452,7 +1467,8 @@ static LFProductionViewResult lf_compare_production_geometry(
   if (![self canOpenContent]) {
     return;
   }
-  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry ||
+      self.testDrainMode != LFHostTestDrainModeNone) {
     ++_testOpenPanelRequests;
   }
   NSOpenPanel *panel = [NSOpenPanel openPanel];
@@ -2331,6 +2347,7 @@ static LFProductionViewResult lf_compare_production_geometry(
   const BOOL common =
       _testDrainBarrierScheduled && !_testDrainBarrierTimedOut &&
       _testDrainRequestReturned && _testDrainMainSentinel &&
+      _testDrainOpenUnavailable &&
       _testDrainCompletionSeen && _testDrainCompletionOrder > 0U && ordered &&
       _testDrainDestroyCount == 1U &&
       _testDrainBuffersReleasedCount == 1U &&
