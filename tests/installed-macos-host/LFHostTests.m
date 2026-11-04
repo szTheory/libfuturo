@@ -1,11 +1,14 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFHost.h"
+#import "LFHostSessionTesting.h"
+#import "LFAudioOutput.h"
 
 #include "LFHostAudioMetadata.h"
 #include "muhtari_oracle.h"
 
 #include <inttypes.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -221,6 +224,657 @@ static BOOL pcm_matches(NSData *samples, NSUInteger expectedCount,
                                         expectedCount, oracleIndex, actual) != 0;
 }
 
+@interface LFMetadataTrace : NSObject {
+@private
+  NSMutableArray<NSString *> *_events;
+  BOOL _openSucceeded;
+  NSString *_openErrorDomain;
+  NSInteger _openErrorCode;
+}
+- (void)record:(NSString *)event;
+- (NSUInteger)count:(NSString *)event;
+- (NSUInteger)countWithPrefix:(NSString *)prefix;
+- (NSUInteger)indexOf:(NSString *)event;
+- (NSArray<NSString *> *)events;
+- (void)recordOpenCompletionSuccess:(BOOL)success error:(NSError *)error;
+- (BOOL)openSucceeded;
+- (NSString *)openErrorDomain;
+- (NSInteger)openErrorCode;
+- (NSString *)diagnostic;
+@end
+
+@implementation LFMetadataTrace
+- (instancetype)init {
+  self = [super init];
+  if (self != nil) {
+    _events = [NSMutableArray array];
+    _openErrorDomain = @"";
+  }
+  return self;
+}
+
+- (void)record:(NSString *)event {
+  @synchronized(self) {
+    [_events addObject:event];
+  }
+}
+
+- (NSUInteger)count:(NSString *)event {
+  @synchronized(self) {
+    NSUInteger result = 0U;
+    for (NSString *candidate in _events) {
+      if ([candidate isEqualToString:event]) {
+        ++result;
+      }
+    }
+    return result;
+  }
+}
+
+- (NSUInteger)countWithPrefix:(NSString *)prefix {
+  @synchronized(self) {
+    NSUInteger result = 0U;
+    for (NSString *candidate in _events) {
+      if ([candidate hasPrefix:prefix]) {
+        ++result;
+      }
+    }
+    return result;
+  }
+}
+
+- (NSUInteger)indexOf:(NSString *)event {
+  @synchronized(self) {
+    return [_events indexOfObject:event];
+  }
+}
+
+- (NSArray<NSString *> *)events {
+  @synchronized(self) {
+    return [_events copy];
+  }
+}
+
+- (void)recordOpenCompletionSuccess:(BOOL)success error:(NSError *)error {
+  @synchronized(self) {
+    _openSucceeded = success;
+    _openErrorDomain = error.domain != nil ? [error.domain copy] : @"";
+    _openErrorCode = error != nil ? error.code : 0;
+    [_events addObject:success ? @"completion.open.success"
+                               : @"completion.open.failure"];
+  }
+}
+
+- (BOOL)openSucceeded {
+  @synchronized(self) {
+    return _openSucceeded;
+  }
+}
+
+- (NSString *)openErrorDomain {
+  @synchronized(self) {
+    return _openErrorDomain;
+  }
+}
+
+- (NSInteger)openErrorCode {
+  @synchronized(self) {
+    return _openErrorCode;
+  }
+}
+
+- (NSString *)diagnostic {
+  NSArray<NSString *> *snapshot = [self events];
+  return [NSString stringWithFormat:
+      @"open=%d error=%@/%ld reads=%lu allocations=%lu advances=%lu "
+       "schedules=%lu disarms=%lu stops=%lu created=%lu destroyed=%lu "
+       "released=%lu profile-mutations=%lu result-mutations=%lu events=[%@]",
+      self.openSucceeded,
+      self.openErrorDomain, (long)self.openErrorCode,
+      (unsigned long)[self count:@"reader.read"],
+      (unsigned long)[self count:@"allocator.allocate"],
+      (unsigned long)[self count:@"host.advance.started"],
+      (unsigned long)[self count:@"audio.schedule"],
+      (unsigned long)[self count:@"audio.disarm"],
+      (unsigned long)[self count:@"audio.stop"],
+      (unsigned long)[self count:@"host.instance.created"],
+      (unsigned long)[self count:@"host.instance.destroyed"],
+      (unsigned long)[self count:@"host.buffers.released"],
+      (unsigned long)[self count:@"mutation.profile.called"],
+      (unsigned long)[self count:@"mutation.result.called"],
+      [snapshot componentsJoinedByString:@","]];
+}
+@end
+
+@interface LFCountingContentReader : LFContentReader
+- (instancetype)initWithTrace:(LFMetadataTrace *)trace;
+@end
+
+@implementation LFCountingContentReader {
+  LFMetadataTrace *_trace;
+}
+- (instancetype)initWithTrace:(LFMetadataTrace *)trace {
+  self = [super init];
+  if (self != nil) {
+    _trace = trace;
+  }
+  return self;
+}
+
+- (nullable NSData *)readAtPath:(NSString *)path
+                   maximumBytes:(size_t)maximumBytes
+                          error:(NSError * _Nullable * _Nullable)error {
+  [_trace record:@"reader.read"];
+  return [super readAtPath:path maximumBytes:maximumBytes error:error];
+}
+@end
+
+@interface LFCountingAudioOutput : LFAudioOutput
+- (instancetype)initWithTrace:(LFMetadataTrace *)trace;
+@end
+
+@implementation LFCountingAudioOutput {
+  LFMetadataTrace *_trace;
+}
+- (instancetype)initWithTrace:(LFMetadataTrace *)trace {
+  self = [super init];
+  if (self != nil) {
+    _trace = trace;
+  }
+  return self;
+}
+
+- (BOOL)scheduleSamples:(const int16_t *)samples count:(size_t)sampleCount {
+  [_trace record:@"audio.schedule"];
+  if (samples != NULL && sampleCount > 0U) {
+    [_trace record:@"audio.schedule.positive"];
+    [_trace record:[NSString stringWithFormat:@"audio.schedule.count.%lu",
+                                              (unsigned long)sampleCount]];
+  }
+  return sampleCount == 0U || samples != NULL;
+}
+
+- (void)disarm {
+  [_trace record:@"audio.disarm"];
+}
+
+- (BOOL)stop {
+  [_trace record:@"audio.stop"];
+  return YES;
+}
+@end
+
+typedef NS_ENUM(NSUInteger, LFMetadataScenario) {
+  LFMetadataScenarioUnsupportedProfile,
+  LFMetadataScenarioPositiveSampleResult,
+  LFMetadataScenarioZeroSampleResult,
+  LFMetadataScenarioUnmutatedControl,
+};
+
+static const char *metadata_scenario_name(LFMetadataScenario scenario) {
+  switch (scenario) {
+  case LFMetadataScenarioUnsupportedProfile:
+    return "unsupported-profile";
+  case LFMetadataScenarioPositiveSampleResult:
+    return "positive-sample-result";
+  case LFMetadataScenarioZeroSampleResult:
+    return "zero-sample-result";
+  case LFMetadataScenarioUnmutatedControl:
+    return "unmutated-control";
+  }
+  return "unknown";
+}
+
+static BOOL profile_matches_full_supported_baseline(const lf_profile *profile) {
+  return profile != NULL && lf_host_profile_audio_is_supported(profile) &&
+         profile->profile_id != NULL &&
+         strcmp(profile->profile_id, "muhtari-ntsc-v1") == 0 &&
+         profile->core_id != NULL && strcmp(profile->core_id, "muhtari") == 0 &&
+         profile->input_mask == UINT32_C(0xF1F1) &&
+         profile->max_work_units == 1U &&
+         profile->video_format == LF_VIDEO_INDEX8 &&
+         profile->video_width == 320U && profile->video_height == 242U &&
+         profile->max_audio_samples_per_call == 801U &&
+         profile->max_content_bytes == 1048704U &&
+         profile->frame_rate_numerator == 39375000U &&
+         profile->frame_rate_denominator == 656711U;
+}
+
+static BOOL result_matches_full_supported_baseline(const lf_run_result *result) {
+  const size_t expectedVideoExtent = (size_t)320U * (size_t)242U;
+  return result != NULL && lf_host_result_audio_is_supported(result) &&
+         result->requested_units == 1U && result->actual_units == 1U &&
+         result->overshoot_units == 0U && result->video_valid == 1U &&
+         result->audio_valid == 1U &&
+         result->video_format == LF_VIDEO_INDEX8 &&
+         result->video_width == 320U && result->video_height == 242U &&
+         result->video_stride_bytes == 320U &&
+         result->video_extent_bytes == expectedVideoExtent &&
+         result->audio_produced_samples <= 801U &&
+         result->audio_produced_samples ==
+             LF_MUHTARI_ORACLE_FIRST_FRAME_SAMPLES &&
+         result->audio_produced_samples > 0U &&
+         result->core_ticks_valid == 0U &&
+         result->cumulative_core_ticks == 0U;
+}
+
+static NSString *host_event_name(LFHostSessionEvent event) {
+  switch (event) {
+  case LFHostSessionEventAdvanceStarted:
+    return @"host.advance.started";
+  case LFHostSessionEventAdvanceFinished:
+    return @"host.advance.finished";
+  case LFHostSessionEventInstanceDestroyed:
+    return @"host.instance.destroyed";
+  case LFHostSessionEventContentReleased:
+    return @"host.content.released";
+  case LFHostSessionEventInstanceCreated:
+    return @"host.instance.created";
+  case LFHostSessionEventLoadStarted:
+    return @"host.load.started";
+  case LFHostSessionEventLoadFinished:
+    return @"host.load.finished";
+  case LFHostSessionEventOutputBuffersAllocated:
+    return @"host.buffers.allocated";
+  case LFHostSessionEventLoadAccepted:
+    return @"host.load.accepted";
+  case LFHostSessionEventInputSampled:
+    return @"host.input.sampled";
+  case LFHostSessionEventCoreAdvanceStarted:
+    return @"host.core.advance.started";
+  case LFHostSessionEventOutputBuffersReleased:
+    return @"host.buffers.released";
+  case LFHostSessionEventFrameInvalidationScheduled:
+    return @"host.frame.invalidation";
+  }
+  return @"host.event.unknown";
+}
+
+static int metadata_case_failure(LFMetadataScenario scenario,
+                                 LFMetadataTrace *trace,
+                                 const char *reason) {
+  NSString *diagnostic = [trace diagnostic];
+  (void)fprintf(stderr, "host_tracer: metadata case=%s reason=%s %s\n",
+                metadata_scenario_name(scenario), reason,
+                diagnostic.UTF8String);
+  return 1;
+}
+
+static int run_metadata_session_case(NSString *fixturePath,
+                                     dispatch_queue_t callbackQueue,
+                                     dispatch_time_t deadline,
+                                     LFMetadataScenario scenario) {
+  LFMetadataTrace *trace = [[LFMetadataTrace alloc] init];
+  LFCountingContentReader *reader =
+      [[LFCountingContentReader alloc] initWithTrace:trace];
+  LFCountingAudioOutput *audio =
+      [[LFCountingAudioOutput alloc] initWithTrace:trace];
+  dispatch_semaphore_t completed = dispatch_semaphore_create(0);
+  __block LFHostSession *session = nil;
+
+  LFHostSessionProfileMutation profileMutation = nil;
+  if (scenario == LFMetadataScenarioUnsupportedProfile) {
+    profileMutation = ^(lf_profile *profile) {
+      [trace record:@"mutation.profile.called"];
+      const BOOL originalProfileIsRealAndSupported =
+          profile_matches_full_supported_baseline(profile);
+      [trace record:originalProfileIsRealAndSupported
+                        ? @"mutation.profile.original-supported"
+                        : @"mutation.profile.original-unexpected"];
+      if (originalProfileIsRealAndSupported) {
+        profile->audio_channels = 2U;
+        [trace record:@"mutation.profile.applied"];
+      }
+    };
+  }
+
+  LFHostSessionResultMutation resultMutation = nil;
+  if (scenario == LFMetadataScenarioPositiveSampleResult ||
+      scenario == LFMetadataScenarioZeroSampleResult) {
+    const BOOL zeroSamples =
+        scenario == LFMetadataScenarioZeroSampleResult;
+    resultMutation = ^(lf_run_result *result) {
+      [trace record:@"mutation.result.called"];
+      const BOOL originalResultIsRealAndSupported =
+          result_matches_full_supported_baseline(result);
+      [trace record:originalResultIsRealAndSupported
+                        ? @"mutation.result.original-supported-positive"
+                        : @"mutation.result.original-unexpected"];
+      if (!originalResultIsRealAndSupported) {
+        return;
+      }
+      if (zeroSamples) {
+        result->audio_produced_samples = 0U;
+      }
+      result->audio_encoding = (lf_audio_encoding)2U;
+      [trace record:zeroSamples ? @"mutation.result.applied-zero"
+                                : @"mutation.result.applied-positive"];
+    };
+  }
+
+  LFHostSessionObserver observer = ^(LFHostSessionEvent event,
+                                     LFHostFrame *frame,
+                                     NSData *audioSamples,
+                                     NSUInteger audioCapacitySamples,
+                                     uint32_t inputButtons) {
+    (void)inputButtons;
+    [trace record:host_event_name(event)];
+    if (event == LFHostSessionEventAdvanceFinished) {
+      NSString *detail = nil;
+      if (frame == nil && audioSamples == nil) {
+        detail = @"observer.advance.finished.nil-frame.nil-audio";
+      } else if (frame == nil) {
+        detail = @"observer.advance.finished.nil-frame.with-audio";
+      } else if (audioSamples == nil) {
+        detail = @"observer.advance.finished.with-frame.nil-audio";
+      } else {
+        detail = @"observer.advance.finished.with-frame.with-audio";
+      }
+      [trace record:detail];
+      [trace record:[NSString stringWithFormat:
+                               @"observer.advance.capacity.%lu",
+                               (unsigned long)audioCapacitySamples]];
+    }
+  };
+  LFHostOutputAllocator allocator = ^void *(size_t count, size_t size) {
+    [trace record:@"allocator.allocate"];
+    return calloc(count, size);
+  };
+  session = [[LFHostSession alloc]
+      initWithFrameHandler:^(LFHostFrame *frame) {
+        (void)frame;
+        [trace record:@"frame.callback"];
+      }
+        callbackQueue:callbackQueue
+                clock:nil
+             observer:observer
+      outputAllocator:allocator
+          audioOutput:audio];
+  if (session == nil ||
+      ![session configureTestingBeforeOpenWithProfileMutation:profileMutation
+                                               resultMutation:resultMutation
+                                                 contentReader:reader]) {
+    return metadata_case_failure(scenario, trace,
+                                 "session-configuration-rejected");
+  }
+
+  [session openContentAtPath:fixturePath
+                  completion:^(BOOL success, NSError *error) {
+                    [trace recordOpenCompletionSuccess:success error:error];
+                    if (!success) {
+                      [trace record:[NSString stringWithFormat:
+                                                 @"cleanup.before-explicit-stop.stop.%lu",
+                                                 (unsigned long)[trace count:@"audio.stop"]]];
+                      [trace record:[NSString stringWithFormat:
+                                                 @"cleanup.before-explicit-stop.destroy.%lu",
+                                                 (unsigned long)[trace count:@"host.instance.destroyed"]]];
+                      [trace record:[NSString stringWithFormat:
+                                                 @"cleanup.before-explicit-stop.release.%lu",
+                                                 (unsigned long)[trace count:@"host.buffers.released"]]];
+                      [trace record:[NSString stringWithFormat:
+                                                 @"cleanup.before-explicit-stop.schedule.%lu",
+                                                 (unsigned long)[trace count:@"audio.schedule"]]];
+                    }
+                    const BOOL reconfigurationAccepted =
+                        [session configureTestingBeforeOpenWithProfileMutation:profileMutation
+                                                                 resultMutation:resultMutation
+                                                                   contentReader:reader];
+                    [trace record:reconfigurationAccepted
+                                      ? @"testing.reconfigure.accepted"
+                                      : @"testing.reconfigure.rejected"];
+                    [session stopWithCompletion:^{
+                      [trace record:@"completion.explicit-stop"];
+                      dispatch_semaphore_signal(completed);
+                    }];
+                  }];
+  if (dispatch_semaphore_wait(completed, deadline) != 0) {
+    [session stopWithCompletion:nil];
+    return metadata_case_failure(scenario, trace,
+                                 "shared-bounded-deadline-expired");
+  }
+  dispatch_sync(callbackQueue, ^{});
+
+  const BOOL isProfileCase =
+      scenario == LFMetadataScenarioUnsupportedProfile;
+  const BOOL isResultCase =
+      scenario == LFMetadataScenarioPositiveSampleResult ||
+      scenario == LFMetadataScenarioZeroSampleResult;
+  const BOOL isControl = scenario == LFMetadataScenarioUnmutatedControl;
+  const BOOL expectedSuccess = isControl;
+  const NSInteger expectedError =
+      isProfileCase ? LFHostSessionErrorProfile : LFHostSessionErrorAdvance;
+
+  if ([trace count:@"completion.open.success"] +
+              [trace count:@"completion.open.failure"] !=
+          1U ||
+      [trace openSucceeded] != expectedSuccess ||
+      (expectedSuccess && ([trace openErrorDomain].length != 0U ||
+                           [trace openErrorCode] != 0)) ||
+      (!expectedSuccess &&
+       (![[trace openErrorDomain] isEqualToString:LFHostSessionErrorDomain] ||
+        [trace openErrorCode] != expectedError))) {
+    return metadata_case_failure(scenario, trace,
+                                 "open-result-or-error-mismatch");
+  }
+  if ([trace count:@"testing.reconfigure.rejected"] != 1U ||
+      [trace count:@"testing.reconfigure.accepted"] != 0U) {
+    return metadata_case_failure(scenario, trace,
+                                 "testing-configuration-was-not-sealed");
+  }
+
+  if ([trace count:@"mutation.profile.called"] !=
+          (isProfileCase ? 1U : 0U) ||
+      [trace count:@"mutation.result.called"] !=
+          (isResultCase ? 1U : 0U) ||
+      [trace count:@"mutation.profile.original-supported"] !=
+          (isProfileCase ? 1U : 0U) ||
+      [trace count:@"mutation.result.original-supported-positive"] !=
+          (isResultCase ? 1U : 0U) ||
+      [trace count:@"mutation.profile.original-unexpected"] != 0U ||
+      [trace count:@"mutation.result.original-unexpected"] != 0U ||
+      [trace count:@"mutation.profile.applied"] !=
+          (isProfileCase ? 1U : 0U) ||
+      [trace count:@"mutation.result.applied-positive"] !=
+          (scenario == LFMetadataScenarioPositiveSampleResult ? 1U : 0U) ||
+      [trace count:@"mutation.result.applied-zero"] !=
+          (scenario == LFMetadataScenarioZeroSampleResult ? 1U : 0U)) {
+    return metadata_case_failure(scenario, trace,
+                                 "real-metadata-mutation-count-or-origin");
+  }
+
+  const NSUInteger readerCalls = [trace count:@"reader.read"];
+  const NSUInteger allocationCalls = [trace count:@"allocator.allocate"];
+  if (readerCalls != (isProfileCase ? 0U : 1U) ||
+      allocationCalls != (isProfileCase ? 0U : 2U) ||
+      [trace count:@"audio.schedule"] != (isControl ? 1U : 0U) ||
+      [trace count:@"audio.schedule.positive"] != (isControl ? 1U : 0U)) {
+    return metadata_case_failure(scenario, trace,
+                                 "reader-allocation-or-pcm-use-mismatch");
+  }
+
+  if (isProfileCase) {
+    NSString *const forbiddenEvents[] = {
+        @"host.instance.created", @"host.load.started", @"host.load.finished",
+        @"host.load.accepted", @"host.advance.started",
+        @"host.core.advance.started", @"host.input.sampled",
+        @"host.advance.finished", @"host.buffers.allocated",
+        @"host.frame.invalidation", @"frame.callback",
+        @"audio.schedule", @"host.instance.destroyed"};
+    for (size_t index = 0U;
+         index < sizeof(forbiddenEvents) / sizeof(forbiddenEvents[0]);
+         ++index) {
+      if ([trace count:forbiddenEvents[index]] != 0U) {
+        return metadata_case_failure(scenario, trace,
+                                     "profile-refusal-crossed-work-boundary");
+      }
+    }
+  } else {
+    const NSUInteger expectedFrameAndAudioCount = isControl ? 1U : 0U;
+    if ([trace count:@"host.instance.created"] != 1U ||
+        [trace count:@"host.load.accepted"] != 1U ||
+        [trace count:@"host.buffers.allocated"] != 1U ||
+        [trace count:@"host.advance.started"] != 1U ||
+        [trace count:@"host.core.advance.started"] != 1U ||
+        [trace count:@"host.advance.finished"] != 1U ||
+        [trace count:@"observer.advance.finished.nil-frame.nil-audio"] !=
+            (isResultCase ? 1U : 0U) ||
+        [trace count:@"observer.advance.finished.with-frame.with-audio"] !=
+            expectedFrameAndAudioCount ||
+        [trace count:@"host.frame.invalidation"] !=
+            expectedFrameAndAudioCount ||
+        [trace count:@"frame.callback"] != expectedFrameAndAudioCount ||
+        [trace count:@"host.instance.destroyed"] != 1U ||
+        [trace count:@"host.buffers.released"] != 1U) {
+      return metadata_case_failure(scenario, trace,
+                                   "result-publication-or-lifecycle-mismatch");
+    }
+    if (isResultCase &&
+        [trace count:@"observer.advance.finished.nil-frame.nil-audio"] != 1U) {
+      return metadata_case_failure(scenario, trace,
+                                   "invalid-result-observer-was-not-empty");
+    }
+  }
+
+  if ([trace count:@"audio.stop"] != 1U ||
+      [trace count:@"host.buffers.released"] != 1U ||
+      [trace count:@"completion.explicit-stop"] != 1U) {
+    return metadata_case_failure(scenario, trace,
+                                 "cleanup-count-or-stop-completion-mismatch");
+  }
+  const NSUInteger disarmIndex = [trace indexOf:@"audio.disarm"];
+  const NSUInteger stopIndex = [trace indexOf:@"audio.stop"];
+  const NSUInteger destroyIndex = [trace indexOf:@"host.instance.destroyed"];
+  const NSUInteger releaseIndex = [trace indexOf:@"host.buffers.released"];
+  const NSUInteger openCompletionIndex =
+      [trace indexOf:expectedSuccess ? @"completion.open.success"
+                                    : @"completion.open.failure"];
+  if (disarmIndex == NSNotFound || stopIndex == NSNotFound ||
+      releaseIndex == NSNotFound || openCompletionIndex == NSNotFound ||
+      disarmIndex >= stopIndex || stopIndex >= releaseIndex ||
+      (!expectedSuccess && releaseIndex >= openCompletionIndex) ||
+      (expectedSuccess && openCompletionIndex >= disarmIndex) ||
+      (isProfileCase && destroyIndex != NSNotFound) ||
+      ((isResultCase || isControl) &&
+       (destroyIndex == NSNotFound || stopIndex >= destroyIndex ||
+        destroyIndex >= releaseIndex))) {
+    return metadata_case_failure(scenario, trace,
+                                 "ordered-cleanup-or-completion-mismatch");
+  }
+
+  if (isResultCase &&
+      ([trace count:@"cleanup.before-explicit-stop.stop.1"] != 1U ||
+       [trace count:@"cleanup.before-explicit-stop.destroy.1"] != 1U ||
+       [trace count:@"cleanup.before-explicit-stop.release.1"] != 1U ||
+       [trace count:@"cleanup.before-explicit-stop.schedule.0"] != 1U ||
+       [trace count:@"audio.stop"] != 1U ||
+       [trace count:@"host.instance.destroyed"] != 1U ||
+       [trace count:@"host.buffers.released"] != 1U ||
+       [trace count:@"audio.schedule"] != 0U)) {
+    return metadata_case_failure(scenario, trace,
+                                 "explicit-stop-repeated-terminal-work");
+  }
+
+  (void)printf("host_tracer: metadata_session case=%s error=%ld reader=%lu "
+               "allocations=%lu schedule=%lu destroy=%lu release=%lu result=pass\n",
+               metadata_scenario_name(scenario), (long)[trace openErrorCode],
+               (unsigned long)readerCalls, (unsigned long)allocationCalls,
+               (unsigned long)[trace count:@"audio.schedule"],
+               (unsigned long)[trace count:@"host.instance.destroyed"],
+               (unsigned long)[trace count:@"host.buffers.released"]);
+  return 0;
+}
+
+static int verify_invalid_path_releases_testing_capture(
+    dispatch_queue_t callbackQueue, dispatch_time_t deadline) {
+  LFMetadataTrace *trace = [[LFMetadataTrace alloc] init];
+  dispatch_semaphore_t completed = dispatch_semaphore_create(0);
+  __weak LFHostSession *weakSession = nil;
+  @autoreleasepool {
+    LFHostSession *session = [[LFHostSession alloc]
+        initWithFrameHandler:^(LFHostFrame *frame) {
+          (void)frame;
+        }
+          callbackQueue:callbackQueue
+                  clock:nil
+               observer:nil];
+    if (session == nil) {
+      return fail("metadata invalid-path session construction");
+    }
+    weakSession = session;
+    LFHostSessionProfileMutation retainedMutation = ^(lf_profile *profile) {
+      (void)profile;
+      if (session != nil) {
+        [trace record:@"invalid-path.retained-mutation-invoked"];
+      }
+    };
+    const BOOL configured =
+        [session configureTestingBeforeOpenWithProfileMutation:retainedMutation
+                                                 resultMutation:nil
+                                                   contentReader:nil];
+    retainedMutation = nil;
+    if (!configured) {
+      return fail("metadata invalid-path testing configuration");
+    }
+
+    [session openContentAtPath:@""
+                    completion:^(BOOL success, NSError *error) {
+                      [trace recordOpenCompletionSuccess:success error:error];
+                      dispatch_semaphore_signal(completed);
+                    }];
+    session = nil;
+    if (dispatch_semaphore_wait(completed, deadline) != 0) {
+      return fail("metadata invalid-path completion deadline");
+    }
+    dispatch_sync(callbackQueue, ^{});
+  }
+
+  LFHostSession *leakedSession = weakSession;
+  if (leakedSession != nil) {
+    dispatch_semaphore_t stopped = dispatch_semaphore_create(0);
+    [leakedSession stopWithCompletion:^{
+      dispatch_semaphore_signal(stopped);
+    }];
+    leakedSession = nil;
+    (void)dispatch_semaphore_wait(stopped, deadline);
+    dispatch_sync(callbackQueue, ^{});
+    (void)fprintf(stderr,
+                  "host_tracer: metadata case=invalid-path-lifetime "
+                  "reason=session-retained-after-rejection %s\n",
+                  [trace diagnostic].UTF8String);
+    return 1;
+  }
+  if ([trace count:@"completion.open.failure"] != 1U ||
+      [trace count:@"completion.open.success"] != 0U ||
+      [trace openErrorCode] != LFHostSessionErrorInvalidRequest ||
+      ![[trace openErrorDomain] isEqualToString:LFHostSessionErrorDomain] ||
+      [trace count:@"invalid-path.retained-mutation-invoked"] != 0U) {
+    return metadata_case_failure(LFMetadataScenarioUnsupportedProfile, trace,
+                                 "invalid-path-rejection-result-mismatch");
+  }
+  (void)printf("host_tracer: metadata_session case=invalid-path-lifetime "
+               "configured=1 deallocated=1 result=pass\n");
+  return 0;
+}
+
+static int verify_metadata_sessions(NSString *fixturePath,
+                                    dispatch_queue_t callbackQueue,
+                                    dispatch_time_t deadline) {
+  const LFMetadataScenario scenarios[] = {
+      LFMetadataScenarioUnsupportedProfile,
+      LFMetadataScenarioPositiveSampleResult,
+      LFMetadataScenarioZeroSampleResult,
+      LFMetadataScenarioUnmutatedControl};
+  for (size_t index = 0U; index <
+                         sizeof(scenarios) / sizeof(scenarios[0]);
+       ++index) {
+    if (run_metadata_session_case(fixturePath, callbackQueue, deadline,
+                                  scenarios[index]) != 0) {
+      return 1;
+    }
+  }
+  return verify_invalid_path_releases_testing_capture(callbackQueue, deadline);
+}
+
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
     if (argc != 2 || argv[1] == NULL || argv[1][0] == '\0') {
@@ -229,6 +883,9 @@ int main(int argc, const char *argv[]) {
     if (verify_audio_metadata() != 0) {
       return EXIT_FAILURE;
     }
+
+    const dispatch_time_t tracerDeadline =
+        dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10U * NSEC_PER_SEC));
 
     dispatch_queue_t callbackQueue =
         dispatch_queue_create("org.libfuturo.host.tracer.callbacks",
@@ -397,9 +1054,7 @@ int main(int argc, const char *argv[]) {
                       }
                     }];
 
-    const dispatch_time_t timeout =
-        dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10U * NSEC_PER_SEC));
-    if (dispatch_semaphore_wait(stopped, timeout) != 0) {
+    if (dispatch_semaphore_wait(stopped, tracerDeadline) != 0) {
       [session stopWithCompletion:^{ dispatch_semaphore_signal(stopped); }];
       return fail("bounded stop");
     }
@@ -461,6 +1116,11 @@ int main(int argc, const char *argv[]) {
                     (unsigned long)steadyCapacity, firstImageValid,
                     steadyImageValid, firstPcmValid, steadyPcmValid,
                     snapshotStayedImmutable);
+      return EXIT_FAILURE;
+    }
+
+    if (verify_metadata_sessions(fixturePath, callbackQueue,
+                                 tracerDeadline) != 0) {
       return EXIT_FAILURE;
     }
 
