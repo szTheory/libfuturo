@@ -1,0 +1,10 @@
+format=libfuturo-final-group-cleanup-v1
+label=timeout
+leader_pid=15735
+pgid=15735
+group_state=absent
+descendant_pid=15800
+descendant_state=absent
+lease_state=not-revalidated
+final_attempt=none
+survivor_seen_before_guard=0

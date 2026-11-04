@@ -1,0 +1,10 @@
+format=libfuturo-final-group-cleanup-v1
+label=normal
+leader_pid=16618
+pgid=16618
+group_state=absent
+descendant_pid=
+descendant_state=none
+lease_state=not-revalidated
+final_attempt=none
+survivor_seen_before_guard=0

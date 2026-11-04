@@ -1,0 +1,10 @@
+case=normal
+group=absent
+descendant=not-recorded
+root_mode_original=700
+root_mode_restored=700
+build_mode_original=700
+build_mode_restored=700
+stage_mode_original=700
+stage_mode_restored=700
+elapsed_seconds=2

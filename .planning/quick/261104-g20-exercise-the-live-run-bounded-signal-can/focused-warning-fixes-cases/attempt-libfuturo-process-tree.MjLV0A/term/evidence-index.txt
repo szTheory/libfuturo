@@ -1,0 +1,2 @@
+case=term
+source_root=$HOME/projects/libfuturo

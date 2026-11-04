@@ -1,0 +1,11 @@
+case=timeout
+group=not-recorded
+descendant=not-recorded
+checkout_mode_original=700
+checkout_mode_at_worker_return=
+build_mode_original=700
+build_mode_at_worker_return=
+staging_fixture_mode_original=700
+staging_fixture_mode_observed=700
+staging_probe_path=absent
+elapsed_seconds=1

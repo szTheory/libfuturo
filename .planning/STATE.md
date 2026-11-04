@@ -5,11 +5,11 @@ milestone_name: NES Through LibFuturo
 current_phase: 9
 current_phase_name: context gathered; waiting on eligible external release receipt
 status: Blocked on candidate receipt; version-specific work not authorized
-stopped_at: Completed quick task 261104-cop; one outside-sandbox canonical route passed and residual behavior gaps remain
-last_updated: "2026-11-04T16:32:29.398Z"
+stopped_at: Completed quick task 261104-g20 and resolved the host_timing AVFAudio debug; Phase 9 awaits eligible Nesturbator release evidence
+last_updated: "2026-11-04T20:33:17Z"
 last_activity: 2026-11-04
-last_activity_desc: Completed the single outside-sandbox canonical route and reconciled full-route evidence; preserve metadata failure-injection and signal-cancellation gaps
-state_head: cfd8238bae324bea3f9fb30fafab88237a716060
+last_activity_desc: Closed focused audio metadata and live cancellation follow-ups; resolved AVFAudio abort as sandbox-only from differential evidence
+state_head: d24020bd3ac9d7e32bda0302fc1454eb561948df
 progress:
   total_phases: 2
   completed_phases: 0
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 9 acceptance remains blocked: the proposed receipt is not release-bound and omits explicit DABG source/license/use/notice evidence; its required exact-head CI failed. Keep progressing on independent LibFuturo follow-ups through GSD Quick. The HOST-05 guard in [quick task 261104-ajd](quick/261104-ajd-validate-and-reject-unsupported-or-misma/261104-ajd-SUMMARY.md) now has passing full-route evidence; invalid-result injection and metadata cleanup remain unverified.
+**Current focus:** Phase 9 acceptance remains blocked: the proposed receipt is not release-bound and omits explicit DABG source/license/use/notice evidence; its required exact-head CI failed. The audio metadata refusal path and the relocated consumer's live normal/timeout/TERM cleanup paths are now covered by [quick task 261104-dyr](quick/261104-dyr-exercise-unsupported-audio-profile-and-r/261104-dyr-SUMMARY.md) and [quick task 261104-g20](quick/261104-g20-exercise-the-live-run-bounded-signal-can/261104-g20-SUMMARY.md). The outer relocated-host timeout is already 180 seconds above the nested 120/90-second limits; its saved full-route evidence is in [quick task 261104-cop](quick/261104-cop-run-one-full-canonical-check-outside-the/261104-cop-VERIFICATION.md). Do not repeat the canonical route for these closed follow-ups. Keep Phase 9 parked until eligible upstream release evidence arrives.
 
 ## Current Position
 
 Phase: 9 — context gathered; waiting on eligible external release receipt
 Plan: —
 Status: Blocked on candidate receipt; version-specific work not authorized
-Last activity: 2026-11-04 — Quick task 261104-dyr passed audio metadata refusal and cleanup checks through the installed host; live signal cancellation remains unverified
+Last activity: 2026-11-04 — Quick tasks 261104-dyr and 261104-g20 passed their focused installed-host and process-cleanup checks; AVFAudio debug resolved as sandbox-only
 
 
 ## Performance Metrics
@@ -199,7 +199,7 @@ None yet.
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing Nesturbator/Muhtari stops remain intact; public consumer builds must not invoke them indirectly. The selected integration uses public source and libfuturo-owned verification only.
 - **One-time publication/CI authority:** `szTheory/libfuturo` is public from the approved 20-file source-only tree under Apache-2.0. Run 41255584562 was the single approved hosted dispatch and succeeded. Its allowance is spent; no further hosted dispatch or retry is authorized by that approval.
 - **Phase 08 LaunchServices finding:** Earlier app-open attempts from inside the workspace sandbox failed before returning an app instance. The retained bundle passed its no-launch preflight, and the focused smoke plus canonical relocated-host run passed outside that sandbox. The sandbox boundary is the leading explanation, but remains an inference. The original no-launch stop is cleared; future errors preserve sanitized bundle evidence. See [08-01 execution status](phases/08-native-audio-output/08-01-EXECUTION-STATUS.md).
-- **v1.2 follow-ups:** The host does not validate the full audio format tuple before interpreting PCM, the outer host timeout is shorter than the nested smoke timeout, and both UI reviews recommend further status/sizing polish. These are non-blocking and remain in [the v1.2 audit](milestones/v1.2-MILESTONE-AUDIT.md).
+- **v1.2 follow-ups:** Audio metadata refusal/cleanup and the relocated-host timeout margin now have focused follow-up evidence in quick tasks 261104-dyr, 261104-g20, and 261104-cop. Advisory UI status/sizing suggestions remain in [the v1.2 audit](milestones/v1.2-MILESTONE-AUDIT.md).
 - Phase 9 remains blocked: v0.1.12 is the latest public release, and its exact-tag and resulting-main CI runs passed, but the approved roadmap bars it as a substitute. No complete receipt for the intended candidate's version-bound profile, licensed scenario digest, and use/notice terms was found in the reviewed release materials. See [Phase 9 external gate audit](phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md).
 - Upstream PR #64 is not an eligible release: it remains open and its latest exact-head hosted CI run 41756835289 failed with CI required failure; published receipt and exact-candidate/resulting-main passing CI remain outstanding. See phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md.
 - The PR #64 receipt generator records the DABG ROM digest but omits its upstream source commit, Zlib license identity, permitted-use terms, and notice location/digest; the current third-party notices and install rules do not include a DABG notice. GATE-01 remains unmet until the published receipt and source distribution resolve this. See phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md.
@@ -212,6 +212,7 @@ None yet.
 | 261104-bj7 | Increase the outer relocated macOS-host CTest timeout to 180 seconds | 2026-11-04 | 0bd6c99 | Gaps | [261104-bj7-increase-the-outer-relocated-macos-host-](./quick/261104-bj7-increase-the-outer-relocated-macos-host-/) |
 | 261104-cop | Run one full canonical check outside the workspace sandbox after confirming the AVFAudio boundary, then reconcile the earlier host verification records | 2026-11-04 | dac5d3a | Verified | [261104-cop-run-one-full-canonical-check-outside-the](./quick/261104-cop-run-one-full-canonical-check-outside-the/) |
 | 261104-dyr | Exercise unsupported audio profile and result metadata through LFHostSession, proving refusal before PCM use and ordered cleanup | 2026-11-04 | cfd8238 | Verified | [261104-dyr-exercise-unsupported-audio-profile-and-r](./quick/261104-dyr-exercise-unsupported-audio-profile-and-r/) |
+| 261104-g20 | Exercise the live run_bounded signal-cancellation transition for the relocated consumer | 2026-11-04 | d24020b | Verified | [261104-g20-exercise-the-live-run-bounded-signal-can](./quick/261104-g20-exercise-the-live-run-bounded-signal-can/) |
 
 ## Deferred Items
 
@@ -219,13 +220,13 @@ No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale 
 
 ## Session Continuity
 
-Last session: 2026-11-04T16:32:06.962Z
-Stopped at: Completed quick task 261104-dyr; audio metadata refusal, PCM non-use, ordered cleanup, and the one full local route are verified for the selected installed Muhtari/macOS profile
-Resume file: .planning/quick/261104-dyr-exercise-unsupported-audio-profile-and-r/261104-dyr-SUMMARY.md
-Next useful action: Continue with one bounded `$gsd-quick` for the remaining live `run_bounded` signal-cancellation gap. Do not repeat the full canonical route for this separate behavior. When new Nesturbator release evidence arrives, refresh Phase 9 with `$gsd-discuss-phase 9`; plan only if the external gate changes.
+Last session: 2026-11-04T20:30:49Z
+Stopped at: Quick 261104-g20 and the host_timing AVFAudio debug session are complete. The live cancellation probe is verified on local Darwin/arm64, and the AVFAudio abort is attributed to the workspace sandbox by saved differential evidence; no product source change was warranted.
+Resume file: .planning/quick/261104-g20-exercise-the-live-run-bounded-signal-can/261104-g20-SUMMARY.md
+Next useful action: No additional accepted independent follow-up is queued. Keep Phase 9 blocked without repeating prior provider checks. When eligible Nesturbator release-bound receipt and passing provider evidence arrive, run `$gsd-discuss-phase 9`, then `$gsd-plan-phase 9` against the refreshed evidence. The archived v1.2 UI suggestions remain available for a later product-scope choice.
 
 ## Operator Next Steps
 
 
-- While Phase 9's external release receipt and notice gap remain open, continue independent LibFuturo work through `$gsd-quick`; do not re-litigate or plan against the unchanged gate.
-- Next independent follow-up: use `$gsd-quick` to close the remaining live `run_bounded` signal-cancellation gap. The full canonical route has already passed once and must not be repeated for this separate behavior. Keep Phase 9 parked until upstream supplies the eligible receipt and passing provider evidence; then run `$gsd-discuss-phase 9` before `$gsd-plan-phase 9`.
+- The audio metadata and live wrapper cancellation follow-ups now have passing task records. The outer timeout adjustment and full-route evidence are already retained; do not rerun the canonical route for these behaviors.
+- Phase 9 remains parked at the external release receipt and rights/notice gate. Do not restart Nesturbator checks or plan against unchanged evidence. When an eligible receipt and provider evidence arrive, refresh the decision with `$gsd-discuss-phase 9` before `$gsd-plan-phase 9`.

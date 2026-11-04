@@ -1,0 +1,6 @@
+format=libfuturo-host-ctest-process-v1
+ctest_pid=42658
+exit_status=23
+signal=none
+timed_out=no
+elapsed_seconds=1

@@ -1,0 +1,10 @@
+format=libfuturo-final-group-cleanup-v1
+label=generic
+leader_pid=16300
+pgid=16300
+group_state=absent
+descendant_pid=16474
+descendant_state=absent
+lease_state=not-revalidated
+final_attempt=none
+survivor_seen_before_guard=0

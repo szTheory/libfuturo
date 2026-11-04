@@ -1,0 +1,7 @@
+checkout_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.KW1URV/timeout/fixture/checkout
+checkout_mode=700
+build_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.KW1URV/timeout/fixture/build
+build_mode=700
+staging_fixture_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.KW1URV/timeout/relocated-staging
+staging_fixture_mode=700
+staging_probe_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.KW1URV/timeout/fixture/staging state=absent

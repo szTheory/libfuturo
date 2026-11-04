@@ -1,0 +1,1413 @@
+diff --git a/scripts/probe-process-tree-cleanup.sh b/scripts/probe-process-tree-cleanup.sh
+index 5661b69..bf2b22b 100644
+--- a/scripts/probe-process-tree-cleanup.sh
++++ b/scripts/probe-process-tree-cleanup.sh
+@@ -1,79 +1,1018 @@
+ #!/bin/sh
+ set -eu
+ 
+-ROOT_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd -P)
+-. "$ROOT_DIR/scripts/process-tree-cleanup.sh"
+-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-process-tree.XXXXXX")
+-READY_FILE="$SCRATCH/leader-ready"
+-CHILD_PID_FILE="$SCRATCH/late-child-pid"
+-LEADER_SCRIPT="$SCRATCH/leader.sh"
+-ROOT_PID=
++SOURCE_ROOT=$(CDPATH= cd "$(dirname "$0")/.." && pwd -P)
++RUN_UID=$(id -u)
++OS_NAME=$(uname -s)
++ARCH_NAME=$(uname -m)
++if [ "$RUN_UID" -eq 0 ]; then
++  echo 'process_tree_cleanup: unsupported uid=0; permission refusal is not observable' >&2
++  exit 77
++fi
++if [ "$OS_NAME" != Darwin ] || [ "$ARCH_NAME" != arm64 ]; then
++  echo "process_tree_cleanup: unsupported platform=$OS_NAME/$ARCH_NAME; requires Darwin/arm64" >&2
++  exit 77
++fi
++SHARED_HELPER="$SOURCE_ROOT/tests/installed-consumer/relocate-bounded-stage.sh"
++if [ ! -f "$SHARED_HELPER" ]; then
++  echo "process_tree_cleanup: missing shared relocated-stage helper: $SHARED_HELPER" >&2
++  exit 1
++fi
++. "$SOURCE_ROOT/scripts/process-tree-cleanup.sh"
+ 
+-cleanup_probe() {
+-  if [ -n "$ROOT_PID" ]; then
+-    lf_process_tree_terminate "$ROOT_PID" || true
+-    wait "$ROOT_PID" 2>/dev/null || true
++umask 077
++TEST_STARTED_AT=$(date +%s)
++TEST_DEADLINE=$((TEST_STARTED_AT + 13))
++# Give setup and arming four seconds. The timeout case then starts its shared
++# cleanup by T+5; its two-second grace and five one-second polls fit by T+12,
++# leaving the final second for evidence and scratch.
++SETUP_DEADLINE=$((TEST_STARTED_AT + 4))
++COMPLETION_DEADLINE=$((TEST_DEADLINE - 1))
++SCRATCH=$(mktemp -d "${TMPDIR:-/private/tmp}/libfuturo-process-tree.XXXXXX")
++SCRATCH_REAL=
++cleanup_private_scratch() {
++  early_exit_code=$?
++  trap - EXIT
++  candidate_scratch=${SCRATCH_REAL:-$SCRATCH}
++  if [ -d "$candidate_scratch" ] && [ ! -L "$candidate_scratch" ]; then
++    canonical_scratch=$(CDPATH= cd "$candidate_scratch" 2>/dev/null && pwd -P) || canonical_scratch=
++    scratch_owner=$(stat -f %u "$canonical_scratch" 2>/dev/null) || scratch_owner=
++    canonical_matches=1
++    if [ -n "$SCRATCH_REAL" ] && [ "$canonical_scratch" != "$SCRATCH_REAL" ]; then
++      canonical_matches=0
++    fi
++    if [ -n "$canonical_scratch" ] && [ "$canonical_matches" -eq 1 ] &&
++        [ "$scratch_owner" = "$RUN_UID" ]; then
++      /bin/rm -rf "$canonical_scratch"
++    else
++      early_exit_code=1
++      echo 'process_tree_cleanup: minimal cleanup refused an unverified scratch path' >&2
++    fi
++  else
++    early_exit_code=1
++    echo 'process_tree_cleanup: minimal cleanup refused a missing or symlink scratch path' >&2
+   fi
+-  rm -rf "$SCRATCH"
++  exit "$early_exit_code"
+ }
+-trap cleanup_probe 0
+-trap 'exit 129' HUP
+-trap 'exit 130' INT
+-trap 'exit 143' TERM
+-LF_PROCESS_TREE_ACTIVE_PID=
+-LF_PROCESS_TREE_CANCEL_SIGNAL=none
+-LF_PROCESS_TREE_CLEANUP_ACTIVE=0
+-LF_PROCESS_TREE_CLEANUP_FAILED=0
++trap cleanup_private_scratch EXIT
++SCRATCH_REAL=$(CDPATH= cd "$SCRATCH" && pwd -P)
++SCRATCH_OWNER=$(stat -f %u "$SCRATCH_REAL")
++if [ "$SCRATCH_OWNER" != "$RUN_UID" ] || [ -L "$SCRATCH_REAL" ]; then
++  echo 'process_tree_cleanup: private scratch ownership/path check failed' >&2
++  exit 1
++fi
++
++check_setup_deadline() {
++  now=$(date +%s)
++  if [ "$now" -ge "$SETUP_DEADLINE" ]; then
++    echo 'process_tree_cleanup: four-second setup/arming deadline reached' >&2
++    return 1
++  fi
++}
++
++check_completion_deadline() {
++  now=$(date +%s)
++  if [ "$now" -ge "$COMPLETION_DEADLINE" ]; then
++    echo 'process_tree_cleanup: completion deadline reached; final teardown reserve begins' >&2
++    return 1
++  fi
++}
++
++check_absolute_deadline() {
++  now=$(date +%s)
++  if [ "$now" -ge "$TEST_DEADLINE" ]; then
++    echo 'process_tree_cleanup: absolute 13-second deadline reached' >&2
++    return 1
++  fi
++}
++
++EVIDENCE_DIR=${LF_PROCESS_TREE_PROBE_EVIDENCE_DIR:-}
++EVIDENCE_RUN=
++if [ -n "$EVIDENCE_DIR" ]; then
++  case "$EVIDENCE_DIR" in
++    /*) ;;
++    *) echo 'process_tree_cleanup: evidence directory must be absolute' >&2; exit 1 ;;
++  esac
++  /bin/mkdir -p "$EVIDENCE_DIR"
++  if [ -L "$EVIDENCE_DIR" ]; then
++    echo 'process_tree_cleanup: evidence directory must not be a symlink' >&2
++    exit 1
++  fi
++  EVIDENCE_DIR=$(CDPATH= cd "$EVIDENCE_DIR" && pwd -P)
++  EVIDENCE_RUN="$EVIDENCE_DIR/attempt-$(basename "$SCRATCH_REAL")"
++  /bin/mkdir "$EVIDENCE_RUN"
++fi
++check_setup_deadline || exit 1
++
++CASE_ROOT=
++CASE_NAME=
++ROOT_DIR=
++BUILD_DIR=
++STAGE_ROOT=
++STAGE_FIXTURE_PATH=
++ROOT_MODE=
++BUILD_MODE=
++STAGE_MODE=
++WORKER_DIR=
++WORKER_SCRATCH=
++WORKER_SCRIPT=
++LEADER_SCRIPT=
++DESCENDANT_SCRIPT=
++CASE_LOG=
++WORKER_STATUS_FILE=
++WORKER_DONE_FILE=
++WORKER_PID_FILE=
++RESTORE_RESULT_FILE=
++REPORT_TMP=
++LEADER_READY=
++LEADER_PID_FILE=
++DESCENDANT_READY=
++DESCENDANT_PID_FILE=
++DESCENDANT_GROUP_FILE=
++RELEASE_FILE=
++CASE_STARTED_AT=
++CASE_ELAPSED=0
++CASE_WORKER_PID=
++CASE_WORKER_REAPED=0
++CASE_WORKER_REAPING=0
++CASE_CHILD_PID=
++CASE_CHILD_PGID=
++CASE_DESCENDANT_PID=
++CASE_GROUP_VERIFIED=0
++
++GENERIC_DIR="$SCRATCH_REAL/generic"
++GENERIC_WORKER_SCRIPT="$GENERIC_DIR/worker.sh"
++GENERIC_LEADER_SCRIPT="$GENERIC_DIR/leader.sh"
++GENERIC_WORKER_LOG="$GENERIC_DIR/worker.log"
++GENERIC_WORKER_PID_FILE="$GENERIC_DIR/worker-pid"
++GENERIC_WORKER_DONE="$GENERIC_DIR/worker-done"
++GENERIC_WORKER_READY="$GENERIC_DIR/worker-ready"
++GENERIC_ROOT_PID_FILE="$GENERIC_DIR/leader-pid"
++GENERIC_LEADER_READY="$GENERIC_DIR/leader-ready"
++GENERIC_DESCENDANT_PID_FILE="$GENERIC_DIR/descendant-pid"
++GENERIC_DESCENDANT_GROUP_FILE="$GENERIC_DIR/descendant-group"
++GENERIC_DESCENDANT_READY="$GENERIC_DIR/descendant-ready"
++GENERIC_RESULT="$GENERIC_DIR/result.txt"
++GENERIC_WORKER_PID=
++GENERIC_WORKER_REAPED=0
++GENERIC_WORKER_REAPING=0
++GENERIC_ROOT_PID=
++GENERIC_DESCENDANT_PID=
++
++is_numeric_pid() {
++  case "$1" in
++    ''|*[!0-9]*|0|1) return 1 ;;
++    *) return 0 ;;
++  esac
++}
++
++path_is_owned_under_scratch() {
++  owned_path=$1
++  [ -d "$owned_path" ] || return 1
++  [ ! -L "$owned_path" ] || return 1
++  owned_real=$(CDPATH= cd "$owned_path" 2>/dev/null && pwd -P) || return 1
++  case "$owned_real" in
++    "$SCRATCH_REAL"|"$SCRATCH_REAL"/*) ;;
++    *) return 1 ;;
++  esac
++  owned_uid=$(stat -f %u "$owned_real" 2>/dev/null) || return 1
++  [ "$owned_uid" = "$RUN_UID" ]
++}
++
++marker_is_owned() {
++  [ -f "$1" ] || return 1
++  [ "$(stat -f %u "$1" 2>/dev/null)" = "$RUN_UID" ]
++}
++
++process_is_owned() {
++  is_numeric_pid "$1" || return 1
++  # Direct workers are children of this controller; stage processes inherit its uid.
++  kill -0 "$1" 2>/dev/null
++}
++
++group_exists() {
++  is_numeric_pid "$1" || return 1
++  kill -0 -- "-$1" 2>/dev/null
++}
++
++case_paths() {
++  CASE_NAME=$1
++  CASE_ROOT="$SCRATCH_REAL/$CASE_NAME"
++  ROOT_DIR="$CASE_ROOT/fixture/checkout"
++  BUILD_DIR="$CASE_ROOT/fixture/build"
++  STAGE_ROOT="$CASE_ROOT/fixture/staging"
++  STAGE_FIXTURE_PATH="$CASE_ROOT/relocated-staging"
++  WORKER_DIR="$CASE_ROOT/worker"
++  WORKER_SCRATCH="$CASE_ROOT/worker-scratch"
++  WORKER_SCRIPT="$WORKER_DIR/worker.sh"
++  LEADER_SCRIPT="$WORKER_DIR/leader.sh"
++  DESCENDANT_SCRIPT="$WORKER_DIR/descendant.sh"
++  CASE_LOG="$CASE_ROOT/wrapper.log"
++  WORKER_STATUS_FILE="$CASE_ROOT/wrapper-status.txt"
++  WORKER_DONE_FILE="$CASE_ROOT/worker-done"
++  WORKER_PID_FILE="$CASE_ROOT/worker-pid"
++  RESTORE_RESULT_FILE="$CASE_ROOT/wrapper-restoration.txt"
++  REPORT_TMP="$CASE_ROOT/report.tmp"
++  LEADER_READY="$CASE_ROOT/leader-ready"
++  LEADER_PID_FILE="$CASE_ROOT/leader-pid"
++  DESCENDANT_READY="$CASE_ROOT/descendant-ready"
++  DESCENDANT_PID_FILE="$CASE_ROOT/descendant-pid"
++  DESCENDANT_GROUP_FILE="$CASE_ROOT/descendant-group"
++  RELEASE_FILE="$CASE_ROOT/release-child"
++  CASE_STARTED_AT=$(sed -n '1p' "$CASE_ROOT/started-at" 2>/dev/null || true)
++  ROOT_MODE=$(sed -n 's/^checkout_mode=//p' "$CASE_ROOT/original-modes.txt" 2>/dev/null || true)
++  BUILD_MODE=$(sed -n 's/^build_mode=//p' "$CASE_ROOT/original-modes.txt" 2>/dev/null || true)
++  STAGE_MODE=$(sed -n 's/^staging_fixture_mode=//p' "$CASE_ROOT/original-modes.txt" 2>/dev/null || true)
++  CASE_WORKER_PID=$(sed -n '1p' "$WORKER_PID_FILE" 2>/dev/null || true)
++  if [ -f "$CASE_ROOT/worker-reaped" ]; then CASE_WORKER_REAPED=1; else CASE_WORKER_REAPED=0; fi
++  if [ -f "$CASE_ROOT/worker-reaping" ]; then CASE_WORKER_REAPING=1; else CASE_WORKER_REAPING=0; fi
++  CASE_CHILD_PID=$(sed -n '1p' "$LEADER_PID_FILE" 2>/dev/null || true)
++  if is_numeric_pid "$CASE_CHILD_PID"; then CASE_CHILD_PGID=$CASE_CHILD_PID; else CASE_CHILD_PGID=; fi
++  CASE_DESCENDANT_PID=
++  CASE_GROUP_VERIFIED=0
++}
++
++write_case_scripts() {
++  cat > "$WORKER_SCRIPT" <<'SH'
++#!/bin/sh
++set -eu
++SOURCE_ROOT=${SOURCE_ROOT:?}
++CASE_ROOT=${RUN_CASE_ROOT:?}
++CASE_NAME=$1
++ROOT_DIR="$CASE_ROOT/fixture/checkout"
++BUILD_DIR="$CASE_ROOT/fixture/build"
++STAGE_ROOT="$CASE_ROOT/fixture/staging"
++STAGE_FIXTURE_PATH="$CASE_ROOT/relocated-staging"
++WORKER_SCRATCH="$CASE_ROOT/worker-scratch"
++SCRATCH=$WORKER_SCRATCH
++REPORT_TMP="$CASE_ROOT/report.tmp"
++ROOT_MODE=${ORIGINAL_ROOT_MODE:?}
++BUILD_MODE=${ORIGINAL_BUILD_MODE:?}
++STAGE_MODE=${ORIGINAL_STAGE_MODE:?}
++WORKER_STATUS_FILE="$CASE_ROOT/wrapper-status.txt"
++WORKER_DONE_FILE="$CASE_ROOT/worker-done"
++RESTORE_RESULT_FILE="$CASE_ROOT/wrapper-restoration.txt"
++LEADER_SCRIPT="$CASE_ROOT/worker/leader.sh"
++DESCENDANT_SCRIPT="$CASE_ROOT/worker/descendant.sh"
++LEADER_READY="$CASE_ROOT/leader-ready"
++LEADER_PID_FILE="$CASE_ROOT/leader-pid"
++DESCENDANT_READY="$CASE_ROOT/descendant-ready"
++DESCENDANT_PID_FILE="$CASE_ROOT/descendant-pid"
++DESCENDANT_GROUP_FILE="$CASE_ROOT/descendant-group"
++RELEASE_FILE="$CASE_ROOT/release-child"
++PATHS_PROTECTED=0
++. "$SOURCE_ROOT/scripts/process-tree-cleanup.sh"
++. "$SOURCE_ROOT/tests/installed-consumer/relocate-bounded-stage.sh"
++
++worker_exit_cleanup() {
++  worker_exit_status=$?
++  trap - EXIT
++  if [ "$PATHS_PROTECTED" -eq 1 ]; then
++    if ! restore_original_paths; then worker_exit_status=1; fi
++  fi
++  exit "$worker_exit_status"
++}
++trap worker_exit_cleanup EXIT
++
++record_wrapper_restoration() {
++  restoration_result=pass
++  observed_root_mode=$(stat -f %Lp "$ROOT_DIR" 2>/dev/null || printf unavailable)
++  observed_build_mode=$(stat -f %Lp "$BUILD_DIR" 2>/dev/null || printf unavailable)
++  observed_stage_mode=$(stat -f %Lp "$STAGE_FIXTURE_PATH" 2>/dev/null || printf unavailable)
++  checkout_readable=no
++  build_readable=no
++  stage_fixture_readable=no
++  [ -r "$ROOT_DIR/CMakeLists.txt" ] && checkout_readable=yes || restoration_result=fail
++  [ -r "$BUILD_DIR/CMakeCache.txt" ] && build_readable=yes || restoration_result=fail
++  [ -r "$STAGE_FIXTURE_PATH/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake" ] && \
++    stage_fixture_readable=yes || restoration_result=fail
++  [ "$PATHS_PROTECTED" -eq 0 ] || restoration_result=fail
++  [ "$observed_root_mode" = "$ROOT_MODE" ] || restoration_result=fail
++  [ "$observed_build_mode" = "$BUILD_MODE" ] || restoration_result=fail
++  [ "$observed_stage_mode" = "$STAGE_MODE" ] || restoration_result=fail
++  [ ! -e "$STAGE_ROOT" ] && \
++    [ ! -r "$STAGE_ROOT/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake" ] || restoration_result=fail
++  {
++    printf 'format=libfuturo-wrapper-restoration-v1\n'
++    printf 'result=%s\npaths_protected=%s\n' "$restoration_result" "$PATHS_PROTECTED"
++    printf 'checkout_mode_before=%s\ncheckout_mode_after=%s\ncheckout_readable=%s\n' \
++      "$ROOT_MODE" "$observed_root_mode" "$checkout_readable"
++    printf 'build_mode_before=%s\nbuild_mode_after=%s\nbuild_readable=%s\n' \
++      "$BUILD_MODE" "$observed_build_mode" "$build_readable"
++    printf 'staging_probe_path=absent\n'
++    printf 'staging_fixture_mode_before=%s\nstaging_fixture_mode_after=%s\nstaging_fixture_readable=%s\n' \
++      "$STAGE_MODE" "$observed_stage_mode" "$stage_fixture_readable"
++    printf 'recorded_before_exit_cleanup=yes\n'
++  } > "$RESTORE_RESULT_FILE"
++  [ "$restoration_result" = pass ]
++}
++
++case "$CASE_NAME" in
++  normal)
++    if run_isolated_stage macos-host 8 "$LEADER_SCRIPT" normal "$LEADER_PID_FILE" \
++        "$LEADER_READY" "$RELEASE_FILE"; then stage_status=0; else stage_status=$?; fi
++    ;;
++  timeout)
++    if run_isolated_stage macos-host 1 "$LEADER_SCRIPT" timeout "$LEADER_PID_FILE" \
++        "$LEADER_READY" "$RELEASE_FILE" "$DESCENDANT_SCRIPT" "$DESCENDANT_PID_FILE" \
++        "$DESCENDANT_READY" "$DESCENDANT_GROUP_FILE"; then stage_status=0; else stage_status=$?; fi
++    ;;
++  term)
++    if run_isolated_stage macos-host 10 "$LEADER_SCRIPT" term "$LEADER_PID_FILE" \
++        "$LEADER_READY" "$RELEASE_FILE" "$DESCENDANT_SCRIPT" "$DESCENDANT_PID_FILE" \
++        "$DESCENDANT_READY" "$DESCENDANT_GROUP_FILE"; then stage_status=0; else stage_status=$?; fi
++    ;;
++  *) echo "process_tree_cleanup: unsupported worker case $CASE_NAME" >&2; exit 2 ;;
++esac
++if ! record_wrapper_restoration; then
++  echo "process_tree_cleanup: $CASE_NAME wrapper did not restore protected fixtures before returning" >&2
++  stage_status=1
++fi
++printf '%s\n' "$stage_status" > "$WORKER_STATUS_FILE"
++printf 'done\n' > "$WORKER_DONE_FILE"
++exit "$stage_status"
++SH
+ 
+-cat > "$LEADER_SCRIPT" <<'SH'
++  cat > "$LEADER_SCRIPT" <<'SH'
++#!/bin/sh
++set -eu
++behavior=$1
++leader_pid_file=$2
++leader_ready_file=$3
++release_file=$4
++descendant_script=${5:-}
++descendant_pid_file=${6:-}
++descendant_ready_file=${7:-}
++descendant_group_file=${8:-}
++if [ "$behavior" = normal ]; then
++  printf '%s\n' "$$" > "$leader_pid_file"
++  printf 'ready\n' > "$leader_ready_file"
++  while [ ! -f "$release_file" ]; do sleep 0.1; done
++  exit 23
++fi
++"$descendant_script" "$descendant_pid_file" "$descendant_ready_file" "$$" \
++  "$descendant_group_file" &
++descendant_pid=$!
++attempt=0
++while [ ! -s "$descendant_ready_file" ] && [ "$attempt" -lt 10 ]; do
++  sleep 0.1
++  attempt=$((attempt + 1))
++done
++if [ ! -s "$descendant_ready_file" ] || [ ! -s "$descendant_pid_file" ] ||
++   [ "$(sed -n '1p' "$descendant_pid_file")" != "$descendant_pid" ]; then
++  echo 'process_tree_cleanup: descendant TERM-ignore readiness was not acknowledged' >&2
++  exit 4
++fi
++printf '%s\n' "$$" > "$leader_pid_file"
++printf 'ready\n' > "$leader_ready_file"
++if [ "$behavior" = timeout ]; then
++  while [ ! -f "$release_file" ]; do sleep 0.1; done
++fi
++while :; do sleep 1; done
++SH
++
++  cat > "$DESCENDANT_SCRIPT" <<'SH'
++#!/bin/sh
++set -eu
++pid_file=$1
++ready_file=$2
++leader_group=$3
++group_file=$4
++trap '' TERM
++printf '%s\n' "$$" > "$pid_file"
++printf '%s\n' "$leader_group" > "$group_file"
++printf 'ready\n' > "$ready_file"
++while :; do sleep 1; done
++SH
++  chmod 700 "$WORKER_SCRIPT" "$LEADER_SCRIPT" "$DESCENDANT_SCRIPT"
++}
++
++prepare_case() {
++  case_paths "$1"
++  check_setup_deadline || return 1
++  [ ! -e "$CASE_ROOT" ] || { echo "process_tree_cleanup: duplicate case path $CASE_NAME" >&2; return 1; }
++  /bin/mkdir -m 700 "$CASE_ROOT"
++  /bin/mkdir -m 700 "$CASE_ROOT/fixture" "$ROOT_DIR" "$BUILD_DIR" "$STAGE_ROOT" \
++    "$WORKER_DIR" "$WORKER_SCRATCH"
++  /bin/mkdir -m 700 "$STAGE_ROOT/prefix" "$STAGE_ROOT/prefix/lib" \
++    "$STAGE_ROOT/prefix/lib/cmake" "$STAGE_ROOT/prefix/lib/cmake/libfuturo"
++  : > "$ROOT_DIR/CMakeLists.txt"
++  : > "$BUILD_DIR/CMakeCache.txt"
++  : > "$STAGE_ROOT/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake"
++  ROOT_MODE=$(stat -f %Lp "$ROOT_DIR")
++  BUILD_MODE=$(stat -f %Lp "$BUILD_DIR")
++  STAGE_MODE=$(stat -f %Lp "$STAGE_ROOT")
++  /bin/mv "$STAGE_ROOT" "$STAGE_FIXTURE_PATH"
++  : > "$REPORT_TMP"
++  : > "$CASE_LOG"
++  printf '%s\n' "$(date +%s)" > "$CASE_ROOT/started-at"
++  {
++    printf 'checkout_path=%s\ncheckout_mode=%s\n' "$ROOT_DIR" "$ROOT_MODE"
++    printf 'build_path=%s\nbuild_mode=%s\n' "$BUILD_DIR" "$BUILD_MODE"
++    printf 'staging_fixture_path=%s\nstaging_fixture_mode=%s\n' "$STAGE_FIXTURE_PATH" "$STAGE_MODE"
++    printf 'staging_probe_path=%s state=absent\n' "$STAGE_ROOT"
++  } > "$CASE_ROOT/original-modes.txt"
++  path_is_owned_under_scratch "$CASE_ROOT" &&
++    path_is_owned_under_scratch "$ROOT_DIR" &&
++    path_is_owned_under_scratch "$BUILD_DIR" &&
++    path_is_owned_under_scratch "$STAGE_FIXTURE_PATH" &&
++    [ ! -e "$STAGE_ROOT" ] &&
++    [ "$ROOT_DIR" != "$SOURCE_ROOT" ] && [ "$BUILD_DIR" != "$SOURCE_ROOT/build/check" ] || {
++      echo "process_tree_cleanup: $CASE_NAME fixture ownership/containment safety check failed" >&2
++      return 1
++    }
++  write_case_scripts
++  check_setup_deadline || return 1
++}
++
++write_generic_scripts() {
++  /bin/mkdir -m 700 "$GENERIC_DIR"
++  cat > "$GENERIC_LEADER_SCRIPT" <<'SH'
+ #!/bin/sh
+ set -eu
+ ready_file=$1
+ child_pid_file=$2
++child_group_file=$3
++child_ready_file=$4
+ on_term() {
+-  sh -c 'trap "" TERM; while :; do sleep 1; done' &
+-  printf '%s\n' "$!" > "$child_pid_file"
++  /bin/sh -c '
++    trap "" TERM
++    printf "%s\n" "$$" > "$1"
++    printf "%s\n" "$2" > "$3"
++    printf "ready\n" > "$4"
++    while :; do sleep 1; done
++  ' child "$child_pid_file" "$$" "$child_group_file" "$child_ready_file" &
+   exit 0
+ }
+ trap on_term TERM
+ printf 'ready\n' > "$ready_file"
+ while :; do sleep 1; done
+ SH
+-chmod 700 "$LEADER_SCRIPT"
+-
+-lf_process_tree_start "$LEADER_SCRIPT" "$READY_FILE" "$CHILD_PID_FILE" \
+-  2>/dev/null
+-ROOT_PID=$LF_PROCESS_TREE_ROOT
+-LF_PROCESS_TREE_ACTIVE_PID=$ROOT_PID
+-ready_attempt=0
+-while [ ! -s "$READY_FILE" ] && [ "$ready_attempt" -lt 50 ]; do
++  cat > "$GENERIC_WORKER_SCRIPT" <<'SH'
++#!/bin/sh
++set -eu
++SOURCE_ROOT=${SOURCE_ROOT:?}
++GENERIC_DIR=${GENERIC_DIR:?}
++. "$SOURCE_ROOT/scripts/process-tree-cleanup.sh"
++leader_script="$GENERIC_DIR/leader.sh"
++leader_ready="$GENERIC_DIR/leader-ready"
++root_pid_file="$GENERIC_DIR/leader-pid"
++desc_pid_file="$GENERIC_DIR/descendant-pid"
++desc_group_file="$GENERIC_DIR/descendant-group"
++desc_ready="$GENERIC_DIR/descendant-ready"
++worker_ready="$GENERIC_DIR/worker-ready"
++worker_done="$GENERIC_DIR/worker-done"
++worker_result="$GENERIC_DIR/result.txt"
++lf_process_tree_start "$leader_script" "$leader_ready" "$desc_pid_file" \
++  "$desc_group_file" "$desc_ready" 2>/dev/null
++root_pid=$LF_PROCESS_TREE_ROOT
++printf '%s\n' "$root_pid" > "$root_pid_file"
++attempt=0
++while [ ! -s "$leader_ready" ] && [ "$attempt" -lt 10 ]; do
+   sleep 0.1
+-  ready_attempt=$((ready_attempt + 1))
++  attempt=$((attempt + 1))
+ done
+-if [ ! -s "$READY_FILE" ]; then
+-  echo 'process_tree_cleanup: group leader did not start' >&2
++if [ ! -s "$leader_ready" ]; then
++  echo 'process_tree_cleanup: generic leader readiness timed out' >&2
+   exit 1
+ fi
+-
++LF_PROCESS_TREE_ACTIVE_PID=$root_pid
++LF_PROCESS_TREE_CANCEL_SIGNAL=none
++LF_PROCESS_TREE_CLEANUP_ACTIVE=0
++LF_PROCESS_TREE_CLEANUP_FAILED=0
++printf 'ready\n' > "$worker_ready"
+ trap 'lf_process_tree_cancel_handler TERM' TERM
+ kill -TERM "$$"
+ trap 'exit 143' TERM
++desc_pid=$(sed -n '1p' "$desc_pid_file")
++desc_group=$(sed -n '1p' "$desc_group_file")
+ if [ "$LF_PROCESS_TREE_CANCEL_SIGNAL" != TERM ] ||
+-    [ "$LF_PROCESS_TREE_CLEANUP_FAILED" -ne 0 ] || [ ! -s "$CHILD_PID_FILE" ]; then
+-  echo 'process_tree_cleanup: cancellation handler did not stop the group after the leader spawned a late child' >&2
++    [ "$LF_PROCESS_TREE_CLEANUP_FAILED" -ne 0 ] ||
++    [ ! -s "$desc_ready" ] || [ "$desc_pid" = '' ] ||
++    [ "$desc_group" != "$root_pid" ] ||
++    kill -0 -- "-$root_pid" 2>/dev/null || kill -0 "$desc_pid" 2>/dev/null; then
++  echo 'process_tree_cleanup: generic late-descendant cancellation did not clean the group' >&2
+   exit 1
+ fi
+-ROOT_PID=
+-LF_PROCESS_TREE_ACTIVE_PID=
+-CHILD_PID=$(cat "$CHILD_PID_FILE")
+-case "$CHILD_PID" in
+-  ''|*[!0-9]*)
+-    echo 'process_tree_cleanup: TERM handler did not record a child PID' >&2
+-    exit 1
+-    ;;
+-esac
+-if kill -0 -- "-$LF_PROCESS_TREE_ROOT" 2>/dev/null; then
+-  echo 'process_tree_cleanup: cancellation handler left the process group alive' >&2
++printf 'result=pass\nleader_pid=%s\ndescendant_pid=%s\ndescendant_group=%s\n' \
++  "$root_pid" "$desc_pid" "$desc_group" > "$worker_result"
++printf 'done\n' > "$worker_done"
++exit 0
++SH
++  chmod 700 "$GENERIC_LEADER_SCRIPT" "$GENERIC_WORKER_SCRIPT"
++  : > "$GENERIC_WORKER_LOG"
++}
++
++start_generic_worker() {
++  check_setup_deadline || return 1
++  SOURCE_ROOT="$SOURCE_ROOT" GENERIC_DIR="$GENERIC_DIR" \
++    "$GENERIC_WORKER_SCRIPT" > "$GENERIC_WORKER_LOG" 2>&1 &
++  GENERIC_WORKER_PID=$!
++  is_numeric_pid "$GENERIC_WORKER_PID" || return 1
++  process_is_owned "$GENERIC_WORKER_PID" || return 1
++  printf '%s\n' "$GENERIC_WORKER_PID" > "$GENERIC_WORKER_PID_FILE"
++}
++
++start_case_worker() {
++  case_paths "$1"
++  check_setup_deadline || return 1
++  path_is_owned_under_scratch "$CASE_ROOT" &&
++    path_is_owned_under_scratch "$ROOT_DIR" &&
++    path_is_owned_under_scratch "$BUILD_DIR" &&
++    path_is_owned_under_scratch "$STAGE_FIXTURE_PATH" && [ ! -e "$STAGE_ROOT" ] || {
++      echo "process_tree_cleanup: $CASE_NAME fixture safety failed before worker launch" >&2
++      return 1
++    }
++  SOURCE_ROOT="$SOURCE_ROOT" RUN_CASE_ROOT="$CASE_ROOT" \
++    ORIGINAL_ROOT_MODE="$ROOT_MODE" ORIGINAL_BUILD_MODE="$BUILD_MODE" \
++    ORIGINAL_STAGE_MODE="$STAGE_MODE" "$WORKER_SCRIPT" "$CASE_NAME" \
++    > "$CASE_LOG" 2>&1 &
++  CASE_WORKER_PID=$!
++  is_numeric_pid "$CASE_WORKER_PID" || return 1
++  process_is_owned "$CASE_WORKER_PID" || return 1
++  printf '%s\n' "$CASE_WORKER_PID" > "$WORKER_PID_FILE"
++}
++
++wait_for_marker() {
++  marker_path=$1
++  marker_attempt=0
++  while [ ! -s "$marker_path" ] && [ "$marker_attempt" -lt 10 ]; do
++    check_setup_deadline || return 1
++    /bin/sleep 0.1
++    marker_attempt=$((marker_attempt + 1))
++  done
++  [ -s "$marker_path" ]
++}
++
++verify_leader_identity() {
++  CASE_CHILD_PID=$(sed -n '1p' "$LEADER_PID_FILE")
++  is_numeric_pid "$CASE_CHILD_PID" || return 1
++  marker_is_owned "$LEADER_PID_FILE" || return 1
++  process_is_owned "$CASE_CHILD_PID" || return 1
++  group_exists "$CASE_CHILD_PID" || return 1
++  CASE_CHILD_PGID=$CASE_CHILD_PID
++}
++
++arm_case_worker() {
++  case_paths "$1"
++  if ! wait_for_marker "$LEADER_READY"; then
++    echo "process_tree_cleanup: $CASE_NAME leader readiness missing/deadline reached" >&2
++    return 1
++  fi
++  verify_leader_identity || {
++    echo "process_tree_cleanup: $CASE_NAME leader PID/group identity is not live and owned" >&2
++    return 1
++  }
++  if [ "$CASE_NAME" = timeout ] || [ "$CASE_NAME" = term ]; then
++    if ! wait_for_marker "$DESCENDANT_READY" || ! marker_is_owned "$DESCENDANT_PID_FILE" ||
++        ! marker_is_owned "$DESCENDANT_GROUP_FILE"; then
++      echo "process_tree_cleanup: $CASE_NAME descendant readiness/ownership missing" >&2
++      return 1
++    fi
++    CASE_DESCENDANT_PID=$(sed -n '1p' "$DESCENDANT_PID_FILE")
++    descendant_group=$(sed -n '1p' "$DESCENDANT_GROUP_FILE")
++    is_numeric_pid "$CASE_DESCENDANT_PID" && process_is_owned "$CASE_DESCENDANT_PID" &&
++      [ "$descendant_group" = "$CASE_CHILD_PGID" ] && group_exists "$CASE_CHILD_PGID" || {
++        echo "process_tree_cleanup: $CASE_NAME descendant escaped or lacks an owned process group" >&2
++        return 1
++      }
++  fi
++  CASE_WORKER_PID=$(sed -n '1p' "$WORKER_PID_FILE")
++  process_is_owned "$CASE_WORKER_PID" || {
++    echo "process_tree_cleanup: $CASE_NAME wrapper worker is no longer live" >&2
++    return 1
++  }
++  {
++    printf 'worker_pid=%s uid=%s ownership=direct-child\n' "$CASE_WORKER_PID" "$RUN_UID"
++    printf 'leader_pid=%s pgid=%s uid=%s ownership=private-pid-marker,job-control-group\n' \
++      "$CASE_CHILD_PID" "$CASE_CHILD_PGID" "$(stat -f %u "$LEADER_PID_FILE")"
++    if [ -n "$CASE_DESCENDANT_PID" ]; then
++      printf 'descendant_pid=%s pgid=%s uid=%s ownership=private-pid-marker,term-ignore-ready\n' \
++        "$CASE_DESCENDANT_PID" "$CASE_CHILD_PGID" "$(stat -f %u "$DESCENDANT_PID_FILE")"
++    fi
++    printf 'facts_ctest_pid_expected=%s\n' "$CASE_CHILD_PID"
++  } > "$CASE_ROOT/identity.txt"
++  case "$CASE_NAME" in
++    normal|timeout) printf 'release\n' > "$RELEASE_FILE" ;;
++    term)
++      # The exact worker PID is a direct child and remains unreaped until its result is checked.
++      kill -TERM "$CASE_WORKER_PID"
++      ;;
++  esac
++}
++
++arm_generic_worker() {
++  wait_for_marker "$GENERIC_WORKER_READY" || {
++    echo 'process_tree_cleanup: generic cleanup worker readiness/deadline failed' >&2
++    return 1
++  }
++  GENERIC_ROOT_PID=$(sed -n '1p' "$GENERIC_ROOT_PID_FILE")
++  is_numeric_pid "$GENERIC_ROOT_PID" && marker_is_owned "$GENERIC_ROOT_PID_FILE" || {
++    echo 'process_tree_cleanup: generic leader identity marker is invalid' >&2
++    return 1
++  }
++  wait_for_marker "$GENERIC_DESCENDANT_READY" && marker_is_owned "$GENERIC_DESCENDANT_PID_FILE" &&
++    marker_is_owned "$GENERIC_DESCENDANT_GROUP_FILE" || {
++      echo 'process_tree_cleanup: generic descendant readiness/ownership is missing' >&2
++      return 1
++    }
++  generic_descendant=$(sed -n '1p' "$GENERIC_DESCENDANT_PID_FILE")
++  generic_group=$(sed -n '1p' "$GENERIC_DESCENDANT_GROUP_FILE")
++  is_numeric_pid "$generic_descendant" && process_is_owned "$generic_descendant" &&
++    [ "$generic_group" = "$GENERIC_ROOT_PID" ] && group_exists "$GENERIC_ROOT_PID" || {
++      echo 'process_tree_cleanup: generic descendant/group identity is not live and owned' >&2
++      return 1
++    }
++  GENERIC_WORKER_PID=$(sed -n '1p' "$GENERIC_WORKER_PID_FILE")
++  process_is_owned "$GENERIC_WORKER_PID" || {
++    echo 'process_tree_cleanup: generic worker exited before cancellation cleanup' >&2
++    return 1
++  }
++}
++
++wait_for_all_workers() {
++  while :; do
++    check_completion_deadline || return 1
++    pending=0
++    [ -f "$GENERIC_WORKER_DONE" ] || pending=1
++    for pending_case in normal timeout term; do
++      pending_root="$SCRATCH_REAL/$pending_case"
++      [ -f "$pending_root/worker-done" ] || pending=1
++    done
++    [ "$pending" -eq 1 ] || return 0
++    /bin/sleep 0.1
++  done
++}
++
++reap_case_worker() {
++  case_paths "$1"
++  check_completion_deadline || return 1
++  [ -f "$WORKER_DONE_FILE" ] || return 1
++  # The done marker is written immediately before exit. Mark the PID as
++  # entering wait before calling the shell builtin so EXIT cleanup never
++  # signals a child whose PID may already have been reaped/reused.
++  : > "$CASE_ROOT/worker-reaping"
++  if wait "$CASE_WORKER_PID"; then worker_wait_status=0; else worker_wait_status=$?; fi
++  check_absolute_deadline || return 1
++  printf '%s\n' "$worker_wait_status" > "$CASE_ROOT/worker-exit-status.txt"
++  printf 'reaped\n' > "$CASE_ROOT/worker-reaped"
++  CASE_WORKER_REAPED=1
++}
++
++reap_generic_worker() {
++  check_completion_deadline || return 1
++  [ -f "$GENERIC_WORKER_DONE" ] || return 1
++  : > "$GENERIC_DIR/worker-reaping"
++  if wait "$GENERIC_WORKER_PID"; then generic_wait_status=0; else generic_wait_status=$?; fi
++  check_absolute_deadline || return 1
++  [ "$generic_wait_status" -eq 0 ] || return 1
++  GENERIC_WORKER_REAPED=1
++  GENERIC_WORKER_PID=
++}
++
++write_case_cleanup_result() {
++  group_state=not-recorded
++  descendant_state=not-recorded
++  if [ -n "$CASE_CHILD_PGID" ] && is_numeric_pid "$CASE_CHILD_PGID"; then
++    if group_exists "$CASE_CHILD_PGID"; then group_state=present; else group_state=absent; fi
++  fi
++  if [ -f "$DESCENDANT_PID_FILE" ]; then
++    observed_descendant=$(sed -n '1p' "$DESCENDANT_PID_FILE")
++    if is_numeric_pid "$observed_descendant" && kill -0 "$observed_descendant" 2>/dev/null; then
++      descendant_state=present
++    else
++      descendant_state=absent
++    fi
++  fi
++  case_elapsed=unavailable
++  case "$CASE_STARTED_AT" in
++    ''|*[!0-9]*) ;;
++    *) case_elapsed=$(( $(date +%s) - CASE_STARTED_AT )) ;;
++  esac
++  {
++    printf 'case=%s\ngroup=%s\ndescendant=%s\n' "$CASE_NAME" "$group_state" "$descendant_state"
++    printf 'checkout_mode_original=%s\ncheckout_mode_at_worker_return=%s\n' \
++      "$ROOT_MODE" "$(sed -n 's/^checkout_mode_after=//p' "$RESTORE_RESULT_FILE")"
++    printf 'build_mode_original=%s\nbuild_mode_at_worker_return=%s\n' \
++      "$BUILD_MODE" "$(sed -n 's/^build_mode_after=//p' "$RESTORE_RESULT_FILE")"
++    printf 'staging_fixture_mode_original=%s\nstaging_fixture_mode_observed=%s\nstaging_probe_path=absent\n' \
++      "$STAGE_MODE" "$(stat -f %Lp "$STAGE_FIXTURE_PATH" 2>/dev/null || printf unavailable)"
++    printf 'elapsed_seconds=%s\n' "$case_elapsed"
++  } > "$CASE_ROOT/cleanup-result.txt"
++  CASE_ELAPSED=$case_elapsed
++}
++
++preserve_case_evidence() {
++  [ -n "$EVIDENCE_RUN" ] || return 0
++  check_completion_deadline || return 1
++  case_paths "$1"
++  evidence_case="$EVIDENCE_RUN/$CASE_NAME"
++  /bin/mkdir "$evidence_case"
++  for evidence_file in original-modes.txt identity.txt worker-pid worker-reaping worker-reaped leader-ready leader-pid \
++      descendant-ready descendant-pid descendant-group release-child wrapper.log \
++      wrapper-status.txt worker-exit-status.txt wrapper-restoration.txt \
++      cleanup-result.txt; do
++    if [ -f "$CASE_ROOT/$evidence_file" ]; then
++      check_completion_deadline || return 1
++      /bin/cp "$CASE_ROOT/$evidence_file" "$evidence_case/$evidence_file" || return 1
++    fi
++  done
++  if [ -f "$WORKER_SCRATCH/macos-host.log" ]; then
++    check_completion_deadline || return 1
++    /bin/cp "$WORKER_SCRATCH/macos-host.log" "$evidence_case/child.log" || return 1
++  fi
++  if [ -f "$WORKER_SCRATCH/macos-host.process-facts.txt" ]; then
++    check_completion_deadline || return 1
++    /bin/cp "$WORKER_SCRATCH/macos-host.process-facts.txt" "$evidence_case/process-facts.txt" || return 1
++  fi
++  printf 'case=%s\nsource_root=%s\n' "$CASE_NAME" "$SOURCE_ROOT" > "$evidence_case/evidence-index.txt"
++}
++
++finish_case() {
++  case_paths "$1"
++  expected_status=$2
++  expected_signal=$3
++  expected_timeout=$4
++  check_completion_deadline || return 1
++  observed_status=$(sed -n '1p' "$WORKER_STATUS_FILE")
++  worker_exit_status=$(sed -n '1p' "$CASE_ROOT/worker-exit-status.txt")
++  [ "$observed_status" = "$expected_status" ] && [ "$worker_exit_status" = "$expected_status" ] || {
++    echo "process_tree_cleanup: $CASE_NAME wrapper/worker status mismatch" >&2
++    return 1
++  }
++  facts="$WORKER_SCRATCH/macos-host.process-facts.txt"
++  [ -f "$facts" ] || { echo "process_tree_cleanup: $CASE_NAME process facts missing" >&2; return 1; }
++  [ "$(sed -n '1p' "$facts")" = 'format=libfuturo-host-ctest-process-v1' ] || return 1
++  FACT_PID=$(sed -n 's/^ctest_pid=//p' "$facts")
++  FACT_EXIT=$(sed -n 's/^exit_status=//p' "$facts")
++  FACT_SIGNAL=$(sed -n 's/^signal=//p' "$facts")
++  FACT_TIMEOUT=$(sed -n 's/^timed_out=//p' "$facts")
++  FACT_ELAPSED=$(sed -n 's/^elapsed_seconds=//p' "$facts")
++  is_numeric_pid "$FACT_PID" || return 1
++  case "$FACT_EXIT" in ''|*[!0-9]*) return 1 ;; esac
++  case "$FACT_ELAPSED" in ''|*[!0-9]*) return 1 ;; esac
++  [ "$FACT_PID" = "$CASE_CHILD_PID" ] || {
++    echo "process_tree_cleanup: $CASE_NAME facts ctest_pid does not match the ready leader PID" >&2
++    return 1
++  }
++  [ "$FACT_SIGNAL" = "$expected_signal" ] && [ "$FACT_TIMEOUT" = "$expected_timeout" ] || {
++    echo "process_tree_cleanup: $CASE_NAME signal/timeout classification mismatch" >&2
++    return 1
++  }
++  [ -f "$RESTORE_RESULT_FILE" ] &&
++    [ "$(sed -n '1p' "$RESTORE_RESULT_FILE")" = 'format=libfuturo-wrapper-restoration-v1' ] &&
++    [ "$(sed -n 's/^result=//p' "$RESTORE_RESULT_FILE")" = pass ] &&
++    [ "$(sed -n 's/^paths_protected=//p' "$RESTORE_RESULT_FILE")" = 0 ] &&
++    [ "$(sed -n 's/^checkout_mode_after=//p' "$RESTORE_RESULT_FILE")" = "$ROOT_MODE" ] &&
++    [ "$(sed -n 's/^checkout_readable=//p' "$RESTORE_RESULT_FILE")" = yes ] &&
++    [ "$(sed -n 's/^build_mode_after=//p' "$RESTORE_RESULT_FILE")" = "$BUILD_MODE" ] &&
++    [ "$(sed -n 's/^build_readable=//p' "$RESTORE_RESULT_FILE")" = yes ] &&
++    [ "$(sed -n 's/^staging_probe_path=//p' "$RESTORE_RESULT_FILE")" = absent ] &&
++    [ "$(sed -n 's/^staging_fixture_mode_after=//p' "$RESTORE_RESULT_FILE")" = "$STAGE_MODE" ] &&
++    [ "$(sed -n 's/^staging_fixture_readable=//p' "$RESTORE_RESULT_FILE")" = yes ] || {
++      echo "process_tree_cleanup: $CASE_NAME pre-EXIT worker restoration assertion failed" >&2
++      return 1
++    }
++  if group_exists "$CASE_CHILD_PGID"; then
++    echo "process_tree_cleanup: $CASE_NAME owned process group remains alive" >&2
++    return 1
++  fi
++  if [ "$CASE_NAME" = timeout ] || [ "$CASE_NAME" = term ]; then
++    observed_descendant=$(sed -n '1p' "$DESCENDANT_PID_FILE")
++    is_numeric_pid "$observed_descendant" || return 1
++    if kill -0 "$observed_descendant" 2>/dev/null; then
++      echo "process_tree_cleanup: $CASE_NAME TERM-resistant descendant remains alive" >&2
++      return 1
++    fi
++  fi
++  write_case_cleanup_result
++  [ "$(sed -n 's/^group=//p' "$CASE_ROOT/cleanup-result.txt")" = absent ] || return 1
++  if [ "$CASE_NAME" = timeout ] || [ "$CASE_NAME" = term ]; then
++    [ "$(sed -n 's/^descendant=//p' "$CASE_ROOT/cleanup-result.txt")" = absent ] || return 1
++  fi
++  printf 'case=%s wrapper_status=%s signal=%s timed_out=%s ctest_pid=%s exit_status_observed=%s group=absent restoration=worker-before-exit elapsed_seconds=%s result=pass\n' \
++    "$CASE_NAME" "$expected_status" "$expected_signal" "$expected_timeout" \
++    "$FACT_PID" "$FACT_EXIT" "$CASE_ELAPSED"
++  preserve_case_evidence "$CASE_NAME"
++  remove_case="$CASE_ROOT"
++  path_is_owned_under_scratch "$remove_case" || return 1
++  check_completion_deadline || return 1
++  /bin/rm -rf "$remove_case"
++  CASE_ROOT=
++}
++
++stop_case_worker() {
++  case_paths "$1"
++  [ -n "$CASE_WORKER_PID" ] && is_numeric_pid "$CASE_WORKER_PID" || return 0
++  if [ "$CASE_WORKER_REAPED" -ne 0 ] || [ "$CASE_WORKER_REAPING" -ne 0 ]; then
++    # The done marker is written immediately before exit. Reap only this
++    # unreaped direct child; never signal a PID that may already be recycled.
++    if [ "$CASE_WORKER_REAPED" -eq 0 ] && [ -f "$WORKER_DONE_FILE" ]; then
++      if wait "$CASE_WORKER_PID" 2>/dev/null; then :; else :; fi
++      printf 'reaped\n' > "$CASE_ROOT/worker-reaped"
++    fi
++    return 0
++  fi
++  possible_leader=
++  if marker_is_owned "$LEADER_PID_FILE"; then
++    possible_leader=$(sed -n '1p' "$LEADER_PID_FILE")
++    if is_numeric_pid "$possible_leader" && process_is_owned "$possible_leader" &&
++        group_exists "$possible_leader"; then
++      CASE_CHILD_PID=$possible_leader
++      CASE_CHILD_PGID=$possible_leader
++      CASE_GROUP_VERIFIED=1
++    fi
++  fi
++  if [ -f "$DESCENDANT_PID_FILE" ] && [ -f "$DESCENDANT_GROUP_FILE" ] &&
++      marker_is_owned "$DESCENDANT_PID_FILE" && marker_is_owned "$DESCENDANT_GROUP_FILE"; then
++    possible_descendant=$(sed -n '1p' "$DESCENDANT_PID_FILE")
++    possible_group=$(sed -n '1p' "$DESCENDANT_GROUP_FILE")
++    if is_numeric_pid "$possible_descendant" && process_is_owned "$possible_descendant" &&
++        is_numeric_pid "$possible_group" && [ "$possible_group" = "$possible_leader" ] &&
++        group_exists "$possible_group"; then
++      CASE_DESCENDANT_PID=$possible_descendant
++      CASE_CHILD_PID=$possible_leader
++      CASE_CHILD_PGID=$possible_group
++      CASE_GROUP_VERIFIED=1
++    fi
++  fi
++  if [ "$CASE_GROUP_VERIFIED" -eq 1 ] && group_exists "$CASE_CHILD_PGID"; then
++    kill -TERM -- "-$CASE_CHILD_PGID" 2>/dev/null || true
++  fi
++  if kill -0 "$CASE_WORKER_PID" 2>/dev/null; then kill -TERM "$CASE_WORKER_PID" 2>/dev/null || true; fi
++  /bin/sleep 0.1
++  if [ "$CASE_GROUP_VERIFIED" -eq 1 ] && group_exists "$CASE_CHILD_PGID"; then
++    kill -KILL -- "-$CASE_CHILD_PGID" 2>/dev/null || true
++  fi
++  if kill -0 "$CASE_WORKER_PID" 2>/dev/null; then kill -KILL "$CASE_WORKER_PID" 2>/dev/null || true; fi
++  # KILL the exact owned direct worker and verified private group above; wait
++  # only after KILL so this child cannot continue holding cleanup indefinitely.
++  : > "$CASE_ROOT/worker-reaping"
++  if wait "$CASE_WORKER_PID" 2>/dev/null; then :; else :; fi
++  printf 'reaped\n' > "$CASE_ROOT/worker-reaped"
++  CASE_WORKER_REAPED=1
++}
++
++stop_generic_worker() {
++  [ -n "$GENERIC_WORKER_PID" ] && is_numeric_pid "$GENERIC_WORKER_PID" || return 0
++  if [ -f "$GENERIC_DIR/worker-reaped" ]; then GENERIC_WORKER_REAPED=1; fi
++  if [ -f "$GENERIC_DIR/worker-reaping" ]; then GENERIC_WORKER_REAPING=1; fi
++  if [ "$GENERIC_WORKER_REAPED" -ne 0 ] || [ "$GENERIC_WORKER_REAPING" -ne 0 ]; then
++    if [ "$GENERIC_WORKER_REAPED" -eq 0 ] && [ -f "$GENERIC_WORKER_DONE" ]; then
++      if wait "$GENERIC_WORKER_PID" 2>/dev/null; then :; else :; fi
++      GENERIC_WORKER_REAPED=1
++    fi
++    return 0
++  fi
++  generic_group_verified=0
++  possible_root=
++  if marker_is_owned "$GENERIC_ROOT_PID_FILE"; then
++    possible_root=$(sed -n '1p' "$GENERIC_ROOT_PID_FILE")
++    if is_numeric_pid "$possible_root" && process_is_owned "$possible_root" && group_exists "$possible_root"; then
++      GENERIC_ROOT_PID=$possible_root
++      generic_group_verified=1
++    fi
++  fi
++  if marker_is_owned "$GENERIC_DESCENDANT_PID_FILE" && marker_is_owned "$GENERIC_DESCENDANT_GROUP_FILE"; then
++    possible_descendant=$(sed -n '1p' "$GENERIC_DESCENDANT_PID_FILE")
++    possible_group=$(sed -n '1p' "$GENERIC_DESCENDANT_GROUP_FILE")
++    if is_numeric_pid "$possible_descendant" && process_is_owned "$possible_descendant" &&
++        is_numeric_pid "$possible_group" && [ "$possible_group" = "$possible_root" ] &&
++        group_exists "$possible_group"; then
++      GENERIC_ROOT_PID=$possible_root
++      GENERIC_DESCENDANT_PID=$possible_descendant
++      generic_group_verified=1
++    fi
++  fi
++  if [ "$generic_group_verified" -eq 1 ] && group_exists "$GENERIC_ROOT_PID"; then
++    kill -TERM -- "-$GENERIC_ROOT_PID" 2>/dev/null || true
++  fi
++  if kill -0 "$GENERIC_WORKER_PID" 2>/dev/null; then kill -TERM "$GENERIC_WORKER_PID" 2>/dev/null || true; fi
++  /bin/sleep 0.1
++  if [ "$generic_group_verified" -eq 1 ] && group_exists "$GENERIC_ROOT_PID"; then
++    kill -KILL -- "-$GENERIC_ROOT_PID" 2>/dev/null || true
++  fi
++  if kill -0 "$GENERIC_WORKER_PID" 2>/dev/null; then kill -KILL "$GENERIC_WORKER_PID" 2>/dev/null || true; fi
++  : > "$GENERIC_DIR/worker-reaping"
++  if wait "$GENERIC_WORKER_PID" 2>/dev/null; then :; else :; fi
++  GENERIC_WORKER_REAPED=1
++  GENERIC_WORKER_PID=
++}
++
++restore_fixture_modes() {
++  restore_status=0
++  if [ -n "$ROOT_MODE" ] && [ -d "$ROOT_DIR" ]; then chmod "$ROOT_MODE" "$ROOT_DIR" 2>/dev/null || restore_status=1; fi
++  if [ -n "$BUILD_MODE" ] && [ -d "$BUILD_DIR" ]; then chmod "$BUILD_MODE" "$BUILD_DIR" 2>/dev/null || restore_status=1; fi
++  return "$restore_status"
++}
++
++print_case_diagnostics() {
++  case_paths "$1"
++  echo "process_tree_cleanup: failed case=$CASE_NAME worker log:" >&2
++  [ ! -f "$CASE_LOG" ] || cat "$CASE_LOG" >&2
++  echo "process_tree_cleanup: failed case=$CASE_NAME child log:" >&2
++  [ ! -f "$WORKER_SCRATCH/macos-host.log" ] || cat "$WORKER_SCRATCH/macos-host.log" >&2
++  echo "process_tree_cleanup: failed case=$CASE_NAME process facts:" >&2
++  [ ! -f "$WORKER_SCRATCH/macos-host.process-facts.txt" ] || cat "$WORKER_SCRATCH/macos-host.process-facts.txt" >&2
++  [ ! -f "$RESTORE_RESULT_FILE" ] || cat "$RESTORE_RESULT_FILE" >&2
++}
++
++cleanup_probe() {
++  cleanup_status=$?
++  trap - EXIT HUP INT TERM
++  for cleanup_name in normal timeout term; do
++    check_absolute_deadline || cleanup_status=1
++    cleanup_root="$SCRATCH_REAL/$cleanup_name"
++    if [ -d "$cleanup_root" ]; then
++      stop_case_worker "$cleanup_name" || cleanup_status=1
++      case_paths "$cleanup_name"
++      if [ "$cleanup_status" -ne 0 ]; then print_case_diagnostics "$cleanup_name"; fi
++      restore_fixture_modes || cleanup_status=1
++      write_case_cleanup_result || cleanup_status=1
++      preserve_case_evidence "$cleanup_name" || cleanup_status=1
++      check_absolute_deadline || cleanup_status=1
++      path_is_owned_under_scratch "$CASE_ROOT" && /bin/rm -rf "$CASE_ROOT" || cleanup_status=1
++    fi
++  done
++  if [ -d "$GENERIC_DIR" ]; then
++    check_absolute_deadline || cleanup_status=1
++    stop_generic_worker || cleanup_status=1
++    if [ "$cleanup_status" -ne 0 ]; then
++      echo 'process_tree_cleanup: failed generic worker log:' >&2
++      [ ! -f "$GENERIC_WORKER_LOG" ] || cat "$GENERIC_WORKER_LOG" >&2
++      [ ! -f "$GENERIC_RESULT" ] || cat "$GENERIC_RESULT" >&2
++    fi
++    if [ -n "$EVIDENCE_RUN" ]; then
++      evidence_generic="$EVIDENCE_RUN/generic"
++      /bin/mkdir "$evidence_generic" || cleanup_status=1
++      for generic_file in worker.log worker-pid worker-ready worker-done worker-reaping result.txt \
++          leader-pid leader-ready descendant-pid descendant-group descendant-ready; do
++        if [ -f "$GENERIC_DIR/$generic_file" ]; then
++          check_absolute_deadline || cleanup_status=1
++          /bin/cp "$GENERIC_DIR/$generic_file" "$evidence_generic/$generic_file" || cleanup_status=1
++        fi
++      done
++    fi
++  fi
++  check_absolute_deadline || cleanup_status=1
++  if path_is_owned_under_scratch "$SCRATCH_REAL"; then
++    /bin/rm -rf "$SCRATCH_REAL"
++  else
++    cleanup_status=1
++    echo 'process_tree_cleanup: refused to remove scratch after ownership/containment check failed' >&2
++  fi
++  exit "$cleanup_status"
++}
++trap cleanup_probe EXIT
++trap 'exit 129' HUP
++trap 'exit 130' INT
++trap 'exit 143' TERM
++
++# Build every private fixture before starting the bounded worker set.
++prepare_case normal
++prepare_case timeout
++prepare_case term
++write_generic_scripts
++check_setup_deadline || exit 1
++
++# All cleanup workers are direct children and run concurrently under one deadline.
++start_generic_worker
++start_case_worker normal
++start_case_worker timeout
++start_case_worker term
++
++arm_generic_worker
++arm_case_worker normal
++arm_case_worker timeout
++arm_case_worker term
++wait_for_all_workers || {
++  echo 'process_tree_cleanup: one or more workers missed the shared completion deadline' >&2
+   exit 1
+-fi
++}
++
++reap_generic_worker
++for joined_case in normal timeout term; do reap_case_worker "$joined_case"; done
++
++finish_case normal 23 none no
++finish_case timeout 124 none yes
++finish_case term 143 TERM no
++
++[ -f "$GENERIC_RESULT" ] && [ "$(sed -n '1p' "$GENERIC_RESULT")" = 'result=pass' ] || {
++  echo 'process_tree_cleanup: generic late-descendant cleanup did not pass' >&2
++  exit 1
++}
++generic_result_root=$(sed -n 's/^leader_pid=//p' "$GENERIC_RESULT")
++generic_result_descendant=$(sed -n 's/^descendant_pid=//p' "$GENERIC_RESULT")
++generic_result_group=$(sed -n 's/^descendant_group=//p' "$GENERIC_RESULT")
++is_numeric_pid "$generic_result_descendant" &&
++  [ "$generic_result_root" = "$GENERIC_ROOT_PID" ] &&
++  [ "$generic_result_descendant" = "$(sed -n '1p' "$GENERIC_DESCENDANT_PID_FILE")" ] &&
++  [ "$generic_result_group" = "$generic_result_root" ] &&
++  ! kill -0 "$generic_result_descendant" 2>/dev/null &&
++  ! group_exists "$generic_result_group" || {
++    echo 'process_tree_cleanup: generic descendant PID/group identity or cleanup assertion failed' >&2
++    exit 1
++  }
++check_completion_deadline || exit 1
+ echo 'process_tree_cleanup: late TERM-resistant descendant stopped after leader exit; result=pass'
++echo 'process_tree_cleanup: live relocated wrapper exit, timeout, and TERM cases passed; scope=local-Darwin-arm64 result=pass'
+diff --git a/tests/installed-consumer/relocate-consumer.sh b/tests/installed-consumer/relocate-consumer.sh
+index 46be874..d492ab4 100755
+--- a/tests/installed-consumer/relocate-consumer.sh
++++ b/tests/installed-consumer/relocate-consumer.sh
+@@ -22,6 +22,7 @@ if [ "$OS_NAME" != Darwin ] || [ "$ARCH_NAME" != arm64 ]; then
+ fi
+ ROOT_DIR=$(CDPATH= cd "$(dirname "$0")/../.." && pwd -P)
+ . "$ROOT_DIR/scripts/process-tree-cleanup.sh"
++. "$ROOT_DIR/tests/installed-consumer/relocate-bounded-stage.sh"
+ BUILD_DIR="$ROOT_DIR/build/check"
+ if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
+   echo "relocation consumer: configure the canonical build first with ./scripts/check.sh" >&2
+@@ -94,16 +95,6 @@ ROOT_MODE=$(stat -f %Lp "$ROOT_DIR")
+ BUILD_MODE=$(stat -f %Lp "$BUILD_DIR")
+ PATHS_PROTECTED=0
+ HELPER_PID=
+-restore_original_paths() {
+-  restore_error=0
+-  chmod "$ROOT_MODE" "$ROOT_DIR" 2>/dev/null || restore_error=1
+-  chmod "$BUILD_MODE" "$BUILD_DIR" 2>/dev/null || restore_error=1
+-  if [ "$restore_error" -ne 0 ]; then
+-    echo "relocation consumer: could not restore original source/build permissions" >&2
+-    return 1
+-  fi
+-  PATHS_PROTECTED=0
+-}
+ cleanup() {
+   cleanup_status=$?
+   trap - EXIT
+@@ -164,29 +155,6 @@ if [ "$MODE" = "--save-restart" ] ||
+   fi
+   /bin/cp "$MUHTARI_SAVE_FIXTURE_CACHE" "$MUHTARI_SAVE_FIXTURE_PATH"
+ fi
+-probe_original_paths() {
+-  /bin/sh -c '
+-    source_dir=$1; build_dir=$2; stage_dir=$3
+-    source_file=$4; build_file=$5; stage_file=$6
+-    for path in "$source_dir" "$build_dir" "$stage_dir"; do
+-      if (CDPATH= cd "$path" >/dev/null 2>&1); then
+-        printf "original directory remained traversable\n" >&2
+-        exit 1
+-      fi
+-    done
+-    for path in "$source_file" "$build_file" "$stage_file"; do
+-      if [ -r "$path" ]; then
+-        printf "original file remained readable\n" >&2
+-        exit 1
+-      fi
+-    done
+-  ' probe "$1" "$2" "$3" "$1/CMakeLists.txt" "$2/CMakeCache.txt" "$4"
+-}
+-protect_original_paths() {
+-  PATHS_PROTECTED=1
+-  chmod 000 "$BUILD_DIR"
+-  chmod 000 "$ROOT_DIR"
+-}
+ if [ "$MODE" = "--save-restart" ]; then
+   printf 'format=libfuturo-relocation-save-restart-v1\n' > "$REPORT_TMP"
+ elif [ "$MODE" = "--muhtari-session" ]; then
+@@ -385,119 +353,6 @@ if [ -e "$STAGE_ROOT" ] || [ -e "$STAGE_PREFIX" ]; then
+   exit 1
+ fi
+ 
+-run_bounded() {
+-  label=$1
+-  timeout_seconds=$2
+-  shift 2
+-
+-  LF_PROCESS_TREE_ACTIVE_PID=
+-  LF_PROCESS_TREE_CANCEL_SIGNAL=none
+-  LF_PROCESS_TREE_CLEANUP_ACTIVE=0
+-  LF_PROCESS_TREE_CLEANUP_FAILED=0
+-  trap 'lf_process_tree_cancel_handler HUP' HUP
+-  trap 'lf_process_tree_cancel_handler INT' INT
+-  trap 'lf_process_tree_cancel_handler TERM' TERM
+-
+-  lf_process_tree_start "$@" > "$SCRATCH/$label.log" 2>&1
+-  command_pid=$LF_PROCESS_TREE_ROOT
+-  LF_PROCESS_TREE_ACTIVE_PID=$command_pid
+-  started_at=$(date +%s)
+-  timed_out=0
+-  cleanup_failed=0
+-  while kill -0 "$command_pid" 2>/dev/null; do
+-    [ "$LF_PROCESS_TREE_CANCEL_SIGNAL" = none ] || break
+-    now=$(date +%s)
+-    if [ $((now - started_at)) -ge "$timeout_seconds" ]; then
+-      timed_out=1
+-      LF_PROCESS_TREE_CLEANUP_ACTIVE=1
+-      if ! lf_process_tree_terminate "$command_pid"; then
+-        cleanup_failed=1
+-      else
+-        LF_PROCESS_TREE_ACTIVE_PID=
+-      fi
+-      LF_PROCESS_TREE_CLEANUP_ACTIVE=0
+-      break
+-    fi
+-    /bin/sleep 1 || true
+-  done
+-
+-  if [ "$LF_PROCESS_TREE_CANCEL_SIGNAL" != none ] &&
+-      [ "$LF_PROCESS_TREE_ACTIVE_PID" = "$command_pid" ] &&
+-      [ "$LF_PROCESS_TREE_CLEANUP_FAILED" -eq 0 ] &&
+-      [ "$LF_PROCESS_TREE_CLEANUP_ACTIVE" -eq 0 ] &&
+-      kill -0 "$command_pid" 2>/dev/null; then
+-    LF_PROCESS_TREE_CLEANUP_ACTIVE=1
+-    if ! lf_process_tree_terminate "$command_pid"; then
+-      cleanup_failed=1
+-    else
+-      LF_PROCESS_TREE_ACTIVE_PID=
+-    fi
+-    LF_PROCESS_TREE_CLEANUP_ACTIVE=0
+-  fi
+-
+-  if wait "$command_pid"; then
+-    command_status=0
+-  else
+-    command_status=$?
+-  fi
+-  LF_PROCESS_TREE_ACTIVE_PID=
+-  trap 'exit 129' HUP
+-  trap 'exit 130' INT
+-  trap 'exit 143' TERM
+-  bounded_signal=$LF_PROCESS_TREE_CANCEL_SIGNAL
+-  if [ "$label" = macos-host ]; then
+-    if [ -z "$bounded_signal" ]; then
+-      bounded_signal=none
+-    fi
+-    elapsed_seconds=$(( $(date +%s) - started_at ))
+-    printf 'format=libfuturo-host-ctest-process-v1\nctest_pid=%s\nexit_status=%s\nsignal=%s\ntimed_out=%s\nelapsed_seconds=%s\n' \
+-      "$command_pid" "$command_status" "$bounded_signal" \
+-      "$([ "$timed_out" -eq 1 ] && printf yes || printf no)" \
+-      "$elapsed_seconds" > "$SCRATCH/macos-host.process-facts.txt"
+-  fi
+-  if [ "$LF_PROCESS_TREE_CLEANUP_FAILED" -ne 0 ]; then
+-    cleanup_failed=1
+-  fi
+-  if [ "$cleanup_failed" -ne 0 ]; then
+-    echo "relocation consumer: $label cleanup did not stop its process group" >&2
+-    return 125
+-  fi
+-  case "$bounded_signal" in
+-    HUP) return 129 ;;
+-    INT) return 130 ;;
+-    TERM) return 143 ;;
+-  esac
+-  if [ "$timed_out" -eq 1 ]; then
+-    echo "relocation consumer: $label exceeded ${timeout_seconds}s" >&2
+-    return 124
+-  fi
+-  if [ "$command_status" -ne 0 ]; then
+-    echo "relocation consumer: $label failed (exit $command_status)" >&2
+-    cat "$SCRATCH/$label.log" >&2
+-    return "$command_status"
+-  fi
+-}
+-run_isolated_stage() {
+-  stage_name=$1
+-  timeout_limit=$2
+-  shift 2
+-  protect_original_paths
+-  if ! probe_original_paths "$ROOT_DIR" "$BUILD_DIR" "$STAGE_ROOT" \
+-      "$STAGE_ROOT/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake"; then
+-    restore_original_paths
+-    echo "relocation consumer: $stage_name isolation probe did not block original paths" >&2
+-    return 1
+-  fi
+-  if run_bounded "$stage_name" "$timeout_limit" "$@"; then
+-    stage_status=0
+-  else
+-    stage_status=$?
+-  fi
+-  restore_original_paths
+-  [ "$stage_status" -eq 0 ] || return "$stage_status"
+-  printf 'isolation_stage=%s checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\n' \
+-    "$stage_name" >> "$REPORT_TMP"
+-}
+ sanitize_macos_host_evidence() {
+   input_path=$1
+   output_path=$2
+diff --git a/tests/installed-consumer/relocate-bounded-stage.sh b/tests/installed-consumer/relocate-bounded-stage.sh
+new file mode 100644
+index 0000000..1f1d43f
+--- /dev/null
++++ b/tests/installed-consumer/relocate-bounded-stage.sh
+@@ -0,0 +1,156 @@
++restore_original_paths() {
++  restore_error=0
++  chmod "$ROOT_MODE" "$ROOT_DIR" 2>/dev/null || restore_error=1
++  chmod "$BUILD_MODE" "$BUILD_DIR" 2>/dev/null || restore_error=1
++  if [ "$restore_error" -ne 0 ]; then
++    echo "relocation consumer: could not restore original source/build permissions" >&2
++    return 1
++  fi
++  PATHS_PROTECTED=0
++}
++
++probe_original_paths() {
++  /bin/sh -c '
++    source_dir=$1; build_dir=$2; stage_dir=$3
++    source_file=$4; build_file=$5; stage_file=$6
++    for path in "$source_dir" "$build_dir" "$stage_dir"; do
++      if (CDPATH= cd "$path" >/dev/null 2>&1); then
++        printf "original directory remained traversable\n" >&2
++        exit 1
++      fi
++    done
++    for path in "$source_file" "$build_file" "$stage_file"; do
++      if [ -r "$path" ]; then
++        printf "original file remained readable\n" >&2
++        exit 1
++      fi
++    done
++  ' probe "$1" "$2" "$3" "$1/CMakeLists.txt" "$2/CMakeCache.txt" "$4"
++}
++
++protect_original_paths() {
++  PATHS_PROTECTED=1
++  chmod 000 "$BUILD_DIR"
++  chmod 000 "$ROOT_DIR"
++}
++
++run_bounded() {
++  label=$1
++  timeout_seconds=$2
++  shift 2
++
++  LF_PROCESS_TREE_ACTIVE_PID=
++  LF_PROCESS_TREE_CANCEL_SIGNAL=none
++  LF_PROCESS_TREE_CLEANUP_ACTIVE=0
++  LF_PROCESS_TREE_CLEANUP_FAILED=0
++  trap 'lf_process_tree_cancel_handler HUP' HUP
++  trap 'lf_process_tree_cancel_handler INT' INT
++  trap 'lf_process_tree_cancel_handler TERM' TERM
++
++  lf_process_tree_start "$@" > "$SCRATCH/$label.log" 2>&1
++  command_pid=$LF_PROCESS_TREE_ROOT
++  LF_PROCESS_TREE_ACTIVE_PID=$command_pid
++  started_at=$(date +%s)
++  timed_out=0
++  cleanup_failed=0
++  while kill -0 "$command_pid" 2>/dev/null; do
++    [ "$LF_PROCESS_TREE_CANCEL_SIGNAL" = none ] || break
++    now=$(date +%s)
++    if [ $((now - started_at)) -ge "$timeout_seconds" ]; then
++      timed_out=1
++      LF_PROCESS_TREE_CLEANUP_ACTIVE=1
++      if ! lf_process_tree_terminate "$command_pid"; then
++        cleanup_failed=1
++      else
++        LF_PROCESS_TREE_ACTIVE_PID=
++      fi
++      LF_PROCESS_TREE_CLEANUP_ACTIVE=0
++      break
++    fi
++    /bin/sleep 1 || true
++  done
++
++  if [ "$LF_PROCESS_TREE_CANCEL_SIGNAL" != none ] &&
++      [ "$LF_PROCESS_TREE_ACTIVE_PID" = "$command_pid" ] &&
++      [ "$LF_PROCESS_TREE_CLEANUP_FAILED" -eq 0 ] &&
++      [ "$LF_PROCESS_TREE_CLEANUP_ACTIVE" -eq 0 ] &&
++      kill -0 "$command_pid" 2>/dev/null; then
++    LF_PROCESS_TREE_CLEANUP_ACTIVE=1
++    if ! lf_process_tree_terminate "$command_pid"; then
++      cleanup_failed=1
++    else
++      LF_PROCESS_TREE_ACTIVE_PID=
++    fi
++    LF_PROCESS_TREE_CLEANUP_ACTIVE=0
++  fi
++
++  if wait "$command_pid"; then
++    command_status=0
++  else
++    command_status=$?
++  fi
++  LF_PROCESS_TREE_ACTIVE_PID=
++  trap 'exit 129' HUP
++  trap 'exit 130' INT
++  trap 'exit 143' TERM
++  bounded_signal=$LF_PROCESS_TREE_CANCEL_SIGNAL
++  if [ "$label" = macos-host ]; then
++    if [ -z "$bounded_signal" ]; then
++      bounded_signal=none
++    fi
++    elapsed_seconds=$(( $(date +%s) - started_at ))
++    printf 'format=libfuturo-host-ctest-process-v1\nctest_pid=%s\nexit_status=%s\nsignal=%s\ntimed_out=%s\nelapsed_seconds=%s\n' \
++      "$command_pid" "$command_status" "$bounded_signal" \
++      "$([ "$timed_out" -eq 1 ] && printf yes || printf no)" \
++      "$elapsed_seconds" > "$SCRATCH/macos-host.process-facts.txt"
++  fi
++  if [ "$LF_PROCESS_TREE_CLEANUP_FAILED" -ne 0 ]; then
++    cleanup_failed=1
++  fi
++  if [ "$cleanup_failed" -ne 0 ]; then
++    echo "relocation consumer: $label cleanup did not stop its process group" >&2
++    return 125
++  fi
++  case "$bounded_signal" in
++    HUP) return 129 ;;
++    INT) return 130 ;;
++    TERM) return 143 ;;
++  esac
++  if [ "$timed_out" -eq 1 ]; then
++    echo "relocation consumer: $label exceeded ${timeout_seconds}s" >&2
++    return 124
++  fi
++  if [ "$command_status" -ne 0 ]; then
++    echo "relocation consumer: $label failed (exit $command_status)" >&2
++    cat "$SCRATCH/$label.log" >&2
++    return "$command_status"
++  fi
++}
++
++run_isolated_stage() {
++  stage_name=$1
++  timeout_limit=$2
++  shift 2
++  protect_original_paths
++  if ! probe_original_paths "$ROOT_DIR" "$BUILD_DIR" "$STAGE_ROOT" \
++      "$STAGE_ROOT/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake"; then
++    if ! restore_original_paths; then
++      echo "relocation consumer: $stage_name could not restore original permissions after isolation probe failure" >&2
++      return 1
++    fi
++    echo "relocation consumer: $stage_name isolation probe did not block original paths" >&2
++    return 1
++  fi
++  if run_bounded "$stage_name" "$timeout_limit" "$@"; then
++    stage_status=0
++  else
++    stage_status=$?
++  fi
++  if ! restore_original_paths; then
++    echo "relocation consumer: $stage_name could not restore original permissions after stage" >&2
++    return 1
++  fi
++  [ "$stage_status" -eq 0 ] || return "$stage_status"
++  printf 'isolation_stage=%s checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\n' \
++    "$stage_name" >> "$REPORT_TMP"
++}

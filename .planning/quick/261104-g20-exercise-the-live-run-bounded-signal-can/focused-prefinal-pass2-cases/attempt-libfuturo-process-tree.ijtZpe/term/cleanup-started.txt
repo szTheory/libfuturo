@@ -1,0 +1,3 @@
+reason=signal
+signal=TERM
+started_epoch=1793823252

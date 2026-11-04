@@ -1,0 +1,3 @@
+worker_pid=45671 uid=501 ownership=direct-child
+leader_pid=45771 pgid=45771 uid=501 ownership=private-pid-marker,job-control-group
+facts_ctest_pid_expected=45771

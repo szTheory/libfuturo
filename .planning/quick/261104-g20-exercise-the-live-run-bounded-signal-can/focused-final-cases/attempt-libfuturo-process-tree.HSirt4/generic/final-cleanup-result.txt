@@ -1,0 +1,10 @@
+format=libfuturo-final-group-cleanup-v1
+label=generic
+leader_pid=42357
+pgid=42357
+group_state=absent
+descendant_pid=42519
+descendant_state=absent
+lease_state=not-revalidated
+final_attempt=none
+survivor_seen_before_guard=0

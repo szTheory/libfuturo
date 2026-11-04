@@ -1,0 +1,3 @@
+checkout=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.YiNzP4/timeout/fixture/checkout mode=700
+build=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.YiNzP4/timeout/fixture/build mode=700
+staging=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.YiNzP4/timeout/fixture/staging mode=700

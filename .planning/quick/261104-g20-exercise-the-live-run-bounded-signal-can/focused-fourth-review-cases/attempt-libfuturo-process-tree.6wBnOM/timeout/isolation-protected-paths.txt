@@ -1,0 +1,49 @@
+format=libfuturo-protected-path-diagnostics-v1
+candidate=checkout-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/checkout exists=yes readable=no traversable=no mode=d--------- (0)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:13 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture
+candidate_acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:13 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/checkout
+acl_listing_end
+candidate=checkout-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/checkout/CMakeLists.txt exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/checkout mode=d--------- (0) acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:13 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/checkout
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/checkout/CMakeLists.txt: Permission denied
+acl_listing_end
+candidate=build-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/build exists=yes readable=no traversable=no mode=d--------- (0)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:13 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture
+candidate_acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:13 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/build
+acl_listing_end
+candidate=build-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/build/CMakeCache.txt exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/build mode=d--------- (0) acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:13 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/build
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/build/CMakeCache.txt: Permission denied
+acl_listing_end
+candidate=staging-probe-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/staging exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:13 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/staging: No such file or directory
+acl_listing_end
+candidate=staging-probe-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:13 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake: No such file or directory
+acl_listing_end
+candidate=relocated-staging-fixture path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/relocated-staging exists=yes readable=yes traversable=yes mode=drwx------ (700)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout mode=drwx------ (700) acl_listing_begin
+drwx------  13 user  staff  416 Nov  4 14:13 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout
+candidate_acl_listing_begin
+drwx------  3 user  staff  96 Nov  4 14:13 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/relocated-staging
+acl_listing_end
+candidate=relocated-staging-config path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=yes readable=yes traversable=no mode=-rw------- (600)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/relocated-staging mode=drwx------ (700) acl_listing_begin
+drwx------  3 user  staff  96 Nov  4 14:13 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/relocated-staging
+candidate_acl_listing_begin
+-rw-------  1 user  staff  0 Nov  4 14:13 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.6wBnOM/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake
+acl_listing_end

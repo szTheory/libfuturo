@@ -1,0 +1,373 @@
+UpdateCTestConfiguration  from :$HOME/projects/libfuturo/build/check/DartConfiguration.tcl
+Parse Config file:$HOME/projects/libfuturo/build/check/DartConfiguration.tcl
+Test project $HOME/projects/libfuturo/build/check
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 29
+    Start 29: process_tree_cleanup
+
+29: Test command: /bin/sh "$HOME/projects/libfuturo/scripts/probe-process-tree-cleanup.sh"
+29: Working Directory: $HOME/projects/libfuturo/build/check
+29: Test timeout computed to be: 15
+29: process_tree_cleanup: canonical PID/PGID parser matrix passed; malformed group-signal calls=0
+29: process_tree_cleanup: three-second setup/arming deadline reached
+29: process_tree_cleanup: normal worker did not enter its controller-release handshake
+29: $HOME/projects/libfuturo/scripts/probe-process-tree-cleanup.sh: line 946:  9357 Terminated: 15          SOURCE_ROOT="$SOURCE_ROOT" RUN_CASE_ROOT="$CASE_ROOT" ORIGINAL_ROOT_MODE="$ROOT_MODE" ORIGINAL_BUILD_MODE="$BUILD_MODE" ORIGINAL_STAGE_MODE="$STAGE_MODE" "$WORKER_SCRIPT" "$CASE_NAME" > "$CASE_LOG" 2>&1
+29: process_tree_cleanup: failed case=normal worker log:
+29: original file remained readable
+29: process_tree_cleanup: failed case=normal child log:
+29: process_tree_cleanup: failed case=normal process facts:
+29: sed: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/normal/wrapper-restoration.txt: No such file or directory
+29: sed: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/normal/wrapper-restoration.txt: No such file or directory
+29: process_tree_cleanup: final cleanup facts case=normal
+29: cleanup-result.txt:
+29: case=normal
+29: group=not-recorded
+29: descendant=not-recorded
+29: checkout_mode_original=700
+29: checkout_mode_at_worker_return=
+29: build_mode_original=700
+29: build_mode_at_worker_return=
+29: staging_fixture_mode_original=700
+29: staging_fixture_mode_observed=700
+29: staging_probe_path=absent
+29: elapsed_seconds=1
+29: original-modes.txt:
+29: checkout_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/normal/fixture/checkout
+29: checkout_mode=700
+29: build_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/normal/fixture/build
+29: build_mode=700
+29: staging_fixture_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/normal/relocated-staging
+29: staging_fixture_mode=700
+29: staging_probe_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/normal/fixture/staging state=absent
+29: worker-exit-status.txt:
+29: 143
+29: worker-pid:
+29: 9357
+29: owner_uid=501
+29: worker-trap-ready:
+29: ready
+29: worker-done:
+29: done
+29: worker-reaping:
+29: worker-release:
+29: process_tree_cleanup: failed case=timeout worker log:
+29: process_tree_cleanup: failed case=timeout child log:
+29: process_tree_cleanup: failed case=timeout process facts:
+29: format=libfuturo-host-ctest-process-v1
+29: ctest_pid=8672
+29: exit_status=143
+29: signal=TERM
+29: timed_out=no
+29: elapsed_seconds=5
+29: format=libfuturo-wrapper-restoration-v1
+29: result=pass
+29: paths_protected=0
+29: checkout_mode_before=700
+29: checkout_mode_after=700
+29: checkout_readable=yes
+29: build_mode_before=700
+29: build_mode_after=700
+29: build_readable=yes
+29: staging_probe_path=absent
+29: staging_fixture_mode_before=700
+29: staging_fixture_mode_after=700
+29: staging_fixture_readable=yes
+29: recorded_before_exit_cleanup=yes
+29: process_tree_cleanup: final cleanup facts case=timeout
+29: cleanup-result.txt:
+29: case=timeout
+29: group=absent
+29: descendant=absent
+29: checkout_mode_original=700
+29: checkout_mode_at_worker_return=700
+29: build_mode_original=700
+29: build_mode_at_worker_return=700
+29: staging_fixture_mode_original=700
+29: staging_fixture_mode_observed=700
+29: staging_probe_path=absent
+29: elapsed_seconds=5
+29: original-modes.txt:
+29: checkout_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/timeout/fixture/checkout
+29: checkout_mode=700
+29: build_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/timeout/fixture/build
+29: build_mode=700
+29: staging_fixture_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/timeout/relocated-staging
+29: staging_fixture_mode=700
+29: staging_probe_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/timeout/fixture/staging state=absent
+29: identity.txt:
+29: worker_pid=8648 uid=501 ownership=direct-child
+29: leader_pid=8672 pgid=8672 uid=501 ownership=private-pid-marker,job-control-group
+29: descendant_pid=8785 pgid=8672 uid=501 ownership=private-pid-marker,term-ignore-ready
+29: facts_ctest_pid_expected=8672
+29: wrapper-restoration.txt:
+29: format=libfuturo-wrapper-restoration-v1
+29: result=pass
+29: paths_protected=0
+29: checkout_mode_before=700
+29: checkout_mode_after=700
+29: checkout_readable=yes
+29: build_mode_before=700
+29: build_mode_after=700
+29: build_readable=yes
+29: staging_probe_path=absent
+29: staging_fixture_mode_before=700
+29: staging_fixture_mode_after=700
+29: staging_fixture_readable=yes
+29: recorded_before_exit_cleanup=yes
+29: wrapper-status.txt:
+29: 143
+29: worker-exit-status.txt:
+29: 143
+29: worker-pid:
+29: 8648
+29: owner_uid=501
+29: worker-trap-ready:
+29: ready
+29: worker-done:
+29: done
+29: worker-reaping:
+29: worker-release:
+29: leader-pid:
+29: 8672
+29: owner_uid=501
+29: descendant-pid:
+29: 8785
+29: owner_uid=501
+29: descendant-group:
+29: 8672
+29: owner_uid=501
+29: process_tree_cleanup: failed case=term worker log:
+29: process_tree_cleanup: failed case=term child log:
+29: process_tree_cleanup: failed case=term process facts:
+29: sed: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/term/wrapper-restoration.txt: No such file or directory
+29: sed: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/term/wrapper-restoration.txt: No such file or directory
+29: process_tree_cleanup: final cleanup facts case=term
+29: cleanup-result.txt:
+29: case=term
+29: group=not-recorded
+29: descendant=not-recorded
+29: checkout_mode_original=700
+29: checkout_mode_at_worker_return=
+29: build_mode_original=700
+29: build_mode_at_worker_return=
+29: staging_fixture_mode_original=700
+29: staging_fixture_mode_observed=700
+29: staging_probe_path=absent
+29: elapsed_seconds=5
+29: original-modes.txt:
+29: checkout_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/term/fixture/checkout
+29: checkout_mode=700
+29: build_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/term/fixture/build
+29: build_mode=700
+29: staging_fixture_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/term/relocated-staging
+29: staging_fixture_mode=700
+29: staging_probe_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/term/fixture/staging state=absent
+29: process_tree_cleanup: failed generic worker log:
+29: result=pass
+29: leader_pid=9263
+29: descendant_pid=9387
+29: descendant_group=9263
+29: worker_pid=9213
+29: worker_trap_ready=yes
+29: worker_done=yes
+29: worker_reaping=yes
+29: leader_pid=9263
+29: leader_ready=yes
+29: descendant_pid=9387
+29: descendant_group=9263
+29: descendant_ready=yes
+29: group_state=absent
+29: descendant_state=absent
+29: worker_pid_owner_uid=501
+29: leader_pid_owner_uid=501
+29: descendant_pid_owner_uid=501
+29: group_owner_uid=501
+1/1 Test #29: process_tree_cleanup .............***Failed    6.76 sec
+process_tree_cleanup: canonical PID/PGID parser matrix passed; malformed group-signal calls=0
+process_tree_cleanup: three-second setup/arming deadline reached
+process_tree_cleanup: normal worker did not enter its controller-release handshake
+$HOME/projects/libfuturo/scripts/probe-process-tree-cleanup.sh: line 946:  9357 Terminated: 15          SOURCE_ROOT="$SOURCE_ROOT" RUN_CASE_ROOT="$CASE_ROOT" ORIGINAL_ROOT_MODE="$ROOT_MODE" ORIGINAL_BUILD_MODE="$BUILD_MODE" ORIGINAL_STAGE_MODE="$STAGE_MODE" "$WORKER_SCRIPT" "$CASE_NAME" > "$CASE_LOG" 2>&1
+process_tree_cleanup: failed case=normal worker log:
+original file remained readable
+process_tree_cleanup: failed case=normal child log:
+process_tree_cleanup: failed case=normal process facts:
+sed: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/normal/wrapper-restoration.txt: No such file or directory
+sed: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/normal/wrapper-restoration.txt: No such file or directory
+process_tree_cleanup: final cleanup facts case=normal
+cleanup-result.txt:
+case=normal
+group=not-recorded
+descendant=not-recorded
+checkout_mode_original=700
+checkout_mode_at_worker_return=
+build_mode_original=700
+build_mode_at_worker_return=
+staging_fixture_mode_original=700
+staging_fixture_mode_observed=700
+staging_probe_path=absent
+elapsed_seconds=1
+original-modes.txt:
+checkout_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/normal/fixture/checkout
+checkout_mode=700
+build_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/normal/fixture/build
+build_mode=700
+staging_fixture_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/normal/relocated-staging
+staging_fixture_mode=700
+staging_probe_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/normal/fixture/staging state=absent
+worker-exit-status.txt:
+143
+worker-pid:
+9357
+owner_uid=501
+worker-trap-ready:
+ready
+worker-done:
+done
+worker-reaping:
+worker-release:
+process_tree_cleanup: failed case=timeout worker log:
+process_tree_cleanup: failed case=timeout child log:
+process_tree_cleanup: failed case=timeout process facts:
+format=libfuturo-host-ctest-process-v1
+ctest_pid=8672
+exit_status=143
+signal=TERM
+timed_out=no
+elapsed_seconds=5
+format=libfuturo-wrapper-restoration-v1
+result=pass
+paths_protected=0
+checkout_mode_before=700
+checkout_mode_after=700
+checkout_readable=yes
+build_mode_before=700
+build_mode_after=700
+build_readable=yes
+staging_probe_path=absent
+staging_fixture_mode_before=700
+staging_fixture_mode_after=700
+staging_fixture_readable=yes
+recorded_before_exit_cleanup=yes
+process_tree_cleanup: final cleanup facts case=timeout
+cleanup-result.txt:
+case=timeout
+group=absent
+descendant=absent
+checkout_mode_original=700
+checkout_mode_at_worker_return=700
+build_mode_original=700
+build_mode_at_worker_return=700
+staging_fixture_mode_original=700
+staging_fixture_mode_observed=700
+staging_probe_path=absent
+elapsed_seconds=5
+original-modes.txt:
+checkout_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/timeout/fixture/checkout
+checkout_mode=700
+build_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/timeout/fixture/build
+build_mode=700
+staging_fixture_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/timeout/relocated-staging
+staging_fixture_mode=700
+staging_probe_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/timeout/fixture/staging state=absent
+identity.txt:
+worker_pid=8648 uid=501 ownership=direct-child
+leader_pid=8672 pgid=8672 uid=501 ownership=private-pid-marker,job-control-group
+descendant_pid=8785 pgid=8672 uid=501 ownership=private-pid-marker,term-ignore-ready
+facts_ctest_pid_expected=8672
+wrapper-restoration.txt:
+format=libfuturo-wrapper-restoration-v1
+result=pass
+paths_protected=0
+checkout_mode_before=700
+checkout_mode_after=700
+checkout_readable=yes
+build_mode_before=700
+build_mode_after=700
+build_readable=yes
+staging_probe_path=absent
+staging_fixture_mode_before=700
+staging_fixture_mode_after=700
+staging_fixture_readable=yes
+recorded_before_exit_cleanup=yes
+wrapper-status.txt:
+143
+worker-exit-status.txt:
+143
+worker-pid:
+8648
+owner_uid=501
+worker-trap-ready:
+ready
+worker-done:
+done
+worker-reaping:
+worker-release:
+leader-pid:
+8672
+owner_uid=501
+descendant-pid:
+8785
+owner_uid=501
+descendant-group:
+8672
+owner_uid=501
+process_tree_cleanup: failed case=term worker log:
+process_tree_cleanup: failed case=term child log:
+process_tree_cleanup: failed case=term process facts:
+sed: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/term/wrapper-restoration.txt: No such file or directory
+sed: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/term/wrapper-restoration.txt: No such file or directory
+process_tree_cleanup: final cleanup facts case=term
+cleanup-result.txt:
+case=term
+group=not-recorded
+descendant=not-recorded
+checkout_mode_original=700
+checkout_mode_at_worker_return=
+build_mode_original=700
+build_mode_at_worker_return=
+staging_fixture_mode_original=700
+staging_fixture_mode_observed=700
+staging_probe_path=absent
+elapsed_seconds=5
+original-modes.txt:
+checkout_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/term/fixture/checkout
+checkout_mode=700
+build_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/term/fixture/build
+build_mode=700
+staging_fixture_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/term/relocated-staging
+staging_fixture_mode=700
+staging_probe_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.kWqIF2/term/fixture/staging state=absent
+process_tree_cleanup: failed generic worker log:
+result=pass
+leader_pid=9263
+descendant_pid=9387
+descendant_group=9263
+worker_pid=9213
+worker_trap_ready=yes
+worker_done=yes
+worker_reaping=yes
+leader_pid=9263
+leader_ready=yes
+descendant_pid=9387
+descendant_group=9263
+descendant_ready=yes
+group_state=absent
+descendant_state=absent
+worker_pid_owner_uid=501
+leader_pid_owner_uid=501
+descendant_pid_owner_uid=501
+group_owner_uid=501
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   6.80 sec
+
+The following tests FAILED:
+	 29 - process_tree_cleanup (Failed)
+Errors while running CTest

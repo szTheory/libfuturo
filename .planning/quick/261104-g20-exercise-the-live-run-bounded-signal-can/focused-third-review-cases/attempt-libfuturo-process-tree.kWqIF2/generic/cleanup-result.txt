@@ -1,0 +1,15 @@
+worker_pid=9213
+worker_trap_ready=yes
+worker_done=yes
+worker_reaping=yes
+leader_pid=9263
+leader_ready=yes
+descendant_pid=9387
+descendant_group=9263
+descendant_ready=yes
+group_state=absent
+descendant_state=absent
+worker_pid_owner_uid=501
+leader_pid_owner_uid=501
+descendant_pid_owner_uid=501
+group_owner_uid=501

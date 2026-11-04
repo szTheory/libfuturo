@@ -1,0 +1,181 @@
+UpdateCTestConfiguration  from :$HOME/projects/libfuturo/build/check/DartConfiguration.tcl
+Parse Config file:$HOME/projects/libfuturo/build/check/DartConfiguration.tcl
+Test project $HOME/projects/libfuturo/build/check
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 29
+    Start 29: process_tree_cleanup
+
+29: Test command: /bin/sh "$HOME/projects/libfuturo/scripts/probe-process-tree-cleanup.sh"
+29: Working Directory: $HOME/projects/libfuturo/build/check
+29: Test timeout computed to be: 15
+29: process_tree_cleanup: 10-second work deadline reached; teardown reserve begins
+29: process_tree_cleanup: one or more workers missed the absolute work deadline
+29: process_tree_cleanup: failed case=normal worker log:
+29: relocation consumer: macos-host failed (exit 23)
+29: process_tree_cleanup: failed case=normal child log:
+29: process_tree_cleanup: failed case=normal process facts:
+29: format=libfuturo-host-ctest-process-v1
+29: ctest_pid=33492
+29: exit_status=23
+29: signal=none
+29: timed_out=no
+29: elapsed_seconds=1
+29: format=libfuturo-wrapper-restoration-v1
+29: result=pass
+29: paths_protected=0
+29: checkout_mode_before=700
+29: checkout_mode_after=700
+29: checkout_readable=yes
+29: build_mode_before=700
+29: build_mode_after=700
+29: build_readable=yes
+29: staging_probe_path=absent
+29: staging_fixture_mode_before=700
+29: staging_fixture_mode_after=700
+29: staging_fixture_readable=yes
+29: recorded_before_exit_cleanup=yes
+29: process_tree_cleanup: failed case=timeout worker log:
+29: relocation consumer: macos-host exceeded 1s
+29: process_tree_cleanup: failed case=timeout child log:
+29: process_tree_cleanup: failed case=timeout process facts:
+29: format=libfuturo-host-ctest-process-v1
+29: ctest_pid=33506
+29: exit_status=143
+29: signal=none
+29: timed_out=yes
+29: elapsed_seconds=3
+29: format=libfuturo-wrapper-restoration-v1
+29: result=pass
+29: paths_protected=0
+29: checkout_mode_before=700
+29: checkout_mode_after=700
+29: checkout_readable=yes
+29: build_mode_before=700
+29: build_mode_after=700
+29: build_readable=yes
+29: staging_probe_path=absent
+29: staging_fixture_mode_before=700
+29: staging_fixture_mode_after=700
+29: staging_fixture_readable=yes
+29: recorded_before_exit_cleanup=yes
+29: process_tree_cleanup: failed case=term worker log:
+29: process_tree_cleanup: failed case=term child log:
+29: process_tree_cleanup: failed case=term process facts:
+29: format=libfuturo-host-ctest-process-v1
+29: ctest_pid=33532
+29: exit_status=143
+29: signal=TERM
+29: timed_out=no
+29: elapsed_seconds=4
+29: format=libfuturo-wrapper-restoration-v1
+29: result=pass
+29: paths_protected=0
+29: checkout_mode_before=700
+29: checkout_mode_after=700
+29: checkout_readable=yes
+29: build_mode_before=700
+29: build_mode_after=700
+29: build_readable=yes
+29: staging_probe_path=absent
+29: staging_fixture_mode_before=700
+29: staging_fixture_mode_after=700
+29: staging_fixture_readable=yes
+29: recorded_before_exit_cleanup=yes
+29: process_tree_cleanup: failed generic worker log:
+29: result=pass
+29: leader_pid=33444
+29: descendant_pid=33518
+29: descendant_group=33444
+1/1 Test #29: process_tree_cleanup .............***Failed    6.50 sec
+process_tree_cleanup: 10-second work deadline reached; teardown reserve begins
+process_tree_cleanup: one or more workers missed the absolute work deadline
+process_tree_cleanup: failed case=normal worker log:
+relocation consumer: macos-host failed (exit 23)
+process_tree_cleanup: failed case=normal child log:
+process_tree_cleanup: failed case=normal process facts:
+format=libfuturo-host-ctest-process-v1
+ctest_pid=33492
+exit_status=23
+signal=none
+timed_out=no
+elapsed_seconds=1
+format=libfuturo-wrapper-restoration-v1
+result=pass
+paths_protected=0
+checkout_mode_before=700
+checkout_mode_after=700
+checkout_readable=yes
+build_mode_before=700
+build_mode_after=700
+build_readable=yes
+staging_probe_path=absent
+staging_fixture_mode_before=700
+staging_fixture_mode_after=700
+staging_fixture_readable=yes
+recorded_before_exit_cleanup=yes
+process_tree_cleanup: failed case=timeout worker log:
+relocation consumer: macos-host exceeded 1s
+process_tree_cleanup: failed case=timeout child log:
+process_tree_cleanup: failed case=timeout process facts:
+format=libfuturo-host-ctest-process-v1
+ctest_pid=33506
+exit_status=143
+signal=none
+timed_out=yes
+elapsed_seconds=3
+format=libfuturo-wrapper-restoration-v1
+result=pass
+paths_protected=0
+checkout_mode_before=700
+checkout_mode_after=700
+checkout_readable=yes
+build_mode_before=700
+build_mode_after=700
+build_readable=yes
+staging_probe_path=absent
+staging_fixture_mode_before=700
+staging_fixture_mode_after=700
+staging_fixture_readable=yes
+recorded_before_exit_cleanup=yes
+process_tree_cleanup: failed case=term worker log:
+process_tree_cleanup: failed case=term child log:
+process_tree_cleanup: failed case=term process facts:
+format=libfuturo-host-ctest-process-v1
+ctest_pid=33532
+exit_status=143
+signal=TERM
+timed_out=no
+elapsed_seconds=4
+format=libfuturo-wrapper-restoration-v1
+result=pass
+paths_protected=0
+checkout_mode_before=700
+checkout_mode_after=700
+checkout_readable=yes
+build_mode_before=700
+build_mode_after=700
+build_readable=yes
+staging_probe_path=absent
+staging_fixture_mode_before=700
+staging_fixture_mode_after=700
+staging_fixture_readable=yes
+recorded_before_exit_cleanup=yes
+process_tree_cleanup: failed generic worker log:
+result=pass
+leader_pid=33444
+descendant_pid=33518
+descendant_group=33444
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   6.51 sec
+
+The following tests FAILED:
+	 29 - process_tree_cleanup (Failed)
+Errors while running CTest

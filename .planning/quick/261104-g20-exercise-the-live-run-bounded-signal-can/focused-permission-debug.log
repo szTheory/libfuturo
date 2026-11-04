@@ -1,0 +1,29 @@
+UpdateCTestConfiguration  from :$HOME/projects/libfuturo/build/check/DartConfiguration.tcl
+Parse Config file:$HOME/projects/libfuturo/build/check/DartConfiguration.tcl
+Test project $HOME/projects/libfuturo/build/check
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 29
+    Start 29: process_tree_cleanup
+
+29: Test command: /bin/sh "$HOME/projects/libfuturo/scripts/probe-process-tree-cleanup.sh"
+29: Working Directory: $HOME/projects/libfuturo/build/check
+29: Test timeout computed to be: 15
+29: process_tree_cleanup: late TERM-resistant descendant stopped after leader exit; result=pass
+29: process_tree_cleanup: normal fixture failed safety check before chmod
+1/1 Test #29: process_tree_cleanup .............***Failed    2.37 sec
+process_tree_cleanup: late TERM-resistant descendant stopped after leader exit; result=pass
+process_tree_cleanup: normal fixture failed safety check before chmod
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   2.37 sec
+
+The following tests FAILED:
+	 29 - process_tree_cleanup (Failed)
+Errors while running CTest

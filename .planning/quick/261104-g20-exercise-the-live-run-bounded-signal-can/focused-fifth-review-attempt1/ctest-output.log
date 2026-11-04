@@ -1,0 +1,815 @@
+UpdateCTestConfiguration  from :$HOME/projects/libfuturo/build/check/DartConfiguration.tcl
+Parse Config file:$HOME/projects/libfuturo/build/check/DartConfiguration.tcl
+Test project $HOME/projects/libfuturo/build/check
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 29
+    Start 29: process_tree_cleanup
+
+29: Test command: /bin/sh "$HOME/projects/libfuturo/scripts/probe-process-tree-cleanup.sh"
+29: Working Directory: $HOME/projects/libfuturo/build/check
+29: Test timeout computed to be: 15
+29: process_tree_cleanup: canonical PID/PGID parser matrix passed; malformed group-signal calls=0
+29: process_tree_cleanup: timeout descendant escaped or lacks an owned process group
+29: process_tree_cleanup: failed case=timeout worker log:
+29: process_tree_cleanup: failed case=timeout child log:
+29: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/worker/descendant.sh: line 12: /bin/ps: Operation not permitted
+29: process_tree_cleanup: failed case=timeout process facts:
+29: format=libfuturo-host-ctest-process-v1
+29: ctest_pid=69173
+29: exit_status=143
+29: signal=TERM
+29: timed_out=no
+29: elapsed_seconds=3
+29: format=libfuturo-protected-path-diagnostics-v1
+29: candidate=checkout-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout exists=yes readable=no traversable=no mode=d--------- (0)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+29: acl_listing_end
+29: candidate=checkout-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout mode=d--------- (0) acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt: Permission denied
+29: acl_listing_end
+29: candidate=build-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build exists=yes readable=no traversable=no mode=d--------- (0)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+29: acl_listing_end
+29: candidate=build-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build mode=d--------- (0) acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt: Permission denied
+29: acl_listing_end
+29: candidate=staging-probe-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging: No such file or directory
+29: acl_listing_end
+29: candidate=staging-probe-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake: No such file or directory
+29: acl_listing_end
+29: candidate=relocated-staging-fixture path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging exists=yes readable=yes traversable=yes mode=drwx------ (700)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout mode=drwx------ (700) acl_listing_begin
+29: drwx------  13 user  staff  416 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout
+29: candidate_acl_listing_begin
+29: drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+29: acl_listing_end
+29: candidate=relocated-staging-config path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=yes readable=yes traversable=no mode=-rw------- (600)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging mode=drwx------ (700) acl_listing_begin
+29: drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+29: candidate_acl_listing_begin
+29: -rw-------  1 user  staff  0 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake
+29: acl_listing_end
+29: format=libfuturo-wrapper-restoration-v1
+29: result=pass
+29: paths_protected=0
+29: checkout_mode_before=700
+29: checkout_mode_after=700
+29: checkout_readable=yes
+29: build_mode_before=700
+29: build_mode_after=700
+29: build_readable=yes
+29: staging_probe_path=absent
+29: staging_fixture_mode_before=700
+29: staging_fixture_mode_after=700
+29: staging_fixture_readable=yes
+29: recorded_before_exit_cleanup=yes
+29: process_tree_cleanup: final cleanup facts case=timeout
+29: cleanup-result.txt:
+29: case=timeout
+29: group=absent
+29: descendant=absent
+29: checkout_mode_original=700
+29: checkout_mode_at_worker_return=700
+29: build_mode_original=700
+29: build_mode_at_worker_return=700
+29: staging_fixture_mode_original=700
+29: staging_fixture_mode_observed=700
+29: staging_probe_path=absent
+29: elapsed_seconds=4
+29: original-modes.txt:
+29: checkout_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+29: checkout_mode=700
+29: build_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+29: build_mode=700
+29: staging_fixture_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+29: staging_fixture_mode=700
+29: staging_probe_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging state=absent
+29: wrapper-restoration.txt:
+29: format=libfuturo-wrapper-restoration-v1
+29: result=pass
+29: paths_protected=0
+29: checkout_mode_before=700
+29: checkout_mode_after=700
+29: checkout_readable=yes
+29: build_mode_before=700
+29: build_mode_after=700
+29: build_readable=yes
+29: staging_probe_path=absent
+29: staging_fixture_mode_before=700
+29: staging_fixture_mode_after=700
+29: staging_fixture_readable=yes
+29: recorded_before_exit_cleanup=yes
+29: wrapper-status.txt:
+29: 143
+29: worker-exit-status.txt:
+29: 143
+29: cleanup-started.txt:
+29: reason=signal
+29: signal=TERM
+29: started_epoch=1793821233
+29: worker-pid:
+29: 69095
+29: owner_uid=501
+29: worker-trap-ready:
+29: ready
+29: worker-done:
+29: done
+29: worker-reaping:
+29: worker-release:
+29: leader-pid:
+29: 69173
+29: owner_uid=501
+29: descendant-pid:
+29: 69179
+29: owner_uid=501
+29: descendant-group:
+29: 69173
+29: owner_uid=501
+29: descendant-lease-ready:
+29: lease=held
+29: pid=69179
+29: pgid=69173
+29: uid=501
+29: started=
+29: isolation-protected-paths.txt:
+29: format=libfuturo-protected-path-diagnostics-v1
+29: candidate=checkout-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout exists=yes readable=no traversable=no mode=d--------- (0)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+29: acl_listing_end
+29: candidate=checkout-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout mode=d--------- (0) acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt: Permission denied
+29: acl_listing_end
+29: candidate=build-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build exists=yes readable=no traversable=no mode=d--------- (0)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+29: acl_listing_end
+29: candidate=build-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build mode=d--------- (0) acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt: Permission denied
+29: acl_listing_end
+29: candidate=staging-probe-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging: No such file or directory
+29: acl_listing_end
+29: candidate=staging-probe-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake: No such file or directory
+29: acl_listing_end
+29: candidate=relocated-staging-fixture path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging exists=yes readable=yes traversable=yes mode=drwx------ (700)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout mode=drwx------ (700) acl_listing_begin
+29: drwx------  13 user  staff  416 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout
+29: candidate_acl_listing_begin
+29: drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+29: acl_listing_end
+29: candidate=relocated-staging-config path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=yes readable=yes traversable=no mode=-rw------- (600)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging mode=drwx------ (700) acl_listing_begin
+29: drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+29: candidate_acl_listing_begin
+29: -rw-------  1 user  staff  0 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake
+29: acl_listing_end
+29: process_tree_cleanup: failed case=timeout worker log:
+29: process_tree_cleanup: failed case=timeout child log:
+29: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/worker/descendant.sh: line 12: /bin/ps: Operation not permitted
+29: process_tree_cleanup: failed case=timeout process facts:
+29: format=libfuturo-host-ctest-process-v1
+29: ctest_pid=69173
+29: exit_status=143
+29: signal=TERM
+29: timed_out=no
+29: elapsed_seconds=3
+29: format=libfuturo-protected-path-diagnostics-v1
+29: candidate=checkout-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout exists=yes readable=no traversable=no mode=d--------- (0)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+29: acl_listing_end
+29: candidate=checkout-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout mode=d--------- (0) acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt: Permission denied
+29: acl_listing_end
+29: candidate=build-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build exists=yes readable=no traversable=no mode=d--------- (0)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+29: acl_listing_end
+29: candidate=build-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build mode=d--------- (0) acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt: Permission denied
+29: acl_listing_end
+29: candidate=staging-probe-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging: No such file or directory
+29: acl_listing_end
+29: candidate=staging-probe-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake: No such file or directory
+29: acl_listing_end
+29: candidate=relocated-staging-fixture path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging exists=yes readable=yes traversable=yes mode=drwx------ (700)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout mode=drwx------ (700) acl_listing_begin
+29: drwx------  13 user  staff  416 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout
+29: candidate_acl_listing_begin
+29: drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+29: acl_listing_end
+29: candidate=relocated-staging-config path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=yes readable=yes traversable=no mode=-rw------- (600)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging mode=drwx------ (700) acl_listing_begin
+29: drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+29: candidate_acl_listing_begin
+29: -rw-------  1 user  staff  0 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake
+29: acl_listing_end
+29: format=libfuturo-wrapper-restoration-v1
+29: result=pass
+29: paths_protected=0
+29: checkout_mode_before=700
+29: checkout_mode_after=700
+29: checkout_readable=yes
+29: build_mode_before=700
+29: build_mode_after=700
+29: build_readable=yes
+29: staging_probe_path=absent
+29: staging_fixture_mode_before=700
+29: staging_fixture_mode_after=700
+29: staging_fixture_readable=yes
+29: recorded_before_exit_cleanup=yes
+29: process_tree_cleanup: final cleanup facts case=timeout
+29: cleanup-result.txt:
+29: case=timeout
+29: group=absent
+29: descendant=absent
+29: checkout_mode_original=700
+29: checkout_mode_at_worker_return=700
+29: build_mode_original=700
+29: build_mode_at_worker_return=700
+29: staging_fixture_mode_original=700
+29: staging_fixture_mode_observed=700
+29: staging_probe_path=absent
+29: elapsed_seconds=4
+29: original-modes.txt:
+29: checkout_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+29: checkout_mode=700
+29: build_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+29: build_mode=700
+29: staging_fixture_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+29: staging_fixture_mode=700
+29: staging_probe_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging state=absent
+29: wrapper-restoration.txt:
+29: format=libfuturo-wrapper-restoration-v1
+29: result=pass
+29: paths_protected=0
+29: checkout_mode_before=700
+29: checkout_mode_after=700
+29: checkout_readable=yes
+29: build_mode_before=700
+29: build_mode_after=700
+29: build_readable=yes
+29: staging_probe_path=absent
+29: staging_fixture_mode_before=700
+29: staging_fixture_mode_after=700
+29: staging_fixture_readable=yes
+29: recorded_before_exit_cleanup=yes
+29: wrapper-status.txt:
+29: 143
+29: worker-exit-status.txt:
+29: 143
+29: cleanup-started.txt:
+29: reason=signal
+29: signal=TERM
+29: started_epoch=1793821233
+29: worker-pid:
+29: 69095
+29: owner_uid=501
+29: worker-trap-ready:
+29: ready
+29: worker-done:
+29: done
+29: worker-reaping:
+29: worker-release:
+29: leader-pid:
+29: 69173
+29: owner_uid=501
+29: descendant-pid:
+29: 69179
+29: owner_uid=501
+29: descendant-group:
+29: 69173
+29: owner_uid=501
+29: descendant-lease-ready:
+29: lease=held
+29: pid=69179
+29: pgid=69173
+29: uid=501
+29: started=
+29: final-cleanup-result.txt:
+29: format=libfuturo-final-group-cleanup-v1
+29: label=timeout
+29: leader_pid=69173
+29: pgid=69173
+29: group_state=absent
+29: descendant_pid=69179
+29: descendant_state=absent
+29: lease_state=not-revalidated
+29: final_attempt=none
+29: survivor_seen_before_guard=0
+29: isolation-protected-paths.txt:
+29: format=libfuturo-protected-path-diagnostics-v1
+29: candidate=checkout-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout exists=yes readable=no traversable=no mode=d--------- (0)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+29: acl_listing_end
+29: candidate=checkout-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout mode=d--------- (0) acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt: Permission denied
+29: acl_listing_end
+29: candidate=build-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build exists=yes readable=no traversable=no mode=d--------- (0)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+29: acl_listing_end
+29: candidate=build-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build mode=d--------- (0) acl_listing_begin
+29: d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt: Permission denied
+29: acl_listing_end
+29: candidate=staging-probe-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging: No such file or directory
+29: acl_listing_end
+29: candidate=staging-probe-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=no readable=no traversable=no mode=absent
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+29: drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+29: candidate_acl_listing_begin
+29: ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake: No such file or directory
+29: acl_listing_end
+29: candidate=relocated-staging-fixture path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging exists=yes readable=yes traversable=yes mode=drwx------ (700)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout mode=drwx------ (700) acl_listing_begin
+29: drwx------  13 user  staff  416 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout
+29: candidate_acl_listing_begin
+29: drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+29: acl_listing_end
+29: candidate=relocated-staging-config path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=yes readable=yes traversable=no mode=-rw------- (600)
+29: container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging mode=drwx------ (700) acl_listing_begin
+29: drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+29: candidate_acl_listing_begin
+29: -rw-------  1 user  staff  0 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake
+29: acl_listing_end
+1/1 Test #29: process_tree_cleanup .............***Failed    4.36 sec
+process_tree_cleanup: canonical PID/PGID parser matrix passed; malformed group-signal calls=0
+process_tree_cleanup: timeout descendant escaped or lacks an owned process group
+process_tree_cleanup: failed case=timeout worker log:
+process_tree_cleanup: failed case=timeout child log:
+/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/worker/descendant.sh: line 12: /bin/ps: Operation not permitted
+process_tree_cleanup: failed case=timeout process facts:
+format=libfuturo-host-ctest-process-v1
+ctest_pid=69173
+exit_status=143
+signal=TERM
+timed_out=no
+elapsed_seconds=3
+format=libfuturo-protected-path-diagnostics-v1
+candidate=checkout-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout exists=yes readable=no traversable=no mode=d--------- (0)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+acl_listing_end
+candidate=checkout-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout mode=d--------- (0) acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt: Permission denied
+acl_listing_end
+candidate=build-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build exists=yes readable=no traversable=no mode=d--------- (0)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+acl_listing_end
+candidate=build-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build mode=d--------- (0) acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt: Permission denied
+acl_listing_end
+candidate=staging-probe-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging: No such file or directory
+acl_listing_end
+candidate=staging-probe-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake: No such file or directory
+acl_listing_end
+candidate=relocated-staging-fixture path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging exists=yes readable=yes traversable=yes mode=drwx------ (700)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout mode=drwx------ (700) acl_listing_begin
+drwx------  13 user  staff  416 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout
+candidate_acl_listing_begin
+drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+acl_listing_end
+candidate=relocated-staging-config path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=yes readable=yes traversable=no mode=-rw------- (600)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging mode=drwx------ (700) acl_listing_begin
+drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+candidate_acl_listing_begin
+-rw-------  1 user  staff  0 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake
+acl_listing_end
+format=libfuturo-wrapper-restoration-v1
+result=pass
+paths_protected=0
+checkout_mode_before=700
+checkout_mode_after=700
+checkout_readable=yes
+build_mode_before=700
+build_mode_after=700
+build_readable=yes
+staging_probe_path=absent
+staging_fixture_mode_before=700
+staging_fixture_mode_after=700
+staging_fixture_readable=yes
+recorded_before_exit_cleanup=yes
+process_tree_cleanup: final cleanup facts case=timeout
+cleanup-result.txt:
+case=timeout
+group=absent
+descendant=absent
+checkout_mode_original=700
+checkout_mode_at_worker_return=700
+build_mode_original=700
+build_mode_at_worker_return=700
+staging_fixture_mode_original=700
+staging_fixture_mode_observed=700
+staging_probe_path=absent
+elapsed_seconds=4
+original-modes.txt:
+checkout_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+checkout_mode=700
+build_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+build_mode=700
+staging_fixture_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+staging_fixture_mode=700
+staging_probe_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging state=absent
+wrapper-restoration.txt:
+format=libfuturo-wrapper-restoration-v1
+result=pass
+paths_protected=0
+checkout_mode_before=700
+checkout_mode_after=700
+checkout_readable=yes
+build_mode_before=700
+build_mode_after=700
+build_readable=yes
+staging_probe_path=absent
+staging_fixture_mode_before=700
+staging_fixture_mode_after=700
+staging_fixture_readable=yes
+recorded_before_exit_cleanup=yes
+wrapper-status.txt:
+143
+worker-exit-status.txt:
+143
+cleanup-started.txt:
+reason=signal
+signal=TERM
+started_epoch=1793821233
+worker-pid:
+69095
+owner_uid=501
+worker-trap-ready:
+ready
+worker-done:
+done
+worker-reaping:
+worker-release:
+leader-pid:
+69173
+owner_uid=501
+descendant-pid:
+69179
+owner_uid=501
+descendant-group:
+69173
+owner_uid=501
+descendant-lease-ready:
+lease=held
+pid=69179
+pgid=69173
+uid=501
+started=
+isolation-protected-paths.txt:
+format=libfuturo-protected-path-diagnostics-v1
+candidate=checkout-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout exists=yes readable=no traversable=no mode=d--------- (0)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+acl_listing_end
+candidate=checkout-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout mode=d--------- (0) acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt: Permission denied
+acl_listing_end
+candidate=build-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build exists=yes readable=no traversable=no mode=d--------- (0)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+acl_listing_end
+candidate=build-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build mode=d--------- (0) acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt: Permission denied
+acl_listing_end
+candidate=staging-probe-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging: No such file or directory
+acl_listing_end
+candidate=staging-probe-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake: No such file or directory
+acl_listing_end
+candidate=relocated-staging-fixture path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging exists=yes readable=yes traversable=yes mode=drwx------ (700)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout mode=drwx------ (700) acl_listing_begin
+drwx------  13 user  staff  416 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout
+candidate_acl_listing_begin
+drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+acl_listing_end
+candidate=relocated-staging-config path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=yes readable=yes traversable=no mode=-rw------- (600)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging mode=drwx------ (700) acl_listing_begin
+drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+candidate_acl_listing_begin
+-rw-------  1 user  staff  0 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake
+acl_listing_end
+process_tree_cleanup: failed case=timeout worker log:
+process_tree_cleanup: failed case=timeout child log:
+/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/worker/descendant.sh: line 12: /bin/ps: Operation not permitted
+process_tree_cleanup: failed case=timeout process facts:
+format=libfuturo-host-ctest-process-v1
+ctest_pid=69173
+exit_status=143
+signal=TERM
+timed_out=no
+elapsed_seconds=3
+format=libfuturo-protected-path-diagnostics-v1
+candidate=checkout-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout exists=yes readable=no traversable=no mode=d--------- (0)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+acl_listing_end
+candidate=checkout-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout mode=d--------- (0) acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt: Permission denied
+acl_listing_end
+candidate=build-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build exists=yes readable=no traversable=no mode=d--------- (0)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+acl_listing_end
+candidate=build-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build mode=d--------- (0) acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt: Permission denied
+acl_listing_end
+candidate=staging-probe-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging: No such file or directory
+acl_listing_end
+candidate=staging-probe-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake: No such file or directory
+acl_listing_end
+candidate=relocated-staging-fixture path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging exists=yes readable=yes traversable=yes mode=drwx------ (700)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout mode=drwx------ (700) acl_listing_begin
+drwx------  13 user  staff  416 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout
+candidate_acl_listing_begin
+drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+acl_listing_end
+candidate=relocated-staging-config path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=yes readable=yes traversable=no mode=-rw------- (600)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging mode=drwx------ (700) acl_listing_begin
+drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+candidate_acl_listing_begin
+-rw-------  1 user  staff  0 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake
+acl_listing_end
+format=libfuturo-wrapper-restoration-v1
+result=pass
+paths_protected=0
+checkout_mode_before=700
+checkout_mode_after=700
+checkout_readable=yes
+build_mode_before=700
+build_mode_after=700
+build_readable=yes
+staging_probe_path=absent
+staging_fixture_mode_before=700
+staging_fixture_mode_after=700
+staging_fixture_readable=yes
+recorded_before_exit_cleanup=yes
+process_tree_cleanup: final cleanup facts case=timeout
+cleanup-result.txt:
+case=timeout
+group=absent
+descendant=absent
+checkout_mode_original=700
+checkout_mode_at_worker_return=700
+build_mode_original=700
+build_mode_at_worker_return=700
+staging_fixture_mode_original=700
+staging_fixture_mode_observed=700
+staging_probe_path=absent
+elapsed_seconds=4
+original-modes.txt:
+checkout_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+checkout_mode=700
+build_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+build_mode=700
+staging_fixture_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+staging_fixture_mode=700
+staging_probe_path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging state=absent
+wrapper-restoration.txt:
+format=libfuturo-wrapper-restoration-v1
+result=pass
+paths_protected=0
+checkout_mode_before=700
+checkout_mode_after=700
+checkout_readable=yes
+build_mode_before=700
+build_mode_after=700
+build_readable=yes
+staging_probe_path=absent
+staging_fixture_mode_before=700
+staging_fixture_mode_after=700
+staging_fixture_readable=yes
+recorded_before_exit_cleanup=yes
+wrapper-status.txt:
+143
+worker-exit-status.txt:
+143
+cleanup-started.txt:
+reason=signal
+signal=TERM
+started_epoch=1793821233
+worker-pid:
+69095
+owner_uid=501
+worker-trap-ready:
+ready
+worker-done:
+done
+worker-reaping:
+worker-release:
+leader-pid:
+69173
+owner_uid=501
+descendant-pid:
+69179
+owner_uid=501
+descendant-group:
+69173
+owner_uid=501
+descendant-lease-ready:
+lease=held
+pid=69179
+pgid=69173
+uid=501
+started=
+final-cleanup-result.txt:
+format=libfuturo-final-group-cleanup-v1
+label=timeout
+leader_pid=69173
+pgid=69173
+group_state=absent
+descendant_pid=69179
+descendant_state=absent
+lease_state=not-revalidated
+final_attempt=none
+survivor_seen_before_guard=0
+isolation-protected-paths.txt:
+format=libfuturo-protected-path-diagnostics-v1
+candidate=checkout-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout exists=yes readable=no traversable=no mode=d--------- (0)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+acl_listing_end
+candidate=checkout-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout mode=d--------- (0) acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/checkout/CMakeLists.txt: Permission denied
+acl_listing_end
+candidate=build-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build exists=yes readable=no traversable=no mode=d--------- (0)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+acl_listing_end
+candidate=build-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build mode=d--------- (0) acl_listing_begin
+d---------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/build/CMakeCache.txt: Permission denied
+acl_listing_end
+candidate=staging-probe-directory path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging: No such file or directory
+acl_listing_end
+candidate=staging-probe-file path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=no readable=no traversable=no mode=absent
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture mode=drwx------ (700) acl_listing_begin
+drwx------  4 user  staff  128 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture
+candidate_acl_listing_begin
+ls: /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/fixture/staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake: No such file or directory
+acl_listing_end
+candidate=relocated-staging-fixture path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging exists=yes readable=yes traversable=yes mode=drwx------ (700)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout mode=drwx------ (700) acl_listing_begin
+drwx------  13 user  staff  416 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout
+candidate_acl_listing_begin
+drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+acl_listing_end
+candidate=relocated-staging-config path=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake exists=yes readable=yes traversable=no mode=-rw------- (600)
+container=/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging mode=drwx------ (700) acl_listing_begin
+drwx------  3 user  staff  96 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging
+candidate_acl_listing_begin
+-rw-------  1 user  staff  0 Nov  4 14:40 /private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.PVapzT/timeout/relocated-staging/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake
+acl_listing_end
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   4.36 sec
+
+The following tests FAILED:
+	 29 - process_tree_cleanup (Failed)
+Errors while running CTest

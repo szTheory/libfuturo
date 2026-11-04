@@ -1,0 +1,4 @@
+worker_pid=8648 uid=501 ownership=direct-child
+leader_pid=8672 pgid=8672 uid=501 ownership=private-pid-marker,job-control-group
+descendant_pid=8785 pgid=8672 uid=501 ownership=private-pid-marker,term-ignore-ready
+facts_ctest_pid_expected=8672

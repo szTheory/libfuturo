@@ -1,0 +1,14 @@
+format=libfuturo-wrapper-restoration-v1
+result=pass
+paths_protected=0
+checkout_mode_before=700
+checkout_mode_after=700
+checkout_readable=yes
+build_mode_before=700
+build_mode_after=700
+build_readable=yes
+staging_probe_path=absent
+staging_fixture_mode_before=700
+staging_fixture_mode_after=700
+staging_fixture_readable=yes
+recorded_before_exit_cleanup=yes
