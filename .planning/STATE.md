@@ -2,13 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v1.3
 milestone_name: NES Through LibFuturo
-current_phase_name: roadmap approved; Phase 9 discussion pending
-status: Ready to discuss Phase 9
-stopped_at: Phase 9 context gathered
-last_updated: "2026-11-04T01:53:36.341Z"
+current_phase: 9
+current_phase_name: context gathered; waiting on eligible external release receipt
+status: Blocked on candidate receipt; version-specific work not authorized
+stopped_at: Phase 9 gate audit complete; awaiting eligible release receipt
+last_updated: "2026-11-04T02:07:59.921Z"
 last_activity: 2026-11-04
-last_activity_desc: v1.3 roadmap approved
-state_head: 81b6fdc0f8315fba6782b1850cf6f144194a1044
+last_activity_desc: Phase 9 public gate audit completed
+state_head: 715968e34b417e02c53ae8fa623572773b871c48
 progress:
   total_phases: 2
   completed_phases: 0
@@ -24,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** The v1.3 roadmap is approved; Phase 9 is blocked pending the candidate-specific receipt and passing upstream CI evidence.
+**Current focus:** The v1.3 roadmap is approved. Phase 9 remains blocked by the missing eligible candidate receipt; v0.1.12 CI results are not eligible. See the Phase 9 external gate audit.
 
 ## Current Position
 
-Phase: Not started (roadmap approved; Phase 9 discussion pending)
+Phase: 9 — context gathered; waiting on eligible external release receipt
 Plan: —
-Status: Ready to discuss Phase 9
-Last activity: 2026-11-04 — v1.3 roadmap approved
+Status: Blocked on candidate receipt; version-specific work not authorized
+Last activity: 2026-11-04 — Phase 9 public gate audit completed
 
 
 ## Performance Metrics
@@ -199,7 +200,7 @@ None yet.
 - **One-time publication/CI authority:** `szTheory/libfuturo` is public from the approved 20-file source-only tree under Apache-2.0. Run 41255584562 was the single approved hosted dispatch and succeeded. Its allowance is spent; no further hosted dispatch or retry is authorized by that approval.
 - **Phase 08 LaunchServices finding:** Earlier app-open attempts from inside the workspace sandbox failed before returning an app instance. The retained bundle passed its no-launch preflight, and the focused smoke plus canonical relocated-host run passed outside that sandbox. The sandbox boundary is the leading explanation, but remains an inference. The original no-launch stop is cleared; future errors preserve sanitized bundle evidence. See [08-01 execution status](phases/08-native-audio-output/08-01-EXECUTION-STATUS.md).
 - **v1.2 follow-ups:** The host does not validate the full audio format tuple before interpreting PCM, the outer host timeout is shorter than the nested smoke timeout, and both UI reviews recommend further status/sizing polish. These are non-blocking and remain in [the v1.2 audit](milestones/v1.2-MILESTONE-AUDIT.md).
-- v1.3 Phase 9 is blocked pending the candidate-specific published package/profile/licensed-scenario receipt and passing exact-candidate plus resulting-main CI evidence; research found the v0.1.12 release record but not this receipt, and live CI was not queried.
+- Phase 9 remains blocked: v0.1.12 is the latest public release, and its exact-tag and resulting-main CI runs passed, but the approved roadmap bars it as a substitute. No complete receipt for the intended candidate's version-bound profile, licensed scenario digest, and use/notice terms was found in the reviewed release materials. See [Phase 9 external gate audit](phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md).
 
 ## Deferred Items
 
@@ -207,10 +208,10 @@ No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale 
 
 ## Session Continuity
 
-Last session: 2026-11-04T01:53:36.328Z
-Stopped at: Phase 9 context gathered
-Resume file: .planning/phases/09-released-package-gate-and-installed-consumer/09-CONTEXT.md
-Next useful action: Run $gsd-plan-phase 9 for bounded candidate-independent prep; stop before version-specific work until the external gate passes.
+Last session: 2026-11-04T02:07:59.899Z
+Stopped at: Phase 9 gate audit complete; awaiting eligible release receipt
+Resume file: .planning/phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md
+Next useful action: Have the intended candidate publisher publish the complete receipt and matching passing CI records; then recheck the Phase 9 gate.
 
 ## Operator Next Steps
 
