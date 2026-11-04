@@ -66,7 +66,7 @@ status: complete
 - Reconciled only completed full-route coverage in [AJD](../261104-ajd-validate-and-reject-unsupported-or-misma/261104-ajd-SUMMARY.md) and [BJ7](../261104-bj7-increase-the-outer-relocated-macos-host-/261104-bj7-SUMMARY.md). Both remain `Gaps` because behavior-specific evidence is still missing.
 - Kept Phase 9's external receipt and notice gate unchanged.
 
-## Verification and Limits
+## Evidence and Limits
 
 The root suite passed 30/30 CTests and the required-result validator passed 35/35. The relocated host passed `host_tracer`, `host_content`, `host_input`, `host_input_session`, `host_timing`, `host_display`, `host_audio`, `native_window_smoke`, `native_smoke_cleanup_controls`, `native_smoke_protocol_controls`, `native_open_retry`, and `native_lifecycle`.
 
@@ -89,7 +89,7 @@ No source, test, CI, dependency, Phase 9, or external project changes were made.
 
 ## Self-Check
 
-PASSED — the canonical log, exit, evidence tree, summary, verification report, and both reconciled records exist. Evidence commit `dac5d3a` is reachable from HEAD; the Quick row and continuity update are staged for the final records commit.
+PASSED — the canonical log, exit, evidence tree, summary, verification report, and both reconciled records exist. Evidence commit `dac5d3a` and final records commit `35b6de3` are reachable from HEAD; the Quick row is `Verified`.
 
 ---
 *Quick task: 261104-cop*
