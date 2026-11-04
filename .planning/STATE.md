@@ -5,11 +5,11 @@ milestone_name: NES Through LibFuturo
 current_phase: 9
 current_phase_name: context gathered; waiting on eligible external release receipt
 status: Blocked on candidate receipt; version-specific work not authorized
-stopped_at: Phase 9 local dependency boundary rechecked; awaiting eligible release receipt
-last_updated: "2026-11-04T03:09:52.301Z"
+stopped_at: Phase 9 external receipt and notice gap recorded; awaiting publisher
+last_updated: "2026-11-04T03:19:34.765Z"
 last_activity: 2026-11-04
 last_activity_desc: Phase 9 upstream qualification status checked
-state_head: fd43ee53eb90d353b855e2d1d28f8d4d7e57bcd8
+state_head: 7f5c16c7e942e71686cade93434bbedab69097a8
 progress:
   total_phases: 2
   completed_phases: 0
@@ -25,7 +25,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** The v1.3 roadmap is approved. Phase 9 acceptance remains blocked by the unpublished candidate receipt/package and failed exact-head CI. PR #64 marks its profile candidate-only and release binding pending; its DABG scenario identity and Zlib source license are not yet bound by a release receipt. No durable provider-independent Phase 9 code task was identified. See the external gate audit.
+**Current focus:** Phase 9 acceptance remains blocked: the proposed receipt is not release-bound and omits explicit DABG source/license/use/notice evidence; its required exact-head CI failed. No durable provider-independent code task is available. See the external gate audit.
 
 ## Current Position
 
@@ -202,6 +202,7 @@ None yet.
 - **v1.2 follow-ups:** The host does not validate the full audio format tuple before interpreting PCM, the outer host timeout is shorter than the nested smoke timeout, and both UI reviews recommend further status/sizing polish. These are non-blocking and remain in [the v1.2 audit](milestones/v1.2-MILESTONE-AUDIT.md).
 - Phase 9 remains blocked: v0.1.12 is the latest public release, and its exact-tag and resulting-main CI runs passed, but the approved roadmap bars it as a substitute. No complete receipt for the intended candidate's version-bound profile, licensed scenario digest, and use/notice terms was found in the reviewed release materials. See [Phase 9 external gate audit](phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md).
 - Upstream PR #64 is not an eligible release: it remains open and its latest exact-head hosted CI run 41756835289 failed with CI required failure; published receipt and exact-candidate/resulting-main passing CI remain outstanding. See phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md.
+- The PR #64 receipt generator records the DABG ROM digest but omits its upstream source commit, Zlib license identity, permitted-use terms, and notice location/digest; the current third-party notices and install rules do not include a DABG notice. GATE-01 remains unmet until the published receipt and source distribution resolve this. See phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md.
 
 ## Deferred Items
 
@@ -209,10 +210,10 @@ No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale 
 
 ## Session Continuity
 
-Last session: 2026-11-04T03:09:52.288Z
-Stopped at: Phase 9 local dependency boundary rechecked; awaiting eligible release receipt
+Last session: 2026-11-04T03:19:34.751Z
+Stopped at: Phase 9 external receipt and notice gap recorded; awaiting publisher
 Resume file: .planning/phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md
-Next useful action: The intended candidate publisher must publish the final package/source/build/profile identity and receipt binding the DABG scenario digest to its permitted-use and notice terms, plus the required passing CI records; then recheck the Phase 9 gate.
+Next useful action: Nesturbator's publisher must add DABG source/license/permitted-use/notice evidence to the release receipt, preserve the required source notice, publish the eligible release with passing provider release checks, and provide passing exact-candidate/resulting-main CI records; then recheck LibFuturo's gate.
 
 ## Operator Next Steps
 
