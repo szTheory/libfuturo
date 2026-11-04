@@ -857,7 +857,9 @@ if [ "$HOST_MODE" -eq 1 ]; then
   else
     exit "$?"
   fi
-  if run_isolated_stage macos-host 90 ctest \
+  # Leave 60 s beyond the 120 s native_window_smoke limit for remaining tests and teardown;
+  # this bounds the aggregate route rather than summing every test's maximum allowance.
+  if run_isolated_stage macos-host 180 ctest \
       --test-dir "$HOST_CONSUMER_BUILD" --output-on-failure --verbose \
       --no-tests=error --stop-on-failure \
       --output-junit "$SCRATCH/macos-host.junit.xml"; then
