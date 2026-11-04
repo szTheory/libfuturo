@@ -5,11 +5,11 @@ milestone_name: NES Through LibFuturo
 current_phase: 9
 current_phase_name: context gathered; waiting on eligible external release receipt
 status: Blocked on candidate receipt; version-specific work not authorized
-stopped_at: Debug session avfaudio-host-timing confirmed a workspace-sandbox AVFAudio boundary; focused host_timing passes outside it, while the full canonical route remains unverified
-last_updated: "2026-11-04T14:07:10Z"
+stopped_at: Completed quick task 261104-cop; one outside-sandbox canonical route passed and residual behavior gaps remain
+last_updated: "2026-11-04T14:46:39.786Z"
 last_activity: 2026-11-04
-last_activity_desc: Resolved the repeated host_timing abort as a workspace-sandbox AVFAudio boundary; next run the full canonical check outside the sandbox
-state_head: "0bd6c99711ec80f487d47a6ff9a3338e3c7f37a9"
+last_activity_desc: Completed the single outside-sandbox canonical route and reconciled full-route evidence; preserve metadata failure-injection and signal-cancellation gaps
+state_head: dac5d3a7b74fbb5ae78a75f612969c3049f9a8e7
 progress:
   total_phases: 2
   completed_phases: 0
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 9 acceptance remains blocked: the proposed receipt is not release-bound and omits explicit DABG source/license/use/notice evidence; its required exact-head CI failed. Keep progressing on independent LibFuturo follow-ups through GSD Quick. The HOST-05 audio metadata guard is recorded in [quick task 261104-ajd](quick/261104-ajd-validate-and-reject-unsupported-or-misma/261104-ajd-SUMMARY.md) with a remaining installed-host verification gap.
+**Current focus:** Phase 9 acceptance remains blocked: the proposed receipt is not release-bound and omits explicit DABG source/license/use/notice evidence; its required exact-head CI failed. Keep progressing on independent LibFuturo follow-ups through GSD Quick. The HOST-05 guard in [quick task 261104-ajd](quick/261104-ajd-validate-and-reject-unsupported-or-misma/261104-ajd-SUMMARY.md) now has passing full-route evidence; invalid-result injection and metadata cleanup remain unverified.
 
 ## Current Position
 
 Phase: 9 — context gathered; waiting on eligible external release receipt
 Plan: —
 Status: Blocked on candidate receipt; version-specific work not authorized
-Last activity: 2026-11-04 — Debug session confirmed the recurring AVFAudio abort is sandbox-specific; complete route requalification remains
+Last activity: 2026-11-04 — Quick task 261104-cop passed the full canonical route outside the workspace sandbox; metadata failure injection and live signal cancellation remain unverified
 
 
 ## Performance Metrics
@@ -210,6 +210,7 @@ None yet.
 |---|-------------|------|--------|--------|-----------|
 | 261104-ajd | Validate and reject unsupported or mismatched audio metadata before the macOS host interprets PCM | 2026-11-04 | ec38140 | Gaps | [261104-ajd-validate-and-reject-unsupported-or-misma](./quick/261104-ajd-validate-and-reject-unsupported-or-misma/) |
 | 261104-bj7 | Increase the outer relocated macOS-host CTest timeout to 180 seconds | 2026-11-04 | 0bd6c99 | Gaps | [261104-bj7-increase-the-outer-relocated-macos-host-](./quick/261104-bj7-increase-the-outer-relocated-macos-host-/) |
+| 261104-cop | Run one full canonical check outside the workspace sandbox after confirming the AVFAudio boundary, then reconcile the earlier host verification records | 2026-11-04 | dac5d3a | Verified | [261104-cop-run-one-full-canonical-check-outside-the](./quick/261104-cop-run-one-full-canonical-check-outside-the/) |
 
 ## Deferred Items
 
@@ -217,13 +218,13 @@ No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale 
 
 ## Session Continuity
 
-Last session: 2026-11-04T14:04:30Z
-Stopped at: Debug session `avfaudio-host-timing` resolved the repeated `host_timing` abort: the identical current executable and fixture fail inside the workspace sandbox and pass outside it. Four bounded outside-sandbox focused runs passed; no source change was needed. The full canonical route and `host_audio`/native-window coverage remain unverified. Phase 9 remains blocked on publisher evidence.
-Resume file: .planning/debug/resolved/avfaudio-host-timing.md
-Next useful action: Run `./scripts/check.sh` once through the authorized outside-sandbox path. If it passes, refresh the 261104-ajd and 261104-bj7 verification records with the full-route evidence, while keeping metadata failure-injection and signal-cancellation gaps explicit. When new Nesturbator release evidence arrives, refresh Phase 9 with `$gsd-discuss-phase 9`; plan only if the gate changes.
+Last session: 2026-11-04T14:46:39.773Z
+Stopped at: Completed quick task 261104-cop; one outside-sandbox canonical route passed and residual behavior gaps remain
+Resume file: .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/261104-cop-SUMMARY.md
+Next useful action: If another independent follow-up is selected, use `$gsd-quick` to scope the metadata rejection/cleanup and `run_bounded` signal-cancellation paths; do not repeat the full canonical route for those distinct gaps. When new Nesturbator release evidence arrives, refresh Phase 9 with `$gsd-discuss-phase 9`; plan only if the external gate changes.
 
 ## Operator Next Steps
 
 
 - While Phase 9's external release receipt and notice gap remain open, continue independent LibFuturo work through `$gsd-quick`; do not re-litigate or plan against the unchanged gate.
-- Next independent follow-up: perform one full canonical `./scripts/check.sh` run outside the workspace sandbox, now that focused same-binary comparisons confirmed the sandbox boundary. Reconcile the earlier installed-host task gaps only if this route reaches and passes them. Keep Phase 9 parked until upstream supplies the eligible receipt and passing provider evidence; then run `$gsd-discuss-phase 9` before `$gsd-plan-phase 9`.
+- Next independent follow-up: use `$gsd-quick` to scope the remaining metadata failure/cleanup and live signal-cancellation evidence. The full canonical route has already passed once and must not be repeated for these separate behaviors. Keep Phase 9 parked until upstream supplies the eligible receipt and passing provider evidence; then run `$gsd-discuss-phase 9` before `$gsd-plan-phase 9`.
