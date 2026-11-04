@@ -1223,9 +1223,11 @@ static LFProductionViewResult lf_compare_production_geometry(
     case LFHostContentFeedbackUninitialized:
       return NO;
   }
-  const BOOL changed = _contentFeedbackState != state ||
-                       !((_contentBasename == nil && basename == nil) ||
-                         [_contentBasename isEqualToString:basename]);
+  const BOOL basenameMatches =
+      _contentBasename == nil
+          ? basename == nil
+          : basename != nil && [_contentBasename isEqualToString:basename];
+  const BOOL changed = _contentFeedbackState != state || !basenameMatches;
   if (!changed) {
     return YES;
   }

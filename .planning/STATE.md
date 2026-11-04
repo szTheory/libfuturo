@@ -6,10 +6,10 @@ current_phase: 9
 current_phase_name: context gathered; waiting on eligible external release receipt
 status: Blocked on candidate receipt; version-specific work not authorized
 stopped_at: Completed independent Quick task 261104-mjg native host polish; Phase 9 awaits eligible Nesturbator release evidence
-last_updated: "2026-11-04T23:23:46Z"
+last_updated: "2026-11-04T23:53:09Z"
 last_activity: 2026-11-04
-last_activity_desc: Completed Quick 261104-mjg with focused native host polish and post-review verification; Phase 9 remains parked
-state_head: 5b09daf82fb0b8d3ca13a02c51fd9aa6139a98d4
+last_activity_desc: Completed candidate-independent quality audit and fixed one analyzer-detected nil argument; Phase 9 remains parked
+state_head: 7e3f12795874c1b062de9758b3b0b1adb181f1e1
 progress:
   total_phases: 2
   completed_phases: 0
@@ -25,7 +25,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 9 acceptance remains blocked: the proposed receipt is not release-bound and omits explicit DABG source/license/use/notice evidence; its required exact-head CI failed. The candidate-independent native host loading/menu/window/error polish is complete with focused local verification in [quick task 261104-mjg](quick/261104-mjg-polish-native-host-loading-menu-window-s/261104-mjg-SUMMARY.md). The audio metadata refusal path and relocated consumer cancellation checks remain covered by [quick task 261104-dyr](quick/261104-dyr-exercise-unsupported-audio-profile-and-r/261104-dyr-SUMMARY.md) and [quick task 261104-g20](quick/261104-g20-exercise-the-live-run-bounded-signal-can/261104-g20-SUMMARY.md); the outer timeout evidence is in [quick task 261104-cop](quick/261104-cop-run-one-full-canonical-check-outside-the/261104-cop-VERIFICATION.md). Do not repeat the canonical route for these closed follow-ups. Keep Phase 9 parked until eligible upstream release evidence arrives.
+**Current focus:** Phase 9 acceptance remains blocked: the proposed receipt is not release-bound and omits explicit DABG source/license/use/notice evidence; its required exact-head CI failed. The candidate-independent native host loading/menu/window/error polish is complete with focused local verification in [quick task 261104-mjg](quick/261104-mjg-polish-native-host-loading-menu-window-s/261104-mjg-SUMMARY.md). The audio metadata refusal path and relocated consumer cancellation checks remain covered by [quick task 261104-dyr](quick/261104-dyr-exercise-unsupported-audio-profile-and-r/261104-dyr-SUMMARY.md) and [quick task 261104-g20](quick/261104-g20-exercise-the-live-run-bounded-signal-can/261104-g20-SUMMARY.md); the outer timeout evidence is in [quick task 261104-cop](quick/261104-cop-run-one-full-canonical-check-outside-the/261104-cop-VERIFICATION.md). A candidate-independent software-quality audit found no systemic CI/DX gap and fixed one Clang-detected optional-string contract issue; recommendations and scope limits are in [the quality audit](research/software-quality-audit-2026-11-04.md). Do not repeat the canonical route for these closed follow-ups. Keep Phase 9 parked until eligible upstream release evidence arrives.
 
 ## Current Position
 
@@ -190,7 +190,7 @@ Accepted product decisions are in [PROJECT.md](PROJECT.md#key-decisions); workin
 
 ### Pending Todos
 
-None yet.
+None selected. See [the software-quality audit](research/software-quality-audit-2026-11-04.md) for the ranked, evidence-backed follow-up candidate.
 
 ### Blockers/Concerns
 
@@ -221,10 +221,10 @@ No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale 
 
 ## Session Continuity
 
-Last session: 2026-11-04T23:23:46Z
-Stopped at: Quick task 261104-mjg is implemented, independently reviewed, and verified in the isolated worktree. This host work is independent of Phase 9; the existing release-receipt stop remains unchanged.
-Resume file: .planning/quick/261104-mjg-polish-native-host-loading-menu-window-s/261104-mjg-SUMMARY.md
-Next useful action: No additional independent follow-up is selected. Keep Phase 9 blocked without repeating prior provider checks. When eligible Nesturbator release-bound receipt and passing provider evidence arrive, run `$gsd-discuss-phase 9`, then `$gsd-plan-phase 9` against the refreshed evidence.
+Last session: 2026-11-04T23:53:09Z
+Stopped at: Candidate-independent software-quality audit and one narrow source fix are recorded; Phase 9 release-receipt stop remains unchanged.
+Resume file: .planning/research/software-quality-audit-2026-11-04.md
+Next useful action: If continuing independent quality work, use `$gsd-quick "Evaluate an advisory Apple Clang analyzer using CMake compile_commands.json; measure usefulness and runtime; do not add hosted CI"`. Keep Phase 9 blocked without repeating provider checks. When eligible Nesturbator release-bound receipt and passing provider evidence arrive, run `$gsd-discuss-phase 9`, then `$gsd-plan-phase 9` against the refreshed evidence.
 
 ## Operator Next Steps
 
