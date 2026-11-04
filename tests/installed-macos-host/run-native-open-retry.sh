@@ -50,7 +50,9 @@ cleanup() {
   if [ "$STATUS" -ne 0 ]; then
     stop_test_app
     stop_open_launcher
-    for PROGRESS_FILE in "$SCRATCH/result.txt.progress" "$SCRATCH/cli-result.txt.progress"; do
+    for PROGRESS_FILE in "$SCRATCH/result.txt.progress" \
+      "$SCRATCH/cli-result.txt.progress" \
+      "$SCRATCH/scheduler-result.txt.progress"; do
       if [ -f "$PROGRESS_FILE" ]; then
         echo 'native host open retry: test progress follows' >&2
         /bin/cat "$PROGRESS_FILE" >&2
