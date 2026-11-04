@@ -152,6 +152,7 @@ target_compile_options(installed_macos_host PRIVATE
 add_executable(host_tracer
   LFHostTests.m LFHostSession.m LFContentReader.m LFDisplayAdapter.m
   LFAudioBufferPool.c LFAudioOutput.m)
+target_compile_definitions(host_tracer PRIVATE LF_HOST_SESSION_TESTING=1)
 target_include_directories(host_tracer PRIVATE "${MUHTARI_ORACLE_INCLUDE_DIR}")
 target_link_libraries(host_tracer PRIVATE
   libfuturo::libfuturo

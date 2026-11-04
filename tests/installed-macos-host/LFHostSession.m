@@ -2,6 +2,9 @@
 #import "LFHost.h"
 #import "LFContentReader.h"
 #import "LFAudioOutput.h"
+#if defined(LF_HOST_SESSION_TESTING)
+#import "LFHostSessionTesting.h"
+#endif
 
 #include "LFHostAudioMetadata.h"
 #include <libfuturo/libfuturo.h>
@@ -107,6 +110,11 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   LFHostFrame *_latestFrame;
   NSMutableArray<LFHostStopCompletion> *_stopCompletions;
   LFContentReader *_contentReader;
+#if defined(LF_HOST_SESSION_TESTING)
+  LFHostSessionProfileMutation _testingProfileMutation;
+  LFHostSessionResultMutation _testingResultMutation;
+  BOOL _testingConfigurationSet;
+#endif
 }
 
 - (instancetype)initWithFrameHandler:(LFHostFrameHandler)frameHandler {
@@ -175,6 +183,26 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   }
   return self;
 }
+
+#if defined(LF_HOST_SESSION_TESTING)
+- (BOOL)configureTestingBeforeOpenWithProfileMutation:
+            (LFHostSessionProfileMutation)profileMutation
+    resultMutation:(LFHostSessionResultMutation)resultMutation
+      contentReader:(LFContentReader *)contentReader {
+  @synchronized(self) {
+    if (_stopping || _opening || _opened || _testingConfigurationSet) {
+      return NO;
+    }
+    _testingConfigurationSet = YES;
+    _testingProfileMutation = [profileMutation copy];
+    _testingResultMutation = [resultMutation copy];
+    if (contentReader != nil) {
+      _contentReader = contentReader;
+    }
+    return YES;
+  }
+}
+#endif
 
 - (BOOL)isStopping {
   @synchronized(self) {
@@ -272,6 +300,18 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     advanceStatus = lf_advance(_instance, &request, &result);
   }
   [self releaseCoreCall];
+#if defined(LF_HOST_SESSION_TESTING)
+  if (inputStatus == LF_OK && advanceStatus == LF_OK) {
+    LFHostSessionResultMutation mutation = nil;
+    @synchronized(self) {
+      mutation = _testingResultMutation;
+      _testingResultMutation = nil;
+    }
+    if (mutation != nil) {
+      mutation(&result);
+    }
+  }
+#endif
   if (inputStatus != LF_OK || advanceStatus != LF_OK ||
       result.requested_units != 1U || result.actual_units != 1U ||
       result.overshoot_units != 0U || result.video_valid != 1U ||
@@ -526,6 +566,16 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     if (canOpen) {
       _opening = YES;
     }
+#if defined(LF_HOST_SESSION_TESTING)
+    else if (path.length == 0U && !_stopping && !_opening && !_opened) {
+      /* An empty-path rejection is terminal for this configuration attempt.
+         Drop test callbacks here so a block that captured the session cannot
+         keep the rejected session alive through a retain cycle. */
+      _testingProfileMutation = nil;
+      _testingResultMutation = nil;
+      _testingConfigurationSet = NO;
+    }
+#endif
   }
   if (!canOpen) {
     [self deliverOpenCompletion:completion success:NO
@@ -560,6 +610,18 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     const lf_status profileStatus =
         lf_get_profile("muhtari-ntsc-v1", NULL, &self->_profile);
     [self releaseCoreCall];
+#if defined(LF_HOST_SESSION_TESTING)
+    if (profileStatus == LF_OK) {
+      LFHostSessionProfileMutation mutation = nil;
+      @synchronized(self) {
+        mutation = self->_testingProfileMutation;
+        self->_testingProfileMutation = nil;
+      }
+      if (mutation != nil) {
+        mutation(&self->_profile);
+      }
+    }
+#endif
     NSString *message = nil;
     if (profileStatus != LF_OK || ![self profileIsSupported:&message]) {
       if (message == nil) {
@@ -770,6 +832,12 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       self->_observer(LFHostSessionEventOutputBuffersReleased, nil, nil, 0U,
                       0U);
     }
+#if defined(LF_HOST_SESSION_TESTING)
+    @synchronized(self) {
+      self->_testingProfileMutation = nil;
+      self->_testingResultMutation = nil;
+    }
+#endif
     self->_videoBytes = 0U;
     self->_audioCapacity = 0U;
     NSArray<LFHostStopCompletion> *completions = nil;
