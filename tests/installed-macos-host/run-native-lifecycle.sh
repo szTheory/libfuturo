@@ -85,6 +85,7 @@ run_case() {
   if [ ! -f "$RESULT_FILE" ] || ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT_FILE"; then
     echo "native host lifecycle: $CASE_NAME did not produce its exact result" >&2
     [ ! -f "$RESULT_FILE" ] || /bin/cat "$RESULT_FILE" >&2
+    [ ! -f "$RESULT_FILE.progress" ] || /bin/cat "$RESULT_FILE.progress" >&2
     return 1
   fi
   /bin/cat "$RESULT_FILE"

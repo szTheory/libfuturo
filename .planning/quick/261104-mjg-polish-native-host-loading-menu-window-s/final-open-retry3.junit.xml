@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Darwin-cc"
+	tests="1"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname="Mac"
+	time="16"
+	timestamp="2026-11-04T17:32:29"
+	>
+	<testcase name="native_open_retry" classname="native_open_retry" time="16.5431" status="run">
+		<properties/>
+		<system-out>installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass
+installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass
+installed_macos_host: scheduler=overflow cleanup=before-alert retry=presented result=pass
+native_host_ui: result=pass
+</system-out>
+	</testcase>
+</testsuite>

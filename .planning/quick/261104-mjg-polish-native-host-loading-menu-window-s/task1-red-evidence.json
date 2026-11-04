@@ -1,0 +1,12 @@
+{
+  "command": "ctest --test-dir build/quick-261104-mjg-host -R '^native_open_retry$' --output-on-failure --no-tests=error --output-log $PWD/.planning/quick/261104-mjg-polish-native-host-loading-menu-window-s/task1-red.log --output-junit $PWD/.planning/quick/261104-mjg-polish-native-host-loading-menu-window-s/task1-red.junit.xml",
+  "exitCode": 8,
+  "targetTest": "native_open_retry",
+  "targetFile": "tests/installed-macos-host/main.m",
+  "expected": "The initial native window exposes the no-content title before the picker opens.",
+  "actual": "The behavioral assertion ran and observed the unchanged title libfuturo; native_open_retry failed on the assertion marker, not compilation or setup.",
+  "reportPath": ".planning/quick/261104-mjg-polish-native-host-loading-menu-window-s/task1-red.junit.xml",
+  "runStartedAt": "2026-11-04T16:47:24-05:00",
+  "reportModifiedAt": "2026-11-04T16:47:25-05:00",
+  "output": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"Darwin-cc\"\n\ttests=\"1\"\n\tfailures=\"1\"\n\tdisabled=\"0\"\n\tskipped=\"0\"\n\thostname=\"Mac\"\n\ttime=\"1\"\n\ttimestamp=\"2026-11-04T16:47:24\"\n\t>\n\t<testcase name=\"native_open_retry\" classname=\"native_open_retry\" time=\"1.06616\" status=\"fail\">\n\t\t<failure message=\"Failed\"/>\n\t\t<properties/>\n\t\t<system-out>native host open retry: app assertion failed\ntest-assertion-failed: initial-feedback expected=No-content actual=libfuturo\nnative host open retry: test progress follows\ntest-assertion-failed: initial-feedback expected=No-content actual=libfuturo\n</system-out>\n\t</testcase>\n</testsuite>\n"
+}

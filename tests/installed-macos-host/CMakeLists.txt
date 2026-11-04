@@ -359,7 +359,7 @@ if(BUILD_TESTING)
   )
   set_tests_properties(native_open_retry PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass"
+      "native_host_ui: result=pass"
     TIMEOUT 60
   )
 

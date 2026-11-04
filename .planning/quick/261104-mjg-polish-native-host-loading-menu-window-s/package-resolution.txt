@@ -1,0 +1,28 @@
+Focused consumer package resolution
+===================================
+
+The host consumer was configured against the fresh isolated install prefix
+build/quick-261104-mjg-prefix. CMake's generated installed_macos_host link
+command resolves these imported static targets from that prefix:
+
+  libfuturo::libfuturo -> lib/liblibfuturo.a
+  nesturbator::nesturbator -> lib/libnesturbator.a
+  muhtari::muhtari -> lib/libmuhtari.a
+
+The installed libfuturo target declares the Nesturbator and Muhtari imported
+targets as link-only dependencies. The generated app link command contains
+all three resolved archive paths and the expected AppKit/Foundation,
+QuartzCore/CoreGraphics, UniformTypeIdentifiers and AVFAudio frameworks.
+
+SHA-256 of the actual installed archives linked by the host:
+
+  lib/liblibfuturo.a
+    8fbd77c50e22e4fef1fc65d8c6539be7d6c8adeb96c365e9318f71db28e2d995
+  lib/libnesturbator.a
+    c969aa9a674ade782b40dd21810007768a745d34bcda4441946f9536cf00545a
+  lib/libmuhtari.a
+    2327f9d28ab6de5c811d882cc1f31f0165bb101c5d821b617bb9923a4f7aa076
+
+The consumed generated Muhtari fixture is identified separately in
+fixture-identity.txt. This record identifies only this local focused build;
+it is not release qualification or a Nesturbator package receipt.

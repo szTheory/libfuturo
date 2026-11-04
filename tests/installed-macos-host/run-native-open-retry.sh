@@ -19,6 +19,7 @@ MALFORMED_PATH=$SCRATCH/malformed.a78
 UNSUPPORTED_PATH=$SCRATCH/unsupported.a78
 RESULT_FILE=$SCRATCH/result.txt
 CLI_RESULT_FILE=$SCRATCH/cli-result.txt
+SCHEDULER_RESULT_FILE=$SCRATCH/scheduler-result.txt
 OPEN_PID=
 current_test_pids() {
   if [ -z "$RESULT_FILE" ]; then
@@ -75,13 +76,19 @@ trap 'exit 143' TERM
 
 wait_for_result() {
   EXPECTED=$1
+  PROGRESS_FILE=$RESULT_FILE.progress
   ATTEMPT=0
-  while [ ! -f "$RESULT_FILE" ] && [ "$ATTEMPT" -lt 200 ]; do
+  while [ ! -f "$RESULT_FILE" ] && [ "$ATTEMPT" -lt 140 ]; do
+    if [ -f "$PROGRESS_FILE" ] && /usr/bin/grep -Fq 'test-assertion-failed:' "$PROGRESS_FILE"; then
+      echo 'native host open retry: app assertion failed' >&2
+      /bin/cat "$PROGRESS_FILE" >&2
+      return 1
+    fi
     /bin/sleep 0.1
     ATTEMPT=$((ATTEMPT + 1))
   done
   if [ ! -f "$RESULT_FILE" ]; then
-    echo 'native host open retry: app produced no result within 20 seconds' >&2
+    echo 'native host open retry: app produced no result within 14 seconds' >&2
     return 1
   fi
   if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT_FILE"; then
@@ -90,12 +97,12 @@ wait_for_result() {
     return 1
   fi
   ATTEMPT=0
-  while [ -n "$(current_test_pids)" ] && [ "$ATTEMPT" -lt 50 ]; do
+  while [ -n "$(current_test_pids)" ] && [ "$ATTEMPT" -lt 20 ]; do
     /bin/sleep 0.1
     ATTEMPT=$((ATTEMPT + 1))
   done
   if [ -n "$(current_test_pids)" ]; then
-    echo 'native host open retry: app wrote success but did not exit' >&2
+    echo 'native host open retry: app wrote success but did not exit within 2 seconds' >&2
     return 1
   fi
   stop_open_launcher
@@ -129,3 +136,15 @@ CLI_EXPECTED='installed_macos_host: cli=invalid-load error=after-cleanup retry=p
   --test-result-file "$CLI_RESULT_FILE" &
 OPEN_PID=$!
 wait_for_result "$CLI_EXPECTED"
+
+RESULT_FILE=$SCHEDULER_RESULT_FILE
+SCHEDULER_EXPECTED='installed_macos_host: scheduler=overflow cleanup=before-alert retry=presented result=pass'
+/usr/bin/open -n -a "$APP_BUNDLE" --args \
+  --content "$CONTENT_PATH" \
+  --test-scheduler-retry "$CONTENT_PATH" \
+  --test-close-after-presentations 2 \
+  --test-result-file "$SCHEDULER_RESULT_FILE" &
+OPEN_PID=$!
+wait_for_result "$SCHEDULER_EXPECTED"
+
+echo 'native_host_ui: result=pass'

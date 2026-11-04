@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Darwin-cc"
+	tests="1"
+	failures="1"
+	disabled="0"
+	skipped="0"
+	hostname="Mac"
+	time="0"
+	timestamp="2026-11-04T17:32:03"
+	>
+	<testcase name="native_open_retry" classname="native_open_retry" time="0.864704" status="fail">
+		<failure message="Failed"/>
+		<properties/>
+		<system-out>native host open retry: app assertion failed
+feedback: state=1 title=libfuturo — No content generation=0
+announcement: count=1 text=No content is open.
+window: visible=1 key=1 screens=1 content=680x540
+minimum-size-before: window=0x8546d8280 number=289379 visible=1 attached=1 frame=680x572 content=680x540 content-min=408x302 frame-min-property=408x334 required-frame=408x334 request=328x222
+minimum-size-after: window=0x8546d8280 number=289379 frame=328x254 content=328x222 bounds=328x222
+native_host_ui: resize-hook=clamped minimum=408x302 content=408x302 display=320x242 legend=276 open-x=304 result=pass
+panel: step=0
+test-assertion-failed: open-action stage=open-sheet expected-enabled=0 button=0 menu=0 key-handled=1 panel-stable=1
+test-assertion-failed: open-action stage=open-sheet expected-enabled=0 button=0 menu=0 key-handled=1 panel-stable=1
+native host open retry: test progress follows
+feedback: state=1 title=libfuturo — No content generation=0
+announcement: count=1 text=No content is open.
+window: visible=1 key=1 screens=1 content=680x540
+minimum-size-before: window=0x8546d8280 number=289379 visible=1 attached=1 frame=680x572 content=680x540 content-min=408x302 frame-min-property=408x334 required-frame=408x334 request=328x222
+minimum-size-after: window=0x8546d8280 number=289379 frame=328x254 content=328x222 bounds=328x222
+native_host_ui: resize-hook=clamped minimum=408x302 content=408x302 display=320x242 legend=276 open-x=304 result=pass
+panel: step=0
+test-assertion-failed: open-action stage=open-sheet expected-enabled=0 button=0 menu=0 key-handled=1 panel-stable=1
+test-assertion-failed: open-action stage=open-sheet expected-enabled=0 button=0 menu=0 key-handled=1 panel-stable=1
+</system-out>
+	</testcase>
+</testsuite>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Darwin-cc"
+	tests="1"
+	failures="1"
+	disabled="0"
+	skipped="0"
+	hostname="Mac"
+	time="0"
+	timestamp="2026-11-04T17:18:11"
+	>
+	<testcase name="native_open_retry" classname="native_open_retry" time="0.349016" status="fail">
+		<failure message="Failed"/>
+		<properties/>
+		<system-out>native host open retry: app assertion failed
+feedback: state=1 title=libfuturo — No content generation=0
+announcement: count=1 text=No content is open.
+window: visible=1 key=1 screens=1 content=680x540
+test-assertion-failed: minimum-geometry min=408x302 actual=328x222 video=160x121 legend=196x20 open-x=224
+native host open retry: test progress follows
+feedback: state=1 title=libfuturo — No content generation=0
+announcement: count=1 text=No content is open.
+window: visible=1 key=1 screens=1 content=680x540
+test-assertion-failed: minimum-geometry min=408x302 actual=328x222 video=160x121 legend=196x20 open-x=224
+</system-out>
+	</testcase>
+</testsuite>

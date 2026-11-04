@@ -1,0 +1,17 @@
+Test project <WORKTREE>/build/quick-261104-mjg-host
+    Start 12: native_lifecycle
+1/1 Test #12: native_lifecycle .................***Failed  Required regular expression not found. Regex=[native_lifecycle: cases=advance-close,advance-quit,load-error-close result=pass
+]  1.98 sec
+installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass
+installed_macos_host: lifecycle=quit phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass
+native host lifecycle: load-error-close did not produce its exact result
+installed_macos_host: lifecycle=failed mode=3 advances=0 advance-finishes=0 loads=1 load-finishes=1 content-released=1 destroyed=1 buffers-released=1 completion=1 request-returned=1 sentinel=1 timeout=0 window-closed=1 will-terminate=1 error-suppressed=0
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   1.98 sec
+
+The following tests FAILED:
+	 12 - native_lifecycle (Failed)
+Errors while running CTest

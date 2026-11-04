@@ -1,0 +1,1 @@
+window=0x1002b94e0 visible=1 before=680x540 content-min=408x302 frame-min=408x334 after=328x222 after-content-min=408x302 after-frame-min=408x334\n

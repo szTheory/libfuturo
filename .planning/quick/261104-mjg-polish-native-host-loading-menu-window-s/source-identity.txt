@@ -1,0 +1,24 @@
+Focused source identity
+=======================
+
+Worktree branch: worktree-agent-quick-ui-polish-20261104
+Base source revision before this task's changes:
+  93d6554e87cb50e91af6cb8e31a82deb99c5e3fb
+
+The implementation diff is retained in source-diff.patch.
+SHA-256 of source-diff.patch:
+  faed368bd42aee112e4ab542c8c796df5d131b278aa673082d3d84350417f1b2
+
+Changed implementation/documentation files and SHA-256:
+  tests/installed-macos-host/main.m
+    4437fcad3e2656b888fdb914d7f339e6cca6012d760f4a329f93fc6cadc5bf6f
+  tests/installed-macos-host/CMakeLists.txt
+    45e20fcd0591c3729aeeef6093fd7c7bca85226f7d7e800f121896b3b4ee3ceb
+  tests/installed-macos-host/run-native-open-retry.sh
+    da43752c8161cd935083d5adcf20e1529033e6abefbfba3083052584dc32a948
+  tests/installed-macos-host/run-native-lifecycle.sh
+    1b9a6009201062baccb593d4cca3ff5b14c13e5a159b0e1eb29418697206006d
+  docs/native-macos-host.md
+    1221482edb5f2dc1bc24ca654aad62a0b9efe1fadbe2f060bedf62d10688440d
+
+The archived command results and CTest/JUnit evidence are in this task folder.

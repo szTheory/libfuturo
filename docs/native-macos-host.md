@@ -7,6 +7,18 @@ same bounded reader and load path. Starting without `--content` opens the
 picker; canceling it leaves the host idle, so the canvas remains black until
 content loads.
 
+The window title and accessible title show **No content**, **Opening**, or
+**Ready: _filename_**. Ready appears after the active content's first frame has
+been presented. The host submits AppKit accessibility announcements when that
+state changes. The Open button, File > Open… menu item, and Command-O shortcut
+share one availability rule; they are disabled during loading, while a picker
+or error sheet is open, and during shutdown.
+
+The minimum content size keeps a 320 × 242 point display viewport and the full
+controller legend plus Open button visible. Its height is 302 points; its
+width is derived from the larger of the display with margins and the measured
+legend width with the existing footer spacing.
+
 ## Optional local launch
 
 Run the canonical check first. It creates and verifies a project-authored A78
@@ -52,10 +64,13 @@ open -W -a "$PWD/build/macos-host/installed_macos_host.app" \
 The picker accepts caller-selected content; its `.a78` filter is only a
 convenience. The selected profile rejects empty, non-regular, unreadable,
 truncated, and over-limit files before loading. Its maximum input extent is
-1,048,704 bytes. A failed load displays an error and returns to idle so another
-file can be selected. Closing or rejecting content stops new guest work, waits
-for an already reserved call, then destroys the instance and releases its
-buffers. A core call that hangs can still prevent shutdown from finishing.
+1,048,704 bytes. A reader or load failure displays a content-specific error
+and returns to idle so another file can be selected. A playback scheduler or
+first-advance failure instead says playback could not start and offers Open as
+the recovery path; other session-start failures do not incorrectly label the
+file unsupported. Closing or rejecting content stops new guest work, waits for
+an already reserved call, then destroys the instance and releases its buffers.
+A core call that hangs can still prevent shutdown from finishing.
 
 ## Controls and display
 

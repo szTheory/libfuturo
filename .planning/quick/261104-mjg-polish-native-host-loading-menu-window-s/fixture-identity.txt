@@ -1,0 +1,8 @@
+Generated deterministic diagnostic fixture
+===========================================
+
+Path: build/quick-261104-mjg-diagnostic.a78
+SHA-256: 783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+Produced by: build/quick-261104-mjg-sdk/muhtari_session --emit-fixture
+
+This is generated test content. No game ROM or commercial content was used.
