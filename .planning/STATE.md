@@ -2,11 +2,15 @@
 gsd_state_version: "1.0"
 milestone: v1.3
 milestone_name: NES Through LibFuturo
-status: planning
-last_updated: "2026-11-04T00:43:38.626Z"
-last_activity: 2026-11-03
+current_phase_name: roadmap approved; Phase 9 discussion pending
+status: Ready to discuss Phase 9
+stopped_at: v1.3 roadmap approved; Phase 9 discussion is next, with its external receipt and CI gate unverified
+last_updated: "2026-11-04T01:35:19.078Z"
+last_activity: 2026-11-04
+last_activity_desc: v1.3 roadmap approved
+state_head: a3313598d9924a222073f862829912bd6f874363
 progress:
-  total_phases: 0
+  total_phases: 2
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,14 +24,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.3 NES Through LibFuturo is open and its milestone requirements and roadmap are being defined.
+**Current focus:** The v1.3 roadmap is approved; Phase 9 is blocked pending the candidate-specific receipt and passing upstream CI evidence.
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: Not started (roadmap approved; Phase 9 discussion pending)
 Plan: —
-Status: Defining requirements
-Last activity: 2026-11-03 — Milestone v1.3 started
+Status: Ready to discuss Phase 9
+Last activity: 2026-11-04 — v1.3 roadmap approved
 
 
 ## Performance Metrics
@@ -195,6 +199,7 @@ None yet.
 - **One-time publication/CI authority:** `szTheory/libfuturo` is public from the approved 20-file source-only tree under Apache-2.0. Run 41255584562 was the single approved hosted dispatch and succeeded. Its allowance is spent; no further hosted dispatch or retry is authorized by that approval.
 - **Phase 08 LaunchServices finding:** Earlier app-open attempts from inside the workspace sandbox failed before returning an app instance. The retained bundle passed its no-launch preflight, and the focused smoke plus canonical relocated-host run passed outside that sandbox. The sandbox boundary is the leading explanation, but remains an inference. The original no-launch stop is cleared; future errors preserve sanitized bundle evidence. See [08-01 execution status](phases/08-native-audio-output/08-01-EXECUTION-STATUS.md).
 - **v1.2 follow-ups:** The host does not validate the full audio format tuple before interpreting PCM, the outer host timeout is shorter than the nested smoke timeout, and both UI reviews recommend further status/sizing polish. These are non-blocking and remain in [the v1.2 audit](milestones/v1.2-MILESTONE-AUDIT.md).
+- v1.3 Phase 9 is blocked pending the candidate-specific published package/profile/licensed-scenario receipt and passing exact-candidate plus resulting-main CI evidence; research found the v0.1.12 release record but not this receipt, and live CI was not queried.
 
 ## Deferred Items
 
@@ -202,10 +207,10 @@ No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale 
 
 ## Session Continuity
 
-Last session: 2026-11-04T00:43:38Z
-Stopped at: v1.3 milestone opened; requirements and roadmap are being defined
+Last session: 2026-11-04T01:32:46.179Z
+Stopped at: v1.3 roadmap approved; Phase 9 discussion is next, with its external receipt and CI gate unverified
 Resume file: None
-Next useful action: Complete requirement scoping and approve the v1.3 roadmap before discussing Phase 9.
+Next useful action: Run $gsd-discuss-phase 9 to clarify the released-package gate and candidate-independent preparation.
 
 ## Operator Next Steps
 

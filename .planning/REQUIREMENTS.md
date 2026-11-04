@@ -54,15 +54,26 @@ This milestone qualifies one released Nesturbator NTSC profile through a relocat
 
 ## Traceability
 
-Phase assignments and statuses will be filled during roadmap creation.
+Phase assignments and initial statuses are recorded in the approved roadmap traceability below.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| GATE-01 | Phase 9 | Pending |
+| GATE-02 | Phase 9 | Pending |
+| PKG-01 | Phase 9 | Pending |
+| HOST-08 | Phase 10 | Pending |
+| HOST-09 | Phase 10 | Pending |
+| GAME-01 | Phase 10 | Pending |
+| EVID-01 | Phase 10 | Pending |
+| EVID-02 | Phase 10 | Pending |
+| AUTO-05 | Phase 10 | Pending |
+| PACE-01 | Phase 10 | Pending |
+| HOST-10 | Phase 10 | Pending |
 
 **Coverage:**
 - v1.3 requirements: 11 total
-- Mapped to phases: 0
-- Unmapped: 11 (roadmap pending)
+- Mapped to phases: 11
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-11-03 from the approved v1.3 milestone scope and research.*
