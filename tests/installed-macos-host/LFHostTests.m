@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFHost.h"
 
+#include "LFHostAudioMetadata.h"
 #include "muhtari_oracle.h"
 
 #include <inttypes.h>
@@ -11,6 +12,193 @@
 static int fail(const char *message) {
   (void)fprintf(stderr, "host_tracer: %s failed\n", message);
   return 1;
+}
+
+typedef enum audio_metadata_field {
+  AUDIO_METADATA_ENCODING,
+  AUDIO_METADATA_LAYOUT,
+  AUDIO_METADATA_RATE_NUMERATOR,
+  AUDIO_METADATA_RATE_DENOMINATOR,
+  AUDIO_METADATA_CHANNELS
+} audio_metadata_field;
+
+typedef struct audio_metadata_case {
+  audio_metadata_field field;
+  const char *name;
+  uint32_t value;
+} audio_metadata_case;
+
+static const audio_metadata_case unsupported_audio_metadata[] = {
+    {AUDIO_METADATA_ENCODING, "encoding-zero", 0U},
+    {AUDIO_METADATA_ENCODING, "encoding-unknown", 2U},
+    {AUDIO_METADATA_LAYOUT, "layout-zero", 0U},
+    {AUDIO_METADATA_LAYOUT, "layout-unknown", 2U},
+    {AUDIO_METADATA_RATE_NUMERATOR, "rate-numerator-zero", 0U},
+    {AUDIO_METADATA_RATE_NUMERATOR, "rate-numerator-low", 47999U},
+    {AUDIO_METADATA_RATE_NUMERATOR, "rate-numerator-high", 48001U},
+    {AUDIO_METADATA_RATE_NUMERATOR, "rate-numerator-maximum", UINT32_MAX},
+    {AUDIO_METADATA_RATE_DENOMINATOR, "rate-denominator-zero", 0U},
+    {AUDIO_METADATA_RATE_DENOMINATOR, "rate-denominator-two", 2U},
+    {AUDIO_METADATA_RATE_DENOMINATOR, "rate-denominator-maximum", UINT32_MAX},
+    {AUDIO_METADATA_CHANNELS, "channels-zero", 0U},
+    {AUDIO_METADATA_CHANNELS, "channels-two", 2U},
+    {AUDIO_METADATA_CHANNELS, "channels-maximum", UINT32_MAX},
+};
+
+static lf_profile supported_profile_audio(void) {
+  lf_profile profile = {0};
+  profile.audio_encoding = LF_AUDIO_S16_NATIVE;
+  profile.audio_layout = LF_AUDIO_INTERLEAVED;
+  profile.audio_rate_numerator = 48000U;
+  profile.audio_rate_denominator = 1U;
+  profile.audio_channels = 1U;
+  return profile;
+}
+
+static lf_run_result supported_result_audio(void) {
+  lf_run_result result = {0};
+  result.audio_encoding = LF_AUDIO_S16_NATIVE;
+  result.audio_layout = LF_AUDIO_INTERLEAVED;
+  result.audio_rate_numerator = 48000U;
+  result.audio_rate_denominator = 1U;
+  result.audio_channels = 1U;
+  return result;
+}
+
+static const char *audio_metadata_field_name(audio_metadata_field field) {
+  switch (field) {
+  case AUDIO_METADATA_ENCODING:
+    return "encoding";
+  case AUDIO_METADATA_LAYOUT:
+    return "layout";
+  case AUDIO_METADATA_RATE_NUMERATOR:
+    return "rate-numerator";
+  case AUDIO_METADATA_RATE_DENOMINATOR:
+    return "rate-denominator";
+  case AUDIO_METADATA_CHANNELS:
+    return "channels";
+  }
+  return "unknown";
+}
+
+static void set_profile_audio_field(lf_profile *profile,
+                                    audio_metadata_field field,
+                                    uint32_t value) {
+  switch (field) {
+  case AUDIO_METADATA_ENCODING:
+    profile->audio_encoding = (lf_audio_encoding)value;
+    break;
+  case AUDIO_METADATA_LAYOUT:
+    profile->audio_layout = (lf_audio_layout)value;
+    break;
+  case AUDIO_METADATA_RATE_NUMERATOR:
+    profile->audio_rate_numerator = value;
+    break;
+  case AUDIO_METADATA_RATE_DENOMINATOR:
+    profile->audio_rate_denominator = value;
+    break;
+  case AUDIO_METADATA_CHANNELS:
+    profile->audio_channels = value;
+    break;
+  }
+}
+
+static void set_result_audio_field(lf_run_result *result,
+                                   audio_metadata_field field,
+                                   uint32_t value) {
+  switch (field) {
+  case AUDIO_METADATA_ENCODING:
+    result->audio_encoding = (lf_audio_encoding)value;
+    break;
+  case AUDIO_METADATA_LAYOUT:
+    result->audio_layout = (lf_audio_layout)value;
+    break;
+  case AUDIO_METADATA_RATE_NUMERATOR:
+    result->audio_rate_numerator = value;
+    break;
+  case AUDIO_METADATA_RATE_DENOMINATOR:
+    result->audio_rate_denominator = value;
+    break;
+  case AUDIO_METADATA_CHANNELS:
+    result->audio_channels = value;
+    break;
+  }
+}
+
+static int fail_audio_metadata_case(const char *record, const char *name,
+                                    uint32_t value) {
+  (void)fprintf(stderr,
+                "host_tracer: audio metadata accepted unsupported %s.%s=%"
+                PRIu32 "\n",
+                record, name, value);
+  return 1;
+}
+
+static int verify_audio_metadata(void) {
+  const lf_profile validProfile = supported_profile_audio();
+  const lf_run_result validResult = supported_result_audio();
+  if (!lf_host_profile_audio_is_supported(&validProfile) ||
+      !lf_host_result_audio_is_supported(&validResult)) {
+    return fail("audio metadata rejected the supported tuple");
+  }
+  if (lf_host_profile_audio_is_supported(NULL) ||
+      lf_host_result_audio_is_supported(NULL)) {
+    return fail("audio metadata accepted null input");
+  }
+
+  const size_t caseCount = sizeof(unsupported_audio_metadata) /
+                           sizeof(unsupported_audio_metadata[0]);
+  for (size_t index = 0U; index < caseCount; ++index) {
+    const audio_metadata_case testCase = unsupported_audio_metadata[index];
+    lf_profile profile = supported_profile_audio();
+    set_profile_audio_field(&profile, testCase.field, testCase.value);
+    if (lf_host_profile_audio_is_supported(&profile)) {
+      return fail_audio_metadata_case("profile", testCase.name,
+                                      testCase.value);
+    }
+
+    lf_run_result result = supported_result_audio();
+    set_result_audio_field(&result, testCase.field, testCase.value);
+    if (lf_host_result_audio_is_supported(&result)) {
+      return fail_audio_metadata_case("result", testCase.name,
+                                      testCase.value);
+    }
+  }
+
+  lf_profile alternateProfile = supported_profile_audio();
+  alternateProfile.audio_rate_numerator = 96000U;
+  alternateProfile.audio_rate_denominator = 2U;
+  lf_run_result alternateResult = supported_result_audio();
+  alternateResult.audio_rate_numerator = 96000U;
+  alternateResult.audio_rate_denominator = 2U;
+  if (lf_host_profile_audio_is_supported(&alternateProfile) ||
+      lf_host_result_audio_is_supported(&alternateResult)) {
+    return fail("audio metadata accepted the equivalent 96000/2 tuple");
+  }
+
+  lf_run_result zeroSampleResult = supported_result_audio();
+  zeroSampleResult.audio_channels = 2U;
+  if (zeroSampleResult.audio_produced_samples != 0U ||
+      lf_host_result_audio_is_supported(&zeroSampleResult)) {
+    return fail("audio metadata accepted an invalid zero-sample result");
+  }
+
+  if (!lf_host_profile_audio_is_supported(&validProfile) ||
+      lf_host_result_audio_is_supported(&zeroSampleResult)) {
+    return fail("audio metadata did not reject a result under a valid profile");
+  }
+
+  lf_profile sharedUnsupportedProfile = supported_profile_audio();
+  lf_run_result sharedUnsupportedResult = supported_result_audio();
+  sharedUnsupportedProfile.audio_rate_numerator = 96000U;
+  sharedUnsupportedProfile.audio_rate_denominator = 2U;
+  sharedUnsupportedResult.audio_rate_numerator = 96000U;
+  sharedUnsupportedResult.audio_rate_denominator = 2U;
+  if (lf_host_profile_audio_is_supported(&sharedUnsupportedProfile) ||
+      lf_host_result_audio_is_supported(&sharedUnsupportedResult)) {
+    return fail("audio metadata accepted a shared unsupported profile/result tuple");
+  }
+  return 0;
 }
 
 static uint64_t monotonic_nanoseconds(void) {
@@ -37,6 +225,9 @@ int main(int argc, const char *argv[]) {
   @autoreleasepool {
     if (argc != 2 || argv[1] == NULL || argv[1][0] == '\0') {
       return fail("fixture argument");
+    }
+    if (verify_audio_metadata() != 0) {
+      return EXIT_FAILURE;
     }
 
     dispatch_queue_t callbackQueue =
