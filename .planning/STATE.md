@@ -5,11 +5,11 @@ milestone_name: NES Through LibFuturo
 current_phase: 9
 current_phase_name: context gathered; waiting on eligible external release receipt
 status: Blocked on candidate receipt; version-specific work not authorized
-stopped_at: Quick task 261104-ajd has a verified metadata tracer but an installed-host verification gap; Phase 9 remains awaiting publisher
-last_updated: "2026-11-04T13:13:05.126Z"
+stopped_at: Quick tasks 261104-ajd and 261104-bj7 are recorded with installed-host verification gaps; Phase 9 remains awaiting publisher evidence
+last_updated: "2026-11-04T13:48:37.204Z"
 last_activity: 2026-11-04
-last_activity_desc: Recorded independent GSD Quick 261104-ajd; Phase 9 remains parked on Nesturbator evidence
-state_head: ec38140f15bbc361ab8bbb0c6b8c04266b70504c
+last_activity_desc: Recorded GSD Quick 261104-bj7; outer host timeout is corrected, while the installed-host route still aborts in host_timing
+state_head: "0bd6c99711ec80f487d47a6ff9a3338e3c7f37a9"
 progress:
   total_phases: 2
   completed_phases: 0
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-11-03)
 Phase: 9 — context gathered; waiting on eligible external release receipt
 Plan: —
 Status: Blocked on candidate receipt; version-specific work not authorized
-Last activity: 2026-11-04 — Quick task 261104-ajd recorded with an installed-host verification gap
+Last activity: 2026-11-04 — Quick task 261104-bj7 recorded with the recurring installed-host failure preserved as a gap
 
 
 ## Performance Metrics
@@ -209,6 +209,7 @@ None yet.
 | # | Description | Date | Commit | Status | Directory |
 |---|-------------|------|--------|--------|-----------|
 | 261104-ajd | Validate and reject unsupported or mismatched audio metadata before the macOS host interprets PCM | 2026-11-04 | ec38140 | Gaps | [261104-ajd-validate-and-reject-unsupported-or-misma](./quick/261104-ajd-validate-and-reject-unsupported-or-misma/) |
+| 261104-bj7 | Increase the outer relocated macOS-host CTest timeout to 180 seconds | 2026-11-04 | 0bd6c99 | Gaps | [261104-bj7-increase-the-outer-relocated-macos-host-](./quick/261104-bj7-increase-the-outer-relocated-macos-host-/) |
 
 ## Deferred Items
 
@@ -216,13 +217,13 @@ No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale 
 
 ## Session Continuity
 
-Last session: 2026-11-04T13:12:27.010Z
-Stopped at: Quick task 261104-ajd; metadata tracer passed, while the canonical installed-host route stopped at host_timing with an AVFAudio component exception. Phase 9 remains blocked on publisher evidence.
-Resume file: .planning/quick/261104-ajd-validate-and-reject-unsupported-or-misma/261104-ajd-VERIFICATION.md
-Next useful action: Continue the independent v1.2 follow-ups through GSD Quick, beginning with the outer relocated-consumer timeout warning. Keep task 261104-ajd's AVFAudio/host_audio verification gap explicit. When new Nesturbator release evidence arrives, refresh Phase 9 with `$gsd-discuss-phase 9`; plan only if the gate changes.
+Last session: 2026-11-04T13:48:37.183Z
+Stopped at: Quick task 261104-bj7; its 180-second outer limit is recorded, but the canonical installed-host route again stopped at host_timing with an AVFAudio component exception. The same route gap remains on 261104-ajd. Phase 9 remains blocked on publisher evidence.
+Resume file: .planning/quick/261104-bj7-increase-the-outer-relocated-macos-host-/261104-bj7-VERIFICATION.md
+Next useful action: Diagnose the repeated host_timing AVFAudio `comp != nullptr` abort before rerunning the full canonical route; determine whether the test setup or host initialization is responsible, then reach host_audio and native-window checks. Keep both quick-task gaps explicit. When new Nesturbator release evidence arrives, refresh Phase 9 with `$gsd-discuss-phase 9`; plan only if the gate changes.
 
 ## Operator Next Steps
 
 
 - While Phase 9's external release receipt and notice gap remain open, continue independent LibFuturo work through `$gsd-quick`; do not re-litigate or plan against the unchanged gate.
-- Next independent follow-up: fix the outer relocated-consumer test timeout after the current audio metadata task's verification gap is recorded. Keep Phase 9 parked until upstream supplies the eligible receipt and passing provider evidence; then run `$gsd-discuss-phase 9` before `$gsd-plan-phase 9`.
+- Next independent follow-up: investigate the recurring `host_timing` AVFAudio initialization abort that prevents the installed-host route from reaching `host_audio` and native-window tests. Avoid another full canonical run until its cause is isolated. Keep Phase 9 parked until upstream supplies the eligible receipt and passing provider evidence; then run `$gsd-discuss-phase 9` before `$gsd-plan-phase 9`.
