@@ -3,6 +3,7 @@
 #import "LFContentReader.h"
 #import "LFAudioOutput.h"
 
+#include "LFHostAudioMetadata.h"
 #include <libfuturo/libfuturo.h>
 
 #include <inttypes.h>
@@ -209,7 +210,8 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
 }
 
 - (BOOL)profileIsSupported:(NSString **)message {
-  if (_profile.profile_id == NULL ||
+  if (!lf_host_profile_audio_is_supported(&_profile) ||
+      _profile.profile_id == NULL ||
       strcmp(_profile.profile_id, "muhtari-ntsc-v1") != 0 ||
       _profile.core_id == NULL || strcmp(_profile.core_id, "muhtari") != 0 ||
       _profile.input_mask != UINT32_C(0xF1F1) ||
@@ -274,6 +276,7 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       result.requested_units != 1U || result.actual_units != 1U ||
       result.overshoot_units != 0U || result.video_valid != 1U ||
       result.audio_valid != 1U || result.video_format != LF_VIDEO_INDEX8 ||
+      !lf_host_result_audio_is_supported(&result) ||
       result.video_width != 320U || result.video_height != 242U ||
       result.video_stride_bytes != 320U || result.video_extent_bytes != _videoBytes ||
       result.audio_produced_samples > _audioCapacity ||
