@@ -48,6 +48,7 @@ These are evidence-backed implementation recommendations for planning, not addit
 - `tests/installed-consumer/CMakeLists.txt` — separate consumer package resolution and path assertions.
 - `tests/installed-consumer/relocate-consumer.sh` — current moved-prefix, source/build/staging isolation, and consumer-run machinery.
 - `scripts/check.sh` — canonical local verification entry point to retain when the released-package route is integrated.
+- `.planning/phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md` — current public release/CI lookup and why v0.1.12 evidence does not satisfy the accepted candidate gate.
 
 </canonical_refs>
 
@@ -77,7 +78,7 @@ These are evidence-backed implementation recommendations for planning, not addit
 
 - The maintainer requested broad but relevant stakeholder review, an adversarial pass, primary sources where external facts matter, and a preference for small owned helpers over extra dependencies.
 - Official guidance reviewed: [CMake package guidance](https://cmake.org/cmake/help/v3.25/manual/cmake-packages.7.html), [CMake package-config helpers](https://cmake.org/cmake/help/v3.25/module/CMakePackageConfigHelpers.html), [GitHub artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations), and the [SLSA provenance specification](https://slsa.dev/spec/v1.2/provenance). Provenance can add build-origin evidence, but it does not replace the two required passing CI results or establish scenario-use rights.
-- The exact candidate receipt and its CI records were not established during this discussion; no live CI status was queried.
+- A later read-only public lookup found successful exact-tag and resulting-main CI runs for v0.1.12, but the approved roadmap prohibits using v0.1.12 as a substitute and no complete profile/scenario/license receipt was found in the reviewed release materials. Phase 9 remains blocked for version-specific work. See `09-EXTERNAL-GATE-AUDIT.md` for run identities, the asset digest, the skipped optional-job rule, and search limits.
 
 </specifics>
 
