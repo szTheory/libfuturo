@@ -1,0 +1,20 @@
+# Final review-fix seam confinement evidence
+
+- Source baseline: `53d22b22ccc9f1f1d4b46ee2606215c2d6c95df2`
+- Focused build: `build/quick-261104-dyr-host`
+- Compile database: `build/quick-261104-dyr-host/compile_commands.json`
+- Link command: `build/quick-261104-dyr-host/CMakeFiles/host_tracer.dir/link.txt`
+- Focused pass: `focused-tracer-final.log` and `focused-tracer-final.junit.xml` in this directory; CTest exit 0.
+
+Compile database assertion passed: macro_records=6, tracer_records=6, tracer_macro_records=6, non_tracer_macro_records=0, app_session_macro_records=0, app_session_records=1.
+Only the six host_tracer records define LF_HOST_SESSION_TESTING=1. The installed_macos_host LFHostSession.m record has no macro.
+
+nm -a host_tracer selector symbols:
+000000010000b338 t -[LFHostSession configureTestingBeforeOpenWithProfileMutation:resultMutation:contentReader:]
+000000010000b338 - 01 0000   FUN -[LFHostSession configureTestingBeforeOpenWithProfileMutation:resultMutation:contentReader:]
+000000010003fee0 s _objc_msgSend$configureTestingBeforeOpenWithProfileMutation:resultMutation:contentReader:
+
+nm -a installed_macos_host: no private testing selector/macro symbols.
+git diff --exit-code -- tests/installed-macos-host/LFHost.h: passed with no diff.
+
+The test-local full baselines cover every field checked by profileIsSupported: and the advance result guard before fault injection.

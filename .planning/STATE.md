@@ -6,10 +6,10 @@ current_phase: 9
 current_phase_name: context gathered; waiting on eligible external release receipt
 status: Blocked on candidate receipt; version-specific work not authorized
 stopped_at: Completed quick task 261104-cop; one outside-sandbox canonical route passed and residual behavior gaps remain
-last_updated: "2026-11-04T14:46:39.786Z"
+last_updated: "2026-11-04T16:32:29.398Z"
 last_activity: 2026-11-04
 last_activity_desc: Completed the single outside-sandbox canonical route and reconciled full-route evidence; preserve metadata failure-injection and signal-cancellation gaps
-state_head: dac5d3a7b74fbb5ae78a75f612969c3049f9a8e7
+state_head: cfd8238bae324bea3f9fb30fafab88237a716060
 progress:
   total_phases: 2
   completed_phases: 0
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-11-03)
 Phase: 9 — context gathered; waiting on eligible external release receipt
 Plan: —
 Status: Blocked on candidate receipt; version-specific work not authorized
-Last activity: 2026-11-04 — Quick task 261104-cop passed the full canonical route outside the workspace sandbox; metadata failure injection and live signal cancellation remain unverified
+Last activity: 2026-11-04 — Quick task 261104-dyr passed audio metadata refusal and cleanup checks through the installed host; live signal cancellation remains unverified
 
 
 ## Performance Metrics
@@ -211,6 +211,7 @@ None yet.
 | 261104-ajd | Validate and reject unsupported or mismatched audio metadata before the macOS host interprets PCM | 2026-11-04 | ec38140 | Gaps | [261104-ajd-validate-and-reject-unsupported-or-misma](./quick/261104-ajd-validate-and-reject-unsupported-or-misma/) |
 | 261104-bj7 | Increase the outer relocated macOS-host CTest timeout to 180 seconds | 2026-11-04 | 0bd6c99 | Gaps | [261104-bj7-increase-the-outer-relocated-macos-host-](./quick/261104-bj7-increase-the-outer-relocated-macos-host-/) |
 | 261104-cop | Run one full canonical check outside the workspace sandbox after confirming the AVFAudio boundary, then reconcile the earlier host verification records | 2026-11-04 | dac5d3a | Verified | [261104-cop-run-one-full-canonical-check-outside-the](./quick/261104-cop-run-one-full-canonical-check-outside-the/) |
+| 261104-dyr | Exercise unsupported audio profile and result metadata through LFHostSession, proving refusal before PCM use and ordered cleanup | 2026-11-04 | cfd8238 | Verified | [261104-dyr-exercise-unsupported-audio-profile-and-r](./quick/261104-dyr-exercise-unsupported-audio-profile-and-r/) |
 
 ## Deferred Items
 
@@ -218,13 +219,13 @@ No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale 
 
 ## Session Continuity
 
-Last session: 2026-11-04T14:46:39.773Z
-Stopped at: Completed quick task 261104-cop; one outside-sandbox canonical route passed and residual behavior gaps remain
-Resume file: .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/261104-cop-SUMMARY.md
-Next useful action: If another independent follow-up is selected, use `$gsd-quick` to scope the metadata rejection/cleanup and `run_bounded` signal-cancellation paths; do not repeat the full canonical route for those distinct gaps. When new Nesturbator release evidence arrives, refresh Phase 9 with `$gsd-discuss-phase 9`; plan only if the external gate changes.
+Last session: 2026-11-04T16:32:06.962Z
+Stopped at: Completed quick task 261104-dyr; audio metadata refusal, PCM non-use, ordered cleanup, and the one full local route are verified for the selected installed Muhtari/macOS profile
+Resume file: .planning/quick/261104-dyr-exercise-unsupported-audio-profile-and-r/261104-dyr-SUMMARY.md
+Next useful action: Continue with one bounded `$gsd-quick` for the remaining live `run_bounded` signal-cancellation gap. Do not repeat the full canonical route for this separate behavior. When new Nesturbator release evidence arrives, refresh Phase 9 with `$gsd-discuss-phase 9`; plan only if the external gate changes.
 
 ## Operator Next Steps
 
 
 - While Phase 9's external release receipt and notice gap remain open, continue independent LibFuturo work through `$gsd-quick`; do not re-litigate or plan against the unchanged gate.
-- Next independent follow-up: use `$gsd-quick` to scope the remaining metadata failure/cleanup and live signal-cancellation evidence. The full canonical route has already passed once and must not be repeated for these separate behaviors. Keep Phase 9 parked until upstream supplies the eligible receipt and passing provider evidence; then run `$gsd-discuss-phase 9` before `$gsd-plan-phase 9`.
+- Next independent follow-up: use `$gsd-quick` to close the remaining live `run_bounded` signal-cancellation gap. The full canonical route has already passed once and must not be repeated for this separate behavior. Keep Phase 9 parked until upstream supplies the eligible receipt and passing provider evidence; then run `$gsd-discuss-phase 9` before `$gsd-plan-phase 9`.

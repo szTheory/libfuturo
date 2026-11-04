@@ -1,0 +1,5 @@
+# Canonical native and process cleanup inspection
+inspected_at_utc=2026-11-04T16:15:48Z
+canonical_nested_process_facts=installed-host/ctest-process-facts.txt (exit_status=0 signal=none timed_out=no)
+native_window_cleanup=ctest-log.txt reports native_window_smoke cleanup=confirmed scratch=removed result=pass
+post_run_process_table=not verified; no command transcript or process snapshot was retained

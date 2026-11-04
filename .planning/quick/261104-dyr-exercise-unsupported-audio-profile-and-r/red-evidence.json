@@ -1,0 +1,13 @@
+{
+  "command": "ctest --test-dir build/quick-261104-dyr-host -R '^host_tracer$' --output-on-failure --no-tests=error --output-log \"$PWD/.planning/quick/261104-dyr-exercise-unsupported-audio-profile-and-r/red-tracer.log\" --output-junit \"$PWD/.planning/quick/261104-dyr-exercise-unsupported-audio-profile-and-r/red-tracer.junit.xml\"",
+  "exitCode": 8,
+  "output": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"Darwin-cc\"\n\ttests=\"1\"\n\tfailures=\"1\"\n\tdisabled=\"0\"\n\tskipped=\"0\"\n\thostname=\"MacBook-Pro.local\"\n\ttime=\"0\"\n\ttimestamp=\"2026-11-04T10:39:52\"\n\t>\n\t<testcase name=\"host_tracer\" classname=\"host_tracer\" time=\"0.31759\" status=\"fail\">\n\t\t<failure message=\"Failed\"/>\n\t\t<properties/>\n\t\t<system-out>host_tracer: metadata case=unsupported-profile reason=open-result-or-error-mismatch open=1 error=/0 events=[reader.read,host.instance.created,host.load.started,host.content.released,host.load.finished,host.load.accepted,allocator.allocate,allocator.allocate,host.buffers.allocated,host.advance.started,host.input.sampled,host.core.advance.started,audio.schedule,audio.schedule.positive,audio.schedule.count.54,host.advance.finished,observer.advance.finished.with-frame.with-audio,observer.advance.capacity.801,host.frame.invalidation,frame.callback,completion.open.success,testing.reconfigure.rejected,audio.disarm,audio.stop,host.instance.destroyed,host.buffers.released,completion.explicit-stop]\n</system-out>\n\t</testcase>\n</testsuite>\n",
+  "targetTest": "host_tracer",
+  "targetFile": "tests/installed-macos-host/LFHostTests.m",
+  "expected": "unsupported profile metadata makes open fail with LFHostSessionErrorProfile before reader/core/output work",
+  "actual": "host_tracer ran the unsupported-profile case; open succeeded because the configured callback was not yet dispatched, then the target behavioral assertion reported open-result-or-error-mismatch",
+  "semanticAssessment": "Valid behavioral RED: the named host_tracer executed against installed Muhtari and failed at the planned session error assertion; build and fixture setup succeeded, and the output identifies the missing mutation dispatch rather than a compile or setup failure.",
+  "reportPath": "$HOME/projects/libfuturo/.planning/quick/261104-dyr-exercise-unsupported-audio-profile-and-r/red-tracer.junit.xml",
+  "runStartedAt": "2026-11-04T15:39:52Z",
+  "reportModifiedAt": "2026-11-04T15:39:53Z"
+}

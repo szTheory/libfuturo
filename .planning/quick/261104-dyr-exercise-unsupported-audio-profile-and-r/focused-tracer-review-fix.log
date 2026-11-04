@@ -1,0 +1,18 @@
+Test project $HOME/projects/libfuturo/build/quick-261104-dyr-host
+    Start 1: host_tracer
+1/1 Test #1: host_tracer ......................***Failed  Required regular expression not found. Regex=[host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass
+]  0.34 sec
+host_tracer: metadata case=invalid-path-lifetime reason=session-retained-after-rejection open=0 error=org.libfuturo.installed-host.session/1 events=[completion.open.failure]
+host_tracer: metadata_session case=unsupported-profile error=2 reader=0 allocations=0 schedule=0 destroy=0 release=1 result=pass
+host_tracer: metadata_session case=positive-sample-result error=7 reader=1 allocations=2 schedule=0 destroy=1 release=1 result=pass
+host_tracer: metadata_session case=zero-sample-result error=7 reader=1 allocations=2 schedule=0 destroy=1 release=1 result=pass
+host_tracer: metadata_session case=unmutated-control error=0 reader=1 allocations=2 schedule=1 destroy=1 release=1 result=pass
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   0.34 sec
+
+The following tests FAILED:
+	  1 - host_tracer (Failed)
+Errors while running CTest

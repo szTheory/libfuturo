@@ -1,0 +1,17 @@
+# Test seam confinement evidence
+
+- Source baseline: `53d22b22ccc9f1f1d4b46ee2606215c2d6c95df2`
+- Focused build: `build/quick-261104-dyr-host`
+- Compile database: `build/quick-261104-dyr-host/compile_commands.json`
+- Link command: `build/quick-261104-dyr-host/CMakeFiles/host_tracer.dir/link.txt`
+
+Compile database check: six host_tracer records, all six define LF_HOST_SESSION_TESTING=1; zero non-tracer records define it; installed_macos_host has one LFHostSession.m compile record and it has no macro.
+
+Selector symbols from `nm -a build/quick-261104-dyr-host/host_tracer`:
+000000010000a694 - 01 0000   FUN -[LFHostSession configureTestingBeforeOpenWithProfileMutation:resultMutation:contentReader:]
+000000010000a694 t -[LFHostSession configureTestingBeforeOpenWithProfileMutation:resultMutation:contentReader:]
+000000010003f1a0 s _objc_msgSend$configureTestingBeforeOpenWithProfileMutation:resultMutation:contentReader:
+
+The matching nm scan of `build/quick-261104-dyr-host/installed_macos_host.app/Contents/MacOS/installed_macos_host` returned no selector or testing macro match.
+
+`git diff -- tests/installed-macos-host/LFHost.h` was empty.

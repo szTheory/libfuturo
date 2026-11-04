@@ -1,0 +1,12 @@
+# Focused source and dependency identity
+inspected_at_utc=2026-11-04T16:15:48Z
+source_commit=53d22b22ccc9f1f1d4b46ee2606215c2d6c95df2
+source_worktree=dirty-during-verification
+tracked_source_diff_sha256=e133487a33740fd01f74f1223ee1ba8697595c949abc792ba5112c494d9d5551
+private_header_sha256=3453e0dc83ca8c2a8e8c9570d6a472be2ee044df20041f457f3c4b8213d9175e
+fixture=build/debug-host-diagnostic.a78
+fixture_sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+imported_libfuturo=build/quick-261104-dyr-prefix/lib/liblibfuturo.a sha256=3c99780ba39bee6b5a4ede27840e1f61a421a2380daa7982d5dd2e013fe86230
+imported_muhtari=build/quick-261104-dyr-prefix/lib/libmuhtari.a sha256=7a8f190a0ca77600dd4d5f38e20260ee7e76df070f92fac3dabd6abc442d54f5
+imported_nesturbator=build/quick-261104-dyr-prefix/lib/libnesturbator.a sha256=13ff8c73658efed47e1f04d5ffb04baf3f3186a0d25990f7aa8c818ab1a6ef0a
+compile_and_symbol_scope=seam-confinement-final.txt; macro only on six host_tracer compile records; private selector absent installed_macos_host; LFHost.h unchanged
