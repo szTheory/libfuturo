@@ -22,6 +22,7 @@ if [ "$OS_NAME" != Darwin ] || [ "$ARCH_NAME" != arm64 ]; then
 fi
 ROOT_DIR=$(CDPATH= cd "$(dirname "$0")/../.." && pwd -P)
 . "$ROOT_DIR/scripts/process-tree-cleanup.sh"
+. "$ROOT_DIR/tests/installed-consumer/relocate-bounded-stage.sh"
 BUILD_DIR="$ROOT_DIR/build/check"
 if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
   echo "relocation consumer: configure the canonical build first with ./scripts/check.sh" >&2
@@ -94,16 +95,6 @@ ROOT_MODE=$(stat -f %Lp "$ROOT_DIR")
 BUILD_MODE=$(stat -f %Lp "$BUILD_DIR")
 PATHS_PROTECTED=0
 HELPER_PID=
-restore_original_paths() {
-  restore_error=0
-  chmod "$ROOT_MODE" "$ROOT_DIR" 2>/dev/null || restore_error=1
-  chmod "$BUILD_MODE" "$BUILD_DIR" 2>/dev/null || restore_error=1
-  if [ "$restore_error" -ne 0 ]; then
-    echo "relocation consumer: could not restore original source/build permissions" >&2
-    return 1
-  fi
-  PATHS_PROTECTED=0
-}
 cleanup() {
   cleanup_status=$?
   trap - EXIT
@@ -164,29 +155,6 @@ if [ "$MODE" = "--save-restart" ] ||
   fi
   /bin/cp "$MUHTARI_SAVE_FIXTURE_CACHE" "$MUHTARI_SAVE_FIXTURE_PATH"
 fi
-probe_original_paths() {
-  /bin/sh -c '
-    source_dir=$1; build_dir=$2; stage_dir=$3
-    source_file=$4; build_file=$5; stage_file=$6
-    for path in "$source_dir" "$build_dir" "$stage_dir"; do
-      if (CDPATH= cd "$path" >/dev/null 2>&1); then
-        printf "original directory remained traversable\n" >&2
-        exit 1
-      fi
-    done
-    for path in "$source_file" "$build_file" "$stage_file"; do
-      if [ -r "$path" ]; then
-        printf "original file remained readable\n" >&2
-        exit 1
-      fi
-    done
-  ' probe "$1" "$2" "$3" "$1/CMakeLists.txt" "$2/CMakeCache.txt" "$4"
-}
-protect_original_paths() {
-  PATHS_PROTECTED=1
-  chmod 000 "$BUILD_DIR"
-  chmod 000 "$ROOT_DIR"
-}
 if [ "$MODE" = "--save-restart" ]; then
   printf 'format=libfuturo-relocation-save-restart-v1\n' > "$REPORT_TMP"
 elif [ "$MODE" = "--muhtari-session" ]; then
@@ -385,119 +353,6 @@ if [ -e "$STAGE_ROOT" ] || [ -e "$STAGE_PREFIX" ]; then
   exit 1
 fi
 
-run_bounded() {
-  label=$1
-  timeout_seconds=$2
-  shift 2
-
-  LF_PROCESS_TREE_ACTIVE_PID=
-  LF_PROCESS_TREE_CANCEL_SIGNAL=none
-  LF_PROCESS_TREE_CLEANUP_ACTIVE=0
-  LF_PROCESS_TREE_CLEANUP_FAILED=0
-  trap 'lf_process_tree_cancel_handler HUP' HUP
-  trap 'lf_process_tree_cancel_handler INT' INT
-  trap 'lf_process_tree_cancel_handler TERM' TERM
-
-  lf_process_tree_start "$@" > "$SCRATCH/$label.log" 2>&1
-  command_pid=$LF_PROCESS_TREE_ROOT
-  LF_PROCESS_TREE_ACTIVE_PID=$command_pid
-  started_at=$(date +%s)
-  timed_out=0
-  cleanup_failed=0
-  while kill -0 "$command_pid" 2>/dev/null; do
-    [ "$LF_PROCESS_TREE_CANCEL_SIGNAL" = none ] || break
-    now=$(date +%s)
-    if [ $((now - started_at)) -ge "$timeout_seconds" ]; then
-      timed_out=1
-      LF_PROCESS_TREE_CLEANUP_ACTIVE=1
-      if ! lf_process_tree_terminate "$command_pid"; then
-        cleanup_failed=1
-      else
-        LF_PROCESS_TREE_ACTIVE_PID=
-      fi
-      LF_PROCESS_TREE_CLEANUP_ACTIVE=0
-      break
-    fi
-    /bin/sleep 1 || true
-  done
-
-  if [ "$LF_PROCESS_TREE_CANCEL_SIGNAL" != none ] &&
-      [ "$LF_PROCESS_TREE_ACTIVE_PID" = "$command_pid" ] &&
-      [ "$LF_PROCESS_TREE_CLEANUP_FAILED" -eq 0 ] &&
-      [ "$LF_PROCESS_TREE_CLEANUP_ACTIVE" -eq 0 ] &&
-      kill -0 "$command_pid" 2>/dev/null; then
-    LF_PROCESS_TREE_CLEANUP_ACTIVE=1
-    if ! lf_process_tree_terminate "$command_pid"; then
-      cleanup_failed=1
-    else
-      LF_PROCESS_TREE_ACTIVE_PID=
-    fi
-    LF_PROCESS_TREE_CLEANUP_ACTIVE=0
-  fi
-
-  if wait "$command_pid"; then
-    command_status=0
-  else
-    command_status=$?
-  fi
-  LF_PROCESS_TREE_ACTIVE_PID=
-  trap 'exit 129' HUP
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
-  bounded_signal=$LF_PROCESS_TREE_CANCEL_SIGNAL
-  if [ "$label" = macos-host ]; then
-    if [ -z "$bounded_signal" ]; then
-      bounded_signal=none
-    fi
-    elapsed_seconds=$(( $(date +%s) - started_at ))
-    printf 'format=libfuturo-host-ctest-process-v1\nctest_pid=%s\nexit_status=%s\nsignal=%s\ntimed_out=%s\nelapsed_seconds=%s\n' \
-      "$command_pid" "$command_status" "$bounded_signal" \
-      "$([ "$timed_out" -eq 1 ] && printf yes || printf no)" \
-      "$elapsed_seconds" > "$SCRATCH/macos-host.process-facts.txt"
-  fi
-  if [ "$LF_PROCESS_TREE_CLEANUP_FAILED" -ne 0 ]; then
-    cleanup_failed=1
-  fi
-  if [ "$cleanup_failed" -ne 0 ]; then
-    echo "relocation consumer: $label cleanup did not stop its process group" >&2
-    return 125
-  fi
-  case "$bounded_signal" in
-    HUP) return 129 ;;
-    INT) return 130 ;;
-    TERM) return 143 ;;
-  esac
-  if [ "$timed_out" -eq 1 ]; then
-    echo "relocation consumer: $label exceeded ${timeout_seconds}s" >&2
-    return 124
-  fi
-  if [ "$command_status" -ne 0 ]; then
-    echo "relocation consumer: $label failed (exit $command_status)" >&2
-    cat "$SCRATCH/$label.log" >&2
-    return "$command_status"
-  fi
-}
-run_isolated_stage() {
-  stage_name=$1
-  timeout_limit=$2
-  shift 2
-  protect_original_paths
-  if ! probe_original_paths "$ROOT_DIR" "$BUILD_DIR" "$STAGE_ROOT" \
-      "$STAGE_ROOT/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake"; then
-    restore_original_paths
-    echo "relocation consumer: $stage_name isolation probe did not block original paths" >&2
-    return 1
-  fi
-  if run_bounded "$stage_name" "$timeout_limit" "$@"; then
-    stage_status=0
-  else
-    stage_status=$?
-  fi
-  restore_original_paths
-  [ "$stage_status" -eq 0 ] || return "$stage_status"
-  printf 'isolation_stage=%s checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\n' \
-    "$stage_name" >> "$REPORT_TMP"
-}
 sanitize_macos_host_evidence() {
   input_path=$1
   output_path=$2
