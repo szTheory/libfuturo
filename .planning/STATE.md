@@ -5,11 +5,11 @@ milestone_name: NES Through LibFuturo
 current_phase: 9
 current_phase_name: context gathered; waiting on eligible external release receipt
 status: Blocked on candidate receipt; version-specific work not authorized
-stopped_at: Phase 9 external gate rechecked; awaiting eligible release receipt
-last_updated: "2026-11-04T02:15:33.339Z"
+stopped_at: Phase 9 local dependency boundary rechecked; awaiting eligible release receipt
+last_updated: "2026-11-04T03:09:52.301Z"
 last_activity: 2026-11-04
 last_activity_desc: Phase 9 upstream qualification status checked
-state_head: 88454bbfc493dcd09e2a843d48b78b4e5e5ca23e
+state_head: fd43ee53eb90d353b855e2d1d28f8d4d7e57bcd8
 progress:
   total_phases: 2
   completed_phases: 0
@@ -25,7 +25,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** The v1.3 roadmap is approved. Phase 9 remains blocked: v0.1.12 is ineligible, and open upstream PR #64 has no published receipt and failing required exact-head CI. See the Phase 9 external gate audit.
+**Current focus:** The v1.3 roadmap is approved. Phase 9 acceptance remains blocked by the unpublished candidate receipt/package and failed exact-head CI. PR #64 marks its profile candidate-only and release binding pending; its DABG scenario identity and Zlib source license are not yet bound by a release receipt. No durable provider-independent Phase 9 code task was identified. See the external gate audit.
 
 ## Current Position
 
@@ -209,10 +209,10 @@ No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale 
 
 ## Session Continuity
 
-Last session: 2026-11-04T02:15:33.323Z
-Stopped at: Phase 9 external gate rechecked; awaiting eligible release receipt
+Last session: 2026-11-04T03:09:52.288Z
+Stopped at: Phase 9 local dependency boundary rechecked; awaiting eligible release receipt
 Resume file: .planning/phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md
-Next useful action: The intended candidate publisher must complete the eligible release and publish the complete receipt plus passing exact-candidate and resulting-main CI records; then recheck the Phase 9 gate.
+Next useful action: The intended candidate publisher must publish the final package/source/build/profile identity and receipt binding the DABG scenario digest to its permitted-use and notice terms, plus the required passing CI records; then recheck the Phase 9 gate.
 
 ## Operator Next Steps
 
