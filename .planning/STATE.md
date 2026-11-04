@@ -5,11 +5,11 @@ milestone_name: NES Through LibFuturo
 current_phase: 9
 current_phase_name: context gathered; waiting on eligible external release receipt
 status: Blocked on candidate receipt; version-specific work not authorized
-stopped_at: Phase 9 external receipt and notice gap recorded; awaiting publisher
-last_updated: "2026-11-04T03:19:34.765Z"
+stopped_at: Quick task 261104-ajd has a verified metadata tracer but an installed-host verification gap; Phase 9 remains awaiting publisher
+last_updated: "2026-11-04T13:13:05.126Z"
 last_activity: 2026-11-04
-last_activity_desc: Phase 9 upstream qualification status checked
-state_head: 7f5c16c7e942e71686cade93434bbedab69097a8
+last_activity_desc: Recorded independent GSD Quick 261104-ajd; Phase 9 remains parked on Nesturbator evidence
+state_head: ec38140f15bbc361ab8bbb0c6b8c04266b70504c
 progress:
   total_phases: 2
   completed_phases: 0
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 9 acceptance remains blocked: the proposed receipt is not release-bound and omits explicit DABG source/license/use/notice evidence; its required exact-head CI failed. No durable provider-independent code task is available. See the external gate audit.
+**Current focus:** Phase 9 acceptance remains blocked: the proposed receipt is not release-bound and omits explicit DABG source/license/use/notice evidence; its required exact-head CI failed. Keep progressing on independent LibFuturo follow-ups through GSD Quick. The HOST-05 audio metadata guard is recorded in [quick task 261104-ajd](quick/261104-ajd-validate-and-reject-unsupported-or-misma/261104-ajd-SUMMARY.md) with a remaining installed-host verification gap.
 
 ## Current Position
 
 Phase: 9 — context gathered; waiting on eligible external release receipt
 Plan: —
 Status: Blocked on candidate receipt; version-specific work not authorized
-Last activity: 2026-11-03 — Phase 9 upstream qualification status checked
+Last activity: 2026-11-04 — Quick task 261104-ajd recorded with an installed-host verification gap
 
 
 ## Performance Metrics
@@ -204,18 +204,25 @@ None yet.
 - Upstream PR #64 is not an eligible release: it remains open and its latest exact-head hosted CI run 41756835289 failed with CI required failure; published receipt and exact-candidate/resulting-main passing CI remain outstanding. See phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md.
 - The PR #64 receipt generator records the DABG ROM digest but omits its upstream source commit, Zlib license identity, permitted-use terms, and notice location/digest; the current third-party notices and install rules do not include a DABG notice. GATE-01 remains unmet until the published receipt and source distribution resolve this. See phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md.
 
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Status | Directory |
+|---|-------------|------|--------|--------|-----------|
+| 261104-ajd | Validate and reject unsupported or mismatched audio metadata before the macOS host interprets PCM | 2026-11-04 | ec38140 | Gaps | [261104-ajd-validate-and-reject-unsupported-or-misma](./quick/261104-ajd-validate-and-reject-unsupported-or-misma/) |
+
 ## Deferred Items
 
 No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale production-view diagnosis was reconciled with passing Phase 7 Plan 07-07 evidence and archived as resolved. Initial product deferrals remain in the [v1.0 requirements archive](milestones/v1.0-REQUIREMENTS.md#v2-requirements) and [PRODUCT-ROADMAP.md](PRODUCT-ROADMAP.md); none is silently promoted here.
 
 ## Session Continuity
 
-Last session: 2026-11-04T03:19:34.751Z
-Stopped at: Phase 9 external receipt and notice gap recorded; awaiting publisher
-Resume file: .planning/phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md
-Next useful action: Nesturbator's publisher must add DABG source/license/permitted-use/notice evidence to the release receipt, preserve the required source notice, publish the eligible release with passing provider release checks, and provide passing exact-candidate/resulting-main CI records; then recheck LibFuturo's gate.
+Last session: 2026-11-04T13:12:27.010Z
+Stopped at: Quick task 261104-ajd; metadata tracer passed, while the canonical installed-host route stopped at host_timing with an AVFAudio component exception. Phase 9 remains blocked on publisher evidence.
+Resume file: .planning/quick/261104-ajd-validate-and-reject-unsupported-or-misma/261104-ajd-VERIFICATION.md
+Next useful action: Continue the independent v1.2 follow-ups through GSD Quick, beginning with the outer relocated-consumer timeout warning. Keep task 261104-ajd's AVFAudio/host_audio verification gap explicit. When new Nesturbator release evidence arrives, refresh Phase 9 with `$gsd-discuss-phase 9`; plan only if the gate changes.
 
 ## Operator Next Steps
 
 
-- Finish defining the v1.3 requirements and approve its roadmap. Then run `$gsd-discuss-phase 9` to clarify Phase 9 before planning or execution.
+- While Phase 9's external release receipt and notice gap remain open, continue independent LibFuturo work through `$gsd-quick`; do not re-litigate or plan against the unchanged gate.
+- Next independent follow-up: fix the outer relocated-consumer test timeout after the current audio metadata task's verification gap is recorded. Keep Phase 9 parked until upstream supplies the eligible receipt and passing provider evidence; then run `$gsd-discuss-phase 9` before `$gsd-plan-phase 9`.

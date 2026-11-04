@@ -10,6 +10,12 @@ Accepted and updated 2026-10-31 from Phase 1 closeout feedback. These are standi
 4. Explicitly say whether it is safe to clear context. Say yes only when decisions, evidence, and current position are durable in `.planning` or another named artifact and committed or preserved. If not, keep working or state what remains unrecorded.
 5. Keep the handoff readable in a few lines. Avoid unexplained GSD jargon, boilerplate, and raw workflow metadata. Link artifacts for details instead of repeating them.
 
+## Blocked external gates and independent progress
+
+When a phase is blocked on an external release, package, receipt, or other evidence, preserve that stop and its current evidence in the phase artifacts. Do not keep re-opening or re-explaining an unchanged blocker. Continue one bounded, project-owned task at a time when it does not depend on that gate and cannot weaken it; use GSD Quick for such follow-ups, leave the blocked phase and milestone position intact, and do not create a new milestone just to track a small independent fix. Resume the blocked phase when new qualifying external evidence arrives, first refreshing its discussion against that evidence, then planning and executing within the approved gate.
+
+The maintainer has explicitly asked for this posture while v1.3 Phase 9 waits on the Nesturbator release-bound receipt and qualification evidence: keep making meaningful independent LibFuturo progress without repeatedly asking whether to resume Phase 9. The current facts and exact handoff requirements remain in [STATE.md](STATE.md) and the [Phase 9 external gate audit](phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md); refresh them only when new upstream evidence changes the decision. The first independent follow-up is the v1.2 HOST-05 audio metadata guard, followed by the relocated-consumer timeout warning if still useful. The archived audit contains the advisory UI suggestions. These follow-ups do not authorize Nesturbator repository operations, new hosted CI, or a broader Phase 9 gate.
+
 ## Discussion and consequential decisions
 
 1. Read current project context, accepted decisions and existing evidence before asking the maintainer to restate them. Enumerate the material decisions and their dependencies. Separate preferences/authority from factual questions the agent can investigate.
