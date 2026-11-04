@@ -1,7 +1,7 @@
 # Phase 9 External Gate Audit
 
 **Checked:** 2026-11-03 (America/New_York)
-**Method:** Read-only public GitHub release, tag, branch, pull request, Actions run/job, and source-workflow lookups. No artifact was downloaded, no upstream CI was dispatched, and no sibling repository was changed.
+**Method:** Read-only public GitHub release, tag, branch, pull request, Actions run/job, and source-file lookups. No release package/archive was downloaded or installed, no upstream CI was dispatched, and no sibling repository was changed.
 
 ## Findings
 
@@ -25,7 +25,7 @@ Local Phase 9 has discussion context and this audit, but no `09-*-PLAN.md`. Revi
 
 ## Gate Decision
 
-**Phase 9 is still blocked for version-specific work and qualification.** The public CI runs for v0.1.12 are successful, but the approved roadmap says not to substitute it. The currently open upstream qualification PR has no published release receipt and its latest exact-head CI failed. No complete eligible-candidate receipt was found. Therefore the public evidence does not satisfy the release gate, and no package/profile/fixture assumption may be introduced from these records.
+**Phase 9 is still blocked for version-specific work and qualification.** The public CI runs for v0.1.12 are successful, but the approved roadmap says not to substitute it. The currently open upstream qualification PR has no published release receipt and its latest exact-head CI failed. Its draft profile identifies DABG and the pinned Zlib-licensed scenario, but marks release binding pending; this does not bind the scenario or terms to an eligible package. No complete eligible-candidate receipt was found. Therefore the public evidence does not satisfy the release gate, and no package/profile/fixture assumption may be introduced from these records.
 
 To clear the gate, the publisher of the intended candidate must complete and publish the eligible release, publish a receipt that identifies its immutable package/source/build and version-bound profile, names the licensed scenario by digest with permitted-use and notice terms, and record complete passing exact-candidate and resulting-main CI results for that same release identity. LibFuturo can then validate the receipt and package without triggering upstream CI.
 
