@@ -23,6 +23,7 @@ static NSString *lf_test_result_path = nil;
 static NSString *lf_test_progress_path = nil;
 static BOOL lf_test_panel_flow = NO;
 static BOOL lf_test_cli_retry = NO;
+static BOOL lf_test_scheduler_retry = NO;
 static BOOL lf_test_production_view = NO;
 static BOOL lf_test_production_view_passed = NO;
 static LFAudioOutput *lf_live_audio_output = nil;
@@ -57,6 +58,13 @@ typedef NS_ENUM(NSUInteger, LFHostTestDrainMode) {
   LFHostTestDrainModeLoadErrorClose = 3,
 };
 
+typedef NS_ENUM(NSUInteger, LFHostContentFeedbackState) {
+  LFHostContentFeedbackUninitialized = 0,
+  LFHostContentFeedbackNoContent = 1,
+  LFHostContentFeedbackOpening = 2,
+  LFHostContentFeedbackReady = 3,
+};
+
 static LFHostTestDrainMode lf_test_drain_mode = LFHostTestDrainModeNone;
 
 static BOOL lf_write_test_result(NSString *path);
@@ -69,6 +77,7 @@ static void lf_append_test_progress(NSString *line);
 @property(nonatomic, readonly) uint64_t completedPresentations;
 - (void)showFrame:(LFHostFrame *)frame;
 - (void)clearFrame;
+- (CGRect)videoFrame;
 - (BOOL)captureProductionViewForFrame:(LFHostFrame *)frame
                               result:(LFProductionViewCapture *)capture;
 @end
@@ -140,6 +149,9 @@ static void lf_append_test_progress(NSString *line);
   _frame = nil;
   _videoLayer.contents = nil;
   [self setNeedsDisplay:YES];
+}
+- (CGRect)videoFrame {
+  return _videoLayer.frame;
 }
 - (void)updateLayer {
   if (_frame == nil || _frame.displaySurface.rgbaBytes.length !=
@@ -492,12 +504,13 @@ static LFProductionViewResult lf_compare_production_geometry(
   return LFProductionViewMatch;
 }
 
-@interface LFHostApplicationDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate>
+@interface LFHostApplicationDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation>
 @property(nonatomic, copy) NSString *contentPath;
 @property(nonatomic, copy) NSArray<NSString *> *testFailurePaths;
 @property(nonatomic, copy) NSString *testRetryPath;
 @property(nonatomic) BOOL testPanelFlow;
 @property(nonatomic) BOOL testCliRetry;
+@property(nonatomic) BOOL testSchedulerRetry;
 @property(nonatomic) BOOL testProductionView;
 @property(nonatomic) LFHostTestDrainMode testDrainMode;
 @property(nonatomic) NSUInteger closeAfterPresentations;
@@ -514,6 +527,27 @@ static LFProductionViewResult lf_compare_production_geometry(
 - (void)failProductionViewCheck;
 - (void)waitForAudioPlaybackThenClose;
 - (void)pollAudioPlaybackBeforeClose;
+- (BOOL)canOpenContent;
+- (BOOL)validateMenuItem:(NSMenuItem *)menuItem;
+- (void)postAccessibilityAnnouncement:(NSString *)announcement
+                              priority:(NSAccessibilityPriorityLevel)priority;
+- (BOOL)publishContentFeedback:(LFHostContentFeedbackState)state
+                     generation:(uint64_t)generation
+                       basename:(nullable NSString *)basename
+                    announcement:(BOOL)announcement;
+- (BOOL)handlePresentedFrame:(LFHostFrame *)frame
+                     session:(LFHostSession *)session
+                     attempt:(uint64_t)attempt;
+- (BOOL)verifyOpenActionForTest:(NSString *)stage
+                     enabled:(BOOL)enabled
+             pressKeyEquivalent:(BOOL)pressKeyEquivalent
+                  activePanel:(nullable NSOpenPanel *)activePanel;
+- (BOOL)verifyMinimumWindowGeometryForTest;
+- (void)handleSchedulerStart:(BOOL)success
+                       error:(nullable NSError *)error
+                     session:(LFHostSession *)session
+                  generation:(uint64_t)generation
+                     attempt:(uint64_t)attempt;
 @end
 
 @implementation LFHostApplicationDelegate {
@@ -523,6 +557,8 @@ static LFProductionViewResult lf_compare_production_geometry(
   NSButton *_openButton;
   NSOpenPanel *_openPanel;
   NSAlert *_errorAlert;
+  NSMenu *_fileMenu;
+  NSMenuItem *_openMenuItem;
   LFHostSession *_session;
   LFInputState *_inputState;
   BOOL _closeRequested;
@@ -532,6 +568,11 @@ static LFProductionViewResult lf_compare_production_geometry(
   BOOL _didStart;
   BOOL _opening;
   BOOL _steadyUpdatesStarted;
+  LFHostContentFeedbackState _contentFeedbackState;
+  uint64_t _contentAttempt;
+  uint64_t _readyAttempt;
+  uint64_t _readyGeneration;
+  NSString *_contentBasename;
   BOOL _testCancelWasIdle;
   BOOL _testFlowFailed;
   BOOL _productionViewCheckFinished;
@@ -542,6 +583,23 @@ static LFProductionViewResult lf_compare_production_geometry(
   dispatch_time_t _audioPlaybackWaitDeadline;
   BOOL _testFailOutputAllocationOnNextOpen;
   BOOL _testCliRetryPanelShown;
+  BOOL _testSchedulerRetryPanelShown;
+  BOOL _testSchedulerFaultApplied;
+  NSUInteger _testSchedulerErrorsShown;
+  NSUInteger _testSchedulerRetryReadyCount;
+  NSUInteger _testFeedbackTransitions;
+  NSUInteger _testAccessibilityAnnouncements;
+  NSUInteger _testReadyTransitions;
+  NSUInteger _testOpenActionInvocations;
+  NSUInteger _testOpenPanelRequests;
+  LFHostSession *_testStaleSession;
+  LFHostFrame *_testStaleFrame;
+  uint64_t _testStaleAttempt;
+  uint64_t _testStaleGeneration;
+  LFHostSession *_testSchedulerFailedSession;
+  NSError *_testSchedulerError;
+  uint64_t _testSchedulerAttempt;
+  uint64_t _testSchedulerGeneration;
   BOOL _testDrainBarrierScheduled;
   BOOL _testDrainRequestReturned;
   BOOL _testDrainMainSentinel;
@@ -602,6 +660,7 @@ static LFProductionViewResult lf_compare_production_geometry(
   [self startHost];
 }
 - (void)blockGuestCallForDrainTest {
+  lf_append_test_progress(@"drain-barrier: guest-call-blocked\n");
   __weak LFHostApplicationDelegate *weakSelf = self;
   dispatch_async(dispatch_get_main_queue(), ^{
     LFHostApplicationDelegate *strongSelf = weakSelf;
@@ -624,6 +683,10 @@ static LFProductionViewResult lf_compare_production_geometry(
 - (void)requestTestDrain:(NSTimer *)timer {
   (void)timer;
   NSAssert([NSThread isMainThread], @"drain test actions must run on AppKit");
+  lf_append_test_progress([NSString
+      stringWithFormat:@"drain-request: mode=%lu close-before=%d\n",
+                           (unsigned long)self.testDrainMode,
+                           _closeRequested]);
   if (self.testDrainMode == LFHostTestDrainModeTerminate) {
     _testDrainRequestReturned = YES;
     NSTimer *sentinelTimer = [NSTimer
@@ -639,6 +702,9 @@ static LFProductionViewResult lf_compare_production_geometry(
     [_window performClose:nil];
     [_window performClose:nil];
     _testDrainRequestReturned = YES;
+    lf_append_test_progress([NSString
+        stringWithFormat:@"drain-request: close-after=%d returned=%d\n",
+                             _closeRequested, _testDrainRequestReturned]);
     NSTimer *sentinelTimer = [NSTimer
         timerWithTimeInterval:0.05
                        target:self
@@ -894,6 +960,23 @@ static LFProductionViewResult lf_compare_production_geometry(
                     defer:NO];
   _window.title = @"libfuturo";
   _window.delegate = self;
+  _contentAttempt = 0U;
+  _contentFeedbackState = LFHostContentFeedbackUninitialized;
+  [self publishContentFeedback:LFHostContentFeedbackNoContent
+                    generation:_contentAttempt
+                      basename:nil
+                   announcement:YES];
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
+    const BOOL hasInitialFeedback =
+        [_window.title containsString:@"No content"] &&
+        [_window.accessibilityTitle isEqualToString:_window.title];
+    if (!hasInitialFeedback) {
+      lf_append_test_progress([NSString
+          stringWithFormat:@"test-assertion-failed: initial-feedback expected=No-content actual=%@\n",
+                               _window.title]);
+      exit(EXIT_FAILURE);
+    }
+  }
   NSView *container = [[NSView alloc] initWithFrame:windowFrame];
   container.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   __weak LFHostApplicationDelegate *weakSelf = self;
@@ -931,15 +1014,19 @@ static LFProductionViewResult lf_compare_production_geometry(
                                  8.0, 88.0, 28.0);
   _openButton.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;
   _openButton.accessibilityLabel = @"Open content";
+  const CGFloat legendWidth = ceil(_statusLabel.fittingSize.width);
+  const CGFloat minimumContentWidth =
+      MAX(320.0 + 24.0, legendWidth + 132.0);
   [container addSubview:_gameView];
   [container addSubview:_statusLabel];
   [container addSubview:_openButton];
   _window.contentView = container;
   [_window center];
   [_window makeKeyAndOrderFront:nil];
+  _window.contentMinSize = NSMakeSize(minimumContentWidth, 302.0);
   [NSApp activateIgnoringOtherApps:YES];
   [_window makeFirstResponder:_gameView];
-  if (self.testPanelFlow || self.testCliRetry) {
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
     lf_append_test_progress([NSString
         stringWithFormat:@"window: visible=%d key=%d screens=%lu content=%.0fx%.0f\n",
                              _window.isVisible, _window.isKeyWindow,
@@ -955,15 +1042,20 @@ static LFProductionViewResult lf_compare_production_geometry(
   NSMenuItem *fileItem = [[NSMenuItem alloc] initWithTitle:@"File"
                                                     action:nil
                                              keyEquivalent:@""];
-  NSMenu *fileMenu = [[NSMenu alloc] initWithTitle:@"File"];
+  _fileMenu = [[NSMenu alloc] initWithTitle:@"File"];
   NSMenuItem *openItem = [[NSMenuItem alloc] initWithTitle:@"Open…"
                                                    action:@selector(openContent:)
                                             keyEquivalent:@"o"];
   openItem.target = self;
-  [fileMenu addItem:openItem];
-  fileItem.submenu = fileMenu;
+  _openMenuItem = openItem;
+  [_fileMenu addItem:openItem];
+  fileItem.submenu = _fileMenu;
   [mainMenu addItem:fileItem];
   NSApp.mainMenu = mainMenu;
+  [self updateOpenAction];
+  if (![self verifyMinimumWindowGeometryForTest]) {
+    _testFlowFailed = YES;
+  }
 
   _gameView.presentationHandler = ^(LFHostFrame *frame) {
     LFHostApplicationDelegate *strongSelf = weakSelf;
@@ -981,24 +1073,75 @@ static LFProductionViewResult lf_compare_production_geometry(
       }
       lf_test_production_view_passed = YES;
     }
+    const uint64_t presentedAttempt = strongSelf->_contentAttempt;
+    LFHostSession *presentedSession = strongSelf->_session;
+    if (![strongSelf handlePresentedFrame:frame
+                                  session:presentedSession
+                                  attempt:presentedAttempt]) {
+      return;
+    }
+    if ((strongSelf.testPanelFlow || strongSelf.testCliRetry ||
+         strongSelf.testSchedulerRetry) &&
+        (![strongSelf->_window.title containsString:@"Ready:"] ||
+         ![strongSelf->_window.accessibilityTitle
+             isEqualToString:strongSelf->_window.title])) {
+      strongSelf->_testFlowFailed = YES;
+      lf_append_test_progress(@"test-assertion-failed: ready-state not presented\n");
+    }
+    if (strongSelf.testSchedulerRetry &&
+        strongSelf->_testSchedulerFailedSession != nil &&
+        strongSelf->_testSchedulerFailedSession != strongSelf->_session &&
+        strongSelf->_testSchedulerRetryReadyCount == 0U) {
+      ++strongSelf->_testSchedulerRetryReadyCount;
+      NSString *readyTitle = strongSelf->_window.title;
+      const LFHostContentFeedbackState readyState =
+          strongSelf->_contentFeedbackState;
+      const NSUInteger announcementsBefore =
+          strongSelf->_testAccessibilityAnnouncements;
+      const NSUInteger errorsBefore = strongSelf->_testSchedulerErrorsShown;
+      [strongSelf handleSchedulerStart:NO
+                                 error:strongSelf->_testSchedulerError
+                               session:strongSelf->_testSchedulerFailedSession
+                            generation:strongSelf->_testSchedulerGeneration
+                               attempt:strongSelf->_testSchedulerAttempt];
+      if (strongSelf->_errorAlert != nil ||
+          ![strongSelf->_window.title isEqualToString:readyTitle] ||
+          strongSelf->_contentFeedbackState != readyState ||
+          strongSelf->_testAccessibilityAnnouncements != announcementsBefore ||
+          strongSelf->_testSchedulerErrorsShown != errorsBefore) {
+        strongSelf->_testFlowFailed = YES;
+        lf_append_test_progress(@"test-assertion-failed: stale-scheduler-completion-changed-retry-state\n");
+      } else {
+        lf_append_test_progress(@"scheduler-stale-completion: ignored\n");
+      }
+    }
     if (!strongSelf->_steadyUpdatesStarted) {
       strongSelf->_steadyUpdatesStarted = YES;
-      if (strongSelf.testPanelFlow || strongSelf.testCliRetry) {
+      if (strongSelf.testPanelFlow || strongSelf.testCliRetry ||
+          strongSelf.testSchedulerRetry) {
         lf_append_test_progress(@"steady-start: requested\n");
       }
-      [strongSelf->_session
+      LFHostSession *startedSession = strongSelf->_session;
+      const uint64_t startedAttempt = strongSelf->_contentAttempt;
+      const uint64_t startedGeneration = frame.generation;
+      [startedSession
           startSteadyUpdatesWithCompletion:^(BOOL success, NSError *error) {
             LFHostApplicationDelegate *completedSelf = weakSelf;
             if (completedSelf != nil &&
-                (completedSelf.testPanelFlow || completedSelf.testCliRetry)) {
+                (completedSelf.testPanelFlow || completedSelf.testCliRetry ||
+                 completedSelf.testSchedulerRetry)) {
               lf_append_test_progress(success
                                           ? @"steady-start: success\n"
                                           : @"steady-start: failed\n");
             }
-            if (completedSelf == nil || success) {
+            if (completedSelf == nil) {
               return;
             }
-            [completedSelf showOpenError:error];
+            [completedSelf handleSchedulerStart:success
+                                           error:error
+                                         session:startedSession
+                                      generation:startedGeneration
+                                         attempt:startedAttempt];
           }];
       return;
     }
@@ -1020,22 +1163,300 @@ static LFProductionViewResult lf_compare_production_geometry(
     [self showOpenPanel];
   }
 }
+- (void)postAccessibilityAnnouncement:(NSString *)announcement
+                              priority:(NSAccessibilityPriorityLevel)priority {
+  if (announcement.length == 0U) {
+    return;
+  }
+  NSAccessibilityPostNotificationWithUserInfo(
+      NSApp, NSAccessibilityAnnouncementRequestedNotification,
+      @{NSAccessibilityAnnouncementKey : announcement,
+        NSAccessibilityPriorityKey : @(priority)});
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
+    ++_testAccessibilityAnnouncements;
+    lf_append_test_progress([NSString
+        stringWithFormat:@"announcement: count=%lu text=%@\n",
+                             (unsigned long)_testAccessibilityAnnouncements,
+                             announcement]);
+  }
+}
+- (BOOL)publishContentFeedback:(LFHostContentFeedbackState)state
+                    generation:(uint64_t)generation
+                      basename:(NSString *)basename
+                   announcement:(BOOL)announcement {
+  NSAssert([NSThread isMainThread], @"content feedback must be published on AppKit");
+  if (_window == nil || _closeRequested || generation != _contentAttempt) {
+    return NO;
+  }
+  NSString *title = nil;
+  NSString *announcementText = nil;
+  switch (state) {
+    case LFHostContentFeedbackNoContent:
+      title = @"libfuturo — No content";
+      announcementText = @"No content is open.";
+      basename = nil;
+      break;
+    case LFHostContentFeedbackOpening:
+      title = @"libfuturo — Opening";
+      announcementText = @"Opening content.";
+      break;
+    case LFHostContentFeedbackReady:
+      if (basename.length == 0U) {
+        return NO;
+      }
+      title = [NSString stringWithFormat:@"libfuturo — Ready: %@", basename];
+      announcementText = [NSString stringWithFormat:@"Ready: %@", basename];
+      break;
+    case LFHostContentFeedbackUninitialized:
+      return NO;
+  }
+  const BOOL changed = _contentFeedbackState != state ||
+                       !((_contentBasename == nil && basename == nil) ||
+                         [_contentBasename isEqualToString:basename]);
+  if (!changed) {
+    return YES;
+  }
+  _contentFeedbackState = state;
+  _contentBasename = [basename copy];
+  _window.title = title;
+  _window.accessibilityTitle = title;
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
+    ++_testFeedbackTransitions;
+    if (state == LFHostContentFeedbackReady) {
+      ++_testReadyTransitions;
+    }
+    lf_append_test_progress([NSString
+        stringWithFormat:@"feedback: state=%lu title=%@ generation=%llu\n",
+                             (unsigned long)state, title,
+                             (unsigned long long)generation]);
+  }
+  if (announcement) {
+    [self postAccessibilityAnnouncement:announcementText
+                                priority:state == LFHostContentFeedbackReady
+                                             ? NSAccessibilityPriorityMedium
+                                             : NSAccessibilityPriorityHigh];
+  }
+  [self updateOpenAction];
+  return YES;
+}
+- (BOOL)canOpenContent {
+  return !_opening && _contentFeedbackState != LFHostContentFeedbackOpening &&
+         !_closeRequested && _openPanel == nil && _errorAlert == nil;
+}
+- (BOOL)validateMenuItem:(NSMenuItem *)menuItem {
+  if (menuItem.action == @selector(openContent:)) {
+    return [self canOpenContent];
+  }
+  return YES;
+}
+- (BOOL)verifyOpenActionForTest:(NSString *)stage
+                        enabled:(BOOL)enabled
+             pressKeyEquivalent:(BOOL)pressKeyEquivalent
+                     activePanel:(NSOpenPanel *)activePanel {
+  if (!(self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry)) {
+    return YES;
+  }
+  [_fileMenu update];
+  BOOL passed = _openButton.enabled == enabled && _openMenuItem.isEnabled == enabled;
+  const NSUInteger actionCallsBefore = _testOpenActionInvocations;
+  const NSUInteger panelRequestsBefore = _testOpenPanelRequests;
+  BOOL handled = NO;
+  if (pressKeyEquivalent) {
+    NSEvent *event = [NSEvent
+        keyEventWithType:NSEventTypeKeyDown
+               location:NSZeroPoint
+          modifierFlags:NSEventModifierFlagCommand
+              timestamp:NSProcessInfo.processInfo.systemUptime
+           windowNumber:_window.windowNumber
+                context:nil
+             characters:@"o"
+    charactersIgnoringModifiers:@"o"
+               isARepeat:NO
+                 keyCode:31];
+    handled = [_fileMenu performKeyEquivalent:event];
+    if (enabled) {
+      passed = passed && handled && _openPanel != nil &&
+               _testOpenActionInvocations == actionCallsBefore + 1U &&
+               _testOpenPanelRequests == panelRequestsBefore + 1U;
+    } else {
+      passed = passed && _openPanel == activePanel &&
+               _testOpenActionInvocations == actionCallsBefore &&
+               _testOpenPanelRequests == panelRequestsBefore;
+    }
+  }
+  if (!passed) {
+    _testFlowFailed = YES;
+    lf_append_test_progress([NSString
+        stringWithFormat:@"test-assertion-failed: open-action stage=%@ expected-enabled=%d button=%d menu=%d key-handled=%d panel-stable=%d action-stable=%d panel-request-stable=%d\n",
+                             stage, enabled, _openButton.enabled,
+                             _openMenuItem.isEnabled, handled,
+                             _openPanel == activePanel,
+                             _testOpenActionInvocations == actionCallsBefore,
+                             _testOpenPanelRequests == panelRequestsBefore]);
+  }
+  return pressKeyEquivalent && enabled ? handled && _openPanel != nil : passed;
+}
+- (BOOL)verifyMinimumWindowGeometryForTest {
+  if (!(self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry)) {
+    return YES;
+  }
+  const NSSize minimum = _window.contentMinSize;
+  const NSSize requested = NSMakeSize(MAX(minimum.width - 80.0, 1.0),
+                                      MAX(minimum.height - 80.0, 1.0));
+  const NSRect beforeFrame = _window.frame;
+  const NSSize beforeContent = _window.contentView.bounds.size;
+  const NSSize beforeContentMinimum = _window.contentMinSize;
+  const NSSize beforeFrameMinimum = _window.minSize;
+  const NSRect minimumFrameRect = [_window
+      frameRectForContentRect:NSMakeRect(0.0, 0.0, minimum.width,
+                                         minimum.height)];
+  lf_append_test_progress([NSString
+      stringWithFormat:@"minimum-size-before: window=%p number=%ld visible=%d attached=%d frame=%.0fx%.0f content=%.0fx%.0f content-min=%.0fx%.0f frame-min-property=%.0fx%.0f required-frame=%.0fx%.0f request=%.0fx%.0f\n",
+                           (void *)_window, (long)_window.windowNumber,
+                           _window.isVisible,
+                           _window.contentView.window == _window,
+                           beforeFrame.size.width, beforeFrame.size.height,
+                           beforeContent.width, beforeContent.height,
+                           beforeContentMinimum.width,
+                           beforeContentMinimum.height, beforeFrameMinimum.width,
+                           beforeFrameMinimum.height, minimumFrameRect.size.width,
+                           minimumFrameRect.size.height, requested.width,
+                           requested.height]);
+  [_window setContentSize:requested];
+  const NSRect afterFrame = _window.frame;
+  const NSSize afterContent = _window.contentView.bounds.size;
+  const NSRect afterBounds = _window.contentView.bounds;
+  lf_append_test_progress([NSString
+      stringWithFormat:@"minimum-size-after: window=%p number=%ld frame=%.0fx%.0f content=%.0fx%.0f bounds=%.0fx%.0f\n",
+                           (void *)_window, (long)_window.windowNumber,
+                           afterFrame.size.width, afterFrame.size.height,
+                           afterContent.width, afterContent.height,
+                           afterBounds.size.width, afterBounds.size.height]);
+  const NSRect requestedFrameRect = [_window
+      frameRectForContentRect:NSMakeRect(0.0, 0.0, requested.width,
+                                         requested.height)];
+  const NSSize clampedFrameSize =
+      [self windowWillResize:_window toSize:requestedFrameRect.size];
+  const BOOL resizeClamped =
+      clampedFrameSize.width + 1.0 >= minimumFrameRect.size.width &&
+      clampedFrameSize.height + 1.0 >= minimumFrameRect.size.height;
+  NSRect clampedFrame = _window.frame;
+  clampedFrame.size = clampedFrameSize;
+  [_window setFrame:clampedFrame display:YES];
+  [_window.contentView layoutSubtreeIfNeeded];
+  const NSRect bounds = _window.contentView.bounds;
+  const NSRect legend = _statusLabel.frame;
+  const NSRect openButton = _openButton.frame;
+  const NSRect video = NSOffsetRect(_gameView.videoFrame,
+                                    _gameView.frame.origin.x,
+                                    _gameView.frame.origin.y);
+  const CGFloat legendWidth = ceil(_statusLabel.fittingSize.width);
+  const BOOL passed =
+      resizeClamped &&
+      bounds.size.width + 1.0 >= minimum.width &&
+      bounds.size.height + 1.0 >= minimum.height &&
+      video.size.width + 1.0 >= 320.0 && video.size.height + 1.0 >= 242.0 &&
+      legend.size.width + 1.0 >= legendWidth &&
+      NSMinX(legend) >= NSMinX(bounds) && NSMaxX(legend) <= NSMaxX(bounds) &&
+      NSMinX(openButton) >= NSMinX(bounds) &&
+      NSMaxX(openButton) <= NSMaxX(bounds) &&
+      NSMaxX(legend) + 1.0 < NSMinX(openButton) &&
+      NSMinY(video) >= NSMaxY(legend) &&
+      !NSIntersectsRect(video, openButton);
+  if (!passed) {
+    _testFlowFailed = YES;
+    lf_append_test_progress([NSString
+        stringWithFormat:@"test-assertion-failed: minimum-geometry min=%.0fx%.0f actual=%.0fx%.0f video=%.0fx%.0f legend=%.0fx%.0f open-x=%.0f\n",
+                             minimum.width, minimum.height, bounds.size.width,
+                             bounds.size.height, video.size.width,
+                             video.size.height, legend.size.width,
+                             legend.size.height, NSMinX(openButton)]);
+    return NO;
+  }
+  lf_append_test_progress([NSString
+      stringWithFormat:@"native_host_ui: resize-hook=clamped minimum=%.0fx%.0f content=%.0fx%.0f display=%.0fx%.0f legend=%.0f open-x=%.0f result=pass\n",
+                           minimum.width, minimum.height, bounds.size.width,
+                           bounds.size.height, video.size.width,
+                           video.size.height, legend.size.width,
+                           NSMinX(openButton)]);
+  return YES;
+}
+- (void)handleSchedulerStart:(BOOL)success
+                       error:(NSError *)error
+                     session:(LFHostSession *)session
+                  generation:(uint64_t)generation
+                     attempt:(uint64_t)attempt {
+  if (_closeRequested || _session != session || _contentAttempt != attempt ||
+      _activeGeneration != generation) {
+    return;
+  }
+  if (!success) {
+    if (self.testSchedulerRetry) {
+      _testSchedulerFailedSession = session;
+      _testSchedulerError = error;
+      _testSchedulerGeneration = generation;
+      _testSchedulerAttempt = attempt;
+    }
+    [self showOpenError:error];
+  }
+}
+- (BOOL)handlePresentedFrame:(LFHostFrame *)frame
+                     session:(LFHostSession *)session
+                     attempt:(uint64_t)attempt {
+  if (frame == nil || _closeRequested || _session != session ||
+      _contentAttempt != attempt || frame.generation != _activeGeneration) {
+    return NO;
+  }
+  if (_readyAttempt == attempt && _readyGeneration == frame.generation) {
+    return YES;
+  }
+  _readyAttempt = attempt;
+  _readyGeneration = frame.generation;
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
+    _testStaleSession = session;
+    _testStaleFrame = frame;
+    _testStaleAttempt = attempt;
+    _testStaleGeneration = frame.generation;
+  }
+  return [self publishContentFeedback:LFHostContentFeedbackReady
+                            generation:attempt
+                              basename:_contentBasename
+                           announcement:YES];
+}
 - (void)updateOpenAction {
+  const BOOL enabled = [self canOpenContent];
   if (_openButton != nil) {
-    _openButton.enabled = !_opening && !_closeRequested && _openPanel == nil &&
-                          _errorAlert == nil;
+    _openButton.enabled = enabled;
+  }
+  if (_fileMenu != nil) {
+    [_fileMenu update];
+  }
+  if (_openButton != nil && _openMenuItem != nil) {
+    (void)[self verifyOpenActionForTest:@"state-change"
+                               enabled:enabled
+                    pressKeyEquivalent:NO
+                            activePanel:_openPanel];
   }
 }
 - (void)openContent:(id)sender {
   (void)sender;
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
+    ++_testOpenActionInvocations;
+  }
+  if (![self canOpenContent]) {
+    return;
+  }
   [self showOpenPanel];
 }
 - (void)showOpenPanel {
-  if (_closeRequested || _opening || _openPanel != nil || _errorAlert != nil) {
+  if (![self canOpenContent]) {
     return;
   }
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
+    ++_testOpenPanelRequests;
+  }
   NSOpenPanel *panel = [NSOpenPanel openPanel];
-  if (self.testPanelFlow || self.testCliRetry) {
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
     lf_append_test_progress([NSString
         stringWithFormat:@"panel: step=%lu\n", (unsigned long)_testPanelStep]);
   }
@@ -1046,6 +1467,14 @@ static LFProductionViewResult lf_compare_production_geometry(
   panel.allowedContentTypes = contentType == nil ? @[] : @[contentType];
   _openPanel = panel;
   [self updateOpenAction];
+  (void)[self verifyOpenActionForTest:@"open-sheet"
+                             enabled:NO
+                  pressKeyEquivalent:YES
+                          activePanel:panel];
+  (void)[self verifyOpenActionForTest:@"open-sheet"
+                             enabled:NO
+                  pressKeyEquivalent:YES
+                          activePanel:panel];
   __weak LFHostApplicationDelegate *weakSelf = self;
   [panel beginSheetModalForWindow:_window
                 completionHandler:^(NSModalResponse response) {
@@ -1056,7 +1485,7 @@ static LFProductionViewResult lf_compare_production_geometry(
                          selectedURL:response == NSModalResponseOK ? panel.URL : nil];
     }
   }];
-  if (self.testPanelFlow || self.testCliRetry) {
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
     const NSUInteger panelStep = _testPanelStep;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
                                  (int64_t)(250U * NSEC_PER_MSEC)),
@@ -1067,6 +1496,12 @@ static LFProductionViewResult lf_compare_production_geometry(
         return;
       }
       if (strongSelf.testCliRetry && panelStep == 0U) {
+        NSURL *selectedURL = [NSURL fileURLWithPath:strongSelf.testRetryPath];
+        [panel orderOut:nil];
+        [strongSelf completeOpenPanel:panel
+                             response:NSModalResponseOK
+                           selectedURL:selectedURL];
+      } else if (strongSelf.testSchedulerRetry && panelStep == 0U) {
         NSURL *selectedURL = [NSURL fileURLWithPath:strongSelf.testRetryPath];
         [panel orderOut:nil];
         [strongSelf completeOpenPanel:panel
@@ -1099,7 +1534,7 @@ static LFProductionViewResult lf_compare_production_geometry(
     return;
   }
   _openPanel = nil;
-  if (self.testPanelFlow || self.testCliRetry) {
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
     lf_append_test_progress([NSString
         stringWithFormat:@"panel-result: step=%lu selected=%d\n",
                              (unsigned long)_testPanelStep,
@@ -1118,7 +1553,14 @@ static LFProductionViewResult lf_compare_production_geometry(
                              _testInstancesDestroyed == 0U;
       }
       _testPanelStep = 1U;
-      [self showOpenPanel];
+      [self updateOpenAction];
+      if (![self verifyOpenActionForTest:@"after-picker-cancel"
+                                 enabled:YES
+                      pressKeyEquivalent:YES
+                              activePanel:nil] &&
+          _openPanel == nil) {
+        [self showOpenPanel];
+      }
     } else {
       [self updateOpenAction];
     }
@@ -1132,6 +1574,8 @@ static LFProductionViewResult lf_compare_production_geometry(
     }
     ++_testPanelStep;
   } else if (self.testCliRetry) {
+    ++_testSelections;
+  } else if (self.testSchedulerRetry) {
     ++_testSelections;
   }
   [self restoreGameViewFocus];
@@ -1147,12 +1591,28 @@ static LFProductionViewResult lf_compare_production_geometry(
   (void)notification;
   [self restoreGameViewFocus];
 }
+- (NSSize)windowWillResize:(NSWindow *)sender toSize:(NSSize)frameSize {
+  if (sender != _window) {
+    return frameSize;
+  }
+  const NSSize minimumContent = sender.contentMinSize;
+  const NSRect minimumFrameRect = [sender
+      frameRectForContentRect:NSMakeRect(0.0, 0.0, minimumContent.width,
+                                         minimumContent.height)];
+  return NSMakeSize(MAX(frameSize.width, minimumFrameRect.size.width),
+                    MAX(frameSize.height, minimumFrameRect.size.height));
+}
 - (void)beginOpenContentAtPath:(NSString *)path {
   if (_opening || _closeRequested || path.length == 0U) {
     return;
   }
   _opening = YES;
-  if (self.testPanelFlow || self.testCliRetry) {
+  ++_contentAttempt;
+  const uint64_t openAttempt = _contentAttempt;
+  _contentBasename = path.lastPathComponent;
+  _readyAttempt = 0U;
+  _readyGeneration = 0U;
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
     lf_append_test_progress([NSString
         stringWithFormat:@"open-begin: panel-step=%lu\n",
                              (unsigned long)_testPanelStep]);
@@ -1160,17 +1620,43 @@ static LFProductionViewResult lf_compare_production_geometry(
   _activeGeneration = 0U;
   _steadyUpdatesStarted = NO;
   [_gameView clearFrame];
+  [self publishContentFeedback:LFHostContentFeedbackOpening
+                    generation:openAttempt
+                      basename:_contentBasename
+                   announcement:YES];
+  if ((self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) &&
+      _testStaleFrame != nil && _testStaleSession != nil) {
+    NSString *openingTitle = _window.title;
+    const NSUInteger transitionsBefore = _testFeedbackTransitions;
+    const NSUInteger announcementsBefore = _testAccessibilityAnnouncements;
+    const BOOL staleAccepted =
+        [self handlePresentedFrame:_testStaleFrame
+                           session:_testStaleSession
+                           attempt:_testStaleAttempt];
+    if (staleAccepted || ![_window.title isEqualToString:openingTitle] ||
+        _testFeedbackTransitions != transitionsBefore ||
+        _testAccessibilityAnnouncements != announcementsBefore) {
+      _testFlowFailed = YES;
+      lf_append_test_progress(@"test-assertion-failed: stale-presentation-changed-opening-state\n");
+    }
+  }
   [self updateOpenAction];
+  (void)[self verifyOpenActionForTest:@"opening"
+                             enabled:NO
+                  pressKeyEquivalent:YES
+                          activePanel:nil];
   __weak LFHostApplicationDelegate *weakSelf = self;
   void (^startOpen)(void) = ^{
     LFHostApplicationDelegate *strongSelf = weakSelf;
-    if (strongSelf == nil || strongSelf->_closeRequested) {
+    if (strongSelf == nil || strongSelf->_closeRequested ||
+        strongSelf->_contentAttempt != openAttempt) {
       return;
     }
     BOOL failOutputAllocation = strongSelf->_testFailOutputAllocationOnNextOpen;
     strongSelf->_testFailOutputAllocationOnNextOpen = NO;
     LFHostSessionObserver observer = nil;
     if (strongSelf.testPanelFlow || strongSelf.testCliRetry ||
+        strongSelf.testSchedulerRetry ||
         strongSelf.testDrainMode != LFHostTestDrainModeNone) {
       @synchronized(strongSelf) {
         strongSelf->_testOpenCreateCountBefore = strongSelf->_testInstancesCreated;
@@ -1206,7 +1692,8 @@ static LFProductionViewResult lf_compare_production_geometry(
           switch (event) {
             case LFHostSessionEventAdvanceStarted:
               ++observerSelf->_testAdvancesStarted;
-              if ((observerSelf.testPanelFlow || observerSelf.testCliRetry) &&
+              if ((observerSelf.testPanelFlow || observerSelf.testCliRetry ||
+                   observerSelf.testSchedulerRetry) &&
                   observerSelf->_testAdvancesStarted <= 3U) {
                 lf_append_test_progress([NSString
                     stringWithFormat:@"advance-started: count=%lu\n",
@@ -1339,6 +1826,7 @@ static LFProductionViewResult lf_compare_production_geometry(
     }
     const BOOL enableAudioOutput =
         !strongSelf.testPanelFlow && !strongSelf.testCliRetry &&
+        !strongSelf.testSchedulerRetry &&
         strongSelf.testDrainMode == LFHostTestDrainModeNone;
     LFAudioOutput *audioOutput =
         enableAudioOutput
@@ -1349,11 +1837,18 @@ static LFProductionViewResult lf_compare_production_geometry(
             : nil;
     lf_live_audio_output = audioOutput;
     __block __weak LFHostSession *weakSession = nil;
+    LFHostClock clock = nil;
+    if (strongSelf.testSchedulerRetry &&
+        !strongSelf->_testSchedulerFaultApplied) {
+      clock = ^uint64_t{ return UINT64_MAX; };
+      strongSelf->_testSchedulerFaultApplied = YES;
+    }
     LFHostSession *session = [[LFHostSession alloc]
         initWithFrameHandler:^(LFHostFrame *frame) {
           LFHostApplicationDelegate *frameSelf = weakSelf;
           if (frameSelf != nil &&
-              (frameSelf.testPanelFlow || frameSelf.testCliRetry) &&
+              (frameSelf.testPanelFlow || frameSelf.testCliRetry ||
+               frameSelf.testSchedulerRetry) &&
               frame.sequence <= 3U) {
             lf_append_test_progress([NSString
                 stringWithFormat:@"session-frame: generation=%llu sequence=%llu\n",
@@ -1371,7 +1866,7 @@ static LFProductionViewResult lf_compare_production_geometry(
           [frameSelf->_gameView showFrame:frame];
         }
         callbackQueue:dispatch_get_main_queue()
-                clock:nil
+                clock:clock
              observer:observer
       outputAllocator:allocator
           audioOutput:audioOutput];
@@ -1382,18 +1877,30 @@ static LFProductionViewResult lf_compare_production_geometry(
                                  : strongSelf->_inputState.buttons];
     [session openContentAtPath:path completion:^(BOOL success, NSError *error) {
       LFHostApplicationDelegate *completedSelf = weakSelf;
-      if (completedSelf == nil || completedSelf->_session != weakSession) {
+      if (completedSelf == nil || completedSelf->_session != weakSession ||
+          completedSelf->_contentAttempt != openAttempt) {
+        return;
+      }
+      if (completedSelf->_closeRequested) {
+        if (!success && completedSelf.testDrainMode ==
+                            LFHostTestDrainModeLoadErrorClose) {
+          completedSelf->_testDrainErrorSuppressed = YES;
+          lf_append_test_progress(
+              @"drain-open-completion: close-requested=1 error-suppressed=1\n");
+        }
         return;
       }
       completedSelf->_opening = NO;
       [completedSelf updateOpenAction];
       if (success) {
-        if (completedSelf.testPanelFlow || completedSelf.testCliRetry) {
+        if (completedSelf.testPanelFlow || completedSelf.testCliRetry ||
+            completedSelf.testSchedulerRetry) {
           lf_append_test_progress(@"open-result: success\n");
         }
         return;
       }
-      if (completedSelf.testPanelFlow || completedSelf.testCliRetry) {
+      if (completedSelf.testPanelFlow || completedSelf.testCliRetry ||
+          completedSelf.testSchedulerRetry) {
         lf_append_test_progress([NSString
             stringWithFormat:@"open-result: failure errors=%lu reader=%lu load=%lu allocation=%lu\n",
                                  (unsigned long)completedSelf->_testErrorsShown,
@@ -1402,9 +1909,11 @@ static LFProductionViewResult lf_compare_production_geometry(
                                  (unsigned long)completedSelf->_testOutputAllocationFailures]);
       }
       if (completedSelf.testDrainMode ==
-              LFHostTestDrainModeLoadErrorClose &&
-          completedSelf->_closeRequested) {
-        completedSelf->_testDrainErrorSuppressed = YES;
+          LFHostTestDrainModeLoadErrorClose) {
+        lf_append_test_progress([NSString
+            stringWithFormat:@"drain-open-completion: close-requested=%d error-suppressed=%d\n",
+                                 completedSelf->_closeRequested,
+                                 completedSelf->_testDrainErrorSuppressed]);
       }
       [completedSelf showOpenError:error];
     }];
@@ -1419,6 +1928,11 @@ static LFProductionViewResult lf_compare_production_geometry(
 }
 - (void)showOpenError:(NSError *)error {
   if (_closeRequested || _errorAlert != nil) {
+    if (self.testDrainMode == LFHostTestDrainModeLoadErrorClose) {
+      lf_append_test_progress([NSString
+          stringWithFormat:@"drain-error-presentation: suppressed close=%d alert=%d\n",
+                               _closeRequested, _errorAlert != nil]);
+    }
     return;
   }
   if (self.testProductionView) {
@@ -1433,6 +1947,10 @@ static LFProductionViewResult lf_compare_production_geometry(
     return;
   }
   _opening = NO;
+  [self publishContentFeedback:LFHostContentFeedbackNoContent
+                    generation:_contentAttempt
+                      basename:nil
+                   announcement:NO];
   if (self.testPanelFlow || self.testCliRetry) {
     @synchronized(self) {
       const NSUInteger createDelta =
@@ -1490,10 +2008,28 @@ static LFProductionViewResult lf_compare_production_geometry(
     }
   }
   NSAlert *alert = [[NSAlert alloc] init];
-  alert.messageText = @"Could not open content";
-  alert.informativeText =
-      @"The selected content could not be opened. Check that it is supported and try again.";
-  if (self.testPanelFlow || self.testCliRetry) {
+  const BOOL contentFailure =
+      [error.domain isEqualToString:LFHostSessionErrorDomain] &&
+      (error.code == LFHostSessionErrorReader ||
+       error.code == LFHostSessionErrorLoad);
+  const BOOL playbackFailure =
+      [error.domain isEqualToString:LFHostSessionErrorDomain] &&
+      (error.code == LFHostSessionErrorAdvance ||
+       error.code == LFHostSessionErrorScheduler);
+  if (contentFailure) {
+    alert.messageText = @"Could not open content";
+    alert.informativeText =
+        @"The selected content could not be opened. Check that it is supported and try again.";
+  } else if (playbackFailure) {
+    alert.messageText = @"Playback could not start";
+    alert.informativeText =
+        @"The content opened, but playback could not start. Dismiss this message and choose Open… to try again.";
+  } else {
+    alert.messageText = @"Could not start the session";
+    alert.informativeText =
+        @"The selected content could not be started. Dismiss this message and choose Open… to try again.";
+  }
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
     @synchronized(self) {
       for (NSString *failurePath in self.testFailurePaths) {
         if ([alert.messageText containsString:failurePath] ||
@@ -1510,6 +2046,56 @@ static LFProductionViewResult lf_compare_production_geometry(
   [alert addButtonWithTitle:@"OK"];
   _errorAlert = alert;
   [self updateOpenAction];
+  if (self.testSchedulerRetry) {
+    const NSUInteger createDelta =
+        _testInstancesCreated - _testOpenCreateCountBefore;
+    const NSUInteger loadDelta = _testLoadsStarted - _testOpenLoadCountBefore;
+    const NSUInteger finishDelta =
+        _testLoadsFinished - _testOpenLoadFinishCountBefore;
+    const NSUInteger acceptedDelta =
+        _testLoadsAccepted - _testOpenLoadAcceptedCountBefore;
+    const NSUInteger bufferDelta =
+        _testBuffersAllocated - _testOpenBufferCountBefore;
+    const NSUInteger releasedDelta =
+        _testContentReleased - _testOpenLoadCountBefore;
+    const NSUInteger destroyDelta =
+        _testInstancesDestroyed - _testOpenDestroyCountBefore;
+    const BOOL schedulerCleanupPassed =
+        error.code == LFHostSessionErrorScheduler &&
+        [error.domain isEqualToString:LFHostSessionErrorDomain] &&
+        createDelta == 1U && loadDelta == 1U && finishDelta == 1U &&
+        acceptedDelta == 1U && bufferDelta == 1U && releasedDelta == 1U &&
+        destroyDelta == 1U && !contentFailure && playbackFailure &&
+        [alert.messageText isEqualToString:@"Playback could not start"] &&
+        [alert.informativeText containsString:@"choose Open…"];
+    if (!schedulerCleanupPassed) {
+      _testFlowFailed = YES;
+      lf_append_test_progress([NSString
+          stringWithFormat:@"test-assertion-failed: scheduler-cleanup code=%ld create=%lu load=%lu finish=%lu accepted=%lu buffers=%lu released=%lu destroyed=%lu\n",
+                               (long)error.code, (unsigned long)createDelta,
+                               (unsigned long)loadDelta,
+                               (unsigned long)finishDelta,
+                               (unsigned long)acceptedDelta,
+                               (unsigned long)bufferDelta,
+                               (unsigned long)releasedDelta,
+                               (unsigned long)destroyDelta]);
+    }
+    ++_testSchedulerErrorsShown;
+    ++_testErrorsShown;
+    [self postAccessibilityAnnouncement:alert.messageText
+                                priority:NSAccessibilityPriorityHigh];
+    lf_append_test_progress([NSString
+        stringWithFormat:@"scheduler-error: code=%ld destroyed-before-alert=%lu playback-copy=%d\n",
+                             (long)error.code, (unsigned long)destroyDelta,
+                             playbackFailure]);
+    (void)[self verifyOpenActionForTest:@"scheduler-alert"
+                               enabled:NO
+                    pressKeyEquivalent:YES
+                            activePanel:nil];
+  } else if (self.testPanelFlow || self.testCliRetry) {
+    [self postAccessibilityAnnouncement:alert.messageText
+                                priority:NSAccessibilityPriorityHigh];
+  }
   __weak LFHostApplicationDelegate *weakSelf = self;
   [alert beginSheetModalForWindow:_window completionHandler:^(NSModalResponse response) {
     (void)response;
@@ -1518,7 +2104,8 @@ static LFProductionViewResult lf_compare_production_geometry(
       return;
     }
     strongSelf->_errorAlert = nil;
-    if (strongSelf.testPanelFlow || strongSelf.testCliRetry) {
+    if (strongSelf.testPanelFlow || strongSelf.testCliRetry ||
+        strongSelf.testSchedulerRetry) {
       @synchronized(strongSelf) {
         ++strongSelf->_testErrorsDismissed;
       }
@@ -1527,13 +2114,21 @@ static LFProductionViewResult lf_compare_production_geometry(
     if (strongSelf.testCliRetry && !strongSelf->_testCliRetryPanelShown) {
       strongSelf->_testCliRetryPanelShown = YES;
       [strongSelf showOpenPanel];
+    } else if (strongSelf.testSchedulerRetry &&
+               !strongSelf->_testSchedulerRetryPanelShown) {
+      strongSelf->_testSchedulerRetryPanelShown = YES;
+      (void)[strongSelf verifyOpenActionForTest:@"scheduler-dismissed"
+                                         enabled:YES
+                              pressKeyEquivalent:NO
+                                      activePanel:nil];
+      [strongSelf showOpenPanel];
     } else if (strongSelf.testPanelFlow &&
         strongSelf->_testPanelStep <= strongSelf.testFailurePaths.count + 1U) {
       [strongSelf showOpenPanel];
     }
     [strongSelf restoreGameViewFocus];
   }];
-  if (self.testPanelFlow || self.testCliRetry) {
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
                                  (int64_t)(250U * NSEC_PER_MSEC)),
                    dispatch_get_main_queue(), ^{
@@ -1626,7 +2221,7 @@ static LFProductionViewResult lf_compare_production_geometry(
       self.testDrainMode != LFHostTestDrainModeNone;
   [_inputState stopObserving];
   if (self.closeAfterPresentations > 0U && _testCloseCompleted) {
-    if (self.testPanelFlow || self.testCliRetry) {
+    if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
       lf_append_test_progress([NSString
           stringWithFormat:@"window-close: presentations=%llu errors=%lu dismissed=%lu selections=%lu\n",
                                (unsigned long long)_gameView.completedPresentations,
@@ -1668,6 +2263,26 @@ static LFProductionViewResult lf_compare_production_geometry(
           exit(EXIT_FAILURE);
         }
       }
+    } else if (lf_test_scheduler_retry) {
+      @synchronized(self) {
+        const BOOL countersMatch =
+            !_testFlowFailed && _testSchedulerRetryPanelShown &&
+            _testSchedulerRetryReadyCount == 1U &&
+            _testSchedulerErrorsShown == 1U && _testReadyTransitions == 2U &&
+            _testErrorsShown == 1U && _testErrorsDismissed == 1U &&
+            _testSelections == 1U && _testInstancesCreated == 2U &&
+            _testLoadsStarted == 2U && _testLoadsFinished == 2U &&
+            _testLoadsAccepted == 2U && _testContentReleased == 2U &&
+            _testBuffersAllocated == 2U && _testInstancesDestroyed == 2U &&
+            _testAdvancesStarted >= 3U &&
+            _contentFeedbackState == LFHostContentFeedbackReady &&
+            [_window.title containsString:@"Ready:"];
+        if (!countersMatch) {
+          (void)fprintf(stderr,
+                        "native host scheduler retry: flow oracle failed\n");
+          exit(EXIT_FAILURE);
+        }
+      }
     }
     if (lf_test_result_path != nil &&
         !lf_write_test_result(lf_test_result_path)) {
@@ -1680,6 +2295,9 @@ static LFProductionViewResult lf_compare_production_geometry(
     } else if (lf_test_cli_retry) {
       (void)printf("installed_macos_host: cli=invalid-load "
                    "error=after-cleanup retry=presented result=pass\n");
+    } else if (lf_test_scheduler_retry) {
+      (void)printf("installed_macos_host: scheduler=overflow cleanup=before-alert "
+                   "retry=presented result=pass\n");
     } else {
       (void)printf("installed_macos_host: profile=muhtari-ntsc-v1 "
                    "native-window=pass presentation=pass close=pass result=pass\n");
@@ -1793,6 +2411,7 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
                                NSString **testRetryPath,
                                BOOL *testPanelFlow,
                                BOOL *testCliRetry,
+                               BOOL *testSchedulerRetry,
                                LFHostTestDrainMode *testDrainMode,
                                NSUInteger *closeAfterPresentations,
                                NSString **testResultPath,
@@ -1829,6 +2448,17 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         return NO;
       }
       *testCliRetry = YES;
+      foundRetryPath = YES;
+    } else if (strcmp(argv[index], "--test-scheduler-retry") == 0 &&
+               index + 1 < argc) {
+      if (*testSchedulerRetry || foundRetryPath) {
+        return NO;
+      }
+      *testRetryPath = [NSString stringWithUTF8String:argv[++index]];
+      if (*testRetryPath == nil || (*testRetryPath).length == 0U) {
+        return NO;
+      }
+      *testSchedulerRetry = YES;
       foundRetryPath = YES;
     } else if (strcmp(argv[index], "--test-drain-close") == 0 ||
                strcmp(argv[index], "--test-drain-quit") == 0 ||
@@ -1899,20 +2529,26 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
       (!foundContent || failurePaths.count != 0U || !foundRetryPath)) {
     return NO;
   }
-  if (!*testPanelFlow && !*testCliRetry &&
+  if (*testSchedulerRetry &&
+      (!foundContent || !foundResultPath || closeCount == 0U ||
+       failurePaths.count != 0U || !foundRetryPath || *testPanelFlow ||
+       *testCliRetry || foundDrainMode || foundProductionView)) {
+    return NO;
+  }
+  if (!*testPanelFlow && !*testCliRetry && !*testSchedulerRetry &&
       (failurePaths.count != 0U || foundRetryPath)) {
     return NO;
   }
   if (foundDrainMode &&
       (!foundContent || !foundResultPath || closeCount != 0U ||
        *testPanelFlow || *testCliRetry || failurePaths.count != 0U ||
-       foundRetryPath)) {
+       *testSchedulerRetry || foundRetryPath)) {
     return NO;
   }
   if (*testProductionView &&
       (!foundContent || !foundResultPath || closeCount == 0U || foundDrainMode ||
        *testPanelFlow || *testCliRetry || failurePaths.count != 0U ||
-       foundRetryPath)) {
+       *testSchedulerRetry || foundRetryPath)) {
     return NO;
   }
   *testFailurePaths = [failurePaths copy];
@@ -1920,6 +2556,10 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   if ((foundResultPath && closeCount == 0U && !foundDrainMode) ||
       ((*testPanelFlow || *testCliRetry) &&
        (!foundResultPath || closeCount == 0U))) {
+    return NO;
+  }
+  if (*testSchedulerRetry &&
+      (!foundResultPath || closeCount == 0U || !foundContent)) {
     return NO;
   }
   return YES;
@@ -1944,6 +2584,9 @@ static const char *lf_test_result_marker(void) {
         "allocation=1 retry=presented result=pass\n"
       : lf_test_cli_retry
       ? "installed_macos_host: cli=invalid-load error=after-cleanup "
+        "retry=presented result=pass\n"
+      : lf_test_scheduler_retry
+      ? "installed_macos_host: scheduler=overflow cleanup=before-alert "
         "retry=presented result=pass\n"
       : "installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass "
         "presentation=pass close=pass result=pass\n";
@@ -2034,24 +2677,27 @@ int main(int argc, const char *argv[]) {
     NSString *testResultPath = nil;
     BOOL testPanelFlow = NO;
     BOOL testCliRetry = NO;
+    BOOL testSchedulerRetry = NO;
     BOOL testProductionView = NO;
     LFHostTestDrainMode testDrainMode = LFHostTestDrainModeNone;
     NSUInteger closeAfterPresentations = 0U;
     if (!lf_parse_arguments(argc, argv, &contentPath,
                             &testFailurePaths, &testRetryPath, &testPanelFlow,
-                            &testCliRetry, &testDrainMode,
+                            &testCliRetry, &testSchedulerRetry, &testDrainMode,
                             &closeAfterPresentations, &testResultPath,
                             &testProductionView)) {
       (void)fprintf(stderr,
-                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view]] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path]\n");
+                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view]] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path]\n");
       return EXIT_FAILURE;
     }
     lf_test_result_path = testResultPath;
     lf_test_panel_flow = testPanelFlow;
     lf_test_cli_retry = testCliRetry;
+    lf_test_scheduler_retry = testSchedulerRetry;
     lf_test_production_view = testProductionView;
     lf_test_production_view_passed = NO;
-    if ((testPanelFlow || testCliRetry || testProductionView) &&
+    if ((testPanelFlow || testCliRetry || testSchedulerRetry ||
+         testProductionView || testDrainMode != LFHostTestDrainModeNone) &&
         testResultPath != nil) {
       lf_test_progress_path = [testResultPath stringByAppendingString:@".progress"];
     }
@@ -2072,6 +2718,7 @@ int main(int argc, const char *argv[]) {
     delegate.testRetryPath = testRetryPath;
     delegate.testPanelFlow = testPanelFlow;
     delegate.testCliRetry = testCliRetry;
+    delegate.testSchedulerRetry = testSchedulerRetry;
     delegate.testProductionView = testProductionView;
     delegate.testDrainMode = testDrainMode;
     delegate.closeAfterPresentations = closeAfterPresentations;
