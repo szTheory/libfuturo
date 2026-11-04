@@ -5,10 +5,10 @@ milestone_name: NES Through LibFuturo
 current_phase_name: roadmap approved; Phase 9 discussion pending
 status: Ready to discuss Phase 9
 stopped_at: Phase 9 context gathered
-last_updated: "2026-11-04T01:53:09.234Z"
+last_updated: "2026-11-04T01:53:36.341Z"
 last_activity: 2026-11-04
 last_activity_desc: v1.3 roadmap approved
-state_head: 38c8764ad4f30a2c5d18d78ddfb5fd3e663bf526
+state_head: 81b6fdc0f8315fba6782b1850cf6f144194a1044
 progress:
   total_phases: 2
   completed_phases: 0
@@ -207,10 +207,10 @@ No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale 
 
 ## Session Continuity
 
-Last session: 2026-11-04T01:51:03.201Z
+Last session: 2026-11-04T01:53:36.328Z
 Stopped at: Phase 9 context gathered
 Resume file: .planning/phases/09-released-package-gate-and-installed-consumer/09-CONTEXT.md
-Next useful action: Run -plan-phase 9 for bounded candidate-independent prep; stop before version-specific work until the external gate passes.
+Next useful action: Run $gsd-plan-phase 9 for bounded candidate-independent prep; stop before version-specific work until the external gate passes.
 
 ## Operator Next Steps
 
