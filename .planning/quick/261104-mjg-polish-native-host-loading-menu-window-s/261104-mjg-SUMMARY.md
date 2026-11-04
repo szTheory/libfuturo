@@ -13,9 +13,9 @@ affects: [native-macos-host, HOST-02, HOST-03, HOST-06, HOST-07]
 actuals:
   tokens: 58754
   tasks: 3
-  commits: 1
+  commits: 3
 plan_head_before: 93d6554e87cb50e91af6cb8e31a82deb99c5e3fb
-plan_head_after: 86791c1f7842846d9abf1b778fdfc148d9918808
+plan_head_after: 5b09daf82fb0b8d3ca13a02c51fd9aa6139a98d4
 
 tech-stack:
   added: []
@@ -101,6 +101,7 @@ status: complete
 
 - Added no-content, opening, and first-presented ready states to the native window title and accessible title. State updates and announcement submissions are guarded by active session, content attempt, and generation. Existing controller help and game presentation remain in place.
 - Unified the Open button, native menu validation, keyboard equivalent availability, and defensive action guard. The disabled Command-O test checks that no action or panel request is dispatched and the active panel remains unchanged.
+- Disabled Open immediately when shutdown drain begins; the lifecycle journey holds a guest call in flight and confirms the button/menu and Cmd+O are unavailable until close proceeds.
 - Added the derived 408 × 302 point content minimum and an explicit `windowWillResize:toSize:` clamp. The production-window check confirms a 320 × 242 display viewport, the full 276-point legend, and separated Open control at the supported minimum.
 - Classified scheduler/advance startup failures as playback errors, retained content-specific load errors, and exercised a real checked scheduler overflow followed by cleanup, dismissal, and successful retry.
 - Kept the work in five host/test/documentation files with no new dependencies, public API, or Nesturbator/Phase 9 changes. Captured source diff, fixture digest, imported archive identities, focused CTest/JUnit results, and the runtime sizing diagnostic alongside this summary.
@@ -109,6 +110,9 @@ status: complete
 
 - Fresh worktree-local SDK configure/build/install, generated fixture, installed-host configure, and installed consumer build passed.
 - Final sequential CTest trio passed: `native_window_smoke`, `native_open_retry`, and `native_lifecycle` (3 passed, 0 skipped). The passing records are in `final-native.log` and `final-native.junit.xml`; the JUnit output includes the production pixel/audio marker, all three native retry result lines and the aggregate UI marker, plus all lifecycle close/drain markers.
+- After independent code review and two targeted fixes, the final sequential trio passed again (3 passed, 0 failed, 0 skipped) in 20.14 seconds. Current evidence is `post-review-final-native.log` and `post-review-final-native.junit.xml`.
+- Independent code review findings CR-01 and WR-01 were fixed in commits `554bbe0` and `5b09daf`; details and focused checks are in `261104-mjg-REVIEW.md` and `261104-mjg-REVIEW-FIX.md`.
+- GSD verification passed all 5 plan must-haves in `261104-mjg-VERIFICATION.md`; the pointer-drag and spoken VoiceOver limits remain explicit.
 - `git diff --check` passed for source and documents. The archived source patch itself is excluded from that whitespace check because patch context intentionally retains source whitespace. Both modified shell scripts pass `sh -n`.
 - The tests' own bounded supervisors confirmed attributable app exits before proceeding and before printing the aggregate marker. A separate `pgrep` process-list request failed because the macOS `sysmond` service was unavailable, so no machine-wide process inventory is claimed.
 
@@ -124,16 +128,18 @@ This macOS runtime allowed a direct `setContentSize:` call to shrink both the pr
 2. **Native keyboard semantics:** `performKeyEquivalent:` can report the disabled Command-O as handled without dispatching the disabled item. Replaced the overly strict return-value expectation with action/panel counters and active-panel identity checks, which prove the required no-dispatch behavior.
 3. **Geometry assertion correction:** AppKit's content coordinates grow upward. Corrected the legend/display separation assertion to compare their actual vertical extents.
 4. **Lifecycle test bookkeeping:** The close-during-load branch returned before setting the test-only error-suppression result. Moved that bookkeeping before return while preserving shutdown alert suppression; the isolated lifecycle test and final trio pass.
+5. **Review fix CR-01:** Close now refreshes Open eligibility immediately after setting `_closeRequested`; a new held-drain test proves the button/menu/shortcut stay unavailable until drain completes.
+6. **Review fix WR-01:** The retry runner prints the scheduler journey's progress file from its failure trap.
 
-All three planned tasks are integrated in commit `86791c1` because their production state and native retry harness changes share the same AppKit delegate and journey. The summary/evidence commit is recorded in the executor handoff.
+The three planned tasks are integrated in commit `86791c1` because their production state and native retry harness changes share the same AppKit delegate and journey. The summary is in `307d040`; review fixes are in `554bbe0` and `5b09daf`.
 
 ## Evidence and Limits
 
-- `final-native.junit.xml` is the final 3-test result. `final-open-retry2.junit.xml` captures the minimum geometry marker before a later, subsequently corrected keyboard-return assertion failed; the final trio reruns and passes the full current journey.
+- `post-review-final-native.junit.xml` is the latest 3-test result after all review fixes. `final-native.junit.xml` is the pre-review result. `final-open-retry2.junit.xml` captures the minimum geometry marker before a later, subsequently corrected keyboard-return assertion failed; the current final trio reruns and passes the full journey.
 - `task1-red-evidence.json` records the behavioral red result before implementation; intermediate failures remain preserved alongside their passing retests.
 - Accessibility notification submission is verified; spoken VoiceOver output and subjective UI preference were not measured.
 - No full canonical `./scripts/check.sh`, hosted CI, hardware check, Nesturbator operation, release qualification, or Phase 9 gate change was performed.
-- Independent post-execution code review is owned by the Quick orchestrator and remains to run.
+- Independent post-execution review found two issues; both are fixed and verified. The review/fix reports and the passing 5/5 goal-verification report are retained in this task folder.
 
 ## User Setup Required
 
@@ -141,7 +147,7 @@ None.
 
 ## Next Phase Readiness
 
-The bounded host polish is implemented and has fresh focused native evidence. Phase 9 remains parked on its existing Nesturbator release-bound evidence gate. The Quick orchestrator should run its separate scoped code review and verification bookkeeping next; this summary does not authorize a new phase or upstream operation.
+The bounded host polish is implemented and has fresh focused native evidence after review fixes. Phase 9 remains parked on its existing Nesturbator release-bound evidence gate. The Quick orchestrator should finish GSD verification and worktree-local bookkeeping; this summary does not authorize a new phase or upstream operation.
 
 ---
 *Plan: quick-261104-mjg-01*

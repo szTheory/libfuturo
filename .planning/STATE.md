@@ -5,11 +5,11 @@ milestone_name: NES Through LibFuturo
 current_phase: 9
 current_phase_name: context gathered; waiting on eligible external release receipt
 status: Blocked on candidate receipt; version-specific work not authorized
-stopped_at: Completed quick task 261104-g20 and resolved the host_timing AVFAudio debug; Phase 9 awaits eligible Nesturbator release evidence
-last_updated: "2026-11-04T20:33:17Z"
+stopped_at: Completed independent Quick task 261104-mjg native host polish; Phase 9 awaits eligible Nesturbator release evidence
+last_updated: "2026-11-04T23:23:46Z"
 last_activity: 2026-11-04
-last_activity_desc: Closed focused audio metadata and live cancellation follow-ups; resolved AVFAudio abort as sandbox-only from differential evidence
-state_head: d24020bd3ac9d7e32bda0302fc1454eb561948df
+last_activity_desc: Completed Quick 261104-mjg with focused native host polish and post-review verification; Phase 9 remains parked
+state_head: 5b09daf82fb0b8d3ca13a02c51fd9aa6139a98d4
 progress:
   total_phases: 2
   completed_phases: 0
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 9 acceptance remains blocked: the proposed receipt is not release-bound and omits explicit DABG source/license/use/notice evidence; its required exact-head CI failed. The audio metadata refusal path and the relocated consumer's live normal/timeout/TERM cleanup paths are now covered by [quick task 261104-dyr](quick/261104-dyr-exercise-unsupported-audio-profile-and-r/261104-dyr-SUMMARY.md) and [quick task 261104-g20](quick/261104-g20-exercise-the-live-run-bounded-signal-can/261104-g20-SUMMARY.md). The outer relocated-host timeout is already 180 seconds above the nested 120/90-second limits; its saved full-route evidence is in [quick task 261104-cop](quick/261104-cop-run-one-full-canonical-check-outside-the/261104-cop-VERIFICATION.md). Do not repeat the canonical route for these closed follow-ups. Keep Phase 9 parked until eligible upstream release evidence arrives.
+**Current focus:** Phase 9 acceptance remains blocked: the proposed receipt is not release-bound and omits explicit DABG source/license/use/notice evidence; its required exact-head CI failed. The candidate-independent native host loading/menu/window/error polish is complete with focused local verification in [quick task 261104-mjg](quick/261104-mjg-polish-native-host-loading-menu-window-s/261104-mjg-SUMMARY.md). The audio metadata refusal path and relocated consumer cancellation checks remain covered by [quick task 261104-dyr](quick/261104-dyr-exercise-unsupported-audio-profile-and-r/261104-dyr-SUMMARY.md) and [quick task 261104-g20](quick/261104-g20-exercise-the-live-run-bounded-signal-can/261104-g20-SUMMARY.md); the outer timeout evidence is in [quick task 261104-cop](quick/261104-cop-run-one-full-canonical-check-outside-the/261104-cop-VERIFICATION.md). Do not repeat the canonical route for these closed follow-ups. Keep Phase 9 parked until eligible upstream release evidence arrives.
 
 ## Current Position
 
 Phase: 9 — context gathered; waiting on eligible external release receipt
 Plan: —
 Status: Blocked on candidate receipt; version-specific work not authorized
-Last activity: 2026-11-04 — Quick tasks 261104-dyr and 261104-g20 passed their focused installed-host and process-cleanup checks; AVFAudio debug resolved as sandbox-only
+Last activity: 2026-11-04 — Quick task 261104-mjg passed post-review focused native host verification; Phase 9 remains blocked on eligible Nesturbator release evidence
 
 
 ## Performance Metrics
@@ -213,6 +213,7 @@ None yet.
 | 261104-cop | Run one full canonical check outside the workspace sandbox after confirming the AVFAudio boundary, then reconcile the earlier host verification records | 2026-11-04 | dac5d3a | Verified | [261104-cop-run-one-full-canonical-check-outside-the](./quick/261104-cop-run-one-full-canonical-check-outside-the/) |
 | 261104-dyr | Exercise unsupported audio profile and result metadata through LFHostSession, proving refusal before PCM use and ordered cleanup | 2026-11-04 | cfd8238 | Verified | [261104-dyr-exercise-unsupported-audio-profile-and-r](./quick/261104-dyr-exercise-unsupported-audio-profile-and-r/) |
 | 261104-g20 | Exercise the live run_bounded signal-cancellation transition for the relocated consumer | 2026-11-04 | d24020b | Verified | [261104-g20-exercise-the-live-run-bounded-signal-can](./quick/261104-g20-exercise-the-live-run-bounded-signal-can/) |
+| 261104-mjg | Polish native host loading, menu, window sizing, and playback startup feedback | 2026-11-04 | 5b09daf | Verified | [261104-mjg-polish-native-host-loading-menu-window-s](./quick/261104-mjg-polish-native-host-loading-menu-window-s/) |
 
 ## Deferred Items
 
@@ -220,10 +221,10 @@ No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale 
 
 ## Session Continuity
 
-Last session: 2026-11-04T20:30:49Z
-Stopped at: Quick 261104-g20 and the host_timing AVFAudio debug session are complete. The live cancellation probe is verified on local Darwin/arm64, and the AVFAudio abort is attributed to the workspace sandbox by saved differential evidence; no product source change was warranted.
-Resume file: .planning/quick/261104-g20-exercise-the-live-run-bounded-signal-can/261104-g20-SUMMARY.md
-Next useful action: No additional accepted independent follow-up is queued. Keep Phase 9 blocked without repeating prior provider checks. When eligible Nesturbator release-bound receipt and passing provider evidence arrive, run `$gsd-discuss-phase 9`, then `$gsd-plan-phase 9` against the refreshed evidence. The archived v1.2 UI suggestions remain available for a later product-scope choice.
+Last session: 2026-11-04T23:23:46Z
+Stopped at: Quick task 261104-mjg is implemented, independently reviewed, and verified in the isolated worktree. This host work is independent of Phase 9; the existing release-receipt stop remains unchanged.
+Resume file: .planning/quick/261104-mjg-polish-native-host-loading-menu-window-s/261104-mjg-SUMMARY.md
+Next useful action: No additional independent follow-up is selected. Keep Phase 9 blocked without repeating prior provider checks. When eligible Nesturbator release-bound receipt and passing provider evidence arrive, run `$gsd-discuss-phase 9`, then `$gsd-plan-phase 9` against the refreshed evidence.
 
 ## Operator Next Steps
 
