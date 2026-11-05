@@ -5,11 +5,11 @@ milestone_name: NES Through LibFuturo
 current_phase: 9
 current_phase_name: context gathered; waiting on eligible external release receipt
 status: Blocked on candidate receipt; version-specific work not authorized
-stopped_at: Completed independent software-quality audit; Phase 9 awaits eligible Nesturbator release evidence
-last_updated: "2026-11-05T00:52:52.017Z"
+stopped_at: Completed quick task 261104-s0l; Phase 9 awaits eligible Nesturbator release evidence
+last_updated: "2026-11-05T02:18:04Z"
 last_activity: 2026-11-04
-last_activity_desc: Added and evaluated an opt-in Apple Clang compile-database analyzer; Phase 9 remains parked
-state_head: 3e9632d528a09760a2b949c1d653f9c0cd2f3c47
+last_activity_desc: Completed accessible native audio mute control and verified focused host behavior; Phase 9 remains parked
+state_head: e28ddf1434cc802140cfacd6ae7bf133ade4245e
 progress:
   total_phases: 2
   completed_phases: 0
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-03)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 9 acceptance remains blocked: the proposed receipt is not release-bound and omits explicit DABG source/license/use/notice evidence; its required exact-head CI failed. The candidate-independent native host loading/menu/window/error polish is complete with focused local verification in [quick task 261104-mjg](quick/261104-mjg-polish-native-host-loading-menu-window-s/261104-mjg-SUMMARY.md). The audio metadata refusal path and relocated consumer cancellation checks remain covered by [quick task 261104-dyr](quick/261104-dyr-exercise-unsupported-audio-profile-and-r/261104-dyr-SUMMARY.md) and [quick task 261104-g20](quick/261104-g20-exercise-the-live-run-bounded-signal-can/261104-g20-SUMMARY.md); the outer timeout evidence is in [quick task 261104-cop](quick/261104-cop-run-one-full-canonical-check-outside-the/261104-cop-VERIFICATION.md). A candidate-independent software-quality audit found no systemic CI/DX gap and fixed one Clang-detected optional-string contract issue; its compile-database analyzer follow-up took 40.92 seconds and found no new correctness defect. The analyzer remains opt-in and local; see [quick task 261104-r9m](quick/261104-r9m-evaluate-an-advisory-apple-clang-analyze/261104-r9m-SUMMARY.md) and [the quality audit](research/software-quality-audit-2026-11-04.md). Do not repeat the canonical route for these closed follow-ups. Keep Phase 9 parked until eligible upstream release evidence arrives.
+**Current focus:** Phase 9 acceptance remains blocked: the proposed receipt is not release-bound and omits explicit DABG source/license/use/notice evidence; its required exact-head CI failed. The candidate-independent native host loading/menu/window/error polish is complete with focused local verification in [quick task 261104-mjg](quick/261104-mjg-polish-native-host-loading-menu-window-s/261104-mjg-SUMMARY.md). The audio metadata refusal path and relocated consumer cancellation checks remain covered by [quick task 261104-dyr](quick/261104-dyr-exercise-unsupported-audio-profile-and-r/261104-dyr-SUMMARY.md) and [quick task 261104-g20](quick/261104-g20-exercise-the-live-run-bounded-signal-can/261104-g20-SUMMARY.md); the outer timeout evidence is in [quick task 261104-cop](quick/261104-cop-run-one-full-canonical-check-outside-the/261104-cop-VERIFICATION.md). The advisory native audio UI follow-up is now complete: [quick task 261104-s0l](quick/261104-s0l-add-an-accessible-in-window-mute-toggle-/261104-s0l-SUMMARY.md) adds an accessible mute control and verifies output muting while guest audio generation continues. A candidate-independent software-quality audit found no systemic CI/DX gap and fixed one Clang-detected optional-string contract issue; its compile-database analyzer follow-up took 40.92 seconds and found no new correctness defect. The analyzer remains opt-in and local; see [quick task 261104-r9m](quick/261104-r9m-evaluate-an-advisory-apple-clang-analyze/261104-r9m-SUMMARY.md) and [the quality audit](research/software-quality-audit-2026-11-04.md). Do not repeat the canonical route for these closed follow-ups. Keep Phase 9 parked until eligible upstream release evidence arrives.
 
 ## Current Position
 
 Phase: 9 — context gathered; waiting on eligible external release receipt
 Plan: —
 Status: Blocked on candidate receipt; version-specific work not authorized
-Last activity: 2026-11-04 — Quick task 261104-r9m evaluated a local compile-database analyzer; Phase 9 remains blocked on eligible Nesturbator release evidence
+Last activity: 2026-11-04 — Quick task 261104-s0l completed the accessible native mute control; Phase 9 remains blocked on eligible Nesturbator release evidence
 
 
 ## Performance Metrics
@@ -199,7 +199,7 @@ None selected. Keep the compile-database analyzer opt-in and local unless later 
 - **Preserved authority limits:** No sibling changes or upstream CI/campaign/hardware runs are authorized. Existing Nesturbator/Muhtari stops remain intact; public consumer builds must not invoke them indirectly. The selected integration uses public source and libfuturo-owned verification only.
 - **One-time publication/CI authority:** `szTheory/libfuturo` is public from the approved 20-file source-only tree under Apache-2.0. Run 41255584562 was the single approved hosted dispatch and succeeded. Its allowance is spent; no further hosted dispatch or retry is authorized by that approval.
 - **Phase 08 LaunchServices finding:** Earlier app-open attempts from inside the workspace sandbox failed before returning an app instance. The retained bundle passed its no-launch preflight, and the focused smoke plus canonical relocated-host run passed outside that sandbox. The sandbox boundary is the leading explanation, but remains an inference. The original no-launch stop is cleared; future errors preserve sanitized bundle evidence. See [08-01 execution status](phases/08-native-audio-output/08-01-EXECUTION-STATUS.md).
-- **v1.2 follow-ups:** Audio metadata refusal/cleanup and the relocated-host timeout margin now have focused follow-up evidence in quick tasks 261104-dyr, 261104-g20, and 261104-cop. Advisory UI status/sizing suggestions remain in [the v1.2 audit](milestones/v1.2-MILESTONE-AUDIT.md).
+- **v1.2 follow-ups:** Audio metadata refusal/cleanup, the relocated-host timeout margin, and the accessible native audio mute/status control have focused evidence in quick tasks 261104-dyr, 261104-g20, 261104-cop, and 261104-s0l. The dated UI audit remains historical at [the v1.2 audit](milestones/v1.2-MILESTONE-AUDIT.md).
 - Phase 9 remains blocked: v0.1.12 is the latest public release, and its exact-tag and resulting-main CI runs passed, but the approved roadmap bars it as a substitute. No complete receipt for the intended candidate's version-bound profile, licensed scenario digest, and use/notice terms was found in the reviewed release materials. See [Phase 9 external gate audit](phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md).
 - Upstream PR #64 is not an eligible release: it remains open and its latest exact-head hosted CI run 41756835289 failed with CI required failure; published receipt and exact-candidate/resulting-main passing CI remain outstanding. See phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md.
 - The PR #64 receipt generator records the DABG ROM digest but omits its upstream source commit, Zlib license identity, permitted-use terms, and notice location/digest; the current third-party notices and install rules do not include a DABG notice. GATE-01 remains unmet until the published receipt and source distribution resolve this. See phases/09-released-package-gate-and-installed-consumer/09-EXTERNAL-GATE-AUDIT.md.
@@ -215,6 +215,7 @@ None selected. Keep the compile-database analyzer opt-in and local unless later 
 | 261104-g20 | Exercise the live run_bounded signal-cancellation transition for the relocated consumer | 2026-11-04 | d24020b | Verified | [261104-g20-exercise-the-live-run-bounded-signal-can](./quick/261104-g20-exercise-the-live-run-bounded-signal-can/) |
 | 261104-mjg | Polish native host loading, menu, window sizing, and playback startup feedback | 2026-11-04 | 5b09daf | Verified | [261104-mjg-polish-native-host-loading-menu-window-s](./quick/261104-mjg-polish-native-host-loading-menu-window-s/) |
 | 261104-r9m | Evaluate an advisory Apple Clang analyzer using CMake compile_commands.json; measure usefulness and runtime; do not add hosted CI | 2026-11-04 | 3e9632d | Verified | [261104-r9m-evaluate-an-advisory-apple-clang-analyze](./quick/261104-r9m-evaluate-an-advisory-apple-clang-analyze/) |
+| 261104-s0l | Add an accessible in-window mute toggle and playback status beside Open; preserve audio generation; do not add hosted CI | 2026-11-04 | e28ddf1 | Verified | [261104-s0l-add-an-accessible-in-window-mute-toggle-](./quick/261104-s0l-add-an-accessible-in-window-mute-toggle-/) |
 
 ## Deferred Items
 
@@ -222,13 +223,13 @@ No open artifact items were acknowledged at v1.0, v1.1 or v1.2 close. The stale 
 
 ## Session Continuity
 
-Last session: 2026-11-04T23:53:09Z
-Stopped at: Candidate-independent software-quality audit and one narrow source fix are recorded; Phase 9 release-receipt stop remains unchanged.
-Resume file: .planning/research/software-quality-audit-2026-11-04.md
-Next useful action: If continuing independent quality work, use `$gsd-quick "Evaluate an advisory Apple Clang analyzer using CMake compile_commands.json; measure usefulness and runtime; do not add hosted CI"`. Keep Phase 9 blocked without repeating provider checks. When eligible Nesturbator release-bound receipt and passing provider evidence arrive, run `$gsd-discuss-phase 9`, then `$gsd-plan-phase 9` against the refreshed evidence.
+Last session: 2026-11-05T02:18:04Z
+Stopped at: Quick task 261104-s0l completed and verified; Phase 9 release-receipt stop remains unchanged.
+Resume file: .planning/quick/261104-s0l-add-an-accessible-in-window-mute-toggle-/261104-s0l-SUMMARY.md
+Next useful action: Wait for eligible Nesturbator release-bound receipt and passing provider evidence. When they arrive, run `$gsd-discuss-phase 9` to refresh the decision, then plan Phase 9 only if the gate is satisfied.
 
 ## Operator Next Steps
 
 
-- The audio metadata and live wrapper cancellation follow-ups now have passing task records. The outer timeout adjustment and full-route evidence are already retained; do not rerun the canonical route for these behaviors.
+- The audio metadata, live wrapper cancellation, and accessible audio mute/status follow-ups now have passing task records. The outer timeout adjustment and full-route evidence are already retained; do not rerun the canonical route for these behaviors.
 - Phase 9 remains parked at the external release receipt and rights/notice gate. Do not restart Nesturbator checks or plan against unchanged evidence. When an eligible receipt and provider evidence arrive, refresh the decision with `$gsd-discuss-phase 9` before `$gsd-plan-phase 9`.

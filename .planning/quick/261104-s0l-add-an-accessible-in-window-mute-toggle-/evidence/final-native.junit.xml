@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Darwin-cc"
+	tests="5"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname="local-macos"
+	time="19"
+	timestamp="2026-11-04T21:00:20"
+	>
+	<testcase name="host_timing" classname="host_timing" time="0.367001" status="run">
+		<properties/>
+		<system-out>host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered audio-close=reserved,disarm,owner-drain,player-stop,engine-stop,quiescent audio-mute=preopen,active,shutdown,post-stop-ignored owner-queue=pass guest=continued pcm=valid muted-advances=3 unmuted-advances=2 deadlines=1-4 stop-controls=detected result=pass
+</system-out>
+	</testcase>
+	<testcase name="host_audio" classname="host_audio" time="0.0641437" status="run">
+		<properties/>
+		<system-out>host_audio: pool=capacity5 frames=54,800,801 bounds=checked drop=newest tokens=duplicate,stale rejected retirement=concurrent lock-free=10/10 manual=s16-mono-48000 blocks=54,800,801 order=pass mute-output=silent,restored-source restore-transition=bounded,stable-after=2-of-3-blocks duplicate=stable completion=retired callback=pool-only close=lease-drained forbidden-controls=guest,player-stop-rejected result=pass
+</system-out>
+	</testcase>
+	<testcase name="native_window_smoke" classname="native_window_smoke" time="0.957341" status="run">
+		<properties/>
+		<system-out>native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass
+installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass
+installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass
+installed_macos_host: audio=system source=s16-native,mono,48000 output-rate=48000 output-channels=2 dataPlayedBack=1 pool-drops=1 prime-delay-ms=94 player-stopped=true engine-stopped=true result=pass
+production-view-observation backing-scale=2.00 bounds=656x480 backing=1312x960 video=176,117,960x726 rgba=8,32,srgb,opaque flipped=0
+native_window_smoke: cleanup=confirmed scratch=removed result=pass
+</system-out>
+	</testcase>
+	<testcase name="native_open_retry" classname="native_open_retry" time="16.8223" status="run">
+		<properties/>
+		<system-out>installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass
+installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass
+installed_macos_host: scheduler=overflow cleanup=before-alert retry=presented result=pass
+native_host_ui: result=pass
+</system-out>
+	</testcase>
+	<testcase name="native_lifecycle" classname="native_lifecycle" time="1.3746" status="run">
+		<properties/>
+		<system-out>installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass
+installed_macos_host: lifecycle=quit phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass
+installed_macos_host: lifecycle=close phase=load-error owner-drained=pass main-sentinel=pass error-suppressed=pass destroy=once result=pass
+native_lifecycle: cases=advance-close,advance-quit,load-error-close result=pass
+</system-out>
+	</testcase>
+</testsuite>

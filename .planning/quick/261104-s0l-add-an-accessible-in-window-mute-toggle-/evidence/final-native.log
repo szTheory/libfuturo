@@ -1,0 +1,71 @@
+UpdateCTestConfiguration  from :$WORKTREE/build/quick-261104-mjg-host/DartConfiguration.tcl
+Parse Config file:$WORKTREE/build/quick-261104-mjg-host/DartConfiguration.tcl
+Test project $WORKTREE/build/quick-261104-mjg-host
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 5
+    Start  5: host_timing
+
+5: Test command: $WORKTREE/build/quick-261104-mjg-host/host_timing "$WORKTREE/build/quick-261104-mjg-diagnostic.a78"
+5: Working Directory: $WORKTREE/build/quick-261104-mjg-host
+5: Test timeout computed to be: 20
+5: host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered audio-close=reserved,disarm,owner-drain,player-stop,engine-stop,quiescent audio-mute=preopen,active,shutdown,post-stop-ignored owner-queue=pass guest=continued pcm=valid muted-advances=3 unmuted-advances=2 deadlines=1-4 stop-controls=detected result=pass
+1/5 Test  #5: host_timing ......................   Passed    0.37 sec
+test 7
+    Start  7: host_audio
+
+7: Test command: $WORKTREE/build/quick-261104-mjg-host/host_audio
+7: Working Directory: $WORKTREE/build/quick-261104-mjg-host
+7: Test timeout computed to be: 30
+7: host_audio: pool=capacity5 frames=54,800,801 bounds=checked drop=newest tokens=duplicate,stale rejected retirement=concurrent lock-free=10/10 manual=s16-mono-48000 blocks=54,800,801 order=pass mute-output=silent,restored-source restore-transition=bounded,stable-after=2-of-3-blocks duplicate=stable completion=retired callback=pool-only close=lease-drained forbidden-controls=guest,player-stop-rejected result=pass
+2/5 Test  #7: host_audio .......................   Passed    0.06 sec
+test 8
+    Start  8: native_window_smoke
+
+8: Test command: $WORKTREE/tests/installed-macos-host/run-native-smoke.sh "$WORKTREE/build/quick-261104-mjg-host/installed_macos_host.app" "$WORKTREE/build/quick-261104-mjg-diagnostic.a78" "$WORKTREE/build/quick-261104-mjg-host/native_smoke_supervisor"
+8: Working Directory: $WORKTREE/build/quick-261104-mjg-host
+8: Test timeout computed to be: 120
+8: native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass
+8: installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass
+8: installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass
+8: installed_macos_host: audio=system source=s16-native,mono,48000 output-rate=48000 output-channels=2 dataPlayedBack=1 pool-drops=1 prime-delay-ms=94 player-stopped=true engine-stopped=true result=pass
+8: production-view-observation backing-scale=2.00 bounds=656x480 backing=1312x960 video=176,117,960x726 rgba=8,32,srgb,opaque flipped=0
+8: native_window_smoke: cleanup=confirmed scratch=removed result=pass
+3/5 Test  #8: native_window_smoke ..............   Passed    0.96 sec
+test 11
+    Start 11: native_open_retry
+
+11: Test command: $WORKTREE/tests/installed-macos-host/run-native-open-retry.sh "$WORKTREE/build/quick-261104-mjg-host/installed_macos_host.app" "$WORKTREE/build/quick-261104-mjg-diagnostic.a78"
+11: Working Directory: $WORKTREE/build/quick-261104-mjg-host
+11: Test timeout computed to be: 60
+11: installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass
+11: installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass
+11: installed_macos_host: scheduler=overflow cleanup=before-alert retry=presented result=pass
+11: native_host_ui: result=pass
+4/5 Test #11: native_open_retry ................   Passed   16.82 sec
+test 12
+    Start 12: native_lifecycle
+
+12: Test command: $WORKTREE/tests/installed-macos-host/run-native-lifecycle.sh "$WORKTREE/build/quick-261104-mjg-host/installed_macos_host.app" "$WORKTREE/build/quick-261104-mjg-diagnostic.a78"
+12: Working Directory: $WORKTREE/build/quick-261104-mjg-host
+12: Test timeout computed to be: 90
+12: installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass
+12: installed_macos_host: lifecycle=quit phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass
+12: installed_macos_host: lifecycle=close phase=load-error owner-drained=pass main-sentinel=pass error-suppressed=pass destroy=once result=pass
+12: native_lifecycle: cases=advance-close,advance-quit,load-error-close result=pass
+5/5 Test #12: native_lifecycle .................   Passed    1.37 sec
+
+The following tests passed:
+	host_timing
+	host_audio
+	native_window_smoke
+	native_open_retry
+	native_lifecycle
+
+100% tests passed out of 5
+
+Total Test time (real) =  19.59 sec
