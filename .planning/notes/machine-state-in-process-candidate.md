@@ -13,6 +13,10 @@ LibFuturo's current v1.3 work depends on a released Nesturbator package receipt,
 
 Existing LibFuturo research records save/restore entry points in the current pinned Nesturbator API. LibFuturo deliberately exposes `LF_CAP_SNAPSHOT` as unsupported today. A consumer proof could test whether the existing core capability fits an explicit LibFuturo contract, independently of the blocked candidate package. See [the Nesturbator integration research](../../docs/research/upstream-2026-10-31/09-nesturbator-integration.md) and [the profile seam record](../../docs/nesturbator-seams.md).
 
+The current package gap is release evidence and installed-package qualification, not a missing emulator API: GATE-01/GATE-02/PKG-01 require an immutable release receipt with profile and licensed-scenario terms, matching candidate and resulting-main CI, and a separate consumer built against the released package and installed LibFuturo package after relocation. Phase 10 then runs the receipt's scenario through public `lf_*` calls with an independent gameplay oracle. The current LibFuturo CMake path still source-fetches the old exact pin; it does not consume the reported candidate.
+
+The existing `tests/nesturbator_session.c` consumer exercises the pinned source with a generated NROM fixture, input, frames, A/V, and cleanup; it explicitly expects `LF_CAP_SNAPSHOT` to remain unsupported. It is not evidence for the reported release package or snapshot behavior.
+
 ## Proposed acceptance boundary
 
 - One exact core pin: `2338608ab184f040620a30d17756f5e06a42d4e3`, profile `nesturbator-ntsc-v1`, configuration `nesturbator-default`.
