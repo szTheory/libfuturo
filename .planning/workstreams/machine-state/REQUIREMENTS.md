@@ -46,12 +46,17 @@ Acknowledged but not included in this milestone.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| SNAP-01 | Phase 11 | Pending |
+| SNAP-02 | Phase 11 | Pending |
+| SNAP-03 | Phase 11 | Pending |
+| SNAP-04 | Phase 11 | Pending |
+| SNAP-05 | Phase 11 | Pending |
 
 **Coverage:**
 - v1 requirements: 5 total
-- Mapped to phases: 0
-- Unmapped: 5
+- Mapped to phases: 5
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-11-04*
-*Last updated: 2026-11-04 after v1.4 scope confirmation*
+*Last updated: 2026-11-05 after v1.4 roadmap approval*
