@@ -1047,6 +1047,48 @@ printf 'ambient_nesturbator_override=ignored\n' >> "$REPORT_TMP"
 printf 'ambient_nesturbator_redirect=ignored\n' >> "$REPORT_TMP"
 
 if [ "$MODE" = "--save-restart" ]; then
+  if run_isolated_stage installed-snapshot 45 /usr/bin/env -i \
+      "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+      "DEVELOPER_DIR=$DEVELOPER_DIR" ctest --test-dir "$CONSUMER_BUILD" \
+      -R '^nesturbator_installed_snapshot$' --output-on-failure --verbose \
+      --no-tests=error; then
+    SNAPSHOT_CHILD_EXIT=0
+  else
+    SNAPSHOT_CHILD_EXIT=$?
+    exit "$SNAPSHOT_CHILD_EXIT"
+  fi
+  SNAPSHOT_CONSUMER_MARKER='nesturbator_snapshot_installed_consumer: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 configuration=nesturbator-default fixture=generated-battery-free-nrom-v1 replay=frame3,ticks2144304,av-literal refusals=5,continuation-preserved result=pass'
+  if ! grep -Fq "$SNAPSHOT_CONSUMER_MARKER" \
+      "$SCRATCH/installed-snapshot.log"; then
+    echo 'relocation consumer: installed snapshot replay or refusal marker is missing' >&2
+    cat "$SCRATCH/installed-snapshot.log" >&2
+    exit 1
+  fi
+  SNAPSHOT_LIBFUTURO_HASH=$(/usr/bin/shasum -a 256 \
+    "$MOVED_PREFIX/lib/liblibfuturo.a" | awk '{print $1}')
+  SNAPSHOT_CORE_HASH=$(/usr/bin/shasum -a 256 \
+    "$MOVED_PREFIX/lib/libnesturbator.a" | awk '{print $1}')
+  SNAPSHOT_CONSUMER_HASH=$(/usr/bin/shasum -a 256 \
+    "$CONSUMER_BUILD/nesturbator_installed_consumer" | awk '{print $1}')
+  printf 'snapshot-source-commit=%s\n' "$SOURCE_COMMIT" >> "$REPORT_TMP"
+  printf 'snapshot-core-source-revision=2338608ab184f040620a30d17756f5e06a42d4e3\n' >> "$REPORT_TMP"
+  printf 'snapshot-profile=nesturbator-ntsc-v1\n' >> "$REPORT_TMP"
+  printf 'snapshot-effective-configuration=nesturbator-default\n' >> "$REPORT_TMP"
+  printf 'snapshot-fixture=generated-battery-free-nrom-v1 bytes=%s\n' \
+    "$((16 + 16 * 1024 + 8 * 1024))" >> "$REPORT_TMP"
+  printf 'snapshot-route=Darwin/arm64 moved-prefix-only\n' >> "$REPORT_TMP"
+  printf 'snapshot-child-exit=%s\n' "$SNAPSHOT_CHILD_EXIT" >> "$REPORT_TMP"
+  printf 'snapshot-relocated-libfuturo-archive-sha256=sha256:%s\n' \
+    "$SNAPSHOT_LIBFUTURO_HASH" >> "$REPORT_TMP"
+  printf 'snapshot-relocated-core-archive-sha256=sha256:%s\n' \
+    "$SNAPSHOT_CORE_HASH" >> "$REPORT_TMP"
+  printf 'snapshot-consumer-executable-sha256=sha256:%s\n' \
+    "$SNAPSHOT_CONSUMER_HASH" >> "$REPORT_TMP"
+  printf 'snapshot-consumer-marker=%s\n' "$SNAPSHOT_CONSUMER_MARKER" \
+    >> "$REPORT_TMP"
+  printf 'snapshot-result-marker=source:2338608ab184f040620a30d17756f5e06a42d4e3 profile:nesturbator-ntsc-v1 configuration:nesturbator-default fixture:generated-battery-free-nrom-v1 child-exit:%s result:pass\n' \
+    "$SNAPSHOT_CHILD_EXIT" >> "$REPORT_TMP"
+
   SAVE_SCRATCH="$SCRATCH/save-restart"
   SAVE_WORK_DIR="$SAVE_SCRATCH/storage"
   FIXTURE_PATH="$SAVE_SCRATCH/generated-mmc1-battery.nes"
