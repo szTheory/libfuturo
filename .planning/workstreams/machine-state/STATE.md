@@ -5,11 +5,11 @@ milestone_name: Battery-Backed Snapshot and Save Recovery
 current_phase: 12
 current_phase_name: Battery-Backed Snapshot and Save Recovery
 status: planning
-stopped_at: v1.5 roadmap approved — Phase 12 plan not started
-last_updated: "2026-11-05T18:43:19.111Z"
+stopped_at: v1.5 roadmap approved — awaiting Phase 12 discussion
+last_updated: "2026-11-05T18:45:57.312Z"
 last_activity: 2026-11-05
-last_activity_desc: Phase 12 roadmap approved; ready for planning
-state_head: ec32960cdadd029f5c2d2f0402ca0fa5d2f295e6
+last_activity_desc: Phase 12 roadmap approved; ready for phase discussion
+state_head: a9643c8c0f4ae50044dc62e461a4db4979fbb202
 progress:
   total_phases: 1
   completed_phases: 0
@@ -25,14 +25,14 @@ progress:
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, [v1.5 requirements](REQUIREMENTS.md) and [roadmap](ROADMAP.md) for this workstream's selected outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for the rationale, source map, alternatives, and future identity boundaries. The [v1.4 requirements archive](milestones/v1.4-REQUIREMENTS.md) retains the completed baseline.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 12 roadmap approved; ready for planning
+**Current focus:** Phase 12 roadmap approved; ready for phase discussion
 
 ## Current Position
 
 Phase: 12 — Battery-Backed Snapshot and Save Recovery (1 of 1 in v1.5)
 Plan: — (not planned)
-Status: Ready to plan
-Last activity: 2026-11-05 — Phase 12 roadmap approved; ready for planning
+Status: Planning complete
+Last activity: 2026-11-05 — Phase 12 roadmap approved; ready for phase discussion
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -87,10 +87,10 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-**Last session:** 2026-11-05T18:42:42.419Z
-**Stopped At:** v1.5 roadmap approved — Phase 12 plan not started
-**Next actor:** Maintainer (Phase 12 planning)
-**Next command:** $gsd-plan-phase 12 --ws machine-state — create executable plans for the approved Phase 12 outcome.
+**Last session:** 2026-11-05T18:45:57.284Z
+**Stopped At:** v1.5 roadmap approved — awaiting Phase 12 discussion
+**Next actor:** Maintainer (Phase 12 discussion)
+**Next command:** $gsd-discuss-phase 12 --ws machine-state — gather Phase 12 context before creating the implementation plan.
 **Resume File:** ../../notes/machine-state-knowledge.md
 
 ## Operator Next Steps
