@@ -2,9 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v1.4
 milestone_name: In-Process Machine-State Contract Proof
+current_phase: 11
+current_phase_name: 1 of 1 in this workstream — In-Process Snapshot Capture and Restore
 status: planning
-last_updated: "2026-11-05T03:20:00Z"
-last_activity: 2026-11-04
+stopped_at: Phase 11 context gathered
+last_updated: "2026-11-05T12:30:55.327Z"
+last_activity: 2026-11-05
+last_activity_desc: Maintainer approved the Phase 11 roadmap.
+state_head: c19bc9954f9bb17c945c9654cb6d6137c0555fe0
 progress:
   total_phases: 1
   completed_phases: 0
@@ -58,7 +63,8 @@ Begin Phase 11 discussion; no phase plan or implementation exists yet.
 
 ## Session Continuity
 
-**Stopped At:** v1.4 roadmap approved and committed; no implementation or test claims.
+**Last session:** 2026-11-05T12:30:55.314Z
+**Stopped At:** Phase 11 context gathered
 **Next actor:** Maintainer starts Phase 11 discussion.
 **Next command:** `$gsd-discuss-phase 11 --ws machine-state` — settle the snapshot contract details before detailed planning.
-**Resume File:** None
+**Resume File:** .planning/workstreams/machine-state/phases/11-in-process-snapshot-capture-and-restore/11-CONTEXT.md
