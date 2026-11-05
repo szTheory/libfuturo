@@ -14,6 +14,8 @@
   (LF_NESTURBATOR_SAVE_FIXTURE_HEADER_BYTES + \
    LF_NESTURBATOR_SAVE_FIXTURE_PRG_BYTES + \
    LF_NESTURBATOR_SAVE_FIXTURE_CHR_BYTES)
+#define LF_NESTURBATOR_SAVE_FIXTURE_ADC_OPCODE_OFFSET 19U
+#define LF_NESTURBATOR_SAVE_FIXTURE_ADC_OPERAND_OFFSET 20U
 
 static const uint8_t lf_nesturbator_save_fixture_program[] = {
     0x78U,                   /* SEI */
@@ -64,6 +66,27 @@ static inline size_t lf_build_nesturbator_save_fixture(uint8_t *destination,
         (uint8_t)((reset_vector >> 8U) & UINT16_C(0x00FF));
   }
   return total_bytes;
+}
+
+/* Same-sized generated negative-control image: guard the authored ADC #$01
+   instruction, then change only its immediate to #$02. */
+static inline size_t lf_build_nesturbator_alternate_save_fixture(
+    uint8_t *destination, size_t capacity) {
+  const size_t fixture_bytes =
+      lf_build_nesturbator_save_fixture(destination, capacity);
+  const size_t program_offset =
+      (size_t)LF_NESTURBATOR_SAVE_FIXTURE_HEADER_BYTES;
+  const size_t opcode_offset =
+      program_offset + (size_t)LF_NESTURBATOR_SAVE_FIXTURE_ADC_OPCODE_OFFSET;
+  const size_t operand_offset =
+      program_offset + (size_t)LF_NESTURBATOR_SAVE_FIXTURE_ADC_OPERAND_OFFSET;
+  if (fixture_bytes != (size_t)LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES ||
+      destination[opcode_offset] != 0x69U ||
+      destination[operand_offset] != 0x01U) {
+    return 0U;
+  }
+  destination[operand_offset] = 0x02U;
+  return fixture_bytes;
 }
 
 typedef struct lf_nesturbator_fixture_sha256_context {

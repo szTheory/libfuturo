@@ -1159,30 +1159,134 @@ static int snapshot_advance_one(lf_instance *instance, uint32_t buttons,
   return 1;
 }
 
+typedef enum battery_snapshot_oracle_failure {
+  BATTERY_SNAPSHOT_ORACLE_NONE = 0,
+  BATTERY_SNAPSHOT_ORACLE_SETUP = 1,
+  BATTERY_SNAPSHOT_ORACLE_PROGRESS = 2,
+  BATTERY_SNAPSHOT_ORACLE_VIDEO = 3,
+  BATTERY_SNAPSHOT_ORACLE_AUDIO = 4,
+  BATTERY_SNAPSHOT_ORACLE_MEDIA = 5
+} battery_snapshot_oracle_failure;
+
+typedef struct battery_snapshot_oracle {
+  uint32_t buttons;
+  uint64_t frames;
+  uint64_t ticks;
+  uint8_t rgb[3];
+  size_t audio_samples;
+  int16_t audio_sample;
+  const uint8_t *media;
+  size_t media_bytes;
+} battery_snapshot_oracle;
+
+static battery_snapshot_oracle_failure battery_snapshot_advance_expected(
+    lf_instance *instance, const battery_snapshot_oracle *expected,
+    lf_run_result *result_out, uint8_t *video_out, int16_t *audio_out) {
+  lf_run_request request = {
+      .struct_size = sizeof(request),
+      .work_units = 1U,
+      .video_data = video_out,
+      .video_capacity_bytes = VIDEO_EXTENT_BYTES,
+      .video_stride_bytes = VIDEO_STRIDE_BYTES,
+      .audio_data = audio_out,
+      .audio_capacity_samples = AUDIO_MAX_SAMPLES,
+  };
+  uint8_t actual_media[SAVE_FIXTURE_RAM_BYTES];
+  lf_media_info media_info = {.struct_size = sizeof(media_info)};
+  size_t sample = 0U;
+  if (instance == NULL || expected == NULL || result_out == NULL ||
+      video_out == NULL || audio_out == NULL || expected->media == NULL ||
+      expected->media_bytes != sizeof(actual_media)) {
+    return BATTERY_SNAPSHOT_ORACLE_SETUP;
+  }
+  memset(video_out, 0xA5, VIDEO_EXTENT_BYTES);
+  for (sample = 0U; sample < AUDIO_MAX_SAMPLES; ++sample) {
+    audio_out[sample] = INT16_C(1234);
+  }
+  *result_out = (lf_run_result){.struct_size = sizeof(*result_out)};
+  if (lf_advance(instance, &request, result_out) != LF_OK ||
+      result_out->struct_size != sizeof(*result_out) ||
+      result_out->requested_units != 1U || result_out->actual_units != 1U ||
+      result_out->overshoot_units != 0U ||
+      result_out->sampled_buttons != expected->buttons ||
+      result_out->stop_reason != LF_STOP_BUDGET_REACHED ||
+      result_out->video_valid != 1U || result_out->audio_valid != 1U ||
+      result_out->time_unit != LF_TIME_FRAME ||
+      result_out->core_ticks_valid != 1U ||
+      result_out->core_tick_time_unit != LF_TIME_NES_HALF_MASTER_TICK ||
+      result_out->video_format != LF_VIDEO_RGB24 ||
+      result_out->video_width != VIDEO_WIDTH ||
+      result_out->video_height != VIDEO_HEIGHT ||
+      result_out->video_stride_bytes != VIDEO_STRIDE_BYTES ||
+      result_out->video_extent_bytes != VIDEO_EXTENT_BYTES ||
+      result_out->audio_encoding != LF_AUDIO_S16_NATIVE ||
+      result_out->audio_layout != LF_AUDIO_INTERLEAVED ||
+      result_out->audio_channels != 1U ||
+      (result_out->audio_produced_samples != 798U &&
+       result_out->audio_produced_samples != 799U) ||
+      !video_padding_is_untouched(video_out)) {
+    return BATTERY_SNAPSHOT_ORACLE_SETUP;
+  }
+  if (result_out->cumulative_units != expected->frames ||
+      result_out->cumulative_core_ticks != expected->ticks) {
+    return BATTERY_SNAPSHOT_ORACLE_PROGRESS;
+  }
+  if (!frame_matches_rgb(video_out, expected->rgb)) {
+    return BATTERY_SNAPSHOT_ORACLE_VIDEO;
+  }
+  if (result_out->audio_produced_samples != expected->audio_samples) {
+    return BATTERY_SNAPSHOT_ORACLE_AUDIO;
+  }
+  for (sample = 0U; sample < result_out->audio_produced_samples; ++sample) {
+    if (audio_out[sample] != expected->audio_sample) {
+      return BATTERY_SNAPSHOT_ORACLE_AUDIO;
+    }
+  }
+  for (sample = result_out->audio_produced_samples;
+       sample < AUDIO_MAX_SAMPLES; ++sample) {
+    if (audio_out[sample] != INT16_C(1234)) {
+      return BATTERY_SNAPSHOT_ORACLE_SETUP;
+    }
+  }
+  if (lf_copy_media(instance, actual_media, sizeof(actual_media),
+                    &media_info) != LF_OK ||
+      media_info.struct_size != sizeof(media_info) ||
+      media_info.extent_bytes != sizeof(actual_media) ||
+      media_info.identity == NULL ||
+      strcmp(media_info.identity, SAVE_MEDIA_IDENTITY) != 0) {
+    return BATTERY_SNAPSHOT_ORACLE_SETUP;
+  }
+  if (memcmp(actual_media, expected->media, sizeof(actual_media)) != 0) {
+    return BATTERY_SNAPSHOT_ORACLE_MEDIA;
+  }
+  return BATTERY_SNAPSHOT_ORACLE_NONE;
+}
+
 static int battery_snapshot_advance_literal(lf_instance *instance,
                                             lf_run_result *result_out,
                                             uint8_t *video_out,
                                             int16_t *audio_out) {
-  static const uint8_t expected_rgb[3] = {
-      (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_RED,
-      (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_GREEN,
-      (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_BLUE};
-  size_t sample = 0U;
-  if (!snapshot_advance_one(
-          instance, 0U, expected_rgb,
-          (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_FRAMES,
-          (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_TICKS, result_out, video_out,
-          audio_out) ||
-      result_out->audio_produced_samples !=
-          (size_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLES) {
-    return 0;
-  }
-  for (sample = 0U; sample < result_out->audio_produced_samples; ++sample) {
-    if (audio_out[sample] != (int16_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLE) {
-      return 0;
-    }
-  }
-  return 1;
+  battery_snapshot_oracle expected = {
+      .buttons = 0U,
+      .frames = (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_FRAMES,
+      .ticks = (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_TICKS,
+      .rgb = {(uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_RED,
+              (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_GREEN,
+              (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_BLUE},
+      .audio_samples =
+          (size_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLES,
+      .audio_sample = (int16_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLE,
+      .media = NULL,
+      .media_bytes = SAVE_FIXTURE_RAM_BYTES,
+  };
+  uint8_t expected_media[SAVE_FIXTURE_RAM_BYTES];
+  memset(expected_media, (uint8_t)LF_SAVE_ORACLE_FILL_BYTE,
+         sizeof(expected_media));
+  expected_media[0] = (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_BYTE;
+  expected.media = expected_media;
+  return battery_snapshot_advance_expected(
+             instance, &expected, result_out, video_out, audio_out) ==
+         BATTERY_SNAPSHOT_ORACLE_NONE;
 }
 
 enum {
@@ -1193,6 +1297,8 @@ enum {
   BATTERY_SNAPSHOT_PROFILE_ID_OFFSET = 108U,
   BATTERY_SNAPSHOT_CONFIGURATION_ID_OFFSET = 140U,
   BATTERY_SNAPSHOT_LOAD_EPOCH_OFFSET = 172U,
+  BATTERY_SNAPSHOT_NATIVE_STATE_ROM_CRC_OFFSET = 24U,
+  BATTERY_SNAPSHOT_NATIVE_STATE_HEADER_BYTES = 64U,
 };
 
 static void battery_snapshot_put_uint(uint8_t *destination, size_t width,
@@ -1419,8 +1525,25 @@ static int exercise_battery_snapshot_refusal_cases(
       {"corrupt native payload", SIZE_MAX, 0U, 0U, 0U, 1,
        LF_INVALID_ARGUMENT, 1, 1U},
   };
+  uint8_t positive_fixture[LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES];
+  uint8_t alternate_fixture[LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES];
+  uint8_t positive_digest[32];
+  uint8_t alternate_digest[32];
+  uint8_t foreign_media[SAVE_FIXTURE_RAM_BYTES];
   uint8_t *candidate = NULL;
+  uint8_t *foreign_snapshot = NULL;
   uint64_t expected_generation = 0U;
+  size_t positive_fixture_bytes = 0U;
+  size_t alternate_fixture_bytes = 0U;
+  size_t foreign_snapshot_bytes = 0U;
+  size_t fixture_offset = 0U;
+  size_t changed_fixture_bytes = 0U;
+  lf_instance *foreign = NULL;
+  lf_load_request foreign_load_request = {
+      .struct_size = sizeof(foreign_load_request)};
+  lf_load_result foreign_load_result = {
+      .struct_size = sizeof(foreign_load_result)};
+  lf_media_info foreign_info = {.struct_size = sizeof(foreign_info)};
   size_t case_index = 0U;
   int result = 0;
 
@@ -1475,6 +1598,95 @@ static int exercise_battery_snapshot_refusal_cases(
       expected_generation += 2U;
     }
   }
+  positive_fixture_bytes = lf_build_nesturbator_save_fixture(
+      positive_fixture, sizeof(positive_fixture));
+  alternate_fixture_bytes = lf_build_nesturbator_alternate_save_fixture(
+      alternate_fixture, sizeof(alternate_fixture));
+  if (positive_fixture_bytes != alternate_fixture_bytes ||
+      positive_fixture_bytes != LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES ||
+      !lf_nesturbator_save_fixture_sha256(positive_fixture,
+                                          positive_fixture_bytes,
+                                          positive_digest) ||
+      !lf_nesturbator_save_fixture_sha256(alternate_fixture,
+                                          alternate_fixture_bytes,
+                                          alternate_digest) ||
+      !lf_save_oracle_sha256_matches(positive_digest,
+                                     sizeof(positive_digest)) ||
+      memcmp(positive_digest, alternate_digest,
+             sizeof(positive_digest)) == 0) {
+    goto cleanup;
+  }
+  for (fixture_offset = 0U; fixture_offset < positive_fixture_bytes;
+       ++fixture_offset) {
+    const uint8_t positive_byte = positive_fixture[fixture_offset];
+    const uint8_t alternate_byte = alternate_fixture[fixture_offset];
+    if (fixture_offset ==
+        (size_t)LF_NESTURBATOR_SAVE_FIXTURE_HEADER_BYTES +
+            (size_t)LF_NESTURBATOR_SAVE_FIXTURE_ADC_OPERAND_OFFSET) {
+      if (positive_byte != 0x01U || alternate_byte != 0x02U) {
+        goto cleanup;
+      }
+      ++changed_fixture_bytes;
+    } else if (positive_byte != alternate_byte) {
+      goto cleanup;
+    }
+  }
+  if (changed_fixture_bytes != 1U ||
+      lf_create("nesturbator-ntsc-v1", NULL, &foreign) != LF_OK ||
+      foreign == NULL) {
+    goto cleanup;
+  }
+  foreign_load_request.content_data = alternate_fixture;
+  foreign_load_request.content_size_bytes = alternate_fixture_bytes;
+  if (lf_load(foreign, &foreign_load_request, &foreign_load_result) != LF_OK ||
+      foreign_load_result.struct_size != sizeof(foreign_load_result) ||
+      foreign_load_result.loaded != 1U ||
+      foreign_load_result.content_size_bytes != positive_fixture_bytes ||
+      foreign_load_result.effective_configuration_id == NULL ||
+      strcmp(foreign_load_result.effective_configuration_id,
+             SAVE_CONFIGURATION_IDENTITY) != 0 ||
+      !advance_save_guest_frame(foreign) ||
+      !advance_save_guest_frame(foreign) ||
+      lf_copy_media(foreign, foreign_media, sizeof(foreign_media),
+                    &foreign_info) != LF_OK ||
+      foreign_info.extent_bytes != sizeof(foreign_media) ||
+      foreign_info.identity == NULL ||
+      strcmp(foreign_info.identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      !save_bytes_match_literal(
+          foreign_media, sizeof(foreign_media),
+          (uint8_t)LF_SAVE_ORACLE_CONTINUATION_BYTE) ||
+      lf_get_snapshot_size(foreign, &foreign_snapshot_bytes) != LF_OK ||
+      foreign_snapshot_bytes != snapshot_bytes) {
+    goto cleanup;
+  }
+  foreign_snapshot = (uint8_t *)malloc(foreign_snapshot_bytes);
+  if (foreign_snapshot == NULL ||
+      lf_capture_snapshot(foreign, foreign_snapshot,
+                          foreign_snapshot_bytes) != LF_OK ||
+      memcmp(foreign_snapshot, baseline, BATTERY_SNAPSHOT_HEADER_BYTES) != 0 ||
+      battery_snapshot_get_uint(
+          foreign_snapshot + BATTERY_SNAPSHOT_HEADER_BYTES +
+              BATTERY_SNAPSHOT_NATIVE_STATE_ROM_CRC_OFFSET,
+          4U) ==
+          battery_snapshot_get_uint(
+              baseline + BATTERY_SNAPSHOT_HEADER_BYTES +
+                  BATTERY_SNAPSHOT_NATIVE_STATE_ROM_CRC_OFFSET,
+              4U) ||
+      snapshot_bytes - BATTERY_SNAPSHOT_HEADER_BYTES <
+          BATTERY_SNAPSHOT_NATIVE_STATE_HEADER_BYTES ||
+      memcmp(foreign_snapshot + BATTERY_SNAPSHOT_HEADER_BYTES,
+             baseline + BATTERY_SNAPSHOT_HEADER_BYTES,
+             snapshot_bytes - BATTERY_SNAPSHOT_HEADER_BYTES) == 0 ||
+      !battery_snapshot_refusal_preserves(
+          instance, baseline, snapshot_bytes, foreign_snapshot,
+          foreign_snapshot_bytes, LF_INVALID_ARGUMENT, 1,
+          "same-size foreign native content identity", expected_generation,
+          save_path, selected_file, selected_file_bytes,
+          host_acknowledgment, expected_acknowledgment,
+          expected_acknowledgment_pointer)) {
+    goto cleanup;
+  }
+  expected_generation += 2U;
   if (lf_copy_media(instance, endpoint_media, SAVE_FIXTURE_RAM_BYTES,
                     endpoint_info) != LF_OK ||
       endpoint_info->struct_size != sizeof(*endpoint_info) ||
@@ -1494,7 +1706,116 @@ static int exercise_battery_snapshot_refusal_cases(
   result = 1;
 
 cleanup:
+  free(foreign_snapshot);
   free(candidate);
+  if (lf_destroy(&foreign) != LF_OK) {
+    result = 0;
+  }
+  return result;
+}
+
+static int exercise_battery_snapshot_oracle_control(void) {
+  static const struct {
+    const char *name;
+    battery_snapshot_oracle_failure expected_failure;
+  } cases[] = {
+      {"progress", BATTERY_SNAPSHOT_ORACLE_PROGRESS},
+      {"video", BATTERY_SNAPSHOT_ORACLE_VIDEO},
+      {"audio", BATTERY_SNAPSHOT_ORACLE_AUDIO},
+      {"media", BATTERY_SNAPSHOT_ORACLE_MEDIA},
+  };
+  lf_instance *instance = NULL;
+  lf_load_result load_result = {.struct_size = sizeof(load_result)};
+  lf_run_result run_result = {.struct_size = sizeof(run_result)};
+  uint8_t video[VIDEO_EXTENT_BYTES];
+  int16_t audio[AUDIO_MAX_SAMPLES];
+  size_t snapshot_bytes = 0U;
+  uint8_t *baseline = NULL;
+  uint8_t expected_media[SAVE_FIXTURE_RAM_BYTES];
+  battery_snapshot_oracle expected = {
+      .buttons = 0U,
+      .frames = (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_FRAMES,
+      .ticks = (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_TICKS,
+      .rgb = {(uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_RED,
+              (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_GREEN,
+              (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_BLUE},
+      .audio_samples =
+          (size_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLES,
+      .audio_sample = (int16_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLE,
+      .media = expected_media,
+      .media_bytes = sizeof(expected_media),
+  };
+  size_t case_index = 0U;
+  int result = 0;
+
+  if (!load_save_fixture(&instance, &load_result) ||
+      !advance_save_guest_frame(instance) ||
+      !advance_save_guest_frame(instance) ||
+      lf_get_snapshot_size(instance, &snapshot_bytes) != LF_OK ||
+      snapshot_bytes <= BATTERY_SNAPSHOT_HEADER_BYTES) {
+    goto cleanup;
+  }
+  baseline = (uint8_t *)malloc(snapshot_bytes);
+  if (baseline == NULL ||
+      lf_capture_snapshot(instance, baseline, snapshot_bytes) != LF_OK) {
+    goto cleanup;
+  }
+
+  for (case_index = 0U; case_index < sizeof(cases) / sizeof(cases[0]);
+       ++case_index) {
+    battery_snapshot_oracle_failure failure = BATTERY_SNAPSHOT_ORACLE_SETUP;
+    memset(expected_media, (uint8_t)LF_SAVE_ORACLE_FILL_BYTE,
+           sizeof(expected_media));
+    expected_media[0] = (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_BYTE;
+    expected.frames = (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_FRAMES;
+    expected.ticks = (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_TICKS;
+    expected.rgb[0] = (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_RED;
+    expected.rgb[1] = (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_GREEN;
+    expected.rgb[2] = (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_BLUE;
+    expected.audio_samples =
+        (size_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLES;
+    expected.audio_sample =
+        (int16_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLE;
+    if (lf_restore_snapshot(instance, baseline, snapshot_bytes) != LF_OK) {
+      goto cleanup;
+    }
+    if (strcmp(cases[case_index].name, "progress") == 0) {
+      expected.frames += 1U;
+    } else if (strcmp(cases[case_index].name, "video") == 0) {
+      expected.rgb[0] ^= 1U;
+    } else if (strcmp(cases[case_index].name, "audio") == 0) {
+      expected.audio_samples -= 1U;
+    } else if (strcmp(cases[case_index].name, "media") == 0) {
+      expected_media[sizeof(expected_media) - 1U] ^= 1U;
+    } else {
+      goto cleanup;
+    }
+    failure = battery_snapshot_advance_expected(
+        instance, &expected, &run_result, video, audio);
+    if (failure != cases[case_index].expected_failure) {
+      (void)fprintf(stderr,
+                    "nesturbator_battery_snapshot_oracle_control: "
+                    "dimension=%s expected-failure=%d actual=%d\n",
+                    cases[case_index].name,
+                    (int)cases[case_index].expected_failure, (int)failure);
+      goto cleanup;
+    }
+    (void)fprintf(stderr,
+                  "nesturbator_battery_snapshot_oracle_assertion: "
+                  "dimension=%s result=rejected\n",
+                  cases[case_index].name);
+  }
+  result = 1;
+
+cleanup:
+  free(baseline);
+  if (lf_destroy(&instance) != LF_OK) {
+    result = 0;
+  }
+  if (result != 0) {
+    (void)printf("nesturbator_battery_snapshot_oracle_control: "
+                 "route=installed progress,video,audio,media=rejected result=pass\n");
+  }
   return result;
 }
 
@@ -2174,6 +2495,9 @@ cleanup:
   if (directory != NULL && rmdir(directory) != 0) {
     result = 0;
   }
+  if (result != 0 && !exercise_battery_snapshot_oracle_control()) {
+    result = 0;
+  }
   if (result != 0) {
     (void)printf("nesturbator_battery_snapshot: route=installed "
                  "source=%s profile=nesturbator-ntsc-v1 "
@@ -2182,6 +2506,7 @@ cleanup:
                  "capture=2 newer=3 restored=2 replay=frame3,ticks2144280,"
                  "rgb5a5a5a,audio799 generation=changed-once,identical-unchanged "
                  "refusal-vector=continuation,media,generation,selected-save,ack "
+                 "foreign=equal-size-native-rejected "
                  "recovery=prior-exact,restored-selected result=pass\n",
                  NESTURBATOR_REVISION);
   } else {
@@ -2194,6 +2519,12 @@ cleanup:
 }
 
 int main(int argc, char **argv) {
+  if (argc == 2 &&
+      strcmp(argv[1], "--snapshot-battery-wrong-expected") == 0) {
+    return exercise_battery_snapshot_oracle_control()
+               ? 0
+               : fail("battery snapshot oracle controls");
+  }
   if (argc == 2 && strcmp(argv[1], "--snapshot-battery") == 0) {
     return exercise_installed_battery_snapshot_recovery()
                ? 0
