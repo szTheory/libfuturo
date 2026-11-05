@@ -2,7 +2,7 @@
 
 ## Milestone v1.4 — In-Process Machine-State Contract Proof
 
-**Status:** Approved by maintainer on 2026-11-05; phase discussion has not started.
+**Status:** Approved by maintainer on 2026-11-05; Phase 11 planning is complete and implementation has not started.
 **Goal:** A host captures and restores one machine checkpoint through the public LibFuturo consumer boundary, with deterministic continuation and refusal that preserves the active machine.
 **Workstream:** `machine-state`. v1.3 retains Phases 9–10 in `nes-through-libfuturo`; this workstream starts at Phase 11 and does not depend on that release gate.
 
@@ -30,7 +30,20 @@ The reported candidate `1c674c1869aa0feb0418e05c90d5214fa5dc6617` is not selecte
 4. Restore accepts only snapshots bound to the selected profile/configuration, exact core build/state format, and loaded content. Malformed, truncated, and identity-mismatched inputs are refused before mutation; subsequent literal progress and A/V continuation establish that the active machine was preserved.
 5. Public declarations, the normative contract, and the Nesturbator profile describe ownership, API boundaries, snapshot identity, refusal effects, and the same-process/same-instance experimental limits consistently. They distinguish machine state from battery media and durable host storage, and make no battery-backed restore or portability claim.
 
-**Plans:** TBD
+**Plans:** 0/4 plans executed
+
+Plans:
+**Wave 1**
+- [ ] 11-01-PLAN.md — Public snapshot API and literal replay
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 11-02-PLAN.md — Restore refusal, epoch exhaustion, and contract alignment
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 11-03-PLAN.md — Relocated installed-consumer snapshot proof
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 11-04-PLAN.md — Required evidence in the canonical local route
 
 ### Acceptance Evidence for Phase 11
 
@@ -58,7 +71,7 @@ The phase plan must name focused tests and include the harness work needed at ea
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 11. In-Process Snapshot Capture and Restore | 0/TBD | Not started | — |
+| 11. In-Process Snapshot Capture and Restore | 0/4 | Ready to execute | — |
 
 ## Scope and Evidence References
 

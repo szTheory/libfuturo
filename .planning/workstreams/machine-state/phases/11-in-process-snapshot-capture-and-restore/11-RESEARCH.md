@@ -146,7 +146,7 @@ The current query accepts only a null configuration for the Nesturbator route: `
 include/libfuturo/libfuturo.h          # public capability/API contract
 src/synthetic.c                        # dispatch plus explicit unsupported routes
 src/nesturbator_adapter.c              # envelope, eligibility, capture/restore
-tests/nesturbator_snapshot.c           # proposed focused source consumer
+tests/nesturbator_session.c             # existing required source consumer extended with snapshot checks
 tests/installed-consumer/              # proposed public installed consumer coverage
 docs/contract.md                       # shared normative ownership/errors/identity
 docs/nesturbator-profile.md            # selected profile limits and postconditions
@@ -155,7 +155,7 @@ cmake/ValidateRequiredResults.cmake    # required relocated evidence and control
 scripts/check.sh                       # canonical full gate
 ```
 
-The dedicated test filename is a planning proposal; there is no current snapshot test target. The root CMake helper registers each required test/target and timeout, and the required-result manifest is assembled at configure time. Add the new test and target to those manifests and contract traceability checks. `[VERIFIED: CMakeLists.txt:22-33,363-372,572-588; cmake/CheckContract.cmake:22-80] [ASSUMED]`
+Reuse the existing required `nesturbator_session` consumer/target for snapshot source coverage. The root CMake helper registers each required test/target and timeout, and the required-result manifest is assembled at configure time; extend those registrations and contract traceability checks for the additional snapshot assertions. `[VERIFIED: CMakeLists.txt:22-33,363-372,572-588; cmake/CheckContract.cmake:22-80] [DECIDED: Phase 11 plan revision]`
 
 ### Pattern 1: Capability is route support; operation checks loaded eligibility
 
@@ -302,21 +302,15 @@ Keep all returned bytes opaque to consumers. Public documentation should say who
 | # | Claim | Section | Risk if Wrong |
 |---|-------|---------|---------------|
 | A1 | The public API should expose three operations (size, capture, restore) and proposed names/signatures are suitable. | Proposed public API shape | Contract or naming constraints may require another shape; adapt before locking declarations. |
-| A2 | A monotonically increasing successful-load epoch per instance is sufficient to invalidate prior session snapshots for the same-instance scope. | Summary; Pattern 2 | Wrap/reuse or failed-load behavior could accidentally accept stale state; define overflow and increment semantics. |
-| A3 | A dedicated source target named `nesturbator_snapshot` is the clearest focused harness seam. | Recommended Project Structure; Validation Architecture | Reusing `nesturbator_session` could be simpler, but a new target gives a narrow command. |
-| A4 | Adding an optional `--snapshot` relocation mode is worthwhile for fast installed-consumer iteration. | Validation Architecture | A focused mode could add harness complexity; full canonical `--save-restart` relocation may suffice if it runs snapshot child coverage. |
+| A2 | A private per-instance `uint64_t` successful-load epoch invalidates prior session snapshots for the same-instance scope. | Summary; Pattern 2 | Resolved for Phase 11: initialize to zero; increment only after successful native content load; failed loads do not advance it; at `UINT64_MAX`, fail before native load with `LF_LIMIT_EXCEEDED` and preserve the active machine and adapter fields. A private/test-only boundary assertion verifies exhaustion without public ABI. |
+| A3 | A dedicated source target named `nesturbator_snapshot` is the clearest focused harness seam. | Recommended Project Structure; Validation Architecture | Resolved: extend the tracked required `nesturbator_session` target for the source snapshot checks; the focused command remains specific to that existing target. `[DECIDED: Phase 11 plan revision]` |
+| A4 | Adding an optional `--snapshot` relocation mode is worthwhile for fast installed-consumer iteration. | Validation Architecture | Resolved against a new mode: extend the existing `--save-restart` relocated stage/consumer to exercise snapshot and save proof once, keeping one canonical stage and report path. |
 | A5 | The available macOS arm64 CMake/CTest and SDK toolchain is sufficient for implementing this phase’s current local qualification route. | Environment Availability | Does not imply qualification on other architectures, operating systems, browser, or hardware. |
 
-## Open Questions
+## Resolved Planning Questions
 
-1. **What is the per-instance load-session token representation and overflow policy?**
-   - What we know: successful-load identity must invalidate snapshots after a successful reload; failed load should not advance the token because it did not establish a new loaded session. `[VERIFIED: .planning/workstreams/machine-state/phases/11-in-process-snapshot-capture-and-restore/11-CONTEXT.md D-04/D-06; src/nesturbator_adapter.c:248-287]`
-   - What’s unclear: token width and behavior at exhaustion.
-   - Recommendation: use a private integer epoch, increment only after successful load, and fail closed if it cannot advance. `[ASSUMED]`
-2. **Should current full relocation mode own snapshot consumer coverage, or should it expose a separate focused mode?**
-   - What we know: `scripts/check.sh` already invokes relocation once and the relocation script accepts a fixed list of modes; it stages/moves the install and runs downstream tests. `[VERIFIED: scripts/check.sh:430-455; relocate-consumer.sh:1-10,300-350,460-555]`
-   - What’s unclear: whether short iteration time justifies a second mode and another result/report branch.
-   - Recommendation: keep one canonical relocation stage in `./scripts/check.sh`; include the snapshot consumer in its existing installed CTest group. Add a focused `--snapshot` mode only if it reuses the stage and evidence checks instead of duplicating them. `[ASSUMED]`
+1. **Per-instance load-session token:** Use a private `uint64_t` successful-load epoch initialized to zero. Increment only after the native loader successfully accepts new content; failed loads leave the epoch unchanged. If the current epoch is `UINT64_MAX`, return `LF_LIMIT_EXCEEDED` before calling the native loader and preserve the currently loaded machine and all adapter fields. Add a private/test-only boundary check for exhaustion without a public ABI change. This gives successful reload invalidation without wraparound or token reuse. `[DECIDED: Phase 11 plan revision; aligns with CONTEXT.md D-04/D-06 and the successful-load-only identity rule]`
+2. **Relocated installed-consumer route:** Extend the existing `--save-restart` relocation stage and consumer to run snapshot and save proof once. Keep the single canonical stage in `./scripts/check.sh`; do not add a separate `--snapshot` route or report branch. `[DECIDED: Phase 11 plan revision; aligns with CONTEXT.md D-08 and reuse-the-existing-machinery discretion]`
 
 ## Environment Availability
 
@@ -339,8 +333,8 @@ Keep all returned bytes opaque to consumers. Public documentation should say who
 |----------|-------|
 | Framework | CTest 4.4.3 on the current host; C17 consumer tests |
 | Config file | Root `CMakeLists.txt` and `tests/installed-consumer/CMakeLists.txt` |
-| Quick run command | Proposed after adding target: `cmake --build build/check --target nesturbator_snapshot && ctest --test-dir build/check --output-on-failure -R '^nesturbator_snapshot$'` `[ASSUMED]` |
-| Installed-consumer check | Proposed: run the snapshot consumer in the existing relocated install stage. Optional focused mode: `sh tests/installed-consumer/relocate-consumer.sh --snapshot` `[ASSUMED]` |
+| Quick run command | `cmake --build build/check --target nesturbator_session && ctest --test-dir build/check --output-on-failure -R '^nesturbator_session$'` `[DECIDED: Phase 11 plan revision; existing required consumer]` |
+| Installed-consumer check | Extend the existing `--save-restart` relocated stage/consumer to run snapshot and save proof once; `./scripts/check.sh` remains the canonical route. `[DECIDED: Phase 11 plan revision]` |
 | Full suite command | `./scripts/check.sh` `[VERIFIED: .planning/config.json:42]` |
 
 ### Phase Requirements → Test Map
@@ -348,14 +342,14 @@ Keep all returned bytes opaque to consumers. Public documentation should say who
 | Req ID | Behavior | Test type | Automated command | File exists? |
 |--------|----------|-----------|-------------------|--------------|
 | SNAP-01 | Selected Nesturbator route reports support; synthetic and Muhtari stay unsupported. | Unit/API | Focused snapshot test target plus existing capability coverage in CTest. | New assertions required; current unsupported branches exist. `[VERIFIED: src/synthetic.c:292-330]` |
-| SNAP-02 | Exact extent; capture uses caller span; short capacity preserves canaries and progress; query/capture do not advance guest. | Adapter boundary | Proposed `ctest ... -R '^nesturbator_snapshot$'` | No snapshot test exists yet; existing CTest registration pattern is available. `[VERIFIED: CMakeLists.txt:28-33,363-372]` |
+| SNAP-02 | Exact extent; capture uses caller span; short capacity preserves canaries and progress; unloaded and generated battery-backed cases refuse without changing outputs or machine state; query/capture do not advance guest. | Public source consumer / adapter boundary | Focused required `nesturbator_session` CTest | Snapshot checks extend the existing required source consumer. `[VERIFIED: CMakeLists.txt:28-33,363-372; DECIDED: Phase 11 plan revision]` |
 | SNAP-03 | Capture, advance fixed sequence, restore same instance, replay; independent literal frames/ticks and A/V match; wrong oracle is detected. | Source consumer + installed consumer | Focused CTest and relocated package consumer; full `./scripts/check.sh`. | Existing literal RGB oracle and wrong-expected-video control are in source consumer; add snapshot path. `[VERIFIED: tests/nesturbator_session.c:84-95,2886-2888]` |
-| SNAP-04 | Malformed, truncated, wrong profile/config/build/format/content/session snapshot refused before mutation; continuation remains the pre-call path. | Boundary + negative controls | Focused snapshot CTest and relocated consumer; full canonical command. | Native transactional restore exists; wrapper and public proof are new. `[CITED: https://github.com/szTheory/nesturbator/blob/2338608ab184f040620a30d17756f5e06a42d4e3/include/nesturbator.h#L574-L580; https://github.com/szTheory/nesturbator/blob/2338608ab184f040620a30d17756f5e06a42d4e3/src/state.c#L531-L574]` |
+| SNAP-04 | Malformed, truncated, wrong profile/config/build/format/content/session snapshot refused before native restore; a valid envelope with corrupted native payload reaches native restore and is rejected without changing native or adapter continuation; load-epoch exhaustion fails before native content load. | Boundary + negative controls | Focused `nesturbator_session` CTest and relocated consumer; full canonical command. | Native transactional restore exists; wrapper and public proof are new. `[CITED: https://github.com/szTheory/nesturbator/blob/2338608ab184f040620a30d17756f5e06a42d4e3/include/nesturbator.h#L574-L580; https://github.com/szTheory/nesturbator/blob/2338608ab184f040620a30d17756f5e06a42d4e3/src/state.c#L531-L574]` |
 | SNAP-05 | Public header, normative contract and selected profile agree on identity, ownership, refusal, same-instance limit, and persistent media separation. | Contract/docs traceability | Existing contract check during configure/full gate. | Extend `cmake/CheckContract.cmake` with snapshot declaration/doc/assertion markers. `[VERIFIED: cmake/CheckContract.cmake:22-80]` |
 
 ### Sampling Rate
 
-- **Per implementation task:** Run the proposed focused source snapshot CTest after building its target.
+- **Per implementation task:** Run the focused `nesturbator_session` CTest after building its existing target.
 - **Installed package task:** Run the snapshot consumer through the moved-prefix route; inspect report marker and archive/executable hashes.
 - **Phase gate:** Run `./scripts/check.sh` after the final change; it should include all new required tests and relocation proof.
 
