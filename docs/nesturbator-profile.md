@@ -150,6 +150,51 @@ frame. The adapter does not claim rollback of that internal state, exact partial
 ticks, or protection from a faulty core. It merely withholds incomplete A/V and
 does not count the frame as completed.
 
+## Machine snapshot capture and restore
+
+This profile supports the experimental snapshot capability for loaded,
+battery-free content. The capability query uses profile ID
+`nesturbator-ntsc-v1` with `configuration_id=NULL`; it reports
+`LF_CAP_SNAPSHOT` as supported for the effective `nesturbator-default`
+configuration. The existing capability query does not qualify snapshots
+through a non-NULL configuration query. Synthetic, Muhtari, and other
+unqualified routes remain unsupported. The source and installed-consumer
+proof uses the generated battery-free NROM fixture; battery-backed content is
+unsupported for all three snapshot operations.
+
+After every successful load, the host calls `lf_get_snapshot_size` again to
+obtain the exact extent for that live instance and session. The host owns the
+resulting opaque bytes, and the library retains no snapshot pointer. Calls on
+the instance are serialized with load, input, advance, media operations, and
+destroy. Size discovery, capture, and restore do not advance guest execution.
+Capture writes only the required extent. If its current capacity is short,
+`LF_BUFFER_TOO_SMALL` leaves the full declared destination and machine
+unchanged. The encoded extent is bounded to 128 MiB.
+
+Restore applies only to the same process, same live instance, same loaded
+session, profile/configuration, core build, and native state format. The
+LibFuturo envelope checks identity and exact lengths before native restore;
+Nesturbator independently checks its native state identity and checksum. On
+success, native machine state is restored before the adapter commits pending
+buttons, cumulative frames/ticks and their validity, or halt/session flags.
+On refusal, both native state and those adapter fields remain active as
+before, so the next public advance continues from the prior state.
+
+| Result | Snapshot-specific postcondition |
+|---|---|
+| `LF_INVALID_ARGUMENT` | Snapshot operation on an unloaded instance, or malformed, truncated, or identity-mismatched state; the active machine is unchanged. |
+| `LF_UNSUPPORTED` | Snapshot operation on generated battery-backed content or an unsupported profile/configuration; caller buffers and machine remain unchanged. |
+| `LF_LIMIT_EXCEEDED` | Snapshot envelope exceeds 128 MiB, or a content load is attempted after the private successful-load epoch is exhausted; a refused load preserves the active session. |
+| `LF_BUFFER_TOO_SMALL` | Capture capacity is smaller than the current exact extent; no destination bytes or machine progress change. |
+
+The private per-instance successful-load epoch begins at zero and advances
+only after a successful native content load. Failed loads do not advance it.
+The epoch prevents an earlier checkpoint from matching a later successful
+load session on that same instance. This experimental in-memory checkpoint is
+not a durable file, a portable format, an authentication boundary, restart
+recovery, or crash isolation. It does not include battery-backed media or
+host-managed durable revisions. The linked core remains in the host process.
+
 ## Persistent media and extent
 
 This profile's media identity and import rules implement
@@ -186,7 +231,8 @@ guarantee.
 |---|---|
 | Logical input, bounded execution, software video, audio | Supported. |
 | In-memory media copy/import | Supported for the loaded cartridge's writable save-RAM span, when the pinned core exposes one. |
-| Machine snapshot, hardware video, concurrent use | `LF_UNSUPPORTED`. Calls on one instance must be serialized. |
+| Machine snapshot | Supported for loaded battery-free content only; see [snapshot capture and restore](#machine-snapshot-capture-and-restore). |
+| Hardware video, concurrent use | `LF_UNSUPPORTED`. Calls on one instance must be serialized. |
 | Callback reentry or cancellation | Not provided. Adapter work is synchronous and exposes no public host callback during frame execution. |
 
 ## Errors and postconditions

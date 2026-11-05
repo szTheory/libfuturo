@@ -198,9 +198,12 @@ lf_status lf_get_capability(const char *profile_id,
    successful-load session. Calls on one instance must be serialized. Query
    the exact extent after each successful load; capture writes only that
    extent and neither capture nor restore advances guest execution. This
-   experimental capability currently applies only to the qualified
-   battery-free Nesturbator profile. It is not durable storage, a portable
-   format, or an authentication boundary. */
+   experimental capability currently applies only to battery-free content on
+   the qualified Nesturbator profile; discover it with
+   lf_get_capability(profile_id, NULL, LF_CAP_SNAPSHOT, ...). Operations on
+   unloaded instances return LF_INVALID_ARGUMENT, and battery-backed content
+   returns LF_UNSUPPORTED. It is not durable storage, a portable format, or
+   an authentication boundary. */
 lf_status lf_get_snapshot_size(lf_instance *instance,
                                size_t *required_bytes);
 /* The full destination capacity must be disjoint from the instance and other

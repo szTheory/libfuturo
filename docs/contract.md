@@ -139,6 +139,68 @@ successful load and before the first positive guest advance. A rejected
 envelope MUST leave the active media span unchanged. The reported guest
 generation remains a core change token, not a durable acknowledgment.
 
+<a id="lc-snapshot-01"></a>
+### LC-SNAPSHOT-01 — snapshot selection and ownership
+
+Snapshot capability is discovered through `lf_get_capability` with the
+selected profile ID and the existing NULL-configuration query convention. A
+consumer MUST check this capability before relying on the experimental
+operations. Snapshot bytes are opaque, caller-owned spans. The library MUST
+NOT retain either span after its call. The host MUST keep every declared
+snapshot span valid for the call, disjoint from the instance and other live
+API arguments, and serialize snapshot calls with all other calls on that
+instance.
+
+<a id="lc-snapshot-02"></a>
+### LC-SNAPSHOT-02 — exact sizing and capture
+
+After every successful content load, the host MUST query the exact snapshot
+extent for that loaded instance before capturing. Size discovery, capture, and
+restore MUST NOT advance guest execution. Capture MUST recheck the current
+extent, write only the required bytes, and leave the full caller-declared
+destination and active machine unchanged when capacity is short; that result
+is `LF_BUFFER_TOO_SMALL`. A successful capture retains no caller pointer.
+
+<a id="lc-snapshot-03"></a>
+### LC-SNAPSHOT-03 — restore identity and continuation
+
+A snapshot is valid only in the same process, the same live loaded instance,
+the same profile and effective configuration, the same linked core build and
+state format, and the same successful-load session. Restore MUST validate the
+LibFuturo envelope and exact bounds before calling the native loader. The
+native payload remains subject to the core's own state validation. On
+success, the implementation MUST restore native state first and publish the
+saved adapter continuation only after the native loader accepts the payload.
+That continuation includes pending logical input and guest frame/tick history
+and validity, plus session flags that affect future calls. Transient
+caller-owned audio/video outputs, physical devices, and host telemetry are not
+restored.
+
+<a id="lc-snapshot-04"></a>
+### LC-SNAPSHOT-04 — refusal effects
+
+A rejected restore MUST preserve the active native state and all adapter
+continuation state, including pending logical input and frame/tick history and
+validity. `LF_INVALID_ARGUMENT` reports malformed, truncated, or mismatched
+state; `LF_LIMIT_EXCEEDED` reports an envelope outside the selected bounds.
+Neither result advances guest execution or writes caller outputs. Snapshot
+operations on an unloaded instance return `LF_INVALID_ARGUMENT`. A
+well-formed snapshot operation unsupported for the loaded content or selected
+profile/configuration returns `LF_UNSUPPORTED` without changing the active
+machine or caller buffers.
+
+<a id="lc-snapshot-05"></a>
+### LC-SNAPSHOT-05 — scope and persistence boundary
+
+For the selected Nesturbator route, snapshots are supported only for loaded
+battery-free content. The private per-instance successful-load epoch starts
+at zero and advances only after a successful native content load. A failed
+load does not advance it; an exhausted epoch rejects a new load with
+`LF_LIMIT_EXCEEDED` before native mutation. A snapshot is an in-memory machine
+checkpoint, not persistent media or a host-managed durable revision. It is not
+an authentication boundary, portable file format, restart-recovery mechanism,
+or crash-isolation guarantee. The linked core runs in the host process.
+
 ## Traceability index
 
 The examples illustrate normal public use. The cited conformance and
@@ -155,6 +217,7 @@ profiles; they do not broaden the support matrix.
 | [LC-LIMIT-01](#lc-limit-01) | `lf_profile`, `lf_run_request`, `lf_run_result` | Both public examples read selected profile limits and submit bounded output spans. | [Synthetic bounds](synthetic-profile.md#identity-capabilities-and-limits); [Nesturbator bounds](nesturbator-profile.md#input-frames-video-and-audio); [Muhtari bounds](muhtari-profile.md#input-frames-video-and-audio) | [`test_work_and_lifetime_boundaries`](../tests/synthetic_boundaries.c), `exercise_frame_failures`, and the relocated Muhtari frame-boundary assertions. |
 | [LC-ERROR-01](#lc-error-01) | `lf_status` and all status-returning declarations | Both public examples report failed public operations. | [Synthetic postconditions](synthetic-profile.md#ownership-errors-and-postconditions); [Nesturbator postconditions](nesturbator-profile.md#errors-and-postconditions); [Muhtari postconditions](muhtari-profile.md#capabilities-errors-and-evidence-boundary) | `synthetic_boundaries`, `exercise_load_failure_cases`, `exercise_frame_failures`, and the relocated Muhtari refusal/boundary assertions. |
 | [LC-HOST-01](#lc-host-01) | `lf_media_info`, `lf_copy_media`, `lf_import_media` | [`main`](../examples/synthetic/main.c) copies media into host storage. | [Synthetic media](synthetic-profile.md#in-memory-media); [Nesturbator media](nesturbator-profile.md#persistent-media-and-extent); [Muhtari media](muhtari-profile.md#persistent-media-and-save-identity) | [`ExpectNesturbatorSaveRestart.cmake`](../cmake/ExpectNesturbatorSaveRestart.cmake) and the relocated Muhtari save/restart journey check commit, rejection, fresh restore, and prior-save recovery. |
+| [LC-SNAPSHOT-01–05](#lc-snapshot-01) | `lf_get_snapshot_size`, `lf_capture_snapshot`, `lf_restore_snapshot` | Snapshot spans remain caller-owned and serialized. | [Nesturbator snapshot rules](nesturbator-profile.md#machine-snapshot-capture-and-restore) | `exercise_snapshot_rejections`, the reload-after-query short-capacity assertion, and the wrong-continuation-oracle control in `nesturbator_session`. |
 
 ## Reading the profile rules
 
