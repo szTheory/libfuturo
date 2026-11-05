@@ -5,11 +5,11 @@ milestone_name: Battery-Backed Snapshot and Save Recovery
 current_phase: 12
 current_phase_name: Battery-Backed Snapshot and Save Recovery
 status: executing
-stopped_at: Phase 12 context gathered
-last_updated: "2026-11-05T20:28:13.260Z"
+stopped_at: Phase 12 planned
+last_updated: "2026-11-05T20:31:30.000Z"
 last_activity: 2026-11-05
-last_activity_desc: Phase 12 context gathered.
-state_head: 03ad6ac5220cd7bf19d5871b45200f07968a6a27
+last_activity_desc: Phase 12 planned in four dependency-ordered waves; independent plan review passed.
+state_head: 12b3651
 progress:
   total_phases: 1
   completed_phases: 0
@@ -25,14 +25,14 @@ progress:
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, [v1.5 requirements](REQUIREMENTS.md) and [roadmap](ROADMAP.md) for this workstream's selected outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for the rationale, source map, alternatives, and future identity boundaries. The [v1.4 requirements archive](milestones/v1.4-REQUIREMENTS.md) retains the completed baseline.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 12 context gathered; ready for phase planning.
+**Current focus:** Phase 12 planned; ready for execution.
 
 ## Current Position
 
 Phase: 12 (Battery-Backed Snapshot and Save Recovery) — READY TO EXECUTE
-Plan: — (not planned)
+Plans: 4 (dependency-ordered across four waves)
 Status: Ready to execute
-Last activity: 2026-11-05 — Phase 12 context gathered.
+Last activity: 2026-11-05 — Phase 12 plans reviewed and saved.
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -74,7 +74,7 @@ Progress: [░░░░░░░░░░] 0%
 
 ### Pending Todos
 
-- Phase 12's roadmap is approved; discussion, planning, and implementation have not started. Next: $gsd-discuss-phase 12 --ws machine-state.
+- Phase 12 planning is complete; implementation and acceptance checks have not run. Next: $gsd-execute-phase 12 --ws machine-state.
 - No remaining v1.4 tasks. The milestone roadmap, requirements, audit, and Phase 11 records are archived under milestones/.
 
 ### Blockers/Concerns
@@ -87,12 +87,12 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-**Last session:** 2026-11-05T19:14:46.950Z
-**Stopped At:** Phase 12 context gathered
-**Next actor:** Maintainer (Phase 12 planning)
-**Next command:** $gsd-plan-phase 12 --ws machine-state — create implementation plans from the captured decisions.
-**Resume File:** .planning/workstreams/machine-state/phases/12-battery-backed-snapshot-and-save-recovery/12-CONTEXT.md
+**Last session:** 2026-11-05
+**Stopped At:** Phase 12 planned; checker passed
+**Next actor:** Maintainer (Phase 12 execution)
+**Next command:** $gsd-execute-phase 12 --ws machine-state — execute the four reviewed plans and their in-scope checks.
+**Resume File:** .planning/workstreams/machine-state/phases/12-battery-backed-snapshot-and-save-recovery/12-01-PLAN.md
 
 ## Operator Next Steps
 
-- Run $gsd-discuss-phase 12 --ws machine-state to gather Phase 12 context before creating implementation plans; implementation remains outside this milestone-definition task.
+- Run $gsd-execute-phase 12 --ws machine-state to implement Phase 12 and run its approved in-scope checks.
