@@ -137,6 +137,25 @@ static int frame_matches_literal(const uint8_t *video) {
   return 1;
 }
 
+static int frame_matches_rgb(const uint8_t *video, const uint8_t rgb[3]) {
+  size_t y = 0U;
+  size_t x = 0U;
+  if (video == NULL || rgb == NULL) {
+    return 0;
+  }
+  for (y = 0U; y < VIDEO_HEIGHT; ++y) {
+    const size_t row = y * VIDEO_STRIDE_BYTES;
+    for (x = 0U; x < VIDEO_WIDTH; ++x) {
+      const size_t pixel = row + x * 3U;
+      if (video[pixel] != rgb[0] || video[pixel + 1U] != rgb[1] ||
+          video[pixel + 2U] != rgb[2]) {
+        return 0;
+      }
+    }
+  }
+  return 1;
+}
+
 static int video_padding_is_untouched(const uint8_t *video) {
   size_t y = 0U;
   size_t padding = 0U;
@@ -1076,7 +1095,444 @@ cleanup:
   return result;
 }
 
+static int snapshot_advance_one(lf_instance *instance, uint32_t buttons,
+                               const uint8_t expected_rgb[3],
+                               uint64_t expected_frames,
+                               uint64_t expected_ticks,
+                               lf_run_result *result_out,
+                               uint8_t *video_out, int16_t *audio_out) {
+  lf_run_request request = {
+      .struct_size = sizeof(request),
+      .work_units = 1U,
+      .video_data = video_out,
+      .video_capacity_bytes = VIDEO_EXTENT_BYTES,
+      .video_stride_bytes = VIDEO_STRIDE_BYTES,
+      .audio_data = audio_out,
+      .audio_capacity_samples = AUDIO_MAX_SAMPLES,
+  };
+  size_t sample = 0U;
+  if (instance == NULL || expected_rgb == NULL || result_out == NULL ||
+      video_out == NULL || audio_out == NULL) {
+    return 0;
+  }
+  memset(video_out, 0xA5, VIDEO_EXTENT_BYTES);
+  for (sample = 0U; sample < AUDIO_MAX_SAMPLES; ++sample) {
+    audio_out[sample] = INT16_C(1234);
+  }
+  *result_out = (lf_run_result){.struct_size = sizeof(*result_out)};
+  if (lf_advance(instance, &request, result_out) != LF_OK ||
+      result_out->requested_units != 1U || result_out->actual_units != 1U ||
+      result_out->overshoot_units != 0U ||
+      result_out->sampled_buttons != buttons ||
+      result_out->cumulative_units != expected_frames ||
+      result_out->cumulative_core_ticks != expected_ticks ||
+      result_out->stop_reason != LF_STOP_BUDGET_REACHED ||
+      result_out->video_valid != 1U || result_out->audio_valid != 1U ||
+      result_out->time_unit != LF_TIME_FRAME ||
+      result_out->core_ticks_valid != 1U ||
+      result_out->core_tick_time_unit != LF_TIME_NES_HALF_MASTER_TICK ||
+      result_out->video_format != LF_VIDEO_RGB24 ||
+      result_out->video_width != VIDEO_WIDTH ||
+      result_out->video_height != VIDEO_HEIGHT ||
+      result_out->video_stride_bytes != VIDEO_STRIDE_BYTES ||
+      result_out->video_extent_bytes != VIDEO_EXTENT_BYTES ||
+      result_out->audio_encoding != LF_AUDIO_S16_NATIVE ||
+      result_out->audio_layout != LF_AUDIO_INTERLEAVED ||
+      result_out->audio_channels != 1U ||
+      (result_out->audio_produced_samples != 798U &&
+       result_out->audio_produced_samples != 799U) ||
+      !frame_matches_rgb(video_out, expected_rgb) ||
+      !video_padding_is_untouched(video_out)) {
+    return 0;
+  }
+  for (sample = 0U; sample < result_out->audio_produced_samples; ++sample) {
+    if (audio_out[sample] != 0) {
+      return 0;
+    }
+  }
+  for (sample = result_out->audio_produced_samples;
+       sample < AUDIO_MAX_SAMPLES; ++sample) {
+    if (audio_out[sample] != INT16_C(1234)) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int snapshot_run_until_rgb(lf_instance *instance, uint32_t buttons,
+                                  const uint8_t expected_rgb[3],
+                                  uint64_t initial_frames,
+                                  uint64_t initial_ticks,
+                                  lf_run_result *last_result) {
+  lf_input input = {.struct_size = sizeof(input), .buttons = buttons};
+  uint8_t video[VIDEO_EXTENT_BYTES];
+  int16_t audio[AUDIO_MAX_SAMPLES];
+  uint64_t frames = initial_frames;
+  uint64_t ticks = initial_ticks;
+  size_t attempt = 0U;
+  if (instance == NULL || expected_rgb == NULL || last_result == NULL ||
+      lf_set_input(instance, &input) != LF_OK) {
+    return 0;
+  }
+  for (attempt = 0U; attempt < (size_t)FIXTURE_MAX_WARMUP_FRAMES; ++attempt) {
+    lf_run_request request = {
+        .struct_size = sizeof(request),
+        .work_units = 1U,
+        .video_data = video,
+        .video_capacity_bytes = sizeof(video),
+        .video_stride_bytes = VIDEO_STRIDE_BYTES,
+        .audio_data = audio,
+        .audio_capacity_samples = AUDIO_MAX_SAMPLES,
+    };
+    lf_run_result result = {.struct_size = sizeof(result)};
+    size_t sample = 0U;
+    memset(video, 0xA5, sizeof(video));
+    for (sample = 0U; sample < AUDIO_MAX_SAMPLES; ++sample) {
+      audio[sample] = INT16_C(1234);
+    }
+    if (lf_advance(instance, &request, &result) != LF_OK ||
+        result.requested_units != 1U || result.actual_units != 1U ||
+        result.overshoot_units != 0U || result.sampled_buttons != buttons ||
+        result.cumulative_units != frames + 1U ||
+        result.stop_reason != LF_STOP_BUDGET_REACHED ||
+        result.video_valid != 1U || result.audio_valid != 1U ||
+        result.time_unit != LF_TIME_FRAME || result.core_ticks_valid != 1U ||
+        result.core_tick_time_unit != LF_TIME_NES_HALF_MASTER_TICK ||
+        result.cumulative_core_ticks <= ticks ||
+        result.video_format != LF_VIDEO_RGB24 ||
+        result.video_width != VIDEO_WIDTH || result.video_height != VIDEO_HEIGHT ||
+        result.video_stride_bytes != VIDEO_STRIDE_BYTES ||
+        result.video_extent_bytes != VIDEO_EXTENT_BYTES ||
+        result.audio_encoding != LF_AUDIO_S16_NATIVE ||
+        result.audio_layout != LF_AUDIO_INTERLEAVED ||
+        result.audio_channels != 1U ||
+        (result.audio_produced_samples != 798U &&
+         result.audio_produced_samples != 799U) ||
+        !video_padding_is_untouched(video)) {
+      return 0;
+    }
+    for (sample = 0U; sample < result.audio_produced_samples; ++sample) {
+      if (audio[sample] != 0) {
+        return 0;
+      }
+    }
+    for (sample = result.audio_produced_samples;
+         sample < AUDIO_MAX_SAMPLES; ++sample) {
+      if (audio[sample] != INT16_C(1234)) {
+        return 0;
+      }
+    }
+    frames = result.cumulative_units;
+    ticks = result.cumulative_core_ticks;
+    *last_result = result;
+    if (frame_matches_rgb(video, expected_rgb)) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+static int snapshot_results_equal(const lf_run_result *left,
+                                  const lf_run_result *right) {
+  return left->struct_size == right->struct_size &&
+         left->requested_units == right->requested_units &&
+         left->actual_units == right->actual_units &&
+         left->overshoot_units == right->overshoot_units &&
+         left->sampled_buttons == right->sampled_buttons &&
+         left->cumulative_units == right->cumulative_units &&
+         left->time_unit == right->time_unit &&
+         left->core_ticks_valid == right->core_ticks_valid &&
+         left->cumulative_core_ticks == right->cumulative_core_ticks &&
+         left->core_tick_time_unit == right->core_tick_time_unit &&
+         left->stop_reason == right->stop_reason &&
+         left->video_valid == right->video_valid &&
+         left->audio_valid == right->audio_valid &&
+         left->video_extent_bytes == right->video_extent_bytes &&
+         left->audio_produced_samples == right->audio_produced_samples;
+}
+
+static int snapshot_buffer_has_byte(const uint8_t *buffer, size_t bytes,
+                                    uint8_t expected) {
+  size_t index = 0U;
+  for (index = 0U; index < bytes; ++index) {
+    if (buffer[index] != expected) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int snapshot_refusal_preserves(lf_instance *subject,
+                                      lf_instance *control,
+                                      const uint8_t *baseline,
+                                      size_t snapshot_bytes,
+                                      const uint8_t *candidate,
+                                      size_t candidate_bytes,
+                                      lf_status expected_status) {
+  static const uint8_t expected_rgb[3] = {0x41U, 0xE5U, 0xA1U};
+  lf_run_result subject_result = {.struct_size = sizeof(subject_result)};
+  lf_run_result control_result = {.struct_size = sizeof(control_result)};
+  uint8_t subject_video[VIDEO_EXTENT_BYTES];
+  uint8_t control_video[VIDEO_EXTENT_BYTES];
+  int16_t subject_audio[AUDIO_MAX_SAMPLES];
+  int16_t control_audio[AUDIO_MAX_SAMPLES];
+  return lf_restore_snapshot(subject, baseline, snapshot_bytes) == LF_OK &&
+         lf_restore_snapshot(control, baseline, snapshot_bytes) == LF_OK &&
+         lf_restore_snapshot(subject, candidate, candidate_bytes) ==
+             expected_status &&
+         snapshot_advance_one(subject, UINT32_C(0x00000100), expected_rgb,
+                              UINT64_C(3), UINT64_C(2144304), &subject_result,
+                              subject_video, subject_audio) &&
+         snapshot_advance_one(control, UINT32_C(0x00000100), expected_rgb,
+                              UINT64_C(3), UINT64_C(2144304), &control_result,
+                              control_video, control_audio) &&
+         snapshot_results_equal(&subject_result, &control_result) &&
+         memcmp(subject_video, control_video, sizeof(subject_video)) == 0 &&
+         memcmp(subject_audio, control_audio, sizeof(subject_audio)) == 0;
+}
+
+static int snapshot_create_loaded(lf_instance **instance,
+                                  const uint8_t *fixture,
+                                  size_t fixture_bytes) {
+  lf_load_request request = {
+      .struct_size = sizeof(request),
+      .content_data = fixture,
+      .content_size_bytes = fixture_bytes,
+      .configuration_id = NULL,
+  };
+  lf_load_result result = {.struct_size = sizeof(result)};
+  return lf_create("nesturbator-ntsc-v1", NULL, instance) == LF_OK &&
+         *instance != NULL && lf_load(*instance, &request, &result) == LF_OK &&
+         result.loaded == 1U && result.content_size_bytes == fixture_bytes &&
+         result.effective_configuration_id != NULL &&
+         strcmp(result.effective_configuration_id, "nesturbator-default") == 0;
+}
+
+static int exercise_installed_snapshot(void) {
+  static const uint8_t warmup_rgb[3] = {0x41U, 0xE5U, 0xA1U};
+  static const uint8_t pressed_rgb[3] = {0x69U, 0x0AU, 0x00U};
+  uint8_t fixture[FIXTURE_TOTAL_BYTES];
+  uint8_t foreign_fixture[FIXTURE_TOTAL_BYTES];
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  lf_instance *foreign = NULL;
+  lf_run_result subject_warmup = {.struct_size = sizeof(subject_warmup)};
+  lf_run_result control_warmup = {.struct_size = sizeof(control_warmup)};
+  lf_run_result original_result = {.struct_size = sizeof(original_result)};
+  lf_run_result control_result = {.struct_size = sizeof(control_result)};
+  lf_run_result replay_result = {.struct_size = sizeof(replay_result)};
+  uint8_t subject_video[VIDEO_EXTENT_BYTES];
+  uint8_t control_video[VIDEO_EXTENT_BYTES];
+  uint8_t replay_video[VIDEO_EXTENT_BYTES];
+  int16_t subject_audio[AUDIO_MAX_SAMPLES];
+  int16_t control_audio[AUDIO_MAX_SAMPLES];
+  int16_t replay_audio[AUDIO_MAX_SAMPLES];
+  uint8_t *snapshot = NULL;
+  uint8_t *snapshot_copy = NULL;
+  uint8_t *short_buffer = NULL;
+  uint8_t *candidate = NULL;
+  uint8_t *foreign_snapshot = NULL;
+  size_t fixture_bytes = build_fixture(fixture, sizeof(fixture));
+  size_t snapshot_bytes = 0U;
+  size_t repeated_snapshot_bytes = 0U;
+  size_t foreign_snapshot_bytes = 0U;
+  uint32_t supported = UINT32_MAX;
+  size_t refusal_cases = 0U;
+  int stage = 1;
+  int result = 0;
+
+  if (strcmp(LIBFUTURO_NESTURBATOR_SOURCE_REVISION,
+             NESTURBATOR_REVISION) != 0 || fixture_bytes != sizeof(fixture)) {
+    goto cleanup;
+  }
+  if (lf_get_capability("nesturbator-ntsc-v1", NULL, LF_CAP_SNAPSHOT,
+                        &supported) != LF_OK || supported != 1U) {
+    goto cleanup;
+  }
+  supported = UINT32_MAX;
+  if (lf_get_capability("nesturbator-ntsc-v1", "nesturbator-default",
+                        LF_CAP_SNAPSHOT, &supported) != LF_UNSUPPORTED ||
+      supported != 0U) {
+    goto cleanup;
+  }
+  stage = 2;
+  if (!snapshot_create_loaded(&subject, fixture, fixture_bytes) ||
+      !snapshot_create_loaded(&control, fixture, fixture_bytes)) {
+    goto cleanup;
+  }
+  stage = 3;
+  if (!snapshot_run_until_rgb(subject, UINT32_C(0x00000100), warmup_rgb,
+                              0U, 0U, &subject_warmup)) {
+    goto cleanup;
+  }
+  stage = 4;
+  if (!snapshot_run_until_rgb(control, UINT32_C(0x00000100), warmup_rgb,
+                              0U, 0U, &control_warmup) ||
+      subject_warmup.cumulative_units != control_warmup.cumulative_units ||
+      subject_warmup.cumulative_core_ticks !=
+          control_warmup.cumulative_core_ticks ||
+      subject_warmup.audio_produced_samples !=
+          control_warmup.audio_produced_samples ||
+      lf_get_snapshot_size(subject, &snapshot_bytes) != LF_OK ||
+      snapshot_bytes <= 212U) {
+    goto cleanup;
+  }
+  stage = 5;
+  snapshot = (uint8_t *)malloc(snapshot_bytes);
+  snapshot_copy = (uint8_t *)malloc(snapshot_bytes);
+  short_buffer = (uint8_t *)malloc(snapshot_bytes);
+  candidate = (uint8_t *)malloc(snapshot_bytes);
+  if (snapshot == NULL || snapshot_copy == NULL || short_buffer == NULL ||
+      candidate == NULL ||
+      lf_capture_snapshot(subject, snapshot, snapshot_bytes) != LF_OK ||
+      lf_get_snapshot_size(subject, &repeated_snapshot_bytes) != LF_OK ||
+      repeated_snapshot_bytes != snapshot_bytes) {
+    goto cleanup;
+  }
+  stage = 6;
+  memset(short_buffer, 0xA5, snapshot_bytes);
+  if (lf_capture_snapshot(subject, short_buffer, snapshot_bytes - 1U) !=
+          LF_BUFFER_TOO_SMALL ||
+      !snapshot_buffer_has_byte(short_buffer, snapshot_bytes, 0xA5U) ||
+      lf_capture_snapshot(subject, snapshot_copy, snapshot_bytes) != LF_OK ||
+      memcmp(snapshot, snapshot_copy, snapshot_bytes) != 0 ||
+      lf_restore_snapshot(subject, snapshot, snapshot_bytes) != LF_OK ||
+      lf_capture_snapshot(subject, snapshot_copy, snapshot_bytes) != LF_OK ||
+      memcmp(snapshot, snapshot_copy, snapshot_bytes) != 0) {
+    goto cleanup;
+  }
+  stage = 7;
+  if (!snapshot_advance_one(subject, UINT32_C(0x00000100), warmup_rgb,
+                            UINT64_C(3), UINT64_C(2144304), &original_result,
+                            subject_video, subject_audio) ||
+      !snapshot_advance_one(control, UINT32_C(0x00000100), warmup_rgb,
+                            UINT64_C(3), UINT64_C(2144304), &control_result,
+                            control_video, control_audio) ||
+      !snapshot_results_equal(&original_result, &control_result) ||
+      memcmp(subject_video, control_video, sizeof(subject_video)) != 0 ||
+      memcmp(subject_audio, control_audio, sizeof(subject_audio)) != 0) {
+    goto cleanup;
+  }
+  stage = 8;
+  {
+    lf_input changed = {.struct_size = sizeof(changed), .buttons = 1U};
+    lf_run_result changed_result = {.struct_size = sizeof(changed_result)};
+    if (lf_set_input(subject, &changed) != LF_OK) {
+      stage = 81;
+      goto cleanup;
+    }
+    if (!snapshot_run_until_rgb(subject, 1U, pressed_rgb,
+                                original_result.cumulative_units,
+                                original_result.cumulative_core_ticks,
+                                &changed_result)) {
+      stage = 82;
+      goto cleanup;
+    }
+    if (lf_restore_snapshot(subject, snapshot, snapshot_bytes) != LF_OK) {
+      stage = 83;
+      goto cleanup;
+    }
+    if (lf_capture_snapshot(subject, snapshot_copy, snapshot_bytes) != LF_OK ||
+        memcmp(snapshot, snapshot_copy, snapshot_bytes) != 0) {
+      stage = 84;
+      goto cleanup;
+    }
+    if (!snapshot_advance_one(subject, UINT32_C(0x00000100), warmup_rgb,
+                              UINT64_C(3), UINT64_C(2144304), &replay_result,
+                              replay_video, replay_audio)) {
+      stage = 85;
+      goto cleanup;
+    }
+    if (!snapshot_results_equal(&original_result, &replay_result) ||
+        memcmp(subject_video, replay_video, sizeof(subject_video)) != 0 ||
+        memcmp(subject_audio, replay_audio, sizeof(subject_audio)) != 0) {
+      stage = 86;
+      goto cleanup;
+    }
+  }
+
+  stage = 9;
+  memcpy(candidate, snapshot, snapshot_bytes);
+  candidate[8U] ^= 1U;
+  if (!snapshot_refusal_preserves(subject, control, snapshot, snapshot_bytes,
+                                  candidate, snapshot_bytes,
+                                  LF_INVALID_ARGUMENT)) {
+    goto cleanup;
+  }
+  ++refusal_cases;
+  stage = 10;
+  if (!snapshot_refusal_preserves(subject, control, snapshot, snapshot_bytes,
+                                  snapshot, snapshot_bytes - 1U,
+                                  LF_INVALID_ARGUMENT)) {
+    goto cleanup;
+  }
+  ++refusal_cases;
+  stage = 11;
+  memcpy(candidate, snapshot, snapshot_bytes);
+  candidate[172U] ^= 1U;
+  if (!snapshot_refusal_preserves(subject, control, snapshot, snapshot_bytes,
+                                  candidate, snapshot_bytes,
+                                  LF_INVALID_ARGUMENT)) {
+    goto cleanup;
+  }
+  ++refusal_cases;
+  stage = 12;
+  memcpy(candidate, snapshot, snapshot_bytes);
+  candidate[snapshot_bytes - 1U] ^= 1U;
+  if (!snapshot_refusal_preserves(subject, control, snapshot, snapshot_bytes,
+                                  candidate, snapshot_bytes,
+                                  LF_INVALID_ARGUMENT)) {
+    goto cleanup;
+  }
+  ++refusal_cases;
+
+  stage = 13;
+  memcpy(foreign_fixture, fixture, fixture_bytes);
+  foreign_fixture[FIXTURE_HEADER_BYTES + FIXTURE_PRG_BYTES] ^= 1U;
+  if (!snapshot_create_loaded(&foreign, foreign_fixture, fixture_bytes) ||
+      lf_get_snapshot_size(foreign, &foreign_snapshot_bytes) != LF_OK ||
+      foreign_snapshot_bytes != snapshot_bytes) {
+    goto cleanup;
+  }
+  foreign_snapshot = (uint8_t *)malloc(snapshot_bytes);
+  if (foreign_snapshot == NULL ||
+      lf_capture_snapshot(foreign, foreign_snapshot, snapshot_bytes) != LF_OK ||
+      !snapshot_refusal_preserves(subject, control, snapshot, snapshot_bytes,
+                                  foreign_snapshot, snapshot_bytes,
+                                  LF_INVALID_ARGUMENT)) {
+    goto cleanup;
+  }
+  ++refusal_cases;
+  result = refusal_cases == 5U;
+
+cleanup:
+  if (result == 0) {
+    (void)fprintf(stderr, "nesturbator_snapshot_installed_consumer: stage=%d refusals=%zu\n",
+                  stage, refusal_cases);
+  }
+  free(foreign_snapshot);
+  free(candidate);
+  free(short_buffer);
+  free(snapshot_copy);
+  free(snapshot);
+  if (lf_destroy(&foreign) != LF_OK || lf_destroy(&control) != LF_OK ||
+      lf_destroy(&subject) != LF_OK) {
+    result = 0;
+  }
+  if (result != 0) {
+    (void)printf("nesturbator_snapshot_installed_consumer: source=%s "
+                 "profile=nesturbator-ntsc-v1 configuration=nesturbator-default "
+                 "fixture=generated-battery-free-nrom-v1 replay=frame3,ticks2144304,av-literal "
+                 "refusals=5,continuation-preserved result=pass\n",
+                 NESTURBATOR_REVISION);
+  }
+  return result;
+}
+
 int main(int argc, char **argv) {
+  if (argc == 2 && strcmp(argv[1], "--snapshot-proof") == 0) {
+    return exercise_installed_snapshot() ? 0 : fail("installed snapshot proof");
+  }
   if (argc == 3 && strcmp(argv[1], "--emit-save-fixture") == 0) {
     return emit_save_fixture(argv[2]);
   }

@@ -252,6 +252,12 @@ target_compile_options(nesturbator_installed_consumer PRIVATE
 target_link_options(nesturbator_installed_consumer PRIVATE
   -fsanitize=address,undefined
 )
+add_test(NAME nesturbator_installed_snapshot
+  COMMAND "$<TARGET_FILE:nesturbator_installed_consumer>" --snapshot-proof)
+set_tests_properties(nesturbator_installed_snapshot PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "nesturbator_snapshot_installed_consumer: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 configuration=nesturbator-default fixture=generated-battery-free-nrom-v1 replay=frame3,ticks2144304,av-literal refusals=5,continuation-preserved result=pass"
+  TIMEOUT 45)
 
 # A normal downstream link must not need sanitizer runtimes from the installed
 # static archive. This target deliberately has no sanitizer compile or link flags.
