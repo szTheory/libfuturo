@@ -32,9 +32,11 @@ typedef struct LFAudioOutputEvidence {
 /* Host-private AVFAudio wrapper. All scheduling/start/stop calls are made on
    the LFHostSession owner queue. Completion handlers only update the C pool. */
 @interface LFAudioOutput : NSObject
+@property(nonatomic, readonly, getter=isMuted) BOOL muted;
 - (instancetype)initWithManualRendering:(BOOL)manualRendering
                 requirePlaybackEvidence:(BOOL)requirePlaybackEvidence
                  lockFreeCheckOverride:(nullable LFAudioLockFreeCheckOverride)override;
+- (void)setMuted:(BOOL)muted;
 - (BOOL)scheduleSamples:(const int16_t *)samples
                   count:(size_t)sampleCount;
 - (BOOL)startManualRendering;

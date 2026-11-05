@@ -54,6 +54,8 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
   BOOL _lockFree;
   BOOL _started;
   BOOL _stopped;
+  BOOL _muted;
+  float _unmutedOutputVolume;
   BOOL _playerStopped;
   BOOL _engineStopped;
   BOOL _callbacksQuiescent;
@@ -124,6 +126,29 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
     _constructionError = lf_audio_error();
   }
   return self;
+}
+
+- (BOOL)isMuted {
+  return _muted;
+}
+
+- (void)setMuted:(BOOL)muted {
+  if (_engine == nil || _constructionError != nil || _stopped ||
+      _muted == muted) {
+    return;
+  }
+  AVAudioMixerNode *mainMixer = _engine.mainMixerNode;
+  if (mainMixer == nil) {
+    return;
+  }
+  if (muted) {
+    _unmutedOutputVolume = mainMixer.outputVolume;
+    mainMixer.outputVolume = 0.0F;
+    _muted = YES;
+    return;
+  }
+  mainMixer.outputVolume = _unmutedOutputVolume;
+  _muted = NO;
 }
 
 - (BOOL)checkCallbackAtomics {
