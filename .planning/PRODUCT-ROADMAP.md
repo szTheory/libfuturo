@@ -1,6 +1,6 @@
 # libfuturo product direction
 
-Updated 2026-11-05 following the v1.2 close, Phase 9 public gate audit, and v1.4 archive. [PROJECT.md](PROJECT.md) owns accepted product direction; the [v1.0 archive](milestones/v1.0-ROADMAP.md), [v1.1 archive](milestones/v1.1-ROADMAP.md), and [v1.2 archive](milestones/v1.2-ROADMAP.md) record milestone commitments, while each milestone audit records its evidence. All seven v1.1 requirements passed for the selected local macOS arm64 profile; the canonical Muhtari route passed 29/29 CTests and 33/33 required results. CORE-03 remains verified only for the accepted finite Nesturbator exact-pin parser partition and load-preservation scope, not exhaustive parser safety. v1.2 delivered a separate macOS host through the relocated package and only `muhtari-ntsc-v1`; Phase 7's silent route and Phase 8's audio-enabled route both passed fresh verification. The canonical local run passed 30/30 CTests and 35/35 required results. Its audit found no blocking gaps and records a non-blocking audio metadata guard, a nested test timeout warning, and advisory UI follow-ups. The production-view smoke checks literal generated-diagnostic RGBA, nearest-pixel replication, and observed 2× backing-scale 320:242 fit and letterboxing; no separate title was loaded or required. v1.4's in-process snapshot proof is implemented and phase-verified for the accepted local macOS arm64 same-instance route; its milestone audit passed 5/5 requirements, 4/4 integration paths, and 3/3 end-to-end flows. The milestone is archived in the [workstream roadmap](workstreams/machine-state/milestones/v1.4-ROADMAP.md) and [audit](workstreams/machine-state/milestones/v1.4-MILESTONE-AUDIT.md). Its scope does not change the v1.3 release gate. Hosted CI after Phase 1, hardware, and other-target qualification remain unclaimed; the hosted allowance is spent. OpenGSD milestones are planning metadata; software release `0.1.0` remains unpublished. This rolling view is not a second task tracker or a support claim.
+Updated 2026-11-05 following the v1.2 close, Phase 9 public gate audit, v1.4 archive, and selection of machine-state v1.5. The v1.5 Phase 12 roadmap is awaiting approval. [PROJECT.md](PROJECT.md) owns accepted product direction; the [v1.0 archive](milestones/v1.0-ROADMAP.md), [v1.1 archive](milestones/v1.1-ROADMAP.md), and [v1.2 archive](milestones/v1.2-ROADMAP.md) record milestone commitments, while each milestone audit records its evidence. All seven v1.1 requirements passed for the selected local macOS arm64 profile; the canonical Muhtari route passed 29/29 CTests and 33/33 required results. CORE-03 remains verified only for the accepted finite Nesturbator exact-pin parser partition and load-preservation scope, not exhaustive parser safety. v1.2 delivered a separate macOS host through the relocated package and only `muhtari-ntsc-v1`; Phase 7's silent route and Phase 8's audio-enabled route both passed fresh verification. The canonical local run passed 30/30 CTests and 35/35 required results. Its audit found no blocking gaps and records a non-blocking audio metadata guard, a nested test timeout warning, and advisory UI follow-ups. The production-view smoke checks literal generated-diagnostic RGBA, nearest-pixel replication, and observed 2× backing-scale 320:242 fit and letterboxing; no separate title was loaded or required. v1.4's in-process snapshot proof is implemented and phase-verified for the accepted local macOS arm64 same-instance route; its milestone audit passed 5/5 requirements, 4/4 integration paths, and 3/3 end-to-end flows. The milestone is archived in the [workstream roadmap](workstreams/machine-state/milestones/v1.4-ROADMAP.md) and [audit](workstreams/machine-state/milestones/v1.4-MILESTONE-AUDIT.md). Its scope does not change the v1.3 release gate. Hosted CI after Phase 1, hardware, and other-target qualification remain unclaimed; the hosted allowance is spent. OpenGSD milestones are planning metadata; software release `0.1.0` remains unpublished. This rolling view is not a second task tracker or a support claim. The [machine-state knowledge reference](notes/machine-state-knowledge.md) retains the source-backed alternatives, identity boundaries, adjacent-project findings, and future promotion triggers.
 
 ## Delivered — initial native headless integration (OpenGSD v1.0)
 
@@ -42,7 +42,17 @@ The v1.1 audit passed and its phase and milestone records are archived. Phase 7 
 
 Phase 8 delivered the selected profile's PCM to the macOS audio path, kept libfuturo calls out of the audio callback, and preserved safe active-audio shutdown. Both plans and all 9/9 verifier must-haves pass. The final relocated run reports playback completion, a nonzero output format, and stopped player/engine states. This does not establish physical speaker audibility or qualify other profiles, devices, or platforms. The milestone audit records two non-blocking implementation warnings and advisory UI follow-ups.
 
-## Immediate — v1.3 NES Through LibFuturo
+## Delivered — in-process machine-state contract proof (OpenGSD v1.4, Phase 11)
+
+**Outcome:** A public consumer discovers the accepted Nesturbator snapshot capability, captures bounded caller-owned state, restores it into the same live instance, and verifies independent literal continuation. Invalid restores preserve the active machine. The source and relocated installed consumers exercise the public API.
+
+**Evidence:** The canonical local macOS arm64 route passed all 33 CTests and all 39 required results. The source and relocated consumer reports bind the result to Nesturbator pin `2338608ab184f040620a30d17756f5e06a42d4e3`, profile `nesturbator-ntsc-v1`, configuration `nesturbator-default`, and generated battery-free NROM fixture. Literal continuation checks frame 3, 2,144,304 ticks, and A/V output; wrong-oracle and refusal-preservation controls pass. Phase 11 verification scored 5/5, with clean code review, no open security threats, and compliant validation.
+
+**Evidence limits:** This qualifies only the selected local macOS arm64 route, same-process/same-live-instance restore, and exact pinned core. It makes no durable-file, process-restart, battery-backed restore, cross-build, cross-core, cross-platform, browser, hardware, hosted-CI, API/ABI stability, or release claim. The report records `source_worktree=dirty` because pre-existing untracked user files were preserved; the checked source commit and installed artifact hashes are exact.
+
+## Immediate
+
+### v1.3 NES Through LibFuturo — blocked external gate
 
 The selected next outcome is one released Nesturbator NTSC gameplay route through a relocated installed LibFuturo consumer and LibFuturo-owned host, using one licensed scenario and an independent gameplay oracle. This is an OpenGSD milestone, not a software release or a broad NES compatibility claim.
 
@@ -52,44 +62,41 @@ The selected next outcome is one released Nesturbator NTSC gameplay route throug
 
 This does not renew hosted CI for LibFuturo, hardware, sibling-repository operations, publication, or software-release authority. It does not qualify broad NES/game compatibility, other platforms, browser behavior, Playstead adoption, snapshots, crash isolation, API/ABI stability, or physical audibility.
 
-## Delivered — in-process machine-state contract proof (OpenGSD v1.4, Phase 11)
+### Machine-state v1.5 — battery-backed snapshot and save recovery
 
-**Outcome:** A public consumer discovers the accepted Nesturbator snapshot capability, captures bounded caller-owned state, restores it into the same live instance, and verifies independent literal continuation. Invalid restores preserve the active machine. The source and relocated installed consumers exercise the public API.
+The accepted milestone outcome is to restore battery-backed state inside the existing process/instance/load-session boundary, surface the changed battery media through LibFuturo, and recover host save revisions safely. Phase 12's roadmap is awaiting approval. It uses immutable Nesturbator release `v0.1.12` at source commit `2338608ab184f040620a30d17756f5e06a42d4e3`, profile `nesturbator-ntsc-v1`, configuration `nesturbator-default`, one generated battery-backed MMC1 fixture, and source plus relocated installed LibFuturo consumers on local macOS arm64.
 
-**Evidence:** The canonical local macOS arm64 route passed all 33 CTests and all 39 required results. The source and relocated consumer reports bind the result to Nesturbator pin `2338608ab184f040620a30d17756f5e06a42d4e3`, profile `nesturbator-ntsc-v1`, configuration `nesturbator-default`, and generated battery-free NROM fixture. Literal continuation checks frame 3, 2,144,304 ticks, and A/V output; wrong-oracle and refusal-preservation controls pass. Phase 11 verification scored 5/5, with clean code review, no open security threats, and compliant validation.
+The decisive evidence must prove literal continuation and complete restored battery bytes, observe the changed guest media generation, preserve the last acknowledged host revision through a controlled partial staging-write failure, and then commit/reopen the restored bytes as a distinct selected revision. Both consumer routes must bind the exact release, profile/configuration, fixture, target, and artifacts. The v0.1.12 route does not satisfy or alter the separate v1.3 gameplay gate.
 
-**Evidence limits:** This qualifies only the selected local macOS arm64 route, same-process/same-live-instance restore, and exact pinned core. It makes no durable-file, process-restart, battery-backed restore, cross-build, cross-core, cross-platform, browser, hardware, hosted-CI, API/ABI stability, or release claim. The report records `source_worktree=dirty` because pre-existing untracked user files were preserved; the checked source commit and installed artifact hashes are exact.
+No implementation or v1.5 acceptance run has occurred. Battery-backed operations remain unsupported until this combined consumer and save-recovery proof passes. This milestone does not add process-restart restore, power-loss guarantees, portability, another profile/core/platform, hosted CI, upstream operations, or a release.
 
-**Next action:** `$gsd-new-milestone --ws machine-state` — define the next milestone for this workstream if desired. The separate v1.3 release gate remains unchanged.
+## Near
 
-## Near — actual play and pre-stability contract challenges
+### Battery-free fresh-process restore within the same build
 
-Playstead adoption is a separate later outcome. Promote it only when a specific Playstead consumer boundary and its own installed-artifact proof are selected; a LibFuturo-owned host does not establish Playstead integration.
+This is the next snapshot boundary after v1.5. It would let a host restart and restore a battery-free machine snapshot while staying on the same LibFuturo/core builds. The v1.4 per-instance successful-load epoch cannot identify a process or content across restarts. A future acceptance contract must bind the exact LibFuturo build and snapshot-envelope version, released core source/build and native state format, profile, effective configuration/options, and a cryptographic digest of the exact loaded content (for example SHA-256). Do not use a process UUID or the per-instance epoch as stable content identity. Require source and relocated installed LibFuturo consumer proof. Keep battery-backed fresh-process restore separate until its save-revision recovery is resolved.
 
 | Candidate outcome | Prerequisite / decisive unknown | Promotion trigger |
 |---|---|---|
-| Finer-time input or broader cross-profile machine-state challenge | A named tool/adopter need or an approaching compatibility promise; exact public source and fixture | Resolve the relevant semantics before promising them; keep broader portability separate from v1.4's same-instance proof |
-| Nesturbator version requalification | A newer reproducible public source/package with a material behavior or API change | Test migration against the same NES profile; count it as version evidence, not cross-core generalization |
-| Actual browser binding and lifecycle proof | A selected core/toolchain and a concrete browser consumer | Browser need or a shared stability promise; exercise loading, scheduling, A/V, storage, and recovery in a real browser |
-| Independent consumer or independently authored core | Public reproducible SDK/conformance instructions | Owned-core conventions are no longer enough evidence for broader adoption claims |
+| Finer-time input or broader cross-profile machine-state challenge | A named tool/adopter need or an approaching compatibility promise; exact public source and fixture | Resolve relevant semantics before promising them; keep broader portability separate |
+| Nesturbator version requalification | A newer immutable release with a material behavior/API change | Test migration against the same NES profile; count it as version evidence, not cross-core generalization |
+| Playstead adoption | A specific Playstead consumer boundary and its own installed-artifact proof | A named adopter need; LibFuturo's own host does not establish Playstead integration |
 
-These remain distinct outcomes. Promote one when the Muhtari result or adopter need makes that layer the next limit. A Wasm build alone does not qualify browser behavior.
+## Mid
 
-## Mid — proposed repeatable adoption and compatibility
+### Muhtari API 8 profile requalification
 
-**Outcomes:** independently usable conformance and installed packages; separately qualified native/browser profiles; compatibility/deprecation policy grounded in actual integration costs; precise save/snapshot distinctions and migration where justified; evidence from an independent consumer or independently authored core.
+Official Muhtari release `v0.11.1` exposes API 8 and state format 1 at its exact released source pin. That API availability and its core-side state behavior are evidence about feasibility only: the current LibFuturo profile targets API 7, and no LibFuturo API 8 profile/consumer receipt has qualified it. Promote after an adopter need or a specific contrast question is named. Require an exact released pin/profile/configuration and passing LibFuturo source plus relocated installed consumer evidence.
 
-**Prerequisites/unknowns:** contrasting implementations and consumers, real deployment/update requirements, maintainer capacity and exact distributed component rights/notices. Stable API, binary ABI, machine behavior and state formats are distinct commitments. Do not infer independent adoption from two maintainer-owned cores.
+### Semantic alignment recommendation
 
-**Promotion trigger:** named adopters need predictable upgrades or independent distribution and the project can maintain the required executed profiles. Plugin loading, crash containment and optional libretro compatibility become separate scoped work only when that need exists.
+Carry API semantic alignment into future core milestones as a recommendation. Record actual adapter friction during a concrete integration and only then consider common semantics. Do not freeze common signatures, ABI, or state format without demonstrated friction and an explicit compatibility decision.
 
-## Long — ambitious, proposed and evidence-led
+## Long
 
-**Outcomes:** later console generations, additional timing/media/peripheral profiles, hardware graphics, constrained-device qualification, bounded developer observations, replay/speculative play and useful optional tools. Excellent turnkey native/browser experiences remain the destination, with Playstead one possible independent consumer.
+Cross-build/version/core/platform and browser portability, hardware qualification, broad console/peripheral support, replay/speculative play, and stable ABI/state-format policy remain separate evidence-led outcomes. Each needs a named adopter, exact released core/profile and LibFuturo consumer proof, clear ownership/time/effect semantics, and a maintenance owner. A Wasm build alone does not qualify browser behavior; related local projects do not establish independent adoption.
 
-**Prerequisites/unknowns:** each capability needs a named consumer, real core/profile, explicit ownership/time/effect semantics, meaningful tests and a maintenance owner. NES plus Atari 7800 does not qualify optical media, variable output, GPU synchronization or arbitrary later systems.
-
-**Promotion trigger:** repeated integration evidence identifies a valuable gap and its prerequisites can be tested. Defer broad abstractions, unsupported capability claims and speculative services without reducing the destination to the first proof.
+Plugin loading, crash containment, optional libretro support, and other speculative services remain separately scoped to demonstrated need. Error handling for the current in-process integration is not crash containment.
 
 ## Upkeep
 

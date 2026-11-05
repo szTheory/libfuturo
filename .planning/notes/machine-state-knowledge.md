@@ -45,7 +45,7 @@ At that exact Nesturbator source pin, native state includes battery RAM. `src/st
 
 Playstead has a narrow managed state-support row for mGBA 0.10.5 Game Boy/MBC1 with 8 KiB SRAM. That row binds exact identity/build fields and has nonzero acceptance and native-boundary receipt hashes. Its controller-enabled candidate row has zero receipt hashes and is not qualified. Playstead's `StateGameSaveRecovery.swift` preserves the previous battery-save revision while loading an older state, showing a concrete consumer-side data-custody concern worth addressing in v1.5.
 
-This is Playstead-owned evidence, not LibFuturo consumer evidence and not transferable qualification. See [Playstead's state support matrix](../../../../playstead/playstead-mac/Playstead/Adapter/StateSupportMatrix.swift) and [save recovery path](../../../../playstead/playstead-mac/Playstead/Saves/StateGameSaveRecovery.swift). The shared project authorship does not make either route an independent adopter.
+This is Playstead-owned evidence, not LibFuturo consumer evidence and not transferable qualification. See [Playstead's state support matrix](../../../playstead/playstead-mac/Playstead/Adapter/StateSupportMatrix.swift) and [save recovery path](../../../playstead/playstead-mac/Playstead/Saves/StateGameSaveRecovery.swift). The shared project authorship does not make either route an independent adopter.
 
 ### Muhtari
 

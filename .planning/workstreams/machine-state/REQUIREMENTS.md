@@ -19,8 +19,8 @@ The v0.1.12 release identity is separate from the blocked v1.3 released-gameplay
 
 ### Battery media and durable save recovery
 
-- [ ] **SAVE-01**: When snapshot restore changes battery RAM, a LibFuturo consumer can observe the changed media generation and copy the restored battery bytes through the public media API.
-- [ ] **SAVE-02**: A host can commit restored battery bytes as a distinct durable save revision, while the previously acknowledged revision remains recoverable through restore and a failed replacement commit; after successful commit, the restored bytes are recoverable as the selected revision.
+- [ ] **SAVE-07**: When snapshot restore changes battery RAM, a LibFuturo consumer can observe the changed media generation and copy the restored battery bytes through the public media API.
+- [ ] **SAVE-08**: A host can commit restored battery bytes as a distinct durable save revision, while the previously acknowledged revision remains recoverable through restore and a failed replacement commit; after successful commit, the restored bytes are recoverable as the selected revision.
 
 ### Qualification and contract
 
@@ -49,15 +49,22 @@ Acknowledged, but not included in this milestone.
 
 ## Traceability
 
-Roadmap creation assigns each requirement to exactly one phase.
+Each requirement is assigned to exactly one phase. All seven requirements form one complete snapshot-to-save recovery workflow in Phase 12.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| SNAP-06 | Phase 12 | Pending |
+| SNAP-07 | Phase 12 | Pending |
+| SNAP-08 | Phase 12 | Pending |
+| SAVE-07 | Phase 12 | Pending |
+| SAVE-08 | Phase 12 | Pending |
+| QUAL-01 | Phase 12 | Pending |
+| DOC-01 | Phase 12 | Pending |
 
 **Coverage:**
 - v1 requirements: 7 total
-- Mapped to phases: 0
-- Unmapped: 7 (roadmap pending)
+- Mapped to phases: 7
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-11-05*
