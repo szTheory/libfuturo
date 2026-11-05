@@ -57,6 +57,49 @@ function(consumer_report_value report key output_value)
   set("${output_value}" "${_value}" PARENT_SCOPE)
 endfunction()
 
+function(consumer_report_unique_value report key output_value output_unique)
+  set(_value "")
+  set(_count 0)
+  string(REPLACE "\r" "" _report_lines "${report}")
+  string(REPLACE "\n" ";" _report_lines "${_report_lines}")
+  foreach(_line IN LISTS _report_lines)
+    if(_line MATCHES "^${key}=(.*)$")
+      math(EXPR _count "${_count} + 1")
+      set(_value "${CMAKE_MATCH_1}")
+    endif()
+  endforeach()
+  if(_count EQUAL 1)
+    set(_unique TRUE)
+  else()
+    set(_unique FALSE)
+  endif()
+  set("${output_value}" "${_value}" PARENT_SCOPE)
+  set("${output_unique}" "${_unique}" PARENT_SCOPE)
+endfunction()
+
+function(consumer_report_exact_line_count report expected_line output_count)
+  set(_count 0)
+  string(REPLACE "\r" "" _report_lines "${report}")
+  string(REPLACE "\n" ";" _report_lines "${_report_lines}")
+  foreach(_line IN LISTS _report_lines)
+    if(_line STREQUAL "${expected_line}")
+      math(EXPR _count "${_count} + 1")
+    endif()
+  endforeach()
+  set("${output_count}" "${_count}" PARENT_SCOPE)
+endfunction()
+
+function(consumer_report_keys_are_unique report output_unique)
+  set(_unique TRUE)
+  foreach(_key IN LISTS ARGN)
+    consumer_report_unique_value("${report}" "${_key}" _value _key_unique)
+    if(NOT _key_unique)
+      set(_unique FALSE)
+    endif()
+  endforeach()
+  set("${output_unique}" "${_unique}" PARENT_SCOPE)
+endfunction()
+
 function(consumer_report_has_line report expected_line output_present)
   set(_present FALSE)
   string(REPLACE "\r" "" _report_lines "${report}")
@@ -171,6 +214,157 @@ function(consumer_report_proof consumer_name report output_proof output_detail)
       set(_detail "snapshot-installed-artifact-identity-missing")
     else()
       set(_detail "snapshot-format-profile-configuration-fixture-or-identity-mismatch")
+    endif()
+  elseif(consumer_name STREQUAL "installed_consumer_battery_snapshot")
+    set(_battery_keys_unique TRUE)
+    consumer_report_keys_are_unique("${report}" _battery_keys_unique
+      format source_commit source_worktree_fingerprint dependency_commit consumer_executable_sha256
+      battery-snapshot-source-commit battery-snapshot-source-worktree
+      battery-snapshot-source-worktree-fingerprint battery-snapshot-core-release
+      battery-snapshot-core-source-revision battery-snapshot-profile
+      battery-snapshot-effective-configuration battery-snapshot-fixture
+      battery-snapshot-fixture-bytes battery-snapshot-fixture-sha256
+      battery-snapshot-route battery-snapshot-build-id
+      battery-snapshot-api-revision battery-snapshot-behavior-revision
+      battery-snapshot-state-format-version battery-snapshot-test-inventory
+      battery-snapshot-result battery-snapshot-stage-exit
+      battery-snapshot-stage-elapsed-seconds battery-snapshot-recovery-status
+      battery-snapshot-recovery-exit battery-snapshot-recovery-marker
+      battery-snapshot-oracle-control-status battery-snapshot-oracle-control-exit
+      battery-snapshot-oracle-control-marker
+      battery-snapshot-relocated-libfuturo-archive-sha256
+      battery-snapshot-relocated-core-archive-sha256
+      battery-snapshot-consumer-executable-sha256)
+    consumer_report_value("${report}" "format" _format)
+    consumer_report_value("${report}" "source_commit" _source_commit)
+    consumer_report_value("${report}" "source_worktree_fingerprint" _reported_worktree_fingerprint)
+    consumer_report_value("${report}" "dependency_commit" _dependency_commit)
+    consumer_report_value("${report}" "consumer_executable_sha256" _reported_executable_hash)
+    consumer_report_value("${report}" "battery-snapshot-source-commit" _snapshot_source_commit)
+    consumer_report_value("${report}" "battery-snapshot-source-worktree" _worktree)
+    consumer_report_value("${report}" "battery-snapshot-source-worktree-fingerprint" _worktree_fingerprint)
+    consumer_report_value("${report}" "battery-snapshot-core-release" _release)
+    consumer_report_value("${report}" "battery-snapshot-core-source-revision" _core_revision)
+    consumer_report_value("${report}" "battery-snapshot-profile" _profile)
+    consumer_report_value("${report}" "battery-snapshot-effective-configuration" _configuration)
+    consumer_report_value("${report}" "battery-snapshot-fixture" _fixture)
+    consumer_report_value("${report}" "battery-snapshot-fixture-bytes" _fixture_bytes)
+    consumer_report_value("${report}" "battery-snapshot-fixture-sha256" _fixture_hash)
+    consumer_report_value("${report}" "battery-snapshot-route" _route)
+    consumer_report_value("${report}" "battery-snapshot-build-id" _build_id)
+    consumer_report_value("${report}" "battery-snapshot-api-revision" _api_revision)
+    consumer_report_value("${report}" "battery-snapshot-behavior-revision" _behavior_revision)
+    consumer_report_value("${report}" "battery-snapshot-state-format-version" _state_format)
+    consumer_report_value("${report}" "battery-snapshot-test-inventory" _inventory)
+    consumer_report_value("${report}" "battery-snapshot-result" _stage_result)
+    consumer_report_value("${report}" "battery-snapshot-stage-exit" _stage_exit)
+    consumer_report_value("${report}" "battery-snapshot-stage-elapsed-seconds" _stage_elapsed)
+    consumer_report_value("${report}" "battery-snapshot-recovery-status" _recovery_status)
+    consumer_report_value("${report}" "battery-snapshot-recovery-exit" _recovery_exit)
+    consumer_report_value("${report}" "battery-snapshot-recovery-marker" _recovery_marker)
+    consumer_report_value("${report}" "battery-snapshot-oracle-control-status" _oracle_status)
+    consumer_report_value("${report}" "battery-snapshot-oracle-control-exit" _oracle_exit)
+    consumer_report_value("${report}" "battery-snapshot-oracle-control-marker" _oracle_marker)
+    consumer_report_value("${report}" "battery-snapshot-relocated-libfuturo-archive-sha256" _libfuturo_hash)
+    consumer_report_value("${report}" "battery-snapshot-relocated-core-archive-sha256" _core_hash)
+    consumer_report_value("${report}" "battery-snapshot-consumer-executable-sha256" _executable_hash)
+    set(_installed_libfuturo_hash "")
+    set(_installed_core_hash "")
+    set(_installed_libfuturo_count 0)
+    set(_installed_core_count 0)
+    string(REPLACE "\r" "" _battery_report_lines "${report}")
+    string(REPLACE "\n" ";" _battery_report_lines "${_battery_report_lines}")
+    foreach(_line IN LISTS _battery_report_lines)
+      if(_line MATCHES "^installed_file_sha256=lib/liblibfuturo[.]a sha256:([0-9a-f]+)$")
+        set(_installed_libfuturo_hash "${CMAKE_MATCH_1}")
+        math(EXPR _installed_libfuturo_count "${_installed_libfuturo_count} + 1")
+      elseif(_line MATCHES "^installed_file_sha256=lib/libnesturbator[.]a sha256:([0-9a-f]+)$")
+        set(_installed_core_hash "${CMAKE_MATCH_1}")
+        math(EXPR _installed_core_count "${_installed_core_count} + 1")
+      endif()
+    endforeach()
+    consumer_report_exact_line_count("${report}"
+      "isolation_stage=installed-battery-snapshot checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed"
+      _battery_stage_count)
+    set(_recovery_marker_expected
+      "nesturbator_battery_snapshot: route=installed source=2338608ab184f040620a30d17756f5e06a42d4e3 release=v0.1.12 build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 api=1 behavior=9 state-format=3 configuration=nesturbator-default fixture=generated-battery-mmc1-v1 bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 media=8192 capture=2 newer=3 restored=2 replay=frame3,ticks2144280,rgb5a5a5a,audio799 generation=changed-once,identical-unchanged refusal-vector=continuation,media,generation,selected-save,ack foreign=equal-size-native-rejected recovery=prior-exact,restored-selected,reopened-exact result=pass")
+    set(_oracle_marker_expected
+      "nesturbator_battery_snapshot_oracle_control: route=installed progress,video,audio,media=rejected result=pass")
+    string(LENGTH "${_source_commit}" _source_commit_length)
+    string(LENGTH "${_snapshot_source_commit}" _snapshot_source_commit_length)
+    string(LENGTH "${_worktree_fingerprint}" _worktree_fingerprint_length)
+    string(LENGTH "${_fixture_hash}" _fixture_hash_length)
+    string(LENGTH "${_libfuturo_hash}" _libfuturo_hash_length)
+    string(LENGTH "${_core_hash}" _core_hash_length)
+    string(LENGTH "${_executable_hash}" _executable_hash_length)
+    string(LENGTH "${_reported_executable_hash}" _reported_executable_hash_length)
+    string(LENGTH "${_installed_libfuturo_hash}" _installed_libfuturo_hash_length)
+    string(LENGTH "${_installed_core_hash}" _installed_core_hash_length)
+    if(_battery_keys_unique
+       AND _format STREQUAL "libfuturo-relocation-save-restart-v1"
+       AND _source_commit MATCHES "^[0-9a-f]+$" AND _source_commit_length EQUAL 40
+       AND _snapshot_source_commit STREQUAL _source_commit
+       AND _snapshot_source_commit_length EQUAL 40
+       AND _worktree MATCHES "^(clean|dirty)$"
+       AND _worktree_fingerprint MATCHES "^sha256:[0-9a-f]+$"
+       AND _worktree_fingerprint_length EQUAL 71
+       AND _worktree_fingerprint STREQUAL _reported_worktree_fingerprint
+       AND _dependency_commit STREQUAL "2338608ab184f040620a30d17756f5e06a42d4e3"
+       AND _release STREQUAL "v0.1.12"
+       AND _core_revision STREQUAL "2338608ab184f040620a30d17756f5e06a42d4e3"
+       AND _profile STREQUAL "nesturbator-ntsc-v1"
+       AND _configuration STREQUAL "nesturbator-default"
+       AND _fixture STREQUAL "generated-battery-mmc1-v1"
+       AND _fixture_bytes STREQUAL "40976"
+       AND _fixture_hash STREQUAL "sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9"
+       AND _fixture_hash_length EQUAL 71
+       AND _route STREQUAL "Darwin/arm64 moved-prefix-only"
+       AND _build_id STREQUAL "nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3"
+       AND _api_revision STREQUAL "1"
+       AND _behavior_revision STREQUAL "9"
+       AND _state_format STREQUAL "3"
+       AND _inventory STREQUAL "exact"
+       AND _stage_result STREQUAL "passed" AND _stage_exit STREQUAL "0"
+       AND _stage_elapsed MATCHES "^[0-9]+$"
+       AND _recovery_status STREQUAL "passed" AND _recovery_exit STREQUAL "0"
+       AND _recovery_marker STREQUAL _recovery_marker_expected
+       AND _oracle_status STREQUAL "passed" AND _oracle_exit STREQUAL "0"
+       AND _oracle_marker STREQUAL _oracle_marker_expected
+       AND _battery_stage_count EQUAL 1
+       AND _libfuturo_hash MATCHES "^sha256:[0-9a-f]+$"
+       AND _libfuturo_hash_length EQUAL 71
+       AND _libfuturo_hash STREQUAL "sha256:${_installed_libfuturo_hash}"
+       AND _installed_libfuturo_count EQUAL 1 AND _installed_libfuturo_hash_length EQUAL 64
+       AND _core_hash MATCHES "^sha256:[0-9a-f]+$"
+       AND _core_hash_length EQUAL 71
+       AND _core_hash STREQUAL "sha256:${_installed_core_hash}"
+       AND _installed_core_count EQUAL 1 AND _installed_core_hash_length EQUAL 64
+       AND _executable_hash MATCHES "^sha256:[0-9a-f]+$"
+       AND _executable_hash_length EQUAL 71
+       AND _executable_hash STREQUAL _reported_executable_hash
+       AND _reported_executable_hash_length EQUAL 71)
+      set(_proof TRUE)
+      set(_detail "battery-snapshot-pin-fixture-recovery-oracle-and-installed-identities-complete")
+    elseif(NOT _battery_keys_unique)
+      set(_detail "battery-snapshot-duplicate-or-missing-identity-or-child-field")
+    elseif(NOT _dependency_commit STREQUAL "2338608ab184f040620a30d17756f5e06a42d4e3"
+       OR NOT _core_revision STREQUAL "2338608ab184f040620a30d17756f5e06a42d4e3"
+       OR NOT _release STREQUAL "v0.1.12")
+      set(_detail "battery-snapshot-core-release-or-source-pin-missing-or-wrong")
+    elseif(NOT _recovery_marker STREQUAL _recovery_marker_expected
+       OR NOT _oracle_marker STREQUAL _oracle_marker_expected)
+      set(_detail "battery-snapshot-recovery-or-oracle-marker-missing-or-wrong")
+    elseif(NOT _battery_stage_count EQUAL 1)
+      set(_detail "battery-snapshot-isolated-child-stage-missing-or-duplicated")
+    elseif(NOT _recovery_status STREQUAL "passed" OR NOT _recovery_exit STREQUAL "0"
+       OR NOT _oracle_status STREQUAL "passed" OR NOT _oracle_exit STREQUAL "0"
+       OR NOT _stage_result STREQUAL "passed" OR NOT _stage_exit STREQUAL "0")
+      set(_detail "battery-snapshot-child-failed-skipped-timeout-or-cancelled")
+    elseif(NOT _installed_libfuturo_count EQUAL 1 OR NOT _installed_core_count EQUAL 1
+       OR NOT _executable_hash_length EQUAL 71)
+      set(_detail "battery-snapshot-installed-artifact-identity-missing-or-duplicated")
+    else()
+      set(_detail "battery-snapshot-source-profile-fixture-format-or-identity-mismatch")
     endif()
   elseif(consumer_name STREQUAL "installed_consumer_load_refusal")
     # The relocation producer records load-refusal=passed only after its child
@@ -706,8 +900,100 @@ if(RESULT_CASES STREQUAL "all")
     "${_snapshot_consumer_report}snapshot-child-exit=124\n" reject)
   assert_consumer_control(snapshot_cancelled_child installed_consumer_snapshot
     "${_snapshot_consumer_report}snapshot-child-exit=143\n" reject)
+  assert_control(battery_missing_registration required passed
+    FALSE FALSE FALSE FALSE FALSE reject)
+  assert_control(battery_missing_report required passed
+    TRUE TRUE TRUE FALSE FALSE reject)
+  set(_battery_consumer_report
+    "format=libfuturo-relocation-save-restart-v1\nsource_commit=0123456789abcdef0123456789abcdef01234567\ndependency_commit=2338608ab184f040620a30d17756f5e06a42d4e3\nconsumer_executable_sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nbattery-snapshot-source-commit=0123456789abcdef0123456789abcdef01234567\nbattery-snapshot-source-worktree=dirty\nbattery-snapshot-source-worktree-fingerprint=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nbattery-snapshot-core-release=v0.1.12\nbattery-snapshot-core-source-revision=2338608ab184f040620a30d17756f5e06a42d4e3\nbattery-snapshot-profile=nesturbator-ntsc-v1\nbattery-snapshot-effective-configuration=nesturbator-default\nbattery-snapshot-fixture=generated-battery-mmc1-v1\nbattery-snapshot-fixture-bytes=40976\nbattery-snapshot-fixture-sha256=sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9\nbattery-snapshot-route=Darwin/arm64 moved-prefix-only\nbattery-snapshot-build-id=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3\nbattery-snapshot-api-revision=1\nbattery-snapshot-behavior-revision=9\nbattery-snapshot-state-format-version=3\nbattery-snapshot-test-inventory=exact\nbattery-snapshot-result=passed\nbattery-snapshot-stage-exit=0\nbattery-snapshot-stage-elapsed-seconds=1\nbattery-snapshot-recovery-status=passed\nbattery-snapshot-recovery-exit=0\nbattery-snapshot-recovery-marker=nesturbator_battery_snapshot: route=installed source=2338608ab184f040620a30d17756f5e06a42d4e3 release=v0.1.12 build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 api=1 behavior=9 state-format=3 configuration=nesturbator-default fixture=generated-battery-mmc1-v1 bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 media=8192 capture=2 newer=3 restored=2 replay=frame3,ticks2144280,rgb5a5a5a,audio799 generation=changed-once,identical-unchanged refusal-vector=continuation,media,generation,selected-save,ack foreign=equal-size-native-rejected recovery=prior-exact,restored-selected,reopened-exact result=pass\nbattery-snapshot-oracle-control-status=passed\nbattery-snapshot-oracle-control-exit=0\nbattery-snapshot-oracle-control-marker=nesturbator_battery_snapshot_oracle_control: route=installed progress,video,audio,media=rejected result=pass\nbattery-snapshot-relocated-libfuturo-archive-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nbattery-snapshot-relocated-core-archive-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nbattery-snapshot-consumer-executable-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nisolation_stage=installed-battery-snapshot checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\ninstalled_file_sha256=lib/liblibfuturo.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\ninstalled_file_sha256=lib/libnesturbator.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")
+  string(REPLACE
+    "source_commit=0123456789abcdef0123456789abcdef01234567\n"
+    "source_commit=0123456789abcdef0123456789abcdef01234567\nsource_worktree_fingerprint=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    _battery_consumer_report "${_battery_consumer_report}")
+  assert_consumer_control(battery_complete installed_consumer_battery_snapshot
+    "${_battery_consumer_report}" accept)
+  macro(assert_battery_field_rejected name key old_value new_value)
+    string(REPLACE "${key}=${old_value}\n" "${key}=${new_value}\n"
+      _battery_mutated_report "${_battery_consumer_report}")
+    assert_consumer_control(${name} installed_consumer_battery_snapshot
+      "${_battery_mutated_report}" reject)
+  endmacro()
+  assert_battery_field_rejected(battery_wrong_core_pin dependency_commit
+    2338608ab184f040620a30d17756f5e06a42d4e3 wrong)
+  assert_battery_field_rejected(battery_wrong_release battery-snapshot-core-release
+    v0.1.12 v0.1.11)
+  assert_battery_field_rejected(battery_wrong_profile battery-snapshot-profile
+    nesturbator-ntsc-v1 wrong-profile)
+  assert_battery_field_rejected(battery_wrong_configuration
+    battery-snapshot-effective-configuration nesturbator-default wrong-config)
+  assert_battery_field_rejected(battery_wrong_fixture battery-snapshot-fixture
+    generated-battery-mmc1-v1 wrong-fixture)
+  assert_battery_field_rejected(battery_wrong_fixture_digest
+    battery-snapshot-fixture-sha256
+    sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9
+    sha256:1282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9)
+  assert_battery_field_rejected(battery_wrong_fixture_extent
+    battery-snapshot-fixture-bytes 40976 40975)
+  assert_battery_field_rejected(battery_wrong_target battery-snapshot-route
+    "Darwin/arm64 moved-prefix-only" "Linux/x86_64 build-prefix")
+  assert_battery_field_rejected(battery_wrong_state_format
+    battery-snapshot-state-format-version 3 6)
+  assert_battery_field_rejected(battery_wrong_api_revision
+    battery-snapshot-api-revision 1 2)
+  assert_battery_field_rejected(battery_wrong_behavior_revision
+    battery-snapshot-behavior-revision 9 10)
+  assert_battery_field_rejected(battery_wrong_build_id battery-snapshot-build-id
+    nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 wrong-build)
+  assert_battery_field_rejected(battery_wrong_source_commit source_commit
+    0123456789abcdef0123456789abcdef01234567 1123456789abcdef0123456789abcdef01234567)
+  assert_battery_field_rejected(battery_wrong_source_fingerprint
+    battery-snapshot-source-worktree-fingerprint
+    sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    sha256:1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef)
+  assert_battery_field_rejected(battery_wrong_libfuturo_hash
+    battery-snapshot-relocated-libfuturo-archive-sha256
+    sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    sha256:1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef)
+  assert_battery_field_rejected(battery_wrong_core_hash
+    battery-snapshot-relocated-core-archive-sha256
+    sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    sha256:1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef)
+  assert_battery_field_rejected(battery_wrong_executable_hash
+    battery-snapshot-consumer-executable-sha256
+    sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    sha256:1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef)
+  string(REPLACE
+    "isolation_stage=installed-battery-snapshot checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\n"
+    "" _battery_without_stage "${_battery_consumer_report}")
+  assert_consumer_control(battery_missing_stage installed_consumer_battery_snapshot
+    "${_battery_without_stage}" reject)
+  foreach(_key IN ITEMS battery-snapshot-recovery-marker
+      battery-snapshot-oracle-control-marker)
+    string(REGEX REPLACE "${_key}=[^\n]*\n" "" _battery_without_marker
+      "${_battery_consumer_report}")
+    assert_consumer_control(battery_missing_${_key}
+      installed_consumer_battery_snapshot "${_battery_without_marker}" reject)
+  endforeach()
+  assert_battery_field_rejected(battery_recovery_nonzero_child
+    battery-snapshot-recovery-exit 0 8)
+  assert_battery_field_rejected(battery_recovery_skipped_child
+    battery-snapshot-recovery-status passed skipped)
+  assert_battery_field_rejected(battery_oracle_nonzero_child
+    battery-snapshot-oracle-control-exit 0 8)
+  string(APPEND _battery_consumer_report
+    "battery-snapshot-profile=nesturbator-ntsc-v1\n")
+  assert_consumer_control(battery_duplicate_identity
+    installed_consumer_battery_snapshot "${_battery_consumer_report}" reject)
+  string(APPEND _battery_consumer_report
+    "battery-snapshot-recovery-exit=0\n")
+  assert_consumer_control(battery_duplicate_child_exit
+    installed_consumer_battery_snapshot "${_battery_consumer_report}" reject)
+  assert_consumer_control(battery_legacy_snapshot_only
+    installed_consumer_battery_snapshot "${_snapshot_consumer_report}" reject)
+  assert_consumer_control(battery_save_only
+    installed_consumer_battery_snapshot "${_save_consumer_report}" reject)
   message(STATUS
-    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,muhtari-missing-boundaries,muhtari-missing-oracle-control,muhtari-missing-archive,muhtari-nonzero-boundary,muhtari-timeout-boundary,muhtari-cancelled-boundary,muhtari-unexpected-unsupported,muhtari-save-complete,muhtari-save-missing-marker,muhtari-save-wrong-source-pin,muhtari-save-missing-archive,muhtari-save-missing-executable,muhtari-save-missing-oracle-control,muhtari-save-wrong-oracle-marker,muhtari-save-oracle-nonzero-child,muhtari-save-nonzero-child,muhtari-save-cancelled-child,snapshot-complete,snapshot-missing-marker,snapshot-wrong-pin-profile-configuration-fixture-format,snapshot-missing-stage-and-archive-executable-identities,snapshot-wrong-libfuturo-identity,snapshot-wrong-core-identity,snapshot-wrong-executable-identity,snapshot-nonzero-timeout-cancelled-child result=pass")
+    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,muhtari-missing-boundaries,muhtari-missing-oracle-control,muhtari-missing-archive,muhtari-nonzero-boundary,muhtari-timeout-boundary,muhtari-cancelled-boundary,muhtari-unexpected-unsupported,muhtari-save-complete,muhtari-save-missing-marker,muhtari-save-wrong-source-pin,muhtari-save-missing-archive,muhtari-save-missing-executable,muhtari-save-missing-oracle-control,muhtari-save-wrong-oracle-marker,muhtari-save-oracle-nonzero-child,muhtari-save-nonzero-child,muhtari-save-cancelled-child,snapshot-complete,snapshot-missing-marker,snapshot-wrong-pin-profile-configuration-fixture-format,snapshot-missing-stage-and-archive-executable-identities,snapshot-wrong-libfuturo-identity,snapshot-wrong-core-identity,snapshot-wrong-executable-identity,snapshot-nonzero-timeout-cancelled-child,battery-complete,missing-registration-report,battery-wrong-pin-release-profile-configuration-fixture-digest-extent-target,wrong-state-format-api-behavior-build,wrong-source-commit-fingerprint,wrong-libfuturo-core-executable-hash,missing-stage-recovery-oracle-marker,recovery-nonzero-skipped-oracle-nonzero,duplicate-identity-child-exit,legacy-snapshot-save-only result=pass")
   return()
 endif()
 
@@ -940,6 +1226,7 @@ foreach(_row IN LISTS _route_rows)
   elseif(_kind STREQUAL "consumer")
     if(NOT _name STREQUAL "installed_consumer_save_restart"
        AND NOT _name STREQUAL "installed_consumer_snapshot"
+       AND NOT _name STREQUAL "installed_consumer_battery_snapshot"
        AND NOT _name STREQUAL "installed_consumer_load_refusal"
        AND NOT _name STREQUAL "installed_muhtari_session"
        AND NOT _name STREQUAL "installed_muhtari_save_restart"

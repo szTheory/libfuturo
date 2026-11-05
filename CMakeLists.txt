@@ -618,6 +618,7 @@ endforeach()
 file(APPEND "${_required_route_results}"
   "consumer|installed_consumer_save_restart|required\n"
   "consumer|installed_consumer_snapshot|required\n"
+  "consumer|installed_consumer_battery_snapshot|required\n"
   "consumer|installed_consumer_load_refusal|required\n"
   "consumer|installed_muhtari_session|required\n"
   "consumer|installed_muhtari_save_restart|required\n"

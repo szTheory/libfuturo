@@ -1200,6 +1200,8 @@ SH
   printf 'battery-snapshot-source-worktree=%s\n' "$SOURCE_WORKTREE" >> "$REPORT_TMP"
   printf 'battery-snapshot-source-worktree-fingerprint=sha256:%s\n' \
     "$SOURCE_WORKTREE_FINGERPRINT" >> "$REPORT_TMP"
+  printf 'source_worktree_fingerprint=sha256:%s\n' \
+    "$SOURCE_WORKTREE_FINGERPRINT" >> "$REPORT_TMP"
   printf 'battery-snapshot-core-release=v0.1.12\n' >> "$REPORT_TMP"
   printf 'battery-snapshot-core-source-revision=2338608ab184f040620a30d17756f5e06a42d4e3\n' >> "$REPORT_TMP"
   printf 'battery-snapshot-profile=nesturbator-ntsc-v1\n' >> "$REPORT_TMP"
