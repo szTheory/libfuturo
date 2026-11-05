@@ -33,6 +33,21 @@ lf_status lf_nesturbator_import_media(lf_nesturbator_state *state,
                                       const char *identity,
                                       const uint8_t *source,
                                       size_t extent_bytes);
+lf_status lf_nesturbator_get_snapshot_size(lf_nesturbator_state *state,
+                                            size_t *required_bytes);
+lf_status lf_nesturbator_capture_snapshot(lf_nesturbator_state *state,
+                                           uint8_t *destination,
+                                           size_t capacity_bytes);
+lf_status lf_nesturbator_restore_snapshot(lf_nesturbator_state *state,
+                                           const uint8_t *source,
+                                           size_t extent_bytes);
+
+#if defined(LF_NESTURBATOR_TESTING)
+lf_status lf_nesturbator_set_load_epoch_for_testing(
+    lf_nesturbator_state *state, uint64_t load_epoch);
+lf_status lf_test_set_nesturbator_load_epoch(lf_instance *instance,
+                                              uint64_t load_epoch);
+#endif
 
 lf_status lf_muhtari_resolve_configuration(
     const char *configuration_id, lf_muhtari_configuration *out);

@@ -193,6 +193,25 @@ lf_status lf_get_profile(const char *profile_id, const char *configuration_id,
 lf_status lf_get_capability(const char *profile_id,
                             const char *configuration_id,
                             lf_capability capability, uint32_t *supported);
+/* Snapshot bytes are opaque, caller-owned, and valid only for the same live
+   loaded instance, profile/configuration, core build, state format, and
+   successful-load session. Calls on one instance must be serialized. Query
+   the exact extent after each successful load; capture writes only that
+   extent and neither capture nor restore advances guest execution. This
+   experimental capability currently applies only to the qualified
+   battery-free Nesturbator profile. It is not durable storage, a portable
+   format, or an authentication boundary. */
+lf_status lf_get_snapshot_size(lf_instance *instance,
+                               size_t *required_bytes);
+/* The full destination capacity must be disjoint from the instance and other
+   live API arguments. A short capacity returns LF_BUFFER_TOO_SMALL without
+   writing the destination or changing the machine. */
+lf_status lf_capture_snapshot(lf_instance *instance, uint8_t *destination,
+                              size_t capacity_bytes);
+/* The source span must remain readable for the call and disjoint from the
+   instance. A rejected restore leaves the active machine unchanged. */
+lf_status lf_restore_snapshot(lf_instance *instance, const uint8_t *source,
+                              size_t extent_bytes);
 /* The host owns and serializes the instance handle: LC-LIFE-01. */
 lf_status lf_create(const char *profile_id, const lf_create_options *options,
                     lf_instance **out);
