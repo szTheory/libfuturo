@@ -81,6 +81,97 @@ function(consumer_report_proof consumer_name report output_proof output_detail)
       set(_proof TRUE)
       set(_detail "save-restart-proof-complete")
     endif()
+  elseif(consumer_name STREQUAL "installed_consumer_snapshot")
+    consumer_report_value("${report}" "source_commit" _source_commit)
+    consumer_report_value("${report}" "dependency_commit" _dependency_commit)
+    consumer_report_value("${report}" "snapshot-source-commit" _snapshot_source_commit)
+    consumer_report_value("${report}" "snapshot-core-source-revision" _core_revision)
+    consumer_report_value("${report}" "snapshot-profile" _profile)
+    consumer_report_value("${report}" "snapshot-effective-configuration" _configuration)
+    consumer_report_value("${report}" "snapshot-fixture" _fixture)
+    consumer_report_value("${report}" "snapshot-route" _route)
+    consumer_report_value("${report}" "snapshot-child-exit" _child_exit)
+    consumer_report_value("${report}" "snapshot-result-marker" _result_marker)
+    consumer_report_value("${report}" "snapshot-consumer-marker" _consumer_marker)
+    consumer_report_value("${report}" "snapshot-relocated-libfuturo-archive-sha256" _libfuturo_hash)
+    consumer_report_value("${report}" "snapshot-relocated-core-archive-sha256" _core_hash)
+    consumer_report_value("${report}" "snapshot-consumer-executable-sha256" _executable_hash)
+    consumer_report_value("${report}" "consumer_executable_sha256" _reported_executable_hash)
+    consumer_report_has_line("${report}"
+      "isolation_stage=installed-snapshot checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed"
+      _snapshot_stage)
+    set(_installed_libfuturo_hash "")
+    set(_installed_core_hash "")
+    # CMake runs ranlib on macOS static archives during installation, so the
+    # moved archive is bound to its exact post-install identity below rather
+    # than to the pre-install build archive bytes.
+    string(REPLACE "\r" "" _snapshot_report_lines "${report}")
+    string(REPLACE "\n" ";" _snapshot_report_lines "${_snapshot_report_lines}")
+    foreach(_line IN LISTS _snapshot_report_lines)
+      if(_line MATCHES "^installed_file_sha256=lib/liblibfuturo[.]a sha256:([0-9a-f]+)$")
+        set(_installed_libfuturo_hash "${CMAKE_MATCH_1}")
+      elseif(_line MATCHES "^installed_file_sha256=lib/libnesturbator[.]a sha256:([0-9a-f]+)$")
+        set(_installed_core_hash "${CMAKE_MATCH_1}")
+      endif()
+    endforeach()
+    string(LENGTH "${_source_commit}" _source_commit_length)
+    string(LENGTH "${_snapshot_source_commit}" _snapshot_source_commit_length)
+    string(LENGTH "${_libfuturo_hash}" _libfuturo_hash_length)
+    string(LENGTH "${_core_hash}" _core_hash_length)
+    string(LENGTH "${_executable_hash}" _executable_hash_length)
+    string(LENGTH "${_reported_executable_hash}" _reported_executable_hash_length)
+    string(LENGTH "${_installed_libfuturo_hash}" _installed_libfuturo_hash_length)
+    string(LENGTH "${_installed_core_hash}" _installed_core_hash_length)
+    set(_snapshot_marker_expected
+      "nesturbator_snapshot_installed_consumer: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 configuration=nesturbator-default fixture=generated-battery-free-nrom-v1 replay=frame3,ticks2144304,av-literal refusals=5,continuation-preserved result=pass")
+    set(_snapshot_result_expected
+      "source:2338608ab184f040620a30d17756f5e06a42d4e3 profile:nesturbator-ntsc-v1 configuration:nesturbator-default fixture:generated-battery-free-nrom-v1 child-exit:0 result:pass")
+    if(_format STREQUAL "libfuturo-relocation-save-restart-v1"
+       AND _child_exit STREQUAL "0"
+       AND _dependency_commit STREQUAL "2338608ab184f040620a30d17756f5e06a42d4e3"
+       AND _core_revision STREQUAL "2338608ab184f040620a30d17756f5e06a42d4e3"
+       AND _profile STREQUAL "nesturbator-ntsc-v1"
+       AND _configuration STREQUAL "nesturbator-default"
+       AND _fixture STREQUAL "generated-battery-free-nrom-v1 bytes=24592"
+       AND _route STREQUAL "Darwin/arm64 moved-prefix-only"
+       AND _source_commit MATCHES "^[0-9a-f]+$"
+       AND _source_commit_length EQUAL 40
+       AND _snapshot_source_commit STREQUAL _source_commit
+       AND _snapshot_source_commit_length EQUAL 40
+       AND _consumer_marker STREQUAL _snapshot_marker_expected
+       AND _result_marker STREQUAL _snapshot_result_expected
+       AND _snapshot_stage
+       AND _libfuturo_hash MATCHES "^sha256:[0-9a-f]+$"
+       AND _libfuturo_hash_length EQUAL 71
+       AND _libfuturo_hash STREQUAL "sha256:${_installed_libfuturo_hash}"
+       AND _core_hash MATCHES "^sha256:[0-9a-f]+$"
+       AND _core_hash_length EQUAL 71
+       AND _core_hash STREQUAL "sha256:${_installed_core_hash}"
+       AND _executable_hash MATCHES "^sha256:[0-9a-f]+$"
+       AND _executable_hash_length EQUAL 71
+       AND _executable_hash STREQUAL _reported_executable_hash
+       AND _reported_executable_hash_length EQUAL 71
+       AND _installed_libfuturo_hash_length EQUAL 64
+       AND _installed_core_hash_length EQUAL 64)
+      set(_proof TRUE)
+      set(_detail "snapshot-pin-profile-fixture-child-and-installed-artifacts-complete")
+    elseif(NOT _child_exit STREQUAL "0")
+      set(_detail "snapshot-child-nonzero-timeout-or-cancelled")
+    elseif(NOT _dependency_commit STREQUAL "2338608ab184f040620a30d17756f5e06a42d4e3"
+       OR NOT _core_revision STREQUAL "2338608ab184f040620a30d17756f5e06a42d4e3")
+      set(_detail "snapshot-core-source-pin-missing-or-wrong")
+    elseif(NOT _consumer_marker STREQUAL _snapshot_marker_expected
+       OR NOT _result_marker STREQUAL _snapshot_result_expected)
+      set(_detail "snapshot-result-marker-missing-or-wrong")
+    elseif(NOT _snapshot_stage)
+      set(_detail "snapshot-isolated-child-stage-missing")
+    elseif(NOT _installed_libfuturo_hash_length EQUAL 64
+       OR NOT _installed_core_hash_length EQUAL 64
+       OR NOT _executable_hash_length EQUAL 71)
+      set(_detail "snapshot-installed-artifact-identity-missing")
+    else()
+      set(_detail "snapshot-format-profile-configuration-fixture-or-identity-mismatch")
+    endif()
   elseif(consumer_name STREQUAL "installed_consumer_load_refusal")
     # The relocation producer records load-refusal=passed only after its child
     # CTest matches the exact installed-load success marker and the isolated
@@ -555,8 +646,68 @@ if(RESULT_CASES STREQUAL "all")
     "${_muhtari_save_report}muhtari-save-failed-update-exit=8\n" reject)
   assert_consumer_control(muhtari_save_cancelled_child installed_muhtari_save_restart
     "${_muhtari_save_report}muhtari-save-recovery=cancelled\nmuhtari-save-recovery-exit=143\n" reject)
+  set(_snapshot_consumer_report
+    "format=libfuturo-relocation-save-restart-v1\nsource_commit=0123456789abcdef0123456789abcdef01234567\ndependency_commit=2338608ab184f040620a30d17756f5e06a42d4e3\nconsumer_executable_sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nsnapshot-source-commit=0123456789abcdef0123456789abcdef01234567\nsnapshot-core-source-revision=2338608ab184f040620a30d17756f5e06a42d4e3\nsnapshot-profile=nesturbator-ntsc-v1\nsnapshot-effective-configuration=nesturbator-default\nsnapshot-fixture=generated-battery-free-nrom-v1 bytes=24592\nsnapshot-route=Darwin/arm64 moved-prefix-only\nsnapshot-child-exit=0\nsnapshot-result-marker=source:2338608ab184f040620a30d17756f5e06a42d4e3 profile:nesturbator-ntsc-v1 configuration:nesturbator-default fixture:generated-battery-free-nrom-v1 child-exit:0 result:pass\nsnapshot-consumer-marker=nesturbator_snapshot_installed_consumer: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 configuration=nesturbator-default fixture=generated-battery-free-nrom-v1 replay=frame3,ticks2144304,av-literal refusals=5,continuation-preserved result=pass\nsnapshot-relocated-libfuturo-archive-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nsnapshot-relocated-core-archive-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nsnapshot-consumer-executable-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nisolation_stage=installed-snapshot checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\ninstalled_file_sha256=lib/liblibfuturo.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\ninstalled_file_sha256=lib/libnesturbator.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")
+  assert_consumer_control(snapshot_complete installed_consumer_snapshot
+    "${_snapshot_consumer_report}" accept)
+  assert_consumer_control(snapshot_missing_marker installed_consumer_snapshot
+    "${_snapshot_consumer_report}snapshot-result-marker=missing\n" reject)
+  assert_consumer_control(snapshot_wrong_core_pin installed_consumer_snapshot
+    "${_snapshot_consumer_report}dependency_commit=wrong\n" reject)
+  assert_consumer_control(snapshot_wrong_profile installed_consumer_snapshot
+    "${_snapshot_consumer_report}snapshot-profile=wrong\n" reject)
+  assert_consumer_control(snapshot_wrong_configuration installed_consumer_snapshot
+    "${_snapshot_consumer_report}snapshot-effective-configuration=wrong\n" reject)
+  assert_consumer_control(snapshot_wrong_fixture installed_consumer_snapshot
+    "${_snapshot_consumer_report}snapshot-fixture=wrong\n" reject)
+  assert_consumer_control(snapshot_wrong_format installed_consumer_snapshot
+    "${_snapshot_consumer_report}format=wrong\n" reject)
+  string(REPLACE
+    "isolation_stage=installed-snapshot checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\n"
+    "" _snapshot_without_stage "${_snapshot_consumer_report}")
+  assert_consumer_control(snapshot_missing_stage installed_consumer_snapshot
+    "${_snapshot_without_stage}" reject)
+  string(REPLACE
+    "installed_file_sha256=lib/liblibfuturo.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "" _snapshot_without_libfuturo "${_snapshot_consumer_report}")
+  assert_consumer_control(snapshot_missing_archive_identity
+    installed_consumer_snapshot "${_snapshot_without_libfuturo}" reject)
+  string(REPLACE
+    "installed_file_sha256=lib/libnesturbator.a sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "" _snapshot_without_core "${_snapshot_consumer_report}")
+  assert_consumer_control(snapshot_missing_core_identity
+    installed_consumer_snapshot "${_snapshot_without_core}" reject)
+  string(REPLACE
+    "snapshot-consumer-executable-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "" _snapshot_without_executable "${_snapshot_consumer_report}")
+  assert_consumer_control(snapshot_missing_executable_identity
+    installed_consumer_snapshot "${_snapshot_without_executable}" reject)
+  string(REPLACE
+    "snapshot-relocated-libfuturo-archive-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "snapshot-relocated-libfuturo-archive-sha256=sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210\n"
+    _snapshot_wrong_libfuturo_identity "${_snapshot_consumer_report}")
+  assert_consumer_control(snapshot_wrong_libfuturo_identity
+    installed_consumer_snapshot "${_snapshot_wrong_libfuturo_identity}" reject)
+  string(REPLACE
+    "snapshot-relocated-core-archive-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "snapshot-relocated-core-archive-sha256=sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210\n"
+    _snapshot_wrong_core_identity "${_snapshot_consumer_report}")
+  assert_consumer_control(snapshot_wrong_core_identity
+    installed_consumer_snapshot "${_snapshot_wrong_core_identity}" reject)
+  string(REPLACE
+    "snapshot-consumer-executable-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "snapshot-consumer-executable-sha256=sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210\n"
+    _snapshot_wrong_executable_identity "${_snapshot_consumer_report}")
+  assert_consumer_control(snapshot_wrong_executable_identity
+    installed_consumer_snapshot "${_snapshot_wrong_executable_identity}" reject)
+  assert_consumer_control(snapshot_nonzero_child installed_consumer_snapshot
+    "${_snapshot_consumer_report}snapshot-child-exit=8\n" reject)
+  assert_consumer_control(snapshot_timeout_child installed_consumer_snapshot
+    "${_snapshot_consumer_report}snapshot-child-exit=124\n" reject)
+  assert_consumer_control(snapshot_cancelled_child installed_consumer_snapshot
+    "${_snapshot_consumer_report}snapshot-child-exit=143\n" reject)
   message(STATUS
-    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,muhtari-missing-boundaries,muhtari-missing-oracle-control,muhtari-missing-archive,muhtari-nonzero-boundary,muhtari-timeout-boundary,muhtari-cancelled-boundary,muhtari-unexpected-unsupported,muhtari-save-complete,muhtari-save-missing-marker,muhtari-save-wrong-source-pin,muhtari-save-missing-archive,muhtari-save-missing-executable,muhtari-save-missing-oracle-control,muhtari-save-wrong-oracle-marker,muhtari-save-oracle-nonzero-child,muhtari-save-nonzero-child,muhtari-save-cancelled-child result=pass")
+    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,muhtari-missing-boundaries,muhtari-missing-oracle-control,muhtari-missing-archive,muhtari-nonzero-boundary,muhtari-timeout-boundary,muhtari-cancelled-boundary,muhtari-unexpected-unsupported,muhtari-save-complete,muhtari-save-missing-marker,muhtari-save-wrong-source-pin,muhtari-save-missing-archive,muhtari-save-missing-executable,muhtari-save-missing-oracle-control,muhtari-save-wrong-oracle-marker,muhtari-save-oracle-nonzero-child,muhtari-save-nonzero-child,muhtari-save-cancelled-child,snapshot-complete,snapshot-missing-marker,snapshot-wrong-pin-profile-configuration-fixture-format,snapshot-missing-stage-and-archive-executable-identities,snapshot-wrong-libfuturo-identity,snapshot-wrong-core-identity,snapshot-wrong-executable-identity,snapshot-nonzero-timeout-cancelled-child result=pass")
   return()
 endif()
 
@@ -788,6 +939,7 @@ foreach(_row IN LISTS _route_rows)
     endforeach()
   elseif(_kind STREQUAL "consumer")
     if(NOT _name STREQUAL "installed_consumer_save_restart"
+       AND NOT _name STREQUAL "installed_consumer_snapshot"
        AND NOT _name STREQUAL "installed_consumer_load_refusal"
        AND NOT _name STREQUAL "installed_muhtari_session"
        AND NOT _name STREQUAL "installed_muhtari_save_restart"

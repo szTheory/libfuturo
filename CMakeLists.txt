@@ -375,6 +375,29 @@ set_tests_properties(nesturbator_session PROPERTIES
     "nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass"
   TIMEOUT 30
 )
+add_required_consumer_test(nesturbator_snapshot_replay nesturbator_session
+  --snapshot-replay
+)
+set_tests_properties(nesturbator_snapshot_replay PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "nesturbator_snapshot_replay: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom capability,capture,replay=frame3,ticks2144304,av-literal result=pass"
+  TIMEOUT 60
+)
+add_required_consumer_test(nesturbator_snapshot_refusals nesturbator_session
+  --snapshot-refusals
+)
+set_tests_properties(nesturbator_snapshot_refusals PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "nesturbator_snapshot_refusals: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom cases=envelope,native,foreign-content,battery,session-overflow,reloaded-capacity continuation=literal result=pass"
+  TIMEOUT 60
+)
+add_required_consumer_test(nesturbator_snapshot_oracle_control nesturbator_session
+  --snapshot-wrong-expected
+)
+set_tests_properties(nesturbator_snapshot_oracle_control PROPERTIES
+  PASS_REGULAR_EXPRESSION "snapshot replay failed at stage 5"
+  TIMEOUT 45
+)
 add_executable(nesturbator_load_corpus tests/nesturbator_load_corpus.c)
 target_link_libraries(nesturbator_load_corpus PRIVATE libfuturo_test)
 target_compile_definitions(nesturbator_load_corpus PRIVATE
@@ -580,6 +603,7 @@ foreach(test_name IN LISTS _registered_required_tests)
 endforeach()
 file(APPEND "${_required_route_results}"
   "consumer|installed_consumer_save_restart|required\n"
+  "consumer|installed_consumer_snapshot|required\n"
   "consumer|installed_consumer_load_refusal|required\n"
   "consumer|installed_muhtari_session|required\n"
   "consumer|installed_muhtari_save_restart|required\n"
