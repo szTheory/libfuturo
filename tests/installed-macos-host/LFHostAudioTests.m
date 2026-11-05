@@ -321,6 +321,136 @@ static BOOL run_manual_render_checks(void) {
   return YES;
 }
 
+static BOOL render_block(LFAudioOutput *output, AVAudioPCMBuffer *rendered,
+                         AVAudioFrameCount frameCount,
+                         int16_t expectedSample, BOOL expectSilence) {
+  NSError *error = nil;
+  if (![output renderManualFrames:frameCount toBuffer:rendered error:&error] ||
+      error != nil || rendered.frameLength != frameCount) {
+    return NO;
+  }
+  for (AVAudioFrameCount frame = 0U; frame < frameCount; ++frame) {
+    const int16_t sample = rendered.int16ChannelData[0][frame];
+    if (expectSilence ? sample != 0 : sample != expectedSample) {
+      (void)fprintf(stderr,
+                     "host_audio: rendered output mismatch frame=%u expected=%d actual=%d silence=%d\n",
+                     (unsigned int)frame, expectedSample, sample,
+                     expectSilence ? 1 : 0);
+      return NO;
+    }
+  }
+  return YES;
+}
+
+static BOOL run_manual_mute_checks(NSUInteger *transitionBlocksObserved) {
+  LFAudioOutput *output = [[LFAudioOutput alloc]
+      initWithManualRendering:YES
+      requirePlaybackEvidence:NO
+      lockFreeCheckOverride:nil];
+  AVAudioFormat *format = output.sourceFormat;
+  if (output == nil || format == nil) {
+    return manual_fail("mute output construction");
+  }
+
+  int16_t mutedSamples[54];
+  int16_t duplicateMutedSamples[800];
+  int16_t restoredSamples[801];
+  for (size_t index = 0U; index < 54U; ++index) {
+    mutedSamples[index] = INT16_C(1200);
+  }
+  for (size_t index = 0U; index < 800U; ++index) {
+    duplicateMutedSamples[index] = INT16_C(2400);
+  }
+  for (size_t index = 0U; index < 801U; ++index) {
+    restoredSamples[index] = INT16_C(3600);
+  }
+
+  [output setMuted:YES];
+  if (!output.muted ||
+      ![output scheduleSamples:mutedSamples count:54U] ||
+      ![output scheduleSamples:duplicateMutedSamples count:800U] ||
+      ![output scheduleSamples:restoredSamples count:801U] ||
+      ![output scheduleSamples:restoredSamples count:801U] ||
+      ![output scheduleSamples:restoredSamples count:801U] ||
+      ![output startManualRendering]) {
+    return manual_fail("mute before manual engine start");
+  }
+
+  AVAudioPCMBuffer *rendered = [[AVAudioPCMBuffer alloc]
+      initWithPCMFormat:format frameCapacity:801U];
+  if (rendered == nil || rendered.int16ChannelData == NULL ||
+      rendered.int16ChannelData[0] == NULL ||
+      !render_block(output, rendered, 54U, 0, YES)) {
+    return manual_fail("muted output must render silence");
+  }
+  [output setMuted:YES];
+  if (!output.muted ||
+      !render_block(output, rendered, 800U, 0, YES)) {
+    return manual_fail("duplicate mute remains silent");
+  }
+  [output setMuted:NO];
+  if (output.muted) {
+    return manual_fail("unmuted output restores scheduled samples");
+  }
+  BOOL restoredStable = NO;
+  NSUInteger transitionBlocks = 0U;
+  int16_t previousSample = 0;
+  for (NSUInteger block = 0U; block < 3U; ++block) {
+    NSError *error = nil;
+    if (![output renderManualFrames:801U toBuffer:rendered error:&error] ||
+        error != nil || rendered.frameLength != 801U) {
+      return manual_fail("restored manual render frame count");
+    }
+    BOOL blockStable = YES;
+    for (AVAudioFrameCount frame = 0U; frame < 801U; ++frame) {
+      const int16_t sample = rendered.int16ChannelData[0][frame];
+      if (sample < 0 || sample > INT16_C(3600) || sample < previousSample) {
+        return manual_fail("restored output transition bounds and order");
+      }
+      if (sample != INT16_C(3600)) {
+        blockStable = NO;
+      }
+      previousSample = sample;
+    }
+    if (restoredStable && !blockStable) {
+      return manual_fail("restored output remains stable after transition");
+    }
+    if (blockStable) {
+      restoredStable = YES;
+    } else if (!restoredStable) {
+      ++transitionBlocks;
+    }
+  }
+  if (!restoredStable || transitionBlocks > 2U) {
+    return manual_fail("restored source reaches stable output within bound");
+  }
+  if (transitionBlocksObserved != NULL) {
+    *transitionBlocksObserved = transitionBlocks;
+  }
+
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:2.0];
+  while ((output.evidence.outstandingBuffers != 0U ||
+          output.evidence.pendingCallbacks != 0U) &&
+         [deadline timeIntervalSinceNow] > 0.0) {
+    (void)[[NSRunLoop currentRunLoop]
+        runMode:NSDefaultRunLoopMode
+     beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.002]];
+  }
+  const LFAudioOutputEvidence beforeStop = output.evidence;
+  if (beforeStop.outstandingBuffers != 0U ||
+      beforeStop.pendingCallbacks != 0U || beforeStop.droppedPackets != 0U ||
+      ![output stop] || !output.evidence.playerStopped ||
+      !output.evidence.engineStopped ||
+      !output.evidence.callbacksQuiescent) {
+    return manual_fail("muted packet retirement and stop postconditions");
+  }
+  [output setMuted:YES];
+  if (output.muted) {
+    return manual_fail("mute command after stop must not change output state");
+  }
+  return YES;
+}
+
 int main(void) {
   @autoreleasepool {
     if (!run_pool_checks()) {
@@ -329,13 +459,21 @@ int main(void) {
     if (!run_manual_render_checks()) {
       return fail("manual rendering, lock-free gate or callback controls");
     }
+    NSUInteger transitionBlocksObserved = 0U;
+    if (!run_manual_mute_checks(&transitionBlocksObserved)) {
+      return fail("manual mute silence, restore, retirement or stop");
+    }
     (void)printf(
         "host_audio: pool=capacity5 frames=54,800,801 bounds=checked "
         "drop=newest tokens=duplicate,stale rejected retirement=concurrent "
         "lock-free=10/10 manual=s16-mono-48000 blocks=54,800,801 order=pass "
+        "mute-output=silent,restored-source "
+        "restore-transition=bounded,stable-after=%lu-of-3-blocks "
+        "duplicate=stable "
         "completion=retired callback=pool-only close=lease-drained "
         "forbidden-controls=guest,player-stop-rejected "
-        "result=pass\n");
+        "result=pass\n",
+        (unsigned long)transitionBlocksObserved);
     return EXIT_SUCCESS;
   }
 }

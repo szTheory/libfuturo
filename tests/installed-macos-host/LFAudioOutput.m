@@ -203,6 +203,9 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
     _outputChannels = outputFormat.channelCount;
     _outputFormatValid = YES;
   }
+  if (_muted) {
+    _engine.mainMixerNode.outputVolume = 0.0F;
+  }
   [_player play];
   _engineStartedNanoseconds = lf_audio_monotonic_nanoseconds();
   _started = YES;
