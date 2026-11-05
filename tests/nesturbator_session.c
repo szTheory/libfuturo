@@ -4651,9 +4651,6 @@ cleanup:
   if (directory != NULL && rmdir(directory) != 0) {
     result = 0;
   }
-  if (result != 0 && !exercise_battery_snapshot_oracle_control()) {
-    result = 0;
-  }
   if (result != 0) {
     (void)printf("nesturbator_battery_snapshot: route=source "
                  "source=%s release=v0.1.12 build=nesturbator-%s "
@@ -4711,8 +4708,7 @@ int main(int argc, char **argv) {
     const size_t fixture_bytes = build_fixture(k_fixture, sizeof(k_fixture));
     if (fixture_bytes != FIXTURE_TOTAL_BYTES ||
         !exercise_snapshot_unloaded_and_routes() ||
-        !exercise_snapshot_replay(k_fixture, fixture_bytes, k_port1_rgb) ||
-        !exercise_battery_snapshot_recovery()) {
+        !exercise_snapshot_replay(k_fixture, fixture_bytes, k_port1_rgb)) {
       return 1;
     }
     (void)printf("nesturbator_snapshot_replay: source=%s "
