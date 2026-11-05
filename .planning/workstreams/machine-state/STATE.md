@@ -2,38 +2,36 @@
 gsd_state_version: "1.0"
 milestone: v1.4
 milestone_name: In-Process Machine-State Contract Proof
-current_phase: 11
-status: completed
-stopped_at: Phase 11 complete — all phases complete
-last_updated: "2026-11-05T16:25:33.767Z"
+status: Awaiting next milestone
+stopped_at: Milestone v1.4 complete — next milestone not selected
+last_updated: "2026-11-05T16:59:13.189Z"
 last_activity: 2026-11-05
-last_activity_desc: Phase 11 complete
-state_head: f78aed302aac43c525abd640473129e67aef34e0
+last_activity_desc: Milestone v1.4 completed and archived
+state_head: f1fa01e7c1215c8766d314128e5d9107a8b42ac0
 progress:
   total_phases: 1
   completed_phases: 1
   total_plans: 4
   completed_plans: 4
   percent: 100
+current_phase: 11
 ---
 
 # Project State
 
 ## Project Reference
 
-See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context and [REQUIREMENTS.md](REQUIREMENTS.md) for this workstream's accepted scope.
+See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context and the [v1.4 requirements archive](milestones/v1.4-REQUIREMENTS.md) for this workstream's completed scope. A fresh REQUIREMENTS.md will be created when the next milestone is defined.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 11 — In-Process Snapshot Capture and Restore (complete; milestone audit pending)
+**Current focus:** v1.4 archived; choose and define the next milestone for machine-state when authorized.
 
 ## Current Position
 
-Phase: 11 — In-Process Snapshot Capture and Restore (complete)
-Plan: 4 of 4 complete
-Status: Milestone audit pending
-Last activity: 2026-11-05 — canonical route and phase verification passed
-
-Progress: [██████████] 100%
+Phase: Milestone v1.4 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-05 — Milestone v1.4 completed and archived
 
 ## Performance Metrics
 
@@ -69,18 +67,22 @@ Progress: [██████████] 100%
 
 ### Pending Todos
 
-- No remaining Phase 11 tasks. The next workflow action is the v1.4 milestone audit.
+- No remaining v1.4 tasks. The milestone roadmap, requirements, audit, and Phase 11 records are archived under milestones/.
 
 ### Blockers/Concerns
 
 - No Phase 11 blockers remain. Its final reports bind the local macOS arm64 evidence to source commit `f78aed302aac43c525abd640473129e67aef34e0`; `source_worktree=dirty` reflects preserved pre-existing untracked user files.
 - v1.3 Phase 9 remains blocked on release-bound receipt and qualification evidence in `nes-through-libfuturo`. v1.4 does not remove that gate or qualify the reported candidate.
-- The v1.4 milestone audit remains before archival; it does not authorize changes to the separate v1.3 release gate.
+- v1.4 is archived with its passing audit and local macOS arm64 evidence. This does not authorize changes to the separate v1.3 release gate.
 
 ## Session Continuity
 
-**Last session:** 2026-11-05T16:25:33.767Z
-**Stopped At:** Phase 11 complete — all phases complete
+**Last session:** 2026-11-05T16:40:29.412Z
+**Stopped At:** v1.4 complete — no next milestone selected for machine-state
 **Next actor:** Maintainer
-**Next command:** $gsd-audit-milestone v1.4 --ws machine-state — audit the completed phase and cross-check milestone requirements before archival.
-**Resume File:** .planning/workstreams/machine-state/phases/11-in-process-snapshot-capture-and-restore/11-VERIFICATION.md
+**Next command:** $gsd-new-milestone --ws machine-state — define the next milestone for this workstream if desired.
+**Resume File:** milestones/v1.4-MILESTONE-AUDIT.md
+
+## Operator Next Steps
+
+- Define the next machine-state milestone with $gsd-new-milestone --ws machine-state if desired.
