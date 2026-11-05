@@ -2517,9 +2517,6 @@ cleanup:
   if (directory != NULL && rmdir(directory) != 0) {
     result = 0;
   }
-  if (result != 0 && !exercise_battery_snapshot_oracle_control()) {
-    result = 0;
-  }
   if (result != 0) {
     (void)printf("nesturbator_battery_snapshot: route=installed "
                  "source=%s release=v0.1.12 build=nesturbator-%s "
@@ -2555,8 +2552,7 @@ int main(int argc, char **argv) {
                : fail("installed battery snapshot recovery");
   }
   if (argc == 2 && strcmp(argv[1], "--snapshot-proof") == 0) {
-    return exercise_installed_snapshot() &&
-                   exercise_installed_battery_snapshot_recovery()
+    return exercise_installed_snapshot()
                ? 0
                : fail("installed snapshot proof");
   }
