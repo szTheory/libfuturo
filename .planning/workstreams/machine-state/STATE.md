@@ -4,12 +4,12 @@ milestone: v1.4
 milestone_name: In-Process Machine-State Contract Proof
 current_phase: 11
 current_phase_name: 1 of 1 in this workstream — In-Process Snapshot Capture and Restore
-status: planning
+status: Phase 11 discussion complete; planning not started
 stopped_at: Phase 11 context gathered
-last_updated: "2026-11-05T12:30:55.327Z"
+last_updated: "2026-11-05T12:33:45.057Z"
 last_activity: 2026-11-05
-last_activity_desc: Maintainer approved the Phase 11 roadmap.
-state_head: c19bc9954f9bb17c945c9654cb6d6137c0555fe0
+last_activity_desc: Phase 11 discussion completed and context committed.
+state_head: 4074d9da6dbc3e2ce59ceee487403a81dc4626a4
 progress:
   total_phases: 1
   completed_phases: 0
@@ -25,14 +25,14 @@ progress:
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context and [REQUIREMENTS.md](REQUIREMENTS.md) for this workstream's accepted scope.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.4 In-Process Machine-State Contract Proof in the `machine-state` workstream.
+**Current focus:** Plan Phase 11: In-Process Snapshot Capture and Restore
 
 ## Current Position
 
 Phase: 11 (1 of 1 in this workstream — In-Process Snapshot Capture and Restore)
 Plan: Not started
-Status: Roadmap approved; Phase 11 discussion not started
-Last activity: 2026-11-05 — Maintainer approved the Phase 11 roadmap.
+Status: Phase 11 discussion complete; planning not started
+Last activity: 2026-11-05 — Phase 11 discussion completed and context committed.
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -65,6 +65,6 @@ Begin Phase 11 discussion; no phase plan or implementation exists yet.
 
 **Last session:** 2026-11-05T12:30:55.314Z
 **Stopped At:** Phase 11 context gathered
-**Next actor:** Maintainer starts Phase 11 discussion.
-**Next command:** `$gsd-discuss-phase 11 --ws machine-state` — settle the snapshot contract details before detailed planning.
+**Next actor:** Maintainer
+**Next command:** $gsd-plan-phase 11 --ws machine-state — create the detailed Phase 11 plan from the approved context.
 **Resume File:** .planning/workstreams/machine-state/phases/11-in-process-snapshot-capture-and-restore/11-CONTEXT.md
