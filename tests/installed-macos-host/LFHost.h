@@ -91,6 +91,8 @@ typedef void * _Nullable (^LFHostOutputAllocator)(size_t count, size_t size);
 /* Thread-safe publication; the serial owner reads the latest mask before
    each lf_set_input/lf_advance pair. */
 - (void)setInputButtons:(uint32_t)buttons;
+/* Mute output at the engine mixer without stopping guest work or scheduling. */
+- (void)setAudioMuted:(BOOL)muted;
 - (void)openContentAtPath:(NSString *)path completion:(LFHostCompletion)completion;
 - (void)startSteadyUpdatesWithCompletion:(LFHostCompletion)completion;
 - (void)stopWithCompletion:(nullable LFHostStopCompletion)completion;

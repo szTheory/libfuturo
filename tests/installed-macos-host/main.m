@@ -542,6 +542,14 @@ static LFProductionViewResult lf_compare_production_geometry(
                      enabled:(BOOL)enabled
              pressKeyEquivalent:(BOOL)pressKeyEquivalent
                   activePanel:(nullable NSOpenPanel *)activePanel;
+- (NSString *)audioFooterTextForMutedState:(BOOL)muted;
+- (CGFloat)maximumAudioFooterWidth;
+- (CGFloat)minimumMuteButtonWidth;
+- (void)updateAudioMuteControl;
+- (void)toggleAudioMute:(nullable id)sender;
+- (BOOL)verifyAudioMuteControlStateForTest:(BOOL)muted
+                                      stage:(NSString *)stage;
+- (void)verifyAudioMuteAfterReadyForTest;
 - (BOOL)verifyMinimumWindowGeometryForTest;
 - (void)handleSchedulerStart:(BOOL)success
                        error:(nullable NSError *)error
@@ -554,6 +562,7 @@ static LFProductionViewResult lf_compare_production_geometry(
   NSWindow *_window;
   LFHostView *_gameView;
   NSTextField *_statusLabel;
+  NSButton *_muteButton;
   NSButton *_openButton;
   NSOpenPanel *_openPanel;
   NSAlert *_errorAlert;
@@ -567,6 +576,8 @@ static LFProductionViewResult lf_compare_production_geometry(
   BOOL _testCloseCompleted;
   BOOL _didStart;
   BOOL _opening;
+  BOOL _audioMuted;
+  BOOL _testAudioMutePreferenceArmed;
   BOOL _steadyUpdatesStarted;
   LFHostContentFeedbackState _contentFeedbackState;
   uint64_t _contentAttempt;
@@ -955,6 +966,126 @@ static LFProductionViewResult lf_compare_production_geometry(
     }
   }];
 }
+- (NSString *)audioFooterTextForMutedState:(BOOL)muted {
+  return [NSString
+      stringWithFormat:
+          @"Port 0: Arrows + Space     Port 1: W/A/S/D + F     Audio: %@",
+          muted ? @"Muted" : @"On"];
+}
+- (CGFloat)maximumAudioFooterWidth {
+  if (_statusLabel == nil) {
+    return 0.0;
+  }
+  NSString *savedText = _statusLabel.stringValue;
+  _statusLabel.stringValue = [self audioFooterTextForMutedState:NO];
+  const CGFloat onWidth = ceil(_statusLabel.fittingSize.width);
+  _statusLabel.stringValue = [self audioFooterTextForMutedState:YES];
+  const CGFloat mutedWidth = ceil(_statusLabel.fittingSize.width);
+  _statusLabel.stringValue = savedText;
+  return MAX(onWidth, mutedWidth);
+}
+- (CGFloat)minimumMuteButtonWidth {
+  if (_muteButton == nil) {
+    return 88.0;
+  }
+  NSString *savedTitle = _muteButton.title;
+  _muteButton.title = @"Mute";
+  const CGFloat muteTitleWidth = ceil(_muteButton.fittingSize.width);
+  _muteButton.title = @"Unmute";
+  const CGFloat unmuteTitleWidth = ceil(_muteButton.fittingSize.width);
+  _muteButton.title = savedTitle;
+  return MAX(88.0, MAX(muteTitleWidth, unmuteTitleWidth) + 16.0);
+}
+- (void)updateAudioMuteControl {
+  NSString *audioStatus = _audioMuted ? @"Muted" : @"On";
+  NSString *actionTitle = _audioMuted ? @"Unmute" : @"Mute";
+  NSString *actionLabel = _audioMuted ? @"Unmute audio" : @"Mute audio";
+  NSString *actionHelp =
+      _audioMuted
+          ? @"Audio is muted. Click to restore output; gameplay and audio generation continue."
+          : @"Audio is on. Click to mute output; gameplay and audio generation continue.";
+  if (_statusLabel != nil) {
+    _statusLabel.stringValue = [self audioFooterTextForMutedState:_audioMuted];
+    _statusLabel.accessibilityLabel = _statusLabel.stringValue;
+    _statusLabel.accessibilityValue = audioStatus;
+  }
+  if (_muteButton != nil) {
+    _muteButton.title = actionTitle;
+    _muteButton.accessibilityLabel = actionLabel;
+    _muteButton.accessibilityValue = audioStatus;
+    _muteButton.accessibilityHelp = actionHelp;
+  }
+}
+- (void)toggleAudioMute:(id)sender {
+  (void)sender;
+  if (_closeRequested || _closeReady) {
+    return;
+  }
+  _audioMuted = !_audioMuted;
+  [self updateAudioMuteControl];
+  [_session setAudioMuted:_audioMuted];
+  if (_muteButton != nil) {
+    NSAccessibilityPostNotification(_muteButton,
+                                    NSAccessibilityValueChangedNotification);
+  }
+  if (_statusLabel != nil) {
+    NSAccessibilityPostNotification(_statusLabel,
+                                    NSAccessibilityValueChangedNotification);
+  }
+}
+- (BOOL)verifyAudioMuteControlStateForTest:(BOOL)muted
+                                      stage:(NSString *)stage {
+  NSString *expectedStatus = muted ? @"Muted" : @"On";
+  NSString *expectedTitle = muted ? @"Unmute" : @"Mute";
+  NSString *expectedAction = muted ? @"Unmute audio" : @"Mute audio";
+  NSString *expectedFooter = [self audioFooterTextForMutedState:muted];
+  const BOOL buttonPassed =
+      _audioMuted == muted && _muteButton != nil && _muteButton.enabled &&
+      [_muteButton.title isEqualToString:expectedTitle] &&
+      [_muteButton.accessibilityLabel isEqualToString:expectedAction] &&
+      [_muteButton.accessibilityValue isEqualToString:expectedStatus] &&
+      [_muteButton.accessibilityHelp
+          containsString:@"gameplay and audio generation continue"];
+  const BOOL footerPassed =
+      _statusLabel != nil &&
+      [_statusLabel.stringValue isEqualToString:expectedFooter] &&
+      [_statusLabel.accessibilityLabel isEqualToString:expectedFooter];
+  const BOOL passed = buttonPassed && footerPassed;
+  if (!passed) {
+    _testFlowFailed = YES;
+    lf_append_test_progress([NSString
+        stringWithFormat:
+            @"test-assertion-failed: audio-toggle stage=%@ expected-muted=%d actual-muted=%d enabled=%d button=%d title=%@ label=%@ value=%@ help=%@ footer=%d footer-label=%@ footer-value=%@ footer-text=%@\n",
+            stage, muted, _audioMuted, _muteButton.enabled, buttonPassed,
+            _muteButton.title, _muteButton.accessibilityLabel,
+            _muteButton.accessibilityValue, _muteButton.accessibilityHelp,
+            footerPassed, _statusLabel.accessibilityLabel,
+            _statusLabel.accessibilityValue, _statusLabel.stringValue]);
+  }
+  return passed;
+}
+- (void)verifyAudioMuteAfterReadyForTest {
+  if (!_testAudioMutePreferenceArmed) {
+    return;
+  }
+  if (![self verifyAudioMuteControlStateForTest:YES stage:@"ready"]) {
+    return;
+  }
+  const BOOL waitingForSchedulerRetry =
+      self.testSchedulerRetry && _testSchedulerRetryReadyCount == 0U;
+  if (waitingForSchedulerRetry) {
+    lf_append_test_progress(
+        @"audio-toggle: before-load=muted first-session=ready result=pass\n");
+    return;
+  }
+  [_muteButton performClick:nil];
+  if (![self verifyAudioMuteControlStateForTest:NO stage:@"replacement-ready"]) {
+    return;
+  }
+  _testAudioMutePreferenceArmed = NO;
+  lf_append_test_progress(
+      @"audio-toggle: retained=before-load,session,replacement reset=unmuted result=pass\n");
+}
 - (void)startHost {
   if (_didStart) {
     return;
@@ -1000,6 +1131,42 @@ static LFProductionViewResult lf_compare_production_geometry(
           [strongSelf->_session setInputButtons:buttons];
         }
       }];
+  [_inputState observeWindow:_window application:NSApp];
+  _statusLabel = [NSTextField labelWithString:
+      @"Port 0: Arrows + Space     Port 1: W/A/S/D + F     Audio: On"];
+  _statusLabel.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
+  _statusLabel.accessibilityHelp =
+      @"W, A, S, D, and F are recognized by their typed letters and their US keyboard physical positions. Other keys in the game view are ignored. Held-key input is sampled at the start of each guest advance; a tap shorter than one frame can be missed. Display colors use a warm NTSC emulator palette approximation, not calibrated Atari hardware or CRT output.";
+  _muteButton = [NSButton buttonWithTitle:@"Mute"
+                                  target:self
+                                  action:@selector(toggleAudioMute:)];
+  _muteButton.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;
+  _openButton = [NSButton buttonWithTitle:@"Open…"
+                                   target:self
+                                   action:@selector(openContent:)];
+  _openButton.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;
+  _openButton.accessibilityLabel = @"Open content";
+  [self updateAudioMuteControl];
+  const CGFloat footerWidth = [self maximumAudioFooterWidth];
+  const CGFloat muteButtonWidth = [self minimumMuteButtonWidth];
+  const CGFloat minimumContentWidth =
+      MAX(320.0 + 24.0, footerWidth + 140.0 + muteButtonWidth);
+  const CGFloat initialContentWidth =
+      MAX(container.bounds.size.width, minimumContentWidth);
+  if (initialContentWidth > container.bounds.size.width) {
+    container.frame = NSMakeRect(0.0, 0.0, initialContentWidth,
+                                 container.bounds.size.height);
+    [_window setContentSize:NSMakeSize(initialContentWidth,
+                                       container.bounds.size.height)];
+  }
+  _statusLabel.frame = NSMakeRect(
+      16.0, 12.0,
+      MAX(container.bounds.size.width - 140.0 - muteButtonWidth, 1.0), 20.0);
+  _openButton.frame = NSMakeRect(container.bounds.size.width - 104.0,
+                                 8.0, 88.0, 28.0);
+  _muteButton.frame = NSMakeRect(NSMinX(_openButton.frame) - 8.0 -
+                                      muteButtonWidth,
+                                  8.0, muteButtonWidth, 28.0);
   _gameView = [[LFHostView alloc]
       initWithFrame:NSMakeRect(12.0, 40.0,
                               MAX(container.bounds.size.width - 24.0, 1.0),
@@ -1010,33 +1177,14 @@ static LFProductionViewResult lf_compare_production_geometry(
   _gameView.accessibilityLabel = @"Atari 7800 display";
   _gameView.accessibilityHelp =
       @"The warm NTSC colors are an emulator palette approximation, not calibrated Atari hardware or CRT output.";
-  [_inputState observeWindow:_window application:NSApp];
-  _statusLabel = [NSTextField labelWithString:
-      @"Port 0: Arrows + Space     Port 1: W/A/S/D + F"];
-  _statusLabel.frame = NSMakeRect(16.0, 12.0,
-                                  MAX(container.bounds.size.width - 132.0, 1.0),
-                                  20.0);
-  _statusLabel.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
-  _statusLabel.accessibilityLabel = _statusLabel.stringValue;
-  _statusLabel.accessibilityHelp =
-      @"W, A, S, D, and F are recognized by their typed letters and their US keyboard physical positions. Other keys in the game view are ignored. Held-key input is sampled at the start of each guest advance; a tap shorter than one frame can be missed. Display colors use a warm NTSC emulator palette approximation, not calibrated Atari hardware or CRT output.";
-  _openButton = [NSButton buttonWithTitle:@"Open…"
-                                   target:self
-                                   action:@selector(openContent:)];
-  _openButton.frame = NSMakeRect(MAX(container.bounds.size.width - 104.0, 1.0),
-                                 8.0, 88.0, 28.0);
-  _openButton.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;
-  _openButton.accessibilityLabel = @"Open content";
-  const CGFloat legendWidth = ceil(_statusLabel.fittingSize.width);
-  const CGFloat minimumContentWidth =
-      MAX(320.0 + 24.0, legendWidth + 132.0);
   [container addSubview:_gameView];
   [container addSubview:_statusLabel];
+  [container addSubview:_muteButton];
   [container addSubview:_openButton];
   _window.contentView = container;
+  _window.contentMinSize = NSMakeSize(minimumContentWidth, 302.0);
   [_window center];
   [_window makeKeyAndOrderFront:nil];
-  _window.contentMinSize = NSMakeSize(minimumContentWidth, 302.0);
   [NSApp activateIgnoringOtherApps:YES];
   [_window makeFirstResponder:_gameView];
   if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
@@ -1068,6 +1216,19 @@ static LFProductionViewResult lf_compare_production_geometry(
   [self updateOpenAction];
   if (![self verifyMinimumWindowGeometryForTest]) {
     _testFlowFailed = YES;
+  }
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
+    if (![self verifyAudioMuteControlStateForTest:NO stage:@"before-load"]) {
+      _testFlowFailed = YES;
+    } else {
+      [_muteButton performClick:nil];
+      if ([self verifyAudioMuteControlStateForTest:YES
+                                             stage:@"before-load-muted"]) {
+        _testAudioMutePreferenceArmed = YES;
+        lf_append_test_progress(
+            @"audio-toggle: before-load=muted accessible=pass result=pass\n");
+      }
+    }
   }
 
   _gameView.presentationHandler = ^(LFHostFrame *frame) {
@@ -1128,6 +1289,7 @@ static LFProductionViewResult lf_compare_production_geometry(
         lf_append_test_progress(@"scheduler-stale-completion: ignored\n");
       }
     }
+    [strongSelf verifyAudioMuteAfterReadyForTest];
     if (!strongSelf->_steadyUpdatesStarted) {
       strongSelf->_steadyUpdatesStarted = YES;
       if (strongSelf.testPanelFlow || strongSelf.testCliRetry ||
@@ -1362,11 +1524,13 @@ static LFProductionViewResult lf_compare_production_geometry(
   [_window.contentView layoutSubtreeIfNeeded];
   const NSRect bounds = _window.contentView.bounds;
   const NSRect legend = _statusLabel.frame;
+  const NSRect muteButton = _muteButton.frame;
   const NSRect openButton = _openButton.frame;
   const NSRect video = NSOffsetRect(_gameView.videoFrame,
                                     _gameView.frame.origin.x,
                                     _gameView.frame.origin.y);
-  const CGFloat legendWidth = ceil(_statusLabel.fittingSize.width);
+  const CGFloat legendWidth = [self maximumAudioFooterWidth];
+  const CGFloat muteButtonWidth = [self minimumMuteButtonWidth];
   const BOOL passed =
       resizeClamped &&
       bounds.size.width + 1.0 >= minimum.width &&
@@ -1374,26 +1538,33 @@ static LFProductionViewResult lf_compare_production_geometry(
       video.size.width + 1.0 >= 320.0 && video.size.height + 1.0 >= 242.0 &&
       legend.size.width + 1.0 >= legendWidth &&
       NSMinX(legend) >= NSMinX(bounds) && NSMaxX(legend) <= NSMaxX(bounds) &&
+      muteButton.size.width + 1.0 >= muteButtonWidth &&
+      NSMinX(muteButton) >= NSMinX(bounds) &&
+      NSMaxX(muteButton) <= NSMaxX(bounds) &&
       NSMinX(openButton) >= NSMinX(bounds) &&
       NSMaxX(openButton) <= NSMaxX(bounds) &&
-      NSMaxX(legend) + 1.0 < NSMinX(openButton) &&
+      NSMaxX(legend) + 1.0 < NSMinX(muteButton) &&
+      NSMaxX(muteButton) + 1.0 < NSMinX(openButton) &&
       NSMinY(video) >= NSMaxY(legend) &&
+      !NSIntersectsRect(video, muteButton) &&
       !NSIntersectsRect(video, openButton);
   if (!passed) {
     _testFlowFailed = YES;
     lf_append_test_progress([NSString
-        stringWithFormat:@"test-assertion-failed: minimum-geometry min=%.0fx%.0f actual=%.0fx%.0f video=%.0fx%.0f legend=%.0fx%.0f open-x=%.0f\n",
+        stringWithFormat:@"test-assertion-failed: minimum-geometry min=%.0fx%.0f actual=%.0fx%.0f video=%.0fx%.0f legend=%.0fx%.0f mute-x=%.0f open-x=%.0f\n",
                              minimum.width, minimum.height, bounds.size.width,
                              bounds.size.height, video.size.width,
                              video.size.height, legend.size.width,
-                             legend.size.height, NSMinX(openButton)]);
+                             legend.size.height, NSMinX(muteButton),
+                             NSMinX(openButton)]);
     return NO;
   }
   lf_append_test_progress([NSString
-      stringWithFormat:@"native_host_ui: resize-hook=clamped minimum=%.0fx%.0f content=%.0fx%.0f display=%.0fx%.0f legend=%.0f open-x=%.0f result=pass\n",
+      stringWithFormat:@"native_host_ui: resize-hook=clamped minimum=%.0fx%.0f content=%.0fx%.0f display=%.0fx%.0f legend=%.0f mute-x=%.0f open-x=%.0f result=pass\n",
                            minimum.width, minimum.height, bounds.size.width,
                            bounds.size.height, video.size.width,
                            video.size.height, legend.size.width,
+                           NSMinX(muteButton),
                            NSMinX(openButton)]);
   return YES;
 }
@@ -1890,6 +2061,7 @@ static LFProductionViewResult lf_compare_production_geometry(
           audioOutput:audioOutput];
     weakSession = session;
     strongSelf->_session = session;
+    [session setAudioMuted:strongSelf->_audioMuted];
     [session setInputButtons:strongSelf.testProductionView
                                  ? UINT32_C(0x0001)
                                  : strongSelf->_inputState.buttons];
