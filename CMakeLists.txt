@@ -398,6 +398,20 @@ set_tests_properties(nesturbator_snapshot_oracle_control PROPERTIES
   PASS_REGULAR_EXPRESSION "snapshot replay failed at stage 5"
   TIMEOUT 45
 )
+add_required_consumer_test(nesturbator_battery_snapshot_recovery
+  nesturbator_session --snapshot-battery)
+set_tests_properties(nesturbator_battery_snapshot_recovery PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "nesturbator_battery_snapshot: route=source source=2338608ab184f040620a30d17756f5e06a42d4e3 release=v0.1.12 build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 api=1 behavior=9 state-format=3 configuration=nesturbator-default fixture=generated-battery-mmc1-v1 bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 media=8192 capture=2 newer=3 restored=2 replay=frame3,ticks2144280,rgb5a5a5a,audio799 generation=changed-once,identical-unchanged refusal-vector=continuation,media,generation,selected-save,ack foreign=equal-size-native-rejected recovery=prior-exact,restored-selected,reopened-exact result=pass"
+  TIMEOUT 60
+)
+add_required_consumer_test(nesturbator_battery_snapshot_oracle_control
+  nesturbator_session --snapshot-battery-wrong-expected)
+set_tests_properties(nesturbator_battery_snapshot_oracle_control PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "nesturbator_battery_snapshot_oracle_control: route=source progress,video,audio,media=rejected result=pass"
+  TIMEOUT 45
+)
 add_executable(nesturbator_load_corpus tests/nesturbator_load_corpus.c)
 target_link_libraries(nesturbator_load_corpus PRIVATE libfuturo_test)
 target_compile_definitions(nesturbator_load_corpus PRIVATE

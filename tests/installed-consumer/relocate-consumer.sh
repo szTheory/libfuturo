@@ -35,6 +35,13 @@ if [ -n "$SOURCE_STATUS" ]; then
 else
   SOURCE_WORKTREE=clean
 fi
+SOURCE_WORKTREE_FINGERPRINT=$(git -C "$ROOT_DIR" diff --binary HEAD -- | \
+  /usr/bin/shasum -a 256 | awk '{print $1}')
+if ! printf '%s\n' "$SOURCE_WORKTREE_FINGERPRINT" | \
+    grep -Eq '^[0-9a-f]{64}$'; then
+  echo 'relocation consumer: could not fingerprint tracked source changes' >&2
+  exit 1
+fi
 EXPECTED_CORE_ORIGIN=$(sed -nE 's/^set\(_nesturbator_repository "([^"]+)"\)$/\1/p' \
   "$ROOT_DIR/cmake/NesturbatorProbe.cmake")
 EXPECTED_CORE_COMMIT=$(sed -nE 's/^set\(_nesturbator_commit "([^"]+)"\)$/\1/p' \
@@ -288,14 +295,19 @@ if ! command -v cmake >/dev/null 2>&1; then
   echo 'relocation consumer: cmake is unavailable' >&2
   exit 2
 fi
+if ! command -v ctest >/dev/null 2>&1; then
+  echo 'relocation consumer: ctest is unavailable' >&2
+  exit 2
+fi
 CMAKE_BIN=$(command -v cmake)
+CTEST_BIN=$(command -v ctest)
 CLANG_PATH=$(xcrun --find clang)
 SDK_PATH=$(xcrun --show-sdk-path)
 SDK_VERSION=$(xcrun --show-sdk-version)
 MACOS_VERSION=$(sw_vers -productVersion)
 CLANG_VERSION=$("$CLANG_PATH" --version | head -n 1)
 CMAKE_VERSION=$("$CMAKE_BIN" --version | head -n 1)
-CTEST_VERSION=$(ctest --version | head -n 1)
+CTEST_VERSION=$("$CTEST_BIN" --version | head -n 1)
 DEVELOPER_DIR=$(xcode-select -p)
 TOOL_PATH="$(dirname "$CMAKE_BIN"):$(dirname "$CLANG_PATH"):/usr/bin:/bin:/usr/sbin:/sbin:/Library/Apple/usr/bin"
 /bin/mkdir -p "$SCRATCH/home" "$CONSUMER_SOURCE" "$STAGE_PREFIX"
@@ -1089,6 +1101,137 @@ if [ "$MODE" = "--save-restart" ]; then
   printf 'snapshot-result-marker=source:2338608ab184f040620a30d17756f5e06a42d4e3 profile:nesturbator-ntsc-v1 configuration:nesturbator-default fixture:generated-battery-free-nrom-v1 child-exit:%s result:pass\n' \
     "$SNAPSHOT_CHILD_EXIT" >> "$REPORT_TMP"
 
+  BATTERY_RECOVERY_MARKER='nesturbator_battery_snapshot: route=installed source=2338608ab184f040620a30d17756f5e06a42d4e3 release=v0.1.12 build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 api=1 behavior=9 state-format=3 configuration=nesturbator-default fixture=generated-battery-mmc1-v1 bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 media=8192 capture=2 newer=3 restored=2 replay=frame3,ticks2144280,rgb5a5a5a,audio799 generation=changed-once,identical-unchanged refusal-vector=continuation,media,generation,selected-save,ack foreign=equal-size-native-rejected recovery=prior-exact,restored-selected,reopened-exact result=pass'
+  BATTERY_ORACLE_MARKER='nesturbator_battery_snapshot_oracle_control: route=installed progress,video,audio,media=rejected result=pass'
+  BATTERY_RECOVERY_STATUS=failed
+  BATTERY_RECOVERY_EXIT=unavailable
+  BATTERY_ORACLE_STATUS=failed
+  BATTERY_ORACLE_EXIT=unavailable
+  BATTERY_SNAPSHOT_STAGE_STATUS=failed
+  BATTERY_SNAPSHOT_STAGE_EXIT=unavailable
+  BATTERY_SNAPSHOT_STAGE_ELAPSED=0
+  BATTERY_RECOVERY_REPORTED_MARKER=missing
+  BATTERY_ORACLE_REPORTED_MARKER=missing
+  BATTERY_SNAPSHOT_INVENTORY=missing
+  BATTERY_SNAPSHOT_STARTED=$(date +%s)
+  BATTERY_TEST_RUNNER="$SCRATCH/installed-battery-snapshot.sh"
+  cat > "$BATTERY_TEST_RUNNER" <<'SH'
+#!/bin/sh
+set -u
+consumer_build=$1
+ctest_bin=$2
+actual_tests=$("$ctest_bin" --test-dir "$consumer_build" -N \
+  -R '^(nesturbator_installed_battery_snapshot|nesturbator_installed_battery_snapshot_oracle_control)$' \
+  | sed -nE 's/^[[:space:]]*Test #[[:space:]]*[0-9]+: (.*)$/\1/p' \
+  | LC_ALL=C sort)
+expected_tests=$(printf '%s\n' \
+  nesturbator_installed_battery_snapshot \
+  nesturbator_installed_battery_snapshot_oracle_control | LC_ALL=C sort)
+if [ "$actual_tests" != "$expected_tests" ]; then
+  printf 'battery-snapshot-consumer-test-inventory=wrong\n'
+  printf 'expected-tests:\n%s\nactual-tests:\n%s\n' \
+    "$expected_tests" "$actual_tests"
+  exit 2
+fi
+printf 'battery-snapshot-consumer-test-inventory=exact\n'
+"$ctest_bin" --test-dir "$consumer_build" \
+  -R '^nesturbator_installed_battery_snapshot$' \
+  --output-on-failure --verbose --no-tests=error
+recovery_exit=$?
+"$ctest_bin" --test-dir "$consumer_build" \
+  -R '^nesturbator_installed_battery_snapshot_oracle_control$' \
+  --output-on-failure --verbose --no-tests=error
+oracle_exit=$?
+printf 'battery-snapshot-recovery-child-exit=%s\n' "$recovery_exit"
+printf 'battery-snapshot-oracle-control-child-exit=%s\n' "$oracle_exit"
+if [ "$recovery_exit" -ne 0 ] || [ "$oracle_exit" -ne 0 ]; then
+  exit 1
+fi
+SH
+  chmod 700 "$BATTERY_TEST_RUNNER"
+  if run_isolated_stage installed-battery-snapshot 60 /usr/bin/env -i \
+      "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+      "DEVELOPER_DIR=$DEVELOPER_DIR" /bin/sh "$BATTERY_TEST_RUNNER" \
+      "$CONSUMER_BUILD" "$CTEST_BIN"; then
+    BATTERY_SNAPSHOT_STAGE_STATUS=passed
+    BATTERY_SNAPSHOT_STAGE_EXIT=0
+  else
+    BATTERY_SNAPSHOT_STAGE_EXIT=$?
+  fi
+  BATTERY_SNAPSHOT_STAGE_ELAPSED=$(( $(date +%s) - BATTERY_SNAPSHOT_STARTED ))
+  if [ -f "$SCRATCH/installed-battery-snapshot.log" ]; then
+    BATTERY_SNAPSHOT_INVENTORY=$(sed -n \
+      's/^battery-snapshot-consumer-test-inventory=//p' \
+      "$SCRATCH/installed-battery-snapshot.log" | tail -n 1)
+    BATTERY_RECOVERY_EXIT=$(sed -n \
+      's/^battery-snapshot-recovery-child-exit=//p' \
+      "$SCRATCH/installed-battery-snapshot.log" | tail -n 1)
+    BATTERY_ORACLE_EXIT=$(sed -n \
+      's/^battery-snapshot-oracle-control-child-exit=//p' \
+      "$SCRATCH/installed-battery-snapshot.log" | tail -n 1)
+    if grep -Fq "$BATTERY_RECOVERY_MARKER" \
+        "$SCRATCH/installed-battery-snapshot.log"; then
+      BATTERY_RECOVERY_REPORTED_MARKER=$BATTERY_RECOVERY_MARKER
+      BATTERY_RECOVERY_STATUS=passed
+    fi
+    if grep -Fq "$BATTERY_ORACLE_MARKER" \
+        "$SCRATCH/installed-battery-snapshot.log"; then
+      BATTERY_ORACLE_REPORTED_MARKER=$BATTERY_ORACLE_MARKER
+      BATTERY_ORACLE_STATUS=passed
+    fi
+  fi
+  if [ "$BATTERY_SNAPSHOT_STAGE_STATUS" = passed ] &&
+     [ "$BATTERY_SNAPSHOT_INVENTORY" = exact ] &&
+     [ "$BATTERY_RECOVERY_EXIT" = 0 ] &&
+     [ "$BATTERY_ORACLE_EXIT" = 0 ] &&
+     [ "$BATTERY_RECOVERY_STATUS" = passed ] &&
+     [ "$BATTERY_ORACLE_STATUS" = passed ]; then
+    BATTERY_SNAPSHOT_RESULT=passed
+  else
+    BATTERY_SNAPSHOT_RESULT=failed
+  fi
+  BATTERY_LIBFUTURO_HASH=$(/usr/bin/shasum -a 256 \
+    "$MOVED_PREFIX/lib/liblibfuturo.a" | awk '{print $1}')
+  BATTERY_CORE_HASH=$(/usr/bin/shasum -a 256 \
+    "$MOVED_PREFIX/lib/libnesturbator.a" | awk '{print $1}')
+  BATTERY_CONSUMER_HASH=$(/usr/bin/shasum -a 256 \
+    "$CONSUMER_BUILD/nesturbator_installed_consumer" | awk '{print $1}')
+  printf 'battery-snapshot-source-commit=%s\n' "$SOURCE_COMMIT" >> "$REPORT_TMP"
+  printf 'battery-snapshot-source-worktree=%s\n' "$SOURCE_WORKTREE" >> "$REPORT_TMP"
+  printf 'battery-snapshot-source-worktree-fingerprint=sha256:%s\n' \
+    "$SOURCE_WORKTREE_FINGERPRINT" >> "$REPORT_TMP"
+  printf 'battery-snapshot-core-release=v0.1.12\n' >> "$REPORT_TMP"
+  printf 'battery-snapshot-core-source-revision=2338608ab184f040620a30d17756f5e06a42d4e3\n' >> "$REPORT_TMP"
+  printf 'battery-snapshot-profile=nesturbator-ntsc-v1\n' >> "$REPORT_TMP"
+  printf 'battery-snapshot-effective-configuration=nesturbator-default\n' >> "$REPORT_TMP"
+  printf 'battery-snapshot-fixture=generated-battery-mmc1-v1\n' >> "$REPORT_TMP"
+  printf 'battery-snapshot-fixture-bytes=40976\n' >> "$REPORT_TMP"
+  printf 'battery-snapshot-fixture-sha256=sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9\n' >> "$REPORT_TMP"
+  printf 'battery-snapshot-route=Darwin/arm64 moved-prefix-only\n' >> "$REPORT_TMP"
+  printf 'battery-snapshot-build-id=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3\n' >> "$REPORT_TMP"
+  printf 'battery-snapshot-api-revision=1\n' >> "$REPORT_TMP"
+  printf 'battery-snapshot-behavior-revision=9\n' >> "$REPORT_TMP"
+  printf 'battery-snapshot-state-format-version=3\n' >> "$REPORT_TMP"
+  printf 'battery-snapshot-test-inventory=%s\n' "$BATTERY_SNAPSHOT_INVENTORY" >> "$REPORT_TMP"
+  printf 'battery-snapshot-result=%s\n' "$BATTERY_SNAPSHOT_RESULT" >> "$REPORT_TMP"
+  printf 'battery-snapshot-stage-exit=%s\n' "$BATTERY_SNAPSHOT_STAGE_EXIT" >> "$REPORT_TMP"
+  printf 'battery-snapshot-stage-elapsed-seconds=%s\n' \
+    "$BATTERY_SNAPSHOT_STAGE_ELAPSED" >> "$REPORT_TMP"
+  printf 'battery-snapshot-recovery-status=%s\n' "$BATTERY_RECOVERY_STATUS" >> "$REPORT_TMP"
+  printf 'battery-snapshot-recovery-exit=%s\n' "$BATTERY_RECOVERY_EXIT" >> "$REPORT_TMP"
+  printf 'battery-snapshot-recovery-marker=%s\n' \
+    "$BATTERY_RECOVERY_REPORTED_MARKER" >> "$REPORT_TMP"
+  printf 'battery-snapshot-oracle-control-status=%s\n' "$BATTERY_ORACLE_STATUS" >> "$REPORT_TMP"
+  printf 'battery-snapshot-oracle-control-exit=%s\n' "$BATTERY_ORACLE_EXIT" >> "$REPORT_TMP"
+  printf 'battery-snapshot-oracle-control-marker=%s\n' \
+    "$BATTERY_ORACLE_REPORTED_MARKER" >> "$REPORT_TMP"
+  printf 'battery-snapshot-relocated-libfuturo-archive-sha256=sha256:%s\n' \
+    "$BATTERY_LIBFUTURO_HASH" >> "$REPORT_TMP"
+  printf 'battery-snapshot-relocated-core-archive-sha256=sha256:%s\n' \
+    "$BATTERY_CORE_HASH" >> "$REPORT_TMP"
+  printf 'battery-snapshot-consumer-executable-sha256=sha256:%s\n' \
+    "$BATTERY_CONSUMER_HASH" >> "$REPORT_TMP"
+
   SAVE_SCRATCH="$SCRATCH/save-restart"
   SAVE_WORK_DIR="$SAVE_SCRATCH/storage"
   FIXTURE_PATH="$SAVE_SCRATCH/generated-mmc1-battery.nes"
@@ -1367,7 +1510,12 @@ if [ "$MODE" = "--macos-host" ]; then
 fi
 REPORT_REL=$(printf '%s' "$REPORT_PATH" | sed "s|^$ROOT_DIR/||")
 if [ "$MODE" = "--save-restart" ]; then
-  printf 'relocation consumer: save/restart passed; evidence=%s\n' "$REPORT_REL"
+  if [ "$BATTERY_SNAPSHOT_RESULT" = passed ]; then
+    printf 'relocation consumer: save/restart passed; evidence=%s\n' "$REPORT_REL"
+  else
+    printf 'relocation consumer: save/restart failed; evidence=%s\n' "$REPORT_REL"
+    exit 1
+  fi
 elif [ "$MODE" = "--muhtari-session" ]; then
   printf 'relocation consumer: Muhtari session passed; evidence=%s\n' "$REPORT_REL"
 elif [ "$MODE" = "--muhtari-save-restart" ]; then

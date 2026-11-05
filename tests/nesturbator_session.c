@@ -4327,6 +4327,7 @@ static int exercise_battery_snapshot_recovery(void) {
   size_t restored_file_bytes = 0U;
   uint32_t supported = 0U;
   lf_instance *instance = NULL;
+  lf_profile profile = {.struct_size = sizeof(profile)};
   lf_load_result load_result = {.struct_size = sizeof(load_result)};
   lf_media_info capture_info = {.struct_size = sizeof(capture_info)};
   lf_media_info capture_after_info = {.struct_size = sizeof(capture_after_info)};
@@ -4366,6 +4367,13 @@ static int exercise_battery_snapshot_recovery(void) {
   if (!load_save_fixture(&instance, &load_result) ||
       strcmp(LIBFUTURO_NESTURBATOR_SOURCE_REVISION,
              NESTURBATOR_EXPECTED_SOURCE_REVISION) != 0 ||
+      lf_get_profile("nesturbator-ntsc-v1", NULL, &profile) != LF_OK ||
+      profile.struct_size != sizeof(profile) || profile.profile_id == NULL ||
+      strcmp(profile.profile_id, "nesturbator-ntsc-v1") != 0 ||
+      profile.build_id == NULL ||
+      strcmp(profile.build_id,
+             "nesturbator-" NESTURBATOR_EXPECTED_SOURCE_REVISION) != 0 ||
+      profile.api_revision != 1U || profile.behavior_revision != 9U ||
       lf_get_capability("nesturbator-ntsc-v1", NULL, LF_CAP_SNAPSHOT,
                         &supported) != LF_OK ||
       supported != 1U) {
@@ -4398,6 +4406,17 @@ static int exercise_battery_snapshot_recovery(void) {
   snapshot = (uint8_t *)malloc(snapshot_bytes);
   if (snapshot == NULL ||
       lf_capture_snapshot(instance, snapshot, snapshot_bytes) != LF_OK) {
+    goto cleanup;
+  }
+  if (snapshot_test_get_uint(
+          snapshot + SNAPSHOT_TEST_STATE_FORMAT_OFFSET, 4U) != 3U ||
+      snapshot_test_get_uint(snapshot + SNAPSHOT_TEST_CORE_ABI_OFFSET, 4U) !=
+          (uint64_t)profile.api_revision ||
+      snapshot_test_get_uint(
+          snapshot + SNAPSHOT_TEST_BEHAVIOR_REVISION_OFFSET, 4U) !=
+          (uint64_t)profile.behavior_revision ||
+      strcmp((const char *)(snapshot + SNAPSHOT_TEST_BUILD_ID_OFFSET),
+             profile.build_id) != 0) {
     goto cleanup;
   }
   if (lf_copy_media(instance, capture_after_media, sizeof(capture_after_media),
@@ -4637,14 +4656,17 @@ cleanup:
   }
   if (result != 0) {
     (void)printf("nesturbator_battery_snapshot: route=source "
-                 "source=%s profile=nesturbator-ntsc-v1 "
+                 "source=%s release=v0.1.12 build=nesturbator-%s "
+                 "profile=nesturbator-ntsc-v1 api=1 behavior=9 state-format=3 "
                  "configuration=nesturbator-default "
-                 "fixture=generated-battery-mmc1-v1 media=8192 "
+                 "fixture=generated-battery-mmc1-v1 bytes=40976 "
+                 "sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 media=8192 "
                  "capture=2 newer=3 restored=2 replay=frame3,ticks2144280,"
                  "rgb5a5a5a,audio799 generation=changed-once,identical-unchanged "
                  "refusal-vector=continuation,media,generation,selected-save,ack "
                  "foreign=equal-size-native-rejected "
-                 "recovery=prior-exact,restored-selected result=pass\n",
+                 "recovery=prior-exact,restored-selected,reopened-exact result=pass\n",
+                 LIBFUTURO_NESTURBATOR_SOURCE_REVISION,
                  LIBFUTURO_NESTURBATOR_SOURCE_REVISION);
   } else {
     (void)fprintf(stderr,
