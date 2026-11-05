@@ -643,4 +643,16 @@ lf_status lf_test_set_nesturbator_load_epoch(lf_instance *instance,
   return lf_nesturbator_set_load_epoch_for_testing(instance->nesturbator,
                                                     load_epoch);
 }
+
+lf_status lf_test_get_nesturbator_restore_attempts(
+    const lf_instance *instance, uint64_t *attempts) {
+  if (instance == NULL || attempts == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (instance->owner_kind != LF_OWNER_NESTURBATOR) {
+    return LF_UNSUPPORTED;
+  }
+  return lf_nesturbator_get_restore_attempts_for_testing(
+      instance->nesturbator, attempts);
+}
 #endif
