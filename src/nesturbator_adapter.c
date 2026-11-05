@@ -677,9 +677,10 @@ static lf_status get_snapshot_native_size(lf_nesturbator_state *state,
   }
   status = get_save_span(state, &save_data, &save_bytes);
   if (status == LF_OK) {
-    return LF_UNSUPPORTED;
-  }
-  if (status != LF_UNSUPPORTED) {
+    if (save_data == NULL || save_bytes == 0U) {
+      return LF_INVALID_ARGUMENT;
+    }
+  } else if (status != LF_UNSUPPORTED) {
     return status;
   }
   state_bytes = nesturbator_state_size(state->core);

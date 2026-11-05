@@ -24,8 +24,9 @@
 #define LF_BATTERY_SNAPSHOT_NEWER_BYTE UINT8_C(0x03)
 #define LF_BATTERY_SNAPSHOT_REPLAY_BYTE UINT8_C(0x03)
 #define LF_BATTERY_SNAPSHOT_REPLAY_FRAMES UINT64_C(3)
-#define LF_BATTERY_SNAPSHOT_REPLAY_TICKS UINT64_C(2144304)
+#define LF_BATTERY_SNAPSHOT_REPLAY_TICKS UINT64_C(2144280)
 #define LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLES 799U
+#define LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLE INT16_C(0)
 #define LF_BATTERY_SNAPSHOT_REPLAY_RGB_RED UINT8_C(0x5A)
 #define LF_BATTERY_SNAPSHOT_REPLAY_RGB_GREEN UINT8_C(0x5A)
 #define LF_BATTERY_SNAPSHOT_REPLAY_RGB_BLUE UINT8_C(0x5A)
@@ -35,11 +36,16 @@
    newer selected payload follows write 3. It disables the PPU mask and never
    enables an APU channel. The selected core's reset palette is entry zero
    (NTSC RGB 0x5A5A5A); disabled rendering uses that universal backdrop, while
-   the disabled channels emit zero samples. At 29,782 CPU cycles per work unit,
-   1,789,773 CPU cycles/s and 48,000 audio samples/s, the fractional sample
-   phase yields 799 samples on work unit 3. These literals are derived from the
-   authored instruction sequence and pinned core timing/palette behavior, not
-   copied from a restored run. */
+   disabled channels emit zero samples. The frame runner targets 714732 ticks
+   per work unit, then completes the active instruction before returning. The
+   authored instruction sequence ends its first three work units at 714768,
+   1429512, and 2144280 ticks: each target advances 714732, with instruction
+   boundary overrun of 36, 12, and 36 ticks. Thus the three-unit target is
+   2144196 and the literal endpoint is 84 ticks later. The audio accumulator
+   advances by 714732 * 352 / 315000 samples per unit and carries the fractional
+   remainder; its third unit therefore produces 799 samples.
+   These literals come from the authored instruction sequence and pinned core
+   timing, palette, and audio rules, not from a restored run. */
 
 /* Independent literal model: the committed span is [0x03, 0x00 ... 0x00],
    and one restored frame continues it to [0x04, 0x00 ... 0x00]. */

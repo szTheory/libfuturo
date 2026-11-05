@@ -20,6 +20,24 @@
 #define LF_SAVE_ORACLE_CONFIGURATION_IDENTITY_CAPACITY 40U
 #define LF_SAVE_ORACLE_MEDIA_IDENTITY_CAPACITY 40U
 
+#define LF_BATTERY_SNAPSHOT_CAPTURE_BYTE UINT8_C(0x02)
+#define LF_BATTERY_SNAPSHOT_NEWER_BYTE UINT8_C(0x03)
+#define LF_BATTERY_SNAPSHOT_REPLAY_BYTE UINT8_C(0x03)
+#define LF_BATTERY_SNAPSHOT_REPLAY_FRAMES UINT64_C(3)
+#define LF_BATTERY_SNAPSHOT_REPLAY_TICKS UINT64_C(2144280)
+#define LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLES 799U
+#define LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLE INT16_C(0)
+#define LF_BATTERY_SNAPSHOT_REPLAY_RGB_RED UINT8_C(0x5A)
+#define LF_BATTERY_SNAPSHOT_REPLAY_RGB_GREEN UINT8_C(0x5A)
+#define LF_BATTERY_SNAPSHOT_REPLAY_RGB_BLUE UINT8_C(0x5A)
+
+/* Keep the relocated consumer's literal oracle aligned with the source route:
+   three 714732-tick work units end at 714768, 1429512, and 2144280 ticks as
+   each frame runner completes its active CPU instruction (36, 12, and 36 tick
+   overrun). The MMC1 fixture writes $6000 once per unit, disables rendering
+   and every APU channel, and therefore yields the reset backdrop 0x5A5A5A,
+   audio samples of zero, and the carried third-unit count of 799. */
+
 /* Independent literal model: the committed span is [0x03, 0x00 ... 0x00],
    and one restored frame continues it to [0x04, 0x00 ... 0x00]. */
 static inline int lf_save_oracle_matches(const uint8_t *bytes,
