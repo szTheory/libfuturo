@@ -122,7 +122,36 @@ require_text("tests/conformance.c" "profile.frame_rate_numerator != 0U"
 require_text("tests/conformance.c" "LF_VIDEO_RGB24"
   "existing real profile format assertion")
 
+# Snapshot contract and refusal rules are tied to the public declarations,
+# profile postconditions, and the generated real-core continuation controls.
+require_text("docs/contract.md" "LC-SNAPSHOT-01"
+  "snapshot ownership and capability contract")
+require_text("docs/contract.md" "LC-SNAPSHOT-05"
+  "snapshot persistence boundary contract")
+require_text("include/libfuturo/libfuturo.h" "lf_get_snapshot_size"
+  "public snapshot declarations")
+require_text("include/libfuturo/libfuturo.h" "LF_INVALID_ARGUMENT"
+  "public unloaded snapshot status")
+require_text("include/libfuturo/libfuturo.h" "LF_UNSUPPORTED"
+  "public battery-backed snapshot status")
+require_text("docs/nesturbator-profile.md"
+  "Machine snapshot capture and restore" "Nesturbator snapshot profile rules")
+require_text("docs/nesturbator-profile.md" "128 MiB"
+  "Nesturbator snapshot extent limit")
+require_text("tests/nesturbator_session.c"
+  "snapshot envelope rejection preserves literal continuation"
+  "snapshot refusal continuation assertion")
+require_text("tests/nesturbator_session.c" "corrupt native payload"
+  "native snapshot payload refusal case")
+require_text("tests/nesturbator_session.c"
+  "native content identity mismatch" "native snapshot content identity refusal case")
+require_text("tests/nesturbator_session.c"
+  "snapshot short capacity after reload preserves canaries and progress"
+  "snapshot reload capacity assertion")
+require_text("tests/nesturbator_session.c"
+  "snapshot wrong continuation oracle" "snapshot negative oracle control")
+
 message(STATUS
-  "contract traceability: eight shared obligations and INDEX8/cadence declarations map to the public API, profiles, examples, and executable assertions")
+  "contract traceability: shared obligations, INDEX8/cadence, and snapshot rules map to the public API, profiles, examples, and executable assertions")
 
 include("${CMAKE_CURRENT_LIST_DIR}/ValidateMuhtariDocs.cmake")
