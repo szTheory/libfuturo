@@ -1529,9 +1529,255 @@ cleanup:
   return result;
 }
 
+static int exercise_installed_battery_snapshot_recovery(void) {
+  char directory_template[] = "/tmp/libfuturo-battery-snapshot-installed-XXXXXX";
+  char save_path[4096] = {0};
+  uint8_t capture_media[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t newer_media[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t restored_media[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t replay_media[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t previous_file[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t restored_file[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t previous_encoded_header[SAVE_ENVELOPE_HEADER_BYTES];
+  uint8_t opened_encoded_header[SAVE_ENVELOPE_HEADER_BYTES];
+  uint8_t video[VIDEO_EXTENT_BYTES];
+  int16_t audio[AUDIO_MAX_SAMPLES];
+  uint8_t *snapshot = NULL;
+  uint8_t *previous_payload = NULL;
+  uint8_t *opened_payload = NULL;
+  size_t snapshot_bytes = 0U;
+  size_t previous_file_bytes = 0U;
+  size_t restored_file_bytes = 0U;
+  uint32_t supported = 0U;
+  lf_instance *instance = NULL;
+  lf_load_result load_result = {.struct_size = sizeof(load_result)};
+  lf_media_info capture_info = {.struct_size = sizeof(capture_info)};
+  lf_media_info newer_info = {.struct_size = sizeof(newer_info)};
+  lf_media_info restored_info = {.struct_size = sizeof(restored_info)};
+  lf_media_info replay_info = {.struct_size = sizeof(replay_info)};
+  lf_run_result replay_result = {.struct_size = sizeof(replay_result)};
+  save_envelope_header newer_header;
+  save_envelope_header previous_header;
+  save_envelope_header restored_header;
+  save_envelope_header opened_header;
+  save_acknowledgment host_acknowledgment = {0};
+  save_acknowledgment previous_acknowledgment = {0};
+  uint8_t replay_rgb[3] = {
+      (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_RED,
+      (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_GREEN,
+      (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_BLUE};
+  size_t frame = 0U;
+  int stage = 1;
+  int result = 0;
+  const char *failure = "temporary directory";
+  char *directory = mkdtemp(directory_template);
+
+  if (directory == NULL) {
+    goto cleanup;
+  }
+  stage = 2;
+  failure = "selected-save path";
+  {
+    const int path_length =
+        snprintf(save_path, sizeof(save_path), "%s/save.bin", directory);
+    if (path_length < 0 || (size_t)path_length >= sizeof(save_path)) {
+      goto cleanup;
+    }
+  }
+  stage = 3;
+  failure = "generated battery fixture load";
+  if (!load_save_fixture(&instance, &load_result) ||
+      strcmp(LIBFUTURO_NESTURBATOR_SOURCE_REVISION,
+             NESTURBATOR_REVISION) != 0 ||
+      lf_get_capability("nesturbator-ntsc-v1", NULL, LF_CAP_SNAPSHOT,
+                        &supported) != LF_OK ||
+      supported != 1U) {
+    goto cleanup;
+  }
+  stage = 4;
+  failure = "two-write capture literal";
+  for (frame = 0U; frame < 2U; ++frame) {
+    if (!advance_save_guest_frame(instance)) {
+      goto cleanup;
+    }
+  }
+  if (lf_copy_media(instance, capture_media, sizeof(capture_media),
+                     &capture_info) != LF_OK ||
+      capture_info.extent_bytes != sizeof(capture_media) ||
+      capture_info.identity == NULL ||
+      strcmp(capture_info.identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      capture_info.guest_generation < 2U ||
+      !save_bytes_match_literal(
+          capture_media, sizeof(capture_media),
+          (uint8_t)LF_BATTERY_SNAPSHOT_CAPTURE_BYTE)) {
+    goto cleanup;
+  }
+  stage = 5;
+  failure = "battery snapshot capture";
+  if (lf_get_snapshot_size(instance, &snapshot_bytes) != LF_OK ||
+      snapshot_bytes <= 212U) {
+    goto cleanup;
+  }
+  snapshot = (uint8_t *)malloc(snapshot_bytes);
+  if (snapshot == NULL ||
+      lf_capture_snapshot(instance, snapshot, snapshot_bytes) != LF_OK) {
+    goto cleanup;
+  }
+  stage = 6;
+  failure = "three-write selected newer payload";
+  if (!advance_save_guest_frame(instance) ||
+      lf_copy_media(instance, newer_media, sizeof(newer_media), &newer_info) !=
+          LF_OK ||
+      newer_info.extent_bytes != sizeof(newer_media) ||
+      newer_info.identity == NULL ||
+      strcmp(newer_info.identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      newer_info.guest_generation <= capture_info.guest_generation ||
+      !save_bytes_match_literal(
+          newer_media, sizeof(newer_media),
+          (uint8_t)LF_BATTERY_SNAPSHOT_NEWER_BYTE) ||
+      !make_save_envelope_header(&newer_header, &newer_info)) {
+    goto cleanup;
+  }
+  failure = "newer save readback and acknowledgment";
+  if (commit_save_envelope(save_path, &newer_header, newer_media, 0,
+                           &host_acknowledgment) != SAVE_STAGE_COMMITTED ||
+      host_acknowledgment.committed != 1 ||
+      host_acknowledgment.payload != newer_media ||
+      host_acknowledgment.extent_bytes != sizeof(newer_media) ||
+      host_acknowledgment.guest_generation != newer_info.guest_generation ||
+      !read_save_file_bytes(save_path, previous_file, sizeof(previous_file),
+                            &previous_file_bytes) ||
+      previous_file_bytes != sizeof(previous_file) ||
+      !read_save_envelope(save_path, &previous_header, &opened_payload) ||
+      opened_payload == NULL ||
+      !save_bytes_match_literal(opened_payload, sizeof(newer_media),
+                                (uint8_t)LF_BATTERY_SNAPSHOT_NEWER_BYTE) ||
+      !encode_save_envelope_header(&newer_header, previous_encoded_header) ||
+      !encode_save_envelope_header(&previous_header,
+                                   opened_encoded_header) ||
+      memcmp(previous_encoded_header, opened_encoded_header,
+             sizeof(previous_encoded_header)) != 0 ||
+      memcmp(opened_payload, newer_media, sizeof(newer_media)) != 0) {
+    goto cleanup;
+  }
+  free(opened_payload);
+  opened_payload = NULL;
+  previous_payload = (uint8_t *)malloc(sizeof(newer_media));
+  if (previous_payload == NULL) {
+    goto cleanup;
+  }
+  memcpy(previous_payload, newer_media, sizeof(newer_media));
+  previous_acknowledgment = host_acknowledgment;
+  previous_acknowledgment.payload = previous_payload;
+
+  stage = 7;
+  failure = "same-session battery restore";
+  if (lf_restore_snapshot(instance, snapshot, snapshot_bytes) != LF_OK ||
+      lf_copy_media(instance, restored_media, sizeof(restored_media),
+                    &restored_info) != LF_OK ||
+      restored_info.extent_bytes != sizeof(restored_media) ||
+      restored_info.identity == NULL ||
+      strcmp(restored_info.identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      restored_info.guest_generation != newer_info.guest_generation + 1U ||
+      !save_bytes_match_literal(
+          restored_media, sizeof(restored_media),
+          (uint8_t)LF_BATTERY_SNAPSHOT_CAPTURE_BYTE) ||
+      !save_acknowledgments_match(&host_acknowledgment,
+                                  &previous_acknowledgment) ||
+      !read_save_file_bytes(save_path, restored_file, sizeof(restored_file),
+                            &restored_file_bytes) ||
+      restored_file_bytes != previous_file_bytes ||
+      memcmp(previous_file, restored_file, previous_file_bytes) != 0 ||
+      !make_save_envelope_header(&restored_header, &restored_info)) {
+    goto cleanup;
+  }
+  stage = 8;
+  failure = "restored selected-save replacement and reopen";
+  if (commit_save_envelope(save_path, &restored_header, restored_media, 0,
+                           &host_acknowledgment) != SAVE_STAGE_COMMITTED ||
+      host_acknowledgment.committed != 1 ||
+      host_acknowledgment.payload != restored_media ||
+      host_acknowledgment.extent_bytes != sizeof(restored_media) ||
+      host_acknowledgment.guest_generation != restored_info.guest_generation ||
+      !read_save_envelope(save_path, &opened_header, &opened_payload) ||
+      opened_payload == NULL ||
+      !encode_save_envelope_header(&restored_header,
+                                   previous_encoded_header) ||
+      !encode_save_envelope_header(&opened_header, opened_encoded_header) ||
+      memcmp(previous_encoded_header, opened_encoded_header,
+             sizeof(previous_encoded_header)) != 0 ||
+      opened_header.extent_bytes != (uint64_t)sizeof(restored_media) ||
+      !save_bytes_match_literal(opened_payload, sizeof(restored_media),
+                                (uint8_t)LF_BATTERY_SNAPSHOT_CAPTURE_BYTE) ||
+      memcmp(opened_payload, restored_media, sizeof(restored_media)) != 0 ||
+      memcmp(opened_payload, previous_payload, sizeof(restored_media)) == 0) {
+    goto cleanup;
+  }
+  free(opened_payload);
+  opened_payload = NULL;
+
+  stage = 9;
+  failure = "independent literal replay";
+  if (!snapshot_advance_one(
+          instance, 0U, replay_rgb,
+          (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_FRAMES,
+          (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_TICKS, &replay_result, video,
+          audio) ||
+      replay_result.audio_produced_samples !=
+          (uint32_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLES ||
+      lf_copy_media(instance, replay_media, sizeof(replay_media),
+                    &replay_info) != LF_OK ||
+      replay_info.extent_bytes != sizeof(replay_media) ||
+      replay_info.guest_generation <= restored_info.guest_generation ||
+      !save_bytes_match_literal(
+          replay_media, sizeof(replay_media),
+          (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_BYTE)) {
+    goto cleanup;
+  }
+  result = 1;
+
+cleanup:
+  free(opened_payload);
+  free(previous_payload);
+  free(snapshot);
+  if (lf_destroy(&instance) != LF_OK) {
+    result = 0;
+  }
+  if (save_path[0] != '\0' && unlink(save_path) != 0 && errno != ENOENT) {
+    result = 0;
+  }
+  if (directory != NULL && rmdir(directory) != 0) {
+    result = 0;
+  }
+  if (result != 0) {
+    (void)printf("nesturbator_battery_snapshot: route=installed "
+                 "source=%s profile=nesturbator-ntsc-v1 "
+                 "configuration=nesturbator-default "
+                 "fixture=generated-battery-mmc1-v1 media=8192 "
+                 "capture=2 newer=3 restored=2 replay=frame3,ticks2144304,"
+                 "rgb5a5a5a,audio799 generation=changed-once "
+                 "recovery=prior-exact,restored-selected result=pass\n",
+                 NESTURBATOR_REVISION);
+  } else {
+    (void)fprintf(stderr,
+                  "nesturbator_battery_snapshot: route=installed stage=%d "
+                  "failure=%s\n",
+                  stage, failure);
+  }
+  return result;
+}
+
 int main(int argc, char **argv) {
+  if (argc == 2 && strcmp(argv[1], "--snapshot-battery") == 0) {
+    return exercise_installed_battery_snapshot_recovery()
+               ? 0
+               : fail("installed battery snapshot recovery");
+  }
   if (argc == 2 && strcmp(argv[1], "--snapshot-proof") == 0) {
-    return exercise_installed_snapshot() ? 0 : fail("installed snapshot proof");
+    return exercise_installed_snapshot() &&
+                   exercise_installed_battery_snapshot_recovery()
+               ? 0
+               : fail("installed snapshot proof");
   }
   if (argc == 3 && strcmp(argv[1], "--emit-save-fixture") == 0) {
     return emit_save_fixture(argv[2]);

@@ -20,6 +20,27 @@
 #define LF_SAVE_ORACLE_CONFIGURATION_IDENTITY_CAPACITY 40U
 #define LF_SAVE_ORACLE_MEDIA_IDENTITY_CAPACITY 40U
 
+#define LF_BATTERY_SNAPSHOT_CAPTURE_BYTE UINT8_C(0x02)
+#define LF_BATTERY_SNAPSHOT_NEWER_BYTE UINT8_C(0x03)
+#define LF_BATTERY_SNAPSHOT_REPLAY_BYTE UINT8_C(0x03)
+#define LF_BATTERY_SNAPSHOT_REPLAY_FRAMES UINT64_C(3)
+#define LF_BATTERY_SNAPSHOT_REPLAY_TICKS UINT64_C(2144304)
+#define LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLES 799U
+#define LF_BATTERY_SNAPSHOT_REPLAY_RGB_RED UINT8_C(0x5A)
+#define LF_BATTERY_SNAPSHOT_REPLAY_RGB_GREEN UINT8_C(0x5A)
+#define LF_BATTERY_SNAPSHOT_REPLAY_RGB_BLUE UINT8_C(0x5A)
+
+/* Independent battery journey literals: the generated 6502 program increments
+   $6000 once per rendered work unit, so capture follows writes 1 and 2 and the
+   newer selected payload follows write 3. It disables the PPU mask and never
+   enables an APU channel. The selected core's reset palette is entry zero
+   (NTSC RGB 0x5A5A5A); disabled rendering uses that universal backdrop, while
+   the disabled channels emit zero samples. At 29,782 CPU cycles per work unit,
+   1,789,773 CPU cycles/s and 48,000 audio samples/s, the fractional sample
+   phase yields 799 samples on work unit 3. These literals are derived from the
+   authored instruction sequence and pinned core timing/palette behavior, not
+   copied from a restored run. */
+
 /* Independent literal model: the committed span is [0x03, 0x00 ... 0x00],
    and one restored frame continues it to [0x04, 0x00 ... 0x00]. */
 static inline int lf_save_oracle_matches(const uint8_t *bytes,
