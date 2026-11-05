@@ -4657,11 +4657,12 @@ cleanup:
                  "profile=nesturbator-ntsc-v1 api=1 behavior=9 state-format=3 "
                  "configuration=nesturbator-default "
                  "fixture=generated-battery-mmc1-v1 bytes=40976 "
-                 "sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 media=8192 "
+                 "sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 media=full-span-8192,restored-literal "
                  "capture=2 newer=3 restored=2 replay=frame3,ticks2144280,"
                  "rgb5a5a5a,audio799 generation=changed-once,identical-unchanged "
                  "refusal-vector=continuation,media,generation,selected-save,ack "
                  "foreign=equal-size-native-rejected "
+                 "failed-replacement=prior-commit-and-ack-preserved "
                  "recovery=prior-exact,restored-selected,reopened-exact result=pass\n",
                  LIBFUTURO_NESTURBATOR_SOURCE_REVISION,
                  LIBFUTURO_NESTURBATOR_SOURCE_REVISION);
