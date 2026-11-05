@@ -113,6 +113,14 @@ exhaustion drops a whole newest packet and records the count. Pool size, startup
 prime delay, and observed drop count are measurements rather than latency or
 quality targets.
 
+The window has a Mute/Unmute button beside Open and a concise `Audio: On` or
+`Audio: Muted` footer status. The button is available before content opens, and
+its accessible action name, current value, help, and the footer text follow the
+same state. Muting changes only the engine mixer's output gain: guest advances,
+PCM generation, buffer scheduling, and retirement continue. The choice belongs
+to the current window/process and carries into newly opened or replacement
+content; a fresh process starts with audio on.
+
 The relocated smoke succeeds only after a `.dataPlayedBack` completion, a
 nonzero active system output-node format, and separate checks that
 `AVAudioPlayerNode.isPlaying` and `AVAudioEngine.isRunning` are both false after
