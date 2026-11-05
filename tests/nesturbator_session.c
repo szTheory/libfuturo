@@ -2930,6 +2930,30 @@ static int snapshot_advance_one(lf_instance *instance,
   return 1;
 }
 
+static int battery_snapshot_advance_literal(lf_instance *instance,
+                                            lf_run_result *out) {
+  static const uint8_t expected_rgb[3] = {
+      (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_RED,
+      (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_GREEN,
+      (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_BLUE};
+  size_t sample = 0U;
+  if (!snapshot_advance_one(instance, 0U, expected_rgb, out) ||
+      out->cumulative_units !=
+          (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_FRAMES ||
+      out->cumulative_core_ticks !=
+          (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_TICKS ||
+      out->audio_produced_samples !=
+          (size_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLES) {
+    return 0;
+  }
+  for (sample = 0U; sample < out->audio_produced_samples; ++sample) {
+    if (k_audio[sample] != (int16_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLE) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
 enum {
   SNAPSHOT_TEST_HEADER_BYTES = 212U,
   SNAPSHOT_TEST_VERSION_OFFSET = 8U,
@@ -3701,10 +3725,6 @@ static int exercise_battery_snapshot_recovery(void) {
   save_envelope_header opened_header;
   save_acknowledgment host_acknowledgment = {0};
   save_acknowledgment previous_acknowledgment = {0};
-  uint8_t replay_rgb[3] = {
-      (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_RED,
-      (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_GREEN,
-      (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_BLUE};
   size_t frame = 0U;
   int stage = 1;
   int result = 0;
@@ -3857,21 +3877,38 @@ static int exercise_battery_snapshot_recovery(void) {
 
   stage = 9;
   failure = "independent literal replay";
-  if (!snapshot_advance_one(instance, 0U, replay_rgb, &replay_result) ||
-      replay_result.cumulative_units !=
-          (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_FRAMES ||
-      replay_result.cumulative_core_ticks !=
-          (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_TICKS ||
-      replay_result.audio_produced_samples !=
-          (uint32_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLES ||
-      lf_copy_media(instance, replay_media, sizeof(replay_media),
-                    &replay_info) != LF_OK ||
-      replay_info.extent_bytes != sizeof(replay_media) ||
-      replay_info.guest_generation <= restored_info.guest_generation ||
-      !save_bytes_match_literal(
-          replay_media, sizeof(replay_media),
-          (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_BYTE)) {
+  if (!battery_snapshot_advance_literal(instance, &replay_result)) {
+    (void)fprintf(stderr,
+                  "battery replay frame=%" PRIu64 " ticks=%" PRIu64
+                  " samples=%zu rgb=%02x%02x%02x audio0=%d\n",
+                  replay_result.cumulative_units,
+                  replay_result.cumulative_core_ticks,
+                  replay_result.audio_produced_samples, k_video[0],
+                  k_video[1], k_video[2], (int)k_audio[0]);
     goto cleanup;
+  }
+  memset(replay_media, 0, sizeof(replay_media));
+  {
+    const lf_status media_status =
+        lf_copy_media(instance, replay_media, sizeof(replay_media),
+                      &replay_info);
+    if (media_status != LF_OK ||
+        replay_info.extent_bytes != sizeof(replay_media) ||
+        replay_info.guest_generation <= restored_info.guest_generation ||
+        !save_bytes_match_literal(
+            replay_media, sizeof(replay_media),
+            (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_BYTE)) {
+      (void)fprintf(stderr,
+                    "battery replay postcondition frame=%" PRIu64
+                    " ticks=%" PRIu64 " samples=%zu media=%u generation=%" PRIu64
+                    "/%" PRIu64 "\n",
+                    replay_result.cumulative_units,
+                    replay_result.cumulative_core_ticks,
+                    replay_result.audio_produced_samples,
+                    (unsigned int)replay_media[0], replay_info.guest_generation,
+                    restored_info.guest_generation);
+      goto cleanup;
+    }
   }
   result = 1;
 
@@ -3893,7 +3930,7 @@ cleanup:
                  "source=%s profile=nesturbator-ntsc-v1 "
                  "configuration=nesturbator-default "
                  "fixture=generated-battery-mmc1-v1 media=8192 "
-                 "capture=2 newer=3 restored=2 replay=frame3,ticks2144304,"
+                 "capture=2 newer=3 restored=2 replay=frame3,ticks2144280,"
                  "rgb5a5a5a,audio799 generation=changed-once "
                  "recovery=prior-exact,restored-selected result=pass\n",
                  LIBFUTURO_NESTURBATOR_SOURCE_REVISION);
