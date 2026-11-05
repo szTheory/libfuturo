@@ -234,6 +234,8 @@ EXPECTED_REQUIRED_TESTS=(
   nesturbator_snapshot_replay
   nesturbator_snapshot_refusals
   nesturbator_snapshot_oracle_control
+  nesturbator_battery_snapshot_recovery
+  nesturbator_battery_snapshot_oracle_control
   muhtari_session
   muhtari_load_refusals
   muhtari_frame_boundaries
@@ -444,8 +446,8 @@ if [[ "$CTEST_SIGNAL" == none ]]; then
     RELOCATION_STATUS=$?
   fi
   cat "$RELOCATION_LOG"
-  RELOCATION_REPORT_REL="$(sed -n \
-    's/^relocation consumer: save\/restart passed; evidence=//p' \
+  RELOCATION_REPORT_REL="$(sed -nE \
+    's/^relocation consumer: save\/restart (passed|failed); evidence=//p' \
     "$RELOCATION_LOG" | tail -n 1)"
   if [[ -n "$RELOCATION_REPORT_REL" && -f "$ROOT_DIR/$RELOCATION_REPORT_REL" ]]; then
     RELOCATION_REPORT="$ROOT_DIR/$RELOCATION_REPORT_REL"
@@ -458,6 +460,8 @@ nesturbator_session|nesturbator_session: source=2338608ab184f040620a30d17756f5e0
 nesturbator_snapshot_replay|nesturbator_snapshot_replay: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom capability,capture,replay=frame3,ticks2144304,av-literal result=pass
 nesturbator_snapshot_refusals|nesturbator_snapshot_refusals: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom cases=envelope,native,foreign-content,battery,session-overflow,reloaded-capacity continuation=literal result=pass
 nesturbator_snapshot_oracle_control|snapshot replay failed at stage 5
+nesturbator_battery_snapshot_recovery|nesturbator_battery_snapshot: route=source source=2338608ab184f040620a30d17756f5e06a42d4e3 release=v0.1.12 build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 api=1 behavior=9 state-format=3 configuration=nesturbator-default fixture=generated-battery-mmc1-v1 bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 media=8192 capture=2 newer=3 restored=2 replay=frame3,ticks2144280,rgb5a5a5a,audio799 generation=changed-once,identical-unchanged refusal-vector=continuation,media,generation,selected-save,ack foreign=equal-size-native-rejected recovery=prior-exact,restored-selected,reopened-exact result=pass
+nesturbator_battery_snapshot_oracle_control|nesturbator_battery_snapshot_oracle_control: route=source progress,video,audio,media=rejected result=pass
 muhtari_session|muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass
 muhtari_load_refusals|muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass
 muhtari_frame_boundaries|muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass

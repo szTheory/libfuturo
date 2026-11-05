@@ -258,6 +258,20 @@ set_tests_properties(nesturbator_installed_snapshot PROPERTIES
   PASS_REGULAR_EXPRESSION
     "nesturbator_snapshot_installed_consumer: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 configuration=nesturbator-default fixture=generated-battery-free-nrom-v1 replay=frame3,ticks2144304,av-literal refusals=5,continuation-preserved result=pass"
   TIMEOUT 45)
+add_test(NAME nesturbator_installed_battery_snapshot
+  COMMAND "$<TARGET_FILE:nesturbator_installed_consumer>" --snapshot-battery)
+set_tests_properties(nesturbator_installed_battery_snapshot PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "nesturbator_battery_snapshot: route=installed source=2338608ab184f040620a30d17756f5e06a42d4e3 release=v0.1.12 build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 api=1 behavior=9 state-format=3 configuration=nesturbator-default fixture=generated-battery-mmc1-v1 bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 media=8192 capture=2 newer=3 restored=2 replay=frame3,ticks2144280,rgb5a5a5a,audio799 generation=changed-once,identical-unchanged refusal-vector=continuation,media,generation,selected-save,ack foreign=equal-size-native-rejected recovery=prior-exact,restored-selected,reopened-exact result=pass"
+  TIMEOUT 45)
+add_test(NAME nesturbator_installed_battery_snapshot_oracle_control
+  COMMAND "$<TARGET_FILE:nesturbator_installed_consumer>"
+    --snapshot-battery-wrong-expected)
+set_tests_properties(nesturbator_installed_battery_snapshot_oracle_control
+  PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "nesturbator_battery_snapshot_oracle_control: route=installed progress,video,audio,media=rejected result=pass"
+    TIMEOUT 45)
 
 # A normal downstream link must not need sanitizer runtimes from the installed
 # static archive. This target deliberately has no sanitizer compile or link flags.
