@@ -4,18 +4,18 @@ milestone: v1.5
 milestone_name: Battery-Backed Snapshot and Save Recovery
 current_phase: 12
 current_phase_name: Battery-Backed Snapshot and Save Recovery
-current_plan: 3
+current_plan: 4
 status: executing
-stopped_at: Completed 12-01-PLAN.md
-last_updated: "2026-11-05T21:39:08.739Z"
+stopped_at: Phase 12 plan 12-04 final canonical gate failed in installed_macos_host/host_timing
+last_updated: "2026-11-05T22:51:04Z"
 last_activity: 2026-11-05
-last_activity_desc: Phase 12 execution started
-state_head: 3d8c87a3c35669f33f8691cdffa0254b82d39c57
+last_activity_desc: Phase 12 battery routes and report controls pass; final canonical host gate remains open
+state_head: 749c725fc3549b12776861a81b655a41fdf4aef4
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 4
-  completed_plans: 1
+  completed_plans: 3
   percent: 0
 ---
 
@@ -31,11 +31,11 @@ See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, [v1.5 
 ## Current Position
 
 Phase: 12 (Battery-Backed Snapshot and Save Recovery) — EXECUTING
-Current Plan: 2
+Current Plan: 4
 Total Plans in Phase: 4
 Plans: 4 (dependency-ordered across four waves)
 Status: Ready to execute
-Last activity: 2026-11-05 — Completed 12-01; executing 12-02
+Last activity: 2026-11-05 — P04 battery routes and validator controls pass; canonical host timing gate remains open
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -53,6 +53,8 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 12 P01 | 45 min | 2 tasks | 6 files |
+| Phase 12 P2 | 26min | 2 tasks | 4 files |
+| Phase 12 P3 | 6min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -80,10 +82,13 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 11]: A generated battery-free NROM with CHR RAM is used to test the stale-capacity check after reload. — Its native snapshot extent is larger than the existing CHR-ROM fixture, so the old queried extent becomes observably short.
 - [Phase 11]: Snapshot ownership, exact statuses, and same-instance limits are now stated consistently in the public header, shared contract, and Nesturbator profile. — Consumers need the same observable contract at the declaration, normative, and profile-specific boundaries.
 - [Phase 11]: Keep the installed snapshot proof inside the existing save/restart relocation route and bind its marker to the moved package artifacts. — This gives the downstream public API a second consumer proof while retaining one relocation staging and reporting pipeline.
+- [Phase 12]: The shared media generation is profile-defined; only the exact Nesturbator route specifies its changed-byte and identical-byte restore deltas. — The same public contract serves cores with different media-change semantics, while this pin has tested exact restore effects.
+- [Phase 12]: A battery restore changes machine and profile-defined media state, but host durable acknowledgments remain host-owned and advance only after exact reopen and verification. — The consumer must preserve the previously selected save through restore and the tested pre-rename staging failure.
 
 ### Pending Todos
 
-- Phase 12 execution is in progress. Plan 12-01 is complete; continue with 12-02, then 12-03 and 12-04.
+- Phase 12 plans 12-01 through 12-03 are complete. Plan 12-04 implementation is committed and its focused source, installed, and report-validator checks pass; final canonical qualification remains incomplete.
+- Resume `$gsd-execute-phase 12 --ws machine-state` after resolving the installed host timing failure described below. Do not rerun the full canonical route until its CoreAudio failure cause has a cause-specific correction.
 - No remaining v1.4 tasks. The milestone roadmap, requirements, audit, and Phase 11 records are archived under milestones/.
 
 ### Blockers/Concerns
@@ -93,16 +98,16 @@ Progress: [░░░░░░░░░░] 0%
 - v1.4 is archived with its passing audit and local macOS arm64 evidence. This does not authorize changes to the separate v1.3 release gate.
 - Battery-backed snapshots remain unqualified until the Phase 12 source/installed evidence and public contract pass together. Plan 12-01 implementation and focused checks now pass; plan 12-04 owns final qualification.
 - Hosted allowance remains spent. No sibling-repository changes/runs, hosted CI, hardware, release, or publication is authorized; existing external stops remain in force.
-- The canonical ./scripts/check.sh still fails its installed_macos_host/host_timing row: AVFAudio aborts at AVAudioPlayerNode construction (comp != nullptr) before playback; exact Phase 12 QUAL-01 qualification remains pending until final evidence gates pass.
+- The Phase 12 `./scripts/check.sh` run failed at `installed_macos_host/host_timing`: AVFAudio threw `required condition is false: comp != nullptr` during `AVAudioPlayerNode` construction in `run_audio_close_history`, before playback. The host stage therefore produced no required success report. Battery source and installed consumer rows passed independently. Do not retry the full route until the host failure cause receives a cause-specific correction; QUAL-01 and Phase 12 completion remain pending.
 
 ## Session Continuity
 
-**Last session:** 2026-11-05T21:38:57.325Z
-**Stopped At:** Completed 12-01-PLAN.md
-**Next actor:** Maintainer (Phase 12 execution)
-**Next command:** $gsd-execute-phase 12 --ws machine-state — continue with plan 12-02 and its in-scope checks.
-**Resume File:** .planning/workstreams/machine-state/phases/12-battery-backed-snapshot-and-save-recovery/12-02-PLAN.md
+**Last session:** 2026-11-05T22:51:04Z
+**Stopped At:** Phase 12 plan 12-04 final canonical gate failed in installed_macos_host/host_timing
+**Next actor:** Maintainer (resolve the host timing failure cause, then resume Phase 12)
+**Next command:** $gsd-execute-phase 12 --ws machine-state — resume plan 12-04's final canonical validation and phase gates after a cause-specific host correction.
+**Resume File:** .planning/workstreams/machine-state/phases/12-battery-backed-snapshot-and-save-recovery/12-04-HANDOFF.md
 
 ## Operator Next Steps
 
-- Run $gsd-execute-phase 12 --ws machine-state to implement Phase 12 and run its approved in-scope checks.
+- Resolve the AVAudioPlayerNode construction failure, then run $gsd-execute-phase 12 --ws machine-state to finish Phase 12 qualification.

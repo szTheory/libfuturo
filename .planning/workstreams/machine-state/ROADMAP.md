@@ -46,10 +46,10 @@ Restore remains limited to the same process, live instance, and successful-load 
 - [x] 12-01-PLAN.md — Battery restore and distinct-save tracer through both public consumers
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 12-02-PLAN.md — Refusal preservation, foreign-content identity, and wrong-oracle controls
+- [x] 12-02-PLAN.md — Refusal preservation, foreign-content identity, and wrong-oracle controls
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 12-03-PLAN.md — Shared/profile contract, fixture oracle documentation, and traceability
+- [x] 12-03-PLAN.md — Shared/profile contract, fixture oracle documentation, and traceability
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 12-04-PLAN.md — Required source/installed evidence and identity-bound qualification
@@ -65,7 +65,7 @@ Use one lawful generated battery-backed MMC1 program with distinguishable batter
 | Refusal preserves active and durable state | Exercise malformed/truncated/incompatible snapshots and compare subsequent literal continuation, full battery bytes/generation, and acknowledged revision before/after refusal. |
 | Evidence cannot silently qualify the wrong route | Repeat the public workflow from source and separately against relocated installed artifacts through the canonical local `./scripts/check.sh` route. Require exact identities and successful result rows; deliberate wrong-oracle, identity-mismatch, and missing-proof controls must fail. |
 
-The phase plan must name the executable commands, report fields, fixtures, failure point, and independent oracles. These are planned checks; no v1.5 implementation or acceptance run has occurred.
+The phase plan names the executable commands, report fields, fixtures, failure point, and independent oracles. Phase 12 battery source and relocated installed routes now pass their focused local checks. The full canonical route remains unqualified because `installed_macos_host/host_timing` aborts during `AVAudioPlayerNode` construction; see the [Phase 12 plan 12-04 handoff](phases/12-battery-backed-snapshot-and-save-recovery/12-04-HANDOFF.md).
 
 ## Limits and Deferred Direction
 
@@ -80,7 +80,7 @@ The phase plan must name the executable commands, report fields, fixtures, failu
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 11. In-Process Snapshot Capture and Restore | v1.4 | 4/4 | Complete | 2026-11-05 |
-| 12. Battery-Backed Snapshot and Save Recovery | v1.5 | 1/4 | In Progress | — |
+| 12. Battery-Backed Snapshot and Save Recovery | v1.5 | 3/4 | In Progress | — |
 
 ## Context and Prior Evidence
 
