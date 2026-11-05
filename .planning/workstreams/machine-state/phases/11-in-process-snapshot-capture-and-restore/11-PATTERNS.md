@@ -1,7 +1,7 @@
 # Phase 11: In-Process Snapshot Capture and Restore - Pattern Map
 
-**Mapped:** 2026-11-05  
-**Files analyzed:** 14 likely new/modified files  
+**Mapped:** 2026-11-05
+**Files analyzed:** 14 likely new/modified files
 **Closest analogs found:** 14 / 14; no snapshot implementation exists yet
 
 ## File Classification
@@ -29,7 +29,7 @@ The dedicated source-test name comes from RESEARCH.md and is a proposal. For rel
 
 ### Public API and internal dispatch
 
-**Files:** include/libfuturo/libfuturo.h, src/libfuturo_internal.h, src/synthetic.c  
+**Files:** include/libfuturo/libfuturo.h, src/libfuturo_internal.h, src/synthetic.c
 **Analogs:** the tracked public header and public dispatcher.
 
 The public header defines the status values and capability identifiers, including the already-reserved snapshot capability (include/libfuturo/libfuturo.h:14-32):
@@ -87,7 +87,7 @@ The Nesturbator/default route is also currently unsupported at src/synthetic.c:3
 
 ### Nesturbator adapter
 
-**Files:** src/nesturbator_adapter.c, src/libfuturo_internal.h  
+**Files:** src/nesturbator_adapter.c, src/libfuturo_internal.h
 **Analog:** tracked src/nesturbator_adapter.c.
 
 The adapter includes the internal contract before the pinned native API and keeps dependencies small (src/nesturbator_adapter.c:1-5):
@@ -164,7 +164,7 @@ No tracked snapshot envelope or native save/load adapter code exists. The native
 
 ### Source consumer and negative controls
 
-**File:** proposed tests/nesturbator_snapshot.c  
+**File:** proposed tests/nesturbator_snapshot.c
 **Analog:** tracked tests/nesturbator_session.c (3,196 lines; targeted excerpts).
 
 The generated fixture checks pointer and capacity before writing, then builds the project-owned cartridge (tests/nesturbator_session.c:246-271):
@@ -186,7 +186,7 @@ For refusal tests, reject an operation and then compare same-history continuatio
 
 ### Relocated installed consumer
 
-**Files:** tests/installed-consumer/nesturbator_session.c, tests/installed-consumer/CMakeLists.txt, tests/installed-consumer/relocate-consumer.sh  
+**Files:** tests/installed-consumer/nesturbator_session.c, tests/installed-consumer/CMakeLists.txt, tests/installed-consumer/relocate-consumer.sh
 **Analogs:** the tracked installed consumer source, targets, and relocation stage.
 
 The installed consumer includes only the public header (tests/installed-consumer/nesturbator_session.c:1-15). CMake links nesturbator_installed_consumer to libfuturo::libfuturo and requires C17; nesturbator_installed_link_check repeats the downstream link without sanitizer flags (tests/installed-consumer/CMakeLists.txt:238-270). Keep snapshot calls behind this installed public boundary.
@@ -195,7 +195,7 @@ The relocation script validates a mode, copies consumer sources into scratch, an
 
 ### Build inventory and evidence
 
-**Files:** CMakeLists.txt, scripts/check.sh, cmake/CheckContract.cmake, cmake/ValidateRequiredResults.cmake  
+**Files:** CMakeLists.txt, scripts/check.sh, cmake/CheckContract.cmake, cmake/ValidateRequiredResults.cmake
 **Analogs:** each file's existing required-test, traceability, and evidence paths.
 
 The CMake helper registers the CTest name, timeout, and required test/target manifests (CMakeLists.txt:28-33). The real-core test registration shows the target/library/pin/marker pattern (CMakeLists.txt:363-372); required relocated-consumer evidence rows are written at CMakeLists.txt:572-583.
@@ -208,7 +208,7 @@ Required-result validation counts a required result only when it passed, was reg
 
 ### Normative documentation
 
-**Files:** docs/contract.md, docs/nesturbator-profile.md  
+**Files:** docs/contract.md, docs/nesturbator-profile.md
 **Analogs:** current shared ownership/error clauses and selected-profile postcondition tables.
 
 docs/contract.md:108-118 defines status meanings and requires a postcondition for each result; docs/contract.md:48-53 defines caller-buffer aliasing; docs/contract.md:121-130 separates persistent media from host durability. Add snapshot ownership, opacity, serialization, no-progress, identity scope, failure atomicity, and separation from persistent media.
@@ -239,6 +239,6 @@ There is no current LibFuturo snapshot implementation, envelope, or failure-atom
 
 ## Metadata
 
-**Analog search scope:** tracked public header, src/, tests/, tests/installed-consumer/, cmake/, scripts/, and contract/profile docs.  
-**Tracked-source gate:** every source analog named above was confirmed by git ls-files -- path.  
+**Analog search scope:** tracked public header, src/, tests/, tests/installed-consumer/, cmake/, scripts/, and contract/profile docs.
+**Tracked-source gate:** every source analog named above was confirmed by git ls-files -- path.
 **Pattern extraction date:** 2026-11-05
