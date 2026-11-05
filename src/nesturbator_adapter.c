@@ -15,7 +15,39 @@
 #define LF_NESTURBATOR_AUDIO_RATE 48000U
 #define LF_NESTURBATOR_MAX_AUDIO_SAMPLES 799U
 #define LF_NESTURBATOR_MAX_CONTENT_BYTES (64U * 1024U * 1024U)
+#define LF_NESTURBATOR_MAX_SNAPSHOT_BYTES (128U * 1024U * 1024U)
 #define LF_NESTURBATOR_NATIVE_PALETTE_ENTRIES 512U
+
+#define LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES 212U
+#define LF_NESTURBATOR_SNAPSHOT_BUILD_ID_BYTES 64U
+#define LF_NESTURBATOR_SNAPSHOT_PROFILE_ID_BYTES 32U
+#define LF_NESTURBATOR_SNAPSHOT_CONFIGURATION_ID_BYTES 32U
+
+enum {
+  LF_SNAPSHOT_MAGIC_OFFSET = 0U,
+  LF_SNAPSHOT_VERSION_OFFSET = 8U,
+  LF_SNAPSHOT_HEADER_SIZE_OFFSET = 12U,
+  LF_SNAPSHOT_TOTAL_SIZE_OFFSET = 16U,
+  LF_SNAPSHOT_NATIVE_SIZE_OFFSET = 24U,
+  LF_SNAPSHOT_STATE_FORMAT_OFFSET = 32U,
+  LF_SNAPSHOT_CORE_ABI_OFFSET = 36U,
+  LF_SNAPSHOT_BEHAVIOR_REVISION_OFFSET = 40U,
+  LF_SNAPSHOT_BUILD_ID_OFFSET = 44U,
+  LF_SNAPSHOT_PROFILE_ID_OFFSET = 108U,
+  LF_SNAPSHOT_CONFIGURATION_ID_OFFSET = 140U,
+  LF_SNAPSHOT_LOAD_EPOCH_OFFSET = 172U,
+  LF_SNAPSHOT_CONTENT_SIZE_OFFSET = 180U,
+  LF_SNAPSHOT_CUMULATIVE_FRAMES_OFFSET = 188U,
+  LF_SNAPSHOT_CUMULATIVE_TICKS_OFFSET = 196U,
+  LF_SNAPSHOT_PENDING_BUTTONS_OFFSET = 204U,
+  LF_SNAPSHOT_FLAGS_OFFSET = 208U,
+  LF_SNAPSHOT_FLAG_POSITIVE_ADVANCE = 1U,
+  LF_SNAPSHOT_FLAG_HALTED = 2U,
+  LF_SNAPSHOT_FLAG_TICKS_VALID = 4U,
+  LF_SNAPSHOT_KNOWN_FLAGS = 7U,
+};
+
+static const uint8_t k_snapshot_magic[8] = {'L', 'F', 'S', 'N', 'A', 'P', '1', 0};
 
 static const char k_profile_id[] = "nesturbator-ntsc-v1";
 static const char k_media_identity[] = "nesturbator-save-ram-v1";
@@ -34,6 +66,7 @@ struct lf_nesturbator_state {
   uint64_t cumulative_frames;
   uint64_t cumulative_ticks;
   uint64_t media_generation_base;
+  uint64_t successful_load_epoch;
   uint32_t pending_buttons;
   size_t content_size_bytes;
   int loaded;
@@ -268,12 +301,16 @@ lf_status lf_nesturbator_load(lf_nesturbator_state *state,
   if (request->content_size_bytes > LF_NESTURBATOR_MAX_CONTENT_BYTES) {
     return LF_LIMIT_EXCEEDED;
   }
+  if (state->successful_load_epoch == UINT64_MAX) {
+    return LF_LIMIT_EXCEEDED;
+  }
 
   core_status = nesturbator_load_cartridge(state->core, request->content_data,
                                             request->content_size_bytes);
   if (core_status != NESTURBATOR_OK) {
     return map_core_status(core_status);
   }
+  state->successful_load_epoch += 1U;
   state->loaded = 1;
   state->positive_advance_started = 0;
   state->halted = 0;
@@ -461,6 +498,379 @@ static lf_status get_save_span(lf_nesturbator_state *state, uint8_t **data,
   }
   return LF_OK;
 }
+
+static void snapshot_put_u32(uint8_t output[4], uint32_t value) {
+  size_t index = 0U;
+  for (index = 0U; index < 4U; ++index) {
+    output[index] = (uint8_t)(value >> (unsigned int)(index * 8U));
+  }
+}
+
+static uint32_t snapshot_get_u32(const uint8_t input[4]) {
+  uint32_t value = 0U;
+  size_t index = 0U;
+  for (index = 0U; index < 4U; ++index) {
+    value |= (uint32_t)input[index] << (unsigned int)(index * 8U);
+  }
+  return value;
+}
+
+static void snapshot_put_u64(uint8_t output[8], uint64_t value) {
+  size_t index = 0U;
+  for (index = 0U; index < 8U; ++index) {
+    output[index] = (uint8_t)(value >> (unsigned int)(index * 8U));
+  }
+}
+
+static uint64_t snapshot_get_u64(const uint8_t input[8]) {
+  uint64_t value = 0U;
+  size_t index = 0U;
+  for (index = 0U; index < 8U; ++index) {
+    value |= (uint64_t)input[index] << (unsigned int)(index * 8U);
+  }
+  return value;
+}
+
+static int snapshot_size_to_u64(size_t value, uint64_t *out) {
+  if (out == NULL) {
+    return 0;
+  }
+#if SIZE_MAX > UINT64_MAX
+  if (value > (size_t)UINT64_MAX) {
+    return 0;
+  }
+#endif
+  *out = (uint64_t)value;
+  return 1;
+}
+
+static int snapshot_u64_to_size(uint64_t value, size_t *out) {
+  if (out == NULL) {
+    return 0;
+  }
+#if SIZE_MAX < UINT64_MAX
+  if (value > (uint64_t)SIZE_MAX) {
+    return 0;
+  }
+#endif
+  *out = (size_t)value;
+  return 1;
+}
+
+static int snapshot_write_identity(uint8_t *destination, size_t capacity,
+                                   const char *identity) {
+  size_t length = 0U;
+  if (destination == NULL || identity == NULL) {
+    return 0;
+  }
+  length = strlen(identity);
+  if (length >= capacity) {
+    return 0;
+  }
+  memset(destination, 0, capacity);
+  memcpy(destination, identity, length);
+  return 1;
+}
+
+static int snapshot_identity_matches(const uint8_t *encoded, size_t capacity,
+                                     const char *identity) {
+  size_t length = 0U;
+  size_t index = 0U;
+  if (encoded == NULL || identity == NULL) {
+    return 0;
+  }
+  length = strlen(identity);
+  if (length >= capacity || memcmp(encoded, identity, length) != 0) {
+    return 0;
+  }
+  for (index = length; index < capacity; ++index) {
+    if (encoded[index] != 0U) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static uint32_t snapshot_continuation_flags(
+    const lf_nesturbator_state *state) {
+  uint32_t flags = 0U;
+  if (state->positive_advance_started) {
+    flags |= LF_SNAPSHOT_FLAG_POSITIVE_ADVANCE;
+  }
+  if (state->halted) {
+    flags |= LF_SNAPSHOT_FLAG_HALTED;
+  }
+  if (state->ticks_valid) {
+    flags |= LF_SNAPSHOT_FLAG_TICKS_VALID;
+  }
+  return flags;
+}
+
+static int snapshot_build_header(const lf_nesturbator_state *state,
+                                 size_t native_bytes, size_t total_bytes,
+                                 uint8_t header[LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES]) {
+  uint64_t total_bytes_u64 = 0U;
+  uint64_t native_bytes_u64 = 0U;
+  uint64_t content_size_u64 = 0U;
+  if (state == NULL || header == NULL ||
+      !snapshot_size_to_u64(total_bytes, &total_bytes_u64) ||
+      !snapshot_size_to_u64(native_bytes, &native_bytes_u64) ||
+      !snapshot_size_to_u64(state->content_size_bytes, &content_size_u64)) {
+    return 0;
+  }
+  memset(header, 0, LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES);
+  memcpy(header + LF_SNAPSHOT_MAGIC_OFFSET, k_snapshot_magic,
+         sizeof(k_snapshot_magic));
+  snapshot_put_u32(header + LF_SNAPSHOT_VERSION_OFFSET, 1U);
+  snapshot_put_u32(header + LF_SNAPSHOT_HEADER_SIZE_OFFSET,
+                   LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES);
+  snapshot_put_u64(header + LF_SNAPSHOT_TOTAL_SIZE_OFFSET, total_bytes_u64);
+  snapshot_put_u64(header + LF_SNAPSHOT_NATIVE_SIZE_OFFSET, native_bytes_u64);
+  snapshot_put_u32(header + LF_SNAPSHOT_STATE_FORMAT_OFFSET,
+                   NESTURBATOR_STATE_FORMAT_VERSION);
+  snapshot_put_u32(header + LF_SNAPSHOT_CORE_ABI_OFFSET,
+                   NESTURBATOR_ABI_VERSION);
+  snapshot_put_u32(header + LF_SNAPSHOT_BEHAVIOR_REVISION_OFFSET,
+                   NESTURBATOR_BEHAVIOUR_REVISION);
+  if (!snapshot_write_identity(
+          header + LF_SNAPSHOT_BUILD_ID_OFFSET,
+          LF_NESTURBATOR_SNAPSHOT_BUILD_ID_BYTES, k_build_id) ||
+      !snapshot_write_identity(
+          header + LF_SNAPSHOT_PROFILE_ID_OFFSET,
+          LF_NESTURBATOR_SNAPSHOT_PROFILE_ID_BYTES, k_profile_id) ||
+      !snapshot_write_identity(
+          header + LF_SNAPSHOT_CONFIGURATION_ID_OFFSET,
+          LF_NESTURBATOR_SNAPSHOT_CONFIGURATION_ID_BYTES,
+          k_configuration_id)) {
+    return 0;
+  }
+  snapshot_put_u64(header + LF_SNAPSHOT_LOAD_EPOCH_OFFSET,
+                   state->successful_load_epoch);
+  snapshot_put_u64(header + LF_SNAPSHOT_CONTENT_SIZE_OFFSET,
+                   content_size_u64);
+  snapshot_put_u64(header + LF_SNAPSHOT_CUMULATIVE_FRAMES_OFFSET,
+                   state->cumulative_frames);
+  snapshot_put_u64(header + LF_SNAPSHOT_CUMULATIVE_TICKS_OFFSET,
+                   state->cumulative_ticks);
+  snapshot_put_u32(header + LF_SNAPSHOT_PENDING_BUTTONS_OFFSET,
+                   state->pending_buttons);
+  snapshot_put_u32(header + LF_SNAPSHOT_FLAGS_OFFSET,
+                   snapshot_continuation_flags(state));
+  return 1;
+}
+
+static lf_status get_snapshot_native_size(lf_nesturbator_state *state,
+                                          size_t *native_bytes,
+                                          size_t *total_bytes) {
+  uint8_t *save_data = NULL;
+  size_t save_bytes = 0U;
+  size_t state_bytes = 0U;
+  lf_status status = LF_OK;
+  if (state == NULL || native_bytes == NULL || total_bytes == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (!state->loaded) {
+    return LF_INVALID_ARGUMENT;
+  }
+  status = get_save_span(state, &save_data, &save_bytes);
+  if (status == LF_OK) {
+    return LF_UNSUPPORTED;
+  }
+  if (status != LF_UNSUPPORTED) {
+    return status;
+  }
+  state_bytes = nesturbator_state_size(state->core);
+  if (state_bytes == 0U) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (state_bytes >
+          (size_t)LF_NESTURBATOR_MAX_SNAPSHOT_BYTES -
+              (size_t)LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  *native_bytes = state_bytes;
+  *total_bytes = (size_t)LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES + state_bytes;
+  return LF_OK;
+}
+
+static int snapshot_continuation_is_valid(uint64_t cumulative_frames,
+                                          uint64_t cumulative_ticks,
+                                          uint32_t pending_buttons,
+                                          uint32_t flags) {
+  const int positive_advance_started =
+      (flags & LF_SNAPSHOT_FLAG_POSITIVE_ADVANCE) != 0U;
+  const int halted = (flags & LF_SNAPSHOT_FLAG_HALTED) != 0U;
+  const int ticks_valid = (flags & LF_SNAPSHOT_FLAG_TICKS_VALID) != 0U;
+  if ((flags & ~(uint32_t)LF_SNAPSHOT_KNOWN_FLAGS) != 0U ||
+      (pending_buttons & ~LF_NESTURBATOR_INPUT_MASK) != 0U ||
+      cumulative_frames > (uint64_t)UINT32_MAX ||
+      (cumulative_frames > 0U && !ticks_valid) ||
+      (ticks_valid && cumulative_ticks == 0U) ||
+      (!ticks_valid && cumulative_ticks != 0U) ||
+      ((halted || ticks_valid) && !positive_advance_started)) {
+    return 0;
+  }
+  return 1;
+}
+
+lf_status lf_nesturbator_get_snapshot_size(lf_nesturbator_state *state,
+                                            size_t *required_bytes) {
+  size_t native_bytes = 0U;
+  size_t total_bytes = 0U;
+  const lf_status status =
+      get_snapshot_native_size(state, &native_bytes, &total_bytes);
+  (void)native_bytes;
+  if (status != LF_OK) {
+    return status;
+  }
+  if (required_bytes == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  *required_bytes = total_bytes;
+  return LF_OK;
+}
+
+lf_status lf_nesturbator_capture_snapshot(lf_nesturbator_state *state,
+                                           uint8_t *destination,
+                                           size_t capacity_bytes) {
+  uint8_t header[LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES];
+  size_t native_bytes = 0U;
+  size_t total_bytes = 0U;
+  nesturbator_status core_status = NESTURBATOR_OK;
+  lf_status status = LF_OK;
+  if (state == NULL || destination == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  status = get_snapshot_native_size(state, &native_bytes, &total_bytes);
+  if (status != LF_OK) {
+    return status;
+  }
+  if (capacity_bytes < total_bytes) {
+    return LF_BUFFER_TOO_SMALL;
+  }
+  if (!snapshot_build_header(state, native_bytes, total_bytes, header)) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  core_status = nesturbator_save_state(
+      state->core, destination + LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES,
+      native_bytes);
+  if (core_status != NESTURBATOR_OK) {
+    return map_core_status(core_status);
+  }
+  memcpy(destination, header, sizeof(header));
+  return LF_OK;
+}
+
+lf_status lf_nesturbator_restore_snapshot(lf_nesturbator_state *state,
+                                           const uint8_t *source,
+                                           size_t extent_bytes) {
+  uint64_t total_bytes_u64 = 0U;
+  uint64_t native_bytes_u64 = 0U;
+  uint64_t content_size_u64 = 0U;
+  uint64_t cumulative_frames = 0U;
+  uint64_t cumulative_ticks = 0U;
+  uint64_t expected_content_size_u64 = 0U;
+  uint32_t pending_buttons = 0U;
+  uint32_t flags = 0U;
+  size_t encoded_total_bytes = 0U;
+  size_t encoded_native_bytes = 0U;
+  size_t expected_native_bytes = 0U;
+  size_t expected_total_bytes = 0U;
+  nesturbator_status core_status = NESTURBATOR_OK;
+  lf_status status = LF_OK;
+  if (state == NULL || source == NULL || extent_bytes == 0U) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (extent_bytes > (size_t)LF_NESTURBATOR_MAX_SNAPSHOT_BYTES) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  if (extent_bytes < (size_t)LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES) {
+    return LF_INVALID_ARGUMENT;
+  }
+  status = get_snapshot_native_size(state, &expected_native_bytes,
+                                    &expected_total_bytes);
+  if (status != LF_OK) {
+    return status;
+  }
+  if (memcmp(source + LF_SNAPSHOT_MAGIC_OFFSET, k_snapshot_magic,
+             sizeof(k_snapshot_magic)) != 0 ||
+      snapshot_get_u32(source + LF_SNAPSHOT_VERSION_OFFSET) != 1U ||
+      snapshot_get_u32(source + LF_SNAPSHOT_HEADER_SIZE_OFFSET) !=
+          (uint32_t)LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES) {
+    return LF_INVALID_ARGUMENT;
+  }
+  total_bytes_u64 = snapshot_get_u64(source + LF_SNAPSHOT_TOTAL_SIZE_OFFSET);
+  native_bytes_u64 = snapshot_get_u64(source + LF_SNAPSHOT_NATIVE_SIZE_OFFSET);
+  content_size_u64 = snapshot_get_u64(source + LF_SNAPSHOT_CONTENT_SIZE_OFFSET);
+  cumulative_frames =
+      snapshot_get_u64(source + LF_SNAPSHOT_CUMULATIVE_FRAMES_OFFSET);
+  cumulative_ticks =
+      snapshot_get_u64(source + LF_SNAPSHOT_CUMULATIVE_TICKS_OFFSET);
+  pending_buttons =
+      snapshot_get_u32(source + LF_SNAPSHOT_PENDING_BUTTONS_OFFSET);
+  flags = snapshot_get_u32(source + LF_SNAPSHOT_FLAGS_OFFSET);
+  if (total_bytes_u64 > (uint64_t)LF_NESTURBATOR_MAX_SNAPSHOT_BYTES ||
+      !snapshot_u64_to_size(total_bytes_u64, &encoded_total_bytes) ||
+      !snapshot_u64_to_size(native_bytes_u64, &encoded_native_bytes)) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  if (!snapshot_size_to_u64(state->content_size_bytes,
+                            &expected_content_size_u64) ||
+      encoded_total_bytes != extent_bytes ||
+      encoded_total_bytes != expected_total_bytes ||
+      encoded_native_bytes != expected_native_bytes ||
+      encoded_native_bytes != extent_bytes -
+                                  (size_t)LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES ||
+      snapshot_get_u32(source + LF_SNAPSHOT_STATE_FORMAT_OFFSET) !=
+          NESTURBATOR_STATE_FORMAT_VERSION ||
+      snapshot_get_u32(source + LF_SNAPSHOT_CORE_ABI_OFFSET) !=
+          NESTURBATOR_ABI_VERSION ||
+      snapshot_get_u32(source + LF_SNAPSHOT_BEHAVIOR_REVISION_OFFSET) !=
+          NESTURBATOR_BEHAVIOUR_REVISION ||
+      !snapshot_identity_matches(
+          source + LF_SNAPSHOT_BUILD_ID_OFFSET,
+          LF_NESTURBATOR_SNAPSHOT_BUILD_ID_BYTES, k_build_id) ||
+      !snapshot_identity_matches(
+          source + LF_SNAPSHOT_PROFILE_ID_OFFSET,
+          LF_NESTURBATOR_SNAPSHOT_PROFILE_ID_BYTES, k_profile_id) ||
+      !snapshot_identity_matches(
+          source + LF_SNAPSHOT_CONFIGURATION_ID_OFFSET,
+          LF_NESTURBATOR_SNAPSHOT_CONFIGURATION_ID_BYTES,
+          k_configuration_id) ||
+      snapshot_get_u64(source + LF_SNAPSHOT_LOAD_EPOCH_OFFSET) !=
+          state->successful_load_epoch ||
+      content_size_u64 != expected_content_size_u64 ||
+      !snapshot_continuation_is_valid(cumulative_frames, cumulative_ticks,
+                                      pending_buttons, flags)) {
+    return LF_INVALID_ARGUMENT;
+  }
+  core_status = nesturbator_load_state(
+      state->core,
+      source + LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES,
+      encoded_native_bytes);
+  if (core_status != NESTURBATOR_OK) {
+    return map_core_status(core_status);
+  }
+  state->cumulative_frames = cumulative_frames;
+  state->cumulative_ticks = cumulative_ticks;
+  state->pending_buttons = pending_buttons;
+  state->positive_advance_started =
+      (flags & LF_SNAPSHOT_FLAG_POSITIVE_ADVANCE) != 0U;
+  state->halted = (flags & LF_SNAPSHOT_FLAG_HALTED) != 0U;
+  state->ticks_valid = (flags & LF_SNAPSHOT_FLAG_TICKS_VALID) != 0U;
+  return LF_OK;
+}
+
+#if defined(LF_NESTURBATOR_TESTING)
+lf_status lf_nesturbator_set_load_epoch_for_testing(
+    lf_nesturbator_state *state, uint64_t load_epoch) {
+  if (state == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  state->successful_load_epoch = load_epoch;
+  return LF_OK;
+}
+#endif
 
 lf_status lf_nesturbator_copy_media(lf_nesturbator_state *state,
                                     uint8_t *destination,

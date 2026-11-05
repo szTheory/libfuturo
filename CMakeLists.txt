@@ -88,6 +88,7 @@ target_include_directories(libfuturo_test PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
 target_compile_definitions(libfuturo_test PRIVATE
+  LF_NESTURBATOR_TESTING=1
   "LF_BUILD_ID=\"${LIBFUTURO_BUILD_ID}\""
   "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
 
@@ -362,7 +363,11 @@ set_tests_properties(nesturbator_probe PROPERTIES
 
 add_executable(nesturbator_session tests/nesturbator_session.c)
 target_link_libraries(nesturbator_session PRIVATE libfuturo_test)
+target_include_directories(nesturbator_session PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
 target_compile_definitions(nesturbator_session PRIVATE
+  LF_NESTURBATOR_TESTING=1
   "LIBFUTURO_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
 add_required_consumer_test(nesturbator_session nesturbator_session)
 set_tests_properties(nesturbator_session PROPERTIES

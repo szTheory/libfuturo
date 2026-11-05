@@ -325,6 +325,11 @@ lf_status lf_get_capability(const char *profile_id,
       *supported = 1U;
       return LF_OK;
     case LF_CAP_SNAPSHOT:
+      if (is_nesturbator_profile(profile_id)) {
+        *supported = 1U;
+        return LF_OK;
+      }
+      return LF_UNSUPPORTED;
     case LF_CAP_HARDWARE_VIDEO:
     case LF_CAP_CONCURRENT_USE:
       return LF_UNSUPPORTED;
@@ -589,3 +594,53 @@ lf_status lf_import_media(lf_instance *instance, const char *identity,
   memcpy(instance->media, source, LF_SYNTHETIC_MEDIA_EXTENT);
   return LF_OK;
 }
+
+lf_status lf_get_snapshot_size(lf_instance *instance,
+                               size_t *required_bytes) {
+  if (instance == NULL || required_bytes == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
+    return lf_nesturbator_get_snapshot_size(instance->nesturbator,
+                                             required_bytes);
+  }
+  return LF_UNSUPPORTED;
+}
+
+lf_status lf_capture_snapshot(lf_instance *instance, uint8_t *destination,
+                              size_t capacity_bytes) {
+  if (instance == NULL || destination == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
+    return lf_nesturbator_capture_snapshot(instance->nesturbator,
+                                            destination, capacity_bytes);
+  }
+  return LF_UNSUPPORTED;
+}
+
+lf_status lf_restore_snapshot(lf_instance *instance, const uint8_t *source,
+                              size_t extent_bytes) {
+  if (instance == NULL || source == NULL || extent_bytes == 0U) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
+    return lf_nesturbator_restore_snapshot(instance->nesturbator, source,
+                                            extent_bytes);
+  }
+  return LF_UNSUPPORTED;
+}
+
+#if defined(LF_NESTURBATOR_TESTING)
+lf_status lf_test_set_nesturbator_load_epoch(lf_instance *instance,
+                                              uint64_t load_epoch) {
+  if (instance == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (instance->owner_kind != LF_OWNER_NESTURBATOR) {
+    return LF_UNSUPPORTED;
+  }
+  return lf_nesturbator_set_load_epoch_for_testing(instance->nesturbator,
+                                                    load_epoch);
+}
+#endif
