@@ -3,7 +3,7 @@
 ## Milestones
 
 - ✅ **v1.4 In-Process Machine-State Contract Proof** — Phase 11 (shipped 2026-11-05)
-- 📋 **v1.5 Battery-Backed Snapshot and Save Recovery** — Phase 12 (roadmap awaiting approval)
+- 📋 **v1.5 Battery-Backed Snapshot and Save Recovery** — Phase 12 (roadmap approved; not started)
 
 ## Milestone v1.5 — Battery-Backed Snapshot and Save Recovery
 

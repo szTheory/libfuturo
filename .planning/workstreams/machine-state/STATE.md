@@ -74,7 +74,7 @@ Progress: [░░░░░░░░░░] 0%
 
 ### Pending Todos
 
-- Phase 12 has not been planned or implemented; its roadmap is awaiting owner approval.
+- Phase 12's roadmap is approved; discussion, planning, and implementation have not started. Next: $gsd-discuss-phase 12 --ws machine-state.
 - No remaining v1.4 tasks. The milestone roadmap, requirements, audit, and Phase 11 records are archived under milestones/.
 
 ### Blockers/Concerns
@@ -95,4 +95,4 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Operator Next Steps
 
-- Review and approve or adjust the Phase 12 roadmap. After approval, use $gsd-plan-phase 12 --ws machine-state to create its plans; implementation remains outside this milestone-definition task.
+- Run $gsd-discuss-phase 12 --ws machine-state to gather Phase 12 context before creating implementation plans; implementation remains outside this milestone-definition task.
