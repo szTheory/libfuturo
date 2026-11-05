@@ -38,8 +38,8 @@ overrides_applied: 0
 # Phase 11: In-Process Snapshot Capture and Restore Verification
 
 **Phase Goal:** A host can query the accepted snapshot capability, capture a bounded checkpoint, restore it into the same live instance, and trust that invalid restore requests leave its active machine unchanged.
-**Verified:** 2026-11-05T16:25:19Z  
-**Status:** passed  
+**Verified:** 2026-11-05T16:25:19Z
+**Status:** passed
 **Re-verification:** No — initial verification
 
 ## Goal Achievement
@@ -121,5 +121,5 @@ No gaps found. The phase goal is achieved for the accepted local macOS arm64 pro
 - **Orchestration:** Verification was completed inline because this session's orchestration policy prohibits subagent dispatch.
 
 ---
-*Verified: 2026-11-05T16:25:19Z*  
+*Verified: 2026-11-05T16:25:19Z*
 *Verifier: Codex (inline goal-backward verification)*
