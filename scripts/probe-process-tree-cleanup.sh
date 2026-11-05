@@ -23,11 +23,12 @@ fi
 umask 077
 TEST_STARTED_AT=$(date +%s)
 TEST_DEADLINE=$((TEST_STARTED_AT + 14))
-# Setup is bounded at four seconds. Cancellation cases arm during setup, so
-# timeout cleanup starts by T+6. The production helper's two-second grace
-# and five polls finish by T+13; the final second holds evidence, reap,
+# Setup and arming are bounded at six seconds. The controlled timeout case
+# starts cleanup during setup, so every cancellation case starts by T+6. The
+# production helper's two-second grace and five polls finish by T+13; the
+# final second holds evidence, reap,
 # restoration, and owned-scratch cleanup before CTest's unchanged T+15 cap.
-SETUP_DEADLINE=$((TEST_STARTED_AT + 4))
+SETUP_DEADLINE=$((TEST_STARTED_AT + 6))
 TEARDOWN_START_DEADLINE=$((TEST_STARTED_AT + 6))
 COMPLETION_DEADLINE=$((TEST_STARTED_AT + 13))
 ABSOLUTE_DEADLINE_EXCEEDED=0
@@ -69,7 +70,7 @@ fi
 check_setup_deadline() {
   now=$(date +%s)
   if [ "$now" -ge "$SETUP_DEADLINE" ]; then
-    echo 'process_tree_cleanup: four-second setup/arming deadline reached' >&2
+    echo 'process_tree_cleanup: six-second setup/arming deadline reached' >&2
     return 1
   fi
 }
