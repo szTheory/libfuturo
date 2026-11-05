@@ -1,6 +1,6 @@
 # Phase 12 plan 12-04 handoff
 
-**Status:** Implementation and focused battery gates are complete. Phase 12 qualification remains open because the final canonical check failed in the unrelated installed macOS host timing route.
+**Status:** Complete. The canonical local gate passed after identifying and correcting the execution environment for the macOS host route.
 
 ## Completed and committed
 
@@ -18,10 +18,12 @@ Relevant implementation commits: `725a252`, `494e700`, `7b586d6`, and `749c725`.
 - Passed: `required_result_controls`, including complete-report acceptance and the independent negative controls.
 - Passed: `./tests/installed-consumer/relocate-consumer.sh --save-restart`; the report under `build/check/relocation-reports/` contains the current pin, installed artifacts, full-span restore marker, failed-replacement preservation, successful reopen, and oracle-control evidence.
 - Passed: actual battery consumer report validation against the relocated report.
-- Failed: `./scripts/check.sh` returned nonzero because CTest `installed_macos_host` failed `host_timing`. AVFAudio threw `required condition is false: comp != nullptr` while constructing `AVAudioPlayerNode` in `run_audio_close_history`, before playback. The host stage then had no required success report, so the aggregator recorded both the failed host test and missing host report. The battery source and installed consumer rows passed.
+- Passed: `./scripts/check.sh` outside the workspace sandbox. All 35 top-level CTests and 42 required result rows passed; the relocated save/restart consumer passed.
+- Passed: installed macOS host report `build/check/relocation-reports/relocate-libfuturo-relocate.tzQ0a0.txt`, including `host_timing`, `host_audio`, and real playback evidence.
+- Passed: battery recovery marker and installed artifact identities in `build/check/relocation-reports/relocate-libfuturo-relocate.d90ZfC.txt`.
+- Root cause: the workspace sandbox exposes zero AudioToolbox components to the test process. The same read-only probe outside the sandbox found 129 system components, after which the unchanged canonical host test passed. No source or test was skipped or weakened.
+- The canonical identity and required-result rows are preserved in `build/check/verification-identity.txt`.
 
-The full route was not retried after this failure: the host failure was outside the Phase 12 code changes and no cause-specific correction was made. Its log and report are in `build/check/ctest-output.log` and `build/check/relocation-reports/host-failures/`.
+## Closeout
 
-## Next action
-
-The maintainer acts next. Resolve the AVAudioPlayerNode/CoreAudio construction failure with a cause-specific correction, then run `$gsd-execute-phase 12 --ws machine-state` to rerun the canonical gate and finish Phase 12 verification. Keep the phase and its requirements incomplete until that gate passes. No hosted CI, hardware run, release, publication, or sibling-repository operation was performed.
+Phase 12 verification and requirement tracking are complete. The next actor is the maintainer, who can clear context and choose the next milestone workflow. No hosted CI, hardware run, release, publication, or sibling-repository operation was performed.

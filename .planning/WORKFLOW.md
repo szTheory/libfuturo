@@ -36,6 +36,8 @@ Default to **zero user-run verification/UAT tasks**. The agent runs commands, re
 
 Use the same canonical commands locally and in CI, deterministic lawful fixtures and fresh relevant state/artifacts. Calibrate consequential gates with small deliberate failures or boundary controls. Distinguish required failure, unexpected skip/cancel/missing evidence, advisory results and unsupported profiles. Preserve artifact/source identity when testing packaged consumers and releases.
 
+On the managed macOS 26.6.2/arm64 host, the restricted workspace sandbox reports zero AudioToolbox components and `AVAudioPlayerNode` construction aborts before playback. A read-only probe outside the sandbox found 129 registered components, and the unchanged canonical host gate passed there. For future native audio qualification on this host, check component availability outside the sandbox before diagnosing the product or weakening the required host test; repeat the probe on other machines rather than assuming the same cause.
+
 ## Execution summaries and verification
 
 For completed GSD plans, record real delivered outcomes in the existing SUMMARY frontmatter using `requirements-completed` and a structured `coverage` list. Each coverage entry carries the installed GSD fields: `id`, `description`, `requirement`, `verification` entries (`kind`, `ref`, `status`), and Boolean `human_judgment`. Use explicit block-style YAML and real verification references/statuses. Set `human_judgment: false` for agent-verifiable engineering behavior; use true only for an actual user-dependent judgment and include its rationale. Never use empty coverage to hide delivered but unverified work.
