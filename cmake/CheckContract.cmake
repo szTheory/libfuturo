@@ -132,12 +132,54 @@ require_text("include/libfuturo/libfuturo.h" "lf_get_snapshot_size"
   "public snapshot declarations")
 require_text("include/libfuturo/libfuturo.h" "LF_INVALID_ARGUMENT"
   "public unloaded snapshot status")
-require_text("include/libfuturo/libfuturo.h" "LF_UNSUPPORTED"
-  "public battery-backed snapshot status")
+require_text("include/libfuturo/libfuturo.h"
+  "generated battery-backed MMC1 fixture"
+  "public battery-backed snapshot route")
 require_text("docs/nesturbator-profile.md"
   "Machine snapshot capture and restore" "Nesturbator snapshot profile rules")
 require_text("docs/nesturbator-profile.md" "128 MiB"
   "Nesturbator snapshot extent limit")
+require_text("docs/contract.md" "profile-defined core media-change token"
+  "profile-defined shared media generation rule")
+require_text("docs/contract.md" "failed pre-rename staging write"
+  "prior selected-save recovery obligation")
+require_text("docs/nesturbator-profile.md" "increases by exactly one"
+  "changed-byte restore generation rule")
+require_text("docs/nesturbator-profile.md" "does not increase"
+  "identical-byte restore generation rule")
+require_text("docs/nesturbator-profile.md"
+  "not qualified by this route" "exact profile qualification boundary")
+require_text("docs/nesturbator-save-fixture.md"
+  "same-successful-load-session" "fixture snapshot session boundary")
+require_text("docs/nesturbator-save-fixture.md"
+  "2,144,280 cumulative NES half-master ticks"
+  "independent literal progress oracle")
+require_text("docs/nesturbator-save-fixture.md"
+  "799 mono signed-16 audio samples all equal to zero"
+  "independent literal audio oracle")
+require_text("docs/nesturbator-save-fixture.md"
+  "[0x03, 0x00, ...]" "complete battery media oracle")
+require_text("tests/nesturbator_save_oracle.h"
+  "LF_BATTERY_SNAPSHOT_REPLAY_TICKS UINT64_C(2144280)"
+  "source battery replay oracle literal")
+require_text("tests/nesturbator_save_oracle.h"
+  "LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLES 799U"
+  "source battery audio oracle literal")
+require_text("tests/nesturbator_session.c"
+  "exercise_battery_snapshot_recovery"
+  "source battery snapshot recovery assertion")
+require_text("tests/installed-consumer/nesturbator_session.c"
+  "exercise_installed_battery_snapshot_recovery"
+  "installed battery snapshot recovery assertion")
+foreach(_consumer IN ITEMS
+    tests/nesturbator_session.c
+    tests/installed-consumer/nesturbator_session.c)
+  require_text("${_consumer}"
+    "refusal-vector=continuation,media,generation,selected-save,ack"
+    "source/installed refusal and host acknowledgment assertion")
+  require_text("${_consumer}" "battery_snapshot_advance_literal"
+    "source/installed independent literal replay assertion")
+endforeach()
 require_text("tests/nesturbator_session.c"
   "snapshot envelope rejection preserves literal continuation"
   "snapshot refusal continuation assertion")
@@ -152,6 +194,6 @@ require_text("tests/nesturbator_session.c"
   "snapshot wrong continuation oracle" "snapshot negative oracle control")
 
 message(STATUS
-  "contract traceability: shared obligations, INDEX8/cadence, and snapshot rules map to the public API, profiles, examples, and executable assertions")
+  "contract traceability: shared obligations, INDEX8/cadence, battery snapshot/save rules, and literal consumer evidence are linked")
 
 include("${CMAKE_CURRENT_LIST_DIR}/ValidateMuhtariDocs.cmake")
