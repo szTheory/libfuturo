@@ -4,17 +4,18 @@ milestone: v1.5
 milestone_name: Battery-Backed Snapshot and Save Recovery
 current_phase: 12
 current_phase_name: Battery-Backed Snapshot and Save Recovery
+current_plan: 3
 status: executing
-stopped_at: Phase 12 planned
-last_updated: "2026-11-05T20:31:30.000Z"
+stopped_at: Completed 12-01-PLAN.md
+last_updated: "2026-11-05T21:39:08.739Z"
 last_activity: 2026-11-05
-last_activity_desc: Phase 12 planned in four dependency-ordered waves; independent plan review passed.
-state_head: 12b3651
+last_activity_desc: Phase 12 execution started
+state_head: 3d8c87a3c35669f33f8691cdffa0254b82d39c57
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 4
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -25,25 +26,33 @@ progress:
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, [v1.5 requirements](REQUIREMENTS.md) and [roadmap](ROADMAP.md) for this workstream's selected outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for the rationale, source map, alternatives, and future identity boundaries. The [v1.4 requirements archive](milestones/v1.4-REQUIREMENTS.md) retains the completed baseline.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 12 planned; ready for execution.
+**Current focus:** Phase 12 — Battery-Backed Snapshot and Save Recovery
 
 ## Current Position
 
-Phase: 12 (Battery-Backed Snapshot and Save Recovery) — READY TO EXECUTE
+Phase: 12 (Battery-Backed Snapshot and Save Recovery) — EXECUTING
+Current Plan: 2
+Total Plans in Phase: 4
 Plans: 4 (dependency-ordered across four waves)
 Status: Ready to execute
-Last activity: 2026-11-05 — Phase 12 plans reviewed and saved.
+Last activity: 2026-11-05 — Completed 12-01; executing 12-02
 
 Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
-- Current milestone plans completed: 0
+- Current milestone plans completed: 1
 - Historical v1.4: 4 completed Phase 11 plans in four dependency-ordered waves; 106 min execution time.
 - Phase 11 P01: 24 min, 1 task, 6 files.
 - Phase 11 P02: 13 min, 2 tasks, 8 files.
 - Phase 11 P03: 14 min, 1 task, 3 files.
 - Phase 11 P04: 55 min, 1 task, 6 files.
+
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 12 P01 | 45 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -74,7 +83,7 @@ Progress: [░░░░░░░░░░] 0%
 
 ### Pending Todos
 
-- Phase 12 planning is complete; implementation and acceptance checks have not run. Next: $gsd-execute-phase 12 --ws machine-state.
+- Phase 12 execution is in progress. Plan 12-01 is complete; continue with 12-02, then 12-03 and 12-04.
 - No remaining v1.4 tasks. The milestone roadmap, requirements, audit, and Phase 11 records are archived under milestones/.
 
 ### Blockers/Concerns
@@ -82,16 +91,17 @@ Progress: [░░░░░░░░░░] 0%
 - No Phase 11 blockers remain. Its final reports bind the local macOS arm64 evidence to source commit `f78aed302aac43c525abd640473129e67aef34e0`; `source_worktree=dirty` reflects preserved pre-existing untracked user files.
 - v1.3 Phase 9 remains blocked on release-bound receipt and qualification evidence in `nes-through-libfuturo`. v1.5 does not remove that gate or qualify the reported candidate; its v0.1.12 source route is not a substitute for the gameplay package/profile/scenario receipt.
 - v1.4 is archived with its passing audit and local macOS arm64 evidence. This does not authorize changes to the separate v1.3 release gate.
-- Battery-backed snapshots remain unsupported until Phase 12 resolves and qualifies the battery-media/revision effects. No v1.5 implementation or acceptance checks have run.
+- Battery-backed snapshots remain unqualified until the Phase 12 source/installed evidence and public contract pass together. Plan 12-01 implementation and focused checks now pass; plan 12-04 owns final qualification.
 - Hosted allowance remains spent. No sibling-repository changes/runs, hosted CI, hardware, release, or publication is authorized; existing external stops remain in force.
+- The canonical ./scripts/check.sh still fails its installed_macos_host/host_timing row: AVFAudio aborts at AVAudioPlayerNode construction (comp != nullptr) before playback; exact Phase 12 QUAL-01 qualification remains pending until final evidence gates pass.
 
 ## Session Continuity
 
-**Last session:** 2026-11-05
-**Stopped At:** Phase 12 planned; checker passed
+**Last session:** 2026-11-05T21:38:57.325Z
+**Stopped At:** Completed 12-01-PLAN.md
 **Next actor:** Maintainer (Phase 12 execution)
-**Next command:** $gsd-execute-phase 12 --ws machine-state — execute the four reviewed plans and their in-scope checks.
-**Resume File:** .planning/workstreams/machine-state/phases/12-battery-backed-snapshot-and-save-recovery/12-01-PLAN.md
+**Next command:** $gsd-execute-phase 12 --ws machine-state — continue with plan 12-02 and its in-scope checks.
+**Resume File:** .planning/workstreams/machine-state/phases/12-battery-backed-snapshot-and-save-recovery/12-02-PLAN.md
 
 ## Operator Next Steps
 

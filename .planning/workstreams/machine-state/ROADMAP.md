@@ -3,7 +3,7 @@
 ## Milestones
 
 - ✅ **v1.4 In-Process Machine-State Contract Proof** — Phase 11 (shipped 2026-11-05)
-- 📋 **v1.5 Battery-Backed Snapshot and Save Recovery** — Phase 12 (roadmap approved; not started)
+- 🚧 **v1.5 Battery-Backed Snapshot and Save Recovery** — Phase 12 (in progress)
 
 ## Milestone v1.5 — Battery-Backed Snapshot and Save Recovery
 
@@ -43,7 +43,7 @@ Restore remains limited to the same process, live instance, and successful-load 
 
 **Plans:**
 **Wave 1**
-- [ ] 12-01-PLAN.md — Battery restore and distinct-save tracer through both public consumers
+- [x] 12-01-PLAN.md — Battery restore and distinct-save tracer through both public consumers
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 12-02-PLAN.md — Refusal preservation, foreign-content identity, and wrong-oracle controls
@@ -80,7 +80,7 @@ The phase plan must name the executable commands, report fields, fixtures, failu
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 11. In-Process Snapshot Capture and Restore | v1.4 | 4/4 | Complete | 2026-11-05 |
-| 12. Battery-Backed Snapshot and Save Recovery | v1.5 | 0/4 | Planned | — |
+| 12. Battery-Backed Snapshot and Save Recovery | v1.5 | 1/4 | In Progress | — |
 
 ## Context and Prior Evidence
 
