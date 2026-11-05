@@ -19,6 +19,7 @@ Nesturbator-specific values and profile behavior.
 | Field | Value |
 |---|---|
 | Profile / core | `nesturbator-ntsc-v1` / `nesturbator` |
+| Nesturbator release | `v0.1.12` |
 | Nesturbator source | `2338608ab184f040620a30d17756f5e06a42d4e3` |
 | API / behavior revision | `1` / `9` |
 | Effective configuration | `nesturbator-default` |
@@ -153,14 +154,21 @@ does not count the frame as completed.
 ## Machine snapshot capture and restore
 
 This profile supports the experimental snapshot capability for loaded,
-battery-free content. The capability query uses profile ID
-`nesturbator-ntsc-v1` with `configuration_id=NULL`; it reports
-`LF_CAP_SNAPSHOT` as supported for the effective `nesturbator-default`
-configuration. The existing capability query does not qualify snapshots
-through a non-NULL configuration query. Synthetic, Muhtari, and other
-unqualified routes remain unsupported. The source and installed-consumer
-proof uses the generated battery-free NROM fixture; battery-backed content is
-unsupported for all three snapshot operations.
+battery-free content and one generated battery-backed MMC1 route. The
+battery-backed route is limited to Nesturbator release `v0.1.12`, source
+`2338608ab184f040620a30d17756f5e06a42d4e3`, profile
+`nesturbator-ntsc-v1`, effective configuration `nesturbator-default`, and the
+project-authored fixture in [the fixture record](nesturbator-save-fixture.md).
+Evidence is collected on local macOS arm64 through both the source consumer
+and a relocated installed consumer. Other battery layouts, profiles, builds,
+and targets are not qualified by this route. The final identity-bound Phase 12
+acceptance gate remains pending until its canonical evidence checks complete.
+
+The capability query uses profile ID `nesturbator-ntsc-v1` with
+`configuration_id=NULL`; it reports `LF_CAP_SNAPSHOT` as supported for the
+effective `nesturbator-default` configuration. The existing capability query
+does not qualify snapshots through a non-NULL configuration query. Synthetic,
+Muhtari, and other unqualified routes remain unsupported.
 
 After every successful load, the host calls `lf_get_snapshot_size` again to
 obtain the exact extent for that live instance and session. The host owns the
@@ -178,12 +186,18 @@ Nesturbator independently checks its native state identity and checksum. On
 success, native machine state is restored before the adapter commits pending
 buttons, cumulative frames/ticks and their validity, or halt/session flags.
 On refusal, both native state and those adapter fields remain active as
-before, so the next public advance continues from the prior state.
+before, so the next public advance continues from the prior state. For the
+exact generated battery-backed MMC1 route, battery RAM is restored together
+with machine continuation. When restored bytes differ from current media,
+`guest_generation` increases by exactly one; when the bytes are identical, it
+does not increase. The adapter reports this profile's generation relative to
+the successful-load baseline. These changed-byte and identical-byte rules are
+specific to this pinned core, profile, and build.
 
 | Result | Snapshot-specific postcondition |
 |---|---|
 | `LF_INVALID_ARGUMENT` | Snapshot operation on an unloaded instance, or malformed, truncated, or identity-mismatched state; the active machine is unchanged. |
-| `LF_UNSUPPORTED` | Snapshot operation on generated battery-backed content or an unsupported profile/configuration; caller buffers and machine remain unchanged. |
+| `LF_UNSUPPORTED` | Snapshot operation on a battery-backed layout outside the exact generated MMC1 route above, or on an unsupported profile/configuration; caller buffers and machine remain unchanged. |
 | `LF_LIMIT_EXCEEDED` | Snapshot envelope exceeds 128 MiB, or a content load is attempted after the private successful-load epoch is exhausted; a refused load preserves the active session. |
 | `LF_BUFFER_TOO_SMALL` | Capture capacity is smaller than the current exact extent; no destination bytes or machine progress change. |
 
@@ -192,8 +206,8 @@ only after a successful native content load. Failed loads do not advance it.
 The epoch prevents an earlier checkpoint from matching a later successful
 load session on that same instance. This experimental in-memory checkpoint is
 not a durable file, a portable format, an authentication boundary, restart
-recovery, or crash isolation. It does not include battery-backed media or
-host-managed durable revisions. The linked core remains in the host process.
+recovery, or crash isolation. It does not include host-managed durable
+revisions; the linked core remains in the host process.
 
 ## Persistent media and extent
 
@@ -211,10 +225,11 @@ and validates its pointer and extent before copying or importing bytes.
 The identity `nesturbator-save-ram-v1` names the writable save-RAM kind/slot.
 It does not identify a cartridge or configuration. The host's save envelope
 associates the bytes with its loaded-content and effective-configuration
-identity. `lf_copy_media` returns a stable host-owned copy and the source
-guest-write generation since the most recent successful content load. A
-successful replacement starts this session-relative generation at zero; the
-adapter measures it from Nesturbator's monotonic core counter. `lf_import_media`
+identity. `lf_copy_media` returns a stable host-owned copy and a session-relative
+generation from Nesturbator's monotonic media counter. It starts at zero after
+a successful load and includes the profile-defined effect of battery snapshot
+restore: one increment for changed restored bytes and none for identical bytes.
+This exact delta rule is limited to the pinned release/profile/build. `lf_import_media`
 accepts only the matching identity
 and exact loaded extent after successful load and before the first positive
 advance; all checks complete before the live span is changed. The host import
@@ -222,6 +237,14 @@ does not count as a guest write. Durable storage and its acknowledgments remain
 host responsibilities. The `lf_media_info.identity` pointer is immutable and
 library-owned; it remains valid until its instance is destroyed or the linked
 library code is unloaded, whichever happens first. Copy it to retain it longer.
+
+For the tested snapshot/save recovery journey, the host keeps its selected
+newer payload and acknowledgment unchanged while restoring an older battery
+state. A partial staging-write failure before rename leaves the selected bytes
+and acknowledgment intact. The host then commits the restored bytes as a
+distinct payload at the same selected path, reopens and verifies the exact
+envelope and 8192-byte media span, and only then updates its acknowledgment.
+Restore itself does not rewrite host storage or change the host acknowledgment.
 
 Calls on one instance, including import, copy, advance, and destruction, must be
 serialized. This profile makes no concurrent-use or cross-thread coherence
@@ -231,7 +254,7 @@ guarantee.
 |---|---|
 | Logical input, bounded execution, software video, audio | Supported. |
 | In-memory media copy/import | Supported for the loaded cartridge's writable save-RAM span, when the pinned core exposes one. |
-| Machine snapshot | Supported for loaded battery-free content only; see [snapshot capture and restore](#machine-snapshot-capture-and-restore). |
+| Machine snapshot | Supported for loaded battery-free content and the exact generated battery-backed MMC1 route above; see [snapshot capture and restore](#machine-snapshot-capture-and-restore). |
 | Hardware video, concurrent use | `LF_UNSUPPORTED`. Calls on one instance must be serialized. |
 | Callback reentry or cancellation | Not provided. Adapter work is synchronous and exposes no public host callback during frame execution. |
 
@@ -285,11 +308,14 @@ the build tree and checks open, write, and close failures.
 The local consumer runs generated original cartridge data through public
 libfuturo calls against the exact pin. The measured local row is macOS 26.6.2
 arm64 with Apple Clang 21.0.0.21000101, CMake/CTest 4.4.3, and macOS SDK 26.5.
-The canonical route now establishes one installed, relocated package and a
-public consumer using the exact Nesturbator pin, including A/V, save/restart,
-seven selected load refusals, and replacement/reset. It does not establish
-persistent-save durability, machine snapshots, general package compatibility,
-hardware accuracy, browser behavior, hosted CI, or another host/target row.
+The canonical route establishes one installed, relocated package and a public
+consumer using the exact Nesturbator pin, including A/V, save/restart, seven
+selected load refusals, and replacement/reset. Focused source and relocated
+installed checks also exercise the generated battery-backed snapshot, refusal,
+media-generation, and save-recovery route described above. The Phase 12
+identity-bound qualification gate remains pending its final canonical checks.
+This evidence does not establish general package compatibility, hardware
+accuracy, browser behavior, hosted CI, or another host/target row.
 The current Phase 02 verifier closes CORE-03 for the accepted finite exact-pin
 parser partition and load-preservation scope. This does not establish
 exhaustive parser safety; broader input behavior remains unqualified. See [the
