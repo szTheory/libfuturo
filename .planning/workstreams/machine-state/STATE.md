@@ -5,16 +5,16 @@ milestone_name: In-Process Machine-State Contract Proof
 current_phase: 11
 current_phase_name: In-Process Snapshot Capture and Restore
 status: executing
-stopped_at: Completed 11-02-PLAN.md
-last_updated: "2026-11-05T15:03:32.611Z"
+stopped_at: Completed 11-03-PLAN.md
+last_updated: "2026-11-05T15:19:04.176Z"
 last_activity: 2026-11-05
-last_activity_desc: Phase 11 execution started
-state_head: 63df6a7ba3cab6cafc94ddaa593bedbf960ba396
+last_activity_desc: Phase 11 plans 11-01 through 11-03 completed; plan 11-04 is ready
+state_head: "0bec6ccbbd3dfe4a01028392cd79e47f609a18e2"
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 4
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -30,16 +30,16 @@ See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context and [RE
 ## Current Position
 
 Phase: 11 (In-Process Snapshot Capture and Restore) — EXECUTING
-Plan: 3 of 4
+Plan: 4 of 4
 Status: Ready to execute
-Last activity: 2026-11-05 — Phase 11 execution started
+Last activity: 2026-11-05 — Plan 11-03 installed-consumer proof completed
 
 Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
-- Total plans completed: 0
-- Execution time: Not started
+- Total plans completed: 3
+- Execution time: 51 min
 - Phase 11 plans: 4, arranged in four dependency-ordered waves
 
 **Per-Plan Metrics:**
@@ -48,6 +48,7 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 11 P01 | 24 | 1 tasks | 6 files |
 | Phase 11 P02 | 13 | 2 tasks | 8 files |
+| Phase 11 P03 | 14min | 1 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -64,21 +65,22 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 11]: A private test-build counter distinguishes envelope preflight refusals from calls to Nesturbator's native state loader. — The consumer can prove malformed envelopes stop before native restore while valid-but-corrupt native payloads reach the native validator.
 - [Phase 11]: A generated battery-free NROM with CHR RAM is used to test the stale-capacity check after reload. — Its native snapshot extent is larger than the existing CHR-ROM fixture, so the old queried extent becomes observably short.
 - [Phase 11]: Snapshot ownership, exact statuses, and same-instance limits are now stated consistently in the public header, shared contract, and Nesturbator profile. — Consumers need the same observable contract at the declaration, normative, and profile-specific boundaries.
+- [Phase 11]: Keep the installed snapshot proof inside the existing save/restart relocation route and bind its marker to the moved package artifacts. — This gives the downstream public API a second consumer proof while retaining one relocation staging and reporting pipeline.
 
 ### Pending Todos
 
-- Execute plans 11-01 through 11-04 in dependency order. No Phase 11 implementation, acceptance build, or acceptance test has run yet.
+- Execute plan 11-04, then run the canonical local acceptance checks and required review.
 
 ### Blockers/Concerns
 
-- Phase 11 planning is complete and verified; implementation and acceptance tests have not started.
+- Plans 11-01 through 11-03 have passing focused source and installed-consumer checks; the canonical required-route gate remains pending in plan 11-04.
 - v1.3 Phase 9 remains blocked on release-bound receipt and qualification evidence in `nes-through-libfuturo`. v1.4 does not remove that gate or qualify the reported candidate.
-- Existing source research describes upstream snapshots; runtime behavior and the LibFuturo contract remain to be proven by Phase 11.
+- The Phase 11 acceptance result is not complete until both consumer proofs are mandatory in the canonical route and its full check passes.
 
 ## Session Continuity
 
-**Last session:** 2026-11-05T15:03:32.595Z
-**Stopped At:** Completed 11-02-PLAN.md
+**Last session:** 2026-11-05T15:19:04.148Z
+**Stopped At:** Completed 11-03-PLAN.md
 **Next actor:** Maintainer
 **Next command:** $gsd-execute-phase 11 --ws machine-state — implement and verify the four reviewed Phase 11 plans.
-**Resume File:** .planning/workstreams/machine-state/phases/11-in-process-snapshot-capture-and-restore/11-03-PLAN.md
+**Resume File:** .planning/workstreams/machine-state/phases/11-in-process-snapshot-capture-and-restore/11-04-PLAN.md
