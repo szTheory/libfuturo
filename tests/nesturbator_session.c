@@ -3001,6 +3001,301 @@ static uint64_t snapshot_test_get_uint(const uint8_t *source, size_t width) {
   return value;
 }
 
+static int battery_snapshot_refusal_preserves(
+    lf_instance *instance, const uint8_t *baseline, size_t snapshot_bytes,
+    const uint8_t *candidate, size_t candidate_bytes,
+    lf_status expected_status, int reaches_native, const char *case_name,
+    uint64_t expected_generation, const char *save_path,
+    const uint8_t *selected_file, size_t selected_file_bytes,
+    save_acknowledgment *host_acknowledgment,
+    const save_acknowledgment *expected_acknowledgment,
+    const uint8_t *expected_acknowledgment_pointer) {
+  uint8_t *before_snapshot = NULL;
+  uint8_t *after_snapshot = NULL;
+  uint8_t before_media[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t after_media[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t replay_media[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t before_file[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t after_file[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t *opened_payload = NULL;
+  size_t before_file_bytes = 0U;
+  size_t after_file_bytes = 0U;
+  uint64_t attempts_before = 0U;
+  uint64_t attempts_after = 0U;
+  lf_media_info before_info = {.struct_size = sizeof(before_info)};
+  lf_media_info after_info = {.struct_size = sizeof(after_info)};
+  lf_media_info replay_info = {.struct_size = sizeof(replay_info)};
+  lf_media_info reset_info = {.struct_size = sizeof(reset_info)};
+  lf_run_result replay_result = {.struct_size = sizeof(replay_result)};
+  save_envelope_header opened_header;
+  uint8_t opened_encoded_header[SAVE_ENVELOPE_HEADER_BYTES];
+  save_acknowledgment acknowledgment_before = {0};
+  lf_status status = LF_OK;
+  int result = 0;
+
+  if (instance == NULL || baseline == NULL || candidate == NULL ||
+      snapshot_bytes == 0U || candidate_bytes == 0U || case_name == NULL ||
+      save_path == NULL || selected_file == NULL ||
+      selected_file_bytes == 0U || host_acknowledgment == NULL ||
+      expected_acknowledgment == NULL ||
+      expected_acknowledgment_pointer == NULL ||
+      expected_generation > UINT64_MAX - 2U) {
+    goto cleanup;
+  }
+
+  /* This restore is setup. Record the public pre-call vector only afterwards. */
+  if (lf_restore_snapshot(instance, baseline, snapshot_bytes) != LF_OK) {
+    goto cleanup;
+  }
+  before_snapshot = (uint8_t *)malloc(snapshot_bytes);
+  after_snapshot = (uint8_t *)malloc(snapshot_bytes);
+  if (before_snapshot == NULL || after_snapshot == NULL ||
+      lf_capture_snapshot(instance, before_snapshot, snapshot_bytes) != LF_OK ||
+      memcmp(before_snapshot, baseline, snapshot_bytes) != 0 ||
+      lf_copy_media(instance, before_media, sizeof(before_media),
+                    &before_info) != LF_OK ||
+      before_info.struct_size != sizeof(before_info) ||
+      before_info.extent_bytes != sizeof(before_media) ||
+      before_info.guest_generation != expected_generation ||
+      before_info.identity == NULL ||
+      strcmp(before_info.identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      !save_bytes_match_literal(
+          before_media, sizeof(before_media),
+          (uint8_t)LF_BATTERY_SNAPSHOT_CAPTURE_BYTE) ||
+      !read_save_file_bytes(save_path, before_file, sizeof(before_file),
+                            &before_file_bytes) ||
+      before_file_bytes != selected_file_bytes ||
+      memcmp(before_file, selected_file, selected_file_bytes) != 0 ||
+      !only_committed_save_remains(save_path)) {
+    goto cleanup;
+  }
+  acknowledgment_before = *host_acknowledgment;
+  if (acknowledgment_before.payload != expected_acknowledgment_pointer ||
+      !save_acknowledgments_match(&acknowledgment_before,
+                                  expected_acknowledgment)) {
+    goto cleanup;
+  }
+  if (lf_test_get_nesturbator_restore_attempts(instance, &attempts_before) !=
+      LF_OK) {
+    goto cleanup;
+  }
+
+  status = lf_restore_snapshot(instance, candidate, candidate_bytes);
+  if (status != expected_status ||
+      lf_test_get_nesturbator_restore_attempts(instance, &attempts_after) !=
+          LF_OK ||
+      attempts_after != attempts_before + (reaches_native ? 1U : 0U)) {
+    (void)fprintf(stderr,
+                  "battery snapshot refusal %s: status=%d expected=%d "
+                  "native-attempts=%" PRIu64 "->%" PRIu64 "\n",
+                  case_name, (int)status, (int)expected_status,
+                  attempts_before, attempts_after);
+    goto cleanup;
+  }
+  if (lf_capture_snapshot(instance, after_snapshot, snapshot_bytes) != LF_OK ||
+      memcmp(before_snapshot, after_snapshot, snapshot_bytes) != 0 ||
+      lf_copy_media(instance, after_media, sizeof(after_media), &after_info) !=
+          LF_OK ||
+      after_info.struct_size != before_info.struct_size ||
+      after_info.extent_bytes != before_info.extent_bytes ||
+      after_info.guest_generation != before_info.guest_generation ||
+      after_info.identity == NULL ||
+      strcmp(after_info.identity, before_info.identity) != 0 ||
+      memcmp(after_media, before_media, sizeof(before_media)) != 0 ||
+      !save_bytes_match_literal(
+          after_media, sizeof(after_media),
+          (uint8_t)LF_BATTERY_SNAPSHOT_CAPTURE_BYTE) ||
+      host_acknowledgment->payload != expected_acknowledgment_pointer ||
+      !save_acknowledgments_match(host_acknowledgment,
+                                  expected_acknowledgment) ||
+      !read_save_file_bytes(save_path, after_file, sizeof(after_file),
+                            &after_file_bytes) ||
+      after_file_bytes != selected_file_bytes ||
+      memcmp(after_file, selected_file, selected_file_bytes) != 0 ||
+      !read_save_envelope(save_path, &opened_header, &opened_payload) ||
+      opened_payload == NULL ||
+      !encode_save_envelope_header(&opened_header, opened_encoded_header) ||
+      memcmp(opened_encoded_header, selected_file,
+             SAVE_ENVELOPE_HEADER_BYTES) != 0 ||
+      opened_header.extent_bytes != expected_acknowledgment->extent_bytes ||
+      memcmp(opened_payload, expected_acknowledgment->payload,
+             expected_acknowledgment->extent_bytes) != 0 ||
+      !only_committed_save_remains(save_path)) {
+    (void)fprintf(stderr,
+                  "battery snapshot refusal %s changed continuation, media, "
+                  "selected save, or acknowledgment\n",
+                  case_name);
+    goto cleanup;
+  }
+  free(opened_payload);
+  opened_payload = NULL;
+
+  if (!battery_snapshot_advance_literal(instance, &replay_result) ||
+      lf_copy_media(instance, replay_media, sizeof(replay_media),
+                    &replay_info) != LF_OK ||
+      replay_info.struct_size != sizeof(replay_info) ||
+      replay_info.extent_bytes != sizeof(replay_media) ||
+      replay_info.guest_generation != expected_generation + 1U ||
+      replay_info.identity == NULL ||
+      strcmp(replay_info.identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      !save_bytes_match_literal(
+          replay_media, sizeof(replay_media),
+          (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_BYTE) ||
+      host_acknowledgment->payload != expected_acknowledgment_pointer ||
+      !save_acknowledgments_match(host_acknowledgment,
+                                  expected_acknowledgment)) {
+    (void)fprintf(stderr,
+                  "battery snapshot refusal %s changed literal continuation\n",
+                  case_name);
+    goto cleanup;
+  }
+
+  /* Return to the declared capture endpoint for the next refusal case. */
+  if (lf_restore_snapshot(instance, baseline, snapshot_bytes) != LF_OK ||
+      lf_copy_media(instance, after_media, sizeof(after_media), &reset_info) !=
+          LF_OK ||
+      reset_info.extent_bytes != sizeof(after_media) ||
+      reset_info.guest_generation != expected_generation + 2U ||
+      reset_info.identity == NULL ||
+      strcmp(reset_info.identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      !save_bytes_match_literal(
+          after_media, sizeof(after_media),
+          (uint8_t)LF_BATTERY_SNAPSHOT_CAPTURE_BYTE) ||
+      host_acknowledgment->payload != expected_acknowledgment_pointer ||
+      !save_acknowledgments_match(host_acknowledgment,
+                                  expected_acknowledgment)) {
+    goto cleanup;
+  }
+  result = 1;
+
+cleanup:
+  free(opened_payload);
+  free(after_snapshot);
+  free(before_snapshot);
+  return result;
+}
+
+typedef struct battery_snapshot_refusal_case {
+  const char *name;
+  size_t offset;
+  size_t width;
+  uint64_t value;
+  size_t extent_bytes;
+  int xor_byte;
+  lf_status expected_status;
+  int reaches_native;
+  size_t repetitions;
+} battery_snapshot_refusal_case;
+
+static int exercise_battery_snapshot_refusal_cases(
+    lf_instance *instance, const uint8_t *baseline, size_t snapshot_bytes,
+    const char *save_path, const uint8_t *selected_file,
+    size_t selected_file_bytes, save_acknowledgment *host_acknowledgment,
+    const save_acknowledgment *expected_acknowledgment,
+    const uint8_t *expected_acknowledgment_pointer,
+    lf_media_info *endpoint_info, uint8_t endpoint_media[SAVE_FIXTURE_RAM_BYTES]) {
+  static const battery_snapshot_refusal_case cases[] = {
+      {"bad magic", 0U, 0U, 0U, 0U, 1, LF_INVALID_ARGUMENT, 0, 2U},
+      {"bad header size", SNAPSHOT_TEST_HEADER_SIZE_OFFSET, 4U,
+       SNAPSHOT_TEST_HEADER_BYTES - 1U, 0U, 0, LF_INVALID_ARGUMENT, 0, 1U},
+      {"truncated header", 0U, 0U, 0U,
+       SNAPSHOT_TEST_HEADER_BYTES - 1U, 0, LF_INVALID_ARGUMENT, 0, 1U},
+      {"truncated payload", 0U, 0U, 0U, SIZE_MAX, 0,
+       LF_INVALID_ARGUMENT, 0, 1U},
+      {"build identity mismatch", SNAPSHOT_TEST_BUILD_ID_OFFSET, 0U, 0U,
+       0U, 1, LF_INVALID_ARGUMENT, 0, 1U},
+      {"profile identity mismatch", SNAPSHOT_TEST_PROFILE_ID_OFFSET, 0U, 0U,
+       0U, 1, LF_INVALID_ARGUMENT, 0, 1U},
+      {"configuration identity mismatch",
+       SNAPSHOT_TEST_CONFIGURATION_ID_OFFSET, 0U, 0U, 0U, 1,
+       LF_INVALID_ARGUMENT, 0, 1U},
+      {"successful-load session mismatch", SNAPSHOT_TEST_LOAD_EPOCH_OFFSET,
+       8U, 0U, 0U, 0, LF_INVALID_ARGUMENT, 0, 1U},
+      {"oversized declared envelope", SNAPSHOT_TEST_TOTAL_SIZE_OFFSET, 8U,
+       UINT64_MAX, 0U, 0, LF_LIMIT_EXCEEDED, 0, 1U},
+      {"corrupt native payload", SIZE_MAX, 0U, 0U, 0U, 1,
+       LF_INVALID_ARGUMENT, 1, 1U},
+  };
+  uint8_t *candidate = NULL;
+  uint64_t expected_generation = 0U;
+  size_t case_index = 0U;
+  int result = 0;
+
+  if (instance == NULL || baseline == NULL || snapshot_bytes <=
+          SNAPSHOT_TEST_HEADER_BYTES || save_path == NULL ||
+      selected_file == NULL || host_acknowledgment == NULL ||
+      expected_acknowledgment == NULL ||
+      expected_acknowledgment_pointer == NULL || endpoint_info == NULL ||
+      endpoint_media == NULL || endpoint_info->guest_generation >
+          UINT64_MAX - 2U * (sizeof(cases) / sizeof(cases[0]) + 2U)) {
+    return 0;
+  }
+  candidate = (uint8_t *)malloc(snapshot_bytes);
+  if (candidate == NULL) {
+    goto cleanup;
+  }
+  expected_generation = endpoint_info->guest_generation;
+  for (case_index = 0U; case_index < sizeof(cases) / sizeof(cases[0]);
+       ++case_index) {
+    const battery_snapshot_refusal_case *test_case = &cases[case_index];
+    size_t repetition = 0U;
+    for (repetition = 0U; repetition < test_case->repetitions; ++repetition) {
+      size_t candidate_bytes = snapshot_bytes;
+      memcpy(candidate, baseline, snapshot_bytes);
+      if (test_case->offset == SIZE_MAX) {
+        candidate[snapshot_bytes - 1U] ^= 1U;
+      } else if (test_case->name[0] == 's' &&
+                 strcmp(test_case->name,
+                        "successful-load session mismatch") == 0) {
+        const uint64_t epoch = snapshot_test_get_uint(
+            baseline + SNAPSHOT_TEST_LOAD_EPOCH_OFFSET, 8U);
+        snapshot_test_put_uint(candidate + test_case->offset,
+                               test_case->width, epoch + 1U);
+      } else if (test_case->width != 0U) {
+        snapshot_test_put_uint(candidate + test_case->offset,
+                               test_case->width, test_case->value);
+      } else if (test_case->xor_byte != 0) {
+        candidate[test_case->offset] ^= 1U;
+      }
+      if (test_case->extent_bytes == SIZE_MAX) {
+        candidate_bytes = snapshot_bytes - 1U;
+      } else if (test_case->extent_bytes != 0U) {
+        candidate_bytes = test_case->extent_bytes;
+      }
+      if (!battery_snapshot_refusal_preserves(
+              instance, baseline, snapshot_bytes, candidate, candidate_bytes,
+              test_case->expected_status, test_case->reaches_native,
+              test_case->name, expected_generation, save_path, selected_file,
+              selected_file_bytes, host_acknowledgment,
+              expected_acknowledgment, expected_acknowledgment_pointer)) {
+        goto cleanup;
+      }
+      expected_generation += 2U;
+    }
+  }
+  if (lf_copy_media(instance, endpoint_media, SAVE_FIXTURE_RAM_BYTES,
+                    endpoint_info) != LF_OK ||
+      endpoint_info->struct_size != sizeof(*endpoint_info) ||
+      endpoint_info->extent_bytes != SAVE_FIXTURE_RAM_BYTES ||
+      endpoint_info->guest_generation != expected_generation ||
+      endpoint_info->identity == NULL ||
+      strcmp(endpoint_info->identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      !save_bytes_match_literal(
+          endpoint_media, SAVE_FIXTURE_RAM_BYTES,
+          (uint8_t)LF_BATTERY_SNAPSHOT_CAPTURE_BYTE) ||
+      host_acknowledgment->payload != expected_acknowledgment_pointer ||
+      !save_acknowledgments_match(host_acknowledgment,
+                                  expected_acknowledgment) ||
+      !only_committed_save_remains(save_path)) {
+    goto cleanup;
+  }
+  result = 1;
+
+cleanup:
+  free(candidate);
+  return result;
+}
+
 static int snapshot_rejection_preserves_continuation(
     lf_instance *subject, lf_instance *control, const uint8_t *baseline,
     size_t snapshot_bytes, const uint8_t *candidate, size_t extent_bytes,
@@ -3898,6 +4193,18 @@ static int exercise_battery_snapshot_recovery(void) {
   }
 
   stage = 9;
+  failure = "battery refusal preservation vector";
+  if (!exercise_battery_snapshot_refusal_cases(
+          instance, snapshot, snapshot_bytes, save_path, previous_file,
+          previous_file_bytes, &host_acknowledgment,
+          &previous_acknowledgment, previous_acknowledgment_payload,
+          &identical_restored_info, identical_restored_media) ||
+      !make_save_envelope_header(&restored_header,
+                                 &identical_restored_info)) {
+    goto cleanup;
+  }
+
+  stage = 10;
   failure = "partial prefix failure preserves newer save and acknowledgment";
   if (commit_save_envelope(save_path, &restored_header,
                            identical_restored_media, 1,
@@ -3928,7 +4235,7 @@ static int exercise_battery_snapshot_recovery(void) {
   free(opened_payload);
   opened_payload = NULL;
 
-  stage = 10;
+  stage = 11;
   failure = "restored selected-save replacement and reopen";
   if (commit_save_envelope(save_path, &restored_header,
                            identical_restored_media, 0,
@@ -3958,7 +4265,7 @@ static int exercise_battery_snapshot_recovery(void) {
   free(opened_payload);
   opened_payload = NULL;
 
-  stage = 11;
+  stage = 12;
   failure = "independent literal replay";
   if (!battery_snapshot_advance_literal(instance, &replay_result)) {
     (void)fprintf(stderr,
@@ -4015,6 +4322,7 @@ cleanup:
                  "fixture=generated-battery-mmc1-v1 media=8192 "
                  "capture=2 newer=3 restored=2 replay=frame3,ticks2144280,"
                  "rgb5a5a5a,audio799 generation=changed-once,identical-unchanged "
+                 "refusal-vector=continuation,media,generation,selected-save,ack "
                  "recovery=prior-exact,restored-selected result=pass\n",
                  LIBFUTURO_NESTURBATOR_SOURCE_REVISION);
   } else {
