@@ -117,6 +117,42 @@
 
 ---
 
+## Milestone: v1.4 — In-Process Machine-State Contract Proof
+
+**Completed:** 2026-11-05
+**Phases:** 1 | **Plans:** 4 | **Tasks:** 5 | **Sessions:** not tracked consistently
+
+### What Was Built
+- A public snapshot capability, bounded size query, capture, and restore path for the exact pinned Nesturbator NTSC profile.
+- An identity-bound snapshot envelope for the same loaded instance, with refusal before mutation for malformed, mismatched, or invalid state.
+- Independent literal continuation checks for frame, tick, video, and audio through source and relocated installed consumers.
+- A canonical local route that requires source and installed snapshot evidence and validates the exact core, profile, fixture, and moved artifact identities.
+
+### What Worked
+- The phase stayed within one pinned core, one profile/configuration, one generated battery-free fixture, and a same-process/same-instance acceptance boundary.
+- Literal expectations, continuation checks after refusals, and a deliberately wrong-oracle control tested observable behavior rather than snapshot byte equality alone.
+- Reusing the established save/restart relocation route kept the installed proof in one staging and reporting pipeline.
+
+### What Was Inefficient
+- The first canonical route run exposed stale macOS host marker expectations in the report validator. Updating those expectations and rerunning the canonical route ensured the report covered both host and snapshot evidence.
+- Plan summaries did not include the optional one-line field used by milestone indexing, so closeout accomplishments had to be synthesized manually from the verified summaries.
+
+### Patterns Established
+- Bind machine state to the selected profile/configuration, exact core build and state format, content extent, and a successful-load session identifier.
+- Keep restore preflight and private test-only counters behind the public ABI, and publish adapter continuation only after native restore succeeds.
+- Tie installed-consumer proof to moved package and executable hashes and require it in the canonical local route.
+
+### Key Lessons
+1. Same-process snapshots still need explicit instance and load-session identity; “same instance” alone does not define which loaded machine the bytes belong to.
+2. Prove restore with an independent literal continuation oracle and deliberate wrong-result controls; equality between two runs is not sufficient evidence.
+3. Keep battery-backed restore, durable files, process-restart recovery, and cross-build portability out of the claim until each has its own accepted effects and evidence.
+
+### Cost Observations
+- Model mix: not captured consistently.
+- Sessions: not counted.
+- Plan execution time: 106 minutes from the four plan summaries; research, review, verification, audit, and closeout overhead are excluded.
+- Milestone commit range: 9d787a6 to f1fa01e, 2026-11-04 to 2026-11-05 (about 13 hours 19 minutes).
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -126,6 +162,7 @@
 | v1.0 | Not tracked | 4 | Moved from greenfield scope to a verified native headless consumer path with a real core and installed package. |
 | v1.1 | Not tracked | 2 | Proved a second pinned core through an installed consumer and added its host-owned battery recovery to the canonical route. |
 | v1.2 | Not tracked | 2 | Added a relocated interactive macOS host with production-view evidence and a bounded live audio path. |
+| v1.4 | Not tracked | 1 | Added an identity-bound, same-instance snapshot proof with source and relocated installed-consumer results required in the canonical local route. |
 
 ### Cumulative Quality
 
@@ -134,9 +171,11 @@
 | v1.0 | 20 passed | 25/25 complete for the accepted profile | Exact pinned Nesturbator source dependency; no dependency-count comparison captured. |
 | v1.1 | 29 passed | 7/7 complete for the accepted local profile | Optional, default-off pinned Muhtari source dependency; no dependency-count comparison captured. |
 | v1.2 | 30 passed | 7/7 complete for the selected local profile | No package dependency; macOS host uses Apple AppKit, QuartzCore and AVFAudio. |
+| v1.4 | 33 passed | 5/5 complete for the accepted local profile | No new dependency; reused the existing exact-pinned Nesturbator source. |
 
 ### Top Lessons (Verified Across Milestones)
 
 - Keep selected profiles, independent oracles, installed-consumer boundaries, and evidence limits explicit across real-core integrations.
 - Finish shared source and documentation changes before refreshing phase verification fingerprints and the milestone audit.
 - Ensure every required validator is wired into the canonical route and appears in its structured result evidence.
+- Bind machine snapshots to a defined instance and load session, and prove their effects with literal continuation and refusal controls.
