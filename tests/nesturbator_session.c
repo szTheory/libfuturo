@@ -3689,16 +3689,48 @@ int main(int argc, char **argv) {
   if (argc == 2 && strcmp(argv[1], "--frame-failures") == 0) {
     return exercise_frame_failures();
   }
+  if (argc == 2 && strcmp(argv[1], "--snapshot-replay") == 0) {
+    const size_t fixture_bytes = build_fixture(k_fixture, sizeof(k_fixture));
+    if (fixture_bytes != FIXTURE_TOTAL_BYTES ||
+        !exercise_snapshot_unloaded_and_routes() ||
+        !exercise_snapshot_replay(k_fixture, fixture_bytes, k_port1_rgb)) {
+      return 1;
+    }
+    (void)printf("nesturbator_snapshot_replay: source=%s "
+                 "profile=nesturbator-ntsc-v1 fixture=generated-nrom "
+                 "capability,capture,replay=frame3,ticks2144304,av-literal result=pass\n",
+                 LIBFUTURO_NESTURBATOR_SOURCE_REVISION);
+    return 0;
+  }
+  if (argc == 2 && strcmp(argv[1], "--snapshot-refusals") == 0) {
+    const size_t fixture_bytes = build_fixture(k_fixture, sizeof(k_fixture));
+    if (fixture_bytes != FIXTURE_TOTAL_BYTES ||
+        !exercise_snapshot_battery_refusal() ||
+        !exercise_snapshot_load_epoch_exhaustion(k_fixture, fixture_bytes) ||
+        !exercise_snapshot_rejections(k_fixture, fixture_bytes) ||
+        !exercise_snapshot_reload_capacity(k_fixture, fixture_bytes)) {
+      return 1;
+    }
+    (void)printf("nesturbator_snapshot_refusals: source=%s "
+                 "profile=nesturbator-ntsc-v1 fixture=generated-nrom "
+                 "cases=envelope,native,foreign-content,battery,session-overflow,reloaded-capacity "
+                 "continuation=literal result=pass\n",
+                 LIBFUTURO_NESTURBATOR_SOURCE_REVISION);
+    return 0;
+  }
   if (argc == 2 && strcmp(argv[1], "--snapshot-wrong-expected") == 0) {
     const size_t fixture_bytes = build_fixture(k_fixture, sizeof(k_fixture));
     if (fixture_bytes != FIXTURE_TOTAL_BYTES) {
       return 2;
     }
     (void)fprintf(stderr, "snapshot wrong continuation oracle\n");
-    return exercise_snapshot_replay(k_fixture, fixture_bytes,
-                                    k_wrong_expected_rgb)
-               ? 0
-               : 1;
+    if (exercise_snapshot_replay(k_fixture, fixture_bytes,
+                                 k_wrong_expected_rgb)) {
+      (void)fprintf(stderr,
+                    "snapshot wrong continuation oracle was accepted\n");
+      return 1;
+    }
+    return 0;
   }
   if (argc == 2 && strcmp(argv[1], "--wrong-expected-video") == 0) {
     pressed_expected_rgb = k_wrong_expected_rgb;
