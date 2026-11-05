@@ -62,6 +62,8 @@ Whenever authoring, monitoring, reviewing or responding to a CI/release run, use
 
 Apply low-risk, evidence-supported improvements within the authorized scope, with appropriate checks after changes. Keep required behavior, consumer/seam proof, artifact identity, negative controls, least privilege and failure/skip reporting intact. Cache keys must reflect inputs that change outputs; release optimization must still publish the exact validated bytes. Avoid blanket check removal, indiscriminate sharding/caching, or a faster green result obtained by testing a stale/different artifact. With no useful timing evidence, mark the opportunity unmeasured rather than inventing a bottleneck.
 
+At each milestone close, aim to leave the working tree clean and the supported CI path green on `main`. Assess whether a versioned release is appropriate and within the current authorization; release when it makes sense, and record why if it does not. This is a standing delivery preference, not permission to exceed an existing hosted-run allowance, cross an external gate, or publish without the required authority. Use available CI/CD timing and failure evidence at each opportunity to identify and apply low-risk improvements that reduce cost or iteration time without weakening the release gate.
+
 Capture larger or uncertain improvements as a concise existing backlog/seed entry with the observed cost and proposed decisive measurement. Avoid repeated consensus rounds, reruns or watchers without new evidence. Preserve exhausted/stopped CI campaigns and live budgets; optimization is not permission to restart them, publish or alter another project.
 
 ## Discovery and maintenance
