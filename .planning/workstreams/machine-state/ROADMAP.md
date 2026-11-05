@@ -2,7 +2,7 @@
 
 ## Milestone v1.4 — In-Process Machine-State Contract Proof
 
-**Status:** Approved by maintainer on 2026-11-05; Phase 11 planning is complete and implementation has not started.
+**Status:** Phase 11 implementation and local verification completed 2026-11-05; milestone audit is pending before archival.
 **Goal:** A host captures and restores one machine checkpoint through the public LibFuturo consumer boundary, with deterministic continuation and refusal that preserves the active machine.
 **Workstream:** `machine-state`. v1.3 retains Phases 9–10 in `nes-through-libfuturo`; this workstream starts at Phase 11 and does not depend on that release gate.
 
@@ -14,7 +14,7 @@ The reported candidate `1c674c1869aa0feb0418e05c90d5214fa5dc6617` is not selecte
 
 ## Phases
 
-- [ ] **Phase 11: In-Process Snapshot Capture and Restore** - Capture, restore, and independently verify one bounded checkpoint through source and relocated installed consumers.
+- [x] **Phase 11: In-Process Snapshot Capture and Restore** - Capture, restore, and independently verify one bounded checkpoint through source and relocated installed consumers. (completed 2026-11-05)
 
 ## Phase Details
 
@@ -30,7 +30,7 @@ The reported candidate `1c674c1869aa0feb0418e05c90d5214fa5dc6617` is not selecte
 4. Restore accepts only snapshots bound to the selected profile/configuration, exact core build/state format, and loaded content. Malformed, truncated, and identity-mismatched inputs are refused before mutation; subsequent literal progress and A/V continuation establish that the active machine was preserved.
 5. Public declarations, the normative contract, and the Nesturbator profile describe ownership, API boundaries, snapshot identity, refusal effects, and the same-process/same-instance experimental limits consistently. They distinguish machine state from battery media and durable host storage, and make no battery-backed restore or portability claim.
 
-**Plans:** 3/4 plans executed
+**Plans:** 4/4 plans complete
 
 Plans:
 **Wave 1**
@@ -43,11 +43,11 @@ Plans:
 - [x] 11-03-PLAN.md — Relocated installed-consumer snapshot proof
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 11-04-PLAN.md — Required evidence in the canonical local route
+- [x] 11-04-PLAN.md — Required evidence in the canonical local route
 
 ### Acceptance Evidence for Phase 11
 
-The phase plan must name focused tests and include the harness work needed at each seam; none of the new snapshot checks below exists or has run yet.
+The completed phase verified each observable result below through required source and relocated installed-consumer evidence.
 
 | Observable result | Consumer seam and check | Failure control / oracle |
 |-------------------|-------------------------|--------------------------|
@@ -56,7 +56,7 @@ The phase plan must name focused tests and include the harness work needed at ea
 | Refusal preserves the active machine | Corrupt/truncated payloads and mismatches for every declared identity field, exercised on a running loaded instance. | Continue with the same fixed input/work sequence and compare against the independent literal oracle/control history; returning an error alone is insufficient. |
 | The required route cannot omit the proof | Extend the existing local `./scripts/check.sh` route and installed-consumer relocation harness with required snapshot results. | Missing, skipped, or failed snapshot evidence fails the route; bind reports to current LibFuturo source/artifacts, exact Nesturbator pin, profile/configuration, generated content, and target. |
 
-**Canonical acceptance command:** `./scripts/check.sh`, after the phase adds these checks. Focused CTest commands and their negative controls must be recorded in the phase plan before implementation. Reuse existing report/identity machinery rather than creating a parallel evidence system. This roadmap authorizes no hosted run.
+**Canonical acceptance result:** The final `./scripts/check.sh` run after source commit `f78aed3` passed all 33 CTests, the relocated consumer route, and required-result validation (`required=39 passed=39`). The report is bound to the exact core pin, profile/configuration, generated fixture, source commit, and installed artifact hashes. See [Phase 11 verification](phases/11-in-process-snapshot-capture-and-restore/11-VERIFICATION.md). The report records `source_worktree=dirty` because pre-existing untracked user files were preserved. This roadmap authorizes no hosted run.
 
 ## Out of Scope
 
@@ -71,7 +71,7 @@ The phase plan must name focused tests and include the harness work needed at ea
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 11. In-Process Snapshot Capture and Restore | 3/4 | Ready to execute | — |
+| 11. In-Process Snapshot Capture and Restore | 4/4 | Complete    | 2026-11-05 |
 
 ## Scope and Evidence References
 

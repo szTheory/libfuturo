@@ -9,19 +9,19 @@
 
 ### Snapshot capability
 
-- [ ] **SNAP-01**: A host can query snapshot capability before use; the selected Nesturbator profile reports support for this milestone's accepted scope, while profiles without qualified support remain unsupported.
+- [x] **SNAP-01**: A host can query snapshot capability before use; the selected Nesturbator profile reports support for this milestone's accepted scope, while profiles without qualified support remain unsupported.
 
 ### Capture and restore
 
-- [ ] **SNAP-02**: A host can determine the bounded storage required and capture a machine snapshot at a defined API-call boundary into caller-owned storage without advancing guest execution.
+- [x] **SNAP-02**: A host can determine the bounded storage required and capture a machine snapshot at a defined API-call boundary into caller-owned storage without advancing guest execution.
 
-- [ ] **SNAP-03**: A host can restore a valid captured snapshot into the same live instance; replaying the same input and work sequence reproduces the independent literal frame/tick progress and video/audio outputs.
+- [x] **SNAP-03**: A host can restore a valid captured snapshot into the same live instance; replaying the same input and work sequence reproduces the independent literal frame/tick progress and video/audio outputs.
 
 ### Identity, failure, and compatibility
 
-- [ ] **SNAP-04**: A snapshot is bound to the selected profile/configuration, exact core build and state format, and loaded content; malformed, truncated, or mismatched snapshots are rejected before mutation, leaving the active machine unchanged.
+- [x] **SNAP-04**: A snapshot is bound to the selected profile/configuration, exact core build and state format, and loaded content; malformed, truncated, or mismatched snapshots are rejected before mutation, leaving the active machine unchanged.
 
-- [ ] **SNAP-05**: The public contract describes the accepted snapshot identity and same-process compatibility limits, and distinguishes machine state from battery-backed media and host-managed durable storage.
+- [x] **SNAP-05**: The public contract describes the accepted snapshot identity and same-process compatibility limits, and distinguishes machine state from battery-backed media and host-managed durable storage.
 
 ## Future Requirements
 
@@ -46,11 +46,11 @@ Acknowledged but not included in this milestone.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SNAP-01 | Phase 11 | Pending |
-| SNAP-02 | Phase 11 | Pending |
-| SNAP-03 | Phase 11 | Pending |
-| SNAP-04 | Phase 11 | Pending |
-| SNAP-05 | Phase 11 | Pending |
+| SNAP-01 | Phase 11 | Complete |
+| SNAP-02 | Phase 11 | Complete |
+| SNAP-03 | Phase 11 | Complete |
+| SNAP-04 | Phase 11 | Complete |
+| SNAP-05 | Phase 11 | Complete |
 
 **Coverage:**
 - v1 requirements: 5 total
@@ -59,4 +59,4 @@ Acknowledged but not included in this milestone.
 
 ---
 *Requirements defined: 2026-11-04*
-*Last updated: 2026-11-05 after v1.4 roadmap approval*
+*Last updated: 2026-11-05 after Phase 11 verification*

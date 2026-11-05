@@ -1,72 +1,81 @@
 ---
 phase: "11"
 slug: "in-process-snapshot-capture-and-restore"
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-11-05"
 ---
 
 # Phase 11 — Validation Strategy
 
-> Drafted from the accepted-pin research. All new snapshot checks remain pending until implemented and run.
+> Validation coverage for the accepted in-process snapshot route.
 
 ## Test Infrastructure
 
 | Property | Value |
 |----------|-------|
-| **Framework** | C17, CMake, and CTest |
+| **Framework** | C17, CMake, CTest |
 | **Config files** | `CMakeLists.txt`, `tests/installed-consumer/CMakeLists.txt` |
-| **Focused source command** | `cmake --build build/check --target nesturbator_session && ctest --test-dir build/check --output-on-failure -R '^nesturbator_session$'` (tracked required target, extended for snapshot proof) |
-| **Installed-consumer command** | `./scripts/check.sh` (extends its single existing `--save-restart` relocated install stage with snapshot and save proof) |
+| **Focused source command** | `cmake --build build/check --target nesturbator_session && ctest --test-dir build/check --output-on-failure -R '^nesturbator_snapshot_'` |
+| **Installed-consumer command** | `./scripts/check.sh` (uses the existing single `--save-restart` relocation route) |
 | **Full suite command** | `./scripts/check.sh` |
-| **Runtime** | Not measured for the proposed snapshot checks. |
+| **Measured runtime** | 129.22 seconds for the final 33-test CTest run; relocation and required-result validation also passed in the same canonical command. |
 
 ## Sampling Rate
 
-- After each implementation task, run the focused snapshot CTest when that task changes the source snapshot API or consumer behavior.
-- After the installed-consumer and required-result changes, run `./scripts/check.sh` to exercise the relocated package boundary and canonical evidence checks.
-- Before phase verification, rerun `./scripts/check.sh` after the final relevant change. Keep the local macOS arm64 route as the only qualification target for this phase.
-- **Max feedback latency:** Not measured; establish it from the first focused and canonical runs rather than estimating it.
+- **After snapshot source changes:** Run the focused source CTests.
+- **After installed-consumer or required-result changes:** Run `./scripts/check.sh`.
+- **Before phase verification:** Run `./scripts/check.sh` after the final implementation commit.
+- **Max measured CTest latency:** 129.22 seconds.
 
 ## Requirement Verification Map
 
 | Requirement | Observable behavior and oracle | Test type | Automated command | Coverage status |
 |-------------|--------------------------------|-----------|-------------------|-----------------|
-| SNAP-01 | The selected Nesturbator route reports snapshot support; synthetic, Muhtari, and unqualified routes remain unsupported, and unloaded operations return `LF_INVALID_ARGUMENT`. | Public C consumer | Focused source command; `./scripts/check.sh` | Pending — public capability and unloaded-operation assertions are planned in 11-01 Task 1. |
-| SNAP-02 | The exact extent is queried after load; capture uses caller-owned bytes, does not advance progress, and a short span or generated battery-backed content returning `LF_UNSUPPORTED` preserves destination canaries and machine state. | Public C consumer / adapter boundary | Focused source command | Pending — exact, insufficient-capacity, unloaded, and generated battery-backed paths are planned in 11-01 Task 1. |
-| SNAP-03 | Same-instance restore and replay match independently fixed frame/tick and audio/video expectations; a deliberately wrong continuation expectation fails. | Real-core source and relocated installed consumers | `./scripts/check.sh` | Pending — source and installed snapshot coverage do not exist yet. |
-| SNAP-04 | Malformed, truncated, identity-mismatched, and valid-envelope/corrupted-native-payload snapshots are refused; envelope failures stop before native load, native refusal preserves machine and adapter state, and load-epoch exhaustion fails before native content load. | Refusal and negative controls | Focused source command; `./scripts/check.sh` | Pending — source refusal controls, corrupted native payload continuation, and the private/test-only epoch boundary check are planned in 11-01 and 11-02. |
-| SNAP-05 | Header, shared contract, and Nesturbator profile agree on ownership, identity, refusal effects, and same-process/same-instance limits; battery-backed restore and portability are not claimed. | Contract and documentation traceability | `./scripts/check.sh` (includes contract checks) | Pending — contract declarations and traceability need implementation. |
+| SNAP-01 | Only the accepted Nesturbator route reports snapshot capability; unloaded and unsupported routes return their documented statuses. | Public C consumer | `./scripts/check.sh` — `nesturbator_snapshot_replay` | PASS |
+| SNAP-02 | Exact extent and caller-owned capture do not advance execution; short capacity and battery-backed refusal preserve buffers and machine state. | Public C consumer / adapter boundary | `./scripts/check.sh` — `nesturbator_snapshot_replay`, `nesturbator_snapshot_refusals` | PASS |
+| SNAP-03 | Same-instance restore and replay match independent literal frame/tick and A/V expectations; the wrong-oracle control detects a false expectation. Source and relocated installed consumers exercise the public API. | Real-core source and relocated installed consumers | `./scripts/check.sh` | PASS |
+| SNAP-04 | Malformed, truncated, identity-mismatched, and native-rejected snapshots preserve continuation; preflight failures stop before native restore and epoch exhaustion stops before native load. | Refusal tests and required-result controls | `./scripts/check.sh` — snapshot CTests, `required_result_controls`, relocated snapshot row | PASS |
+| SNAP-05 | Public header, shared contract, selected profile, and executable traceability agree on ownership, refusal effects, same-process limits, and persistence boundaries. | Contract traceability | `./scripts/check.sh` — `contract_traceability` | PASS |
 
-The following plan-aligned task map supersedes the draft rows above for execution. The focused source command reuses the tracked required `nesturbator_session` target; every plan task has an adjacent `<fails_when>` observable failure condition. Commands are planned only; no Phase 11 build or test has run.
+The final canonical run after source commit `f78aed3` passed all 33 CTests, the relocated save/restart route with the required snapshot row, and required-result validation (`required=39 passed=39`). The relocated report records source commit `f78aed302aac43c525abd640473129e67aef34e0`, the exact core pin/profile/configuration/fixture, child exit 0, and installed archive/executable hashes.
 
-| Requirement | Plan/task | Automated command | Failure signal |
-|---|---|---|---|
-| SNAP-01 | 11-01 Task 1; 11-04 Task 1 | `cmake --build build/check --target nesturbator_session && ctest --test-dir build/check --output-on-failure -R '^nesturbator_session$'`; final `./scripts/check.sh` | Selected capability, unsupported-route, or unloaded `LF_INVALID_ARGUMENT` assertion fails; or a required test/target is missing, disabled, or skipped. |
-| SNAP-02 | 11-01 Task 1; 11-02 Task 1 | `cmake --build build/check --target nesturbator_session && ctest --test-dir build/check --output-on-failure -R '^nesturbator_session$'` | Extent is not exact/bounded, capture advances guest state, or short capacity, unloaded refusal, or generated battery-backed `LF_UNSUPPORTED` refusal changes canaries or machine state. |
-| SNAP-03 | 11-01 Task 1; 11-03 Task 1; 11-04 Task 1 | Focused source command above; `cmake --build build/check --target install && sh tests/installed-consumer/relocate-consumer.sh --save-restart`; final `./scripts/check.sh` | Either source or relocated route misses literal frame/tick/A/V expectations, wrong-oracle control fails to fail, installed consumer resolves build-tree artifacts, or report/child evidence is absent. |
-| SNAP-04 | 11-01 Task 1; 11-02 Task 1; 11-03 Task 1; 11-04 Task 1 | Focused source command above; relocated command above; final `./scripts/check.sh` | An envelope failure reaches native restore, a corrupted native payload refusal changes native or adapter continuation, epoch exhaustion reaches native content load or alters the active instance, or the required-result validator accepts missing/mismatched evidence. |
-| SNAP-05 | 11-02 Task 2; 11-04 Task 1 | `ctest --test-dir build/check --output-on-failure -R '^contract_traceability$'`; final `./scripts/check.sh` | Contract/profile/header clauses or executable traceability markers are missing, stale, or claim durability, portability, or battery-backed restore. |
+## Plan-Task Verification Map
+
+| Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
+|---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
+| 11-01-01 | 11-01 | 1 | SNAP-01, SNAP-02, SNAP-03 | T-11-01 | Bounded capture and literal same-instance replay | integration | `./scripts/check.sh` | ✅ | ✅ green |
+| 11-02-01 | 11-02 | 2 | SNAP-04 | T-11-02 | Preflight refusals and native failure preserve continuation | integration | `./scripts/check.sh` | ✅ | ✅ green |
+| 11-02-02 | 11-02 | 2 | SNAP-05 | T-11-02 | Public contract, profile rules, and traceability stay aligned | integration | `./scripts/check.sh` | ✅ | ✅ green |
+| 11-03-01 | 11-03 | 3 | SNAP-03, SNAP-04 | T-11-03 | Moved-prefix consumer proves replay and refusal preservation | integration | `./scripts/check.sh` | ✅ | ✅ green |
+| 11-04-01 | 11-04 | 4 | SNAP-01–SNAP-05 | T-11-04 | Required evidence fails closed on missing or mismatched results | integration | `./scripts/check.sh` | ✅ | ✅ green |
 
 ## Wave 0 Requirements
 
-- [ ] Add a required CTest source consumer for capability, exact extent, unloaded operations, generated battery-backed eligibility refusal, capture/restore continuation, buffer canaries, restore refusal preservation, and a private/test-only `UINT64_MAX` load-epoch exhaustion boundary check, using generated fixtures and independent literal expectations.
-- [ ] Add snapshot assertions to a separate public installed consumer and include them in the existing relocated install stage; do not link installed evidence against the build tree.
-- [ ] Extend required test/target/result manifests and negative controls so missing, skipped, failed, or identity-mismatched snapshot evidence cannot pass the canonical route.
-- [ ] Extend contract traceability for the public declaration, ownership/error contract, and profile constraints.
+- [x] Required source CTests cover capability, exact extent, replay, refusal preservation, epoch exhaustion, and the wrong-oracle control.
+- [x] The installed public consumer runs against moved-prefix artifacts in the existing relocation stage.
+- [x] Required test/target/result inventories and negative controls reject missing, skipped, failed, or mismatched evidence.
+- [x] Contract traceability links the public declaration, normative rules, profile constraints, and named assertions.
 
 ## Manual-Only Verifications
 
-None expected. The accepted local public-consumer and relocated-consumer route can verify the phase behaviors. Other platforms, browser behavior, hardware accuracy, and durable recovery remain outside this phase.
+None. All behavior in the accepted local macOS arm64 scope has automated evidence. Other platforms and browser/hardware qualification are outside this phase.
 
 ## Validation Sign-Off
 
-- [ ] Every planned task has an executable verification command and observable failure condition.
-- [ ] Required Wave 0 harness and manifest work is represented in the plans.
-- [ ] Source and relocated installed consumers exercise the same accepted battery-free pin, fixture, and independent result oracle; relocated snapshot and save proof share the existing `--save-restart` stage.
-- [ ] Negative controls prove wrong expectations and missing/invalid evidence are detected.
-- [ ] No watch-mode flags are used.
-- [ ] `nyquist_compliant: true` is set only after the implementation checks pass.
+- [x] Every planned task has an executable verification command and observable failure condition.
+- [x] Every plan wave has automated verification.
+- [x] Wave 0 covers the planned harness and manifest work.
+- [x] No watch-mode flags are used.
+- [x] `nyquist_compliant: true` is set after the final implementation checks passed.
 
-**Current status:** Plan-aligned draft. Nyquist remains `nyquist_compliant: false`; no Phase 11 acceptance tests or builds have been run.
+**Approval:** validated 2026-11-05
+
+## Validation Audit 2026-11-05
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
