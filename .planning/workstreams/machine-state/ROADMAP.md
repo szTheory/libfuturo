@@ -30,11 +30,11 @@ The reported candidate `1c674c1869aa0feb0418e05c90d5214fa5dc6617` is not selecte
 4. Restore accepts only snapshots bound to the selected profile/configuration, exact core build/state format, and loaded content. Malformed, truncated, and identity-mismatched inputs are refused before mutation; subsequent literal progress and A/V continuation establish that the active machine was preserved.
 5. Public declarations, the normative contract, and the Nesturbator profile describe ownership, API boundaries, snapshot identity, refusal effects, and the same-process/same-instance experimental limits consistently. They distinguish machine state from battery media and durable host storage, and make no battery-backed restore or portability claim.
 
-**Plans:** 0/4 plans executed
+**Plans:** 1/4 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 11-01-PLAN.md — Public snapshot API and literal replay
+- [x] 11-01-PLAN.md — Public snapshot API and literal replay
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 11-02-PLAN.md — Restore refusal, epoch exhaustion, and contract alignment
@@ -71,7 +71,7 @@ The phase plan must name focused tests and include the harness work needed at ea
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 11. In-Process Snapshot Capture and Restore | 0/4 | Ready to execute | — |
+| 11. In-Process Snapshot Capture and Restore | 1/4 | Ready to execute | — |
 
 ## Scope and Evidence References
 

@@ -4,17 +4,17 @@ milestone: v1.4
 milestone_name: In-Process Machine-State Contract Proof
 current_phase: 11
 current_phase_name: In-Process Snapshot Capture and Restore
-status: Ready to execute
-stopped_at: Phase 11 plans verified
-last_updated: "2026-11-05T14:11:34Z"
+status: executing
+stopped_at: Completed 11-01-PLAN.md
+last_updated: "2026-11-05T14:48:22.828Z"
 last_activity: 2026-11-05
-last_activity_desc: Phase 11 planning completed; four plans passed independent review.
-state_head: 215a35e361f9c9bb48ed0b780e98d7281b1c7740
+last_activity_desc: Phase 11 execution started
+state_head: 9f071b47e66ea665dd91bbf2e7fb952d20f55107
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 4
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context and [REQUIREMENTS.md](REQUIREMENTS.md) for this workstream's accepted scope.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Execute the four verified Phase 11 plans; implementation has not started.
+**Current focus:** Phase 11 — In-Process Snapshot Capture and Restore
 
 ## Current Position
 
-Phase: 11 (In-Process Snapshot Capture and Restore) — READY TO EXECUTE
-Plan: 0/4 complete; begin with 11-01 in Wave 1
-Status: Four plans verified; implementation has not started
-Last activity: 2026-11-05 — Phase 11 planning completed and independently verified.
+Phase: 11 (In-Process Snapshot Capture and Restore) — EXECUTING
+Plan: 2 of 4
+Status: Ready to execute
+Last activity: 2026-11-05 — Phase 11 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -41,6 +41,12 @@ Progress: [░░░░░░░░░░] 0%
 - Total plans completed: 0
 - Execution time: Not started
 - Phase 11 plans: 4, arranged in four dependency-ordered waves
+
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 11 P01 | 24 | 1 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -51,6 +57,9 @@ Progress: [░░░░░░░░░░] 0%
 - Reuse prior research; skip broad milestone research. One Phase 11 owns SNAP-01–05 as a complete public-consumer workflow.
 - Bind snapshots to a private per-instance `uint64_t` successful-load epoch; do not advance it after failed loads, and reject a load before native mutation if the epoch is exhausted. Reuse the existing single relocated `--save-restart` stage for snapshot and save evidence.
 - Battery-backed restore/media-generation behavior, durable files/restart, portability, hosted CI, upstream work, and candidate qualification remain outside this milestone.
+- [Phase 11]: Snapshot support is limited to the qualified Nesturbator NULL-configuration route and battery-free loaded content. — This keeps the first public promise aligned with the exact qualified real-core path and avoids persistent-media restore effects.
+- [Phase 11]: The envelope binds native state to profile, configuration, build, state format, content extent, and the successful-load epoch of the same live instance. — The identity fields let the adapter reject mismatched bytes before native restore without claiming authentication or portability.
+- [Phase 11]: The successful-load epoch is private adapter state and rejects further loads at UINT64_MAX before calling the native core. — The boundary check prevents epoch wrap from making an older checkpoint appear to belong to a new load session.
 
 ### Pending Todos
 
@@ -64,8 +73,8 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-**Last session:** 2026-11-05T14:11:34Z
-**Stopped At:** Phase 11 plans verified
+**Last session:** 2026-11-05T14:48:22.814Z
+**Stopped At:** Completed 11-01-PLAN.md
 **Next actor:** Maintainer
 **Next command:** $gsd-execute-phase 11 --ws machine-state — implement and verify the four reviewed Phase 11 plans.
-**Resume File:** .planning/workstreams/machine-state/phases/11-in-process-snapshot-capture-and-restore/11-01-PLAN.md
+**Resume File:** .planning/workstreams/machine-state/phases/11-in-process-snapshot-capture-and-restore/11-02-PLAN.md
