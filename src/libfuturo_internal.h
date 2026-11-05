@@ -45,8 +45,12 @@ lf_status lf_nesturbator_restore_snapshot(lf_nesturbator_state *state,
 #if defined(LF_NESTURBATOR_TESTING)
 lf_status lf_nesturbator_set_load_epoch_for_testing(
     lf_nesturbator_state *state, uint64_t load_epoch);
+lf_status lf_nesturbator_get_restore_attempts_for_testing(
+    const lf_nesturbator_state *state, uint64_t *attempts);
 lf_status lf_test_set_nesturbator_load_epoch(lf_instance *instance,
                                               uint64_t load_epoch);
+lf_status lf_test_get_nesturbator_restore_attempts(
+    const lf_instance *instance, uint64_t *attempts);
 #endif
 
 lf_status lf_muhtari_resolve_configuration(

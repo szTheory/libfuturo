@@ -67,6 +67,9 @@ struct lf_nesturbator_state {
   uint64_t cumulative_ticks;
   uint64_t media_generation_base;
   uint64_t successful_load_epoch;
+#if defined(LF_NESTURBATOR_TESTING)
+  uint64_t snapshot_restore_attempts;
+#endif
   uint32_t pending_buttons;
   size_t content_size_bytes;
   int loaded;
@@ -844,6 +847,9 @@ lf_status lf_nesturbator_restore_snapshot(lf_nesturbator_state *state,
                                       pending_buttons, flags)) {
     return LF_INVALID_ARGUMENT;
   }
+#if defined(LF_NESTURBATOR_TESTING)
+  state->snapshot_restore_attempts += 1U;
+#endif
   core_status = nesturbator_load_state(
       state->core,
       source + LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES,
@@ -868,6 +874,15 @@ lf_status lf_nesturbator_set_load_epoch_for_testing(
     return LF_INVALID_ARGUMENT;
   }
   state->successful_load_epoch = load_epoch;
+  return LF_OK;
+}
+
+lf_status lf_nesturbator_get_restore_attempts_for_testing(
+    const lf_nesturbator_state *state, uint64_t *attempts) {
+  if (state == NULL || attempts == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  *attempts = state->snapshot_restore_attempts;
   return LF_OK;
 }
 #endif
