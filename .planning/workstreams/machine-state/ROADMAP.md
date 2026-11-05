@@ -41,7 +41,18 @@ Restore remains limited to the same process, live instance, and successful-load 
 4. Malformed, truncated, and incompatible battery-backed snapshots are refused before mutation; literal continuation, battery bytes/generation, and the host's acknowledged revision show that the active state and durable save were preserved.
 5. Source and relocated installed LibFuturo consumers produce required evidence bound to the exact release/source, profile/configuration, fixture, target, and installed artifacts. A wrong literal oracle, mismatched identity, or missing/failed required proof rejects qualification, and the public contract/profile state the same battery, recovery, and process/instance/session limits.
 
-**Plans:** TBD — phase planning will derive the implementation and verification slices.
+**Plans:**
+**Wave 1**
+- [ ] 12-01-PLAN.md — Battery restore and distinct-save tracer through both public consumers
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 12-02-PLAN.md — Refusal preservation, foreign-content identity, and wrong-oracle controls
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 12-03-PLAN.md — Shared/profile contract, fixture oracle documentation, and traceability
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 12-04-PLAN.md — Required source/installed evidence and identity-bound qualification
 
 ### Cheapest decisive evidence for Phase 12
 
@@ -69,7 +80,7 @@ The phase plan must name the executable commands, report fields, fixtures, failu
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 11. In-Process Snapshot Capture and Restore | v1.4 | 4/4 | Complete | 2026-11-05 |
-| 12. Battery-Backed Snapshot and Save Recovery | v1.5 | 0/TBD | Not started | — |
+| 12. Battery-Backed Snapshot and Save Recovery | v1.5 | 0/4 | Planned | — |
 
 ## Context and Prior Evidence
 
