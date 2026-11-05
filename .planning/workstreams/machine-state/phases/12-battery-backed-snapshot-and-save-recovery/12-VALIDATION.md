@@ -9,7 +9,7 @@ created: "2026-11-05"
 
 # Phase 12 — Validation Strategy
 
-> Draft validation contract for the exact local macOS arm64 battery-backed snapshot route.
+> Validated contract for the exact local macOS arm64 battery-backed snapshot route.
 
 ---
 
