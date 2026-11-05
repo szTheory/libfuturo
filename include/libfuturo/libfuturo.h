@@ -148,6 +148,9 @@ typedef struct lf_media_info {
      or the linked library code is unloaded, whichever happens first. */
   const char *identity;
   size_t extent_bytes;
+  /* Profile-defined guest media change token. The profile specifies how
+     guest work, imports, and snapshot restores affect it; it is not a host
+     save revision or durability acknowledgment. */
   uint64_t guest_generation;
 } lf_media_info;
 
@@ -197,13 +200,16 @@ lf_status lf_get_capability(const char *profile_id,
    loaded instance, profile/configuration, core build, state format, and
    successful-load session. Calls on one instance must be serialized. Query
    the exact extent after each successful load; capture writes only that
-   extent and neither capture nor restore advances guest execution. This
-   experimental capability currently applies only to battery-free content on
-   the qualified Nesturbator profile; discover it with
-   lf_get_capability(profile_id, NULL, LF_CAP_SNAPSHOT, ...). Operations on
-   unloaded instances return LF_INVALID_ARGUMENT, and battery-backed content
-   returns LF_UNSUPPORTED. It is not durable storage, a portable format, or
-   an authentication boundary. */
+   extent and neither capture nor restore advances guest execution. The
+   experimental Nesturbator route includes battery-free content and one
+   generated battery-backed MMC1 fixture: release v0.1.12, source
+   2338608ab184f040620a30d17756f5e06a42d4e3, profile
+   nesturbator-ntsc-v1, configuration nesturbator-default, exercised through
+   source and relocated installed consumers on macOS arm64. This evidence does
+   not qualify other battery layouts or profiles. Discover the capability
+   with lf_get_capability(profile_id, NULL, LF_CAP_SNAPSHOT, ...). Operations
+   on unloaded instances return LF_INVALID_ARGUMENT. It is not durable
+   storage, a portable format, or an authentication boundary. */
 lf_status lf_get_snapshot_size(lf_instance *instance,
                                size_t *required_bytes);
 /* The full destination capacity must be disjoint from the instance and other
@@ -212,7 +218,9 @@ lf_status lf_get_snapshot_size(lf_instance *instance,
 lf_status lf_capture_snapshot(lf_instance *instance, uint8_t *destination,
                               size_t capacity_bytes);
 /* The source span must remain readable for the call and disjoint from the
-   instance. A rejected restore leaves the active machine unchanged. */
+   instance. A rejected restore leaves the active machine, adapter
+   continuation, and profile-defined media state unchanged. Restore does not
+   change host-managed save files or acknowledgments. */
 lf_status lf_restore_snapshot(lf_instance *instance, const uint8_t *source,
                               size_t extent_bytes);
 /* The host owns and serializes the instance handle: LC-LIFE-01. */
@@ -233,12 +241,12 @@ lf_status lf_advance(lf_instance *instance, const lf_run_request *request,
 /* Copies the exact loaded persistent-media span into caller-owned storage.
    The copy is independent of later calls. The media identity describes the
    media kind/slot; associate the bytes with loaded content and configuration
-   in the host. For the Nesturbator profile, generation counts source guest
-   writes since the latest successful content load and resets to zero on that
-   load. The full destination capacity span must be disjoint from `out` and
-   instance storage; overlap is invalid caller use and runtime detection is
-   not promised. Calls on one instance must be serialized. Generation is not
-   a host revision or durability acknowledgment. LC-OWN-01, LC-HOST-01. */
+   in the host. `guest_generation` is profile-defined guest media change
+   information, including any snapshot-restore effect specified by that
+   profile; it is not a host revision or durability acknowledgment. The full
+   destination capacity span must be disjoint from `out` and instance storage;
+   overlap is invalid caller use and runtime detection is not promised. Calls
+   on one instance must be serialized. LC-OWN-01, LC-HOST-01. */
 lf_status lf_copy_media(lf_instance *instance, uint8_t *destination,
                         size_t capacity_bytes, lf_media_info *out);
 /* Imports caller-owned bytes into the matching loaded media span. The source

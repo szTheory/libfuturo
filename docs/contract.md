@@ -122,12 +122,24 @@ status name alone.
 
 `lf_copy_media` exposes a host-owned copy of the profile's current persistent
 media span. The media identity names the media kind or slot; the host associates
-the bytes with content and configuration identity. A guest-write generation
-is core state information, not a host revision or durability receipt. Media
-import changes in-memory core state under the profile's rules; it is not a
-durable commit. The host owns save serialization, file or device writes,
-recovery, and any durable acknowledgment. Core support for media access does
-not imply file I/O, crash safety, or cross-profile save compatibility.
+the bytes with content and configuration identity. `guest_generation` is a
+profile-defined core media-change token, not a host revision or durability
+receipt. The profile defines how guest work, media import, and snapshot restore
+affect that token. Media import changes in-memory core state under the profile's
+rules; it is not a durable commit. A successful snapshot restore changes
+persistent media only as defined by the selected profile, and restore does not
+change a host-managed save or acknowledgment.
+
+The host owns save serialization, file or device writes, recovery, and any
+durable acknowledgment. Before committing copied media, the host MUST validate
+the associated content/configuration identity, media identity, and exact extent.
+A failed pre-rename staging write MUST leave the prior selected save bytes and
+acknowledgment intact. After selecting a replacement, the host MUST reopen and
+verify the intended header and payload before advancing its acknowledgment.
+A distinct payload at one selected path can represent a new revision; revision
+IDs or save history are not required by this contract. Core support for media
+access does not imply file I/O, crash safety, or cross-profile save
+compatibility.
 
 For the Muhtari battery diagnostic, `lf_copy_media` returns the exact loaded
 `muhtari-battery-v1` span as caller-owned bytes; the adapter does not expose or
@@ -174,32 +186,40 @@ saved adapter continuation only after the native loader accepts the payload.
 That continuation includes pending logical input and guest frame/tick history
 and validity, plus session flags that affect future calls. Transient
 caller-owned audio/video outputs, physical devices, and host telemetry are not
-restored.
+restored. When a profile includes persistent media in its machine snapshot,
+successful restore MUST restore that media with the machine. The subsequent
+`lf_copy_media` result reports any generation effect defined by that profile;
+the host's durable save and acknowledgment remain independent.
 
 <a id="lc-snapshot-04"></a>
 ### LC-SNAPSHOT-04 — refusal effects
 
 A rejected restore MUST preserve the active native state and all adapter
 continuation state, including pending logical input and frame/tick history and
-validity. `LF_INVALID_ARGUMENT` reports malformed, truncated, or mismatched
-state; `LF_LIMIT_EXCEEDED` reports an envelope outside the selected bounds.
-Neither result advances guest execution or writes caller outputs. Snapshot
-operations on an unloaded instance return `LF_INVALID_ARGUMENT`. A
-well-formed snapshot operation unsupported for the loaded content or selected
-profile/configuration returns `LF_UNSUPPORTED` without changing the active
-machine or caller buffers.
+validity, and the profile-defined persistent media bytes and generation.
+Restore MUST NOT change host-managed save files or acknowledgments.
+`LF_INVALID_ARGUMENT` reports malformed, truncated, or mismatched state;
+`LF_LIMIT_EXCEEDED` reports an envelope outside the selected bounds. Neither
+result advances guest execution or writes caller outputs. Snapshot operations
+on an unloaded instance return `LF_INVALID_ARGUMENT`. A well-formed snapshot
+operation unsupported for the loaded content or selected profile/configuration
+returns `LF_UNSUPPORTED` without changing the active machine, media, or caller
+buffers.
 
 <a id="lc-snapshot-05"></a>
 ### LC-SNAPSHOT-05 — scope and persistence boundary
 
-For the selected Nesturbator route, snapshots are supported only for loaded
-battery-free content. The private per-instance successful-load epoch starts
-at zero and advances only after a successful native content load. A failed
-load does not advance it; an exhausted epoch rejects a new load with
-`LF_LIMIT_EXCEEDED` before native mutation. A snapshot is an in-memory machine
-checkpoint, not persistent media or a host-managed durable revision. It is not
-an authentication boundary, portable file format, restart-recovery mechanism,
-or crash-isolation guarantee. The linked core runs in the host process.
+Snapshot support and media effects are profile-defined. The selected
+Nesturbator profile supports its battery-free route and the exact generated
+battery-backed MMC1 route documented in the [Nesturbator profile](nesturbator-profile.md#machine-snapshot-capture-and-restore);
+other profiles and battery layouts are not implied. The private per-instance
+successful-load epoch starts at zero and advances only after a successful
+native content load. A failed load does not advance it; an exhausted epoch
+rejects a new load with `LF_LIMIT_EXCEEDED` before native mutation. A snapshot
+is an in-memory machine checkpoint, not a host-managed durable revision. It is
+not an authentication boundary, portable file format, restart-recovery
+mechanism, or crash-isolation guarantee. The linked core runs in the host
+process.
 
 ## Traceability index
 
