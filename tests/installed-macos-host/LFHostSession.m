@@ -270,8 +270,8 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       if (self->_stopping || self->_stopQueued || self->_stopFinished) {
         return;
       }
+      [self->_audioOutput setMuted:muted];
     }
-    [self->_audioOutput setMuted:muted];
   });
 }
 
