@@ -52,6 +52,20 @@ typedef struct {
   BOOL barrierTimedOut;
 } LFTimingTrace;
 
+typedef struct {
+  NSUInteger mutedAdvances;
+  NSUInteger unmutedAdvances;
+  uint64_t mutedSamples;
+  uint64_t unmutedSamples;
+  NSUInteger firstMutedSamples;
+  BOOL pcmCountsValid;
+  BOOL preopenMuteApplied;
+  BOOL activeUnmuteApplied;
+  BOOL shutdownMuteApplied;
+  BOOL postStopUnmuteIgnored;
+  BOOL deadlinesPreserved;
+} LFAudioMuteProgress;
+
 static BOOL reference_deadline(uint64_t origin, uint64_t index,
                                uint64_t *deadline) {
   const __uint128_t numerator = (__uint128_t)index * kRateDenominator *
@@ -115,6 +129,32 @@ static BOOL read_scheduler(LFHostSession *session, uint64_t *index,
   return run_loop_until(^{ return completed; }, 2.0);
 }
 
+static BOOL set_audio_muted_and_wait(LFHostSession *session,
+                                     LFAudioOutput *audioOutput,
+                                     BOOL muted) {
+  __block BOOL completed = NO;
+  __block BOOL applied = NO;
+  [session setAudioMuted:muted];
+  [session barrierOwnerForTesting:^{
+    applied = audioOutput.isMuted == muted;
+    completed = YES;
+  }];
+  return run_loop_until(^{ return completed; }, 2.0) && applied;
+}
+
+static BOOL scheduler_advanced_after(LFHostSession *session,
+                                     uint64_t origin,
+                                     uint64_t handledIndex) {
+  uint64_t nextIndex = 0U;
+  uint64_t actualDeadline = 0U;
+  uint64_t expectedDeadline = 0U;
+  BOOL active = NO;
+  return reference_deadline(origin, handledIndex + 1U, &expectedDeadline) &&
+         read_scheduler(session, &nextIndex, &actualDeadline, &active) &&
+         active && nextIndex == handledIndex + 1U &&
+         actualDeadline == expectedDeadline;
+}
+
 static BOOL fire_timer(LFHostSession *session, NSUInteger *completedCount) {
   __block BOOL completed = NO;
   [session deliverTimerForTestingWithCompletion:^{
@@ -138,7 +178,8 @@ static BOOL close_session(LFHostSession *session, NSObject *traceLock,
   return run_loop_until(^{ return completed; }, 5.0);
 }
 
-static BOOL run_audio_close_history(NSString *fixturePath) {
+static BOOL run_audio_close_history(NSString *fixturePath,
+                                    LFAudioMuteProgress *muteProgress) {
   NSObject *clockLock = [[NSObject alloc] init];
   NSObject *traceLock = [[NSObject alloc] init];
   __block uint64_t fakeNow = UINT64_C(4000000000);
@@ -156,6 +197,8 @@ static BOOL run_audio_close_history(NSString *fixturePath) {
   __block BOOL barrierTimedOut = NO;
   __block BOOL audioStoppedBeforeDestroy = NO;
   __block BOOL blockNextCoreAdvance = NO;
+  __block LFAudioMuteProgress progress = {.pcmCountsValid = YES,
+                                           .deadlinesPreserved = YES};
   dispatch_semaphore_t entered = dispatch_semaphore_create(0);
   dispatch_semaphore_t releaseAdvance = dispatch_semaphore_create(0);
   __block LFAudioOutput *audioOutput = [[LFAudioOutput alloc]
@@ -172,9 +215,6 @@ static BOOL run_audio_close_history(NSString *fixturePath) {
                                      NSData *audioSamples,
                                      NSUInteger audioCapacity,
                                      uint32_t inputButtons) {
-    (void)frame;
-    (void)audioSamples;
-    (void)audioCapacity;
     (void)inputButtons;
     if (event == LFHostSessionEventAdvanceStarted) {
       @synchronized(traceLock) {
@@ -203,6 +243,24 @@ static BOOL run_audio_close_history(NSString *fixturePath) {
     } else if (event == LFHostSessionEventAdvanceFinished) {
       @synchronized(traceLock) {
         returnOrder = ++lifecycleOrder;
+        if (frame != nil) {
+          const NSUInteger sampleCount = frame.audioProducedSamples;
+          if (sampleCount == 0U || audioSamples == nil ||
+              audioSamples.length != sampleCount * sizeof(int16_t) ||
+              audioCapacity < sampleCount) {
+            progress.pcmCountsValid = NO;
+          }
+          if (audioOutput.isMuted) {
+            if (frame.sequence == 1U) {
+              progress.firstMutedSamples = sampleCount;
+            }
+            ++progress.mutedAdvances;
+            progress.mutedSamples += sampleCount;
+          } else {
+            ++progress.unmutedAdvances;
+            progress.unmutedSamples += sampleCount;
+          }
+        }
       }
     } else if (event == LFHostSessionEventInstanceDestroyed) {
       const LFAudioOutputEvidence evidence = audioOutput.evidence;
@@ -231,7 +289,15 @@ static BOOL run_audio_close_history(NSString *fixturePath) {
              audioOutput:audioOutput];
   if (session == nil || audioOutput == nil ||
       ![session enableManualTimerDeliveryForTesting] ||
+      !set_audio_muted_and_wait(session, audioOutput, YES)) {
+    dispatch_semaphore_signal(releaseAdvance);
+    [session stopWithCompletion:nil];
+    return NO;
+  }
+  progress.preopenMuteApplied = audioOutput.isMuted;
+  if (!progress.preopenMuteApplied ||
       !open_session(session, fixturePath) ||
+      !set_audio_muted_and_wait(session, audioOutput, YES) ||
       ![audioOutput startManualRendering] || !start_steady(session)) {
     dispatch_semaphore_signal(releaseAdvance);
     [session stopWithCompletion:nil];
@@ -239,6 +305,14 @@ static BOOL run_audio_close_history(NSString *fixturePath) {
   }
 
   for (uint64_t index = 1U; index <= 4U; ++index) {
+    if (index == 3U) {
+      progress.activeUnmuteApplied =
+          set_audio_muted_and_wait(session, audioOutput, NO);
+      if (!progress.activeUnmuteApplied) {
+        [session stopWithCompletion:nil];
+        return NO;
+      }
+    }
     uint64_t deadline = 0U;
     if (!reference_deadline(UINT64_C(4000000000), index, &deadline)) {
       [session stopWithCompletion:nil];
@@ -251,6 +325,19 @@ static BOOL run_audio_close_history(NSString *fixturePath) {
       [session stopWithCompletion:nil];
       return NO;
     }
+    progress.deadlinesPreserved =
+        progress.deadlinesPreserved &&
+        scheduler_advanced_after(session, UINT64_C(4000000000), index);
+    if (!progress.deadlinesPreserved) {
+      [session stopWithCompletion:nil];
+      return NO;
+    }
+  }
+  progress.shutdownMuteApplied =
+      set_audio_muted_and_wait(session, audioOutput, YES);
+  if (!progress.shutdownMuteApplied) {
+    [session stopWithCompletion:nil];
+    return NO;
   }
   if (audioOutput.evidence.outstandingBuffers !=
           LF_AUDIO_BUFFER_POOL_CAPACITY ||
@@ -287,6 +374,14 @@ static BOOL run_audio_close_history(NSString *fixturePath) {
     }
     stopCompleted = YES;
   }];
+  [session setAudioMuted:NO];
+  __block BOOL postStopMutationChecked = NO;
+  [session barrierOwnerForTesting:^{
+    progress.postStopUnmuteIgnored =
+        audioOutput.isMuted && audioOutput.evidence.playerStopped &&
+        audioOutput.evidence.engineStopped;
+    postStopMutationChecked = YES;
+  }];
   @synchronized(traceLock) { stopOrder = ++lifecycleOrder; }
   int16_t rejectedSample = INT16_C(1234);
   const BOOL newScheduleRejected =
@@ -297,23 +392,39 @@ static BOOL run_audio_close_history(NSString *fixturePath) {
       audioOutput.evidence.pendingCallbacks == LF_AUDIO_BUFFER_POOL_CAPACITY;
   dispatch_semaphore_signal(releaseAdvance);
   const BOOL completed = run_loop_until(^{
-    return (BOOL)(stopCompleted && reservedDeliveryDone);
+    return (BOOL)(stopCompleted && reservedDeliveryDone &&
+                  postStopMutationChecked);
   }, 5.0);
   [session stopWithCompletion:nil];
-
+  BOOL historyPassed = NO;
   @synchronized(traceLock) {
-    return newScheduleRejected && pendingStateRetained && completed &&
-           advances == 6U && stopCompletions == 1U && destroys == 1U &&
-           releases == 1U && reservationOrder < stopOrder &&
-           stopOrder < returnOrder && returnOrder < destroyOrder &&
-           destroyOrder < releaseOrder && releaseOrder < completionOrder &&
-           audioStoppedBeforeDestroy && !barrierTimedOut &&
-           audioOutput.evidence.playerStopped &&
-           audioOutput.evidence.engineStopped &&
-           audioOutput.evidence.callbacksQuiescent &&
-           audioOutput.evidence.outstandingBuffers == 0U &&
-           audioOutput.evidence.pendingCallbacks == 0U;
+    historyPassed = newScheduleRejected && pendingStateRetained && completed &&
+                    advances == 6U && stopCompletions == 1U && destroys == 1U &&
+                    releases == 1U && reservationOrder < stopOrder &&
+                    stopOrder < returnOrder && returnOrder < destroyOrder &&
+                    destroyOrder < releaseOrder && releaseOrder < completionOrder &&
+                    audioStoppedBeforeDestroy && !barrierTimedOut &&
+                    audioOutput.evidence.playerStopped &&
+                    audioOutput.evidence.engineStopped &&
+                    audioOutput.evidence.callbacksQuiescent &&
+                    audioOutput.evidence.outstandingBuffers == 0U &&
+                    audioOutput.evidence.pendingCallbacks == 0U &&
+                    progress.pcmCountsValid &&
+                    progress.preopenMuteApplied &&
+                    progress.activeUnmuteApplied &&
+                    progress.shutdownMuteApplied &&
+                    progress.postStopUnmuteIgnored &&
+                    progress.deadlinesPreserved &&
+                    progress.firstMutedSamples == 54U &&
+                    progress.mutedAdvances == 3U &&
+                    progress.unmutedAdvances == 2U &&
+                    progress.mutedSamples >= 54U &&
+                    progress.unmutedSamples > 0U;
   }
+  if (muteProgress != NULL) {
+    *muteProgress = progress;
+  }
+  return historyPassed;
 }
 
 static int fail(const char *message) {
@@ -973,8 +1084,9 @@ int main(int argc, const char *argv[]) {
             [NSString stringWithUTF8String:argv[1]])) {
       return fail("old session callbacks must not affect a later session");
     }
+    LFAudioMuteProgress muteProgress = {0};
     if (!run_audio_close_history(
-            [NSString stringWithUTF8String:argv[1]])) {
+            [NSString stringWithUTF8String:argv[1]], &muteProgress)) {
       return fail("audio close must disarm, drain, stop and quiesce before release");
     }
 
@@ -985,8 +1097,12 @@ int main(int argc, const char *argv[]) {
         "overflow=checked catchup-control=detected wrong-order-control=detected "
         "stale-callbacks=filtered "
         "audio-close=reserved,disarm,owner-drain,player-stop,engine-stop,quiescent "
+        "audio-mute=preopen,active,shutdown,post-stop-ignored owner-queue=pass "
+        "guest=continued pcm=valid muted-advances=%lu unmuted-advances=%lu deadlines=1-4 "
         "stop-controls=detected "
-        "result=pass\n");
+        "result=pass\n",
+        (unsigned long)muteProgress.mutedAdvances,
+        (unsigned long)muteProgress.unmutedAdvances);
     return EXIT_SUCCESS;
   }
 }

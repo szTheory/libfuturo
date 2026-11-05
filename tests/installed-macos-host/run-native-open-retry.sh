@@ -107,6 +107,13 @@ wait_for_result() {
     echo 'native host open retry: app wrote success but did not exit within 2 seconds' >&2
     return 1
   fi
+  if ! /usr/bin/grep -Fqx \
+    'audio-toggle: retained=before-load,session,replacement reset=unmuted result=pass' \
+    "$PROGRESS_FILE"; then
+    echo 'native host open retry: app did not complete the mute preference journey' >&2
+    /bin/cat "$PROGRESS_FILE" >&2
+    return 1
+  fi
   stop_open_launcher
   /bin/cat "$RESULT_FILE"
 }
