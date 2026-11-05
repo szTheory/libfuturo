@@ -1,20 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.4
-milestone_name: In-Process Machine-State Contract Proof
-status: Awaiting next milestone
-stopped_at: Milestone v1.4 complete — next milestone not selected
-last_updated: "2026-11-05T16:59:13.189Z"
+milestone: v1.5
+milestone_name: Battery-Backed Snapshot and Save Recovery
+status: planning
+last_updated: "2026-11-05T18:21:56.148Z"
 last_activity: 2026-11-05
-last_activity_desc: Milestone v1.4 completed and archived
-state_head: f1fa01e7c1215c8766d314128e5d9107a8b42ac0
 progress:
-  total_phases: 1
-  completed_phases: 1
-  total_plans: 4
-  completed_plans: 4
-  percent: 100
-current_phase: 11
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -28,10 +24,11 @@ See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context and the
 
 ## Current Position
 
-Phase: Milestone v1.4 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-11-05 — Milestone v1.4 completed and archived
+Status: Defining requirements
+Last activity: 2026-11-05 — Milestone v1.5 started
+
 
 ## Performance Metrics
 
