@@ -39,7 +39,7 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
-- Current milestone plans completed: 0 (v1.6; plans not yet defined)
+- Current milestone plans completed: 0 (v1.6; five plans defined, implementation not started)
 - Historical v1.5: 4 completed Phase 12 plans; 116 min recorded execution time.
 - Historical v1.4: 4 completed Phase 11 plans in four dependency-ordered waves; 106 min execution time.
 - Phase 11 P01: 24 min, 1 task, 6 files.
@@ -96,7 +96,7 @@ Progress: [░░░░░░░░░░] 0%
 ### Pending Todos
 
 - No remaining Phase 12 implementation, verification, or audit tasks. All four plans, phase-goal verification, and the v1.5 milestone audit are complete and archived.
-- The approved v1.6 requirements and one-phase Phase 13 roadmap are committed. Implementation and verification have not started; no requirements are marked complete. Next is Phase 13 discussion before detailed planning.
+- The approved v1.6 requirements, Phase 13 decisions, and five reviewed plans are committed. Implementation and verification have not started; no requirements are marked complete. Next is execution of Phase 13 from the saved plans.
 - No remaining v1.4 tasks. The milestone roadmap, requirements, audit, and Phase 11 records are archived under milestones/.
 
 ### Blockers/Concerns
@@ -120,4 +120,4 @@ Progress: [░░░░░░░░░░] 0%
 ## Operator Next Steps
 
 
-- Continue with `$gsd-discuss-phase 13 --ws machine-state` to record Phase 13 implementation decisions before detailed planning. No tests/builds or implementation were run during milestone selection. Decisions and current position are preserved in the committed workstream requirements, roadmap, and state.
+- Continue with `$gsd-execute-phase 13 --ws machine-state` to run the five reviewed plans. Plan review and coverage checks passed; implementation and product tests have not started.
