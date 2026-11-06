@@ -2,6 +2,7 @@
 set -eu
 MODE=${1---smoke}
 if [ "$MODE" != "--smoke" ] && [ "$MODE" != "--save-restart" ] &&
+   [ "$MODE" != "--fresh-process-snapshot" ] &&
    [ "$MODE" != "--muhtari-session" ] &&
    [ "$MODE" != "--muhtari-save-restart" ] &&
    [ "$MODE" != "--macos-host" ] &&
@@ -164,6 +165,8 @@ if [ "$MODE" = "--save-restart" ] ||
 fi
 if [ "$MODE" = "--save-restart" ]; then
   printf 'format=libfuturo-relocation-save-restart-v1\n' > "$REPORT_TMP"
+elif [ "$MODE" = "--fresh-process-snapshot" ]; then
+  printf 'format=libfuturo-relocation-fresh-process-snapshot-v1\n' > "$REPORT_TMP"
 elif [ "$MODE" = "--muhtari-session" ]; then
   printf 'format=libfuturo-relocation-muhtari-session-v1\n' > "$REPORT_TMP"
 elif [ "$MODE" = "--muhtari-save-restart" ]; then
@@ -1464,6 +1467,101 @@ if [ "$MODE" = "--save-restart" ] ||
     "$MUHTARI_SAVE_CORE_HASH" >> "$REPORT_TMP"
 fi
 
+if [ "$MODE" = "--fresh-process-snapshot" ]; then
+  FRESH_ROOT="$SCRATCH/fresh-process-relocated"
+  FRESH_BIN="$FRESH_ROOT/bin"
+  FRESH_SCRIPTS="$FRESH_ROOT/scripts"
+  FRESH_CONSUMER_SOURCE="$CONSUMER_BUILD/nesturbator_installed_consumer"
+  FRESH_CONSUMER="$FRESH_BIN/nesturbator_installed_consumer"
+  FRESH_SUPERVISOR="$FRESH_BIN/nesturbator_fresh_process_supervisor.sh"
+  FRESH_PROCESS_TREE_HELPER="$FRESH_SCRIPTS/process-tree-cleanup.sh"
+  FRESH_LOG="$SCRATCH/fresh-process-snapshot.log"
+  /bin/mkdir -p "$FRESH_BIN" "$FRESH_SCRIPTS"
+  /bin/cp "$ROOT_DIR/tests/nesturbator_fresh_process_supervisor.sh" \
+    "$FRESH_SUPERVISOR"
+  /bin/cp "$ROOT_DIR/scripts/process-tree-cleanup.sh" \
+    "$FRESH_PROCESS_TREE_HELPER"
+  /bin/cp "$FRESH_CONSUMER_SOURCE" "$FRESH_CONSUMER"
+  /bin/chmod 700 "$FRESH_CONSUMER"
+  if [ ! -x "$FRESH_CONSUMER" ] ||
+     ! cmp -s "$FRESH_CONSUMER_SOURCE" "$FRESH_CONSUMER"; then
+    echo 'relocation consumer: fresh-process executable was not copied exactly' >&2
+    exit 1
+  fi
+
+  if run_isolated_stage fresh-process-snapshot 120 /usr/bin/env -i \
+      "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+      "DEVELOPER_DIR=$DEVELOPER_DIR" \
+      "LF_PROCESS_TREE_HELPER=$FRESH_PROCESS_TREE_HELPER" \
+      "LF_FRESH_PROCESS_TIMEOUT_SECONDS=25" /bin/sh "$FRESH_SUPERVISOR" \
+      "$FRESH_CONSUMER"; then
+    FRESH_PROCESS_STATUS=passed
+  else
+    FRESH_PROCESS_EXIT=$?
+    echo 'relocation consumer: fresh-process supervisor failed' >&2
+    cat "$FRESH_LOG" >&2 2>/dev/null || true
+    exit "$FRESH_PROCESS_EXIT"
+  fi
+  if ! grep -Fq 'event=supervisor-success' "$FRESH_LOG" ||
+     ! grep -Fq 'event=a-exit status=0' "$FRESH_LOG" ||
+     ! grep -Fq 'event=b-exit status=0' "$FRESH_LOG" ||
+     ! grep -Eq '^event=b-wrong-oracle-rejected status=[1-9][0-9]*$' \
+       "$FRESH_LOG"; then
+    echo 'relocation consumer: fresh-process lifecycle evidence is incomplete' >&2
+    cat "$FRESH_LOG" >&2
+    exit 1
+  fi
+  FRESH_CLOSE_COUNT=$(awk '/^event=checkpoint-close / { count += 1 } END { print count + 0 }' "$FRESH_LOG")
+  FRESH_REOPEN_COUNT=$(awk '/^event=checkpoint-reopened / { count += 1 } END { print count + 0 }' "$FRESH_LOG")
+  FRESH_CLOSE_EVENT=$(awk '/^event=checkpoint-close / { print; exit }' "$FRESH_LOG")
+  FRESH_REOPEN_EVENT=$(awk '/^event=checkpoint-reopened / { print; exit }' "$FRESH_LOG")
+  if [ "$FRESH_CLOSE_COUNT" -ne 1 ] || [ "$FRESH_REOPEN_COUNT" -ne 1 ] ||
+     [ -z "$FRESH_CLOSE_EVENT" ] || [ -z "$FRESH_REOPEN_EVENT" ]; then
+    echo 'relocation consumer: fresh-process byte lifecycle markers are missing or duplicated' >&2
+    cat "$FRESH_LOG" >&2
+    exit 1
+  fi
+  FRESH_LIBFUTURO_HASH=$(/usr/bin/shasum -a 256 \
+    "$MOVED_PREFIX/lib/liblibfuturo.a" | awk '{print $1}')
+  FRESH_CORE_HASH=$(/usr/bin/shasum -a 256 \
+    "$MOVED_PREFIX/lib/libnesturbator.a" | awk '{print $1}')
+  FRESH_CONSUMER_HASH=$(/usr/bin/shasum -a 256 "$FRESH_CONSUMER" | awk '{print $1}')
+  FRESH_SUPERVISOR_HASH=$(/usr/bin/shasum -a 256 "$FRESH_SUPERVISOR" | awk '{print $1}')
+  FRESH_HELPER_HASH=$(/usr/bin/shasum -a 256 "$FRESH_PROCESS_TREE_HELPER" | awk '{print $1}')
+  printf 'fresh-process-source-commit=%s\n' "$SOURCE_COMMIT" >> "$REPORT_TMP"
+  printf 'fresh-process-source-worktree=%s\n' "$SOURCE_WORKTREE" >> "$REPORT_TMP"
+  printf 'fresh-process-source-worktree-fingerprint=sha256:%s\n' \
+    "$SOURCE_WORKTREE_FINGERPRINT" >> "$REPORT_TMP"
+  printf 'fresh-process-core-release=v0.1.12\n' >> "$REPORT_TMP"
+  printf 'fresh-process-core-source-revision=2338608ab184f040620a30d17756f5e06a42d4e3\n' \
+    >> "$REPORT_TMP"
+  printf 'fresh-process-profile=nesturbator-ntsc-v1\n' >> "$REPORT_TMP"
+  printf 'fresh-process-effective-configuration=nesturbator-default\n' \
+    >> "$REPORT_TMP"
+  printf 'fresh-process-fixture=generated-battery-free-nrom-v1 bytes=%s\n' \
+    "$((16 + 16 * 1024 + 8 * 1024))" >> "$REPORT_TMP"
+  printf 'fresh-process-route=Darwin/arm64 relocated-package-and-consumer\n' \
+    >> "$REPORT_TMP"
+  printf 'fresh-process-status=%s\n' "$FRESH_PROCESS_STATUS" >> "$REPORT_TMP"
+  printf 'fresh-process-a-close=%s\n' "$FRESH_CLOSE_EVENT" >> "$REPORT_TMP"
+  printf 'fresh-process-b-reopen=%s\n' "$FRESH_REOPEN_EVENT" >> "$REPORT_TMP"
+  printf 'fresh-process-a-exit=0\n' >> "$REPORT_TMP"
+  printf 'fresh-process-b-exit=0\n' >> "$REPORT_TMP"
+  printf 'fresh-process-wrong-oracle=rejected\n' >> "$REPORT_TMP"
+  printf 'fresh-process-relocated-libfuturo-archive-sha256=sha256:%s\n' \
+    "$FRESH_LIBFUTURO_HASH" >> "$REPORT_TMP"
+  printf 'fresh-process-relocated-core-archive-sha256=sha256:%s\n' \
+    "$FRESH_CORE_HASH" >> "$REPORT_TMP"
+  printf 'fresh-process-consumer-executable-sha256=sha256:%s\n' \
+    "$FRESH_CONSUMER_HASH" >> "$REPORT_TMP"
+  printf 'fresh-process-supervisor-sha256=sha256:%s\n' \
+    "$FRESH_SUPERVISOR_HASH" >> "$REPORT_TMP"
+  printf 'fresh-process-helper-sha256=sha256:%s\n' \
+    "$FRESH_HELPER_HASH" >> "$REPORT_TMP"
+  printf 'fresh-process-result=separate-A-and-B,close-exit-before-restore,literal-continuation result=pass\n' \
+    >> "$REPORT_TMP"
+fi
+
 CONSUMER_EXECUTABLE="$CONSUMER_BUILD/nesturbator_installed_consumer"
 if [ ! -x "$CONSUMER_EXECUTABLE" ]; then
   echo 'relocation consumer: downstream executable is missing after the run' >&2
@@ -1518,6 +1616,8 @@ if [ "$MODE" = "--save-restart" ]; then
     printf 'relocation consumer: save/restart failed; evidence=%s\n' "$REPORT_REL"
     exit 1
   fi
+elif [ "$MODE" = "--fresh-process-snapshot" ]; then
+  printf 'relocation consumer: fresh-process snapshot passed; evidence=%s\n' "$REPORT_REL"
 elif [ "$MODE" = "--muhtari-session" ]; then
   printf 'relocation consumer: Muhtari session passed; evidence=%s\n' "$REPORT_REL"
 elif [ "$MODE" = "--muhtari-save-restart" ]; then

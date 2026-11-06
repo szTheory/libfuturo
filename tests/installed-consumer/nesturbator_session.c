@@ -2093,6 +2093,198 @@ static int snapshot_create_loaded(lf_instance **instance,
          strcmp(result.effective_configuration_id, "nesturbator-default") == 0;
 }
 
+static int snapshot_process_load(lf_instance *instance,
+                                const uint8_t *fixture,
+                                size_t fixture_bytes) {
+  lf_load_request request = {
+      .struct_size = sizeof(request),
+      .content_data = fixture,
+      .content_size_bytes = fixture_bytes,
+      .configuration_id = "nesturbator-default",
+  };
+  lf_load_result result = {.struct_size = sizeof(result)};
+  return lf_load(instance, &request, &result) == LF_OK &&
+         result.struct_size == sizeof(result) && result.loaded == 1U &&
+         result.content_size_bytes == fixture_bytes &&
+         result.effective_configuration_id != NULL &&
+         strcmp(result.effective_configuration_id,
+                "nesturbator-default") == 0;
+}
+
+static int run_snapshot_process_capture(const char *path) {
+  static const uint8_t warmup_rgb[3] = {0x41U, 0xE5U, 0xA1U};
+  uint8_t fixture[FIXTURE_TOTAL_BYTES];
+  uint8_t *snapshot = NULL;
+  lf_instance *instance = NULL;
+  lf_run_result warmup = {.struct_size = sizeof(warmup)};
+  FILE *file = NULL;
+  size_t fixture_bytes = build_fixture(fixture, sizeof(fixture));
+  size_t snapshot_bytes = 0U;
+  int result = 1;
+
+  if (strcmp(LIBFUTURO_NESTURBATOR_SOURCE_REVISION,
+             NESTURBATOR_REVISION) != 0 || path == NULL || path[0] == '\0' ||
+      fixture_bytes != sizeof(fixture) ||
+      lf_create("nesturbator-ntsc-v1", NULL, &instance) != LF_OK ||
+      instance == NULL ||
+      !snapshot_process_load(instance, fixture, fixture_bytes) ||
+      /* Capture after two successful loads to prove the epoch is local to A. */
+      !snapshot_process_load(instance, fixture, fixture_bytes) ||
+      !snapshot_run_until_rgb(instance, UINT32_C(0x00000100), warmup_rgb,
+                              0U, 0U, &warmup) ||
+      lf_get_snapshot_size(instance, &snapshot_bytes) != LF_OK ||
+      snapshot_bytes <= 388U) {
+    goto cleanup;
+  }
+  snapshot = (uint8_t *)malloc(snapshot_bytes);
+  if (snapshot == NULL ||
+      lf_capture_snapshot(instance, snapshot, snapshot_bytes) != LF_OK) {
+    goto cleanup;
+  }
+  file = fopen(path, "wb");
+  if (file == NULL ||
+      fwrite(snapshot, 1U, snapshot_bytes, file) != snapshot_bytes) {
+    goto cleanup;
+  }
+  if (fclose(file) != 0) {
+    file = NULL;
+    goto cleanup;
+  }
+  file = NULL;
+  (void)printf("event=checkpoint-close bytes=%zu\n", snapshot_bytes);
+  if (fflush(stdout) != 0 || lf_destroy(&instance) != LF_OK) {
+    goto cleanup;
+  }
+  (void)printf("event=instance-destroyed\n");
+  if (fflush(stdout) != 0) {
+    goto cleanup;
+  }
+  (void)printf("nesturbator_snapshot_process_a: loads=2 frames=%" PRIu64
+               " ticks=%" PRIu64 " result=pass\n",
+               warmup.cumulative_units, warmup.cumulative_core_ticks);
+  result = 0;
+
+cleanup:
+  if (file != NULL) {
+    (void)fclose(file);
+  }
+  if (instance != NULL) {
+    (void)lf_destroy(&instance);
+  }
+  free(snapshot);
+  if (result != 0) {
+    (void)fprintf(stderr,
+                  "nesturbator_snapshot_process_a: capture lifecycle failed\n");
+  }
+  return result;
+}
+
+static int read_snapshot_process_file(const char *path, uint8_t **out_bytes,
+                                      size_t *out_count) {
+  FILE *file = NULL;
+  long file_end = 0L;
+  uint8_t *bytes = NULL;
+  size_t count = 0U;
+  int result = 0;
+  if (path == NULL || out_bytes == NULL || out_count == NULL) {
+    return 0;
+  }
+  *out_bytes = NULL;
+  *out_count = 0U;
+  file = fopen(path, "rb");
+  if (file == NULL || fseek(file, 0L, SEEK_END) != 0 ||
+      (file_end = ftell(file)) < 388L ||
+      file_end > (long)(128U * 1024U * 1024U) ||
+      fseek(file, 0L, SEEK_SET) != 0) {
+    goto cleanup;
+  }
+  count = (size_t)file_end;
+  bytes = (uint8_t *)malloc(count);
+  if (bytes == NULL || fread(bytes, 1U, count, file) != count ||
+      fgetc(file) != EOF || ferror(file)) {
+    goto cleanup;
+  }
+  if (fclose(file) != 0) {
+    file = NULL;
+    goto cleanup;
+  }
+  file = NULL;
+  *out_bytes = bytes;
+  *out_count = count;
+  bytes = NULL;
+  result = 1;
+
+cleanup:
+  if (file != NULL) {
+    (void)fclose(file);
+  }
+  free(bytes);
+  return result;
+}
+
+static int run_snapshot_process_restore(const char *path, int wrong_oracle) {
+  static const uint8_t expected_rgb[3] = {0x41U, 0xE5U, 0xA1U};
+  static const uint8_t wrong_rgb[3] = {0x40U, 0xE5U, 0xA1U};
+  uint8_t fixture[FIXTURE_TOTAL_BYTES];
+  uint8_t video[VIDEO_EXTENT_BYTES];
+  int16_t audio[AUDIO_MAX_SAMPLES];
+  uint8_t *snapshot = NULL;
+  lf_instance *instance = NULL;
+  lf_run_result continuation = {.struct_size = sizeof(continuation)};
+  const uint8_t *oracle_rgb = wrong_oracle ? wrong_rgb : expected_rgb;
+  size_t snapshot_bytes = 0U;
+  size_t fixture_bytes = 0U;
+  int wrong_oracle_rejected = 0;
+  int result = 1;
+
+  if (strcmp(LIBFUTURO_NESTURBATOR_SOURCE_REVISION,
+             NESTURBATOR_REVISION) != 0 ||
+      !read_snapshot_process_file(path, &snapshot, &snapshot_bytes)) {
+    goto cleanup;
+  }
+  (void)printf("event=checkpoint-reopened bytes=%zu\n", snapshot_bytes);
+  if (fflush(stdout) != 0) {
+    goto cleanup;
+  }
+  fixture_bytes = build_fixture(fixture, sizeof(fixture));
+  if (fixture_bytes != sizeof(fixture) ||
+      lf_create("nesturbator-ntsc-v1", NULL, &instance) != LF_OK ||
+      instance == NULL ||
+      !snapshot_process_load(instance, fixture, fixture_bytes) ||
+      lf_restore_snapshot(instance, snapshot, snapshot_bytes) != LF_OK) {
+    goto cleanup;
+  }
+  if (!snapshot_advance_one(instance, UINT32_C(0x00000100), oracle_rgb,
+                            UINT64_C(3), UINT64_C(2144304), &continuation,
+                            video, audio)) {
+    wrong_oracle_rejected = wrong_oracle;
+    goto cleanup;
+  }
+  if (wrong_oracle || continuation.audio_produced_samples != 799U) {
+    goto cleanup;
+  }
+  if (lf_destroy(&instance) != LF_OK) {
+    goto cleanup;
+  }
+  (void)printf("nesturbator_snapshot_process_b: frame=3 ticks=2144304 "
+               "video=41e5a1 audio=799-silence result=pass\n");
+  result = 0;
+
+cleanup:
+  if (instance != NULL && lf_destroy(&instance) != LF_OK) {
+    wrong_oracle_rejected = 0;
+  }
+  free(snapshot);
+  if (wrong_oracle_rejected) {
+    (void)printf("event=wrong-oracle-rejected\n");
+    result = 1;
+  } else if (result != 0) {
+    (void)fprintf(stderr,
+                  "nesturbator_snapshot_process_b: restore lifecycle failed\n");
+  }
+  return result;
+}
+
 static int exercise_installed_snapshot(void) {
   static const uint8_t warmup_rgb[3] = {0x41U, 0xE5U, 0xA1U};
   static const uint8_t pressed_rgb[3] = {0x69U, 0x0AU, 0x00U};
@@ -2663,6 +2855,16 @@ cleanup:
 }
 
 int main(int argc, char **argv) {
+  if (argc == 3 && strcmp(argv[1], "--snapshot-process-capture") == 0) {
+    return run_snapshot_process_capture(argv[2]);
+  }
+  if (argc == 3 && strcmp(argv[1], "--snapshot-process-restore") == 0) {
+    return run_snapshot_process_restore(argv[2], 0);
+  }
+  if (argc == 4 && strcmp(argv[1], "--snapshot-process-restore") == 0 &&
+      strcmp(argv[3], "--wrong-oracle") == 0) {
+    return run_snapshot_process_restore(argv[2], 1);
+  }
   if (argc == 2 &&
       strcmp(argv[1], "--snapshot-battery-wrong-expected") == 0) {
     return exercise_battery_snapshot_oracle_control()

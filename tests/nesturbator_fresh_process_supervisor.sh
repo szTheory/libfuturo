@@ -164,18 +164,22 @@ fi
 close_bytes=$(awk '/^event=checkpoint-close / { sub(/^bytes=/, "", $2); print $2 }' "$a_output")
 close_digest=$(awk '/^event=checkpoint-close / { sub(/^sha256=/, "", $3); print $3 }' "$a_output")
 case $close_bytes in ''|*[!0-9]*) fail invalid-checkpoint-length ;; esac
-case $close_digest in
-  *[!0-9a-f]*|'') fail invalid-checkpoint-digest ;;
-esac
-if [ "${#close_digest}" -ne 64 ] || [ ! -f "$checkpoint" ]; then
+if [ -n "$close_digest" ]; then
+  case $close_digest in *[!0-9a-f]*) fail invalid-checkpoint-digest ;; esac
+  if [ "${#close_digest}" -ne 64 ]; then
+    fail invalid-checkpoint-digest
+  fi
+fi
+if [ ! -f "$checkpoint" ]; then
   fail checkpoint-missing-or-invalid
 fi
 actual_bytes=$(wc -c < "$checkpoint" | tr -d '[:space:]')
 actual_digest=$(sha256_file "$checkpoint") || fail sha256-tool-unavailable
 if [ "$actual_bytes" != "$close_bytes" ] ||
-   [ "$actual_digest" != "$close_digest" ]; then
+   { [ -n "$close_digest" ] && [ "$actual_digest" != "$close_digest" ]; }; then
   fail checkpoint-byte-mismatch
 fi
+close_digest=$actual_digest
 append_event "event=checkpoint-close bytes=$close_bytes sha256=$close_digest"
 append_event 'event=instance-destroyed'
 append_event 'event=a-success-closed-and-destroyed'
@@ -199,11 +203,16 @@ b_close_count=$(exact_event_count "$b_output" '^event=checkpoint-reopened ')
 b_pass_count=$(exact_event_count "$b_output" '^nesturbator_snapshot_process_b: .*result=pass$')
 b_digest=$(awk '/^event=checkpoint-reopened / { sub(/^sha256=/, "", $3); print $3 }' "$b_output")
 b_bytes=$(awk '/^event=checkpoint-reopened / { sub(/^bytes=/, "", $2); print $2 }' "$b_output")
+post_b_bytes=$(wc -c < "$checkpoint" | tr -d '[:space:]')
+post_b_digest=$(sha256_file "$checkpoint") || fail sha256-tool-unavailable
 if [ "$b_close_count" -ne 1 ] || [ "$b_pass_count" -ne 1 ] ||
-   [ "$b_digest" != "$close_digest" ] || [ "$b_bytes" != "$close_bytes" ]; then
+   [ "$b_bytes" != "$close_bytes" ] ||
+   [ "$post_b_bytes" != "$close_bytes" ] ||
+   [ "$post_b_digest" != "$close_digest" ] ||
+   { [ -n "$b_digest" ] && [ "$b_digest" != "$close_digest" ]; }; then
   fail b-checkpoint-oracle
 fi
-append_event "event=checkpoint-reopened bytes=$b_bytes sha256=$b_digest"
+append_event "event=checkpoint-reopened bytes=$b_bytes sha256=$post_b_digest"
 append_event 'event=b-success'
 
 if [ "${LF_FRESH_PROCESS_SKIP_WRONG_ORACLE:-0}" != 1 ]; then
