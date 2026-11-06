@@ -176,20 +176,40 @@ is `LF_BUFFER_TOO_SMALL`. A successful capture retains no caller pointer.
 <a id="lc-snapshot-03"></a>
 ### LC-SNAPSHOT-03 — restore identity and continuation
 
-A snapshot is valid only in the same process, the same live loaded instance,
-the same profile and effective configuration, the same linked core build and
-state format, and the same successful-load session. Restore MUST validate the
-LibFuturo envelope and exact bounds before calling the native loader. The
-native payload remains subject to the core's own state validation. On
-success, the implementation MUST restore native state first and publish the
-saved adapter continuation only after the native loader accepts the payload.
-That continuation includes pending logical input and guest frame/tick history
-and validity, plus session flags that affect future calls. Transient
-caller-owned audio/video outputs, physical devices, and host telemetry are not
-restored. When a profile includes persistent media in its machine snapshot,
-successful restore MUST restore that media with the machine. The subsequent
-`lf_copy_media` result reports any generation effect defined by that profile;
-the host's durable save and acknowledgment remain independent.
+Snapshot validity is profile-defined and is bound to the exact compatibility
+identity declared by the selected profile. For the qualified battery-free
+Nesturbator route, stable identity includes the `LFSNAP2` envelope version,
+deterministic LibFuturo build ID, core build ID, core ABI and behavior revision,
+native state format, profile, effective configuration and options, and the
+exact loaded-content byte extent and SHA-256. This exact-build identity permits
+the qualified checkpoint to be restored by a fresh process only when it loads
+the same content with the matching linked builds and profile configuration; it
+does not establish general cross-build or cross-core portability. The envelope
+also carries an instance identity and successful-load epoch, but the epoch is
+checked only to reject stale snapshots when restoring on the same instance. It
+is not cross-process identity.
+
+For that battery-free route, qualification covers Process A successfully
+writing and closing a checkpoint, exiting normally, and Process B opening the
+exact bytes in a fresh process and restoring a fresh public instance. The host
+owns the checkpoint path, serialization to storage, writes, close, reopen, and
+verification. This evidence does not establish abrupt-termination, `fsync`, or
+power-loss durability. Other profiles and battery-backed layouts do not gain
+fresh-process support by implication; the separately qualified battery-backed
+Nesturbator route remains limited to its same-instance rules.
+
+Restore MUST validate the LibFuturo envelope, stable identity, and exact bounds
+before calling the native loader. The native payload remains subject to the
+core's own state validation. On success, the implementation MUST restore
+native state first and publish the saved adapter continuation only after the
+native loader accepts the payload. That continuation includes pending logical
+input and guest frame/tick history and validity, plus session flags that affect
+future calls. Transient caller-owned audio/video outputs, physical devices, and
+host telemetry are not restored. When a profile includes persistent media in
+its machine snapshot, successful restore MUST restore that media with the
+machine. The subsequent `lf_copy_media` result reports any generation effect
+defined by that profile; the host's durable save and acknowledgment remain
+independent.
 
 <a id="lc-snapshot-04"></a>
 ### LC-SNAPSHOT-04 — refusal effects
@@ -212,14 +232,24 @@ buffers.
 Snapshot support and media effects are profile-defined. The selected
 Nesturbator profile supports its battery-free route and the exact generated
 battery-backed MMC1 route documented in the [Nesturbator profile](nesturbator-profile.md#machine-snapshot-capture-and-restore);
-other profiles and battery layouts are not implied. The private per-instance
+only the battery-free route is qualified for a fresh-process restart; other
+profiles and battery layouts are not implied. The private per-instance
 successful-load epoch starts at zero and advances only after a successful
 native content load. A failed load does not advance it; an exhausted epoch
-rejects a new load with `LF_LIMIT_EXCEEDED` before native mutation. A snapshot
-is an in-memory machine checkpoint, not a host-managed durable revision. It is
-not an authentication boundary, portable file format, restart-recovery
-mechanism, or crash-isolation guarantee. The linked core runs in the host
-process.
+rejects a new load with `LF_LIMIT_EXCEEDED` before native mutation. Snapshot
+bytes represent machine state and are not a host-managed durable revision. The
+envelope SHA-256 and the selected core's native CRC-32 provide byte identity
+and corruption checks, not authentication. The experimental envelope has no
+stable shared-format or cross-build compatibility promise, and the linked core
+runs in the host process without sandboxing or crash isolation.
+
+The local Phase 13 qualification uses the exact Nesturbator `v0.1.12` source
+commit `2338608ab184f040620a30d17756f5e06a42d4e3`, profile
+`nesturbator-ntsc-v1`, effective configuration `nesturbator-default`, and
+generated battery-free NROM content on macOS arm64. Its source and relocated
+installed consumer routes prove orderly close and fresh-process restore with
+literal continuation and refusal checks; they do not qualify another target,
+core, profile, or release.
 
 ## Traceability index
 
@@ -237,7 +267,7 @@ profiles; they do not broaden the support matrix.
 | [LC-LIMIT-01](#lc-limit-01) | `lf_profile`, `lf_run_request`, `lf_run_result` | Both public examples read selected profile limits and submit bounded output spans. | [Synthetic bounds](synthetic-profile.md#identity-capabilities-and-limits); [Nesturbator bounds](nesturbator-profile.md#input-frames-video-and-audio); [Muhtari bounds](muhtari-profile.md#input-frames-video-and-audio) | [`test_work_and_lifetime_boundaries`](../tests/synthetic_boundaries.c), `exercise_frame_failures`, and the relocated Muhtari frame-boundary assertions. |
 | [LC-ERROR-01](#lc-error-01) | `lf_status` and all status-returning declarations | Both public examples report failed public operations. | [Synthetic postconditions](synthetic-profile.md#ownership-errors-and-postconditions); [Nesturbator postconditions](nesturbator-profile.md#errors-and-postconditions); [Muhtari postconditions](muhtari-profile.md#capabilities-errors-and-evidence-boundary) | `synthetic_boundaries`, `exercise_load_failure_cases`, `exercise_frame_failures`, and the relocated Muhtari refusal/boundary assertions. |
 | [LC-HOST-01](#lc-host-01) | `lf_media_info`, `lf_copy_media`, `lf_import_media` | [`main`](../examples/synthetic/main.c) copies media into host storage. | [Synthetic media](synthetic-profile.md#in-memory-media); [Nesturbator media](nesturbator-profile.md#persistent-media-and-extent); [Muhtari media](muhtari-profile.md#persistent-media-and-save-identity) | [`ExpectNesturbatorSaveRestart.cmake`](../cmake/ExpectNesturbatorSaveRestart.cmake) and the relocated Muhtari save/restart journey check commit, rejection, fresh restore, and prior-save recovery. |
-| [LC-SNAPSHOT-01–05](#lc-snapshot-01) | `lf_get_snapshot_size`, `lf_capture_snapshot`, `lf_restore_snapshot` | Snapshot spans remain caller-owned and serialized. | [Nesturbator snapshot rules](nesturbator-profile.md#machine-snapshot-capture-and-restore) | `exercise_snapshot_rejections`, the reload-after-query short-capacity assertion, and the wrong-continuation-oracle control in `nesturbator_session`. |
+| [LC-SNAPSHOT-01–05](#lc-snapshot-01) | `lf_get_snapshot_size`, `lf_capture_snapshot`, `lf_restore_snapshot` | Snapshot spans remain caller-owned and serialized. | [Nesturbator snapshot rules](nesturbator-profile.md#machine-snapshot-capture-and-restore) | `nesturbator_session`, `nesturbator_fresh_process_snapshot`, the relocated fresh-process consumer route, and their literal continuation and refusal controls. |
 
 ## Reading the profile rules
 
