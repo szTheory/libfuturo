@@ -41,6 +41,7 @@ CONFIGURE_ELAPSED_SECONDS=
 BUILD_ELAPSED_SECONDS=
 CTEST_ELAPSED_SECONDS=
 RELOCATION_ELAPSED_SECONDS=
+FRESH_PROCESS_RELOCATION_ELAPSED_SECONDS=
 
 WORKFLOW_CONTROL_FILES=()
 cleanup_workflow_controls() {
@@ -160,6 +161,7 @@ run_bounded() {
     "CMake configure and public dependency fetch") CONFIGURE_ELAPSED_SECONDS="$elapsed_seconds" ;;
     "required CMake build") BUILD_ELAPSED_SECONDS="$elapsed_seconds" ;;
     "relocated installed consumer save/restart") RELOCATION_ELAPSED_SECONDS="$elapsed_seconds" ;;
+    "relocated installed consumer fresh-process snapshot") FRESH_PROCESS_RELOCATION_ELAPSED_SECONDS="$elapsed_seconds" ;;
   esac
   if [[ "$LF_PROCESS_TREE_CLEANUP_FAILED" != 0 ]]; then
     cleanup_failed=1
@@ -234,6 +236,8 @@ EXPECTED_REQUIRED_TESTS=(
   nesturbator_snapshot_replay
   nesturbator_snapshot_refusals
   nesturbator_snapshot_oracle_control
+  nesturbator_fresh_process_snapshot
+  nesturbator_fresh_process_supervisor_controls
   nesturbator_battery_snapshot_recovery
   nesturbator_battery_snapshot_oracle_control
   muhtari_session
@@ -307,6 +311,8 @@ done
 EXPECTED_ROUTE_ROWS+=(
   'consumer|installed_consumer_save_restart|required'
   'consumer|installed_consumer_snapshot|required'
+  'consumer|source_fresh_process_snapshot|required'
+  'consumer|installed_consumer_fresh_process_snapshot|required'
   'consumer|installed_consumer_battery_snapshot|required'
   'consumer|installed_consumer_load_refusal|required'
   'consumer|installed_muhtari_session|required'
@@ -336,8 +342,13 @@ CTEST_INVENTORY="$BUILD_DIR/ctest-inventory.json"
 CTEST_PROCESS_FACTS="$BUILD_DIR/ctest-process-facts.txt"
 REQUIRED_RESULTS="$BUILD_DIR/required-results.tsv"
 EXPECTED_MARKERS_FILE="$BUILD_DIR/expected-result-markers.txt"
+SOURCE_FRESH_PROCESS_REPORT="$BUILD_DIR/fresh-process-source-report.txt"
+FRESH_PROCESS_RELOCATION_LOG="$BUILD_DIR/fresh-process-relocation-consumer.log"
+FRESH_PROCESS_RELOCATION_REPORT="$BUILD_DIR/relocation-reports/absent-fresh-process-report.txt"
+FRESH_PROCESS_RELOCATION_STATUS=0
 rm -f "$CTEST_LOG" "$CTEST_JUNIT" "$CTEST_INVENTORY" \
-  "$CTEST_PROCESS_FACTS"
+  "$CTEST_PROCESS_FACTS" "$SOURCE_FRESH_PROCESS_REPORT" \
+  "$FRESH_PROCESS_RELOCATION_LOG"
 
 if ! ctest --test-dir "$BUILD_DIR" --show-only=json-v1 > "$CTEST_INVENTORY"; then
   printf '%s\n' 'error: CTest could not produce its fresh JSON-v1 test inventory' >&2
@@ -453,6 +464,23 @@ if [[ "$CTEST_SIGNAL" == none ]]; then
   if [[ -n "$RELOCATION_REPORT_REL" && -f "$ROOT_DIR/$RELOCATION_REPORT_REL" ]]; then
     RELOCATION_REPORT="$ROOT_DIR/$RELOCATION_REPORT_REL"
   fi
+
+  if run_bounded "relocated installed consumer fresh-process snapshot" 300 \
+      sh tests/installed-consumer/relocate-consumer.sh --fresh-process-snapshot \
+      > "$FRESH_PROCESS_RELOCATION_LOG" 2>&1; then
+    :
+  else
+    FRESH_PROCESS_RELOCATION_STATUS=$?
+  fi
+  cat "$FRESH_PROCESS_RELOCATION_LOG"
+  FRESH_PROCESS_RELOCATION_REPORT_REL="$(sed -nE \
+    's/^relocation consumer: fresh-process snapshot passed; evidence=//p' \
+    "$FRESH_PROCESS_RELOCATION_LOG" | tail -n 1)"
+  if [[ -n "$FRESH_PROCESS_RELOCATION_REPORT_REL" && \
+        "$FRESH_PROCESS_RELOCATION_REPORT_REL" != /* && \
+        -f "$ROOT_DIR/$FRESH_PROCESS_RELOCATION_REPORT_REL" ]]; then
+    FRESH_PROCESS_RELOCATION_REPORT="$ROOT_DIR/$FRESH_PROCESS_RELOCATION_REPORT_REL"
+  fi
 fi
 
 cat > "$EXPECTED_MARKERS_FILE" <<'MARKERS'
@@ -461,6 +489,7 @@ nesturbator_session|nesturbator_session: source=2338608ab184f040620a30d17756f5e0
 nesturbator_snapshot_replay|nesturbator_snapshot_replay: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom capability,capture,replay=frame3,ticks2144304,av-literal result=pass
 nesturbator_snapshot_refusals|nesturbator_snapshot_refusals: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom cases=envelope,native,foreign-content,battery,session-overflow,reloaded-capacity continuation=literal result=pass
 nesturbator_snapshot_oracle_control|snapshot replay failed at stage 5
+nesturbator_fresh_process_snapshot|event=supervisor-success
 nesturbator_battery_snapshot_recovery|nesturbator_battery_snapshot: route=source source=2338608ab184f040620a30d17756f5e06a42d4e3 release=v0.1.12 build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 api=1 behavior=9 state-format=3 configuration=nesturbator-default fixture=generated-battery-mmc1-v1 bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 media=full-span-8192,restored-literal capture=2 newer=3 restored=2 replay=frame3,ticks2144280,rgb5a5a5a,audio799 generation=changed-once,identical-unchanged refusal-vector=continuation,media,generation,selected-save,ack foreign=altered-mmc1,mmc3-refused failed-replacement=prior-commit-and-ack-preserved recovery=prior-exact,restored-selected,reopened-exact result=pass
 nesturbator_battery_snapshot_oracle_control|nesturbator_battery_snapshot_oracle_control: route=source progress,video,audio,media=rejected result=pass
 muhtari_session|muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass
@@ -473,7 +502,7 @@ muhtari_guest_limit|muhtari_guest_limit: cumulative=UINT32_MAX exact one-over=re
 muhtari_test_seam_scope|muhtari_test_seam_scope: production=absent test=private result=pass
 muhtari_package_modes|muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable core-target-conflicts=nesturbator,muhtari pipe-prefix=accepted override=exact-source-gate result=pass
 nesturbator_load_corpus|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass
-instrumentation_scope|instrumentation_scope: controls=10 actual_units=22 normal_archives=clean assertion-complete=true result=pass
+instrumentation_scope|instrumentation_scope: controls=10 actual_units=23 normal_archives=clean assertion-complete=true result=pass
 nesturbator_load_allocations|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=allocations layout_count=21 observed_ordinals=complete histories=unloaded,loaded ownership-balanced=true assertion-complete=true result=pass
 nesturbator_load_positives|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=positives cases=default-explicit,replacement-reset,trainer-p05 assertion-complete=true result=pass
 nesturbator_ines_legacy_chr_ram|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 mode=ines-v1-implicit-chr-ram case=I04-01 status=LF_OK continuation-frames=3 result=pass
@@ -486,7 +515,7 @@ nesturbator_save_restart|nesturbator_save_restart: fixture-digest=sha256:2282919
 nesturbator_save_restart|nesturbator_save_restart: real-save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass
 nesturbator_save_restart|nesturbator_save_restart: failed-write-recovery=old-commit-old-ack-fresh-restorer result=pass
 conformance|conformance: positive API assertions pass; isolated load and guest-time violations fail with their exact obligation diagnostics
-required_result_controls|required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,muhtari-missing-boundaries,muhtari-missing-oracle-control,muhtari-missing-archive,muhtari-nonzero-boundary,muhtari-timeout-boundary,muhtari-cancelled-boundary,muhtari-unexpected-unsupported,muhtari-save-complete,muhtari-save-missing-marker,muhtari-save-wrong-source-pin,muhtari-save-missing-archive,muhtari-save-missing-executable,muhtari-save-missing-oracle-control,muhtari-save-wrong-oracle-marker,muhtari-save-oracle-nonzero-child,muhtari-save-nonzero-child,muhtari-save-cancelled-child,snapshot-complete,snapshot-missing-marker,snapshot-wrong-pin-profile-configuration-fixture-format,snapshot-missing-stage-and-archive-executable-identities,snapshot-wrong-libfuturo-identity,snapshot-wrong-core-identity,snapshot-wrong-executable-identity,snapshot-nonzero-timeout-cancelled-child,battery-complete,missing-registration-report-result,battery-wrong-pin-release-profile-configuration-fixture-digest-extent-target,wrong-state-format-api-behavior-build,wrong-source-commit-fingerprint,wrong-libfuturo-core-executable-hash,missing-source-and-installed-artifact-hashes,wrong-replay-full-media-generation-refusal-native-identity,wrong-failed-replacement-or-successful-reopen,missing-stage-recovery-oracle-marker,wrong-oracle-marker,recovery-nonzero-skipped-timeout-cancelled,oracle-nonzero-skipped-cancelled,stage-failed,duplicate-identity-child-exit,legacy-snapshot-save-only result=pass
+required_result_controls|required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,muhtari-missing-boundaries,muhtari-missing-oracle-control,muhtari-missing-archive,muhtari-nonzero-boundary,muhtari-timeout-boundary,muhtari-cancelled-boundary,muhtari-unexpected-unsupported,muhtari-save-complete,muhtari-save-missing-marker,muhtari-save-wrong-source-pin,muhtari-save-missing-archive,muhtari-save-missing-executable,muhtari-save-missing-oracle-control,muhtari-save-wrong-oracle-marker,muhtari-save-oracle-nonzero-child,muhtari-save-nonzero-child,muhtari-save-cancelled-child,snapshot-complete,snapshot-missing-marker,snapshot-wrong-pin-profile-configuration-fixture-format,snapshot-missing-stage-and-archive-executable-identities,snapshot-wrong-libfuturo-identity,snapshot-wrong-core-identity,snapshot-wrong-executable-identity,snapshot-nonzero-timeout-cancelled-child,fresh-process-source-complete,fresh-process-installed-complete,fresh-process-reordered-events,fresh-process-missing-refusal,fresh-process-missing-marker,fresh-process-wrong-identity,fresh-process-wrong-checkpoint-hash,fresh-process-wrong-checkpoint-extent,fresh-process-missing-artifact,fresh-process-bad-artifact-hash,fresh-process-failed,fresh-process-skipped,fresh-process-timeout,fresh-process-cancelled,fresh-process-nonzero-child,fresh-process-wrong-oracle,fresh-process-wrong-package-artifact,battery-complete,missing-registration-report-result,battery-wrong-pin-release-profile-configuration-fixture-digest-extent-target,wrong-state-format-api-behavior-build,wrong-source-commit-fingerprint,wrong-libfuturo-core-executable-hash,missing-source-and-installed-artifact-hashes,wrong-replay-full-media-generation-refusal-native-identity,wrong-failed-replacement-or-successful-reopen,missing-stage-recovery-oracle-marker,wrong-oracle-marker,recovery-nonzero-skipped-timeout-cancelled,oracle-nonzero-skipped-cancelled,stage-failed,duplicate-identity-child-exit,legacy-snapshot-save-only result=pass
 required_result_controls|macos_host_evidence_controls: cases=complete,missing-registration,reordered-report-tests,reordered-inventory-tests,reordered-junit-tests,missing-report,native-marker,missing-cleanup-marker,missing-protocol-marker,cleanup-marker-wrong-test,protocol-marker-wrong-test,retry-markers-wrong-test,audio-missing-format-completion-player-stop-engine-stop-identity,nonzero,timeout,cancelled,skipped,disabled,evidence-free,wrong-pin,wrong-source,package-resolution,artifact-identities,isolation-stage,headless-only,unsupported,duplicate,absolute-path,pid-trailing-garbage result=pass
 muhtari_save_oracle_negative_control|muhtari_save_oracle_negative_control: detected expected full-span mismatch normal-exit=0 wrong-exit=1
 process_tree_cleanup|process_tree_cleanup: late TERM-resistant descendant stopped after leader exit; result=pass
@@ -511,6 +540,8 @@ cmake \
   "-DCTEST_LOG=$CTEST_LOG" \
   "-DCTEST_PROCESS_FACTS=$CTEST_PROCESS_FACTS" \
   "-DRELOCATION_REPORT=$RELOCATION_REPORT" \
+  "-DSOURCE_FRESH_PROCESS_REPORT=$SOURCE_FRESH_PROCESS_REPORT" \
+  "-DFRESH_PROCESS_RELOCATION_REPORT=$FRESH_PROCESS_RELOCATION_REPORT" \
   "-DMACOS_HOST_REPORT=$MACOS_HOST_REPORT" \
   "-DMACOS_HOST_ARTIFACT_ROOT=$BUILD_DIR" \
   "-DRESULT_OUTPUT=$REQUIRED_RESULTS" \
@@ -553,6 +584,7 @@ if [[ ! "$CONFIGURE_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
       ! "$BUILD_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
       ! "$CTEST_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
       ! "$RELOCATION_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
+      ! "$FRESH_PROCESS_RELOCATION_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
       ! "$LOAD_REFUSAL_ELAPSED_SECONDS" =~ ^[0-9]+$ ]]; then
   printf '%s\n' 'error: one or more required route elapsed measurements are missing' >&2
   exit 5
@@ -583,8 +615,18 @@ IDENTITY_TMP="$IDENTITY_RECORD.tmp"
   printf 'control_ctest_elapsed_seconds=%s\n' "$CONTROL_CTEST_SECONDS"
   printf 'instrumentation_ctest_elapsed_seconds=%s\n' "$INSTRUMENTATION_CTEST_SECONDS"
   printf 'relocation_elapsed_seconds=%s\n' "$RELOCATION_ELAPSED_SECONDS"
+  printf 'fresh_process_relocation_elapsed_seconds=%s\n' \
+    "$FRESH_PROCESS_RELOCATION_ELAPSED_SECONDS"
   printf 'load_refusal_child_elapsed_seconds=%s\n' "$LOAD_REFUSAL_ELAPSED_SECONDS"
   printf 'relocation_report_ref=%s\n' "${RELOCATION_REPORT#"$BUILD_DIR"/}"
+  printf 'source_fresh_process_report_ref=%s\n' \
+    "${SOURCE_FRESH_PROCESS_REPORT#"$BUILD_DIR"/}"
+  printf 'source_fresh_process_report_sha256=sha256:%s\n' \
+    "$(cmake -E sha256sum "$SOURCE_FRESH_PROCESS_REPORT" | awk '{print $1}')"
+  printf 'fresh_process_relocation_report_ref=%s\n' \
+    "${FRESH_PROCESS_RELOCATION_REPORT#"$BUILD_DIR"/}"
+  printf 'fresh_process_relocation_report_sha256=sha256:%s\n' \
+    "$(cmake -E sha256sum "$FRESH_PROCESS_RELOCATION_REPORT" | awk '{print $1}')"
   if [[ -f "$MACOS_HOST_REPORT" ]]; then
     printf 'macos_host_report_ref=%s\n' "${MACOS_HOST_REPORT#"$BUILD_DIR"/}"
     printf 'macos_host_report_sha256=sha256:%s\n' \
@@ -602,6 +644,11 @@ if grep -Fq "$ROOT_DIR" "$IDENTITY_RECORD" || grep -Eq '(^|[=|])(/Users/|/privat
 fi
 if [[ "$RELOCATION_STATUS" -ne 0 ]]; then
   printf 'error: relocated consumer route failed with exit %s\n' "$RELOCATION_STATUS" >&2
+  exit 5
+fi
+if [[ "$FRESH_PROCESS_RELOCATION_STATUS" -ne 0 ]]; then
+  printf 'error: relocated fresh-process consumer route failed with exit %s\n' \
+    "$FRESH_PROCESS_RELOCATION_STATUS" >&2
   exit 5
 fi
 printf 'Verification identity: build/check/verification-identity.txt\n'

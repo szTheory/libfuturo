@@ -113,6 +113,461 @@ function(consumer_report_has_line report expected_line output_present)
   set("${output_present}" "${_present}" PARENT_SCOPE)
 endfunction()
 
+function(fresh_process_expected_events output_events)
+  set(_events
+    event=supervisor-start
+    event=a-start
+    event=a-exit
+    event=checkpoint-close
+    event=snapshot-identity
+    event=instance-destroyed
+    event=a-success-closed-and-destroyed
+    event=b-start
+    event=b-exit)
+  set(_cases
+    valid_exact_extent empty_extent truncated_header truncated_snapshot
+    oversized_extent extent_overflow encoded_total_overflow
+    declared_total_mismatch native_extent_mismatch bad_magic bad_header_extent
+    unsupported_version native_state_format core_abi behavior_revision
+    core_build libfuturo_build profile configuration options content_extent
+    frame_overflow pending_input continuation_flags native_payload_corrupt
+    content_digest)
+  foreach(_case IN LISTS _cases)
+    list(APPEND _events "snapshot-case:${_case}")
+  endforeach()
+  list(APPEND _events
+    event=snapshot-content-control
+    event=checkpoint-reopened
+    event=b-success
+    event=b-wrong-oracle-start
+    event=b-wrong-oracle-rejected
+    event=supervisor-success)
+  set("${output_events}" "${_events}" PARENT_SCOPE)
+endfunction()
+
+function(fresh_process_control_report route output_report)
+  fresh_process_expected_events(_events)
+  list(LENGTH _events _event_count)
+  set(_digest "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+  set(_content_digest "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210")
+  set(_lib_build "sha256:${_digest}")
+  set(_identity
+    "envelope-version=2 header-bytes=388 total-bytes=5290 native-bytes=4902 state-format=3 core-abi=1 behavior-revision=9 core-build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 libfuturo-build=${_lib_build} profile=nesturbator-ntsc-v1 configuration=nesturbator-default options=nesturbator-options-none-v1 content-bytes=24592 content-sha256=${_content_digest}")
+  set(_generic
+    "source_commit=0123456789abcdef0123456789abcdef01234567\ndependency_commit=2338608ab184f040620a30d17756f5e06a42d4e3\n")
+  if(route STREQUAL "source")
+    set(_format "libfuturo-source-fresh-process-snapshot-v1")
+    set(_route "Darwin/arm64 source-build")
+  else()
+    set(_format "libfuturo-relocation-fresh-process-snapshot-v1")
+    set(_route "Darwin/arm64 relocated-package-and-consumer")
+    string(APPEND _generic
+      "consumer_executable_sha256=sha256:${_digest}\n"
+      "fresh-process-consumer-executable-sha256=sha256:${_digest}\n"
+      "installed_file_sha256=lib/liblibfuturo.a sha256:${_digest}\n"
+      "installed_file_sha256=lib/libnesturbator.a sha256:${_digest}\n"
+      "installed_file_sha256=lib/cmake/libfuturo/libfuturoTargets.cmake sha256:${_digest}\n"
+      "installed_file_sha256=lib/cmake/nesturbator/nesturbatorTargets.cmake sha256:${_digest}\n")
+  endif()
+  string(CONCAT _report
+    "format=${_format}\n${_generic}"
+    "fresh-process-source-commit=0123456789abcdef0123456789abcdef01234567\n"
+    "fresh-process-core-release=v0.1.12\n"
+    "fresh-process-core-source-revision=2338608ab184f040620a30d17756f5e06a42d4e3\n"
+    "fresh-process-libfuturo-build-id=${_lib_build}\n"
+    "fresh-process-target=Darwin/arm64\n"
+    "fresh-process-route=${_route}\n"
+    "fresh-process-status=passed\n"
+    "fresh-process-a-exit=0\n"
+    "fresh-process-b-exit=0\n"
+    "fresh-process-wrong-oracle=rejected\n"
+    "fresh-process-wrong-oracle-status=1\n"
+    "fresh-process-checkpoint-bytes=5290\n"
+    "fresh-process-checkpoint-sha256=sha256:${_digest}\n"
+    "fresh-process-content-sha256=sha256:${_content_digest}\n"
+    "fresh-process-runtime-identity=${_identity}\n"
+    "fresh-process-event-count=${_event_count}\n"
+    "fresh-process-result=separate-A-and-B,close-exit-before-restore,literal-continuation result=pass\n"
+    "fresh-process-libfuturo-artifact-sha256=sha256:${_digest}\n"
+    "fresh-process-core-artifact-sha256=sha256:${_digest}\n"
+    "fresh-process-consumer-artifact-sha256=sha256:${_digest}\n"
+    "fresh-process-supervisor-artifact-sha256=sha256:${_digest}\n"
+    "fresh-process-helper-artifact-sha256=sha256:${_digest}\n")
+  if(route STREQUAL "installed")
+    string(APPEND _report
+      "fresh-process-package-libfuturo-config-sha256=sha256:${_digest}\n"
+      "fresh-process-package-core-config-sha256=sha256:${_digest}\n")
+  endif()
+  foreach(_event IN LISTS _events)
+    if(_event MATCHES "^snapshot-case:(.+)$")
+      set(_case "${CMAKE_MATCH_1}")
+      if(_case STREQUAL "valid_exact_extent")
+        set(_status "ok")
+      elseif(_case STREQUAL "oversized_extent" OR _case STREQUAL "extent_overflow" OR
+          _case STREQUAL "encoded_total_overflow")
+        set(_status "limit-exceeded")
+      else()
+        set(_status "invalid-argument")
+      endif()
+      if(route STREQUAL "source")
+        if(_case STREQUAL "valid_exact_extent" OR _case STREQUAL "native_payload_corrupt")
+          set(_suffix " native_attempt_delta=1")
+        else()
+          set(_suffix " native_attempt_delta=0")
+        endif()
+      else()
+        set(_suffix " route=public-api")
+      endif()
+      string(APPEND _report
+        "fresh-process-event=event=snapshot-case name=${_case} status=${_status} result=pass continuation=literal${_suffix}\n")
+    elseif(_event STREQUAL "event=checkpoint-close" OR
+        _event STREQUAL "event=checkpoint-reopened")
+      string(APPEND _report
+        "fresh-process-event=${_event} bytes=5290 sha256=${_digest}\n")
+    elseif(_event STREQUAL "event=snapshot-identity")
+      string(APPEND _report "fresh-process-event=${_event} ${_identity}\n")
+    elseif(_event STREQUAL "event=snapshot-content-control")
+      string(APPEND _report
+        "fresh-process-event=event=snapshot-content-control bytes=24592 same_length=pass different_sha256=pass battery_free=pass profile=nesturbator-ntsc-v1 configuration=nesturbator-default route_eligible=pass\n")
+    elseif(_event STREQUAL "event=a-exit" OR _event STREQUAL "event=b-exit")
+      string(APPEND _report "fresh-process-event=${_event} status=0\n")
+    elseif(_event STREQUAL "event=b-wrong-oracle-rejected")
+      string(APPEND _report "fresh-process-event=${_event} status=1\n")
+    else()
+      string(APPEND _report "fresh-process-event=${_event}\n")
+    endif()
+  endforeach()
+  set("${output_report}" "${_report}" PARENT_SCOPE)
+endfunction()
+
+function(fresh_process_event_sequence_matches report output_matches)
+  fresh_process_expected_events(_expected)
+  set(_actual "")
+  string(REPLACE "\r" "" _report_lines "${report}")
+  string(REPLACE "\n" ";" _report_lines "${_report_lines}")
+  foreach(_line IN LISTS _report_lines)
+    if(_line MATCHES "^fresh-process-event=event=snapshot-case name=([a-z0-9_]+) ")
+      list(APPEND _actual "snapshot-case:${CMAKE_MATCH_1}")
+    elseif(_line MATCHES "^fresh-process-event=(event=[^ ]+)")
+      list(APPEND _actual "${CMAKE_MATCH_1}")
+    endif()
+  endforeach()
+  if(_actual STREQUAL _expected)
+    set(_matches TRUE)
+  else()
+    set(_matches FALSE)
+  endif()
+  set("${output_matches}" "${_matches}" PARENT_SCOPE)
+endfunction()
+
+function(fresh_process_report_proof report route output_proof output_detail)
+  set(_proof FALSE)
+  set(_detail "fresh-process-proof-missing")
+  consumer_report_value("${report}" "format" _format)
+  consumer_report_value("${report}" "source_commit" _source_commit)
+  consumer_report_value("${report}" "dependency_commit" _dependency_commit)
+  consumer_report_value("${report}" "fresh-process-source-commit" _fresh_source_commit)
+  consumer_report_value("${report}" "fresh-process-core-release" _release)
+  consumer_report_value("${report}" "fresh-process-core-source-revision" _core_revision)
+  consumer_report_value("${report}" "fresh-process-libfuturo-build-id" _libfuturo_build_id)
+  consumer_report_value("${report}" "fresh-process-target" _target)
+  consumer_report_value("${report}" "fresh-process-route" _reported_route)
+  consumer_report_value("${report}" "fresh-process-status" _status)
+  consumer_report_value("${report}" "fresh-process-a-exit" _a_exit)
+  consumer_report_value("${report}" "fresh-process-b-exit" _b_exit)
+  consumer_report_value("${report}" "fresh-process-wrong-oracle" _wrong_oracle)
+  consumer_report_value("${report}" "fresh-process-wrong-oracle-status" _wrong_oracle_status)
+  consumer_report_value("${report}" "fresh-process-checkpoint-bytes" _checkpoint_bytes)
+  consumer_report_value("${report}" "fresh-process-checkpoint-sha256" _checkpoint_hash)
+  consumer_report_value("${report}" "fresh-process-content-sha256" _content_hash)
+  consumer_report_value("${report}" "fresh-process-runtime-identity" _identity)
+  consumer_report_value("${report}" "fresh-process-event-count" _event_count)
+  consumer_report_value("${report}" "fresh-process-result" _result)
+  consumer_report_value("${report}" "fresh-process-libfuturo-artifact-sha256" _libfuturo_hash)
+  consumer_report_value("${report}" "fresh-process-core-artifact-sha256" _core_hash)
+  consumer_report_value("${report}" "fresh-process-consumer-artifact-sha256" _consumer_hash)
+  consumer_report_value("${report}" "fresh-process-supervisor-artifact-sha256" _supervisor_hash)
+  consumer_report_value("${report}" "fresh-process-helper-artifact-sha256" _helper_hash)
+  consumer_report_keys_are_unique("${report}" _keys_unique
+    format source_commit dependency_commit fresh-process-source-commit
+    fresh-process-core-release fresh-process-core-source-revision
+    fresh-process-libfuturo-build-id
+    fresh-process-target fresh-process-route fresh-process-status
+    fresh-process-a-exit fresh-process-b-exit fresh-process-wrong-oracle
+    fresh-process-wrong-oracle-status fresh-process-checkpoint-bytes
+    fresh-process-checkpoint-sha256 fresh-process-content-sha256
+    fresh-process-runtime-identity fresh-process-event-count fresh-process-result
+    fresh-process-libfuturo-artifact-sha256 fresh-process-core-artifact-sha256
+    fresh-process-consumer-artifact-sha256 fresh-process-supervisor-artifact-sha256
+    fresh-process-helper-artifact-sha256)
+  consumer_report_value("${report}" "fresh-process-event-count" _event_count)
+  fresh_process_expected_events(_expected_events)
+  list(LENGTH _expected_events _expected_event_count)
+  fresh_process_event_sequence_matches("${report}" _events_match)
+  consumer_report_exact_line_count("${report}"
+    "fresh-process-event=event=a-exit status=0" _a_exit_event_count)
+  consumer_report_exact_line_count("${report}"
+    "fresh-process-event=event=b-exit status=0" _b_exit_event_count)
+  consumer_report_exact_line_count("${report}"
+    "fresh-process-event=event=b-wrong-oracle-rejected status=1"
+    _wrong_oracle_event_count)
+  consumer_report_exact_line_count("${report}"
+    "fresh-process-event=event=a-success-closed-and-destroyed"
+    _a_close_destroy_event_count)
+
+  set(_expected_format "")
+  set(_expected_route "")
+  if(route STREQUAL "source")
+    set(_expected_format "libfuturo-source-fresh-process-snapshot-v1")
+    set(_expected_route "Darwin/arm64 source-build")
+  elseif(route STREQUAL "installed")
+    set(_expected_format "libfuturo-relocation-fresh-process-snapshot-v1")
+    set(_expected_route "Darwin/arm64 relocated-package-and-consumer")
+  else()
+    message(FATAL_ERROR "unknown fresh-process report route '${route}'")
+  endif()
+
+  set(_close_count 0)
+  set(_reopen_count 0)
+  set(_content_control_count 0)
+  set(_close_bytes "")
+  set(_close_hash "")
+  set(_reopen_bytes "")
+  set(_reopen_hash "")
+  set(_identity_event "")
+  set(_case_count 0)
+  set(_case_rows_valid TRUE)
+  string(REPLACE "\r" "" _report_lines "${report}")
+  string(REPLACE "\n" ";" _report_lines "${_report_lines}")
+  set(_cases
+    valid_exact_extent empty_extent truncated_header truncated_snapshot
+    oversized_extent extent_overflow encoded_total_overflow
+    declared_total_mismatch native_extent_mismatch bad_magic bad_header_extent
+    unsupported_version native_state_format core_abi behavior_revision
+    core_build libfuturo_build profile configuration options content_extent
+    frame_overflow pending_input continuation_flags native_payload_corrupt
+    content_digest)
+  foreach(_line IN LISTS _report_lines)
+    if(_line MATCHES "^fresh-process-event=event=checkpoint-close bytes=([0-9]+) sha256=([0-9a-f]+)$")
+      math(EXPR _close_count "${_close_count} + 1")
+      set(_close_bytes "${CMAKE_MATCH_1}")
+      set(_close_hash "${CMAKE_MATCH_2}")
+    elseif(_line MATCHES "^fresh-process-event=event=checkpoint-reopened bytes=([0-9]+) sha256=([0-9a-f]+)$")
+      math(EXPR _reopen_count "${_reopen_count} + 1")
+      set(_reopen_bytes "${CMAKE_MATCH_1}")
+      set(_reopen_hash "${CMAKE_MATCH_2}")
+    elseif(_line STREQUAL "fresh-process-event=event=snapshot-content-control bytes=24592 same_length=pass different_sha256=pass battery_free=pass profile=nesturbator-ntsc-v1 configuration=nesturbator-default route_eligible=pass")
+      math(EXPR _content_control_count "${_content_control_count} + 1")
+    elseif(_line MATCHES "^fresh-process-event=event=snapshot-identity (.+)$")
+      set(_identity_event "${CMAKE_MATCH_1}")
+    elseif(_line MATCHES "^fresh-process-event=event=snapshot-case name=([a-z0-9_]+) status=([a-z-]+) result=pass continuation=literal(.*)$")
+      math(EXPR _case_count "${_case_count} + 1")
+      set(_case_name "${CMAKE_MATCH_1}")
+      set(_case_status "${CMAKE_MATCH_2}")
+      set(_case_suffix "${CMAKE_MATCH_3}")
+      if(_case_name STREQUAL "valid_exact_extent")
+        set(_expected_case_status "ok")
+      elseif(_case_name STREQUAL "oversized_extent" OR
+          _case_name STREQUAL "extent_overflow" OR
+          _case_name STREQUAL "encoded_total_overflow")
+        set(_expected_case_status "limit-exceeded")
+      else()
+        set(_expected_case_status "invalid-argument")
+      endif()
+      if(NOT _case_name IN_LIST _cases OR
+         NOT _case_status STREQUAL _expected_case_status)
+        set(_case_rows_valid FALSE)
+      elseif(route STREQUAL "source")
+        if(_case_name STREQUAL "valid_exact_extent" OR
+           _case_name STREQUAL "native_payload_corrupt")
+          if(NOT _case_suffix STREQUAL " native_attempt_delta=1")
+            set(_case_rows_valid FALSE)
+          endif()
+        elseif(NOT _case_suffix STREQUAL " native_attempt_delta=0")
+          set(_case_rows_valid FALSE)
+        endif()
+      elseif(NOT _case_suffix STREQUAL " route=public-api")
+        set(_case_rows_valid FALSE)
+      endif()
+    endif()
+  endforeach()
+
+  set(_identity_valid FALSE)
+  set(_identity_regex_valid FALSE)
+  if(_identity MATCHES "^envelope-version=2 header-bytes=388 total-bytes=([0-9]+) native-bytes=([0-9]+) state-format=3 core-abi=1 behavior-revision=9 core-build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 libfuturo-build=(sha256:[0-9a-f]+) profile=nesturbator-ntsc-v1 configuration=nesturbator-default options=nesturbator-options-none-v1 content-bytes=24592 content-sha256=([0-9a-f]+)$")
+    set(_identity_regex_valid TRUE)
+    set(_identity_total_bytes "${CMAKE_MATCH_1}")
+    set(_identity_native_bytes "${CMAKE_MATCH_2}")
+    set(_identity_libfuturo_build_id "${CMAKE_MATCH_3}")
+    set(_identity_content_hash "${CMAKE_MATCH_4}")
+    string(LENGTH "${_identity_libfuturo_build_id}" _identity_lib_build_length)
+    string(LENGTH "${_identity_content_hash}" _identity_content_length)
+    if(NOT _identity_lib_build_length EQUAL 71 OR
+       NOT _identity_content_length EQUAL 64)
+      set(_identity_regex_valid FALSE)
+    endif()
+  endif()
+  if(_identity STREQUAL _identity_event AND _identity_regex_valid)
+    math(EXPR _expected_native_bytes "${_identity_total_bytes} - 388")
+    if(_identity_total_bytes STREQUAL _checkpoint_bytes AND
+       _identity_native_bytes STREQUAL "${_expected_native_bytes}" AND
+       _identity_libfuturo_build_id STREQUAL _libfuturo_build_id AND
+       "sha256:${_identity_content_hash}" STREQUAL _content_hash)
+      set(_identity_valid TRUE)
+    endif()
+  endif()
+
+  string(LENGTH "${_checkpoint_hash}" _checkpoint_hash_length)
+  string(LENGTH "${_content_hash}" _content_hash_length)
+  string(LENGTH "${_libfuturo_build_id}" _libfuturo_build_id_length)
+  string(LENGTH "${_source_commit}" _source_commit_length)
+  string(LENGTH "${_libfuturo_hash}" _libfuturo_hash_length)
+  string(LENGTH "${_core_hash}" _core_hash_length)
+  string(LENGTH "${_consumer_hash}" _consumer_hash_length)
+  string(LENGTH "${_supervisor_hash}" _supervisor_hash_length)
+  string(LENGTH "${_helper_hash}" _helper_hash_length)
+  string(REPLACE "sha256:" "" _checkpoint_hash_hex "${_checkpoint_hash}")
+  if(route STREQUAL "installed")
+    set(_installed_libfuturo_hash "")
+    set(_installed_core_hash "")
+    set(_installed_libfuturo_config_hash "")
+    set(_installed_core_config_hash "")
+    set(_installed_libfuturo_count 0)
+    set(_installed_core_count 0)
+    set(_installed_libfuturo_config_count 0)
+    set(_installed_core_config_count 0)
+    foreach(_line IN LISTS _report_lines)
+      if(_line MATCHES "^installed_file_sha256=lib/liblibfuturo[.]a sha256:([0-9a-f]+)$")
+        set(_installed_libfuturo_hash "${CMAKE_MATCH_1}")
+        math(EXPR _installed_libfuturo_count "${_installed_libfuturo_count} + 1")
+      elseif(_line MATCHES "^installed_file_sha256=lib/libnesturbator[.]a sha256:([0-9a-f]+)$")
+        set(_installed_core_hash "${CMAKE_MATCH_1}")
+        math(EXPR _installed_core_count "${_installed_core_count} + 1")
+      elseif(_line MATCHES "^installed_file_sha256=lib/cmake/libfuturo/libfuturoTargets[.]cmake sha256:([0-9a-f]+)$")
+        set(_installed_libfuturo_config_hash "${CMAKE_MATCH_1}")
+        math(EXPR _installed_libfuturo_config_count "${_installed_libfuturo_config_count} + 1")
+      elseif(_line MATCHES "^installed_file_sha256=lib/cmake/nesturbator/nesturbatorTargets[.]cmake sha256:([0-9a-f]+)$")
+        set(_installed_core_config_hash "${CMAKE_MATCH_1}")
+        math(EXPR _installed_core_config_count "${_installed_core_config_count} + 1")
+      endif()
+    endforeach()
+    consumer_report_value("${report}" "fresh-process-package-libfuturo-config-sha256" _libfuturo_config_hash)
+    consumer_report_value("${report}" "fresh-process-package-core-config-sha256" _core_config_hash)
+    consumer_report_value("${report}" "fresh-process-consumer-executable-sha256" _fresh_consumer_executable_hash)
+    consumer_report_keys_are_unique("${report}" _package_keys_unique
+      fresh-process-package-libfuturo-config-sha256
+      fresh-process-package-core-config-sha256
+      fresh-process-consumer-executable-sha256)
+    if(NOT _package_keys_unique)
+      set(_keys_unique FALSE)
+    endif()
+    string(LENGTH "${_libfuturo_config_hash}" _libfuturo_config_hash_length)
+    string(LENGTH "${_core_config_hash}" _core_config_hash_length)
+    string(LENGTH "${_installed_libfuturo_hash}" _installed_libfuturo_hash_length)
+    string(LENGTH "${_installed_core_hash}" _installed_core_hash_length)
+    string(LENGTH "${_installed_libfuturo_config_hash}" _installed_libfuturo_config_hash_length)
+    string(LENGTH "${_installed_core_config_hash}" _installed_core_config_hash_length)
+    string(LENGTH "${_fresh_consumer_executable_hash}" _fresh_consumer_executable_hash_length)
+    if(NOT _installed_libfuturo_hash_length EQUAL 64 OR
+       NOT _installed_core_hash_length EQUAL 64 OR
+       NOT _installed_libfuturo_config_hash_length EQUAL 64 OR
+       NOT _installed_core_config_hash_length EQUAL 64 OR
+       NOT _libfuturo_hash STREQUAL "sha256:${_installed_libfuturo_hash}" OR
+       NOT _core_hash STREQUAL "sha256:${_installed_core_hash}" OR
+       NOT _libfuturo_config_hash STREQUAL "sha256:${_installed_libfuturo_config_hash}" OR
+       NOT _core_config_hash STREQUAL "sha256:${_installed_core_config_hash}" OR
+       NOT _consumer_hash STREQUAL _fresh_consumer_executable_hash OR
+       NOT _installed_libfuturo_count EQUAL 1 OR
+       NOT _installed_core_count EQUAL 1 OR
+       NOT _installed_libfuturo_config_count EQUAL 1 OR
+       NOT _installed_core_config_count EQUAL 1 OR
+       NOT _libfuturo_config_hash_length EQUAL 71 OR
+       NOT _core_config_hash_length EQUAL 71 OR
+       NOT _fresh_consumer_executable_hash_length EQUAL 71)
+      set(_package_artifacts_valid FALSE)
+    else()
+      set(_package_artifacts_valid TRUE)
+    endif()
+  else()
+    set(_package_artifacts_valid TRUE)
+  endif()
+  set(_source_artifacts_valid TRUE)
+  if(route STREQUAL "source" AND RESULT_CASES STREQUAL "actual")
+    set(_source_libfuturo_path "${RESULT_BASE_DIR}/liblibfuturo_test.a")
+    set(_source_core_path "${RESULT_BASE_DIR}/_deps/nesturbator-build/libnesturbator.a")
+    set(_source_consumer_path "${RESULT_BASE_DIR}/nesturbator_session")
+    set(_source_supervisor_path "${PRIVATE_ROOT}/tests/nesturbator_fresh_process_supervisor.sh")
+    set(_source_helper_path "${PRIVATE_ROOT}/scripts/process-tree-cleanup.sh")
+    foreach(_artifact_path IN ITEMS _source_libfuturo_path _source_core_path
+        _source_consumer_path _source_supervisor_path _source_helper_path)
+      if(NOT EXISTS "${${_artifact_path}}")
+        set(_source_artifacts_valid FALSE)
+      endif()
+    endforeach()
+    if(_source_artifacts_valid)
+      file(SHA256 "${_source_libfuturo_path}" _actual_libfuturo_hash)
+      file(SHA256 "${_source_core_path}" _actual_core_hash)
+      file(SHA256 "${_source_consumer_path}" _actual_consumer_hash)
+      file(SHA256 "${_source_supervisor_path}" _actual_supervisor_hash)
+      file(SHA256 "${_source_helper_path}" _actual_helper_hash)
+      if(NOT _libfuturo_hash STREQUAL "sha256:${_actual_libfuturo_hash}" OR
+         NOT _core_hash STREQUAL "sha256:${_actual_core_hash}" OR
+         NOT _consumer_hash STREQUAL "sha256:${_actual_consumer_hash}" OR
+         NOT _supervisor_hash STREQUAL "sha256:${_actual_supervisor_hash}" OR
+         NOT _helper_hash STREQUAL "sha256:${_actual_helper_hash}")
+        set(_source_artifacts_valid FALSE)
+      endif()
+    endif()
+  endif()
+
+  if(_format STREQUAL _expected_format AND
+     _source_commit MATCHES "^[0-9a-f]+$" AND _source_commit_length EQUAL 40 AND
+     _dependency_commit STREQUAL "2338608ab184f040620a30d17756f5e06a42d4e3" AND
+     _fresh_source_commit STREQUAL _source_commit AND
+     _release STREQUAL "v0.1.12" AND
+     _core_revision STREQUAL "2338608ab184f040620a30d17756f5e06a42d4e3" AND
+     _libfuturo_build_id MATCHES "^sha256:[0-9a-f]+$" AND _libfuturo_build_id_length EQUAL 71 AND
+     _target STREQUAL "Darwin/arm64" AND _reported_route STREQUAL _expected_route AND
+     _status STREQUAL "passed" AND _a_exit STREQUAL "0" AND _b_exit STREQUAL "0" AND
+     _wrong_oracle STREQUAL "rejected" AND _wrong_oracle_status STREQUAL "1" AND
+     _checkpoint_bytes MATCHES "^[0-9]+$" AND _checkpoint_bytes GREATER 388 AND
+     _checkpoint_hash MATCHES "^sha256:[0-9a-f]+$" AND _checkpoint_hash_length EQUAL 71 AND
+     _content_hash MATCHES "^sha256:[0-9a-f]+$" AND _content_hash_length EQUAL 71 AND
+     _event_count STREQUAL "${_expected_event_count}" AND _events_match AND
+     _a_exit_event_count EQUAL 1 AND _b_exit_event_count EQUAL 1 AND
+     _wrong_oracle_event_count EQUAL 1 AND _a_close_destroy_event_count EQUAL 1 AND
+     _case_count EQUAL 26 AND _case_rows_valid AND
+     _close_count EQUAL 1 AND _reopen_count EQUAL 1 AND
+     _close_bytes STREQUAL _checkpoint_bytes AND _reopen_bytes STREQUAL _checkpoint_bytes AND
+     _close_hash STREQUAL _checkpoint_hash_hex AND
+     _reopen_hash STREQUAL _checkpoint_hash_hex AND
+     _content_control_count EQUAL 1 AND _identity_valid AND _package_artifacts_valid AND _source_artifacts_valid AND
+     _result STREQUAL "separate-A-and-B,close-exit-before-restore,literal-continuation result=pass" AND
+     _libfuturo_hash MATCHES "^sha256:[0-9a-f]+$" AND _libfuturo_hash_length EQUAL 71 AND
+     _core_hash MATCHES "^sha256:[0-9a-f]+$" AND _core_hash_length EQUAL 71 AND
+     _consumer_hash MATCHES "^sha256:[0-9a-f]+$" AND _consumer_hash_length EQUAL 71 AND
+     _supervisor_hash MATCHES "^sha256:[0-9a-f]+$" AND _supervisor_hash_length EQUAL 71 AND
+     _helper_hash MATCHES "^sha256:[0-9a-f]+$" AND _helper_hash_length EQUAL 71 AND
+     _keys_unique)
+    set(_proof TRUE)
+    set(_detail "fresh-process-lifecycle-runtime-checkpoint-artifacts-complete")
+  elseif(NOT _events_match OR NOT _case_rows_valid OR NOT _content_control_count EQUAL 1)
+    set(_detail "fresh-process-events-refusal-matrix-or-content-control-missing-reordered-or-wrong")
+  elseif(NOT _identity_valid OR NOT _checkpoint_hash MATCHES "^sha256:[0-9a-f]+$")
+    set(_detail "fresh-process-runtime-identity-checkpoint-extent-or-digest-mismatch")
+  elseif(NOT _package_artifacts_valid OR NOT _source_artifacts_valid OR _libfuturo_hash_length LESS 71 OR
+      _core_hash_length LESS 71 OR _consumer_hash_length LESS 71)
+    set(_detail "fresh-process-library-core-consumer-or-package-artifact-hash-missing-or-wrong")
+  elseif(NOT _status STREQUAL "passed" OR NOT _a_exit STREQUAL "0" OR
+      NOT _b_exit STREQUAL "0" OR NOT _wrong_oracle STREQUAL "rejected")
+    set(_detail "fresh-process-child-failed-skipped-timeout-cancelled-or-oracle-accepted")
+  else()
+    set(_detail "fresh-process-pin-target-route-result-or-report-identity-mismatch")
+  endif()
+  set("${output_proof}" "${_proof}" PARENT_SCOPE)
+  set("${output_detail}" "${_detail}" PARENT_SCOPE)
+endfunction()
+
 function(consumer_report_proof consumer_name report output_proof output_detail)
   set(_proof FALSE)
   set(_detail "required-consumer-proof-missing")
@@ -215,6 +670,10 @@ function(consumer_report_proof consumer_name report output_proof output_detail)
     else()
       set(_detail "snapshot-format-profile-configuration-fixture-or-identity-mismatch")
     endif()
+  elseif(consumer_name STREQUAL "source_fresh_process_snapshot")
+    fresh_process_report_proof("${report}" source _proof _detail)
+  elseif(consumer_name STREQUAL "installed_consumer_fresh_process_snapshot")
+    fresh_process_report_proof("${report}" installed _proof _detail)
   elseif(consumer_name STREQUAL "installed_consumer_battery_snapshot")
     set(_battery_keys_unique TRUE)
     consumer_report_keys_are_unique("${report}" _battery_keys_unique
@@ -731,9 +1190,11 @@ endfunction()
 function(assert_consumer_control name consumer_name report expected)
   consumer_report_proof("${consumer_name}" "${report}" _proof _detail)
   if(expected STREQUAL "accept" AND NOT _proof)
-    message(FATAL_ERROR "consumer-result control '${name}' was unexpectedly rejected")
+    message(FATAL_ERROR
+      "consumer-result control '${name}' was unexpectedly rejected: ${_detail}")
   elseif(expected STREQUAL "reject" AND _proof)
-    message(FATAL_ERROR "consumer-result control '${name}' was unexpectedly accepted")
+    message(FATAL_ERROR
+      "consumer-result control '${name}' was unexpectedly accepted: ${_detail}")
   endif()
 endfunction()
 
@@ -900,6 +1361,79 @@ if(RESULT_CASES STREQUAL "all")
     "${_snapshot_consumer_report}snapshot-child-exit=124\n" reject)
   assert_consumer_control(snapshot_cancelled_child installed_consumer_snapshot
     "${_snapshot_consumer_report}snapshot-child-exit=143\n" reject)
+  fresh_process_control_report(source _source_fresh_process_report)
+  fresh_process_control_report(installed _installed_fresh_process_report)
+  assert_consumer_control(fresh_process_source_complete source_fresh_process_snapshot
+    "${_source_fresh_process_report}" accept)
+  assert_consumer_control(fresh_process_installed_complete
+    installed_consumer_fresh_process_snapshot
+    "${_installed_fresh_process_report}" accept)
+  string(REPLACE
+    "fresh-process-event=event=supervisor-start\nfresh-process-event=event=a-start\n"
+    "fresh-process-event=event=a-start\nfresh-process-event=event=supervisor-start\n"
+    _fresh_process_reordered "${_source_fresh_process_report}")
+  assert_consumer_control(fresh_process_reordered_events source_fresh_process_snapshot
+    "${_fresh_process_reordered}" reject)
+  string(REPLACE
+    "fresh-process-event=event=snapshot-case name=content_digest status=invalid-argument result=pass continuation=literal native_attempt_delta=0\n"
+    "" _fresh_process_missing_refusal "${_source_fresh_process_report}")
+  assert_consumer_control(fresh_process_missing_refusal source_fresh_process_snapshot
+    "${_fresh_process_missing_refusal}" reject)
+  string(REPLACE
+    "fresh-process-event=event=supervisor-success\n"
+    "" _fresh_process_missing_marker "${_source_fresh_process_report}")
+  assert_consumer_control(fresh_process_missing_marker source_fresh_process_snapshot
+    "${_fresh_process_missing_marker}" reject)
+  string(REPLACE
+    "fresh-process-runtime-identity=envelope-version=2"
+    "fresh-process-runtime-identity=envelope-version=9"
+    _fresh_process_wrong_identity "${_source_fresh_process_report}")
+  assert_consumer_control(fresh_process_wrong_identity source_fresh_process_snapshot
+    "${_fresh_process_wrong_identity}" reject)
+  string(REPLACE
+    "fresh-process-checkpoint-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "fresh-process-checkpoint-sha256=sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210\n"
+    _fresh_process_wrong_checkpoint_hash "${_source_fresh_process_report}")
+  assert_consumer_control(fresh_process_wrong_checkpoint_hash source_fresh_process_snapshot
+    "${_fresh_process_wrong_checkpoint_hash}" reject)
+  string(REPLACE "fresh-process-checkpoint-bytes=5290\n"
+    "fresh-process-checkpoint-bytes=5291\n" _fresh_process_wrong_extent
+    "${_source_fresh_process_report}")
+  assert_consumer_control(fresh_process_wrong_checkpoint_extent
+    source_fresh_process_snapshot "${_fresh_process_wrong_extent}" reject)
+  string(REPLACE
+    "fresh-process-core-artifact-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "" _fresh_process_missing_artifact "${_source_fresh_process_report}")
+  assert_consumer_control(fresh_process_missing_artifact source_fresh_process_snapshot
+    "${_fresh_process_missing_artifact}" reject)
+  string(REPLACE
+    "fresh-process-core-artifact-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "fresh-process-core-artifact-sha256=sha256:bad\n"
+    _fresh_process_bad_artifact_hash "${_source_fresh_process_report}")
+  assert_consumer_control(fresh_process_bad_artifact_hash source_fresh_process_snapshot
+    "${_fresh_process_bad_artifact_hash}" reject)
+  foreach(_bad_status IN ITEMS failed skipped timed-out cancelled)
+    string(REPLACE "fresh-process-status=passed\n"
+      "fresh-process-status=${_bad_status}\n" _fresh_process_bad_status
+      "${_source_fresh_process_report}")
+    assert_consumer_control(fresh_process_${_bad_status}
+      source_fresh_process_snapshot "${_fresh_process_bad_status}" reject)
+  endforeach()
+  string(REPLACE "fresh-process-a-exit=0\n" "fresh-process-a-exit=8\n"
+    _fresh_process_nonzero "${_source_fresh_process_report}")
+  assert_consumer_control(fresh_process_nonzero_child source_fresh_process_snapshot
+    "${_fresh_process_nonzero}" reject)
+  string(REPLACE "fresh-process-wrong-oracle=rejected\n"
+    "fresh-process-wrong-oracle=accepted\n" _fresh_process_wrong_oracle
+    "${_source_fresh_process_report}")
+  assert_consumer_control(fresh_process_wrong_oracle source_fresh_process_snapshot
+    "${_fresh_process_wrong_oracle}" reject)
+  string(REPLACE
+    "fresh-process-package-libfuturo-config-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "fresh-process-package-libfuturo-config-sha256=sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210\n"
+    _fresh_process_wrong_package "${_installed_fresh_process_report}")
+  assert_consumer_control(fresh_process_wrong_package_artifact
+    installed_consumer_fresh_process_snapshot "${_fresh_process_wrong_package}" reject)
   assert_control(battery_missing_registration required passed
     FALSE FALSE FALSE FALSE FALSE reject)
   assert_control(battery_missing_report required passed
@@ -1050,7 +1584,7 @@ if(RESULT_CASES STREQUAL "all")
   assert_consumer_control(battery_save_only
     installed_consumer_battery_snapshot "${_save_consumer_report}" reject)
   message(STATUS
-    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,muhtari-missing-boundaries,muhtari-missing-oracle-control,muhtari-missing-archive,muhtari-nonzero-boundary,muhtari-timeout-boundary,muhtari-cancelled-boundary,muhtari-unexpected-unsupported,muhtari-save-complete,muhtari-save-missing-marker,muhtari-save-wrong-source-pin,muhtari-save-missing-archive,muhtari-save-missing-executable,muhtari-save-missing-oracle-control,muhtari-save-wrong-oracle-marker,muhtari-save-oracle-nonzero-child,muhtari-save-nonzero-child,muhtari-save-cancelled-child,snapshot-complete,snapshot-missing-marker,snapshot-wrong-pin-profile-configuration-fixture-format,snapshot-missing-stage-and-archive-executable-identities,snapshot-wrong-libfuturo-identity,snapshot-wrong-core-identity,snapshot-wrong-executable-identity,snapshot-nonzero-timeout-cancelled-child,battery-complete,missing-registration-report-result,battery-wrong-pin-release-profile-configuration-fixture-digest-extent-target,wrong-state-format-api-behavior-build,wrong-source-commit-fingerprint,wrong-libfuturo-core-executable-hash,missing-source-and-installed-artifact-hashes,wrong-replay-full-media-generation-refusal-native-identity,wrong-failed-replacement-or-successful-reopen,missing-stage-recovery-oracle-marker,wrong-oracle-marker,recovery-nonzero-skipped-timeout-cancelled,oracle-nonzero-skipped-cancelled,stage-failed,duplicate-identity-child-exit,legacy-snapshot-save-only result=pass")
+    "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,muhtari-missing-boundaries,muhtari-missing-oracle-control,muhtari-missing-archive,muhtari-nonzero-boundary,muhtari-timeout-boundary,muhtari-cancelled-boundary,muhtari-unexpected-unsupported,muhtari-save-complete,muhtari-save-missing-marker,muhtari-save-wrong-source-pin,muhtari-save-missing-archive,muhtari-save-missing-executable,muhtari-save-missing-oracle-control,muhtari-save-wrong-oracle-marker,muhtari-save-oracle-nonzero-child,muhtari-save-nonzero-child,muhtari-save-cancelled-child,snapshot-complete,snapshot-missing-marker,snapshot-wrong-pin-profile-configuration-fixture-format,snapshot-missing-stage-and-archive-executable-identities,snapshot-wrong-libfuturo-identity,snapshot-wrong-core-identity,snapshot-wrong-executable-identity,snapshot-nonzero-timeout-cancelled-child,fresh-process-source-complete,fresh-process-installed-complete,fresh-process-reordered-events,fresh-process-missing-refusal,fresh-process-missing-marker,fresh-process-wrong-identity,fresh-process-wrong-checkpoint-hash,fresh-process-wrong-checkpoint-extent,fresh-process-missing-artifact,fresh-process-bad-artifact-hash,fresh-process-failed,fresh-process-skipped,fresh-process-timeout,fresh-process-cancelled,fresh-process-nonzero-child,fresh-process-wrong-oracle,fresh-process-wrong-package-artifact,battery-complete,missing-registration-report-result,battery-wrong-pin-release-profile-configuration-fixture-digest-extent-target,wrong-state-format-api-behavior-build,wrong-source-commit-fingerprint,wrong-libfuturo-core-executable-hash,missing-source-and-installed-artifact-hashes,wrong-replay-full-media-generation-refusal-native-identity,wrong-failed-replacement-or-successful-reopen,missing-stage-recovery-oracle-marker,wrong-oracle-marker,recovery-nonzero-skipped-timeout-cancelled,oracle-nonzero-skipped-cancelled,stage-failed,duplicate-identity-child-exit,legacy-snapshot-save-only result=pass")
   return()
 endif()
 
@@ -1060,6 +1594,7 @@ endif()
 
 foreach(_required_var RESULT_MANIFEST EXPECTED_MARKERS_FILE CTEST_INVENTORY
     CTEST_JUNIT CTEST_LOG CTEST_PROCESS_FACTS RELOCATION_REPORT RESULT_OUTPUT
+    SOURCE_FRESH_PROCESS_REPORT FRESH_PROCESS_RELOCATION_REPORT
     MACOS_HOST_REPORT MACOS_HOST_ARTIFACT_ROOT RESULT_BASE_DIR PRIVATE_ROOT)
   if(NOT DEFINED ${_required_var} OR "${${_required_var}}" STREQUAL "")
     message(FATAL_ERROR "${_required_var} is required for actual result validation")
@@ -1283,6 +1818,8 @@ foreach(_row IN LISTS _route_rows)
   elseif(_kind STREQUAL "consumer")
     if(NOT _name STREQUAL "installed_consumer_save_restart"
        AND NOT _name STREQUAL "installed_consumer_snapshot"
+       AND NOT _name STREQUAL "source_fresh_process_snapshot"
+       AND NOT _name STREQUAL "installed_consumer_fresh_process_snapshot"
        AND NOT _name STREQUAL "installed_consumer_battery_snapshot"
        AND NOT _name STREQUAL "installed_consumer_load_refusal"
        AND NOT _name STREQUAL "installed_muhtari_session"
@@ -1295,6 +1832,10 @@ foreach(_row IN LISTS _route_rows)
     set(_result_ref "")
     if(_name STREQUAL "installed_macos_host")
       set(_consumer_report_path "${MACOS_HOST_REPORT}")
+    elseif(_name STREQUAL "source_fresh_process_snapshot")
+      set(_consumer_report_path "${SOURCE_FRESH_PROCESS_REPORT}")
+    elseif(_name STREQUAL "installed_consumer_fresh_process_snapshot")
+      set(_consumer_report_path "${FRESH_PROCESS_RELOCATION_REPORT}")
     else()
       set(_consumer_report_path "${RELOCATION_REPORT}")
     endif()
