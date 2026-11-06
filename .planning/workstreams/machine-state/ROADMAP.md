@@ -34,7 +34,7 @@
 
 </details>
 
-- [ ] **Phase 13: Battery-Free Fresh-Process Snapshot Restore** - Restore a host checkpoint after orderly process restart, with stable identity, independent continuation, and refusal preservation through both consumer routes.
+- [x] **Phase 13: Battery-Free Fresh-Process Snapshot Restore** - Restore a host checkpoint after orderly process restart, with stable identity, independent continuation, and refusal preservation through both consumer routes. (completed 2026-11-06)
 
 ## Phase Details
 
@@ -51,7 +51,7 @@
 4. Both consumer routes refuse wrong LibFuturo/core build, wrong profile, wrong effective configuration/options, different content of the same byte length, and corrupt or truncated checkpoint inputs before receiver mutation. Independent literal continuation after each refused restore proves the receiver was preserved.
 5. Both routes produce required evidence bound to the exact release/source, LibFuturo/core builds, envelope/native format, profile/configuration, content digest, local macOS arm64 target, and consumer/package artifacts. Missing, mismatched, or failed required evidence rejects qualification. A consumer reading the public snapshot contract and Nesturbator profile finds the same identity policy, epoch limit, host-owned I/O, orderly-restart boundary, and evidence limits.
 
-**Plans:** 4/5 plans executed
+**Plans:** 5/5 plans complete
 **Wave 1**
 - [x] 13-01-PLAN.md
 
@@ -65,7 +65,7 @@
 - [x] 13-04-PLAN.md
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 13-05-PLAN.md
+- [x] 13-05-PLAN.md
 
 ### Decisive Evidence for Phase 13
 
@@ -94,10 +94,10 @@ The phase plan must name the executable consumer commands, checkpoint lifecycle 
 |-------|-----------|----------------|--------|-----------|
 | 11. In-Process Snapshot Capture and Restore | v1.4 | 4/4 | Complete | 2026-11-05 |
 | 12. Battery-Backed Snapshot and Save Recovery | v1.5 | 4/4 | Complete | 2026-11-05 |
-| 13. Battery-Free Fresh-Process Snapshot Restore | v1.6 | 4/5 | In Progress | - |
+| 13. Battery-Free Fresh-Process Snapshot Restore | v1.6 | 5/5 | Complete    | 2026-11-06 |
 
 ## Current Workstream State
 
-v1.6 is selected and all seven approved requirements map exactly once to Phase 13. Planning is complete and five plans are ready to execute; implementation and verification have not started. Next, `$gsd-execute-phase 13 --ws machine-state` runs the saved plan set. Do not restart milestone selection. The separate v1.3 gameplay release gate remains blocked and unchanged; details are in the [v1.3 workstream roadmap](../nes-through-libfuturo/ROADMAP.md).
+Phase 13 completed on 2026-11-06. Goal verification passed 17/17 plan must-haves, all seven requirements, and 9/9 recorded decisions. The refreshed current-commit local macOS arm64 gate passed 37/37 CTests and 46/46 required results across the source and relocated installed routes; see the [verification report](phases/13-battery-free-fresh-process-snapshot-restore/13-VERIFICATION.md), [validation record](phases/13-battery-free-fresh-process-snapshot-restore/13-VALIDATION.md), and [security record](phases/13-battery-free-fresh-process-snapshot-restore/13-SECURITY.md). Qualification remains limited to the exact battery-free Nesturbator pin and orderly process restart; no crash/power-loss durability, other target, hosted CI, or cross-build/core portability is claimed. No next milestone is selected. Run `$gsd-progress --ws machine-state` to inspect the completed workstream and route the next milestone-level decision. The separate v1.3 gameplay release gate remains blocked and unchanged; details are in the [v1.3 workstream roadmap](../nes-through-libfuturo/ROADMAP.md).
 
 The [rolling product roadmap](../../PRODUCT-ROADMAP.md) owns immediate, near, mid, and long-term direction. The [machine-state knowledge reference](../../notes/machine-state-knowledge.md) retains source-backed findings and identity limits.
