@@ -2,9 +2,9 @@
 phase: "13"
 slug: "battery-free-fresh-process-snapshot-restore"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-11-05"
 ---
 
@@ -22,7 +22,7 @@ created: "2026-11-05"
 | **Config file** | `CMakeLists.txt` |
 | **Quick run command** | `ctest --test-dir build/check --output-on-failure -R '^nesturbator_fresh_process_snapshot$'` (the Phase 13 source lifecycle test must be registered under this name) |
 | **Full suite command** | `./scripts/check.sh` |
-| **Estimated runtime** | Not measured; the canonical command configures, builds, runs CTest, and qualifies the relocated consumer. |
+| **Estimated runtime** | About four minutes in the final local macOS arm64 run: 180 seconds for CTest, 33 seconds for the save/restart relocation, and 21 seconds for the fresh-process relocation, plus setup and other checks. |
 
 ---
 
@@ -37,25 +37,25 @@ created: "2026-11-05"
 
 ## Phase Requirements → Verification Map
 
-| Requirement | Observable behavior | Test type | Automated command | Existing coverage |
-|-------------|---------------------|-----------|-------------------|-------------------|
-| SNAP-09 | Process A successfully writes and closes, destroys its instance, and exits before Process B reopens exact bytes and restores into a fresh instance. | Two-process integration | `./scripts/check.sh` | No Phase 13 A/B lifecycle yet. |
-| SNAP-10 | Public restore accepts only matching envelope, LibFuturo/core build, native format, profile, effective configuration/options, and exact-content digest; the load epoch is not cross-process identity. | Adapter and consumer integration | `./scripts/check.sh` | Existing same-instance envelope exists; stable cross-process identity is new. |
-| SNAP-11 | Wrong build/profile/configuration/options and different same-length content are refused before receiver mutation, with independent literal continuation after each refusal. | Negative consumer controls | `./scripts/check.sh` | Existing same-instance refusal patterns exist; Phase 13 controls are new. |
-| SNAP-12 | Truncated envelope and corrupt native payload are separately refused without receiver mutation, followed by independent literal continuation. | Negative consumer integration | `./scripts/check.sh` | Existing same-instance refusal patterns exist; fresh-process coverage is new. |
-| SNAP-13 | Process B matches independent literal frame, tick, video, and audio expectations after restore, and a wrong-oracle control fails. | Consumer oracle and negative control | `./scripts/check.sh` | Literal source oracle patterns exist; Process B use is new. |
-| QUAL-02 | Source and relocated installed routes require ordered process, exact identity, target, checkpoint, and consumer/package artifact evidence; missing, mismatched, failed, or skipped evidence rejects qualification. | Qualification/report integration | `./scripts/check.sh` | Required-result and relocation infrastructure exist; Phase 13 evidence rows and controls are new. |
-| DOC-02 | The public contract and Nesturbator profile state the same identity fields, epoch limit, host-owned I/O, orderly-restart boundary, and evidence limits. | Documentation traceability | `./scripts/check.sh` | Existing contract traceability exists; Phase 13 text is new. |
+| Requirement | Observable behavior | Test type | Automated command | Final coverage |
+|-------------|---------------------|-----------|-------------------|----------------|
+| SNAP-09 | Process A successfully writes and closes, destroys its instance, and exits before Process B reopens exact bytes and restores into a fresh instance. | Two-process integration | `./scripts/check.sh` | COVERED — `nesturbator_fresh_process_snapshot` and `installed_consumer_fresh_process_snapshot`; both reports require close/exit before B starts. |
+| SNAP-10 | Public restore accepts only matching envelope, LibFuturo/core build, native format, profile, effective configuration/options, and exact-content digest; the load epoch is not cross-process identity. | Adapter and consumer integration | `./scripts/check.sh` | COVERED — source and installed fresh-process routes report exact identity; wrong identity fields are refused with preserved continuation. |
+| SNAP-11 | Wrong build/profile/configuration/options and different same-length content are refused before receiver mutation, with independent literal continuation after each refusal. | Negative consumer controls | `./scripts/check.sh` | COVERED — source and installed refusal matrices include identity and same-length content controls with literal continuation. |
+| SNAP-12 | Truncated envelope and corrupt native payload are separately refused without receiver mutation, followed by independent literal continuation. | Negative consumer integration | `./scripts/check.sh` | COVERED — source and installed fresh-process evidence includes truncated and native-corruption cases with preserved continuation. |
+| SNAP-13 | Process B matches independent literal frame, tick, video, and audio expectations after restore, and a wrong-oracle control is detected. | Consumer oracle and negative control | `./scripts/check.sh` | COVERED — both source and installed fresh-process reports require literal continuation and Process B wrong-oracle rejection. |
+| QUAL-02 | Source and relocated installed routes require ordered process, exact identity, target, checkpoint, and consumer/package artifact evidence; incomplete evidence rejects qualification. | Qualification/report integration | `./scripts/check.sh` | COVERED — 46/46 required results passed, including source/installed reports and required-result controls. |
+| DOC-02 | The public contract and Nesturbator profile state the same identity fields, epoch limit, host-owned I/O, orderly-restart boundary, and evidence limits. | Documentation traceability | `./scripts/check.sh` | COVERED — `contract_traceability` and the final documentation review passed. |
 
 ---
 
 ## Wave 0 Requirements
 
-- [ ] Add an owned SHA-256 helper or document any copied helper's provenance/license; add independent known-answer vectors.
-- [ ] Extend adapter identity with the successfully loaded content digest and deterministic LibFuturo build fingerprint; keep the epoch same-instance only.
-- [ ] Add the public Process A/Process B consumer modes and one shared bounded shell supervisor for source and relocated installed routes.
-- [ ] Extend required-result validation for process order/close, exact bytes and identities, artifacts, refusal-preservation controls, and wrong-oracle controls.
-- [ ] Update the public contract and Nesturbator profile consistently.
+- [x] Add an owned SHA-256 helper or document any copied helper's provenance/license; add independent known-answer vectors.
+- [x] Extend adapter identity with the successfully loaded content digest and deterministic LibFuturo build fingerprint; keep the epoch same-instance only.
+- [x] Add the public Process A/Process B consumer modes and one shared bounded shell supervisor for source and relocated installed routes.
+- [x] Extend required-result validation for process order/close, exact bytes and identities, artifacts, refusal-preservation controls, and wrong-oracle controls.
+- [x] Update the public contract and Nesturbator profile consistently.
 
 ---
 
@@ -67,10 +67,18 @@ All Phase 13 behaviors have agent-run automated verification. No user-run test i
 
 ## Validation Sign-Off
 
-- [ ] All plan tasks have `<automated>` verify commands or explicit Wave 0 dependencies.
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verification.
-- [ ] Wave 0 covers all missing test and harness references.
-- [ ] No watch-mode flags.
-- [ ] `nyquist_compliant: true` set in frontmatter after validation.
+- [x] All plan tasks have `<automated>` verify commands or explicit Wave 0 dependencies.
+- [x] Sampling continuity: no 3 consecutive tasks without automated verification.
+- [x] Wave 0 covers all missing test and harness references.
+- [x] No watch-mode flags.
+- [x] `nyquist_compliant: true` set in frontmatter after validation.
 
-**Approval:** pending plan review
+**Approval:** Complete — every Phase 13 requirement has automated verification in the final canonical gate.
+
+## Validation Audit 2026-11-06
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
