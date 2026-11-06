@@ -2,41 +2,36 @@
 gsd_state_version: "1.0"
 milestone: v1.5
 milestone_name: Battery-Backed Snapshot and Save Recovery
-current_phase: 12
-current_plan: Not started
-status: completed
-stopped_at: Phase 12 complete — all phases complete
-last_updated: "2026-11-06T00:50:29.242Z"
+status: Awaiting next milestone
+stopped_at: v1.5 archived — next machine-state milestone not selected
+last_updated: "2026-11-06T02:03:26Z"
 last_activity: 2026-11-05
-last_activity_desc: Phase 12 complete
-state_head: 8360da9249608a0e48796f0643e167de5b742c6d
+last_activity_desc: Milestone v1.5 completed and archived
+state_head: 154089977437eac1c035ec167137f87f19504f5f
 progress:
   total_phases: 1
   completed_phases: 1
   total_plans: 4
   completed_plans: 4
   percent: 100
+current_phase: 12
 ---
 
 # Project State
 
 ## Project Reference
 
-See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, [v1.5 requirements](REQUIREMENTS.md) and [roadmap](ROADMAP.md) for this workstream's selected outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for the rationale, source map, alternatives, and future identity boundaries. The [v1.4 requirements archive](milestones/v1.4-REQUIREMENTS.md) retains the completed baseline.
+See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.5 requirements archive](milestones/v1.5-REQUIREMENTS.md) and [roadmap archive](milestones/v1.5-ROADMAP.md) for this workstream's completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for the rationale, source map, alternatives, and future identity boundaries. The [v1.4 requirements archive](milestones/v1.4-REQUIREMENTS.md) retains the completed baseline.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 12 — Battery-Backed Snapshot and Save Recovery
+**Current focus:** Select the next machine-state milestone; none is selected.
 
 ## Current Position
 
-Phase: 12
-Current Plan: 4/4 complete
-Total Plans in Phase: 4
-Plans: 4 (dependency-ordered across four waves)
-Status: All phases complete
-Last activity: 2026-11-05 — Phase 12 complete
-
-Progress: [██████████] 100%
+Phase: Milestone v1.5 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-05 — Milestone v1.5 completed and archived
 
 ## Performance Metrics
 
@@ -87,8 +82,8 @@ Progress: [██████████] 100%
 
 ### Pending Todos
 
-- No remaining Phase 12 implementation or verification tasks. All four plans and the phase-goal verification are complete.
-- The next workflow step is the v1.5 milestone audit; it reviews requirements coverage and end-to-end integration before closeout.
+- No remaining Phase 12 implementation, verification, or audit tasks. All four plans, phase-goal verification, and the v1.5 milestone audit are complete and archived.
+- No next machine-state milestone has been selected. Define fresh requirements when opening the next milestone.
 - No remaining v1.4 tasks. The milestone roadmap, requirements, audit, and Phase 11 records are archived under milestones/.
 
 ### Blockers/Concerns
@@ -97,17 +92,19 @@ Progress: [██████████] 100%
 - v1.3 Phase 9 remains blocked on release-bound receipt and qualification evidence in `nes-through-libfuturo`. v1.5 does not remove that gate or qualify the reported candidate; its v0.1.12 source route is not a substitute for the gameplay package/profile/scenario receipt.
 - v1.4 is archived with its passing audit and local macOS arm64 evidence. This does not authorize changes to the separate v1.3 release gate.
 - Battery-backed snapshot qualification passed for the exact generated MMC1 fixture route on local macOS arm64. Other battery layouts and targets remain unqualified.
+- The v1.5 audit passed 7/7 requirements, 4/4 integration paths, and 4/4 end-to-end flows. Its source identity covers the tracked diff rather than the full tree; the recorded check found no preserved untracked files under `src`, `include`, `tests`, `cmake`, or `scripts`.
 - Hosted allowance remains spent. No sibling-repository changes/runs, hosted CI, hardware, release, or publication is authorized; existing external stops remain in force.
 - The initial sandboxed `./scripts/check.sh` attempt failed before playback because the workspace sandbox hid registered AudioToolbox components. An unchanged canonical run with the required system component access passed installed host timing/audio and playback, the battery routes, 35/35 CTests, and 42/42 required results. No tests were skipped or weakened.
 
 ## Session Continuity
 
-**Last session:** 2026-11-06T00:50:29Z
-**Stopped At:** Phase 12 complete — all phases complete
-**Next actor:** Maintainer (start the v1.5 milestone audit)
-**Next command:** $gsd-audit-milestone v1.5 --ws machine-state — check requirement coverage and integration before milestone closeout.
-**Resume File:** .planning/workstreams/machine-state/phases/12-battery-backed-snapshot-and-save-recovery/12-04-HANDOFF.md
+**Last session:** 2026-11-06T02:03:26Z
+**Stopped At:** v1.5 archived; next machine-state milestone not selected
+**Next actor:** Maintainer
+**Next command:** `$gsd-new-milestone --ws machine-state` — select the next machine-state outcome and create fresh milestone requirements and roadmap.
+**Resume File:** milestones/v1.5-MILESTONE-AUDIT.md
 
 ## Operator Next Steps
 
-- Run $gsd-audit-milestone v1.5 --ws machine-state to audit this completed milestone before archiving it.
+
+- Select the next machine-state milestone with `$gsd-new-milestone --ws machine-state`.
