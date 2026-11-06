@@ -560,9 +560,9 @@ set_tests_properties(nesturbator_snapshot_replay PROPERTIES
 )
 add_test(
   NAME nesturbator_fresh_process_snapshot
-  COMMAND /bin/sh
-    "${CMAKE_CURRENT_SOURCE_DIR}/tests/nesturbator_fresh_process_supervisor.sh"
-    "$<TARGET_FILE:nesturbator_session>"
+  COMMAND "${CMAKE_COMMAND}"
+    "-DNESTURBATOR_SESSION_EXE=$<TARGET_FILE:nesturbator_session>"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectNesturbatorFreshProcessSnapshot.cmake"
 )
 file(APPEND "${_required_tests}" "nesturbator_fresh_process_snapshot\n")
 file(APPEND "${_required_targets}" "nesturbator_session\n")
