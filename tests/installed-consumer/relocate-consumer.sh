@@ -1521,10 +1521,38 @@ if [ "$MODE" = "--fresh-process-snapshot" ]; then
     cat "$FRESH_LOG" >&2
     exit 1
   fi
-  awk '/^event=snapshot-case / || /^event=snapshot-content-control / {
-         sub(/^event=/, "fresh-process-event=");
+  awk '/^event=/ {
+         sub(/^event=/, "fresh-process-event=event=");
          print;
        }' "$FRESH_LOG" >> "$REPORT_TMP"
+  FRESH_IDENTITY_COUNT=$(awk '/^event=snapshot-identity / { count += 1 } END { print count + 0 }' "$FRESH_LOG")
+  FRESH_IDENTITY=$(sed -n 's/^event=snapshot-identity //p' "$FRESH_LOG")
+  FRESH_WRONG_ORACLE_STATUS=$(sed -nE \
+    's/^event=b-wrong-oracle-rejected status=([1-9][0-9]*)$/\1/p' \
+    "$FRESH_LOG")
+  FRESH_CHECKPOINT_BYTES=$(sed -nE \
+    's/^event=checkpoint-close bytes=([0-9]+) sha256=[0-9a-f]{64}$/\1/p' \
+    "$FRESH_LOG")
+  FRESH_CHECKPOINT_HASH=$(sed -nE \
+    's/^event=checkpoint-close bytes=[0-9]+ sha256=([0-9a-f]{64})$/\1/p' \
+    "$FRESH_LOG")
+  FRESH_REOPEN_BYTES=$(sed -nE \
+    's/^event=checkpoint-reopened bytes=([0-9]+) sha256=[0-9a-f]{64}$/\1/p' \
+    "$FRESH_LOG")
+  FRESH_REOPEN_HASH=$(sed -nE \
+    's/^event=checkpoint-reopened bytes=[0-9]+ sha256=([0-9a-f]{64})$/\1/p' \
+    "$FRESH_LOG")
+  if [ "$FRESH_IDENTITY_COUNT" -ne 1 ] ||
+     ! printf '%s\n' "$FRESH_IDENTITY" | grep -Eq \
+       '^envelope-version=2 header-bytes=388 total-bytes=[0-9]+ native-bytes=[0-9]+ state-format=3 core-abi=1 behavior-revision=9 core-build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 libfuturo-build=sha256:[0-9a-f]{64} profile=nesturbator-ntsc-v1 configuration=nesturbator-default options=nesturbator-options-none-v1 content-bytes=24592 content-sha256=[0-9a-f]{64}$' ||
+     [ -z "$FRESH_WRONG_ORACLE_STATUS" ] ||
+     [ "$FRESH_CHECKPOINT_BYTES" != "$FRESH_REOPEN_BYTES" ] ||
+     [ "$FRESH_CHECKPOINT_HASH" != "$FRESH_REOPEN_HASH" ]; then
+    echo 'relocation consumer: fresh-process runtime identity or checkpoint binding is incomplete' >&2
+    cat "$FRESH_LOG" >&2
+    exit 1
+  fi
+  FRESH_EVENT_COUNT=$(awk '/^event=/ { count += 1 } END { print count + 0 }' "$FRESH_LOG")
   FRESH_LIBFUTURO_HASH=$(/usr/bin/shasum -a 256 \
     "$MOVED_PREFIX/lib/liblibfuturo.a" | awk '{print $1}')
   FRESH_CORE_HASH=$(/usr/bin/shasum -a 256 \
@@ -1532,6 +1560,10 @@ if [ "$MODE" = "--fresh-process-snapshot" ]; then
   FRESH_CONSUMER_HASH=$(/usr/bin/shasum -a 256 "$FRESH_CONSUMER" | awk '{print $1}')
   FRESH_SUPERVISOR_HASH=$(/usr/bin/shasum -a 256 "$FRESH_SUPERVISOR" | awk '{print $1}')
   FRESH_HELPER_HASH=$(/usr/bin/shasum -a 256 "$FRESH_PROCESS_TREE_HELPER" | awk '{print $1}')
+  FRESH_PACKAGE_LIBFUTURO_CONFIG_HASH=$(/usr/bin/shasum -a 256 \
+    "$MOVED_PREFIX/lib/cmake/libfuturo/libfuturoTargets.cmake" | awk '{print $1}')
+  FRESH_PACKAGE_CORE_CONFIG_HASH=$(/usr/bin/shasum -a 256 \
+    "$MOVED_PREFIX/lib/cmake/nesturbator/nesturbatorTargets.cmake" | awk '{print $1}')
   printf 'fresh-process-source-commit=%s\n' "$SOURCE_COMMIT" >> "$REPORT_TMP"
   printf 'fresh-process-source-worktree=%s\n' "$SOURCE_WORKTREE" >> "$REPORT_TMP"
   printf 'fresh-process-source-worktree-fingerprint=sha256:%s\n' \
@@ -1539,19 +1571,34 @@ if [ "$MODE" = "--fresh-process-snapshot" ]; then
   printf 'fresh-process-core-release=v0.1.12\n' >> "$REPORT_TMP"
   printf 'fresh-process-core-source-revision=2338608ab184f040620a30d17756f5e06a42d4e3\n' \
     >> "$REPORT_TMP"
+  printf 'fresh-process-libfuturo-build-id=%s\n' \
+    "$(printf '%s\n' "$FRESH_IDENTITY" | sed -nE 's/.*libfuturo-build=([^ ]+).*/\1/p')" \
+    >> "$REPORT_TMP"
   printf 'fresh-process-profile=nesturbator-ntsc-v1\n' >> "$REPORT_TMP"
   printf 'fresh-process-effective-configuration=nesturbator-default\n' \
     >> "$REPORT_TMP"
   printf 'fresh-process-fixture=generated-battery-free-nrom-v1 bytes=%s\n' \
     "$((16 + 16 * 1024 + 8 * 1024))" >> "$REPORT_TMP"
+  printf 'fresh-process-target=Darwin/arm64\n' >> "$REPORT_TMP"
   printf 'fresh-process-route=Darwin/arm64 relocated-package-and-consumer\n' \
     >> "$REPORT_TMP"
   printf 'fresh-process-status=%s\n' "$FRESH_PROCESS_STATUS" >> "$REPORT_TMP"
-  printf 'fresh-process-a-close=%s\n' "$FRESH_CLOSE_EVENT" >> "$REPORT_TMP"
-  printf 'fresh-process-b-reopen=%s\n' "$FRESH_REOPEN_EVENT" >> "$REPORT_TMP"
   printf 'fresh-process-a-exit=0\n' >> "$REPORT_TMP"
   printf 'fresh-process-b-exit=0\n' >> "$REPORT_TMP"
   printf 'fresh-process-wrong-oracle=rejected\n' >> "$REPORT_TMP"
+  printf 'fresh-process-wrong-oracle-status=%s\n' \
+    "$FRESH_WRONG_ORACLE_STATUS" >> "$REPORT_TMP"
+  printf 'fresh-process-checkpoint-bytes=%s\n' \
+    "$FRESH_CHECKPOINT_BYTES" >> "$REPORT_TMP"
+  printf 'fresh-process-checkpoint-sha256=sha256:%s\n' \
+    "$FRESH_CHECKPOINT_HASH" >> "$REPORT_TMP"
+  printf 'fresh-process-runtime-identity=%s\n' "$FRESH_IDENTITY" >> "$REPORT_TMP"
+  printf 'fresh-process-event-count=%s\n' "$FRESH_EVENT_COUNT" >> "$REPORT_TMP"
+  printf 'fresh-process-content-sha256=%s\n' \
+    "$(printf '%s\n' "$FRESH_IDENTITY" | sed -nE 's/.*content-sha256=([0-9a-f]{64})$/sha256:\1/p')" \
+    >> "$REPORT_TMP"
+  printf 'fresh-process-a-close=%s\n' "$FRESH_CLOSE_EVENT" >> "$REPORT_TMP"
+  printf 'fresh-process-b-reopen=%s\n' "$FRESH_REOPEN_EVENT" >> "$REPORT_TMP"
   printf 'fresh-process-relocated-libfuturo-archive-sha256=sha256:%s\n' \
     "$FRESH_LIBFUTURO_HASH" >> "$REPORT_TMP"
   printf 'fresh-process-relocated-core-archive-sha256=sha256:%s\n' \
@@ -1562,6 +1609,20 @@ if [ "$MODE" = "--fresh-process-snapshot" ]; then
     "$FRESH_SUPERVISOR_HASH" >> "$REPORT_TMP"
   printf 'fresh-process-helper-sha256=sha256:%s\n' \
     "$FRESH_HELPER_HASH" >> "$REPORT_TMP"
+  printf 'fresh-process-libfuturo-artifact-sha256=sha256:%s\n' \
+    "$FRESH_LIBFUTURO_HASH" >> "$REPORT_TMP"
+  printf 'fresh-process-core-artifact-sha256=sha256:%s\n' \
+    "$FRESH_CORE_HASH" >> "$REPORT_TMP"
+  printf 'fresh-process-consumer-artifact-sha256=sha256:%s\n' \
+    "$FRESH_CONSUMER_HASH" >> "$REPORT_TMP"
+  printf 'fresh-process-supervisor-artifact-sha256=sha256:%s\n' \
+    "$FRESH_SUPERVISOR_HASH" >> "$REPORT_TMP"
+  printf 'fresh-process-helper-artifact-sha256=sha256:%s\n' \
+    "$FRESH_HELPER_HASH" >> "$REPORT_TMP"
+  printf 'fresh-process-package-libfuturo-config-sha256=sha256:%s\n' \
+    "$FRESH_PACKAGE_LIBFUTURO_CONFIG_HASH" >> "$REPORT_TMP"
+  printf 'fresh-process-package-core-config-sha256=sha256:%s\n' \
+    "$FRESH_PACKAGE_CORE_CONFIG_HASH" >> "$REPORT_TMP"
   printf 'fresh-process-result=separate-A-and-B,close-exit-before-restore,literal-continuation result=pass\n' \
     >> "$REPORT_TMP"
 fi

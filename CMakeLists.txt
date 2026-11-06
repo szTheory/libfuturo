@@ -562,6 +562,14 @@ add_test(
   NAME nesturbator_fresh_process_snapshot
   COMMAND "${CMAKE_COMMAND}"
     "-DNESTURBATOR_SESSION_EXE=$<TARGET_FILE:nesturbator_session>"
+    "-DSOURCE_LIBFUTURO_ARCHIVE=$<TARGET_FILE:libfuturo_test>"
+    "-DSOURCE_NESTURBATOR_ARCHIVE=$<TARGET_FILE:nesturbator::nesturbator>"
+    "-DSOURCE_SUPERVISOR=${CMAKE_CURRENT_SOURCE_DIR}/tests/nesturbator_fresh_process_supervisor.sh"
+    "-DSOURCE_PROCESS_HELPER=${CMAKE_CURRENT_SOURCE_DIR}/scripts/process-tree-cleanup.sh"
+    "-DSOURCE_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+    "-DSOURCE_REPORT=${CMAKE_CURRENT_BINARY_DIR}/fresh-process-source-report.txt"
+    "-DSOURCE_COMMIT=${LIBFUTURO_GIT_REVISION}"
+    "-DSOURCE_LIBFUTURO_BUILD_ID=${_libfuturo_test_build_id}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectNesturbatorFreshProcessSnapshot.cmake"
 )
 file(APPEND "${_required_tests}" "nesturbator_fresh_process_snapshot\n")
@@ -691,7 +699,7 @@ add_test(
 file(APPEND "${_required_tests}" "instrumentation_scope\n")
 set_tests_properties(instrumentation_scope PROPERTIES
   PASS_REGULAR_EXPRESSION
-    "instrumentation_scope: controls=10 actual_units=22 normal_archives=clean assertion-complete=true result=pass"
+    "instrumentation_scope: controls=10 actual_units=23 normal_archives=clean assertion-complete=true result=pass"
   TIMEOUT 15
 )
 add_test(
@@ -822,6 +830,8 @@ endforeach()
 file(APPEND "${_required_route_results}"
   "consumer|installed_consumer_save_restart|required\n"
   "consumer|installed_consumer_snapshot|required\n"
+  "consumer|source_fresh_process_snapshot|required\n"
+  "consumer|installed_consumer_fresh_process_snapshot|required\n"
   "consumer|installed_consumer_battery_snapshot|required\n"
   "consumer|installed_consumer_load_refusal|required\n"
   "consumer|installed_muhtari_session|required\n"
