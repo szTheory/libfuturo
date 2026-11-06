@@ -35,6 +35,7 @@
 </details>
 
 - [x] **Phase 13: Battery-Free Fresh-Process Snapshot Restore** - Restore a host checkpoint after orderly process restart, with stable identity, independent continuation, and refusal preservation through both consumer routes. (completed 2026-11-06)
+- [ ] **Phase 13.1: Close v1.6 audit gaps: fresh-process snapshot contract and capability checks**
 
 ## Phase Details
 
@@ -101,3 +102,19 @@ The phase plan must name the executable consumer commands, checkpoint lifecycle 
 Phase 13 completed on 2026-11-06. Goal verification passed 17/17 plan must-haves, all seven requirements, and 9/9 recorded decisions. The refreshed current-commit local macOS arm64 gate passed 37/37 CTests and 46/46 required results across the source and relocated installed routes; see the [verification report](phases/13-battery-free-fresh-process-snapshot-restore/13-VERIFICATION.md), [validation record](phases/13-battery-free-fresh-process-snapshot-restore/13-VALIDATION.md), and [security record](phases/13-battery-free-fresh-process-snapshot-restore/13-SECURITY.md). Qualification remains limited to the exact battery-free Nesturbator pin and orderly process restart; no crash/power-loss durability, other target, hosted CI, or cross-build/core portability is claimed. No next milestone is selected. Run `$gsd-progress --ws machine-state` to inspect the completed workstream and route the next milestone-level decision. The separate v1.3 gameplay release gate remains blocked and unchanged; details are in the [v1.3 workstream roadmap](../nes-through-libfuturo/ROADMAP.md).
 
 The [rolling product roadmap](../../PRODUCT-ROADMAP.md) owns immediate, near, mid, and long-term direction. The [machine-state knowledge reference](../../notes/machine-state-knowledge.md) retains source-backed findings and identity limits.
+
+### Phase 13.1: Close v1.6 audit gaps: fresh-process snapshot contract and capability checks (INSERTED)
+
+**Goal:** Align the public snapshot declaration and both qualified fresh-process consumers with the v1.6 capability-discovery and stable-identity contract, without broadening the qualified profile or durability claims.
+**Requirements**: SNAP-09, QUAL-02, DOC-02
+**Depends on:** Phase 13
+**Success Criteria** (what must be TRUE):
+
+1. The public header describes ordinary same-instance validity and the exact qualified battery-free Nesturbator fresh-process exception, including that other profiles and battery-backed routes do not inherit it.
+2. Source and relocated-installed Process A and Process B entry paths query `lf_get_capability("nesturbator-ntsc-v1", NULL, LF_CAP_SNAPSHOT, &supported)` and require `LF_OK` with `supported == 1U` before snapshot operations; unavailable capability fails the route before snapshot operations.
+3. The canonical local `./scripts/check.sh` passes both fresh-process routes and required-result validation after the changes.
+4. The refreshed verification and milestone audit agree that SNAP-09, QUAL-02, and DOC-02 are complete.
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run $gsd-plan-phase 13.1 to break down)

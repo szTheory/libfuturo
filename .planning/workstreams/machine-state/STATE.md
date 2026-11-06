@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v1.6
 milestone_name: Battery-Free Fresh-Process Snapshot Restore
-current_phase: 13
+current_phase: "13.1"
 status: completed
 stopped_at: Phase 13 complete — all phases complete
-last_updated: "2026-11-06T16:36:13.952Z"
+last_updated: "2026-11-06T17:18:46.247Z"
 last_activity: 2026-11-06
 last_activity_desc: Phase 13 complete
-state_head: 58f51b0ca04238ceacb870cbd99871ef84cb1988
+state_head: b53a8d8ec96ac68a85f431110a45cec09552a4d3
 progress:
-  total_phases: 1
+  total_phases: 2
   completed_phases: 1
   total_plans: 5
   completed_plans: 5
-  percent: 100
+  percent: 50
 ---
 
 # Project State
@@ -28,12 +28,12 @@ See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v
 
 ## Current Position
 
-Phase: 13
+Phase: 13.1
 Plan: Not started
 Status: All phases complete
 Last activity: 2026-11-06 — Phase 13 complete
 
-Progress: [██████████] 100%
+Progress: [█████░░░░░] 50%
 
 
 ## Performance Metrics
@@ -117,12 +117,16 @@ Progress: [██████████] 100%
 - The initial sandboxed `./scripts/check.sh` attempt failed before playback because the workspace sandbox hid registered AudioToolbox components. An unchanged canonical run with the required system component access passed installed host timing/audio and playback, the battery routes, 35/35 CTests, and 42/42 required results. No tests were skipped or weakened.
 - The Phase 13 canonical check passed on local macOS arm64 with host audio access against source commit `58f51b0ca04238ceacb870cbd99871ef84cb1988`: 37/37 CTests and 46/46 required results, including the source and relocated installed fresh-process routes. Phase-goal verification passed 17/17 must-haves; hosted CI, other targets, abrupt termination, `fsync`, and power-loss durability remain unqualified.
 
+### Roadmap Evolution
+
+- Phase 13.1 inserted after Phase 13: Close v1.6 audit gaps: fresh-process snapshot contract and capability checks (URGENT)
+
 ## Session Continuity
 
 **Last session:** 2026-11-06T16:36:13Z
 **Stopped At:** Phase 13 complete — all phases complete
 **Next actor:** Maintainer
-**Next command:** $gsd-progress --ws machine-state — inspect the completed workstream and route the next milestone-level decision
+**Next command:** $gsd-discuss-phase 13.1 --ws machine-state
 **Resume File:** None
 
 ## Operator Next Steps
