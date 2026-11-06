@@ -182,20 +182,53 @@ Capture writes only the required extent. If its current capacity is short,
 `LF_BUFFER_TOO_SMALL` leaves the full declared destination and machine
 unchanged. The encoded extent is bounded to 128 MiB.
 
-Restore applies only to the same process, same live instance, same loaded
-session, profile/configuration, core build, and native state format. The
-LibFuturo envelope checks identity and exact lengths before native restore;
-Nesturbator independently checks its native state identity and checksum. On
-success, native machine state is restored before the adapter commits pending
-buttons, cumulative frames/ticks and their validity, or halt/session flags.
-On refusal, both native state and those adapter fields remain active as
-before, so the next public advance continues from the prior state. For the
-exact generated battery-backed MMC1 route, battery RAM is restored together
-with machine continuation. When restored bytes differ from current media,
-`guest_generation` increases by exactly one; when the bytes are identical, it
-does not increase. The adapter reports this profile's generation relative to
-the successful-load baseline. These changed-byte and identical-byte rules are
-specific to this pinned core, profile, and build.
+The generated battery-backed MMC1 route remains qualified for same-process,
+same-live-instance restore only; Phase 13 does not qualify its fresh-process
+restore. For battery-free content, Phase 13 additionally qualifies an orderly
+fresh-process route: Process A captures caller-owned bytes, the host writes and
+closes the checkpoint, and A exits normally before Process B starts. B opens
+and verifies those exact bytes, creates and loads a fresh public instance with
+the same content and configuration, then restores and checks literal guest
+continuation. The evidence covers the source build and a relocated installed
+consumer on local macOS arm64 for the exact release and commit in this profile.
+
+The battery-free route's stable identity is:
+
+| Field | Required value |
+|---|---|
+| Envelope | Magic `LFSNAP2`, version 2, 388-byte header |
+| Native state | Format 3, core ABI 1, behavior revision 9 |
+| Core build | `nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3` (release `v0.1.12`) |
+| LibFuturo build | Exact deterministic build ID of the linked source or installed library, recorded separately in each route report |
+| Profile/configuration/options | `nesturbator-ntsc-v1` / `nesturbator-default` / `nesturbator-options-none-v1` |
+| Loaded content | Exact 24,592-byte fixture and its SHA-256 (`e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235`) |
+
+Restore checks the envelope's stable identity and exact bounds before native
+restore; Nesturbator independently checks its native state identity and
+CRC-32. The envelope also stores instance identity and successful-load epoch.
+The epoch advances only after successful native loads and is compared only
+when restoring a snapshot from the same instance, where it rejects stale
+checkpoints. It is not cross-process identity and does not prevent the
+qualified fresh instance from restoring matching bytes. On success, native
+machine state is restored before the adapter commits pending buttons,
+cumulative frames/ticks and their validity, or halt/session flags. On refusal,
+both native state and those adapter fields remain active as before, so the next
+public advance continues from the prior state.
+
+The host owns checkpoint file I/O, including writing, close, reopen, and byte
+verification. Phase 13 proves successful close and orderly Process A exit
+before Process B restores; it does not qualify abrupt termination, `fsync`, or
+power-loss durability. SHA-256 and native CRC-32 detect byte identity or
+corruption but do not authenticate the checkpoint. The experimental envelope
+is not a stable shared or portable format, and the trusted linked core remains
+in the host process without sandboxing or crash isolation.
+
+For the exact generated battery-backed MMC1 route, battery RAM is restored
+together with machine continuation. When restored bytes differ from current
+media, `guest_generation` increases by exactly one; when the bytes are
+identical, it does not increase. The adapter reports this profile's generation
+relative to the successful-load baseline. These changed-byte and
+identical-byte rules are specific to this pinned core, profile, and build.
 
 | Result | Snapshot-specific postcondition |
 |---|---|
@@ -207,10 +240,11 @@ specific to this pinned core, profile, and build.
 The private per-instance successful-load epoch begins at zero and advances
 only after a successful native content load. Failed loads do not advance it.
 The epoch prevents an earlier checkpoint from matching a later successful
-load session on that same instance. This experimental in-memory checkpoint is
-not a durable file, a portable format, an authentication boundary, restart
-recovery, or crash isolation. It does not include host-managed durable
-revisions; the linked core remains in the host process.
+load session on that same instance. The Phase 13 checkpoint is host-owned
+storage state, not a host-managed durable revision. It is not an authentication
+boundary, a stable shared format, an `fsync` or power-loss guarantee, or crash
+isolation. It does not include host-managed durable revisions; the linked core
+remains in the host process.
 
 ## Persistent media and extent
 
@@ -321,6 +355,16 @@ fixture and local macOS 26.6.2 arm64 route. The gate included source and
 relocated installed consumers, required-result controls, and installed host
 timing/audio evidence. Hosted CI, other platforms or hardware, other battery
 content, and release/publication were not qualified by this result.
+The Phase 13 gate passed on 2026-11-06 for the battery-free fresh-process
+route on the same local macOS 26.6.2 arm64 environment. It ran the exact
+`v0.1.12`/`2338608ab184f040620a30d17756f5e06a42d4e3` pin through both the source
+consumer and a relocated installed public consumer, requiring A's successful
+checkpoint close and normal exit before B opened the checkpoint. Both routes
+recorded exact runtime identity and artifact hashes, checked literal
+continuation and refusal preservation, and rejected the deliberately wrong
+oracle. This is orderly-stop evidence only; it does not qualify abrupt
+termination, `fsync`, power-loss durability, another core/build/target, hosted
+CI, hardware, browser, release, or publication.
 This evidence does not establish general package compatibility, hardware
 accuracy, browser behavior, hosted CI, or another host/target row.
 The current Phase 02 verifier closes CORE-03 for the accepted finite exact-pin
