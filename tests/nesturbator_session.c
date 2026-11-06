@@ -14,6 +14,7 @@
 #include <libfuturo/libfuturo.h>
 
 #include "libfuturo_internal.h"
+#include "sha256.h"
 #include "nesturbator_save_fixture.h"
 #include "nesturbator_save_oracle.h"
 
@@ -2880,6 +2881,45 @@ static int snapshot_run_results_match(const lf_run_result *left,
          left->audio_produced_samples == right->audio_produced_samples;
 }
 
+static int sha256_matches_hex(const uint8_t *data, size_t extent_bytes,
+                              const char *expected_hex) {
+  static const char hex_digits[] = "0123456789abcdef";
+  uint8_t digest[32];
+  size_t index = 0U;
+  if (expected_hex == NULL || strlen(expected_hex) != 64U ||
+      !lf_sha256_bytes(data, extent_bytes, digest)) {
+    return 0;
+  }
+  for (index = 0U; index < sizeof(digest); ++index) {
+    if (hex_digits[(size_t)(digest[index] >> 4U)] != expected_hex[index * 2U] ||
+        hex_digits[(size_t)(digest[index] & 0x0FU)] !=
+            expected_hex[index * 2U + 1U]) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int exercise_sha256_known_answers(void) {
+  static const char long_message[] =
+      "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+  if (!sha256_matches_hex(NULL, 0U,
+                          "e3b0c44298fc1c149afbf4c8996fb924"
+                          "27ae41e4649b934ca495991b7852b855") ||
+      !sha256_matches_hex((const uint8_t *)"abc", 3U,
+                          "ba7816bf8f01cfea414140de5dae2223"
+                          "b00361a396177a9cb410ff61f20015ad") ||
+      !sha256_matches_hex((const uint8_t *)long_message,
+                          sizeof(long_message) - 1U,
+                          "248d6a61d20638b8e5c026930c3e6039"
+                          "a33ce45964ff2167f6ecedd419db06c1") ||
+      lf_sha256_bytes(NULL, 1U, (uint8_t[32]){0U}) ||
+      lf_sha256_bytes((const uint8_t *)"abc", 3U, NULL)) {
+    return 0;
+  }
+  return 1;
+}
+
 static int snapshot_advance_one(lf_instance *instance,
                                 uint32_t expected_buttons,
                                 const uint8_t expected_rgb[3],
@@ -2928,6 +2968,217 @@ static int snapshot_advance_one(lf_instance *instance,
     }
   }
   return 1;
+}
+
+static int snapshot_digest_hex(const uint8_t *bytes, size_t count,
+                               char output[65]) {
+  static const char digits[] = "0123456789abcdef";
+  uint8_t digest[32];
+  size_t index = 0U;
+  if (output == NULL || !lf_sha256_bytes(bytes, count, digest)) {
+    return 0;
+  }
+  for (index = 0U; index < sizeof(digest); ++index) {
+    output[index * 2U] = digits[(size_t)(digest[index] >> 4U)];
+    output[index * 2U + 1U] = digits[(size_t)(digest[index] & 0x0FU)];
+  }
+  output[64] = '\0';
+  return 1;
+}
+
+static int load_snapshot_process_content(lf_instance *instance,
+                                         const uint8_t *fixture,
+                                         size_t fixture_bytes) {
+  lf_load_request request = {
+      .struct_size = sizeof(request),
+      .content_data = fixture,
+      .content_size_bytes = fixture_bytes,
+      .configuration_id = "nesturbator-default",
+  };
+  lf_load_result result = {.struct_size = sizeof(result)};
+  return lf_load(instance, &request, &result) == LF_OK &&
+         load_result_preserves_active(&result, fixture_bytes);
+}
+
+static int run_snapshot_process_capture(const char *path) {
+  allocation_tracker tracker = {0};
+  lf_instance *instance = NULL;
+  uint8_t *snapshot = NULL;
+  FILE *file = NULL;
+  size_t fixture_bytes = 0U;
+  size_t snapshot_bytes = 0U;
+  size_t audio_samples = 0U;
+  uint64_t frames = 0U;
+  uint64_t ticks = 0U;
+  char digest[65];
+  int result = 1;
+  if (path == NULL || path[0] == '\0' || !exercise_sha256_known_answers()) {
+    goto cleanup;
+  }
+  fixture_bytes = build_fixture(k_fixture, sizeof(k_fixture));
+  if (fixture_bytes != FIXTURE_TOTAL_BYTES ||
+      !create_test_instance(&tracker, &instance) ||
+      !load_snapshot_process_content(instance, k_fixture, fixture_bytes) ||
+      /* Process A deliberately captures after a second successful load. The
+         receiving process loads once, proving the epoch is instance-local. */
+      !load_snapshot_process_content(instance, k_fixture, fixture_bytes) ||
+      !run_color_case(instance, UINT32_C(0x00000100), k_port1_rgb, &frames,
+                      &ticks, &audio_samples) ||
+      lf_get_snapshot_size(instance, &snapshot_bytes) != LF_OK ||
+      snapshot_bytes <= 388U) {
+    goto cleanup;
+  }
+  snapshot = (uint8_t *)malloc(snapshot_bytes);
+  if (snapshot == NULL ||
+      lf_capture_snapshot(instance, snapshot, snapshot_bytes) != LF_OK ||
+      !snapshot_digest_hex(snapshot, snapshot_bytes, digest)) {
+    goto cleanup;
+  }
+  file = fopen(path, "wb");
+  if (file == NULL ||
+      fwrite(snapshot, 1U, snapshot_bytes, file) != snapshot_bytes) {
+    goto cleanup;
+  }
+  if (fclose(file) != 0) {
+    file = NULL;
+    goto cleanup;
+  }
+  file = NULL;
+  (void)printf("event=checkpoint-close bytes=%zu sha256=%s\n", snapshot_bytes,
+               digest);
+  if (fflush(stdout) != 0 || lf_destroy(&instance) != LF_OK) {
+    goto cleanup;
+  }
+  (void)printf("event=instance-destroyed\n");
+  if (fflush(stdout) != 0 || tracker.invalid_frees != 0U ||
+      tracker.live != 0U || tracker.allocations != tracker.frees) {
+    goto cleanup;
+  }
+  (void)printf("nesturbator_snapshot_process_a: loads=2 frames=%" PRIu64
+               " ticks=%" PRIu64 " result=pass\n",
+               frames, ticks);
+  result = 0;
+
+cleanup:
+  if (file != NULL) {
+    (void)fclose(file);
+  }
+  if (instance != NULL) {
+    (void)lf_destroy(&instance);
+  }
+  free(snapshot);
+  if (result != 0) {
+    (void)fprintf(stderr,
+                  "nesturbator_snapshot_process_a: capture lifecycle failed\n");
+  }
+  return result;
+}
+
+static int read_snapshot_process_file(const char *path, uint8_t **out_bytes,
+                                      size_t *out_count) {
+  FILE *file = NULL;
+  long file_end = 0L;
+  uint8_t *bytes = NULL;
+  size_t count = 0U;
+  int result = 0;
+  if (path == NULL || out_bytes == NULL || out_count == NULL) {
+    return 0;
+  }
+  *out_bytes = NULL;
+  *out_count = 0U;
+  file = fopen(path, "rb");
+  if (file == NULL || fseek(file, 0L, SEEK_END) != 0 ||
+      (file_end = ftell(file)) < 388L ||
+      file_end > (long)(128U * 1024U * 1024U) ||
+      fseek(file, 0L, SEEK_SET) != 0) {
+    goto cleanup;
+  }
+  count = (size_t)file_end;
+  bytes = (uint8_t *)malloc(count);
+  if (bytes == NULL || fread(bytes, 1U, count, file) != count ||
+      fgetc(file) != EOF || ferror(file)) {
+    goto cleanup;
+  }
+  if (fclose(file) != 0) {
+    file = NULL;
+    goto cleanup;
+  }
+  file = NULL;
+  *out_bytes = bytes;
+  *out_count = count;
+  bytes = NULL;
+  result = 1;
+
+cleanup:
+  if (file != NULL) {
+    (void)fclose(file);
+  }
+  free(bytes);
+  return result;
+}
+
+static int run_snapshot_process_restore(const char *path, int wrong_oracle) {
+  allocation_tracker tracker = {0};
+  lf_instance *instance = NULL;
+  uint8_t *snapshot = NULL;
+  size_t snapshot_bytes = 0U;
+  size_t fixture_bytes = 0U;
+  char digest[65];
+  lf_run_result continuation = {.struct_size = sizeof(continuation)};
+  const uint8_t *expected_rgb =
+      wrong_oracle ? k_wrong_expected_rgb : k_port1_rgb;
+  int result = 1;
+  if (!exercise_sha256_known_answers() ||
+      !read_snapshot_process_file(path, &snapshot, &snapshot_bytes) ||
+      !snapshot_digest_hex(snapshot, snapshot_bytes, digest)) {
+    goto cleanup;
+  }
+  (void)printf("event=checkpoint-reopened bytes=%zu sha256=%s\n",
+               snapshot_bytes, digest);
+  if (fflush(stdout) != 0) {
+    goto cleanup;
+  }
+  fixture_bytes = build_fixture(k_fixture, sizeof(k_fixture));
+  if (fixture_bytes != FIXTURE_TOTAL_BYTES ||
+      !create_test_instance(&tracker, &instance) ||
+      !load_snapshot_process_content(instance, k_fixture, fixture_bytes) ||
+      lf_restore_snapshot(instance, snapshot, snapshot_bytes) != LF_OK) {
+    goto cleanup;
+  }
+  if (!snapshot_advance_one(instance, UINT32_C(0x00000100), expected_rgb,
+                            &continuation)) {
+    if (wrong_oracle) {
+      (void)printf("event=wrong-oracle-rejected\n");
+      result = 3;
+    }
+    goto cleanup;
+  }
+  if (wrong_oracle || continuation.cumulative_units != UINT64_C(3) ||
+      continuation.cumulative_core_ticks != UINT64_C(2144304) ||
+      continuation.audio_produced_samples != 799U) {
+    goto cleanup;
+  }
+  if (lf_destroy(&instance) != LF_OK) {
+    goto cleanup;
+  }
+  if (tracker.invalid_frees != 0U || tracker.live != 0U ||
+      tracker.allocations != tracker.frees) {
+    goto cleanup;
+  }
+  (void)printf("nesturbator_snapshot_process_b: frame=3 ticks=2144304 "
+               "video=41e5a1 audio=799-silence result=pass\n");
+  result = 0;
+
+cleanup:
+  if (instance != NULL) {
+    (void)lf_destroy(&instance);
+  }
+  free(snapshot);
+  if (result == 1) {
+    (void)fprintf(stderr,
+                  "nesturbator_snapshot_process_b: restore lifecycle failed\n");
+  }
+  return result == 3 ? 1 : result;
 }
 
 typedef enum battery_snapshot_oracle_failure {
@@ -3057,7 +3308,7 @@ static int battery_snapshot_advance_literal(lf_instance *instance,
 }
 
 enum {
-  SNAPSHOT_TEST_HEADER_BYTES = 212U,
+  SNAPSHOT_TEST_HEADER_BYTES = 388U,
   SNAPSHOT_TEST_VERSION_OFFSET = 8U,
   SNAPSHOT_TEST_HEADER_SIZE_OFFSET = 12U,
   SNAPSHOT_TEST_TOTAL_SIZE_OFFSET = 16U,
@@ -3066,15 +3317,20 @@ enum {
   SNAPSHOT_TEST_CORE_ABI_OFFSET = 36U,
   SNAPSHOT_TEST_BEHAVIOR_REVISION_OFFSET = 40U,
   SNAPSHOT_TEST_BUILD_ID_OFFSET = 44U,
-  SNAPSHOT_TEST_PROFILE_ID_OFFSET = 108U,
-  SNAPSHOT_TEST_CONFIGURATION_ID_OFFSET = 140U,
-  SNAPSHOT_TEST_LOAD_EPOCH_OFFSET = 172U,
+  SNAPSHOT_TEST_LIBFUTURO_BUILD_ID_OFFSET = 108U,
+  SNAPSHOT_TEST_PROFILE_ID_OFFSET = 188U,
+  SNAPSHOT_TEST_CONFIGURATION_ID_OFFSET = 220U,
+  SNAPSHOT_TEST_OPTIONS_ID_OFFSET = 252U,
+  SNAPSHOT_TEST_CONTENT_DIGEST_OFFSET = 284U,
+  SNAPSHOT_TEST_INSTANCE_ID_OFFSET = 316U,
+  SNAPSHOT_TEST_LOAD_EPOCH_OFFSET = 348U,
   SNAPSHOT_TEST_NATIVE_STATE_ROM_CRC_OFFSET = 24U,
   SNAPSHOT_TEST_NATIVE_STATE_HEADER_BYTES = 64U,
-  SNAPSHOT_TEST_CONTENT_SIZE_OFFSET = 180U,
-  SNAPSHOT_TEST_CUMULATIVE_FRAMES_OFFSET = 188U,
-  SNAPSHOT_TEST_PENDING_BUTTONS_OFFSET = 204U,
-  SNAPSHOT_TEST_FLAGS_OFFSET = 208U,
+  SNAPSHOT_TEST_CONTENT_SIZE_OFFSET = 356U,
+  SNAPSHOT_TEST_CUMULATIVE_FRAMES_OFFSET = 364U,
+  SNAPSHOT_TEST_CUMULATIVE_TICKS_OFFSET = 372U,
+  SNAPSHOT_TEST_PENDING_BUTTONS_OFFSET = 380U,
+  SNAPSHOT_TEST_FLAGS_OFFSET = 384U,
 };
 
 typedef struct snapshot_rejection_case {
@@ -3786,7 +4042,7 @@ static int exercise_snapshot_rejections(const uint8_t *fixture,
   int result = 0;
   static const snapshot_rejection_case cases[] = {
       {"bad magic", 0U, 0U, 0U, 0U, 1, LF_INVALID_ARGUMENT, 0},
-      {"unsupported version", SNAPSHOT_TEST_VERSION_OFFSET, 4U, 2U, 0U, 0,
+      {"unsupported version", SNAPSHOT_TEST_VERSION_OFFSET, 4U, 3U, 0U, 0,
        LF_INVALID_ARGUMENT, 0},
       {"bad header extent", SNAPSHOT_TEST_HEADER_SIZE_OFFSET, 4U,
        SNAPSHOT_TEST_HEADER_BYTES - 1U, 0U, 0, LF_INVALID_ARGUMENT, 0},
@@ -3902,8 +4158,8 @@ static int exercise_snapshot_rejections(const uint8_t *fixture,
       lf_capture_snapshot(foreign, foreign_snapshot, snapshot_bytes) != LF_OK ||
       !snapshot_rejection_preserves_continuation(
           subject, control, baseline, snapshot_bytes, foreign_snapshot,
-          snapshot_bytes, LF_INVALID_ARGUMENT, 1,
-          "native content identity mismatch")) {
+          snapshot_bytes, LF_INVALID_ARGUMENT, 0,
+          "content digest identity mismatch")) {
     goto cleanup;
   }
   result = 1;
@@ -4757,6 +5013,16 @@ cleanup:
 
 int main(int argc, char **argv) {
   const uint8_t *pressed_expected_rgb = k_pressed_rgb;
+  if (argc == 3 && strcmp(argv[1], "--snapshot-process-capture") == 0) {
+    return run_snapshot_process_capture(argv[2]);
+  }
+  if (argc == 3 && strcmp(argv[1], "--snapshot-process-restore") == 0) {
+    return run_snapshot_process_restore(argv[2], 0);
+  }
+  if (argc == 4 && strcmp(argv[1], "--snapshot-process-restore") == 0 &&
+      strcmp(argv[3], "--wrong-oracle") == 0) {
+    return run_snapshot_process_restore(argv[2], 1);
+  }
   if (argc == 3 && strcmp(argv[1], "--emit-save-fixture") == 0) {
     return emit_save_fixture(argv[2]);
   }

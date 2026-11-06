@@ -1,11 +1,20 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include "libfuturo_internal.h"
+#include "sha256.h"
 
 #include <nesturbator.h>
 
+#include <stdatomic.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 
 #ifndef LF_NESTURBATOR_SOURCE_REVISION
 #define LF_NESTURBATOR_SOURCE_REVISION "unverified"
+#endif
+#ifndef LF_BUILD_ID
+#define LF_BUILD_ID "unversioned"
 #endif
 
 #define LF_NESTURBATOR_INPUT_MASK UINT32_C(0x0000FFFF)
@@ -25,10 +34,14 @@
    LF_QUALIFIED_BATTERY_FIXTURE_PRG_BYTES + \
    LF_QUALIFIED_BATTERY_FIXTURE_CHR_BYTES)
 
-#define LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES 212U
+#define LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES 388U
 #define LF_NESTURBATOR_SNAPSHOT_BUILD_ID_BYTES 64U
+#define LF_NESTURBATOR_SNAPSHOT_LIBFUTURO_BUILD_ID_BYTES 80U
 #define LF_NESTURBATOR_SNAPSHOT_PROFILE_ID_BYTES 32U
 #define LF_NESTURBATOR_SNAPSHOT_CONFIGURATION_ID_BYTES 32U
+#define LF_NESTURBATOR_SNAPSHOT_OPTIONS_ID_BYTES 32U
+#define LF_NESTURBATOR_SNAPSHOT_CONTENT_DIGEST_BYTES 32U
+#define LF_NESTURBATOR_SNAPSHOT_INSTANCE_ID_BYTES 32U
 
 enum {
   LF_SNAPSHOT_MAGIC_OFFSET = 0U,
@@ -40,29 +53,59 @@ enum {
   LF_SNAPSHOT_CORE_ABI_OFFSET = 36U,
   LF_SNAPSHOT_BEHAVIOR_REVISION_OFFSET = 40U,
   LF_SNAPSHOT_BUILD_ID_OFFSET = 44U,
-  LF_SNAPSHOT_PROFILE_ID_OFFSET = 108U,
-  LF_SNAPSHOT_CONFIGURATION_ID_OFFSET = 140U,
-  LF_SNAPSHOT_LOAD_EPOCH_OFFSET = 172U,
-  LF_SNAPSHOT_CONTENT_SIZE_OFFSET = 180U,
-  LF_SNAPSHOT_CUMULATIVE_FRAMES_OFFSET = 188U,
-  LF_SNAPSHOT_CUMULATIVE_TICKS_OFFSET = 196U,
-  LF_SNAPSHOT_PENDING_BUTTONS_OFFSET = 204U,
-  LF_SNAPSHOT_FLAGS_OFFSET = 208U,
+  LF_SNAPSHOT_LIBFUTURO_BUILD_ID_OFFSET = 108U,
+  LF_SNAPSHOT_PROFILE_ID_OFFSET = 188U,
+  LF_SNAPSHOT_CONFIGURATION_ID_OFFSET = 220U,
+  LF_SNAPSHOT_OPTIONS_ID_OFFSET = 252U,
+  LF_SNAPSHOT_CONTENT_DIGEST_OFFSET = 284U,
+  LF_SNAPSHOT_INSTANCE_ID_OFFSET = 316U,
+  LF_SNAPSHOT_LOAD_EPOCH_OFFSET = 348U,
+  LF_SNAPSHOT_CONTENT_SIZE_OFFSET = 356U,
+  LF_SNAPSHOT_CUMULATIVE_FRAMES_OFFSET = 364U,
+  LF_SNAPSHOT_CUMULATIVE_TICKS_OFFSET = 372U,
+  LF_SNAPSHOT_PENDING_BUTTONS_OFFSET = 380U,
+  LF_SNAPSHOT_FLAGS_OFFSET = 384U,
   LF_SNAPSHOT_FLAG_POSITIVE_ADVANCE = 1U,
   LF_SNAPSHOT_FLAG_HALTED = 2U,
   LF_SNAPSHOT_FLAG_TICKS_VALID = 4U,
   LF_SNAPSHOT_KNOWN_FLAGS = 7U,
 };
 
-static const uint8_t k_snapshot_magic[8] = {'L', 'F', 'S', 'N', 'A', 'P', '1', 0};
+static const uint8_t k_snapshot_magic[8] = {'L', 'F', 'S', 'N', 'A', 'P', '2', 0};
+static _Atomic uint64_t g_next_instance_sequence = 1U;
 
 static const char k_profile_id[] = "nesturbator-ntsc-v1";
 static const char k_media_identity[] = "nesturbator-save-ram-v1";
 static const char k_core_id[] = "nesturbator";
 static const char k_configuration_id[] = "nesturbator-default";
+static const char k_options_id[] = "nesturbator-options-none-v1";
 static const char k_build_id[] = "nesturbator-" LF_NESTURBATOR_SOURCE_REVISION;
+static const char k_libfuturo_build_id[] = LF_BUILD_ID;
 static const char k_qualified_battery_snapshot_build_id[] =
     "nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3";
+
+static void snapshot_put_u64(uint8_t output[8], uint64_t value);
+
+static void initialize_instance_identity(uint8_t identity[
+    LF_NESTURBATOR_SNAPSHOT_INSTANCE_ID_BYTES]) {
+  struct timespec now = {0, 0};
+  const uint64_t process_id = (uint64_t)(unsigned long)getpid();
+  const uint64_t sequence = atomic_fetch_add_explicit(
+      &g_next_instance_sequence, 1U, memory_order_relaxed);
+  uint64_t seconds = 0U;
+  uint64_t nanoseconds = 0U;
+  if (clock_gettime(CLOCK_MONOTONIC, &now) == 0) {
+    seconds = (uint64_t)now.tv_sec;
+    nanoseconds = (uint64_t)now.tv_nsec;
+  } else if (timespec_get(&now, TIME_UTC) == TIME_UTC) {
+    seconds = (uint64_t)now.tv_sec;
+    nanoseconds = (uint64_t)now.tv_nsec;
+  }
+  snapshot_put_u64(identity, process_id);
+  snapshot_put_u64(identity + 8U, seconds);
+  snapshot_put_u64(identity + 16U, nanoseconds);
+  snapshot_put_u64(identity + 24U, sequence);
+}
 
 /* Snapshot support for battery-backed content is qualified only for this
    complete project-generated MMC1 image. Match every byte rather than only
@@ -89,12 +132,14 @@ struct lf_nesturbator_state {
   uint64_t cumulative_ticks;
   uint64_t media_generation_base;
   uint64_t successful_load_epoch;
+  uint8_t instance_identity[LF_NESTURBATOR_SNAPSHOT_INSTANCE_ID_BYTES];
   int qualified_battery_snapshot_route;
 #if defined(LF_NESTURBATOR_TESTING)
   uint64_t snapshot_restore_attempts;
 #endif
   uint32_t pending_buttons;
   size_t content_size_bytes;
+  uint8_t content_digest[LF_NESTURBATOR_SNAPSHOT_CONTENT_DIGEST_BYTES];
   int loaded;
   int positive_advance_started;
   int halted;
@@ -299,6 +344,7 @@ lf_status lf_nesturbator_create(lf_allocate_fn allocate,
     return LF_RESOURCE_EXHAUSTED;
   }
   memset(state, 0, sizeof(*state));
+  initialize_instance_identity(state->instance_identity);
   state->allocate = allocate;
   state->deallocate = deallocate;
   state->allocator_context = allocator_context;
@@ -349,6 +395,8 @@ lf_status lf_nesturbator_load(lf_nesturbator_state *state,
                               lf_load_result *out) {
   nesturbator_status core_status = NESTURBATOR_OK;
   int qualified_battery_snapshot_route = 0;
+  uint8_t candidate_content_digest[
+      LF_NESTURBATOR_SNAPSHOT_CONTENT_DIGEST_BYTES];
   if (out == NULL || out->struct_size != sizeof(*out)) {
     return LF_INVALID_ARGUMENT;
   }
@@ -369,6 +417,10 @@ lf_status lf_nesturbator_load(lf_nesturbator_state *state,
     return LF_LIMIT_EXCEEDED;
   }
   if (state->successful_load_epoch == UINT64_MAX) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  if (!lf_sha256_bytes(request->content_data, request->content_size_bytes,
+                       candidate_content_digest)) {
     return LF_LIMIT_EXCEEDED;
   }
 
@@ -392,6 +444,8 @@ lf_status lf_nesturbator_load(lf_nesturbator_state *state,
   state->media_generation_base = nesturbator_save_generation(state->core);
   state->ticks_valid = 0;
   state->pending_buttons = 0U;
+  memcpy(state->content_digest, candidate_content_digest,
+         sizeof(state->content_digest));
   fill_load_result(state, out);
   return LF_OK;
 }
@@ -693,7 +747,7 @@ static int snapshot_build_header(const lf_nesturbator_state *state,
   memset(header, 0, LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES);
   memcpy(header + LF_SNAPSHOT_MAGIC_OFFSET, k_snapshot_magic,
          sizeof(k_snapshot_magic));
-  snapshot_put_u32(header + LF_SNAPSHOT_VERSION_OFFSET, 1U);
+  snapshot_put_u32(header + LF_SNAPSHOT_VERSION_OFFSET, 2U);
   snapshot_put_u32(header + LF_SNAPSHOT_HEADER_SIZE_OFFSET,
                    LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES);
   snapshot_put_u64(header + LF_SNAPSHOT_TOTAL_SIZE_OFFSET, total_bytes_u64);
@@ -708,14 +762,25 @@ static int snapshot_build_header(const lf_nesturbator_state *state,
           header + LF_SNAPSHOT_BUILD_ID_OFFSET,
           LF_NESTURBATOR_SNAPSHOT_BUILD_ID_BYTES, k_build_id) ||
       !snapshot_write_identity(
+          header + LF_SNAPSHOT_LIBFUTURO_BUILD_ID_OFFSET,
+          LF_NESTURBATOR_SNAPSHOT_LIBFUTURO_BUILD_ID_BYTES,
+          k_libfuturo_build_id) ||
+      !snapshot_write_identity(
           header + LF_SNAPSHOT_PROFILE_ID_OFFSET,
           LF_NESTURBATOR_SNAPSHOT_PROFILE_ID_BYTES, k_profile_id) ||
       !snapshot_write_identity(
           header + LF_SNAPSHOT_CONFIGURATION_ID_OFFSET,
           LF_NESTURBATOR_SNAPSHOT_CONFIGURATION_ID_BYTES,
-          k_configuration_id)) {
+          k_configuration_id) ||
+      !snapshot_write_identity(
+          header + LF_SNAPSHOT_OPTIONS_ID_OFFSET,
+          LF_NESTURBATOR_SNAPSHOT_OPTIONS_ID_BYTES, k_options_id)) {
     return 0;
   }
+  memcpy(header + LF_SNAPSHOT_CONTENT_DIGEST_OFFSET, state->content_digest,
+         sizeof(state->content_digest));
+  memcpy(header + LF_SNAPSHOT_INSTANCE_ID_OFFSET, state->instance_identity,
+         sizeof(state->instance_identity));
   snapshot_put_u64(header + LF_SNAPSHOT_LOAD_EPOCH_OFFSET,
                    state->successful_load_epoch);
   snapshot_put_u64(header + LF_SNAPSHOT_CONTENT_SIZE_OFFSET,
@@ -854,6 +919,7 @@ lf_status lf_nesturbator_restore_snapshot(lf_nesturbator_state *state,
   size_t expected_total_bytes = 0U;
   nesturbator_status core_status = NESTURBATOR_OK;
   lf_status status = LF_OK;
+  int same_instance_origin = 0;
   if (state == NULL || source == NULL || extent_bytes == 0U) {
     return LF_INVALID_ARGUMENT;
   }
@@ -870,7 +936,7 @@ lf_status lf_nesturbator_restore_snapshot(lf_nesturbator_state *state,
   }
   if (memcmp(source + LF_SNAPSHOT_MAGIC_OFFSET, k_snapshot_magic,
              sizeof(k_snapshot_magic)) != 0 ||
-      snapshot_get_u32(source + LF_SNAPSHOT_VERSION_OFFSET) != 1U ||
+      snapshot_get_u32(source + LF_SNAPSHOT_VERSION_OFFSET) != 2U ||
       snapshot_get_u32(source + LF_SNAPSHOT_HEADER_SIZE_OFFSET) !=
           (uint32_t)LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES) {
     return LF_INVALID_ARGUMENT;
@@ -885,6 +951,9 @@ lf_status lf_nesturbator_restore_snapshot(lf_nesturbator_state *state,
   pending_buttons =
       snapshot_get_u32(source + LF_SNAPSHOT_PENDING_BUTTONS_OFFSET);
   flags = snapshot_get_u32(source + LF_SNAPSHOT_FLAGS_OFFSET);
+  same_instance_origin =
+      memcmp(source + LF_SNAPSHOT_INSTANCE_ID_OFFSET, state->instance_identity,
+             sizeof(state->instance_identity)) == 0;
   if (total_bytes_u64 > (uint64_t)LF_NESTURBATOR_MAX_SNAPSHOT_BYTES ||
       !snapshot_u64_to_size(total_bytes_u64, &encoded_total_bytes) ||
       !snapshot_u64_to_size(native_bytes_u64, &encoded_native_bytes)) {
@@ -907,14 +976,24 @@ lf_status lf_nesturbator_restore_snapshot(lf_nesturbator_state *state,
           source + LF_SNAPSHOT_BUILD_ID_OFFSET,
           LF_NESTURBATOR_SNAPSHOT_BUILD_ID_BYTES, k_build_id) ||
       !snapshot_identity_matches(
+          source + LF_SNAPSHOT_LIBFUTURO_BUILD_ID_OFFSET,
+          LF_NESTURBATOR_SNAPSHOT_LIBFUTURO_BUILD_ID_BYTES,
+          k_libfuturo_build_id) ||
+      !snapshot_identity_matches(
           source + LF_SNAPSHOT_PROFILE_ID_OFFSET,
           LF_NESTURBATOR_SNAPSHOT_PROFILE_ID_BYTES, k_profile_id) ||
       !snapshot_identity_matches(
           source + LF_SNAPSHOT_CONFIGURATION_ID_OFFSET,
           LF_NESTURBATOR_SNAPSHOT_CONFIGURATION_ID_BYTES,
           k_configuration_id) ||
-      snapshot_get_u64(source + LF_SNAPSHOT_LOAD_EPOCH_OFFSET) !=
-          state->successful_load_epoch ||
+      !snapshot_identity_matches(
+          source + LF_SNAPSHOT_OPTIONS_ID_OFFSET,
+          LF_NESTURBATOR_SNAPSHOT_OPTIONS_ID_BYTES, k_options_id) ||
+      memcmp(source + LF_SNAPSHOT_CONTENT_DIGEST_OFFSET,
+             state->content_digest, sizeof(state->content_digest)) != 0 ||
+      (same_instance_origin &&
+       snapshot_get_u64(source + LF_SNAPSHOT_LOAD_EPOCH_OFFSET) !=
+           state->successful_load_epoch) ||
       content_size_u64 != expected_content_size_u64 ||
       !snapshot_continuation_is_valid(cumulative_frames, cumulative_ticks,
                                       pending_buttons, flags)) {
