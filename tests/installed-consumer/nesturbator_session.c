@@ -2111,6 +2111,309 @@ static int snapshot_process_load(lf_instance *instance,
                 "nesturbator-default") == 0;
 }
 
+enum {
+  INSTALLED_SNAPSHOT_HEADER_BYTES = 388U,
+  INSTALLED_SNAPSHOT_VERSION_OFFSET = 8U,
+  INSTALLED_SNAPSHOT_HEADER_SIZE_OFFSET = 12U,
+  INSTALLED_SNAPSHOT_TOTAL_SIZE_OFFSET = 16U,
+  INSTALLED_SNAPSHOT_NATIVE_SIZE_OFFSET = 24U,
+  INSTALLED_SNAPSHOT_STATE_FORMAT_OFFSET = 32U,
+  INSTALLED_SNAPSHOT_CORE_ABI_OFFSET = 36U,
+  INSTALLED_SNAPSHOT_BEHAVIOR_REVISION_OFFSET = 40U,
+  INSTALLED_SNAPSHOT_CORE_BUILD_ID_OFFSET = 44U,
+  INSTALLED_SNAPSHOT_LIBFUTURO_BUILD_ID_OFFSET = 108U,
+  INSTALLED_SNAPSHOT_PROFILE_ID_OFFSET = 188U,
+  INSTALLED_SNAPSHOT_CONFIGURATION_ID_OFFSET = 220U,
+  INSTALLED_SNAPSHOT_OPTIONS_ID_OFFSET = 252U,
+  INSTALLED_SNAPSHOT_CONTENT_SIZE_OFFSET = 356U,
+  INSTALLED_SNAPSHOT_CUMULATIVE_FRAMES_OFFSET = 364U,
+  INSTALLED_SNAPSHOT_PENDING_BUTTONS_OFFSET = 380U,
+  INSTALLED_SNAPSHOT_FLAGS_OFFSET = 384U,
+  INSTALLED_SNAPSHOT_MAX_BYTES = 128U * 1024U * 1024U
+};
+
+typedef enum installed_snapshot_extent_kind {
+  INSTALLED_SNAPSHOT_EXTENT_EXACT = 0,
+  INSTALLED_SNAPSHOT_EXTENT_EMPTY = 1,
+  INSTALLED_SNAPSHOT_EXTENT_HEADER_MINUS_ONE = 2,
+  INSTALLED_SNAPSHOT_EXTENT_SNAPSHOT_MINUS_ONE = 3,
+  INSTALLED_SNAPSHOT_EXTENT_ABOVE_MAXIMUM = 4,
+  INSTALLED_SNAPSHOT_EXTENT_SIZE_MAXIMUM = 5
+} installed_snapshot_extent_kind;
+
+typedef struct installed_snapshot_rejection_case {
+  const char *name;
+  size_t offset;
+  size_t width;
+  uint64_t value;
+  installed_snapshot_extent_kind extent_kind;
+  int xor_byte;
+  lf_status expected_status;
+} installed_snapshot_rejection_case;
+
+static const char *installed_snapshot_status_name(lf_status status) {
+  switch (status) {
+  case LF_OK:
+    return "ok";
+  case LF_INVALID_ARGUMENT:
+    return "invalid-argument";
+  case LF_LIMIT_EXCEEDED:
+    return "limit-exceeded";
+  default:
+    return "unexpected";
+  }
+}
+
+static void installed_snapshot_put_uint(uint8_t *destination, size_t width,
+                                        uint64_t value) {
+  size_t index = 0U;
+  for (index = 0U; index < width; ++index) {
+    destination[index] = (uint8_t)(value >> (unsigned int)(index * 8U));
+  }
+}
+
+static int exercise_snapshot_process_refusal_matrix(const uint8_t *fixture,
+                                                    size_t fixture_bytes) {
+  static const uint8_t warmup_rgb[3] = {0x41U, 0xE5U, 0xA1U};
+  static const installed_snapshot_rejection_case cases[] = {
+      {.name = "empty_extent",
+       .extent_kind = INSTALLED_SNAPSHOT_EXTENT_EMPTY,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "truncated_header",
+       .extent_kind = INSTALLED_SNAPSHOT_EXTENT_HEADER_MINUS_ONE,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "truncated_snapshot",
+       .extent_kind = INSTALLED_SNAPSHOT_EXTENT_SNAPSHOT_MINUS_ONE,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "oversized_extent",
+       .extent_kind = INSTALLED_SNAPSHOT_EXTENT_ABOVE_MAXIMUM,
+       .expected_status = LF_LIMIT_EXCEEDED},
+      {.name = "extent_overflow",
+       .extent_kind = INSTALLED_SNAPSHOT_EXTENT_SIZE_MAXIMUM,
+       .expected_status = LF_LIMIT_EXCEEDED},
+      {.name = "encoded_total_overflow",
+       .offset = INSTALLED_SNAPSHOT_TOTAL_SIZE_OFFSET,
+       .width = 8U,
+       .value = UINT64_MAX,
+       .expected_status = LF_LIMIT_EXCEEDED},
+      {.name = "declared_total_mismatch",
+       .offset = INSTALLED_SNAPSHOT_TOTAL_SIZE_OFFSET,
+       .width = 8U,
+       .value = UINT64_C(1),
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "native_extent_mismatch",
+       .offset = INSTALLED_SNAPSHOT_NATIVE_SIZE_OFFSET,
+       .width = 8U,
+       .value = UINT64_MAX,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "bad_magic",
+       .offset = 0U,
+       .xor_byte = 1,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "bad_header_extent",
+       .offset = INSTALLED_SNAPSHOT_HEADER_SIZE_OFFSET,
+       .width = 4U,
+       .value = INSTALLED_SNAPSHOT_HEADER_BYTES - 1U,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "unsupported_version",
+       .offset = INSTALLED_SNAPSHOT_VERSION_OFFSET,
+       .width = 4U,
+       .value = 3U,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "native_state_format",
+       .offset = INSTALLED_SNAPSHOT_STATE_FORMAT_OFFSET,
+       .width = 4U,
+       .value = 99U,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "core_abi",
+       .offset = INSTALLED_SNAPSHOT_CORE_ABI_OFFSET,
+       .width = 4U,
+       .value = 99U,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "behavior_revision",
+       .offset = INSTALLED_SNAPSHOT_BEHAVIOR_REVISION_OFFSET,
+       .width = 4U,
+       .value = 99U,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "core_build",
+       .offset = INSTALLED_SNAPSHOT_CORE_BUILD_ID_OFFSET,
+       .xor_byte = 1,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "libfuturo_build",
+       .offset = INSTALLED_SNAPSHOT_LIBFUTURO_BUILD_ID_OFFSET,
+       .xor_byte = 1,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "profile",
+       .offset = INSTALLED_SNAPSHOT_PROFILE_ID_OFFSET,
+       .xor_byte = 1,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "configuration",
+       .offset = INSTALLED_SNAPSHOT_CONFIGURATION_ID_OFFSET,
+       .xor_byte = 1,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "options",
+       .offset = INSTALLED_SNAPSHOT_OPTIONS_ID_OFFSET,
+       .xor_byte = 1,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "content_extent",
+       .offset = INSTALLED_SNAPSHOT_CONTENT_SIZE_OFFSET,
+       .width = 8U,
+       .value = UINT64_MAX,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "frame_overflow",
+       .offset = INSTALLED_SNAPSHOT_CUMULATIVE_FRAMES_OFFSET,
+       .width = 8U,
+       .value = UINT64_MAX,
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "pending_input",
+       .offset = INSTALLED_SNAPSHOT_PENDING_BUTTONS_OFFSET,
+       .width = 4U,
+       .value = UINT64_C(0x00010000),
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "continuation_flags",
+       .offset = INSTALLED_SNAPSHOT_FLAGS_OFFSET,
+       .width = 4U,
+       .value = UINT64_C(0x80000000),
+       .expected_status = LF_INVALID_ARGUMENT},
+      {.name = "native_payload_corrupt",
+       .offset = SIZE_MAX,
+       .xor_byte = 1,
+       .expected_status = LF_INVALID_ARGUMENT},
+  };
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  lf_instance *foreign = NULL;
+  lf_run_result subject_warmup = {.struct_size = sizeof(subject_warmup)};
+  lf_run_result control_warmup = {.struct_size = sizeof(control_warmup)};
+  size_t snapshot_bytes = 0U;
+  size_t foreign_snapshot_bytes = 0U;
+  size_t foreign_fixture_bytes = 0U;
+  uint8_t *baseline = NULL;
+  uint8_t *candidate = NULL;
+  uint8_t *foreign_fixture = NULL;
+  uint8_t *foreign_snapshot = NULL;
+  uint8_t fixture_digest[32];
+  uint8_t foreign_digest[32];
+  size_t case_index = 0U;
+  int result = 0;
+
+  if (fixture == NULL || fixture_bytes != (size_t)FIXTURE_TOTAL_BYTES ||
+      (fixture[6] & 0x02U) != 0U ||
+      !snapshot_create_loaded(&subject, fixture, fixture_bytes) ||
+      !snapshot_create_loaded(&control, fixture, fixture_bytes) ||
+      !snapshot_run_until_rgb(subject, UINT32_C(0x00000100), warmup_rgb, 0U,
+                              0U, &subject_warmup) ||
+      !snapshot_run_until_rgb(control, UINT32_C(0x00000100), warmup_rgb, 0U,
+                              0U, &control_warmup) ||
+      !snapshot_results_equal(&subject_warmup, &control_warmup) ||
+      lf_get_snapshot_size(subject, &snapshot_bytes) != LF_OK) {
+    goto cleanup;
+  }
+  baseline = (uint8_t *)malloc(snapshot_bytes);
+  candidate = (uint8_t *)malloc(snapshot_bytes);
+  if (baseline == NULL || candidate == NULL ||
+      lf_capture_snapshot(subject, baseline, snapshot_bytes) != LF_OK) {
+    goto cleanup;
+  }
+  for (case_index = 0U; case_index < sizeof(cases) / sizeof(cases[0]);
+       ++case_index) {
+    const installed_snapshot_rejection_case *test_case = &cases[case_index];
+    size_t candidate_bytes = snapshot_bytes;
+    memcpy(candidate, baseline, snapshot_bytes);
+    if (strcmp(test_case->name, "declared_total_mismatch") == 0) {
+      installed_snapshot_put_uint(candidate + test_case->offset,
+                                  test_case->width,
+                                  (uint64_t)snapshot_bytes - 1U);
+    } else if (test_case->offset == SIZE_MAX) {
+      candidate[snapshot_bytes - 1U] ^= 1U;
+    } else if (test_case->width != 0U) {
+      installed_snapshot_put_uint(candidate + test_case->offset,
+                                  test_case->width, test_case->value);
+    } else if (test_case->xor_byte) {
+      candidate[test_case->offset] ^= 1U;
+    }
+    switch (test_case->extent_kind) {
+    case INSTALLED_SNAPSHOT_EXTENT_EMPTY:
+      candidate_bytes = 0U;
+      break;
+    case INSTALLED_SNAPSHOT_EXTENT_HEADER_MINUS_ONE:
+      candidate_bytes = INSTALLED_SNAPSHOT_HEADER_BYTES - 1U;
+      break;
+    case INSTALLED_SNAPSHOT_EXTENT_SNAPSHOT_MINUS_ONE:
+      candidate_bytes = snapshot_bytes - 1U;
+      break;
+    case INSTALLED_SNAPSHOT_EXTENT_ABOVE_MAXIMUM:
+      candidate_bytes = (size_t)INSTALLED_SNAPSHOT_MAX_BYTES + 1U;
+      break;
+    case INSTALLED_SNAPSHOT_EXTENT_SIZE_MAXIMUM:
+      candidate_bytes = SIZE_MAX;
+      break;
+    case INSTALLED_SNAPSHOT_EXTENT_EXACT:
+    default:
+      break;
+    }
+    if (!snapshot_refusal_preserves(subject, control, baseline, snapshot_bytes,
+                                    candidate, candidate_bytes,
+                                    test_case->expected_status)) {
+      goto cleanup;
+    }
+    (void)printf("event=snapshot-case name=%s status=%s result=pass "
+                 "continuation=literal route=public-api\n",
+                 test_case->name,
+                 installed_snapshot_status_name(test_case->expected_status));
+  }
+
+  foreign_fixture = (uint8_t *)malloc(fixture_bytes);
+  if (foreign_fixture == NULL ||
+      !lf_nesturbator_save_fixture_sha256(fixture, fixture_bytes,
+                                         fixture_digest)) {
+    goto cleanup;
+  }
+  memcpy(foreign_fixture, fixture, fixture_bytes);
+  foreign_fixture[FIXTURE_HEADER_BYTES + FIXTURE_PRG_BYTES] ^= 1U;
+  foreign_fixture_bytes = fixture_bytes;
+  if (foreign_fixture_bytes != fixture_bytes ||
+      (foreign_fixture[6] & 0x02U) != 0U ||
+      !lf_nesturbator_save_fixture_sha256(foreign_fixture,
+                                         foreign_fixture_bytes,
+                                         foreign_digest) ||
+      memcmp(fixture_digest, foreign_digest, sizeof(fixture_digest)) == 0 ||
+      !snapshot_create_loaded(&foreign, foreign_fixture,
+                              foreign_fixture_bytes) ||
+      lf_get_snapshot_size(foreign, &foreign_snapshot_bytes) != LF_OK ||
+      foreign_snapshot_bytes != snapshot_bytes) {
+    goto cleanup;
+  }
+  foreign_snapshot = (uint8_t *)malloc(snapshot_bytes);
+  if (foreign_snapshot == NULL ||
+      lf_capture_snapshot(foreign, foreign_snapshot, snapshot_bytes) != LF_OK ||
+      !snapshot_refusal_preserves(subject, control, baseline, snapshot_bytes,
+                                  foreign_snapshot, snapshot_bytes,
+                                  LF_INVALID_ARGUMENT)) {
+    goto cleanup;
+  }
+  (void)printf("event=snapshot-case name=content_digest "
+               "status=invalid-argument result=pass "
+               "continuation=literal route=public-api\n");
+  (void)printf("event=snapshot-content-control bytes=%zu same_length=pass "
+               "different_sha256=pass battery_free=pass "
+               "profile=nesturbator-ntsc-v1 "
+               "configuration=nesturbator-default route_eligible=pass\n",
+               foreign_fixture_bytes);
+  result = 1;
+
+cleanup:
+  free(foreign_snapshot);
+  free(foreign_fixture);
+  free(candidate);
+  free(baseline);
+  if (lf_destroy(&foreign) != LF_OK || lf_destroy(&control) != LF_OK ||
+      lf_destroy(&subject) != LF_OK) {
+    result = 0;
+  }
+  return result;
+}
+
 static int run_snapshot_process_capture(const char *path) {
   static const uint8_t warmup_rgb[3] = {0x41U, 0xE5U, 0xA1U};
   uint8_t fixture[FIXTURE_TOTAL_BYTES];
@@ -2254,6 +2557,10 @@ static int run_snapshot_process_restore(const char *path, int wrong_oracle) {
       lf_restore_snapshot(instance, snapshot, snapshot_bytes) != LF_OK) {
     goto cleanup;
   }
+  if (!wrong_oracle) {
+    (void)printf("event=snapshot-case name=valid_exact_extent status=ok "
+                 "result=pass continuation=literal route=public-api\n");
+  }
   if (!snapshot_advance_one(instance, UINT32_C(0x00000100), oracle_rgb,
                             UINT64_C(3), UINT64_C(2144304), &continuation,
                             video, audio)) {
@@ -2261,6 +2568,9 @@ static int run_snapshot_process_restore(const char *path, int wrong_oracle) {
     goto cleanup;
   }
   if (wrong_oracle || continuation.audio_produced_samples != 799U) {
+    goto cleanup;
+  }
+  if (!exercise_snapshot_process_refusal_matrix(fixture, fixture_bytes)) {
     goto cleanup;
   }
   if (lf_destroy(&instance) != LF_OK) {

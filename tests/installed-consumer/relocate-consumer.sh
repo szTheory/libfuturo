@@ -1521,6 +1521,10 @@ if [ "$MODE" = "--fresh-process-snapshot" ]; then
     cat "$FRESH_LOG" >&2
     exit 1
   fi
+  awk '/^event=snapshot-case / || /^event=snapshot-content-control / {
+         sub(/^event=/, "fresh-process-event=");
+         print;
+       }' "$FRESH_LOG" >> "$REPORT_TMP"
   FRESH_LIBFUTURO_HASH=$(/usr/bin/shasum -a 256 \
     "$MOVED_PREFIX/lib/liblibfuturo.a" | awk '{print $1}')
   FRESH_CORE_HASH=$(/usr/bin/shasum -a 256 \
