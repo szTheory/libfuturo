@@ -1,20 +1,21 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.5
-milestone_name: Battery-Backed Snapshot and Save Recovery
-status: Awaiting next milestone
-stopped_at: v1.5 archived — next machine-state milestone not selected
-last_updated: "2026-11-06T02:03:26Z"
-last_activity: 2026-11-05
-last_activity_desc: Milestone v1.5 completed and archived
-state_head: 154089977437eac1c035ec167137f87f19504f5f
+milestone: v1.6
+current_phase: 13
+current_phase_name: Battery-Free Fresh-Process Snapshot Restore
+status: planning
+stopped_at: v1.6 Phase 13 roadmap created; awaiting current workflow review
+last_updated: "2026-11-06T03:31:58Z"
+last_activity: 2026-11-06
+last_activity_desc: Phase 13 roadmap created; all seven v1.6 requirements mapped
+state_head: 9ecc850cf8eda76752917816315f0d656ee59c8c
 progress:
   total_phases: 1
-  completed_phases: 1
-  total_plans: 4
-  completed_plans: 4
-  percent: 100
-current_phase: 12
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
+milestone_name: Battery-Free Fresh-Process Snapshot Restore
 ---
 
 # Project State
@@ -24,18 +25,22 @@ current_phase: 12
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.5 requirements archive](milestones/v1.5-REQUIREMENTS.md) and [roadmap archive](milestones/v1.5-ROADMAP.md) for this workstream's completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for the rationale, source map, alternatives, and future identity boundaries. The [v1.4 requirements archive](milestones/v1.4-REQUIREMENTS.md) retains the completed baseline.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Select the next machine-state milestone; none is selected.
+**Current focus:** v1.6 Phase 13 — Battery-Free Fresh-Process Snapshot Restore; requirements and roadmap recorded, implementation not started
 
 ## Current Position
 
-Phase: Milestone v1.5 complete
-Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-11-05 — Milestone v1.5 completed and archived
+Phase: 13 of 13 (Battery-Free Fresh-Process Snapshot Restore); 1 phase in v1.6
+Plan: Not started (TBD)
+Status: Roadmap created; ready for phase discussion after current workflow review
+Last activity: 2026-11-06 — Phase 13 roadmap created with all seven approved requirements mapped
+
+Progress: [░░░░░░░░░░] 0%
+
 
 ## Performance Metrics
 
-- Current milestone plans completed: 4
+- Current milestone plans completed: 0 (v1.6; plans not yet defined)
+- Historical v1.5: 4 completed Phase 12 plans; 116 min recorded execution time.
 - Historical v1.4: 4 completed Phase 11 plans in four dependency-ordered waves; 106 min execution time.
 - Phase 11 P01: 24 min, 1 task, 6 files.
 - Phase 11 P02: 13 min, 2 tasks, 8 files.
@@ -54,6 +59,14 @@ Last activity: 2026-11-05 — Milestone v1.5 completed and archived
 ## Accumulated Context
 
 ### Decisions
+
+#### v1.6
+
+- Select battery-free fresh-process snapshot restore after orderly shutdown/start. One Phase 13 owns SNAP-09–13, QUAL-02, and DOC-02, including identity, continuation, refusals, both consumer routes, and contract/profile documentation.
+- Retain Nesturbator `v0.1.12` / source `2338608ab184f040620a30d17756f5e06a42d4e3`, profile `nesturbator-ntsc-v1`, configuration `nesturbator-default`, generated battery-free content, and local macOS arm64 source plus relocated installed LibFuturo consumers.
+- Process A captures caller-owned bytes, successfully writes/closes a host checkpoint, and exits orderly before Process B starts, reopens/verifies the bytes, loads exact matching content/configuration/builds in a fresh instance, and restores. The host owns file I/O; no crash/power-loss durability is claimed.
+- Bind envelope version, exact LibFuturo/core builds, native state format, profile, effective configuration/options, and exact content digest. The per-instance successful-load epoch is not stable identity. Both consumer routes require independent literal frame/tick/video/audio continuation and refusal-preservation checks, including different same-length content.
+- Battery-backed restart, cross-build/core/platform portability, Playstead adoption, and shared ABI/signature/state-format standardization remain outside scope. Product priorities and external stops remain unchanged: v1.3 and HOST-05 are Immediate, Muhtari API 8 is Mid absent a named adopter need.
 
 #### v1.5
 
@@ -83,7 +96,7 @@ Last activity: 2026-11-05 — Milestone v1.5 completed and archived
 ### Pending Todos
 
 - No remaining Phase 12 implementation, verification, or audit tasks. All four plans, phase-goal verification, and the v1.5 milestone audit are complete and archived.
-- No next machine-state milestone has been selected. Define fresh requirements when opening the next milestone.
+- The approved v1.6 requirements and one-phase Phase 13 roadmap are recorded. Complete roadmap review in the already-open workflow, then discuss Phase 13 before detailed planning. Implementation and verification have not started; no requirements are marked complete.
 - No remaining v1.4 tasks. The milestone roadmap, requirements, audit, and Phase 11 records are archived under milestones/.
 
 ### Blockers/Concerns
@@ -98,13 +111,13 @@ Last activity: 2026-11-05 — Milestone v1.5 completed and archived
 
 ## Session Continuity
 
-**Last session:** 2026-11-06T02:03:26Z
-**Stopped At:** v1.5 archived; next machine-state milestone not selected
-**Next actor:** Maintainer
-**Next command:** `$gsd-new-milestone --ws machine-state` — select the next machine-state outcome and create fresh milestone requirements and roadmap.
-**Resume File:** milestones/v1.5-MILESTONE-AUDIT.md
+**Last session:** 2026-11-06T03:31:58Z
+**Stopped At:** v1.6 Phase 13 roadmap created; awaiting current workflow review
+**Next actor:** Current GSD workflow presents the roadmap for review; maintainer starts phase discussion after that boundary
+**Next command:** `$gsd-discuss-phase 13 --ws machine-state` — record Phase 13 implementation decisions before detailed planning; do not restart milestone selection.
+**Resume File:** STATE.md
 
 ## Operator Next Steps
 
 
-- Select the next machine-state milestone with `$gsd-new-milestone --ws machine-state`.
+- Review the recorded v1.6 Phase 13 roadmap in the current workflow, then use `$gsd-discuss-phase 13 --ws machine-state`. No tests/builds or implementation were run during roadmapping. Decisions and current position are preserved in this workstream's requirements, roadmap, and state; the current workflow owns committing the planning changes.

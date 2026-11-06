@@ -52,23 +52,23 @@ Acknowledged, but not included in this milestone.
 
 ## Traceability
 
-Each requirement is assigned to exactly one phase during roadmap creation.
+Each requirement is assigned to exactly one phase. All seven requirements form the complete orderly fresh-process restore workflow in Phase 13.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SNAP-09 | Pending roadmap | Pending |
-| SNAP-10 | Pending roadmap | Pending |
-| SNAP-11 | Pending roadmap | Pending |
-| SNAP-12 | Pending roadmap | Pending |
-| SNAP-13 | Pending roadmap | Pending |
-| QUAL-02 | Pending roadmap | Pending |
-| DOC-02 | Pending roadmap | Pending |
+| SNAP-09 | Phase 13 | Pending |
+| SNAP-10 | Phase 13 | Pending |
+| SNAP-11 | Phase 13 | Pending |
+| SNAP-12 | Phase 13 | Pending |
+| SNAP-13 | Phase 13 | Pending |
+| QUAL-02 | Phase 13 | Pending |
+| DOC-02 | Phase 13 | Pending |
 
 **Coverage:**
 - v1 requirements: 7 total
-- Mapped to phases: 0
-- Unmapped: 7 (roadmap creation pending)
+- Mapped to phases: 7
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-11-06*
-*Last updated: 2026-11-06 after v1.6 scope selection*
+*Last updated: 2026-11-06 after v1.6 Phase 13 roadmap creation*
