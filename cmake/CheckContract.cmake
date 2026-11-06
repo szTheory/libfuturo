@@ -185,8 +185,11 @@ require_text("tests/nesturbator_session.c"
   "snapshot refusal continuation assertion")
 require_text("tests/nesturbator_session.c" "corrupt native payload"
   "native snapshot payload refusal case")
-require_text("tests/nesturbator_session.c"
-  "native content identity mismatch" "native snapshot content identity refusal case")
+require_text("tests/nesturbator_session.c" "content_digest"
+  "native snapshot content identity refusal case")
+require_text("src/nesturbator_adapter.c"
+  "LF_SNAPSHOT_CONTENT_DIGEST_OFFSET"
+  "native snapshot content identity preflight field")
 require_text("tests/nesturbator_session.c"
   "snapshot short capacity after reload preserves canaries and progress"
   "snapshot reload capacity assertion")

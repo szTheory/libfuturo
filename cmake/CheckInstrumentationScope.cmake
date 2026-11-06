@@ -215,6 +215,7 @@ function(check_fixture_scope)
   set(_test_units
     "libfuturo_test|src/synthetic.c"
     "libfuturo_test|src/nesturbator_adapter.c"
+    "libfuturo_test|src/sha256.c"
     "nesturbator_load_corpus|tests/nesturbator_load_corpus.c"
   )
   foreach(_pair IN LISTS _test_units)
@@ -297,6 +298,10 @@ function(write_fixture case_name output_directory)
     "${_project_root}" src/nesturbator_adapter.c libfuturo_test
     "${_instrumented_flags}" _record)
   list(APPEND _records "${_record}")
+  make_fixture_record("${_directory}" libfuturo_test
+    "${_project_root}" src/sha256.c libfuturo_test
+    "${_instrumented_flags}" _record)
+  list(APPEND _records "${_record}")
   make_fixture_record("${_directory}" nesturbator_load_corpus
     "${_project_root}" tests/nesturbator_load_corpus.c nesturbator_load_corpus
     "${_instrumented_flags}" _record)
@@ -308,6 +313,9 @@ function(write_fixture case_name output_directory)
   endif()
   make_fixture_record("${_directory}" libfuturo
     "${_project_root}" src/synthetic.c libfuturo "${_normal_flags}" _record)
+  list(APPEND _records "${_record}")
+  make_fixture_record("${_directory}" libfuturo
+    "${_project_root}" src/sha256.c libfuturo "${_normal_flags}" _record)
   list(APPEND _records "${_record}")
 
   set(_compile_database "[\n")
@@ -441,6 +449,7 @@ function(run_actual)
   set(_test_units
     "libfuturo_test|src/synthetic.c"
     "libfuturo_test|src/nesturbator_adapter.c"
+    "libfuturo_test|src/sha256.c"
     "nesturbator_load_corpus|tests/nesturbator_load_corpus.c"
   )
   foreach(_pair IN LISTS _test_units)
@@ -455,7 +464,7 @@ function(run_actual)
     nesturbator_instrumented "${_core_record_count}")
   assert_target_record_count("${_json}" "${_record_count}"
     nesturbator_instrumented_cpu 1)
-  assert_target_record_count("${_json}" "${_record_count}" libfuturo_test 2)
+  assert_target_record_count("${_json}" "${_record_count}" libfuturo_test 3)
   assert_target_record_count("${_json}" "${_record_count}"
     nesturbator_load_corpus 1)
 
@@ -480,7 +489,9 @@ function(run_actual)
     libfuturo src/synthetic.c "${PROJECT_SOURCE_DIR}" FALSE)
   assert_unit_record("${_json}" "${_record_count}"
     libfuturo src/nesturbator_adapter.c "${PROJECT_SOURCE_DIR}" FALSE)
-  set(_libfuturo_units 2)
+  assert_unit_record("${_json}" "${_record_count}"
+    libfuturo src/sha256.c "${PROJECT_SOURCE_DIR}" FALSE)
+  set(_libfuturo_units 3)
   if(LIBFUTURO_MUHTARI_ENABLED)
     assert_unit_record("${_json}" "${_record_count}"
       libfuturo src/muhtari_adapter.c "${PROJECT_SOURCE_DIR}" FALSE)
@@ -599,7 +610,7 @@ function(run_actual)
     "instrumented_archive=libnesturbator_instrumented.a sha256:${_instrumented_sha}\n"
     "corpus_link=libfuturo_test+nesturbator_instrumented sanitizer_runtime=address,undefined\n"
     "instrumented_core_units=19 cartridge=present cpu_object=present\n"
-    "instrumented_consumer_units=libfuturo_test:2 nesturbator_load_corpus:1\n"
+    "instrumented_consumer_units=libfuturo_test:3 nesturbator_load_corpus:1\n"
     "actual_flag_records=${_actual_unit_count} of ${_actual_unit_count}\n"
     "other_test_consumers=synthetic_host,synthetic_session,synthetic_boundaries,nesturbator_session,nesturbator_load_corpus,conformance_positive use the private instrumented core through libfuturo_test\n"
     "runtime_only_core_consumers=nesturbator_probe,conformance_clear_on_unsupported_load,conformance_double_guest_units use the ordinary Nesturbator archive; their owned wrapper/defect code is separately ASan/UBSan compiled\n"
