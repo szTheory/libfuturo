@@ -153,6 +153,46 @@
 - Plan execution time: 106 minutes from the four plan summaries; research, review, verification, audit, and closeout overhead are excluded.
 - Milestone commit range: 9d787a6 to f1fa01e, 2026-11-04 to 2026-11-05 (about 13 hours 19 minutes).
 
+## Milestone: v1.5 — Battery-Backed Snapshot and Save Recovery
+
+**Completed:** 2026-11-05
+**Phases:** 1 | **Plans:** 4 | **Tasks:** 9 | **Sessions:** not tracked consistently
+
+### What Was Built
+- Battery-backed snapshot restore and literal continuation for the exact generated Nesturbator MMC1 fixture through source and relocated installed consumers.
+- Public media-generation behavior that distinguishes changed bytes from identical restores and keeps guest state separate from host durable-save acknowledgment.
+- Save recovery that preserves the previously acknowledged revision through a partial staging-write failure, then commits and reopens a distinct restored revision.
+- Refusal and negative-oracle controls, plus identity-bound evidence required by the canonical source and installed-consumer routes.
+
+### What Worked
+- The phase kept the qualification boundary to one released core, profile, configuration, generated fixture, and local target.
+- Full-media literals and continuation checks proved visible behavior through both consumer boundaries; negative controls exercised the same assertions as successful runs.
+- Reusing the existing relocation pipeline tied installed results to moved package artifacts without adding a new dependency.
+- The milestone audit reused the recorded canonical evidence and found no requirements, integration, flow, or Nyquist gaps.
+
+### What Was Inefficient
+- The first canonical run could not see the host AudioToolbox registry inside the workspace sandbox. A targeted component probe established the environment cause, and the unchanged canonical run then passed outside the sandbox.
+- The verification fingerprint covered the tracked diff rather than the full tree. The audit confirmed preserved untracked files were outside implementation and test directories, but the identity limitation remains part of the qualification record.
+
+### Patterns Established
+- Treat guest battery bytes and media-generation counters separately from host-owned durable revisions and acknowledgments.
+- Qualify battery-backed restore only for the complete generated fixture and exact pinned core identity; refuse other layouts before mutation.
+- Preserve old acknowledged saves through failed replacement writes, then reopen and verify a distinct selected revision before acknowledgment.
+- Bind source and relocated installed results to exact identities, artifacts, literal expectations, and required-result controls.
+
+### Key Lessons
+1. For native framework checks, verify component availability in the execution environment before diagnosing product code or changing a required test.
+2. Keep persistent media changes and host durable-save commits as separate observable events in both contract and tests.
+3. A full-tree identity claim needs a full-tree fingerprint; when evidence binds only tracked changes, preserve that limit in the audit and product summary.
+
+### Cost Observations
+- Model mix: not captured consistently.
+- Sessions: not counted.
+- Plan execution time: 116 minutes from the four plan summaries; research, review, verification, audit, and closeout overhead are excluded.
+- Final canonical route: 35/35 CTests and 42/42 required results; no tests were rerun during closeout.
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -163,6 +203,7 @@
 | v1.1 | Not tracked | 2 | Proved a second pinned core through an installed consumer and added its host-owned battery recovery to the canonical route. |
 | v1.2 | Not tracked | 2 | Added a relocated interactive macOS host with production-view evidence and a bounded live audio path. |
 | v1.4 | Not tracked | 1 | Added an identity-bound, same-instance snapshot proof with source and relocated installed-consumer results required in the canonical local route. |
+| v1.5 | Not tracked | 1 | Extended the exact-profile snapshot proof to battery restore, guest media generation, and recoverable host save revisions. |
 
 ### Cumulative Quality
 
@@ -172,6 +213,7 @@
 | v1.1 | 29 passed | 7/7 complete for the accepted local profile | Optional, default-off pinned Muhtari source dependency; no dependency-count comparison captured. |
 | v1.2 | 30 passed | 7/7 complete for the selected local profile | No package dependency; macOS host uses Apple AppKit, QuartzCore and AVFAudio. |
 | v1.4 | 33 passed | 5/5 complete for the accepted local profile | No new dependency; reused the existing exact-pinned Nesturbator source. |
+| v1.5 | 35 passed | 7/7 complete for the exact generated MMC1 fixture route | No new dependency; reused the existing Nesturbator pin and relocation pipeline. |
 
 ### Top Lessons (Verified Across Milestones)
 
@@ -179,3 +221,4 @@
 - Finish shared source and documentation changes before refreshing phase verification fingerprints and the milestone audit.
 - Ensure every required validator is wired into the canonical route and appears in its structured result evidence.
 - Bind machine snapshots to a defined instance and load session, and prove their effects with literal continuation and refusal controls.
+- Keep restored guest media generation distinct from the host's durable-save revision and acknowledgment; test failed and successful replacement commits through the public consumer.
