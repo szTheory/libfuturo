@@ -205,16 +205,22 @@ if [ -z "${LF_FRESH_PROCESS_TEST_FIXTURE:-}" ]; then
   for snapshot_case in $snapshot_cases; do
     case_count=$(awk -v name="$snapshot_case" \
       '$0 ~ "^event=snapshot-case name=" name " " &&
-       $0 ~ " result=pass continuation=literal($| )" { count += 1 }
+       $0 ~ " status=(ok|invalid-argument|limit-exceeded) result=pass continuation=literal($| )" { count += 1 }
        END { print count + 0 }' "$b_output")
     if [ "$case_count" -ne 1 ]; then
       fail "b-refusal-case-$snapshot_case"
     fi
     awk -v name="$snapshot_case" \
       '$0 ~ "^event=snapshot-case name=" name " " &&
-       $0 ~ " result=pass continuation=literal($| )" { print }' \
+       $0 ~ " status=(ok|invalid-argument|limit-exceeded) result=pass continuation=literal($| )" { print }' \
       "$b_output" >> "$events"
   done
+  content_control_count=$(exact_event_count "$b_output" \
+    '^event=snapshot-content-control bytes=[0-9][0-9]* same_length=pass different_sha256=pass battery_free=pass profile=nesturbator-ntsc-v1 configuration=nesturbator-default route_eligible=pass$')
+  if [ "$content_control_count" -ne 1 ]; then
+    fail b-content-identity-control
+  fi
+  awk '/^event=snapshot-content-control / { print }' "$b_output" >> "$events"
 fi
 b_close_count=$(exact_event_count "$b_output" '^event=checkpoint-reopened ')
 b_pass_count=$(exact_event_count "$b_output" '^nesturbator_snapshot_process_b: .*result=pass$')
