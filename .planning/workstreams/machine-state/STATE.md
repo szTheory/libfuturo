@@ -5,16 +5,16 @@ milestone_name: Battery-Free Fresh-Process Snapshot Restore
 current_phase: 13
 current_phase_name: Battery-Free Fresh-Process Snapshot Restore
 status: executing
-stopped_at: Completed 13-02-PLAN.md
-last_updated: "2026-11-06T14:03:06.375Z"
+stopped_at: Completed 13-03-PLAN.md
+last_updated: "2026-11-06T14:38:40.572Z"
 last_activity: 2026-11-06
-last_activity_desc: Plan 13-02 completed; Plan 13-03 ready
-state_head: bedf05a5257ed57ee9c11b37de7faa0278cc7d73
+last_activity_desc: Phase 13 Plan 13-03 completed; Plan 13-04 ready
+state_head: cdc3cb044aae7153765aa99ff90ebbf9b2e2ee28
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 5
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -30,16 +30,16 @@ See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v
 ## Current Position
 
 Phase: 13 (Battery-Free Fresh-Process Snapshot Restore) — EXECUTING
-Plan: 3 of 5
+Plan: 4 of 5
 Status: Ready to execute
-Last activity: 2026-11-06 — Phase 13 Plan 13-02 completed; Plan 13-03 ready
+Last activity: 2026-11-06 — Phase 13 Plan 13-03 completed; Plan 13-04 ready
 
 Progress: [░░░░░░░░░░] 0%
 
 
 ## Performance Metrics
 
-- Current milestone plans completed: 1 of 5 (v1.6; Phase 13 continues)
+- Current milestone plans completed: 3 of 5 (v1.6; Phase 13 continues)
 - Historical v1.5: 4 completed Phase 12 plans; 116 min recorded execution time.
 - Historical v1.4: 4 completed Phase 11 plans in four dependency-ordered waves; 106 min execution time.
 - Phase 11 P01: 24 min, 1 task, 6 files.
@@ -57,6 +57,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 12 P04 | 39 min | 3 tasks | 7 files |
 | Phase 13 P01 | 35 min | 2 tasks | 7 files |
 | Phase 13 P02 | 15min | 2 tasks | 5 files |
+| Phase 13 P03 | 20 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -95,6 +96,8 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 12]: The shared media generation is profile-defined; only the exact Nesturbator route specifies its changed-byte and identical-byte restore deltas. — The same public contract serves cores with different media-change semantics, while this pin has tested exact restore effects.
 - [Phase 12]: A battery restore changes machine and profile-defined media state, but host durable acknowledgments remain host-owned and advance only after exact reopen and verification. — The consumer must preserve the previously selected save through restore and the tested pre-rename staging failure.
 - [Phase 13]: Keep checkpoint hashing in the host supervisor for the installed route. — The installed consumer exercises only the public API and verifies checkpoint length; the shared supervisor independently hashes bytes before and after Process B without adding a private crypto dependency.
+- [Phase 13]: Only the source consumer uses the private restore-attempt counter; the installed consumer reports public status and literal continuation without attributing an internal guard.
+- [Phase 13]: The same-length content negative control changes one CHR byte in the generated battery-free NROM fixture and confirms the selected profile/configuration still loads it.
 
 ### Pending Todos
 
@@ -114,13 +117,13 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-**Last session:** 2026-11-06T14:00:42.596Z
-**Stopped At:** Completed 13-02-PLAN.md
-**Next actor:** Maintainer
-**Next command:** $gsd-execute-phase 13 --ws machine-state — continue at Plan 13-03
-**Resume File:** 13-03-PLAN.md
+**Last session:** 2026-11-06T14:36:14.744Z
+**Stopped At:** Completed 13-03-PLAN.md
+**Next actor:** Agent
+**Next command:** $gsd-execute-phase 13 --ws machine-state — continue at Plan 13-04
+**Resume File:** None
 
 ## Operator Next Steps
 
 
-- Continue with `$gsd-execute-phase 13 --ws machine-state` to run Plan 13-02, extending the proven source lifecycle to the relocated installed consumer.
+- Continue with `$gsd-execute-phase 13 --ws machine-state` to execute Plan 13-04, which adds fail-closed validation for the source and installed reports.
