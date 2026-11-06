@@ -3,20 +3,19 @@ gsd_state_version: "1.0"
 milestone: v1.5
 milestone_name: Battery-Backed Snapshot and Save Recovery
 current_phase: 12
-current_phase_name: Battery-Backed Snapshot and Save Recovery
-current_plan: 4
-status: executing
-stopped_at: Phase 12 plan 12-04 final canonical gate failed in installed_macos_host/host_timing
-last_updated: "2026-11-05T22:51:04Z"
+current_plan: Not started
+status: completed
+stopped_at: Phase 12 complete — all phases complete
+last_updated: "2026-11-06T00:50:29.242Z"
 last_activity: 2026-11-05
-last_activity_desc: Phase 12 battery routes and report controls pass; final canonical host gate remains open
-state_head: 749c725fc3549b12776861a81b655a41fdf4aef4
+last_activity_desc: Phase 12 complete
+state_head: 8360da9249608a0e48796f0643e167de5b742c6d
 progress:
   total_phases: 1
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 4
-  completed_plans: 3
-  percent: 0
+  completed_plans: 4
+  percent: 100
 ---
 
 # Project State
@@ -30,18 +29,18 @@ See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, [v1.5 
 
 ## Current Position
 
-Phase: 12 (Battery-Backed Snapshot and Save Recovery) — EXECUTING
-Current Plan: 4
+Phase: 12
+Current Plan: 4/4 complete
 Total Plans in Phase: 4
 Plans: 4 (dependency-ordered across four waves)
-Status: Ready to execute
-Last activity: 2026-11-05 — P04 battery routes and validator controls pass; canonical host timing gate remains open
+Status: All phases complete
+Last activity: 2026-11-05 — Phase 12 complete
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
-- Current milestone plans completed: 1
+- Current milestone plans completed: 4
 - Historical v1.4: 4 completed Phase 11 plans in four dependency-ordered waves; 106 min execution time.
 - Phase 11 P01: 24 min, 1 task, 6 files.
 - Phase 11 P02: 13 min, 2 tasks, 8 files.
@@ -53,8 +52,9 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 12 P01 | 45 min | 2 tasks | 6 files |
-| Phase 12 P2 | 26min | 2 tasks | 4 files |
-| Phase 12 P3 | 6min | 2 tasks | 5 files |
+| Phase 12 P02 | 26 min | 2 tasks | 4 files |
+| Phase 12 P03 | 6 min | 2 tasks | 5 files |
+| Phase 12 P04 | 39 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -87,8 +87,8 @@ Progress: [░░░░░░░░░░] 0%
 
 ### Pending Todos
 
-- Phase 12 plans 12-01 through 12-03 are complete. Plan 12-04 implementation is committed and its focused source, installed, and report-validator checks pass; final canonical qualification remains incomplete.
-- Resume `$gsd-execute-phase 12 --ws machine-state` after resolving the installed host timing failure described below. Do not rerun the full canonical route until its CoreAudio failure cause has a cause-specific correction.
+- No remaining Phase 12 implementation or verification tasks. All four plans and the phase-goal verification are complete.
+- The next workflow step is the v1.5 milestone audit; it reviews requirements coverage and end-to-end integration before closeout.
 - No remaining v1.4 tasks. The milestone roadmap, requirements, audit, and Phase 11 records are archived under milestones/.
 
 ### Blockers/Concerns
@@ -96,18 +96,18 @@ Progress: [░░░░░░░░░░] 0%
 - No Phase 11 blockers remain. Its final reports bind the local macOS arm64 evidence to source commit `f78aed302aac43c525abd640473129e67aef34e0`; `source_worktree=dirty` reflects preserved pre-existing untracked user files.
 - v1.3 Phase 9 remains blocked on release-bound receipt and qualification evidence in `nes-through-libfuturo`. v1.5 does not remove that gate or qualify the reported candidate; its v0.1.12 source route is not a substitute for the gameplay package/profile/scenario receipt.
 - v1.4 is archived with its passing audit and local macOS arm64 evidence. This does not authorize changes to the separate v1.3 release gate.
-- Battery-backed snapshots remain unqualified until the Phase 12 source/installed evidence and public contract pass together. Plan 12-01 implementation and focused checks now pass; plan 12-04 owns final qualification.
+- Battery-backed snapshot qualification passed for the exact generated MMC1 fixture route on local macOS arm64. Other battery layouts and targets remain unqualified.
 - Hosted allowance remains spent. No sibling-repository changes/runs, hosted CI, hardware, release, or publication is authorized; existing external stops remain in force.
-- The Phase 12 `./scripts/check.sh` run failed at `installed_macos_host/host_timing`: AVFAudio threw `required condition is false: comp != nullptr` during `AVAudioPlayerNode` construction in `run_audio_close_history`, before playback. The host stage therefore produced no required success report. Battery source and installed consumer rows passed independently. Do not retry the full route until the host failure cause receives a cause-specific correction; QUAL-01 and Phase 12 completion remain pending.
+- The initial sandboxed `./scripts/check.sh` attempt failed before playback because the workspace sandbox hid registered AudioToolbox components. An unchanged canonical run with the required system component access passed installed host timing/audio and playback, the battery routes, 35/35 CTests, and 42/42 required results. No tests were skipped or weakened.
 
 ## Session Continuity
 
-**Last session:** 2026-11-05T22:51:04Z
-**Stopped At:** Phase 12 plan 12-04 final canonical gate failed in installed_macos_host/host_timing
-**Next actor:** Maintainer (resolve the host timing failure cause, then resume Phase 12)
-**Next command:** $gsd-execute-phase 12 --ws machine-state — resume plan 12-04's final canonical validation and phase gates after a cause-specific host correction.
+**Last session:** 2026-11-06T00:50:29Z
+**Stopped At:** Phase 12 complete — all phases complete
+**Next actor:** Maintainer (start the v1.5 milestone audit)
+**Next command:** $gsd-audit-milestone v1.5 --ws machine-state — check requirement coverage and integration before milestone closeout.
 **Resume File:** .planning/workstreams/machine-state/phases/12-battery-backed-snapshot-and-save-recovery/12-04-HANDOFF.md
 
 ## Operator Next Steps
 
-- Resolve the AVAudioPlayerNode construction failure, then run $gsd-execute-phase 12 --ws machine-state to finish Phase 12 qualification.
+- Run $gsd-audit-milestone v1.5 --ws machine-state to audit this completed milestone before archiving it.

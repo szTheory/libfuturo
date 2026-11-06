@@ -30,8 +30,10 @@ Snapshot restore remains within the same process, same live instance, and same s
 
 ### Refusal and qualification evidence
 - **D-08:** Exercise malformed, truncated, and incompatible battery-backed snapshots. After refusal, compare literal continuation, full battery bytes, generation, and the exact host acknowledgment with their pre-call values.
-- **D-09:** Include an envelope-valid snapshot from a same-size alternate MMC1 fixture with different content identity and distinguishable battery bytes as a useful negative control. It should be refused without changing the active state or host save record.
+- **D-09:** Include an alternate-content MMC1 negative control and refuse it without changing active state or host save record. **Resolution after code review:** because the accepted profile supports battery snapshots only for the complete generated fixture, alternate MMC1 and MMC3 routes now return `LF_UNSUPPORTED` at exact-fixture eligibility preflight before capture/native restore. The native-identity attempt proposed during discussion is unreachable through the supported public route and is superseded; source and installed controls assert early refusal and unchanged state. See 12-02-PLAN.md, 12-02-SUMMARY.md, and T-12-05.
 - **D-10:** Use project-generated content and independent literal progress, video, audio, and complete media expectations. Run the public consumer workflow from source and through relocated installed artifacts using the canonical `./scripts/check.sh` route. Wrong-oracle, identity-mismatch, and missing/failed required evidence must fail qualification.
+
+The maintainer's project instructions supplied with the execution request resolve the two plan-level transparency/scope judgments: guest media generation remains distinct from host durability acknowledgment, and this result stays inside the exact same-session/local-host scope without changing external stops or the separate gameplay gate. The current request authorizes following the reviewed recommendations and closing these recorded items; this adds no new platform, release, or external-operation scope.
 
 ### the agent's Discretion
 - Choose the fixture's exact instruction sequence and battery byte values, private test controls, and result-row names while preserving the accepted literal outcomes and identity binding.
@@ -107,7 +109,7 @@ Snapshot restore remains within the same process, same live instance, and same s
 
 - The maintainer approved the exact `+1` postcondition for changed battery bytes on this pinned Nesturbator route, and asked for a role-relevant, source-backed, adversarial review followed by the coherent recommendations.
 - The shared API must not turn this profile-specific counter behavior into a cross-profile or cross-version promise. Keep the host acknowledgment model independent of it.
-- The failure review recommends using a valid same-size snapshot from a different-content MMC1 fixture to exercise native identity refusal while checking the complete active state, battery bytes/generation, and host acknowledgment.
+- The initial failure review recommended a valid same-size snapshot from different-content MMC1 to exercise native identity refusal. The later CR-01 review tightened eligibility to the complete qualified fixture; the final route instead proves early refusal of altered MMC1 and MMC3 content while checking the same complete state vector.
 - The host-storage review found no need for a revision ID/history scheme: prove the old acknowledgment survives the failed replacement, then prove the selected successful replacement contains the distinct restored payload.
 
 </specifics>

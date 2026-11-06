@@ -2,6 +2,8 @@
 
 **Status:** Complete. The canonical local gate passed after identifying and correcting the execution environment for the macOS host route.
 
+**Supersedes:** The earlier blocked-run handoff and report IDs below. Current canonical identity and report references are in `build/check/verification-identity.txt`; see [12-04-SUMMARY.md](12-04-SUMMARY.md) and [12-VALIDATION.md](12-VALIDATION.md).
+
 ## Completed and committed
 
 - Added dedicated source recovery and wrong-oracle CTests, plus installed-consumer equivalents in the existing relocated `--save-restart` route.
@@ -19,8 +21,9 @@ Relevant implementation commits: `725a252`, `494e700`, `7b586d6`, and `749c725`.
 - Passed: `./tests/installed-consumer/relocate-consumer.sh --save-restart`; the report under `build/check/relocation-reports/` contains the current pin, installed artifacts, full-span restore marker, failed-replacement preservation, successful reopen, and oracle-control evidence.
 - Passed: actual battery consumer report validation against the relocated report.
 - Passed: `./scripts/check.sh` outside the workspace sandbox. All 35 top-level CTests and 42 required result rows passed; the relocated save/restart consumer passed.
-- Passed: installed macOS host report `build/check/relocation-reports/relocate-libfuturo-relocate.tzQ0a0.txt`, including `host_timing`, `host_audio`, and real playback evidence.
-- Passed: battery recovery marker and installed artifact identities in `build/check/relocation-reports/relocate-libfuturo-relocate.d90ZfC.txt`.
+- Passed: installed macOS host report at `macos_host_report_ref` in `build/check/verification-identity.txt`, including `host_timing`, `host_audio`, and real playback evidence.
+- Passed: battery recovery marker and installed artifact identities in the relocation report referenced by `build/check/verification-identity.txt`.
+- After review, exact-fixture battery eligibility was enforced in the adapter. Altered MMC1 and MMC3 routes return `LF_UNSUPPORTED` before caller buffers or live machine state change; the current marker is in the referenced relocation report.
 - Root cause: the workspace sandbox exposes zero AudioToolbox components to the test process. The same read-only probe outside the sandbox found 129 system components, after which the unchanged canonical host test passed. No source or test was skipped or weakened.
 - The canonical identity and required-result rows are preserved in `build/check/verification-identity.txt`.
 

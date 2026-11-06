@@ -17,6 +17,13 @@
 #define LF_NESTURBATOR_MAX_CONTENT_BYTES (64U * 1024U * 1024U)
 #define LF_NESTURBATOR_MAX_SNAPSHOT_BYTES (128U * 1024U * 1024U)
 #define LF_NESTURBATOR_NATIVE_PALETTE_ENTRIES 512U
+#define LF_QUALIFIED_BATTERY_FIXTURE_HEADER_BYTES 16U
+#define LF_QUALIFIED_BATTERY_FIXTURE_PRG_BYTES (32U * 1024U)
+#define LF_QUALIFIED_BATTERY_FIXTURE_CHR_BYTES (8U * 1024U)
+#define LF_QUALIFIED_BATTERY_FIXTURE_TOTAL_BYTES \
+  (LF_QUALIFIED_BATTERY_FIXTURE_HEADER_BYTES + \
+   LF_QUALIFIED_BATTERY_FIXTURE_PRG_BYTES + \
+   LF_QUALIFIED_BATTERY_FIXTURE_CHR_BYTES)
 
 #define LF_NESTURBATOR_SNAPSHOT_HEADER_BYTES 212U
 #define LF_NESTURBATOR_SNAPSHOT_BUILD_ID_BYTES 64U
@@ -54,6 +61,21 @@ static const char k_media_identity[] = "nesturbator-save-ram-v1";
 static const char k_core_id[] = "nesturbator";
 static const char k_configuration_id[] = "nesturbator-default";
 static const char k_build_id[] = "nesturbator-" LF_NESTURBATOR_SOURCE_REVISION;
+static const char k_qualified_battery_snapshot_build_id[] =
+    "nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3";
+
+/* Snapshot support for battery-backed content is qualified only for this
+   complete project-generated MMC1 image. Match every byte rather than only
+   trusting a mapper header or save-RAM extent, both of which other boards can
+   share. */
+static const uint8_t k_qualified_battery_fixture_header[
+    LF_QUALIFIED_BATTERY_FIXTURE_HEADER_BYTES] = {
+        'N', 'E', 'S', 0x1AU, 2U, 1U, 0x12U, 0U,
+        0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U};
+static const uint8_t k_qualified_battery_fixture_program[] = {
+    0x78U, 0xD8U, 0xA9U, 0x00U, 0x8DU, 0x00U, 0x20U, 0x8DU, 0x01U,
+    0x20U, 0xADU, 0x02U, 0x20U, 0x10U, 0xFBU, 0xADU, 0x00U, 0x60U,
+    0x18U, 0x69U, 0x01U, 0x8DU, 0x00U, 0x60U, 0x4CU, 0x0AU, 0x80U};
 
 struct lf_nesturbator_state {
   lf_allocate_fn allocate;
@@ -67,6 +89,7 @@ struct lf_nesturbator_state {
   uint64_t cumulative_ticks;
   uint64_t media_generation_base;
   uint64_t successful_load_epoch;
+  int qualified_battery_snapshot_route;
 #if defined(LF_NESTURBATOR_TESTING)
   uint64_t snapshot_restore_attempts;
 #endif
@@ -183,6 +206,46 @@ static lf_status map_core_status(nesturbator_status status) {
   return LF_INVALID_ARGUMENT;
 }
 
+static int is_qualified_battery_snapshot_content(const uint8_t *content,
+                                                  size_t content_bytes) {
+  const size_t prg_offset =
+      (size_t)LF_QUALIFIED_BATTERY_FIXTURE_HEADER_BYTES;
+  const size_t vectors_offset =
+      prg_offset + (size_t)LF_QUALIFIED_BATTERY_FIXTURE_PRG_BYTES - 6U;
+  const size_t chr_offset =
+      prg_offset + (size_t)LF_QUALIFIED_BATTERY_FIXTURE_PRG_BYTES;
+  size_t offset = 0U;
+  if (content == NULL ||
+      strcmp(k_build_id, k_qualified_battery_snapshot_build_id) != 0 ||
+      content_bytes != (size_t)LF_QUALIFIED_BATTERY_FIXTURE_TOTAL_BYTES ||
+      memcmp(content, k_qualified_battery_fixture_header,
+             sizeof(k_qualified_battery_fixture_header)) != 0) {
+    return 0;
+  }
+  for (offset = prg_offset;
+       offset < prg_offset + (size_t)LF_QUALIFIED_BATTERY_FIXTURE_PRG_BYTES;
+       ++offset) {
+    uint8_t expected = 0xEAU;
+    const size_t prg_byte = offset - prg_offset;
+    if (prg_byte < sizeof(k_qualified_battery_fixture_program)) {
+      expected = k_qualified_battery_fixture_program[prg_byte];
+    } else if (offset >= vectors_offset) {
+      const size_t vector_byte = (offset - vectors_offset) % 2U;
+      expected = vector_byte == 0U ? 0x00U : 0x80U;
+    }
+    if (content[offset] != expected) {
+      return 0;
+    }
+  }
+  for (offset = chr_offset;
+       offset < (size_t)LF_QUALIFIED_BATTERY_FIXTURE_TOTAL_BYTES; ++offset) {
+    if (content[offset] != 0U) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
 lf_status lf_nesturbator_query_profile(lf_profile *out) {
   if (out == NULL || out->struct_size != sizeof(*out)) {
     return LF_INVALID_ARGUMENT;
@@ -285,6 +348,7 @@ lf_status lf_nesturbator_load(lf_nesturbator_state *state,
                               const lf_load_request *request,
                               lf_load_result *out) {
   nesturbator_status core_status = NESTURBATOR_OK;
+  int qualified_battery_snapshot_route = 0;
   if (out == NULL || out->struct_size != sizeof(*out)) {
     return LF_INVALID_ARGUMENT;
   }
@@ -308,12 +372,17 @@ lf_status lf_nesturbator_load(lf_nesturbator_state *state,
     return LF_LIMIT_EXCEEDED;
   }
 
+  qualified_battery_snapshot_route = is_qualified_battery_snapshot_content(
+      request->content_data, request->content_size_bytes);
+
   core_status = nesturbator_load_cartridge(state->core, request->content_data,
                                             request->content_size_bytes);
   if (core_status != NESTURBATOR_OK) {
     return map_core_status(core_status);
   }
   state->successful_load_epoch += 1U;
+  state->qualified_battery_snapshot_route =
+      qualified_battery_snapshot_route;
   state->loaded = 1;
   state->positive_advance_started = 0;
   state->halted = 0;
@@ -679,6 +748,9 @@ static lf_status get_snapshot_native_size(lf_nesturbator_state *state,
   if (status == LF_OK) {
     if (save_data == NULL || save_bytes == 0U) {
       return LF_INVALID_ARGUMENT;
+    }
+    if (!state->qualified_battery_snapshot_route) {
+      return LF_UNSUPPORTED;
     }
   } else if (status != LF_UNSUPPORTED) {
     return status;

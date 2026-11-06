@@ -1498,6 +1498,87 @@ typedef struct battery_snapshot_refusal_case {
   size_t repetitions;
 } battery_snapshot_refusal_case;
 
+static int battery_snapshot_refuses_unqualified_route(
+    lf_instance *instance, const uint8_t *qualified_snapshot,
+    size_t snapshot_bytes, uint8_t *probe) {
+  size_t required_bytes = SIZE_MAX;
+  size_t index = 0U;
+  if (instance == NULL || qualified_snapshot == NULL || probe == NULL ||
+      snapshot_bytes == 0U ||
+      lf_get_snapshot_size(instance, &required_bytes) != LF_UNSUPPORTED ||
+      required_bytes != SIZE_MAX) {
+    return 0;
+  }
+  memset(probe, 0xA5, snapshot_bytes);
+  if (lf_capture_snapshot(instance, probe, snapshot_bytes) != LF_UNSUPPORTED) {
+    return 0;
+  }
+  for (index = 0U; index < snapshot_bytes; ++index) {
+    if (probe[index] != 0xA5U) {
+      return 0;
+    }
+  }
+  if (lf_restore_snapshot(instance, qualified_snapshot, snapshot_bytes) !=
+      LF_UNSUPPORTED) {
+    return 0;
+  }
+  return 1;
+}
+
+static int advance_unqualified_pair(lf_instance *subject,
+                                    lf_instance *control) {
+  uint8_t subject_video[VIDEO_EXTENT_BYTES];
+  uint8_t control_video[VIDEO_EXTENT_BYTES];
+  int16_t subject_audio[AUDIO_MAX_SAMPLES];
+  int16_t control_audio[AUDIO_MAX_SAMPLES];
+  lf_run_request subject_request = {
+      .struct_size = sizeof(subject_request),
+      .work_units = 1U,
+      .video_data = subject_video,
+      .video_capacity_bytes = sizeof(subject_video),
+      .video_stride_bytes = VIDEO_STRIDE_BYTES,
+      .audio_data = subject_audio,
+      .audio_capacity_samples = AUDIO_MAX_SAMPLES,
+  };
+  lf_run_request control_request = subject_request;
+  lf_run_result subject_result = {.struct_size = sizeof(subject_result)};
+  lf_run_result control_result = {.struct_size = sizeof(control_result)};
+  size_t sample = 0U;
+  control_request.video_data = control_video;
+  control_request.audio_data = control_audio;
+  memset(subject_video, 0xA5, sizeof(subject_video));
+  memset(control_video, 0xA5, sizeof(control_video));
+  for (sample = 0U; sample < AUDIO_MAX_SAMPLES; ++sample) {
+    subject_audio[sample] = INT16_C(1234);
+    control_audio[sample] = INT16_C(1234);
+  }
+  if (lf_advance(subject, &subject_request, &subject_result) != LF_OK ||
+      lf_advance(control, &control_request, &control_result) != LF_OK ||
+      subject_result.requested_units != control_result.requested_units ||
+      subject_result.actual_units != control_result.actual_units ||
+      subject_result.overshoot_units != control_result.overshoot_units ||
+      subject_result.sampled_buttons != control_result.sampled_buttons ||
+      subject_result.cumulative_units != control_result.cumulative_units ||
+      subject_result.time_unit != control_result.time_unit ||
+      subject_result.cumulative_core_ticks !=
+          control_result.cumulative_core_ticks ||
+      subject_result.core_ticks_valid != control_result.core_ticks_valid ||
+      subject_result.core_tick_time_unit !=
+          control_result.core_tick_time_unit ||
+      subject_result.stop_reason != control_result.stop_reason ||
+      subject_result.video_valid != control_result.video_valid ||
+      subject_result.audio_valid != control_result.audio_valid ||
+      subject_result.video_extent_bytes !=
+          control_result.video_extent_bytes ||
+      subject_result.audio_produced_samples !=
+          control_result.audio_produced_samples ||
+      memcmp(subject_video, control_video, sizeof(subject_video)) != 0 ||
+      memcmp(subject_audio, control_audio, sizeof(subject_audio)) != 0) {
+    return 0;
+  }
+  return 1;
+}
+
 static int exercise_battery_snapshot_refusal_cases(
     lf_instance *instance, const uint8_t *baseline, size_t snapshot_bytes,
     const char *save_path, const uint8_t *selected_file,
@@ -1533,20 +1614,25 @@ static int exercise_battery_snapshot_refusal_cases(
   uint8_t positive_digest[32];
   uint8_t alternate_digest[32];
   uint8_t foreign_media[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t foreign_control_media[SAVE_FIXTURE_RAM_BYTES];
   uint8_t *candidate = NULL;
   uint8_t *foreign_snapshot = NULL;
   uint64_t expected_generation = 0U;
   size_t positive_fixture_bytes = 0U;
   size_t alternate_fixture_bytes = 0U;
-  size_t foreign_snapshot_bytes = 0U;
   size_t fixture_offset = 0U;
   size_t changed_fixture_bytes = 0U;
   lf_instance *foreign = NULL;
+  lf_instance *foreign_control = NULL;
   lf_load_request foreign_load_request = {
       .struct_size = sizeof(foreign_load_request)};
   lf_load_result foreign_load_result = {
       .struct_size = sizeof(foreign_load_result)};
+  lf_load_result foreign_control_load_result = {
+      .struct_size = sizeof(foreign_control_load_result)};
   lf_media_info foreign_info = {.struct_size = sizeof(foreign_info)};
+  lf_media_info foreign_control_info = {
+      .struct_size = sizeof(foreign_control_info)};
   size_t case_index = 0U;
   int result = 0;
 
@@ -1636,7 +1722,13 @@ static int exercise_battery_snapshot_refusal_cases(
   }
   if (changed_fixture_bytes != 1U ||
       lf_create("nesturbator-ntsc-v1", NULL, &foreign) != LF_OK ||
-      foreign == NULL) {
+      foreign == NULL ||
+      lf_create("nesturbator-ntsc-v1", NULL, &foreign_control) != LF_OK ||
+      foreign_control == NULL) {
+    goto cleanup;
+  }
+  foreign_snapshot = (uint8_t *)malloc(snapshot_bytes);
+  if (foreign_snapshot == NULL) {
     goto cleanup;
   }
   foreign_load_request.content_data = alternate_fixture;
@@ -1648,8 +1740,17 @@ static int exercise_battery_snapshot_refusal_cases(
       foreign_load_result.effective_configuration_id == NULL ||
       strcmp(foreign_load_result.effective_configuration_id,
              SAVE_CONFIGURATION_IDENTITY) != 0 ||
-      !advance_save_guest_frame(foreign) ||
-      !advance_save_guest_frame(foreign) ||
+      lf_load(foreign_control, &foreign_load_request,
+              &foreign_control_load_result) != LF_OK ||
+      foreign_control_load_result.struct_size !=
+          sizeof(foreign_control_load_result) ||
+      foreign_control_load_result.loaded != 1U ||
+      foreign_control_load_result.content_size_bytes != positive_fixture_bytes ||
+      foreign_control_load_result.effective_configuration_id == NULL ||
+      strcmp(foreign_control_load_result.effective_configuration_id,
+             SAVE_CONFIGURATION_IDENTITY) != 0 ||
+      !advance_unqualified_pair(foreign, foreign_control) ||
+      !advance_unqualified_pair(foreign, foreign_control) ||
       lf_copy_media(foreign, foreign_media, sizeof(foreign_media),
                     &foreign_info) != LF_OK ||
       foreign_info.extent_bytes != sizeof(foreign_media) ||
@@ -1658,38 +1759,56 @@ static int exercise_battery_snapshot_refusal_cases(
       !save_bytes_match_literal(
           foreign_media, sizeof(foreign_media),
           (uint8_t)LF_SAVE_ORACLE_CONTINUATION_BYTE) ||
-      lf_get_snapshot_size(foreign, &foreign_snapshot_bytes) != LF_OK ||
-      foreign_snapshot_bytes != snapshot_bytes) {
+      !battery_snapshot_refuses_unqualified_route(
+          foreign, baseline, snapshot_bytes, foreign_snapshot)) {
     goto cleanup;
   }
-  foreign_snapshot = (uint8_t *)malloc(foreign_snapshot_bytes);
-  if (foreign_snapshot == NULL ||
-      lf_capture_snapshot(foreign, foreign_snapshot,
-                          foreign_snapshot_bytes) != LF_OK ||
-      memcmp(foreign_snapshot, baseline, BATTERY_SNAPSHOT_HEADER_BYTES) != 0 ||
-      battery_snapshot_get_uint(
-          foreign_snapshot + BATTERY_SNAPSHOT_HEADER_BYTES +
-              BATTERY_SNAPSHOT_NATIVE_STATE_ROM_CRC_OFFSET,
-          4U) ==
-          battery_snapshot_get_uint(
-              baseline + BATTERY_SNAPSHOT_HEADER_BYTES +
-                  BATTERY_SNAPSHOT_NATIVE_STATE_ROM_CRC_OFFSET,
-              4U) ||
-      snapshot_bytes - BATTERY_SNAPSHOT_HEADER_BYTES <
-          BATTERY_SNAPSHOT_NATIVE_STATE_HEADER_BYTES ||
-      memcmp(foreign_snapshot + BATTERY_SNAPSHOT_HEADER_BYTES,
-             baseline + BATTERY_SNAPSHOT_HEADER_BYTES,
-             snapshot_bytes - BATTERY_SNAPSHOT_HEADER_BYTES) == 0 ||
-      !battery_snapshot_refusal_preserves(
-          instance, baseline, snapshot_bytes, foreign_snapshot,
-          foreign_snapshot_bytes, LF_INVALID_ARGUMENT, 1,
-          "same-size foreign native content identity", expected_generation,
-          save_path, selected_file, selected_file_bytes,
-          host_acknowledgment, expected_acknowledgment,
-          expected_acknowledgment_pointer)) {
+  if (!advance_unqualified_pair(foreign, foreign_control) ||
+      lf_copy_media(foreign, foreign_media, sizeof(foreign_media),
+                    &foreign_info) != LF_OK ||
+      lf_copy_media(foreign_control, foreign_control_media,
+                    sizeof(foreign_control_media),
+                    &foreign_control_info) != LF_OK ||
+      foreign_info.extent_bytes != sizeof(foreign_media) ||
+      foreign_control_info.extent_bytes != sizeof(foreign_control_media) ||
+      memcmp(foreign_media, foreign_control_media,
+             sizeof(foreign_media)) != 0) {
     goto cleanup;
   }
-  expected_generation += 2U;
+
+  /* MMC3 exposes battery RAM too, but only the generated MMC1 image is
+     qualified for battery-backed snapshots in this profile. */
+  alternate_fixture[6] = 0x42U;
+  foreign_load_request.content_data = alternate_fixture;
+  if (lf_load(foreign, &foreign_load_request, &foreign_load_result) != LF_OK ||
+      foreign_load_result.loaded != 1U ||
+      lf_load(foreign_control, &foreign_load_request,
+              &foreign_control_load_result) != LF_OK ||
+      foreign_control_load_result.loaded != 1U ||
+      lf_copy_media(foreign, foreign_media, sizeof(foreign_media),
+                    &foreign_info) != LF_OK ||
+      lf_copy_media(foreign_control, foreign_control_media,
+                    sizeof(foreign_control_media),
+                    &foreign_control_info) != LF_OK ||
+      foreign_info.extent_bytes != sizeof(foreign_media) ||
+      foreign_control_info.extent_bytes != sizeof(foreign_control_media) ||
+      memcmp(foreign_media, foreign_control_media,
+             sizeof(foreign_media)) != 0 ||
+      !save_bytes_match_literal(foreign_media, sizeof(foreign_media), 0U) ||
+      !battery_snapshot_refuses_unqualified_route(
+          foreign, baseline, snapshot_bytes, foreign_snapshot) ||
+      !advance_unqualified_pair(foreign, foreign_control) ||
+      lf_copy_media(foreign, foreign_media, sizeof(foreign_media),
+                    &foreign_info) != LF_OK ||
+      lf_copy_media(foreign_control, foreign_control_media,
+                    sizeof(foreign_control_media),
+                    &foreign_control_info) != LF_OK ||
+      foreign_info.extent_bytes != sizeof(foreign_media) ||
+      foreign_control_info.extent_bytes != sizeof(foreign_control_media) ||
+      memcmp(foreign_media, foreign_control_media,
+             sizeof(foreign_media)) != 0) {
+    goto cleanup;
+  }
   if (lf_copy_media(instance, endpoint_media, SAVE_FIXTURE_RAM_BYTES,
                     endpoint_info) != LF_OK ||
       endpoint_info->struct_size != sizeof(*endpoint_info) ||
@@ -1712,6 +1831,9 @@ cleanup:
   free(foreign_snapshot);
   free(candidate);
   if (lf_destroy(&foreign) != LF_OK) {
+    result = 0;
+  }
+  if (lf_destroy(&foreign_control) != LF_OK) {
     result = 0;
   }
   return result;
@@ -2527,7 +2649,7 @@ cleanup:
                  "capture=2 newer=3 restored=2 replay=frame3,ticks2144280,"
                  "rgb5a5a5a,audio799 generation=changed-once,identical-unchanged "
                  "refusal-vector=continuation,media,generation,selected-save,ack "
-                 "foreign=equal-size-native-rejected "
+                 "foreign=altered-mmc1,mmc3-refused "
                  "failed-replacement=prior-commit-and-ack-preserved "
                  "recovery=prior-exact,restored-selected,reopened-exact result=pass\n",
                  NESTURBATOR_REVISION, NESTURBATOR_REVISION);

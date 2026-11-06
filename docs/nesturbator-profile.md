@@ -161,8 +161,11 @@ battery-backed route is limited to Nesturbator release `v0.1.12`, source
 project-authored fixture in [the fixture record](nesturbator-save-fixture.md).
 Evidence is collected on local macOS arm64 through both the source consumer
 and a relocated installed consumer. Other battery layouts, profiles, builds,
-and targets are not qualified by this route. The final identity-bound Phase 12
-acceptance gate remains pending until its canonical evidence checks complete.
+and targets are not qualified by this route. Battery snapshot operations
+return `LF_UNSUPPORTED` for other battery-backed content, including a different
+MMC1 image or an MMC3 layout; the mapper and save-RAM extent alone do not
+qualify content. Eligibility is limited to the complete generated fixture
+identity recorded above.
 
 The capability query uses profile ID `nesturbator-ntsc-v1` with
 `configuration_id=NULL`; it reports `LF_CAP_SNAPSHOT` as supported for the
@@ -313,7 +316,11 @@ consumer using the exact Nesturbator pin, including A/V, save/restart, seven
 selected load refusals, and replacement/reset. Focused source and relocated
 installed checks also exercise the generated battery-backed snapshot, refusal,
 media-generation, and save-recovery route described above. The Phase 12
-identity-bound qualification gate remains pending its final canonical checks.
+identity-bound qualification gate passed on 2026-11-05 for this exact generated
+fixture and local macOS 26.6.2 arm64 route. The gate included source and
+relocated installed consumers, required-result controls, and installed host
+timing/audio evidence. Hosted CI, other platforms or hardware, other battery
+content, and release/publication were not qualified by this result.
 This evidence does not establish general package compatibility, hardware
 accuracy, browser behavior, hosted CI, or another host/target row.
 The current Phase 02 verifier closes CORE-03 for the accepted finite exact-pin

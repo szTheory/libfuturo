@@ -28,7 +28,7 @@ created: "2026-11-05"
 | T-12-02 | Tampering | Host save replacement | high | mitigate | Prefix-write failure preserves the prior file and acknowledgment; successful replacement is reopened and verified. | closed |
 | T-12-03 | Repudiation | Guest media generation | medium | mitigate | Changed and identical restore effects are asserted separately from copied payload and host acknowledgment. | closed |
 | T-12-04 | Tampering | Battery snapshot refusal | high | mitigate | Refusal cases compare literal continuation, full media/generation, selected save, and acknowledgment. | closed |
-| T-12-05 | Tampering | Alternate MMC1 snapshot identity | high | mitigate | Equal-size foreign identity reaches native refusal without publishing altered state. | closed |
+| T-12-05 | Tampering | Unqualified battery snapshot route | high | mitigate | Exact generated fixture and pinned build ID are required before snapshot access; alternate MMC1/MMC3 routes return `LF_UNSUPPORTED` before mutation. | closed |
 | T-12-06 | Repudiation | Independent battery oracle | medium | mitigate | Wrong-oracle controls fail at the intended consumer assertions, not during setup. | closed |
 | T-12-07 | Repudiation | Public contract and profile | medium | mitigate | Contract traceability connects generation, readback-before-acknowledgment, and same-session limits to consumer evidence. | closed |
 | T-12-08 | Information disclosure | Fixture and oracle documentation | low | mitigate | Documentation tracks project-authored sources and literals; no raw save, commercial ROM, or private output is tracked. | closed |

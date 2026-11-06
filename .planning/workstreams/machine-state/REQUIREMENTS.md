@@ -13,19 +13,19 @@ The v0.1.12 release identity is separate from the blocked v1.3 released-gameplay
 
 ### Battery-backed snapshots
 
-- [ ] **SNAP-06**: A LibFuturo consumer can discover snapshot support and capture or restore the selected released Nesturbator profile with battery-backed MMC1 content, within the same process, live instance, and successful-load session.
-- [ ] **SNAP-07**: After a successful restore, the guest's battery RAM and machine state match the captured state, and fixed replay produces the independent literal progress, video, and audio expectations.
-- [ ] **SNAP-08**: A malformed, truncated, or incompatible battery-backed snapshot is refused before mutation; the active machine, battery media, and host's last acknowledged save revision remain unchanged.
+- [x] **SNAP-06**: A LibFuturo consumer can discover snapshot support and capture or restore the selected released Nesturbator profile with battery-backed MMC1 content, within the same process, live instance, and successful-load session.
+- [x] **SNAP-07**: After a successful restore, the guest's battery RAM and machine state match the captured state, and fixed replay produces the independent literal progress, video, and audio expectations.
+- [x] **SNAP-08**: A malformed, truncated, or incompatible battery-backed snapshot is refused before mutation; the active machine, battery media, and host's last acknowledged save revision remain unchanged.
 
 ### Battery media and durable save recovery
 
-- [ ] **SAVE-07**: When snapshot restore changes battery RAM, a LibFuturo consumer can observe the changed media generation and copy the restored battery bytes through the public media API.
-- [ ] **SAVE-08**: A host can commit restored battery bytes as a distinct durable save revision, while the previously acknowledged revision remains recoverable through restore and a failed replacement commit; after successful commit, the restored bytes are recoverable as the selected revision.
+- [x] **SAVE-07**: When snapshot restore changes battery RAM, a LibFuturo consumer can observe the changed media generation and copy the restored battery bytes through the public media API.
+- [x] **SAVE-08**: A host can commit restored battery bytes as a distinct durable save revision, while the previously acknowledged revision remains recoverable through restore and a failed replacement commit; after successful commit, the restored bytes are recoverable as the selected revision.
 
 ### Qualification and contract
 
-- [ ] **QUAL-01**: Source and relocated installed LibFuturo consumers prove the accepted behavior against release `v0.1.12` / commit `2338608ab184f040620a30d17756f5e06a42d4e3`, profile `nesturbator-ntsc-v1`, configuration `nesturbator-default`, the generated battery-backed fixture, and identity-bound local macOS arm64 artifacts; mismatched identities and missing or failed required evidence do not qualify.
-- [ ] **DOC-01**: The public contract and Nesturbator profile state the battery-backed restore and media-generation effects, host save-revision obligations, and same-process/same-instance/same-session limit consistently.
+- [x] **QUAL-01**: Source and relocated installed LibFuturo consumers prove the accepted behavior against release `v0.1.12` / commit `2338608ab184f040620a30d17756f5e06a42d4e3`, profile `nesturbator-ntsc-v1`, configuration `nesturbator-default`, the generated battery-backed fixture, and identity-bound local macOS arm64 artifacts; mismatched identities and missing or failed required evidence do not qualify.
+- [x] **DOC-01**: The public contract and Nesturbator profile state the battery-backed restore and media-generation effects, host save-revision obligations, and same-process/same-instance/same-session limit consistently.
 
 ## Future Requirements
 
@@ -53,13 +53,13 @@ Each requirement is assigned to exactly one phase. All seven requirements form o
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SNAP-06 | Phase 12 | Pending |
-| SNAP-07 | Phase 12 | Pending |
-| SNAP-08 | Phase 12 | Pending |
-| SAVE-07 | Phase 12 | Pending |
-| SAVE-08 | Phase 12 | Pending |
-| QUAL-01 | Phase 12 | Pending |
-| DOC-01 | Phase 12 | Pending |
+| SNAP-06 | Phase 12 | Complete |
+| SNAP-07 | Phase 12 | Complete |
+| SNAP-08 | Phase 12 | Complete |
+| SAVE-07 | Phase 12 | Complete |
+| SAVE-08 | Phase 12 | Complete |
+| QUAL-01 | Phase 12 | Complete |
+| DOC-01 | Phase 12 | Complete |
 
 **Coverage:**
 - v1 requirements: 7 total

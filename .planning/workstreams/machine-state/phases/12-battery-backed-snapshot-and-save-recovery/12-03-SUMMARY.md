@@ -59,13 +59,13 @@ coverage:
         status: pass
     human_judgment: false
   - id: D3
-    description: The documentation does not claim that the battery snapshot route has passed the final identity-bound canonical qualification gate.
+    description: The profile documents the exact generated fixture route and its passed local macOS arm64 identity-bound qualification, with other targets and battery content explicitly outside scope.
+    requirement: QUAL-01
     verification:
       - kind: other
-        ref: "docs/nesturbator-profile.md states final Phase 12 acceptance remains pending"
+        ref: "docs/nesturbator-profile.md#evidence-limits; build/check/verification-identity.txt#installed_macos_host"
         status: pass
-    human_judgment: true
-    rationale: "The final qualification result depends on plan 12-04's canonical evidence run and review, not documentation checks alone."
+    human_judgment: false
 
 duration: 6min
 completed: 2026-11-05
@@ -107,7 +107,7 @@ status: complete
 
 ## Decisions Made
 
-Keep the shared contract general and put the exact generation deltas in the Nesturbator profile. The final Phase 12 identity-bound gate remains explicitly pending until plan 12-04 completes its canonical route.
+Keep the shared contract general and put the exact generation deltas in the Nesturbator profile. The profile now records the passed identity-bound gate for the exact generated fixture on local macOS arm64 and retains the limits for other content and targets.
 
 ## Deviations from Plan
 
@@ -123,7 +123,7 @@ None.
 
 ## Next Phase Readiness
 
-Plan 12-04 can add identity-bound evidence rows and run the final canonical local source/installed acceptance gate. The existing `installed_macos_host/host_timing` AVAudioPlayerNode-construction failure remains the known qualification blocker unless the final route resolves it.
+Plan 12-04 added the identity-bound evidence rows, and the final canonical local source/installed acceptance gate passed. The sandbox-only AudioToolbox component lookup failure was resolved through the authorized outside-sandbox run without changing or weakening the host test.
 
 ---
 *Phase: 12-battery-backed-snapshot-and-save-recovery*

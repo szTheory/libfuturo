@@ -81,10 +81,9 @@ coverage:
     requirement: QUAL-01
     verification:
       - kind: integration
-        ref: "./scripts/check.sh (32/33 passed; installed_macos_host/host_timing aborted while constructing AVAudioPlayerNode: AVFAudio required condition comp != nullptr)"
-        status: fail
-    human_judgment: true
-    rationale: "The final identity-bound qualification belongs to plan 12-04; the canonical host check currently aborts before completion in an unrelated audio initialization path."
+        ref: "./scripts/check.sh; build/check/verification-identity.txt#battery-snapshot-result, required-results"
+        status: pass
+    human_judgment: false
 
 duration: 45min
 completed: 2026-11-05
@@ -160,7 +159,7 @@ status: complete
 
 ## Issues Encountered
 
-The canonical `./scripts/check.sh` run completed 32 of 33 checks. Its only failure was `installed_macos_host` → `host_timing`, which aborted during `AVAudioPlayerNode` construction with an AVFAudio `comp != nullptr` assertion. The test uses manual/offline rendering and did not start audio output. The battery source and relocated installed journeys passed after the final Task 2 changes. The canonical script was not rerun after Task 2; the focused source and fresh relocation checks were rerun instead.
+The first canonical `./scripts/check.sh` attempt completed 32 of 33 checks because the sandbox hid the host's AudioToolbox component registry. A later cause-specific probe found 129 components outside the sandbox, and the final Phase 12 canonical run passed all 35 CTests and 42 required result rows, including the installed host route. See `12-04-SUMMARY.md` and `12-VALIDATION.md` for the final identity and scope.
 
 ## User Setup Required
 
@@ -168,7 +167,7 @@ None - no external service configuration required.
 
 ## Next Phase Readiness
 
-Ready for plan 12-02. Plan 12-04 still owns exact identity-bound qualification; the canonical host timing failure must be resolved or otherwise addressed before claiming qualification.
+Plan 12-02 and the remaining dependency-ordered plans were completed. Exact identity-bound qualification passed for the generated fixture on local macOS arm64; other battery layouts and targets remain outside the accepted scope.
 
 ---
 *Phase: 12-battery-backed-snapshot-and-save-recovery*

@@ -57,7 +57,7 @@ coverage:
     requirement: SAVE-08
     verification:
       - kind: integration
-        ref: "build/check/relocation-reports/relocate-libfuturo-relocate.d90ZfC.txt#battery-snapshot-recovery-marker"
+        ref: "build/check/verification-identity.txt#battery-snapshot-recovery-marker, installed_consumer_battery_snapshot"
         status: pass
     human_judgment: false
   - id: D3
@@ -76,7 +76,7 @@ coverage:
     requirement: QUAL-01
     verification:
       - kind: integration
-        ref: "build/check/relocation-reports/relocate-libfuturo-relocate.tzQ0a0.txt#macos-host-timing-marker, macos-host-audio-evidence"
+        ref: "build/check/verification-identity.txt#macos_host_report_ref (host_timing, host_audio, playback markers)"
         status: pass
       - kind: integration
         ref: "./scripts/check.sh; build/check/verification-identity.txt (35/35 CTests, 42/42 required results)"
@@ -130,11 +130,13 @@ Keep the AVFAudio acceptance test real and required. The failure came from the e
 
 ## Deviations from Plan
 
-None in implementation. The canonical gate was run outside the workspace sandbox after the controlled component-registry comparison established why the sandboxed invocation could not create `AVAudioPlayerNode`.
+The original plan implementation followed its task scope. A later code review found that the adapter accepted battery-backed layouts outside the exact qualified fixture. The Phase 12 review fix now checks the complete generated MMC1 fixture and pinned build identity before enabling battery snapshots; alternate MMC1 and MMC3 routes return `LF_UNSUPPORTED` before state or output buffers change. Source and installed tests and required evidence markers were updated, as detailed in `12-02-SUMMARY.md`.
+
+The canonical gate ran outside the workspace sandbox after a controlled component-registry comparison established why the sandboxed invocation could not create `AVAudioPlayerNode`.
 
 ## Issues Encountered
 
-The initial sandboxed canonical attempt aborted in AVFAudio before playback. A targeted `AudioComponentCount` probe returned zero in the sandbox and 129 outside it. The rerun passed `host_timing`, `host_audio`, real installed playback, all source and installed battery routes, 35/35 CTests, and 42/42 required result rows.
+The initial sandboxed canonical attempt aborted in AVFAudio before playback. A targeted `AudioComponentCount` probe returned zero in the sandbox and 129 outside it. The subsequent canonical run passed `host_timing`, `host_audio`, real installed playback, all source and installed battery routes, 35/35 CTests, and 42/42 required result rows. The latest timings and exact source/artifact identity are recorded in `build/check/verification-identity.txt`; its relocation report reference resolves the installed host and battery markers.
 
 ## User Setup Required
 
@@ -142,7 +144,7 @@ None.
 
 ## Next Phase Readiness
 
-Phase 12 requirements SNAP-06–08, SAVE-07–08, QUAL-01, and DOC-01 have passing source, installed, contract, and host evidence. Qualification remains limited to the exact Nesturbator v0.1.12 route on local macOS arm64; hosted CI, other hardware/platforms, process-restart restore, release, and publication were not performed or authorized.
+Phase 12 requirements SNAP-06–08, SAVE-07–08, QUAL-01, and DOC-01 have passing source, installed, contract, and host evidence. Qualification remains limited to the exact Nesturbator v0.1.12 generated MMC1 fixture route on local macOS arm64; other battery layouts and targets, hosted CI, hardware, process-restart restore, release, and publication were not performed or authorized.
 
 ---
 *Phase: 12-battery-backed-snapshot-and-save-recovery*

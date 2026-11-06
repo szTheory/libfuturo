@@ -9,7 +9,7 @@ requires:
     provides: Battery-backed restore journey and literal replay through source and relocated installed consumers
 provides:
   - Full active and durable state preservation checks after malformed and incompatible battery snapshot refusals
-  - Same-size foreign-content native identity refusal proof
+  - Fail-closed refusal of same-size alternate MMC1 and MMC3 battery layouts
   - Deliberate wrong-literal controls for progress, video, audio, and complete battery media
 affects: [12-03, 12-04, battery-snapshot-qualification]
 
@@ -25,14 +25,20 @@ tech-stack:
 key-files:
   created: []
   modified:
+    - src/nesturbator_adapter.c
+    - CMakeLists.txt
+    - cmake/ValidateRequiredResults.cmake
+    - scripts/check.sh
     - tests/nesturbator_save_fixture.h
     - tests/installed-consumer/nesturbator_save_fixture.h
     - tests/nesturbator_session.c
+    - tests/installed-consumer/CMakeLists.txt
     - tests/installed-consumer/nesturbator_session.c
+    - tests/installed-consumer/relocate-consumer.sh
 
 key-decisions:
-  - "Preserve the public API and native snapshot format; use equal-size generated MMC1 content to exercise native identity refusal."
-  - "Keep the installed consumer on public APIs while source-only instrumentation proves that the native restore call was reached."
+  - "Preserve the public API and native snapshot format; restrict battery snapshots to the complete generated MMC1 fixture identity."
+  - "Refuse alternate MMC1 content and MMC3 battery layouts before capture or native restore, preserving caller buffers and live machine continuation."
   - "Run intentional false expectations through the same battery replay assertion used by positive source and installed journeys."
 
 patterns-established:
@@ -53,14 +59,14 @@ coverage:
         status: pass
     human_judgment: false
   - id: D2
-    description: An equal-size alternate MMC1 snapshot with a distinct native ROM identity reaches native refusal and preserves the subject state vector.
+    description: Same-size alternate MMC1 content and a real battery-backed MMC3 layout are refused before capture or native restore; caller buffers, continuation, and complete battery media remain unchanged.
     requirement: SNAP-08
     verification:
       - kind: integration
-        ref: "source and installed battery journey marker: foreign=equal-size-native-rejected"
+        ref: "source and installed battery journey marker: foreign=altered-mmc1,mmc3-refused"
         status: pass
       - kind: integration
-        ref: "source native restore-attempt counter; installed public-API refusal route"
+        ref: "source and relocated installed public-API checks; unsupported-route continuation compared with untouched control"
         status: pass
     human_judgment: false
   - id: D3
@@ -72,14 +78,13 @@ coverage:
         status: pass
     human_judgment: false
   - id: D4
-    description: Phase-level exact identity qualification remains pending until the final canonical source and installed evidence gates.
+    description: The exact generated MMC1 fixture passes identity-bound source and relocated installed qualification on local macOS arm64, including required-result controls and host timing/audio evidence.
     requirement: QUAL-01
     verification:
       - kind: other
-        ref: "./scripts/check.sh result recorded in 12-01-SUMMARY.md; installed_macos_host/host_timing aborts during AVAudioPlayerNode construction before playback"
-        status: fail
-    human_judgment: true
-    rationale: "The in-scope plan checks pass, but the full host qualification route has a known platform audio-construction failure and final identity-bound qualification belongs to plan 12-04."
+        ref: "./scripts/check.sh; build/check/verification-identity.txt#battery-snapshot-result, required-results"
+        status: pass
+    human_judgment: false
 
 duration: 26min
 completed: 2026-11-05
@@ -101,8 +106,9 @@ status: complete
 ## Accomplishments
 
 - Added complete refusal-vector checks for malformed headers, truncation, incompatible identity, oversized envelopes, and corrupt native payloads. Source and installed routes verify continuation, full battery media and generation, selected save bytes, and every acknowledgment field before and after a fixed advance.
-- Added a same-size generated alternate MMC1 fixture. Its content and native ROM CRC differ while the LibFuturo envelope header remains equal; the subject rejects it after reaching native restore. The source attempt counter confirms the native call, and the installed route uses only public APIs.
+- Added a same-size alternate MMC1 fixture and a battery-backed MMC3 fixture. Both consumers now prove that unqualified battery layouts return `LF_UNSUPPORTED` before caller buffers or machine continuation change; the installed route uses only public APIs.
 - Added four deliberate wrong-expected controls for progress, active video, audio, and the last byte of complete media. Each produces its named assertion failure through the actual replay oracle; neither the source nor installed positive marker is emitted by the dedicated control mode.
+- Tightened adapter eligibility after code review so battery snapshots require the complete generated MMC1 fixture and pinned build identity. Source and installed controls prove altered MMC1 and MMC3 routes return `LF_UNSUPPORTED` before caller buffers or machine state change.
 
 ## Task Commits
 
@@ -115,22 +121,24 @@ status: complete
 
 - `tests/nesturbator_session.c` — source refusal vector, native-attempt proof, alternate-content refusal, and wrong-oracle control.
 - `tests/installed-consumer/nesturbator_session.c` — public-only installed versions of the same refusal and oracle checks.
+- `src/nesturbator_adapter.c` — exact-fixture and pinned-build eligibility preflight for battery-backed snapshots.
+- `cmake/ValidateRequiredResults.cmake`, `tests/installed-consumer/relocate-consumer.sh` — updated required marker and alternate-route refusal evidence.
 - `tests/nesturbator_save_fixture.h` — same-size alternate generated MMC1 fixture builder.
 - `tests/installed-consumer/nesturbator_save_fixture.h` — matching builder used by the relocated installed consumer.
 
 ## Decisions Made
 
-The foreign snapshot remains a negative refusal input only. No identity or checksum is rewritten to make it restore successfully, and no cross-instance restore route is introduced.
+The foreign content remains a negative refusal input only. No identity or checksum is rewritten to make it restore successfully, and no cross-instance restore route is introduced.
 
 ## Deviations from Plan
 
-The installed-consumer fixture header was also updated, although it was omitted from the plan's file list. The relocation route copies and builds that consumer independently, so it needs the alternate fixture builder mirrored locally. This keeps source and installed evidence equivalent without changing the shipped API.
+The installed-consumer fixture header was also updated, although it was omitted from the plan's file list. The relocation route copies and builds that consumer independently, so it needs the alternate fixture builder mirrored locally. This keeps source and installed evidence equivalent without changing the shipped API. A later code review found that the adapter accepted battery-backed layouts outside the exact qualified fixture. The reviewed fix narrows snapshot eligibility to the complete generated fixture identity, which makes a native-identity restore from a different battery layout unreachable through the public API; the source and installed controls now verify early `LF_UNSUPPORTED` refusal for alternate MMC1 and MMC3 routes.
 
-**Total deviations:** 1 required test-fixture mirror. No scope expansion.
+**Total deviations:** 2: the required installed-consumer fixture mirror and the post-review substitution of public eligibility refusals for the now-unreachable cross-layout native-identity route. No public API or native state format changed.
 
 ## Issues Encountered
 
-An explicit native ROM CRC comparison was added after inspecting the pinned native state header layout. This makes the identity difference directly observable in addition to proving that the full native payload differs. Final source build/CTest and a fresh installed relocation passed with this assertion present.
+The original plan used a same-size alternate MMC1 image to reach native ROM-identity refusal. Code review found that the documented qualification boundary permits battery snapshots only for the exact generated fixture. The plan acceptance was revised to require adapter eligibility refusal before native access; both public consumers check that behavior and compare subsequent continuation and battery media with untouched controls. The installed marker and required-result validator were updated. The final route is not a native-identity attempt and does not rewrite core identity or payload checksums.
 
 ## User Setup Required
 
@@ -138,7 +146,7 @@ None.
 
 ## Next Phase Readiness
 
-Plan 12-03 can now align the shared contract, profile, generated fixture oracle documentation, and requirement traceability. Phase qualification remains pending for plan 12-04; the canonical check's `installed_macos_host/host_timing` row still aborts while constructing `AVAudioPlayerNode`, before playback, as recorded by plan 12-01.
+The final canonical gate has since passed after a cause-specific environment check showed the workspace sandbox hid the AudioToolbox component registry. Phase 12 qualification now covers only the exact generated fixture and local macOS arm64 route; hosted CI, other targets, and other content routes remain unqualified.
 
 ---
 *Phase: 12-battery-backed-snapshot-and-save-recovery*
