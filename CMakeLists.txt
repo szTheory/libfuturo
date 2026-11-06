@@ -33,33 +33,199 @@ function(add_required_consumer_test test_name target_name)
 endfunction()
 
 find_package(Git QUIET)
-set(LIBFUTURO_BUILD_ID "unversioned")
+set(LIBFUTURO_GIT_REVISION "unversioned")
 if(GIT_FOUND)
   execute_process(
-    COMMAND "${GIT_EXECUTABLE}" rev-parse --short=12 HEAD
+    COMMAND "${GIT_EXECUTABLE}" rev-parse HEAD
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    RESULT_VARIABLE _git_result
-    OUTPUT_VARIABLE _git_revision
+    RESULT_VARIABLE _git_revision_result
+    OUTPUT_VARIABLE LIBFUTURO_GIT_REVISION
     OUTPUT_STRIP_TRAILING_WHITESPACE
     ERROR_QUIET
   )
-  if(_git_result EQUAL 0 AND NOT _git_revision STREQUAL "")
-    set(LIBFUTURO_BUILD_ID "${_git_revision}")
-    execute_process(
-      COMMAND "${GIT_EXECUTABLE}" status --porcelain
-      WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-      RESULT_VARIABLE _git_status_result
-      OUTPUT_VARIABLE _git_status
-      OUTPUT_STRIP_TRAILING_WHITESPACE
-      ERROR_QUIET
-    )
-    if(_git_status_result EQUAL 0 AND NOT _git_status STREQUAL "")
-      string(APPEND LIBFUTURO_BUILD_ID "-dirty")
-    endif()
+  if(NOT _git_revision_result EQUAL 0 OR
+     LIBFUTURO_GIT_REVISION STREQUAL "")
+    set(LIBFUTURO_GIT_REVISION "unversioned")
   endif()
 endif()
 
-add_library(libfuturo STATIC src/synthetic.c src/nesturbator_adapter.c)
+function(lf_build_fingerprint_record records_var record_name record_value)
+  string(SHA256 _record_hash "${record_value}")
+  set(_records "${${records_var}}")
+  list(APPEND _records "${record_name}=${_record_hash}")
+  set(${records_var} "${_records}" PARENT_SCOPE)
+endfunction()
+
+function(lf_compute_build_fingerprint target_name result_var)
+  set(_records "")
+  get_target_property(_target_sources "${target_name}" SOURCES)
+  if(NOT _target_sources OR _target_sources MATCHES "-NOTFOUND$")
+    message(FATAL_ERROR "Could not enumerate ${target_name} sources for its build identity")
+  endif()
+  set(_source_labels "")
+  foreach(_source IN LISTS _target_sources)
+    if(_source MATCHES "\\$<" OR IS_ABSOLUTE "${_source}")
+      message(FATAL_ERROR
+        "${target_name} source is not a repository-relative build input: ${_source}")
+    endif()
+    list(APPEND _source_labels "${_source}")
+  endforeach()
+  list(SORT _source_labels)
+  string(JOIN "\n" _source_manifest ${_source_labels})
+  lf_build_fingerprint_record(_records "target/${target_name}/sources"
+    "${_source_manifest}")
+
+  file(GLOB_RECURSE _project_headers CONFIGURE_DEPENDS
+    RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h")
+  set(_fingerprint_files
+    ${_source_labels}
+    ${_project_headers}
+    CMakeLists.txt
+    cmake/NesturbatorProbe.cmake
+    cmake/NesturbatorInstrumented.cmake)
+  if(LIBFUTURO_ENABLE_MUHTARI)
+    list(APPEND _fingerprint_files cmake/MuhtariProbe.cmake)
+  endif()
+  list(REMOVE_DUPLICATES _fingerprint_files)
+  list(SORT _fingerprint_files)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    ${_fingerprint_files})
+  foreach(_input IN LISTS _fingerprint_files)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_input}")
+      message(FATAL_ERROR "Missing ${target_name} build identity input: ${_input}")
+    endif()
+    file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/${_input}" _input_hash)
+    lf_build_fingerprint_record(_records "file/${_input}" "${_input_hash}")
+  endforeach()
+
+  foreach(_property COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES
+      INCLUDE_DIRECTORIES SYSTEM_INCLUDE_DIRECTORIES COMPILE_FEATURES
+      LINK_OPTIONS LINK_DIRECTORIES C_STANDARD C_STANDARD_REQUIRED
+      C_EXTENSIONS POSITION_INDEPENDENT_CODE C_VISIBILITY_PRESET
+      INTERPROCEDURAL_OPTIMIZATION)
+    get_target_property(_value "${target_name}" "${_property}")
+    if(NOT _value OR _value MATCHES "-NOTFOUND$")
+      set(_value "")
+    endif()
+    string(JOIN "\n" _joined_value ${_value})
+    string(REPLACE "${CMAKE_CURRENT_SOURCE_DIR}" "<source>" _joined_value
+      "${_joined_value}")
+    string(REPLACE "${CMAKE_BINARY_DIR}" "<build>" _joined_value
+      "${_joined_value}")
+    lf_build_fingerprint_record(_records
+      "target/${target_name}/${_property}" "${_joined_value}")
+  endforeach()
+
+  foreach(_variable CMAKE_BUILD_TYPE CMAKE_CONFIGURATION_TYPES CMAKE_C_STANDARD
+      CMAKE_C_STANDARD_REQUIRED CMAKE_C_EXTENSIONS CMAKE_C_COMPILER_ID
+      CMAKE_C_COMPILER_VERSION CMAKE_C_COMPILER_TARGET
+      CMAKE_C_COMPILER_ARCHITECTURE_ID CMAKE_C_COMPILER_FRONTEND_VARIANT
+      CMAKE_C_COMPILER_ARG1 CMAKE_C_COMPILER_LAUNCHER
+      CMAKE_C_COMPILER_EXTERNAL_TOOLCHAIN CMAKE_C_FLAGS CMAKE_C_FLAGS_DEBUG
+      CMAKE_C_FLAGS_RELEASE CMAKE_C_FLAGS_RELWITHDEBINFO
+      CMAKE_C_FLAGS_MINSIZEREL CMAKE_SYSTEM_NAME CMAKE_SYSTEM_PROCESSOR
+      CMAKE_SIZEOF_VOID_P CMAKE_C_BYTE_ORDER CMAKE_OSX_ARCHITECTURES
+      CMAKE_OSX_DEPLOYMENT_TARGET CMAKE_INTERPROCEDURAL_OPTIMIZATION
+      CMAKE_STATIC_LINKER_FLAGS CMAKE_STATIC_LINKER_FLAGS_DEBUG
+      CMAKE_STATIC_LINKER_FLAGS_RELEASE)
+    if(DEFINED ${_variable})
+      set(_value "${${_variable}}")
+    else()
+      set(_value "")
+    endif()
+    string(REPLACE "${CMAKE_CURRENT_SOURCE_DIR}" "<source>" _value "${_value}")
+    string(REPLACE "${CMAKE_BINARY_DIR}" "<build>" _value "${_value}")
+    lf_build_fingerprint_record(_records "toolchain/${_variable}" "${_value}")
+  endforeach()
+
+  if(DEFINED CMAKE_C_COMPILER_LAUNCHER AND
+     NOT "${CMAKE_C_COMPILER_LAUNCHER}" STREQUAL "")
+    foreach(_launcher IN LISTS CMAKE_C_COMPILER_LAUNCHER)
+      get_filename_component(_launcher_name "${_launcher}" NAME)
+      execute_process(COMMAND "${_launcher}" --version
+        RESULT_VARIABLE _launcher_result
+        OUTPUT_VARIABLE _launcher_output
+        ERROR_VARIABLE _launcher_error
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_STRIP_TRAILING_WHITESPACE)
+      lf_build_fingerprint_record(_records "toolchain/compiler-launcher/name"
+        "${_launcher_name}")
+      lf_build_fingerprint_record(_records "toolchain/compiler-launcher/version"
+        "${_launcher_result}:${_launcher_output}:${_launcher_error}")
+    endforeach()
+  endif()
+
+  foreach(_variable CMAKE_OSX_SYSROOT CMAKE_SYSROOT CMAKE_SYSROOT_COMPILE
+      CMAKE_SYSROOT_LINK)
+    if(DEFINED ${_variable} AND NOT "${${_variable}}" STREQUAL "")
+      get_filename_component(_value "${${_variable}}" NAME)
+    else()
+      set(_value "default")
+    endif()
+    lf_build_fingerprint_record(_records "toolchain/${_variable}" "${_value}")
+  endforeach()
+
+  get_filename_component(_compiler_name "${CMAKE_C_COMPILER}" NAME)
+  lf_build_fingerprint_record(_records "toolchain/compiler-name" "${_compiler_name}")
+  execute_process(COMMAND "${CMAKE_C_COMPILER}" --version
+    RESULT_VARIABLE _compiler_version_result
+    OUTPUT_VARIABLE _compiler_version_output
+    ERROR_VARIABLE _compiler_version_error
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_STRIP_TRAILING_WHITESPACE)
+  lf_build_fingerprint_record(_records "toolchain/compiler-version-result"
+    "${_compiler_version_result}")
+  lf_build_fingerprint_record(_records "toolchain/compiler-version-output"
+    "${_compiler_version_output}\n${_compiler_version_error}")
+
+  foreach(_tool CMAKE_AR CMAKE_RANLIB)
+    if(DEFINED ${_tool} AND NOT "${${_tool}}" STREQUAL "")
+      get_filename_component(_tool_name "${${_tool}}" NAME)
+      execute_process(COMMAND "${${_tool}}" --version
+        RESULT_VARIABLE _tool_version_result
+        OUTPUT_VARIABLE _tool_version_output
+        ERROR_VARIABLE _tool_version_error
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_STRIP_TRAILING_WHITESPACE)
+      lf_build_fingerprint_record(_records "toolchain/${_tool}/name"
+        "${_tool_name}")
+      lf_build_fingerprint_record(_records "toolchain/${_tool}/version-result"
+        "${_tool_version_result}")
+      lf_build_fingerprint_record(_records "toolchain/${_tool}/version-output"
+        "${_tool_version_output}\n${_tool_version_error}")
+    endif()
+  endforeach()
+
+  if(APPLE)
+    foreach(_sdk_query --show-sdk-version --show-sdk-build-version)
+      execute_process(COMMAND xcrun --sdk macosx "${_sdk_query}"
+        RESULT_VARIABLE _sdk_result
+        OUTPUT_VARIABLE _sdk_output
+        ERROR_VARIABLE _sdk_error
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_STRIP_TRAILING_WHITESPACE)
+      lf_build_fingerprint_record(_records "toolchain/macos-sdk/${_sdk_query}"
+        "${_sdk_result}:${_sdk_output}:${_sdk_error}")
+    endforeach()
+  endif()
+
+  lf_build_fingerprint_record(_records "source/git-revision"
+    "${LIBFUTURO_GIT_REVISION}")
+  lf_build_fingerprint_record(_records "source/nesturbator-revision"
+    "${_nesturbator_verified_revision}")
+  list(SORT _records)
+  string(JOIN "\n" _manifest ${_records})
+  string(SHA256 _fingerprint "${_manifest}")
+  set(${result_var} "sha256:${_fingerprint}" PARENT_SCOPE)
+endfunction()
+
+add_library(libfuturo STATIC
+  src/synthetic.c
+  src/nesturbator_adapter.c
+  src/sha256.c
+)
 add_library(libfuturo::libfuturo ALIAS libfuturo)
 target_link_libraries(libfuturo PRIVATE nesturbator::nesturbator)
 if(LIBFUTURO_ENABLE_MUHTARI)
@@ -77,20 +243,29 @@ target_include_directories(libfuturo PUBLIC
   "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
 )
 target_compile_definitions(libfuturo PRIVATE
-  "LF_BUILD_ID=\"${LIBFUTURO_BUILD_ID}\""
   "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
 
 # Keep the installed library free of test-only sanitizer runtime requirements.
 # Local conformance and behavior tests link this private instrumented build.
-add_library(libfuturo_test STATIC src/synthetic.c src/nesturbator_adapter.c)
+add_library(libfuturo_test STATIC
+  src/synthetic.c
+  src/nesturbator_adapter.c
+  src/sha256.c
+)
 target_link_libraries(libfuturo_test PRIVATE nesturbator_instrumented)
 target_include_directories(libfuturo_test PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
 target_compile_definitions(libfuturo_test PRIVATE
   LF_NESTURBATOR_TESTING=1
-  "LF_BUILD_ID=\"${LIBFUTURO_BUILD_ID}\""
   "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
+
+lf_compute_build_fingerprint(libfuturo _libfuturo_build_id)
+lf_compute_build_fingerprint(libfuturo_test _libfuturo_test_build_id)
+target_compile_definitions(libfuturo PRIVATE
+  "LF_BUILD_ID=\"${_libfuturo_build_id}\"")
+target_compile_definitions(libfuturo_test PRIVATE
+  "LF_BUILD_ID=\"${_libfuturo_test_build_id}\"")
 
 set(_libfuturo_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/libfuturo")
 set(LIBFUTURO_NESTURBATOR_CMAKE_DIR
@@ -383,6 +558,18 @@ set_tests_properties(nesturbator_snapshot_replay PROPERTIES
     "nesturbator_snapshot_replay: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom capability,capture,replay=frame3,ticks2144304,av-literal result=pass"
   TIMEOUT 60
 )
+add_test(
+  NAME nesturbator_fresh_process_snapshot
+  COMMAND /bin/sh
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/nesturbator_fresh_process_supervisor.sh"
+    "$<TARGET_FILE:nesturbator_session>"
+)
+file(APPEND "${_required_tests}" "nesturbator_fresh_process_snapshot\n")
+file(APPEND "${_required_targets}" "nesturbator_session\n")
+set_tests_properties(nesturbator_fresh_process_snapshot PROPERTIES
+  PASS_REGULAR_EXPRESSION "event=supervisor-success"
+  TIMEOUT 120
+)
 add_required_consumer_test(nesturbator_snapshot_refusals nesturbator_session
   --snapshot-refusals
 )
@@ -528,16 +715,19 @@ function(add_conformance_variant executable_name library_name variant_definition
   add_library(${library_name} STATIC
     src/synthetic.c
     src/nesturbator_adapter.c
+    src/sha256.c
   )
   target_link_libraries(${library_name} PRIVATE nesturbator::nesturbator)
   target_include_directories(${library_name} PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
   )
   target_compile_definitions(${library_name} PRIVATE
-    "LF_BUILD_ID=\"${LIBFUTURO_BUILD_ID}\""
     "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\""
     "${variant_definition}=1"
   )
+  lf_compute_build_fingerprint(${library_name} _variant_build_id)
+  target_compile_definitions(${library_name} PRIVATE
+    "LF_BUILD_ID=\"${_variant_build_id}\"")
   add_executable(${executable_name} tests/conformance.c)
   target_link_libraries(${executable_name} PRIVATE ${library_name})
 endfunction()
