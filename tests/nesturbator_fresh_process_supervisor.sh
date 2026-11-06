@@ -199,6 +199,23 @@ append_event "event=b-exit status=$b_status"
 if [ "$b_status" -ne 0 ]; then
   fail b-nonzero
 fi
+
+if [ -z "${LF_FRESH_PROCESS_TEST_FIXTURE:-}" ]; then
+  snapshot_cases='valid_exact_extent empty_extent truncated_header truncated_snapshot oversized_extent extent_overflow encoded_total_overflow declared_total_mismatch native_extent_mismatch bad_magic bad_header_extent unsupported_version native_state_format core_abi behavior_revision core_build libfuturo_build profile configuration options content_extent frame_overflow pending_input continuation_flags native_payload_corrupt content_digest'
+  for snapshot_case in $snapshot_cases; do
+    case_count=$(awk -v name="$snapshot_case" \
+      '$0 ~ "^event=snapshot-case name=" name " " &&
+       $0 ~ " result=pass continuation=literal($| )" { count += 1 }
+       END { print count + 0 }' "$b_output")
+    if [ "$case_count" -ne 1 ]; then
+      fail "b-refusal-case-$snapshot_case"
+    fi
+    awk -v name="$snapshot_case" \
+      '$0 ~ "^event=snapshot-case name=" name " " &&
+       $0 ~ " result=pass continuation=literal($| )" { print }' \
+      "$b_output" >> "$events"
+  done
+fi
 b_close_count=$(exact_event_count "$b_output" '^event=checkpoint-reopened ')
 b_pass_count=$(exact_event_count "$b_output" '^nesturbator_snapshot_process_b: .*result=pass$')
 b_digest=$(awk '/^event=checkpoint-reopened / { sub(/^sha256=/, "", $3); print $3 }' "$b_output")
