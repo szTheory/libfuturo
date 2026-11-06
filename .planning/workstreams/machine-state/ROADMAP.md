@@ -51,12 +51,12 @@
 4. Both consumer routes refuse wrong LibFuturo/core build, wrong profile, wrong effective configuration/options, different content of the same byte length, and corrupt or truncated checkpoint inputs before receiver mutation. Independent literal continuation after each refused restore proves the receiver was preserved.
 5. Both routes produce required evidence bound to the exact release/source, LibFuturo/core builds, envelope/native format, profile/configuration, content digest, local macOS arm64 target, and consumer/package artifacts. Missing, mismatched, or failed required evidence rejects qualification. A consumer reading the public snapshot contract and Nesturbator profile finds the same identity policy, epoch limit, host-owned I/O, orderly-restart boundary, and evidence limits.
 
-**Plans:** 1/5 plans executed
+**Plans:** 2/5 plans executed
 **Wave 1**
 - [x] 13-01-PLAN.md
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 13-02-PLAN.md
+- [x] 13-02-PLAN.md
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 13-03-PLAN.md
@@ -94,7 +94,7 @@ The phase plan must name the executable consumer commands, checkpoint lifecycle 
 |-------|-----------|----------------|--------|-----------|
 | 11. In-Process Snapshot Capture and Restore | v1.4 | 4/4 | Complete | 2026-11-05 |
 | 12. Battery-Backed Snapshot and Save Recovery | v1.5 | 4/4 | Complete | 2026-11-05 |
-| 13. Battery-Free Fresh-Process Snapshot Restore | v1.6 | 1/5 | In Progress | - |
+| 13. Battery-Free Fresh-Process Snapshot Restore | v1.6 | 2/5 | In Progress | - |
 
 ## Current Workstream State
 

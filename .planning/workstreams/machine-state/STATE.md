@@ -5,16 +5,16 @@ milestone_name: Battery-Free Fresh-Process Snapshot Restore
 current_phase: 13
 current_phase_name: Battery-Free Fresh-Process Snapshot Restore
 status: executing
-stopped_at: Completed 13-01-PLAN.md
-last_updated: "2026-11-06T13:43:43.616Z"
+stopped_at: Completed 13-02-PLAN.md
+last_updated: "2026-11-06T14:03:06.375Z"
 last_activity: 2026-11-06
-last_activity_desc: Plan 13-01 completed; Plan 13-02 is ready
-state_head: 37aac0770b8ab42444a38e8ac5d3ffb6837c1193
+last_activity_desc: Plan 13-02 completed; Plan 13-03 ready
+state_head: bedf05a5257ed57ee9c11b37de7faa0278cc7d73
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 5
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -30,9 +30,9 @@ See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v
 ## Current Position
 
 Phase: 13 (Battery-Free Fresh-Process Snapshot Restore) — EXECUTING
-Plan: 2 of 5
+Plan: 3 of 5
 Status: Ready to execute
-Last activity: 2026-11-06 — Phase 13 execution started
+Last activity: 2026-11-06 — Phase 13 Plan 13-02 completed; Plan 13-03 ready
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -56,6 +56,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 12 P03 | 6 min | 2 tasks | 5 files |
 | Phase 12 P04 | 39 min | 3 tasks | 7 files |
 | Phase 13 P01 | 35 min | 2 tasks | 7 files |
+| Phase 13 P02 | 15min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -93,6 +94,7 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 11]: Keep the installed snapshot proof inside the existing save/restart relocation route and bind its marker to the moved package artifacts. — This gives the downstream public API a second consumer proof while retaining one relocation staging and reporting pipeline.
 - [Phase 12]: The shared media generation is profile-defined; only the exact Nesturbator route specifies its changed-byte and identical-byte restore deltas. — The same public contract serves cores with different media-change semantics, while this pin has tested exact restore effects.
 - [Phase 12]: A battery restore changes machine and profile-defined media state, but host durable acknowledgments remain host-owned and advance only after exact reopen and verification. — The consumer must preserve the previously selected save through restore and the tested pre-rename staging failure.
+- [Phase 13]: Keep checkpoint hashing in the host supervisor for the installed route. — The installed consumer exercises only the public API and verifies checkpoint length; the shared supervisor independently hashes bytes before and after Process B without adding a private crypto dependency.
 
 ### Pending Todos
 
@@ -112,11 +114,11 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-**Last session:** 2026-11-06T13:43:43.601Z
-**Stopped At:** Completed 13-01-PLAN.md
+**Last session:** 2026-11-06T14:00:42.596Z
+**Stopped At:** Completed 13-02-PLAN.md
 **Next actor:** Maintainer
-**Next command:** $gsd-execute-phase 13 --ws machine-state — continue at Plan 13-02
-**Resume File:** 13-02-PLAN.md
+**Next command:** $gsd-execute-phase 13 --ws machine-state — continue at Plan 13-03
+**Resume File:** 13-03-PLAN.md
 
 ## Operator Next Steps
 
