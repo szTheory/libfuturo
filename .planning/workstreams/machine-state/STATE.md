@@ -5,17 +5,17 @@ milestone_name: Battery-Free Fresh-Process Snapshot Restore
 current_phase: 13
 current_phase_name: Battery-Free Fresh-Process Snapshot Restore
 status: executing
-stopped_at: Completed 13-03-PLAN.md
-last_updated: "2026-11-06T14:38:40.572Z"
+stopped_at: Completed 13-04-PLAN.md
+last_updated: "2026-11-06T15:38:42Z"
 last_activity: 2026-11-06
-last_activity_desc: Phase 13 Plan 13-03 completed; Plan 13-04 ready
+last_activity_desc: Phase 13 Plan 13-04 completed; Plan 13-05 ready
 state_head: cdc3cb044aae7153765aa99ff90ebbf9b2e2ee28
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 5
-  completed_plans: 3
-  percent: 0
+  completed_plans: 4
+  percent: 80
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v
 ## Current Position
 
 Phase: 13 (Battery-Free Fresh-Process Snapshot Restore) — EXECUTING
-Plan: 4 of 5
+Plan: 5 of 5
 Status: Ready to execute
-Last activity: 2026-11-06 — Phase 13 Plan 13-03 completed; Plan 13-04 ready
+Last activity: 2026-11-06 — Phase 13 Plan 13-04 completed; Plan 13-05 ready
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [████████░░] 80%
 
 
 ## Performance Metrics
@@ -58,6 +58,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 13 P01 | 35 min | 2 tasks | 7 files |
 | Phase 13 P02 | 15min | 2 tasks | 5 files |
 | Phase 13 P03 | 20 min | 2 tasks | 4 files |
+| Phase 13 P04 | 57 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -98,11 +99,12 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 13]: Keep checkpoint hashing in the host supervisor for the installed route. — The installed consumer exercises only the public API and verifies checkpoint length; the shared supervisor independently hashes bytes before and after Process B without adding a private crypto dependency.
 - [Phase 13]: Only the source consumer uses the private restore-attempt counter; the installed consumer reports public status and literal continuation without attributing an internal guard.
 - [Phase 13]: The same-length content negative control changes one CHR byte in the generated battery-free NROM fixture and confirms the selected profile/configuration still loads it.
+- [Phase 13]: Bind the installed fresh-process executable hash to its route-specific report field. — The general relocation consumer is a separate executable and is not the Process B artifact.
 
 ### Pending Todos
 
 - No remaining Phase 12 implementation, verification, or audit tasks. All four plans, phase-goal verification, and the v1.5 milestone audit are complete and archived.
-- The approved v1.6 requirements, Phase 13 decisions, and five reviewed plans are committed. Plan 13-01 is complete with passing source restart and supervisor controls; Plans 13-02 through 13-05 remain. Shared requirements stay open until their remaining plans finish. Next is Plan 13-02 from the saved plan.
+- The approved v1.6 requirements, Phase 13 decisions, and five reviewed plans are committed. Plans 13-01 through 13-04 are complete; Plan 13-05 remains. Shared requirements stay open until the final plan finishes. Next is Plan 13-05 from the saved plan.
 - No remaining v1.4 tasks. The milestone roadmap, requirements, audit, and Phase 11 records are archived under milestones/.
 
 ### Blockers/Concerns
@@ -114,16 +116,17 @@ Progress: [░░░░░░░░░░] 0%
 - The v1.5 audit passed 7/7 requirements, 4/4 integration paths, and 4/4 end-to-end flows. Its source identity covers the tracked diff rather than the full tree; the recorded check found no preserved untracked files under `src`, `include`, `tests`, `cmake`, or `scripts`.
 - Hosted allowance remains spent. No sibling-repository changes/runs, hosted CI, hardware, release, or publication is authorized; existing external stops remain in force.
 - The initial sandboxed `./scripts/check.sh` attempt failed before playback because the workspace sandbox hid registered AudioToolbox components. An unchanged canonical run with the required system component access passed installed host timing/audio and playback, the battery routes, 35/35 CTests, and 42/42 required results. No tests were skipped or weakened.
+- The Phase 13 canonical check passed on local macOS arm64 with host audio access: 37/37 CTests and 46/46 required results, including the source and relocated installed fresh-process routes.
 
 ## Session Continuity
 
-**Last session:** 2026-11-06T14:36:14.744Z
-**Stopped At:** Completed 13-03-PLAN.md
+**Last session:** 2026-11-06T15:38:42Z
+**Stopped At:** Completed 13-04-PLAN.md
 **Next actor:** Agent
-**Next command:** $gsd-execute-phase 13 --ws machine-state — continue at Plan 13-04
+**Next command:** $gsd-execute-phase 13 --ws machine-state — continue at Plan 13-05
 **Resume File:** None
 
 ## Operator Next Steps
 
 
-- Continue with `$gsd-execute-phase 13 --ws machine-state` to execute Plan 13-04, which adds fail-closed validation for the source and installed reports.
+- Continue with `$gsd-execute-phase 13 --ws machine-state` to execute Plan 13-05, which aligns the public contract and Nesturbator profile with the verified snapshot identity and evidence boundary.
