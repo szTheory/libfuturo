@@ -4,16 +4,16 @@ milestone: v1.6
 milestone_name: Battery-Free Fresh-Process Snapshot Restore
 current_phase: 13
 current_phase_name: Battery-Free Fresh-Process Snapshot Restore
-status: planning
-stopped_at: Phase 13 context gathered
-last_updated: "2026-11-06T03:58:10.520Z"
+status: Ready to execute; implementation has not started
+stopped_at: Phase 13 planning complete; five plans ready to execute
+last_updated: "2026-11-06T05:36:53.209Z"
 last_activity: 2026-11-06
-last_activity_desc: Phase 13 roadmap created; all seven v1.6 requirements mapped
-state_head: aed465b7bcdded12a69caa54c47dafeef261f724
+last_activity_desc: Phase 13 planning complete; five plans verified and coverage checked
+state_head: 1205b3d760da7f35ad176d9c9f76d3e34983ec45
 progress:
   total_phases: 1
   completed_phases: 0
-  total_plans: 0
+  total_plans: 5
   completed_plans: 0
   percent: 0
 ---
@@ -25,14 +25,14 @@ progress:
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.5 requirements archive](milestones/v1.5-REQUIREMENTS.md) and [roadmap archive](milestones/v1.5-ROADMAP.md) for this workstream's completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for the rationale, source map, alternatives, and future identity boundaries. The [v1.4 requirements archive](milestones/v1.4-REQUIREMENTS.md) retains the completed baseline.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.6 Phase 13 — Battery-Free Fresh-Process Snapshot Restore; requirements and roadmap recorded, implementation not started
+**Current focus:** v1.6 Phase 13 — five plans ready for execution; implementation not started
 
 ## Current Position
 
-Phase: 13 of 13 (Battery-Free Fresh-Process Snapshot Restore); 1 phase in v1.6
-Plan: Not started (TBD)
-Status: Roadmap committed; ready for Phase 13 discussion
-Last activity: 2026-11-06 — Phase 13 roadmap created with all seven approved requirements mapped
+Phase: 13 (Battery-Free Fresh-Process Snapshot Restore) — READY TO EXECUTE
+Plan: Not started (five plans ready for execution)
+Status: Ready to execute; implementation has not started
+Last activity: 2026-11-06 — Phase 13 planning complete; five plans verified and coverage checked
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -111,10 +111,10 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-**Last session:** 2026-11-06T03:58:10.506Z
-**Stopped At:** Phase 13 context gathered
+**Last session:** 2026-11-06T05:36:52.957Z
+**Stopped At:** Phase 13 planning complete; five plans ready to execute
 **Next actor:** Maintainer
-**Next command:** `$gsd-discuss-phase 13 --ws machine-state` — record Phase 13 implementation decisions before detailed planning; do not restart milestone selection.
+**Next command:** $gsd-execute-phase 13 --ws machine-state — execute the five reviewed plans
 **Resume File:** .planning/workstreams/machine-state/phases/13-battery-free-fresh-process-snapshot-restore/13-CONTEXT.md
 
 ## Operator Next Steps
