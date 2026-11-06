@@ -1,21 +1,21 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.6
+milestone_name: Battery-Free Fresh-Process Snapshot Restore
 current_phase: 13
 current_phase_name: Battery-Free Fresh-Process Snapshot Restore
 status: planning
-stopped_at: v1.6 Phase 13 roadmap created; awaiting current workflow review
-last_updated: "2026-11-06T03:31:58Z"
+stopped_at: v1.6 Phase 13 roadmap committed; next is Phase 13 discussion
+last_updated: "2026-11-06T03:39:20.179Z"
 last_activity: 2026-11-06
 last_activity_desc: Phase 13 roadmap created; all seven v1.6 requirements mapped
-state_head: 9ecc850cf8eda76752917816315f0d656ee59c8c
+state_head: 3b60d283c2e5f90c1b817104ba33e87504b5d1b4
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
   percent: 0
-milestone_name: Battery-Free Fresh-Process Snapshot Restore
 ---
 
 # Project State
@@ -31,7 +31,7 @@ See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v
 
 Phase: 13 of 13 (Battery-Free Fresh-Process Snapshot Restore); 1 phase in v1.6
 Plan: Not started (TBD)
-Status: Roadmap created; ready for phase discussion after current workflow review
+Status: Roadmap committed; ready for Phase 13 discussion
 Last activity: 2026-11-06 — Phase 13 roadmap created with all seven approved requirements mapped
 
 Progress: [░░░░░░░░░░] 0%
@@ -96,7 +96,7 @@ Progress: [░░░░░░░░░░] 0%
 ### Pending Todos
 
 - No remaining Phase 12 implementation, verification, or audit tasks. All four plans, phase-goal verification, and the v1.5 milestone audit are complete and archived.
-- The approved v1.6 requirements and one-phase Phase 13 roadmap are recorded. Complete roadmap review in the already-open workflow, then discuss Phase 13 before detailed planning. Implementation and verification have not started; no requirements are marked complete.
+- The approved v1.6 requirements and one-phase Phase 13 roadmap are committed. Implementation and verification have not started; no requirements are marked complete. Next is Phase 13 discussion before detailed planning.
 - No remaining v1.4 tasks. The milestone roadmap, requirements, audit, and Phase 11 records are archived under milestones/.
 
 ### Blockers/Concerns
@@ -111,13 +111,13 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-**Last session:** 2026-11-06T03:31:58Z
-**Stopped At:** v1.6 Phase 13 roadmap created; awaiting current workflow review
-**Next actor:** Current GSD workflow presents the roadmap for review; maintainer starts phase discussion after that boundary
+**Last session:** 2026-11-06T03:39:20.166Z
+**Stopped At:** v1.6 Phase 13 roadmap committed; next is Phase 13 discussion
+**Next actor:** Maintainer
 **Next command:** `$gsd-discuss-phase 13 --ws machine-state` — record Phase 13 implementation decisions before detailed planning; do not restart milestone selection.
-**Resume File:** STATE.md
+**Resume File:** ROADMAP.md
 
 ## Operator Next Steps
 
 
-- Review the recorded v1.6 Phase 13 roadmap in the current workflow, then use `$gsd-discuss-phase 13 --ws machine-state`. No tests/builds or implementation were run during roadmapping. Decisions and current position are preserved in this workstream's requirements, roadmap, and state; the current workflow owns committing the planning changes.
+- Continue with `$gsd-discuss-phase 13 --ws machine-state` to record Phase 13 implementation decisions before detailed planning. No tests/builds or implementation were run during milestone selection. Decisions and current position are preserved in the committed workstream requirements, roadmap, and state.

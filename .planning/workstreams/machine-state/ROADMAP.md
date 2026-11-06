@@ -84,6 +84,6 @@ The phase plan must name the executable consumer commands, checkpoint lifecycle 
 
 ## Current Workstream State
 
-v1.6 is selected and all seven approved requirements map exactly once to Phase 13. No Phase 13 implementation or verification has started. After roadmap review in the current workflow, `$gsd-discuss-phase 13 --ws machine-state` records the phase's implementation decisions before detailed planning. Do not restart milestone selection. The separate v1.3 gameplay release gate remains blocked and unchanged; details are in the [v1.3 workstream roadmap](../nes-through-libfuturo/ROADMAP.md).
+v1.6 is selected and all seven approved requirements map exactly once to Phase 13. The requirements and roadmap are reviewed and committed; no Phase 13 implementation or verification has started. Next, `$gsd-discuss-phase 13 --ws machine-state` records the phase's implementation decisions before detailed planning. Do not restart milestone selection. The separate v1.3 gameplay release gate remains blocked and unchanged; details are in the [v1.3 workstream roadmap](../nes-through-libfuturo/ROADMAP.md).
 
 The [rolling product roadmap](../../PRODUCT-ROADMAP.md) owns immediate, near, mid, and long-term direction. The [machine-state knowledge reference](../../notes/machine-state-knowledge.md) retains source-backed findings and identity limits.
