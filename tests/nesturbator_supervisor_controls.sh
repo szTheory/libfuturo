@@ -23,6 +23,31 @@ fixture_sha256() {
   fi
 }
 
+write_checkpoint_field() {
+  offset=$1
+  encoded=$2
+  printf "$encoded" | dd of="$path" bs=1 seek="$offset" conv=notrunc 2>/dev/null
+}
+
+write_valid_checkpoint() {
+  path=$1
+  dd if=/dev/zero of="$path" bs=389 count=1 2>/dev/null || return 2
+  write_checkpoint_field 0 'LFSNAP2\000' || return 2
+  write_checkpoint_field 8 '\002\000\000\000' || return 2
+  write_checkpoint_field 12 '\204\001\000\000' || return 2
+  write_checkpoint_field 16 '\205\001\000\000\000\000\000\000' || return 2
+  write_checkpoint_field 24 '\001\000\000\000\000\000\000\000' || return 2
+  write_checkpoint_field 32 '\003\000\000\000' || return 2
+  write_checkpoint_field 36 '\001\000\000\000' || return 2
+  write_checkpoint_field 40 '\011\000\000\000' || return 2
+  write_checkpoint_field 44 'nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3' || return 2
+  write_checkpoint_field 108 'sha256:0000000000000000000000000000000000000000000000000000000000000000' || return 2
+  write_checkpoint_field 188 'nesturbator-ntsc-v1' || return 2
+  write_checkpoint_field 220 'nesturbator-default' || return 2
+  write_checkpoint_field 252 'nesturbator-options-none-v1' || return 2
+  write_checkpoint_field 356 '\020\140\000\000\000\000\000\000' || return 2
+}
+
 fixture_capture() {
   path=$1
   mode=$2
@@ -31,7 +56,11 @@ fixture_capture() {
     sleep 30
     return $?
   fi
-  printf 'controlled checkpoint bytes\n' > "$path" || return 2
+  if [ "$mode" = valid ]; then
+    write_valid_checkpoint "$path" || return 2
+  else
+    printf 'controlled checkpoint bytes\n' > "$path" || return 2
+  fi
   bytes=$(wc -c < "$path" | tr -d '[:space:]')
   digest=$(fixture_sha256 "$path") || return 2
   case $mode in

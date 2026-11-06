@@ -131,6 +131,26 @@ sha256_file() {
   fi
 }
 
+snapshot_header_bytes() {
+  dd if="$checkpoint" bs=1 skip="$1" count="$2" 2>/dev/null
+}
+
+snapshot_header_string() {
+  snapshot_header_bytes "$1" "$2" | tr -d '\000'
+}
+
+snapshot_header_u32() {
+  od -An -tu4 -j "$1" -N4 "$checkpoint" | tr -d '[:space:]'
+}
+
+snapshot_header_u64() {
+  od -An -tu8 -j "$1" -N8 "$checkpoint" | tr -d '[:space:]'
+}
+
+snapshot_header_hex() {
+  od -An -v -tx1 -j "$1" -N "$2" "$checkpoint" | tr -d '[:space:]'
+}
+
 append_event 'event=supervisor-start'
 append_event 'event=a-start'
 start_child capture "$checkpoint" "$a_output"
@@ -181,6 +201,39 @@ if [ "$actual_bytes" != "$close_bytes" ] ||
 fi
 close_digest=$actual_digest
 append_event "event=checkpoint-close bytes=$close_bytes sha256=$close_digest"
+
+snapshot_magic=$(snapshot_header_string 0 8)
+snapshot_version=$(snapshot_header_u32 8)
+snapshot_header_size=$(snapshot_header_u32 12)
+snapshot_total_size=$(snapshot_header_u64 16)
+snapshot_native_size=$(snapshot_header_u64 24)
+snapshot_state_format=$(snapshot_header_u32 32)
+snapshot_core_abi=$(snapshot_header_u32 36)
+snapshot_behavior=$(snapshot_header_u32 40)
+snapshot_core_build=$(snapshot_header_string 44 64)
+snapshot_libfuturo_build=$(snapshot_header_string 108 80)
+snapshot_profile=$(snapshot_header_string 188 32)
+snapshot_configuration=$(snapshot_header_string 220 32)
+snapshot_options=$(snapshot_header_string 252 32)
+snapshot_content_digest=$(snapshot_header_hex 284 32)
+snapshot_content_bytes=$(snapshot_header_u64 356)
+case "$snapshot_content_digest" in *[!0-9a-f]*) fail invalid-content-digest ;; esac
+if [ "${#snapshot_content_digest}" -ne 64 ] ||
+   [ "$snapshot_magic" != LFSNAP2 ] || [ "$snapshot_version" != 2 ] ||
+   [ "$snapshot_header_size" != 388 ] ||
+   [ "$snapshot_total_size" != "$close_bytes" ] ||
+   [ "$snapshot_native_size" -ne "$((close_bytes - 388))" ] ||
+   [ "$snapshot_state_format" != 3 ] || [ "$snapshot_core_abi" != 1 ] ||
+   [ "$snapshot_behavior" != 9 ] ||
+   [ "$snapshot_core_build" != nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 ] ||
+   [ -z "$snapshot_libfuturo_build" ] ||
+   [ "$snapshot_profile" != nesturbator-ntsc-v1 ] ||
+   [ "$snapshot_configuration" != nesturbator-default ] ||
+   [ "$snapshot_options" != nesturbator-options-none-v1 ] ||
+   [ "$snapshot_content_bytes" != 24592 ]; then
+  fail checkpoint-runtime-identity
+fi
+append_event "event=snapshot-identity envelope-version=$snapshot_version header-bytes=$snapshot_header_size total-bytes=$snapshot_total_size native-bytes=$snapshot_native_size state-format=$snapshot_state_format core-abi=$snapshot_core_abi behavior-revision=$snapshot_behavior core-build=$snapshot_core_build libfuturo-build=$snapshot_libfuturo_build profile=$snapshot_profile configuration=$snapshot_configuration options=$snapshot_options content-bytes=$snapshot_content_bytes content-sha256=$snapshot_content_digest"
 append_event 'event=instance-destroyed'
 append_event 'event=a-success-closed-and-destroyed'
 
