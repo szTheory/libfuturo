@@ -613,6 +613,25 @@ set_tests_properties(nesturbator_fresh_process_snapshot PROPERTIES
   TIMEOUT 120
 )
 add_test(
+  NAME nesturbator_battery_fresh_process_snapshot
+  COMMAND "${CMAKE_COMMAND}"
+    "-DNESTURBATOR_SESSION_EXE=$<TARGET_FILE:nesturbator_session>"
+    "-DSOURCE_LIBFUTURO_ARCHIVE=$<TARGET_FILE:libfuturo_test>"
+    "-DSOURCE_NESTURBATOR_ARCHIVE=$<TARGET_FILE:nesturbator::nesturbator>"
+    "-DSOURCE_SUPERVISOR=${CMAKE_CURRENT_SOURCE_DIR}/tests/nesturbator_fresh_process_supervisor.sh"
+    "-DSOURCE_PROCESS_HELPER=${CMAKE_CURRENT_SOURCE_DIR}/scripts/process-tree-cleanup.sh"
+    "-DSOURCE_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+    "-DSOURCE_REPORT=${CMAKE_CURRENT_BINARY_DIR}/battery-fresh-process-source-report.txt"
+    "-DSOURCE_MODE=battery"
+    "-DSOURCE_COMMIT=${LIBFUTURO_GIT_REVISION}"
+    "-DSOURCE_LIBFUTURO_BUILD_ID=${_libfuturo_test_build_id}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectNesturbatorFreshProcessSnapshot.cmake"
+)
+set_tests_properties(nesturbator_battery_fresh_process_snapshot PROPERTIES
+  PASS_REGULAR_EXPRESSION "event=supervisor-success"
+  TIMEOUT 180
+)
+add_test(
   NAME nesturbator_fresh_process_supervisor_controls
   COMMAND /bin/sh
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/nesturbator_supervisor_controls.sh"

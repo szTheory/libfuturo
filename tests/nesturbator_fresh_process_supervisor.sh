@@ -3,10 +3,15 @@ set -u
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 consumer=${1:-}
+mode=${2:-battery-free}
 if [ -z "$consumer" ]; then
-  printf '%s\n' "usage: $0 <consumer-executable>" >&2
+  printf '%s\n' "usage: $0 <consumer-executable> [--battery|--battery-oracle-controls]" >&2
   exit 2
 fi
+case $mode in
+  battery-free|--battery|--battery-oracle-controls) ;;
+  *) printf 'invalid fresh-process mode: %s\n' "$mode" >&2; exit 2 ;;
+esac
 
 helper=${LF_PROCESS_TREE_HELPER:-$script_dir/../scripts/process-tree-cleanup.sh}
 if [ ! -r "$helper" ]; then
@@ -26,6 +31,7 @@ fi
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-snapshot-pair.XXXXXXXX") || exit 1
 checkpoint=$scratch/checkpoint.bin
+selected_save=$scratch/selected-save.bin
 events=$scratch/events.log
 a_output=$scratch/a.log
 b_output=$scratch/b.log
@@ -72,6 +78,16 @@ run_child() {
       "${LF_FRESH_PROCESS_TEST_MODE:-valid}"
     return $?
   fi
+  case $mode in
+    --battery|--battery-oracle-controls)
+      case $action in
+        capture) "$consumer" --snapshot-battery-process-capture "$path" "$selected_save" ;;
+        restore) "$consumer" --snapshot-battery-process-restore "$path" "$selected_save" ;;
+        *) return 2 ;;
+      esac
+      return $?
+      ;;
+  esac
   case $action in
     capture) "$consumer" --snapshot-process-capture "$path" ;;
     restore) "$consumer" --snapshot-process-restore "$path" ;;
@@ -170,7 +186,11 @@ fi
 
 close_count=$(exact_event_count "$a_output" '^event=checkpoint-close ')
 destroy_count=$(exact_event_count "$a_output" '^event=instance-destroyed$')
-a_pass_count=$(exact_event_count "$a_output" '^nesturbator_snapshot_process_a: .*result=pass$')
+a_pass_pattern='^nesturbator_snapshot_process_a: .*result=pass$'
+if [ "$mode" = --battery ] || [ "$mode" = --battery-oracle-controls ]; then
+  a_pass_pattern='^nesturbator_snapshot_battery_process_a: .*result=pass$'
+fi
+a_pass_count=$(exact_event_count "$a_output" "$a_pass_pattern")
 close_line=$(awk '/^event=checkpoint-close / { print NR }' "$a_output")
 destroy_line=$(awk '/^event=instance-destroyed$/ { print NR }' "$a_output")
 pass_line=$(awk '/^nesturbator_snapshot_process_a: .*result=pass$/ { print NR }' "$a_output")
@@ -217,6 +237,10 @@ snapshot_configuration=$(snapshot_header_string 220 32)
 snapshot_options=$(snapshot_header_string 252 32)
 snapshot_content_digest=$(snapshot_header_hex 284 32)
 snapshot_content_bytes=$(snapshot_header_u64 356)
+expected_content_bytes=24592
+if [ "$mode" = --battery ] || [ "$mode" = --battery-oracle-controls ]; then
+  expected_content_bytes=40976
+fi
 case "$snapshot_content_digest" in *[!0-9a-f]*) fail invalid-content-digest ;; esac
 if [ "${#snapshot_content_digest}" -ne 64 ] ||
    [ "$snapshot_magic" != LFSNAP2 ] || [ "$snapshot_version" != 2 ] ||
@@ -230,7 +254,7 @@ if [ "${#snapshot_content_digest}" -ne 64 ] ||
    [ "$snapshot_profile" != nesturbator-ntsc-v1 ] ||
    [ "$snapshot_configuration" != nesturbator-default ] ||
    [ "$snapshot_options" != nesturbator-options-none-v1 ] ||
-   [ "$snapshot_content_bytes" != 24592 ]; then
+   [ "$snapshot_content_bytes" != "$expected_content_bytes" ]; then
   fail checkpoint-runtime-identity
 fi
 append_event "event=snapshot-identity envelope-version=$snapshot_version header-bytes=$snapshot_header_size total-bytes=$snapshot_total_size native-bytes=$snapshot_native_size state-format=$snapshot_state_format core-abi=$snapshot_core_abi behavior-revision=$snapshot_behavior core-build=$snapshot_core_build libfuturo-build=$snapshot_libfuturo_build profile=$snapshot_profile configuration=$snapshot_configuration options=$snapshot_options content-bytes=$snapshot_content_bytes content-sha256=$snapshot_content_digest"
@@ -276,7 +300,11 @@ if [ -z "${LF_FRESH_PROCESS_TEST_FIXTURE:-}" ]; then
   awk '/^event=snapshot-content-control / { print }' "$b_output" >> "$events"
 fi
 b_close_count=$(exact_event_count "$b_output" '^event=checkpoint-reopened ')
-b_pass_count=$(exact_event_count "$b_output" '^nesturbator_snapshot_process_b: .*result=pass$')
+b_pass_pattern='^nesturbator_snapshot_process_b: .*result=pass$'
+if [ "$mode" = --battery ] || [ "$mode" = --battery-oracle-controls ]; then
+  b_pass_pattern='^nesturbator_snapshot_battery_process_b: .*result=pass$'
+fi
+b_pass_count=$(exact_event_count "$b_output" "$b_pass_pattern")
 b_digest=$(awk '/^event=checkpoint-reopened / { sub(/^sha256=/, "", $3); print $3 }' "$b_output")
 b_bytes=$(awk '/^event=checkpoint-reopened / { sub(/^bytes=/, "", $2); print $2 }' "$b_output")
 post_b_bytes=$(wc -c < "$checkpoint" | tr -d '[:space:]')
@@ -291,7 +319,17 @@ fi
 append_event "event=checkpoint-reopened bytes=$b_bytes sha256=$post_b_digest"
 append_event 'event=b-success'
 
-if [ "${LF_FRESH_PROCESS_SKIP_WRONG_ORACLE:-0}" != 1 ]; then
+if [ "$mode" = --battery ] || [ "$mode" = --battery-oracle-controls ]; then
+  if [ "$(exact_event_count "$a_output" '^event=selected-save-r3 ')" -ne 1 ] ||
+     [ "$(exact_event_count "$b_output" '^event=selected-save-imported-r3 ')" -ne 1 ] ||
+     [ "$(exact_event_count "$b_output" '^event=battery-restore-r2 ')" -ne 1 ] ||
+     [ "$(exact_event_count "$b_output" '^event=save-r2-readback-acknowledged ')" -ne 1 ]; then
+    fail battery-save-custody-evidence
+  fi
+  append_event 'event=battery-save-custody-r3-imported-r2-restored-r2-committed'
+fi
+
+if [ "$mode" = battery-free ] && [ "${LF_FRESH_PROCESS_SKIP_WRONG_ORACLE:-0}" != 1 ]; then
   append_event 'event=b-wrong-oracle-start'
   start_child wrong "$checkpoint" "$wrong_output"
   wrong_pid=$LF_PROCESS_TREE_ACTIVE_PID
