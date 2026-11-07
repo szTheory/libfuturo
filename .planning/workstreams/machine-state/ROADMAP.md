@@ -4,7 +4,7 @@
 
 - ✅ **v1.4 In-Process Machine-State Contract Proof** — Phase 11 (shipped 2026-11-05; [archive](milestones/v1.4-ROADMAP.md))
 - ✅ **v1.5 Battery-Backed Snapshot and Save Recovery** — Phase 12 (shipped 2026-11-05; [archive](milestones/v1.5-ROADMAP.md))
-- 🚧 **v1.6 Battery-Free Fresh-Process Snapshot Restore** — Phase 13 (planned)
+- 🚧 **v1.6 Battery-Free Fresh-Process Snapshot Restore** — Phase 13 complete; Phase 13.1 closure in progress
 
 ## Milestone v1.6 — Battery-Free Fresh-Process Snapshot Restore
 

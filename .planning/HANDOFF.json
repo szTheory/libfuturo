@@ -1,0 +1,66 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-11-07T02:17:32.047Z",
+  "phase": "13.1",
+  "phase_name": "Close v1.6 audit gaps: fresh-process snapshot contract and capability checks",
+  "phase_dir": ".planning/workstreams/machine-state/phases/13.1-close-v1-6-audit-gaps-fresh-process-snapshot-contract-and-ca",
+  "plan": 1,
+  "task": 2,
+  "total_tasks": 2,
+  "status": "paused",
+  "completed_tasks": [
+    {
+      "id": 1,
+      "name": "Align the public snapshot contract and capability-gate both A/B consumer handlers",
+      "status": "done",
+      "commit": "6fb9955"
+    }
+  ],
+  "remaining_tasks": [
+    {
+      "id": 2,
+      "name": "Require closure checks in the canonical gate and refresh acceptance evidence",
+      "status": "in_progress",
+      "progress": "Canonical manifests and traceability are committed in 7c2d38d; focused traceability passes. Full canonical gate and relocation acceptance remain unresolved."
+    }
+  ],
+  "blockers": [
+    {
+      "description": "Unrelated gabbaboy CTest PID 58178 was last observed active at 47:09; current status is unknown because sandboxed process inspection was denied. The first canonical gate overlapped this process and failed with timeouts.",
+      "type": "external",
+      "workaround": "Do not signal or alter it. Confirm it has exited with an available read-only process check; if still active, wait for natural completion. Then rerun ./scripts/check.sh and investigate any remaining failures."
+    }
+  ],
+  "async_jobs": [],
+  "human_actions_pending": [],
+  "decisions": [
+    {
+      "decision": "Keep v1.6 open until current Phase 13.1 canonical evidence, verification, and refreshed milestone audit pass.",
+      "rationale": "The first full gate exited 1 and relocation aborted before save/restart and host/device acceptance.",
+      "phase": "13.1"
+    },
+    {
+      "decision": "Carry machine-state explicitly through GSD commands and preserve the active selector.",
+      "rationale": "The repo has multiple workstreams; root-scoped progress/health cannot safely infer the selected workstream.",
+      "phase": "13.1"
+    }
+  ],
+  "uncommitted_files": [
+    " M .planning/PRODUCT-ROADMAP.md",
+    " M .planning/WORKFLOW.md",
+    " M .planning/workstreams/machine-state/ROADMAP.md",
+    " M .planning/workstreams/machine-state/STATE.md",
+    "?? .DS_Store",
+    "?? .planning/HANDOFF.json",
+    "?? .planning/research/.cache/",
+    "?? .planning/workstreams/machine-state/.verification-ledger.json",
+    "?? .planning/workstreams/machine-state/config.json",
+    "?? .planning/workstreams/machine-state/phases/13.1-close-v1-6-audit-gaps-fresh-process-snapshot-contract-and-ca/.continue-here.md",
+    "?? .planning/workstreams/machine-state/phases/13.1-close-v1-6-audit-gaps-fresh-process-snapshot-contract-and-ca/.gitkeep",
+    "?? .planning/workstreams/machine-state/state.json",
+    "?? docs/coordination/",
+    "?? macos-host-evidence-controls/"
+  ],
+  "next_action": "First confirm PID 58178 has exited through an available read-only path; if it is still active, wait without signaling it. Then run $gsd-execute-phase 13.1 --ws machine-state.",
+  "context_notes": "The active workstream is machine-state. Phase 13 is historical complete; Phase 13.1 is executing and its one plan has no SUMMARY because Task 2 remains incomplete. The focused source/installed capability controls plus source fresh-process test passed 3/3; corrected contract_traceability passed 1/1. The first ./scripts/check.sh run exited 1 with CTest 33/39 and then relocation load-refusal exceeded 30s. No save-restart, installed snapshot/fresh-process, or native host/device invocation completed. Preserve pre-existing untracked files, external v1.3 stop, spent hosted allowance, and scope limits."
+}
