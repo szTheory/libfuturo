@@ -1,19 +1,19 @@
 ---
 phase: 14-battery-backed-fresh-process-restore-and-save-recovery
-verified: 2026-11-07T22:46:31Z
+verified: 2026-11-07T23:12:54Z
 status: passed
 score: "8/8 must-haves verified"
 covered_files:
-  - .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-01-PLAN.md
-  - .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-01-SUMMARY.md
-  - .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-02-PLAN.md
-  - .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-02-SUMMARY.md
-  - .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-03-PLAN.md
-  - .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-03-SUMMARY.md
-  - .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-04-PLAN.md
-  - .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-04-SUMMARY.md
-  - .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-EVIDENCE.md
-  - .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-VALIDATION.md
+  - .planning/workstreams/machine-state/milestones/v1.7-phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-01-PLAN.md
+  - .planning/workstreams/machine-state/milestones/v1.7-phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-01-SUMMARY.md
+  - .planning/workstreams/machine-state/milestones/v1.7-phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-02-PLAN.md
+  - .planning/workstreams/machine-state/milestones/v1.7-phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-02-SUMMARY.md
+  - .planning/workstreams/machine-state/milestones/v1.7-phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-03-PLAN.md
+  - .planning/workstreams/machine-state/milestones/v1.7-phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-03-SUMMARY.md
+  - .planning/workstreams/machine-state/milestones/v1.7-phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-04-PLAN.md
+  - .planning/workstreams/machine-state/milestones/v1.7-phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-04-SUMMARY.md
+  - .planning/workstreams/machine-state/milestones/v1.7-phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-EVIDENCE.md
+  - .planning/workstreams/machine-state/milestones/v1.7-phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-VALIDATION.md
   - CMakeLists.txt
   - cmake/CheckContract.cmake
   - cmake/ExpectNesturbatorFreshProcessSnapshot.cmake
@@ -29,7 +29,7 @@ covered_files:
   - tests/nesturbator_fresh_process_supervisor.sh
   - tests/nesturbator_session.c
   - tests/nesturbator_supervisor_controls.sh
-covered_digest: "v4:sha256:e1b95e4c48ceae379f27e3f035411e286258deaaff586facbde8bac1cd6cdecc"
+covered_digest: "v4:sha256:2794a13f2078bf62562edbdfdcad6d578e93a47a12284c85cd686a59cd82ef3a"
 behavior_unverified: 0
 overrides_applied: 0
 decision_coverage:
@@ -41,7 +41,7 @@ decision_coverage:
 # Phase 14: Battery-Backed Fresh-Process Restore and Save Recovery Verification Report
 
 **Phase Goal:** Host integrators can restore a battery-backed checkpoint in a fresh process, observe the captured machine and battery state, and explicitly commit restored save bytes without silently replacing a newer selected host save.
-**Verified:** 2026-11-07T22:46:31Z
+**Verified:** 2026-11-07T23:12:54Z
 **Status:** passed
 **Re-verification:** Yes — refreshed against the final canonical evidence on 2026-11-07
 
@@ -153,5 +153,5 @@ No gaps found. The goal is achieved for the exact Nesturbator v0.1.12 MMC1 fixtu
 
 ---
 
-_Verified: 2026-11-07T22:46:31Z_
+_Verified: 2026-11-07T23:12:54Z_
 _Verifier: the agent (gsd-verifier)_
