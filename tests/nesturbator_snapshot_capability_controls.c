@@ -204,25 +204,28 @@ int main(void) {
   if (result != 0 || g_snapshot_size_calls == 0U ||
       g_snapshot_capture_calls == 0U ||
       g_snapshot_restore_calls != 0U) {
-    result = snapshot_control_report_failure(
+    (void)snapshot_control_report_failure(
         "supported A capture control failed", "supported-A", result);
+    result = 1;
     goto cleanup;
   }
 
   snapshot_control_reset_calls();
   result = run_snapshot_process_restore(checkpoint_path, 0);
   if (result != 0 || g_snapshot_restore_calls == 0U) {
-    result = snapshot_control_report_failure(
+    (void)snapshot_control_report_failure(
         "supported B restore control failed", "supported-B", result);
+    result = 1;
     goto cleanup;
   }
 
   snapshot_control_reset_calls();
   result = run_snapshot_process_restore(checkpoint_path, 1);
   if (result != 1 || g_snapshot_restore_calls == 0U) {
-    result = snapshot_control_report_failure(
+    (void)snapshot_control_report_failure(
         "supported B wrong-oracle control failed", "supported-B-wrong",
         result);
+    result = 1;
     goto cleanup;
   }
 
