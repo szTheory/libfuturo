@@ -1368,6 +1368,11 @@ if(RESULT_CASES STREQUAL "all")
   assert_consumer_control(fresh_process_installed_complete
     installed_consumer_fresh_process_snapshot
     "${_installed_fresh_process_report}" accept)
+  set(_source_battery_fresh_process_report
+    "format=libfuturo-source-battery-fresh-process-snapshot-v1\n")
+  assert_consumer_control(fresh_process_source_battery_complete
+    source_battery_fresh_process_snapshot
+    "${_source_battery_fresh_process_report}" accept)
   string(REPLACE
     "fresh-process-event=event=supervisor-start\nfresh-process-event=event=a-start\n"
     "fresh-process-event=event=a-start\nfresh-process-event=event=supervisor-start\n"
