@@ -1,20 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.6
-milestone_name: Battery-Free Fresh-Process Snapshot Restore
-status: Awaiting next milestone
-stopped_at: Milestone v1.6 complete — next milestone not selected
-last_updated: "2026-11-07T13:44:44Z"
+milestone: v1.7
+milestone_name: Battery-Backed Fresh-Process Restore and Save Recovery
+status: planning
+last_updated: "2026-11-07T15:21:31.797Z"
 last_activity: 2026-11-07
-last_activity_desc: Milestone v1.6 completed and archived
-state_head: 89efcf22705dac29bbc8416adae3831f3725437a
 progress:
-  total_phases: 2
-  completed_phases: 2
-  total_plans: 6
-  completed_plans: 6
-  percent: 100
-current_phase: "13.1"
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -24,14 +20,14 @@ current_phase: "13.1"
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.6 requirements archive](milestones/v1.6-REQUIREMENTS.md) and [roadmap archive](milestones/v1.6-ROADMAP.md) for this workstream's latest completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for rationale, source maps, alternatives, and future identity boundaries. The [v1.5 archive](milestones/v1.5-ROADMAP.md) and [v1.4 requirements archive](milestones/v1.4-REQUIREMENTS.md) retain the earlier completed outcomes.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.6 is archived; select and define the next machine-state milestone when authorized. The separate v1.3 release gate remains blocked and unchanged.
+**Current focus:** Define selected machine-state milestone v1.7, Battery-Backed Fresh-Process Restore and Save Recovery. The separate v1.3 release gate remains blocked and unchanged.
 
 ## Current Position
 
-Phase: Milestone v1.6 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-11-07 — Milestone v1.6 completed and archived
+Status: Defining requirements
+Last activity: 2026-11-07 — Milestone v1.7 started
 
 
 ## Performance Metrics
@@ -61,6 +57,14 @@ Last activity: 2026-11-07 — Milestone v1.6 completed and archived
 ## Accumulated Context
 
 ### Decisions
+
+#### v1.7 selection — 2026-11-07
+
+- Select one exact Nesturbator battery-backed MMC1 route to combine v1.5's same-process battery/save behavior with v1.6's orderly fresh-process restore. This is a maintainer-selected compatibility question, not evidence of an independent adopter or a product-wide priority change.
+- Keep Nesturbator `v0.1.12` / source `2338608ab184f040620a30d17756f5e06a42d4e3`, `nesturbator-ntsc-v1`, `nesturbator-default`, generated battery-backed fixture, and local macOS arm64 source plus relocated installed consumers. Process A captures state with older battery bytes, commits a newer host save, closes the checkpoint and exits orderly; Process B imports the selected host save before any positive advance, restores the older snapshot, and preserves the newer host file/ack until an explicit successful host commit.
+- Treat `guest_generation` as a per-instance core media-change token. Compare B's own before/after value and exact host-selected payload bytes; do not compare A and B counters or create a guest-derived durable revision ID.
+- Keep proof to same-build/profile/configuration/content and orderly restart. Do not claim crash, abrupt-exit, `fsync`, power-loss or post-rename uncertain-readback recovery, other profiles/cores/builds/platforms, ABI/state-format stability, Playstead adoption, or NES v1.3 acceptance.
+- User authorization permits hosted LibFuturo tests as needed for this accepted scope; it does not authorize upstream/sibling-project operations, hardware, release, or publication. The v1.3 NES release gate remains separate.
 
 #### v1.6
 
@@ -113,7 +117,7 @@ None yet.
 - v1.4 is archived with its passing audit and local macOS arm64 evidence. This does not authorize changes to the separate v1.3 release gate.
 - Battery-backed snapshot qualification passed for the exact generated MMC1 fixture route on local macOS arm64. Other battery layouts and targets remain unqualified.
 - The v1.5 audit passed 7/7 requirements, 4/4 integration paths, and 4/4 end-to-end flows. Its source identity covers the tracked diff rather than the full tree; the recorded check found no preserved untracked files under `src`, `include`, `tests`, `cmake`, or `scripts`.
-- Hosted allowance remains spent. No sibling-repository changes/runs, hosted CI, hardware, release, or publication is authorized; existing external stops remain in force.
+- Authorization update (2026-11-07): hosted LibFuturo tests may be run as needed for the accepted v1.7 machine-state scope; the historical one-dispatch approval is not a current run-count cap. No upstream/sibling-project operations, hardware, release, or publication is authorized. The separate v1.3 NES gate remains blocked and unchanged.
 - The initial sandboxed `./scripts/check.sh` attempt failed before playback because the workspace sandbox hid registered AudioToolbox components. An unchanged canonical run with the required system component access passed installed host timing/audio and playback, the battery routes, 35/35 CTests, and 42/42 required results. No tests were skipped or weakened.
 - The Phase 13 canonical check passed on local macOS arm64 with host audio access against source commit `58f51b0ca04238ceacb870cbd99871ef84cb1988`: 37/37 CTests and 46/46 required results, including the source and relocated installed fresh-process routes. Phase-goal verification passed 17/17 must-haves; hosted CI, other targets, abrupt termination, `fsync`, and power-loss durability remain unqualified.
 
@@ -123,14 +127,14 @@ None yet.
 
 ## Session Continuity
 
-**Last session:** 2026-11-07T13:43:05Z
-**Stopped At:** Milestone v1.6 complete and archived
+**Last session:** 2026-11-07 — v1.7 scope research and requirements draft
+**Stopped At:** Requirements approval for selected v1.7
 **Next actor:** Maintainer
-**Next command:** $gsd-new-milestone --ws machine-state
+**Next command:** None — approve or adjust `REQUIREMENTS.md`; then the active new-milestone workflow continues to roadmap creation without reinitialization.
 **Resume File:** None
 
 ## Operator Next Steps
 
 
 
-- Start the next milestone with `$gsd-new-milestone --ws machine-state`.
+- Review the eight proposed v1.7 requirements in `REQUIREMENTS.md`. After approval, continue the active `$gsd-new-milestone --ws machine-state` workflow at roadmap creation.

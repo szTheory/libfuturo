@@ -72,6 +72,8 @@ At each milestone close, aim to leave the working tree clean and the supported C
 
 Capture larger or uncertain improvements as a concise existing backlog/seed entry with the observed cost and proposed decisive measurement. Avoid repeated consensus rounds, reruns or watchers without new evidence. Preserve exhausted/stopped CI campaigns and live budgets; optimization is not permission to restart them, publish or alter another project.
 
+**Maintainer authorization update (2026-11-07):** For the active LibFuturo machine-state work, the maintainer explicitly authorizes hosted LibFuturo test runs as needed for the accepted scope. The historical one-dispatch approval remains an accurate record of that earlier run, but it is not a current run-count cap for this work. Preserve actual provider quota/resource limits and explicit stops for upstream or sibling-project actions, hardware, release, and publication; explain any concrete limit plainly before it affects the work.
+
 ## Discovery and maintenance
 
 AGENTS.md points here for the main agent. The project-local `libfuturo-workflow` skill is mapped through supported `agent_skills` settings to the relevant research, planning, execution and verification roles so the defaults reach subagents too. Keep that skill as a short pointer and this file as the single detailed policy source. Preserve these instructions when GSD refreshes generated guidance. Review the policy when real usage reveals a gap; do not grow it from speculative edge cases.

@@ -1,6 +1,6 @@
 ---
 title: "Machine-state snapshots, media recovery, and adopter evidence"
-updated: "2026-11-05"
+updated: "2026-11-07"
 scope: "libfuturo machine-state workstream"
 status: "living reference"
 ---
@@ -9,14 +9,16 @@ status: "living reference"
 
 ## Current decision
 
-v1.5 selects battery-backed snapshot restore and host save-revision recovery first. It extends the verified v1.4 in-process route for one released core identity and one generated MMC1 battery fixture. Restore stays within the same process, live instance, and successful-load session. The active scope and checkable outcomes live in [v1.5 requirements](../workstreams/machine-state/REQUIREMENTS.md); phase commitments live in [the machine-state roadmap](../workstreams/machine-state/ROADMAP.md).
+**Selected for v1.7 (2026-11-07): Battery-Backed Fresh-Process Restore and Save Recovery.** This maintainer-selected technical compatibility question composes v1.5's battery-backed snapshot/save behavior with v1.6's orderly fresh-process restore for one exact Nesturbator MMC1 route. No independent external adopter is named, and the selection does not reorder product-wide priorities. The [v1.7 research](../workstreams/machine-state/milestones/v1.7-RESEARCH.md) records the source review and implementation seam; [proposed v1.7 requirements](../workstreams/machine-state/REQUIREMENTS.md) await approval; the active phase roadmap follows that gate.
 
-The chosen order addresses an immediate data-integrity gap: restoring an older machine state can roll back battery RAM while a host already has a newer save revision acknowledged. The host must see the media change and preserve its old acknowledged revision until committing the restored bytes succeeds.
+The decisive host journey keeps two facts separate: the restored machine may contain older battery bytes R2 while the host still has a newer selected durable save R3. Process B imports R3 before guest work, restores the checkpoint to R2, and leaves host file/acknowledgment at R3 until an explicit successful commit is reopened and verified. `guest_generation` remains an instance-local core media-change token, never a host revision ID.
 
 ## Search map
 
 - [Current workstream state](../workstreams/machine-state/STATE.md) — active milestone, phase, blockers and next command.
 - [Rolling product roadmap](../PRODUCT-ROADMAP.md) — immediate/near/mid/long ordering across workstreams.
+- [v1.7 technical research](../workstreams/machine-state/milestones/v1.7-RESEARCH.md) — released-core source evidence, local integration seams, restart sequence, and storage/failure limits.
+- [v1.7 proposed requirements](../workstreams/machine-state/REQUIREMENTS.md) — exact consumer behavior and explicit exclusions awaiting maintainer approval.
 - [v1.4 requirements archive](../workstreams/machine-state/milestones/v1.4-REQUIREMENTS.md) and [audit](../workstreams/machine-state/milestones/v1.4-MILESTONE-AUDIT.md) — accepted baseline and its limits.
 - [Original snapshot candidate](machine-state-in-process-candidate.md) — historical proposal that became v1.4; use the archive for delivered evidence.
 - [Dated handoff](../../docs/coordination/machine-state-next-milestone-context-2026-11-05.md) — upstream context and the fresh-process alternative; recommendations there were reconsidered here.
@@ -39,6 +41,8 @@ The existing LibFuturo source pin is a released identity: immutable Nesturbator 
 
 At that exact Nesturbator source pin, native state includes battery RAM. `src/state.c` compares the pre-restore battery bytes with the snapshot's battery span before applying the state, then increments the guest save-generation counter once if the bytes differ. This is an in-memory emulator effect; it does not perform host file I/O or establish durable-save recovery. See the [release-pinned state implementation](https://github.com/szTheory/nesturbator/blob/2338608ab184f040620a30d17756f5e06a42d4e3/src/state.c#L598-L635).
 
+The released header identifies state format version 3. The save-generation counter is not serialized in the snapshot; a fresh instance has its own counter history. Read-only upstream status checked 2026-11-07: [PR #64](https://github.com/szTheory/nesturbator/pull/64) remains open; required exact-head [CI run 41931113009](https://github.com/szTheory/nesturbator/actions/runs/41931113009) failed, separate [Nightly run 41931113053](https://github.com/szTheory/nesturbator/actions/runs/41931113053) passed, and the latest release is still `v0.1.12`. The Nightly run does not clear required CI, and no PR-head or new-release evidence is needed for v1.7.
+
 ## Adjacent adopter and core evidence
 
 ### Playstead
@@ -55,15 +59,23 @@ API 8 availability is context only. The current LibFuturo Muhtari profile is API
 
 ## Alternatives and ordering
 
-### Selected: battery-backed recovery first
+### Selected: battery-backed fresh-process route (v1.7)
 
-Keep v1.4's same-process/same-instance/same-session restriction. Prove that a successful battery-backed restore restores both machine and RAM state; exposes changed media through the public LibFuturo media API; and lets the host commit restored bytes as a new durable revision while preserving its previous acknowledged revision through a controlled failed commit. Use the exact `v0.1.12` release identity, `nesturbator-ntsc-v1`, `nesturbator-default`, generated battery-backed MMC1 content, local macOS arm64, and source plus relocated installed consumers.
+Use the exact `v0.1.12` release identity, `nesturbator-ntsc-v1`, `nesturbator-default`, generated battery-backed MMC1 content, local macOS arm64, and source plus relocated installed consumers. Compose the proven v1.5 and v1.6 journeys: A captures S2 with battery state R2, later commits selected host save R3, closes and exits orderly; B validates/imports R3 before positive work, restores S2 to R2, proves the host-selected file and acknowledgment remain R3 until explicit successful commit, then reopens and verifies the selected restored payload.
 
-The cheapest decisive route creates two distinguishable battery revisions, captures the target machine state, moves forward and commits newer bytes, restores, checks literal continuation and media generation/bytes, injects one bounded pre-commit failure, confirms the acknowledged revision remains recoverable, then commits the restored bytes and confirms they are selected and recoverable. A wrong literal oracle and mismatched release/profile identity must fail qualification. Do not equate emulator generation with host revision.
+Use the stable envelope identity already established in v1.6. The per-instance epoch is not cross-process identity. Record B's own generation baseline; do not compare A and B counters. Keep the existing pre-rename failure control, preserve R3 bytes and acknowledgment through that failure, and demonstrate a later verified successful commit. The host may identify a new revision by its distinct payload; no revision-ID/history scheme is necessary. Do not claim post-rename failure preservation.
 
-### Near: battery-free fresh-process same-build restore
+### Delivered baseline: battery-free fresh-process restore (v1.6)
 
-This is a valuable next step for hosts that need process restart. The current per-instance epoch cannot identify a process or content across restarts. A future same-build envelope must instead bind portable-within-that-build state to explicit stable identity: exact LibFuturo build/envelope version, released core source/build and native state format, profile, effective configuration/options, and a cryptographic digest of the exact loaded content (for example SHA-256). Process UUIDs and the current load epoch must not stand in for content identity. Keep the initial fresh-process experiment battery-free until a separate scope resolves host save-revision recovery. The milestone must still prove source and relocated installed LibFuturo consumers.
+The same-build orderly A/B process boundary is already qualified for a generated battery-free fixture. Its exact identity, refusal controls, source/relocated consumer proof, and evidence limits are in the [v1.6 archive](../workstreams/machine-state/milestones/v1.6-ROADMAP.md). Do not reopen that completed scope or treat it as battery-backed coverage.
+
+### Near: a contrasting profile or compatibility challenge
+
+Promote only for a named adopter/tool need or an approaching compatibility promise. State the precise contrast and released source/profile/configuration first; qualify one route through source and relocated installed consumers. Keep finer-time input separate unless the concrete question connects it.
+
+### Near: Nesturbator version requalification or Playstead adoption
+
+Requalify Nesturbator only after a newer immutable release changes behavior relevant to the selected route. Playstead needs a named consumer boundary and its own installed-artifact proof. Neither can be inferred from PR #64, sibling authorship, or LibFuturo's own host.
 
 ### Mid: Muhtari API 8 profile requalification
 
@@ -76,6 +88,6 @@ Cross-build/version/core/platform portability, browser or hardware routes, stabl
 ## Preserved limits
 
 - The separate v1.3 NES-through-LibFuturo gate still requires its own released candidate receipt, version-bound profile/build, licensed scenario, matching candidate and resulting-main CI evidence, and installed LibFuturo consumer proof. v1.5's v0.1.12 source route is not a substitute.
-- The hosted CI allowance remains spent. No upstream repository operation, sibling-project change/run, hardware, release, publication, or software-release action is authorized by this knowledge note or v1.5 planning.
+- The maintainer authorizes hosted LibFuturo tests as needed for the accepted v1.7 machine-state scope; this is not a run-count cap or an expansion of product/platform claims. It does not authorize upstream or sibling-project operations, hardware, release, or publication.
 - A native core is linked in-process; error handling does not provide crash containment.
-- No stable API/ABI or snapshot-format promise follows from v1.4 or v1.5.
+- No stable API/ABI or portable snapshot-format promise follows from v1.4–v1.7.

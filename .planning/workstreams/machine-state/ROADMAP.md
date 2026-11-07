@@ -30,4 +30,4 @@
 
 </details>
 
-No active machine-state milestone is selected. Start the next milestone with `$gsd-new-milestone --ws machine-state`.
+Machine-state v1.7, **Battery-Backed Fresh-Process Restore and Save Recovery**, is selected. Its research and proposed requirements are recorded in `milestones/v1.7-RESEARCH.md` and `REQUIREMENTS.md`; the phase roadmap is pending maintainer approval of requirements. No phase commitments have been created yet.
