@@ -100,7 +100,7 @@ Precision outcome: **zero retained bespoke values/safety/ethics prohibitions**. 
 ## Active planning contributions
 
 - Assumption-delta deterministic scan: `detected:false` (supplied by orchestrator). No entity/identity-model change is planned; the existing stable snapshot identity and host-owned payload model remain.
-- API coverage: `COVERAGE.md` records the reasoned no-new-external-integration declaration. Run the deterministic detector on actual completed plan scope and record its payload in `14-PLANNING-CHECKS.md`.
+- API coverage: `COVERAGE.md` records the reasoned no-new-external-integration declaration. Run the deterministic detector on actual completed plan scope and record its payload in `14-CHECKS.md`.
 - Schema push: planned paths contain no ORM/schema model, migration or schema push command. No schema-push gate applies.
 - Security: all four plans include unique T-14-01 through T-14-14 threats plus the reserved T-14-SC row; ASVS level 1, high severity blocking, all high threats mitigated by concrete task/checks.
 
