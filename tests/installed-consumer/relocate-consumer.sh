@@ -1525,6 +1525,43 @@ if [ "$MODE" = "--battery-fresh-process-snapshot" ]; then
     cat "$BATTERY_FRESH_PROCESS_LOG" >&2
     exit 1
   fi
+  BATTERY_FRESH_ORACLE_BASELINE='event=battery-oracle-baseline result=pass frame=3 ticks=2144280 rgb=5a5a5a audio=799 full-media=pass'
+  if [ "$(grep -Fxc 'event=battery-oracle-controls-start' "$BATTERY_FRESH_PROCESS_LOG")" -ne 1 ] ||
+     [ "$(grep -Fxc 'event=battery-oracle-controls-pass' "$BATTERY_FRESH_PROCESS_LOG")" -ne 1 ] ||
+     [ "$(grep -Fxc "$BATTERY_FRESH_ORACLE_BASELINE" "$BATTERY_FRESH_PROCESS_LOG")" -ne 1 ]; then
+    echo 'relocation consumer: installed wrong-oracle baseline or completion event is missing' >&2
+    cat "$BATTERY_FRESH_PROCESS_LOG" >&2
+    exit 1
+  fi
+  for oracle_case in progress video audio media; do
+    BATTERY_FRESH_ORACLE_EVENT="event=battery-oracle-control name=$oracle_case expected=$oracle_case actual=$oracle_case result=pass"
+    if [ "$(grep -Fxc "$BATTERY_FRESH_ORACLE_EVENT" "$BATTERY_FRESH_PROCESS_LOG")" -ne 1 ]; then
+      echo "relocation consumer: installed wrong-oracle control is missing: $oracle_case" >&2
+      cat "$BATTERY_FRESH_PROCESS_LOG" >&2
+      exit 1
+    fi
+  done
+  BATTERY_FRESH_B_SUCCESS_LINE=$(awk '/^event=b-success$/ { print NR }' "$BATTERY_FRESH_PROCESS_LOG")
+  BATTERY_FRESH_ORACLE_START_LINE=$(awk '/^event=battery-oracle-controls-start$/ { print NR }' "$BATTERY_FRESH_PROCESS_LOG")
+  BATTERY_FRESH_ORACLE_BASELINE_LINE=$(awk -v event="$BATTERY_FRESH_ORACLE_BASELINE" '$0 == event { print NR }' "$BATTERY_FRESH_PROCESS_LOG")
+  BATTERY_FRESH_ORACLE_CONTROL_LINE=$(awk '/^event=battery-oracle-control name=progress / { print NR }' "$BATTERY_FRESH_PROCESS_LOG")
+  BATTERY_FRESH_ORACLE_PASS_LINE=$(awk '/^event=battery-oracle-controls-pass$/ { print NR }' "$BATTERY_FRESH_PROCESS_LOG")
+  BATTERY_FRESH_SUPERVISOR_SUCCESS_LINE=$(awk '/^event=supervisor-success$/ { print NR }' "$BATTERY_FRESH_PROCESS_LOG")
+  if [ -z "$BATTERY_FRESH_B_SUCCESS_LINE" ] ||
+     [ -z "$BATTERY_FRESH_ORACLE_START_LINE" ] ||
+     [ -z "$BATTERY_FRESH_ORACLE_BASELINE_LINE" ] ||
+     [ -z "$BATTERY_FRESH_ORACLE_CONTROL_LINE" ] ||
+     [ -z "$BATTERY_FRESH_ORACLE_PASS_LINE" ] ||
+     [ -z "$BATTERY_FRESH_SUPERVISOR_SUCCESS_LINE" ] ||
+     [ "$BATTERY_FRESH_B_SUCCESS_LINE" -ge "$BATTERY_FRESH_ORACLE_START_LINE" ] ||
+     [ "$BATTERY_FRESH_ORACLE_START_LINE" -ge "$BATTERY_FRESH_ORACLE_BASELINE_LINE" ] ||
+     [ "$BATTERY_FRESH_ORACLE_BASELINE_LINE" -ge "$BATTERY_FRESH_ORACLE_CONTROL_LINE" ] ||
+     [ "$BATTERY_FRESH_ORACLE_CONTROL_LINE" -ge "$BATTERY_FRESH_ORACLE_PASS_LINE" ] ||
+     [ "$BATTERY_FRESH_ORACLE_PASS_LINE" -ge "$BATTERY_FRESH_SUPERVISOR_SUCCESS_LINE" ]; then
+    echo 'relocation consumer: installed wrong-oracle controls were not ordered after the passing B route' >&2
+    cat "$BATTERY_FRESH_PROCESS_LOG" >&2
+    exit 1
+  fi
   BATTERY_FRESH_IDENTITY=$(sed -n 's/^event=snapshot-identity //p' \
     "$BATTERY_FRESH_PROCESS_LOG")
   BATTERY_FRESH_CLOSE=$(sed -n \
@@ -1588,7 +1625,8 @@ if [ "$MODE" = "--battery-fresh-process-snapshot" ]; then
   printf 'installed-battery-fresh-process-helper-sha256=sha256:%s\n' "$BATTERY_FRESH_HELPER_HASH" >> "$REPORT_TMP"
   printf 'installed-battery-fresh-process-libfuturo-package-targets-sha256=sha256:%s\n' "$BATTERY_FRESH_LIBFUTURO_CONFIG_HASH" >> "$REPORT_TMP"
   printf 'installed-battery-fresh-process-core-package-targets-sha256=sha256:%s\n' "$BATTERY_FRESH_CORE_CONFIG_HASH" >> "$REPORT_TMP"
-  printf 'installed-battery-fresh-process-result=separate-A-and-B,close-exit-before-import-and-restore,R3-imported-before-advance,R2-restored,R3-preserved-through-prefailure,R2-readback-before-ack,literal-full-span-replay result=pass\n' >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-wrong-oracle-controls=progress,video,audio,full-media independently rejected after passing baseline\n' >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-result=separate-A-and-B,close-exit-before-import-and-restore,R3-imported-before-advance,R2-restored,R3-preserved-through-prefailure,R2-readback-before-ack,literal-full-span-replay,wrong-oracle-controls=progress-video-audio-full-media result=pass\n' >> "$REPORT_TMP"
 elif [ "$MODE" = "--fresh-process-snapshot" ]; then
   FRESH_ROOT="$SCRATCH/fresh-process-relocated"
   FRESH_BIN="$FRESH_ROOT/bin"
