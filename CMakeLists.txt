@@ -550,6 +550,40 @@ set_tests_properties(nesturbator_session PROPERTIES
     "nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass"
   TIMEOUT 30
 )
+add_executable(nesturbator_source_snapshot_capability_controls
+  tests/nesturbator_snapshot_capability_controls.c)
+target_link_libraries(nesturbator_source_snapshot_capability_controls PRIVATE
+  libfuturo_test)
+target_include_directories(nesturbator_source_snapshot_capability_controls
+  PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_definitions(nesturbator_source_snapshot_capability_controls
+  PRIVATE
+    LF_NESTURBATOR_TESTING=1
+    "LIBFUTURO_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
+add_required_consumer_test(nesturbator_source_snapshot_capability_controls
+  nesturbator_source_snapshot_capability_controls)
+set_tests_properties(nesturbator_source_snapshot_capability_controls
+  PROPERTIES PASS_REGULAR_EXPRESSION
+    "snapshot_capability_controls: route=source entries=A,B denied=zero-snapshot-calls result=pass"
+  TIMEOUT 30)
+
+add_executable(nesturbator_installed_snapshot_capability_controls
+  tests/nesturbator_snapshot_capability_controls.c)
+target_link_libraries(nesturbator_installed_snapshot_capability_controls
+  PRIVATE libfuturo)
+target_include_directories(nesturbator_installed_snapshot_capability_controls
+  PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+target_compile_definitions(nesturbator_installed_snapshot_capability_controls
+  PRIVATE
+    SNAPSHOT_CONTROL_INSTALLED=1
+    "LIBFUTURO_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
+add_required_consumer_test(nesturbator_installed_snapshot_capability_controls
+  nesturbator_installed_snapshot_capability_controls)
+set_tests_properties(nesturbator_installed_snapshot_capability_controls
+  PROPERTIES PASS_REGULAR_EXPRESSION
+    "snapshot_capability_controls: route=installed entries=A,B denied=zero-snapshot-calls result=pass"
+  TIMEOUT 30)
+
 add_required_consumer_test(nesturbator_snapshot_replay nesturbator_session
   --snapshot-replay
 )
@@ -842,7 +876,8 @@ file(APPEND "${_required_route_results}"
 
 set(_owned_c_targets
   libfuturo_test synthetic_host synthetic_session synthetic_boundaries nesturbator_probe
-  nesturbator_session nesturbator_load_corpus conformance_positive
+  nesturbator_session nesturbator_source_snapshot_capability_controls
+  nesturbator_installed_snapshot_capability_controls nesturbator_load_corpus conformance_positive
   conformance_clear_on_unsupported_load_core conformance_clear_on_unsupported_load
   conformance_double_guest_units_core conformance_double_guest_units
 )
@@ -857,6 +892,10 @@ target_link_options(synthetic_session PRIVATE -fsanitize=address,undefined)
 target_link_options(synthetic_boundaries PRIVATE -fsanitize=address,undefined)
 target_link_options(nesturbator_probe PRIVATE -fsanitize=address,undefined)
 target_link_options(nesturbator_session PRIVATE -fsanitize=address,undefined)
+target_link_options(nesturbator_source_snapshot_capability_controls PRIVATE
+  -fsanitize=address,undefined)
+target_link_options(nesturbator_installed_snapshot_capability_controls PRIVATE
+  -fsanitize=address,undefined)
 target_link_options(nesturbator_load_corpus PRIVATE
   -fsanitize=address,undefined
 )
