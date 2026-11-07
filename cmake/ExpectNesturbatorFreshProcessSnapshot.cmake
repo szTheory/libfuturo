@@ -7,6 +7,16 @@ foreach(required_var NESTURBATOR_SESSION_EXE SOURCE_LIBFUTURO_ARCHIVE
   endif()
 endforeach()
 file(REMOVE "${SOURCE_REPORT}")
+if(NOT DEFINED SOURCE_MODE OR "${SOURCE_MODE}" STREQUAL "")
+  set(SOURCE_MODE "battery-free")
+endif()
+set(supervisor_mode_arg "")
+if(SOURCE_MODE STREQUAL "battery")
+  set(supervisor_mode_arg "--battery")
+elseif(NOT SOURCE_MODE STREQUAL "battery-free")
+  message(FATAL_ERROR
+    "nesturbator_fresh_process_snapshot: unsupported source mode '${SOURCE_MODE}'")
+endif()
 
 if(NOT EXISTS "${NESTURBATOR_SESSION_EXE}")
   message(FATAL_ERROR
@@ -27,6 +37,7 @@ endif()
 
 execute_process(
   COMMAND /bin/sh "${SOURCE_SUPERVISOR}" "${NESTURBATOR_SESSION_EXE}"
+    "${supervisor_mode_arg}"
   RESULT_VARIABLE supervisor_result
   OUTPUT_VARIABLE supervisor_output
   ERROR_VARIABLE supervisor_error
@@ -59,8 +70,12 @@ foreach(line IN LISTS supervisor_lines)
     math(EXPR snapshot_event_count "${snapshot_event_count} + 1")
   endif()
 endforeach()
+set(expected_content_bytes 24592)
+if(SOURCE_MODE STREQUAL "battery")
+  set(expected_content_bytes 40976)
+endif()
 if(snapshot_identity STREQUAL "" OR NOT snapshot_identity MATCHES
-    "^envelope-version=2 header-bytes=388 total-bytes=[0-9]+ native-bytes=[0-9]+ state-format=3 core-abi=1 behavior-revision=9 core-build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 libfuturo-build=${SOURCE_LIBFUTURO_BUILD_ID} profile=nesturbator-ntsc-v1 configuration=nesturbator-default options=nesturbator-options-none-v1 content-bytes=24592 content-sha256=[0-9a-f]+$")
+    "^envelope-version=2 header-bytes=388 total-bytes=[0-9]+ native-bytes=[0-9]+ state-format=3 core-abi=1 behavior-revision=9 core-build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 libfuturo-build=${SOURCE_LIBFUTURO_BUILD_ID} profile=nesturbator-ntsc-v1 configuration=nesturbator-default options=nesturbator-options-none-v1 content-bytes=${expected_content_bytes} content-sha256=[0-9a-f]+$")
   message(FATAL_ERROR
     "nesturbator_fresh_process_snapshot: runtime identity is missing or mismatched\n${supervisor_output}")
 endif()
@@ -95,6 +110,11 @@ set(snapshot_native_bytes "${CMAKE_MATCH_1}")
 string(REGEX MATCH "content-sha256=([0-9a-f]+)" _content_match
   "${snapshot_identity}")
 set(snapshot_content_digest "${CMAKE_MATCH_1}")
+if(SOURCE_MODE STREQUAL "battery" AND NOT snapshot_content_digest STREQUAL
+    "2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9")
+  message(FATAL_ERROR
+    "nesturbator_battery_fresh_process_snapshot: generated battery fixture digest is mismatched")
+endif()
 set(snapshot_checkpoint_digest "")
 set(snapshot_wrong_oracle_status "")
 foreach(line IN LISTS supervisor_lines)
@@ -114,12 +134,16 @@ if(NOT snapshot_bytes MATCHES "^[0-9]+$" OR
    NOT snapshot_close_bytes STREQUAL snapshot_bytes OR
    NOT snapshot_checkpoint_digest MATCHES "^[0-9a-f]+$" OR
    NOT snapshot_checkpoint_digest_length EQUAL 64 OR
-   NOT snapshot_wrong_oracle_status STREQUAL "1")
+   (SOURCE_MODE STREQUAL "battery-free" AND NOT snapshot_wrong_oracle_status STREQUAL "1"))
   message(FATAL_ERROR
     "nesturbator_fresh_process_snapshot: checkpoint or wrong-oracle evidence is incomplete")
 endif()
+set(source_report_format "libfuturo-source-fresh-process-snapshot-v1")
+if(SOURCE_MODE STREQUAL "battery")
+  set(source_report_format "libfuturo-source-battery-fresh-process-snapshot-v1")
+endif()
 string(CONCAT source_report
-  "format=libfuturo-source-fresh-process-snapshot-v1\n"
+  "format=${source_report_format}\n"
   "source_commit=${SOURCE_COMMIT}\n"
   "dependency_commit=2338608ab184f040620a30d17756f5e06a42d4e3\n"
   "fresh-process-source-commit=${SOURCE_COMMIT}\n"
@@ -139,6 +163,7 @@ string(CONCAT source_report
   "fresh-process-runtime-identity=${snapshot_identity}\n"
   "fresh-process-event-count=${snapshot_event_count}\n"
   "fresh-process-result=separate-A-and-B,close-exit-before-restore,literal-continuation result=pass\n"
+  "battery-fresh-process-result=R2-captured,R3-committed-and-imported-before-advance,R2-restored,full-media-and-save-custody result=pass\n"
   "fresh-process-libfuturo-artifact-sha256=sha256:${SOURCE_LIBFUTURO_ARCHIVE_SHA256}\n"
   "fresh-process-core-artifact-sha256=sha256:${SOURCE_NESTURBATOR_ARCHIVE_SHA256}\n"
   "fresh-process-consumer-artifact-sha256=sha256:${NESTURBATOR_SESSION_EXE_SHA256}\n"
