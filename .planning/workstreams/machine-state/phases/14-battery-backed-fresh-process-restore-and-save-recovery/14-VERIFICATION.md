@@ -1,6 +1,6 @@
 ---
 phase: 14-battery-backed-fresh-process-restore-and-save-recovery
-verified: 2026-11-07T22:23:27Z
+verified: 2026-11-07T22:46:31Z
 status: passed
 score: "8/8 must-haves verified"
 covered_files:
@@ -12,6 +12,8 @@ covered_files:
   - .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-03-SUMMARY.md
   - .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-04-PLAN.md
   - .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-04-SUMMARY.md
+  - .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-EVIDENCE.md
+  - .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-VALIDATION.md
   - CMakeLists.txt
   - cmake/CheckContract.cmake
   - cmake/ExpectNesturbatorFreshProcessSnapshot.cmake
@@ -27,7 +29,7 @@ covered_files:
   - tests/nesturbator_fresh_process_supervisor.sh
   - tests/nesturbator_session.c
   - tests/nesturbator_supervisor_controls.sh
-covered_digest: "v4:sha256:d2b762febafc42246ae11952e46ed98131837ce1af7f084d2c8ec9d25c01b97f"
+covered_digest: "v4:sha256:e1b95e4c48ceae379f27e3f035411e286258deaaff586facbde8bac1cd6cdecc"
 behavior_unverified: 0
 overrides_applied: 0
 decision_coverage:
@@ -39,9 +41,9 @@ decision_coverage:
 # Phase 14: Battery-Backed Fresh-Process Restore and Save Recovery Verification Report
 
 **Phase Goal:** Host integrators can restore a battery-backed checkpoint in a fresh process, observe the captured machine and battery state, and explicitly commit restored save bytes without silently replacing a newer selected host save.
-**Verified:** 2026-11-07T22:23:27Z
+**Verified:** 2026-11-07T22:46:31Z
 **Status:** passed
-**Re-verification:** No — initial verification
+**Re-verification:** Yes — refreshed against the final canonical evidence on 2026-11-07
 
 ## Goal Achievement
 
@@ -111,12 +113,12 @@ No UI or database-rendering artifact is in this phase.
 
 | Behavior | Command | Result | Status |
 |---|---|---|---|
-| Source A/B restore, save custody and refusal matrix | `ctest --test-dir build/check --no-tests=error -R '^nesturbator_battery_fresh_process_snapshot$' --output-on-failure` | Canonical log: test 21/40 passed in 1.04 s; post-review focused run recorded 1/1 in 1.08 s. | ✓ PASS |
-| Relocated installed A/B restore, exact artifacts and refusal matrix | `sh tests/installed-consumer/relocate-consumer.sh --battery-fresh-process-snapshot` | Canonical report `XMU6rO` passed; post-canonical standalone report `y1hHmq` also passed for the same source identity. | ✓ PASS |
-| Evidence mutation and supervisor lifecycle controls | `ctest --test-dir build/check --no-tests=error -R '^(required_result_controls|nesturbator_fresh_process_supervisor_controls)$' --output-on-failure` | Both named controls passed in the final canonical CTest record; validator controls exercise complete positives and single-field rejection cases. | ✓ PASS |
-| Public documentation traceability | `cmake -P cmake/CheckContract.cmake` and CTest `contract_traceability` | Focused command and final canonical CTest passed. | ✓ PASS |
+| Source A/B restore, save custody and refusal matrix | `node $HOME/.codex/gsd-core/bin/gsd-tools.cjs run-with-timeout 600 -- bash -c './scripts/check.sh'` | Final canonical run passed; `build/check/battery-fresh-process-source-report.txt` (SHA-256 `3538cbf09165d09e571bfbd44f724552f26545f9abc2d05c78633ed5976502d0`) records A exit before B, R3 import, R2 restore, literal replay and preservation checks. | ✓ PASS |
+| Relocated installed A/B restore, exact artifacts and refusal matrix | `node $HOME/.codex/gsd-core/bin/gsd-tools.cjs run-with-timeout 600 -- bash -c './scripts/check.sh'` | Required row passed with installed battery report `libfuturo-relocate.tcZJSc`, SHA-256 `244c728afa7ed89435b154ad7c82bc473af7f664dbb3a96318814dd1a708c6d1`. | ✓ PASS |
+| Evidence mutation and supervisor lifecycle controls | `node $HOME/.codex/gsd-core/bin/gsd-tools.cjs run-with-timeout 600 -- bash -c './scripts/check.sh'` | `required_result_controls` and `nesturbator_fresh_process_supervisor_controls` passed in the canonical 40/40 CTest record; required-result validation passed 51/51. | ✓ PASS |
+| Public documentation traceability | `node $HOME/.codex/gsd-core/bin/gsd-tools.cjs run-with-timeout 600 -- bash -c './scripts/check.sh'` | `contract_traceability` passed in the canonical CTest record. | ✓ PASS |
 
-The final canonical `./scripts/check.sh` evidence is bound to source commit `e4b9b0e6bad6b28ddfbe1b182890ae7c1ed3ed1e`, with 40/40 CTests and 51/51 required validations passed, including `installed_macos_host`. Current `HEAD` (`454dc20`) only adds Phase 14 review/evidence planning records; no implementation or contract file changed after that canonical source identity. The canonical identity record's source-report digest differs from the source-report file now present because the documented post-canonical focused CTest overwrote that build path; the newer source report is also recorded in `14-EVIDENCE.md` and carries the same source commit, fixture and runtime identity. This does not change the recorded canonical pass or source implementation identity.
+The final canonical `./scripts/check.sh` run is bound by `build/check/verification-identity.txt` (SHA-256 `99baa9e8fb9b55c931785aea4ddee683dc327d7d1efbc61f704f6fe46cf7a466`) to run `libfuturo-relocate.5PMvKn` and source commit `454dc20ce7934ea095efb7863d2f33113d181eca`. That commit includes the WR-01 fix from `e4b9b0e6bad6b28ddfbe1b182890ae7c1ed3ed1e` and the phase documentation/review records. The canonical run exited 0 with 40/40 CTests and 51/51 required validations passed, including `installed_macos_host`. Its required-result inventory is SHA-256 `33c7dc77d9ea42beb7563902979e497441be82c5a942bb7f0aa3def9a2a804b2`; it names the source battery report and the installed battery report `libfuturo-relocate.tcZJSc`. The canonical relocation report `libfuturo-relocate.5PMvKn` has SHA-256 `02a2e0b3427716f9da4f4fbd645e0a94893612243367b71555256180536faa53`. All 13 artifact hashes listed in `14-EVIDENCE.md` were independently recomputed and matched the files on disk. The current `HEAD` (`f9eddc9`) is later than the canonical run; the commits since `454dc20` update planning/evidence/verification records only, with no phase implementation or public-contract file changes. This report refresh checked those saved results and hashes without rerunning product tests.
 
 ### Probe Execution
 
@@ -151,5 +153,5 @@ No gaps found. The goal is achieved for the exact Nesturbator v0.1.12 MMC1 fixtu
 
 ---
 
-_Verified: 2026-11-07T22:23:27Z_  
+_Verified: 2026-11-07T22:46:31Z_
 _Verifier: the agent (gsd-verifier)_
