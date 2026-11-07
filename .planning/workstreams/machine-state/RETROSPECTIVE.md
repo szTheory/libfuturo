@@ -48,6 +48,51 @@
 
 ---
 
+## Milestone: v1.7 — Battery-Backed Fresh-Process Restore and Save Recovery
+
+**Completed:** 2026-11-07
+**Phases:** 1 | **Plans:** 4 | **Tasks:** 8 | **Sessions:** not tracked
+
+### What Was Built
+
+- Combined the exact battery-backed restore behavior with an orderly fresh-process A/B lifecycle.
+- Kept the newer selected host save and acknowledgment intact through restore and a controlled pre-rename failure, then committed the restored bytes only after exact reopen/readback.
+- Required separate identity-bound source and relocated installed consumer evidence, including repeated-refusal preservation and wrong-oracle controls.
+- Reconciled the public contract, profile documentation, plan validation, phase verification, and milestone audit to the same exact qualification boundary.
+
+### What Worked
+
+- The phase reused the established source/installed consumer and relocation pipelines without adding a test framework or dependency.
+- Independent literal machine/media oracles and explicit host-save custody checks made the two-process behavior observable at both public consumer boundaries.
+- The final canonical run followed the focused post-review checks, restoring one internally consistent set of report paths and hashes for closeout.
+- Automated source and installed checks supplied all acceptance feedback; no maintainer UAT was needed.
+
+### What Was Inefficient
+
+- A focused CTest after an earlier canonical run overwrote a canonical report path, which required reconciling evidence and running the full canonical gate again. Keep the final canonical run last when build-directory report files are mutable.
+- The first milestone audit record was placed in the archive directory instead of the GSD pre-archive path; the dry-run exposed this before archival, and the record was moved to the supported source path.
+
+### Patterns Established
+
+- Check the complete receiver/save preservation vector immediately after each consecutive rejected restore.
+- Treat canonical run identities and report hashes as mutable build outputs; refresh their documentation only after the last run.
+- Keep automated integration, code review, security, and goal verification agent-owned; leave user time for choices automation cannot establish.
+
+### Key Lessons
+
+1. Run the canonical gate last when focused checks write into the same report directory.
+2. Resolve the current phase and workstream artifact paths before writing audit records, then validate the archive with a dry-run.
+3. Keep milestone completion distinct from software release: do not create a tag or publish when the accepted scope excludes release.
+
+### Cost Observations
+
+- Model mix and session count were not recorded consistently.
+- The four plan summaries record 153 minutes of execution; review, verification, final gate, audit, and archival time are excluded.
+- The final canonical local gate passed 40/40 CTests and 51/51 required results; CTest runtime was 168.60 seconds. No tests were rerun during the milestone audit or archive.
+- No dependency was added; the work reused the existing pinned core and relocation route.
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -57,6 +102,7 @@
 | v1.4 | 4 | 5 | Same-instance snapshots through source and relocated installed consumers |
 | v1.5 | 4 | 9 | Battery-backed restore and host save-revision recovery |
 | v1.6 | 6 | 12 | Battery-free restore across orderly process restart |
+| v1.7 | 4 | 8 | Battery-backed restore across orderly process restart while retaining the newer host-selected save |
 
 ### Consumer-Boundary Evidence
 
@@ -65,6 +111,7 @@
 | v1.4 | 33 | 39 |
 | v1.5 | 35 | 42 |
 | v1.6 | 39 | 48 |
+| v1.7 | 40 | 51 |
 
 These counts reflect each milestone's larger acceptance scope; they are not a direct quality comparison.
 

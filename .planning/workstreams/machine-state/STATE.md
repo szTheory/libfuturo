@@ -2,43 +2,41 @@
 gsd_state_version: "1.0"
 milestone: v1.7
 milestone_name: Battery-Backed Fresh-Process Restore and Save Recovery
-current_phase: 14
-status: completed
+status: Awaiting next milestone
 stopped_at: Phase 14 complete — all phases complete
-last_updated: "2026-11-07T22:37:32.156Z"
+last_updated: "2026-11-07T23:02:12.319Z"
 last_activity: 2026-11-07
-last_activity_desc: Phase 14 complete
-state_head: 454dc20ce7934ea095efb7863d2f33113d181eca
+last_activity_desc: Milestone v1.7 completed and archived
+state_head: f103034330edb34159c5569146e147391dbf5c71
 progress:
   total_phases: 1
   completed_phases: 1
   total_plans: 4
   completed_plans: 4
   percent: 100
+current_phase: 14
 ---
 
 # Project State
 
 ## Project Reference
 
-See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.6 requirements archive](milestones/v1.6-REQUIREMENTS.md) and [roadmap archive](milestones/v1.6-ROADMAP.md) for this workstream's latest completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for rationale, source maps, alternatives, and future identity boundaries. The [v1.5 archive](milestones/v1.5-ROADMAP.md) and [v1.4 requirements archive](milestones/v1.4-REQUIREMENTS.md) retain the earlier completed outcomes.
+See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.7 roadmap](milestones/v1.7-ROADMAP.md), [requirements](milestones/v1.7-REQUIREMENTS.md), and [audit](milestones/v1.7-MILESTONE-AUDIT.md) for this workstream's latest completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for rationale, source maps, alternatives, and future identity boundaries. The v1.6, v1.5, and v1.4 archives retain earlier completed outcomes.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 14 — Battery-Backed Fresh-Process Restore and Save Recovery
+**Current focus:** Machine-state v1.7 is complete; the next milestone has not been selected.
 
 ## Current Position
 
-Phase: 14
-Plan: Not started
-Status: All phases complete
-Last activity: 2026-11-07 — Phase 14 complete
-
-Progress: [██████████] 100%
+Phase: v1.7 archived
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-07 — Milestone v1.7 completed and archived
 
 
 ## Performance Metrics
 
-- Current milestone v1.7: 4 completed plans; all Phase 14 implementation, contract, evidence and validation plans have completed. Final source and relocated installed battery routes passed; agent-owned review and goal verification remain.
+- Completed v1.7: 1 phase, 4 plans and 8 tasks; all eight requirements passed with no open audit items. The final canonical local run passed 40/40 CTests and 51/51 required-result validations.
 - Historical v1.6: 6 completed plans (Phases 13 and 13.1); 466 min recorded execution time.
 - Historical v1.5: 4 completed Phase 12 plans; 116 min recorded execution time.
 - Historical v1.4: 4 completed Phase 11 plans in four dependency-ordered waves; 106 min execution time.
@@ -149,16 +147,17 @@ None yet.
 
 ## Session Continuity
 
-**Last session:** 2026-11-07T21:03:33.990Z
-**Stopped At:** Phase 14 complete — all phases complete
-**Next actor:** Phase execution orchestrator
-**Next command:** `$gsd-execute-phase 14 --ws machine-state` — continue orchestration through the remaining phase review and goal-verification steps; milestone closure remains separate.
+**Last session:** 2026-11-07T23:02:12Z
+**Stopped At:** Machine-state v1.7 audited and archived
+**Next actor:** Maintainer
+**Next command:** `$gsd-new-milestone --ws machine-state` — define and approve the next machine-state milestone; no next milestone work has started.
 **Resume File:** None
 
-The active plan, current position and requirement traceability are recorded in the workstream artifacts. Plans 14-01 through 14-04 are complete; `QUAL-03` and `DOC-03` are complete. The phase is ready for the execution orchestrator's reviews and goal verification; milestone closure remains pending.
+The v1.7 audit, requirements, roadmap and Phase 14 records are archived. Its one phase, four plans and eight requirements are complete and verified. The next machine-state milestone remains unselected.
 
 ## Operator Next Steps
 
 
 
-- Continue the Phase 14 workflow with `$gsd-execute-phase 14 --ws machine-state`; it will pick up the remaining review and goal-verification steps for the completed plan set.
+
+- Start the next milestone with `$gsd-new-milestone --ws machine-state` after selecting its scope.

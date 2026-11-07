@@ -1,5 +1,34 @@
 # Milestones
 
+## v1.7 Battery-Backed Fresh-Process Restore and Save Recovery (Completed: 2026-11-07)
+
+**Delivered:** Qualified the exact Nesturbator v0.1.12 battery-backed A/B restore and save-recovery journey through source and relocated installed LibFuturo consumers on local macOS arm64.
+
+**Phases completed:** 1 phase, 4 plans, 8 tasks
+
+**Key accomplishments:**
+- The source consumer proves orderly Process A checkpoint close/exit, newer R3 save selection, fresh Process B import-before-work, restore to R2, and explicit verified R2 commit.
+- The relocated installed consumer independently proves the same public workflow, refusal-preservation vector, and wrong-oracle controls against moved package artifacts.
+- The canonical result inventory requires separate identity-bound source and installed battery A/B reports, fail-closed evidence controls, and contract traceability.
+- Review fixed WR-01 so every consecutive rejected restore is followed immediately by a full preservation-vector check.
+
+**Stats:**
+- 4 plans, 8 tasks, and 153 minutes of recorded plan execution time.
+- Final canonical local run passed 40/40 CTests and 51/51 required results; CTest runtime was 168.60 seconds.
+- No new dependency was added; the work reused the existing pinned Nesturbator core and relocation pipeline.
+
+**Closeout:** Verified; the pre-close audit found 0 open and 0 previously acknowledged items. The milestone audit passed all 8 requirements, 1 phase, 2 consumer integration paths, and 4 end-to-end flows. No in-scope tech debt remains.
+
+**Scope and evidence limits:** Qualification is limited to Nesturbator `v0.1.12` / `2338608ab184f040620a30d17756f5e06a42d4e3`, profile `nesturbator-ntsc-v1`, configuration `nesturbator-default`, generated battery-backed MMC1 content, and local macOS arm64 source plus relocated installed consumers. It establishes successful checkpoint close and orderly process restart only. Crash/power-loss durability, other cores/platforms, hardware, browser, release, publication, and the separate v1.3 NES gate remain outside this milestone.
+
+**Archive:** [Roadmap](milestones/v1.7-ROADMAP.md) · [Requirements](milestones/v1.7-REQUIREMENTS.md) · [Audit](milestones/v1.7-MILESTONE-AUDIT.md) · [Phase records](milestones/v1.7-phases/)
+
+**Tag:** Not created; v1.7 does not authorize a software release or publication.
+
+**What's next:** Select the next machine-state milestone with `$gsd-new-milestone --ws machine-state` when ready.
+
+---
+
 ## v1.6 Battery-Free Fresh-Process Snapshot Restore (Shipped: 2026-11-07)
 
 **Delivered:** Qualified battery-free snapshot restore after an orderly process restart for the exact Nesturbator profile, through source and relocated installed LibFuturo consumers.
