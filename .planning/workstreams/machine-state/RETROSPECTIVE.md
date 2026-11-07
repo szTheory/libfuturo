@@ -88,6 +88,7 @@
 
 - Model mix and session count were not recorded consistently.
 - The four plan summaries record 153 minutes of execution; review, verification, final gate, audit, and archival time are excluded.
+- Delivery range `ba04328` → `454dc20` is one day and changes 39 tracked paths (+6,435/−251); closeout/archive commits follow that qualification commit.
 - The final canonical local gate passed 40/40 CTests and 51/51 required results; CTest runtime was 168.60 seconds. No tests were rerun during the milestone audit or archive.
 - No dependency was added; the work reused the existing pinned core and relocation route.
 

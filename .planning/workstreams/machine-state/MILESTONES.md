@@ -14,6 +14,7 @@
 
 **Stats:**
 - 4 plans, 8 tasks, and 153 minutes of recorded plan execution time.
+- Delivery range `ba04328` → `454dc20` (2026-11-07): 39 tracked paths changed, with 6,435 insertions and 251 deletions; closeout/archive commits follow.
 - Final canonical local run passed 40/40 CTests and 51/51 required results; CTest runtime was 168.60 seconds.
 - No new dependency was added; the work reused the existing pinned Nesturbator core and relocation pipeline.
 
