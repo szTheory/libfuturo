@@ -28,8 +28,8 @@ This is a maintainer-selected compatibility question; no independent adopter has
 ### Refusal, qualification and contract
 
 - [x] **SNAP-17**: Process B refuses malformed, truncated, corrupt, wrong-build/profile/configuration or wrong-content checkpoint data before mutation. Each refusal preserves independent continuation, the complete active battery span, Process B's generation value, and the exact host-selected save bytes and acknowledgment.
-- [ ] **QUAL-03**: Source and relocated installed LibFuturo consumers both prove the accepted A/B battery-backed workflow against the exact Nesturbator pin/profile/configuration, generated fixture and identity-bound local macOS arm64 artifacts. Missing, mismatched, failed, or wrong-oracle evidence does not qualify.
-- [ ] **DOC-03**: The public contract and Nesturbator profile explain battery-backed fresh-process restore, host-owned checkpoint/save files, import-before-advance, per-instance guest generation versus host-selected payload/acknowledgment, and the exact orderly-restart and compatibility limits consistently.
+- [x] **QUAL-03**: Source and relocated installed LibFuturo consumers both prove the accepted A/B battery-backed workflow against the exact Nesturbator pin/profile/configuration, generated fixture and identity-bound local macOS arm64 artifacts. Missing, mismatched, failed, or wrong-oracle evidence does not qualify.
+- [x] **DOC-03**: The public contract and Nesturbator profile explain battery-backed fresh-process restore, host-owned checkpoint/save files, import-before-advance, per-instance guest generation versus host-selected payload/acknowledgment, and the exact orderly-restart and compatibility limits consistently.
 
 ## Future Requirements
 
@@ -64,8 +64,8 @@ All eight approved requirements map to Phase 14 exactly once. Implementation rem
 | SAVE-09 | Phase 14 | Complete |
 | SAVE-10 | Phase 14 | Complete |
 | SNAP-17 | Phase 14 | Complete |
-| QUAL-03 | Phase 14 | Not started |
-| DOC-03 | Phase 14 | Not started |
+| QUAL-03 | Phase 14 | Complete |
+| DOC-03 | Phase 14 | Complete |
 
 **Coverage:** 8/8 requirements mapped exactly once; no orphaned or duplicated requirements.
 *Requirements drafted: 2026-11-07*
