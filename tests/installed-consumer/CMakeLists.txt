@@ -278,7 +278,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/nesturbator_fresh_process_supervisor.sh"
   add_test(NAME nesturbator_installed_battery_fresh_process_snapshot
     COMMAND /bin/sh
       "${CMAKE_CURRENT_SOURCE_DIR}/nesturbator_fresh_process_supervisor.sh"
-      "$<TARGET_FILE:nesturbator_installed_consumer>" --battery)
+      "$<TARGET_FILE:nesturbator_installed_consumer>" --battery-oracle-controls)
   set_tests_properties(nesturbator_installed_battery_fresh_process_snapshot
     PROPERTIES
       PASS_REGULAR_EXPRESSION
