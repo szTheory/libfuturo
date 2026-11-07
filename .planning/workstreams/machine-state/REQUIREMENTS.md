@@ -1,7 +1,7 @@
 # Requirements: libfuturo v1.7 Battery-Backed Fresh-Process Restore and Save Recovery
 
 **Defined:** 2026-11-07
-**Status:** Approved; phase roadmap awaiting maintainer approval
+**Status:** Approved; mapped to approved Phase 14
 **Core Value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
 
 ## Scope Boundary
@@ -54,18 +54,18 @@ Acknowledged, but not included in this milestone.
 
 ## Traceability
 
-All eight approved requirements map to the proposed Phase 14. Implementation remains pending; the roadmap awaits maintainer approval.
+All eight approved requirements map to Phase 14 exactly once. Implementation remains pending.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SNAP-14 | Phase 14 | Pending |
-| SNAP-15 | Phase 14 | Pending |
-| SNAP-16 | Phase 14 | Pending |
-| SAVE-09 | Phase 14 | Pending |
-| SAVE-10 | Phase 14 | Pending |
-| SNAP-17 | Phase 14 | Pending |
-| QUAL-03 | Phase 14 | Pending |
-| DOC-03 | Phase 14 | Pending |
+| SNAP-14 | Phase 14 | Not started |
+| SNAP-15 | Phase 14 | Not started |
+| SNAP-16 | Phase 14 | Not started |
+| SAVE-09 | Phase 14 | Not started |
+| SAVE-10 | Phase 14 | Not started |
+| SNAP-17 | Phase 14 | Not started |
+| QUAL-03 | Phase 14 | Not started |
+| DOC-03 | Phase 14 | Not started |
 
 **Coverage:** 8/8 requirements mapped exactly once; no orphaned or duplicated requirements.
 *Requirements drafted: 2026-11-07*

@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v1.7
 milestone_name: Battery-Backed Fresh-Process Restore and Save Recovery
 status: planning
-last_updated: "2026-11-07T15:21:31.797Z"
+last_updated: "2026-11-07T15:43:14Z"
 last_activity: 2026-11-07
 progress:
-  total_phases: 0
+  total_phases: 1
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,19 +20,22 @@ progress:
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.6 requirements archive](milestones/v1.6-REQUIREMENTS.md) and [roadmap archive](milestones/v1.6-ROADMAP.md) for this workstream's latest completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for rationale, source maps, alternatives, and future identity boundaries. The [v1.5 archive](milestones/v1.5-ROADMAP.md) and [v1.4 requirements archive](milestones/v1.4-REQUIREMENTS.md) retain the earlier completed outcomes.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Define selected machine-state milestone v1.7, Battery-Backed Fresh-Process Restore and Save Recovery. The separate v1.3 release gate remains blocked and unchanged.
+**Current focus:** Phase 14 is approved and not started for machine-state v1.7, Battery-Backed Fresh-Process Restore and Save Recovery. The separate v1.3 release gate remains blocked and unchanged.
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-11-07 — Milestone v1.7 started
+Phase: 14 (1 of 1 in v1.7) — Battery-Backed Fresh-Process Restore and Save Recovery
+Plan: Not started; phase plans TBD
+Status: Roadmap approved — phase discussion not started
+Last activity: 2026-11-07 — Approved Phase 14 roadmap and requirement traceability
+
+Progress: [░░░░░░░░░░] 0%
 
 
 ## Performance Metrics
 
-- Current milestone plans completed: 6 of 6 (v1.6; Phases 13 and 13.1 are complete)
+- Current milestone v1.7: 0 completed plans; Phase 14 plans TBD; no implementation or qualification run yet.
+- Historical v1.6: 6 completed plans (Phases 13 and 13.1); 466 min recorded execution time.
 - Historical v1.5: 4 completed Phase 12 plans; 116 min recorded execution time.
 - Historical v1.4: 4 completed Phase 11 plans in four dependency-ordered waves; 106 min execution time.
 - Phase 11 P01: 24 min, 1 task, 6 files.
@@ -60,6 +63,7 @@ Last activity: 2026-11-07 — Milestone v1.7 started
 
 #### v1.7 selection — 2026-11-07
 
+- The maintainer approved SNAP-14/15/16/17, SAVE-09/10, QUAL-03 and DOC-03. Approved Phase 14 maps all eight exactly once as one complete vertical workflow, including both public consumer routes, refusal controls, save recovery and aligned documentation. No implementation has begun. Continue numbering after completed Phase 13.1 from the workstream history; do not use or repair the known latest-completed-milestone resolver mismatch.
 - Select one exact Nesturbator battery-backed MMC1 route to combine v1.5's same-process battery/save behavior with v1.6's orderly fresh-process restore. This is a maintainer-selected compatibility question, not evidence of an independent adopter or a product-wide priority change.
 - Keep Nesturbator `v0.1.12` / source `2338608ab184f040620a30d17756f5e06a42d4e3`, `nesturbator-ntsc-v1`, `nesturbator-default`, generated battery-backed fixture, and local macOS arm64 source plus relocated installed consumers. Process A captures state with older battery bytes, commits a newer host save, closes the checkpoint and exits orderly; Process B imports the selected host save before any positive advance, restores the older snapshot, and preserves the newer host file/ack until an explicit successful host commit.
 - Treat `guest_generation` as a per-instance core media-change token. Compare B's own before/after value and exact host-selected payload bytes; do not compare A and B counters or create a guest-derived durable revision ID.
@@ -127,14 +131,16 @@ None yet.
 
 ## Session Continuity
 
-**Last session:** 2026-11-07 — v1.7 scope research and requirements draft
-**Stopped At:** Requirements approval for selected v1.7
+**Last session:** 2026-11-07 — v1.7 Phase 14 roadmap approved
+**Stopped At:** Milestone planning complete; Phase 14 discussion is next
 **Next actor:** Maintainer
-**Next command:** None — approve or adjust `REQUIREMENTS.md`; then the active new-milestone workflow continues to roadmap creation without reinitialization.
+**Next command:** `$gsd-discuss-phase 14 --ws machine-state` — clarify implementation choices against the approved scope before detailed planning; do not rerun milestone initialization.
 **Resume File:** None
+
+The approved roadmap, current position and traceability are recorded in the three workstream files. No code or implementation acceptance checks ran during roadmapping. The planning state is ready to resume at Phase 14 discussion.
 
 ## Operator Next Steps
 
 
 
-- Review the eight proposed v1.7 requirements in `REQUIREMENTS.md`. After approval, continue the active `$gsd-new-milestone --ws machine-state` workflow at roadmap creation.
+- Start Phase 14 discussion with `$gsd-discuss-phase 14 --ws machine-state`; it will clarify implementation choices without reopening the approved milestone or requirements.
