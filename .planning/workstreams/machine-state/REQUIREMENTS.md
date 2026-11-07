@@ -16,18 +16,18 @@ This is a maintainer-selected compatibility question; no independent adopter has
 
 ### Fresh-process battery-backed snapshot
 
-- [ ] **SNAP-14**: A host can capture battery-backed machine state in Process A, successfully write and close a host-managed checkpoint, exit orderly, then reopen and restore it in a fresh Process B instance using the exact same LibFuturo/core build, native format, profile, effective configuration/options, and loaded-content identity.
-- [ ] **SNAP-15**: A cross-process checkpoint is accepted only when its stable identity matches the envelope version, exact LibFuturo/core builds, native state format, profile, effective configuration/options, and exact loaded-content digest; the per-instance successful-load epoch is not used as cross-process identity. A mismatch is rejected before receiver mutation.
-- [ ] **SNAP-16**: A valid restore in Process B restores both machine continuation and the captured battery bytes. Source and relocated installed consumers compare the independent literal frame, tick, video and audio expectations and the complete expected battery span; any generation check is relative only to Process B's own pre-restore value and follows the exact profile rule.
+- [x] **SNAP-14**: A host can capture battery-backed machine state in Process A, successfully write and close a host-managed checkpoint, exit orderly, then reopen and restore it in a fresh Process B instance using the exact same LibFuturo/core build, native format, profile, effective configuration/options, and loaded-content identity.
+- [x] **SNAP-15**: A cross-process checkpoint is accepted only when its stable identity matches the envelope version, exact LibFuturo/core builds, native state format, profile, effective configuration/options, and exact loaded-content digest; the per-instance successful-load epoch is not used as cross-process identity. A mismatch is rejected before receiver mutation.
+- [x] **SNAP-16**: A valid restore in Process B restores both machine continuation and the captured battery bytes. Source and relocated installed consumers compare the independent literal frame, tick, video and audio expectations and the complete expected battery span; any generation check is relative only to Process B's own pre-restore value and follows the exact profile rule.
 
 ### Host save custody across restart
 
-- [ ] **SAVE-09**: When Process A captures snapshot S2 with battery media R2 and later commits a distinct newer host-selected payload R3, Process B can validate and import R3 after content load and before positive guest work, then restore S2 to R2 while leaving the host-selected save file and acknowledgment exactly at R3 until an explicit host commit.
-- [ ] **SAVE-10**: A controlled pre-rename staging-write failure while committing restored media leaves the selected R3 file and host acknowledgment unchanged. A later successful commit of R2 is reopened and verified by exact identity, extent and payload before the host acknowledgment advances. Distinct payload bytes represent distinct revisions; revision IDs and save history are not required.
+- [x] **SAVE-09**: When Process A captures snapshot S2 with battery media R2 and later commits a distinct newer host-selected payload R3, Process B can validate and import R3 after content load and before positive guest work, then restore S2 to R2 while leaving the host-selected save file and acknowledgment exactly at R3 until an explicit host commit.
+- [x] **SAVE-10**: A controlled pre-rename staging-write failure while committing restored media leaves the selected R3 file and host acknowledgment unchanged. A later successful commit of R2 is reopened and verified by exact identity, extent and payload before the host acknowledgment advances. Distinct payload bytes represent distinct revisions; revision IDs and save history are not required.
 
 ### Refusal, qualification and contract
 
-- [ ] **SNAP-17**: Process B refuses malformed, truncated, corrupt, wrong-build/profile/configuration or wrong-content checkpoint data before mutation. Each refusal preserves independent continuation, the complete active battery span, Process B's generation value, and the exact host-selected save bytes and acknowledgment.
+- [x] **SNAP-17**: Process B refuses malformed, truncated, corrupt, wrong-build/profile/configuration or wrong-content checkpoint data before mutation. Each refusal preserves independent continuation, the complete active battery span, Process B's generation value, and the exact host-selected save bytes and acknowledgment.
 - [ ] **QUAL-03**: Source and relocated installed LibFuturo consumers both prove the accepted A/B battery-backed workflow against the exact Nesturbator pin/profile/configuration, generated fixture and identity-bound local macOS arm64 artifacts. Missing, mismatched, failed, or wrong-oracle evidence does not qualify.
 - [ ] **DOC-03**: The public contract and Nesturbator profile explain battery-backed fresh-process restore, host-owned checkpoint/save files, import-before-advance, per-instance guest generation versus host-selected payload/acknowledgment, and the exact orderly-restart and compatibility limits consistently.
 
@@ -58,12 +58,12 @@ All eight approved requirements map to Phase 14 exactly once. Implementation rem
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SNAP-14 | Phase 14 | Not started |
-| SNAP-15 | Phase 14 | Not started |
-| SNAP-16 | Phase 14 | Not started |
-| SAVE-09 | Phase 14 | Not started |
-| SAVE-10 | Phase 14 | Not started |
-| SNAP-17 | Phase 14 | Not started |
+| SNAP-14 | Phase 14 | Complete |
+| SNAP-15 | Phase 14 | Complete |
+| SNAP-16 | Phase 14 | Complete |
+| SAVE-09 | Phase 14 | Complete |
+| SAVE-10 | Phase 14 | Complete |
+| SNAP-17 | Phase 14 | Complete |
 | QUAL-03 | Phase 14 | Not started |
 | DOC-03 | Phase 14 | Not started |
 

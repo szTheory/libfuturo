@@ -5,16 +5,16 @@ milestone_name: Battery-Backed Fresh-Process Restore and Save Recovery
 current_phase: 14
 current_phase_name: Battery-Backed Fresh-Process Restore and Save Recovery
 status: executing
-stopped_at: Phase 14 context gathered
-last_updated: "2026-11-07T17:14:43.027Z"
+stopped_at: Completed 14-01-PLAN.md
+last_updated: "2026-11-07T18:05:12.400Z"
 last_activity: 2026-11-07
 last_activity_desc: Phase 14 execution started
-state_head: 055246d59c03be9d414d6fa3675a882e3427df69
+state_head: 416b2636b231df3cff42c965234008d80b57ab30
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 4
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -30,8 +30,8 @@ See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v
 ## Current Position
 
 Phase: 14 (Battery-Backed Fresh-Process Restore and Save Recovery) — EXECUTING
-Plan: 1 of 4
-Status: Executing Phase 14
+Plan: 2 of 4
+Status: Ready to execute
 Last activity: 2026-11-07 — Phase 14 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -61,6 +61,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 13 P03 | 20 min | 2 tasks | 4 files |
 | Phase 13 P04 | 57 min | 2 tasks | 9 files |
 | Phase 13.1 P01 | 327 min | 2 tasks | 19 files |
+| Phase 14 P01 | 35 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -114,6 +115,8 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 13.1]: Require LF_OK and exactly 1U support at each actual A/B process entry before any snapshot operation.
 - [Phase 13.1]: Keep the cross-process exception limited to the exact battery-free Nesturbator route; battery-backed restore remains same-instance only.
 - [Phase 13.1]: Treat the actual-handler installed variant as diagnostic coverage; only the moved-package consumer run qualifies the installed boundary.
+- [Phase 14]: Plan 14-01 retained the exact generated MMC1 fixture and existing adapter eligibility; no adapter or public contract change was needed.
+- [Phase 14]: Fresh Process B captures its own refusal baseline after accepting A’s checkpoint, so identity and generation checks stay receiver-local.
 
 ### Pending Todos
 
@@ -136,11 +139,11 @@ None yet.
 
 ## Session Continuity
 
-**Last session:** 2026-11-07T16:08:56.808Z
-**Stopped At:** Phase 14 context gathered
+**Last session:** 2026-11-07T18:05:12.385Z
+**Stopped At:** Completed 14-01-PLAN.md
 **Next actor:** Maintainer
 **Next command:** `$gsd-discuss-phase 14 --ws machine-state` — clarify implementation choices against the approved scope before detailed planning; do not rerun milestone initialization.
-**Resume File:** .planning/workstreams/machine-state/phases/14-battery-backed-fresh-process-restore-and-save-recovery/14-CONTEXT.md
+**Resume File:** None
 
 The approved roadmap, current position and traceability are recorded in the three workstream files. No code or implementation acceptance checks ran during roadmapping. The planning state is ready to resume at Phase 14 discussion.
 
