@@ -207,10 +207,12 @@ An independent replay after the restore has literal expectations: three cumulati
 
 No new product or compatibility assumption is needed. The exact end-to-end result remains unmeasured until the Phase 14 agent runs the approved checks. [VERIFIED: `ROADMAP.md:38-55`; `REQUIREMENTS.md:44-61`]
 
-## Open Questions
+## Execution Acceptance Outcomes — Resolved for Planning
 
-1. **Does the exact battery-backed A/B sequence pass through both source and relocated installed consumers?** No Phase 14 result exists yet. This is the phase's agent-owned implementation and verification work, not a maintainer decision. Use the existing literal fixture/oracles and canonical gate. [VERIFIED: `ROADMAP.md:38-55`; `REQUIREMENTS.md:19-32`]
-2. **Will adapter behavior need code changes?** The current adapter already allows the exact battery fixture through its snapshot-size gate and checks stable identity before native load; the requirements are not yet demonstrated end-to-end. Start with consumer/harness composition; change adapter logic only if the real route or a negative control exposes a concrete gap. [VERIFIED: `src/nesturbator_adapter.c:817-835,905-1019`; `ROADMAP.md:38-55`]
+There are no unresolved design questions that block planning. The two outcomes below are agent-owned execution and verification obligations, not maintainer choices or advance qualification claims.
+
+1. **Battery-backed A/B route result: UNMEASURED until Phase 14 verification.** Both the source public consumer and the independently relocated installed public consumer remain required acceptance runs for the exact approved journey. Each must prove the literal continuation, complete battery span, refusal-preservation vectors, selected-save custody and explicit verified commit through the canonical gate. Neither existing core behavior nor one consumer's result qualifies the other route. [VERIFIED: `ROADMAP.md:38-55`; `REQUIREMENTS.md:19-32`]
+2. **Adapter change decision: use the existing adapter unless the source consumer end-to-end test demonstrates a concrete adapter defect.** The current adapter already admits the exact battery fixture through its snapshot-size gate and checks stable identity before native load. Begin with consumer/harness composition; `src/nesturbator_adapter.c` changes only in response to that demonstrated defect. Any such change remains limited to the approved identity-bound Nesturbator battery route and must be covered by both source and relocated installed consumers and their complete negative/refusal-preservation vectors. Whether a change is needed remains unmeasured until the source end-to-end run; no change or passing result is presumed. [VERIFIED: `src/nesturbator_adapter.c:817-835,905-1019`; `ROADMAP.md:38-55`]
 
 ## Environment Availability
 

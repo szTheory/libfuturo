@@ -21,9 +21,17 @@ Date: 2026-11-07. These are planning checks, not product execution or qualificat
 | Planned ORM/schema paths | None; schema push does not apply |
 | Wave/file overlap | Four sequential waves; no same-wave overlap |
 | Threat register | Fourteen unique numbered threats across plans; reserved T-14-SC repeated intentionally; all high-severity threats have concrete mitigation tasks |
-| Calibration | factor 0.5; 5 samples; med confidence; raw projections retained |
+| Active workstream calibration | factor 1, not applied; sample_count 0; confidence low. All four confidence fields corrected; token projections and task counts unchanged per checker instruction. |
 
 The API declaration initially exceeded the gate's 200-character reason limit and was shortened without changing its conclusion. Path/failure checks accept phase token `14`; gap and decision checks use the actual phase directory. The final checks below use those correct interfaces.
+
+## Independent checker revision
+
+The research's former open questions are now explicitly resolved for planning as execution acceptance outcomes. Both source and relocated installed route results remain unmeasured until Phase 14 verification. Adapter changes are conditional on the source consumer end-to-end test demonstrating a concrete adapter defect; changes stay within the approved identity-bound battery route and require both consumers and full negative vectors. No design choice remains open and no passing result is claimed.
+
+The active `query estimate-calibration --ws machine-state` result is `{"factor":1,"applied":false,"sample_count":0,"confidence":"low","clamped":false,"min_samples":3}`. The initial unscoped five-sample calibration recorded in the source audit does not describe the active workstream and is superseded by this correction. All four plan confidence values are low; estimates, raw estimates, task counts, dependencies and waves are unchanged.
+
+Revision revalidation passed: all four plan schemas/structures, all six decisions and eight requirements, all eight verification failure signals, and the API-coverage declaration. The command-path gate again examined all eight CMake/shell commands with zero blockers or warnings and reported not_applicable for its supported path forms. A comparison against the committed plans confirmed confidence-only plan edits, with estimates, task counts, waves and dependencies unchanged; `git diff --check` passed. No implementation build or product test ran during this planning-only revision.
 
 ## Reproduction
 
