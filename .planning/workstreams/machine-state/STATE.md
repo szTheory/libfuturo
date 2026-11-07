@@ -6,7 +6,7 @@ current_phase: "13.1"
 current_phase_name: "Close v1.6 audit gaps: fresh-process snapshot contract and capability checks"
 status: executing
 stopped_at: Phase 13.1 plan 01, Task 2; canonical gate failed during concurrent external test workloads; awaiting an interpretable rerun
-last_updated: "2026-11-07T03:15:15.600Z"
+last_updated: "2026-11-07T03:24:04.369Z"
 last_activity: 2026-11-06
 last_activity_desc: Reconciled Phase 13.1 execution state and documented canonical gate result
 state_head: ecf1158ec87e301070a63d9705823cc3bd781092
@@ -117,7 +117,7 @@ Progress: [█████░░░░░] 50%
 - Hosted allowance remains spent. No sibling-repository changes/runs, hosted CI, hardware, release, or publication is authorized; existing external stops remain in force.
 - The initial sandboxed `./scripts/check.sh` attempt failed before playback because the workspace sandbox hid registered AudioToolbox components. An unchanged canonical run with the required system component access passed installed host timing/audio and playback, the battery routes, 35/35 CTests, and 42/42 required results. No tests were skipped or weakened.
 - The Phase 13 canonical check passed on local macOS arm64 with host audio access against source commit `58f51b0ca04238ceacb870cbd99871ef84cb1988`: 37/37 CTests and 46/46 required results, including the source and relocated installed fresh-process routes. Phase-goal verification passed 17/17 must-haves; hosted CI, other targets, abrupt termination, `fsync`, and power-loss durability remain unqualified.
-- Phase 13.1 plan 01 remains incomplete. The latest canonical `./scripts/check.sh` exited 1: 34/39 CTests passed; `installed_macos_host`, `nesturbator_load_corpus`, `instrumentation_scope`, `nesturbator_oracle_negative_control`, and `process_tree_cleanup` failed. Traceability and source fresh-process evidence passed, but relocation stopped at load-refusal after 31 seconds, before installed consumer results were produced. During the run, another checkout had long-running Stryker/Vitest workers; the latest process check also showed an Elixir test suite and heavy host load (1/5/15-minute averages 67/59/44). Treat the timeouts as inconclusive, not a product pass or proven regression. Leave those processes untouched and rerun the canonical gate only after the competing test suites finish. Keep SNAP-09, QUAL-02, DOC-02, and v1.6 open. The first gate attempt and the traceability matcher fix are historical; see the Phase 13.1 handoff for the full test-by-test evidence.
+- Phase 13.1 plan 01 remains incomplete. The latest canonical `./scripts/check.sh` exited 1: 34/39 CTests passed; `installed_macos_host`, `nesturbator_load_corpus`, `instrumentation_scope`, `nesturbator_oracle_negative_control`, and `process_tree_cleanup` failed. Traceability and source fresh-process evidence passed, but relocation stopped at load-refusal after 31 seconds, before installed consumer results were produced. Read-only checks through 22:23 local showed Stryker/Vitest workers active in another checkout; the latest 1/5/15-minute host load averages were 35/43/42. Treat the timeouts as inconclusive, not a product pass or proven regression. Leave those processes untouched and rerun the canonical gate only after the competing test suites finish. Keep SNAP-09, QUAL-02, DOC-02, and v1.6 open. The first gate attempt and the traceability matcher fix are historical; see the Phase 13.1 handoff for the full test-by-test evidence.
 
 ### Roadmap Evolution
 
@@ -125,8 +125,8 @@ Progress: [█████░░░░░] 50%
 
 ## Session Continuity
 
-**Last session:** 2026-11-07T03:15:15.600Z
-**Stopped At:** Phase 13.1 plan 01, Task 2; waiting for unrelated resource-heavy test suites to finish before the required canonical rerun
+**Last session:** 2026-11-07T03:24:04.369Z
+**Stopped At:** Phase 13.1 plan 01, Task 2; waiting for unrelated Stryker/Vitest tests to finish before the required canonical rerun
 **Next actor:** Maintainer, then Codex when the external test load has cleared
 **Next command:** $gsd-execute-phase 13.1 --ws machine-state
 **Resume File:** .planning/workstreams/machine-state/phases/13.1-close-v1-6-audit-gaps-fresh-process-snapshot-contract-and-ca/.continue-here.md

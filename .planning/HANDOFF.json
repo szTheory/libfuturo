@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "timestamp": "2026-11-07T03:15:15.600Z",
+  "timestamp": "2026-11-07T03:24:04.369Z",
   "phase": "13.1",
   "phase_name": "Close v1.6 audit gaps: fresh-process snapshot contract and capability checks",
   "phase_dir": ".planning/workstreams/machine-state/phases/13.1-close-v1-6-audit-gaps-fresh-process-snapshot-contract-and-ca",
@@ -26,7 +26,7 @@
   ],
   "blockers": [
     {
-      "description": "At the latest read-only process check (22:14 local), Stryker/Vitest workers from another checkout and an Elixir mix test suite were active; host load averages were 67/59/44. The latest canonical gate exited 1 with five CTest failures and relocation stopped at load-refusal, so qualification remains unresolved.",
+      "description": "At the latest read-only process check (22:23 local), Stryker/Vitest workers from another checkout were active; host load averages were 35/43/42. The latest canonical gate exited 1 with five CTest failures and relocation stopped at load-refusal, so qualification remains unresolved.",
       "type": "external",
       "workaround": "Do not signal or alter those processes. Recheck with read-only process inspection after they finish, then rerun ./scripts/check.sh once and investigate any remaining failures."
     }
