@@ -1407,44 +1407,46 @@ static int battery_snapshot_refusal_preserves(
                     (int)expected_status);
       goto cleanup;
     }
+    if (lf_capture_snapshot(instance, after_snapshot, snapshot_bytes) !=
+            LF_OK ||
+        memcmp(before_snapshot, after_snapshot, snapshot_bytes) != 0 ||
+        lf_copy_media(instance, after_media, sizeof(after_media),
+                      &after_info) != LF_OK ||
+        after_info.struct_size != before_info.struct_size ||
+        after_info.extent_bytes != before_info.extent_bytes ||
+        after_info.guest_generation != before_info.guest_generation ||
+        after_info.identity == NULL ||
+        strcmp(after_info.identity, before_info.identity) != 0 ||
+        memcmp(after_media, before_media, sizeof(before_media)) != 0 ||
+        !save_bytes_match_literal(
+            after_media, sizeof(after_media),
+            (uint8_t)LF_BATTERY_SNAPSHOT_CAPTURE_BYTE) ||
+        host_acknowledgment->payload != expected_acknowledgment_pointer ||
+        !save_acknowledgments_match(host_acknowledgment,
+                                    expected_acknowledgment) ||
+        !read_save_file_bytes(save_path, after_file, sizeof(after_file),
+                              &after_file_bytes) ||
+        after_file_bytes != selected_file_bytes ||
+        memcmp(after_file, selected_file, selected_file_bytes) != 0 ||
+        !read_save_envelope(save_path, &opened_header, &opened_payload) ||
+        opened_payload == NULL ||
+        !encode_save_envelope_header(&opened_header,
+                                     opened_encoded_header) ||
+        memcmp(opened_encoded_header, selected_file,
+               SAVE_ENVELOPE_HEADER_BYTES) != 0 ||
+        opened_header.extent_bytes != expected_acknowledgment->extent_bytes ||
+        memcmp(opened_payload, expected_acknowledgment->payload,
+               expected_acknowledgment->extent_bytes) != 0 ||
+        !only_committed_save_remains(save_path)) {
+      (void)fprintf(stderr,
+                    "battery snapshot refusal %s call=%zu changed "
+                    "continuation, media, selected save, or acknowledgment\n",
+                    case_name, candidate_call + 1U);
+      goto cleanup;
+    }
+    free(opened_payload);
+    opened_payload = NULL;
   }
-  if (lf_capture_snapshot(instance, after_snapshot, snapshot_bytes) != LF_OK ||
-      memcmp(before_snapshot, after_snapshot, snapshot_bytes) != 0 ||
-      lf_copy_media(instance, after_media, sizeof(after_media), &after_info) !=
-          LF_OK ||
-      after_info.struct_size != before_info.struct_size ||
-      after_info.extent_bytes != before_info.extent_bytes ||
-      after_info.guest_generation != before_info.guest_generation ||
-      after_info.identity == NULL ||
-      strcmp(after_info.identity, before_info.identity) != 0 ||
-      memcmp(after_media, before_media, sizeof(before_media)) != 0 ||
-      !save_bytes_match_literal(
-          after_media, sizeof(after_media),
-          (uint8_t)LF_BATTERY_SNAPSHOT_CAPTURE_BYTE) ||
-      host_acknowledgment->payload != expected_acknowledgment_pointer ||
-      !save_acknowledgments_match(host_acknowledgment,
-                                  expected_acknowledgment) ||
-      !read_save_file_bytes(save_path, after_file, sizeof(after_file),
-                            &after_file_bytes) ||
-      after_file_bytes != selected_file_bytes ||
-      memcmp(after_file, selected_file, selected_file_bytes) != 0 ||
-      !read_save_envelope(save_path, &opened_header, &opened_payload) ||
-      opened_payload == NULL ||
-      !encode_save_envelope_header(&opened_header, opened_encoded_header) ||
-      memcmp(opened_encoded_header, selected_file,
-             SAVE_ENVELOPE_HEADER_BYTES) != 0 ||
-      opened_header.extent_bytes != expected_acknowledgment->extent_bytes ||
-      memcmp(opened_payload, expected_acknowledgment->payload,
-             expected_acknowledgment->extent_bytes) != 0 ||
-      !only_committed_save_remains(save_path)) {
-    (void)fprintf(stderr,
-                  "battery snapshot refusal %s changed continuation, media, "
-                  "selected save, or acknowledgment\n",
-                  case_name);
-    goto cleanup;
-  }
-  free(opened_payload);
-  opened_payload = NULL;
 
   if (!battery_snapshot_advance_literal(instance, &replay_result, k_video,
                                         k_audio) ||
