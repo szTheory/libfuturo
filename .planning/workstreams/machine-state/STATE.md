@@ -5,16 +5,16 @@ milestone_name: Battery-Backed Fresh-Process Restore and Save Recovery
 current_phase: 14
 current_phase_name: Battery-Backed Fresh-Process Restore and Save Recovery
 status: executing
-stopped_at: Completed 14-02-PLAN.md
-last_updated: "2026-11-07T19:00:56.821Z"
+stopped_at: Completed 14-03-PLAN.md
+last_updated: "2026-11-07T20:27:05.133Z"
 last_activity: 2026-11-07
-last_activity_desc: Completed Phase 14 plan 14-02 installed battery consumer
-state_head: e48789825831c741ef0ed98fd3caa205ec4a7368
+last_activity_desc: Completed Phase 14 plan 14-03 mandatory battery qualification
+state_head: d78ead966896f66f437199cd3d50448cb8f8ac13
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 4
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -30,16 +30,16 @@ See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v
 ## Current Position
 
 Phase: 14 (Battery-Backed Fresh-Process Restore and Save Recovery) — EXECUTING
-Plan: 3 of 4
+Plan: 4 of 4
 Status: Ready to execute
-Last activity: 2026-11-07 — Completed Phase 14 plan 14-02 installed battery consumer
+Last activity: 2026-11-07 — Completed Phase 14 plan 14-03 mandatory battery qualification
 
 Progress: [░░░░░░░░░░] 0%
 
 
 ## Performance Metrics
 
-- Current milestone v1.7: 2 completed plans; Phase 14 plans 14-01 (source consumer) and 14-02 (relocated installed consumer) are implemented and checked; plan 14-03 is next.
+- Current milestone v1.7: 3 completed plans; Phase 14 plans 14-01 (source consumer), 14-02 (relocated installed consumer) and 14-03 (mandatory fail-closed qualification) are implemented and checked; plan 14-04 is next.
 - Historical v1.6: 6 completed plans (Phases 13 and 13.1); 466 min recorded execution time.
 - Historical v1.5: 4 completed Phase 12 plans; 116 min recorded execution time.
 - Historical v1.4: 4 completed Phase 11 plans in four dependency-ordered waves; 106 min execution time.
@@ -63,6 +63,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 13.1 P01 | 327 min | 2 tasks | 19 files |
 | Phase 14 P01 | 35 min | 2 tasks | 8 files |
 | Phase 14 P02 | 25 min | 2 tasks | 3 files |
+| Phase 14 P03 | 60 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -120,6 +121,9 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 14]: Fresh Process B captures its own refusal baseline after accepting A’s checkpoint, so identity and generation checks stay receiver-local.
 - [Phase 14]: The installed A/B and wrong-oracle handlers stay in the separate relocated consumer and use public lf_* calls only.
 - [Phase 14]: Outer relocation evidence uses supervisor success events because the supervisor validates exact child markers while capturing child output privately.
+- [Phase 14]: Require distinct source and moved-installed battery A/B result rows with current route-specific report and artifact identities.
+- [Phase 14]: Keep exact replay literals, receiver-local refusal generation, fixture identity and ordered process lifecycle as validator requirements.
+- [Phase 14]: Keep battery supervisor failures fail-closed for close, child exit, timeout, cancellation, import and restore milestones.
 
 ### Pending Todos
 
@@ -142,16 +146,16 @@ None yet.
 
 ## Session Continuity
 
-**Last session:** 2026-11-07T19:00:56.806Z
-**Stopped At:** Completed 14-02-PLAN.md
+**Last session:** 2026-11-07T20:27:05.119Z
+**Stopped At:** Completed 14-03-PLAN.md
 **Next actor:** Phase execution orchestrator
-**Next command:** `$gsd-execute-phase 14 --ws machine-state` — dispatch Plan 14-03's fail-closed aggregation of the source and relocated installed evidence.
+**Next command:** `$gsd-execute-phase 14 --ws machine-state` — dispatch Plan 14-04 to align the public contract wording and rerun canonical qualification.
 **Resume File:** None
 
-The active plan, current position and requirement traceability are recorded in the workstream artifacts. Plans 14-01 and 14-02 are complete; continue at Plan 14-03. Plan 14-04 remains queued after Plan 14-03.
+The active plan, current position and requirement traceability are recorded in the workstream artifacts. Plans 14-01, 14-02 and 14-03 are complete; continue at Plan 14-04. `QUAL-03` remains shared with Plan 14-04 and open until every declaring plan has completed.
 
 ## Operator Next Steps
 
 
 
-- Continue Phase 14 execution with `$gsd-execute-phase 14 --ws machine-state`; it will dispatch Plan 14-03 after the completed source and installed consumer waves.
+- Continue Phase 14 execution with `$gsd-execute-phase 14 --ws machine-state`; it will dispatch Plan 14-04 for contract alignment and the final canonical check.
