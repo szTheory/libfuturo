@@ -220,10 +220,32 @@ lf_status lf_get_capability(const char *profile_id,
    reopens and verifies those bytes, loads a fresh instance, and restores. The
    host owns checkpoint I/O.
 
-   The experimental Nesturbator evidence includes one generated battery-backed MMC1 fixture,
-   which retains its same-instance limits; other battery layouts are not
-   qualified. battery-backed routes retain same-instance limits, and other
-   profiles do not inherit this exception.
+   The separate battery-backed fresh-process exception applies only to
+   Nesturbator v0.1.12/source 2338608ab184f040620a30d17756f5e06a42d4e3,
+   build nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3, API revision
+   1, behavior revision 9, native state format 3, profile
+   nesturbator-ntsc-v1, effective configuration nesturbator-default, options
+   nesturbator-options-none-v1, and the exact generated 40,976-byte
+   battery-backed MMC1 content with SHA-256 digest
+   2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9.
+   Qualification requires distinct source and relocated installed public
+   consumers on local macOS arm64. The ordinary same-instance/session rule
+   continues to apply to all other snapshots; other battery layouts, profiles,
+   builds, and targets do not inherit this exception.
+
+   In the battery-backed route, Process A captures S2 while guest media is
+   R2, commits the newer selected save R3, closes the host-owned checkpoint,
+   and exits orderly. Process B loads matching content, imports R3 before
+   positive guest work, and restores S2 to R2. The epoch is B-local: changed
+   restored bytes increase its generation by exactly one, while an identical
+   repeat leaves it unchanged. Restore and a pre-rename staging-write failure
+   preserve the selected R3 bytes and host acknowledgment. The host advances
+   that acknowledgment to R2 only after an explicit successful commit is
+   reopened and verified for identity, header, extent, and complete payload.
+   Literal replay after restore produces R3 guest bytes again. These claims
+   do not cover abrupt exit, crash, power loss, fsync, uncertain post-rename
+   recovery, a stable ABI or snapshot format, general portability, other
+   cores, hardware or browser qualification, or authentication.
    Discover the capability with
    lf_get_capability(profile_id, NULL, LF_CAP_SNAPSHOT, ...). Operations on
    unloaded instances return LF_INVALID_ARGUMENT. This does not claim general
