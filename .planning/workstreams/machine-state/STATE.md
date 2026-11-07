@@ -2,38 +2,36 @@
 gsd_state_version: "1.0"
 milestone: v1.6
 milestone_name: Battery-Free Fresh-Process Snapshot Restore
-current_phase: "13.1"
-status: completed
-stopped_at: Phase 13.1 complete — all phases complete
-last_updated: "2026-11-07T07:27:11.723Z"
+status: Awaiting next milestone
+stopped_at: Milestone v1.6 complete — next milestone not selected
+last_updated: "2026-11-07T13:44:44Z"
 last_activity: 2026-11-07
-last_activity_desc: Phase 13.1 complete; v1.6 audit passed
-state_head: 4cc86757a7dbe3568fbb897cdedc8f73f7e2bfc0
+last_activity_desc: Milestone v1.6 completed and archived
+state_head: 89efcf22705dac29bbc8416adae3831f3725437a
 progress:
   total_phases: 2
   completed_phases: 2
   total_plans: 6
   completed_plans: 6
   percent: 100
+current_phase: "13.1"
 ---
 
 # Project State
 
 ## Project Reference
 
-See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.5 requirements archive](milestones/v1.5-REQUIREMENTS.md) and [roadmap archive](milestones/v1.5-ROADMAP.md) for this workstream's completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for the rationale, source map, alternatives, and future identity boundaries. The [v1.4 requirements archive](milestones/v1.4-REQUIREMENTS.md) retains the completed baseline.
+See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.6 requirements archive](milestones/v1.6-REQUIREMENTS.md) and [roadmap archive](milestones/v1.6-ROADMAP.md) for this workstream's latest completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for rationale, source maps, alternatives, and future identity boundaries. The [v1.5 archive](milestones/v1.5-ROADMAP.md) and [v1.4 requirements archive](milestones/v1.4-REQUIREMENTS.md) retain the earlier completed outcomes.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.6 audit passed; all six plans and both phases complete; milestone remains unarchived.
+**Current focus:** v1.6 is archived; select and define the next machine-state milestone when authorized. The separate v1.3 release gate remains blocked and unchanged.
 
 ## Current Position
 
-Phase: 13.1
-Plan: Complete (1/1)
-Status: All phases complete
-Last activity: 2026-11-07 — Phase 13.1 complete; v1.6 audit passed
-
-Progress: [██████████] 100%
+Phase: Milestone v1.6 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-07 — Milestone v1.6 completed and archived
 
 
 ## Performance Metrics
@@ -125,13 +123,14 @@ None yet.
 
 ## Session Continuity
 
-**Last session:** 2026-11-07T07:21:18.584Z
-**Stopped At:** Phase 13.1 complete — all phases complete
+**Last session:** 2026-11-07T13:43:05Z
+**Stopped At:** Milestone v1.6 complete and archived
 **Next actor:** Maintainer
-**Next command:** $gsd-complete-milestone v1.6 --ws machine-state
+**Next command:** $gsd-new-milestone --ws machine-state
 **Resume File:** None
 
 ## Operator Next Steps
 
 
-- Phase 13 and Phase 13.1 are complete. The final canonical local macOS arm64 run passed 39/39 CTests and 48/48 required results; both phase verifiers and the v1.6 integration audit pass. v1.6 remains unarchived at the milestone boundary. The next maintainer action is `$gsd-complete-milestone v1.6 --ws machine-state` to archive the completed milestone; no new milestone is selected. The separate v1.3 release gate and other external stops remain unchanged.
+
+- Start the next milestone with `$gsd-new-milestone --ws machine-state`.

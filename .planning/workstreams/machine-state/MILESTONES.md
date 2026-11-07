@@ -1,5 +1,39 @@
 # Milestones
 
+## v1.6 Battery-Free Fresh-Process Snapshot Restore (Shipped: 2026-11-07)
+
+**Delivered:** Qualified battery-free snapshot restore after an orderly process restart for the exact Nesturbator profile, through source and relocated installed LibFuturo consumers.
+
+**Phases completed:** 2 phases, 6 plans, 12 tasks
+
+**Key accomplishments:**
+- Bound cross-process restore to the exact builds, profile, configuration/options, native state format, and loaded-content digest; kept the load epoch as same-instance protection.
+- Proved checkpoint close, orderly Process A exit, fresh Process B restore, and independent literal continuation through both source and relocated installed consumers.
+- Exercised identity, malformed-input, and refusal-preservation cases, including different same-length content.
+- Required identity-bound lifecycle and artifact evidence in the canonical gate; added capability checks before snapshot operations in all source and installed A/B entry paths.
+- Aligned the public contract and Nesturbator profile with the exact qualification boundary and its durability limits.
+
+**Stats:**
+- 61 files changed, with 7,997 insertions and 196 deletions across the v1.6 Git range, including implementation and planning records.
+- 2 phases, 6 plans, 12 tasks, and 466 minutes of recorded plan execution time.
+- 2 days from milestone definition to close.
+
+**Git range:** `8232f08` → `89efcf2` (2026-11-05 to 2026-11-07).
+
+**Closeout:** Verified; the pre-close artifact audit found 0 open and 0 previously acknowledged items. The milestone audit passed all 7 requirements, 2 phases, 1 integration path, and 5 end-to-end flows. The final canonical local gate passed 39/39 CTests and 48/48 required results.
+
+**Known deferred items:** 0 open or acknowledged artifact items at close. Scope exclusions and external gates are recorded below.
+
+**Scope and evidence limits:** Evidence is limited to Nesturbator `v0.1.12` / `2338608ab184f040620a30d17756f5e06a42d4e3`, profile `nesturbator-ntsc-v1`, configuration `nesturbator-default`, generated battery-free content, and local macOS arm64. Only successful checkpoint close and orderly shutdown/reopen are qualified; crash, abrupt-termination, `fsync`, and power-loss durability are not. The separate v1.3 release gate remains blocked and unchanged; hosted CI, other targets, hardware, release, and publication remain outside this closeout.
+
+**Archive:** [Roadmap](milestones/v1.6-ROADMAP.md) · [Requirements](milestones/v1.6-REQUIREMENTS.md) · [Audit](milestones/v1.6-MILESTONE-AUDIT.md) · [Phase records](milestones/v1.6-phases/)
+
+**Tag:** `v1.6` (local annotated tag; not pushed).
+
+**What's next:** Start the next machine-state milestone with `$gsd-new-milestone --ws machine-state`.
+
+---
+
 ## v1.5 Battery-Backed Snapshot and Save Recovery (Shipped: 2026-11-05)
 
 **Delivered:** Qualified battery-backed snapshot restore and host save-revision recovery for the exact generated MMC1 fixture through source and relocated installed LibFuturo consumers on local macOS arm64.

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Darwin-clang"
+	tests="1"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname="Mac"
+	time="1"
+	timestamp="2026-11-06T09:28:29"
+	>
+	<testcase name="nesturbator_fresh_process_snapshot" classname="nesturbator_fresh_process_snapshot" time="1.50956" status="run">
+		<properties/>
+		<system-out>-- event=supervisor-start
+event=a-start
+event=a-exit status=0
+event=checkpoint-close bytes=5290 sha256=27877ded90001d4dc14c49ec6996f13a1a79221704eccb714cb388dd0c4dc4ff
+event=instance-destroyed
+event=a-success-closed-and-destroyed
+event=b-start
+event=b-exit status=0
+event=snapshot-case name=valid_exact_extent status=ok result=pass continuation=literal native_attempt_delta=1
+event=snapshot-case name=empty_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=truncated_header status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=truncated_snapshot status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=oversized_extent status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=extent_overflow status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=encoded_total_overfl...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+</testsuite>
