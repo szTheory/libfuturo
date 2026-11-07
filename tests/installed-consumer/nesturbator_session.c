@@ -2424,6 +2424,13 @@ static int run_snapshot_process_capture(const char *path) {
   size_t fixture_bytes = build_fixture(fixture, sizeof(fixture));
   size_t snapshot_bytes = 0U;
   int result = 1;
+  uint32_t supported = 0U;
+
+  if (lf_get_capability("nesturbator-ntsc-v1", NULL, LF_CAP_SNAPSHOT,
+                        &supported) != LF_OK ||
+      supported != 1U) {
+    goto cleanup;
+  }
 
   if (strcmp(LIBFUTURO_NESTURBATOR_SOURCE_REVISION,
              NESTURBATOR_REVISION) != 0 || path == NULL || path[0] == '\0' ||
@@ -2539,6 +2546,13 @@ static int run_snapshot_process_restore(const char *path, int wrong_oracle) {
   size_t fixture_bytes = 0U;
   int wrong_oracle_rejected = 0;
   int result = 1;
+  uint32_t supported = 0U;
+
+  if (lf_get_capability("nesturbator-ntsc-v1", NULL, LF_CAP_SNAPSHOT,
+                        &supported) != LF_OK ||
+      supported != 1U) {
+    goto cleanup;
+  }
 
   if (strcmp(LIBFUTURO_NESTURBATOR_SOURCE_REVISION,
              NESTURBATOR_REVISION) != 0 ||

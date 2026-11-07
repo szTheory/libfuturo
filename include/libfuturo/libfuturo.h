@@ -196,20 +196,39 @@ lf_status lf_get_profile(const char *profile_id, const char *configuration_id,
 lf_status lf_get_capability(const char *profile_id,
                             const char *configuration_id,
                             lf_capability capability, uint32_t *supported);
-/* Snapshot bytes are opaque, caller-owned, and valid only for the same live
-   loaded instance, profile/configuration, core build, state format, and
-   successful-load session. Calls on one instance must be serialized. Query
-   the exact extent after each successful load; capture writes only that
-   extent and neither capture nor restore advances guest execution. The
-   experimental Nesturbator route includes battery-free content and one
-   generated battery-backed MMC1 fixture: release v0.1.12, source
-   2338608ab184f040620a30d17756f5e06a42d4e3, profile
-   nesturbator-ntsc-v1, configuration nesturbator-default, exercised through
-   source and relocated installed consumers on macOS arm64. This evidence does
-   not qualify other battery layouts or profiles. Discover the capability
-   with lf_get_capability(profile_id, NULL, LF_CAP_SNAPSHOT, ...). Operations
-   on unloaded instances return LF_INVALID_ARGUMENT. It is not durable
-   storage, a portable format, or an authentication boundary. */
+/* Snapshot bytes are opaque, caller-owned spans. Ordinary validity is limited
+   to the same live instance, profile/effective configuration, core build,
+   native state format, and successful-load session. Serialize calls on one
+   instance. Query the exact extent after each successful load; capture writes
+   only that extent, and size discovery, capture, and restore do not advance
+   guest execution.
+
+   The qualified battery-free fresh-process exception applies only to
+   Nesturbator v0.1.12/source 2338608ab184f040620a30d17756f5e06a42d4e3,
+   profile nesturbator-ntsc-v1, effective configuration
+   nesturbator-default, options nesturbator-options-none-v1, and the exact
+   generated 24,592-byte battery-free NROM content with SHA-256 digest
+   e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235.
+   Qualification is local macOS arm64, through the source and relocated
+   installed consumers. Stable identity must match the LFSNAP2 envelope
+   version, exact LibFuturo and core build IDs, core ABI/behavior revision,
+   native state
+   format, profile/configuration/options, and exact content extent/digest. The
+   successful-load epoch rejects snapshots from stale successful loads on the
+   same instance; it is not cross-process identity. Process A must successfully
+   write and close the host-owned checkpoint and exit orderly before Process B
+   reopens and verifies those bytes, loads a fresh instance, and restores. The
+   host owns checkpoint I/O.
+
+   The experimental Nesturbator evidence includes one generated battery-backed MMC1 fixture,
+   which retains its same-instance limits; other battery layouts are not
+   qualified. battery-backed routes retain same-instance limits, and other
+   profiles do not inherit this exception.
+   Discover the capability with
+   lf_get_capability(profile_id, NULL, LF_CAP_SNAPSHOT, ...). Operations on
+   unloaded instances return LF_INVALID_ARGUMENT. This does not claim general
+   portability, crash or power-loss durability, a stable shared format, or
+   authentication. */
 lf_status lf_get_snapshot_size(lf_instance *instance,
                                size_t *required_bytes);
 /* The full destination capacity must be disjoint from the instance and other
