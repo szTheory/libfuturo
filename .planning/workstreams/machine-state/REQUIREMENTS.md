@@ -15,7 +15,7 @@ The host owns checkpoint file I/O and storage policy. This scope qualifies the r
 
 ### Orderly fresh-process restore
 
-- [ ] **SNAP-09**: A host can write captured battery-free snapshot bytes to a host-managed checkpoint, successfully close it, orderly stop Process A, then start Process B, reopen and verify the checkpoint bytes, load the exact same content/configuration using the exact same LibFuturo/core build, and restore into a fresh instance.
+- [x] **SNAP-09**: A host can write captured battery-free snapshot bytes to a host-managed checkpoint, successfully close it, orderly stop Process A, then start Process B, reopen and verify the checkpoint bytes, load the exact same content/configuration using the exact same LibFuturo/core build, and restore into a fresh instance.
 - [x] **SNAP-10**: A fresh-process snapshot restore is accepted only when its identity matches the snapshot-envelope version, exact LibFuturo and core builds, native state format, profile, effective configuration/options, and exact loaded-content digest; the per-instance successful-load epoch is not used as stable identity.
 
 ### Identity refusal and receiver preservation
@@ -26,8 +26,8 @@ The host owns checkpoint file I/O and storage policy. This scope qualifies the r
 ### Independent continuation and qualification
 
 - [x] **SNAP-13**: After a valid restore, replaying the fixed input/work sequence in Process B matches independent literal frame, tick, video, and audio expectations; expected values do not come from the restore run itself.
-- [ ] **QUAL-02**: Source and relocated installed consumers each prove Process A checkpoint write/close/orderly shutdown and Process B reopen/fresh-instance restore, with identity-bound evidence for the exact LibFuturo/core build, Nesturbator `v0.1.12` / `2338608ab184f040620a30d17756f5e06a42d4e3` pin, `nesturbator-ntsc-v1` profile, `nesturbator-default` configuration, generated battery-free content, and local macOS arm64 artifacts. Both routes include wrong-build/profile, different same-length content, corrupt/truncated input, literal continuation, and refusal-preserves-receiver controls; missing, mismatched, or failed required evidence does not qualify.
-- [ ] **DOC-02**: The public snapshot contract and Nesturbator profile describe the stable identity fields, disregard of the per-instance load epoch for cross-process identity, host-owned file I/O, the orderly-restart boundary, and the evidence limits consistently.
+- [x] **QUAL-02**: Source and relocated installed consumers each prove Process A checkpoint write/close/orderly shutdown and Process B reopen/fresh-instance restore, with identity-bound evidence for the exact LibFuturo/core build, Nesturbator `v0.1.12` / `2338608ab184f040620a30d17756f5e06a42d4e3` pin, `nesturbator-ntsc-v1` profile, `nesturbator-default` configuration, generated battery-free content, and local macOS arm64 artifacts. Both routes include wrong-build/profile, different same-length content, corrupt/truncated input, literal continuation, and refusal-preserves-receiver controls; missing, mismatched, or failed required evidence does not qualify.
+- [x] **DOC-02**: The public snapshot contract and Nesturbator profile describe the stable identity fields, disregard of the per-instance load epoch for cross-process identity, host-owned file I/O, the orderly-restart boundary, and the evidence limits consistently.
 
 ## Future Requirements
 
@@ -56,13 +56,13 @@ Each requirement is assigned to exactly one phase. Phase 13 established the orde
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SNAP-09 | Phase 13.1 | In Progress — capability gate pending |
+| SNAP-09 | Phase 13.1 | Complete |
 | SNAP-10 | Phase 13 | Complete |
 | SNAP-11 | Phase 13 | Complete |
 | SNAP-12 | Phase 13 | Complete |
 | SNAP-13 | Phase 13 | Complete |
-| QUAL-02 | Phase 13.1 | In Progress — capability gate pending |
-| DOC-02 | Phase 13.1 | In Progress — header wording pending |
+| QUAL-02 | Phase 13.1 | Complete |
+| DOC-02 | Phase 13.1 | Complete |
 
 **Coverage:**
 - v1 requirements: 7 total

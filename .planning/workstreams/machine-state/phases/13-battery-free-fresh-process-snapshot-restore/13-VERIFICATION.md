@@ -1,6 +1,6 @@
 ---
 phase: 13-battery-free-fresh-process-snapshot-restore
-verified: 2026-11-06T16:31:48Z
+verified: 2026-11-07T06:51:32Z
 status: passed
 score: 17/17 must-haves verified
 covered_files:
@@ -16,9 +16,10 @@ covered_files:
   - .planning/workstreams/machine-state/phases/13-battery-free-fresh-process-snapshot-restore/13-05-SUMMARY.md
   - CMakeLists.txt
   - build/check/ctest-inventory.json
+  - build/check/ctest-output.log
   - build/check/ctest-results.junit.xml
   - build/check/fresh-process-source-report.txt
-  - build/check/relocation-reports/relocate-libfuturo-relocate.2wPbcn.txt
+  - build/check/relocation-reports/relocate-libfuturo-relocate.rOpX4C.txt
   - build/check/required-results.tsv
   - build/check/verification-identity.txt
   - cmake/CheckContract.cmake
@@ -37,9 +38,15 @@ covered_files:
   - tests/nesturbator_fresh_process_supervisor.sh
   - tests/nesturbator_session.c
   - tests/nesturbator_supervisor_controls.sh
-covered_digest: "v4:sha256:874d648eeaa227a3f9bdcb3d79578ab5b61711bd0ed32a122a647623a74b9c24"
+covered_digest: "v4:sha256:56af2251912b857a08aaa713e8abfc8ecefbff6b182ebcd06b5baee4e67d2e6f"
 behavior_unverified: 0
 overrides_applied: 0
+re_verification:
+  previous_status: passed
+  previous_score: "17/17"
+  gaps_closed: []
+  gaps_remaining: []
+  regressions: []
 decision_coverage:
   honored: 9
   total: 9
@@ -49,144 +56,165 @@ decision_coverage:
 # Phase 13: Battery-Free Fresh-Process Snapshot Restore Verification Report
 
 **Phase Goal:** A LibFuturo host can resume the selected battery-free machine snapshot in a fresh process after orderly shutdown, accepting only matching stable identity and preserving the receiver on refusal.
-**Verified:** 2026-11-06T16:31:48Z
+
+**Verified:** 2026-11-07T06:51:32Z
 **Status:** passed
-**Re-verification:** No — initial verification
+**Refresh:** The prior report had no gaps, so must-haves were re-established from the current roadmap and all five plans. This refresh uses current evidence; the previous Nov 6 run is historical.
 
 ## Goal Achievement
 
 ### Observable Truths
 
-The 17 plan must-have truths below were checked against implementation, wiring, and the current canonical run. State-transition and refusal-preservation truths have behavioral evidence from the source and relocated installed routes.
+The 17 plan must-haves were verified against the current code and the current canonical run. All five roadmap success criteria are represented by these truths and are covered through both required consumer boundaries.
 
 | # | Truth | Status | Evidence |
 |---|---|---|---|
-| 1 | Source Process A captures, writes and closes the checkpoint, destroys its instance, and exits successfully before Process B reopens the same bytes into a fresh instance. | ✓ VERIFIED | `tests/nesturbator_session.c` writes/closes before its close marker and destroy/pass markers; `tests/nesturbator_fresh_process_supervisor.sh` waits for A's successful exit, validates those markers and checkpoint bytes, then starts B. Source report records A/B exit 0 and matching 5,290-byte checkpoint digest. `nesturbator_fresh_process_snapshot` passed in the canonical run. |
-| 2 | Stable identity binds envelope version, deterministic LibFuturo build, exact core build/native format, profile, effective configuration/options, and exact loaded-content SHA-256; successful-load epoch is same-instance-only. | ✓ VERIFIED | `src/nesturbator_adapter.c` builds and checks the stable identity before native restore and uses the epoch only with the same-instance origin token. The source report records all identity fields; content is 24,592 bytes with SHA-256 `e74fae…628235`. |
-| 3 | Process B's valid restore matches independent literal frame, tick, video, and audio continuation; a wrong oracle fails. | ✓ VERIFIED | Source and installed consumer code compare literal expectations. Both route reports record valid continuation and wrong-oracle rejection with status 1; required-result controls passed. |
-| 4 | The relocated installed consumer completes the A-close/exit then B-reopen/fresh-instance restore flow through the public API. | ✓ VERIFIED | `tests/installed-consumer/nesturbator_session.c` includes the public header and uses public `lf_*` calls. The installed report records separate A/B exits, exact checkpoint digest, successful restore, and literal continuation. The canonical relocated route passed. |
-| 5 | The installed route runs with checkout, build, and staging unavailable and binds moved consumer/package artifacts to lifecycle evidence. | ✓ VERIFIED | Installed report marks all three paths unavailable during `fresh-process-snapshot`, and records hashes for moved LibFuturo/core archives, consumer, supervisor, helper, and package configuration files. |
-| 6 | Source and installed routes share the same independent literal continuation oracle in meaning, and a wrong expected result fails each route. | ✓ VERIFIED | Source and installed consumers carry the same frame/tick/video/audio oracle; both reports record `b-wrong-oracle-rejected status=1`. The source CTest and relocated installed route passed. |
-| 7 | Build/profile/configuration/options/content identity mismatches are rejected without receiver mutation, followed by independent continuation. | ✓ VERIFIED | Process B reports named mismatch cases with invalid-argument status and literal continuation. Source-side attempt evidence shows identity preflight cases do not enter native restore; installed coverage claims public refusal and preserved continuation only. |
-| 8 | Same-length different content remains a valid battery-free route input but is refused by digest identity before receiver mutation. | ✓ VERIFIED | The generated alternate is 24,592 bytes, battery-free, route-eligible, and has a different SHA-256. Source report shows `content_digest` rejection before native entry; both source and installed routes preserve literal continuation. |
-| 9 | Truncated envelope and full-length corrupt native payload are separate refusal cases, and each preserves receiver continuation under the pinned loader's validate-before-apply behavior. | ✓ VERIFIED | Both routes report separate truncated and native-payload-corruption cases followed by literal continuation. The exact pinned `build/check/_deps/nesturbator-src/src/state.c` validates metadata, size, checksum, and serialized fields before applying any fields; its APPLY pass cannot fail. |
-| 10 | Exact extent is accepted; short, oversized, overflowing, malformed, unsupported-version, and native-format inputs fail closed before native entry. | ✓ VERIFIED | Source and installed reports list `valid_exact_extent` as passing and the malformed/bounds cases as rejected. Source restore-attempt deltas are zero for preflight rejects. |
-| 11 | Both route reports bind exact source/core release, builds, envelope/native format, profile/configuration/options, content/checkpoint digests, target, and actual route artifacts. | ✓ VERIFIED | `build/check/verification-identity.txt` matches current HEAD `58f51b0ca04238ceacb870cbd99871ef84cb1988`; the source and installed report hashes match the identity record. Reports record Nesturbator `v0.1.12` / `2338608ab184f040620a30d17756f5e06a42d4e3`, profile, configuration, local Darwin/arm64 target, checkpoint and artifact hashes. |
-| 12 | Required-result validation rejects absent, mismatched, failed, skipped, reordered, timed-out, cancelled, bad-hash, and wrong-oracle evidence. | ✓ VERIFIED | `cmake/ValidateRequiredResults.cmake` contains those negative controls, and the `required_result_controls` CTest passed. Canonical validation accepted only complete route evidence. |
-| 13 | `./scripts/check.sh` requires both fresh-process routes while retaining existing required tests. | ✓ VERIFIED | `scripts/check.sh` invokes source and relocated fresh-process routes and then validates required-result rows. Current canonical run passed build, 37/37 CTests, both routes, and all 46/46 required-result checks. |
-| 14 | Public contract and Nesturbator profile agree on stable identity and limit the load epoch to same-instance stale-state checks. | ✓ VERIFIED | `docs/contract.md` and `docs/nesturbator-profile.md` state the same stable identity fields and epoch rule; `contract_traceability` passed. |
-| 15 | Both documents make checkpoint I/O host-owned and qualify only successful close plus orderly shutdown/start, without crash/power-loss durability claims. | ✓ VERIFIED | Both documents state the host-owned I/O boundary and orderly-restart limit; this matches the source/installed route code and reports. |
-| 16 | Both documents identify exact-pin local macOS arm64 qualification, unkeyed integrity limits, the trusted in-process core boundary, and no portable/shared snapshot-format promise. | ✓ VERIFIED | Contract/profile content matches the reported pin/target and accurately distinguishes identity/integrity from authentication and process isolation. No broader portability or durability claim was found. |
-| 17 | The complete phase requirement set is assigned to Phase 13 and each requirement has implementation evidence. | ✓ VERIFIED | `REQUIREMENTS.md` maps SNAP-09/10/11/12/13, QUAL-02, and DOC-02 to Phase 13; each is covered below. The seven are the complete v1 set, with zero unmapped requirements. |
+| 1 | Source Process A captures, writes and closes the checkpoint, destroys its instance, and exits before Process B reopens the exact bytes into a fresh instance. | ✓ VERIFIED | Source consumer closes the file successfully, destroys the instance, and emits its success marker before returning. The supervisor waits for A to exit, validates the close/destroy/success markers and checkpoint bytes, then starts B. The current source report records A/B exit 0 and a matching reopened checkpoint. |
+| 2 | Restore identity binds envelope version, exact LibFuturo/core builds, native format, profile, effective configuration/options, and exact loaded-content digest; load epoch is same-instance-only. | ✓ VERIFIED | src/nesturbator_adapter.c preflights these fields before native restore and checks the epoch only when the instance-origin token matches. It commits the candidate content digest only after native load succeeds. Current source and installed reports contain their route-specific build IDs and matching identity fields. |
+| 3 | Process B restores matching state and matches independent literal frame, tick, video and audio continuation; a deliberately wrong oracle fails. | ✓ VERIFIED | Both consumers compare against literal expected continuation. Current source and installed reports record successful continuation and wrong-oracle rejection with exit status 1; the source CTest and required-result controls are recorded as passed. |
+| 4 | The relocated installed consumer completes the same orderly A/B restart through the public API. | ✓ VERIFIED | tests/installed-consumer/nesturbator_session.c includes the installed public header and uses lf_* calls. The current installed report records successful separate A/B exits, checkpoint reopen, restore and literal continuation. |
+| 5 | The installed route depends only on moved consumer/package artifacts while checkout, build and staging are unavailable. | ✓ VERIFIED | The current installed report records those three paths unavailable for the fresh-process stage and binds the moved LibFuturo/core archives, consumer, supervisor, helper and package configuration by SHA-256. |
+| 6 | Source and installed routes use the same literal oracle in meaning, and both reject a deliberately wrong expected value. | ✓ VERIFIED | The source and installed consumers carry corresponding frame/tick/video/audio expectations. Both current reports record wrong-oracle rejection; required-result validation checks both markers. |
+| 7 | Wrong LibFuturo/core build, profile, configuration/options, and other identity mismatches are refused without changing receiver continuation. | ✓ VERIFIED | The source report has named refusal rows, zero native-attempt deltas for envelope identity preflight, and literal continuation after each refusal. The installed report records public refusal and unchanged literal continuation without claiming the private guard. |
+| 8 | A valid, same-length, different battery-free content image is rejected by digest identity; only the source route claims pre-native ordering. | ✓ VERIFIED | Both reports record a generated 24,592-byte battery-free, route-eligible alternate with a different SHA-256 and preserved continuation after refusal. Source native-attempt evidence shows the digest mismatch does not reach native restore. |
+| 9 | Truncated envelope and full-length corrupt native payload are separate refusal cases that preserve the receiver. | ✓ VERIFIED | Both current reports contain separate truncation and native-payload-corruption rows followed by literal continuation. The exact pinned core source at 2338608ab184f040620a30d17756f5e06a42d4e3 performs validation before its apply pass, which cannot fail. |
+| 10 | Exact snapshot extent is accepted; short, oversized, overflowing, malformed, unsupported-version and native-format inputs fail closed. | ✓ VERIFIED | Current source and installed reports contain an accepted valid_exact_extent row and named rejected extent/format rows. Source preflight rejects have zero native-attempt deltas. |
+| 11 | Both route reports bind the exact release/source, builds, envelope/native format, profile/configuration/options, content/checkpoint digests, target and actual artifacts. | ✓ VERIFIED | The current source and installed reports are bound from build/check/verification-identity.txt by matching report SHA-256 values. They identify Nesturbator v0.1.12 at the required full commit, profile nesturbator-ntsc-v1, configuration nesturbator-default, generated fixture and Darwin/arm64 target. |
+| 12 | Required-result validation rejects missing, mismatched, failed, skipped, reordered, timed-out, cancelled, bad-hash and wrong-oracle evidence. | ✓ VERIFIED | cmake/ValidateRequiredResults.cmake contains these named negative controls. The current required_result_controls CTest passed, and ctest-output.log records the fresh-process control cases as passing. |
+| 13 | The canonical local check requires both fresh-process routes and preserves the existing required tests. | ✓ VERIFIED | The latest `./scripts/check.sh` completed with exit 0. Its CTest JUnit records 39 tests, 0 failures and 0 skipped; `required-results.tsv` has 48/48 required rows passed. The Nov 6 report's 37/37 and 46/46 counts are historical. |
+| 14 | Public contract and Nesturbator profile state the same stable identity fields and epoch limit. | ✓ VERIFIED | docs/contract.md and docs/nesturbator-profile.md enumerate the envelope/build/core/native-format/profile/configuration/options/content identity and limit epoch comparison to the same instance. Contract traceability is recorded as passing. |
+| 15 | Both documents state host-owned checkpoint I/O and only successful close plus orderly restart, without crash/power-loss durability claims. | ✓ VERIFIED | The contract and profile assign write/close/reopen to the host and explicitly exclude abrupt termination, fsync and power-loss durability. |
+| 16 | Both documents preserve the exact local macOS arm64 pin, unkeyed integrity limits, trusted in-process core boundary and no portable/shared snapshot-format promise. | ✓ VERIFIED | Current documentation specifies the selected pin/profile/configuration and local target, describes SHA-256/CRC as non-authenticating checks, and disclaims portability, a stable shared format, sandboxing and crash isolation. |
+| 17 | Every requirement ID declared by the five Phase 13 plans has implementation evidence, with current requirement ownership preserved. | ✓ VERIFIED | The roadmap declares SNAP-09 through SNAP-13, QUAL-02 and DOC-02; the evidence below covers all seven. REQUIREMENTS.md currently assigns SNAP-09, QUAL-02 and DOC-02 to active Phase 13.1. This report leaves that ledger and Phase 13.1 state unchanged. |
+
+The current aggregate reports list a-exit before the parsed checkpoint-close row because the supervisor records A's exit and then parses its buffered child output. The consumer emits the close marker, destroys the instance, and reports success before returning; the supervisor validates that producer-marker order and only then appends B-start. This is report serialization order, not an early B launch.
 
 **Score:** 17/17 truths verified (0 present, behavior-unverified).
 
 ### Deferred Items
 
-None. The workstream roadmap contains only Phase 13 for this milestone, so there is no later phase to receive a gap. Documented out-of-scope items are listed under limits below and are not gaps against this goal.
+None. No Phase 13 goal gaps remain to defer. Phase 13.1 remains a separate active closure phase.
 
 ### Required Artifacts
 
-All declared artifact checks passed through `gsd_run query verify.artifacts` (14 plan artifact instances; 11 unique paths). Source and report-level connections were also checked manually.
+The owner query verified all 14 declared artifact instances across the five plans (11 unique paths). Each exists and passed its substantive-content check; wiring is traced below.
 
 | Artifact | Expected | Status | Details |
 |---|---|---|---|
-| `src/sha256.c` | Owned SHA-256 implementation | ✓ VERIFIED | Substantive implementation; linked in CMake; known-answer vectors pass. |
-| `tests/nesturbator_fresh_process_supervisor.sh` | Bounded A/B lifecycle and refusal supervisor | ✓ VERIFIED | Checks child status, close/destroy/pass markers, checkpoint bytes/hash and gates B on validated A evidence. |
-| `tests/nesturbator_session.c` | Source public consumer and independent oracle | ✓ VERIFIED | Capture/restore modes, literal continuation, refusal matrix and private native-attempt test seam; source route passed. |
-| `src/nesturbator_adapter.c` | Snapshot identity and restore preflight | ✓ VERIFIED | SHA-256 identity and bounds checked before native restore; adapter bookkeeping follows native success. |
-| `tests/installed-consumer/nesturbator_session.c` | Installed public API consumer | ✓ VERIFIED | Uses `<libfuturo/libfuturo.h>` and `lf_*` operations; relocated route passed. |
-| `cmake/ExpectNesturbatorFreshProcessSnapshot.cmake` | Required bounded source CTest wrapper | ✓ VERIFIED | Registered by `CMakeLists.txt`; canonical CTest passed. |
-| `tests/installed-consumer/relocate-consumer.sh` | Moved-prefix installed route | ✓ VERIFIED | Executes moved artifacts under isolated paths; current installed report passed. |
-| `cmake/ValidateRequiredResults.cmake` | Fail-closed evidence validation | ✓ VERIFIED | Checks both reports, identity, ordered event schema, result rows, hashes and negative controls. |
-| `scripts/check.sh` | Canonical gate | ✓ VERIFIED | Requires source and installed fresh-process routes and required-result validation. |
-| `docs/contract.md` | Public host/snapshot contract | ✓ VERIFIED | Identity, epoch and evidence boundaries agree with code and profile. |
-| `docs/nesturbator-profile.md` | Exact adapter profile contract | ✓ VERIFIED | Same stable identity and orderly-restart scope as public contract. |
+| src/sha256.c | Private owned SHA-256 implementation | ✓ VERIFIED | Original FIPS 180-4 implementation with project license/provenance; CMake links it into the library; source consumer includes independent known-answer vectors. |
+| tests/nesturbator_fresh_process_supervisor.sh | Bounded A/B supervisor | ✓ VERIFIED | Checks producer exit, close/destroy/success markers, exact checkpoint bytes/digest, named refusal rows and gates B on validated A evidence. |
+| tests/nesturbator_session.c | Source public consumer and oracle | ✓ VERIFIED | Capture/restore process modes, literal continuation, refusal matrix and private native-attempt seam. |
+| src/nesturbator_adapter.c | Stable identity preflight | ✓ VERIFIED | Hashes exact content bytes, commits digest after native load success, preflights identity/bounds and updates continuation only after native restore succeeds. |
+| tests/installed-consumer/nesturbator_session.c | Installed public consumer | ✓ VERIFIED | Uses installed public lf_* API for A/B lifecycle, literal continuation and public refusal preservation. |
+| cmake/ExpectNesturbatorFreshProcessSnapshot.cmake | Required source CTest wrapper | ✓ VERIFIED | Invokes the shared supervisor, checks successful evidence and runtime identity, and writes the source report. |
+| tests/installed-consumer/relocate-consumer.sh | Relocated installed route | ✓ VERIFIED | Copies and invokes the supervisor within the moved consumer route and records actual artifact hashes. |
+| cmake/ValidateRequiredResults.cmake | Fail-closed result validation | ✓ VERIFIED | Validates current source/installed route reports, identities, event rows, artifact hashes and failure controls. |
+| scripts/check.sh | Canonical local gate | ✓ VERIFIED | Requires the source CTest, relocated fresh-process route and required-result validation. |
+| docs/contract.md | Public snapshot contract | ✓ VERIFIED | Stable identity, host I/O, orderly restart and limitations documented. |
+| docs/nesturbator-profile.md | Profile-specific contract | ✓ VERIFIED | Same identity policy, exact pin/target and evidence limits documented. |
 
 ### Key Link Verification
 
-The automated key-link matcher verified 4 of 11 declared links by literal reference and reported the other 7 as “Target not referenced in source.” Those are semantic links through compile registration, header/API use, report consumption, or shared terminology, so I traced them manually. All 11 are wired; none is orphaned.
+The automatic key-link matcher found 3/10 literal references. It missed semantic links that cross C compilation, command-line modes or report files; each was traced manually against the call site and current report pipeline. All 10 declared links are wired.
 
 | From | To | Via | Status | Details |
 |---|---|---|---|---|
-| `src/nesturbator_adapter.c` | `src/sha256.c` | CMake compilation and helper call through `src/sha256.h` | ✓ WIRED | Exact loaded bytes are hashed; digest is retained only after a successful core load. |
-| `CMakeLists.txt` | `tests/nesturbator_fresh_process_supervisor.sh` | required CTest wrapper | ✓ WIRED | `nesturbator_fresh_process_snapshot` calls the wrapper, which invokes the supervisor. |
-| `tests/nesturbator_fresh_process_supervisor.sh` | `tests/nesturbator_session.c` | A and B child consumer modes | ✓ WIRED | Supervisor starts capture, waits, validates A, then starts restore mode. |
-| `tests/installed-consumer/relocate-consumer.sh` | `tests/nesturbator_fresh_process_supervisor.sh` | shared supervisor with moved consumer/package paths | ✓ WIRED | Installed route invokes the same lifecycle supervisor. |
-| `tests/installed-consumer/nesturbator_session.c` | `include/libfuturo/libfuturo.h` | public `lf_*` API | ✓ WIRED | Consumer includes and calls the installed public API. |
-| `tests/nesturbator_session.c` | `src/nesturbator_adapter.c` | private attempt-count test seam | ✓ WIRED | Source-side identity rejects prove they occur before native restore entry. |
-| `tests/installed-consumer/nesturbator_session.c` | `include/libfuturo/libfuturo.h` | public refusal and continuation checks | ✓ WIRED | Installed route does not claim private ordering evidence. |
-| `tests/nesturbator_fresh_process_supervisor.sh` | `cmake/ValidateRequiredResults.cmake` | report fields and event rows | ✓ WIRED | Supervisor emits fields consumed and cross-checked by the validator. |
-| `scripts/check.sh` | `tests/installed-consumer/relocate-consumer.sh` | canonical relocated route | ✓ WIRED | Canonical gate requires the moved-package fresh-process report. |
-| `docs/contract.md` | `docs/nesturbator-profile.md` | shared identity and lifecycle terminology | ✓ WIRED | Text comparison and `contract_traceability` confirm aligned scope. |
-| `cmake/ValidateRequiredResults.cmake` | `build/check` source/installed reports | identity, event, checkpoint and artifact checks | ✓ WIRED | Current required-results validation passed with both report references. |
+| src/nesturbator_adapter.c | src/sha256.c | SHA helper call and CMake target source | ✓ WIRED | Adapter includes sha256.h and calls lf_sha256_bytes; both source units are in the library target. |
+| tests/nesturbator_fresh_process_supervisor.sh | tests/nesturbator_session.c | A/B consumer modes | ✓ WIRED | Supervisor launches the supplied consumer executable with capture/restore modes; the source consumer dispatches those modes. |
+| CMakeLists.txt | tests/nesturbator_fresh_process_supervisor.sh | Required CTest wrapper | ✓ WIRED | nesturbator_fresh_process_snapshot invokes the CMake wrapper with the supervisor path and a 120-second timeout. |
+| tests/installed-consumer/relocate-consumer.sh | tests/nesturbator_fresh_process_supervisor.sh | Relocated supervisor copy | ✓ WIRED | Relocation copies the supervisor and process helper into the moved route, then invokes that copy with the moved consumer. |
+| tests/installed-consumer/nesturbator_session.c | include/libfuturo/libfuturo.h | Public API | ✓ WIRED | The installed consumer includes the public header and uses public capability, load, capture, restore, advance and destroy calls. |
+| tests/nesturbator_session.c | src/nesturbator_adapter.c | Private native-attempt test seam | ✓ WIRED | The test build reads the adapter's restore-attempt counter; the adapter increments it immediately before native restore. |
+| tests/installed-consumer/nesturbator_session.c | include/libfuturo/libfuturo.h | Public refusal and continuation checks | ✓ WIRED | Each installed refusal uses the public restore API and checks subsequent literal continuation; no private ordering claim is made. |
+| tests/nesturbator_fresh_process_supervisor.sh | cmake/ValidateRequiredResults.cmake | Report-field interface | ✓ WIRED | Supervisor fields are serialized into the source/installed reports; scripts/check.sh supplies both reports to the validator, which rejects missing or mismatched fields. |
+| scripts/check.sh | tests/installed-consumer/relocate-consumer.sh | Canonical relocated route | ✓ WIRED | The canonical gate invokes the relocation script for fresh-process snapshot evidence and then runs the required-result validator. |
+| docs/contract.md | docs/nesturbator-profile.md | Shared identity/lifecycle contract | ✓ WIRED | Both documents state the same policy; contract_traceability checks the documented identity, epoch, capability and consumer evidence links. |
 
-Report event rows list `a-exit` before the parsed `checkpoint-close` marker because the supervisor records the observed exit before it parses buffered A output. The consumer performs successful `fclose`, emits the close marker, destroys the instance, then emits success and returns; the supervisor validates marker order and checkpoint bytes after exit and starts B only after those checks. This is an evidence-ledger ordering convention, not an early B start.
+**Wiring:** 10/10 connections manually verified.
 
 ### Data-Flow Trace (Level 4)
 
-| Artifact | Data variable | Source | Produces real data | Status |
+| Artifact | Data | Source | Produces real data | Status |
 |---|---|---|---|---|
-| Source/installed consumers | Snapshot bytes and continuation values | Public LibFuturo API with the generated battery-free fixture and pinned Nesturbator core | Yes | ✓ FLOWING |
-| Source/installed reports | Checkpoint, runtime and package identity | Child output, reopened checkpoint bytes, supervisor SHA-256, moved artifact hashes | Yes | ✓ FLOWING |
-| UI-rendered values | N/A | Phase has no UI surface | N/A | N/A |
+| Source and installed consumers | Fixture, snapshot bytes and continuation | Generated battery-free NROM passed through public LibFuturo load/capture/restore/advance calls | Yes; exact content and checkpoint digests are recorded per route | ✓ FLOWING |
+| Source and installed reports | Runtime identity, process statuses, checkpoint and artifact hashes | Actual child output, reopened checkpoint bytes and moved package artifacts | Yes; current route reports and artifacts are SHA-256 bound in verification-identity.txt | ✓ FLOWING |
+| UI-rendered values | N/A | This phase has no UI surface | N/A | N/A |
 
 ### Behavioral Spot-Checks
 
-| Behavior | Command | Result | Status |
-|---|---|---|---|
-| Source A/B restore, literal continuation, refusal preservation and wrong-oracle control | `./scripts/check.sh` (canonical full gate; includes `nesturbator_fresh_process_snapshot`) | Passed; 37/37 CTests, including the source lifecycle test | ✓ PASS |
-| Relocated installed A/B route and evidence validation | `./scripts/check.sh` (same single canonical run) | Source and relocated installed routes passed; 46/46 required-result checks passed | ✓ PASS |
+No tests were run during this verification, as requested. These checks use the current completed canonical run artifacts, not SUMMARY claims.
 
-The full workspace gate was run once. No additional suite runs were needed.
+| Behavior | Current evidence | Result | Status |
+|---|---|---|---|
+| Source A/B restore, literal continuation, refusal preservation and wrong-oracle rejection | build/check/ctest-results.junit.xml, build/check/fresh-process-source-report.txt | Source route and named CTest recorded passed; A/B exit 0; wrong oracle exit 1 | ✓ PASS |
+| Relocated installed A/B route and refusal matrix | build/check/required-results.tsv, build/check/relocation-reports/relocate-libfuturo-relocate.rOpX4C.txt | Required installed route passed; moved-only report binds checkpoint and package artifacts | ✓ PASS |
+| Missing/mismatched/failed route evidence controls | build/check/ctest-output.log, required_result_controls | CTest recorded pass; required-result controls passed | ✓ PASS |
+| Canonical current suite and results | Latest `./scripts/check.sh`; JUnit and TSV | Exit 0; 39/39 CTests and 48/48 required results passed | ✓ PASS |
+
+The earlier run under unrelated test load was inconclusive and is not used as acceptance evidence or treated as a product regression. The current canonical run followed the external suites' natural completion; no sibling-checkout output is used here.
+
+### Test Quality Audit
+
+Requirement-linked source and installed consumers, the shared supervisor/control scripts, and the result validator were checked for disabled tests and circular expected-value generation. Fixture/checkpoint file writes exercise the host-owned lifecycle; expected continuation remains fixed in literals/macros and the negative wrong-oracle controls fail as intended.
+
+| Test File | Linked Req | Active | Skipped | Circular | Assertion Level | Verdict |
+|---|---|---|---:|---|---|---|
+| `tests/nesturbator_session.c` and `tests/nesturbator_fresh_process_supervisor.sh` | SNAP-09–13, QUAL-02 | 3 named source CTests passed: A/B, refusal matrix, oracle control | 0 | No | Behavioral/value | ✓ PASS — literal continuation, refusal preservation, and wrong-oracle rejection are exercised. |
+| `tests/installed-consumer/nesturbator_session.c` and `tests/installed-consumer/relocate-consumer.sh` | SNAP-09, SNAP-11–13, QUAL-02 | Required relocated A/B route passed | 0 | No | Behavioral/value | ✓ PASS — public API results, moved-package isolation, literal continuation, and wrong-oracle rejection are recorded. |
+| `tests/nesturbator_supervisor_controls.sh` | SNAP-09, QUAL-02 | Supervisor-control CTest passed | 0 | No | Behavioral | ✓ PASS — invalid event/order cases stop before B; valid order reaches B. |
+| `cmake/ValidateRequiredResults.cmake` | QUAL-02 | `required_result_controls` passed | 0 | No | Behavioral/value | ✓ PASS — missing, mismatched, failed, skipped, timeout, cancellation, bad-hash, and wrong-oracle evidence controls are exercised. |
+
+**Disabled tests on requirements:** 0 → no linked case relies on a skipped test.
+**Circular patterns detected:** 0 → fixture/checkpoint writes do not generate expected continuation values.
+**Insufficient assertions:** 0 → behavioral routes compare literal frame, tick, video, and audio results and include negative controls.
 
 ### Probe Execution
 
-No Phase 13 plan or summary declares a `probe-*.sh` path, and no conventional `scripts/*/tests/probe-*.sh` file exists. Probe execution is not applicable.
+No Phase 13 plan or summary declares a probe path, and no conventional `scripts/*/tests/probe-*.sh` file is present. Not applicable; no probe was run.
 
 ### Requirements Coverage
 
-All seven requirements declared across plans match the seven Phase 13 mappings in `REQUIREMENTS.md`; there are no orphaned or unmapped requirements.
+The implementation evidence below satisfies the Phase 13 outcomes. Current traceability ownership is preserved: REQUIREMENTS.md maps SNAP-09, QUAL-02 and DOC-02 to Phase 13.1 while that closure phase remains active. This report does not edit the requirements ledger or mark Phase 13.1 complete.
 
 | Requirement | Source Plan | Description | Status | Evidence |
 |---|---|---|---|---|
-| SNAP-09 | 13-01, 13-02, 13-04 | Close and stop A, reopen exact checkpoint in fresh B and restore | ✓ SATISFIED | Both source and installed lifecycle reports; CTest and canonical relocated route passed. |
-| SNAP-10 | 13-01, 13-04 | Accept only matching stable cross-process identity | ✓ SATISFIED | Adapter preflight, full report identity, identity mismatch cases; epoch remains same-instance-only. |
-| SNAP-11 | 13-03, 13-04 | Reject wrong build/profile/config/content without receiver mutation | ✓ SATISFIED | Source native-attempt deltas and literal continuation; installed public refusal and continuation. |
-| SNAP-12 | 13-03, 13-04 | Reject corrupt/truncated checkpoint before receiver mutation | ✓ SATISFIED | Separate cases, pinned loader validate-before-apply, literal continuation in both routes. |
-| SNAP-13 | 13-01, 13-02, 13-04 | Match independent frame/tick/video/audio oracle | ✓ SATISFIED | Literal continuation in both routes; wrong-oracle controls fail as expected. |
-| QUAL-02 | 13-01, 13-02, 13-04, 13-05 | Bind source and relocated route evidence to exact pin and artifacts | ✓ SATISFIED | Current source identity and report hashes, Darwin/arm64 target, moved artifact hashes, 46/46 required results. |
-| DOC-02 | 13-05 | Keep public contract and profile consistent | ✓ SATISFIED | Both docs align and `contract_traceability` passed. |
+| SNAP-09 | 13-01, 13-02, 13-04 | Host closes a battery-free checkpoint and restores it in fresh Process B. | ✓ SATISFIED in current code/evidence; ledger closure remains with Phase 13.1 | Both current process reports; canonical CTest and relocated route rows passed. |
+| SNAP-10 | 13-01, 13-03, 13-05 | Stable identity accepts only exact build, native format, profile, configuration/options and content. | ✓ SATISFIED | Adapter preflight and current source/installed identity reports. |
+| SNAP-11 | 13-03, 13-04 | Identity mismatches and same-length different content are refused with preserved continuation. | ✓ SATISFIED | Named rows, source native-attempt deltas and literal continuation in both routes. |
+| SNAP-12 | 13-03, 13-04 | Corrupt and truncated inputs are refused while preserving continuation. | ✓ SATISFIED | Distinct report rows and exact pinned loader validate-before-apply implementation. |
+| SNAP-13 | 13-01, 13-02, 13-04 | Independent literal frame/tick/video/audio continuation; wrong oracle fails. | ✓ SATISFIED | Literal consumer expectations, both wrong-oracle controls, current route reports. |
+| QUAL-02 | 13-01, 13-02, 13-04, 13-05 | Source and relocated installed route evidence binds exact pin, profile, content, target and artifacts. | ✓ SATISFIED in current code/evidence; ledger closure remains with Phase 13.1 | Current source/installed reports and verification-identity hashes; required-result controls passed. |
+| DOC-02 | 13-05 | Contract and selected profile communicate consistent identity and limits. | ✓ SATISFIED in current docs/evidence; ledger closure remains with Phase 13.1 | Both documents and passing contract_traceability record. |
+
+All seven IDs are declared across Phase 13 plans; no requirement mapped to Phase 13 is absent from the plan set. The three IDs assigned to Phase 13.1 remain tracked there.
 
 ### Anti-Patterns Found
 
 | File | Line | Pattern | Severity | Impact |
-|---|---:|---|---|---|
-| — | — | No debt markers, placeholder implementations, empty user-facing data paths, or disabled requirement tests found in the phase files scanned. | — | None. |
+|---|---|---|---|---|
+| — | — | No debt markers, placeholders, empty implementations or disabled requirement tests found in Phase 13 implementation files. | — | None |
 
-Test-quality review found no disabled or skipped requirement tests. The expected continuation values are literal in the consumers rather than generated from the run being tested; the wrong-oracle controls demonstrate that a mismatched expectation is rejected. The generated alternate content is input data, not an oracle generated from system output.
+The expected continuation values are fixed literals in the source and installed consumers. Both current wrong-oracle controls reject the altered value, so the oracle does not derive its expectations from the restore output.
 
 ### Human Verification Required
 
-None. This phase has no UI surface or live user flow. Its lifecycle and refusal behaviors are exercised in the canonical automated routes.
-
-### Decision Coverage
-
-All trackable CONTEXT.md decisions are honored by shipped artifacts (9/9; none unhonored). The coverage gate is advisory and does not affect the passed verdict.
+None. This is a foundation/library phase with no user-facing flow. The behavior-dependent restart, restore and refusal invariants have current automated evidence.
 
 ### Gaps Summary
 
-No goal gaps were found. The successful evidence is limited to the selected battery-free Nesturbator `v0.1.12` pin, profile `nesturbator-ntsc-v1`, configuration `nesturbator-default`, generated fixture, and local macOS arm64 source and relocated-installed routes. Hosted CI, other operating systems/architectures or cores, cross-build restore, hardware/release qualification, and crash, abrupt-termination, fsync, or power-loss durability were not run or claimed. The SHA-256 identity/integrity values are unkeyed and are not authentication. The linked core remains trusted in-process.
+No Phase 13 goal gaps were found. The current local qualification is limited to the generated battery-free Nesturbator fixture, release v0.1.12 / source commit 2338608ab184f040620a30d17756f5e06a42d4e3, profile nesturbator-ntsc-v1, configuration nesturbator-default, and source plus relocated installed consumers on macOS arm64. Battery-backed MMC1 restore remains same-process and same-live-instance only; it does not inherit this fresh-process qualification. The identity record says source_worktree=dirty and records its fingerprint; this report does not claim a clean tree. Hosted CI, sibling-repository work, other targets or cores, abrupt termination, fsync, power-loss durability, authentication, portability, hardware, release, publication, and process isolation remain unqualified or out of scope.
 
-## Verification Routing
+The prior Nov 6 report's 37/37 CTest and 46/46 required-result totals and its old relocation report are historical. This report uses the current Nov 7 JUnit, 48 passing required-result rows, source report, and exact installed report named above. The verification fingerprint covers those current artifacts.
 
-**Route:** Phase verification passed; hand control to the workstream owner for normal phase/milestone bookkeeping. `roadmap.analyze --ws machine-state` shows no later phase in this milestone.
+### Decision Coverage
 
-**Next action:** Record/advance the completed phase through the workstream progress workflow. This report does not update the roadmap checkbox or commit artifacts.
+All trackable Phase 13 context decisions are honored by shipped artifacts: 9/9, none unhonored. This gate is advisory and does not change the verdict.
 
-**Next command:** `$gsd-progress --ws machine-state`
+### Verification Routing
+
+Phase 13 verification is refreshed and passed. Phase 13.1 remains active; this report does not alter workstream phase state, the requirements ledger, or milestone audit. Continue the active Phase 13.1 closure workflow and complete its separate verification/audit.
 
 ---
 
-_Verified: 2026-11-06T16:31:48Z_  
+_Verified: 2026-11-07T06:51:32Z_
 _Verifier: the agent (gsd-verifier)_

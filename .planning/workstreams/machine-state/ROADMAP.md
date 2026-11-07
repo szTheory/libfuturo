@@ -35,7 +35,7 @@
 </details>
 
 - [x] **Phase 13: Battery-Free Fresh-Process Snapshot Restore** - Restore a host checkpoint after orderly process restart, with stable identity, independent continuation, and refusal preservation through both consumer routes. (completed 2026-11-06)
-- [ ] **Phase 13.1: Close v1.6 audit gaps: fresh-process snapshot contract and capability checks**
+- [x] **Phase 13.1: Close v1.6 audit gaps: fresh-process snapshot contract and capability checks** (completed 2026-11-07)
 
 ## Phase Details
 
@@ -95,7 +95,7 @@ The phase plan must name the executable consumer commands, checkpoint lifecycle 
 |-------|-----------|----------------|--------|-----------|
 | 11. In-Process Snapshot Capture and Restore | v1.4 | 4/4 | Complete | 2026-11-05 |
 | 12. Battery-Backed Snapshot and Save Recovery | v1.5 | 4/4 | Complete | 2026-11-05 |
-| 13. Battery-Free Fresh-Process Snapshot Restore | v1.6 | 5/5 | Historical acceptance; verification stale | 2026-11-06 |
+| 13. Battery-Free Fresh-Process Snapshot Restore | v1.6 | 5/5 | Complete    | 2026-11-06 |
 
 ## Current Workstream State
 
@@ -114,7 +114,7 @@ The [rolling product roadmap](../../PRODUCT-ROADMAP.md) owns immediate, near, mi
 2. Source and relocated-installed Process A and Process B entry paths query `lf_get_capability("nesturbator-ntsc-v1", NULL, LF_CAP_SNAPSHOT, &supported)` and require `LF_OK` with `supported == 1U` before snapshot operations; unavailable capability fails the route before snapshot operations.
 3. The canonical local `./scripts/check.sh` passes both fresh-process routes and required-result validation after the changes.
 4. The refreshed verification and milestone audit agree that SNAP-09, QUAL-02, and DOC-02 are complete.
-**Plans:** 0/1 plans executed
+**Plans:** 1/1 plans complete
 
 Plans:
-- [ ] 13.1-01-PLAN.md
+- [x] 13.1-01-PLAN.md

@@ -68,9 +68,9 @@ Phase 8 delivered the selected profile's PCM to the macOS audio path, kept libfu
 
 ## Immediate
 
-### v1.6 audit closure (Phase 13.1 in progress)
+### v1.6 audit closure (Phase 13.1 passed)
 
-The capability guards, public header update, and canonical required-test wiring are committed. Focused controls passed, but the first full check passed only 33/39 CTests and the relocated route stopped before save/restart or native-host evidence. Before the next canonical run, confirm that the unrelated gabbaboy CTest last observed as PID 58178 has exited. Keep SNAP-09, QUAL-02, and DOC-02 open until the fresh gate, Phase 13.1 verification, and refreshed milestone audit pass. See the [active workstream state](workstreams/machine-state/STATE.md), [13.1 handoff](workstreams/machine-state/phases/13.1-close-v1-6-audit-gaps-fresh-process-snapshot-contract-and-ca/.continue-here.md), and [v1.6 audit](workstreams/machine-state/v1.6-MILESTONE-AUDIT.md).
+The capability guards, public header update, canonical required-test wiring, scoped review fix, and focused controls are complete. An earlier full check overlapping unrelated test workloads exited 1 at 34/39 CTests and relocation stopped before installed-consumer results; that run is retained as inconclusive. After read-only inspection showed those suites had ended, the final canonical local run passed 39/39 CTests and 48/48 required results, including both source and relocated-installed fresh-process routes. Phase 13 verification passed 17/17 must-haves; Phase 13.1 passed all five plan truths and four roadmap criteria. The final integration check found 1/1 runtime path wired and 5/5 end-to-end flows complete; review, validation, and security owner records are clean. SNAP-09, QUAL-02, and DOC-02 are complete. Exact identity and scope limits remain in the [v1.6 audit](workstreams/machine-state/v1.6-MILESTONE-AUDIT.md) and [Phase 13.1 summary](workstreams/machine-state/phases/13.1-close-v1-6-audit-gaps-fresh-process-snapshot-contract-and-ca/13.1-01-SUMMARY.md).
 
 While v1.3 remains blocked, the next independent LibFuturo follow-up is the v1.2 audit's HOST-05 audio metadata guard, followed by reviewing the relocated-consumer timeout warning if it remains useful. These do not change the external Phase 9 gate or authorize work in another repository.
 
@@ -88,7 +88,7 @@ This does not renew hosted CI for LibFuturo, hardware, sibling-repository operat
 
 ### Future machine-state outcomes (not selected)
 
-The selected v1.6 outcome is delivered above. Any next machine-state milestone needs a separate selection based on a named adopter or a concrete compatibility question. The completed workstream remains in [its active roadmap](workstreams/machine-state/ROADMAP.md) until the maintainer runs the milestone audit and archive workflow.
+The selected v1.6 outcome and milestone audit are complete. The workstream remains unarchived at this boundary; the next actor can run `$gsd-complete-milestone v1.6 --ws machine-state` to archive it. No next machine-state milestone is selected; any next outcome needs a separate selection based on a named adopter or concrete compatibility question.
 
 | Candidate outcome | Prerequisite / decisive unknown | Promotion trigger |
 |---|---|---|

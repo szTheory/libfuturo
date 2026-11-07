@@ -3,19 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.6
 milestone_name: Battery-Free Fresh-Process Snapshot Restore
 current_phase: "13.1"
-current_phase_name: "Close v1.6 audit gaps: fresh-process snapshot contract and capability checks"
-status: executing
-stopped_at: Phase 13.1 plan 01, Task 2; canonical gate failed during concurrent external test workloads; awaiting an interpretable rerun
-last_updated: "2026-11-07T03:24:04.369Z"
-last_activity: 2026-11-06
-last_activity_desc: Reconciled Phase 13.1 execution state and documented canonical gate result
-state_head: ecf1158ec87e301070a63d9705823cc3bd781092
+status: completed
+stopped_at: Phase 13.1 complete — all phases complete
+last_updated: "2026-11-07T07:27:11.723Z"
+last_activity: 2026-11-07
+last_activity_desc: Phase 13.1 complete; v1.6 audit passed
+state_head: 4cc86757a7dbe3568fbb897cdedc8f73f7e2bfc0
 progress:
   total_phases: 2
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 6
-  completed_plans: 5
-  percent: 50
+  completed_plans: 6
+  percent: 100
 ---
 
 # Project State
@@ -25,16 +24,16 @@ progress:
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.5 requirements archive](milestones/v1.5-REQUIREMENTS.md) and [roadmap archive](milestones/v1.5-ROADMAP.md) for this workstream's completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for the rationale, source map, alternatives, and future identity boundaries. The [v1.4 requirements archive](milestones/v1.4-REQUIREMENTS.md) retains the completed baseline.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 13.1 — Close v1.6 audit gaps: fresh-process snapshot contract and capability checks
+**Current focus:** v1.6 audit passed; all six plans and both phases complete; milestone remains unarchived.
 
 ## Current Position
 
-Phase: 13.1 (Close v1.6 audit gaps: fresh-process snapshot contract and capability checks) — EXECUTING
-Plan: 1 of 1
-Status: Executing Phase 13.1
-Last activity: 2026-11-06 — Phase 13.1 execution started
+Phase: 13.1
+Plan: Complete (1/1)
+Status: All phases complete
+Last activity: 2026-11-07 — Phase 13.1 complete; v1.6 audit passed
 
-Progress: [█████░░░░░] 50%
+Progress: [██████████] 100%
 
 
 ## Performance Metrics
@@ -59,6 +58,7 @@ Progress: [█████░░░░░] 50%
 | Phase 13 P02 | 15min | 2 tasks | 5 files |
 | Phase 13 P03 | 20 min | 2 tasks | 4 files |
 | Phase 13 P04 | 57 min | 2 tasks | 9 files |
+| Phase 13.1 P01 | 327 min | 2 tasks | 19 files |
 
 ## Accumulated Context
 
@@ -100,12 +100,13 @@ Progress: [█████░░░░░] 50%
 - [Phase 13]: Only the source consumer uses the private restore-attempt counter; the installed consumer reports public status and literal continuation without attributing an internal guard.
 - [Phase 13]: The same-length content negative control changes one CHR byte in the generated battery-free NROM fixture and confirms the selected profile/configuration still loads it.
 - [Phase 13]: Bind the installed fresh-process executable hash to its route-specific report field. — The general relocation consumer is a separate executable and is not the Process B artifact.
+- [Phase 13.1]: Require LF_OK and exactly 1U support at each actual A/B process entry before any snapshot operation.
+- [Phase 13.1]: Keep the cross-process exception limited to the exact battery-free Nesturbator route; battery-backed restore remains same-instance only.
+- [Phase 13.1]: Treat the actual-handler installed variant as diagnostic coverage; only the moved-package consumer run qualifies the installed boundary.
 
 ### Pending Todos
 
-- No remaining Phase 12 implementation, verification, or audit tasks. All four plans, phase-goal verification, and the v1.5 milestone audit are complete and archived.
-- Phase 13 and plans 13-01 through 13-05 passed their historical acceptance. Its verifier is now stale because Phase 13.1 changed covered source, test, and report files; the GSD workstream inventory marks Phase 13 in progress until that verifier is refreshed. Phase 13.1 plan 01 is active: the capability guards, public contract, and required-test wiring are committed; focused controls passed 3/3 and `contract_traceability` passed 1/1. The first full `./scripts/check.sh` run did not pass, and relocation stopped before save/restart and native-host acceptance. Keep v1.6 open and SNAP-09, QUAL-02, and DOC-02 in progress until a fresh canonical run passes. See the Phase 13.1 handoff below. The roadmap checkbox-based phase progress remains 1/2, while the workstream inventory reports 0 complete because Phase 13’s verification is stale; preserve its historical acceptance and refresh it through its recorded GSD route after the current canonical gate passes.
-- No remaining v1.4 tasks. The milestone roadmap, requirements, audit, and Phase 11 records are archived under milestones/.
+None yet.
 
 ### Blockers/Concerns
 
@@ -117,7 +118,6 @@ Progress: [█████░░░░░] 50%
 - Hosted allowance remains spent. No sibling-repository changes/runs, hosted CI, hardware, release, or publication is authorized; existing external stops remain in force.
 - The initial sandboxed `./scripts/check.sh` attempt failed before playback because the workspace sandbox hid registered AudioToolbox components. An unchanged canonical run with the required system component access passed installed host timing/audio and playback, the battery routes, 35/35 CTests, and 42/42 required results. No tests were skipped or weakened.
 - The Phase 13 canonical check passed on local macOS arm64 with host audio access against source commit `58f51b0ca04238ceacb870cbd99871ef84cb1988`: 37/37 CTests and 46/46 required results, including the source and relocated installed fresh-process routes. Phase-goal verification passed 17/17 must-haves; hosted CI, other targets, abrupt termination, `fsync`, and power-loss durability remain unqualified.
-- Phase 13.1 plan 01 remains incomplete. The latest canonical `./scripts/check.sh` exited 1: 34/39 CTests passed; `installed_macos_host`, `nesturbator_load_corpus`, `instrumentation_scope`, `nesturbator_oracle_negative_control`, and `process_tree_cleanup` failed. Traceability and source fresh-process evidence passed, but relocation stopped at load-refusal after 31 seconds, before installed consumer results were produced. Read-only checks through 22:23 local showed Stryker/Vitest workers active in another checkout; the latest 1/5/15-minute host load averages were 35/43/42. Treat the timeouts as inconclusive, not a product pass or proven regression. Leave those processes untouched and rerun the canonical gate only after the competing test suites finish. Keep SNAP-09, QUAL-02, DOC-02, and v1.6 open. The first gate attempt and the traceability matcher fix are historical; see the Phase 13.1 handoff for the full test-by-test evidence.
 
 ### Roadmap Evolution
 
@@ -125,11 +125,11 @@ Progress: [█████░░░░░] 50%
 
 ## Session Continuity
 
-**Last session:** 2026-11-07T03:24:04.369Z
-**Stopped At:** Phase 13.1 plan 01, Task 2; waiting for unrelated Stryker/Vitest tests to finish before the required canonical rerun
-**Next actor:** Maintainer, then Codex when the external test load has cleared
-**Next command:** $gsd-execute-phase 13.1 --ws machine-state
-**Resume File:** .planning/workstreams/machine-state/phases/13.1-close-v1-6-audit-gaps-fresh-process-snapshot-contract-and-ca/.continue-here.md
+**Last session:** 2026-11-07T07:21:18.584Z
+**Stopped At:** Phase 13.1 complete — all phases complete
+**Next actor:** Maintainer
+**Next command:** $gsd-complete-milestone v1.6 --ws machine-state
+**Resume File:** None
 
 ## Operator Next Steps
 
