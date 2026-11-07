@@ -3887,7 +3887,280 @@ cleanup:
   return result;
 }
 
+static int run_snapshot_battery_process_oracle_controls(
+    const char *checkpoint_path, const char *save_path) {
+  static const struct {
+    const char *name;
+    battery_snapshot_oracle_failure expected_failure;
+  } cases[] = {
+      {"progress", BATTERY_SNAPSHOT_ORACLE_PROGRESS},
+      {"video", BATTERY_SNAPSHOT_ORACLE_VIDEO},
+      {"audio", BATTERY_SNAPSHOT_ORACLE_AUDIO},
+      {"media", BATTERY_SNAPSHOT_ORACLE_MEDIA},
+  };
+  uint8_t fixture[LF_NESTURBATOR_SAVE_FIXTURE_TOTAL_BYTES];
+  uint8_t initial_media[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t imported_media[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t restored_media[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t replay_media[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t expected_media[SAVE_FIXTURE_RAM_BYTES];
+  uint8_t selected_file[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t current_file[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t expected_header[SAVE_ENVELOPE_HEADER_BYTES];
+  uint8_t fixture_digest[32];
+  uint8_t *snapshot = NULL;
+  uint8_t *selected_payload = NULL;
+  size_t fixture_bytes = 0U;
+  size_t snapshot_bytes = 0U;
+  size_t selected_file_bytes = 0U;
+  size_t current_file_bytes = 0U;
+  size_t case_index = 0U;
+  uint32_t supported = 0U;
+  lf_instance *instance = NULL;
+  lf_profile profile = {.struct_size = sizeof(profile)};
+  lf_media_info initial_info = {.struct_size = sizeof(initial_info)};
+  lf_media_info imported_info = {.struct_size = sizeof(imported_info)};
+  lf_media_info restored_info = {.struct_size = sizeof(restored_info)};
+  lf_media_info replay_info = {.struct_size = sizeof(replay_info)};
+  lf_run_result replay_result = {.struct_size = sizeof(replay_result)};
+  save_envelope_header selected_header;
+  save_acknowledgment host_acknowledgment = {0};
+  save_acknowledgment selected_acknowledgment = {0};
+  battery_snapshot_oracle expected = {
+      .buttons = 0U,
+      .frames = (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_FRAMES,
+      .ticks = (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_TICKS,
+      .rgb = {(uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_RED,
+              (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_GREEN,
+              (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_BLUE},
+      .audio_samples =
+          (size_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLES,
+      .audio_sample = (int16_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLE,
+      .media = expected_media,
+      .media_bytes = sizeof(expected_media),
+  };
+  int result = 1;
+  const char *failure = "capability";
+
+  if (checkpoint_path == NULL || checkpoint_path[0] == '\0' ||
+      save_path == NULL || save_path[0] == '\0' ||
+      lf_get_capability("nesturbator-ntsc-v1", NULL, LF_CAP_SNAPSHOT,
+                        &supported) != LF_OK ||
+      supported != 1U) {
+    goto cleanup;
+  }
+  failure = "checkpoint reopen and bounded read";
+  if (!read_snapshot_process_file(checkpoint_path, &snapshot,
+                                  &snapshot_bytes) ||
+      snapshot_bytes <= INSTALLED_SNAPSHOT_HEADER_BYTES ||
+      snapshot_bytes > (size_t)INSTALLED_SNAPSHOT_MAX_BYTES) {
+    goto cleanup;
+  }
+  failure = "pinned profile and generated battery fixture";
+  fixture_bytes = lf_build_nesturbator_save_fixture(fixture, sizeof(fixture));
+  if (strcmp(LIBFUTURO_NESTURBATOR_SOURCE_REVISION,
+             NESTURBATOR_REVISION) != 0 ||
+      lf_get_profile("nesturbator-ntsc-v1", NULL, &profile) != LF_OK ||
+      profile.struct_size != sizeof(profile) || profile.profile_id == NULL ||
+      strcmp(profile.profile_id, "nesturbator-ntsc-v1") != 0 ||
+      profile.build_id == NULL ||
+      strcmp(profile.build_id, "nesturbator-" NESTURBATOR_REVISION) != 0 ||
+      profile.api_revision != 1U || profile.behavior_revision != 9U ||
+      fixture_bytes != sizeof(fixture) ||
+      !lf_nesturbator_save_fixture_sha256(fixture, fixture_bytes,
+                                          fixture_digest) ||
+      !lf_save_oracle_sha256_matches(fixture_digest, sizeof(fixture_digest)) ||
+      lf_create("nesturbator-ntsc-v1", NULL, &instance) != LF_OK ||
+      instance == NULL || !snapshot_process_load(instance, fixture,
+                                                  fixture_bytes)) {
+    goto cleanup;
+  }
+  failure = "selected R3 readback and import before positive work";
+  if (!read_save_envelope(save_path, &selected_header, &selected_payload) ||
+      selected_payload == NULL ||
+      strcmp(selected_header.content_identity, SAVE_CONTENT_IDENTITY) != 0 ||
+      strcmp(selected_header.configuration_identity,
+             SAVE_CONFIGURATION_IDENTITY) != 0 ||
+      strcmp(selected_header.media_identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      selected_header.extent_bytes != SAVE_FIXTURE_RAM_BYTES ||
+      selected_header.guest_generation == 0U ||
+      !save_bytes_match_literal(selected_payload, SAVE_FIXTURE_RAM_BYTES,
+                                (uint8_t)LF_BATTERY_SNAPSHOT_NEWER_BYTE) ||
+      !acknowledge_committed_save(save_path, &selected_header,
+                                  selected_payload, &host_acknowledgment) ||
+      host_acknowledgment.committed != 1 ||
+      host_acknowledgment.payload != selected_payload ||
+      host_acknowledgment.extent_bytes != SAVE_FIXTURE_RAM_BYTES ||
+      host_acknowledgment.guest_generation !=
+          selected_header.guest_generation ||
+      !read_save_file_bytes(save_path, selected_file, sizeof(selected_file),
+                            &selected_file_bytes) ||
+      selected_file_bytes !=
+          (size_t)SAVE_ENVELOPE_HEADER_BYTES + SAVE_FIXTURE_RAM_BYTES ||
+      !encode_save_envelope_header(&selected_header, expected_header) ||
+      memcmp(selected_file, expected_header, sizeof(expected_header)) != 0 ||
+      memcmp(selected_file + SAVE_ENVELOPE_HEADER_BYTES, selected_payload,
+             SAVE_FIXTURE_RAM_BYTES) != 0 ||
+      !only_committed_save_remains(save_path) ||
+      lf_copy_media(instance, initial_media, sizeof(initial_media),
+                    &initial_info) != LF_OK ||
+      initial_info.struct_size != sizeof(initial_info) ||
+      initial_info.extent_bytes != sizeof(initial_media) ||
+      initial_info.guest_generation != 0U || initial_info.identity == NULL ||
+      strcmp(initial_info.identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      !save_bytes_match_literal(initial_media, sizeof(initial_media), 0U) ||
+      lf_import_media(instance, selected_header.media_identity,
+                      selected_payload,
+                      (size_t)selected_header.extent_bytes) != LF_OK ||
+      lf_copy_media(instance, imported_media, sizeof(imported_media),
+                    &imported_info) != LF_OK ||
+      imported_info.struct_size != sizeof(imported_info) ||
+      imported_info.extent_bytes != sizeof(imported_media) ||
+      imported_info.identity == NULL ||
+      strcmp(imported_info.identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      imported_info.guest_generation != initial_info.guest_generation ||
+      memcmp(imported_media, selected_payload, sizeof(imported_media)) != 0 ||
+      !save_bytes_match_literal(
+          imported_media, sizeof(imported_media),
+          (uint8_t)LF_BATTERY_SNAPSHOT_NEWER_BYTE)) {
+    goto cleanup;
+  }
+  selected_acknowledgment = host_acknowledgment;
+  failure = "restore R2 and establish passing literal oracle baseline";
+  if (lf_restore_snapshot(instance, snapshot, snapshot_bytes) != LF_OK ||
+      lf_copy_media(instance, restored_media, sizeof(restored_media),
+                    &restored_info) != LF_OK ||
+      restored_info.struct_size != sizeof(restored_info) ||
+      restored_info.extent_bytes != sizeof(restored_media) ||
+      restored_info.identity == NULL ||
+      strcmp(restored_info.identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      restored_info.guest_generation != imported_info.guest_generation + 1U ||
+      !save_bytes_match_literal(
+          restored_media, sizeof(restored_media),
+          (uint8_t)LF_BATTERY_SNAPSHOT_CAPTURE_BYTE)) {
+    goto cleanup;
+  }
+  memset(expected_media, (uint8_t)LF_SAVE_ORACLE_FILL_BYTE,
+         sizeof(expected_media));
+  expected_media[0] = (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_BYTE;
+  if (battery_snapshot_advance_expected(
+          instance, &expected, &replay_result, k_video, k_audio) !=
+          BATTERY_SNAPSHOT_ORACLE_NONE ||
+      lf_copy_media(instance, replay_media, sizeof(replay_media),
+                    &replay_info) != LF_OK ||
+      replay_info.struct_size != sizeof(replay_info) ||
+      replay_info.extent_bytes != sizeof(replay_media) ||
+      replay_info.identity == NULL ||
+      strcmp(replay_info.identity, SAVE_MEDIA_IDENTITY) != 0 ||
+      replay_info.guest_generation != restored_info.guest_generation + 1U ||
+      memcmp(replay_media, expected_media, sizeof(replay_media)) != 0 ||
+      host_acknowledgment.payload != selected_payload ||
+      !save_acknowledgments_match(&host_acknowledgment,
+                                  &selected_acknowledgment) ||
+      !read_save_file_bytes(save_path, current_file, sizeof(current_file),
+                            &current_file_bytes) ||
+      current_file_bytes != selected_file_bytes ||
+      memcmp(current_file, selected_file, selected_file_bytes) != 0) {
+    goto cleanup;
+  }
+  (void)printf("event=battery-oracle-baseline result=pass frame=%" PRIu64
+               " ticks=%" PRIu64 " rgb=%02x%02x%02x audio=%zu "
+               "full-media=pass\n",
+               replay_result.cumulative_units,
+               replay_result.cumulative_core_ticks, k_video[0], k_video[1],
+               k_video[2], replay_result.audio_produced_samples);
+
+  failure = "each wrong oracle isolates its intended assertion";
+  for (case_index = 0U; case_index < sizeof(cases) / sizeof(cases[0]);
+       ++case_index) {
+    battery_snapshot_oracle_failure actual_failure =
+        BATTERY_SNAPSHOT_ORACLE_SETUP;
+    memset(expected_media, (uint8_t)LF_SAVE_ORACLE_FILL_BYTE,
+           sizeof(expected_media));
+    expected_media[0] = (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_BYTE;
+    expected.frames = (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_FRAMES;
+    expected.ticks = (uint64_t)LF_BATTERY_SNAPSHOT_REPLAY_TICKS;
+    expected.rgb[0] = (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_RED;
+    expected.rgb[1] = (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_GREEN;
+    expected.rgb[2] = (uint8_t)LF_BATTERY_SNAPSHOT_REPLAY_RGB_BLUE;
+    expected.audio_samples =
+        (size_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLES;
+    expected.audio_sample =
+        (int16_t)LF_BATTERY_SNAPSHOT_REPLAY_AUDIO_SAMPLE;
+    if (lf_restore_snapshot(instance, snapshot, snapshot_bytes) != LF_OK ||
+        lf_copy_media(instance, restored_media, sizeof(restored_media),
+                      &restored_info) != LF_OK ||
+        restored_info.struct_size != sizeof(restored_info) ||
+        restored_info.extent_bytes != sizeof(restored_media) ||
+        restored_info.identity == NULL ||
+        strcmp(restored_info.identity, SAVE_MEDIA_IDENTITY) != 0 ||
+        !save_bytes_match_literal(
+            restored_media, sizeof(restored_media),
+            (uint8_t)LF_BATTERY_SNAPSHOT_CAPTURE_BYTE)) {
+      goto cleanup;
+    }
+    if (strcmp(cases[case_index].name, "progress") == 0) {
+      expected.frames += 1U;
+    } else if (strcmp(cases[case_index].name, "video") == 0) {
+      expected.rgb[0] ^= 1U;
+    } else if (strcmp(cases[case_index].name, "audio") == 0) {
+      expected.audio_samples -= 1U;
+    } else if (strcmp(cases[case_index].name, "media") == 0) {
+      expected_media[sizeof(expected_media) - 1U] ^= 1U;
+    } else {
+      goto cleanup;
+    }
+    actual_failure = battery_snapshot_advance_expected(
+        instance, &expected, &replay_result, k_video, k_audio);
+    if (actual_failure != cases[case_index].expected_failure ||
+        !read_save_file_bytes(save_path, current_file, sizeof(current_file),
+                              &current_file_bytes) ||
+        current_file_bytes != selected_file_bytes ||
+        memcmp(current_file, selected_file, selected_file_bytes) != 0 ||
+        host_acknowledgment.payload != selected_payload ||
+        !save_acknowledgments_match(&host_acknowledgment,
+                                    &selected_acknowledgment) ||
+        !only_committed_save_remains(save_path)) {
+      (void)fprintf(stderr,
+                    "installed battery oracle %s expected=%d actual=%d\n",
+                    cases[case_index].name,
+                    (int)cases[case_index].expected_failure,
+                    (int)actual_failure);
+      goto cleanup;
+    }
+    (void)printf("event=battery-oracle-control name=%s expected=%s actual=%s "
+                 "result=pass\n",
+                 cases[case_index].name, cases[case_index].name,
+                 cases[case_index].name);
+  }
+  if (lf_destroy(&instance) != LF_OK) {
+    goto cleanup;
+  }
+  (void)printf("nesturbator_snapshot_battery_oracle_control: "
+               "route=fresh-process progress,video,audio,full-media=rejected "
+               "result=pass\n");
+  result = 0;
+
+cleanup:
+  free(selected_payload);
+  free(snapshot);
+  if (instance != NULL) {
+    (void)lf_destroy(&instance);
+  }
+  if (result != 0) {
+    (void)fprintf(stderr,
+                  "nesturbator_snapshot_battery_oracle_control: "
+                  "failure=%s\n",
+                  failure);
+  }
+  return result;
+}
+
 int main(int argc, char **argv) {
+  if (argc == 4 &&
+      strcmp(argv[1], "--snapshot-battery-process-oracle-controls") == 0) {
+    return run_snapshot_battery_process_oracle_controls(argv[2], argv[3]);
+  }
   if (argc == 4 && strcmp(argv[1], "--snapshot-battery-process-capture") == 0) {
     return run_snapshot_battery_process_capture(argv[2], argv[3]);
   }
