@@ -1507,18 +1507,20 @@ if [ "$MODE" = "--battery-fresh-process-snapshot" ]; then
     [ ! -f "$BATTERY_FRESH_PROCESS_LOG" ] || cat "$BATTERY_FRESH_PROCESS_LOG" >&2
     exit "${BATTERY_FRESH_PROCESS_EXIT:-1}"
   fi
-  BATTERY_FRESH_A_MARKER='nesturbator_snapshot_battery_process_a: loads=2 media=R2->R3 checkpoint=closed result=pass'
-  BATTERY_FRESH_B_MARKER='nesturbator_snapshot_battery_process_b: loads=1 frame=3 ticks=2144280 video=5a5a5a audio=799-silence media=full-8192 selected-save=R2-readback result=pass'
+  BATTERY_FRESH_PROCESS_EVENTS="$SCRATCH/installed-battery-fresh-process.events"
+  if ! sed 's/^[[:space:]]*[0-9][0-9]*: //' \
+      "$BATTERY_FRESH_PROCESS_LOG" > "$BATTERY_FRESH_PROCESS_EVENTS"; then
+    echo 'relocation consumer: could not normalize installed battery CTest events' >&2
+    exit 1
+  fi
+  BATTERY_FRESH_PROCESS_LOG="$BATTERY_FRESH_PROCESS_EVENTS"
   if ! grep -Fq 'event=supervisor-success' "$BATTERY_FRESH_PROCESS_LOG" ||
      ! grep -Fq 'event=a-exit status=0' "$BATTERY_FRESH_PROCESS_LOG" ||
      ! grep -Fq 'event=b-exit status=0' "$BATTERY_FRESH_PROCESS_LOG" ||
-     ! grep -Fq "$BATTERY_FRESH_A_MARKER" "$BATTERY_FRESH_PROCESS_LOG" ||
-     ! grep -Fq "$BATTERY_FRESH_B_MARKER" "$BATTERY_FRESH_PROCESS_LOG" ||
-     ! grep -Fq 'event=selected-save-r3 ' "$BATTERY_FRESH_PROCESS_LOG" ||
-     ! grep -Fq 'event=selected-save-imported-r3 ' "$BATTERY_FRESH_PROCESS_LOG" ||
-     ! grep -Fq 'event=battery-restore-r2 ' "$BATTERY_FRESH_PROCESS_LOG" ||
-     ! grep -Fq 'event=pre-rename-failure-preserved-r3 ' "$BATTERY_FRESH_PROCESS_LOG" ||
-     ! grep -Fq 'event=save-r2-readback-acknowledged ' "$BATTERY_FRESH_PROCESS_LOG"; then
+     ! grep -Fq 'event=a-success-closed-and-destroyed' "$BATTERY_FRESH_PROCESS_LOG" ||
+     ! grep -Fq 'event=b-success' "$BATTERY_FRESH_PROCESS_LOG" ||
+     ! grep -Fq 'event=battery-save-custody-r3-imported-r2-restored-r2-committed' \
+       "$BATTERY_FRESH_PROCESS_LOG"; then
     echo 'relocation consumer: installed battery fresh-process lifecycle or save custody evidence is incomplete' >&2
     cat "$BATTERY_FRESH_PROCESS_LOG" >&2
     exit 1

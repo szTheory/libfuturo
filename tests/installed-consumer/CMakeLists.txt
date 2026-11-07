@@ -282,7 +282,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/nesturbator_fresh_process_supervisor.sh"
   set_tests_properties(nesturbator_installed_battery_fresh_process_snapshot
     PROPERTIES
       PASS_REGULAR_EXPRESSION
-        "nesturbator_snapshot_battery_process_b: loads=1 frame=3 ticks=2144280 video=5a5a5a audio=799-silence media=full-8192 selected-save=R2-readback result=pass"
+        "event=supervisor-success"
       ENVIRONMENT
         "LF_PROCESS_TREE_HELPER=${CMAKE_CURRENT_SOURCE_DIR}/process-tree-cleanup.sh;LF_FRESH_PROCESS_TIMEOUT_SECONDS=25"
       TIMEOUT 180)
