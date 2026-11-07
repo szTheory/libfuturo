@@ -771,6 +771,13 @@ function(battery_fresh_process_report_proof report route output_proof output_det
       endif()
     endif()
   endforeach()
+  if(route STREQUAL "source")
+    set(_expected_result
+      "R2-captured,R3-committed-and-imported-before-advance,R2-restored,full-media-and-save-custody,replay=frame3,ticks2144280,video=5a5a5a,audio=799-silence,media=full-8192,refusal-baseline-generation=${_baseline_generation} result=pass")
+  else()
+    set(_expected_result
+      "separate-A-and-B,close-exit-before-import-and-restore,R3-imported-before-advance,R2-restored,R3-preserved-through-prefailure,R2-readback-before-ack,literal-replay=frame3,ticks2144280,video=5a5a5a,audio=799-silence,media=full-8192,wrong-oracle-controls=progress-video-audio-full-media,refusal-baseline-generation=${_baseline_generation} result=pass")
+  endif()
 
   set(_expected_events
     supervisor-start a-start "a-exit status=0"
@@ -875,7 +882,9 @@ function(battery_fresh_process_report_proof report route output_proof output_det
     string(LENGTH "${_v_installed-battery-fresh-process-elapsed-seconds}" _elapsed_length)
     string(LENGTH "${_v_installed-battery-fresh-process-libfuturo-package-targets-sha256}" _libfuturo_package_hash_length)
     string(LENGTH "${_v_installed-battery-fresh-process-core-package-targets-sha256}" _core_package_hash_length)
-    if(NOT _v_installed-battery-fresh-process-elapsed-seconds MATCHES "^[0-9]+$" OR
+    if(NOT _v_installed-battery-fresh-process-junit MATCHES
+         "^relocate-[A-Za-z0-9._-]+-battery-fresh-process[.]junit[.]xml$" OR
+       NOT _v_installed-battery-fresh-process-elapsed-seconds MATCHES "^[0-9]+$" OR
        NOT _profile STREQUAL "nesturbator-ntsc-v1" OR
        NOT _configuration STREQUAL "nesturbator-default" OR
        NOT _v_installed-battery-fresh-process-wrong-oracle-controls STREQUAL
@@ -884,6 +893,51 @@ function(battery_fresh_process_report_proof report route output_proof output_det
        NOT _core_package_hash_length EQUAL 71 OR
        NOT _v_consumer_executable_sha256 STREQUAL _consumer_hash OR
        NOT _common_valid)
+      set(_common_valid FALSE)
+    endif()
+  endif()
+
+  if(_common_valid AND route STREQUAL "installed")
+    set(_reported_installed_files 0)
+    set(_installed_rows_valid TRUE)
+    set(_installed_libfuturo_hash "")
+    set(_installed_core_hash "")
+    set(_installed_libfuturo_targets_hash "")
+    set(_installed_core_targets_hash "")
+    foreach(_line IN LISTS _report_lines)
+      if(_line MATCHES "^installed_file_sha256=lib/liblibfuturo[.]a sha256:([0-9a-f]+)$")
+        if(NOT _installed_libfuturo_hash STREQUAL "")
+          set(_installed_rows_valid FALSE)
+        endif()
+        set(_installed_libfuturo_hash "${CMAKE_MATCH_1}")
+        math(EXPR _reported_installed_files "${_reported_installed_files} + 1")
+      elseif(_line MATCHES "^installed_file_sha256=lib/libnesturbator[.]a sha256:([0-9a-f]+)$")
+        if(NOT _installed_core_hash STREQUAL "")
+          set(_installed_rows_valid FALSE)
+        endif()
+        set(_installed_core_hash "${CMAKE_MATCH_1}")
+        math(EXPR _reported_installed_files "${_reported_installed_files} + 1")
+      elseif(_line MATCHES "^installed_file_sha256=lib/cmake/libfuturo/libfuturoTargets[.]cmake sha256:([0-9a-f]+)$")
+        if(NOT _installed_libfuturo_targets_hash STREQUAL "")
+          set(_installed_rows_valid FALSE)
+        endif()
+        set(_installed_libfuturo_targets_hash "${CMAKE_MATCH_1}")
+        math(EXPR _reported_installed_files "${_reported_installed_files} + 1")
+      elseif(_line MATCHES "^installed_file_sha256=lib/cmake/nesturbator/nesturbatorTargets[.]cmake sha256:([0-9a-f]+)$")
+        if(NOT _installed_core_targets_hash STREQUAL "")
+          set(_installed_rows_valid FALSE)
+        endif()
+        set(_installed_core_targets_hash "${CMAKE_MATCH_1}")
+        math(EXPR _reported_installed_files "${_reported_installed_files} + 1")
+      endif()
+    endforeach()
+    if(NOT _installed_rows_valid OR NOT _reported_installed_files EQUAL 4 OR
+       NOT _installed_libfuturo_hash STREQUAL "${_libfuturo_hash_hex}" OR
+       NOT _installed_core_hash STREQUAL "${_core_hash_hex}" OR
+       NOT _installed_libfuturo_targets_hash STREQUAL
+         "${_libfuturo_targets_hash_hex}" OR
+       NOT _installed_core_targets_hash STREQUAL
+         "${_core_targets_hash_hex}")
       set(_common_valid FALSE)
     endif()
   endif()
@@ -1053,7 +1107,7 @@ function(battery_fresh_process_control_report route output_report)
       "battery-b-refusal name=${_case} status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass")
   endforeach()
   list(APPEND _events
-    "battery-b-refusal-baseline generation=47 media=R2 selected-save=R3 result=pass"
+    "battery-b-refusal-baseline generation=4 media=R2 selected-save=R3 result=pass"
     battery-save-custody-r3-imported-r2-restored-r2-committed)
   if(route STREQUAL "installed")
     list(APPEND _events
@@ -1094,7 +1148,7 @@ function(battery_fresh_process_control_report route output_report)
       "battery-fixture=generated-battery-mmc1-v1 bytes=40976 sha256=${_content_digest}\n"
       "battery-fresh-process-route=Darwin/arm64 source-build\n"
       "battery-fresh-process-save-custody=R3-imported-before-advance,R2-restored,R3-preserved-through-prefailure,R2-readback-before-ack\n"
-      "battery-fresh-process-result=R2-captured,R3-committed-and-imported-before-advance,R2-restored,full-media-and-save-custody result=pass\n"
+      "battery-fresh-process-result=R2-captured,R3-committed-and-imported-before-advance,R2-restored,full-media-and-save-custody,replay=frame3,ticks2144280,video=5a5a5a,audio=799-silence,media=full-8192,refusal-baseline-generation=4 result=pass\n"
       "fresh-process-libfuturo-artifact-sha256=sha256:${_digest}\n"
       "fresh-process-core-artifact-sha256=sha256:${_digest}\n"
       "fresh-process-consumer-artifact-sha256=sha256:${_digest}\n"
@@ -1151,7 +1205,7 @@ function(battery_fresh_process_control_report route output_report)
     endforeach()
     string(APPEND _report
       "installed-battery-fresh-process-wrong-oracle-controls=progress,video,audio,full-media independently rejected after passing baseline\n"
-      "installed-battery-fresh-process-result=separate-A-and-B,close-exit-before-import-and-restore,R3-imported-before-advance,R2-restored,R3-preserved-through-prefailure,R2-readback-before-ack,literal-full-span-replay,wrong-oracle-controls=progress-video-audio-full-media result=pass\n"
+      "installed-battery-fresh-process-result=separate-A-and-B,close-exit-before-import-and-restore,R3-imported-before-advance,R2-restored,R3-preserved-through-prefailure,R2-readback-before-ack,literal-replay=frame3,ticks2144280,video=5a5a5a,audio=799-silence,media=full-8192,wrong-oracle-controls=progress-video-audio-full-media,refusal-baseline-generation=4 result=pass\n"
       "installed_file_sha256=lib/liblibfuturo.a sha256:${_digest}\n"
       "installed_file_sha256=lib/libnesturbator.a sha256:${_digest}\n"
       "installed_file_sha256=lib/cmake/libfuturo/libfuturoTargets.cmake sha256:${_digest}\n"
@@ -1165,6 +1219,49 @@ function(battery_fresh_process_control_report route output_report)
     endif()
   endforeach()
   set("${output_report}" "${_report}" PARENT_SCOPE)
+endfunction()
+
+function(battery_fresh_process_identity_pair_proof source_report installed_report output_valid)
+  consumer_report_unique_value("${source_report}" source_commit
+    _source_commit _source_commit_unique)
+  consumer_report_unique_value("${source_report}" source_worktree
+    _source_worktree _source_worktree_unique)
+  consumer_report_unique_value("${source_report}" source_worktree_fingerprint
+    _source_fingerprint _source_fingerprint_unique)
+  consumer_report_unique_value("${installed_report}" source_commit
+    _installed_commit _installed_commit_unique)
+  consumer_report_unique_value("${installed_report}" source_worktree
+    _installed_worktree _installed_worktree_unique)
+  consumer_report_unique_value("${installed_report}"
+    installed-battery-fresh-process-source-worktree-fingerprint
+    _installed_fingerprint _installed_fingerprint_unique)
+  set(_valid FALSE)
+  if(_source_commit_unique AND _source_worktree_unique AND
+     _source_fingerprint_unique AND _installed_commit_unique AND
+     _installed_worktree_unique AND _installed_fingerprint_unique AND
+     _source_commit STREQUAL _installed_commit AND
+     _source_worktree STREQUAL _installed_worktree AND
+     _source_fingerprint STREQUAL _installed_fingerprint)
+    set(_valid TRUE)
+  endif()
+  set("${output_valid}" "${_valid}" PARENT_SCOPE)
+endfunction()
+
+function(battery_fresh_process_report_path_proof report_path report output_valid)
+  consumer_report_unique_value("${report}" run_id _run_id _run_id_unique)
+  consumer_report_unique_value("${report}"
+    installed-battery-fresh-process-junit _junit_ref _junit_unique)
+  set(_valid FALSE)
+  if(report_path MATCHES "^relocation-reports/relocate-([A-Za-z0-9._-]+)[.]txt$")
+    set(_path_run_id "${CMAKE_MATCH_1}")
+    set(_expected_junit "relocate-${_path_run_id}-battery-fresh-process.junit.xml")
+    if(_run_id_unique AND _junit_unique AND
+       _run_id STREQUAL _path_run_id AND
+       _junit_ref STREQUAL _expected_junit)
+      set(_valid TRUE)
+    endif()
+  endif()
+  set("${output_valid}" "${_valid}" PARENT_SCOPE)
 endfunction()
 
 function(consumer_report_proof consumer_name report output_proof output_detail)
@@ -1801,6 +1898,39 @@ function(assert_consumer_control name consumer_name report expected)
   endif()
 endfunction()
 
+function(assert_battery_identity_pair_control name source_report installed_report expected)
+  battery_fresh_process_identity_pair_proof("${source_report}"
+    "${installed_report}" _pair_valid)
+  if(expected STREQUAL "accept" AND NOT _pair_valid)
+    message(FATAL_ERROR
+      "battery identity-pair control '${name}' was unexpectedly rejected")
+  elseif(expected STREQUAL "reject" AND _pair_valid)
+    message(FATAL_ERROR
+      "battery identity-pair control '${name}' was unexpectedly accepted")
+  endif()
+endfunction()
+
+function(assert_battery_report_path_control name report_path report expected)
+  battery_fresh_process_report_path_proof("${report_path}" "${report}"
+    _path_valid)
+  if(expected STREQUAL "accept" AND NOT _path_valid)
+    message(FATAL_ERROR
+      "battery report-path control '${name}' was unexpectedly rejected")
+  elseif(expected STREQUAL "reject" AND _path_valid)
+    message(FATAL_ERROR
+      "battery report-path control '${name}' was unexpectedly accepted")
+  endif()
+endfunction()
+
+function(assert_battery_report_mutation name consumer_name report old_fragment new_fragment)
+  string(REPLACE "${old_fragment}" "${new_fragment}" _mutated_report "${report}")
+  if(_mutated_report STREQUAL "${report}")
+    message(FATAL_ERROR
+      "battery mutation control '${name}' did not change its positive report")
+  endif()
+  assert_consumer_control("${name}" "${consumer_name}" "${_mutated_report}" reject)
+endfunction()
+
 if(RESULT_CASES STREQUAL "all")
   assert_control(baseline required passed TRUE TRUE TRUE TRUE TRUE accept)
   assert_control(missing_registration required missing FALSE FALSE FALSE FALSE FALSE reject)
@@ -1986,6 +2116,297 @@ if(RESULT_CASES STREQUAL "all")
   assert_consumer_control(battery_fresh_process_traversal_junit
     installed_consumer_battery_fresh_process_snapshot
     "${_battery_fresh_process_traversal_junit}" reject)
+  assert_battery_identity_pair_control(battery_identity_pair_complete
+    "${_source_battery_fresh_process_report}"
+    "${_installed_battery_fresh_process_report}" accept)
+  string(REPLACE
+    "installed-battery-fresh-process-source-worktree-fingerprint=sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210\n"
+    "installed-battery-fresh-process-source-worktree-fingerprint=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    _battery_fresh_process_identity_pair_mismatch
+    "${_installed_battery_fresh_process_report}")
+  assert_battery_identity_pair_control(battery_identity_pair_fingerprint_mismatch
+    "${_source_battery_fresh_process_report}"
+    "${_battery_fresh_process_identity_pair_mismatch}" reject)
+  assert_battery_report_path_control(battery_report_path_complete
+    "relocation-reports/relocate-libfuturo-relocate.control123.txt"
+    "${_installed_battery_fresh_process_report}" accept)
+  assert_battery_report_path_control(battery_report_path_wrong_run_id
+    "relocation-reports/relocate-stale.txt"
+    "${_installed_battery_fresh_process_report}" reject)
+  assert_battery_report_mutation(battery_report_duplicate_run_id
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "run_id=libfuturo-relocate.control123\n"
+    "run_id=libfuturo-relocate.control123\nrun_id=libfuturo-relocate.control123\n")
+
+  assert_battery_report_mutation(battery_source_old_battery_free_substitution
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "format=libfuturo-source-battery-fresh-process-snapshot-v1\n"
+    "format=libfuturo-source-fresh-process-snapshot-v1\n")
+  assert_battery_report_mutation(battery_source_duplicate_identity
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "source_commit=0123456789abcdef0123456789abcdef01234567\n"
+    "source_commit=0123456789abcdef0123456789abcdef01234567\nsource_commit=0123456789abcdef0123456789abcdef01234567\n")
+  assert_battery_report_mutation(battery_source_missing_success_marker
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-event=event=supervisor-success\n" "")
+  assert_battery_report_mutation(battery_source_duplicate_event
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-event=event=supervisor-success\n"
+    "fresh-process-event=event=supervisor-success\nfresh-process-event=event=supervisor-success\n")
+  assert_battery_report_mutation(battery_source_duplicate_refusal
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-event=event=battery-b-refusal name=native_corruption status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass\n"
+    "fresh-process-event=event=battery-b-refusal name=native_corruption status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass\nfresh-process-event=event=battery-b-refusal name=native_corruption status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass\n")
+  assert_battery_report_mutation(battery_source_missing_refusal
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-event=event=battery-b-refusal name=truncated_native_payload status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass\n"
+    "")
+  assert_battery_report_mutation(battery_source_missing_close
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-event=event=a-success-closed-and-destroyed\n" "")
+  assert_battery_report_mutation(battery_source_missing_reopen
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-event=event=checkpoint-reopened bytes=13496 sha256=f806b2600f5ee3eb6c413e59ac6b0ce6fbede6d774aafd46f8046212d86f789d\n"
+    "")
+  assert_battery_report_mutation(battery_source_missing_save_custody
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-event=event=battery-save-custody-r3-imported-r2-restored-r2-committed\n"
+    "")
+  assert_battery_report_mutation(battery_source_wrong_save_generation
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "refusal-baseline-generation=4" "refusal-baseline-generation=5")
+  assert_battery_report_mutation(battery_source_wrong_frame
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "replay=frame3,ticks2144280" "replay=frame4,ticks2144280")
+  assert_battery_report_mutation(battery_source_wrong_ticks
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "replay=frame3,ticks2144280" "replay=frame3,ticks2144281")
+  assert_battery_report_mutation(battery_source_wrong_video
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "video=5a5a5a" "video=5a5a5b")
+  assert_battery_report_mutation(battery_source_wrong_audio
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "audio=799-silence" "audio=798-silence")
+  assert_battery_report_mutation(battery_source_wrong_media_span
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "media=full-8192" "media=full-8191")
+  assert_battery_report_mutation(battery_source_wrong_pin
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "dependency_commit=2338608ab184f040620a30d17756f5e06a42d4e3\n"
+    "dependency_commit=1338608ab184f040620a30d17756f5e06a42d4e3\n")
+  assert_battery_report_mutation(battery_source_wrong_release
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-core-release=v0.1.12\n" "fresh-process-core-release=v0.1.11\n")
+  assert_battery_report_mutation(battery_source_wrong_core_revision
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-core-source-revision=2338608ab184f040620a30d17756f5e06a42d4e3\n"
+    "fresh-process-core-source-revision=1338608ab184f040620a30d17756f5e06a42d4e3\n")
+  assert_battery_report_mutation(battery_source_wrong_build_id
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-libfuturo-build-id=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "fresh-process-libfuturo-build-id=sha256:1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")
+  assert_battery_report_mutation(battery_source_wrong_target
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-target=Darwin/arm64\n" "fresh-process-target=Darwin/x86_64\n")
+  assert_battery_report_mutation(battery_source_wrong_fixture_extent
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "battery-fixture=generated-battery-mmc1-v1 bytes=40976"
+    "battery-fixture=generated-battery-mmc1-v1 bytes=40975")
+  assert_battery_report_mutation(battery_source_wrong_fixture_digest
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9"
+    "sha256=1282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9")
+  assert_battery_report_mutation(battery_source_wrong_checkpoint_extent
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-checkpoint-bytes=13496\n" "fresh-process-checkpoint-bytes=13497\n")
+  assert_battery_report_mutation(battery_source_wrong_checkpoint_digest
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-checkpoint-sha256=sha256:f806b2600f5ee3eb6c413e59ac6b0ce6fbede6d774aafd46f8046212d86f789d\n"
+    "fresh-process-checkpoint-sha256=sha256:0806b2600f5ee3eb6c413e59ac6b0ce6fbede6d774aafd46f8046212d86f789d\n")
+  assert_battery_report_mutation(battery_source_missing_artifact
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-helper-artifact-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "")
+  assert_battery_report_mutation(battery_source_bad_artifact_hash
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-core-artifact-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "fresh-process-core-artifact-sha256=sha256:bad\n")
+  foreach(_bad_status IN ITEMS failed skipped cancelled timed-out)
+    assert_battery_report_mutation(battery_source_${_bad_status}
+      source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+      "fresh-process-status=passed\n" "fresh-process-status=${_bad_status}\n")
+  endforeach()
+  assert_battery_report_mutation(battery_source_nonzero_a
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-a-exit=0\n" "fresh-process-a-exit=8\n")
+  assert_battery_report_mutation(battery_source_nonzero_b
+    source_battery_fresh_process_snapshot "${_source_battery_fresh_process_report}"
+    "fresh-process-b-exit=0\n" "fresh-process-b-exit=8\n")
+
+  assert_battery_report_mutation(battery_installed_old_battery_free_substitution
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "format=libfuturo-relocation-battery-fresh-process-snapshot-v1\n"
+    "format=libfuturo-relocation-fresh-process-snapshot-v1\n")
+  assert_battery_report_mutation(battery_installed_duplicate_identity
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "source_commit=0123456789abcdef0123456789abcdef01234567\n"
+    "source_commit=0123456789abcdef0123456789abcdef01234567\nsource_commit=0123456789abcdef0123456789abcdef01234567\n")
+  assert_battery_report_mutation(battery_installed_missing_success_marker
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-event=supervisor-success\n" "")
+  assert_battery_report_mutation(battery_installed_duplicate_event
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-event=supervisor-success\n"
+    "installed-battery-fresh-process-event=supervisor-success\ninstalled-battery-fresh-process-event=supervisor-success\n")
+  assert_battery_report_mutation(battery_installed_duplicate_refusal
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-event=battery-b-refusal name=native_corruption status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass\n"
+    "installed-battery-fresh-process-event=battery-b-refusal name=native_corruption status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass\ninstalled-battery-fresh-process-event=battery-b-refusal name=native_corruption status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass\n")
+  assert_battery_report_mutation(battery_installed_missing_refusal
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-event=battery-b-refusal name=truncated_native_payload status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass\n"
+    "")
+  assert_battery_report_mutation(battery_installed_missing_close
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-event=a-success-closed-and-destroyed\n" "")
+  assert_battery_report_mutation(battery_installed_missing_reopen
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-event=checkpoint-reopened bytes=13496 sha256=f806b2600f5ee3eb6c413e59ac6b0ce6fbede6d774aafd46f8046212d86f789d\n"
+    "")
+  assert_battery_report_mutation(battery_installed_missing_save_custody
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-event=battery-save-custody-r3-imported-r2-restored-r2-committed\n"
+    "")
+  assert_battery_report_mutation(battery_installed_wrong_save_generation
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "refusal-baseline-generation=4" "refusal-baseline-generation=5")
+  assert_battery_report_mutation(battery_installed_wrong_frame
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "literal-replay=frame3,ticks2144280" "literal-replay=frame4,ticks2144280")
+  assert_battery_report_mutation(battery_installed_wrong_ticks
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "literal-replay=frame3,ticks2144280" "literal-replay=frame3,ticks2144281")
+  assert_battery_report_mutation(battery_installed_wrong_video
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "video=5a5a5a" "video=5a5a5b")
+  assert_battery_report_mutation(battery_installed_wrong_audio
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "audio=799-silence" "audio=798-silence")
+  assert_battery_report_mutation(battery_installed_wrong_media_span
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "media=full-8192" "media=full-8191")
+  assert_battery_report_mutation(battery_installed_wrong_pin
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "dependency_commit=2338608ab184f040620a30d17756f5e06a42d4e3\n"
+    "dependency_commit=1338608ab184f040620a30d17756f5e06a42d4e3\n")
+  assert_battery_report_mutation(battery_installed_wrong_release
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-core-release=v0.1.12\n"
+    "installed-battery-fresh-process-core-release=v0.1.11\n")
+  assert_battery_report_mutation(battery_installed_wrong_revision
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-core-source-revision=2338608ab184f040620a30d17756f5e06a42d4e3\n"
+    "installed-battery-fresh-process-core-source-revision=1338608ab184f040620a30d17756f5e06a42d4e3\n")
+  assert_battery_report_mutation(battery_installed_wrong_profile
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-profile=nesturbator-ntsc-v1\n"
+    "installed-battery-fresh-process-profile=wrong-profile\n")
+  assert_battery_report_mutation(battery_installed_wrong_configuration
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-effective-configuration=nesturbator-default\n"
+    "installed-battery-fresh-process-effective-configuration=wrong-config\n")
+  assert_battery_report_mutation(battery_installed_wrong_identity_options
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "options=nesturbator-options-none-v1" "options=wrong-options")
+  assert_battery_report_mutation(battery_installed_wrong_native_format
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "state-format=3" "state-format=4")
+  assert_battery_report_mutation(battery_installed_wrong_fixture_extent
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-fixture=generated-battery-mmc1-v1 bytes=40976"
+    "installed-battery-fresh-process-fixture=generated-battery-mmc1-v1 bytes=40975")
+  assert_battery_report_mutation(battery_installed_wrong_fixture_digest
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9"
+    "sha256=1282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9")
+  assert_battery_report_mutation(battery_installed_wrong_route
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-route=Darwin/arm64 moved-prefix-only\n"
+    "installed-battery-fresh-process-route=Darwin/x86_64 moved-prefix-only\n")
+  assert_battery_report_mutation(battery_installed_wrong_checkpoint_extent
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-checkpoint-bytes=13496\n"
+    "installed-battery-fresh-process-checkpoint-bytes=13497\n")
+  assert_battery_report_mutation(battery_installed_wrong_checkpoint_digest
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-checkpoint-sha256=sha256:f806b2600f5ee3eb6c413e59ac6b0ce6fbede6d774aafd46f8046212d86f789d\n"
+    "installed-battery-fresh-process-checkpoint-sha256=sha256:0806b2600f5ee3eb6c413e59ac6b0ce6fbede6d774aafd46f8046212d86f789d\n")
+  assert_battery_report_mutation(battery_installed_wrong_executable
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "consumer_executable_sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "consumer_executable_sha256=sha256:1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")
+  assert_battery_report_mutation(battery_installed_wrong_package_artifact
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-libfuturo-package-targets-sha256=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "installed-battery-fresh-process-libfuturo-package-targets-sha256=sha256:1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")
+  assert_battery_report_mutation(battery_installed_missing_package_row
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed_file_sha256=lib/cmake/libfuturo/libfuturoTargets.cmake sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+    "")
+  foreach(_bad_status IN ITEMS failed skipped cancelled timed-out)
+    assert_battery_report_mutation(battery_installed_${_bad_status}
+      installed_consumer_battery_fresh_process_snapshot
+      "${_installed_battery_fresh_process_report}"
+      "installed-battery-fresh-process-status=passed\n"
+      "installed-battery-fresh-process-status=${_bad_status}\n")
+  endforeach()
+  assert_battery_report_mutation(battery_installed_nonzero_child
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-child-exit=0\n"
+    "installed-battery-fresh-process-child-exit=8\n")
+  assert_battery_report_mutation(battery_installed_nonzero_a
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-a-exit=0\n"
+    "installed-battery-fresh-process-a-exit=8\n")
+  assert_battery_report_mutation(battery_installed_nonzero_b
+    installed_consumer_battery_fresh_process_snapshot
+    "${_installed_battery_fresh_process_report}"
+    "installed-battery-fresh-process-b-exit=0\n"
+    "installed-battery-fresh-process-b-exit=8\n")
+
   string(REPLACE
     "fresh-process-event=event=supervisor-start\nfresh-process-event=event=a-start\n"
     "fresh-process-event=event=a-start\nfresh-process-event=event=supervisor-start\n"
@@ -2203,6 +2624,8 @@ if(RESULT_CASES STREQUAL "all")
     installed_consumer_battery_snapshot "${_save_consumer_report}" reject)
   message(STATUS
     "required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,muhtari-missing-boundaries,muhtari-missing-oracle-control,muhtari-missing-archive,muhtari-nonzero-boundary,muhtari-timeout-boundary,muhtari-cancelled-boundary,muhtari-unexpected-unsupported,muhtari-save-complete,muhtari-save-missing-marker,muhtari-save-wrong-source-pin,muhtari-save-missing-archive,muhtari-save-missing-executable,muhtari-save-missing-oracle-control,muhtari-save-wrong-oracle-marker,muhtari-save-oracle-nonzero-child,muhtari-save-nonzero-child,muhtari-save-cancelled-child,snapshot-complete,snapshot-missing-marker,snapshot-wrong-pin-profile-configuration-fixture-format,snapshot-missing-stage-and-archive-executable-identities,snapshot-wrong-libfuturo-identity,snapshot-wrong-core-identity,snapshot-wrong-executable-identity,snapshot-nonzero-timeout-cancelled-child,fresh-process-source-complete,fresh-process-installed-complete,fresh-process-reordered-events,fresh-process-missing-refusal,fresh-process-missing-marker,fresh-process-wrong-identity,fresh-process-wrong-checkpoint-hash,fresh-process-wrong-checkpoint-extent,fresh-process-missing-artifact,fresh-process-bad-artifact-hash,fresh-process-failed,fresh-process-skipped,fresh-process-timeout,fresh-process-cancelled,fresh-process-nonzero-child,fresh-process-wrong-oracle,fresh-process-wrong-package-artifact,battery-complete,missing-registration-report-result,battery-wrong-pin-release-profile-configuration-fixture-digest-extent-target,wrong-state-format-api-behavior-build,wrong-source-commit-fingerprint,wrong-libfuturo-core-executable-hash,missing-source-and-installed-artifact-hashes,wrong-replay-full-media-generation-refusal-native-identity,wrong-failed-replacement-or-successful-reopen,missing-stage-recovery-oracle-marker,wrong-oracle-marker,recovery-nonzero-skipped-timeout-cancelled,oracle-nonzero-skipped-cancelled,stage-failed,duplicate-identity-child-exit,legacy-snapshot-save-only result=pass")
+  message(STATUS
+    "required_result_validator_battery: routes=source,installed;controls=positive,identity-pair-mismatch,report-path-run-id-junit-traversal,duplicate-identity-event-refusal,missing-marker-refusal-close-reopen-save-custody,wrong-status-exit-pin-release-build-profile-config-options-native-format-fixture-digest-extent-target-checkpoint-digest-extent,replay-frame-ticks-video-audio-media,generation-binding,source-artifact-missing-bad-hash,installed-executable-package-hash-row result=pass")
   return()
 endif()
 
@@ -2278,27 +2701,8 @@ if(EXISTS "${SOURCE_BATTERY_FRESH_PROCESS_REPORT}" AND
    NOT IS_DIRECTORY "${BATTERY_FRESH_PROCESS_RELOCATION_REPORT}")
   file(READ "${SOURCE_BATTERY_FRESH_PROCESS_REPORT}" _source_battery_report)
   file(READ "${BATTERY_FRESH_PROCESS_RELOCATION_REPORT}" _installed_battery_report)
-  consumer_report_unique_value("${_source_battery_report}" source_commit
-    _source_battery_commit _source_battery_commit_unique)
-  consumer_report_unique_value("${_source_battery_report}" source_worktree
-    _source_battery_worktree _source_battery_worktree_unique)
-  consumer_report_unique_value("${_source_battery_report}" source_worktree_fingerprint
-    _source_battery_fingerprint _source_battery_fingerprint_unique)
-  consumer_report_unique_value("${_installed_battery_report}" source_commit
-    _installed_battery_commit _installed_battery_commit_unique)
-  consumer_report_unique_value("${_installed_battery_report}" source_worktree
-    _installed_battery_worktree _installed_battery_worktree_unique)
-  consumer_report_unique_value("${_installed_battery_report}"
-    installed-battery-fresh-process-source-worktree-fingerprint
-    _installed_battery_fingerprint _installed_battery_fingerprint_unique)
-  if(_source_battery_commit_unique AND _source_battery_worktree_unique AND
-     _source_battery_fingerprint_unique AND _installed_battery_commit_unique AND
-     _installed_battery_worktree_unique AND _installed_battery_fingerprint_unique AND
-     _source_battery_commit STREQUAL _installed_battery_commit AND
-     _source_battery_worktree STREQUAL _installed_battery_worktree AND
-     _source_battery_fingerprint STREQUAL _installed_battery_fingerprint)
-    set(_battery_identity_pair_valid TRUE)
-  endif()
+  battery_fresh_process_identity_pair_proof("${_source_battery_report}"
+    "${_installed_battery_report}" _battery_identity_pair_valid)
 endif()
 file(WRITE "${RESULT_OUTPUT}"
   "kind|name|applicability|outcome|detail|registered|enabled|executed|proof|result_ref\n")
@@ -2511,19 +2915,9 @@ foreach(_row IN LISTS _route_rows)
         set(_detail "outside-result-base-report")
       endif()
       if(_proof AND _name STREQUAL "installed_consumer_battery_fresh_process_snapshot")
-        consumer_report_unique_value("${_consumer_report}" run_id _run_id _run_id_unique)
-        consumer_report_unique_value("${_consumer_report}"
-          installed-battery-fresh-process-junit _route_junit_ref _route_junit_unique)
-        if(_result_ref MATCHES "^relocation-reports/relocate-(.+)[.]txt$")
-          set(_path_run_id "${CMAKE_MATCH_1}")
-          set(_expected_route_junit "relocate-${_path_run_id}-battery-fresh-process.junit.xml")
-        else()
-          set(_path_run_id "")
-          set(_expected_route_junit "")
-        endif()
-        if(NOT _run_id_unique OR NOT _route_junit_unique OR
-           NOT _run_id STREQUAL _path_run_id OR
-           NOT _route_junit_ref STREQUAL _expected_route_junit)
+        battery_fresh_process_report_path_proof("${_result_ref}"
+          "${_consumer_report}" _battery_report_path_valid)
+        if(NOT _battery_report_path_valid)
           set(_proof FALSE)
           set(_detail "battery-fresh-process-run-id-report-path-or-junit-reference-mismatch")
         endif()

@@ -1541,6 +1541,18 @@ if [ "$MODE" = "--battery-fresh-process-snapshot" ]; then
       exit 1
     fi
   done
+  BATTERY_FRESH_REFUSAL_BASELINE_COUNT=$(grep -Ec \
+    '^event=battery-b-refusal-baseline generation=[1-9][0-9]* media=R2 selected-save=R3 result=pass$' \
+    "$BATTERY_FRESH_PROCESS_LOG")
+  BATTERY_FRESH_REFUSAL_BASELINE_GENERATION=$(sed -n \
+    's/^event=battery-b-refusal-baseline generation=\([1-9][0-9]*\) media=R2 selected-save=R3 result=pass$/\1/p' \
+    "$BATTERY_FRESH_PROCESS_LOG")
+  if [ "$BATTERY_FRESH_REFUSAL_BASELINE_COUNT" -ne 1 ] ||
+     [ -z "$BATTERY_FRESH_REFUSAL_BASELINE_GENERATION" ]; then
+    echo 'relocation consumer: installed battery generation baseline is missing or duplicated' >&2
+    cat "$BATTERY_FRESH_PROCESS_LOG" >&2
+    exit 1
+  fi
   BATTERY_FRESH_B_SUCCESS_LINE=$(awk '/^event=b-success$/ { print NR }' "$BATTERY_FRESH_PROCESS_LOG")
   BATTERY_FRESH_ORACLE_START_LINE=$(awk '/^event=battery-oracle-controls-start$/ { print NR }' "$BATTERY_FRESH_PROCESS_LOG")
   BATTERY_FRESH_ORACLE_BASELINE_LINE=$(awk -v event="$BATTERY_FRESH_ORACLE_BASELINE" '$0 == event { print NR }' "$BATTERY_FRESH_PROCESS_LOG")
@@ -1626,7 +1638,8 @@ if [ "$MODE" = "--battery-fresh-process-snapshot" ]; then
   printf 'installed-battery-fresh-process-libfuturo-package-targets-sha256=sha256:%s\n' "$BATTERY_FRESH_LIBFUTURO_CONFIG_HASH" >> "$REPORT_TMP"
   printf 'installed-battery-fresh-process-core-package-targets-sha256=sha256:%s\n' "$BATTERY_FRESH_CORE_CONFIG_HASH" >> "$REPORT_TMP"
   printf 'installed-battery-fresh-process-wrong-oracle-controls=progress,video,audio,full-media independently rejected after passing baseline\n' >> "$REPORT_TMP"
-  printf 'installed-battery-fresh-process-result=separate-A-and-B,close-exit-before-import-and-restore,R3-imported-before-advance,R2-restored,R3-preserved-through-prefailure,R2-readback-before-ack,literal-full-span-replay,wrong-oracle-controls=progress-video-audio-full-media result=pass\n' >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-result=separate-A-and-B,close-exit-before-import-and-restore,R3-imported-before-advance,R2-restored,R3-preserved-through-prefailure,R2-readback-before-ack,literal-replay=frame3,ticks2144280,video=5a5a5a,audio=799-silence,media=full-8192,wrong-oracle-controls=progress-video-audio-full-media,refusal-baseline-generation=%s result=pass\n' \
+    "$BATTERY_FRESH_REFUSAL_BASELINE_GENERATION" >> "$REPORT_TMP"
 elif [ "$MODE" = "--fresh-process-snapshot" ]; then
   FRESH_ROOT="$SCRATCH/fresh-process-relocated"
   FRESH_BIN="$FRESH_ROOT/bin"
