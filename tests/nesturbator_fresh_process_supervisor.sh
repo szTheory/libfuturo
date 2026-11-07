@@ -34,7 +34,8 @@ checkpoint=$scratch/checkpoint.bin
 save_dir=$scratch/save
 mkdir "$save_dir" || exit 1
 selected_save=$save_dir/selected-save.bin
-oracle_save=$save_dir/oracle-selected-save.bin
+oracle_save_dir=$scratch/oracle-save
+oracle_save=$oracle_save_dir/selected-save.bin
 events=$scratch/events.log
 a_output=$scratch/a.log
 b_output=$scratch/b.log
@@ -278,7 +279,8 @@ append_event 'event=a-success-closed-and-destroyed'
 
 oracle_save_digest=
 if [ "$mode" = --battery-oracle-controls ]; then
-  if [ ! -f "$selected_save" ] || ! cp "$selected_save" "$oracle_save"; then
+  if ! mkdir "$oracle_save_dir" || [ ! -f "$selected_save" ] ||
+     ! cp "$selected_save" "$oracle_save"; then
     fail oracle-selected-save-copy
   fi
   oracle_save_digest=$(sha256_file "$oracle_save") || fail sha256-tool-unavailable
@@ -346,15 +348,25 @@ append_event 'event=b-success'
 if [ "$mode" = --battery ] || [ "$mode" = --battery-oracle-controls ]; then
   battery_refusal_cases='zero_extent null_zero_extent truncated_header truncated_native_payload trailing_byte malformed_magic malformed_version malformed_header malformed_total_length malformed_native_length malformed_content_extent wrong_core_build wrong_libfuturo_build wrong_native_format wrong_core_abi wrong_behavior_revision wrong_profile wrong_configuration wrong_options wrong_content_digest native_corruption repeated_invalid_candidate'
   for refusal_case in $battery_refusal_cases; do
+    refusal_expected_count=1
+    if [ "$refusal_case" = repeated_invalid_candidate ]; then
+      refusal_expected_count=2
+    fi
     refusal_count=$(exact_event_count "$b_output" \
       "^event=battery-b-refusal name=$refusal_case status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass\$")
-    if [ "$refusal_count" -ne 1 ]; then
+    if [ "$refusal_count" -ne "$refusal_expected_count" ]; then
       fail "b-battery-refusal-$refusal_case"
     fi
     awk -v name="$refusal_case" \
       '$0 ~ "^event=battery-b-refusal name=" name " " { print }' \
       "$b_output" >> "$events"
   done
+  refusal_baseline_count=$(exact_event_count "$b_output" \
+    '^event=battery-b-refusal-baseline generation=[0-9][0-9]* media=R2 selected-save=R3 result=pass$')
+  if [ "$refusal_baseline_count" -ne 1 ]; then
+    fail b-battery-refusal-baseline
+  fi
+  awk '/^event=battery-b-refusal-baseline / { print }' "$b_output" >> "$events"
   if [ "$(exact_event_count "$a_output" '^event=selected-save-r3 ')" -ne 1 ] ||
      [ "$(exact_event_count "$b_output" '^event=selected-save-imported-r3 ')" -ne 1 ] ||
      [ "$(exact_event_count "$b_output" '^event=battery-restore-r2 ')" -ne 1 ] ||
@@ -396,6 +408,7 @@ if [ "$mode" = --battery-oracle-controls ]; then
      [ "$oracle_baseline_count" -ne 1 ]; then
     fail battery-oracle-controls-success
   fi
+  awk '/^event=battery-oracle-baseline / { print }' "$oracle_output" >> "$events"
   for oracle_case in progress video audio media; do
     oracle_case_count=$(exact_event_count "$oracle_output" \
       "^event=battery-oracle-control name=$oracle_case expected=$oracle_case actual=$oracle_case result=pass\$")
@@ -410,7 +423,6 @@ if [ "$mode" = --battery-oracle-controls ]; then
   if [ "$post_oracle_save_digest" != "$oracle_save_digest" ]; then
     fail battery-oracle-selected-save-changed
   fi
-  awk '/^event=battery-oracle-baseline / { print }' "$oracle_output" >> "$events"
   append_event 'event=battery-oracle-controls-pass'
 fi
 
