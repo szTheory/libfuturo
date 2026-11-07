@@ -122,22 +122,16 @@ static lf_status snapshot_control_restore_snapshot(lf_instance *instance,
   return lf_restore_snapshot(instance, source, source_bytes);
 }
 
-static int snapshot_control_temp_path(char path[64],
-                                      const char *prefix) {
-  int descriptor = -1;
-  if (path == NULL || prefix == NULL ||
-      snprintf(path, 64U, "/tmp/%s-XXXXXX", prefix) < 0) {
+static int snapshot_control_temp_path(char path[128], size_t path_capacity,
+                                      const char *directory,
+                                      const char *filename) {
+  int written = 0;
+  if (path == NULL || path_capacity == 0U || directory == NULL ||
+      filename == NULL) {
     return 0;
   }
-  descriptor = mkstemp(path);
-  if (descriptor < 0) {
-    return 0;
-  }
-  if (close(descriptor) != 0 || unlink(path) != 0) {
-    (void)unlink(path);
-    return 0;
-  }
-  return 1;
+  written = snprintf(path, path_capacity, "%s/%s", directory, filename);
+  return written >= 0 && (size_t)written < path_capacity;
 }
 
 static int snapshot_control_query_seen_once(void) {
@@ -181,17 +175,26 @@ static int snapshot_control_run_denial(const char *checkpoint_path,
 }
 
 int main(void) {
-  char checkpoint_path[64];
-  char denied_capture_path[64];
+  char temp_directory[] = "/tmp/libfuturo-snapshot-capability-XXXXXX";
+  char checkpoint_path[128] = "";
+  char denied_capture_path[128] = "";
   size_t outcome_index = 0U;
   int result = 1;
+  int temp_directory_created = 0;
 
-  if (!snapshot_control_temp_path(checkpoint_path,
-                                  "libfuturo-snapshot-capability") ||
-      !snapshot_control_temp_path(denied_capture_path,
-                                  "libfuturo-snapshot-denied-capture")) {
+  if (mkdtemp(temp_directory) == NULL) {
     (void)fprintf(stderr,
-                  "assertion failed: isolated temporary checkpoints created\n");
+                  "assertion failed: private temporary directory created\n");
+    goto cleanup;
+  }
+  temp_directory_created = 1;
+  if (!snapshot_control_temp_path(checkpoint_path, sizeof(checkpoint_path),
+                                  temp_directory, "checkpoint.bin") ||
+      !snapshot_control_temp_path(denied_capture_path,
+                                  sizeof(denied_capture_path), temp_directory,
+                                  "denied-capture.bin")) {
+    (void)fprintf(stderr,
+                  "assertion failed: private checkpoint paths created\n");
     goto cleanup;
   }
 
@@ -252,7 +255,14 @@ int main(void) {
   result = 0;
 
 cleanup:
-  (void)unlink(checkpoint_path);
-  (void)unlink(denied_capture_path);
+  if (checkpoint_path[0] != '\0') {
+    (void)unlink(checkpoint_path);
+  }
+  if (denied_capture_path[0] != '\0') {
+    (void)unlink(denied_capture_path);
+  }
+  if (temp_directory_created) {
+    (void)rmdir(temp_directory);
+  }
   return result;
 }
