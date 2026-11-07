@@ -1980,6 +1980,13 @@ if(RESULT_CASES STREQUAL "all")
     installed_consumer_battery_fresh_process_snapshot
     "${_installed_battery_fresh_process_report}" accept)
   string(REPLACE
+    "installed-battery-fresh-process-junit=relocate-libfuturo-relocate.control123-battery-fresh-process.junit.xml\n"
+    "installed-battery-fresh-process-junit=../../stale.junit.xml\n"
+    _battery_fresh_process_traversal_junit "${_installed_battery_fresh_process_report}")
+  assert_consumer_control(battery_fresh_process_traversal_junit
+    installed_consumer_battery_fresh_process_snapshot
+    "${_battery_fresh_process_traversal_junit}" reject)
+  string(REPLACE
     "fresh-process-event=event=supervisor-start\nfresh-process-event=event=a-start\n"
     "fresh-process-event=event=a-start\nfresh-process-event=event=supervisor-start\n"
     _fresh_process_reordered "${_source_fresh_process_report}")
