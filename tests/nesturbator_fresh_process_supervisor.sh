@@ -31,7 +31,9 @@ fi
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-snapshot-pair.XXXXXXXX") || exit 1
 checkpoint=$scratch/checkpoint.bin
-selected_save=$scratch/selected-save.bin
+save_dir=$scratch/save
+mkdir "$save_dir" || exit 1
+selected_save=$save_dir/selected-save.bin
 events=$scratch/events.log
 a_output=$scratch/a.log
 b_output=$scratch/b.log
@@ -193,7 +195,11 @@ fi
 a_pass_count=$(exact_event_count "$a_output" "$a_pass_pattern")
 close_line=$(awk '/^event=checkpoint-close / { print NR }' "$a_output")
 destroy_line=$(awk '/^event=instance-destroyed$/ { print NR }' "$a_output")
-pass_line=$(awk '/^nesturbator_snapshot_process_a: .*result=pass$/ { print NR }' "$a_output")
+pass_pattern='^nesturbator_snapshot_process_a: .*result=pass$'
+if [ "$mode" = --battery ] || [ "$mode" = --battery-oracle-controls ]; then
+  pass_pattern='^nesturbator_snapshot_battery_process_a: .*result=pass$'
+fi
+pass_line=$(awk -v pattern="$pass_pattern" '$0 ~ pattern { print NR }' "$a_output")
 if [ "$close_count" -ne 1 ] || [ "$destroy_count" -ne 1 ] ||
    [ "$a_pass_count" -ne 1 ] || [ -z "$close_line" ] ||
    [ -z "$destroy_line" ] || [ -z "$pass_line" ] ||
@@ -277,7 +283,7 @@ if [ "$b_status" -ne 0 ]; then
   fail b-nonzero
 fi
 
-if [ -z "${LF_FRESH_PROCESS_TEST_FIXTURE:-}" ]; then
+if [ "$mode" = battery-free ] && [ -z "${LF_FRESH_PROCESS_TEST_FIXTURE:-}" ]; then
   snapshot_cases='valid_exact_extent empty_extent truncated_header truncated_snapshot oversized_extent extent_overflow encoded_total_overflow declared_total_mismatch native_extent_mismatch bad_magic bad_header_extent unsupported_version native_state_format core_abi behavior_revision core_build libfuturo_build profile configuration options content_extent frame_overflow pending_input continuation_flags native_payload_corrupt content_digest'
   for snapshot_case in $snapshot_cases; do
     case_count=$(awk -v name="$snapshot_case" \
@@ -323,8 +329,20 @@ if [ "$mode" = --battery ] || [ "$mode" = --battery-oracle-controls ]; then
   if [ "$(exact_event_count "$a_output" '^event=selected-save-r3 ')" -ne 1 ] ||
      [ "$(exact_event_count "$b_output" '^event=selected-save-imported-r3 ')" -ne 1 ] ||
      [ "$(exact_event_count "$b_output" '^event=battery-restore-r2 ')" -ne 1 ] ||
+     [ "$(exact_event_count "$b_output" '^event=pre-rename-failure-preserved-r3 ')" -ne 1 ] ||
      [ "$(exact_event_count "$b_output" '^event=save-r2-readback-acknowledged ')" -ne 1 ]; then
     fail battery-save-custody-evidence
+  fi
+  import_line=$(awk '/^event=selected-save-imported-r3 / { print NR }' "$b_output")
+  restore_line=$(awk '/^event=battery-restore-r2 / { print NR }' "$b_output")
+  failure_line=$(awk '/^event=pre-rename-failure-preserved-r3 / { print NR }' "$b_output")
+  acknowledgment_line=$(awk '/^event=save-r2-readback-acknowledged / { print NR }' "$b_output")
+  if [ -z "$import_line" ] || [ -z "$restore_line" ] ||
+     [ -z "$failure_line" ] || [ -z "$acknowledgment_line" ] ||
+     [ "$import_line" -ge "$restore_line" ] ||
+     [ "$restore_line" -ge "$failure_line" ] ||
+     [ "$failure_line" -ge "$acknowledgment_line" ]; then
+    fail battery-save-event-order
   fi
   append_event 'event=battery-save-custody-r3-imported-r2-restored-r2-committed'
 fi

@@ -51,6 +51,11 @@ if(NOT "${supervisor_output}" MATCHES "event=supervisor-success")
   message(FATAL_ERROR
     "nesturbator_fresh_process_snapshot: supervisor success evidence is missing\n${supervisor_output}\n${supervisor_error}")
 endif()
+if(SOURCE_MODE STREQUAL "battery" AND NOT "${supervisor_output}" MATCHES
+    "event=battery-save-custody-r3-imported-r2-restored-r2-committed")
+  message(FATAL_ERROR
+    "nesturbator_battery_fresh_process_snapshot: battery save custody evidence is missing\n${supervisor_output}")
+endif()
 
 string(REPLACE "\r" "" supervisor_output "${supervisor_output}")
 string(REPLACE "\n" ";" supervisor_lines "${supervisor_output}")
@@ -138,6 +143,20 @@ if(NOT snapshot_bytes MATCHES "^[0-9]+$" OR
   message(FATAL_ERROR
     "nesturbator_fresh_process_snapshot: checkpoint or wrong-oracle evidence is incomplete")
 endif()
+set(wrong_oracle_report_fields "")
+if(SOURCE_MODE STREQUAL "battery-free")
+  string(CONCAT wrong_oracle_report_fields
+    "fresh-process-wrong-oracle=rejected\n"
+    "fresh-process-wrong-oracle-status=${snapshot_wrong_oracle_status}\n")
+endif()
+set(battery_report_fields "")
+if(SOURCE_MODE STREQUAL "battery")
+  string(CONCAT battery_report_fields
+    "battery-fixture=generated-mmc1 bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9\n"
+    "battery-fresh-process-route=Darwin/arm64 source-build\n"
+    "battery-fresh-process-save-custody=R3-imported-before-advance,R2-restored,R3-preserved-through-prefailure,R2-readback-before-ack\n"
+    "battery-fresh-process-result=R2-captured,R3-committed-and-imported-before-advance,R2-restored,full-media-and-save-custody result=pass\n")
+endif()
 set(source_report_format "libfuturo-source-fresh-process-snapshot-v1")
 if(SOURCE_MODE STREQUAL "battery")
   set(source_report_format "libfuturo-source-battery-fresh-process-snapshot-v1")
@@ -155,15 +174,14 @@ string(CONCAT source_report
   "fresh-process-status=passed\n"
   "fresh-process-a-exit=0\n"
   "fresh-process-b-exit=0\n"
-  "fresh-process-wrong-oracle=rejected\n"
-  "fresh-process-wrong-oracle-status=${snapshot_wrong_oracle_status}\n"
+  "${wrong_oracle_report_fields}"
   "fresh-process-checkpoint-bytes=${snapshot_bytes}\n"
   "fresh-process-checkpoint-sha256=sha256:${snapshot_checkpoint_digest}\n"
   "fresh-process-content-sha256=sha256:${snapshot_content_digest}\n"
   "fresh-process-runtime-identity=${snapshot_identity}\n"
   "fresh-process-event-count=${snapshot_event_count}\n"
   "fresh-process-result=separate-A-and-B,close-exit-before-restore,literal-continuation result=pass\n"
-  "battery-fresh-process-result=R2-captured,R3-committed-and-imported-before-advance,R2-restored,full-media-and-save-custody result=pass\n"
+  "${battery_report_fields}"
   "fresh-process-libfuturo-artifact-sha256=sha256:${SOURCE_LIBFUTURO_ARCHIVE_SHA256}\n"
   "fresh-process-core-artifact-sha256=sha256:${SOURCE_NESTURBATOR_ARCHIVE_SHA256}\n"
   "fresh-process-consumer-artifact-sha256=sha256:${NESTURBATOR_SESSION_EXE_SHA256}\n"
