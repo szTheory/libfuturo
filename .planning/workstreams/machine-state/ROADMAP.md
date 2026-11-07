@@ -35,7 +35,7 @@
 
 **Milestone goal:** A host can restore older battery-backed machine state after an orderly same-build process restart while retaining its newer selected save until an explicit, verified host commit.
 
-**Status:** Roadmap approved; Phase 14 is not started. No implementation or qualification is complete for v1.7.
+**Status:** Phase 14 is in progress. Plans 14-01 and 14-02 have completed and checked the source and relocated installed consumers; fail-closed aggregation and final canonical qualification remain in Plans 14-03 and 14-04.
 
 - [ ] **Phase 14: Battery-Backed Fresh-Process Restore and Save Recovery** — Complete the A/B checkpoint, save-custody, refusal and recovery journey through source and relocated installed consumers.
 
@@ -52,12 +52,12 @@
   3. A host attempting to commit restored R2 can observe a controlled pre-rename staging-write failure that leaves selected R3 bytes and the host acknowledgment unchanged, then explicitly commit R2 successfully. The host reopens and verifies the exact save identity, extent and payload before advancing its acknowledgment; distinct payloads suffice without revision IDs or save history.
   4. At both consumer boundaries, Process B refuses malformed, truncated, corrupt and identity-incompatible checkpoints before receiver mutation, preserving independent continuation, the complete active battery span, B's generation, and exact selected save bytes and acknowledgment. Acceptance binds envelope version, exact LibFuturo/core builds, native state format, profile, effective configuration/options and exact loaded-content digest; the successful-load epoch is not cross-process identity. Wrong build, profile, configuration and content are exercised as refusals.
   5. Host integrators can find consistent public contract and Nesturbator profile guidance for this complete journey and its limits. Qualification requires identity-bound local macOS arm64 results for both source and relocated installed artifacts; missing, mismatched, failed or wrong-oracle evidence cannot qualify either route.
-**Plans**: 1/4 plans executed
+**Plans**: 2/4 plans executed
 **Wave 1**
 - [x] 14-01-PLAN.md
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 14-02-PLAN.md
+- [x] 14-02-PLAN.md
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 14-03-PLAN.md
@@ -82,4 +82,4 @@ All eight approved requirements map to Phase 14 exactly once. Success criteria c
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 14. Battery-Backed Fresh-Process Restore and Save Recovery | 1/4 | In Progress | - |
+| 14. Battery-Backed Fresh-Process Restore and Save Recovery | 2/4 | In Progress | - |

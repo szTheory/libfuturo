@@ -5,16 +5,16 @@ milestone_name: Battery-Backed Fresh-Process Restore and Save Recovery
 current_phase: 14
 current_phase_name: Battery-Backed Fresh-Process Restore and Save Recovery
 status: executing
-stopped_at: Completed 14-01-PLAN.md
-last_updated: "2026-11-07T18:05:12.400Z"
+stopped_at: Completed 14-02-PLAN.md
+last_updated: "2026-11-07T19:00:56.821Z"
 last_activity: 2026-11-07
-last_activity_desc: Completed Phase 14 plan 14-01 source consumer
-state_head: 416b2636b231df3cff42c965234008d80b57ab30
+last_activity_desc: Completed Phase 14 plan 14-02 installed battery consumer
+state_head: e48789825831c741ef0ed98fd3caa205ec4a7368
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 4
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -30,16 +30,16 @@ See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v
 ## Current Position
 
 Phase: 14 (Battery-Backed Fresh-Process Restore and Save Recovery) — EXECUTING
-Plan: 2 of 4
+Plan: 3 of 4
 Status: Ready to execute
-Last activity: 2026-11-07 — Phase 14 execution started
+Last activity: 2026-11-07 — Completed Phase 14 plan 14-02 installed battery consumer
 
 Progress: [░░░░░░░░░░] 0%
 
 
 ## Performance Metrics
 
-- Current milestone v1.7: 1 completed plan; Phase 14 plan 14-01 source consumer implemented and checked; plan 14-02 is next.
+- Current milestone v1.7: 2 completed plans; Phase 14 plans 14-01 (source consumer) and 14-02 (relocated installed consumer) are implemented and checked; plan 14-03 is next.
 - Historical v1.6: 6 completed plans (Phases 13 and 13.1); 466 min recorded execution time.
 - Historical v1.5: 4 completed Phase 12 plans; 116 min recorded execution time.
 - Historical v1.4: 4 completed Phase 11 plans in four dependency-ordered waves; 106 min execution time.
@@ -62,6 +62,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 13 P04 | 57 min | 2 tasks | 9 files |
 | Phase 13.1 P01 | 327 min | 2 tasks | 19 files |
 | Phase 14 P01 | 35 min | 2 tasks | 8 files |
+| Phase 14 P02 | 25 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -117,6 +118,8 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 13.1]: Treat the actual-handler installed variant as diagnostic coverage; only the moved-package consumer run qualifies the installed boundary.
 - [Phase 14]: Plan 14-01 retained the exact generated MMC1 fixture and existing adapter eligibility; no adapter or public contract change was needed.
 - [Phase 14]: Fresh Process B captures its own refusal baseline after accepting A’s checkpoint, so identity and generation checks stay receiver-local.
+- [Phase 14]: The installed A/B and wrong-oracle handlers stay in the separate relocated consumer and use public lf_* calls only.
+- [Phase 14]: Outer relocation evidence uses supervisor success events because the supervisor validates exact child markers while capturing child output privately.
 
 ### Pending Todos
 
@@ -139,16 +142,16 @@ None yet.
 
 ## Session Continuity
 
-**Last session:** 2026-11-07T18:05:12.385Z
-**Stopped At:** Completed 14-01-PLAN.md
+**Last session:** 2026-11-07T19:00:56.806Z
+**Stopped At:** Completed 14-02-PLAN.md
 **Next actor:** Phase execution orchestrator
-**Next command:** `$gsd-execute-phase 14 --ws machine-state` — continue with the remaining dependency-ordered Phase 14 plans after the Plan 14-01 wave gate.
+**Next command:** `$gsd-execute-phase 14 --ws machine-state` — dispatch Plan 14-03's fail-closed aggregation of the source and relocated installed evidence.
 **Resume File:** None
 
-The active plan, current position and requirement traceability are recorded in the workstream artifacts. Plan 14-01's source consumer is implemented and checked; continue at Plan 14-02 after the wave gate.
+The active plan, current position and requirement traceability are recorded in the workstream artifacts. Plans 14-01 and 14-02 are complete; continue at Plan 14-03. Plan 14-04 remains queued after Plan 14-03.
 
 ## Operator Next Steps
 
 
 
-- Continue Phase 14 execution with `$gsd-execute-phase 14 --ws machine-state`; it will dispatch the remaining plans within the approved scope.
+- Continue Phase 14 execution with `$gsd-execute-phase 14 --ws machine-state`; it will dispatch Plan 14-03 after the completed source and installed consumer waves.
