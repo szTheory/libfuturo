@@ -34,10 +34,12 @@ checkpoint=$scratch/checkpoint.bin
 save_dir=$scratch/save
 mkdir "$save_dir" || exit 1
 selected_save=$save_dir/selected-save.bin
+oracle_save=$save_dir/oracle-selected-save.bin
 events=$scratch/events.log
 a_output=$scratch/a.log
 b_output=$scratch/b.log
 wrong_output=$scratch/wrong.log
+oracle_output=$scratch/oracle-controls.log
 : > "$events"
 LF_PROCESS_TREE_ACTIVE_PID=
 LF_PROCESS_TREE_CLEANUP_FAILED=0
@@ -85,6 +87,13 @@ run_child() {
       case $action in
         capture) "$consumer" --snapshot-battery-process-capture "$path" "$selected_save" ;;
         restore) "$consumer" --snapshot-battery-process-restore "$path" "$selected_save" ;;
+        oracle-controls)
+          if [ "$mode" = --battery-oracle-controls ]; then
+            "$consumer" --snapshot-battery-process-oracle-controls "$path" "$oracle_save"
+          else
+            return 2
+          fi
+          ;;
         *) return 2 ;;
       esac
       return $?
@@ -267,6 +276,15 @@ append_event "event=snapshot-identity envelope-version=$snapshot_version header-
 append_event 'event=instance-destroyed'
 append_event 'event=a-success-closed-and-destroyed'
 
+oracle_save_digest=
+if [ "$mode" = --battery-oracle-controls ]; then
+  if [ ! -f "$selected_save" ] || ! cp "$selected_save" "$oracle_save"; then
+    fail oracle-selected-save-copy
+  fi
+  oracle_save_digest=$(sha256_file "$oracle_save") || fail sha256-tool-unavailable
+  append_event "event=oracle-selected-save-copied sha256=$oracle_save_digest"
+fi
+
 append_event 'event=b-start'
 start_child restore "$checkpoint" "$b_output"
 b_pid=$LF_PROCESS_TREE_ACTIVE_PID
@@ -326,6 +344,17 @@ append_event "event=checkpoint-reopened bytes=$b_bytes sha256=$post_b_digest"
 append_event 'event=b-success'
 
 if [ "$mode" = --battery ] || [ "$mode" = --battery-oracle-controls ]; then
+  battery_refusal_cases='zero_extent null_zero_extent truncated_header truncated_native_payload trailing_byte malformed_magic malformed_version malformed_header malformed_total_length malformed_native_length malformed_content_extent wrong_core_build wrong_libfuturo_build wrong_native_format wrong_core_abi wrong_behavior_revision wrong_profile wrong_configuration wrong_options wrong_content_digest native_corruption repeated_invalid_candidate'
+  for refusal_case in $battery_refusal_cases; do
+    refusal_count=$(exact_event_count "$b_output" \
+      "^event=battery-b-refusal name=$refusal_case status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass\$")
+    if [ "$refusal_count" -ne 1 ]; then
+      fail "b-battery-refusal-$refusal_case"
+    fi
+    awk -v name="$refusal_case" \
+      '$0 ~ "^event=battery-b-refusal name=" name " " { print }' \
+      "$b_output" >> "$events"
+  done
   if [ "$(exact_event_count "$a_output" '^event=selected-save-r3 ')" -ne 1 ] ||
      [ "$(exact_event_count "$b_output" '^event=selected-save-imported-r3 ')" -ne 1 ] ||
      [ "$(exact_event_count "$b_output" '^event=battery-restore-r2 ')" -ne 1 ] ||
@@ -345,6 +374,44 @@ if [ "$mode" = --battery ] || [ "$mode" = --battery-oracle-controls ]; then
     fail battery-save-event-order
   fi
   append_event 'event=battery-save-custody-r3-imported-r2-restored-r2-committed'
+fi
+
+if [ "$mode" = --battery-oracle-controls ]; then
+  append_event 'event=battery-oracle-controls-start'
+  start_child oracle-controls "$checkpoint" "$oracle_output"
+  oracle_pid=$LF_PROCESS_TREE_ACTIVE_PID
+  wait_child "$oracle_pid" "$timeout_seconds"
+  oracle_status=$?
+  if [ "$oracle_status" -eq 124 ]; then
+    append_event 'event=battery-oracle-controls-timeout'
+    stop_active_child
+    fail battery-oracle-controls-timeout
+  fi
+  LF_PROCESS_TREE_ACTIVE_PID=
+  oracle_pass_count=$(exact_event_count "$oracle_output" \
+    '^nesturbator_snapshot_battery_oracle_control: .*result=pass$')
+  oracle_baseline_count=$(exact_event_count "$oracle_output" \
+    '^event=battery-oracle-baseline result=pass frame=3 ticks=2144280 rgb=5a5a5a audio=799 full-media=pass$')
+  if [ "$oracle_status" -ne 0 ] || [ "$oracle_pass_count" -ne 1 ] ||
+     [ "$oracle_baseline_count" -ne 1 ]; then
+    fail battery-oracle-controls-success
+  fi
+  for oracle_case in progress video audio media; do
+    oracle_case_count=$(exact_event_count "$oracle_output" \
+      "^event=battery-oracle-control name=$oracle_case expected=$oracle_case actual=$oracle_case result=pass\$")
+    if [ "$oracle_case_count" -ne 1 ]; then
+      fail "battery-wrong-oracle-$oracle_case"
+    fi
+    awk -v name="$oracle_case" \
+      '$0 ~ "^event=battery-oracle-control name=" name " " { print }' \
+      "$oracle_output" >> "$events"
+  done
+  post_oracle_save_digest=$(sha256_file "$oracle_save") || fail sha256-tool-unavailable
+  if [ "$post_oracle_save_digest" != "$oracle_save_digest" ]; then
+    fail battery-oracle-selected-save-changed
+  fi
+  awk '/^event=battery-oracle-baseline / { print }' "$oracle_output" >> "$events"
+  append_event 'event=battery-oracle-controls-pass'
 fi
 
 if [ "$mode" = battery-free ] && [ "${LF_FRESH_PROCESS_SKIP_WRONG_ORACLE:-0}" != 1 ]; then
