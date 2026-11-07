@@ -628,7 +628,8 @@ add_test(
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectNesturbatorFreshProcessSnapshot.cmake"
 )
 set_tests_properties(nesturbator_battery_fresh_process_snapshot PROPERTIES
-  PASS_REGULAR_EXPRESSION "event=supervisor-success"
+  PASS_REGULAR_EXPRESSION
+    "nesturbator_battery_fresh_process_snapshot: result=pass"
   TIMEOUT 180
 )
 file(APPEND "${_required_tests}" "nesturbator_battery_fresh_process_snapshot\n")
@@ -644,7 +645,7 @@ file(APPEND "${_required_tests}"
 file(APPEND "${_required_targets}" "nesturbator_session\n")
 set_tests_properties(nesturbator_fresh_process_supervisor_controls PROPERTIES
   PASS_REGULAR_EXPRESSION
-    "nesturbator_supervisor_controls: failure-stops, valid-order-starts-b result=pass"
+    "nesturbator_supervisor_controls: failure-stops, battery-failure-stops, valid-order-starts-b result=pass"
   TIMEOUT 60
 )
 add_required_consumer_test(nesturbator_snapshot_refusals nesturbator_session
