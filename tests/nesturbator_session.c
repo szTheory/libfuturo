@@ -3012,6 +3012,12 @@ static int run_snapshot_process_capture(const char *path) {
   uint64_t ticks = 0U;
   char digest[65];
   int result = 1;
+  uint32_t supported = 0U;
+  if (lf_get_capability("nesturbator-ntsc-v1", NULL, LF_CAP_SNAPSHOT,
+                        &supported) != LF_OK ||
+      supported != 1U) {
+    goto cleanup;
+  }
   if (path == NULL || path[0] == '\0' || !exercise_sha256_known_answers()) {
     goto cleanup;
   }
@@ -3131,6 +3137,12 @@ static int run_snapshot_process_restore(const char *path, int wrong_oracle) {
   const uint8_t *expected_rgb =
       wrong_oracle ? k_wrong_expected_rgb : k_port1_rgb;
   int result = 1;
+  uint32_t supported = 0U;
+  if (lf_get_capability("nesturbator-ntsc-v1", NULL, LF_CAP_SNAPSHOT,
+                        &supported) != LF_OK ||
+      supported != 1U) {
+    goto cleanup;
+  }
   if (!exercise_sha256_known_answers() ||
       !read_snapshot_process_file(path, &snapshot, &snapshot_bytes) ||
       !snapshot_digest_hex(snapshot, snapshot_bytes, digest)) {
