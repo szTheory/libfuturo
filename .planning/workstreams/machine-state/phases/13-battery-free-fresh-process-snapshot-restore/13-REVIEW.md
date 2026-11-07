@@ -1,11 +1,16 @@
 ---
 phase: 13-battery-free-fresh-process-snapshot-restore
-reviewed: 2026-11-06T15:55:11Z
+reviewed: 2026-11-07T05:10:59Z
 depth: standard
-files_reviewed: 2
+files_reviewed: 7
 files_reviewed_list:
-  - docs/contract.md
-  - docs/nesturbator-profile.md
+  - CMakeLists.txt
+  - cmake/CheckContract.cmake
+  - include/libfuturo/libfuturo.h
+  - scripts/check.sh
+  - tests/installed-consumer/nesturbator_session.c
+  - tests/nesturbator_session.c
+  - tests/nesturbator_snapshot_capability_controls.c
 findings:
   critical: 0
   warning: 0
@@ -17,16 +22,14 @@ status: clean
 
 # Phase 13: Code Review Report
 
-**Reviewed:** 2026-11-06T15:55:11Z
+**Reviewed:** 2026-11-07T05:10:59Z
 **Depth:** standard
-**Files Reviewed:** 2
+**Files Reviewed:** 7
 **Status:** clean
 
 ## Summary
 
-Reviewed both documentation files against Plan 13-05, the snapshot adapter behavior, and the source and relocated installed fresh-process reports. The documents consistently distinguish battery-free fresh-process restore from the battery-backed same-instance route; describe the caller-owned snapshot and host-owned file I/O boundary; and limit claims to the exact Nesturbator pin and orderly local macOS arm64 routes. The recorded envelope, native state, configuration/options, content digest, and per-route LibFuturo build identities match the evidence. Refusal preservation, same-instance epoch scope, non-authenticating integrity checks, and the in-process trusted-core boundary are stated without unsupported durability or portability claims.
-
-All reviewed files meet quality standards. No issues found.
+All reviewed files meet quality standards. No issues found. The prior temporary-path finding is resolved: both checkpoint paths remain inside a `mkdtemp`-created private directory until handler execution completes and cleanup runs. Static review confirms both A/B handlers check the exact capability before snapshot operations; denial cases verify one valid query and zero size, capture, or restore calls. Source and installed controls are registered as required tests with canonical inventory and marker checks. This review did not run tests; the full canonical rerun remains a separate pending verification gate.
 
 ## Narrative Findings (AI reviewer)
 
@@ -34,6 +37,6 @@ No findings.
 
 ---
 
-_Reviewed: 2026-11-06T15:55:11Z_
+_Reviewed: 2026-11-07T05:10:59Z_
 _Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_
