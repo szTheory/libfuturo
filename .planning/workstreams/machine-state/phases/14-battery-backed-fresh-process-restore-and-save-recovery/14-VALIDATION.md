@@ -21,7 +21,7 @@ created: "2026-11-07"
 | **Config file** | `CMakeLists.txt` and registered CTest scripts |
 | **Quick run command** | `ctest --test-dir build/check --no-tests=error -R '^nesturbator_battery_fresh_process_snapshot$' --output-on-failure` |
 | **Full suite command** | `./scripts/check.sh` |
-| **Measured runtime** | Post-review-fix run: CTest 177.56 seconds (40 tests); focused source battery CTest 1.08 seconds. The standalone installed battery relocation also passed. The script does not emit one aggregate wall-time value. See [14-EVIDENCE.md](14-EVIDENCE.md). |
+| **Measured runtime** | Final canonical post-review-fix run: CTest 168.60 seconds (40 tests); focused source battery CTest 1.08 seconds. The standalone installed battery relocation also passed. The script does not emit one aggregate wall-time value. See [14-EVIDENCE.md](14-EVIDENCE.md). |
 
 ---
 
@@ -30,7 +30,7 @@ created: "2026-11-07"
 - **After each implementation task:** Run its focused CTest or contract checker; the source battery CTest and installed battery relocation mode are recorded below.
 - **After each plan wave:** Run the source and relocated installed consumer checks added by that wave, including their required-result validation.
 - **Before `$gsd-verify-work`:** Run `./scripts/check.sh` after the final relevant change.
-- **Max feedback latency:** After WR-01, the focused source battery CTest took 1.08 seconds; the final canonical CTest suite took 177.56 seconds. The standalone installed battery relocation passed. Full command wall time is not emitted; current run identities and artifact hashes are recorded in [14-EVIDENCE.md](14-EVIDENCE.md).
+- **Max feedback latency:** After WR-01, the focused source battery CTest took 1.08 seconds; the final canonical CTest suite took 168.60 seconds. The standalone installed battery relocation passed. Full command wall time is not emitted; current run identities and artifact hashes are recorded in [14-EVIDENCE.md](14-EVIDENCE.md).
 
 ---
 
@@ -85,4 +85,4 @@ All Phase 14 acceptance behaviors can be verified by agent-run source and reloca
 
 ## Post-Review Retest 2026-11-07
 
-Review warning WR-01 was fixed in commit `e4b9b0e`. The source and installed routes now check the complete preservation vector after each rejected restore in a consecutive repeated-invalid sequence. The focused source battery CTest passed 1/1, the standalone relocated installed battery route passed, and the canonical gate passed all 40 CTests and 51 required results on that commit. See [14-EVIDENCE.md](14-EVIDENCE.md) for current identities and hashes.
+Review warning WR-01 was fixed in commit `e4b9b0e`. The source and installed routes now check the complete preservation vector after each rejected restore in a consecutive repeated-invalid sequence. The focused source battery CTest passed 1/1, the standalone relocated installed battery route passed, and the final canonical gate passed all 40 CTests and 51 required results on `454dc20` (including the fix from `e4b9b0e`). See [14-EVIDENCE.md](14-EVIDENCE.md) for current identities and hashes.
