@@ -38,7 +38,7 @@ Progress: [██████████] 100%
 
 ## Performance Metrics
 
-- Current milestone plans completed: 5 of 6 (v1.6; Phase 13.1 plan 01 is in progress)
+- Current milestone plans completed: 6 of 6 (v1.6; Phases 13 and 13.1 are complete)
 - Historical v1.5: 4 completed Phase 12 plans; 116 min recorded execution time.
 - Historical v1.4: 4 completed Phase 11 plans in four dependency-ordered waves; 106 min execution time.
 - Phase 11 P01: 24 min, 1 task, 6 files.
@@ -134,4 +134,4 @@ None yet.
 ## Operator Next Steps
 
 
-- Leave the active tests in other checkouts untouched. After read-only process inspection confirms those test suites have finished, run `$gsd-execute-phase 13.1 --ws machine-state` to resume the canonical gate. Do not close v1.6 or start another milestone before the refreshed Phase 13 verification and v1.6 audit pass.
+- Phase 13 and Phase 13.1 are complete. The final canonical local macOS arm64 run passed 39/39 CTests and 48/48 required results; both phase verifiers and the v1.6 integration audit pass. v1.6 remains unarchived at the milestone boundary. The next maintainer action is `$gsd-complete-milestone v1.6 --ws machine-state` to archive the completed milestone; no new milestone is selected. The separate v1.3 release gate and other external stops remain unchanged.
