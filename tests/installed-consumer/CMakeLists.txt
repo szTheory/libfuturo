@@ -273,6 +273,21 @@ set_tests_properties(nesturbator_installed_battery_snapshot_oracle_control
       "nesturbator_battery_snapshot_oracle_control: route=installed progress,video,audio,media=rejected result=pass"
     TIMEOUT 45)
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/nesturbator_fresh_process_supervisor.sh"
+   AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/process-tree-cleanup.sh")
+  add_test(NAME nesturbator_installed_battery_fresh_process_snapshot
+    COMMAND /bin/sh
+      "${CMAKE_CURRENT_SOURCE_DIR}/nesturbator_fresh_process_supervisor.sh"
+      "$<TARGET_FILE:nesturbator_installed_consumer>" --battery)
+  set_tests_properties(nesturbator_installed_battery_fresh_process_snapshot
+    PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "nesturbator_snapshot_battery_process_b: loads=1 frame=3 ticks=2144280 video=5a5a5a audio=799-silence media=full-8192 selected-save=R2-readback result=pass"
+      ENVIRONMENT
+        "LF_PROCESS_TREE_HELPER=${CMAKE_CURRENT_SOURCE_DIR}/process-tree-cleanup.sh;LF_FRESH_PROCESS_TIMEOUT_SECONDS=25"
+      TIMEOUT 180)
+endif()
+
 # A normal downstream link must not need sanitizer runtimes from the installed
 # static archive. This target deliberately has no sanitizer compile or link flags.
 add_executable(nesturbator_installed_link_check

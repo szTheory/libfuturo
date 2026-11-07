@@ -3,6 +3,7 @@ set -eu
 MODE=${1---smoke}
 if [ "$MODE" != "--smoke" ] && [ "$MODE" != "--save-restart" ] &&
    [ "$MODE" != "--fresh-process-snapshot" ] &&
+   [ "$MODE" != "--battery-fresh-process-snapshot" ] &&
    [ "$MODE" != "--muhtari-session" ] &&
    [ "$MODE" != "--muhtari-save-restart" ] &&
    [ "$MODE" != "--macos-host" ] &&
@@ -167,6 +168,8 @@ if [ "$MODE" = "--save-restart" ]; then
   printf 'format=libfuturo-relocation-save-restart-v1\n' > "$REPORT_TMP"
 elif [ "$MODE" = "--fresh-process-snapshot" ]; then
   printf 'format=libfuturo-relocation-fresh-process-snapshot-v1\n' > "$REPORT_TMP"
+elif [ "$MODE" = "--battery-fresh-process-snapshot" ]; then
+  printf 'format=libfuturo-relocation-battery-fresh-process-snapshot-v1\n' > "$REPORT_TMP"
 elif [ "$MODE" = "--muhtari-session" ]; then
   printf 'format=libfuturo-relocation-muhtari-session-v1\n' > "$REPORT_TMP"
 elif [ "$MODE" = "--muhtari-save-restart" ]; then
@@ -342,6 +345,12 @@ fi
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_save.c" "$CONSUMER_SOURCE/muhtari_save.c"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_save_oracle.h" "$CONSUMER_SOURCE/muhtari_save_oracle.h"
 /bin/cp "$ROOT_DIR/cmake/ExpectMuhtariOracleFailure.cmake" "$CONSUMER_SOURCE/ExpectMuhtariOracleFailure.cmake"
+if [ "$MODE" = "--battery-fresh-process-snapshot" ]; then
+  /bin/cp "$ROOT_DIR/tests/nesturbator_fresh_process_supervisor.sh" \
+    "$CONSUMER_SOURCE/nesturbator_fresh_process_supervisor.sh"
+  /bin/cp "$ROOT_DIR/scripts/process-tree-cleanup.sh" \
+    "$CONSUMER_SOURCE/process-tree-cleanup.sh"
+fi
 if [ "$HOST_MODE" -eq 1 ]; then
   /bin/mkdir -p "$HOST_CONSUMER_SOURCE"
   /bin/cp -R "$ROOT_DIR/tests/installed-macos-host/." "$HOST_CONSUMER_SOURCE/"
@@ -1467,7 +1476,118 @@ if [ "$MODE" = "--save-restart" ] ||
     "$MUHTARI_SAVE_CORE_HASH" >> "$REPORT_TMP"
 fi
 
-if [ "$MODE" = "--fresh-process-snapshot" ]; then
+if [ "$MODE" = "--battery-fresh-process-snapshot" ]; then
+  BATTERY_FRESH_PROCESS_JUNIT="$SCRATCH/installed-battery-fresh-process.junit.xml"
+  BATTERY_FRESH_PROCESS_JUNIT_REL="relocate-$NONCE-battery-fresh-process.junit.xml"
+  BATTERY_FRESH_PROCESS_JUNIT_PATH="$REPORT_ROOT/$BATTERY_FRESH_PROCESS_JUNIT_REL"
+  BATTERY_FRESH_PROCESS_STARTED=$(date +%s)
+  if run_isolated_stage installed-battery-fresh-process 180 \
+      /usr/bin/env -i \
+      "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+      "DEVELOPER_DIR=$DEVELOPER_DIR" \
+      "$CTEST_BIN" --test-dir "$CONSUMER_BUILD" \
+      -R '^nesturbator_installed_battery_fresh_process_snapshot$' \
+      --output-on-failure --verbose --no-tests=error \
+      --output-junit "$BATTERY_FRESH_PROCESS_JUNIT"; then
+    BATTERY_FRESH_PROCESS_EXIT=0
+    BATTERY_FRESH_PROCESS_STATUS=passed
+  else
+    BATTERY_FRESH_PROCESS_EXIT=$?
+    BATTERY_FRESH_PROCESS_STATUS=failed
+  fi
+  BATTERY_FRESH_PROCESS_ELAPSED=$(( $(date +%s) - BATTERY_FRESH_PROCESS_STARTED ))
+  if [ -f "$BATTERY_FRESH_PROCESS_JUNIT" ]; then
+    /bin/mkdir -p "$REPORT_ROOT"
+    /bin/cp "$BATTERY_FRESH_PROCESS_JUNIT" "$BATTERY_FRESH_PROCESS_JUNIT_PATH"
+  fi
+  BATTERY_FRESH_PROCESS_LOG="$SCRATCH/installed-battery-fresh-process.log"
+  if [ "$BATTERY_FRESH_PROCESS_STATUS" != passed ] ||
+     [ ! -f "$BATTERY_FRESH_PROCESS_JUNIT_PATH" ]; then
+    echo 'relocation consumer: installed battery fresh-process route failed or omitted its JUnit report' >&2
+    [ ! -f "$BATTERY_FRESH_PROCESS_LOG" ] || cat "$BATTERY_FRESH_PROCESS_LOG" >&2
+    exit "${BATTERY_FRESH_PROCESS_EXIT:-1}"
+  fi
+  BATTERY_FRESH_A_MARKER='nesturbator_snapshot_battery_process_a: loads=2 media=R2->R3 checkpoint=closed result=pass'
+  BATTERY_FRESH_B_MARKER='nesturbator_snapshot_battery_process_b: loads=1 frame=3 ticks=2144280 video=5a5a5a audio=799-silence media=full-8192 selected-save=R2-readback result=pass'
+  if ! grep -Fq 'event=supervisor-success' "$BATTERY_FRESH_PROCESS_LOG" ||
+     ! grep -Fq 'event=a-exit status=0' "$BATTERY_FRESH_PROCESS_LOG" ||
+     ! grep -Fq 'event=b-exit status=0' "$BATTERY_FRESH_PROCESS_LOG" ||
+     ! grep -Fq "$BATTERY_FRESH_A_MARKER" "$BATTERY_FRESH_PROCESS_LOG" ||
+     ! grep -Fq "$BATTERY_FRESH_B_MARKER" "$BATTERY_FRESH_PROCESS_LOG" ||
+     ! grep -Fq 'event=selected-save-r3 ' "$BATTERY_FRESH_PROCESS_LOG" ||
+     ! grep -Fq 'event=selected-save-imported-r3 ' "$BATTERY_FRESH_PROCESS_LOG" ||
+     ! grep -Fq 'event=battery-restore-r2 ' "$BATTERY_FRESH_PROCESS_LOG" ||
+     ! grep -Fq 'event=pre-rename-failure-preserved-r3 ' "$BATTERY_FRESH_PROCESS_LOG" ||
+     ! grep -Fq 'event=save-r2-readback-acknowledged ' "$BATTERY_FRESH_PROCESS_LOG"; then
+    echo 'relocation consumer: installed battery fresh-process lifecycle or save custody evidence is incomplete' >&2
+    cat "$BATTERY_FRESH_PROCESS_LOG" >&2
+    exit 1
+  fi
+  BATTERY_FRESH_IDENTITY=$(sed -n 's/^event=snapshot-identity //p' \
+    "$BATTERY_FRESH_PROCESS_LOG")
+  BATTERY_FRESH_CLOSE=$(sed -n \
+    's/^event=checkpoint-close bytes=\([0-9][0-9]*\) sha256=\([0-9a-f]\{64\}\)$/\1 \2/p' \
+    "$BATTERY_FRESH_PROCESS_LOG")
+  BATTERY_FRESH_REOPEN=$(sed -n \
+    's/^event=checkpoint-reopened bytes=\([0-9][0-9]*\) sha256=\([0-9a-f]\{64\}\)$/\1 \2/p' \
+    "$BATTERY_FRESH_PROCESS_LOG")
+  if [ "$(grep -c '^event=snapshot-identity ' "$BATTERY_FRESH_PROCESS_LOG")" -ne 1 ] ||
+     ! printf '%s\n' "$BATTERY_FRESH_IDENTITY" | grep -Eq \
+       '^envelope-version=2 header-bytes=388 total-bytes=[0-9]+ native-bytes=[0-9]+ state-format=3 core-abi=1 behavior-revision=9 core-build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 libfuturo-build=sha256:[0-9a-f]{64} profile=nesturbator-ntsc-v1 configuration=nesturbator-default options=nesturbator-options-none-v1 content-bytes=40976 content-sha256=[0-9a-f]{64}$' ||
+     [ -z "$BATTERY_FRESH_CLOSE" ] || [ "$BATTERY_FRESH_CLOSE" != "$BATTERY_FRESH_REOPEN" ]; then
+    echo 'relocation consumer: installed checkpoint identity or close/reopen digest is invalid' >&2
+    cat "$BATTERY_FRESH_PROCESS_LOG" >&2
+    exit 1
+  fi
+  BATTERY_FRESH_CHECKPOINT_BYTES=${BATTERY_FRESH_CLOSE%% *}
+  BATTERY_FRESH_CHECKPOINT_HASH=${BATTERY_FRESH_CLOSE#* }
+  BATTERY_FRESH_EVENT_COUNT=$(awk '/^event=/ { count += 1 } END { print count + 0 }' \
+    "$BATTERY_FRESH_PROCESS_LOG")
+  BATTERY_FRESH_LIBFUTURO_HASH=$(/usr/bin/shasum -a 256 \
+    "$MOVED_PREFIX/lib/liblibfuturo.a" | awk '{print $1}')
+  BATTERY_FRESH_CORE_HASH=$(/usr/bin/shasum -a 256 \
+    "$MOVED_PREFIX/lib/libnesturbator.a" | awk '{print $1}')
+  BATTERY_FRESH_CONSUMER_HASH=$(/usr/bin/shasum -a 256 \
+    "$CONSUMER_BUILD/nesturbator_installed_consumer" | awk '{print $1}')
+  BATTERY_FRESH_SUPERVISOR_HASH=$(/usr/bin/shasum -a 256 \
+    "$CONSUMER_SOURCE/nesturbator_fresh_process_supervisor.sh" | awk '{print $1}')
+  BATTERY_FRESH_HELPER_HASH=$(/usr/bin/shasum -a 256 \
+    "$CONSUMER_SOURCE/process-tree-cleanup.sh" | awk '{print $1}')
+  BATTERY_FRESH_LIBFUTURO_CONFIG_HASH=$(/usr/bin/shasum -a 256 \
+    "$MOVED_PREFIX/lib/cmake/libfuturo/libfuturoTargets.cmake" | awk '{print $1}')
+  BATTERY_FRESH_CORE_CONFIG_HASH=$(/usr/bin/shasum -a 256 \
+    "$MOVED_PREFIX/lib/cmake/nesturbator/nesturbatorTargets.cmake" | awk '{print $1}')
+  printf 'installed-battery-fresh-process-source-commit=%s\n' "$SOURCE_COMMIT" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-source-worktree=%s\n' "$SOURCE_WORKTREE" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-source-worktree-fingerprint=sha256:%s\n' \
+    "$SOURCE_WORKTREE_FINGERPRINT" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-core-release=v0.1.12\n' >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-core-source-revision=2338608ab184f040620a30d17756f5e06a42d4e3\n' >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-profile=nesturbator-ntsc-v1\n' >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-effective-configuration=nesturbator-default\n' >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-fixture=generated-battery-mmc1-v1 bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9\n' >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-route=Darwin/arm64 moved-prefix-only\n' >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-status=%s\n' "$BATTERY_FRESH_PROCESS_STATUS" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-child-exit=%s\n' "$BATTERY_FRESH_PROCESS_EXIT" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-elapsed-seconds=%s\n' "$BATTERY_FRESH_PROCESS_ELAPSED" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-a-exit=0\n' >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-b-exit=0\n' >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-checkpoint-bytes=%s\n' "$BATTERY_FRESH_CHECKPOINT_BYTES" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-checkpoint-sha256=sha256:%s\n' "$BATTERY_FRESH_CHECKPOINT_HASH" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-runtime-identity=%s\n' "$BATTERY_FRESH_IDENTITY" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-event-count=%s\n' "$BATTERY_FRESH_EVENT_COUNT" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-junit=%s\n' "$BATTERY_FRESH_PROCESS_JUNIT_REL" >> "$REPORT_TMP"
+  awk '/event=/ { sub(/^.*event=/, "event="); if ($0 ~ /^event=/) print "installed-battery-fresh-process-" $0 }' \
+    "$BATTERY_FRESH_PROCESS_LOG" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-relocated-libfuturo-archive-sha256=sha256:%s\n' "$BATTERY_FRESH_LIBFUTURO_HASH" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-relocated-core-archive-sha256=sha256:%s\n' "$BATTERY_FRESH_CORE_HASH" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-consumer-executable-sha256=sha256:%s\n' "$BATTERY_FRESH_CONSUMER_HASH" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-supervisor-sha256=sha256:%s\n' "$BATTERY_FRESH_SUPERVISOR_HASH" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-helper-sha256=sha256:%s\n' "$BATTERY_FRESH_HELPER_HASH" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-libfuturo-package-targets-sha256=sha256:%s\n' "$BATTERY_FRESH_LIBFUTURO_CONFIG_HASH" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-core-package-targets-sha256=sha256:%s\n' "$BATTERY_FRESH_CORE_CONFIG_HASH" >> "$REPORT_TMP"
+  printf 'installed-battery-fresh-process-result=separate-A-and-B,close-exit-before-import-and-restore,R3-imported-before-advance,R2-restored,R3-preserved-through-prefailure,R2-readback-before-ack,literal-full-span-replay result=pass\n' >> "$REPORT_TMP"
+elif [ "$MODE" = "--fresh-process-snapshot" ]; then
   FRESH_ROOT="$SCRATCH/fresh-process-relocated"
   FRESH_BIN="$FRESH_ROOT/bin"
   FRESH_SCRIPTS="$FRESH_ROOT/scripts"
@@ -1683,6 +1803,8 @@ if [ "$MODE" = "--save-restart" ]; then
   fi
 elif [ "$MODE" = "--fresh-process-snapshot" ]; then
   printf 'relocation consumer: fresh-process snapshot passed; evidence=%s\n' "$REPORT_REL"
+elif [ "$MODE" = "--battery-fresh-process-snapshot" ]; then
+  printf 'relocation consumer: battery fresh-process snapshot passed; evidence=%s\n' "$REPORT_REL"
 elif [ "$MODE" = "--muhtari-session" ]; then
   printf 'relocation consumer: Muhtari session passed; evidence=%s\n' "$REPORT_REL"
 elif [ "$MODE" = "--muhtari-save-restart" ]; then
