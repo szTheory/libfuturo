@@ -631,6 +631,8 @@ set_tests_properties(nesturbator_battery_fresh_process_snapshot PROPERTIES
   PASS_REGULAR_EXPRESSION "event=supervisor-success"
   TIMEOUT 180
 )
+file(APPEND "${_required_tests}" "nesturbator_battery_fresh_process_snapshot\n")
+file(APPEND "${_required_targets}" "nesturbator_session\n")
 add_test(
   NAME nesturbator_fresh_process_supervisor_controls
   COMMAND /bin/sh
@@ -885,6 +887,8 @@ file(APPEND "${_required_route_results}"
   "consumer|installed_consumer_snapshot|required\n"
   "consumer|source_fresh_process_snapshot|required\n"
   "consumer|installed_consumer_fresh_process_snapshot|required\n"
+  "consumer|source_battery_fresh_process_snapshot|required\n"
+  "consumer|installed_consumer_battery_fresh_process_snapshot|required\n"
   "consumer|installed_consumer_battery_snapshot|required\n"
   "consumer|installed_consumer_load_refusal|required\n"
   "consumer|installed_muhtari_session|required\n"

@@ -150,9 +150,40 @@ if(SOURCE_MODE STREQUAL "battery-free")
     "fresh-process-wrong-oracle-status=${snapshot_wrong_oracle_status}\n")
 endif()
 set(battery_report_fields "")
+set(battery_source_identity_fields "")
 if(SOURCE_MODE STREQUAL "battery")
+  execute_process(
+    COMMAND git -C "${SOURCE_ROOT}" status --porcelain=v1 --untracked-files=all
+    RESULT_VARIABLE source_status_result
+    OUTPUT_VARIABLE source_status_output
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+  )
+  string(RANDOM LENGTH 16 ALPHABET 0123456789abcdef source_diff_nonce)
+  set(source_diff_path "${SOURCE_REPORT}.tracked-diff-${source_diff_nonce}")
+  execute_process(
+    COMMAND git -C "${SOURCE_ROOT}" diff --binary HEAD --
+    RESULT_VARIABLE source_diff_result
+    OUTPUT_FILE "${source_diff_path}"
+    ERROR_QUIET
+  )
+  if(NOT source_status_result EQUAL 0 OR NOT source_diff_result EQUAL 0 OR
+     NOT EXISTS "${source_diff_path}")
+    file(REMOVE "${source_diff_path}")
+    message(FATAL_ERROR
+      "nesturbator_battery_fresh_process_snapshot: source worktree identity is unavailable")
+  endif()
+  file(SHA256 "${source_diff_path}" source_worktree_fingerprint)
+  file(REMOVE "${source_diff_path}")
+  set(source_worktree "clean")
+  if(NOT source_status_output STREQUAL "")
+    set(source_worktree "dirty")
+  endif()
+  string(CONCAT battery_source_identity_fields
+    "source_worktree=${source_worktree}\n"
+    "source_worktree_fingerprint=sha256:${source_worktree_fingerprint}\n")
   string(CONCAT battery_report_fields
-    "battery-fixture=generated-mmc1 bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9\n"
+    "battery-fixture=generated-battery-mmc1-v1 bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9\n"
     "battery-fresh-process-route=Darwin/arm64 source-build\n"
     "battery-fresh-process-save-custody=R3-imported-before-advance,R2-restored,R3-preserved-through-prefailure,R2-readback-before-ack\n"
     "battery-fresh-process-result=R2-captured,R3-committed-and-imported-before-advance,R2-restored,full-media-and-save-custody result=pass\n")
@@ -165,6 +196,7 @@ string(CONCAT source_report
   "format=${source_report_format}\n"
   "source_commit=${SOURCE_COMMIT}\n"
   "dependency_commit=2338608ab184f040620a30d17756f5e06a42d4e3\n"
+  "${battery_source_identity_fields}"
   "fresh-process-source-commit=${SOURCE_COMMIT}\n"
   "fresh-process-core-release=v0.1.12\n"
   "fresh-process-core-source-revision=2338608ab184f040620a30d17756f5e06a42d4e3\n"

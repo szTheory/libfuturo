@@ -239,6 +239,7 @@ EXPECTED_REQUIRED_TESTS=(
   nesturbator_snapshot_refusals
   nesturbator_snapshot_oracle_control
   nesturbator_fresh_process_snapshot
+  nesturbator_battery_fresh_process_snapshot
   nesturbator_fresh_process_supervisor_controls
   nesturbator_battery_snapshot_recovery
   nesturbator_battery_snapshot_oracle_control
@@ -317,6 +318,8 @@ EXPECTED_ROUTE_ROWS+=(
   'consumer|installed_consumer_snapshot|required'
   'consumer|source_fresh_process_snapshot|required'
   'consumer|installed_consumer_fresh_process_snapshot|required'
+  'consumer|source_battery_fresh_process_snapshot|required'
+  'consumer|installed_consumer_battery_fresh_process_snapshot|required'
   'consumer|installed_consumer_battery_snapshot|required'
   'consumer|installed_consumer_load_refusal|required'
   'consumer|installed_muhtari_session|required'
@@ -347,12 +350,18 @@ CTEST_PROCESS_FACTS="$BUILD_DIR/ctest-process-facts.txt"
 REQUIRED_RESULTS="$BUILD_DIR/required-results.tsv"
 EXPECTED_MARKERS_FILE="$BUILD_DIR/expected-result-markers.txt"
 SOURCE_FRESH_PROCESS_REPORT="$BUILD_DIR/fresh-process-source-report.txt"
+SOURCE_BATTERY_FRESH_PROCESS_REPORT="$BUILD_DIR/battery-fresh-process-source-report.txt"
 FRESH_PROCESS_RELOCATION_LOG="$BUILD_DIR/fresh-process-relocation-consumer.log"
 FRESH_PROCESS_RELOCATION_REPORT="$BUILD_DIR/relocation-reports/absent-fresh-process-report.txt"
 FRESH_PROCESS_RELOCATION_STATUS=0
+BATTERY_FRESH_PROCESS_RELOCATION_LOG="$BUILD_DIR/battery-fresh-process-relocation-consumer.log"
+BATTERY_FRESH_PROCESS_RELOCATION_REPORT="$BUILD_DIR/relocation-reports/absent-battery-fresh-process-report.txt"
+BATTERY_FRESH_PROCESS_RELOCATION_STATUS=0
+BATTERY_FRESH_PROCESS_RELOCATION_ELAPSED_SECONDS=0
 rm -f "$CTEST_LOG" "$CTEST_JUNIT" "$CTEST_INVENTORY" \
   "$CTEST_PROCESS_FACTS" "$SOURCE_FRESH_PROCESS_REPORT" \
-  "$FRESH_PROCESS_RELOCATION_LOG"
+  "$SOURCE_BATTERY_FRESH_PROCESS_REPORT" "$FRESH_PROCESS_RELOCATION_LOG" \
+  "$BATTERY_FRESH_PROCESS_RELOCATION_LOG"
 
 if ! ctest --test-dir "$BUILD_DIR" --show-only=json-v1 > "$CTEST_INVENTORY"; then
   printf '%s\n' 'error: CTest could not produce its fresh JSON-v1 test inventory' >&2
@@ -485,6 +494,30 @@ if [[ "$CTEST_SIGNAL" == none ]]; then
         -f "$ROOT_DIR/$FRESH_PROCESS_RELOCATION_REPORT_REL" ]]; then
     FRESH_PROCESS_RELOCATION_REPORT="$ROOT_DIR/$FRESH_PROCESS_RELOCATION_REPORT_REL"
   fi
+
+  BATTERY_FRESH_PROCESS_STARTED_AT=$SECONDS
+  if run_bounded "relocated installed battery fresh-process snapshot" 300 \
+      sh tests/installed-consumer/relocate-consumer.sh --battery-fresh-process-snapshot \
+      > "$BATTERY_FRESH_PROCESS_RELOCATION_LOG" 2>&1; then
+    :
+  else
+    BATTERY_FRESH_PROCESS_RELOCATION_STATUS=$?
+  fi
+  BATTERY_FRESH_PROCESS_RELOCATION_ELAPSED_SECONDS=$((SECONDS - BATTERY_FRESH_PROCESS_STARTED_AT))
+  cat "$BATTERY_FRESH_PROCESS_RELOCATION_LOG"
+  BATTERY_FRESH_PROCESS_MARKER_COUNT=$(grep -Ec \
+    '^relocation consumer: battery fresh-process snapshot passed; evidence=' \
+    "$BATTERY_FRESH_PROCESS_RELOCATION_LOG" || true)
+  BATTERY_FRESH_PROCESS_RELOCATION_REPORT_REL="$(sed -nE \
+    's/^relocation consumer: battery fresh-process snapshot passed; evidence=(build\/check\/relocation-reports\/relocate-[A-Za-z0-9._-]+[.]txt)$/\1/p' \
+    "$BATTERY_FRESH_PROCESS_RELOCATION_LOG" | tail -n 1)"
+  if [[ "$BATTERY_FRESH_PROCESS_MARKER_COUNT" -eq 1 && \
+        -n "$BATTERY_FRESH_PROCESS_RELOCATION_REPORT_REL" && \
+        -f "$ROOT_DIR/$BATTERY_FRESH_PROCESS_RELOCATION_REPORT_REL" ]]; then
+    BATTERY_FRESH_PROCESS_RELOCATION_REPORT="$ROOT_DIR/$BATTERY_FRESH_PROCESS_RELOCATION_REPORT_REL"
+  else
+    BATTERY_FRESH_PROCESS_RELOCATION_STATUS=1
+  fi
 fi
 
 cat > "$EXPECTED_MARKERS_FILE" <<'MARKERS'
@@ -496,6 +529,7 @@ nesturbator_snapshot_replay|nesturbator_snapshot_replay: source=2338608ab184f040
 nesturbator_snapshot_refusals|nesturbator_snapshot_refusals: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom cases=envelope,native,foreign-content,battery,session-overflow,reloaded-capacity continuation=literal result=pass
 nesturbator_snapshot_oracle_control|snapshot replay failed at stage 5
 nesturbator_fresh_process_snapshot|event=supervisor-success
+nesturbator_battery_fresh_process_snapshot|event=battery-save-custody-r3-imported-r2-restored-r2-committed
 nesturbator_battery_snapshot_recovery|nesturbator_battery_snapshot: route=source source=2338608ab184f040620a30d17756f5e06a42d4e3 release=v0.1.12 build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 api=1 behavior=9 state-format=3 configuration=nesturbator-default fixture=generated-battery-mmc1-v1 bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 media=full-span-8192,restored-literal capture=2 newer=3 restored=2 replay=frame3,ticks2144280,rgb5a5a5a,audio799 generation=changed-once,identical-unchanged refusal-vector=continuation,media,generation,selected-save,ack foreign=altered-mmc1,mmc3-refused failed-replacement=prior-commit-and-ack-preserved recovery=prior-exact,restored-selected,reopened-exact result=pass
 nesturbator_battery_snapshot_oracle_control|nesturbator_battery_snapshot_oracle_control: route=source progress,video,audio,media=rejected result=pass
 muhtari_session|muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass
@@ -548,6 +582,8 @@ cmake \
   "-DRELOCATION_REPORT=$RELOCATION_REPORT" \
   "-DSOURCE_FRESH_PROCESS_REPORT=$SOURCE_FRESH_PROCESS_REPORT" \
   "-DFRESH_PROCESS_RELOCATION_REPORT=$FRESH_PROCESS_RELOCATION_REPORT" \
+  "-DSOURCE_BATTERY_FRESH_PROCESS_REPORT=$SOURCE_BATTERY_FRESH_PROCESS_REPORT" \
+  "-DBATTERY_FRESH_PROCESS_RELOCATION_REPORT=$BATTERY_FRESH_PROCESS_RELOCATION_REPORT" \
   "-DMACOS_HOST_REPORT=$MACOS_HOST_REPORT" \
   "-DMACOS_HOST_ARTIFACT_ROOT=$BUILD_DIR" \
   "-DRESULT_OUTPUT=$REQUIRED_RESULTS" \
@@ -586,11 +622,20 @@ for digest in "$CTEST_LOG_DIGEST" "$CTEST_JUNIT_DIGEST" "$CTEST_INVENTORY_DIGEST
 done
 LOAD_REFUSAL_ELAPSED_SECONDS="$(sed -n \
   's/^load-refusal-elapsed-seconds=\([0-9][0-9]*\)$/\1/p' "$RELOCATION_REPORT")"
+SOURCE_BATTERY_FRESH_PROCESS_ELAPSED_SECONDS="$(sed -nE \
+  's/.*<testcase name="nesturbator_battery_fresh_process_snapshot"[^>]* time="([0-9]+([.][0-9]+)?)".*/\1/p' \
+  "$CTEST_JUNIT" | head -n 1)"
+INSTALLED_BATTERY_FRESH_PROCESS_ELAPSED_SECONDS="$(sed -n \
+  's/^installed-battery-fresh-process-elapsed-seconds=\([0-9][0-9]*\)$/\1/p' \
+  "$BATTERY_FRESH_PROCESS_RELOCATION_REPORT")"
 if [[ ! "$CONFIGURE_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
       ! "$BUILD_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
       ! "$CTEST_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
       ! "$RELOCATION_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
       ! "$FRESH_PROCESS_RELOCATION_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
+      ! "$BATTERY_FRESH_PROCESS_RELOCATION_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
+      ! "$SOURCE_BATTERY_FRESH_PROCESS_ELAPSED_SECONDS" =~ ^[0-9]+([.][0-9]+)?$ ||
+      ! "$INSTALLED_BATTERY_FRESH_PROCESS_ELAPSED_SECONDS" =~ ^[0-9]+$ ||
       ! "$LOAD_REFUSAL_ELAPSED_SECONDS" =~ ^[0-9]+$ ]]; then
   printf '%s\n' 'error: one or more required route elapsed measurements are missing' >&2
   exit 5
@@ -623,6 +668,12 @@ IDENTITY_TMP="$IDENTITY_RECORD.tmp"
   printf 'relocation_elapsed_seconds=%s\n' "$RELOCATION_ELAPSED_SECONDS"
   printf 'fresh_process_relocation_elapsed_seconds=%s\n' \
     "$FRESH_PROCESS_RELOCATION_ELAPSED_SECONDS"
+  printf 'source_battery_fresh_process_elapsed_seconds=%s\n' \
+    "$SOURCE_BATTERY_FRESH_PROCESS_ELAPSED_SECONDS"
+  printf 'installed_battery_fresh_process_child_elapsed_seconds=%s\n' \
+    "$INSTALLED_BATTERY_FRESH_PROCESS_ELAPSED_SECONDS"
+  printf 'battery_fresh_process_relocation_elapsed_seconds=%s\n' \
+    "$BATTERY_FRESH_PROCESS_RELOCATION_ELAPSED_SECONDS"
   printf 'load_refusal_child_elapsed_seconds=%s\n' "$LOAD_REFUSAL_ELAPSED_SECONDS"
   printf 'relocation_report_ref=%s\n' "${RELOCATION_REPORT#"$BUILD_DIR"/}"
   printf 'source_fresh_process_report_ref=%s\n' \
@@ -633,6 +684,18 @@ IDENTITY_TMP="$IDENTITY_RECORD.tmp"
     "${FRESH_PROCESS_RELOCATION_REPORT#"$BUILD_DIR"/}"
   printf 'fresh_process_relocation_report_sha256=sha256:%s\n' \
     "$(cmake -E sha256sum "$FRESH_PROCESS_RELOCATION_REPORT" | awk '{print $1}')"
+  printf 'source_battery_fresh_process_report_ref=%s\n' \
+    "${SOURCE_BATTERY_FRESH_PROCESS_REPORT#"$BUILD_DIR"/}"
+  printf 'source_battery_fresh_process_report_sha256=sha256:%s\n' \
+    "$(cmake -E sha256sum "$SOURCE_BATTERY_FRESH_PROCESS_REPORT" | awk '{print $1}')"
+  printf 'installed_battery_fresh_process_report_ref=%s\n' \
+    "${BATTERY_FRESH_PROCESS_RELOCATION_REPORT#"$BUILD_DIR"/}"
+  printf 'installed_battery_fresh_process_report_sha256=sha256:%s\n' \
+    "$(cmake -E sha256sum "$BATTERY_FRESH_PROCESS_RELOCATION_REPORT" | awk '{print $1}')"
+  printf 'installed_battery_fresh_process_log_ref=%s\n' \
+    "${BATTERY_FRESH_PROCESS_RELOCATION_LOG#"$BUILD_DIR"/}"
+  printf 'installed_battery_fresh_process_log_sha256=sha256:%s\n' \
+    "$(cmake -E sha256sum "$BATTERY_FRESH_PROCESS_RELOCATION_LOG" | awk '{print $1}')"
   if [[ -f "$MACOS_HOST_REPORT" ]]; then
     printf 'macos_host_report_ref=%s\n' "${MACOS_HOST_REPORT#"$BUILD_DIR"/}"
     printf 'macos_host_report_sha256=sha256:%s\n' \
@@ -655,6 +718,11 @@ fi
 if [[ "$FRESH_PROCESS_RELOCATION_STATUS" -ne 0 ]]; then
   printf 'error: relocated fresh-process consumer route failed with exit %s\n' \
     "$FRESH_PROCESS_RELOCATION_STATUS" >&2
+  exit 5
+fi
+if [[ "$BATTERY_FRESH_PROCESS_RELOCATION_STATUS" -ne 0 ]]; then
+  printf 'error: relocated battery fresh-process consumer route failed with exit %s\n' \
+    "$BATTERY_FRESH_PROCESS_RELOCATION_STATUS" >&2
   exit 5
 fi
 printf 'Verification identity: build/check/verification-identity.txt\n'
