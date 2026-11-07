@@ -135,6 +135,34 @@ require_text("include/libfuturo/libfuturo.h" "LF_INVALID_ARGUMENT"
 require_text("include/libfuturo/libfuturo.h"
   "generated battery-backed MMC1 fixture"
   "public battery-backed snapshot route")
+require_text("include/libfuturo/libfuturo.h"
+  "qualified battery-free fresh-process exception"
+  "public qualified fresh-process exception")
+require_text("include/libfuturo/libfuturo.h"
+  "battery-backed routes retain same-instance limits"
+  "public battery-backed same-instance boundary")
+require_text("include/libfuturo/libfuturo.h"
+  "Stable identity must match the LFSNAP2 envelope"
+  "public cross-process stable identity fields")
+require_text("include/libfuturo/libfuturo.h"
+  "successful-load epoch rejects snapshots from stale successful loads"
+  "public same-instance load-epoch limit")
+require_text("include/libfuturo/libfuturo.h" "not cross-process identity"
+  "public load-epoch identity boundary")
+require_text("include/libfuturo/libfuturo.h" "host owns checkpoint I/O"
+  "public host-owned checkpoint I/O")
+require_text("docs/contract.md"
+  "stable identity includes the `LFSNAP2` envelope version"
+  "normative stable snapshot identity")
+require_text("docs/contract.md" "not cross-process identity"
+  "normative load-epoch identity boundary")
+require_text("docs/contract.md" "owns the checkpoint path"
+  "normative host-owned checkpoint I/O")
+require_text("docs/nesturbator-profile.md"
+  "The battery-free route's stable identity is:"
+  "Nesturbator battery-free stable identity")
+require_text("docs/nesturbator-profile.md" "successful-load epoch"
+  "Nesturbator successful-load epoch boundary")
 require_text("docs/nesturbator-profile.md"
   "Machine snapshot capture and restore" "Nesturbator snapshot profile rules")
 require_text("docs/nesturbator-profile.md" "128 MiB"
@@ -195,8 +223,38 @@ require_text("tests/nesturbator_session.c"
   "snapshot reload capacity assertion")
 require_text("tests/nesturbator_session.c"
   "snapshot wrong continuation oracle" "snapshot negative oracle control")
+require_text("tests/nesturbator_snapshot_capability_controls.c"
+  "run_snapshot_process_capture(checkpoint_path)"
+  "actual A handler capability control")
+require_text("tests/nesturbator_snapshot_capability_controls.c"
+  "run_snapshot_process_restore(checkpoint_path, 0)"
+  "actual B handler capability control")
+require_text("tests/nesturbator_snapshot_capability_controls.c"
+  "denied A did not fail before all snapshot operations"
+  "denied A zero-snapshot-call assertion")
+require_text("tests/nesturbator_snapshot_capability_controls.c"
+  "denied B did not fail before all snapshot operations"
+  "denied B zero-snapshot-call assertion")
+require_text("CMakeLists.txt"
+  "add_required_consumer_test(nesturbator_source_snapshot_capability_controls"
+  "required source capability-control registration")
+require_text("CMakeLists.txt"
+  "add_required_consumer_test(nesturbator_installed_snapshot_capability_controls"
+  "required installed capability-control registration")
+require_text("scripts/check.sh"
+  "nesturbator_source_snapshot_capability_controls"
+  "canonical required source capability control")
+require_text("scripts/check.sh"
+  "nesturbator_installed_snapshot_capability_controls"
+  "canonical required installed capability control")
+require_text("scripts/check.sh"
+  "snapshot_capability_controls: route=source entries=A,B denied=zero-snapshot-calls result=pass"
+  "canonical source capability-control marker")
+require_text("scripts/check.sh"
+  "snapshot_capability_controls: route=installed entries=A,B denied=zero-snapshot-calls result=pass"
+  "canonical installed capability-control marker")
 
 message(STATUS
-  "contract traceability: shared obligations, INDEX8/cadence, battery snapshot/save rules, and literal consumer evidence are linked")
+  "contract traceability: shared obligations, snapshot identity/epoch/capability controls, battery limits, and literal consumer evidence are linked")
 
 include("${CMAKE_CURRENT_LIST_DIR}/ValidateMuhtariDocs.cmake")

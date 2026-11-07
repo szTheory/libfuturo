@@ -233,6 +233,8 @@ EXPECTED_REQUIRED_TESTS=(
   oracle_negative_control
   nesturbator_probe
   nesturbator_session
+  nesturbator_source_snapshot_capability_controls
+  nesturbator_installed_snapshot_capability_controls
   nesturbator_snapshot_replay
   nesturbator_snapshot_refusals
   nesturbator_snapshot_oracle_control
@@ -287,6 +289,8 @@ EXPECTED_REQUIRED_TARGETS=(
   muhtari_host
   muhtari_boundaries
   muhtari_test_adapter
+  nesturbator_source_snapshot_capability_controls
+  nesturbator_installed_snapshot_capability_controls
   nesturbator_load_corpus
   conformance
 )
@@ -486,6 +490,8 @@ fi
 cat > "$EXPECTED_MARKERS_FILE" <<'MARKERS'
 nesturbator_probe|nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass
 nesturbator_session|nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass
+nesturbator_source_snapshot_capability_controls|snapshot_capability_controls: route=source entries=A,B denied=zero-snapshot-calls result=pass
+nesturbator_installed_snapshot_capability_controls|snapshot_capability_controls: route=installed entries=A,B denied=zero-snapshot-calls result=pass
 nesturbator_snapshot_replay|nesturbator_snapshot_replay: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom capability,capture,replay=frame3,ticks2144304,av-literal result=pass
 nesturbator_snapshot_refusals|nesturbator_snapshot_refusals: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom cases=envelope,native,foreign-content,battery,session-overflow,reloaded-capacity continuation=literal result=pass
 nesturbator_snapshot_oracle_control|snapshot replay failed at stage 5
