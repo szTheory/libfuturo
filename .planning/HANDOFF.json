@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "timestamp": "2026-11-07T02:17:32.047Z",
+  "timestamp": "2026-11-07T02:33:17.995Z",
   "phase": "13.1",
   "phase_name": "Close v1.6 audit gaps: fresh-process snapshot contract and capability checks",
   "phase_dir": ".planning/workstreams/machine-state/phases/13.1-close-v1-6-audit-gaps-fresh-process-snapshot-contract-and-ca",
@@ -26,9 +26,9 @@
   ],
   "blockers": [
     {
-      "description": "Unrelated gabbaboy CTest PID 58178 was last observed active at 47:09; current status is unknown because sandboxed process inspection was denied. The first canonical gate overlapped this process and failed with timeouts.",
+      "description": "Unrelated gabbaboy CTest PID 58178 remained active at the latest authorized read-only check (elapsed 1:13:17). The first canonical gate overlapped it and failed with multiple timeouts.",
       "type": "external",
-      "workaround": "Do not signal or alter it. Confirm it has exited with an available read-only process check; if still active, wait for natural completion. Then rerun ./scripts/check.sh and investigate any remaining failures."
+      "workaround": "Do not signal or alter it. Recheck with a read-only process check; if still active, wait for natural completion. Then rerun ./scripts/check.sh and investigate any remaining failures."
     }
   ],
   "async_jobs": [],
@@ -46,21 +46,20 @@
     }
   ],
   "uncommitted_files": [
-    " M .planning/PRODUCT-ROADMAP.md",
+    " M .planning/HANDOFF.json",
     " M .planning/WORKFLOW.md",
     " M .planning/workstreams/machine-state/ROADMAP.md",
     " M .planning/workstreams/machine-state/STATE.md",
+    " M .planning/workstreams/machine-state/phases/13.1-close-v1-6-audit-gaps-fresh-process-snapshot-contract-and-ca/.continue-here.md",
     "?? .DS_Store",
-    "?? .planning/HANDOFF.json",
     "?? .planning/research/.cache/",
     "?? .planning/workstreams/machine-state/.verification-ledger.json",
     "?? .planning/workstreams/machine-state/config.json",
-    "?? .planning/workstreams/machine-state/phases/13.1-close-v1-6-audit-gaps-fresh-process-snapshot-contract-and-ca/.continue-here.md",
     "?? .planning/workstreams/machine-state/phases/13.1-close-v1-6-audit-gaps-fresh-process-snapshot-contract-and-ca/.gitkeep",
     "?? .planning/workstreams/machine-state/state.json",
     "?? docs/coordination/",
     "?? macos-host-evidence-controls/"
   ],
   "next_action": "First confirm PID 58178 has exited through an available read-only path; if it is still active, wait without signaling it. Then run $gsd-execute-phase 13.1 --ws machine-state.",
-  "context_notes": "The active workstream is machine-state. Phase 13 is historical complete; Phase 13.1 is executing and its one plan has no SUMMARY because Task 2 remains incomplete. The focused source/installed capability controls plus source fresh-process test passed 3/3; corrected contract_traceability passed 1/1. The first ./scripts/check.sh run exited 1 with CTest 33/39 and then relocation load-refusal exceeded 30s. No save-restart, installed snapshot/fresh-process, or native host/device invocation completed. Preserve pre-existing untracked files, external v1.3 stop, spent hosted allowance, and scope limits."
+  "context_notes": "The active workstream is machine-state. Phase 13 passed its historical acceptance, but its current verification is stale; Phase 13.1 is executing and its one plan has no SUMMARY because Task 2 remains incomplete. The focused source/installed capability controls plus source fresh-process test passed 3/3; corrected contract_traceability passed 1/1. The first ./scripts/check.sh run exited 1 with CTest 33/39 and then relocation load-refusal exceeded 30s. No save-restart, installed snapshot/fresh-process, or native host/device invocation completed. Preserve pre-existing untracked files, external v1.3 stop, spent hosted allowance, and scope limits. Phase 13 verification is stale because the Phase 13.1 closure changed files it covered; verification.status currently routes to $gsd-execute-phase 13 --ws machine-state. After the 13.1 canonical gate passes, refresh Phase 13, then finish the 13.1 verifier/audit. The roadmap checkbox-based phase progress remains 1/2, while the workstream inventory reports 0 currently verified phases because Phase 13's verifier is stale; do not rewrite the historical plan counts to mask this."
 }

@@ -99,7 +99,7 @@ The phase plan must name the executable consumer commands, checkpoint lifecycle 
 
 ## Current Workstream State
 
-Phase 13 completed on 2026-11-06. Goal verification passed 17/17 plan must-haves, all seven requirements, and 9/9 recorded decisions. The refreshed current-commit local macOS arm64 gate passed 37/37 CTests and 46/46 required results across the source and relocated installed routes; see the [verification report](phases/13-battery-free-fresh-process-snapshot-restore/13-VERIFICATION.md), [validation record](phases/13-battery-free-fresh-process-snapshot-restore/13-VALIDATION.md), and [security record](phases/13-battery-free-fresh-process-snapshot-restore/13-SECURITY.md). Qualification remains limited to the exact battery-free Nesturbator pin and orderly process restart; no crash/power-loss durability, other target, hosted CI, or cross-build/core portability is claimed. No next milestone is selected. Run `$gsd-progress --ws machine-state` to inspect the completed workstream and route the next milestone-level decision. The separate v1.3 gameplay release gate remains blocked and unchanged; details are in the [v1.3 workstream roadmap](../nes-through-libfuturo/ROADMAP.md).
+Phase 13's original acceptance passed on 2026-11-06; see the historical [verification report](phases/13-battery-free-fresh-process-snapshot-restore/13-VERIFICATION.md), [validation record](phases/13-battery-free-fresh-process-snapshot-restore/13-VALIDATION.md), and [security record](phases/13-battery-free-fresh-process-snapshot-restore/13-SECURITY.md). The later v1.6 milestone audit found that the public header contradicted the qualified fresh-process exception and that source/installed A/B handlers lacked the required capability query. Phase 13.1 is active; its single plan exists but has no completed summary yet. The first current-source canonical run failed (CTest 33/39), and relocation stopped before save/restart and native host/device acceptance. The Phase 13 verification report is now stale because Phase 13.1 changed covered files; `verification.status` currently points to `$gsd-execute-phase 13 --ws machine-state`. After Phase 13.1's canonical gate passes, follow that stale-report route to refresh Phase 13, then finish Phase 13.1 verification and rerun the milestone audit. Keep v1.6 open and do not mark SNAP-09, QUAL-02, or DOC-02 complete until fresh evidence passes. The current resume command, after confirming the unrelated gabbaboy CTest has exited, is `$gsd-execute-phase 13.1 --ws machine-state`. No next milestone is selected. The separate v1.3 release gate remains blocked and unchanged; details are in the [v1.3 workstream roadmap](../nes-through-libfuturo/ROADMAP.md).
 
 The [rolling product roadmap](../../PRODUCT-ROADMAP.md) owns immediate, near, mid, and long-term direction. The [machine-state knowledge reference](../../notes/machine-state-knowledge.md) retains source-backed findings and identity limits.
 
@@ -114,7 +114,7 @@ The [rolling product roadmap](../../PRODUCT-ROADMAP.md) owns immediate, near, mi
 2. Source and relocated-installed Process A and Process B entry paths query `lf_get_capability("nesturbator-ntsc-v1", NULL, LF_CAP_SNAPSHOT, &supported)` and require `LF_OK` with `supported == 1U` before snapshot operations; unavailable capability fails the route before snapshot operations.
 3. The canonical local `./scripts/check.sh` passes both fresh-process routes and required-result validation after the changes.
 4. The refreshed verification and milestone audit agree that SNAP-09, QUAL-02, and DOC-02 are complete.
-**Plans:** 0 plans
+**Plans:** 0/1 plans executed
 
 Plans:
-- [ ] TBD (run $gsd-plan-phase 13.1 to break down)
+- [ ] 13.1-01-PLAN.md
