@@ -154,18 +154,20 @@ does not count the frame as completed.
 ## Machine snapshot capture and restore
 
 This profile supports the experimental snapshot capability for loaded,
-battery-free content and one generated battery-backed MMC1 route. The
-battery-backed route is limited to Nesturbator release `v0.1.12`, source
-`2338608ab184f040620a30d17756f5e06a42d4e3`, profile
-`nesturbator-ntsc-v1`, effective configuration `nesturbator-default`, and the
-project-authored fixture in [the fixture record](nesturbator-save-fixture.md).
-Evidence is collected on local macOS arm64 through both the source consumer
-and a relocated installed consumer. Other battery layouts, profiles, builds,
-and targets are not qualified by this route. Battery snapshot operations
-return `LF_UNSUPPORTED` for other battery-backed content, including a different
-MMC1 image or an MMC3 layout; the mapper and save-RAM extent alone do not
-qualify content. Eligibility is limited to the complete generated fixture
-identity recorded above.
+battery-free content and one generated battery-backed MMC1 route. Phase 14
+separately qualifies the battery-backed route for orderly fresh-process
+restore, but only for Nesturbator release `v0.1.12`, source
+`2338608ab184f040620a30d17756f5e06a42d4e3`, API revision 1, behavior revision
+9, native state format 3, profile `nesturbator-ntsc-v1`, effective
+configuration `nesturbator-default`, options `nesturbator-options-none-v1`,
+and the project-authored fixture in [the fixture record](nesturbator-save-fixture.md).
+Qualification requires the source consumer and an independently relocated
+installed consumer on local macOS arm64. Other battery layouts, profiles,
+builds, and targets are not qualified. Battery snapshot operations return
+`LF_UNSUPPORTED` for other battery-backed content, including a different MMC1
+image or an MMC3 layout; the mapper and save-RAM extent alone do not qualify
+content. Eligibility is limited to the complete generated fixture identity
+recorded below.
 
 The capability query uses profile ID `nesturbator-ntsc-v1` with
 `configuration_id=NULL`; it reports `LF_CAP_SNAPSHOT` as supported for the
@@ -182,10 +184,8 @@ Capture writes only the required extent. If its current capacity is short,
 `LF_BUFFER_TOO_SMALL` leaves the full declared destination and machine
 unchanged. The encoded extent is bounded to 128 MiB.
 
-The generated battery-backed MMC1 route remains qualified for same-process,
-same-live-instance restore only; Phase 13 does not qualify its fresh-process
-restore. For battery-free content, Phase 13 additionally qualifies an orderly
-fresh-process route: Process A captures caller-owned bytes, the host writes and
+The battery-free route has its separate Phase 13 orderly fresh-process
+qualification: Process A captures caller-owned bytes, the host writes and
 closes the checkpoint, and A exits normally before Process B starts. B opens
 and verifies those exact bytes, creates and loads a fresh public instance with
 the same content and configuration, then restores and checks literal guest
@@ -203,6 +203,18 @@ The battery-free route's stable identity is:
 | Profile/configuration/options | `nesturbator-ntsc-v1` / `nesturbator-default` / `nesturbator-options-none-v1` |
 | Loaded content | Exact 24,592-byte fixture and its SHA-256 (`e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235`) |
 
+The separate Phase 14 battery-backed fresh-process identity is:
+
+| Field | Required value |
+|---|---|
+| Envelope | Magic `LFSNAP2`, version 2, 388-byte header |
+| Native state | Format 3, core ABI 1, behavior revision 9 |
+| Core build | `nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3` (release `v0.1.12`) |
+| LibFuturo build | Exact deterministic build ID of the linked source or installed library, recorded separately in each route report |
+| Profile/configuration/options | `nesturbator-ntsc-v1` / `nesturbator-default` / `nesturbator-options-none-v1` |
+| Loaded content | Exact generated 40,976-byte MMC1 fixture and SHA-256 (`2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9`) |
+| Qualification target | Local Darwin/macOS arm64; both source and moved-prefix-only installed consumers |
+
 Restore checks the envelope's stable identity and exact bounds before native
 restore; Nesturbator independently checks its native state identity and
 CRC-32. The envelope also stores instance identity and successful-load epoch.
@@ -216,12 +228,25 @@ both native state and those adapter fields remain active as before, so the next
 public advance continues from the prior state.
 
 The host owns checkpoint file I/O, including writing, close, reopen, and byte
-verification. Phase 13 proves successful close and orderly Process A exit
-before Process B restores; it does not qualify abrupt termination, `fsync`, or
-power-loss durability. SHA-256 and native CRC-32 detect byte identity or
-corruption but do not authenticate the checkpoint. The experimental envelope
-is not a stable shared or portable format, and the trusted linked core remains
-in the host process without sandboxing or crash isolation.
+verification. Both qualified cross-process routes require successful
+checkpoint close and orderly Process A exit before Process B restores. For the
+battery-backed A/B journey, A captures S2 with battery media R2, commits the
+newer selected save R3, then closes the checkpoint before exiting. B loads the
+matching content and imports R3 before positive guest work, then restores S2
+to R2. B's refusal baseline and generation remain local to B; changed restored
+bytes increase generation by exactly one, while an identical repeat leaves it
+unchanged. Restore and a controlled pre-rename staging-write failure preserve
+the selected R3 file and acknowledgment. The host selects R2 only after an
+explicit successful commit is reopened and verified for identity, header,
+exact extent, and complete payload, then advances the acknowledgment. One
+literal replay work unit after restore returns guest media to R3 bytes. These
+routes do not qualify abrupt termination, crash, `fsync`, power loss, or
+uncertain post-rename recovery. SHA-256 and native CRC-32 detect byte identity
+or corruption but do not authenticate the checkpoint. The experimental
+envelope is not a stable shared or portable format, and the trusted linked
+core remains in the host process without sandboxing or crash isolation. These
+local macOS consumer checks do not qualify physical hardware or a browser
+runtime.
 
 For the exact generated battery-backed MMC1 route, battery RAM is restored
 together with machine continuation. When restored bytes differ from current
@@ -240,11 +265,12 @@ identical-byte rules are specific to this pinned core, profile, and build.
 The private per-instance successful-load epoch begins at zero and advances
 only after a successful native content load. Failed loads do not advance it.
 The epoch prevents an earlier checkpoint from matching a later successful
-load session on that same instance. The Phase 13 checkpoint is host-owned
-storage state, not a host-managed durable revision. It is not an authentication
-boundary, a stable shared format, an `fsync` or power-loss guarantee, or crash
-isolation. It does not include host-managed durable revisions; the linked core
-remains in the host process.
+load session on that same instance and is not cross-process identity. The
+checkpoint is host-owned storage state, not a host-managed durable revision.
+It is not an authentication boundary, a stable shared format, an `fsync` or
+power-loss guarantee, uncertain post-rename recovery, or crash isolation. It
+does not include host-managed durable revisions; the linked core remains in
+the host process.
 
 ## Persistent media and extent
 

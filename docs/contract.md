@@ -193,10 +193,36 @@ For that battery-free route, qualification covers Process A successfully
 writing and closing a checkpoint, exiting normally, and Process B opening the
 exact bytes in a fresh process and restoring a fresh public instance. The host
 owns the checkpoint path, serialization to storage, writes, close, reopen, and
-verification. This evidence does not establish abrupt-termination, `fsync`, or
-power-loss durability. Other profiles and battery-backed layouts do not gain
-fresh-process support by implication; the separately qualified battery-backed
-Nesturbator route remains limited to its same-instance rules.
+verification.
+
+The exact battery-backed fresh-process exception is separately qualified only
+for Nesturbator v0.1.12 at source commit
+`2338608ab184f040620a30d17756f5e06a42d4e3`, build
+`nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3`, API revision 1,
+behavior revision 9, native state format 3, profile `nesturbator-ntsc-v1`,
+effective configuration `nesturbator-default`, options
+`nesturbator-options-none-v1`, and the exact project-generated 40,976-byte
+MMC1 content with SHA-256
+`2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9`.
+Qualification requires both the source consumer and an independently relocated
+installed consumer on local macOS arm64; one route cannot qualify the other.
+
+In that route, Process A captures S2 while its battery media is R2, commits a
+newer selected save R3, successfully closes the host-owned checkpoint, and
+exits orderly. Process B loads the exact same content, imports R3 before any
+positive guest advance, then restores S2 to R2. The successful-load epoch
+remains local to each instance and is not compared across processes. In B,
+restoring different media bytes increases the media generation by exactly one;
+an identical-byte restore leaves it unchanged. Restore and a controlled
+pre-rename staging-write failure preserve the selected R3 bytes and host
+acknowledgment. Only an explicit successful R2 commit that the host reopens
+and verifies for identity, header, exact extent, and complete payload may
+advance that acknowledgment. The independent replay after restore produces
+R3 guest bytes again. Both fresh-process exceptions cover orderly close and
+exit only; they do not establish abrupt-termination, crash, `fsync`, power-loss,
+or uncertain post-rename recovery. Other builds, cores, profiles, layouts,
+targets, and architectures do not inherit either exception. This local
+consumer evidence does not qualify physical hardware or a browser runtime.
 
 Restore MUST validate the LibFuturo envelope, stable identity, and exact bounds
 before calling the native loader. The native payload remains subject to the
@@ -232,8 +258,9 @@ buffers.
 Snapshot support and media effects are profile-defined. The selected
 Nesturbator profile supports its battery-free route and the exact generated
 battery-backed MMC1 route documented in the [Nesturbator profile](nesturbator-profile.md#machine-snapshot-capture-and-restore);
-only the battery-free route is qualified for a fresh-process restart; other
-profiles and battery layouts are not implied. The private per-instance
+both exact routes have separate fresh-process qualification, and no other
+profile, battery layout, build, core, target, or architecture is implied. The
+private per-instance
 successful-load epoch starts at zero and advances only after a successful
 native content load. A failed load does not advance it; an exhausted epoch
 rejects a new load with `LF_LIMIT_EXCEEDED` before native mutation. Snapshot
@@ -243,13 +270,15 @@ and corruption checks, not authentication. The experimental envelope has no
 stable shared-format or cross-build compatibility promise, and the linked core
 runs in the host process without sandboxing or crash isolation.
 
-The local Phase 13 qualification uses the exact Nesturbator `v0.1.12` source
-commit `2338608ab184f040620a30d17756f5e06a42d4e3`, profile
+Phase 13 qualified the exact Nesturbator `v0.1.12` source commit
+`2338608ab184f040620a30d17756f5e06a42d4e3`, profile
 `nesturbator-ntsc-v1`, effective configuration `nesturbator-default`, and
-generated battery-free NROM content on macOS arm64. Its source and relocated
-installed consumer routes prove orderly close and fresh-process restore with
-literal continuation and refusal checks; they do not qualify another target,
-core, profile, or release.
+generated 24,592-byte battery-free NROM content with SHA-256
+`e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235` on local
+macOS arm64. Phase 14 separately qualifies the exact 40,976-byte generated
+battery-backed MMC1 identity above. Each qualification requires source and
+relocated installed public consumers with identity-bound evidence. Neither
+qualifies another target, core, profile, build, or release.
 
 ## Traceability index
 

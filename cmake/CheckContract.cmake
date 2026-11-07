@@ -133,14 +133,20 @@ require_text("include/libfuturo/libfuturo.h" "lf_get_snapshot_size"
 require_text("include/libfuturo/libfuturo.h" "LF_INVALID_ARGUMENT"
   "public unloaded snapshot status")
 require_text("include/libfuturo/libfuturo.h"
-  "generated battery-backed MMC1 fixture"
+  "battery-backed MMC1 content with SHA-256 digest"
   "public battery-backed snapshot route")
 require_text("include/libfuturo/libfuturo.h"
   "qualified battery-free fresh-process exception"
   "public qualified fresh-process exception")
 require_text("include/libfuturo/libfuturo.h"
-  "battery-backed routes retain same-instance limits"
-  "public battery-backed same-instance boundary")
+  "separate battery-backed fresh-process exception applies only"
+  "public exact battery-backed fresh-process boundary")
+require_text("include/libfuturo/libfuturo.h"
+  "40,976-byte"
+  "public generated battery fixture extent")
+require_text("include/libfuturo/libfuturo.h"
+  "preserve the selected R3 bytes and host acknowledgment"
+  "public battery-backed save custody")
 require_text("include/libfuturo/libfuturo.h"
   "Stable identity must match the LFSNAP2 envelope"
   "public cross-process stable identity fields")
@@ -158,9 +164,27 @@ require_text("docs/contract.md" "not cross-process identity"
   "normative load-epoch identity boundary")
 require_text("docs/contract.md" "owns the checkpoint path"
   "normative host-owned checkpoint I/O")
+require_text("docs/contract.md"
+  "The exact battery-backed fresh-process exception is separately qualified only"
+  "normative exact battery-backed fresh-process boundary")
+require_text("docs/contract.md"
+  "remains local to each instance and is not compared across processes"
+  "normative process-local epoch boundary")
+require_text("docs/contract.md"
+  "Only an explicit successful R2 commit"
+  "normative verified selected-save acknowledgment")
+require_text("docs/contract.md"
+  "does not qualify physical hardware or a browser runtime"
+  "normative local consumer qualification boundary")
 require_text("docs/nesturbator-profile.md"
   "The battery-free route's stable identity is:"
   "Nesturbator battery-free stable identity")
+require_text("docs/nesturbator-profile.md"
+  "The separate Phase 14 battery-backed fresh-process identity is:"
+  "Nesturbator exact battery-backed fresh-process identity")
+require_text("docs/nesturbator-profile.md"
+  "B's refusal baseline and generation remain local to B"
+  "Nesturbator process-local refusal generation")
 require_text("docs/nesturbator-profile.md" "successful-load epoch"
   "Nesturbator successful-load epoch boundary")
 require_text("docs/nesturbator-profile.md"
@@ -176,9 +200,13 @@ require_text("docs/nesturbator-profile.md" "increases by exactly one"
 require_text("docs/nesturbator-profile.md" "does not increase"
   "identical-byte restore generation rule")
 require_text("docs/nesturbator-profile.md"
-  "not qualified by this route" "exact profile qualification boundary")
+  "`LF_UNSUPPORTED` for other battery-backed content"
+  "exact profile qualification boundary")
 require_text("docs/nesturbator-save-fixture.md"
   "same-successful-load-session" "fixture snapshot session boundary")
+require_text("docs/nesturbator-save-fixture.md"
+  "### Fresh-process battery-backed A/B qualification"
+  "fixture A/B route description")
 require_text("docs/nesturbator-save-fixture.md"
   "2,144,280 cumulative NES half-master ticks"
   "independent literal progress oracle")
@@ -199,6 +227,27 @@ require_text("tests/nesturbator_session.c"
 require_text("tests/installed-consumer/nesturbator_session.c"
   "exercise_installed_battery_snapshot_recovery"
   "installed battery snapshot recovery assertion")
+require_text("tests/nesturbator_session.c"
+  "--snapshot-battery-process-capture"
+  "source battery fresh-process handler")
+require_text("tests/installed-consumer/nesturbator_session.c"
+  "--snapshot-battery-process-capture"
+  "installed battery fresh-process handler")
+require_text("CMakeLists.txt"
+  "nesturbator_battery_fresh_process_snapshot"
+  "required source battery fresh-process CTest")
+require_text("CMakeLists.txt"
+  "-DSOURCE_MODE=battery"
+  "source battery route mode")
+require_text("scripts/check.sh"
+  "source_battery_fresh_process_snapshot|required"
+  "required source battery evidence row")
+require_text("scripts/check.sh"
+  "installed_consumer_battery_fresh_process_snapshot|required"
+  "required relocated installed battery evidence row")
+require_text("scripts/check.sh"
+  "--battery-fresh-process-snapshot"
+  "canonical relocated installed battery route")
 foreach(_consumer IN ITEMS
     tests/nesturbator_session.c
     tests/installed-consumer/nesturbator_session.c)
@@ -211,7 +260,7 @@ endforeach()
 require_text("tests/nesturbator_session.c"
   "snapshot envelope rejection preserves literal continuation"
   "snapshot refusal continuation assertion")
-require_text("tests/nesturbator_session.c" "corrupt native payload"
+require_text("tests/nesturbator_session.c" "native_payload_corrupt"
   "native snapshot payload refusal case")
 require_text("tests/nesturbator_session.c" "content_digest"
   "native snapshot content identity refusal case")
