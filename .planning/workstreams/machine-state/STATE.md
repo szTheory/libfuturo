@@ -1,20 +1,21 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.7
-milestone_name: Battery-Backed Fresh-Process Restore and Save Recovery
-status: Awaiting next milestone
-stopped_at: Phase 14 complete — all phases complete
-last_updated: "2026-11-07T23:02:12.319Z"
-last_activity: 2026-11-07
-last_activity_desc: Milestone v1.7 completed and archived
-state_head: f103034330edb34159c5569146e147391dbf5c71
+milestone: v1.8
+milestone_name: Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof
+current_phase: 15
+current_phase_name: Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof
+current_plan: 2
+status: executing
+stopped_at: Completed 15-01-PLAN.md
+last_updated: "2026-11-08T17:50:46.559Z"
+last_activity: 2026-11-08
+last_activity_desc: Plan 15-01 completed; API 8 profile/package route and API 7 canonical gate passed
+state_head: 592eda32300b193601838ec091f7cf702e3225de
 progress:
   total_phases: 1
-  completed_phases: 1
-  total_plans: 4
-  completed_plans: 4
-  percent: 100
-current_phase: 14
+  completed_phases: 0
+  total_plans: 5
+  completed_plans: 1
 ---
 
 # Project State
@@ -24,18 +25,22 @@ current_phase: 14
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.7 roadmap](milestones/v1.7-ROADMAP.md), [requirements](milestones/v1.7-REQUIREMENTS.md), and [audit](milestones/v1.7-MILESTONE-AUDIT.md) for this workstream's latest completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for rationale, source maps, alternatives, and future identity boundaries. The v1.6, v1.5, and v1.4 archives retain earlier completed outcomes.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Machine-state v1.7 is complete; the next milestone has not been selected.
+**Current focus:** v1.8 Phase 15 — Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof. Plan 15-01 established the opt-in API 8 profile and package identity; snapshot implementation is next.
 
 ## Current Position
 
-Phase: v1.7 archived
-Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-11-07 — Milestone v1.7 completed and archived
+Phase: 15 (1 of 1 in v1.8) — Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof
+Current Plan: 2
+Total Plans in Phase: 5
+Status: In Progress
+Last activity: 2026-11-08 — Plan 15-01 API 8 profile/package checks and API 7 canonical gate completed
+
+Progress: [░░░░░░░░░░] 0%
 
 
 ## Performance Metrics
 
+- Current v1.8: 1 active phase, 5 plans; Plan 15-01 of 5 and 3/3 tasks complete. API 8 profile/package checks passed; API 7 canonical gate passed 40/40 CTests and 51/51 required results. Full API 8 snapshot qualification remains unrun.
 - Completed v1.7: 1 phase, 4 plans and 8 tasks; all eight requirements passed with no open audit items. The final canonical local run passed 40/40 CTests and 51/51 required-result validations.
 - Historical v1.6: 6 completed plans (Phases 13 and 13.1); 466 min recorded execution time.
 - Historical v1.5: 4 completed Phase 12 plans; 116 min recorded execution time.
@@ -62,10 +67,21 @@ Last activity: 2026-11-07 — Milestone v1.7 completed and archived
 | Phase 14 P02 | 25 min | 2 tasks | 3 files |
 | Phase 14 P03 | 60 min | 2 tasks | 6 files |
 | Phase 14 P04 | 33 min | 2 tasks | 7 files |
+| Phase 15 P01 | 33 min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
 ### Decisions
+
+#### v1.8 selection — 2026-11-08
+
+- The maintainer approved PROFILE-01, SNAP-18–22, SAVE-11, QUAL-04, and DOC-04 as one complete Phase 15. Continue from this workstream's completed Phase 14; ignore and do not repair the init resolver's unrelated root v1.2 history. The [roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [v1.8 research](milestones/v1.8-research/SUMMARY.md) own current detail.
+- Select opt-in `muhtari-ntsc-v2`, Muhtari v0.11.1/source `d58f125297c4d63a7a8108112a5eafff6f53a76a`, API 8/ABI 1/behavior 6/state format 1, one generated battery-backed HSC/SaveKey A78 fixture, and local macOS arm64. Preserve API 7 `muhtari-ntsc-v1` and default-off behavior; keep API 8 packaging separately identified.
+- Implement `LIBFUTURO_MUHTARI_API_REVISION` as an explicit 7/8 selector with 7 as the default. Export enabled state, API revision, version and exact source revision in package metadata; retain the logical imported target names and use a separate API 8 build/install prefix.
+- API 8 focused runner modes are sampling only. Full qualification requires the registered source and relocated installed A/B result pair with actual artifact identities; this milestone does not add hosted CI.
+- Both source and relocated installed consumers must independently prove A's R2 capture, later R3 commit, successful checkpoint close and orderly exit; fresh B's exact identity validation, R3 import before work, R2 restore, independent literal continuation, and refusal preservation. Use B-local generation checks; host-selected R3/acknowledgment change only after an explicit successful commit and exact reopen/readback.
+- This is a selected compatibility proof, not independent adopter evidence or state portability. Retain host-owned I/O and orderly-restart-only limits; no hosted CI, hardware, release, publication, sibling-project actions, or NES-gate scope is added. The separate v1.3 gate remains blocked and unchanged.
+- Scope and profile ID are settled. Phase planning must select separate exported target/package identifiers and lock the generated fixture/literal replay vector, including the selected pending SaveKey write boundary; these are implementation choices within approved scope, not new milestone decisions.
 
 #### v1.7 selection — 2026-11-07
 
@@ -128,10 +144,12 @@ Last activity: 2026-11-07 — Milestone v1.7 completed and archived
 
 ### Pending Todos
 
-None yet.
+Plan 15-02 must establish the generated fixture's literal replay vector and whether a pending SaveKey write has a deterministic public-frame boundary. Use the approved completed-write fallback if it does not; pending-page behavior would then remain unclaimed.
 
 ### Blockers/Concerns
 
+- No unresolved v1.8 scope decision blocks Phase 15 execution. The API 8 profile/package tracer and API 7 regression gate passed; API 8 snapshot behavior, fresh-process save custody, refusal matrix, relocated A/B qualification, and final docs remain in Plans 15-02 through 15-05.
+- The three Plan 15-01 source commits are recorded; the milestone and phase planning artifacts and Plan 15-01 summary are being committed with this progress update. The initial sandbox denial on Git metadata writes was resolved through scoped orchestrator commits.
 - No Phase 11 blockers remain. Its final reports bind the local macOS arm64 evidence to source commit `f78aed302aac43c525abd640473129e67aef34e0`; `source_worktree=dirty` reflects preserved pre-existing untracked user files.
 - The separate v1.3 release gate in `nes-through-libfuturo` remains blocked on its release-bound package receipt and qualification evidence. v1.5 does not remove that gate or qualify the reported candidate; its v0.1.12 source route is not a substitute for the gameplay package/profile/scenario receipt.
 - v1.4 is archived with its passing audit and local macOS arm64 evidence. This does not authorize changes to the separate v1.3 release gate.
@@ -143,21 +161,22 @@ None yet.
 
 ### Roadmap Evolution
 
+- Phase 15 added for v1.8: one complete Muhtari API 8 battery-backed fresh-process snapshot proof, with all nine requirements mapped once.
 - Phase 13.1 inserted after Phase 13: Close v1.6 audit gaps: fresh-process snapshot contract and capability checks (URGENT)
 
 ## Session Continuity
 
-**Last session:** 2026-11-07T23:02:12Z
-**Stopped At:** Machine-state v1.7 audited and archived
-**Next actor:** Maintainer
-**Next command:** `$gsd-new-milestone --ws machine-state` — define and approve the next machine-state milestone; no next milestone work has started.
+**Last session:** 2026-11-08T17:50:46.293Z
+**Stopped At:** Completed 15-01-PLAN.md
+**Next actor:** Orchestrator, then maintainer at the roadmap/phase boundary
+**Next command:** `$gsd-plan-phase 15 --ws machine-state` — after roadmap review, turn the approved complete workflow into executable plans and consumer-bound acceptance checks.
 **Resume File:** None
 
-The v1.7 audit, requirements, roadmap and Phase 14 records are archived. Its one phase, four plans and eight requirements are complete and verified. The next machine-state milestone remains unselected.
+The v1.7 records remain archived and verified. v1.8 scope, traceability, phase criteria, remaining planning choices, and current position are saved in this workstream's files. Safe to clear context after orchestrator review: these artifacts are preserved on disk, with the commit limitation stated above; no v1.8 implementation or tests have run.
 
 ## Operator Next Steps
 
 
 
 
-- Start the next milestone with `$gsd-new-milestone --ws machine-state` after selecting its scope.
+- Orchestrator presents the saved roadmap and collects the required boundary review. The next useful phase command is `$gsd-plan-phase 15 --ws machine-state`; do not start another phase or broaden qualification scope.
