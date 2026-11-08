@@ -428,17 +428,23 @@ function(api8_validate_route root report_path expected_route expected_run_id out
         "event=pre-rename-failure-preserved-r3"
         "event=save-r2-readback-acknowledged" "event=guest-r3-host-save-r2"
         "event=supervisor-success route=${expected_route} result=pass")
+      set(_exit_name "")
       if(_event STREQUAL "event=a-exit status=0")
-        string(REGEX MATCHALL "behavior_event=event=a-exit status=0[^\n]*"
-          _behavior_a_exit "${_report}")
-        string(REGEX MATCHALL "lifecycle_event=verified_lifecycle=event=a-exit status=0[^\n]*"
-          _lifecycle_a_exit "${_report}")
-        list(LENGTH _behavior_a_exit _behavior_a_exit_count)
-        list(LENGTH _lifecycle_a_exit _lifecycle_a_exit_count)
-        if(NOT _behavior_a_exit_count EQUAL 1 OR
-           NOT _lifecycle_a_exit_count EQUAL 1)
+        set(_exit_name a)
+      elseif(_event STREQUAL "event=b-exit status=0")
+        set(_exit_name b)
+      endif()
+      if(_exit_name)
+        string(REGEX MATCHALL "behavior_event=event=${_exit_name}-exit status=0[^\n]*"
+          _behavior_exit "${_report}")
+        string(REGEX MATCHALL "lifecycle_event=verified_lifecycle=event=${_exit_name}-exit status=0[^\n]*"
+          _lifecycle_exit "${_report}")
+        list(LENGTH _behavior_exit _behavior_exit_count)
+        list(LENGTH _lifecycle_exit _lifecycle_exit_count)
+        if(NOT _behavior_exit_count EQUAL 1 OR
+           NOT _lifecycle_exit_count EQUAL 1)
           set(_ok FALSE)
-          set(_reason "behavior-and-lifecycle-a-exit-missing-or-duplicate")
+          set(_reason "behavior-and-lifecycle-${_exit_name}-exit-missing-or-duplicate")
           break()
         endif()
       else()
@@ -669,7 +675,7 @@ function(api8_create_smoke_fixture root route report_path)
   foreach(_event IN LISTS _ordered)
     if(_event STREQUAL "behavior_event=event=b-start")
       string(APPEND _report "${_event}\n")
-    elseif(_event STREQUAL "a-exit status=0")
+    elseif(_event STREQUAL "a-exit status=0" OR _event STREQUAL "b-exit status=0")
       string(APPEND _report "behavior_event=event=${_event}\n")
       string(APPEND _report "lifecycle_event=verified_lifecycle=event=${_event}\n")
     elseif(_event STREQUAL "selected-save-commit-r3")
