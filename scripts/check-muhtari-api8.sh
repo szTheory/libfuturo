@@ -302,7 +302,7 @@ if [[ -z "$FOCUS" ]]; then
     sed -E 's/^[[:space:]]*[0-9]+: //' "$BUILD_DIR/Testing/Temporary/LastTest.log" | \
       awk -v start='event=supervisor-start route=source' \
           -v finish='event=supervisor-success route=source result=pass' \
-          '$0 == start { recording = 1 } recording && /^verified_lifecycle=/ { print "lifecycle_event=" $0 } recording && /^event=/ { print "behavior_event=" $0; if ($0 == finish) { found = 1; exit } }' \
+          '!found && $0 == start { recording = 1 } recording && /^verified_lifecycle=/ { print "lifecycle_event=" $0 } recording && /^event=/ { print "behavior_event=" $0; if ($0 == finish) { found = 1; recording = 0 } }' \
       >> "$evidence_root/source-route.report" || {
         printf '%s\n' 'error: ordered API 8 source supervisor events are missing' >&2
         return 1
