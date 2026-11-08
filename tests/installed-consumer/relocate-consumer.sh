@@ -51,18 +51,35 @@ EXPECTED_CORE_COMMIT=$(sed -nE 's/^set\(_nesturbator_commit "([^"]+)"\)$/\1/p' \
 CORE_SOURCE=$(sed -n 's/^nesturbator_SOURCE_DIR:STATIC=//p' "$BUILD_DIR/CMakeCache.txt")
 EXPECTED_MUHTARI_ORIGIN=$(sed -nE 's/^set\(_muhtari_repository "([^"]+)"\)$/\1/p' \
   "$ROOT_DIR/cmake/MuhtariProbe.cmake")
-EXPECTED_MUHTARI_COMMIT=$(sed -nE 's/^set\(_muhtari_commit "([^"]+)"\)$/\1/p' \
-  "$ROOT_DIR/cmake/MuhtariProbe.cmake")
+EXPECTED_MUHTARI_API_REVISION=$(sed -n \
+  's/^LIBFUTURO_MUHTARI_CONFIGURED_API_REVISION:INTERNAL=//p' \
+  "$BUILD_DIR/CMakeCache.txt")
+EXPECTED_MUHTARI_VERSION=$(sed -n \
+  's/^LIBFUTURO_MUHTARI_CONFIGURED_VERSION:INTERNAL=//p' \
+  "$BUILD_DIR/CMakeCache.txt")
+EXPECTED_MUHTARI_COMMIT=$(sed -n \
+  's/^LIBFUTURO_MUHTARI_CONFIGURED_SOURCE_REVISION:INTERNAL=//p' \
+  "$BUILD_DIR/CMakeCache.txt")
 MUHTARI_SOURCE=$(sed -n 's/^muhtari_SOURCE_DIR:STATIC=//p' "$BUILD_DIR/CMakeCache.txt")
 MUHTARI_ENABLED=$(sed -n 's/^LIBFUTURO_ENABLE_MUHTARI:BOOL=//p' \
   "$BUILD_DIR/CMakeCache.txt")
 if [ -z "$SOURCE_COMMIT" ] || [ -z "$EXPECTED_CORE_ORIGIN" ] ||
    [ -z "$EXPECTED_CORE_COMMIT" ] || [ -z "$CORE_SOURCE" ] ||
    [ -z "$EXPECTED_MUHTARI_ORIGIN" ] || [ -z "$EXPECTED_MUHTARI_COMMIT" ] ||
-   [ -z "$MUHTARI_SOURCE" ] || [ "$MUHTARI_ENABLED" != ON ]; then
+   [ -z "$MUHTARI_SOURCE" ] || [ "$MUHTARI_ENABLED" != ON ] ||
+   { [ "$EXPECTED_MUHTARI_API_REVISION" != 7 ] &&
+     [ "$EXPECTED_MUHTARI_API_REVISION" != 8 ]; }; then
   echo 'relocation consumer: could not establish source or dependency identity' >&2
   exit 1
 fi
+case "$EXPECTED_MUHTARI_API_REVISION:$EXPECTED_MUHTARI_VERSION:$EXPECTED_MUHTARI_COMMIT" in
+  7:0.10.0:d5fd241e3f4d701d73867cc2e465c56a6fe6793d) ;;
+  8:0.11.1:d58f125297c4d63a7a8108112a5eafff6f53a76a) ;;
+  *)
+    echo 'relocation consumer: configured Muhtari API/version/source tuple is unsupported' >&2
+    exit 1
+    ;;
+esac
 CORE_ORIGIN=$(git -C "$CORE_SOURCE" remote get-url origin)
 CORE_COMMIT=$(git -C "$CORE_SOURCE" rev-parse HEAD)
 if [ "$CORE_ORIGIN" != "$EXPECTED_CORE_ORIGIN" ] ||
@@ -341,6 +358,7 @@ fi
 /bin/cp "$ROOT_DIR/tests/installed-consumer/nesturbator_save_oracle.h" "$CONSUMER_SOURCE/nesturbator_save_oracle.h"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_session.c" "$CONSUMER_SOURCE/muhtari_session.c"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_fixture.h" "$CONSUMER_SOURCE/muhtari_fixture.h"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_snapshot.c" "$CONSUMER_SOURCE/muhtari_snapshot.c"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_oracle.h" "$CONSUMER_SOURCE/muhtari_oracle.h"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_save.c" "$CONSUMER_SOURCE/muhtari_save.c"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_save_oracle.h" "$CONSUMER_SOURCE/muhtari_save_oracle.h"
@@ -494,6 +512,9 @@ run_isolated_stage configure 60 /usr/bin/env -i \
   -S "$CONSUMER_SOURCE" -B "$CONSUMER_BUILD" \
   -DEXPECTED_INSTALL_PREFIX="$MOVED_PREFIX" \
   -DEXPECTED_MUHTARI_ENABLED=ON \
+  -DEXPECTED_MUHTARI_API_REVISION="$EXPECTED_MUHTARI_API_REVISION" \
+  -DEXPECTED_MUHTARI_VERSION="$EXPECTED_MUHTARI_VERSION" \
+  -DEXPECTED_MUHTARI_SOURCE_REVISION="$EXPECTED_MUHTARI_COMMIT" \
   -Dnesturbator_DIR="$AMBIENT_NESTURBATOR_DIR" \
   -Dmuhtari_DIR="$AMBIENT_MUHTARI_DIR" \
   -DCMAKE_PREFIX_PATH="$MOVED_PREFIX" \
