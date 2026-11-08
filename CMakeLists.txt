@@ -413,7 +413,9 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
     tests/installed-consumer/muhtari_snapshot.c
     tests/installed-consumer/muhtari_fixture.h
     tests/installed-consumer/muhtari_snapshot_fixture.h
-    tests/installed-consumer/muhtari_snapshot_oracle.h)
+    tests/installed-consumer/muhtari_snapshot_oracle.h
+    tests/installed-consumer/muhtari_snapshot_host.h
+    tests/installed-consumer/muhtari_snapshot_faults.h)
   target_link_libraries(muhtari_api8_consumer PRIVATE libfuturo)
   target_compile_options(muhtari_api8_consumer PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
@@ -445,6 +447,49 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
     PASS_REGULAR_EXPRESSION
       "muhtari_api8_snapshot_contract: capability, bounded capture, identity preflight, cross-instance replay, stale-load rejection, and receiver-local battery generation verified"
     TIMEOUT 30)
+  add_test(
+    NAME muhtari_api8_source_fresh_process
+    COMMAND /bin/sh
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/muhtari_fresh_process_supervisor.sh"
+      "$<TARGET_FILE:muhtari_api8_consumer>")
+  file(APPEND "${_required_tests}" "muhtari_api8_source_fresh_process\n")
+  file(APPEND "${_muhtari_api8_required_tests}"
+    "muhtari_api8_source_fresh_process\n")
+  file(APPEND "${_muhtari_api8_required_targets}"
+    "muhtari_api8_consumer\n")
+  set_tests_properties(muhtari_api8_source_fresh_process PROPERTIES
+    LABELS "muhtari-api8-fresh-process"
+    PASS_REGULAR_EXPRESSION
+      "event=supervisor-success route=source result=pass"
+    TIMEOUT 60)
+  add_test(
+    NAME muhtari_api8_source_oracle_controls
+    COMMAND /bin/sh
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/muhtari_fresh_process_oracle_controls.sh"
+      "$<TARGET_FILE:muhtari_api8_consumer>"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/muhtari_fresh_process_supervisor.sh")
+  file(APPEND "${_required_tests}" "muhtari_api8_source_oracle_controls\n")
+  file(APPEND "${_muhtari_api8_required_tests}"
+    "muhtari_api8_source_oracle_controls\n")
+  set_tests_properties(muhtari_api8_source_oracle_controls PROPERTIES
+    LABELS "muhtari-api8-fresh-process"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_source_oracle_controls: frame,video,audio,media,capability denied result=pass"
+    TIMEOUT 60)
+  add_test(
+    NAME muhtari_api8_supervisor_controls
+    COMMAND /bin/sh
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/muhtari_supervisor_controls.sh"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/muhtari_fresh_process_supervisor.sh"
+      "$<TARGET_FILE:muhtari_api8_consumer>")
+  file(APPEND "${_required_tests}" "muhtari_api8_supervisor_controls\n")
+  file(APPEND "${_muhtari_api8_required_tests}"
+    "muhtari_api8_supervisor_controls\n")
+  set_tests_properties(muhtari_api8_supervisor_controls PROPERTIES
+    LABELS "muhtari-api8-evidence"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_supervisor_controls: lifecycle,ordering,custody,cleanup faults rejected result=pass"
+    TIMEOUT 60)
 endif()
 
 if(LIBFUTURO_ENABLE_MUHTARI AND
