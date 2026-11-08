@@ -7,6 +7,9 @@
 #ifndef LF_MUHTARI_SOURCE_REVISION
 #define LF_MUHTARI_SOURCE_REVISION "unverified"
 #endif
+#ifndef LF_MUHTARI_API_REVISION
+#define LF_MUHTARI_API_REVISION 7
+#endif
 
 #define LF_MUHTARI_INPUT_MASK UINT32_C(0x0000F1F1)
 #define LF_MUHTARI_DIAGNOSTIC_INPUT_MASK UINT32_C(0x000000F1)
@@ -19,7 +22,11 @@
 #define LF_MUHTARI_MAX_AUDIO_SAMPLES 801U
 #define LF_MUHTARI_MAX_CONTENT_BYTES ((size_t)MUHTARI_IMAGE_SIZE_MAX)
 
+#if LF_MUHTARI_API_REVISION == 8
+static const char k_profile_id[] = "muhtari-ntsc-v2";
+#else
 static const char k_profile_id[] = "muhtari-ntsc-v1";
+#endif
 static const char k_core_id[] = "muhtari";
 static const char k_configuration_id[] = "muhtari-ntsc-joystick-default";
 static const char k_battery_configuration_id[] =
@@ -127,6 +134,19 @@ static int info_matches_profile(const muhtari_info *info) {
          info->max_audio_samples == LF_MUHTARI_MAX_AUDIO_SAMPLES;
 }
 
+static int versions_match_selected_api(const muhtari_versions *versions) {
+  if (versions == NULL) {
+    return 0;
+  }
+#if LF_MUHTARI_API_REVISION == 8
+  return versions->api == 8U && versions->abi == 1U &&
+         versions->behaviour_revision == 6U && versions->state_format == 1U;
+#else
+  return versions->api == 7U && versions->api == MUHTARI_API_VERSION &&
+         versions->behaviour_revision != 0U;
+#endif
+}
+
 static lf_status read_profile_info(muhtari *core, muhtari_info *info) {
   muhtari_status core_status = MUHTARI_STATUS_OK;
   memset(info, 0, sizeof(*info));
@@ -195,8 +215,8 @@ lf_status lf_muhtari_query_profile(const char *configuration_id,
   memset(&versions, 0, sizeof(versions));
   versions.size = (uint32_t)sizeof(versions);
   core_status = muhtari_get_versions(&versions);
-  if (core_status != MUHTARI_STATUS_OK || versions.api != MUHTARI_API_VERSION ||
-      versions.behaviour_revision == 0U) {
+  if (core_status != MUHTARI_STATUS_OK ||
+      !versions_match_selected_api(&versions)) {
     *out = (lf_profile){.struct_size = sizeof(*out)};
     return core_status == MUHTARI_STATUS_OK ? LF_UNSUPPORTED
                                              : map_core_status(core_status);
@@ -250,8 +270,8 @@ lf_status lf_muhtari_create(lf_allocate_fn allocate,
   memset(&versions, 0, sizeof(versions));
   versions.size = (uint32_t)sizeof(versions);
   core_status = muhtari_get_versions(&versions);
-  if (core_status != MUHTARI_STATUS_OK || versions.api != MUHTARI_API_VERSION ||
-      versions.behaviour_revision == 0U) {
+  if (core_status != MUHTARI_STATUS_OK ||
+      !versions_match_selected_api(&versions)) {
     return core_status == MUHTARI_STATUS_OK ? LF_UNSUPPORTED
                                              : map_core_status(core_status);
   }
