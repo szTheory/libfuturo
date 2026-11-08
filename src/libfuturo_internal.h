@@ -77,5 +77,15 @@ lf_status lf_muhtari_import_media(lf_muhtari_state *state,
                                   const char *identity,
                                   const uint8_t *source,
                                   size_t extent_bytes);
+#if defined(LF_MUHTARI_API_REVISION) && LF_MUHTARI_API_REVISION == 8
+lf_status lf_muhtari_get_snapshot_size(lf_muhtari_state *state,
+                                       size_t *required_bytes);
+lf_status lf_muhtari_capture_snapshot(lf_muhtari_state *state,
+                                       uint8_t *destination,
+                                       size_t capacity_bytes);
+lf_status lf_muhtari_restore_snapshot(lf_muhtari_state *state,
+                                       const uint8_t *source,
+                                       size_t extent_bytes);
+#endif
 
 #endif

@@ -305,6 +305,14 @@ lf_status lf_get_capability(const char *profile_id,
         }
         return LF_UNSUPPORTED;
       case LF_CAP_SNAPSHOT:
+#if LF_MUHTARI_API_REVISION == 8
+        if (muhtari_configuration ==
+            LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC) {
+          *supported = 1U;
+          return LF_OK;
+        }
+#endif
+        return LF_UNSUPPORTED;
       case LF_CAP_HARDWARE_VIDEO:
       case LF_CAP_CONCURRENT_USE:
         return LF_UNSUPPORTED;
@@ -608,6 +616,11 @@ lf_status lf_get_snapshot_size(lf_instance *instance,
     return lf_nesturbator_get_snapshot_size(instance->nesturbator,
                                              required_bytes);
   }
+#if defined(LF_HAS_MUHTARI) && LF_MUHTARI_API_REVISION == 8
+  if (instance->owner_kind == LF_OWNER_MUHTARI) {
+    return lf_muhtari_get_snapshot_size(instance->muhtari, required_bytes);
+  }
+#endif
   return LF_UNSUPPORTED;
 }
 
@@ -620,6 +633,12 @@ lf_status lf_capture_snapshot(lf_instance *instance, uint8_t *destination,
     return lf_nesturbator_capture_snapshot(instance->nesturbator,
                                             destination, capacity_bytes);
   }
+#if defined(LF_HAS_MUHTARI) && LF_MUHTARI_API_REVISION == 8
+  if (instance->owner_kind == LF_OWNER_MUHTARI) {
+    return lf_muhtari_capture_snapshot(instance->muhtari, destination,
+                                       capacity_bytes);
+  }
+#endif
   return LF_UNSUPPORTED;
 }
 
@@ -632,6 +651,12 @@ lf_status lf_restore_snapshot(lf_instance *instance, const uint8_t *source,
     return lf_nesturbator_restore_snapshot(instance->nesturbator, source,
                                             extent_bytes);
   }
+#if defined(LF_HAS_MUHTARI) && LF_MUHTARI_API_REVISION == 8
+  if (instance->owner_kind == LF_OWNER_MUHTARI) {
+    return lf_muhtari_restore_snapshot(instance->muhtari, source,
+                                        extent_bytes);
+  }
+#endif
   return LF_UNSUPPORTED;
 }
 
