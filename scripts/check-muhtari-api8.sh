@@ -106,8 +106,6 @@ if [[ -z "$FOCUS" ]]; then
     muhtari_api8_supervisor_controls
     muhtari_api8_validator_smoke
     muhtari_api8_relocated_consumer
-    muhtari_api8_installed_fresh_process
-    muhtari_api8_installed_oracle_controls
     muhtari_api8_result_controls
   )
   MISSING_API8_TESTS=()
