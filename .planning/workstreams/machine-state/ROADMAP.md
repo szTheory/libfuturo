@@ -62,12 +62,12 @@
   3. Process B refuses malformed, truncated, corrupt, wrong-build/profile/configuration/content, invalid-extent, and invalid native-state checkpoints before receiver mutation. Immediately after each refusal, independent continuation, the complete active battery span, B's generation, and exact host-selected R3 bytes and acknowledgment remain preserved.
   4. Snapshot restore and a controlled pre-rename save-commit failure leave the selected R3 file and acknowledgment unchanged. Only a later explicit successful host commit of restored media advances acknowledgment, after exact identity, extent, and payload are reopened and verified; LibFuturo does not take over host file I/O or durable-save policy.
   5. An integrator can inspect distinct successful source and relocated installed public-consumer results bound to each route's actual core/package, executable, fixture, checkpoint, and report identities; missing, mismatched, failed, or wrong-oracle evidence cannot qualify either route. The public contract and Muhtari profile consistently describe the API 8 identity, snapshot/battery behavior, host custody, refusal preservation, and selected local macOS arm64/orderly-restart-only limits.
-**Plans**: 2/5 plans executed
+**Plans**: 3/5 plans executed
 
 Plans:
 - [x] 15-01-PLAN.md — Explicit API 8 public profile and independent package identity
 - [x] 15-02-PLAN.md — Generated HSC/SaveKey oracle and qualified public snapshot behavior
-- [ ] 15-03-PLAN.md — Source fresh-process save custody, refusal preservation and controls
+- [x] 15-03-PLAN.md — Source fresh-process save custody, refusal preservation and controls
 - [ ] 15-04-PLAN.md — Shared relocated installed proof and fail-closed route evidence
 - [ ] 15-05-PLAN.md — Public contract, API coverage and final local verification
 
@@ -75,6 +75,6 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 15. Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof | 2/5 | In Progress | - |
+| 15. Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof | 3/5 | In Progress | - |
 
 **Coverage:** All 9 v1.8 requirements map exactly once to Phase 15; no orphaned requirements. Historical milestones remain archived and are not requalified by this plan.
