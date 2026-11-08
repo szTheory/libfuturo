@@ -12,6 +12,30 @@ endif()
 if(NOT DEFINED EXPECTED_MUHTARI_ENABLED)
   set(EXPECTED_MUHTARI_ENABLED OFF)
 endif()
+if(NOT DEFINED EXPECTED_MUHTARI_API_REVISION)
+  if(EXPECTED_MUHTARI_ENABLED)
+    set(EXPECTED_MUHTARI_API_REVISION "7")
+  else()
+    set(EXPECTED_MUHTARI_API_REVISION "0")
+  endif()
+endif()
+if(NOT DEFINED EXPECTED_MUHTARI_VERSION)
+  if(EXPECTED_MUHTARI_ENABLED AND
+     EXPECTED_MUHTARI_API_REVISION STREQUAL "7")
+    set(EXPECTED_MUHTARI_VERSION "0.10.0")
+  else()
+    set(EXPECTED_MUHTARI_VERSION "")
+  endif()
+endif()
+if(NOT DEFINED EXPECTED_MUHTARI_SOURCE_REVISION)
+  if(EXPECTED_MUHTARI_ENABLED AND
+     EXPECTED_MUHTARI_API_REVISION STREQUAL "7")
+    set(EXPECTED_MUHTARI_SOURCE_REVISION
+      "d5fd241e3f4d701d73867cc2e465c56a6fe6793d")
+  else()
+    set(EXPECTED_MUHTARI_SOURCE_REVISION "")
+  endif()
+endif()
 file(REAL_PATH "${EXPECTED_INSTALL_PREFIX}" _expected_prefix)
 
 # A package config must reject a same-named imported core selected from a
@@ -90,6 +114,21 @@ if(EXPECTED_MUHTARI_ENABLED AND NOT libfuturo_MUHTARI_ENABLED)
 elseif(NOT EXPECTED_MUHTARI_ENABLED AND libfuturo_MUHTARI_ENABLED)
   message(FATAL_ERROR "installed package enabled Muhtari unexpectedly")
 endif()
+if(NOT libfuturo_MUHTARI_API_REVISION STREQUAL
+   EXPECTED_MUHTARI_API_REVISION OR
+   NOT libfuturo_MUHTARI_VERSION STREQUAL EXPECTED_MUHTARI_VERSION OR
+   NOT libfuturo_MUHTARI_SOURCE_REVISION STREQUAL
+       EXPECTED_MUHTARI_SOURCE_REVISION)
+  message(FATAL_ERROR
+    "installed libfuturo Muhtari identity differs from expected API=${EXPECTED_MUHTARI_API_REVISION} version=${EXPECTED_MUHTARI_VERSION} source=${EXPECTED_MUHTARI_SOURCE_REVISION}; got API=${libfuturo_MUHTARI_API_REVISION} version=${libfuturo_MUHTARI_VERSION} source=${libfuturo_MUHTARI_SOURCE_REVISION}")
+endif()
+if(NOT EXPECTED_MUHTARI_ENABLED AND
+   (NOT libfuturo_MUHTARI_API_REVISION STREQUAL "0" OR
+    NOT libfuturo_MUHTARI_VERSION STREQUAL "" OR
+    NOT libfuturo_MUHTARI_SOURCE_REVISION STREQUAL ""))
+  message(FATAL_ERROR
+    "disabled installed package claims an acquired Muhtari core")
+endif()
 
 function(assert_under_prefix candidate description)
   if(NOT EXISTS "${candidate}")
@@ -140,10 +179,16 @@ if(EXPECTED_MUHTARI_ENABLED)
     "Muhtari package version config")
   file(READ "${muhtari_DIR}/muhtariConfigVersion.cmake"
     _muhtari_version_config)
-  if(NOT _muhtari_version_config MATCHES
-     "set\\(PACKAGE_VERSION \\\"0\\.10\\.0\\\"\\)")
+  string(REPLACE "." "\\." _expected_muhtari_version_pattern
+    "${EXPECTED_MUHTARI_VERSION}")
+  if(NOT muhtari_API_REVISION STREQUAL EXPECTED_MUHTARI_API_REVISION OR
+     NOT muhtari_VERSION STREQUAL EXPECTED_MUHTARI_VERSION OR
+     NOT muhtari_SOURCE_REVISION STREQUAL
+         EXPECTED_MUHTARI_SOURCE_REVISION OR
+     NOT _muhtari_version_config MATCHES
+       "set\\(PACKAGE_VERSION \\\"${_expected_muhtari_version_pattern}\\\"\\)")
     message(FATAL_ERROR
-      "installed Muhtari package version does not match pinned version.txt (0.10.0)")
+      "installed Muhtari package metadata differs from the selected API/version/source")
   endif()
   imported_location(muhtari::muhtari _muhtari_archive)
   assert_under_prefix("${_muhtari_archive}" "Muhtari archive")
@@ -160,7 +205,7 @@ if(EXPECTED_MUHTARI_ENABLED)
   file(RELATIVE_PATH _muhtari_version_config_relative "${_expected_prefix}"
     "${muhtari_DIR}/muhtariConfigVersion.cmake")
   set(_muhtari_resolution
-    "${_muhtari_resolution}muhtari-version=0.10.0\nmuhtari-archive=${_muhtari_archive_relative}\nmuhtari-config=${_muhtari_config_relative}\nmuhtari-version-config=${_muhtari_version_config_relative}\nmuhtari-header=include/muhtari.h\nmuhtari-license=share/licenses/muhtari/LICENSE\nmuhtari-notices=share/licenses/muhtari/THIRD-PARTY-NOTICES.md\n")
+    "${_muhtari_resolution}muhtari-api=${muhtari_API_REVISION}\nmuhtari-version=${muhtari_VERSION}\nmuhtari-source=${muhtari_SOURCE_REVISION}\nmuhtari-archive=${_muhtari_archive_relative}\nmuhtari-config=${_muhtari_config_relative}\nmuhtari-version-config=${_muhtari_version_config_relative}\nmuhtari-header=include/muhtari.h\nmuhtari-license=share/licenses/muhtari/LICENSE\nmuhtari-notices=share/licenses/muhtari/THIRD-PARTY-NOTICES.md\n")
 endif()
 
 get_target_property(_public_includes libfuturo::libfuturo
@@ -305,7 +350,8 @@ target_compile_options(nesturbator_installed_link_check PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
 )
 
-if(EXPECTED_MUHTARI_ENABLED)
+if(EXPECTED_MUHTARI_ENABLED AND
+   EXPECTED_MUHTARI_API_REVISION STREQUAL "7")
   set(_muhtari_source_revision "d5fd241e3f4d701d73867cc2e465c56a6fe6793d")
   add_executable(muhtari_installed_consumer
     muhtari_session.c muhtari_fixture.h muhtari_oracle.h)
@@ -366,6 +412,24 @@ if(EXPECTED_MUHTARI_ENABLED)
     -fsanitize=address,undefined -fno-omit-frame-pointer)
   target_link_options(muhtari_save_installed_consumer PRIVATE
     -fsanitize=address,undefined)
+elseif(EXPECTED_MUHTARI_ENABLED AND
+       EXPECTED_MUHTARI_API_REVISION STREQUAL "8")
+  add_executable(muhtari_api8_consumer
+    muhtari_snapshot.c muhtari_fixture.h)
+  target_link_libraries(muhtari_api8_consumer PRIVATE
+    libfuturo::libfuturo)
+  target_compile_options(muhtari_api8_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME muhtari_api8_profile
+    COMMAND "$<TARGET_FILE:muhtari_api8_consumer>")
+  set_tests_properties(muhtari_api8_profile PROPERTIES
+    LABELS "muhtari-api8-profile"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_profile: source=d58f125297c4d63a7a8108112a5eafff6f53a76a version=0.11.1 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass"
+    TIMEOUT 30)
+elseif(EXPECTED_MUHTARI_ENABLED)
+  message(FATAL_ERROR
+    "unsupported EXPECTED_MUHTARI_API_REVISION '${EXPECTED_MUHTARI_API_REVISION}'")
 endif()
 
 add_executable(nesturbator_installed_load
