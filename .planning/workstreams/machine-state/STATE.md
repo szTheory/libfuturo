@@ -4,13 +4,13 @@ milestone: v1.8
 milestone_name: Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof
 current_phase: 15
 current_phase_name: Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof
-current_plan: 4
+current_plan: 5
 status: executing
-stopped_at: Completed 15-03-PLAN.md
-last_updated: "2026-11-08T20:01:21.028Z"
+stopped_at: Completed 15-04-PLAN.md
+last_updated: "2026-11-08T23:01:34.657Z"
 last_activity: 2026-11-08
-last_activity_desc: Plan 15-03 fresh-process checks 2/2 and evidence checks 1/1 passed; source test commit b6d0ef5.
-state_head: b6d0ef56d169aed87a31d250c3ef0237f48a0566
+last_activity_desc: full API 8 qualification passed 12/12 root CTests and both route rows; implementation commit range ends at c0384b1.
+state_head: c0384b1478d0207a2858ca782f33d196e4cd7206
 progress:
   total_phases: 1
   completed_phases: 0
@@ -25,15 +25,15 @@ progress:
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.7 roadmap](milestones/v1.7-ROADMAP.md), [requirements](milestones/v1.7-REQUIREMENTS.md), and [audit](milestones/v1.7-MILESTONE-AUDIT.md) for this workstream's latest completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for rationale, source maps, alternatives, and future identity boundaries. The v1.6, v1.5, and v1.4 archives retain earlier completed outcomes.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 15 Plan 15-03 complete: source fresh-process A/B, 28 refusal cases plus one same-length content control, oracle/capability controls, and lifecycle fault controls pass. Plan 15-04 is next for relocated installed consumers.
+**Current focus:** Phase 15 Plan 15-04 complete: source and moved-installed API 8 consumers passed the full A/B suite and the production validator accepted separate artifact-bound result rows. Plan 15-05 is next for public contract, API coverage, and final verification.
 
 ## Current Position
 
 Phase: 15 (1 of 1 in v1.8) — Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 5
 Status: Ready to execute
-Last activity: 2026-11-08 — Plan 15-03 fresh-process checks 2/2 and evidence checks 1/1 passed; source test commit b6d0ef5.
+Last activity: 2026-11-08 — full API 8 qualification passed 12/12 root CTests and both route rows; implementation commit range ends at c0384b1.
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -70,6 +70,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 15 P01 | 33 min | 3 tasks | 12 files |
 | Phase 15 P15-02 | 38min | 2 tasks | 8 files |
 | Phase 15 P15-03 | 56min | 3 tasks | 7 files |
+| Phase 15 P15-04 | 143min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -168,11 +169,11 @@ Plan 15-02 must establish the generated fixture's literal replay vector and whet
 
 ## Session Continuity
 
-**Last session:** 2026-11-08T20:01:20.623Z
-**Stopped At:** Completed 15-03-PLAN.md
-**Next actor:** Orchestrator executing Plan 15-04; maintainer at Phase 15 and milestone boundaries.
+**Last session:** 2026-11-08T23:01:34.250Z
+**Stopped At:** Completed 15-04-PLAN.md
+**Next actor:** Orchestrator executing Plan 15-05; maintainer at Phase 15 and milestone boundaries.
 **Next command:** $gsd-execute-phase 15 --ws machine-state
-**Resume File:** Plan 15-04
+**Resume File:** Plan 15-05
 
 The v1.7 records remain archived and verified. v1.8 scope, traceability, phase criteria, remaining planning choices, and current position are saved in this workstream's files. Safe to clear context after orchestrator review: these artifacts are preserved on disk, with the commit limitation stated above; no v1.8 implementation or tests have run.
 
