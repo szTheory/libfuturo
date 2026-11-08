@@ -12,6 +12,15 @@ include(CMakePackageConfigHelpers)
 option(LIBFUTURO_ENABLE_MUHTARI
   "Build and install the optional Muhtari profile" OFF)
 
+set(LIBFUTURO_MUHTARI_API_REVISION "7" CACHE STRING
+  "Select the supported Muhtari API revision (7 or 8)")
+set_property(CACHE LIBFUTURO_MUHTARI_API_REVISION PROPERTY STRINGS 7 8)
+if(NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "7" AND
+   NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "8")
+  message(FATAL_ERROR
+    "LIBFUTURO_MUHTARI_API_REVISION must be exactly 7 or 8")
+endif()
+
 include(cmake/NesturbatorProbe.cmake)
 include(cmake/NesturbatorInstrumented.cmake)
 add_instrumented_nesturbator()
@@ -22,14 +31,29 @@ endif()
 set(_required_tests "${CMAKE_BINARY_DIR}/required-tests.txt")
 set(_required_targets "${CMAKE_BINARY_DIR}/required-targets.txt")
 set(_required_route_results "${CMAKE_BINARY_DIR}/required-route-results.txt")
+set(_muhtari_api8_required_tests
+  "${CMAKE_BINARY_DIR}/muhtari-api8-required-tests.txt")
+set(_muhtari_api8_required_targets
+  "${CMAKE_BINARY_DIR}/muhtari-api8-required-targets.txt")
 file(WRITE "${_required_tests}" "")
 file(WRITE "${_required_targets}" "libfuturo\nlibfuturo_test\n")
+if(LIBFUTURO_ENABLE_MUHTARI AND
+   LIBFUTURO_MUHTARI_API_REVISION STREQUAL "8")
+  file(WRITE "${_muhtari_api8_required_tests}" "")
+  file(WRITE "${_muhtari_api8_required_targets}" "")
+endif()
 
 function(add_required_consumer_test test_name target_name)
   add_test(NAME "${test_name}" COMMAND "$<TARGET_FILE:${target_name}>" ${ARGN})
   set_tests_properties("${test_name}" PROPERTIES TIMEOUT 30)
   file(APPEND "${_required_tests}" "${test_name}\n")
   file(APPEND "${_required_targets}" "${target_name}\n")
+endfunction()
+
+function(add_muhtari_api8_consumer_test test_name target_name)
+  add_required_consumer_test("${test_name}" "${target_name}" ${ARGN})
+  file(APPEND "${_muhtari_api8_required_tests}" "${test_name}\n")
+  file(APPEND "${_muhtari_api8_required_targets}" "${target_name}\n")
 endfunction()
 
 find_package(Git QUIET)
@@ -215,6 +239,36 @@ function(lf_compute_build_fingerprint target_name result_var)
     "${LIBFUTURO_GIT_REVISION}")
   lf_build_fingerprint_record(_records "source/nesturbator-revision"
     "${_nesturbator_verified_revision}")
+  if(LIBFUTURO_ENABLE_MUHTARI AND target_name STREQUAL "libfuturo")
+    lf_build_fingerprint_record(_records "source/muhtari-api-revision"
+      "${_muhtari_verified_api_revision}")
+    lf_build_fingerprint_record(_records "source/muhtari-revision"
+      "${_muhtari_verified_revision}")
+    foreach(_property IN ITEMS SOURCES COMPILE_DEFINITIONS COMPILE_OPTIONS
+        INCLUDE_DIRECTORIES SYSTEM_INCLUDE_DIRECTORIES COMPILE_FEATURES
+        LINK_LIBRARIES INTERFACE_COMPILE_DEFINITIONS
+        INTERFACE_COMPILE_OPTIONS INTERFACE_INCLUDE_DIRECTORIES
+        INTERFACE_LINK_LIBRARIES LINK_OPTIONS C_STANDARD C_STANDARD_REQUIRED
+        C_EXTENSIONS POSITION_INDEPENDENT_CODE)
+      get_target_property(_muhtari_value muhtari "${_property}")
+      if(NOT _muhtari_value OR _muhtari_value MATCHES "-NOTFOUND$")
+        set(_muhtari_value "")
+      endif()
+      string(JOIN "\n" _muhtari_joined_value ${_muhtari_value})
+      lf_build_fingerprint_record(_records
+        "muhtari-target/${_property}" "${_muhtari_joined_value}")
+    endforeach()
+    get_cmake_property(_muhtari_cache_variables CACHE_VARIABLES)
+    foreach(_muhtari_cache_variable IN LISTS _muhtari_cache_variables)
+      if(_muhtari_cache_variable MATCHES "^MUHTARI_")
+        get_property(_muhtari_cache_value CACHE
+          "${_muhtari_cache_variable}" PROPERTY VALUE)
+        lf_build_fingerprint_record(_records
+          "muhtari-option/${_muhtari_cache_variable}"
+          "${_muhtari_cache_value}")
+      endif()
+    endforeach()
+  endif()
   list(SORT _records)
   string(JOIN "\n" _manifest ${_records})
   string(SHA256 _fingerprint "${_manifest}")
@@ -233,11 +287,29 @@ if(LIBFUTURO_ENABLE_MUHTARI)
   target_link_libraries(libfuturo PRIVATE muhtari::muhtari)
   target_compile_definitions(libfuturo PRIVATE
     LF_HAS_MUHTARI=1
+    "LF_MUHTARI_API_REVISION=${_muhtari_verified_api_revision}"
     "LF_MUHTARI_SOURCE_REVISION=\"${_muhtari_verified_revision}\"")
   set(LIBFUTURO_MUHTARI_ENABLED TRUE)
+  set(LIBFUTURO_MUHTARI_PACKAGE_API_REVISION
+    "${_muhtari_verified_api_revision}")
+  set(LIBFUTURO_MUHTARI_PACKAGE_VERSION "${_muhtari_verified_version}")
+  set(LIBFUTURO_MUHTARI_PACKAGE_SOURCE_REVISION
+    "${_muhtari_verified_revision}")
 else()
   set(LIBFUTURO_MUHTARI_ENABLED FALSE)
+  set(LIBFUTURO_MUHTARI_PACKAGE_API_REVISION "0")
+  set(LIBFUTURO_MUHTARI_PACKAGE_VERSION "")
+  set(LIBFUTURO_MUHTARI_PACKAGE_SOURCE_REVISION "")
 endif()
+set(LIBFUTURO_MUHTARI_CONFIGURED_API_REVISION
+  "${LIBFUTURO_MUHTARI_PACKAGE_API_REVISION}" CACHE INTERNAL
+  "Verified Muhtari API revision selected for this configured build" FORCE)
+set(LIBFUTURO_MUHTARI_CONFIGURED_VERSION
+  "${LIBFUTURO_MUHTARI_PACKAGE_VERSION}" CACHE INTERNAL
+  "Verified Muhtari version selected for this configured build" FORCE)
+set(LIBFUTURO_MUHTARI_CONFIGURED_SOURCE_REVISION
+  "${LIBFUTURO_MUHTARI_PACKAGE_SOURCE_REVISION}" CACHE INTERNAL
+  "Verified Muhtari source revision selected for this configured build" FORCE)
 target_include_directories(libfuturo PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
   "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
@@ -301,11 +373,6 @@ install(FILES
 install(FILES LICENSE DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/libfuturo")
 
 if(LIBFUTURO_ENABLE_MUHTARI)
-  file(STRINGS "${muhtari_SOURCE_DIR}/version.txt" _muhtari_package_version
-    LIMIT_COUNT 1)
-  if(NOT _muhtari_package_version MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
-    message(FATAL_ERROR "Pinned Muhtari version.txt is invalid")
-  endif()
   set(_muhtari_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
   configure_package_config_file(
     cmake/muhtariConfig.cmake.in
@@ -313,7 +380,7 @@ if(LIBFUTURO_ENABLE_MUHTARI)
     INSTALL_DESTINATION "${_muhtari_cmake_dir}")
   write_basic_package_version_file(
     "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfigVersion.cmake"
-    VERSION "${_muhtari_package_version}"
+    VERSION "${LIBFUTURO_MUHTARI_PACKAGE_VERSION}"
     COMPATIBILITY ExactVersion)
   install(TARGETS muhtari EXPORT muhtariTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
@@ -340,18 +407,69 @@ add_executable(synthetic_session tests/synthetic_session.c)
 target_link_libraries(synthetic_session PRIVATE libfuturo_test)
 add_required_consumer_test(synthetic_session synthetic_session)
 
-add_executable(muhtari_session tests/installed-consumer/muhtari_session.c)
-target_link_libraries(muhtari_session PRIVATE libfuturo)
-if(LIBFUTURO_ENABLE_MUHTARI)
+if(LIBFUTURO_ENABLE_MUHTARI AND
+   LIBFUTURO_MUHTARI_API_REVISION STREQUAL "8")
+  add_executable(muhtari_api8_consumer
+    tests/installed-consumer/muhtari_snapshot.c
+    tests/installed-consumer/muhtari_fixture.h)
+  target_link_libraries(muhtari_api8_consumer PRIVATE libfuturo)
+  target_compile_options(muhtari_api8_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_muhtari_api8_consumer_test(muhtari_api8_profile
+    muhtari_api8_consumer)
+  set_tests_properties(muhtari_api8_profile PROPERTIES
+    LABELS "muhtari-api8-profile"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_profile: source=d58f125297c4d63a7a8108112a5eafff6f53a76a version=0.11.1 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass"
+    TIMEOUT 30)
+endif()
+
+if(LIBFUTURO_ENABLE_MUHTARI AND
+   LIBFUTURO_MUHTARI_API_REVISION STREQUAL "8")
+  add_test(
+    NAME muhtari_api8_package_modes
+    COMMAND "${CMAKE_COMMAND}"
+      "-DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+      "-DPACKAGE_TEST_ROOT=${CMAKE_BINARY_DIR}"
+      "-DPACKAGE_C_COMPILER=${CMAKE_C_COMPILER}"
+      "-DPACKAGE_OSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}"
+      "-DPACKAGE_OSX_SYSROOT=${CMAKE_OSX_SYSROOT}"
+      "-DPACKAGE_API8_BUILD=${CMAKE_BINARY_DIR}"
+      "-DPACKAGE_API8_PREFIX=${CMAKE_INSTALL_PREFIX}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectMuhtariApi8Package.cmake")
+  file(APPEND "${_required_tests}" "muhtari_api8_package_modes\n")
+  file(APPEND "${_muhtari_api8_required_tests}"
+    "muhtari_api8_package_modes\n")
+  set_tests_properties(muhtari_api8_package_modes PROPERTIES
+    LABELS "muhtari-api8-profile"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_package_modes: default-off=api8-selector,invalid=reject api7=exact-metadata api8=exact-metadata foreign-archive=config-rejected foreign-config=redirect-rejected result=pass"
+    TIMEOUT 900)
+
+  add_test(
+    NAME muhtari_api8_contract
+    COMMAND "${CMAKE_COMMAND}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckContract.cmake")
+  file(APPEND "${_required_tests}" "muhtari_api8_contract\n")
+  file(APPEND "${_muhtari_api8_required_tests}"
+    "muhtari_api8_contract\n")
+  set_tests_properties(muhtari_api8_contract PROPERTIES
+    LABELS "muhtari-api8-contract"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and local evidence limits verified"
+    TIMEOUT 30)
+endif()
+
+if(LIBFUTURO_ENABLE_MUHTARI AND
+   LIBFUTURO_MUHTARI_API_REVISION STREQUAL "7")
+  add_executable(muhtari_session tests/installed-consumer/muhtari_session.c)
+  target_link_libraries(muhtari_session PRIVATE libfuturo)
   target_compile_definitions(muhtari_session PRIVATE
     "LIBFUTURO_MUHTARI_SOURCE_REVISION=\"${_muhtari_verified_revision}\"")
-endif()
-target_compile_options(muhtari_session PRIVATE
-  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
-  -fsanitize=address,undefined -fno-omit-frame-pointer
-)
-target_link_options(muhtari_session PRIVATE -fsanitize=address,undefined)
-if(LIBFUTURO_ENABLE_MUHTARI)
+  target_compile_options(muhtari_session PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+    -fsanitize=address,undefined -fno-omit-frame-pointer)
+  target_link_options(muhtari_session PRIVATE -fsanitize=address,undefined)
   add_required_consumer_test(muhtari_session muhtari_session)
   set_tests_properties(muhtari_session PROPERTIES
     PASS_REGULAR_EXPRESSION
@@ -455,6 +573,7 @@ if(LIBFUTURO_ENABLE_MUHTARI)
   target_link_libraries(muhtari_test_adapter PRIVATE muhtari::muhtari)
   target_compile_definitions(muhtari_test_adapter PRIVATE
     LF_MUHTARI_TESTING=1
+    "LF_MUHTARI_API_REVISION=${_muhtari_verified_api_revision}"
     "LF_MUHTARI_SOURCE_REVISION=\"${_muhtari_verified_revision}\"")
   target_compile_options(muhtari_test_adapter PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG

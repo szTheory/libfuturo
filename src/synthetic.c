@@ -26,7 +26,11 @@ static const char k_synthetic_media_identity[] = "synthetic-media-v1";
 static const char k_synthetic_configuration_id[] = "synthetic-default";
 static const char k_nesturbator_profile_id[] = "nesturbator-ntsc-v1";
 #if defined(LF_HAS_MUHTARI)
+#if LF_MUHTARI_API_REVISION == 8
+static const char k_muhtari_profile_id[] = "muhtari-ntsc-v2";
+#else
 static const char k_muhtari_profile_id[] = "muhtari-ntsc-v1";
+#endif
 #endif
 
 typedef enum lf_owner_kind {
