@@ -219,8 +219,10 @@ if [[ -z "$FOCUS" ]]; then
       'consumer=artifacts/source-build/muhtari_api8_consumer' \
       'resolution=source-build-targets-only' \
       > "$evidence_root/source-package-resolution.txt"
-    source_line=$(sed -E 's/^[[:space:]]*[0-9]+: //' "$BUILD_DIR/Testing/Temporary/LastTest.log" | grep -m 1 '^muhtari_api8_fixture_identity: bytes=')
-    checkpoint_line=$(sed -E 's/^[[:space:]]*[0-9]+: //' "$BUILD_DIR/Testing/Temporary/LastTest.log" | grep -m 1 '^event=checkpoint-close bytes=')
+    source_line=$(sed -E 's/^[[:space:]]*[0-9]+: //' "$BUILD_DIR/Testing/Temporary/LastTest.log" | \
+      awk '/^muhtari_api8_fixture_identity: bytes=/ && !found { print; found = 1 } END { if (!found) exit 1 }')
+    checkpoint_line=$(sed -E 's/^[[:space:]]*[0-9]+: //' "$BUILD_DIR/Testing/Temporary/LastTest.log" | \
+      awk '/^event=checkpoint-close bytes=/ && !found { print; found = 1 } END { if (!found) exit 1 }')
     fixture_bytes=$(printf '%s\n' "$source_line" | sed -E 's/.* bytes=([0-9]+) sha256=.*/\1/')
     fixture_digest=$(printf '%s\n' "$source_line" | sed -E 's/.* sha256=([0-9a-f]{64}) .*/\1/')
     checkpoint_bytes=$(printf '%s\n' "$checkpoint_line" | sed -E 's/^event=checkpoint-close bytes=([0-9]+) sha256=.*/\1/')
