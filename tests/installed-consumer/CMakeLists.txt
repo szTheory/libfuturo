@@ -415,7 +415,12 @@ if(EXPECTED_MUHTARI_ENABLED AND
 elseif(EXPECTED_MUHTARI_ENABLED AND
        EXPECTED_MUHTARI_API_REVISION STREQUAL "8")
   add_executable(muhtari_api8_consumer
-    muhtari_snapshot.c muhtari_fixture.h)
+    muhtari_snapshot.c
+    muhtari_fixture.h
+    muhtari_snapshot_fixture.h
+    muhtari_snapshot_oracle.h
+    muhtari_snapshot_host.h
+    muhtari_snapshot_faults.h)
   target_link_libraries(muhtari_api8_consumer PRIVATE
     libfuturo::libfuturo)
   target_compile_options(muhtari_api8_consumer PRIVATE
@@ -427,6 +432,50 @@ elseif(EXPECTED_MUHTARI_ENABLED AND
     PASS_REGULAR_EXPRESSION
       "muhtari_api8_profile: source=d58f125297c4d63a7a8108112a5eafff6f53a76a version=0.11.1 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass"
     TIMEOUT 30)
+  add_test(NAME muhtari_api8_fixture_boundary
+    COMMAND "$<TARGET_FILE:muhtari_api8_consumer>" --fixture-boundary)
+  set_tests_properties(muhtari_api8_fixture_boundary PROPERTIES
+    LABELS "muhtari-api8-installed;muhtari-api8-fixture"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_fixture_boundary: R2 frame 2 pending page and R3 frame 3 published; full-span literals verified"
+    TIMEOUT 30)
+  add_test(NAME muhtari_api8_fixture_oracle_controls
+    COMMAND "$<TARGET_FILE:muhtari_api8_consumer>" --fixture-oracle-controls)
+  set_tests_properties(muhtari_api8_fixture_oracle_controls PROPERTIES
+    LABELS "muhtari-api8-installed;muhtari-api8-fixture"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_fixture_oracle_controls: frame,video,audio,battery literals rejected"
+    TIMEOUT 30)
+  add_test(NAME muhtari_api8_snapshot_contract
+    COMMAND "$<TARGET_FILE:muhtari_api8_consumer>" --snapshot-contract)
+  set_tests_properties(muhtari_api8_snapshot_contract PROPERTIES
+    LABELS "muhtari-api8-installed;muhtari-api8-snapshot"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_snapshot_contract: capability, bounded capture, identity preflight, cross-instance replay, stale-load rejection, and receiver-local battery generation verified"
+    TIMEOUT 30)
+  add_test(NAME muhtari_api8_installed_fresh_process
+    COMMAND /bin/sh
+      "${CMAKE_CURRENT_SOURCE_DIR}/muhtari_fresh_process_supervisor.sh"
+      "$<TARGET_FILE:muhtari_api8_consumer>")
+  set_tests_properties(muhtari_api8_installed_fresh_process PROPERTIES
+    LABELS "muhtari-api8-installed;muhtari-api8-fresh-process"
+    PASS_REGULAR_EXPRESSION
+      "event=supervisor-success route=installed result=pass"
+    ENVIRONMENT
+      "LF_PROCESS_TREE_HELPER=${CMAKE_CURRENT_SOURCE_DIR}/process-tree-cleanup.sh;LF_FRESH_PROCESS_ROUTE=installed;LF_FRESH_PROCESS_TIMEOUT_SECONDS=30"
+    TIMEOUT 90)
+  add_test(NAME muhtari_api8_installed_oracle_controls
+    COMMAND /bin/sh
+      "${CMAKE_CURRENT_SOURCE_DIR}/muhtari_fresh_process_oracle_controls.sh"
+      "$<TARGET_FILE:muhtari_api8_consumer>"
+      "${CMAKE_CURRENT_SOURCE_DIR}/muhtari_fresh_process_supervisor.sh")
+  set_tests_properties(muhtari_api8_installed_oracle_controls PROPERTIES
+    LABELS "muhtari-api8-installed;muhtari-api8-fresh-process"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_installed_oracle_controls: frame,video,audio,media,capability denied result=pass"
+    ENVIRONMENT
+      "LF_PROCESS_TREE_HELPER=${CMAKE_CURRENT_SOURCE_DIR}/process-tree-cleanup.sh;LF_FRESH_PROCESS_ROUTE=installed;LF_FRESH_PROCESS_TIMEOUT_SECONDS=30"
+    TIMEOUT 90)
 elseif(EXPECTED_MUHTARI_ENABLED)
   message(FATAL_ERROR
     "unsupported EXPECTED_MUHTARI_API_REVISION '${EXPECTED_MUHTARI_API_REVISION}'")

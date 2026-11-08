@@ -23,6 +23,11 @@ if [ "$timeout_seconds" -lt 1 ]; then
   printf '%s\n' 'fresh-process timeout must be positive' >&2
   exit 2
 fi
+route=${LF_FRESH_PROCESS_ROUTE:-source}
+case $route in
+  source|installed) ;;
+  *) printf 'invalid fresh-process route: %s\n' "$route" >&2; exit 2 ;;
+esac
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-muhtari-pair.XXXXXXXX") || exit 1
 checkpoint=$scratch/checkpoint.bin
@@ -140,7 +145,7 @@ finish_child_group() {
   LF_PROCESS_TREE_ACTIVE_PID=
 }
 
-append_event 'event=supervisor-start route=source'
+append_event "event=supervisor-start route=$route"
 append_event 'event=a-start'
 launch_child a "$a_output"
 a_pid=$LF_PROCESS_TREE_ACTIVE_PID
@@ -208,6 +213,11 @@ if [ "$r3_digest" != "$a_r3_digest" ] ||
   fail a-r3-readback-mismatch
 fi
 append_event "event=selected-save-r3 bytes=$r3_bytes sha256=$r3_digest ack-sha256=$r3_ack_digest"
+awk '/^event=selected-save-commit-r3 / || /^event=checkpoint-close / ||
+     /^event=instance-destroyed$/ { print "verified_lifecycle=" $0 }' \
+  "$a_output" >> "$events"
+append_event "verified_lifecycle=process_a_pass=$(awk '/^muhtari_api8_process_a: .*result=pass$/ { print; exit }' "$a_output")"
+append_event "verified_lifecycle=event=a-exit status=$a_status"
 
 # B is not even launched until A's close, destruction and orderly zero exit
 # have been checked and its closed checkpoint independently hashed above.
@@ -240,7 +250,7 @@ if [ -n "${LF_FRESH_PROCESS_B_MODE:-}" ]; then
     fail "oracle-control-$LF_FRESH_PROCESS_B_MODE"
   fi
   append_event "event=oracle-control name=$LF_FRESH_PROCESS_B_MODE mismatch=$expected_mismatch result=pass"
-  append_event 'event=supervisor-oracle-control route=source result=pass'
+  append_event "event=supervisor-oracle-control route=$route result=pass"
   exit 0
 fi
 if [ "$b_status" -ne 0 ]; then
@@ -314,5 +324,16 @@ if [ -z "$b_commit_digest" ] || [ "$final_save_digest" != "$b_commit_digest" ] |
    [ -z "$b_commit_ack_digest" ] || [ "$b_commit_ack_digest" != "$final_save_digest" ]; then
   fail final-r2-readback-mismatch
 fi
+awk '/^event=checkpoint-reopened / ||
+     /^event=selected-save-imported-r3 / ||
+     /^event=battery-restore-r2 / ||
+     /^event=pre-rename-failure-preserved-r3 / ||
+     /^event=battery-b-refusal / ||
+     /^event=save-r2-readback-acknowledged / ||
+     /^event=guest-r3-host-save-r2 / ||
+     /^event=instance-destroyed$/ { print "verified_lifecycle=" $0 }' \
+  "$b_output" >> "$events"
+append_event "verified_lifecycle=process_b_pass=$(awk '/^muhtari_api8_process_b: .*result=pass$/ { print; exit }' "$b_output")"
+append_event "verified_lifecycle=event=b-exit status=$b_status"
 append_event "event=selected-save-r2 bytes=$(wc -c < "$selected_save" | tr -d '[:space:]') sha256=$final_save_digest ack-sha256=$final_ack_digest"
-append_event 'event=supervisor-success route=source result=pass'
+append_event "event=supervisor-success route=$route result=pass"

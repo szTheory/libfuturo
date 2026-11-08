@@ -490,6 +490,48 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
     PASS_REGULAR_EXPRESSION
       "muhtari_api8_supervisor_controls: lifecycle,ordering,custody,cleanup faults rejected result=pass"
     TIMEOUT 60)
+
+  add_test(
+    NAME muhtari_api8_validator_smoke
+    COMMAND "${CMAKE_COMMAND}"
+      -DRESULT_CASES=muhtari-api8-validator-smoke
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ValidateRequiredResults.cmake")
+  file(APPEND "${_required_tests}" "muhtari_api8_validator_smoke\n")
+  file(APPEND "${_muhtari_api8_required_tests}"
+    "muhtari_api8_validator_smoke\n")
+  set_tests_properties(muhtari_api8_validator_smoke PROPERTIES
+    LABELS "muhtari-api8-evidence"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_validator_smoke: positive source-and-installed pair accepted; smoke does not qualify"
+    TIMEOUT 30)
+
+  add_test(
+    NAME muhtari_api8_result_controls
+    COMMAND "${CMAKE_COMMAND}"
+      "-DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/muhtari_api8_result_controls.cmake")
+  file(APPEND "${_required_tests}" "muhtari_api8_result_controls\n")
+  file(APPEND "${_muhtari_api8_required_tests}" "muhtari_api8_result_controls\n")
+  set_tests_properties(muhtari_api8_result_controls PROPERTIES
+    LABELS "muhtari-api8-evidence"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_result_controls: positive pair accepted; evidence mutations rejected result=pass"
+    TIMEOUT 60)
+
+  add_test(
+    NAME muhtari_api8_relocated_consumer
+    COMMAND /bin/sh
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer/relocate-muhtari-api8.sh"
+      "${CMAKE_BINARY_DIR}")
+  file(APPEND "${_required_tests}" "muhtari_api8_relocated_consumer\n")
+  file(APPEND "${_muhtari_api8_required_tests}"
+    "muhtari_api8_relocated_consumer\n")
+  set_tests_properties(muhtari_api8_relocated_consumer PROPERTIES
+    LABELS "muhtari-api8-installed"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_relocated_consumer: route=installed tests=6 result=pass"
+    TIMEOUT 1200
+    RUN_SERIAL TRUE)
 endif()
 
 if(LIBFUTURO_ENABLE_MUHTARI AND
