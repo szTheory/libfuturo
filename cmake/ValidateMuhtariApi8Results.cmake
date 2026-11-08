@@ -336,8 +336,8 @@ function(api8_validate_route root report_path expected_route expected_run_id out
     file(READ "${root}/${_resolution_ref}" _resolution)
     file(READ "${root}/${_audit_ref}" _audit)
     if(expected_route STREQUAL "installed")
-      if(NOT _resolution MATCHES "resolution=only-moved-prefix" OR
-          NOT _resolution MATCHES "source-and-build-fallback=unavailable" OR
+      if(NOT _audit MATCHES "resolution=only-moved-prefix" OR
+          NOT _audit MATCHES "source-and-build-fallback=unavailable" OR
           NOT _audit MATCHES "libfuturo=lib/liblibfuturo[.]a" OR
           NOT _audit MATCHES "nesturbator=lib/libnesturbator[.]a" OR
           NOT _audit MATCHES "muhtari=lib/libmuhtari[.]a")
@@ -647,13 +647,13 @@ function(api8_create_smoke_fixture root route report_path)
       set(_contents "exit_status=0\nsignal=none\ntimed_out=no\n")
     elseif(_name STREQUAL "package_resolution")
       if(route STREQUAL "installed")
-        set(_contents "resolution=only-moved-prefix\nsource-and-build-fallback=unavailable during configure,build,ctest\n")
+        set(_contents "libfuturo-archive=lib/liblibfuturo.a\nnesturbator-archive=lib/libnesturbator.a\nmuhtari-enabled=TRUE\nmuhtari-api=8\nmuhtari-version=0.11.1\nmuhtari-source=d58f125297c4d63a7a8108112a5eafff6f53a76a\n")
       else()
         set(_contents "resolution=source-build-targets-only\n")
       endif()
     elseif(_name STREQUAL "link_audit")
       if(route STREQUAL "installed")
-        set(_contents "libfuturo=lib/liblibfuturo.a\nnesturbator=lib/libnesturbator.a\nmuhtari=lib/libmuhtari.a\n")
+        set(_contents "libfuturo=lib/liblibfuturo.a\nnesturbator=lib/libnesturbator.a\nmuhtari=lib/libmuhtari.a\nresolution=only-moved-prefix\nsource-and-build-fallback=unavailable-during-configure-build-ctest\n")
       else()
         set(_contents "liblibfuturo.a libnesturbator.a libmuhtari.a\n")
       endif()
