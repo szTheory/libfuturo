@@ -183,9 +183,13 @@ if [[ -z "$FOCUS" ]]; then
     cp "$BUILD_DIR/muhtari_api8_consumer" "$artifact_root/muhtari_api8_consumer"
     for source_file in muhtari_fixture.h muhtari_snapshot_fixture.h \
         muhtari_snapshot.c muhtari_snapshot_oracle.h muhtari_snapshot_host.h \
-        muhtari_snapshot_faults.h muhtari_fresh_process_supervisor.sh \
-        muhtari_fresh_process_oracle_controls.sh; do
+        muhtari_snapshot_faults.h; do
       cp "$ROOT_DIR/tests/installed-consumer/$source_file" \
+        "$evidence_root/artifacts/source-test-sources/$source_file"
+    done
+    for source_file in muhtari_fresh_process_supervisor.sh \
+        muhtari_fresh_process_oracle_controls.sh; do
+      cp "$ROOT_DIR/tests/$source_file" \
         "$evidence_root/artifacts/source-test-sources/$source_file"
     done
     cp "$ROOT_DIR/scripts/process-tree-cleanup.sh" \
