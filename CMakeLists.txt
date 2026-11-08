@@ -411,7 +411,9 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
    LIBFUTURO_MUHTARI_API_REVISION STREQUAL "8")
   add_executable(muhtari_api8_consumer
     tests/installed-consumer/muhtari_snapshot.c
-    tests/installed-consumer/muhtari_fixture.h)
+    tests/installed-consumer/muhtari_fixture.h
+    tests/installed-consumer/muhtari_snapshot_fixture.h
+    tests/installed-consumer/muhtari_snapshot_oracle.h)
   target_link_libraries(muhtari_api8_consumer PRIVATE libfuturo)
   target_compile_options(muhtari_api8_consumer PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
@@ -421,6 +423,27 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
     LABELS "muhtari-api8-profile"
     PASS_REGULAR_EXPRESSION
       "muhtari_api8_profile: source=d58f125297c4d63a7a8108112a5eafff6f53a76a version=0.11.1 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass"
+    TIMEOUT 30)
+  add_muhtari_api8_consumer_test(muhtari_api8_fixture_boundary
+    muhtari_api8_consumer --fixture-boundary)
+  set_tests_properties(muhtari_api8_fixture_boundary PROPERTIES
+    LABELS "muhtari-api8-fixture"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_fixture_boundary: R2 frame 2 pending page and R3 frame 3 published; full-span literals verified"
+    TIMEOUT 30)
+  add_muhtari_api8_consumer_test(muhtari_api8_fixture_oracle_controls
+    muhtari_api8_consumer --fixture-oracle-controls)
+  set_tests_properties(muhtari_api8_fixture_oracle_controls PROPERTIES
+    LABELS "muhtari-api8-fixture"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_fixture_oracle_controls: frame,video,audio,battery literals rejected"
+    TIMEOUT 30)
+  add_muhtari_api8_consumer_test(muhtari_api8_snapshot_contract
+    muhtari_api8_consumer --snapshot-contract)
+  set_tests_properties(muhtari_api8_snapshot_contract PROPERTIES
+    LABELS "muhtari-api8-snapshot"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_snapshot_contract: capability, bounded capture, identity preflight, cross-instance replay, stale-load rejection, and receiver-local battery generation verified"
     TIMEOUT 30)
 endif()
 

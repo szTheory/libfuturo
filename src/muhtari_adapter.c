@@ -1,14 +1,21 @@
 #include "libfuturo_internal.h"
+#include "sha256.h"
 
 #include <muhtari.h>
 
+#include <stdatomic.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 
 #ifndef LF_MUHTARI_SOURCE_REVISION
 #define LF_MUHTARI_SOURCE_REVISION "unverified"
 #endif
 #ifndef LF_MUHTARI_API_REVISION
 #define LF_MUHTARI_API_REVISION 7
+#endif
+#ifndef LF_BUILD_ID
+#define LF_BUILD_ID "unversioned"
 #endif
 
 #define LF_MUHTARI_INPUT_MASK UINT32_C(0x0000F1F1)
@@ -21,6 +28,46 @@
   ((size_t)LF_MUHTARI_VIDEO_WIDTH * (size_t)LF_MUHTARI_VIDEO_HEIGHT)
 #define LF_MUHTARI_MAX_AUDIO_SAMPLES 801U
 #define LF_MUHTARI_MAX_CONTENT_BYTES ((size_t)MUHTARI_IMAGE_SIZE_MAX)
+#define LF_MUHTARI_MAX_SNAPSHOT_BYTES ((size_t)128U * 1024U * 1024U)
+
+#if LF_MUHTARI_API_REVISION == 8
+#define LF_MUHTARI_SNAPSHOT_HEADER_BYTES 388U
+#define LF_MUHTARI_SNAPSHOT_BUILD_ID_BYTES 64U
+#define LF_MUHTARI_SNAPSHOT_LIBFUTURO_BUILD_ID_BYTES 80U
+#define LF_MUHTARI_SNAPSHOT_PROFILE_ID_BYTES 32U
+#define LF_MUHTARI_SNAPSHOT_CONFIGURATION_ID_BYTES 32U
+#define LF_MUHTARI_SNAPSHOT_OPTIONS_ID_BYTES 32U
+#define LF_MUHTARI_SNAPSHOT_CONTENT_DIGEST_BYTES 32U
+#define LF_MUHTARI_SNAPSHOT_INSTANCE_ID_BYTES 32U
+
+enum {
+  LF_MUHTARI_SNAPSHOT_MAGIC_OFFSET = 0U,
+  LF_MUHTARI_SNAPSHOT_VERSION_OFFSET = 8U,
+  LF_MUHTARI_SNAPSHOT_HEADER_SIZE_OFFSET = 12U,
+  LF_MUHTARI_SNAPSHOT_TOTAL_SIZE_OFFSET = 16U,
+  LF_MUHTARI_SNAPSHOT_NATIVE_SIZE_OFFSET = 24U,
+  LF_MUHTARI_SNAPSHOT_STATE_FORMAT_OFFSET = 32U,
+  LF_MUHTARI_SNAPSHOT_CORE_ABI_OFFSET = 36U,
+  LF_MUHTARI_SNAPSHOT_BEHAVIOR_REVISION_OFFSET = 40U,
+  LF_MUHTARI_SNAPSHOT_BUILD_ID_OFFSET = 44U,
+  LF_MUHTARI_SNAPSHOT_LIBFUTURO_BUILD_ID_OFFSET = 108U,
+  LF_MUHTARI_SNAPSHOT_PROFILE_ID_OFFSET = 188U,
+  LF_MUHTARI_SNAPSHOT_CONFIGURATION_ID_OFFSET = 220U,
+  LF_MUHTARI_SNAPSHOT_OPTIONS_ID_OFFSET = 252U,
+  LF_MUHTARI_SNAPSHOT_CONTENT_DIGEST_OFFSET = 284U,
+  LF_MUHTARI_SNAPSHOT_INSTANCE_ID_OFFSET = 316U,
+  LF_MUHTARI_SNAPSHOT_LOAD_EPOCH_OFFSET = 348U,
+  LF_MUHTARI_SNAPSHOT_CONTENT_SIZE_OFFSET = 356U,
+  LF_MUHTARI_SNAPSHOT_CUMULATIVE_FRAMES_OFFSET = 364U,
+  LF_MUHTARI_SNAPSHOT_PENDING_BUTTONS_OFFSET = 372U,
+  LF_MUHTARI_SNAPSHOT_FLAGS_OFFSET = 376U,
+  LF_MUHTARI_SNAPSHOT_RESERVED_OFFSET = 380U,
+  LF_MUHTARI_SNAPSHOT_API_REVISION_OFFSET = 384U,
+  LF_MUHTARI_SNAPSHOT_FLAG_POSITIVE_ADVANCE = 1U,
+  LF_MUHTARI_SNAPSHOT_FLAG_HALTED = 2U,
+  LF_MUHTARI_SNAPSHOT_KNOWN_FLAGS = 3U,
+};
+#endif
 
 #if LF_MUHTARI_API_REVISION == 8
 static const char k_profile_id[] = "muhtari-ntsc-v2";
@@ -33,6 +80,49 @@ static const char k_battery_configuration_id[] =
     "muhtari-ntsc-battery-diagnostic";
 static const char k_battery_identity[] = "muhtari-battery-v1";
 static const char k_build_id[] = "muhtari-" LF_MUHTARI_SOURCE_REVISION;
+#if LF_MUHTARI_API_REVISION == 8
+static const char k_libfuturo_build_id[] = LF_BUILD_ID;
+static const char k_options_id[] = "muhtari-api8-options-none-v1";
+static const uint8_t k_muhtari_fixture_digest[32] = {
+    0x13U, 0x6cU, 0xbeU, 0xadU, 0x3dU, 0xa4U, 0xbdU, 0xe2U,
+    0x4eU, 0xa2U, 0x3aU, 0xcfU, 0x36U, 0xebU, 0x8dU, 0xaaU,
+    0xccU, 0xedU, 0x88U, 0x07U, 0x4bU, 0xbeU, 0x02U, 0x18U,
+    0x88U, 0xaaU, 0x4eU, 0x17U, 0xd9U, 0x87U, 0x19U, 0x5eU};
+static const uint8_t k_snapshot_magic[8] = {'L', 'F', 'M', 'U', '8', 'S', '1', 0};
+static _Atomic uint64_t g_next_instance_sequence = 1U;
+static void snapshot_put_u64(uint8_t output[8], uint64_t value);
+#endif
+
+#if LF_MUHTARI_API_REVISION == 8
+static void initialize_instance_identity(
+    uint8_t identity[LF_MUHTARI_SNAPSHOT_INSTANCE_ID_BYTES]) {
+  struct timespec now = {0, 0};
+  const uint64_t process_id = (uint64_t)(unsigned long)getpid();
+  const uint64_t sequence = atomic_fetch_add_explicit(
+      &g_next_instance_sequence, 1U, memory_order_relaxed);
+  uint64_t seconds = 0U;
+  uint64_t nanoseconds = 0U;
+  if (clock_gettime(CLOCK_MONOTONIC, &now) == 0) {
+    seconds = (uint64_t)now.tv_sec;
+    nanoseconds = (uint64_t)now.tv_nsec;
+  } else if (timespec_get(&now, TIME_UTC) == TIME_UTC) {
+    seconds = (uint64_t)now.tv_sec;
+    nanoseconds = (uint64_t)now.tv_nsec;
+  }
+  snapshot_put_u64(identity, process_id);
+  snapshot_put_u64(identity + 8U, seconds);
+  snapshot_put_u64(identity + 16U, nanoseconds);
+  snapshot_put_u64(identity + 24U, sequence);
+}
+
+static int is_qualified_snapshot_content(const uint8_t *content,
+                                         size_t content_bytes,
+                                         const uint8_t digest[32]) {
+  return content != NULL && content_bytes == 16512U && digest != NULL &&
+         memcmp(digest, k_muhtari_fixture_digest,
+                sizeof(k_muhtari_fixture_digest)) == 0;
+}
+#endif
 
 struct lf_muhtari_state {
   lf_allocate_fn allocate;
@@ -44,6 +134,12 @@ struct lf_muhtari_state {
   uint64_t cumulative_frames;
   uint32_t pending_buttons;
   size_t content_size_bytes;
+#if LF_MUHTARI_API_REVISION == 8
+  uint64_t successful_load_epoch;
+  uint8_t instance_identity[LF_MUHTARI_SNAPSHOT_INSTANCE_ID_BYTES];
+  uint8_t content_digest[LF_MUHTARI_SNAPSHOT_CONTENT_DIGEST_BYTES];
+  int qualified_snapshot_route;
+#endif
   lf_muhtari_configuration configuration;
   int loaded;
   int halted;
@@ -281,6 +377,9 @@ lf_status lf_muhtari_create(lf_allocate_fn allocate,
     return LF_RESOURCE_EXHAUSTED;
   }
   memset(state, 0, sizeof(*state));
+#if LF_MUHTARI_API_REVISION == 8
+  initialize_instance_identity(state->instance_identity);
+#endif
   state->allocate = allocate;
   state->deallocate = deallocate;
   state->allocator_context = allocator_context;
@@ -333,6 +432,10 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
   lf_muhtari_configuration configuration =
       LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT;
   muhtari_status core_status = MUHTARI_STATUS_OK;
+#if LF_MUHTARI_API_REVISION == 8
+  uint8_t candidate_content_digest[LF_MUHTARI_SNAPSHOT_CONTENT_DIGEST_BYTES];
+  int qualified_snapshot_route = 0;
+#endif
   if (out == NULL || out->struct_size != sizeof(*out)) {
     return LF_INVALID_ARGUMENT;
   }
@@ -355,6 +458,20 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
   if (request->content_size_bytes > LF_MUHTARI_MAX_CONTENT_BYTES) {
     return LF_LIMIT_EXCEEDED;
   }
+#if LF_MUHTARI_API_REVISION == 8
+  if (state->successful_load_epoch == UINT64_MAX) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  if (!lf_sha256_bytes(request->content_data, request->content_size_bytes,
+                       candidate_content_digest)) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  qualified_snapshot_route =
+      configuration == LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC &&
+      is_qualified_snapshot_content(request->content_data,
+                                    request->content_size_bytes,
+                                    candidate_content_digest);
+#endif
   if (read_profile_info(state->core, &info) != LF_OK) {
     return LF_UNSUPPORTED;
   }
@@ -379,6 +496,12 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
     return map_core_status(core_status);
   }
 
+#if LF_MUHTARI_API_REVISION == 8
+  state->successful_load_epoch += 1U;
+  memcpy(state->content_digest, candidate_content_digest,
+         sizeof(state->content_digest));
+  state->qualified_snapshot_route = qualified_snapshot_route;
+#endif
   state->loaded = 1;
   state->halted = 0;
   state->content_size_bytes = request->content_size_bytes;
@@ -645,5 +768,394 @@ void lf_muhtari_test_seed_progress(lf_muhtari_state *state, uint64_t frames) {
   if (state != NULL) {
     state->cumulative_frames = frames;
   }
+}
+#endif
+
+#if LF_MUHTARI_API_REVISION == 8
+static void snapshot_put_u32(uint8_t output[4], uint32_t value) {
+  size_t index = 0U;
+  for (index = 0U; index < 4U; ++index) {
+    output[index] = (uint8_t)(value >> (unsigned int)(index * 8U));
+  }
+}
+
+static uint32_t snapshot_get_u32(const uint8_t input[4]) {
+  uint32_t value = 0U;
+  size_t index = 0U;
+  for (index = 0U; index < 4U; ++index) {
+    value |= (uint32_t)input[index] << (unsigned int)(index * 8U);
+  }
+  return value;
+}
+
+static void snapshot_put_u64(uint8_t output[8], uint64_t value) {
+  size_t index = 0U;
+  for (index = 0U; index < 8U; ++index) {
+    output[index] = (uint8_t)(value >> (unsigned int)(index * 8U));
+  }
+}
+
+static uint64_t snapshot_get_u64(const uint8_t input[8]) {
+  uint64_t value = 0U;
+  size_t index = 0U;
+  for (index = 0U; index < 8U; ++index) {
+    value |= (uint64_t)input[index] << (unsigned int)(index * 8U);
+  }
+  return value;
+}
+
+static int snapshot_size_to_u64(size_t value, uint64_t *out) {
+  if (out == NULL) {
+    return 0;
+  }
+#if SIZE_MAX > UINT64_MAX
+  if (value > (size_t)UINT64_MAX) {
+    return 0;
+  }
+#endif
+  *out = (uint64_t)value;
+  return 1;
+}
+
+static int snapshot_u64_to_size(uint64_t value, size_t *out) {
+  if (out == NULL) {
+    return 0;
+  }
+#if SIZE_MAX < UINT64_MAX
+  if (value > (uint64_t)SIZE_MAX) {
+    return 0;
+  }
+#endif
+  *out = (size_t)value;
+  return 1;
+}
+
+static int snapshot_write_identity(uint8_t *destination, size_t capacity,
+                                   const char *identity) {
+  size_t length = 0U;
+  if (destination == NULL || identity == NULL) {
+    return 0;
+  }
+  length = strlen(identity);
+  if (length >= capacity) {
+    return 0;
+  }
+  memset(destination, 0, capacity);
+  memcpy(destination, identity, length);
+  return 1;
+}
+
+static int snapshot_identity_matches(const uint8_t *encoded, size_t capacity,
+                                     const char *identity) {
+  size_t length = 0U;
+  size_t index = 0U;
+  if (encoded == NULL || identity == NULL) {
+    return 0;
+  }
+  length = strlen(identity);
+  if (length >= capacity || memcmp(encoded, identity, length) != 0) {
+    return 0;
+  }
+  for (index = length; index < capacity; ++index) {
+    if (encoded[index] != 0U) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int snapshot_identity_is_zero(const uint8_t *encoded, size_t bytes) {
+  size_t index = 0U;
+  if (encoded == NULL) {
+    return 0;
+  }
+  for (index = 0U; index < bytes; ++index) {
+    if (encoded[index] != 0U) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static uint32_t snapshot_continuation_flags(const lf_muhtari_state *state) {
+  uint32_t flags = 0U;
+  if (state->positive_advance_started) {
+    flags |= LF_MUHTARI_SNAPSHOT_FLAG_POSITIVE_ADVANCE;
+  }
+  if (state->halted) {
+    flags |= LF_MUHTARI_SNAPSHOT_FLAG_HALTED;
+  }
+  return flags;
+}
+
+static int snapshot_continuation_is_valid(uint64_t cumulative_frames,
+                                          uint32_t pending_buttons,
+                                          uint32_t flags) {
+  const int positive_advance_started =
+      (flags & LF_MUHTARI_SNAPSHOT_FLAG_POSITIVE_ADVANCE) != 0U;
+  const int halted = (flags & LF_MUHTARI_SNAPSHOT_FLAG_HALTED) != 0U;
+  return (flags & ~(uint32_t)LF_MUHTARI_SNAPSHOT_KNOWN_FLAGS) == 0U &&
+         (pending_buttons & ~LF_MUHTARI_DIAGNOSTIC_INPUT_MASK) == 0U &&
+         cumulative_frames <= (uint64_t)UINT32_MAX &&
+         !((halted || cumulative_frames > 0U) &&
+           !positive_advance_started);
+}
+
+static lf_status get_snapshot_native_size(lf_muhtari_state *state,
+                                          size_t *native_bytes,
+                                          size_t *total_bytes) {
+  muhtari_battery_info battery;
+  size_t state_bytes = 0U;
+  lf_status status = LF_OK;
+  if (state == NULL || native_bytes == NULL || total_bytes == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (!state->loaded) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (state->configuration !=
+          LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC ||
+      !state->qualified_snapshot_route) {
+    return LF_UNSUPPORTED;
+  }
+  status = get_battery_span(state, &battery);
+  if (status != LF_OK) {
+    return status;
+  }
+  state_bytes = muhtari_state_size(state->core);
+  if (state_bytes == 0U) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (state_bytes > LF_MUHTARI_MAX_SNAPSHOT_BYTES -
+                        (size_t)LF_MUHTARI_SNAPSHOT_HEADER_BYTES) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  *native_bytes = state_bytes;
+  *total_bytes = (size_t)LF_MUHTARI_SNAPSHOT_HEADER_BYTES + state_bytes;
+  return LF_OK;
+}
+
+static int snapshot_build_header(
+    const lf_muhtari_state *state, size_t native_bytes, size_t total_bytes,
+    uint8_t header[LF_MUHTARI_SNAPSHOT_HEADER_BYTES]) {
+  uint64_t total_bytes_u64 = 0U;
+  uint64_t native_bytes_u64 = 0U;
+  uint64_t content_size_u64 = 0U;
+  if (state == NULL || header == NULL ||
+      !snapshot_size_to_u64(total_bytes, &total_bytes_u64) ||
+      !snapshot_size_to_u64(native_bytes, &native_bytes_u64) ||
+      !snapshot_size_to_u64(state->content_size_bytes, &content_size_u64)) {
+    return 0;
+  }
+  memset(header, 0, LF_MUHTARI_SNAPSHOT_HEADER_BYTES);
+  memcpy(header + LF_MUHTARI_SNAPSHOT_MAGIC_OFFSET, k_snapshot_magic,
+         sizeof(k_snapshot_magic));
+  snapshot_put_u32(header + LF_MUHTARI_SNAPSHOT_VERSION_OFFSET, 1U);
+  snapshot_put_u32(header + LF_MUHTARI_SNAPSHOT_HEADER_SIZE_OFFSET,
+                   LF_MUHTARI_SNAPSHOT_HEADER_BYTES);
+  snapshot_put_u64(header + LF_MUHTARI_SNAPSHOT_TOTAL_SIZE_OFFSET,
+                   total_bytes_u64);
+  snapshot_put_u64(header + LF_MUHTARI_SNAPSHOT_NATIVE_SIZE_OFFSET,
+                   native_bytes_u64);
+  snapshot_put_u32(header + LF_MUHTARI_SNAPSHOT_STATE_FORMAT_OFFSET, 1U);
+  snapshot_put_u32(header + LF_MUHTARI_SNAPSHOT_CORE_ABI_OFFSET, 1U);
+  snapshot_put_u32(header + LF_MUHTARI_SNAPSHOT_BEHAVIOR_REVISION_OFFSET,
+                   6U);
+  if (!snapshot_write_identity(
+          header + LF_MUHTARI_SNAPSHOT_BUILD_ID_OFFSET,
+          LF_MUHTARI_SNAPSHOT_BUILD_ID_BYTES, k_build_id) ||
+      !snapshot_write_identity(
+          header + LF_MUHTARI_SNAPSHOT_LIBFUTURO_BUILD_ID_OFFSET,
+          LF_MUHTARI_SNAPSHOT_LIBFUTURO_BUILD_ID_BYTES,
+          k_libfuturo_build_id) ||
+      !snapshot_write_identity(
+          header + LF_MUHTARI_SNAPSHOT_PROFILE_ID_OFFSET,
+          LF_MUHTARI_SNAPSHOT_PROFILE_ID_BYTES, k_profile_id) ||
+      !snapshot_write_identity(
+          header + LF_MUHTARI_SNAPSHOT_CONFIGURATION_ID_OFFSET,
+          LF_MUHTARI_SNAPSHOT_CONFIGURATION_ID_BYTES,
+          k_battery_configuration_id) ||
+      !snapshot_write_identity(
+          header + LF_MUHTARI_SNAPSHOT_OPTIONS_ID_OFFSET,
+          LF_MUHTARI_SNAPSHOT_OPTIONS_ID_BYTES, k_options_id)) {
+    return 0;
+  }
+  memcpy(header + LF_MUHTARI_SNAPSHOT_CONTENT_DIGEST_OFFSET,
+         state->content_digest, sizeof(state->content_digest));
+  memcpy(header + LF_MUHTARI_SNAPSHOT_INSTANCE_ID_OFFSET,
+         state->instance_identity, sizeof(state->instance_identity));
+  snapshot_put_u64(header + LF_MUHTARI_SNAPSHOT_LOAD_EPOCH_OFFSET,
+                   state->successful_load_epoch);
+  snapshot_put_u64(header + LF_MUHTARI_SNAPSHOT_CONTENT_SIZE_OFFSET,
+                   content_size_u64);
+  snapshot_put_u64(header + LF_MUHTARI_SNAPSHOT_CUMULATIVE_FRAMES_OFFSET,
+                   state->cumulative_frames);
+  snapshot_put_u32(header + LF_MUHTARI_SNAPSHOT_PENDING_BUTTONS_OFFSET,
+                   state->pending_buttons);
+  snapshot_put_u32(header + LF_MUHTARI_SNAPSHOT_FLAGS_OFFSET,
+                   snapshot_continuation_flags(state));
+  snapshot_put_u32(header + LF_MUHTARI_SNAPSHOT_API_REVISION_OFFSET, 8U);
+  return 1;
+}
+
+lf_status lf_muhtari_get_snapshot_size(lf_muhtari_state *state,
+                                       size_t *required_bytes) {
+  size_t native_bytes = 0U;
+  size_t total_bytes = 0U;
+  lf_status status = LF_OK;
+  if (required_bytes == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  status = get_snapshot_native_size(state, &native_bytes, &total_bytes);
+  (void)native_bytes;
+  if (status != LF_OK) {
+    return status;
+  }
+  *required_bytes = total_bytes;
+  return LF_OK;
+}
+
+lf_status lf_muhtari_capture_snapshot(lf_muhtari_state *state,
+                                       uint8_t *destination,
+                                       size_t capacity_bytes) {
+  uint8_t header[LF_MUHTARI_SNAPSHOT_HEADER_BYTES];
+  size_t native_bytes = 0U;
+  size_t total_bytes = 0U;
+  muhtari_status core_status = MUHTARI_STATUS_OK;
+  lf_status status = LF_OK;
+  if (state == NULL || destination == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  status = get_snapshot_native_size(state, &native_bytes, &total_bytes);
+  if (status != LF_OK) {
+    return status;
+  }
+  if (capacity_bytes < total_bytes) {
+    return LF_BUFFER_TOO_SMALL;
+  }
+  if (!snapshot_build_header(state, native_bytes, total_bytes, header)) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  core_status = muhtari_save_state(
+      state->core, destination + LF_MUHTARI_SNAPSHOT_HEADER_BYTES,
+      native_bytes);
+  if (core_status != MUHTARI_STATUS_OK) {
+    return map_core_status(core_status);
+  }
+  memcpy(destination, header, sizeof(header));
+  return LF_OK;
+}
+
+lf_status lf_muhtari_restore_snapshot(lf_muhtari_state *state,
+                                       const uint8_t *source,
+                                       size_t extent_bytes) {
+  uint64_t total_bytes_u64 = 0U;
+  uint64_t native_bytes_u64 = 0U;
+  uint64_t content_size_u64 = 0U;
+  uint64_t cumulative_frames = 0U;
+  uint64_t expected_content_size_u64 = 0U;
+  uint32_t pending_buttons = 0U;
+  uint32_t flags = 0U;
+  size_t encoded_total_bytes = 0U;
+  size_t encoded_native_bytes = 0U;
+  size_t expected_native_bytes = 0U;
+  size_t expected_total_bytes = 0U;
+  muhtari_status core_status = MUHTARI_STATUS_OK;
+  lf_status status = LF_OK;
+  int same_instance_origin = 0;
+  if (state == NULL || source == NULL || extent_bytes == 0U) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (extent_bytes > LF_MUHTARI_MAX_SNAPSHOT_BYTES) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  if (extent_bytes < (size_t)LF_MUHTARI_SNAPSHOT_HEADER_BYTES) {
+    return LF_INVALID_ARGUMENT;
+  }
+  status = get_snapshot_native_size(state, &expected_native_bytes,
+                                    &expected_total_bytes);
+  if (status != LF_OK) {
+    return status;
+  }
+  if (memcmp(source + LF_MUHTARI_SNAPSHOT_MAGIC_OFFSET, k_snapshot_magic,
+             sizeof(k_snapshot_magic)) != 0 ||
+      snapshot_get_u32(source + LF_MUHTARI_SNAPSHOT_VERSION_OFFSET) != 1U ||
+      snapshot_get_u32(source + LF_MUHTARI_SNAPSHOT_HEADER_SIZE_OFFSET) !=
+          (uint32_t)LF_MUHTARI_SNAPSHOT_HEADER_BYTES) {
+    return LF_INVALID_ARGUMENT;
+  }
+  total_bytes_u64 =
+      snapshot_get_u64(source + LF_MUHTARI_SNAPSHOT_TOTAL_SIZE_OFFSET);
+  native_bytes_u64 =
+      snapshot_get_u64(source + LF_MUHTARI_SNAPSHOT_NATIVE_SIZE_OFFSET);
+  content_size_u64 =
+      snapshot_get_u64(source + LF_MUHTARI_SNAPSHOT_CONTENT_SIZE_OFFSET);
+  cumulative_frames =
+      snapshot_get_u64(source + LF_MUHTARI_SNAPSHOT_CUMULATIVE_FRAMES_OFFSET);
+  pending_buttons =
+      snapshot_get_u32(source + LF_MUHTARI_SNAPSHOT_PENDING_BUTTONS_OFFSET);
+  flags = snapshot_get_u32(source + LF_MUHTARI_SNAPSHOT_FLAGS_OFFSET);
+  same_instance_origin =
+      memcmp(source + LF_MUHTARI_SNAPSHOT_INSTANCE_ID_OFFSET,
+             state->instance_identity, sizeof(state->instance_identity)) == 0;
+  if (!snapshot_size_to_u64(state->content_size_bytes,
+                            &expected_content_size_u64) ||
+      !snapshot_u64_to_size(total_bytes_u64, &encoded_total_bytes) ||
+      !snapshot_u64_to_size(native_bytes_u64, &encoded_native_bytes) ||
+      encoded_total_bytes != extent_bytes ||
+      encoded_total_bytes != expected_total_bytes ||
+      encoded_native_bytes != expected_native_bytes ||
+      encoded_native_bytes > LF_MUHTARI_MAX_SNAPSHOT_BYTES -
+                                 (size_t)LF_MUHTARI_SNAPSHOT_HEADER_BYTES ||
+      encoded_native_bytes + (size_t)LF_MUHTARI_SNAPSHOT_HEADER_BYTES !=
+          encoded_total_bytes ||
+      snapshot_get_u32(source + LF_MUHTARI_SNAPSHOT_STATE_FORMAT_OFFSET) !=
+          1U ||
+      snapshot_get_u32(source + LF_MUHTARI_SNAPSHOT_CORE_ABI_OFFSET) != 1U ||
+      snapshot_get_u32(source +
+                       LF_MUHTARI_SNAPSHOT_BEHAVIOR_REVISION_OFFSET) != 6U ||
+      snapshot_get_u32(source +
+                       LF_MUHTARI_SNAPSHOT_API_REVISION_OFFSET) != 8U ||
+      !snapshot_identity_matches(
+          source + LF_MUHTARI_SNAPSHOT_BUILD_ID_OFFSET,
+          LF_MUHTARI_SNAPSHOT_BUILD_ID_BYTES, k_build_id) ||
+      !snapshot_identity_matches(
+          source + LF_MUHTARI_SNAPSHOT_LIBFUTURO_BUILD_ID_OFFSET,
+          LF_MUHTARI_SNAPSHOT_LIBFUTURO_BUILD_ID_BYTES,
+          k_libfuturo_build_id) ||
+      !snapshot_identity_matches(
+          source + LF_MUHTARI_SNAPSHOT_PROFILE_ID_OFFSET,
+          LF_MUHTARI_SNAPSHOT_PROFILE_ID_BYTES, k_profile_id) ||
+      !snapshot_identity_matches(
+          source + LF_MUHTARI_SNAPSHOT_CONFIGURATION_ID_OFFSET,
+          LF_MUHTARI_SNAPSHOT_CONFIGURATION_ID_BYTES,
+          k_battery_configuration_id) ||
+      !snapshot_identity_matches(
+          source + LF_MUHTARI_SNAPSHOT_OPTIONS_ID_OFFSET,
+          LF_MUHTARI_SNAPSHOT_OPTIONS_ID_BYTES, k_options_id) ||
+      memcmp(source + LF_MUHTARI_SNAPSHOT_CONTENT_DIGEST_OFFSET,
+             state->content_digest, sizeof(state->content_digest)) != 0 ||
+      (same_instance_origin &&
+       snapshot_get_u64(source + LF_MUHTARI_SNAPSHOT_LOAD_EPOCH_OFFSET) !=
+           state->successful_load_epoch) ||
+      content_size_u64 != expected_content_size_u64 ||
+      snapshot_get_u32(source + LF_MUHTARI_SNAPSHOT_RESERVED_OFFSET) != 0U ||
+      !snapshot_continuation_is_valid(cumulative_frames, pending_buttons,
+                                      flags)) {
+    return LF_INVALID_ARGUMENT;
+  }
+  core_status = muhtari_load_state(
+      state->core, source + LF_MUHTARI_SNAPSHOT_HEADER_BYTES,
+      encoded_native_bytes);
+  if (core_status != MUHTARI_STATUS_OK) {
+    return map_core_status(core_status);
+  }
+  state->cumulative_frames = cumulative_frames;
+  state->pending_buttons = pending_buttons;
+  state->positive_advance_started =
+      state->positive_advance_started ||
+      ((flags & LF_MUHTARI_SNAPSHOT_FLAG_POSITIVE_ADVANCE) != 0U);
+  state->halted = (flags & LF_MUHTARI_SNAPSHOT_FLAG_HALTED) != 0U;
+  return LF_OK;
 }
 #endif
