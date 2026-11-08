@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 include("${CMAKE_CURRENT_LIST_DIR}/CheckMacOSHostEvidence.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/ValidateMuhtariApi8Results.cmake")
 
 function(evaluate_result applicability outcome registered enabled executed proof report output_accepted output_required_pass)
   if(NOT applicability MATCHES "^(required|advisory|unsupported)$")
@@ -1930,6 +1931,59 @@ function(assert_battery_report_mutation name consumer_name report old_fragment n
   endif()
   assert_consumer_control("${name}" "${consumer_name}" "${_mutated_report}" reject)
 endfunction()
+
+if(RESULT_CASES STREQUAL "muhtari-api8-validator-smoke")
+  string(RANDOM LENGTH 12 ALPHABET 0123456789abcdef _smoke_nonce)
+  set(_smoke_root "${CMAKE_CURRENT_BINARY_DIR}/muhtari-api8-validator-smoke-${_smoke_nonce}")
+  file(MAKE_DIRECTORY "${_smoke_root}")
+  api8_create_smoke_fixture("${_smoke_root}" source
+    "${_smoke_root}/source-route.report")
+  api8_create_smoke_fixture("${_smoke_root}" installed
+    "${_smoke_root}/installed-route.report")
+  api8_validate_pair("${_smoke_root}"
+    "${_smoke_root}/source-route.report"
+    "${_smoke_root}/installed-route.report" api8-smoke _smoke_valid _smoke_reason)
+  if(NOT _smoke_valid)
+    message(FATAL_ERROR "API 8 validator smoke rejected its positive pair: ${_smoke_reason}")
+  endif()
+  api8_validate_pair("${_smoke_root}"
+    "${_smoke_root}/source-route.report"
+    "${_smoke_root}/missing-installed-route.report" api8-smoke _missing_valid _missing_reason)
+  if(_missing_valid)
+    message(FATAL_ERROR "API 8 validator smoke accepted a pair with an absent installed route")
+  endif()
+  message(STATUS "muhtari_api8_validator_smoke: positive source-and-installed pair accepted; smoke does not qualify")
+  file(REMOVE_RECURSE "${_smoke_root}")
+  return()
+elseif(RESULT_CASES STREQUAL "muhtari-api8-actual")
+  foreach(_required_var API8_EVIDENCE_ROOT API8_RUN_ID API8_SOURCE_REPORT
+      API8_INSTALLED_REPORT API8_RESULT_OUTPUT)
+    if(NOT DEFINED ${_required_var} OR "${${_required_var}}" STREQUAL "")
+      message(FATAL_ERROR "${_required_var} is required for API 8 actual result validation")
+    endif()
+  endforeach()
+  api8_validate_pair("${API8_EVIDENCE_ROOT}" "${API8_SOURCE_REPORT}"
+    "${API8_INSTALLED_REPORT}" "${API8_RUN_ID}" _api8_valid _api8_reason)
+  file(WRITE "${API8_RESULT_OUTPUT}"
+    "kind|name|applicability|outcome|detail|registered|enabled|executed|proof|result_ref\n")
+  if(_api8_valid)
+    foreach(_route IN ITEMS source installed)
+      set(_route_report "${API8_EVIDENCE_ROOT}/${_route}-route.report")
+      file(RELATIVE_PATH _route_ref "${API8_EVIDENCE_ROOT}" "${_route_report}")
+      file(SHA256 "${_route_report}" _route_digest)
+      file(APPEND "${API8_RESULT_OUTPUT}"
+        "required|${_route}_muhtari_api8_fresh_process|required|passed|report_sha256=sha256:${_route_digest};route-bound-artifacts-and-current-ctest|TRUE|TRUE|TRUE|TRUE|${_route_ref},${_route}-route-report-identity.txt\n")
+    endforeach()
+    message(STATUS "muhtari_api8_actual_results: source and installed routes independently verified result=qualification")
+  else()
+    file(APPEND "${API8_RESULT_OUTPUT}"
+      "required|source_muhtari_api8_fresh_process|required|failed|${_api8_reason}|TRUE|TRUE|FALSE|FALSE|${API8_SOURCE_REPORT}\n")
+    file(APPEND "${API8_RESULT_OUTPUT}"
+      "required|installed_muhtari_api8_fresh_process|required|failed|${_api8_reason}|TRUE|TRUE|FALSE|FALSE|${API8_INSTALLED_REPORT}\n")
+    message(FATAL_ERROR "API 8 actual result validation failed: ${_api8_reason}")
+  endif()
+  return()
+endif()
 
 if(RESULT_CASES STREQUAL "all")
   assert_control(baseline required passed TRUE TRUE TRUE TRUE TRUE accept)

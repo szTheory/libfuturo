@@ -8,6 +8,11 @@ if [ -z "$consumer" ] || [ ! -x "$consumer" ] || [ ! -r "$supervisor" ]; then
   printf '%s\n' "usage: $0 <consumer-executable> <supervisor-script>" >&2
   exit 2
 fi
+route=${LF_FRESH_PROCESS_ROUTE:-source}
+case $route in
+  source|installed) ;;
+  *) printf 'invalid fresh-process route: %s\n' "$route" >&2; exit 2 ;;
+esac
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-muhtari-oracle-controls.XXXXXXXX") || exit 1
 trap 'rm -rf -- "$scratch"' EXIT HUP INT TERM
@@ -27,7 +32,7 @@ for oracle in frame video audio media; do
   status=$?
   if [ "$status" -ne 0 ] ||
      ! grep -q "^event=oracle-control name=$oracle .* result=pass$" "$output" ||
-     ! grep -q '^event=supervisor-oracle-control route=source result=pass$' "$output"; then
+     ! grep -q "^event=supervisor-oracle-control route=$route result=pass$" "$output"; then
     fail "wrong-$oracle did not fail at the intended B assertion" "$output"
   fi
 done
@@ -51,4 +56,5 @@ for stage in a b; do
   done
 done
 
-printf '%s\n' 'muhtari_api8_source_oracle_controls: frame,video,audio,media,capability denied result=pass'
+printf 'muhtari_api8_%s_oracle_controls: frame,video,audio,media,capability denied result=pass\n' \
+  "$route"
