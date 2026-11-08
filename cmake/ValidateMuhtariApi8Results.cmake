@@ -603,8 +603,7 @@ function(api8_validate_pair root source_report installed_report run_id output_ok
         replay_video_sha256 replay_pcm_sha256 replay_battery replay_battery_sha256
         snapshot_r2_battery_sha256 fixture_generator_sha256 fixture_base_sha256
         consumer_source_sha256 snapshot_oracle_sha256 supervisor_sha256
-        process_tree_helper_sha256 oracle_controls_sha256 fixture_bytes fixture_sha256
-        checkpoint_bytes checkpoint_sha256)
+        process_tree_helper_sha256 oracle_controls_sha256 fixture_bytes fixture_sha256)
       api8_unique_value("${_source}" "${_key}" _source_value _source_unique)
       api8_unique_value("${_installed}" "${_key}" _installed_value _installed_unique)
       if(NOT _source_unique OR NOT _installed_unique OR
@@ -622,6 +621,12 @@ endfunction()
 function(api8_create_smoke_fixture root route report_path)
   set(_route_root "${root}/${route}")
   file(MAKE_DIRECTORY "${_route_root}/artifacts")
+  set(_checkpoint_bytes 46176)
+  set(_checkpoint_digest "3333333333333333333333333333333333333333333333333333333333333333")
+  if(route STREQUAL "installed")
+    set(_checkpoint_bytes 46177)
+    set(_checkpoint_digest "4444444444444444444444444444444444444444444444444444444444444444")
+  endif()
   set(_artifact_names fixture_generator fixture_base libfuturo nesturbator muhtari
     consumer consumer_source snapshot_oracle supervisor process_tree_helper oracle_controls ctest_inventory ctest_junit
     ctest_log ctest_process_facts package_resolution link_audit)
@@ -668,6 +673,10 @@ function(api8_create_smoke_fixture root route report_path)
     set("_hash_${_name}" "sha256:${_hash}")
   endforeach()
   set(_report "format=libfuturo-muhtari-api8-route-v1\nroute=${route}\nrun_id=api8-smoke\nresult=pass\nsource_commit=0123456789abcdef0123456789abcdef01234567\nsource_worktree_fingerprint=sha256:1111111111111111111111111111111111111111111111111111111111111111\nbuild_fingerprint=sha256:4444444444444444444444444444444444444444444444444444444444444444\nplatform=Darwin\narchitecture=arm64\napi_revision=8\napi_abi=1\nbehavior_revision=6\nstate_format=1\nmuhtari_version=0.11.1\nmuhtari_source_revision=d58f125297c4d63a7a8108112a5eafff6f53a76a\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\nfixture_bytes=16512\nfixture_sha256=sha256:2222222222222222222222222222222222222222222222222222222222222222\nfixture_generator_ref=${_ref_fixture_generator}\nfixture_generator_sha256=${_hash_fixture_generator}\nfixture_base_ref=${_ref_fixture_base}\nfixture_base_sha256=${_hash_fixture_base}\ncheckpoint_bytes=46176\ncheckpoint_sha256=sha256:3333333333333333333333333333333333333333333333333333333333333333\nlibfuturo_ref=${_ref_libfuturo}\nlibfuturo_sha256=${_hash_libfuturo}\nnesturbator_ref=${_ref_nesturbator}\nnesturbator_sha256=${_hash_nesturbator}\nmuhtari_ref=${_ref_muhtari}\nmuhtari_sha256=${_hash_muhtari}\nconsumer_ref=${_ref_consumer}\nconsumer_sha256=${_hash_consumer}\nsupervisor_ref=${_ref_supervisor}\nsupervisor_sha256=${_hash_supervisor}\nprocess_tree_helper_ref=${_ref_process_tree_helper}\nprocess_tree_helper_sha256=${_hash_process_tree_helper}\noracle_controls_ref=${_ref_oracle_controls}\noracle_controls_sha256=${_hash_oracle_controls}\nctest_inventory_ref=${_ref_ctest_inventory}\nctest_inventory_sha256=${_hash_ctest_inventory}\nctest_junit_ref=${_ref_ctest_junit}\nctest_junit_sha256=${_hash_ctest_junit}\nctest_log_ref=${_ref_ctest_log}\nctest_log_sha256=${_hash_ctest_log}\nctest_process_facts_ref=${_ref_ctest_process_facts}\nctest_process_facts_sha256=${_hash_ctest_process_facts}\npackage_resolution_ref=${_ref_package_resolution}\npackage_resolution_sha256=${_hash_package_resolution}\nlink_audit_ref=${_ref_link_audit}\nlink_audit_sha256=${_hash_link_audit}\nctest_exit_status=0\nctest_signal=none\nctest_timed_out=no\nisolation=checkout,build unavailable during downstream configure,build,ctest\n")
+  string(REPLACE
+    "checkpoint_bytes=46176\ncheckpoint_sha256=sha256:3333333333333333333333333333333333333333333333333333333333333333"
+    "checkpoint_bytes=${_checkpoint_bytes}\ncheckpoint_sha256=sha256:${_checkpoint_digest}"
+    _report "${_report}")
   string(APPEND _report "effective_options=none\nsnapshot_boundary=R2-frame2-pending-savekey-write\nreplay_boundary=R3-frame3-savekey-published\nreplay_savekey_offset=2051\nreplay_frame=3\nreplay_video_sha256=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225\nreplay_pcm_sha256=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f\nreplay_battery=full-span-r3\nreplay_battery_sha256=495ead1f5e803049666b25490aa47495e529eda7c8516eb3513947b403b4a583\nsnapshot_r2_battery_sha256=036d171c7642abeb0acc3670afc5a67422bf028b0086d0d8720a95985fdfdb64\nconsumer_source_ref=${_ref_consumer_source}\nconsumer_source_sha256=${_hash_consumer_source}\nsnapshot_oracle_ref=${_ref_snapshot_oracle}\nsnapshot_oracle_sha256=${_hash_snapshot_oracle}\n")
   if(route STREQUAL "installed")
     string(APPEND _report "libfuturo_config_ref=${_ref_libfuturo_config}\nlibfuturo_config_sha256=${_hash_libfuturo_config}\nmuhtari_config_ref=${_ref_muhtari_config}\nmuhtari_config_sha256=${_hash_muhtari_config}\nnesturbator_config_ref=${_ref_nesturbator_config}\nnesturbator_config_sha256=${_hash_nesturbator_config}\n")
@@ -697,10 +706,10 @@ function(api8_create_smoke_fixture root route report_path)
     elseif(_event STREQUAL "selected-save-commit-r3")
       string(APPEND _report "lifecycle_event=verified_lifecycle=event=selected-save-commit-r3 bytes=35176 sha256=${_r3_digest} ack-save-sha256=${_r3_digest} generation=4153 readback=exact result=pass\n")
     elseif(_event STREQUAL "checkpoint-close")
-      string(APPEND _report "behavior_event=event=checkpoint-close bytes=46176 sha256=3333333333333333333333333333333333333333333333333333333333333333\n")
-      string(APPEND _report "lifecycle_event=verified_lifecycle=event=checkpoint-close bytes=46176 sha256=3333333333333333333333333333333333333333333333333333333333333333\n")
+      string(APPEND _report "behavior_event=event=checkpoint-close bytes=${_checkpoint_bytes} sha256=${_checkpoint_digest}\n")
+      string(APPEND _report "lifecycle_event=verified_lifecycle=event=checkpoint-close bytes=${_checkpoint_bytes} sha256=${_checkpoint_digest}\n")
     elseif(_event STREQUAL "checkpoint-reopened")
-      string(APPEND _report "lifecycle_event=verified_lifecycle=event=${_event} bytes=46176 sha256=3333333333333333333333333333333333333333333333333333333333333333\n")
+      string(APPEND _report "lifecycle_event=verified_lifecycle=event=${_event} bytes=${_checkpoint_bytes} sha256=${_checkpoint_digest}\n")
     elseif(_event STREQUAL "selected-save-imported-r3")
       string(APPEND _report "lifecycle_event=verified_lifecycle=event=selected-save-imported-r3 sha256=${_r3_digest} bytes=35176 generation=0 before-positive-advance=pass result=pass\n")
     elseif(_event STREQUAL "battery-restore-r2")
