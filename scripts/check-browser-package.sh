@@ -3,7 +3,7 @@ set -euo pipefail
 
 readonly SDK_IMAGE='emscripten/emsdk:7.0.0@sha256:6bd7aef93408b10bf7b36642cb7c91119b302f720b9ec2d20439f73cf07fe894'
 readonly SDK_PLATFORM='linux/amd64'
-readonly SOURCE_REVISION="$(git rev-parse --short HEAD)"
+readonly SOURCE_REVISION="$(git rev-parse HEAD)"
 
 usage() {
   cat <<'USAGE'
@@ -106,6 +106,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
       -DLIBFUTURO_MUHTARI_API_REVISION=8 \
       "-DLIBFUTURO_WEB_SDK_IMAGE=$LIBFUTURO_SDK_IMAGE" \
       "-DLIBFUTURO_WEB_SDK_PLATFORM=$LIBFUTURO_SDK_PLATFORM" \
+      "-DLIBFUTURO_WEB_SOURCE_REVISION=$LIBFUTURO_SOURCE_REVISION" \
       "${CONFIGURE_PACKAGE_FLAGS[@]}"
 
     printf "\nEffective CMake compiler and flags:\n"
