@@ -409,6 +409,7 @@ typedef NS_ENUM(NSUInteger, LFMetadataScenario) {
   LFMetadataScenarioPositiveSampleResult,
   LFMetadataScenarioZeroSampleResult,
   LFMetadataScenarioUnmutatedControl,
+  LFMetadataScenarioSteadyResult,
 };
 
 static const char *metadata_scenario_name(LFMetadataScenario scenario) {
@@ -421,6 +422,8 @@ static const char *metadata_scenario_name(LFMetadataScenario scenario) {
     return "zero-sample-result";
   case LFMetadataScenarioUnmutatedControl:
     return "unmutated-control";
+  case LFMetadataScenarioSteadyResult:
+    return "steady-result";
   }
   return "unknown";
 }
@@ -440,7 +443,8 @@ static BOOL profile_matches_full_supported_baseline(const lf_profile *profile) {
          profile->frame_rate_denominator == 656711U;
 }
 
-static BOOL result_matches_full_supported_baseline(const lf_run_result *result) {
+static BOOL result_matches_supported_sample_count(
+    const lf_run_result *result, uint32_t expectedSampleCount) {
   const size_t expectedVideoExtent = (size_t)320U * (size_t)242U;
   return result != NULL && lf_host_result_audio_is_supported(result) &&
          result->requested_units == 1U && result->actual_units == 1U &&
@@ -451,11 +455,15 @@ static BOOL result_matches_full_supported_baseline(const lf_run_result *result) 
          result->video_stride_bytes == 320U &&
          result->video_extent_bytes == expectedVideoExtent &&
          result->audio_produced_samples <= 801U &&
-         result->audio_produced_samples ==
-             LF_MUHTARI_ORACLE_FIRST_FRAME_SAMPLES &&
+         result->audio_produced_samples == expectedSampleCount &&
          result->audio_produced_samples > 0U &&
          result->core_ticks_valid == 0U &&
          result->cumulative_core_ticks == 0U;
+}
+
+static BOOL result_matches_full_supported_baseline(const lf_run_result *result) {
+  return result_matches_supported_sample_count(
+      result, LF_MUHTARI_ORACLE_FIRST_FRAME_SAMPLES);
 }
 
 static NSString *host_event_name(LFHostSessionEvent event) {
@@ -498,6 +506,28 @@ static int metadata_case_failure(LFMetadataScenario scenario,
                 metadata_scenario_name(scenario), reason,
                 diagnostic.UTF8String);
   return 1;
+}
+
+static BOOL wait_for_metadata_test_semaphore(dispatch_semaphore_t semaphore) {
+  const dispatch_time_t deadline =
+      dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5U * NSEC_PER_SEC));
+  return dispatch_semaphore_wait(semaphore, deadline) == 0;
+}
+
+static BOOL stop_metadata_test_session(LFHostSession *session,
+                                       dispatch_queue_t callbackQueue) {
+  if (session == nil) {
+    return YES;
+  }
+  dispatch_semaphore_t stopped = dispatch_semaphore_create(0);
+  [session stopWithCompletion:^{
+    dispatch_semaphore_signal(stopped);
+  }];
+  const BOOL completed = wait_for_metadata_test_semaphore(stopped);
+  if (completed) {
+    dispatch_sync(callbackQueue, ^{});
+  }
+  return completed;
 }
 
 static int run_metadata_session_case(NSString *fixturePath,
@@ -856,6 +886,307 @@ static int verify_invalid_path_releases_testing_capture(
   return 0;
 }
 
+static int verify_steady_result_rejection(NSString *fixturePath,
+                                         dispatch_queue_t callbackQueue) {
+  LFMetadataTrace *trace = [[LFMetadataTrace alloc] init];
+  NSObject *clockLock = [[NSObject alloc] init];
+  __block uint64_t fakeNow = UINT64_C(3000000000);
+  __block BOOL profileWasSupported = NO;
+  __block LFHostFrame *startupFrame = nil;
+  __block NSData *startupFrameBytes = nil;
+  LFCountingContentReader *reader =
+      [[LFCountingContentReader alloc] initWithTrace:trace];
+  LFCountingAudioOutput *audio =
+      [[LFCountingAudioOutput alloc] initWithTrace:trace];
+  dispatch_semaphore_t opened = dispatch_semaphore_create(0);
+  dispatch_semaphore_t started = dispatch_semaphore_create(0);
+  dispatch_semaphore_t timerDelivered = dispatch_semaphore_create(0);
+  dispatch_semaphore_t timingRead = dispatch_semaphore_create(0);
+  dispatch_semaphore_t postStopTimerDelivered = dispatch_semaphore_create(0);
+  dispatch_semaphore_t explicitlyStopped = dispatch_semaphore_create(0);
+  __block BOOL openSucceeded = NO;
+  __block BOOL steadyStarted = NO;
+  __block BOOL timerStateActive = YES;
+  __block uint64_t nextIndex = 0U;
+  __block uint64_t deadline = 0U;
+  __block NSUInteger stopCompletions = 0U;
+
+  LFHostClock clock = ^uint64_t{
+    @synchronized(clockLock) {
+      return fakeNow;
+    }
+  };
+  LFHostSessionObserver observer = ^(LFHostSessionEvent event,
+                                     LFHostFrame *frame,
+                                     NSData *audioSamples,
+                                     NSUInteger audioCapacitySamples,
+                                     uint32_t inputButtons) {
+    (void)inputButtons;
+    [trace record:host_event_name(event)];
+    if (event != LFHostSessionEventAdvanceFinished) {
+      return;
+    }
+    NSString *detail = nil;
+    if (frame == nil && audioSamples == nil) {
+      detail = @"observer.advance.finished.nil-frame.nil-audio";
+    } else if (frame == nil) {
+      detail = @"observer.advance.finished.nil-frame.with-audio";
+    } else if (audioSamples == nil) {
+      detail = @"observer.advance.finished.with-frame.nil-audio";
+    } else {
+      detail = @"observer.advance.finished.with-frame.with-audio";
+      [trace record:[NSString stringWithFormat:
+                               @"observer.advance.sample-bytes.%lu",
+                               (unsigned long)audioSamples.length]];
+      [trace record:[NSString stringWithFormat:
+                               @"observer.advance.frame-samples.%lu",
+                               (unsigned long)frame.audioProducedSamples]];
+    }
+    [trace record:detail];
+    [trace record:[NSString stringWithFormat:
+                             @"observer.advance.capacity.%lu",
+                             (unsigned long)audioCapacitySamples]];
+  };
+  LFHostOutputAllocator allocator = ^void *(size_t count, size_t size) {
+    [trace record:@"allocator.allocate"];
+    return calloc(count, size);
+  };
+  LFHostSession *session = [[LFHostSession alloc]
+      initWithFrameHandler:^(LFHostFrame *frame) {
+        [trace record:@"frame.callback"];
+        if (frame.sequence == 1U) {
+          startupFrame = frame;
+          startupFrameBytes = [frame.rawIndices copy];
+        }
+      }
+        callbackQueue:callbackQueue
+                clock:clock
+             observer:observer
+      outputAllocator:allocator
+          audioOutput:audio];
+
+#define STEADY_RESULT_FAIL(reason)                                             \
+  do {                                                                         \
+    if (!stop_metadata_test_session(session, callbackQueue)) {                \
+      [trace record:@"failure.cleanup-timeout"];                              \
+    }                                                                          \
+    return metadata_case_failure(LFMetadataScenarioSteadyResult, trace,         \
+                                 (reason));                                    \
+  } while (0)
+
+  if (session == nil || ![session enableManualTimerDeliveryForTesting]) {
+    STEADY_RESULT_FAIL("session-construction-or-manual-timer-setup");
+  }
+  LFHostSessionProfileMutation profileMutation = ^(lf_profile *profile) {
+    const BOOL supported = profile_matches_full_supported_baseline(profile);
+    @synchronized(trace) {
+      profileWasSupported = supported;
+    }
+    [trace record:supported ? @"profile.real-supported"
+                            : @"profile.real-unsupported"];
+  };
+  if (![session configureTestingBeforeOpenWithProfileMutation:profileMutation
+                                                resultMutation:nil
+                                                  contentReader:reader]) {
+    STEADY_RESULT_FAIL("testing-configuration-rejected");
+  }
+
+  [session openContentAtPath:fixturePath
+                  completion:^(BOOL success, NSError *error) {
+                    [trace recordOpenCompletionSuccess:success error:error];
+                    openSucceeded = success;
+                    dispatch_semaphore_signal(opened);
+                  }];
+  if (!wait_for_metadata_test_semaphore(opened)) {
+    STEADY_RESULT_FAIL("open-completion-timeout");
+  }
+  dispatch_sync(callbackQueue, ^{});
+
+  const BOOL startupBaselineValid =
+      openSucceeded && profileWasSupported &&
+      [trace count:@"completion.open.success"] == 1U &&
+      [trace count:@"completion.open.failure"] == 0U &&
+      [trace count:@"reader.read"] == 1U &&
+      [trace count:@"allocator.allocate"] == 2U &&
+      [trace count:@"host.advance.started"] == 1U &&
+      [trace count:@"host.core.advance.started"] == 1U &&
+      [trace count:@"host.advance.finished"] == 1U &&
+      [trace count:@"observer.advance.finished.with-frame.with-audio"] ==
+          1U &&
+      [trace count:@"observer.advance.frame-samples.54"] == 1U &&
+      [trace count:@"observer.advance.sample-bytes.108"] == 1U &&
+      [trace count:@"observer.advance.capacity.801"] == 1U &&
+      [trace count:@"host.frame.invalidation"] == 1U &&
+      [trace count:@"frame.callback"] == 1U &&
+      [trace count:@"audio.schedule"] == 1U &&
+      [trace count:@"audio.schedule.positive"] == 1U &&
+      [trace count:@"mutation.result.called"] == 0U &&
+      startupFrame != nil && startupFrame.sequence == 1U &&
+      startupFrame.audioProducedSamples ==
+          LF_MUHTARI_ORACLE_FIRST_FRAME_SAMPLES &&
+      startupFrameBytes != nil &&
+      [startupFrame.rawIndices isEqualToData:startupFrameBytes];
+  if (!startupBaselineValid) {
+    STEADY_RESULT_FAIL("supported-startup-baseline");
+  }
+
+  LFHostSessionResultMutation resultMutation = ^(lf_run_result *result) {
+    [trace record:@"mutation.result.steady.called"];
+    BOOL supportedProfile = NO;
+    @synchronized(trace) {
+      supportedProfile = profileWasSupported;
+    }
+    if (!supportedProfile ||
+        !result_matches_supported_sample_count(
+            result, LF_MUHTARI_ORACLE_STEADY_FRAME_SAMPLES)) {
+      [trace record:@"mutation.result.steady.invalid-origin"];
+      return;
+    }
+    [trace record:@"mutation.result.steady.original-supported"];
+    result->audio_encoding = (lf_audio_encoding)2U;
+    [trace record:@"mutation.result.steady.applied"];
+  };
+  if (![session armResultMutationForTesting:resultMutation]) {
+    STEADY_RESULT_FAIL("post-open-mutation-arming-rejected");
+  }
+  [session startSteadyUpdatesWithCompletion:^(BOOL success, NSError *error) {
+    (void)error;
+    steadyStarted = success;
+    dispatch_semaphore_signal(started);
+  }];
+  if (!wait_for_metadata_test_semaphore(started) || !steadyStarted) {
+    STEADY_RESULT_FAIL("steady-scheduler-start");
+  }
+
+  [session readTimingStateForTesting:^(uint64_t readIndex,
+                                       uint64_t readDeadline,
+                                       BOOL active) {
+    nextIndex = readIndex;
+    deadline = readDeadline;
+    timerStateActive = active;
+    dispatch_semaphore_signal(timingRead);
+  }];
+  if (!wait_for_metadata_test_semaphore(timingRead) || !timerStateActive ||
+      nextIndex != 1U || deadline == 0U) {
+    STEADY_RESULT_FAIL("first-steady-deadline");
+  }
+  BOOL deadlineIsFuture = NO;
+  @synchronized(clockLock) {
+    deadlineIsFuture = deadline > fakeNow;
+    fakeNow = deadline;
+  }
+  if (!deadlineIsFuture) {
+    STEADY_RESULT_FAIL("steady-deadline-not-in-future");
+  }
+  [session deliverTimerForTestingWithCompletion:^{
+    dispatch_semaphore_signal(timerDelivered);
+  }];
+  if (!wait_for_metadata_test_semaphore(timerDelivered)) {
+    STEADY_RESULT_FAIL("steady-timer-delivery-timeout");
+  }
+
+  timerStateActive = YES;
+  deadline = UINT64_MAX;
+  [session readTimingStateForTesting:^(uint64_t readIndex,
+                                       uint64_t readDeadline,
+                                       BOOL active) {
+    nextIndex = readIndex;
+    deadline = readDeadline;
+    timerStateActive = active;
+    dispatch_semaphore_signal(timingRead);
+  }];
+  if (!wait_for_metadata_test_semaphore(timingRead)) {
+    STEADY_RESULT_FAIL("automatic-cleanup-owner-barrier-timeout");
+  }
+
+  NSArray<NSString *> *events = [trace events];
+  const NSUInteger mutationIndex =
+      [events indexOfObject:@"mutation.result.steady.applied"];
+  const NSUInteger rejectedIndex =
+      [events indexOfObject:@"observer.advance.finished.nil-frame.nil-audio"];
+  const NSUInteger disarmIndex = [events indexOfObject:@"audio.disarm"];
+  const NSUInteger stopIndex = [events indexOfObject:@"audio.stop"];
+  const NSUInteger destroyIndex =
+      [events indexOfObject:@"host.instance.destroyed"];
+  const NSUInteger releaseIndex =
+      [events indexOfObject:@"host.buffers.released"];
+  const BOOL automaticCleanupValid =
+      !timerStateActive && deadline == 0U &&
+      [trace count:@"mutation.result.steady.called"] == 1U &&
+      [trace count:@"mutation.result.steady.original-supported"] == 1U &&
+      [trace count:@"mutation.result.steady.applied"] == 1U &&
+      [trace count:@"mutation.result.steady.invalid-origin"] == 0U &&
+      [trace count:@"host.advance.started"] == 2U &&
+      [trace count:@"host.core.advance.started"] == 2U &&
+      [trace count:@"host.advance.finished"] == 2U &&
+      [trace count:@"observer.advance.finished.with-frame.with-audio"] ==
+          1U &&
+      [trace count:@"observer.advance.finished.nil-frame.nil-audio"] == 1U &&
+      [trace count:@"observer.advance.frame-samples.54"] == 1U &&
+      [trace count:@"observer.advance.sample-bytes.108"] == 1U &&
+      [trace count:@"host.frame.invalidation"] == 1U &&
+      [trace count:@"frame.callback"] == 1U &&
+      [trace count:@"audio.schedule"] == 1U &&
+      [trace count:@"audio.schedule.positive"] == 1U &&
+      [trace count:@"audio.schedule.count.54"] == 1U &&
+      [trace count:@"audio.disarm"] == 1U &&
+      [trace count:@"audio.stop"] == 1U &&
+      [trace count:@"host.instance.destroyed"] == 1U &&
+      [trace count:@"host.buffers.released"] == 1U &&
+      [trace count:@"allocator.allocate"] == 2U &&
+      mutationIndex != NSNotFound && rejectedIndex != NSNotFound &&
+      disarmIndex != NSNotFound && stopIndex != NSNotFound &&
+      destroyIndex != NSNotFound && releaseIndex != NSNotFound &&
+      mutationIndex < rejectedIndex && rejectedIndex < disarmIndex &&
+      disarmIndex < stopIndex && stopIndex < destroyIndex &&
+      destroyIndex < releaseIndex && rejectedIndex > 0U &&
+      [events[rejectedIndex - 1U] isEqualToString:@"host.advance.finished"] &&
+      startupFrameBytes != nil &&
+      [startupFrame.rawIndices isEqualToData:startupFrameBytes];
+  if (!automaticCleanupValid) {
+    STEADY_RESULT_FAIL("steady-rejection-publication-or-automatic-cleanup");
+  }
+
+  [session deliverTimerForTestingWithCompletion:^{
+    dispatch_semaphore_signal(postStopTimerDelivered);
+  }];
+  if (!wait_for_metadata_test_semaphore(postStopTimerDelivered)) {
+    STEADY_RESULT_FAIL("post-stop-timer-delivery-timeout");
+  }
+  [session stopWithCompletion:^{
+    ++stopCompletions;
+    dispatch_semaphore_signal(explicitlyStopped);
+  }];
+  if (!wait_for_metadata_test_semaphore(explicitlyStopped)) {
+    STEADY_RESULT_FAIL("explicit-stop-completion-timeout");
+  }
+  dispatch_sync(callbackQueue, ^{});
+
+  const BOOL finalStateValid =
+      stopCompletions == 1U &&
+      [trace count:@"mutation.result.steady.called"] == 1U &&
+      [trace count:@"host.advance.started"] == 2U &&
+      [trace count:@"host.core.advance.started"] == 2U &&
+      [trace count:@"host.advance.finished"] == 2U &&
+      [trace count:@"host.frame.invalidation"] == 1U &&
+      [trace count:@"frame.callback"] == 1U &&
+      [trace count:@"audio.schedule"] == 1U &&
+      [trace count:@"audio.stop"] == 1U &&
+      [trace count:@"host.instance.destroyed"] == 1U &&
+      [trace count:@"host.buffers.released"] == 1U &&
+      [trace count:@"audio.disarm"] >= 2U && startupFrame != nil &&
+      startupFrameBytes != nil &&
+      [startupFrame.rawIndices isEqualToData:startupFrameBytes];
+  if (!finalStateValid) {
+    STEADY_RESULT_FAIL("post-stop-work-or-duplicate-cleanup");
+  }
+  (void)printf("host_tracer: metadata_session case=steady-result-invalid "
+               "advances=2 schedules=1 stop=once destroy=once "
+               "release=once result=pass\n");
+  return 0;
+#undef STEADY_RESULT_FAIL
+}
+
 static int verify_metadata_sessions(NSString *fixturePath,
                                     dispatch_queue_t callbackQueue,
                                     dispatch_time_t deadline) {
@@ -872,7 +1203,11 @@ static int verify_metadata_sessions(NSString *fixturePath,
       return 1;
     }
   }
-  return verify_invalid_path_releases_testing_capture(callbackQueue, deadline);
+  if (verify_invalid_path_releases_testing_capture(callbackQueue, deadline) !=
+      0) {
+    return 1;
+  }
+  return verify_steady_result_rejection(fixturePath, callbackQueue);
 }
 
 int main(int argc, const char *argv[]) {

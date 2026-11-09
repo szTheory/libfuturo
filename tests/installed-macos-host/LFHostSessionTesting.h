@@ -17,6 +17,11 @@ typedef void (^LFHostSessionProfileMutation)(lf_profile *profile);
 typedef void (^LFHostSessionResultMutation)(lf_run_result *result);
 
 @interface LFHostSession (Testing)
+- (BOOL)enableManualTimerDeliveryForTesting;
+- (void)deliverTimerForTestingWithCompletion:(nullable dispatch_block_t)completion;
+- (void)readTimingStateForTesting:
+    (void (^)(uint64_t nextIndex, uint64_t deadline, BOOL active))completion;
+- (BOOL)armResultMutationForTesting:(LFHostSessionResultMutation)resultMutation;
 - (BOOL)configureTestingBeforeOpenWithProfileMutation:
             (nullable LFHostSessionProfileMutation)profileMutation
     resultMutation:(nullable LFHostSessionResultMutation)resultMutation
