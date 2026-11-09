@@ -186,10 +186,12 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
   if (_started) {
     return YES;
   }
-  [_engine prepare];
-  if (![_engine startAndReturnError:nil]) {
-    _constructionError = lf_audio_error();
-    return NO;
+  if (!_engine.isRunning) {
+    [_engine prepare];
+    if (![_engine startAndReturnError:nil]) {
+      _constructionError = lf_audio_error();
+      return NO;
+    }
   }
   if (!_manualRendering) {
     AVAudioFormat *outputFormat = [_engine.outputNode outputFormatForBus:0U];
@@ -202,11 +204,33 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
     _outputSampleRate = outputFormat.sampleRate;
     _outputChannels = outputFormat.channelCount;
     _outputFormatValid = YES;
+
+    // startAndReturnError starts the device, but the first device render can
+    // arrive afterward. AVAudioPlayerNode.play may throw until that I/O cycle
+    // has occurred, so keep the primed buffers queued and retry on the next
+    // guest audio submission after the output node publishes a render time.
+    AVAudioTime *outputRenderTime = _engine.outputNode.lastRenderTime;
+    if (outputRenderTime == nil || !outputRenderTime.isSampleTimeValid) {
+      return YES;
+    }
   }
   if (_muted) {
     _engine.mainMixerNode.outputVolume = 0.0F;
   }
-  [_player play];
+  @try {
+    [_player play];
+  } @catch (NSException *exception) {
+    _constructionError = [NSError
+        errorWithDomain:LFAudioOutputErrorDomain
+                   code:2
+               userInfo:@{
+                 NSLocalizedDescriptionKey :
+                     exception.reason.length > 0U ? exception.reason
+                                                 : @"The audio player could not start.",
+               }];
+    [_engine stop];
+    return NO;
+  }
   _engineStartedNanoseconds = lf_audio_monotonic_nanoseconds();
   _started = YES;
   return YES;
@@ -231,6 +255,11 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
       &_callbackState->pool, sampleCount, &token);
   if (claim == LF_AUDIO_BUFFER_DROPPED) {
     lf_audio_buffer_pool_schedule_end(&_callbackState->pool);
+    if (!_manualRendering && !_started &&
+        _buffersScheduled >= LFAudioOutputPoolPrimeCount &&
+        ![self startEngineAndPlayer]) {
+      return NO;
+    }
     return YES;
   }
   if (claim != LF_AUDIO_BUFFER_CLAIMED) {

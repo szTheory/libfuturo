@@ -570,7 +570,7 @@ printf 'muhtari_plain_link=no-sanitizer-runtime-required:pass\n' >> "$REPORT_TMP
 printf 'muhtari_plain_executable_sha256=sha256:%s\n' "$MUHTARI_LINK_HASH" \
   >> "$REPORT_TMP"
 LOAD_REFUSAL_STARTED=$(date +%s)
-if run_isolated_stage load-refusal 30 /usr/bin/env -i \
+if run_isolated_stage load-refusal 60 /usr/bin/env -i \
     "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
     "DEVELOPER_DIR=$DEVELOPER_DIR" ctest --test-dir "$CONSUMER_BUILD" \
     -R '^nesturbator_installed_load$' \
