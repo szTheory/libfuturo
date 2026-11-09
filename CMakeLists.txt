@@ -173,7 +173,7 @@ if(LIBFUTURO_BUILD_WEB)
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer")
       target_link_libraries(web_snapshot_identity_probe PRIVATE libfuturo_web)
       target_link_options(web_snapshot_identity_probe PRIVATE
-        "-sNO_ENTRY=1"
+        "-Wl,--no-entry"
         "-sMODULARIZE=1"
         "-sEXPORT_NAME=createSnapshotIdentityModule"
         "-sEXPORTED_RUNTIME_METHODS=HEAPU8")
