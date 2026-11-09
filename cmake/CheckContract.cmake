@@ -40,9 +40,22 @@ foreach(_path IN ITEMS
 endforeach()
 foreach(_path IN ITEMS
     docs/muhtari-profile.md
+    docs/muhtari-snapshot-fixture.md
     examples/muhtari/main.c
     tests/installed-consumer/muhtari_session.c)
   require_file("${_path}" "Muhtari format/cadence reference target")
+endforeach()
+foreach(_path IN ITEMS
+    src/muhtari_adapter.c
+    tests/installed-consumer/muhtari_snapshot.c
+    tests/installed-consumer/muhtari_snapshot_oracle.h
+    tests/installed-consumer/muhtari_snapshot_host.h
+    tests/installed-consumer/muhtari_snapshot_faults.h
+    tests/installed-consumer/CMakeLists.txt
+    tests/installed-consumer/relocate-muhtari-api8.sh
+    cmake/ValidateMuhtariApi8Results.cmake
+    scripts/check-muhtari-api8.sh)
+  require_file("${_path}" "API 8 public-route reference target")
 endforeach()
 
 foreach(_obligation IN LISTS _obligations)
@@ -126,6 +139,9 @@ require_text("tests/conformance.c" "LF_VIDEO_RGB24"
 # profile postconditions, and the generated real-core continuation controls.
 require_text("docs/contract.md" "LC-SNAPSHOT-01"
   "snapshot ownership and capability contract")
+require_text("docs/contract.md"
+  "requires its explicit configuration ID"
+  "API 8 configuration-specific capability query")
 require_text("docs/contract.md" "LC-SNAPSHOT-05"
   "snapshot persistence boundary contract")
 require_text("include/libfuturo/libfuturo.h" "lf_get_snapshot_size"
@@ -302,6 +318,108 @@ require_text("scripts/check.sh"
 require_text("scripts/check.sh"
   "snapshot_capability_controls: route=installed entries=A,B denied=zero-snapshot-calls result=pass"
   "canonical installed capability-control marker")
+
+# API 8's exact profile exception is connected to the real public adapter,
+# source and moved-installed consumers, and current route validator. These
+# checks extend the traceability surface without weakening API 7 assertions.
+foreach(_claim IN ITEMS
+    "API 8 Muhtari exception"
+    "d58f125297c4d63a7a8108112a5eafff6f53a76a"
+    "muhtari-ntsc-v2"
+    "136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e"
+    "captures R2 after"
+    "SaveKey page write pending"
+    "Receiver generation is compared only"
+    "pre-rename staging-write failure")
+  require_text("docs/contract.md" "${_claim}" "API 8 public contract")
+endforeach()
+require_text("include/libfuturo/libfuturo.h"
+  "separate API 8 battery-backed exception" "API 8 public declaration boundary")
+require_text("include/libfuturo/libfuturo.h"
+  "136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e"
+  "API 8 exact fixture identity")
+require_text("include/libfuturo/libfuturo.h"
+  "frame 2 while the SaveKey write to aggregate offset 2051 is pending"
+  "API 8 pending-boundary declaration")
+require_text("include/libfuturo/libfuturo.h"
+  "muhtari-ntsc-battery-diagnostic configuration; the NULL selector returns"
+  "API 8 explicit capability selector")
+require_text("docs/muhtari-profile.md"
+  "LIBFUTURO_MUHTARI_API_REVISION=8" "API 8 explicit selector")
+require_text("docs/muhtari-profile.md"
+  "libfuturo_MUHTARI_SOURCE_REVISION" "exported API 8 package identity")
+require_text("docs/muhtari-profile.md"
+  "API 7 remains the existing/default API selection"
+  "API 7 default selection preservation")
+require_text("docs/muhtari-profile.md"
+  "base package still has Muhtari disabled by default"
+  "default-off base package preservation")
+require_text("docs/muhtari-snapshot-fixture.md"
+  "The source and moved-installed public routes each run a fresh-process A/B"
+  "API 8 source and moved-installed proof")
+require_text("docs/muhtari-snapshot-fixture.md"
+  "checksum-valid native semantic-invalid state"
+  "API 8 native semantic refusal")
+require_text("docs/muhtari-snapshot-fixture.md"
+  "local-macos-arm64.md" "API 8 final evidence linkage")
+
+foreach(_symbol IN ITEMS
+    muhtari_get_versions
+    muhtari_create
+    muhtari_destroy
+    muhtari_get_info
+    muhtari_run_frame
+    muhtari_state_size
+    muhtari_save_state
+    muhtari_load_state
+    muhtari_get_battery
+    muhtari_load
+    muhtari_set_input_ex)
+  require_text("src/muhtari_adapter.c" "${_symbol}"
+    "integrated API 8 adapter entry ${_symbol}")
+endforeach()
+file(READ "${_project_root}/src/muhtari_adapter.c" _muhtari_adapter)
+foreach(_symbol IN ITEMS
+    "muhtari_probe("
+    "muhtari_get_hsc_rom("
+    "muhtari_power_cycle("
+    "core_status = muhtari_set_input("
+    "muhtari_get_memory("
+    "muhtari_get_counters(")
+  string(FIND "${_muhtari_adapter}" "${_symbol}" _excluded_symbol_index)
+  if(NOT _excluded_symbol_index EQUAL -1)
+    message(FATAL_ERROR
+      "API 8 adapter must keep the documented opt-out ${_symbol} unwrapped")
+  endif()
+endforeach()
+require_text("tests/installed-consumer/muhtari_snapshot.c"
+  "muhtari_api8_snapshot_contract" "API 8 public snapshot assertion")
+require_text("tests/installed-consumer/muhtari_snapshot_faults.h"
+  "LF_MUHTARI_FAULT_NATIVE_SEMANTIC_INVALID"
+  "API 8 checksum-valid semantic-invalid mutation")
+require_text("tests/installed-consumer/muhtari_snapshot.c"
+  "event=pre-rename-failure-preserved-r3"
+  "API 8 host-save custody and failure assertion")
+require_text("tests/installed-consumer/muhtari_snapshot_oracle.h"
+  "LF_MUHTARI_SNAPSHOT_R2_SAVEKEY_VALUE UINT8_C(0xFF)"
+  "API 8 R2 pending SaveKey literal")
+require_text("tests/installed-consumer/muhtari_snapshot_oracle.h"
+  "LF_MUHTARI_SNAPSHOT_R3_SAVEKEY_VALUE UINT8_C(0x5A)"
+  "API 8 R3 publication literal")
+require_text("CMakeLists.txt" "NAME muhtari_api8_source_fresh_process"
+  "API 8 source fresh-process registration")
+require_text("tests/installed-consumer/CMakeLists.txt"
+  "muhtari_api8_installed_fresh_process"
+  "API 8 moved-installed fresh-process registration")
+require_text("CMakeLists.txt" "NAME muhtari_api8_relocated_consumer"
+  "API 8 moved-prefix consumer route")
+require_text("cmake/ValidateMuhtariApi8Results.cmake"
+  "snapshot_boundary|R2-frame2-pending-savekey-write"
+  "API 8 exact pending-boundary result validation")
+require_text("cmake/ValidateMuhtariApi8Results.cmake"
+  "api8_validate_pair" "API 8 independent route report validation")
+require_text("scripts/check-muhtari-api8.sh"
+  "RESULT_CASES=muhtari-api8-actual" "API 8 production result validation")
 
 message(STATUS
   "contract traceability: shared obligations, snapshot identity/epoch/capability controls, battery limits, and literal consumer evidence are linked")

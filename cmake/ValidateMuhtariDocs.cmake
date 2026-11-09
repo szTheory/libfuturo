@@ -8,7 +8,9 @@ get_filename_component(_root "${ROOT}" REALPATH)
 set(_contract_path "${_root}/docs/contract.md")
 set(_profile_path "${_root}/docs/muhtari-profile.md")
 set(_fixture_path "${_root}/docs/muhtari-save-fixture.md")
-foreach(_path IN ITEMS "${_contract_path}" "${_profile_path}" "${_fixture_path}")
+set(_snapshot_fixture_path "${_root}/docs/muhtari-snapshot-fixture.md")
+foreach(_path IN ITEMS "${_contract_path}" "${_profile_path}" "${_fixture_path}"
+    "${_snapshot_fixture_path}")
   if(NOT EXISTS "${_path}" OR IS_DIRECTORY "${_path}")
     message(FATAL_ERROR "Muhtari documentation input is missing: ${_path}")
   endif()
@@ -17,11 +19,34 @@ endforeach()
 file(READ "${_contract_path}" _contract)
 file(READ "${_profile_path}" _profile)
 file(READ "${_fixture_path}" _fixture)
-foreach(_document_variable IN ITEMS _contract _profile _fixture)
+file(READ "${_profile_path}" _profile_raw)
+file(READ "${_snapshot_fixture_path}" _snapshot_fixture)
+foreach(_document_variable IN ITEMS _contract _profile _fixture _snapshot_fixture)
   string(REPLACE "\r" "" _normalized_document "${${_document_variable}}")
   string(REPLACE "\n" " " _normalized_document "${_normalized_document}")
   set("${_document_variable}" "${_normalized_document}")
 endforeach()
+
+set(_api8_profile_heading "## API 8 `muhtari-ntsc-v2` snapshot qualification")
+string(FIND "${_profile_raw}" "${_api8_profile_heading}" _api8_profile_start)
+if(_api8_profile_start EQUAL -1)
+  message(FATAL_ERROR
+    "Muhtari API 8 documentation contract is missing the scoped profile section")
+endif()
+string(LENGTH "${_api8_profile_heading}" _api8_profile_heading_length)
+math(EXPR _api8_profile_body_start
+  "${_api8_profile_start} + ${_api8_profile_heading_length}")
+string(SUBSTRING "${_profile_raw}" ${_api8_profile_body_start} -1
+  _api8_profile_body)
+string(FIND "${_api8_profile_body}" "\n## " _api8_profile_end)
+if(_api8_profile_end EQUAL -1)
+  set(_api8_profile_section "${_api8_profile_body}")
+else()
+  string(SUBSTRING "${_api8_profile_body}" 0 ${_api8_profile_end}
+    _api8_profile_section)
+endif()
+string(REPLACE "\r" "" _api8_profile_section "${_api8_profile_section}")
+string(REPLACE "\n" " " _api8_profile_section "${_api8_profile_section}")
 
 function(require_phrase document_name document phrase)
   string(FIND "${document}" "${phrase}" _index)
@@ -136,5 +161,76 @@ reject_phrase("docs/muhtari-save-fixture.md" "${_fixture}"
 reject_phrase("docs/muhtari-save-fixture.md" "${_fixture}"
   "multi-writer behavior is supported")
 
+# Keep API 8 checks scoped to its own profile section and generated fixture;
+# the API 7 profile and its historical fixture retain their separate rules.
+set(_api8_profile_claims
+  "Muhtari v0.11.1 at source commit"
+  "d58f125297c4d63a7a8108112a5eafff6f53a76a"
+  "API revision 8, ABI revision 1, behavior revision 6, and native state format 1"
+  "muhtari-ntsc-battery-diagnostic"
+  "effective options `none`"
+  "16,512 A78 bytes with SHA-256"
+  "136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e"
+  "34,816 bytes"
+  "LIBFUTURO_MUHTARI_API_REVISION=8"
+  "explicit diagnostic configuration"
+  "Snapshot capability, size, capture, and restore are unsupported for the API 7 profile"
+  "libfuturo_MUHTARI_API_REVISION"
+  "muhtari_SOURCE_REVISION"
+  "moved-installed public routes"
+  "R2 after frame 2"
+  "aggregate offset 2051"
+  "frame 3"
+  "B compares media generation only with its own pre-restore value"
+  "pre-rename failure"
+  "local macOS arm64"
+  "without sandboxing or crash isolation"
+)
+foreach(_claim IN LISTS _api8_profile_claims)
+  require_phrase("Muhtari API 8 profile section" "${_api8_profile_section}"
+    "${_claim}")
+endforeach()
+
+set(_api8_contract_claims
+  "API 8 Muhtari exception"
+  "profile `muhtari-ntsc-v2`"
+  "exact LibFuturo and Muhtari builds"
+  "explicit configuration ID"
+  "loaded-content digest, and exact extents"
+  "aggregate offset 2051"
+  "publishes"
+  "full media span, local generation"
+  "host owns checkpoint/save paths"
+  "controlled pre-rename failure"
+  "not authenticity"
+  "uncertain post-rename recovery"
+)
+foreach(_claim IN LISTS _api8_contract_claims)
+  require_phrase("docs/contract.md" "${_contract}" "${_claim}")
+endforeach()
+
+set(_api8_fixture_claims
+  "tests/installed-consumer/muhtari_snapshot_fixture.h"
+  "16,512 bytes"
+  "136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e"
+  "34,816 bytes"
+  "R2 after frame 2 with the SaveKey page pending"
+  "The pending page then publishes"
+  "0x5A"
+  "muhtari_api8_source_fresh_process"
+  "muhtari_api8_installed_fresh_process"
+  "checksum-valid native semantic-invalid state"
+  "selected R3"
+  "pre-rename save replacement failure"
+  "local-macos-arm64.md"
+  "stable API/ABI/native state format"
+)
+foreach(_claim IN LISTS _api8_fixture_claims)
+  require_phrase("docs/muhtari-snapshot-fixture.md" "${_snapshot_fixture}"
+    "${_claim}")
+endforeach()
+
 message(STATUS
   "muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and local evidence limits verified")
+message(STATUS
+  "muhtari_api8_documentation_contract: exact profile, fixture, pending-page route, host custody, and limits verified")

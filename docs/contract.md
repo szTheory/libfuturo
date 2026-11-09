@@ -6,7 +6,7 @@ security boundary. Profile documents remain authoritative for supported
 values, limits, timing details, and core-specific results:
 [synthetic-v1](synthetic-profile.md) and
 [nesturbator-ntsc-v1](nesturbator-profile.md), and
-[muhtari-ntsc-v1](muhtari-profile.md).
+[Muhtari API 7 and API 8 profiles](muhtari-profile.md).
 
 ## Requirement words
 
@@ -155,9 +155,12 @@ generation remains a core change token, not a durable acknowledgment.
 ### LC-SNAPSHOT-01 — snapshot selection and ownership
 
 Snapshot capability is discovered through `lf_get_capability` with the
-selected profile ID and the existing NULL-configuration query convention. A
-consumer MUST check this capability before relying on the experimental
-operations. Snapshot bytes are opaque, caller-owned spans. The library MUST
+selected profile ID and the profile's configuration selector. A consumer MUST
+check this capability before relying on the experimental operations. Profiles
+that qualify a NULL configuration retain that query convention; the API 8
+Muhtari battery-diagnostic route requires its explicit configuration ID and
+returns `LF_UNSUPPORTED` for the NULL selector. Snapshot bytes are opaque,
+caller-owned spans. The library MUST
 NOT retain either span after its call. The host MUST keep every declared
 snapshot span valid for the call, disjoint from the instance and other live
 API arguments, and serialize snapshot calls with all other calls on that
@@ -224,6 +227,41 @@ or uncertain post-rename recovery. Other builds, cores, profiles, layouts,
 targets, and architectures do not inherit either exception. This local
 consumer evidence does not qualify physical hardware or a browser runtime.
 
+The API 8 Muhtari exception is independently qualified for Muhtari v0.11.1 at
+source commit `d58f125297c4d63a7a8108112a5eafff6f53a76a` (API 8, ABI 1,
+behavior revision 6, native state format 1), profile `muhtari-ntsc-v2`,
+configuration `muhtari-ntsc-battery-diagnostic`, options `none`, and the
+project-generated 16,512-byte A78 fixture with SHA-256
+`136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e`. The
+selected loaded fixture has a 34,816-byte HSC plus SaveKey media span.
+Qualification requires separate source and relocated installed public
+consumers on local macOS arm64. In both routes, Process A captures R2 after
+public frame 2 with the SaveKey page write pending at aggregate offset 2051;
+capture and size discovery do not advance guest work. Process A later commits
+selected save R3, successfully closes the host-owned checkpoint, and exits
+orderly. Fresh Process B reopens the exact checkpoint, imports R3 before
+positive guest work, and restores R2. The restored pending page publishes
+`0x5A` at frame 3, where literal frame, video, PCM, and complete battery-span
+expectations are checked. The snapshot must match the exact LibFuturo and
+Muhtari builds, API/ABI/behavior/state-format tuple, profile, effective
+configuration and options, loaded-content digest, and exact extents before
+native loading. Receiver generation is compared only against B's own prior
+value: restoring changed bytes advances it once, and an identical-byte
+restore leaves it unchanged. A rejected restore preserves B's continuation,
+full media span, local generation, and exact selected-save/acknowledgment pair.
+The host owns checkpoint/save paths, serialization, staging, commit decisions,
+readback, and durable acknowledgments. Restore and the controlled pre-rename
+failure preserve selected R3 and its acknowledgment; only an explicit host
+commit followed by exact reopen/readback can advance acknowledgment to R2.
+These claims do not establish crash, abrupt-exit, `fsync`, power-loss, or
+uncertain post-rename recovery. SHA-256/CRC detect byte identity/corruption,
+not authenticity. The experimental native state has no stable API/ABI or
+snapshot-format promise and is not portable across builds. The API 7
+`muhtari-ntsc-v1` route and default-off installation remain unchanged; other
+profiles, layouts, builds, cores, targets, and architectures do not inherit
+the API 8 exception. The linked Muhtari core remains trusted in-process code
+without sandboxing or crash isolation.
+
 Restore MUST validate the LibFuturo envelope, stable identity, and exact bounds
 before calling the native loader. The native payload remains subject to the
 core's own state validation. On success, the implementation MUST restore
@@ -280,6 +318,27 @@ battery-backed MMC1 identity above. Each qualification requires source and
 relocated installed public consumers with identity-bound evidence. Neither
 qualifies another target, core, profile, build, or release.
 
+Phase 15 separately qualifies only the exact API 8 Muhtari profile, fixture,
+and local macOS arm64 source and moved-install routes stated in LC-SNAPSHOT-03.
+The API 8 snapshot capability query reports configuration-level availability
+and does not inspect loaded content; snapshot operations also require the exact
+fixture. API 7
+`muhtari-ntsc-v1` and API 8 configurations other than the battery diagnostic
+remain unsupported for snapshots. The project-generated fixture's pending
+SaveKey page is covered only at the proven public frame boundary. These local
+routes establish successful checkpoint close, orderly exit, and fresh-process
+reopen; they do not establish abrupt termination, crash, `fsync`, power-loss,
+or post-rename uncertain-readback recovery. No API/ABI/native-format stability
+or cross-build portability follows from this qualification. See the
+[Muhtari API 8 profile](muhtari-profile.md#api-8-muhtari-ntsc-v2-snapshot-qualification)
+and [fixture record](muhtari-snapshot-fixture.md) for its exact literals and
+route identities.
+
+The version-2 API 8 snapshot envelope has a 416-byte metadata header. A
+SHA-256 digest covers the complete header with the digest field zeroed,
+including instance identity and successful-load epoch. This detects metadata
+corruption but does not authenticate snapshots.
+
 ## Traceability index
 
 The examples illustrate normal public use. The cited conformance and
@@ -296,7 +355,7 @@ profiles; they do not broaden the support matrix.
 | [LC-LIMIT-01](#lc-limit-01) | `lf_profile`, `lf_run_request`, `lf_run_result` | Both public examples read selected profile limits and submit bounded output spans. | [Synthetic bounds](synthetic-profile.md#identity-capabilities-and-limits); [Nesturbator bounds](nesturbator-profile.md#input-frames-video-and-audio); [Muhtari bounds](muhtari-profile.md#input-frames-video-and-audio) | [`test_work_and_lifetime_boundaries`](../tests/synthetic_boundaries.c), `exercise_frame_failures`, and the relocated Muhtari frame-boundary assertions. |
 | [LC-ERROR-01](#lc-error-01) | `lf_status` and all status-returning declarations | Both public examples report failed public operations. | [Synthetic postconditions](synthetic-profile.md#ownership-errors-and-postconditions); [Nesturbator postconditions](nesturbator-profile.md#errors-and-postconditions); [Muhtari postconditions](muhtari-profile.md#capabilities-errors-and-evidence-boundary) | `synthetic_boundaries`, `exercise_load_failure_cases`, `exercise_frame_failures`, and the relocated Muhtari refusal/boundary assertions. |
 | [LC-HOST-01](#lc-host-01) | `lf_media_info`, `lf_copy_media`, `lf_import_media` | [`main`](../examples/synthetic/main.c) copies media into host storage. | [Synthetic media](synthetic-profile.md#in-memory-media); [Nesturbator media](nesturbator-profile.md#persistent-media-and-extent); [Muhtari media](muhtari-profile.md#persistent-media-and-save-identity) | [`ExpectNesturbatorSaveRestart.cmake`](../cmake/ExpectNesturbatorSaveRestart.cmake) and the relocated Muhtari save/restart journey check commit, rejection, fresh restore, and prior-save recovery. |
-| [LC-SNAPSHOT-01–05](#lc-snapshot-01) | `lf_get_snapshot_size`, `lf_capture_snapshot`, `lf_restore_snapshot` | Snapshot spans remain caller-owned and serialized. | [Nesturbator snapshot rules](nesturbator-profile.md#machine-snapshot-capture-and-restore) | `nesturbator_session`, `nesturbator_fresh_process_snapshot`, the relocated fresh-process consumer route, and their literal continuation and refusal controls. |
+| [LC-SNAPSHOT-01–05](#lc-snapshot-01) | `lf_get_snapshot_size`, `lf_capture_snapshot`, `lf_restore_snapshot` | Snapshot spans remain caller-owned and serialized. | [Nesturbator snapshot rules](nesturbator-profile.md#machine-snapshot-capture-and-restore); [Muhtari API 8 snapshot rules](muhtari-profile.md#api-8-muhtari-ntsc-v2-snapshot-qualification) | Nesturbator session/fresh-process assertions plus `muhtari_api8_snapshot_contract`, `muhtari_api8_source_fresh_process`, and the moved `muhtari_api8_installed_fresh_process`; both API 8 route reports are accepted by `ValidateMuhtariApi8Results.cmake`. |
 
 ## Reading the profile rules
 
