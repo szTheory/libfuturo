@@ -185,7 +185,6 @@ docker run --rm --platform "$SDK_PLATFORM" \
 
       emcmake cmake -S /work/consumer-source -B /work/consumer-build \
         -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_PREFIX_PATH=/work/relocated \
         -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF \
         -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF \
         -DEXPECTED_INSTALL_PREFIX=/work/relocated \
