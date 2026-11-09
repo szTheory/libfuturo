@@ -4,17 +4,16 @@ milestone: v1.9
 milestone_name: Browser Host Real-Core Proof
 current_phase: 1
 current_phase_name: Muhtari Emscripten Package and Consumer
-status: Phase 1 planned; Plan 01 implementation is starting.
-stopped_at: Phase 1 plan review passed; starting Plan 01
-last_updated: "2026-11-09T18:23:30.355Z"
-last_activity: 2026-11-09
-last_activity_desc: Phase 1 research, validation, API coverage and plans reviewed
-state_head: f805d0fb7af77cfc0399a35d128ad4fc1a48de8c
+status: Phase 1 in progress; Plan 01 is complete and Plan 02 is starting.
+stopped_at: Plan 01 complete; starting Plan 02
+last_updated: "2026-11-09T21:34:53.696Z"
+last_activity: "Plan 01 complete: review and canonical native check passed; Plan 02 is next."
+state_head: 35b1f263072a7a856d327ed8e8a11cd4e282f540
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 2
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -30,9 +29,9 @@ See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT
 ## Current Position
 
 Phase: 1 of 3 (Muhtari Emscripten Package and Consumer)
-Plan: 0 of 2 in current phase
-Status: Phase 1 planned; Plan 01 implementation is starting.
-Last activity: 2026-11-09 — Phase 1 research, validation, API coverage and plans reviewed
+Plan: 1 of 2 in current phase
+Status: Phase 1 in progress; Plan 01 is complete and Plan 02 is starting.
+Last activity: Plan 01 complete: review and canonical native check passed; Plan 02 is next.
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -52,6 +51,11 @@ Progress: [░░░░░░░░░░] 0%
 | 3 | 0/TBD | - | - |
 
 **Recent Trend:** No implementation plans executed yet.
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 01 P01 | 57min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -81,8 +85,9 @@ None in this workstream beyond the selected roadmap.
 
 ## Session Continuity
 
-Last session: 2026-11-09T18:23:04.750Z
-Stopped at: Phase 1 plan review passed; starting Plan 01
-Resume file: .planning/workstreams/browser-host/phases/01-muhtari-emscripten-package-and-consumer/01-01-PLAN.md
-Next command after milestone review: $gsd-execute-phase 1 --auto --ws browser-host — execute the reviewed Phase 1 plan.
+Last session: 2026-11-09T20:50:26.594Z
+Stopped at: Plan 01 complete; starting Plan 02
+Resume file: .planning/workstreams/browser-host/phases/01-muhtari-emscripten-package-and-consumer/01-02-PLAN.md
+
+Next command after milestone review: $gsd-execute-phase 1 --auto --ws browser-host — continue Plan 02 in Phase 1.
 Durability: Phase 1 decisions and workflow policy are committed as 0c9b719; planning and execution are continuing.

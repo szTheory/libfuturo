@@ -33,6 +33,7 @@ key-files:
     - tests/web-package/snapshot_identity_probe.cjs
   modified:
     - CMakeLists.txt
+    - scripts/probe-process-tree-cleanup.sh
     - src/libfuturo_internal.h
     - src/synthetic.c
     - src/muhtari_adapter.c
@@ -77,7 +78,7 @@ coverage:
     requirement: BUILD-01
     verification:
       - kind: integration
-        ref: ./scripts/check.sh (build/check/verification-identity.txt; source ff517838b5d293192ca0a1aa5488b5aa42799eed; build/check/ctest-output.log; 40/40 CTests and required consumer routes passed outside the restricted sandbox)
+        ref: ./scripts/check.sh (build/check/verification-identity.txt; source commit 35b1f263072a7a856d327ed8e8a11cd4e282f540 plus the recorded CMakeLists.txt and scripts/probe-process-tree-cleanup.sh diff; build/check/ctest-output.log and build/check/required-results.tsv; 40/40 CTests in 217.33 seconds and 51/51 required results passed outside the restricted sandbox)
         status: pass
     human_judgment: false
 
@@ -88,7 +89,7 @@ status: completed
 
 # Phase 01 Plan 01: Muhtari Emscripten Package and Consumer Summary
 
-**Outcome:** Added an opt-in Muhtari-only Emscripten package for the exact v0.11.1/API 8 route. The existing native package identity remains separate, and the final native regression route passes.
+**Outcome:** Added an opt-in Muhtari-only Emscripten package for the exact v0.11.1/API 8 route. The existing native package identity remains separate, and the post-merge native regression route passes.
 
 ## Accomplishments
 
@@ -97,6 +98,7 @@ status: completed
 - Exported `libfuturo::web` through a distinct `libfuturo_web` package config. The package installs the Muhtari archive, config, header, license, and notices beside the web archive; relocation checks validate target paths, core/profile/configuration identity, SDK fingerprint, source SHA, and the absence of Nesturbator.
 - Bound the source identity to the actual build input: the script refuses dirty or untracked checkout state and builds a read-only `git archive HEAD` snapshot whose full commit SHA is checked after relocation.
 - Kept Emscripten clock adaptation under `__EMSCRIPTEN__`; native timing remains monotonic. Added a separate-runtime Wasm regression that freezes `Date.now`, verifies distinct instance identity, and confirms the documented battery-backed fresh-process restore succeeds.
+- Made the existing process-tree cleanup regression tolerate slow worker startup with a bounded twelve-second setup window and an appropriately bounded CTest timeout. The timeout, termination, process ownership and cleanup assertions remain in place.
 
 ## Task Commits
 
@@ -110,16 +112,17 @@ status: completed
 ## Checks
 
 - `scripts/check-browser-package.sh --package-only` passed from clean committed source `ff517838b5d293192ca0a1aa5488b5aa42799eed`. The exact SDK build, graph control, separate-runtime snapshot test, package export test, and relocated identity check passed. The output reported `api=8`, the pinned Muhtari revision, `graph=pass`, `identity=pass`, and `nesturbator=absent`.
-- `./scripts/check.sh` passed outside the workspace sandbox on macOS 26.6.2/arm64. All 40 CTests passed, including installed host audio initialization; required relocated save/restart, fresh-process snapshot, battery snapshot, and Muhtari consumer routes passed. The run's CTest suite took 234.54 seconds, with `installed_macos_host` taking 68.25 seconds. This is local timing evidence only; no hosted CI run occurred in this plan.
-- The patch whitespace check and the browser package script's shell syntax check passed before final verification. The only later changes were review fixes and this evidence summary.
+- `./scripts/check.sh` passed outside the workspace sandbox on macOS 26.6.2/arm64 after the final process-tree reaper adjustment. All 40 CTests passed in 217.33 seconds, including installed host audio initialization and the process-tree cleanup regression (9.40 seconds); all 51 required results passed, including relocated save/restart, fresh-process snapshot, battery snapshot, and Muhtari consumer routes. The hosted-current-profile row remained explicitly unsupported for this local Darwin-arm64 run. This is local timing evidence only; no hosted CI run occurred in this plan.
+- The final focused `process_tree_cleanup` test passed 1/1 in 7.49 seconds. Shell syntax and patch whitespace validation also passed.
 
 ## Deviations and Review Fixes
 
 1. **Emscripten snapshot instance identity:** Review showed that this SDK uses a fixed emulated PID and millisecond-resolution wall clock, so the initial identity tuple could collide across fresh runtimes. The Emscripten path now combines 24 bytes from `getentropy` with a module sequence; entropy failure refuses instance creation. The native identity path is unchanged. The cross-runtime test now checks both distinct identity and successful restore under the documented battery-backed contract.
 2. **Emscripten link option:** The pinned SDK rejected `-sNO_ENTRY=1`; an exact-SDK linker probe established `-Wl,--no-entry` as the supported option. The package-only route now builds with it.
 3. **Source provenance:** The container could not resolve the host worktree's linked `.git` path. The script now archives the clean committed source on the host, mounts it read-only, and passes the exact source SHA into CMake and package identity. A dirty-checkout control confirmed the route rejects dirty input before Docker.
+4. **Native cleanup-test timing and failure cleanup:** The first post-merge run exposed a flaky readiness wait. The test now uses a bounded twelve-second setup window, deadline-derived diagnostics, a separate T+31 failure-cleanup window, and CTest's T+36 cap. Review also found and fixed an unbounded shell `wait`, macOS `ps` field/exit behavior, and a UID-validation mismatch. The bounded reaper checks one PID/parent/UID/state snapshot and only calls `wait` after exit is observable; its exceptional KILL fallback is limited to the released direct worker whose PID, ownership markers and script path match. The final focused run and full canonical route passed. An in-sandbox focused attempt exceeded its setup window; no test-owned processes remained, and the supported outside-sandbox route passed.
 
-These are bounded LibFuturo-owned build/runtime adaptations. They add no shipped runtime dependency and do not change public API/ABI or native semantics.
+These are bounded LibFuturo-owned build/runtime and verification-harness adaptations. They add no shipped runtime dependency and do not change public API/ABI or native semantics.
 
 ## Scope and Next Step
 
