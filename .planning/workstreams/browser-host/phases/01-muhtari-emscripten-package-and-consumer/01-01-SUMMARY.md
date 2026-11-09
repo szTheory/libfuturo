@@ -6,28 +6,31 @@ tags: [cmake, emscripten, muhtari, api-8, browser-package]
 
 requires: []
 provides:
-  - Exact Muhtari v0.11.1/API 8 Emscripten static build and graph guard.
+  - Exact Muhtari v0.11.1/API 8 Emscripten build through a Nesturbator-free graph.
   - Relocatable libfuturo::web package with colocated Muhtari dependency and source/toolchain identity.
 affects: [browser-host-plan-02]
 
 actuals:
   tokens: 10523.5
   tasks: 2
-  commits: 3
+  commits: 6
 plan_head_before: fface22ac087b3c4bcbe8df8cc5cc4e1a073b0a0
-plan_head_after: 84d9f28e730b66eeb53c03d71da8097c8437bc83
+plan_head_after: ff517838b5d293192ca0a1aa5488b5aa42799eed
 
 tech-stack:
   added: [Emscripten SDK 7.0.0 build toolchain]
   patterns:
     - Separate opt-in browser CMake graph that exits before native-only core setup.
-    - Exported platform-qualified target with dependency and relocation validation.
+    - Exported platform-qualified target with dependency, identity and relocation validation.
+    - Browser package builds from a clean committed source archive whose SHA is embedded in package identity.
 
 key-files:
   created:
     - cmake/libfuturoWebConfig.cmake.in
     - scripts/check-browser-package.sh
     - tests/web-package/CMakeLists.txt
+    - tests/web-package/snapshot_identity_probe.c
+    - tests/web-package/snapshot_identity_probe.cjs
   modified:
     - CMakeLists.txt
     - src/libfuturo_internal.h
@@ -37,111 +40,90 @@ key-files:
 key-decisions:
   - "Keep the browser build as a separate libfuturo::web package linked only to the exact Muhtari API 8 archive."
   - "Include the SDK digest, target/compiler settings, and full LibFuturo source SHA in the browser build fingerprint."
-  - "Use C11 timespec_get only for the Emscripten clock path; retain native monotonic timing and snapshot identity semantics."
+  - "Use timespec_get only for Emscripten clock acquisition; retain the native monotonic clock."
+  - "Use a 24-byte Emscripten entropy nonce plus a module sequence for instance identity because this SDK's PID and wall clock are not unique enough; keep the API 8 battery-backed cross-runtime restore contract."
+  - "Compile only a committed git archive and reject a dirty checkout so the reported source SHA always identifies the compiled bytes."
 
-requirements-completed: []
+requirements-completed:
+  - BUILD-01
 
 coverage:
   - id: D1
-    description: Exact Muhtari v0.11.1/API 8 adapter compiles in a graph with no Nesturbator dependency.
+    description: The exact Muhtari v0.11.1/API 8 adapter builds in the opt-in web graph without Nesturbator.
     requirement: BUILD-01
     verification:
       - kind: integration
-        ref: scripts/check-browser-package.sh --compile-only (build/browser-package/20261109T185633Z-19784/evidence/compile-route.log)
+        ref: scripts/check-browser-package.sh --package-only (build/browser-package/20261109T200707Z-77159/evidence/compile-route.log; source ff517838b5d293192ca0a1aa5488b5aa42799eed; graph=pass; Nesturbator=absent)
         status: pass
     human_judgment: false
   - id: D2
-    description: The separately identified web package installs, relocates, and resolves its colocated Muhtari archive without Nesturbator.
-    verification:
-      - kind: integration
-        ref: scripts/check-browser-package.sh --package-only (build/browser-package/20261109T193030Z-79247/evidence/compile-route.log)
-        status: pass
-    human_judgment: false
-  - id: D3
-    description: The native default and required API 7 checks remain green after the CMake graph change.
+    description: The browser package installs and resolves its colocated Muhtari dependency after relocation with distinct web identity and no Nesturbator artifact.
     requirement: BUILD-01
     verification:
       - kind: integration
-        ref: ./scripts/check.sh (build/check/ctest-output.log#installed_macos_host)
-        status: fail
-    human_judgment: true
-    rationale: The installed macOS host test aborts in AVFAudio while constructing AVAudioPlayerNode; a maintainer must establish the result on the supported macOS test environment before BUILD-01 can be marked complete.
+        ref: scripts/check-browser-package.sh --package-only (build/browser-package/20261109T200707Z-77159/evidence/compile-route.log; web_package_export=pass; relocated_identity=pass; Nesturbator=absent)
+        status: pass
+    human_judgment: false
+  - id: D3
+    description: Emscripten snapshot instance identities remain distinct across separate runtimes, while the qualified battery-backed snapshot restores successfully.
+    requirement: BUILD-01
+    verification:
+      - kind: integration
+        ref: scripts/check-browser-package.sh --package-only (build/browser-package/20261109T200707Z-77159/evidence/compile-route.log; web_snapshot_cross_runtime_identity=pass)
+        status: pass
+    human_judgment: false
+  - id: D4
+    description: The native default/API 7 route and its required installed-consumer checks remain green after the CMake changes.
+    requirement: BUILD-01
+    verification:
+      - kind: integration
+        ref: ./scripts/check.sh (build/check/verification-identity.txt; source ff517838b5d293192ca0a1aa5488b5aa42799eed; build/check/ctest-output.log; 40/40 CTests and required consumer routes passed outside the restricted sandbox)
+        status: pass
+    human_judgment: false
 
 duration: 57min
 completed: 2026-11-09
-status: halted
+status: completed
 ---
 
 # Phase 01 Plan 01: Muhtari Emscripten Package and Consumer Summary
 
-**Muhtari v0.11.1/API 8 Emscripten static package with a relocatable libfuturo::web target and source/toolchain fingerprint**
-
-## Performance
-
-- **Duration:** 57 min
-- **Started:** 2026-11-09T18:36:58Z
-- **Completed:** 2026-11-09T19:34:21Z
-- **Tasks:** 2
-- **Files created or modified:** 7
+**Outcome:** Added an opt-in Muhtari-only Emscripten package for the exact v0.11.1/API 8 route. The existing native package identity remains separate, and the final native regression route passes.
 
 ## Accomplishments
 
-- Added an explicit `LIBFUTURO_BUILD_WEB` route that builds the Muhtari API 8 adapter and shared dispatcher before native-only Nesturbator setup. The browser archive is `libfuturo-web.a`.
-- Added a pinned Emscripten 7.0.0 compile route and graph control. The selected Muhtari revision is `d58f125297c4d63a7a8108112a5eafff6f53a76a` (v0.11.1, API 8, ABI 1, behavior 6); no Nesturbator target, archive, fetch, or dispatcher is present in the browser package.
-- Exported `libfuturo::web` and a distinct `libfuturo_web` config. The package installs the Muhtari archive, config, header, license, and notices beside the web archive; the relocated consumer check verifies target paths, core/profile/configuration identity, toolchain fingerprint, source SHA, and absence of Nesturbator.
-- Recorded the exact SDK digest and `linux/amd64` target. Docker ran the pinned image on the `linux/aarch64` daemon with x86_64 emulation; Emscripten reported `emcc 7.0.0`, CMake `3.28.3`, and the LibFuturo build used `-O3 -DNDEBUG -std=c17`.
+- Added an explicit `LIBFUTURO_BUILD_WEB` route that builds the Muhtari API 8 adapter and shared dispatcher before native-only Nesturbator setup. It produces `libfuturo-web.a` and does not fetch, define, compile, instrument, dispatch to, or link Nesturbator.
+- Pinned Muhtari to `d58f125297c4d63a7a8108112a5eafff6f53a76a` (v0.11.1, API 8, ABI 1, behavior 6), the Emscripten image to `emscripten/emsdk:7.0.0@sha256:6bd7aef93408b10bf7b36642cb7c91119b302f720b9ec2d20439f73cf07fe894`, and the actual container platform to `linux/amd64`. Docker used x86_64 emulation on the local `linux/aarch64` daemon.
+- Exported `libfuturo::web` through a distinct `libfuturo_web` package config. The package installs the Muhtari archive, config, header, license, and notices beside the web archive; relocation checks validate target paths, core/profile/configuration identity, SDK fingerprint, source SHA, and the absence of Nesturbator.
+- Bound the source identity to the actual build input: the script refuses dirty or untracked checkout state and builds a read-only `git archive HEAD` snapshot whose full commit SHA is checked after relocation.
+- Kept Emscripten clock adaptation under `__EMSCRIPTEN__`; native timing remains monotonic. Added a separate-runtime Wasm regression that freezes `Date.now`, verifies distinct instance identity, and confirms the documented battery-backed fresh-process restore succeeds.
 
 ## Task Commits
 
-1. **Task 1: Build the exact Muhtari adapter through an opt-in web-only graph** — `3ffafce` (`feat`)
-2. **Task 2: Export a distinct web package and prove native route preservation** — `a1e3611` (`feat`)
-3. **Task 2 follow-up: bind the full source SHA into the package identity** — `84d9f28` (`fix`)
+1. `3ffafce` — Build the exact Muhtari adapter through an opt-in web-only graph.
+2. `a1e3611` — Export a distinct web package and prove native route preservation.
+3. `84d9f28` — Bind the full source SHA into package identity.
+4. `dc1685d` — Preserve browser snapshot instance identity.
+5. `9156fa4` — Use the Emscripten no-entry linker flag.
+6. `ff51783` — Verify snapshot identity across runtimes.
 
-## Files Created/Modified
+## Checks
 
-- `CMakeLists.txt` — Early web-only build branch, exact SDK/core fingerprint, and package export rules.
-- `cmake/libfuturoWebConfig.cmake.in` — Relocatable web package config and strict colocated Muhtari validation.
-- `scripts/check-browser-package.sh` — Pinned compile-only and package-only routes with preserved logs.
-- `tests/web-package/CMakeLists.txt` — Build graph and relocated export checks.
-- `src/libfuturo_internal.h`, `src/synthetic.c` — Web build identity and dispatcher exclusion of native Nesturbator paths.
-- `src/muhtari_adapter.c` — Emscripten-compatible clock acquisition while preserving native timing and identity behavior.
+- `scripts/check-browser-package.sh --package-only` passed from clean committed source `ff517838b5d293192ca0a1aa5488b5aa42799eed`. The exact SDK build, graph control, separate-runtime snapshot test, package export test, and relocated identity check passed. The output reported `api=8`, the pinned Muhtari revision, `graph=pass`, `identity=pass`, and `nesturbator=absent`.
+- `./scripts/check.sh` passed outside the workspace sandbox on macOS 26.6.2/arm64. All 40 CTests passed, including installed host audio initialization; required relocated save/restart, fresh-process snapshot, battery snapshot, and Muhtari consumer routes passed. The run's CTest suite took 234.54 seconds, with `installed_macos_host` taking 68.25 seconds. This is local timing evidence only; no hosted CI run occurred in this plan.
+- The patch whitespace check and the browser package script's shell syntax check passed before final verification. The only later changes were review fixes and this evidence summary.
 
-## Decisions Made
+## Deviations and Review Fixes
 
-- Keep the web package separately named and platform-qualified so it cannot be mistaken for the native target.
-- Include the full LibFuturo source SHA in the browser package metadata and build ID. The Linux container cannot resolve the host worktree’s linked `.git` path, so the build driver passes the host SHA explicitly and the relocated package test checks it.
-- Use `timespec_get` only under `__EMSCRIPTEN__` after the pinned compiler rejected `clock_gettime` and `CLOCK_MONOTONIC`; the native path and snapshot identity fields remain unchanged.
+1. **Emscripten snapshot instance identity:** Review showed that this SDK uses a fixed emulated PID and millisecond-resolution wall clock, so the initial identity tuple could collide across fresh runtimes. The Emscripten path now combines 24 bytes from `getentropy` with a module sequence; entropy failure refuses instance creation. The native identity path is unchanged. The cross-runtime test now checks both distinct identity and successful restore under the documented battery-backed contract.
+2. **Emscripten link option:** The pinned SDK rejected `-sNO_ENTRY=1`; an exact-SDK linker probe established `-Wl,--no-entry` as the supported option. The package-only route now builds with it.
+3. **Source provenance:** The container could not resolve the host worktree's linked `.git` path. The script now archives the clean committed source on the host, mounts it read-only, and passes the exact source SHA into CMake and package identity. A dirty-checkout control confirmed the route rejects dirty input before Docker.
 
-## Deviations from Plan
+These are bounded LibFuturo-owned build/runtime adaptations. They add no shipped runtime dependency and do not change public API/ABI or native semantics.
 
-### Auto-fixed Issues
+## Scope and Next Step
 
-**1. [Rule 1 - Bug] Include the full LibFuturo source SHA in the browser package fingerprint**
-
-- **Found during:** Task 2 package verification.
-- **Issue:** The browser build ran in a container that could not resolve the linked worktree’s `.git` file. The route logged the host source SHA, but CMake fell back to an `unversioned` source fingerprint.
-- **Fix:** Pass the full host SHA into the web CMake route, expose it in the exported package config, and assert the exact value after relocation.
-- **Files modified:** `CMakeLists.txt`, `cmake/libfuturoWebConfig.cmake.in`, `scripts/check-browser-package.sh`, `tests/web-package/CMakeLists.txt`.
-- **Verification:** The final committed-source `scripts/check-browser-package.sh --package-only` run passed both graph and relocation tests.
-- **Committed in:** `84d9f28`.
-
-**Total deviations:** 1 auto-fixed (Rule 1). **Impact:** The correction makes the browser package identity traceable to the committed source; it does not add a runtime dependency.
-
-## Verification and Issues Encountered
-
-- `scripts/check-browser-package.sh --compile-only` passed: the exact Muhtari source and adapter compiled and the graph CTest passed.
-- `scripts/check-browser-package.sh --package-only` passed from committed source `84d9f28e730b66eeb53c03d71da8097c8437bc83`; graph and relocated export CTests passed, including the full source SHA assertion.
-- `git diff --check` and `bash -n scripts/check-browser-package.sh` passed.
-- The first `./scripts/check.sh` run reported 38/40 CTests passing. `process_tree_cleanup` initially exceeded its handshake window and retained its task-owned scratch at `/private/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T/libfuturo-process-tree.63E2ge`; the scratch is preserved. The final canonical run passed `process_tree_cleanup` (8.55 seconds), the API 7/default-off package mode, corpus, and relocated consumer checks.
-- The final `./scripts/check.sh` run still exited 1: 39/40 CTests passed, while `installed_macos_host` failed because `host_timing` aborted in AVFAudio during `-[AVAudioPlayerNode init]` with `required condition is false: comp != nullptr`. Save/restart, fresh-process snapshot, and battery snapshot consumers passed. No out-of-plan host test files were changed.
-
-## User Setup Required
-
-None.
-
-## Next Phase Readiness
-
-The browser compile and relocated package are ready for the consumer plan, but the plan remains halted because its required native regression command is not green. The next action is to resolve or rule out the AVFAudio host condition on the supported macOS test environment, then rerun `./scripts/check.sh`. Keep BUILD-01 pending until that check passes; do not proceed to plan 02 yet.
+Plan 01 completes `BUILD-01`. `BUILD-02` and `BUILD-03` remain pending: Plan 02 must build a separate public C consumer from relocated installed artifacts and prove that the final JavaScript/WebAssembly artifacts load in the selected Chromium environment. The package's Node runtime regression does not qualify that browser route.
 
 ---
 *Phase: 01-muhtari-emscripten-package-and-consumer*
@@ -150,4 +132,4 @@ The browser compile and relocated package are ready for the consumer plan, but t
 ## Self-Check: PASSED
 
 - Summary file exists at the planned workstream phase path.
-- Task commits `3ffafce`, `a1e3611`, and `84d9f28` are ancestors of HEAD.
+- Task commits `3ffafce`, `a1e3611`, `84d9f28`, `dc1685d`, `9156fa4`, and `ff51783` are ancestors of the plan branch.
