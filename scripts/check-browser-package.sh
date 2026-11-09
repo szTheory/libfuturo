@@ -3,21 +3,28 @@ set -euo pipefail
 
 readonly SDK_IMAGE='emscripten/emsdk:7.0.0@sha256:6bd7aef93408b10bf7b36642cb7c91119b302f720b9ec2d20439f73cf07fe894'
 readonly SDK_PLATFORM='linux/amd64'
+readonly CFT_VERSION='157.0.8103.50'
+readonly CFT_REVISION='1717349'
+readonly CFT_ARCHIVE='chrome-headless-shell-linux64.zip'
+readonly CFT_URL="https://storage.googleapis.com/chrome-for-testing-public/${CFT_VERSION}/linux64/${CFT_ARCHIVE}"
+readonly CFT_SHA256='7bf0d41e424efd1d6281c4162993ab9dc5de92fac213c211614905a71c057d0f'
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/check-browser-package.sh --compile-only
+Usage: scripts/check-browser-package.sh
+       scripts/check-browser-package.sh --compile-only
        scripts/check-browser-package.sh --package-only
        scripts/check-browser-package.sh --consumer-only
 
 Builds the exact Muhtari API 8 adapter and package archive with the digest-pinned
 Emscripten 7.0.0 SDK image. The package mode also installs, relocates and inspects
 the exported browser package. Consumer mode also links a relocated public
-consumer into final JavaScript/WebAssembly artifacts.
+consumer into final JavaScript/WebAssembly artifacts. With no option, the full
+route also serves those moved artifacts to the pinned Chrome for Testing browser.
 USAGE
 }
 
-if [[ $# -ne 1 || ( "$1" != '--compile-only' &&
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != '--compile-only' &&
                     "$1" != '--package-only' &&
                     "$1" != '--consumer-only' ) ]]; then
   usage >&2
@@ -26,17 +33,24 @@ fi
 BUILD_PACKAGE=false
 PACKAGE_ONLY=false
 BUILD_CONSUMER=false
-case "$1" in
-  --package-only)
-    BUILD_PACKAGE=true
-    PACKAGE_ONLY=true
-    ;;
-  --consumer-only)
-    BUILD_PACKAGE=true
-    BUILD_CONSUMER=true
-    ;;
-esac
-readonly BUILD_PACKAGE PACKAGE_ONLY BUILD_CONSUMER
+RUN_BROWSER=false
+if [[ $# -eq 0 ]]; then
+  BUILD_PACKAGE=true
+  BUILD_CONSUMER=true
+  RUN_BROWSER=true
+else
+  case "$1" in
+    --package-only)
+      BUILD_PACKAGE=true
+      PACKAGE_ONLY=true
+      ;;
+    --consumer-only)
+      BUILD_PACKAGE=true
+      BUILD_CONSUMER=true
+      ;;
+  esac
+fi
+readonly BUILD_PACKAGE PACKAGE_ONLY BUILD_CONSUMER RUN_BROWSER
 
 readonly ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 if [[ -z "$ROOT_DIR" ]]; then
@@ -102,6 +116,12 @@ docker run --rm --platform "$SDK_PLATFORM" \
   -e LIBFUTURO_BUILD_PACKAGE="$BUILD_PACKAGE" \
   -e LIBFUTURO_PACKAGE_ONLY="$PACKAGE_ONLY" \
   -e LIBFUTURO_BUILD_CONSUMER="$BUILD_CONSUMER" \
+  -e LIBFUTURO_RUN_BROWSER="$RUN_BROWSER" \
+  -e LIBFUTURO_CFT_VERSION="$CFT_VERSION" \
+  -e LIBFUTURO_CFT_REVISION="$CFT_REVISION" \
+  -e LIBFUTURO_CFT_ARCHIVE="$CFT_ARCHIVE" \
+  -e LIBFUTURO_CFT_URL="$CFT_URL" \
+  -e LIBFUTURO_CFT_SHA256="$CFT_SHA256" \
   -v "$SOURCE_DIR:/src:ro" \
   -v "$RUN_DIR:/work" \
   -w /src \
@@ -252,6 +272,82 @@ docker run --rm --platform "$SDK_PLATFORM" \
       "
       printf "Relocated consumer: profile=muhtari-ntsc-v2 api=8 behavior=6 js=%s wasm=%s\\n" \
         "$CONSUMER_JS_SHA256" "$CONSUMER_WASM_SHA256"
+
+      if [[ "$LIBFUTURO_RUN_BROWSER" == true ]]; then
+        printf "Official browser artifact: Chrome for Testing headless shell %s (%s)\\n" \
+          "$LIBFUTURO_CFT_VERSION" "$LIBFUTURO_CFT_ARCHIVE"
+        BROWSER_START_SECONDS=$(date +%s)
+        CHROME_ARCHIVE=/work/evidence/chrome-headless-shell-linux64.zip
+        CHROME_ROOT=/work/chrome
+        if ! curl --fail --location --retry 0 --max-time 300 \
+            "$LIBFUTURO_CFT_URL" --output "$CHROME_ARCHIVE"; then
+          printf "%s\\n" "error: could not fetch the pinned official browser artifact" >&2
+          exit 7
+        fi
+        ACTUAL_CFT_SHA256=$(sha256sum "$CHROME_ARCHIVE" | cut -d " " -f 1)
+        if [[ "$ACTUAL_CFT_SHA256" != "$LIBFUTURO_CFT_SHA256" ]]; then
+          printf "error: official browser archive SHA-256 was %s, expected %s\\n" \
+            "$ACTUAL_CFT_SHA256" "$LIBFUTURO_CFT_SHA256" >&2
+          exit 7
+        fi
+        printf "Verified official browser archive SHA-256: %s\\n" "$ACTUAL_CFT_SHA256"
+
+        dpkg-query -W --showformat="\${binary:Package}=\${Version}\\n" | LC_ALL=C sort \
+          > /work/evidence/browser-runtime-packages-before.txt
+        timeout 300s apt-get update -qq
+        timeout 300s env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+          libglib2.0-0t64 \
+          libatk1.0-0t64 \
+          libatk-bridge2.0-0t64 \
+          libatspi2.0-0t64 \
+          libdbus-1-3 \
+          libgbm1 \
+          libx11-6 \
+          libxcomposite1 \
+          libxdamage1 \
+          libxext6 \
+          libxfixes3 \
+          libxrandr2 \
+          libxcb1 \
+          libxkbcommon0 \
+          libasound2t64
+        dpkg-query -W --showformat="\${binary:Package}=\${Version}\\n" | LC_ALL=C sort \
+          > /work/evidence/browser-runtime-packages-after.txt
+        LC_ALL=C comm -13 /work/evidence/browser-runtime-packages-before.txt \
+          /work/evidence/browser-runtime-packages-after.txt \
+          > /work/evidence/browser-runtime-packages.txt
+        printf "\\nBrowser runtime package versions added to the SDK container:\\n"
+        cat /work/evidence/browser-runtime-packages.txt
+        mkdir -p "$CHROME_ROOT"
+        timeout 60s unzip -q "$CHROME_ARCHIVE" -d "$CHROME_ROOT"
+        CHROME_BINARY="$CHROME_ROOT/chrome-headless-shell-linux64/chrome-headless-shell"
+        if ldd "$CHROME_BINARY" | grep -q "not found"; then
+          printf "%s\\n" "error: the pinned browser has unresolved runtime libraries" >&2
+          exit 7
+        fi
+        CHROME_VERSION_OUTPUT=$("$CHROME_BINARY" --version)
+        if [[ "$CHROME_VERSION_OUTPUT" != *"$LIBFUTURO_CFT_VERSION"* ]]; then
+          printf "error: browser binary reported %s, expected %s\\n" \
+            "$CHROME_VERSION_OUTPUT" "$LIBFUTURO_CFT_VERSION" >&2
+          exit 7
+        fi
+        printf "Verified browser binary: %s\\n" "$CHROME_VERSION_OUTPUT"
+        export LIBFUTURO_BROWSER_BINARY="$CHROME_BINARY"
+        export LIBFUTURO_BROWSER_VERSION="$LIBFUTURO_CFT_VERSION"
+        export LIBFUTURO_BROWSER_ARCHIVE="$CHROME_ARCHIVE"
+        export LIBFUTURO_BROWSER_ARCHIVE_SHA256="$LIBFUTURO_CFT_SHA256"
+        export LIBFUTURO_BROWSER_RUNTIME_PACKAGES=/work/evidence/browser-runtime-packages.txt
+        export LIBFUTURO_CONSUMER_DIR=/work/consumer-build/artifacts
+        export LIBFUTURO_CONSUMER_REPORT=/work/evidence/consumer-report.json
+        export LIBFUTURO_BROWSER_REPORT=/work/evidence/browser-report.json
+        export LIBFUTURO_SDK_IMAGE
+        export LIBFUTURO_SDK_PLATFORM
+        export LIBFUTURO_SOURCE_REVISION
+        node /src/tests/browser/cdp.mjs
+        BROWSER_END_SECONDS=$(date +%s)
+        BROWSER_SECONDS=$((BROWSER_END_SECONDS - BROWSER_START_SECONDS))
+        printf "Browser setup and execution elapsed: %s seconds\\n" "$BROWSER_SECONDS"
+      fi
     fi
 
     printf "\nExact package compile result: source=%s api=8 revision=%s archive=libfuturo-web.a graph=pass\n" \

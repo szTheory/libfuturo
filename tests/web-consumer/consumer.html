@@ -18,7 +18,7 @@
         const finish = () => {
           if (results.positive && results.mismatch) {
             document.body.dataset.complete = "true";
-            document.body.dataset.result = "pass";
+            document.body.dataset.result = failures.length === 0 ? "pass" : "fail";
             output.textContent = JSON.stringify({ results, failures });
           }
         };
@@ -36,6 +36,12 @@
             try {
               const result = JSON.parse(line.slice("LFWEB_RESULT ".length));
               if (result && (result.scenario === "positive" || result.scenario === "mismatch")) {
+                if (results[result.scenario]) {
+                  failures.push({ kind: "result", message: `duplicate ${result.scenario} result` });
+                  document.body.dataset.result = "fail";
+                  finish();
+                  return;
+                }
                 results[result.scenario] = result;
                 finish();
               }
