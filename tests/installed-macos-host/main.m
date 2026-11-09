@@ -1795,6 +1795,9 @@ static LFProductionViewResult lf_compare_production_geometry(
   if (_opening || _closeRequested || path.length == 0U) {
     return;
   }
+  if (self.testProductionView) {
+    lf_append_test_progress(@"production-view: open-started\n");
+  }
   _opening = YES;
   ++_contentAttempt;
   const uint64_t openAttempt = _contentAttempt;
@@ -2070,6 +2073,12 @@ static LFProductionViewResult lf_compare_production_geometry(
       if (completedSelf == nil || completedSelf->_session != weakSession ||
           completedSelf->_contentAttempt != openAttempt) {
         return;
+      }
+      if (completedSelf.testProductionView) {
+        NSString *errorDomain = error.domain.length > 0U ? error.domain : @"none";
+        lf_append_test_progress([NSString
+            stringWithFormat:@"production-view: open-completion success=%d error-domain=%@ error-code=%ld\n",
+                                 success, errorDomain, (long)error.code]);
       }
       if (completedSelf->_closeRequested) {
         if (!success && completedSelf.testDrainMode ==
@@ -2410,6 +2419,13 @@ static LFProductionViewResult lf_compare_production_geometry(
   _testDrainWindowClosed =
       self.testDrainMode != LFHostTestDrainModeNone;
   [_inputState stopObserving];
+  if (self.testProductionView) {
+    const BOOL audioPlayed = [lf_live_audio_output hasDataPlayedBack];
+    lf_append_test_progress([NSString
+        stringWithFormat:@"production-view: window-will-close close-completed=%d view-passed=%d audio-played=%d\n",
+                             _testCloseCompleted,
+                             lf_test_production_view_passed, audioPlayed]);
+  }
   if (self.closeAfterPresentations > 0U && _testCloseCompleted) {
     if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
       lf_append_test_progress([NSString
@@ -2785,12 +2801,25 @@ static const char *lf_test_result_marker(void) {
 
 static BOOL lf_write_test_result(NSString *path) {
   if (lf_test_production_view && !lf_test_production_view_passed) {
+    lf_append_test_progress(@"production-view: result-rejected view-not-verified\n");
     return NO;
   }
   NSString *audioMarker = nil;
   if (lf_test_production_view) {
     audioMarker = [lf_live_audio_output liveEvidenceMarker];
     if (audioMarker == nil) {
+      const LFAudioOutputEvidence evidence =
+          lf_live_audio_output != nil
+              ? [lf_live_audio_output evidence]
+              : (LFAudioOutputEvidence){0};
+      lf_append_test_progress([NSString
+          stringWithFormat:
+              @"production-view: result-rejected audio-evidence output=%d lock-free=%d format=%d played=%llu player-stopped=%d engine-stopped=%d callbacks-quiescent=%d\n",
+              lf_live_audio_output != nil, evidence.lockFree,
+              evidence.outputFormatValid,
+              (unsigned long long)evidence.dataPlayedBackCount,
+              evidence.playerStopped, evidence.engineStopped,
+              evidence.callbacksQuiescent]);
       return NO;
     }
   }
@@ -2805,6 +2834,11 @@ static BOOL lf_write_test_result(NSString *path) {
                         O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC,
                         S_IRUSR | S_IWUSR);
   if (descriptor < 0) {
+    if (lf_test_production_view) {
+      lf_append_test_progress([NSString
+          stringWithFormat:@"production-view: result-open-failed errno=%d\n",
+                               errno]);
+    }
     return NO;
   }
   const char *markers[] = {marker, lf_production_view_marker,
@@ -2821,13 +2855,25 @@ static BOOL lf_write_test_result(NSString *path) {
         continue;
       }
       if (count <= 0) {
+        const int writeError = errno;
         (void)close(descriptor);
+        if (lf_test_production_view) {
+          lf_append_test_progress([NSString
+              stringWithFormat:@"production-view: result-write-failed errno=%d\n",
+                                   writeError]);
+        }
         return NO;
       }
       offset += (size_t)count;
     }
   }
-  return close(descriptor) == 0;
+  const int closeStatus = close(descriptor);
+  if (closeStatus != 0 && lf_test_production_view) {
+    lf_append_test_progress([NSString
+        stringWithFormat:@"production-view: result-close-failed errno=%d\n",
+                             errno]);
+  }
+  return closeStatus == 0;
 }
 
 static void lf_append_test_progress(NSString *line) {

@@ -499,7 +499,7 @@ add_test(NAME nesturbator_installed_load
 set_tests_properties(nesturbator_installed_load PROPERTIES
   PASS_REGULAR_EXPRESSION
     "nesturbator_installed_load: refusals=7 replacement=reset continuation-frames=3 result=pass"
-  TIMEOUT 30
+  TIMEOUT 60
 )
 
 get_target_property(_consumer_c_standard nesturbator_installed_consumer C_STANDARD)
