@@ -96,7 +96,7 @@
 
 ## Milestone: v1.8 — Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof
 
-**Completed:** 2026-11-08
+**Completed:** 2026-11-09
 
 **Phases:** 1 | **Plans:** 5 | **Tasks:** 13 | **Sessions:** not tracked
 
@@ -118,6 +118,7 @@
 
 - Two API 7 local test harness issues were found by final checks: an audio smoke startup race and a battery-load refusal route near its former 30-second limit. The harness now waits for a valid render-time sample and uses a measured finite 60-second bound; the canonical route passed afterward.
 - GSD initially retained stale roadmap plan counts because the active workstream heading did not match the milestone parser's expected structure. Normalizing the milestone heading let the phase completion command record 5/5 plans and 100% progress.
+- The milestone dry-run task rollup reported 11 because it read task counts from four summary bodies and missed Plan 15-05's two `actuals.tasks`; the archive entry was corrected to the 13 tasks recorded across all five plan summaries.
 - Resolved verification notes without explicit status markers remained open in the pre-close scan. Adding `Status: resolved` preserved their history and made the audit state accurate.
 
 ### Patterns Established

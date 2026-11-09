@@ -1,5 +1,35 @@
 # Milestones
 
+## v1.8 Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof (Completed: 2026-11-09)
+
+**Delivered:** Qualified one exact Muhtari API 8 battery-backed snapshot route across orderly process restart while preserving the host-selected save until explicit verified commit.
+
+**Phases completed:** 1 phase, 5 plans, 13 tasks
+
+**Key accomplishments:**
+- Added an opt-in API 8 profile and project-generated HSC/SaveKey fixture, preserving API 7 and default-off behavior.
+- Proved the source-consumer A/B route with R2 snapshot restore, R3 host-save custody, refusal preservation, and independent continuation.
+- Proved the same route through a relocated installed consumer with separate artifact-bound evidence and production validation.
+- Aligned public contract, profile documentation, and the route's exact scope limits.
+
+**Stats:**
+- Five plans and 13 tasks; four plan summaries record 270 minutes of execution, while Plan 15-05's resumed duration was not reliably measured.
+- The task total sums `actuals.tasks` across all five plan summaries; the GSD dry-run rollup counted 11 because it omitted Plan 15-05's two tasks.
+- API 8 source and relocated installed suites passed 12/12 and 6/6 tests. The API 7/default-off canonical run passed 40/40 CTests and 51/51 required results.
+- No dependency was added; existing CMake/CTest, pinned core, and consumer infrastructure were reused.
+
+**Closeout:** Verified; the audit passed all 9 requirements, the phase, 9 requirement integration paths, and both source/installed end-to-end flows. The pre-close artifact scan found 0 open and 0 previously acknowledged items. No in-scope tech debt remains.
+
+**Scope and evidence limits:** Exact Muhtari v0.11.1/API 8 profile `muhtari-ntsc-v2`, one generated HSC/SaveKey fixture, and local macOS arm64 only. The evidence covers successful checkpoint close, orderly exit, and fresh-process reopen; it does not claim hosted CI, hardware, other targets/profiles/cores, crash or power-loss durability, uncertain post-rename recovery, authentication, stable API/ABI/state-format compatibility, release, or publication. The separate v1.3 NES gate remains blocked.
+
+**Archive:** [Roadmap](milestones/v1.8-ROADMAP.md) · [Requirements](milestones/v1.8-REQUIREMENTS.md) · [Audit](milestones/v1.8-MILESTONE-AUDIT.md) · [Phase records](milestones/v1.8-phases/)
+
+**Tag:** Not created; v1.8 is planning metadata, and software release `0.1.0` remains unpublished.
+
+**What's next:** Select the next workstream milestone with `$gsd-new-milestone --ws machine-state`.
+
+---
+
 ## v1.7 Battery-Backed Fresh-Process Restore and Save Recovery (Completed: 2026-11-07)
 
 **Delivered:** Qualified the exact Nesturbator v0.1.12 battery-backed A/B restore and save-recovery journey through source and relocated installed LibFuturo consumers on local macOS arm64.

@@ -1,47 +1,43 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.8
-milestone_name: Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof
-current_phase: 15
-current_phase_name: 1 of 1 in v1.8
-current_plan: Not started
-status: completed
-stopped_at: Phase 15 verified and complete; next step is the v1.8 milestone audit.
-last_updated: "2026-11-09T03:58:55.996Z"
-last_activity: 2026-11-08
-last_activity_desc: Phase 15 complete
-state_head: 571d48fe5fbd0570fc89221bc5d1465db8aacc8a
+status: Awaiting next milestone
+stopped_at: v1.8 milestone audit and archive completed; no next milestone selected.
+last_updated: "2026-11-09T14:21:11.235Z"
+last_activity: 2026-11-09
+last_activity_desc: Milestone v1.8 completed and archived
+state_head: 4bbfc908ba8649bdff2fabb3e6ecb66b7fee5c4e
 progress:
   total_phases: 1
   completed_phases: 1
   total_plans: 5
   completed_plans: 5
   percent: 100
+milestone_name: Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof
+current_phase: 15
+current_phase_name: 1 of 1 in v1.8
 ---
 
 # Project State
 
 ## Project Reference
 
-See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.7 roadmap](milestones/v1.7-ROADMAP.md), [requirements](milestones/v1.7-REQUIREMENTS.md), and [audit](milestones/v1.7-MILESTONE-AUDIT.md) for this workstream's latest completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for rationale, source maps, alternatives, and future identity boundaries. The v1.6, v1.5, and v1.4 archives retain earlier completed outcomes.
+See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.8 roadmap](milestones/v1.8-ROADMAP.md), [requirements](milestones/v1.8-REQUIREMENTS.md), and [audit](milestones/v1.8-MILESTONE-AUDIT.md) for this workstream's latest completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for rationale, source maps, alternatives, and future identity boundaries. Earlier milestones remain archived alongside v1.8.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 15 and v1.8 are complete; the next step is the milestone audit and archive.
+**Current focus:** v1.8 is audited and archived; the next step is selecting a new milestone when ready. The separate v1.3 NES gate remains blocked.
 
 ## Current Position
 
-Phase: 15 of 1 (1 of 1 in v1.8)
-Current Plan: Not started
-Total Plans in Phase: 5
-Status: All phases complete
-Last activity: 2026-11-08 — Phase 15 complete
-
-Progress: [██████████] 100%
+Phase: Milestone v1.8 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-09 — Milestone v1.8 completed and archived
 
 
 ## Performance Metrics
 
-- Current v1.8: 1 active phase, 5 plans; Plan 15-01 of 5 and 3/3 tasks complete. API 8 profile/package checks passed; API 7 canonical gate passed 40/40 CTests and 51/51 required results. Full API 8 snapshot qualification remains unrun.
+- Completed v1.8: 1 phase, 5 plans, 13 tasks, and 9/9 requirements. The API 8 source and relocated installed routes passed 12/12 and 6/6 tests; the API 7/default-off canonical run passed 40/40 CTests and 51/51 required results. The milestone audit passed with no open artifacts or in-scope debt.
 - Completed v1.7: 1 phase, 4 plans and 8 tasks; all eight requirements passed with no open audit items. The final canonical local run passed 40/40 CTests and 51/51 required-result validations.
 - Historical v1.6: 6 completed plans (Phases 13 and 13.1); 466 min recorded execution time.
 - Historical v1.5: 4 completed Phase 12 plans; 116 min recorded execution time.
@@ -79,7 +75,7 @@ Progress: [██████████] 100%
 
 #### v1.8 selection — 2026-11-08
 
-- The maintainer approved PROFILE-01, SNAP-18–22, SAVE-11, QUAL-04, and DOC-04 as one complete Phase 15. Continue from this workstream's completed Phase 14; ignore and do not repair the init resolver's unrelated root v1.2 history. The [roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [v1.8 research](milestones/v1.8-research/SUMMARY.md) own current detail.
+- The maintainer approved PROFILE-01, SNAP-18–22, SAVE-11, QUAL-04, and DOC-04 as one complete Phase 15. Continue from this workstream's completed Phase 14; ignore and do not repair the init resolver's unrelated root v1.2 history. The [v1.8 roadmap archive](milestones/v1.8-ROADMAP.md), [requirements archive](milestones/v1.8-REQUIREMENTS.md), and [audit](milestones/v1.8-MILESTONE-AUDIT.md) own the completed scope; the [research summary](milestones/v1.8-research/SUMMARY.md) preserves prior context.
 - Select opt-in `muhtari-ntsc-v2`, Muhtari v0.11.1/source `d58f125297c4d63a7a8108112a5eafff6f53a76a`, API 8/ABI 1/behavior 6/state format 1, one generated battery-backed HSC/SaveKey A78 fixture, and local macOS arm64. Preserve API 7 `muhtari-ntsc-v1` and default-off behavior; keep API 8 packaging separately identified.
 - Implement `LIBFUTURO_MUHTARI_API_REVISION` as an explicit 7/8 selector with 7 as the default. Export enabled state, API revision, version and exact source revision in package metadata; retain the logical imported target names and use a separate API 8 build/install prefix.
 - API 8 focused runner modes are sampling only. Full qualification requires the registered source and relocated installed A/B result pair with actual artifact identities; this milestone does not add hosted CI.
@@ -166,21 +162,23 @@ Plan 15-02 must establish the generated fixture's literal replay vector and whet
 ### Roadmap Evolution
 
 - Phase 15 added for v1.8: one complete Muhtari API 8 battery-backed fresh-process snapshot proof, with all nine requirements mapped once.
+- v1.8 completed and archived on 2026-11-09; the audit passed all nine requirements and both source/installed end-to-end flows.
 - Phase 13.1 inserted after Phase 13: Close v1.6 audit gaps: fresh-process snapshot contract and capability checks (URGENT)
 
 ## Session Continuity
 
-**Last session:** 2026-11-09T03:58:55.974Z
-**Stopped At:** Phase 15 verified and complete; v1.8 audit passed and archive closeout is in progress.
-**Next actor:** Orchestrator completing the v1.8 archive; maintainer at the next-milestone boundary.
-**Next command:** $gsd-complete-milestone v1.8 --ws machine-state
-**Resume File:** .planning/workstreams/machine-state/v1.8-MILESTONE-AUDIT.md
+**Last session:** 2026-11-09T14:21:11.224Z
+**Stopped At:** v1.8 milestone audit and archive completed; no next milestone selected.
+**Next actor:** Maintainer choosing whether to start the next milestone.
+**Next command:** $gsd-new-milestone --ws machine-state
+**Resume File:** .planning/workstreams/machine-state/milestones/v1.8-MILESTONE-AUDIT.md
 
-The v1.7 records remain archived and verified. v1.8 implementation, local qualification, phase verification, and milestone audit are complete and saved in this workstream's files. The remaining work is archival bookkeeping; this is not a software release or publication.
+The v1.8 phase evidence, audit, requirements, and roadmap are archived and committed. No software tag or publication was created. The eight unrelated Nov 4 quick-task folders remain in `.planning/quick/`. Safe to clear context; no next milestone has been started.
 
 ## Operator Next Steps
 
 
 
 
-- Orchestrator completes the v1.8 archive, then stops at the next-milestone boundary. No next phase or milestone is started as part of this closeout.
+
+- Start the next milestone with `$gsd-new-milestone --ws machine-state` when ready.
