@@ -1,0 +1,30 @@
+UpdateCTestConfiguration  from :$HOME/projects/libfuturo/build/quick-261109-ela-host/DartConfiguration.tcl
+Parse Config file:$HOME/projects/libfuturo/build/quick-261109-ela-host/DartConfiguration.tcl
+Test project $HOME/projects/libfuturo/build/quick-261109-ela-host
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: host_tracer
+
+1: Test command: $HOME/projects/libfuturo/build/quick-261109-ela-host/host_tracer "$HOME/projects/libfuturo/build/debug-host-diagnostic.a78"
+1: Working Directory: $HOME/projects/libfuturo/build/quick-261109-ela-host
+1: Test timeout computed to be: 15
+1: host_tracer: metadata_session case=unsupported-profile error=2 reader=0 allocations=0 schedule=0 destroy=0 release=1 result=pass
+1: host_tracer: metadata_session case=positive-sample-result error=7 reader=1 allocations=2 schedule=0 destroy=1 release=1 result=pass
+1: host_tracer: metadata_session case=zero-sample-result error=7 reader=1 allocations=2 schedule=0 destroy=1 release=1 result=pass
+1: host_tracer: metadata_session case=unmutated-control error=0 reader=1 allocations=2 schedule=1 destroy=1 release=1 result=pass
+1: host_tracer: metadata_session case=invalid-path-lifetime configured=1 deallocated=1 result=pass
+1: host_tracer: metadata_session case=steady-result-invalid advances=2 schedules=1 stop=once destroy=once release=once result=pass
+1: host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass
+1/1 Test #1: host_tracer ......................   Passed    0.30 sec
+
+The following tests passed:
+	host_tracer
+
+100% tests passed out of 1
+
+Total Test time (real) =   0.31 sec

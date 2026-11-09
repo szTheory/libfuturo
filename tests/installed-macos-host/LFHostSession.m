@@ -202,6 +202,19 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     return YES;
   }
 }
+
+- (BOOL)armResultMutationForTesting:
+    (LFHostSessionResultMutation)resultMutation {
+  @synchronized(self) {
+    if (resultMutation == nil || !_opened || _opening || _stopping ||
+        _stopQueued || _stopFinished || !_manualTimerDelivery ||
+        _timerStarted || _testingResultMutation != nil) {
+      return NO;
+    }
+    _testingResultMutation = [resultMutation copy];
+    return YES;
+  }
+}
 #endif
 
 - (BOOL)isStopping {
