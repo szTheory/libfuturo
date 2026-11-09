@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LibFuturo browser package proof</title>
+  </head>
+  <body data-complete="false">
+    <main>
+      <h1>LibFuturo browser package proof</h1>
+      <pre id="result">Waiting for the public consumer.</pre>
+    </main>
+    <script>
+      (() => {
+        const output = document.querySelector("#result");
+        const results = Object.create(null);
+        const failures = [];
+        const finish = () => {
+          if (results.positive && results.mismatch) {
+            document.body.dataset.complete = "true";
+            document.body.dataset.result = "pass";
+            output.textContent = JSON.stringify({ results, failures });
+          }
+        };
+        window.addEventListener("error", event => {
+          failures.push({ kind: "error", message: String(event.message || "script error") });
+          document.body.dataset.result = "fail";
+        });
+        window.addEventListener("unhandledrejection", event => {
+          failures.push({ kind: "rejection", message: String(event.reason || "promise rejected") });
+          document.body.dataset.result = "fail";
+        });
+        window.Module = {
+          print(line) {
+            if (typeof line !== "string" || !line.startsWith("LFWEB_RESULT ")) return;
+            try {
+              const result = JSON.parse(line.slice("LFWEB_RESULT ".length));
+              if (result && (result.scenario === "positive" || result.scenario === "mismatch")) {
+                results[result.scenario] = result;
+                finish();
+              }
+            } catch (error) {
+              failures.push({ kind: "result", message: String(error) });
+              document.body.dataset.result = "fail";
+            }
+          },
+          printErr(line) {
+            failures.push({ kind: "stderr", message: String(line) });
+            document.body.dataset.result = "fail";
+          }
+        };
+        const script = document.createElement("script");
+        script.src = "/consumer.js";
+        script.onerror = () => {
+          failures.push({ kind: "script", message: "consumer JavaScript failed to load" });
+          document.body.dataset.result = "fail";
+        };
+        document.head.appendChild(script);
+      })();
+    </script>
+  </body>
+</html>
