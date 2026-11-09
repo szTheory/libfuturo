@@ -25,7 +25,7 @@ current_phase_name: 1 of 1 in v1.8
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.8 roadmap](milestones/v1.8-ROADMAP.md), [requirements](milestones/v1.8-REQUIREMENTS.md), and [audit](milestones/v1.8-MILESTONE-AUDIT.md) for this workstream's latest completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for rationale, source maps, alternatives, and future identity boundaries. Earlier milestones remain archived alongside v1.8.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.8 is audited and archived. Quick `261109-ela` closes the focused steady-advance metadata refusal/cleanup evidence gap. No next machine-state milestone is selected; defer expansion until a named adopter need, concrete defect, or approaching compatibility promise exists. The separate v1.3 NES gate remains blocked.
+**Current focus:** v1.8 is audited and archived. Quick `261109-ela` closes the focused steady-advance metadata refusal/cleanup evidence gap. No machine-state-only successor is currently selected; this lane-specific status is not a project-wide wait. The independent `browser-host` workstream is defining v1.9 from the accepted browser-play direction, while the separate v1.3 NES gate remains blocked. Revisit machine-state-specific work when a concrete compatibility boundary or browser-host requirement makes it useful.
 
 ## Current Position
 
