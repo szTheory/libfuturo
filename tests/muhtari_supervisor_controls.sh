@@ -92,14 +92,14 @@ fixture_b() {
      [ "$mode" != b-import-late ]; then
     printf 'event=battery-restore-r2 bytes=34816 generation=1 selected-r3-preserved=pass result=pass\n'
   fi
-  refusal_cases='zero_extent null_zero_extent truncated_header truncated_native_payload trailing_byte malformed_magic malformed_version malformed_header malformed_reserved zero_total_extent overflow_total_extent inconsistent_total_extent zero_native_extent overflow_native_extent inconsistent_native_extent malformed_content_extent wrong_libfuturo_build wrong_core_build wrong_native_format wrong_core_abi wrong_behavior_revision wrong_api_revision wrong_profile wrong_configuration wrong_options wrong_content_digest native_corruption native_semantic_invalid same_length_content'
+  refusal_cases='zero_extent null_zero_extent truncated_header truncated_native_payload trailing_byte malformed_magic malformed_version malformed_header header_integrity zero_total_extent overflow_total_extent inconsistent_total_extent zero_native_extent overflow_native_extent inconsistent_native_extent malformed_content_extent wrong_libfuturo_build wrong_core_build wrong_native_format wrong_core_abi wrong_behavior_revision wrong_api_revision wrong_profile wrong_configuration wrong_options wrong_content_digest native_corruption native_semantic_invalid same_length_content'
   for refusal_case in $refusal_cases; do
     case $refusal_case in
       native_semantic_invalid)
         printf 'event=battery-b-refusal name=%s status=1 outer=valid native-checksum=valid validator=invalid-state preservation=continuation,full-media,generation,selected-save,ack result=pass\n' "$refusal_case"
         ;;
       same_length_content)
-        printf 'event=battery-b-refusal name=%s status=2 same-length=pass different-sha256=pass snapshot-capability=unsupported preservation=continuation,full-media,generation,selected-save,ack result=pass\n' "$refusal_case"
+        printf 'event=battery-b-refusal name=%s status=2 same-length=pass different-sha256=pass snapshot-operations=unsupported preservation=continuation,full-media,generation,selected-save,ack result=pass\n' "$refusal_case"
         ;;
       *)
         printf 'event=battery-b-refusal name=%s status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass\n' "$refusal_case"

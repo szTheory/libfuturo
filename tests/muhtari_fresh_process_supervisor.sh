@@ -267,7 +267,7 @@ if [ "$(exact_event_count "$b_output" '^event=checkpoint-reopened ')" -ne 1 ] ||
    [ "$(exact_event_count "$b_output" '^muhtari_api8_process_b: .*result=pass$')" -ne 1 ]; then
   fail b-required-evidence
 fi
-refusal_cases='zero_extent null_zero_extent truncated_header truncated_native_payload trailing_byte malformed_magic malformed_version malformed_header malformed_reserved zero_total_extent overflow_total_extent inconsistent_total_extent zero_native_extent overflow_native_extent inconsistent_native_extent malformed_content_extent wrong_libfuturo_build wrong_core_build wrong_native_format wrong_core_abi wrong_behavior_revision wrong_api_revision wrong_profile wrong_configuration wrong_options wrong_content_digest native_corruption native_semantic_invalid same_length_content'
+refusal_cases='zero_extent null_zero_extent truncated_header truncated_native_payload trailing_byte malformed_magic malformed_version malformed_header header_integrity zero_total_extent overflow_total_extent inconsistent_total_extent zero_native_extent overflow_native_extent inconsistent_native_extent malformed_content_extent wrong_libfuturo_build wrong_core_build wrong_native_format wrong_core_abi wrong_behavior_revision wrong_api_revision wrong_profile wrong_configuration wrong_options wrong_content_digest native_corruption native_semantic_invalid same_length_content'
 for refusal_case in $refusal_cases; do
   refusal_count=$(exact_event_count "$b_output" \
     "^event=battery-b-refusal name=$refusal_case status=[0-9][0-9]* .*preservation=continuation,full-media,generation,selected-save,ack result=pass$")
@@ -282,7 +282,7 @@ done
 if [ "$(exact_event_count "$b_output" '^event=battery-b-refusal name=native_semantic_invalid .*outer=valid native-checksum=valid validator=invalid-state preservation=continuation,full-media,generation,selected-save,ack result=pass$')" -ne 1 ]; then
   fail b-semantic-refusal-evidence
 fi
-if [ "$(exact_event_count "$b_output" '^event=battery-b-refusal name=same_length_content .*same-length=pass different-sha256=pass snapshot-capability=unsupported preservation=continuation,full-media,generation,selected-save,ack result=pass$')" -ne 1 ]; then
+if [ "$(exact_event_count "$b_output" '^event=battery-b-refusal name=same_length_content .*same-length=pass different-sha256=pass snapshot-operations=unsupported preservation=continuation,full-media,generation,selected-save,ack result=pass$')" -ne 1 ]; then
   fail b-content-identity-control
 fi
 b_import_digest=$(awk '/^event=selected-save-imported-r3 / { sub(/^sha256=/, "", $2); print $2 }' "$b_output")

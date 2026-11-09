@@ -15,7 +15,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES 388U
+#define LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES 416U
 #define LF_MUHTARI_HOST_SNAPSHOT_MAX_BYTES (128U * 1024U * 1024U)
 #define LF_MUHTARI_HOST_SAVE_HEADER_BYTES 360U
 #define LF_MUHTARI_HOST_SAVE_TOTAL_BYTES                                      \
@@ -77,6 +77,21 @@ static void lf_muhtari_host_digest(const uint8_t *bytes, size_t extent,
   lf_muhtari_oracle_sha256_init(&context);
   lf_muhtari_oracle_sha256_update(&context, bytes, extent);
   lf_muhtari_oracle_sha256_finish(&context, digest);
+}
+
+static int lf_muhtari_host_snapshot_integrity_matches(
+    const uint8_t *snapshot, size_t extent) {
+  uint8_t header[LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES];
+  uint8_t expected[32];
+  uint8_t actual[32];
+  if (snapshot == NULL || extent < sizeof(header)) {
+    return 0;
+  }
+  memcpy(header, snapshot, sizeof(header));
+  memcpy(expected, header + 380U, sizeof(expected));
+  memset(header + 380U, 0, sizeof(expected));
+  lf_muhtari_host_digest(header, sizeof(header), actual);
+  return memcmp(actual, expected, sizeof(actual)) == 0;
 }
 
 static void lf_muhtari_host_hex(const uint8_t digest[32], char hex[65]) {
@@ -176,10 +191,13 @@ static int lf_muhtari_host_make_temp(const char *path, char temp_path[PATH_MAX])
 static int lf_muhtari_host_snapshot_identity_matches(
     const uint8_t *candidate, const uint8_t *current, size_t extent) {
   static const size_t regions[][2] = {{0U, 44U},   {44U, 272U},
-                                      {356U, 8U},  {380U, 8U}};
-  if (candidate == NULL || current == NULL || extent < 388U ||
-      lf_muhtari_host_get_u32(candidate + 12U) != 388U ||
-      lf_muhtari_host_get_u32(current + 12U) != 388U) {
+                                      {356U, 8U},  {412U, 4U}};
+  if (candidate == NULL || current == NULL ||
+      extent < LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES ||
+      lf_muhtari_host_get_u32(candidate + 12U) !=
+          LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES ||
+      lf_muhtari_host_get_u32(current + 12U) !=
+          LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES) {
     return 0;
   }
   for (size_t index = 0U; index < sizeof(regions) / sizeof(regions[0]);
@@ -200,21 +218,23 @@ static int lf_muhtari_host_save_encode(const uint8_t *snapshot,
                                       uint8_t output[LF_MUHTARI_HOST_SAVE_TOTAL_BYTES]) {
   if (snapshot == NULL || media == NULL || output == NULL ||
       snapshot_extent < LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES ||
+      !lf_muhtari_host_snapshot_integrity_matches(snapshot,
+                                                  snapshot_extent) ||
       memcmp(snapshot, "LFMU8S1", 7U) != 0 || snapshot[7U] != 0U ||
-      lf_muhtari_host_get_u32(snapshot + 8U) != 1U ||
-      lf_muhtari_host_get_u32(snapshot + 12U) != 388U ||
+      lf_muhtari_host_get_u32(snapshot + 8U) != 2U ||
+      lf_muhtari_host_get_u32(snapshot + 12U) !=
+          LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES ||
       lf_muhtari_host_get_u64(snapshot + 16U) != (uint64_t)snapshot_extent ||
       lf_muhtari_host_get_u64(snapshot + 24U) !=
           (uint64_t)(snapshot_extent - LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES) ||
       lf_muhtari_host_get_u32(snapshot + 32U) != 1U ||
       lf_muhtari_host_get_u32(snapshot + 36U) != 1U ||
       lf_muhtari_host_get_u32(snapshot + 40U) != 6U ||
-      lf_muhtari_host_get_u32(snapshot + 384U) != 8U ||
+      lf_muhtari_host_get_u32(snapshot + 412U) != 8U ||
       lf_muhtari_host_get_u64(snapshot + 356U) !=
           (uint64_t)LF_MUHTARI_FIXTURE_TOTAL_BYTES ||
       memcmp(snapshot + 188U, "muhtari-ntsc-v2", 15U) != 0 ||
-      memcmp(snapshot + 220U, "muhtari-ntsc-battery-diagnostic", 31U) != 0 ||
-      lf_muhtari_host_get_u32(snapshot + 380U) != 0U) {
+      memcmp(snapshot + 220U, "muhtari-ntsc-battery-diagnostic", 31U) != 0) {
     return 0;
   }
   memset(output, 0, LF_MUHTARI_HOST_SAVE_TOTAL_BYTES);
@@ -253,6 +273,8 @@ static int lf_muhtari_host_save_validate(
   if (save == NULL || snapshot == NULL || expected_media == NULL ||
       save_extent != LF_MUHTARI_HOST_SAVE_TOTAL_BYTES ||
       snapshot_extent < LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES ||
+      !lf_muhtari_host_snapshot_integrity_matches(snapshot,
+                                                  snapshot_extent) ||
       lf_muhtari_host_get_u64(snapshot + 16U) !=
           (uint64_t)snapshot_extent ||
       lf_muhtari_host_get_u64(snapshot + 24U) !=

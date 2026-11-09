@@ -31,7 +31,7 @@ typedef enum lf_muhtari_snapshot_fault {
   LF_MUHTARI_FAULT_BAD_MAGIC,
   LF_MUHTARI_FAULT_BAD_VERSION,
   LF_MUHTARI_FAULT_BAD_HEADER_SIZE,
-  LF_MUHTARI_FAULT_BAD_RESERVED,
+  LF_MUHTARI_FAULT_BAD_HEADER_INTEGRITY,
   LF_MUHTARI_FAULT_ZERO_TOTAL,
   LF_MUHTARI_FAULT_OVERFLOW_TOTAL,
   LF_MUHTARI_FAULT_INCONSISTENT_TOTAL,
@@ -74,7 +74,7 @@ static const lf_muhtari_snapshot_fault_case
          LF_INVALID_ARGUMENT},
         {"malformed_header", LF_MUHTARI_FAULT_BAD_HEADER_SIZE,
          LF_INVALID_ARGUMENT},
-        {"malformed_reserved", LF_MUHTARI_FAULT_BAD_RESERVED,
+        {"header_integrity", LF_MUHTARI_FAULT_BAD_HEADER_INTEGRITY,
          LF_INVALID_ARGUMENT},
         {"zero_total_extent", LF_MUHTARI_FAULT_ZERO_TOTAL,
          LF_INVALID_ARGUMENT},
@@ -164,6 +164,14 @@ static void lf_muhtari_snapshot_fault_rechecksum(uint8_t *native,
   lf_muhtari_snapshot_fault_put_u32(native + 24U, crc);
 }
 
+static void lf_muhtari_snapshot_fault_rechecksum_header(uint8_t *candidate) {
+  uint8_t digest[32];
+  memset(candidate + 380U, 0, sizeof(digest));
+  lf_muhtari_host_digest(candidate, LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES,
+                         digest);
+  memcpy(candidate + 380U, digest, sizeof(digest));
+}
+
 static int lf_muhtari_snapshot_fault_make(
     const uint8_t *valid, size_t valid_extent,
     lf_muhtari_snapshot_fault fault, uint8_t **candidate_out,
@@ -225,13 +233,13 @@ static int lf_muhtari_snapshot_fault_make(
     candidate[0] ^= UINT8_C(0x01);
     break;
   case LF_MUHTARI_FAULT_BAD_VERSION:
-    lf_muhtari_snapshot_fault_put_u32(candidate + 8U, 2U);
+    lf_muhtari_snapshot_fault_put_u32(candidate + 8U, 1U);
     break;
   case LF_MUHTARI_FAULT_BAD_HEADER_SIZE:
     lf_muhtari_snapshot_fault_put_u32(candidate + 12U, 0U);
     break;
-  case LF_MUHTARI_FAULT_BAD_RESERVED:
-    lf_muhtari_snapshot_fault_put_u32(candidate + 380U, 1U);
+  case LF_MUHTARI_FAULT_BAD_HEADER_INTEGRITY:
+    candidate[380U] ^= UINT8_C(0x01);
     break;
   case LF_MUHTARI_FAULT_ZERO_TOTAL:
     lf_muhtari_snapshot_fault_put_u64(candidate + 16U, 0U);
@@ -273,7 +281,7 @@ static int lf_muhtari_snapshot_fault_make(
     lf_muhtari_snapshot_fault_put_u32(candidate + 40U, 7U);
     break;
   case LF_MUHTARI_FAULT_WRONG_API:
-    lf_muhtari_snapshot_fault_put_u32(candidate + 384U, 7U);
+    lf_muhtari_snapshot_fault_put_u32(candidate + 412U, 7U);
     break;
   case LF_MUHTARI_FAULT_WRONG_PROFILE:
     candidate[188U] ^= UINT8_C(0x01);
@@ -307,6 +315,9 @@ static int lf_muhtari_snapshot_fault_make(
     free(candidate);
     return 0;
   }
+  if (fault != LF_MUHTARI_FAULT_BAD_HEADER_INTEGRITY) {
+    lf_muhtari_snapshot_fault_rechecksum_header(candidate);
+  }
   *candidate_out = candidate;
   return 1;
 }
@@ -319,14 +330,15 @@ static int lf_muhtari_snapshot_fault_semantic_candidate_valid(
   uint32_t crc = 0U;
   uint32_t encoded_crc = 0U;
   if (candidate == NULL || extent <= LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES ||
+      !lf_muhtari_host_snapshot_integrity_matches(candidate, extent) ||
       memcmp(candidate, "LFMU8S1", 7U) != 0 || candidate[7U] != 0U ||
-      lf_muhtari_host_get_u32(candidate + 8U) != 1U ||
-      lf_muhtari_host_get_u32(candidate + 12U) != 388U ||
+      lf_muhtari_host_get_u32(candidate + 8U) != 2U ||
+      lf_muhtari_host_get_u32(candidate + 12U) !=
+          LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES ||
       lf_muhtari_host_get_u64(candidate + 16U) != (uint64_t)extent ||
       lf_muhtari_host_get_u64(candidate + 24U) !=
           (uint64_t)(extent - LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES) ||
-      lf_muhtari_host_get_u32(candidate + 380U) != 0U ||
-      lf_muhtari_host_get_u32(candidate + 384U) != 8U) {
+      lf_muhtari_host_get_u32(candidate + 412U) != 8U) {
     return 0;
   }
   native = candidate + LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES;

@@ -379,7 +379,7 @@ function(api8_validate_route root report_path expected_route expected_run_id out
   endif()
   if(_ok)
     set(_refusals zero_extent null_zero_extent truncated_header truncated_native_payload
-      trailing_byte malformed_magic malformed_version malformed_header malformed_reserved
+      trailing_byte malformed_magic malformed_version malformed_header header_integrity
       zero_total_extent overflow_total_extent inconsistent_total_extent zero_native_extent
       overflow_native_extent inconsistent_native_extent malformed_content_extent
       wrong_libfuturo_build wrong_core_build wrong_native_format wrong_core_abi
@@ -731,7 +731,7 @@ function(api8_create_smoke_fixture root route report_path)
     endif()
   endforeach()
   foreach(_name IN ITEMS zero_extent null_zero_extent truncated_header truncated_native_payload
-      trailing_byte malformed_magic malformed_version malformed_header malformed_reserved
+      trailing_byte malformed_magic malformed_version malformed_header header_integrity
       zero_total_extent overflow_total_extent inconsistent_total_extent zero_native_extent
       overflow_native_extent inconsistent_native_extent malformed_content_extent
       wrong_libfuturo_build wrong_core_build wrong_native_format wrong_core_abi
