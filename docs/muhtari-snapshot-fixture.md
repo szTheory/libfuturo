@@ -2,8 +2,9 @@
 
 This fixture is a project-generated A78 program for the selected API 8 profile
 `muhtari-ntsc-v2` with `muhtari-ntsc-battery-diagnostic`. It gives the source
-consumer a deterministic HSC plus SaveKey state, a public-frame pending-write
-boundary, and fixed output oracles for snapshot capture and restore.
+and relocated installed public consumers a deterministic HSC plus SaveKey
+state, a public-frame pending-write boundary, and fixed output oracles for
+snapshot capture and restore.
 
 ## Provenance and topology
 
@@ -73,20 +74,44 @@ transactions, controllers, profiles, or cores.
 
 ## Snapshot contract established here
 
-Snapshot capability is reported only for the API 8 battery diagnostic
-configuration. Size and capture additionally require this exact 16,512-byte
-fixture digest and the verified 34,816-byte HSC/SaveKey topology. The caller
-owns a bounded 388-byte identity/continuation header followed by the exact
+The API 8 snapshot capability query reports availability for the battery
+diagnostic profile/configuration and does not inspect loaded content. Size,
+capture, and restore additionally require this exact 16,512-byte fixture digest
+and the verified 34,816-byte HSC/SaveKey topology. The caller owns a bounded
+416-byte identity/continuation header followed by the exact
 topology-sized Muhtari API 8 state; capture writes that prefix and leaves any
 caller suffix untouched. The envelope records the LibFuturo build fingerprint,
 Muhtari source pin and API/ABI/behavior/state-format tuple, effective profile,
 configuration and options, content identity, frame count, pending buttons,
-halt state, and same-instance load provenance.
+halt state, and same-instance load provenance. Version 2 includes a SHA-256
+digest over the entire header with the digest field zeroed, covering metadata
+including instance identity and successful-load epoch. This detects header
+corruption but does not authenticate snapshots.
 
-The consumer restores an R2 snapshot into another instance of the same build
-and content. Restoring changed battery bytes increments the receiving
-instance's guest generation once; restoring identical bytes leaves that local
-generation unchanged. The producer's saved generation is not copied into the
-receiver. The R2 pending SaveKey operation also resumes and publishes `0x5A`
-at R3. This is a same-process cross-instance contract check; process transport
-and supervision remain outside this plan.
+The source and moved-installed public routes each run a fresh-process A/B
+journey using their own checkpoint and artifact identities. The route tests are
+`muhtari_api8_source_fresh_process` and
+`muhtari_api8_installed_fresh_process`. Process A captures
+R2 after frame 2 with the SaveKey page pending, advances until frame 3
+publishes `0x5A`, commits host-selected save R3, closes the checkpoint
+successfully, and exits orderly. Fresh Process B reopens that exact checkpoint,
+loads the matching profile/configuration/content/build, imports selected R3
+before positive guest work, and restores R2. The pending page then publishes
+at frame 3, where independent frame, video, audio, and complete battery-span
+oracles are checked. Both routes verify outer-envelope refusals and a
+checksum-valid native semantic-invalid state while preserving B's continuation,
+full battery span, B-local generation, selected R3 bytes, and acknowledgment.
+
+Restoring changed battery bytes advances B's own generation by one; restoring
+identical bytes does not change it. The producer's saved generation is not
+copied into B. Restore and a controlled pre-rename save replacement failure
+preserve selected R3 and its acknowledgment. The host advances that
+acknowledgment only after an explicit commit of restored media is reopened and
+verified for identity, header, exact extent, and full payload. The host owns
+checkpoint/save file I/O and durability decisions. These routes establish
+successful checkpoint close, orderly process exit, and fresh-process reopen;
+they do not establish crash, abrupt-exit, `fsync`, power-loss, or uncertain
+post-rename recovery, authenticated snapshots, stable API/ABI/native state
+format, or cross-build portability. The exact final source and moved-install
+reports and artifact identities are recorded in
+[`local-macos-arm64.md`](../.planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/evidence/local-macos-arm64.md).

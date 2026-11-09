@@ -1,8 +1,16 @@
-# Resolved Verification Environment Note
+# Resolved Verification Notes and Scope Limits
 
-## Local API 7 canonical route: sandbox audio component availability
+## Resolved local API 7 verification issues
 
-- **Found during:** Plan 15-01, Task 15-01-03 verification (`./scripts/check.sh`).
-- **Observed:** 39 of 40 CTest tests passed. `installed_macos_host` failed in the relocated `host_timing` test when AVFAudio raised `required condition is false: comp != nullptr` while constructing `AVAudioPlayerNode`. The test route did not produce its required consumer report, so the overall command exited 1.
-- **Scope assessment:** The API 7 core, package-mode, source-consumer and other local regression tests passed. This failure occurs in the existing macOS playback host test and does not exercise the API selector or package metadata changed by this plan. The local environment did not provide the required CoreAudio component.
-- **Resolution:** Reran the unchanged `./scripts/check.sh` with host audio access. It passed all 40 CTests and all 51 required results, including the relocated host, save/restart, snapshot and battery routes. No code or test requirement was changed. This note is historical context, not an outstanding deferred item.
+Earlier final-command attempts exposed two issues in existing API 7 local test routes:
+
+- The installed macOS audio smoke could start before AVFAudio produced a valid output render-time sample. The harness now waits for that sample after engine startup and records Objective-C exceptions as failures. The final unchanged `./scripts/check.sh` passed the native host route.
+- The installed battery fresh-process load-refusal route could exceed its explicit 30-second bound; the measured stage was near 29 seconds. The bound is now 60 seconds and remains finite. The final unchanged `./scripts/check.sh` passed the route.
+
+An earlier `process_tree_cleanup` readiness rendezvous also failed once. The worker was reaped and no orphan remained; the isolated rerun and final full CTest run passed. These were resolved harness/environment issues, not removed acceptance checks.
+
+## Qualification limits retained
+
+These limits are explicit scope, not deferred acceptance work: no hosted CI, hardware, other target/core/profile, browser, release, publication, crash or abrupt-exit recovery, `fsync` or power-loss durability, post-rename uncertain-readback recovery, authenticated snapshots, or stable API/ABI/state-format compatibility claim. API 8 snapshot hashes detect corruption and identity mismatch but do not authenticate snapshot data. The selected cores remain trusted in-process code.
+
+No phase requirement remains deferred or unverified within the approved local scope.

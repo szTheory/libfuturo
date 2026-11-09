@@ -1,9 +1,10 @@
-# Real profile: `muhtari-ntsc-v1`
+# Real Muhtari profiles: API 7 `muhtari-ntsc-v1` and API 8 `muhtari-ntsc-v2`
 
-This document describes libfuturo's experimental adapter around Muhtari source
-commit `d5fd241e3f4d701d73867cc2e465c56a6fe6793d`. The static core is linked
-into the host process. A native core failure can affect its host; this profile
-makes no crash-containment claim.
+The API 7 section describes libfuturo's experimental adapter around Muhtari
+source commit `d5fd241e3f4d701d73867cc2e465c56a6fe6793d`; the API 8 section
+documents its separate exact-pin exception. Both static cores are linked into
+the host process. A native core failure can affect its host; neither profile
+makes a crash-containment claim.
 
 Shared lifecycle, ownership, load, input, time, limits and error obligations
 are defined by the [native contract](contract.md):
@@ -160,7 +161,7 @@ rename, readback, recovery, and durable acknowledgment remain host-owned.
 | Logical input, bounded execution, software video and audio | Supported. |
 | In-memory media copy/import with the default selector | `LF_UNSUPPORTED`. |
 | In-memory media copy/import with the battery-diagnostic selector | Supported for the exact loaded span described above. |
-| Snapshots, hardware video and concurrent use | `LF_UNSUPPORTED`. |
+| API 7 `muhtari-ntsc-v1` snapshots, hardware video and concurrent use | `LF_UNSUPPORTED`. API 8 snapshot support is scoped to the separate profile below. |
 
 Malformed inputs return `LF_INVALID_ARGUMENT`; a known unavailable
 configuration or capability returns `LF_UNSUPPORTED`; content/work/extents
@@ -169,6 +170,72 @@ capacity returns `LF_BUFFER_TOO_SMALL`; allocation refusal returns
 `LF_RESOURCE_EXHAUSTED`. Preflight rejects do not submit pending input or
 advance the guest. The accepted in-process core remains trusted and can affect
 its host if it fails.
+
+## API 8 `muhtari-ntsc-v2` snapshot qualification
+
+This is a separately selected profile for Muhtari v0.11.1 at source commit
+`d58f125297c4d63a7a8108112a5eafff6f53a76a`. It reports API revision 8, ABI
+revision 1, behavior revision 6, and native state format 1. The sole qualified
+effective configuration is `muhtari-ntsc-battery-diagnostic`, with effective
+options `none`. The supported content is limited to the generated fixture in
+the [snapshot fixture record](muhtari-snapshot-fixture.md): 16,512 A78 bytes
+with SHA-256
+`136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e`, and a
+load-reported `muhtari-battery-v1` extent of 34,816 bytes (2,048 HSC bytes
+followed by 32,768 SaveKey bytes). Snapshot capability, size, capture, and
+restore are unsupported for the API 7 profile, the API 8 default selector,
+and other content/configurations that have not been qualified.
+
+API 7 remains the existing/default API selection when Muhtari is enabled; the
+base package still has Muhtari disabled by default. API 8 is explicitly
+selected with the CMake option `LIBFUTURO_MUHTARI_API_REVISION=8` and is built
+in a separate build tree and install prefix. It retains the conventional
+logical targets `libfuturo::libfuturo` and `muhtari::muhtari`. The exported
+package reports the selected API revision and source pin through
+`libfuturo_MUHTARI_API_REVISION`, `libfuturo_MUHTARI_SOURCE_REVISION`,
+`muhtari_API_REVISION`, and `muhtari_SOURCE_REVISION`; a consumer must check
+those values and resolved archive/config paths instead of treating the target
+names as package identity. A package smoke test against the original prefix
+does not replace the separate qualification that moves the installed prefix
+and builds/runs the downstream consumer with source and build fallback
+unavailable.
+
+The snapshot capability query uses profile `muhtari-ntsc-v2` and the explicit
+diagnostic configuration. It reports profile/configuration availability and
+does not inspect loaded content. Size discovery, capture, and restore also
+require the exact generated fixture and do not advance guest work. Capture
+returns
+caller-owned opaque bytes. Restore preflights the exact LibFuturo and Muhtari
+builds, API/ABI/behavior/state-format tuple, profile, configuration, options,
+content digest, and declared extents before native loading. The native state
+format and envelope are experimental and exact-build scoped; they do not
+promise stable API/ABI or cross-build portability. Version 2 includes a
+SHA-256 digest over the metadata header with its digest field zeroed, covering
+instance identity and successful-load epoch. SHA-256 and native CRC validate
+byte identity/corruption, not authenticity.
+
+The source and moved-installed public routes both capture R2 after frame 2
+while the SaveKey write to EEPROM address `0x0003` (aggregate offset 2051) is
+pending. Process A later commits host-selected save R3 and closes the
+checkpoint before orderly exit. Fresh Process B imports R3 before positive
+guest work, restores R2, then replays frame 3 where the pending write publishes
+`0x5A`. B compares media generation only with its own pre-restore value;
+restoring different bytes advances that value once, while an identical-byte
+restore leaves it unchanged. The producer's generation is not transplanted.
+The exact R2/R3 video, audio, and full-span battery oracles are listed in the
+fixture record and checked independently on both routes.
+
+The host owns checkpoint and save file paths, writes, staging, commit
+decisions, reopen/readback, and durable acknowledgments. Restore and the
+controlled pre-rename failure preserve selected R3 and its acknowledgment;
+only an explicit host commit followed by exact readback may acknowledge the
+restored payload. Qualification covers successful checkpoint close, orderly
+process exit, and fresh-process reopen only. It does not cover crash,
+abrupt-exit, `fsync`, power-loss, or uncertain post-rename recovery. The
+selected core is trusted in-process code without sandboxing or crash
+isolation. Evidence applies only to these exact local macOS arm64 routes and
+does not qualify other profiles, targets, cores, hardware, browser runtimes,
+or releases.
 
 ## Building and consuming the optional package
 

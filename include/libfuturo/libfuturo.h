@@ -193,6 +193,10 @@ typedef struct lf_profile {
 /* Profile values and bounds are profile-owned: LC-LIMIT-01. */
 lf_status lf_get_profile(const char *profile_id, const char *configuration_id,
                          lf_profile *out);
+/* Reports profile/configuration availability; this query does not inspect a
+   live instance or its loaded content. Muhtari API 8 snapshot operations can
+   still return LF_UNSUPPORTED when loaded content is outside the qualified
+   fixture. */
 lf_status lf_get_capability(const char *profile_id,
                             const char *configuration_id,
                             lf_capability capability, uint32_t *supported);
@@ -246,11 +250,44 @@ lf_status lf_get_capability(const char *profile_id,
    do not cover abrupt exit, crash, power loss, fsync, uncertain post-rename
    recovery, a stable ABI or snapshot format, general portability, other
    cores, hardware or browser qualification, or authentication.
-   Discover the capability with
-   lf_get_capability(profile_id, NULL, LF_CAP_SNAPSHOT, ...). Operations on
-   unloaded instances return LF_INVALID_ARGUMENT. This does not claim general
-   portability, crash or power-loss durability, a stable shared format, or
-   authentication. */
+
+   A separate API 8 battery-backed exception is qualified for Muhtari v0.11.1
+   at source d58f125297c4d63a7a8108112a5eafff6f53a76a (API 8, ABI 1,
+   behavior revision 6, native state format 1), profile muhtari-ntsc-v2,
+   configuration muhtari-ntsc-battery-diagnostic, and no additional options.
+   The project-generated 16,512-byte A78 fixture has SHA-256
+   136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e and
+   exactly 34,816 bytes of HSC plus SaveKey media. The capability query reports
+   availability for the explicit battery-diagnostic configuration; because it
+   does not inspect loaded content, snapshot operations separately require this
+   exact fixture and media topology. Process A captures R2 after public
+   frame 2 while the SaveKey write to aggregate offset 2051 is pending; capture
+   does not advance guest work. The fresh Process B imports selected save R3
+   before positive guest work, restores R2, and then independently replays
+   frame 3, publishing SaveKey value 0x5A. Each source and relocated installed
+   route proves this behavior with its own checkpoint and artifacts. Restore
+   generation is compared only within B: changing its media to R2 advances
+   B's prior generation once, and the producer's generation is not copied.
+   The host owns checkpoint and save I/O, staging, commit decisions, exact
+   reopen/readback, and acknowledgments. Restore and the controlled
+   pre-rename failure preserve the selected R3 bytes and acknowledgment; an
+   acknowledgment changes only after the host explicitly commits and verifies
+   the restored payload. The version-2 snapshot header includes a SHA-256
+   digest over its metadata with the digest field zeroed; it detects metadata
+   corruption but is not authentication. This route is local macOS arm64
+   evidence for the exact linked builds and content. It establishes no crash,
+   abrupt-exit, fsync, power-loss,
+   post-rename uncertainty, stable API/ABI/native state format, or cross-build
+   portability guarantee. The API 7 selector and default-off installation
+   remain unchanged.
+
+   For the Nesturbator exceptions above, discover capability using the
+   profile's documented selector, including NULL where the profile specifies
+   it. For Muhtari API 8, query with profile muhtari-ntsc-v2 and the explicit
+   muhtari-ntsc-battery-diagnostic configuration; the NULL selector returns
+   LF_UNSUPPORTED. Snapshot operations on unloaded instances return
+   LF_INVALID_ARGUMENT. This does not claim general portability, crash or
+   power-loss durability, a stable shared format, or authentication. */
 lf_status lf_get_snapshot_size(lf_instance *instance,
                                size_t *required_bytes);
 /* The full destination capacity must be disjoint from the instance and other
