@@ -1,53 +1,46 @@
 ---
 phase: quick-261104-ajd
-verified: 2026-11-04T14:38:13Z
-status: gaps_found
-score: 4/6 must-haves verified
+verified: 2026-11-09T15:56:14Z
+status: passed
+score: 6/6 must-haves verified
+covered_files:
 covered_files:
   - .planning/quick/261104-ajd-validate-and-reject-unsupported-or-misma/261104-ajd-PLAN.md
   - .planning/quick/261104-ajd-validate-and-reject-unsupported-or-misma/261104-ajd-SUMMARY.md
-  - build/check/ctest-results.junit.xml
-  - build/check/relocation-reports/host-failures/libfuturo-relocate.5rPVET/macos-host.junit.xml
-  - build/check/required-results.tsv
-  - tests/installed-macos-host/LFHostAudioMetadata.h
-  - tests/installed-macos-host/LFHostSession.m
-  - tests/installed-macos-host/LFHostTests.m
   - .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/canonical-check.exit
   - .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/canonical-check.log
   - .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/261104-cop-VERIFICATION.md
   - .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/build/check/relocation-reports/relocate-libfuturo-relocate.gg2LWQ.txt
   - .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/build/check/relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/ctest-junit.xml
-covered_digest: "v4:sha256:b1161cc6f9b4058aef345ca720626322b757e8986863838943b9dadfd2aa6b93"
-behavior_unverified: 2
+  - .planning/workstreams/machine-state/quick/261109-ela-close-the-remaining-ajd-host-audio-metad/evidence/configure.log
+  - .planning/workstreams/machine-state/quick/261109-ela-close-the-remaining-ajd-host-audio-metad/evidence/identities.md
+  - .planning/workstreams/machine-state/quick/261109-ela-close-the-remaining-ajd-host-audio-metad/evidence/steady-guard-bypass.log
+  - .planning/workstreams/machine-state/quick/261109-ela-close-the-remaining-ajd-host-audio-metad/focused-tracer.junit.xml
+  - .planning/workstreams/machine-state/quick/261109-ela-close-the-remaining-ajd-host-audio-metad/focused-tracer.log
+  - tests/installed-macos-host/LFHostAudioMetadata.h
+  - tests/installed-macos-host/LFHostSession.m
+  - tests/installed-macos-host/LFHostSessionTesting.h
+  - tests/installed-macos-host/LFHostTests.m
+covered_digest: "v4:sha256:f147238e2a05358ec8e2e73dbda98b8eb99bb0162219436c1b5e1c79da62e468"
+behavior_unverified: 0
 overrides_applied: 0
 re_verification:
   previous_status: gaps_found
-  previous_score: 2/6
+  previous_score: 4/6
   gaps_closed:
-    - "The required current-source canonical route reached and passed host_audio and every relocated host test."
-    - "The established installed audio-output format, ordering, and system-path shutdown markers passed."
-  gaps_remaining:
-    - "No malformed advance-result tuple is injected through advanceOne."
-    - "Unsupported-profile and invalid-result session error/cleanup transitions remain source-reviewed, not fault-injected."
+    - "The current focused tracer injects an unsupported result tuple on a steady timer advance and proves rejection before schedule/copy/frame publication."
+    - "The current focused tracer observes startup profile/result failure cleanup and steady timer teardown dynamically, including exactly-once stop/destroy/release."
+  gaps_remaining: []
   regressions: []
 gaps: []
-behavior_unverified_items:
-  - truth: "Every successful advance rejects a mismatched result tuple before any PCM scheduling, copying, or frame publication."
-    test: "Exercise advanceOne with supported profile metadata and an unsupported lf_run_result tuple, including zero produced samples."
-    expected: "The advance fails before scheduleSamples, observer PCM copying, frame construction, or publication."
-    why_human: "The passing matrix calls the pure predicates directly; the pinned real-core tracer exercises only the valid result. No test injects malformed result metadata through advanceOne."
-  - truth: "Unsupported profile or result metadata follows the existing session error and cleanup path."
-    test: "Exercise profile rejection during open and result rejection during startup and steady advance, then observe completion and destruction."
-    expected: "The host reports failure, stops scheduling, drains/stops the session, destroys the instance once, and releases owned buffers."
-    why_human: "Source review confirms both advance callers enter stopWithCompletion and profile rejection does too, but no fault-injected session exercised those metadata failure paths."
 ---
 
 # Quick 261104-ajd Verification Report
 
 **Phase Goal:** Validate and reject unsupported or mismatched audio metadata before the macOS host interprets PCM.
-**Verified:** 2026-11-04T14:38:13Z
-**Status:** gaps_found
-**Re-verification:** Yes — the single outside-sandbox canonical run from quick task 261104-cop was inspected; this record update did not rerun tests.
+**Verified:** 2026-11-09T15:56:14Z
+**Status:** passed
+**Re-verification:** The focused current-source host tracer passed against the retained installed API 7 libraries. The previously recorded canonical run remains historical evidence; this Quick did not rerun it.
 
 ## Goal Achievement
 
@@ -55,14 +48,14 @@ behavior_unverified_items:
 
 | # | Truth | Status | Evidence |
 |---|---|---|---|
-| 1 | The macOS host accepts a profile only for S16-native, interleaved, exactly 48000/1 Hz, mono audio. | ✓ VERIFIED | `LFHostAudioMetadata.h:7-20` checks the exact five fields and rejects null; `LFHostSession.m:212-228` calls the profile predicate before content access. The passing `host_tracer` marker confirms the supported installed real-core profile opens. |
-| 2 | Every successful advance declares the accepted tuple before scheduling samples, copying PCM, or publishing a frame. | ⚠️ PRESENT_BEHAVIOR_UNVERIFIED | `LFHostSession.m:275-289` checks the result tuple before `scheduleSamples` (`:290-298`), PCM copying (`:317-321`), and publication (`:323`). The matrix tests the predicate, but no test injects an invalid result through `advanceOne`; the ordering invariant is source-reviewed, not dynamically exercised. |
-| 3 | Unsupported profile/result metadata follows the existing session error and cleanup path without reinterpretation or silent continuation. | ⚠️ PRESENT_BEHAVIOR_UNVERIFIED | Profile rejection calls `stopWithCompletion` before content read/allocation (`LFHostSession.m:560-576`); both startup and steady advance failures call it (`:688-696`, `:510-512`). The stop path disarms output, cancels the timer, stops audio, destroys the instance, and releases resources (`:725-760`), but the metadata rejection path was not fault-injected. |
-| 4 | Independent metadata regressions reject unsupported fields and the pinned real-core session remains valid. | ✓ VERIFIED | The current nested `host_tracer` passed; its success marker is emitted after `verify_audio_metadata()` and the real-core assertions. The matrix independently changes encoding/layout, rate numerator/denominator, channels, tests 96000/2 and zero-sample invalid metadata; the tracer also checks startup/steady PCM, immutability, capacity, serialization, and one-time destruction. Evidence: `build/check/relocation-reports/host-failures/libfuturo-relocate.5rPVET/macos-host.junit.xml#host_tracer`. |
+| 1 | The macOS host accepts a profile only for S16-native, interleaved, exactly 48000/1 Hz, mono audio. | ✓ VERIFIED | The private tuple predicate checks the exact five fields and rejects null; `profileIsSupported` calls it before content access. The current focused tracer confirms the supported installed real-core profile opens. |
+| 2 | Every successful advance declares the accepted tuple before scheduling samples, copying PCM, or publishing a frame. | ✓ VERIFIED | The current `host_tracer` injects an invalid encoding into the first positive-sample steady result after a successful startup. The second observer completion has nil frame/audio; scheduling, frame invalidation, callback, and PCM publication remain at startup counts. The deliberate `_timerStarted`-only guard bypass fails this assertion and records a second schedule/frame in `steady-guard-bypass.log`. |
+| 3 | Unsupported profile/result metadata follows the existing session cleanup path without reinterpretation or silent continuation. | ✓ VERIFIED | Existing profile and startup-result injections verify their open failure and cleanup; the new steady-result case verifies automatic disarm, output stop, destruction, and release before explicit stop. Steady rejection has no asynchronous `NSError` callback; the test claims refusal and cleanup, not error reporting. |
+| 4 | Independent metadata regressions reject unsupported fields and the pinned real-core session remains valid. | ✓ VERIFIED | Current `host_tracer` passed its exact tuple matrix, existing startup/profile/zero-sample/control cases, the new steady-result case, and the installed real-core session. Evidence: `.planning/workstreams/machine-state/quick/261109-ela-close-the-remaining-ajd-host-audio-metad/focused-tracer.junit.xml#host_tracer`. |
 | 5 | The existing installed host audio output format, ordering, and shutdown behavior remain valid. | ✓ VERIFIED | The fresh outside-sandbox run reported `host_audio` passing and the installed route emitted `audio=system source=s16-native,mono,48000 output-rate=48000 output-channels=2 dataPlayedBack=1 ... player-stopped=true engine-stopped=true result=pass`. These are measured system-path and completion markers; they do not establish physical audibility. See quick task 261104-cop's `gg2LWQ` report and nested JUnit. |
 | 6 | The required canonical check completes the relocated installed-host route, including `host_audio`. | ✓ VERIFIED | The sole quick task 261104-cop canonical run exited 0; root CTest passed 30/30 and required-result validation passed 35/35. Its required `installed_macos_host` row references `relocate-libfuturo-relocate.gg2LWQ.txt`, whose run ID matches the report and copied `host-artifacts/libfuturo-relocate.gg2LWQ` directory. Nested JUnit records all 12 tests passed. The earlier exit-1 AVFAudio run remains preserved as historical evidence. |
 
-**Score:** 4/6 truths verified (2 present, behavior-unverified).
+**Score:** 6/6 truths verified. The focused tracer is current-source host evidence against the retained installed API 7 libraries; the system-audio and full relocated-route claims below remain dated evidence from quick task 261104-cop.
 
 ### Required Artifacts
 
@@ -70,7 +63,8 @@ behavior_unverified_items:
 |---|---|---|---|
 | `tests/installed-macos-host/LFHostAudioMetadata.h` | Shared private tuple predicates | ✓ VERIFIED | Substantive null-safe profile/result wrappers use the shared exact-tuple predicate. Included by both production session and tracer; not installed or public. |
 | `tests/installed-macos-host/LFHostSession.m` | Profile/result guards before PCM interpretation | ✓ VERIFIED | Profile guard precedes content reading and buffer allocation; result guard precedes sample scheduling, observer copy, frame creation, and publication. |
-| `tests/installed-macos-host/LFHostTests.m` | Metadata matrix and installed real-core tracer | ✓ VERIFIED | Matrix runs before asynchronous session start; passing tracer evidence confirms it ran before the stable success marker. |
+| `tests/installed-macos-host/LFHostTests.m` | Metadata matrix and installed real-core tracer | ✓ VERIFIED | Matrix, startup refusal transitions, steady timer refusal, and the real-core tracer all pass in the fresh focused run. |
+| `tests/installed-macos-host/LFHostSessionTesting.h` | Tracer-only mutation/timer declarations | ✓ VERIFIED | Declares the existing manual timer controls plus the new post-open, pre-timer mutation arming method. |
 
 Artifact query: 3/3 passed. The automated key-link query reported 0/3 because its exact-path scan did not resolve header basenames or the CMake/CTest route; manual source tracing confirmed the links below.
 
@@ -86,18 +80,19 @@ Artifact query: 3/3 passed. The automated key-link query reported 0/3 because it
 
 | Artifact | Data Variable | Source | Produces Real Data | Status |
 |---|---|---|---|---|
-| `LFHostSession.m` | `result` / `_audio` | `lf_advance` on the pinned real core; result tuple checked before use | Yes for the supported path; `host_tracer` verified actual PCM. Invalid metadata is predicate-tested but not injected through the session. | ✓ FLOWING for valid PCM; invalid-result transition remains behavior-unverified. |
+| `LFHostSession.m` | `result` / `_audio` | `lf_advance` on the pinned real core; test mutation changes only the steady result encoding before the production guard | Yes; the current tracer observes real startup/steady results, refusal, nil publication and cleanup. | ✓ FLOWING for valid PCM; invalid steady tuple rejected before PCM use. |
 
 ### Behavioral Spot-Checks
 
 | Behavior | Command/evidence | Result | Status |
 |---|---|---|---|
 | Metadata matrix and pinned real-core session | Recorded nested `host_tracer` in `build/check/relocation-reports/host-failures/libfuturo-relocate.5rPVET/macos-host.junit.xml` | Stable `host_tracer: ... pcm=pass ... result=pass` marker | ✓ PASS |
+| Current steady-result refusal and cleanup | `ctest --test-dir build/quick-261109-ela-host -R '^host_tracer$' --output-on-failure --no-tests=error --verbose`; retained JUnit/log under machine-state Quick | `steady-result-invalid advances=2 schedules=1 stop=once destroy=once release=once`; negative control fails after scheduling/publishing the malformed result | ✓ PASS |
 | Historical canonical installed-host attempt | Original AJD run's `.exit`, root results, and `5rPVET` failure evidence | Exit 1; root CTest 29/30; `host_timing` aborted before `host_audio` | Historical failure retained |
 | Full canonical installed-host route | Sole quick task 261104-cop run; retained root results and `gg2LWQ` report/JUnit | Exit 0; root CTest 30/30, required 35/35, nested host 12/12 | ✓ PASS |
 | Established audio output checks | `host_audio` and system-path markers in `gg2LWQ` JUnit/report | Format, ordering, completion and orderly player/engine stop markers passed | ✓ PASS — not a physical-audibility claim |
 
-No runtime test was rerun while updating this report. The evidence comes from the one canonical execution recorded in quick task 261104-cop.
+The focused host tracer was rerun for the steady-path gap. No full canonical or relocated route was rerun; the separate system-audio and route evidence still comes from quick task 261104-cop.
 
 ### Probe Execution
 
@@ -115,14 +110,14 @@ None in the three task implementation files. The debt-marker and placeholder sca
 
 ### Human Verification Required
 
-No maintainer-only judgment is required. The remaining agent-owned gaps are live injection of unsupported result metadata through `advanceOne`, and dynamic exercise of the associated profile/result cleanup paths. The full canonical route is already complete; do not repeat it for this reconciliation.
+No maintainer-only judgment is required. The focused run dynamically exercises profile refusal, startup positive/zero-result refusal, and steady timer-result refusal and cleanup. The steady path exposes rejection and cleanup but has no error callback. The full canonical route is already recorded; this Quick did not repeat it.
 
 ### Gaps Summary
 
-The exact tuple predicate, production call sites, independent metadata matrix, and valid pinned real-core path are present and wired. The fresh full route now passes through `host_audio` and native windows; the passing tracer supplies the independent metadata matrix and real-core checks. The earlier AVFAudio failure remains in the original task's historical report and is explained by the resolved workspace-sandbox boundary. Invalid-result injection through `advanceOne` and dynamic metadata-error cleanup remain unverified, so the task stays `gaps_found`.
+The exact tuple predicate and production guards are covered by pure-field tests plus injected profile, startup-result, and steady timer-result transitions through the real installed core. The current focused run proves no malformed steady PCM/frame publication and ordered exactly-once terminal cleanup. The separate canonical system-audio and relocated-host route remains the previously recorded 261104-cop evidence; this Quick does not renew or broaden that qualification. The earlier AVFAudio failure remains historical and is documented in the original run record.
 
-The summary retains code commit `ec38140f15bbc361ab8bbb0c6b8c04266b70504c`; no implementation source changed during reconciliation. See quick task 261104-cop for the exact run and retained evidence.
+Original implementation commit `ec38140f15bbc361ab8bbb0c6b8c04266b70504c` remains unchanged; this follow-up adds tracer-only declarations/hook and current test coverage. See the machine-state Quick evidence for the exact source, fixture, oracle, installed-library identities, command, and focused logs.
 
 ---
-*Verified: 2026-11-04T14:38:13Z*
+*Verified: 2026-11-09T15:56:14Z*
 *Verifier: the agent (gsd-verifier)*
