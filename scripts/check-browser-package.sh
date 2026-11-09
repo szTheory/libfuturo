@@ -8,22 +8,35 @@ usage() {
   cat <<'USAGE'
 Usage: scripts/check-browser-package.sh --compile-only
        scripts/check-browser-package.sh --package-only
+       scripts/check-browser-package.sh --consumer-only
 
 Builds the exact Muhtari API 8 adapter and package archive with the digest-pinned
 Emscripten 7.0.0 SDK image. The package mode also installs, relocates and inspects
-the exported browser package.
+the exported browser package. Consumer mode also links a relocated public
+consumer into final JavaScript/WebAssembly artifacts.
 USAGE
 }
 
-if [[ $# -ne 1 || ( "$1" != '--compile-only' && "$1" != '--package-only' ) ]]; then
+if [[ $# -ne 1 || ( "$1" != '--compile-only' &&
+                    "$1" != '--package-only' &&
+                    "$1" != '--consumer-only' ) ]]; then
   usage >&2
   exit 2
 fi
+BUILD_PACKAGE=false
 PACKAGE_ONLY=false
-if [[ "$1" == '--package-only' ]]; then
-  PACKAGE_ONLY=true
-fi
-readonly PACKAGE_ONLY
+BUILD_CONSUMER=false
+case "$1" in
+  --package-only)
+    BUILD_PACKAGE=true
+    PACKAGE_ONLY=true
+    ;;
+  --consumer-only)
+    BUILD_PACKAGE=true
+    BUILD_CONSUMER=true
+    ;;
+esac
+readonly BUILD_PACKAGE PACKAGE_ONLY BUILD_CONSUMER
 
 readonly ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 if [[ -z "$ROOT_DIR" ]]; then
@@ -86,7 +99,9 @@ docker run --rm --platform "$SDK_PLATFORM" \
   -e LIBFUTURO_SDK_IMAGE="$SDK_IMAGE" \
   -e LIBFUTURO_SDK_PLATFORM="$SDK_PLATFORM" \
   -e LIBFUTURO_SOURCE_REVISION="$SOURCE_REVISION" \
+  -e LIBFUTURO_BUILD_PACKAGE="$BUILD_PACKAGE" \
   -e LIBFUTURO_PACKAGE_ONLY="$PACKAGE_ONLY" \
+  -e LIBFUTURO_BUILD_CONSUMER="$BUILD_CONSUMER" \
   -v "$SOURCE_DIR:/src:ro" \
   -v "$RUN_DIR:/work" \
   -w /src \
@@ -103,7 +118,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
     cmake --version | sed -n "1p"
 
     CONFIGURE_PACKAGE_FLAGS=()
-    if [[ "$LIBFUTURO_PACKAGE_ONLY" == true ]]; then
+    if [[ "$LIBFUTURO_BUILD_PACKAGE" == true ]]; then
       CONFIGURE_PACKAGE_FLAGS+=(
         -DCMAKE_INSTALL_PREFIX=/work/stage
         -DLIBFUTURO_WEB_TEST_PREFIX=/work/relocated
@@ -117,7 +132,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
       -DLIBFUTURO_BUILD_WEB=ON \
       -DLIBFUTURO_ENABLE_MUHTARI=ON \
       -DLIBFUTURO_MUHTARI_API_REVISION=8 \
-      "-DLIBFUTURO_WEB_TEST_IDENTITY=$LIBFUTURO_PACKAGE_ONLY" \
+      "-DLIBFUTURO_WEB_TEST_IDENTITY=$LIBFUTURO_BUILD_PACKAGE" \
       "-DLIBFUTURO_WEB_SDK_IMAGE=$LIBFUTURO_SDK_IMAGE" \
       "-DLIBFUTURO_WEB_SDK_PLATFORM=$LIBFUTURO_SDK_PLATFORM" \
       "-DLIBFUTURO_WEB_SOURCE_REVISION=$LIBFUTURO_SOURCE_REVISION" \
@@ -141,7 +156,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
 
     ctest --test-dir /work/build -R "^web_package_graph$" --output-on-failure
 
-    if [[ "$LIBFUTURO_PACKAGE_ONLY" == true ]]; then
+    if [[ "$LIBFUTURO_BUILD_PACKAGE" == true ]]; then
       cmake --build /work/build --target web_snapshot_identity_probe --verbose
       ctest --test-dir /work/build -R "^web_snapshot_cross_runtime_identity$" --output-on-failure
       cmake --install /work/build --prefix /work/stage
@@ -157,10 +172,93 @@ docker run --rm --platform "$SDK_PLATFORM" \
       ctest --test-dir /work/build -R "^web_package_export$" --output-on-failure
     fi
 
+    if [[ "$LIBFUTURO_BUILD_CONSUMER" == true ]]; then
+      cp -R /src/tests/web-consumer /work/consumer-source
+      if grep -Eq "\\blf_load[[:space:]]*\\(" /work/consumer-source/consumer.c; then
+        printf "%s\n" "error: identity consumer must not call lf_load" >&2
+        exit 5
+      fi
+      rm -rf /work/build
+      test ! -e /work/build
+      test ! -e /work/stage
+      test -d /work/relocated
+
+      emcmake cmake -S /work/consumer-source -B /work/consumer-build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_PREFIX_PATH=/work/relocated \
+        -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF \
+        -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF \
+        -DEXPECTED_INSTALL_PREFIX=/work/relocated \
+        -DEXPECTED_MUHTARI_VERSION=0.11.1 \
+        -DEXPECTED_MUHTARI_API_REVISION=8 \
+        -DEXPECTED_MUHTARI_SOURCE_REVISION=d58f125297c4d63a7a8108112a5eafff6f53a76a \
+        "-DEXPECTED_LIBFUTURO_SOURCE_REVISION=$LIBFUTURO_SOURCE_REVISION" \
+        -DEXPECTED_PROFILE_ID=muhtari-ntsc-v2 \
+        -DEXPECTED_CONFIGURATION_ID=muhtari-ntsc-battery-diagnostic \
+        "-DEXPECTED_SDK_IMAGE=$LIBFUTURO_SDK_IMAGE" \
+        "-DEXPECTED_SDK_PLATFORM=$LIBFUTURO_SDK_PLATFORM" \
+        -DEXPECTED_FIXTURE_SHA256=136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e
+      cmake --build /work/consumer-build --target libfuturo_web_consumer --verbose
+
+      test -s /work/consumer-build/artifacts/consumer.js
+      test -s /work/consumer-build/artifacts/consumer.wasm
+      test -s /work/consumer-build/artifacts/consumer.html
+      node -e "\
+        const fs = require(\"node:fs\");\
+        const entries = JSON.parse(fs.readFileSync(\"/work/consumer-build/compile_commands.json\", \"utf8\"));\
+        if (!entries.length) throw new Error(\"consumer compile database is empty\");\
+        for (const entry of entries) {\
+          if (entry.command.includes(\"/src/\") || entry.command.includes(\"/work/build/\") || entry.command.includes(\"/work/stage/\")) throw new Error(\"consumer compile consulted an unavailable source/build/staging path\");\
+        }\
+        const command = entries.map(entry => entry.command).join(String.fromCharCode(32));\
+        if (!command.includes(\"/work/relocated/include\")) throw new Error(\"consumer did not use the relocated public headers\");\
+        console.log(\"consumer_compile_paths: checkout=absent build=absent staging=absent relocated-headers=pass\");\
+      "
+      LINK_COMMAND=$(cat /work/consumer-build/CMakeFiles/libfuturo_web_consumer.dir/link.txt)
+      if [[ "$LINK_COMMAND" == *"/src/"* ||
+            "$LINK_COMMAND" == *"/work/build/"* ||
+            "$LINK_COMMAND" == *"/work/stage/"* ]]; then
+        printf "%s\n" "error: consumer link consulted an unavailable source/build/staging path" >&2
+        exit 6
+      fi
+      if [[ "$LINK_COMMAND" != *"/work/relocated/lib/libfuturo-web.a"* ||
+            "$LINK_COMMAND" != *"/work/relocated/lib/libmuhtari.a"* ]]; then
+        printf "%s\n" "error: consumer link did not resolve both colocated installed archives" >&2
+        exit 6
+      fi
+
+      LIBFUTURO_WEB_BUILD_ID=$(sed -nE "s/^set\\(libfuturo_web_BUILD_ID \\\"([^\\\"]+)\\\"\\)$/\\1/p" \
+        /work/relocated/lib/cmake/libfuturo-web/libfuturo_webConfig.cmake)
+      test -n "$LIBFUTURO_WEB_BUILD_ID"
+      WEB_ARCHIVE_SHA256=$(sha256sum /work/relocated/lib/libfuturo-web.a | cut -d " " -f 1)
+      MUHTARI_ARCHIVE_SHA256=$(sha256sum /work/relocated/lib/libmuhtari.a | cut -d " " -f 1)
+      CONSUMER_JS_SHA256=$(sha256sum /work/consumer-build/artifacts/consumer.js | cut -d " " -f 1)
+      CONSUMER_WASM_SHA256=$(sha256sum /work/consumer-build/artifacts/consumer.wasm | cut -d " " -f 1)
+      EMCC_VERSION=$(emcc --version | sed -n "1p")
+      CONTAINER_ARCH=$(uname -m)
+      export LIBFUTURO_WEB_BUILD_ID WEB_ARCHIVE_SHA256 MUHTARI_ARCHIVE_SHA256 \
+        CONSUMER_JS_SHA256 CONSUMER_WASM_SHA256 EMCC_VERSION CONTAINER_ARCH
+      node -e "\
+        const fs = require(\"node:fs\");\
+        const report = {\
+          schema_version: 1, status: \"consumer-build-pass\",\
+          source_commit: process.env.LIBFUTURO_SOURCE_REVISION,\
+          package: { target: \"libfuturo::web\", core: \"muhtari\", core_version: \"0.11.1\", core_source_revision: \"d58f125297c4d63a7a8108112a5eafff6f53a76a\", api_revision: 8, abi_revision: 1, behavior_revision: 6, profile: \"muhtari-ntsc-v2\", configuration: \"muhtari-ntsc-battery-diagnostic\", libfuturo_build_id: process.env.LIBFUTURO_WEB_BUILD_ID, archive_sha256: process.env.WEB_ARCHIVE_SHA256, core_archive_sha256: process.env.MUHTARI_ARCHIVE_SHA256 },\
+          fixture_metadata: { id: \"generated-muhtari-a78-api8-v1\", bytes: 16512, sha256: \"136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e\", loaded_or_read: false },\
+          sdk: { image: process.env.LIBFUTURO_SDK_IMAGE, requested_platform: process.env.LIBFUTURO_SDK_PLATFORM, container_architecture: process.env.CONTAINER_ARCH, compiler: process.env.EMCC_VERSION },\
+          consumer: { source: \"public-header-only\", target: \"libfuturo_web_consumer\", link_options: [\"-sENVIRONMENT=web\", \"-sEXIT_RUNTIME=1\"], javascript_sha256: process.env.CONSUMER_JS_SHA256, wasm_sha256: process.env.CONSUMER_WASM_SHA256, positive_identity: \"built-not-yet-run\", mismatch_before_load: \"built-not-yet-run\" },\
+          browser: { status: \"not-run-in-consumer-only-mode\" }\
+        };\
+        fs.writeFileSync(\"/work/evidence/consumer-report.json\", JSON.stringify(report, null, 2) + \"\\n\", { mode: 0o600 });\
+      "
+      printf "Relocated consumer: profile=muhtari-ntsc-v2 api=8 behavior=6 js=%s wasm=%s\\n" \
+        "$CONSUMER_JS_SHA256" "$CONSUMER_WASM_SHA256"
+    fi
+
     printf "\nExact package compile result: source=%s api=8 revision=%s archive=libfuturo-web.a graph=pass\n" \
       "$LIBFUTURO_SOURCE_REVISION" \
       "d58f125297c4d63a7a8108112a5eafff6f53a76a"
-    if [[ "$LIBFUTURO_PACKAGE_ONLY" == true ]]; then
+    if [[ "$LIBFUTURO_BUILD_PACKAGE" == true ]]; then
       printf "Relocated package result: prefix=/work/relocated identity=pass nesturbator=absent\n"
     fi
   ' 2>&1 | tee "$ROUTE_LOG"
