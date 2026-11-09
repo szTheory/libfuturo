@@ -94,7 +94,7 @@
 
 ### What Was Inefficient
 - AppKit and AVFAudio launch checks failed inside the workspace sandbox; retaining the exact bundle and running the bounded canonical route in the supported local environment resolved the issue without broad cleanup.
-- The relocated consumer's 90-second outer timeout remains shorter than the nested native smoke's 120-second timeout. Align the budgets with cleanup headroom before a slow run reaches this boundary.
+- The relocated consumer's 90-second outer timeout was shorter than the nested native smoke's 120-second timeout. Quick `261104-bj7` later raised the outer timeout to 180 seconds; see its [summary](quick/261104-bj7-increase-the-outer-relocated-macos-host-/261104-bj7-SUMMARY.md).
 - The diagnose-only record for G-07-1 remained active after Plan 07-07 and UAT had resolved the gap. Reconcile persistent debug state with later verification before the milestone audit.
 
 ### Patterns Established

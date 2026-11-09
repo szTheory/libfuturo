@@ -4,12 +4,10 @@ verified: 2026-11-09T15:56:14Z
 status: passed
 score: 6/6 must-haves verified
 covered_files:
-covered_files:
   - .planning/quick/261104-ajd-validate-and-reject-unsupported-or-misma/261104-ajd-PLAN.md
   - .planning/quick/261104-ajd-validate-and-reject-unsupported-or-misma/261104-ajd-SUMMARY.md
   - .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/canonical-check.exit
   - .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/canonical-check.log
-  - .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/261104-cop-VERIFICATION.md
   - .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/build/check/relocation-reports/relocate-libfuturo-relocate.gg2LWQ.txt
   - .planning/quick/261104-cop-run-one-full-canonical-check-outside-the/evidence/build/check/relocation-reports/host-artifacts/libfuturo-relocate.gg2LWQ/ctest-junit.xml
   - .planning/workstreams/machine-state/quick/261109-ela-close-the-remaining-ajd-host-audio-metad/evidence/configure.log
@@ -74,7 +72,7 @@ Artifact query: 3/3 passed. The automated key-link query reported 0/3 because it
 |---|---|---|---|---|
 | `LFHostSession.m` | `LFHostAudioMetadata.h` | Include plus calls in `profileIsSupported` and `advanceOne` | ✓ WIRED | The production methods call the exact predicates tested by the tracer. |
 | `LFHostTests.m` | `LFHostAudioMetadata.h` | Include plus direct matrix calls before session start | ✓ WIRED | `verify_audio_metadata()` exercises both predicates before the real-core session begins. |
-| `scripts/check.sh` | `LFHostTests.m` | Relocated host build and `host_tracer` CTest | ✓ WIRED | The fresh canonical route passes `host_tracer`, continues through `host_timing` and `host_audio`, and completes all 12 nested installed-host tests. |
+| `scripts/check.sh` | `LFHostTests.m` | Relocated host build and `host_tracer` CTest | ✓ WIRED | The previously recorded 261104-cop canonical route passed `host_tracer`, continued through `host_timing` and `host_audio`, and completed all 12 nested installed-host tests. |
 
 ### Data-Flow Trace
 

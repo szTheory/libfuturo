@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v1.8
 status: Awaiting next milestone
 stopped_at: v1.8 milestone audit and archive completed; no next milestone selected.
-last_updated: "2026-11-09T14:21:11.235Z"
+last_updated: "2026-11-09T16:19:29Z"
 last_activity: 2026-11-09
-last_activity_desc: Milestone v1.8 completed and archived
-state_head: 4bbfc908ba8649bdff2fabb3e6ecb66b7fee5c4e
+last_activity_desc: Completed focused AJD steady-advance metadata refusal and cleanup; no next machine-state milestone selected
+state_head: 2c3462e61d30c66c67ea3235b3a59ab2da01f116
 progress:
   total_phases: 1
   completed_phases: 1
@@ -25,19 +25,20 @@ current_phase_name: 1 of 1 in v1.8
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.8 roadmap](milestones/v1.8-ROADMAP.md), [requirements](milestones/v1.8-REQUIREMENTS.md), and [audit](milestones/v1.8-MILESTONE-AUDIT.md) for this workstream's latest completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for rationale, source maps, alternatives, and future identity boundaries. Earlier milestones remain archived alongside v1.8.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.8 is audited and archived; the next step is selecting a new milestone when ready. The separate v1.3 NES gate remains blocked.
+**Current focus:** v1.8 is audited and archived. Quick `261109-ela` closes the focused steady-advance metadata refusal/cleanup evidence gap. No next machine-state milestone is selected; defer expansion until a named adopter need, concrete defect, or approaching compatibility promise exists. The separate v1.3 NES gate remains blocked.
 
 ## Current Position
 
 Phase: Milestone v1.8 complete
 Plan: —
 Status: Awaiting next milestone
-Last activity: 2026-11-09 — Milestone v1.8 completed and archived
+Last activity: 2026-11-09 — Quick 261109-ela verified steady-advance refusal and cleanup; v1.8 remains the latest completed milestone
 
 
 ## Performance Metrics
 
 - Completed v1.8: 1 phase, 5 plans, 13 tasks, and 9/9 requirements. The API 8 source and relocated installed routes passed 12/12 and 6/6 tests; the API 7/default-off canonical run passed 40/40 CTests and 51/51 required results. The milestone audit passed with no open artifacts or in-scope debt.
+- Independent Quick 261109-ela: focused `host_tracer` passed against retained installed API 7 libraries. A steady timer advance rejected a malformed result before further publication and verified ordered, exactly-once terminal cleanup. It did not rerun canonical qualification or change milestone progress.
 - Completed v1.7: 1 phase, 4 plans and 8 tasks; all eight requirements passed with no open audit items. The final canonical local run passed 40/40 CTests and 51/51 required-result validations.
 - Historical v1.6: 6 completed plans (Phases 13 and 13.1); 466 min recorded execution time.
 - Historical v1.5: 4 completed Phase 12 plans; 116 min recorded execution time.
@@ -98,7 +99,7 @@ Last activity: 2026-11-09 — Milestone v1.8 completed and archived
 - Retain Nesturbator `v0.1.12` / source `2338608ab184f040620a30d17756f5e06a42d4e3`, profile `nesturbator-ntsc-v1`, configuration `nesturbator-default`, generated battery-free content, and local macOS arm64 source plus relocated installed LibFuturo consumers.
 - Process A captures caller-owned bytes, successfully writes/closes a host checkpoint, and exits orderly before Process B starts, reopens/verifies the bytes, loads exact matching content/configuration/builds in a fresh instance, and restores. The host owns file I/O; no crash/power-loss durability is claimed.
 - Bind envelope version, exact LibFuturo/core builds, native state format, profile, effective configuration/options, and exact content digest. The per-instance successful-load epoch is not stable identity. Both consumer routes require independent literal frame/tick/video/audio continuation and refusal-preservation checks, including different same-length content.
-- At v1.6 selection, battery-backed restart, cross-build/core/platform portability, Playstead adoption, and shared ABI/signature/state-format standardization were outside scope; v1.3 and the HOST-05 follow-up were recorded as Immediate, with Muhtari API 8 Mid absent a named adopter need. Later Quick records completed the HOST-05 metadata guard and related audio follow-up; current status and the narrower remaining AJD evidence gaps are reconciled in [PRODUCT-ROADMAP.md](../../PRODUCT-ROADMAP.md#independent-libfuturo-follow-ups).
+- At v1.6 selection, battery-backed restart, cross-build/core/platform portability, Playstead adoption, and shared ABI/signature/state-format standardization were outside scope; v1.3 and the HOST-05 follow-up were recorded as Immediate, with Muhtari API 8 Mid absent a named adopter need. Later Quick records completed the HOST-05 metadata guard and focused steady-advance refusal/cleanup proof. v1.8 then qualified one exact Muhtari API 8 route. Current ordering and evidence limits are reconciled in [PRODUCT-ROADMAP.md](../../PRODUCT-ROADMAP.md#independent-libfuturo-follow-ups).
 
 #### v1.5
 
@@ -144,12 +145,11 @@ Last activity: 2026-11-09 — Milestone v1.8 completed and archived
 
 ### Pending Todos
 
-Plan 15-02 must establish the generated fixture's literal replay vector and whether a pending SaveKey write has a deterministic public-frame boundary. Use the approved completed-write fallback if it does not; pending-page behavior would then remain unclaimed.
+None. v1.8 Phase 15 Plans 15-01 through 15-05 are complete and archived. No new machine-state milestone is selected.
 
 ### Blockers/Concerns
 
-- No unresolved v1.8 scope decision blocks Phase 15 execution. The API 8 profile/package tracer and API 7 regression gate passed; API 8 snapshot behavior, fresh-process save custody, refusal matrix, relocated A/B qualification, and final docs remain in Plans 15-02 through 15-05.
-- The three Plan 15-01 source commits are recorded; the milestone and phase planning artifacts and Plan 15-01 summary are being committed with this progress update. The initial sandbox denial on Git metadata writes was resolved through scoped orchestrator commits.
+- v1.8 is complete and audited: all nine requirements, source/installed routes, and final documentation passed for the selected local macOS arm64 scope. Its explicit crash, power-loss, authentication, portability, and release limits remain exclusions, not open milestone debt.
 - No Phase 11 blockers remain. Its final reports bind the local macOS arm64 evidence to source commit `f78aed302aac43c525abd640473129e67aef34e0`; `source_worktree=dirty` reflects preserved pre-existing untracked user files.
 - The separate v1.3 release gate in `nes-through-libfuturo` remains blocked on its release-bound package receipt and qualification evidence. v1.5 does not remove that gate or qualify the reported candidate; its v0.1.12 source route is not a substitute for the gameplay package/profile/scenario receipt.
 - v1.4 is archived with its passing audit and local macOS arm64 evidence. This does not authorize changes to the separate v1.3 release gate.
@@ -167,10 +167,10 @@ Plan 15-02 must establish the generated fixture's literal replay vector and whet
 
 ## Session Continuity
 
-**Last session:** 2026-11-09T14:21:11.224Z
-**Stopped At:** v1.8 milestone audit and archive completed; no next milestone selected.
-**Next actor:** Maintainer choosing whether to start the next milestone.
-**Next command:** $gsd-new-milestone --ws machine-state
+**Last session:** 2026-11-09T16:19:29Z
+**Stopped At:** Completed Quick 261109-ela after the v1.8 audit; no next milestone selected.
+**Next actor:** Maintainer only when a concrete next machine-state outcome is worth selecting.
+**Next command:** `$gsd-new-milestone --ws machine-state` when a named adopter need, concrete API 8 defect, or approaching compatibility promise justifies another milestone; otherwise leave this workstream awaiting selection.
 **Resume File:** .planning/workstreams/machine-state/milestones/v1.8-MILESTONE-AUDIT.md
 
 The v1.8 phase evidence, audit, requirements, and roadmap are archived and committed. No software tag or publication was created. The eight unrelated Nov 4 quick-task folders remain in `.planning/quick/`. Safe to clear context; no next milestone has been started.
