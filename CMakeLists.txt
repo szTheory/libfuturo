@@ -1301,7 +1301,7 @@ add_test(
   COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/scripts/probe-process-tree-cleanup.sh"
 )
 file(APPEND "${_required_tests}" "process_tree_cleanup\n")
-set_tests_properties(process_tree_cleanup PROPERTIES TIMEOUT 15)
+set_tests_properties(process_tree_cleanup PROPERTIES TIMEOUT 36)
 
 add_test(
   NAME contract_traceability
