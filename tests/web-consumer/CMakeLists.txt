@@ -23,9 +23,8 @@ endif()
 
 # Resolve exactly one installed package config. No checkout, build, or staging
 # prefix is supplied as a fallback search path.
-find_package(libfuturo_web CONFIG REQUIRED
-  PATHS "${_expected_prefix}/lib/cmake/libfuturo-web"
-  NO_DEFAULT_PATH)
+set(libfuturo_web_DIR "${_expected_prefix}/lib/cmake/libfuturo-web")
+find_package(libfuturo_web CONFIG REQUIRED NO_DEFAULT_PATH)
 
 if(NOT "${libfuturo_web_CORE_VERSION}" STREQUAL "${EXPECTED_MUHTARI_VERSION}" OR
    NOT "${libfuturo_web_CORE_API_REVISION}" STREQUAL "${EXPECTED_MUHTARI_API_REVISION}" OR
