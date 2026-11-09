@@ -494,7 +494,8 @@ static int snapshot_contract(void) {
     }
   }
   status = lf_get_snapshot_size(producer, &required_bytes);
-  if (status != LF_OK || required_bytes <= 388U ||
+  if (status != LF_OK ||
+      required_bytes <= LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES ||
       required_bytes > 128U * 1024U * 1024U) {
     (void)lf_destroy(&producer);
     return fail("qualified snapshot size query failed", status);
@@ -615,6 +616,33 @@ static int snapshot_contract(void) {
       (void)lf_destroy(&producer);
       return fail("stale snapshot rejection changed reloaded media",
                   LF_UNSUPPORTED);
+    }
+  }
+  {
+    uint8_t *mutated_snapshot = (uint8_t *)malloc(required_bytes);
+    if (mutated_snapshot == NULL) {
+      free(snapshot);
+      (void)lf_destroy(&producer);
+      return fail("stale snapshot identity mutation allocation failed",
+                  LF_RESOURCE_EXHAUSTED);
+    }
+    memcpy(mutated_snapshot, snapshot, required_bytes);
+    mutated_snapshot[316U] ^= UINT8_C(0x01);
+    status = lf_restore_snapshot(producer, mutated_snapshot, required_bytes);
+    free(mutated_snapshot);
+    if (status != LF_INVALID_ARGUMENT ||
+        lf_copy_media(producer, media, sizeof(media), &media_info) != LF_OK) {
+      free(snapshot);
+      (void)lf_destroy(&producer);
+      return fail("mutated stale snapshot identity was not rejected", status);
+    }
+    for (size_t index = 0U; index < sizeof(media); ++index) {
+      if (media[index] != UINT8_C(0xFF)) {
+        free(snapshot);
+        (void)lf_destroy(&producer);
+        return fail("mutated stale snapshot changed reloaded media",
+                    LF_UNSUPPORTED);
+      }
     }
   }
   status = lf_destroy(&producer);
@@ -919,16 +947,21 @@ static int fresh_process_media_is(lf_instance *instance,
                                   const uint8_t *expected_media,
                                   lf_media_info *media_info,
                                   uint64_t *generation_out) {
-  uint8_t media[LF_MUHTARI_SNAPSHOT_FIXTURE_MEDIA_BYTES];
+  uint8_t media[LF_MUHTARI_SNAPSHOT_FIXTURE_MEDIA_BYTES] = {0U};
   const lf_status status =
       lf_copy_media(instance, media, sizeof(media), media_info);
+  if (status != LF_OK) {
+    (void)fprintf(stderr,
+                  "muhtari_api8_process: battery span copy failed status=%d\n",
+                  (int)status);
+    return 0;
+  }
   const int extent_matches = media_info->extent_bytes == sizeof(media);
   const int identity_matches =
       media_info->identity != NULL &&
       strcmp(media_info->identity, "muhtari-battery-v1") == 0;
   const int payload_matches = memcmp(media, expected_media, sizeof(media)) == 0;
-  if (status != LF_OK || !extent_matches || !identity_matches ||
-      !payload_matches) {
+  if (!extent_matches || !identity_matches || !payload_matches) {
     uint8_t actual_digest[32];
     uint8_t expected_digest[32];
     char actual_hex[65];
@@ -938,8 +971,8 @@ static int fresh_process_media_is(lf_instance *instance,
     lf_muhtari_host_hex(actual_digest, actual_hex);
     lf_muhtari_host_hex(expected_digest, expected_hex);
     (void)fprintf(stderr,
-                  "muhtari_api8_process: complete battery span mismatch status=%d extent=%d identity=%d payload=%d actual-sha256=%s expected-sha256=%s\n",
-                  (int)status, extent_matches, identity_matches,
+                  "muhtari_api8_process: complete battery span mismatch extent=%d identity=%d payload=%d actual-sha256=%s expected-sha256=%s\n",
+                  extent_matches, identity_matches,
                   payload_matches, actual_hex, expected_hex);
     return 0;
   }
@@ -1198,7 +1231,7 @@ static int fresh_process_run_same_length_content_refusal(
           r3_ack_bytes)) {
     goto cleanup;
   }
-  (void)printf("event=battery-b-refusal name=same_length_content status=%d same-length=pass different-sha256=pass snapshot-capability=unsupported preservation=continuation,full-media,generation,selected-save,ack result=pass\n",
+  (void)printf("event=battery-b-refusal name=same_length_content status=%d same-length=pass different-sha256=pass snapshot-operations=unsupported preservation=continuation,full-media,generation,selected-save,ack result=pass\n",
                (int)LF_UNSUPPORTED);
   ok = 1;
 
@@ -1256,7 +1289,8 @@ static int fresh_process_a(const char *checkpoint_path, const char *save_path,
     }
   }
   status = lf_get_snapshot_size(instance, &snapshot_bytes);
-  if (status != LF_OK || snapshot_bytes < 388U ||
+  if (status != LF_OK ||
+      snapshot_bytes < LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES ||
       snapshot_bytes > LF_MUHTARI_HOST_SNAPSHOT_MAX_BYTES) {
     (void)fprintf(stderr,
                   "muhtari_api8_process_a: exact bounded snapshot size query failed status=%d\n",
@@ -1368,7 +1402,8 @@ static int fresh_process_b(const char *checkpoint_path, const char *save_path,
     goto cleanup;
   }
   status = lf_get_snapshot_size(instance, &snapshot_bytes);
-  if (status != LF_OK || snapshot_bytes < 388U ||
+  if (status != LF_OK ||
+      snapshot_bytes < LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES ||
       snapshot_bytes > LF_MUHTARI_HOST_SNAPSHOT_MAX_BYTES) {
     (void)fprintf(stderr,
                   "muhtari_api8_process_b: exact bounded snapshot size query failed status=%d\n",
