@@ -116,7 +116,7 @@ These are recommendations for the next milestone’s acceptance contract, not ev
 |---|---|---|
 | Emscripten SDK | Compile existing CMake SDK/core and browser consumer to Wasm. | Build-time toolchain only; pin version and record it with the artifact. Do not ship compiler/runtime infrastructure as an app dependency. |
 | Plain HTML/JavaScript | Browser services and small host UI. | No framework; use the browser APIs directly. |
-| Playwright Test | Launch and automate the delivered page in a real browser, including local server, keyboard, tab visibility, browser state, and artifact checks. | Add only as a pinned development dependency because the repository currently has no browser/Wasm consumer or browser harness. Pin its bundled Chromium together and record exact versions. No Playwright code ships in the host. |
+| Node built-in `fetch`/`WebSocket` with direct CDP | Launch and automate the delivered page in a real browser, including local server, keyboard, tab visibility, browser state, and artifact checks. | Use first to avoid a new test dependency. Reconsider a pinned test-only client only if the implemented checks show concrete flakiness or maintenance cost. |
 | Canvas 2D / Web Audio APIs | Presentation and PCM output. | Native browser APIs; no UI, rendering, or audio wrapper library. |
 
 ## Unknowns and Phase Research Flags

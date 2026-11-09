@@ -5,6 +5,10 @@
 **Researched:** 2026-11-09  
 **Confidence:** MEDIUM
 
+## Decision Reconciliation (2026-11-09)
+
+The initial synthesis recommended pinned Playwright, but the accepted v1.9 roadmap selects a smaller test harness: Node's built-in `fetch` and `WebSocket` using Chrome DevTools Protocol, with one pinned Chrome for Testing build. Do not add Playwright or ChromeDriver for the initial route. Reconsider a test-only browser dependency only if Phase 2 produces concrete flakiness or maintenance cost that outweighs the added dependency surface. This preserves the maintainer's preference for a flat dependency tree while keeping real-browser evidence mandatory.
+
 ## Executive Summary
 
 This milestone should prove one real LibFuturo consumer running in a named Chromium build, using the already-qualified Muhtari v0.11.1 API 8 profile. Build a distinct, opt-in Muhtari-only Emscripten package and a separate C consumer; keep the browser page thin, with a small C bridge owning public `lf_*` calls and JavaScript owning file selection, keyboard input, pacing, Canvas 2D, Web Audio, and page lifecycle. Use a pinned Emscripten SDK image and bind the report to the installed package, source/core/profile, fixture, generated JS/Wasm, browser, and test result.
@@ -21,7 +25,7 @@ Use the official `emscripten/emsdk:7.0.0` image pinned to index digest `sha256:6
 
 - **Emscripten SDK 7.0.0, digest-pinned:** compile the C SDK, exact Muhtari source, and final browser consumer with one recorded toolchain.
 - **Plain HTML and JavaScript plus a small C bridge:** keep browser services in the host and public C record layouts behind a C boundary; no framework or shipped browser dependency.
-- **Playwright as a pinned development-only browser runner and its matching Chromium:** prefer its managed browser and page/input/visibility controls over maintaining a direct CDP or separate ChromeDriver harness. Record both package and browser versions. This is a synthesis choice; validate launch and container wiring before making it the canonical route.
+- **Node built-in `fetch`/`WebSocket` with direct CDP and one pinned Chrome for Testing build:** no browser-driver package is needed for the initial launch, identity, and result checks. Keep the small protocol client test-only; add a maintained dependency only if measured complexity or flakiness justifies it.
 - **Canvas 2D and Web Audio:** convert the selected 320×242 INDEX8 frame into reusable RGBA `ImageData`; schedule bounded 48 kHz mono PCM after an explicit Start/Resume gesture.
 
 Detailed evidence and alternatives are in [STACK.md](STACK.md).
@@ -135,8 +139,8 @@ Standard patterns that can use existing documentation without separate research:
 
 - **Emscripten compatibility:** compile the exact Muhtari adapter, including POSIX/time/atomic use; make only the narrow portability change the evidence requires.
 - **Package graph:** demonstrate that configuration avoids Nesturbator fetch/targets and that an installed consumer relocates without source/build/staging paths.
-- **Browser execution environment:** select a working Chromium/Playwright delivery in local Docker and Linux CI; the current host browser setup is mismatched and sandbox launch has failed.
-- **Automation choice:** this synthesis prefers pinned Playwright plus its paired Chromium to reduce custom CDP/ChromeDriver work; verify its browser dependencies and container setup before standardizing it.
+- **Browser execution environment:** select and verify a pinned Chrome for Testing binary that launches in the local Docker environment and can be used by Linux CI; the current host browser setup is mismatched and sandbox launch has failed.
+- **Automation choice:** the roadmap selects Node's built-in CDP client; verify that direct CDP stays reliable for the required checks before considering any test-only package.
 - **Acceptance boundary:** record whether session-only battery media is acceptable. The research recommendation defers persistence; adding reload save changes the requirement and failure model.
 - **Roadmap priority:** browser is a long-horizon project outcome while root v1.3 remains selected and externally blocked. Keep milestone/workstream priority and NES gate status distinct.
 
