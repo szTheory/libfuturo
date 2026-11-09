@@ -24,7 +24,9 @@ static const char k_synthetic_profile_id[] = "synthetic-v1";
 static const char k_synthetic_core_id[] = "synthetic";
 static const char k_synthetic_media_identity[] = "synthetic-media-v1";
 static const char k_synthetic_configuration_id[] = "synthetic-default";
+#if !defined(LF_WEB_BUILD)
 static const char k_nesturbator_profile_id[] = "nesturbator-ntsc-v1";
+#endif
 #if defined(LF_HAS_MUHTARI)
 #if LF_MUHTARI_API_REVISION == 8
 static const char k_muhtari_profile_id[] = "muhtari-ntsc-v2";
@@ -35,7 +37,9 @@ static const char k_muhtari_profile_id[] = "muhtari-ntsc-v1";
 
 typedef enum lf_owner_kind {
   LF_OWNER_SYNTHETIC = 1,
+#if !defined(LF_WEB_BUILD)
   LF_OWNER_NESTURBATOR = 2,
+#endif
   LF_OWNER_MUHTARI = 3
 } lf_owner_kind;
 
@@ -51,7 +55,9 @@ struct lf_instance {
   lf_allocate_fn allocate;
   lf_deallocate_fn deallocate;
   void *allocator_context;
+#if !defined(LF_WEB_BUILD)
   lf_nesturbator_state *nesturbator;
+#endif
   lf_muhtari_state *muhtari;
 };
 
@@ -71,8 +77,13 @@ static int is_synthetic_profile(const char *profile_id) {
 }
 
 static int is_nesturbator_profile(const char *profile_id) {
+#if defined(LF_WEB_BUILD)
+  (void)profile_id;
+  return 0;
+#else
   return profile_id != NULL &&
          strcmp(profile_id, k_nesturbator_profile_id) == 0;
+#endif
 }
 
 static int is_muhtari_profile(const char *profile_id) {
@@ -155,9 +166,12 @@ static void release_instance_payload(lf_instance *instance) {
     }
     return;
   }
+#if !defined(LF_WEB_BUILD)
   if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
     lf_nesturbator_destroy(&instance->nesturbator);
-  } else {
+  } else
+#endif
+  {
 #if defined(LF_HAS_MUHTARI)
     lf_muhtari_destroy(&instance->muhtari);
 #endif
@@ -257,12 +271,14 @@ lf_status lf_get_profile(const char *profile_id, const char *configuration_id,
     fill_synthetic_profile(out);
     return LF_OK;
   }
+#if !defined(LF_WEB_BUILD)
   if (is_nesturbator_profile(profile_id)) {
     if (configuration_id != NULL) {
       return LF_UNSUPPORTED;
     }
     return lf_nesturbator_query_profile(out);
   }
+#endif
 #if defined(LF_HAS_MUHTARI)
   if (is_muhtari_profile(profile_id)) {
     return lf_muhtari_query_profile(configuration_id, out);
@@ -415,6 +431,7 @@ lf_status lf_create(const char *profile_id, const lf_create_options *options,
   }
 #endif
 
+#if !defined(LF_WEB_BUILD)
   instance->owner_kind = LF_OWNER_NESTURBATOR;
   {
     const lf_status status = lf_nesturbator_create(
@@ -426,6 +443,10 @@ lf_status lf_create(const char *profile_id, const lf_create_options *options,
   }
   *out = instance;
   return LF_OK;
+#else
+  deallocate(allocator_context, instance);
+  return LF_INVALID_ARGUMENT;
+#endif
 }
 
 lf_status lf_destroy(lf_instance **owned) {
@@ -451,9 +472,11 @@ lf_status lf_set_input(lf_instance *instance, const lf_input *input) {
   if (instance == NULL || input == NULL) {
     return LF_INVALID_ARGUMENT;
   }
+#if !defined(LF_WEB_BUILD)
   if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
     return lf_nesturbator_set_input(instance->nesturbator, input);
   }
+#endif
 #if defined(LF_HAS_MUHTARI)
   if (instance->owner_kind == LF_OWNER_MUHTARI) {
     return lf_muhtari_set_input(instance->muhtari, input);
@@ -476,9 +499,11 @@ lf_status lf_load(lf_instance *instance, const lf_load_request *request,
     *out = (lf_load_result){.struct_size = sizeof(*out)};
     return LF_INVALID_ARGUMENT;
   }
+#if !defined(LF_WEB_BUILD)
   if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
     return lf_nesturbator_load(instance->nesturbator, request, out);
   }
+#endif
 #if defined(LF_HAS_MUHTARI)
   if (instance->owner_kind == LF_OWNER_MUHTARI) {
     return lf_muhtari_load(instance->muhtari, request, out);
@@ -525,9 +550,11 @@ lf_status lf_advance(lf_instance *instance, const lf_run_request *request,
   if (out == NULL || out->struct_size != sizeof(*out)) {
     return LF_INVALID_ARGUMENT;
   }
+#if !defined(LF_WEB_BUILD)
   if (instance != NULL && instance->owner_kind == LF_OWNER_NESTURBATOR) {
     return lf_nesturbator_advance(instance->nesturbator, request, out);
   }
+#endif
 #if defined(LF_HAS_MUHTARI)
   if (instance != NULL && instance->owner_kind == LF_OWNER_MUHTARI) {
     return lf_muhtari_advance(instance->muhtari, request, out);
@@ -554,10 +581,12 @@ lf_status lf_copy_media(lf_instance *instance, uint8_t *destination,
       destination == NULL) {
     return LF_INVALID_ARGUMENT;
   }
+#if !defined(LF_WEB_BUILD)
   if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
     return lf_nesturbator_copy_media(instance->nesturbator, destination,
                                      capacity_bytes, out);
   }
+#endif
 #if defined(LF_HAS_MUHTARI)
   if (instance->owner_kind == LF_OWNER_MUHTARI) {
     return lf_muhtari_copy_media(instance->muhtari, destination,
@@ -583,10 +612,12 @@ lf_status lf_import_media(lf_instance *instance, const char *identity,
       source == NULL || extent_bytes == 0U) {
     return LF_INVALID_ARGUMENT;
   }
+#if !defined(LF_WEB_BUILD)
   if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
     return lf_nesturbator_import_media(instance->nesturbator, identity,
                                        source, extent_bytes);
   }
+#endif
 #if defined(LF_HAS_MUHTARI)
   if (instance->owner_kind == LF_OWNER_MUHTARI) {
     return lf_muhtari_import_media(instance->muhtari, identity, source,
@@ -612,10 +643,12 @@ lf_status lf_get_snapshot_size(lf_instance *instance,
   if (instance == NULL || required_bytes == NULL) {
     return LF_INVALID_ARGUMENT;
   }
+#if !defined(LF_WEB_BUILD)
   if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
     return lf_nesturbator_get_snapshot_size(instance->nesturbator,
                                              required_bytes);
   }
+#endif
 #if defined(LF_HAS_MUHTARI) && LF_MUHTARI_API_REVISION == 8
   if (instance->owner_kind == LF_OWNER_MUHTARI) {
     return lf_muhtari_get_snapshot_size(instance->muhtari, required_bytes);
@@ -629,10 +662,12 @@ lf_status lf_capture_snapshot(lf_instance *instance, uint8_t *destination,
   if (instance == NULL || destination == NULL) {
     return LF_INVALID_ARGUMENT;
   }
+#if !defined(LF_WEB_BUILD)
   if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
     return lf_nesturbator_capture_snapshot(instance->nesturbator,
                                             destination, capacity_bytes);
   }
+#endif
 #if defined(LF_HAS_MUHTARI) && LF_MUHTARI_API_REVISION == 8
   if (instance->owner_kind == LF_OWNER_MUHTARI) {
     return lf_muhtari_capture_snapshot(instance->muhtari, destination,
@@ -647,10 +682,12 @@ lf_status lf_restore_snapshot(lf_instance *instance, const uint8_t *source,
   if (instance == NULL || source == NULL || extent_bytes == 0U) {
     return LF_INVALID_ARGUMENT;
   }
+#if !defined(LF_WEB_BUILD)
   if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
     return lf_nesturbator_restore_snapshot(instance->nesturbator, source,
                                             extent_bytes);
   }
+#endif
 #if defined(LF_HAS_MUHTARI) && LF_MUHTARI_API_REVISION == 8
   if (instance->owner_kind == LF_OWNER_MUHTARI) {
     return lf_muhtari_restore_snapshot(instance->muhtari, source,
