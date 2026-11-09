@@ -25,17 +25,34 @@ async function main() {
       "captured snapshot extent should be bounded");
     const source = producer._lf_web_snapshot_pointer();
     const snapshot = producer.HEAPU8.slice(source, source + extent);
+    const producerIdentityPointer =
+      producer._lf_web_snapshot_identity_pointer();
+    const producerIdentity = Buffer.from(producer.HEAPU8.slice(
+      producerIdentityPointer,
+      producerIdentityPointer + 32,
+    ));
 
     assert.equal(receiver._lf_web_snapshot_prepare_receiver(), 0,
       "separate Wasm runtime should create the same qualified profile");
+    assert.equal(receiver._lf_web_snapshot_reload_receiver(), 0,
+      "receiver should advance to a later successful-load epoch");
+    const receiverIdentityPointer =
+      receiver._lf_web_snapshot_identity_pointer();
+    const receiverIdentity = Buffer.from(receiver.HEAPU8.slice(
+      receiverIdentityPointer,
+      receiverIdentityPointer + 32,
+    ));
+    assert.notEqual(producerIdentity.toString("hex"),
+      receiverIdentity.toString("hex"),
+      "separate Wasm runtimes must receive distinct instance identities");
     const destination = receiver._lf_web_snapshot_import_buffer(extent);
     assert.ok(destination > 0, "receiver should allocate the snapshot span");
     receiver.HEAPU8.set(snapshot, destination);
 
-    assert.equal(receiver._lf_web_snapshot_restore_import(extent), 1,
-      "a snapshot from a different Wasm runtime must be rejected");
+    assert.equal(receiver._lf_web_snapshot_restore_import(extent), 0,
+      "qualified cross-runtime restore should survive the receiver's later load epoch");
     console.log(
-      "web_snapshot_identity: separate-wasm-runtimes=refused fixed-wall-clock=pass result=pass",
+      "web_snapshot_identity: separate-wasm-runtimes=distinct later-load-epoch=restored fixed-wall-clock=pass result=pass",
     );
   } finally {
     producer?._lf_web_snapshot_dispose();

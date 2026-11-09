@@ -9,6 +9,8 @@
 #define LF_WEB_SNAPSHOT_PROFILE "muhtari-ntsc-v2"
 #define LF_WEB_SNAPSHOT_CONFIGURATION "muhtari-ntsc-battery-diagnostic"
 #define LF_WEB_SNAPSHOT_MAX_BYTES ((size_t)128U * 1024U * 1024U)
+#define LF_WEB_SNAPSHOT_INSTANCE_ID_OFFSET 316U
+#define LF_WEB_SNAPSHOT_INSTANCE_ID_BYTES 32U
 
 static lf_instance *g_instance;
 static uint8_t *g_snapshot;
@@ -16,7 +18,7 @@ static size_t g_snapshot_bytes;
 static uint8_t *g_imported_snapshot;
 static size_t g_imported_snapshot_bytes;
 
-static lf_status create_loaded_instance(void) {
+static lf_status load_fixture(void) {
   uint8_t content[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
   lf_load_result result = {.struct_size = sizeof(result)};
   const lf_load_request request = {
@@ -25,41 +27,69 @@ static lf_status create_loaded_instance(void) {
       .content_size_bytes = sizeof(content),
       .configuration_id = LF_WEB_SNAPSHOT_CONFIGURATION,
   };
-  lf_status status = LF_OK;
-
-  if (g_instance != NULL ||
+  if (g_instance == NULL ||
       lf_build_muhtari_snapshot_fixture(content, sizeof(content)) !=
           sizeof(content)) {
     return LF_INVALID_ARGUMENT;
   }
-  status = lf_create(LF_WEB_SNAPSHOT_PROFILE, NULL, &g_instance);
+  const lf_status status = lf_load(g_instance, &request, &result);
+  return status != LF_OK ? status : result.loaded == 1U ? LF_OK
+                                                       : LF_UNSUPPORTED;
+}
+
+static lf_status create_loaded_instance(void) {
+  if (g_instance != NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  const lf_status status = lf_create(LF_WEB_SNAPSHOT_PROFILE, NULL,
+                                     &g_instance);
   if (status != LF_OK || g_instance == NULL) {
     return status == LF_OK ? LF_RESOURCE_EXHAUSTED : status;
   }
-  status = lf_load(g_instance, &request, &result);
-  if (status != LF_OK || result.loaded != 1U) {
+  const lf_status load_status = load_fixture();
+  if (load_status != LF_OK) {
     (void)lf_destroy(&g_instance);
-    return status == LF_OK ? LF_UNSUPPORTED : status;
   }
-  return LF_OK;
+  return load_status;
 }
 
-EMSCRIPTEN_KEEPALIVE int lf_web_snapshot_capture_current(void) {
-  lf_status status = create_loaded_instance();
-  if (status != LF_OK) {
-    return (int)status;
+static lf_status capture_current_snapshot(void) {
+  lf_status status = LF_OK;
+  free(g_snapshot);
+  g_snapshot = NULL;
+  g_snapshot_bytes = 0U;
+  if (g_instance == NULL) {
+    return LF_INVALID_ARGUMENT;
   }
   status = lf_get_snapshot_size(g_instance, &g_snapshot_bytes);
-  if (status != LF_OK || g_snapshot_bytes == 0U ||
+  if (status != LF_OK) {
+    return status;
+  }
+  if (g_snapshot_bytes == 0U ||
       g_snapshot_bytes > LF_WEB_SNAPSHOT_MAX_BYTES) {
-    return status == LF_OK ? (int)LF_LIMIT_EXCEEDED : (int)status;
+    g_snapshot_bytes = 0U;
+    return LF_LIMIT_EXCEEDED;
   }
   g_snapshot = (uint8_t *)malloc(g_snapshot_bytes);
   if (g_snapshot == NULL) {
-    return (int)LF_RESOURCE_EXHAUSTED;
+    g_snapshot_bytes = 0U;
+    return LF_RESOURCE_EXHAUSTED;
   }
   status = lf_capture_snapshot(g_instance, g_snapshot, g_snapshot_bytes);
-  return (int)status;
+  if (status != LF_OK) {
+    free(g_snapshot);
+    g_snapshot = NULL;
+    g_snapshot_bytes = 0U;
+  }
+  return status;
+}
+
+EMSCRIPTEN_KEEPALIVE int lf_web_snapshot_capture_current(void) {
+  const lf_status status = create_loaded_instance();
+  if (status != LF_OK) {
+    return (int)status;
+  }
+  return (int)capture_current_snapshot();
 }
 
 EMSCRIPTEN_KEEPALIVE uintptr_t lf_web_snapshot_pointer(void) {
@@ -70,8 +100,22 @@ EMSCRIPTEN_KEEPALIVE size_t lf_web_snapshot_size(void) {
   return g_snapshot_bytes;
 }
 
+EMSCRIPTEN_KEEPALIVE uintptr_t lf_web_snapshot_identity_pointer(void) {
+  if (g_snapshot == NULL ||
+      g_snapshot_bytes < LF_WEB_SNAPSHOT_INSTANCE_ID_OFFSET +
+                             LF_WEB_SNAPSHOT_INSTANCE_ID_BYTES) {
+    return (uintptr_t)0U;
+  }
+  return (uintptr_t)(g_snapshot + LF_WEB_SNAPSHOT_INSTANCE_ID_OFFSET);
+}
+
 EMSCRIPTEN_KEEPALIVE int lf_web_snapshot_prepare_receiver(void) {
   return (int)create_loaded_instance();
+}
+
+EMSCRIPTEN_KEEPALIVE int lf_web_snapshot_reload_receiver(void) {
+  const lf_status status = load_fixture();
+  return status == LF_OK ? (int)capture_current_snapshot() : (int)status;
 }
 
 EMSCRIPTEN_KEEPALIVE uintptr_t
