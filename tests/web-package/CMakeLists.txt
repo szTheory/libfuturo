@@ -95,6 +95,10 @@ endif()
 if(NOT DEFINED EXPECTED_WEB_BUILD_ID OR EXPECTED_WEB_BUILD_ID STREQUAL "")
   message(FATAL_ERROR "EXPECTED_WEB_BUILD_ID is required")
 endif()
+if(NOT DEFINED EXPECTED_WEB_SOURCE_REVISION OR
+   EXPECTED_WEB_SOURCE_REVISION STREQUAL "")
+  message(FATAL_ERROR "EXPECTED_WEB_SOURCE_REVISION is required")
+endif()
 file(REAL_PATH "${EXPECTED_WEB_PREFIX}" _expected_web_prefix)
 
 find_package(libfuturo_web 0.1.0 EXACT CONFIG REQUIRED
@@ -120,6 +124,7 @@ if(NOT libfuturo_web_TARGET STREQUAL "libfuturo::web" OR
    NOT libfuturo_web_CONFIGURATION_ID STREQUAL
        "muhtari-ntsc-battery-diagnostic" OR
    NOT libfuturo_web_BUILD_ID STREQUAL EXPECTED_WEB_BUILD_ID OR
+   NOT libfuturo_web_SOURCE_REVISION STREQUAL EXPECTED_WEB_SOURCE_REVISION OR
    libfuturo_web_TOOLCHAIN_ID STREQUAL "" OR
    NOT libfuturo_web_SDK_IMAGE STREQUAL
        "emscripten/emsdk:7.0.0@sha256:6bd7aef93408b10bf7b36642cb7c91119b302f720b9ec2d20439f73cf07fe894" OR

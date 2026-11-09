@@ -17,6 +17,8 @@ set(LIBFUTURO_WEB_SDK_IMAGE "" CACHE STRING
   "Pinned SDK image identity included in the browser package fingerprint")
 set(LIBFUTURO_WEB_SDK_PLATFORM "" CACHE STRING
   "Pinned SDK image platform included in the browser package fingerprint")
+set(LIBFUTURO_WEB_SOURCE_REVISION "" CACHE STRING
+  "Source commit identity supplied by the pinned browser build driver")
 
 set(LIBFUTURO_MUHTARI_API_REVISION "7" CACHE STRING
   "Select the supported Muhtari API revision (7 or 8)")
@@ -60,6 +62,10 @@ if(LIBFUTURO_BUILD_WEB)
   endif()
 
   include(cmake/MuhtariProbe.cmake)
+
+  if(NOT LIBFUTURO_WEB_SOURCE_REVISION STREQUAL "")
+    set(LIBFUTURO_GIT_REVISION "${LIBFUTURO_WEB_SOURCE_REVISION}")
+  endif()
 
   set(_libfuturo_web_identity
     "package=libfuturo-web\ncore=muhtari\napi=${_muhtari_verified_api_revision}\nversion=${_muhtari_verified_version}\nsource=${_muhtari_verified_revision}\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\nsdk-image=${LIBFUTURO_WEB_SDK_IMAGE}\nsdk-platform=${LIBFUTURO_WEB_SDK_PLATFORM}\n")
@@ -151,6 +157,7 @@ if(LIBFUTURO_BUILD_WEB)
         COMMAND "${CMAKE_COMMAND}"
           "-DEXPECTED_WEB_PREFIX=${LIBFUTURO_WEB_TEST_PREFIX}"
           "-DEXPECTED_WEB_BUILD_ID=${LIBFUTURO_WEB_BUILD_ID}"
+          "-DEXPECTED_WEB_SOURCE_REVISION=${LIBFUTURO_GIT_REVISION}"
           -S "${CMAKE_CURRENT_SOURCE_DIR}/tests/web-package"
           -B "${CMAKE_BINARY_DIR}/web-package-export-check")
       set_tests_properties(web_package_export PROPERTIES TIMEOUT 30)
@@ -164,6 +171,8 @@ if(LIBFUTURO_BUILD_WEB)
     "${_muhtari_verified_api_revision}")
   set(LIBFUTURO_WEB_PACKAGE_VERSION "${_muhtari_verified_version}")
   set(LIBFUTURO_WEB_PACKAGE_SOURCE_REVISION "${_muhtari_verified_revision}")
+set(LIBFUTURO_WEB_PACKAGE_LIBFUTURO_SOURCE_REVISION
+  "${LIBFUTURO_GIT_REVISION}")
   set(LIBFUTURO_MUHTARI_PACKAGE_API_REVISION
     "${_muhtari_verified_api_revision}")
   set(LIBFUTURO_MUHTARI_PACKAGE_VERSION "${_muhtari_verified_version}")
