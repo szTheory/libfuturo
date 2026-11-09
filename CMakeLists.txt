@@ -11,6 +11,16 @@ include(CMakePackageConfigHelpers)
 
 option(LIBFUTURO_ENABLE_MUHTARI
   "Build and install the optional Muhtari profile" OFF)
+option(LIBFUTURO_BUILD_WEB
+  "Build the opt-in Emscripten package for the exact Muhtari API 8 profile" OFF)
+set(LIBFUTURO_WEB_SDK_IMAGE "" CACHE STRING
+  "Pinned SDK image identity included in the browser package fingerprint")
+set(LIBFUTURO_WEB_SDK_PLATFORM "" CACHE STRING
+  "Pinned SDK image platform included in the browser package fingerprint")
+set(LIBFUTURO_WEB_SOURCE_REVISION "" CACHE STRING
+  "Source commit identity supplied by the pinned browser build driver")
+option(LIBFUTURO_WEB_TEST_IDENTITY
+  "Build and run the Emscripten cross-runtime snapshot identity control" OFF)
 
 set(LIBFUTURO_MUHTARI_API_REVISION "7" CACHE STRING
   "Select the supported Muhtari API revision (7 or 8)")
@@ -19,6 +29,230 @@ if(NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "7" AND
    NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "8")
   message(FATAL_ERROR
     "LIBFUTURO_MUHTARI_API_REVISION must be exactly 7 or 8")
+endif()
+
+find_package(Git QUIET)
+set(LIBFUTURO_GIT_REVISION "unversioned")
+if(GIT_FOUND)
+  execute_process(
+    COMMAND "${GIT_EXECUTABLE}" rev-parse HEAD
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    RESULT_VARIABLE _git_revision_result
+    OUTPUT_VARIABLE LIBFUTURO_GIT_REVISION
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+  )
+  if(NOT _git_revision_result EQUAL 0 OR
+     LIBFUTURO_GIT_REVISION STREQUAL "")
+    set(LIBFUTURO_GIT_REVISION "unversioned")
+  endif()
+endif()
+
+# Keep the browser graph separate at configure time. The selected static
+# library shares LibFuturo's dispatcher and Muhtari adapter sources, while
+# excluding every native-only Nesturbator probe, instrumented library and
+# adapter source before any of those targets can be configured or fetched.
+if(LIBFUTURO_BUILD_WEB)
+  if(NOT EMSCRIPTEN)
+    message(FATAL_ERROR
+      "LIBFUTURO_BUILD_WEB requires the Emscripten CMake toolchain (emcmake)")
+  endif()
+  if(NOT LIBFUTURO_ENABLE_MUHTARI OR
+     NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "8")
+    message(FATAL_ERROR
+      "LIBFUTURO_BUILD_WEB requires LIBFUTURO_ENABLE_MUHTARI=ON and API revision 8")
+  endif()
+
+  include(cmake/MuhtariProbe.cmake)
+
+  if(NOT LIBFUTURO_WEB_SOURCE_REVISION STREQUAL "")
+    set(LIBFUTURO_GIT_REVISION "${LIBFUTURO_WEB_SOURCE_REVISION}")
+  endif()
+
+  set(_libfuturo_web_identity
+    "package=libfuturo-web\ncore=muhtari\napi=${_muhtari_verified_api_revision}\nversion=${_muhtari_verified_version}\nsource=${_muhtari_verified_revision}\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\nsdk-image=${LIBFUTURO_WEB_SDK_IMAGE}\nsdk-platform=${LIBFUTURO_WEB_SDK_PLATFORM}\n")
+  foreach(_web_identity_variable
+      CMAKE_SYSTEM_NAME CMAKE_SYSTEM_PROCESSOR CMAKE_C_COMPILER_ID
+      CMAKE_C_COMPILER_VERSION CMAKE_C_COMPILER_TARGET CMAKE_C_FLAGS
+      CMAKE_C_FLAGS_DEBUG CMAKE_C_FLAGS_RELEASE CMAKE_EXE_LINKER_FLAGS
+      CMAKE_EXE_LINKER_FLAGS_DEBUG CMAKE_EXE_LINKER_FLAGS_RELEASE
+      CMAKE_STATIC_LINKER_FLAGS EMSCRIPTEN_VERSION)
+    if(DEFINED ${_web_identity_variable})
+      string(APPEND _libfuturo_web_identity
+        "${_web_identity_variable}=${${_web_identity_variable}}\n")
+    else()
+      string(APPEND _libfuturo_web_identity
+        "${_web_identity_variable}=<unset>\n")
+    endif()
+  endforeach()
+  string(SHA256 LIBFUTURO_WEB_TOOLCHAIN_ID "${_libfuturo_web_identity}")
+  string(SHA256 _libfuturo_web_build_fingerprint
+    "${_libfuturo_web_identity}source-tree=${LIBFUTURO_GIT_REVISION}")
+  set(LIBFUTURO_WEB_BUILD_ID "sha256:${_libfuturo_web_build_fingerprint}")
+
+  add_library(libfuturo_web STATIC
+    src/synthetic.c
+    src/muhtari_adapter.c
+    src/sha256.c
+  )
+  add_library(libfuturo::web ALIAS libfuturo_web)
+  set_target_properties(libfuturo_web PROPERTIES
+    OUTPUT_NAME futuro-web
+    EXPORT_NAME web
+  )
+  target_link_libraries(libfuturo_web PRIVATE muhtari::muhtari)
+  target_include_directories(libfuturo_web PUBLIC
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+    "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>")
+  target_compile_definitions(libfuturo_web PRIVATE
+    LF_WEB_BUILD=1
+    LF_HAS_MUHTARI=1
+    "LF_MUHTARI_API_REVISION=${_muhtari_verified_api_revision}"
+    "LF_MUHTARI_SOURCE_REVISION=\"${_muhtari_verified_revision}\""
+    "LF_BUILD_ID=\"${LIBFUTURO_WEB_BUILD_ID}\"")
+
+  function(lf_assert_web_graph_directory directory_path)
+    get_property(_graph_targets DIRECTORY "${directory_path}"
+      PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(_graph_target IN LISTS _graph_targets)
+      if(_graph_target MATCHES "[Nn]esturbator")
+        message(FATAL_ERROR
+          "The browser build graph contains forbidden target ${_graph_target}")
+      endif()
+      foreach(_graph_property LINK_LIBRARIES INTERFACE_LINK_LIBRARIES)
+        get_target_property(_graph_links "${_graph_target}" "${_graph_property}")
+        if(_graph_links AND _graph_links MATCHES "[Nn]esturbator")
+          message(FATAL_ERROR
+            "The browser build target ${_graph_target} has a forbidden Nesturbator dependency")
+        endif()
+      endforeach()
+    endforeach()
+    get_property(_graph_subdirectories DIRECTORY "${directory_path}"
+      PROPERTY SUBDIRECTORIES)
+    foreach(_graph_subdirectory IN LISTS _graph_subdirectories)
+      lf_assert_web_graph_directory("${_graph_subdirectory}")
+    endforeach()
+  endfunction()
+
+  lf_assert_web_graph_directory("${CMAKE_CURRENT_SOURCE_DIR}")
+  get_target_property(_web_core_links libfuturo_web LINK_LIBRARIES)
+  if(_web_core_links MATCHES "[Nn]esturbator")
+    message(FATAL_ERROR
+      "The browser target must link only the selected Muhtari core")
+  endif()
+
+  if(BUILD_TESTING)
+    add_test(NAME web_package_graph
+      COMMAND "${CMAKE_COMMAND}"
+        "-DLIBFUTURO_WEB_GRAPH_ONLY=ON"
+        "-DLIBFUTURO_WEB_BUILD_DIR=${CMAKE_BINARY_DIR}"
+        "-DLIBFUTURO_WEB_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+        "-DLIBFUTURO_WEB_ARCHIVE=${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_STATIC_LIBRARY_PREFIX}futuro-web${CMAKE_STATIC_LIBRARY_SUFFIX}"
+        "-DLIBFUTURO_WEB_NM=${CMAKE_NM}"
+        -S "${CMAKE_CURRENT_SOURCE_DIR}/tests/web-package"
+        -B "${CMAKE_BINARY_DIR}/web-package-graph-check")
+    set_tests_properties(web_package_graph PROPERTIES TIMEOUT 30)
+
+    if(DEFINED LIBFUTURO_WEB_TEST_PREFIX AND
+       NOT LIBFUTURO_WEB_TEST_PREFIX STREQUAL "")
+      add_test(NAME web_package_export
+        COMMAND "${CMAKE_COMMAND}"
+          "-DEXPECTED_WEB_PREFIX=${LIBFUTURO_WEB_TEST_PREFIX}"
+          "-DEXPECTED_WEB_BUILD_ID=${LIBFUTURO_WEB_BUILD_ID}"
+          "-DEXPECTED_WEB_SOURCE_REVISION=${LIBFUTURO_GIT_REVISION}"
+          -S "${CMAKE_CURRENT_SOURCE_DIR}/tests/web-package"
+          -B "${CMAKE_BINARY_DIR}/web-package-export-check")
+      set_tests_properties(web_package_export PROPERTIES TIMEOUT 30)
+    endif()
+
+    if(LIBFUTURO_WEB_TEST_IDENTITY)
+      find_program(LIBFUTURO_WEB_NODE_EXECUTABLE NAMES node nodejs REQUIRED)
+      add_executable(web_snapshot_identity_probe
+        tests/web-package/snapshot_identity_probe.c)
+      target_include_directories(web_snapshot_identity_probe PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer")
+      target_link_libraries(web_snapshot_identity_probe PRIVATE libfuturo_web)
+      target_link_options(web_snapshot_identity_probe PRIVATE
+        "-Wl,--no-entry"
+        "-sMODULARIZE=1"
+        "-sEXPORT_NAME=createSnapshotIdentityModule"
+        "-sEXPORTED_RUNTIME_METHODS=HEAPU8")
+      add_test(NAME web_snapshot_cross_runtime_identity
+        COMMAND "${LIBFUTURO_WEB_NODE_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tests/web-package/snapshot_identity_probe.cjs"
+          "$<TARGET_FILE:web_snapshot_identity_probe>")
+      set_tests_properties(web_snapshot_cross_runtime_identity
+        PROPERTIES TIMEOUT 30)
+    endif()
+  endif()
+
+  set(_libfuturo_web_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/libfuturo-web")
+  set(LIBFUTURO_WEB_MUHTARI_CMAKE_DIR
+    "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
+  set(LIBFUTURO_WEB_PACKAGE_API_REVISION
+    "${_muhtari_verified_api_revision}")
+  set(LIBFUTURO_WEB_PACKAGE_VERSION "${_muhtari_verified_version}")
+  set(LIBFUTURO_WEB_PACKAGE_SOURCE_REVISION "${_muhtari_verified_revision}")
+set(LIBFUTURO_WEB_PACKAGE_LIBFUTURO_SOURCE_REVISION
+  "${LIBFUTURO_GIT_REVISION}")
+  set(LIBFUTURO_MUHTARI_PACKAGE_API_REVISION
+    "${_muhtari_verified_api_revision}")
+  set(LIBFUTURO_MUHTARI_PACKAGE_VERSION "${_muhtari_verified_version}")
+  set(LIBFUTURO_MUHTARI_PACKAGE_SOURCE_REVISION
+    "${_muhtari_verified_revision}")
+  configure_package_config_file(
+    cmake/libfuturoWebConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/libfuturo_webConfig.cmake"
+    INSTALL_DESTINATION "${_libfuturo_web_cmake_dir}"
+    PATH_VARS LIBFUTURO_WEB_MUHTARI_CMAKE_DIR)
+  write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/libfuturo_webConfigVersion.cmake"
+    VERSION "${PROJECT_VERSION}"
+    COMPATIBILITY ExactVersion)
+  install(TARGETS libfuturo_web EXPORT libfuturoWebTargets
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+  install(FILES include/libfuturo/libfuturo.h
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/libfuturo")
+  install(EXPORT libfuturoWebTargets FILE libfuturoWebTargets.cmake
+    NAMESPACE libfuturo:: DESTINATION "${_libfuturo_web_cmake_dir}")
+  install(FILES
+      "${CMAKE_CURRENT_BINARY_DIR}/libfuturo_webConfig.cmake"
+      "${CMAKE_CURRENT_BINARY_DIR}/libfuturo_webConfigVersion.cmake"
+    DESTINATION "${_libfuturo_web_cmake_dir}")
+
+  set(_muhtari_web_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
+  configure_package_config_file(
+    cmake/muhtariConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfig.cmake"
+    INSTALL_DESTINATION "${_muhtari_web_cmake_dir}")
+  write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfigVersion.cmake"
+    VERSION "${LIBFUTURO_WEB_PACKAGE_VERSION}"
+    COMPATIBILITY ExactVersion)
+  install(TARGETS muhtari EXPORT muhtariTargets
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+  install(FILES "${muhtari_SOURCE_DIR}/include/muhtari.h"
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+  install(EXPORT muhtariTargets FILE muhtariTargets.cmake
+    NAMESPACE muhtari:: DESTINATION "${_muhtari_web_cmake_dir}")
+  install(FILES
+      "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfig.cmake"
+      "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfigVersion.cmake"
+    DESTINATION "${_muhtari_web_cmake_dir}")
+  install(FILES
+      "${muhtari_SOURCE_DIR}/LICENSE"
+      "${muhtari_SOURCE_DIR}/THIRD-PARTY-NOTICES.md"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/muhtari")
+  install(FILES LICENSE
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/libfuturo")
+
+  message(STATUS
+    "libfuturo web package: core=Muhtari ${_muhtari_verified_version} API=${_muhtari_verified_api_revision} source=${_muhtari_verified_revision}")
+  message(STATUS "libfuturo web toolchain identity: ${LIBFUTURO_WEB_TOOLCHAIN_ID}")
+  message(STATUS "libfuturo web build identity: ${LIBFUTURO_WEB_BUILD_ID}")
+  return()
 endif()
 
 include(cmake/NesturbatorProbe.cmake)
@@ -55,23 +289,6 @@ function(add_muhtari_api8_consumer_test test_name target_name)
   file(APPEND "${_muhtari_api8_required_tests}" "${test_name}\n")
   file(APPEND "${_muhtari_api8_required_targets}" "${target_name}\n")
 endfunction()
-
-find_package(Git QUIET)
-set(LIBFUTURO_GIT_REVISION "unversioned")
-if(GIT_FOUND)
-  execute_process(
-    COMMAND "${GIT_EXECUTABLE}" rev-parse HEAD
-    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    RESULT_VARIABLE _git_revision_result
-    OUTPUT_VARIABLE LIBFUTURO_GIT_REVISION
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-    ERROR_QUIET
-  )
-  if(NOT _git_revision_result EQUAL 0 OR
-     LIBFUTURO_GIT_REVISION STREQUAL "")
-    set(LIBFUTURO_GIT_REVISION "unversioned")
-  endif()
-endif()
 
 function(lf_build_fingerprint_record records_var record_name record_value)
   string(SHA256 _record_hash "${record_value}")
