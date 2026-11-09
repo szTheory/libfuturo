@@ -103,6 +103,12 @@ static void initialize_instance_identity(
       &g_next_instance_sequence, 1U, memory_order_relaxed);
   uint64_t seconds = 0U;
   uint64_t nanoseconds = 0U;
+#if defined(__EMSCRIPTEN__)
+  if (timespec_get(&now, TIME_UTC) == TIME_UTC) {
+    seconds = (uint64_t)now.tv_sec;
+    nanoseconds = (uint64_t)now.tv_nsec;
+  }
+#else
   if (clock_gettime(CLOCK_MONOTONIC, &now) == 0) {
     seconds = (uint64_t)now.tv_sec;
     nanoseconds = (uint64_t)now.tv_nsec;
@@ -110,6 +116,7 @@ static void initialize_instance_identity(
     seconds = (uint64_t)now.tv_sec;
     nanoseconds = (uint64_t)now.tv_nsec;
   }
+#endif
   snapshot_put_u64(identity, process_id);
   snapshot_put_u64(identity + 8U, seconds);
   snapshot_put_u64(identity + 16U, nanoseconds);

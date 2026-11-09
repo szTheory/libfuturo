@@ -3,14 +3,18 @@
 
 #include <libfuturo/libfuturo.h>
 
-typedef struct lf_nesturbator_state lf_nesturbator_state;
 typedef struct lf_muhtari_state lf_muhtari_state;
+
+#if !defined(LF_WEB_BUILD)
+typedef struct lf_nesturbator_state lf_nesturbator_state;
+#endif
 
 typedef enum lf_muhtari_configuration {
   LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT = 0,
   LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC = 1
 } lf_muhtari_configuration;
 
+#if !defined(LF_WEB_BUILD)
 lf_status lf_nesturbator_query_profile(lf_profile *out);
 lf_status lf_nesturbator_create(lf_allocate_fn allocate,
                                 lf_deallocate_fn deallocate,
@@ -41,6 +45,7 @@ lf_status lf_nesturbator_capture_snapshot(lf_nesturbator_state *state,
 lf_status lf_nesturbator_restore_snapshot(lf_nesturbator_state *state,
                                            const uint8_t *source,
                                            size_t extent_bytes);
+#endif
 
 #if defined(LF_NESTURBATOR_TESTING)
 lf_status lf_nesturbator_set_load_epoch_for_testing(
