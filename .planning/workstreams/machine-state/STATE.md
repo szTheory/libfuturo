@@ -3,19 +3,20 @@ gsd_state_version: "1.0"
 milestone: v1.8
 milestone_name: Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof
 current_phase: 15
-current_phase_name: Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof
-current_plan: 5
-status: executing
-stopped_at: Completed 15-04-PLAN.md
-last_updated: "2026-11-08T23:01:34.657Z"
+current_phase_name: 1 of 1 in v1.8
+current_plan: Not started
+status: completed
+stopped_at: Phase 15 verified and complete; next step is the v1.8 milestone audit.
+last_updated: "2026-11-09T03:58:55.996Z"
 last_activity: 2026-11-08
-last_activity_desc: full API 8 qualification passed 12/12 root CTests and both route rows; implementation commit range ends at c0384b1.
-state_head: c0384b1478d0207a2858ca782f33d196e4cd7206
+last_activity_desc: Phase 15 complete
+state_head: 571d48fe5fbd0570fc89221bc5d1465db8aacc8a
 progress:
   total_phases: 1
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 5
-  completed_plans: 1
+  completed_plans: 5
+  percent: 100
 ---
 
 # Project State
@@ -25,17 +26,17 @@ progress:
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.7 roadmap](milestones/v1.7-ROADMAP.md), [requirements](milestones/v1.7-REQUIREMENTS.md), and [audit](milestones/v1.7-MILESTONE-AUDIT.md) for this workstream's latest completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for rationale, source maps, alternatives, and future identity boundaries. The v1.6, v1.5, and v1.4 archives retain earlier completed outcomes.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 15 Plan 15-04 complete: source and moved-installed API 8 consumers passed the full A/B suite and the production validator accepted separate artifact-bound result rows. Plan 15-05 is next for public contract, API coverage, and final verification.
+**Current focus:** Phase 15 and v1.8 are complete; the next step is the milestone audit and archive.
 
 ## Current Position
 
-Phase: 15 (1 of 1 in v1.8) — Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof
-Current Plan: 5
+Phase: 15 of 1 (1 of 1 in v1.8)
+Current Plan: Not started
 Total Plans in Phase: 5
-Status: Ready to execute
-Last activity: 2026-11-08 — full API 8 qualification passed 12/12 root CTests and both route rows; implementation commit range ends at c0384b1.
+Status: All phases complete
+Last activity: 2026-11-08 — Phase 15 complete
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██████████] 100%
 
 
 ## Performance Metrics
@@ -169,17 +170,17 @@ Plan 15-02 must establish the generated fixture's literal replay vector and whet
 
 ## Session Continuity
 
-**Last session:** 2026-11-08T23:01:34.250Z
-**Stopped At:** Completed 15-04-PLAN.md
-**Next actor:** Orchestrator executing Plan 15-05; maintainer at Phase 15 and milestone boundaries.
-**Next command:** $gsd-execute-phase 15 --ws machine-state
-**Resume File:** Plan 15-05
+**Last session:** 2026-11-09T03:58:55.974Z
+**Stopped At:** Phase 15 verified and complete; v1.8 audit passed and archive closeout is in progress.
+**Next actor:** Orchestrator completing the v1.8 archive; maintainer at the next-milestone boundary.
+**Next command:** $gsd-complete-milestone v1.8 --ws machine-state
+**Resume File:** .planning/workstreams/machine-state/v1.8-MILESTONE-AUDIT.md
 
-The v1.7 records remain archived and verified. v1.8 scope, traceability, phase criteria, remaining planning choices, and current position are saved in this workstream's files. Safe to clear context after orchestrator review: these artifacts are preserved on disk, with the commit limitation stated above; no v1.8 implementation or tests have run.
+The v1.7 records remain archived and verified. v1.8 implementation, local qualification, phase verification, and milestone audit are complete and saved in this workstream's files. The remaining work is archival bookkeeping; this is not a software release or publication.
 
 ## Operator Next Steps
 
 
 
 
-- Orchestrator presents the saved roadmap and collects the required boundary review. The next useful phase command is `$gsd-plan-phase 15 --ws machine-state`; do not start another phase or broaden qualification scope.
+- Orchestrator completes the v1.8 archive, then stops at the next-milestone boundary. No next phase or milestone is started as part of this closeout.

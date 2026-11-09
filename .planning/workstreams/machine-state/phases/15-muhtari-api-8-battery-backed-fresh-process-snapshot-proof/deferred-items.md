@@ -2,6 +2,8 @@
 
 ## Resolved local API 7 verification issues
 
+- **Status:** resolved
+
 Earlier final-command attempts exposed two issues in existing API 7 local test routes:
 
 - The installed macOS audio smoke could start before AVFAudio produced a valid output render-time sample. The harness now waits for that sample after engine startup and records Objective-C exceptions as failures. The final unchanged `./scripts/check.sh` passed the native host route.
