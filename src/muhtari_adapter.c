@@ -1,3 +1,7 @@
+#if defined(__EMSCRIPTEN__) && !defined(_BSD_SOURCE)
+#define _BSD_SOURCE 1
+#endif
+
 #include "libfuturo_internal.h"
 #include "sha256.h"
 
@@ -95,20 +99,25 @@ static void snapshot_put_u64(uint8_t output[8], uint64_t value);
 #endif
 
 #if LF_MUHTARI_API_REVISION == 8
-static void initialize_instance_identity(
+static int initialize_instance_identity(
     uint8_t identity[LF_MUHTARI_SNAPSHOT_INSTANCE_ID_BYTES]) {
-  struct timespec now = {0, 0};
-  const uint64_t process_id = (uint64_t)(unsigned long)getpid();
   const uint64_t sequence = atomic_fetch_add_explicit(
       &g_next_instance_sequence, 1U, memory_order_relaxed);
+#if defined(__EMSCRIPTEN__)
+  /* Emscripten's emulated PID is shared by separate Wasm runtimes and
+     TIME_UTC may have millisecond resolution. Per-instance entropy keeps
+     identical builds and simultaneous runtimes from sharing snapshot IDs. */
+  const size_t random_bytes =
+      LF_MUHTARI_SNAPSHOT_INSTANCE_ID_BYTES - sizeof(sequence);
+  if (getentropy(identity, random_bytes) != 0) {
+    return 0;
+  }
+  snapshot_put_u64(identity + random_bytes, sequence);
+#else
+  struct timespec now = {0, 0};
+  const uint64_t process_id = (uint64_t)(unsigned long)getpid();
   uint64_t seconds = 0U;
   uint64_t nanoseconds = 0U;
-#if defined(__EMSCRIPTEN__)
-  if (timespec_get(&now, TIME_UTC) == TIME_UTC) {
-    seconds = (uint64_t)now.tv_sec;
-    nanoseconds = (uint64_t)now.tv_nsec;
-  }
-#else
   if (clock_gettime(CLOCK_MONOTONIC, &now) == 0) {
     seconds = (uint64_t)now.tv_sec;
     nanoseconds = (uint64_t)now.tv_nsec;
@@ -116,11 +125,12 @@ static void initialize_instance_identity(
     seconds = (uint64_t)now.tv_sec;
     nanoseconds = (uint64_t)now.tv_nsec;
   }
-#endif
   snapshot_put_u64(identity, process_id);
   snapshot_put_u64(identity + 8U, seconds);
   snapshot_put_u64(identity + 16U, nanoseconds);
   snapshot_put_u64(identity + 24U, sequence);
+#endif
+  return 1;
 }
 
 static int is_qualified_snapshot_content(const uint8_t *content,
@@ -386,7 +396,10 @@ lf_status lf_muhtari_create(lf_allocate_fn allocate,
   }
   memset(state, 0, sizeof(*state));
 #if LF_MUHTARI_API_REVISION == 8
-  initialize_instance_identity(state->instance_identity);
+  if (!initialize_instance_identity(state->instance_identity)) {
+    deallocate(allocator_context, state);
+    return LF_RESOURCE_EXHAUSTED;
+  }
 #endif
   state->allocate = allocate;
   state->deallocate = deallocate;

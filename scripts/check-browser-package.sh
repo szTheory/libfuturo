@@ -3,7 +3,6 @@ set -euo pipefail
 
 readonly SDK_IMAGE='emscripten/emsdk:7.0.0@sha256:6bd7aef93408b10bf7b36642cb7c91119b302f720b9ec2d20439f73cf07fe894'
 readonly SDK_PLATFORM='linux/amd64'
-readonly SOURCE_REVISION="$(git rev-parse HEAD)"
 
 usage() {
   cat <<'USAGE'
@@ -26,14 +25,22 @@ if [[ "$1" == '--package-only' ]]; then
 fi
 readonly PACKAGE_ONLY
 
-readonly ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null)"
+readonly ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 if [[ -z "$ROOT_DIR" ]]; then
   printf '%s\n' 'error: could not determine the repository root' >&2
+  exit 2
+fi
+readonly SOURCE_REVISION="$(git -C "$ROOT_DIR" rev-parse HEAD)"
+if [[ -n "$(git -C "$ROOT_DIR" status --porcelain --untracked-files=all)" ]]; then
+  printf '%s\n' \
+    'error: browser package builds require a clean checkout so the source SHA matches the compiled files' >&2
+  git -C "$ROOT_DIR" status --short >&2
   exit 2
 fi
 
 readonly RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 readonly RUN_DIR="$ROOT_DIR/build/browser-package/$RUN_ID"
+readonly SOURCE_DIR="$RUN_DIR/source"
 readonly EVIDENCE_DIR="$RUN_DIR/evidence"
 readonly ROUTE_LOG="$EVIDENCE_DIR/compile-route.log"
 
@@ -41,7 +48,12 @@ if ! (cd "$ROOT_DIR" && git check-ignore -q build/browser-package/route/evidence
   printf '%s\n' 'error: build/ is not ignored; refusing to write generated browser artifacts there' >&2
   exit 2
 fi
-mkdir -p "$EVIDENCE_DIR"
+mkdir -p "$EVIDENCE_DIR" "$SOURCE_DIR"
+if ! git -C "$ROOT_DIR" archive --format=tar "$SOURCE_REVISION" |
+    tar -xf - -C "$SOURCE_DIR"; then
+  printf '%s\n' 'error: could not materialize the committed source snapshot' >&2
+  exit 1
+fi
 
 printf 'SDK image: %s\n' "$SDK_IMAGE"
 printf 'Requested image platform: %s\n' "$SDK_PLATFORM"
@@ -50,6 +62,7 @@ if [[ "$(docker info --format '{{.OSType}}/{{.Architecture}}')" != "$SDK_PLATFOR
   printf 'Platform emulation: enabled by Docker for the %s image\n' "$SDK_PLATFORM"
 fi
 printf 'LibFuturo source revision: %s\n' "$SOURCE_REVISION"
+printf '%s\n' 'Build source: read-only archive of that committed revision'
 printf 'Run directory: %s\n' "${RUN_DIR#"$ROOT_DIR"/}"
 
 if ! docker pull --platform "$SDK_PLATFORM" "$SDK_IMAGE" >"$EVIDENCE_DIR/image-pull.log" 2>&1; then
@@ -74,7 +87,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
   -e LIBFUTURO_SDK_PLATFORM="$SDK_PLATFORM" \
   -e LIBFUTURO_SOURCE_REVISION="$SOURCE_REVISION" \
   -e LIBFUTURO_PACKAGE_ONLY="$PACKAGE_ONLY" \
-  -v "$ROOT_DIR:/src" \
+  -v "$SOURCE_DIR:/src:ro" \
   -v "$RUN_DIR:/work" \
   -w /src \
   "$SDK_IMAGE" \
@@ -104,6 +117,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
       -DLIBFUTURO_BUILD_WEB=ON \
       -DLIBFUTURO_ENABLE_MUHTARI=ON \
       -DLIBFUTURO_MUHTARI_API_REVISION=8 \
+      "-DLIBFUTURO_WEB_TEST_IDENTITY=$LIBFUTURO_PACKAGE_ONLY" \
       "-DLIBFUTURO_WEB_SDK_IMAGE=$LIBFUTURO_SDK_IMAGE" \
       "-DLIBFUTURO_WEB_SDK_PLATFORM=$LIBFUTURO_SDK_PLATFORM" \
       "-DLIBFUTURO_WEB_SOURCE_REVISION=$LIBFUTURO_SOURCE_REVISION" \
@@ -128,6 +142,8 @@ docker run --rm --platform "$SDK_PLATFORM" \
     ctest --test-dir /work/build -R "^web_package_graph$" --output-on-failure
 
     if [[ "$LIBFUTURO_PACKAGE_ONLY" == true ]]; then
+      cmake --build /work/build --target web_snapshot_identity_probe --verbose
+      ctest --test-dir /work/build -R "^web_snapshot_cross_runtime_identity$" --output-on-failure
       cmake --install /work/build --prefix /work/stage
       test -s /work/stage/lib/libfuturo-web.a
       test -s /work/stage/lib/libmuhtari.a
