@@ -4,22 +4,22 @@ verified: 2026-11-09T04:15:40Z
 status: passed
 score: 6/6 must-haves verified
 covered_files:
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-01-PLAN.md
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-01-SUMMARY.md
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-02-PLAN.md
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-02-SUMMARY.md
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-03-PLAN.md
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-03-SUMMARY.md
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-04-PLAN.md
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-04-SUMMARY.md
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-05-PLAN.md
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-05-SUMMARY.md
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-REVIEW.md
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-SECURITY.md
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-VALIDATION.md
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/COVERAGE.md
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/deferred-items.md
-  - .planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/evidence/local-macos-arm64.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-01-PLAN.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-01-SUMMARY.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-02-PLAN.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-02-SUMMARY.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-03-PLAN.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-03-SUMMARY.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-04-PLAN.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-04-SUMMARY.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-05-PLAN.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-05-SUMMARY.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-REVIEW.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-SECURITY.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/15-VALIDATION.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/COVERAGE.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/deferred-items.md
+  - .planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/evidence/local-macos-arm64.md
   - CMakeLists.txt
   - cmake/CheckContract.cmake
   - cmake/ExpectMuhtariApi8Package.cmake
@@ -52,7 +52,7 @@ covered_files:
   - tests/muhtari_fresh_process_oracle_controls.sh
   - tests/muhtari_fresh_process_supervisor.sh
   - tests/muhtari_supervisor_controls.sh
-covered_digest: "v4:sha256:e85ce6798d6bd43061a8a2873565742577f294975c08a0ab91ee513a88deee71"
+covered_digest: "v4:sha256:58c2ab08f0a4399089952fb090c6289ae3ca345cda9cc2cfa10e0e381fd44062"
 behavior_unverified: 0
 overrides_applied: 0
 re_verification:
@@ -104,7 +104,7 @@ re_verification:
 | `tests/muhtari_api8_result_controls.cmake` | Adversarial evidence mutation controls | ✓ VERIFIED | 29 planned mutations plus report identity and absent installed-report controls are exercised. |
 | `docs/muhtari-profile.md` | API 7/API 8 identity, eligibility, and custody rules | ✓ VERIFIED | Documents selected profile, default-off/API 7 behavior, exact route, and limits. |
 | `cmake/CheckContract.cmake` | Executable public contract traceability | ✓ VERIFIED | Current checker passes and links documented obligations to actual consumer assertions. |
-| `.planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/evidence/local-macos-arm64.md` | Actual local source/installed and API 7 evidence with limits | ✓ VERIFIED | Contains current route identities and clearly separates local qualification from unsupported/unrun scopes. |
+| `.planning/workstreams/machine-state/milestones/v1.8-phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/evidence/local-macos-arm64.md` | Actual local source/installed and API 7 evidence with limits | ✓ VERIFIED | Contains current route identities and clearly separates local qualification from unsupported/unrun scopes. |
 
 All declared plan artifact queries passed. Files were checked for substantive implementations and wiring; no required artifact is a placeholder or orphan.
 
