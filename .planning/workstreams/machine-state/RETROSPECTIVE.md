@@ -94,6 +94,54 @@
 
 ---
 
+## Milestone: v1.8 — Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof
+
+**Completed:** 2026-11-08
+
+**Phases:** 1 | **Plans:** 5 | **Tasks:** 13 | **Sessions:** not tracked
+
+### What Was Built
+
+- Qualified one exact Muhtari v0.11.1 API 8 profile through the public LibFuturo interface while preserving API 7 and default-off behavior.
+- Proved the battery-backed orderly A/B restart route with host-selected R3 custody, restore of the R2 snapshot, refusal-preservation controls, and independent frame, video, audio, and battery-span expectations.
+- Ran the proof through separate source and relocated installed consumers, each with route-specific artifact-bound evidence.
+- Aligned the public contract, profile documentation, validation records, and evidence limits with the accepted local macOS arm64 scope.
+
+### What Worked
+
+- The shared public consumer and existing relocation pipeline supported API 8 qualification without adding a dependency or another test framework.
+- Separate source and installed reports, independent output oracles, and adversarial evidence controls prevented one route from substituting for the other.
+- The final API 8 and API 7 routes, phase verification, integration review, and milestone audit were agent-run. No user UAT remained.
+- A focused verification refresh updated the phase fingerprint after the resolved-note marker changed; named snapshot and fresh-process checks passed again without repeating unchanged full suites.
+
+### What Was Inefficient
+
+- Two API 7 local test harness issues were found by final checks: an audio smoke startup race and a battery-load refusal route near its former 30-second limit. The harness now waits for a valid render-time sample and uses a measured finite 60-second bound; the canonical route passed afterward.
+- GSD initially retained stale roadmap plan counts because the active workstream heading did not match the milestone parser's expected structure. Normalizing the milestone heading let the phase completion command record 5/5 plans and 100% progress.
+- Resolved verification notes without explicit status markers remained open in the pre-close scan. Adding `Status: resolved` preserved their history and made the audit state accurate.
+
+### Patterns Established
+
+- Preserve API-version distinctions at package, profile, and consumer boundaries; qualify a newer API without changing the established default.
+- Require separate identity-bound source and relocated installed evidence for each route.
+- Keep verification dependencies flat; this milestone needed no new package or test framework.
+- In `deferred-items.md`, use an explicit `Status: resolved` marker after fixing and verifying an item.
+
+### Key Lessons
+
+1. Measure host-test startup and refusal bounds from observed behavior, keep them finite, and retain a failure signal for missing output.
+2. Keep mutable report outputs route-local and run final canonical qualification after focused controls.
+3. Check roadmap syntax against the workstream-aware GSD parser before relying on derived completion counts.
+
+### Cost Observations
+
+- Model mix and session count were not recorded consistently.
+- Four plan summaries record 270 minutes of execution; Plan 15-05 says its duration was not reliably measured across resumed execution.
+- Final qualification passed 12/12 API 8 source tests, 6/6 relocated installed tests, 40/40 API 7 CTests, and 51/51 required-result rows. The full API 7 CTest run took 168.10 seconds.
+- No dependency was added; the phase reused the pinned core, CMake/CTest routes, and existing consumer infrastructure.
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -104,6 +152,7 @@
 | v1.5 | 4 | 9 | Battery-backed restore and host save-revision recovery |
 | v1.6 | 6 | 12 | Battery-free restore across orderly process restart |
 | v1.7 | 4 | 8 | Battery-backed restore across orderly process restart while retaining the newer host-selected save |
+| v1.8 | 5 | 13 | Added one exact API 8 battery-backed profile proof through separate source and relocated installed consumers |
 
 ### Consumer-Boundary Evidence
 
@@ -113,6 +162,7 @@
 | v1.5 | 35 | 42 |
 | v1.6 | 39 | 48 |
 | v1.7 | 40 | 51 |
+| v1.8 | 40 | 51 |
 
 These counts reflect each milestone's larger acceptance scope; they are not a direct quality comparison.
 
@@ -120,3 +170,4 @@ These counts reflect each milestone's larger acceptance scope; they are not a di
 
 1. Validate behavior through both the source consumer and the relocated installed artifact.
 2. State identity, persistence, and durability boundaries explicitly and prove them at the consumer boundary.
+3. Keep each route's evidence identity distinct, and carry explicit resolved status in historical deferred notes.
