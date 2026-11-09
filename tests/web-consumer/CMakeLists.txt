@@ -36,14 +36,24 @@ if(NOT "${libfuturo_web_CORE_VERSION}" STREQUAL "${EXPECTED_MUHTARI_VERSION}" OR
    NOT "${libfuturo_web_SOURCE_REVISION}" STREQUAL "${EXPECTED_LIBFUTURO_SOURCE_REVISION}")
   message(FATAL_ERROR "Installed browser package identity differs from the selected route")
 endif()
-if(NOT EXPECTED_FIXTURE_SHA256 MATCHES "^[0-9a-f]{64}$")
+string(LENGTH "${EXPECTED_FIXTURE_SHA256}" _fixture_digest_length)
+if(NOT _fixture_digest_length EQUAL 64 OR
+   NOT EXPECTED_FIXTURE_SHA256 MATCHES "^[0-9a-f]+$")
   message(FATAL_ERROR "The generated fixture digest metadata is malformed")
 endif()
+string(LENGTH "${libfuturo_web_BUILD_ID}" _web_build_id_length)
+if(NOT _web_build_id_length EQUAL 71 OR
+   NOT libfuturo_web_BUILD_ID MATCHES "^sha256:")
+  message(FATAL_ERROR "Installed LibFuturo build identity is malformed")
+endif()
+string(SUBSTRING "${libfuturo_web_BUILD_ID}" 7 -1 _web_build_digest)
+string(LENGTH "${libfuturo_web_TOOLCHAIN_ID}" _toolchain_id_length)
 if(NOT libfuturo_web_CORE STREQUAL "muhtari" OR
    NOT libfuturo_web_CORE_ABI_REVISION STREQUAL "1" OR
    NOT libfuturo_web_CORE_BEHAVIOR_REVISION STREQUAL "6" OR
-   NOT libfuturo_web_BUILD_ID MATCHES "^sha256:[0-9a-f]{64}$" OR
-   NOT libfuturo_web_TOOLCHAIN_ID MATCHES "^[0-9a-f]{64}$")
+   NOT _web_build_digest MATCHES "^[0-9a-f]+$" OR
+   NOT _toolchain_id_length EQUAL 64 OR
+   NOT libfuturo_web_TOOLCHAIN_ID MATCHES "^[0-9a-f]+$")
   message(FATAL_ERROR "Installed browser package identity is incomplete or unsupported")
 endif()
 if(NOT TARGET libfuturo::web)
