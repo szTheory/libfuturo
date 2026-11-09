@@ -13,6 +13,10 @@ option(LIBFUTURO_ENABLE_MUHTARI
   "Build and install the optional Muhtari profile" OFF)
 option(LIBFUTURO_BUILD_WEB
   "Build the opt-in Emscripten package for the exact Muhtari API 8 profile" OFF)
+set(LIBFUTURO_WEB_SDK_IMAGE "" CACHE STRING
+  "Pinned SDK image identity included in the browser package fingerprint")
+set(LIBFUTURO_WEB_SDK_PLATFORM "" CACHE STRING
+  "Pinned SDK image platform included in the browser package fingerprint")
 
 set(LIBFUTURO_MUHTARI_API_REVISION "7" CACHE STRING
   "Select the supported Muhtari API revision (7 or 8)")
@@ -58,7 +62,7 @@ if(LIBFUTURO_BUILD_WEB)
   include(cmake/MuhtariProbe.cmake)
 
   set(_libfuturo_web_identity
-    "package=libfuturo-web\ncore=muhtari\napi=${_muhtari_verified_api_revision}\nversion=${_muhtari_verified_version}\nsource=${_muhtari_verified_revision}\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\n")
+    "package=libfuturo-web\ncore=muhtari\napi=${_muhtari_verified_api_revision}\nversion=${_muhtari_verified_version}\nsource=${_muhtari_verified_revision}\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\nsdk-image=${LIBFUTURO_WEB_SDK_IMAGE}\nsdk-platform=${LIBFUTURO_WEB_SDK_PLATFORM}\n")
   foreach(_web_identity_variable
       CMAKE_SYSTEM_NAME CMAKE_SYSTEM_PROCESSOR CMAKE_C_COMPILER_ID
       CMAKE_C_COMPILER_VERSION CMAKE_C_COMPILER_TARGET CMAKE_C_FLAGS
@@ -140,7 +144,78 @@ if(LIBFUTURO_BUILD_WEB)
         -S "${CMAKE_CURRENT_SOURCE_DIR}/tests/web-package"
         -B "${CMAKE_BINARY_DIR}/web-package-graph-check")
     set_tests_properties(web_package_graph PROPERTIES TIMEOUT 30)
+
+    if(DEFINED LIBFUTURO_WEB_TEST_PREFIX AND
+       NOT LIBFUTURO_WEB_TEST_PREFIX STREQUAL "")
+      add_test(NAME web_package_export
+        COMMAND "${CMAKE_COMMAND}"
+          "-DEXPECTED_WEB_PREFIX=${LIBFUTURO_WEB_TEST_PREFIX}"
+          "-DEXPECTED_WEB_BUILD_ID=${LIBFUTURO_WEB_BUILD_ID}"
+          -S "${CMAKE_CURRENT_SOURCE_DIR}/tests/web-package"
+          -B "${CMAKE_BINARY_DIR}/web-package-export-check")
+      set_tests_properties(web_package_export PROPERTIES TIMEOUT 30)
+    endif()
   endif()
+
+  set(_libfuturo_web_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/libfuturo-web")
+  set(LIBFUTURO_WEB_MUHTARI_CMAKE_DIR
+    "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
+  set(LIBFUTURO_WEB_PACKAGE_API_REVISION
+    "${_muhtari_verified_api_revision}")
+  set(LIBFUTURO_WEB_PACKAGE_VERSION "${_muhtari_verified_version}")
+  set(LIBFUTURO_WEB_PACKAGE_SOURCE_REVISION "${_muhtari_verified_revision}")
+  set(LIBFUTURO_MUHTARI_PACKAGE_API_REVISION
+    "${_muhtari_verified_api_revision}")
+  set(LIBFUTURO_MUHTARI_PACKAGE_VERSION "${_muhtari_verified_version}")
+  set(LIBFUTURO_MUHTARI_PACKAGE_SOURCE_REVISION
+    "${_muhtari_verified_revision}")
+  configure_package_config_file(
+    cmake/libfuturoWebConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/libfuturo_webConfig.cmake"
+    INSTALL_DESTINATION "${_libfuturo_web_cmake_dir}"
+    PATH_VARS LIBFUTURO_WEB_MUHTARI_CMAKE_DIR)
+  write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/libfuturo_webConfigVersion.cmake"
+    VERSION "${PROJECT_VERSION}"
+    COMPATIBILITY ExactVersion)
+  install(TARGETS libfuturo_web EXPORT libfuturoWebTargets
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+  install(FILES include/libfuturo/libfuturo.h
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/libfuturo")
+  install(EXPORT libfuturoWebTargets FILE libfuturoWebTargets.cmake
+    NAMESPACE libfuturo:: DESTINATION "${_libfuturo_web_cmake_dir}")
+  install(FILES
+      "${CMAKE_CURRENT_BINARY_DIR}/libfuturo_webConfig.cmake"
+      "${CMAKE_CURRENT_BINARY_DIR}/libfuturo_webConfigVersion.cmake"
+    DESTINATION "${_libfuturo_web_cmake_dir}")
+
+  set(_muhtari_web_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
+  configure_package_config_file(
+    cmake/muhtariConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfig.cmake"
+    INSTALL_DESTINATION "${_muhtari_web_cmake_dir}")
+  write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfigVersion.cmake"
+    VERSION "${LIBFUTURO_WEB_PACKAGE_VERSION}"
+    COMPATIBILITY ExactVersion)
+  install(TARGETS muhtari EXPORT muhtariTargets
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+  install(FILES "${muhtari_SOURCE_DIR}/include/muhtari.h"
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+  install(EXPORT muhtariTargets FILE muhtariTargets.cmake
+    NAMESPACE muhtari:: DESTINATION "${_muhtari_web_cmake_dir}")
+  install(FILES
+      "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfig.cmake"
+      "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfigVersion.cmake"
+    DESTINATION "${_muhtari_web_cmake_dir}")
+  install(FILES
+      "${muhtari_SOURCE_DIR}/LICENSE"
+      "${muhtari_SOURCE_DIR}/THIRD-PARTY-NOTICES.md"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/muhtari")
+  install(FILES LICENSE
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/libfuturo")
 
   message(STATUS
     "libfuturo web package: core=Muhtari ${_muhtari_verified_version} API=${_muhtari_verified_api_revision} source=${_muhtari_verified_revision}")
