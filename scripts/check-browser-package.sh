@@ -8,16 +8,23 @@ readonly SOURCE_REVISION="$(git rev-parse --short HEAD)"
 usage() {
   cat <<'USAGE'
 Usage: scripts/check-browser-package.sh --compile-only
+       scripts/check-browser-package.sh --package-only
 
 Builds the exact Muhtari API 8 adapter and package archive with the digest-pinned
-Emscripten 7.0.0 SDK image, then runs the named Muhtari-only graph control.
+Emscripten 7.0.0 SDK image. The package mode also installs, relocates and inspects
+the exported browser package.
 USAGE
 }
 
-if [[ "${1:-}" != '--compile-only' || $# -ne 1 ]]; then
+if [[ $# -ne 1 || ( "$1" != '--compile-only' && "$1" != '--package-only' ) ]]; then
   usage >&2
   exit 2
 fi
+PACKAGE_ONLY=false
+if [[ "$1" == '--package-only' ]]; then
+  PACKAGE_ONLY=true
+fi
+readonly PACKAGE_ONLY
 
 readonly ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null)"
 if [[ -z "$ROOT_DIR" ]]; then
@@ -66,6 +73,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
   -e LIBFUTURO_SDK_IMAGE="$SDK_IMAGE" \
   -e LIBFUTURO_SDK_PLATFORM="$SDK_PLATFORM" \
   -e LIBFUTURO_SOURCE_REVISION="$SOURCE_REVISION" \
+  -e LIBFUTURO_PACKAGE_ONLY="$PACKAGE_ONLY" \
   -v "$ROOT_DIR:/src" \
   -v "$RUN_DIR:/work" \
   -w /src \
@@ -81,6 +89,13 @@ docker run --rm --platform "$SDK_PLATFORM" \
     printf "CMake version:\n"
     cmake --version | sed -n "1p"
 
+    CONFIGURE_PACKAGE_FLAGS=()
+    if [[ "$LIBFUTURO_PACKAGE_ONLY" == true ]]; then
+      CONFIGURE_PACKAGE_FLAGS+=(
+        -DCMAKE_INSTALL_PREFIX=/work/stage
+        -DLIBFUTURO_WEB_TEST_PREFIX=/work/relocated
+      )
+    fi
     emcmake cmake -S /src -B /work/build \
       -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
@@ -88,7 +103,10 @@ docker run --rm --platform "$SDK_PLATFORM" \
       -DFETCHCONTENT_QUIET=OFF \
       -DLIBFUTURO_BUILD_WEB=ON \
       -DLIBFUTURO_ENABLE_MUHTARI=ON \
-      -DLIBFUTURO_MUHTARI_API_REVISION=8
+      -DLIBFUTURO_MUHTARI_API_REVISION=8 \
+      "-DLIBFUTURO_WEB_SDK_IMAGE=$LIBFUTURO_SDK_IMAGE" \
+      "-DLIBFUTURO_WEB_SDK_PLATFORM=$LIBFUTURO_SDK_PLATFORM" \
+      "${CONFIGURE_PACKAGE_FLAGS[@]}"
 
     printf "\nEffective CMake compiler and flags:\n"
     grep -E "^(CMAKE_C_COMPILER:FILEPATH|CMAKE_C_COMPILER:STRING|CMAKE_C_FLAGS(:|_)|CMAKE_EXE_LINKER_FLAGS(:|_)|CMAKE_STATIC_LINKER_FLAGS(:|_)|CMAKE_SYSTEM_NAME:|CMAKE_SYSTEM_PROCESSOR:)" /work/build/CMakeCache.txt || true
@@ -108,9 +126,26 @@ docker run --rm --platform "$SDK_PLATFORM" \
 
     ctest --test-dir /work/build -R "^web_package_graph$" --output-on-failure
 
+    if [[ "$LIBFUTURO_PACKAGE_ONLY" == true ]]; then
+      cmake --install /work/build --prefix /work/stage
+      test -s /work/stage/lib/libfuturo-web.a
+      test -s /work/stage/lib/libmuhtari.a
+      test -f /work/stage/lib/cmake/libfuturo-web/libfuturo_webConfig.cmake
+      test -f /work/stage/lib/cmake/muhtari/muhtariConfig.cmake
+      if find /work/stage -iname "*nesturbator*" -print -quit | grep -q .; then
+        printf "%s\n" "error: browser staging prefix contains a Nesturbator artifact" >&2
+        exit 4
+      fi
+      mv /work/stage /work/relocated
+      ctest --test-dir /work/build -R "^web_package_export$" --output-on-failure
+    fi
+
     printf "\nExact package compile result: source=%s api=8 revision=%s archive=libfuturo-web.a graph=pass\n" \
       "$LIBFUTURO_SOURCE_REVISION" \
       "d58f125297c4d63a7a8108112a5eafff6f53a76a"
+    if [[ "$LIBFUTURO_PACKAGE_ONLY" == true ]]; then
+      printf "Relocated package result: prefix=/work/relocated identity=pass nesturbator=absent\n"
+    fi
   ' 2>&1 | tee "$ROUTE_LOG"
 route_status=${PIPESTATUS[0]}
 set -e
