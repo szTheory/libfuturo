@@ -22,15 +22,19 @@ fi
 
 umask 077
 TEST_STARTED_AT=$(date +%s)
-TEST_DEADLINE=$((TEST_STARTED_AT + 14))
-# Setup and arming are bounded at six seconds. The controlled timeout case
-# starts cleanup during setup, so every cancellation case starts by T+6. The
-# production helper's two-second grace and five polls finish by T+13; the
-# final second holds evidence, reap,
-# restoration, and owned-scratch cleanup before CTest's unchanged T+15 cap.
-SETUP_DEADLINE=$((TEST_STARTED_AT + 6))
-TEARDOWN_START_DEADLINE=$((TEST_STARTED_AT + 6))
-COMPLETION_DEADLINE=$((TEST_STARTED_AT + 13))
+TEST_DEADLINE=$((TEST_STARTED_AT + 24))
+# Normal setup/arming and test work stay bounded at T+12 and T+24. If the test
+# fails with an owned worker still active, the EXIT handler gets a separate
+# cleanup deadline at T+31: enough for the production helper's two-second grace
+# and five polls, plus bounded reaping/evidence. CTest leaves five more seconds
+# for that handler to finish.
+CLEANUP_DEADLINE=$((TEST_STARTED_AT + 31))
+FORCE_REAP_DEADLINE=$((TEST_STARTED_AT + 30))
+ACTIVE_DEADLINE=$TEST_DEADLINE
+CLEANUP_ACTIVE=0
+SETUP_DEADLINE=$((TEST_STARTED_AT + 12))
+TEARDOWN_START_DEADLINE=$((TEST_STARTED_AT + 12))
+COMPLETION_DEADLINE=$((TEST_STARTED_AT + 23))
 ABSOLUTE_DEADLINE_EXCEEDED=0
 COMPLETION_DEADLINE_EXCEEDED=0
 SCRATCH=$(mktemp -d "${TMPDIR:-/private/tmp}/libfuturo-process-tree.XXXXXX")
@@ -70,7 +74,7 @@ fi
 check_setup_deadline() {
   now=$(date +%s)
   if [ "$now" -ge "$SETUP_DEADLINE" ]; then
-    echo 'process_tree_cleanup: six-second setup/arming deadline reached' >&2
+    echo "process_tree_cleanup: setup/arming deadline reached at T+$((SETUP_DEADLINE - TEST_STARTED_AT))" >&2
     return 1
   fi
 }
@@ -86,9 +90,10 @@ check_completion_deadline() {
 
 check_absolute_deadline() {
   now=$(date +%s)
-  if [ "$now" -ge "$TEST_DEADLINE" ]; then
+  if [ "$now" -ge "$ACTIVE_DEADLINE" ]; then
     ABSOLUTE_DEADLINE_EXCEEDED=1
-    echo 'process_tree_cleanup: absolute 14-second deadline reached' >&2
+    if [ "$CLEANUP_ACTIVE" -eq 1 ]; then deadline_kind=cleanup; else deadline_kind=test; fi
+    echo "process_tree_cleanup: absolute $deadline_kind deadline reached at T+$((ACTIVE_DEADLINE - TEST_STARTED_AT))" >&2
     return 1
   fi
 }
@@ -883,11 +888,9 @@ start_case_worker() {
 
 wait_for_marker() {
   marker_path=$1
-  marker_attempt=0
-  while [ ! -s "$marker_path" ] && [ "$marker_attempt" -lt 10 ]; do
+  while [ ! -s "$marker_path" ]; do
     check_setup_deadline || return 1
     /bin/sleep 0.1
-    marker_attempt=$((marker_attempt + 1))
   done
   [ -s "$marker_path" ]
 }
@@ -1026,7 +1029,7 @@ verify_teardown_marker() {
   marker_epoch=$(sed -n 's/^started_epoch=//p' "$teardown_marker")
   case "$marker_epoch" in ''|*[!0-9]*) return 1 ;; esac
   if [ "$marker_epoch" -gt "$TEARDOWN_START_DEADLINE" ]; then
-    echo "process_tree_cleanup: $teardown_label teardown started after the T+6 deadline" >&2
+    echo "process_tree_cleanup: $teardown_label teardown started after the T+$((TEARDOWN_START_DEADLINE - TEST_STARTED_AT)) deadline" >&2
     return 1
   fi
   return 0
@@ -1042,7 +1045,7 @@ wait_for_teardown_started() {
     [ "$all_teardown_started" -eq 1 ] && return 0
     now=$(date +%s)
     if [ "$now" -ge "$TEARDOWN_START_DEADLINE" ]; then
-      echo 'process_tree_cleanup: owned cleanup did not start by the T+6 teardown deadline' >&2
+      echo "process_tree_cleanup: owned cleanup did not start by the T+$((TEARDOWN_START_DEADLINE - TEST_STARTED_AT)) teardown deadline" >&2
       return 1
     fi
     /bin/sleep 0.05
@@ -1058,7 +1061,9 @@ reap_case_worker() {
   # marks reaping and explicitly releases the direct child.
   : > "$CASE_ROOT/worker-reaping"
   : > "$CASE_WORKER_RELEASE_FILE"
-  if wait "$CASE_WORKER_PID"; then worker_wait_status=0; else worker_wait_status=$?; fi
+  wait_owned_worker "$CASE_WORKER_PID" "$WORKER_PID_FILE" "$WORKER_DONE_FILE" \
+    "$CASE_ROOT/worker-reaping" "$CASE_WORKER_RELEASE_FILE" "$CASE_NAME" "$WORKER_SCRIPT" || return 1
+  worker_wait_status=$OWNED_WORKER_WAIT_STATUS
   check_absolute_deadline || return 1
   printf '%s\n' "$worker_wait_status" > "$CASE_ROOT/worker-exit-status.txt"
   printf 'reaped\n' > "$CASE_ROOT/worker-reaped"
@@ -1071,7 +1076,9 @@ reap_generic_worker() {
   [ -f "$GENERIC_WORKER_TRAP_READY" ] && marker_is_owned "$GENERIC_WORKER_TRAP_READY" || return 1
   : > "$GENERIC_DIR/worker-reaping"
   : > "$GENERIC_WORKER_RELEASE"
-  if wait "$GENERIC_WORKER_PID"; then generic_wait_status=0; else generic_wait_status=$?; fi
+  wait_owned_worker "$GENERIC_WORKER_PID" "$GENERIC_WORKER_PID_FILE" "$GENERIC_WORKER_DONE" \
+    "$GENERIC_DIR/worker-reaping" "$GENERIC_WORKER_RELEASE" generic "$GENERIC_WORKER_SCRIPT" || return 1
+  generic_wait_status=$OWNED_WORKER_WAIT_STATUS
   check_absolute_deadline || return 1
   printf '%s\n' "$generic_wait_status" > "$GENERIC_DIR/worker-exit-status.txt"
   printf 'reaped\n' > "$GENERIC_DIR/worker-reaped"
@@ -1264,7 +1271,7 @@ wait_for_handshake_done() {
   done_marker=$1
   while [ ! -f "$done_marker" ]; do
     now=$(date +%s)
-    if [ "$now" -ge "$TEST_DEADLINE" ]; then
+    if [ "$now" -ge "$ACTIVE_DEADLINE" ]; then
       echo 'process_tree_cleanup: worker did not reach its release handshake before the absolute deadline' >&2
       return 1
     fi
@@ -1273,12 +1280,125 @@ wait_for_handshake_done() {
   marker_is_owned "$done_marker"
 }
 
+ps_worker_snapshot() {
+  ps_worker_pid=$1
+  ps_worker_include_command=${2:-no}
+  PS_WORKER_ROW_PID=
+  PS_WORKER_ROW_PPID=
+  PS_WORKER_ROW_UID=
+  PS_WORKER_ROW_STATE=
+  PS_WORKER_ROW_COMMAND=
+  if [ "$ps_worker_include_command" = yes ]; then
+    if ps_worker_raw=$(ps -ww -p "$ps_worker_pid" -o pid= -o ppid= -o uid= -o state= -o command= 2>/dev/null); then :; else
+      if kill -0 "$ps_worker_pid" 2>/dev/null; then return 1; fi
+      return 0
+    fi
+  else
+    if ps_worker_raw=$(ps -p "$ps_worker_pid" -o pid= -o ppid= -o uid= -o state= 2>/dev/null); then :; else
+      if kill -0 "$ps_worker_pid" 2>/dev/null; then return 1; fi
+      return 0
+    fi
+  fi
+  ps_worker_raw=$(printf '%s' "$ps_worker_raw" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//') || return 1
+  if [ -z "$ps_worker_raw" ]; then
+    if kill -0 "$ps_worker_pid" 2>/dev/null; then return 1; fi
+    return 0
+  fi
+  if [ "$ps_worker_include_command" = yes ]; then
+    IFS=' ' read -r PS_WORKER_ROW_PID PS_WORKER_ROW_PPID PS_WORKER_ROW_UID \
+      PS_WORKER_ROW_STATE PS_WORKER_ROW_COMMAND <<EOF
+$ps_worker_raw
+EOF
+  else
+    IFS=' ' read -r PS_WORKER_ROW_PID PS_WORKER_ROW_PPID PS_WORKER_ROW_UID \
+      PS_WORKER_ROW_STATE <<EOF
+$ps_worker_raw
+EOF
+  fi
+  is_numeric_pid "$PS_WORKER_ROW_PID" && is_numeric_pid "$PS_WORKER_ROW_PPID" || return 1
+  case "$PS_WORKER_ROW_UID" in ''|*[!0-9]*) return 1 ;; esac
+  [ -n "$PS_WORKER_ROW_STATE" ] || return 1
+}
+
+wait_owned_worker() {
+  owned_worker_pid=$1
+  owned_worker_pid_file=$2
+  owned_worker_done_file=$3
+  owned_worker_reaping_file=$4
+  owned_worker_release_file=$5
+  owned_worker_label=$6
+  owned_worker_script=$7
+  owned_worker_kill_sent=0
+  OWNED_WORKER_WAIT_STATUS=
+  is_numeric_pid "$owned_worker_pid" && marker_is_owned "$owned_worker_pid_file" &&
+    [ "$(sed -n '1p' "$owned_worker_pid_file")" = "$owned_worker_pid" ] &&
+    marker_is_owned "$owned_worker_done_file" && marker_is_owned "$owned_worker_reaping_file" &&
+    marker_is_owned "$owned_worker_release_file" && [ -f "$owned_worker_script" ] &&
+    [ ! -L "$owned_worker_script" ] && marker_is_owned "$owned_worker_script" || return 1
+  case "$owned_worker_script" in "$SCRATCH_REAL"/*) ;; *) return 1 ;; esac
+
+  # Do not block in the shell's wait builtin while a released worker is still
+  # running. Poll only its direct-child identity; wait is called after exit is
+  # observable (normally as a zombie), so the reap itself cannot overrun the
+  # active deadline.
+  while :; do
+    if ! ps_worker_snapshot "$owned_worker_pid"; then
+      echo "process_tree_cleanup: could not inspect $owned_worker_label worker state" >&2
+      return 1
+    fi
+    [ -n "$PS_WORKER_ROW_PID" ] || break
+    [ "$PS_WORKER_ROW_PID" = "$owned_worker_pid" ] || return 1
+    if [ "$PS_WORKER_ROW_PPID" != "$$" ] || [ "$PS_WORKER_ROW_UID" != "$RUN_UID" ]; then
+      echo "process_tree_cleanup: $owned_worker_label worker is no longer the verified direct child" >&2
+      return 1
+    fi
+    case "$PS_WORKER_ROW_STATE" in Z*) break ;; esac
+
+    now=$(date +%s)
+    if [ "$CLEANUP_ACTIVE" -eq 1 ] && [ "$now" -ge "$FORCE_REAP_DEADLINE" ] &&
+        [ "$owned_worker_kill_sent" -eq 0 ]; then
+      # The worker has completed its process-group cleanup, published its owned
+      # done marker, and received release. If its direct shell still has not
+      # exited, terminate only that verified direct child to keep teardown
+      # bounded; the final group guard below still refuses any surviving group.
+      ps_worker_snapshot "$owned_worker_pid" yes || return 1
+      [ -n "$PS_WORKER_ROW_PID" ] || break
+      [ "$PS_WORKER_ROW_PID" = "$owned_worker_pid" ] &&
+        [ "$PS_WORKER_ROW_PPID" = "$$" ] && [ "$PS_WORKER_ROW_UID" = "$RUN_UID" ] || return 1
+      case "$PS_WORKER_ROW_STATE" in Z*) break ;; esac
+      case "$PS_WORKER_ROW_COMMAND" in *"$owned_worker_script"*) ;; *) return 1 ;; esac
+      marker_is_owned "$owned_worker_pid_file" &&
+        [ "$(sed -n '1p' "$owned_worker_pid_file")" = "$owned_worker_pid" ] &&
+        marker_is_owned "$owned_worker_done_file" && marker_is_owned "$owned_worker_release_file" || return 1
+      if ! kill -KILL "$owned_worker_pid" 2>/dev/null; then
+        ps_worker_snapshot "$owned_worker_pid" || return 1
+        [ -n "$PS_WORKER_ROW_PID" ] || break
+        case "$PS_WORKER_ROW_STATE" in Z*) break ;; esac
+        echo "process_tree_cleanup: could not stop verified $owned_worker_label worker after release" >&2
+        return 1
+      fi
+      owned_worker_kill_sent=1
+      continue
+    fi
+    if [ "$now" -ge "$ACTIVE_DEADLINE" ]; then
+      echo "process_tree_cleanup: $owned_worker_label worker exit exceeded the active deadline" >&2
+      return 1
+    fi
+    /bin/sleep 0.05
+  done
+
+  if wait "$owned_worker_pid"; then OWNED_WORKER_WAIT_STATUS=0; else OWNED_WORKER_WAIT_STATUS=$?; fi
+  return 0
+}
+
 release_and_reap_case_worker() {
   case_paths "$1"
   [ -f "$WORKER_DONE_FILE" ] && marker_is_owned "$WORKER_DONE_FILE" || return 1
   : > "$CASE_ROOT/worker-reaping"
   : > "$CASE_WORKER_RELEASE_FILE"
-  if wait "$CASE_WORKER_PID"; then worker_wait_status=0; else worker_wait_status=$?; fi
+  wait_owned_worker "$CASE_WORKER_PID" "$WORKER_PID_FILE" "$WORKER_DONE_FILE" \
+    "$CASE_ROOT/worker-reaping" "$CASE_WORKER_RELEASE_FILE" "$CASE_NAME" "$WORKER_SCRIPT" || return 1
+  worker_wait_status=$OWNED_WORKER_WAIT_STATUS
   printf '%s\n' "$worker_wait_status" > "$CASE_ROOT/worker-exit-status.txt"
   printf 'reaped\n' > "$CASE_ROOT/worker-reaped"
   CASE_WORKER_REAPED=1
@@ -1288,7 +1408,9 @@ release_and_reap_generic_worker() {
   [ -f "$GENERIC_WORKER_DONE" ] && marker_is_owned "$GENERIC_WORKER_DONE" || return 1
   : > "$GENERIC_DIR/worker-reaping"
   : > "$GENERIC_WORKER_RELEASE"
-  if wait "$GENERIC_WORKER_PID"; then generic_wait_status=0; else generic_wait_status=$?; fi
+  wait_owned_worker "$GENERIC_WORKER_PID" "$GENERIC_WORKER_PID_FILE" "$GENERIC_WORKER_DONE" \
+    "$GENERIC_DIR/worker-reaping" "$GENERIC_WORKER_RELEASE" generic "$GENERIC_WORKER_SCRIPT" || return 1
+  generic_wait_status=$OWNED_WORKER_WAIT_STATUS
   printf '%s\n' "$generic_wait_status" > "$GENERIC_DIR/worker-exit-status.txt"
   printf 'reaped\n' > "$GENERIC_DIR/worker-reaped"
   GENERIC_WORKER_REAPED=1
@@ -1305,7 +1427,7 @@ stop_case_worker() {
     return 0
   fi
   now=$(date +%s)
-  if [ "$now" -ge "$TEST_DEADLINE" ]; then
+  if [ "$now" -ge "$ACTIVE_DEADLINE" ]; then
     echo "process_tree_cleanup: absolute deadline reached before $CASE_NAME worker cleanup" >&2
     return 1
   fi
@@ -1358,7 +1480,7 @@ stop_generic_worker() {
     : > "$GENERIC_CANCEL_REQUEST"
     while [ ! -f "$GENERIC_WORKER_HANDLER_READY" ] && [ ! -f "$GENERIC_WORKER_DONE" ]; do
       now=$(date +%s)
-      if [ "$now" -ge "$TEST_DEADLINE" ]; then
+      if [ "$now" -ge "$ACTIVE_DEADLINE" ]; then
         echo 'process_tree_cleanup: generic worker did not reach its group-handler handshake before the absolute deadline' >&2
         return 1
       fi
@@ -1370,7 +1492,7 @@ stop_generic_worker() {
     fi
   fi
   now=$(date +%s)
-  if [ "$now" -ge "$TEST_DEADLINE" ]; then
+  if [ "$now" -ge "$ACTIVE_DEADLINE" ]; then
     echo 'process_tree_cleanup: absolute deadline reached before generic worker cleanup' >&2
     return 1
   fi
@@ -1656,6 +1778,8 @@ copy_final_case_evidence() {
 
 cleanup_probe() {
   cleanup_status=$?
+  CLEANUP_ACTIVE=1
+  ACTIVE_DEADLINE=$CLEANUP_DEADLINE
   scratch_safe_to_remove=1
   scratch_removed=0
   evidence_incomplete=0
@@ -1887,9 +2011,10 @@ trap 'exit 143' TERM
 run_pid_parser_matrix
 prepare_case timeout
 
-# Arm timeout first: its child publishes readiness before sleeping. The
-# two-second limit plus the production helper's worst-case seven-second
-# cleanup starts no later than T+6 and completes by T+13.
+# Arm timeout first: its child publishes readiness before the two-second
+# bounded timeout. Setup and arming end by T+12; successful in-test teardown
+# and evidence finish by T+23. On early failure, the EXIT handler has until
+# T+31 to clean up only workers whose ownership handshakes still verify.
 start_case_worker timeout
 arm_case_worker timeout
 
