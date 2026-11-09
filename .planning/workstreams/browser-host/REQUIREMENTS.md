@@ -9,8 +9,8 @@
 ### Build and Package
 
 - [x] **BUILD-01**: A separate, opt-in Emscripten build provides the exact Muhtari v0.11.1 API 8 `muhtari-ntsc-v2` profile without fetching or linking Nesturbator, while the existing native default and its required tests remain unchanged.
-- [ ] **BUILD-02**: A browser-target LibFuturo package has its own exported target and identity; a separate C consumer builds from its installed and relocated artifacts using only the public `lf_*` API and the exact Muhtari pin.
-- [ ] **BUILD-03**: The browser consumer links to JavaScript and WebAssembly artifacts with recorded toolchain and link settings; profile and build identity are checked before content is loaded.
+- [x] **BUILD-02**: A browser-target LibFuturo package has its own exported target and identity; a separate C consumer builds from its installed and relocated artifacts using only the public `lf_*` API and the exact Muhtari pin.
+- [x] **BUILD-03**: The browser consumer links to JavaScript and WebAssembly artifacts with recorded toolchain and link settings; profile and build identity are checked before content is loaded.
 
 ### Browser Host
 
@@ -56,8 +56,8 @@ Every v1 requirement is assigned to exactly one phase in the [v1.9 roadmap](ROAD
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | BUILD-01 | Phase 1 | Complete |
-| BUILD-02 | Phase 1 | Pending |
-| BUILD-03 | Phase 1 | Pending |
+| BUILD-02 | Phase 1 | Complete |
+| BUILD-03 | Phase 1 | Complete |
 | HOST-01 | Phase 2 | Pending |
 | HOST-02 | Phase 2 | Pending |
 | HOST-03 | Phase 2 | Pending |

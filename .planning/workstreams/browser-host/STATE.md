@@ -2,19 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v1.9
 milestone_name: Browser Host Real-Core Proof
-current_phase: 1
-current_phase_name: Muhtari Emscripten Package and Consumer
-status: Phase 1 in progress; Plan 01 is complete and Plan 02 is starting.
-stopped_at: Plan 01 complete; starting Plan 02
-last_updated: "2026-11-09T21:37:49.686Z"
+current_phase: 2
+current_phase_name: Real Browser Host
+status: planning
+stopped_at: Completed Phase 01; Phase 02 is next but not started
+last_updated: "2026-11-09T23:03:07.284Z"
 last_activity: 2026-11-09
-state_head: b4276de2e1460252f891f0636764ba65d6b2940a
+last_activity_desc: Phase 1 complete, transitioned to Phase 2
+state_head: a28cccd03bc47e0b066aca668c99e00a6b45d85a
 progress:
   total_phases: 3
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 2
-  completed_plans: 1
-  percent: 0
+  completed_plans: 2
+  percent: 33
 ---
 
 # Project State
@@ -24,38 +25,39 @@ progress:
 See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT-ROADMAP.md) (updated 2026-11-09).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.9 Browser Host Real-Core Proof — Phase 1: Muhtari Emscripten Package and Consumer.
+**Current focus:** v1.9 Browser Host Real-Core Proof — Phase 2: Real Browser Host (ready to plan).
 
 ## Current Position
 
-Phase: 1 of 3 (Muhtari Emscripten Package and Consumer)
-Plan: 1 of 2 in current phase
-Status: Phase 1 in progress; Plan 01 is complete and Plan 02 is starting.
-Last activity: 2026-11-09
+Phase: 2 of 3 (Real Browser Host)
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-09 — Phase 1 complete, transitioned to Phase 2
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [███░░░░░░░] 33%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0 in this milestone
-- Average duration: Not measured
-- Total execution time: Not measured
+- Total plans completed: 2 in this milestone
+- Average duration: 58.5min
+- Total execution time: 117min
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 1 | 0/2 | - | - |
+| 1 | 2/2 | 117min | 58.5min |
 | 2 | 0/TBD | - | - |
 | 3 | 0/TBD | - | - |
 
-**Recent Trend:** No implementation plans executed yet.
+**Recent Trend:** Both Phase 1 plans completed; Phase 2 has not started.
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 01 P01 | 57min | 2 tasks | 10 files |
+| Phase 01 P02 | 60min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -66,6 +68,9 @@ Progress: [░░░░░░░░░░] 0%
 - Start with the research-pinned Emscripten 7.0.0 image. Phase 1 establishes one exact Chromium build/launch route and prototypes Node built-in WebSocket/CDP first; a new test dependency needs concrete maintenance or flakiness evidence. No toolchain/browser library ships with LibFuturo.
 - Battery media is session-only; no browser save/snapshot persistence, hardware audio, multi-browser, Safari, mobile, broad Wasm, stable ABI or software-release claim is selected.
 - Preserve native defaults/API 7/default-off checks and separate macOS CI. The v1.3 NES gate remains blocked and unchanged; hosted LibFuturo checks for this recurring route are authorized under the standing workflow policy, with no sibling-project operations.
+- [Phase 1]: Use Chrome for Testing Headless Shell 157.0.8103.50 with a verified official archive digest for the first browser consumer route.
+- [Phase 1]: Keep the browser integration harness on Node built-ins and CDP; no new project dependency was needed.
+- [Phase 1]: Automate the phase acceptance at the relocated public-consumer and actual browser boundary; the exact route does not claim gameplay or broader browser support.
 
 ### Pending Todos
 
@@ -73,9 +78,10 @@ None in this workstream beyond the selected roadmap.
 
 ### Blockers/Concerns
 
-- Phase 1 must compile the exact API 8 adapter under Emscripten and prove relocation; source inspection has not established compatibility. Follow the roadmap's early failure/continuation rule if a narrow local portability fix is insufficient.
-- A working pinned Chromium environment is unvalidated; system Chrome headless aborted in the managed sandbox. Resolve the container/launch path in Phase 1 without treating an unavailable browser or Node-only run as qualification.
-- No browser build, browser execution or Linux browser CI has run. Their scope remains unqualified; v1.8 evidence is native macOS arm64 only.
+- Phase 1 is complete for the exact relocated Muhtari API 8 consumer and pinned Chrome for Testing route. This does not establish game loading, broader browser support or Phase 2 host behavior.
+- Phase 2 has a roadmap goal and acceptance outcomes but no discussion record or executable plan yet; scope it before implementation.
+- The required Linux browser CI route and consumer documentation remain assigned to Phase 3. No hosted browser CI run has occurred.
+- The independent Nesturbator v1.3 release gate remains separate and unchanged.
 
 ## Deferred Items
 
@@ -85,9 +91,9 @@ None in this workstream beyond the selected roadmap.
 
 ## Session Continuity
 
-Last session: 2026-11-09T20:50:26.594Z
-Stopped at: Plan 01 complete; starting Plan 02
-Resume file: .planning/workstreams/browser-host/phases/01-muhtari-emscripten-package-and-consumer/01-02-PLAN.md
+Last session: 2026-11-09T23:03:07.233Z
+Stopped at: Completed Phase 01; Phase 02 is next but not started
+Resume file: .planning/workstreams/browser-host/ROADMAP.md
 
-Next command after milestone review: $gsd-execute-phase 1 --auto --ws browser-host — continue Plan 02 in Phase 1.
-Durability: Phase 1 decisions and workflow policy are committed as 0c9b719; planning and execution are continuing.
+Next command after milestone review: $gsd-discuss-phase 2 --ws browser-host — discuss the real browser host scope using the completed Phase 1 consumer route.
+Durability: Phase 1 implementation, verification evidence and workstream status are committed; Phase 2 is not started.

@@ -23,7 +23,7 @@ This dedicated workstream resets numbering to Phase 1 by explicit selection. Sha
 
 **Phase Numbering:** Integer phases are planned work; decimal phases are reserved for later insertions. Execution order is 1 → 2 → 3.
 
-- [ ] **Phase 1: Muhtari Emscripten Package and Consumer** - A separate integrator can build and relocate the exact Muhtari-only browser package without changing native defaults.
+- [x] **Phase 1: Muhtari Emscripten Package and Consumer** - A separate integrator can build and relocate the exact Muhtari-only browser package without changing native defaults. (completed 2026-11-09)
 - [ ] **Phase 2: Real Browser Host** - A user can load local content, control the real core, observe literal video and activated audio, and stop or pause safely in the selected Chromium build.
 - [ ] **Phase 3: Browser Qualification and Linux CI** - The maintainer can reproduce the exact browser proof locally and in required Linux CI with identity-bound results and honest consumer documentation.
 
@@ -39,9 +39,9 @@ This dedicated workstream resets numbering to Phase 1 by explicit selection. Sha
   2. A separate C consumer can configure and link through the browser package's own exported target after installation and relocation, using public `lf_*` calls and the exact Muhtari pin with checkout, build-tree and original staging paths unavailable.
   3. The consumer produces final JavaScript and WebAssembly with recorded SDK, compiler, target, memory/export and link settings; it accepts the exact profile/build identity and rejects a mismatched identity before content loading.
   4. The moved consumer artifacts load over loopback HTTP in one recorded, exact Chromium build and report the expected public profile identity, establishing a usable browser launch path without claiming the later host journey is qualified.
-**Plans**: 1/2 plans executed
+**Plans**: 2/2 plans complete
 - [x] 01-01-PLAN.md
-- [ ] 01-02-PLAN.md
+- [x] 01-02-PLAN.md
 
 **Early feasibility and continuation rule:** The first executable check compiles the exact released core and LibFuturo API 8 adapter under the starting SDK pin, including its POSIX/time/atomic identity code. A narrow LibFuturo-owned portability correction can proceed when it preserves native semantics and the public contract. If a concrete diagnostic justifies testing another supported SDK, record the reason and replacement pin before qualification. If the route instead requires an upstream change, a different core/profile, weakened identity/capabilities or an API/ABI policy change, keep Phase 1 incomplete, preserve the diagnostics and native-safe preparation, and bring the concrete choice to the maintainer. Do not start dependent browser phases or substitute a synthetic/Node-only pass for the real browser proof. This blocks only work that depends on Phase 1: keep advancing other valuable project-owned LibFuturo work from the rolling roadmap instead of waiting on this route.
 
@@ -73,13 +73,13 @@ This dedicated workstream resets numbering to Phase 1 by explicit selection. Sha
 
 ## Coverage
 
-All 11 v1 requirements are assigned exactly once: three build requirements in Phase 1, five host requirements in Phase 2, and two verification requirements plus documentation in Phase 3. [REQUIREMENTS.md](REQUIREMENTS.md#traceability) owns the per-requirement status. No requirement is complete or browser route qualified by this roadmap.
+All 11 v1 requirements are assigned exactly once: three build requirements in Phase 1, five host requirements in Phase 2, and two verification requirements plus documentation in Phase 3. [REQUIREMENTS.md](REQUIREMENTS.md#traceability) owns the per-requirement status. BUILD-01, BUILD-02 and BUILD-03 are complete for the exact local API 8/Chrome for Testing route recorded in Phase 1 verification; Phase 2 host and Phase 3 CI/documentation requirements remain pending.
 
 ## Progress
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Muhtari Emscripten Package and Consumer | 1/2 | In Progress | - |
+| 1. Muhtari Emscripten Package and Consumer | 2/2 | Complete    | 2026-11-09 |
 | 2. Real Browser Host | 0/TBD | Not started | - |
 | 3. Browser Qualification and Linux CI | 0/TBD | Not started | - |
 
