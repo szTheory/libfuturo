@@ -19,6 +19,8 @@ set(LIBFUTURO_WEB_SDK_PLATFORM "" CACHE STRING
   "Pinned SDK image platform included in the browser package fingerprint")
 set(LIBFUTURO_WEB_SOURCE_REVISION "" CACHE STRING
   "Source commit identity supplied by the pinned browser build driver")
+option(LIBFUTURO_WEB_TEST_IDENTITY
+  "Build and run the Emscripten cross-runtime snapshot identity control" OFF)
 
 set(LIBFUTURO_MUHTARI_API_REVISION "7" CACHE STRING
   "Select the supported Muhtari API revision (7 or 8)")
@@ -161,6 +163,26 @@ if(LIBFUTURO_BUILD_WEB)
           -S "${CMAKE_CURRENT_SOURCE_DIR}/tests/web-package"
           -B "${CMAKE_BINARY_DIR}/web-package-export-check")
       set_tests_properties(web_package_export PROPERTIES TIMEOUT 30)
+    endif()
+
+    if(LIBFUTURO_WEB_TEST_IDENTITY)
+      find_program(LIBFUTURO_WEB_NODE_EXECUTABLE NAMES node nodejs REQUIRED)
+      add_executable(web_snapshot_identity_probe
+        tests/web-package/snapshot_identity_probe.c)
+      target_include_directories(web_snapshot_identity_probe PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer")
+      target_link_libraries(web_snapshot_identity_probe PRIVATE libfuturo_web)
+      target_link_options(web_snapshot_identity_probe PRIVATE
+        "-sNO_ENTRY=1"
+        "-sMODULARIZE=1"
+        "-sEXPORT_NAME=createSnapshotIdentityModule"
+        "-sEXPORTED_RUNTIME_METHODS=HEAPU8")
+      add_test(NAME web_snapshot_cross_runtime_identity
+        COMMAND "${LIBFUTURO_WEB_NODE_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/tests/web-package/snapshot_identity_probe.cjs"
+          "$<TARGET_FILE:web_snapshot_identity_probe>")
+      set_tests_properties(web_snapshot_cross_runtime_identity
+        PROPERTIES TIMEOUT 30)
     endif()
   endif()
 
