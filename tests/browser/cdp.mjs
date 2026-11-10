@@ -1200,7 +1200,10 @@ async function runHostUi(cdp, browserCdp, targetId, packageInfo, pagePayload, ev
     const audioResumed = await waitForValue(cdp, "window.LibFuturoHost.report()",
       value => !value.paused && value.audio_context_state === "running" && value.progress > paused.progress,
       "resume before audio-interruption UI check");
-    const beforeAudioSuspend = await evaluate(cdp, "window.LibFuturoHost.report()");
+    const beforeAudioSuspend = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => !value.paused && value.audio_context_state === "running" &&
+        value.audio_queue_frames > 0 && value.audio_queue_samples > 0 && value.audio_active,
+      "nonempty active audio queue before UI interruption");
     await evaluate(cdp, "window.LibFuturoHost.audioContext().suspend()");
     const audioPaused = await waitForValue(cdp, "window.LibFuturoHost.report()",
       value => value.paused && value.audio_context_state === "suspended" && value.input_buttons === 0 && value.audio_queue_frames === 0,
@@ -1210,8 +1213,10 @@ async function runHostUi(cdp, browserCdp, targetId, packageInfo, pagePayload, ev
     const audioStillPaused = await evaluate(cdp, "window.LibFuturoHost.report()");
     const audioNoAutoResume = audioStillPaused.paused && audioStillPaused.progress === audioPaused.progress &&
       audioStillPaused.audio_context_state === "suspended";
+    const audioInterruptionEvent = audioPaused.lifecycle.includes("audio-interrupted");
     const audioInterrupted = audioText === "Audio was interrupted. Select Resume session to restart audio and continue." &&
-      audioPaused.audio_sources_stopped > beforeAudioSuspend.audio_sources_stopped && audioPaused.audio_queue_samples === 0;
+      audioPaused.audio_sources_stopped > beforeAudioSuspend.audio_sources_stopped &&
+      audioPaused.audio_queue_samples === 0 && audioInterruptionEvent;
     await clickTrusted(cdp, "#start-session");
     const afterAudioResume = await waitForValue(cdp, "window.LibFuturoHost.report()",
       value => !value.paused && value.audio_context_state === "running" && value.progress > audioStillPaused.progress,
@@ -1272,6 +1277,20 @@ async function runHostUi(cdp, browserCdp, targetId, packageInfo, pagePayload, ev
       explicit_resume: explicitResume,
       paused_state: pausedState,
       audio_interrupted: audioInterrupted,
+      audio_interruption: {
+        status_text: audioText,
+        context_state_before: beforeAudioSuspend.audio_context_state,
+        context_state_after: audioPaused.audio_context_state,
+        input_buttons_before: beforeAudioSuspend.input_buttons,
+        input_buttons_after: audioPaused.input_buttons,
+        queue_frames_before: beforeAudioSuspend.audio_queue_frames,
+        queue_frames_after: audioPaused.audio_queue_frames,
+        queue_samples_before: beforeAudioSuspend.audio_queue_samples,
+        queue_samples_after: audioPaused.audio_queue_samples,
+        sources_stopped_before: beforeAudioSuspend.audio_sources_stopped,
+        sources_stopped_after: audioPaused.audio_sources_stopped,
+        lifecycle_event: audioInterruptionEvent,
+      },
       audio_no_auto_resume: audioNoAutoResume,
       audio_explicit_resume: audioExplicitResume,
       runtime_error_state: runtimeErrorState,
@@ -2063,12 +2082,17 @@ async function runBrowser() {
     input: {
       source_snapshot_kind: process.env.LIBFUTURO_SOURCE_SNAPSHOT ?? "archived-head",
       source_commit: consumerReport.source_commit,
+      target: packageInfo.target,
+      core: packageInfo.core,
+      core_version: packageInfo.core_version,
+      core_source_revision: packageInfo.core_source_revision,
       package_build_id: packageInfo.libfuturo_build_id,
       package_archive_sha256: packageInfo.archive_sha256,
       core_archive_sha256: packageInfo.core_archive_sha256,
       profile: packageInfo.profile,
       configuration: packageInfo.configuration,
       api_revision: packageInfo.api_revision,
+      abi_revision: packageInfo.abi_revision,
       behavior_revision: packageInfo.behavior_revision,
       fixture_metadata: consumerReport.fixture_metadata,
       javascript_sha256: actualConsumerHashes.javascript,

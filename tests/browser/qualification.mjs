@@ -1,4 +1,4 @@
-import { randomBytes, createHash } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import {
   closeSync,
@@ -10,12 +10,9 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
-  statSync,
-  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { once } from "node:events";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const SCENARIO_INVENTORY = Object.freeze([
@@ -62,10 +59,6 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-function digestText(value) {
-  return createHash("sha256").update(value).digest("hex");
-}
-
 function identityFromConsumer(consumerReport, env) {
   const browserVersion = env.LIBFUTURO_BROWSER_VERSION;
   const browserArchiveSha = env.LIBFUTURO_BROWSER_ARCHIVE_SHA256;
@@ -93,7 +86,7 @@ function identityFromConsumer(consumerReport, env) {
 function identityErrors(identity) {
   const errors = [];
   if (!objectLike(identity)) return ["identity must be a JSON object"];
-  if (!/^[a-f0-9]{40}$/.test(identity.source_commit ?? "")) {
+  if (typeof identity.source_commit !== "string" || !/^[a-f0-9]{40}$/.test(identity.source_commit)) {
     errors.push("identity.source_commit must be a 40-character commit SHA");
   }
   if (!new Set(["archived-head", "worktree-snapshot"]).has(identity.source_snapshot_kind)) {
@@ -166,7 +159,7 @@ function identityErrors(identity) {
     if (!sha256(browser.archive_sha256)) {
       errors.push("identity.browser.archive_sha256 must be a SHA-256 digest");
     }
-    if (!/^\d+$/.test(browser.release_revision ?? "")) {
+    if (typeof browser.release_revision !== "string" || !/^\d+$/.test(browser.release_revision)) {
       errors.push("identity.browser.release_revision must be a numeric revision");
     }
     if (browser.requested_platform !== "linux/amd64") {
@@ -285,12 +278,17 @@ function reportIdentityErrors(identity, browserReport) {
   const checks = [
     [input.source_snapshot_kind, identity.source_snapshot_kind, "source snapshot kind"],
     [input.source_commit, identity.source_commit, "source commit"],
+    [input.target, expectedPackage.target, "package target"],
+    [input.core, expectedPackage.core, "core name"],
+    [input.core_version, expectedPackage.core_version, "core version"],
+    [input.core_source_revision, expectedPackage.core_source_revision, "core source revision"],
     [input.package_build_id, expectedPackage.libfuturo_build_id, "package build ID"],
     [input.package_archive_sha256, expectedPackage.archive_sha256, "package archive digest"],
     [input.core_archive_sha256, expectedPackage.core_archive_sha256, "core archive digest"],
     [input.profile, expectedPackage.profile, "profile"],
     [input.configuration, expectedPackage.configuration, "configuration"],
     [input.api_revision, expectedPackage.api_revision, "API revision"],
+    [input.abi_revision, expectedPackage.abi_revision, "ABI revision"],
     [input.behavior_revision, expectedPackage.behavior_revision, "behavior revision"],
     [input.fixture_metadata, identity.fixture_metadata, "fixture identity"],
     [input.javascript_sha256, identity.consumer.javascript_sha256, "consumer JavaScript digest"],
@@ -319,14 +317,16 @@ export function validateAggregate(aggregate, { baseDirectory = process.cwd() } =
   if (!objectLike(aggregate)) return { valid: false, errors: ["aggregate must be a JSON object"] };
   if (aggregate.schema_version !== REPORT_SCHEMA_VERSION) errors.push("schema_version is unsupported");
   if (aggregate.status !== "qualification-pass") errors.push("aggregate status is not qualification-pass");
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{5,127}$/.test(aggregate.run_id ?? "")) {
+  if (typeof aggregate.run_id !== "string" ||
+      !/^[A-Za-z0-9][A-Za-z0-9._-]{5,127}$/.test(aggregate.run_id)) {
     errors.push("run_id is missing or malformed");
   }
   if (!isoTime(aggregate.started_at) || !isoTime(aggregate.completed_at) ||
       Date.parse(aggregate.completed_at) < Date.parse(aggregate.started_at)) {
     errors.push("aggregate start/completion timestamps are missing or inconsistent");
   }
-  errors.push(...identityErrors(aggregate.identity));
+  const aggregateIdentityErrors = identityErrors(aggregate.identity);
+  errors.push(...aggregateIdentityErrors);
   if (!Array.isArray(aggregate.scenario_inventory) ||
       JSON.stringify(aggregate.scenario_inventory) !== JSON.stringify(SCENARIO_INVENTORY)) {
     errors.push("scenario_inventory does not exactly match the required ordered inventory");
@@ -413,7 +413,9 @@ export function validateAggregate(aggregate, { baseDirectory = process.cwd() } =
     if (browserReport.status !== "browser-pass") {
       errors.push(`${scenario} browser report status conflicts with a passing child result`);
     }
-    errors.push(...reportIdentityErrors(aggregate.identity, browserReport));
+    if (aggregateIdentityErrors.length === 0) {
+      errors.push(...reportIdentityErrors(aggregate.identity, browserReport));
+    }
     errors.push(...scenarioEvidenceErrors(scenario, browserReport));
   }
 
@@ -473,7 +475,7 @@ function finishWriteStreams(streams) {
   })));
 }
 
-async function runBrowserChild(spec, { signal, timeoutMs = CHILD_TIMEOUT_MS } = {}) {
+export async function runBrowserChild(spec, { signal, timeoutMs = CHILD_TIMEOUT_MS } = {}) {
   const stdoutStream = createWriteStream(spec.stdoutPath, { flags: "wx", mode: 0o600 });
   const stderrStream = createWriteStream(spec.stderrPath, { flags: "wx", mode: 0o600 });
   let child;
@@ -571,6 +573,9 @@ export async function runQualification({
     throw new Error("qualification report and evidence paths are required");
   }
   if (existsSync(reportPath)) throw new Error("qualification report path already exists; refusing stale report reuse");
+  if (existsSync(evidenceDirectory)) {
+    throw new Error("qualification evidence directory already exists; refusing stale scenario evidence reuse");
+  }
   if (!objectLike(consumerReport) || consumerReport.status !== "consumer-build-pass") {
     throw new Error("a passing relocated consumer report is required before browser qualification");
   }
