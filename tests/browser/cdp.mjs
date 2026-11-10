@@ -227,6 +227,8 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         audio.no_context_before_start !== true || audio.single_context_on_resume !== true ||
         audio.failed_start_cleanup !== true || audio.failed_start_error !== true ||
         audio.failed_start_retry !== true ||
+        audio.resume_failure_preserved !== true || audio.resume_failure_error !== true ||
+        audio.resume_failure_retry !== true ||
         audio.mono_buffers !== true || audio.oracle_counts !== true ||
         audio.oracle_pcm_validation !== true || audio.changed_sample_control_rejected !== true ||
         audio.queue_bounded !== true ||
@@ -334,12 +336,32 @@ async function clickTrusted(cdp, selector) {
   if (!points || points.length !== 8) throw new Error("browser action control has no visible box");
   const x = (points[0] + points[2] + points[4] + points[6]) / 4;
   const y = (points[1] + points[3] + points[5] + points[7]) / 4;
-  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, buttons: 0 });
   await cdp.send("Input.dispatchMouseEvent", {
-    type: "mousePressed", x, y, button: "left", clickCount: 1,
+    type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1,
   });
   await cdp.send("Input.dispatchMouseEvent", {
-    type: "mouseReleased", x, y, button: "left", clickCount: 1,
+    type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1,
+  });
+}
+
+async function tapTrusted(cdp, selector) {
+  const document = await cdp.send("DOM.getDocument", { depth: -1 });
+  const button = await cdp.send("DOM.querySelector", {
+    nodeId: document.root.nodeId,
+    selector,
+  });
+  if (!button.nodeId) throw new Error("browser action control is unavailable");
+  const box = await cdp.send("DOM.getBoxModel", { nodeId: button.nodeId });
+  const points = box.model && box.model.content;
+  if (!points || points.length !== 8) throw new Error("browser action control has no visible box");
+  const x = (points[0] + points[2] + points[4] + points[6]) / 4;
+  const y = (points[1] + points[3] + points[5] + points[7]) / 4;
+  await cdp.send("Input.synthesizeTapGesture", {
+    x,
+    y,
+    duration: 50,
+    gestureSourceType: "mouse",
   });
 }
 
@@ -728,7 +750,30 @@ async function runHostInputAudio(cdp, packageInfo, pagePayload, evidenceDir) {
     if (await evaluate(cdp, "document.activeElement.id === 'start-session'") !== true) {
       throw new Error("Resume control could not receive focus after audio suspension");
     }
+    const resumeFailureHookArmed = await evaluate(cdp,
+      "window.LibFuturoHost.failNextAudioResumeForTest()");
+    if (resumeFailureHookArmed !== true) throw new Error("audio Resume failure probe could not be armed");
     await clickTrusted(cdp, "#start-session");
+    const failedResume = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.started && value.paused && value.audio_context_state === "suspended" &&
+        value.lifecycle.includes("resume-failed"),
+      "failed Resume preserves the existing paused session", 5_000);
+    const failedResumeStatus = await evaluate(cdp,
+      "document.querySelector('#status')?.textContent");
+    const resumeFailurePreserved = failedResume.progress === stillSuspended.progress &&
+      failedResume.advances === stillSuspended.advances &&
+      failedResume.started === true && failedResume.paused === true;
+    if (!resumeFailurePreserved) {
+      throw new Error("failed Resume changed guest progress or discarded the paused session");
+    }
+    await cdp.send("Page.bringToFront");
+    await waitForValue(cdp, "document.hasFocus()", value => value === true,
+      "page focus before retrying Resume", 3_000);
+    await evaluate(cdp, "document.querySelector('#start-session').focus()");
+    if (await evaluate(cdp, "document.activeElement.id === 'start-session'") !== true) {
+      throw new Error("Resume control could not regain focus after a failed Resume");
+    }
+    await tapTrusted(cdp, "#start-session");
     let resumed;
     try {
       resumed = await waitForValue(cdp, "window.LibFuturoHost.report()",
@@ -741,6 +786,8 @@ async function runHostInputAudio(cdp, packageInfo, pagePayload, evidenceDir) {
         return {
           resume_button_disabled: document.querySelector("#start-session")?.disabled,
           resume_button_text: document.querySelector("#start-session")?.textContent,
+          active_element: document.activeElement?.id,
+          page_focused: document.hasFocus(),
           status: document.querySelector("#status")?.textContent,
           activation_active: navigator.userActivation?.isActive,
           start_attempts: value.start_attempts,
@@ -772,6 +819,11 @@ async function runHostInputAudio(cdp, packageInfo, pagePayload, evidenceDir) {
       failed_start_error: failedStartStatus ===
         "This session could not start. Select Start session to try again.",
       failed_start_retry: running.progress >= 16 && running.audio_frames_produced >= 16,
+      resume_failure_preserved: resumeFailurePreserved,
+      resume_failure_error: failedResumeStatus ===
+        "This session could not resume. Select Resume session to try again.",
+      resume_failure_retry: resumed.progress > stillSuspended.progress &&
+        !resumed.paused && resumed.audio_context_state === "running",
       audio_rate_48khz: running.audio_rate === 48000,
       mono_buffers: monoBuffers,
       oracle_counts: oracleCounts,
