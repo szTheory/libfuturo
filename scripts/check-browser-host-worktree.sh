@@ -2,10 +2,10 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' 'Usage: scripts/check-browser-host-worktree.sh host-tracer|host-content|host-input|host-input-audio' >&2
+  printf '%s\n' 'Usage: scripts/check-browser-host-worktree.sh host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-ui' >&2
 }
 
-if [[ $# -ne 1 || ! "$1" =~ ^(host-tracer|host-content|host-input|host-input-audio)$ ]]; then
+if [[ $# -ne 1 || ! "$1" =~ ^(host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-ui)$ ]]; then
   usage
   exit 2
 fi

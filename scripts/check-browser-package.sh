@@ -15,7 +15,7 @@ Usage: scripts/check-browser-package.sh
        scripts/check-browser-package.sh --compile-only
        scripts/check-browser-package.sh --package-only
        scripts/check-browser-package.sh --consumer-only
-       scripts/check-browser-package.sh --scenario=host-tracer|host-content|host-input|host-input-audio
+       scripts/check-browser-package.sh --scenario=host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-ui
 
 Builds the exact Muhtari API 8 adapter and package archive with the digest-pinned
 Emscripten 7.0.0 SDK image. The package mode also installs, relocates and inspects
@@ -35,7 +35,7 @@ if [[ $# -eq 1 ]]; then
   case "$1" in
     --compile-only|--package-only|--consumer-only) ;;
     --scenario=host-tracer) SCENARIO=host-tracer ;;
-    --scenario=host-content|--scenario=host-input|--scenario=host-input-audio) SCENARIO="${1#--scenario=}" ;;
+    --scenario=host-content|--scenario=host-input|--scenario=host-input-audio|--scenario=host-lifecycle|--scenario=host-ui) SCENARIO="${1#--scenario=}" ;;
     *) usage >&2; exit 2 ;;
   esac
 fi
