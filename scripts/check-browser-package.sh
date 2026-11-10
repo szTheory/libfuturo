@@ -21,7 +21,8 @@ Builds the exact Muhtari API 8 adapter and package archive with the digest-pinne
 Emscripten 7.0.0 SDK image. The package mode also installs, relocates and inspects
 the exported browser package. Consumer mode also links a relocated public
 consumer into final JavaScript/WebAssembly artifacts. With no option, the full
-route also serves those moved artifacts to the pinned Chrome for Testing browser.
+route also serves those moved artifacts to the pinned Chrome for Testing browser
+for identity and all six host scenarios without rebuilding the package.
 USAGE
 }
 
@@ -43,10 +44,12 @@ BUILD_PACKAGE=false
 PACKAGE_ONLY=false
 BUILD_CONSUMER=false
 RUN_BROWSER=false
+RUN_FULL_SUITE=false
 if [[ $# -eq 0 ]]; then
   BUILD_PACKAGE=true
   BUILD_CONSUMER=true
   RUN_BROWSER=true
+  RUN_FULL_SUITE=true
 else
   case "$1" in
     --package-only)
@@ -64,7 +67,7 @@ if [[ "$SCENARIO" != identity ]]; then
   BUILD_CONSUMER=true
   RUN_BROWSER=true
 fi
-readonly BUILD_PACKAGE PACKAGE_ONLY BUILD_CONSUMER RUN_BROWSER
+readonly BUILD_PACKAGE PACKAGE_ONLY BUILD_CONSUMER RUN_BROWSER RUN_FULL_SUITE
 
 readonly ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 if [[ -z "$ROOT_DIR" ]]; then
@@ -163,6 +166,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
   -e LIBFUTURO_PACKAGE_ONLY="$PACKAGE_ONLY" \
   -e LIBFUTURO_BUILD_CONSUMER="$BUILD_CONSUMER" \
   -e LIBFUTURO_RUN_BROWSER="$RUN_BROWSER" \
+  -e LIBFUTURO_BROWSER_FULL_SUITE="$RUN_FULL_SUITE" \
   -e LIBFUTURO_BROWSER_SCENARIO="$SCENARIO" \
   -e LIBFUTURO_SOURCE_SNAPSHOT="$SOURCE_SNAPSHOT" \
   -e LIBFUTURO_BROWSER_CACHE_DIR=/browser-cache \
@@ -447,12 +451,22 @@ docker run --rm --platform "$SDK_PLATFORM" \
         export LIBFUTURO_BROWSER_RUNTIME_PACKAGES=/work/evidence/browser-runtime-packages.txt
         export LIBFUTURO_CONSUMER_DIR=/work/consumer-build/artifacts
         export LIBFUTURO_CONSUMER_REPORT=/work/evidence/consumer-report.json
-        export LIBFUTURO_BROWSER_REPORT=/work/evidence/browser-report.json
         export LIBFUTURO_SDK_IMAGE
         export LIBFUTURO_SDK_PLATFORM
         export LIBFUTURO_SOURCE_REVISION
         export LIBFUTURO_BROWSER_SCENARIO
-        node /src/tests/browser/cdp.mjs
+        if [[ "$LIBFUTURO_BROWSER_FULL_SUITE" == true ]]; then
+          node --test --test-reporter=tap /src/tests/browser/qualification.test.mjs
+          export LIBFUTURO_BROWSER_QUALIFICATION_REPORT=/work/evidence/browser-qualification.json
+          export LIBFUTURO_BROWSER_QUALIFICATION_EVIDENCE=/work/evidence/qualification
+          node /src/tests/browser/qualification.mjs --run
+          node /src/tests/browser/qualification.mjs --validate \
+            /work/evidence/browser-qualification.json
+        else
+          export LIBFUTURO_BROWSER_REPORT=/work/evidence/browser-report.json
+          export LIBFUTURO_BROWSER_PROCESS_LOG=/work/evidence/browser-process.log
+          node /src/tests/browser/cdp.mjs
+        fi
         BROWSER_END_SECONDS=$(date +%s)
         BROWSER_SECONDS=$((BROWSER_END_SECONDS - BROWSER_START_SECONDS))
         printf "Browser setup and execution elapsed: %s seconds\\n" "$BROWSER_SECONDS"

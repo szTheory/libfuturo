@@ -2,10 +2,10 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' 'Usage: scripts/check-browser-host-worktree.sh host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-ui' >&2
+  printf '%s\n' 'Usage: scripts/check-browser-host-worktree.sh all|host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-ui' >&2
 }
 
-if [[ $# -ne 1 || ! "$1" =~ ^(host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-ui)$ ]]; then
+if [[ $# -ne 1 || ! "$1" =~ ^(all|host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-ui)$ ]]; then
   usage
   exit 2
 fi
@@ -33,12 +33,16 @@ preserve_evidence() {
     destination="$EVIDENCE_DIR"
     mkdir -p "$destination"
     for report in image-pull.log compile-route.log consumer-report.json browser-report.json \
+                  browser-qualification.json \
                   browser-process.log browser-runtime-packages.txt \
                   host-ui-mobile.png host-ui-desktop.png; do
       if [[ -f "$source_evidence/$report" ]]; then
         cp -p "$source_evidence/$report" "$destination/$report"
       fi
     done
+    if [[ -d "$source_evidence/qualification" ]]; then
+      cp -pR "$source_evidence/qualification" "$destination/qualification"
+    fi
     printf 'scenario=%s snapshot_kind=worktree-snapshot checkout_head=%s synthetic_commit=%s synthetic_tree=%s\n' \
       "$SCENARIO" "$SOURCE_CHECKOUT_HEAD" \
       "$(git -C "$SNAPSHOT_DIR" rev-parse HEAD 2>/dev/null || printf unknown)" \
@@ -74,6 +78,8 @@ done < <(git -C "$ROOT_DIR" ls-files -z)
 
 for relative_path in \
   tests/web-consumer/consumer-host.js \
+  tests/browser/qualification.mjs \
+  tests/browser/qualification.test.mjs \
   scripts/check-browser-host-worktree.sh; do
   if [[ -f "$ROOT_DIR/$relative_path" ]] &&
      ! git -C "$ROOT_DIR" ls-files --error-unmatch -- "$relative_path" >/dev/null 2>&1; then
@@ -95,7 +101,14 @@ fi
 
 printf 'Browser worktree snapshot: scenario=%s source=%s\n' \
   "$SCENARIO" "$(git -C "$SNAPSHOT_DIR" rev-parse --short HEAD)"
-(cd "$SNAPSHOT_DIR" && \
-  LIBFUTURO_SOURCE_SNAPSHOT=worktree-snapshot \
-  LIBFUTURO_BROWSER_CACHE_DIR="$BROWSER_CACHE_DIR" \
-  scripts/check-browser-package.sh "--scenario=$SCENARIO")
+if [[ "$SCENARIO" == all ]]; then
+  (cd "$SNAPSHOT_DIR" && \
+    LIBFUTURO_SOURCE_SNAPSHOT=worktree-snapshot \
+    LIBFUTURO_BROWSER_CACHE_DIR="$BROWSER_CACHE_DIR" \
+    scripts/check-browser-package.sh)
+else
+  (cd "$SNAPSHOT_DIR" && \
+    LIBFUTURO_SOURCE_SNAPSHOT=worktree-snapshot \
+    LIBFUTURO_BROWSER_CACHE_DIR="$BROWSER_CACHE_DIR" \
+    scripts/check-browser-package.sh "--scenario=$SCENARIO")
+fi
