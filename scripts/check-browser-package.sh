@@ -281,6 +281,20 @@ docker run --rm --platform "$SDK_PLATFORM" \
     printf "CMake version:\n"
     cmake --version | sed -n "1p"
 
+    mapfile -t CONTRACT_TESTS < <(
+      find /src/tests/browser -maxdepth 1 -type f \
+        -name "*-contract.test.mjs" ! -name "host-lifecycle.tdd.test.mjs" -print |
+        LC_ALL=C sort
+    )
+    if (( ${#CONTRACT_TESTS[@]} == 0 )); then
+      printf "%s\n" "error: no browser contract tests were discovered" >&2
+      exit 2
+    fi
+    printf "Running browser qualification and %s discovered contract test file(s) before compilation.\n" \
+      "${#CONTRACT_TESTS[@]}"
+    node --test --test-reporter=tap \
+      /src/tests/browser/qualification.test.mjs "${CONTRACT_TESTS[@]}"
+
     CONFIGURE_PACKAGE_FLAGS=()
     if [[ "$LIBFUTURO_BUILD_PACKAGE" == true ]]; then
       CONFIGURE_PACKAGE_FLAGS+=(
@@ -617,7 +631,6 @@ docker run --rm --platform "$SDK_PLATFORM" \
         export LIBFUTURO_SOURCE_REVISION
         export LIBFUTURO_BROWSER_SCENARIO
         if [[ "$LIBFUTURO_BROWSER_FULL_SUITE" == true ]]; then
-          node --test --test-reporter=tap /src/tests/browser/qualification.test.mjs
           export LIBFUTURO_BROWSER_QUALIFICATION_REPORT=/work/evidence/browser-qualification.json
           export LIBFUTURO_BROWSER_QUALIFICATION_EVIDENCE=/work/evidence/qualification
           node /src/tests/browser/qualification.mjs --run

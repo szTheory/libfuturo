@@ -12,12 +12,12 @@ const nativePath = path.join(root, ".github/workflows/native.yml");
 const checkScript = path.join(root, "scripts/check.sh");
 const expectedCheckScriptSha256 = "2e03ed0d0f3ebb101c129244f3289c7e10346c6cab14fe192fa833832947a37d";
 
-function checkWorkflow(content) {
+function checkWorkflow(content, workflowKind = "native") {
   const directory = mkdtempSync(path.join(os.tmpdir(), "libfuturo-workflow-contract-"));
   const file = path.join(directory, "workflow.yml");
   try {
     writeFileSync(file, content);
-    return spawnSync("cmake", [`-DWORKFLOW_FILE=${file}`, "-P", checker], {
+    return spawnSync("cmake", [`-DWORKFLOW_FILE=${file}`, `-DWORKFLOW_KIND=${workflowKind}`, "-P", checker], {
       cwd: root,
       encoding: "utf8",
     });
@@ -73,5 +73,49 @@ test("native event coverage rejects a missing, duplicate, filtered, or condition
     assert.notEqual(content, source, `${label} mutation did not match the authored workflow`);
     const result = checkWorkflow(content);
     assert.notEqual(result.status, 0, `${label} mutation was accepted`);
+  }
+});
+
+test("browser workflow contract accepts one unconditional Linux qualification job", () => {
+  const browserPath = path.join(root, ".github/workflows/browser.yml");
+  const result = checkWorkflow(readFileSync(browserPath, "utf8"), "browser");
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+});
+
+test("browser workflow contract rejects trigger and coverage mutations", () => {
+  const browserPath = path.join(root, ".github/workflows/browser.yml");
+  const source = readFileSync(browserPath, "utf8");
+  const mutations = [
+    [source.replace("  pull_request:\n", ""), "missing pull_request"],
+    [source.replace("    branches: [main]", "    branches: [release]"), "push branch filter drift"],
+    [source.replace("  workflow_dispatch:\n", ""), "missing workflow_dispatch"],
+    [source.replace("    types: [checks_requested]", "    types: [opened]"), "merge group activity drift"],
+    [source.replace("  workflow_dispatch:\n", "  push:\n    branches: [main]\n  workflow_dispatch:\n"), "duplicate push"],
+    [source.replace("  pull_request:\n", "  pull_request_target:\n"), "pull_request_target"],
+    [source.replace("    name: Linux browser qualification", "    if: ${{ github.event_name == 'push' }}\n    name: Linux browser qualification"), "job guard"],
+    [source.replace("      - name: Run canonical browser qualification", "      - name: Run canonical browser qualification\n        if: ${{ always() }}"), "step guard"],
+  ];
+  for (const [content, label] of mutations) {
+    assert.notEqual(content, source, `${label} mutation did not match the authored workflow`);
+    assert.notEqual(checkWorkflow(content, "browser").status, 0, `${label} mutation was accepted`);
+  }
+});
+
+test("browser workflow contract rejects execution, timeout, pin, permission, and masking drift", () => {
+  const browserPath = path.join(root, ".github/workflows/browser.yml");
+  const source = readFileSync(browserPath, "utf8");
+  const mutations = [
+    [source.replace("runs-on: ubuntu-24.04", "runs-on: ubuntu-latest"), "runner drift"],
+    [source.replace("timeout-minutes: 20", "timeout-minutes: 30"), "timeout drift"],
+    [source.replace("run: ./scripts/check-browser-package.sh", "run: ./scripts/check-browser-package.sh --compile-only"), "command drift"],
+    [source.replace("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "actions/checkout@v7"), "weak checkout pin"],
+    [source.replace("contents: read", "contents: write"), "write permission"],
+    [source.replace("persist-credentials: false", "persist-credentials: true"), "persisted checkout credentials"],
+    [source.replace("        run: ./scripts/check-browser-package.sh", "        run: ./scripts/check-browser-package.sh\n        continue-on-error: true"), "success masking"],
+    [source.replace("  browser:\n", "  browser:\n    strategy:\n      matrix:\n        os: [ubuntu-24.04]\n"), "matrix expansion"],
+  ];
+  for (const [content, label] of mutations) {
+    assert.notEqual(content, source, `${label} mutation did not match the authored workflow`);
+    assert.notEqual(checkWorkflow(content, "browser").status, 0, `${label} mutation was accepted`);
   }
 });
