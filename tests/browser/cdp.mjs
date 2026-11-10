@@ -161,7 +161,8 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         tracer.user_activation !== true || tracer.audio_rate !== 48000 ||
         !Number.isFinite(tracer.audio_graph_rms) || tracer.audio_graph_rms <= 0 ||
         tracer.instance_created !== true ||
-        tracer.load_called !== 1 || tracer.progress !== 1) {
+        tracer.load_called !== 1 || tracer.progress !== 2 ||
+        tracer.frame_progress !== 2 || tracer.input_buttons !== 0) {
       throw new Error("installed browser host tracer failed its public-core boundary checks");
     }
     return { tracer };
@@ -193,6 +194,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         content.truncated_canvas_blank !== true ||
         content.truncated_generic_status !== true || content.valid_retry !== true ||
         content.valid_retry_load_delta !== 1 || content.valid_retry_frame_oracle !== true ||
+        content.valid_retry_frame_progress !== 2 || content.valid_retry_input_buttons !== 0 ||
         content.start_trusted !== true || content.user_activation !== true ||
         content.privacy_clean !== true || content.request_scan_complete !== true ||
         content.request_methods_get_only !== true || content.request_urls_clean !== true ||
@@ -304,6 +306,36 @@ async function waitForValue(cdp, expression, predicate, label, timeout = 10_000)
   throw new Error("timed out waiting for " + label);
 }
 
+async function installFrameCaptureAtProgress(cdp, name, progress) {
+  const globalName = JSON.stringify(name);
+  const targetProgress = JSON.stringify(progress);
+  await evaluate(cdp, `(() => {
+    window[${globalName}] = null;
+    const context = document.querySelector("#playfield").getContext("2d");
+    const nativePutImageData = context.putImageData;
+    Object.defineProperty(context, "putImageData", {
+      configurable: true,
+      value: function(...args) {
+        const result = Reflect.apply(nativePutImageData, this, args);
+        const state = window.LibFuturoHost.report();
+        if (!window[${globalName}] && state.started &&
+            state.progress === ${targetProgress}) {
+          window[${globalName}] = {
+            progress: state.progress,
+            frame_progress: state.progress,
+            input_buttons: state.input_buttons,
+            raw: window.LibFuturoHost.rawFrame(),
+            canvas: window.LibFuturoHost.canvasPixels(),
+          };
+          delete context.putImageData;
+        }
+        return result;
+      },
+    });
+    return true;
+  })()`);
+}
+
 async function waitForObservation(read, predicate, label, timeout = 5_000) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
@@ -372,17 +404,11 @@ function sameArray(actual, expected) {
     actual.every((value, index) => value === expected[index]);
 }
 
-function expectedFirstRawFrame(buttons = 0) {
-  const color = (buttons & 1) !== 0 ? 0x11 : 0x33;
-  const expected = new Array(320 * 242).fill(0);
-  for (let x = 64; x < 320; x += 1) expected[224 * 320 + x] = color;
-  for (let y = 225; y < 242; y += 1) {
-    expected.fill(color, y * 320, (y + 1) * 320);
-  }
-  return expected;
+function expectedSteadyRawFrame(color) {
+  return new Array(320 * 242).fill(color);
 }
 
-function expectedFirstCanvasFrame(raw) {
+function expectedCanvasFrame(raw) {
   const expected = new Array(raw.length * 4);
   for (let index = 0; index < raw.length; index += 1) {
     const color = raw[index] === 0 ? [0, 0, 0] :
@@ -426,18 +452,43 @@ async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
         loaded.copies !== 1 || loaded.progress !== 0) {
       throw new Error("valid fixture crossed an unexpected load boundary");
     }
+    await installFrameCaptureAtProgress(cdp, "__libfuturoTracerOracleFrame", 2);
     await clickTrusted(cdp, "#start-session");
-    const started = await waitForValue(
-      cdp,
-      "window.LibFuturoHost.report()",
-      value => value.started && value.progress === 1,
-      "trusted Start and public audio graph",
-    );
-    const frame = await evaluate(cdp,
-      "({raw:window.LibFuturoHost.rawFrame(),canvas:window.LibFuturoHost.canvasPixels()})");
-    const expectedRaw = expectedFirstRawFrame();
+    let started;
+    let frame;
+    try {
+      const observation = await waitForValue(
+        cdp,
+        "({host:window.LibFuturoHost.report(),frame:window.__libfuturoTracerOracleFrame})",
+        value => value.host.started && value.host.audio_graph_rms > 0 &&
+          value.frame?.progress === 2,
+        "trusted Start and second public frame",
+      );
+      started = observation.host;
+      frame = observation.frame;
+    } catch (error) {
+      const state = await evaluate(cdp, "window.LibFuturoHost.report()").catch(() => null);
+      const diagnostic = state && {
+        last_selection: state.last_selection,
+        started: state.started,
+        progress: state.progress,
+        trusted_start: state.trusted_start,
+        user_activation: state.user_activation,
+        audio_context_state: state.audio_context_state,
+        audio_resume_pending: state.audio_resume_pending,
+        audio_graph_rms: state.audio_graph_rms,
+        runtime_error: state.runtime_error,
+        lifecycle: Array.isArray(state.lifecycle) ? state.lifecycle.slice(-4) : [],
+      };
+      throw new Error(`${error.message}; last host state: ${JSON.stringify(diagnostic)}`);
+    }
+    if (!frame || frame.progress !== 2 || frame.frame_progress !== 2 ||
+        frame.input_buttons !== 0) {
+      throw new Error("browser did not capture the second steady frame with released input");
+    }
+    const expectedRaw = expectedSteadyRawFrame(0x33);
     const rawPass = sameArray(frame.raw, expectedRaw);
-    const canvasPass = sameArray(frame.canvas, expectedFirstCanvasFrame(expectedRaw));
+    const canvasPass = sameArray(frame.canvas, expectedCanvasFrame(expectedRaw));
     const changed = [...expectedRaw];
     changed[0] ^= 1;
     const changedPixelRejected = !sameArray(frame.raw, changed);
@@ -455,10 +506,30 @@ async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
       audio_graph_rms: started.audio_graph_rms,
       instance_created: started.instance_created,
       load_called: started.loads,
-      progress: started.progress,
+      progress: frame.progress,
+      frame_progress: frame.frame_progress,
+      input_buttons: frame.input_buttons,
     };
     if (!rawPass || !canvasPass || !changedPixelRejected) {
-      throw new Error("browser output did not match the frozen fixture oracle");
+      const mismatch = (actual, expected) => {
+        const first = Array.isArray(actual) && Array.isArray(expected)
+          ? actual.findIndex((value, index) => value !== expected[index])
+          : -1;
+        return {
+          actual_length: Array.isArray(actual) ? actual.length : null,
+          expected_length: Array.isArray(expected) ? expected.length : null,
+          first_index: first,
+          actual_value: first >= 0 ? actual[first] : null,
+          expected_value: first >= 0 ? expected[first] : null,
+        };
+      };
+      throw new Error(`browser output did not match the frozen fixture oracle (${JSON.stringify({
+        raw: rawPass,
+        canvas: canvasPass,
+        changed_pixel_rejected: changedPixelRejected,
+        raw_mismatch: mismatch(frame.raw, expectedRaw),
+        canvas_mismatch: mismatch(frame.canvas, expectedCanvasFrame(expectedRaw)),
+      })})`);
     }
     return pagePayload;
   } finally {
@@ -1552,7 +1623,7 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
     const malformedAfter = readCounters(malformedFile.after);
     const malformedCanvasBlank = await evaluate(cdp, "window.LibFuturoHost.canvasBlank()");
     const malformedGenericStatus = await evaluate(cdp,
-      "document.querySelector('#status').textContent === 'This file could not be loaded. Choose another .a78 file.'");
+      "document.querySelector('#status').textContent === 'This A78 file could not be loaded. Choose a non-empty .a78 file within the 1,048,704-byte limit that the selected profile supports, then try again.'");
 
     const truncatedFile = await selectContentFile(
       cdp, truncatedPath, "load-refused", "truncated under-limit refusal",
@@ -1561,7 +1632,7 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
     const truncatedAfter = readCounters(truncatedFile.after);
     const truncatedCanvasBlank = await evaluate(cdp, "window.LibFuturoHost.canvasBlank()");
     const truncatedGenericStatus = await evaluate(cdp,
-      "document.querySelector('#status').textContent === 'This file could not be loaded. Choose another .a78 file.'");
+      "document.querySelector('#status').textContent === 'This A78 file could not be loaded. Choose a non-empty .a78 file within the 1,048,704-byte limit that the selected profile supports, then try again.'");
 
     const valid = await selectContentFile(cdp, validPath, "loaded", "valid fixture retry");
     const validBefore = readCounters(valid.before);
@@ -1583,18 +1654,24 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
         JSON.stringify(diagnostic));
     }
 
+    await installFrameCaptureAtProgress(cdp, "__libfuturoContentOracleFrame", 2);
     await clickTrusted(cdp, "#start-session");
-    const started = await waitForValue(
+    const observation = await waitForValue(
       cdp,
-      "window.LibFuturoHost.report()",
-      value => value.started && value.progress === 1,
-      "content retry Start and public audio graph",
+      "({host:window.LibFuturoHost.report(),frame:window.__libfuturoContentOracleFrame})",
+      value => value.host.started && value.host.audio_graph_rms > 0 &&
+        value.frame?.progress === 2,
+      "content retry Start and second public frame",
     );
-    const frame = await evaluate(cdp,
-      "({raw:window.LibFuturoHost.rawFrame(),canvas:window.LibFuturoHost.canvasPixels()})");
-    const expectedRaw = expectedFirstRawFrame();
+    const started = observation.host;
+    const frame = observation.frame;
+    if (!frame || frame.progress !== 2 || frame.frame_progress !== 2 ||
+        frame.input_buttons !== 0) {
+      throw new Error("valid retry did not capture the second steady frame with released input");
+    }
+    const expectedRaw = expectedSteadyRawFrame(0x33);
     const validFrame = sameArray(frame.raw, expectedRaw) &&
-      sameArray(frame.canvas, expectedFirstCanvasFrame(expectedRaw));
+      sameArray(frame.canvas, expectedCanvasFrame(expectedRaw));
 
     const protocolResponse = await fetch(`http://127.0.0.1:${browserPort}/json/protocol`, {
       signal: AbortSignal.timeout(5_000),
@@ -1719,6 +1796,8 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
       valid_retry: validLoaded && validFrame,
       valid_retry_load_delta: counterDelta(validAfter, validBefore, "loads"),
       valid_retry_frame_oracle: validFrame,
+      valid_retry_frame_progress: frame.progress,
+      valid_retry_input_buttons: frame.input_buttons,
       start_trusted: started.trusted_start,
       user_activation: started.user_activation,
       audio_rate: started.audio_rate,
@@ -2014,7 +2093,10 @@ async function runBrowser() {
     if (!address || typeof address === "string") throw new Error("loopback server did not provide a TCP port");
     localOrigin = `http://127.0.0.1:${address.port}`;
     profileDir = mkdtempSync("/work/browser-profile-");
-    browserLog = createWriteStream("/work/evidence/browser-process.log", { flags: "wx", mode: 0o600 });
+    browserLog = createWriteStream(
+      process.env.LIBFUTURO_BROWSER_PROCESS_LOG ?? "/work/evidence/browser-process.log",
+      { flags: "wx", mode: 0o600 },
+    );
     const launchArgs = [
       "--no-sandbox",
       "--disable-gpu",
