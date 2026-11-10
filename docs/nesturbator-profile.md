@@ -62,7 +62,7 @@ passes the adapter's extent gate, then remains subject to core validation.
 For load failures, the consumer test checks the active metadata, caller content
 bytes, pending input and next frame against an untouched instance with the same
 successful input/frame history. The current bounded route executes all 307
-literal cases in [the load matrix](../.planning/phases/02-real-core-session-and-defined-failures/02-LOAD-MATRIX.md):
+literal cases in [`nesturbator_load_cases.h`](../tests/nesturbator_load_cases.h):
 records/configuration and header admission (A/H), NES 2 size encodings (S),
 supported and neighboring refused boards (B), RAM/battery interpretations
 (R/I), exact payload and trainer extents (E), and cross-field interactions

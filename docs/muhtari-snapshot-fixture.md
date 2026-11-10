@@ -112,6 +112,4 @@ checkpoint/save file I/O and durability decisions. These routes establish
 successful checkpoint close, orderly process exit, and fresh-process reopen;
 they do not establish crash, abrupt-exit, `fsync`, power-loss, or uncertain
 post-rename recovery, authenticated snapshots, stable API/ABI/native state
-format, or cross-build portability. The exact final source and moved-install
-reports and artifact identities are recorded in
-[`local-macos-arm64.md`](../.planning/workstreams/machine-state/phases/15-muhtari-api-8-battery-backed-fresh-process-snapshot-proof/evidence/local-macos-arm64.md).
+format, or cross-build portability.
