@@ -336,6 +336,93 @@ async function makePassingRun(t) {
 
 const copy = value => structuredClone(value);
 
+function timingEvidence(aggregate) {
+  const scenarios = Object.fromEntries(aggregate.results.map(result => [
+    result.scenario,
+    result.elapsed_seconds,
+  ]));
+  const scenarioExecution = Object.values(scenarios).reduce((sum, value) => sum + value, 0);
+  return {
+    schema_version: 1,
+    finalized: true,
+    clock_domains: {
+      outer: "host CLOCK_MONOTONIC via Perl Time::HiRes",
+      container: "SDK container CLOCK_MONOTONIC via Perl Time::HiRes",
+      scenarios: "Node qualification-process performance.now()",
+    },
+    stage_clock_domains: {
+      outer_setup_image_acquisition: "outer",
+      docker_run: "outer",
+      package_configure: "container",
+      package_build: "container",
+      package_install_relocation: "container",
+      consumer_configure: "container",
+      consumer_build: "container",
+      browser_setup: "container",
+      scenario_execution: "scenarios",
+      scenarios: "scenarios",
+      total: "outer",
+    },
+    durations_seconds: {
+      outer_setup_image_acquisition: 2,
+      docker_run: 10,
+      package_configure: 1,
+      package_build: 2,
+      package_install_relocation: 3,
+      consumer_configure: 1,
+      consumer_build: 2,
+      browser_setup: 1,
+      scenario_execution: scenarioExecution,
+      scenarios,
+      total: 12,
+    },
+    queue: {
+      status: "not-available-locally",
+      seconds: null,
+      source: "hosted GitHub Actions run/job records only (Plan 03-05)",
+    },
+    nesting: {
+      total_includes: ["outer_setup_image_acquisition", "docker_run"],
+      docker_run_contains: ["package_configure", "package_build",
+        "package_install_relocation", "consumer_configure", "consumer_build",
+        "browser_setup", "scenario_execution"],
+      scenario_execution: "sum-of-serial-scenario-intervals",
+      warning: "container and scenario stage durations are nested inside docker_run; do not add them to total",
+    },
+  };
+}
+
+test("rejects missing, invalid, and contradictory timing evidence", async t => {
+  const fixture = await makePassingRun(t);
+  const valid = copy(fixture.report);
+  valid.timings = timingEvidence(valid);
+  assert.equal(validateAggregate(valid, { baseDirectory: fixture.root }).valid, true);
+
+  const mutations = [
+    ["missing stage", report => { delete report.timings.durations_seconds.package_configure; }, /package_configure/],
+    ["negative duration", report => { report.timings.durations_seconds.package_build = -1; }, /package_build/],
+    ["nonfinite duration", report => { report.timings.durations_seconds.consumer_build = Infinity; }, /consumer_build/],
+    ["wrong clock domain", report => { report.timings.stage_clock_domains.browser_setup = "outer"; }, /browser_setup/],
+    ["missing scenario duration", report => { delete report.timings.durations_seconds.scenarios.identity; }, /identity/],
+    ["scenario total mismatch", report => { report.timings.durations_seconds.scenario_execution += 1; }, /scenario_execution/],
+    ["scenario differs from result", report => { report.timings.durations_seconds.scenarios.identity += 1; }, /identity/],
+    ["total shorter than setup", report => { report.timings.durations_seconds.total = 1; }, /total/],
+    ["Docker duration contradiction", report => { report.timings.durations_seconds.docker_run = 11; }, /docker_run/],
+    ["invented local queue time", report => { report.timings.queue = { status: "observed", seconds: 4, source: "local wall clock" }; }, /queue/],
+    ["missing nesting contract", report => { delete report.timings.nesting; }, /nesting/],
+  ];
+  for (const [name, mutate, expectedError] of mutations) {
+    await t.test(name, () => {
+      const report = copy(valid);
+      mutate(report);
+      const validation = validateAggregate(report, { baseDirectory: fixture.root });
+      assert.equal(validation.valid, false);
+      assert.ok(validation.errors.some(error => expectedError.test(error)),
+        `expected ${expectedError}, got: ${validation.errors.join("; ")}`);
+    });
+  }
+});
+
 test("rejects each independent scenario-result failure with its class diagnostic", async t => {
   const fixture = await makePassingRun(t);
   const mutations = [
