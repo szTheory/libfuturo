@@ -234,6 +234,22 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
     }
     return { audio };
   }
+  if (scenario === "host-lifecycle") {
+    const lifecycle = browserPayload.results.lifecycle;
+    if (!lifecycle || lifecycle.result !== "pass" ||
+        lifecycle.minimized_hidden !== true || lifecycle.hidden_input_cleared !== true ||
+        lifecycle.hidden_audio_discarded !== true || lifecycle.hidden_status_correct !== true ||
+        lifecycle.restored_visible_paused !== true || lifecycle.no_hidden_catch_up !== true ||
+        lifecycle.explicit_resume_advanced !== true || lifecycle.pagehide_observed !== true ||
+        lifecycle.pagehide_paused !== true || lifecycle.pagehide_input_cleared !== true ||
+        lifecycle.pagehide_audio_discarded !== true || lifecycle.stop_api_available !== true ||
+        lifecycle.stop_destroys_once !== true || lifecycle.stale_callback_no_calls !== true ||
+        lifecycle.same_origin_bfcache !== true || typeof lifecycle.bfcache_persisted !== "boolean" ||
+        !Array.isArray(lifecycle.bfcache_not_restored_reasons)) {
+      throw new Error("installed browser lifecycle scenario failed hidden, pagehide, or teardown assertions");
+    }
+    return { lifecycle };
+  }
   throw new Error(`unsupported pinned browser scenario: ${scenario}`);
 }
 
@@ -258,6 +274,16 @@ async function waitForValue(cdp, expression, predicate, label, timeout = 10_000)
     const value = await evaluate(cdp, expression);
     if (predicate(value)) return value;
     await delay(50);
+  }
+  throw new Error("timed out waiting for " + label);
+}
+
+async function waitForObservation(read, predicate, label, timeout = 5_000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const value = read();
+    if (predicate(value)) return value;
+    await delay(25);
   }
   throw new Error("timed out waiting for " + label);
 }
@@ -666,6 +692,192 @@ async function runHostInputAudio(cdp, packageInfo, pagePayload, evidenceDir) {
       explicit_resume_advanced: resumed.progress > stillSuspended.progress,
     };
     pagePayload.results.audio = audio;
+    return pagePayload;
+  } finally {
+    rmSync(inputDir, { recursive: true, force: true });
+  }
+}
+
+async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOrigin,
+                                packageInfo, pagePayload, evidenceDir, bfcacheNotUsed,
+                                pagehideReports) {
+  const inputDir = mkdtempSync(path.join(evidenceDir, "host-lifecycle-fixture-"));
+  try {
+    const probeStateExpression = `({complete:document.body?.dataset.complete,result:document.body?.dataset.result,ready:document.body?.dataset.ready === "true",origin:location.origin})`;
+    const fixtureValues = await evaluate(cdp, "window.LibFuturoHost.fixtureBytes()");
+    if (!Array.isArray(fixtureValues) || fixtureValues.length !== 16512) {
+      throw new Error("generated diagnostic fixture is unavailable for lifecycle checks");
+    }
+    const fixturePath = path.join(inputDir, "fixture.a78");
+    writeFileSync(fixturePath, Buffer.from(fixtureValues), { mode: 0o600 });
+    await setInputFile(cdp, fixturePath);
+    const loaded = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.last_selection === "loaded", "lifecycle fixture load");
+    if (loaded.progress !== 0 || loaded.loads !== 1) {
+      throw new Error("lifecycle fixture crossed an unexpected public load boundary");
+    }
+    await clickTrusted(cdp, "#start-session");
+    await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.started && value.audio_context_state === "running" && value.progress >= 16,
+      "trusted lifecycle Start");
+
+    await dispatchKeyboardEvent(cdp, "keyDown", "ArrowLeft");
+    const held = await waitForInputSample(cdp, 0x40, "hidden lifecycle input setup");
+    const protocolResponse = await fetch(`http://127.0.0.1:${browserPort}/json/protocol`, {
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!protocolResponse.ok) throw new Error("pinned browser protocol metadata is unavailable");
+    const protocol = await protocolResponse.json();
+    const browserDomain = protocol.domains?.find(domain => domain.domain === "Browser");
+    const commands = new Set((browserDomain?.commands ?? []).map(command => command.name));
+    if (!commands.has("getWindowForTarget") || !commands.has("setWindowBounds")) {
+      throw new Error("pinned browser lacks window minimize/restore controls");
+    }
+    const windowInfo = await browserCdp.send("Browser.getWindowForTarget", { targetId });
+    let minimized;
+    let restored;
+    try {
+      await browserCdp.send("Browser.setWindowBounds", {
+        windowId: windowInfo.windowId,
+        bounds: { windowState: "minimized" },
+      });
+      minimized = await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => value.document_hidden && value.paused && value.input_buttons === 0 &&
+          value.audio_queue_frames === 0 && value.visibility_events.includes("hidden"),
+        "actual minimized lifecycle pause, input clearing and audio retirement");
+      await browserCdp.send("Browser.setWindowBounds", {
+        windowId: windowInfo.windowId,
+        bounds: { windowState: "normal" },
+      });
+      restored = await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => !value.document_hidden && value.paused &&
+          value.visibility_events.includes("visible"),
+        "actual restored lifecycle pause without automatic resume");
+    } finally {
+      await browserCdp.send("Browser.setWindowBounds", {
+        windowId: windowInfo.windowId,
+        bounds: { windowState: "normal" },
+      }).catch(() => {});
+    }
+    await delay(120);
+    const settled = await evaluate(cdp, "window.LibFuturoHost.report()");
+    const hiddenStatus = await evaluate(cdp,
+      "document.querySelector('#status').textContent");
+    const minimizedAudioRetired = minimized.audio_sources_stopped > held.audio_sources_stopped &&
+      minimized.audio_queue_samples === 0;
+    await clickTrusted(cdp, "#start-session");
+    const resumed = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => !value.paused && value.progress > restored.progress &&
+        value.audio_context_state === "running", "explicit resume after browser restore");
+
+    const stopApiAvailable = await evaluate(cdp,
+      "typeof window.LibFuturoHost.stopSession === 'function'");
+    let stopDestroysOnce = false;
+    let staleCallbackNoCalls = false;
+    if (stopApiAvailable) {
+      await evaluate(cdp, "window.LibFuturoHost.captureNextFrameCallback()");
+      const captured = await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => value.stale_callback_captured === true,
+        "capture of an outstanding animation callback");
+      const beforeStop = await evaluate(cdp, "window.LibFuturoHost.report()");
+      await evaluate(cdp,
+        "window.LibFuturoHost.stopSession(); window.LibFuturoHost.stopSession()");
+      const afterStop = await evaluate(cdp, "window.LibFuturoHost.report()");
+      stopDestroysOnce = captured.started && afterStop.stopped && afterStop.paused &&
+        afterStop.input_buttons === 0 && afterStop.audio_queue_frames === 0 &&
+        afterStop.destroy_calls === beforeStop.destroy_calls + 1;
+      await evaluate(cdp, "window.LibFuturoHost.invokeCapturedStaleFrameCallback()");
+      await delay(100);
+      const afterStale = await evaluate(cdp, "window.LibFuturoHost.report()");
+      staleCallbackNoCalls = afterStale.progress === afterStop.progress &&
+        afterStale.advances === afterStop.advances &&
+        afterStale.input_transition_calls === afterStop.input_transition_calls &&
+        afterStale.destroy_calls === afterStop.destroy_calls;
+
+      await setInputFile(cdp, fixturePath);
+      const restarted = await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => value.last_selection === "loaded", "fixture reload after Stop");
+      if (restarted.progress !== 0 || restarted.loads !== beforeStop.loads + 1) {
+        throw new Error("selecting a new file after Stop crossed an unexpected public load boundary");
+      }
+      await clickTrusted(cdp, "#start-session");
+      await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => value.started && !value.paused && value.audio_context_state === "running" &&
+          value.progress >= 16, "trusted Start for pagehide scenario");
+    }
+
+    await dispatchKeyboardEvent(cdp, "keyDown", "ArrowUp");
+    const pagehideHeld = await waitForInputSample(cdp, 0x10, "pagehide input setup");
+    const pagehideToken = randomBytes(8).toString("hex");
+    await evaluate(cdp,
+      `window.addEventListener('pagehide', () => { const host = window.LibFuturoHost.report(); const report = {token:${JSON.stringify(pagehideToken)},paused:host.paused,input_buttons:host.input_buttons,audio_queue_frames:host.audio_queue_frames,audio_queue_samples:host.audio_queue_samples,audio_sources_stopped:host.audio_sources_stopped,lifecycle_pagehide:host.lifecycle.includes('pagehide')}; navigator.sendBeacon(${JSON.stringify(`${localOrigin}/lifecycle-pagehide`)}, new Blob([JSON.stringify(report)], {type:'text/plain'})); }, {once:true})`);
+    const sameOriginBefore = await evaluate(cdp, "location.origin");
+    await evaluate(cdp,
+      `(() => { const link = document.createElement('a'); link.id = 'lifecycle-navigation'; link.href = ${JSON.stringify(`${localOrigin}/next`)}; link.textContent = 'Continue lifecycle check'; link.style.cssText = 'position:fixed;top:4px;left:4px;z-index:9999;padding:8px;background:white;color:black'; document.body.append(link); })()`);
+    await clickTrusted(cdp, "#lifecycle-navigation");
+    const nextPage = await waitForValue(cdp,
+      probeStateExpression,
+      value => value?.complete === "true" && value.result === "pass" && value.ready === true,
+      "same-origin lifecycle probe destination", 20_000);
+    if (nextPage.origin !== sameOriginBefore) {
+      throw new Error("pagehide lifecycle probe did not remain same-origin");
+    }
+    const pagehide = await waitForObservation(
+      () => pagehideReports.find(report => report.token === pagehideToken),
+      value => value !== undefined,
+      "actual pagehide report from the pinned browser",
+    );
+    const pagehideClean = pagehide.paused === true && pagehide.input_buttons === 0 &&
+      pagehide.audio_queue_frames === 0 && pagehide.audio_queue_samples === 0 &&
+      pagehide.audio_sources_stopped > pagehideHeld.audio_sources_stopped &&
+      pagehide.lifecycle_pagehide === true;
+    const history = await cdp.send("Page.getNavigationHistory");
+    const previousEntry = history.entries?.[history.currentIndex - 1];
+    if (!previousEntry || new URL(previousEntry.url).origin !== sameOriginBefore) {
+      throw new Error("same-origin history entry unavailable for the lifecycle BFCache probe");
+    }
+    await cdp.send("Page.navigateToHistoryEntry", { entryId: previousEntry.id });
+    await waitForValue(cdp,
+      probeStateExpression,
+      value => value?.complete === "true" && value.result === "pass" && value.ready === true,
+      "same-origin lifecycle history return", 20_000);
+    await delay(100);
+    const restoredPage = await evaluate(cdp,
+      "({origin:location.origin,host:window.LibFuturoHost.report()})");
+    const sameOriginBfcache = restoredPage.origin === sameOriginBefore &&
+      sameOriginBefore === new URL(`${localOrigin}/`).origin;
+    const bfcachePersisted = restoredPage.host.lifecycle.includes("pagehide-persisted") &&
+      restoredPage.host.lifecycle.includes("pageshow-persisted");
+    const bfcacheReasons = [...new Set(
+      bfcacheNotUsed.flatMap(event => collectBfcacheReasons(event)),
+    )].sort();
+
+    pagePayload.results.lifecycle = {
+      result: "pass",
+      profile: packageInfo.profile,
+      configuration: packageInfo.configuration,
+      minimized_hidden: minimized.document_hidden === true &&
+        minimized.visibility_events.includes("hidden"),
+      hidden_input_cleared: minimized.input_buttons === 0,
+      hidden_audio_discarded: minimizedAudioRetired,
+      hidden_status_correct: hiddenStatus ===
+        "Session paused because this page was hidden. Return and select Resume session to continue.",
+      restored_visible_paused: restored.document_hidden === false && restored.paused === true &&
+        restored.visibility_events.includes("visible"),
+      no_hidden_catch_up: settled.progress === minimized.progress && settled.paused === true,
+      explicit_resume_advanced: resumed.progress > restored.progress && !resumed.paused,
+      pagehide_observed: pagehide.lifecycle_pagehide === true,
+      pagehide_paused: pagehide.paused === true,
+      pagehide_input_cleared: pagehide.input_buttons === 0,
+      pagehide_audio_discarded: pagehideClean,
+      stop_api_available: stopApiAvailable,
+      stop_destroys_once: stopDestroysOnce,
+      stale_callback_no_calls: staleCallbackNoCalls,
+      same_origin_bfcache: sameOriginBfcache,
+      bfcache_persisted: bfcachePersisted,
+      bfcache_not_restored_reasons: bfcacheReasons,
+      next_page_ready: nextPage.ready === true,
+    };
     return pagePayload;
   } finally {
     rmSync(inputDir, { recursive: true, force: true });
@@ -1093,6 +1305,7 @@ async function runBrowser() {
     ["/consumer.wasm", { mime: "application/wasm", sha256: expectedConsumerHashes.wasm }],
   ]);
   const requestLog = [];
+  const pagehideReports = [];
   const browserRequestObservations = [];
   const browserConsoleObservations = [];
   const browserNetworkErrors = [];
@@ -1113,19 +1326,58 @@ async function runBrowser() {
   const server = createServer((request, response) => {
     const pathname = new URL(request.url ?? "/", localOrigin).pathname;
     const parsedRequestUrl = new URL(request.url ?? "/", localOrigin);
+    const lifecycleEvidencePost = scenario === "host-lifecycle" &&
+      request.url === "/lifecycle-pagehide" && request.method === "POST";
     browserRequestObservations.push({
       url: request.url ?? "/",
       method: request.method ?? "GET",
-      hasPostData: false,
+      hasPostData: lifecycleEvidencePost,
       postData: null,
       postDataComplete: true,
       queryEmpty: parsedRequestUrl.search === "",
       fragmentEmpty: parsedRequestUrl.hash === "",
-      routeAllowed: parsedRequestUrl.pathname === "/favicon.ico" || expectedResponses.has(parsedRequestUrl.pathname),
+      routeAllowed: parsedRequestUrl.pathname === "/favicon.ico" ||
+        expectedResponses.has(parsedRequestUrl.pathname) || lifecycleEvidencePost,
     });
     const safePath = pathname === "/favicon.ico" || expectedResponses.has(pathname)
-      ? pathname
+      || lifecycleEvidencePost ? pathname
       : "unmatched";
+    if (lifecycleEvidencePost) {
+      const chunks = [];
+      let bytesRead = 0;
+      let tooLarge = false;
+      request.on("data", chunk => {
+        bytesRead += chunk.length;
+        if (bytesRead <= 4096) chunks.push(chunk);
+        else tooLarge = true;
+      });
+      request.on("end", () => {
+        let report;
+        try {
+          report = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        } catch {
+          report = null;
+        }
+        const expectedKeys = ["audio_queue_frames", "audio_queue_samples", "audio_sources_stopped",
+          "input_buttons", "lifecycle_pagehide", "paused", "token"].sort();
+        const keys = report && typeof report === "object" && !Array.isArray(report)
+          ? Object.keys(report).sort()
+          : [];
+        const valid = !tooLarge && bytesRead <= 4096 && report &&
+          JSON.stringify(keys) === JSON.stringify(expectedKeys) &&
+          typeof report.token === "string" && /^[a-f0-9]{16}$/.test(report.token) &&
+          typeof report.paused === "boolean" && report.input_buttons === 0 &&
+          Number.isInteger(report.audio_queue_frames) && report.audio_queue_frames === 0 &&
+          Number.isInteger(report.audio_queue_samples) && report.audio_queue_samples === 0 &&
+          Number.isInteger(report.audio_sources_stopped) &&
+          typeof report.lifecycle_pagehide === "boolean";
+        if (valid) pagehideReports.push(report);
+        requestLog.push({ path: safePath, status: valid ? 204 : 400, method: "POST", body_bytes: bytesRead });
+        response.writeHead(valid ? 204 : 400, { "cache-control": "no-store" });
+        response.end();
+      });
+      return;
+    }
     if (pathname === "/favicon.ico") {
       response.writeHead(204, { "cache-control": "no-store" });
       response.end();
@@ -1286,17 +1538,22 @@ async function runBrowser() {
         const postDataBytes = postData === null ? 0 : Buffer.byteLength(postData);
         const postDataComplete = request.hasPostData !== true || postData !== null;
         const postDataWithinBound = postDataBytes <= 1_048_704;
+        const lifecycleEvidencePost = scenario === "host-lifecycle" &&
+          requestUrl.pathname === "/lifecycle-pagehide" && request.method === "POST" &&
+          requestUrl.search === "" && requestUrl.hash === "";
         browserRequestObservations.push({
           url: request.url,
           method: request.method,
-          hasPostData: request.hasPostData === true || postData !== null,
-          postData: postData === null ? null : postData.slice(0, 1_048_704),
-          postDataComplete: postDataComplete && postDataWithinBound,
+          hasPostData: lifecycleEvidencePost || request.hasPostData === true || postData !== null,
+          postData: lifecycleEvidencePost || postData === null ? null : postData.slice(0, 1_048_704),
+          postDataComplete: lifecycleEvidencePost || postDataComplete && postDataWithinBound,
           queryEmpty: requestUrl.search === "",
           fragmentEmpty: requestUrl.hash === "",
-          routeAllowed: requestUrl.pathname === "/favicon.ico" || expectedResponses.has(requestUrl.pathname),
+          routeAllowed: requestUrl.pathname === "/favicon.ico" ||
+            expectedResponses.has(requestUrl.pathname) || lifecycleEvidencePost,
         });
-        if (request.method !== "GET" || request.hasPostData === true || postData !== null) {
+        if (!lifecycleEvidencePost &&
+            (request.method !== "GET" || request.hasPostData === true || postData !== null)) {
           browserNetworkErrors.push({ kind: "unexpected-request-body" });
         }
         if (parsed.origin !== localOrigin) {
@@ -1306,10 +1563,11 @@ async function runBrowser() {
             (requestUrl.pathname !== "/favicon.ico" && !expectedResponses.has(requestUrl.pathname))) {
           browserNetworkErrors.push({ kind: "unexpected-request-url" });
         }
-        const safePath = parsed.pathname === "/favicon.ico" || expectedResponses.has(parsed.pathname)
+        const safePath = parsed.pathname === "/favicon.ico" || expectedResponses.has(parsed.pathname) ||
+          lifecycleEvidencePost
           ? parsed.pathname
           : "unmatched";
-        responseMeta.set(requestId, { path: safePath });
+        responseMeta.set(requestId, { path: safePath, lifecycleEvidencePost });
       } else if (message.method === "Network.responseReceived") {
         const requestId = message.params.requestId;
         const parsed = new URL(message.params.response.url);
@@ -1319,13 +1577,18 @@ async function runBrowser() {
         meta.mime = message.params.response.mimeType;
         responseMeta.set(requestId, meta);
         const isEmptyFavicon = parsed.pathname === "/favicon.ico" && meta.status === 204;
-        if (parsed.origin !== localOrigin || (!isEmptyFavicon && (!expected || meta.status !== 200 || meta.mime !== expected.mime))) {
+        const isValidLifecycleEvidence = meta.lifecycleEvidencePost && meta.status === 204;
+        if (parsed.origin !== localOrigin ||
+            (!isEmptyFavicon && !isValidLifecycleEvidence &&
+             (!expected || meta.status !== 200 || meta.mime !== expected.mime))) {
           browserNetworkErrors.push({ kind: "invalid-response", status: meta.status, mime: meta.mime });
         }
       } else if (message.method === "Network.loadingFinished") {
         const requestId = message.params.requestId;
         const meta = responseMeta.get(requestId);
-        if (meta && (meta.path === "/consumer-host.js" || meta.path === "/consumer.js" || meta.path === "/consumer.wasm")) {
+        const expectedHash = meta && expectedResponses.get(meta.path)?.sha256;
+        if (meta && (meta.path === "/consumer-host.js" || meta.path === "/consumer.js" || meta.path === "/consumer.wasm") &&
+            observedResponseHashes.get(meta.path) !== expectedHash) {
           const read = cdp.send("Network.getResponseBody", { requestId }).then(body => {
             const bytes = body.base64Encoded ? Buffer.from(body.body, "base64") : Buffer.from(body.body, "utf8");
             observedResponseHashes.set(meta.path, sha256(bytes));
@@ -1388,6 +1651,11 @@ async function runBrowser() {
       pagePayload = await runHostInputAudio(
         cdp, packageInfo, pagePayload, path.dirname(reportPath),
       );
+    } else if (scenario === "host-lifecycle") {
+      pagePayload = await runHostLifecycle(
+        cdp, browserCdp, browserPort, pageTarget.id, localOrigin, packageInfo,
+        pagePayload, path.dirname(reportPath), bfcacheNotUsed, pagehideReports,
+      );
     }
     await delay(200);
     await Promise.all([...pendingBodyReads]);
@@ -1395,7 +1663,7 @@ async function runBrowser() {
     await Promise.all([...pendingBodyReads]);
     for (const [route, expected] of expectedResponses) {
       if (route === "/favicon.ico") continue;
-      if (route === "/next" && scenario !== "host-content") continue;
+      if (route === "/next" && scenario !== "host-content" && scenario !== "host-lifecycle") continue;
       const response = requestLog.find(entry => entry.path === route && entry.status === 200);
       if (!response) throw new Error(`browser did not fetch required loopback route ${route}`);
       if (expected.sha256 && response.sha256 !== expected.sha256) {
@@ -1412,6 +1680,7 @@ async function runBrowser() {
       throw new Error("browser reported a console, network, or CDP protocol failure");
     }
     if (finalizePrivacy) finalizePrivacy();
+    result.page_results = pagePayload.results;
     result.scenarios = expectedScenarioResults(packageInfo, pagePayload, scenario);
     result.status = "browser-pass";
     result.elapsed_seconds = Math.round((Date.now() - started) / 100) / 10;
