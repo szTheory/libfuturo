@@ -23,11 +23,19 @@
       }
       label { display: flex; min-height: 44px; align-items: center; font-size: 14px; line-height: 1.5; }
       input[type="file"] { max-width: 100%; min-height: 44px; }
-      button { min-height: 44px; padding: 8px 14px; }
+      button { min-height: 44px; padding: 8px; }
       :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
       #session-controls { margin-block: 8px; }
+      #stop-control-group {
+        display: flex;
+        flex: 1 1 320px;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
       #stop-warning {
-        flex-basis: 100%;
+        flex: 1 1 16rem;
         margin: 0;
         padding: 8px;
         border-inline-start: 4px solid currentColor;
@@ -47,7 +55,7 @@
       #empty-state p { margin: 0; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
       #status {
         min-height: 24px;
-        margin-block: 12px;
+        margin-block: 8px;
         padding: 8px;
         color: ButtonText;
         background: ButtonFace;
@@ -70,8 +78,10 @@
       </div>
       <div id="session-controls" role="group" aria-label="Session controls">
         <button id="pause-session" type="button" disabled>Pause session</button>
-        <button id="stop-session" type="button" disabled>Stop session</button>
-        <p id="stop-warning" hidden>Stopping discards in-memory battery changes for this session.</p>
+        <div id="stop-control-group">
+          <button id="stop-session" type="button" disabled>Stop session</button>
+          <p id="stop-warning" hidden>Stopping discards in-memory battery changes for this session.</p>
+        </div>
       </div>
       <section id="empty-state" aria-labelledby="empty-state-heading">
         <h2 id="empty-state-heading">No game loaded</h2>

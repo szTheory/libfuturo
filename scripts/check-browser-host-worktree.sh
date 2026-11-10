@@ -33,7 +33,8 @@ preserve_evidence() {
     destination="$EVIDENCE_DIR"
     mkdir -p "$destination"
     for report in image-pull.log compile-route.log consumer-report.json browser-report.json \
-                  browser-process.log browser-runtime-packages.txt; do
+                  browser-process.log browser-runtime-packages.txt \
+                  host-ui-mobile.png host-ui-desktop.png; do
       if [[ -f "$source_evidence/$report" ]]; then
         cp -p "$source_evidence/$report" "$destination/$report"
       fi

@@ -262,6 +262,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
     const ui = browserPayload.results.ui;
     const required = [
       "initial_empty", "initial_controls", "semantic_contract", "layout_contract",
+      "narrow_warning_no_overflow", "stop_warning_beside_stop", "spacing_contract",
       "keyboard_focus", "light_warning", "dark_warning", "forced_color_warning",
       "checking_state", "accepted_state", "empty_rejected", "oversize_rejected",
       "malformed_rejected", "privacy_clean", "running_state", "minimized_hidden",
@@ -987,6 +988,62 @@ async function runHostUi(cdp, browserCdp, targetId, packageInfo, pagePayload, ev
       acceptedState.ready === "true" && acceptedState.emptyHidden && !acceptedState.startDisabled &&
       acceptedState.pauseDisabled && !acceptedState.stopDisabled && !acceptedState.warningHidden &&
       acceptedState.warning === "Stopping discards in-memory battery changes for this session.";
+    const narrowWarningNoOverflow = await evaluate(cdp, `(() => {
+      const warning = document.querySelector("#stop-warning").getBoundingClientRect();
+      const main = document.querySelector("main").getBoundingClientRect();
+      return innerWidth === 320 &&
+        document.documentElement.scrollWidth <= document.documentElement.clientWidth &&
+        warning.left >= main.left - 1 && warning.right <= main.right + 1;
+    })()`);
+    const screenshots = [];
+    const captureUiScreenshot = async label => {
+      const clip = await evaluate(cdp, `(() => {
+        const controls = document.querySelector("#session-controls").getBoundingClientRect();
+        const top = Math.max(0, controls.top - 8);
+        return {
+          x: 0,
+          y: top,
+          width: innerWidth,
+          height: Math.min(innerHeight - top, controls.height + 16),
+          scale: 1,
+        };
+      })()`);
+      const captured = await cdp.send("Page.captureScreenshot", {
+        format: "png", captureBeyondViewport: false, fromSurface: true, clip,
+      });
+      const filename = `host-ui-${label}.png`;
+      const bytes = Buffer.from(captured.data, "base64");
+      if (bytes.length === 0) throw new Error(`empty UI screenshot: ${filename}`);
+      writeFileSync(path.join(evidenceDir, filename), bytes, { mode: 0o600 });
+      screenshots.push(filename);
+    };
+    await captureUiScreenshot("mobile");
+
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 672, height: 900, deviceScaleFactor: 1, mobile: false,
+    });
+    const warningLayout = await evaluate(cdp, `(() => {
+      const stop = document.querySelector("#stop-session").getBoundingClientRect();
+      const warning = document.querySelector("#stop-warning");
+      const warningBox = warning.getBoundingClientRect();
+      const controls = warning.parentElement;
+      const controlsBox = controls.getBoundingClientRect();
+      const statusStyle = getComputedStyle(document.querySelector("#status"));
+      const buttonStyle = getComputedStyle(document.querySelector("button"));
+      return {
+        besideStop: warningBox.left >= stop.right - 1 &&
+          warningBox.top < stop.bottom && warningBox.bottom > stop.top,
+        insideControlGroup: warningBox.right <= controlsBox.right + 1 &&
+          warningBox.left >= controlsBox.left - 1,
+        statusMargin: statusStyle.marginBlockStart,
+        buttonPaddingInlineStart: buttonStyle.paddingInlineStart,
+        buttonPaddingInlineEnd: buttonStyle.paddingInlineEnd,
+      };
+    })()`);
+    const stopWarningBesideStop = warningLayout.besideStop && warningLayout.insideControlGroup;
+    const spacingContract = warningLayout.statusMargin === "8px" &&
+      warningLayout.buttonPaddingInlineStart === "8px" &&
+      warningLayout.buttonPaddingInlineEnd === "8px";
 
     const lightColors = await evaluate(cdp, `(() => { const s=getComputedStyle(document.querySelector("#stop-warning")); return [s.color,s.backgroundColor]; })()`);
     const lightWarning = JSON.stringify(lightColors) === JSON.stringify(["rgb(139, 30, 30)", "rgb(252, 232, 230)"]);
@@ -1016,6 +1073,7 @@ async function runHostUi(cdp, browserCdp, targetId, packageInfo, pagePayload, ev
     const runningState = await evaluate(cdp, `(() => ({status:document.querySelector("#status").textContent,startDisabled:document.querySelector("#start-session").disabled,pauseDisabled:document.querySelector("#pause-session").disabled,stopDisabled:document.querySelector("#stop-session").disabled,warningHidden:document.querySelector("#stop-warning").hidden}))()`);
     const runningPass = runningState.status === "Running." && runningState.startDisabled &&
       !runningState.pauseDisabled && !runningState.stopDisabled && !runningState.warningHidden;
+    await captureUiScreenshot("desktop");
 
     await dispatchKeyboardEvent(cdp, "keyDown", "ArrowLeft");
     const held = await waitForInputSample(cdp, 0x40, "minimized UI input setup");
@@ -1120,6 +1178,10 @@ async function runHostUi(cdp, browserCdp, targetId, packageInfo, pagePayload, ev
       initial_controls: initialControls,
       semantic_contract: semanticContract,
       layout_contract: layoutContract,
+      narrow_warning_no_overflow: narrowWarningNoOverflow,
+      stop_warning_beside_stop: stopWarningBesideStop,
+      spacing_contract: spacingContract,
+      screenshots,
       keyboard_focus: keyboardFocus,
       light_warning: lightWarning,
       dark_warning: darkWarning,
