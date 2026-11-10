@@ -2,7 +2,7 @@
 phase: "02"
 slug: "real-browser-host"
 status: validated
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: true
 created: "2026-11-10"
 ---
@@ -34,7 +34,7 @@ created: "2026-11-10"
 |---------|------|------|-------------|------------|-----------------|-----------|---------------------------|-------------|--------|
 | 02-01-T1 | 02-01 | 1 | HOST-01, HOST-03 | T-02-01, T-02-03 | Exact-profile valid fixture loads and advances once; raw INDEX8 and actual Canvas pixels match frozen oracle; changed-pixel control fails; trusted Start executes a 48 kHz test graph | Installed public-consumer browser integration | `scripts/check-browser-host-worktree.sh host-tracer` — `build/browser-host-worktree/host-tracer-20261110T031700Z-22713/browser-report.json` (`browser-pass`, snapshot tree `c044fa2ad0e60d2ba2557397272480c0bacb55bd`) | `tests/browser/cdp.mjs`, `tests/web-consumer/consumer-host.js` | ✅ pass |
 | 02-01-T2 | 02-01 | 1 | HOST-01, HOST-04/05 feasibility | T-02-01, T-02-02, T-02-03 | Invalid files refuse at correct boundary and valid retry succeeds; probe records trusted activation/48 kHz graph and confirmed minimize/normal hidden-visible events; BFCache remains unsupported and unclaimed | Installed consumer plus pinned-CFT feasibility probe | `scripts/check-browser-host-worktree.sh host-content` — `build/browser-host-worktree/host-content-20261110T035902Z-16514/browser-report.json` (`browser-pass`, snapshot tree `540a03c300dce90615a9d5bf2ed866ace8e6cb8c`) | `tests/browser/cdp.mjs`, `tests/web-consumer/consumer-host.js` | ✅ pass |
-| 02-02-T1 | 02-02 | 2 | HOST-02 | T-02-04, T-02-05 | Five supported bits, key releases/repeats, rational cadence, one-call/no-overlap rule and deterministic no-catch-up pass; minimized hidden transition clears input and pauses guest work | Deterministic scheduler plus installed public-consumer browser integration | `scripts/check-browser-host-worktree.sh host-input` — `build/browser-host-worktree/host-input-20261110T051220Z-18743/browser-report.json` (`browser-pass`, snapshot tree `e65acfde5a7b67b77a9528f1f7b9f452a2fb99f5`) | `tests/browser/cdp.mjs`, `tests/web-consumer/consumer-host.js` | ✅ pass |
+| 02-02-T1 | 02-02 | 2 | HOST-02 | T-02-04, T-02-05 | Five supported bits, key releases/repeats, rational cadence, one-call/no-overlap rule and deterministic no-catch-up pass; repeated mapped keys do not scroll; minimized hidden transition clears input and pauses guest work | Deterministic scheduler plus installed public-consumer browser integration | Final-tree refresh: `scripts/check-browser-host-worktree.sh host-input` — `build/browser-host-worktree/host-input-20261110T095055Z-46304/browser-report.json` (`browser-pass`, `repeat_default_prevented: true`, snapshot based on docs-only HEAD after product source `1911a59`) | `tests/browser/cdp.mjs`, `tests/web-consumer/consumer-host.js` | ✅ pass |
 | 02-02-T2 | 02-02 | 2 | HOST-04 | T-02-06 | Trusted Start/Resume, actual Muhtari PCM counts/bounds, graph activity and interruption cleanup pass; changed sample control fails; injected failed Start/Resume preserve state and retry correctly | Installed public-consumer browser integration | `scripts/check-browser-host-worktree.sh host-input-audio` — `build/browser-host-worktree/host-input-audio-20261110T083841Z-6162/browser-report.json` (`browser-pass`, exact tree `e84f0c508b86e9b6e5b74a3a757c50b90474c4f7`) | `tests/browser/cdp.mjs`, `tests/web-consumer/consumer-host.js` | ✅ pass |
 | 02-03-T1 | 02-03 | 3 | HOST-05 | T-02-07, T-02-08 | Minimize/normal yields actual hidden/visible events; hidden/pagehide pauses and clears, restored visibility stays paused until explicit resume; pagehide cleanup, double Stop and stale-callback no-call pass; BFCache remains unclaimed | Pinned-CFT lifecycle integration | `scripts/check-browser-host-worktree.sh host-lifecycle` — `build/browser-host-worktree/host-lifecycle-20261110T092238Z-59757/browser-report.json` (`browser-pass`, worktree snapshot tree `f20524af0552a941a20cee762ecc67956e824439`) | `tests/browser/cdp.mjs`, `tests/browser/host-lifecycle.tdd.test.mjs` | ✅ pass |
 | 02-03-T2 | 02-03 | 3 | HOST-05 | T-02-09 | Approved control order/copy including accepted-file state, focus, status, canvas semantics, responsive layout and session-only warning are observable; hidden copy is checked during real minimized state | Installed public-consumer browser integration | `scripts/check-browser-host-worktree.sh host-ui` — `build/browser-host-worktree/host-ui-20261110T091201Z-52080/browser-report.json` (`browser-pass`, worktree snapshot tree `f84c847edbc7027e965d160300008e1df6b6e194`) | `tests/browser/cdp.mjs`, `tests/web-consumer/consumer.html` | ✅ pass |
@@ -68,9 +68,9 @@ All in-scope host requirements have agent-run browser scenario evidence. Physica
 - [x] Plans 02-01 through 02-03 cover every missing harness/oracle reference above; BFCache remains an unclaimed behavior distinct from required visibility pause/restore behavior.
 - [x] Commands are non-watch, use fresh relevant state, and fail on missing or mismatched evidence.
 - [x] Cold setup and warmed feedback timings are measured; no unmeasured optimization is treated as a bottleneck.
-- [ ] Set `nyquist_compliant: true` only after Phase 2 verification confirms this map and all automated controls.
+- [x] Set `nyquist_compliant: true` after Phase 2 verification confirmed this map and all automated controls.
 
-**Validation audit:** All six plan-task browser scenarios have passing behavioral evidence; no new test file was needed. `wave_0_complete: true` records that every listed harness/oracle prerequisite is now present. Overall Nyquist compliance remains false pending the final current-source phase gates below.
+**Validation audit:** All six plan-task browser scenarios have passing behavioral evidence; the final-tree HOST-02 refresh at `host-input-20261110T095055Z-46304` also exercises the post-review repeated-key scroll-prevention assertion. `wave_0_complete: true` records that every listed harness/oracle prerequisite is present. Phase-level browser-package and native regression gates passed at product source `1911a59955189e890ac7647f1e6843848561e44d`; Nyquist compliance is confirmed.
 
 ## Phase-Level Checks
 
@@ -79,7 +79,7 @@ All in-scope host requirements have agent-run browser scenario evidence. Physica
 | Strict clean archived-HEAD package qualification: `scripts/check-browser-package.sh` | ✅ pass | Ran from a clean detached worktree at source `1911a59955189e890ac7647f1e6843848561e44d`. Package graph, relocated package identity, pinned Chrome positive consumer, and identity-mismatch refusal passed. Report: `build/browser-package/20261110T093155Z-97240/evidence/browser-report.json`; compile route: `build/browser-package/20261110T093155Z-97240/evidence/compile-route.log`. |
 | Native regression suite: `./scripts/check.sh` | ✅ pass | Same source commit `1911a59955189e890ac7647f1e6843848561e44d`; CTest passed 40/40 in 176.07 seconds, required-result validation passed 51/51, and installed save/restart plus fresh-process snapshot and battery-snapshot consumers passed. Evidence: `build/native-check/phase2-1911a59/ctest-output.log`, `verification-identity.txt`, and `relocation-reports/`. |
 
-All task-level browser routes and both phase-level regression checks now pass on the final Phase 2 source commit. `nyquist_compliant` remains false until the goal-backward Phase 2 verifier confirms this map and its evidence.
+All six task-level browser routes and both phase-level regression checks pass. The goal-backward Phase 2 verification confirms this map; `nyquist_compliant: true` is therefore retained.
 
 ## Planning Gates
 

@@ -2,21 +2,21 @@
 gsd_state_version: "1.0"
 milestone: v1.9
 milestone_name: Browser Host Real-Core Proof
-current_phase: 2
-current_phase_name: Real Browser Host
-current_plan: 3 of 3
-status: executing
-stopped_at: Completed 02-03-PLAN.md; Phase 2 ready for verification
-last_updated: "2026-11-10T07:09:05.478Z"
+current_phase: 3
+current_phase_name: Browser Qualification and Linux CI
+current_plan: Not started
+status: planning
+stopped_at: Phase 2 complete, ready to plan Phase 3
+last_updated: "2026-11-10T10:07:17.945Z"
 last_activity: 2026-11-10
-last_activity_desc: Phase 2 plans 02-01 through 02-03 complete; ready for phase verification
-state_head: fb7ab0c166675b588cd8d945cec8a961ec976f17
+last_activity_desc: Phase 2 complete, transitioned to Phase 3
+state_head: f63d9e8b86550310cd3c87fe06c814a3a8373796
 progress:
   total_phases: 3
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 5
   completed_plans: 5
-  percent: 33
+  percent: 67
 ---
 
 # Project State
@@ -26,16 +26,16 @@ progress:
 See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT-ROADMAP.md) (updated 2026-11-09).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.9 Browser Host Real-Core Proof — Phase 2 implementation is complete and awaiting phase verification.
+**Current focus:** v1.9 Browser Host Real-Core Proof — Phase 2 verification is complete; Phase 3 context gathering is underway.
 
 ## Current Position
 
-Phase: 2 (Real Browser Host)
-Current Plan: 3 of 3
-Status: Phase 2 plans complete; ready for phase verification
-Last activity: 2026-11-10 — lifecycle teardown and accessible UI browser scenarios passed
+Phase: 3 — Browser Qualification and Linux CI
+Current Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-10 — Phase 2 complete, transitioned to Phase 3
 
-Progress: [███░░░░░░░] 33%
+Progress: [███████░░░] 67%
 
 ## Performance Metrics
 
@@ -52,7 +52,7 @@ Progress: [███░░░░░░░] 33%
 | 2 | 3/3 | 229min | 76.3min |
 | 3 | 0/TBD | - | - |
 
-**Recent Trend:** Phase 1 is complete; all three Phase 2 implementation plans are complete and the phase awaits verification.
+**Recent Trend:** Phases 1 and 2 are complete. Phase 2 passed phase verification at 9/9 truths with automated UAT; Phase 3 context gathering is underway.
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
@@ -104,8 +104,8 @@ None in this workstream beyond the selected roadmap.
 ## Session Continuity
 
 Last session: 2026-11-10T07:09:05.426Z
-Stopped at: Completed 02-03-PLAN.md; Phase 2 ready for verification
+Stopped at: Phase 2 complete, ready to plan Phase 3
 Resume file: None
 
-Next command: $gsd-verify-work 2 --ws browser-host — verify the completed Phase 2 goal from its saved plan evidence and current checkout.
-Durability: Phase 2 plans 02-01 through 02-03, their implementation and verification evidence, requirements and roadmap updates are committed or recorded here. Browser-host scenario reports are preserved under ignored `build/` evidence. The next actor is the phase-verification workflow; Phase 3 has not started.
+Next command: $gsd-autonomous --from 3 --ws browser-host — continue Phase 3 through planning, implementation, automated verification, milestone audit and closeout.
+Durability: Phase 2 plans 02-01 through 02-03, its 9/9 verification, automated UAT and browser/native evidence are preserved in the phase artifacts and ignored `build/` reports. Phase 2 is complete. Phase 3 context gathering is underway; its accepted scope remains one clean-source browser qualification command, the matching Linux CI check and accurate consumer documentation. The blocked Nesturbator gate remains separate.
