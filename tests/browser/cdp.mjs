@@ -204,6 +204,19 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
     }
     return { content };
   }
+  if (scenario === "host-input") {
+    const input = browserPayload.results.input;
+    if (!input || input.result !== "pass" || input.profile_cadence !== true ||
+        input.scheduler_probe !== true || input.focused_canvas !== true ||
+        input.all_five_bits !== true || input.combined_input !== true ||
+        input.repeat_ignored !== true || input.keyup_release !== true ||
+        input.focus_loss_clear !== true || input.hidden_clear !== true ||
+        input.minimized_hidden !== true || input.restored_visible !== true ||
+        input.no_hidden_catch_up !== true) {
+      throw new Error("installed browser input scenario failed cadence, mapping, release, or hidden-state checks");
+    }
+    return { input };
+  }
   throw new Error(`unsupported pinned browser scenario: ${scenario}`);
 }
 
@@ -356,6 +369,181 @@ async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
     if (!rawPass || !canvasPass || !changedPixelRejected) {
       throw new Error("browser output did not match the frozen fixture oracle");
     }
+    return pagePayload;
+  } finally {
+    rmSync(inputDir, { recursive: true, force: true });
+  }
+}
+
+async function dispatchKeyboardEvent(cdp, type, key, autoRepeat = false) {
+  const codes = {
+    ArrowUp: { code: "ArrowUp", windowsVirtualKeyCode: 38 },
+    ArrowDown: { code: "ArrowDown", windowsVirtualKeyCode: 40 },
+    ArrowLeft: { code: "ArrowLeft", windowsVirtualKeyCode: 37 },
+    ArrowRight: { code: "ArrowRight", windowsVirtualKeyCode: 39 },
+    " ": { code: "Space", windowsVirtualKeyCode: 32 },
+  };
+  const mapped = codes[key];
+  if (!mapped) throw new Error("input test requested an unsupported key");
+  await cdp.send("Input.dispatchKeyEvent", {
+    type,
+    key,
+    code: mapped.code,
+    windowsVirtualKeyCode: mapped.windowsVirtualKeyCode,
+    autoRepeat,
+  });
+}
+
+async function waitForInputSample(cdp, buttons, label) {
+  return waitForValue(
+    cdp,
+    "window.LibFuturoHost.report()",
+    value => Array.isArray(value.input_samples) && value.input_samples.length > 0 &&
+      value.input_samples.at(-1) === buttons,
+    label,
+    5_000,
+  );
+}
+
+async function runHostInput(cdp, browserCdp, browserPort, targetId,
+                            packageInfo, pagePayload, evidenceDir) {
+  const inputDir = mkdtempSync(path.join(evidenceDir, "host-input-fixture-"));
+  try {
+    const fixtureValues = await evaluate(cdp, "window.LibFuturoHost.fixtureBytes()");
+    if (!Array.isArray(fixtureValues) || fixtureValues.length !== 16512) {
+      throw new Error("generated diagnostic fixture is unavailable for input checks");
+    }
+    const fixturePath = path.join(inputDir, "fixture.a78");
+    writeFileSync(fixturePath, Buffer.from(fixtureValues), { mode: 0o600 });
+    await setInputFile(cdp, fixturePath);
+    const loaded = await waitForValue(
+      cdp,
+      "window.LibFuturoHost.report()",
+      value => value.last_selection === "loaded",
+      "input scenario fixture load",
+    );
+    if (loaded.progress !== 0 || loaded.loads !== 1 || loaded.copies !== 1) {
+      throw new Error("input scenario crossed an unexpected public load boundary");
+    }
+    await clickTrusted(cdp, "#start-session");
+    await waitForValue(
+      cdp,
+      "window.LibFuturoHost.report()",
+      value => value.started && value.progress >= 1,
+      "trusted Start and first public frame",
+    );
+    await delay(120);
+    const scheduled = await evaluate(cdp, "window.LibFuturoHost.report()");
+    if (scheduled.progress < 3) {
+      throw new Error(`rational profile scheduler did not advance one frame per due callback; progress=${scheduled.progress}`);
+    }
+    const schedulerProbe = await evaluate(cdp, "window.LibFuturoHost.schedulerProbe()");
+    if (!schedulerProbe || schedulerProbe.advances !== 3 ||
+        schedulerProbe.maxConcurrent !== 1 ||
+        JSON.stringify(schedulerProbe.due) !== JSON.stringify([true, false, true, false, true])) {
+      throw new Error("deterministic rational scheduler probe failed due, delayed, or overlap controls");
+    }
+
+    const focusedCanvas = await evaluate(cdp,
+      "document.activeElement === document.querySelector('#playfield')");
+    if (!focusedCanvas) throw new Error("trusted Start did not focus the playfield");
+    const keys = [
+      ["ArrowUp", 0x10], ["ArrowDown", 0x20], ["ArrowLeft", 0x40],
+      ["ArrowRight", 0x80], [" ", 0x01],
+    ];
+    const inputSamples = [];
+    for (const [key, buttons] of keys) {
+      await dispatchKeyboardEvent(cdp, "keyDown", key);
+      const pressed = await waitForInputSample(cdp, buttons, `${key} pressed input sample`);
+      inputSamples.push(pressed.input_samples.at(-1));
+      await dispatchKeyboardEvent(cdp, "keyUp", key);
+      const released = await waitForInputSample(cdp, 0, `${key} released input sample`);
+      inputSamples.push(released.input_samples.at(-1));
+    }
+    await dispatchKeyboardEvent(cdp, "keyDown", "ArrowUp");
+    await waitForInputSample(cdp, 0x10, "combined input setup");
+    await dispatchKeyboardEvent(cdp, "keyDown", "ArrowRight");
+    await waitForInputSample(cdp, 0x90, "combined directional input");
+    const beforeRepeat = await evaluate(cdp, "window.LibFuturoHost.report()");
+    await dispatchKeyboardEvent(cdp, "keyDown", "ArrowUp", true);
+    const afterRepeat = await evaluate(cdp, "window.LibFuturoHost.report()");
+    const repeatIgnored = afterRepeat.input_transition_calls === beforeRepeat.input_transition_calls;
+    await dispatchKeyboardEvent(cdp, "keyUp", "ArrowUp");
+    const releasedOne = await waitForInputSample(cdp, 0x80, "combined key release");
+    await dispatchKeyboardEvent(cdp, "keyUp", "ArrowRight");
+    await waitForInputSample(cdp, 0, "combined input fully released");
+
+    await dispatchKeyboardEvent(cdp, "keyDown", "ArrowDown");
+    await waitForInputSample(cdp, 0x20, "focus-loss input setup");
+    await evaluate(cdp, "document.querySelector('#playfield').blur()");
+    const focusedClear = await waitForInputSample(cdp, 0, "playfield focus-loss clearing");
+    await evaluate(cdp, "document.querySelector('#playfield').focus()");
+    await dispatchKeyboardEvent(cdp, "keyDown", "ArrowLeft");
+    await waitForInputSample(cdp, 0x40, "hidden input setup");
+
+    const protocolResponse = await fetch(`http://127.0.0.1:${browserPort}/json/protocol`, {
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!protocolResponse.ok) throw new Error("pinned browser protocol metadata is unavailable");
+    const protocol = await protocolResponse.json();
+    const browserDomain = protocol.domains?.find(domain => domain.domain === "Browser");
+    const commands = new Set((browserDomain?.commands ?? []).map(command => command.name));
+    if (!commands.has("getWindowForTarget") || !commands.has("setWindowBounds")) {
+      throw new Error("pinned browser lacks window minimize/restore controls");
+    }
+    const windowInfo = await browserCdp.send("Browser.getWindowForTarget", { targetId });
+    let minimized;
+    let restored;
+    try {
+      await browserCdp.send("Browser.setWindowBounds", {
+        windowId: windowInfo.windowId,
+        bounds: { windowState: "minimized" },
+      });
+      minimized = await waitForValue(
+        cdp,
+        "window.LibFuturoHost.report()",
+        value => value.document_hidden && value.paused && value.input_buttons === 0 &&
+          value.visibility_events.includes("hidden"),
+        "actual browser minimize, pause and held-input clearing",
+      );
+      await browserCdp.send("Browser.setWindowBounds", {
+        windowId: windowInfo.windowId,
+        bounds: { windowState: "normal" },
+      });
+      restored = await waitForValue(
+        cdp,
+        "window.LibFuturoHost.report()",
+        value => !value.document_hidden && value.paused &&
+          value.visibility_events.includes("visible"),
+        "actual browser restore without automatic session resume",
+      );
+    } finally {
+      await browserCdp.send("Browser.setWindowBounds", {
+        windowId: windowInfo.windowId,
+        bounds: { windowState: "normal" },
+      }).catch(() => {});
+    }
+    await delay(120);
+    const settled = await evaluate(cdp, "window.LibFuturoHost.report()");
+    const input = {
+      result: "pass",
+      profile: packageInfo.profile,
+      configuration: packageInfo.configuration,
+      profile_cadence: scheduled.progress >= 3 && scheduled.progress <= 9,
+      frames_after_start: scheduled.progress - 1,
+      scheduler_probe: schedulerProbe.advances === 3 && schedulerProbe.maxConcurrent === 1,
+      focused_canvas: focusedCanvas,
+      all_five_bits: JSON.stringify(inputSamples) === JSON.stringify([0x10, 0, 0x20, 0, 0x40, 0, 0x80, 0, 1, 0]),
+      combined_input: releasedOne.input_samples.at(-1) === 0x80,
+      repeat_ignored: repeatIgnored,
+      keyup_release: releasedOne.input_samples.at(-1) === 0x80,
+      focus_loss_clear: focusedClear.input_buttons === 0,
+      minimized_hidden: minimized.document_hidden === true,
+      hidden_clear: minimized.input_buttons === 0,
+      restored_visible: restored.document_hidden === false && restored.paused === true,
+      no_hidden_catch_up: settled.progress === minimized.progress && settled.paused === true,
+    };
+    pagePayload.results.input = input;
     return pagePayload;
   } finally {
     rmSync(inputDir, { recursive: true, force: true });
@@ -1069,6 +1257,11 @@ async function runBrowser() {
       );
       pagePayload = hostContent.pagePayload;
       finalizePrivacy = hostContent.finalizePrivacy;
+    } else if (scenario === "host-input") {
+      pagePayload = await runHostInput(
+        cdp, browserCdp, browserPort, pageTarget.id, packageInfo,
+        pagePayload, path.dirname(reportPath),
+      );
     }
     await delay(200);
     await Promise.all([...pendingBodyReads]);
