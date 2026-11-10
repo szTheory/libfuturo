@@ -56,12 +56,12 @@ This dedicated workstream resets numbering to Phase 1 by explicit selection. Sha
   3. The actual host canvas presents the profile's 320×242 indexed video with the checked output metadata and matches independent frozen frame/pixel expectations; a changed expected pixel or input response is detected.
   4. Audio remains inactive until the user activates Start/Resume, then exact produced PCM/sample counts and real Web Audio graph activity match independent expectations within a bounded queue. Suspension/interruption pauses guest work and discards stale audio before explicit resume; no physical-speaker result is inferred.
   5. Hiding or pagehide pauses scheduled guest/audio work and clears input; a restored page remains paused until explicit resume. Stop cancels pending work, releases audio/buffers and destroys the instance exactly once, and deliberately stale callbacks make no later input, advance or destroy calls.
-**Plans**: 1/3 plans executed
+**Plans**: 2/3 plans executed
 **Wave 1**
 - [x] 02-01-PLAN.md — Trace local fixture loading and profile-correct Canvas output through the installed consumer
 
 **Wave 2**
-- [ ] 02-02-PLAN.md — Implement serialized input, rational cadence, trusted audio and interruption handling
+- [x] 02-02-PLAN.md — Implement serialized input, rational cadence, trusted audio and interruption handling
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 02-03-PLAN.md — Complete lifecycle-safe teardown and approved accessible host UI
@@ -88,7 +88,7 @@ All 11 v1 requirements are assigned exactly once: three build requirements in Ph
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Muhtari Emscripten Package and Consumer | 2/2 | Complete    | 2026-11-09 |
-| 2. Real Browser Host | 1/3 | In Progress | - |
+| 2. Real Browser Host | 2/3 | In Progress | - |
 | 3. Browser Qualification and Linux CI | 0/TBD | Not started | - |
 
 ---

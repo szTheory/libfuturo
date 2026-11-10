@@ -4,18 +4,18 @@ milestone: v1.9
 milestone_name: Browser Host Real-Core Proof
 current_phase: 2
 current_phase_name: Real Browser Host
-current_plan: 2 of 3
+current_plan: 3 of 3
 status: executing
-stopped_at: Completed 02-01-PLAN.md
-last_updated: "2026-11-10T04:18:01.605Z"
+stopped_at: Completed 02-02-PLAN.md
+last_updated: "2026-11-10T05:17:43.403Z"
 last_activity: 2026-11-09
 last_activity_desc: Plan 02-01 complete; Phase 2 can continue with Plan 02-02
-state_head: 5952dbe3c310a47313c1cc28cb0e8cf5165559dd
+state_head: f6c0f8447d3bd7cd3157f5968d2b1098fe3ec1a5
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 5
-  completed_plans: 3
+  completed_plans: 4
   percent: 33
 ---
 
@@ -26,14 +26,14 @@ progress:
 See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT-ROADMAP.md) (updated 2026-11-09).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.9 Browser Host Real-Core Proof — Phase 2: Real Browser Host (Plan 02-01 complete; Plan 02-02 next).
+**Current focus:** v1.9 Browser Host Real-Core Proof — Phase 2: Real Browser Host (Plans 02-01 and 02-02 complete; Plan 02-03 remains).
 
 ## Current Position
 
 Phase: 2 (Real Browser Host)
-Current Plan: 2 of 3
-Status: Plan 02-01 complete; advance to Plan 02-02
-Last activity: 2026-11-09 — Plan 02-01 implementation and browser verification complete
+Current Plan: 3 of 3
+Status: Plan 02-02 complete; Plan 02-03 is next and remains unstarted
+Last activity: 2026-11-10 — input/cadence and PCM browser scenarios passed
 
 Progress: [███░░░░░░░] 33%
 
@@ -52,7 +52,7 @@ Progress: [███░░░░░░░] 33%
 | 2 | 1/3 | 140min | 140min |
 | 3 | 0/TBD | - | - |
 
-**Recent Trend:** Phase 1 is complete; Phase 2 Plan 02-01 is complete and 2 plans remain.
+**Recent Trend:** Phase 1 is complete; Phase 2 Plans 02-01 and 02-02 are complete and one plan remains.
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
@@ -60,6 +60,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 01 P01 | 57min | 2 tasks | 10 files |
 | Phase 01 P02 | 60min | 2 tasks | 5 files |
 | Phase 02 P01 | 140min | 2 tasks | 7 files |
+| Phase 02 P02 | 39min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -77,6 +78,8 @@ Progress: [███░░░░░░░] 33%
 - [Phase 02]: Use generated local fixtures and bounded CDP observations; keep private file identifiers and bytes out of persisted evidence.
 - [Phase 02]: Use worktree snapshots for selected scenarios while preserving the strict clean archived-HEAD no-argument route.
 - [Phase 02]: Keep BFCache restoration unclaimed when the pinned headless delegate reports it disabled; verify actual minimize/restore visibility separately.
+- [Phase 02]: Use integer-scaled rational phase carry and drop overdue browser frames; deterministic 60 Hz controls caught the prior phase-drift bug.
+- [Phase 02]: Keep audio in the test host, gated by trusted Start/Resume, with frozen sample/PCM validation and a four-frame bounded queue; no new dependencies.
 
 ### Pending Todos
 
@@ -85,7 +88,7 @@ None in this workstream beyond the selected roadmap.
 ### Blockers/Concerns
 
 - Phase 1 is complete for the exact relocated Muhtari API 8 consumer and pinned Chrome for Testing route. Plan 02-01 now proves generated-fixture loading, refusal/retry and Canvas output; it does not establish input/cadence or lifecycle teardown.
-- Phase 2 Plans 02-02 and 02-03 remain; Plan 02-03 must verify and fix held-input clearing on hidden/pagehide before claiming the lifecycle contract.
+- Phase 2 Plan 02-02 now verifies input/cadence and Muhtari PCM interruption. Plan 02-03 remains unstarted and must verify Stop teardown, stale-callback handling and the approved accessible UI before claiming the lifecycle contract.
 - The required Linux browser CI route and consumer documentation remain assigned to Phase 3. No hosted browser CI run has occurred.
 - The independent Nesturbator v1.3 release gate remains separate and unchanged.
 
@@ -97,9 +100,9 @@ None in this workstream beyond the selected roadmap.
 
 ## Session Continuity
 
-Last session: 2026-11-10T04:16:54.858Z
-Stopped at: Completed 02-01-PLAN.md
-Resume file: .planning/workstreams/browser-host/phases/02-real-browser-host/02-02-PLAN.md
+Last session: 2026-11-10T05:17:43.352Z
+Stopped at: Completed 02-02-PLAN.md
+Resume file: .planning/workstreams/browser-host/phases/02-real-browser-host/02-03-PLAN.md
 
-Next command: $gsd-execute-phase 2 --ws browser-host — execute the reviewed Phase 2 plans in dependency order, running each task's pinned-browser and native checks.
-Durability: Plan 02-01 implementation, verification, requirements and roadmap updates are committed or recorded here. Browser-host scenario reports are preserved under ignored `build/` evidence. Plans 02-02 and 02-03 remain unstarted.
+Next command: $gsd-execute-phase 2 --ws browser-host — execute remaining Phase 2 work, beginning with Plan 02-03's lifecycle and UI checks.
+Durability: Plan 02-01 and 02-02 implementation, verification, requirements and roadmap updates are committed or recorded here. Browser-host scenario reports are preserved under ignored `build/` evidence. Plan 02-03 remains unstarted.

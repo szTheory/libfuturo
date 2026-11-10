@@ -15,9 +15,9 @@
 ### Browser Host
 
 - [x] **HOST-01**: The browser host accepts a user-selected local A78 file, checks the profile content limit before copying bytes to WebAssembly memory, and refuses malformed or oversized content without guest progress while allowing a valid retry.
-- [ ] **HOST-02**: Browser keyboard input maps to the selected profile's supported logical buttons, clears held buttons on blur/hidden/stop, and drives bounded guest advances paced by the profile's rational cadence; hidden time does not cause catch-up work.
+- [x] **HOST-02**: Browser keyboard input maps to the selected profile's supported logical buttons, clears held buttons on blur/hidden/stop, and drives bounded guest advances paced by the profile's rational cadence; hidden time does not cause catch-up work.
 - [x] **HOST-03**: The browser presents the selected profile's indexed video through Canvas 2D and matches frozen independent pixel/frame expectations for the generated fixture.
-- [ ] **HOST-04**: The browser sends the selected profile's PCM through a bounded Web Audio graph started by explicit user action; produced samples and graph activity match frozen independent expectations, and audio interruption is handled without stale queued output.
+- [x] **HOST-04**: The browser sends the selected profile's PCM through a bounded Web Audio graph started by explicit user action; produced samples and graph activity match frozen independent expectations, and audio interruption is handled without stale queued output.
 - [ ] **HOST-05**: Stop, page hiding, and page restoration leave the session paused or destroyed as specified, clear input, stop audio, cancel scheduled work, and destroy the LibFuturo instance exactly once with no later calls through stale callbacks.
 
 ### Verification and Documentation
@@ -59,9 +59,9 @@ Every v1 requirement is assigned to exactly one phase in the [v1.9 roadmap](ROAD
 | BUILD-02 | Phase 1 | Complete |
 | BUILD-03 | Phase 1 | Complete |
 | HOST-01 | Phase 2 | Complete |
-| HOST-02 | Phase 2 | Pending |
+| HOST-02 | Phase 2 | Complete |
 | HOST-03 | Phase 2 | Complete |
-| HOST-04 | Phase 2 | Pending |
+| HOST-04 | Phase 2 | Complete |
 | HOST-05 | Phase 2 | Pending |
 | VERIFY-01 | Phase 3 | Pending |
 | VERIFY-02 | Phase 3 | Pending |
