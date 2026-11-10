@@ -32,8 +32,8 @@ See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT
 
 Phase: 3 — Browser Qualification and Linux CI
 Current Plan: 03-05 — Review and establish clean-source local/hosted evidence with automated UAT
-Status: Ready to execute
-Last activity: 2026-11-10 — Completed Phase 3 Plans 03-03 and 03-04
+Status: In progress
+Last activity: 2026-11-10 — Completed Plan 03-05 Task 1 and Quick 261110-ipp; preparing the exact-source acceptance candidate
 
 Progress: [███████░░░] 67%
 
@@ -105,11 +105,17 @@ None in this workstream beyond the selected roadmap.
 |----------|------|--------|-------------|-----------|
 | Browser expansion | Persistent saves/snapshots, additional browsers/targets and advanced rendering/audio | Outside v1.9; see REQUIREMENTS.md | Scope selection | v1.9 |
 
+## Quick Tasks Completed
+
+| Date | Quick | Result |
+|------|-------|--------|
+| 2026-11-10 | 261110-ipp | Replaced two stale links into local GSD evidence with a public source link and no private evidence URL. |
+
 ## Session Continuity
 
-Last session: 2026-11-10T17:39:34Z
-Stopped at: Completed Phase 3 Plans 03-03 and 03-04; ready for Plan 03-05
+Last session: 2026-11-10
+Stopped at: Plan 03-05 Task 1 and Quick 261110-ipp are complete; Task 2 is ready for clean-source local and hosted acceptance.
 Resume file: None
 
 Next command: $gsd-execute-phase 3 --ws browser-host — run the strict clean-source browser qualification, hosted Linux browser workflow, automated UAT classification and final phase verification.
-Durability: Plans 03-01 through 03-04, their scoped task commits, browser reports, 119/119 identity/timing controls, 126 workflow controls and documentation drift checks are preserved. The Plan 03-02 browser result is a worktree-snapshot diagnostic, not canonical archived-HEAD or hosted CI evidence. Workflow configuration and documentation are complete; Plan 03-05 remains for final clean-source/hosted acceptance. The blocked Nesturbator gate remains separate.
+Durability: Plans 03-01 through 03-05 Task 1, their scoped commits and reviews, the 168/168 focused controls, and Quick 261110-ipp are preserved. The Plan 03-02 browser result is a worktree-snapshot diagnostic, not canonical archived-HEAD or hosted CI evidence. Plan 03-05 Task 2 remains for final clean-source/hosted acceptance. The blocked Nesturbator gate remains separate.
