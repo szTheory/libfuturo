@@ -237,6 +237,23 @@ isolation. Evidence applies only to these exact local macOS arm64 routes and
 does not qualify other profiles, targets, cores, hardware, browser runtimes,
 or releases.
 
+## Browser execution qualification
+
+The separate [browser-host guide](browser-host.md) qualifies Muhtari v0.11.1 at
+source `d58f125297c4d63a7a8108112a5eafff6f53a76a`, API 8 / ABI 1 / behavior 6,
+profile `muhtari-ntsc-v2`, and the explicit
+`muhtari-ntsc-battery-diagnostic` configuration through the relocated
+`libfuturo::web` consumer and one pinned Chrome for Testing Headless Shell
+route. It uses the generated 16,512-byte fixture recorded above and a separate
+seven-scenario browser-host inventory.
+
+This browser evidence is session-only: the battery remains in the live browser
+session, and the route exercises no browser save or snapshot API. Its audio
+checks observe the Web Audio graph rather than physical speaker output, and
+BFCache restoration is not qualified. The browser row does not expand the
+native snapshot contract above or promise other browsers, mobile or hardware
+support, broad Wasm support, a stable ABI, or a software release.
+
 ## Building and consuming the optional package
 
 The Muhtari profile is excluded from a normal default-off build. To build and
@@ -282,6 +299,8 @@ other joystick behavior, platform coverage, or the other environments listed
 above. The core remains linked in-process, and software release `0.1.0` remains
 unpublished.
 
-The initial qualification is limited to the exact local build and moved
-installation exercised by the recorded public consumer. It does not qualify
+The native qualification above is limited to the exact local build and moved
+installation exercised by its recorded public consumer. It does not qualify
 other source revisions, compilers, platforms, hosted CI or hardware behavior.
+Browser evidence has the separate exact scope stated in the [browser-host
+guide](browser-host.md).

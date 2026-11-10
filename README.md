@@ -16,6 +16,11 @@ checks, and failure controls.
 See [developer instructions](docs/development.md) for prerequisites, output
 locations, required modes, and evidence limits.
 
+To qualify the separate browser package and host, run
+[`./scripts/check-browser-package.sh`](scripts/check-browser-package.sh) from a
+clean checkout. The exact prerequisites, seven scenarios, report location and
+limits are in the [browser-host guide](docs/browser-host.md).
+
 The C examples are [`examples/synthetic/main.c`](examples/synthetic/main.c)
 and [`examples/muhtari/main.c`](examples/muhtari/main.c). They use the public SDK header at
 [`include/libfuturo/libfuturo.h`](include/libfuturo/libfuturo.h). The synthetic
@@ -53,8 +58,8 @@ power-loss durability. The Muhtari base-package check also proves that a
 default-off installed consumer needs no Muhtari artifacts or link dependency.
 No other target or hardware accuracy is qualified.
 
-The GitHub Actions workflow remains manual-only and gated by a repository
-variable. The previously approved hosted run covered the Phase 1 source
-candidate; no hosted dispatch has been made for the current real-session
-profile. See [CI activation](docs/ci-activation.md) for that historical run's
-source SHA, runner identity, test results, and cost policy.
+The native and Linux browser GitHub Actions workflows are configured for pull
+requests, pushes to `main`, manual dispatch, and merge-queue checks. See
+[CI activation](docs/ci-activation.md) for workflow details and the recorded
+hosted results. A local pass or workflow definition alone does not establish a
+hosted pass or required branch protection.
