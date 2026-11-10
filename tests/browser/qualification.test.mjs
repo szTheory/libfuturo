@@ -18,6 +18,52 @@ const expectedScenarios = [
   "host-ui",
 ];
 
+function consumerTimings() {
+  const ns = seconds => seconds * 1e9;
+  const interval = (start, end) => ({ start: ns(start), end: ns(end), unit: "nanoseconds" });
+  return {
+    schema_version: 1,
+    finalized: false,
+    clock_domains: {
+      outer: "host CLOCK_MONOTONIC via Perl Time::HiRes",
+      container: "SDK container CLOCK_MONOTONIC via Perl Time::HiRes",
+      scenarios: "Node qualification-process performance.now()",
+    },
+    stage_clock_domains: {
+      outer_setup_image_acquisition: "outer", docker_run: "outer",
+      package_configure: "container", package_build: "container",
+      package_install_relocation: "container", consumer_configure: "container",
+      consumer_build: "container", browser_setup: "container",
+      scenario_execution: "scenarios", scenarios: "scenarios", total: "outer",
+    },
+    durations_seconds: {
+      outer_setup_image_acquisition: 2, package_configure: 1, package_build: 2,
+      package_install_relocation: 3, consumer_configure: 1, consumer_build: 2,
+      browser_setup: 1, scenario_execution: null, scenarios: {}, docker_run: null, total: null,
+    },
+    intervals: {
+      outer_setup_image_acquisition: interval(0, 2), docker_run: null, total: null,
+      package_configure: interval(3, 4), package_build: interval(4, 6),
+      package_install_relocation: interval(6, 9), consumer_configure: interval(9, 10),
+      consumer_build: interval(10, 12), browser_setup: interval(12, 13), scenarios: {},
+    },
+    cache_observations: {
+      sdk_image: "verified-hit", browser_archive: "verified-hit", apt_packages: "not-claimed-unverified",
+    },
+    queue: {
+      status: "not-available-locally", seconds: null,
+      source: "hosted GitHub Actions run/job records only (Plan 03-05)",
+    },
+    nesting: {
+      total_includes: ["outer_setup_image_acquisition", "docker_run"],
+      docker_run_contains: ["package_configure", "package_build", "package_install_relocation",
+        "consumer_configure", "consumer_build", "browser_setup", "scenario_execution"],
+      scenario_execution: "sum-of-serial-scenario-intervals",
+      warning: "container and scenario stage durations are nested inside docker_run; do not add them to total",
+    },
+  };
+}
+
 function consumerReport() {
   const linkCommand = qualificationModule.parseGeneratedLinkCommand(
     "emcc -O3 -sENVIRONMENT=web -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16 -sEXIT_RUNTIME=0 CMakeFiles/libfuturo_web_consumer.dir/consumer.c.o -o artifacts/consumer.js /work/relocated/lib/libfuturo-web.a /work/relocated/lib/libmuhtari.a\n",
@@ -81,6 +127,7 @@ function consumerReport() {
       runtime_packages_classification: "installed-unpinned",
       runtime_packages: ["libc6=2.39-0ubuntu8", "libglib2.0-0t64=2.80.0-6ubuntu3.1"],
     },
+    timings: consumerTimings(),
   };
 }
 
@@ -214,7 +261,7 @@ test("runs every scenario once, serially, against one consumer identity", async 
     },
   });
 
-  assert.equal(report.status, "qualification-pass", report.failure?.validation_errors?.join("; ") ?? report.failure?.message);
+  assert.equal(report.status, "qualification-finalizing", report.failure?.validation_errors?.join("; ") ?? report.failure?.message);
   assert.deepEqual(calls, expectedScenarios);
   assert.deepEqual(report.results.map(result => result.scenario), expectedScenarios);
   assert.ok(report.results.every(result => result.attempt === 1));
@@ -311,12 +358,15 @@ async function makePassingRun(t) {
   const root = mkdtempSync(path.join(os.tmpdir(), "browser-qualification-valid-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const consumer = consumerReport();
+  const consumerReportPath = path.join(root, "consumer-report.json");
+  writeFileSync(consumerReportPath, JSON.stringify(consumer));
   const reportPath = path.join(root, "browser-qualification.json");
   const evidenceDirectory = path.join(root, "qualification");
-  const report = await runQualification({
+  const provisional = await runQualification({
     reportPath,
     evidenceDirectory,
     consumerReport: consumer,
+    consumerReportPath,
     runId: "run-valid-control-01",
     env: browserEnv,
     spawnScenario: async spec => {
@@ -330,6 +380,15 @@ async function makePassingRun(t) {
       };
     },
   });
+  assert.equal(provisional.status, "qualification-finalizing");
+  const cli = fileURLToPath(new URL("./qualification.mjs", import.meta.url));
+  const finalized = spawnSync(process.execPath,
+    [cli, "--finalize-timings", reportPath, consumerReportPath, "0", String(2e9), String(20e9)],
+    { encoding: "utf8" });
+  assert.equal(finalized.status, 0, finalized.stderr);
+  assert.match(finalized.stdout, /Qualification timing finalization: PASS/);
+  const report = JSON.parse(readFileSync(reportPath, "utf8"));
+  assert.equal(JSON.parse(readFileSync(consumerReportPath, "utf8")).browser.status, "qualification-pass");
   assert.equal(report.status, "qualification-pass", report.failure?.validation_errors?.join("; ") ?? report.failure?.message);
   return { root, reportPath, evidenceDirectory, report };
 }
@@ -342,6 +401,26 @@ function timingEvidence(aggregate) {
     result.elapsed_seconds,
   ]));
   const scenarioExecution = Object.values(scenarios).reduce((sum, value) => sum + value, 0);
+  const ns = seconds => seconds * 1e9;
+  const containerIntervals = {
+    package_configure: { start: ns(0), end: ns(1), unit: "nanoseconds" },
+    package_build: { start: ns(1), end: ns(3), unit: "nanoseconds" },
+    package_install_relocation: { start: ns(3), end: ns(6), unit: "nanoseconds" },
+    consumer_configure: { start: ns(6), end: ns(7), unit: "nanoseconds" },
+    consumer_build: { start: ns(7), end: ns(9), unit: "nanoseconds" },
+    browser_setup: { start: ns(9), end: ns(10), unit: "nanoseconds" },
+  };
+  const scenarioIntervals = {};
+  let scenarioStart = 0;
+  for (const result of aggregate.results) {
+    const duration = scenarios[result.scenario];
+    scenarioIntervals[result.scenario] = {
+      start: scenarioStart,
+      end: scenarioStart + duration * 1000,
+      unit: "milliseconds",
+    };
+    scenarioStart = scenarioIntervals[result.scenario].end;
+  }
   return {
     schema_version: 1,
     finalized: true,
@@ -375,6 +454,16 @@ function timingEvidence(aggregate) {
       scenario_execution: scenarioExecution,
       scenarios,
       total: 12,
+    },
+    intervals: {
+      outer_setup_image_acquisition: { start: 0, end: ns(2), unit: "nanoseconds" },
+      docker_run: { start: ns(2), end: ns(12), unit: "nanoseconds" },
+      total: { start: 0, end: ns(12), unit: "nanoseconds" },
+      ...containerIntervals,
+      scenarios: scenarioIntervals,
+    },
+    cache_observations: {
+      sdk_image: "verified-hit", browser_archive: "verified-hit", apt_packages: "not-claimed-unverified",
     },
     queue: {
       status: "not-available-locally",
@@ -410,6 +499,9 @@ test("rejects missing, invalid, and contradictory timing evidence", async t => {
     ["Docker duration contradiction", report => { report.timings.durations_seconds.docker_run = 11; }, /docker_run/],
     ["invented local queue time", report => { report.timings.queue = { status: "observed", seconds: 4, source: "local wall clock" }; }, /queue/],
     ["missing nesting contract", report => { delete report.timings.nesting; }, /nesting/],
+    ["missing stage boundary", report => { delete report.timings.intervals.consumer_configure; }, /consumer_configure/],
+    ["negative scenario boundary", report => { report.timings.intervals.scenarios.identity.start = -1; }, /identity/],
+    ["nonfinite outer boundary", report => { report.timings.intervals.total.end = NaN; }, /total/],
   ];
   for (const [name, mutate, expectedError] of mutations) {
     await t.test(name, () => {

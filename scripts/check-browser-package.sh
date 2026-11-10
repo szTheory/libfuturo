@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+monotonic_now_ns() {
+  perl -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC \
+    -e 'printf "%.0f\n", clock_gettime(CLOCK_MONOTONIC) * 1e9'
+}
+
+elapsed_seconds() {
+  awk -v start_ns="$1" -v end_ns="$2" \
+    'BEGIN { delta = (end_ns - start_ns) / 1000000000; if (delta < 0) exit 2; printf "%.6f\n", delta }'
+}
+
+readonly OUTER_ROUTE_START_NS="$(monotonic_now_ns)"
+
 readonly SDK_IMAGE='emscripten/emsdk:7.0.0@sha256:6bd7aef93408b10bf7b36642cb7c91119b302f720b9ec2d20439f73cf07fe894'
 readonly SDK_PLATFORM='linux/amd64'
 readonly CFT_VERSION='157.0.8103.50'
@@ -181,8 +193,10 @@ LOCAL_IMAGE_PLATFORM="$(docker image inspect --format '{{.Os}}/{{.Architecture}}
 LOCAL_IMAGE_REPO_DIGESTS="$(docker image inspect --format '{{json .RepoDigests}}' "$SDK_IMAGE" 2>/dev/null || true)"
 if [[ "$LOCAL_IMAGE_PLATFORM" == "$SDK_PLATFORM" &&
       "$LOCAL_IMAGE_REPO_DIGESTS" == *"@sha256:$PINNED_IMAGE_DIGEST"* ]]; then
+  SDK_IMAGE_CACHE_STATUS=verified-hit
   printf 'Reusing locally cached SDK image after exact digest and platform verification.\n'
 else
+  SDK_IMAGE_CACHE_STATUS=miss
   printf 'Fetching pinned SDK image because the exact digest/platform is not cached locally.\n'
   if ! docker pull --platform "$SDK_PLATFORM" "$SDK_IMAGE" >"$EVIDENCE_DIR/image-pull.log" 2>&1; then
     cat "$EVIDENCE_DIR/image-pull.log" >&2
@@ -201,11 +215,18 @@ if [[ "$RESOLVED_IMAGE_PLATFORM" != "$SDK_PLATFORM" ]]; then
 fi
 printf 'Resolved image platform: %s\n' "$RESOLVED_IMAGE_PLATFORM"
 
+readonly OUTER_SETUP_END_NS="$(monotonic_now_ns)"
+readonly OUTER_SETUP_SECONDS="$(elapsed_seconds "$OUTER_ROUTE_START_NS" "$OUTER_SETUP_END_NS")"
+
 set +e
 docker run --rm --platform "$SDK_PLATFORM" \
   -e LIBFUTURO_SDK_IMAGE="$SDK_IMAGE" \
   -e LIBFUTURO_SDK_PLATFORM="$SDK_PLATFORM" \
   -e LIBFUTURO_SDK_RESOLVED_PLATFORM="$RESOLVED_IMAGE_PLATFORM" \
+  -e LIBFUTURO_OUTER_SETUP_SECONDS="$OUTER_SETUP_SECONDS" \
+  -e LIBFUTURO_OUTER_SETUP_START_NS="$OUTER_ROUTE_START_NS" \
+  -e LIBFUTURO_OUTER_SETUP_END_NS="$OUTER_SETUP_END_NS" \
+  -e LIBFUTURO_SDK_IMAGE_CACHE_STATUS="$SDK_IMAGE_CACHE_STATUS" \
   -e LIBFUTURO_SOURCE_REVISION="$SOURCE_REVISION" \
   -e LIBFUTURO_SOURCE_TREE="$SOURCE_TREE" \
   -e LIBFUTURO_RUNNER_OBSERVATIONS=/work/evidence/runner-observations.json \
@@ -232,6 +253,23 @@ docker run --rm --platform "$SDK_PLATFORM" \
   "$SDK_IMAGE" \
   bash -lc '
     set -euo pipefail
+
+    monotonic_now_ns() {
+      perl -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC \
+        -e '"'"'printf "%.0f\n", clock_gettime(CLOCK_MONOTONIC) * 1e9'"'"'
+    }
+
+    elapsed_seconds() {
+      awk -v start_ns="$1" -v end_ns="$2" \
+        '"'"'BEGIN { delta = (end_ns - start_ns) / 1000000000; if (delta < 0) exit 2; printf "%.6f\n", delta }'"'"'
+    }
+
+    PACKAGE_CONFIGURE_SECONDS=0
+    PACKAGE_BUILD_SECONDS=0
+    PACKAGE_INSTALL_RELOCATION_SECONDS=0
+    CONSUMER_CONFIGURE_SECONDS=0
+    CONSUMER_BUILD_SECONDS=0
+    BROWSER_SETUP_SECONDS=0
     printf "SDK image: %s\n" "$LIBFUTURO_SDK_IMAGE"
     printf "Requested platform: %s\n" "$LIBFUTURO_SDK_PLATFORM"
     printf "Container architecture: %s\n" "$(uname -m)"
@@ -250,6 +288,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
         -DLIBFUTURO_WEB_TEST_PREFIX=/work/relocated
       )
     fi
+    PACKAGE_CONFIGURE_START_NS="$(monotonic_now_ns)"
     emcmake cmake -S /src -B /work/build \
       -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
@@ -263,13 +302,18 @@ docker run --rm --platform "$SDK_PLATFORM" \
       "-DLIBFUTURO_WEB_SDK_PLATFORM=$LIBFUTURO_SDK_PLATFORM" \
       "-DLIBFUTURO_WEB_SOURCE_REVISION=$LIBFUTURO_SOURCE_REVISION" \
       "${CONFIGURE_PACKAGE_FLAGS[@]}"
+    PACKAGE_CONFIGURE_END_NS="$(monotonic_now_ns)"
+    PACKAGE_CONFIGURE_SECONDS="$(elapsed_seconds "$PACKAGE_CONFIGURE_START_NS" "$PACKAGE_CONFIGURE_END_NS")"
 
     printf "\nEffective CMake compiler and flags:\n"
     grep -E "^(CMAKE_C_COMPILER:FILEPATH|CMAKE_C_COMPILER:STRING|CMAKE_C_FLAGS(:|_)|CMAKE_EXE_LINKER_FLAGS(:|_)|CMAKE_STATIC_LINKER_FLAGS(:|_)|CMAKE_SYSTEM_NAME:|CMAKE_SYSTEM_PROCESSOR:)" /work/build/CMakeCache.txt || true
     printf "\nActual selected source compile commands:\n"
     grep -n -A 4 -E "src/(synthetic|muhtari_adapter)\\.c|muhtari-src/.*/src/.*\\.c" /work/build/compile_commands.json
 
+    PACKAGE_BUILD_START_NS="$(monotonic_now_ns)"
     cmake --build /work/build --target libfuturo_web --verbose
+    PACKAGE_BUILD_END_NS="$(monotonic_now_ns)"
+    PACKAGE_BUILD_SECONDS="$(elapsed_seconds "$PACKAGE_BUILD_START_NS" "$PACKAGE_BUILD_END_NS")"
 
     test -s /work/build/libfuturo-web.a
     find /work/build/CMakeFiles/libfuturo_web.dir -type f \
@@ -283,6 +327,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
     ctest --test-dir /work/build -R "^web_package_graph$" --output-on-failure
 
     if [[ "$LIBFUTURO_BUILD_PACKAGE" == true ]]; then
+      PACKAGE_INSTALL_START_NS="$(monotonic_now_ns)"
       cmake --build /work/build --target web_snapshot_identity_probe --verbose
       ctest --test-dir /work/build -R "^web_snapshot_cross_runtime_identity$" --output-on-failure
       cmake --install /work/build --prefix /work/stage
@@ -296,6 +341,8 @@ docker run --rm --platform "$SDK_PLATFORM" \
       fi
       mv /work/stage /work/relocated
       ctest --test-dir /work/build -R "^web_package_export$" --output-on-failure
+      PACKAGE_INSTALL_END_NS="$(monotonic_now_ns)"
+      PACKAGE_INSTALL_RELOCATION_SECONDS="$(elapsed_seconds "$PACKAGE_INSTALL_START_NS" "$PACKAGE_INSTALL_END_NS")"
     fi
 
     if [[ "$LIBFUTURO_BUILD_CONSUMER" == true ]]; then
@@ -317,6 +364,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
       test ! -e /work/stage
       test -d /work/relocated
 
+      CONSUMER_CONFIGURE_START_NS="$(monotonic_now_ns)"
       emcmake cmake -S /work/consumer-source -B /work/consumer-build \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF \
@@ -331,7 +379,12 @@ docker run --rm --platform "$SDK_PLATFORM" \
         "-DEXPECTED_SDK_IMAGE=$LIBFUTURO_SDK_IMAGE" \
         "-DEXPECTED_SDK_PLATFORM=$LIBFUTURO_SDK_PLATFORM" \
         -DEXPECTED_FIXTURE_SHA256=136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e
+      CONSUMER_CONFIGURE_END_NS="$(monotonic_now_ns)"
+      CONSUMER_CONFIGURE_SECONDS="$(elapsed_seconds "$CONSUMER_CONFIGURE_START_NS" "$CONSUMER_CONFIGURE_END_NS")"
+      CONSUMER_BUILD_START_NS="$(monotonic_now_ns)"
       cmake --build /work/consumer-build --target libfuturo_web_consumer --verbose
+      CONSUMER_BUILD_END_NS="$(monotonic_now_ns)"
+      CONSUMER_BUILD_SECONDS="$(elapsed_seconds "$CONSUMER_BUILD_START_NS" "$CONSUMER_BUILD_END_NS")"
 
       test -s /work/consumer-build/artifacts/consumer.js
       test -s /work/consumer-build/artifacts/consumer.wasm
@@ -375,6 +428,21 @@ docker run --rm --platform "$SDK_PLATFORM" \
       CONTAINER_OS_NAME=${CONTAINER_OS_NAME}
       export LIBFUTURO_WEB_BUILD_ID WEB_ARCHIVE_SHA256 MUHTARI_ARCHIVE_SHA256 \
         CONSUMER_JS_SHA256 CONSUMER_HOST_SHA256 CONSUMER_WASM_SHA256 EMCC_VERSION CONTAINER_ARCH CONTAINER_OS_NAME
+      export LIBFUTURO_TIMING_PACKAGE_CONFIGURE_SECONDS="$PACKAGE_CONFIGURE_SECONDS" \
+        LIBFUTURO_TIMING_PACKAGE_BUILD_SECONDS="$PACKAGE_BUILD_SECONDS" \
+        LIBFUTURO_TIMING_PACKAGE_INSTALL_RELOCATION_SECONDS="$PACKAGE_INSTALL_RELOCATION_SECONDS" \
+        LIBFUTURO_TIMING_CONSUMER_CONFIGURE_SECONDS="$CONSUMER_CONFIGURE_SECONDS" \
+        LIBFUTURO_TIMING_CONSUMER_BUILD_SECONDS="$CONSUMER_BUILD_SECONDS" \
+        LIBFUTURO_TIMING_PACKAGE_CONFIGURE_START_NS="$PACKAGE_CONFIGURE_START_NS" \
+        LIBFUTURO_TIMING_PACKAGE_CONFIGURE_END_NS="$PACKAGE_CONFIGURE_END_NS" \
+        LIBFUTURO_TIMING_PACKAGE_BUILD_START_NS="$PACKAGE_BUILD_START_NS" \
+        LIBFUTURO_TIMING_PACKAGE_BUILD_END_NS="$PACKAGE_BUILD_END_NS" \
+        LIBFUTURO_TIMING_PACKAGE_INSTALL_START_NS="$PACKAGE_INSTALL_START_NS" \
+        LIBFUTURO_TIMING_PACKAGE_INSTALL_END_NS="$PACKAGE_INSTALL_END_NS" \
+        LIBFUTURO_TIMING_CONSUMER_CONFIGURE_START_NS="$CONSUMER_CONFIGURE_START_NS" \
+        LIBFUTURO_TIMING_CONSUMER_CONFIGURE_END_NS="$CONSUMER_CONFIGURE_END_NS" \
+        LIBFUTURO_TIMING_CONSUMER_BUILD_START_NS="$CONSUMER_BUILD_START_NS" \
+        LIBFUTURO_TIMING_CONSUMER_BUILD_END_NS="$CONSUMER_BUILD_END_NS"
       cp /work/consumer-build/CMakeFiles/libfuturo_web_consumer.dir/link.txt /work/evidence/generated-link-command.txt
       node --input-type=module -e "\
         const { readFileSync, writeFileSync } = await import(\"node:fs\");\
@@ -388,6 +456,17 @@ docker run --rm --platform "$SDK_PLATFORM" \
           source_snapshot_kind: process.env.LIBFUTURO_SOURCE_SNAPSHOT,\
           outer_runner: observations.outer_runner, docker_daemon: observations.docker_daemon,\
           container: { os_name: process.env.CONTAINER_OS_NAME, architecture: process.env.CONTAINER_ARCH, node_version: process.version, node_platform: process.platform, node_architecture: process.arch, node_versions: process.versions },\
+          timings: {\
+            schema_version: 1, finalized: false,\
+            clock_domains: { outer: \"host CLOCK_MONOTONIC via Perl Time::HiRes\", container: \"SDK container CLOCK_MONOTONIC via Perl Time::HiRes\", scenarios: \"Node qualification-process performance.now()\" },\
+            stage_clock_domains: { outer_setup_image_acquisition: \"outer\", docker_run: \"outer\", package_configure: \"container\", package_build: \"container\", package_install_relocation: \"container\", consumer_configure: \"container\", consumer_build: \"container\", browser_setup: \"container\", scenario_execution: \"scenarios\", scenarios: \"scenarios\", total: \"outer\" },\
+            durations_seconds: { outer_setup_image_acquisition: Number(process.env.LIBFUTURO_OUTER_SETUP_SECONDS), package_configure: Number(process.env.LIBFUTURO_TIMING_PACKAGE_CONFIGURE_SECONDS), package_build: Number(process.env.LIBFUTURO_TIMING_PACKAGE_BUILD_SECONDS), package_install_relocation: Number(process.env.LIBFUTURO_TIMING_PACKAGE_INSTALL_RELOCATION_SECONDS), consumer_configure: Number(process.env.LIBFUTURO_TIMING_CONSUMER_CONFIGURE_SECONDS), consumer_build: Number(process.env.LIBFUTURO_TIMING_CONSUMER_BUILD_SECONDS), browser_setup: null, scenario_execution: null, scenarios: {}, docker_run: null, total: null },\
+            intervals: { outer_setup_image_acquisition: { start: Number(process.env.LIBFUTURO_OUTER_SETUP_START_NS), end: Number(process.env.LIBFUTURO_OUTER_SETUP_END_NS), unit: \"nanoseconds\" }, docker_run: null, total: null, package_configure: { start: Number(process.env.LIBFUTURO_TIMING_PACKAGE_CONFIGURE_START_NS), end: Number(process.env.LIBFUTURO_TIMING_PACKAGE_CONFIGURE_END_NS), unit: \"nanoseconds\" }, package_build: { start: Number(process.env.LIBFUTURO_TIMING_PACKAGE_BUILD_START_NS), end: Number(process.env.LIBFUTURO_TIMING_PACKAGE_BUILD_END_NS), unit: \"nanoseconds\" }, package_install_relocation: { start: Number(process.env.LIBFUTURO_TIMING_PACKAGE_INSTALL_START_NS), end: Number(process.env.LIBFUTURO_TIMING_PACKAGE_INSTALL_END_NS), unit: \"nanoseconds\" }, consumer_configure: { start: Number(process.env.LIBFUTURO_TIMING_CONSUMER_CONFIGURE_START_NS), end: Number(process.env.LIBFUTURO_TIMING_CONSUMER_CONFIGURE_END_NS), unit: \"nanoseconds\" }, consumer_build: { start: Number(process.env.LIBFUTURO_TIMING_CONSUMER_BUILD_START_NS), end: Number(process.env.LIBFUTURO_TIMING_CONSUMER_BUILD_END_NS), unit: \"nanoseconds\" }, browser_setup: null, scenarios: {} },\
+            cache_observations: { sdk_image: process.env.LIBFUTURO_SDK_IMAGE_CACHE_STATUS, browser_archive: \"not-observed\", apt_packages: \"not-claimed-unverified\" },\
+            queue: { status: \"not-available-locally\", seconds: null, source: \"hosted GitHub Actions run/job records only (Plan 03-05)\" },\
+            nesting: { total_includes: [\"outer_setup_image_acquisition\", \"docker_run\"], docker_run_contains: [\"package_configure\", \"package_build\", \"package_install_relocation\", \"consumer_configure\", \"consumer_build\", \"browser_setup\", \"scenario_execution\"], scenario_execution: \"sum-of-serial-scenario-intervals\", warning: \"container and scenario stage durations are nested inside docker_run; do not add them to total\" }\
+          },\
+
           package: { target: \"libfuturo::web\", core: \"muhtari\", core_version: \"0.11.1\", core_source_revision: \"d58f125297c4d63a7a8108112a5eafff6f53a76a\", api_revision: 8, abi_revision: 1, behavior_revision: 6, profile: \"muhtari-ntsc-v2\", configuration: \"muhtari-ntsc-battery-diagnostic\", libfuturo_build_id: process.env.LIBFUTURO_WEB_BUILD_ID, archive_sha256: process.env.WEB_ARCHIVE_SHA256, core_archive_sha256: process.env.MUHTARI_ARCHIVE_SHA256 },\
           fixture_metadata: { id: \"generated-muhtari-a78-api8-v1\", bytes: 16512, sha256: \"136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e\", loaded_or_read: false },\
           sdk: { image: process.env.LIBFUTURO_SDK_IMAGE, requested_platform: process.env.LIBFUTURO_SDK_PLATFORM, resolved_platform: process.env.LIBFUTURO_SDK_RESOLVED_PLATFORM, container_architecture: process.env.CONTAINER_ARCH, compiler: process.env.EMCC_VERSION },\
@@ -403,13 +482,16 @@ docker run --rm --platform "$SDK_PLATFORM" \
         printf "Official browser artifact: Chrome for Testing headless shell %s (%s)\\n" \
           "$LIBFUTURO_CFT_VERSION" "$LIBFUTURO_CFT_ARCHIVE"
         BROWSER_START_SECONDS=$(date +%s)
+        BROWSER_SETUP_START_NS="$(monotonic_now_ns)"
         CHROME_ARCHIVE="$LIBFUTURO_BROWSER_CACHE_DIR/chrome-headless-shell-linux64-${LIBFUTURO_CFT_VERSION}.zip"
         CHROME_DOWNLOAD=/work/evidence/chrome-headless-shell-linux64.download.zip
         CHROME_ROOT=/work/chrome
+        CFT_CACHE_STATUS=downloaded
         CFT_DOWNLOAD_START_SECONDS=$(date +%s)
         if [[ -s "$CHROME_ARCHIVE" ]]; then
           CACHED_CFT_SHA256=$(sha256sum "$CHROME_ARCHIVE" | cut -d " " -f 1)
           if [[ "$CACHED_CFT_SHA256" == "$LIBFUTURO_CFT_SHA256" ]]; then
+            CFT_CACHE_STATUS=verified-hit
             printf "Reused cached official browser archive after SHA-256 verification.\\n"
           else
             printf "Cached official browser archive failed SHA-256; downloading the pinned artifact.\\n"
@@ -516,6 +598,13 @@ docker run --rm --platform "$SDK_PLATFORM" \
           report.browser = { status: \"browser-setup-pass\", version: process.env.LIBFUTURO_CFT_VERSION, archive_sha256: process.env.LIBFUTURO_CFT_SHA256, release_revision: process.env.LIBFUTURO_CFT_REVISION, requested_platform: process.env.LIBFUTURO_SDK_PLATFORM, runtime_packages_classification: \"installed-unpinned\", runtime_packages: readFileSync(\"/work/evidence/browser-runtime-packages.txt\", \"utf8\").trimEnd().split(\"\\n\") };\
           writeFileSync(reportPath, JSON.stringify(report, null, 2) + \"\\n\", { mode: 0o600 });\
         "
+        BROWSER_SETUP_END_NS="$(monotonic_now_ns)"
+        BROWSER_SETUP_SECONDS="$(elapsed_seconds "$BROWSER_SETUP_START_NS" "$BROWSER_SETUP_END_NS")"
+        export LIBFUTURO_TIMING_BROWSER_SETUP_SECONDS="$BROWSER_SETUP_SECONDS"
+        export LIBFUTURO_TIMING_BROWSER_SETUP_START_NS="$BROWSER_SETUP_START_NS" \
+          LIBFUTURO_TIMING_BROWSER_SETUP_END_NS="$BROWSER_SETUP_END_NS" \
+          LIBFUTURO_BROWSER_ARCHIVE_CACHE_STATUS="$CFT_CACHE_STATUS"
+        node -e "const fs=require(\"node:fs\"); const p=\"/work/evidence/consumer-report.json\"; const r=JSON.parse(fs.readFileSync(p,\"utf8\")); r.timings.durations_seconds.browser_setup=Number(process.env.LIBFUTURO_TIMING_BROWSER_SETUP_SECONDS); r.timings.intervals.browser_setup={start:Number(process.env.LIBFUTURO_TIMING_BROWSER_SETUP_START_NS),end:Number(process.env.LIBFUTURO_TIMING_BROWSER_SETUP_END_NS),unit:\"nanoseconds\"}; r.timings.cache_observations.browser_archive=process.env.LIBFUTURO_BROWSER_ARCHIVE_CACHE_STATUS; fs.writeFileSync(p,JSON.stringify(r,null,2)+\"\\n\",{mode:0o600});"
         export LIBFUTURO_BROWSER_BINARY="$CHROME_BINARY"
         export LIBFUTURO_BROWSER_VERSION="$LIBFUTURO_CFT_VERSION"
         export LIBFUTURO_BROWSER_ARCHIVE="$CHROME_ARCHIVE"
@@ -532,8 +621,6 @@ docker run --rm --platform "$SDK_PLATFORM" \
           export LIBFUTURO_BROWSER_QUALIFICATION_REPORT=/work/evidence/browser-qualification.json
           export LIBFUTURO_BROWSER_QUALIFICATION_EVIDENCE=/work/evidence/qualification
           node /src/tests/browser/qualification.mjs --run
-          node /src/tests/browser/qualification.mjs --validate \
-            /work/evidence/browser-qualification.json
         else
           export LIBFUTURO_BROWSER_REPORT=/work/evidence/browser-report.json
           export LIBFUTURO_BROWSER_PROCESS_LOG=/work/evidence/browser-process.log
@@ -559,6 +646,13 @@ if (( route_status != 0 )); then
   printf 'error: Emscripten package compile failed (status %s); diagnostics: %s\n' \
     "$route_status" "${ROUTE_LOG#"$ROOT_DIR"/}" >&2
   exit "$route_status"
+fi
+
+if [[ "$RUN_BROWSER" == true && "$RUN_FULL_SUITE" == true ]]; then
+  OUTER_ROUTE_END_NS="$(monotonic_now_ns)"
+  node "$SOURCE_DIR/tests/browser/qualification.mjs" --finalize-timings \
+    "$EVIDENCE_DIR/browser-qualification.json" "$EVIDENCE_DIR/consumer-report.json" \
+    "$OUTER_ROUTE_START_NS" "$OUTER_SETUP_END_NS" "$OUTER_ROUTE_END_NS"
 fi
 
 printf 'Result: PASS; compile log: %s\n' "${ROUTE_LOG#"$ROOT_DIR"/}"

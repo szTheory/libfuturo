@@ -39,6 +39,35 @@ const SCENARIO_EVIDENCE_KEY = Object.freeze({
   "host-ui": ["ui"],
 });
 
+const TIMING_STAGE_DOMAINS = Object.freeze({
+  outer_setup_image_acquisition: "outer",
+  docker_run: "outer",
+  package_configure: "container",
+  package_build: "container",
+  package_install_relocation: "container",
+  consumer_configure: "container",
+  consumer_build: "container",
+  browser_setup: "container",
+  scenario_execution: "scenarios",
+  scenarios: "scenarios",
+  total: "outer",
+});
+
+const TIMING_CLOCK_DOMAINS = Object.freeze({
+  outer: "host CLOCK_MONOTONIC via Perl Time::HiRes",
+  container: "SDK container CLOCK_MONOTONIC via Perl Time::HiRes",
+  scenarios: "Node qualification-process performance.now()",
+});
+
+const TIMING_NESTING = Object.freeze({
+  total_includes: ["outer_setup_image_acquisition", "docker_run"],
+  docker_run_contains: ["package_configure", "package_build",
+    "package_install_relocation", "consumer_configure", "consumer_build",
+    "browser_setup", "scenario_execution"],
+  scenario_execution: "sum-of-serial-scenario-intervals",
+  warning: "container and scenario stage durations are nested inside docker_run; do not add them to total",
+});
+
 function objectLike(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -680,7 +709,162 @@ function reportIdentityErrors(identity, browserReport) {
   return errors;
 }
 
-export function validateAggregate(aggregate, { baseDirectory = process.cwd() } = {}) {
+function timingErrors(timings, { allowProvisional = false, results = [] } = {}) {
+  const errors = [];
+  if (!objectLike(timings)) return ["timings must be a JSON object"];
+  if (timings.schema_version !== 1) errors.push("timings schema_version is unsupported");
+  if (allowProvisional ? timings.finalized !== false : timings.finalized !== true) {
+    errors.push(`timings finalized must be ${allowProvisional ? "false for internal provisional validation" : "true"}`);
+  }
+  for (const [domain, description] of Object.entries(TIMING_CLOCK_DOMAINS)) {
+    if (timings.clock_domains?.[domain] !== description) {
+      errors.push(`timings clock_domains.${domain} does not match the declared monotonic clock`);
+    }
+  }
+  for (const [stage, domain] of Object.entries(TIMING_STAGE_DOMAINS)) {
+    if (timings.stage_clock_domains?.[stage] !== domain) {
+      errors.push(`timings stage_clock_domains.${stage} does not match its declared domain`);
+    }
+  }
+  if (!objectLike(timings.clock_domains) ||
+      Object.keys(timings.clock_domains).length !== Object.keys(TIMING_CLOCK_DOMAINS).length) {
+    errors.push("timings clock_domains has missing or unexpected fields");
+  }
+  if (!objectLike(timings.stage_clock_domains) ||
+      Object.keys(timings.stage_clock_domains).length !== Object.keys(TIMING_STAGE_DOMAINS).length) {
+    errors.push("timings stage_clock_domains has missing or unexpected fields");
+  }
+
+  const durations = timings.durations_seconds;
+  if (!objectLike(durations)) return [...errors, "timings durations_seconds must be a JSON object"];
+  const required = [
+    "outer_setup_image_acquisition", "package_configure", "package_build",
+    "package_install_relocation", "consumer_configure", "consumer_build",
+    "browser_setup", "scenario_execution", "docker_run", "total",
+  ];
+  const provisionalNulls = new Set(["docker_run", "total"]);
+  for (const name of required) {
+    const value = durations[name];
+    const provisional = allowProvisional && provisionalNulls.has(name) && value === null;
+    if (!provisional && (!Number.isFinite(value) || value < 0)) {
+      errors.push(`timings ${name} duration must be a finite non-negative number`);
+    }
+  }
+  if (!objectLike(durations.scenarios)) {
+    errors.push("timings scenarios duration map is missing");
+  } else {
+    const names = Object.keys(durations.scenarios);
+    if (JSON.stringify(names) !== JSON.stringify(SCENARIO_INVENTORY)) {
+      errors.push("timings scenario durations do not match the required ordered inventory");
+    }
+    for (const scenario of SCENARIO_INVENTORY) {
+      const duration = durations.scenarios[scenario];
+      if (!Number.isFinite(duration) || duration < 0) {
+        errors.push(`timings ${scenario} duration must be a finite non-negative number`);
+      }
+      const result = results.find(item => item?.scenario === scenario);
+      if (result && Number.isFinite(duration) && Number.isFinite(result.elapsed_seconds) &&
+          Math.abs(duration - result.elapsed_seconds) > 0.005) {
+        errors.push(`timings ${scenario} duration does not match its scenario result`);
+      }
+    }
+    const scenarioTotal = Object.values(durations.scenarios).every(Number.isFinite)
+      ? Object.values(durations.scenarios).reduce((sum, value) => sum + value, 0)
+      : null;
+    if (scenarioTotal !== null && Number.isFinite(durations.scenario_execution) &&
+        Math.abs(scenarioTotal - durations.scenario_execution) > 0.002) {
+      errors.push("timings scenario_execution does not equal the sum of scenario durations");
+    }
+  }
+
+  const intervals = timings.intervals;
+  if (!objectLike(intervals)) {
+    errors.push("timings intervals must preserve the observed stage boundaries");
+  } else {
+    const intervalSpecs = [
+      ["outer_setup_image_acquisition", "nanoseconds"],
+      ["docker_run", "nanoseconds"], ["total", "nanoseconds"],
+      ["package_configure", "nanoseconds"], ["package_build", "nanoseconds"],
+      ["package_install_relocation", "nanoseconds"], ["consumer_configure", "nanoseconds"],
+      ["consumer_build", "nanoseconds"], ["browser_setup", "nanoseconds"],
+    ];
+    for (const [name, unit] of intervalSpecs) {
+      const interval = intervals[name];
+      const provisional = allowProvisional && provisionalNulls.has(name) && interval === null;
+      if (provisional) continue;
+      if (!objectLike(interval) || interval.unit !== unit ||
+          !Number.isFinite(interval.start) || interval.start < 0 ||
+          !Number.isFinite(interval.end) || interval.end < interval.start) {
+        errors.push(`timings ${name} boundary interval is missing or invalid`);
+        continue;
+      }
+      const seconds = (interval.end - interval.start) / (unit === "nanoseconds" ? 1e9 : 1e3);
+      if (Number.isFinite(durations[name]) && Math.abs(seconds - durations[name]) > 0.002) {
+        errors.push(`timings ${name} duration contradicts its boundaries`);
+      }
+    }
+    const scenarioIntervals = intervals.scenarios;
+    if (!objectLike(scenarioIntervals) ||
+        JSON.stringify(Object.keys(scenarioIntervals)) !== JSON.stringify(SCENARIO_INVENTORY)) {
+      errors.push("timings scenario boundary map is missing or incomplete");
+    } else {
+      let previousEnd = -Infinity;
+      for (const scenario of SCENARIO_INVENTORY) {
+        const interval = scenarioIntervals[scenario];
+        if (!objectLike(interval) || interval.unit !== "milliseconds" ||
+            !Number.isFinite(interval.start) || interval.start < 0 ||
+            !Number.isFinite(interval.end) || interval.end < interval.start) {
+          errors.push(`timings ${scenario} boundary interval is missing or invalid`);
+          continue;
+        }
+        if (interval.start < previousEnd) errors.push(`timings ${scenario} boundary overlaps the prior serial scenario`);
+        previousEnd = interval.end;
+        const seconds = (interval.end - interval.start) / 1000;
+        if (Number.isFinite(durations.scenarios?.[scenario]) &&
+            Math.abs(seconds - durations.scenarios[scenario]) > 0.002) {
+          errors.push(`timings ${scenario} duration contradicts its boundaries`);
+        }
+      }
+    }
+  }
+
+  if (durations.scenario_execution !== null &&
+      Number.isFinite(durations.scenario_execution)) {
+    const nestedStages = required.filter(name => !["outer_setup_image_acquisition", "docker_run", "total"].includes(name));
+    const nestedDuration = nestedStages.reduce((sum, name) =>
+      sum + (Number.isFinite(durations[name]) ? durations[name] : 0), 0);
+    if (Number.isFinite(durations.docker_run) && nestedDuration > durations.docker_run + 0.1) {
+      errors.push("timings nested container/scenario stages exceed docker_run");
+    }
+  }
+  if (Number.isFinite(durations.total) && Number.isFinite(durations.outer_setup_image_acquisition) &&
+      durations.total + 0.002 < durations.outer_setup_image_acquisition) {
+    errors.push("timings total is shorter than outer setup/image acquisition");
+  }
+  if (Number.isFinite(durations.total) && Number.isFinite(durations.docker_run) &&
+      Number.isFinite(durations.outer_setup_image_acquisition) &&
+      Math.abs(durations.total - durations.outer_setup_image_acquisition - durations.docker_run) > 0.002) {
+    errors.push("timings docker_run and outer setup do not add to total");
+  }
+
+  if (JSON.stringify(timings.nesting) !== JSON.stringify(TIMING_NESTING)) {
+    errors.push("timings nesting contract is missing or contradictory");
+  }
+  if (!objectLike(timings.queue) || timings.queue.status !== "not-available-locally" ||
+      timings.queue.seconds !== null ||
+      timings.queue.source !== "hosted GitHub Actions run/job records only (Plan 03-05)") {
+    errors.push("timings queue must remain unavailable locally until hosted run/job records exist");
+  }
+  const cache = timings.cache_observations;
+  if (!objectLike(cache) || !["verified-hit", "miss"].includes(cache.sdk_image) ||
+      !["verified-hit", "downloaded"].includes(cache.browser_archive) ||
+      cache.apt_packages !== "not-claimed-unverified") {
+    errors.push("timings cache observations must reflect only the existing digest-verified image/archive caches");
+  }
+  return errors;
+}
+
+export function validateAggregate(aggregate, { baseDirectory = process.cwd(), allowProvisionalTimings = false } = {}) {
   const errors = [];
   if (!objectLike(aggregate)) return { valid: false, errors: ["aggregate must be a JSON object"] };
   if (aggregate.schema_version !== REPORT_SCHEMA_VERSION) errors.push("schema_version is unsupported");
@@ -695,6 +879,10 @@ export function validateAggregate(aggregate, { baseDirectory = process.cwd() } =
   }
   const aggregateIdentityErrors = identityErrors(aggregate.identity);
   errors.push(...aggregateIdentityErrors);
+  errors.push(...timingErrors(aggregate.timings, {
+    allowProvisional: allowProvisionalTimings,
+    results: Array.isArray(aggregate.results) ? aggregate.results : [],
+  }));
   if (!Array.isArray(aggregate.scenario_inventory) ||
       JSON.stringify(aggregate.scenario_inventory) !== JSON.stringify(SCENARIO_INVENTORY)) {
     errors.push("scenario_inventory does not exactly match the required ordered inventory");
@@ -795,6 +983,69 @@ export function validateAggregate(aggregate, { baseDirectory = process.cwd() } =
 
 function relativeEvidencePath(reportPath, absolutePath) {
   return path.relative(path.dirname(reportPath), absolutePath).split(path.sep).join("/");
+}
+
+function aggregateTimingEvidence(consumerTimings, results, scenarioIntervals) {
+  const timings = clone(consumerTimings);
+  const durations = { ...timings.durations_seconds };
+  const scenarioDurations = Object.fromEntries(results.map(result => [result.scenario, result.elapsed_seconds]));
+  const completeScenarioDurations = SCENARIO_INVENTORY.every(name => Number.isFinite(scenarioDurations[name]));
+  durations.scenarios = scenarioDurations;
+  durations.scenario_execution = completeScenarioDurations
+    ? Object.values(scenarioDurations).reduce((sum, value) => sum + value, 0)
+    : null;
+  durations.docker_run = null;
+  durations.total = null;
+  const intervals = { ...timings.intervals, scenarios: scenarioIntervals, docker_run: null, total: null };
+  return {
+    ...timings,
+    finalized: false,
+    durations_seconds: durations,
+    intervals,
+    clock_domains: clone(TIMING_CLOCK_DOMAINS),
+    stage_clock_domains: clone(TIMING_STAGE_DOMAINS),
+    nesting: clone(TIMING_NESTING),
+  };
+}
+
+export function finalizeAggregateTimings(reportPath, outerStartNs, outerSetupEndNs, outerEndNs, consumerReportPath = null) {
+  const values = [outerStartNs, outerSetupEndNs, outerEndNs].map(Number);
+  if (values.some(value => !Number.isFinite(value) || value < 0) ||
+      values[1] < values[0] || values[2] < values[1]) {
+    throw new Error("outer monotonic timing boundaries are invalid");
+  }
+  const [start, setupEnd, end] = values;
+  const aggregate = JSON.parse(readFileSync(reportPath, "utf8"));
+  if (!objectLike(aggregate.timings) || aggregate.status !== "qualification-finalizing") {
+    throw new Error("only a validated provisional aggregate can be finalized");
+  }
+  aggregate.status = "qualification-pass";
+  aggregate.timings.finalized = true;
+  aggregate.timings.durations_seconds.outer_setup_image_acquisition = (setupEnd - start) / 1e9;
+  aggregate.timings.durations_seconds.docker_run = (end - setupEnd) / 1e9;
+  aggregate.timings.durations_seconds.total = (end - start) / 1e9;
+  aggregate.timings.intervals.outer_setup_image_acquisition = {
+    start, end: setupEnd, unit: "nanoseconds",
+  };
+  aggregate.timings.intervals.docker_run = {
+    start: setupEnd, end, unit: "nanoseconds",
+  };
+  aggregate.timings.intervals.total = { start, end, unit: "nanoseconds" };
+  const validation = validateAggregate(aggregate, { baseDirectory: path.dirname(reportPath) });
+  if (!validation.valid) {
+    throw new Error(`final timing validation failed: ${validation.errors.join("; ")}`);
+  }
+  if (consumerReportPath && existsSync(consumerReportPath)) {
+    const consumerReport = JSON.parse(readFileSync(consumerReportPath, "utf8"));
+    if (consumerReport.browser?.status !== "qualification-finalizing") {
+      throw new Error("consumer report is not awaiting final qualification timing");
+    }
+    consumerReport.browser.status = "qualification-pass";
+    consumerReport.browser.elapsed_seconds = aggregate.elapsed_seconds;
+    atomicWriteJson(consumerReportPath, consumerReport);
+  }
+  atomicWriteJson(reportPath, aggregate);
+  return aggregate;
 }
 
 function atomicWriteJson(filePath, value) {
@@ -938,6 +1189,7 @@ export async function runQualification({
   signal,
   timeoutMs = CHILD_TIMEOUT_MS,
   now = () => new Date(),
+  monotonicNow = () => performance.now(),
   emit = () => {},
 } = {}) {
   if (!nonEmptyString(reportPath) || !nonEmptyString(evidenceDirectory)) {
@@ -968,7 +1220,8 @@ export async function runQualification({
   };
   mkdirSync(evidenceDirectory, { recursive: true });
   atomicWriteJson(reportPath, report);
-  const startedClock = now().getTime();
+  const startedClock = monotonicNow();
+  const scenarioIntervals = {};
   let failureMessage = null;
 
   for (let index = 0; index < SCENARIO_INVENTORY.length; index += 1) {
@@ -1009,7 +1262,7 @@ export async function runQualification({
         LIBFUTURO_BROWSER_ATTEMPT: "1",
       },
     };
-    const childStarted = now().getTime();
+    const childStarted = monotonicNow();
     let outcome;
     try {
       outcome = await spawnScenario(spec, { signal, timeoutMs });
@@ -1022,9 +1275,15 @@ export async function runQualification({
         spawnError: cleanMessage(error.message),
       };
     }
+    const childCompletedMonotonic = monotonicNow();
     const childCompleted = now();
     result.completed_at = childCompleted.toISOString();
-    result.elapsed_seconds = Math.max(0, Math.round((childCompleted.getTime() - childStarted) / 100) / 10);
+    result.elapsed_seconds = Math.max(0, (childCompletedMonotonic - childStarted) / 1000);
+    scenarioIntervals[scenario] = {
+      start: childStarted,
+      end: childCompletedMonotonic,
+      unit: "milliseconds",
+    };
     result.child = {
       exit_code: Number.isInteger(outcome?.exitCode) ? outcome.exitCode : null,
       signal: typeof outcome?.signal === "string" ? outcome.signal : null,
@@ -1060,7 +1319,8 @@ export async function runQualification({
   }
 
   report.completed_at = now().toISOString();
-  report.elapsed_seconds = Math.max(0, Math.round((now().getTime() - startedClock) / 100) / 10);
+  report.elapsed_seconds = Math.max(0, (monotonicNow() - startedClock) / 1000);
+  report.timings = aggregateTimingEvidence(consumerReport.timings, report.results, scenarioIntervals);
   if (failureMessage) {
     report.status = "qualification-failed";
     report.failure = { message: cleanMessage(failureMessage) };
@@ -1070,7 +1330,10 @@ export async function runQualification({
   }
 
   const candidate = { ...report, status: "qualification-pass" };
-  const validation = validateAggregate(candidate, { baseDirectory: path.dirname(reportPath) });
+  const validation = validateAggregate(candidate, {
+    baseDirectory: path.dirname(reportPath),
+    allowProvisionalTimings: true,
+  });
   if (!validation.valid) {
     report.status = "qualification-failed";
     report.failure = { message: "aggregate failed strict validation", validation_errors: validation.errors };
@@ -1079,13 +1342,13 @@ export async function runQualification({
     return report;
   }
 
-  report.status = "qualification-pass";
+  report.status = "qualification-finalizing";
   atomicWriteJson(reportPath, report);
   if (consumerReportPath && existsSync(consumerReportPath)) {
     const currentConsumerReport = JSON.parse(readFileSync(consumerReportPath, "utf8"));
     currentConsumerReport.browser = {
       ...(currentConsumerReport.browser ?? {}),
-      status: "qualification-pass",
+      status: "qualification-finalizing",
       qualification_report: relativeEvidencePath(consumerReportPath, reportPath),
       scenario_count: SCENARIO_INVENTORY.length,
       scenarios: SCENARIO_INVENTORY.map(scenario => ({ name: scenario, status: "pass" })),
@@ -1103,6 +1366,18 @@ function emitCliAggregate(report) {
 
 async function runCli() {
   const args = process.argv.slice(2);
+  if (args.length === 6 && args[0] === "--finalize-timings") {
+    const reportPath = path.resolve(args[1]);
+    const consumerReportPath = path.resolve(args[2]);
+    try {
+      finalizeAggregateTimings(reportPath, args[3], args[4], args[5], consumerReportPath);
+      process.stdout.write(`Qualification timing finalization: PASS (${SCENARIO_INVENTORY.length} scenarios)\n`);
+    } catch (error) {
+      process.stderr.write(`Qualification timing finalization: FAIL (${cleanMessage(error.message)})\n`);
+      process.exitCode = 1;
+    }
+    return;
+  }
   if (args.length === 2 && args[0] === "--validate") {
     const reportPath = path.resolve(args[1]);
     let aggregate;
@@ -1122,7 +1397,7 @@ async function runCli() {
     return;
   }
   if (args.length !== 1 || args[0] !== "--run") {
-    process.stderr.write("Usage: qualification.mjs --run | --validate REPORT\n");
+    process.stderr.write("Usage: qualification.mjs --run | --validate REPORT | --finalize-timings REPORT CONSUMER_REPORT OUTER_START_NS OUTER_SETUP_END_NS OUTER_END_NS\n");
     process.exitCode = 2;
     return;
   }
@@ -1168,7 +1443,7 @@ async function runCli() {
       signal: controller.signal,
       emit: emitCliAggregate,
     });
-    if (aggregate.status !== "qualification-pass") process.exitCode = receivedSignal === "SIGINT" ? 130 : receivedSignal === "SIGTERM" ? 143 : 1;
+    if (aggregate.status !== "qualification-finalizing") process.exitCode = receivedSignal === "SIGINT" ? 130 : receivedSignal === "SIGTERM" ? 143 : 1;
   } catch (error) {
     process.stderr.write(`error: browser qualification could not complete (${cleanMessage(error.message)})\n`);
     process.exitCode = 1;
