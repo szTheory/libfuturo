@@ -19,10 +19,31 @@ const expectedScenarios = [
 ];
 
 function consumerReport() {
+  const linkCommand = qualificationModule.parseGeneratedLinkCommand(
+    "emcc -O3 -sENVIRONMENT=web -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16 -sEXIT_RUNTIME=0 CMakeFiles/libfuturo_web_consumer.dir/consumer.c.o -o artifacts/consumer.js /work/relocated/lib/libfuturo-web.a /work/relocated/lib/libmuhtari.a\n",
+    { buildDirectory: "/work/consumer-build", relocatedPrefix: "/work/relocated" },
+  );
   return {
-    schema_version: 1,
+    schema_version: 2,
     status: "consumer-build-pass",
     source_commit: "a".repeat(40),
+    source_tree: "9".repeat(40),
+    source_snapshot_kind: "worktree-snapshot",
+    outer_runner: {
+      kind: "local", os: "darwin", architecture: "arm64",
+      runner_name: { applicability: "not-applicable", value: null },
+      image_version: { applicability: "not-applicable", value: null },
+      github_actions: {
+        applicability: "not-applicable", sha: null, run_id: null, run_attempt: null,
+        workflow: null, job: null, event_name: null,
+      },
+    },
+    docker_daemon: { platform: "linux/aarch64" },
+    container: {
+      os_name: "Ubuntu 24.04.3 LTS", architecture: "x86_64",
+      node_version: "v22.15.0", node_platform: "linux", node_architecture: "x64",
+      node_versions: { modules: "127", v8: "12.4.254.21-node.22", uv: "1.50.0" },
+    },
     package: {
       target: "libfuturo::web",
       core: "muhtari",
@@ -46,12 +67,19 @@ function consumerReport() {
     sdk: {
       image: "emscripten/emsdk:7.0.0@sha256:" + "e".repeat(64),
       requested_platform: "linux/amd64",
+      resolved_platform: "linux/amd64",
       container_architecture: "x86_64",
       compiler: "emcc (Emscripten gcc/clang-like replacement) 4.0.0",
     },
     consumer: {
       javascript_sha256: "f".repeat(64),
+      host_controller_sha256: "8".repeat(64),
       wasm_sha256: "1".repeat(64),
+      link_command: linkCommand,
+    },
+    browser: {
+      runtime_packages_classification: "installed-unpinned",
+      runtime_packages: ["libc6=2.39-0ubuntu8", "libglib2.0-0t64=2.80.0-6ubuntu3.1"],
     },
   };
 }
@@ -92,7 +120,10 @@ function scenarioEvidence(scenario) {
   }
   if (scenario === "host-lifecycle") {
     return { lifecycle: { result: "pass", stop_destroys_once: true, stale_callback_no_calls: true,
-      pagehide_paused: true, pagehide_input_cleared: true, pagehide_audio_discarded: true } };
+      pagehide_paused: true, pagehide_input_cleared: true, pagehide_audio_discarded: true,
+      audio_retirement: { queued_before_hide: true, queue_frames_before_hide: 1,
+        queue_samples_before_hide: 800, sources_stopped_before_hide: 4,
+        sources_stopped_after_hide: 5, source_retired_on_hide: true } } };
   }
   return { ui: { result: "pass", runtime_error_state: true, stopped_state: true,
     keyboard_focus: true, semantic_contract: true } };
@@ -100,9 +131,20 @@ function scenarioEvidence(scenario) {
 
 function browserReportFor(scenario, consumer) {
   return {
-    schema_version: 1,
+    schema_version: 2,
     status: "browser-pass",
-    sdk: { image: consumer.sdk.image, requested_platform: consumer.sdk.requested_platform },
+    sdk: {
+      image: consumer.sdk.image,
+      requested_platform: consumer.sdk.requested_platform,
+      resolved_platform: consumer.sdk.resolved_platform,
+      container_architecture: consumer.sdk.container_architecture,
+      compiler: consumer.sdk.compiler,
+    },
+    source_tree: consumer.source_tree,
+    outer_runner: consumer.outer_runner,
+    docker_daemon: consumer.docker_daemon,
+    container: consumer.container,
+    identity_assurance: "lineage-and-mismatch-detection; not authentication or attestation",
     browser: {
       version_expected: browserEnv.LIBFUTURO_BROWSER_VERSION,
       binary_version: `Chrome for Testing Headless Shell ${browserEnv.LIBFUTURO_BROWSER_VERSION}`,
@@ -110,10 +152,14 @@ function browserReportFor(scenario, consumer) {
       archive_sha256_expected: browserEnv.LIBFUTURO_BROWSER_ARCHIVE_SHA256,
       release_revision: browserEnv.LIBFUTURO_CFT_REVISION,
       requested_platform: browserEnv.LIBFUTURO_SDK_PLATFORM,
+      container_architecture: consumer.sdk.container_architecture,
+      runtime_packages_classification: consumer.browser.runtime_packages_classification,
+      runtime_packages: consumer.browser.runtime_packages,
     },
     input: {
       source_snapshot_kind: browserEnv.LIBFUTURO_SOURCE_SNAPSHOT,
       source_commit: consumer.source_commit,
+      source_tree: consumer.source_tree,
       target: consumer.package.target,
       core: consumer.package.core,
       core_version: consumer.package.core_version,
@@ -128,7 +174,9 @@ function browserReportFor(scenario, consumer) {
       behavior_revision: consumer.package.behavior_revision,
       fixture_metadata: consumer.fixture_metadata,
       javascript_sha256: consumer.consumer.javascript_sha256,
+      host_controller_sha256: consumer.consumer.host_controller_sha256,
       wasm_sha256: consumer.consumer.wasm_sha256,
+      link_command: consumer.consumer.link_command,
     },
     scenarios: scenarioEvidence(scenario),
   };
@@ -166,7 +214,7 @@ test("runs every scenario once, serially, against one consumer identity", async 
     },
   });
 
-  assert.equal(report.status, "qualification-pass");
+  assert.equal(report.status, "qualification-pass", report.failure?.validation_errors?.join("; ") ?? report.failure?.message);
   assert.deepEqual(calls, expectedScenarios);
   assert.deepEqual(report.results.map(result => result.scenario), expectedScenarios);
   assert.ok(report.results.every(result => result.attempt === 1));
@@ -204,18 +252,26 @@ test("rejects missing generated link command evidence", async t => {
     `expected a link command diagnostic, got: ${validation.errors.join("; ")}`);
 });
 
+test("rejects a consumer link command that shuts down the runtime after main", async t => {
+  const fixture = await makePassingRun(t);
+  const command = fixture.report.identity.consumer.link_command.command_text
+    .replace("-sEXIT_RUNTIME=0", "-sEXIT_RUNTIME=1");
+  fixture.report.identity.consumer.link_command = qualificationModule.parseGeneratedLinkCommand(
+    command,
+    { buildDirectory: "/work/consumer-build", relocatedPrefix: "/work/relocated" },
+  );
+  const validation = validateAggregate(copy(fixture.report), { baseDirectory: fixture.root });
+
+  assert.equal(validation.valid, false);
+  assert.ok(validation.errors.some(error => /-sEXIT_RUNTIME=0/.test(error)),
+    `expected live-runtime diagnostic, got: ${validation.errors.join("; ")}`);
+});
+
 test("rejects browser reports from a different outer runner", async t => {
   const fixture = await makePassingRun(t);
   const browserReportPath = path.join(fixture.evidenceDirectory, "scenarios", "identity", "browser-report.json");
   const browserReport = JSON.parse(readFileSync(browserReportPath, "utf8"));
-  const outerRunner = {
-    kind: "local",
-    os: "darwin",
-    architecture: "arm64",
-    github_actions: { applicability: "not-applicable" },
-  };
-  fixture.report.identity.outer_runner = outerRunner;
-  browserReport.outer_runner = { ...outerRunner, architecture: "x64" };
+  browserReport.outer_runner = { ...browserReport.outer_runner, architecture: "x64" };
   writeFileSync(browserReportPath, `${JSON.stringify(browserReport)}\n`);
   const validation = validateAggregate(copy(fixture.report), { baseDirectory: fixture.root });
 
@@ -274,7 +330,7 @@ async function makePassingRun(t) {
       };
     },
   });
-  assert.equal(report.status, "qualification-pass");
+  assert.equal(report.status, "qualification-pass", report.failure?.validation_errors?.join("; ") ?? report.failure?.message);
   return { root, reportPath, evidenceDirectory, report };
 }
 
@@ -334,6 +390,91 @@ test("rejects absent, null, and incorrectly typed identity or child facts", asyn
   }
 });
 
+test("rejects single-field mutations across source, runner, build, browser, and runtime identity", async t => {
+  const fixture = await makePassingRun(t);
+  const digest = value => value.repeat(64);
+  const mutations = [
+    ["source commit", report => { report.identity.source_commit = "0".repeat(40); }],
+    ["source tree", report => { report.identity.source_tree = "0".repeat(40); }],
+    ["source snapshot kind", report => { report.identity.source_snapshot_kind = "archived-head"; }],
+    ["package target", report => { report.identity.package.target = "other::target"; }],
+    ["core name", report => { report.identity.package.core = "other-core"; }],
+    ["core version", report => { report.identity.package.core_version = "0.0.0"; }],
+    ["core source revision", report => { report.identity.package.core_source_revision = "0".repeat(40); }],
+    ["profile", report => { report.identity.package.profile = "other-profile"; }],
+    ["configuration", report => { report.identity.package.configuration = "other-config"; }],
+    ["build ID", report => { report.identity.package.libfuturo_build_id = "other-build"; }],
+    ["API revision", report => { report.identity.package.api_revision += 1; }],
+    ["ABI revision", report => { report.identity.package.abi_revision += 1; }],
+    ["behavior revision", report => { report.identity.package.behavior_revision += 1; }],
+    ["web archive", report => { report.identity.package.archive_sha256 = digest("9"); }],
+    ["core archive", report => { report.identity.package.core_archive_sha256 = digest("9"); }],
+    ["fixture ID", report => { report.identity.fixture_metadata.id = "other-fixture"; }],
+    ["fixture size", report => { report.identity.fixture_metadata.bytes += 1; }],
+    ["fixture digest", report => { report.identity.fixture_metadata.sha256 = digest("9"); }],
+    ["fixture loaded flag", report => { report.identity.fixture_metadata.loaded_or_read = true; }],
+    ["SDK image", report => { report.identity.sdk.image = `emscripten/emsdk:7.0.0@sha256:${digest("9")}`; }],
+    ["requested SDK platform", report => { report.identity.sdk.requested_platform = "linux/arm64"; }],
+    ["resolved SDK platform", report => { report.identity.sdk.resolved_platform = "linux/arm64"; }],
+    ["SDK container architecture", report => { report.identity.sdk.container_architecture = "arm64"; }],
+    ["compiler", report => { report.identity.sdk.compiler = "different compiler"; }],
+    ["consumer JavaScript", report => { report.identity.consumer.javascript_sha256 = digest("9"); }],
+    ["host controller", report => { report.identity.consumer.host_controller_sha256 = digest("9"); }],
+    ["consumer Wasm", report => { report.identity.consumer.wasm_sha256 = digest("9"); }],
+    ["generated command digest", report => { report.identity.consumer.link_command.command_sha256 = digest("9"); }],
+    ["generated command text", report => { report.identity.consumer.link_command.command_text += " -sASSERTIONS=1"; }],
+    ["normalized command", report => { report.identity.consumer.link_command.normalized_command = "emcc different"; }],
+    ["link path token", report => { report.identity.consumer.link_command.normalizations[0].token = "<arbitrary>"; }],
+    ["ordered link settings", report => { report.identity.consumer.link_command.ordered_arguments.pop(); }],
+    ["browser version", report => { report.identity.browser.version = "156.0.1"; }],
+    ["browser archive", report => { report.identity.browser.archive_sha256 = digest("9"); }],
+    ["browser release revision", report => { report.identity.browser.release_revision = "123"; }],
+    ["browser platform", report => { report.identity.browser.requested_platform = "linux/arm64"; }],
+    ["runtime package classification", report => { report.identity.browser.runtime_packages_classification = "pinned"; }],
+    ["runtime package inventory", report => { report.identity.browser.runtime_packages[0] = "other-package=1.0"; }],
+    ["outer runner OS", report => { report.identity.outer_runner.os = "linux"; }],
+    ["outer runner architecture", report => { report.identity.outer_runner.architecture = "x64"; }],
+    ["hosted source SHA", report => {
+      report.identity.outer_runner = {
+        kind: "github-actions", os: "ubuntu", architecture: "x64",
+        runner_name: { applicability: "observed", value: "GitHub Actions 2" },
+        image_version: { applicability: "observed", value: "20261101.1" },
+        github_actions: {
+          applicability: "applicable", sha: "b".repeat(40), run_id: "12345", run_attempt: 1,
+          workflow: "browser", job: "qualify", event_name: "push",
+        },
+      };
+    }],
+    ["hosted retry attempt", report => {
+      report.identity.outer_runner = {
+        kind: "github-actions", os: "ubuntu", architecture: "x64",
+        runner_name: { applicability: "not-provided", value: null },
+        image_version: { applicability: "not-provided", value: null },
+        github_actions: {
+          applicability: "applicable", sha: report.identity.source_commit, run_id: "12345", run_attempt: 2,
+          workflow: "browser", job: "qualify", event_name: "push",
+        },
+      };
+    }],
+    ["local GitHub SHA", report => { report.identity.outer_runner.github_actions.sha = "a".repeat(40); }],
+    ["Docker daemon", report => { report.identity.docker_daemon.platform = "linux/amd64"; }],
+    ["container OS", report => { report.identity.container.os_name = "Debian"; }],
+    ["container architecture", report => { report.identity.container.architecture = "arm64"; }],
+    ["Node version", report => { report.identity.container.node_version = "v99.0.0"; }],
+    ["Node platform", report => { report.identity.container.node_platform = "darwin"; }],
+    ["Node architecture", report => { report.identity.container.node_architecture = "arm64"; }],
+    ["Node modules ABI", report => { report.identity.container.node_versions.modules = "0"; }],
+  ];
+  for (const [name, mutate] of mutations) {
+    await t.test(name, () => {
+      const report = copy(fixture.report);
+      mutate(report);
+      const validation = validateAggregate(report, { baseDirectory: fixture.root });
+      assert.equal(validation.valid, false, `${name} unexpectedly passed identity validation`);
+    });
+  }
+});
+
 test("rejects report mismatch, stale metadata, path traversal, and status conflicts", async t => {
   const fixture = await makePassingRun(t);
   for (const [name, mutate, expectedError] of [
@@ -379,6 +520,32 @@ test("rejects report mismatch, stale metadata, path traversal, and status confli
       assert.ok(validation.errors.some(error => expectedError.test(error)),
         `expected ${expectedError}, got: ${validation.errors.join("; ")}`);
       writeFileSync(browserReportPath, original);
+    });
+  }
+});
+
+test("rejects lifecycle results without a queued source retired by the hidden event", async t => {
+  const fixture = await makePassingRun(t);
+  const reportPath = path.join(fixture.evidenceDirectory, "scenarios", "host-lifecycle", "browser-report.json");
+  const original = readFileSync(reportPath, "utf8");
+  const mutations = [
+    ["no queued audio", lifecycle => { lifecycle.audio_retirement.queued_before_hide = false; }],
+    ["empty queue", lifecycle => { lifecycle.audio_retirement.queue_samples_before_hide = 0; }],
+    ["no source retirement", lifecycle => { lifecycle.audio_retirement.source_retired_on_hide = false; }],
+    ["no stopped-source delta", lifecycle => {
+      lifecycle.audio_retirement.sources_stopped_after_hide = lifecycle.audio_retirement.sources_stopped_before_hide;
+    }],
+  ];
+  for (const [name, mutate] of mutations) {
+    await t.test(name, () => {
+      const browserReport = JSON.parse(original);
+      mutate(browserReport.scenarios.lifecycle);
+      writeFileSync(reportPath, `${JSON.stringify(browserReport)}\n`);
+      const validation = validateAggregate(copy(fixture.report), { baseDirectory: fixture.root });
+      assert.equal(validation.valid, false);
+      assert.ok(validation.errors.some(error => /lifecycle CDP evidence lacks audio retirement/.test(error)),
+        `expected a lifecycle audio-retirement diagnostic, got: ${validation.errors.join("; ")}`);
+      writeFileSync(reportPath, original);
     });
   }
 });
