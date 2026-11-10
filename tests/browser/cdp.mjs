@@ -159,7 +159,8 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         tracer.raw_index_oracle !== "pass" || tracer.canvas_oracle !== "pass" ||
         tracer.changed_pixel_control !== "rejected" || tracer.start_trusted !== true ||
         tracer.user_activation !== true || tracer.audio_rate !== 48000 ||
-        tracer.audio_graph_rms <= 0 || tracer.instance_created !== true ||
+        !Number.isFinite(tracer.audio_graph_rms) || tracer.audio_graph_rms <= 0 ||
+        tracer.instance_created !== true ||
         tracer.load_called !== 1 || tracer.progress !== 1) {
       throw new Error("installed browser host tracer failed its public-core boundary checks");
     }
@@ -174,12 +175,167 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         content.malformed_progress_delta !== 0 || content.truncated_progress_delta !== 0 ||
         content.valid_retry !== true || content.privacy_clean !== true ||
         content.minimized_hidden !== true || content.restored_visible !== true ||
-        content.audio_graph_rms <= 0) {
+        !Number.isFinite(content.audio_graph_rms) || content.audio_graph_rms <= 0) {
       throw new Error("installed browser content scenario failed refusal, retry, privacy, or lifecycle checks");
     }
     return { content };
   }
   throw new Error(`unsupported pinned browser scenario: ${scenario}`);
+}
+
+async function evaluate(cdp, expression) {
+  const response = await cdp.send("Runtime.evaluate", {
+    expression,
+    returnByValue: true,
+    awaitPromise: true,
+  });
+  if (response.exceptionDetails) {
+    const description = response.exceptionDetails.exception?.description ??
+      response.exceptionDetails.text ?? "JavaScript exception";
+    const message = String(description).split("\n", 1)[0];
+    throw new Error("browser host evaluation failed: " + cleanMessage(message));
+  }
+  return response.result?.value;
+}
+
+async function waitForValue(cdp, expression, predicate, label, timeout = 10_000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const value = await evaluate(cdp, expression);
+    if (predicate(value)) return value;
+    await delay(50);
+  }
+  throw new Error("timed out waiting for " + label);
+}
+
+async function setInputFile(cdp, filePath) {
+  await cdp.send("DOM.enable");
+  const document = await cdp.send("DOM.getDocument", { depth: -1 });
+  const input = await cdp.send("DOM.querySelector", {
+    nodeId: document.root.nodeId,
+    selector: "#content-file",
+  });
+  if (!input.nodeId) throw new Error("browser file input is unavailable");
+  await cdp.send("DOM.setFileInputFiles", { files: [filePath], nodeId: input.nodeId });
+}
+
+async function clickTrusted(cdp, selector) {
+  const document = await cdp.send("DOM.getDocument", { depth: -1 });
+  const button = await cdp.send("DOM.querySelector", {
+    nodeId: document.root.nodeId,
+    selector,
+  });
+  if (!button.nodeId) throw new Error("browser action control is unavailable");
+  const box = await cdp.send("DOM.getBoxModel", { nodeId: button.nodeId });
+  const points = box.model && box.model.content;
+  if (!points || points.length !== 8) throw new Error("browser action control has no visible box");
+  const x = (points[0] + points[2] + points[4] + points[6]) / 4;
+  const y = (points[1] + points[3] + points[5] + points[7]) / 4;
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mousePressed", x, y, button: "left", clickCount: 1,
+  });
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased", x, y, button: "left", clickCount: 1,
+  });
+}
+
+function sameArray(actual, expected) {
+  return Array.isArray(actual) && Array.isArray(expected) &&
+    actual.length === expected.length &&
+    actual.every((value, index) => value === expected[index]);
+}
+
+function expectedFirstRawFrame() {
+  const expected = new Array(320 * 242).fill(0);
+  for (let x = 64; x < 320; x += 1) expected[224 * 320 + x] = 0x11;
+  for (let y = 225; y < 242; y += 1) {
+    expected.fill(0x11, y * 320, (y + 1) * 320);
+  }
+  return expected;
+}
+
+function expectedFirstCanvasFrame(raw) {
+  const expected = new Array(raw.length * 4);
+  for (let index = 0; index < raw.length; index += 1) {
+    const color = raw[index] === 0 ? [0, 0, 0] :
+      raw[index] === 0x11 ? [0x3a, 0x2b, 0] : null;
+    if (!color) return null;
+    const at = index * 4;
+    expected[at] = color[0];
+    expected[at + 1] = color[1];
+    expected[at + 2] = color[2];
+    expected[at + 3] = 0xff;
+  }
+  return expected;
+}
+
+async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
+  const inputDir = mkdtempSync(path.join(evidenceDir, "tracer-input-"));
+  try {
+    const bridgeTypes = await evaluate(cdp,
+      "({fixture_size:typeof Module._lfweb_fixture_size,fixture_buffer:typeof Module._lfweb_fixture_buffer,profile:typeof Module._lfweb_profile_matches,heap:typeof Module.HEAPU8,subarray:typeof Module.HEAPU8?.subarray})");
+    if (bridgeTypes.fixture_size !== "function" ||
+        bridgeTypes.fixture_buffer !== "function" ||
+        bridgeTypes.profile !== "function" || bridgeTypes.heap !== "object" ||
+        bridgeTypes.subarray !== "function") {
+      throw new Error("browser host bridge exports unavailable: " + JSON.stringify(bridgeTypes));
+    }
+    const fixtureValues = await evaluate(cdp, "window.LibFuturoHost.fixtureBytes()");
+    if (!Array.isArray(fixtureValues) || fixtureValues.length !== 16512) {
+      throw new Error("generated diagnostic fixture is unavailable");
+    }
+    const fixturePath = path.join(inputDir, "fixture.a78");
+    writeFileSync(fixturePath, Buffer.from(fixtureValues), { mode: 0o600 });
+    await setInputFile(cdp, fixturePath);
+    const loaded = await waitForValue(
+      cdp,
+      "window.LibFuturoHost.report()",
+      value => value.last_selection === "loaded",
+      "valid local fixture load",
+    );
+    if (!loaded.profile_first || loaded.reads !== 1 || loaded.loads !== 1 ||
+        loaded.copies !== 1 || loaded.progress !== 0) {
+      throw new Error("valid fixture crossed an unexpected load boundary");
+    }
+    await clickTrusted(cdp, "#start-session");
+    const started = await waitForValue(
+      cdp,
+      "window.LibFuturoHost.report()",
+      value => value.started && value.progress === 1,
+      "trusted Start and public audio graph",
+    );
+    const frame = await evaluate(cdp,
+      "({raw:window.LibFuturoHost.rawFrame(),canvas:window.LibFuturoHost.canvasPixels()})");
+    const expectedRaw = expectedFirstRawFrame();
+    const rawPass = sameArray(frame.raw, expectedRaw);
+    const canvasPass = sameArray(frame.canvas, expectedFirstCanvasFrame(expectedRaw));
+    const changed = [...expectedRaw];
+    changed[0] ^= 1;
+    const changedPixelRejected = !sameArray(frame.raw, changed);
+    pagePayload.results.tracer = {
+      result: "pass",
+      profile: packageInfo.profile,
+      configuration: packageInfo.configuration,
+      api: packageInfo.api_revision,
+      raw_index_oracle: rawPass ? "pass" : "fail",
+      canvas_oracle: canvasPass ? "pass" : "fail",
+      changed_pixel_control: changedPixelRejected ? "rejected" : "accepted",
+      start_trusted: started.trusted_start,
+      user_activation: started.user_activation,
+      audio_rate: started.audio_rate,
+      audio_graph_rms: started.audio_graph_rms,
+      instance_created: started.instance_created,
+      load_called: started.loads,
+      progress: started.progress,
+    };
+    if (!rawPass || !canvasPass || !changedPixelRejected) {
+      throw new Error("browser output did not match the frozen fixture oracle");
+    }
+    return pagePayload;
+  } finally {
+    rmSync(inputDir, { recursive: true, force: true });
+  }
 }
 
 async function stopBrowser(browser, logStream) {
@@ -231,9 +387,14 @@ async function runBrowser() {
   }
   const artifactPaths = {
     html: path.join(consumerDir, "consumer.html"),
+    host: path.join(consumerDir, "consumer-host.js"),
     javascript: path.join(consumerDir, "consumer.js"),
     wasm: path.join(consumerDir, "consumer.wasm"),
   };
+  const hostControllerSha256 = await hashFile(artifactPaths.host);
+  if (!existsSync(path.join(consumerDir, "MUHTARI-PALETTE-NOTICES.md"))) {
+    throw new Error("relocated consumer palette license notice is missing");
+  }
   const actualConsumerHashes = {
     javascript: await hashFile(artifactPaths.javascript),
     wasm: await hashFile(artifactPaths.wasm),
@@ -257,6 +418,7 @@ async function runBrowser() {
 
   const expectedResponses = new Map([
     ["/", { mime: "text/html", sha256: null }],
+    ["/consumer-host.js", { mime: "text/javascript", sha256: hostControllerSha256 }],
     ["/consumer.js", { mime: "text/javascript", sha256: expectedConsumerHashes.javascript }],
     ["/consumer.wasm", { mime: "application/wasm", sha256: expectedConsumerHashes.wasm }],
   ]);
@@ -270,6 +432,7 @@ async function runBrowser() {
   let localOrigin = "";
   const servedFiles = new Map([
     ["/", { file: artifactPaths.html, mime: "text/html; charset=utf-8" }],
+    ["/consumer-host.js", { file: artifactPaths.host, mime: "text/javascript; charset=utf-8" }],
     ["/consumer.js", { file: artifactPaths.javascript, mime: "text/javascript; charset=utf-8" }],
     ["/consumer.wasm", { file: artifactPaths.wasm, mime: "application/wasm" }],
   ]);
@@ -293,7 +456,7 @@ async function runBrowser() {
       "content-type": served.mime,
       "content-length": String(bytes.length),
       "cache-control": "no-store",
-      "content-security-policy": "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "content-security-policy": "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
       "x-content-type-options": "nosniff",
     });
     response.end(bytes);
@@ -337,6 +500,7 @@ async function runBrowser() {
       behavior_revision: packageInfo.behavior_revision,
       fixture_metadata: consumerReport.fixture_metadata,
       javascript_sha256: actualConsumerHashes.javascript,
+      host_controller_sha256: hostControllerSha256,
       wasm_sha256: actualConsumerHashes.wasm,
     },
     scenarios: null,
@@ -432,7 +596,7 @@ async function runBrowser() {
       } else if (message.method === "Network.loadingFinished") {
         const requestId = message.params.requestId;
         const meta = responseMeta.get(requestId);
-        if (meta && (meta.path === "/consumer.js" || meta.path === "/consumer.wasm")) {
+        if (meta && (meta.path === "/consumer-host.js" || meta.path === "/consumer.js" || meta.path === "/consumer.wasm")) {
           const read = cdp.send("Network.getResponseBody", { requestId }).then(body => {
             const bytes = body.base64Encoded ? Buffer.from(body.body, "base64") : Buffer.from(body.body, "utf8");
             observedResponseHashes.set(meta.path, sha256(bytes));
@@ -471,9 +635,12 @@ async function runBrowser() {
     if (pageState?.complete !== "true" || pageState?.result !== "pass") {
       throw new Error("browser did not produce both required identity results within 45 seconds");
     }
-    const pagePayload = JSON.parse(pageState.output);
+    let pagePayload = JSON.parse(pageState.output);
     result.page_result_keys = Object.keys(pagePayload.results).sort();
     await Promise.all([...pendingBodyReads]);
+    if (scenario === "host-tracer") {
+      pagePayload = await runHostTracer(cdp, packageInfo, pagePayload, path.dirname(reportPath));
+    }
     result.scenarios = expectedScenarioResults(packageInfo, pagePayload, scenario);
     await delay(200);
     for (const [route, expected] of expectedResponses) {
@@ -484,7 +651,7 @@ async function runBrowser() {
         throw new Error(`loopback server served bytes with an unexpected digest for ${route}`);
       }
     }
-    for (const route of ["/consumer.js", "/consumer.wasm"]) {
+    for (const route of ["/consumer-host.js", "/consumer.js", "/consumer.wasm"]) {
       const expected = expectedResponses.get(route).sha256;
       if (observedResponseHashes.get(route) !== expected) {
         throw new Error(`browser response bytes did not match the relocated artifact digest for ${route}`);

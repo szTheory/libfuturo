@@ -108,6 +108,7 @@ target_compile_definitions(libfuturo_web_consumer PRIVATE
   "EXPECTED_FIXTURE_SHA256=\"${EXPECTED_FIXTURE_SHA256}\"")
 target_link_options(libfuturo_web_consumer PRIVATE
   "-sENVIRONMENT=web"
+  "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16"
   "-sEXIT_RUNTIME=1")
 set_target_properties(libfuturo_web_consumer PROPERTIES
   OUTPUT_NAME consumer
@@ -115,3 +116,8 @@ set_target_properties(libfuturo_web_consumer PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/artifacts")
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/artifacts")
 configure_file(consumer.html "${CMAKE_BINARY_DIR}/artifacts/consumer.html" COPYONLY)
+configure_file(consumer-host.js "${CMAKE_BINARY_DIR}/artifacts/consumer-host.js" COPYONLY)
+configure_file(
+  ../installed-macos-host/MUHTARI-PALETTE-NOTICES.md
+  "${CMAKE_BINARY_DIR}/artifacts/MUHTARI-PALETTE-NOTICES.md"
+  COPYONLY)

@@ -1,0 +1,371 @@
+/* SPDX-License-Identifier: MIT AND BSD-3-Clause
+ * Warm NTSC palette copied from muhtari/host/palette.c at
+ * d5fd241e3f4d701d73867cc2e465c56a6fe6793d.
+ * The upstream table is derived from a7800 src/mame/drivers/a7800.cpp at
+ * 7a2afdc1ea08fc331b16b750d8c1f02d4ef62fc8. Keep
+ * MUHTARI-PALETTE-NOTICES.md with relocated host artifacts.
+ */
+(() => {
+  "use strict";
+
+  const WIDTH = 320;
+  const HEIGHT = 242;
+  const PIXELS = WIDTH * HEIGHT;
+  const MAX_CONTENT_BYTES = 1048704;
+  const PROFILE_ID = "muhtari-ntsc-v2";
+  const CONFIGURATION_ID = "muhtari-ntsc-battery-diagnostic";
+  const palette = new Uint32Array([0,1973790,3355443,4539717,5723991,6776679,7763574,8750469,9671571,10592673,11513775,12369084,13224393,14079702,14935011,15724527,2561280,3812096,4996608,6115328,7168256,8155136,9142016,10063360,10984471,11840045,12760896,13616210,14405986,15261298,16050817,16775055,4521984,5640192,6694912,7748352,8736000,9657856,10579456,11500817,12356648,13212220,14067790,14923103,15712878,16502654,16768140,16771226,5570560,6619136,7671552,8660736,9583360,10505238,11427116,12283199,13139025,13994849,14850417,15640448,16430479,16761501,16764842,16767928,5701632,6750208,7798808,8722222,9710913,10633298,11489635,12411507,13267586,14123408,14913438,15703468,16559033,16758982,16762579,16765664,4849717,5963847,7012441,7999849,8988792,9911431,10833557,11755171,12611249,13467070,14322891,15112920,15902948,16758513,16761853,16765183,3080295,4325495,5439622,6560148,7548834,8536752,9524157,10446026,11367383,12223203,13079024,13934588,14724351,15579903,16369663,16766207,131,1900690,3282080,4533165,5652155,6705352,7758037,8745185,9666542,10587898,11508991,12364543,13219839,14075135,14864895,15720191,136,5783,404901,2179250,3494335,4743884,5861849,6914534,7901170,8887806,9808895,10729727,11650559,12505855,13361151,14216191,6775,12422,17300,21666,1533104,2979005,4228042,5345751,6463459,7515632,8502012,9422847,10343679,11264511,12119551,13040127,12111,16992,21616,25727,29837,1933980,3314089,4562871,5680580,6732497,7784414,8770794,9691638,10612223,11532799,12386303,15117,19749,23865,27979,359516,2132844,3512699,4695946,5813656,6865574,7917492,8838081,9824462,10745051,11599847,12517363,15360,19968,24064,224770,2063646,3443763,4627014,5810263,6862439,7848823,8835205,9755796,10676642,11597231,12451773,13303754,13056,17920,1464064,2909952,4159232,5342464,6394893,7447078,8433466,9420108,10340956,11196012,12116859,12971914,13827224,14614438,1188096,2700544,4016128,5200128,6252800,7305216,8292096,9278720,10199835,11120944,11976259,12831573,13686885,14541940,15331715,16186770,3735552,4922880,6042368,7030016,8082944,9004800,9991680,10913024,11768604,12624178,13479748,14335061,15190374,15980149,16769924,16773011]);
+
+  const fileInput = document.querySelector("#content-file");
+  const startButton = document.querySelector("#start-session");
+  const statusNode = document.querySelector("#status");
+  const canvas = document.querySelector("#playfield");
+  const context = canvas.getContext("2d", { alpha: false, colorSpace: "srgb" });
+  if (!fileInput || !startButton || !statusNode || !canvas || !context) {
+    throw new Error("required browser host element unavailable");
+  }
+
+  const state = {
+    ready: false,
+    profileValidated: false,
+    reads: 0,
+    selections: 0,
+    lastSelection: "none",
+    loadStatus: -1,
+    started: false,
+    paused: false,
+    stopped: false,
+    activeAudio: false,
+    trustedStart: false,
+    userActivation: false,
+    audioRate: 0,
+    audioRms: 0,
+    visibilityEvents: [],
+    lifecycle: [],
+    lastLoadAccepted: false
+  };
+
+  const image = context.createImageData(WIDTH, HEIGHT, { colorSpace: "srgb" });
+  const pixels = image.data;
+
+  function setStatus(value) {
+    statusNode.textContent = value;
+  }
+
+  function clearCanvas() {
+    context.clearRect(0, 0, WIDTH, HEIGHT);
+  }
+
+  function profileMatches() {
+    state.profileValidated = Module._lfweb_profile_matches() === 1;
+    return state.profileValidated &&
+      Module._lfweb_max_content_bytes() === MAX_CONTENT_BYTES;
+  }
+
+  function copyAndRenderFrame() {
+    const videoPointer = Module._lfweb_video_buffer();
+    const raw = Module.HEAPU8.subarray(videoPointer, videoPointer + PIXELS);
+    if (raw.length !== PIXELS) throw new Error("invalid public video extent");
+    for (let index = 0; index < PIXELS; index += 1) {
+      const rgb = palette[raw[index]];
+      const at = index * 4;
+      pixels[at] = (rgb >>> 16) & 255;
+      pixels[at + 1] = (rgb >>> 8) & 255;
+      pixels[at + 2] = rgb & 255;
+      pixels[at + 3] = 255;
+    }
+    context.putImageData(image, 0, 0);
+  }
+
+  function resetRejectedSelection(message) {
+    state.lastLoadAccepted = false;
+    state.loadStatus = Module._lfweb_last_load_status();
+    state.started = false;
+    state.paused = false;
+    state.stopped = false;
+    startButton.disabled = true;
+    startButton.textContent = "Start session";
+    clearCanvas();
+    setStatus(message);
+  }
+
+  async function onFileChange() {
+    state.selections += 1;
+    const selected = fileInput.files && fileInput.files.length === 1
+      ? fileInput.files[0]
+      : null;
+    state.lastSelection = "pending";
+    state.profileValidated = false;
+
+    // The profile gate intentionally precedes even reading File.size.
+    if (!profileMatches()) {
+      state.lastSelection = "profile-refused";
+      resetRejectedSelection("This game profile is unavailable in this build.");
+      return;
+    }
+    if (!selected) {
+      state.lastSelection = "empty";
+      resetRejectedSelection("Choose a non-empty .a78 file.");
+      return;
+    }
+    if (selected.size === 0) {
+      state.lastSelection = "empty";
+      resetRejectedSelection("Choose a non-empty .a78 file.");
+      return;
+    }
+    if (selected.size > MAX_CONTENT_BYTES) {
+      state.lastSelection = "oversized";
+      resetRejectedSelection("This file exceeds the supported size limit.");
+      return;
+    }
+
+    try {
+      state.reads += 1;
+      const bytes = new Uint8Array(await selected.arrayBuffer());
+      if (bytes.length === 0 || bytes.length > MAX_CONTENT_BYTES) {
+        state.lastSelection = "size-changed";
+        resetRejectedSelection("This file exceeds the supported size limit.");
+        return;
+      }
+      if (Module.HEAPU8.buffer.byteLength === 0) {
+        state.lastSelection = "consumer-unavailable";
+        resetRejectedSelection("The game could not be loaded.");
+        return;
+      }
+      Module.HEAPU8.set(bytes, Module._lfweb_content_buffer());
+      state.loadStatus = Module._lfweb_load_buffer(bytes.length);
+      state.lastLoadAccepted = Module._lfweb_content_loaded() === 1;
+      if (!state.lastLoadAccepted || state.loadStatus !== 0) {
+        state.lastSelection = "load-refused";
+        resetRejectedSelection("This file could not be loaded. Choose another .a78 file.");
+        return;
+      }
+      state.lastSelection = "loaded";
+      state.started = false;
+      state.paused = false;
+      state.stopped = false;
+      clearCanvas();
+      startButton.disabled = false;
+      startButton.textContent = "Start session";
+      setStatus("File ready. Select Start session.");
+    } catch {
+      state.lastSelection = "read-failed";
+      resetRejectedSelection("The file could not be read. Choose another .a78 file.");
+    }
+  }
+
+  function report() {
+    return {
+      ready: state.ready,
+      profile_first: state.profileValidated,
+      selections: state.selections,
+      last_selection: state.lastSelection,
+      reads: state.reads,
+      copies: Module._lfweb_content_copy_count(),
+      loads: Module._lfweb_load_call_count(),
+      advances: Module._lfweb_advance_call_count(),
+      progress: Module._lfweb_progress(),
+      last_load_status: state.loadStatus,
+      last_load_accepted: state.lastLoadAccepted,
+      content_loaded: Module._lfweb_content_loaded() === 1,
+      instance_created: Module._lfweb_instance_create_count() === 1,
+      destroy_calls: Module._lfweb_destroy_call_count(),
+      trusted_start: state.trustedStart,
+      user_activation: state.userActivation,
+      audio_rate: state.audioRate,
+      audio_graph_rms: state.audioRms,
+      audio_context_state: state.audioContext ? state.audioContext.state : "none",
+      audio_active: state.activeAudio,
+      started: state.started,
+      paused: state.paused,
+      stopped: state.stopped,
+      visibility_state: document.visibilityState,
+      document_hidden: document.hidden,
+      visibility_events: [...state.visibilityEvents],
+      lifecycle: [...state.lifecycle]
+    };
+  }
+
+  function rawFrame() {
+    const pointer = Module._lfweb_video_buffer();
+    return Array.from(Module.HEAPU8.subarray(pointer, pointer + PIXELS));
+  }
+
+  function canvasPixels() {
+    return Array.from(context.getImageData(0, 0, WIDTH, HEIGHT).data);
+  }
+
+  function fixtureBytes() {
+    const length = Module._lfweb_fixture_size();
+    const pointer = Module._lfweb_fixture_buffer();
+    return Array.from(Module.HEAPU8.subarray(pointer, pointer + length));
+  }
+
+  function applyInput(buttons) {
+    if (!state.started || state.paused || state.stopped) return;
+    Module._lfweb_set_input(buttons);
+  }
+
+  async function playPublicAudio(audio) {
+    const sampleCount = Module._lfweb_audio_sample_count();
+    const pointer = Module._lfweb_audio_buffer();
+    if (sampleCount !== 54 || sampleCount > 801) throw new Error("invalid public audio extent");
+    const samples = Module.HEAP16.slice(pointer >>> 1, (pointer >>> 1) + sampleCount);
+    if (audio.sampleRate !== 48000) throw new Error("audio context rate differs from the profile");
+    if (audio.state !== "running") throw new Error("audio context did not enter running state");
+
+    const buffer = audio.createBuffer(1, samples.length, 48000);
+    const channel = buffer.getChannelData(0);
+    let peak = 0;
+    for (let index = 0; index < samples.length; index += 1) {
+      channel[index] = samples[index] / 32768;
+      peak = Math.max(peak, Math.abs(channel[index]));
+    }
+    if (!(peak > 0)) throw new Error("public audio buffer is silent");
+    const analyser = audio.createAnalyser();
+    analyser.fftSize = 256;
+    const source = audio.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(analyser);
+    analyser.connect(audio.destination);
+    source.start();
+    state.activeAudio = true;
+    await new Promise(resolve => setTimeout(resolve, 40));
+    const values = new Float32Array(analyser.fftSize);
+    analyser.getFloatTimeDomainData(values);
+    let sumSquares = 0;
+    for (const value of values) sumSquares += value * value;
+    state.audioRms = Math.sqrt(sumSquares / values.length);
+    source.stop(audio.currentTime + 0.05);
+    source.disconnect();
+    analyser.disconnect();
+    state.activeAudio = false;
+    state.audioRate = audio.sampleRate;
+  }
+
+  async function onStart(event) {
+    if (!event.isTrusted || !navigator.userActivation?.isActive ||
+        !state.lastLoadAccepted || state.stopped) {
+      setStatus("Select a valid game before starting a session.");
+      return;
+    }
+    state.trustedStart = event.isTrusted;
+    state.userActivation = navigator.userActivation.isActive;
+    startButton.disabled = true;
+    startButton.textContent = "Starting…";
+    try {
+      let audio = state.audioContext;
+      if (!audio || audio.state === "closed") {
+        audio = new AudioContext({ sampleRate: 48000 });
+        state.audioContext = audio;
+      }
+      const resume = audio.resume();
+      if (audio.sampleRate !== 48000) throw new Error("audio context rate differs from the profile");
+      await resume;
+      if (audio.state !== "running") throw new Error("audio context did not enter running state");
+      if (!state.started) {
+        const status = Module._lfweb_advance_once();
+        if (status !== 0 || Module._lfweb_output_valid() !== 1 ||
+            Module._lfweb_progress() !== 1) {
+          throw new Error("public guest advance failed");
+        }
+        copyAndRenderFrame();
+        await playPublicAudio(audio);
+        state.started = true;
+        state.paused = false;
+        state.stopped = false;
+        state.lifecycle.push("started");
+      } else if (state.paused) {
+        state.paused = false;
+        state.lifecycle.push("resumed");
+      }
+      startButton.textContent = state.paused ? "Resume session" : "Session running";
+      startButton.disabled = true;
+      canvas.focus();
+      setStatus("Session running.");
+    } catch {
+      state.paused = true;
+      state.lifecycle.push("start-failed");
+      startButton.disabled = false;
+      startButton.textContent = "Resume session";
+      setStatus("The session could not start. Select Resume session to try again.");
+    }
+  }
+
+  function onVisibilityChange() {
+    state.visibilityEvents.push(document.visibilityState);
+    state.lifecycle.push(document.hidden ? "hidden" : "visible");
+    if (document.hidden && state.started) {
+      state.paused = true;
+      state.activeAudio = false;
+      applyInput(0);
+      if (state.audioContext && state.audioContext.state === "running") {
+        void state.audioContext.suspend();
+      }
+      startButton.disabled = false;
+      startButton.textContent = "Resume session";
+      setStatus("Session paused because this page was hidden. Return and select Resume session to continue.");
+    } else if (!document.hidden && state.started && state.paused) {
+      startButton.disabled = false;
+      startButton.textContent = "Resume session";
+      setStatus("Session paused. Select Resume session to continue.");
+    }
+  }
+
+  function onPageHide(event) {
+    state.lifecycle.push(event.persisted ? "pagehide-persisted" : "pagehide");
+    state.paused = true;
+    state.activeAudio = false;
+    applyInput(0);
+    if (state.audioContext && state.audioContext.state === "running") {
+      void state.audioContext.suspend();
+    }
+  }
+
+  function onPageShow(event) {
+    state.lifecycle.push(event.persisted ? "pageshow-persisted" : "pageshow");
+    if (event.persisted && state.started) {
+      state.paused = true;
+      startButton.disabled = false;
+      startButton.textContent = "Resume session";
+    }
+  }
+
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  window.addEventListener("pagehide", onPageHide);
+  window.addEventListener("pageshow", onPageShow);
+  fileInput.addEventListener("change", () => { void onFileChange(); });
+  startButton.addEventListener("click", event => { void onStart(event); });
+  canvas.addEventListener("blur", () => applyInput(0));
+  window.addEventListener("blur", () => applyInput(0));
+  canvas.addEventListener("keydown", event => {
+    const map = { ArrowUp: 0x0010, ArrowDown: 0x0020, ArrowLeft: 0x0040,
+      ArrowRight: 0x0080, " ": 0x0001 };
+    const button = map[event.key];
+    if (button && !event.repeat) {
+      event.preventDefault();
+      applyInput(button);
+    }
+  });
+  canvas.addEventListener("keyup", event => {
+    const map = { ArrowUp: 0x0010, ArrowDown: 0x0020, ArrowLeft: 0x0040,
+      ArrowRight: 0x0080, " ": 0x0001 };
+    if (map[event.key]) {
+      event.preventDefault();
+      applyInput(0);
+    }
+  });
+
+  window.LibFuturoHost = {
+    initialize() {
+      if (!profileMatches()) throw new Error("the exact profile is unavailable");
+      state.ready = true;
+      state.profileValidated = false;
+    },
+    report,
+    rawFrame,
+    canvasPixels,
+    fixtureBytes
+  };
+})();

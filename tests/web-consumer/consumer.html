@@ -3,32 +3,57 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>LibFuturo browser package proof</title>
+    <title>Atari 7800 session</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      body { margin: 0; padding: 16px; }
+      main { width: min(100%, 640px); margin-inline: auto; }
+      h1 { font-size: 1.35rem; margin: 0 0 16px; }
+      .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+      label, button { min-height: 44px; }
+      button { padding-inline: 14px; }
+      :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+      #status { display: block; min-height: 1.5em; margin-block: 12px; }
+      #instructions { margin-block: 8px; }
+      canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+      canvas:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
+    </style>
   </head>
-  <body data-complete="false">
+  <body data-complete="false" data-ready="false" data-result="pending">
     <main>
-      <h1>LibFuturo browser package proof</h1>
-      <pre id="result">Waiting for the public consumer.</pre>
+      <h1>Atari 7800 session</h1>
+      <div class="controls">
+        <label for="content-file">Choose a local .a78 file</label>
+        <input id="content-file" type="file" accept=".a78">
+        <button id="start-session" type="button" disabled>Start session</button>
+      </div>
+      <p id="status" role="status" aria-live="polite" aria-atomic="true">No game loaded. Choose a local .a78 file to begin.</p>
+      <p id="instructions">Focus the playfield, then use Arrow keys to move and Space for Button 1.</p>
+      <canvas id="playfield" width="320" height="242" tabindex="0"
+        aria-label="Atari 7800 playfield" aria-describedby="instructions">Canvas output is unavailable in this browser.</canvas>
+      <pre id="result" hidden aria-hidden="true"></pre>
     </main>
     <script>
       (() => {
-        const output = document.querySelector("#result");
         const results = Object.create(null);
         const failures = [];
-        const finish = () => {
+        const publish = () => {
+          window.__libfuturoPageResults = { results, failures };
+          document.querySelector("#result").textContent = JSON.stringify({ results, failures });
           if (results.positive && results.mismatch) {
             document.body.dataset.complete = "true";
             document.body.dataset.result = failures.length === 0 ? "pass" : "fail";
-            output.textContent = JSON.stringify({ results, failures });
           }
         };
-        window.addEventListener("error", event => {
-          failures.push({ kind: "error", message: String(event.message || "script error") });
+        window.addEventListener("error", () => {
+          failures.push({ kind: "error" });
           document.body.dataset.result = "fail";
+          publish();
         });
-        window.addEventListener("unhandledrejection", event => {
-          failures.push({ kind: "rejection", message: String(event.reason || "promise rejected") });
+        window.addEventListener("unhandledrejection", () => {
+          failures.push({ kind: "rejection" });
           document.body.dataset.result = "fail";
+          publish();
         });
         window.Module = {
           print(line) {
@@ -37,32 +62,37 @@
               const result = JSON.parse(line.slice("LFWEB_RESULT ".length));
               if (result && (result.scenario === "positive" || result.scenario === "mismatch")) {
                 if (results[result.scenario]) {
-                  failures.push({ kind: "result", message: `duplicate ${result.scenario} result` });
-                  document.body.dataset.result = "fail";
-                  finish();
-                  return;
+                  failures.push({ kind: "duplicate-result" });
+                } else {
+                  results[result.scenario] = result;
                 }
-                results[result.scenario] = result;
-                finish();
+                publish();
               }
-            } catch (error) {
-              failures.push({ kind: "result", message: String(error) });
+            } catch {
+              failures.push({ kind: "invalid-result" });
               document.body.dataset.result = "fail";
+              publish();
             }
           },
-          printErr(line) {
-            failures.push({ kind: "stderr", message: String(line) });
+          printErr() {
+            failures.push({ kind: "stderr" });
             document.body.dataset.result = "fail";
+            publish();
+          },
+          onRuntimeInitialized() {
+            try {
+              window.LibFuturoHost.initialize();
+              document.body.dataset.ready = "true";
+            } catch {
+              failures.push({ kind: "host-initialize" });
+              document.body.dataset.result = "fail";
+              publish();
+            }
           }
         };
-        const script = document.createElement("script");
-        script.src = "/consumer.js";
-        script.onerror = () => {
-          failures.push({ kind: "script", message: "consumer JavaScript failed to load" });
-          document.body.dataset.result = "fail";
-        };
-        document.head.appendChild(script);
       })();
     </script>
+    <script src="/consumer-host.js"></script>
+    <script src="/consumer.js"></script>
   </body>
 </html>

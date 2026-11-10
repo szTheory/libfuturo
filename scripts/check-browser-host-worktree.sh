@@ -16,13 +16,14 @@ if [[ -z "$ROOT_DIR" ]]; then
   printf '%s\n' 'error: could not determine the repository root' >&2
   exit 2
 fi
+readonly SOURCE_CHECKOUT_HEAD="$(git -C "$ROOT_DIR" rev-parse HEAD)"
 if ! git -C "$ROOT_DIR" check-ignore -q build/browser-host-cache/browser-artifact.zip; then
   printf '%s\n' 'error: build/ is not ignored; refusing to write browser cache artifacts there' >&2
   exit 2
 fi
 mkdir -p "$BROWSER_CACHE_DIR"
 
-readonly SNAPSHOT_DIR="$(mktemp -d "${TMPDIR:-/private/tmp}/libfuturo-browser-host.XXXXXX")"
+readonly SNAPSHOT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-browser-host.XXXXXX")"
 readonly EVIDENCE_DIR="$ROOT_DIR/build/browser-host-worktree/${SCENARIO}-$(date -u +%Y%m%dT%H%M%SZ)-$$"
 preserve_evidence() {
   local route_dir source_evidence destination
@@ -31,14 +32,16 @@ preserve_evidence() {
     source_evidence="$route_dir/evidence"
     destination="$EVIDENCE_DIR"
     mkdir -p "$destination"
-    for report in compile-route.log consumer-report.json browser-report.json \
+    for report in image-pull.log compile-route.log consumer-report.json browser-report.json \
                   browser-process.log browser-runtime-packages.txt; do
       if [[ -f "$source_evidence/$report" ]]; then
         cp -p "$source_evidence/$report" "$destination/$report"
       fi
     done
-    printf 'scenario=%s snapshot_kind=worktree-snapshot source_commit=%s\n' \
-      "$SCENARIO" "$(git -C "$SNAPSHOT_DIR" rev-parse HEAD 2>/dev/null || printf unknown)" \
+    printf 'scenario=%s snapshot_kind=worktree-snapshot checkout_head=%s synthetic_commit=%s synthetic_tree=%s\n' \
+      "$SCENARIO" "$SOURCE_CHECKOUT_HEAD" \
+      "$(git -C "$SNAPSHOT_DIR" rev-parse HEAD 2>/dev/null || printf unknown)" \
+      "$(git -C "$SNAPSHOT_DIR" rev-parse 'HEAD^{tree}' 2>/dev/null || printf unknown)" \
       > "$destination/snapshot.txt"
     printf 'Preserved browser scenario evidence: %s\n' \
       "${destination#"$ROOT_DIR"/}"
