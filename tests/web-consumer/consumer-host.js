@@ -62,6 +62,7 @@
     trustedStart: false,
     userActivation: false,
     audioContext: null,
+    audioContextsCreated: 0,
     audioAnalyser: null,
     audioQueue: [],
     audioFramesProduced: 0,
@@ -245,6 +246,7 @@
       audio_rate: state.audioRate,
       audio_graph_rms: state.audioRms,
       audio_context_state: state.audioContext ? state.audioContext.state : "none",
+      audio_context_creations: state.audioContextsCreated,
       audio_active: state.activeAudio,
       started: state.started,
       paused: state.paused,
@@ -367,6 +369,24 @@
     return state.audioQueue.reduce((total, entry) => total + entry.samples, 0);
   }
 
+  function audioSampleCountMatches(frameIndex, sampleCount) {
+    if (!Number.isInteger(sampleCount) || sampleCount <= 0 || sampleCount > 801) return false;
+    if (frameIndex < ORACLE_AUDIO_SAMPLE_COUNTS.length) {
+      return sampleCount === ORACLE_AUDIO_SAMPLE_COUNTS[frameIndex];
+    }
+    return sampleCount === 800 || sampleCount === 801;
+  }
+
+  function audioOracleProbe() {
+    return {
+      startup_count_valid: audioSampleCountMatches(0, 54),
+      changed_startup_count_rejected: !audioSampleCountMatches(0, 55),
+      steady_800_valid: audioSampleCountMatches(15, 800),
+      steady_801_valid: audioSampleCountMatches(15, 801),
+      changed_steady_count_rejected: !audioSampleCountMatches(15, 802),
+    };
+  }
+
   function refreshAudioQueueState() {
     const samples = audioQueueSamples();
     state.activeAudio = state.audioQueue.length > 0 &&
@@ -408,12 +428,7 @@
     }
     const frameIndex = state.audioFramesProduced;
     const sampleCount = Module._lfweb_audio_sample_count();
-    const expectedCount = frameIndex < ORACLE_AUDIO_SAMPLE_COUNTS.length
-      ? ORACLE_AUDIO_SAMPLE_COUNTS[frameIndex]
-      : null;
-    if (sampleCount <= 0 || sampleCount > 801 ||
-        (expectedCount !== null && sampleCount !== expectedCount) ||
-        (expectedCount === null && sampleCount !== 800 && sampleCount !== 801)) {
+    if (!audioSampleCountMatches(frameIndex, sampleCount)) {
       throw new Error("public PCM sample count differs from the frozen Muhtari oracle");
     }
     const oracleValid = Module._lfweb_audio_oracle_valid() === 1;
@@ -551,6 +566,7 @@
       if (!audio || audio.state === "closed") {
         audio = new AudioContext({ sampleRate: 48000 });
         state.audioContext = audio;
+        state.audioContextsCreated += 1;
         observeAudioState(audio);
       }
       const resume = audio.resume();
@@ -652,6 +668,7 @@
     },
     report,
     schedulerProbe,
+    audioOracleProbe,
     audioContext: () => state.audioContext,
     rawFrame,
     canvasPixels,
