@@ -248,6 +248,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
     if [[ "$LIBFUTURO_BUILD_CONSUMER" == true ]]; then
       cp -R /src/tests/web-consumer /work/consumer-source
       cp /src/tests/installed-consumer/muhtari_fixture.h /work/consumer-source/muhtari_fixture.h
+      cp /src/tests/installed-consumer/muhtari_oracle.h /work/consumer-source/muhtari_oracle.h
       mkdir -p /work/installed-macos-host
       cp /src/tests/installed-macos-host/MUHTARI-PALETTE-NOTICES.md /work/installed-macos-host/MUHTARI-PALETTE-NOTICES.md
       rm -rf /work/build

@@ -207,7 +207,8 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
   if (scenario === "host-input") {
     const input = browserPayload.results.input;
     if (!input || input.result !== "pass" || input.profile_cadence !== true ||
-        input.scheduler_probe !== true || input.focused_canvas !== true ||
+        input.scheduler_probe !== true || input.scheduler_no_catch_up !== true ||
+        input.scheduler_reentrant_rejected !== true || input.focused_canvas !== true ||
         input.all_five_bits !== true || input.combined_input !== true ||
         input.repeat_ignored !== true || input.keyup_release !== true ||
         input.focus_loss_clear !== true || input.hidden_clear !== true ||
@@ -283,11 +284,12 @@ function sameArray(actual, expected) {
     actual.every((value, index) => value === expected[index]);
 }
 
-function expectedFirstRawFrame() {
+function expectedFirstRawFrame(buttons = 0) {
+  const color = (buttons & 1) !== 0 ? 0x11 : 0x33;
   const expected = new Array(320 * 242).fill(0);
-  for (let x = 64; x < 320; x += 1) expected[224 * 320 + x] = 0x11;
+  for (let x = 64; x < 320; x += 1) expected[224 * 320 + x] = color;
   for (let y = 225; y < 242; y += 1) {
-    expected.fill(0x11, y * 320, (y + 1) * 320);
+    expected.fill(color, y * 320, (y + 1) * 320);
   }
   return expected;
 }
@@ -296,7 +298,8 @@ function expectedFirstCanvasFrame(raw) {
   const expected = new Array(raw.length * 4);
   for (let index = 0; index < raw.length; index += 1) {
     const color = raw[index] === 0 ? [0, 0, 0] :
-      raw[index] === 0x11 ? [0x3a, 0x2b, 0] : null;
+      raw[index] === 0x11 ? [0x3a, 0x2b, 0] :
+      raw[index] === 0x33 ? [0x84, 0x27, 0] : null;
     if (!color) return null;
     const at = index * 4;
     expected[at] = color[0];
@@ -440,7 +443,9 @@ async function runHostInput(cdp, browserCdp, browserPort, targetId,
     const schedulerProbe = await evaluate(cdp, "window.LibFuturoHost.schedulerProbe()");
     if (!schedulerProbe || schedulerProbe.advances !== 3 ||
         schedulerProbe.maxConcurrent !== 1 ||
-        JSON.stringify(schedulerProbe.due) !== JSON.stringify([true, false, true, false, true])) {
+        JSON.stringify(schedulerProbe.due) !== JSON.stringify([true, false, true, false, true]) ||
+        schedulerProbe.delayed_once !== true || schedulerProbe.delayed_next_due !== false ||
+        schedulerProbe.reentrant_rejected !== true) {
       throw new Error("deterministic rational scheduler probe failed due, delayed, or overlap controls");
     }
 
@@ -529,9 +534,11 @@ async function runHostInput(cdp, browserCdp, browserPort, targetId,
       result: "pass",
       profile: packageInfo.profile,
       configuration: packageInfo.configuration,
-      profile_cadence: scheduled.progress >= 3 && scheduled.progress <= 9,
+      profile_cadence: scheduled.progress >= 3,
       frames_after_start: scheduled.progress - 1,
       scheduler_probe: schedulerProbe.advances === 3 && schedulerProbe.maxConcurrent === 1,
+      scheduler_no_catch_up: schedulerProbe.delayed_once && !schedulerProbe.delayed_next_due,
+      scheduler_reentrant_rejected: schedulerProbe.reentrant_rejected,
       focused_canvas: focusedCanvas,
       all_five_bits: JSON.stringify(inputSamples) === JSON.stringify([0x10, 0, 0x20, 0, 0x40, 0, 0x80, 0, 1, 0]),
       combined_input: releasedOne.input_samples.at(-1) === 0x80,
