@@ -4,18 +4,18 @@ milestone: v1.9
 milestone_name: Browser Host Real-Core Proof
 current_phase: 3
 current_phase_name: Browser Qualification and Linux CI
-current_plan: "03-02"
+current_plan: "03-03"
 status: executing
-stopped_at: Completed 03-01; ready for 03-02
-last_updated: "2026-11-10T14:58:08Z"
+stopped_at: Completed 03-02; ready for parallel Plans 03-03 and 03-04
+last_updated: "2026-11-10T17:03:03Z"
 last_activity: 2026-11-10
-last_activity_desc: Completed Phase 3 Plan 03-01; continuing with Plan 03-02
-state_head: 8161d597e3aa0075b0ba836d1cd0ddc9f178f285
+last_activity_desc: Completed Phase 3 Plan 03-02; next wave is CI and documentation
+state_head: fd0e96a16d757546ea1f87c3745e417ff2b3310f
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 10
-  completed_plans: 6
+  completed_plans: 7
   percent: 67
 ---
 
@@ -26,23 +26,23 @@ progress:
 See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT-ROADMAP.md) (updated 2026-11-09).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.9 Browser Host Real-Core Proof — Phase 3 Plan 03-01 is complete; Plan 03-02 is next.
+**Current focus:** v1.9 Browser Host Real-Core Proof — Phase 3 Plans 03-01 and 03-02 are complete; Plans 03-03 and 03-04 can proceed in parallel.
 
 ## Current Position
 
 Phase: 3 — Browser Qualification and Linux CI
-Current Plan: 03-02 — Bind observed provenance, actual link settings and stage timings
+Current Plan: 03-03 — Add separate recurring Linux/native workflows and compatible contract checks
 Status: Ready to execute
-Last activity: 2026-11-10 — Completed Phase 3 Plan 03-01
+Last activity: 2026-11-10 — Completed Phase 3 Plan 03-02; Plan 03-04 is also ready in this wave
 
 Progress: [███████░░░] 67%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 6 in this milestone
-- Average duration: 84.7min
-- Total execution time: 508min
+- Total plans completed: 7 in this milestone
+- Average duration: 90.4min
+- Total execution time: 633min
 
 **By Phase:**
 
@@ -50,9 +50,9 @@ Progress: [███████░░░] 67%
 |-------|-------|-------|----------|
 | 1 | 2/2 | 117min | 58.5min |
 | 2 | 3/3 | 229min | 76.3min |
-| 3 | 1/5 | 162min | 162min |
+| 3 | 2/5 | 287min | 143.5min |
 
-**Recent Trend:** Phases 1 and 2 are complete. Phase 3 Plan 03-01 passed its 42/42 controls and seven-scenario diagnostic; four plans remain.
+**Recent Trend:** Phases 1 and 2 are complete. Phase 3 Plans 03-01 and 03-02 passed their mutation controls and seven-scenario local diagnostics; three plans remain.
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
@@ -63,6 +63,7 @@ Progress: [███████░░░] 67%
 | Phase 02 P02 | 39min | 2 tasks | 5 files |
 | Phase 02 P03 | 50min | 2 tasks | 8 files |
 | Phase 03 P01 | 162min | 2 tasks | 9 files |
+| Phase 03 P02 | 125min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -104,9 +105,9 @@ None in this workstream beyond the selected roadmap.
 
 ## Session Continuity
 
-Last session: 2026-11-10T14:58:08Z
-Stopped at: Completed Phase 3 Plan 03-01; ready for Plan 03-02
+Last session: 2026-11-10T17:03:03Z
+Stopped at: Completed Phase 3 Plan 03-02; ready for parallel Plans 03-03 and 03-04
 Resume file: None
 
-Next command: $gsd-execute-phase 3 --ws browser-host — continue Phase 3 from Plan 03-02.
-Durability: Plan 03-01 code and four task commits, the 42/42 aggregate controls, and the final seven-scenario diagnostic are preserved in the workstream phase artifacts and ignored `build/` evidence. The diagnostic is a worktree snapshot, not canonical archived-HEAD evidence. Phase 3 remains active; clean-source qualification, hosted Linux CI and consumer documentation remain for later plans. The blocked Nesturbator gate remains separate.
+Next command: $gsd-execute-phase 3 --ws browser-host — execute the independent CI and documentation plans, then proceed to clean-source/hosted verification.
+Durability: Plans 03-01 and 03-02, their commits, 119/119 identity/timing controls, and both seven-scenario diagnostic reports are preserved in the workstream artifacts and ignored `build/` evidence. The final Plan 03-02 run is a worktree-snapshot diagnostic, not canonical archived-HEAD or hosted CI evidence. Phase 3 remains active; recurring CI, documentation, and final hosted/clean-source acceptance remain. The blocked Nesturbator gate remains separate.
