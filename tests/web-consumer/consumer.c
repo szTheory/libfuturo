@@ -52,6 +52,7 @@ static lf_status g_last_advance_status = LF_INVALID_ARGUMENT;
 static int g_profile_validated;
 static int g_content_loaded;
 static int g_output_valid;
+static int g_audio_oracle_valid;
 static uint32_t g_last_sampled_buttons;
 
 static int positive_identity(void) {
@@ -211,6 +212,7 @@ EMSCRIPTEN_KEEPALIVE int lfweb_advance_once(uint32_t buttons) {
   lf_run_result result = {.struct_size = sizeof(result)};
   g_advance_calls += 1U;
   g_output_valid = 0;
+  g_audio_oracle_valid = 0;
   g_audio_samples = 0U;
   g_last_sampled_buttons = 0U;
   if (g_instance == NULL || g_content_loaded == 0) {
@@ -253,6 +255,7 @@ EMSCRIPTEN_KEEPALIVE int lfweb_advance_once(uint32_t buttons) {
     g_last_advance_status = LF_INVALID_ARGUMENT;
     return (int)g_last_advance_status;
   }
+  g_audio_oracle_valid = 1;
   g_last_sampled_buttons = result.sampled_buttons;
   g_audio_samples = result.audio_produced_samples;
   g_progress = (size_t)result.cumulative_units;
@@ -274,6 +277,9 @@ EMSCRIPTEN_KEEPALIVE int lfweb_set_input(uint32_t buttons) {
 }
 
 EMSCRIPTEN_KEEPALIVE int lfweb_output_valid(void) { return g_output_valid; }
+EMSCRIPTEN_KEEPALIVE int lfweb_audio_oracle_valid(void) {
+  return g_audio_oracle_valid;
+}
 EMSCRIPTEN_KEEPALIVE int lfweb_content_loaded(void) { return g_content_loaded; }
 EMSCRIPTEN_KEEPALIVE int lfweb_last_load_status(void) { return (int)g_last_load_status; }
 EMSCRIPTEN_KEEPALIVE int lfweb_last_advance_status(void) { return (int)g_last_advance_status; }
