@@ -1,0 +1,10 @@
+{
+  "command": "node --test --test-reporter=tap --test-name-pattern='rejects missing source tree provenance' tests/browser/qualification.test.mjs",
+  "exitCode": 1,
+  "output": "TAP version 13\n# Subtest: rejects missing source tree provenance\nnot ok 1 - rejects missing source tree provenance\n  ---\n  duration_ms: 17.376167\n  type: 'test'\n  location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:177:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    Expected values to be strictly equal:\n    \n    true !== false\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: false\n  actual: true\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:182:10)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 0\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 81.030334\n",
+  "targetTest": "rejects missing source tree provenance",
+  "targetFile": "tests/browser/qualification.test.mjs",
+  "expected": "The aggregate validator rejects a passing seven-scenario envelope when its compiled source tree digest is missing.",
+  "actual": "validateAggregate returned valid=true, so the assertion expected false but received true.",
+  "semanticAssessment": "The named target ran and failed on the intended assertion: the current aggregate validator accepts a report with no source_tree identity. TAP reports exactly one test and no setup, collection, import, syntax, fixture, skipped, cancelled, or unrelated failure."
+}

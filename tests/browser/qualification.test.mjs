@@ -6,6 +6,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { SCENARIO_INVENTORY, runBrowserChild, runQualification, validateAggregate } from "./qualification.mjs";
+import * as qualificationModule from "./qualification.mjs";
 
 const expectedScenarios = [
   "identity",
@@ -171,6 +172,77 @@ test("runs every scenario once, serially, against one consumer identity", async 
   assert.ok(report.results.every(result => result.attempt === 1));
   assert.ok(report.results.every(result => result.run_id === runId));
   assert.ok(report.results.every(result => result.status === "pass"));
+});
+
+test("rejects missing source tree provenance", async t => {
+  const fixture = await makePassingRun(t);
+  delete fixture.report.identity.source_tree;
+  const validation = validateAggregate(copy(fixture.report), { baseDirectory: fixture.root });
+
+  assert.equal(validation.valid, false);
+  assert.ok(validation.errors.some(error => /source_tree/.test(error)),
+    `expected a source_tree diagnostic, got: ${validation.errors.join("; ")}`);
+});
+
+test("rejects missing resolved SDK platform", async t => {
+  const fixture = await makePassingRun(t);
+  delete fixture.report.identity.sdk.resolved_platform;
+  const validation = validateAggregate(copy(fixture.report), { baseDirectory: fixture.root });
+
+  assert.equal(validation.valid, false);
+  assert.ok(validation.errors.some(error => /resolved_platform/.test(error)),
+    `expected a resolved_platform diagnostic, got: ${validation.errors.join("; ")}`);
+});
+
+test("rejects missing generated link command evidence", async t => {
+  const fixture = await makePassingRun(t);
+  delete fixture.report.identity.consumer.link_command;
+  const validation = validateAggregate(copy(fixture.report), { baseDirectory: fixture.root });
+
+  assert.equal(validation.valid, false);
+  assert.ok(validation.errors.some(error => /link command/.test(error)),
+    `expected a link command diagnostic, got: ${validation.errors.join("; ")}`);
+});
+
+test("rejects browser reports from a different outer runner", async t => {
+  const fixture = await makePassingRun(t);
+  const browserReportPath = path.join(fixture.evidenceDirectory, "scenarios", "identity", "browser-report.json");
+  const browserReport = JSON.parse(readFileSync(browserReportPath, "utf8"));
+  const outerRunner = {
+    kind: "local",
+    os: "darwin",
+    architecture: "arm64",
+    github_actions: { applicability: "not-applicable" },
+  };
+  fixture.report.identity.outer_runner = outerRunner;
+  browserReport.outer_runner = { ...outerRunner, architecture: "x64" };
+  writeFileSync(browserReportPath, `${JSON.stringify(browserReport)}\n`);
+  const validation = validateAggregate(copy(fixture.report), { baseDirectory: fixture.root });
+
+  assert.equal(validation.valid, false);
+  assert.ok(validation.errors.some(error => /outer runner/.test(error)),
+    `expected an outer runner mismatch, got: ${validation.errors.join("; ")}`);
+});
+
+test("parses ordered CMake link arguments and captures response-file contents", async t => {
+  const parse = qualificationModule.parseGeneratedLinkCommand;
+  assert.equal(typeof parse, "function", "the report builder must parse the actual generated link command");
+  const root = mkdtempSync(path.join(os.tmpdir(), "browser-link-command-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(path.join(root, "CMakeFiles"), { recursive: true });
+  const responseContents = "-sENVIRONMENT=web -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16";
+  writeFileSync(path.join(root, "CMakeFiles", "consumer.rsp"), responseContents);
+  const command = "emcc -O3 @CMakeFiles/consumer.rsp CMakeFiles/consumer.c.o -o artifacts/consumer.js /work/relocated/lib/libfuturo-web.a /work/relocated/lib/libmuhtari.a\n";
+  const parsed = parse(command, { buildDirectory: root, relocatedPrefix: "/work/relocated" });
+
+  assert.match(parsed.command_sha256, /^[a-f0-9]{64}$/);
+  assert.deepEqual(parsed.ordered_arguments, [
+    "emcc", "-O3", "-sENVIRONMENT=web", "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16",
+    "CMakeFiles/consumer.c.o", "-o", "artifacts/consumer.js",
+    "/work/relocated/lib/libfuturo-web.a", "/work/relocated/lib/libmuhtari.a",
+  ]);
+  assert.equal(parsed.response_files[0].contents, responseContents);
+  assert.match(parsed.normalized_command, /<relocated-prefix>\/lib\/libfuturo-web\.a/);
 });
 
 function makeLogFiles(spec) {
