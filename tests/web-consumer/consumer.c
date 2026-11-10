@@ -311,6 +311,11 @@ EMSCRIPTEN_KEEPALIVE int lfweb_destroy(void) {
   g_progress = 0U;
   g_output_valid = 0;
   g_audio_samples = 0U;
+  g_audio_oracle_valid = 0;
+  g_last_sampled_buttons = 0U;
+  memset(g_content, 0, sizeof(g_content));
+  memset(g_video, 0, sizeof(g_video));
+  memset(g_audio, 0, sizeof(g_audio));
   return 1;
 }
 
