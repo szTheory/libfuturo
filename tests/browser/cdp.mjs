@@ -207,7 +207,8 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
   if (scenario === "host-input") {
     const input = browserPayload.results.input;
     if (!input || input.result !== "pass" || input.profile_cadence !== true ||
-        input.scheduler_probe !== true || input.scheduler_no_catch_up !== true ||
+        input.scheduler_probe !== true || input.scheduler_60hz_exact !== true ||
+        input.scheduler_no_catch_up !== true ||
         input.scheduler_reentrant_rejected !== true || input.focused_canvas !== true ||
         input.all_five_bits !== true || input.combined_input !== true ||
         input.repeat_ignored !== true || input.keyup_release !== true ||
@@ -456,6 +457,7 @@ async function runHostInput(cdp, browserCdp, browserPort, targetId,
     const schedulerProbe = await evaluate(cdp, "window.LibFuturoHost.schedulerProbe()");
     if (!schedulerProbe || schedulerProbe.advances !== 3 ||
         schedulerProbe.maxConcurrent !== 1 ||
+        schedulerProbe.sixty_hz_advances !== 60 ||
         JSON.stringify(schedulerProbe.due) !== JSON.stringify([true, false, true, false, true]) ||
         schedulerProbe.delayed_once !== true || schedulerProbe.delayed_next_due !== false ||
         schedulerProbe.reentrant_rejected !== true) {
@@ -550,6 +552,7 @@ async function runHostInput(cdp, browserCdp, browserPort, targetId,
       profile_cadence: scheduled.progress >= 3,
       frames_after_start: scheduled.progress - 1,
       scheduler_probe: schedulerProbe.advances === 3 && schedulerProbe.maxConcurrent === 1,
+      scheduler_60hz_exact: schedulerProbe.sixty_hz_advances === 60,
       scheduler_no_catch_up: schedulerProbe.delayed_once && !schedulerProbe.delayed_next_due,
       scheduler_reentrant_rejected: schedulerProbe.reentrant_rejected,
       focused_canvas: focusedCanvas,
