@@ -361,7 +361,8 @@ require_text("docs/muhtari-snapshot-fixture.md"
   "checksum-valid native semantic-invalid state"
   "API 8 native semantic refusal")
 require_text("docs/muhtari-snapshot-fixture.md"
-  "local-macos-arm64.md" "API 8 final evidence linkage")
+  "they do not establish crash, abrupt-exit"
+  "API 8 crash-recovery boundary")
 
 foreach(_symbol IN ITEMS
     muhtari_get_versions

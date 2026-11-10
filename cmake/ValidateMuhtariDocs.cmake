@@ -222,7 +222,7 @@ set(_api8_fixture_claims
   "checksum-valid native semantic-invalid state"
   "selected R3"
   "pre-rename save replacement failure"
-  "local-macos-arm64.md"
+  "they do not establish crash, abrupt-exit"
   "stable API/ABI/native state format"
 )
 foreach(_claim IN LISTS _api8_fixture_claims)
@@ -231,6 +231,6 @@ foreach(_claim IN LISTS _api8_fixture_claims)
 endforeach()
 
 message(STATUS
-  "muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and local evidence limits verified")
+  "muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and recovery limits verified")
 message(STATUS
   "muhtari_api8_documentation_contract: exact profile, fixture, pending-page route, host custody, and limits verified")
