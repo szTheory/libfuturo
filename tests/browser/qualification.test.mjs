@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { SCENARIO_INVENTORY, runQualification, validateAggregate } from "./qualification.mjs";
+import { SCENARIO_INVENTORY, runBrowserChild, runQualification, validateAggregate } from "./qualification.mjs";
 
 const expectedScenarios = [
   "identity",
@@ -113,6 +113,10 @@ function browserReportFor(scenario, consumer) {
     input: {
       source_snapshot_kind: browserEnv.LIBFUTURO_SOURCE_SNAPSHOT,
       source_commit: consumer.source_commit,
+      target: consumer.package.target,
+      core: consumer.package.core,
+      core_version: consumer.package.core_version,
+      core_source_revision: consumer.package.core_source_revision,
       package_build_id: consumer.package.libfuturo_build_id,
       package_archive_sha256: consumer.package.archive_sha256,
       core_archive_sha256: consumer.package.core_archive_sha256,
@@ -241,6 +245,8 @@ test("rejects absent, null, and incorrectly typed identity or child facts", asyn
     ["null fixture identity", report => { report.identity.fixture_metadata = null; }, /fixture_metadata must be a JSON object/],
     ["number browser revision", report => { report.identity.browser.release_revision = 1717349; }, /release_revision must be a numeric revision/],
     ["missing child facts", report => { delete report.results[0].child; }, /child facts are missing/],
+    ["missing result status", report => { delete report.results[0].status; }, /result status is not pass/],
+    ["string child exit code", report => { report.results[0].child.exit_code = "0"; }, /child exit_code must equal zero/],
     ["null attempt", report => { report.results[0].attempt = null; }, /attempt must equal one/],
     ["null retry history", report => { report.results[0].retry_history = null; }, /retry_history must be an empty array/],
   ];
@@ -276,12 +282,24 @@ test("rejects report mismatch, stale metadata, path traversal, and status confli
   const original = readFileSync(browserReportPath, "utf8");
   for (const [name, mutate, expectedError] of [
     ["mismatched consumer", report => { report.input.wasm_sha256 = "9".repeat(64); }, /consumer Wasm digest does not match/],
+    ["mismatched core version", report => { report.input.core_version = "0.0.0"; }, /core version does not match/],
+    ["mismatched core revision", report => { report.input.core_source_revision = "9".repeat(40); }, /core source revision does not match/],
     ["mismatched ABI revision", report => { report.input.abi_revision = 2; }, /ABI revision does not match/],
+    ["malformed browser report JSON", null, /browser report could not be read/],
     ["stale run ID", report => { report.qualification.run_id = "stale-run-01"; }, /browser report is stale or has mismatched run/],
     ["browser failure with child success", report => { report.status = "browser-failed"; }, /browser report status conflicts with a passing child/],
   ]) {
     await t.test(name, () => {
       const browserReport = JSON.parse(original);
+      if (name === "malformed browser report JSON") {
+        writeFileSync(browserReportPath, "{\n");
+        const validation = validateAggregate(copy(fixture.report), { baseDirectory: fixture.root });
+        assert.equal(validation.valid, false);
+        assert.ok(validation.errors.some(error => expectedError.test(error)),
+          `expected ${expectedError}, got: ${validation.errors.join("; ")}`);
+        writeFileSync(browserReportPath, original);
+        return;
+      }
       mutate(browserReport);
       writeFileSync(browserReportPath, `${JSON.stringify(browserReport)}\n`);
       const validation = validateAggregate(copy(fixture.report), { baseDirectory: fixture.root });
@@ -394,4 +412,37 @@ test("refuses existing aggregate and evidence paths instead of reusing stale rep
           browserReport: browserReportFor(spec.scenario, consumer) };
       } }), /refusing stale scenario evidence reuse/);
   });
+});
+
+test("propagates cancellation to an unresponsive fake child and bounds cleanup", async t => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "browser-qualification-child-cancel-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const controller = new AbortController();
+  const stderrPath = path.join(root, "child.stderr.log");
+  const started = performance.now();
+  const outcomePromise = runBrowserChild({
+    executable: process.execPath,
+    args: ["-e", "process.on('SIGTERM', () => process.stderr.write('SIGTERM delivered\\n')); process.stderr.write('READY\\n'); setInterval(() => {}, 1000)"],
+    env: process.env,
+    stdoutPath: path.join(root, "child.stdout.log"),
+    stderrPath,
+  }, { signal: controller.signal, timeoutMs: 15_000 });
+  const readyDeadline = performance.now() + 2_000;
+  let childReady = false;
+  while (performance.now() < readyDeadline) {
+    try { childReady = readFileSync(stderrPath, "utf8").includes("READY"); }
+    catch { /* child log stream may not have opened yet */ }
+    if (childReady) break;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  controller.abort();
+  const outcome = await outcomePromise;
+
+  assert.equal(childReady, true, "fake child must install its SIGTERM handler before cancellation");
+  assert.equal(outcome.cancelled, true);
+  assert.equal(outcome.timedOut, false);
+  assert.equal(outcome.signal, "SIGKILL");
+  assert.equal(outcome.cleanupTimedOut, false);
+  assert.ok(performance.now() - started < 7_000, "unresponsive child cleanup must be bounded");
+  assert.match(readFileSync(stderrPath, "utf8"), /SIGTERM delivered/);
 });
