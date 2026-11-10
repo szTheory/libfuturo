@@ -253,6 +253,23 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
     }
     return { lifecycle };
   }
+  if (scenario === "host-ui") {
+    const ui = browserPayload.results.ui;
+    const required = [
+      "initial_empty", "initial_controls", "semantic_contract", "layout_contract",
+      "keyboard_focus", "light_warning", "dark_warning", "forced_color_warning",
+      "checking_state", "accepted_state", "empty_rejected", "oversize_rejected",
+      "malformed_rejected", "privacy_clean", "running_state", "minimized_hidden",
+      "hidden_status", "restored_paused", "restored_status", "no_auto_resume",
+      "explicit_resume", "paused_state", "audio_interrupted", "audio_no_auto_resume",
+      "audio_explicit_resume", "runtime_error_state", "stopped_state",
+    ];
+    const failed = required.filter(key => ui?.[key] !== true);
+    if (!ui || ui.result !== "pass" || failed.length > 0) {
+      throw new Error("installed browser UI scenario failed checks: " + failed.join(", "));
+    }
+    return { ui };
+  }
   throw new Error(`unsupported pinned browser scenario: ${scenario}`);
 }
 
@@ -701,6 +718,312 @@ async function runHostInputAudio(cdp, packageInfo, pagePayload, evidenceDir) {
   }
 }
 
+async function runHostUi(cdp, browserCdp, targetId, packageInfo, pagePayload, evidenceDir) {
+  const inputDir = mkdtempSync(path.join(evidenceDir, "host-ui-fixture-"));
+  const statusText = selector => `document.querySelector(${JSON.stringify(selector)})?.textContent`;
+  const fileError = "This A78 file could not be loaded. Choose a non-empty .a78 file within the 1,048,704-byte limit that the selected profile supports, then try again.";
+  const runtimeError = "This session could not continue. Select Stop session to end it, then choose the A78 file again to start a new session. Stopping discards in-memory battery changes.";
+  try {
+    const fixtureValues = await evaluate(cdp, "window.LibFuturoHost.fixtureBytes()");
+    if (!Array.isArray(fixtureValues) || fixtureValues.length !== 16512) {
+      throw new Error("generated diagnostic fixture is unavailable for UI checks");
+    }
+    const fixturePath = path.join(inputDir, "private-fixture-name.a78");
+    const emptyPath = path.join(inputDir, "private-empty-name.a78");
+    const oversizedPath = path.join(inputDir, "private-oversized-name.a78");
+    const malformedPath = path.join(inputDir, "private-malformed-name.a78");
+    writeFileSync(fixturePath, Buffer.from(fixtureValues), { mode: 0o600 });
+    writeFileSync(emptyPath, Buffer.alloc(0), { mode: 0o600 });
+    writeFileSync(oversizedPath, Buffer.alloc(1_048_705), { mode: 0o600 });
+    writeFileSync(malformedPath, Buffer.from([0x01, 0x02, 0x03, 0x04]), { mode: 0o600 });
+
+    const initial = await evaluate(cdp, `(() => {
+      const $ = selector => document.querySelector(selector);
+      return {
+        heading: $("h1")?.textContent,
+        emptyHeading: $("#empty-state-heading")?.textContent,
+        emptyCopy: $("#empty-state-copy")?.textContent,
+        emptyHidden: $("#empty-state")?.hidden,
+        status: $("#status")?.textContent,
+        statusRole: $("#status")?.getAttribute("role"),
+        statusLive: $("#status")?.getAttribute("aria-live"),
+        statusAtomic: $("#status")?.getAttribute("aria-atomic"),
+        fileLabel: $("label[for=content-file]")?.textContent,
+        fileAccept: $("#content-file")?.getAttribute("accept"),
+        labels: [$("#start-session")?.textContent,$("#pause-session")?.textContent,$("#stop-session")?.textContent],
+        controlsBeforeStatus: $("#session-controls").compareDocumentPosition($("#status")) & Node.DOCUMENT_POSITION_FOLLOWING,
+        statusBeforeInstructions: $("#status").compareDocumentPosition($("#instructions")) & Node.DOCUMENT_POSITION_FOLLOWING,
+        instructions: $("#instructions")?.textContent,
+        canvasName: $("#playfield")?.getAttribute("aria-label"),
+        canvasDescription: $("#playfield")?.getAttribute("aria-describedby"),
+        canvasFallback: $("#playfield")?.textContent,
+        canvasSize: [$("#playfield")?.width,$("#playfield")?.height],
+        inputDisabled: $("#content-file")?.disabled,
+        startDisabled: $("#start-session")?.disabled,
+        pauseDisabled: $("#pause-session")?.disabled,
+        stopDisabled: $("#stop-session")?.disabled,
+        warningHidden: $("#stop-warning")?.hidden,
+        blank: window.LibFuturoHost.canvasBlank(),
+      };
+    })()`);
+    const initialEmpty = initial.heading === "Atari 7800 session" &&
+      initial.emptyHeading === "No game loaded" && initial.emptyHidden === false &&
+      initial.emptyCopy === "Choose a local .a78 file to begin. The host uses it for this session only; it does not upload or save the file or battery media." &&
+      initial.status === "";
+    const initialControls = initial.inputDisabled === false && initial.startDisabled === true &&
+      initial.pauseDisabled === true && initial.stopDisabled === true &&
+      initial.warningHidden === true && initial.blank === true;
+    const semanticContract = initial.statusRole === "status" && initial.statusLive === "polite" &&
+      initial.statusAtomic === "true" && initial.fileLabel === "Choose a local .a78 file" &&
+      initial.fileAccept === ".a78" &&
+      JSON.stringify(initial.labels) === JSON.stringify(["Start session", "Pause session", "Stop session"]) &&
+      initial.controlsBeforeStatus === 4 && initial.statusBeforeInstructions === 4 &&
+      initial.instructions === "Focus the playfield, then use Arrow keys to move and Space for Button 1." &&
+      initial.canvasName === "Atari 7800 playfield" && initial.canvasDescription === "instructions" &&
+      initial.canvasFallback === "Canvas output is unavailable in this browser." &&
+      JSON.stringify(initial.canvasSize) === JSON.stringify([320, 242]);
+
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 320, height: 820, deviceScaleFactor: 1, mobile: false,
+    });
+    const narrow = await evaluate(cdp, `(() => {
+      const main = document.querySelector("main");
+      const canvas = document.querySelector("#playfield");
+      const controls = document.querySelector("#file-controls");
+      const button = document.querySelector("#start-session");
+      const file = document.querySelector("#content-file");
+      return {
+        viewport: innerWidth,
+        rootNoOverflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        mainMax: getComputedStyle(main).maxWidth,
+        mainWidth: main.getBoundingClientRect().width,
+        canvasWidth: canvas.getBoundingClientRect().width,
+        canvasHeight: canvas.getBoundingClientRect().height,
+        canvasRatio: canvas.getBoundingClientRect().width / canvas.getBoundingClientRect().height,
+        pixelated: getComputedStyle(canvas).imageRendering,
+        buttonHeight: button.getBoundingClientRect().height,
+        fileHeight: file.getBoundingClientRect().height,
+        controlsWrap: getComputedStyle(controls).flexWrap,
+      };
+    })()`);
+    const layoutContract = narrow.viewport === 320 && narrow.rootNoOverflow === true &&
+      narrow.mainMax === "640px" && narrow.mainWidth <= 640 && narrow.canvasWidth <= 640 &&
+      Math.abs(narrow.canvasRatio - 320 / 242) < 0.02 && narrow.pixelated === "pixelated" &&
+      narrow.buttonHeight >= 44 && narrow.fileHeight >= 44 && narrow.controlsWrap === "wrap";
+
+    await cdp.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-color-scheme", value: "light" }],
+    });
+    await setInputFile(cdp, emptyPath);
+    const emptyRejectedState = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.last_selection === "empty" && !value.file_read_pending,
+      "zero-byte file rejection");
+    const emptyRejected = emptyRejectedState.progress === 0 && emptyRejectedState.advances === 0 &&
+      await evaluate(cdp, `${statusText("#status")} === ${JSON.stringify(fileError)} && window.LibFuturoHost.canvasBlank()`);
+
+    await setInputFile(cdp, oversizedPath);
+    const oversizedState = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.last_selection === "oversized" && !value.file_read_pending,
+      "oversized file rejection");
+    const oversizeRejected = oversizedState.reads === emptyRejectedState.reads &&
+      oversizedState.wasm_copy_count === emptyRejectedState.wasm_copy_count &&
+      oversizedState.progress === 0 && oversizedState.advances === 0 &&
+      await evaluate(cdp, `${statusText("#status")} === ${JSON.stringify(fileError)} && window.LibFuturoHost.canvasBlank()`);
+
+    await setInputFile(cdp, malformedPath);
+    const malformed = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.last_selection === "load-refused" && !value.file_read_pending,
+      "malformed file rejection");
+    const malformedRejected = malformed.progress === 0 && malformed.advances === 0 &&
+      await evaluate(cdp, `${statusText("#status")} === ${JSON.stringify(fileError)} && window.LibFuturoHost.canvasBlank()`);
+    const privacyClean = await evaluate(cdp,
+      `(() => { const text = document.body.innerText + document.querySelector("#status").textContent + document.querySelector("#stop-warning").textContent; return !["private-fixture-name","private-empty-name","private-oversized-name","private-malformed-name","file://","/tmp/","/work/"].some(value => text.includes(value)); })()`);
+
+    const gateReady = await evaluate(cdp, "window.LibFuturoHost.holdNextFileRead()");
+    if (gateReady !== true) throw new Error("file-read UI seam was not available");
+    await setInputFile(cdp, fixturePath);
+    const checking = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.file_read_pending, "checking-file state");
+    const checkingState = await evaluate(cdp, `(() => ({status:document.querySelector("#status").textContent,file:document.querySelector("#content-file").disabled,start:document.querySelector("#start-session").disabled,pause:document.querySelector("#pause-session").disabled,stop:document.querySelector("#stop-session").disabled,warning:document.querySelector("#stop-warning").hidden}))()`);
+    const checkingPass = checkingState.status === "Checking file…" && checkingState.file &&
+      checkingState.start && checkingState.pause && checkingState.stop && checkingState.warning;
+    if (await evaluate(cdp, "window.LibFuturoHost.releaseFileRead()") !== true) {
+      throw new Error("checking-file gate could not be released");
+    }
+    const accepted = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.last_selection === "loaded" && !value.file_read_pending,
+      "accepted-content state");
+    const acceptedState = await evaluate(cdp, `(() => ({status:document.querySelector("#status").textContent,ready:document.body.dataset.ready,emptyHidden:document.querySelector("#empty-state").hidden,startDisabled:document.querySelector("#start-session").disabled,pauseDisabled:document.querySelector("#pause-session").disabled,stopDisabled:document.querySelector("#stop-session").disabled,warningHidden:document.querySelector("#stop-warning").hidden,warning:document.querySelector("#stop-warning").textContent}))()`);
+    const acceptedPass = accepted.progress === 0 && acceptedState.status === "File ready. Select Start session." &&
+      acceptedState.ready === "true" && acceptedState.emptyHidden && !acceptedState.startDisabled &&
+      acceptedState.pauseDisabled && !acceptedState.stopDisabled && !acceptedState.warningHidden &&
+      acceptedState.warning === "Stopping discards in-memory battery changes for this session.";
+
+    const lightColors = await evaluate(cdp, `(() => { const s=getComputedStyle(document.querySelector("#stop-warning")); return [s.color,s.backgroundColor]; })()`);
+    const lightWarning = JSON.stringify(lightColors) === JSON.stringify(["rgb(139, 30, 30)", "rgb(252, 232, 230)"]);
+    await cdp.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-color-scheme", value: "dark" }],
+    });
+    const darkColors = await evaluate(cdp, `(() => { const s=getComputedStyle(document.querySelector("#stop-warning")); return [s.color,s.backgroundColor]; })()`);
+    const darkWarning = JSON.stringify(darkColors) === JSON.stringify(["rgb(255, 180, 171)", "rgb(59, 16, 16)"]);
+    await cdp.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-color-scheme", value: "light" }, { name: "forced-colors", value: "active" }],
+    });
+    const forcedColors = await evaluate(cdp, `(() => { const s=getComputedStyle(document.querySelector("#stop-warning")); return {media:matchMedia("(forced-colors: active)").matches,color:s.color,background:s.backgroundColor,border:s.borderTopWidth}; })()`);
+    const forcedColorWarning = forcedColors.media && forcedColors.color !== "rgb(139, 30, 30)" &&
+      forcedColors.background !== "rgb(252, 232, 230)" && forcedColors.border === "1px";
+    await cdp.send("Emulation.setEmulatedMedia", { features: [] });
+
+    await evaluate(cdp, "document.querySelector('#content-file').focus()");
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+    const focus = await evaluate(cdp, `(() => { const e=document.activeElement; const s=getComputedStyle(e); return {id:e.id,visible:e.matches(":focus-visible"),width:s.outlineWidth,style:s.outlineStyle}; })()`);
+    const keyboardFocus = focus.id === "start-session" && focus.visible && focus.width === "3px" && focus.style === "solid";
+
+    await clickTrusted(cdp, "#start-session");
+    const running = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.started && !value.paused && value.progress >= 16 && value.audio_context_state === "running",
+      "running presentation state");
+    const runningState = await evaluate(cdp, `(() => ({status:document.querySelector("#status").textContent,startDisabled:document.querySelector("#start-session").disabled,pauseDisabled:document.querySelector("#pause-session").disabled,stopDisabled:document.querySelector("#stop-session").disabled,warningHidden:document.querySelector("#stop-warning").hidden}))()`);
+    const runningPass = runningState.status === "Running." && runningState.startDisabled &&
+      !runningState.pauseDisabled && !runningState.stopDisabled && !runningState.warningHidden;
+
+    await dispatchKeyboardEvent(cdp, "keyDown", "ArrowLeft");
+    const held = await waitForInputSample(cdp, 0x40, "minimized UI input setup");
+    const windowInfo = await browserCdp.send("Browser.getWindowForTarget", { targetId });
+    let hidden;
+    let restored;
+    try {
+      await browserCdp.send("Browser.setWindowBounds", {
+        windowId: windowInfo.windowId, bounds: { windowState: "minimized" },
+      });
+      hidden = await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => value.document_hidden && value.paused && value.input_buttons === 0 &&
+          value.audio_queue_frames === 0 && value.visibility_events.includes("hidden"),
+        "actual minimized UI interruption");
+      hidden.status = await evaluate(cdp, statusText("#status"));
+      await browserCdp.send("Browser.setWindowBounds", {
+        windowId: windowInfo.windowId, bounds: { windowState: "normal" },
+      });
+      restored = await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => !value.document_hidden && value.paused && value.visibility_events.includes("visible"),
+        "actual restored UI pause");
+    } finally {
+      await browserCdp.send("Browser.setWindowBounds", {
+        windowId: windowInfo.windowId, bounds: { windowState: "normal" },
+      }).catch(() => {});
+    }
+    await delay(120);
+    const restoredSettled = await evaluate(cdp, "window.LibFuturoHost.report()");
+    restored.status = await evaluate(cdp, statusText("#status"));
+    const minimizedHidden = hidden.document_hidden && hidden.input_buttons === 0 &&
+      hidden.audio_sources_stopped > held.audio_sources_stopped && hidden.audio_queue_samples === 0;
+    const hiddenStatus = hidden.status === "Session paused because this page was hidden. Return and select Resume session to continue.";
+    const restoredPaused = restored.document_hidden === false && restored.paused === true;
+    const restoredStatus = restored.status === "Paused. Select Resume session to continue.";
+    const noAutoResume = restoredSettled.paused && restoredSettled.progress === restored.progress;
+    await clickTrusted(cdp, "#start-session");
+    const resumed = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => !value.paused && value.progress > restoredSettled.progress && value.audio_context_state === "running",
+      "explicit UI resume");
+    const explicitResume = resumed.progress > restoredSettled.progress && !resumed.paused;
+
+    await clickTrusted(cdp, "#pause-session");
+    const paused = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.paused && value.input_buttons === 0,
+      "Pause session action");
+    const pausedText = await evaluate(cdp, statusText("#status"));
+    const pausedControls = await evaluate(cdp, `(() => ({start:document.querySelector("#start-session").textContent,startDisabled:document.querySelector("#start-session").disabled,pauseDisabled:document.querySelector("#pause-session").disabled,stopDisabled:document.querySelector("#stop-session").disabled}))()`);
+    const pausedState = paused.paused && pausedText === "Paused. Select Resume session to continue." &&
+      pausedControls.start === "Resume session" && !pausedControls.startDisabled &&
+      pausedControls.pauseDisabled && !pausedControls.stopDisabled;
+
+    await clickTrusted(cdp, "#start-session");
+    const audioResumed = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => !value.paused && value.audio_context_state === "running" && value.progress > paused.progress,
+      "resume before audio-interruption UI check");
+    const beforeAudioSuspend = await evaluate(cdp, "window.LibFuturoHost.report()");
+    await evaluate(cdp, "window.LibFuturoHost.audioContext().suspend()");
+    const audioPaused = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.paused && value.audio_context_state === "suspended" && value.input_buttons === 0 && value.audio_queue_frames === 0,
+      "audio interruption presentation");
+    const audioText = await evaluate(cdp, statusText("#status"));
+    await delay(120);
+    const audioStillPaused = await evaluate(cdp, "window.LibFuturoHost.report()");
+    const audioNoAutoResume = audioStillPaused.paused && audioStillPaused.progress === audioPaused.progress &&
+      audioStillPaused.audio_context_state === "suspended";
+    const audioInterrupted = audioText === "Audio was interrupted. Select Resume session to restart audio and continue." &&
+      audioPaused.audio_sources_stopped > beforeAudioSuspend.audio_sources_stopped && audioPaused.audio_queue_samples === 0;
+    await clickTrusted(cdp, "#start-session");
+    const afterAudioResume = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => !value.paused && value.audio_context_state === "running" && value.progress > audioStillPaused.progress,
+      "explicit audio resume");
+    const audioExplicitResume = afterAudioResume.progress > audioStillPaused.progress;
+
+    const injected = await evaluate(cdp, "window.LibFuturoHost.failNextFrameForTest()");
+    if (!injected) throw new Error("runtime-error UI seam was not available while running");
+    const errored = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.runtime_error && value.paused,
+      "runtime-error state");
+    const runtimeUi = await evaluate(cdp, `(() => ({status:document.querySelector("#status").textContent,startDisabled:document.querySelector("#start-session").disabled,pauseDisabled:document.querySelector("#pause-session").disabled,stopDisabled:document.querySelector("#stop-session").disabled,warningHidden:document.querySelector("#stop-warning").hidden,progress:window.LibFuturoHost.report().progress}))()`);
+    const runtimeErrorState = errored.progress >= afterAudioResume.progress && runtimeUi.status === runtimeError &&
+      runtimeUi.startDisabled && runtimeUi.pauseDisabled && !runtimeUi.stopDisabled && !runtimeUi.warningHidden &&
+      runtimeUi.progress === errored.progress;
+    const statusAndBody = await evaluate(cdp,
+      `(() => { const page=document.body.innerText; const status=document.querySelector("#status").textContent; return {page,status}; })()`);
+    const privacyAfterRuntime = !["private-fixture-name","private-empty-name","private-oversized-name","private-malformed-name","file://","/tmp/","/work/"].some(value => (statusAndBody.page + statusAndBody.status).includes(value));
+
+    await clickTrusted(cdp, "#stop-session");
+    const stopped = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.stopped && value.destroy_calls === errored.destroy_calls + 1,
+      "Stop action from runtime error");
+    const stoppedUi = await evaluate(cdp, `(() => ({status:document.querySelector("#status").textContent,fileDisabled:document.querySelector("#content-file").disabled,fileValue:document.querySelector("#content-file").value,startDisabled:document.querySelector("#start-session").disabled,pauseDisabled:document.querySelector("#pause-session").disabled,stopDisabled:document.querySelector("#stop-session").disabled,warningHidden:document.querySelector("#stop-warning").hidden,emptyHidden:document.querySelector("#empty-state").hidden,focus:document.activeElement.id,blank:window.LibFuturoHost.canvasBlank()}))()`);
+    const stoppedState = stoppedUi.status === "Session stopped. In-memory battery changes were discarded. Choose the A78 file again to start a new session." &&
+      stoppedUi.fileDisabled === false && stoppedUi.fileValue === "" && stoppedUi.startDisabled &&
+      stoppedUi.pauseDisabled && stoppedUi.stopDisabled && stoppedUi.warningHidden &&
+      stoppedUi.emptyHidden && stoppedUi.focus === "content-file" && stoppedUi.blank;
+
+    const ui = {
+      result: "pass",
+      profile: packageInfo.profile,
+      configuration: packageInfo.configuration,
+      initial_empty: initialEmpty,
+      initial_controls: initialControls,
+      semantic_contract: semanticContract,
+      layout_contract: layoutContract,
+      keyboard_focus: keyboardFocus,
+      light_warning: lightWarning,
+      dark_warning: darkWarning,
+      forced_color_warning: forcedColorWarning,
+      checking_state: checkingPass,
+      accepted_state: acceptedPass,
+      empty_rejected: emptyRejected,
+      oversize_rejected: oversizeRejected,
+      malformed_rejected: malformedRejected,
+      privacy_clean: privacyClean && privacyAfterRuntime,
+      running_state: runningPass,
+      minimized_hidden: minimizedHidden,
+      hidden_status: hiddenStatus,
+      restored_paused: restoredPaused,
+      restored_status: restoredStatus,
+      no_auto_resume: noAutoResume,
+      explicit_resume: explicitResume,
+      paused_state: pausedState,
+      audio_interrupted: audioInterrupted,
+      audio_no_auto_resume: audioNoAutoResume,
+      audio_explicit_resume: audioExplicitResume,
+      runtime_error_state: runtimeErrorState,
+      stopped_state: stoppedState,
+    };
+    pagePayload.results.ui = ui;
+    return pagePayload;
+  } finally {
+    await cdp.send("Emulation.setEmulatedMedia", { features: [] }).catch(() => {});
+    await cdp.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
+    rmSync(inputDir, { recursive: true, force: true });
+  }
+}
+
 async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOrigin,
                                 packageInfo, pagePayload, evidenceDir, bfcacheNotUsed,
                                 pagehideReports) {
@@ -771,10 +1094,36 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
       "document.querySelector('#status').textContent");
     const minimizedAudioRetired = minimized.audio_sources_stopped > held.audio_sources_stopped &&
       minimized.audio_queue_samples === 0;
+    await cdp.send("Page.bringToFront");
+    await waitForValue(cdp, "document.hasFocus()", value => value === true,
+      "restored browser page focus", 3_000);
+    await evaluate(cdp, "document.querySelector('#start-session').focus()");
+    if (await evaluate(cdp, "document.activeElement.id === 'start-session'") !== true) {
+      throw new Error("Resume control could not receive focus after window restoration");
+    }
     await clickTrusted(cdp, "#start-session");
-    const resumed = await waitForValue(cdp, "window.LibFuturoHost.report()",
-      value => !value.paused && value.progress > restored.progress &&
-        value.audio_context_state === "running", "explicit resume after browser restore");
+    let resumed;
+    try {
+      resumed = await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => !value.paused && value.progress > restored.progress &&
+          value.audio_context_state === "running", "explicit resume after browser restore", 3_000);
+    } catch {
+      const failedResume = await evaluate(cdp, `(() => ({host:window.LibFuturoHost.report(),status:document.querySelector("#status").textContent,startDisabled:document.querySelector("#start-session").disabled,startText:document.querySelector("#start-session").textContent,activeElement:document.activeElement?.id}))()`);
+      throw new Error("explicit browser-restore resume did not advance: " + JSON.stringify({
+        restored_progress: restored.progress,
+        started: failedResume.host.started,
+        paused: failedResume.host.paused,
+        progress: failedResume.host.progress,
+        audio_context_state: failedResume.host.audio_context_state,
+        status: failedResume.status,
+        start_disabled: failedResume.startDisabled,
+        start_text: failedResume.startText,
+        active_element: failedResume.activeElement,
+        user_activation: failedResume.host.user_activation,
+        audio_resume_pending: failedResume.host.audio_resume_pending,
+        lifecycle: failedResume.host.lifecycle.slice(-4),
+      }));
+    }
 
     const stopApiAvailable = await evaluate(cdp,
       "typeof window.LibFuturoHost.stopSession === 'function'");
@@ -1667,6 +2016,11 @@ async function runBrowser() {
       pagePayload = await runHostLifecycle(
         cdp, browserCdp, browserPort, pageTarget.id, localOrigin, packageInfo,
         pagePayload, path.dirname(reportPath), bfcacheNotUsed, pagehideReports,
+      );
+    } else if (scenario === "host-ui") {
+      pagePayload = await runHostUi(
+        cdp, browserCdp, pageTarget.id, packageInfo, pagePayload,
+        path.dirname(reportPath),
       );
     }
     await delay(200);
