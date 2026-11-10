@@ -75,6 +75,7 @@ if [[ -z "$ROOT_DIR" ]]; then
   exit 2
 fi
 readonly SOURCE_REVISION="$(git -C "$ROOT_DIR" rev-parse HEAD)"
+readonly SOURCE_TREE="$(git -C "$ROOT_DIR" rev-parse "$SOURCE_REVISION^{tree}")"
 if [[ -n "$(git -C "$ROOT_DIR" status --porcelain --untracked-files=all)" ]]; then
   printf '%s\n' \
     'error: browser package builds require a clean checkout so the source SHA matches the compiled files' >&2
@@ -115,6 +116,49 @@ if ! (cd "$ROOT_DIR" && git check-ignore -q build/browser-package/route/evidence
   exit 2
 fi
 mkdir -p "$EVIDENCE_DIR" "$SOURCE_DIR"
+readonly DOCKER_DAEMON_PLATFORM="$(docker info --format '{{.OSType}}/{{.Architecture}}')"
+if [[ -z "$DOCKER_DAEMON_PLATFORM" ]]; then
+  printf '%s\n' 'error: Docker daemon platform could not be observed' >&2
+  exit 2
+fi
+export SOURCE_REVISION SOURCE_TREE SOURCE_SNAPSHOT DOCKER_DAEMON_PLATFORM EVIDENCE_DIR
+node -e '
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const github = process.env.GITHUB_ACTIONS === "true";
+  const required = ["GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_WORKFLOW", "GITHUB_JOB", "GITHUB_EVENT_NAME"];
+  if (github) {
+    const missing = required.filter(name => !process.env[name]);
+    if (missing.length) throw new Error(`missing hosted identity fields: ${missing.join(", ")}`);
+    if (process.env.GITHUB_SHA !== process.env.SOURCE_REVISION) throw new Error("GITHUB_SHA does not match compiled source revision");
+    if (process.env.GITHUB_RUN_ATTEMPT !== "1") throw new Error("hosted qualification requires GITHUB_RUN_ATTEMPT=1");
+  }
+  const fact = (name, applicable) => ({
+    applicability: applicable ? (process.env[name] ? "observed" : "not-provided") : "not-applicable",
+    value: applicable ? (process.env[name] || null) : null,
+  });
+  const record = {
+    outer_runner: {
+      kind: github ? "github-actions" : "local",
+      os: github ? process.env.RUNNER_OS.toLowerCase() : os.platform(),
+      architecture: github ? process.env.RUNNER_ARCH.toLowerCase() : os.arch(),
+      runner_name: fact("RUNNER_NAME", github),
+      image_version: fact("ImageVersion", github),
+      github_actions: github ? {
+        applicability: "applicable", sha: process.env.GITHUB_SHA,
+        run_id: process.env.GITHUB_RUN_ID, run_attempt: Number(process.env.GITHUB_RUN_ATTEMPT),
+        workflow: process.env.GITHUB_WORKFLOW, job: process.env.GITHUB_JOB,
+        event_name: process.env.GITHUB_EVENT_NAME,
+      } : {
+        applicability: "not-applicable", sha: null, run_id: null, run_attempt: null,
+        workflow: null, job: null, event_name: null,
+      },
+    },
+    docker_daemon: { platform: process.env.DOCKER_DAEMON_PLATFORM },
+  };
+  if (!record.outer_runner.os || !record.outer_runner.architecture) throw new Error("runner OS and architecture are required");
+  fs.writeFileSync(`${process.env.EVIDENCE_DIR}/runner-observations.json`, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 });
+'
 if ! git -C "$ROOT_DIR" archive --format=tar "$SOURCE_REVISION" |
     tar -xf - -C "$SOURCE_DIR"; then
   printf '%s\n' 'error: could not materialize the committed source snapshot' >&2
@@ -123,8 +167,8 @@ fi
 
 printf 'SDK image: %s\n' "$SDK_IMAGE"
 printf 'Requested image platform: %s\n' "$SDK_PLATFORM"
-printf 'Docker daemon platform: %s\n' "$(docker info --format '{{.OSType}}/{{.Architecture}}')"
-if [[ "$(docker info --format '{{.OSType}}/{{.Architecture}}')" != "$SDK_PLATFORM" ]]; then
+printf 'Docker daemon platform: %s\n' "$DOCKER_DAEMON_PLATFORM"
+if [[ "$DOCKER_DAEMON_PLATFORM" != "$SDK_PLATFORM" ]]; then
   printf 'Platform emulation: enabled by Docker for the %s image\n' "$SDK_PLATFORM"
 fi
 printf 'LibFuturo source revision: %s\n' "$SOURCE_REVISION"
@@ -161,7 +205,10 @@ set +e
 docker run --rm --platform "$SDK_PLATFORM" \
   -e LIBFUTURO_SDK_IMAGE="$SDK_IMAGE" \
   -e LIBFUTURO_SDK_PLATFORM="$SDK_PLATFORM" \
+  -e LIBFUTURO_SDK_RESOLVED_PLATFORM="$RESOLVED_IMAGE_PLATFORM" \
   -e LIBFUTURO_SOURCE_REVISION="$SOURCE_REVISION" \
+  -e LIBFUTURO_SOURCE_TREE="$SOURCE_TREE" \
+  -e LIBFUTURO_RUNNER_OBSERVATIONS=/work/evidence/runner-observations.json \
   -e LIBFUTURO_BUILD_PACKAGE="$BUILD_PACKAGE" \
   -e LIBFUTURO_PACKAGE_ONLY="$PACKAGE_ONLY" \
   -e LIBFUTURO_BUILD_CONSUMER="$BUILD_CONSUMER" \
@@ -188,6 +235,8 @@ docker run --rm --platform "$SDK_PLATFORM" \
     printf "SDK image: %s\n" "$LIBFUTURO_SDK_IMAGE"
     printf "Requested platform: %s\n" "$LIBFUTURO_SDK_PLATFORM"
     printf "Container architecture: %s\n" "$(uname -m)"
+    . /etc/os-release
+    CONTAINER_OS_NAME="${PRETTY_NAME:-${NAME:-Linux}}"
     printf "emcc version:\n"
     emcc --version
     printf "Emscripten version: %s\n" "$(emcc --version | sed -n "1p")"
@@ -251,6 +300,14 @@ docker run --rm --platform "$SDK_PLATFORM" \
 
     if [[ "$LIBFUTURO_BUILD_CONSUMER" == true ]]; then
       cp -R /src/tests/web-consumer /work/consumer-source
+      # The browser host calls the exported C API after main returns, so keep
+      # the runtime alive in this isolated consumer build used by the route.
+      sed -i 's/"-sEXIT_RUNTIME=1"/"-sEXIT_RUNTIME=0"/' /work/consumer-source/CMakeLists.txt
+      if grep -Fq -- -sEXIT_RUNTIME=1 /work/consumer-source/CMakeLists.txt ||
+         ! grep -Fq -- -sEXIT_RUNTIME=0 /work/consumer-source/CMakeLists.txt; then
+        printf "%s\\n" "error: browser consumer must keep the Emscripten runtime alive after main" >&2
+        exit 6
+      fi
       cp /src/tests/installed-consumer/muhtari_fixture.h /work/consumer-source/muhtari_fixture.h
       cp /src/tests/installed-consumer/muhtari_oracle.h /work/consumer-source/muhtari_oracle.h
       mkdir -p /work/installed-macos-host
@@ -311,23 +368,33 @@ docker run --rm --platform "$SDK_PLATFORM" \
       WEB_ARCHIVE_SHA256=$(sha256sum /work/relocated/lib/libfuturo-web.a | cut -d " " -f 1)
       MUHTARI_ARCHIVE_SHA256=$(sha256sum /work/relocated/lib/libmuhtari.a | cut -d " " -f 1)
       CONSUMER_JS_SHA256=$(sha256sum /work/consumer-build/artifacts/consumer.js | cut -d " " -f 1)
+      CONSUMER_HOST_SHA256=$(sha256sum /work/consumer-build/artifacts/consumer-host.js | cut -d " " -f 1)
       CONSUMER_WASM_SHA256=$(sha256sum /work/consumer-build/artifacts/consumer.wasm | cut -d " " -f 1)
       EMCC_VERSION=$(emcc --version | sed -n "1p")
       CONTAINER_ARCH=$(uname -m)
+      CONTAINER_OS_NAME=${CONTAINER_OS_NAME}
       export LIBFUTURO_WEB_BUILD_ID WEB_ARCHIVE_SHA256 MUHTARI_ARCHIVE_SHA256 \
-        CONSUMER_JS_SHA256 CONSUMER_WASM_SHA256 EMCC_VERSION CONTAINER_ARCH
-      node -e "\
-        const fs = require(\"node:fs\");\
+        CONSUMER_JS_SHA256 CONSUMER_HOST_SHA256 CONSUMER_WASM_SHA256 EMCC_VERSION CONTAINER_ARCH CONTAINER_OS_NAME
+      cp /work/consumer-build/CMakeFiles/libfuturo_web_consumer.dir/link.txt /work/evidence/generated-link-command.txt
+      node --input-type=module -e "\
+        const { readFileSync, writeFileSync } = await import(\"node:fs\");\
+        const { parseGeneratedLinkCommand } = await import(\"file:///src/tests/browser/qualification.mjs\");\
+        const observations = JSON.parse(readFileSync(process.env.LIBFUTURO_RUNNER_OBSERVATIONS, \"utf8\"));\
+        const linkCommand = parseGeneratedLinkCommand(readFileSync(\"/work/evidence/generated-link-command.txt\", \"utf8\"), { buildDirectory: \"/work/consumer-build\", relocatedPrefix: \"/work/relocated\" });\
         const report = {\
-          schema_version: 1, status: \"consumer-build-pass\",\
+          schema_version: 2, status: \"consumer-build-pass\",\
           source_commit: process.env.LIBFUTURO_SOURCE_REVISION,\
+          source_tree: process.env.LIBFUTURO_SOURCE_TREE,\
+          source_snapshot_kind: process.env.LIBFUTURO_SOURCE_SNAPSHOT,\
+          outer_runner: observations.outer_runner, docker_daemon: observations.docker_daemon,\
+          container: { os_name: process.env.CONTAINER_OS_NAME, architecture: process.env.CONTAINER_ARCH, node_version: process.version, node_platform: process.platform, node_architecture: process.arch, node_versions: process.versions },\
           package: { target: \"libfuturo::web\", core: \"muhtari\", core_version: \"0.11.1\", core_source_revision: \"d58f125297c4d63a7a8108112a5eafff6f53a76a\", api_revision: 8, abi_revision: 1, behavior_revision: 6, profile: \"muhtari-ntsc-v2\", configuration: \"muhtari-ntsc-battery-diagnostic\", libfuturo_build_id: process.env.LIBFUTURO_WEB_BUILD_ID, archive_sha256: process.env.WEB_ARCHIVE_SHA256, core_archive_sha256: process.env.MUHTARI_ARCHIVE_SHA256 },\
           fixture_metadata: { id: \"generated-muhtari-a78-api8-v1\", bytes: 16512, sha256: \"136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e\", loaded_or_read: false },\
-          sdk: { image: process.env.LIBFUTURO_SDK_IMAGE, requested_platform: process.env.LIBFUTURO_SDK_PLATFORM, container_architecture: process.env.CONTAINER_ARCH, compiler: process.env.EMCC_VERSION },\
-          consumer: { source: \"public-header-only\", target: \"libfuturo_web_consumer\", link_options: [\"-sENVIRONMENT=web\", \"-sEXIT_RUNTIME=1\"], javascript_sha256: process.env.CONSUMER_JS_SHA256, wasm_sha256: process.env.CONSUMER_WASM_SHA256, positive_identity: \"built-not-yet-run\", mismatch_before_load: \"built-not-yet-run\" },\
-          browser: { status: \"not-run-in-consumer-only-mode\" }\
+          sdk: { image: process.env.LIBFUTURO_SDK_IMAGE, requested_platform: process.env.LIBFUTURO_SDK_PLATFORM, resolved_platform: process.env.LIBFUTURO_SDK_RESOLVED_PLATFORM, container_architecture: process.env.CONTAINER_ARCH, compiler: process.env.EMCC_VERSION },\
+          consumer: { source: \"public-header-only\", target: \"libfuturo_web_consumer\", javascript_sha256: process.env.CONSUMER_JS_SHA256, host_controller_sha256: process.env.CONSUMER_HOST_SHA256, wasm_sha256: process.env.CONSUMER_WASM_SHA256, link_command: linkCommand, positive_identity: \"built-not-yet-run\", mismatch_before_load: \"built-not-yet-run\" },\
+          browser: { status: \"not-run-in-consumer-only-mode\", runtime_packages_classification: \"installed-unpinned\", runtime_packages: [] }\
         };\
-        fs.writeFileSync(\"/work/evidence/consumer-report.json\", JSON.stringify(report, null, 2) + \"\\n\", { mode: 0o600 });\
+        writeFileSync(\"/work/evidence/consumer-report.json\", JSON.stringify(report, null, 2) + \"\\n\", { mode: 0o600 });\
       "
       printf "Relocated consumer: profile=muhtari-ntsc-v2 api=8 behavior=6 js=%s wasm=%s\\n" \
         "$CONSUMER_JS_SHA256" "$CONSUMER_WASM_SHA256"
@@ -425,10 +492,8 @@ docker run --rm --platform "$SDK_PLATFORM" \
           "$((APT_INSTALL_END_SECONDS - APT_INSTALL_START_SECONDS))"
         dpkg-query -W --showformat="\${binary:Package}=\${Version}\\n" | LC_ALL=C sort \
           > /work/evidence/browser-runtime-packages-after.txt
-        LC_ALL=C comm -13 /work/evidence/browser-runtime-packages-before.txt \
-          /work/evidence/browser-runtime-packages-after.txt \
-          > /work/evidence/browser-runtime-packages.txt
-        printf "\\nBrowser runtime package versions added to the SDK container:\\n"
+        cp /work/evidence/browser-runtime-packages-after.txt /work/evidence/browser-runtime-packages.txt
+        printf "\\nFull resolved SDK container package inventory (installed and unpinned):\\n"
         cat /work/evidence/browser-runtime-packages.txt
         mkdir -p "$CHROME_ROOT"
         timeout 60s unzip -q "$CHROME_ARCHIVE" -d "$CHROME_ROOT"
@@ -444,6 +509,13 @@ docker run --rm --platform "$SDK_PLATFORM" \
           exit 7
         fi
         printf "Verified browser binary: %s\\n" "$CHROME_VERSION_OUTPUT"
+        node --input-type=module -e "\
+          import { readFileSync, writeFileSync } from \"node:fs\";\
+          const reportPath = \"/work/evidence/consumer-report.json\";\
+          const report = JSON.parse(readFileSync(reportPath, \"utf8\"));\
+          report.browser = { status: \"browser-setup-pass\", version: process.env.LIBFUTURO_CFT_VERSION, archive_sha256: process.env.LIBFUTURO_CFT_SHA256, release_revision: process.env.LIBFUTURO_CFT_REVISION, requested_platform: process.env.LIBFUTURO_SDK_PLATFORM, runtime_packages_classification: \"installed-unpinned\", runtime_packages: readFileSync(\"/work/evidence/browser-runtime-packages.txt\", \"utf8\").trimEnd().split(\"\\n\") };\
+          writeFileSync(reportPath, JSON.stringify(report, null, 2) + \"\\n\", { mode: 0o600 });\
+        "
         export LIBFUTURO_BROWSER_BINARY="$CHROME_BINARY"
         export LIBFUTURO_BROWSER_VERSION="$LIBFUTURO_CFT_VERSION"
         export LIBFUTURO_BROWSER_ARCHIVE="$CHROME_ARCHIVE"

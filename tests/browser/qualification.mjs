@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import {
   closeSync,
@@ -28,7 +28,7 @@ export const SCENARIO_INVENTORY = Object.freeze([
 const CHILD_TIMEOUT_MS = 180_000;
 const CHILD_KILL_GRACE_MS = 5_000;
 const CHILD_CLEANUP_LIMIT_MS = 12_000;
-const REPORT_SCHEMA_VERSION = 1;
+const REPORT_SCHEMA_VERSION = 2;
 const SCENARIO_EVIDENCE_KEY = Object.freeze({
   identity: ["positive", "mismatch"],
   "host-tracer": ["tracer"],
@@ -51,6 +51,150 @@ function sha256(value) {
   return typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 }
 
+function digestSha256(value) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function shellArguments(command) {
+  const args = [];
+  let token = "";
+  let quote = null;
+  let escaped = false;
+  let started = false;
+  for (const character of command) {
+    if (escaped) {
+      token += character;
+      escaped = false;
+      started = true;
+      continue;
+    }
+    if (character === "\\" && quote !== "'") {
+      escaped = true;
+      started = true;
+      continue;
+    }
+    if (quote !== null) {
+      if (character === quote) quote = null;
+      else token += character;
+      started = true;
+      continue;
+    }
+    if (character === "'" || character === '"') {
+      quote = character;
+      started = true;
+      continue;
+    }
+    if (/\s/.test(character)) {
+      if (started) args.push(token);
+      token = "";
+      started = false;
+      continue;
+    }
+    token += character;
+    started = true;
+  }
+  if (escaped || quote !== null) throw new Error("generated link command has unclosed quoting");
+  if (started) args.push(token);
+  return args;
+}
+
+function pathInside(parent, candidate) {
+  const relative = path.relative(parent, candidate);
+  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+function responseReferences(argument) {
+  const references = [];
+  if (argument.startsWith("@")) references.push(argument.slice(1));
+  for (const match of argument.matchAll(/(?:^|[,=])@([^,\s]+)/g)) {
+    if (!references.includes(match[1])) references.push(match[1]);
+  }
+  return references.filter(Boolean);
+}
+
+export function parseGeneratedLinkCommand(commandText, {
+  buildDirectory,
+  relocatedPrefix,
+  sourceRoot = "/src",
+  packageBuildDirectory = "/work/build",
+  stagingDirectory = "/work/stage",
+} = {}) {
+  if (typeof commandText !== "string" || commandText.trim().length === 0) {
+    throw new Error("generated link command must be a non-empty string");
+  }
+  if (!nonEmptyString(buildDirectory) || !nonEmptyString(relocatedPrefix)) {
+    throw new Error("generated link command build and relocated paths are required");
+  }
+  const buildRoot = path.resolve(buildDirectory);
+  const responseFiles = [];
+  const responseFilesByPath = new Map();
+  const expanded = [];
+  const expand = (argument, ancestry = []) => {
+    if (argument.startsWith("@")) {
+      const reference = argument.slice(1);
+      const resolved = path.resolve(buildRoot, reference);
+      if (!pathInside(buildRoot, resolved)) throw new Error("link response file escapes the consumer build directory");
+      if (ancestry.includes(resolved) || ancestry.length >= 8) {
+        throw new Error("link response file nesting is cyclic or too deep");
+      }
+      let response = responseFilesByPath.get(resolved);
+      if (!response) {
+        const contents = readFileSync(resolved, "utf8");
+        response = {
+          reference,
+          path: path.relative(buildRoot, resolved).split(path.sep).join("/"),
+          contents,
+          sha256: digestSha256(contents),
+        };
+        responseFilesByPath.set(resolved, response);
+        responseFiles.push(response);
+      }
+      for (const nested of shellArguments(response.contents)) expand(nested, [...ancestry, resolved]);
+      return;
+    }
+    for (const reference of responseReferences(argument).filter(value => !argument.startsWith(`@${value}`))) {
+      const resolved = path.resolve(buildRoot, reference);
+      if (!pathInside(buildRoot, resolved)) throw new Error("link response file escapes the consumer build directory");
+      if (!responseFilesByPath.has(resolved)) {
+        const contents = readFileSync(resolved, "utf8");
+        const response = {
+          reference,
+          path: path.relative(buildRoot, resolved).split(path.sep).join("/"),
+          contents,
+          sha256: digestSha256(contents),
+        };
+        responseFilesByPath.set(resolved, response);
+        responseFiles.push(response);
+      }
+    }
+    expanded.push(argument);
+  };
+  const commandArguments = shellArguments(commandText);
+  for (const argument of commandArguments) expand(argument);
+
+  const normalizations = [
+    { source_path: buildRoot, token: "<consumer-build>" },
+    { source_path: path.resolve(relocatedPrefix), token: "<relocated-prefix>" },
+    ...(sourceRoot ? [{ source_path: path.resolve(sourceRoot), token: "<source-root>" }] : []),
+    ...(packageBuildDirectory ? [{ source_path: path.resolve(packageBuildDirectory), token: "<package-build>" }] : []),
+    ...(stagingDirectory ? [{ source_path: path.resolve(stagingDirectory), token: "<staging-prefix>" }] : []),
+  ].sort((left, right) => right.source_path.length - left.source_path.length);
+  let normalizedCommand = commandText;
+  for (const normalization of normalizations) {
+    normalizedCommand = normalizedCommand.split(normalization.source_path).join(normalization.token);
+  }
+  return {
+    command_text: commandText,
+    command_sha256: digestSha256(commandText),
+    normalized_command: normalizedCommand,
+    normalized_command_sha256: digestSha256(normalizedCommand),
+    normalizations,
+    command_arguments: commandArguments,
+    ordered_arguments: expanded,
+    response_files: responseFiles,
+  };
+}
+
 function isoTime(value) {
   return typeof value === "string" && Number.isFinite(Date.parse(value));
 }
@@ -66,21 +210,179 @@ function identityFromConsumer(consumerReport, env) {
   const platform = env.LIBFUTURO_SDK_PLATFORM;
   return {
     source_commit: consumerReport.source_commit,
-    source_snapshot_kind: env.LIBFUTURO_SOURCE_SNAPSHOT ?? "archived-head",
+    source_tree: consumerReport.source_tree,
+    source_snapshot_kind: consumerReport.source_snapshot_kind ?? env.LIBFUTURO_SOURCE_SNAPSHOT ?? "archived-head",
+    outer_runner: clone(consumerReport.outer_runner),
+    docker_daemon: clone(consumerReport.docker_daemon),
+    container: clone(consumerReport.container),
     package: clone(consumerReport.package),
     fixture_metadata: clone(consumerReport.fixture_metadata),
     sdk: clone(consumerReport.sdk),
     consumer: {
       javascript_sha256: consumerReport.consumer.javascript_sha256,
+      host_controller_sha256: consumerReport.consumer.host_controller_sha256,
       wasm_sha256: consumerReport.consumer.wasm_sha256,
+      link_command: clone(consumerReport.consumer.link_command),
     },
     browser: {
       version: browserVersion,
       archive_sha256: browserArchiveSha,
       release_revision: browserRevision,
       requested_platform: platform,
+      runtime_packages_classification: consumerReport.browser?.runtime_packages_classification,
+      runtime_packages: clone(consumerReport.browser?.runtime_packages),
     },
+    identity_assurance: "lineage-and-mismatch-detection; not authentication or attestation",
   };
+}
+
+function outerRunnerErrors(runner) {
+  const errors = [];
+  if (!objectLike(runner)) return ["identity.outer_runner must be a JSON object"];
+  if (!new Set(["local", "github-actions"]).has(runner.kind)) {
+    errors.push("identity.outer_runner.kind must be local or github-actions");
+  }
+  if (!nonEmptyString(runner.os) || !nonEmptyString(runner.architecture)) {
+    errors.push("identity.outer_runner OS and architecture must be observed strings");
+  }
+  for (const key of ["runner_name", "image_version"]) {
+    const fact = runner[key];
+    if (!objectLike(fact) || !new Set(["observed", "not-provided", "not-applicable"]).has(fact.applicability) ||
+        !(fact.value === null || nonEmptyString(fact.value)) ||
+        (fact.applicability === "observed" && !nonEmptyString(fact.value)) ||
+        (fact.applicability !== "observed" && fact.value !== null)) {
+      errors.push(`identity.outer_runner.${key} must identify observed or inapplicable data`);
+    }
+    if (runner.kind === "local" && fact?.applicability !== "not-applicable") {
+      errors.push(`identity.outer_runner.${key} must be not-applicable for a local run`);
+    }
+    if (runner.kind === "github-actions" && fact?.applicability === "not-applicable") {
+      errors.push(`identity.outer_runner.${key} cannot be not-applicable for a hosted run`);
+    }
+  }
+
+  const github = runner.github_actions;
+  if (!objectLike(github)) {
+    errors.push("identity.outer_runner.github_actions must be a JSON object");
+  } else if (runner.kind === "local") {
+    if (github.applicability !== "not-applicable" ||
+        ["sha", "run_id", "run_attempt", "workflow", "job", "event_name"].some(key => github[key] !== null)) {
+      errors.push("identity.outer_runner GitHub Actions facts must be explicitly not-applicable locally");
+    }
+  } else {
+    if (github.applicability !== "applicable") {
+      errors.push("identity.outer_runner GitHub Actions facts must be applicable on a hosted run");
+    }
+    if (typeof github.sha !== "string" || !/^[a-f0-9]{40}$/.test(github.sha)) {
+      errors.push("identity.outer_runner.github_actions.sha must be a 40-character commit SHA");
+    }
+    if (!nonEmptyString(github.run_id) || !Number.isSafeInteger(github.run_attempt) || github.run_attempt !== 1 ||
+        !nonEmptyString(github.workflow) || !nonEmptyString(github.job) || !nonEmptyString(github.event_name)) {
+      errors.push("identity.outer_runner GitHub Actions run, workflow, job, event, and first attempt are required");
+    }
+  }
+  return errors;
+}
+
+function linkCommandErrors(linkCommand) {
+  const errors = [];
+  if (!objectLike(linkCommand)) return ["identity.consumer link command must be a JSON object"];
+  if (!nonEmptyString(linkCommand.command_text) || !sha256(linkCommand.command_sha256) ||
+      digestSha256(linkCommand.command_text ?? "") !== linkCommand.command_sha256) {
+    errors.push("identity.consumer link command text and digest are required and must match");
+  }
+  if (!nonEmptyString(linkCommand.normalized_command) || !sha256(linkCommand.normalized_command_sha256) ||
+      digestSha256(linkCommand.normalized_command ?? "") !== linkCommand.normalized_command_sha256) {
+    errors.push("identity.consumer normalized link command and digest are required and must match");
+  }
+  if (!Array.isArray(linkCommand.normalizations) ||
+      linkCommand.normalizations.some(item => !objectLike(item) || !nonEmptyString(item.source_path) || !nonEmptyString(item.token))) {
+    errors.push("identity.consumer link command path normalizations are missing or malformed");
+  } else {
+    const expectedNormalizations = new Map([
+      ["/work/consumer-build", "<consumer-build>"],
+      ["/work/relocated", "<relocated-prefix>"],
+      ["/src", "<source-root>"],
+      ["/work/build", "<package-build>"],
+      ["/work/stage", "<staging-prefix>"],
+    ]);
+    if (linkCommand.normalizations.length !== expectedNormalizations.size ||
+        linkCommand.normalizations.some(item => expectedNormalizations.get(item.source_path) !== item.token)) {
+      errors.push("identity.consumer link command normalizations must use the documented ephemeral paths only");
+    }
+    let expectedNormalized = linkCommand.command_text ?? "";
+    for (const item of [...linkCommand.normalizations].sort((left, right) => right.source_path.length - left.source_path.length)) {
+      expectedNormalized = expectedNormalized.split(item.source_path).join(item.token);
+    }
+    if (expectedNormalized !== linkCommand.normalized_command) {
+      errors.push("identity.consumer normalized link command does not follow its declared path tokens");
+    }
+  }
+
+  let commandArguments;
+  try { commandArguments = shellArguments(linkCommand.command_text ?? ""); }
+  catch { commandArguments = null; }
+  if (!Array.isArray(linkCommand.command_arguments) ||
+      JSON.stringify(linkCommand.command_arguments) !== JSON.stringify(commandArguments)) {
+    errors.push("identity.consumer raw link command arguments do not match the generated command text");
+  }
+
+  if (!Array.isArray(linkCommand.ordered_arguments) ||
+      linkCommand.ordered_arguments.some(argument => typeof argument !== "string")) {
+    errors.push("identity.consumer ordered link arguments are missing or malformed");
+  } else {
+    if (!Array.isArray(linkCommand.response_files)) {
+      errors.push("identity.consumer link response files must be an array");
+    } else {
+      const responseMap = new Map(linkCommand.response_files.map(response => [response?.reference, response]));
+      const expanded = [];
+      const expand = (argument, ancestry = []) => {
+        if (!argument.startsWith("@")) {
+          expanded.push(argument);
+          return;
+        }
+        const reference = argument.slice(1);
+        const response = responseMap.get(reference);
+        if (!response || ancestry.includes(reference) || ancestry.length >= 8) return;
+        for (const nested of shellArguments(response.contents)) expand(nested, [...ancestry, reference]);
+      };
+      for (const argument of commandArguments ?? []) expand(argument);
+      if (JSON.stringify(expanded) !== JSON.stringify(linkCommand.ordered_arguments)) {
+        errors.push("identity.consumer ordered link arguments do not match the generated command and response files");
+      }
+    }
+    for (const required of ["-sENVIRONMENT=web", "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16", "-sEXIT_RUNTIME=0",
+      "/work/relocated/lib/libfuturo-web.a", "/work/relocated/lib/libmuhtari.a"]) {
+      if (!linkCommand.ordered_arguments.includes(required)) {
+        errors.push(`identity.consumer ordered link arguments are missing ${required}`);
+      }
+    }
+  }
+
+  if (!Array.isArray(linkCommand.response_files)) {
+    errors.push("identity.consumer link response files must be an array");
+  } else {
+    const responseMap = new Map(linkCommand.response_files.map(response => [response?.reference, response]));
+    for (const [index, response] of linkCommand.response_files.entries()) {
+      if (!objectLike(response) || !nonEmptyString(response.reference) || !nonEmptyString(response.path) ||
+          typeof response.contents !== "string" || !sha256(response.sha256) ||
+          digestSha256(response.contents ?? "") !== response.sha256) {
+        errors.push(`identity.consumer link response file ${index} is missing content or a matching digest`);
+      } else if (path.posix.isAbsolute(response.reference) || path.posix.isAbsolute(response.path) ||
+          response.reference.split(/[\\/]/).includes("..") || response.path.split(/[\\/]/).includes("..") ||
+          response.path !== response.reference.split("\\").join("/")) {
+        errors.push(`identity.consumer link response file ${index} escapes or misidentifies the build directory`);
+      }
+    }
+    for (const argument of commandArguments ?? []) {
+      for (const reference of responseReferences(argument)) {
+        if (!responseMap.has(reference)) {
+          errors.push(`identity.consumer link response file ${reference} is missing its captured contents`);
+        }
+      }
+    }
+  }
+  return errors;
 }
 
 function identityErrors(identity) {
@@ -89,8 +391,35 @@ function identityErrors(identity) {
   if (typeof identity.source_commit !== "string" || !/^[a-f0-9]{40}$/.test(identity.source_commit)) {
     errors.push("identity.source_commit must be a 40-character commit SHA");
   }
+  if (typeof identity.source_tree !== "string" || !/^[a-f0-9]{40}$/.test(identity.source_tree)) {
+    errors.push("identity.source_tree must be a 40-character tree SHA");
+  }
   if (!new Set(["archived-head", "worktree-snapshot"]).has(identity.source_snapshot_kind)) {
     errors.push("identity.source_snapshot_kind must identify archived-head or worktree-snapshot");
+  }
+  if (identity.identity_assurance !== "lineage-and-mismatch-detection; not authentication or attestation") {
+    errors.push("identity.identity_assurance must state lineage-only assurance limits");
+  }
+
+  errors.push(...outerRunnerErrors(identity.outer_runner));
+  if (identity.outer_runner?.kind === "github-actions" &&
+      identity.outer_runner.github_actions?.sha !== identity.source_commit) {
+    errors.push("identity source commit must match the hosted GITHUB_SHA");
+  }
+  if (!objectLike(identity.docker_daemon) || !nonEmptyString(identity.docker_daemon.platform)) {
+    errors.push("identity.docker_daemon.platform must report the observed daemon platform");
+  }
+  const container = identity.container;
+  if (!objectLike(container)) {
+    errors.push("identity.container must be a JSON object");
+  } else {
+    for (const key of ["os_name", "architecture", "node_version", "node_platform", "node_architecture"]) {
+      if (!nonEmptyString(container[key])) errors.push(`identity.container.${key} must be observed`);
+    }
+    if (!objectLike(container.node_versions) || !nonEmptyString(container.node_versions.modules) ||
+        !nonEmptyString(container.node_versions.v8) || !nonEmptyString(container.node_versions.uv)) {
+      errors.push("identity.container.node_versions must preserve process.versions runtime details");
+    }
   }
 
   const pkg = identity.package;
@@ -133,10 +462,16 @@ function identityErrors(identity) {
     if (sdk.requested_platform !== "linux/amd64") {
       errors.push("identity.sdk.requested_platform must be linux/amd64");
     }
+    if (sdk.resolved_platform !== "linux/amd64") {
+      errors.push("identity.sdk.resolved_platform must be linux/amd64");
+    }
     if (!nonEmptyString(sdk.container_architecture)) {
       errors.push("identity.sdk.container_architecture must be a non-empty string");
     }
     if (!nonEmptyString(sdk.compiler)) errors.push("identity.sdk.compiler must be a non-empty string");
+    if (objectLike(container) && sdk.container_architecture !== container.architecture) {
+      errors.push("identity.sdk container architecture must match the observed container architecture");
+    }
   }
 
   const consumer = identity.consumer;
@@ -149,6 +484,10 @@ function identityErrors(identity) {
     if (!sha256(consumer.wasm_sha256)) {
       errors.push("identity.consumer.wasm_sha256 must be a SHA-256 digest");
     }
+    if (!sha256(consumer.host_controller_sha256)) {
+      errors.push("identity.consumer.host_controller_sha256 must be a SHA-256 digest");
+    }
+    errors.push(...linkCommandErrors(consumer.link_command));
   }
 
   const browser = identity.browser;
@@ -164,6 +503,13 @@ function identityErrors(identity) {
     }
     if (browser.requested_platform !== "linux/amd64") {
       errors.push("identity.browser.requested_platform must be linux/amd64");
+    }
+    if (browser.runtime_packages_classification !== "installed-unpinned") {
+      errors.push("identity.browser.runtime_packages_classification must identify an unpinned installed inventory");
+    }
+    if (!Array.isArray(browser.runtime_packages) || browser.runtime_packages.length === 0 ||
+        browser.runtime_packages.some(item => !nonEmptyString(item) || !/^[^=]+=.+$/.test(item))) {
+      errors.push("identity.browser.runtime_packages must contain the resolved package=version inventory");
     }
   }
   return errors;
@@ -228,8 +574,14 @@ function scenarioEvidenceErrors(scenario, browserReport) {
     const lifecycle = evidence.lifecycle;
     if (lifecycle?.stop_destroys_once !== true || lifecycle?.stale_callback_no_calls !== true ||
         lifecycle?.pagehide_paused !== true || lifecycle?.pagehide_input_cleared !== true ||
-        lifecycle?.pagehide_audio_discarded !== true) {
-      errors.push("host-lifecycle CDP evidence lacks exactly-once destroy or stale-callback checks");
+        lifecycle?.pagehide_audio_discarded !== true ||
+        lifecycle?.audio_retirement?.queued_before_hide !== true ||
+        lifecycle?.audio_retirement?.source_retired_on_hide !== true ||
+        !Number.isSafeInteger(lifecycle?.audio_retirement?.queue_samples_before_hide) ||
+        lifecycle.audio_retirement.queue_samples_before_hide < 1 ||
+        !Number.isSafeInteger(lifecycle?.audio_retirement?.sources_stopped_after_hide) ||
+        lifecycle.audio_retirement.sources_stopped_after_hide <= lifecycle.audio_retirement.sources_stopped_before_hide) {
+      errors.push("host-lifecycle CDP evidence lacks audio retirement, pagehide cleanup, or exactly-once teardown checks");
     }
   } else if (scenario === "host-ui") {
     const ui = evidence.ui;
@@ -274,10 +626,18 @@ function reportIdentityErrors(identity, browserReport) {
   if (!objectLike(input)) return ["browser report input identity is missing"];
   if (!objectLike(sdk)) return ["browser report SDK identity is missing"];
   if (!objectLike(browser)) return ["browser report browser identity is missing"];
+  if (browserReport.identity_assurance !== identity.identity_assurance) {
+    return ["browser report identity assurance does not match suite identity"];
+  }
   const expectedPackage = identity.package;
   const checks = [
+    [browserReport.source_tree, identity.source_tree, "source tree"],
+    [browserReport.outer_runner, identity.outer_runner, "outer runner"],
+    [browserReport.docker_daemon, identity.docker_daemon, "Docker daemon"],
+    [browserReport.container, identity.container, "SDK container"],
     [input.source_snapshot_kind, identity.source_snapshot_kind, "source snapshot kind"],
     [input.source_commit, identity.source_commit, "source commit"],
+    [input.source_tree, identity.source_tree, "source tree"],
     [input.target, expectedPackage.target, "package target"],
     [input.core, expectedPackage.core, "core name"],
     [input.core_version, expectedPackage.core_version, "core version"],
@@ -292,14 +652,22 @@ function reportIdentityErrors(identity, browserReport) {
     [input.behavior_revision, expectedPackage.behavior_revision, "behavior revision"],
     [input.fixture_metadata, identity.fixture_metadata, "fixture identity"],
     [input.javascript_sha256, identity.consumer.javascript_sha256, "consumer JavaScript digest"],
+    [input.host_controller_sha256, identity.consumer.host_controller_sha256, "host controller digest"],
     [input.wasm_sha256, identity.consumer.wasm_sha256, "consumer Wasm digest"],
+    [input.link_command, identity.consumer.link_command, "generated link command"],
     [sdk.image, identity.sdk.image, "SDK image"],
     [sdk.requested_platform, identity.sdk.requested_platform, "SDK platform"],
+    [sdk.resolved_platform, identity.sdk.resolved_platform, "resolved SDK platform"],
+    [sdk.container_architecture, identity.sdk.container_architecture, "SDK container architecture"],
+    [sdk.compiler, identity.sdk.compiler, "SDK compiler"],
+    [browser.runtime_packages_classification, identity.browser.runtime_packages_classification, "runtime package classification"],
+    [browser.runtime_packages, identity.browser.runtime_packages, "runtime package inventory"],
     [browser.version_expected, identity.browser.version, "browser expected version"],
     [browser.archive_sha256, identity.browser.archive_sha256, "browser archive digest"],
     [browser.archive_sha256_expected, identity.browser.archive_sha256, "expected browser archive digest"],
     [browser.release_revision, identity.browser.release_revision, "browser release revision"],
     [browser.requested_platform, identity.browser.requested_platform, "browser platform"],
+    [browser.container_architecture, identity.sdk.container_architecture, "browser container architecture"],
   ];
   const errors = [];
   for (const [actual, expected, label] of checks) {
@@ -412,6 +780,9 @@ export function validateAggregate(aggregate, { baseDirectory = process.cwd() } =
     }
     if (browserReport.status !== "browser-pass") {
       errors.push(`${scenario} browser report status conflicts with a passing child result`);
+    }
+    if (browserReport.schema_version !== REPORT_SCHEMA_VERSION) {
+      errors.push(`${scenario} browser report schema_version is unsupported`);
     }
     if (aggregateIdentityErrors.length === 0) {
       errors.push(...reportIdentityErrors(aggregate.identity, browserReport));
@@ -576,7 +947,8 @@ export async function runQualification({
   if (existsSync(evidenceDirectory)) {
     throw new Error("qualification evidence directory already exists; refusing stale scenario evidence reuse");
   }
-  if (!objectLike(consumerReport) || consumerReport.status !== "consumer-build-pass") {
+  if (!objectLike(consumerReport) || consumerReport.schema_version !== REPORT_SCHEMA_VERSION ||
+      consumerReport.status !== "consumer-build-pass") {
     throw new Error("a passing relocated consumer report is required before browser qualification");
   }
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{5,127}$/.test(runId)) throw new Error("run_id is malformed");
