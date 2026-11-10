@@ -60,7 +60,7 @@ coverage:
     requirement: HOST-05
     verification:
       - kind: automated_ui
-        ref: "scripts/check-browser-host-worktree.sh host-ui — Chrome for Testing 157.0.8103.50; build/browser-host-worktree/host-ui-20261110T070153Z-88370/browser-report.json"
+        ref: "scripts/check-browser-host-worktree.sh host-ui — Chrome for Testing 157.0.8103.50; build/browser-host-worktree/host-ui-20261110T091201Z-52080/browser-report.json; 320px warning wrapping, beside-Stop desktop layout, 8px spacing, privacy-safe clipped screenshots"
         status: pass
     human_judgment: false
   - id: D4
@@ -68,7 +68,7 @@ coverage:
     requirement: HOST-05
     verification:
       - kind: automated_ui
-        ref: "scripts/check-browser-host-worktree.sh host-ui — empty/oversized/malformed rejection, valid retry, trusted Start/Pause/Resume/Stop, and runtime-error recovery"
+        ref: "scripts/check-browser-host-worktree.sh host-ui — build/browser-host-worktree/host-ui-20261110T091201Z-52080/browser-report.json; empty/oversized/malformed rejection, valid retry, trusted Start/Pause/Resume/Stop, and runtime-error recovery"
         status: pass
     human_judgment: false
 duration: 50min
@@ -95,6 +95,7 @@ status: complete
 - Actual pinned-browser minimize/restore and pagehide events pause work and clear input/audio. Restoration remains paused until the user explicitly resumes; no hidden-time catch-up occurs.
 - The host now includes native Start/Resume, Pause, and Stop controls; exact approved status/error copy; a polite live status region; visible keyboard focus; wrapping 320px layout; pixelated 320×242 canvas; system light/dark/forced-color warning styles; and a visible battery-discard warning while Stop is available.
 - Browser automation covers empty, checking, rejected, accepted, running, paused, audio-interrupted, runtime-error, and stopped states, including retry, focus return, and privacy-safe status text.
+- A post-review contract correction keeps the Stop warning beside its control when space permits, wraps it without horizontal overflow at 320px, and uses the approved 8px spacing. The final pinned `host-ui` route asserts those dimensions and saves clipped mobile/desktop screenshots that omit the native file-picker filename.
 - Task 1’s RED evidence was classified `RED_EVIDENCE_OK`; the target lifecycle test failed at the missing Stop behavior, then passed after implementation. The bounded pagehide observer uses a same-origin loopback-only beacon and records only a sanitized allowlisted report.
 
 ## Task Commits
@@ -149,6 +150,7 @@ status: complete
 - A first UI-run attempt exposed a malformed test-side regex; the privacy assertion was changed to literal checks before the passing run.
 - A visibility/audio timing guard ignores stale suspended-state notifications while a trusted audio resume is pending. Final lifecycle and UI routes verified the paused/restored and explicit-resume transitions.
 - The pinned browser stage reconfigures a fresh snapshot, clones the pinned Muhtari source, and installs browser runtime packages on each route. The cached SDK image and browser archive were reused; no measured CI bottleneck was found and no CI changes were made in this plan.
+- The UI audit found two implementation mismatches after the original plan route: the warning wrapped below all controls, and two values missed the approved spacing scale. Both were corrected and verified by the updated final route above; the earlier route remains historical evidence only.
 
 ## User Setup Required
 
