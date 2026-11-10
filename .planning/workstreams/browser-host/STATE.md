@@ -2,21 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v1.9
 milestone_name: Browser Host Real-Core Proof
-current_phase: 3
-current_phase_name: Browser Qualification and Linux CI
-current_plan: "03-05"
-status: executing
-stopped_at: Completed Plans 03-03 and 03-04; ready for Plan 03-05
-last_updated: "2026-11-10T17:39:34Z"
+status: Awaiting next milestone
+stopped_at: Phase 3 complete — all phases complete
+last_updated: "2026-11-10T23:26:32.198Z"
 last_activity: 2026-11-10
-last_activity_desc: Completed Phase 3 Plans 03-03 and 03-04; beginning final clean-source and hosted verification
-state_head: 79e171c5310fe01a298d5269341e8c069249af08
+last_activity_desc: Milestone v1.9 completed and archived
+state_head: bfc3035baa2f766fbc15261bd372036940798fcf
 progress:
   total_phases: 3
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 10
-  completed_plans: 9
-  percent: 67
+  completed_plans: 10
+  percent: 100
+current_phase: 3
 ---
 
 # Project State
@@ -26,23 +24,21 @@ progress:
 See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT-ROADMAP.md) (updated 2026-11-09).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.9 Browser Host Real-Core Proof — Phase 3 Plans 03-01 through 03-04 are complete; Plan 03-05 owns final clean-source and hosted evidence.
+**Current focus:** v1.9 is audited and archived as a completed qualification candidate. PR #1 remains draft and unmerged, so no software release or tag was created. The next milestone is being selected from already accepted LibFuturo work; the blocked Nesturbator gate does not stop this workstream.
 
 ## Current Position
 
-Phase: 3 — Browser Qualification and Linux CI
-Current Plan: 03-05 — Review and establish clean-source local/hosted evidence with automated UAT
-Status: In progress
-Last activity: 2026-11-10 — Completed Plan 03-05 Task 1 and Quick 261110-ipp; preparing the exact-source acceptance candidate
-
-Progress: [███████░░░] 67%
+Phase: Milestone v1.9 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-10 — Milestone v1.9 completed and archived
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 9 in this milestone
-- Average duration: 80.6min across 8 timed plans
-- Total recorded execution time: 645min; Plan 03-04 duration was not recorded
+- Total plans completed: 10 in this milestone
+- Average duration: 80.6min across 8 timed plans (Plan 03-04 and Plan 03-05 durations were not recorded)
+- Total recorded execution time: 645min across the earlier timed plans; the two unrecorded durations are not inferred
 
 **By Phase:**
 
@@ -50,9 +46,9 @@ Progress: [███████░░░] 67%
 |-------|-------|-------|----------|
 | 1 | 2/2 | 117min | 58.5min |
 | 2 | 3/3 | 229min | 76.3min |
-| 3 | 4/5 | 299min recorded | 99.7min across 3 timed plans |
+| 3 | 5/5 | 299min recorded across 3 timed plans | 99.7min across those timed plans |
 
-**Recent Trend:** Phases 1 and 2 are complete. Phase 3 Plans 03-01 and 03-02 passed seven-scenario local diagnostics; Plan 03-03's workflow controls passed 126 checks; Plan 03-04's documentation controls passed 2 checks. One plan remains.
+**Recent Trend:** All three phases and ten plans are complete. Final candidate `51a639c` passed seven browser scenarios locally and in first-attempt hosted Linux CI, and passed local and hosted native routes. Phase verification is 9/9 for Phase 2 and 18/18 for Phase 3; the final focused contract route passed 169/169.
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
@@ -66,6 +62,7 @@ Progress: [███████░░░] 67%
 | Phase 03 P02 | 125min | 2 tasks | 4 files |
 | Phase 03 P03 | 12min | 2 tasks | 6 files |
 | Phase 03 P04 | not recorded | 2 tasks | 5 files |
+| Phase 03 P05 | not recorded | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -94,16 +91,16 @@ None in this workstream beyond the selected roadmap.
 
 ### Blockers/Concerns
 
-- Phase 1 is complete for the exact relocated Muhtari API 8 consumer and pinned Chrome for Testing route. Phase 2 plans cover generated-fixture loading, refusal/retry, Canvas output, input/cadence, PCM interruption, lifecycle teardown, stale callbacks and the approved accessible UI. Phase 2 still requires its GSD phase verification before the phase is marked complete.
+- Phases 1 and 2 are complete for the exact relocated Muhtari API 8 consumer and pinned Chrome for Testing route. Phase 2's verifier was refreshed against candidate `51a639c`; its earlier `1911a59` browser/native evidence is retained as historical.
 - The pinned headless delegate disables BFCache. Plan 02-03 verified actual minimize-to-hidden and restore-to-visible behavior, with no auto-resume; BFCache restoration remains explicitly unclaimed.
-- The required Linux browser CI route and consumer documentation remain assigned to Phase 3. No hosted browser CI run has occurred.
+- Phase 3's browser/native local routes and first-attempt hosted Linux/macOS jobs passed on candidate `51a639c`. Required-check enforcement remains unverified because repository administration access returned 403; apt runtime packages are not pinned.
 - The independent Nesturbator v1.3 release gate remains separate and unchanged.
 
 ## Deferred Items
 
 | Category | Item | Status | Deferred At | Milestone |
 |----------|------|--------|-------------|-----------|
-| Browser expansion | Persistent saves/snapshots, additional browsers/targets and advanced rendering/audio | Outside v1.9; see REQUIREMENTS.md | Scope selection | v1.9 |
+| Browser expansion | Persistent saves/snapshots, additional browsers/targets and advanced rendering/audio | Deferred from v1.9; see [archived requirements](milestones/v1.9-REQUIREMENTS.md) | Scope selection | v1.9 |
 
 ## Quick Tasks Completed
 
@@ -114,8 +111,12 @@ None in this workstream beyond the selected roadmap.
 ## Session Continuity
 
 Last session: 2026-11-10
-Stopped at: Plan 03-05 Task 1 and Quick 261110-ipp are complete; Task 2 is ready for clean-source local and hosted acceptance.
+Stopped at: Phase 3 complete — all phases complete
 Resume file: None
 
-Next command: $gsd-execute-phase 3 --ws browser-host — run the strict clean-source browser qualification, hosted Linux browser workflow, automated UAT classification and final phase verification.
-Durability: Plans 03-01 through 03-05 Task 1, their scoped commits and reviews, the 168/168 focused controls, and Quick 261110-ipp are preserved. The Plan 03-02 browser result is a worktree-snapshot diagnostic, not canonical archived-HEAD or hosted CI evidence. Plan 03-05 Task 2 remains for final clean-source/hosted acceptance. The blocked Nesturbator gate remains separate.
+Next command: `$gsd-new-milestone --ws browser-host` — scope the next independently executable browser-host outcome from the accepted roadmap.
+Durability: The v1.9 roadmap, requirements, audit, integration report, and all phase evidence are archived under `milestones/`. The exact candidate `51a639c` passed the recorded local and first-attempt hosted routes. PR #1 remains draft/unmerged, branch-rule enforcement is unverified, and no product tag or software release was created. The blocked Nesturbator gate remains separate.
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone

@@ -4,13 +4,13 @@ review_type: security
 asvs_level: 1
 block_on: high
 reviewed_at: 2026-11-10
-status: open_threats
-threats_open: 1
+status: pass
+threats_open: 0
 ---
 
 # Phase 3 security review
 
-The configured security review covered the complete Phase 3 source, test, workflow and documentation changes. The hosted validator and log output changes below received a follow-up review after fixes. Thirteen threats are mitigated, two are transferred to external enforcement visibility, and one high threat remains open for the exact reviewed-source publication and hosted-proof gate in Plan 03-05 Task 2.
+The configured security review covered the complete Phase 3 source, test, workflow and documentation changes. The hosted validator and log output changes below received a follow-up review after fixes. Fourteen threats are mitigated and two are transferred to external enforcement visibility. The exact reviewed source was published by a fast-forward to the project-owned candidate branch and passed first-attempt hosted Linux and native checks; no project-owned high threat remains open.
 
 | Threat | Severity | Status | Evidence or remaining work |
 |---|---|---|---|
@@ -27,7 +27,7 @@ The configured security review covered the complete Phase 3 source, test, workfl
 | T-03-11 | Low | Closed | Generated lawful fixture only; no private media, raw save, or credentials are included in reports. |
 | T-03-12 | High | Closed for validator | Exact repository/workflow path, candidate head, run attempt, required job/step, PR head/base/test-merge relationship, and all embedded reports are checked; mutation controls cover refusals. This binds evidence lineage, not authenticity. |
 | T-03-13 | Medium | Closed for report output | Nested report shapes are allowlisted; the explicitly typed `container.node_versions` `process.versions` map remains intact as runtime component metadata. The canary confirms unrelated report/container fields are dropped while extra real runtime version keys survive identity comparison. |
-| T-03-14 | High | Open — Task 2 gate | The current local candidate has no established common ancestry with public `szTheory/libfuturo/main`. Do not push or trigger hosted runs until the parent establishes a safe exact-source transfer; then prove the reviewed candidate and its exact hosted runs. |
+| T-03-14 | High | Closed | Candidate `51a639c2e0e1cfa2c166d7ba002b9597a453c1a0` was fast-forwarded onto the existing project-owned PR branch from its verified public ancestry. First-attempt Linux/browser and macOS/native runs passed; exact head, base, PR test-merge SHA and report identity validated together. |
 | T-03-15 | Medium | Transferred | Branch-protection enforcement remains externally unverified; record actual check execution separately from admin policy. |
 | T-03-SC | High | Closed | Validator uses Node built-ins and existing code only; no new dependency was added. |
 
@@ -45,4 +45,4 @@ The configured security review covered the complete Phase 3 source, test, workfl
 
 ## Follow-up
 
-Plan 03-05 Task 2 must resolve T-03-14 through a verified safe source-transfer route and actual first-attempt Linux/native evidence. If that route cannot be established, preserve this finding as blocked/unrun rather than publishing or describing the current source as hosted-qualified.
+Branch-protection enforcement remains unverified because the connected GitHub API cannot read the required administration endpoint. The PR remains a draft and unmerged; no release or broader platform claim is made. See `03-HOSTED-EVIDENCE.md` for the exact candidate and run records.

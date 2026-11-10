@@ -25,3 +25,19 @@ The saved-evidence CLI test writes run, job, PR and log evidence to files, valid
 - `node --test tests/browser/qualification.test.mjs tests/browser/workflow-contract.test.mjs tests/browser/browser-docs-contract.test.mjs tests/browser/hosted-evidence-contract.test.mjs` — PASS after final relevant edits.
 - `git diff --check` — PASS.
 - Canonical local and hosted route verification belongs to Plan 03-05 Task 2 and is not claimed here.
+
+## Supplemental review: native audio graph fix
+
+**Reviewed:** 2026-11-10; diff from `7bf5b0f` in `LFAudioOutput.m`, `LFAudioOutput.h`, `LFHostAudioTests.m`, the installed-host CMake/evidence markers, and `relocate-consumer.sh`.
+
+**Status:** clean. No BLOCKER or WARNING findings.
+
+The live and offline player-to-mixer graphs now use the same deinterleaved Float32 mono format, while `LFHostSession` continues to pass the core's S16 interleaved samples. Scheduling converts each S16 sample to normalized Float32 before submitting the retained pool buffer. The live-format test checks construction and shutdown; the existing offline test checks converted block samples; the installed native smoke path observes actual playback. Apple documents that `connect:to:format:` sets the source output format and matches the destination input bus to it, and that deinterleaved Float32 is AVAudioFormat's standard format ([connection format](https://developer.apple.com/documentation/avfaudio/avaudioengine/connect%28_%3Ato%3Aformat%3A%29?language=objc), [standard format](https://developer.apple.com/documentation/avfaudio/avaudioformat/isstandard)).
+
+The graph-format description was updated consistently in the local CMake expectation, evidence fixtures, and relocated-consumer marker. The first local canonical run exposed one missed old marker in `relocate-consumer.sh`; the submitted diff updates it. No source, ownership, callback-lifetime, or evidence-consistency issue remains in this reviewed change. Execution results are recorded by Plan 03-05 Task 2, not this review.
+
+## Supplemental review: native oracle timeout adjustment
+
+**Reviewed:** 2026-11-10; `CMakeLists.txt` and `cmake/ExpectNesturbatorOracleFailure.cmake` at candidate `51a639c`.
+
+**Status:** clean. The prior hosted native run on `0526cdd` showed the deliberately wrong video oracle was killed by its 10-second child timeout before the full bounded 120-frame mismatch check could finish. The change raises the two child-process timeouts from 10 to 25 seconds and the outer CTest timeout from 30 to 60 seconds. It preserves the frame bound, expected failure code, mismatch checks and output assertions; it only gives the existing test more time on a slower runner. The focused test passed locally in 9.76 seconds, and the full local native command plus the first hosted macOS attempt on `51a639c` passed. No correctness or test-coverage finding remains.

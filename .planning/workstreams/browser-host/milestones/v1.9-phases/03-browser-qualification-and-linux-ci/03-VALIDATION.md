@@ -1,15 +1,15 @@
 ---
 phase: 03
 slug: browser-qualification-and-linux-ci
-status: in_progress
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-11-10
 ---
 
 # Phase 3 validation strategy
 
-This was written as the pre-execution contract; its status rows now record actual plan evidence. Plans 03-01 through 03-04 have their own passing summaries. Plan 03-05 Task 1's hosted-evidence implementation/review controls pass locally. Canonical clean-source and hosted qualification remain a separate Task 2 gate and are not inferred from synthetic controls.
+This was written as the pre-execution contract; its status rows record actual plan evidence. Plans 03-01 through 03-05 have passing summaries. Exact clean-source browser/native routes and first-attempt hosted Linux/native evidence passed on candidate `51a639c2e0e1cfa2c166d7ba002b9597a453c1a0`. Phase-level verification is recorded separately in `03-VERIFICATION.md`.
 
 ## Commands and cadence
 
@@ -41,8 +41,8 @@ Uppercase command arguments are replaced by the exact observed evidence paths/so
 | 03-03/2 | VERIFY-02 | Linux workflow trigger/permission/pin/guard/skip/command controls | T-03-07, T-03-08, T-03-09 | Pass; enforcement stays unverified |
 | 03-04/1 | DOC-01 | Browser guide identity, scope and entry-point links | T-03-10, T-03-11 | Pass; see 03-04-SUMMARY |
 | 03-04/2 | DOC-01 | Guide mutation refusals for pin/link/source/limitation drift | T-03-10 | Pass; see 03-04-SUMMARY |
-| 03-05/1 | VERIFY-02 | Hosted validator API/report/PR controls, final-log extraction, saved-evidence CLI, full Phase 3 code/security review | T-03-12, T-03-13, T-03-14 | Local controls/reviews pass; T-03-14 waits on Task 2 source proof |
-| 03-05/2 | VERIFY-01, VERIFY-02, DOC-01 | Exact-source canonical local browser/native and first-attempt recurring Linux/native jobs; actual timings and automated UAT | T-03-12, T-03-13, T-03-14, T-03-15 | Pending; source-transfer gate is outside this task |
+| 03-05/1 | VERIFY-02 | Hosted validator API/report/PR controls, final-log extraction, saved-evidence CLI, full Phase 3 code/security review | T-03-12, T-03-13, T-03-14 | Pass; exact source lineage and both hosted routes established in Task 2 |
+| 03-05/2 | VERIFY-01, VERIFY-02, DOC-01 | Exact-source canonical local browser/native and first-attempt recurring Linux/native jobs; actual timings and automated UAT | T-03-12, T-03-13, T-03-14, T-03-15 | Pass; see `03-HOSTED-EVIDENCE.md`, `03-UAT.md`, and `03-VERIFICATION.md` |
 
 ## Acceptance boundaries
 
@@ -59,18 +59,34 @@ Uppercase command arguments are replaced by the exact observed evidence paths/so
 ## Completion checklist
 
 - [x] Plan 03-05 Task 1 positive/refusal controls and review findings passed after final edits; see `03-REVIEW.md`, `03-SECURITY.md`, and the command recorded below.
-- [ ] Every phase task's final canonical acceptance has exact-source evidence.
-- [ ] Full diagnostic suite proved actual architecture without mislabeling snapshot source.
-- [ ] Exact clean committed candidate passed local browser/native canonical commands.
-- [ ] Matching first-attempt hosted Linux/native runs and actual aggregate validated.
-- [ ] Hosted queue/setup/build/browser/execution measured; optimization assessment recorded.
-- [ ] Code/security review resolved and threat mitigations verified.
-- [ ] Goal-backward verification and automated UAT cite real evidence with honest limitations.
-- [ ] Set nyquist_compliant and status only after actual coverage justifies them.
+- [x] Every phase task's final canonical acceptance has exact-source evidence.
+- [x] Full diagnostic suite proved actual architecture without mislabeling snapshot source; see prior plan summaries and the source audit.
+- [x] Exact clean committed candidate passed local browser/native canonical commands.
+- [x] Matching first-attempt hosted Linux/native runs and actual aggregate validated.
+- [x] Hosted queue/setup/build/browser/execution measured; optimization assessment recorded.
+- [x] Code/security review resolved and threat mitigations verified.
+- [x] Goal-backward verification and automated UAT cite real evidence with honest limitations.
+- [x] Nyquist status reflects executed task routes and canonical checks; phase verifier remains the authoritative goal-backward report.
 
 ## Plan 03-05 Task 1 execution record
 
-- `node --test tests/browser/qualification.test.mjs tests/browser/workflow-contract.test.mjs tests/browser/browser-docs-contract.test.mjs tests/browser/hosted-evidence-contract.test.mjs` — PASS, 168/168 after final code changes; covers the existing seven-scenario strict validator, final log block selection, saved API/PR/CLI evidence, wrong repository/workflow/source, missing job metadata, job/step state, mergeability, embedded report omission/mismatch, timing omissions, and nested-data leak canaries.
+- `node --test tests/browser/qualification.test.mjs tests/browser/workflow-contract.test.mjs tests/browser/browser-docs-contract.test.mjs tests/browser/hosted-evidence-contract.test.mjs` — PASS, 169/169 on the final exact candidate; `build/browser-package/20261110T215551Z-39240/evidence/compile-route.log` records the complete run. It covers the seven-scenario strict validator, final log block selection, saved API/PR/CLI evidence, wrong repository/workflow/source, missing job metadata, job/step state, mergeability, embedded report omission/mismatch, timing omissions, and nested-data leak canaries.
 - `git diff --check` — PASS after final code changes.
 - `./scripts/check-browser-package.sh` and `./scripts/check.sh` — not run in Task 1. Task 2 requires the exact isolated reviewed source; the parent is establishing a safe source-transfer route because the current local history is not on the configured public repository history. No remote refs or hosted jobs were mutated by this task.
-- Review outcome: no remaining code/security finding from the changes that can be resolved within Task 1. T-03-14 stays open for exact reviewed-source transfer and hosted qualification; this is not a hosted pass.
+- Review outcome at the Task 1 boundary: no remaining code/security finding from the validator changes. T-03-14 was still open then; Task 2 closed it with verified publication and exact first-attempt hosted evidence.
+
+## Plan 03-05 Task 2 execution record
+
+- Candidate `51a639c2e0e1cfa2c166d7ba002b9597a453c1a0`, clean archived-head source tree `665c6e7a0e5e002b321687e9a774e78755a8d9b9`, passed `./scripts/check-browser-package.sh`: seven first-attempt pinned Chromium scenarios passed; the actual aggregate validator passed. Report SHA-256: `abc027be7239a2a0cdf04a003b29145c1328f5490004811ad4ddfa75ea6c4d96`.
+- The same source passed `./scripts/check.sh` on local macOS arm64: 40/40 CTests and 51/51 required result rows, including relocated installed-consumer and fresh-process routes. CTest elapsed 314.02 seconds. The new negative-control timeout passed locally in 9.76 seconds.
+- Hosted browser run [42910520359](https://github.com/szTheory/libfuturo/actions/runs/42910520359) and native run [42910520712](https://github.com/szTheory/libfuturo/actions/runs/42910520712) both passed on attempt 1 for the same PR head, base and test-merge commit. The aggregate and run/job/PR records passed `hosted-evidence.mjs --validate`.
+- The earlier native attempt on `0526cdd` failed because a 10-second subprocess timeout expired during the deliberate 120-frame wrong-oracle control. Candidate `51a639c` raises that subprocess limit to 25 seconds and its outer CTest limit to 60 seconds; its assertion and bounded workload are unchanged. The old failed attempt remains recorded and was not rerun.
+- Hosted timings and the CI efficiency assessment are recorded in `03-HOSTED-EVIDENCE.md`. No cache, sharding, concurrency or dependency change had measured recurring value. Branch protection, unpinned apt runtime packages, other targets and release remain unclaimed.
+
+## Validation Audit 2026-11-10
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
