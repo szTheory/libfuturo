@@ -4,18 +4,18 @@ milestone: v1.9
 milestone_name: Browser Host Real-Core Proof
 current_phase: 3
 current_phase_name: Browser Qualification and Linux CI
-current_plan: Not started
-status: planning
-stopped_at: Phase 2 complete, ready to plan Phase 3
-last_updated: "2026-11-10T10:07:17.945Z"
+current_plan: "03-02"
+status: executing
+stopped_at: Completed 03-01; ready for 03-02
+last_updated: "2026-11-10T14:58:08Z"
 last_activity: 2026-11-10
-last_activity_desc: Phase 2 complete, transitioned to Phase 3
-state_head: f63d9e8b86550310cd3c87fe06c814a3a8373796
+last_activity_desc: Completed Phase 3 Plan 03-01; continuing with Plan 03-02
+state_head: 8161d597e3aa0075b0ba836d1cd0ddc9f178f285
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 5
-  completed_plans: 5
+  total_plans: 10
+  completed_plans: 6
   percent: 67
 ---
 
@@ -26,23 +26,23 @@ progress:
 See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT-ROADMAP.md) (updated 2026-11-09).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.9 Browser Host Real-Core Proof — Phase 2 verification is complete; Phase 3 context gathering is underway.
+**Current focus:** v1.9 Browser Host Real-Core Proof — Phase 3 Plan 03-01 is complete; Plan 03-02 is next.
 
 ## Current Position
 
 Phase: 3 — Browser Qualification and Linux CI
-Current Plan: Not started
-Status: Ready to plan
-Last activity: 2026-11-10 — Phase 2 complete, transitioned to Phase 3
+Current Plan: 03-02 — Bind observed provenance, actual link settings and stage timings
+Status: Ready to execute
+Last activity: 2026-11-10 — Completed Phase 3 Plan 03-01
 
 Progress: [███████░░░] 67%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 5 in this milestone
-- Average duration: 69.2min
-- Total execution time: 346min
+- Total plans completed: 6 in this milestone
+- Average duration: 84.7min
+- Total execution time: 508min
 
 **By Phase:**
 
@@ -50,9 +50,9 @@ Progress: [███████░░░] 67%
 |-------|-------|-------|----------|
 | 1 | 2/2 | 117min | 58.5min |
 | 2 | 3/3 | 229min | 76.3min |
-| 3 | 0/TBD | - | - |
+| 3 | 1/5 | 162min | 162min |
 
-**Recent Trend:** Phases 1 and 2 are complete. Phase 2 passed phase verification at 9/9 truths with automated UAT; Phase 3 context gathering is underway.
+**Recent Trend:** Phases 1 and 2 are complete. Phase 3 Plan 03-01 passed its 42/42 controls and seven-scenario diagnostic; four plans remain.
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
@@ -62,6 +62,7 @@ Progress: [███████░░░] 67%
 | Phase 02 P01 | 140min | 2 tasks | 7 files |
 | Phase 02 P02 | 39min | 2 tasks | 5 files |
 | Phase 02 P03 | 50min | 2 tasks | 8 files |
+| Phase 03 P01 | 162min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -103,9 +104,9 @@ None in this workstream beyond the selected roadmap.
 
 ## Session Continuity
 
-Last session: 2026-11-10T07:09:05.426Z
-Stopped at: Phase 2 complete, ready to plan Phase 3
+Last session: 2026-11-10T14:58:08Z
+Stopped at: Completed Phase 3 Plan 03-01; ready for Plan 03-02
 Resume file: None
 
-Next command: $gsd-autonomous --from 3 --ws browser-host — continue Phase 3 through planning, implementation, automated verification, milestone audit and closeout.
-Durability: Phase 2 plans 02-01 through 02-03, its 9/9 verification, automated UAT and browser/native evidence are preserved in the phase artifacts and ignored `build/` reports. Phase 2 is complete. Phase 3 context gathering is underway; its accepted scope remains one clean-source browser qualification command, the matching Linux CI check and accurate consumer documentation. The blocked Nesturbator gate remains separate.
+Next command: $gsd-execute-phase 3 --ws browser-host — continue Phase 3 from Plan 03-02.
+Durability: Plan 03-01 code and four task commits, the 42/42 aggregate controls, and the final seven-scenario diagnostic are preserved in the workstream phase artifacts and ignored `build/` evidence. The diagnostic is a worktree snapshot, not canonical archived-HEAD evidence. Phase 3 remains active; clean-source qualification, hosted Linux CI and consumer documentation remain for later plans. The blocked Nesturbator gate remains separate.
