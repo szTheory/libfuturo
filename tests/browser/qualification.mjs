@@ -648,6 +648,109 @@ function readScenarioReport(baseDirectory, reference) {
   return JSON.parse(readFileSync(realCandidate, "utf8"));
 }
 
+function embeddedScenarioReport(browserReport) {
+  const project = (value, fields) => {
+    if (!objectLike(value)) return value;
+    return Object.fromEntries(fields.filter(key => Object.hasOwn(value, key)).map(key => [key, value[key]]));
+  };
+  const projectArray = (value, fields) => Array.isArray(value)
+    ? value.map(item => project(item, fields))
+    : value;
+  const input = project(browserReport.input, [
+    "source_snapshot_kind", "source_commit", "source_tree", "target", "core", "core_version",
+    "core_source_revision", "package_build_id", "package_archive_sha256", "core_archive_sha256",
+    "profile", "configuration", "api_revision", "abi_revision", "behavior_revision",
+    "fixture_metadata", "javascript_sha256", "host_controller_sha256", "wasm_sha256", "link_command",
+  ]);
+  if (objectLike(input)) {
+    input.fixture_metadata = project(input.fixture_metadata, ["id", "bytes", "sha256", "loaded_or_read"]);
+    input.link_command = project(input.link_command, [
+      "command_text", "command_sha256", "normalized_command", "normalized_command_sha256",
+      "normalizations", "command_arguments", "ordered_arguments", "response_files",
+    ]);
+    if (objectLike(input.link_command)) {
+      input.link_command.normalizations = projectArray(input.link_command.normalizations, ["source_path", "token"]);
+      input.link_command.response_files = projectArray(input.link_command.response_files,
+        ["reference", "path", "contents", "sha256"]);
+    }
+  }
+  const browser = project(browserReport.browser, [
+    "version_expected", "binary_version", "archive_sha256", "archive_sha256_expected", "release_revision",
+    "requested_platform", "container_architecture", "runtime_packages_classification", "runtime_packages",
+  ]);
+  const outerRunner = project(browserReport.outer_runner, [
+    "kind", "os", "architecture", "runner_name", "image_version", "github_actions",
+  ]);
+  if (objectLike(outerRunner)) {
+    outerRunner.runner_name = project(outerRunner.runner_name, ["applicability", "value"]);
+    outerRunner.image_version = project(outerRunner.image_version, ["applicability", "value"]);
+    outerRunner.github_actions = project(outerRunner.github_actions,
+      ["applicability", "sha", "run_id", "run_attempt", "workflow", "job", "event_name"]);
+  }
+  const container = project(browserReport.container, [
+    "os_name", "architecture", "node_version", "node_platform", "node_architecture", "node_versions",
+  ]);
+  if (objectLike(container)) {
+    // This is the explicit process.versions field, not an environment dump; keep it whole so identity stays exact across Node patch releases.
+    if (objectLike(container.node_versions)) container.node_versions = { ...container.node_versions };
+  }
+
+  const scenarioSlots = {
+    identity: ["positive", "mismatch"], "host-tracer": ["tracer"], "host-content": ["content"],
+    "host-input": ["input"], "host-input-audio": ["audio"], "host-lifecycle": ["lifecycle"],
+    "host-ui": ["ui"],
+  };
+  const evidenceFields = {
+    positive: ["result", "instance_created", "instance_destroyed", "load_called"],
+    mismatch: ["result", "status", "load_called", "content_accessed"],
+    tracer: ["result", "raw_index_oracle", "canvas_oracle", "changed_pixel_control", "start_trusted",
+      "user_activation", "audio_graph_rms", "progress", "frame_progress", "input_buttons"],
+    content: ["result", "valid_retry", "valid_retry_frame_oracle", "valid_retry_frame_progress",
+      "valid_retry_input_buttons", "privacy_clean", "start_trusted", "user_activation"],
+    input: ["result", "all_five_bits", "combined_input", "repeat_ignored", "keyup_release",
+      "focus_loss_clear", "hidden_clear"],
+    audio: ["result", "trusted_start", "user_activation", "oracle_pcm_validation",
+      "changed_sample_control_rejected", "queue_bounded", "suspension_paused", "no_auto_resume"],
+    lifecycle: ["result", "stop_destroys_once", "stale_callback_no_calls", "pagehide_paused",
+      "pagehide_input_cleared", "pagehide_audio_discarded", "audio_retirement"],
+    ui: ["result", "runtime_error_state", "stopped_state", "keyboard_focus", "semantic_contract"],
+  };
+  const scenarios = browserReport.scenarios;
+  let sanitizedScenarios = scenarios;
+  if (objectLike(scenarios)) {
+    sanitizedScenarios = {};
+    for (const scenario of SCENARIO_INVENTORY) {
+      for (const slot of scenarioSlots[scenario]) {
+        if (!Object.hasOwn(scenarios, slot)) continue;
+        sanitizedScenarios[slot] = project(scenarios[slot], evidenceFields[slot]);
+        if (slot === "lifecycle" && objectLike(sanitizedScenarios[slot])) {
+          sanitizedScenarios[slot].audio_retirement = project(
+            sanitizedScenarios[slot].audio_retirement,
+            ["queued_before_hide", "queue_frames_before_hide", "queue_samples_before_hide",
+              "sources_stopped_before_hide", "sources_stopped_after_hide", "source_retired_on_hide"],
+          );
+        }
+      }
+    }
+  }
+  const safeReport = {
+    schema_version: browserReport.schema_version,
+    status: browserReport.status,
+    sdk: project(browserReport.sdk, ["image", "requested_platform", "resolved_platform", "container_architecture", "compiler"]),
+    source_tree: browserReport.source_tree,
+    outer_runner: outerRunner,
+    docker_daemon: project(browserReport.docker_daemon, ["platform"]),
+    container,
+    identity_assurance: browserReport.identity_assurance,
+    browser,
+    input,
+    qualification: project(browserReport.qualification, ["run_id", "scenario", "attempt", "generated_at"]),
+    scenarios: sanitizedScenarios,
+  };
+  return Object.fromEntries(Object.keys(safeReport)
+    .filter(key => Object.hasOwn(browserReport, key)).map(key => [key, safeReport[key]]));
+}
+
 function reportIdentityErrors(identity, browserReport) {
   const input = browserReport.input;
   const sdk = browserReport.sdk;
@@ -864,7 +967,11 @@ function timingErrors(timings, { allowProvisional = false, results = [] } = {}) 
   return errors;
 }
 
-export function validateAggregate(aggregate, { baseDirectory = process.cwd(), allowProvisionalTimings = false } = {}) {
+export function validateAggregate(aggregate, {
+  baseDirectory = process.cwd(),
+  allowProvisionalTimings = false,
+  requireEmbeddedScenarioReports = false,
+} = {}) {
   const errors = [];
   if (!objectLike(aggregate)) return { valid: false, errors: ["aggregate must be a JSON object"] };
   if (aggregate.schema_version !== REPORT_SCHEMA_VERSION) errors.push("schema_version is unsupported");
@@ -890,6 +997,16 @@ export function validateAggregate(aggregate, { baseDirectory = process.cwd(), al
   if (!Array.isArray(aggregate.results)) {
     errors.push("results must be an array");
     return { valid: false, errors };
+  }
+
+  const hasEmbeddedScenarioReports = Object.hasOwn(aggregate, "scenario_reports");
+  const embeddedReports = aggregate.scenario_reports;
+  if (requireEmbeddedScenarioReports && !hasEmbeddedScenarioReports) {
+    errors.push("scenario_reports are required for self-contained hosted evidence");
+  }
+  if (hasEmbeddedScenarioReports && (!objectLike(embeddedReports) ||
+      JSON.stringify(Object.keys(embeddedReports)) !== JSON.stringify(SCENARIO_INVENTORY))) {
+    errors.push("scenario_reports must contain exactly the required ordered seven-scenario inventory");
   }
 
   const seen = new Set();
@@ -952,11 +1069,19 @@ export function validateAggregate(aggregate, { baseDirectory = process.cwd(), al
     }
 
     let browserReport;
-    try {
-      browserReport = readScenarioReport(baseDirectory, result.browser_report);
-    } catch (error) {
-      errors.push(`${scenario} browser report could not be read: ${error.message}`);
-      continue;
+    if (requireEmbeddedScenarioReports) {
+      browserReport = embeddedReports?.[scenario];
+      if (!objectLike(browserReport)) {
+        errors.push(`${scenario} embedded browser report is missing or malformed`);
+        continue;
+      }
+    } else {
+      try {
+        browserReport = readScenarioReport(baseDirectory, result.browser_report);
+      } catch (error) {
+        errors.push(`${scenario} browser report could not be read: ${error.message}`);
+        continue;
+      }
     }
     const runMetadata = browserReport.qualification;
     if (!objectLike(runMetadata) || runMetadata.run_id !== aggregate.run_id ||
@@ -1177,6 +1302,12 @@ function printAggregate(report) {
   process.stdout.write("=== LIBFUTURO_BROWSER_QUALIFICATION_END ===\n");
 }
 
+function printFinalAggregate(report) {
+  process.stdout.write("=== LIBFUTURO_BROWSER_QUALIFICATION_FINAL_BEGIN ===\n");
+  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  process.stdout.write("=== LIBFUTURO_BROWSER_QUALIFICATION_FINAL_END ===\n");
+}
+
 export async function runQualification({
   reportPath,
   evidenceDirectory,
@@ -1215,6 +1346,7 @@ export async function runQualification({
     elapsed_seconds: null,
     identity,
     scenario_inventory: [...SCENARIO_INVENTORY],
+    scenario_reports: {},
     results: SCENARIO_INVENTORY.map(scenario =>
       createInitialResult(scenario, runId, reportPath, evidenceDirectory)),
   };
@@ -1301,6 +1433,7 @@ export async function runQualification({
     if (objectLike(browserReport)) {
       attachQualificationMetadata(browserReport, result, runId, childCompleted.toISOString());
       atomicWriteJson(browserReportPath, browserReport);
+      report.scenario_reports[scenario] = embeddedScenarioReport(browserReport);
     }
     if (objectLike(browserReport) && result.child.exit_code === 0 && result.child.signal === null &&
         result.child.timed_out === false && result.child.cancelled === false &&
@@ -1333,6 +1466,7 @@ export async function runQualification({
   const validation = validateAggregate(candidate, {
     baseDirectory: path.dirname(reportPath),
     allowProvisionalTimings: true,
+    requireEmbeddedScenarioReports: true,
   });
   if (!validation.valid) {
     report.status = "qualification-failed";
@@ -1370,8 +1504,9 @@ async function runCli() {
     const reportPath = path.resolve(args[1]);
     const consumerReportPath = path.resolve(args[2]);
     try {
-      finalizeAggregateTimings(reportPath, args[3], args[4], args[5], consumerReportPath);
+      const aggregate = finalizeAggregateTimings(reportPath, args[3], args[4], args[5], consumerReportPath);
       process.stdout.write(`Qualification timing finalization: PASS (${SCENARIO_INVENTORY.length} scenarios)\n`);
+      printFinalAggregate(aggregate);
     } catch (error) {
       process.stderr.write(`Qualification timing finalization: FAIL (${cleanMessage(error.message)})\n`);
       process.exitCode = 1;
