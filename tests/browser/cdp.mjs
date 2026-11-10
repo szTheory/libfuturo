@@ -218,6 +218,19 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
     }
     return { input };
   }
+  if (scenario === "host-input-audio") {
+    const audio = browserPayload.results.audio;
+    if (!audio || audio.result !== "pass" || audio.trusted_start !== true ||
+        audio.user_activation !== true || audio.audio_rate_48khz !== true ||
+        audio.mono_buffers !== true || audio.oracle_counts !== true ||
+        audio.oracle_pcm_validation !== true || audio.queue_bounded !== true ||
+        audio.graph_active !== true || audio.suspension_paused !== true ||
+        audio.suspension_cleared_input !== true || audio.suspension_retired_sources !== true ||
+        audio.no_auto_resume !== true || audio.explicit_resume_advanced !== true) {
+      throw new Error("installed browser audio scenario failed activation, PCM, queue, or interruption checks");
+    }
+    return { audio };
+  }
   throw new Error(`unsupported pinned browser scenario: ${scenario}`);
 }
 
@@ -551,6 +564,87 @@ async function runHostInput(cdp, browserCdp, browserPort, targetId,
       no_hidden_catch_up: settled.progress === minimized.progress && settled.paused === true,
     };
     pagePayload.results.input = input;
+    return pagePayload;
+  } finally {
+    rmSync(inputDir, { recursive: true, force: true });
+  }
+}
+
+async function runHostInputAudio(cdp, packageInfo, pagePayload, evidenceDir) {
+  const inputDir = mkdtempSync(path.join(evidenceDir, "host-audio-fixture-"));
+  try {
+    const fixtureValues = await evaluate(cdp, "window.LibFuturoHost.fixtureBytes()");
+    if (!Array.isArray(fixtureValues) || fixtureValues.length !== 16512) {
+      throw new Error("generated diagnostic fixture is unavailable for audio checks");
+    }
+    const fixturePath = path.join(inputDir, "fixture.a78");
+    writeFileSync(fixturePath, Buffer.from(fixtureValues), { mode: 0o600 });
+    await setInputFile(cdp, fixturePath);
+    const loaded = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.last_selection === "loaded", "audio scenario fixture load");
+    if (loaded.progress !== 0 || loaded.loads !== 1 || loaded.copies !== 1) {
+      throw new Error("audio scenario crossed an unexpected public load boundary");
+    }
+    await clickTrusted(cdp, "#start-session");
+    await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.started && value.progress >= 16 && value.audio_frames_produced >= 16,
+      "trusted Start and frozen startup/steady PCM sequence", 10_000);
+    const running = await evaluate(cdp, "window.LibFuturoHost.report()");
+    const expectedCounts = [54, 801, 801, 800, 801, 800, 801, 800, 801, 800,
+      801, 801, 800, 801, 800];
+    const observedCounts = running.audio_buffer_history.slice(0, expectedCounts.length)
+      .map(frame => frame.length);
+    const oracleCounts = JSON.stringify(observedCounts) === JSON.stringify(expectedCounts);
+    const monoBuffers = running.audio_buffer_history.length >= 16 &&
+      running.audio_buffer_history.every(frame => frame.sample_rate === 48000 &&
+        frame.channels === 1 && frame.length >= 54 && frame.length <= 801);
+    const oraclePcm = running.audio_oracle_frames_verified >= 16 &&
+      running.audio_oracle_last_valid === true;
+    const queueBounded = running.audio_queue_peak_frames <= 4 &&
+      running.audio_queue_peak_samples <= 3204 &&
+      running.audio_queue_frames <= 4 && running.audio_queue_samples <= 3204;
+    const graphActive = running.audio_graph_rms > 0 && running.audio_active === true;
+
+    await dispatchKeyboardEvent(cdp, "keyDown", "ArrowUp");
+    await waitForInputSample(cdp, 0x10, "audio interruption held-input setup");
+    const beforeSuspend = await evaluate(cdp, "window.LibFuturoHost.report()");
+    await evaluate(cdp, "window.LibFuturoHost.audioContext().suspend()");
+    const suspended = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.paused && value.audio_context_state === "suspended" &&
+        value.input_buttons === 0 && value.audio_queue_frames === 0,
+      "audio suspension pauses guest and retires queued audio", 5_000);
+    const suspensionRetired = suspended.audio_sources_stopped > beforeSuspend.audio_sources_stopped &&
+      suspended.audio_queue_samples === 0;
+    await delay(120);
+    const stillSuspended = await evaluate(cdp, "window.LibFuturoHost.report()");
+    const noAutoResume = stillSuspended.paused && stillSuspended.progress === suspended.progress &&
+      stillSuspended.audio_context_state === "suspended";
+    await clickTrusted(cdp, "#start-session");
+    const resumed = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => !value.paused && value.audio_context_state === "running" &&
+        value.progress > stillSuspended.progress,
+      "explicit trusted Resume and continued guest work", 5_000);
+    const audio = {
+      result: "pass",
+      profile: packageInfo.profile,
+      configuration: packageInfo.configuration,
+      trusted_start: running.trusted_start,
+      user_activation: running.user_activation,
+      audio_rate_48khz: running.audio_rate === 48000,
+      mono_buffers: monoBuffers,
+      oracle_counts: oracleCounts,
+      oracle_pcm_validation: oraclePcm,
+      queue_bounded: queueBounded,
+      queue_peak_frames: running.audio_queue_peak_frames,
+      queue_peak_samples: running.audio_queue_peak_samples,
+      graph_active: graphActive,
+      suspension_paused: suspended.paused === true,
+      suspension_cleared_input: suspended.input_buttons === 0,
+      suspension_retired_sources: suspensionRetired,
+      no_auto_resume: noAutoResume,
+      explicit_resume_advanced: resumed.progress > stillSuspended.progress,
+    };
+    pagePayload.results.audio = audio;
     return pagePayload;
   } finally {
     rmSync(inputDir, { recursive: true, force: true });
@@ -1268,6 +1362,10 @@ async function runBrowser() {
       pagePayload = await runHostInput(
         cdp, browserCdp, browserPort, pageTarget.id, packageInfo,
         pagePayload, path.dirname(reportPath),
+      );
+    } else if (scenario === "host-input-audio") {
+      pagePayload = await runHostInputAudio(
+        cdp, packageInfo, pagePayload, path.dirname(reportPath),
       );
     }
     await delay(200);
