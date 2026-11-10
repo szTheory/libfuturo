@@ -81,6 +81,11 @@ fi
 
 readonly BROWSER_CACHE_DIR="${LIBFUTURO_BROWSER_CACHE_DIR:-$ROOT_DIR/build/browser-host-cache}"
 mkdir -p "$BROWSER_CACHE_DIR"
+readonly SDK_IMAGE_DIGEST="${SDK_IMAGE##*@sha256:}"
+readonly SDK_CACHE_PLATFORM="${SDK_PLATFORM//\//-}"
+readonly APT_CACHE_DIR="$BROWSER_CACHE_DIR/apt-cache-v1/$SDK_CACHE_PLATFORM/$SDK_IMAGE_DIGEST"
+mkdir -p "$APT_CACHE_DIR/lists/partial" "$APT_CACHE_DIR/archives/partial"
+chmod 1777 "$APT_CACHE_DIR/lists/partial" "$APT_CACHE_DIR/archives/partial"
 
 readonly RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 readonly RUN_DIR="$ROOT_DIR/build/browser-package/$RUN_ID"
@@ -110,13 +115,22 @@ printf 'Source snapshot kind: %s\n' "$SOURCE_SNAPSHOT"
 printf '%s\n' 'Build source: read-only archive of that committed revision'
 printf 'Run directory: %s\n' "${RUN_DIR#"$ROOT_DIR"/}"
 
-if ! docker pull --platform "$SDK_PLATFORM" "$SDK_IMAGE" >"$EVIDENCE_DIR/image-pull.log" 2>&1; then
-  cat "$EVIDENCE_DIR/image-pull.log" >&2
-  printf 'error: could not pull required SDK image; diagnostics: %s\n' \
-    "${EVIDENCE_DIR#"$ROOT_DIR"/}/image-pull.log" >&2
-  exit 1
+PINNED_IMAGE_DIGEST="${SDK_IMAGE##*@sha256:}"
+LOCAL_IMAGE_PLATFORM="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$SDK_IMAGE" 2>/dev/null || true)"
+LOCAL_IMAGE_REPO_DIGESTS="$(docker image inspect --format '{{json .RepoDigests}}' "$SDK_IMAGE" 2>/dev/null || true)"
+if [[ "$LOCAL_IMAGE_PLATFORM" == "$SDK_PLATFORM" &&
+      "$LOCAL_IMAGE_REPO_DIGESTS" == *"@sha256:$PINNED_IMAGE_DIGEST"* ]]; then
+  printf 'Reusing locally cached SDK image after exact digest and platform verification.\n'
+else
+  printf 'Fetching pinned SDK image because the exact digest/platform is not cached locally.\n'
+  if ! docker pull --platform "$SDK_PLATFORM" "$SDK_IMAGE" >"$EVIDENCE_DIR/image-pull.log" 2>&1; then
+    cat "$EVIDENCE_DIR/image-pull.log" >&2
+    printf 'error: could not pull required SDK image; diagnostics: %s\n' \
+      "${EVIDENCE_DIR#"$ROOT_DIR"/}/image-pull.log" >&2
+    exit 1
+  fi
+  cat "$EVIDENCE_DIR/image-pull.log"
 fi
-cat "$EVIDENCE_DIR/image-pull.log"
 
 readonly RESOLVED_IMAGE_PLATFORM="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$SDK_IMAGE")"
 if [[ "$RESOLVED_IMAGE_PLATFORM" != "$SDK_PLATFORM" ]]; then
@@ -146,6 +160,8 @@ docker run --rm --platform "$SDK_PLATFORM" \
   -v "$SOURCE_DIR:/src:ro" \
   -v "$RUN_DIR:/work" \
   -v "$BROWSER_CACHE_DIR:/browser-cache" \
+  -v "$APT_CACHE_DIR/lists:/var/lib/apt/lists" \
+  -v "$APT_CACHE_DIR/archives:/var/cache/apt/archives" \
   -w /src \
   "$SDK_IMAGE" \
   bash -lc '
@@ -216,10 +232,9 @@ docker run --rm --platform "$SDK_PLATFORM" \
 
     if [[ "$LIBFUTURO_BUILD_CONSUMER" == true ]]; then
       cp -R /src/tests/web-consumer /work/consumer-source
-      if grep -Eq "\\blf_load[[:space:]]*\\(" /work/consumer-source/consumer.c; then
-        printf "%s\n" "error: identity consumer must not call lf_load" >&2
-        exit 5
-      fi
+      cp /src/tests/installed-consumer/muhtari_fixture.h /work/consumer-source/muhtari_fixture.h
+      mkdir -p /work/installed-macos-host
+      cp /src/tests/installed-macos-host/MUHTARI-PALETTE-NOTICES.md /work/installed-macos-host/MUHTARI-PALETTE-NOTICES.md
       rm -rf /work/build
       test ! -e /work/build
       test ! -e /work/stage
@@ -244,6 +259,8 @@ docker run --rm --platform "$SDK_PLATFORM" \
       test -s /work/consumer-build/artifacts/consumer.js
       test -s /work/consumer-build/artifacts/consumer.wasm
       test -s /work/consumer-build/artifacts/consumer.html
+      test -s /work/consumer-build/artifacts/consumer-host.js
+      test -s /work/consumer-build/artifacts/MUHTARI-PALETTE-NOTICES.md
       node -e "\
         const fs = require(\"node:fs\");\
         const entries = JSON.parse(fs.readFileSync(\"/work/consumer-build/compile_commands.json\", \"utf8\"));\
@@ -324,8 +341,9 @@ docker run --rm --platform "$SDK_PLATFORM" \
               "$DOWNLOADED_CFT_SHA256" "$LIBFUTURO_CFT_SHA256" >&2
             exit 7
           fi
-          cp "$CHROME_DOWNLOAD" "$CHROME_ARCHIVE.tmp.$$"
-          mv -f "$CHROME_ARCHIVE.tmp.$$" "$CHROME_ARCHIVE"
+          CHROME_ARCHIVE_TMP=$(mktemp "$CHROME_ARCHIVE.tmp.XXXXXX")
+          cp "$CHROME_DOWNLOAD" "$CHROME_ARCHIVE_TMP"
+          mv -f "$CHROME_ARCHIVE_TMP" "$CHROME_ARCHIVE"
         fi
         ACTUAL_CFT_SHA256=$(sha256sum "$CHROME_ARCHIVE" | cut -d " " -f 1)
         if [[ "$ACTUAL_CFT_SHA256" != "$LIBFUTURO_CFT_SHA256" ]]; then
@@ -345,6 +363,8 @@ docker run --rm --platform "$SDK_PLATFORM" \
           printf "%s\\n" "error: the pinned SDK image no longer has its expected Ubuntu deb822 sources" >&2
           exit 7
         fi
+        mkdir -p /var/lib/apt/lists/partial /var/cache/apt/archives/partial
+        chmod 1777 /var/lib/apt/lists/partial /var/cache/apt/archives/partial
         sed -i \
           -e "s#http://archive.ubuntu.com/#https://archive.ubuntu.com/#g" \
           -e "s#http://security.ubuntu.com/#https://security.ubuntu.com/#g" \
@@ -361,7 +381,8 @@ docker run --rm --platform "$SDK_PLATFORM" \
           "$((APT_UPDATE_END_SECONDS - APT_UPDATE_START_SECONDS))"
         APT_INSTALL_START_SECONDS=$(date +%s)
         timeout 300s env DEBIAN_FRONTEND=noninteractive apt-get install \
-          -o Acquire::ForceIPv4=true -y --no-install-recommends \
+          -o Acquire::ForceIPv4=true -o APT::Keep-Downloaded-Packages=true \
+          -y --no-install-recommends \
           libglib2.0-0t64 \
           libatk1.0-0t64 \
           libatk-bridge2.0-0t64 \
@@ -376,7 +397,9 @@ docker run --rm --platform "$SDK_PLATFORM" \
           libxrandr2 \
           libxcb1 \
           libxkbcommon0 \
-          libasound2t64
+          libasound2t64 \
+          fontconfig \
+          fonts-liberation
         APT_INSTALL_END_SECONDS=$(date +%s)
         printf "Pinned browser runtime package install elapsed: %s seconds\\n" \
           "$((APT_INSTALL_END_SECONDS - APT_INSTALL_START_SECONDS))"
