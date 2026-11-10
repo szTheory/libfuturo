@@ -29,6 +29,14 @@
     ready: false,
     profileValidated: false,
     reads: 0,
+    wasmCopies: 0,
+    initializeProfileQueries: 0,
+    firstReadProfileQueriesBefore: null,
+    firstReadCountBefore: null,
+    firstReadProfileGateBefore: false,
+    profileQueriesBeforeReads: [],
+    profileGateBeforeReads: [],
+    profileQueriesAfterSelectionGate: [],
     selections: 0,
     lastSelection: "none",
     loadStatus: -1,
@@ -103,6 +111,8 @@
       resetRejectedSelection("This game profile is unavailable in this build.");
       return;
     }
+    const profileQueriesAfterSelectionGate = Module._lfweb_profile_query_count();
+    state.profileQueriesAfterSelectionGate.push(profileQueriesAfterSelectionGate);
     if (!selected) {
       state.lastSelection = "empty";
       resetRejectedSelection("Choose a non-empty .a78 file.");
@@ -120,6 +130,17 @@
     }
 
     try {
+      const profileQueriesBeforeRead = Module._lfweb_profile_query_count();
+      if (state.reads === 0) {
+        state.firstReadProfileQueriesBefore = profileQueriesBeforeRead;
+        state.firstReadCountBefore = state.reads;
+        state.firstReadProfileGateBefore =
+          profileQueriesBeforeRead === profileQueriesAfterSelectionGate;
+      }
+      state.profileQueriesBeforeReads.push(profileQueriesBeforeRead);
+      state.profileGateBeforeReads.push(
+        profileQueriesBeforeRead === profileQueriesAfterSelectionGate,
+      );
       state.reads += 1;
       const bytes = new Uint8Array(await selected.arrayBuffer());
       if (bytes.length === 0 || bytes.length > MAX_CONTENT_BYTES) {
@@ -133,6 +154,7 @@
         return;
       }
       Module.HEAPU8.set(bytes, Module._lfweb_content_buffer());
+      state.wasmCopies += 1;
       state.loadStatus = Module._lfweb_load_buffer(bytes.length);
       state.lastLoadAccepted = Module._lfweb_content_loaded() === 1;
       if (!state.lastLoadAccepted || state.loadStatus !== 0) {
@@ -161,6 +183,15 @@
       selections: state.selections,
       last_selection: state.lastSelection,
       reads: state.reads,
+      wasm_copy_count: state.wasmCopies,
+      first_read_profile_queries_before: state.firstReadProfileQueriesBefore,
+      first_read_count_before: state.firstReadCountBefore,
+      first_read_profile_gate_before: state.firstReadProfileGateBefore,
+      profile_queries_before_reads: [...state.profileQueriesBeforeReads],
+      profile_gate_before_reads: [...state.profileGateBeforeReads],
+      profile_queries_after_selection_gate: [...state.profileQueriesAfterSelectionGate],
+      initialize_profile_queries: state.initializeProfileQueries,
+      profile_queries: Module._lfweb_profile_query_count(),
       copies: Module._lfweb_content_copy_count(),
       loads: Module._lfweb_load_call_count(),
       advances: Module._lfweb_advance_call_count(),
@@ -193,6 +224,16 @@
 
   function canvasPixels() {
     return Array.from(context.getImageData(0, 0, WIDTH, HEIGHT).data);
+  }
+
+  function canvasBlank() {
+    const rgba = context.getImageData(0, 0, WIDTH, HEIGHT).data;
+    for (let at = 0; at < rgba.length; at += 4) {
+      if (rgba[at] !== 0 || rgba[at + 1] !== 0 || rgba[at + 2] !== 0 || rgba[at + 3] !== 255) {
+        return false;
+      }
+    }
+    return true;
   }
 
   function fixtureBytes() {
@@ -360,12 +401,14 @@
   window.LibFuturoHost = {
     initialize() {
       if (!profileMatches()) throw new Error("the exact profile is unavailable");
+      state.initializeProfileQueries = Module._lfweb_profile_query_count();
       state.ready = true;
       state.profileValidated = false;
     },
     report,
     rawFrame,
     canvasPixels,
+    canvasBlank,
     fixtureBytes
   };
 })();

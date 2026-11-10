@@ -86,6 +86,20 @@ readonly SDK_CACHE_PLATFORM="${SDK_PLATFORM//\//-}"
 readonly APT_CACHE_DIR="$BROWSER_CACHE_DIR/apt-cache-v1/$SDK_CACHE_PLATFORM/$SDK_IMAGE_DIGEST"
 mkdir -p "$APT_CACHE_DIR/lists/partial" "$APT_CACHE_DIR/archives/partial"
 chmod 1777 "$APT_CACHE_DIR/lists/partial" "$APT_CACHE_DIR/archives/partial"
+# Keep apt's authenticated package archives in this digest-keyed local cache.
+# The pinned SDK image's docker-clean hook otherwise deletes the mounted .debs.
+readonly APT_CACHE_CONFIG="$APT_CACHE_DIR/keep-archives.conf"
+if [[ -L "$APT_CACHE_CONFIG" || ( -e "$APT_CACHE_CONFIG" && ! -f "$APT_CACHE_CONFIG" ) ]]; then
+  printf '%s\n' 'error: apt archive retention config is not a regular file' >&2
+  exit 2
+fi
+if [[ ! -e "$APT_CACHE_CONFIG" ]]; then
+  (umask 022; : > "$APT_CACHE_CONFIG")
+fi
+if [[ -s "$APT_CACHE_CONFIG" ]]; then
+  printf '%s\n' 'error: apt archive retention config must remain empty' >&2
+  exit 2
+fi
 
 readonly RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 readonly RUN_DIR="$ROOT_DIR/build/browser-package/$RUN_ID"
@@ -162,6 +176,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
   -v "$BROWSER_CACHE_DIR:/browser-cache" \
   -v "$APT_CACHE_DIR/lists:/var/lib/apt/lists" \
   -v "$APT_CACHE_DIR/archives:/var/cache/apt/archives" \
+  -v "$APT_CACHE_CONFIG:/etc/apt/apt.conf.d/docker-clean:ro" \
   -w /src \
   "$SDK_IMAGE" \
   bash -lc '
