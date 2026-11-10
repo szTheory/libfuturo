@@ -223,8 +223,10 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
     const audio = browserPayload.results.audio;
     if (!audio || audio.result !== "pass" || audio.trusted_start !== true ||
         audio.user_activation !== true || audio.audio_rate_48khz !== true ||
+        audio.no_context_before_start !== true || audio.single_context_on_resume !== true ||
         audio.mono_buffers !== true || audio.oracle_counts !== true ||
-        audio.oracle_pcm_validation !== true || audio.queue_bounded !== true ||
+        audio.oracle_pcm_validation !== true || audio.changed_sample_control_rejected !== true ||
+        audio.queue_bounded !== true ||
         audio.graph_active !== true || audio.suspension_paused !== true ||
         audio.suspension_cleared_input !== true || audio.suspension_retired_sources !== true ||
         audio.no_auto_resume !== true || audio.explicit_resume_advanced !== true) {
@@ -588,6 +590,16 @@ async function runHostInputAudio(cdp, packageInfo, pagePayload, evidenceDir) {
     if (loaded.progress !== 0 || loaded.loads !== 1 || loaded.copies !== 1) {
       throw new Error("audio scenario crossed an unexpected public load boundary");
     }
+    if (loaded.audio_context_state !== "none" || loaded.audio_context_creations !== 0) {
+      throw new Error("AudioContext was created before trusted Start");
+    }
+    const audioOracleProbe = await evaluate(cdp, "window.LibFuturoHost.audioOracleProbe()");
+    if (!audioOracleProbe || audioOracleProbe.startup_count_valid !== true ||
+        audioOracleProbe.changed_startup_count_rejected !== true ||
+        audioOracleProbe.steady_800_valid !== true || audioOracleProbe.steady_801_valid !== true ||
+        audioOracleProbe.changed_steady_count_rejected !== true) {
+      throw new Error("changed PCM sample-count expectation was not rejected");
+    }
     await clickTrusted(cdp, "#start-session");
     await waitForValue(cdp, "window.LibFuturoHost.report()",
       value => value.started && value.progress >= 16 && value.audio_frames_produced >= 16,
@@ -633,10 +645,16 @@ async function runHostInputAudio(cdp, packageInfo, pagePayload, evidenceDir) {
       configuration: packageInfo.configuration,
       trusted_start: running.trusted_start,
       user_activation: running.user_activation,
+      no_context_before_start: loaded.audio_context_state === "none" &&
+        loaded.audio_context_creations === 0,
+      single_context_on_resume: running.audio_context_creations === 1 &&
+        resumed.audio_context_creations === 1,
       audio_rate_48khz: running.audio_rate === 48000,
       mono_buffers: monoBuffers,
       oracle_counts: oracleCounts,
       oracle_pcm_validation: oraclePcm,
+      changed_sample_control_rejected: audioOracleProbe.changed_startup_count_rejected &&
+        audioOracleProbe.changed_steady_count_rejected,
       queue_bounded: queueBounded,
       queue_peak_frames: running.audio_queue_peak_frames,
       queue_peak_samples: running.audio_queue_peak_samples,
