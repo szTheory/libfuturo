@@ -17,9 +17,9 @@ created: "2026-11-10"
 |----------|-------|
 | **Framework** | Existing CMake/CTest plus dependency-free Node built-ins and direct Chrome DevTools Protocol |
 | **Config file** | `CMakeLists.txt`, `scripts/check-browser-package.sh`, and the Phase 1 `tests/browser/cdp.mjs` runner |
-| **Quick run command** | Not available yet. Wave 0 must add a warmed scenario-level path; measure it before setting a latency gate. |
-| **Full suite command** | `scripts/check-browser-package.sh` after Phase 2 extension, plus `./scripts/check.sh` for native regression |
-| **Estimated runtime** | Unmeasured; record cold setup and warmed critical path separately. |
+| **Quick run command** | `scripts/check-browser-host-worktree.sh <scenario>`; Wave 0 adds worktree snapshots and pinned-CFT scenario selection. Measure cold and warmed duration before setting any latency gate. |
+| **Full suite command** | Strict final route: `scripts/check-browser-package.sh` (requires clean archived HEAD); native regression: `./scripts/check.sh` |
+| **Estimated runtime** | Unmeasured; record wrapper setup/build/browser times and warmed scenario duration separately. |
 
 ## Sampling Rate
 
@@ -30,24 +30,26 @@ created: "2026-11-10"
 
 ## Per-Task Verification Map
 
-Task and plan IDs are requirement-level until the planner assigns the final task breakdown. Replace this map with exact plan/task IDs before execution.
-
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command / Seam | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|---------------------------|-------------|--------|
-| HOST-01 | TBD | 0/1 | HOST-01 | — | Oversized input is rejected before reads/copies; rejected content makes zero guest progress; valid retry runs | Browser integration + public consumer | Wave 0 scenario path; instrument read/copy/load/progress and retry | Partial: Phase 1 identity consumer only | ⬜ pending |
-| HOST-02 | TBD | 0/1 | HOST-02 | — | Only supported port-0 bits reach the serialized core; no overlap or hidden-time catch-up | Browser integration + deterministic scheduler | CDP keyboard events, timestamp-controlled scheduler, actual visibility observation | ❌ Wave 0 | ⬜ pending |
-| HOST-03 | TBD | 0/1 | HOST-03 | — | Only validated bounded INDEX8 output is drawn; independent frame/pixel oracle detects mutation | Browser integration | Compare raw frame and actual `CanvasRenderingContext2D.getImageData()` against frozen oracle | Partial: fixture/oracle exists; host canvas absent | ⬜ pending |
-| HOST-04 | TBD | 0/1 | HOST-04 | — | Web Audio starts only from trusted Start/Resume; queue is bounded; interruption drops stale PCM | Browser integration | CDP activation/state evidence, exact PCM/AudioBuffer checks, non-silent graph and interruption control | ❌ Wave 0 | ⬜ pending |
-| HOST-05 | TBD | 0/1 | HOST-05 | — | Hidden/restored pages stay paused; Stop destroys once; stale callbacks make no later calls | Browser lifecycle integration | Observe actual `visibilityState` and `pageshow.persisted`; capture stale callback and public-call counters | ❌ Wave 0 | ⬜ pending |
+| 02-01-T1 | 02-01 | 1 | HOST-01, HOST-03 | T-02-01, T-02-03 | Exact-profile valid fixture loads and advances once; raw INDEX8 and actual Canvas pixels match frozen oracle; changed-pixel control fails; trusted Start executes a 48 kHz test graph | Installed public-consumer browser integration | `scripts/check-browser-host-worktree.sh host-tracer` | Partial: consumer and fixture oracle exist; host/Canvas absent | ⬜ pending |
+| 02-01-T2 | 02-01 | 1 | HOST-01, HOST-04/05 feasibility | T-02-01, T-02-02, T-02-03 | Invalid files refuse at correct boundary and valid retry succeeds; probe records trusted activation/48 kHz graph and confirmed minimize/normal hidden-visible events; BFCache remains unsupported and unclaimed | Installed consumer plus pinned-CFT feasibility probe | `scripts/check-browser-host-worktree.sh host-content` | Partial: Phase 1 identity only | ⬜ pending |
+| 02-02-T1 | 02-02 | 2 | HOST-02 | T-02-04, T-02-05 | Five supported bits, key releases/repeats, rational cadence, one-call/no-overlap rule and deterministic no-catch-up pass; minimized hidden transition clears input and pauses guest work | Deterministic scheduler plus installed public-consumer browser integration | `scripts/check-browser-host-worktree.sh host-input` | ❌ To be implemented | ⬜ pending |
+| 02-02-T2 | 02-02 | 2 | HOST-04 | T-02-06 | Trusted Start/Resume, actual Muhtari PCM counts/bounds, graph activity and interruption cleanup pass; changed sample control fails | Installed public-consumer browser integration | `scripts/check-browser-host-worktree.sh host-input-audio` | ❌ To be implemented | ⬜ pending |
+| 02-03-T1 | 02-03 | 3 | HOST-05 | T-02-07, T-02-08 | Minimize/normal yields actual hidden/visible events; hidden/pagehide pauses and clears, restored visibility stays paused until explicit resume; pagehide cleanup, double Stop and stale-callback no-call pass; BFCache remains unclaimed | Pinned-CFT lifecycle integration | `scripts/check-browser-host-worktree.sh host-lifecycle` | ❌ To be implemented | ⬜ pending |
+| 02-03-T2 | 02-03 | 3 | HOST-05 | T-02-09 | Approved control order/copy including accepted-file state, focus, status, canvas semantics, responsive layout and session-only warning are observable; hidden copy is checked during real minimized state | Installed public-consumer browser integration | `scripts/check-browser-host-worktree.sh host-ui` | ❌ To be implemented | ⬜ pending |
 
 ## Wave 0 Requirements
 
-- [ ] Add privacy-safe bridge counters for file reads, copies, load, progress, advance, audio output, and destroy; keep user bytes and identifiers out of reports.
-- [ ] In the pinned Headless Shell, prove trusted user activation, actual hidden visibility after switching targets, and same-origin BFCache restoration. If a method is unsupported, preserve that exact limitation; do not use synthetic lifecycle events as evidence.
-- [ ] Add a warmed scenario-level runner path and measure it before claiming a fast command or optimizing the CI path.
-- [ ] Connect the generated fixture/oracle to raw INDEX8 and real Canvas readback, exact startup/steady PCM, and deliberate pixel/sample mutation controls.
-- [ ] Capture and reject unexpected requests, persistence writes, private filename/path/content leakage, stale callbacks and post-Stop public calls.
-- [ ] Assert the UI contract's accessible control names, visible focus, status copy, canvas naming/fallback, and responsive text/canvas behavior in the browser.
+- [ ] `02-01-T1`: Wire generated fixture/oracle to raw INDEX8 and Canvas readback, with a deliberate pixel mutation control; add privacy-safe bridge counters for profile/load/advance/output/destroy.
+- [ ] `02-01-T2`: Cover pre-read size/empty refusal, malformed/truncated no-progress refusal, valid retry, request/persistence privacy and canary leakage.
+- [ ] `02-01-T2`: In the pinned Headless Shell, record trusted activation/audio graph success, query `/json/protocol`, and verify Browser window minimize/normal using page-observed hidden/visible states and events. Separately attempt BFCache and preserve `persisted=false` plus `BrowsingInstanceNotSwapped`/`BackForwardCacheDisabledForDelegate`; this does not waive or block supported HOST-05 lifecycle work.
+- [ ] `02-02-T1`: Add input/cadence controls and deterministic one-call/no-overlap controls.
+- [ ] `02-02-T2`: Add exact startup/steady PCM oracle, AudioBuffer/graph checks and audio interruption cleanup.
+- [ ] `02-03-T1`: Add lifecycle pause/restore and captured stale-callback generation/destroy-once checks.
+- [ ] `02-03-T2`: Assert approved document order, accessible control names, visible focus, status copy, canvas naming/fallback and responsive layout; make no full game-content WCAG claim.
+- [ ] Implement `scripts/check-browser-host-worktree.sh <scenario>` for runnable pinned-CFT scenarios over a temporary snapshot of the current worktree; it must permit uncommitted source, preserve source identity in reports, and clean up its temporary checkout. Keep `scripts/check-browser-package.sh`'s clean archived-HEAD requirement unchanged for final qualification.
+- [ ] Measure the warmed scenario commands after implementation; do not gate on an assumed latency target.
 
 ## Manual-Only Verifications
 
@@ -57,7 +59,7 @@ All in-scope host requirements should have agent-run browser evidence. Physical 
 
 - [ ] Every planned task has an automated check or a named Wave 0 dependency.
 - [ ] Sampling continuity: no three consecutive tasks without automated verification.
-- [ ] Wave 0 covers every missing harness/oracle reference above.
+- [ ] Plans 02-01 through 02-03 cover every missing harness/oracle reference above; BFCache remains an unclaimed behavior distinct from required visibility pause/restore behavior.
 - [ ] Commands are non-watch, use fresh relevant state, and fail on missing or mismatched evidence.
 - [ ] Cold setup and warmed feedback timings are measured; no unmeasured optimization is treated as a bottleneck.
 - [ ] Set `nyquist_compliant: true` only after Phase 2 verification confirms this map and all automated controls.
@@ -66,5 +68,6 @@ All in-scope host requirements should have agent-run browser evidence. Physical 
 
 ## Planning Gates
 
-- The exact pinned browser must provide document-observed user activation, hidden visibility and BFCache evidence before those claims pass. Failure blocks only the dependent criterion: continue independent Phase 2 implementation and record the exact unsupported behavior; never weaken the control or silently switch browsers.
-- Planning must replace requirement-level mapping rows with actual task IDs and concrete scenario commands. Prefer distinct automated evidence at the public installed-consumer boundary; keep Phase 3 responsible for the canonical local/required Linux CI route.
+- User activation and 48 kHz graph behavior were observed in pinned CFT 157.0.8103.50: CDP click yielded `isTrusted=true` and active user activation, the click-created context ran at 48 kHz, and AnalyserNode RMS was 0.200000003 for constant 0.2 PCM. These observations guide the early executable Start control but do not pre-pass actual Muhtari PCM acceptance.
+- Target activation alone kept `document.visibilityState=visible` with no event; `Emulation.setPageVisibilityState` is unimplemented. `Page.setWebLifecycleState({state:"frozen"})` produced hidden but did not restore visible on `active`. The confirmed pinned-route window mechanism is `Browser.getWindowForTarget` plus `Browser.setWindowBounds`: minimized yielded page-observed `{state:hidden,hidden:true,events:[hidden]}` and normal yielded `{state:visible,hidden:false,events:[hidden,visible]}`. Use this browser-driven lifecycle for required hide/restore pause testing, without conflating it with target activation or BFCache. Same-origin `/` → `/next` → back emitted `pagehide/pageshow` with `persisted=false`; `Page.backForwardCacheNotUsed` reports `BrowsingInstanceNotSwapped` and `BackForwardCacheDisabledForDelegate`. BFCache remains unclaimed and does not block visibility lifecycle coverage.
+- Scenario commands are `scripts/check-browser-host-worktree.sh host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-ui`; the wrapper tests uncommitted worktree snapshots. Final `scripts/check-browser-package.sh` still requires and archives clean HEAD. Keep Phase 3 responsible for the canonical local/required Linux CI route.

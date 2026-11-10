@@ -36,10 +36,10 @@ These recommendations were selected for autonomous execution within the already-
 
 ### Automated Verification
 - Extend the existing dependency-free Node/CDP route and pinned Chrome for Testing browser; no Playwright, WebDriver, UI framework, or new shipped dependency is selected.
-- Exercise the actual installed/moved JS/Wasm consumer in a fresh browser profile over loopback. Automate file input through CDP, trusted Start/Resume clicks, keyboard events, actual Canvas readback, and real browser visibility/history behavior. Synthetic lifecycle event dispatch alone is not lifecycle evidence.
+- Exercise the actual installed/moved JS/Wasm consumer in a fresh browser profile over loopback. Automate file input through CDP, trusted Start/Resume clicks, keyboard events, actual Canvas readback, and real browser visibility/history behavior. Use exact-pinned Browser window minimize/normal with page-observed visibility events for hide/restore; synthetic lifecycle event dispatch alone is not lifecycle evidence.
 - Cover exact profile metadata before content reads; oversized input with zero read/copy/load calls; empty and malformed/truncated rejection without progress; and successful valid retry. Cover all five supported control bits, releases/repeats/combined input, focus/visibility clearing, rational progress, and no hidden-time catch-up or overlapping calls.
 - Compare raw indexed output and the actual `320×242` Canvas pixels against the independent fixture oracle; a deliberately changed expected pixel must fail. Compare exact startup/steady PCM counts and values, AudioBuffer rate/channel/length, and graph activity; a changed sample expectation must fail.
-- Switch to another CDP target to prove the page becomes actually hidden, verify guest work stops and resume has no catch-up. Exercise a same-origin back/forward navigation and require `pageshow.persisted === true` before claiming BFCache restoration. Stop twice, invoke a captured stale scheduler callback, and assert exactly one destroy and no later calls.
+- Minimize and restore the pinned browser window with `Browser.setWindowBounds` to prove page-observed hidden/visible transitions, verify guest work stops and stays paused until explicit resume. Exercise a same-origin back/forward navigation and require `pageshow.persisted === true` before claiming BFCache restoration. Stop twice, invoke a captured stale scheduler callback, and assert exactly one destroy and no later calls.
 - Capture requests and sanitized outputs. Fail on non-loopback or unexpected requests, persistence writes, or any canary file name/bytes escaping into a URL, console/evidence output, or storage. Keep all required cases agent-run; no user-run UAT is planned.
 
 ### the agent's Discretion
@@ -69,7 +69,7 @@ No separate discretion areas are listed in CONTEXT.md.
 
 Phase 1 proves the relocated installed consumer and exact browser binary, not a session host. Phase 2 should extend that same moved JavaScript/WebAssembly consumer and Node/CDP harness with a thin C boundary around the public API. Keep browser state and rendering in plain DOM/JavaScript, while the C bridge owns public records, bounded spans and serialized calls. No package or framework is needed. [VERIFIED: .planning/workstreams/browser-host/phases/02-real-browser-host/02-CONTEXT.md:55-69] “The browser route uses the digest-pinned Emscripten SDK and official Chrome for Testing headless shell 157.0.8103.50 in the same Linux/amd64 container/network namespace, with a verified archive hash and bounded official Ubuntu runtime packages.”
 
-The main planning risk is browser lifecycle behavior in the exact headless target. CDP APIs can request input, target activation and lifecycle observation, but those commands alone do not prove a trusted activation or that this page actually became hidden / was restored from BFCache. Make a small feasibility check an early Wave 0 task; require page-observed state and fail closed if the selected route cannot establish it. Do not substitute synthetic lifecycle events. [CITED: https://chromedevtools.github.io/devtools-protocol/tot/Target/] [CITED: https://chromedevtools.github.io/devtools-protocol/tot/Page/]
+The planning risk was exact headless browser lifecycle behavior. The pinned route has now demonstrated trusted activation and page-observed hidden/visible transitions through Browser window minimize/normal; target activation itself does not hide. Same-origin history did not use BFCache and reports the delegate disable reason. Keep the bounded Wave 0 check to guard this behavior in the executable harness and preserve BFCache as unclaimed. Do not substitute synthetic lifecycle events. [CITED: https://chromedevtools.github.io/devtools-protocol/tot/Target/] [CITED: https://chromedevtools.github.io/devtools-protocol/tot/Page/]
 
 **Primary recommendation:** Preserve Phase 1's no-dependency installed-consumer route. Add a single-session controller with profile metadata checked before file reads, bounded public API calls, rAF-driven one-unit scheduling, exact INDEX8-to-sRGB Canvas conversion, and an AudioContext created/resumed only from the actual Start/Resume action. Stop and every interruption invalidate the session before releasing resources.
 
@@ -276,7 +276,7 @@ Emscripten documents direct JS/compiled-code interop and warns that memory growt
 ### Pitfall 2: Assuming the hidden lifecycle is testable in Headless Shell
 
 **What goes wrong:** Target activation or a CDP event is mistaken for a real hidden document; HOST-05 appears covered without browser-observed visibility change.  
-**How to avoid:** In Wave 0, start the exact pinned shell, activate another target and read document.visibilityState and lifecycle events in the original page. If the page does not become hidden, report that exact-route limitation and raise the scoped decision; do not synthesize the signal or broaden browser support.  
+**How to avoid:** In Wave 0, start the exact pinned shell, minimize its browser window through the runtime-supported Browser protocol, and read page-observed visibility state/events. Target activation alone leaves the document visible. Do not synthesize the signal or broaden browser support.
 **Warning sign:** Only CDP command success is captured, with no page-observed hidden state.
 
 ### Pitfall 3: Faking trusted activation
@@ -383,7 +383,7 @@ Security enforcement is enabled at ASVS Level 1. Use current OWASP ASVS 5.0 chap
 | Dependency | Required by | Available | Version / evidence | Fallback |
 |------------|-------------|-----------|-------------------|----------|
 | Node.js | CDP runner | Yes | v26.10.0 from local runtime probe; runner checks built-in WebSocket [VERIFIED: tests/browser/cdp.mjs:26-32] | None; use the pinned runtime selected by Phase 1. |
-| Docker | Emscripten/CFT route | Yes | Local daemon reports linux/aarch64; current amd64 emulation availability was not probed | Run the already-qualified Phase 1 linux/amd64 container route in its established runner. |
+| Docker | Emscripten/CFT route | Yes | Local daemon reports linux/aarch64; the exact CFT probe completed inside `docker run --platform linux/amd64` | Use the pinned linux/amd64 container route from this daemon; preserve requested platform and container identity in evidence. |
 | CMake / CTest | Browser package and target tests | Yes | Local probes: CMake 4.4.3, CTest 4.4.3 | None for this route. |
 | Chrome for Testing Headless Shell | Exact-browser execution | Pinned by script | Version 157.0.8103.50, revision 1717349 [VERIFIED: scripts/check-browser-package.sh:6-10] | No alternate browser is in scope. |
 | New npm/browser/audio packages | — | Not required | No package installation selected in CONTEXT/UI spec | None. |
@@ -400,7 +400,7 @@ Nyquist validation is enabled. No tests were run during this research task.
 |----------|-------|
 | Framework | Existing custom Node/CDP runner; built-in Node libraries; no added framework/package |
 | Config file | None |
-| Fast command | None yet. Wave 0 should add a warmed, single-scenario runner path; target under 30 seconds per scenario, but timing is not measured. |
+| Fast command | `scripts/check-browser-host-worktree.sh <scenario>` is planned for warmed single-scenario runs over current uncommitted code; measure duration before setting any latency gate. |
 | Full suite | scripts/check-browser-package.sh after Phase 2 extension; full rebuild/download route is expected to exceed 30 seconds and has no measured timing here. Phase 3 owns the canonical command. |
 
 ### Phase Requirements → Test Map
@@ -411,7 +411,7 @@ Nyquist validation is enabled. No tests were run during this research task.
 | HOST-02 | Key mapping, releases/repeats/combined, clear on blur/hidden/stop, cadence/no catch-up/no overlap, visible focus and accessible labels/status | Browser integration + deterministic scheduler control | CDP input, DOM/accessibility assertions, and timestamp-controlled scheduler seam plus actual hidden-page observation | Missing |
 | HOST-03 | Exact indexed output and actual Canvas2D pixels | Browser integration | Compare raw output and getImageData readback with independent oracle; deliberate pixel mutation must fail | Partial: fixture/oracle exists; Canvas host absent |
 | HOST-04 | Trusted Start, running AudioContext, exact bounded samples, interruption cleanup | Browser integration | CDP click + page userActivation/isTrusted/state evidence; inspect AudioBuffer properties and graph output; suspend/state transition cleanup | Missing |
-| HOST-05 | Stop twice, hidden/restored, source cleanup, destroy once, stale callback no later calls | Browser integration | Actual target/lifecycle observation, same-origin history path with persisted check, captured stale callback counter | Missing; exact headless lifecycle feasibility is Wave 0 |
+| HOST-05 | Stop twice, hidden/restored, source cleanup, destroy once, stale callback no later calls | Browser integration | Minimize/restore pinned Headless Shell window and assert page-observed visibility; capture `Page.backForwardCacheNotUsed`; pagehide and captured stale callback controls | Minimize/restore confirmed; BFCache disabled on current route |
 
 ### Sampling Rate
 
@@ -422,8 +422,8 @@ Nyquist validation is enabled. No tests were run during this research task.
 ### Wave 0 Gaps
 
 - Add bridge instrumentation for read/copy/load/advance/destroy counts and ensure it cannot expose user content.
-- Prove trusted CDP click activation, actual hidden visibility after switching targets, and same-origin BFCache restoration in the exact pinned Headless Shell. These are feasibility gates, not assumptions.
-- Add a short path that runs one browser scenario against already-built artifacts. Measure it before promising the under-30-second target.
+- Prove trusted CDP click activation and graph activity with the executable Start control. For hidden/visible transitions, query exact `/json/protocol`, use `Browser.getWindowForTarget` plus `Browser.setWindowBounds(windowState:"minimized")`, then restore `windowState:"normal"`; require page-observed hidden/visible states and visibilitychange events. Also retain Page.setWebLifecycleState frozen as a hidden-only control. Attempt same-origin BFCache and capture `Page.backForwardCacheNotUsed`; current evidence reports `BrowsingInstanceNotSwapped` and `BackForwardCacheDisabledForDelegate`, so BFCache stays unclaimed unless a genuine persisted restoration is observed.
+- Add a worktree-aware path that runs one named pinned-CFT scenario against current code without requiring commits, while retaining the strict clean archived-HEAD final route. Measure cold setup and warmed scenario time before setting a feedback-latency threshold.
 - Wire generated fixture/oracle to raw INDEX8 and Canvas readback, with a deliberate pixel mutation control.
 - Add exact startup/steady PCM oracle, AudioBuffer/graph assertions and interruption/Stop source cleanup.
 - Add deterministic callback capture/generation checks and actual privacy/request/persistence capture.
@@ -435,28 +435,33 @@ Nyquist validation is enabled. No tests were run during this research task.
 
 | # | Claim | Section | Risk if wrong |
 |---|-------|---------|---------------|
-| A1 | Activating another target in the exact pinned Headless Shell makes the original page report hidden. [ASSUMED] | Common Pitfalls / HOST-05 | Required hidden lifecycle proof may not be possible on the pinned route. |
-| A2 | The exact pinned route can produce pageshow.persisted === true for the proposed same-origin back/forward path. [ASSUMED] | HOST-05 | BFCache restoration evidence cannot be claimed; planning must preserve the blocker rather than fake it. |
-| A3 | CDP-dispatched pointer input reaches the Start handler as trusted and with active user activation in this target. [ASSUMED] | Audio pattern / HOST-04 | Explicit Web Audio activation test could fail despite successful CDP command. |
+| A1 | Activating another target makes the original Headless Shell page hidden. [RESOLVED FALSE on tested route] Target activation stayed `visible`; Browser window minimize/normal was separately confirmed to produce hidden/visible states and events. | Common Pitfalls / HOST-05 | Do not treat target activation as hidden lifecycle evidence; use the confirmed minimize/normal transition. |
+| A2 | Same-origin back/forward can restore through BFCache in the pinned route. [RESOLVED FALSE on tested route] `persisted=false`; `Page.backForwardCacheNotUsed` reports `BrowsingInstanceNotSwapped` and `BackForwardCacheDisabledForDelegate`. | HOST-05 | Keep BFCache restoration unclaimed; still implement lifecycle handlers and teardown. |
+| A3 | CDP-dispatched pointer input reaches Start as trusted with active user activation. [RESOLVED TRUE on tested route] `isTrusted=true`, active user activation, and click-created 48 kHz context enters running. | Audio pattern / HOST-04 | Verify the final UI's real Start action, not direct script resume. |
 | A4 | A warmed single-scenario CFT run can finish in under 30 seconds. [ASSUMED] | Validation Architecture | Do not optimize or gate on this threshold until measured; full package build is longer. |
-| A5 | Local Docker can emulate the pinned linux/amd64 image from its current linux/aarch64 daemon. [ASSUMED] | Environment Availability | The local end-to-end route may need the already-qualified Linux/amd64 runner. |
+| A5 | Local Docker can emulate the pinned linux/amd64 image from its linux/aarch64 daemon. [RESOLVED TRUE on exact route] The pinned CFT probe succeeded inside `docker run --platform linux/amd64`. | Environment Availability | Continue using the pinned container route; report the requested platform and runtime identity. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Can the pinned Headless Shell provide real hidden and BFCache lifecycle evidence?**
-   - What we know: CDP exposes target activation and page lifecycle methods; the selected context requires document-observed visibility and persisted restoration.
-   - What's unclear: the exact Headless Shell target/window behavior is unproven.
-   - Recommendation: test this first in Wave 0. If it fails, keep the exact limitation visible and ask for a scope decision before substituting a browser or synthetic event.
+1. **Can the exact pinned browser produce BFCache restoration?**
+   - What we know: minimized/normal produced page-observed hidden then visible and corresponding visibilitychange events; same-origin history reports `persisted=false`; `Page.backForwardCacheNotUsed` reports `BrowsingInstanceNotSwapped` and `BackForwardCacheDisabledForDelegate`.
+   - What's unclear: no Phase 2 behavior depends on BFCache. This exact delegate reports it disabled.
+   - Recommendation: keep BFCache restoration unclaimed and out of Phase 2's acceptance criteria. Do not weaken or replace the exact route to force a persisted result.
+   - Status: resolved for this route as unsupported; same-origin history reported `persisted=false` with `BrowsingInstanceNotSwapped` and `BackForwardCacheDisabledForDelegate`. BFCache is not a Phase 2 acceptance requirement; continue the actual visibility lifecycle, pagehide and teardown checks.
 
-2. **Does CDP input satisfy Chrome's user-activation requirement on this exact route?**
-   - What we know: Chrome's autoplay guidance requires user interaction for AudioContext resume; CDP exposes input dispatch.
-   - What's unclear: the exact browser-observed trusted/active activation result.
-   - Recommendation: assert the actual event and context state; never weaken autoplay policy.
 
-3. **Can the existing route show Web Audio graph activity without an audio device?**
-   - What we know: acceptance is graph-path evidence, not hardware output.
-   - What's unclear: pinned headless runtime behavior and any startup/steady scheduling gap.
-   - Recommendation: observe graph/analyser activity and exact scheduled samples; do not add audio hardware claims.
+## Follow-up Exact-Route Feasibility Evidence
+
+**Observed in a disposable probe on the maintainer's local exact-route environment, using the pinned Emscripten container and Chrome for Testing Headless Shell 157.0.8103.50.** These observations update the assumptions above; they do not establish Phase 2 acceptance or waive any requirement.
+
+| Probe | Exact observation | Planning consequence |
+|-------|-------------------|----------------------|
+| Trusted activation and graph | A CDP-dispatched click on the actual button yielded `event.isTrusted=true` and `navigator.userActivation.isActive=true`. The click-created `AudioContext` reached `running` at 48 kHz. An `AnalyserNode` reported RMS `0.200000003` for constant `0.2` PCM. | Put an executable Start control and graph path in the tracer before Wave 0; then use the same trusted route for Muhtari PCM checks. This is browser-graph evidence, not physical-speaker evidence. |
+| Target activation | Activating another target left the original document `visibilityState="visible"` and emitted no `visibilitychange`. | Do not treat target activation as a hidden-page test. |
+| Visibility emulation | `Emulation.setPageVisibilityState` is not implemented. `Page.setWebLifecycleState({state:"frozen"})` produced hidden and a real visibilitychange but `active` did not restore visible. `Browser.getWindowForTarget` plus `Browser.setWindowBounds(windowState:"minimized")` produced page-observed `{state:hidden, hidden:true, events:[hidden]}`; restoring `windowState:"normal"` produced `{state:visible, hidden:false, events:[hidden,visible]}`. | Use minimize/normal as the exact pinned-browser hidden/visible lifecycle control. Verify the session remains paused after visibility returns, until explicit Resume. Target activation alone is not a hidden test; keep the transition mechanism labeled precisely. |
+| BFCache | Same-origin `/` → `/next` → back emitted `pagehide/pageshow` with `persisted=false`; `Page.backForwardCacheNotUsed` reported `BrowsingInstanceNotSwapped` and `BackForwardCacheDisabledForDelegate`. | Keep BFCache restoration unclaimed; this does not block visibility hide/restore lifecycle coverage or other Phase 2 tasks. |
+
+The minimize/normal result was confirmed in one disposable probe in the maintainer's local environment using the pinned Headless Shell 157.0.8103.50 route. Upstream Chromium's official [headless protocol test](https://chromium.googlesource.com/chromium/src/%2B/af2192d5c35f0d946a26260e34d1b89d85596a12) and [window-minimize test change](https://chromium.googlesource.com/chromium/src/%2B/0a28e61edb261746ce68922b2f5fcbfc43fabd1d%5E%21/) support this mechanism. Keep a runtime `/json/protocol` check and page-observed hidden/visible assertions in the executable scenario.
 
 ## Sources
 
@@ -483,8 +488,8 @@ Nyquist validation is enabled. No tests were run during this research task.
 
 **Confidence breakdown:**
 - Standard stack: MEDIUM — approved context and installed route are explicit; platform APIs are grounded in official primary documentation.
-- Architecture: MEDIUM — public ownership and tier mapping are clear; exact browser lifecycle methods remain unproven.
-- Pitfalls: MEDIUM — normative API hazards are sourced; CDP trusted activation, hidden state, BFCache and warmed timing need runtime evidence.
+- Architecture: MEDIUM — public ownership and tier mapping are clear; minimize/normal visibility transitions passed one exact-route probe, while BFCache is disabled by this headless delegate.
+- Pitfalls: MEDIUM — normative API hazards and feasibility behavior are sourced and probed; integrated host pause/restore, actual Muhtari PCM, and warmed scenario timing still need implementation evidence.
 
 **Research date:** 2026-11-10  
 **Valid until:** 2026-12-09, or sooner if the pinned browser, profile contract or workflow changes.
