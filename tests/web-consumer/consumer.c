@@ -1,6 +1,7 @@
 #include <libfuturo/libfuturo.h>
 
 #include "muhtari_fixture.h"
+#include "muhtari_oracle.h"
 
 #include <emscripten/emscripten.h>
 
@@ -42,6 +43,7 @@ static size_t g_load_calls;
 static size_t g_advance_calls;
 static size_t g_instance_creates;
 static size_t g_destroy_calls;
+static size_t g_input_transition_calls;
 static size_t g_progress;
 static size_t g_max_content_bytes;
 static lf_instance *g_instance;
@@ -50,6 +52,7 @@ static lf_status g_last_advance_status = LF_INVALID_ARGUMENT;
 static int g_profile_validated;
 static int g_content_loaded;
 static int g_output_valid;
+static uint32_t g_last_sampled_buttons;
 
 static int positive_identity(void) {
   lf_profile profile = {.struct_size = sizeof(lf_profile)};
@@ -194,8 +197,8 @@ EMSCRIPTEN_KEEPALIVE int lfweb_load_buffer(size_t content_bytes) {
   return (int)g_last_load_status;
 }
 
-EMSCRIPTEN_KEEPALIVE int lfweb_advance_once(void) {
-  lf_input input = {.struct_size = sizeof(input), .buttons = UINT32_C(1)};
+EMSCRIPTEN_KEEPALIVE int lfweb_advance_once(uint32_t buttons) {
+  lf_input input = {.struct_size = sizeof(input), .buttons = buttons};
   lf_run_request request = {
       .struct_size = sizeof(request),
       .work_units = 1U,
@@ -209,6 +212,7 @@ EMSCRIPTEN_KEEPALIVE int lfweb_advance_once(void) {
   g_advance_calls += 1U;
   g_output_valid = 0;
   g_audio_samples = 0U;
+  g_last_sampled_buttons = 0U;
   if (g_instance == NULL || g_content_loaded == 0) {
     g_last_advance_status = LF_INVALID_ARGUMENT;
     return (int)g_last_advance_status;
@@ -220,8 +224,8 @@ EMSCRIPTEN_KEEPALIVE int lfweb_advance_once(void) {
   if (g_last_advance_status != LF_OK ||
       result.struct_size != sizeof(result) || result.requested_units != 1U ||
       result.actual_units != 1U || result.overshoot_units != 0U ||
-      result.sampled_buttons != UINT32_C(1) || result.video_valid != 1U ||
-      result.audio_valid != 1U || result.cumulative_units != 1U ||
+      result.sampled_buttons != buttons || result.video_valid != 1U ||
+      result.audio_valid != 1U || result.cumulative_units != g_progress + 1U ||
       result.video_format != LF_VIDEO_INDEX8 ||
       result.video_width != LFWEB_WIDTH || result.video_height != LFWEB_HEIGHT ||
       result.video_stride_bytes != LFWEB_WIDTH ||
@@ -230,13 +234,26 @@ EMSCRIPTEN_KEEPALIVE int lfweb_advance_once(void) {
       result.audio_layout != LF_AUDIO_INTERLEAVED ||
       result.audio_rate_numerator != 48000U ||
       result.audio_rate_denominator != 1U || result.audio_channels != 1U ||
-      result.audio_produced_samples != 54U ||
+      result.audio_produced_samples == 0U ||
       result.audio_produced_samples > LFWEB_MAX_AUDIO_SAMPLES) {
     if (g_last_advance_status == LF_OK) {
       g_last_advance_status = LF_INVALID_ARGUMENT;
     }
     return (int)g_last_advance_status;
   }
+  if (g_progress < LF_MUHTARI_ORACLE_FRAME_COUNT) {
+    char digest[65];
+    if (!lf_muhtari_oracle_pcm_matches(
+            g_audio, result.audio_produced_samples, g_progress, digest)) {
+      g_last_advance_status = LF_INVALID_ARGUMENT;
+      return (int)g_last_advance_status;
+    }
+  } else if (result.audio_produced_samples != 800U &&
+             result.audio_produced_samples != 801U) {
+    g_last_advance_status = LF_INVALID_ARGUMENT;
+    return (int)g_last_advance_status;
+  }
+  g_last_sampled_buttons = result.sampled_buttons;
   g_audio_samples = result.audio_produced_samples;
   g_progress = (size_t)result.cumulative_units;
   g_output_valid = 1;
@@ -249,7 +266,11 @@ EMSCRIPTEN_KEEPALIVE int lfweb_set_input(uint32_t buttons) {
       (buttons & ~UINT32_C(0xF1)) != 0U) {
     return (int)LF_INVALID_ARGUMENT;
   }
-  return (int)lf_set_input(g_instance, &input);
+  const lf_status status = lf_set_input(g_instance, &input);
+  if (status == LF_OK) {
+    g_input_transition_calls += 1U;
+  }
+  return (int)status;
 }
 
 EMSCRIPTEN_KEEPALIVE int lfweb_output_valid(void) { return g_output_valid; }
@@ -264,6 +285,12 @@ EMSCRIPTEN_KEEPALIVE size_t lfweb_load_call_count(void) { return g_load_calls; }
 EMSCRIPTEN_KEEPALIVE size_t lfweb_advance_call_count(void) { return g_advance_calls; }
 EMSCRIPTEN_KEEPALIVE size_t lfweb_instance_create_count(void) { return g_instance_creates; }
 EMSCRIPTEN_KEEPALIVE size_t lfweb_destroy_call_count(void) { return g_destroy_calls; }
+EMSCRIPTEN_KEEPALIVE size_t lfweb_input_transition_count(void) {
+  return g_input_transition_calls;
+}
+EMSCRIPTEN_KEEPALIVE uint32_t lfweb_last_sampled_buttons(void) {
+  return g_last_sampled_buttons;
+}
 EMSCRIPTEN_KEEPALIVE uintptr_t lfweb_video_buffer(void) { return (uintptr_t)g_video; }
 EMSCRIPTEN_KEEPALIVE uintptr_t lfweb_audio_buffer(void) { return (uintptr_t)g_audio; }
 

@@ -14,6 +14,13 @@
   const MAX_CONTENT_BYTES = 1048704;
   const PROFILE_ID = "muhtari-ntsc-v2";
   const CONFIGURATION_ID = "muhtari-ntsc-battery-diagnostic";
+  const FRAME_NUMERATOR = 656711n;
+  const FRAME_DENOMINATOR = 39375000n;
+  const FRAME_STEP_SCALED_MICROSECONDS = FRAME_NUMERATOR * 1000000n;
+  const KEY_BUTTONS = new Map([
+    ["ArrowUp", 0x10], ["ArrowDown", 0x20], ["ArrowLeft", 0x40],
+    ["ArrowRight", 0x80], [" ", 0x01],
+  ]);
   const palette = new Uint32Array([0,1973790,3355443,4539717,5723991,6776679,7763574,8750469,9671571,10592673,11513775,12369084,13224393,14079702,14935011,15724527,2561280,3812096,4996608,6115328,7168256,8155136,9142016,10063360,10984471,11840045,12760896,13616210,14405986,15261298,16050817,16775055,4521984,5640192,6694912,7748352,8736000,9657856,10579456,11500817,12356648,13212220,14067790,14923103,15712878,16502654,16768140,16771226,5570560,6619136,7671552,8660736,9583360,10505238,11427116,12283199,13139025,13994849,14850417,15640448,16430479,16761501,16764842,16767928,5701632,6750208,7798808,8722222,9710913,10633298,11489635,12411507,13267586,14123408,14913438,15703468,16559033,16758982,16762579,16765664,4849717,5963847,7012441,7999849,8988792,9911431,10833557,11755171,12611249,13467070,14322891,15112920,15902948,16758513,16761853,16765183,3080295,4325495,5439622,6560148,7548834,8536752,9524157,10446026,11367383,12223203,13079024,13934588,14724351,15579903,16369663,16766207,131,1900690,3282080,4533165,5652155,6705352,7758037,8745185,9666542,10587898,11508991,12364543,13219839,14075135,14864895,15720191,136,5783,404901,2179250,3494335,4743884,5861849,6914534,7901170,8887806,9808895,10729727,11650559,12505855,13361151,14216191,6775,12422,17300,21666,1533104,2979005,4228042,5345751,6463459,7515632,8502012,9422847,10343679,11264511,12119551,13040127,12111,16992,21616,25727,29837,1933980,3314089,4562871,5680580,6732497,7784414,8770794,9691638,10612223,11532799,12386303,15117,19749,23865,27979,359516,2132844,3512699,4695946,5813656,6865574,7917492,8838081,9824462,10745051,11599847,12517363,15360,19968,24064,224770,2063646,3443763,4627014,5810263,6862439,7848823,8835205,9755796,10676642,11597231,12451773,13303754,13056,17920,1464064,2909952,4159232,5342464,6394893,7447078,8433466,9420108,10340956,11196012,12116859,12971914,13827224,14614438,1188096,2700544,4016128,5200128,6252800,7305216,8292096,9278720,10199835,11120944,11976259,12831573,13686885,14541940,15331715,16186770,3735552,4922880,6042368,7030016,8082944,9004800,9991680,10913024,11768604,12624178,13479748,14335061,15190374,15980149,16769924,16773011]);
 
   const fileInput = document.querySelector("#content-file");
@@ -44,6 +51,12 @@
     paused: false,
     stopped: false,
     activeAudio: false,
+    inputButtons: 0,
+    inputSamples: [],
+    frameGate: null,
+    frameHandle: null,
+    generation: 0,
+    frameAdvancing: false,
     trustedStart: false,
     userActivation: false,
     audioRate: 0,
@@ -52,6 +65,7 @@
     lifecycle: [],
     lastLoadAccepted: false
   };
+  const heldKeys = new Set();
 
   const image = context.createImageData(WIDTH, HEIGHT, { colorSpace: "srgb" });
   const pixels = image.data;
@@ -196,6 +210,9 @@
       loads: Module._lfweb_load_call_count(),
       advances: Module._lfweb_advance_call_count(),
       progress: Module._lfweb_progress(),
+      input_buttons: state.inputButtons,
+      input_samples: [...state.inputSamples],
+      input_transition_calls: Module._lfweb_input_transition_count(),
       last_load_status: state.loadStatus,
       last_load_accepted: state.lastLoadAccepted,
       content_loaded: Module._lfweb_content_loaded() === 1,
@@ -243,8 +260,118 @@
   }
 
   function applyInput(buttons) {
-    if (!state.started || state.paused || state.stopped) return;
-    Module._lfweb_set_input(buttons);
+    if (!state.started || state.stopped || (state.paused && buttons !== 0) ||
+        state.inputButtons === buttons) return;
+    const status = Module._lfweb_set_input(buttons);
+    if (status !== 0) throw new Error("public input transition failed");
+    state.inputButtons = buttons;
+  }
+
+  function clearHeldInput() {
+    heldKeys.clear();
+    if (state.inputButtons !== 0) applyInput(0);
+  }
+
+  function heldButtonMask() {
+    let buttons = 0;
+    for (const key of heldKeys) buttons |= KEY_BUTTONS.get(key) ?? 0;
+    return buttons;
+  }
+
+  function createRationalFrameGate() {
+    let nextDeadline = null;
+    return {
+      due(timestampMs) {
+        if (!Number.isFinite(timestampMs) || timestampMs < 0) return false;
+        const now = BigInt(Math.round(timestampMs * 1000)) * FRAME_DENOMINATOR;
+        if (nextDeadline === null) nextDeadline = now;
+        if (now < nextDeadline) return false;
+        // Anchor the next deadline to this callback. Delayed callbacks never catch up.
+        nextDeadline = now + FRAME_STEP_SCALED_MICROSECONDS;
+        return true;
+      },
+    };
+  }
+
+  function schedulerProbe() {
+    const gate = createRationalFrameGate();
+    const timestamps = [0, 10, 17, 20, 34];
+    const due = timestamps.map(timestamp => gate.due(timestamp));
+    const delayedGate = createRationalFrameGate();
+    const delayedOnce = delayedGate.due(0) && delayedGate.due(100);
+    const delayedNext = delayedGate.due(100.01);
+    let busy = false;
+    let advances = 0;
+    let active = 0;
+    let maxConcurrent = 0;
+    let reentrantRejected = false;
+    const advance = () => {
+      if (busy) {
+        reentrantRejected = true;
+        return;
+      }
+      busy = true;
+      active += 1;
+      maxConcurrent = Math.max(maxConcurrent, active);
+      advances += 1;
+      if (advances === 1) advance();
+      active -= 1;
+      busy = false;
+    };
+    for (const isDue of due) {
+      if (isDue) advance();
+    }
+    return {
+      due,
+      advances,
+      maxConcurrent,
+      delayed_once: delayedOnce,
+      delayed_next_due: delayedNext,
+      reentrant_rejected: reentrantRejected,
+    };
+  }
+
+  function advanceGuestFrame() {
+    if (state.frameAdvancing || !state.started || state.paused || state.stopped) return false;
+    state.frameAdvancing = true;
+    try {
+      const before = Module._lfweb_progress();
+      const status = Module._lfweb_advance_once(state.inputButtons);
+      if (status !== 0 || Module._lfweb_output_valid() !== 1 ||
+          Module._lfweb_progress() !== before + 1 ||
+          Module._lfweb_last_sampled_buttons() !== state.inputButtons) {
+        throw new Error("public guest frame failed validation");
+      }
+      copyAndRenderFrame();
+      state.inputSamples.push(Module._lfweb_last_sampled_buttons());
+      if (state.inputSamples.length > 64) state.inputSamples.shift();
+      return true;
+    } finally {
+      state.frameAdvancing = false;
+    }
+  }
+
+  function scheduleGuestFrame(generation) {
+    if (generation !== state.generation || state.paused || state.stopped || !state.started) return;
+    state.frameHandle = requestAnimationFrame(timestamp => {
+      if (generation !== state.generation || state.paused || state.stopped || !state.started) return;
+      if (state.frameGate.due(timestamp)) advanceGuestFrame();
+      scheduleGuestFrame(generation);
+    });
+  }
+
+  function beginGuestLoop() {
+    state.frameGate = createRationalFrameGate();
+    state.paused = false;
+    state.generation += 1;
+    scheduleGuestFrame(state.generation);
+  }
+
+  function pauseGuestLoop() {
+    state.generation += 1;
+    if (state.frameHandle !== null) cancelAnimationFrame(state.frameHandle);
+    state.frameHandle = null;
+    state.paused = true;
   }
 
   async function playPublicAudio(audio) {
@@ -306,27 +433,23 @@
       await resume;
       if (audio.state !== "running") throw new Error("audio context did not enter running state");
       if (!state.started) {
-        const status = Module._lfweb_advance_once();
-        if (status !== 0 || Module._lfweb_output_valid() !== 1 ||
-            Module._lfweb_progress() !== 1) {
-          throw new Error("public guest advance failed");
-        }
-        copyAndRenderFrame();
-        await playPublicAudio(audio);
         state.started = true;
         state.paused = false;
         state.stopped = false;
+        if (!advanceGuestFrame()) throw new Error("public guest advance failed");
+        await playPublicAudio(audio);
         state.lifecycle.push("started");
       } else if (state.paused) {
-        state.paused = false;
         state.lifecycle.push("resumed");
       }
+      beginGuestLoop();
       startButton.textContent = state.paused ? "Resume session" : "Session running";
       startButton.disabled = true;
       canvas.focus();
       setStatus("Session running.");
     } catch {
-      state.paused = true;
+      pauseGuestLoop();
+      clearHeldInput();
       state.lifecycle.push("start-failed");
       startButton.disabled = false;
       startButton.textContent = "Resume session";
@@ -338,9 +461,9 @@
     state.visibilityEvents.push(document.visibilityState);
     state.lifecycle.push(document.hidden ? "hidden" : "visible");
     if (document.hidden && state.started) {
-      state.paused = true;
+      pauseGuestLoop();
       state.activeAudio = false;
-      applyInput(0);
+      clearHeldInput();
       if (state.audioContext && state.audioContext.state === "running") {
         void state.audioContext.suspend();
       }
@@ -356,9 +479,9 @@
 
   function onPageHide(event) {
     state.lifecycle.push(event.persisted ? "pagehide-persisted" : "pagehide");
-    state.paused = true;
+    pauseGuestLoop();
     state.activeAudio = false;
-    applyInput(0);
+    clearHeldInput();
     if (state.audioContext && state.audioContext.state === "running") {
       void state.audioContext.suspend();
     }
@@ -378,23 +501,20 @@
   window.addEventListener("pageshow", onPageShow);
   fileInput.addEventListener("change", () => { void onFileChange(); });
   startButton.addEventListener("click", event => { void onStart(event); });
-  canvas.addEventListener("blur", () => applyInput(0));
-  window.addEventListener("blur", () => applyInput(0));
+  canvas.addEventListener("blur", clearHeldInput);
+  window.addEventListener("blur", clearHeldInput);
   canvas.addEventListener("keydown", event => {
-    const map = { ArrowUp: 0x0010, ArrowDown: 0x0020, ArrowLeft: 0x0040,
-      ArrowRight: 0x0080, " ": 0x0001 };
-    const button = map[event.key];
-    if (button && !event.repeat) {
+    if (KEY_BUTTONS.has(event.key) && !event.repeat && !heldKeys.has(event.key)) {
       event.preventDefault();
-      applyInput(button);
+      heldKeys.add(event.key);
+      applyInput(heldButtonMask());
     }
   });
   canvas.addEventListener("keyup", event => {
-    const map = { ArrowUp: 0x0010, ArrowDown: 0x0020, ArrowLeft: 0x0040,
-      ArrowRight: 0x0080, " ": 0x0001 };
-    if (map[event.key]) {
+    if (KEY_BUTTONS.has(event.key)) {
       event.preventDefault();
-      applyInput(0);
+      heldKeys.delete(event.key);
+      applyInput(heldButtonMask());
     }
   });
 
@@ -406,6 +526,7 @@
       state.profileValidated = false;
     },
     report,
+    schedulerProbe,
     rawFrame,
     canvasPixels,
     canvasBlank,
