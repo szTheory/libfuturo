@@ -76,18 +76,18 @@ This dedicated workstream resets numbering to Phase 1 by explicit selection. Sha
   1. From this checkout and declared public inputs, the maintainer can run one canonical browser command that builds, installs, relocates and serves the final JS/Wasm over HTTP, then runs the actual public consumer in the pinned Chromium build. Its report binds source, core, profile/configuration, generated fixture, SDK/platform/link settings, package and JS/Wasm digests, browser/runner identity and required results, including bounded visible-frame and interruption coverage.
   2. A required Linux browser CI job runs that same command and rejects missing, skipped, cancelled, failed, mismatched or unexpectedly retried required results; deliberate aggregation controls demonstrate these refusals. The existing macOS native gate remains separate and required as before. Recorded setup/build/browser timings and available queue time distinguish observed costs before any CI optimization is proposed.
   3. Consumer and profile documentation let an integrator reproduce the exact qualified route and understand its scope: session-only battery media, no browser snapshot/persistent-save path, one named Chromium target, Web Audio graph evidence without hardware-audio qualification, and no stable ABI, cross-browser, broad Wasm or release promise.
-**Plans**: 5 plans; 2/5 complete
+**Plans**: 5 plans; 4/5 complete
 
 - [x] 03-01-PLAN.md — Run one-build full browser suite and reject malformed aggregate results
 - [x] 03-02-PLAN.md — Bind observed provenance, actual link settings and stage timings
-- [ ] 03-03-PLAN.md — Add separate recurring Linux/native workflows and compatible contract checks
-- [ ] 03-04-PLAN.md — Publish exact-route browser instructions with documentation drift controls
+- [x] 03-03-PLAN.md — Add separate recurring Linux/native workflows and compatible contract checks
+- [x] 03-04-PLAN.md — Publish exact-route browser instructions with documentation drift controls
 - [ ] 03-05-PLAN.md — Review and establish clean-source local/hosted evidence with automated UAT
 **UI hint**: yes
 
 ## Coverage
 
-All 11 v1 requirements are assigned exactly once: three build requirements in Phase 1, five host requirements in Phase 2, and two verification requirements plus documentation in Phase 3. [REQUIREMENTS.md](REQUIREMENTS.md#traceability) owns the per-requirement status. BUILD-01, BUILD-02 and BUILD-03 are complete for the exact local API 8/Chrome for Testing route recorded in Phase 1 verification. Phase 2 plans 02-01 through 02-03 implemented and exercised HOST-01 through HOST-05 through the installed consumer and pinned browser; phase-level verification passed at 9/9 truths and its nine automated UAT rows pass. Phase 3 CI and documentation requirements remain pending.
+All 11 v1 requirements are assigned exactly once: three build requirements in Phase 1, five host requirements in Phase 2, and two verification requirements plus documentation in Phase 3. [REQUIREMENTS.md](REQUIREMENTS.md#traceability) owns the per-requirement status. BUILD-01, BUILD-02 and BUILD-03 are complete for the exact local API 8/Chrome for Testing route recorded in Phase 1 verification. Phase 2 plans 02-01 through 02-03 implemented and exercised HOST-01 through HOST-05 through the installed consumer and pinned browser; phase-level verification passed at 9/9 truths and its nine automated UAT rows pass. Phase 3 workflow configuration and documentation checks are implemented; clean-source browser qualification, hosted Linux evidence and final phase acceptance remain pending in Plan 03-05.
 
 ## Progress
 
@@ -95,7 +95,7 @@ All 11 v1 requirements are assigned exactly once: three build requirements in Ph
 |-------|----------------|--------|-----------|
 | 1. Muhtari Emscripten Package and Consumer | 2/2 | Complete    | 2026-11-09 |
 | 2. Real Browser Host | 3/3 | Complete    | 2026-11-10 |
-| 3. Browser Qualification and Linux CI | 1/5 | In Progress | - |
+| 3. Browser Qualification and Linux CI | 4/5 | In Progress | - |
 
 ---
 *Created: 2026-11-09 for v1.9 in the browser-host workstream; shared standard granularity and sequential phase convention.*
