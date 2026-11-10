@@ -27,10 +27,15 @@
 
   const fileInput = document.querySelector("#content-file");
   const startButton = document.querySelector("#start-session");
+  const pauseButton = document.querySelector("#pause-session");
+  const stopButton = document.querySelector("#stop-session");
+  const stopWarning = document.querySelector("#stop-warning");
+  const emptyState = document.querySelector("#empty-state");
   const statusNode = document.querySelector("#status");
   const canvas = document.querySelector("#playfield");
   const context = canvas.getContext("2d", { alpha: false, colorSpace: "srgb" });
-  if (!fileInput || !startButton || !statusNode || !canvas || !context) {
+  if (!fileInput || !startButton || !pauseButton || !stopButton || !stopWarning ||
+      !emptyState || !statusNode || !canvas || !context) {
     throw new Error("required browser host element unavailable");
   }
 
@@ -66,6 +71,7 @@
     trustedStart: false,
     userActivation: false,
     audioContext: null,
+    audioResumePending: false,
     audioContextsCreated: 0,
     audioAnalyser: null,
     audioQueue: [],
@@ -81,7 +87,12 @@
     audioRms: 0,
     visibilityEvents: [],
     lifecycle: [],
-    lastLoadAccepted: false
+    lastLoadAccepted: false,
+    fileReadPending: false,
+    runtimeError: false,
+    nextFileReadGate: null,
+    activeFileReadRelease: null,
+    nextRuntimeError: false
   };
   const heldKeys = new Set();
 
@@ -90,6 +101,23 @@
 
   function setStatus(value) {
     statusNode.textContent = value;
+  }
+
+  const FILE_ERROR = "This A78 file could not be loaded. Choose a non-empty .a78 file within the 1,048,704-byte limit that the selected profile supports, then try again.";
+  const RUNTIME_ERROR = "This session could not continue. Select Stop session to end it, then choose the A78 file again to start a new session. Stopping discards in-memory battery changes.";
+
+  function updateControls() {
+    const active = state.started && !state.stopped;
+    const hasContent = state.lastLoadAccepted && !state.stopped;
+    const checking = state.fileReadPending;
+    fileInput.disabled = checking || active || state.runtimeError;
+    startButton.disabled = checking || !hasContent || state.runtimeError ||
+      (active && !state.paused);
+    startButton.textContent = active && state.paused ? "Resume session" : "Start session";
+    pauseButton.disabled = checking || !active || state.paused || state.runtimeError;
+    stopButton.disabled = checking || !hasContent;
+    stopWarning.hidden = stopButton.disabled;
+    emptyState.hidden = hasContent || state.stopped;
   }
 
   function resetSessionMetrics() {
@@ -136,10 +164,10 @@
     state.started = false;
     state.paused = false;
     state.stopped = false;
-    startButton.disabled = true;
-    startButton.textContent = "Start session";
+    state.runtimeError = false;
     clearCanvas();
     setStatus(message);
+    updateControls();
   }
 
   async function onFileChange() {
@@ -149,32 +177,50 @@
       : null;
     state.lastSelection = "pending";
     state.profileValidated = false;
+    state.fileReadPending = true;
+    setStatus("Checking file…");
+    updateControls();
+
+    const finishRead = () => {
+      state.fileReadPending = false;
+      updateControls();
+    };
 
     // The profile gate intentionally precedes even reading File.size.
     if (!profileMatches()) {
       state.lastSelection = "profile-refused";
-      resetRejectedSelection("This game profile is unavailable in this build.");
+      resetRejectedSelection(FILE_ERROR);
+      finishRead();
       return;
     }
     const profileQueriesAfterSelectionGate = Module._lfweb_profile_query_count();
     state.profileQueriesAfterSelectionGate.push(profileQueriesAfterSelectionGate);
     if (!selected) {
       state.lastSelection = "empty";
-      resetRejectedSelection("Choose a non-empty .a78 file.");
+      resetRejectedSelection(FILE_ERROR);
+      finishRead();
       return;
     }
     if (selected.size === 0) {
       state.lastSelection = "empty";
-      resetRejectedSelection("Choose a non-empty .a78 file.");
+      resetRejectedSelection(FILE_ERROR);
+      finishRead();
       return;
     }
     if (selected.size > MAX_CONTENT_BYTES) {
       state.lastSelection = "oversized";
-      resetRejectedSelection("This file exceeds the supported size limit.");
+      resetRejectedSelection(FILE_ERROR);
+      finishRead();
       return;
     }
 
     try {
+      const readGate = state.nextFileReadGate;
+      state.nextFileReadGate = null;
+      if (readGate) await new Promise(resolve => {
+        state.activeFileReadRelease = resolve;
+      });
+      state.activeFileReadRelease = null;
       const profileQueriesBeforeRead = Module._lfweb_profile_query_count();
       if (state.reads === 0) {
         state.firstReadProfileQueriesBefore = profileQueriesBeforeRead;
@@ -190,12 +236,14 @@
       const bytes = new Uint8Array(await selected.arrayBuffer());
       if (bytes.length === 0 || bytes.length > MAX_CONTENT_BYTES) {
         state.lastSelection = "size-changed";
-        resetRejectedSelection("This file exceeds the supported size limit.");
+        resetRejectedSelection(FILE_ERROR);
+        finishRead();
         return;
       }
       if (Module.HEAPU8.buffer.byteLength === 0) {
         state.lastSelection = "consumer-unavailable";
-        resetRejectedSelection("The game could not be loaded.");
+        resetRejectedSelection(FILE_ERROR);
+        finishRead();
         return;
       }
       Module.HEAPU8.set(bytes, Module._lfweb_content_buffer());
@@ -204,7 +252,8 @@
       state.lastLoadAccepted = Module._lfweb_content_loaded() === 1;
       if (!state.lastLoadAccepted || state.loadStatus !== 0) {
         state.lastSelection = "load-refused";
-        resetRejectedSelection("This file could not be loaded. Choose another .a78 file.");
+        resetRejectedSelection(FILE_ERROR);
+        finishRead();
         return;
       }
       state.lastSelection = "loaded";
@@ -212,13 +261,14 @@
       state.started = false;
       state.paused = false;
       state.stopped = false;
+      state.runtimeError = false;
       clearCanvas();
-      startButton.disabled = false;
-      startButton.textContent = "Start session";
       setStatus("File ready. Select Start session.");
+      finishRead();
     } catch {
       state.lastSelection = "read-failed";
-      resetRejectedSelection("The file could not be read. Choose another .a78 file.");
+      resetRejectedSelection(FILE_ERROR);
+      finishRead();
     }
   }
 
@@ -264,6 +314,7 @@
       audio_rate: state.audioRate,
       audio_graph_rms: state.audioRms,
       audio_context_state: state.audioContext ? state.audioContext.state : "none",
+      audio_resume_pending: state.audioResumePending,
       audio_context_creations: state.audioContextsCreated,
       audio_active: state.activeAudio,
       stale_callback_captured: state.staleCallbackCaptured,
@@ -272,6 +323,8 @@
       started: state.started,
       paused: state.paused,
       stopped: state.stopped,
+      file_read_pending: state.fileReadPending,
+      runtime_error: state.runtimeError,
       visibility_state: document.visibilityState,
       document_hidden: document.hidden,
       visibility_events: [...state.visibilityEvents],
@@ -290,8 +343,11 @@
 
   function canvasBlank() {
     const rgba = context.getImageData(0, 0, WIDTH, HEIGHT).data;
+    const backgroundAlpha = rgba[3];
+    if (backgroundAlpha !== 0 && backgroundAlpha !== 255) return false;
     for (let at = 0; at < rgba.length; at += 4) {
-      if (rgba[at] !== 0 || rgba[at + 1] !== 0 || rgba[at + 2] !== 0 || rgba[at + 3] !== 255) {
+      if (rgba[at] !== 0 || rgba[at + 1] !== 0 || rgba[at + 2] !== 0 ||
+          rgba[at + 3] !== backgroundAlpha) {
         return false;
       }
     }
@@ -540,9 +596,22 @@
     const callback = timestamp => {
       if (generation !== state.generation || state.paused || state.stopped || !state.started) return;
       if (state.pendingFrameCallback === callback) state.pendingFrameCallback = null;
-      if (state.frameGate.due(timestamp)) advanceGuestFrame();
-      captureAudioGraphActivity(state.audioContext);
-      scheduleGuestFrame(generation);
+      try {
+        if (state.nextRuntimeError) {
+          state.nextRuntimeError = false;
+          throw new Error("injected runtime failure");
+        }
+        if (state.frameGate.due(timestamp)) advanceGuestFrame();
+        captureAudioGraphActivity(state.audioContext);
+        scheduleGuestFrame(generation);
+      } catch {
+        state.runtimeError = true;
+        pauseGuestLoop();
+        clearHeldInput();
+        retireAllAudio();
+        if (!document.hidden) setStatus(RUNTIME_ERROR);
+        updateControls();
+      }
     };
     state.pendingFrameCallback = callback;
     state.frameHandle = requestAnimationFrame(callback);
@@ -599,40 +668,43 @@
 
     state.started = false;
     state.frameGate = null;
+    state.runtimeError = false;
     if (state.audioContext && state.audioContext.state === "running") {
       void state.audioContext.suspend();
     }
 
     if (Module._lfweb_destroy() !== 1) {
-      state.lastLoadAccepted = false;
-      startButton.disabled = true;
-      setStatus("This session could not continue. Select Stop session to end it, then choose the A78 file again to start a new session. Stopping discards in-memory battery changes.");
+      state.runtimeError = true;
+      setStatus(RUNTIME_ERROR);
+      updateControls();
       return false;
     }
 
     state.stopped = true;
     state.lastLoadAccepted = false;
-    startButton.disabled = true;
-    startButton.textContent = "Start session";
     clearCanvas();
     fileInput.value = "";
     setStatus("Session stopped. In-memory battery changes were discarded. Choose the A78 file again to start a new session.");
+    updateControls();
     fileInput.focus();
     return true;
   }
 
   function observeAudioState(audio) {
     audio.addEventListener("statechange", () => {
-      if (audio.state === "running" || !state.started) return;
+      if (audio.state === "running") {
+        state.audioResumePending = false;
+        return;
+      }
+      if (!state.started || state.paused || state.stopped || state.audioResumePending) return;
       const wasAdvancing = !state.paused;
       pauseGuestLoop();
       clearHeldInput();
       retireAllAudio();
       if (wasAdvancing) state.lifecycle.push("audio-interrupted");
       if (!document.hidden) {
-        startButton.disabled = false;
-        startButton.textContent = "Resume session";
-        setStatus("Audio paused. Select Resume session to continue.");
+        setStatus("Audio was interrupted. Select Resume session to restart audio and continue.");
+        updateControls();
       }
     });
   }
@@ -646,7 +718,7 @@
     state.trustedStart = event.isTrusted;
     state.userActivation = navigator.userActivation.isActive;
     startButton.disabled = true;
-    startButton.textContent = "Starting…";
+    startButton.textContent = "Start session";
     try {
       let audio = state.audioContext;
       if (!audio || audio.state === "closed") {
@@ -655,9 +727,11 @@
         state.audioContextsCreated += 1;
         observeAudioState(audio);
       }
+      state.audioResumePending = true;
       const resume = audio.resume();
       if (audio.sampleRate !== 48000) throw new Error("audio context rate differs from the profile");
       await resume;
+      state.audioResumePending = false;
       if (audio.state !== "running") throw new Error("audio context did not enter running state");
       connectAudioGraph(audio);
       if (!state.started) {
@@ -670,18 +744,31 @@
         state.lifecycle.push("resumed");
       }
       beginGuestLoop();
-      startButton.textContent = state.paused ? "Resume session" : "Session running";
-      startButton.disabled = true;
+      updateControls();
       canvas.focus();
-      setStatus("Session running.");
+      setStatus("Running.");
     } catch {
+      state.audioResumePending = false;
       pauseGuestLoop();
       clearHeldInput();
       state.lifecycle.push("start-failed");
-      startButton.disabled = false;
-      startButton.textContent = "Resume session";
-      setStatus("The session could not start. Select Resume session to try again.");
+      state.started = false;
+      state.paused = false;
+      setStatus(FILE_ERROR);
+      updateControls();
     }
+  }
+
+  function onPause() {
+    if (!state.started || state.paused || state.stopped || state.runtimeError) return;
+    pauseGuestLoop();
+    clearHeldInput();
+    retireAllAudio();
+    if (state.audioContext && state.audioContext.state === "running") {
+      void state.audioContext.suspend();
+    }
+    setStatus("Paused. Select Resume session to continue.");
+    updateControls();
   }
 
   function onVisibilityChange() {
@@ -694,13 +781,11 @@
       if (state.audioContext && state.audioContext.state === "running") {
         void state.audioContext.suspend();
       }
-      startButton.disabled = false;
-      startButton.textContent = "Resume session";
       setStatus("Session paused because this page was hidden. Return and select Resume session to continue.");
+      updateControls();
     } else if (!document.hidden && state.started && state.paused) {
-      startButton.disabled = false;
-      startButton.textContent = "Resume session";
       setStatus("Paused. Select Resume session to continue.");
+      updateControls();
     }
   }
 
@@ -718,8 +803,8 @@
     state.lifecycle.push(event.persisted ? "pageshow-persisted" : "pageshow");
     if (event.persisted && state.started) {
       state.paused = true;
-      startButton.disabled = false;
-      startButton.textContent = "Resume session";
+      setStatus("Paused. Select Resume session to continue.");
+      updateControls();
     }
   }
 
@@ -728,6 +813,8 @@
   window.addEventListener("pageshow", onPageShow);
   fileInput.addEventListener("change", () => { void onFileChange(); });
   startButton.addEventListener("click", event => { void onStart(event); });
+  pauseButton.addEventListener("click", onPause);
+  stopButton.addEventListener("click", stopSession);
   canvas.addEventListener("blur", clearHeldInput);
   window.addEventListener("blur", clearHeldInput);
   canvas.addEventListener("keydown", event => {
@@ -753,6 +840,24 @@
       state.profileValidated = false;
     },
     report,
+    holdNextFileRead() {
+      if (state.nextFileReadGate || state.fileReadPending) return false;
+      state.nextFileReadGate = { release: null };
+      return true;
+    },
+    releaseFileRead() {
+      const gate = state.nextFileReadGate;
+      state.nextFileReadGate = null;
+      const release = state.activeFileReadRelease;
+      state.activeFileReadRelease = null;
+      if (release) release();
+      return gate !== null || release !== null;
+    },
+    failNextFrameForTest() {
+      if (!state.started || state.paused || state.stopped) return false;
+      state.nextRuntimeError = true;
+      return true;
+    },
     schedulerProbe,
     audioOracleProbe,
     audioContext: () => state.audioContext,
