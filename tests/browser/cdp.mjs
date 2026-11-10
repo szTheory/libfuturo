@@ -240,12 +240,15 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         lifecycle.minimized_hidden !== true || lifecycle.hidden_input_cleared !== true ||
         lifecycle.hidden_audio_discarded !== true || lifecycle.hidden_status_correct !== true ||
         lifecycle.restored_visible_paused !== true || lifecycle.no_hidden_catch_up !== true ||
+        lifecycle.restored_status_correct !== true ||
         lifecycle.explicit_resume_advanced !== true || lifecycle.pagehide_observed !== true ||
         lifecycle.pagehide_paused !== true || lifecycle.pagehide_input_cleared !== true ||
         lifecycle.pagehide_audio_discarded !== true || lifecycle.stop_api_available !== true ||
         lifecycle.stop_destroys_once !== true || lifecycle.stale_callback_no_calls !== true ||
-        lifecycle.same_origin_bfcache !== true || typeof lifecycle.bfcache_persisted !== "boolean" ||
-        !Array.isArray(lifecycle.bfcache_not_restored_reasons)) {
+        lifecycle.same_origin_bfcache !== true || lifecycle.bfcache_persisted !== false ||
+        !Array.isArray(lifecycle.bfcache_not_restored_reasons) ||
+        !lifecycle.bfcache_not_restored_reasons.includes("BrowsingInstanceNotSwapped") ||
+        !lifecycle.bfcache_not_restored_reasons.includes("BackForwardCacheDisabledForDelegate")) {
       throw new Error("installed browser lifecycle scenario failed hidden, pagehide, or teardown assertions");
     }
     return { lifecycle };
@@ -736,6 +739,7 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
     const windowInfo = await browserCdp.send("Browser.getWindowForTarget", { targetId });
     let minimized;
     let restored;
+    let hiddenStatus;
     try {
       await browserCdp.send("Browser.setWindowBounds", {
         windowId: windowInfo.windowId,
@@ -745,6 +749,8 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
         value => value.document_hidden && value.paused && value.input_buttons === 0 &&
           value.audio_queue_frames === 0 && value.visibility_events.includes("hidden"),
         "actual minimized lifecycle pause, input clearing and audio retirement");
+      hiddenStatus = await evaluate(cdp,
+        "document.querySelector('#status').textContent");
       await browserCdp.send("Browser.setWindowBounds", {
         windowId: windowInfo.windowId,
         bounds: { windowState: "normal" },
@@ -761,7 +767,7 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
     }
     await delay(120);
     const settled = await evaluate(cdp, "window.LibFuturoHost.report()");
-    const hiddenStatus = await evaluate(cdp,
+    const restoredStatus = await evaluate(cdp,
       "document.querySelector('#status').textContent");
     const minimizedAudioRetired = minimized.audio_sources_stopped > held.audio_sources_stopped &&
       minimized.audio_queue_samples === 0;
@@ -775,21 +781,25 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
     let stopDestroysOnce = false;
     let staleCallbackNoCalls = false;
     if (stopApiAvailable) {
-      await evaluate(cdp, "window.LibFuturoHost.captureNextFrameCallback()");
-      const captured = await waitForValue(cdp, "window.LibFuturoHost.report()",
-        value => value.stale_callback_captured === true,
-        "capture of an outstanding animation callback");
-      const beforeStop = await evaluate(cdp, "window.LibFuturoHost.report()");
-      await evaluate(cdp,
-        "window.LibFuturoHost.stopSession(); window.LibFuturoHost.stopSession()");
-      const afterStop = await evaluate(cdp, "window.LibFuturoHost.report()");
-      stopDestroysOnce = captured.started && afterStop.stopped && afterStop.paused &&
+      await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => value.frame_callback_pending === true,
+        "an outstanding animation callback before Stop");
+      const teardown = await evaluate(cdp,
+        "(() => { const before = window.LibFuturoHost.report(); const captured = window.LibFuturoHost.captureNextFrameCallback(); const firstStop = window.LibFuturoHost.stopSession(); const secondStop = window.LibFuturoHost.stopSession(); const afterStop = window.LibFuturoHost.report(); window.LibFuturoHost.invokeCapturedStaleFrameCallback(); return {before,captured,firstStop,secondStop,afterStop}; })()");
+      const beforeStop = teardown.before;
+      const afterStop = teardown.afterStop;
+      stopDestroysOnce = teardown.captured === true && teardown.firstStop === true &&
+        teardown.secondStop === false && afterStop.stale_callback_captured === true &&
+        afterStop.stopped && afterStop.paused &&
         afterStop.input_buttons === 0 && afterStop.audio_queue_frames === 0 &&
         afterStop.destroy_calls === beforeStop.destroy_calls + 1;
-      await evaluate(cdp, "window.LibFuturoHost.invokeCapturedStaleFrameCallback()");
       await delay(100);
       const afterStale = await evaluate(cdp, "window.LibFuturoHost.report()");
-      staleCallbackNoCalls = afterStale.progress === afterStop.progress &&
+      staleCallbackNoCalls = afterStale.stale_callback_invoked === true &&
+        afterStale.progress === afterStop.progress &&
+        afterStale.profile_queries === afterStop.profile_queries &&
+        afterStale.copies === afterStop.copies &&
+        afterStale.loads === afterStop.loads &&
         afterStale.advances === afterStop.advances &&
         afterStale.input_transition_calls === afterStop.input_transition_calls &&
         afterStale.destroy_calls === afterStop.destroy_calls;
@@ -862,6 +872,8 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
       hidden_audio_discarded: minimizedAudioRetired,
       hidden_status_correct: hiddenStatus ===
         "Session paused because this page was hidden. Return and select Resume session to continue.",
+      restored_status_correct: restoredStatus ===
+        "Paused. Select Resume session to continue.",
       restored_visible_paused: restored.document_hidden === false && restored.paused === true &&
         restored.visibility_events.includes("visible"),
       no_hidden_catch_up: settled.progress === minimized.progress && settled.paused === true,

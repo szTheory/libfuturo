@@ -57,6 +57,10 @@
     inputSamples: [],
     frameGate: null,
     frameHandle: null,
+    pendingFrameCallback: null,
+    capturedStaleFrameCallback: null,
+    staleCallbackCaptured: false,
+    staleCallbackInvoked: false,
     generation: 0,
     frameAdvancing: false,
     trustedStart: false,
@@ -86,6 +90,19 @@
 
   function setStatus(value) {
     statusNode.textContent = value;
+  }
+
+  function resetSessionMetrics() {
+    state.inputSamples = [];
+    state.audioFramesProduced = 0;
+    state.audioOracleFramesVerified = 0;
+    state.audioOracleLastValid = false;
+    state.audioBufferHistory = [];
+    state.audioQueuePeakFrames = 0;
+    state.audioQueuePeakSamples = 0;
+    state.audioSourcesStopped = 0;
+    state.audioRate = 0;
+    state.audioRms = 0;
   }
 
   function clearCanvas() {
@@ -191,6 +208,7 @@
         return;
       }
       state.lastSelection = "loaded";
+      resetSessionMetrics();
       state.started = false;
       state.paused = false;
       state.stopped = false;
@@ -239,7 +257,7 @@
       last_load_status: state.loadStatus,
       last_load_accepted: state.lastLoadAccepted,
       content_loaded: Module._lfweb_content_loaded() === 1,
-      instance_created: Module._lfweb_instance_create_count() === 1,
+      instance_created: Module._lfweb_instance_create_count() > 0,
       destroy_calls: Module._lfweb_destroy_call_count(),
       trusted_start: state.trustedStart,
       user_activation: state.userActivation,
@@ -248,6 +266,9 @@
       audio_context_state: state.audioContext ? state.audioContext.state : "none",
       audio_context_creations: state.audioContextsCreated,
       audio_active: state.activeAudio,
+      stale_callback_captured: state.staleCallbackCaptured,
+      stale_callback_invoked: state.staleCallbackInvoked,
+      frame_callback_pending: state.pendingFrameCallback !== null,
       started: state.started,
       paused: state.paused,
       stopped: state.stopped,
@@ -403,6 +424,7 @@
     entry.source.onended = null;
     try { entry.source.stop(); } catch {}
     try { entry.source.disconnect(); } catch {}
+    entry.source.buffer = null;
     state.audioSourcesStopped += 1;
     refreshAudioQueueState();
   }
@@ -463,7 +485,9 @@
       const index = state.audioQueue.indexOf(entry);
       if (index !== -1) state.audioQueue.splice(index, 1);
       entry.retired = true;
+      source.onended = null;
       try { source.disconnect(); } catch {}
+      source.buffer = null;
       refreshAudioQueueState();
     };
     state.audioQueue.push(entry);
@@ -513,12 +537,15 @@
 
   function scheduleGuestFrame(generation) {
     if (generation !== state.generation || state.paused || state.stopped || !state.started) return;
-    state.frameHandle = requestAnimationFrame(timestamp => {
+    const callback = timestamp => {
       if (generation !== state.generation || state.paused || state.stopped || !state.started) return;
+      if (state.pendingFrameCallback === callback) state.pendingFrameCallback = null;
       if (state.frameGate.due(timestamp)) advanceGuestFrame();
       captureAudioGraphActivity(state.audioContext);
       scheduleGuestFrame(generation);
-    });
+    };
+    state.pendingFrameCallback = callback;
+    state.frameHandle = requestAnimationFrame(callback);
   }
 
   function beginGuestLoop() {
@@ -532,7 +559,66 @@
     state.generation += 1;
     if (state.frameHandle !== null) cancelAnimationFrame(state.frameHandle);
     state.frameHandle = null;
+    state.pendingFrameCallback = null;
     state.paused = true;
+  }
+
+  function captureNextFrameCallback() {
+    if (!state.started || state.paused || state.stopped ||
+        typeof state.pendingFrameCallback !== "function") {
+      return false;
+    }
+    state.capturedStaleFrameCallback = state.pendingFrameCallback;
+    state.staleCallbackCaptured = true;
+    return true;
+  }
+
+  function invokeCapturedStaleFrameCallback() {
+    const callback = state.capturedStaleFrameCallback;
+    state.capturedStaleFrameCallback = null;
+    state.staleCallbackInvoked = callback !== null;
+    if (callback) callback(performance.now());
+  }
+
+  function stopSession() {
+    if (state.stopped) return false;
+
+    // Invalidate callbacks before cancelling them or releasing anything they could use.
+    state.generation += 1;
+    if (state.frameHandle !== null) cancelAnimationFrame(state.frameHandle);
+    state.frameHandle = null;
+    state.pendingFrameCallback = null;
+    state.paused = true;
+
+    clearHeldInput();
+    retireAllAudio();
+    if (state.audioAnalyser) {
+      try { state.audioAnalyser.disconnect(); } catch {}
+      state.audioAnalyser = null;
+    }
+
+    state.started = false;
+    state.frameGate = null;
+    if (state.audioContext && state.audioContext.state === "running") {
+      void state.audioContext.suspend();
+    }
+
+    if (Module._lfweb_destroy() !== 1) {
+      state.lastLoadAccepted = false;
+      startButton.disabled = true;
+      setStatus("This session could not continue. Select Stop session to end it, then choose the A78 file again to start a new session. Stopping discards in-memory battery changes.");
+      return false;
+    }
+
+    state.stopped = true;
+    state.lastLoadAccepted = false;
+    startButton.disabled = true;
+    startButton.textContent = "Start session";
+    clearCanvas();
+    fileInput.value = "";
+    setStatus("Session stopped. In-memory battery changes were discarded. Choose the A78 file again to start a new session.");
+    fileInput.focus();
+    return true;
   }
 
   function observeAudioState(audio) {
@@ -614,7 +700,7 @@
     } else if (!document.hidden && state.started && state.paused) {
       startButton.disabled = false;
       startButton.textContent = "Resume session";
-      setStatus("Session paused. Select Resume session to continue.");
+      setStatus("Paused. Select Resume session to continue.");
     }
   }
 
@@ -673,6 +759,9 @@
     rawFrame,
     canvasPixels,
     canvasBlank,
-    fixtureBytes
+    fixtureBytes,
+    captureNextFrameCallback,
+    invokeCapturedStaleFrameCallback,
+    stopSession
   };
 })();
