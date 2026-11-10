@@ -169,6 +169,16 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
   }
   if (scenario === "host-content") {
     const content = browserPayload.results.content;
+    const runtimeSnapshots = new Map((content?.module_runtime_snapshots ?? [])
+      .filter(snapshot => typeof snapshot?.label === "string")
+      .map(snapshot => [snapshot.label, snapshot]));
+    const apiReadyAt = label => {
+      const snapshot = runtimeSnapshots.get(label);
+      const types = snapshot?.public_api_types;
+      return types && Object.values(types).length === 6 &&
+        Object.values(types).every(type => type === "function") &&
+        snapshot.same_initial_module === true && snapshot.same_initial_host === true;
+    };
     if (!content || content.result !== "pass" || content.profile_first !== true ||
         content.initialize_profile_queries !== 1 ||
         !(content.first_read_profile_queries_before > content.initialize_profile_queries) ||
@@ -200,6 +210,13 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         content.request_methods_get_only !== true || content.request_urls_clean !== true ||
         content.storage_clean !== true || content.minimized_hidden !== true ||
         content.restored_visible !== true || content.same_origin_bfcache !== true ||
+        content.bfcache_qualification !== "not-qualified" ||
+        !apiReadyAt("content-start") || !apiReadyAt("after-empty-refusal") ||
+        !apiReadyAt("after-oversized-refusal") || !apiReadyAt("after-malformed-refusal") ||
+        !apiReadyAt("after-truncated-refusal") || !apiReadyAt("after-valid-retry") ||
+        !runtimeSnapshots.has("next-document-loaded") || !apiReadyAt("next-runtime-ready") ||
+        !runtimeSnapshots.has("history-return-document-loaded") ||
+        !apiReadyAt("history-return-runtime-ready") ||
         typeof content.bfcache_persisted !== "boolean" ||
         !Number.isFinite(content.audio_graph_rms) || content.audio_graph_rms <= 0) {
       throw new Error("installed browser content scenario failed refusal, retry, privacy, or lifecycle checks");
@@ -291,7 +308,77 @@ async function evaluate(cdp, expression) {
     const description = response.exceptionDetails.exception?.description ??
       response.exceptionDetails.text ?? "JavaScript exception";
     const message = String(description).split("\n", 1)[0];
-    throw new Error("browser host evaluation failed: " + cleanMessage(message));
+    let runtimeDiagnostics = null;
+    try {
+      const diagnostics = await cdp.send("Runtime.evaluate", {
+        expression: `(() => {
+          const moduleObject = window.Module;
+          const names = ["_lfweb_profile_query_count", "_lfweb_content_copy_count",
+            "_lfweb_load_call_count", "_lfweb_advance_call_count", "_lfweb_profile_matches",
+            "_lfweb_load_buffer"];
+          const identityMap = window.__libfuturoModuleIdentityMap;
+          const moduleId = identityMap && moduleObject &&
+            (typeof moduleObject === "object" || typeof moduleObject === "function")
+            ? identityMap.get(moduleObject) ?? null
+            : null;
+          const initialModule = window.__libfuturoInitialModule;
+          const hostObject = window.LibFuturoHost;
+          const hostId = identityMap && hostObject && typeof hostObject === "object"
+            ? identityMap.get(hostObject) ?? null
+            : null;
+          const asm = moduleObject?.asm ?? moduleObject?.wasmExports;
+          return {
+            label: "evaluation-exception",
+            href: location.href,
+            documentComplete: document.readyState,
+            pageComplete: document.body?.dataset.complete ?? null,
+            pageResult: document.body?.dataset.result ?? null,
+            typeofModule: typeof Module,
+            windowModuleType: typeof window.Module,
+            globalBindingSameAsWindow: typeof Module === "undefined"
+              ? false
+              : Module === window.Module,
+            module_available: Boolean(moduleObject && typeof moduleObject === "object"),
+            module_id: moduleId,
+            initial_module_id: initialModule && identityMap
+              ? identityMap.get(initialModule) ?? null
+              : null,
+            same_initial_module: Boolean(initialModule && moduleObject === initialModule),
+            module_own_keys: moduleObject && (typeof moduleObject === "object" ||
+              typeof moduleObject === "function")
+              ? Object.getOwnPropertyNames(moduleObject).sort().slice(0, 160)
+              : [],
+            public_api_types: Object.fromEntries(names.map(name => [name, typeof moduleObject?.[name]])),
+            runtime_export_names: asm && typeof asm === "object"
+              ? Object.keys(asm).sort()
+              : null,
+            host_object_available: Boolean(hostObject && typeof hostObject === "object"),
+            host_object_id: hostId,
+            same_initial_host: Boolean(window.__libfuturoInitialHost &&
+              hostObject === window.__libfuturoInitialHost),
+            runtime_flags: moduleObject && typeof moduleObject === "object"
+              ? {
+                  calledRun: moduleObject.calledRun ?? null,
+                  runtimeInitialized: moduleObject.runtimeInitialized ?? null,
+                  noExitRuntime: moduleObject.noExitRuntime ?? null,
+                  heapU8Type: typeof moduleObject.HEAPU8,
+                }
+              : null,
+            runtimeHistory: Array.isArray(window.__libfuturoModuleHistory)
+              ? window.__libfuturoModuleHistory.slice(-40)
+              : [],
+          };
+        })()`,
+        returnByValue: true,
+        awaitPromise: true,
+      });
+      runtimeDiagnostics = diagnostics.result?.value ?? null;
+    } catch {
+      // Preserve the original browser exception if runtime inspection is unavailable.
+    }
+    const error = new Error("browser host evaluation failed: " + cleanMessage(message));
+    error.runtimeDiagnostics = runtimeDiagnostics;
+    throw error;
   }
   return response.result?.value;
 }
@@ -304,6 +391,69 @@ async function waitForValue(cdp, expression, predicate, label, timeout = 10_000)
     await delay(50);
   }
   throw new Error("timed out waiting for " + label);
+}
+
+async function captureModuleRuntime(cdp, label, establishInitial = false) {
+  return evaluate(cdp, `(() => {
+    const page = window;
+    const moduleObject = page.Module;
+    const identityMap = page.__libfuturoModuleIdentityMap ??= new WeakMap();
+    const identityCounter = page.__libfuturoModuleIdentityCounter ??= { next: 1 };
+    const identity = value => {
+      if (!value || (typeof value !== "object" && typeof value !== "function")) return null;
+      let id = identityMap.get(value);
+      if (!id) {
+        id = identityCounter.next++;
+        identityMap.set(value, id);
+      }
+      return id;
+    };
+    if (${establishInitial ? "true" : "false"}) {
+      page.__libfuturoInitialModule = moduleObject;
+      page.__libfuturoInitialHost = page.LibFuturoHost;
+    }
+    const initialModule = page.__libfuturoInitialModule;
+    const initialHost = page.__libfuturoInitialHost;
+    const hostObject = page.LibFuturoHost;
+    const names = ["_lfweb_profile_query_count", "_lfweb_content_copy_count",
+      "_lfweb_load_call_count", "_lfweb_advance_call_count", "_lfweb_profile_matches",
+      "_lfweb_load_buffer"];
+    const asm = moduleObject?.asm ?? moduleObject?.wasmExports;
+    const snapshot = {
+      label: ${JSON.stringify(label)},
+      href: location.href,
+      document_complete: document.readyState,
+      page_complete: document.body?.dataset.complete ?? null,
+      page_result: document.body?.dataset.result ?? null,
+      typeof_module: typeof Module,
+      window_module_type: typeof page.Module,
+      global_binding_same_as_window: typeof Module === "undefined" ? false : Module === page.Module,
+      module_available: Boolean(moduleObject && typeof moduleObject === "object"),
+      module_id: identity(moduleObject),
+      initial_module_id: identity(initialModule),
+      same_initial_module: Boolean(initialModule && moduleObject === initialModule),
+      module_own_keys: moduleObject && (typeof moduleObject === "object" ||
+        typeof moduleObject === "function")
+        ? Object.getOwnPropertyNames(moduleObject).sort().slice(0, 160)
+        : [],
+      public_api_types: Object.fromEntries(names.map(name => [name, typeof moduleObject?.[name]])),
+      runtime_export_names: asm && typeof asm === "object" ? Object.keys(asm).sort() : null,
+      host_object_id: identity(hostObject),
+      initial_host_id: identity(initialHost),
+      same_initial_host: Boolean(initialHost && hostObject === initialHost),
+      runtime_flags: moduleObject && typeof moduleObject === "object"
+        ? {
+            calledRun: moduleObject.calledRun ?? null,
+            runtimeInitialized: moduleObject.runtimeInitialized ?? null,
+            noExitRuntime: moduleObject.noExitRuntime ?? null,
+            heapU8Type: typeof moduleObject.HEAPU8,
+          }
+        : null,
+    };
+    const history = page.__libfuturoModuleHistory ??= [];
+    history.push(snapshot);
+    return snapshot;
+  })()`);
 }
 
 async function installFrameCaptureAtProgress(cdp, name, progress) {
@@ -1328,8 +1478,6 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
       value => value.started && value.audio_context_state === "running" && value.progress >= 16,
       "trusted lifecycle Start");
 
-    await dispatchKeyboardEvent(cdp, "keyDown", "ArrowLeft");
-    const held = await waitForInputSample(cdp, 0x40, "hidden lifecycle input setup");
     const protocolResponse = await fetch(`http://127.0.0.1:${browserPort}/json/protocol`, {
       signal: AbortSignal.timeout(5_000),
     });
@@ -1341,6 +1489,12 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
       throw new Error("pinned browser lacks window minimize/restore controls");
     }
     const windowInfo = await browserCdp.send("Browser.getWindowForTarget", { targetId });
+    await dispatchKeyboardEvent(cdp, "keyDown", "ArrowLeft");
+    await waitForInputSample(cdp, 0x40, "hidden lifecycle input setup");
+    const queuedBeforeMinimize = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.input_buttons === 0x40 && value.audio_queue_frames > 0 &&
+        value.audio_queue_samples > 0,
+      "nonempty audio queue immediately before lifecycle minimize", 5_000);
     let minimized;
     let restored;
     let hiddenStatus;
@@ -1373,7 +1527,7 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
     const settled = await evaluate(cdp, "window.LibFuturoHost.report()");
     const restoredStatus = await evaluate(cdp,
       "document.querySelector('#status').textContent");
-    const minimizedAudioRetired = minimized.audio_sources_stopped > held.audio_sources_stopped &&
+    const minimizedAudioRetired = minimized.audio_sources_stopped > queuedBeforeMinimize.audio_sources_stopped &&
       minimized.audio_queue_samples === 0;
     await cdp.send("Page.bringToFront");
     await waitForValue(cdp, "document.hasFocus()", value => value === true,
@@ -1500,6 +1654,15 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
         minimized.visibility_events.includes("hidden"),
       hidden_input_cleared: minimized.input_buttons === 0,
       hidden_audio_discarded: minimizedAudioRetired,
+      audio_retirement: {
+        queued_before_hide: queuedBeforeMinimize.audio_queue_frames > 0 &&
+          queuedBeforeMinimize.audio_queue_samples > 0,
+        queue_frames_before_hide: queuedBeforeMinimize.audio_queue_frames,
+        queue_samples_before_hide: queuedBeforeMinimize.audio_queue_samples,
+        sources_stopped_before_hide: queuedBeforeMinimize.audio_sources_stopped,
+        sources_stopped_after_hide: minimized.audio_sources_stopped,
+        source_retired_on_hide: minimizedAudioRetired,
+      },
       hidden_status_correct: hiddenStatus ===
         "Session paused because this page was hidden. Return and select Resume session to continue.",
       restored_status_correct: restoredStatus ===
@@ -1576,6 +1739,17 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
                               bfcacheNotUsed) {
   const inputDir = mkdtempSync(path.join(evidenceDir, "content-input-"));
   const canary = `LFWEB-CANARY-${randomBytes(12).toString("hex")}`;
+  const moduleRuntimeSnapshots = [];
+  const captureRuntime = async (label, establishInitial = false) => {
+    try {
+      const snapshot = await captureModuleRuntime(cdp, label, establishInitial);
+      moduleRuntimeSnapshots.push(snapshot);
+      return snapshot;
+    } catch (error) {
+      error.moduleRuntimeSnapshots = moduleRuntimeSnapshots;
+      throw error;
+    }
+  };
   const canaryPayload = `${canary}-PRIVATE-CONTENT`;
   const markers = [
     canary,
@@ -1585,6 +1759,7 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
     sha256(Buffer.from(canaryPayload)),
   ];
   try {
+    await captureRuntime("content-start", true);
     const fixtureValues = await evaluate(cdp, "window.LibFuturoHost.fixtureBytes()");
     if (!Array.isArray(fixtureValues) || fixtureValues.length !== 16512) {
       throw new Error("generated diagnostic fixture is unavailable for content probes");
@@ -1616,6 +1791,7 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
     const empty = await selectContentFile(cdp, emptyPath, "empty", "zero-byte refusal");
     const emptyBefore = readCounters(empty.before);
     const emptyAfter = readCounters(empty.after);
+    await captureRuntime("after-empty-refusal");
     const emptyReadDelta = counterDelta(emptyAfter, emptyBefore, "reads");
     const emptyWasmCopyDelta = counterDelta(emptyAfter, emptyBefore, "wasmCopies");
     const emptyCopyDelta = counterDelta(emptyAfter, emptyBefore, "copies");
@@ -1626,6 +1802,7 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
     const oversizedFile = await selectContentFile(
       cdp, oversizedPath, "oversized", "over-limit refusal",
     );
+    await captureRuntime("after-oversized-refusal");
     const oversizedBefore = readCounters(oversizedFile.before);
     const oversizedAfter = readCounters(oversizedFile.after);
     const oversizedReadDelta = counterDelta(oversizedAfter, oversizedBefore, "reads");
@@ -1638,6 +1815,7 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
     const malformedFile = await selectContentFile(
       cdp, malformedPath, "load-refused", "malformed under-limit refusal",
     );
+    await captureRuntime("after-malformed-refusal");
     const malformedBefore = readCounters(malformedFile.before);
     const malformedAfter = readCounters(malformedFile.after);
     const malformedCanvasBlank = await evaluate(cdp, "window.LibFuturoHost.canvasBlank()");
@@ -1647,6 +1825,7 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
     const truncatedFile = await selectContentFile(
       cdp, truncatedPath, "load-refused", "truncated under-limit refusal",
     );
+    await captureRuntime("after-truncated-refusal");
     const truncatedBefore = readCounters(truncatedFile.before);
     const truncatedAfter = readCounters(truncatedFile.after);
     const truncatedCanvasBlank = await evaluate(cdp, "window.LibFuturoHost.canvasBlank()");
@@ -1654,6 +1833,7 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
       "document.querySelector('#status').textContent === 'This A78 file could not be loaded. Choose a non-empty .a78 file within the 1,048,704-byte limit that the selected profile supports, then try again.'");
 
     const valid = await selectContentFile(cdp, validPath, "loaded", "valid fixture retry");
+    await captureRuntime("after-valid-retry");
     const validBefore = readCounters(valid.before);
     const validAfter = readCounters(valid.after);
     const validLoaded = validAfter.reads === validBefore.reads + 1 &&
@@ -1743,11 +1923,24 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
     await cdp.send("Page.navigate", { url: `${localOrigin}/next` });
     await waitForValue(
       cdp,
-      "({complete:document.body?.dataset.complete,result:document.body?.dataset.result,ready:!!window.LibFuturoHost?.report?.().ready})",
-      value => value?.complete === "true" && value.result === "pass" && value.ready === true,
+      "({href:location.href,documentComplete:document.readyState})",
+      value => value?.href === `${localOrigin}/next` && value.documentComplete !== "loading",
+      "same-origin navigation document load",
+      20_000,
+    );
+    await captureRuntime("next-document-loaded", true);
+    await waitForValue(
+      cdp,
+      "({complete:document.body?.dataset.complete,result:document.body?.dataset.result,ready:document.body?.dataset.ready})",
+      value => value?.complete === "true" && value.result === "pass" && value.ready === "true",
       "same-origin BFCache probe destination",
       20_000,
     );
+    const nextRuntime = await captureRuntime("next-runtime-ready");
+    if (!Object.values(nextRuntime.public_api_types ?? {}).every(type => type === "function") ||
+        nextRuntime.same_initial_module !== true || nextRuntime.same_initial_host !== true) {
+      throw new Error("same-origin destination did not finish browser runtime initialization");
+    }
     const history = await cdp.send("Page.getNavigationHistory");
     const previousEntry = history.entries?.[history.currentIndex - 1];
     if (!previousEntry || new URL(previousEntry.url).origin !== sameOriginBefore) {
@@ -1756,11 +1949,24 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
     await cdp.send("Page.navigateToHistoryEntry", { entryId: previousEntry.id });
     await waitForValue(
       cdp,
-      "({complete:document.body?.dataset.complete,result:document.body?.dataset.result,ready:!!window.LibFuturoHost?.report?.().ready})",
-      value => value?.complete === "true" && value.result === "pass" && value.ready === true,
+      "({href:location.href,documentComplete:document.readyState})",
+      value => value?.href === `${localOrigin}/` && value.documentComplete !== "loading",
+      "same-origin history return document load",
+      20_000,
+    );
+    await captureRuntime("history-return-document-loaded", true);
+    await waitForValue(
+      cdp,
+      "({complete:document.body?.dataset.complete,result:document.body?.dataset.result,ready:document.body?.dataset.ready})",
+      value => value?.complete === "true" && value.result === "pass" && value.ready === "true",
       "same-origin BFCache return",
       20_000,
     );
+    const restoredRuntime = await captureRuntime("history-return-runtime-ready");
+    if (!Object.values(restoredRuntime.public_api_types ?? {}).every(type => type === "function") ||
+        restoredRuntime.same_initial_module !== true || restoredRuntime.same_initial_host !== true) {
+      throw new Error("returned document did not finish browser runtime initialization");
+    }
     await delay(100);
     const restoredPage = await evaluate(cdp, "({origin:location.origin,host:window.LibFuturoHost.report()})");
     const bfcachePersisted = restoredPage.host.lifecycle.includes("pagehide-persisted") &&
@@ -1825,8 +2031,10 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
       restored_visible: restoredVisible,
       same_origin_bfcache: sameOriginBfcache,
       bfcache_persisted: bfcachePersisted,
+      bfcache_qualification: "not-qualified",
       bfcache_not_restored_reasons: bfcacheReasons,
       bfcache_lifecycle: restoredPage.host.lifecycle,
+      module_runtime_snapshots: moduleRuntimeSnapshots,
       request_scan_complete: false,
       request_methods_get_only: false,
       storage_clean: storageClean,
@@ -1864,6 +2072,9 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
           !Object.keys(contentResult).some(key => /user_(file|content).*(hash|sha)/i.test(key));
       },
     };
+  } catch (error) {
+    error.moduleRuntimeSnapshots = moduleRuntimeSnapshots;
+    throw error;
   } finally {
     rmSync(inputDir, { recursive: true, force: true });
   }
@@ -1930,6 +2141,9 @@ async function runBrowser() {
     javascript: await hashFile(artifactPaths.javascript),
     wasm: await hashFile(artifactPaths.wasm),
   };
+  const wasmModuleExports = WebAssembly.Module.exports(
+    new WebAssembly.Module(readFileSync(artifactPaths.wasm)),
+  ).map(({ name, kind }) => ({ name, kind }));
   if (actualConsumerHashes.javascript !== expectedConsumerHashes.javascript ||
       actualConsumerHashes.wasm !== expectedConsumerHashes.wasm) {
     throw new Error("served consumer artifacts differ from the relocated build report");
@@ -2059,8 +2273,13 @@ async function runBrowser() {
   let browserLog = null;
   let profileDir = "";
   const result = {
-    schema_version: 1,
+    schema_version: 2,
     status: "browser-failed",
+    source_tree: consumerReport.source_tree,
+    outer_runner: consumerReport.outer_runner,
+    docker_daemon: consumerReport.docker_daemon,
+    container: consumerReport.container,
+    identity_assurance: "lineage-and-mismatch-detection; not authentication or attestation",
     browser: {
       product: "Chrome for Testing Headless Shell",
       version_expected: process.env.LIBFUTURO_BROWSER_VERSION,
@@ -2071,6 +2290,7 @@ async function runBrowser() {
       requested_platform: process.env.LIBFUTURO_SDK_PLATFORM,
       container_architecture: consumerReport.sdk.container_architecture,
       node_architecture: process.arch,
+      runtime_packages_classification: consumerReport.browser.runtime_packages_classification,
       runtime_packages: runtimePackages,
       release_channel: "Stable",
       release_revision: process.env.LIBFUTURO_CFT_REVISION,
@@ -2078,10 +2298,11 @@ async function runBrowser() {
       metadata_url: "https://googlechromelabs.github.io/chrome-for-testing/",
       launch_flags: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
     },
-    sdk: { image: process.env.LIBFUTURO_SDK_IMAGE, requested_platform: process.env.LIBFUTURO_SDK_PLATFORM },
+    sdk: { image: process.env.LIBFUTURO_SDK_IMAGE, requested_platform: process.env.LIBFUTURO_SDK_PLATFORM, resolved_platform: consumerReport.sdk.resolved_platform, container_architecture: consumerReport.sdk.container_architecture, compiler: consumerReport.sdk.compiler },
     input: {
-      source_snapshot_kind: process.env.LIBFUTURO_SOURCE_SNAPSHOT ?? "archived-head",
+      source_snapshot_kind: consumerReport.source_snapshot_kind,
       source_commit: consumerReport.source_commit,
+      source_tree: consumerReport.source_tree,
       target: packageInfo.target,
       core: packageInfo.core,
       core_version: packageInfo.core_version,
@@ -2098,7 +2319,10 @@ async function runBrowser() {
       javascript_sha256: actualConsumerHashes.javascript,
       host_controller_sha256: hostControllerSha256,
       wasm_sha256: actualConsumerHashes.wasm,
+      link_command: consumerReport.consumer.link_command,
     },
+    wasm_module_exports: wasmModuleExports,
+    served_artifact_hashes: {},
     scenarios: null,
     requests: requestLog,
     console_errors: browserConsoleErrors,
@@ -2288,6 +2512,12 @@ async function runBrowser() {
     let pagePayload = JSON.parse(pageState.output);
     let finalizePrivacy = null;
     result.page_result_keys = Object.keys(pagePayload.results).sort();
+    result.browser_runtime_exports = await captureModuleRuntime(cdp, "identity-ready", true);
+    if (!Object.values(result.browser_runtime_exports.public_api_types ?? {}).every(
+      type => type === "function",
+    )) {
+      throw new Error("browser runtime did not expose all public consumer APIs after startup");
+    }
     await Promise.all([...pendingBodyReads]);
     if (scenario === "host-tracer") {
       pagePayload = await runHostTracer(cdp, packageInfo, pagePayload, path.dirname(reportPath));
@@ -2343,13 +2573,25 @@ async function runBrowser() {
       throw new Error("browser reported a console, network, or CDP protocol failure");
     }
     if (finalizePrivacy) finalizePrivacy();
+    result.served_artifact_hashes = Object.fromEntries(observedResponseHashes);
     result.page_results = pagePayload.results;
     result.scenarios = expectedScenarioResults(packageInfo, pagePayload, scenario);
     result.status = "browser-pass";
     result.elapsed_seconds = Math.round((Date.now() - started) / 100) / 10;
     return result;
   } catch (error) {
-    result.failure = { kind: error?.name ?? "Error", message: cleanMessage(error?.message ?? error) };
+    await Promise.all([...pendingBodyReads]);
+    result.served_artifact_hashes = Object.fromEntries(observedResponseHashes);
+    result.failure = {
+      kind: error?.name ?? "Error",
+      message: cleanMessage(error?.message ?? error),
+      runtime_diagnostics: error?.runtimeDiagnostics || error?.moduleRuntimeSnapshots
+        ? {
+            at_exception: error?.runtimeDiagnostics ?? null,
+            content_module_snapshots: error?.moduleRuntimeSnapshots ?? null,
+          }
+        : null,
+    };
     result.elapsed_seconds = Math.round((Date.now() - started) / 100) / 10;
     throw Object.assign(error instanceof Error ? error : new Error(String(error)), { browserReport: result });
   } finally {
@@ -2371,7 +2613,7 @@ async function main() {
     result = await runBrowser();
   } catch (error) {
     result = error?.browserReport ?? {
-      schema_version: 1,
+      schema_version: 2,
       status: "browser-failed",
       failure: { kind: error?.name ?? "Error", message: cleanMessage(error?.message ?? error) },
       browser: {
@@ -2391,6 +2633,7 @@ async function main() {
     try {
       const consumerReport = JSON.parse(readFileSync(consumerReportPath, "utf8"));
       consumerReport.browser = {
+        ...(consumerReport.browser ?? {}),
         status: result.status,
         product: result.browser?.product ?? "Chrome for Testing Headless Shell",
         version: result.browser?.binary_version ?? null,
