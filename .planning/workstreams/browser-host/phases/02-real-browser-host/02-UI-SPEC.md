@@ -1,7 +1,8 @@
 ---
 phase: "2"
 slug: "real-browser-host"
-status: draft
+status: approved
+reviewed_at: "2026-11-10T00:07:26Z"
 shadcn_initialized: false
 preset: none
 created: "2026-11-09"
@@ -47,6 +48,7 @@ This phase does not qualify another browser, operating system, game/core, hardwa
 | `02-CONTEXT.md` | Settled page structure, privacy, focused keyboard map, rational frame pacing, Canvas 2D, explicit audio activation, lifecycle, Stop behavior, and exact browser test route. |
 | Browser-host `ROADMAP.md` and `REQUIREMENTS.md` | HOST-01 through HOST-05 define the one-session user outcome and the browser support boundary. |
 | Phase 1 browser-host `01-RESEARCH.md` and `research/v1.9-browser/SUMMARY.md` | Plain HTML/JavaScript, small C bridge, pinned Chrome/CDP path, installed public consumer, and no shipped UI/test framework. |
+| [Phase 1 `01-VERIFICATION.md`](../01-muhtari-emscripten-package-and-consumer/01-VERIFICATION.md) and its [browser report](../../../../../build/browser-package/20261109T223611Z-73774/evidence/browser-report.json) | Evidence for the already-pinned Chrome for Testing Headless Shell 157.0.8103.50 route on Linux/amd64; this verifies the Phase 1 package consumer only, not this phase's host behavior. |
 | Existing native host | `docs/native-macos-host.md` and `tests/installed-macos-host/LFInputState.m` establish the port-0 Arrow/Space mapping, focus-loss input clearing, 320×242 display, and palette notice. |
 
 ---
@@ -57,12 +59,14 @@ Use a single `main` region with this document order so controls and session stat
 
 1. Heading: **Atari 7800 session**.
 2. A visibly labeled native `.a78` file input.
-3. Text buttons for **Start session** (changes to **Resume** while paused), **Pause**, and **Stop**.
+3. Text buttons for **Start session** (changes to **Resume session** while paused), **Pause session**, and **Stop session**. Keep this visible warning beside Stop whenever a session can be stopped: **Stopping discards in-memory battery changes for this session.**
 4. A visible, concise session-status region that announces only meaningful state changes.
 5. Persistent keyboard instructions: **Focus the playfield, then use Arrow keys to move and Space for Button 1.**
 6. A focusable Canvas playfield with an accessible name, the instructions as its description, and fallback text for browsers without Canvas support.
 
 Keep the content column at a maximum width of 640px with 16px page padding. At narrower widths, let controls wrap or stack, allow the page to scroll normally, and wrap status/error text. Do not create horizontal page overflow, truncate action labels, or crop the game image. The canvas backing bitmap remains 320×242; scale it proportionally to at most 640px CSS width with pixelated rendering.
+
+The 320×242 playfield is the primary visual anchor and largest surface. Keep the heading, file input, session controls, and status compact and visually secondary above it; instructions remain directly associated with the focused playfield. This hierarchy makes the output easy to find without hiding the controls or status needed to operate it.
 
 Keep browser-native input and button rendering. Every control has a visible label, a minimum 44px hit area, and an obvious keyboard focus outline using the system highlight color. Do not remove the browser outline. Use no icon-only controls, custom modal dialogs, decorative motion, or audio autoplay. Respect system high-contrast/forced-color settings and dark/light color preferences.
 
@@ -76,12 +80,13 @@ The status element is visible text and a polite accessible status region (`role=
 | Checking file | Show `Checking file…`; temporarily disable file/session actions so reads and public calls stay serialized. Do not show progress animation for this short bounded operation. |
 | Content accepted | Show `File ready. Select Start session.` Start enabled. Do not add a custom filename display. |
 | Running | Show `Running.` Pause and Stop enabled. Input affects the game only while the playfield has focus. |
-| Paused | Show `Paused. Select Resume to continue.` Resume and Stop enabled; clear held input. |
-| Hidden or audio suspended | Pause guest/audio scheduling, clear input, and discard queued audio. Show the reason and require an explicit Resume after return; never resume on `visibilitychange` or `pageshow`. |
-| File or session error | Show the error copy below, keep guest progress at zero for rejected files, release the loading state, and permit a valid retry. Do not echo filename/path. |
-| Stopped | Show `Stopped. Choose a local A78 file to start again.` Clear the active session and return focus to the file input so the next action is clear. |
+| Paused | Show `Paused. Select Resume session to continue.` Resume session and Stop session enabled; clear held input. |
+| Hidden or audio suspended | Pause guest/audio scheduling, clear input, and discard queued audio. For a hidden page show `Session paused because this page was hidden. Return and select Resume session to continue.` For suspended audio show `Audio was interrupted. Select Resume session to restart audio and continue.` Never resume on `visibilitychange` or `pageshow`. |
+| File rejected | Show the file validation/load error copy below and release the checking state. Reject empty or oversized files before reading/copying them; allow public `lf_load` to refuse malformed or unsupported under-limit content. Every rejected file leaves guest progress at zero and keeps the canvas blank. Keep the file input available for another selection; do not echo the selected filename or path. |
+| Session runtime error | Show the session error copy below and release any checking state. Stop guest/audio scheduling and retain only the last fully validated frame; never present invalid or partial output. Keep Stop session available to end the current instance; do not automatically retry or resume after a runtime error. Once stopped, require the user to choose the A78 file again to start a new session. Do not echo the selected filename, path, or internal error details. |
+| Stopped | Show `Session stopped. In-memory battery changes were discarded. Choose the A78 file again to start a new session.` Clear the active session and return focus to the file input so the next action is clear. |
 
-After Start/Resume succeeds, move keyboard focus to the playfield so Arrow/Space input works immediately. When focus leaves the playfield, clear all held buttons. Also clear input on window blur, hidden visibility, pagehide, Pause, and Stop. Prevent default scrolling only for mapped keys while the playfield is focused; ignore repeated keydown transitions.
+After Start/Resume succeeds, move keyboard focus to the playfield so Arrow/Space input works immediately. When focus leaves the playfield, clear all held buttons. Also clear input on window blur, hidden visibility, pagehide, Pause session, and Stop session. Prevent default scrolling only for mapped keys while the playfield is focused; ignore repeated keydown transitions.
 
 ---
 
@@ -120,36 +125,48 @@ Use system colors to keep the unbranded utility page readable in light/dark and 
 | Dominant (60%) | `Canvas` (typically `#FFFFFF` in light mode) | Page background and main surface |
 | Secondary (30%) | `ButtonFace` (typically light system gray) | Quiet control grouping and status surface |
 | Accent (10%) | `Highlight` / system highlight | Keyboard focus outline and focused playfield only |
-| Destructive | not used | No persisted user data is deleted; Stop uses a standard text button |
+| Destructive warning | Light: `#8B1E1E` text on `#FCE8E6`; dark: `#FFB4AB` text on `#3B1010`; forced colors: `MarkText` on `Mark` | Apply only to the visible pre-action Stop warning, not the native button. Keep the warning text explicit; the color is supplemental. In forced colors, retain the system foreground/background pair and a visible `MarkText` border. Stop discards only session-only in-memory battery changes; do not imply saved data exists or is deleted. |
 
-Accent reserved for: visible focus outlines on native controls and the focused playfield. Do not use it as a brand, for every interactive element, or as the only state signal. Do not introduce a destructive color for Stop.
+Accent reserved for: visible focus outlines on native controls and the focused playfield. Do not use it as a brand, for every interactive element, or as the only state signal. The small warning callout is a semantic exception to the 60/30/10 emphasis guide; Stop itself retains browser-native button colors and behavior.
 
 ## Copywriting Contract
 
 | Element | Copy |
 |---------|------|
-| Primary CTA | `Start session`; change the same control label to `Resume` while paused. |
+| Primary CTA | `Start session`; change the same control label to `Resume session` while paused. |
+| Pause action | `Pause session` |
+| Stop action | `Stop session` |
 | Empty state heading | `No game loaded` |
 | Empty state body | `Choose a local .a78 file to begin. The host uses it for this session only; it does not upload or save the file or battery media.` |
-| Error state | `Could not load this A78 file. Choose a non-empty file within the 1,048,704-byte limit that the selected profile supports, then try again.` Never append the selected name or local path. |
-| Destructive confirmation | `Stop`: no confirmation. Show `Stopped. Choose a local A78 file to start again.` Stop ends the session and discards in-memory game state; no persistent save is affected. |
+| File validation/load error | `This A78 file could not be loaded. Choose a non-empty .a78 file within the 1,048,704-byte limit that the selected profile supports, then try again.` Never append the selected name or local path. |
+| Session runtime error | `This session could not continue. Select Stop session to end it, then choose the A78 file again to start a new session. Stopping discards in-memory battery changes.` Do not expose internal error details or file information. |
+| Hidden page interruption | `Session paused because this page was hidden. Return and select Resume session to continue.` |
+| Audio interruption | `Audio was interrupted. Select Resume session to restart audio and continue.` |
+| Stop warning beside control, before action | `Stopping discards in-memory battery changes for this session.` Keep this warning visible while Stop session is available; no confirmation dialog is used, and no persistent save exists or is affected. |
+| Stop session behavior | No confirmation dialog. Show `Session stopped. In-memory battery changes were discarded. Choose the A78 file again to start a new session.` This ends the current guest instance and discards volatile session state; no persistent save exists or is affected. |
 
 Use “Audio active” only to describe the browser audio graph, never to imply speaker audibility. Keep status copy concise, specific, and free of technical hashes, paths, byte contents, or internal errors.
 
 ## UI Considerations
 
-Applicable state considerations resolved: 6 covered, 0 backstop, 0 unresolved; list and collection states do not apply.
+Applicable state considerations: 13 explicit, 1 dismissed with reason, 0 backstop, 0 unresolved. The 14 applicable probe items are all resolved. Zero-one-many does not apply because the host has no list or collection.
 
-| Category | Element(s) | Status | Resolution / Reason |
-|----------|------------|--------|---------------------|
-| empty | file input, canvas media | ✅ covered | Before content is accepted, show the documented “No game loaded” copy; keep the canvas blank until validated output is ready. |
-| loading | file validation, canvas media | ✅ covered | Show “Checking file…” while bounded validation is in flight; present no stale or partial frame as current output. |
-| error | file input, session status, canvas media | ✅ covered | Show the documented error and retry path without a filename; rejected content causes zero guest progress. |
-| populated | canvas media | ✅ covered | Present the exact checked 320×242 profile frame through Canvas 2D with proportional pixelated scaling. |
-| overflow | instructions, status, error text, canvas | ✅ covered | Wrap all text, allow natural page scrolling, and scale the canvas to available width without horizontal overflow or cropping. |
-| long-text | labels, status, error text, instructions | ✅ covered | Keep action labels intact; wrap text. Do not echo the selected filename or path in custom UI text. |
-| partial | file form | dismissed | The UI has one file input and no multi-field form or partial record display; validation is a checking, ready, or error state. |
-| zero-one-many | collections | dismissed | The host has no item list or collection. |
+| Category | Element | Status | Resolution / Reason |
+|----------|---------|--------|---------------------|
+| empty | file input | ✅ covered | With no file selected, show “No game loaded,” keep session actions unavailable, and leave the canvas blank. |
+| loading | file input | ✅ covered | While file validation is in flight, show “Checking file…” and disable file/session actions; do not animate progress. |
+| error | file input | ✅ covered | Reject zero-byte or oversized files before reads/copies; reject malformed or unsupported files without guest progress; show privacy-safe retry copy and allow a valid retry. |
+| partial | file input | dismissed | The host has one native file input for one selected file; it has no multi-field form or partial-record state. |
+| long-text | file input | ✅ covered | Long validation/status copy and labels wrap; do not truncate labels or echo the selected filename or path. |
+| loading | session controls | ✅ covered | While checking a file, disable all file/session actions so browser reads and public calls remain serialized. |
+| error | session controls | ✅ covered | On runtime session error, show dedicated recovery copy and keep Stop session enabled; do not auto-retry or resume, and require a new file after Stop. |
+| long-text | session controls | ✅ covered | Start, Pause, and Stop labels remain fully visible at narrow widths; controls wrap or stack instead of clipping. |
+| empty | playfield | ✅ covered | Before valid content is accepted, keep the 320×242 canvas blank. |
+| loading | playfield | ✅ covered | During file validation, do not present a stale or partial frame as current output. |
+| error | playfield | ✅ covered | File rejection keeps the canvas blank; runtime error stops scheduling and retains only the last fully validated frame; never present partial or invalid output. |
+| populated | playfield | ✅ covered | Present validated 320×242 INDEX8 output in the profile sRGB palette on Canvas 2D, proportionally scaled with pixelation and no cropping. |
+| overflow | status and instructions | ✅ covered | At narrow widths and with long status text, allow page scroll and wrap without horizontal overflow; scale the canvas proportionally without cropping. |
+| long-text | status and instructions | ✅ covered | Instructions, status, and errors wrap; preserve full copy; never add the selected filename, path, or internal errors. |
 
 ---
 
@@ -161,12 +178,12 @@ Applicable state considerations resolved: 6 covered, 0 backstop, 0 unresolved; l
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: N/A — Tool none; no design-system package to enumerate
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: N/A — Tool none; no design-system package to enumerate
 
-**Approval:** pending
+**Approval:** approved 2026-11-10
