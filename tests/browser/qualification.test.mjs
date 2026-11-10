@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import os from "node:os";
 import path from "node:path";
-import { SCENARIO_INVENTORY, runQualification } from "./qualification.mjs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { SCENARIO_INVENTORY, runQualification, validateAggregate } from "./qualification.mjs";
 
 const expectedScenarios = [
   "identity",
@@ -117,6 +119,7 @@ function browserReportFor(scenario, consumer) {
       profile: consumer.package.profile,
       configuration: consumer.package.configuration,
       api_revision: consumer.package.api_revision,
+      abi_revision: consumer.package.abi_revision,
       behavior_revision: consumer.package.behavior_revision,
       fixture_metadata: consumer.fixture_metadata,
       javascript_sha256: consumer.consumer.javascript_sha256,
@@ -164,4 +167,231 @@ test("runs every scenario once, serially, against one consumer identity", async 
   assert.ok(report.results.every(result => result.attempt === 1));
   assert.ok(report.results.every(result => result.run_id === runId));
   assert.ok(report.results.every(result => result.status === "pass"));
+});
+
+function makeLogFiles(spec) {
+  writeFileSync(spec.stdoutPath, "", { mode: 0o600 });
+  writeFileSync(spec.stderrPath, "", { mode: 0o600 });
+  writeFileSync(spec.browserProcessLogPath, "", { mode: 0o600 });
+}
+
+async function makePassingRun(t) {
+  const root = mkdtempSync(path.join(os.tmpdir(), "browser-qualification-valid-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const consumer = consumerReport();
+  const reportPath = path.join(root, "browser-qualification.json");
+  const evidenceDirectory = path.join(root, "qualification");
+  const report = await runQualification({
+    reportPath,
+    evidenceDirectory,
+    consumerReport: consumer,
+    runId: "run-valid-control-01",
+    env: browserEnv,
+    spawnScenario: async spec => {
+      makeLogFiles(spec);
+      return {
+        exitCode: 0,
+        signal: null,
+        timedOut: false,
+        cancelled: false,
+        browserReport: browserReportFor(spec.scenario, consumer),
+      };
+    },
+  });
+  assert.equal(report.status, "qualification-pass");
+  return { root, reportPath, evidenceDirectory, report };
+}
+
+const copy = value => structuredClone(value);
+
+test("rejects each independent scenario-result failure with its class diagnostic", async t => {
+  const fixture = await makePassingRun(t);
+  const mutations = [
+    ["missing", report => report.results.pop(), /missing scenario result/],
+    ["duplicate", report => { report.results[1].scenario = "identity"; }, /duplicate scenario result/],
+    ["unknown", report => { report.results[1].scenario = "unknown-scenario"; }, /unknown scenario result/],
+    ["skipped", report => { report.results[0].status = "not-run"; }, /result status is not pass/],
+    ["cancelled", report => { report.results[0].child.cancelled = true; }, /child cancelled must be false/],
+    ["timeout", report => { report.results[0].child.timed_out = true; }, /child timed_out must be false/],
+    ["failed", report => { report.results[0].status = "failed"; }, /result status is not pass/],
+    ["nonzero child", report => { report.results[0].child.exit_code = 7; }, /child exit_code must equal zero/],
+    ["signalled child", report => { report.results[0].child.signal = "SIGTERM"; }, /child signal must be null/],
+    ["mismatched run", report => { report.results[0].run_id = "another-run-01"; }, /run_id does not match aggregate/],
+    ["retried", report => { report.results[0].retry_history = [{ attempt: 1 }]; }, /retry_history must be an empty array/],
+    ["attempt two", report => { report.results[0].attempt = 2; }, /attempt must equal one/],
+  ];
+  for (const [name, mutate, expectedError] of mutations) {
+    await t.test(name, () => {
+      const report = copy(fixture.report);
+      mutate(report);
+      const validation = validateAggregate(report, { baseDirectory: fixture.root });
+      assert.equal(validation.valid, false);
+      assert.ok(validation.errors.some(error => expectedError.test(error)),
+        `expected ${expectedError}, got: ${validation.errors.join("; ")}`);
+    });
+  }
+});
+
+test("rejects absent, null, and incorrectly typed identity or child facts", async t => {
+  const fixture = await makePassingRun(t);
+  const mutations = [
+    ["missing identity", report => { delete report.identity; }, /identity must be a JSON object/],
+    ["null source commit", report => { report.identity.source_commit = null; }, /source_commit must be a 40-character commit SHA/],
+    ["string API revision", report => { report.identity.package.api_revision = "8"; }, /package.api_revision must be a positive integer/],
+    ["null fixture identity", report => { report.identity.fixture_metadata = null; }, /fixture_metadata must be a JSON object/],
+    ["number browser revision", report => { report.identity.browser.release_revision = 1717349; }, /release_revision must be a numeric revision/],
+    ["missing child facts", report => { delete report.results[0].child; }, /child facts are missing/],
+    ["null attempt", report => { report.results[0].attempt = null; }, /attempt must equal one/],
+    ["null retry history", report => { report.results[0].retry_history = null; }, /retry_history must be an empty array/],
+  ];
+  for (const [name, mutate, expectedError] of mutations) {
+    await t.test(name, () => {
+      const report = copy(fixture.report);
+      mutate(report);
+      const validation = validateAggregate(report, { baseDirectory: fixture.root });
+      assert.equal(validation.valid, false);
+      assert.ok(validation.errors.some(error => expectedError.test(error)),
+        `expected ${expectedError}, got: ${validation.errors.join("; ")}`);
+    });
+  }
+});
+
+test("rejects report mismatch, stale metadata, path traversal, and status conflicts", async t => {
+  const fixture = await makePassingRun(t);
+  for (const [name, mutate, expectedError] of [
+    ["path traversal", report => { report.results[0].browser_report = "../../outside.json"; }, /browser report reference is unsafe/],
+    ["status and child conflict", report => { report.results[0].child.exit_code = 2; }, /child exit_code must equal zero/],
+  ]) {
+    await t.test(name, () => {
+      const report = copy(fixture.report);
+      mutate(report);
+      const validation = validateAggregate(report, { baseDirectory: fixture.root });
+      assert.equal(validation.valid, false);
+      assert.ok(validation.errors.some(error => expectedError.test(error)),
+        `expected ${expectedError}, got: ${validation.errors.join("; ")}`);
+    });
+  }
+
+  const browserReportPath = path.join(fixture.evidenceDirectory, "scenarios", "identity", "browser-report.json");
+  const original = readFileSync(browserReportPath, "utf8");
+  for (const [name, mutate, expectedError] of [
+    ["mismatched consumer", report => { report.input.wasm_sha256 = "9".repeat(64); }, /consumer Wasm digest does not match/],
+    ["mismatched ABI revision", report => { report.input.abi_revision = 2; }, /ABI revision does not match/],
+    ["stale run ID", report => { report.qualification.run_id = "stale-run-01"; }, /browser report is stale or has mismatched run/],
+    ["browser failure with child success", report => { report.status = "browser-failed"; }, /browser report status conflicts with a passing child/],
+  ]) {
+    await t.test(name, () => {
+      const browserReport = JSON.parse(original);
+      mutate(browserReport);
+      writeFileSync(browserReportPath, `${JSON.stringify(browserReport)}\n`);
+      const validation = validateAggregate(copy(fixture.report), { baseDirectory: fixture.root });
+      assert.equal(validation.valid, false);
+      assert.ok(validation.errors.some(error => expectedError.test(error)),
+        `expected ${expectedError}, got: ${validation.errors.join("; ")}`);
+      writeFileSync(browserReportPath, original);
+    });
+  }
+});
+
+test("CLI validation accepts a complete pass and rejects malformed or failing reports", async t => {
+  const fixture = await makePassingRun(t);
+  const cli = fileURLToPath(new URL("./qualification.mjs", import.meta.url));
+  const passing = spawnSync(process.execPath, [cli, "--validate", fixture.reportPath], { encoding: "utf8" });
+  assert.equal(passing.status, 0, passing.stderr);
+  assert.match(passing.stdout, /Qualification validation: PASS/);
+
+  const failingPath = path.join(fixture.root, "failing-aggregate.json");
+  const failingAggregate = copy(fixture.report);
+  failingAggregate.results[0].status = "not-run";
+  writeFileSync(failingPath, JSON.stringify(failingAggregate));
+  const failing = spawnSync(process.execPath, [cli, "--validate", failingPath], { encoding: "utf8" });
+  assert.equal(failing.status, 1);
+  assert.match(failing.stderr, /Qualification validation: FAIL/);
+
+  const malformedPath = path.join(fixture.root, "malformed-aggregate.json");
+  writeFileSync(malformedPath, "{\n");
+  const malformed = spawnSync(process.execPath, [cli, "--validate", malformedPath], { encoding: "utf8" });
+  assert.equal(malformed.status, 1);
+  assert.match(malformed.stderr, /Qualification validation: FAIL/);
+});
+
+test("failure stops after one attempt and cancellation does not spawn later scenarios", async t => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "browser-qualification-failure-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const consumer = consumerReport();
+  const attempts = [];
+  const failed = await runQualification({
+    reportPath: path.join(root, "browser-qualification.json"),
+    evidenceDirectory: path.join(root, "qualification"),
+    consumerReport: consumer,
+    runId: "run-failure-control-01",
+    env: browserEnv,
+    spawnScenario: async spec => {
+      attempts.push(spec.scenario);
+      makeLogFiles(spec);
+      return { exitCode: attempts.length === 1 ? 9 : 0, signal: null, timedOut: false,
+        cancelled: false, browserReport: browserReportFor(spec.scenario, consumer) };
+    },
+  });
+  assert.equal(failed.status, "qualification-failed");
+  assert.deepEqual(attempts, ["identity"]);
+  assert.equal(failed.results[0].status, "failed");
+  assert.equal(failed.results[1].status, "not-run");
+  assert.deepEqual(failed.results[0].retry_history, []);
+
+  const cancelledRoot = mkdtempSync(path.join(os.tmpdir(), "browser-qualification-cancel-"));
+  t.after(() => rmSync(cancelledRoot, { recursive: true, force: true }));
+  const controller = new AbortController();
+  const calls = [];
+  const started = performance.now();
+  const cancelled = await runQualification({
+    reportPath: path.join(cancelledRoot, "browser-qualification.json"),
+    evidenceDirectory: path.join(cancelledRoot, "qualification"),
+    consumerReport: consumer,
+    runId: "run-cancel-control-01",
+    env: browserEnv,
+    signal: controller.signal,
+    spawnScenario: async (spec, { signal }) => {
+      calls.push(spec.scenario);
+      assert.equal(signal, controller.signal);
+      makeLogFiles(spec);
+      setTimeout(() => controller.abort(), 10);
+      await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+      return { exitCode: null, signal: "SIGTERM", timedOut: false, cancelled: true };
+    },
+  });
+  assert.ok(performance.now() - started < 1_000, "fake child cancellation should return promptly");
+  assert.deepEqual(calls, ["identity"]);
+  assert.equal(cancelled.status, "qualification-failed");
+  assert.equal(cancelled.results[0].status, "cancelled");
+  assert.equal(cancelled.results[1].status, "not-run");
+  assert.deepEqual(cancelled.results[0].retry_history, []);
+});
+
+test("refuses existing aggregate and evidence paths instead of reusing stale reports", async t => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "browser-qualification-stale-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const consumer = consumerReport();
+  const reportPath = path.join(root, "browser-qualification.json");
+  const evidenceDirectory = path.join(root, "qualification");
+
+  await t.test("existing aggregate path", async () => {
+    writeFileSync(reportPath, "stale");
+    await assert.rejects(runQualification({ reportPath, evidenceDirectory, consumerReport: consumer,
+      runId: "run-stale-control-01", env: browserEnv }), /refusing stale report reuse/);
+    rmSync(reportPath);
+  });
+
+  await t.test("existing evidence directory", async () => {
+    const staleScenario = path.join(evidenceDirectory, "scenarios", "identity");
+    mkdirSync(staleScenario, { recursive: true });
+    writeFileSync(path.join(staleScenario, "browser-report.json"), "stale");
+    await assert.rejects(runQualification({ reportPath, evidenceDirectory, consumerReport: consumer,
+      runId: "run-stale-control-02", env: browserEnv,
+      spawnScenario: async spec => {
+        makeLogFiles(spec);
+        return { exitCode: 0, signal: null, timedOut: false, cancelled: false,
+          browserReport: browserReportFor(spec.scenario, consumer) };
+      } }), /refusing stale scenario evidence reuse/);
+  });
 });
