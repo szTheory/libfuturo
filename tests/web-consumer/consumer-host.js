@@ -94,7 +94,8 @@
     runtimeError: false,
     nextFileReadGate: null,
     activeFileReadRelease: null,
-    nextRuntimeError: false
+    nextRuntimeError: false,
+    nextAudioResumeFailure: false
   };
   const heldKeys = new Set();
 
@@ -107,6 +108,7 @@
 
   const FILE_ERROR = "This A78 file could not be loaded. Choose a non-empty .a78 file within the 1,048,704-byte limit that the selected profile supports, then try again.";
   const START_ERROR = "This session could not start. Select Start session to try again.";
+  const RESUME_ERROR = "This session could not resume. Select Resume session to try again.";
   const RUNTIME_ERROR = "This session could not continue. Select Stop session to end it, then choose the A78 file again to start a new session. Stopping discards in-memory battery changes.";
 
   function updateControls() {
@@ -724,6 +726,7 @@
       setStatus("Select a valid game before starting a session.");
       return;
     }
+    const wasStarted = state.started;
     state.trustedStart = event.isTrusted;
     state.userActivation = navigator.userActivation.isActive;
     startButton.disabled = true;
@@ -737,7 +740,13 @@
         observeAudioState(audio);
       }
       state.audioResumePending = true;
-      const resume = audio.resume();
+      let resume;
+      if (state.nextAudioResumeFailure) {
+        state.nextAudioResumeFailure = false;
+        resume = Promise.reject(new Error("injected AudioContext.resume failure"));
+      } else {
+        resume = audio.resume();
+      }
       if (audio.sampleRate !== 48000) throw new Error("audio context rate differs from the profile");
       await resume;
       state.audioResumePending = false;
@@ -760,14 +769,14 @@
       state.audioResumePending = false;
       pauseGuestLoop();
       clearHeldInput();
-      state.started = false;
-      state.paused = false;
+      state.started = wasStarted;
+      state.paused = wasStarted;
       retireAllAudio();
       if (state.audioContext && state.audioContext.state === "running") {
         try { await state.audioContext.suspend(); } catch {}
       }
-      state.lifecycle.push("start-failed");
-      setStatus(START_ERROR);
+      state.lifecycle.push(wasStarted ? "resume-failed" : "start-failed");
+      setStatus(wasStarted ? RESUME_ERROR : START_ERROR);
       updateControls();
     }
   }
@@ -873,6 +882,11 @@
     },
     failNextAudioStartForTest() {
       state.nextAudioStartFailure = true;
+      return true;
+    },
+    failNextAudioResumeForTest() {
+      if (!state.started || !state.paused || !state.audioContext) return false;
+      state.nextAudioResumeFailure = true;
       return true;
     },
     schedulerProbe,
