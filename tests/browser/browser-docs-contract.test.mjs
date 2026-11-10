@@ -198,3 +198,58 @@ test("browser guide records the exact route identity, scope, and entry-point lin
   const errors = validateDocumentation(readInputs());
   assert.deepEqual(errors, [], errors.join("\n"));
 });
+
+test("documentation controls reject one-fault identity, link, and scope drift", () => {
+  const guideInputs = readInputs();
+
+  const changedCore = readInputs();
+  changedCore["scripts/check-browser-package.sh"] =
+    changedCore["scripts/check-browser-package.sh"].replace(
+      "-DEXPECTED_MUHTARI_SOURCE_REVISION=d58f125297c4d63a7a8108112a5eafff6f53a76a",
+      "-DEXPECTED_MUHTARI_SOURCE_REVISION=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    );
+  assert.ok(validateDocumentation(changedCore).some(error => error.includes("core source revision")),
+    "a changed Muhtari source pin must be rejected against the unchanged guide");
+
+  const changedBrowser = readInputs();
+  changedBrowser["scripts/check-browser-package.sh"] =
+    changedBrowser["scripts/check-browser-package.sh"].replace(
+      "readonly CFT_VERSION='157.0.8103.50'",
+      "readonly CFT_VERSION='158.0.8103.50'",
+    );
+  assert.ok(validateDocumentation(changedBrowser).some(error => error.includes("browser version")),
+    "a changed browser pin must be rejected against the unchanged guide");
+
+  const changedFixture = readInputs();
+  changedFixture["scripts/check-browser-package.sh"] =
+    changedFixture["scripts/check-browser-package.sh"].replaceAll(
+      "136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    );
+  assert.ok(validateDocumentation(changedFixture).some(error => error.includes("fixture digest")),
+    "a changed generated-fixture digest must be rejected against the unchanged guide");
+
+  const brokenEntryLink = readInputs();
+  brokenEntryLink["README.md"] = brokenEntryLink["README.md"].replace(
+    "docs/browser-host.md", "docs/missing-browser-host.md");
+  assert.ok(validateDocumentation(brokenEntryLink).some(error => error.includes("README.md must link")),
+    "a broken README guide link must be rejected");
+
+  const missingSourceDistinction = readInputs();
+  missingSourceDistinction["docs/browser-host.md"] = guideInputs["docs/browser-host.md"].replace(
+    "A clean checkout is required, including no untracked files. The script refuses\na dirty checkout, records the source commit and tree, and builds from a\nread-only archive of that committed revision. This keeps the reported source\nidentity aligned with the files compiled by the container.",
+    "The report includes source information.",
+  );
+  assert.ok(validateDocumentation(missingSourceDistinction).some(error =>
+    error.includes("clean committed source") || error.includes("source commit")),
+  "removing the committed-source distinction must be rejected");
+
+  const missingLimitation = readInputs();
+  missingLimitation["docs/browser-host.md"] = guideInputs["docs/browser-host.md"].replace(
+    "Battery media is session-only and exists only in the live browser session. The route has no\n  browser save or snapshot path and does not qualify persistent battery or\n  machine-state recovery. Native snapshot evidence is described separately in\n  the [Muhtari profile](muhtari-profile.md); it does not transfer to this route.",
+    "Battery media is exercised by the browser route.",
+  );
+  assert.ok(validateDocumentation(missingLimitation).some(error =>
+    error.includes("session-only battery") || error.includes("no browser save or snapshot")),
+  "omitting the browser battery and persistence limits must be rejected");
+});
