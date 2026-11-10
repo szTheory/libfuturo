@@ -21,6 +21,8 @@
     ["ArrowUp", 0x10], ["ArrowDown", 0x20], ["ArrowLeft", 0x40],
     ["ArrowRight", 0x80], [" ", 0x01],
   ]);
+  const ORACLE_AUDIO_SAMPLE_COUNTS = [54, 801, 801, 800, 801, 800, 801, 800,
+    801, 800, 801, 801, 800, 801, 800];
   const palette = new Uint32Array([0,1973790,3355443,4539717,5723991,6776679,7763574,8750469,9671571,10592673,11513775,12369084,13224393,14079702,14935011,15724527,2561280,3812096,4996608,6115328,7168256,8155136,9142016,10063360,10984471,11840045,12760896,13616210,14405986,15261298,16050817,16775055,4521984,5640192,6694912,7748352,8736000,9657856,10579456,11500817,12356648,13212220,14067790,14923103,15712878,16502654,16768140,16771226,5570560,6619136,7671552,8660736,9583360,10505238,11427116,12283199,13139025,13994849,14850417,15640448,16430479,16761501,16764842,16767928,5701632,6750208,7798808,8722222,9710913,10633298,11489635,12411507,13267586,14123408,14913438,15703468,16559033,16758982,16762579,16765664,4849717,5963847,7012441,7999849,8988792,9911431,10833557,11755171,12611249,13467070,14322891,15112920,15902948,16758513,16761853,16765183,3080295,4325495,5439622,6560148,7548834,8536752,9524157,10446026,11367383,12223203,13079024,13934588,14724351,15579903,16369663,16766207,131,1900690,3282080,4533165,5652155,6705352,7758037,8745185,9666542,10587898,11508991,12364543,13219839,14075135,14864895,15720191,136,5783,404901,2179250,3494335,4743884,5861849,6914534,7901170,8887806,9808895,10729727,11650559,12505855,13361151,14216191,6775,12422,17300,21666,1533104,2979005,4228042,5345751,6463459,7515632,8502012,9422847,10343679,11264511,12119551,13040127,12111,16992,21616,25727,29837,1933980,3314089,4562871,5680580,6732497,7784414,8770794,9691638,10612223,11532799,12386303,15117,19749,23865,27979,359516,2132844,3512699,4695946,5813656,6865574,7917492,8838081,9824462,10745051,11599847,12517363,15360,19968,24064,224770,2063646,3443763,4627014,5810263,6862439,7848823,8835205,9755796,10676642,11597231,12451773,13303754,13056,17920,1464064,2909952,4159232,5342464,6394893,7447078,8433466,9420108,10340956,11196012,12116859,12971914,13827224,14614438,1188096,2700544,4016128,5200128,6252800,7305216,8292096,9278720,10199835,11120944,11976259,12831573,13686885,14541940,15331715,16186770,3735552,4922880,6042368,7030016,8082944,9004800,9991680,10913024,11768604,12624178,13479748,14335061,15190374,15980149,16769924,16773011]);
 
   const fileInput = document.querySelector("#content-file");
@@ -59,6 +61,17 @@
     frameAdvancing: false,
     trustedStart: false,
     userActivation: false,
+    audioContext: null,
+    audioAnalyser: null,
+    audioQueue: [],
+    audioFramesProduced: 0,
+    audioOracleFramesVerified: 0,
+    audioOracleLastValid: false,
+    audioBufferHistory: [],
+    audioQueuePeakFrames: 0,
+    audioQueuePeakSamples: 0,
+    audioSourcesStopped: 0,
+    nextAudioTime: 0,
     audioRate: 0,
     audioRms: 0,
     visibilityEvents: [],
@@ -213,6 +226,15 @@
       input_buttons: state.inputButtons,
       input_samples: [...state.inputSamples],
       input_transition_calls: Module._lfweb_input_transition_count(),
+      audio_frames_produced: state.audioFramesProduced,
+      audio_oracle_frames_verified: state.audioOracleFramesVerified,
+      audio_oracle_last_valid: state.audioOracleLastValid,
+      audio_buffer_history: [...state.audioBufferHistory],
+      audio_queue_frames: state.audioQueue.length,
+      audio_queue_samples: audioQueueSamples(),
+      audio_queue_peak_frames: state.audioQueuePeakFrames,
+      audio_queue_peak_samples: state.audioQueuePeakSamples,
+      audio_sources_stopped: state.audioSourcesStopped,
       last_load_status: state.loadStatus,
       last_load_accepted: state.lastLoadAccepted,
       content_loaded: Module._lfweb_content_loaded() === 1,
@@ -286,8 +308,12 @@
         const now = BigInt(Math.round(timestampMs * 1000)) * FRAME_DENOMINATOR;
         if (nextDeadline === null) nextDeadline = now;
         if (now < nextDeadline) return false;
-        // Anchor the next deadline to this callback. Delayed callbacks never catch up.
-        nextDeadline = now + FRAME_STEP_SCALED_MICROSECONDS;
+        // Carry the rational phase forward. If we missed deadlines, resume one interval
+        // after this callback instead of running catch-up work.
+        const followingDeadline = nextDeadline + FRAME_STEP_SCALED_MICROSECONDS;
+        nextDeadline = followingDeadline <= now
+          ? now + FRAME_STEP_SCALED_MICROSECONDS
+          : followingDeadline;
         return true;
       },
     };
@@ -297,6 +323,11 @@
     const gate = createRationalFrameGate();
     const timestamps = [0, 10, 17, 20, 34];
     const due = timestamps.map(timestamp => gate.due(timestamp));
+    const displayGate = createRationalFrameGate();
+    let displayAdvances = 0;
+    for (let index = 0; index <= 60; index += 1) {
+      if (displayGate.due(index * 1000 / 60)) displayAdvances += 1;
+    }
     const delayedGate = createRationalFrameGate();
     const delayedOnce = delayedGate.due(0) && delayedGate.due(100);
     const delayedNext = delayedGate.due(100.01);
@@ -323,6 +354,7 @@
     }
     return {
       due,
+      sixty_hz_advances: displayAdvances,
       advances,
       maxConcurrent,
       delayed_once: delayedOnce,
@@ -331,8 +363,120 @@
     };
   }
 
+  function audioQueueSamples() {
+    return state.audioQueue.reduce((total, entry) => total + entry.samples, 0);
+  }
+
+  function refreshAudioQueueState() {
+    const samples = audioQueueSamples();
+    state.activeAudio = state.audioQueue.length > 0 &&
+      state.audioContext?.state === "running";
+    state.audioQueuePeakFrames = Math.max(state.audioQueuePeakFrames, state.audioQueue.length);
+    state.audioQueuePeakSamples = Math.max(state.audioQueuePeakSamples, samples);
+  }
+
+  function retireAudioEntry(entry) {
+    const index = state.audioQueue.indexOf(entry);
+    if (index === -1) return;
+    state.audioQueue.splice(index, 1);
+    entry.retired = true;
+    entry.source.onended = null;
+    try { entry.source.stop(); } catch {}
+    try { entry.source.disconnect(); } catch {}
+    state.audioSourcesStopped += 1;
+    refreshAudioQueueState();
+  }
+
+  function retireAllAudio() {
+    for (const entry of [...state.audioQueue]) retireAudioEntry(entry);
+    state.nextAudioTime = state.audioContext?.currentTime ?? 0;
+    state.activeAudio = false;
+  }
+
+  function captureAudioGraphActivity(audio) {
+    if (!state.audioAnalyser || audio.state !== "running") return;
+    const values = new Float32Array(state.audioAnalyser.fftSize);
+    state.audioAnalyser.getFloatTimeDomainData(values);
+    let sumSquares = 0;
+    for (const value of values) sumSquares += value * value;
+    state.audioRms = Math.max(state.audioRms, Math.sqrt(sumSquares / values.length));
+  }
+
+  function queuePublicAudio(audio) {
+    if (!audio || audio.state !== "running" || audio.sampleRate !== 48000) {
+      throw new Error("audio context is not running at the profile rate");
+    }
+    const frameIndex = state.audioFramesProduced;
+    const sampleCount = Module._lfweb_audio_sample_count();
+    const expectedCount = frameIndex < ORACLE_AUDIO_SAMPLE_COUNTS.length
+      ? ORACLE_AUDIO_SAMPLE_COUNTS[frameIndex]
+      : null;
+    if (sampleCount <= 0 || sampleCount > 801 ||
+        (expectedCount !== null && sampleCount !== expectedCount) ||
+        (expectedCount === null && sampleCount !== 800 && sampleCount !== 801)) {
+      throw new Error("public PCM sample count differs from the frozen Muhtari oracle");
+    }
+    const oracleValid = Module._lfweb_audio_oracle_valid() === 1;
+    if (!oracleValid) throw new Error("public PCM failed the independent Muhtari oracle");
+    state.audioOracleLastValid = true;
+    state.audioOracleFramesVerified += 1;
+
+    const pointer = Module._lfweb_audio_buffer();
+    const samples = Module.HEAP16.slice(pointer >>> 1, (pointer >>> 1) + sampleCount);
+    const buffer = audio.createBuffer(1, samples.length, 48000);
+    if (buffer.sampleRate !== 48000 || buffer.numberOfChannels !== 1 ||
+        buffer.length !== sampleCount) {
+      throw new Error("browser created an AudioBuffer outside the profile format");
+    }
+    const channel = buffer.getChannelData(0);
+    for (let index = 0; index < samples.length; index += 1) {
+      channel[index] = samples[index] / 32768;
+    }
+
+    while (state.audioQueue.length >= 4 ||
+        audioQueueSamples() + sampleCount > 3204) {
+      retireAudioEntry(state.audioQueue[0]);
+    }
+    const source = audio.createBufferSource();
+    source.buffer = buffer;
+    source.loop = false;
+    source.connect(state.audioAnalyser);
+    const when = Math.max(audio.currentTime, state.nextAudioTime);
+    const entry = { source, samples: sampleCount, when, retired: false };
+    source.onended = () => {
+      if (entry.retired) return;
+      const index = state.audioQueue.indexOf(entry);
+      if (index !== -1) state.audioQueue.splice(index, 1);
+      entry.retired = true;
+      try { source.disconnect(); } catch {}
+      refreshAudioQueueState();
+    };
+    state.audioQueue.push(entry);
+    state.nextAudioTime = when + buffer.duration;
+    source.start(when);
+    state.audioFramesProduced += 1;
+    state.audioRate = buffer.sampleRate;
+    state.audioBufferHistory.push({
+      sample_rate: buffer.sampleRate,
+      channels: buffer.numberOfChannels,
+      length: buffer.length,
+    });
+    if (state.audioBufferHistory.length > 64) state.audioBufferHistory.shift();
+    refreshAudioQueueState();
+    captureAudioGraphActivity(audio);
+  }
+
+  function connectAudioGraph(audio) {
+    if (state.audioAnalyser) return;
+    const analyser = audio.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.connect(audio.destination);
+    state.audioAnalyser = analyser;
+  }
+
   function advanceGuestFrame() {
-    if (state.frameAdvancing || !state.started || state.paused || state.stopped) return false;
+    if (state.frameAdvancing || !state.started || state.paused || state.stopped ||
+        !state.audioContext || state.audioContext.state !== "running") return false;
     state.frameAdvancing = true;
     try {
       const before = Module._lfweb_progress();
@@ -343,6 +487,7 @@
         throw new Error("public guest frame failed validation");
       }
       copyAndRenderFrame();
+      queuePublicAudio(state.audioContext);
       state.inputSamples.push(Module._lfweb_last_sampled_buttons());
       if (state.inputSamples.length > 64) state.inputSamples.shift();
       return true;
@@ -356,6 +501,7 @@
     state.frameHandle = requestAnimationFrame(timestamp => {
       if (generation !== state.generation || state.paused || state.stopped || !state.started) return;
       if (state.frameGate.due(timestamp)) advanceGuestFrame();
+      captureAudioGraphActivity(state.audioContext);
       scheduleGuestFrame(generation);
     });
   }
@@ -374,42 +520,20 @@
     state.paused = true;
   }
 
-  async function playPublicAudio(audio) {
-    const sampleCount = Module._lfweb_audio_sample_count();
-    const pointer = Module._lfweb_audio_buffer();
-    if (sampleCount !== 54 || sampleCount > 801) throw new Error("invalid public audio extent");
-    const samples = Module.HEAP16.slice(pointer >>> 1, (pointer >>> 1) + sampleCount);
-    if (audio.sampleRate !== 48000) throw new Error("audio context rate differs from the profile");
-    if (audio.state !== "running") throw new Error("audio context did not enter running state");
-
-    const buffer = audio.createBuffer(1, samples.length, 48000);
-    const channel = buffer.getChannelData(0);
-    let peak = 0;
-    for (let index = 0; index < samples.length; index += 1) {
-      channel[index] = samples[index] / 32768;
-      peak = Math.max(peak, Math.abs(channel[index]));
-    }
-    if (!(peak > 0)) throw new Error("public audio buffer is silent");
-    const analyser = audio.createAnalyser();
-    analyser.fftSize = 256;
-    const source = audio.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
-    source.connect(analyser);
-    analyser.connect(audio.destination);
-    source.start();
-    state.activeAudio = true;
-    await new Promise(resolve => setTimeout(resolve, 40));
-    const values = new Float32Array(analyser.fftSize);
-    analyser.getFloatTimeDomainData(values);
-    let sumSquares = 0;
-    for (const value of values) sumSquares += value * value;
-    state.audioRms = Math.sqrt(sumSquares / values.length);
-    source.stop(audio.currentTime + 0.05);
-    source.disconnect();
-    analyser.disconnect();
-    state.activeAudio = false;
-    state.audioRate = audio.sampleRate;
+  function observeAudioState(audio) {
+    audio.addEventListener("statechange", () => {
+      if (audio.state === "running" || !state.started) return;
+      const wasAdvancing = !state.paused;
+      pauseGuestLoop();
+      clearHeldInput();
+      retireAllAudio();
+      if (wasAdvancing) state.lifecycle.push("audio-interrupted");
+      if (!document.hidden) {
+        startButton.disabled = false;
+        startButton.textContent = "Resume session";
+        setStatus("Audio paused. Select Resume session to continue.");
+      }
+    });
   }
 
   async function onStart(event) {
@@ -427,17 +551,18 @@
       if (!audio || audio.state === "closed") {
         audio = new AudioContext({ sampleRate: 48000 });
         state.audioContext = audio;
+        observeAudioState(audio);
       }
       const resume = audio.resume();
       if (audio.sampleRate !== 48000) throw new Error("audio context rate differs from the profile");
       await resume;
       if (audio.state !== "running") throw new Error("audio context did not enter running state");
+      connectAudioGraph(audio);
       if (!state.started) {
         state.started = true;
         state.paused = false;
         state.stopped = false;
         if (!advanceGuestFrame()) throw new Error("public guest advance failed");
-        await playPublicAudio(audio);
         state.lifecycle.push("started");
       } else if (state.paused) {
         state.lifecycle.push("resumed");
@@ -462,8 +587,8 @@
     state.lifecycle.push(document.hidden ? "hidden" : "visible");
     if (document.hidden && state.started) {
       pauseGuestLoop();
-      state.activeAudio = false;
       clearHeldInput();
+      retireAllAudio();
       if (state.audioContext && state.audioContext.state === "running") {
         void state.audioContext.suspend();
       }
@@ -480,8 +605,8 @@
   function onPageHide(event) {
     state.lifecycle.push(event.persisted ? "pagehide-persisted" : "pagehide");
     pauseGuestLoop();
-    state.activeAudio = false;
     clearHeldInput();
+    retireAllAudio();
     if (state.audioContext && state.audioContext.state === "running") {
       void state.audioContext.suspend();
     }
@@ -527,6 +652,7 @@
     },
     report,
     schedulerProbe,
+    audioContext: () => state.audioContext,
     rawFrame,
     canvasPixels,
     canvasBlank,
