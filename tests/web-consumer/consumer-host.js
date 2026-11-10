@@ -70,6 +70,7 @@
     frameAdvancing: false,
     trustedStart: false,
     userActivation: false,
+    startAttempts: 0,
     audioContext: null,
     audioResumePending: false,
     audioContextsCreated: 0,
@@ -82,6 +83,7 @@
     audioQueuePeakFrames: 0,
     audioQueuePeakSamples: 0,
     audioSourcesStopped: 0,
+    nextAudioStartFailure: false,
     nextAudioTime: 0,
     audioRate: 0,
     audioRms: 0,
@@ -104,6 +106,7 @@
   }
 
   const FILE_ERROR = "This A78 file could not be loaded. Choose a non-empty .a78 file within the 1,048,704-byte limit that the selected profile supports, then try again.";
+  const START_ERROR = "This session could not start. Select Start session to try again.";
   const RUNTIME_ERROR = "This session could not continue. Select Stop session to end it, then choose the A78 file again to start a new session. Stopping discards in-memory battery changes.";
 
   function updateControls() {
@@ -311,6 +314,7 @@
       destroy_calls: Module._lfweb_destroy_call_count(),
       trusted_start: state.trustedStart,
       user_activation: state.userActivation,
+      start_attempts: state.startAttempts,
       audio_rate: state.audioRate,
       audio_graph_rms: state.audioRms,
       audio_context_state: state.audioContext ? state.audioContext.state : "none",
@@ -513,6 +517,7 @@
     if (!oracleValid) throw new Error("public PCM failed the independent Muhtari oracle");
     state.audioOracleLastValid = true;
     state.audioOracleFramesVerified += 1;
+    state.audioFramesProduced += 1;
 
     const pointer = Module._lfweb_audio_buffer();
     const samples = Module.HEAP16.slice(pointer >>> 1, (pointer >>> 1) + sampleCount);
@@ -548,8 +553,6 @@
     };
     state.audioQueue.push(entry);
     state.nextAudioTime = when + buffer.duration;
-    source.start(when);
-    state.audioFramesProduced += 1;
     state.audioRate = buffer.sampleRate;
     state.audioBufferHistory.push({
       sample_rate: buffer.sampleRate,
@@ -557,6 +560,11 @@
       length: buffer.length,
     });
     if (state.audioBufferHistory.length > 64) state.audioBufferHistory.shift();
+    if (state.nextAudioStartFailure) {
+      state.nextAudioStartFailure = false;
+      throw new Error("injected AudioBufferSource.start failure");
+    }
+    source.start(when);
     refreshAudioQueueState();
     captureAudioGraphActivity(audio);
   }
@@ -710,6 +718,7 @@
   }
 
   async function onStart(event) {
+    state.startAttempts += 1;
     if (!event.isTrusted || !navigator.userActivation?.isActive ||
         !state.lastLoadAccepted || state.stopped) {
       setStatus("Select a valid game before starting a session.");
@@ -751,10 +760,14 @@
       state.audioResumePending = false;
       pauseGuestLoop();
       clearHeldInput();
-      state.lifecycle.push("start-failed");
       state.started = false;
       state.paused = false;
-      setStatus(FILE_ERROR);
+      retireAllAudio();
+      if (state.audioContext && state.audioContext.state === "running") {
+        try { await state.audioContext.suspend(); } catch {}
+      }
+      state.lifecycle.push("start-failed");
+      setStatus(START_ERROR);
       updateControls();
     }
   }
@@ -818,11 +831,11 @@
   canvas.addEventListener("blur", clearHeldInput);
   window.addEventListener("blur", clearHeldInput);
   canvas.addEventListener("keydown", event => {
-    if (KEY_BUTTONS.has(event.key) && !event.repeat && !heldKeys.has(event.key)) {
-      event.preventDefault();
-      heldKeys.add(event.key);
-      applyInput(heldButtonMask());
-    }
+    if (!KEY_BUTTONS.has(event.key)) return;
+    event.preventDefault();
+    if (event.repeat || heldKeys.has(event.key)) return;
+    heldKeys.add(event.key);
+    applyInput(heldButtonMask());
   });
   canvas.addEventListener("keyup", event => {
     if (KEY_BUTTONS.has(event.key)) {
@@ -856,6 +869,10 @@
     failNextFrameForTest() {
       if (!state.started || state.paused || state.stopped) return false;
       state.nextRuntimeError = true;
+      return true;
+    },
+    failNextAudioStartForTest() {
+      state.nextAudioStartFailure = true;
       return true;
     },
     schedulerProbe,
