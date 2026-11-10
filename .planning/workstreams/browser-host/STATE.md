@@ -5,11 +5,11 @@ milestone_name: Browser Host Real-Core Proof
 current_phase: 2
 current_phase_name: Real Browser Host
 status: planning
-stopped_at: Completed Phase 01; Phase 02 is next but not started
-last_updated: "2026-11-09T23:03:07.284Z"
+stopped_at: Phase 2 UI-SPEC approved
+last_updated: "2026-11-10T00:08:07.932Z"
 last_activity: 2026-11-09
 last_activity_desc: Phase 1 complete, transitioned to Phase 2
-state_head: a28cccd03bc47e0b066aca668c99e00a6b45d85a
+state_head: 9173ec433fa47800532a933e18812a30770ebc8d
 progress:
   total_phases: 3
   completed_phases: 1
@@ -91,9 +91,9 @@ None in this workstream beyond the selected roadmap.
 
 ## Session Continuity
 
-Last session: 2026-11-09T23:03:07.233Z
-Stopped at: Completed Phase 01; Phase 02 is next but not started
-Resume file: .planning/workstreams/browser-host/ROADMAP.md
+Last session: 2026-11-10T00:08:07.853Z
+Stopped at: Phase 2 UI-SPEC approved
+Resume file: .planning/workstreams/browser-host/phases/02-real-browser-host/02-UI-SPEC.md
 
-Next command after milestone review: $gsd-discuss-phase 2 --ws browser-host — discuss the real browser host scope using the completed Phase 1 consumer route.
-Durability: Phase 1 implementation, verification evidence and workstream status are committed; Phase 2 is not started.
+Next command: $gsd-plan-phase 2 --ws browser-host — create the Phase 2 implementation plan using the settled context, approved UI contract, and Phase 2 research.
+Durability: Phase 1 implementation, verification evidence, Phase 2 decisions, and the approved Phase 2 UI contract are committed; Phase 2 implementation has not started.
