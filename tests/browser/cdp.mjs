@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { execFile, spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, createWriteStream } from "node:fs";
@@ -169,12 +169,36 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
   if (scenario === "host-content") {
     const content = browserPayload.results.content;
     if (!content || content.result !== "pass" || content.profile_first !== true ||
-        content.empty_read_delta !== 0 || content.empty_copy_delta !== 0 ||
-        content.empty_load_delta !== 0 || content.oversized_read_delta !== 0 ||
-        content.oversized_copy_delta !== 0 || content.oversized_load_delta !== 0 ||
-        content.malformed_progress_delta !== 0 || content.truncated_progress_delta !== 0 ||
-        content.valid_retry !== true || content.privacy_clean !== true ||
-        content.minimized_hidden !== true || content.restored_visible !== true ||
+        content.initialize_profile_queries !== 1 ||
+        !(content.first_read_profile_queries_before > content.initialize_profile_queries) ||
+        content.first_read_count_before !== 0 || content.first_read_profile_gate_before !== true ||
+        !Array.isArray(content.profile_gate_before_reads) ||
+        content.profile_gate_before_reads.length !== 3 ||
+        content.profile_gate_before_reads.some(value => value !== true) ||
+        content.empty_read_delta !== 0 || content.empty_wasm_copy_delta !== 0 ||
+        content.empty_copy_delta !== 0 || content.empty_load_delta !== 0 ||
+        content.empty_progress_delta !== 0 || content.empty_advance_delta !== 0 ||
+        content.oversized_read_delta !== 0 ||
+        content.oversized_wasm_copy_delta !== 0 || content.oversized_copy_delta !== 0 ||
+        content.oversized_load_delta !== 0 || content.oversized_progress_delta !== 0 ||
+        content.oversized_advance_delta !== 0 ||
+        content.malformed_read_delta !== 1 || content.malformed_wasm_copy_delta !== 1 ||
+        content.malformed_copy_delta !== 1 || content.malformed_load_delta !== 1 ||
+        content.malformed_progress_delta !== 0 || content.malformed_advance_delta !== 0 ||
+        content.malformed_canvas_blank !== true ||
+        content.malformed_generic_status !== true ||
+        content.truncated_read_delta !== 1 || content.truncated_wasm_copy_delta !== 1 ||
+        content.truncated_copy_delta !== 1 || content.truncated_load_delta !== 1 ||
+        content.truncated_progress_delta !== 0 || content.truncated_advance_delta !== 0 ||
+        content.truncated_canvas_blank !== true ||
+        content.truncated_generic_status !== true || content.valid_retry !== true ||
+        content.valid_retry_load_delta !== 1 || content.valid_retry_frame_oracle !== true ||
+        content.start_trusted !== true || content.user_activation !== true ||
+        content.privacy_clean !== true || content.request_scan_complete !== true ||
+        content.request_methods_get_only !== true || content.request_urls_clean !== true ||
+        content.storage_clean !== true || content.minimized_hidden !== true ||
+        content.restored_visible !== true || content.same_origin_bfcache !== true ||
+        typeof content.bfcache_persisted !== "boolean" ||
         !Number.isFinite(content.audio_graph_rms) || content.audio_graph_rms <= 0) {
       throw new Error("installed browser content scenario failed refusal, retry, privacy, or lifecycle checks");
     }
@@ -338,6 +362,341 @@ async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
   }
 }
 
+function readCounters(report) {
+  return {
+    reads: report.reads,
+    wasmCopies: report.wasm_copy_count,
+    copies: report.copies,
+    loads: report.loads,
+    advances: report.advances,
+    progress: report.progress,
+  };
+}
+
+function counterDelta(after, before, key) {
+  return after[key] - before[key];
+}
+
+async function selectContentFile(cdp, filePath, expectedSelection, label) {
+  const before = await evaluate(cdp, "window.LibFuturoHost.report()");
+  await setInputFile(cdp, filePath);
+  const after = await waitForValue(
+    cdp,
+    "window.LibFuturoHost.report()",
+    value => value.selections === before.selections + 1 &&
+      value.last_selection === expectedSelection,
+    label,
+  );
+  return { before, after };
+}
+
+function collectBfcacheReasons(value, reasons = []) {
+  if (!value || typeof value !== "object") return reasons;
+  if (typeof value.reason === "string") reasons.push(value.reason);
+  if (Array.isArray(value.notRestoredExplanations)) {
+    for (const explanation of value.notRestoredExplanations) {
+      if (typeof explanation?.reason === "string") reasons.push(explanation.reason);
+    }
+  }
+  if (Array.isArray(value.children)) {
+    for (const child of value.children) collectBfcacheReasons(child, reasons);
+  }
+  if (value.explanationTree) collectBfcacheReasons(value.explanationTree, reasons);
+  return reasons;
+}
+
+async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigin,
+                              packageInfo, pagePayload, evidenceDir, requestLog,
+                              browserRequestObservations, browserConsoleObservations,
+                              browserNetworkErrors, browserConsoleErrors, protocolErrors,
+                              bfcacheNotUsed) {
+  const inputDir = mkdtempSync(path.join(evidenceDir, "content-input-"));
+  const canary = `LFWEB-CANARY-${randomBytes(12).toString("hex")}`;
+  const canaryPayload = `${canary}-PRIVATE-CONTENT`;
+  const markers = [
+    canary,
+    canaryPayload,
+    Buffer.from(canaryPayload).toString("hex"),
+    Buffer.from(canaryPayload).toString("base64"),
+    sha256(Buffer.from(canaryPayload)),
+  ];
+  try {
+    const fixtureValues = await evaluate(cdp, "window.LibFuturoHost.fixtureBytes()");
+    if (!Array.isArray(fixtureValues) || fixtureValues.length !== 16512) {
+      throw new Error("generated diagnostic fixture is unavailable for content probes");
+    }
+    const fixture = Buffer.from(fixtureValues);
+    const emptyPath = path.join(inputDir, `${canary}-empty.a78`);
+    const oversizedPath = path.join(inputDir, `${canary}-oversized.a78`);
+    const malformedPath = path.join(inputDir, `${canary}-malformed.a78`);
+    const truncatedPath = path.join(inputDir, `${canary}-truncated.a78`);
+    const validPath = path.join(inputDir, `${canary}-valid-retry.a78`);
+    writeFileSync(emptyPath, Buffer.alloc(0), { mode: 0o600 });
+    const oversized = Buffer.alloc(1_048_705, 0x41);
+    Buffer.from(canaryPayload).copy(oversized);
+    writeFileSync(oversizedPath, oversized, { mode: 0o600 });
+    const malformed = Buffer.alloc(256, 0x45);
+    Buffer.from(canaryPayload).copy(malformed);
+    writeFileSync(malformedPath, malformed, { mode: 0o600 });
+    const truncated = Buffer.from(fixture.subarray(0, fixture.length - 1));
+    Buffer.from(canaryPayload).copy(truncated, 128);
+    writeFileSync(truncatedPath, truncated, { mode: 0o600 });
+    markers.push(
+      sha256(Buffer.alloc(0)),
+      sha256(oversized),
+      sha256(malformed),
+      sha256(truncated),
+    );
+    writeFileSync(validPath, fixture, { mode: 0o600 });
+
+    const empty = await selectContentFile(cdp, emptyPath, "empty", "zero-byte refusal");
+    const emptyBefore = readCounters(empty.before);
+    const emptyAfter = readCounters(empty.after);
+    const emptyReadDelta = counterDelta(emptyAfter, emptyBefore, "reads");
+    const emptyWasmCopyDelta = counterDelta(emptyAfter, emptyBefore, "wasmCopies");
+    const emptyCopyDelta = counterDelta(emptyAfter, emptyBefore, "copies");
+    const emptyLoadDelta = counterDelta(emptyAfter, emptyBefore, "loads");
+    const emptyProgressDelta = counterDelta(emptyAfter, emptyBefore, "progress");
+    const emptyAdvanceDelta = counterDelta(emptyAfter, emptyBefore, "advances");
+
+    const oversizedFile = await selectContentFile(
+      cdp, oversizedPath, "oversized", "over-limit refusal",
+    );
+    const oversizedBefore = readCounters(oversizedFile.before);
+    const oversizedAfter = readCounters(oversizedFile.after);
+    const oversizedReadDelta = counterDelta(oversizedAfter, oversizedBefore, "reads");
+    const oversizedWasmCopyDelta = counterDelta(oversizedAfter, oversizedBefore, "wasmCopies");
+    const oversizedCopyDelta = counterDelta(oversizedAfter, oversizedBefore, "copies");
+    const oversizedLoadDelta = counterDelta(oversizedAfter, oversizedBefore, "loads");
+    const oversizedProgressDelta = counterDelta(oversizedAfter, oversizedBefore, "progress");
+    const oversizedAdvanceDelta = counterDelta(oversizedAfter, oversizedBefore, "advances");
+
+    const malformedFile = await selectContentFile(
+      cdp, malformedPath, "load-refused", "malformed under-limit refusal",
+    );
+    const malformedBefore = readCounters(malformedFile.before);
+    const malformedAfter = readCounters(malformedFile.after);
+    const malformedCanvasBlank = await evaluate(cdp, "window.LibFuturoHost.canvasBlank()");
+    const malformedGenericStatus = await evaluate(cdp,
+      "document.querySelector('#status').textContent === 'This file could not be loaded. Choose another .a78 file.'");
+
+    const truncatedFile = await selectContentFile(
+      cdp, truncatedPath, "load-refused", "truncated under-limit refusal",
+    );
+    const truncatedBefore = readCounters(truncatedFile.before);
+    const truncatedAfter = readCounters(truncatedFile.after);
+    const truncatedCanvasBlank = await evaluate(cdp, "window.LibFuturoHost.canvasBlank()");
+    const truncatedGenericStatus = await evaluate(cdp,
+      "document.querySelector('#status').textContent === 'This file could not be loaded. Choose another .a78 file.'");
+
+    const valid = await selectContentFile(cdp, validPath, "loaded", "valid fixture retry");
+    const validBefore = readCounters(valid.before);
+    const validAfter = readCounters(valid.after);
+    const validLoaded = validAfter.reads === validBefore.reads + 1 &&
+      validAfter.wasmCopies === validBefore.wasmCopies + 1 &&
+      validAfter.copies === validBefore.copies + 1 &&
+      validAfter.loads === validBefore.loads + 1 &&
+      validAfter.progress === 0 && valid.after.last_load_accepted === true;
+    if (!validLoaded) {
+      const diagnostic = {
+        before: validBefore,
+        after: validAfter,
+        selection: valid.after.last_selection,
+        load_accepted: valid.after.last_load_accepted,
+        load_status: valid.after.last_load_status,
+      };
+      throw new Error("valid fixture retry did not pass the public load boundary: " +
+        JSON.stringify(diagnostic));
+    }
+
+    await clickTrusted(cdp, "#start-session");
+    const started = await waitForValue(
+      cdp,
+      "window.LibFuturoHost.report()",
+      value => value.started && value.progress === 1,
+      "content retry Start and public audio graph",
+    );
+    const frame = await evaluate(cdp,
+      "({raw:window.LibFuturoHost.rawFrame(),canvas:window.LibFuturoHost.canvasPixels()})");
+    const expectedRaw = expectedFirstRawFrame();
+    const validFrame = sameArray(frame.raw, expectedRaw) &&
+      sameArray(frame.canvas, expectedFirstCanvasFrame(expectedRaw));
+
+    const protocolResponse = await fetch(`http://127.0.0.1:${browserPort}/json/protocol`, {
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!protocolResponse.ok) throw new Error("pinned browser CDP protocol description unavailable");
+    const protocol = await protocolResponse.json();
+    const browserDomain = protocol.domains?.find(domain => domain.domain === "Browser");
+    const commands = new Set((browserDomain?.commands ?? []).map(command => command.name));
+    if (!commands.has("getWindowForTarget") || !commands.has("setWindowBounds")) {
+      throw new Error("pinned browser lacks the required minimize and restore CDP commands");
+    }
+    const windowInfo = await browserCdp.send("Browser.getWindowForTarget", { targetId });
+    let minimizedReport;
+    let restoredReport;
+    try {
+      await browserCdp.send("Browser.setWindowBounds", {
+        windowId: windowInfo.windowId,
+        bounds: { windowState: "minimized" },
+      });
+      minimizedReport = await waitForValue(
+        cdp,
+        "window.LibFuturoHost.report()",
+        value => value.document_hidden && value.paused &&
+          value.visibility_events.includes("hidden"),
+        "browser-window minimize visibility transition",
+      );
+      await browserCdp.send("Browser.setWindowBounds", {
+        windowId: windowInfo.windowId,
+        bounds: { windowState: "normal" },
+      });
+      restoredReport = await waitForValue(
+        cdp,
+        "window.LibFuturoHost.report()",
+        value => !value.document_hidden && value.visibility_events.includes("visible"),
+        "browser-window restore visibility transition",
+      );
+    } finally {
+      await browserCdp.send("Browser.setWindowBounds", {
+        windowId: windowInfo.windowId,
+        bounds: { windowState: "normal" },
+      }).catch(() => {});
+    }
+    const minimizedHidden = minimizedReport.document_hidden === true &&
+      minimizedReport.paused === true &&
+      minimizedReport.visibility_events.includes("hidden");
+    const restoredVisible = restoredReport.document_hidden === false &&
+      restoredReport.visibility_events.includes("visible");
+
+    const sameOriginBefore = await evaluate(cdp, "location.origin");
+    await cdp.send("Page.navigate", { url: `${localOrigin}/next` });
+    await waitForValue(
+      cdp,
+      "({complete:document.body?.dataset.complete,result:document.body?.dataset.result,ready:!!window.LibFuturoHost?.report?.().ready})",
+      value => value?.complete === "true" && value.result === "pass" && value.ready === true,
+      "same-origin BFCache probe destination",
+      20_000,
+    );
+    const history = await cdp.send("Page.getNavigationHistory");
+    const previousEntry = history.entries?.[history.currentIndex - 1];
+    if (!previousEntry || new URL(previousEntry.url).origin !== sameOriginBefore) {
+      throw new Error("same-origin browser history entry unavailable for the BFCache probe");
+    }
+    await cdp.send("Page.navigateToHistoryEntry", { entryId: previousEntry.id });
+    await waitForValue(
+      cdp,
+      "({complete:document.body?.dataset.complete,result:document.body?.dataset.result,ready:!!window.LibFuturoHost?.report?.().ready})",
+      value => value?.complete === "true" && value.result === "pass" && value.ready === true,
+      "same-origin BFCache return",
+      20_000,
+    );
+    await delay(100);
+    const restoredPage = await evaluate(cdp, "({origin:location.origin,host:window.LibFuturoHost.report()})");
+    const bfcachePersisted = restoredPage.host.lifecycle.includes("pagehide-persisted") &&
+      restoredPage.host.lifecycle.includes("pageshow-persisted");
+    const bfcacheReasons = [...new Set(
+      bfcacheNotUsed.flatMap(event => collectBfcacheReasons(event)),
+    )].sort();
+    const sameOriginBfcache = restoredPage.origin === sameOriginBefore &&
+      sameOriginBefore === new URL(`${localOrigin}/`).origin;
+    const storageState = await evaluate(cdp,
+      "(async()=>({local:localStorage.length,session:sessionStorage.length,cookies:document.cookie.length,caches:typeof caches==='undefined'?-1:(await caches.keys()).length,databases:typeof indexedDB.databases==='function'?(await indexedDB.databases()).length:-1}))()");
+    const storageClean = storageState.local === 0 && storageState.session === 0 &&
+      storageState.cookies === 0 && storageState.caches === 0 && storageState.databases === 0;
+
+    const contentResult = {
+      result: "pass",
+      profile_first: started.profile_first,
+      initialize_profile_queries: valid.after.initialize_profile_queries,
+      first_read_profile_queries_before: malformedFile.after.first_read_profile_queries_before,
+      first_read_count_before: malformedFile.after.first_read_count_before,
+      first_read_profile_gate_before: malformedFile.after.first_read_profile_gate_before,
+      profile_queries_before_reads: valid.after.profile_queries_before_reads,
+      profile_gate_before_reads: valid.after.profile_gate_before_reads,
+      empty_read_delta: emptyReadDelta,
+      empty_wasm_copy_delta: emptyWasmCopyDelta,
+      empty_copy_delta: emptyCopyDelta,
+      empty_load_delta: emptyLoadDelta,
+      empty_progress_delta: emptyProgressDelta,
+      empty_advance_delta: emptyAdvanceDelta,
+      oversized_read_delta: oversizedReadDelta,
+      oversized_wasm_copy_delta: oversizedWasmCopyDelta,
+      oversized_copy_delta: oversizedCopyDelta,
+      oversized_load_delta: oversizedLoadDelta,
+      oversized_progress_delta: oversizedProgressDelta,
+      oversized_advance_delta: oversizedAdvanceDelta,
+      malformed_read_delta: counterDelta(malformedAfter, malformedBefore, "reads"),
+      malformed_wasm_copy_delta: counterDelta(malformedAfter, malformedBefore, "wasmCopies"),
+      malformed_copy_delta: counterDelta(malformedAfter, malformedBefore, "copies"),
+      malformed_load_delta: counterDelta(malformedAfter, malformedBefore, "loads"),
+      malformed_progress_delta: counterDelta(malformedAfter, malformedBefore, "progress"),
+      malformed_advance_delta: counterDelta(malformedAfter, malformedBefore, "advances"),
+      malformed_canvas_blank: malformedCanvasBlank,
+      malformed_generic_status: malformedGenericStatus,
+      truncated_read_delta: counterDelta(truncatedAfter, truncatedBefore, "reads"),
+      truncated_wasm_copy_delta: counterDelta(truncatedAfter, truncatedBefore, "wasmCopies"),
+      truncated_copy_delta: counterDelta(truncatedAfter, truncatedBefore, "copies"),
+      truncated_load_delta: counterDelta(truncatedAfter, truncatedBefore, "loads"),
+      truncated_progress_delta: counterDelta(truncatedAfter, truncatedBefore, "progress"),
+      truncated_advance_delta: counterDelta(truncatedAfter, truncatedBefore, "advances"),
+      truncated_canvas_blank: truncatedCanvasBlank,
+      truncated_generic_status: truncatedGenericStatus,
+      valid_retry: validLoaded && validFrame,
+      valid_retry_load_delta: counterDelta(validAfter, validBefore, "loads"),
+      valid_retry_frame_oracle: validFrame,
+      start_trusted: started.trusted_start,
+      user_activation: started.user_activation,
+      audio_rate: started.audio_rate,
+      audio_graph_rms: started.audio_graph_rms,
+      minimized_hidden: minimizedHidden,
+      restored_visible: restoredVisible,
+      same_origin_bfcache: sameOriginBfcache,
+      bfcache_persisted: bfcachePersisted,
+      bfcache_not_restored_reasons: bfcacheReasons,
+      bfcache_lifecycle: restoredPage.host.lifecycle,
+      request_scan_complete: false,
+      request_methods_get_only: false,
+      storage_clean: storageClean,
+    };
+    pagePayload.results.content = contentResult;
+    return {
+      pagePayload,
+      finalizePrivacy() {
+        const requestScanComplete = browserRequestObservations.every(
+          observation => observation.postDataComplete === true,
+        );
+        const requestMethodsGetOnly = browserRequestObservations.every(
+          observation => observation.method === "GET",
+        );
+        const requestUrlsClean = browserRequestObservations.every(
+          observation => observation.queryEmpty === true &&
+            observation.fragmentEmpty === true && observation.routeAllowed === true,
+        );
+        contentResult.request_scan_complete = requestScanComplete;
+        contentResult.request_methods_get_only = requestMethodsGetOnly;
+        contentResult.request_urls_clean = requestUrlsClean;
+        const material = JSON.stringify({
+          pagePayload,
+          requests: requestLog,
+          requestObservations: browserRequestObservations,
+          consoleObservations: browserConsoleObservations,
+          networkErrors: browserNetworkErrors,
+          consoleErrors: browserConsoleErrors,
+          protocolErrors,
+          storageState,
+        });
+        contentResult.privacy_clean = markers.every(marker => !material.includes(marker)) &&
+          !material.includes(inputDir) && requestScanComplete && requestMethodsGetOnly &&
+          requestUrlsClean &&
+          !Object.keys(contentResult).some(key => /user_(file|content).*(hash|sha)/i.test(key));
+      },
+    };
+  } finally {
+    rmSync(inputDir, { recursive: true, force: true });
+  }
+}
+
 async function stopBrowser(browser, logStream) {
   if (browser && browser.exitCode === null && browser.signalCode === null) {
     browser.kill("SIGTERM");
@@ -418,35 +777,54 @@ async function runBrowser() {
 
   const expectedResponses = new Map([
     ["/", { mime: "text/html", sha256: null }],
+    ["/next", { mime: "text/html", sha256: null }],
     ["/consumer-host.js", { mime: "text/javascript", sha256: hostControllerSha256 }],
     ["/consumer.js", { mime: "text/javascript", sha256: expectedConsumerHashes.javascript }],
     ["/consumer.wasm", { mime: "application/wasm", sha256: expectedConsumerHashes.wasm }],
   ]);
   const requestLog = [];
+  const browserRequestObservations = [];
+  const browserConsoleObservations = [];
   const browserNetworkErrors = [];
   const browserConsoleErrors = [];
   const protocolErrors = [];
+  const bfcacheNotUsed = [];
   const responseMeta = new Map();
   const observedResponseHashes = new Map();
   const pendingBodyReads = new Set();
   let localOrigin = "";
   const servedFiles = new Map([
     ["/", { file: artifactPaths.html, mime: "text/html; charset=utf-8" }],
+    ["/next", { file: artifactPaths.html, mime: "text/html; charset=utf-8" }],
     ["/consumer-host.js", { file: artifactPaths.host, mime: "text/javascript; charset=utf-8" }],
     ["/consumer.js", { file: artifactPaths.javascript, mime: "text/javascript; charset=utf-8" }],
     ["/consumer.wasm", { file: artifactPaths.wasm, mime: "application/wasm" }],
   ]);
   const server = createServer((request, response) => {
     const pathname = new URL(request.url ?? "/", localOrigin).pathname;
+    const parsedRequestUrl = new URL(request.url ?? "/", localOrigin);
+    browserRequestObservations.push({
+      url: request.url ?? "/",
+      method: request.method ?? "GET",
+      hasPostData: false,
+      postData: null,
+      postDataComplete: true,
+      queryEmpty: parsedRequestUrl.search === "",
+      fragmentEmpty: parsedRequestUrl.hash === "",
+      routeAllowed: parsedRequestUrl.pathname === "/favicon.ico" || expectedResponses.has(parsedRequestUrl.pathname),
+    });
+    const safePath = pathname === "/favicon.ico" || expectedResponses.has(pathname)
+      ? pathname
+      : "unmatched";
     if (pathname === "/favicon.ico") {
       response.writeHead(204, { "cache-control": "no-store" });
       response.end();
-      requestLog.push({ path: pathname, status: 204 });
+      requestLog.push({ path: safePath, status: 204 });
       return;
     }
     const served = servedFiles.get(pathname);
     if (request.method !== "GET" || !served) {
-      requestLog.push({ path: pathname, status: 404 });
+      requestLog.push({ path: safePath, status: 404 });
       response.writeHead(404, { "cache-control": "no-store" });
       response.end();
       return;
@@ -460,10 +838,11 @@ async function runBrowser() {
       "x-content-type-options": "nosniff",
     });
     response.end(bytes);
-    requestLog.push({ path: pathname, status: 200, mime: served.mime.split(";")[0], sha256: sha256(bytes) });
+    requestLog.push({ path: safePath, status: 200, mime: served.mime.split(";")[0], sha256: sha256(bytes) });
   });
 
   let cdp = null;
+  let browserCdp = null;
   let browser = null;
   let browserLog = null;
   let profileDir = "";
@@ -565,22 +944,62 @@ async function runBrowser() {
     const pageTarget = targets.find(target => target.type === "page" && target.webSocketDebuggerUrl);
     if (!pageTarget) throw new Error("pinned browser did not create a page target");
     cdp = await CdpConnection.connect(pageTarget.webSocketDebuggerUrl);
+    const versionResponse = await fetch(`http://127.0.0.1:${browserPort}/json/version`, {
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!versionResponse.ok) throw new Error("local browser CDP browser endpoint unavailable");
+    const browserVersion = await versionResponse.json();
+    if (typeof browserVersion.webSocketDebuggerUrl !== "string") {
+      throw new Error("pinned browser did not expose its browser-level CDP endpoint");
+    }
+    browserCdp = await CdpConnection.connect(browserVersion.webSocketDebuggerUrl);
     cdp.onEvent(message => {
       if (message.method === "Harness.protocolError") {
         protocolErrors.push({ kind: "invalid-cdp-message" });
       } else if (message.method === "Runtime.exceptionThrown") {
-        browserConsoleErrors.push({ kind: "exception", message: cleanMessage(message.params?.exceptionDetails?.text) });
-      } else if (message.method === "Runtime.consoleAPICalled" && message.params?.type === "error") {
-        browserConsoleErrors.push({ kind: "console", message: cleanMessage(message.params?.args?.map(arg => arg.value ?? arg.description ?? "").join(" ")) });
-      } else if (message.method === "Log.entryAdded" && message.params?.entry?.level === "error") {
-        browserConsoleErrors.push({ kind: "log", message: cleanMessage(message.params.entry.text) });
+        browserConsoleObservations.push(JSON.stringify(message.params?.exceptionDetails ?? {}));
+        browserConsoleErrors.push({ kind: "exception" });
+      } else if (message.method === "Runtime.consoleAPICalled") {
+        browserConsoleObservations.push(JSON.stringify(message.params ?? {}));
+        if (message.params?.type === "error") browserConsoleErrors.push({ kind: "console" });
+      } else if (message.method === "Log.entryAdded") {
+        browserConsoleObservations.push(JSON.stringify(message.params?.entry ?? {}));
+        if (message.params?.entry?.level === "error") browserConsoleErrors.push({ kind: "log" });
+      } else if (message.method === "Page.backForwardCacheNotUsed") {
+        bfcacheNotUsed.push(message.params ?? {});
       } else if (message.method === "Network.requestWillBeSent") {
         const requestId = message.params.requestId;
         const parsed = new URL(message.params.request.url);
-        if (parsed.origin !== localOrigin) {
-          browserNetworkErrors.push({ kind: "non-loopback-request", path: parsed.pathname });
+        const request = message.params.request;
+        const requestUrl = new URL(request.url);
+        const postData = typeof request.postData === "string" ? request.postData : null;
+        const postDataBytes = postData === null ? 0 : Buffer.byteLength(postData);
+        const postDataComplete = request.hasPostData !== true || postData !== null;
+        const postDataWithinBound = postDataBytes <= 1_048_704;
+        browserRequestObservations.push({
+          url: request.url,
+          method: request.method,
+          hasPostData: request.hasPostData === true || postData !== null,
+          postData: postData === null ? null : postData.slice(0, 1_048_704),
+          postDataComplete: postDataComplete && postDataWithinBound,
+          queryEmpty: requestUrl.search === "",
+          fragmentEmpty: requestUrl.hash === "",
+          routeAllowed: requestUrl.pathname === "/favicon.ico" || expectedResponses.has(requestUrl.pathname),
+        });
+        if (request.method !== "GET" || request.hasPostData === true || postData !== null) {
+          browserNetworkErrors.push({ kind: "unexpected-request-body" });
         }
-        responseMeta.set(requestId, { path: parsed.pathname });
+        if (parsed.origin !== localOrigin) {
+          browserNetworkErrors.push({ kind: "non-loopback-request" });
+        }
+        if (requestUrl.search !== "" || requestUrl.hash !== "" ||
+            (requestUrl.pathname !== "/favicon.ico" && !expectedResponses.has(requestUrl.pathname))) {
+          browserNetworkErrors.push({ kind: "unexpected-request-url" });
+        }
+        const safePath = parsed.pathname === "/favicon.ico" || expectedResponses.has(parsed.pathname)
+          ? parsed.pathname
+          : "unmatched";
+        responseMeta.set(requestId, { path: safePath });
       } else if (message.method === "Network.responseReceived") {
         const requestId = message.params.requestId;
         const parsed = new URL(message.params.response.url);
@@ -591,7 +1010,7 @@ async function runBrowser() {
         responseMeta.set(requestId, meta);
         const isEmptyFavicon = parsed.pathname === "/favicon.ico" && meta.status === 204;
         if (parsed.origin !== localOrigin || (!isEmptyFavicon && (!expected || meta.status !== 200 || meta.mime !== expected.mime))) {
-          browserNetworkErrors.push({ kind: "invalid-response", path: parsed.pathname, status: meta.status, mime: meta.mime });
+          browserNetworkErrors.push({ kind: "invalid-response", status: meta.status, mime: meta.mime });
         }
       } else if (message.method === "Network.loadingFinished") {
         const requestId = message.params.requestId;
@@ -609,7 +1028,7 @@ async function runBrowser() {
       } else if (message.method === "Network.loadingFailed") {
         const meta = responseMeta.get(message.params.requestId);
         if (!meta || meta.path !== "/favicon.ico") {
-          browserNetworkErrors.push({ kind: "request-failed", path: meta?.path ?? "unknown" });
+          browserNetworkErrors.push({ kind: "request-failed" });
         }
       }
     });
@@ -636,15 +1055,28 @@ async function runBrowser() {
       throw new Error("browser did not produce both required identity results within 45 seconds");
     }
     let pagePayload = JSON.parse(pageState.output);
+    let finalizePrivacy = null;
     result.page_result_keys = Object.keys(pagePayload.results).sort();
     await Promise.all([...pendingBodyReads]);
     if (scenario === "host-tracer") {
       pagePayload = await runHostTracer(cdp, packageInfo, pagePayload, path.dirname(reportPath));
+    } else if (scenario === "host-content") {
+      const hostContent = await runHostContent(
+        cdp, browserCdp, browserPort, pageTarget.id, localOrigin, packageInfo,
+        pagePayload, path.dirname(reportPath), requestLog, browserRequestObservations,
+        browserConsoleObservations, browserNetworkErrors, browserConsoleErrors,
+        protocolErrors, bfcacheNotUsed,
+      );
+      pagePayload = hostContent.pagePayload;
+      finalizePrivacy = hostContent.finalizePrivacy;
     }
-    result.scenarios = expectedScenarioResults(packageInfo, pagePayload, scenario);
     await delay(200);
+    await Promise.all([...pendingBodyReads]);
+    await delay(100);
+    await Promise.all([...pendingBodyReads]);
     for (const [route, expected] of expectedResponses) {
       if (route === "/favicon.ico") continue;
+      if (route === "/next" && scenario !== "host-content") continue;
       const response = requestLog.find(entry => entry.path === route && entry.status === 200);
       if (!response) throw new Error(`browser did not fetch required loopback route ${route}`);
       if (expected.sha256 && response.sha256 !== expected.sha256) {
@@ -660,6 +1092,8 @@ async function runBrowser() {
     if (browserNetworkErrors.length || browserConsoleErrors.length || protocolErrors.length) {
       throw new Error("browser reported a console, network, or CDP protocol failure");
     }
+    if (finalizePrivacy) finalizePrivacy();
+    result.scenarios = expectedScenarioResults(packageInfo, pagePayload, scenario);
     result.status = "browser-pass";
     result.elapsed_seconds = Math.round((Date.now() - started) / 100) / 10;
     return result;
@@ -669,6 +1103,7 @@ async function runBrowser() {
     throw Object.assign(error instanceof Error ? error : new Error(String(error)), { browserReport: result });
   } finally {
     if (cdp) cdp.close();
+    if (browserCdp) browserCdp.close();
     await stopBrowser(browser, browserLog);
     if (profileDir && existsSync(profileDir)) rmSync(profileDir, { recursive: true, force: true });
     if (server.listening) {
