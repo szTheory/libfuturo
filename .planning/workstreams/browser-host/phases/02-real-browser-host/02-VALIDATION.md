@@ -32,8 +32,8 @@ created: "2026-11-10"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command / Seam | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|---------------------------|-------------|--------|
-| 02-01-T1 | 02-01 | 1 | HOST-01, HOST-03 | T-02-01, T-02-03 | Exact-profile valid fixture loads and advances once; raw INDEX8 and actual Canvas pixels match frozen oracle; changed-pixel control fails; trusted Start executes a 48 kHz test graph | Installed public-consumer browser integration | `scripts/check-browser-host-worktree.sh host-tracer` | Partial: consumer and fixture oracle exist; host/Canvas absent | ⬜ pending |
-| 02-01-T2 | 02-01 | 1 | HOST-01, HOST-04/05 feasibility | T-02-01, T-02-02, T-02-03 | Invalid files refuse at correct boundary and valid retry succeeds; probe records trusted activation/48 kHz graph and confirmed minimize/normal hidden-visible events; BFCache remains unsupported and unclaimed | Installed consumer plus pinned-CFT feasibility probe | `scripts/check-browser-host-worktree.sh host-content` | Partial: Phase 1 identity only | ⬜ pending |
+| 02-01-T1 | 02-01 | 1 | HOST-01, HOST-03 | T-02-01, T-02-03 | Exact-profile valid fixture loads and advances once; raw INDEX8 and actual Canvas pixels match frozen oracle; changed-pixel control fails; trusted Start executes a 48 kHz test graph | Installed public-consumer browser integration | `scripts/check-browser-host-worktree.sh host-tracer` | Created and passed | ✅ pass |
+| 02-01-T2 | 02-01 | 1 | HOST-01, HOST-04/05 feasibility | T-02-01, T-02-02, T-02-03 | Invalid files refuse at correct boundary and valid retry succeeds; probe records trusted activation/48 kHz graph and confirmed minimize/normal hidden-visible events; BFCache remains unsupported and unclaimed | Installed consumer plus pinned-CFT feasibility probe | `scripts/check-browser-host-worktree.sh host-content` | Created and passed | ✅ pass |
 | 02-02-T1 | 02-02 | 2 | HOST-02 | T-02-04, T-02-05 | Five supported bits, key releases/repeats, rational cadence, one-call/no-overlap rule and deterministic no-catch-up pass; minimized hidden transition clears input and pauses guest work | Deterministic scheduler plus installed public-consumer browser integration | `scripts/check-browser-host-worktree.sh host-input` | ❌ To be implemented | ⬜ pending |
 | 02-02-T2 | 02-02 | 2 | HOST-04 | T-02-06 | Trusted Start/Resume, actual Muhtari PCM counts/bounds, graph activity and interruption cleanup pass; changed sample control fails | Installed public-consumer browser integration | `scripts/check-browser-host-worktree.sh host-input-audio` | ❌ To be implemented | ⬜ pending |
 | 02-03-T1 | 02-03 | 3 | HOST-05 | T-02-07, T-02-08 | Minimize/normal yields actual hidden/visible events; hidden/pagehide pauses and clears, restored visibility stays paused until explicit resume; pagehide cleanup, double Stop and stale-callback no-call pass; BFCache remains unclaimed | Pinned-CFT lifecycle integration | `scripts/check-browser-host-worktree.sh host-lifecycle` | ❌ To be implemented | ⬜ pending |
@@ -41,15 +41,17 @@ created: "2026-11-10"
 
 ## Wave 0 Requirements
 
-- [ ] `02-01-T1`: Wire generated fixture/oracle to raw INDEX8 and Canvas readback, with a deliberate pixel mutation control; add privacy-safe bridge counters for profile/load/advance/output/destroy.
-- [ ] `02-01-T2`: Cover pre-read size/empty refusal, malformed/truncated no-progress refusal, valid retry, request/persistence privacy and canary leakage.
-- [ ] `02-01-T2`: In the pinned Headless Shell, record trusted activation/audio graph success, query `/json/protocol`, and verify Browser window minimize/normal using page-observed hidden/visible states and events. Separately attempt BFCache and preserve `persisted=false` plus `BrowsingInstanceNotSwapped`/`BackForwardCacheDisabledForDelegate`; this does not waive or block supported HOST-05 lifecycle work.
+- [x] `02-01-T1`: Wire generated fixture/oracle to raw INDEX8 and Canvas readback, with a deliberate pixel mutation control; add privacy-safe bridge counters for profile/load/advance/output/destroy.
+- [x] `02-01-T2`: Cover pre-read size/empty refusal, malformed/truncated no-progress refusal, valid retry, request/persistence privacy and canary leakage.
+- [x] `02-01-T2`: In the pinned Headless Shell, record trusted activation/audio graph success, query `/json/protocol`, and verify Browser window minimize/normal using page-observed hidden/visible states and events. Separately attempt BFCache and preserve `persisted=false` plus `BrowsingInstanceNotSwapped`/`BackForwardCacheDisabledForDelegate`; this does not waive or block supported HOST-05 lifecycle work.
 - [ ] `02-02-T1`: Add input/cadence controls and deterministic one-call/no-overlap controls.
 - [ ] `02-02-T2`: Add exact startup/steady PCM oracle, AudioBuffer/graph checks and audio interruption cleanup.
 - [ ] `02-03-T1`: Add lifecycle pause/restore and captured stale-callback generation/destroy-once checks.
 - [ ] `02-03-T2`: Assert approved document order, accessible control names, visible focus, status copy, canvas naming/fallback and responsive layout; make no full game-content WCAG claim.
-- [ ] Implement `scripts/check-browser-host-worktree.sh <scenario>` for runnable pinned-CFT scenarios over a temporary snapshot of the current worktree; it must permit uncommitted source, preserve source identity in reports, and clean up its temporary checkout. Keep `scripts/check-browser-package.sh`'s clean archived-HEAD requirement unchanged for final qualification.
-- [ ] Measure the warmed scenario commands after implementation; do not gate on an assumed latency target.
+- [x] Implement `scripts/check-browser-host-worktree.sh <scenario>` for runnable pinned-CFT scenarios over a temporary snapshot of the current worktree; it must permit uncommitted source, preserve source identity in reports, and clean up its temporary checkout. Keep `scripts/check-browser-package.sh`'s clean archived-HEAD requirement unchanged for final qualification.
+- [x] Measure the warmed scenario commands after implementation; do not gate on an assumed latency target.
+
+**Measured Plan 02-01 route times:** `host-tracer` completed in about 83 seconds and `host-content` in about 182 seconds end-to-end from evidence timestamps. The host-content browser setup/execution stage was 55 seconds after package build. The strict clean archived-HEAD route completed in about 201 seconds end-to-end, with a 57-second browser setup/execution stage. These measurements include this amd64-under-arm64 local environment and do not establish hosted CI timing.
 
 ## Manual-Only Verifications
 

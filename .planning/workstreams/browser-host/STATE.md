@@ -4,17 +4,18 @@ milestone: v1.9
 milestone_name: Browser Host Real-Core Proof
 current_phase: 2
 current_phase_name: Real Browser Host
+current_plan: 2 of 3
 status: executing
-stopped_at: Phase 2 plan review passed; ready to execute
-last_updated: "2026-11-10T01:50:19.069Z"
+stopped_at: Completed 02-01-PLAN.md
+last_updated: "2026-11-10T04:18:01.605Z"
 last_activity: 2026-11-09
-last_activity_desc: Phase 1 complete, transitioned to Phase 2
-state_head: 629ca5a2abad016b45dbfe5cd80a0381180f639d
+last_activity_desc: Plan 02-01 complete; Phase 2 can continue with Plan 02-02
+state_head: 5952dbe3c310a47313c1cc28cb0e8cf5165559dd
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 5
-  completed_plans: 2
+  completed_plans: 3
   percent: 33
 ---
 
@@ -25,39 +26,40 @@ progress:
 See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT-ROADMAP.md) (updated 2026-11-09).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.9 Browser Host Real-Core Proof — Phase 2: Real Browser Host (ready to plan).
+**Current focus:** v1.9 Browser Host Real-Core Proof — Phase 2: Real Browser Host (Plan 02-01 complete; Plan 02-02 next).
 
 ## Current Position
 
-Phase: 2 (Real Browser Host) — READY TO EXECUTE
-Plan: 02-01 of 3 — not started
-Status: Ready to execute
-Last activity: 2026-11-09 — Phase 1 complete, transitioned to Phase 2
+Phase: 2 (Real Browser Host)
+Current Plan: 2 of 3
+Status: Plan 02-01 complete; advance to Plan 02-02
+Last activity: 2026-11-09 — Plan 02-01 implementation and browser verification complete
 
 Progress: [███░░░░░░░] 33%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 2 in this milestone
-- Average duration: 58.5min
-- Total execution time: 117min
+- Total plans completed: 3 in this milestone
+- Average duration: 85.7min
+- Total execution time: 257min
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 1 | 2/2 | 117min | 58.5min |
-| 2 | 0/TBD | - | - |
+| 2 | 1/3 | 140min | 140min |
 | 3 | 0/TBD | - | - |
 
-**Recent Trend:** Both Phase 1 plans completed; Phase 2 has not started.
+**Recent Trend:** Phase 1 is complete; Phase 2 Plan 02-01 is complete and 2 plans remain.
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 01 P01 | 57min | 2 tasks | 10 files |
 | Phase 01 P02 | 60min | 2 tasks | 5 files |
+| Phase 02 P01 | 140min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -71,6 +73,10 @@ Progress: [███░░░░░░░] 33%
 - [Phase 1]: Use Chrome for Testing Headless Shell 157.0.8103.50 with a verified official archive digest for the first browser consumer route.
 - [Phase 1]: Keep the browser integration harness on Node built-ins and CDP; no new project dependency was needed.
 - [Phase 1]: Automate the phase acceptance at the relocated public-consumer and actual browser boundary; the exact route does not claim gameplay or broader browser support.
+- [Phase 02]: Keep browser behavior in a plain JavaScript test host and route guest operations through the installed public C consumer.
+- [Phase 02]: Use generated local fixtures and bounded CDP observations; keep private file identifiers and bytes out of persisted evidence.
+- [Phase 02]: Use worktree snapshots for selected scenarios while preserving the strict clean archived-HEAD no-argument route.
+- [Phase 02]: Keep BFCache restoration unclaimed when the pinned headless delegate reports it disabled; verify actual minimize/restore visibility separately.
 
 ### Pending Todos
 
@@ -78,8 +84,8 @@ None in this workstream beyond the selected roadmap.
 
 ### Blockers/Concerns
 
-- Phase 1 is complete for the exact relocated Muhtari API 8 consumer and pinned Chrome for Testing route. This does not establish game loading, broader browser support or Phase 2 host behavior.
-- Phase 2 has a roadmap goal and acceptance outcomes but no discussion record or executable plan yet; scope it before implementation.
+- Phase 1 is complete for the exact relocated Muhtari API 8 consumer and pinned Chrome for Testing route. Plan 02-01 now proves generated-fixture loading, refusal/retry and Canvas output; it does not establish input/cadence or lifecycle teardown.
+- Phase 2 Plans 02-02 and 02-03 remain; Plan 02-03 must verify and fix held-input clearing on hidden/pagehide before claiming the lifecycle contract.
 - The required Linux browser CI route and consumer documentation remain assigned to Phase 3. No hosted browser CI run has occurred.
 - The independent Nesturbator v1.3 release gate remains separate and unchanged.
 
@@ -91,9 +97,9 @@ None in this workstream beyond the selected roadmap.
 
 ## Session Continuity
 
-Last session: 2026-11-10T01:50:19.017Z
-Stopped at: Phase 2 plan review passed; ready to execute
-Resume file: .planning/workstreams/browser-host/phases/02-real-browser-host/02-01-PLAN.md
+Last session: 2026-11-10T04:16:54.858Z
+Stopped at: Completed 02-01-PLAN.md
+Resume file: .planning/workstreams/browser-host/phases/02-real-browser-host/02-02-PLAN.md
 
 Next command: $gsd-execute-phase 2 --ws browser-host — execute the reviewed Phase 2 plans in dependency order, running each task's pinned-browser and native checks.
-Durability: Phase 1 implementation and verification are committed; Phase 2 context, research, validation strategy, and reviewed plans are recorded in .planning. Phase 2 implementation has not started.
+Durability: Plan 02-01 implementation, verification, requirements and roadmap updates are committed or recorded here. Browser-host scenario reports are preserved under ignored `build/` evidence. Plans 02-02 and 02-03 remain unstarted.
