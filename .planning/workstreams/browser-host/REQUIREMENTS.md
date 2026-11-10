@@ -18,7 +18,7 @@
 - [x] **HOST-02**: Browser keyboard input maps to the selected profile's supported logical buttons, clears held buttons on blur/hidden/stop, and drives bounded guest advances paced by the profile's rational cadence; hidden time does not cause catch-up work.
 - [x] **HOST-03**: The browser presents the selected profile's indexed video through Canvas 2D and matches frozen independent pixel/frame expectations for the generated fixture.
 - [x] **HOST-04**: The browser sends the selected profile's PCM through a bounded Web Audio graph started by explicit user action; produced samples and graph activity match frozen independent expectations, and audio interruption is handled without stale queued output.
-- [ ] **HOST-05**: Stop, page hiding, and page restoration leave the session paused or destroyed as specified, clear input, stop audio, cancel scheduled work, and destroy the LibFuturo instance exactly once with no later calls through stale callbacks.
+- [x] **HOST-05**: Stop, page hiding, and page restoration leave the session paused or destroyed as specified, clear input, stop audio, cancel scheduled work, and destroy the LibFuturo instance exactly once with no later calls through stale callbacks.
 
 ### Verification and Documentation
 
@@ -62,7 +62,7 @@ Every v1 requirement is assigned to exactly one phase in the [v1.9 roadmap](ROAD
 | HOST-02 | Phase 2 | Complete |
 | HOST-03 | Phase 2 | Complete |
 | HOST-04 | Phase 2 | Complete |
-| HOST-05 | Phase 2 | Pending |
+| HOST-05 | Phase 2 | Complete |
 | VERIFY-01 | Phase 3 | Pending |
 | VERIFY-02 | Phase 3 | Pending |
 | DOC-01 | Phase 3 | Pending |
