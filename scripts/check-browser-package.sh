@@ -15,6 +15,7 @@ Usage: scripts/check-browser-package.sh
        scripts/check-browser-package.sh --compile-only
        scripts/check-browser-package.sh --package-only
        scripts/check-browser-package.sh --consumer-only
+       scripts/check-browser-package.sh --scenario=host-tracer|host-content
 
 Builds the exact Muhtari API 8 adapter and package archive with the digest-pinned
 Emscripten 7.0.0 SDK image. The package mode also installs, relocates and inspects
@@ -24,11 +25,19 @@ route also serves those moved artifacts to the pinned Chrome for Testing browser
 USAGE
 }
 
-if [[ $# -gt 1 || ( $# -eq 1 && "$1" != '--compile-only' &&
-                    "$1" != '--package-only' &&
-                    "$1" != '--consumer-only' ) ]]; then
+SCENARIO=identity
+SOURCE_SNAPSHOT="${LIBFUTURO_SOURCE_SNAPSHOT:-archived-head}"
+if [[ $# -gt 1 ]]; then
   usage >&2
   exit 2
+fi
+if [[ $# -eq 1 ]]; then
+  case "$1" in
+    --compile-only|--package-only|--consumer-only) ;;
+    --scenario=host-tracer) SCENARIO=host-tracer ;;
+    --scenario=host-content) SCENARIO=host-content ;;
+    *) usage >&2; exit 2 ;;
+  esac
 fi
 BUILD_PACKAGE=false
 PACKAGE_ONLY=false
@@ -50,6 +59,11 @@ else
       ;;
   esac
 fi
+if [[ "$SCENARIO" != identity ]]; then
+  BUILD_PACKAGE=true
+  BUILD_CONSUMER=true
+  RUN_BROWSER=true
+fi
 readonly BUILD_PACKAGE PACKAGE_ONLY BUILD_CONSUMER RUN_BROWSER
 
 readonly ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || true)"
@@ -64,6 +78,9 @@ if [[ -n "$(git -C "$ROOT_DIR" status --porcelain --untracked-files=all)" ]]; th
   git -C "$ROOT_DIR" status --short >&2
   exit 2
 fi
+
+readonly BROWSER_CACHE_DIR="${LIBFUTURO_BROWSER_CACHE_DIR:-$ROOT_DIR/build/browser-host-cache}"
+mkdir -p "$BROWSER_CACHE_DIR"
 
 readonly RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 readonly RUN_DIR="$ROOT_DIR/build/browser-package/$RUN_ID"
@@ -89,6 +106,7 @@ if [[ "$(docker info --format '{{.OSType}}/{{.Architecture}}')" != "$SDK_PLATFOR
   printf 'Platform emulation: enabled by Docker for the %s image\n' "$SDK_PLATFORM"
 fi
 printf 'LibFuturo source revision: %s\n' "$SOURCE_REVISION"
+printf 'Source snapshot kind: %s\n' "$SOURCE_SNAPSHOT"
 printf '%s\n' 'Build source: read-only archive of that committed revision'
 printf 'Run directory: %s\n' "${RUN_DIR#"$ROOT_DIR"/}"
 
@@ -117,6 +135,9 @@ docker run --rm --platform "$SDK_PLATFORM" \
   -e LIBFUTURO_PACKAGE_ONLY="$PACKAGE_ONLY" \
   -e LIBFUTURO_BUILD_CONSUMER="$BUILD_CONSUMER" \
   -e LIBFUTURO_RUN_BROWSER="$RUN_BROWSER" \
+  -e LIBFUTURO_BROWSER_SCENARIO="$SCENARIO" \
+  -e LIBFUTURO_SOURCE_SNAPSHOT="$SOURCE_SNAPSHOT" \
+  -e LIBFUTURO_BROWSER_CACHE_DIR=/browser-cache \
   -e LIBFUTURO_CFT_VERSION="$CFT_VERSION" \
   -e LIBFUTURO_CFT_REVISION="$CFT_REVISION" \
   -e LIBFUTURO_CFT_ARCHIVE="$CFT_ARCHIVE" \
@@ -124,6 +145,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
   -e LIBFUTURO_CFT_SHA256="$CFT_SHA256" \
   -v "$SOURCE_DIR:/src:ro" \
   -v "$RUN_DIR:/work" \
+  -v "$BROWSER_CACHE_DIR:/browser-cache" \
   -w /src \
   "$SDK_IMAGE" \
   bash -lc '
@@ -277,12 +299,33 @@ docker run --rm --platform "$SDK_PLATFORM" \
         printf "Official browser artifact: Chrome for Testing headless shell %s (%s)\\n" \
           "$LIBFUTURO_CFT_VERSION" "$LIBFUTURO_CFT_ARCHIVE"
         BROWSER_START_SECONDS=$(date +%s)
-        CHROME_ARCHIVE=/work/evidence/chrome-headless-shell-linux64.zip
+        CHROME_ARCHIVE="$LIBFUTURO_BROWSER_CACHE_DIR/chrome-headless-shell-linux64-${LIBFUTURO_CFT_VERSION}.zip"
+        CHROME_DOWNLOAD=/work/evidence/chrome-headless-shell-linux64.download.zip
         CHROME_ROOT=/work/chrome
-        if ! curl --fail --location --retry 0 --max-time 300 \
-            "$LIBFUTURO_CFT_URL" --output "$CHROME_ARCHIVE"; then
-          printf "%s\\n" "error: could not fetch the pinned official browser artifact" >&2
-          exit 7
+        CFT_DOWNLOAD_START_SECONDS=$(date +%s)
+        if [[ -s "$CHROME_ARCHIVE" ]]; then
+          CACHED_CFT_SHA256=$(sha256sum "$CHROME_ARCHIVE" | cut -d " " -f 1)
+          if [[ "$CACHED_CFT_SHA256" == "$LIBFUTURO_CFT_SHA256" ]]; then
+            printf "Reused cached official browser archive after SHA-256 verification.\\n"
+          else
+            printf "Cached official browser archive failed SHA-256; downloading the pinned artifact.\\n"
+            rm -f "$CHROME_ARCHIVE"
+          fi
+        fi
+        if [[ ! -s "$CHROME_ARCHIVE" ]]; then
+          if ! curl --fail --location --retry 0 --max-time 300 \
+              "$LIBFUTURO_CFT_URL" --output "$CHROME_DOWNLOAD"; then
+            printf "%s\\n" "error: could not fetch the pinned official browser artifact" >&2
+            exit 7
+          fi
+          DOWNLOADED_CFT_SHA256=$(sha256sum "$CHROME_DOWNLOAD" | cut -d " " -f 1)
+          if [[ "$DOWNLOADED_CFT_SHA256" != "$LIBFUTURO_CFT_SHA256" ]]; then
+            printf "error: official browser archive SHA-256 was %s, expected %s\\n" \
+              "$DOWNLOADED_CFT_SHA256" "$LIBFUTURO_CFT_SHA256" >&2
+            exit 7
+          fi
+          cp "$CHROME_DOWNLOAD" "$CHROME_ARCHIVE.tmp.$$"
+          mv -f "$CHROME_ARCHIVE.tmp.$$" "$CHROME_ARCHIVE"
         fi
         ACTUAL_CFT_SHA256=$(sha256sum "$CHROME_ARCHIVE" | cut -d " " -f 1)
         if [[ "$ACTUAL_CFT_SHA256" != "$LIBFUTURO_CFT_SHA256" ]]; then
@@ -291,11 +334,34 @@ docker run --rm --platform "$SDK_PLATFORM" \
           exit 7
         fi
         printf "Verified official browser archive SHA-256: %s\\n" "$ACTUAL_CFT_SHA256"
+        CFT_DOWNLOAD_END_SECONDS=$(date +%s)
+        printf "Pinned browser archive acquisition elapsed: %s seconds\\n" \
+          "$((CFT_DOWNLOAD_END_SECONDS - CFT_DOWNLOAD_START_SECONDS))"
 
         dpkg-query -W --showformat="\${binary:Package}=\${Version}\\n" | LC_ALL=C sort \
           > /work/evidence/browser-runtime-packages-before.txt
-        timeout 300s apt-get update -qq
-        timeout 300s env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        APT_SOURCES=/etc/apt/sources.list.d/ubuntu.sources
+        if [[ ! -f "$APT_SOURCES" ]]; then
+          printf "%s\\n" "error: the pinned SDK image no longer has its expected Ubuntu deb822 sources" >&2
+          exit 7
+        fi
+        sed -i \
+          -e "s#http://archive.ubuntu.com/#https://archive.ubuntu.com/#g" \
+          -e "s#http://security.ubuntu.com/#https://security.ubuntu.com/#g" \
+          "$APT_SOURCES"
+        if ! grep -Fq "URIs: https://archive.ubuntu.com/ubuntu/" "$APT_SOURCES" ||
+           ! grep -Fq "URIs: https://security.ubuntu.com/ubuntu/" "$APT_SOURCES"; then
+          printf "%s\\n" "error: could not switch the pinned Ubuntu sources to HTTPS" >&2
+          exit 7
+        fi
+        APT_UPDATE_START_SECONDS=$(date +%s)
+        timeout 300s apt-get update -qq -o Acquire::ForceIPv4=true
+        APT_UPDATE_END_SECONDS=$(date +%s)
+        printf "Pinned browser apt index update elapsed: %s seconds\\n" \
+          "$((APT_UPDATE_END_SECONDS - APT_UPDATE_START_SECONDS))"
+        APT_INSTALL_START_SECONDS=$(date +%s)
+        timeout 300s env DEBIAN_FRONTEND=noninteractive apt-get install \
+          -o Acquire::ForceIPv4=true -y --no-install-recommends \
           libglib2.0-0t64 \
           libatk1.0-0t64 \
           libatk-bridge2.0-0t64 \
@@ -311,6 +377,9 @@ docker run --rm --platform "$SDK_PLATFORM" \
           libxcb1 \
           libxkbcommon0 \
           libasound2t64
+        APT_INSTALL_END_SECONDS=$(date +%s)
+        printf "Pinned browser runtime package install elapsed: %s seconds\\n" \
+          "$((APT_INSTALL_END_SECONDS - APT_INSTALL_START_SECONDS))"
         dpkg-query -W --showformat="\${binary:Package}=\${Version}\\n" | LC_ALL=C sort \
           > /work/evidence/browser-runtime-packages-after.txt
         LC_ALL=C comm -13 /work/evidence/browser-runtime-packages-before.txt \
@@ -343,6 +412,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
         export LIBFUTURO_SDK_IMAGE
         export LIBFUTURO_SDK_PLATFORM
         export LIBFUTURO_SOURCE_REVISION
+        export LIBFUTURO_BROWSER_SCENARIO
         node /src/tests/browser/cdp.mjs
         BROWSER_END_SECONDS=$(date +%s)
         BROWSER_SECONDS=$((BROWSER_END_SECONDS - BROWSER_START_SECONDS))

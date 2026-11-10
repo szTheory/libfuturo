@@ -122,7 +122,7 @@ class CdpConnection {
   }
 }
 
-function expectedScenarioResults(packageInfo, browserPayload) {
+function expectedScenarioResults(packageInfo, browserPayload, scenario) {
   if (!browserPayload || !browserPayload.results || !browserPayload.failures) {
     throw new Error("browser page did not return the expected result envelope");
   }
@@ -130,26 +130,56 @@ function expectedScenarioResults(packageInfo, browserPayload) {
     throw new Error("browser page reported a runtime failure");
   }
 
-  const positive = browserPayload.results.positive;
-  const mismatch = browserPayload.results.mismatch;
-  const expectedCoreBuild = `muhtari-${packageInfo.core_source_revision}`;
-  if (!positive || positive.result !== "pass" ||
-      positive.profile !== packageInfo.profile || positive.core !== packageInfo.core ||
-      positive.core_build !== expectedCoreBuild || positive.api !== packageInfo.api_revision ||
-      positive.abi !== packageInfo.abi_revision ||
-      positive.behavior !== packageInfo.behavior_revision ||
-      positive.configuration !== packageInfo.configuration ||
-      positive.libfuturo_build !== packageInfo.libfuturo_build_id ||
-      positive.instance_created !== true || positive.instance_destroyed !== true ||
-      positive.load_called !== false) {
-    throw new Error("positive browser identity result did not match the installed package report");
+  if (scenario === "identity") {
+    const positive = browserPayload.results.positive;
+    const mismatch = browserPayload.results.mismatch;
+    const expectedCoreBuild = `muhtari-${packageInfo.core_source_revision}`;
+    if (!positive || positive.result !== "pass" ||
+        positive.profile !== packageInfo.profile || positive.core !== packageInfo.core ||
+        positive.core_build !== expectedCoreBuild || positive.api !== packageInfo.api_revision ||
+        positive.abi !== packageInfo.abi_revision ||
+        positive.behavior !== packageInfo.behavior_revision ||
+        positive.configuration !== packageInfo.configuration ||
+        positive.libfuturo_build !== packageInfo.libfuturo_build_id ||
+        positive.instance_created !== true || positive.instance_destroyed !== true ||
+        positive.load_called !== false) {
+      throw new Error("positive browser identity result did not match the installed package report");
+    }
+    if (!mismatch || mismatch.result !== "pass" || !Number.isInteger(mismatch.status) ||
+        mismatch.status === 0 || mismatch.load_called !== false ||
+        mismatch.content_accessed !== false) {
+      throw new Error("mismatched identity was not refused before content access");
+    }
+    return { positive, mismatch };
   }
-  if (!mismatch || mismatch.result !== "pass" || !Number.isInteger(mismatch.status) ||
-      mismatch.status === 0 || mismatch.load_called !== false ||
-      mismatch.content_accessed !== false) {
-    throw new Error("mismatched identity was not refused before content access");
+  if (scenario === "host-tracer") {
+    const tracer = browserPayload.results.tracer;
+    if (!tracer || tracer.result !== "pass" || tracer.profile !== packageInfo.profile ||
+        tracer.configuration !== packageInfo.configuration || tracer.api !== packageInfo.api_revision ||
+        tracer.raw_index_oracle !== "pass" || tracer.canvas_oracle !== "pass" ||
+        tracer.changed_pixel_control !== "rejected" || tracer.start_trusted !== true ||
+        tracer.user_activation !== true || tracer.audio_rate !== 48000 ||
+        tracer.audio_graph_rms <= 0 || tracer.instance_created !== true ||
+        tracer.load_called !== 1 || tracer.progress !== 1) {
+      throw new Error("installed browser host tracer failed its public-core boundary checks");
+    }
+    return { tracer };
   }
-  return { positive, mismatch };
+  if (scenario === "host-content") {
+    const content = browserPayload.results.content;
+    if (!content || content.result !== "pass" || content.profile_first !== true ||
+        content.empty_read_delta !== 0 || content.empty_copy_delta !== 0 ||
+        content.empty_load_delta !== 0 || content.oversized_read_delta !== 0 ||
+        content.oversized_copy_delta !== 0 || content.oversized_load_delta !== 0 ||
+        content.malformed_progress_delta !== 0 || content.truncated_progress_delta !== 0 ||
+        content.valid_retry !== true || content.privacy_clean !== true ||
+        content.minimized_hidden !== true || content.restored_visible !== true ||
+        content.audio_graph_rms <= 0) {
+      throw new Error("installed browser content scenario failed refusal, retry, privacy, or lifecycle checks");
+    }
+    return { content };
+  }
+  throw new Error(`unsupported pinned browser scenario: ${scenario}`);
 }
 
 async function stopBrowser(browser, logStream) {
@@ -177,6 +207,7 @@ async function runBrowser() {
   const archivePath = process.env.LIBFUTURO_BROWSER_ARCHIVE;
   const browserBinary = process.env.LIBFUTURO_BROWSER_BINARY;
   const runtimePackagesPath = process.env.LIBFUTURO_BROWSER_RUNTIME_PACKAGES;
+  const scenario = process.env.LIBFUTURO_BROWSER_SCENARIO || "all";
   const consumerReport = JSON.parse(readFileSync(consumerReportPath, "utf8"));
   const packageInfo = consumerReport.package;
   const expectedConsumerHashes = {
@@ -295,6 +326,7 @@ async function runBrowser() {
     },
     sdk: { image: process.env.LIBFUTURO_SDK_IMAGE, requested_platform: process.env.LIBFUTURO_SDK_PLATFORM },
     input: {
+      source_snapshot_kind: process.env.LIBFUTURO_SOURCE_SNAPSHOT ?? "archived-head",
       source_commit: consumerReport.source_commit,
       package_build_id: packageInfo.libfuturo_build_id,
       package_archive_sha256: packageInfo.archive_sha256,
@@ -440,8 +472,9 @@ async function runBrowser() {
       throw new Error("browser did not produce both required identity results within 45 seconds");
     }
     const pagePayload = JSON.parse(pageState.output);
-    result.scenarios = expectedScenarioResults(packageInfo, pagePayload);
+    result.page_result_keys = Object.keys(pagePayload.results).sort();
     await Promise.all([...pendingBodyReads]);
+    result.scenarios = expectedScenarioResults(packageInfo, pagePayload, scenario);
     await delay(200);
     for (const [route, expected] of expectedResponses) {
       if (route === "/favicon.ico") continue;
