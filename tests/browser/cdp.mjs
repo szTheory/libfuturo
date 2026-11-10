@@ -211,7 +211,8 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         input.scheduler_no_catch_up !== true ||
         input.scheduler_reentrant_rejected !== true || input.focused_canvas !== true ||
         input.all_five_bits !== true || input.combined_input !== true ||
-        input.repeat_ignored !== true || input.keyup_release !== true ||
+        input.repeat_ignored !== true || input.repeat_default_prevented !== true ||
+        input.keyup_release !== true ||
         input.focus_loss_clear !== true || input.hidden_clear !== true ||
         input.minimized_hidden !== true || input.restored_visible !== true ||
         input.no_hidden_catch_up !== true) {
@@ -224,6 +225,8 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
     if (!audio || audio.result !== "pass" || audio.trusted_start !== true ||
         audio.user_activation !== true || audio.audio_rate_48khz !== true ||
         audio.no_context_before_start !== true || audio.single_context_on_resume !== true ||
+        audio.failed_start_cleanup !== true || audio.failed_start_error !== true ||
+        audio.failed_start_retry !== true ||
         audio.mono_buffers !== true || audio.oracle_counts !== true ||
         audio.oracle_pcm_validation !== true || audio.changed_sample_control_rejected !== true ||
         audio.queue_bounded !== true ||
@@ -541,6 +544,29 @@ async function runHostInput(cdp, browserCdp, browserPort, targetId,
     await dispatchKeyboardEvent(cdp, "keyUp", "ArrowRight");
     await waitForInputSample(cdp, 0, "combined input fully released");
 
+    const scrollProbe = await evaluate(cdp, `(() => {
+      const root = document.documentElement;
+      const body = document.body;
+      const original = [root.style.minHeight, body.style.minHeight];
+      root.style.minHeight = "200vh";
+      body.style.minHeight = "200vh";
+      window.scrollTo(0, 100);
+      return { y: scrollY, original };
+    })()`);
+    await dispatchKeyboardEvent(cdp, "keyDown", "ArrowDown");
+    await waitForInputSample(cdp, 0x20, "repeat-scroll prevention input setup");
+    await dispatchKeyboardEvent(cdp, "keyDown", "ArrowDown", true);
+    await delay(100);
+    const scrollAfterRepeat = await evaluate(cdp, "scrollY");
+    const repeatDefaultPrevented = scrollAfterRepeat === scrollProbe.y;
+    await dispatchKeyboardEvent(cdp, "keyUp", "ArrowDown");
+    await waitForInputSample(cdp, 0, "repeat-scroll prevention input release");
+    await evaluate(cdp, `(() => {
+      document.documentElement.style.minHeight = ${JSON.stringify(scrollProbe.original[0])};
+      document.body.style.minHeight = ${JSON.stringify(scrollProbe.original[1])};
+      window.scrollTo(0, 0);
+    })()`);
+
     await dispatchKeyboardEvent(cdp, "keyDown", "ArrowDown");
     await waitForInputSample(cdp, 0x20, "focus-loss input setup");
     await evaluate(cdp, "document.querySelector('#playfield').blur()");
@@ -607,6 +633,7 @@ async function runHostInput(cdp, browserCdp, browserPort, targetId,
       all_five_bits: JSON.stringify(inputSamples) === JSON.stringify([0x10, 0, 0x20, 0, 0x40, 0, 0x80, 0, 1, 0]),
       combined_input: releasedOne.input_samples.at(-1) === 0x80,
       repeat_ignored: repeatIgnored,
+      repeat_default_prevented: repeatDefaultPrevented,
       keyup_release: releasedOne.input_samples.at(-1) === 0x80,
       focus_loss_clear: focusedClear.input_buttons === 0,
       minimized_hidden: minimized.document_hidden === true,
@@ -646,10 +673,24 @@ async function runHostInputAudio(cdp, packageInfo, pagePayload, evidenceDir) {
         audioOracleProbe.changed_steady_count_rejected !== true) {
       throw new Error("changed PCM sample-count expectation was not rejected");
     }
+    const failureHookArmed = await evaluate(cdp,
+      "window.LibFuturoHost.failNextAudioStartForTest()");
+    if (failureHookArmed !== true) throw new Error("audio Start failure probe could not be armed");
+    await clickTrusted(cdp, "#start-session");
+    const failedStart = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => !value.started && value.lifecycle.includes("start-failed") &&
+        value.audio_context_state === "suspended",
+      "failed Start drains audio and suspends its context", 5_000);
+    const failedStartStatus = await evaluate(cdp,
+      "document.querySelector('#status')?.textContent");
+    const failedStartCleanup = failedStart.audio_queue_frames === 0 &&
+      failedStart.audio_queue_samples === 0 && failedStart.audio_sources_stopped > 0;
+    if (!failedStartCleanup) throw new Error("failed Start retained a queued audio source");
+
     await clickTrusted(cdp, "#start-session");
     await waitForValue(cdp, "window.LibFuturoHost.report()",
       value => value.started && value.progress >= 16 && value.audio_frames_produced >= 16,
-      "trusted Start and frozen startup/steady PCM sequence", 10_000);
+      "trusted Start retry and frozen startup/steady PCM sequence", 10_000);
     const running = await evaluate(cdp, "window.LibFuturoHost.report()");
     const expectedCounts = [54, 801, 801, 800, 801, 800, 801, 800, 801, 800,
       801, 801, 800, 801, 800];
@@ -680,11 +721,42 @@ async function runHostInputAudio(cdp, packageInfo, pagePayload, evidenceDir) {
     const stillSuspended = await evaluate(cdp, "window.LibFuturoHost.report()");
     const noAutoResume = stillSuspended.paused && stillSuspended.progress === suspended.progress &&
       stillSuspended.audio_context_state === "suspended";
+    await cdp.send("Page.bringToFront");
+    await waitForValue(cdp, "document.hasFocus()", value => value === true,
+      "audio resume page focus", 3_000);
+    await evaluate(cdp, "document.querySelector('#start-session').focus()");
+    if (await evaluate(cdp, "document.activeElement.id === 'start-session'") !== true) {
+      throw new Error("Resume control could not receive focus after audio suspension");
+    }
     await clickTrusted(cdp, "#start-session");
-    const resumed = await waitForValue(cdp, "window.LibFuturoHost.report()",
-      value => !value.paused && value.audio_context_state === "running" &&
-        value.progress > stillSuspended.progress,
-      "explicit trusted Resume and continued guest work", 5_000);
+    let resumed;
+    try {
+      resumed = await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => !value.paused && value.audio_context_state === "running" &&
+          value.progress > stillSuspended.progress,
+        "explicit trusted Resume and continued guest work", 5_000);
+    } catch (error) {
+      const diagnostic = await evaluate(cdp, `(() => {
+        const value = window.LibFuturoHost.report();
+        return {
+          resume_button_disabled: document.querySelector("#start-session")?.disabled,
+          resume_button_text: document.querySelector("#start-session")?.textContent,
+          status: document.querySelector("#status")?.textContent,
+          activation_active: navigator.userActivation?.isActive,
+          start_attempts: value.start_attempts,
+          audio_resume_pending: value.audio_resume_pending,
+          started: value.started,
+          paused: value.paused,
+          context: value.audio_context_state,
+          progress: value.progress,
+          queue_frames: value.audio_queue_frames,
+          runtime_error: value.runtime_error,
+          lifecycle: value.lifecycle.slice(-3),
+          audio_frames_produced: value.audio_frames_produced,
+        };
+      })()`);
+      throw new Error(`${error.message}; resume state=${JSON.stringify(diagnostic)}`);
+    }
     const audio = {
       result: "pass",
       profile: packageInfo.profile,
@@ -695,6 +767,11 @@ async function runHostInputAudio(cdp, packageInfo, pagePayload, evidenceDir) {
         loaded.audio_context_creations === 0,
       single_context_on_resume: running.audio_context_creations === 1 &&
         resumed.audio_context_creations === 1,
+      failed_start_cleanup: failedStartCleanup &&
+        failedStart.audio_context_state === "suspended",
+      failed_start_error: failedStartStatus ===
+        "This session could not start. Select Start session to try again.",
+      failed_start_retry: running.progress >= 16 && running.audio_frames_produced >= 16,
       audio_rate_48khz: running.audio_rate === 48000,
       mono_buffers: monoBuffers,
       oracle_counts: oracleCounts,
