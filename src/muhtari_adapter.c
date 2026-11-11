@@ -860,6 +860,9 @@ lf_status lf_muhtari_import_media(lf_muhtari_state *state,
       source == NULL || extent_bytes == 0U) {
     return LF_INVALID_ARGUMENT;
   }
+  if (state->profile == LF_MUHTARI_PROFILE_PAL) {
+    return LF_UNSUPPORTED;
+  }
   if (!state->loaded || state->positive_advance_started) {
     return LF_INVALID_ARGUMENT;
   }
