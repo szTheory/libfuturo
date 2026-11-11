@@ -127,12 +127,17 @@ endfunction()
 function(api8_fixture_matches_ctest_log report log output_ok)
   api8_unique_value("${report}" fixture_bytes _reported_bytes _bytes_unique)
   api8_unique_value("${report}" fixture_sha256 _reported_digest _digest_unique)
+  api8_unique_value("${report}" pal_fixture_bytes _pal_reported_bytes _pal_bytes_unique)
+  api8_unique_value("${report}" pal_fixture_sha256 _pal_reported_digest _pal_digest_unique)
   string(REPLACE "sha256:" "" _reported_digest "${_reported_digest}")
+  string(REPLACE "sha256:" "" _pal_reported_digest "${_pal_reported_digest}")
   string(REGEX MATCHALL
     "muhtari_api8_fixture_identity: bytes=[0-9]+ sha256=[0-9a-f]+" _fixture_lines "${log}")
   list(LENGTH _fixture_lines _fixture_count)
   set(_ok TRUE)
-  if(NOT _bytes_unique OR NOT _digest_unique OR NOT _fixture_count EQUAL 2)
+  if(NOT _bytes_unique OR NOT _digest_unique OR NOT _pal_bytes_unique OR
+      NOT _pal_digest_unique OR NOT _pal_reported_bytes STREQUAL _reported_bytes OR
+      NOT _pal_reported_digest STREQUAL _reported_digest OR NOT _fixture_count EQUAL 2)
     set(_ok FALSE)
   else()
     foreach(_fixture_line IN LISTS _fixture_lines)
@@ -167,9 +172,9 @@ function(api8_report_lifecycle_matches_ctest_log report log expected_route outpu
       set(_raw_output_active TRUE)
     endif()
 
-    if(_line MATCHES "^[ \t]*Start [0-9]+: muhtari_api8_${expected_route}_fresh_process$")
+    if(_line MATCHES "^[ \t]*Start[ \t]+[0-9]+: muhtari_api8_${expected_route}_fresh_process$")
       set(_prefixed_test_active TRUE)
-    elseif(_line MATCHES "^[ \t]*Start [0-9]+:")
+    elseif(_line MATCHES "^[ \t]*Start[ \t]+[0-9]+:")
       set(_prefixed_test_active FALSE)
     endif()
 
@@ -268,6 +273,8 @@ function(api8_validate_route root report_path expected_route expected_run_id out
         "muhtari_source_revision|363b2e338f69ad7a71c4c7df93f76eea6e6fed0a"
         "profile|muhtari-ntsc-v2"
         "configuration|muhtari-ntsc-battery-diagnostic"
+        "pal_profile|muhtari-pal-v1"
+        "pal_configuration|muhtari-pal-joystick-default"
         "effective_options|none"
         "snapshot_boundary|R2-frame2-pending-savekey-write"
         "replay_boundary|R3-frame3-savekey-published"
@@ -306,7 +313,7 @@ function(api8_validate_route root report_path expected_route expected_run_id out
   endif()
   if(_ok)
     foreach(_key IN ITEMS source_commit source_worktree_fingerprint build_fingerprint fixture_bytes
-        fixture_sha256 checkpoint_bytes checkpoint_sha256 libfuturo_normalized_sha256
+        fixture_sha256 pal_fixture_bytes pal_fixture_sha256 checkpoint_bytes checkpoint_sha256 libfuturo_normalized_sha256
         nesturbator_normalized_sha256 muhtari_normalized_sha256)
       api8_unique_value("${_report}" "${_key}" _value _unique)
       if(NOT _unique OR "${_value}" STREQUAL "")
@@ -316,7 +323,7 @@ function(api8_validate_route root report_path expected_route expected_run_id out
       endif()
     endforeach()
     foreach(_key IN ITEMS source_worktree_fingerprint build_fingerprint fixture_sha256
-        checkpoint_sha256 libfuturo_normalized_sha256 nesturbator_normalized_sha256
+        pal_fixture_sha256 checkpoint_sha256 libfuturo_normalized_sha256 nesturbator_normalized_sha256
         muhtari_normalized_sha256)
       api8_unique_value("${_report}" "${_key}" _value _unique)
       if(NOT _value MATCHES "^sha256:[0-9a-f]+$")
@@ -344,12 +351,18 @@ function(api8_validate_route root report_path expected_route expected_run_id out
       set(_expected_route_refs
         "libfuturo_ref|artifacts/source-build/liblibfuturo.a"
         "nesturbator_ref|artifacts/source-build/libnesturbator.a"
-        "muhtari_ref|artifacts/source-build/libmuhtari.a")
+        "muhtari_ref|artifacts/source-build/libmuhtari.a"
+        "pal_consumer_ref|artifacts/source-build/muhtari_api8_pal_consumer"
+        "pal_consumer_source_ref|artifacts/source-test-sources/muhtari_pal.c"
+        "pal_oracle_ref|artifacts/source-test-sources/muhtari_pal_oracle.h")
     else()
       set(_expected_route_refs
         "libfuturo_ref|artifacts/moved-prefix/lib/liblibfuturo.a"
         "nesturbator_ref|artifacts/moved-prefix/lib/libnesturbator.a"
         "muhtari_ref|artifacts/moved-prefix/lib/libmuhtari.a"
+        "pal_consumer_ref|artifacts/installed-consumer/muhtari_api8_pal_consumer"
+        "pal_consumer_source_ref|artifacts/installed-test-sources/muhtari_pal.c"
+        "pal_oracle_ref|artifacts/installed-test-sources/muhtari_pal_oracle.h"
         "libfuturo_config_ref|artifacts/moved-prefix/lib/cmake/libfuturo/libfuturoConfig.cmake"
         "muhtari_config_ref|artifacts/moved-prefix/lib/cmake/muhtari/muhtariConfig.cmake"
         "nesturbator_config_ref|artifacts/moved-prefix/lib/cmake/nesturbator/nesturbatorConfig.cmake")
@@ -372,6 +385,9 @@ function(api8_validate_route root report_path expected_route expected_run_id out
         "fixture_base_ref|fixture_base_sha256"
         "consumer_source_ref|consumer_source_sha256"
         "snapshot_oracle_ref|snapshot_oracle_sha256"
+        "pal_consumer_ref|pal_consumer_sha256"
+        "pal_consumer_source_ref|pal_consumer_source_sha256"
+        "pal_oracle_ref|pal_oracle_sha256"
         "libfuturo_ref|libfuturo_sha256"
         "nesturbator_ref|nesturbator_sha256"
         "muhtari_ref|muhtari_sha256"
@@ -524,11 +540,13 @@ function(api8_validate_route root report_path expected_route expected_run_id out
   endif()
   if(_ok)
     if(expected_route STREQUAL "installed")
-      set(_tests muhtari_api8_profile muhtari_api8_fixture_boundary
+      set(_tests muhtari_api8_profile muhtari_api8_installed_pal_profile
+        muhtari_api8_fixture_boundary
         muhtari_api8_fixture_oracle_controls muhtari_api8_snapshot_contract
         muhtari_api8_installed_fresh_process muhtari_api8_installed_oracle_controls)
     else()
-      set(_tests muhtari_api8_profile muhtari_api8_fixture_boundary
+      set(_tests muhtari_api8_profile muhtari_api8_pal_profile
+        muhtari_api8_fixture_boundary
         muhtari_api8_fixture_oracle_controls muhtari_api8_snapshot_contract
         muhtari_api8_source_fresh_process muhtari_api8_source_oracle_controls
         muhtari_api8_supervisor_controls)
@@ -614,6 +632,15 @@ function(api8_validate_route root report_path expected_route expected_run_id out
         break()
       endif()
     endforeach()
+    if(_ok)
+      set(_pal_success_line
+        "muhtari_api8_pal_profile: profile=muhtari-pal-v1 configuration=muhtari-pal-joystick-default geometry=320x292 fps=3546894/71051 audio=48000/1x1 capacity=962 first=960 steady=961/962 input=0x10 fresh_sessions=2 refusals=config,video,audio,snapshot,media failed_load=PAL-config ntsc_control_frames=4 ntsc=muhtari-ntsc-v2 result=pass")
+      string(FIND "${_log}" "${_pal_success_line}" _pal_success_position)
+      if(_pal_success_position LESS 0)
+        set(_ok FALSE)
+        set(_reason "pal-consumer-output-or-refusals-not-proven")
+      endif()
+    endif()
   endif()
   if(_ok AND expected_route STREQUAL "installed")
     api8_report_value_matches("${_report}" isolation
@@ -631,6 +658,7 @@ function(api8_validate_route root report_path expected_route expected_run_id out
     if(expected_route STREQUAL "installed")
       if(NOT _audit MATCHES "resolution=only-moved-prefix" OR
           NOT _audit MATCHES "source-and-build-fallback=unavailable" OR
+          NOT _audit MATCHES "pal-consumer=linked-to-moved-prefix" OR
           NOT _audit MATCHES "libfuturo=lib/liblibfuturo[.]a" OR
           NOT _audit MATCHES "nesturbator=lib/libnesturbator[.]a" OR
           NOT _audit MATCHES "muhtari=lib/libmuhtari[.]a")
@@ -638,6 +666,7 @@ function(api8_validate_route root report_path expected_route expected_run_id out
         set(_reason "installed-package-resolution-or-link-audit-invalid")
       endif()
     elseif(NOT _resolution MATCHES "resolution=source-build-targets-only" OR
+        NOT _resolution MATCHES "pal-consumer=artifacts/source-build/muhtari_api8_pal_consumer" OR
         NOT _audit MATCHES "liblibfuturo[.]a" OR
         NOT _audit MATCHES "libnesturbator[.]a" OR
         NOT _audit MATCHES "libmuhtari[.]a")
@@ -891,11 +920,13 @@ function(api8_validate_pair root source_report installed_report run_id output_ok
     file(READ "${installed_report}" _installed)
     foreach(_key IN ITEMS source_commit source_worktree_fingerprint build_fingerprint run_id platform
         architecture api_revision api_abi behavior_revision state_format muhtari_version
-        muhtari_source_revision profile configuration effective_options snapshot_boundary
+        muhtari_source_revision profile configuration pal_profile pal_configuration
+        effective_options snapshot_boundary
         replay_boundary replay_savekey_offset replay_frame
         replay_video_sha256 replay_pcm_sha256 replay_battery replay_battery_sha256
         snapshot_r2_battery_sha256 fixture_generator_sha256 fixture_base_sha256
-        fixture_bytes fixture_sha256 libfuturo_normalized_sha256
+        fixture_bytes fixture_sha256 pal_fixture_bytes pal_fixture_sha256
+        pal_consumer_source_sha256 pal_oracle_sha256 libfuturo_normalized_sha256
         nesturbator_normalized_sha256 muhtari_normalized_sha256
         consumer_source_sha256 snapshot_oracle_sha256 supervisor_sha256
         process_tree_helper_sha256 oracle_controls_sha256)
@@ -933,14 +964,20 @@ function(api8_create_smoke_fixture root route report_path)
     set(_checkpoint_digest "4444444444444444444444444444444444444444444444444444444444444444")
   endif()
   set(_artifact_names fixture_generator fixture_base libfuturo nesturbator muhtari
-    consumer consumer_source snapshot_oracle supervisor process_tree_helper oracle_controls ctest_inventory ctest_junit
+    consumer consumer_source snapshot_oracle pal_consumer pal_consumer_source
+    pal_oracle supervisor process_tree_helper oracle_controls ctest_inventory ctest_junit
     ctest_log ctest_process_facts package_resolution link_audit)
   if(route STREQUAL "installed")
     list(APPEND _artifact_names libfuturo_config muhtari_config nesturbator_config)
   endif()
   foreach(_name IN LISTS _artifact_names)
     if(_name STREQUAL "ctest_inventory")
-      set(_smoke_tests muhtari_api8_profile muhtari_api8_fixture_boundary
+      if(route STREQUAL "source")
+        set(_pal_test muhtari_api8_pal_profile)
+      else()
+        set(_pal_test muhtari_api8_installed_pal_profile)
+      endif()
+      set(_smoke_tests muhtari_api8_profile ${_pal_test} muhtari_api8_fixture_boundary
         muhtari_api8_fixture_oracle_controls muhtari_api8_snapshot_contract
         muhtari_api8_${route}_fresh_process muhtari_api8_${route}_oracle_controls)
       if(route STREQUAL "source")
@@ -961,12 +998,14 @@ function(api8_create_smoke_fixture root route report_path)
       string(APPEND _contents "]}")
     elseif(_name STREQUAL "ctest_junit")
       if(route STREQUAL "source")
-        set(_junit_tests muhtari_api8_profile muhtari_api8_fixture_boundary
+        set(_junit_tests muhtari_api8_profile muhtari_api8_pal_profile
+          muhtari_api8_fixture_boundary
           muhtari_api8_fixture_oracle_controls muhtari_api8_snapshot_contract
           muhtari_api8_source_fresh_process muhtari_api8_source_oracle_controls
           muhtari_api8_supervisor_controls)
       else()
-        set(_junit_tests muhtari_api8_profile muhtari_api8_fixture_boundary
+        set(_junit_tests muhtari_api8_profile muhtari_api8_installed_pal_profile
+          muhtari_api8_fixture_boundary
           muhtari_api8_fixture_oracle_controls muhtari_api8_snapshot_contract
           muhtari_api8_installed_fresh_process muhtari_api8_installed_oracle_controls)
       endif()
@@ -978,21 +1017,28 @@ function(api8_create_smoke_fixture root route report_path)
       string(APPEND _contents "</testsuite>")
     elseif(_name STREQUAL "ctest_log")
       set(_contents "100% tests passed, 0 tests failed\nmuhtari_api8_profile muhtari_api8_fixture_boundary muhtari_api8_fixture_oracle_controls muhtari_api8_snapshot_contract muhtari_api8_${route}_fresh_process muhtari_api8_${route}_oracle_controls muhtari_api8_supervisor_controls\nmuhtari_api8_${route}_oracle_controls: frame,video,audio,media,capability denied result=pass")
+      if(route STREQUAL "source")
+        set(_pal_test muhtari_api8_pal_profile)
+      else()
+        set(_pal_test muhtari_api8_installed_pal_profile)
+      endif()
+      string(APPEND _contents
+        "\n${_pal_test} muhtari_api8_pal_profile: profile=muhtari-pal-v1 configuration=muhtari-pal-joystick-default geometry=320x292 fps=3546894/71051 audio=48000/1x1 capacity=962 first=960 steady=961/962 input=0x10 fresh_sessions=2 refusals=config,video,audio,snapshot,media failed_load=PAL-config ntsc_control_frames=4 ntsc=muhtari-ntsc-v2 result=pass\n")
     elseif(_name STREQUAL "ctest_process_facts")
       set(_contents "exit_status=0\nsignal=none\ntimed_out=no\n")
     elseif(_name STREQUAL "package_resolution")
       if(route STREQUAL "installed")
         set(_contents "libfuturo-archive=lib/liblibfuturo.a\nnesturbator-archive=lib/libnesturbator.a\nmuhtari-enabled=TRUE\nmuhtari-api=8\nmuhtari-version=0.12.0\nmuhtari-source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\n")
       else()
-        set(_contents "resolution=source-build-targets-only\n")
+        set(_contents "resolution=source-build-targets-only\npal-consumer=artifacts/source-build/muhtari_api8_pal_consumer\n")
       endif()
     elseif(_name STREQUAL "link_audit")
       if(route STREQUAL "installed")
-        set(_contents "libfuturo=lib/liblibfuturo.a\nnesturbator=lib/libnesturbator.a\nmuhtari=lib/libmuhtari.a\nresolution=only-moved-prefix\nsource-and-build-fallback=unavailable-during-configure-build-ctest\n")
+        set(_contents "libfuturo=lib/liblibfuturo.a\nnesturbator=lib/libnesturbator.a\nmuhtari=lib/libmuhtari.a\npal-consumer=linked-to-moved-prefix\nresolution=only-moved-prefix\nsource-and-build-fallback=unavailable-during-configure-build-ctest\n")
       else()
         set(_contents "liblibfuturo.a libnesturbator.a libmuhtari.a\n")
       endif()
-    elseif(_name MATCHES "^(fixture_generator|fixture_base|consumer_source|snapshot_oracle|supervisor|process_tree_helper|oracle_controls)$")
+    elseif(_name MATCHES "^(fixture_generator|fixture_base|consumer_source|snapshot_oracle|pal_consumer_source|pal_oracle|supervisor|process_tree_helper|oracle_controls)$")
       set(_contents "controlled shared API 8 source ${_name}\n")
     elseif(_name MATCHES "^(libfuturo|nesturbator|muhtari)$")
       set(_contents "controlled shared API 8 core archive ${_name}\n")
@@ -1022,6 +1068,26 @@ function(api8_create_smoke_fixture root route report_path)
         set(_config_name nesturbatorConfig.cmake)
       endif()
       set(_relative "artifacts/moved-prefix/lib/cmake/${_package_name}/${_config_name}")
+    elseif(_name MATCHES "^pal_")
+      if(_name STREQUAL "pal_consumer")
+        if(route STREQUAL "source")
+          set(_relative "artifacts/source-build/muhtari_api8_pal_consumer")
+        else()
+          set(_relative "artifacts/installed-consumer/muhtari_api8_pal_consumer")
+        endif()
+      elseif(_name STREQUAL "pal_consumer_source")
+        if(route STREQUAL "source")
+          set(_relative "artifacts/source-test-sources/muhtari_pal.c")
+        else()
+          set(_relative "artifacts/installed-test-sources/muhtari_pal.c")
+        endif()
+      else()
+        if(route STREQUAL "source")
+          set(_relative "artifacts/source-test-sources/muhtari_pal_oracle.h")
+        else()
+          set(_relative "artifacts/installed-test-sources/muhtari_pal_oracle.h")
+        endif()
+      endif()
     else()
       set(_relative "${route}/artifacts/${_name}.dat")
     endif()
@@ -1034,6 +1100,7 @@ function(api8_create_smoke_fixture root route report_path)
     set("_hash_${_name}" "sha256:${_hash}")
   endforeach()
   set(_report "format=libfuturo-muhtari-api8-route-v1\nroute=${route}\nrun_id=api8-smoke\nresult=pass\nsource_commit=0123456789abcdef0123456789abcdef01234567\nsource_worktree_fingerprint=sha256:1111111111111111111111111111111111111111111111111111111111111111\nbuild_fingerprint=sha256:4444444444444444444444444444444444444444444444444444444444444444\nplatform=${platform}\narchitecture=${architecture}\napi_revision=8\napi_abi=1\nbehavior_revision=6\nstate_format=1\nmuhtari_version=0.12.0\nmuhtari_source_revision=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\nfixture_bytes=16512\nfixture_sha256=sha256:2222222222222222222222222222222222222222222222222222222222222222\nfixture_generator_ref=${_ref_fixture_generator}\nfixture_generator_sha256=${_hash_fixture_generator}\nfixture_base_ref=${_ref_fixture_base}\nfixture_base_sha256=${_hash_fixture_base}\ncheckpoint_bytes=46176\ncheckpoint_sha256=sha256:3333333333333333333333333333333333333333333333333333333333333333\nlibfuturo_ref=${_ref_libfuturo}\nlibfuturo_sha256=${_hash_libfuturo}\nnesturbator_ref=${_ref_nesturbator}\nnesturbator_sha256=${_hash_nesturbator}\nmuhtari_ref=${_ref_muhtari}\nmuhtari_sha256=${_hash_muhtari}\nconsumer_ref=${_ref_consumer}\nconsumer_sha256=${_hash_consumer}\nsupervisor_ref=${_ref_supervisor}\nsupervisor_sha256=${_hash_supervisor}\nprocess_tree_helper_ref=${_ref_process_tree_helper}\nprocess_tree_helper_sha256=${_hash_process_tree_helper}\noracle_controls_ref=${_ref_oracle_controls}\noracle_controls_sha256=${_hash_oracle_controls}\nctest_inventory_ref=${_ref_ctest_inventory}\nctest_inventory_sha256=${_hash_ctest_inventory}\nctest_junit_ref=${_ref_ctest_junit}\nctest_junit_sha256=${_hash_ctest_junit}\nctest_log_ref=${_ref_ctest_log}\nctest_log_sha256=${_hash_ctest_log}\nctest_process_facts_ref=${_ref_ctest_process_facts}\nctest_process_facts_sha256=${_hash_ctest_process_facts}\npackage_resolution_ref=${_ref_package_resolution}\npackage_resolution_sha256=${_hash_package_resolution}\nlink_audit_ref=${_ref_link_audit}\nlink_audit_sha256=${_hash_link_audit}\nctest_exit_status=0\nctest_signal=none\nctest_timed_out=no\nisolation=checkout,build unavailable during downstream configure,build,ctest\n")
+  string(APPEND _report "pal_profile=muhtari-pal-v1\npal_configuration=muhtari-pal-joystick-default\npal_fixture_bytes=16512\npal_fixture_sha256=sha256:2222222222222222222222222222222222222222222222222222222222222222\n")
   foreach(_archive_name IN ITEMS libfuturo nesturbator muhtari)
     set(_archive_hash_variable "_hash_${_archive_name}")
     set(_archive_hash "${${_archive_hash_variable}}")
@@ -1046,6 +1113,7 @@ function(api8_create_smoke_fixture root route report_path)
     "checkpoint_bytes=${_checkpoint_bytes}\ncheckpoint_sha256=sha256:${_checkpoint_digest}"
     _report "${_report}")
   string(APPEND _report "effective_options=none\nsnapshot_boundary=R2-frame2-pending-savekey-write\nreplay_boundary=R3-frame3-savekey-published\nreplay_savekey_offset=2051\nreplay_frame=3\nreplay_video_sha256=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225\nreplay_pcm_sha256=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f\nreplay_battery=full-span-r3\nreplay_battery_sha256=495ead1f5e803049666b25490aa47495e529eda7c8516eb3513947b403b4a583\nsnapshot_r2_battery_sha256=036d171c7642abeb0acc3670afc5a67422bf028b0086d0d8720a95985fdfdb64\nconsumer_source_ref=${_ref_consumer_source}\nconsumer_source_sha256=${_hash_consumer_source}\nsnapshot_oracle_ref=${_ref_snapshot_oracle}\nsnapshot_oracle_sha256=${_hash_snapshot_oracle}\n")
+  string(APPEND _report "pal_consumer_ref=${_ref_pal_consumer}\npal_consumer_sha256=${_hash_pal_consumer}\npal_consumer_source_ref=${_ref_pal_consumer_source}\npal_consumer_source_sha256=${_hash_pal_consumer_source}\npal_oracle_ref=${_ref_pal_oracle}\npal_oracle_sha256=${_hash_pal_oracle}\n")
   if(route STREQUAL "installed")
     string(APPEND _report "libfuturo_config_ref=${_ref_libfuturo_config}\nlibfuturo_config_sha256=${_hash_libfuturo_config}\nmuhtari_config_ref=${_ref_muhtari_config}\nmuhtari_config_sha256=${_hash_muhtari_config}\nnesturbator_config_ref=${_ref_nesturbator_config}\nnesturbator_config_sha256=${_hash_nesturbator_config}\n")
   endif()
@@ -1054,6 +1122,11 @@ function(api8_create_smoke_fixture root route report_path)
       muhtari_api8_${route}_fresh_process muhtari_api8_${route}_oracle_controls)
     string(APPEND _report "test_result=${_name}|passed\n")
   endforeach()
+  if(route STREQUAL "source")
+    string(APPEND _report "test_result=muhtari_api8_pal_profile|passed\n")
+  else()
+    string(APPEND _report "test_result=muhtari_api8_installed_pal_profile|passed\n")
+  endif()
   if(route STREQUAL "source")
     string(APPEND _report "test_result=muhtari_api8_supervisor_controls|passed\n")
   endif()
@@ -1119,7 +1192,7 @@ function(api8_create_smoke_fixture root route report_path)
     string(APPEND _ctest_log
       "7/45 Test: muhtari_api8_source_fresh_process\nOutput:\n----------------------------------------------------------\n")
   else()
-    string(APPEND _ctest_log "Start 8: muhtari_api8_installed_fresh_process\n")
+    string(APPEND _ctest_log "Start  8: muhtari_api8_installed_fresh_process\n")
   endif()
   string(REPLACE "\r" "" _normalized_report "${_report}")
   string(REPLACE "\n" ";" _report_lines "${_normalized_report}")

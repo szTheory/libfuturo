@@ -188,6 +188,7 @@ if [[ -z "$FOCUS" ]]; then
   API8_TEST_MANIFEST="$BUILD_DIR/muhtari-api8-required-tests.txt"
   REQUIRED_API8_TESTS=(
     muhtari_api8_profile
+    muhtari_api8_pal_profile
     muhtari_api8_package_modes
     muhtari_api8_contract
     muhtari_api8_docs_contract
@@ -312,17 +313,18 @@ if [[ -z "$FOCUS" ]]; then
     local evidence_root="$1"
     local artifact_root="$evidence_root/artifacts/source-build"
     local source_line fixture_bytes fixture_digest checkpoint_line checkpoint_bytes checkpoint_digest
-    local commit fingerprint build_fingerprint source_hash nesturbator_hash muhtari_hash consumer_hash
-    local fixture_generator_hash fixture_base_hash consumer_source_hash snapshot_oracle_hash supervisor_hash helper_hash oracle_hash inventory_hash junit_hash log_hash facts_hash resolution_hash audit_hash
+    local commit fingerprint build_fingerprint source_hash nesturbator_hash muhtari_hash consumer_hash pal_consumer_hash
+    local fixture_generator_hash fixture_base_hash consumer_source_hash snapshot_oracle_hash pal_consumer_source_hash pal_oracle_hash supervisor_hash helper_hash oracle_hash inventory_hash junit_hash log_hash facts_hash resolution_hash audit_hash
     local ranlib_bin source_normalized_hash nesturbator_normalized_hash muhtari_normalized_hash
     mkdir -p "$artifact_root" "$evidence_root/artifacts/source-test-sources"
     cp "$BUILD_DIR/liblibfuturo.a" "$artifact_root/liblibfuturo.a"
     cp "$BUILD_DIR/_deps/nesturbator-build/libnesturbator.a" "$artifact_root/libnesturbator.a"
     cp "$BUILD_DIR/_deps/muhtari-build/libmuhtari.a" "$artifact_root/libmuhtari.a"
     cp "$BUILD_DIR/muhtari_api8_consumer" "$artifact_root/muhtari_api8_consumer"
+    cp "$BUILD_DIR/muhtari_api8_pal_consumer" "$artifact_root/muhtari_api8_pal_consumer"
     for source_file in muhtari_fixture.h muhtari_snapshot_fixture.h \
         muhtari_snapshot.c muhtari_snapshot_oracle.h muhtari_snapshot_host.h \
-        muhtari_snapshot_faults.h; do
+        muhtari_snapshot_faults.h muhtari_pal.c muhtari_pal_oracle.h; do
       cp "$ROOT_DIR/tests/installed-consumer/$source_file" \
         "$evidence_root/artifacts/source-test-sources/$source_file"
     done
@@ -347,15 +349,21 @@ if [[ -z "$FOCUS" ]]; then
     mv "$evidence_root/source-ctest-output.sanitized.log" \
       "$evidence_root/source-ctest-output.log"
     cp "$SOURCE_PROCESS_FACTS" "$evidence_root/source-ctest-process-facts.txt"
-    sed "s#$ROOT_DIR#<checkout>#g; s#$BUILD_DIR#<api8-build>#g" \
-      "$BUILD_DIR/CMakeFiles/muhtari_api8_consumer.dir/link.txt" \
-      > "$evidence_root/source-link-audit.txt"
+    {
+      printf 'consumer='
+      sed "s#$ROOT_DIR#<checkout>#g; s#$BUILD_DIR#<api8-build>#g" \
+        "$BUILD_DIR/CMakeFiles/muhtari_api8_consumer.dir/link.txt"
+      printf 'pal-consumer='
+      sed "s#$ROOT_DIR#<checkout>#g; s#$BUILD_DIR#<api8-build>#g" \
+        "$BUILD_DIR/CMakeFiles/muhtari_api8_pal_consumer.dir/link.txt"
+    } > "$evidence_root/source-link-audit.txt"
     printf '%s\n' \
       'route=source-build' \
       'libfuturo=artifacts/source-build/liblibfuturo.a' \
       'nesturbator=artifacts/source-build/libnesturbator.a' \
       'muhtari=artifacts/source-build/libmuhtari.a' \
       'consumer=artifacts/source-build/muhtari_api8_consumer' \
+      'pal-consumer=artifacts/source-build/muhtari_api8_pal_consumer' \
       'resolution=source-build-targets-only' \
       > "$evidence_root/source-package-resolution.txt"
     source_line=$(sed -E 's/^[[:space:]]*[0-9]+: //' "$BUILD_DIR/Testing/Temporary/LastTest.log" | \
@@ -409,10 +417,13 @@ if [[ -z "$FOCUS" ]]; then
     nesturbator_normalized_hash=$(normalized_archive_sha256 "$artifact_root/libnesturbator.a" "$ranlib_bin")
     muhtari_normalized_hash=$(normalized_archive_sha256 "$artifact_root/libmuhtari.a" "$ranlib_bin")
     consumer_hash=$(sha256_file "$artifact_root/muhtari_api8_consumer")
+    pal_consumer_hash=$(sha256_file "$artifact_root/muhtari_api8_pal_consumer")
     fixture_generator_hash=$(sha256_file "$evidence_root/artifacts/source-test-sources/muhtari_snapshot_fixture.h")
     fixture_base_hash=$(sha256_file "$evidence_root/artifacts/source-test-sources/muhtari_fixture.h")
     consumer_source_hash=$(sha256_file "$evidence_root/artifacts/source-test-sources/muhtari_snapshot.c")
     snapshot_oracle_hash=$(sha256_file "$evidence_root/artifacts/source-test-sources/muhtari_snapshot_oracle.h")
+    pal_consumer_source_hash=$(sha256_file "$evidence_root/artifacts/source-test-sources/muhtari_pal.c")
+    pal_oracle_hash=$(sha256_file "$evidence_root/artifacts/source-test-sources/muhtari_pal_oracle.h")
     supervisor_hash=$(sha256_file "$evidence_root/artifacts/source-test-sources/muhtari_fresh_process_supervisor.sh")
     helper_hash=$(sha256_file "$evidence_root/artifacts/source-test-sources/process-tree-cleanup.sh")
     oracle_hash=$(sha256_file "$evidence_root/artifacts/source-test-sources/muhtari_fresh_process_oracle_controls.sh")
@@ -427,9 +438,13 @@ if [[ -z "$FOCUS" ]]; then
       printf 'source_commit=%s\nsource_worktree_fingerprint=sha256:%s\nbuild_fingerprint=sha256:%s\n' "$commit" "$fingerprint" "$build_fingerprint"
       printf 'platform=%s\narchitecture=%s\napi_revision=8\napi_abi=1\nbehavior_revision=6\nstate_format=1\n' "$TARGET_OS" "$TARGET_ARCH"
       printf 'muhtari_version=0.12.0\nmuhtari_source_revision=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\n'
+      printf 'pal_profile=muhtari-pal-v1\npal_configuration=muhtari-pal-joystick-default\npal_fixture_bytes=%s\npal_fixture_sha256=sha256:%s\n' "$fixture_bytes" "$fixture_digest"
       printf 'effective_options=none\nsnapshot_boundary=R2-frame2-pending-savekey-write\nreplay_boundary=R3-frame3-savekey-published\nreplay_savekey_offset=2051\nreplay_frame=3\nreplay_video_sha256=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225\nreplay_pcm_sha256=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f\nreplay_battery=full-span-r3\nreplay_battery_sha256=495ead1f5e803049666b25490aa47495e529eda7c8516eb3513947b403b4a583\nsnapshot_r2_battery_sha256=036d171c7642abeb0acc3670afc5a67422bf028b0086d0d8720a95985fdfdb64\n'
       printf 'fixture_bytes=%s\nfixture_sha256=sha256:%s\nfixture_generator_ref=artifacts/source-test-sources/muhtari_snapshot_fixture.h\nfixture_generator_sha256=sha256:%s\nfixture_base_ref=artifacts/source-test-sources/muhtari_fixture.h\nfixture_base_sha256=sha256:%s\n' "$fixture_bytes" "$fixture_digest" "$fixture_generator_hash" "$fixture_base_hash"
       printf 'consumer_source_ref=artifacts/source-test-sources/muhtari_snapshot.c\nconsumer_source_sha256=sha256:%s\nsnapshot_oracle_ref=artifacts/source-test-sources/muhtari_snapshot_oracle.h\nsnapshot_oracle_sha256=sha256:%s\n' "$consumer_source_hash" "$snapshot_oracle_hash"
+      printf 'pal_consumer_ref=artifacts/source-build/muhtari_api8_pal_consumer\npal_consumer_sha256=sha256:%s\n' "$pal_consumer_hash"
+      printf 'pal_consumer_source_ref=artifacts/source-test-sources/muhtari_pal.c\npal_consumer_source_sha256=sha256:%s\n' "$pal_consumer_source_hash"
+      printf 'pal_oracle_ref=artifacts/source-test-sources/muhtari_pal_oracle.h\npal_oracle_sha256=sha256:%s\n' "$pal_oracle_hash"
       printf 'checkpoint_bytes=%s\ncheckpoint_sha256=sha256:%s\n' "$checkpoint_bytes" "$checkpoint_digest"
       printf 'libfuturo_ref=artifacts/source-build/liblibfuturo.a\nlibfuturo_sha256=sha256:%s\n' "$source_hash"
       printf 'libfuturo_normalized_sha256=sha256:%s\n' "$source_normalized_hash"
@@ -448,7 +463,7 @@ if [[ -z "$FOCUS" ]]; then
       printf 'package_resolution_ref=source-package-resolution.txt\npackage_resolution_sha256=sha256:%s\n' "$resolution_hash"
       printf 'link_audit_ref=source-link-audit.txt\nlink_audit_sha256=sha256:%s\n' "$audit_hash"
       printf 'ctest_exit_status=0\nctest_signal=none\nctest_timed_out=no\nsource_build=libfuturo-source-tree\n'
-      for test_name in muhtari_api8_profile muhtari_api8_fixture_boundary \
+      for test_name in muhtari_api8_profile muhtari_api8_pal_profile muhtari_api8_fixture_boundary \
           muhtari_api8_fixture_oracle_controls muhtari_api8_snapshot_contract \
           muhtari_api8_source_fresh_process muhtari_api8_source_oracle_controls \
           muhtari_api8_supervisor_controls; do
