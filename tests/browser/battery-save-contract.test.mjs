@@ -378,3 +378,120 @@ test("matching stored media imports before Start and becomes the generation base
     "the changed generation writes against the restored revision");
   assert.ok(harness.elements.get("#status").textContent.includes("revision 8 saved"));
 });
+
+test("unknown envelope fields are refused and same-length content cannot select that save", async () => {
+  const harness = makeHarness();
+  const originalBytes = Uint8Array.of(7, 8, 9);
+  const contentDigest = `sha256:${await sha256(originalBytes)}`;
+  const payload = new Uint8Array(34_816).fill(0x2a);
+  const identity = {
+    contentDigest,
+    coreId: "muhtari",
+    coreBuildId: "muhtari-fixture-build",
+    libfuturoBuildId: "libfuturo-fixture-build",
+    apiRevision: 8,
+    behaviorRevision: 6,
+    profileId: "muhtari-ntsc-v2",
+    configurationId: "muhtari-ntsc-battery-diagnostic",
+    mediaIdentity: "muhtari-battery-v1",
+    mediaExtentBytes: 34_816,
+    envelopeVersion: 1,
+  };
+  const originalRow = {
+    contentDigest,
+    identity,
+    envelopeVersion: 1,
+    hostRevision: 2,
+    payload,
+    payloadDigest: await sha256(payload),
+    unrecognizedField: "must not enter an importable envelope",
+  };
+  harness.indexedDB.rows.set(contentDigest, structuredClone(originalRow));
+  const fileInput = harness.elements.get("#content-file");
+  fileInput.files = [{ size: originalBytes.length, async arrayBuffer() { return originalBytes.buffer; } }];
+  fileInput.dispatch("change");
+  await settle();
+
+  assert.equal(harness.elements.get("#start-session").disabled, true,
+    "unknown envelope members make the stored row ineligible for import");
+  assert.equal(harness.log.includes("import"), false);
+  assert.equal(harness.bridge._lfweb_advance_call_count(), 0);
+  assert.deepEqual(harness.indexedDB.rows.get(contentDigest), originalRow,
+    "refusal preserves the stored row byte-for-byte");
+  assert.equal(JSON.stringify(harness.window.LibFuturoHost.report()).includes(contentDigest), false,
+    "selected content digest stays out of host reports");
+
+  const otherBytes = Uint8Array.of(7, 8, 10);
+  fileInput.files = [{ size: otherBytes.length, async arrayBuffer() { return otherBytes.buffer; } }];
+  fileInput.dispatch("change");
+  await settle();
+
+  assert.equal(harness.elements.get("#start-session").disabled, false,
+    "same-length different content is a fresh identity, not the prior save");
+  assert.equal(harness.log.includes("import"), false);
+  assert.deepEqual(harness.indexedDB.rows.get(contentDigest), originalRow);
+  assert.equal(JSON.stringify(harness.window.LibFuturoHost.report()).includes(contentDigest), false);
+  assert.equal(harness.log.join(" ").includes(contentDigest), false,
+    "the selected content digest is not emitted in host logs or test telemetry");
+});
+
+test("incompatible identity, version, extent, and corrupt payloads are refused before import", async () => {
+  const fileBytes = Uint8Array.of(11, 12, 13);
+  const contentDigest = `sha256:${await sha256(fileBytes)}`;
+  const payload = new Uint8Array(34_816).fill(0x35);
+  const identity = {
+    contentDigest,
+    coreId: "muhtari",
+    coreBuildId: "muhtari-fixture-build",
+    libfuturoBuildId: "libfuturo-fixture-build",
+    apiRevision: 8,
+    behaviorRevision: 6,
+    profileId: "muhtari-ntsc-v2",
+    configurationId: "muhtari-ntsc-battery-diagnostic",
+    mediaIdentity: "muhtari-battery-v1",
+    mediaExtentBytes: 34_816,
+    envelopeVersion: 1,
+  };
+  const mutations = [
+    ["core build", row => { row.identity.coreBuildId = "other-build"; }],
+    ["LibFuturo build", row => { row.identity.libfuturoBuildId = "other-build"; }],
+    ["API revision", row => { row.identity.apiRevision = 7; }],
+    ["behavior revision", row => { row.identity.behaviorRevision = 5; }],
+    ["profile", row => { row.identity.profileId = "other-profile"; }],
+    ["configuration", row => { row.identity.configurationId = "other-configuration"; }],
+    ["media identity", row => { row.identity.mediaIdentity = "other-media"; }],
+    ["unsupported version", row => { row.envelopeVersion = 2; }],
+    ["wrong media extent", row => { row.identity.mediaExtentBytes = 34_815; }],
+    ["truncated payload", row => { row.payload = row.payload.slice(0, -1); }],
+    ["corrupt payload", row => { row.payload[0] ^= 0xff; }],
+    ["record digest", row => { row.contentDigest = `sha256:${"0".repeat(64)}`; }],
+    ["identity extension", row => { row.identity.unrecognized = "must refuse"; }],
+  ];
+
+  for (const [label, mutate] of mutations) {
+    const harness = makeHarness();
+    const row = {
+      contentDigest,
+      identity: { ...identity },
+      envelopeVersion: 1,
+      hostRevision: 4,
+      payload: Uint8Array.from(payload),
+      payloadDigest: await sha256(payload),
+    };
+    mutate(row);
+    const preserved = structuredClone(row);
+    harness.indexedDB.rows.set(contentDigest, row);
+    harness.elements.get("#content-file").files = [{
+      size: fileBytes.length,
+      async arrayBuffer() { return fileBytes.buffer; },
+    }];
+    harness.elements.get("#content-file").dispatch("change");
+    await settle();
+
+    assert.equal(harness.elements.get("#start-session").disabled, true, `${label} must refuse Start`);
+    assert.equal(harness.log.includes("import"), false, `${label} must refuse before media import`);
+    assert.equal(harness.log.includes("put"), false, `${label} must not autosave over the row`);
+    assert.equal(harness.bridge._lfweb_advance_call_count(), 0, `${label} must refuse before positive guest advance`);
+    assert.deepEqual(harness.indexedDB.rows.get(contentDigest), preserved, `${label} preserves the row`);
+  }
+});
