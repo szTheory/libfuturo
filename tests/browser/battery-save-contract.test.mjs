@@ -350,10 +350,24 @@ function makeHarness() {
   return { bridge, document, elements, indexedDB, log, window };
 }
 
-async function settle() {
-  for (let index = 0; index < 16; index += 1) {
-    await new Promise(resolve => setImmediate(resolve));
+const settledSaveStatuses = new Set(["saved", "failed", "unavailable", "conflict", "uncertain"]);
+
+async function waitForHost(harness, predicate, description) {
+  for (let index = 0; index < 200; index += 1) {
+    await new Promise(resolve => setTimeout(resolve, 2));
+    const report = harness.window.LibFuturoHost.report();
+    if (predicate(report)) return report;
   }
+  assert.fail(`timed out waiting for ${description}: ${JSON.stringify(harness.window.LibFuturoHost.report())}`);
+}
+
+function selectionFinished(host) {
+  return !host.file_read_pending;
+}
+
+function saveFinished(host) {
+  return host.progress === 1 && !host.battery_save_write_in_flight &&
+    settledSaveStatuses.has(host.battery_save_status);
 }
 
 async function sha256(bytes) {
@@ -396,7 +410,7 @@ test("matching save restores before Start and changed media is acknowledged afte
   harness.elements.get("#content-file").files = [file];
 
   harness.elements.get("#content-file").dispatch("change");
-  await settle();
+  await waitForHost(harness, selectionFinished, "fresh selection lookup");
 
   assert.equal(harness.elements.get("#start-session").disabled, false);
   assert.ok(harness.log.includes("get"), "selection must query IndexedDB before Start is enabled");
@@ -406,7 +420,7 @@ test("matching save restores before Start and changed media is acknowledged afte
     "selection and restore must not advance guest time");
 
   harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
-  await settle();
+  await waitForHost(harness, saveFinished, "changed-generation save");
 
   assert.equal(harness.bridge._lfweb_advance_call_count(), 1);
   assert.ok(harness.log.lastIndexOf("transaction-complete") > selectionComplete,
@@ -452,7 +466,7 @@ test("matching stored media imports before Start and becomes the generation base
   }];
 
   harness.elements.get("#content-file").dispatch("change");
-  await settle();
+  await waitForHost(harness, selectionFinished, "matching save restore");
 
   assert.ok(harness.log.indexOf("import") > harness.log.indexOf("transaction-complete"),
     `import follows completed lookup: ${JSON.stringify(harness.log)}`);
@@ -462,7 +476,7 @@ test("matching stored media imports before Start and becomes the generation base
   assert.equal(harness.elements.get("#start-session").disabled, false);
 
   harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
-  await settle();
+  await waitForHost(harness, saveFinished, "restored-generation save");
 
   assert.equal(harness.bridge._lfweb_advance_call_count(), 1);
   assert.equal(harness.indexedDB.rows.get(contentDigest).hostRevision, 8,
@@ -505,7 +519,7 @@ test("unknown envelope fields are refused and same-length content cannot select 
   const fileInput = harness.elements.get("#content-file");
   fileInput.files = [{ size: originalBytes.length, async arrayBuffer() { return originalBytes.buffer; } }];
   fileInput.dispatch("change");
-  await settle();
+  await waitForHost(harness, selectionFinished, "refused row lookup");
 
   assert.equal(harness.elements.get("#start-session").disabled, true,
     "unknown envelope members make the stored row ineligible for import");
@@ -519,7 +533,7 @@ test("unknown envelope fields are refused and same-length content cannot select 
   const otherBytes = Uint8Array.of(7, 8, 10);
   fileInput.files = [{ size: otherBytes.length, async arrayBuffer() { return otherBytes.buffer; } }];
   fileInput.dispatch("change");
-  await settle();
+  await waitForHost(harness, selectionFinished, "same-length fresh selection");
 
   assert.equal(harness.elements.get("#start-session").disabled, false,
     "same-length different content is a fresh identity, not the prior save");
@@ -581,7 +595,7 @@ test("incompatible identity, version, extent, and corrupt payloads are refused b
       async arrayBuffer() { return fileBytes.buffer; },
     }];
     harness.elements.get("#content-file").dispatch("change");
-    await settle();
+    await waitForHost(harness, selectionFinished, `${label} lookup`);
 
     assert.equal(harness.elements.get("#start-session").disabled, true, `${label} must refuse Start`);
     assert.equal(harness.log.includes("import"), false, `${label} must refuse before media import`);
@@ -623,14 +637,14 @@ test("quota rejection preserves the saved row and exposes failure while guest ti
     async arrayBuffer() { return fileBytes.buffer; },
   }];
   harness.elements.get("#content-file").dispatch("change");
-  await settle();
+  await waitForHost(harness, selectionFinished, "quota-test restore");
   harness.indexedDB.failNextPut = "quota";
   const unhandledRejections = [];
   const captureUnhandled = error => unhandledRejections.push(error);
   process.on("unhandledRejection", captureUnhandled);
 
   harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
-  await settle();
+  await waitForHost(harness, saveFinished, "quota-failed save");
   process.off("unhandledRejection", captureUnhandled);
 
   assert.equal(unhandledRejections.length, 0,
@@ -667,12 +681,12 @@ test("open, write, and post-request abort faults keep the accepted revision", as
       async arrayBuffer() { return fileBytes.buffer; },
     }];
     harness.elements.get("#content-file").dispatch("change");
-    await settle();
+    await waitForHost(harness, selectionFinished, `${fault} fault restore`);
     if (fault === "open") harness.indexedDB.failNextOpen = true;
     else harness.indexedDB.failNextPut = fault;
 
     harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
-    await settle();
+    await waitForHost(harness, saveFinished, `${fault} failed save`);
 
     const host = harness.window.LibFuturoHost.report();
     assert.deepEqual(harness.indexedDB.rows.get(contentDigest), accepted, `${fault} preserves the row`);
@@ -697,12 +711,12 @@ test("stale revision is checked in the write transaction and refuses the replace
     async arrayBuffer() { return fileBytes.buffer; },
   }];
   harness.elements.get("#content-file").dispatch("change");
-  await settle();
+  await waitForHost(harness, selectionFinished, "stale-writer restore");
   const newer = await makeSavedRow(fileBytes, 6, 0x61);
   harness.indexedDB.rows.set(contentDigest, newer.row);
 
   harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
-  await settle();
+  await waitForHost(harness, saveFinished, "stale-writer conflict");
 
   const host = harness.window.LibFuturoHost.report();
   assert.equal(harness.indexedDB.rows.get(contentDigest).hostRevision, 6);
@@ -728,11 +742,11 @@ test("post-commit readback mismatch withholds acknowledgment and reports uncerta
     async arrayBuffer() { return fileBytes.buffer; },
   }];
   harness.elements.get("#content-file").dispatch("change");
-  await settle();
+  await waitForHost(harness, selectionFinished, "uncertain-readback selection");
   harness.indexedDB.corruptNextReadback = true;
 
   harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
-  await settle();
+  await waitForHost(harness, saveFinished, "uncertain readback");
 
   const host = harness.window.LibFuturoHost.report();
   assert.equal(harness.indexedDB.rows.get(contentDigest).hostRevision, 1,
