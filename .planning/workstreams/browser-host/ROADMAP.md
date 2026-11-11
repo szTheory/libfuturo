@@ -55,7 +55,11 @@
   1. The canonical browser route exercises actual IndexedDB commit, exact readback, orderly reload and restore in the pinned Chrome consumer using the generated A78 fixture and exact Muhtari API 8 profile/configuration; deterministic controls cover transaction abort, identity/refusal, privacy, stale writers, and selected-save deletion while preserving another identity's row.
   2. The existing required Linux browser job runs that canonical route and rejects missing, failed, skipped, cancelled or mismatched required results without retrying scenarios; no new browser job, dependency or broader qualification matrix is needed.
   3. Consumer documentation explains local content reselection, exact storage identity, refusal and scoped deletion, and clearly describes best-effort browser storage without claiming crash/power-loss recovery, eviction resistance, backup, sync, cross-browser support or snapshots.
-**Plans**: 3 plans
+**Plans:** 3 plans
+Plans:
+- [ ] 05-01-PLAN.md — Add the real pinned-browser save/reload/restore tracer and focused route entry.
+- [ ] 05-02-PLAN.md — Qualify IndexedDB failures, identity/refusal, privacy, scoped deletion, and strict aggregation.
+- [ ] 05-03-PLAN.md — Update consumer guidance and review full current-source CI timing.
 
 ## Coverage
 
