@@ -10,6 +10,8 @@ const root = process.cwd();
 const html = readFileSync(path.join(root, "tests/web-consumer/consumer.html"), "utf8");
 const hostSource = readFileSync(path.join(root, "tests/web-consumer/consumer-host.js"), "utf8");
 const savesSource = readFileSync(path.join(root, "tests/web-consumer/battery-saves.js"), "utf8");
+const consumerCmakeSource = readFileSync(path.join(root, "tests/web-consumer/CMakeLists.txt"), "utf8");
+const browserCdpSource = readFileSync(path.join(root, "tests/browser/cdp.mjs"), "utf8");
 
 class Element {
   constructor(id) {
@@ -52,7 +54,14 @@ class Element {
 function makeIndexedDb(log) {
   const rows = new Map();
   const transactionEvents = [];
-  const controls = { failNextOpen: false, failNextPut: null, corruptNextReadback: false, corruptOnNextRead: false };
+  const controls = {
+    failNextOpen: false,
+    failNextPut: null,
+    corruptNextReadback: false,
+    corruptOnNextRead: false,
+    holdNextWriteComplete: false,
+    releaseWriteComplete: null,
+  };
   let initialized = false;
   let nextTransactionId = 1;
   const db = {
@@ -71,6 +80,14 @@ function makeIndexedDb(log) {
           transactionEvents.push({ type: "abort", id: tx.id });
           queueMicrotask(() => tx.onabort?.({ target: tx }));
         } else if (!tx.settled && tx.pending === 0) {
+          if (mode === "readwrite" && controls.holdNextWriteComplete) {
+            controls.holdNextWriteComplete = false;
+            controls.releaseWriteComplete = () => {
+              controls.releaseWriteComplete = null;
+              finish();
+            };
+            return;
+          }
           tx.settled = true;
           if (mode === "readwrite") {
             for (const write of tx.staged) {
@@ -170,6 +187,9 @@ function makeIndexedDb(log) {
     set failNextPut(value) { controls.failNextPut = value; },
     get corruptNextReadback() { return controls.corruptNextReadback; },
     set corruptNextReadback(value) { controls.corruptNextReadback = value; },
+    get holdNextWriteComplete() { return controls.holdNextWriteComplete; },
+    set holdNextWriteComplete(value) { controls.holdNextWriteComplete = value; },
+    releaseWriteComplete() { controls.releaseWriteComplete?.(); },
     open() {
       const request = {};
       queueMicrotask(() => {
@@ -293,9 +313,10 @@ function makeHarness() {
   const log = [];
   const indexedDB = makeIndexedDb(log);
   const ids = ["content-file", "start-session", "pause-session", "stop-session",
-    "stop-warning", "empty-state", "status", "playfield", "result", "delete-save"];
+    "start-without-saving", "stop-warning", "empty-state", "status", "playfield", "result", "delete-save"];
   const elements = new Map(ids.map(id => [`#${id}`, new Element(id)]));
   elements.get("#delete-save").disabled = true;
+  elements.get("#start-without-saving").hidden = true;
   const documentListeners = new Map();
   const document = {
     hidden: false,
@@ -439,6 +460,148 @@ test("matching save restores before Start and changed media is acknowledged afte
   assert.match(harness.elements.get("#status").textContent, /saved/i,
     "the UI acknowledges only after the store's readback transaction completes");
   assert.equal(harness.bridge._contentLength, 3);
+});
+
+test("consumer package stages and pinned server serves the byte-identified save helper", () => {
+  assert.match(consumerCmakeSource,
+    /configure_file\(battery-saves\.js\s+"\$\{CMAKE_BINARY_DIR\}\/artifacts\/battery-saves\.js"\s+COPYONLY\)/);
+  assert.match(browserCdpSource,
+    /batterySaves:\s*path\.join\(consumerDir, "battery-saves\.js"\)/);
+  assert.match(browserCdpSource, /await hashFile\(artifactPaths\.batterySaves\)/,
+    "the served helper must participate in artifact identity checks");
+  assert.match(browserCdpSource,
+    /\["\/battery-saves\.js",\s*\{ mime: "text\/javascript", sha256:/);
+  assert.match(browserCdpSource,
+    /\["\/battery-saves\.js",\s*\{ file: artifactPaths\.batterySaves,/);
+  assert.match(browserCdpSource, /meta\.path === "\/battery-saves\.js"/);
+  assert.match(browserCdpSource, /for \(const route of \["\/battery-saves\.js"/);
+});
+
+test("Start keeps the in-flight battery save announcement visible", async () => {
+  const harness = makeHarness();
+  const fileBytes = Uint8Array.of(41, 42, 43);
+  harness.elements.get("#content-file").files = [{
+    size: fileBytes.length,
+    async arrayBuffer() { return fileBytes.buffer; },
+  }];
+  harness.elements.get("#content-file").dispatch("change");
+  await waitForHost(harness, selectionFinished, "selection before delayed save");
+  harness.indexedDB.holdNextWriteComplete = true;
+
+  harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  await waitForHost(harness, host => host.battery_save_write_in_flight, "in-flight save status");
+
+  assert.match(harness.elements.get("#status").textContent, /running.*(saving|save is in progress)/i);
+  assert.doesNotMatch(harness.elements.get("#status").textContent, /^Running\.$/);
+  harness.indexedDB.releaseWriteComplete();
+  await waitForHost(harness, saveFinished, "released delayed save");
+});
+
+test("a refused save can start only by explicit non-persistent action", async () => {
+  assert.ok(/id="start-without-saving"[^>]*>Start without saving<\/button>/.test(html),
+    "the non-persistent path must be explicitly labeled in the consumer UI");
+  const harness = makeHarness();
+  const fileBytes = Uint8Array.of(44, 45, 46);
+  const refused = await makeSavedRow(fileBytes, 7, 0x31);
+  refused.row.unknownEnvelopeMember = true;
+  harness.indexedDB.rows.set(refused.contentDigest, refused.row);
+  harness.elements.get("#content-file").files = [{
+    size: fileBytes.length,
+    async arrayBuffer() { return fileBytes.buffer; },
+  }];
+  harness.elements.get("#content-file").dispatch("change");
+  await waitForHost(harness, selectionFinished, "refused save selection");
+
+  const startWithoutSaving = harness.elements.get("#start-without-saving");
+  assert.equal(harness.elements.get("#start-session").disabled, true);
+  assert.equal(startWithoutSaving.hidden, false);
+  assert.equal(startWithoutSaving.disabled, false);
+  assert.equal(harness.elements.get("#delete-save").disabled, false);
+  startWithoutSaving.dispatch("click", { isTrusted: true });
+  await waitForHost(harness, host => host.progress === 1, "explicit non-persistent start");
+
+  const host = harness.window.LibFuturoHost.report();
+  assert.equal(host.battery_save_status, "refused");
+  assert.equal(host.battery_save_acknowledged_revision, 0);
+  assert.equal(harness.indexedDB.rows.get(refused.contentDigest).unknownEnvelopeMember, true,
+    "starting without saving leaves the refused record intact");
+  assert.equal(harness.log.includes("put"), false,
+    "a refused record must never become an autosave target");
+  assert.match(harness.elements.get("#status").textContent, /running without .*saving/i);
+});
+
+test("a refused row can be confirmed for exact-identity deletion using its raw revision token", async () => {
+  const harness = makeHarness();
+  const selectedBytes = Uint8Array.of(47, 48, 49);
+  const unrelatedBytes = Uint8Array.of(57, 58, 59);
+  const selected = await makeSavedRow(selectedBytes, 3, 0x42);
+  selected.row.unknownEnvelopeMember = true;
+  selected.row.hostRevision = "corrupt-revision";
+  const unrelated = await makeSavedRow(unrelatedBytes, 4, 0x53);
+  const unrelatedSnapshot = structuredClone(unrelated.row);
+  harness.indexedDB.rows.set(selected.contentDigest, selected.row);
+  harness.indexedDB.rows.set(unrelated.contentDigest, unrelated.row);
+  harness.elements.get("#content-file").files = [{
+    size: selectedBytes.length,
+    async arrayBuffer() { return selectedBytes.buffer; },
+  }];
+  harness.elements.get("#content-file").dispatch("change");
+  await waitForHost(harness, selectionFinished, "refused row selection for deletion");
+
+  const deleteButton = harness.elements.get("#delete-save");
+  assert.equal(deleteButton.disabled, false);
+  harness.window.confirmResult = true;
+  deleteButton.dispatch("click");
+  await waitForHost(harness, host => host.battery_save_status === "deleted", "confirmed refused-row deletion");
+
+  assert.equal(harness.indexedDB.rows.has(selected.contentDigest), false);
+  assert.deepEqual(harness.indexedDB.rows.get(unrelated.contentDigest), unrelatedSnapshot);
+  assert.equal(harness.window.LibFuturoHost.report().battery_save_acknowledged_revision, 0);
+  assert.equal(harness.elements.get("#start-session").disabled, false,
+    "explicit deletion clears refusal so a fresh session can start normally");
+});
+
+test("refused-row deletion preserves a newer row when its observed revision is stale", async () => {
+  const harness = makeHarness();
+  const fileBytes = Uint8Array.of(50, 51, 52);
+  const selected = await makeSavedRow(fileBytes, 5, 0x61);
+  selected.row.unknownEnvelopeMember = true;
+  harness.indexedDB.rows.set(selected.contentDigest, selected.row);
+  harness.elements.get("#content-file").files = [{
+    size: fileBytes.length,
+    async arrayBuffer() { return fileBytes.buffer; },
+  }];
+  harness.elements.get("#content-file").dispatch("change");
+  await waitForHost(harness, selectionFinished, "refused row lookup before concurrent update");
+
+  const newer = structuredClone(selected.row);
+  newer.hostRevision = "concurrent-revision";
+  harness.indexedDB.rows.set(selected.contentDigest, newer);
+  harness.window.confirmResult = true;
+  harness.elements.get("#delete-save").dispatch("click");
+  await waitForHost(harness, host => host.battery_save_status === "conflict", "stale refused-row delete");
+
+  assert.equal(harness.indexedDB.rows.get(selected.contentDigest).hostRevision, "concurrent-revision");
+  const deleteTransaction = harness.indexedDB.transactionEvents.find(event => event.type === "get" &&
+    event.key === selected.contentDigest &&
+    harness.indexedDB.transactionEvents.some(other => other.type === "abort" && other.id === event.id));
+  assert.ok(deleteTransaction, "the observed row revision is compared and aborted inside its readwrite transaction");
+  assert.equal(harness.indexedDB.transactionEvents.some(event => event.type === "delete"), false);
+});
+
+test("a blocked IndexedDB open closes a connection that succeeds later", async () => {
+  const harness = makeHarness();
+  const request = {};
+  const store = harness.window.LibFuturoBatterySaves.createStore({ open: () => request });
+  const pending = store.lookup({ contentDigest: `sha256:${"0".repeat(64)}` })
+    .then(() => null, error => error);
+  request.onblocked();
+  const error = await pending;
+  assert.equal(error.code, "unavailable");
+  let closed = false;
+  request.result = { close() { closed = true; } };
+  request.onsuccess();
+  assert.equal(closed, true);
 });
 
 test("matching stored media imports before Start and becomes the generation baseline", async () => {

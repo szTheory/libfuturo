@@ -2176,11 +2176,19 @@ async function runBrowser() {
   }
   const artifactPaths = {
     html: path.join(consumerDir, "consumer.html"),
+    batterySaves: path.join(consumerDir, "battery-saves.js"),
     host: path.join(consumerDir, "consumer-host.js"),
     javascript: path.join(consumerDir, "consumer.js"),
     wasm: path.join(consumerDir, "consumer.wasm"),
   };
   const hostControllerSha256 = await hashFile(artifactPaths.host);
+  const batterySavesSha256 = await hashFile(artifactPaths.batterySaves);
+  const sourceBatterySavesSha256 = await hashFile(
+    path.join(process.cwd(), "tests/web-consumer/battery-saves.js"),
+  );
+  if (batterySavesSha256 !== sourceBatterySavesSha256) {
+    throw new Error("served battery save helper differs from the selected source snapshot");
+  }
   if (!existsSync(path.join(consumerDir, "MUHTARI-PALETTE-NOTICES.md"))) {
     throw new Error("relocated consumer palette license notice is missing");
   }
@@ -2211,6 +2219,7 @@ async function runBrowser() {
   const expectedResponses = new Map([
     ["/", { mime: "text/html", sha256: null }],
     ["/next", { mime: "text/html", sha256: null }],
+    ["/battery-saves.js", { mime: "text/javascript", sha256: batterySavesSha256 }],
     ["/consumer-host.js", { mime: "text/javascript", sha256: hostControllerSha256 }],
     ["/consumer.js", { mime: "text/javascript", sha256: expectedConsumerHashes.javascript }],
     ["/consumer.wasm", { mime: "application/wasm", sha256: expectedConsumerHashes.wasm }],
@@ -2230,6 +2239,7 @@ async function runBrowser() {
   const servedFiles = new Map([
     ["/", { file: artifactPaths.html, mime: "text/html; charset=utf-8" }],
     ["/next", { file: artifactPaths.html, mime: "text/html; charset=utf-8" }],
+    ["/battery-saves.js", { file: artifactPaths.batterySaves, mime: "text/javascript; charset=utf-8" }],
     ["/consumer-host.js", { file: artifactPaths.host, mime: "text/javascript; charset=utf-8" }],
     ["/consumer.js", { file: artifactPaths.javascript, mime: "text/javascript; charset=utf-8" }],
     ["/consumer.wasm", { file: artifactPaths.wasm, mime: "application/wasm" }],
@@ -2516,7 +2526,7 @@ async function runBrowser() {
         const requestId = message.params.requestId;
         const meta = responseMeta.get(requestId);
         const expectedHash = meta && expectedResponses.get(meta.path)?.sha256;
-        if (meta && (meta.path === "/consumer-host.js" || meta.path === "/consumer.js" || meta.path === "/consumer.wasm") &&
+        if (meta && (meta.path === "/battery-saves.js" || meta.path === "/consumer-host.js" || meta.path === "/consumer.js" || meta.path === "/consumer.wasm") &&
             observedResponseHashes.get(meta.path) !== expectedHash) {
           const read = cdp.send("Network.getResponseBody", { requestId }).then(body => {
             const bytes = body.base64Encoded ? Buffer.from(body.body, "base64") : Buffer.from(body.body, "utf8");
@@ -2610,7 +2620,7 @@ async function runBrowser() {
         throw new Error(`loopback server served bytes with an unexpected digest for ${route}`);
       }
     }
-    for (const route of ["/consumer-host.js", "/consumer.js", "/consumer.wasm"]) {
+    for (const route of ["/battery-saves.js", "/consumer-host.js", "/consumer.js", "/consumer.wasm"]) {
       const expected = expectedResponses.get(route).sha256;
       if (observedResponseHashes.get(route) !== expected) {
         throw new Error(`browser response bytes did not match the relocated artifact digest for ${route}`);

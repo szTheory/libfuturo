@@ -27,6 +27,7 @@
 
   const fileInput = document.querySelector("#content-file");
   const startButton = document.querySelector("#start-session");
+  const startWithoutSavingButton = document.querySelector("#start-without-saving");
   const pauseButton = document.querySelector("#pause-session");
   const stopButton = document.querySelector("#stop-session");
   const deleteSaveButton = document.querySelector("#delete-save");
@@ -35,7 +36,7 @@
   const statusNode = document.querySelector("#status");
   const canvas = document.querySelector("#playfield");
   const context = canvas.getContext("2d", { alpha: false, colorSpace: "srgb" });
-  if (!fileInput || !startButton || !pauseButton || !stopButton || !deleteSaveButton || !stopWarning ||
+  if (!fileInput || !startButton || !startWithoutSavingButton || !pauseButton || !stopButton || !deleteSaveButton || !stopWarning ||
       !emptyState || !statusNode || !canvas || !context) {
     throw new Error("required browser host element unavailable");
   }
@@ -58,6 +59,7 @@
     started: false,
     paused: false,
     stopped: false,
+    runningWithoutSaving: false,
     activeAudio: false,
     inputButtons: 0,
     inputSamples: [],
@@ -113,6 +115,7 @@
       status: "unavailable",
       expectedRevision: 0,
       acknowledgedRevision: 0,
+      deleteToken: null,
       recordPresent: false,
       writeInFlight: false,
       deleteInFlight: false,
@@ -138,14 +141,20 @@
     const active = state.started && !state.stopped;
     const hasContent = state.lastLoadAccepted && !state.stopped;
     const checking = state.fileReadPending;
+    const canResumeWithoutSaving = state.runningWithoutSaving && active && state.paused;
+    const refusedSaveSelected = state.persistenceBlocked && hasContent;
     fileInput.disabled = checking || active || state.runtimeError || state.save.writeInFlight || state.save.deleteInFlight;
-    startButton.disabled = checking || state.save.deleteInFlight || !hasContent || state.persistenceBlocked || state.runtimeError ||
+    startButton.disabled = checking || state.save.deleteInFlight || !hasContent ||
+      (state.persistenceBlocked && !canResumeWithoutSaving) || state.runtimeError ||
       (active && !state.paused);
     startButton.textContent = active && state.paused ? "Resume session" : "Start session";
+    startWithoutSavingButton.hidden = !refusedSaveSelected || active;
+    startWithoutSavingButton.disabled = checking || state.save.deleteInFlight || state.save.writeInFlight ||
+      !refusedSaveSelected || active || state.runtimeError;
     pauseButton.disabled = checking || !active || state.paused || state.runtimeError;
     stopButton.disabled = checking || !hasContent;
     deleteSaveButton.disabled = checking || !hasContent || state.save.deleteInFlight || state.save.writeInFlight ||
-      active || state.runtimeError || !state.save.recordPresent || state.persistenceBlocked;
+      active || state.runtimeError || !state.save.recordPresent;
     stopWarning.hidden = stopButton.disabled;
     emptyState.hidden = hasContent || state.stopped;
   }
@@ -259,10 +268,12 @@
 
   async function prepareBatteryRestore(bytes) {
     state.persistenceBlocked = false;
+    state.runningWithoutSaving = false;
     state.save.identity = null;
     state.save.store = null;
     state.save.expectedRevision = 0;
     state.save.acknowledgedRevision = 0;
+    state.save.deleteToken = null;
     state.save.recordPresent = false;
     state.save.writeInFlight = false;
     state.save.deleteInFlight = false;
@@ -288,11 +299,20 @@
       return;
     }
     if (row !== null) {
+      const hasRevision = row !== undefined && row !== null &&
+        Object.prototype.hasOwnProperty.call(Object(row), "hostRevision");
+      const revision = hasRevision ? row.hostRevision : undefined;
+      let revisionJson = null;
+      if (hasRevision) {
+        try { revisionJson = JSON.stringify(revision) ?? "undefined"; } catch {}
+      }
+      state.save.deleteToken = { hasRevision, revision, revisionJson };
+      state.save.recordPresent = true;
       let valid = false;
       try { valid = await store.validate(row, identity); } catch {}
       if (!valid) {
         state.persistenceBlocked = true;
-        setSaveStatus("refused", "Saved battery data could not be verified. Choose another game to continue.");
+        setSaveStatus("refused", "Saved battery data could not be verified. Start without saving, delete it for this game, or choose another game.");
         return;
       }
       const importPointer = Module._lfweb_media_buffer();
@@ -303,7 +323,7 @@
       if (Module._lfweb_import_media(importPointer, payload.length) !== 0 ||
           Module._lfweb_copy_media() !== 0) {
         state.persistenceBlocked = true;
-        setSaveStatus("refused", "Saved battery data could not be restored. Choose another game to continue.");
+        setSaveStatus("refused", "Saved battery data could not be restored. Start without saving, delete it for this game, or choose another game.");
         return;
       }
       state.save.expectedRevision = row.hostRevision;
@@ -366,7 +386,7 @@
   }
 
   async function deleteSelectedSave() {
-    if (deleteSaveButton.disabled || !state.save.recordPresent ||
+    if (deleteSaveButton.disabled || !state.save.recordPresent || !state.save.deleteToken ||
         !state.save.store || !state.save.identity || state.save.deleteInFlight) return false;
     if (!window.confirm("Delete the saved battery data for this selected game? This cannot be undone.")) {
       return false;
@@ -374,11 +394,16 @@
     state.save.deleteInFlight = true;
     updateControls();
     try {
-      await state.save.store.delete(state.save.identity, state.save.expectedRevision);
+      await state.save.store.delete(state.save.identity, state.save.deleteToken);
       state.save.recordPresent = false;
       state.save.expectedRevision = 0;
       state.save.acknowledgedRevision = 0;
-      setSaveStatus("deleted", "Saved battery data for this game was deleted.");
+      state.save.deleteToken = null;
+      const mediaCopyStatus = Module._lfweb_copy_media();
+      state.mediaGeneration = mediaCopyStatus === 0 ? mediaGeneration() : null;
+      state.persistenceBlocked = mediaCopyStatus !== 0;
+      state.runningWithoutSaving = false;
+      setSaveStatus("deleted", "Saved battery data for this game was deleted. Start a fresh session when ready.");
       return true;
     } catch (error) {
       const status = error?.code === "conflict" || error?.code === "refused"
@@ -992,14 +1017,17 @@
     });
   }
 
-  async function onStart(event) {
+  async function onStart(event, allowNonPersistentStart = false) {
     state.startAttempts += 1;
+    const startingWithoutSaving = allowNonPersistentStart && state.persistenceBlocked;
+    const resumingWithoutSaving = state.runningWithoutSaving && state.started && state.paused;
     if (!event.isTrusted || !navigator.userActivation?.isActive ||
-        !state.lastLoadAccepted || state.persistenceBlocked || state.stopped) {
+        !state.lastLoadAccepted || (state.persistenceBlocked && !startingWithoutSaving && !resumingWithoutSaving) || state.stopped) {
       setStatus("Select a valid game before starting a session.");
       return;
     }
     const wasStarted = state.started;
+    if (!wasStarted) state.runningWithoutSaving = startingWithoutSaving;
     state.trustedStart = event.isTrusted;
     state.userActivation = navigator.userActivation.isActive;
     startButton.disabled = true;
@@ -1037,7 +1065,9 @@
       beginGuestLoop();
       updateControls();
       canvas.focus();
-      setStatus("Running.");
+      if (state.runningWithoutSaving) setStatus("Running without battery saving.");
+      else if (state.save.writeInFlight) setStatus("Running. Battery save is in progress.");
+      else setStatus("Running.");
     } catch {
       state.audioResumePending = false;
       pauseGuestLoop();
@@ -1108,6 +1138,7 @@
   window.addEventListener("pageshow", onPageShow);
   fileInput.addEventListener("change", () => { void onFileChange(); });
   startButton.addEventListener("click", event => { void onStart(event); });
+  startWithoutSavingButton.addEventListener("click", event => { void onStart(event, true); });
   pauseButton.addEventListener("click", onPause);
   stopButton.addEventListener("click", stopSession);
   deleteSaveButton.addEventListener("click", () => { void deleteSelectedSave(); });
