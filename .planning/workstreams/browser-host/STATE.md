@@ -4,18 +4,18 @@ milestone: v2.0
 milestone_name: Browser Battery Save Persistence
 current_phase: 5
 current_phase_name: Browser Save Qualification and Guidance
-current_plan: 0
+current_plan: 2
 status: executing
-stopped_at: Phase 5 plans validated; execution starting
-last_updated: "2026-11-11T03:36:28Z"
+stopped_at: Completed 05-02-PLAN.md
+last_updated: "2026-11-11T06:49:15.005Z"
 last_activity: 2026-11-11
 last_activity_desc: Phase 04 implementation and GSD verification are complete; Phase 05 will qualify actual IndexedDB persistence and reload/restore.
-state_head: c97c5aacf26c1594ec4925a606569a07f0613543
+state_head: e68ad41ce014e4cc2a373206fdf850000a5d421f
 progress:
   total_phases: 2
   completed_phases: 1
-  total_plans: 3
-  completed_plans: 3
+  total_plans: 6
+  completed_plans: 5
   percent: 50
 ---
 
@@ -26,16 +26,16 @@ progress:
 See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT-ROADMAP.md) (updated 2026-11-10).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v2.0 Browser Battery Save Persistence. Phase 4 implementation and verification are complete. Phase 5 research and three checked plans are complete; execution will qualify current-source real IndexedDB commit/readback/reload/restore, stale writers, abort, refusal, selected-save deletion, privacy, existing Linux CI aggregation, and consumer guidance. BROWSER-01/05/06/07 remain pending until real-browser acceptance passes.
+**Current focus:** v2.0 Browser Battery Save Persistence. Phase 4 implementation and verification are complete. Phase 5 Plans 05-01 and 05-02 passed their current-source browser and aggregate checks, including real IndexedDB commit/readback/reload/restore, abort rollback, stale writers, refusal, scoped deletion, privacy, and strict evidence mutation coverage. Plan 05-03 remains to update consumer guidance and verify the full current-source route and existing Linux CI integration. Phase 5 requirements remain pending until that work is verified.
 
 ## Current Position
 
 Phase: Phase 5 — Browser Save Qualification and Guidance
-Plan: Three plans validated; execution starting
-Current Plan: 0
+Plan: Plans 05-01 and 05-02 complete; Plan 05-03 remains
+Current Plan: 2
 Total Plans in Phase: 3
 Status: In progress
-Last activity: 2026-11-11 — Phase 4 passed goal verification; Phase 5 discussion selected one dedicated host-saves scenario and real browser storage evidence.
+Last activity: 2026-11-11 — Plan 05-02 passed focused native-browser controls and strict aggregate contracts; Plan 05-03 remains.
 Progress: [█████░░░░░] 50%
 
 
@@ -49,6 +49,7 @@ v2.0 implementation has started. Plan 04-01 passed 128 qualification tests, 177 
 | Phase 04 P01 | 5h 22m | 2 tasks | 6 files |
 | Phase 04 P02 | 20m | 2 tasks | 6 files |
 | Phase 04 P03 | 1h 18m | 2 tasks | 6 files |
+| Phase 05 P02 | at least 18m from first retained route | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -85,10 +86,13 @@ v2.0 implementation has started. Plan 04-01 passed 128 qualification tests, 177 
 - [Phase 4]: Report post-commit readback mismatch as uncertain and withhold acknowledgment because the replacement has already committed.
 - [Phase 4]: Keep BROWSER-01/05/06/07 pending until Phase 5 proves the actual browser persistence route.
 - [Phase 04]: Refused-save deletion compares the selected raw revision token cycle-safely inside the delete transaction; it is separate from the acknowledged revision.
+- [Phase 05]: Exercise abort, stale-writer, refusal, and deletion through real IndexedDB and same-origin pages without adding a production test interface.
+- [Phase 05]: Keep host-saves aggregation one-attempt and fail closed on missing controls, status, identity, privacy, or timing evidence.
+- [Phase 05]: A newly selected page resets its acknowledgment; stale-writer proof compares exact persisted R2 separately.
 
 ### Pending Todos
 
-Start Phase 5: run the canonical current-source pinned-browser route for real IndexedDB commit/readback/reload/restore, integrate it into the existing required Linux job, and update consumer guidance. Keep BROWSER-01/05/06/07 pending until the route and acceptance evidence pass.
+Complete Plan 05-03: update consumer save guidance and review the full current-source route and existing Linux CI integration. Keep Phase 5 requirements pending until all three plans and their acceptance checks pass.
 
 ### Blockers/Concerns
 
@@ -111,13 +115,13 @@ Start Phase 5: run the canonical current-source pinned-browser route for real In
 
 ## Session Continuity
 
-Last session: 2026-11-11T03:24:42.785Z
-Stopped at: Phase 5 planning complete; execution starting
-Resume file: .planning/workstreams/browser-host/phases/05-browser-save-qualification-and-guidance/05-CONTEXT.md
+Last session: 2026-11-11T06:49:14.951Z
+Stopped at: Completed 05-02-PLAN.md
+Resume file: .planning/workstreams/browser-host/phases/05-browser-save-qualification-and-guidance/05-03-PLAN.md
 
-Next command: `$gsd-execute-phase 5 --ws browser-host` — implement and verify Phase 5 browser save qualification and consumer guidance.
+Next command: `$gsd-execute-phase 5 --ws browser-host` — execute the remaining Plan 05-03 consumer-guidance and full-route/CI checks.
 Durability: v1.9 evidence is archived under `milestones/`; v2.0 scope and research are recorded in `REQUIREMENTS.md` and `research/v2.0-browser-saves/`; Phase 4 context and three reviewed plans are in `phases/04-browser-battery-save-lifecycle/`. PR #1 remains draft/unmerged, and no product tag or software release was created. The blocked Nesturbator gate remains separate.
 
 ## Operator Next Steps
 
-- Execute Phase 5 plans for the current-source IndexedDB browser route, existing Linux CI integration, and consumer guidance. No user action is needed to proceed.
+- Execute Plan 05-03 for consumer guidance and full current-source route/CI verification. No user action is needed to proceed.
