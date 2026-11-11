@@ -3,7 +3,7 @@
 ## Milestones
 
 - ✅ **v1.9 Browser Host Real-Core Proof** — Phases 1–3 (completed 2026-11-10; qualification candidate, not released). See the [roadmap archive](milestones/v1.9-ROADMAP.md) and [milestone audit](milestones/v1.9-MILESTONE-AUDIT.md).
-- 🚧 **v2.0 Browser Battery Save Persistence** — Phases 4–5 (active; same-origin IndexedDB battery saves for the exact Muhtari API 8 browser consumer).
+- ✅ **v2.0 Browser Battery Save Persistence** — Phases 4–5 (completed 2026-11-11; local pinned-browser qualification passed; current-source hosted execution and branch-protection enforcement remain unverified; [audit](milestones/v2.0-MILESTONE-AUDIT.md)).
 
 ## Phases
 
@@ -19,7 +19,7 @@
 ### v2.0 — Browser Battery Save Persistence
 
 - [x] **Phase 4: Browser Battery Save Lifecycle** - Implement the matching save/restore lifecycle, safe failure behavior, and selected-save deletion. (implementation and goal verification complete 2026-11-11; real IndexedDB browser acceptance is Phase 5)
-- [ ] **Phase 5: Browser Save Qualification and Guidance** - The pinned Chrome route, required Linux CI, and consumer guidance establish the exact persistence contract and its limits.
+- [x] **Phase 5: Browser Save Qualification and Guidance** - The current-source pinned Chrome route and consumer guidance establish the exact persistence contract and its limits; hosted v2.0 execution is unverified.
 
 ## Accepted Boundaries
 
@@ -45,7 +45,7 @@
 - [x] 04-02-PLAN.md
 - [x] 04-03-PLAN.md
 
-**Verification boundary**: All four implementation truths passed goal verification. The saved Chrome route covers lifecycle and media-copy behavior for its recorded source identity; Phase 5 must exercise real IndexedDB commit/readback/reload/restore and rebuild the current helper revision. BROWSER-01/05/06/07 remain pending until that acceptance passes.
+**Verification boundary**: All four implementation truths passed goal verification. Phase 5 then exercised real IndexedDB commit/readback/reload/restore on the final pinned-browser source snapshot; BROWSER-01/05/06/07 are complete. Hosted v2.0 CI and branch-protection enforcement remain unverified.
 
 ### Phase 5: Browser Save Qualification and Guidance
 **Goal**: The maintainer can reproduce and assess the exact save-and-reload journey through the relocated public consumer and required pinned Chrome Linux route, with strict result aggregation and accurate user guidance.
@@ -55,7 +55,7 @@
   1. The canonical browser route exercises actual IndexedDB commit, exact readback, orderly reload and restore in the pinned Chrome consumer using the exact Muhtari API 8 profile/configuration and pinned MIT battery diagnostic; existing input/audio scenarios retain the project-generated A78 fixture. Deterministic controls cover transaction abort, identity/refusal, privacy, stale writers, and selected-save deletion while preserving another identity's row.
   2. The existing required Linux browser job runs that canonical route and rejects missing, failed, skipped, cancelled or mismatched required results without retrying scenarios; no new browser job, dependency or broader qualification matrix is needed.
   3. Consumer documentation explains local content reselection, exact storage identity, refusal and scoped deletion, and clearly describes best-effort browser storage without claiming crash/power-loss recovery, eviction resistance, backup, sync, cross-browser support or snapshots.
-**Plans:** 3/3 plans executed; phase-level verification remains
+**Plans:** 3/3 plans executed; phase verification passed; milestone audit records the hosted-CI evidence limit
 Plans:
 - [x] 05-01-PLAN.md — Add the real pinned-browser save/reload/restore tracer and focused route entry.
 - [x] 05-02-PLAN.md — Qualify IndexedDB failures, identity/refusal, privacy, scoped deletion, and strict aggregation.
@@ -79,7 +79,7 @@ All 6 v2.0 requirements are assigned exactly once: the user-facing battery-save 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 4. Browser Battery Save Lifecycle | 3/3 | Complete | 2026-11-11 |
-| 5. Browser Save Qualification and Guidance | 3/3 | Phase verification pending | - |
+| 5. Browser Save Qualification and Guidance | 3/3 | Complete | 2026-11-11 |
 
 ---
 *Created: 2026-11-10 for v2.0 in the browser-host workstream; standard granularity and sequential phase convention continue from v1.9 Phase 3.*

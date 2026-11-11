@@ -1,5 +1,17 @@
 # Milestones
 
+## v2.0 Browser Battery Save Persistence (Completed: 2026-11-11; no software release)
+
+**Phases completed:** 2 phases, 6 plans, 12 tasks
+
+**Key accomplishments:**
+- The installed browser consumer now observes Muhtari battery media through a bounded public copy after every successful guest advance and records the measured cost in sanitized pinned-Chrome evidence.
+- A pinned current-source Chrome scenario proves battery save readback, same-origin reload, restore-before-advance, and an independently acknowledged 2/2 continuation.
+- The pinned Chrome save route now proves real IndexedDB rollback, stale-writer rejection, refusal, privacy, and scoped deletion, while strict aggregation rejects incomplete or malformed evidence.
+- The browser guide describes the qualified save identity and limits; the final rebuilt consumer passes all eight pinned Chrome scenarios with exact evidence metadata.
+
+---
+
 ## v1.9 Browser Host Real-Core Proof (Completed: 2026-11-10; not released)
 
 **Phases completed:** 3 phases, 10 plans, 12 tasks

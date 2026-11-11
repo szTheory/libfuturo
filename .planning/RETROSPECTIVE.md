@@ -193,6 +193,44 @@
 
 ---
 
+## Milestone: v2.0 — Browser Battery Save Persistence
+
+**Completed:** 2026-11-11 (OpenGSD milestone; no software release)
+**Phases:** 2 | **Plans:** 6 | **Tasks:** 12 | **Sessions:** not tracked consistently
+
+### What Was Built
+- Host-owned IndexedDB saves for the exact Muhtari API 8 browser route, with content/core/profile/configuration/media identity and restore before guest advancement after same-origin reload.
+- Failure handling for transaction abort, stale writers, refusal, uncertain post-commit readback, privacy, and selected-save deletion.
+- A strict current-source pinned-Chrome route and consumer guidance that keeps storage limits explicit.
+
+### What Worked
+- The relocated public consumer, actual IndexedDB, and pinned Chrome provided one end-to-end acceptance boundary without adding a dependency.
+- Generated/licensed fixtures, literal continuation expectations, mutation controls, and fail-closed aggregation made the browser result independently checkable.
+- The final route ran after the last source fix: 274/274 preflight checks and all eight scenarios passed on attempt one.
+
+### What Was Inefficient
+- A host-content test raced asynchronous battery-restore preparation because it treated `last_selection` as settled before `file_read_pending` cleared. The harness now waits for restore settlement before checking and clicking Start.
+- Phase summary traceability and a stale next-step sentence caused extra verifier fingerprint refreshes. Finish summary/roadmap cleanup before the final verifier pass.
+- No configured Git remote was available, so current-source hosted v2.0 CI could not be produced; branch-protection enforcement also remains unverified.
+
+### Patterns Established
+- Wait for explicit asynchronous settlement, not an earlier UI selection marker, before interacting with dependent controls.
+- For browser saves, distinguish transaction completion from exact fresh readback and keep post-commit uncertainty honest.
+- Use current-source route evidence for closeout, and keep hosted, local-container, and release claims separate.
+
+### Key Lessons
+1. Test harnesses must wait for all required async work to settle before asserting the next UI state; selection is not completion.
+2. Keep requirement IDs in each plan summary's structured coverage and reconcile inherited next-step text before fingerprinting.
+3. A single measured local route does not establish a hosted bottleneck or justify cache/sharding changes.
+
+### Cost Observations
+- Model mix and session count: not tracked consistently.
+- Plan execution time: 5h 22m + 20m + 1h 18m across Phase 4 plans; Phase 5 plan timing is recorded in its archived summaries. Research, review, verification, and closeout are excluded.
+- Final route: 186.450 seconds total, 184.637 seconds inside Docker, and 83.336 seconds across nested scenario execution; these intervals overlap and must not be summed.
+- No dependency was added. No software tag or release was created.
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -204,6 +242,8 @@
 | v1.2 | Not tracked | 2 | Added a relocated interactive macOS host with production-view evidence and a bounded live audio path. |
 | v1.4 | Not tracked | 1 | Added an identity-bound, same-instance snapshot proof with source and relocated installed-consumer results required in the canonical local route. |
 | v1.5 | Not tracked | 1 | Extended the exact-profile snapshot proof to battery restore, guest media generation, and recoverable host save revisions. |
+| v1.9 (browser-host) | Not tracked | 3 | Added a relocated Muhtari API 8 browser consumer with pinned Chromium and a real host route; software release remains separate. |
+| v2.0 (browser-host) | Not tracked | 2 | Added same-origin IndexedDB battery persistence and exact reload/restore qualification through the installed browser consumer. |
 
 ### Cumulative Quality
 
@@ -214,6 +254,7 @@
 | v1.2 | 30 passed | 7/7 complete for the selected local profile | No package dependency; macOS host uses Apple AppKit, QuartzCore and AVFAudio. |
 | v1.4 | 33 passed | 5/5 complete for the accepted local profile | No new dependency; reused the existing exact-pinned Nesturbator source. |
 | v1.5 | 35 passed | 7/7 complete for the exact generated MMC1 fixture route | No new dependency; reused the existing Nesturbator pin and relocation pipeline. |
+| v2.0 (browser-host) | 8 browser scenarios | 6/6 complete for the pinned Muhtari/API 8 route | No new dependency; reused the installed consumer and pinned browser. |
 
 ### Top Lessons (Verified Across Milestones)
 

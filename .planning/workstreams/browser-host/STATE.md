@@ -2,21 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Browser Battery Save Persistence
-current_phase: 5
-current_phase_name: Browser Save Qualification and Guidance
-current_plan: 3
-status: executing
-stopped_at: Completed 05-03-PLAN.md; phase-level verification pending
-last_updated: "2026-11-11T08:03:06.690Z"
+status: Awaiting next milestone
+stopped_at: v2.0 archived; next work is selected in the machine-state workstream
+last_updated: "2026-11-11T11:04:53.000Z"
 last_activity: 2026-11-11
-last_activity_desc: Plan 05-03 passed the documentation contract and full current-source eight-scenario Chrome route; phase-level verification, security audit, and code review remain.
-state_head: f9cf12ad8c7423082424c7eec068c14d165e1371
+last_activity_desc: Archived browser-host v2.0 after final local qualification
+state_head: a192a02b5a76c7d488e4dce03c536989cce0e6e2
 progress:
   total_phases: 2
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 6
   completed_plans: 6
-  percent: 50
+  percent: 100
 ---
 
 # Project State
@@ -26,31 +23,18 @@ progress:
 See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT-ROADMAP.md) (updated 2026-11-10).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v2.0 Browser Battery Save Persistence. Phase 4 implementation and verification are complete. All three Phase 5 plans are executed. Plan 05-03's documentation contract passed 10/10, and the final current-source local pinned Chrome route passed all eight scenarios once. DOC-02 is complete. Phase-level verification, security audit, and code review remain. No hosted v2.0 run has been observed, and the current source is hosted-unqualified; the existing workflow's presence does not establish branch-protection enforcement.
+**Current focus:** v2.0 is complete and archived. The next selected project work is machine-state v1.9 Linux/API 8 qualification.
 
 ## Current Position
 
-Phase: Phase 5 — Browser Save Qualification and Guidance
-Plan: Plans 05-01, 05-02, and 05-03 complete; phase-level verification remains
-Current Plan: 3
-Total Plans in Phase: 3
-Status: Phase verification pending
-Last activity: 2026-11-11 — Plan 05-03 passed the guide contract and the complete current-source eight-scenario Chrome route.
-Progress: [█████░░░░░] 50%
-
+Phase: Milestone v2.0 archived
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-11 — Final pinned-browser route passed; v2.0 archived
 
 ## Performance Metrics
 
-v2.0 implementation has started. Plan 04-01 passed 128 qualification tests, 177 route precompile contract tests, two browser package CTests, relocated-consumer compilation, and the pinned host-lifecycle Chrome scenario. No hosted v2.0 CI has run; persistence and restore remain unverified. The archived v1.9 state contains its completed phase and timing details.
-**Per-Plan Metrics:**
-
-| Plan | Duration | Tasks | Files |
-|------|----------|-------|-------|
-| Phase 04 P01 | 5h 22m | 2 tasks | 6 files |
-| Phase 04 P02 | 20m | 2 tasks | 6 files |
-| Phase 04 P03 | 1h 18m | 2 tasks | 6 files |
-| Phase 05 P02 | at least 18m from first retained route | 2 tasks | 10 files |
-| Phase 05 P03 | 40m | 2 tasks | 12 files |
+The final local route passed on the current worktree snapshot: 274/274 preflight checks and all eight pinned Chrome scenarios passed on attempt one. Total route time was 151.783 seconds, including 151.378 seconds in Docker; scenario execution took 72.669 seconds and overlaps with the Docker timing. The final route and focused host-content evidence are linked from [the archived v2.0 audit](milestones/v2.0-MILESTONE-AUDIT.md). These local timings do not establish a hosted CI bottleneck.
 
 ## Accumulated Context
 
@@ -79,13 +63,10 @@ v2.0 implementation has started. Plan 04-01 passed 128 qualification tests, 177 
 - [Phase 2]: Keep BFCache restoration unclaimed when pinned Headless Shell reports it disabled; separately verify actual minimize/restore visibility.
 - [Phase 2]: Keep browser session controls dependency-free and derive control availability from host state.
 - [Phase 04]: Keep browser route diagnostics limited to copy counts, bytes, duration, extent, and identity validity; omit media bytes and generation values.
-- [Phase 04]: Keep BROWSER-01 pending until the remaining Phase 4 plans implement and verify persistence and restore.
 - [Phase 04]: Bind saves to selected-content digest and exact qualified core, build, profile, configuration, and media identity; omit the digest from host reports and logs.
 - [Phase 04]: Queue changed-generation media snapshots asynchronously and acknowledge only after transaction completion plus exact fresh readback.
-- [Phase 04]: Keep BROWSER-01 and BROWSER-05 pending until Phase 5 proves real IndexedDB reload and restore behavior.
 - [Phase 4]: Join IndexedDB request and transaction failures so quota and abort paths settle without unhandled rejections while preserving the prior committed save.
 - [Phase 4]: Report post-commit readback mismatch as uncertain and withhold acknowledgment because the replacement has already committed.
-- [Phase 4]: Keep BROWSER-01/05/06/07 pending until Phase 5 proves the actual browser persistence route.
 - [Phase 04]: Refused-save deletion compares the selected raw revision token cycle-safely inside the delete transaction; it is separate from the acknowledged revision.
 - [Phase 05]: Exercise abort, stale-writer, refusal, and deletion through real IndexedDB and same-origin pages without adding a production test interface.
 - [Phase 05]: Keep host-saves aggregation one-attempt and fail closed on missing controls, status, identity, privacy, or timing evidence.
@@ -95,14 +76,13 @@ v2.0 implementation has started. Plan 04-01 passed 128 qualification tests, 177 
 
 ### Pending Todos
 
-Complete phase-level verification, security audit, and code review for Phase 5. Preserve the hosted-source and branch-protection limits in the verification record.
+None. Both phases passed verification, the security and code reviews are complete, and the cross-phase audit found no implementation or integration gaps.
 
 ### Blockers/Concerns
 
-- v1.9 is audited and its roadmap, requirements, integration, audit and phase evidence are archived. The exact candidate `51a639c` passed the recorded local and first-attempt hosted routes; PR #1 remains draft/unmerged and no software release or tag was created.
-- v2.0 qualification is limited to that same generated Muhtari/API 8/Chrome route. Browser storage can be cleared or evicted; process-crash, power-loss, private-mode retention and other browsers remain unsupported claims.
-- Required-check enforcement for PR #1 remains unverified because repository administration access returned 403; its apt runtime packages are not pinned.
-- The independent Nesturbator v1.3 release gate remains blocked and is not a prerequisite for v2.0.
+- No current-source hosted v2.0 run was observed, and branch-protection enforcement remains unverified. This checkout has no configured Git remote.
+- Browser qualification is limited to Muhtari v0.11.1/API 8, `muhtari-ntsc-v2`, the pinned battery diagnostic fixture, and Chrome for Linux/amd64 in Docker on local Darwin/arm64. Browser storage is best-effort and user-clearable; crash/power-loss recovery, eviction resistance, private-mode retention, and other browsers are not qualified.
+- The Nesturbator v1.3 gate remains blocked on upstream evidence and is independent of this completed workstream.
 
 ## Deferred Items
 
@@ -119,12 +99,13 @@ Complete phase-level verification, security audit, and code review for Phase 5. 
 ## Session Continuity
 
 Last session: 2026-11-11T08:03:06.556Z
-Stopped at: Completed 05-03-PLAN.md; phase-level verification pending
-Resume file: Phase 05 verification
+Stopped at: v2.0 completed and archived after final route qualification
+Resume file: [v2.0 milestone audit](milestones/v2.0-MILESTONE-AUDIT.md)
 
-Next command: `$gsd-verify-work 5 --ws browser-host` — perform phase-level goal verification from the completed plans and current-source acceptance evidence.
-Durability: v1.9 evidence is archived under `milestones/`; v2.0 scope and research are recorded in `REQUIREMENTS.md` and `research/v2.0-browser-saves/`; Phase 4 context and three reviewed plans are in `phases/04-browser-battery-save-lifecycle/`. PR #1 remains draft/unmerged, and no product tag or software release was created. The blocked Nesturbator gate remains separate.
+Next command: `$gsd-new-milestone --ws machine-state --auto` — start the selected Linux/API 8 qualification milestone without waiting on the separate Nesturbator gate.
+Durability: v1.9 and v2.0 evidence are archived under `milestones/`; v2.0 phase plans, summaries, verification and review records are in `milestones/v2.0-phases/`. No software tag or release was created because this checkout has no configured remote and current-source hosted qualification is unverified. The machine-state selection and research are recorded in the shared product roadmap and [machine-state knowledge note](../../notes/machine-state-knowledge.md).
 
 ## Operator Next Steps
 
-- Run phase-level goal verification, then the planned security audit and code review. No user action is needed.
+
+- Continue in the machine-state workstream; the browser-host workstream has no open v2.0 tasks.

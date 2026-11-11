@@ -1,6 +1,6 @@
 ---
 title: "Machine-state snapshots, media recovery, and adopter evidence"
-updated: "2026-11-09"
+updated: "2026-11-11"
 scope: "libfuturo machine-state workstream"
 status: "living reference"
 ---
@@ -9,7 +9,7 @@ status: "living reference"
 
 ## Current decision
 
-**Latest completed selection: v1.8 (2026-11-09), Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof.** It qualified opt-in `muhtari-ntsc-v2`, pinned to Muhtari v0.11.1/source `d58f125297c4d63a7a8108112a5eafff6f53a76a`, API 8/ABI 1/behavior 6/state format 1, with one generated battery-backed HSC/SaveKey A78 fixture through source and relocated installed consumers on local macOS arm64. This is a maintainer-selected compatibility proof, not independent adopter evidence or a portability claim. The [v1.8 audit](../workstreams/machine-state/milestones/v1.8-MILESTONE-AUDIT.md) owns its verified result and limits. v1.7 remains the earlier Nesturbator fresh-process selection; no new machine-state milestone is selected.
+**Latest completed selection: v1.8 (2026-11-09), Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof.** It qualified opt-in `muhtari-ntsc-v2`, pinned to Muhtari v0.11.1/source `d58f125297c4d63a7a8108112a5eafff6f53a76a`, API 8/ABI 1/behavior 6/state format 1, with one generated battery-backed HSC/SaveKey A78 fixture through source and relocated installed consumers on local macOS arm64. This is a maintainer-selected compatibility proof, not independent adopter evidence or a portability claim. The [v1.8 audit](../workstreams/machine-state/milestones/v1.8-MILESTONE-AUDIT.md) owns its verified result and limits. v1.7 remains the earlier Nesturbator fresh-process selection. **Next selected work: v1.9 qualifies this exact API 8 profile on Linux/x86_64 using released Muhtari v0.12.0, after a Docker feasibility prototype exposed and then passed a narrow POSIX feature-macro fix.** This proceeds from available release and code evidence; it does not wait for a new adopter request or the separate NES gate.
 
 The decisive host journey keeps two facts separate: the restored machine may contain older battery bytes R2 while the host still has a newer selected durable save R3. Process B imports R3 before guest work, restores the checkpoint to R2, and leaves host file/acknowledgment at R3 until an explicit successful commit is reopened and verified. `guest_generation` remains an instance-local core media-change token, never a host revision ID.
 
@@ -56,6 +56,8 @@ This is Playstead-owned evidence, not LibFuturo consumer evidence and not transf
 
 Official Muhtari release `v0.11.1` is pinned at `d58f125297c4d63a7a8108112a5eafff6f53a76a` and exposes API 8 plus state format 1. Its state source uses a SHA-256 effective identity and checksum validation, includes battery state, and advances battery generation when loaded bytes change. The release and source are available at [v0.11.1](https://github.com/szTheory/muhtari/releases/tag/v0.11.1), [its pinned public header](https://github.com/szTheory/muhtari/blob/d58f125297c4d63a7a8108112a5eafff6f53a76a/include/muhtari.h), and [state implementation](https://github.com/szTheory/muhtari/blob/d58f125297c4d63a7a8108112a5eafff6f53a76a/src/state.c).
 
+Muhtari v0.12.0 is the latest official release as of 2026-11-11 ([release](https://github.com/szTheory/muhtari/releases/tag/v0.12.0), tag commit `363b2e338f69ad7a71c4c7df93f76eea6e6fed0a`). The release adds an offline WebAssembly libretro core; a local source comparison found no differences to the native `src`, `include`, or top-level CMake inputs from v0.11.1. That makes it a newer immutable package identity, not evidence of a new native API 8 behavior.
+
 LibFuturo v1.8 later qualified the exact API 8 profile `muhtari-ntsc-v2` through source and relocated installed consumers, preserving API 7 `muhtari-ntsc-v1` and default-off behavior. This does not qualify other API 8 profiles, configurations, fixtures, builds, cores, or platforms. Shared authorship and API availability alone remain insufficient; each new route needs an exact released identity and its own consumer evidence.
 
 ## Alternatives and ordering
@@ -63,6 +65,12 @@ LibFuturo v1.8 later qualified the exact API 8 profile `muhtari-ntsc-v2` through
 ### Selected and delivered: Muhtari API 8 battery-backed fresh-process route (v1.8)
 
 The v1.8 route uses Muhtari v0.11.1/source `d58f125297c4d63a7a8108112a5eafff6f53a76a`, profile `muhtari-ntsc-v2`, API 8, ABI 1, behavior revision 6, state format 1, and one generated HSC/SaveKey A78 fixture on local macOS arm64. Source and relocated installed consumers prove snapshot identity, refusal preservation, fresh-process continuation, and host save custody. The [v1.8 audit](../workstreams/machine-state/milestones/v1.8-MILESTONE-AUDIT.md) reports 9/9 requirements and no in-scope gaps. This remains orderly-close/reopen evidence; it does not establish crash, abrupt-exit, power-loss, post-rename recovery, authentication, portability, hosted CI, or release behavior.
+
+### Selected next: same API 8 route on Linux/x86_64 (v1.9)
+
+The local Linux prototype configured the LibFuturo API 8 consumer against the exact Muhtari v0.12.0 release and exposed a strict-C17 portability defect: `src/muhtari_adapter.c` uses `clock_gettime` without making the POSIX declarations visible. A temporary copy with `_POSIX_C_SOURCE=200809L` defined before system headers compiled successfully in Ubuntu 24.04. In Docker, source profile/fixture/snapshot checks passed 4/4 and a separately configured, installed, relocated consumer passed 3/3. The initial relocation failure came from the prototype placing its consumer source under the original source tree; isolating the consumer source made the official-style path audit pass. These are feasibility results from a temporary copy, not product qualification.
+
+Recommended v1.9 scope: make the feature-test macro portable, generalize only the API 8 Linux/macOS route helpers and validators needed for exact source and relocated installed checks, retain the v1.8 macOS route as regression coverage, and run the canonical route on Linux CI. Keep the exact profile, configuration, generated fixture, and API 7/default-off behavior. Do not infer broad Linux support, other profiles, crash or power-loss recovery, authentication, or portable state bytes.
 
 ### Earlier selected route: battery-backed fresh-process route (v1.7)
 
@@ -76,7 +84,7 @@ The same-build orderly A/B process boundary is already qualified for a generated
 
 ### Near: a contrasting profile or compatibility challenge
 
-Promote only for a named adopter/tool need or an approaching compatibility promise. State the precise contrast and released source/profile/configuration first; qualify one route through source and relocated installed consumers. Keep finer-time input separate unless the concrete question connects it.
+Additional profiles remain conditional on a precise compatibility question, support promise, or adopter/tool need. The selected v1.9 same-profile Linux route is already supported by the released v0.12.0 identity and an executable feasibility result; do not apply the additional-profile threshold to that separate platform qualification.
 
 ### Near: Nesturbator version requalification or Playstead adoption
 
@@ -93,6 +101,6 @@ Cross-build/version/core/platform portability, browser or hardware routes, stabl
 ## Preserved limits
 
 - The separate v1.3 NES-through-LibFuturo gate still requires its own released candidate receipt, version-bound profile/build, licensed scenario, matching candidate and resulting-main CI evidence, and installed LibFuturo consumer proof. v1.5's v0.1.12 source route is not a substitute.
-- The maintainer authorizes hosted LibFuturo tests as needed for the accepted v1.7 machine-state scope; this is not a run-count cap or an expansion of product/platform claims. It does not authorize upstream or sibling-project operations, hardware, release, or publication.
+- The maintainer authorizes hosted LibFuturo tests as needed for the accepted machine-state work; this is not a run-count cap or an expansion of product/platform claims. It does not authorize upstream or sibling-project operations, hardware, release, or publication.
 - A native core is linked in-process; error handling does not provide crash containment.
 - No stable API/ABI or portable snapshot-format promise follows from v1.4–v1.8.
