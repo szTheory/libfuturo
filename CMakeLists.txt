@@ -785,6 +785,22 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
     PASS_REGULAR_EXPRESSION
       "muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and local evidence limits verified"
     TIMEOUT 30)
+
+  add_test(
+    NAME muhtari_api8_native_route_contract
+    COMMAND "${CMAKE_COMMAND}"
+      "-DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+      "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/muhtari_native_route_contract.cmake")
+  file(APPEND "${_required_tests}"
+    "muhtari_api8_native_route_contract\n")
+  file(APPEND "${_muhtari_api8_required_tests}"
+    "muhtari_api8_native_route_contract\n")
+  set_tests_properties(muhtari_api8_native_route_contract PROPERTIES
+    LABELS "muhtari-api8-contract"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_native_route_contract: selectors, private Linux POSIX declarations, and mutation controls verified"
+    TIMEOUT 60)
 endif()
 
 if(LIBFUTURO_ENABLE_MUHTARI AND
