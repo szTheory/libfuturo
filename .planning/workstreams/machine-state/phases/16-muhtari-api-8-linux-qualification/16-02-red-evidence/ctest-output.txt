@@ -1,0 +1,22 @@
+Test project $HOME/projects/libfuturo/build/muhtari-api8
+    Start 11: muhtari_api8_result_controls
+1/1 Test #11: muhtari_api8_result_controls .....***Failed  Required regular expression not found. Regex=[muhtari_api8_result_controls: positive pair accepted
+ evidence mutations rejected result=pass
+]  0.03 sec
+CMake Error at $HOME/projects/libfuturo/tests/muhtari_api8_result_controls.cmake:66 (message):
+  control Linux positive pair was rejected:
+  source-identity-or-status-platform
+
+
+
+
+0% tests passed, 1 tests failed out of 1
+
+Label Time Summary:
+muhtari-api8-evidence    =   0.03 sec*proc (1 test)
+
+Total Test time (real) =   0.03 sec
+
+The following tests FAILED:
+	 11 - muhtari_api8_result_controls (Failed)             muhtari-api8-evidence
+Errors while running CTest

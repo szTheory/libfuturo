@@ -1,0 +1,14 @@
+{
+  "command": "ctest --test-dir build/muhtari-api8 -R ^muhtari_api8_result_controls$ --output-junit .planning/workstreams/machine-state/phases/16-muhtari-api-8-linux-qualification/16-02-red-evidence/result-controls.junit.xml --output-on-failure --no-tests=error",
+  "exitCode": 8,
+  "output": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"Darwin-clang\"\n\ttests=\"1\"\n\tfailures=\"1\"\n\tdisabled=\"0\"\n\tskipped=\"0\"\n\thostname=\"Mac.cable.rcn.com\"\n\ttime=\"0\"\n\ttimestamp=\"2026-11-11T08:37:13\"\n\t>\n\t<testcase name=\"muhtari_api8_result_controls\" classname=\"muhtari_api8_result_controls\" time=\"0.0257903\" status=\"fail\">\n\t\t<failure message=\"Failed\"/>\n\t\t<properties>\n\t\t\t<property name=\"cmake_labels\" value=\"muhtari-api8-evidence\"/>\n\t\t</properties>\n\t\t<system-out>CMake Error at $HOME/projects/libfuturo/tests/muhtari_api8_result_controls.cmake:66 (message):\n  control Linux positive pair was rejected:\n  source-identity-or-status-platform\n\n\n</system-out>\n\t</testcase>\n</testsuite>\n",
+  "targetTest": "muhtari_api8_result_controls",
+  "targetFile": "tests/muhtari_api8_result_controls.cmake",
+  "expected": "Linux/x86_64 and Darwin/arm64 positive source/installed report pairs are accepted by the production validator.",
+  "actual": "The registered target executed and failed its Linux positive-pair assertion because the validator returned source-identity-or-status-platform.",
+  "reportPath": ".planning/workstreams/machine-state/phases/16-muhtari-api-8-linux-qualification/16-02-red-evidence/result-controls.junit.xml",
+  "runStartedAt": "2026-11-11T13:37:13Z",
+  "reportModifiedAt": "2026-11-11T13:38:11.028289Z",
+  "consoleOutput": "Test project $HOME/projects/libfuturo/build/muhtari-api8\n    Start 11: muhtari_api8_result_controls\n1/1 Test #11: muhtari_api8_result_controls .....***Failed  Required regular expression not found. Regex=[muhtari_api8_result_controls: positive pair accepted\n evidence mutations rejected result=pass\n]  0.03 sec\nCMake Error at $HOME/projects/libfuturo/tests/muhtari_api8_result_controls.cmake:66 (message):\n  control Linux positive pair was rejected:\n  source-identity-or-status-platform\n\n\n\n\n0% tests passed, 1 tests failed out of 1\n\nLabel Time Summary:\nmuhtari-api8-evidence    =   0.03 sec*proc (1 test)\n\nTotal Test time (real) =   0.03 sec\n\nThe following tests FAILED:\n\t 11 - muhtari_api8_result_controls (Failed)             muhtari-api8-evidence\nErrors while running CTest\n",
+  "semanticAssessment": "Valid RED: the one registered CTest target executed; its assertion rejected the planned Linux/x86_64 positive baseline with the validator\u2019s existing target/release rejection. No configure, build, fixture creation, load, syntax, or discovery failure occurred."
+}
