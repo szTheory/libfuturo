@@ -44,6 +44,15 @@ function routeIdentity(files) {
     /fixture_metadata:\s*\{\s*id:\s*\\?"([^"\\]+)\\?",\s*bytes:\s*(\d+),\s*sha256:\s*\\?"([a-f0-9]{64})\\?"/,
   );
   if (!fixtureMatch) throw new Error("could not read generated fixture metadata from the browser route");
+  const saveFixture = {
+    id: capture(script, /save_fixture_metadata:\s*\{\s*id:\s*\\?"([^"\\]+)\\?"/, "save fixture ID"),
+    sourcePath: capture(script, /HOST_SAVES_FIXTURE_SOURCE=\/work\/build\/_deps\/muhtari-src\/([^\s]+)/, "save fixture source path"),
+    manifestPath: capture(script, /HOST_SAVES_FIXTURE_MANIFEST=\/work\/build\/_deps\/muhtari-src\/([^\s]+)/, "save fixture manifest path"),
+    fixtureSourceCommit: capture(script, /fixture_source_commit:\s*\\?"([a-f0-9]{40})\\?"/, "save fixture source commit"),
+    license: capture(script, /save_fixture_metadata:[\s\S]*?license:\s*\\?"([^"\\]+)\\?"/, "save fixture license"),
+    bytes: capture(script, /HOST_SAVES_FIXTURE_BYTES" != (\d+)/, "save fixture size"),
+    sha256: capture(script, /HOST_SAVES_FIXTURE_SHA256" != ([a-f0-9]{64})/, "save fixture digest"),
+  };
   const identity = {
     coreVersion: cmakeArgument(script, "EXPECTED_MUHTARI_VERSION"),
     coreRevision: cmakeArgument(script, "EXPECTED_MUHTARI_SOURCE_REVISION"),
@@ -53,6 +62,7 @@ function routeIdentity(files) {
     fixtureId: fixtureMatch[1],
     fixtureBytes: fixtureMatch[2],
     fixtureSha256: fixtureMatch[3],
+    saveFixture,
     sdkImage: shellConstant(script, "SDK_IMAGE"),
     sdkPlatform: shellConstant(script, "SDK_PLATFORM"),
     browserVersion: shellConstant(script, "CFT_VERSION"),
@@ -108,8 +118,16 @@ function validateDocumentation(files) {
     ["profile", identity.profile],
     ["configuration", identity.configuration],
     ["fixture id", identity.fixtureId],
+    ["fixture provenance", "project-generated input/audio fixture and a pinned MIT battery diagnostic"],
     ["fixture extent", `${Number(identity.fixtureBytes).toLocaleString("en-US")} bytes`],
     ["fixture digest", identity.fixtureSha256],
+    ["save fixture ID", identity.saveFixture.id],
+    ["save fixture source path", identity.saveFixture.sourcePath],
+    ["save fixture manifest", identity.saveFixture.manifestPath],
+    ["save fixture source commit", identity.saveFixture.fixtureSourceCommit],
+    ["save fixture license", identity.saveFixture.license],
+    ["save fixture extent", `${Number(identity.saveFixture.bytes).toLocaleString("en-US")} bytes`],
+    ["save fixture digest", identity.saveFixture.sha256],
     ["SDK image", identity.sdkImage],
     ["SDK platform", identity.sdkPlatform],
     ["browser product", "Chrome for Testing Headless Shell"],
@@ -139,9 +157,9 @@ function validateDocumentation(files) {
   }
 
   const limitations = [
-    ["generated fixture only", /generated fixture only/i],
-    ["session-only battery", /battery[^.]{0,100}session.only|session.only[^.]{0,100}battery/i],
-    ["no browser save or snapshot", /no browser[^.\n]{0,120}(?:save|snapshot)|browser[^.\n]{0,80}no (?:save|snapshot)/i],
+    ["bounded fixture set", /qualification is limited to the project.generated input\/audio fixture and the pinned battery diagnostic/i],
+    ["same-origin browser save scope", /indexeddb[^.]{0,120}same.origin[^.]{0,100}reload|same.origin[^.]{0,100}reload[^.]{0,120}indexeddb/i],
+    ["no browser snapshot qualification", /does not qualify[^.]{0,100}browser snapshots|does not qualify[^.]{0,100}machine.state recovery/i],
     ["software audio graph only", /(?:web audio|audio)[^.]{0,100}graph.only|graph.only[^.]{0,100}audio/i],
     ["no physical speaker qualification", /does not qualify physical speakers|no physical speaker qualification/i],
     ["BFCache not qualified", /BFCache[^.]{0,100}(?:not qualified|unqualified|does not qualify)/i],
@@ -182,8 +200,8 @@ function validateDocumentation(files) {
     }
   }
 
-  if (!/qualification-pass/.test(guide) || !/all seven|all 7|seven scenarios/i.test(normalizedGuide)) {
-    errors.push("browser guide must explain that the aggregate pass represents the complete seven-scenario route");
+  if (!/qualification-pass/.test(guide) || !/all eight|all 8|eight scenarios/i.test(normalizedGuide)) {
+    errors.push("browser guide must explain that the aggregate pass represents the complete eight-scenario route");
   }
   if (!/local[^.]{0,80}hosted|hosted[^.]{0,80}local/i.test(normalizedGuide)) {
     errors.push("browser guide must distinguish local runner evidence from hosted runner evidence");
@@ -195,7 +213,18 @@ function validateDocumentation(files) {
 }
 
 test("browser guide records the exact route identity, scope, and entry-point links", () => {
-  const errors = validateDocumentation(readInputs());
+  const files = readInputs();
+  const identity = routeIdentity(files);
+  assert.deepEqual(identity.saveFixture, {
+    id: "muhtari-battery-diagnostic-a78-v1",
+    sourcePath: "tests/diag/battery.a78",
+    manifestPath: "tests/roms/manifest.txt",
+    fixtureSourceCommit: "4642ded6d026f456acf798a43efb081b76987018",
+    license: "MIT",
+    bytes: "16512",
+    sha256: "10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4",
+  });
+  const errors = validateDocumentation(files);
   assert.deepEqual(errors, [], errors.join("\n"));
 });
 
@@ -229,6 +258,24 @@ test("documentation controls reject one-fault identity, link, and scope drift", 
   assert.ok(validateDocumentation(changedFixture).some(error => error.includes("fixture digest")),
     "a changed generated-fixture digest must be rejected against the unchanged guide");
 
+  const changedSaveFixture = readInputs();
+  changedSaveFixture["scripts/check-browser-package.sh"] =
+    changedSaveFixture["scripts/check-browser-package.sh"].replaceAll(
+      "10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    );
+  assert.ok(validateDocumentation(changedSaveFixture).some(error => error.includes("save fixture digest")),
+    "a changed battery-fixture digest must be rejected against the unchanged guide");
+
+  const changedSaveManifest = readInputs();
+  changedSaveManifest["scripts/check-browser-package.sh"] =
+    changedSaveManifest["scripts/check-browser-package.sh"].replaceAll(
+      "4642ded6d026f456acf798a43efb081b76987018",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    );
+  assert.ok(validateDocumentation(changedSaveManifest).some(error => error.includes("save fixture source commit")),
+    "a changed battery-fixture manifest commit must be rejected against the unchanged guide");
+
   const brokenEntryLink = readInputs();
   brokenEntryLink["README.md"] = brokenEntryLink["README.md"].replace(
     "docs/browser-host.md", "docs/missing-browser-host.md");
@@ -246,10 +293,10 @@ test("documentation controls reject one-fault identity, link, and scope drift", 
 
   const missingLimitation = readInputs();
   missingLimitation["docs/browser-host.md"] = guideInputs["docs/browser-host.md"].replace(
-    "Battery media is session-only and exists only in the live browser session. The route has no\n  browser save or snapshot path and does not qualify persistent battery or\n  machine-state recovery. Native snapshot evidence is described separately in\n  the [Muhtari profile](muhtari-profile.md); it does not transfer to this route.",
+    "The `host-saves` scenario uses the pinned MIT battery diagnostic to qualify a\n  full-span 1/1 IndexedDB commit/readback, same-origin reload, local reselection,\n  1/1 restore before guest advancement, and independent 2/2 continuation and\n  readback. It does not qualify arbitrary game\n  media, browser snapshots, or machine-state recovery. Native snapshot evidence\n  is described separately in the [Muhtari profile](muhtari-profile.md); it does\n  not transfer to this route.",
     "Battery media is exercised by the browser route.",
   );
   assert.ok(validateDocumentation(missingLimitation).some(error =>
-    error.includes("session-only battery") || error.includes("no browser save or snapshot")),
+    error.includes("same-origin browser save scope") || error.includes("no browser snapshot qualification")),
   "omitting the browser battery and persistence limits must be rejected");
 });

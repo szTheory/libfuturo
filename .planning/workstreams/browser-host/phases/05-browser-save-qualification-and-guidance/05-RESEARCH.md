@@ -1,6 +1,7 @@
 # Phase 5: Browser Save Qualification and Guidance - Research
 
 **Researched:** 2026-11-10
+**Reconciled:** 2026-11-11 (pinned fixture source review)
 **Domain:** Browser IndexedDB acceptance, pinned Chrome/CDP qualification, Linux CI aggregation, and consumer documentation
 **Confidence:** HIGH for repository patterns and locked scope; MEDIUM for new scenario runtime until measured
 
@@ -11,14 +12,14 @@
 
 ### Browser scenario and reload proof
 - **D-01:** Add one dedicated serial `host-saves` scenario to the existing browser qualification inventory, relocated consumer, pinned Chrome process, and required Linux job. Keep reload and storage state in that scenario so failures remain separate from `host-lifecycle`; do not add a new job, dependency, browser row, or retry path.
-- **D-02:** Save using the real consumer and native IndexedDB, wait for transaction completion and exact fresh readback, then reload the same page target. Assert the origin is unchanged and the JavaScript realm is new, wait on host readiness instead of fixed sleeps, and reselect the generated fixture through the existing CDP file-input path.
-- **D-03:** Prove matching media is imported before any positive guest advance. Use the independent generated-fixture continuation oracle. Keep payload bytes and selected-session digests in browser memory and report only sanitized booleans, counts, statuses, and scenario identity.
+- **D-02:** Save the exact pinned MIT Muhtari battery diagnostic using the real consumer and native IndexedDB; wait for transaction completion and exact fresh readback, then reload the same page target. Assert the origin is unchanged and the JavaScript realm is new, wait on host readiness instead of fixed sleeps, and reselect the same diagnostic through the existing CDP file-input path. Keep the project-generated input/audio fixture unchanged for existing scenarios.
+- **D-03:** Prove the full-span 1/1 battery media is imported before any positive guest advance, then continue to the independent full-span 2/2 oracle. Keep payload bytes and selected-session digests in browser memory and report only sanitized booleans, counts, statuses, and scenario identity.
 
 ### Failure, conflict, refusal, and deletion evidence
 - **D-04:** Exercise native IndexedDB transaction abort in the browser route with a one-shot test-harness wrapper around the real `IDBObjectStore.put` request. Abort from its `success` event; assert the request succeeded but the transaction emitted `abort` and not `complete`; then verify the prior committed row and acknowledgment remain unchanged from a fresh read. Do not add a production test API.
 - **D-05:** Exercise stale-writer behavior with two same-origin pages in the same default browser context: let both observe revision R1, commit R2 from the first, then require the stale second writer to conflict and a new read to preserve R2. Keep identity/refusal checks on real IndexedDB and assert refusal does not import, advance, or overwrite the row.
 - **D-06:** Verify confirmed deletion removes only the selected save and leaves a second identity's row unchanged. This was already assigned to Phase 5 by Phase 4 context; it closes the browser-acceptance gap without changing BROWSER-07 implementation ownership.
-- **D-07:** Use the generated fixture and privacy sentinels to check that local content bytes, private filename/path, selected-session digest, and save payload do not enter requests, URLs, logs, reports, or telemetry. The fixed generated-fixture digest remains allowed only in the existing public provenance field. Reuse the accessible status region and confirmed delete UI.
+- **D-07:** Use the project-generated fixture, pinned battery diagnostic, and privacy sentinels to check that local content bytes, private filename/path, selected-session digest, and save payload do not enter requests, URLs, logs, reports, or telemetry. The two fixed fixture digests remain allowed only in public provenance fields. Reuse the accessible status region and confirmed delete UI.
 - **D-08:** Keep broad open/write/quota error injection in the fast Node consumer contracts. Use browser-native controls where they qualify real IndexedDB transaction, reload, origin-sharing, refusal, or deletion behavior. Never fill CI storage to provoke quota behavior.
 
 ### Aggregation, documentation, and CI
@@ -29,7 +30,7 @@
 ### the agent's Discretion
 - Choose the smallest readiness probes and scenario-result fields that prove the criteria without exposing per-session data.
 - Keep the one-shot IDB abort wrapper isolated to the `host-saves` browser child and restore patched methods after each injected failure.
-- Use stronger oracle checks when the generated fixture exposes a stable independent comparison, while retaining pass/fail-only output.
+- Use stronger oracle checks when a pinned fixture exposes a stable independent comparison, while retaining pass/fail-only output.
 
 ### Deferred Ideas (OUT OF SCOPE)
 - Export/import, backup, sync, cloud accounts, save libraries, and site-data migration.
@@ -61,7 +62,13 @@
 
 ## Summary
 
-Phase 5 is a qualification and documentation phase over the Phase 4 host-owned save path. Extend the existing browser suite with the `host-saves` scenario, keeping the current generated fixture, relocated consumer build, serial scenario runner, temporary browser profile, and pinned Linux/amd64 Chrome route. Reuse current IndexedDB operations rather than adding test-only production interfaces. The browser case must distinguish request success from transaction completion and successful replacement from acknowledgment, and must prove the same-origin orderly reload/import sequence against an independent generated-fixture continuation oracle.
+Phase 5 is a qualification and documentation phase over the Phase 4 host-owned save path. Extend the existing browser suite with the `host-saves` scenario, keeping the project-generated input/audio fixture for existing scenarios and using the pinned Muhtari battery diagnostic for save progression. Reuse the relocated consumer build, serial scenario runner, temporary browser profile, and pinned Linux/amd64 Chrome route. Reuse current IndexedDB operations rather than adding test-only production interfaces. The browser case must distinguish request success from transaction completion and successful replacement from acknowledgment, and must prove same-origin orderly reload and restore against independent full-span 1/1 and 2/2 media oracles.
+
+### Source-backed fixture correction (2026-11-11)
+
+Implementation review found that `tests/installed-consumer/muhtari_fixture.h`, which the existing browser scenarios receive through `fixtureBytes()`, is a project-authored input/audio ROM. It does not update the battery counters. The save oracle belongs to the separate MIT diagnostic `tests/diag/battery.a78`, whose provenance, manifest row, 16,512-byte extent, SHA-256, and independent 34,816-byte media expectations are recorded in [`docs/muhtari-save-fixture.md`](../../../../../docs/muhtari-save-fixture.md). The pinned browser route must stage that file from the fetched Muhtari source tree after checking the manifest and digest; it remains in ignored/container build output and is not added to the repository. Existing scenarios keep their project-generated fixture.
+
+The diagnostic needs no controller input. Save at the first exact 1/1 media oracle, reload and reselect the same diagnostic, verify 1/1 before positive guest advancement, then continue to the independent 2/2 oracle. The native consumer uses the same one-work-unit-per-frame progression. This correction narrows the test to the fixture that actually exercises battery persistence; it does not widen product or browser support claims.
 
 The cheap Node contracts should continue to own broad storage error classes and strict result-aggregation mutations. The real browser scenario owns only the browser semantics that doubles cannot establish: IndexedDB abort rollback, same-origin sharing across pages, reload/realm identity, real refusal/deletion behavior, and privacy boundary. The phase’s extra selected-save deletion case closes the Phase 4 browser evidence gap while BROWSER-07 implementation remains owned by Phase 4. No extra CI job, dependency, browser row, retry, matrix or quota exhaustion experiment is warranted.
 
@@ -107,13 +114,13 @@ The cheap Node contracts should continue to own broad storage error classes and 
 
 ### `host-saves` scenario flow
 
-Use one dedicated scenario and an isolated temporary browser profile. Through the relocated public consumer, select generated fixture, advance to a deterministic saved state, and observe native transaction completion plus exact fresh readback before marking saved. Capture the current target URL/origin and realm identity; reload that same target; wait for host readiness through a state predicate; reselect the fixture using the current file-input/CDP path; then assert matching media is imported before positive advance. Compare against the independently generated continuation oracle. Never infer correctness from a fixed delay or only from a successful IndexedDB request callback.
+Use one dedicated scenario and an isolated temporary browser profile. Through the relocated public consumer, select the pinned MIT battery diagnostic, advance to the exact full-span 1/1 oracle, and observe native transaction completion plus exact fresh readback before marking saved. Capture the current target URL/origin and realm identity; reload that same target; wait for host readiness through a state predicate; reselect the same diagnostic using the current file-input/CDP path; then assert full-span 1/1 media is imported before positive advance. Continue to and verify the independent full-span 2/2 oracle and its committed readback. Never infer correctness from a fixed delay or only from a successful IndexedDB request callback.
 
 For abort, patch only the browser child’s `IDBObjectStore.put` once, abort the live transaction from request success, verify abort-not-complete, then make a fresh read of the prior row and acknowledgment. For stale writer, open two same-origin pages in the same default browser context, read R1 in both, commit R2 in one, and assert the stale write conflicts and a fresh read remains R2. Use real IndexedDB for identity/refusal and deletion assertions. Delete only the currently selected exact identity and prove a second identity remains byte-for-byte unchanged.
 
 ### Evidence and privacy
 
-Extend only allowlisted report fields. Report pass/fail booleans, counts, statuses, scenario identity, source/browser/package/run identity and elapsed time. Keep selected-session digest and save bytes in page memory; do not include them in URLs, logs, reports, telemetry, artifacts or network requests. The existing fixed generated-fixture digest is permitted only in the established public source-provenance field. Use privacy sentinels and assert the aggregate’s allowlist strips unexpected nested fields.
+Extend only allowlisted report fields. Report pass/fail booleans, counts, statuses, scenario identity, fixed fixture provenance, source/browser/package/run identity and elapsed time. Keep selected-session digest and save bytes in page memory; do not include them in URLs, logs, reports, telemetry, artifacts or network requests. The project-generated input/audio fixture digest and the pinned MIT battery-fixture digest are permitted only in their explicit public source-provenance fields. Use privacy sentinels and assert the aggregate’s allowlist strips unexpected nested fields.
 
 ## Don't Hand-Roll
 
@@ -127,7 +134,7 @@ Extend only allowlisted report fields. Report pass/fail booleans, counts, status
 ## Common Pitfalls
 
 1. **Request success mistaken for commit.** The injected `put` request can succeed before its transaction aborts. Verify abort event and absence of complete, then fresh-read the prior row.
-2. **Reload tested in the wrong page/profile.** Preserve the same origin and browser context, assert a new JS realm, and reselect the generated local file after reload.
+2. **Reload tested in the wrong page/profile.** Preserve the same origin and browser context, assert a new JS realm, and reselect the same pinned battery diagnostic after reload.
 3. **Restore oracle is circular.** Generate expected continuation independently and assert restore precedes any positive guest advancement.
 4. **Scenario output leaks private content identity.** Do not serialize per-session digests, payloads, paths, or sentinel values; assert privacy from request/URL/log/report surfaces.
 5. **Strict aggregation weakened to accommodate a new result.** Extend exact order and identity checks; keep attempt count at one and add negative mutation controls for the new scenario.
@@ -143,7 +150,7 @@ Extend only allowlisted report fields. Report pass/fail booleans, counts, status
 | VERIFY-03 | Broad storage error, refusal, acknowledgment and helper behavior | Node consumer contract | `node --test tests/browser/battery-save-contract.test.mjs` | Existing deterministic contract suite; retain it as low-cost coverage. |
 | DOC-02 | Guide describes the accepted route, identity, refusal/deletion and storage limits accurately | Node documentation contract and browser-suite doc check | Canonical `./scripts/check-browser-package.sh` | Existing guide contract is part of the canonical route; update its scenario count and battery-save assertions. |
 
-The canonical command rebuilds and relocates the consumer before running the complete suite, which establishes current-source routing. Do not use a previous phase’s saved lifecycle report as current-source proof. The only CI job remains `.github/workflows/browser.yml`’s existing Linux browser job; workflow declaration alone does not prove branch-protection enforcement.
+The canonical no-argument command rebuilds and relocates the consumer before running the complete suite, which establishes current-source routing. When the maintainer checkout is dirty, use `scripts/check-browser-host-worktree.sh all`; it creates a clean synthetic snapshot of tracked changes and invokes the same no-argument command. Do not use a previous phase’s saved lifecycle report as current-source proof. The only CI job remains `.github/workflows/browser.yml`’s existing Linux browser job; workflow declaration alone does not prove branch-protection enforcement.
 
 ## CI Timing Review
 
@@ -199,5 +206,5 @@ No unresolved implementation assumptions identified. Runtime cost and the succes
 - Pitfalls: HIGH — derived from current evidence contract and Phase 4 verification gaps.
 - CI timing: MEDIUM — the reporting mechanism exists but the added scenario has not been measured.
 
-**Research date:** 2026-11-10
+**Research date:** 2026-11-10; corrected against pinned fixture sources on 2026-11-11
 **Valid until:** 2026-12-10 (repository-local patterns; recheck if route or pinned browser changes)

@@ -130,7 +130,7 @@ test("accepts one complete first-attempt PR merge qualification and a separate n
   const fixture = await passingFixture(t);
   const result = validateHostedEvidence(validInput(fixture));
   assert.equal(result.valid, true, result.errors.join("; "));
-  assert.equal(result.evidence.browser.qualification.scenario_count, 7);
+  assert.equal(result.evidence.browser.qualification.scenario_count, 8);
   assert.equal(result.evidence.browser.candidate_head_sha, CANDIDATE_SHA);
   assert.equal(result.evidence.browser.qualification.executed_source_sha, EXECUTED_MERGE_SHA);
   assert.equal(result.evidence.browser.qualification.source_tree, SOURCE_TREE);

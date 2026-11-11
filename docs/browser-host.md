@@ -1,16 +1,18 @@
 # Browser host qualification
 
 This guide describes one reproducible browser route through the installed
-`libfuturo::web` consumer. Its evidence applies to the exact source, generated
-Muhtari diagnostic, Emscripten package and Chrome for Testing Headless Shell
+`libfuturo::web` consumer. Its evidence applies to the exact source, project-
+generated Muhtari input/audio diagnostic, pinned Muhtari battery diagnostic,
+Emscripten package and Chrome for Testing Headless Shell
 listed below. It does not establish general browser compatibility.
 
 ## Prerequisites and canonical command
 
 You need Git, Docker with Linux/amd64 container support, and public network
 access for the pinned core source, Emscripten image, Chrome for Testing archive,
-and browser runtime package indexes. The route generates its own licensed test
-content; no commercial ROM or BIOS is needed.
+and browser runtime package indexes. The route uses a project-generated
+input/audio fixture and a pinned MIT battery diagnostic; no commercial ROM or
+BIOS is needed.
 
 From the repository root, run the no-argument route:
 
@@ -24,7 +26,7 @@ read-only archive of that committed revision. This keeps the reported source
 identity aligned with the files compiled by the container.
 
 The default route builds the package and relocated consumer once, then runs the
-complete seven-scenario inventory without rebuilding between scenarios:
+complete eight-scenario inventory without rebuilding between scenarios:
 
 | Scenario | Evidence focus |
 | --- | --- |
@@ -34,6 +36,7 @@ complete seven-scenario inventory without rebuilding between scenarios:
 | `host-input` | Trusted keyboard input and release behavior. |
 | `host-input-audio` | Public PCM checks, Web Audio graph setup and interruption handling. |
 | `host-lifecycle` | Hide/restore lifecycle, input and audio retirement, explicit resume and teardown behavior. |
+| `host-saves` | Pinned MIT battery diagnostic, IndexedDB 1/1 save/readback, same-origin reload and reselection, pre-advance 1/1 restore, then 2/2 continuation/readback. |
 | `host-ui` | User-visible status, controls, keyboard behavior and runtime-error reporting. |
 
 The script also supports `--compile-only`, `--package-only`, `--consumer-only`,
@@ -53,6 +56,7 @@ files so the guide cannot silently drift from the executable route.
 | Contract tuple | API 8, ABI 1, behavior 6 |
 | Profile and configuration | `muhtari-ntsc-v2`; `muhtari-ntsc-battery-diagnostic` |
 | Generated fixture | `generated-muhtari-a78-api8-v1`, 16,512 bytes, SHA-256 `136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e` |
+| `host-saves` fixture | `muhtari-battery-diagnostic-a78-v1`: Muhtari `tests/diag/battery.a78`, 16,512 bytes, MIT, fixture commit `4642ded6d026f456acf798a43efb081b76987018`, SHA-256 `10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4`; sourced from `tests/roms/manifest.txt` in the pinned core revision above |
 | Emscripten SDK | `emscripten/emsdk:7.0.0@sha256:6bd7aef93408b10bf7b36642cb7c91119b302f720b9ec2d20439f73cf07fe894` |
 | SDK platform | Requested and resolved as `linux/amd64` |
 | Browser | Chrome for Testing Headless Shell `157.0.8103.50`, revision `1717349`; archive SHA-256 `7bf0d41e424efd1d6281c4162993ab9dc5de92fac213c211614905a71c057d0f` |
@@ -90,7 +94,7 @@ files are local generated evidence, not source inputs.
 
 Treat the browser route as passed only when the aggregate reports
 `qualification-pass`, binds the consumer and browser reports to the same source
-and run identity, and validates all seven attempt-one scenarios as passed. The
+and run identity, and validates all eight attempt-one scenarios as passed. The
 script's final `Result: PASS` is its exit result; focused mode success, package
 build success or an individual scenario report is not the aggregate result.
 The report records local and hosted runner facts differently. A local run does
@@ -99,12 +103,16 @@ that hosted jobs passed or that repository branch protection requires them.
 
 ## Evidence limits
 
-- Qualification is limited to the generated fixture only. The browser route
-  does not qualify arbitrary games, cartridge boards, firmware or user files.
-- Battery media is session-only and exists only in the live browser session. The route has no
-  browser save or snapshot path and does not qualify persistent battery or
-  machine-state recovery. Native snapshot evidence is described separately in
-  the [Muhtari profile](muhtari-profile.md); it does not transfer to this route.
+- Qualification is limited to the project-generated input/audio fixture and the
+  pinned battery diagnostic listed above. The browser route does not qualify
+  arbitrary games, cartridge boards, firmware or user files.
+- The `host-saves` scenario uses the pinned MIT battery diagnostic to qualify a
+  full-span 1/1 IndexedDB commit/readback, same-origin reload, local reselection,
+  1/1 restore before guest advancement, and independent 2/2 continuation and
+  readback. It does not qualify arbitrary game
+  media, browser snapshots, or machine-state recovery. Native snapshot evidence
+  is described separately in the [Muhtari profile](muhtari-profile.md); it does
+  not transfer to this route.
 - Audio assertions observe PCM and its Web Audio graph; this is graph-only audio
   evidence. The
   [Web Audio API](https://www.w3.org/TR/webaudio-1.0/) is a software audio

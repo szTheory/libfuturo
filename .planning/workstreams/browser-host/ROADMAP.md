@@ -23,7 +23,7 @@
 
 ## Accepted Boundaries
 
-- Use the v1.9 generated A78 fixture through Muhtari v0.11.1, API 8, profile `muhtari-ntsc-v2`, and configuration `muhtari-ntsc-battery-diagnostic` in the existing relocated browser consumer.
+- Existing input/audio scenarios keep the v1.9 project-generated A78 fixture. The `host-saves` scenario uses Muhtari's pinned MIT `tests/diag/battery.a78` diagnostic, verified against the exact manifest row, 16,512-byte extent, and SHA-256; both run through Muhtari v0.11.1, API 8, profile `muhtari-ntsc-v2`, and configuration `muhtari-ntsc-battery-diagnostic` in the existing relocated browser consumer.
 - Qualify only Chrome for Testing Headless Shell 157.0.8103.50 on Linux/amd64. Reuse the existing browser check and required Linux job; add no runtime dependency, browser row, or new CI job.
 - Keep content bytes and private filename/path out of IndexedDB, requests, URLs, logs, reports and telemetry; only the selected content digest may be stored in local IndexedDB identity metadata.
 - Promise only an orderly reload at the same origin and browser profile. IndexedDB remains best-effort and user-clearable. Do not claim crash or power-loss recovery, eviction resistance, backup, sync, cross-browser support, snapshots, or a software release.
@@ -52,7 +52,7 @@
 **Depends on**: Phase 4
 **Requirements**: VERIFY-03, DOC-02
 **Success Criteria** (what must be TRUE):
-  1. The canonical browser route exercises actual IndexedDB commit, exact readback, orderly reload and restore in the pinned Chrome consumer using the generated A78 fixture and exact Muhtari API 8 profile/configuration; deterministic controls cover transaction abort, identity/refusal, privacy, stale writers, and selected-save deletion while preserving another identity's row.
+  1. The canonical browser route exercises actual IndexedDB commit, exact readback, orderly reload and restore in the pinned Chrome consumer using the exact Muhtari API 8 profile/configuration and pinned MIT battery diagnostic; existing input/audio scenarios retain the project-generated A78 fixture. Deterministic controls cover transaction abort, identity/refusal, privacy, stale writers, and selected-save deletion while preserving another identity's row.
   2. The existing required Linux browser job runs that canonical route and rejects missing, failed, skipped, cancelled or mismatched required results without retrying scenarios; no new browser job, dependency or broader qualification matrix is needed.
   3. Consumer documentation explains local content reselection, exact storage identity, refusal and scoped deletion, and clearly describes best-effort browser storage without claiming crash/power-loss recovery, eviction resistance, backup, sync, cross-browser support or snapshots.
 **Plans:** 3 plans

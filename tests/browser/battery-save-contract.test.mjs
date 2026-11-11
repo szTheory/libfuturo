@@ -9,6 +9,7 @@ import { TextEncoder } from "node:util";
 const root = process.cwd();
 const html = readFileSync(path.join(root, "tests/web-consumer/consumer.html"), "utf8");
 const hostSource = readFileSync(path.join(root, "tests/web-consumer/consumer-host.js"), "utf8");
+const consumerCSource = readFileSync(path.join(root, "tests/web-consumer/consumer.c"), "utf8");
 const savesSource = readFileSync(path.join(root, "tests/web-consumer/battery-saves.js"), "utf8");
 const consumerCmakeSource = readFileSync(path.join(root, "tests/web-consumer/CMakeLists.txt"), "utf8");
 const browserCdpSource = readFileSync(path.join(root, "tests/browser/cdp.mjs"), "utf8");
@@ -256,7 +257,10 @@ class FakeAudioContext {
   }
 }
 
-function makeBridge(log) {
+function makeBridge(log, {
+  generatedFixtureLoaded = true,
+  audioSampleCount = progress => progress === 1 ? 54 : 801,
+} = {}) {
   const heap = new Uint8Array(2_000_000);
   const mediaPointer = 1_200_000;
   const identityPointer = 1_240_000;
@@ -268,6 +272,8 @@ function makeBridge(log) {
   let generation = 0;
   let advanceCalls = 0;
   let contentLength = 0;
+  let mediaIdentitySeeded = false;
+  let importHadMediaIdentity = false;
   const bridge = {
     HEAPU8: heap,
     HEAP16: new Int16Array(heap.buffer),
@@ -275,7 +281,14 @@ function makeBridge(log) {
     _lfweb_profile_query_count: () => 1,
     _lfweb_max_content_bytes: () => 1_048_704,
     _lfweb_content_buffer: () => 64,
-    _lfweb_load_buffer(length) { contentLength = length; loaded = true; progress = 0; return 0; },
+    _lfweb_load_buffer(length) {
+      contentLength = length;
+      loaded = true;
+      progress = 0;
+      mediaIdentitySeeded = false;
+      importHadMediaIdentity = false;
+      return 0;
+    },
     _lfweb_content_loaded: () => Number(loaded),
     _lfweb_last_load_status: () => 0,
     _lfweb_fixture_size: () => 0,
@@ -285,7 +298,11 @@ function makeBridge(log) {
     _lfweb_advance_once() { advanceCalls += 1; progress += 1; generation += 1; media[0] = generation & 255; return 0; },
     _lfweb_output_valid: () => 1,
     _lfweb_last_sampled_buttons: () => 0,
-    _lfweb_copy_media() { heap.set(media, mediaPointer); return 0; },
+    _lfweb_copy_media() {
+      heap.set(media, mediaPointer);
+      mediaIdentitySeeded = true;
+      return 0;
+    },
     _lfweb_media_extent: () => media.length,
     _lfweb_media_identity_buffer: () => identityPointer,
     _lfweb_media_generation_low: () => generation,
@@ -293,14 +310,15 @@ function makeBridge(log) {
     _lfweb_media_buffer: () => mediaPointer,
     _lfweb_import_media(pointer, extent) {
       log.push("import");
-      if (extent !== media.length) return 2;
+      importHadMediaIdentity = mediaIdentitySeeded;
+      if (!mediaIdentitySeeded || extent !== media.length) return 2;
       media.set(heap.subarray(pointer, pointer + extent));
       generation = 0;
       return 0;
     },
     _lfweb_video_buffer: () => 1_300_000,
-    _lfweb_audio_sample_count: () => progress === 1 ? 54 : 801,
     _lfweb_audio_oracle_valid: () => 1,
+    _lfweb_loaded_generated_fixture: () => Number(generatedFixtureLoaded),
     _lfweb_audio_buffer: () => 1_400_000,
     _lfweb_set_input: () => 0,
     _lfweb_destroy: () => 1,
@@ -312,14 +330,15 @@ function makeBridge(log) {
     _lfweb_input_transition_count: () => 0,
     _lfweb_last_media_status: () => 0,
     _lfweb_last_advance_status: () => 0,
-    _lfweb_audio_sample_count: () => progress === 1 ? 54 : 801,
+    _lfweb_audio_sample_count: () => audioSampleCount(progress),
     _lfweb_audio_oracle_valid: () => 1,
   };
   Object.defineProperty(bridge, "_contentLength", { get: () => contentLength });
+  Object.defineProperty(bridge, "_importHadMediaIdentity", { get: () => importHadMediaIdentity });
   return bridge;
 }
 
-function makeHarness() {
+function makeHarness(bridgeOptions = {}) {
   const log = [];
   const indexedDB = makeIndexedDb(log);
   const ids = ["content-file", "start-session", "pause-session", "stop-session",
@@ -359,7 +378,7 @@ function makeHarness() {
       },
     },
   };
-  const bridge = makeBridge(log);
+  const bridge = makeBridge(log, bridgeOptions);
   const context = vm.createContext({
     window,
     document,
@@ -470,6 +489,96 @@ test("matching save restores before Start and changed media is acknowledged afte
   assert.match(harness.elements.get("#status").textContent, /saved/i,
     "the UI acknowledges only after the store's readback transaction completes");
   assert.equal(harness.bridge._contentLength, 3);
+});
+
+test("generated-fixture PCM oracle is selected by exact bytes and reset on each load", () => {
+  assert.match(consumerCSource, /g_loaded_generated_fixture\s*=\s*0;/,
+    "every load clears the prior generated-fixture decision");
+  assert.match(consumerCSource,
+    /content_bytes\s*==\s*fixture_bytes\s*&&\s*memcmp\(g_content,\s*g_fixture,\s*fixture_bytes\)\s*==\s*0/,
+    "only a byte-for-byte match to the generated fixture enables its PCM oracle");
+  assert.match(consumerCSource,
+    /if\s*\(g_loaded_generated_fixture\s*!=\s*0\)[\s\S]*?lf_muhtari_oracle_pcm_matches/,
+    "the frozen PCM digest check is limited to the generated fixture");
+  assert.match(consumerCSource, /lfweb_last_audio_sample_count/,
+    "the most recent produced sample count remains available when the oracle refuses a frame");
+  assert.match(hostSource,
+    /const generatedFixture = Module\._lfweb_loaded_generated_fixture\(\) === 1/,
+    "browser sample-count policy follows the same exact C fixture identity");
+});
+
+test("generated media keeps strict PCM counts while other media uses profile bounds", async () => {
+  const probe = makeHarness().window.LibFuturoHost.audioOracleProbe();
+  assert.equal(probe.startup_count_valid, true);
+  assert.equal(probe.changed_startup_count_rejected, true);
+  assert.equal(probe.generic_first_54_valid, true);
+  assert.equal(probe.generic_first_800_valid, true);
+  assert.equal(probe.generic_first_801_valid, true);
+  assert.equal(probe.generic_first_zero_rejected, true);
+  assert.equal(probe.generic_first_overflow_rejected, true);
+
+  const selectAndStart = async harness => {
+    const bytes = Uint8Array.of(1, 2, 3);
+    harness.elements.get("#content-file").files = [{
+      size: bytes.length,
+      async arrayBuffer() { return bytes.buffer; },
+    }];
+    harness.elements.get("#content-file").dispatch("change");
+    await waitForHost(harness, selectionFinished, "audio-policy fixture selection");
+    harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  };
+
+  const generatedWithChangedCount = makeHarness({
+    generatedFixtureLoaded: true,
+    audioSampleCount: () => 800,
+  });
+  await selectAndStart(generatedWithChangedCount);
+  await waitForHost(generatedWithChangedCount,
+    host => host.lifecycle.includes("start-failed"), "changed generated-fixture PCM rejection");
+  assert.equal(generatedWithChangedCount.window.LibFuturoHost.report().started, false);
+
+  const otherMediaWithStartupSilence = makeHarness({
+    generatedFixtureLoaded: false,
+    audioSampleCount: () => 54,
+  });
+  await selectAndStart(otherMediaWithStartupSilence);
+  await waitForHost(otherMediaWithStartupSilence,
+    host => host.started && host.progress === 1, "generic profile audio acceptance");
+});
+
+test("same-origin reload waits for Module readiness before reading host state", () => {
+  const reloadExpression = browserCdpSource.match(
+    /const reloadReady = await waitForValue\(cdp,\s*`([\s\S]*?)`,\s*value\s*=>/,
+  )?.[1];
+  assert.ok(reloadExpression, "host-saves has an explicit reload readiness poll");
+  assert.match(reloadExpression,
+    /const ready = document\.body\?\.dataset\.ready === "true"/,
+    "the new document follows the consumer's Module-ready signal");
+  assert.match(reloadExpression,
+    /host:\s*ready\s*\?\s*\(window\.LibFuturoHost\?\.report\?\.\(\)\s*\?\?\s*null\)\s*:\s*null/,
+    "host.report is not evaluated while the fresh WebAssembly module initializes");
+  assert.match(browserCdpSource,
+    /value\.host\?\.ready === true/,
+    "the reload is accepted only after explicit host initialization completes");
+});
+
+test("host-saves continuation verifies and scrolls to its trusted Start control", () => {
+  const continuation = browserCdpSource.match(
+    /const continuationStartBefore = await inspectStartControl\(cdp\);([\s\S]*?)let continuedAtTwo;/,
+  )?.[0];
+  assert.ok(continuation, "the continuation Start click has an explicit readiness boundary");
+  assert.match(continuation,
+    /continuationStartBefore\.disabled !== false[\s\S]*?continuationStartBefore\.saveStatus !== "restored"/,
+    "restored media must leave Start enabled and ready before the click");
+  assert.match(continuation,
+    /clickTrusted\(cdp, "#start-session", \{ scrollIntoView: true \}\)/,
+    "the trusted click brings the restored control into the viewport");
+  assert.match(continuation,
+    /value\.start_attempts > continuationStartBefore\.startAttempts/,
+    "the route proves the click reached the start handler before waiting on guest frames");
+  assert.match(continuation,
+    /after_click: await inspectStartControl\(cdp\)/,
+    "a missed start click preserves post-click button and handler diagnostics");
 });
 
 test("consumer package stages and pinned server serves the byte-identified save helper", () => {
@@ -685,6 +794,8 @@ test("matching stored media imports before Start and becomes the generation base
 
   assert.ok(harness.log.indexOf("import") > harness.log.indexOf("transaction-complete"),
     `import follows completed lookup: ${JSON.stringify(harness.log)}`);
+  assert.equal(harness.bridge._importHadMediaIdentity, true,
+    "the current loaded media identity is copied before importing the stored payload");
   assert.equal(harness.bridge.HEAPU8[1_200_000], 0x5a);
   assert.equal(harness.bridge._lfweb_advance_call_count(), 0);
   assert.equal(harness.window.LibFuturoHost.report().battery_save_acknowledged_revision, 7);

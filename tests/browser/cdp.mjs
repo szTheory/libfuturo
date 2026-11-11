@@ -18,10 +18,22 @@ const requiredEnv = [
   "LIBFUTURO_CONSUMER_REPORT",
   "LIBFUTURO_BROWSER_REPORT",
   "LIBFUTURO_BROWSER_RUNTIME_PACKAGES",
+  "LIBFUTURO_HOST_SAVES_FIXTURE",
   "LIBFUTURO_SDK_IMAGE",
   "LIBFUTURO_SDK_PLATFORM",
   "LIBFUTURO_SOURCE_REVISION",
 ];
+const HOST_SAVES_FIXTURE = Object.freeze({
+  id: "muhtari-battery-diagnostic-a78-v1",
+  source_path: "tests/diag/battery.a78",
+  manifest_path: "tests/roms/manifest.txt",
+  fixture_source_commit: "4642ded6d026f456acf798a43efb081b76987018",
+  core_source_revision: "d58f125297c4d63a7a8108112a5eafff6f53a76a",
+  license: "MIT",
+  bytes: 16512,
+  sha256: "10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4",
+  loaded_or_read: false,
+});
 
 function requireEnvironment() {
   for (const name of requiredEnv) {
@@ -277,6 +289,28 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
     }
     return { lifecycle };
   }
+  if (scenario === "host-saves") {
+    const saves = browserPayload.results.saves;
+    if (!saves || saves.result !== "pass" ||
+        saves.save_status !== "saved" || saves.transaction_complete !== true ||
+        saves.exact_fresh_readback !== true || saves.saved_media_oracle !== true ||
+        saves.saved_media_matches_live !== true || saves.same_page_target !== true ||
+        saves.same_origin !== true || saves.new_javascript_realm !== true ||
+        saves.fixture_reselected !== true || saves.restore_status !== "restored" ||
+        saves.restore_before_advance !== true || saves.restore_media_oracle !== true ||
+        saves.positive_advance !== true || saves.restore_progress !== 0 ||
+        !Number.isSafeInteger(saves.advanced_progress) || saves.advanced_progress < 1 ||
+        !Number.isSafeInteger(saves.save_revision_count) || saves.save_revision_count < 1 ||
+        saves.continuation_media_oracle !== true ||
+        saves.continuation_transaction_complete !== true ||
+        saves.continuation_exact_fresh_readback !== true ||
+        !Number.isSafeInteger(saves.continuation_revision_count) ||
+        saves.continuation_revision_count <= saves.save_revision_count ||
+        saves.saved_extent_bytes !== 34816) {
+      throw new Error("installed browser save scenario failed commit, reload, or restore assertions");
+    }
+    return { saves };
+  }
   if (scenario === "host-ui") {
     const ui = browserPayload.results.ui;
     const required = [
@@ -523,7 +557,16 @@ async function setInputFile(cdp, filePath) {
   await cdp.send("DOM.setFileInputFiles", { files: [filePath], nodeId: input.nodeId });
 }
 
-async function clickTrusted(cdp, selector) {
+async function clickTrusted(cdp, selector, { scrollIntoView = false } = {}) {
+  if (scrollIntoView) {
+    const scrolled = await evaluate(cdp, `(() => {
+      const element = document.querySelector(${JSON.stringify(selector)});
+      if (!element) return false;
+      element.scrollIntoView({ block: "center", inline: "center", behavior: "auto" });
+      return true;
+    })()`);
+    if (scrolled !== true) throw new Error("browser action control is unavailable");
+  }
   const document = await cdp.send("DOM.getDocument", { depth: -1 });
   const button = await cdp.send("DOM.querySelector", {
     nodeId: document.root.nodeId,
@@ -542,6 +585,35 @@ async function clickTrusted(cdp, selector) {
   await cdp.send("Input.dispatchMouseEvent", {
     type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1,
   });
+}
+
+async function inspectStartControl(cdp) {
+  return evaluate(cdp, `(() => {
+    const button = document.querySelector("#start-session");
+    if (!button) return null;
+    const rect = button.getBoundingClientRect();
+    const style = getComputedStyle(button);
+    const host = window.LibFuturoHost?.report?.() ?? null;
+    return {
+      disabled: button.disabled,
+      text: button.textContent,
+      connected: button.isConnected,
+      rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+      viewport: { width: innerWidth, height: innerHeight, scrollX, scrollY },
+      display: style.display,
+      visibility: style.visibility,
+      pointerEvents: style.pointerEvents,
+      documentFocused: document.hasFocus(),
+      activeElement: document.activeElement?.id ?? null,
+      documentVisibility: document.visibilityState,
+      hostReady: host?.ready ?? false,
+      fileReadPending: host?.file_read_pending ?? null,
+      lastLoadAccepted: host?.last_load_accepted ?? null,
+      saveStatus: host?.battery_save_status ?? null,
+      startAttempts: host?.start_attempts ?? null,
+      progress: host?.progress ?? null,
+    };
+  })()`);
 }
 
 async function tapTrusted(cdp, selector) {
@@ -1756,6 +1828,454 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
   }
 }
 
+async function installBatteryOraclePause(cdp, counter) {
+  if (counter !== 1 && counter !== 2) throw new Error("unsupported battery fixture oracle counter");
+  const installed = await evaluate(cdp, `((counter) => {
+    const original = window.requestAnimationFrame;
+    if (typeof original !== "function") return false;
+    const expected = new Uint8Array(34816);
+    expected.fill(0xFF);
+    expected[0x0100] = counter;
+    expected[0x0101] = 0;
+    expected[0x6800] = counter;
+    expected[0x6801] = 0;
+    const matchesOracle = () => {
+      if (Module._lfweb_copy_media() !== 0) return false;
+      const pointer = Module._lfweb_media_buffer();
+      const actual = Module.HEAPU8.subarray(pointer, pointer + expected.length);
+      return actual.length === expected.length &&
+        actual.every((byte, index) => byte === expected[index]);
+    };
+    let armed = true;
+    const wrapped = callback => original.call(window, timestamp => {
+      callback(timestamp);
+      if (armed && window.LibFuturoHost.report().progress > 0 && matchesOracle()) {
+        armed = false;
+        document.querySelector("#pause-session")?.click();
+      }
+    });
+    window.__libfuturoHostSavesRaf = { original, wrapped };
+    window.requestAnimationFrame = wrapped;
+    return window.requestAnimationFrame === wrapped;
+  })(${counter})`);
+  if (installed !== true) throw new Error("host-saves could not install its fixture-oracle frame control");
+}
+
+async function releaseBatteryOraclePause(cdp) {
+  const released = await evaluate(cdp, `(() => {
+    const control = window.__libfuturoHostSavesRaf;
+    if (!control || window.requestAnimationFrame !== control.wrapped) return false;
+    window.requestAnimationFrame = control.original;
+    delete window.__libfuturoHostSavesRaf;
+    return true;
+  })()`);
+  if (released !== true) throw new Error("host-saves could not release its fixture-oracle frame control");
+}
+
+async function inspectLiveBatteryOracle(cdp, counter) {
+  if (counter !== 1 && counter !== 2) throw new Error("unsupported battery fixture oracle counter");
+  return evaluate(cdp, `(async () => {
+    const host = window.LibFuturoHost.report();
+    const expected = new Uint8Array(34816);
+    expected.fill(0xFF);
+    expected[0x0100] = ${counter};
+    expected[0x0101] = 0;
+    expected[0x6800] = ${counter};
+    expected[0x6801] = 0;
+    const copied = Module._lfweb_copy_media() === 0;
+    const pointer = Module._lfweb_media_buffer();
+    const actual = copied
+      ? Module.HEAPU8.subarray(pointer, pointer + expected.length)
+      : new Uint8Array();
+    return {
+      media_matches_oracle: actual.length === expected.length &&
+        actual.every((byte, index) => byte === expected[index]),
+      progress: host.progress,
+      advances: host.advances,
+      paused: host.paused,
+      started: host.started,
+      runtime_error: host.runtime_error,
+      lifecycle: host.lifecycle,
+      start_attempts: host.start_attempts,
+      start_status_text: document.querySelector("#status")?.textContent ?? null,
+      audio_context_state: host.audio_context_state,
+      last_advance_status: Module._lfweb_last_advance_status(),
+      output_valid: Module._lfweb_output_valid(),
+      audio_oracle_valid: Module._lfweb_audio_oracle_valid(),
+      audio_sample_count: Module._lfweb_audio_sample_count(),
+      last_produced_audio_sample_count: Module._lfweb_last_audio_sample_count(),
+      generated_fixture_audio_oracle: Module._lfweb_loaded_generated_fixture() === 1,
+      extent_bytes: actual.length,
+    };
+  })()`);
+}
+
+async function inspectHostSaveRecord(cdp, expectedCounter) {
+  return evaluate(cdp, `(async () => {
+    const fail = () => ({ valid: false });
+    const host = window.LibFuturoHost.report();
+    const file = document.querySelector("#content-file")?.files?.[0];
+    if (!file || host.progress < 1 || host.advances < 1 || !host.paused ||
+        host.battery_save_status !== "saved" || !host.battery_save_present ||
+        host.battery_save_write_in_flight || host.battery_save_queued ||
+        !Number.isSafeInteger(host.battery_save_acknowledged_revision) ||
+        host.battery_save_acknowledged_revision < 1) return fail();
+
+    const selectedBytes = new Uint8Array(await file.arrayBuffer());
+    const selectedDigest = await window.LibFuturoBatterySaves.digestContent(selectedBytes);
+    const positive = window.__libfuturoPageResults?.results?.positive;
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("libfuturo-battery-saves", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(new Error("save database open failed"));
+    });
+    try {
+      if (!database.objectStoreNames.contains("saves")) return fail();
+      const transaction = database.transaction("saves", "readonly");
+      const completed = new Promise((resolve, reject) => {
+        transaction.oncomplete = () => resolve(true);
+        transaction.onabort = () => reject(new Error("save read transaction aborted"));
+        transaction.onerror = () => reject(new Error("save read transaction failed"));
+      });
+      const request = transaction.objectStore("saves").getAll();
+      const rows = await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(new Error("save read request failed"));
+      });
+      await completed;
+      if (!Array.isArray(rows) || rows.length !== 1) return fail();
+      const row = rows[0];
+      const identity = row?.identity;
+      const payload = row?.payload;
+      const identityFields = ["apiRevision", "behaviorRevision", "configurationId",
+        "contentDigest", "coreBuildId", "coreId", "envelopeVersion", "libfuturoBuildId",
+        "mediaExtentBytes", "mediaIdentity", "profileId"].sort();
+      const rowFields = ["contentDigest", "envelopeVersion", "hostRevision", "identity",
+        "payload", "payloadDigest"].sort();
+      const identityShape = identity && JSON.stringify(Object.keys(identity).sort()) ===
+        JSON.stringify(identityFields);
+      const rowShape = row && JSON.stringify(Object.keys(row).sort()) === JSON.stringify(rowFields);
+      const identityMatches = identityShape && positive &&
+        row.contentDigest === selectedDigest && identity.contentDigest === selectedDigest &&
+        identity.coreId === positive.core && identity.coreBuildId === positive.core_build &&
+        identity.libfuturoBuildId === positive.libfuturo_build &&
+        identity.apiRevision === positive.api && identity.behaviorRevision === positive.behavior &&
+        identity.profileId === positive.profile && identity.configurationId === positive.configuration &&
+        identity.mediaIdentity === "muhtari-battery-v1" && identity.mediaExtentBytes === 34816 &&
+        identity.envelopeVersion === window.LibFuturoBatterySaves.envelopeVersion;
+      const expected = new Uint8Array(34816);
+      expected.fill(0xFF);
+      expected[0x0100] = ${expectedCounter};
+      expected[0x0101] = 0;
+      expected[0x6800] = ${expectedCounter};
+      expected[0x6801] = 0;
+      const payloadBytes = ArrayBuffer.isView(payload)
+        ? new Uint8Array(payload.buffer, payload.byteOffset, payload.byteLength)
+        : payload instanceof ArrayBuffer ? new Uint8Array(payload) : new Uint8Array();
+      const payloadOracle = payloadBytes.length === expected.length &&
+        payloadBytes.every((byte, index) => byte === expected[index]);
+      const copied = Module._lfweb_copy_media() === 0;
+      const mediaPointer = Module._lfweb_media_buffer();
+      const liveBytes = copied
+        ? Module.HEAPU8.subarray(mediaPointer, mediaPointer + expected.length)
+        : new Uint8Array();
+      const liveMatches = liveBytes.length === expected.length &&
+        liveBytes.every((byte, index) => byte === expected[index]);
+      const rowValid = rowShape && await window.LibFuturoBatterySaves
+        .createStore(indexedDB).validate(row, identity);
+      const readbackMatches = rowValid && identityMatches && payloadOracle && liveMatches &&
+        Number.isSafeInteger(row.hostRevision) && row.hostRevision >= 1 &&
+        row.hostRevision === host.battery_save_acknowledged_revision;
+      return {
+        valid: readbackMatches,
+        transaction_complete: true,
+        exact_fresh_readback: readbackMatches,
+        saved_media_oracle: payloadOracle,
+        saved_media_matches_live: liveMatches,
+        save_revision_count: Number.isSafeInteger(row.hostRevision) ? row.hostRevision : 0,
+        saved_extent_bytes: payloadBytes.length,
+      };
+    } finally {
+      database.close();
+    }
+  })()`);
+}
+
+async function runHostSaves(cdp, browserCdp, targetId, localOrigin, packageInfo,
+                            pagePayload, evidenceDir) {
+  const inputDir = mkdtempSync(path.join(evidenceDir, "host-saves-fixture-"));
+  try {
+    const fixtureBytes = readFileSync(process.env.LIBFUTURO_HOST_SAVES_FIXTURE);
+    if (fixtureBytes.length !== HOST_SAVES_FIXTURE.bytes ||
+        sha256(fixtureBytes) !== HOST_SAVES_FIXTURE.sha256) {
+      throw new Error("host-saves staged fixture does not match the pinned MIT battery diagnostic");
+    }
+    const fixturePath = path.join(inputDir, "battery-diagnostic.a78");
+    writeFileSync(fixturePath, fixtureBytes, { mode: 0o600 });
+    await setInputFile(cdp, fixturePath);
+    const loaded = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.last_selection === "loaded" && !value.file_read_pending,
+      "host-saves initial fixture load");
+    if (loaded.progress !== 0 || loaded.advances !== 0 ||
+        loaded.battery_save_status !== "ready") {
+      throw new Error("host-saves initial selection crossed an unexpected save or guest-advance boundary");
+    }
+    const initialMediaGeneration = await evaluate(cdp,
+      "(BigInt(Module._lfweb_media_generation_high()) << 32n | BigInt(Module._lfweb_media_generation_low())).toString()");
+
+    await installBatteryOraclePause(cdp, 1);
+    await clickTrusted(cdp, "#start-session");
+    let savedAtOne;
+    try {
+      // The pinned fixture bounds each 1/1 or 2/2 segment at 2,400 guest
+      // frames, about 40 seconds at 60 Hz.
+      savedAtOne = await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => value.progress > 0 && value.advances > 0 && value.paused,
+        "guest pause at independent battery-fixture 1/1 checkpoint", 50_000);
+    } catch (error) {
+      error.runtimeDiagnostics = await inspectLiveBatteryOracle(cdp, 1);
+      throw error;
+    } finally {
+      await releaseBatteryOraclePause(cdp);
+    }
+    if (!savedAtOne.started) throw new Error("host-saves guest did not start before save");
+
+    let settledSave;
+    try {
+      settledSave = await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => value.progress === savedAtOne.progress && value.paused && !value.battery_save_write_in_flight &&
+          !value.battery_save_queued && ["saved", "failed", "conflict", "uncertain", "unavailable"]
+            .includes(value.battery_save_status),
+        "native battery 1/1 transaction and readback to settle", 10_000);
+    } catch (error) {
+      const liveMediaCounterOne = await inspectLiveBatteryOracle(cdp, 1);
+      error.runtimeDiagnostics = await evaluate(cdp, `(() => {
+        const value = window.LibFuturoHost.report();
+        return {
+          stage: "save-settle",
+          progress: value.progress,
+          advances: value.advances,
+          started: value.started,
+          paused: value.paused,
+          runtime_error: value.runtime_error,
+          battery_save_status: value.battery_save_status,
+          battery_save_write_in_flight: value.battery_save_write_in_flight,
+          battery_save_queued: value.battery_save_queued,
+          battery_save_present: value.battery_save_present,
+          battery_save_acknowledged_revision: value.battery_save_acknowledged_revision,
+          media_copy_calls: value.media_copy_calls,
+          media_copy_failures: value.media_copy_failures,
+          media_generation_changed: (BigInt(Module._lfweb_media_generation_high()) << 32n |
+            BigInt(Module._lfweb_media_generation_low())).toString() !== ${JSON.stringify(initialMediaGeneration)},
+          live_media_counter_one: ${JSON.stringify(liveMediaCounterOne)},
+        };
+      })()`);
+      throw error;
+    }
+    if (settledSave.battery_save_status !== "saved") {
+      throw new Error("host-saves save did not reach the committed saved state");
+    }
+    const savedRecord = await inspectHostSaveRecord(cdp, 1);
+    if (savedRecord?.valid !== true || savedRecord?.transaction_complete !== true ||
+        savedRecord?.exact_fresh_readback !== true || savedRecord?.saved_media_oracle !== true ||
+        savedRecord?.saved_media_matches_live !== true || savedRecord?.saved_extent_bytes !== 34816) {
+      throw new Error("host-saves committed record failed the independent full-span 1/1 fixture oracle");
+    }
+
+    const realmBefore = await evaluate(cdp, `(() => {
+      window.__libfuturoHostSavesRealmMarker = true;
+      return { origin: location.origin, target: location.href };
+    })()`);
+    if (realmBefore.origin !== localOrigin || new URL(realmBefore.target).origin !== localOrigin) {
+      throw new Error("host-saves page was not on the expected same origin before reload");
+    }
+    const targetBefore = await browserCdp.send("Target.getTargetInfo", { targetId });
+    await cdp.send("Page.reload", { ignoreCache: true });
+    const reloadReady = await waitForValue(cdp,
+      `(() => {
+        const ready = document.body?.dataset.ready === "true";
+        return {complete:document.body?.dataset.complete,result:document.body?.dataset.result,
+          ready,origin:location.origin,
+          realm_marker_present:Object.hasOwn(window,"__libfuturoHostSavesRealmMarker"),
+          host:ready ? (window.LibFuturoHost?.report?.() ?? null) : null};
+      })()`,
+      value => value?.complete === "true" && value.result === "pass" && value.ready === true &&
+        value.host?.ready === true,
+      "same-target reload and explicit host readiness", 45_000);
+    const targetAfter = await browserCdp.send("Target.getTargetInfo", { targetId });
+    const samePageTarget = targetBefore.targetInfo?.targetId === targetId &&
+      targetAfter.targetInfo?.targetId === targetId;
+    const sameOrigin = realmBefore.origin === reloadReady.origin && reloadReady.origin === localOrigin;
+    const newRealm = reloadReady.realm_marker_present === false;
+    if (!samePageTarget || !sameOrigin || !newRealm) {
+      throw new Error("host-saves reload did not preserve target/origin and create a new JavaScript realm");
+    }
+
+    await setInputFile(cdp, fixturePath);
+    let restored;
+    try {
+      restored = await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => value.last_selection === "loaded" && !value.file_read_pending &&
+          value.battery_save_status === "restored",
+        "reselected fixture restore from IndexedDB");
+    } catch (error) {
+      error.runtimeDiagnostics = await evaluate(cdp, `(async () => {
+        const host = document.body?.dataset.ready === "true"
+          ? window.LibFuturoHost?.report?.() ?? null
+          : null;
+        const databases = typeof indexedDB.databases === "function"
+          ? (await indexedDB.databases()).map(database => database.name)
+          : null;
+        return {
+          stage: "reselected-fixture-restore",
+          page_ready: document.body?.dataset.ready === "true",
+          page_complete: document.body?.dataset.complete === "true",
+          page_result: document.body?.dataset.result ?? null,
+          status_text: document.querySelector("#status")?.textContent ?? null,
+          indexeddb_database_names: databases,
+          host: host ? {
+            ready: host.ready,
+            last_selection: host.last_selection,
+            reads: host.reads,
+            selections: host.selections,
+            file_read_pending: host.file_read_pending,
+            last_load_status: host.last_load_status,
+            content_loaded: host.content_loaded,
+            generated_fixture_audio_oracle: Module._lfweb_loaded_generated_fixture() === 1,
+            battery_save_status: host.battery_save_status,
+            battery_save_acknowledged_revision: host.battery_save_acknowledged_revision,
+            battery_save_present: host.battery_save_present,
+            progress: host.progress,
+            advances: host.advances,
+            runtime_error: host.runtime_error,
+          } : null,
+        };
+      })()`);
+      throw error;
+    }
+    const importedOracle = await evaluate(cdp, `(() => {
+      const host = window.LibFuturoHost.report();
+      const expected = new Uint8Array(34816);
+      expected.fill(0xFF);
+      expected[0x0100] = 1;
+      expected[0x0101] = 0;
+      expected[0x6800] = 1;
+      expected[0x6801] = 0;
+      const copied = Module._lfweb_copy_media() === 0;
+      const pointer = Module._lfweb_media_buffer();
+      const actual = copied
+        ? Module.HEAPU8.subarray(pointer, pointer + expected.length)
+        : new Uint8Array();
+      const mediaMatchesOracle = actual.length === expected.length &&
+        actual.every((byte, index) => byte === expected[index]);
+      return {
+        media_matches_oracle: mediaMatchesOracle,
+        progress_before_advance: host.progress,
+        advances_before_advance: host.advances,
+        save_status: host.battery_save_status,
+        acknowledged_revision_count: host.battery_save_acknowledged_revision,
+        extent_bytes: actual.length,
+      };
+    })()`);
+    const restoreBeforeAdvance = restored.progress === 0 && restored.advances === 0 &&
+      importedOracle?.progress_before_advance === 0 &&
+      importedOracle?.advances_before_advance === 0 &&
+      importedOracle?.save_status === "restored" &&
+      importedOracle?.acknowledged_revision_count === savedRecord.save_revision_count &&
+      importedOracle?.media_matches_oracle === true && importedOracle?.extent_bytes === 34816;
+    if (!restoreBeforeAdvance) {
+      throw new Error("host-saves restored media did not match the independent oracle before guest advance");
+    }
+
+    await installBatteryOraclePause(cdp, 2);
+    const continuationStartBefore = await inspectStartControl(cdp);
+    if (!continuationStartBefore || continuationStartBefore.disabled !== false ||
+        continuationStartBefore.display === "none" ||
+        continuationStartBefore.visibility === "hidden" ||
+        continuationStartBefore.rect.width <= 0 || continuationStartBefore.rect.height <= 0 ||
+        continuationStartBefore.hostReady !== true || continuationStartBefore.fileReadPending !== false ||
+        continuationStartBefore.lastLoadAccepted !== true || continuationStartBefore.saveStatus !== "restored") {
+      throw new Error(`host-saves continuation Start control was not ready: ${JSON.stringify(continuationStartBefore)}`);
+    }
+    await clickTrusted(cdp, "#start-session", { scrollIntoView: true });
+    let continuationStartAfter;
+    try {
+      continuationStartAfter = await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => value.start_attempts > continuationStartBefore.startAttempts,
+        "trusted continuation Start handler", 2_000);
+    } catch (error) {
+      error.runtimeDiagnostics = {
+        after_click: await inspectStartControl(cdp),
+        live_oracle: await inspectLiveBatteryOracle(cdp, 2),
+      };
+      throw error;
+    }
+    let continuedAtTwo;
+    try {
+      continuedAtTwo = await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => value.progress > 0 && value.advances > 0 && value.paused,
+        "guest pause at independent battery-fixture 2/2 continuation checkpoint", 50_000);
+    } catch (error) {
+      error.runtimeDiagnostics = {
+        before_click: continuationStartBefore,
+        after_click: continuationStartAfter,
+        at_exception: await inspectLiveBatteryOracle(cdp, 2),
+        start_control_at_exception: await inspectStartControl(cdp),
+      };
+      throw error;
+    } finally {
+      await releaseBatteryOraclePause(cdp);
+    }
+    const continuationOracle = await inspectLiveBatteryOracle(cdp, 2);
+    if (!continuedAtTwo.started || continuationOracle?.media_matches_oracle !== true ||
+        continuationOracle?.paused !== true || continuationOracle?.progress !== continuedAtTwo.progress) {
+      throw new Error("host-saves restored guest failed the independent full-span 2/2 continuation oracle");
+    }
+    const settledContinuation = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.progress === continuedAtTwo.progress && value.paused &&
+        !value.battery_save_write_in_flight && !value.battery_save_queued &&
+        ["saved", "failed", "conflict", "uncertain", "unavailable"].includes(value.battery_save_status),
+      "native battery 2/2 continuation save transaction and readback to settle", 10_000);
+    const continuationRecord = await inspectHostSaveRecord(cdp, 2);
+    if (settledContinuation.battery_save_status !== "saved" ||
+        continuationRecord?.valid !== true || continuationRecord?.transaction_complete !== true ||
+        continuationRecord?.exact_fresh_readback !== true ||
+        continuationRecord?.saved_media_oracle !== true ||
+        continuationRecord?.saved_media_matches_live !== true ||
+        continuationRecord?.saved_extent_bytes !== 34816) {
+      throw new Error("host-saves continued 2/2 media did not commit with exact fresh readback");
+    }
+
+    pagePayload.results.saves = {
+      result: "pass",
+      save_status: settledSave.battery_save_status,
+      transaction_complete: savedRecord.transaction_complete,
+      exact_fresh_readback: savedRecord.exact_fresh_readback,
+      saved_media_oracle: savedRecord.saved_media_oracle,
+      saved_media_matches_live: savedRecord.saved_media_matches_live,
+      save_revision_count: savedRecord.save_revision_count,
+      saved_extent_bytes: savedRecord.saved_extent_bytes,
+      same_page_target: samePageTarget,
+      same_origin: sameOrigin,
+      new_javascript_realm: newRealm,
+      fixture_reselected: restored.last_selection === "loaded",
+      restore_status: importedOracle.save_status,
+      restore_before_advance: restoreBeforeAdvance,
+      restore_media_oracle: importedOracle.media_matches_oracle,
+      restore_progress: importedOracle.progress_before_advance,
+      advanced_progress: continuedAtTwo.progress,
+      positive_advance: continuedAtTwo.advances > importedOracle.advances_before_advance,
+      continuation_media_oracle: continuationOracle.media_matches_oracle,
+      continuation_transaction_complete: continuationRecord.transaction_complete,
+      continuation_exact_fresh_readback: continuationRecord.exact_fresh_readback,
+      continuation_revision_count: continuationRecord.save_revision_count,
+    };
+    return pagePayload;
+  } finally {
+    rmSync(inputDir, { recursive: true, force: true });
+  }
+}
+
 function readCounters(report) {
   return {
     reads: report.reads,
@@ -2175,6 +2695,7 @@ async function runBrowser() {
   const scenario = process.env.LIBFUTURO_BROWSER_SCENARIO || "all";
   const consumerReport = JSON.parse(readFileSync(consumerReportPath, "utf8"));
   const packageInfo = consumerReport.package;
+  const saveFixtureMetadata = consumerReport.save_fixture_metadata;
   const expectedConsumerHashes = {
     javascript: consumerReport.consumer.javascript_sha256,
     wasm: consumerReport.consumer.wasm_sha256,
@@ -2186,7 +2707,16 @@ async function runBrowser() {
       packageInfo?.configuration !== "muhtari-ntsc-battery-diagnostic" ||
       packageInfo?.api_revision !== 8 || packageInfo?.abi_revision !== 1 ||
       packageInfo?.behavior_revision !== 6 ||
-      consumerReport.fixture_metadata?.loaded_or_read !== false) {
+      consumerReport.fixture_metadata?.loaded_or_read !== false ||
+      saveFixtureMetadata?.id !== HOST_SAVES_FIXTURE.id ||
+      saveFixtureMetadata?.source_path !== HOST_SAVES_FIXTURE.source_path ||
+      saveFixtureMetadata?.manifest_path !== HOST_SAVES_FIXTURE.manifest_path ||
+      saveFixtureMetadata?.fixture_source_commit !== HOST_SAVES_FIXTURE.fixture_source_commit ||
+      saveFixtureMetadata?.core_source_revision !== HOST_SAVES_FIXTURE.core_source_revision ||
+      saveFixtureMetadata?.license !== HOST_SAVES_FIXTURE.license ||
+      saveFixtureMetadata?.bytes !== HOST_SAVES_FIXTURE.bytes ||
+      saveFixtureMetadata?.sha256 !== HOST_SAVES_FIXTURE.sha256 ||
+      saveFixtureMetadata?.loaded_or_read !== false) {
     throw new Error("consumer report did not identify the expected moved package and non-loaded fixture");
   }
 
@@ -2393,6 +2923,7 @@ async function runBrowser() {
       abi_revision: packageInfo.abi_revision,
       behavior_revision: packageInfo.behavior_revision,
       fixture_metadata: consumerReport.fixture_metadata,
+      save_fixture_metadata: saveFixtureMetadata,
       javascript_sha256: actualConsumerHashes.javascript,
       host_controller_sha256: hostControllerSha256,
       wasm_sha256: actualConsumerHashes.wasm,
@@ -2620,6 +3151,11 @@ async function runBrowser() {
       pagePayload = await runHostLifecycle(
         cdp, browserCdp, browserPort, pageTarget.id, localOrigin, packageInfo,
         pagePayload, path.dirname(reportPath), bfcacheNotUsed, pagehideReports,
+      );
+    } else if (scenario === "host-saves") {
+      pagePayload = await runHostSaves(
+        cdp, browserCdp, pageTarget.id, localOrigin, packageInfo,
+        pagePayload, path.dirname(reportPath),
       );
     } else if (scenario === "host-ui") {
       pagePayload = await runHostUi(

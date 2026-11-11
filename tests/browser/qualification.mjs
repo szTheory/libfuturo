@@ -22,6 +22,7 @@ export const SCENARIO_INVENTORY = Object.freeze([
   "host-input",
   "host-input-audio",
   "host-lifecycle",
+  "host-saves",
   "host-ui",
 ]);
 
@@ -36,6 +37,7 @@ const SCENARIO_EVIDENCE_KEY = Object.freeze({
   "host-input": ["input"],
   "host-input-audio": ["audio"],
   "host-lifecycle": ["lifecycle"],
+  "host-saves": ["saves"],
   "host-ui": ["ui"],
 });
 
@@ -246,6 +248,7 @@ function identityFromConsumer(consumerReport, env) {
     container: clone(consumerReport.container),
     package: clone(consumerReport.package),
     fixture_metadata: clone(consumerReport.fixture_metadata),
+    save_fixture_metadata: clone(consumerReport.save_fixture_metadata),
     sdk: clone(consumerReport.sdk),
     consumer: {
       javascript_sha256: consumerReport.consumer.javascript_sha256,
@@ -481,6 +484,32 @@ function identityErrors(identity) {
     if (fixture.loaded_or_read !== false) errors.push("identity.fixture_metadata.loaded_or_read must be false");
   }
 
+  const saveFixture = identity.save_fixture_metadata;
+  const expectedSaveFixture = {
+    id: "muhtari-battery-diagnostic-a78-v1",
+    source_path: "tests/diag/battery.a78",
+    manifest_path: "tests/roms/manifest.txt",
+    bytes: 16512,
+    sha256: "10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4",
+    fixture_source_commit: "4642ded6d026f456acf798a43efb081b76987018",
+    core_source_revision: "d58f125297c4d63a7a8108112a5eafff6f53a76a",
+    license: "MIT",
+    loaded_or_read: false,
+  };
+  if (!objectLike(saveFixture)) {
+    errors.push("identity.save_fixture_metadata must be a JSON object");
+  } else {
+    if (JSON.stringify(Object.keys(saveFixture).sort()) !==
+        JSON.stringify(Object.keys(expectedSaveFixture).sort())) {
+      errors.push("identity.save_fixture_metadata has unexpected or missing provenance fields");
+    }
+    for (const [key, expected] of Object.entries(expectedSaveFixture)) {
+      if (saveFixture[key] !== expected) {
+        errors.push(`identity.save_fixture_metadata.${key} does not match the pinned MIT battery fixture`);
+      }
+    }
+  }
+
   const sdk = identity.sdk;
   if (!objectLike(sdk)) {
     errors.push("identity.sdk must be a JSON object");
@@ -626,6 +655,25 @@ function scenarioEvidenceErrors(scenario, browserReport) {
         mediaCopy.duration_max_ms > mediaCopy.duration_total_ms) {
       errors.push("host-lifecycle CDP evidence lacks bounded media-copy diagnostics");
     }
+  } else if (scenario === "host-saves") {
+    const saves = evidence.saves;
+    if (saves?.save_status !== "saved" || saves?.transaction_complete !== true ||
+        saves?.exact_fresh_readback !== true || saves?.saved_media_oracle !== true ||
+        saves?.saved_media_matches_live !== true || saves?.same_page_target !== true ||
+        saves?.same_origin !== true || saves?.new_javascript_realm !== true ||
+        saves?.fixture_reselected !== true || saves?.restore_status !== "restored" ||
+        saves?.restore_before_advance !== true || saves?.restore_media_oracle !== true ||
+        saves?.positive_advance !== true || saves?.restore_progress !== 0 ||
+        !Number.isSafeInteger(saves?.advanced_progress) || saves.advanced_progress < 1 ||
+        !Number.isSafeInteger(saves?.save_revision_count) || saves.save_revision_count < 1 ||
+        saves?.continuation_media_oracle !== true ||
+        saves?.continuation_transaction_complete !== true ||
+        saves?.continuation_exact_fresh_readback !== true ||
+        !Number.isSafeInteger(saves?.continuation_revision_count) ||
+        saves.continuation_revision_count <= saves.save_revision_count ||
+        saves?.saved_extent_bytes !== 34816) {
+      errors.push("host-saves CDP evidence lacks the 1/1 save, pre-advance 1/1 restore, or 2/2 continuation readback");
+    }
   } else if (scenario === "host-ui") {
     const ui = evidence.ui;
     if (ui?.runtime_error_state !== true || ui?.stopped_state !== true ||
@@ -674,10 +722,14 @@ function embeddedScenarioReport(browserReport) {
     "source_snapshot_kind", "source_commit", "source_tree", "target", "core", "core_version",
     "core_source_revision", "package_build_id", "package_archive_sha256", "core_archive_sha256",
     "profile", "configuration", "api_revision", "abi_revision", "behavior_revision",
-    "fixture_metadata", "javascript_sha256", "host_controller_sha256", "wasm_sha256", "link_command",
+    "fixture_metadata", "save_fixture_metadata", "javascript_sha256", "host_controller_sha256", "wasm_sha256", "link_command",
   ]);
   if (objectLike(input)) {
     input.fixture_metadata = project(input.fixture_metadata, ["id", "bytes", "sha256", "loaded_or_read"]);
+    input.save_fixture_metadata = project(input.save_fixture_metadata, [
+      "id", "source_path", "manifest_path", "bytes", "sha256", "fixture_source_commit",
+      "core_source_revision", "license", "loaded_or_read",
+    ]);
     input.link_command = project(input.link_command, [
       "command_text", "command_sha256", "normalized_command", "normalized_command_sha256",
       "normalizations", "command_arguments", "ordered_arguments", "response_files",
@@ -712,7 +764,7 @@ function embeddedScenarioReport(browserReport) {
   const scenarioSlots = {
     identity: ["positive", "mismatch"], "host-tracer": ["tracer"], "host-content": ["content"],
     "host-input": ["input"], "host-input-audio": ["audio"], "host-lifecycle": ["lifecycle"],
-    "host-ui": ["ui"],
+    "host-saves": ["saves"], "host-ui": ["ui"],
   };
   const evidenceFields = {
     positive: ["result", "instance_created", "instance_destroyed", "load_called"],
@@ -727,6 +779,13 @@ function embeddedScenarioReport(browserReport) {
       "changed_sample_control_rejected", "queue_bounded", "suspension_paused", "no_auto_resume"],
     lifecycle: ["result", "stop_destroys_once", "stale_callback_no_calls", "pagehide_paused",
       "pagehide_input_cleared", "pagehide_audio_discarded", "audio_retirement", "media_copy"],
+    saves: ["result", "save_status", "transaction_complete", "exact_fresh_readback",
+      "saved_media_oracle", "saved_media_matches_live", "save_revision_count", "saved_extent_bytes",
+      "same_page_target", "same_origin", "new_javascript_realm", "fixture_reselected",
+      "restore_status", "restore_before_advance", "restore_media_oracle", "restore_progress",
+      "advanced_progress", "positive_advance", "continuation_media_oracle",
+      "continuation_transaction_complete", "continuation_exact_fresh_readback",
+      "continuation_revision_count"],
     ui: ["result", "runtime_error_state", "stopped_state", "keyboard_focus", "semantic_contract"],
   };
   const scenarios = browserReport.scenarios;
@@ -802,6 +861,7 @@ function reportIdentityErrors(identity, browserReport) {
     [input.abi_revision, expectedPackage.abi_revision, "ABI revision"],
     [input.behavior_revision, expectedPackage.behavior_revision, "behavior revision"],
     [input.fixture_metadata, identity.fixture_metadata, "fixture identity"],
+    [input.save_fixture_metadata, identity.save_fixture_metadata, "save fixture identity"],
     [input.javascript_sha256, identity.consumer.javascript_sha256, "consumer JavaScript digest"],
     [input.host_controller_sha256, identity.consumer.host_controller_sha256, "host controller digest"],
     [input.wasm_sha256, identity.consumer.wasm_sha256, "consumer Wasm digest"],
@@ -1025,7 +1085,7 @@ export function validateAggregate(aggregate, {
   }
   if (hasEmbeddedScenarioReports && (!objectLike(embeddedReports) ||
       JSON.stringify(Object.keys(embeddedReports)) !== JSON.stringify(SCENARIO_INVENTORY))) {
-    errors.push("scenario_reports must contain exactly the required ordered seven-scenario inventory");
+    errors.push("scenario_reports must contain exactly the required ordered eight-scenario inventory");
   }
 
   const seen = new Set();
@@ -1053,7 +1113,7 @@ export function validateAggregate(aggregate, {
     if (!seen.has(scenario)) errors.push(`missing scenario result: ${scenario}`);
   }
   if (aggregate.results.length !== SCENARIO_INVENTORY.length) {
-    errors.push("results must contain exactly seven scenario entries");
+    errors.push("results must contain exactly eight scenario entries");
   }
 
   for (const result of aggregate.results) {

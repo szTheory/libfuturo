@@ -16,11 +16,23 @@ const expectedScenarios = [
   "host-input",
   "host-input-audio",
   "host-lifecycle",
+  "host-saves",
   "host-ui",
 ];
 
-test("uses the exact seven-scenario browser qualification inventory", () => {
+test("uses the exact eight-scenario browser qualification inventory", () => {
   assert.deepEqual(SCENARIO_INVENTORY, expectedScenarios);
+  assert.equal(SCENARIO_INVENTORY.filter(scenario => scenario === "host-saves").length, 1);
+});
+
+test("accepts focused host-saves selection while retaining the full no-argument route", () => {
+  const packageCheck = readFileSync(
+    fileURLToPath(new URL("../../scripts/check-browser-package.sh", import.meta.url)), "utf8",
+  );
+  assert.match(packageCheck, /^    --scenario=host-content\|--scenario=host-input\|--scenario=host-input-audio\|--scenario=host-lifecycle\|--scenario=host-saves\|--scenario=host-ui\) SCENARIO=/m);
+  assert.match(packageCheck, /host-tracer\|host-content\|host-input\|host-input-audio\|host-lifecycle\|host-saves\|host-ui/);
+  assert.ok(packageCheck.includes("if [[ $# -eq 0 ]]; then\n  BUILD_PACKAGE=true\n  BUILD_CONSUMER=true\n  RUN_BROWSER=true\n  RUN_FULL_SUITE=true"));
+  assert.match(packageCheck, /node \/src\/tests\/browser\/qualification\.mjs --run/);
 });
 
 test("runs every scenario once, serially, against one consumer identity", async () => {
@@ -77,10 +89,15 @@ test("embeds only the reviewed nested browser evidence fields in the aggregate",
       if (spec.scenario === "identity") {
         browserReport.unexpected_secret = "top-level-canary";
         browserReport.input.unexpected_secret = "input-canary";
+        browserReport.input.save_fixture_metadata.private_session_digest = "save-fixture-private-canary";
         browserReport.input.link_command.unexpected_secret = "link-canary";
         browserReport.browser.unexpected_secret = "browser-canary";
         browserReport.container.unexpected_secret = "container-canary";
         browserReport.scenarios.unexpected_secret = "scenario-canary";
+      }
+      if (spec.scenario === "host-saves") {
+        browserReport.scenarios.saves.private_session_digest = "host-saves-digest-canary";
+        browserReport.scenarios.saves.payload = "host-saves-payload-canary";
       }
       return { exitCode: 0, signal: null, timedOut: false, cancelled: false, browserReport };
     },
@@ -90,12 +107,16 @@ test("embeds only the reviewed nested browser evidence fields in the aggregate",
   const embedded = report.scenario_reports.identity;
   assert.equal(Object.hasOwn(embedded, "unexpected_secret"), false);
   assert.equal(Object.hasOwn(embedded.input, "unexpected_secret"), false);
+  assert.equal(Object.hasOwn(embedded.input.save_fixture_metadata, "private_session_digest"), false);
   assert.equal(Object.hasOwn(embedded.input.link_command, "unexpected_secret"), false);
   assert.equal(Object.hasOwn(embedded.browser, "unexpected_secret"), false);
   assert.equal(embedded.container.node_versions.node, "22.15.0");
   assert.equal(embedded.container.node_versions.undici, "6.21.0");
   assert.equal(Object.hasOwn(embedded.container, "unexpected_secret"), false);
   assert.equal(Object.hasOwn(embedded.scenarios, "unexpected_secret"), false);
+  const saves = report.scenario_reports["host-saves"].scenarios.saves;
+  assert.equal(Object.hasOwn(saves, "private_session_digest"), false);
+  assert.equal(Object.hasOwn(saves, "payload"), false);
 });
 
 test("rejects missing source tree provenance", async t => {
@@ -340,6 +361,7 @@ test("rejects absent, null, and incorrectly typed identity or child facts", asyn
     ["null source commit", report => { report.identity.source_commit = null; }, /source_commit must be a 40-character commit SHA/],
     ["string API revision", report => { report.identity.package.api_revision = "8"; }, /package.api_revision must be a positive integer/],
     ["null fixture identity", report => { report.identity.fixture_metadata = null; }, /fixture_metadata must be a JSON object/],
+    ["null save fixture identity", report => { report.identity.save_fixture_metadata = null; }, /save_fixture_metadata must be a JSON object/],
     ["number browser revision", report => { report.identity.browser.release_revision = 1717349; }, /release_revision must be a numeric revision/],
     ["missing child facts", report => { delete report.results[0].child; }, /child facts are missing/],
     ["missing result status", report => { delete report.results[0].status; }, /result status is not pass/],
@@ -382,6 +404,14 @@ test("rejects single-field mutations across source, runner, build, browser, and 
     ["fixture size", report => { report.identity.fixture_metadata.bytes += 1; }],
     ["fixture digest", report => { report.identity.fixture_metadata.sha256 = digest("9"); }],
     ["fixture loaded flag", report => { report.identity.fixture_metadata.loaded_or_read = true; }],
+    ["save fixture source path", report => { report.identity.save_fixture_metadata.source_path = "tests/roms/other.a78"; }],
+    ["save fixture manifest path", report => { report.identity.save_fixture_metadata.manifest_path = "manifest.txt"; }],
+    ["save fixture size", report => { report.identity.save_fixture_metadata.bytes += 1; }],
+    ["save fixture digest", report => { report.identity.save_fixture_metadata.sha256 = digest("9"); }],
+    ["save fixture source commit", report => { report.identity.save_fixture_metadata.fixture_source_commit = "0".repeat(40); }],
+    ["save fixture core revision", report => { report.identity.save_fixture_metadata.core_source_revision = "0".repeat(40); }],
+    ["save fixture license", report => { report.identity.save_fixture_metadata.license = "unknown"; }],
+    ["save fixture loaded flag", report => { report.identity.save_fixture_metadata.loaded_or_read = true; }],
     ["SDK image", report => { report.identity.sdk.image = `emscripten/emsdk:7.0.0@sha256:${digest("9")}`; }],
     ["requested SDK platform", report => { report.identity.sdk.requested_platform = "linux/arm64"; }],
     ["resolved SDK platform", report => { report.identity.sdk.resolved_platform = "linux/arm64"; }],
@@ -541,6 +571,43 @@ test("rejects missing or malformed lifecycle media-copy measurements", async t =
       assert.equal(validation.valid, false);
       assert.ok(validation.errors.some(error => /lifecycle CDP evidence lacks bounded media-copy diagnostics/.test(error)),
         `expected a lifecycle media-copy diagnostic, got: ${validation.errors.join("; ")}`);
+      writeFileSync(reportPath, original);
+    });
+  }
+});
+
+test("rejects host-saves evidence without committed readback and pre-advance restore", async t => {
+  const fixture = await makePassingRun(t);
+  const reportPath = path.join(fixture.evidenceDirectory, "scenarios", "host-saves", "browser-report.json");
+  const original = readFileSync(reportPath, "utf8");
+  const mutations = [
+    ["save not committed", saves => { saves.save_status = "saving"; }],
+    ["transaction incomplete", saves => { saves.transaction_complete = false; }],
+    ["fresh readback missing", saves => { saves.exact_fresh_readback = false; }],
+    ["saved continuation oracle mismatch", saves => { saves.saved_media_oracle = false; }],
+    ["wrong target after reload", saves => { saves.same_page_target = false; }],
+    ["new JavaScript realm missing", saves => { saves.new_javascript_realm = false; }],
+    ["fixture not reselected", saves => { saves.fixture_reselected = false; }],
+    ["restore after positive progress", saves => { saves.restore_before_advance = false; }],
+    ["restored continuation oracle mismatch", saves => { saves.restore_media_oracle = false; }],
+    ["missing positive guest advance", saves => { saves.positive_advance = false; }],
+    ["incorrect payload extent", saves => { saves.saved_extent_bytes = 34815; }],
+    ["missing 2/2 continuation oracle", saves => { saves.continuation_media_oracle = false; }],
+    ["missing 2/2 continuation commit", saves => { saves.continuation_transaction_complete = false; }],
+    ["missing 2/2 continuation readback", saves => { saves.continuation_exact_fresh_readback = false; }],
+    ["missing positive 1/1 save revision", saves => { saves.save_revision_count = 0; }],
+    ["non-increasing continuation revision", saves => { saves.continuation_revision_count = saves.save_revision_count; }],
+  ];
+  for (const [name, mutate] of mutations) {
+    await t.test(name, () => {
+      const browserReport = JSON.parse(original);
+      mutate(browserReport.scenarios.saves);
+      writeFileSync(reportPath, `${JSON.stringify(browserReport)}\n`);
+      const validation = validateAggregate(copy(fixture.report), { baseDirectory: fixture.root });
+      assert.equal(validation.valid, false);
+      assert.ok(validation.errors.some(error =>
+        /host-saves CDP evidence lacks the 1\/1 save, pre-advance 1\/1 restore, or 2\/2 continuation readback/.test(error)),
+      `expected a host-saves diagnostic, got: ${validation.errors.join("; ")}`);
       writeFileSync(reportPath, original);
     });
   }

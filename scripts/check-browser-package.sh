@@ -29,14 +29,14 @@ Usage: scripts/check-browser-package.sh
        scripts/check-browser-package.sh --compile-only
        scripts/check-browser-package.sh --package-only
        scripts/check-browser-package.sh --consumer-only
-       scripts/check-browser-package.sh --scenario=host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-ui
+       scripts/check-browser-package.sh --scenario=host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-saves|host-ui
 
 Builds the exact Muhtari API 8 adapter and package archive with the digest-pinned
 Emscripten 7.0.0 SDK image. The package mode also installs, relocates and inspects
 the exported browser package. Consumer mode also links a relocated public
 consumer into final JavaScript/WebAssembly artifacts. With no option, the full
 route also serves those moved artifacts to the pinned Chrome for Testing browser
-for identity and all six host scenarios without rebuilding the package.
+for identity and all eight host scenarios without rebuilding the package.
 USAGE
 }
 
@@ -50,7 +50,7 @@ if [[ $# -eq 1 ]]; then
   case "$1" in
     --compile-only|--package-only|--consumer-only) ;;
     --scenario=host-tracer) SCENARIO=host-tracer ;;
-    --scenario=host-content|--scenario=host-input|--scenario=host-input-audio|--scenario=host-lifecycle|--scenario=host-ui) SCENARIO="${1#--scenario=}" ;;
+    --scenario=host-content|--scenario=host-input|--scenario=host-input-audio|--scenario=host-lifecycle|--scenario=host-saves|--scenario=host-ui) SCENARIO="${1#--scenario=}" ;;
     *) usage >&2; exit 2 ;;
   esac
 fi
@@ -364,6 +364,31 @@ docker run --rm --platform "$SDK_PLATFORM" \
     fi
 
     if [[ "$LIBFUTURO_BUILD_CONSUMER" == true ]]; then
+      HOST_SAVES_FIXTURE_SOURCE=/work/build/_deps/muhtari-src/tests/diag/battery.a78
+      HOST_SAVES_FIXTURE_MANIFEST=/work/build/_deps/muhtari-src/tests/roms/manifest.txt
+      HOST_SAVES_FIXTURE_STAGED=/work/host-saves-fixture.a78
+      HOST_SAVES_FIXTURE_CORE_REVISION=$(git -C /work/build/_deps/muhtari-src rev-parse HEAD)
+      HOST_SAVES_FIXTURE_BYTES=$(wc -c < "$HOST_SAVES_FIXTURE_SOURCE" | tr -d '[:space:]')
+      HOST_SAVES_FIXTURE_SHA256=$(sha256sum "$HOST_SAVES_FIXTURE_SOURCE" | cut -d " " -f 1)
+      if [[ "$HOST_SAVES_FIXTURE_CORE_REVISION" != d58f125297c4d63a7a8108112a5eafff6f53a76a ||
+            "$HOST_SAVES_FIXTURE_BYTES" != 16512 ||
+            "$HOST_SAVES_FIXTURE_SHA256" != 10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4 ]]; then
+        printf "error: pinned Muhtari battery fixture identity mismatch (core=%s bytes=%s sha256=%s)\\n" \
+          "$HOST_SAVES_FIXTURE_CORE_REVISION" "$HOST_SAVES_FIXTURE_BYTES" \
+          "$HOST_SAVES_FIXTURE_SHA256" >&2
+        exit 6
+      fi
+      if ! awk -F "\t" "\$1 == \"tests/diag/battery.a78\" && \$2 == \"this-repo\" && \$3 == \"4642ded6d026f456acf798a43efb081b76987018\" && \$4 == \"MIT\" && \$5 == \"10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4\" && \$6 == \"-\" { found = 1 } END { exit !found }" "$HOST_SAVES_FIXTURE_MANIFEST"; then
+        printf "%s\\n" "error: pinned Muhtari battery fixture manifest does not confirm its path, source, license, and digest" >&2
+        exit 6
+      fi
+      cp "$HOST_SAVES_FIXTURE_SOURCE" "$HOST_SAVES_FIXTURE_STAGED"
+      printf "Verified browser save fixture: core=%s path=tests/diag/battery.a78 manifest=tests/roms/manifest.txt fixture_source=4642ded6d026f456acf798a43efb081b76987018 bytes=%s sha256=%s license=MIT\\n" \
+        "$HOST_SAVES_FIXTURE_CORE_REVISION" "$HOST_SAVES_FIXTURE_BYTES" \
+        "$HOST_SAVES_FIXTURE_SHA256"
+    fi
+
+    if [[ "$LIBFUTURO_BUILD_CONSUMER" == true ]]; then
       cp -R /src/tests/web-consumer /work/consumer-source
       # The browser host calls the exported C API after main returns, so keep
       # the runtime alive in this isolated consumer build used by the route.
@@ -403,6 +428,11 @@ docker run --rm --platform "$SDK_PLATFORM" \
       cmake --build /work/consumer-build --target libfuturo_web_consumer --verbose
       CONSUMER_BUILD_END_NS="$(monotonic_now_ns)"
       CONSUMER_BUILD_SECONDS="$(elapsed_seconds "$CONSUMER_BUILD_START_NS" "$CONSUMER_BUILD_END_NS")"
+
+      cp /work/host-saves-fixture.a78 /work/consumer-build/artifacts/host-saves-fixture.a78
+      test "$(wc -c < /work/consumer-build/artifacts/host-saves-fixture.a78 | tr -d '[:space:]')" = 16512
+      test "$(sha256sum /work/consumer-build/artifacts/host-saves-fixture.a78 | cut -d " " -f 1)" = \
+        10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4
 
       test -s /work/consumer-build/artifacts/consumer.js
       test -s /work/consumer-build/artifacts/consumer.wasm
@@ -445,7 +475,8 @@ docker run --rm --platform "$SDK_PLATFORM" \
       CONTAINER_ARCH=$(uname -m)
       CONTAINER_OS_NAME=${CONTAINER_OS_NAME}
       export LIBFUTURO_WEB_BUILD_ID WEB_ARCHIVE_SHA256 MUHTARI_ARCHIVE_SHA256 \
-        CONSUMER_JS_SHA256 CONSUMER_HOST_SHA256 CONSUMER_WASM_SHA256 EMCC_VERSION CONTAINER_ARCH CONTAINER_OS_NAME
+        CONSUMER_JS_SHA256 CONSUMER_HOST_SHA256 CONSUMER_WASM_SHA256 EMCC_VERSION CONTAINER_ARCH CONTAINER_OS_NAME \
+        HOST_SAVES_FIXTURE_BYTES HOST_SAVES_FIXTURE_SHA256 HOST_SAVES_FIXTURE_CORE_REVISION
       export LIBFUTURO_TIMING_PACKAGE_CONFIGURE_SECONDS="$PACKAGE_CONFIGURE_SECONDS" \
         LIBFUTURO_TIMING_PACKAGE_BUILD_SECONDS="$PACKAGE_BUILD_SECONDS" \
         LIBFUTURO_TIMING_PACKAGE_INSTALL_RELOCATION_SECONDS="$PACKAGE_INSTALL_RELOCATION_SECONDS" \
@@ -487,6 +518,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
 
           package: { target: \"libfuturo::web\", core: \"muhtari\", core_version: \"0.11.1\", core_source_revision: \"d58f125297c4d63a7a8108112a5eafff6f53a76a\", api_revision: 8, abi_revision: 1, behavior_revision: 6, profile: \"muhtari-ntsc-v2\", configuration: \"muhtari-ntsc-battery-diagnostic\", libfuturo_build_id: process.env.LIBFUTURO_WEB_BUILD_ID, archive_sha256: process.env.WEB_ARCHIVE_SHA256, core_archive_sha256: process.env.MUHTARI_ARCHIVE_SHA256 },\
           fixture_metadata: { id: \"generated-muhtari-a78-api8-v1\", bytes: 16512, sha256: \"136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e\", loaded_or_read: false },\
+          save_fixture_metadata: { id: \"muhtari-battery-diagnostic-a78-v1\", source_path: \"tests/diag/battery.a78\", manifest_path: \"tests/roms/manifest.txt\", bytes: Number(process.env.HOST_SAVES_FIXTURE_BYTES), sha256: process.env.HOST_SAVES_FIXTURE_SHA256, fixture_source_commit: \"4642ded6d026f456acf798a43efb081b76987018\", core_source_revision: process.env.HOST_SAVES_FIXTURE_CORE_REVISION, license: \"MIT\", loaded_or_read: false },\
           sdk: { image: process.env.LIBFUTURO_SDK_IMAGE, requested_platform: process.env.LIBFUTURO_SDK_PLATFORM, resolved_platform: process.env.LIBFUTURO_SDK_RESOLVED_PLATFORM, container_architecture: process.env.CONTAINER_ARCH, compiler: process.env.EMCC_VERSION },\
           consumer: { source: \"public-header-only\", target: \"libfuturo_web_consumer\", javascript_sha256: process.env.CONSUMER_JS_SHA256, host_controller_sha256: process.env.CONSUMER_HOST_SHA256, wasm_sha256: process.env.CONSUMER_WASM_SHA256, link_command: linkCommand, positive_identity: \"built-not-yet-run\", mismatch_before_load: \"built-not-yet-run\" },\
           browser: { status: \"not-run-in-consumer-only-mode\", runtime_packages_classification: \"installed-unpinned\", runtime_packages: [] }\
@@ -630,6 +662,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
         export LIBFUTURO_BROWSER_RUNTIME_PACKAGES=/work/evidence/browser-runtime-packages.txt
         export LIBFUTURO_CONSUMER_DIR=/work/consumer-build/artifacts
         export LIBFUTURO_CONSUMER_REPORT=/work/evidence/consumer-report.json
+            export LIBFUTURO_HOST_SAVES_FIXTURE=/work/consumer-build/artifacts/host-saves-fixture.a78
         export LIBFUTURO_SDK_IMAGE
         export LIBFUTURO_SDK_PLATFORM
         export LIBFUTURO_SOURCE_REVISION
