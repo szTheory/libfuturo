@@ -520,6 +520,21 @@ mutate_report(wrong-replay-battery-digest installed
 mutate_artifact(missing-current-test-registration source ctest_inventory
   "{\"name\":\"muhtari_api8_source_fresh_process\",\"properties\":[{\"name\":\"LABELS\",\"value\":[\"muhtari-api8-smoke\"]}]},"
   "" ctest_inventory_sha256)
+mutate_artifact(missing-source-pal-registration source ctest_inventory
+  ",{\"name\":\"muhtari_api8_pal_profile\",\"properties\":[{\"name\":\"LABELS\",\"value\":[\"muhtari-api8-smoke\"]}]}"
+  ",{\"name\":\"muhtari_api8_pal_registration_replacement\",\"properties\":[{\"name\":\"LABELS\",\"value\":[\"muhtari-api8-smoke\"]}]}"
+  ctest_inventory_sha256
+  source-test-not-registered-executed-passing-or-junit-not-run-muhtari_api8_pal_profile)
+mutate_artifact(missing-installed-pal-registration installed ctest_inventory
+  ",{\"name\":\"muhtari_api8_installed_pal_profile\",\"properties\":[{\"name\":\"LABELS\",\"value\":[\"muhtari-api8-smoke\"]}]}"
+  ",{\"name\":\"muhtari_api8_installed_pal_registration_replacement\",\"properties\":[{\"name\":\"LABELS\",\"value\":[\"muhtari-api8-smoke\"]}]}"
+  ctest_inventory_sha256
+  installed-test-not-registered-executed-passing-or-junit-not-run-muhtari_api8_installed_pal_profile)
+mutate_artifact(skipped-installed-pal-testcase installed ctest_junit
+  "<testcase name=\"muhtari_api8_installed_pal_profile\" status=\"run\"/>"
+  "<testcase name=\"muhtari_api8_installed_pal_profile\" status=\"skip\"/>"
+  ctest_junit_sha256
+  installed-test-not-registered-executed-passing-or-junit-not-run-muhtari_api8_installed_pal_profile)
 mutate_artifact(disabled-current-test-registration source ctest_inventory
   "{\"name\":\"muhtari_api8_profile\",\"properties\":[{\"name\":\"LABELS\",\"value\":[\"muhtari-api8-smoke\"]}]}"
   "{\"name\":\"muhtari_api8_profile\",\"properties\":[{\"name\":\"LABELS\",\"value\":[\"muhtari-api8-smoke\"]},{\"name\":\"DISABLED\",\"value\":true}]}"

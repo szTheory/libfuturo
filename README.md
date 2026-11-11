@@ -2,8 +2,9 @@
 
 libfuturo is an experimental C interface for integrating console emulator cores
 with hosts. Its public C examples cover the deterministic `synthetic-v1`
-profile and two pinned real-core profiles: Nesturbator for NES and the optional
-`muhtari-ntsc-v1` Atari 7800 joystick session. The synthetic profile is a
+profile and real-core profiles: Nesturbator for NES and optional Muhtari API 7
+`muhtari-ntsc-v1` plus API 8 `muhtari-ntsc-v2` and explicitly selected
+`muhtari-pal-v1` Atari 7800 sessions. The synthetic profile is a
 conformance fixture; it does not emulate console hardware or qualify hardware
 accuracy. Muhtari remains disabled in the base SDK unless a consumer opts in.
 
@@ -44,9 +45,11 @@ consumer loads that NROM, samples input, advances complete frames, and checks
 literal RGB24 and silent PCM output through the public C boundary. Its failure
 modes test refused loads, bounded output, and the terminal JAM state.
 
-The Muhtari consumer loads a project-authored diagnostic, checks the two
-joystick ports, partial startup progress, steady cadence, raw INDEX8 output and
-PCM, and verifies refused-load continuation and selected bounds. The public
+The Muhtari consumers load project-authored diagnostics and verify selected
+NTSC and PAL profiles, raw INDEX8 output, PCM, cadence, refused-load
+continuation and profile-specific limits. The detailed
+[Muhtari profile guide](docs/muhtari-profile.md) records exact pins, measured
+scope and unsupported operations. The public
 [`muhtari_host` example](examples/muhtari/main.c) uses the same declared profile
 metadata and host-owned buffers. It does not apply a palette or claim battery
 recovery.

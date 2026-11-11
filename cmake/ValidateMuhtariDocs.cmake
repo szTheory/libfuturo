@@ -9,8 +9,9 @@ set(_contract_path "${_root}/docs/contract.md")
 set(_profile_path "${_root}/docs/muhtari-profile.md")
 set(_fixture_path "${_root}/docs/muhtari-save-fixture.md")
 set(_snapshot_fixture_path "${_root}/docs/muhtari-snapshot-fixture.md")
+set(_readme_path "${_root}/README.md")
 foreach(_path IN ITEMS "${_contract_path}" "${_profile_path}" "${_fixture_path}"
-    "${_snapshot_fixture_path}")
+    "${_snapshot_fixture_path}" "${_readme_path}")
   if(NOT EXISTS "${_path}" OR IS_DIRECTORY "${_path}")
     message(FATAL_ERROR "Muhtari documentation input is missing: ${_path}")
   endif()
@@ -21,6 +22,7 @@ file(READ "${_profile_path}" _profile)
 file(READ "${_fixture_path}" _fixture)
 file(READ "${_profile_path}" _profile_raw)
 file(READ "${_snapshot_fixture_path}" _snapshot_fixture)
+file(READ "${_readme_path}" _readme_raw)
 string(REPLACE "\r" "" _profile_raw "${_profile_raw}")
 
 function(remove_html_comments document output)
@@ -219,8 +221,10 @@ function(strip_nonrendered_markdown document output)
 endfunction()
 
 strip_nonrendered_markdown("${_profile_raw}" _profile_rendered)
+strip_nonrendered_markdown("${_readme_raw}" _readme_rendered)
 set(_profile "${_profile_rendered}")
-foreach(_document_variable IN ITEMS _contract _profile _fixture _snapshot_fixture)
+set(_readme "${_readme_rendered}")
+foreach(_document_variable IN ITEMS _contract _profile _fixture _snapshot_fixture _readme)
   string(REPLACE "\r" "" _normalized_document "${${_document_variable}}")
   string(REPLACE "\n" " " _normalized_document "${_normalized_document}")
   set("${_document_variable}" "${_normalized_document}")
@@ -321,6 +325,25 @@ markdown_truncate_at_next_h2("${_api8_profile_body}" _api8_profile_section)
 string(REPLACE "\r" "" _api8_profile_section "${_api8_profile_section}")
 string(REPLACE "\n" " " _api8_profile_section "${_api8_profile_section}")
 
+set(_api8_pal_profile_heading "## API 8 `muhtari-pal-v1` qualification")
+require_unique_heading("${_profile_rendered}" "${_api8_pal_profile_heading}"
+  "API 8 PAL profile section heading" _api8_pal_profile_start)
+if(_api8_pal_profile_start EQUAL -1)
+  message(FATAL_ERROR
+    "Muhtari API 8 PAL documentation is missing its scoped profile section")
+endif()
+string(LENGTH "${_api8_pal_profile_heading}" _api8_pal_profile_heading_length)
+math(EXPR _api8_pal_profile_body_start
+  "${_api8_pal_profile_start} + ${_api8_pal_profile_heading_length}")
+string(SUBSTRING "${_profile_rendered}" ${_api8_pal_profile_body_start} -1
+  _api8_pal_profile_body)
+markdown_truncate_at_next_h2("${_api8_pal_profile_body}"
+  _api8_pal_profile_section)
+string(REPLACE "\r" "" _api8_pal_profile_section
+  "${_api8_pal_profile_section}")
+string(REPLACE "\n" " " _api8_pal_profile_section
+  "${_api8_pal_profile_section}")
+
 set(_browser_profile_heading "## Browser execution qualification")
 require_unique_heading("${_profile_rendered}" "${_browser_profile_heading}"
   "browser profile section heading" _browser_profile_start)
@@ -350,6 +373,27 @@ function(reject_phrase document_name document phrase)
   string(FIND "${document}" "${phrase}" _index)
   if(NOT _index EQUAL -1)
     message(FATAL_ERROR "${document_name} contains a contradictory or out-of-scope claim: ${phrase}")
+  endif()
+endfunction()
+
+function(require_pal_phrase claim_id phrase)
+  string(FIND "${_api8_pal_profile_section}" "${phrase}" _index)
+  if(_index EQUAL -1)
+    message(FATAL_ERROR "PAL doc missing claim [${claim_id}]")
+  endif()
+endfunction()
+
+function(reject_pal_phrase claim_id phrase)
+  string(FIND "${_api8_pal_profile_section}" "${phrase}" _index)
+  if(NOT _index EQUAL -1)
+    message(FATAL_ERROR "PAL doc overclaim [${claim_id}]")
+  endif()
+endfunction()
+
+function(require_readme_pal_phrase claim_id phrase)
+  string(FIND "${_readme}" "${phrase}" _index)
+  if(_index EQUAL -1)
+    message(FATAL_ERROR "README PAL summary missing claim [${claim_id}]")
   endif()
 endfunction()
 
@@ -506,6 +550,66 @@ reject_phrase("Muhtari API 8 profile section" "${_api8_profile_section}"
 reject_phrase("Muhtari API 8 profile section" "${_api8_profile_section}"
   "d58f125297c4d63a7a8108112a5eafff6f53a76a")
 
+set(_api8_pal_profile_claims
+  "released-source|released Muhtari v0.12.0 at source commit"
+  "source-commit|363b2e338f69ad7a71c4c7df93f76eea6e6fed0a"
+  "api-revisions|API revision 8, ABI revision 1, behavior revision 6, and native state format 1"
+  "profile-id|profile ID is `muhtari-pal-v1`"
+  "configuration|effective configuration is `muhtari-pal-joystick-default`"
+  "default-profile|API 8 NTSC remains the default selection"
+  "video-geometry|320x292 INDEX8 video at 3,546,894/71,051 frames per second"
+  "audio-format|mono S16 audio at 48,000/1 Hz"
+  "audio-capacity|audio capacity is 962 samples per call"
+  "sample-sequence|first observed interval produces 960 samples, followed by 962/961/962/961/962 samples"
+  "generated-fixture|project-generated A78 diagnostic described in the [Muhtari session fixture record](muhtari-session-fixture.md)"
+  "shared-consumer|[`muhtari_pal.c`](../tests/installed-consumer/muhtari_pal.c)"
+  "literal-oracle|[`muhtari_pal_oracle.h`](../tests/installed-consumer/muhtari_pal_oracle.h)"
+  "source-installed-routes|same public consumer/oracle runs through source-build and relocated installed consumers"
+  "separate-oracle|No PAL output hashes are borrowed from the NTSC snapshot oracle"
+  "local-platform|PAL is verified on macOS arm64 through source-build and relocated installed consumers"
+  "pending-platforms|Native Linux/x86_64 and hosted API 8 qualification remain pending"
+  "source-ref-gate|the exact-source/ref/workflow gate"
+  "unsupported-snapshot-media|PAL snapshots and media copy/import are unsupported"
+  "hardware-game-scope|Physical PAL hardware calibration/accuracy and retail-game or broader platform compatibility are unqualified"
+  "pixel-aspect-ratio|No public pixel-aspect-ratio claim is made"
+  "ntsc-snapshot-scope|specific to `muhtari-ntsc-v2` and `muhtari-ntsc-battery-diagnostic`"
+  "pal-snapshot-exclusion|it does not qualify PAL snapshots"
+)
+set(_api8_pal_forbidden_claims
+  "linux-hosted-verified|Native Linux/x86_64 and hosted API 8 qualification are verified"
+  "linux-hosted-passed|Native Linux/x86_64 and hosted API 8 qualification passed"
+  "snapshots-supported|PAL snapshots are supported"
+  "media-copy-supported|PAL media copy/import are supported"
+  "snapshot-media-supported|PAL snapshots and media copy/import are supported"
+  "hardware-calibrated|Physical PAL hardware is calibrated and accurate"
+  "retail-game-qualified|Retail-game compatibility is qualified"
+  "broad-platform-qualified|Broader PAL platform compatibility is qualified"
+  "pixel-aspect-claimed|PAL video has a 4:3 pixel aspect ratio"
+)
+foreach(_claim IN LISTS _api8_pal_forbidden_claims)
+  string(REPLACE "|" ";" _claim_parts "${_claim}")
+  list(GET _claim_parts 0 _claim_id)
+  list(GET _claim_parts 1 _claim_phrase)
+  reject_pal_phrase("${_claim_id}" "${_claim_phrase}")
+endforeach()
+
+foreach(_claim IN LISTS _api8_pal_profile_claims)
+  string(REPLACE "|" ";" _claim_parts "${_claim}")
+  list(GET _claim_parts 0 _claim_id)
+  list(GET _claim_parts 1 _claim_phrase)
+  require_pal_phrase("${_claim_id}" "${_claim_phrase}")
+endforeach()
+
+foreach(_claim IN ITEMS
+    "pal-profile|explicitly selected `muhtari-pal-v1` Atari 7800 sessions"
+    "guide-link|[Muhtari profile guide](docs/muhtari-profile.md)"
+    "default-off|Muhtari remains disabled in the base SDK unless a consumer opts in")
+  string(REPLACE "|" ";" _claim_parts "${_claim}")
+  list(GET _claim_parts 0 _claim_id)
+  list(GET _claim_parts 1 _claim_phrase)
+  require_readme_pal_phrase("${_claim_id}" "${_claim_phrase}")
+endforeach()
+
 set(_browser_profile_claims
   "Muhtari v0.11.1"
   "d58f125297c4d63a7a8108112a5eafff6f53a76a"
@@ -564,3 +668,5 @@ message(STATUS
   "muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and recovery limits verified")
 message(STATUS
   "muhtari_api8_documentation_contract: exact profile, fixture, pending-page route, host custody, and limits verified")
+message(STATUS
+  "muhtari_api8_pal_documentation_contract: exact released profile, output, scoped targets, and explicit limits verified")
