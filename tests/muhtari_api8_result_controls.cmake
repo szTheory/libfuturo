@@ -19,6 +19,24 @@ function(api8_smoke_artifact_path root route artifact_name output_path)
     else()
       set(_path "${root}/artifacts/moved-prefix/lib/${_archive_name}")
     endif()
+  elseif(artifact_name STREQUAL "pal_consumer")
+    if(route STREQUAL "source")
+      set(_path "${root}/artifacts/source-build/muhtari_api8_pal_consumer")
+    else()
+      set(_path "${root}/artifacts/installed-consumer/muhtari_api8_pal_consumer")
+    endif()
+  elseif(artifact_name STREQUAL "pal_consumer_source")
+    if(route STREQUAL "source")
+      set(_path "${root}/artifacts/source-test-sources/muhtari_pal.c")
+    else()
+      set(_path "${root}/artifacts/installed-test-sources/muhtari_pal.c")
+    endif()
+  elseif(artifact_name STREQUAL "pal_oracle")
+    if(route STREQUAL "source")
+      set(_path "${root}/artifacts/source-test-sources/muhtari_pal_oracle.h")
+    else()
+      set(_path "${root}/artifacts/installed-test-sources/muhtari_pal_oracle.h")
+    endif()
   else()
     set(_path "${root}/${route}/artifacts/${artifact_name}.dat")
   endif()
@@ -459,6 +477,18 @@ mutate_report(missing-semantic-invalid-refusal installed
 mutate_report(duplicate-refusal source
   "lifecycle_event=verified_lifecycle=event=battery-b-refusal name=zero_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass\n"
   "lifecycle_event=verified_lifecycle=event=battery-b-refusal name=zero_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass\nlifecycle_event=verified_lifecycle=event=battery-b-refusal name=zero_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass\n")
+mutate_report(absent-pal-configuration installed
+  "pal_configuration=muhtari-pal-joystick-default\n" "")
+mutate_report(skipped-pal-result installed
+  "test_result=muhtari_api8_installed_pal_profile|passed\n"
+  "test_result=muhtari_api8_installed_pal_profile|skipped\n")
+mutate_report(failed-pal-result source
+  "test_result=muhtari_api8_pal_profile|passed\n"
+  "test_result=muhtari_api8_pal_profile|failed\n")
+mutate_artifact(mismatched-pal-oracle installed pal_oracle
+  "controlled shared API 8 source pal_oracle"
+  "altered API 8 PAL oracle" pal_oracle_sha256
+  source-installed-identity-mismatch-pal_oracle_sha256)
 mutate_report(duplicate-test-result installed
   "test_result=muhtari_api8_profile|passed\n"
   "test_result=muhtari_api8_profile|passed\ntest_result=muhtari_api8_profile|passed\n")
@@ -497,7 +527,7 @@ mutate_artifact(disabled-current-test-registration source ctest_inventory
 mutate_artifact(junit-skipped-current-test installed ctest_junit
   "skipped=\"0\"" "skipped=\"1\"" ctest_junit_sha256)
 mutate_artifact(junit-count-does-not-match-selected-test-inventory source ctest_junit
-  "tests=\"7\"" "tests=\"8\"" ctest_junit_sha256
+  "tests=\"8\"" "tests=\"9\"" ctest_junit_sha256
   source-junit-count-does-not-match-selected-test-inventory)
 mutate_artifact(process-timeout-current-test installed ctest_process_facts
   "timed_out=no" "timed_out=yes" ctest_process_facts_sha256)

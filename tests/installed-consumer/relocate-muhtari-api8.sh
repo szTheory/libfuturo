@@ -226,6 +226,7 @@ printf '%s\n' \
   'libfuturo=lib/liblibfuturo.a' \
   'nesturbator=lib/libnesturbator.a' \
   'muhtari=lib/libmuhtari.a' \
+  'pal-consumer=linked-to-moved-prefix' \
   'resolution=only-moved-prefix' \
   'source-and-build-fallback=unavailable-during-configure-build-ctest' \
   > "$evidence_root/installed-link-audit.txt"
