@@ -18,7 +18,7 @@
 
 ### v2.0 — Browser Battery Save Persistence
 
-- [ ] **Phase 4: Browser Battery Save Lifecycle** - A user can automatically save changed battery media and safely resume the matching session after reload.
+- [x] **Phase 4: Browser Battery Save Lifecycle** - Implement the matching save/restore lifecycle, safe failure behavior, and selected-save deletion. (implementation and goal verification complete 2026-11-11; real IndexedDB browser acceptance is Phase 5)
 - [ ] **Phase 5: Browser Save Qualification and Guidance** - The pinned Chrome route, required Linux CI, and consumer guidance establish the exact persistence contract and its limits.
 
 ## Accepted Boundaries
@@ -40,10 +40,12 @@
   2. After an orderly reload, selecting the same local content restores a valid matching save before the first positive guest advance; its identity matches the content digest, core/build/API/behavior, profile/configuration, media identity and exact extent. A missing save starts fresh, while invalid or incompatible data is refused without changing the live instance or stored record.
   3. Open, quota, write, abort, and stale-tab failures before commit leave the previous committed save and saved status intact; a revision check inside the IndexedDB write transaction rejects a stale writer. A post-commit readback mismatch withholds acknowledgment and reports an uncertain result without claiming rollback.
   4. The user can delete the save for the currently selected exact identity while saves for other identities remain.
-**Plans**: 2/3 plans executed
+**Plans**: 3/3 plans complete
 - [x] 04-01-PLAN.md
 - [x] 04-02-PLAN.md
-- [ ] 04-03-PLAN.md
+- [x] 04-03-PLAN.md
+
+**Verification boundary**: All four implementation truths passed goal verification. The saved Chrome route covers lifecycle and media-copy behavior for its recorded source identity; Phase 5 must exercise real IndexedDB commit/readback/reload/restore and rebuild the current helper revision. BROWSER-01/05/06/07 remain pending until that acceptance passes.
 
 ### Phase 5: Browser Save Qualification and Guidance
 **Goal**: The maintainer can reproduce and assess the exact save-and-reload journey through the relocated public consumer and required pinned Chrome Linux route, with strict result aggregation and accurate user guidance.
@@ -54,11 +56,6 @@
   2. The existing required Linux browser job runs that canonical route and rejects missing, failed, skipped, cancelled or mismatched required results without retrying scenarios; no new browser job, dependency or broader qualification matrix is needed.
   3. Consumer documentation explains local content reselection, exact storage identity, refusal and scoped deletion, and clearly describes best-effort browser storage without claiming crash/power-loss recovery, eviction resistance, backup, sync, cross-browser support or snapshots.
 **Plans**: 3 plans
-
-Plans:
-- [ ] 04-01-PLAN.md — Wire and measure the public media-copy path
-- [ ] 04-02-PLAN.md — Implement matching restore and changed-media autosave
-- [ ] 04-03-PLAN.md — Preserve failures, reject stale writers, and scope deletion
 
 ## Coverage
 
@@ -77,7 +74,7 @@ All 6 v2.0 requirements are assigned exactly once: the user-facing battery-save 
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 4. Browser Battery Save Lifecycle | 2/3 | In Progress | - |
+| 4. Browser Battery Save Lifecycle | 3/3 | Complete | 2026-11-11 |
 | 5. Browser Save Qualification and Guidance | 0/0 | Not started | - |
 
 ---
