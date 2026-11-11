@@ -8,8 +8,8 @@
 
 ### Profile contract
 
-- [ ] **PROFILE-01**: A host integrator can query a separately named Muhtari API 8 PAL profile and its joystick-default configuration, with the exact released core/build identity, 320x292 INDEX8 video, 48 kHz mono audio, 962-sample maximum frame capacity, and the released PAL rational frame rate.
-- [ ] **PROFILE-02**: A host integrator can create and load the PAL profile with an explicit PAL region selection and receive complete 292-row video and correctly bounded first-partial and steady-frame audio through the existing public `lf_*` API, without changing public API/ABI or NTSC defaults.
+- [x] **PROFILE-01**: A host integrator can query a separately named Muhtari API 8 PAL profile and its joystick-default configuration, with the exact released core/build identity, 320x292 INDEX8 video, 48 kHz mono audio, 962-sample maximum frame capacity, and the released PAL rational frame rate.
+- [x] **PROFILE-02**: A host integrator can create and load the PAL profile with an explicit PAL region selection and receive complete 292-row video and correctly bounded first-partial and steady-frame audio through the existing public `lf_*` API, without changing public API/ABI or NTSC defaults.
 - [ ] **PROFILE-03**: A host integrator receives explicit refusal for unknown or cross-profile PAL configuration, unsupported PAL snapshot requests, and insufficient destination buffers before those failures advance the guest or publish partial output; a failed load preserves the previous live profile state.
 
 ### Installed consumer and compatibility
@@ -41,8 +41,8 @@
 
 | Requirement | Phase | Status |
 |---|---|---|
-| PROFILE-01 | Phase 1 | Pending |
-| PROFILE-02 | Phase 1 | Pending |
+| PROFILE-01 | Phase 1 | Complete |
+| PROFILE-02 | Phase 1 | Complete |
 | PROFILE-03 | Phase 1 | Pending |
 | CONS-01 | Phase 1 | Pending |
 | COMPAT-01 | Phase 1 | Pending |

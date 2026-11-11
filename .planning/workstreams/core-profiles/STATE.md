@@ -2,14 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v1.0
 milestone_name: Muhtari PAL Profile Qualification
-status: planning
-last_updated: "2026-11-11T17:54:14Z"
+current_phase: 1
+current_phase_name: PAL Public Consumer Proof
+current_plan: 2
+status: executing
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-11-11T18:51:27.141Z"
 last_activity: 2026-11-11
+last_activity_desc: Plan 01-01 completed with API 8 PAL profile routing and the generated-fixture video/PCM oracle; plans 01-02 and 01-03 remain pending.
+state_head: 610373ebc1614c4a81d40e705edd14322ecdaa01
 progress:
   total_phases: 2
   completed_phases: 0
   total_plans: 3
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -25,21 +31,27 @@ See: [PROJECT.md](../../PROJECT.md), [WORKFLOW.md](../../WORKFLOW.md), and [mile
 ## Current Position
 
 Phase: 1 of 2 (PAL Public Consumer Proof)
-Plan: 3 plans reviewed; execution not started
-Status: Planned
-Last activity: 2026-11-11 — Three executable plans passed independent goal-backward review; public input, PAL battery refusal, 960-sample first output, and all edge-probe dispositions are covered.
+Current Plan: 2
+Total Plans in Phase: 3
+Status: Ready to execute
+Last activity: 2026-11-11 — Plan 01-01 completed; plans 01-02 and 01-03 remain pending.
 
 Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
-- Total plans completed: 0
-- Average duration / total execution time: Not measured; implementation has not started.
+- Total plans completed: 1
+- Average duration / total execution time: 46 minutes.
 
 | Phase | Plans Complete | Status |
 |-------|----------------|--------|
-| 1. PAL Public Consumer Proof | 0/3 | Planned |
+| 1. PAL Public Consumer Proof | 1/3 | In Progress |
 | 2. Canonical Native Qualification | 0/TBD | Not started; Linux/hosted gate pending |
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 01 P01 | 46 | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -49,6 +61,8 @@ Progress: [░░░░░░░░░░] 0%
 - Phase 1 owns the complete macOS arm64 source and relocated installed-consumer proof, generated project-owned A78 fixture, independent video/audio/timing oracle, refusal controls and API 7/default-off plus API 8 NTSC/snapshot regressions.
 - PAL snapshots and battery-save/recovery remain unsupported. Keep the existing NTSC selectors, defaults, pins and accepted snapshot scope unchanged. No browser, hardware-calibration, retail-game or cross-build state claims.
 - Phase 2 reuses those same consumers and evidence in the existing unfiltered `./scripts/check-muhtari-api8.sh`, manifest/validator and Linux workflow; no new dependency, duplicate job or scenario retry. The guide states actual target qualification.
+- [Phase 01]: Carry the selected Muhtari profile identity internally and retain the legacy NTSC creation helper for API 7 callers.
+- [Phase 01]: Keep PAL snapshot support unsupported and assert repeated output only across fresh sessions.
 
 ### Pending Todos
 
@@ -66,9 +80,10 @@ Browser PAL playback, PAL snapshots/save recovery, additional profiles/targets a
 
 ## Session Continuity
 
-Last session: 2026-11-11
-Stopped at: Phase 1 plans are reviewed and ready to execute.
-Resume file: phases/01-pal-public-consumer-proof/01-01-PLAN.md
-Next actor: Agent continues Phase 1 implementation and automated verification; no user action is needed for local progress. The maintainer acts only if the exact-source remote mapping is needed to close Phase 2 native Linux/hosted qualification.
-Next command: `$gsd-autonomous --ws core-profiles --auto` — execute the reviewed PAL profile plans and continue to Phase 2 while retaining its exact-source gate.
-Context durability: Milestone and phase decisions, research, patterns, validation map, API coverage matrix, three plans, checker findings and state are saved under `.planning/workstreams/core-profiles`; commit the reviewed plans before execution.
+Last session: 2026-11-11T18:51:27.107Z
+Stopped at: Completed 01-01-PLAN.md
+Resume file: phases/01-pal-public-consumer-proof/01-02-PLAN.md
+
+Next actor: Orchestrator dispatches Plan 01-02; no user action is needed for local Phase 1 work.
+Next command: `$gsd-execute-phase --ws core-profiles` — continue the two remaining Phase 1 plans without starting Phase 2.
+Context durability: Plan 01-01 implementation, RED evidence, structured summary, requirements, roadmap, and execution state are saved under `.planning/workstreams/core-profiles` and will be committed with this plan's metadata.
