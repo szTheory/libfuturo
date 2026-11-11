@@ -195,9 +195,12 @@ run with `./scripts/check.sh`.
 
 The canonical complete API 8 command is `./scripts/check-muhtari-api8.sh`
 without arguments. A `--focus` run samples only a subset and cannot qualify
-the route. The complete v0.12.0 source and relocated-installed routes on both
-selected targets, the API 7/default-off regression, and the hosted Linux run
-remain pending; focused or emulated results are not substitutes for them.
+the route. The complete v0.12.0 source-build and relocated-installed API 8
+routes passed on macOS arm64 at LibFuturo commit
+`079499f3a506f26fcb3a38e16e08ff252e174b19`; the API 7/default-off macOS
+regression also passed at that commit. The hosted Ubuntu 24.04 Linux/x86_64 API
+8 route remains pending. A local Docker run used linux/amd64 emulation on an
+ARM host and is not native Linux qualification.
 
 API 7 remains the existing/default API selection when Muhtari is enabled; the
 base package still has Muhtari disabled by default. API 8 is explicitly

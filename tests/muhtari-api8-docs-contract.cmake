@@ -158,6 +158,51 @@ function(assert_fence_info_line_does_not_close)
   endif()
 endfunction()
 
+function(assert_indented_h2_ends_scoped_section)
+  set(_mutation_root "${_scratch}/indented-h2-section-boundary")
+  copy_document_baseline("${_mutation_root}")
+  set(_profile_file "${_mutation_root}/docs/muhtari-profile.md")
+  file(READ "${_profile_file}" _profile)
+  set(_claim "The hosted Ubuntu 24.04 Linux/x86_64 API\n8 route remains pending.")
+  string(FIND "${_profile}" "${_claim}" _claim_index)
+  if(_claim_index EQUAL -1)
+    file(REMOVE_RECURSE "${_scratch}")
+    message(FATAL_ERROR
+      "muhtari_api8_docs_contract: scoped API 8 claim was not found")
+  endif()
+  string(REPLACE "${_claim}" "" _profile_without_claim "${_profile}")
+  string(REPLACE "\n## Browser execution qualification"
+    "\n   ## Relocated claim scope\nThe hosted Ubuntu 24.04 Linux/x86_64 API 8 route remains pending.\n## Browser execution qualification"
+    _profile_mutated "${_profile_without_claim}")
+  if(_profile_mutated STREQUAL _profile_without_claim)
+    file(REMOVE_RECURSE "${_scratch}")
+    message(FATAL_ERROR
+      "muhtari_api8_docs_contract: browser section boundary was not found")
+  endif()
+  file(WRITE "${_profile_file}" "${_profile_mutated}")
+
+  execute_process(
+    COMMAND "${CMAKE_COMMAND}" "-DROOT=${_mutation_root}" -P "${_validator}"
+    RESULT_VARIABLE _result
+    OUTPUT_VARIABLE _stdout
+    ERROR_VARIABLE _stderr
+  )
+  set(_output "${_stdout}${_stderr}")
+  if(_result EQUAL 0)
+    file(REMOVE_RECURSE "${_scratch}")
+    message(FATAL_ERROR
+      "muhtari_api8_docs_contract: claim after an indented h2 satisfied API 8")
+  endif()
+  string(FIND "${_output}"
+    "missing required Phase 6 claim: The hosted"
+    _reason_index)
+  if(_reason_index EQUAL -1)
+    file(REMOVE_RECURSE "${_scratch}")
+    message(FATAL_ERROR
+      "muhtari_api8_docs_contract: indented h2 mutation rejected for the wrong reason: ${_output}")
+  endif()
+endfunction()
+
 function(assert_indented_claims_rejected name indentation)
   set(_mutation_root "${_scratch}/${name}")
   copy_document_baseline("${_mutation_root}")
@@ -237,6 +282,7 @@ assert_hidden_heading_rejected(api8-indented-code
   "    An indented code sample falsely claims a completed route."
   "API 8 profile section heading")
 assert_fence_info_line_does_not_close()
+assert_indented_h2_ends_scoped_section()
 assert_indented_claims_rejected(indented-claims-spaces "    ")
 assert_indented_claims_rejected(indented-claims-tab-stop "   \t")
 

@@ -267,6 +267,44 @@ function(require_unique_heading document heading description output_position)
   set("${output_position}" "${_found_position}" PARENT_SCOPE)
 endfunction()
 
+function(markdown_truncate_at_next_h2 document output)
+  set(_remaining "${document}")
+  set(_line_start 0)
+  set(_section_end -1)
+  while(TRUE)
+    string(FIND "${_remaining}" "\n" _newline)
+    if(_newline EQUAL -1)
+      set(_line "${_remaining}")
+      set(_has_newline FALSE)
+    else()
+      string(SUBSTRING "${_remaining}" 0 ${_newline} _line)
+      math(EXPR _next_line "${_newline} + 1")
+      string(SUBSTRING "${_remaining}" ${_next_line} -1 _remaining)
+      set(_has_newline TRUE)
+    endif()
+
+    markdown_strip_leading_spaces("${_line}" _unindented_line _indent)
+    string(FIND "${_unindented_line}" "## " _h2_start)
+    if(_indent LESS_EQUAL 3 AND _h2_start EQUAL 0)
+      set(_section_end "${_line_start}")
+      break()
+    endif()
+
+    if(_has_newline)
+      math(EXPR _line_start "${_line_start} + ${_newline} + 1")
+    else()
+      break()
+    endif()
+  endwhile()
+
+  if(_section_end EQUAL -1)
+    set(_section "${document}")
+  else()
+    string(SUBSTRING "${document}" 0 ${_section_end} _section)
+  endif()
+  set("${output}" "${_section}" PARENT_SCOPE)
+endfunction()
+
 set(_api8_profile_heading "## API 8 `muhtari-ntsc-v2` snapshot qualification")
 require_unique_heading("${_profile_rendered}" "${_api8_profile_heading}"
   "API 8 profile section heading" _api8_profile_start)
@@ -279,13 +317,7 @@ math(EXPR _api8_profile_body_start
   "${_api8_profile_start} + ${_api8_profile_heading_length}")
 string(SUBSTRING "${_profile_rendered}" ${_api8_profile_body_start} -1
   _api8_profile_body)
-string(FIND "${_api8_profile_body}" "\n## " _api8_profile_end)
-if(_api8_profile_end EQUAL -1)
-  set(_api8_profile_section "${_api8_profile_body}")
-else()
-  string(SUBSTRING "${_api8_profile_body}" 0 ${_api8_profile_end}
-    _api8_profile_section)
-endif()
+markdown_truncate_at_next_h2("${_api8_profile_body}" _api8_profile_section)
 string(REPLACE "\r" "" _api8_profile_section "${_api8_profile_section}")
 string(REPLACE "\n" " " _api8_profile_section "${_api8_profile_section}")
 
@@ -301,13 +333,7 @@ math(EXPR _browser_profile_body_start
   "${_browser_profile_start} + ${_browser_profile_heading_length}")
 string(SUBSTRING "${_profile_rendered}" ${_browser_profile_body_start} -1
   _browser_profile_body)
-string(FIND "${_browser_profile_body}" "\n## " _browser_profile_end)
-if(_browser_profile_end EQUAL -1)
-  set(_browser_profile_section "${_browser_profile_body}")
-else()
-  string(SUBSTRING "${_browser_profile_body}" 0 ${_browser_profile_end}
-    _browser_profile_section)
-endif()
+markdown_truncate_at_next_h2("${_browser_profile_body}" _browser_profile_section)
 string(REPLACE "\r" "" _browser_profile_section
   "${_browser_profile_section}")
 string(REPLACE "\n" " " _browser_profile_section
@@ -445,7 +471,9 @@ set(_api8_profile_claims
   "`./scripts/check.sh`"
   "The canonical complete API 8 command is `./scripts/check-muhtari-api8.sh` without arguments."
   "A `--focus` run samples only a subset and cannot qualify the route."
-  "The complete v0.12.0 source and relocated-installed routes on both selected targets, the API 7/default-off regression, and the hosted Linux run remain pending"
+  "The complete v0.12.0 source-build and relocated-installed API 8 routes passed on macOS arm64 at LibFuturo commit `079499f3a506f26fcb3a38e16e08ff252e174b19`; the API 7/default-off macOS regression also passed at that commit."
+  "The hosted Ubuntu 24.04 Linux/x86_64 API 8 route remains pending."
+  "A local Docker run used linux/amd64 emulation on an ARM host and is not native Linux qualification."
   "LIBFUTURO_MUHTARI_API_REVISION=8"
   "explicit diagnostic configuration"
   "Snapshot capability, size, capture, and restore are unsupported for the API 7 profile"
