@@ -70,11 +70,12 @@ function makeIndexedDb(log) {
     createObjectStore() {},
     transaction(_name, mode) {
       const tx = {
-        mode, error: null, pending: 0, settled: false,
+        mode, error: null, pending: 0, settled: false, heldCompletion: false,
         id: nextTransactionId++, staged: [], abortOnFinish: false,
       };
       transactionEvents.push({ type: "begin", id: tx.id, mode });
       const finish = () => {
+        if (tx.heldCompletion) return;
         if (!tx.settled && tx.pending === 0 && tx.abortOnFinish) {
           tx.settled = true;
           log.push("transaction-abort");
@@ -83,8 +84,11 @@ function makeIndexedDb(log) {
         } else if (!tx.settled && tx.pending === 0) {
           if (mode === "readwrite" && controls.holdNextWriteComplete) {
             controls.holdNextWriteComplete = false;
+            tx.heldCompletion = true;
+            transactionEvents.push({ type: "hold", id: tx.id });
             controls.releaseWriteComplete = () => {
               controls.releaseWriteComplete = null;
+              tx.heldCompletion = false;
               finish();
             };
             return;
@@ -496,6 +500,8 @@ test("Start keeps the in-flight battery save announcement visible", async () => 
 
   harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
   await waitForHost(harness, host => host.battery_save_write_in_flight, "in-flight save status");
+  assert.ok(harness.indexedDB.transactionEvents.some(event => event.type === "hold"),
+    "the fake readwrite completion must stay held until the test releases it");
 
   assert.match(harness.elements.get("#status").textContent, /running.*(saving|save is in progress)/i);
   assert.doesNotMatch(harness.elements.get("#status").textContent, /^Running\.$/);
