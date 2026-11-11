@@ -1,21 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.8
-status: Awaiting next milestone
-stopped_at: v1.8 milestone audit and archive completed; no next milestone selected.
-last_updated: "2026-11-09T16:19:29Z"
-last_activity: 2026-11-09
-last_activity_desc: Completed focused AJD steady-advance metadata refusal and cleanup; no next machine-state milestone selected
-state_head: 2c3462e61d30c66c67ea3235b3a59ab2da01f116
+milestone: v1.9
+milestone_name: Muhtari API 8 Linux Qualification
+status: planning
+last_updated: "2026-11-11T11:12:04.126Z"
+last_activity: 2026-11-11
 progress:
-  total_phases: 1
-  completed_phases: 1
-  total_plans: 5
-  completed_plans: 5
-  percent: 100
-milestone_name: Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof
-current_phase: 15
-current_phase_name: 1 of 1 in v1.8
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -25,14 +20,14 @@ current_phase_name: 1 of 1 in v1.8
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.8 roadmap](milestones/v1.8-ROADMAP.md), [requirements](milestones/v1.8-REQUIREMENTS.md), and [audit](milestones/v1.8-MILESTONE-AUDIT.md) for this workstream's latest completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for rationale, source maps, alternatives, and future identity boundaries. Earlier milestones remain archived alongside v1.8.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.8 is audited and archived; Quick `261109-ela` closed the focused steady-advance metadata refusal/cleanup gap. This machine-state lane has no active follow-up. The project is continuing independently in browser-host v2.0, selected from the already accepted BROWSER-01 browser-save requirement. Do not treat the absence of a new machine-state-specific adopter request as a project-wide wait; choose the next useful project-owned outcome from the rolling roadmap. The separate v1.3 NES gate remains blocked.
+**Current focus:** v1.9 is selected to qualify the exact Muhtari API 8 battery-backed snapshot route on Linux/x86_64 using released v0.12.0, through source and relocated installed consumers. The Docker feasibility prototype and rationale are recorded in the [machine-state knowledge note](../../notes/machine-state-knowledge.md). This project-owned route proceeds independently of the blocked Nesturbator v1.3 gate and does not wait for a new adopter request.
 
 ## Current Position
 
-Phase: Milestone v1.8 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-11-09 — Quick 261109-ela verified steady-advance refusal and cleanup; v1.8 remains the latest completed milestone
+Status: Defining requirements
+Last activity: 2026-11-11 — Milestone v1.9 started
 
 
 ## Performance Metrics
@@ -73,6 +68,14 @@ Last activity: 2026-11-09 — Quick 261109-ela verified steady-advance refusal a
 ## Accumulated Context
 
 ### Decisions
+
+#### v1.9 selection — 2026-11-11
+
+- Qualify Muhtari v0.12.0/API 8, exact profile `muhtari-ntsc-v2`, battery-backed configuration, and the existing generated HSC/SaveKey fixture on Linux/x86_64 through both source and relocated installed LibFuturo consumers. Preserve the v1.8 macOS arm64 route as a regression baseline, along with API 7 and default-off behavior.
+- The Docker feasibility prototype found that strict C17 hides `clock_gettime` unless the adapter sets the POSIX feature level before system headers; the narrow `_POSIX_C_SOURCE=200809L` patch then passed source 4/4 and relocated-consumer 3/3 checks. Implement and verify the smallest portable source fix, then extend only the route helpers and result validation needed for Linux.
+- Add the recurring Linux qualification to a suitable hosted LibFuturo CI job because it enforces the newly accepted platform/profile boundary. The maintainer authorized hosted LibFuturo checks; this checkout currently has no Git remote, so local Docker checks remain the immediate route while hosted execution access is resolved.
+- This qualifies one released core/profile/configuration/fixture on Linux. It does not claim broad Linux support, additional profiles or cores, snapshot portability, crash/power-loss recovery, authentication, hardware, release, or publication. Add no production dependency without a concrete need.
+- Keep the Nesturbator v1.3 release gate blocked and separate. Do not wait on it before advancing this independently executable machine-state work.
 
 #### v1.8 selection — 2026-11-08
 
@@ -145,11 +148,12 @@ Last activity: 2026-11-09 — Quick 261109-ela verified steady-advance refusal a
 
 ### Pending Todos
 
-None. v1.8 Phase 15 Plans 15-01 through 15-05 are complete and archived. No new machine-state milestone is selected.
+Define and map the selected v1.9 Linux qualification requirements and roadmap. No v1.9 implementation work has started.
 
 ### Blockers/Concerns
 
 - v1.8 is complete and audited: all nine requirements, source/installed routes, and final documentation passed for the selected local macOS arm64 scope. Its explicit crash, power-loss, authentication, portability, and release limits remain exclusions, not open milestone debt.
+- The v1.9 Linux route is selected and locally feasible, but hosted execution remains to be established; this checkout has no configured Git remote. This does not block implementation or local Docker qualification.
 - No Phase 11 blockers remain. Its final reports bind the local macOS arm64 evidence to source commit `f78aed302aac43c525abd640473129e67aef34e0`; `source_worktree=dirty` reflects preserved pre-existing untracked user files.
 - The separate v1.3 release gate in `nes-through-libfuturo` remains blocked on its release-bound package receipt and qualification evidence. v1.5 does not remove that gate or qualify the reported candidate; its v0.1.12 source route is not a substitute for the gameplay package/profile/scenario receipt.
 - v1.4 is archived with its passing audit and local macOS arm64 evidence. This does not authorize changes to the separate v1.3 release gate.
@@ -163,17 +167,18 @@ None. v1.8 Phase 15 Plans 15-01 through 15-05 are complete and archived. No new 
 
 - Phase 15 added for v1.8: one complete Muhtari API 8 battery-backed fresh-process snapshot proof, with all nine requirements mapped once.
 - v1.8 completed and archived on 2026-11-09; the audit passed all nine requirements and both source/installed end-to-end flows.
+- Machine-state v1.9 selected on 2026-11-11 to qualify the same API 8 profile on Linux/x86_64 using Muhtari v0.12.0; the concrete portability defect and passing Docker prototype are documented in the living knowledge note.
 - Phase 13.1 inserted after Phase 13: Close v1.6 audit gaps: fresh-process snapshot contract and capability checks (URGENT)
 
 ## Session Continuity
 
 **Last session:** 2026-11-09T16:19:29Z
-**Stopped At:** Completed Quick 261109-ela after the v1.8 audit; no next milestone selected.
-**Next actor:** OpenGSD continues the selected browser-host v2.0 milestone; the machine-state lane remains archived until another project outcome makes it the highest-impact executable route.
-**Next command:** `$gsd-autonomous --ws browser-host` after its v2.0 roadmap is committed — discuss, plan, execute, and verify the selected browser-save phases without waiting on the NES gate.
-**Resume File:** .planning/workstreams/machine-state/milestones/v1.8-MILESTONE-AUDIT.md
+**Stopped At:** v1.9 selected; defining requirements for the Linux/API 8 qualification.
+**Next actor:** OpenGSD continues machine-state v1.9. The separate Nesturbator gate is not a prerequisite.
+**Next command:** `$gsd-autonomous --ws machine-state` after the v1.9 roadmap is committed — discuss, plan, execute, and verify the selected phase without a manual acknowledgment loop.
+**Resume File:** .planning/notes/machine-state-knowledge.md
 
-The v1.8 evidence and audit remain archived and committed. The next project-owned milestone is browser-host v2.0; this lane is not a blocker. No software release or upstream operation was authorized by the v1.8 work.
+The v1.8 evidence and audit remain archived and committed. The v1.9 goal is the exact Linux qualification route above; no upstream operations, hardware run, software release, or publication is in scope.
 
 ## Operator Next Steps
 
@@ -181,4 +186,4 @@ The v1.8 evidence and audit remain archived and committed. The next project-owne
 
 
 
-- Resume machine-state only if the rolling roadmap selects a concrete machine-state outcome; do not wait here while independent LibFuturo work is executable.
+- Continue the selected machine-state v1.9 qualification; do not wait for an adopter request or the independent Nesturbator gate.
