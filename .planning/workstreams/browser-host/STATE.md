@@ -8,7 +8,7 @@ last_activity: 2026-11-10
 progress:
   total_phases: 2
   completed_phases: 0
-  total_plans: 0
+  total_plans: 3
   completed_plans: 0
   percent: 0
 ---
@@ -20,14 +20,14 @@ progress:
 See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT-ROADMAP.md) (updated 2026-11-10).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v2.0 Browser Battery Save Persistence. The selected scope is the already deferred BROWSER-01, independent of the blocked Nesturbator gate. Phase 4 discussion is complete; its plan and implementation are next.
+**Current focus:** v2.0 Browser Battery Save Persistence. The selected scope is the already deferred BROWSER-01, independent of the blocked Nesturbator gate. Phase 4 has three reviewed sequential plans and is ready to execute.
 
 ## Current Position
 
 Phase: Phase 4 — Browser Battery Save Lifecycle
-Plan: —
-Status: Phase discussion complete; planning in progress
-Last activity: 2026-11-10 — Phase 4 context recorded, including the public media-copy measurement and restore boundary
+Plan: 04-01 through 04-03
+Status: Planned; goal-backward review passed
+Last activity: 2026-11-10 — Three Phase 4 plans and source-coverage audit created and checked
 
 
 ## Performance Metrics
@@ -43,9 +43,9 @@ v2.0 is in requirements/roadmap planning. No product tests or CI have run for it
 - Start with the research-pinned Emscripten 7.0.0 image. Phase 1 establishes one exact Chromium build/launch route and prototypes Node built-in WebSocket/CDP first; a new test dependency needs concrete maintenance or flakiness evidence. No toolchain/browser library ships with LibFuturo.
 - [v1.9]: Battery media was session-only; browser saves/snapshots, hardware audio, multi-browser, Safari, mobile, broad Wasm, stable ABI and software-release claims were excluded from that milestone.
 - [v2.0]: Select host-owned IndexedDB persistence for changed Muhtari API 8 battery media from accepted BROWSER-01. Keep LibFuturo's public API unchanged and keep saves distinct from machine snapshots and host durable revisions.
-- [v2.0]: Use the exact v1.9 Muhtari profile/fixture/Chrome row. Auto-save only when the public battery generation changes, coalesce work, restore before positive guest advancement, and report saved only after transaction completion plus exact fresh readback.
+- [v2.0]: Use the exact v1.9 Muhtari profile/fixture/Chrome row. After successful guest advances, inspect media through a reusable bounded `lf_copy_media` buffer because that is where the public generation is returned; auto-save only changed generations, coalesce work, restore before positive advancement, and report saved only after transaction completion plus exact fresh readback.
 - [v2.0]: A content digest is required for identity and may be stored only in local IndexedDB metadata. Never persist ROM bytes, filenames or paths, or expose per-session data in requests, URLs, logs, reports or telemetry.
-- [v2.0]: Preserve the last committed record on validation, quota, open, transaction or stale-writer failure. Browser storage is best-effort; no crash/power-loss or eviction-resistance claim is made.
+- [v2.0]: Preserve the last committed record on refusal and pre-commit open/write/quota/abort/stale-writer failure. A post-commit readback mismatch withholds acknowledgment and reports an uncertain result without claiming rollback of the committed replacement. Browser storage is best-effort; no crash/power-loss or eviction-resistance claim is made.
 - [v2.0 roadmap]: `lf_copy_media` returns `guest_generation` while copying; it cannot be queried separately first. After successful guest advances, use a reusable bounded buffer to inspect the generation, measure the copy cadence/cost in the actual browser, and enqueue/coalesce IndexedDB writes only when it changes. Never await storage during guest advancement.
 - [v2.0 roadmap]: Keep the complete user save/restore lifecycle in Phase 4, then make its pinned-browser route fail closed in the existing Linux CI job and align consumer documentation in Phase 5.
 - Preserve native defaults/API 7/default-off checks and separate macOS CI. The v1.3 NES gate remains blocked and unchanged; hosted LibFuturo checks for this recurring route are authorized under the standing workflow policy, with no sibling-project operations.
@@ -87,11 +87,11 @@ Execute the v2.0 browser-save phases, beginning with Phase 4's early per-advance
 ## Session Continuity
 
 Last session: 2026-11-10
-Stopped at: Phase 4 discussion context complete; planning and execution are next.
+Stopped at: Phase 4 plan and goal-backward review complete; execution is next.
 Resume file: None
 
-Next command: `$gsd-plan-phase 4 --ws browser-host` — turn the accepted Phase 4 context into executable plans for save/restore and failure handling.
-Durability: v1.9 evidence is archived under `milestones/`; v2.0 scope and research are recorded in `REQUIREMENTS.md` and `research/v2.0-browser-saves/`. PR #1 remains draft/unmerged, and no product tag or software release was created. The blocked Nesturbator gate remains separate.
+Next command: `$gsd-autonomous --ws browser-host` — execute and verify the v2.0 phases without waiting on the separate NES gate.
+Durability: v1.9 evidence is archived under `milestones/`; v2.0 scope and research are recorded in `REQUIREMENTS.md` and `research/v2.0-browser-saves/`; Phase 4 context and three reviewed plans are in `phases/04-browser-battery-save-lifecycle/`. PR #1 remains draft/unmerged, and no product tag or software release was created. The blocked Nesturbator gate remains separate.
 
 ## Operator Next Steps
 

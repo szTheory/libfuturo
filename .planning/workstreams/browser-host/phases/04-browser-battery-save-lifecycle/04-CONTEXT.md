@@ -6,7 +6,7 @@
 <domain>
 ## Phase Boundary
 
-Implement host-owned IndexedDB battery-save persistence for the exact v1.9 Muhtari API 8 browser consumer. The session resumes a valid matching save before its first positive guest advance, automatically records later battery-media changes, preserves the last committed save on refusal or storage failure, and lets the user delete only the selected identity. Keep the public LibFuturo API unchanged. This phase does not add browser qualification or consumer documentation; those are Phase 5.
+Implement host-owned IndexedDB battery-save persistence for the exact v1.9 Muhtari API 8 browser consumer. The session resumes a valid matching save before its first positive guest advance, automatically records later battery-media changes, preserves the last committed save on refusal or pre-commit storage failure, and lets the user delete only the selected identity. Keep the public LibFuturo API unchanged. Phase 4 adds only focused copy-cost diagnostics to the existing host-lifecycle evidence; Phase 5 adds actual IndexedDB save/reload/failure qualification and consumer documentation.
 
 </domain>
 
@@ -27,13 +27,13 @@ Implement host-owned IndexedDB battery-save persistence for the exact v1.9 Muhta
 ### Storage transaction and user status
 - Use native IndexedDB with no runtime dependency and default transaction durability for the orderly same-origin reload promise. Keep transactions short and use an in-transaction host-revision compare-and-swap to reject stale tabs.
 - Report a replacement as saved only after the write transaction completes and a fresh read verifies exact identity, revision, extent, and bytes. Request success alone never advances saved status.
-- Open denial, quota/write failure, abort, stale revision, unsupported/corrupt records, or readback mismatch must leave the last committed record and acknowledged revision intact. Keep the session usable only with accurate visible persistence state.
+- Open denial, quota/write failure before commit, transaction abort, stale revision, and unsupported/corrupt-record refusal must leave the last committed record and acknowledged revision intact. If a transaction completes but exact fresh readback mismatches, withhold acknowledgment, report an uncertain save result, and do not claim that the prior row remains; the single-row atomic replacement has already committed. Keep the session usable only with accurate visible persistence state.
 - Reuse the existing accessible live status UI for saving, saved, unavailable, refused, and conflict states. Provide explicit deletion for only the selected exact identity; unrelated records remain untouched.
 - Browser storage is best-effort and user-clearable. Do not request persistent-storage permission or claim crash/power-loss recovery, eviction resistance, private-mode retention, backup, sync, migration, snapshots, or support beyond the selected browser route.
 
 ### Verification boundary
 - Extend cheap Node contract tests so malformed envelopes, identity/refusal rules, revision conflicts, status transitions, and report mutation fail before the Emscripten build.
-- Use the existing relocated public consumer and pinned Chrome route for actual IndexedDB commit/readback, orderly reload/restore, transaction abort, scoped deletion, stale writer, and privacy sentinels. Reuse the current Linux job and strict aggregator; add no browser matrix, retry, new CI job, or test dependency.
+- Use the existing relocated public consumer and pinned Chrome route in Phase 5 for actual IndexedDB commit/readback, orderly reload/restore, transaction abort, scoped deletion, stale writer, and privacy sentinels. Reuse the current Linux job and strict aggregator; add no browser matrix, retry, new CI job, or test dependency.
 - Record per-scenario runtime and compare it with the existing route timing before proposing CI optimization. Verification is agent-run; no user UAT is needed for these deterministic behaviors.
 
 ### the agent's Discretion

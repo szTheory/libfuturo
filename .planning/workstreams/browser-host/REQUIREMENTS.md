@@ -10,7 +10,7 @@
 
 - [ ] **BROWSER-01**: For the exact qualified Muhtari API 8 browser route, the host automatically persists changed battery media to same-origin IndexedDB using the public media-copy boundary, binding the record to content and core/profile/configuration/media identity. It reports a save only after the write transaction completes and an exact fresh readback succeeds.
 - [ ] **BROWSER-05**: After a page reload, a user can reselect the same local content and the browser host validates and imports its matching battery save before the first positive guest advance; absent saves allow a fresh session, while invalid or incompatible records are refused without mutating the live instance or replacing the stored record.
-- [ ] **BROWSER-06**: A failed replacement, aborted transaction, quota/open failure, or stale-tab write leaves the previously committed save intact and does not advance the saved status; concurrent replacements are guarded by a host-owned revision check inside the IndexedDB transaction.
+- [ ] **BROWSER-06**: Open, write, quota, aborted-transaction, or stale-tab failures before commit leave the previously committed save intact and do not advance saved status; concurrent replacements are guarded by a host-owned revision check inside the IndexedDB transaction. If a transaction completes but exact fresh readback mismatches, the host withholds acknowledgment and reports an uncertain result; because the atomic replacement has committed, it does not claim that the previous row was preserved.
 - [ ] **BROWSER-07**: A user can delete the save for the currently selected exact identity without deleting records for other identities.
 
 ### Verification and Documentation

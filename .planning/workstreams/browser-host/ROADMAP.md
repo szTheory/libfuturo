@@ -38,9 +38,12 @@
 **Success Criteria** (what must be TRUE):
   1. After each successful guest advance, the browser host checks media through `lf_copy_media` into a reusable bounded buffer, measures that copy path in the pinned browser, and queues/coalesces IndexedDB writes only when the returned `guest_generation` changes; guest advancement never waits for storage. It reports a save only after transaction completion and exact fresh readback.
   2. After an orderly reload, selecting the same local content restores a valid matching save before the first positive guest advance; its identity matches the content digest, core/build/API/behavior, profile/configuration, media identity and exact extent. A missing save starts fresh, while invalid or incompatible data is refused without changing the live instance or stored record.
-  3. Open, quota, write, abort, and stale-tab failures leave the previous committed save and saved status intact; a revision check inside the IndexedDB write transaction rejects a stale writer.
+  3. Open, quota, write, abort, and stale-tab failures before commit leave the previous committed save and saved status intact; a revision check inside the IndexedDB write transaction rejects a stale writer. A post-commit readback mismatch withholds acknowledgment and reports an uncertain result without claiming rollback.
   4. The user can delete the save for the currently selected exact identity while saves for other identities remain.
-**Plans**: TBD
+**Plans**: 0/3 plans executed
+- [ ] 04-01-PLAN.md
+- [ ] 04-02-PLAN.md
+- [ ] 04-03-PLAN.md
 
 ### Phase 5: Browser Save Qualification and Guidance
 **Goal**: The maintainer can reproduce and assess the exact save-and-reload journey through the relocated public consumer and required pinned Chrome Linux route, with strict result aggregation and accurate user guidance.
@@ -50,7 +53,12 @@
   1. The canonical browser route exercises actual IndexedDB commit, exact readback, orderly reload and restore in the pinned Chrome consumer using the generated A78 fixture and exact Muhtari API 8 profile/configuration; deterministic controls cover transaction abort, identity/refusal, privacy and stale writers.
   2. The existing required Linux browser job runs that canonical route and rejects missing, failed, skipped, cancelled or mismatched required results without retrying scenarios; no new browser job, dependency or broader qualification matrix is needed.
   3. Consumer documentation explains local content reselection, exact storage identity, refusal and scoped deletion, and clearly describes best-effort browser storage without claiming crash/power-loss recovery, eviction resistance, backup, sync, cross-browser support or snapshots.
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 04-01-PLAN.md — Wire and measure the public media-copy path
+- [ ] 04-02-PLAN.md — Implement matching restore and changed-media autosave
+- [ ] 04-03-PLAN.md — Preserve failures, reject stale writers, and scope deletion
 
 ## Coverage
 
@@ -69,7 +77,7 @@ All 6 v2.0 requirements are assigned exactly once: the user-facing battery-save 
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 4. Browser Battery Save Lifecycle | 0/0 | Not started | - |
+| 4. Browser Battery Save Lifecycle | 0/3 | Planned     | - |
 | 5. Browser Save Qualification and Guidance | 0/0 | Not started | - |
 
 ---
