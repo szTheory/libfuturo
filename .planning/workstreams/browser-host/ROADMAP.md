@@ -52,7 +52,7 @@
 **Depends on**: Phase 4
 **Requirements**: VERIFY-03, DOC-02
 **Success Criteria** (what must be TRUE):
-  1. The canonical browser route exercises actual IndexedDB commit, exact readback, orderly reload and restore in the pinned Chrome consumer using the generated A78 fixture and exact Muhtari API 8 profile/configuration; deterministic controls cover transaction abort, identity/refusal, privacy and stale writers.
+  1. The canonical browser route exercises actual IndexedDB commit, exact readback, orderly reload and restore in the pinned Chrome consumer using the generated A78 fixture and exact Muhtari API 8 profile/configuration; deterministic controls cover transaction abort, identity/refusal, privacy, stale writers, and selected-save deletion while preserving another identity's row.
   2. The existing required Linux browser job runs that canonical route and rejects missing, failed, skipped, cancelled or mismatched required results without retrying scenarios; no new browser job, dependency or broader qualification matrix is needed.
   3. Consumer documentation explains local content reselection, exact storage identity, refusal and scoped deletion, and clearly describes best-effort browser storage without claiming crash/power-loss recovery, eviction resistance, backup, sync, cross-browser support or snapshots.
 **Plans**: 3 plans
@@ -75,7 +75,7 @@ All 6 v2.0 requirements are assigned exactly once: the user-facing battery-save 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 4. Browser Battery Save Lifecycle | 3/3 | Complete | 2026-11-11 |
-| 5. Browser Save Qualification and Guidance | 0/0 | Not started | - |
+| 5. Browser Save Qualification and Guidance | 0/3 | In progress | - |
 
 ---
 *Created: 2026-11-10 for v2.0 in the browser-host workstream; standard granularity and sequential phase convention continue from v1.9 Phase 3.*

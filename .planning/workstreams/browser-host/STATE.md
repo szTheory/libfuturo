@@ -2,15 +2,15 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Browser Battery Save Persistence
-current_phase: 4
-current_phase_name: Browser Battery Save Lifecycle
-current_plan: 3
+current_phase: 5
+current_phase_name: Browser Save Qualification and Guidance
+current_plan: 0
 status: planning
-stopped_at: Completed Phase 04 verification; Phase 5 ready
-last_updated: "2026-11-11T03:07:15.341Z"
+stopped_at: Phase 5 context gathered
+last_updated: "2026-11-11T03:24:42.827Z"
 last_activity: 2026-11-11
 last_activity_desc: Phase 04 implementation and GSD verification are complete; Phase 05 will qualify actual IndexedDB persistence and reload/restore.
-state_head: 1276be2805890073ee24776cc252f5cd0cc0e77e
+state_head: c97c5aacf26c1594ec4925a606569a07f0613543
 progress:
   total_phases: 2
   completed_phases: 1
@@ -26,16 +26,16 @@ progress:
 See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT-ROADMAP.md) (updated 2026-11-10).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v2.0 Browser Battery Save Persistence. Phase 4 implementation and verification are complete. Phase 5 is next for the current-source pinned-browser route, real IndexedDB commit/readback/reload/restore, existing Linux CI integration, and consumer guidance. BROWSER-01/05/06/07 remain pending until the real-browser acceptance passes.
+**Current focus:** v2.0 Browser Battery Save Persistence. Phase 4 implementation and verification are complete. Phase 5 context is gathered; planning and execution will qualify current-source real IndexedDB commit/readback/reload/restore, stale writers, abort, refusal, selected-save deletion, privacy, existing Linux CI aggregation, and consumer guidance. BROWSER-01/05/06/07 remain pending until real-browser acceptance passes.
 
 ## Current Position
 
-Phase: Phase 4 — Browser Battery Save Lifecycle
-Plan: 04-01 through 04-03
-Current Plan: 3
+Phase: Phase 5 — Browser Save Qualification and Guidance
+Plan: Discussion context gathered; planning next
+Current Plan: 0
 Total Plans in Phase: 3
-Status: Phase 4 verified; Phase 5 is next
-Last activity: 2026-11-11 — Phase 4 passed goal verification for all four implementation truths; actual browser IndexedDB acceptance remains in Phase 5.
+Status: In progress
+Last activity: 2026-11-11 — Phase 4 passed goal verification; Phase 5 discussion selected one dedicated host-saves scenario and real browser storage evidence.
 Progress: [█████░░░░░] 50%
 
 
@@ -111,9 +111,9 @@ Start Phase 5: run the canonical current-source pinned-browser route for real In
 
 ## Session Continuity
 
-Last session: 2026-11-11T03:07:15.316Z
-Stopped at: Completed Phase 04 verification; Phase 5 ready
-Resume file: None
+Last session: 2026-11-11T03:24:42.785Z
+Stopped at: Phase 5 context gathered
+Resume file: .planning/workstreams/browser-host/phases/05-browser-save-qualification-and-guidance/05-CONTEXT.md
 
 Next command: `$gsd-autonomous --ws browser-host` — plan and execute Phase 5 browser save qualification and consumer guidance.
 Durability: v1.9 evidence is archived under `milestones/`; v2.0 scope and research are recorded in `REQUIREMENTS.md` and `research/v2.0-browser-saves/`; Phase 4 context and three reviewed plans are in `phases/04-browser-battery-save-lifecycle/`. PR #1 remains draft/unmerged, and no product tag or software release was created. The blocked Nesturbator gate remains separate.

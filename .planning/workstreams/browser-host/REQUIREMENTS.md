@@ -15,7 +15,7 @@
 
 ### Verification and Documentation
 
-- [ ] **VERIFY-03**: The canonical browser route exercises real IndexedDB save, readback, reload and restore in the existing pinned Chrome consumer, plus deterministic transaction-abort, identity/refusal, privacy and stale-writer controls; its required Linux CI job rejects missing, failed, skipped, cancelled or mismatched results without retrying the scenarios.
+- [ ] **VERIFY-03**: The canonical browser route exercises real IndexedDB save, readback, reload and restore in the existing pinned Chrome consumer, plus deterministic transaction-abort, identity/refusal, privacy, stale-writer, and scoped-deletion controls that preserve unrelated records; its required Linux CI job rejects missing, failed, skipped, cancelled or mismatched results without retrying the scenarios.
 - [ ] **DOC-02**: Consumer documentation explains the exact qualified save route, local content re-selection, storage identity and refusal behavior, deletion, and the limits of best-effort browser storage; it makes no crash/power-loss, eviction-resistance, backup, sync, cross-browser or snapshot claim.
 
 ## Out of Scope
