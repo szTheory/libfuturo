@@ -1,0 +1,311 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import vm from "node:vm";
+import { webcrypto } from "node:crypto";
+import { TextEncoder } from "node:util";
+
+const root = process.cwd();
+const html = readFileSync(path.join(root, "tests/web-consumer/consumer.html"), "utf8");
+const hostSource = readFileSync(path.join(root, "tests/web-consumer/consumer-host.js"), "utf8");
+const savesSource = readFileSync(path.join(root, "tests/web-consumer/battery-saves.js"), "utf8");
+
+class Element {
+  constructor(id) {
+    this.id = id;
+    this.disabled = false;
+    this.hidden = false;
+    this.textContent = "";
+    this.value = "";
+    this.files = [];
+    this.listeners = new Map();
+    this.dataset = {};
+    this.width = 320;
+    this.height = 242;
+    this.tabIndex = 0;
+  }
+
+  addEventListener(name, callback) {
+    const callbacks = this.listeners.get(name) ?? [];
+    callbacks.push(callback);
+    this.listeners.set(name, callbacks);
+  }
+
+  dispatch(name, event = {}) {
+    for (const callback of this.listeners.get(name) ?? []) callback(event);
+  }
+
+  focus() {}
+
+  getContext() {
+    const imageData = { data: new Uint8ClampedArray(this.width * this.height * 4) };
+    return {
+      createImageData: () => imageData,
+      putImageData() {},
+      clearRect() { imageData.data.fill(0); },
+      getImageData: () => imageData,
+    };
+  }
+}
+
+function makeIndexedDb(log) {
+  const rows = new Map();
+  let initialized = false;
+  const db = {
+    objectStoreNames: { contains: name => name === "battery-saves" },
+    createObjectStore() {},
+    transaction(_name, mode) {
+      const tx = { mode, error: null, pending: 0, settled: false };
+      const finish = () => {
+        if (!tx.settled && tx.pending === 0) {
+          tx.settled = true;
+          log.push("transaction-complete");
+          queueMicrotask(() => tx.oncomplete?.({ target: tx }));
+        }
+      };
+      tx.objectStore = () => ({
+        get(key) {
+          log.push("get");
+          const request = {};
+          tx.pending += 1;
+          queueMicrotask(() => {
+            request.result = rows.get(key);
+            request.onsuccess?.({ target: request });
+            tx.pending -= 1;
+            finish();
+          });
+          return request;
+        },
+        put(row) {
+          log.push("put");
+          const request = {};
+          tx.pending += 1;
+          queueMicrotask(() => {
+            rows.set(row.contentDigest, structuredClone(row));
+            request.result = row.contentDigest;
+            request.onsuccess?.({ target: request });
+            tx.pending -= 1;
+            finish();
+          });
+          return request;
+        },
+        delete(key) {
+          log.push("delete");
+          const request = {};
+          tx.pending += 1;
+          queueMicrotask(() => {
+            rows.delete(key);
+            request.onsuccess?.({ target: request });
+            tx.pending -= 1;
+            finish();
+          });
+          return request;
+        },
+      });
+      tx.abort = () => {
+        tx.settled = true;
+        queueMicrotask(() => tx.onabort?.({ target: tx }));
+      };
+      queueMicrotask(finish);
+      return tx;
+    },
+    close() {},
+  };
+  return {
+    rows,
+    open() {
+      const request = {};
+      queueMicrotask(() => {
+        request.result = db;
+        if (!initialized) {
+          initialized = true;
+          request.onupgradeneeded?.({ target: request });
+        }
+        request.onsuccess?.({ target: request });
+      });
+      return request;
+    },
+  };
+}
+
+class FakeAudioContext {
+  constructor({ sampleRate }) {
+    this.sampleRate = sampleRate;
+    this.state = "suspended";
+    this.currentTime = 0;
+    this.destination = {};
+  }
+
+  async resume() { this.state = "running"; }
+  async suspend() { this.state = "suspended"; }
+  addEventListener() {}
+  createAnalyser() {
+    return {
+      fftSize: 0,
+      connect() {},
+      disconnect() {},
+      getFloatTimeDomainData(values) { values.fill(0); },
+    };
+  }
+  createBuffer(_channels, length, sampleRate) {
+    const channel = new Float32Array(length);
+    return {
+      sampleRate,
+      numberOfChannels: 1,
+      length,
+      duration: length / sampleRate,
+      getChannelData: () => channel,
+    };
+  }
+  createBufferSource() {
+    return { connect() {}, start() {}, stop() {}, disconnect() {}, onended: null };
+  }
+}
+
+function makeBridge(log) {
+  const heap = new Uint8Array(2_000_000);
+  const mediaPointer = 1_200_000;
+  const identityPointer = 1_240_000;
+  const mediaIdentity = new TextEncoder().encode("muhtari-battery-v1\0");
+  heap.set(mediaIdentity, identityPointer);
+  const media = new Uint8Array(34_816);
+  let loaded = false;
+  let progress = 0;
+  let generation = 0;
+  let advanceCalls = 0;
+  let contentLength = 0;
+  const bridge = {
+    HEAPU8: heap,
+    HEAP16: new Int16Array(heap.buffer),
+    _lfweb_profile_matches: () => 1,
+    _lfweb_profile_query_count: () => 1,
+    _lfweb_max_content_bytes: () => 1_048_704,
+    _lfweb_content_buffer: () => 64,
+    _lfweb_load_buffer(length) { contentLength = length; loaded = true; progress = 0; return 0; },
+    _lfweb_content_loaded: () => Number(loaded),
+    _lfweb_last_load_status: () => 0,
+    _lfweb_fixture_size: () => 0,
+    _lfweb_fixture_buffer: () => 32,
+    _lfweb_progress: () => progress,
+    _lfweb_advance_call_count: () => advanceCalls,
+    _lfweb_advance_once() { advanceCalls += 1; progress += 1; generation += 1; media[0] = generation & 255; return 0; },
+    _lfweb_output_valid: () => 1,
+    _lfweb_last_sampled_buttons: () => 0,
+    _lfweb_copy_media() { heap.set(media, mediaPointer); return 0; },
+    _lfweb_media_extent: () => media.length,
+    _lfweb_media_identity_buffer: () => identityPointer,
+    _lfweb_media_generation_low: () => generation,
+    _lfweb_media_generation_high: () => 0,
+    _lfweb_media_buffer: () => mediaPointer,
+    _lfweb_import_media(pointer, extent) {
+      log.push("import");
+      if (extent !== media.length) return 2;
+      media.set(heap.subarray(pointer, pointer + extent));
+      generation = 0;
+      return 0;
+    },
+    _lfweb_video_buffer: () => 1_300_000,
+    _lfweb_audio_sample_count: () => progress === 1 ? 54 : 801,
+    _lfweb_audio_oracle_valid: () => 1,
+    _lfweb_audio_buffer: () => 1_400_000,
+    _lfweb_set_input: () => 0,
+    _lfweb_destroy: () => 1,
+    _lfweb_last_load_status: () => 0,
+    _lfweb_content_copy_count: () => 1,
+    _lfweb_load_call_count: () => 1,
+    _lfweb_instance_create_count: () => 1,
+    _lfweb_destroy_call_count: () => 0,
+    _lfweb_input_transition_count: () => 0,
+    _lfweb_last_media_status: () => 0,
+    _lfweb_last_advance_status: () => 0,
+    _lfweb_audio_sample_count: () => progress === 1 ? 54 : 801,
+    _lfweb_audio_oracle_valid: () => 1,
+  };
+  Object.defineProperty(bridge, "_contentLength", { get: () => contentLength });
+  return bridge;
+}
+
+function makeHarness() {
+  const log = [];
+  const indexedDB = makeIndexedDb(log);
+  const ids = ["content-file", "start-session", "pause-session", "stop-session",
+    "stop-warning", "empty-state", "status", "playfield", "result"];
+  const elements = new Map(ids.map(id => [`#${id}`, new Element(id)]));
+  const documentListeners = new Map();
+  const document = {
+    hidden: false,
+    visibilityState: "visible",
+    querySelector: selector => elements.get(selector) ?? null,
+    addEventListener(name, callback) { documentListeners.set(name, callback); },
+  };
+  const windowListeners = new Map();
+  const window = {
+    indexedDB,
+    crypto: webcrypto,
+    addEventListener(name, callback) { windowListeners.set(name, callback); },
+  };
+  const bridge = makeBridge(log);
+  const context = vm.createContext({
+    window,
+    document,
+    Module: bridge,
+    navigator: { userActivation: { isActive: true } },
+    AudioContext: FakeAudioContext,
+    performance: { now: () => 1 },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame() {},
+    crypto: webcrypto,
+    TextEncoder,
+    Uint8Array,
+    Uint8ClampedArray,
+    Uint32Array,
+    Float32Array,
+    BigInt,
+    Map,
+    Set,
+    Promise,
+    console,
+    queueMicrotask,
+  });
+  vm.runInContext(savesSource, context, { filename: "battery-saves.js" });
+  vm.runInContext(hostSource, context, { filename: "consumer-host.js" });
+  window.LibFuturoHost.initialize();
+  return { bridge, document, elements, indexedDB, log, window };
+}
+
+async function settle() {
+  for (let index = 0; index < 16; index += 1) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+}
+
+test("matching save restores before Start and changed media is acknowledged after readback", async () => {
+  assert.ok(/battery-saves\.js/.test(html), "consumer page must load the battery save module");
+  const harness = makeHarness();
+  const file = { size: 3, async arrayBuffer() { return Uint8Array.of(1, 2, 3).buffer; } };
+  harness.elements.get("#content-file").files = [file];
+
+  harness.elements.get("#content-file").dispatch("change");
+  await settle();
+
+  assert.equal(harness.elements.get("#start-session").disabled, false);
+  assert.ok(harness.log.includes("get"), "selection must query IndexedDB before Start is enabled");
+  const selectionComplete = harness.log.indexOf("transaction-complete");
+  assert.ok(selectionComplete >= 0, "lookup transaction must complete before selection settles");
+  assert.equal(harness.bridge._lfweb_advance_call_count(), 0,
+    "selection and restore must not advance guest time");
+
+  harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  await settle();
+
+  assert.equal(harness.bridge._lfweb_advance_call_count(), 1);
+  assert.ok(harness.log.indexOf("transaction-complete") > selectionComplete);
+  assert.equal(harness.log.filter(item => item === "put").length, 1,
+    "one changed generation should queue one replacement");
+  const finalComplete = harness.log.lastIndexOf("transaction-complete");
+  assert.ok(finalComplete >= 0);
+  assert.match(harness.elements.get("#status").textContent, /saved/i,
+    "the UI acknowledges only after the store's readback transaction completes");
+  assert.equal(harness.bridge._contentLength, 3);
+});
