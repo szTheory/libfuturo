@@ -1489,9 +1489,31 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
       throw new Error("lifecycle fixture crossed an unexpected public load boundary");
     }
     await clickTrusted(cdp, "#start-session");
-    await waitForValue(cdp, "window.LibFuturoHost.report()",
-      value => value.started && value.audio_context_state === "running" && value.progress >= 16,
-      "trusted lifecycle Start");
+    try {
+      await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => value.started && value.audio_context_state === "running" && value.progress >= 16,
+        "trusted lifecycle Start");
+    } catch (error) {
+      const diagnostics = await evaluate(cdp, `(() => {
+        const host = window.LibFuturoHost?.report?.() ?? null;
+        const moduleObject = window.Module;
+        const names = ["_lfweb_copy_media", "_lfweb_last_media_status",
+          "_lfweb_media_extent", "_lfweb_media_generation_low",
+          "_lfweb_media_generation_high"];
+        const media = Object.fromEntries(names.map(name => [name, typeof moduleObject?.[name]]));
+        const call = name => typeof moduleObject?.[name] === "function"
+          ? moduleObject[name]() : null;
+        return {
+          host,
+          status: document.querySelector("#status")?.textContent ?? null,
+          media_exports: media,
+          last_media_status: call("_lfweb_last_media_status"),
+          media_extent: call("_lfweb_media_extent"),
+          progress: call("_lfweb_progress"),
+        };
+      })()`);
+      throw new Error(`${error.message}; lifecycle start diagnostics: ${JSON.stringify(diagnostics)}`);
+    }
 
     const protocolResponse = await fetch(`http://127.0.0.1:${browserPort}/json/protocol`, {
       signal: AbortSignal.timeout(5_000),
@@ -1677,6 +1699,16 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
         sources_stopped_before_hide: queuedBeforeMinimize.audio_sources_stopped,
         sources_stopped_after_hide: minimized.audio_sources_stopped,
         source_retired_on_hide: minimizedAudioRetired,
+      },
+      media_copy: {
+        calls: queuedBeforeMinimize.media_copy_calls,
+        advances: queuedBeforeMinimize.advances,
+        failures: queuedBeforeMinimize.media_copy_failures,
+        bytes: queuedBeforeMinimize.media_copy_bytes,
+        duration_total_ms: queuedBeforeMinimize.media_copy_duration_total_ms,
+        duration_max_ms: queuedBeforeMinimize.media_copy_duration_max_ms,
+        extent_bytes: queuedBeforeMinimize.media_extent_bytes,
+        identity_valid: queuedBeforeMinimize.media_identity_valid,
       },
       hidden_status_correct: hiddenStatus ===
         "Session paused because this page was hidden. Return and select Resume session to continue.",

@@ -83,6 +83,15 @@
     audioQueuePeakFrames: 0,
     audioQueuePeakSamples: 0,
     audioSourcesStopped: 0,
+    mediaCopyCalls: 0,
+    mediaCopyFailures: 0,
+    mediaCopyBytes: 0,
+    mediaCopyDurationTotalMs: 0,
+    mediaCopyDurationMaxMs: 0,
+    mediaGeneration: null,
+    mediaGenerationChanges: 0,
+    mediaExtentBytes: 0,
+    mediaIdentityValid: false,
     nextAudioStartFailure: false,
     nextAudioTime: 0,
     audioRate: 0,
@@ -127,6 +136,15 @@
 
   function resetSessionMetrics() {
     state.inputSamples = [];
+    state.mediaCopyCalls = 0;
+    state.mediaCopyFailures = 0;
+    state.mediaCopyBytes = 0;
+    state.mediaCopyDurationTotalMs = 0;
+    state.mediaCopyDurationMaxMs = 0;
+    state.mediaGeneration = null;
+    state.mediaGenerationChanges = 0;
+    state.mediaExtentBytes = 0;
+    state.mediaIdentityValid = false;
     state.audioFramesProduced = 0;
     state.audioOracleFramesVerified = 0;
     state.audioOracleLastValid = false;
@@ -136,6 +154,17 @@
     state.audioSourcesStopped = 0;
     state.audioRate = 0;
     state.audioRms = 0;
+  }
+
+  function matchesBatteryMediaIdentity(pointer) {
+    const identity = "muhtari-battery-v1";
+    const heap = Module.HEAPU8;
+    if (!Number.isSafeInteger(pointer) || pointer <= 0 ||
+        pointer > heap.length - identity.length - 1) return false;
+    for (let index = 0; index < identity.length; index += 1) {
+      if (heap[pointer + index] !== identity.charCodeAt(index)) return false;
+    }
+    return heap[pointer + identity.length] === 0;
   }
 
   function clearCanvas() {
@@ -285,6 +314,13 @@
       last_selection: state.lastSelection,
       reads: state.reads,
       wasm_copy_count: state.wasmCopies,
+      media_copy_calls: state.mediaCopyCalls,
+      media_copy_failures: state.mediaCopyFailures,
+      media_copy_bytes: state.mediaCopyBytes,
+      media_copy_duration_total_ms: state.mediaCopyDurationTotalMs,
+      media_copy_duration_max_ms: state.mediaCopyDurationMaxMs,
+      media_extent_bytes: state.mediaExtentBytes,
+      media_identity_valid: state.mediaIdentityValid,
       first_read_profile_queries_before: state.firstReadProfileQueriesBefore,
       first_read_count_before: state.firstReadCountBefore,
       first_read_profile_gate_before: state.firstReadProfileGateBefore,
@@ -590,6 +626,35 @@
           Module._lfweb_progress() !== before + 1 ||
           Module._lfweb_last_sampled_buttons() !== state.inputButtons) {
         throw new Error("public guest frame failed validation");
+      }
+      const mediaCopyStart = performance.now();
+      const mediaStatus = Module._lfweb_copy_media();
+      const mediaCopyDuration = performance.now() - mediaCopyStart;
+      state.mediaCopyCalls += 1;
+      state.mediaCopyDurationTotalMs += mediaCopyDuration;
+      state.mediaCopyDurationMaxMs = Math.max(
+        state.mediaCopyDurationMaxMs, mediaCopyDuration,
+      );
+      if (mediaStatus !== 0) {
+        state.mediaCopyFailures += 1;
+        throw new Error("public battery media copy failed");
+      }
+      const mediaExtent = Module._lfweb_media_extent();
+      const mediaIdentityPointer = Module._lfweb_media_identity_buffer();
+      const mediaIdentityValid = matchesBatteryMediaIdentity(mediaIdentityPointer);
+      const mediaGeneration =
+        (BigInt(Module._lfweb_media_generation_high()) << 32n) |
+        BigInt(Module._lfweb_media_generation_low());
+      state.mediaCopyBytes += mediaExtent;
+      state.mediaExtentBytes = mediaExtent;
+      if (state.mediaGeneration !== null &&
+          state.mediaGeneration !== mediaGeneration) {
+        state.mediaGenerationChanges += 1;
+      }
+      state.mediaGeneration = mediaGeneration;
+      state.mediaIdentityValid = mediaIdentityValid;
+      if (mediaExtent !== 34816 || !mediaIdentityValid) {
+        throw new Error("public battery media identity or extent failed validation");
       }
       copyAndRenderFrame();
       queuePublicAudio(state.audioContext);
