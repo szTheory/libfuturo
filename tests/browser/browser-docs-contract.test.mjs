@@ -193,7 +193,7 @@ function validateDocumentation(files) {
   const unsupportedSavePromises = [
     ["crash or power-loss recovery", /\b(?:survive|survives|survival)\b[^.]{0,80}\b(?:browser )?(?:crash|power[- ]loss)\b/i],
     ["crash or power-loss recovery", /\b(?:browser )?(?:crash|power[- ]loss)\b[^.]{0,80}\b(?:recover|recovery|survival)\b/i],
-    ["eviction resistance", /\b(?:never|cannot|can't|will not|won't)\s+(?:be\s+)?(?:cleared|removed|evicted)\b/i],
+    ["eviction resistance", /\b(?:never|cannot|can't|will not|won't)\s+(?:be\s+)?(?:cleared|removed|evict\w*)\b/i],
     ["encryption", /\b(?:browser saves?|battery saves?|saved data)\s+(?:are|is|remain)\s+encrypted\b/i],
     ["confidentiality", /\b(?:browser saves?|battery saves?|saved data)\s+(?:are|is|remain)\s+confidential\b/i],
     ["automatic backup or cross-browser sync", /\b(?:automatically backed up|automatically synchroni[sz]ed|syncs? across browsers|works across browsers|portable between browsers)\b/i],

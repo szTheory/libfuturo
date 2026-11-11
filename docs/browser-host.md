@@ -61,6 +61,37 @@ files so the guide cannot silently drift from the executable route.
 | SDK platform | Requested and resolved as `linux/amd64` |
 | Browser | Chrome for Testing Headless Shell `157.0.8103.50`, revision `1717349`; archive SHA-256 `7bf0d41e424efd1d6281c4162993ab9dc5de92fac213c211614905a71c057d0f` |
 
+## Using the browser battery save
+
+For this exact Muhtari API 8 route, a save can be restored after an orderly
+reload at the same origin and in the same browser profile. After reloading,
+reselect the same local content; a matching battery save is restored before the
+guest advances. The selected local file is not retained by the page across the
+reload, so the content must be selected again.
+
+The host matches a saved row against the selected content digest, core ID and
+build, LibFuturo build ID, API and behavior revisions, profile and effective
+configuration, and battery media identity and extent. It also validates the
+save envelope version and host-owned revision. The selected content digest is
+used only in local IndexedDB identity metadata; the original content bytes,
+filename, or path are not stored. The battery-media payload is stored locally
+so the emulator can resume.
+
+If no matching row exists, the consumer starts a fresh session. If a row is
+corrupt or its identity does not match, the host refuses it: it will not import
+that row or replace it with a new save. The consumer reports the refusal and
+offers a non-persistent start, deletion for this game, or selection of another
+game. Deletion requires confirmation and can delete only the saved row for the
+currently selected identity; other content identities remain unchanged.
+
+Browser storage is best-effort and user-clearable. Browser settings or site-data
+cleanup can remove it, and the browser may evict it. No encryption or
+confidentiality guarantee is made: same-origin code or another user of the
+browser profile may be able to read site data. This route is qualified for
+orderly reload only. No promise is made about browser-crash or power-loss
+behavior, eviction, private-mode retention, backup, sync, migration,
+portability, another browser, or machine snapshots.
+
 Chrome's [Headless mode](https://developer.chrome.com/docs/automation-and-testing/headless)
 runs without a visible browser window. The route uses the separately distributed
 [Chrome for Testing](https://developer.chrome.com/docs/automation-and-testing/chrome-for-testing)
