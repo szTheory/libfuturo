@@ -104,7 +104,18 @@
     nextFileReadGate: null,
     activeFileReadRelease: null,
     nextRuntimeError: false,
-    nextAudioResumeFailure: false
+    nextAudioResumeFailure: false,
+    persistenceBlocked: false,
+    save: {
+      store: null,
+      identity: null,
+      status: "unavailable",
+      expectedRevision: 0,
+      acknowledgedRevision: 0,
+      writeInFlight: false,
+      queuedPayload: null,
+      copyBuffer: null,
+    }
   };
   const heldKeys = new Set();
 
@@ -125,7 +136,7 @@
     const hasContent = state.lastLoadAccepted && !state.stopped;
     const checking = state.fileReadPending;
     fileInput.disabled = checking || active || state.runtimeError;
-    startButton.disabled = checking || !hasContent || state.runtimeError ||
+    startButton.disabled = checking || !hasContent || state.persistenceBlocked || state.runtimeError ||
       (active && !state.paused);
     startButton.textContent = active && state.paused ? "Resume session" : "Start session";
     pauseButton.disabled = checking || !active || state.paused || state.runtimeError;
@@ -194,6 +205,9 @@
 
   function resetRejectedSelection(message) {
     state.lastLoadAccepted = false;
+    state.persistenceBlocked = false;
+    state.save.identity = null;
+    state.save.status = "unavailable";
     state.loadStatus = Module._lfweb_last_load_status();
     state.started = false;
     state.paused = false;
@@ -202,6 +216,141 @@
     clearCanvas();
     setStatus(message);
     updateControls();
+  }
+
+  function mediaGeneration() {
+    return (BigInt(Module._lfweb_media_generation_high()) << 32n) |
+      BigInt(Module._lfweb_media_generation_low());
+  }
+
+  function batteryIdentity(bytes) {
+    const positive = window.__libfuturoPageResults?.results?.positive;
+    if (!positive || positive.profile !== PROFILE_ID || positive.core !== "muhtari" ||
+        positive.api !== 8 || positive.behavior !== 6 ||
+        positive.configuration !== CONFIGURATION_ID ||
+        typeof positive.core_build !== "string" || typeof positive.libfuturo_build !== "string") {
+      return null;
+    }
+    return window.LibFuturoBatterySaves.digestContent(bytes).then(contentDigest => ({
+      contentDigest,
+      coreId: positive.core,
+      coreBuildId: positive.core_build,
+      libfuturoBuildId: positive.libfuturo_build,
+      apiRevision: positive.api,
+      behaviorRevision: positive.behavior,
+      profileId: positive.profile,
+      configurationId: positive.configuration,
+      mediaIdentity: "muhtari-battery-v1",
+      mediaExtentBytes: 34816,
+      envelopeVersion: window.LibFuturoBatterySaves.envelopeVersion,
+    }));
+  }
+
+  function setSaveStatus(status, message) {
+    state.save.status = status;
+    if (message) setStatus(message);
+  }
+
+  async function prepareBatteryRestore(bytes) {
+    state.persistenceBlocked = false;
+    state.save.identity = null;
+    state.save.store = null;
+    state.save.expectedRevision = 0;
+    state.save.acknowledgedRevision = 0;
+    state.save.writeInFlight = false;
+    state.save.queuedPayload = null;
+    state.save.copyBuffer = new Uint8Array(34816);
+    const identity = await batteryIdentity(bytes);
+    if (!identity) {
+      setSaveStatus("unavailable", "File ready. Battery saves are unavailable for this profile.");
+      if (Module._lfweb_copy_media() !== 0) throw new Error("public battery media copy failed");
+      return;
+    }
+    state.save.identity = identity;
+    const store = window.LibFuturoBatterySaves.createStore(window.indexedDB);
+    state.save.store = store;
+    setSaveStatus("checking");
+    let row;
+    try {
+      row = await store.lookup(identity);
+    } catch {
+      state.save.store = null;
+      setSaveStatus("unavailable", "File ready. Battery saves are unavailable; this session will not persist.");
+      if (Module._lfweb_copy_media() !== 0) throw new Error("public battery media copy failed");
+      return;
+    }
+    if (row !== null) {
+      let valid = false;
+      try { valid = await store.validate(row, identity); } catch {}
+      if (!valid) {
+        state.persistenceBlocked = true;
+        setSaveStatus("refused", "Saved battery data could not be verified. Choose another game to continue.");
+        return;
+      }
+      const importPointer = Module._lfweb_media_buffer();
+      const payload = row.payload instanceof Uint8Array
+        ? row.payload
+        : new Uint8Array(row.payload);
+      Module.HEAPU8.set(payload, importPointer);
+      if (Module._lfweb_import_media(importPointer, payload.length) !== 0 ||
+          Module._lfweb_copy_media() !== 0) {
+        state.persistenceBlocked = true;
+        setSaveStatus("refused", "Saved battery data could not be restored. Choose another game to continue.");
+        return;
+      }
+      state.save.expectedRevision = row.hostRevision;
+      state.save.acknowledgedRevision = row.hostRevision;
+      setSaveStatus("restored", "File ready. Saved battery data restored. Select Start session.");
+      state.mediaGeneration = mediaGeneration();
+      return;
+    }
+    if (Module._lfweb_copy_media() !== 0) throw new Error("public battery media copy failed");
+    state.save.expectedRevision = 0;
+    state.save.acknowledgedRevision = 0;
+    setSaveStatus("ready", "File ready. No saved battery data found. Select Start session.");
+    state.mediaGeneration = mediaGeneration();
+  }
+
+  function persistBatterySnapshot(payload) {
+    if (state.save.writeInFlight) {
+      state.save.queuedPayload = payload;
+      return;
+    }
+    if (!state.save.store || !state.save.identity || state.save.status === "refused") return;
+    state.save.writeInFlight = true;
+    setSaveStatus("saving");
+    void state.save.store.replace(
+      state.save.identity, payload, state.save.expectedRevision,
+    ).then(result => {
+      state.save.expectedRevision = result.revision;
+      state.save.acknowledgedRevision = result.revision;
+      setSaveStatus("saved", `Battery save revision ${result.revision} saved.`);
+    }).catch(error => {
+      const status = error?.code === "conflict" || error?.code === "uncertain"
+        ? error.code
+        : error?.code === "unavailable" ? "unavailable" : "failed";
+      setSaveStatus(status, status === "uncertain"
+        ? "Battery save status is uncertain; no revision was acknowledged."
+        : status === "conflict"
+          ? "Battery save changed in another session; this revision was not saved."
+          : status === "unavailable"
+            ? "Battery saves are unavailable; guest play continues without persistence."
+            : "Battery save failed; guest play continues and the previous save remains acknowledged.");
+    }).finally(() => {
+      state.save.writeInFlight = false;
+      const queued = state.save.queuedPayload;
+      state.save.queuedPayload = null;
+      if (queued && (state.save.status === "saved" || state.save.status === "ready")) {
+        persistBatterySnapshot(queued);
+      }
+    });
+  }
+
+  function queueBatterySnapshot(mediaPointer, extent) {
+    if (!state.save.store || !state.save.identity || state.persistenceBlocked ||
+        state.save.status === "unavailable" || extent !== state.save.copyBuffer.length) return;
+    state.save.copyBuffer.set(Module.HEAPU8.subarray(mediaPointer, mediaPointer + extent));
+    persistBatterySnapshot(Uint8Array.from(state.save.copyBuffer));
   }
 
   async function onFileChange() {
@@ -296,8 +445,18 @@
       state.paused = false;
       state.stopped = false;
       state.runtimeError = false;
+      try {
+        await prepareBatteryRestore(bytes);
+      } catch {
+        state.save.store = null;
+        state.persistenceBlocked = false;
+        setSaveStatus("unavailable", "File ready. Battery saves are unavailable; this session will not persist.");
+        if (Module._lfweb_copy_media() === 0) state.mediaGeneration = mediaGeneration();
+      }
       clearCanvas();
-      setStatus("File ready. Select Start session.");
+      if (state.save.status === "ready") {
+        setStatus("File ready. No saved battery data found. Select Start session.");
+      }
       finishRead();
     } catch {
       state.lastSelection = "read-failed";
@@ -319,6 +478,10 @@
       media_copy_bytes: state.mediaCopyBytes,
       media_copy_duration_total_ms: state.mediaCopyDurationTotalMs,
       media_copy_duration_max_ms: state.mediaCopyDurationMaxMs,
+      battery_save_status: state.save.status,
+      battery_save_acknowledged_revision: state.save.acknowledgedRevision,
+      battery_save_write_in_flight: state.save.writeInFlight,
+      battery_save_queued: state.save.queuedPayload !== null,
       media_extent_bytes: state.mediaExtentBytes,
       media_identity_valid: state.mediaIdentityValid,
       first_read_profile_queries_before: state.firstReadProfileQueriesBefore,
@@ -642,20 +805,18 @@
       const mediaExtent = Module._lfweb_media_extent();
       const mediaIdentityPointer = Module._lfweb_media_identity_buffer();
       const mediaIdentityValid = matchesBatteryMediaIdentity(mediaIdentityPointer);
-      const mediaGeneration =
-        (BigInt(Module._lfweb_media_generation_high()) << 32n) |
-        BigInt(Module._lfweb_media_generation_low());
+      const nextMediaGeneration = mediaGeneration();
+      const mediaChanged = state.mediaGeneration !== null &&
+        state.mediaGeneration !== nextMediaGeneration;
       state.mediaCopyBytes += mediaExtent;
       state.mediaExtentBytes = mediaExtent;
-      if (state.mediaGeneration !== null &&
-          state.mediaGeneration !== mediaGeneration) {
-        state.mediaGenerationChanges += 1;
-      }
-      state.mediaGeneration = mediaGeneration;
+      if (mediaChanged) state.mediaGenerationChanges += 1;
+      state.mediaGeneration = nextMediaGeneration;
       state.mediaIdentityValid = mediaIdentityValid;
       if (mediaExtent !== 34816 || !mediaIdentityValid) {
         throw new Error("public battery media identity or extent failed validation");
       }
+      if (mediaChanged) queueBatterySnapshot(Module._lfweb_media_buffer(), mediaExtent);
       copyAndRenderFrame();
       queuePublicAudio(state.audioContext);
       state.inputSamples.push(Module._lfweb_last_sampled_buttons());
@@ -787,7 +948,7 @@
   async function onStart(event) {
     state.startAttempts += 1;
     if (!event.isTrusted || !navigator.userActivation?.isActive ||
-        !state.lastLoadAccepted || state.stopped) {
+        !state.lastLoadAccepted || state.persistenceBlocked || state.stopped) {
       setStatus("Select a valid game before starting a session.");
       return;
     }
