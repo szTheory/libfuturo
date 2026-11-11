@@ -674,6 +674,16 @@ function scenarioEvidenceErrors(scenario, browserReport) {
         saves?.saved_extent_bytes !== 34816) {
       errors.push("host-saves CDP evidence lacks the 1/1 save, pre-advance 1/1 restore, or 2/2 continuation readback");
     }
+    const requiredNativeControls = [
+      "abort_after_put_success", "abort_transaction_no_complete", "abort_prior_row_preserved",
+      "abort_ack_preserved", "stale_writer_conflict", "stale_writer_preserved_r2",
+      "stale_writer_ack_unchanged", "refusal_no_import", "refusal_no_advance",
+      "refusal_no_replace", "refusal_ack_cleared", "refusal_delete_enabled",
+      "delete_confirmed", "delete_selected_only", "privacy_scan_complete", "privacy_clean",
+    ];
+    if (requiredNativeControls.some(field => saves?.[field] !== true)) {
+      errors.push("host-saves CDP evidence lacks native abort rollback, stale-writer, refusal, scoped deletion, or privacy checks");
+    }
   } else if (scenario === "host-ui") {
     const ui = evidence.ui;
     if (ui?.runtime_error_state !== true || ui?.stopped_state !== true ||
@@ -785,7 +795,12 @@ function embeddedScenarioReport(browserReport) {
       "restore_status", "restore_before_advance", "restore_media_oracle", "restore_progress",
       "advanced_progress", "positive_advance", "continuation_media_oracle",
       "continuation_transaction_complete", "continuation_exact_fresh_readback",
-      "continuation_revision_count"],
+      "continuation_revision_count", "abort_after_put_success", "abort_transaction_no_complete",
+      "abort_prior_row_preserved", "abort_ack_preserved", "stale_writer_conflict",
+      "stale_writer_preserved_r2", "stale_writer_ack_unchanged", "refusal_no_import",
+      "refusal_no_advance", "refusal_no_replace", "refusal_ack_cleared",
+      "refusal_delete_enabled", "delete_confirmed", "delete_selected_only",
+      "privacy_scan_complete", "privacy_clean"],
     ui: ["result", "runtime_error_state", "stopped_state", "keyboard_focus", "semantic_contract"],
   };
   const scenarios = browserReport.scenarios;
