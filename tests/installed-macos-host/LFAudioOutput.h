@@ -49,6 +49,7 @@ typedef struct LFAudioOutputEvidence {
 - (LFAudioOutputEvidence)evidence;
 - (nullable NSString *)liveEvidenceMarker;
 - (AVAudioFormat *)sourceFormat;
+- (AVAudioFormat *)engineFormat;
 - (BOOL)playerStoppedPostconditionForIsPlaying:(BOOL)isPlaying;
 - (BOOL)engineStoppedPostconditionForIsRunning:(BOOL)isRunning;
 @end
