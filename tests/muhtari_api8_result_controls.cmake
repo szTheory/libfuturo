@@ -421,8 +421,9 @@ foreach(_target IN ITEMS "Linux|x86_64" "Darwin|arm64")
     "fixture_sha256=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
     fixture-report-log-identity-mismatch)
   assert_target_artifact_mutation(${_target_tag}-focused-inventory ${_platform} ${_architecture} installed
-    ctest_inventory "{\"name\":\"muhtari_api8_installed_oracle_controls\"}"
-    "{\"name\":\"muhtari_api8_unexpected_test\"}" ctest_inventory_sha256
+    ctest_inventory
+    "{\"name\":\"muhtari_api8_installed_oracle_controls\",\"properties\":[{\"name\":\"LABELS\",\"value\":[\"muhtari-api8-smoke\"]}]}"
+    "{\"name\":\"muhtari_api8_unexpected_test\",\"properties\":[{\"name\":\"LABELS\",\"value\":[\"muhtari-api8-smoke\"]}]}" ctest_inventory_sha256
     test-not-registered-executed-passing-or-junit-not-run-muhtari_api8_installed_oracle_controls)
   assert_target_artifact_mutation(${_target_tag}-cancelled-junit-test ${_platform} ${_architecture} installed
     ctest_junit "<testcase name=\"muhtari_api8_profile\" status=\"run\"/>"
@@ -480,16 +481,17 @@ mutate_report(wrong-replay-battery-digest installed
   "replay_battery_sha256=595ead1f5e803049666b25490aa47495e529eda7c8516eb3513947b403b4a583\n")
 
 mutate_artifact(missing-current-test-registration source ctest_inventory
-  "{\"name\":\"muhtari_api8_source_fresh_process\"}," "" ctest_inventory_sha256)
+  "{\"name\":\"muhtari_api8_source_fresh_process\",\"properties\":[{\"name\":\"LABELS\",\"value\":[\"muhtari-api8-smoke\"]}]},"
+  "" ctest_inventory_sha256)
 mutate_artifact(disabled-current-test-registration source ctest_inventory
-  "{\"name\":\"muhtari_api8_profile\"}"
-  "{\"name\":\"muhtari_api8_profile\",\"properties\":[{\"name\":\"DISABLED\",\"value\":true}]}"
+  "{\"name\":\"muhtari_api8_profile\",\"properties\":[{\"name\":\"LABELS\",\"value\":[\"muhtari-api8-smoke\"]}]}"
+  "{\"name\":\"muhtari_api8_profile\",\"properties\":[{\"name\":\"LABELS\",\"value\":[\"muhtari-api8-smoke\"]},{\"name\":\"DISABLED\",\"value\":true}]}"
   ctest_inventory_sha256)
 mutate_artifact(junit-skipped-current-test installed ctest_junit
   "skipped=\"0\"" "skipped=\"1\"" ctest_junit_sha256)
-mutate_artifact(junit-count-does-not-match-inventory source ctest_junit
+mutate_artifact(junit-count-does-not-match-selected-test-inventory source ctest_junit
   "tests=\"7\"" "tests=\"8\"" ctest_junit_sha256
-  source-junit-count-does-not-match-inventory)
+  source-junit-count-does-not-match-selected-test-inventory)
 mutate_artifact(process-timeout-current-test installed ctest_process_facts
   "timed_out=no" "timed_out=yes" ctest_process_facts_sha256)
 mutate_artifact(current-log-failure source ctest_log
