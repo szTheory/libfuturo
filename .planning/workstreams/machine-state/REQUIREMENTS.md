@@ -35,12 +35,12 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PORT-01 | Pending roadmap | Pending |
-| SNAP-23 | Pending roadmap | Pending |
-| SNAP-24 | Pending roadmap | Pending |
-| QUAL-05 | Pending roadmap | Pending |
-| CI-01 | Pending roadmap | Pending |
-| COMPAT-01 | Pending roadmap | Pending |
-| DOC-05 | Pending roadmap | Pending |
+| PORT-01 | Phase 16 | Pending |
+| SNAP-23 | Phase 16 | Pending |
+| SNAP-24 | Phase 16 | Pending |
+| QUAL-05 | Phase 16 | Pending |
+| CI-01 | Phase 16 | Pending |
+| COMPAT-01 | Phase 16 | Pending |
+| DOC-05 | Phase 16 | Pending |
 
-**Coverage:** 7 requirements; 7 mapped once; 0 unmapped.
+**Coverage:** 7 v1.9 requirements; 7 mapped exactly once to Phase 16; 0 unmapped. All remain pending implementation and verification.
