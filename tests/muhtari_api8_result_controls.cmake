@@ -214,7 +214,76 @@ function(mutate_artifact name route artifact_name old new hash_key)
     "${hash_key}=sha256:${_artifact_hash}" _report "${_report}")
   file(WRITE "${_report_path}" "${_report}")
   refresh_report_identity("${route}")
-  expect_rejected("${name}")
+  if(ARGC GREATER 6)
+    set(_expected_reason "${ARGV6}")
+    api8_validate_pair("${_root}" "${_source_report}" "${_installed_report}"
+      api8-smoke _valid _reason)
+    if(_valid OR NOT _reason STREQUAL _expected_reason)
+      message(FATAL_ERROR
+        "control ${name} expected rejection '${_expected_reason}', got valid=${_valid} reason='${_reason}'")
+    endif()
+    message(STATUS "api8 evidence mutation rejected for intended reason: ${name} (${_reason})")
+  else()
+    expect_rejected("${name}")
+  endif()
+endfunction()
+
+function(mutate_pair_reports name old new expected_reason)
+  restore_pair()
+  assert_baseline("${name}")
+  foreach(_route IN ITEMS source installed)
+    set(_report_path "${_root}/${_route}-route.report")
+    file(READ "${_report_path}" _report)
+    string(REPLACE "${old}" "${new}" _changed "${_report}")
+    if(_changed STREQUAL _report)
+      message(FATAL_ERROR "control ${name} could not find its pair-report mutation target")
+    endif()
+    file(WRITE "${_report_path}" "${_changed}")
+    refresh_report_identity("${_route}")
+  endforeach()
+  api8_validate_pair("${_root}" "${_source_report}" "${_installed_report}"
+    api8-smoke _valid _reason)
+  if(_valid OR NOT _reason STREQUAL expected_reason)
+    message(FATAL_ERROR
+      "control ${name} expected rejection '${expected_reason}', got valid=${_valid} reason='${_reason}'")
+  endif()
+  message(STATUS "api8 pair mutation rejected for intended reason: ${name} (${_reason})")
+endfunction()
+
+function(mutate_pair_checkpoint_claims name)
+  restore_pair()
+  assert_baseline("${name}")
+  foreach(_route IN ITEMS source installed)
+    set(_report_path "${_root}/${_route}-route.report")
+    file(READ "${_report_path}" _report)
+    api8_unique_value("${_report}" checkpoint_bytes _old_bytes _bytes_unique)
+    api8_unique_value("${_report}" checkpoint_sha256 _old_digest _digest_unique)
+    if(NOT _bytes_unique OR NOT _digest_unique)
+      message(FATAL_ERROR "control ${name} could not read the positive checkpoint identity")
+    endif()
+    math(EXPR _new_bytes "${_old_bytes} + 1")
+    if(_route STREQUAL "source")
+      set(_new_digest "5555555555555555555555555555555555555555555555555555555555555555")
+    else()
+      set(_new_digest "6666666666666666666666666666666666666666666666666666666666666666")
+    endif()
+    string(REPLACE "sha256:" "" _old_event_digest "${_old_digest}")
+    string(REPLACE
+      "checkpoint_bytes=${_old_bytes}\ncheckpoint_sha256=${_old_digest}"
+      "checkpoint_bytes=${_new_bytes}\ncheckpoint_sha256=sha256:${_new_digest}"
+      _report "${_report}")
+    string(REPLACE "bytes=${_old_bytes} sha256=${_old_event_digest}"
+      "bytes=${_new_bytes} sha256=${_new_digest}" _report "${_report}")
+    file(WRITE "${_report_path}" "${_report}")
+    refresh_report_identity("${_route}")
+  endforeach()
+  api8_validate_pair("${_root}" "${_source_report}" "${_installed_report}"
+    api8-smoke _valid _reason)
+  if(_valid OR NOT _reason STREQUAL "source-ctest-log-lifecycle-mismatch")
+    message(FATAL_ERROR
+      "control ${name} expected rejection 'source-ctest-log-lifecycle-mismatch', got valid=${_valid} reason='${_reason}'")
+  endif()
+  message(STATUS "api8 pair mutation rejected for intended reason: ${name} (${_reason})")
 endfunction()
 
 function(mutate_artifact_without_report name route artifact_name old new)
@@ -231,6 +300,16 @@ function(mutate_artifact_without_report name route artifact_name old new)
 endfunction()
 
 assert_baseline(initial-positive-pair)
+
+mutate_artifact(rehashed-installed-muhtari-archive installed muhtari
+  "controlled shared API 8 core archive muhtari"
+  "substituted shared API 8 core archive muhtari"
+  muhtari_sha256 source-installed-identity-mismatch-muhtari_sha256)
+mutate_pair_reports(fixture-identity-claims-not-in-ctest-log
+  "fixture_bytes=16512\nfixture_sha256=sha256:2222222222222222222222222222222222222222222222222222222222222222\n"
+  "fixture_bytes=16513\nfixture_sha256=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+  source-fixture-report-log-identity-mismatch)
+mutate_pair_checkpoint_claims(checkpoint-claims-not-in-ctest-log)
 
 assert_target_field_mutation(linux-arm64-is-unselected Linux x86_64 source
   "architecture=x86_64\n" "architecture=arm64\n" unselected-target-platform-architecture)
@@ -279,10 +358,10 @@ foreach(_target IN ITEMS "Linux|x86_64" "Darwin|arm64")
     "replay_pcm_sha256=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f\n"
     "replay_pcm_sha256=19474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f\n"
     identity-or-status-replay_pcm_sha256)
-  assert_target_field_mutation(${_target_tag}-wrong-source-installed-fixture ${_platform} ${_architecture} installed
+  assert_target_field_mutation(${_target_tag}-installed-fixture-claim-without-log ${_platform} ${_architecture} installed
     "fixture_sha256=sha256:2222222222222222222222222222222222222222222222222222222222222222\n"
     "fixture_sha256=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
-    source-installed-identity-mismatch-fixture_sha256)
+    fixture-report-log-identity-mismatch)
   assert_target_artifact_mutation(${_target_tag}-focused-inventory ${_platform} ${_architecture} installed
     ctest_inventory "{\"name\":\"muhtari_api8_installed_oracle_controls\"}"
     "{\"name\":\"muhtari_api8_unexpected_test\"}" ctest_inventory_sha256
@@ -357,9 +436,11 @@ mutate_artifact(current-log-failure source ctest_log
 mutate_artifact(missing-wrong-oracle-controls installed ctest_log
   "frame,video,audio,media,capability denied" "frame,video" ctest_log_sha256)
 mutate_artifact_without_report(current-archive-bytes-mismatch installed muhtari
-  "controlled artifact installed muhtari" "altered artifact installed muhtari")
+  "controlled shared API 8 core archive muhtari"
+  "altered shared API 8 core archive muhtari")
 mutate_artifact_without_report(swapped-source-core-archive installed muhtari
-  "controlled artifact installed muhtari" "controlled artifact source muhtari")
+  "controlled shared API 8 core archive muhtari"
+  "foreign source API 8 core archive muhtari")
 mutate_artifact_without_report(swapped-source-consumer installed consumer
   "controlled artifact installed consumer" "controlled artifact source consumer")
 
