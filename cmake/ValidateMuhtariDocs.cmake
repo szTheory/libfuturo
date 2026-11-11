@@ -48,6 +48,30 @@ endif()
 string(REPLACE "\r" "" _api8_profile_section "${_api8_profile_section}")
 string(REPLACE "\n" " " _api8_profile_section "${_api8_profile_section}")
 
+set(_browser_profile_heading "## Browser execution qualification")
+string(FIND "${_profile_raw}" "${_browser_profile_heading}"
+  _browser_profile_start)
+if(_browser_profile_start EQUAL -1)
+  message(FATAL_ERROR
+    "Muhtari browser documentation contract is missing its scoped section")
+endif()
+string(LENGTH "${_browser_profile_heading}" _browser_profile_heading_length)
+math(EXPR _browser_profile_body_start
+  "${_browser_profile_start} + ${_browser_profile_heading_length}")
+string(SUBSTRING "${_profile_raw}" ${_browser_profile_body_start} -1
+  _browser_profile_body)
+string(FIND "${_browser_profile_body}" "\n## " _browser_profile_end)
+if(_browser_profile_end EQUAL -1)
+  set(_browser_profile_section "${_browser_profile_body}")
+else()
+  string(SUBSTRING "${_browser_profile_body}" 0 ${_browser_profile_end}
+    _browser_profile_section)
+endif()
+string(REPLACE "\r" "" _browser_profile_section
+  "${_browser_profile_section}")
+string(REPLACE "\n" " " _browser_profile_section
+  "${_browser_profile_section}")
+
 function(require_phrase document_name document phrase)
   string(FIND "${document}" "${phrase}" _index)
   if(_index EQUAL -1)
@@ -164,32 +188,69 @@ reject_phrase("docs/muhtari-save-fixture.md" "${_fixture}"
 # Keep API 8 checks scoped to its own profile section and generated fixture;
 # the API 7 profile and its historical fixture retain their separate rules.
 set(_api8_profile_claims
-  "Muhtari v0.11.1 at source commit"
-  "d58f125297c4d63a7a8108112a5eafff6f53a76a"
+  "released Muhtari v0.12.0 at source commit"
+  "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a"
   "API revision 8, ABI revision 1, behavior revision 6, and native state format 1"
+  "existing project-generated HSC/SaveKey fixture"
   "muhtari-ntsc-battery-diagnostic"
   "effective options `none`"
   "16,512 A78 bytes with SHA-256"
   "136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e"
   "34,816 bytes"
+  "Ubuntu 24.04 Linux/x86_64"
+  "separate macOS arm64 API 8 route"
+  "source-build consumer and relocated installed consumer are separate results"
+  "The API 7/default-off macOS regression remains separate"
+  "`./scripts/check.sh`"
+  "The canonical complete API 8 command is `./scripts/check-muhtari-api8.sh` without arguments."
+  "A `--focus` run samples only a subset and cannot qualify the route."
+  "The complete v0.12.0 source and relocated-installed routes on both selected targets, the API 7/default-off regression, and the hosted Linux run remain pending"
   "LIBFUTURO_MUHTARI_API_REVISION=8"
   "explicit diagnostic configuration"
   "Snapshot capability, size, capture, and restore are unsupported for the API 7 profile"
   "libfuturo_MUHTARI_API_REVISION"
   "muhtari_SOURCE_REVISION"
-  "moved-installed public routes"
+  "Each source-build and relocated-installed consumer must capture R2 after frame 2"
   "R2 after frame 2"
   "aggregate offset 2051"
   "frame 3"
   "B compares media generation only with its own pre-restore value"
   "pre-rename failure"
-  "local macOS arm64"
+  "exact R2/R3 video, audio, and full-span battery oracles"
+  "Qualification is limited to this released core, profile, configuration, generated fixture"
+  "It does not qualify other Linux architectures"
+  "operating systems, profiles, cores"
+  "cross-build snapshot portability"
+  "physical hardware, browser runtimes, or releases"
+  "It does not cover crash or abrupt-exit recovery"
+  "`fsync` or power-loss durability"
+  "uncertain post-rename recovery"
+  "checkpoint authentication"
   "without sandboxing or crash isolation"
 )
 foreach(_claim IN LISTS _api8_profile_claims)
   require_phrase("Muhtari API 8 profile section" "${_api8_profile_section}"
     "${_claim}")
 endforeach()
+reject_phrase("Muhtari API 8 profile section" "${_api8_profile_section}"
+  "Muhtari v0.11.1")
+reject_phrase("Muhtari API 8 profile section" "${_api8_profile_section}"
+  "d58f125297c4d63a7a8108112a5eafff6f53a76a")
+
+set(_browser_profile_claims
+  "Muhtari v0.11.1"
+  "d58f125297c4d63a7a8108112a5eafff6f53a76a"
+  "API 8 / ABI 1 / behavior 6"
+  "The `host-saves` scenario separately uses"
+)
+foreach(_claim IN LISTS _browser_profile_claims)
+  require_phrase("Muhtari browser profile section" "${_browser_profile_section}"
+    "${_claim}")
+endforeach()
+reject_phrase("Muhtari browser profile section" "${_browser_profile_section}"
+  "Muhtari v0.12.0")
+reject_phrase("Muhtari browser profile section" "${_browser_profile_section}"
+  "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a")
 
 set(_api8_contract_claims
   "API 8 Muhtari exception"

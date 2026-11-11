@@ -173,18 +173,31 @@ its host if it fails.
 
 ## API 8 `muhtari-ntsc-v2` snapshot qualification
 
-This is a separately selected profile for Muhtari v0.11.1 at source commit
-`d58f125297c4d63a7a8108112a5eafff6f53a76a`. It reports API revision 8, ABI
-revision 1, behavior revision 6, and native state format 1. The sole qualified
-effective configuration is `muhtari-ntsc-battery-diagnostic`, with effective
-options `none`. The supported content is limited to the generated fixture in
-the [snapshot fixture record](muhtari-snapshot-fixture.md): 16,512 A78 bytes
-with SHA-256
+The selected API 8 qualification uses released Muhtari v0.12.0 at source
+commit `363b2e338f69ad7a71c4c7df93f76eea6e6fed0a`. It reports API revision 8,
+ABI revision 1, behavior revision 6, and native state format 1. The sole
+selected effective configuration is `muhtari-ntsc-battery-diagnostic`, with
+effective options `none`. Content is limited to the existing project-generated
+HSC/SaveKey fixture in the [snapshot fixture record](muhtari-snapshot-fixture.md):
+16,512 A78 bytes with SHA-256
 `136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e`, and a
 load-reported `muhtari-battery-v1` extent of 34,816 bytes (2,048 HSC bytes
 followed by 32,768 SaveKey bytes). Snapshot capability, size, capture, and
 restore are unsupported for the API 7 profile, the API 8 default selector,
-and other content/configurations that have not been qualified.
+and other content/configurations outside this exact selection.
+
+The selected native environments are Ubuntu 24.04 Linux/x86_64 and a separate
+macOS arm64 API 8 route. The source-build consumer and relocated installed
+consumer are separate results; each must identify the exact core libraries,
+consumer executable, fixture, profile, configuration, checkpoint, and target
+it exercised. The API 7/default-off macOS regression remains separate and is
+run with `./scripts/check.sh`.
+
+The canonical complete API 8 command is `./scripts/check-muhtari-api8.sh`
+without arguments. A `--focus` run samples only a subset and cannot qualify
+the route. The complete v0.12.0 source and relocated-installed routes on both
+selected targets, the API 7/default-off regression, and the hosted Linux run
+remain pending; focused or emulated results are not substitutes for them.
 
 API 7 remains the existing/default API selection when Muhtari is enabled; the
 base package still has Muhtari disabled by default. API 8 is explicitly
@@ -214,16 +227,16 @@ SHA-256 digest over the metadata header with its digest field zeroed, covering
 instance identity and successful-load epoch. SHA-256 and native CRC validate
 byte identity/corruption, not authenticity.
 
-The source and moved-installed public routes both capture R2 after frame 2
-while the SaveKey write to EEPROM address `0x0003` (aggregate offset 2051) is
-pending. Process A later commits host-selected save R3 and closes the
-checkpoint before orderly exit. Fresh Process B imports R3 before positive
-guest work, restores R2, then replays frame 3 where the pending write publishes
-`0x5A`. B compares media generation only with its own pre-restore value;
-restoring different bytes advances that value once, while an identical-byte
-restore leaves it unchanged. The producer's generation is not transplanted.
-The exact R2/R3 video, audio, and full-span battery oracles are listed in the
-fixture record and checked independently on both routes.
+Each source-build and relocated-installed consumer must capture R2 after frame
+2 while the SaveKey write to EEPROM address `0x0003` (aggregate offset 2051) is
+pending. Process A then commits host-selected save R3 and closes the checkpoint
+before orderly exit. Fresh Process B imports R3 before positive guest work,
+restores R2, then replays frame 3 where the pending write publishes `0x5A`. B
+compares media generation only with its own pre-restore value; restoring
+different bytes advances that value once, while an identical-byte restore
+leaves it unchanged. The producer's generation is not transplanted. Each
+consumer result must verify the exact R2/R3 video, audio, and full-span battery
+oracles listed in the fixture record.
 
 The host owns checkpoint and save file paths, writes, staging, commit
 decisions, reopen/readback, and durable acknowledgments. Restore and the
@@ -233,9 +246,13 @@ restored payload. Qualification covers successful checkpoint close, orderly
 process exit, and fresh-process reopen only. It does not cover crash,
 abrupt-exit, `fsync`, power-loss, or uncertain post-rename recovery. The
 selected core is trusted in-process code without sandboxing or crash
-isolation. Evidence applies only to these exact local macOS arm64 routes and
-does not qualify other profiles, targets, cores, hardware, browser runtimes,
-or releases.
+isolation. Qualification is limited to this released core, profile,
+configuration, generated fixture, and the selected Ubuntu 24.04 Linux/x86_64
+and macOS arm64 consumer routes. It does not qualify other Linux architectures,
+operating systems, profiles, cores, cross-build snapshot portability, physical
+hardware, browser runtimes, or releases. It does not cover crash or abrupt-exit
+recovery, `fsync` or power-loss durability, uncertain post-rename recovery, or
+checkpoint authentication.
 
 ## Browser execution qualification
 
