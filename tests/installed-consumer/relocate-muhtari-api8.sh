@@ -253,6 +253,17 @@ hash_named_file() {
   printf '%s\n' "$copied_hash"
 }
 
+normalized_archive_sha256() (
+  set -eu
+  archive=$1
+  ranlib_bin=$2
+  scratch=$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-api8-ranlib.XXXXXXXX")
+  trap 'rm -rf "$scratch"' 0 HUP INT TERM
+  cp "$archive" "$scratch/archive.a"
+  "$ranlib_bin" -D "$scratch/archive.a"
+  sha256_file "$scratch/archive.a"
+)
+
 fixture_line=$(sed -E 's/^[[:space:]]*[0-9]+: //' \
   "$consumer_build/ctest-output.log" | \
   grep -m 1 '^muhtari_api8_fixture_identity: bytes=')
@@ -295,12 +306,23 @@ build_fingerprint=$(
   cat "$build_dir/CMakeCache.txt" "$build_dir/compile_commands.json" |
     sha256_stream
 )
+ranlib_bin=$(sed -n 's/^CMAKE_RANLIB:FILEPATH=//p' "$build_dir/CMakeCache.txt" | head -n 1)
+if [ -z "$ranlib_bin" ] || [ ! -x "$ranlib_bin" ]; then
+  echo 'muhtari api8 relocation: configured CMake RANLIB is missing or not executable' >&2
+  exit 3
+fi
 libfuturo_hash=$(hash_named_file "$moved_prefix/lib/liblibfuturo.a" \
   "$evidence_root/artifacts/moved-prefix/lib/liblibfuturo.a")
 nesturbator_hash=$(hash_named_file "$moved_prefix/lib/libnesturbator.a" \
   "$evidence_root/artifacts/moved-prefix/lib/libnesturbator.a")
 muhtari_hash=$(hash_named_file "$moved_prefix/lib/libmuhtari.a" \
   "$evidence_root/artifacts/moved-prefix/lib/libmuhtari.a")
+libfuturo_normalized_hash=$(normalized_archive_sha256 \
+  "$evidence_root/artifacts/moved-prefix/lib/liblibfuturo.a" "$ranlib_bin")
+nesturbator_normalized_hash=$(normalized_archive_sha256 \
+  "$evidence_root/artifacts/moved-prefix/lib/libnesturbator.a" "$ranlib_bin")
+muhtari_normalized_hash=$(normalized_archive_sha256 \
+  "$evidence_root/artifacts/moved-prefix/lib/libmuhtari.a" "$ranlib_bin")
 consumer_hash=$(hash_named_file "$consumer_build/muhtari_api8_consumer" \
   "$evidence_root/artifacts/installed-consumer/muhtari_api8_consumer")
 fixture_generator_hash=$(sha256_file \
@@ -355,8 +377,11 @@ link_audit_hash=$(sha256_file "$evidence_root/installed-link-audit.txt")
   printf 'snapshot_oracle_ref=artifacts/installed-test-sources/muhtari_snapshot_oracle.h\nsnapshot_oracle_sha256=sha256:%s\n' "$snapshot_oracle_hash"
   printf 'checkpoint_bytes=%s\ncheckpoint_sha256=sha256:%s\n' "$checkpoint_bytes" "$checkpoint_digest"
   printf 'libfuturo_ref=artifacts/moved-prefix/lib/liblibfuturo.a\nlibfuturo_sha256=sha256:%s\n' "$libfuturo_hash"
+  printf 'libfuturo_normalized_sha256=sha256:%s\n' "$libfuturo_normalized_hash"
   printf 'nesturbator_ref=artifacts/moved-prefix/lib/libnesturbator.a\nnesturbator_sha256=sha256:%s\n' "$nesturbator_hash"
+  printf 'nesturbator_normalized_sha256=sha256:%s\n' "$nesturbator_normalized_hash"
   printf 'muhtari_ref=artifacts/moved-prefix/lib/libmuhtari.a\nmuhtari_sha256=sha256:%s\n' "$muhtari_hash"
+  printf 'muhtari_normalized_sha256=sha256:%s\n' "$muhtari_normalized_hash"
   printf 'consumer_ref=artifacts/installed-consumer/muhtari_api8_consumer\nconsumer_sha256=sha256:%s\n' "$consumer_hash"
   printf 'libfuturo_config_ref=artifacts/moved-prefix/lib/cmake/libfuturo/libfuturoConfig.cmake\nlibfuturo_config_sha256=sha256:%s\n' "$libfuturo_config_hash"
   printf 'muhtari_config_ref=artifacts/moved-prefix/lib/cmake/muhtari/muhtariConfig.cmake\nmuhtari_config_sha256=sha256:%s\n' "$muhtari_config_hash"

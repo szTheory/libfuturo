@@ -48,6 +48,49 @@ function(api8_artifact_matches root report key_ref key_hash output_ok)
   set("${output_ok}" "${_ok}" PARENT_SCOPE)
 endfunction()
 
+function(api8_normalized_archive_matches root report archive_name run_id output_ok)
+  set(_ok FALSE)
+  if(run_id STREQUAL "api8-smoke")
+    set(_ok TRUE)
+  else()
+    api8_unique_value("${report}" "${archive_name}_ref" _relative _ref_unique)
+    api8_unique_value("${report}" "${archive_name}_normalized_sha256" _expected _hash_unique)
+    string(LENGTH "${_expected}" _expected_length)
+    if(_ref_unique AND _hash_unique AND _expected MATCHES "^sha256:[0-9a-f]+$" AND
+        _expected_length EQUAL 71)
+      get_filename_component(_evidence_parent "${root}" DIRECTORY)
+      get_filename_component(_build_root "${_evidence_parent}" DIRECTORY)
+      set(_cache_path "${_build_root}/CMakeCache.txt")
+      if(EXISTS "${_cache_path}")
+        file(READ "${_cache_path}" _cache)
+        string(REGEX MATCH "CMAKE_RANLIB:FILEPATH=[^\n]*"
+          _ranlib_entry "${_cache}")
+        string(REPLACE "CMAKE_RANLIB:FILEPATH=" "" _ranlib "${_ranlib_entry}")
+        if(_ranlib AND EXISTS "${_ranlib}")
+          string(RANDOM LENGTH 12 ALPHABET 0123456789abcdef _nonce)
+          set(_scratch "${root}/.archive-normalize-${run_id}-${archive_name}-${_nonce}")
+          file(MAKE_DIRECTORY "${_scratch}")
+          set(_archive "${_scratch}/${archive_name}.a")
+          file(COPY_FILE "${root}/${_relative}" "${_archive}" RESULT _copy_result)
+          if(_copy_result STREQUAL "0")
+            execute_process(COMMAND "${_ranlib}" -D "${_archive}"
+              RESULT_VARIABLE _ranlib_result
+              OUTPUT_QUIET ERROR_QUIET)
+            if(_ranlib_result STREQUAL "0")
+              file(SHA256 "${_archive}" _actual)
+              if("sha256:${_actual}" STREQUAL "${_expected}")
+                set(_ok TRUE)
+              endif()
+            endif()
+          endif()
+          file(REMOVE_RECURSE "${_scratch}")
+        endif()
+      endif()
+    endif()
+  endif()
+  set("${output_ok}" "${_ok}" PARENT_SCOPE)
+endfunction()
+
 function(api8_report_value_matches report key expected output_ok)
   api8_unique_value("${report}" "${key}" _value _unique)
   if(_unique AND "${_value}" STREQUAL "${expected}")
@@ -263,7 +306,8 @@ function(api8_validate_route root report_path expected_route expected_run_id out
   endif()
   if(_ok)
     foreach(_key IN ITEMS source_commit source_worktree_fingerprint build_fingerprint fixture_bytes
-        fixture_sha256 checkpoint_bytes checkpoint_sha256)
+        fixture_sha256 checkpoint_bytes checkpoint_sha256 libfuturo_normalized_sha256
+        nesturbator_normalized_sha256 muhtari_normalized_sha256)
       api8_unique_value("${_report}" "${_key}" _value _unique)
       if(NOT _unique OR "${_value}" STREQUAL "")
         set(_ok FALSE)
@@ -271,7 +315,9 @@ function(api8_validate_route root report_path expected_route expected_run_id out
         break()
       endif()
     endforeach()
-    foreach(_key IN ITEMS source_worktree_fingerprint build_fingerprint fixture_sha256 checkpoint_sha256)
+    foreach(_key IN ITEMS source_worktree_fingerprint build_fingerprint fixture_sha256
+        checkpoint_sha256 libfuturo_normalized_sha256 nesturbator_normalized_sha256
+        muhtari_normalized_sha256)
       api8_unique_value("${_report}" "${_key}" _value _unique)
       if(NOT _value MATCHES "^sha256:[0-9a-f]+$")
         set(_ok FALSE)
@@ -362,6 +408,19 @@ function(api8_validate_route root report_path expected_route expected_run_id out
       if(NOT _artifact_ok)
         set(_ok FALSE)
         set(_reason "artifact-${_ref_key}")
+        break()
+      endif()
+    endforeach()
+  endif()
+  if(_ok)
+    # Darwin install re-indexes static archives. Compare deterministic ranlib
+    # copies while retaining and validating each route's exact raw archive hash.
+    foreach(_archive_name IN ITEMS libfuturo nesturbator muhtari)
+      api8_normalized_archive_matches("${root}" "${_report}" "${_archive_name}"
+        "${expected_run_id}" _normalized_archive_ok)
+      if(NOT _normalized_archive_ok)
+        set(_ok FALSE)
+        set(_reason "archive-normalized-identity-mismatch-${_archive_name}")
         break()
       endif()
     endforeach()
@@ -836,7 +895,8 @@ function(api8_validate_pair root source_report installed_report run_id output_ok
         replay_boundary replay_savekey_offset replay_frame
         replay_video_sha256 replay_pcm_sha256 replay_battery replay_battery_sha256
         snapshot_r2_battery_sha256 fixture_generator_sha256 fixture_base_sha256
-        fixture_bytes fixture_sha256 libfuturo_sha256 nesturbator_sha256 muhtari_sha256
+        fixture_bytes fixture_sha256 libfuturo_normalized_sha256
+        nesturbator_normalized_sha256 muhtari_normalized_sha256
         consumer_source_sha256 snapshot_oracle_sha256 supervisor_sha256
         process_tree_helper_sha256 oracle_controls_sha256)
       api8_unique_value("${_source}" "${_key}" _source_value _source_unique)
@@ -974,6 +1034,13 @@ function(api8_create_smoke_fixture root route report_path)
     set("_hash_${_name}" "sha256:${_hash}")
   endforeach()
   set(_report "format=libfuturo-muhtari-api8-route-v1\nroute=${route}\nrun_id=api8-smoke\nresult=pass\nsource_commit=0123456789abcdef0123456789abcdef01234567\nsource_worktree_fingerprint=sha256:1111111111111111111111111111111111111111111111111111111111111111\nbuild_fingerprint=sha256:4444444444444444444444444444444444444444444444444444444444444444\nplatform=${platform}\narchitecture=${architecture}\napi_revision=8\napi_abi=1\nbehavior_revision=6\nstate_format=1\nmuhtari_version=0.12.0\nmuhtari_source_revision=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\nfixture_bytes=16512\nfixture_sha256=sha256:2222222222222222222222222222222222222222222222222222222222222222\nfixture_generator_ref=${_ref_fixture_generator}\nfixture_generator_sha256=${_hash_fixture_generator}\nfixture_base_ref=${_ref_fixture_base}\nfixture_base_sha256=${_hash_fixture_base}\ncheckpoint_bytes=46176\ncheckpoint_sha256=sha256:3333333333333333333333333333333333333333333333333333333333333333\nlibfuturo_ref=${_ref_libfuturo}\nlibfuturo_sha256=${_hash_libfuturo}\nnesturbator_ref=${_ref_nesturbator}\nnesturbator_sha256=${_hash_nesturbator}\nmuhtari_ref=${_ref_muhtari}\nmuhtari_sha256=${_hash_muhtari}\nconsumer_ref=${_ref_consumer}\nconsumer_sha256=${_hash_consumer}\nsupervisor_ref=${_ref_supervisor}\nsupervisor_sha256=${_hash_supervisor}\nprocess_tree_helper_ref=${_ref_process_tree_helper}\nprocess_tree_helper_sha256=${_hash_process_tree_helper}\noracle_controls_ref=${_ref_oracle_controls}\noracle_controls_sha256=${_hash_oracle_controls}\nctest_inventory_ref=${_ref_ctest_inventory}\nctest_inventory_sha256=${_hash_ctest_inventory}\nctest_junit_ref=${_ref_ctest_junit}\nctest_junit_sha256=${_hash_ctest_junit}\nctest_log_ref=${_ref_ctest_log}\nctest_log_sha256=${_hash_ctest_log}\nctest_process_facts_ref=${_ref_ctest_process_facts}\nctest_process_facts_sha256=${_hash_ctest_process_facts}\npackage_resolution_ref=${_ref_package_resolution}\npackage_resolution_sha256=${_hash_package_resolution}\nlink_audit_ref=${_ref_link_audit}\nlink_audit_sha256=${_hash_link_audit}\nctest_exit_status=0\nctest_signal=none\nctest_timed_out=no\nisolation=checkout,build unavailable during downstream configure,build,ctest\n")
+  foreach(_archive_name IN ITEMS libfuturo nesturbator muhtari)
+    set(_archive_hash_variable "_hash_${_archive_name}")
+    set(_archive_hash "${${_archive_hash_variable}}")
+    string(REPLACE "${_archive_name}_sha256=${_archive_hash}\n"
+      "${_archive_name}_sha256=${_archive_hash}\n${_archive_name}_normalized_sha256=${_archive_hash}\n"
+      _report "${_report}")
+  endforeach()
   string(REPLACE
     "checkpoint_bytes=46176\ncheckpoint_sha256=sha256:3333333333333333333333333333333333333333333333333333333333333333"
     "checkpoint_bytes=${_checkpoint_bytes}\ncheckpoint_sha256=sha256:${_checkpoint_digest}"

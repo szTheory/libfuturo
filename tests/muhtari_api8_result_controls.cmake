@@ -238,6 +238,12 @@ function(mutate_artifact name route artifact_name old new hash_key)
   file(READ "${_report_path}" _report)
   string(REGEX REPLACE "${hash_key}=sha256:[0-9a-f]+"
     "${hash_key}=sha256:${_artifact_hash}" _report "${_report}")
+  if(ARGC GREATER 7)
+    set(_normalized_hash_key "${ARGV7}")
+    string(SHA256 _normalized_hash "${_changed}")
+    string(REGEX REPLACE "${_normalized_hash_key}=sha256:[0-9a-f]+"
+      "${_normalized_hash_key}=sha256:${_normalized_hash}" _report "${_report}")
+  endif()
   file(WRITE "${_report_path}" "${_report}")
   refresh_report_identity("${route}")
   if(ARGC GREATER 6)
@@ -360,7 +366,8 @@ assert_baseline(initial-positive-pair)
 mutate_artifact(rehashed-installed-muhtari-archive installed muhtari
   "controlled shared API 8 core archive muhtari"
   "substituted shared API 8 core archive muhtari"
-  muhtari_sha256 source-installed-identity-mismatch-muhtari_sha256)
+  muhtari_sha256 source-installed-identity-mismatch-muhtari_normalized_sha256
+  muhtari_normalized_sha256)
 mutate_pair_reports(fixture-identity-claims-not-in-ctest-log
   "fixture_bytes=16512\nfixture_sha256=sha256:2222222222222222222222222222222222222222222222222222222222222222\n"
   "fixture_bytes=16513\nfixture_sha256=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
