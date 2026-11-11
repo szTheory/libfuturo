@@ -361,6 +361,34 @@ async function sha256(bytes) {
     value => value.toString(16).padStart(2, "0")).join("");
 }
 
+async function makeSavedRow(fileBytes, hostRevision = 5, mediaByte = 0x49) {
+  const contentDigest = `sha256:${await sha256(fileBytes)}`;
+  const payload = new Uint8Array(34_816).fill(mediaByte);
+  return {
+    contentDigest,
+    row: {
+      contentDigest,
+      identity: {
+        contentDigest,
+        coreId: "muhtari",
+        coreBuildId: "muhtari-fixture-build",
+        libfuturoBuildId: "libfuturo-fixture-build",
+        apiRevision: 8,
+        behaviorRevision: 6,
+        profileId: "muhtari-ntsc-v2",
+        configurationId: "muhtari-ntsc-battery-diagnostic",
+        mediaIdentity: "muhtari-battery-v1",
+        mediaExtentBytes: 34_816,
+        envelopeVersion: 1,
+      },
+      envelopeVersion: 1,
+      hostRevision,
+      payload,
+      payloadDigest: await sha256(payload),
+    },
+  };
+}
+
 test("matching save restores before Start and changed media is acknowledged after readback", async () => {
   assert.ok(/battery-saves\.js/.test(html), "consumer page must load the battery save module");
   const harness = makeHarness();
@@ -440,6 +468,10 @@ test("matching stored media imports before Start and becomes the generation base
   assert.equal(harness.indexedDB.rows.get(contentDigest).hostRevision, 8,
     "the changed generation writes against the restored revision");
   assert.ok(harness.elements.get("#status").textContent.includes("revision 8 saved"));
+  const put = harness.indexedDB.transactionEvents.find(event => event.type === "put");
+  assert.ok(put);
+  assert.ok(harness.indexedDB.transactionEvents.some(event => event.type === "get" && event.id === put.id),
+    "revision comparison and replacement are in the same readwrite transaction");
 });
 
 test("unknown envelope fields are refused and same-length content cannot select that save", async () => {
@@ -608,7 +640,8 @@ test("quota rejection preserves the saved row and exposes failure while guest ti
     "the prior committed row survives quota rejection");
   assert.equal(host.progress, 1, "guest advancement does not wait for IndexedDB");
   assert.equal(host.started, true);
-  assert.equal(host.battery_save_status, "failed");
+  assert.equal(host.battery_save_status, "failed",
+    `fault should settle as failed: ${JSON.stringify({ status: host.battery_save_status, log: harness.log, events: harness.indexedDB.transactionEvents })}`);
   assert.equal(host.battery_save_acknowledged_revision, 5);
   assert.match(harness.elements.get("#status").textContent, /save failed/i,
     "the accessible live status reports the storage failure");
@@ -616,4 +649,98 @@ test("quota rejection preserves the saved row and exposes failure while guest ti
   const compare = harness.indexedDB.transactionEvents.find(event => event.type === "get" && event.id === put?.id);
   assert.ok(put && compare, "revision comparison and put use the same readwrite transaction");
   assert.equal(harness.indexedDB.transactionEvents.find(event => event.id === put.id)?.mode, "readwrite");
+});
+
+test("open, write, and post-request abort faults keep the accepted revision", async () => {
+  const fileBytes = Uint8Array.of(31, 32, 33);
+  for (const [fault, expectedStatus] of [
+    ["open", "unavailable"],
+    ["write", "failed"],
+    ["abort", "failed"],
+  ]) {
+    const harness = makeHarness();
+    const { contentDigest, row } = await makeSavedRow(fileBytes);
+    const accepted = structuredClone(row);
+    harness.indexedDB.rows.set(contentDigest, row);
+    harness.elements.get("#content-file").files = [{
+      size: fileBytes.length,
+      async arrayBuffer() { return fileBytes.buffer; },
+    }];
+    harness.elements.get("#content-file").dispatch("change");
+    await settle();
+    if (fault === "open") harness.indexedDB.failNextOpen = true;
+    else harness.indexedDB.failNextPut = fault;
+
+    harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
+    await settle();
+
+    const host = harness.window.LibFuturoHost.report();
+    assert.deepEqual(harness.indexedDB.rows.get(contentDigest), accepted, `${fault} preserves the row`);
+    assert.equal(host.battery_save_status, expectedStatus, `${fault} is reported distinctly`);
+    assert.equal(host.battery_save_acknowledged_revision, 5, `${fault} leaves the accepted revision unchanged`);
+    assert.equal(host.progress, 1, `${fault} does not block guest time`);
+    assert.equal(host.started, true);
+    if (fault === "abort") {
+      assert.ok(harness.indexedDB.transactionEvents.some(event => event.type === "abort"),
+        "transaction abort is observed after the successful put request");
+    }
+  }
+});
+
+test("stale revision is checked in the write transaction and refuses the replacement", async () => {
+  const harness = makeHarness();
+  const fileBytes = Uint8Array.of(41, 42, 43);
+  const { contentDigest, row } = await makeSavedRow(fileBytes);
+  harness.indexedDB.rows.set(contentDigest, row);
+  harness.elements.get("#content-file").files = [{
+    size: fileBytes.length,
+    async arrayBuffer() { return fileBytes.buffer; },
+  }];
+  harness.elements.get("#content-file").dispatch("change");
+  await settle();
+  const newer = await makeSavedRow(fileBytes, 6, 0x61);
+  harness.indexedDB.rows.set(contentDigest, newer.row);
+
+  harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  await settle();
+
+  const host = harness.window.LibFuturoHost.report();
+  assert.equal(harness.indexedDB.rows.get(contentDigest).hostRevision, 6);
+  assert.equal(harness.indexedDB.rows.get(contentDigest).payload[0], 0x61);
+  assert.equal(host.battery_save_status, "conflict");
+  assert.equal(host.battery_save_acknowledged_revision, 5);
+  assert.equal(host.progress, 1);
+  assert.equal(harness.log.includes("put"), false,
+    "a stale revision aborts before queuing the replacement");
+  const writeStart = harness.indexedDB.transactionEvents.find(event =>
+    event.type === "begin" && event.mode === "readwrite");
+  assert.ok(writeStart);
+  assert.ok(harness.indexedDB.transactionEvents.some(event => event.type === "get" && event.id === writeStart.id));
+  assert.ok(harness.indexedDB.transactionEvents.some(event => event.type === "abort" && event.id === writeStart.id));
+});
+
+test("post-commit readback mismatch withholds acknowledgment and reports uncertainty", async () => {
+  const harness = makeHarness();
+  const fileBytes = Uint8Array.of(51, 52, 53);
+  const contentDigest = `sha256:${await sha256(fileBytes)}`;
+  harness.elements.get("#content-file").files = [{
+    size: fileBytes.length,
+    async arrayBuffer() { return fileBytes.buffer; },
+  }];
+  harness.elements.get("#content-file").dispatch("change");
+  await settle();
+  harness.indexedDB.corruptNextReadback = true;
+
+  harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  await settle();
+
+  const host = harness.window.LibFuturoHost.report();
+  assert.equal(harness.indexedDB.rows.get(contentDigest).hostRevision, 1,
+    "the completed atomic replacement remains committed");
+  assert.equal(host.battery_save_status, "uncertain");
+  assert.equal(host.battery_save_acknowledged_revision, 0);
+  assert.match(harness.elements.get("#status").textContent, /uncertain/i);
+  assert.doesNotMatch(harness.elements.get("#status").textContent, /previous save remains/i,
+    "post-commit mismatch must not claim that the previous record survived");
+  assert.equal(host.progress, 1);
 });
