@@ -51,72 +51,134 @@ class Element {
 
 function makeIndexedDb(log) {
   const rows = new Map();
+  const transactionEvents = [];
+  const controls = { failNextOpen: false, failNextPut: null, corruptNextReadback: false, corruptOnNextRead: false };
   let initialized = false;
+  let nextTransactionId = 1;
   const db = {
     objectStoreNames: { contains: name => name === "battery-saves" },
     createObjectStore() {},
     transaction(_name, mode) {
-      const tx = { mode, error: null, pending: 0, settled: false };
+      const tx = {
+        mode, error: null, pending: 0, settled: false,
+        id: nextTransactionId++, staged: [], abortOnFinish: false,
+      };
+      transactionEvents.push({ type: "begin", id: tx.id, mode });
       const finish = () => {
-        if (!tx.settled && tx.pending === 0) {
+        if (!tx.settled && tx.pending === 0 && tx.abortOnFinish) {
           tx.settled = true;
+          log.push("transaction-abort");
+          transactionEvents.push({ type: "abort", id: tx.id });
+          queueMicrotask(() => tx.onabort?.({ target: tx }));
+        } else if (!tx.settled && tx.pending === 0) {
+          tx.settled = true;
+          if (mode === "readwrite") {
+            for (const write of tx.staged) {
+              if (write.kind === "put") rows.set(write.key, write.value);
+              else rows.delete(write.key);
+            }
+            if (controls.corruptNextReadback) {
+              controls.corruptNextReadback = false;
+              controls.corruptOnNextRead = true;
+            }
+          }
           log.push("transaction-complete");
+          transactionEvents.push({ type: "complete", id: tx.id });
           queueMicrotask(() => tx.oncomplete?.({ target: tx }));
         }
       };
       tx.objectStore = () => ({
         get(key) {
           log.push("get");
+          transactionEvents.push({ type: "get", id: tx.id, key });
           const request = {};
           tx.pending += 1;
           queueMicrotask(() => {
-            request.result = rows.get(key);
+            const staged = [...tx.staged].reverse().find(write => write.key === key);
+            request.result = staged
+              ? (staged.kind === "put" ? staged.value : undefined)
+              : rows.get(key);
+            if (controls.corruptOnNextRead && request.result) {
+              controls.corruptOnNextRead = false;
+              request.result = structuredClone(request.result);
+              request.result.payloadDigest = "sha256:readback-mismatch";
+            }
             request.onsuccess?.({ target: request });
             tx.pending -= 1;
-            finish();
+            setImmediate(finish);
           });
           return request;
         },
         put(row) {
           log.push("put");
+          transactionEvents.push({ type: "put", id: tx.id, key: row.contentDigest });
           const request = {};
+          const failure = controls.failNextPut;
+          controls.failNextPut = null;
           tx.pending += 1;
           queueMicrotask(() => {
-            rows.set(row.contentDigest, structuredClone(row));
+            if (failure === "quota" || failure === "write") {
+              const error = new Error(`injected ${failure} fault`);
+              error.name = failure === "quota" ? "QuotaExceededError" : "UnknownError";
+              error.code = failure;
+              request.error = error;
+              tx.error = error;
+              tx.abortOnFinish = true;
+              request.onerror?.({ target: request });
+              tx.pending -= 1;
+              setImmediate(finish);
+              return;
+            }
+            tx.staged.push({ kind: "put", key: row.contentDigest, value: structuredClone(row) });
             request.result = row.contentDigest;
             request.onsuccess?.({ target: request });
             tx.pending -= 1;
-            finish();
+            if (failure === "abort") tx.abortOnFinish = true;
+            setImmediate(finish);
           });
           return request;
         },
         delete(key) {
           log.push("delete");
+          transactionEvents.push({ type: "delete", id: tx.id, key });
           const request = {};
           tx.pending += 1;
           queueMicrotask(() => {
-            rows.delete(key);
+            tx.staged.push({ kind: "delete", key });
             request.onsuccess?.({ target: request });
             tx.pending -= 1;
-            finish();
+            setImmediate(finish);
           });
           return request;
         },
       });
       tx.abort = () => {
-        tx.settled = true;
-        queueMicrotask(() => tx.onabort?.({ target: tx }));
+        tx.abortOnFinish = true;
+        setImmediate(finish);
       };
-      queueMicrotask(finish);
+      setImmediate(finish);
       return tx;
     },
     close() {},
   };
-  return {
+  const indexedDB = {
     rows,
+    transactionEvents,
+    get failNextOpen() { return controls.failNextOpen; },
+    set failNextOpen(value) { controls.failNextOpen = value; },
+    get failNextPut() { return controls.failNextPut; },
+    set failNextPut(value) { controls.failNextPut = value; },
+    get corruptNextReadback() { return controls.corruptNextReadback; },
+    set corruptNextReadback(value) { controls.corruptNextReadback = value; },
     open() {
       const request = {};
       queueMicrotask(() => {
+        if (indexedDB.failNextOpen) {
+          indexedDB.failNextOpen = false;
+          request.error = new Error("injected open failure");
+          request.onerror?.({ target: request });
+          return;
+        }
         request.result = db;
         if (!initialized) {
           initialized = true;
@@ -127,6 +189,7 @@ function makeIndexedDb(log) {
       return request;
     },
   };
+  return indexedDB;
 }
 
 class FakeAudioContext {
@@ -494,4 +557,63 @@ test("incompatible identity, version, extent, and corrupt payloads are refused b
     assert.equal(harness.bridge._lfweb_advance_call_count(), 0, `${label} must refuse before positive guest advance`);
     assert.deepEqual(harness.indexedDB.rows.get(contentDigest), preserved, `${label} preserves the row`);
   }
+});
+
+test("quota rejection preserves the saved row and exposes failure while guest time advances", async () => {
+  const harness = makeHarness();
+  const fileBytes = Uint8Array.of(21, 22, 23);
+  const contentDigest = `sha256:${await sha256(fileBytes)}`;
+  const payload = new Uint8Array(34_816).fill(0x49);
+  const row = {
+    contentDigest,
+    identity: {
+      contentDigest,
+      coreId: "muhtari",
+      coreBuildId: "muhtari-fixture-build",
+      libfuturoBuildId: "libfuturo-fixture-build",
+      apiRevision: 8,
+      behaviorRevision: 6,
+      profileId: "muhtari-ntsc-v2",
+      configurationId: "muhtari-ntsc-battery-diagnostic",
+      mediaIdentity: "muhtari-battery-v1",
+      mediaExtentBytes: 34_816,
+      envelopeVersion: 1,
+    },
+    envelopeVersion: 1,
+    hostRevision: 5,
+    payload,
+    payloadDigest: await sha256(payload),
+  };
+  const accepted = structuredClone(row);
+  harness.indexedDB.rows.set(contentDigest, row);
+  harness.elements.get("#content-file").files = [{
+    size: fileBytes.length,
+    async arrayBuffer() { return fileBytes.buffer; },
+  }];
+  harness.elements.get("#content-file").dispatch("change");
+  await settle();
+  harness.indexedDB.failNextPut = "quota";
+  const unhandledRejections = [];
+  const captureUnhandled = error => unhandledRejections.push(error);
+  process.on("unhandledRejection", captureUnhandled);
+
+  harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  await settle();
+  process.off("unhandledRejection", captureUnhandled);
+
+  assert.equal(unhandledRejections.length, 0,
+    `IndexedDB request failure must not leave a transaction promise unhandled: ${unhandledRejections[0]?.message ?? ""}`);
+  const host = harness.window.LibFuturoHost.report();
+  assert.deepEqual(harness.indexedDB.rows.get(contentDigest), accepted,
+    "the prior committed row survives quota rejection");
+  assert.equal(host.progress, 1, "guest advancement does not wait for IndexedDB");
+  assert.equal(host.started, true);
+  assert.equal(host.battery_save_status, "failed");
+  assert.equal(host.battery_save_acknowledged_revision, 5);
+  assert.match(harness.elements.get("#status").textContent, /save failed/i,
+    "the accessible live status reports the storage failure");
+  const put = harness.indexedDB.transactionEvents.find(event => event.type === "put");
+  const compare = harness.indexedDB.transactionEvents.find(event => event.type === "get" && event.id === put?.id);
+  assert.ok(put && compare, "revision comparison and put use the same readwrite transaction");
+  assert.equal(harness.indexedDB.transactionEvents.find(event => event.id === put.id)?.mode, "readwrite");
 });
