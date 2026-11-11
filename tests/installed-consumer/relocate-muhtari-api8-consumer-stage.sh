@@ -13,38 +13,56 @@ ctest_bin=$9
 root_dir=${10}
 build_dir=${11}
 
+configure_consumer() {
+  if [ "$(uname -s)" = Darwin ]; then
+    "$cmake_bin" "$@" \
+      -DCMAKE_OSX_ARCHITECTURES=arm64 \
+      "-DCMAKE_OSX_SYSROOT=$osx_sysroot"
+  else
+    "$cmake_bin" "$@"
+  fi
+}
+
+reject_cross_target_settings() {
+  cache_file=$1
+  for target_cache_key in CMAKE_TOOLCHAIN_FILE CMAKE_C_COMPILER_TARGET \
+      CMAKE_CXX_COMPILER_TARGET CMAKE_CROSSCOMPILING_EMULATOR; do
+    if grep -Eq "^${target_cache_key}:[^=]+=.+$" "$cache_file"; then
+      echo "muhtari api8 relocation: downstream configure rejects nonempty $target_cache_key" >&2
+      exit 3
+    fi
+  done
+}
+
 mkdir -p "$conflict_dir" "$consumer_dir"
-if ! "$cmake_bin" -S "$source_dir" -B "$conflict_dir" \
+if ! configure_consumer -S "$source_dir" -B "$conflict_dir" \
   -DCMAKE_BUILD_TYPE=Debug \
   -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
   "-DCMAKE_C_COMPILER=$c_compiler" \
-  -DCMAKE_OSX_ARCHITECTURES=arm64 \
-  "-DCMAKE_OSX_SYSROOT=$osx_sysroot" \
   "-DCMAKE_PREFIX_PATH=$ambient_prefix" \
   -DCMAKE_FIND_PACKAGE_NO_PACKAGE_REGISTRY=ON \
   "-DEXPECTED_INSTALL_PREFIX=$moved_prefix" \
   -DEXPECTED_MUHTARI_ENABLED=ON \
   -DEXPECTED_MUHTARI_API_REVISION=8 \
-  -DEXPECTED_MUHTARI_VERSION=0.11.1 \
-  -DEXPECTED_MUHTARI_SOURCE_REVISION=d58f125297c4d63a7a8108112a5eafff6f53a76a \
+  -DEXPECTED_MUHTARI_VERSION=0.12.0 \
+  -DEXPECTED_MUHTARI_SOURCE_REVISION=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a \
   -DLIBFUTURO_PRELOADED_CORE_CONFLICT=muhtari; then
   echo 'muhtari api8 relocation: preloaded Muhtari target was not safely rejected' >&2
   exit 8
 fi
 
-"$cmake_bin" -S "$source_dir" -B "$consumer_dir" \
+configure_consumer -S "$source_dir" -B "$consumer_dir" \
   -DCMAKE_BUILD_TYPE=Debug \
   -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
   "-DCMAKE_C_COMPILER=$c_compiler" \
-  -DCMAKE_OSX_ARCHITECTURES=arm64 \
-  "-DCMAKE_OSX_SYSROOT=$osx_sysroot" \
   "-DCMAKE_PREFIX_PATH=$ambient_prefix" \
   -DCMAKE_FIND_PACKAGE_NO_PACKAGE_REGISTRY=ON \
   "-DEXPECTED_INSTALL_PREFIX=$moved_prefix" \
   -DEXPECTED_MUHTARI_ENABLED=ON \
   -DEXPECTED_MUHTARI_API_REVISION=8 \
-  -DEXPECTED_MUHTARI_VERSION=0.11.1 \
-  -DEXPECTED_MUHTARI_SOURCE_REVISION=d58f125297c4d63a7a8108112a5eafff6f53a76a
+  -DEXPECTED_MUHTARI_VERSION=0.12.0 \
+  -DEXPECTED_MUHTARI_SOURCE_REVISION=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a
+reject_cross_target_settings "$consumer_dir/CMakeCache.txt"
 
 inventory="$consumer_dir/ctest-inventory.json"
 "$ctest_bin" --test-dir "$consumer_dir" --show-only=json-v1 > "$inventory"
@@ -62,6 +80,30 @@ if [ -n "$missing" ]; then
 fi
 
 "$cmake_bin" --build "$consumer_dir" --target muhtari_api8_consumer
+case "$(uname -s)/$(uname -m)" in
+  Linux/x86_64)
+    target_header=$(readelf -h "$consumer_dir/muhtari_api8_consumer")
+    if ! printf '%s\n' "$target_header" | grep -Eq '^[[:space:]]*Class:[[:space:]]+ELF64$' ||
+       ! printf '%s\n' "$target_header" | grep -Eq \
+         '^[[:space:]]*Machine:[[:space:]]+Advanced Micro Devices X86-64$'; then
+      echo 'muhtari api8 relocation: downstream consumer must be ELF64 x86_64' >&2
+      exit 4
+    fi
+    ;;
+  Darwin/arm64)
+    lipo_path=$(xcrun --find lipo)
+    target_arches=$("$lipo_path" -archs "$consumer_dir/muhtari_api8_consumer")
+    if [ "$target_arches" != arm64 ] ||
+       ! file "$consumer_dir/muhtari_api8_consumer" | grep -q 'Mach-O 64-bit executable arm64'; then
+      echo 'muhtari api8 relocation: downstream consumer must be Mach-O arm64' >&2
+      exit 4
+    fi
+    ;;
+  *)
+    echo "muhtari api8 relocation: unsupported downstream target $(uname -s)/$(uname -m)" >&2
+    exit 4
+    ;;
+esac
 link_file="$consumer_dir/CMakeFiles/muhtari_api8_consumer.dir/link.txt"
 compile_file="$consumer_dir/compile_commands.json"
 if [ ! -s "$link_file" ] || [ ! -s "$compile_file" ] ||

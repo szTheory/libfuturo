@@ -1,13 +1,28 @@
 cmake_minimum_required(VERSION 3.25)
 
 foreach(_required_var IN ITEMS PROJECT_ROOT PACKAGE_TEST_ROOT
-    PACKAGE_C_COMPILER PACKAGE_OSX_ARCHITECTURES PACKAGE_OSX_SYSROOT
-    PACKAGE_API8_BUILD PACKAGE_API8_PREFIX)
+    PACKAGE_C_COMPILER PACKAGE_API8_BUILD PACKAGE_API8_PREFIX)
   if(NOT DEFINED ${_required_var} OR "${${_required_var}}" STREQUAL "")
     message(FATAL_ERROR
       "muhtari_api8_package_modes: required variable ${_required_var} is missing")
   endif()
 endforeach()
+
+if("${CMAKE_HOST_SYSTEM_NAME}" STREQUAL "Darwin")
+  if(NOT "${PACKAGE_OSX_ARCHITECTURES}" STREQUAL "arm64" OR
+     "${PACKAGE_OSX_SYSROOT}" STREQUAL "")
+    message(FATAL_ERROR
+      "muhtari_api8_package_modes: Darwin checks require the configured arm64 SDK (architectures='${PACKAGE_OSX_ARCHITECTURES}', sysroot='${PACKAGE_OSX_SYSROOT}')")
+  endif()
+  set(_platform_args
+    "-DCMAKE_OSX_ARCHITECTURES=arm64"
+    "-DCMAKE_OSX_SYSROOT=${PACKAGE_OSX_SYSROOT}")
+elseif("${CMAKE_HOST_SYSTEM_NAME}" STREQUAL "Linux")
+  set(_platform_args)
+else()
+  message(FATAL_ERROR
+    "muhtari_api8_package_modes: unsupported native host ${CMAKE_HOST_SYSTEM_NAME}")
+endif()
 
 string(RANDOM LENGTH 12 ALPHABET 0123456789abcdef _scratch_suffix)
 set(_scratch_root
@@ -43,8 +58,7 @@ function(configure_package_consumer label install_prefix expected_api
     "-DEXPECTED_MUHTARI_SOURCE_REVISION=${expected_source}"
     "-DCMAKE_BUILD_TYPE=Debug"
     "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
-    "-DCMAKE_OSX_ARCHITECTURES=${PACKAGE_OSX_ARCHITECTURES}"
-    "-DCMAKE_OSX_SYSROOT=${PACKAGE_OSX_SYSROOT}"
+    ${_platform_args}
   )
   file(READ "${consumer_build}/package-resolution.txt" _resolution)
   foreach(_expected_line IN ITEMS
@@ -66,8 +80,7 @@ run_checked("default-off API 8-selector configure" 300
   "${CMAKE_COMMAND}" -S "${PROJECT_ROOT}" -B "${_disabled_build}"
   -DCMAKE_BUILD_TYPE=Debug
   "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
-  "-DCMAKE_OSX_ARCHITECTURES=${PACKAGE_OSX_ARCHITECTURES}"
-  "-DCMAKE_OSX_SYSROOT=${PACKAGE_OSX_SYSROOT}"
+  ${_platform_args}
   -DLIBFUTURO_ENABLE_MUHTARI=OFF
   -DLIBFUTURO_MUHTARI_API_REVISION=8
 )
@@ -97,8 +110,7 @@ run_checked("default-off API 8-selector consumer configure" 60
   -DEXPECTED_MUHTARI_SOURCE_REVISION=
   -DLIBFUTURO_CONSUMER_PACKAGE_ONLY=ON
   "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
-  "-DCMAKE_OSX_ARCHITECTURES=${PACKAGE_OSX_ARCHITECTURES}"
-  "-DCMAKE_OSX_SYSROOT=${PACKAGE_OSX_SYSROOT}")
+  ${_platform_args})
 run_checked("default-off API 8-selector consumer build" 60
   "${CMAKE_COMMAND}" --build "${_disabled_consumer}"
   --target muhtari_disabled_consumer --parallel 2)
@@ -120,8 +132,7 @@ execute_process(
   COMMAND "${CMAKE_COMMAND}" -S "${PROJECT_ROOT}" -B "${_invalid_build}"
     -DCMAKE_BUILD_TYPE=Debug
     "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
-    "-DCMAKE_OSX_ARCHITECTURES=${PACKAGE_OSX_ARCHITECTURES}"
-    "-DCMAKE_OSX_SYSROOT=${PACKAGE_OSX_SYSROOT}"
+    ${_platform_args}
     -DLIBFUTURO_ENABLE_MUHTARI=OFF
     -DLIBFUTURO_MUHTARI_API_REVISION=9
   RESULT_VARIABLE _invalid_result
@@ -148,8 +159,7 @@ run_checked("API 7 configure" 300
   "${CMAKE_COMMAND}" -S "${PROJECT_ROOT}" -B "${_api7_build}"
   -DCMAKE_BUILD_TYPE=Debug
   "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
-  "-DCMAKE_OSX_ARCHITECTURES=${PACKAGE_OSX_ARCHITECTURES}"
-  "-DCMAKE_OSX_SYSROOT=${PACKAGE_OSX_SYSROOT}"
+  ${_platform_args}
   -DLIBFUTURO_ENABLE_MUHTARI=ON
   -DLIBFUTURO_MUHTARI_API_REVISION=7)
 run_checked("API 7 library build" 180
@@ -161,8 +171,8 @@ configure_package_consumer(API7 "${_api7_prefix}" 7 0.10.0
   d5fd241e3f4d701d73867cc2e465c56a6fe6793d "${_api7_consumer}")
 
 set(_api8_consumer "${_scratch_root}/api8-consumer")
-configure_package_consumer(API8 "${PACKAGE_API8_PREFIX}" 8 0.11.1
-  d58f125297c4d63a7a8108112a5eafff6f53a76a "${_api8_consumer}")
+configure_package_consumer(API8 "${PACKAGE_API8_PREFIX}" 8 0.12.0
+  363b2e338f69ad7a71c4c7df93f76eea6e6fed0a "${_api8_consumer}")
 run_checked("API 8 downstream consumer build" 90
   "${CMAKE_COMMAND}" --build "${_api8_consumer}"
   --target muhtari_api8_consumer --parallel 2)
@@ -171,7 +181,7 @@ run_checked("API 8 downstream consumer profile" 45
   -R "^muhtari_api8_profile$" --output-on-failure --verbose --no-tests=error)
 set(_api8_output "${_stdout}\n${_stderr}")
 string(FIND "${_api8_output}"
-  "muhtari_api8_profile: source=d58f125297c4d63a7a8108112a5eafff6f53a76a version=0.11.1 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass"
+  "muhtari_api8_profile: source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a version=0.12.0 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass"
   _api8_marker)
 if(_api8_marker EQUAL -1)
   message(FATAL_ERROR
@@ -190,12 +200,11 @@ run_checked("foreign Muhtari config rejection" 90
   "-DEXPECTED_INSTALL_PREFIX=${PACKAGE_API8_PREFIX}"
   -DEXPECTED_MUHTARI_ENABLED=ON
   -DEXPECTED_MUHTARI_API_REVISION=8
-  -DEXPECTED_MUHTARI_VERSION=0.11.1
-  -DEXPECTED_MUHTARI_SOURCE_REVISION=d58f125297c4d63a7a8108112a5eafff6f53a76a
+  -DEXPECTED_MUHTARI_VERSION=0.12.0
+  -DEXPECTED_MUHTARI_SOURCE_REVISION=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a
   "-Dmuhtari_DIR=${_foreign_config}"
   "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
-  "-DCMAKE_OSX_ARCHITECTURES=${PACKAGE_OSX_ARCHITECTURES}"
-  "-DCMAKE_OSX_SYSROOT=${PACKAGE_OSX_SYSROOT}")
+  ${_platform_args})
 file(READ "${_foreign_config_consumer}/package-resolution.txt"
   _foreign_config_resolution)
 string(FIND "${_foreign_config_resolution}"
@@ -213,12 +222,11 @@ run_checked("foreign Muhtari archive rejection" 90
   "-DEXPECTED_INSTALL_PREFIX=${PACKAGE_API8_PREFIX}"
   -DEXPECTED_MUHTARI_ENABLED=ON
   -DEXPECTED_MUHTARI_API_REVISION=8
-  -DEXPECTED_MUHTARI_VERSION=0.11.1
-  -DEXPECTED_MUHTARI_SOURCE_REVISION=d58f125297c4d63a7a8108112a5eafff6f53a76a
+  -DEXPECTED_MUHTARI_VERSION=0.12.0
+  -DEXPECTED_MUHTARI_SOURCE_REVISION=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a
   -DLIBFUTURO_PRELOADED_CORE_CONFLICT=muhtari
   "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
-  "-DCMAKE_OSX_ARCHITECTURES=${PACKAGE_OSX_ARCHITECTURES}"
-  "-DCMAKE_OSX_SYSROOT=${PACKAGE_OSX_SYSROOT}")
+  ${_platform_args})
 set(_foreign_archive_output "${_stdout}\n${_stderr}")
 string(FIND "${_foreign_archive_output}"
   "core_identity_conflict: core=muhtari rejected=pass"
