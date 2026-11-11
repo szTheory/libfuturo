@@ -36,14 +36,14 @@ Every v2 requirement will be assigned to exactly one phase in the [v2.0 roadmap]
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| BROWSER-01 | TBD | Pending |
-| BROWSER-05 | TBD | Pending |
-| BROWSER-06 | TBD | Pending |
-| BROWSER-07 | TBD | Pending |
-| VERIFY-03 | TBD | Pending |
-| DOC-02 | TBD | Pending |
+| BROWSER-01 | Phase 4 | Pending |
+| BROWSER-05 | Phase 4 | Pending |
+| BROWSER-06 | Phase 4 | Pending |
+| BROWSER-07 | Phase 4 | Pending |
+| VERIFY-03 | Phase 5 | Pending |
+| DOC-02 | Phase 5 | Pending |
 
-**Coverage:** 6 v2 requirements; phase mapping pending roadmap creation.
+**Coverage:** 6 v2 requirements; 6 mapped; 0 unmapped; 0 duplicate phase assignments.
 
 ---
 *Requirements defined: 2026-11-10*  
