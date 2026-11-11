@@ -43,8 +43,9 @@ static const uint8_t lf_muhtari_fixture_program[] = {
     0x8DU, 0x20U, 0x00U, 0x4CU, 0x0EU, 0xC0U
 };
 
-/* Original A78-v1 image: one linear 16 KiB ROM, NTSC, two joystick ports,
-   reset vector at $C000, and no external BIOS or firmware. */
+/* Project-owned A78-v1 image: one linear 16 KiB ROM, two joystick ports,
+   reset vector at $C000, and no external BIOS or firmware. The selected
+   LibFuturo profile supplies an explicit region override at load time. */
 static inline size_t lf_build_muhtari_fixture(uint8_t *destination,
                                                size_t capacity) {
   static const uint8_t magic[9] = {'A', 'T', 'A', 'R', 'I', '7', '8', '0', '0'};
