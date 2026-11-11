@@ -184,9 +184,12 @@ mkdir -p "$evidence_root/artifacts/moved-prefix" \
 cp -R "$moved_prefix/." "$evidence_root/artifacts/moved-prefix/"
 cp "$consumer_build/muhtari_api8_consumer" \
   "$evidence_root/artifacts/installed-consumer/muhtari_api8_consumer"
+cp "$consumer_build/muhtari_api8_pal_consumer" \
+  "$evidence_root/artifacts/installed-consumer/muhtari_api8_pal_consumer"
 for source_file in \
   CMakeLists.txt muhtari_snapshot.c muhtari_fixture.h \
   muhtari_snapshot_fixture.h muhtari_snapshot_oracle.h \
+  muhtari_pal.c muhtari_pal_oracle.h \
   muhtari_snapshot_host.h muhtari_snapshot_faults.h \
   muhtari_fresh_process_supervisor.sh \
   muhtari_fresh_process_oracle_controls.sh process-tree-cleanup.sh; do
@@ -325,12 +328,18 @@ muhtari_normalized_hash=$(normalized_archive_sha256 \
   "$evidence_root/artifacts/moved-prefix/lib/libmuhtari.a" "$ranlib_bin")
 consumer_hash=$(hash_named_file "$consumer_build/muhtari_api8_consumer" \
   "$evidence_root/artifacts/installed-consumer/muhtari_api8_consumer")
+pal_consumer_hash=$(hash_named_file "$consumer_build/muhtari_api8_pal_consumer" \
+  "$evidence_root/artifacts/installed-consumer/muhtari_api8_pal_consumer")
 fixture_generator_hash=$(sha256_file \
   "$evidence_root/artifacts/installed-test-sources/muhtari_snapshot_fixture.h")
 fixture_base_hash=$(sha256_file \
   "$evidence_root/artifacts/installed-test-sources/muhtari_fixture.h")
 consumer_source_hash=$(sha256_file \
   "$evidence_root/artifacts/installed-test-sources/muhtari_snapshot.c")
+pal_consumer_source_hash=$(sha256_file \
+  "$evidence_root/artifacts/installed-test-sources/muhtari_pal.c")
+pal_oracle_hash=$(sha256_file \
+  "$evidence_root/artifacts/installed-test-sources/muhtari_pal_oracle.h")
 snapshot_oracle_hash=$(sha256_file \
   "$evidence_root/artifacts/installed-test-sources/muhtari_snapshot_oracle.h")
 supervisor_hash=$(sha256_file \
@@ -370,6 +379,8 @@ link_audit_hash=$(sha256_file "$evidence_root/installed-link-audit.txt")
   printf 'replay_battery_sha256=495ead1f5e803049666b25490aa47495e529eda7c8516eb3513947b403b4a583\n'
   printf 'snapshot_r2_battery_sha256=036d171c7642abeb0acc3670afc5a67422bf028b0086d0d8720a95985fdfdb64\n'
   printf 'fixture_bytes=%s\nfixture_sha256=sha256:%s\n' "$fixture_bytes" "$fixture_digest"
+  printf 'pal_profile=muhtari-pal-v1\npal_configuration=muhtari-pal-joystick-default\n'
+  printf 'pal_fixture_bytes=%s\npal_fixture_sha256=sha256:%s\n' "$fixture_bytes" "$fixture_digest"
   printf 'fixture_generator_ref=artifacts/installed-test-sources/muhtari_snapshot_fixture.h\n'
   printf 'fixture_generator_sha256=sha256:%s\n' "$fixture_generator_hash"
   printf 'fixture_base_ref=artifacts/installed-test-sources/muhtari_fixture.h\nfixture_base_sha256=sha256:%s\n' "$fixture_base_hash"
@@ -383,6 +394,9 @@ link_audit_hash=$(sha256_file "$evidence_root/installed-link-audit.txt")
   printf 'muhtari_ref=artifacts/moved-prefix/lib/libmuhtari.a\nmuhtari_sha256=sha256:%s\n' "$muhtari_hash"
   printf 'muhtari_normalized_sha256=sha256:%s\n' "$muhtari_normalized_hash"
   printf 'consumer_ref=artifacts/installed-consumer/muhtari_api8_consumer\nconsumer_sha256=sha256:%s\n' "$consumer_hash"
+  printf 'pal_consumer_ref=artifacts/installed-consumer/muhtari_api8_pal_consumer\npal_consumer_sha256=sha256:%s\n' "$pal_consumer_hash"
+  printf 'pal_consumer_source_ref=artifacts/installed-test-sources/muhtari_pal.c\npal_consumer_source_sha256=sha256:%s\n' "$pal_consumer_source_hash"
+  printf 'pal_oracle_ref=artifacts/installed-test-sources/muhtari_pal_oracle.h\npal_oracle_sha256=sha256:%s\n' "$pal_oracle_hash"
   printf 'libfuturo_config_ref=artifacts/moved-prefix/lib/cmake/libfuturo/libfuturoConfig.cmake\nlibfuturo_config_sha256=sha256:%s\n' "$libfuturo_config_hash"
   printf 'muhtari_config_ref=artifacts/moved-prefix/lib/cmake/muhtari/muhtariConfig.cmake\nmuhtari_config_sha256=sha256:%s\n' "$muhtari_config_hash"
   printf 'nesturbator_config_ref=artifacts/moved-prefix/lib/cmake/nesturbator/nesturbatorConfig.cmake\nnesturbator_config_sha256=sha256:%s\n' "$nesturbator_config_hash"
@@ -399,7 +413,7 @@ link_audit_hash=$(sha256_file "$evidence_root/installed-link-audit.txt")
   printf 'isolation=checkout,build unavailable during downstream configure,build,ctest\n'
   printf 'outer_install_seconds=%s\nouter_configure_build_ctest_seconds=%s\n' \
     "$install_elapsed" "$stage_elapsed"
-  expected_tests='muhtari_api8_profile muhtari_api8_fixture_boundary muhtari_api8_fixture_oracle_controls muhtari_api8_snapshot_contract muhtari_api8_installed_fresh_process muhtari_api8_installed_oracle_controls'
+  expected_tests='muhtari_api8_profile muhtari_api8_installed_pal_profile muhtari_api8_fixture_boundary muhtari_api8_fixture_oracle_controls muhtari_api8_snapshot_contract muhtari_api8_installed_fresh_process muhtari_api8_installed_oracle_controls'
   for test_name in $expected_tests; do
     printf 'test_result=%s|passed\n' "$test_name"
   done
@@ -417,5 +431,5 @@ report_hash=$(sha256_file "$evidence_root/installed-route.report")
 printf 'report_sha256=sha256:%s\n' "$report_hash" \
   > "$evidence_root/installed-route-report-identity.txt"
 
-printf 'muhtari_api8_relocated_consumer: route=installed tests=6 result=pass report=installed-route.report report_sha256=sha256:%s run_id=%s\n' \
+printf 'muhtari_api8_relocated_consumer: route=installed tests=7 result=pass report=installed-route.report report_sha256=sha256:%s run_id=%s\n' \
   "$report_hash" "$run_id"

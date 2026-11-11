@@ -66,8 +66,8 @@ reject_cross_target_settings "$consumer_dir/CMakeCache.txt"
 
 inventory="$consumer_dir/ctest-inventory.json"
 "$ctest_bin" --test-dir "$consumer_dir" --show-only=json-v1 > "$inventory"
-expected_tests="muhtari_api8_profile muhtari_api8_fixture_boundary muhtari_api8_fixture_oracle_controls muhtari_api8_snapshot_contract muhtari_api8_installed_fresh_process muhtari_api8_installed_oracle_controls"
-test_regex='^(muhtari_api8_profile|muhtari_api8_fixture_boundary|muhtari_api8_fixture_oracle_controls|muhtari_api8_snapshot_contract|muhtari_api8_installed_fresh_process|muhtari_api8_installed_oracle_controls)$'
+expected_tests="muhtari_api8_profile muhtari_api8_installed_pal_profile muhtari_api8_fixture_boundary muhtari_api8_fixture_oracle_controls muhtari_api8_snapshot_contract muhtari_api8_installed_fresh_process muhtari_api8_installed_oracle_controls"
+test_regex='^(muhtari_api8_profile|muhtari_api8_installed_pal_profile|muhtari_api8_fixture_boundary|muhtari_api8_fixture_oracle_controls|muhtari_api8_snapshot_contract|muhtari_api8_installed_fresh_process|muhtari_api8_installed_oracle_controls)$'
 missing=
 for test_name in $expected_tests; do
   if ! grep -Fq "\"$test_name\"" "$inventory"; then
@@ -79,7 +79,8 @@ if [ -n "$missing" ]; then
   exit 21
 fi
 
-"$cmake_bin" --build "$consumer_dir" --target muhtari_api8_consumer
+"$cmake_bin" --build "$consumer_dir" --target \
+  muhtari_api8_consumer muhtari_api8_pal_consumer
 case "$(uname -s)/$(uname -m)" in
   Linux/x86_64)
     target_header=$(readelf -h "$consumer_dir/muhtari_api8_consumer")
@@ -105,16 +106,23 @@ case "$(uname -s)/$(uname -m)" in
     ;;
 esac
 link_file="$consumer_dir/CMakeFiles/muhtari_api8_consumer.dir/link.txt"
+pal_link_file="$consumer_dir/CMakeFiles/muhtari_api8_pal_consumer.dir/link.txt"
 compile_file="$consumer_dir/compile_commands.json"
-if [ ! -s "$link_file" ] || [ ! -s "$compile_file" ] ||
+if [ ! -s "$link_file" ] || [ ! -s "$pal_link_file" ] ||
+   [ ! -s "$compile_file" ] ||
    ! grep -Fq "$moved_prefix/lib/liblibfuturo.a" "$link_file" ||
    ! grep -Fq "$moved_prefix/lib/libmuhtari.a" "$link_file" ||
    ! grep -Fq "$moved_prefix/lib/libnesturbator.a" "$link_file" ||
+   ! grep -Fq "$moved_prefix/lib/liblibfuturo.a" "$pal_link_file" ||
+   ! grep -Fq "$moved_prefix/lib/libmuhtari.a" "$pal_link_file" ||
+   ! grep -Fq "$moved_prefix/lib/libnesturbator.a" "$pal_link_file" ||
    ! grep -Fq "$moved_prefix/include" "$compile_file" ||
    grep -Fq "$root_dir" "$compile_file" ||
    grep -Fq "$build_dir" "$compile_file" ||
    grep -Fq "$root_dir" "$link_file" ||
-   grep -Fq "$build_dir" "$link_file"; then
+   grep -Fq "$build_dir" "$link_file" ||
+   grep -Fq "$root_dir" "$pal_link_file" ||
+   grep -Fq "$build_dir" "$pal_link_file"; then
   echo 'muhtari api8 relocation: moved package link/compile path audit failed' >&2
   exit 9
 fi

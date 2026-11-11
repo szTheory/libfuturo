@@ -760,7 +760,7 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
   set_tests_properties(muhtari_api8_relocated_consumer PROPERTIES
     LABELS "muhtari-api8-installed"
     PASS_REGULAR_EXPRESSION
-      "muhtari_api8_relocated_consumer: route=installed tests=6 result=pass"
+      "muhtari_api8_relocated_consumer: route=installed tests=7 result=pass"
     TIMEOUT 1200
     RUN_SERIAL TRUE)
 endif()
