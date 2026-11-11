@@ -5,11 +5,11 @@ milestone_name: Muhtari API 8 Linux Qualification
 current_phase: 16
 current_phase_name: Muhtari API 8 Linux Qualification
 status: executing
-stopped_at: Completed 16-02-PLAN.md
-last_updated: "2026-11-11T13:55:05.266Z"
+stopped_at: Plan 16-02 review fixes committed; Phase 16 continues
+last_updated: "2026-11-11T14:13:58.896Z"
 last_activity: 2026-11-11
-last_activity_desc: Plan 16-02 completed; Phase 16 execution continues.
-state_head: ea18ce0496056d1400756cee2a361ec965ef0fdc
+last_activity_desc: Plan 16-02 review fixes committed; Phase 16 execution continues.
+state_head: 06c24742c75ce2284a5ef249e1da9acc212c2d3b
 progress:
   total_phases: 1
   completed_phases: 0
@@ -62,6 +62,7 @@ Progress: [░░░░░░░░░░] 0%
 - Standing authorization covers in-scope implementation, agent-run verification, review and recurring hosted LibFuturo CI. No sibling operations, hardware, broader support/portability/durability/authentication claim, software tag, release or publication is selected.
 - [Phase 16]: Only native Darwin/arm64 and Linux/x86_64 pairs pinned to Muhtari v0.12.0 are admissible.
 - [Phase 16]: Validator acceptance requires complete JUnit execution facts and source/installed artifact agreement; smoke fixtures are not product qualification.
+- [Phase 16]: Validator pairs require equal core archive digests and fixture/lifecycle claims matching each route's hashed CTest log.
 
 ### Pending Todos
 
@@ -81,8 +82,8 @@ Historical scope exclusions remain exclusions, not open v1.9 debt. Additional pr
 
 ## Session Continuity
 
-**Last session:** 2026-11-11T13:55:05.244Z
-**Stopped At:** Completed 16-02-PLAN.md
+**Last session:** 2026-11-11T14:13:55.154Z
+**Stopped At:** Plan 16-02 review fixes committed; Phase 16 continues
 **Next actor:** OpenGSD executes the remaining selected Phase 16 plans; no routine acknowledgment or maintainer-run UAT is needed.
 **Next command:** `$gsd-execute-phase 16 --ws machine-state --auto` — execute the remaining Phase 16 plans through canonical source/installed acceptance.
 **Resume File:** .planning/workstreams/machine-state/phases/16-muhtari-api-8-linux-qualification/16-03-PLAN.md

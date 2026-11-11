@@ -11,11 +11,11 @@ provides:
   - Exact API 8 source/installed report validation for current v0.12.0 evidence
 affects: [16-03, 16-04]
 actuals:
-  tokens: 13241
+  tokens: 14485
   tasks: 2
-  commits: 3
+  commits: 5
 plan_head_before: d5f6e09633ca8a89bb010870d6bc2f21deca9b5e
-plan_head_after: ea18ce0496056d1400756cee2a361ec965ef0fdc
+plan_head_after: 06c24742c75ce2284a5ef249e1da9acc212c2d3b
 tech-stack:
   added: []
   patterns:
@@ -38,6 +38,7 @@ key-files:
 key-decisions:
   - Only Linux/x86_64 and Darwin/arm64 pairs with Muhtari v0.12.0/source 363b2e338f69ad7a71c4c7df93f76eea6e6fed0a are accepted.
   - CTest inventory, JUnit execution status, package bytes, report identities, and lifecycle facts remain required together.
+  - Paired core archive digests must agree; fixture and ordered lifecycle claims must match each route's hashed CTest log.
 requirements-completed: []
 requirements-deferred: [SNAP-24, QUAL-05]
 coverage:
@@ -56,7 +57,7 @@ coverage:
         status: unknown
     human_judgment: false
   - id: D2
-    description: Validator accepts current positive report pairs for both tuples and rejects target, identity, incomplete-test, and artifact mutations.
+    description: Validator binds core archive identity plus fixture and ordered lifecycle claims to hashed CTest logs, and rejects target, identity, incomplete-test, and artifact mutations.
     requirement: QUAL-05
     verification:
       - kind: unit
@@ -76,7 +77,7 @@ status: complete
 
 # Phase 16 Plan 02: Portable Installed Consumer and Evidence Validator Summary
 
-The moved API 8 consumer now verifies the installed executable’s actual target format and architecture, while the validator accepts only current v0.12.0 evidence paired at Linux/x86_64 or Darwin/arm64.
+The moved API 8 consumer now verifies the installed executable’s actual target format and architecture, while the validator accepts only current v0.12.0 evidence paired at Linux/x86_64 or Darwin/arm64. Post-review fixes bind core archives, fixture identity, and lifecycle claims to paired reports and hashed CTest logs.
 
 ## Performance
 
@@ -97,13 +98,16 @@ The moved API 8 consumer now verifies the installed executable’s actual target
 1. **Task 1: Independently run the public A/B consumer from the moved installation** — `3b70388` (`feat`)
 2. **Task 2 RED: Add selected-target positive baselines and preserve classifier evidence** — `7fb48a5` (`test`)
 3. **Task 2 GREEN: Validate exact paired target evidence** — `ea18ce0` (`feat`)
+4. **Critical review fixes CR-01/CR-02** — `06c2474` (`fix`)
+
+**Earlier plan metadata commit:** `e357b4f` (`docs`)
 
 ## Verification
 
 - `./scripts/check-muhtari-api8.sh --focus installed` passed on native macOS arm64. Its report is `build/muhtari-api8/evidence/api8-20261111T132003Z-16723/installed-route.report`, with verified `Darwin/arm64`, CTest exit 0, and report digest `c5b87189f6b50186c3ea9f4fadf945231e017cfda897413b274227037967413f`.
 - The isolated Linux container sample passed the moved consumer and package-mode checks as a non-root process. It reported `Linux/x86_64` from the installed ELF binary and passed all six downstream registrations. The daemon was ARM and ran the linux/amd64 image through emulation, so this is sampling only. Evidence is preserved under `/private/tmp/libfuturo-api8-linux.JhgT7rLM/preserved-evidence/api8-20261111T132727Z-285/`; its report digest is `000a5c381fe934bd6a72d4cf2321d58e9e8eeff1a03e813c8c2a910205ef3bf9`.
-- `cmake -DPROJECT_ROOT=. -P tests/muhtari_api8_result_controls.cmake` passed with both positive target baselines and intended rejection reasons.
-- `./scripts/check-muhtari-api8.sh --focus evidence` passed 3/3: supervisor controls, `ValidateRequiredResults.cmake` wrapper smoke, and API 8 result controls.
+- `cmake -DPROJECT_ROOT=. -P tests/muhtari_api8_result_controls.cmake` passed with both positive target baselines, a rehashed installed-core substitution control, and consistent-report fixture/checkpoint mutations against unchanged hashed logs.
+- After the review fixes, `./scripts/check-muhtari-api8.sh --focus evidence` passed 3/3: supervisor controls, `ValidateRequiredResults.cmake` wrapper smoke, and API 8 result controls.
 - macOS and emulated Linux `--focus profile` package-mode checks passed. The first macOS package-mode attempt exposed that `CMAKE_HOST_SYSTEM_PROCESSOR` is empty in script mode; the incorrect assertion was removed while binary target verification remained. The failed attempt was diagnosed directly, then only the failed package-mode test was rerun and passed.
 
 ## TDD Evidence
@@ -122,6 +126,13 @@ The moved API 8 consumer now verifies the installed executable’s actual target
 - **Verification:** Focused package-mode check passed on macOS and in the Linux container sample.
 - **Committed in:** `3b70388`
 
+## Post-review fixes
+
+- **CR-01:** The source/installed pair now requires equal `libfuturo`, `nesturbator`, and `muhtari` archive digests. A control changes the installed Muhtari archive, updates its report digest and sidecar, and requires pair rejection.
+- **CR-02:** Each route now matches the two fixture-identity lines in its hashed CTest log against the report and compares the complete ordered raw/verified supervisor event sequence with that log, including checkpoint close/reopen. Controls change both reports consistently and refresh sidecars while keeping logs unchanged; both are rejected.
+- The synthetic source and installed core archives now contain identical bytes so positive pairs reflect the real copy relationship. Their CTest logs include the fixture and event sequence used by the same production validator.
+- **Commit:** `06c2474`. Direct controls and the focused evidence group passed after these changes.
+
 ## Issues Encountered
 
 - The initial Docker bind-mount attempt failed the permission-isolation check because the mounted path remained traversable after chmod; it stopped before downstream configure or scenarios and is not qualification evidence. A disposable container-native source copy allowed the non-root emulated sample to run with the original source/build paths unavailable.
@@ -139,4 +150,5 @@ Plan 16-03 can proceed. SNAP-24 and QUAL-05 remain incomplete until plan 16-04 e
 
 - Summary exists at the expected phase path.
 - Task 1, RED, and GREEN commits are ancestors of the current plan head; RED precedes GREEN.
-- Measured plan commits are 3, matching `plan_head_after`.
+- Task 1, RED, GREEN, and review-fix commits are ancestors of `plan_head_after`; RED precedes GREEN.
+- Measured plan commits are 5, matching `plan_head_after`.
