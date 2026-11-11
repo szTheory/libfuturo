@@ -6,12 +6,47 @@ endif()
 include("${PROJECT_ROOT}/cmake/ValidateMuhtariApi8Results.cmake")
 
 string(RANDOM LENGTH 12 ALPHABET 0123456789abcdef _nonce)
-set(_root "${CMAKE_CURRENT_BINARY_DIR}/muhtari-api8-result-controls-${_nonce}")
+set(_scratch_root "${CMAKE_CURRENT_BINARY_DIR}/muhtari-api8-result-controls-${_nonce}")
+set(_root "${_scratch_root}/linux")
 file(MAKE_DIRECTORY "${_root}/baseline")
 set(_source_report "${_root}/source-route.report")
 set(_installed_report "${_root}/installed-route.report")
 api8_create_smoke_fixture("${_root}" source "${_source_report}")
 api8_create_smoke_fixture("${_root}" installed "${_installed_report}")
+
+function(rewrite_smoke_fixture_tuple root route platform architecture)
+  set(_report_path "${root}/${route}-route.report")
+  file(READ "${_report_path}" _report)
+  string(REPLACE
+    "platform=Darwin\narchitecture=arm64\n"
+    "platform=${platform}\narchitecture=${architecture}\n"
+    _report "${_report}")
+  string(REPLACE
+    "muhtari_version=0.11.1\nmuhtari_source_revision=d58f125297c4d63a7a8108112a5eafff6f53a76a\n"
+    "muhtari_version=0.12.0\nmuhtari_source_revision=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\n"
+    _report "${_report}")
+  if(route STREQUAL "installed")
+    set(_resolution "${root}/installed/artifacts/package_resolution.dat")
+    file(READ "${_resolution}" _resolution_contents)
+    string(REPLACE
+      "muhtari-version=0.11.1\nmuhtari-source=d58f125297c4d63a7a8108112a5eafff6f53a76a"
+      "muhtari-version=0.12.0\nmuhtari-source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a"
+      _resolution_contents "${_resolution_contents}")
+    file(WRITE "${_resolution}" "${_resolution_contents}")
+    file(SHA256 "${_resolution}" _resolution_hash)
+    string(REGEX REPLACE
+      "package_resolution_sha256=sha256:[0-9a-f]+"
+      "package_resolution_sha256=sha256:${_resolution_hash}"
+      _report "${_report}")
+  endif()
+  file(WRITE "${_report_path}" "${_report}")
+  file(SHA256 "${_report_path}" _report_hash)
+  file(WRITE "${root}/${route}-route-report-identity.txt"
+    "report_sha256=sha256:${_report_hash}\n")
+endfunction()
+
+rewrite_smoke_fixture_tuple("${_root}" source Linux x86_64)
+rewrite_smoke_fixture_tuple("${_root}" installed Linux x86_64)
 file(COPY_FILE "${_source_report}" "${_root}/baseline/source-route.report")
 file(COPY_FILE "${_installed_report}" "${_root}/baseline/installed-route.report")
 file(COPY_FILE "${_root}/source-route-report-identity.txt"
@@ -24,6 +59,28 @@ execute_process(COMMAND "${CMAKE_COMMAND}" -E copy_directory
 execute_process(COMMAND "${CMAKE_COMMAND}" -E copy_directory
   "${_root}/installed/artifacts" "${_root}/baseline/installed-artifacts"
   COMMAND_ERROR_IS_FATAL ANY)
+
+api8_validate_pair("${_root}" "${_source_report}" "${_installed_report}"
+  api8-smoke _linux_baseline_valid _linux_baseline_reason)
+if(NOT _linux_baseline_valid)
+  message(FATAL_ERROR
+    "control Linux positive pair was rejected: ${_linux_baseline_reason}")
+endif()
+
+set(_darwin_root "${_scratch_root}/darwin")
+set(_darwin_source_report "${_darwin_root}/source-route.report")
+set(_darwin_installed_report "${_darwin_root}/installed-route.report")
+api8_create_smoke_fixture("${_darwin_root}" source "${_darwin_source_report}")
+api8_create_smoke_fixture("${_darwin_root}" installed "${_darwin_installed_report}")
+rewrite_smoke_fixture_tuple("${_darwin_root}" source Darwin arm64)
+rewrite_smoke_fixture_tuple("${_darwin_root}" installed Darwin arm64)
+api8_validate_pair("${_darwin_root}" "${_darwin_source_report}"
+  "${_darwin_installed_report}" api8-smoke _darwin_baseline_valid
+  _darwin_baseline_reason)
+if(NOT _darwin_baseline_valid)
+  message(FATAL_ERROR
+    "control Darwin positive pair was rejected: ${_darwin_baseline_reason}")
+endif()
 
 function(restore_pair)
   foreach(_name IN ITEMS source installed)
@@ -190,4 +247,4 @@ if(_missing_valid)
 endif()
 
 message(STATUS "muhtari_api8_result_controls: positive pair accepted; evidence mutations rejected result=pass")
-file(REMOVE_RECURSE "${_root}")
+file(REMOVE_RECURSE "${_scratch_root}")
