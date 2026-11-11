@@ -25,6 +25,64 @@
     return IDENTITY_FIELDS.every(field => left?.[field] === right?.[field]);
   }
 
+  function equalObservedValue(left, right, leftPairs = new Map(), rightPairs = new Map()) {
+    if (Object.is(left, right)) return true;
+    if (left === null || right === null || typeof left !== "object" || typeof right !== "object") {
+      return false;
+    }
+    const leftTag = Object.prototype.toString.call(left);
+    if (leftTag !== Object.prototype.toString.call(right)) return false;
+    if (leftPairs.has(left) || rightPairs.has(right)) {
+      return leftPairs.get(left) === right && rightPairs.get(right) === left;
+    }
+    leftPairs.set(left, right);
+    rightPairs.set(right, left);
+
+    if (leftTag === "[object Date]") {
+      return Object.is(Date.prototype.getTime.call(left), Date.prototype.getTime.call(right));
+    }
+    if (leftTag === "[object RegExp]") {
+      return left.source === right.source && left.flags === right.flags;
+    }
+    if (leftTag === "[object ArrayBuffer]") {
+      const leftBytes = new Uint8Array(left);
+      const rightBytes = new Uint8Array(right);
+      return leftBytes.length === rightBytes.length &&
+        leftBytes.every((byte, index) => byte === rightBytes[index]);
+    }
+    if (ArrayBuffer.isView(left)) {
+      if (!ArrayBuffer.isView(right) || left.constructor !== right.constructor ||
+          left.byteLength !== right.byteLength) return false;
+      const leftBytes = new Uint8Array(left.buffer, left.byteOffset, left.byteLength);
+      const rightBytes = new Uint8Array(right.buffer, right.byteOffset, right.byteLength);
+      return leftBytes.every((byte, index) => byte === rightBytes[index]);
+    }
+    if (leftTag === "[object Map]") {
+      if (left.size !== right.size) return false;
+      const leftEntries = Array.from(left.entries());
+      const rightEntries = Array.from(right.entries());
+      return leftEntries.every(([key, value], index) =>
+        equalObservedValue(key, rightEntries[index][0], leftPairs, rightPairs) &&
+        equalObservedValue(value, rightEntries[index][1], leftPairs, rightPairs));
+    }
+    if (leftTag === "[object Set]") {
+      if (left.size !== right.size) return false;
+      const leftValues = Array.from(left.values());
+      const rightValues = Array.from(right.values());
+      return leftValues.every((value, index) =>
+        equalObservedValue(value, rightValues[index], leftPairs, rightPairs));
+    }
+    if (Array.isArray(left) !== Array.isArray(right) ||
+        (Array.isArray(left) && left.length !== right.length) || leftTag !== "[object Object]" && !Array.isArray(left)) {
+      return false;
+    }
+    const leftKeys = Object.keys(left).sort();
+    const rightKeys = Object.keys(right).sort();
+    return leftKeys.length === rightKeys.length &&
+      leftKeys.every((key, index) => key === rightKeys[index] &&
+        equalObservedValue(left[key], right[key], leftPairs, rightPairs));
+  }
+
   function hasExactKeys(value, fields) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
     const keys = Object.keys(value);
@@ -229,7 +287,7 @@
             typeof observedToken !== "object" || observedToken === null ||
             !Object.prototype.hasOwnProperty.call(observedToken, "hasRevision") ||
             typeof observedToken.hasRevision !== "boolean" ||
-            !Object.prototype.hasOwnProperty.call(observedToken, "revisionJson")) {
+            !Object.prototype.hasOwnProperty.call(observedToken, "revision")) {
           throw Object.assign(new Error("no observed save row is selected"), { code: "refused" });
         }
         const database = await openDatabase(indexedDB);
@@ -241,13 +299,8 @@
             const current = await requestValue(objectStore.get(identity.contentDigest));
             const currentHasRevision = current !== null && current !== undefined &&
               Object.prototype.hasOwnProperty.call(Object(current), "hostRevision");
-            let currentRevisionJson = null;
-            if (currentHasRevision) {
-              try { currentRevisionJson = JSON.stringify(current.hostRevision) ?? "undefined"; } catch {}
-            }
             const sameObservedRevision = currentHasRevision === observedToken.hasRevision &&
-              (!currentHasRevision || Object.is(current.hostRevision, observedToken.revision) ||
-                (observedToken.revisionJson !== null && currentRevisionJson === observedToken.revisionJson));
+              (!currentHasRevision || equalObservedValue(current.hostRevision, observedToken.revision));
             if (!current || current.contentDigest !== identity.contentDigest || !sameObservedRevision) {
               try { transaction.abort(); } catch {}
               await done.catch(() => {});
