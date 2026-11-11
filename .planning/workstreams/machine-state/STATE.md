@@ -5,16 +5,16 @@ milestone_name: Muhtari API 8 Linux Qualification
 current_phase: 16
 current_phase_name: Muhtari API 8 Linux Qualification
 status: executing
-stopped_at: Plan 16-02 archive-path review fix committed and independently reviewed clean; Phase 16 continues
-last_updated: "2026-11-11T14:33:43Z"
+stopped_at: Completed 16-03-PLAN.md; Plan 16-04 next
+last_updated: "2026-11-11T14:59:56.293Z"
 last_activity: 2026-11-11
-last_activity_desc: Plan 16-02 archive-path evidence bypass fixed, re-reviewed clean, and focused evidence checks passed; Phase 16 execution continues.
-state_head: e3181bd9452011ac40d23c27244fd62d90160366
+last_activity_desc: Plan 16-03 workflow contract and scoped native guidance completed; hosted and full-route qualification remain with Plan 16-04.
+state_head: 87811d55cd96fac0d837eb0d28df30bbc7ae4a0f
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 4
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -30,9 +30,9 @@ See: [shared project context](../../PROJECT.md), [active roadmap](ROADMAP.md), [
 ## Current Position
 
 Phase: 16 (Muhtari API 8 Linux Qualification) — EXECUTING
-Plan: 3 of 4
+Plan: 4 of 4
 Status: Ready to execute
-Last activity: 2026-11-11 — Plan 16-02 completed; Phase 16 execution continues.
+Last activity: 2026-11-11 — Plan 16-03 completed; Plan 16-04 owns full-route and hosted qualification.
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -48,6 +48,7 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 16 P02 | 38min | 2 tasks | 6 files |
+| Phase 16 P03 | 21min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -64,17 +65,19 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 16]: Validator acceptance requires complete JUnit execution facts and source/installed artifact agreement; smoke fixtures are not product qualification.
 - [Phase 16]: Validator pairs require equal core archive digests and fixture/lifecycle claims matching each route's hashed CTest log.
 - [Phase 16]: Archive report references must match the exact source-build or moved-prefix artifacts; installed package configs stay under the moved prefix, and symlink-backed evidence paths are rejected.
+- [Phase 16]: The recurring API 8 Linux job accepts only the unfiltered canonical command in one least-privilege Ubuntu 24.04 job.
+- [Phase 16]: Native support guidance records the selected v0.12.0 route and keeps browser v0.11.1 evidence separate and explicit about pending qualification.
 
 ### Pending Todos
 
 - Continue authorized Phase 16 implementation, review and verification through the remaining plans.
-- Establish the authorized LibFuturo GitHub execution path for recurring Linux CI. Local Docker implementation and qualification can proceed independently; do not ask the maintainer to reproduce automated checks.
+- Run the exact-source Linux workflow through the existing authorized GitHub repository/PR path in Plan 16-04; prior browser-host runs are not Linux API 8 evidence.
 
 ### Blockers/Concerns
 
-- No configured Git remote exists in this checkout. CI-01 cannot be accepted without an actual passing authorized hosted run; record hosted execution as pending until access is established. This does not block local implementation or Docker checks.
+- CI-01 remains pending until a passing exact-source hosted Linux run. Plan 16-04 owns that run through the existing GitHub repository/PR trigger path; no hosted result is claimed here.
 - The separate Nesturbator v1.3 gameplay route remains blocked on its own release-bound receipt and qualification evidence. It is not a prerequisite for Phase 16 and no stop is lifted here.
-- v1.8 is completed and audited only at its recorded Muhtari v0.11.1/local macOS arm64 identity. The v0.12.0 macOS regression and full Linux source/installed route remain unrun product checks until Phase 16 executes.
+- v1.8 is completed and audited only at its recorded Muhtari v0.11.1/local macOS arm64 identity. The v0.12.0 full source/installed routes and API 7 regression remain unrun product checks for Plan 16-04.
 - Native cores remain trusted in-process. Orderly restart evidence does not establish crash containment, abrupt-exit/power-loss recovery, uncertain post-rename recovery, authentication or portable snapshots.
 
 ## Deferred Items
@@ -83,10 +86,10 @@ Historical scope exclusions remain exclusions, not open v1.9 debt. Additional pr
 
 ## Session Continuity
 
-**Last session:** 2026-11-11T14:33:43Z
-**Stopped At:** Plan 16-02 archive-path review fix committed and independently reviewed clean; Phase 16 continues
-**Next actor:** OpenGSD executes the remaining selected Phase 16 plans; no routine acknowledgment or maintainer-run UAT is needed.
-**Next command:** `$gsd-execute-phase 16 --ws machine-state --auto` — execute the already scoped Plans 16-03 and 16-04 through canonical source/installed acceptance and hosted Linux qualification.
-**Resume File:** .planning/workstreams/machine-state/phases/16-muhtari-api-8-linux-qualification/16-03-PLAN.md
+**Last session:** 2026-11-11T14:59:56.245Z
+**Stopped At:** Completed 16-03-PLAN.md; Plan 16-04 next
+**Next actor:** Root performs the independent Plan 16-03 review, then OpenGSD executes Plan 16-04; no maintainer-run UAT is needed.
+**Next command:** `$gsd-execute-phase 16 --ws machine-state --auto` — run Plan 16-04's full source/installed acceptance and exact-source hosted Linux qualification.
+**Resume File:** .planning/workstreams/machine-state/phases/16-muhtari-api-8-linux-qualification/16-04-PLAN.md
 
-The Phase 16 context and discussion log preserve the fan-out results, choices, tradeoffs and primary references. Plan 16-02 implementation, clean review and focused evidence checks are committed; native Linux x86_64 acceptance, a canonical source/installed pair and hosted CI remain pending.
+The Phase 16 context and discussion log preserve the fan-out results, choices, tradeoffs and primary references. Plan 16-03's workflow contract and scoped guidance are committed; full v0.12.0 source/installed acceptance and hosted Linux qualification remain pending in Plan 16-04.

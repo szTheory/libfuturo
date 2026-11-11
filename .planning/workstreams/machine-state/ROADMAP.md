@@ -50,10 +50,10 @@
 4. An integrator runs `./scripts/check-muhtari-api8.sh` without a focus filter locally on the selected Linux environment and in recurring Linux/x86_64 GitHub Actions, obtaining distinct source and relocated installed qualification results. The shared validator requires exact source/API/ABI/behavior/state-format, target, fixture and artifact identity plus required outcomes, rejects missing/mismatched/failed/skipped/cancelled or wrong-oracle evidence, and does not retry scenarios.
 5. Package and profile guidance lets an integrator identify the exact v0.12.0 Linux qualification, retained macOS arm64/API 7/default-off regression boundaries and canonical command, while clearly limiting evidence to the selected profile/configuration/fixture and orderly restart. Guidance makes no broader Linux, other-core/profile, state-portability, crash/power-loss, authentication, hardware or software-release claim.
 
-**Plans**: 2/4 plans executed
+**Plans**: 3/4 plans executed
 - [x] 16-01-PLAN.md
 - [x] 16-02-PLAN.md
-- [ ] 16-03-PLAN.md
+- [x] 16-03-PLAN.md
 - [ ] 16-04-PLAN.md
 
 ### Planning and verification boundaries
@@ -61,7 +61,7 @@
 - Implement the smallest portable adapter correction supported by the prototype, then extend only the platform/toolchain, relocation and evidence helpers needed by the two selected targets.
 - Preserve `./scripts/check-muhtari-api8.sh` without arguments as the complete API 8 command for local Linux/Docker, macOS arm64 and the Linux CI job; focused modes remain sampling only. Retain `./scripts/check.sh` for the existing API 7/default-off macOS regression. Do not attempt to qualify that whole native-host route on Linux.
 - Keep source and installed route reports separate, bind the actual tested bytes, and use existing negative/oracle controls at their consumer seams. Reuse canonical commands and staging; add no duplicate broad test campaign, production dependency or automatic retry.
-- Prefer the feasibility-proven Ubuntu 24.04/x86_64 runner for recurring Linux CI. Job implementation and local Docker validation can proceed while repository access is resolved, but CI-01 remains pending until an actual authorized hosted run provides passing exact-source evidence. The checkout has no configured Git remote; local success cannot substitute for that run.
+- Prefer the feasibility-proven Ubuntu 24.04/x86_64 runner for recurring Linux CI. The existing authorized GitHub repository/PR path can trigger the exact-source workflow after local acceptance; Plan 16-04 owns that hosted run. Existing browser-host runs are not Linux API 8 evidence, and local/emulated success cannot substitute for the exact-source run.
 - All behavior checks are agent-owned; no maintainer-run UAT is expected. Update the rolling product roadmap at phase transitions and milestone close; do not claim unrun qualification or publish a software release.
 
 ## Progress
@@ -70,6 +70,6 @@
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 16. Muhtari API 8 Linux Qualification | 2/4 | In Progress | - |
+| 16. Muhtari API 8 Linux Qualification | 3/4 | In Progress | - |
 
 **Coverage:** All 7 v1.9 requirements map exactly once to Phase 16; no orphaned or duplicated requirements. Previous milestones retain their archived evidence and are not requalified by this roadmap.

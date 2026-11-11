@@ -16,7 +16,7 @@
 ## Compatibility and contract
 
 - [ ] **COMPAT-01**: The existing API 7/default-off canonical regression remains passing, and the selected API 8 route on macOS arm64 remains passing with the exact v0.12.0 source identity; the new Linux selection does not change public signatures, API/ABI/state format, or the default profile.
-- [ ] **DOC-05**: Public package and profile guidance identifies the exact v0.12.0 API 8 Linux qualification and retained macOS/API 7 regression boundary, and does not imply broad Linux support, other profiles/cores, portable snapshot bytes, crash/power-loss durability, authentication, hardware qualification, or software release.
+- [x] **DOC-05**: Public package and profile guidance identifies the exact v0.12.0 API 8 Linux qualification and retained macOS/API 7 regression boundary, and does not imply broad Linux support, other profiles/cores, portable snapshot bytes, crash/power-loss durability, authentication, hardware qualification, or software release.
 
 ## Future requirements
 
@@ -41,6 +41,6 @@
 | QUAL-05 | Phase 16 | Pending |
 | CI-01 | Phase 16 | Pending |
 | COMPAT-01 | Phase 16 | Pending |
-| DOC-05 | Phase 16 | Pending |
+| DOC-05 | Phase 16 | Complete |
 
 **Coverage:** 7 v1.9 requirements; 7 mapped exactly once to Phase 16; 0 unmapped. All remain pending implementation and verification.
