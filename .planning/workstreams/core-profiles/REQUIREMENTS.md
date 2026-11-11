@@ -10,12 +10,12 @@
 
 - [x] **PROFILE-01**: A host integrator can query a separately named Muhtari API 8 PAL profile and its joystick-default configuration, with the exact released core/build identity, 320x292 INDEX8 video, 48 kHz mono audio, 962-sample maximum frame capacity, and the released PAL rational frame rate.
 - [x] **PROFILE-02**: A host integrator can create and load the PAL profile with an explicit PAL region selection and receive complete 292-row video and correctly bounded first-partial and steady-frame audio through the existing public `lf_*` API, without changing public API/ABI or NTSC defaults.
-- [ ] **PROFILE-03**: A host integrator receives explicit refusal for unknown or cross-profile PAL configuration, unsupported PAL snapshot requests, and insufficient destination buffers before those failures advance the guest or publish partial output; a failed load preserves the previous live profile state.
+- [x] **PROFILE-03**: A host integrator receives explicit refusal for unknown or cross-profile PAL configuration, unsupported PAL snapshot requests, and insufficient destination buffers before those failures advance the guest or publish partial output; a failed load preserves the previous live profile state.
 
 ### Installed consumer and compatibility
 
 - [ ] **CONS-01**: Independent source-build and relocated installed consumers prove the exact PAL metadata and generated-fixture video/audio/timing oracle through only public LibFuturo APIs; their evidence binds the exact Muhtari release, profile, configuration, fixture, binaries and run results.
-- [ ] **COMPAT-01**: Existing Muhtari API 7/default-off behavior and the API 8 `muhtari-ntsc-v2` snapshot route continue to pass their canonical regressions; snapshots remain unsupported for the PAL profile.
+- [x] **COMPAT-01**: Existing Muhtari API 7/default-off behavior and the API 8 `muhtari-ntsc-v2` snapshot route continue to pass their canonical regressions; snapshots remain unsupported for the PAL profile.
 - [ ] **CI-01**: The existing canonical API 8 check and required result validator include the PAL source and relocated-installed route on the selected macOS arm64 and Linux/x86_64 targets, with no scenario retry or duplicate CI job. Hosted evidence must bind the exact current source and workflow ref.
 
 ### Documentation
@@ -43,13 +43,13 @@
 |---|---|---|
 | PROFILE-01 | Phase 1 | Complete |
 | PROFILE-02 | Phase 1 | Complete |
-| PROFILE-03 | Phase 1 | Pending |
+| PROFILE-03 | Phase 1 | Complete |
 | CONS-01 | Phase 1 | Pending |
-| COMPAT-01 | Phase 1 | Pending |
+| COMPAT-01 | Phase 1 | Complete |
 | CI-01 | Phase 2 | Pending |
 | DOC-01 | Phase 2 | Pending |
 
-**Coverage:** 7/7 v1 requirements mapped exactly once; 0 unmapped. All remain pending implementation/verification. CI-01 additionally retains the exact-source/ref/workflow gate for native Linux/hosted qualification; local macOS work can proceed independently.
+**Coverage:** 7/7 v1 requirements mapped exactly once; 0 unmapped. PROFILE-01, PROFILE-02, PROFILE-03 and COMPAT-01 are implemented and verified by Plans 01-01/01-02. CONS-01 remains pending Plan 01-03. CI-01 remains assigned to Phase 2 with its exact-source/ref/workflow gate for native Linux/hosted qualification; DOC-01 is also pending Phase 2.
 
 ---
 *Requirements defined: 2026-11-11*  
