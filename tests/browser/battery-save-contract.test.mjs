@@ -293,8 +293,9 @@ function makeHarness() {
   const log = [];
   const indexedDB = makeIndexedDb(log);
   const ids = ["content-file", "start-session", "pause-session", "stop-session",
-    "stop-warning", "empty-state", "status", "playfield", "result"];
+    "stop-warning", "empty-state", "status", "playfield", "result", "delete-save"];
   const elements = new Map(ids.map(id => [`#${id}`, new Element(id)]));
+  elements.get("#delete-save").disabled = true;
   const documentListeners = new Map();
   const document = {
     hidden: false,
@@ -306,6 +307,12 @@ function makeHarness() {
   const window = {
     indexedDB,
     crypto: webcrypto,
+    confirmResult: true,
+    confirmations: [],
+    confirm(message) {
+      this.confirmations.push(message);
+      return this.confirmResult;
+    },
     addEventListener(name, callback) { windowListeners.set(name, callback); },
     __libfuturoPageResults: {
       results: {
@@ -757,4 +764,84 @@ test("post-commit readback mismatch withholds acknowledgment and reports uncerta
   assert.doesNotMatch(harness.elements.get("#status").textContent, /previous save remains/i,
     "post-commit mismatch must not claim that the previous record survived");
   assert.equal(host.progress, 1);
+});
+
+test("deletion confirms and removes only the selected exact save after transaction completion", async () => {
+  assert.ok(/id="delete-save"/.test(html), "consumer page exposes an accessible delete-current-save control");
+  const harness = makeHarness();
+  const selectedBytes = Uint8Array.of(61, 62, 63);
+  const unrelatedBytes = Uint8Array.of(71, 72, 73);
+  const selected = await makeSavedRow(selectedBytes, 3, 0x4c);
+  const unrelated = await makeSavedRow(unrelatedBytes, 9, 0x7d);
+  const unrelatedSnapshot = structuredClone(unrelated.row);
+  harness.indexedDB.rows.set(selected.contentDigest, selected.row);
+  harness.indexedDB.rows.set(unrelated.contentDigest, unrelated.row);
+  const fileInput = harness.elements.get("#content-file");
+  const deleteButton = harness.elements.get("#delete-save");
+  deleteButton.disabled = true;
+  fileInput.files = [{
+    size: selectedBytes.length,
+    async arrayBuffer() { return selectedBytes.buffer; },
+  }];
+  fileInput.dispatch("change");
+  await waitForHost(harness, selectionFinished, "selected save lookup for deletion");
+
+  assert.equal(deleteButton.disabled, false, "a selected valid row enables explicit deletion");
+  harness.window.confirmResult = false;
+  deleteButton.dispatch("click");
+  await waitForHost(harness, host => !host.battery_save_write_in_flight, "cancelled delete event");
+  assert.ok(harness.indexedDB.rows.has(selected.contentDigest), "cancel keeps the selected row");
+  assert.ok(harness.indexedDB.rows.has(unrelated.contentDigest), "cancel keeps the unrelated row");
+
+  harness.window.confirmResult = true;
+  deleteButton.dispatch("click");
+  await waitForHost(harness, host => host.battery_save_status === "deleted", "delete transaction completion");
+
+  const host = harness.window.LibFuturoHost.report();
+  assert.equal(harness.indexedDB.rows.has(selected.contentDigest), false);
+  assert.deepEqual(harness.indexedDB.rows.get(unrelated.contentDigest), unrelatedSnapshot,
+    "deleting one identity leaves the unrelated save byte-for-byte intact");
+  assert.equal(host.battery_save_present, false);
+  assert.equal(host.battery_save_acknowledged_revision, 0);
+  assert.equal(deleteButton.disabled, true, "the delete control disables after successful deletion");
+  assert.match(harness.elements.get("#status").textContent, /deleted/i);
+  assert.ok(harness.window.confirmations.every(message => /delete|remove/i.test(message)));
+  const deleteEvent = harness.indexedDB.transactionEvents.find(event => event.type === "delete");
+  assert.ok(deleteEvent, "the exact key is deleted in an IndexedDB transaction");
+  assert.ok(harness.indexedDB.transactionEvents.some(event => event.type === "complete" && event.id === deleteEvent.id),
+    "visible state changes after the delete transaction completes");
+});
+
+test("delete-current-save remains disabled when the selected identity has no save", async () => {
+  const harness = makeHarness();
+  const fileBytes = Uint8Array.of(81, 82, 83);
+  harness.elements.get("#content-file").files = [{
+    size: fileBytes.length,
+    async arrayBuffer() { return fileBytes.buffer; },
+  }];
+  harness.elements.get("#content-file").dispatch("change");
+  await waitForHost(harness, selectionFinished, "missing save lookup");
+
+  assert.equal(harness.elements.get("#delete-save").disabled, true);
+  assert.equal(harness.log.includes("delete"), false);
+});
+
+test("delete-current-save disables after the host clears the selected content", async () => {
+  const harness = makeHarness();
+  const fileBytes = Uint8Array.of(91, 92, 93);
+  const { contentDigest, row } = await makeSavedRow(fileBytes, 1, 0x38);
+  harness.indexedDB.rows.set(contentDigest, row);
+  harness.elements.get("#content-file").files = [{
+    size: fileBytes.length,
+    async arrayBuffer() { return fileBytes.buffer; },
+  }];
+  harness.elements.get("#content-file").dispatch("change");
+  await waitForHost(harness, selectionFinished, "selected save before stop");
+
+  assert.equal(harness.elements.get("#delete-save").disabled, false);
+  assert.equal(harness.window.LibFuturoHost.stopSession(), true);
+
+  assert.equal(harness.elements.get("#delete-save").disabled, true,
+    "deletion is unavailable after the content selection is cleared");
+  assert.equal(harness.log.includes("delete"), false);
 });

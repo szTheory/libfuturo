@@ -210,6 +210,42 @@
         }
         return { status: "saved", revision: nextRevision };
       },
+
+      async delete(identity, expectedRevision) {
+        if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) {
+          throw Object.assign(new Error("no accepted save revision is selected"), { code: "refused" });
+        }
+        const database = await openDatabase(indexedDB);
+        try {
+          const transaction = database.transaction(STORE, "readwrite");
+          const done = transactionDone(transaction);
+          try {
+            const objectStore = transaction.objectStore(STORE);
+            const current = await requestValue(objectStore.get(identity.contentDigest));
+            if (!current || current.contentDigest !== identity.contentDigest ||
+                !hasExactKeys(current.identity, IDENTITY_FIELDS) ||
+                !equalIdentity(current.identity, identity)) {
+              try { transaction.abort(); } catch {}
+              await done.catch(() => {});
+              throw Object.assign(new Error("stored save does not match the selected identity"), { code: "refused" });
+            }
+            if (current.hostRevision !== expectedRevision) {
+              try { transaction.abort(); } catch {}
+              await done.catch(() => {});
+              throw Object.assign(new Error("selected save revision changed in another session"), { code: "conflict" });
+            }
+            await requestValue(objectStore.delete(identity.contentDigest));
+            await done;
+          } catch (error) {
+            try { transaction.abort(); } catch {}
+            await done.catch(() => {});
+            throw error;
+          }
+        } finally {
+          database.close();
+        }
+        return { status: "deleted" };
+      },
     };
   }
 
