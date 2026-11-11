@@ -11,42 +11,8 @@ set(_root "${_scratch_root}/linux")
 file(MAKE_DIRECTORY "${_root}/baseline")
 set(_source_report "${_root}/source-route.report")
 set(_installed_report "${_root}/installed-route.report")
-api8_create_smoke_fixture("${_root}" source "${_source_report}")
-api8_create_smoke_fixture("${_root}" installed "${_installed_report}")
-
-function(rewrite_smoke_fixture_tuple root route platform architecture)
-  set(_report_path "${root}/${route}-route.report")
-  file(READ "${_report_path}" _report)
-  string(REPLACE
-    "platform=Darwin\narchitecture=arm64\n"
-    "platform=${platform}\narchitecture=${architecture}\n"
-    _report "${_report}")
-  string(REPLACE
-    "muhtari_version=0.11.1\nmuhtari_source_revision=d58f125297c4d63a7a8108112a5eafff6f53a76a\n"
-    "muhtari_version=0.12.0\nmuhtari_source_revision=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\n"
-    _report "${_report}")
-  if(route STREQUAL "installed")
-    set(_resolution "${root}/installed/artifacts/package_resolution.dat")
-    file(READ "${_resolution}" _resolution_contents)
-    string(REPLACE
-      "muhtari-version=0.11.1\nmuhtari-source=d58f125297c4d63a7a8108112a5eafff6f53a76a"
-      "muhtari-version=0.12.0\nmuhtari-source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a"
-      _resolution_contents "${_resolution_contents}")
-    file(WRITE "${_resolution}" "${_resolution_contents}")
-    file(SHA256 "${_resolution}" _resolution_hash)
-    string(REGEX REPLACE
-      "package_resolution_sha256=sha256:[0-9a-f]+"
-      "package_resolution_sha256=sha256:${_resolution_hash}"
-      _report "${_report}")
-  endif()
-  file(WRITE "${_report_path}" "${_report}")
-  file(SHA256 "${_report_path}" _report_hash)
-  file(WRITE "${root}/${route}-route-report-identity.txt"
-    "report_sha256=sha256:${_report_hash}\n")
-endfunction()
-
-rewrite_smoke_fixture_tuple("${_root}" source Linux x86_64)
-rewrite_smoke_fixture_tuple("${_root}" installed Linux x86_64)
+api8_create_smoke_fixture("${_root}" source "${_source_report}" Linux x86_64)
+api8_create_smoke_fixture("${_root}" installed "${_installed_report}" Linux x86_64)
 file(COPY_FILE "${_source_report}" "${_root}/baseline/source-route.report")
 file(COPY_FILE "${_installed_report}" "${_root}/baseline/installed-route.report")
 file(COPY_FILE "${_root}/source-route-report-identity.txt"
@@ -70,10 +36,8 @@ endif()
 set(_darwin_root "${_scratch_root}/darwin")
 set(_darwin_source_report "${_darwin_root}/source-route.report")
 set(_darwin_installed_report "${_darwin_root}/installed-route.report")
-api8_create_smoke_fixture("${_darwin_root}" source "${_darwin_source_report}")
-api8_create_smoke_fixture("${_darwin_root}" installed "${_darwin_installed_report}")
-rewrite_smoke_fixture_tuple("${_darwin_root}" source Darwin arm64)
-rewrite_smoke_fixture_tuple("${_darwin_root}" installed Darwin arm64)
+api8_create_smoke_fixture("${_darwin_root}" source "${_darwin_source_report}" Darwin arm64)
+api8_create_smoke_fixture("${_darwin_root}" installed "${_darwin_installed_report}" Darwin arm64)
 api8_validate_pair("${_darwin_root}" "${_darwin_source_report}"
   "${_darwin_installed_report}" api8-smoke _darwin_baseline_valid
   _darwin_baseline_reason)
@@ -115,6 +79,108 @@ function(expect_rejected name)
     message(FATAL_ERROR "control ${name} reached production validator but was accepted")
   endif()
   message(STATUS "api8 evidence mutation rejected: ${name} (${_reason})")
+endfunction()
+
+function(assert_target_field_mutation name platform architecture route old new expected_reason)
+  set(_case_root "${_scratch_root}/mutation-${name}")
+  set(_source_report "${_case_root}/source-route.report")
+  set(_installed_report "${_case_root}/installed-route.report")
+  api8_create_smoke_fixture("${_case_root}" source "${_source_report}" "${platform}" "${architecture}")
+  api8_create_smoke_fixture("${_case_root}" installed "${_installed_report}" "${platform}" "${architecture}")
+  api8_validate_pair("${_case_root}" "${_source_report}" "${_installed_report}"
+    api8-smoke _baseline_valid _baseline_reason)
+  if(NOT _baseline_valid)
+    message(FATAL_ERROR "target control ${name} lacks a passing positive baseline: ${_baseline_reason}")
+  endif()
+  set(_report_path "${_case_root}/${route}-route.report")
+  file(READ "${_report_path}" _report)
+  string(REPLACE "${old}" "${new}" _changed "${_report}")
+  if(_changed STREQUAL _report)
+    message(FATAL_ERROR "target control ${name} could not find its one-field mutation target")
+  endif()
+  file(WRITE "${_report_path}" "${_changed}")
+  file(SHA256 "${_report_path}" _report_hash)
+  file(WRITE "${_case_root}/${route}-route-report-identity.txt"
+    "report_sha256=sha256:${_report_hash}\n")
+  if(expected_reason MATCHES "^source-installed-identity-mismatch-")
+    set(_qualified_expected_reason "${expected_reason}")
+  else()
+    set(_qualified_expected_reason "${route}-${expected_reason}")
+  endif()
+  api8_validate_pair("${_case_root}" "${_source_report}" "${_installed_report}"
+    api8-smoke _valid _reason)
+  if(_valid OR NOT _reason STREQUAL _qualified_expected_reason)
+    message(FATAL_ERROR
+      "target control ${name} expected rejection '${_qualified_expected_reason}', got valid=${_valid} reason='${_reason}'")
+  endif()
+  message(STATUS "api8 target mutation rejected for intended reason: ${name} (${_reason})")
+  file(REMOVE_RECURSE "${_case_root}")
+endfunction()
+
+function(assert_target_artifact_mutation name platform architecture route artifact_name old new hash_key expected_reason)
+  set(_case_root "${_scratch_root}/mutation-${name}")
+  set(_source_report "${_case_root}/source-route.report")
+  set(_installed_report "${_case_root}/installed-route.report")
+  api8_create_smoke_fixture("${_case_root}" source "${_source_report}" "${platform}" "${architecture}")
+  api8_create_smoke_fixture("${_case_root}" installed "${_installed_report}" "${platform}" "${architecture}")
+  api8_validate_pair("${_case_root}" "${_source_report}" "${_installed_report}"
+    api8-smoke _baseline_valid _baseline_reason)
+  if(NOT _baseline_valid)
+    message(FATAL_ERROR "target control ${name} lacks a passing positive baseline: ${_baseline_reason}")
+  endif()
+  set(_artifact "${_case_root}/${route}/artifacts/${artifact_name}.dat")
+  file(READ "${_artifact}" _artifact_contents)
+  string(REPLACE "${old}" "${new}" _changed "${_artifact_contents}")
+  if(_changed STREQUAL _artifact_contents)
+    message(FATAL_ERROR "target control ${name} could not find its artifact mutation target")
+  endif()
+  file(WRITE "${_artifact}" "${_changed}")
+  file(SHA256 "${_artifact}" _artifact_hash)
+  set(_report_path "${_case_root}/${route}-route.report")
+  file(READ "${_report_path}" _report)
+  string(REGEX REPLACE "${hash_key}=sha256:[0-9a-f]+"
+    "${hash_key}=sha256:${_artifact_hash}" _report "${_report}")
+  file(WRITE "${_report_path}" "${_report}")
+  file(SHA256 "${_report_path}" _report_hash)
+  file(WRITE "${_case_root}/${route}-route-report-identity.txt"
+    "report_sha256=sha256:${_report_hash}\n")
+  set(_qualified_expected_reason "${route}-${expected_reason}")
+  api8_validate_pair("${_case_root}" "${_source_report}" "${_installed_report}"
+    api8-smoke _valid _reason)
+  if(_valid OR NOT _reason STREQUAL _qualified_expected_reason)
+    message(FATAL_ERROR
+      "target control ${name} expected rejection '${_qualified_expected_reason}', got valid=${_valid} reason='${_reason}'")
+  endif()
+  message(STATUS "api8 target artifact rejected for intended reason: ${name} (${_reason})")
+  file(REMOVE_RECURSE "${_case_root}")
+endfunction()
+
+function(assert_mixed_target_pair name source_platform source_architecture installed_platform installed_architecture expected_reason)
+  set(_case_root "${_scratch_root}/mutation-${name}")
+  set(_source_report "${_case_root}/source-route.report")
+  set(_installed_report "${_case_root}/installed-route.report")
+  api8_create_smoke_fixture("${_case_root}" source "${_source_report}" "${source_platform}" "${source_architecture}")
+  api8_create_smoke_fixture("${_case_root}" installed "${_installed_report}" "${source_platform}" "${source_architecture}")
+  api8_validate_pair("${_case_root}" "${_source_report}" "${_installed_report}"
+    api8-smoke _baseline_valid _baseline_reason)
+  if(NOT _baseline_valid)
+    message(FATAL_ERROR "target control ${name} lacks a passing positive baseline: ${_baseline_reason}")
+  endif()
+  file(READ "${_installed_report}" _report)
+  string(REGEX REPLACE "platform=[^\n]+" "platform=${installed_platform}" _report "${_report}")
+  string(REGEX REPLACE "architecture=[^\n]+" "architecture=${installed_architecture}" _report "${_report}")
+  file(WRITE "${_installed_report}" "${_report}")
+  file(SHA256 "${_installed_report}" _report_hash)
+  file(WRITE "${_case_root}/installed-route-report-identity.txt"
+    "report_sha256=sha256:${_report_hash}\n")
+  api8_validate_pair("${_case_root}" "${_source_report}" "${_installed_report}"
+    api8-smoke _valid _reason)
+  if(_valid OR NOT _reason STREQUAL expected_reason)
+    message(FATAL_ERROR
+      "target control ${name} expected rejection '${expected_reason}', got valid=${_valid} reason='${_reason}'")
+  endif()
+  message(STATUS "api8 mixed target pair rejected for intended reason: ${name} (${_reason})")
+  file(REMOVE_RECURSE "${_case_root}")
 endfunction()
 
 function(mutate_report name route old new)
@@ -165,6 +231,70 @@ function(mutate_artifact_without_report name route artifact_name old new)
 endfunction()
 
 assert_baseline(initial-positive-pair)
+
+assert_target_field_mutation(linux-arm64-is-unselected Linux x86_64 source
+  "architecture=x86_64\n" "architecture=arm64\n" unselected-target-platform-architecture)
+assert_target_field_mutation(darwin-x86-64-is-unselected Darwin arm64 source
+  "architecture=arm64\n" "architecture=x86_64\n" unselected-target-platform-architecture)
+assert_mixed_target_pair(linux-source-darwin-installed Linux x86_64 Darwin arm64
+  source-installed-identity-mismatch-platform)
+assert_mixed_target_pair(darwin-source-linux-installed Darwin arm64 Linux x86_64
+  source-installed-identity-mismatch-platform)
+
+foreach(_target IN ITEMS "Linux|x86_64" "Darwin|arm64")
+  string(REPLACE "|" ";" _tuple "${_target}")
+  list(GET _tuple 0 _platform)
+  list(GET _tuple 1 _architecture)
+  string(TOLOWER "${_platform}" _target_tag)
+  assert_target_field_mutation(${_target_tag}-historical-version ${_platform} ${_architecture} source
+    "muhtari_version=0.12.0\n" "muhtari_version=0.11.1\n" identity-or-status-muhtari_version)
+  assert_target_field_mutation(${_target_tag}-historical-source ${_platform} ${_architecture} installed
+    "muhtari_source_revision=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\n"
+    "muhtari_source_revision=d58f125297c4d63a7a8108112a5eafff6f53a76a\n"
+    identity-or-status-muhtari_source_revision)
+  assert_target_field_mutation(${_target_tag}-wrong-api ${_platform} ${_architecture} source
+    "api_revision=8\n" "api_revision=7\n" identity-or-status-api_revision)
+  assert_target_field_mutation(${_target_tag}-wrong-abi ${_platform} ${_architecture} installed
+    "api_abi=1\n" "api_abi=2\n" identity-or-status-api_abi)
+  assert_target_field_mutation(${_target_tag}-wrong-behavior ${_platform} ${_architecture} source
+    "behavior_revision=6\n" "behavior_revision=7\n" identity-or-status-behavior_revision)
+  assert_target_field_mutation(${_target_tag}-wrong-state-format ${_platform} ${_architecture} installed
+    "state_format=1\n" "state_format=2\n" identity-or-status-state_format)
+  assert_target_field_mutation(${_target_tag}-wrong-profile ${_platform} ${_architecture} source
+    "profile=muhtari-ntsc-v2\n" "profile=other-profile\n" identity-or-status-profile)
+  assert_target_field_mutation(${_target_tag}-wrong-configuration ${_platform} ${_architecture} installed
+    "configuration=muhtari-ntsc-battery-diagnostic\n" "configuration=other-configuration\n"
+    identity-or-status-configuration)
+  assert_target_field_mutation(${_target_tag}-wrong-checkpoint-digest ${_platform} ${_architecture} source
+    "checkpoint_sha256=sha256:3333333333333333333333333333333333333333333333333333333333333333\n"
+    "checkpoint_sha256=sha256:9999999999999999999999999999999999999999999999999999999999999999\n"
+    checkpoint-close-reopen-report-mismatch)
+  assert_target_field_mutation(${_target_tag}-stale-run ${_platform} ${_architecture} installed
+    "run_id=api8-smoke\n" "run_id=api8-stale\n" identity-or-status-run_id)
+  assert_target_field_mutation(${_target_tag}-cancelled-ctest ${_platform} ${_architecture} source
+    "ctest_signal=none\n" "ctest_signal=SIGTERM\n" identity-or-status-ctest_signal)
+  assert_target_field_mutation(${_target_tag}-ctest-timeout ${_platform} ${_architecture} installed
+    "ctest_timed_out=no\n" "ctest_timed_out=yes\n" identity-or-status-ctest_timed_out)
+  assert_target_field_mutation(${_target_tag}-wrong-literal ${_platform} ${_architecture} source
+    "replay_pcm_sha256=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f\n"
+    "replay_pcm_sha256=19474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f\n"
+    identity-or-status-replay_pcm_sha256)
+  assert_target_field_mutation(${_target_tag}-wrong-source-installed-fixture ${_platform} ${_architecture} installed
+    "fixture_sha256=sha256:2222222222222222222222222222222222222222222222222222222222222222\n"
+    "fixture_sha256=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+    source-installed-identity-mismatch-fixture_sha256)
+  assert_target_artifact_mutation(${_target_tag}-focused-inventory ${_platform} ${_architecture} installed
+    ctest_inventory "{\"name\":\"muhtari_api8_installed_oracle_controls\"}"
+    "{\"name\":\"muhtari_api8_unexpected_test\"}" ctest_inventory_sha256
+    test-not-registered-executed-passing-or-junit-not-run-muhtari_api8_installed_oracle_controls)
+  assert_target_artifact_mutation(${_target_tag}-cancelled-junit-test ${_platform} ${_architecture} installed
+    ctest_junit "<testcase name=\"muhtari_api8_profile\" status=\"run\"/>"
+    "<testcase name=\"muhtari_api8_profile\" status=\"cancelled\"/>"
+    ctest_junit_sha256 test-not-registered-executed-passing-or-junit-not-run-muhtari_api8_profile)
+  assert_target_artifact_mutation(${_target_tag}-child-process-failure ${_platform} ${_architecture} installed
+    ctest_process_facts "exit_status=0" "exit_status=1" ctest_process_facts_sha256
+    ctest-process-not-successful)
+endforeach()
 
 mutate_report(duplicate-route-key source "route=source\n" "route=source\nroute=source\n")
 mutate_report(wrong-run-id installed "run_id=api8-smoke\n" "run_id=api8-stale\n")
