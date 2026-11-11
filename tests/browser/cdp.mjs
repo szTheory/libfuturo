@@ -32,7 +32,7 @@ const HOST_SAVES_FIXTURE = Object.freeze({
   license: "MIT",
   bytes: 16512,
   sha256: "10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4",
-  loaded_or_read: false,
+  loaded_by_consumer_build: false,
 });
 
 function requireEnvironment() {
@@ -283,7 +283,8 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         lifecycle.explicit_resume_advanced !== true || lifecycle.pagehide_observed !== true ||
         lifecycle.pagehide_paused !== true || lifecycle.pagehide_input_cleared !== true ||
         lifecycle.pagehide_audio_discarded !== true || lifecycle.stop_api_available !== true ||
-        lifecycle.stop_destroys_once !== true || lifecycle.stale_callback_no_calls !== true ||
+        lifecycle.stop_destroys_once !== true || lifecycle.stop_diagnostics_cleared !== true ||
+        lifecycle.stale_callback_no_calls !== true ||
         lifecycle.same_origin_bfcache !== true || lifecycle.bfcache_persisted !== false ||
         !Array.isArray(lifecycle.bfcache_not_restored_reasons) ||
         !lifecycle.bfcache_not_restored_reasons.includes("BrowsingInstanceNotSwapped") ||
@@ -330,7 +331,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
     const ui = browserPayload.results.ui;
     const required = [
       "initial_empty", "initial_controls", "semantic_contract", "layout_contract",
-      "narrow_warning_no_overflow", "stop_warning_beside_stop", "spacing_contract",
+      "narrow_warning_no_overflow", "stop_warning_beside_stop", "spacing_contract", "surface_contract",
       "keyboard_focus", "light_warning", "dark_warning", "forced_color_warning",
       "checking_state", "accepted_state", "empty_rejected", "oversize_rejected",
       "malformed_rejected", "privacy_clean", "running_state", "minimized_hidden",
@@ -1015,7 +1016,12 @@ async function runHostInputAudio(cdp, packageInfo, pagePayload, evidenceDir) {
       throw new Error("AudioContext was created before trusted Start");
     }
     const audioOracleProbe = await evaluate(cdp, "window.LibFuturoHost.audioOracleProbe()");
-    if (!audioOracleProbe || audioOracleProbe.startup_count_valid !== true ||
+    if (!audioOracleProbe || audioOracleProbe.oracle_frames_expected !== 15 ||
+        audioOracleProbe.generated_first_frame_requires_oracle !== true ||
+        audioOracleProbe.generated_last_frame_requires_oracle !== true ||
+        audioOracleProbe.generated_following_frame_skips_oracle !== true ||
+        audioOracleProbe.generic_first_frame_skips_oracle !== true ||
+        audioOracleProbe.startup_count_valid !== true ||
         audioOracleProbe.changed_startup_count_rejected !== true ||
         audioOracleProbe.steady_800_valid !== true || audioOracleProbe.steady_801_valid !== true ||
         audioOracleProbe.changed_steady_count_rejected !== true) {
@@ -1051,8 +1057,9 @@ async function runHostInputAudio(cdp, packageInfo, pagePayload, evidenceDir) {
     const monoBuffers = running.audio_buffer_history.length >= 16 &&
       running.audio_buffer_history.every(frame => frame.sample_rate === 48000 &&
         frame.channels === 1 && frame.length >= 54 && frame.length <= 801);
-    const oraclePcm = running.audio_oracle_frames_verified >= 16 &&
-      running.audio_oracle_last_valid === true;
+    const oraclePcm = Number.isSafeInteger(audioOracleProbe.oracle_frames_expected) &&
+      running.audio_oracle_frames_expected === audioOracleProbe.oracle_frames_expected &&
+      running.audio_oracle_frames_verified === audioOracleProbe.oracle_frames_expected;
     const queueBounded = running.audio_queue_peak_frames <= 4 &&
       running.audio_queue_peak_samples <= 3204 &&
       running.audio_queue_frames <= 4 && running.audio_queue_samples <= 3204;
@@ -1157,6 +1164,8 @@ async function runHostInputAudio(cdp, packageInfo, pagePayload, evidenceDir) {
       mono_buffers: monoBuffers,
       oracle_counts: oracleCounts,
       oracle_pcm_validation: oraclePcm,
+      oracle_frames_verified: running.audio_oracle_frames_verified,
+      oracle_frames_expected: running.audio_oracle_frames_expected,
       changed_sample_control_rejected: audioOracleProbe.changed_startup_count_rejected &&
         audioOracleProbe.changed_steady_count_rejected,
       queue_bounded: queueBounded,
@@ -1220,6 +1229,7 @@ async function runHostUi(cdp, browserCdp, targetId, packageInfo, pagePayload, ev
         startDisabled: $("#start-session")?.disabled,
         pauseDisabled: $("#pause-session")?.disabled,
         stopDisabled: $("#stop-session")?.disabled,
+        stopDescription: $("#stop-session")?.getAttribute("aria-describedby"),
         warningHidden: $("#stop-warning")?.hidden,
         blank: window.LibFuturoHost.canvasBlank(),
       };
@@ -1239,6 +1249,7 @@ async function runHostUi(cdp, browserCdp, targetId, packageInfo, pagePayload, ev
       initial.instructions === "Focus the playfield, then use Arrow keys to move and Space for Button 1." &&
       initial.canvasName === "Atari 7800 playfield" && initial.canvasDescription === "instructions" &&
       initial.canvasFallback === "Canvas output is unavailable in this browser." &&
+      initial.stopDescription === "stop-warning" &&
       JSON.stringify(initial.canvasSize) === JSON.stringify([320, 242]);
 
     await cdp.send("Emulation.setDeviceMetricsOverride", {
@@ -1357,6 +1368,8 @@ async function runHostUi(cdp, browserCdp, targetId, packageInfo, pagePayload, ev
       const controls = warning.parentElement;
       const controlsBox = controls.getBoundingClientRect();
       const statusStyle = getComputedStyle(document.querySelector("#status"));
+      const pageStyle = getComputedStyle(document.body);
+      const canvasStyle = getComputedStyle(document.querySelector("#playfield"));
       const buttonStyle = getComputedStyle(document.querySelector("button"));
       return {
         besideStop: warningBox.left >= stop.right - 1 &&
@@ -1364,6 +1377,13 @@ async function runHostUi(cdp, browserCdp, targetId, packageInfo, pagePayload, ev
         insideControlGroup: warningBox.right <= controlsBox.right + 1 &&
           warningBox.left >= controlsBox.left - 1,
         statusMargin: statusStyle.marginBlockStart,
+        statusColor: statusStyle.color,
+        statusBackground: statusStyle.backgroundColor,
+        statusBorder: statusStyle.borderTopWidth,
+        pageColor: pageStyle.color,
+        pageBackground: pageStyle.backgroundColor,
+        canvasBackground: canvasStyle.backgroundColor,
+        canvasBorder: canvasStyle.borderTopWidth,
         buttonPaddingInlineStart: buttonStyle.paddingInlineStart,
         buttonPaddingInlineEnd: buttonStyle.paddingInlineEnd,
       };
@@ -1372,6 +1392,11 @@ async function runHostUi(cdp, browserCdp, targetId, packageInfo, pagePayload, ev
     const spacingContract = warningLayout.statusMargin === "8px" &&
       warningLayout.buttonPaddingInlineStart === "8px" &&
       warningLayout.buttonPaddingInlineEnd === "8px";
+    const surfaceContract = warningLayout.statusColor === warningLayout.pageColor &&
+      warningLayout.statusBackground === warningLayout.pageBackground &&
+      warningLayout.statusBorder === "1px" &&
+      warningLayout.canvasBackground === warningLayout.pageBackground &&
+      warningLayout.canvasBorder === "1px";
 
     const lightColors = await evaluate(cdp, `(() => { const s=getComputedStyle(document.querySelector("#stop-warning")); return [s.color,s.backgroundColor]; })()`);
     const lightWarning = JSON.stringify(lightColors) === JSON.stringify(["rgb(139, 30, 30)", "rgb(252, 232, 230)"]);
@@ -1510,6 +1535,7 @@ async function runHostUi(cdp, browserCdp, targetId, packageInfo, pagePayload, ev
       narrow_warning_no_overflow: narrowWarningNoOverflow,
       stop_warning_beside_stop: stopWarningBesideStop,
       spacing_contract: spacingContract,
+      surface_contract: surfaceContract,
       screenshots,
       keyboard_focus: keyboardFocus,
       light_warning: lightWarning,
@@ -1705,15 +1731,22 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
     const stopApiAvailable = await evaluate(cdp,
       "typeof window.LibFuturoHost.stopSession === 'function'");
     let stopDestroysOnce = false;
+    let stopDiagnosticsCleared = false;
     let staleCallbackNoCalls = false;
     if (stopApiAvailable) {
       await waitForValue(cdp, "window.LibFuturoHost.report()",
         value => value.frame_callback_pending === true,
         "an outstanding animation callback before Stop");
       const teardown = await evaluate(cdp,
-        "(() => { const before = window.LibFuturoHost.report(); const captured = window.LibFuturoHost.captureNextFrameCallback(); const firstStop = window.LibFuturoHost.stopSession(); const secondStop = window.LibFuturoHost.stopSession(); const afterStop = window.LibFuturoHost.report(); window.LibFuturoHost.invokeCapturedStaleFrameCallback(); return {before,captured,firstStop,secondStop,afterStop}; })()");
+        "(() => { const before = window.LibFuturoHost.report(); const diagnosticsBeforeStop = {lastAudioSamples:Module._lfweb_last_audio_sample_count(),generatedFixture:Module._lfweb_loaded_generated_fixture() === 1}; const captured = window.LibFuturoHost.captureNextFrameCallback(); const firstStop = window.LibFuturoHost.stopSession(); const secondStop = window.LibFuturoHost.stopSession(); const afterStop = window.LibFuturoHost.report(); const diagnosticsAfterStop = {lastAudioSamples:Module._lfweb_last_audio_sample_count(),generatedFixture:Module._lfweb_loaded_generated_fixture() === 1}; window.LibFuturoHost.invokeCapturedStaleFrameCallback(); return {before,captured,firstStop,secondStop,afterStop,diagnosticsBeforeStop,diagnosticsAfterStop}; })()");
       const beforeStop = teardown.before;
       const afterStop = teardown.afterStop;
+      const diagnosticsBeforeStop = teardown.diagnosticsBeforeStop;
+      const diagnosticsAfterStop = teardown.diagnosticsAfterStop;
+      stopDiagnosticsCleared = diagnosticsBeforeStop.lastAudioSamples > 0 &&
+        diagnosticsBeforeStop.generatedFixture === true &&
+        diagnosticsAfterStop.lastAudioSamples === 0 &&
+        diagnosticsAfterStop.generatedFixture === false;
       stopDestroysOnce = teardown.captured === true && teardown.firstStop === true &&
         teardown.secondStop === false && afterStop.stale_callback_captured === true &&
         afterStop.stopped && afterStop.paused &&
@@ -1830,6 +1863,7 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
       pagehide_audio_discarded: pagehideClean,
       stop_api_available: stopApiAvailable,
       stop_destroys_once: stopDestroysOnce,
+      stop_diagnostics_cleared: stopDiagnosticsCleared,
       stale_callback_no_calls: staleCallbackNoCalls,
       same_origin_bfcache: sameOriginBfcache,
       bfcache_persisted: bfcachePersisted,
@@ -2771,7 +2805,7 @@ async function runHostSaves(cdp, browserCdp, targetId, localOrigin, packageInfo,
         fixture_source_commit: HOST_SAVES_FIXTURE.fixture_source_commit,
         core_source_revision: HOST_SAVES_FIXTURE.core_source_revision,
         license: HOST_SAVES_FIXTURE.license,
-        loaded_or_read: HOST_SAVES_FIXTURE.loaded_or_read,
+        loaded_by_consumer_build: HOST_SAVES_FIXTURE.loaded_by_consumer_build,
       } },
       scenarios: pagePayload.results,
       requests: requestLog,
@@ -3290,7 +3324,7 @@ async function runBrowser() {
       packageInfo?.configuration !== "muhtari-ntsc-battery-diagnostic" ||
       packageInfo?.api_revision !== 8 || packageInfo?.abi_revision !== 1 ||
       packageInfo?.behavior_revision !== 6 ||
-      consumerReport.fixture_metadata?.loaded_or_read !== false ||
+      consumerReport.fixture_metadata?.loaded_by_consumer_build !== false ||
       saveFixtureMetadata?.id !== HOST_SAVES_FIXTURE.id ||
       saveFixtureMetadata?.source_path !== HOST_SAVES_FIXTURE.source_path ||
       saveFixtureMetadata?.manifest_path !== HOST_SAVES_FIXTURE.manifest_path ||
@@ -3299,8 +3333,8 @@ async function runBrowser() {
       saveFixtureMetadata?.license !== HOST_SAVES_FIXTURE.license ||
       saveFixtureMetadata?.bytes !== HOST_SAVES_FIXTURE.bytes ||
       saveFixtureMetadata?.sha256 !== HOST_SAVES_FIXTURE.sha256 ||
-      saveFixtureMetadata?.loaded_or_read !== false) {
-    throw new Error("consumer report did not identify the expected moved package and non-loaded fixture");
+      saveFixtureMetadata?.loaded_by_consumer_build !== false) {
+    throw new Error("consumer report did not identify the expected moved package and consumer-build fixture provenance");
   }
 
   const archiveSha256 = await hashFile(archivePath);

@@ -129,6 +129,36 @@ test("rejects missing source tree provenance", async t => {
     `expected a source_tree diagnostic, got: ${validation.errors.join("; ")}`);
 });
 
+test("requires the exact number of frozen PCM oracle frames in audio evidence", async t => {
+  const fixture = await makePassingRun(t);
+  const valid = copy(fixture.report);
+  assert.equal(validateAggregate(valid, {
+    baseDirectory: fixture.root,
+    requireEmbeddedScenarioReports: true,
+  }).valid, true);
+
+  const mutations = [
+    ["missing expected count", audio => { delete audio.oracle_frames_expected; }],
+    ["missing verified count", audio => { delete audio.oracle_frames_verified; }],
+    ["incomplete digest sequence", audio => { audio.oracle_frames_verified = 14; }],
+    ["overstated digest sequence", audio => { audio.oracle_frames_verified = 16; }],
+    ["altered oracle length", audio => { audio.oracle_frames_expected = 16; audio.oracle_frames_verified = 16; }],
+  ];
+  for (const [name, mutate] of mutations) {
+    await t.test(name, () => {
+      const report = copy(valid);
+      mutate(report.scenario_reports["host-input-audio"].scenarios.audio);
+      const validation = validateAggregate(report, {
+        baseDirectory: fixture.root,
+        requireEmbeddedScenarioReports: true,
+      });
+      assert.equal(validation.valid, false);
+      assert.ok(validation.errors.some(error => /frozen PCM coverage/.test(error)),
+        `expected the audio-oracle diagnostic, got: ${validation.errors.join("; ")}`);
+    });
+  }
+});
+
 test("rejects missing resolved SDK platform", async t => {
   const fixture = await makePassingRun(t);
   delete fixture.report.identity.sdk.resolved_platform;
@@ -449,7 +479,7 @@ test("rejects single-field mutations across source, runner, build, browser, and 
     ["fixture ID", report => { report.identity.fixture_metadata.id = "other-fixture"; }],
     ["fixture size", report => { report.identity.fixture_metadata.bytes += 1; }],
     ["fixture digest", report => { report.identity.fixture_metadata.sha256 = digest("9"); }],
-    ["fixture loaded flag", report => { report.identity.fixture_metadata.loaded_or_read = true; }],
+    ["fixture loaded by consumer build", report => { report.identity.fixture_metadata.loaded_by_consumer_build = true; }],
     ["save fixture source path", report => { report.identity.save_fixture_metadata.source_path = "tests/roms/other.a78"; }],
     ["save fixture manifest path", report => { report.identity.save_fixture_metadata.manifest_path = "manifest.txt"; }],
     ["save fixture size", report => { report.identity.save_fixture_metadata.bytes += 1; }],
@@ -457,7 +487,7 @@ test("rejects single-field mutations across source, runner, build, browser, and 
     ["save fixture source commit", report => { report.identity.save_fixture_metadata.fixture_source_commit = "0".repeat(40); }],
     ["save fixture core revision", report => { report.identity.save_fixture_metadata.core_source_revision = "0".repeat(40); }],
     ["save fixture license", report => { report.identity.save_fixture_metadata.license = "unknown"; }],
-    ["save fixture loaded flag", report => { report.identity.save_fixture_metadata.loaded_or_read = true; }],
+    ["save fixture consumer-build loaded flag", report => { report.identity.save_fixture_metadata.loaded_by_consumer_build = true; }],
     ["SDK image", report => { report.identity.sdk.image = `emscripten/emsdk:7.0.0@sha256:${digest("9")}`; }],
     ["requested SDK platform", report => { report.identity.sdk.requested_platform = "linux/arm64"; }],
     ["resolved SDK platform", report => { report.identity.sdk.resolved_platform = "linux/arm64"; }],

@@ -352,13 +352,13 @@ EMSCRIPTEN_KEEPALIVE int lfweb_advance_once(uint32_t buttons) {
         g_last_advance_status = LF_INVALID_ARGUMENT;
         return (int)g_last_advance_status;
       }
+      g_audio_oracle_valid = 1;
     } else if (result.audio_produced_samples != 800U &&
                result.audio_produced_samples != 801U) {
       g_last_advance_status = LF_INVALID_ARGUMENT;
       return (int)g_last_advance_status;
     }
   }
-  g_audio_oracle_valid = 1;
   g_last_sampled_buttons = result.sampled_buttons;
   g_audio_samples = result.audio_produced_samples;
   g_progress = (size_t)result.cumulative_units;
@@ -420,7 +420,9 @@ EMSCRIPTEN_KEEPALIVE int lfweb_destroy(void) {
   g_progress = 0U;
   g_output_valid = 0;
   g_audio_samples = 0U;
+  g_last_audio_samples = 0U;
   g_audio_oracle_valid = 0;
+  g_loaded_generated_fixture = 0;
   g_last_sampled_buttons = 0U;
   g_media_extent = 0U;
   g_media_generation = 0U;

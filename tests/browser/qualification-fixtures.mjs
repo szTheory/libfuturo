@@ -108,7 +108,7 @@ export function consumerReport({
       id: "generated-muhtari-a78-api8-v1",
       bytes: 16512,
       sha256: "d".repeat(64),
-      loaded_or_read: false,
+      loaded_by_consumer_build: false,
     },
     save_fixture_metadata: {
       id: "muhtari-battery-diagnostic-a78-v1",
@@ -119,7 +119,7 @@ export function consumerReport({
       fixture_source_commit: "4642ded6d026f456acf798a43efb081b76987018",
       core_source_revision: "d58f125297c4d63a7a8108112a5eafff6f53a76a",
       license: "MIT",
-      loaded_or_read: false,
+      loaded_by_consumer_build: false,
     },
     sdk: {
       image: "emscripten/emsdk:7.0.0@sha256:" + "e".repeat(64),
@@ -165,11 +165,13 @@ function scenarioEvidence(scenario) {
   }
   if (scenario === "host-input-audio") {
     return { audio: { result: "pass", trusted_start: true, user_activation: true,
-      oracle_pcm_validation: true, changed_sample_control_rejected: true, queue_bounded: true,
+      oracle_pcm_validation: true, oracle_frames_verified: 15, oracle_frames_expected: 15,
+      changed_sample_control_rejected: true, queue_bounded: true,
       suspension_paused: true, no_auto_resume: true } };
   }
   if (scenario === "host-lifecycle") {
-    return { lifecycle: { result: "pass", stop_destroys_once: true, stale_callback_no_calls: true,
+    return { lifecycle: { result: "pass", stop_destroys_once: true, stop_diagnostics_cleared: true,
+      stale_callback_no_calls: true,
       pagehide_paused: true, pagehide_input_cleared: true, pagehide_audio_discarded: true,
       audio_retirement: { queued_before_hide: true, queue_frames_before_hide: 1,
         queue_samples_before_hide: 800, sources_stopped_before_hide: 4,
@@ -196,7 +198,7 @@ function scenarioEvidence(scenario) {
       privacy_scan_complete: true, privacy_clean: true } };
   }
   return { ui: { result: "pass", runtime_error_state: true, stopped_state: true,
-    keyboard_focus: true, semantic_contract: true } };
+    keyboard_focus: true, semantic_contract: true, surface_contract: true } };
 }
 
 export function browserReportFor(scenario, consumer, env = browserEnv) {
