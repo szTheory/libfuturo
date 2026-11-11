@@ -106,6 +106,7 @@ static int is_muhtari_profile(const char *profile_id) {
 #endif
 }
 
+#if defined(LF_HAS_MUHTARI)
 static lf_muhtari_profile muhtari_profile_for_id(const char *profile_id) {
 #if defined(LF_HAS_MUHTARI) && LF_MUHTARI_API_REVISION == 8
   return strcmp(profile_id, k_muhtari_pal_profile_id) == 0
@@ -116,6 +117,7 @@ static lf_muhtari_profile muhtari_profile_for_id(const char *profile_id) {
   return LF_MUHTARI_PROFILE_NTSC;
 #endif
 }
+#endif
 
 static int checked_synthetic_video_extent(size_t stride, size_t *extent) {
   const size_t rows_before_last = (size_t)LF_SYNTHETIC_VIDEO_HEIGHT - 1U;
@@ -447,7 +449,7 @@ lf_status lf_create(const char *profile_id, const lf_create_options *options,
   if (is_muhtari_profile(profile_id)) {
     instance->owner_kind = LF_OWNER_MUHTARI;
     {
-      const lf_status status = lf_muhtari_create(
+      const lf_status status = lf_muhtari_create_for_profile(
           muhtari_profile_for_id(profile_id), allocate, deallocate,
           allocator_context, &instance->muhtari);
       if (status != LF_OK) {

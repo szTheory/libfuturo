@@ -433,11 +433,11 @@ void lf_muhtari_destroy(lf_muhtari_state **owned) {
   deallocate(allocator_context, state);
 }
 
-lf_status lf_muhtari_create(lf_muhtari_profile profile,
-                            lf_allocate_fn allocate,
-                            lf_deallocate_fn deallocate,
-                            void *allocator_context,
-                            lf_muhtari_state **out) {
+lf_status lf_muhtari_create_for_profile(lf_muhtari_profile profile,
+                                        lf_allocate_fn allocate,
+                                        lf_deallocate_fn deallocate,
+                                        void *allocator_context,
+                                        lf_muhtari_state **out) {
   lf_muhtari_state *state = NULL;
   muhtari_status core_status = MUHTARI_STATUS_OK;
   muhtari_config config;
@@ -511,6 +511,14 @@ lf_status lf_muhtari_create(lf_muhtari_profile profile,
   }
   *out = state;
   return LF_OK;
+}
+
+lf_status lf_muhtari_create(lf_allocate_fn allocate,
+                            lf_deallocate_fn deallocate,
+                            void *allocator_context,
+                            lf_muhtari_state **out) {
+  return lf_muhtari_create_for_profile(LF_MUHTARI_PROFILE_NTSC, allocate,
+                                       deallocate, allocator_context, out);
 }
 
 static void fill_load_result(const lf_muhtari_state *state,
