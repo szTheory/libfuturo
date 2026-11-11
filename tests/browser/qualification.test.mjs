@@ -519,6 +519,33 @@ test("rejects lifecycle results without a queued source retired by the hidden ev
   }
 });
 
+test("rejects missing or malformed lifecycle media-copy measurements", async t => {
+  const fixture = await makePassingRun(t);
+  const reportPath = path.join(fixture.evidenceDirectory, "scenarios", "host-lifecycle", "browser-report.json");
+  const original = readFileSync(reportPath, "utf8");
+  const mutations = [
+    ["missing media-copy diagnostics", lifecycle => { delete lifecycle.media_copy; }],
+    ["copy count differs from advances", lifecycle => { lifecycle.media_copy.calls -= 1; }],
+    ["incorrect extent", lifecycle => { lifecycle.media_copy.extent_bytes = 34815; }],
+    ["incorrect byte count", lifecycle => { lifecycle.media_copy.bytes += 1; }],
+    ["invalid identity", lifecycle => { lifecycle.media_copy.identity_valid = false; }],
+    ["non-finite timing", lifecycle => { lifecycle.media_copy.duration_total_ms = Number.NaN; }],
+    ["negative timing", lifecycle => { lifecycle.media_copy.duration_max_ms = -1; }],
+  ];
+  for (const [name, mutate] of mutations) {
+    await t.test(name, () => {
+      const browserReport = JSON.parse(original);
+      mutate(browserReport.scenarios.lifecycle);
+      writeFileSync(reportPath, `${JSON.stringify(browserReport)}\n`);
+      const validation = validateAggregate(copy(fixture.report), { baseDirectory: fixture.root });
+      assert.equal(validation.valid, false);
+      assert.ok(validation.errors.some(error => /lifecycle CDP evidence lacks bounded media-copy diagnostics/.test(error)),
+        `expected a lifecycle media-copy diagnostic, got: ${validation.errors.join("; ")}`);
+      writeFileSync(reportPath, original);
+    });
+  }
+});
+
 test("CLI validation accepts a complete pass and rejects malformed or failing reports", async t => {
   const fixture = await makePassingRun(t);
   const cli = fileURLToPath(new URL("./qualification.mjs", import.meta.url));

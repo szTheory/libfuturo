@@ -162,7 +162,10 @@ function scenarioEvidence(scenario) {
       pagehide_paused: true, pagehide_input_cleared: true, pagehide_audio_discarded: true,
       audio_retirement: { queued_before_hide: true, queue_frames_before_hide: 1,
         queue_samples_before_hide: 800, sources_stopped_before_hide: 4,
-        sources_stopped_after_hide: 5, source_retired_on_hide: true } } };
+        sources_stopped_after_hide: 5, source_retired_on_hide: true },
+      media_copy: { calls: 16, advances: 16, failures: 0, bytes: 557056,
+        duration_total_ms: 0.48, duration_max_ms: 0.06, extent_bytes: 34816,
+        identity_valid: true } } };
   }
   return { ui: { result: "pass", runtime_error_state: true, stopped_state: true,
     keyboard_focus: true, semantic_contract: true } };
