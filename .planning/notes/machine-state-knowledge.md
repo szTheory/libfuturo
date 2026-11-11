@@ -84,7 +84,7 @@ Requalify Nesturbator only after a newer immutable release changes behavior rele
 
 ### Future: additional Muhtari API 8 profiles or contrasts
 
-Promote only for a named adopter/tool need, a concrete API 8 defect, or an approaching compatibility promise. The exact v1.8 route is already qualified; any additional profile/configuration needs its own exact released identity and passing LibFuturo source plus relocated installed consumer evidence. Do not infer broader qualification from the v1.8 route or shared authorship.
+For additional API 8 profiles, use a concrete compatibility question or named adopter/tool need, and require that profile's exact released identity plus passing LibFuturo source and relocated-installed-consumer evidence. This lane-specific threshold is not a project-wide stop: the accepted browser-save requirement is already selected in browser-host v2.0, while the project roadmap may select other independent outcomes without waiting for a new need to emerge. Do not infer broader qualification from v1.8 or shared authorship.
 
 ### Long: broader compatibility
 

@@ -25,7 +25,7 @@ current_phase_name: 1 of 1 in v1.8
 See: [.planning/PROJECT.md](../../PROJECT.md) for shared project context, the [v1.8 roadmap](milestones/v1.8-ROADMAP.md), [requirements](milestones/v1.8-REQUIREMENTS.md), and [audit](milestones/v1.8-MILESTONE-AUDIT.md) for this workstream's latest completed outcome, and the [machine-state knowledge reference](../../notes/machine-state-knowledge.md) for rationale, source maps, alternatives, and future identity boundaries. Earlier milestones remain archived alongside v1.8.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.8 is audited and archived. Quick `261109-ela` closes the focused steady-advance metadata refusal/cleanup evidence gap. No machine-state-only successor is currently selected; this lane-specific status is not a project-wide wait. The independent `browser-host` workstream is defining v1.9 from the accepted browser-play direction, while the separate v1.3 NES gate remains blocked. Revisit machine-state-specific work when a concrete compatibility boundary or browser-host requirement makes it useful.
+**Current focus:** v1.8 is audited and archived; Quick `261109-ela` closed the focused steady-advance metadata refusal/cleanup gap. This machine-state lane has no active follow-up. The project is continuing independently in browser-host v2.0, selected from the already accepted BROWSER-01 browser-save requirement. Do not treat the absence of a new machine-state-specific adopter request as a project-wide wait; choose the next useful project-owned outcome from the rolling roadmap. The separate v1.3 NES gate remains blocked.
 
 ## Current Position
 
@@ -169,11 +169,11 @@ None. v1.8 Phase 15 Plans 15-01 through 15-05 are complete and archived. No new 
 
 **Last session:** 2026-11-09T16:19:29Z
 **Stopped At:** Completed Quick 261109-ela after the v1.8 audit; no next milestone selected.
-**Next actor:** Maintainer only when a concrete next machine-state outcome is worth selecting.
-**Next command:** `$gsd-new-milestone --ws machine-state` when a named adopter need, concrete API 8 defect, or approaching compatibility promise justifies another milestone; otherwise leave this workstream awaiting selection.
+**Next actor:** OpenGSD continues the selected browser-host v2.0 milestone; the machine-state lane remains archived until another project outcome makes it the highest-impact executable route.
+**Next command:** `$gsd-autonomous --ws browser-host` after its v2.0 roadmap is committed — discuss, plan, execute, and verify the selected browser-save phases without waiting on the NES gate.
 **Resume File:** .planning/workstreams/machine-state/milestones/v1.8-MILESTONE-AUDIT.md
 
-The v1.8 phase evidence, audit, requirements, and roadmap are archived and committed. No software tag or publication was created. The eight unrelated Nov 4 quick-task folders remain in `.planning/quick/`. Safe to clear context; no next milestone has been started.
+The v1.8 evidence and audit remain archived and committed. The next project-owned milestone is browser-host v2.0; this lane is not a blocker. No software release or upstream operation was authorized by the v1.8 work.
 
 ## Operator Next Steps
 
@@ -181,4 +181,4 @@ The v1.8 phase evidence, audit, requirements, and roadmap are archived and commi
 
 
 
-- Start the next milestone with `$gsd-new-milestone --ws machine-state` when ready.
+- Resume machine-state only if the rolling roadmap selects a concrete machine-state outcome; do not wait here while independent LibFuturo work is executable.
