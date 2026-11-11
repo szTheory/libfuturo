@@ -13,11 +13,17 @@
   (VIDEO_STRIDE * (size_t)LF_MUHTARI_PAL_ORACLE_VIDEO_HEIGHT + 7U)
 #define OUTPUT_SENTINEL UINT8_C(0xA5)
 #define AUDIO_SENTINEL INT16_C(0x5A5A)
+#define NTSC_BATTERY_BYTES ((size_t)34816U)
+#define SNAPSHOT_CONTROL_BYTES ((size_t)512U)
 
 static const char k_pal_profile[] = "muhtari-pal-v1";
 static const char k_pal_configuration[] = "muhtari-pal-joystick-default";
 static const char k_ntsc_profile[] = "muhtari-ntsc-v2";
 static const char k_ntsc_configuration[] = "muhtari-ntsc-joystick-default";
+static const char k_battery_configuration[] =
+    "muhtari-ntsc-battery-diagnostic";
+static const char k_battery_identity[] = "muhtari-battery-v1";
+static const char k_unknown_configuration[] = "unknown-configuration";
 
 static int fail(const char *message) {
   (void)fprintf(stderr, "muhtari_api8_pal_profile: %s failed\n", message);
@@ -248,6 +254,316 @@ static int input_is_sampled_through_public_api(void) {
   return lf_destroy(&instance) == LF_OK && instance == NULL;
 }
 
+static int progress_matches(lf_instance *instance, uint64_t cumulative_units) {
+  lf_run_request request = {.struct_size = sizeof(request)};
+  lf_run_result result = {.struct_size = sizeof(result)};
+  return lf_advance(instance, &request, &result) == LF_OK &&
+         result.actual_units == 0U &&
+         result.cumulative_units == cumulative_units &&
+         result.stop_reason == LF_STOP_BUDGET_REACHED;
+}
+
+static int advance_pair_matches(lf_instance *subject, lf_instance *control,
+                                size_t frame_index) {
+  uint8_t subject_video[VIDEO_BUFFER_BYTES];
+  uint8_t control_video[VIDEO_BUFFER_BYTES];
+  int16_t subject_audio[LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY];
+  int16_t control_audio[LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY];
+  lf_run_request request = {.struct_size = sizeof(request)};
+  lf_run_result subject_result = {.struct_size = sizeof(subject_result)};
+  lf_run_result control_result = {.struct_size = sizeof(control_result)};
+  const size_t expected_video_extent =
+      VIDEO_STRIDE * ((size_t)LF_MUHTARI_PAL_ORACLE_VIDEO_HEIGHT - 1U) +
+      (size_t)LF_MUHTARI_PAL_ORACLE_VIDEO_WIDTH;
+  if (!progress_matches(subject, (uint64_t)frame_index) ||
+      !progress_matches(control, (uint64_t)frame_index)) {
+    return 0;
+  }
+  memset(subject_video, OUTPUT_SENTINEL, sizeof(subject_video));
+  memset(control_video, OUTPUT_SENTINEL, sizeof(control_video));
+  for (size_t at = 0U; at < (size_t)LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY;
+       ++at) {
+    subject_audio[at] = AUDIO_SENTINEL;
+    control_audio[at] = AUDIO_SENTINEL;
+  }
+  request.work_units = 1U;
+  request.video_capacity_bytes = sizeof(subject_video);
+  request.video_stride_bytes = VIDEO_STRIDE;
+  request.audio_capacity_samples =
+      (size_t)LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY;
+  request.video_data = subject_video;
+  request.audio_data = subject_audio;
+  if (lf_advance(subject, &request, &subject_result) != LF_OK) {
+    return 0;
+  }
+  request.video_data = control_video;
+  request.audio_data = control_audio;
+  if (lf_advance(control, &request, &control_result) != LF_OK) {
+    return 0;
+  }
+  return subject_result.actual_units == 1U &&
+         control_result.actual_units == 1U &&
+         subject_result.cumulative_units == (uint64_t)frame_index + 1U &&
+         control_result.cumulative_units == (uint64_t)frame_index + 1U &&
+         subject_result.sampled_buttons == 0U &&
+         control_result.sampled_buttons == 0U &&
+         subject_result.video_valid == 1U &&
+         control_result.video_valid == 1U &&
+         subject_result.audio_valid == 1U &&
+         control_result.audio_valid == 1U &&
+         subject_result.video_height == LF_MUHTARI_PAL_ORACLE_VIDEO_HEIGHT &&
+         control_result.video_height == LF_MUHTARI_PAL_ORACLE_VIDEO_HEIGHT &&
+         subject_result.video_extent_bytes == expected_video_extent &&
+         control_result.video_extent_bytes == expected_video_extent &&
+         subject_result.audio_produced_samples ==
+             control_result.audio_produced_samples &&
+         subject_result.audio_produced_samples <=
+             (size_t)LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY &&
+         memcmp(subject_video, control_video, sizeof(subject_video)) == 0 &&
+         memcmp(subject_audio, control_audio, sizeof(subject_audio)) == 0;
+}
+
+static int buffer_has_sentinel(const uint8_t *buffer, size_t bytes) {
+  for (size_t at = 0U; at < bytes; ++at) {
+    if (buffer[at] != OUTPUT_SENTINEL) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int audio_has_sentinel(const int16_t *buffer, size_t samples) {
+  for (size_t at = 0U; at < samples; ++at) {
+    if (buffer[at] != AUDIO_SENTINEL) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int reject_pal_configurations(lf_instance *subject,
+                                     lf_instance *control,
+                                     const uint8_t *fixture,
+                                     size_t frame_index) {
+  static const char *const configurations[] = {
+      k_unknown_configuration,
+      k_ntsc_configuration,
+      k_battery_configuration,
+  };
+  for (size_t index = 0U;
+       index < sizeof(configurations) / sizeof(configurations[0]); ++index) {
+    lf_load_result result = {.struct_size = sizeof(result)};
+    lf_profile profile = {.struct_size = sizeof(profile)};
+    const lf_load_request request = {
+        .struct_size = sizeof(request),
+        .content_data = fixture,
+        .content_size_bytes = (size_t)LF_MUHTARI_FIXTURE_TOTAL_BYTES,
+        .configuration_id = configurations[index],
+    };
+    if (lf_get_profile(k_pal_profile, configurations[index], &profile) !=
+            LF_UNSUPPORTED ||
+        profile.profile_id != NULL ||
+        lf_load(subject, &request, &result) != LF_UNSUPPORTED ||
+        result.loaded != 1U ||
+        result.effective_configuration_id == NULL ||
+        strcmp(result.effective_configuration_id, k_pal_configuration) != 0 ||
+        !advance_pair_matches(subject, control, frame_index)) {
+      return 0;
+    }
+    frame_index += 1U;
+  }
+  return 1;
+}
+
+static int reject_undersized_video(lf_instance *subject,
+                                   lf_instance *control,
+                                   size_t frame_index) {
+  uint8_t video[VIDEO_BUFFER_BYTES];
+  int16_t audio[LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY];
+  lf_run_request request = {.struct_size = sizeof(request)};
+  lf_run_result result = {.struct_size = sizeof(result)};
+  const size_t required_extent =
+      VIDEO_STRIDE * ((size_t)LF_MUHTARI_PAL_ORACLE_VIDEO_HEIGHT - 1U) +
+      (size_t)LF_MUHTARI_PAL_ORACLE_VIDEO_WIDTH;
+  memset(video, OUTPUT_SENTINEL, sizeof(video));
+  for (size_t at = 0U; at < (size_t)LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY;
+       ++at) {
+    audio[at] = AUDIO_SENTINEL;
+  }
+  request.work_units = 1U;
+  request.video_data = video;
+  request.video_capacity_bytes = required_extent - 1U;
+  request.video_stride_bytes = VIDEO_STRIDE;
+  request.audio_data = audio;
+  request.audio_capacity_samples =
+      (size_t)LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY;
+  return lf_advance(subject, &request, &result) == LF_BUFFER_TOO_SMALL &&
+         result.actual_units == 0U &&
+         result.cumulative_units == (uint64_t)frame_index &&
+         buffer_has_sentinel(video, sizeof(video)) &&
+         audio_has_sentinel(audio,
+                            (size_t)LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY) &&
+         advance_pair_matches(subject, control, frame_index);
+}
+
+static int reject_undersized_audio(lf_instance *subject,
+                                   lf_instance *control,
+                                   size_t frame_index) {
+  uint8_t video[VIDEO_BUFFER_BYTES];
+  int16_t audio[LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY];
+  lf_run_request request = {.struct_size = sizeof(request)};
+  lf_run_result result = {.struct_size = sizeof(result)};
+  memset(video, OUTPUT_SENTINEL, sizeof(video));
+  for (size_t at = 0U; at < (size_t)LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY;
+       ++at) {
+    audio[at] = AUDIO_SENTINEL;
+  }
+  request.work_units = 1U;
+  request.video_data = video;
+  request.video_capacity_bytes = sizeof(video);
+  request.video_stride_bytes = VIDEO_STRIDE;
+  request.audio_data = audio;
+  request.audio_capacity_samples =
+      (size_t)LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY - 1U;
+  return lf_advance(subject, &request, &result) == LF_BUFFER_TOO_SMALL &&
+         result.actual_units == 0U &&
+         result.cumulative_units == (uint64_t)frame_index &&
+         buffer_has_sentinel(video, sizeof(video)) &&
+         audio_has_sentinel(audio,
+                            (size_t)LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY) &&
+         advance_pair_matches(subject, control, frame_index);
+}
+
+static int reject_pal_snapshots(lf_instance *subject,
+                                lf_instance *control,
+                                size_t frame_index) {
+  uint8_t snapshot[SNAPSHOT_CONTROL_BYTES];
+  uint8_t original[SNAPSHOT_CONTROL_BYTES];
+  size_t required_bytes = 12345U;
+  uint32_t supported = 1U;
+  memset(snapshot, OUTPUT_SENTINEL, sizeof(snapshot));
+  memcpy(original, snapshot, sizeof(snapshot));
+  if (lf_get_capability(k_pal_profile, k_pal_configuration,
+                        LF_CAP_SNAPSHOT, &supported) != LF_UNSUPPORTED ||
+      supported != 0U ||
+      lf_get_snapshot_size(subject, &required_bytes) != LF_UNSUPPORTED ||
+      required_bytes != 12345U ||
+      lf_capture_snapshot(subject, snapshot, sizeof(snapshot)) !=
+          LF_UNSUPPORTED ||
+      memcmp(snapshot, original, sizeof(snapshot)) != 0 ||
+      !advance_pair_matches(subject, control, frame_index)) {
+    return 0;
+  }
+  frame_index += 1U;
+  memset(snapshot, OUTPUT_SENTINEL, sizeof(snapshot));
+  memcpy(original, snapshot, sizeof(snapshot));
+  if (lf_restore_snapshot(subject, snapshot, sizeof(snapshot)) !=
+          LF_UNSUPPORTED ||
+      memcmp(snapshot, original, sizeof(snapshot)) != 0 ||
+      !advance_pair_matches(subject, control, frame_index)) {
+    return 0;
+  }
+  return 1;
+}
+
+static int reject_pal_media_copy(lf_instance *subject, lf_instance *control,
+                                 size_t frame_index) {
+  uint8_t destination[NTSC_BATTERY_BYTES];
+  uint8_t source[NTSC_BATTERY_BYTES];
+  uint8_t source_original[NTSC_BATTERY_BYTES];
+  lf_media_info info = {
+      .struct_size = sizeof(info),
+      .identity = k_battery_identity,
+      .extent_bytes = 17U,
+      .guest_generation = 29U,
+  };
+  uint32_t supported = 1U;
+  lf_status import_status = LF_OK;
+  memset(destination, OUTPUT_SENTINEL, sizeof(destination));
+  memset(source, OUTPUT_SENTINEL, sizeof(source));
+  memcpy(source_original, source, sizeof(source));
+  if (lf_get_capability(k_pal_profile, k_pal_configuration,
+                        LF_CAP_IN_MEMORY_MEDIA_COPY, &supported) !=
+          LF_UNSUPPORTED ||
+      supported != 0U) {
+    (void)fprintf(stderr, "muhtari_api8_pal_profile: media capability mismatch\n");
+    return 0;
+  }
+  if (lf_copy_media(subject, destination, sizeof(destination), &info) !=
+          LF_UNSUPPORTED ||
+      !buffer_has_sentinel(destination, sizeof(destination)) ||
+      info.identity != k_battery_identity || info.extent_bytes != 17U ||
+      info.guest_generation != 29U) {
+    (void)fprintf(stderr, "muhtari_api8_pal_profile: media copy refusal mismatch\n");
+    return 0;
+  }
+  if (!advance_pair_matches(subject, control, frame_index)) {
+    (void)fprintf(stderr, "muhtari_api8_pal_profile: media copy changed continuation\n");
+    return 0;
+  }
+  frame_index += 1U;
+  import_status =
+      lf_import_media(subject, k_battery_identity, source, sizeof(source));
+  if (import_status != LF_UNSUPPORTED ||
+      memcmp(source, source_original, sizeof(source)) != 0) {
+    (void)fprintf(stderr,
+                  "muhtari_api8_pal_profile: media import refusal mismatch "
+                  "status=%d expected=%d source_unchanged=%d\n",
+                  (int)import_status, (int)LF_UNSUPPORTED,
+                  memcmp(source, source_original, sizeof(source)) == 0);
+    return 0;
+  }
+  if (!advance_pair_matches(subject, control, frame_index)) {
+    (void)fprintf(stderr, "muhtari_api8_pal_profile: media import changed continuation\n");
+    return 0;
+  }
+  return 1;
+}
+
+static int pal_refusals_preserve_continuation(void) {
+  uint8_t subject_fixture[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
+  uint8_t control_fixture[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  size_t frame_index = 0U;
+  int ok = 0;
+  if (!load_pal_fixture(&subject, subject_fixture) ||
+      !load_pal_fixture(&control, control_fixture)) {
+    goto cleanup;
+  }
+  if (!reject_pal_configurations(subject, control, subject_fixture,
+                                 frame_index)) {
+    (void)fprintf(stderr, "muhtari_api8_pal_profile: config refusal failed\n");
+    goto cleanup;
+  }
+  frame_index += 3U;
+  if (!reject_undersized_video(subject, control, frame_index)) {
+    (void)fprintf(stderr, "muhtari_api8_pal_profile: video refusal failed\n");
+    goto cleanup;
+  }
+  frame_index += 1U;
+  if (!reject_undersized_audio(subject, control, frame_index)) {
+    (void)fprintf(stderr, "muhtari_api8_pal_profile: audio refusal failed\n");
+    goto cleanup;
+  }
+  frame_index += 1U;
+  if (!reject_pal_snapshots(subject, control, frame_index)) {
+    (void)fprintf(stderr, "muhtari_api8_pal_profile: snapshot refusal failed\n");
+    goto cleanup;
+  }
+  frame_index += 2U;
+  if (!reject_pal_media_copy(subject, control, frame_index)) {
+    (void)fprintf(stderr, "muhtari_api8_pal_profile: media refusal failed\n");
+    goto cleanup;
+  }
+  ok = 1;
+cleanup:
+  if (lf_destroy(&subject) != LF_OK || lf_destroy(&control) != LF_OK) {
+    ok = 0;
+  }
+  return ok;
+}
+
 int main(void) {
   lf_profile ntsc_default = {.struct_size = sizeof(ntsc_default)};
   lf_profile ntsc_named = {.struct_size = sizeof(ntsc_named)};
@@ -294,11 +610,15 @@ int main(void) {
   if (!input_is_sampled_through_public_api()) {
     return fail("PAL joystick input mask and sampled buttons");
   }
+  if (!pal_refusals_preserve_continuation()) {
+    return fail("PAL refusal paths preserve buffers and guest continuation");
+  }
 
   (void)printf("muhtari_api8_pal_profile: profile=%s configuration=%s "
                "geometry=320x292 fps=3546894/71051 audio=48000/1x1 "
                "capacity=962 first=960 steady=961/962 input=0x10 "
-               "fresh_sessions=2 ntsc=%s result=pass\n",
+               "fresh_sessions=2 refusals=config,video,audio,snapshot,media "
+               "ntsc=%s result=pass\n",
                k_pal_profile, k_pal_configuration, k_ntsc_profile);
   return 0;
 }

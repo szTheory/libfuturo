@@ -655,7 +655,7 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
   set_tests_properties(muhtari_api8_pal_profile PROPERTIES
     LABELS "muhtari-api8-profile;muhtari-api8-fixture"
     PASS_REGULAR_EXPRESSION
-      "muhtari_api8_pal_profile: profile=muhtari-pal-v1 configuration=muhtari-pal-joystick-default geometry=320x292 fps=3546894/71051 audio=48000/1x1 capacity=962 first=960 steady=961/962 input=0x10 fresh_sessions=2 ntsc=muhtari-ntsc-v2 result=pass"
+      "muhtari_api8_pal_profile: profile=muhtari-pal-v1 configuration=muhtari-pal-joystick-default geometry=320x292 fps=3546894/71051 audio=48000/1x1 capacity=962 first=960 steady=961/962 input=0x10 fresh_sessions=2 refusals=config,video,audio,snapshot,media ntsc=muhtari-ntsc-v2 result=pass"
     TIMEOUT 30)
   add_muhtari_api8_consumer_test(muhtari_api8_fixture_boundary
     muhtari_api8_consumer --fixture-boundary)

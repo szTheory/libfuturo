@@ -1,0 +1,9 @@
+{
+  "command": "ctest --test-dir build/muhtari-api8 -R '^muhtari_api8_pal_profile$' --output-on-failure --output-junit /private/tmp/libfuturo-01-02-red.junit.xml",
+  "exitCode": 8,
+  "output": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"Darwin-clang\" tests=\"1\" failures=\"1\" disabled=\"0\" skipped=\"0\" hostname=\"Mac.cable.rcn.com\" time=\"0\" timestamp=\"2026-11-11T14:07:04\">\n  <testcase name=\"muhtari_api8_pal_profile\" classname=\"muhtari_api8_pal_profile\" time=\"0.0429231\" status=\"fail\">\n    <failure message=\"Failed\"/>\n    <properties><property name=\"cmake_labels\" value=\"muhtari-api8-fixture;muhtari-api8-profile\"/></properties>\n    <system-out>muhtari_api8_pal_profile: media import refusal mismatch status=1 expected=2 source_unchanged=1\nmuhtari_api8_pal_profile: media refusal failed\nmuhtari_api8_pal_profile: PAL refusal paths preserve buffers and guest continuation failed\n</system-out>\n  </testcase>\n</testsuite>\n",
+  "targetTest": "muhtari_api8_pal_profile",
+  "targetFile": "tests/installed-consumer/muhtari_pal.c",
+  "expected": "PAL media import with the NTSC battery identity returns LF_UNSUPPORTED (2) without mutation.",
+  "actual": "The request returned LF_INVALID_ARGUMENT (1) after a positive PAL advance; source bytes remained unchanged."
+}
