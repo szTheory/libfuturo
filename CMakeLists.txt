@@ -787,6 +787,20 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
     TIMEOUT 30)
 
   add_test(
+    NAME muhtari_api8_docs_contract
+    COMMAND "${CMAKE_COMMAND}"
+      "-DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/muhtari-api8-docs-contract.cmake")
+  file(APPEND "${_required_tests}" "muhtari_api8_docs_contract\n")
+  file(APPEND "${_muhtari_api8_required_tests}"
+    "muhtari_api8_docs_contract\n")
+  set_tests_properties(muhtari_api8_docs_contract PROPERTIES
+    LABELS "muhtari-api8-contract"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_docs_contract: valid baseline accepted and contradictory duplicate profile headings rejected"
+    TIMEOUT 60)
+
+  add_test(
     NAME muhtari_api8_native_route_contract
     COMMAND "${CMAKE_COMMAND}"
       "-DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"

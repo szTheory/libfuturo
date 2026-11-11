@@ -178,6 +178,7 @@ if [[ -z "$FOCUS" ]]; then
     muhtari_api8_profile
     muhtari_api8_package_modes
     muhtari_api8_contract
+    muhtari_api8_docs_contract
     muhtari_api8_native_route_contract
     muhtari_api8_fixture_boundary
     muhtari_api8_fixture_oracle_controls

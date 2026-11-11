@@ -27,7 +27,23 @@ foreach(_document_variable IN ITEMS _contract _profile _fixture _snapshot_fixtur
   set("${_document_variable}" "${_normalized_document}")
 endforeach()
 
+function(require_unique_heading document heading description)
+  string(FIND "${document}" "${heading}" _heading_start)
+  if(_heading_start EQUAL -1)
+    message(FATAL_ERROR "Muhtari documentation is missing ${description}")
+  endif()
+  string(LENGTH "${heading}" _heading_length)
+  math(EXPR _remaining_start "${_heading_start} + ${_heading_length}")
+  string(SUBSTRING "${document}" ${_remaining_start} -1 _remaining_document)
+  string(FIND "${_remaining_document}" "${heading}" _duplicate_start)
+  if(NOT _duplicate_start EQUAL -1)
+    message(FATAL_ERROR "Muhtari documentation contains duplicate ${description}")
+  endif()
+endfunction()
+
 set(_api8_profile_heading "## API 8 `muhtari-ntsc-v2` snapshot qualification")
+require_unique_heading("${_profile_raw}" "${_api8_profile_heading}"
+  "API 8 profile section heading")
 string(FIND "${_profile_raw}" "${_api8_profile_heading}" _api8_profile_start)
 if(_api8_profile_start EQUAL -1)
   message(FATAL_ERROR
@@ -49,6 +65,8 @@ string(REPLACE "\r" "" _api8_profile_section "${_api8_profile_section}")
 string(REPLACE "\n" " " _api8_profile_section "${_api8_profile_section}")
 
 set(_browser_profile_heading "## Browser execution qualification")
+require_unique_heading("${_profile_raw}" "${_browser_profile_heading}"
+  "browser profile section heading")
 string(FIND "${_profile_raw}" "${_browser_profile_heading}"
   _browser_profile_start)
 if(_browser_profile_start EQUAL -1)
