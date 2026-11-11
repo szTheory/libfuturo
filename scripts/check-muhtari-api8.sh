@@ -188,6 +188,7 @@ if [[ -z "$FOCUS" ]]; then
     muhtari_api8_validator_smoke
     muhtari_api8_relocated_consumer
     muhtari_api8_result_controls
+    muhtari_api8_workflow_contract
   )
   MISSING_API8_TESTS=()
   for test_name in "${REQUIRED_API8_TESTS[@]}"; do
