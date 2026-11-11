@@ -1,3 +1,11 @@
+#if defined(__linux__)
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#elif _POSIX_C_SOURCE < 200809L
+#error "libfuturo Muhtari API 8 on Linux has incompatible _POSIX_C_SOURCE; level 200809L or newer is required"
+#endif
+#endif
+
 #if defined(__EMSCRIPTEN__) && !defined(_BSD_SOURCE)
 #define _BSD_SOURCE 1
 #endif
