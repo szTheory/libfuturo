@@ -76,7 +76,10 @@
         }
       };
       request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error ?? new Error("IndexedDB open failed"));
+      request.onerror = () => reject(Object.assign(
+        new Error("IndexedDB could not be opened"),
+        { code: "unavailable", cause: request.error },
+      ));
       request.onblocked = () => reject(Object.assign(new Error("IndexedDB open was blocked"), { code: "unavailable" }));
     });
   }
@@ -114,9 +117,15 @@
       try {
         const transaction = database.transaction(STORE, "readonly");
         const done = transactionDone(transaction);
-        const row = await requestValue(transaction.objectStore(STORE).get(contentDigest));
-        await done;
-        return row ?? null;
+        try {
+          const row = await requestValue(transaction.objectStore(STORE).get(contentDigest));
+          await done;
+          return row ?? null;
+        } catch (error) {
+          try { transaction.abort(); } catch {}
+          await done.catch(() => {});
+          throw error;
+        }
       } finally {
         database.close();
       }
@@ -166,15 +175,21 @@
           const transaction = database.transaction(STORE, "readwrite");
           const done = transactionDone(transaction);
           const objectStore = transaction.objectStore(STORE);
-          const current = await requestValue(objectStore.get(identity.contentDigest));
-          const actualRevision = current?.hostRevision ?? 0;
-          if (actualRevision !== expectedRevision) {
+          try {
+            const current = await requestValue(objectStore.get(identity.contentDigest));
+            const actualRevision = current?.hostRevision ?? 0;
+            if (actualRevision !== expectedRevision) {
+              try { transaction.abort(); } catch {}
+              await done.catch(() => {});
+              throw Object.assign(new Error("battery save revision changed in another session"), { code: "conflict" });
+            }
+            await requestValue(objectStore.put(row));
+            await done;
+          } catch (error) {
             try { transaction.abort(); } catch {}
             await done.catch(() => {});
-            throw Object.assign(new Error("battery save revision changed in another session"), { code: "conflict" });
+            throw error;
           }
-          await requestValue(objectStore.put(row));
-          await done;
         } catch (error) {
           database.close();
           throw error;
