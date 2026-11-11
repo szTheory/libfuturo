@@ -124,8 +124,10 @@ function(api8_report_lifecycle_matches_ctest_log report log expected_route outpu
       set(_raw_output_active TRUE)
     endif()
 
-    if(_line MATCHES "^[0-9]+: Test: muhtari_api8_${expected_route}_fresh_process$")
+    if(_line MATCHES "^[ \t]*Start [0-9]+: muhtari_api8_${expected_route}_fresh_process$")
       set(_prefixed_test_active TRUE)
+    elseif(_line MATCHES "^[ \t]*Start [0-9]+:")
+      set(_prefixed_test_active FALSE)
     endif()
 
     if(_prefixed_test_active AND
@@ -1050,7 +1052,7 @@ function(api8_create_smoke_fixture root route report_path)
     string(APPEND _ctest_log
       "7/45 Test: muhtari_api8_source_fresh_process\nOutput:\n----------------------------------------------------------\n")
   else()
-    string(APPEND _ctest_log "8: Test: muhtari_api8_installed_fresh_process\n")
+    string(APPEND _ctest_log "Start 8: muhtari_api8_installed_fresh_process\n")
   endif()
   string(REPLACE "\r" "" _normalized_report "${_report}")
   string(REPLACE "\n" ";" _report_lines "${_normalized_report}")
