@@ -62,6 +62,7 @@
       return Promise.reject(Object.assign(new Error("IndexedDB is unavailable"), { code: "unavailable" }));
     }
     return new Promise((resolve, reject) => {
+      let abandoned = false;
       let request;
       try {
         request = indexedDB.open(DATABASE, 1);
@@ -75,12 +76,24 @@
           database.createObjectStore(STORE, { keyPath: "contentDigest" });
         }
       };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(Object.assign(
-        new Error("IndexedDB could not be opened"),
-        { code: "unavailable", cause: request.error },
-      ));
-      request.onblocked = () => reject(Object.assign(new Error("IndexedDB open was blocked"), { code: "unavailable" }));
+      request.onsuccess = () => {
+        if (abandoned) {
+          request.result?.close?.();
+          return;
+        }
+        resolve(request.result);
+      };
+      request.onerror = () => {
+        abandoned = true;
+        reject(Object.assign(
+          new Error("IndexedDB could not be opened"),
+          { code: "unavailable", cause: request.error },
+        ));
+      };
+      request.onblocked = () => {
+        abandoned = true;
+        reject(Object.assign(new Error("IndexedDB open was blocked"), { code: "unavailable" }));
+      };
     });
   }
 
@@ -211,9 +224,13 @@
         return { status: "saved", revision: nextRevision };
       },
 
-      async delete(identity, expectedRevision) {
-        if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) {
-          throw Object.assign(new Error("no accepted save revision is selected"), { code: "refused" });
+      async delete(identity, observedToken) {
+        if (!identity || typeof identity.contentDigest !== "string" ||
+            typeof observedToken !== "object" || observedToken === null ||
+            !Object.prototype.hasOwnProperty.call(observedToken, "hasRevision") ||
+            typeof observedToken.hasRevision !== "boolean" ||
+            !Object.prototype.hasOwnProperty.call(observedToken, "revisionJson")) {
+          throw Object.assign(new Error("no observed save row is selected"), { code: "refused" });
         }
         const database = await openDatabase(indexedDB);
         try {
@@ -222,17 +239,19 @@
           try {
             const objectStore = transaction.objectStore(STORE);
             const current = await requestValue(objectStore.get(identity.contentDigest));
-            if (!current || current.contentDigest !== identity.contentDigest ||
-                !hasExactKeys(current.identity, IDENTITY_FIELDS) ||
-                !equalIdentity(current.identity, identity)) {
-              try { transaction.abort(); } catch {}
-              await done.catch(() => {});
-              throw Object.assign(new Error("stored save does not match the selected identity"), { code: "refused" });
+            const currentHasRevision = current !== null && current !== undefined &&
+              Object.prototype.hasOwnProperty.call(Object(current), "hostRevision");
+            let currentRevisionJson = null;
+            if (currentHasRevision) {
+              try { currentRevisionJson = JSON.stringify(current.hostRevision) ?? "undefined"; } catch {}
             }
-            if (current.hostRevision !== expectedRevision) {
+            const sameObservedRevision = currentHasRevision === observedToken.hasRevision &&
+              (!currentHasRevision || Object.is(current.hostRevision, observedToken.revision) ||
+                (observedToken.revisionJson !== null && currentRevisionJson === observedToken.revisionJson));
+            if (!current || current.contentDigest !== identity.contentDigest || !sameObservedRevision) {
               try { transaction.abort(); } catch {}
               await done.catch(() => {});
-              throw Object.assign(new Error("selected save revision changed in another session"), { code: "conflict" });
+              throw Object.assign(new Error("selected save row changed in another session"), { code: "conflict" });
             }
             await requestValue(objectStore.delete(identity.contentDigest));
             await done;

@@ -117,6 +117,7 @@ set_target_properties(libfuturo_web_consumer PROPERTIES
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/artifacts")
 configure_file(consumer.html "${CMAKE_BINARY_DIR}/artifacts/consumer.html" COPYONLY)
 configure_file(consumer-host.js "${CMAKE_BINARY_DIR}/artifacts/consumer-host.js" COPYONLY)
+configure_file(battery-saves.js "${CMAKE_BINARY_DIR}/artifacts/battery-saves.js" COPYONLY)
 configure_file(
   ../installed-macos-host/MUHTARI-PALETTE-NOTICES.md
   "${CMAKE_BINARY_DIR}/artifacts/MUHTARI-PALETTE-NOTICES.md"
