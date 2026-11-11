@@ -41,15 +41,15 @@
 
 | Requirement | Phase | Status |
 |---|---|---|
-| PROFILE-01 | Pending roadmap | Pending |
-| PROFILE-02 | Pending roadmap | Pending |
-| PROFILE-03 | Pending roadmap | Pending |
-| CONS-01 | Pending roadmap | Pending |
-| COMPAT-01 | Pending roadmap | Pending |
-| CI-01 | Pending roadmap | Pending |
-| DOC-01 | Pending roadmap | Pending |
+| PROFILE-01 | Phase 1 | Pending |
+| PROFILE-02 | Phase 1 | Pending |
+| PROFILE-03 | Phase 1 | Pending |
+| CONS-01 | Phase 1 | Pending |
+| COMPAT-01 | Phase 1 | Pending |
+| CI-01 | Phase 2 | Pending |
+| DOC-01 | Phase 2 | Pending |
 
-**Coverage:** 7 v1 requirements; roadmap assignment pending; 7 unmapped until the roadmapper completes.
+**Coverage:** 7/7 v1 requirements mapped exactly once; 0 unmapped. All remain pending implementation/verification. CI-01 additionally retains the exact-source/ref/workflow gate for native Linux/hosted qualification; local macOS work can proceed independently.
 
 ---
 *Requirements defined: 2026-11-11*  

@@ -5,10 +5,10 @@ milestone_name: Muhtari API 8 Linux Qualification
 current_phase: 16
 current_phase_name: Muhtari API 8 Linux Qualification
 status: executing
-stopped_at: Plan 16-04 local qualification recorded; native Linux and hosted source/ref gates remain open
-last_updated: "2026-11-11T16:36:00.000Z"
+stopped_at: Plan 16-04 is partial; its CMake 3.28 documentation-contract defect is fixed and focused contracts pass; native Linux/hosted source-ref gates remain open
+last_updated: "2026-11-11T17:20:00.000Z"
 last_activity: 2026-11-11
-last_activity_desc: Full macOS API 8 and API 7 regressions passed; final docs contracts pass on macOS and Ubuntu/CMake 3.28; native Linux CI has no matching remote source ref.
+last_activity_desc: Plan 16-04 is committed partial after the CMake 3.28 validator fix and focused macOS/Linux-emulation contract checks; native Linux and exact-source hosted gates remain open. Core-profiles v1.0 was selected as the next independent outcome, and its Phase 1 context is captured.
 state_head: 079499f3a506f26fcb3a38e16e08ff252e174b19
 progress:
   total_phases: 1
@@ -25,14 +25,14 @@ progress:
 See: [shared project context](../../PROJECT.md), [active roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [machine-state knowledge](../../notes/machine-state-knowledge.md). Completed milestone decisions and evidence live in [MILESTONES.md](MILESTONES.md) and the [v1.8 archive](milestones/v1.8-ROADMAP.md), [requirements](milestones/v1.8-REQUIREMENTS.md), and [audit](milestones/v1.8-MILESTONE-AUDIT.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 16 — Muhtari API 8 Linux Qualification
+**Current focus:** Continue independent LibFuturo work in `core-profiles` v1.0 while preserving Phase 16's route-local Linux/hosted gate.
 
 ## Current Position
 
 Phase: 16 (Muhtari API 8 Linux Qualification) — EXECUTING
 Plan: 4 of 4
-Status: Local macOS qualification complete; native Linux and hosted source/ref gates remain open
-Last activity: 2026-11-11 — Plan 16-04 local routes and CMake 3.28 contracts recorded; exact hosted path is unavailable.
+Status: Plan 16-04 is partial; local macOS qualification is complete; native Linux and exact-source hosted gates remain open
+Last activity: 2026-11-11 — Plan 16-04 closure committed; core-profiles v1.0 Phase 1 discussion captured as independent rolling work.
 
 Progress: [███████░░░] 75%
 
@@ -75,7 +75,7 @@ Progress: [███████░░░] 75%
 ### Pending Todos
 
 - Resume Phase 16's exact-source hosted and native Linux checks only when a matching remote ref containing the API 8 Linux workflow is established; do not repeat unchanged GitHub discovery.
-- Continue the next independent project-owned roadmap outcome while this route-local hosted gate is unresolved.
+- Continue core-profiles v1.0 and later independent project-owned roadmap outcomes while this route-local gate is unresolved.
 
 ### Blockers/Concerns
 
@@ -90,10 +90,10 @@ Historical scope exclusions remain exclusions, not open v1.9 debt. Additional pr
 
 ## Session Continuity
 
-**Last session:** 2026-11-11T16:36:00.000Z
-**Stopped At:** Plan 16-04 local evidence recorded; hosted source/ref mapping is unresolved.
-**Next actor:** Root continues independent project-owned roadmap work. The maintainer acts only if it is necessary to establish the remote branch/PR mapping for CI-01; no maintainer-run UAT is needed.
-**Next command:** To be set after selecting the next independent milestone; resume hosted CI only after the source/ref mapping changes.
-**Resume File:** .planning/workstreams/machine-state/phases/16-muhtari-api-8-linux-qualification/16-HOSTED-CI.md
+**Last session:** 2026-11-11T17:20:00.000Z
+**Stopped At:** Plan 16-04 was closed as partial with the documentation-validator defect fixed and focused checks passing; its native Linux/hosted gate remains pending. Core-profiles v1.0 is active independently.
+**Next actor:** Agent continues core-profiles v1.0. The maintainer acts only if needed to establish the remote branch/ref mapping for either route; no maintainer-run UAT is needed.
+**Next command:** `$gsd-autonomous --ws core-profiles --auto` — continue the selected independent PAL profile milestone; revisit Phase 16's hosted gate only when its source/ref mapping changes.
+**Resume File:** .planning/workstreams/core-profiles/phases/01-pal-public-consumer-proof/01-CONTEXT.md
 
 The Phase 16 context and discussion log preserve the fan-out results, choices, tradeoffs and primary references. Local source/installed acceptance and the exact hosted-path blocker are preserved in Plan 16-04 artifacts. The phase remains incomplete while native Linux and hosted CI are pending.
