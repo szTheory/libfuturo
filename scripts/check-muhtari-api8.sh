@@ -315,7 +315,7 @@ if [[ -z "$FOCUS" ]]; then
   write_source_route_evidence() {
     local evidence_root="$1"
     local artifact_root="$evidence_root/artifacts/source-build"
-    local source_line fixture_bytes fixture_digest checkpoint_line checkpoint_bytes checkpoint_digest
+    local source_line fixture_bytes fixture_digest pal_fixture_lines pal_fixture_line pal_fixture_bytes pal_fixture_digest checkpoint_line checkpoint_bytes checkpoint_digest
     local commit fingerprint build_fingerprint source_hash nesturbator_hash muhtari_hash consumer_hash pal_consumer_hash
     local fixture_generator_hash fixture_base_hash consumer_source_hash snapshot_oracle_hash pal_consumer_source_hash pal_oracle_hash supervisor_hash helper_hash oracle_hash inventory_hash junit_hash log_hash facts_hash resolution_hash audit_hash
     local ranlib_bin source_normalized_hash nesturbator_normalized_hash muhtari_normalized_hash
@@ -325,7 +325,7 @@ if [[ -z "$FOCUS" ]]; then
     cp "$BUILD_DIR/_deps/muhtari-build/libmuhtari.a" "$artifact_root/libmuhtari.a"
     cp "$BUILD_DIR/muhtari_api8_consumer" "$artifact_root/muhtari_api8_consumer"
     cp "$BUILD_DIR/muhtari_api8_pal_consumer" "$artifact_root/muhtari_api8_pal_consumer"
-    for source_file in muhtari_fixture.h muhtari_snapshot_fixture.h \
+    for source_file in muhtari_fixture.h muhtari_oracle.h muhtari_snapshot_fixture.h \
         muhtari_snapshot.c muhtari_snapshot_oracle.h muhtari_snapshot_host.h \
         muhtari_snapshot_faults.h muhtari_pal.c muhtari_pal_oracle.h; do
       cp "$ROOT_DIR/tests/installed-consumer/$source_file" \
@@ -375,6 +375,19 @@ if [[ -z "$FOCUS" ]]; then
       awk '/^event=checkpoint-close bytes=/ && !found { print; found = 1 } END { if (!found) exit 1 }')
     fixture_bytes=$(printf '%s\n' "$source_line" | sed -E 's/.* bytes=([0-9]+) sha256=.*/\1/')
     fixture_digest=$(printf '%s\n' "$source_line" | sed -E 's/.* sha256=([0-9a-f]{64}) .*/\1/')
+    pal_fixture_lines=$(sed -E 's/^[[:space:]]*[0-9]+: //' "$BUILD_DIR/Testing/Temporary/LastTest.log" | \
+      awk '/^muhtari_api8_pal_fixture_identity:/ { print }')
+    if [[ -z "$pal_fixture_lines" ]] || \
+        printf '%s\n' "$pal_fixture_lines" | \
+          grep -Evx '^muhtari_api8_pal_fixture_identity: bytes=[0-9]+ sha256=[0-9a-f]{64}$' >/dev/null || \
+        ! printf '%s\n' "$pal_fixture_lines" | \
+          awk 'NR == 1 { first = $0 } $0 != first { different = 1 } END { if (NR == 0 || different) exit 1 }'; then
+      printf '%s\n' 'error: API 8 source route PAL fixture identities are missing, malformed, or conflicting' >&2
+      return 1
+    fi
+    pal_fixture_line=$(printf '%s\n' "$pal_fixture_lines" | head -n 1)
+    pal_fixture_bytes=$(printf '%s\n' "$pal_fixture_line" | sed -E 's/^muhtari_api8_pal_fixture_identity: bytes=([0-9]+) sha256=.*/\1/')
+    pal_fixture_digest=$(printf '%s\n' "$pal_fixture_line" | sed -E 's/.* sha256=([0-9a-f]{64})$/\1/')
     checkpoint_bytes=$(printf '%s\n' "$checkpoint_line" | sed -E 's/^event=checkpoint-close bytes=([0-9]+) sha256=.*/\1/')
     checkpoint_digest=$(printf '%s\n' "$checkpoint_line" | sed -E 's/.* sha256=([0-9a-f]{64})$/\1/')
     if ! printf '%s\n' "$fixture_bytes:$fixture_digest:$checkpoint_bytes:$checkpoint_digest" | \
@@ -418,7 +431,7 @@ if [[ -z "$FOCUS" ]]; then
       printf 'source_commit=%s\nsource_worktree_fingerprint=sha256:%s\nbuild_fingerprint=sha256:%s\n' "$commit" "$fingerprint" "$build_fingerprint"
       printf 'platform=%s\narchitecture=%s\napi_revision=8\napi_abi=1\nbehavior_revision=6\nstate_format=1\n' "$TARGET_OS" "$TARGET_ARCH"
       printf 'muhtari_version=0.12.0\nmuhtari_source_revision=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\n'
-      printf 'pal_profile=muhtari-pal-v1\npal_configuration=muhtari-pal-joystick-default\npal_fixture_bytes=%s\npal_fixture_sha256=sha256:%s\n' "$fixture_bytes" "$fixture_digest"
+      printf 'pal_profile=muhtari-pal-v1\npal_configuration=muhtari-pal-joystick-default\npal_fixture_bytes=%s\npal_fixture_sha256=sha256:%s\n' "$pal_fixture_bytes" "$pal_fixture_digest"
       printf 'effective_options=none\nsnapshot_boundary=R2-frame2-pending-savekey-write\nreplay_boundary=R3-frame3-savekey-published\nreplay_savekey_offset=2051\nreplay_frame=3\nreplay_video_sha256=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225\nreplay_pcm_sha256=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f\nreplay_battery=full-span-r3\nreplay_battery_sha256=495ead1f5e803049666b25490aa47495e529eda7c8516eb3513947b403b4a583\nsnapshot_r2_battery_sha256=036d171c7642abeb0acc3670afc5a67422bf028b0086d0d8720a95985fdfdb64\n'
       printf 'fixture_bytes=%s\nfixture_sha256=sha256:%s\nfixture_generator_ref=artifacts/source-test-sources/muhtari_snapshot_fixture.h\nfixture_generator_sha256=sha256:%s\nfixture_base_ref=artifacts/source-test-sources/muhtari_fixture.h\nfixture_base_sha256=sha256:%s\n' "$fixture_bytes" "$fixture_digest" "$fixture_generator_hash" "$fixture_base_hash"
       printf 'consumer_source_ref=artifacts/source-test-sources/muhtari_snapshot.c\nconsumer_source_sha256=sha256:%s\nsnapshot_oracle_ref=artifacts/source-test-sources/muhtari_snapshot_oracle.h\nsnapshot_oracle_sha256=sha256:%s\n' "$consumer_source_hash" "$snapshot_oracle_hash"

@@ -390,6 +390,28 @@ mutate_pair_reports(fixture-identity-claims-not-in-ctest-log
   "fixture_bytes=16512\nfixture_sha256=sha256:2222222222222222222222222222222222222222222222222222222222222222\n"
   "fixture_bytes=16513\nfixture_sha256=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
   source-fixture-report-log-identity-mismatch)
+assert_target_field_mutation(source-pal-fixture-digest-not-in-own-log Darwin arm64 source
+  "pal_fixture_sha256=sha256:5555555555555555555555555555555555555555555555555555555555555555\n"
+  "pal_fixture_sha256=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+  fixture-report-log-identity-mismatch)
+assert_target_field_mutation(installed-pal-fixture-digest-not-in-own-log Darwin arm64 installed
+  "pal_fixture_sha256=sha256:5555555555555555555555555555555555555555555555555555555555555555\n"
+  "pal_fixture_sha256=sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n"
+  fixture-report-log-identity-mismatch)
+assert_target_field_mutation(source-pal-fixture-size-not-in-own-log Darwin arm64 source
+  "pal_fixture_bytes=16512\n" "pal_fixture_bytes=16513\n"
+  fixture-report-log-identity-mismatch)
+mutate_pair_reports(shared-false-pal-digest-still-disagrees-with-logs
+  "pal_fixture_sha256=sha256:5555555555555555555555555555555555555555555555555555555555555555\n"
+  "pal_fixture_sha256=sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\n"
+  source-fixture-report-log-identity-mismatch)
+mutate_artifact(missing-source-pal-identity-output source ctest_log
+  "7: muhtari_api8_pal_fixture_identity: bytes=16512 sha256=5555555555555555555555555555555555555555555555555555555555555555\n8: muhtari_api8_pal_fixture_identity: bytes=16512 sha256=5555555555555555555555555555555555555555555555555555555555555555\n"
+  "" ctest_log_sha256 source-fixture-report-log-identity-mismatch)
+mutate_artifact(conflicting-installed-pal-identity-output installed ctest_log
+  "8: muhtari_api8_pal_fixture_identity: bytes=16512 sha256=5555555555555555555555555555555555555555555555555555555555555555\n"
+  "8: muhtari_api8_pal_fixture_identity: bytes=16512 sha256=5555555555555555555555555555555555555555555555555555555555555555\n9: muhtari_api8_pal_fixture_identity: bytes=16512 sha256=dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\n"
+  ctest_log_sha256 installed-fixture-report-log-identity-mismatch)
 mutate_pair_checkpoint_claims(checkpoint-claims-not-in-ctest-log)
 mutate_installed_archive_reference_to_source(installed-muhtari-reference-points-to-source-build)
 mutate_installed_archive_symlink_to_source(installed-muhtari-archive-symlink-to-source-build)

@@ -1,6 +1,7 @@
 #include <libfuturo/libfuturo.h>
 
 #include "muhtari_fixture.h"
+#include "muhtari_oracle.h"
 #include "muhtari_pal_oracle.h"
 
 #include <stdio.h>
@@ -69,6 +70,20 @@ static int has_pal_profile(const char *configuration_id) {
   return profile_matches(&profile, k_pal_configuration);
 }
 
+static void print_pal_fixture_identity(const lf_load_request *request) {
+  lf_muhtari_oracle_sha256 context;
+  uint8_t digest[32];
+  char hex_digest[65];
+  lf_muhtari_oracle_sha256_init(&context);
+  lf_muhtari_oracle_sha256_update(
+      &context, (const uint8_t *)request->content_data,
+      request->content_size_bytes);
+  lf_muhtari_oracle_sha256_finish(&context, digest);
+  lf_muhtari_oracle_hex_digest(digest, hex_digest);
+  (void)printf("muhtari_api8_pal_fixture_identity: bytes=%zu sha256=%s\n",
+               request->content_size_bytes, hex_digest);
+}
+
 static int load_pal_fixture(lf_instance **instance, uint8_t *fixture) {
   const size_t fixture_bytes = (size_t)LF_MUHTARI_FIXTURE_TOTAL_BYTES;
   lf_load_request request = {.struct_size = sizeof(request)};
@@ -87,6 +102,7 @@ static int load_pal_fixture(lf_instance **instance, uint8_t *fixture) {
     lf_destroy(instance);
     return 0;
   }
+  print_pal_fixture_identity(&request);
   return 1;
 }
 
