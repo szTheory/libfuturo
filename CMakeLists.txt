@@ -783,7 +783,7 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
   set_tests_properties(muhtari_api8_contract PROPERTIES
     LABELS "muhtari-api8-contract"
     PASS_REGULAR_EXPRESSION
-      "muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and local evidence limits verified"
+      "muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and recovery limits verified"
     TIMEOUT 30)
 
   add_test(
@@ -814,7 +814,7 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
   set_tests_properties(muhtari_api8_workflow_contract PROPERTIES
     LABELS "muhtari-api8-contract"
     PASS_REGULAR_EXPRESSION
-      "muhtari_api8_workflow_contract: positive baseline and 26 structural mutations rejected"
+      "muhtari_api8_workflow_contract: positive baseline and 27 structural mutations rejected"
     TIMEOUT 60)
 endif()
 
