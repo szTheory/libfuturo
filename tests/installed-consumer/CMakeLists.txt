@@ -432,6 +432,21 @@ elseif(EXPECTED_MUHTARI_ENABLED AND
     PASS_REGULAR_EXPRESSION
       "muhtari_api8_profile: source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a version=0.12.0 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass"
     TIMEOUT 30)
+  add_executable(muhtari_api8_pal_consumer
+    muhtari_pal.c
+    muhtari_fixture.h
+    muhtari_pal_oracle.h)
+  target_link_libraries(muhtari_api8_pal_consumer PRIVATE
+    libfuturo::libfuturo)
+  target_compile_options(muhtari_api8_pal_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME muhtari_api8_installed_pal_profile
+    COMMAND "$<TARGET_FILE:muhtari_api8_pal_consumer>")
+  set_tests_properties(muhtari_api8_installed_pal_profile PROPERTIES
+    LABELS "muhtari-api8-installed;muhtari-api8-pal-profile"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_pal_profile: profile=muhtari-pal-v1 configuration=muhtari-pal-joystick-default geometry=320x292 fps=3546894/71051 audio=48000/1x1 capacity=962 first=960 steady=961/962 input=0x10 fresh_sessions=2 refusals=config,video,audio,snapshot,media failed_load=PAL-config ntsc_control_frames=4 ntsc=muhtari-ntsc-v2 result=pass"
+    TIMEOUT 30)
   add_test(NAME muhtari_api8_fixture_boundary
     COMMAND "$<TARGET_FILE:muhtari_api8_consumer>" --fixture-boundary)
   set_tests_properties(muhtari_api8_fixture_boundary PROPERTIES
