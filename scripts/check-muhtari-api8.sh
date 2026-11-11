@@ -36,7 +36,7 @@ require_command() {
   fi
 }
 
-for required_tool in uname date cmake ctest git grep awk sed cat cp mkdir; do
+for required_tool in uname date cmake ctest git grep awk sed cat cp mkdir dirname mv; do
   require_command "$required_tool"
 done
 
