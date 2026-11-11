@@ -24,26 +24,27 @@ created: "2026-11-11"
 ## Sampling Rate
 
 - **After each task change:** Run the narrowest supported focus (`profile`, `fixture`, or `installed`) that covers the changed behavior; run focused CTest directly only when its target is known and the canonical script adds no useful route evidence.
-- **After every plan wave:** Run the unfiltered `./scripts/check-muhtari-api8.sh` and `./scripts/check.sh` on macOS arm64; preserve both results and exact artifact identity.
-- **Before phase verification:** Both full commands must pass after the final relevant change. The API 8 route must pass both source and relocated installed consumers.
+- **After each plan wave:** Run the narrow focused group(s) named by its changed behavior; combine identical groups rather than repeating a full route for overlapping tasks.
+- **Before phase verification:** Run the unfiltered `./scripts/check-muhtari-api8.sh` and `./scripts/check.sh` after the final relevant change on macOS arm64; preserve both results and exact artifact identity. The API 8 route must pass both source and relocated installed consumers.
 - **Max feedback latency:** Unmeasured for this phase; capture focused and full-route timings without repeating successful runs solely to refresh timing.
 
 ## Per-Task Verification Map
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 01-01-01 | 01-01 | 1 | PROFILE-01 | — | Report selected PAL identity and metadata; preserve NTSC/default selectors. | public profile consumer | `./scripts/check-muhtari-api8.sh --focus profile` | Existing profile consumer; extend for PAL. | ⬜ pending |
-| 01-01-02 | 01-01 | 1 | PROFILE-02 | — | Complete PAL rows and bounded audio match independent fixture pixels, PCM, initial partial interval and fractional carry. | public fixture consumer | `./scripts/check-muhtari-api8.sh --focus fixture` | Existing generated fixture and NTSC oracle; add PAL oracle. | ⬜ pending |
-| 01-01-03 | 01-01 | 1 | PROFILE-03 | — | Invalid configuration, short buffers and snapshot calls fail before progress or output mutation; failed load preserves the prior session. | refusal and continuation | `./scripts/check-muhtari-api8.sh --focus profile` | Existing refusal/continuation patterns; add PAL cases. | ⬜ pending |
-| 01-01-04 | 01-01 | 2 | CONS-01 | — | Source and relocated installed consumers use the same oracle and exact dependency/source/build/fixture/binary identity. | installed consumer | `./scripts/check-muhtari-api8.sh --focus installed` | Existing source/relocation consumers and evidence inventory; extend both. | ⬜ pending |
-| 01-01-05 | 01-01 | 2 | COMPAT-01 | — | API 7/default-off and API 8 NTSC snapshot routes remain unchanged; PAL cannot gain battery/snapshot support. | compatibility regression | `./scripts/check.sh` and unfiltered `./scripts/check-muhtari-api8.sh` | Existing required regression suites. | ⬜ pending |
+| 01-01-01 | 01-01 | 1 | PROFILE-01 | T-01-01 | Public PAL identity, PAL joystick-default configuration, exact release metadata, and unchanged NTSC selectors. | public profile consumer | `./scripts/check-muhtari-api8.sh --focus profile` | Existing profile route; extend with PAL public consumer. | ⬜ pending |
+| 01-01-02 | 01-01 | 1 | PROFILE-02 | T-01-02 | All PAL rows and exact bounded fixture video/audio, 960-sample first output, 961/962 carry, and public logical input sampling. | public fixture/input consumer | `./scripts/check-muhtari-api8.sh --focus fixture` | Existing generated fixture; add PAL consumer and independent oracle. | ⬜ pending |
+| 01-02-01 | 01-02 | 2 | PROFILE-03 | T-01-03 | Unknown/cross-profile configs, undersized spans, PAL snapshot requests, and NTSC-identity PAL battery copy/import refuse before progress or caller writes. | public refusal controls | `./scripts/check-muhtari-api8.sh --focus profile` | PAL public consumer from Plan 01 gains guarded negative controls. | ⬜ pending |
+| 01-02-02 | 01-02 | 2 | PROFILE-03, COMPAT-01 | T-01-04 | Failed PAL load preserves live NTSC continuation; API 7/default-off and API 8 NTSC snapshot behavior pass. | state-preservation and regression | `./scripts/check.sh && ./scripts/check-muhtari-api8.sh --focus snapshot` | Existing NTSC controls and regressions remain required. | ⬜ pending |
+| 01-03-01 | 01-03 | 3 | CONS-01 | T-01-05, T-01-06 | Same PAL consumer/oracle passes against the moved installed package with source/build leakage rejected. | relocated installed consumer | `./scripts/check-muhtari-api8.sh --focus installed` | Existing relocation route extends to shared PAL consumer. | ⬜ pending |
+| 01-03-02 | 01-03 | 3 | CONS-01 | T-01-05 | Canonical route requires exact source/installed release, profile/config, fixture, binary and result evidence. | evidence validator and compatibility route | `./scripts/check-muhtari-api8.sh && ./scripts/check.sh` | Existing required inventory and validator extended for PAL. | ⬜ pending |
 
-Task identifiers and wave boundaries are provisional until the planner assigns final plans/tasks; update this map to match the accepted plan without dropping any requirement or failure oracle.
+This map matches the three reviewed plans and their task IDs/waves. Preserve its requirement and failure-oracle coverage if plan tasks are revised.
 
 ## Wave 0 Requirements
 
-- [ ] A generated PAL fixture and independent literal pixel/audio/cadence oracle are available to both source and installed consumers.
-- [ ] Existing CMake/CTest, relocation, and evidence-validation infrastructure covers the phase; no new dependency or test framework is expected.
+- [x] Task 01-01-02 creates the generated PAL fixture and independent literal pixel/audio/cadence oracle; Plan 01-03 registers that same consumer and oracle for installed execution.
+- [x] Existing CMake/CTest, relocation, and evidence-validation infrastructure covers the phase; no new dependency or test framework is expected.
 
 ## Manual-Only Verifications
 

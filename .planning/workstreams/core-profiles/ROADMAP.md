@@ -38,7 +38,10 @@ A host integrator can explicitly select one Muhtari API 8 PAL profile and observ
   3. Unknown or cross-profile configurations, undersized destination spans and PAL snapshot requests are refused without guest progress or partial output; a failed load preserves the prior live profile, continuation and output behavior. Snapshot capability remains unsupported for PAL. (PROFILE-03)
   4. Separate source and relocated installed consumers each reproduce the PAL metadata and generated-fixture oracle using only public LibFuturo APIs; their retained evidence binds exact dependency/profile/configuration/fixture, tested source/build, binaries and run results. (CONS-01)
   5. The canonical API 7/default-off and API 8 NTSC/snapshot regressions still pass on the selected local target, and the PAL fixture/configuration cannot acquire the NTSC battery or snapshot capability. (COMPAT-01)
-**Plans**: TBD
+**Plans**: 0/3 plans executed
+- [ ] 01-01-PLAN.md
+- [ ] 01-02-PLAN.md
+- [ ] 01-03-PLAN.md
 
 **Execution boundary**: Complete local adapter/dispatch, generated-fixture, source/installed consumer and compatibility work here. Native Linux and hosted availability are not entry conditions. Retain these same consumers, controls and evidence for Phase 2; do not build a second PAL proof harness. No PAL or Linux result is assumed before execution.
 
@@ -72,7 +75,7 @@ All 7 v1 requirements are assigned exactly once; no orphans or duplicates. Assig
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. PAL Public Consumer Proof | 0/TBD | Not started | - |
+| 1. PAL Public Consumer Proof | 0/3 | Planned     | - |
 | 2. Canonical Native Qualification | 0/TBD | Not started; Linux/hosted gate pending | - |
 
 ---
