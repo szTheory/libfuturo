@@ -564,6 +564,128 @@ cleanup:
   return ok;
 }
 
+static int load_ntsc_fixture(lf_instance **instance, uint8_t *fixture) {
+  const size_t fixture_bytes = (size_t)LF_MUHTARI_FIXTURE_TOTAL_BYTES;
+  lf_load_request request = {.struct_size = sizeof(request)};
+  lf_load_result result = {.struct_size = sizeof(result)};
+  if (instance == NULL || fixture == NULL ||
+      lf_build_muhtari_fixture(fixture, fixture_bytes) != fixture_bytes ||
+      lf_create(k_ntsc_profile, NULL, instance) != LF_OK || *instance == NULL) {
+    return 0;
+  }
+  request.content_data = fixture;
+  request.content_size_bytes = fixture_bytes;
+  request.configuration_id = k_ntsc_configuration;
+  if (lf_load(*instance, &request, &result) != LF_OK || result.loaded != 1U ||
+      result.content_size_bytes != fixture_bytes ||
+      result.effective_configuration_id == NULL ||
+      strcmp(result.effective_configuration_id, k_ntsc_configuration) != 0) {
+    lf_destroy(instance);
+    return 0;
+  }
+  return 1;
+}
+
+static int advance_ntsc_pair(lf_instance *subject, lf_instance *control,
+                             size_t frame_index, uint32_t buttons) {
+  uint8_t subject_video[VIDEO_BUFFER_BYTES];
+  uint8_t control_video[VIDEO_BUFFER_BYTES];
+  int16_t subject_audio[LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY];
+  int16_t control_audio[LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY];
+  lf_input input = {.struct_size = sizeof(input), .buttons = buttons};
+  lf_run_request request = {.struct_size = sizeof(request)};
+  lf_run_result subject_result = {.struct_size = sizeof(subject_result)};
+  lf_run_result control_result = {.struct_size = sizeof(control_result)};
+  const size_t expected_video_extent =
+      VIDEO_STRIDE * (size_t)(242U - 1U) + (size_t)320U;
+  if (!progress_matches(subject, (uint64_t)frame_index) ||
+      !progress_matches(control, (uint64_t)frame_index) ||
+      lf_set_input(subject, &input) != LF_OK ||
+      lf_set_input(control, &input) != LF_OK) {
+    return 0;
+  }
+  memset(subject_video, OUTPUT_SENTINEL, sizeof(subject_video));
+  memset(control_video, OUTPUT_SENTINEL, sizeof(control_video));
+  for (size_t at = 0U; at < (size_t)LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY;
+       ++at) {
+    subject_audio[at] = AUDIO_SENTINEL;
+    control_audio[at] = AUDIO_SENTINEL;
+  }
+  request.work_units = 1U;
+  request.video_capacity_bytes = sizeof(subject_video);
+  request.video_stride_bytes = VIDEO_STRIDE;
+  request.audio_capacity_samples =
+      (size_t)LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY;
+  request.video_data = subject_video;
+  request.audio_data = subject_audio;
+  if (lf_advance(subject, &request, &subject_result) != LF_OK) {
+    return 0;
+  }
+  request.video_data = control_video;
+  request.audio_data = control_audio;
+  if (lf_advance(control, &request, &control_result) != LF_OK) {
+    return 0;
+  }
+  return subject_result.actual_units == 1U &&
+         control_result.actual_units == 1U &&
+         subject_result.cumulative_units == (uint64_t)frame_index + 1U &&
+         control_result.cumulative_units == (uint64_t)frame_index + 1U &&
+         subject_result.sampled_buttons == buttons &&
+         control_result.sampled_buttons == buttons &&
+         subject_result.video_valid == 1U &&
+         control_result.video_valid == 1U &&
+         subject_result.audio_valid == 1U &&
+         control_result.audio_valid == 1U &&
+         subject_result.video_height == 242U &&
+         control_result.video_height == 242U &&
+         subject_result.video_extent_bytes == expected_video_extent &&
+         control_result.video_extent_bytes == expected_video_extent &&
+         subject_result.audio_produced_samples ==
+             control_result.audio_produced_samples &&
+         subject_result.audio_produced_samples <= 801U &&
+         memcmp(subject_video, control_video, sizeof(subject_video)) == 0 &&
+         memcmp(subject_audio, control_audio, sizeof(subject_audio)) == 0;
+}
+
+static int failed_pal_load_preserves_ntsc_session(void) {
+  uint8_t subject_fixture[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
+  uint8_t control_fixture[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
+  lf_instance *subject = NULL;
+  lf_instance *control = NULL;
+  lf_load_result refused = {.struct_size = sizeof(refused)};
+  const lf_load_request pal_request = {
+      .struct_size = sizeof(pal_request),
+      .content_data = subject_fixture,
+      .content_size_bytes = (size_t)LF_MUHTARI_FIXTURE_TOTAL_BYTES,
+      .configuration_id = k_pal_configuration,
+  };
+  int ok = 0;
+  if (!load_ntsc_fixture(&subject, subject_fixture) ||
+      !load_ntsc_fixture(&control, control_fixture) ||
+      !advance_ntsc_pair(subject, control, 0U, UINT32_C(0x0001))) {
+    goto cleanup;
+  }
+  if (lf_load(subject, &pal_request, &refused) != LF_UNSUPPORTED ||
+      refused.loaded != 1U ||
+      refused.content_size_bytes != (size_t)LF_MUHTARI_FIXTURE_TOTAL_BYTES ||
+      refused.effective_configuration_id == NULL ||
+      strcmp(refused.effective_configuration_id, k_ntsc_configuration) != 0 ||
+      !progress_matches(subject, 1U)) {
+    goto cleanup;
+  }
+  if (!advance_ntsc_pair(subject, control, 1U, UINT32_C(0x0010)) ||
+      !advance_ntsc_pair(subject, control, 2U, UINT32_C(0x0000)) ||
+      !advance_ntsc_pair(subject, control, 3U, UINT32_C(0x0001))) {
+    goto cleanup;
+  }
+  ok = 1;
+cleanup:
+  if (lf_destroy(&subject) != LF_OK || lf_destroy(&control) != LF_OK) {
+    ok = 0;
+  }
+  return ok;
+}
+
 int main(void) {
   lf_profile ntsc_default = {.struct_size = sizeof(ntsc_default)};
   lf_profile ntsc_named = {.struct_size = sizeof(ntsc_named)};
@@ -613,11 +735,15 @@ int main(void) {
   if (!pal_refusals_preserve_continuation()) {
     return fail("PAL refusal paths preserve buffers and guest continuation");
   }
+  if (!failed_pal_load_preserves_ntsc_session()) {
+    return fail("failed PAL load preserves NTSC session continuation");
+  }
 
   (void)printf("muhtari_api8_pal_profile: profile=%s configuration=%s "
                "geometry=320x292 fps=3546894/71051 audio=48000/1x1 "
                "capacity=962 first=960 steady=961/962 input=0x10 "
                "fresh_sessions=2 refusals=config,video,audio,snapshot,media "
+               "failed_load=PAL-config ntsc_control_frames=4 "
                "ntsc=%s result=pass\n",
                k_pal_profile, k_pal_configuration, k_ntsc_profile);
   return 0;
