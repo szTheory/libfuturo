@@ -136,7 +136,15 @@ function(api8_fixture_matches_ctest_log report log output_ok)
   list(LENGTH _fixture_lines _fixture_count)
   string(REPLACE "\r" "" _normalized_log "${log}")
   string(REGEX MATCHALL
-    "muhtari_api8_pal_fixture_identity:[^\n]*" _pal_fixture_lines "${_normalized_log}")
+    "(^|\n)[ \t]*([0-9]+:[ \t]*)?muhtari_api8_pal_fixture_identity:[^\n]*"
+    _pal_fixture_matches "${_normalized_log}")
+  set(_pal_fixture_lines)
+  foreach(_pal_fixture_match IN LISTS _pal_fixture_matches)
+    string(REGEX REPLACE "^\n" "" _pal_fixture_line "${_pal_fixture_match}")
+    string(REGEX REPLACE "^[ \t]*[0-9]+:[ \t]*" "" _pal_fixture_line
+      "${_pal_fixture_line}")
+    list(APPEND _pal_fixture_lines "${_pal_fixture_line}")
+  endforeach()
   list(LENGTH _pal_fixture_lines _pal_fixture_count)
   set(_ok TRUE)
   if(NOT _bytes_unique OR NOT _digest_unique OR NOT _pal_bytes_unique OR

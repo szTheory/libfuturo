@@ -410,6 +410,10 @@ mutate_pair_reports(shared-false-pal-digest-still-disagrees-with-logs
 mutate_artifact(missing-source-pal-identity-output source ctest_log
   "7: muhtari_api8_pal_fixture_identity: bytes=16513 sha256=${_smoke_pal_digest}\n8: muhtari_api8_pal_fixture_identity: bytes=16513 sha256=${_smoke_pal_digest}\n"
   "" ctest_log_sha256 source-fixture-report-log-identity-mismatch)
+mutate_artifact(unanchored-source-pal-identity-output source ctest_log
+  "7: muhtari_api8_pal_fixture_identity: bytes=16513 sha256=${_smoke_pal_digest}\n8: muhtari_api8_pal_fixture_identity: bytes=16513 sha256=${_smoke_pal_digest}\n"
+  "7: unrelated diagnostic text muhtari_api8_pal_fixture_identity: bytes=16513 sha256=${_smoke_pal_digest}\n8: unrelated diagnostic text muhtari_api8_pal_fixture_identity: bytes=16513 sha256=${_smoke_pal_digest}\n"
+  ctest_log_sha256 source-fixture-report-log-identity-mismatch)
 mutate_artifact(conflicting-installed-pal-identity-output installed ctest_log
   "8: muhtari_api8_pal_fixture_identity: bytes=16513 sha256=${_smoke_pal_digest}\n"
   "8: muhtari_api8_pal_fixture_identity: bytes=16513 sha256=${_smoke_pal_digest}\n9: muhtari_api8_pal_fixture_identity: bytes=16513 sha256=dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\n"
