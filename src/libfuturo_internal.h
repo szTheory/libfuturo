@@ -70,11 +70,15 @@ lf_status lf_muhtari_resolve_configuration(
 lf_status lf_muhtari_query_profile(lf_muhtari_profile profile,
                                    const char *configuration_id,
                                    lf_profile *out);
-lf_status lf_muhtari_create(lf_muhtari_profile profile,
-                            lf_allocate_fn allocate,
-                             lf_deallocate_fn deallocate,
-                             void *allocator_context,
-                             lf_muhtari_state **out);
+lf_status lf_muhtari_create(lf_allocate_fn allocate,
+                            lf_deallocate_fn deallocate,
+                            void *allocator_context,
+                            lf_muhtari_state **out);
+lf_status lf_muhtari_create_for_profile(lf_muhtari_profile profile,
+                                        lf_allocate_fn allocate,
+                                        lf_deallocate_fn deallocate,
+                                        void *allocator_context,
+                                        lf_muhtari_state **out);
 void lf_muhtari_destroy(lf_muhtari_state **owned);
 lf_status lf_muhtari_load(lf_muhtari_state *state,
                           const lf_load_request *request,
