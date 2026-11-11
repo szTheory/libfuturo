@@ -612,6 +612,20 @@ function scenarioEvidenceErrors(scenario, browserReport) {
         lifecycle.audio_retirement.sources_stopped_after_hide <= lifecycle.audio_retirement.sources_stopped_before_hide) {
       errors.push("host-lifecycle CDP evidence lacks audio retirement, pagehide cleanup, or exactly-once teardown checks");
     }
+    const mediaCopy = lifecycle?.media_copy;
+    if (!Number.isSafeInteger(mediaCopy?.calls) || mediaCopy.calls < 1 ||
+        !Number.isSafeInteger(mediaCopy?.advances) || mediaCopy.advances < 1 ||
+        mediaCopy.calls !== mediaCopy.advances ||
+        mediaCopy.failures !== 0 ||
+        !Number.isSafeInteger(mediaCopy?.bytes) ||
+        !Number.isSafeInteger(mediaCopy?.extent_bytes) || mediaCopy.extent_bytes !== 34816 ||
+        mediaCopy.bytes !== mediaCopy.calls * mediaCopy.extent_bytes ||
+        mediaCopy.identity_valid !== true ||
+        !Number.isFinite(mediaCopy?.duration_total_ms) || mediaCopy.duration_total_ms < 0 ||
+        !Number.isFinite(mediaCopy?.duration_max_ms) || mediaCopy.duration_max_ms < 0 ||
+        mediaCopy.duration_max_ms > mediaCopy.duration_total_ms) {
+      errors.push("host-lifecycle CDP evidence lacks bounded media-copy diagnostics");
+    }
   } else if (scenario === "host-ui") {
     const ui = evidence.ui;
     if (ui?.runtime_error_state !== true || ui?.stopped_state !== true ||
@@ -712,7 +726,7 @@ function embeddedScenarioReport(browserReport) {
     audio: ["result", "trusted_start", "user_activation", "oracle_pcm_validation",
       "changed_sample_control_rejected", "queue_bounded", "suspension_paused", "no_auto_resume"],
     lifecycle: ["result", "stop_destroys_once", "stale_callback_no_calls", "pagehide_paused",
-      "pagehide_input_cleared", "pagehide_audio_discarded", "audio_retirement"],
+      "pagehide_input_cleared", "pagehide_audio_discarded", "audio_retirement", "media_copy"],
     ui: ["result", "runtime_error_state", "stopped_state", "keyboard_focus", "semantic_contract"],
   };
   const scenarios = browserReport.scenarios;
@@ -728,6 +742,11 @@ function embeddedScenarioReport(browserReport) {
             sanitizedScenarios[slot].audio_retirement,
             ["queued_before_hide", "queue_frames_before_hide", "queue_samples_before_hide",
               "sources_stopped_before_hide", "sources_stopped_after_hide", "source_retired_on_hide"],
+          );
+          sanitizedScenarios[slot].media_copy = project(
+            sanitizedScenarios[slot].media_copy,
+            ["calls", "advances", "failures", "bytes", "duration_total_ms",
+              "duration_max_ms", "extent_bytes", "identity_valid"],
           );
         }
       }

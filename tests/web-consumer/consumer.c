@@ -30,9 +30,14 @@
 #define LFWEB_VIDEO_BYTES (LFWEB_WIDTH * LFWEB_HEIGHT)
 #define LFWEB_MAX_AUDIO_SAMPLES 801U
 #define LFWEB_MAX_CONTENT_BYTES 1048704U
+#define LFWEB_BATTERY_MEDIA_BYTES 34816U
+#define LFWEB_MEDIA_IDENTITY_CAPACITY 64U
+#define LFWEB_BATTERY_MEDIA_IDENTITY "muhtari-battery-v1"
 
 static uint8_t g_content[LFWEB_MAX_CONTENT_BYTES];
 static uint8_t g_video[LFWEB_VIDEO_BYTES];
+static uint8_t g_media[LFWEB_BATTERY_MEDIA_BYTES];
+static char g_media_identity[LFWEB_MEDIA_IDENTITY_CAPACITY];
 static int16_t g_audio[LFWEB_MAX_AUDIO_SAMPLES];
 static uint8_t g_fixture[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
 static size_t g_audio_samples;
@@ -46,9 +51,12 @@ static size_t g_destroy_calls;
 static size_t g_input_transition_calls;
 static size_t g_progress;
 static size_t g_max_content_bytes;
+static size_t g_media_extent;
+static uint64_t g_media_generation;
 static lf_instance *g_instance;
 static lf_status g_last_load_status = LF_INVALID_ARGUMENT;
 static lf_status g_last_advance_status = LF_INVALID_ARGUMENT;
+static lf_status g_last_media_status = LF_INVALID_ARGUMENT;
 static int g_profile_validated;
 static int g_content_loaded;
 static int g_output_valid;
@@ -166,6 +174,11 @@ EMSCRIPTEN_KEEPALIVE int lfweb_load_buffer(size_t content_bytes) {
   g_progress = 0U;
   g_output_valid = 0;
   g_audio_samples = 0U;
+  g_media_extent = 0U;
+  g_media_generation = 0U;
+  g_last_media_status = LF_INVALID_ARGUMENT;
+  memset(g_media, 0, sizeof(g_media));
+  memset(g_media_identity, 0, sizeof(g_media_identity));
   if (content_bytes == 0U) {
     g_last_load_status = LF_INVALID_ARGUMENT;
     return (int)g_last_load_status;
@@ -196,6 +209,78 @@ EMSCRIPTEN_KEEPALIVE int lfweb_load_buffer(size_t content_bytes) {
     g_content_loaded = 0;
   }
   return (int)g_last_load_status;
+}
+
+EMSCRIPTEN_KEEPALIVE int lfweb_copy_media(void) {
+  lf_media_info media = {.struct_size = sizeof(media)};
+  if (g_instance == NULL || g_content_loaded == 0) {
+    g_last_media_status = LF_INVALID_ARGUMENT;
+    g_media_extent = 0U;
+    return (int)g_last_media_status;
+  }
+  g_last_media_status = lf_copy_media(g_instance, g_media, sizeof(g_media),
+                                      &media);
+  if (g_last_media_status != LF_OK) {
+    g_media_extent = 0U;
+    return (int)g_last_media_status;
+  }
+  if (media.identity == NULL || media.identity[0] == '\0' ||
+      media.extent_bytes != sizeof(g_media) ||
+      media.extent_bytes > sizeof(g_media)) {
+    g_last_media_status = LF_UNSUPPORTED;
+    g_media_extent = 0U;
+    return (int)g_last_media_status;
+  }
+  const size_t identity_bytes = strlen(media.identity);
+  if (identity_bytes >= sizeof(g_media_identity) ||
+      strcmp(media.identity, LFWEB_BATTERY_MEDIA_IDENTITY) != 0) {
+    g_last_media_status = LF_UNSUPPORTED;
+    g_media_extent = 0U;
+    return (int)g_last_media_status;
+  }
+  memcpy(g_media_identity, media.identity, identity_bytes + 1U);
+  g_media_extent = media.extent_bytes;
+  g_media_generation = media.guest_generation;
+  return (int)g_last_media_status;
+}
+
+EMSCRIPTEN_KEEPALIVE int lfweb_import_media(const uint8_t *source,
+                                            size_t extent_bytes) {
+  if (g_instance == NULL || g_content_loaded == 0 || source == NULL ||
+      g_media_extent != sizeof(g_media) || g_media_identity[0] == '\0' ||
+      extent_bytes != g_media_extent) {
+    return (int)LF_INVALID_ARGUMENT;
+  }
+  const lf_status status = lf_import_media(g_instance, g_media_identity,
+                                           source, extent_bytes);
+  if (status != LF_OK) {
+    return (int)status;
+  }
+  return lfweb_copy_media();
+}
+
+EMSCRIPTEN_KEEPALIVE uintptr_t lfweb_media_buffer(void) {
+  return (uintptr_t)g_media;
+}
+
+EMSCRIPTEN_KEEPALIVE uintptr_t lfweb_media_identity_buffer(void) {
+  return g_media_extent > 0U ? (uintptr_t)g_media_identity : 0U;
+}
+
+EMSCRIPTEN_KEEPALIVE size_t lfweb_media_extent(void) {
+  return g_media_extent;
+}
+
+EMSCRIPTEN_KEEPALIVE uint32_t lfweb_media_generation_low(void) {
+  return (uint32_t)(g_media_generation & UINT64_C(0xFFFFFFFF));
+}
+
+EMSCRIPTEN_KEEPALIVE uint32_t lfweb_media_generation_high(void) {
+  return (uint32_t)(g_media_generation >> 32U);
+}
+
+EMSCRIPTEN_KEEPALIVE int lfweb_last_media_status(void) {
+  return (int)g_last_media_status;
 }
 
 EMSCRIPTEN_KEEPALIVE int lfweb_advance_once(uint32_t buttons) {
@@ -313,6 +398,11 @@ EMSCRIPTEN_KEEPALIVE int lfweb_destroy(void) {
   g_audio_samples = 0U;
   g_audio_oracle_valid = 0;
   g_last_sampled_buttons = 0U;
+  g_media_extent = 0U;
+  g_media_generation = 0U;
+  g_last_media_status = LF_INVALID_ARGUMENT;
+  memset(g_media, 0, sizeof(g_media));
+  memset(g_media_identity, 0, sizeof(g_media_identity));
   memset(g_content, 0, sizeof(g_content));
   memset(g_video, 0, sizeof(g_video));
   memset(g_audio, 0, sizeof(g_audio));
