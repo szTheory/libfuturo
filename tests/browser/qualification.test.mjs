@@ -326,6 +326,52 @@ test("rejects missing, invalid, and contradictory timing evidence", async t => {
   }
 });
 
+test("requires finite, identity-bound host-saves duration and interval evidence", async t => {
+  const fixture = await makePassingRun(t);
+  const valid = copy(fixture.report);
+  valid.timings = timingEvidence(valid);
+  const mutations = [
+    ["missing duration", report => { delete report.timings.durations_seconds.scenarios["host-saves"]; }],
+    ["contradictory duration", report => { report.timings.durations_seconds.scenarios["host-saves"] += 1; }],
+    ["missing boundary", report => { delete report.timings.intervals.scenarios["host-saves"]; }],
+    ["malformed boundary", report => { report.timings.intervals.scenarios["host-saves"].end = NaN; }],
+  ];
+  for (const [name, mutate] of mutations) {
+    await t.test(name, () => {
+      const report = copy(valid);
+      mutate(report);
+      const validation = validateAggregate(report, { baseDirectory: fixture.root });
+      assert.equal(validation.valid, false);
+      assert.ok(validation.errors.some(error => /host-saves|scenario boundary map is missing or incomplete/.test(error)),
+        `expected host-saves timing diagnostic, got: ${validation.errors.join("; ")}`);
+    });
+  }
+});
+
+test("rejects host-saves missing, duplicate, unknown, failed, skipped, cancelled, timed-out, or retried results", async t => {
+  const fixture = await makePassingRun(t);
+  const mutations = [
+    ["missing", report => { report.results = report.results.filter(item => item.scenario !== "host-saves"); }, /missing scenario result/],
+    ["duplicate", report => { report.results[1].scenario = "host-saves"; }, /duplicate scenario result/],
+    ["unknown", report => { report.results.find(item => item.scenario === "host-saves").scenario = "host-saves-unknown"; }, /unknown scenario result/],
+    ["failed", report => { report.results.find(item => item.scenario === "host-saves").status = "failed"; }, /result status is not pass/],
+    ["skipped", report => { report.results.find(item => item.scenario === "host-saves").status = "not-run"; }, /result status is not pass/],
+    ["cancelled", report => { report.results.find(item => item.scenario === "host-saves").status = "cancelled"; }, /result status is not pass/],
+    ["timed out", report => { report.results.find(item => item.scenario === "host-saves").status = "timed-out"; }, /result status is not pass/],
+    ["retried", report => { report.results.find(item => item.scenario === "host-saves").retry_history = [{ attempt: 2 }]; }, /retry/],
+  ];
+  for (const [name, mutate, expectedError] of mutations) {
+    await t.test(name, () => {
+      const report = copy(fixture.report);
+      mutate(report);
+      const validation = validateAggregate(report, { baseDirectory: fixture.root });
+      assert.equal(validation.valid, false);
+      assert.ok(validation.errors.some(error => expectedError.test(error)),
+        `expected ${expectedError}, got: ${validation.errors.join("; ")}`);
+    });
+  }
+});
+
 test("rejects each independent scenario-result failure with its class diagnostic", async t => {
   const fixture = await makePassingRun(t);
   const mutations = [
@@ -597,6 +643,19 @@ test("rejects host-saves evidence without committed readback and pre-advance res
     ["missing 2/2 continuation readback", saves => { saves.continuation_exact_fresh_readback = false; }],
     ["missing positive 1/1 save revision", saves => { saves.save_revision_count = 0; }],
     ["non-increasing continuation revision", saves => { saves.continuation_revision_count = saves.save_revision_count; }],
+    ["missing native put-success abort", saves => { saves.abort_after_put_success = false; }],
+    ["transaction completed after abort", saves => { saves.abort_transaction_no_complete = false; }],
+    ["abort changed prior row", saves => { saves.abort_prior_row_preserved = false; }],
+    ["abort changed acknowledgment", saves => { saves.abort_ack_preserved = false; }],
+    ["stale writer did not conflict", saves => { saves.stale_writer_conflict = false; }],
+    ["stale writer changed R2", saves => { saves.stale_writer_preserved_r2 = false; }],
+    ["refusal imported media", saves => { saves.refusal_no_import = false; }],
+    ["refusal advanced guest", saves => { saves.refusal_no_advance = false; }],
+    ["refusal replaced row", saves => { saves.refusal_no_replace = false; }],
+    ["refusal retained an acknowledgment", saves => { saves.refusal_ack_cleared = false; }],
+    ["deletion lacked confirmation", saves => { saves.delete_confirmed = false; }],
+    ["deletion changed unrelated row", saves => { saves.delete_selected_only = false; }],
+    ["privacy scan failed", saves => { saves.privacy_clean = false; }],
   ];
   for (const [name, mutate] of mutations) {
     await t.test(name, () => {
@@ -606,7 +665,7 @@ test("rejects host-saves evidence without committed readback and pre-advance res
       const validation = validateAggregate(copy(fixture.report), { baseDirectory: fixture.root });
       assert.equal(validation.valid, false);
       assert.ok(validation.errors.some(error =>
-        /host-saves CDP evidence lacks the 1\/1 save, pre-advance 1\/1 restore, or 2\/2 continuation readback/.test(error)),
+        /host-saves CDP evidence lacks (the 1\/1 save, pre-advance 1\/1 restore, or 2\/2 continuation readback|native abort rollback, stale-writer, refusal, scoped deletion, or privacy checks)/.test(error)),
       `expected a host-saves diagnostic, got: ${validation.errors.join("; ")}`);
       writeFileSync(reportPath, original);
     });
