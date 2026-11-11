@@ -481,7 +481,9 @@ function identityErrors(identity) {
       errors.push("identity.fixture_metadata.bytes must be a positive integer");
     }
     if (!sha256(fixture.sha256)) errors.push("identity.fixture_metadata.sha256 must be a SHA-256 digest");
-    if (fixture.loaded_or_read !== false) errors.push("identity.fixture_metadata.loaded_or_read must be false");
+    if (fixture.loaded_by_consumer_build !== false) {
+      errors.push("identity.fixture_metadata.loaded_by_consumer_build must be false");
+    }
   }
 
   const saveFixture = identity.save_fixture_metadata;
@@ -494,7 +496,7 @@ function identityErrors(identity) {
     fixture_source_commit: "4642ded6d026f456acf798a43efb081b76987018",
     core_source_revision: "d58f125297c4d63a7a8108112a5eafff6f53a76a",
     license: "MIT",
-    loaded_or_read: false,
+    loaded_by_consumer_build: false,
   };
   if (!objectLike(saveFixture)) {
     errors.push("identity.save_fixture_metadata must be a JSON object");
@@ -624,13 +626,16 @@ function scenarioEvidenceErrors(scenario, browserReport) {
     const audio = evidence.audio;
     if (audio?.trusted_start !== true || audio?.user_activation !== true ||
         audio?.oracle_pcm_validation !== true || audio?.changed_sample_control_rejected !== true ||
+        audio?.oracle_frames_expected !== 15 ||
+        audio?.oracle_frames_verified !== audio.oracle_frames_expected ||
         audio?.queue_bounded !== true || audio?.suspension_paused !== true ||
         audio?.no_auto_resume !== true) {
-      errors.push("host-input-audio CDP evidence lacks trusted PCM and interruption checks");
+      errors.push("host-input-audio CDP evidence lacks exact frozen PCM coverage or interruption checks");
     }
   } else if (scenario === "host-lifecycle") {
     const lifecycle = evidence.lifecycle;
     if (lifecycle?.stop_destroys_once !== true || lifecycle?.stale_callback_no_calls !== true ||
+        lifecycle?.stop_diagnostics_cleared !== true ||
         lifecycle?.pagehide_paused !== true || lifecycle?.pagehide_input_cleared !== true ||
         lifecycle?.pagehide_audio_discarded !== true ||
         lifecycle?.audio_retirement?.queued_before_hide !== true ||
@@ -687,7 +692,8 @@ function scenarioEvidenceErrors(scenario, browserReport) {
   } else if (scenario === "host-ui") {
     const ui = evidence.ui;
     if (ui?.runtime_error_state !== true || ui?.stopped_state !== true ||
-        ui?.keyboard_focus !== true || ui?.semantic_contract !== true) {
+        ui?.keyboard_focus !== true || ui?.semantic_contract !== true ||
+        ui?.surface_contract !== true) {
       errors.push("host-ui CDP evidence lacks runtime-error, stop, keyboard, or semantic checks");
     }
   }
@@ -735,10 +741,12 @@ function embeddedScenarioReport(browserReport) {
     "fixture_metadata", "save_fixture_metadata", "javascript_sha256", "host_controller_sha256", "wasm_sha256", "link_command",
   ]);
   if (objectLike(input)) {
-    input.fixture_metadata = project(input.fixture_metadata, ["id", "bytes", "sha256", "loaded_or_read"]);
+    input.fixture_metadata = project(input.fixture_metadata, [
+      "id", "bytes", "sha256", "loaded_by_consumer_build",
+    ]);
     input.save_fixture_metadata = project(input.save_fixture_metadata, [
       "id", "source_path", "manifest_path", "bytes", "sha256", "fixture_source_commit",
-      "core_source_revision", "license", "loaded_or_read",
+      "core_source_revision", "license", "loaded_by_consumer_build",
     ]);
     input.link_command = project(input.link_command, [
       "command_text", "command_sha256", "normalized_command", "normalized_command_sha256",
@@ -786,8 +794,9 @@ function embeddedScenarioReport(browserReport) {
     input: ["result", "all_five_bits", "combined_input", "repeat_ignored", "keyup_release",
       "focus_loss_clear", "hidden_clear"],
     audio: ["result", "trusted_start", "user_activation", "oracle_pcm_validation",
+      "oracle_frames_verified", "oracle_frames_expected",
       "changed_sample_control_rejected", "queue_bounded", "suspension_paused", "no_auto_resume"],
-    lifecycle: ["result", "stop_destroys_once", "stale_callback_no_calls", "pagehide_paused",
+    lifecycle: ["result", "stop_destroys_once", "stop_diagnostics_cleared", "stale_callback_no_calls", "pagehide_paused",
       "pagehide_input_cleared", "pagehide_audio_discarded", "audio_retirement", "media_copy"],
     saves: ["result", "save_status", "transaction_complete", "exact_fresh_readback",
       "saved_media_oracle", "saved_media_matches_live", "save_revision_count", "saved_extent_bytes",
@@ -801,7 +810,7 @@ function embeddedScenarioReport(browserReport) {
       "refusal_no_advance", "refusal_no_replace", "refusal_ack_cleared",
       "refusal_delete_enabled", "delete_confirmed", "delete_selected_only",
       "privacy_scan_complete", "privacy_clean"],
-    ui: ["result", "runtime_error_state", "stopped_state", "keyboard_focus", "semantic_contract"],
+    ui: ["result", "runtime_error_state", "stopped_state", "keyboard_focus", "semantic_contract", "surface_contract"],
   };
   const scenarios = browserReport.scenarios;
   let sanitizedScenarios = scenarios;

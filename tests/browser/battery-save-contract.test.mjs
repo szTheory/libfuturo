@@ -274,6 +274,7 @@ function makeBridge(log, {
   let contentLength = 0;
   let mediaIdentitySeeded = false;
   let importHadMediaIdentity = false;
+  let lastAudioOracleValid = false;
   const bridge = {
     HEAPU8: heap,
     HEAP16: new Int16Array(heap.buffer),
@@ -285,6 +286,7 @@ function makeBridge(log, {
       contentLength = length;
       loaded = true;
       progress = 0;
+      lastAudioOracleValid = false;
       mediaIdentitySeeded = false;
       importHadMediaIdentity = false;
       return 0;
@@ -295,7 +297,14 @@ function makeBridge(log, {
     _lfweb_fixture_buffer: () => 32,
     _lfweb_progress: () => progress,
     _lfweb_advance_call_count: () => advanceCalls,
-    _lfweb_advance_once() { advanceCalls += 1; progress += 1; generation += 1; media[0] = generation & 255; return 0; },
+    _lfweb_advance_once() {
+      lastAudioOracleValid = generatedFixtureLoaded && progress < 15;
+      advanceCalls += 1;
+      progress += 1;
+      generation += 1;
+      media[0] = generation & 255;
+      return 0;
+    },
     _lfweb_output_valid: () => 1,
     _lfweb_last_sampled_buttons: () => 0,
     _lfweb_copy_media() {
@@ -317,7 +326,6 @@ function makeBridge(log, {
       return 0;
     },
     _lfweb_video_buffer: () => 1_300_000,
-    _lfweb_audio_oracle_valid: () => 1,
     _lfweb_loaded_generated_fixture: () => Number(generatedFixtureLoaded),
     _lfweb_audio_buffer: () => 1_400_000,
     _lfweb_set_input: () => 0,
@@ -331,7 +339,7 @@ function makeBridge(log, {
     _lfweb_last_media_status: () => 0,
     _lfweb_last_advance_status: () => 0,
     _lfweb_audio_sample_count: () => audioSampleCount(progress),
-    _lfweb_audio_oracle_valid: () => 1,
+    _lfweb_audio_oracle_valid: () => Number(lastAudioOracleValid),
   };
   Object.defineProperty(bridge, "_contentLength", { get: () => contentLength });
   Object.defineProperty(bridge, "_importHadMediaIdentity", { get: () => importHadMediaIdentity });
@@ -500,15 +508,40 @@ test("generated-fixture PCM oracle is selected by exact bytes and reset on each 
   assert.match(consumerCSource,
     /if\s*\(g_loaded_generated_fixture\s*!=\s*0\)[\s\S]*?lf_muhtari_oracle_pcm_matches/,
     "the frozen PCM digest check is limited to the generated fixture");
+  assert.match(consumerCSource,
+    /if\s*\(g_progress\s*<\s*LF_MUHTARI_ORACLE_FRAME_COUNT\)[\s\S]*?lf_muhtari_oracle_pcm_matches\([\s\S]*?g_audio_oracle_valid\s*=\s*1;/,
+    "only frames that actually pass the frozen digest are marked oracle-verified");
+  assert.equal((consumerCSource.match(/g_audio_oracle_valid\s*=\s*1;/g) ?? []).length, 1,
+    "the consumer cannot mark generic or out-of-range frames oracle-verified");
   assert.match(consumerCSource, /lfweb_last_audio_sample_count/,
     "the most recent produced sample count remains available when the oracle refuses a frame");
   assert.match(hostSource,
     /const generatedFixture = Module\._lfweb_loaded_generated_fixture\(\) === 1/,
     "browser sample-count policy follows the same exact C fixture identity");
+  assert.match(hostSource,
+    /const oracleRequired = audioOracleRequired\(frameIndex, generatedFixture\)/,
+    "the host requires oracle evidence only for the generated fixture's frozen frames");
+  assert.match(hostSource,
+    /if\s*\(state\.audioOracleLastValid\)\s*state\.audioOracleFramesVerified\s*\+=\s*1/,
+    "the reported verified-frame count counts oracle-checked frames only");
+});
+
+test("destroy clears per-session audio and generated-fixture diagnostics", () => {
+  const destroy = consumerCSource.match(
+    /EMSCRIPTEN_KEEPALIVE int lfweb_destroy\(void\) \{([\s\S]*?)\n\}/,
+  )?.[1];
+  assert.ok(destroy, "consumer destroy implementation exists");
+  assert.match(destroy, /g_last_audio_samples\s*=\s*0U;/);
+  assert.match(destroy, /g_loaded_generated_fixture\s*=\s*0;/);
 });
 
 test("generated media keeps strict PCM counts while other media uses profile bounds", async () => {
   const probe = makeHarness().window.LibFuturoHost.audioOracleProbe();
+  assert.equal(probe.oracle_frames_expected, 15);
+  assert.equal(probe.generated_first_frame_requires_oracle, true);
+  assert.equal(probe.generated_last_frame_requires_oracle, true);
+  assert.equal(probe.generated_following_frame_skips_oracle, true);
+  assert.equal(probe.generic_first_frame_skips_oracle, true);
   assert.equal(probe.startup_count_valid, true);
   assert.equal(probe.changed_startup_count_rejected, true);
   assert.equal(probe.generic_first_54_valid, true);
@@ -537,6 +570,15 @@ test("generated media keeps strict PCM counts while other media uses profile bou
     host => host.lifecycle.includes("start-failed"), "changed generated-fixture PCM rejection");
   assert.equal(generatedWithChangedCount.window.LibFuturoHost.report().started, false);
 
+  const generatedWithOracle = makeHarness({ generatedFixtureLoaded: true });
+  await selectAndStart(generatedWithOracle);
+  await waitForHost(generatedWithOracle,
+    host => host.started && host.progress === 1, "generated fixture PCM oracle acceptance");
+  const generatedReport = generatedWithOracle.window.LibFuturoHost.report();
+  assert.equal(generatedReport.audio_oracle_frames_verified, 1);
+  assert.equal(generatedReport.audio_oracle_frames_expected, 15);
+  assert.equal(generatedReport.audio_oracle_last_valid, true);
+
   const otherMediaWithStartupSilence = makeHarness({
     generatedFixtureLoaded: false,
     audioSampleCount: () => 54,
@@ -544,6 +586,10 @@ test("generated media keeps strict PCM counts while other media uses profile bou
   await selectAndStart(otherMediaWithStartupSilence);
   await waitForHost(otherMediaWithStartupSilence,
     host => host.started && host.progress === 1, "generic profile audio acceptance");
+  const genericReport = otherMediaWithStartupSilence.window.LibFuturoHost.report();
+  assert.equal(genericReport.audio_frames_produced, 1);
+  assert.equal(genericReport.audio_oracle_frames_verified, 0);
+  assert.equal(genericReport.audio_oracle_last_valid, false);
 });
 
 test("same-origin reload waits for Module readiness before reading host state", () => {
@@ -596,6 +642,12 @@ test("consumer package stages and pinned server serves the byte-identified save 
   assert.match(browserCdpSource, /for \(const route of \["\/battery-saves\.js"/);
 });
 
+test("stop warning is described and passive status/playfield surfaces are distinct", () => {
+  assert.match(html, /id="stop-session"[^>]*aria-describedby="stop-warning"/);
+  assert.match(html, /#status\s*\{[^}]*border:\s*1px solid GrayText;[^}]*color:\s*CanvasText;[^}]*background:\s*Canvas;/s);
+  assert.match(html, /canvas\s*\{[^}]*border:\s*1px solid GrayText;[^}]*background:\s*Canvas;/s);
+});
+
 test("Start keeps the in-flight battery save announcement visible", async () => {
   const harness = makeHarness();
   const fileBytes = Uint8Array.of(41, 42, 43);
@@ -609,6 +661,9 @@ test("Start keeps the in-flight battery save announcement visible", async () => 
 
   harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
   await waitForHost(harness, host => host.battery_save_write_in_flight, "in-flight save status");
+  await waitForHost(harness,
+    () => harness.indexedDB.transactionEvents.some(event => event.type === "hold"),
+    "held readwrite completion");
   assert.ok(harness.indexedDB.transactionEvents.some(event => event.type === "hold"),
     "the fake readwrite completion must stay held until the test releases it");
 

@@ -144,6 +144,9 @@ that hosted jobs passed or that repository branch protection requires them.
   media, browser snapshots, or machine-state recovery. Native snapshot evidence
   is described separately in the [Muhtari profile](muhtari-profile.md); it does
   not transfer to this route.
+- On the pinned generated fixture, the PCM digest oracle checks the first 15
+  frames; later frames and other valid media use the profile's sample-count
+  bounds. The report counts only frames actually checked against that digest.
 - Audio assertions observe PCM and its Web Audio graph; this is graph-only audio
   evidence. The
   [Web Audio API](https://www.w3.org/TR/webaudio-1.0/) is a software audio

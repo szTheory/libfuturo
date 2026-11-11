@@ -59,14 +59,23 @@
         min-height: 24px;
         margin-block: 8px;
         padding: 8px;
-        color: ButtonText;
-        background: ButtonFace;
+        border: 1px solid GrayText;
+        color: CanvasText;
+        background: Canvas;
         line-height: 1.5;
         overflow-wrap: anywhere;
       }
       #status:empty { display: none; }
       #instructions { margin-block: 16px 8px; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
-      canvas { display: block; width: 100%; max-width: 640px; height: auto; image-rendering: pixelated; }
+      canvas {
+        display: block;
+        width: 100%;
+        max-width: 640px;
+        height: auto;
+        border: 1px solid GrayText;
+        background: Canvas;
+        image-rendering: pixelated;
+      }
       canvas:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
     </style>
   </head>
@@ -82,7 +91,7 @@
       <div id="session-controls" role="group" aria-label="Session controls">
         <button id="pause-session" type="button" disabled>Pause session</button>
         <div id="stop-control-group">
-          <button id="stop-session" type="button" disabled>Stop session</button>
+          <button id="stop-session" type="button" aria-describedby="stop-warning" disabled>Stop session</button>
           <p id="stop-warning" hidden>Stopping discards in-memory battery changes for this session.</p>
         </div>
       </div>

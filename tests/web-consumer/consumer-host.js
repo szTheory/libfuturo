@@ -571,6 +571,7 @@
       input_transition_calls: Module._lfweb_input_transition_count(),
       audio_frames_produced: state.audioFramesProduced,
       audio_oracle_frames_verified: state.audioOracleFramesVerified,
+      audio_oracle_frames_expected: ORACLE_AUDIO_SAMPLE_COUNTS.length,
       audio_oracle_last_valid: state.audioOracleLastValid,
       audio_buffer_history: [...state.audioBufferHistory],
       audio_queue_frames: state.audioQueue.length,
@@ -729,8 +730,18 @@
     return true;
   }
 
+  function audioOracleRequired(frameIndex, generatedFixture = true) {
+    return generatedFixture && Number.isInteger(frameIndex) && frameIndex >= 0 &&
+      frameIndex < ORACLE_AUDIO_SAMPLE_COUNTS.length;
+  }
+
   function audioOracleProbe() {
     return {
+      oracle_frames_expected: ORACLE_AUDIO_SAMPLE_COUNTS.length,
+      generated_first_frame_requires_oracle: audioOracleRequired(0),
+      generated_last_frame_requires_oracle: audioOracleRequired(ORACLE_AUDIO_SAMPLE_COUNTS.length - 1),
+      generated_following_frame_skips_oracle: !audioOracleRequired(ORACLE_AUDIO_SAMPLE_COUNTS.length),
+      generic_first_frame_skips_oracle: !audioOracleRequired(0, false),
       startup_count_valid: audioSampleCountMatches(0, 54),
       changed_startup_count_rejected: !audioSampleCountMatches(0, 55),
       steady_800_valid: audioSampleCountMatches(15, 800),
@@ -788,12 +799,18 @@
     const sampleCount = Module._lfweb_audio_sample_count();
     const generatedFixture = Module._lfweb_loaded_generated_fixture() === 1;
     if (!audioSampleCountMatches(frameIndex, sampleCount, generatedFixture)) {
-      throw new Error("public PCM sample count differs from the frozen Muhtari oracle");
+      throw new Error("public PCM sample count violates the frozen oracle or profile bounds");
     }
+    const oracleRequired = audioOracleRequired(frameIndex, generatedFixture);
     const oracleValid = Module._lfweb_audio_oracle_valid() === 1;
-    if (!oracleValid) throw new Error("public PCM failed the independent Muhtari oracle");
-    state.audioOracleLastValid = true;
-    state.audioOracleFramesVerified += 1;
+    if (oracleRequired && !oracleValid) {
+      throw new Error("public PCM failed the independent Muhtari oracle");
+    }
+    if (!oracleRequired && oracleValid) {
+      throw new Error("public PCM claimed oracle verification outside the frozen fixture frames");
+    }
+    state.audioOracleLastValid = oracleRequired && oracleValid;
+    if (state.audioOracleLastValid) state.audioOracleFramesVerified += 1;
     state.audioFramesProduced += 1;
 
     const pointer = Module._lfweb_audio_buffer();

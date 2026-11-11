@@ -22,5 +22,6 @@ test("host Stop destroys once and stale callbacks make no public calls", t => {
     failure: report.failure,
   })}`);
   assert.equal(lifecycle.stop_destroys_once, true);
+  assert.equal(lifecycle.stop_diagnostics_cleared, true);
   assert.equal(lifecycle.stale_callback_no_calls, true);
 });
