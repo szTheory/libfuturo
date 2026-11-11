@@ -39,6 +39,8 @@
 #define LF_MUHTARI_VIDEO_EXTENT \
   ((size_t)LF_MUHTARI_VIDEO_WIDTH * (size_t)LF_MUHTARI_VIDEO_HEIGHT)
 #define LF_MUHTARI_MAX_AUDIO_SAMPLES 801U
+#define LF_MUHTARI_PAL_VIDEO_HEIGHT 292U
+#define LF_MUHTARI_PAL_MAX_AUDIO_SAMPLES 962U
 #define LF_MUHTARI_MAX_CONTENT_BYTES ((size_t)MUHTARI_IMAGE_SIZE_MAX)
 #define LF_MUHTARI_MAX_SNAPSHOT_BYTES ((size_t)128U * 1024U * 1024U)
 
@@ -84,6 +86,8 @@ enum {
 
 #if LF_MUHTARI_API_REVISION == 8
 static const char k_profile_id[] = "muhtari-ntsc-v2";
+static const char k_pal_profile_id[] = "muhtari-pal-v1";
+static const char k_pal_configuration_id[] = "muhtari-pal-joystick-default";
 #else
 static const char k_profile_id[] = "muhtari-ntsc-v1";
 #endif
@@ -170,12 +174,49 @@ struct lf_muhtari_state {
   int loaded;
   int halted;
   int positive_advance_started;
+  lf_muhtari_profile profile;
 };
 
+static uint32_t profile_video_height(lf_muhtari_profile profile) {
+  return profile == LF_MUHTARI_PROFILE_PAL ? LF_MUHTARI_PAL_VIDEO_HEIGHT
+                                            : LF_MUHTARI_VIDEO_HEIGHT;
+}
+
+static size_t profile_video_extent(lf_muhtari_profile profile) {
+  return (size_t)LF_MUHTARI_VIDEO_WIDTH *
+         (size_t)profile_video_height(profile);
+}
+
+static size_t profile_max_audio_samples(lf_muhtari_profile profile) {
+  return profile == LF_MUHTARI_PROFILE_PAL
+             ? (size_t)LF_MUHTARI_PAL_MAX_AUDIO_SAMPLES
+             : (size_t)LF_MUHTARI_MAX_AUDIO_SAMPLES;
+}
+
+static const char *profile_id_for(lf_muhtari_profile profile) {
+#if LF_MUHTARI_API_REVISION == 8
+  return profile == LF_MUHTARI_PROFILE_PAL ? k_pal_profile_id : k_profile_id;
+#else
+  (void)profile;
+  return k_profile_id;
+#endif
+}
+
 lf_status lf_muhtari_resolve_configuration(
-    const char *configuration_id, lf_muhtari_configuration *out) {
+    lf_muhtari_profile profile, const char *configuration_id,
+    lf_muhtari_configuration *out) {
   if (out == NULL) {
     return LF_INVALID_ARGUMENT;
+  }
+  if (profile == LF_MUHTARI_PROFILE_PAL) {
+#if LF_MUHTARI_API_REVISION == 8
+    if (configuration_id == NULL ||
+        strcmp(configuration_id, k_pal_configuration_id) == 0) {
+      *out = LF_MUHTARI_CONFIGURATION_PAL_JOYSTICK_DEFAULT;
+      return LF_OK;
+    }
+#endif
+    return LF_UNSUPPORTED;
   }
   if (configuration_id == NULL ||
       strcmp(configuration_id, k_configuration_id) == 0) {
@@ -191,13 +232,24 @@ lf_status lf_muhtari_resolve_configuration(
 
 static const char *configuration_id_for(
     lf_muhtari_configuration configuration) {
-  return configuration == LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC
-             ? k_battery_configuration_id
-             : k_configuration_id;
+  switch (configuration) {
+    case LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC:
+      return k_battery_configuration_id;
+    case LF_MUHTARI_CONFIGURATION_PAL_JOYSTICK_DEFAULT:
+#if LF_MUHTARI_API_REVISION == 8
+      return k_pal_configuration_id;
+#else
+      return k_configuration_id;
+#endif
+    case LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT:
+    default:
+      return k_configuration_id;
+  }
 }
 
-static int checked_video_extent(size_t stride, size_t *extent) {
-  const size_t rows_before_last = (size_t)LF_MUHTARI_VIDEO_HEIGHT - 1U;
+static int checked_video_extent(lf_muhtari_profile profile, size_t stride,
+                                size_t *extent) {
+  const size_t rows_before_last = (size_t)profile_video_height(profile) - 1U;
   const size_t width = (size_t)LF_MUHTARI_VIDEO_WIDTH;
   size_t row_offset = 0U;
   if (rows_before_last != 0U && stride > SIZE_MAX / rows_before_last) {
@@ -248,12 +300,15 @@ static lf_status map_core_status(muhtari_status status) {
   return LF_INVALID_ARGUMENT;
 }
 
-static int info_matches_profile(const muhtari_info *info) {
+static int info_matches_profile(const muhtari_info *info,
+                                lf_muhtari_profile profile) {
+  const int is_pal = profile == LF_MUHTARI_PROFILE_PAL;
   return info->width == LF_MUHTARI_VIDEO_WIDTH &&
-         info->height == LF_MUHTARI_VIDEO_HEIGHT &&
-         info->fps_num == 39375000U && info->fps_den == 656711U &&
+         info->height == profile_video_height(profile) &&
+         info->fps_num == (is_pal ? 3546894U : 39375000U) &&
+         info->fps_den == (is_pal ? 71051U : 656711U) &&
          info->sample_rate_num == 48000U && info->sample_rate_den == 1U &&
-         info->max_audio_samples == LF_MUHTARI_MAX_AUDIO_SAMPLES;
+         info->max_audio_samples == profile_max_audio_samples(profile);
 }
 
 static int versions_match_selected_api(const muhtari_versions *versions) {
@@ -269,7 +324,8 @@ static int versions_match_selected_api(const muhtari_versions *versions) {
 #endif
 }
 
-static lf_status read_profile_info(muhtari *core, muhtari_info *info) {
+static lf_status read_profile_info(muhtari *core, lf_muhtari_profile profile,
+                                   muhtari_info *info) {
   muhtari_status core_status = MUHTARI_STATUS_OK;
   memset(info, 0, sizeof(*info));
   info->size = (uint32_t)sizeof(*info);
@@ -277,14 +333,16 @@ static lf_status read_profile_info(muhtari *core, muhtari_info *info) {
   if (core_status != MUHTARI_STATUS_OK) {
     return map_core_status(core_status);
   }
-  return info_matches_profile(info) ? LF_OK : LF_UNSUPPORTED;
+  return info_matches_profile(info, profile) ? LF_OK : LF_UNSUPPORTED;
 }
 
 static void fill_profile(lf_profile *out, const muhtari_versions *versions,
+                         lf_muhtari_profile profile,
                          lf_muhtari_configuration configuration) {
+  const int is_pal = profile == LF_MUHTARI_PROFILE_PAL;
   *out = (lf_profile){
       .struct_size = sizeof(*out),
-      .profile_id = k_profile_id,
+      .profile_id = profile_id_for(profile),
       .core_id = k_core_id,
       .build_id = k_build_id,
       .api_revision = versions->api,
@@ -303,22 +361,23 @@ static void fill_profile(lf_profile *out, const muhtari_versions *versions,
       .audio_encoding = LF_AUDIO_S16_NATIVE,
       .audio_layout = LF_AUDIO_INTERLEAVED,
       .video_width = LF_MUHTARI_VIDEO_WIDTH,
-      .video_height = LF_MUHTARI_VIDEO_HEIGHT,
+      .video_height = profile_video_height(profile),
       .video_bytes_per_pixel = 1U,
       .audio_rate_numerator = 48000U,
       .audio_rate_denominator = 1U,
       .audio_channels = 1U,
       .min_video_stride_bytes = LF_MUHTARI_VIDEO_WIDTH,
-      .max_audio_samples_per_call = LF_MUHTARI_MAX_AUDIO_SAMPLES,
+      .max_audio_samples_per_call = profile_max_audio_samples(profile),
       .media_extent_bytes = 0U,
       .max_content_bytes = LF_MUHTARI_MAX_CONTENT_BYTES,
       .effective_configuration_id = configuration_id_for(configuration),
-      .frame_rate_numerator = 39375000U,
-      .frame_rate_denominator = 656711U,
+      .frame_rate_numerator = is_pal ? 3546894U : 39375000U,
+      .frame_rate_denominator = is_pal ? 71051U : 656711U,
   };
 }
 
-lf_status lf_muhtari_query_profile(const char *configuration_id,
+lf_status lf_muhtari_query_profile(lf_muhtari_profile profile,
+                                   const char *configuration_id,
                                    lf_profile *out) {
   lf_muhtari_configuration configuration =
       LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT;
@@ -329,7 +388,8 @@ lf_status lf_muhtari_query_profile(const char *configuration_id,
   }
   {
     const lf_status status =
-        lf_muhtari_resolve_configuration(configuration_id, &configuration);
+        lf_muhtari_resolve_configuration(profile, configuration_id,
+                                         &configuration);
     if (status != LF_OK) {
       return status;
     }
@@ -343,7 +403,7 @@ lf_status lf_muhtari_query_profile(const char *configuration_id,
     return core_status == MUHTARI_STATUS_OK ? LF_UNSUPPORTED
                                              : map_core_status(core_status);
   }
-  fill_profile(out, &versions, configuration);
+  fill_profile(out, &versions, profile, configuration);
   return LF_OK;
 }
 
@@ -373,7 +433,8 @@ void lf_muhtari_destroy(lf_muhtari_state **owned) {
   deallocate(allocator_context, state);
 }
 
-lf_status lf_muhtari_create(lf_allocate_fn allocate,
+lf_status lf_muhtari_create(lf_muhtari_profile profile,
+                            lf_allocate_fn allocate,
                             lf_deallocate_fn deallocate,
                             void *allocator_context,
                             lf_muhtari_state **out) {
@@ -412,15 +473,19 @@ lf_status lf_muhtari_create(lf_allocate_fn allocate,
   state->allocate = allocate;
   state->deallocate = deallocate;
   state->allocator_context = allocator_context;
+  state->profile = profile;
+  state->configuration = profile == LF_MUHTARI_PROFILE_PAL
+                             ? LF_MUHTARI_CONFIGURATION_PAL_JOYSTICK_DEFAULT
+                             : LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT;
   state->native_video = (uint8_t *)allocate(allocator_context,
-                                             LF_MUHTARI_VIDEO_EXTENT);
+                                             profile_video_extent(profile));
   if (state->native_video == NULL) {
     lf_muhtari_destroy(&state);
     return LF_RESOURCE_EXHAUSTED;
   }
   state->native_audio = (int16_t *)allocate(
       allocator_context,
-      (size_t)LF_MUHTARI_MAX_AUDIO_SAMPLES * sizeof(state->native_audio[0]));
+      profile_max_audio_samples(profile) * sizeof(state->native_audio[0]));
   if (state->native_audio == NULL) {
     lf_muhtari_destroy(&state);
     return LF_RESOURCE_EXHAUSTED;
@@ -437,7 +502,10 @@ lf_status lf_muhtari_create(lf_allocate_fn allocate,
     lf_muhtari_destroy(&state);
     return mapped;
   }
-  if (read_profile_info(state->core, &info) != LF_OK) {
+  if (read_profile_info(state->core, profile, &info) != LF_OK &&
+      !(profile == LF_MUHTARI_PROFILE_PAL &&
+        read_profile_info(state->core, LF_MUHTARI_PROFILE_NTSC, &info) ==
+            LF_OK)) {
     lf_muhtari_destroy(&state);
     return LF_UNSUPPORTED;
   }
@@ -479,7 +547,7 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
   }
   {
     const lf_status status = lf_muhtari_resolve_configuration(
-        request->configuration_id, &configuration);
+        state->profile, request->configuration_id, &configuration);
     if (status != LF_OK) {
       return status;
     }
@@ -501,13 +569,18 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
                                     request->content_size_bytes,
                                     candidate_content_digest);
 #endif
-  if (read_profile_info(state->core, &info) != LF_OK) {
+  if (read_profile_info(state->core, state->profile, &info) != LF_OK &&
+      !(state->loaded == 0 && state->profile == LF_MUHTARI_PROFILE_PAL &&
+        read_profile_info(state->core, LF_MUHTARI_PROFILE_NTSC, &info) ==
+            LF_OK)) {
     return LF_UNSUPPORTED;
   }
 
   memset(&media, 0, sizeof(media));
   media.size = (uint32_t)sizeof(media);
-  media.region = MUHTARI_REGION_NTSC;
+  media.region = state->profile == LF_MUHTARI_PROFILE_PAL
+                     ? MUHTARI_REGION_PAL
+                     : MUHTARI_REGION_NTSC;
   media.image = request->content_data;
   media.image_size = request->content_size_bytes;
   media.hsc_mode = configuration ==
@@ -523,6 +596,9 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
   core_status = muhtari_load(state->core, &media);
   if (core_status != MUHTARI_STATUS_OK) {
     return map_core_status(core_status);
+  }
+  if (read_profile_info(state->core, state->profile, &info) != LF_OK) {
+    return LF_UNSUPPORTED;
   }
 
 #if LF_MUHTARI_API_REVISION == 8
@@ -563,13 +639,14 @@ lf_status lf_muhtari_set_input(lf_muhtari_state *state,
   return LF_OK;
 }
 
-static void fill_run_metadata(lf_run_result *out) {
+static void fill_run_metadata(lf_muhtari_profile profile,
+                              lf_run_result *out) {
   out->time_unit = LF_TIME_FRAME;
   out->video_format = LF_VIDEO_INDEX8;
   out->audio_encoding = LF_AUDIO_S16_NATIVE;
   out->audio_layout = LF_AUDIO_INTERLEAVED;
   out->video_width = LF_MUHTARI_VIDEO_WIDTH;
-  out->video_height = LF_MUHTARI_VIDEO_HEIGHT;
+  out->video_height = profile_video_height(profile);
   out->audio_rate_numerator = 48000U;
   out->audio_rate_denominator = 1U;
   out->audio_channels = 1U;
@@ -621,7 +698,8 @@ lf_status lf_muhtari_advance(lf_muhtari_state *state,
       .struct_size = sizeof(*out),
       .stop_reason = LF_STOP_REJECTED,
   };
-  fill_run_metadata(out);
+  fill_run_metadata(state != NULL ? state->profile : LF_MUHTARI_PROFILE_NTSC,
+                    out);
   if (state != NULL) {
     out->cumulative_units = state->cumulative_frames;
   }
@@ -651,12 +729,13 @@ lf_status lf_muhtari_advance(lf_muhtari_state *state,
       request->video_stride_bytes < (size_t)LF_MUHTARI_VIDEO_WIDTH) {
     return LF_INVALID_ARGUMENT;
   }
-  if (!checked_video_extent(request->video_stride_bytes, &video_extent)) {
+  if (!checked_video_extent(state->profile, request->video_stride_bytes,
+                            &video_extent)) {
     return LF_LIMIT_EXCEEDED;
   }
   if (request->video_capacity_bytes < video_extent ||
       request->audio_capacity_samples <
-          (size_t)LF_MUHTARI_MAX_AUDIO_SAMPLES) {
+          profile_max_audio_samples(state->profile)) {
     return LF_BUFFER_TOO_SMALL;
   }
 
@@ -665,16 +744,17 @@ lf_status lf_muhtari_advance(lf_muhtari_state *state,
   if (core_status != MUHTARI_STATUS_OK) {
     return map_core_status(core_status);
   }
-  memset(state->native_video, 0, LF_MUHTARI_VIDEO_EXTENT);
+  memset(state->native_video, 0, profile_video_extent(state->profile));
   memset(state->native_audio, 0,
-         (size_t)LF_MUHTARI_MAX_AUDIO_SAMPLES *
+         profile_max_audio_samples(state->profile) *
              sizeof(state->native_audio[0]));
   memset(&frame, 0, sizeof(frame));
   frame.size = (uint32_t)sizeof(frame);
   frame.video_pitch = LF_MUHTARI_VIDEO_WIDTH;
   frame.video = state->native_video;
   frame.audio = state->native_audio;
-  frame.audio_capacity = LF_MUHTARI_MAX_AUDIO_SAMPLES;
+  frame.audio_capacity =
+      (uint32_t)profile_max_audio_samples(state->profile);
   state->positive_advance_started = 1;
   core_status = muhtari_run_frame(state->core, &frame);
   if (core_status == MUHTARI_STATUS_ERR_BIOS_REJECTED_CART) {
@@ -685,11 +765,12 @@ lf_status lf_muhtari_advance(lf_muhtari_state *state,
   if (core_status != MUHTARI_STATUS_OK) {
     return map_core_status(core_status);
   }
-  if (frame.audio_count > LF_MUHTARI_MAX_AUDIO_SAMPLES) {
+  if ((size_t)frame.audio_count > profile_max_audio_samples(state->profile)) {
     return LF_INVALID_ARGUMENT;
   }
 
-  for (size_t row = 0U; row < (size_t)LF_MUHTARI_VIDEO_HEIGHT; ++row) {
+  for (size_t row = 0U;
+       row < (size_t)profile_video_height(state->profile); ++row) {
     memcpy(request->video_data + row * request->video_stride_bytes,
            state->native_video + row * (size_t)LF_MUHTARI_VIDEO_WIDTH,
            (size_t)LF_MUHTARI_VIDEO_WIDTH);
