@@ -94,6 +94,8 @@ assert_rejected(path-filter
 assert_rejected(pull-request-target "  pull_request:" "  pull_request_target:" trigger)
 assert_rejected(comment-only-trigger
   "  workflow_dispatch:" "  # workflow_dispatch:" trigger)
+assert_rejected(trigger-string
+  "  pull_request:\n" "  event: \"pull_request\"\n" trigger)
 
 assert_rejected(wrong-runner "runs-on: ubuntu-24.04" "runs-on: ubuntu-latest" runner)
 assert_rejected(wrong-timeout "timeout-minutes: 20" "timeout-minutes: 30" timeout)
@@ -142,4 +144,4 @@ assert_rejected(extra-step
 
 file(REMOVE_RECURSE "${_scratch}")
 message(STATUS
-  "muhtari_api8_workflow_contract: positive baseline and 26 structural mutations rejected")
+  "muhtari_api8_workflow_contract: positive baseline and 27 structural mutations rejected")
