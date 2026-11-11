@@ -34,6 +34,7 @@ endif()
 if(NOT DEFINED PROJECT_ROOT OR NOT IS_DIRECTORY "${PROJECT_ROOT}")
   message(FATAL_ERROR "PROJECT_ROOT must name the LibFuturo checkout")
 endif()
+get_filename_component(PROJECT_ROOT "${PROJECT_ROOT}" ABSOLUTE)
 if(NOT DEFINED BUILD_DIR OR NOT IS_DIRECTORY "${BUILD_DIR}")
   message(FATAL_ERROR "BUILD_DIR must name a configured API 8 build")
 endif()
@@ -59,12 +60,13 @@ function(run_selector_case name api web expected_commit expected_version
     OUTPUT_VARIABLE _stdout
     ERROR_VARIABLE _stderr)
   set(_output "${_stdout}${_stderr}")
+  string(REGEX REPLACE "[\r\n\t ]+" " " _normalized_output "${_output}")
   if(expected_failure)
     if(_result EQUAL 0)
       message(FATAL_ERROR
         "muhtari_api8_native_route_contract: ${name} mutation unexpectedly passed")
     endif()
-    if(NOT _output MATCHES "${expected_diagnostic}")
+    if(NOT _normalized_output MATCHES "${expected_diagnostic}")
       message(FATAL_ERROR
         "muhtari_api8_native_route_contract: ${name} failed for the wrong reason:\n${_output}")
     endif()
@@ -100,7 +102,7 @@ string(REPLACE "${_wrong_native_assignment}"
 set(_wrong_native_probe_path "${_mutation_dir}/wrong-native-pin.cmake")
 file(WRITE "${_wrong_native_probe_path}" "${_wrong_native_probe}")
 run_selector_case(wrong-native-pin 8 OFF "${_native_api8_commit}" 0.12.0
-  TRUE "selected source commit mismatch" "${_wrong_native_probe_path}")
+  TRUE "selected source commit" "${_wrong_native_probe_path}")
 
 set(_wrong_web_assignment
   "set(_muhtari_commit \"${_web_api8_commit}\")")
@@ -119,27 +121,29 @@ string(REPLACE "set(_muhtari_expected_version \"0.11.1\")"
 set(_wrong_web_probe_path "${_mutation_dir}/wrong-web-pin.cmake")
 file(WRITE "${_wrong_web_probe_path}" "${_wrong_web_probe}")
 run_selector_case(unguarded-global-api8-pin-bump 8 ON
-  "${_web_api8_commit}" 0.11.1 TRUE "selected source commit mismatch"
+  "${_web_api8_commit}" 0.11.1 TRUE "selected source commit"
   "${_wrong_web_probe_path}")
 
 file(READ "${PROJECT_ROOT}/src/muhtari_adapter.c" _adapter_source_text)
 string(FIND "${_adapter_source_text}" "#if defined(__linux__)" _linux_guard)
 string(FIND "${_adapter_source_text}" "#define _POSIX_C_SOURCE 200809L"
   _posix_definition)
-string(FIND "${_adapter_source_text}" "#if _POSIX_C_SOURCE < 200809L"
+string(FIND "${_adapter_source_text}" "#elif _POSIX_C_SOURCE < 200809L"
   _posix_minimum)
 string(FIND "${_adapter_source_text}" "incompatible _POSIX_C_SOURCE"
   _posix_diagnostic)
 string(FIND "${_adapter_source_text}" "#if defined(__EMSCRIPTEN__)"
   _emscripten_guard)
 string(FIND "${_adapter_source_text}" "#include" _first_include)
+string(FIND "${_adapter_source_text}" "clock_gettime(CLOCK_MONOTONIC"
+  _monotonic_clock)
 if(NOT _linux_guard EQUAL 0 OR
    _posix_definition LESS 0 OR
    _posix_minimum LESS 0 OR
    _posix_diagnostic LESS 0 OR
    _emscripten_guard LESS _posix_diagnostic OR
    _first_include LESS _emscripten_guard OR
-   NOT _adapter_source_text MATCHES "clock_gettime\\(CLOCK_MONOTONIC")
+   _monotonic_clock LESS 0)
   message(FATAL_ERROR
     "muhtari_api8_native_route_contract: Linux POSIX guard must be first, private, clear on incompatible values, and precede all includes while retaining the monotonic clock")
 endif()

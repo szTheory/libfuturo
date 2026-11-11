@@ -641,7 +641,7 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
   set_tests_properties(muhtari_api8_profile PROPERTIES
     LABELS "muhtari-api8-profile"
     PASS_REGULAR_EXPRESSION
-      "muhtari_api8_profile: source=d58f125297c4d63a7a8108112a5eafff6f53a76a version=0.11.1 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass"
+      "muhtari_api8_profile: source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a version=0.12.0 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass"
     TIMEOUT 30)
   add_muhtari_api8_consumer_test(muhtari_api8_fixture_boundary
     muhtari_api8_consumer --fixture-boundary)
