@@ -220,7 +220,10 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         content.start_trusted !== true || content.user_activation !== true ||
         content.privacy_clean !== true || content.request_scan_complete !== true ||
         content.request_methods_get_only !== true || content.request_urls_clean !== true ||
-        content.storage_clean !== true || content.minimized_hidden !== true ||
+        content.storage_clean !== true ||
+        content.indexeddb_database_names?.length !== 1 ||
+        content.indexeddb_database_names[0] !== "libfuturo-battery-saves" ||
+        content.minimized_hidden !== true ||
         content.restored_visible !== true || content.same_origin_bfcache !== true ||
         content.bfcache_qualification !== "not-qualified" ||
         !apiReadyAt("content-start") || !apiReadyAt("after-empty-refusal") ||
@@ -695,7 +698,7 @@ async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
     const loaded = await waitForValue(
       cdp,
       "window.LibFuturoHost.report()",
-      value => value.last_selection === "loaded",
+      value => value.last_selection === "loaded" && !value.file_read_pending,
       "valid local fixture load",
     );
     if (!loaded.profile_first || loaded.reads !== 1 || loaded.loads !== 1 ||
@@ -831,7 +834,7 @@ async function runHostInput(cdp, browserCdp, browserPort, targetId,
     const loaded = await waitForValue(
       cdp,
       "window.LibFuturoHost.report()",
-      value => value.last_selection === "loaded",
+      value => value.last_selection === "loaded" && !value.file_read_pending,
       "input scenario fixture load",
     );
     if (loaded.progress !== 0 || loaded.loads !== 1 || loaded.copies !== 1) {
@@ -1003,7 +1006,8 @@ async function runHostInputAudio(cdp, packageInfo, pagePayload, evidenceDir) {
     writeFileSync(fixturePath, Buffer.from(fixtureValues), { mode: 0o600 });
     await setInputFile(cdp, fixturePath);
     const loaded = await waitForValue(cdp, "window.LibFuturoHost.report()",
-      value => value.last_selection === "loaded", "audio scenario fixture load");
+      value => value.last_selection === "loaded" && !value.file_read_pending,
+      "audio scenario fixture load");
     if (loaded.progress !== 0 || loaded.loads !== 1 || loaded.copies !== 1) {
       throw new Error("audio scenario crossed an unexpected public load boundary");
     }
@@ -1222,7 +1226,7 @@ async function runHostUi(cdp, browserCdp, targetId, packageInfo, pagePayload, ev
     })()`);
     const initialEmpty = initial.heading === "Atari 7800 session" &&
       initial.emptyHeading === "No game loaded" && initial.emptyHidden === false &&
-      initial.emptyCopy === "Choose a local .a78 file to begin. The host uses it for this session only; it does not upload or save the file or battery media." &&
+      initial.emptyCopy === "Choose a local .a78 file to begin. The file stays on this device; only this game's battery data can be saved in this browser." &&
       initial.status === "";
     const initialControls = initial.inputDisabled === false && initial.startDisabled === true &&
       initial.pauseDisabled === true && initial.stopDisabled === true &&
@@ -1308,7 +1312,7 @@ async function runHostUi(cdp, browserCdp, targetId, packageInfo, pagePayload, ev
       value => value.last_selection === "loaded" && !value.file_read_pending,
       "accepted-content state");
     const acceptedState = await evaluate(cdp, `(() => ({status:document.querySelector("#status").textContent,ready:document.body.dataset.ready,emptyHidden:document.querySelector("#empty-state").hidden,startDisabled:document.querySelector("#start-session").disabled,pauseDisabled:document.querySelector("#pause-session").disabled,stopDisabled:document.querySelector("#stop-session").disabled,warningHidden:document.querySelector("#stop-warning").hidden,warning:document.querySelector("#stop-warning").textContent}))()`);
-    const acceptedPass = accepted.progress === 0 && acceptedState.status === "File ready. Select Start session." &&
+    const acceptedPass = accepted.progress === 0 && acceptedState.status === "File ready. No saved battery data found. Select Start session." &&
       acceptedState.ready === "true" && acceptedState.emptyHidden && !acceptedState.startDisabled &&
       acceptedState.pauseDisabled && !acceptedState.stopDisabled && !acceptedState.warningHidden &&
       acceptedState.warning === "Stopping discards in-memory battery changes for this session.";
@@ -1568,14 +1572,11 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
     writeFileSync(fixturePath, Buffer.from(fixtureValues), { mode: 0o600 });
     await setInputFile(cdp, fixturePath);
     const loaded = await waitForValue(cdp, "window.LibFuturoHost.report()",
-      value => value.last_selection === "loaded", "lifecycle fixture load");
+      value => value.last_selection === "loaded" && !value.file_read_pending,
+      "lifecycle fixture load");
     if (loaded.progress !== 0 || loaded.loads !== 1) {
       throw new Error("lifecycle fixture crossed an unexpected public load boundary");
     }
-    // `last_selection` becomes "loaded" before asynchronous battery restore lookup finishes.
-    // Wait until the file-read/restore transition releases the Start control before clicking it.
-    await waitForValue(cdp, "window.LibFuturoHost.report()",
-      value => !value.file_read_pending, "lifecycle fixture restore preparation");
     await clickTrusted(cdp, "#start-session");
     try {
       await waitForValue(cdp, "window.LibFuturoHost.report()",
@@ -1731,7 +1732,8 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
 
       await setInputFile(cdp, fixturePath);
       const restarted = await waitForValue(cdp, "window.LibFuturoHost.report()",
-        value => value.last_selection === "loaded", "fixture reload after Stop");
+        value => value.last_selection === "loaded" && !value.file_read_pending,
+        "fixture reload after Stop");
       if (restarted.progress !== 0 || restarted.loads !== beforeStop.loads + 1) {
         throw new Error("selecting a new file after Stop crossed an unexpected public load boundary");
       }
@@ -2814,13 +2816,38 @@ function counterDelta(after, before, key) {
 async function selectContentFile(cdp, filePath, expectedSelection, label) {
   const before = await evaluate(cdp, "window.LibFuturoHost.report()");
   await setInputFile(cdp, filePath);
-  const after = await waitForValue(
-    cdp,
-    "window.LibFuturoHost.report()",
-    value => value.selections === before.selections + 1 &&
-      value.last_selection === expectedSelection,
-    label,
-  );
+  let after;
+  try {
+    after = await waitForValue(
+      cdp,
+      "window.LibFuturoHost.report()",
+      value => value.selections === before.selections + 1 &&
+        value.last_selection === expectedSelection &&
+        (expectedSelection !== "loaded" || !value.file_read_pending),
+      label,
+    );
+  } catch (error) {
+    try {
+      error.runtimeDiagnostics = await evaluate(cdp, `(() => {
+        const host = window.LibFuturoHost.report();
+        const start = document.querySelector("#start-session");
+        return {
+          host: {
+            lastSelection: host.last_selection,
+            fileReadPending: host.file_read_pending,
+            lastLoadAccepted: host.last_load_accepted,
+            progress: host.progress,
+            batterySaveStatus: host.battery_save_status,
+          },
+          start: start ? { disabled: start.disabled, text: start.textContent } : null,
+          status: document.querySelector("#status")?.textContent ?? null,
+        };
+      })()`);
+    } catch {
+      // Preserve the original selection timeout if the page cannot be inspected.
+    }
+    throw error;
+  }
   return { before, after };
 }
 
@@ -2960,15 +2987,49 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
         JSON.stringify(diagnostic));
     }
 
+    const retryStartBefore = await inspectStartControl(cdp);
+    if (!retryStartBefore || retryStartBefore.disabled !== false ||
+        retryStartBefore.display === "none" || retryStartBefore.visibility === "hidden" ||
+        retryStartBefore.rect.width <= 0 || retryStartBefore.rect.height <= 0 ||
+        retryStartBefore.hostReady !== true || retryStartBefore.fileReadPending !== false ||
+        retryStartBefore.lastLoadAccepted !== true || retryStartBefore.progress !== 0) {
+      const error = new Error("host-content retry Start control was not ready: " +
+        JSON.stringify(retryStartBefore));
+      error.runtimeDiagnostics = { before_click: retryStartBefore };
+      throw error;
+    }
     await installFrameCaptureAtProgress(cdp, "__libfuturoContentOracleFrame", 2);
-    await clickTrusted(cdp, "#start-session");
-    const observation = await waitForValue(
-      cdp,
-      "({host:window.LibFuturoHost.report(),frame:window.__libfuturoContentOracleFrame})",
-      value => value.host.started && value.host.audio_graph_rms > 0 &&
-        value.frame?.progress === 2,
-      "content retry Start and second public frame",
-    );
+    await clickTrusted(cdp, "#start-session", { scrollIntoView: true });
+    let observation;
+    try {
+      observation = await waitForValue(
+        cdp,
+        "({host:window.LibFuturoHost.report(),frame:window.__libfuturoContentOracleFrame})",
+        value => value.host.started && value.host.start_attempts > retryStartBefore.startAttempts &&
+          value.host.audio_graph_rms > 0 && value.frame?.progress === 2,
+        "content retry Start and second public frame",
+      );
+    } catch (error) {
+      error.runtimeDiagnostics = {
+        before_click: retryStartBefore,
+        after_click: await inspectStartControl(cdp),
+        host: await evaluate(cdp, `(() => {
+          const host = window.LibFuturoHost.report();
+          return {
+            started: host.started,
+            paused: host.paused,
+            progress: host.progress,
+            advances: host.advances,
+            startAttempts: host.start_attempts,
+            audioContextState: host.audio_context_state,
+            audioGraphRms: host.audio_graph_rms,
+            runtimeError: host.runtime_error,
+            status: document.querySelector("#status")?.textContent ?? null,
+          };
+        })()`),
+      };
+      throw error;
+    }
     const started = observation.host;
     const frame = observation.frame;
     if (!frame || frame.progress !== 2 || frame.frame_progress !== 2 ||
@@ -3084,9 +3145,10 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
     const sameOriginBfcache = restoredPage.origin === sameOriginBefore &&
       sameOriginBefore === new URL(`${localOrigin}/`).origin;
     const storageState = await evaluate(cdp,
-      "(async()=>({local:localStorage.length,session:sessionStorage.length,cookies:document.cookie.length,caches:typeof caches==='undefined'?-1:(await caches.keys()).length,databases:typeof indexedDB.databases==='function'?(await indexedDB.databases()).length:-1}))()");
+      "(async()=>({local:localStorage.length,session:sessionStorage.length,cookies:document.cookie.length,caches:typeof caches==='undefined'?-1:(await caches.keys()).length,databases:typeof indexedDB.databases==='function'?(await indexedDB.databases()).map(database=>database.name).sort():null}))()");
     const storageClean = storageState.local === 0 && storageState.session === 0 &&
-      storageState.cookies === 0 && storageState.caches === 0 && storageState.databases === 0;
+      storageState.cookies === 0 && storageState.caches === 0 &&
+      JSON.stringify(storageState.databases) === JSON.stringify(["libfuturo-battery-saves"]);
 
     const contentResult = {
       result: "pass",
@@ -3137,6 +3199,7 @@ async function runHostContent(cdp, browserCdp, browserPort, targetId, localOrigi
       minimized_hidden: minimizedHidden,
       restored_visible: restoredVisible,
       same_origin_bfcache: sameOriginBfcache,
+      indexeddb_database_names: storageState.databases,
       bfcache_persisted: bfcachePersisted,
       bfcache_qualification: "not-qualified",
       bfcache_not_restored_reasons: bfcacheReasons,
