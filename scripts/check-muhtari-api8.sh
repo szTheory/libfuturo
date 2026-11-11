@@ -112,6 +112,18 @@ sha256_file() {
   fi
 }
 
+normalized_archive_sha256() (
+  set -euo pipefail
+  local archive="$1"
+  local ranlib_bin="$2"
+  local scratch
+  scratch=$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-api8-ranlib.XXXXXXXX")
+  trap 'rm -rf -- "$scratch"' EXIT
+  cp "$archive" "$scratch/archive.a"
+  "$ranlib_bin" -D "$scratch/archive.a"
+  sha256_file "$scratch/archive.a"
+)
+
 run_timed() {
   local phase="$1"
   shift
@@ -302,6 +314,7 @@ if [[ -z "$FOCUS" ]]; then
     local source_line fixture_bytes fixture_digest checkpoint_line checkpoint_bytes checkpoint_digest
     local commit fingerprint build_fingerprint source_hash nesturbator_hash muhtari_hash consumer_hash
     local fixture_generator_hash fixture_base_hash consumer_source_hash snapshot_oracle_hash supervisor_hash helper_hash oracle_hash inventory_hash junit_hash log_hash facts_hash resolution_hash audit_hash
+    local ranlib_bin source_normalized_hash nesturbator_normalized_hash muhtari_normalized_hash
     mkdir -p "$artifact_root" "$evidence_root/artifacts/source-test-sources"
     cp "$BUILD_DIR/liblibfuturo.a" "$artifact_root/liblibfuturo.a"
     cp "$BUILD_DIR/_deps/nesturbator-build/libnesturbator.a" "$artifact_root/libnesturbator.a"
@@ -359,6 +372,11 @@ if [[ -z "$FOCUS" ]]; then
       return 1
     fi
     commit=$(git -C "$ROOT_DIR" rev-parse HEAD)
+    ranlib_bin=$(sed -n 's/^CMAKE_RANLIB:FILEPATH=//p' "$BUILD_DIR/CMakeCache.txt" | head -n 1)
+    if [[ -z "$ranlib_bin" || ! -x "$ranlib_bin" ]]; then
+      printf '%s\n' 'error: API 8 CMake RANLIB is missing or not executable' >&2
+      return 1
+    fi
     fingerprint=$(
       {
         git -C "$ROOT_DIR" diff --binary HEAD -- CMakeLists.txt \
@@ -387,6 +405,9 @@ if [[ -z "$FOCUS" ]]; then
     source_hash=$(sha256_file "$artifact_root/liblibfuturo.a")
     nesturbator_hash=$(sha256_file "$artifact_root/libnesturbator.a")
     muhtari_hash=$(sha256_file "$artifact_root/libmuhtari.a")
+    source_normalized_hash=$(normalized_archive_sha256 "$artifact_root/liblibfuturo.a" "$ranlib_bin")
+    nesturbator_normalized_hash=$(normalized_archive_sha256 "$artifact_root/libnesturbator.a" "$ranlib_bin")
+    muhtari_normalized_hash=$(normalized_archive_sha256 "$artifact_root/libmuhtari.a" "$ranlib_bin")
     consumer_hash=$(sha256_file "$artifact_root/muhtari_api8_consumer")
     fixture_generator_hash=$(sha256_file "$evidence_root/artifacts/source-test-sources/muhtari_snapshot_fixture.h")
     fixture_base_hash=$(sha256_file "$evidence_root/artifacts/source-test-sources/muhtari_fixture.h")
@@ -411,8 +432,11 @@ if [[ -z "$FOCUS" ]]; then
       printf 'consumer_source_ref=artifacts/source-test-sources/muhtari_snapshot.c\nconsumer_source_sha256=sha256:%s\nsnapshot_oracle_ref=artifacts/source-test-sources/muhtari_snapshot_oracle.h\nsnapshot_oracle_sha256=sha256:%s\n' "$consumer_source_hash" "$snapshot_oracle_hash"
       printf 'checkpoint_bytes=%s\ncheckpoint_sha256=sha256:%s\n' "$checkpoint_bytes" "$checkpoint_digest"
       printf 'libfuturo_ref=artifacts/source-build/liblibfuturo.a\nlibfuturo_sha256=sha256:%s\n' "$source_hash"
+      printf 'libfuturo_normalized_sha256=sha256:%s\n' "$source_normalized_hash"
       printf 'nesturbator_ref=artifacts/source-build/libnesturbator.a\nnesturbator_sha256=sha256:%s\n' "$nesturbator_hash"
+      printf 'nesturbator_normalized_sha256=sha256:%s\n' "$nesturbator_normalized_hash"
       printf 'muhtari_ref=artifacts/source-build/libmuhtari.a\nmuhtari_sha256=sha256:%s\n' "$muhtari_hash"
+      printf 'muhtari_normalized_sha256=sha256:%s\n' "$muhtari_normalized_hash"
       printf 'consumer_ref=artifacts/source-build/muhtari_api8_consumer\nconsumer_sha256=sha256:%s\n' "$consumer_hash"
       printf 'supervisor_ref=artifacts/source-test-sources/muhtari_fresh_process_supervisor.sh\nsupervisor_sha256=sha256:%s\n' "$supervisor_hash"
       printf 'process_tree_helper_ref=artifacts/source-test-sources/process-tree-cleanup.sh\nprocess_tree_helper_sha256=sha256:%s\n' "$helper_hash"
