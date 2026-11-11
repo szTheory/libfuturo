@@ -1,0 +1,14 @@
+{
+  "command": "ctest --test-dir build/muhtari-api8 -R ^muhtari_api8_pal_profile$ --output-on-failure --no-tests=error --output-junit build/muhtari-api8/tdd-red-task-01-01-01.junit.xml",
+  "exitCode": 8,
+  "output": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"Darwin-clang\"\n\ttests=\"1\"\n\tfailures=\"1\"\n\tdisabled=\"0\"\n\tskipped=\"0\"\n\thostname=\"Mac.cable.rcn.com\"\n\ttime=\"0\"\n\ttimestamp=\"2026-11-11T13:04:23\"\n\t>\n\t<testcase name=\"muhtari_api8_pal_profile\" classname=\"muhtari_api8_pal_profile\" time=\"0.014996\" status=\"fail\">\n\t\t<failure message=\"Failed\"/>\n\t\t<properties>\n\t\t\t<property name=\"cmake_labels\" value=\"muhtari-api8-profile\"/>\n\t\t</properties>\n\t\t<system-out>muhtari_api8_pal_profile: PAL profile lookup status=1\nmuhtari_api8_pal_profile: PAL metadata and default selectors failed\n</system-out>\n\t</testcase>\n</testsuite>\n",
+  "targetTest": "muhtari_api8_pal_profile",
+  "targetFile": "tests/installed-consumer/muhtari_pal.c",
+  "expected": "Public API returns LF_OK for the distinct API 8 PAL profile and exact released PAL metadata.",
+  "actual": "The target assertion observed LF_INVALID_ARGUMENT (status 1) because the public PAL profile selector is not registered.",
+  "reportPath": "$HOME/projects/libfuturo/build/muhtari-api8/tdd-red-task-01-01-01.junit.xml",
+  "runStartedAt": "2026-11-11T18:04:23Z",
+  "reportModifiedAt": "2026-11-11T18:04:23.986Z",
+  "consoleOutput": "Test project $HOME/projects/libfuturo/build/muhtari-api8\n    Start 4: muhtari_api8_pal_profile\n1/1 Test #4: muhtari_api8_pal_profile .........***Failed  Required regular expression not found. Regex=[muhtari_api8_pal_profile: profile=muhtari-pal-v1 configuration=muhtari-pal-joystick-default geometry=320x292 fps=3546894/71051 audio=48000/1x1 capacity=962 ntcs=muhtari-ntsc-v2 result=pass\n]  0.01 sec\nmuhtari_api8_pal_profile: PAL profile lookup status=1\nmuhtari_api8_pal_profile: PAL metadata and default selectors failed\n\n\n0% tests passed, 1 tests failed out of 1\n\nLabel Time Summary:\nmuhtari-api8-profile    =   0.01 sec*proc (1 test)\n\nTotal Test time (real) =   0.02 sec\n\nThe following tests FAILED:\n\t  4 - muhtari_api8_pal_profile (Failed)                 muhtari-api8-profile\nErrors while running CTest\n",
+  "semanticAssessment": "The new CTest target compiled and executed; its planned public selector assertion failed with LF_INVALID_ARGUMENT. Existing NTSC profile and package-mode tests passed in the preceding focused profile run."
+}
