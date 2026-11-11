@@ -1195,3 +1195,69 @@ test("host-saves browser route includes native rollback, conflict, refusal, dele
     /const clickResult = clickTrusted\(companion, "#delete-save"[\s\S]+const confirmed = await dialogPromise;[\s\S]+Page\.handleJavaScriptDialog[\s\S]+const clickError = await clickResult;/);
   assert.match(browserCdpSource, /privacySentinels/);
 });
+
+test("host-content retry brings the Start control into view and diagnoses an unhandled click", () => {
+  const selectionStart = browserCdpSource.indexOf("async function selectContentFile(");
+  const selectionEnd = browserCdpSource.indexOf("\nfunction collectBfcacheReasons(", selectionStart);
+  assert.ok(selectionStart >= 0 && selectionEnd > selectionStart,
+    "content selection helper is present");
+  const selection = browserCdpSource.slice(selectionStart, selectionEnd);
+  assert.match(selection,
+    /value\.last_selection === expectedSelection &&\s+\(expectedSelection !== "loaded" \|\| !value\.file_read_pending\)/);
+  assert.match(selection, /error\.runtimeDiagnostics = await evaluate\(cdp,/);
+
+  const routeStart = browserCdpSource.indexOf("async function runHostContent(");
+  const routeEnd = browserCdpSource.indexOf("\nasync function stopBrowser(", routeStart);
+  assert.ok(routeStart >= 0 && routeEnd > routeStart, "host-content route is present");
+  const route = browserCdpSource.slice(routeStart, routeEnd);
+  assert.match(route, /const retryStartBefore = await inspectStartControl\(cdp\)/);
+  assert.match(route, /retryStartBefore\.disabled !== false/);
+  assert.match(route, /clickTrusted\(cdp, "#start-session", \{ scrollIntoView: true \}\)/);
+  assert.match(route, /value\.host\.start_attempts > retryStartBefore\.startAttempts/);
+  assert.match(route, /error\.runtimeDiagnostics = \{[\s\S]{0,500}before_click: retryStartBefore/);
+});
+
+test("host-content storage privacy permits only the expected battery-save database", () => {
+  const routeStart = browserCdpSource.indexOf("async function runHostContent(");
+  const routeEnd = browserCdpSource.indexOf("\nasync function stopBrowser(", routeStart);
+  assert.ok(routeStart >= 0 && routeEnd > routeStart, "host-content route is present");
+  const route = browserCdpSource.slice(routeStart, routeEnd);
+  assert.match(route, /databases:typeof indexedDB\.databases==='function'\?\(await indexedDB\.databases\(\)\)\.map\(database=>database\.name\)\.sort\(\):null/);
+  assert.match(route, /JSON\.stringify\(storageState\.databases\) === JSON\.stringify\(\["libfuturo-battery-saves"\]\)/);
+  assert.match(route, /indexeddb_database_names: storageState\.databases/);
+  assert.match(route, /storageState\.local === 0 && storageState\.session === 0 &&\s+storageState\.cookies === 0 && storageState\.caches === 0/);
+
+  const scenarioStart = browserCdpSource.indexOf('if (scenario === "host-content")');
+  const scenarioEnd = browserCdpSource.indexOf('if (scenario === "host-lifecycle")', scenarioStart);
+  assert.ok(scenarioStart >= 0 && scenarioEnd > scenarioStart,
+    "host-content aggregate contract is present");
+  const scenario = browserCdpSource.slice(scenarioStart, scenarioEnd);
+  assert.match(scenario, /content\.indexeddb_database_names\?\.length !== 1/);
+  assert.match(scenario, /content\.indexeddb_database_names\[0\] !== "libfuturo-battery-saves"/);
+});
+
+test("valid local-content load waiters settle asynchronous battery restore before Start", () => {
+  const loadedWaiters = [...browserCdpSource.matchAll(
+    /value => value\.last_selection === "loaded"([\s\S]{0,100})/g,
+  )];
+  assert.ok(loadedWaiters.length >= 8, "browser routes retain explicit loaded-selection waits");
+  for (const [, condition] of loadedWaiters) {
+    assert.match(condition, /!value\.file_read_pending/,
+      "loaded must mean the asynchronous restore lookup has settled before Start");
+  }
+});
+
+test("host UI browser assertions match the shipped battery-save copy and ready status", () => {
+  const emptyCopy = "Choose a local .a78 file to begin. The file stays on this device; " +
+    "only this game's battery data can be saved in this browser.";
+  const readyStatus = "File ready. No saved battery data found. Select Start session.";
+  assert.ok(html.includes(`<p id="empty-state-copy">${emptyCopy}</p>`));
+  assert.ok(hostSource.includes(`setSaveStatus("ready", "${readyStatus}")`));
+
+  const routeStart = browserCdpSource.indexOf("async function runHostUi(");
+  const routeEnd = browserCdpSource.indexOf("\nasync function runHostLifecycle(", routeStart);
+  assert.ok(routeStart >= 0 && routeEnd > routeStart, "host UI browser route is present");
+  const route = browserCdpSource.slice(routeStart, routeEnd);
+  assert.ok(route.includes(`initial.emptyCopy === ${JSON.stringify(emptyCopy)}`));
+  assert.ok(route.includes(`acceptedState.status === ${JSON.stringify(readyStatus)}`));
+});
