@@ -148,6 +148,23 @@ function validateDocumentation(files) {
     ["scenario evidence", "host-input-audio"],
     ["aggregate report path", "build/browser-package/<run-id>/evidence/browser-qualification.json"],
     ["scenario report path", "evidence/qualification/"],
+    ["accepted save guidance: orderly save reload", "orderly reload"],
+    ["accepted save guidance: same origin and browser profile", "same origin and in the same browser profile"],
+    ["accepted save guidance: local content reselection", "reselect the same local content"],
+    ["accepted save guidance: selected content digest identity", "selected content digest"],
+    ["accepted save guidance: core ID and build identity", "core ID and build"],
+    ["accepted save guidance: LibFuturo build identity", "LibFuturo build ID"],
+    ["accepted save guidance: API and behavior identity", "API and behavior revisions"],
+    ["accepted save guidance: profile and configuration identity", "profile and effective configuration"],
+    ["accepted save guidance: battery media identity and extent", "battery media identity and extent"],
+    ["accepted save guidance: envelope identity", "envelope version"],
+    ["accepted save guidance: refusal preserves the stored row", "will not import that row or replace it with a new save"],
+    ["accepted save guidance: selected-identity deletion", "delete only the saved row for the currently selected identity"],
+    ["accepted save guidance: unrelated identities remain", "other content identities remain unchanged"],
+    ["accepted save guidance: best-effort and user-clearable storage", "best-effort and user-clearable"],
+    ["accepted save guidance: original content is not stored", "the original content bytes, filename, or path are not stored"],
+    ["accepted save guidance: no encryption or confidentiality promise", "No encryption or confidentiality guarantee is made"],
+    ["accepted save guidance: same-origin storage access limit", "same-origin code or another user of the browser profile"],
   ];
   for (const [label, value] of requirements) {
     if (!normalizedGuide.includes(value)) errors.push(`browser guide is missing ${label}: ${value}`);
@@ -171,6 +188,18 @@ function validateDocumentation(files) {
   ];
   for (const [label, expression] of limitations) {
     if (!expression.test(normalizedGuide)) errors.push(`browser guide is missing accepted limitation: ${label}`);
+  }
+
+  const unsupportedSavePromises = [
+    ["crash or power-loss recovery", /\b(?:survive|survives|survival)\b[^.]{0,80}\b(?:browser )?(?:crash|power[- ]loss)\b/i],
+    ["crash or power-loss recovery", /\b(?:browser )?(?:crash|power[- ]loss)\b[^.]{0,80}\b(?:recover|recovery|survival)\b/i],
+    ["eviction resistance", /\b(?:never|cannot|can't|will not|won't)\s+(?:be\s+)?(?:cleared|removed|evicted)\b/i],
+    ["encryption", /\b(?:browser saves?|battery saves?|saved data)\s+(?:are|is|remain)\s+encrypted\b/i],
+    ["confidentiality", /\b(?:browser saves?|battery saves?|saved data)\s+(?:are|is|remain)\s+confidential\b/i],
+    ["automatic backup or cross-browser sync", /\b(?:automatically backed up|automatically synchroni[sz]ed|syncs? across browsers|works across browsers|portable between browsers)\b/i],
+  ];
+  for (const [label, expression] of unsupportedSavePromises) {
+    if (expression.test(normalizedGuide)) errors.push(`browser guide contains an unsupported browser-save promise: ${label}`);
   }
 
   for (const file of ["README.md", "docs/development.md", "docs/muhtari-profile.md"]) {
@@ -226,6 +255,35 @@ test("browser guide records the exact route identity, scope, and entry-point lin
   });
   const errors = validateDocumentation(files);
   assert.deepEqual(errors, [], errors.join("\n"));
+});
+
+test("browser save guidance describes exact identity and lifecycle without unsupported promises", () => {
+  const errors = validateDocumentation(readInputs());
+  const saveErrors = errors.filter(error =>
+    error.startsWith("browser guide is missing accepted save guidance:") ||
+    error.startsWith("browser guide contains an unsupported browser-save promise:"));
+  assert.deepEqual(saveErrors, [], saveErrors.join("\n"));
+});
+
+test("browser save guidance rejects unsupported recovery, retention, portability, and privacy promises", async t => {
+  const claims = [
+    ["crash recovery", "Browser saves survive browser crashes and power loss."],
+    ["power-loss recovery", "Power-loss recovery is guaranteed for these saves."],
+    ["eviction resistance", "The browser will never evict saved data."],
+    ["encryption", "Browser saves are encrypted."],
+    ["confidentiality", "Browser saves are confidential."],
+    ["backup and cross-browser sync", "Browser saves are automatically backed up and synchronized across browsers."],
+  ];
+  for (const [name, claim] of claims) {
+    await t.test(name, () => {
+      const files = readInputs();
+      files["docs/browser-host.md"] += `\n\n${claim}\n`;
+      const errors = validateDocumentation(files);
+      assert.ok(errors.some(error => error.startsWith(
+        "browser guide contains an unsupported browser-save promise:")),
+      `the unsupported ${name} promise was accepted`);
+    });
+  }
 });
 
 test("documentation controls reject one-fault identity, link, and scope drift", () => {
