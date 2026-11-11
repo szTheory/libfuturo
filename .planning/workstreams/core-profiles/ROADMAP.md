@@ -54,7 +54,10 @@ A host integrator can explicitly select one Muhtari API 8 PAL profile and observ
   1. The unfiltered canonical API 8 command and required-result validator require the Phase 1 PAL source and relocated-installed evidence alongside existing NTSC checks, reject missing/failed/skipped or mismatched required evidence, and pass on selected macOS arm64 and native Linux/x86_64 targets without scenario retry, a new dependency or an additional CI job. (CI-01)
   2. A passing hosted run of the existing API 8 Linux workflow is bound to the exact final LibFuturo source commit, authorized remote ref, workflow/job and source/installed artifacts. An absent mapping or unrelated PR result leaves this criterion and CI-01 pending. (CI-01)
   3. The public profile guide gives the exact released PAL source, selected identity/configuration, geometry, cadence and audio bounds, describes snapshots as unsupported, and names only actually verified targets while visibly distinguishing pending Linux/hosted evidence and the hardware/gameplay limits. (DOC-01)
-**Plans**: TBD
+**Plans**: 1 plan
+
+Plans:
+- [ ] 02-01-PLAN.md — Enforce PAL evidence/documentation contracts and retain final macOS qualification while native Linux/hosted acceptance stays pending.
 
 **Execution boundary**: Integrate the Phase 1 tests and identity evidence into the existing manifest/validator, update the guide, and run the canonical macOS route without waiting for remote availability. Native Linux/hosted execution remains gated by the exact-source route; do not substitute ARM-host emulation or another workstream's run. Once the mapping exists, the agent runs the same canonical command on the selected native Linux runner and records its actual result. Until then, keep CI-01, this phase and milestone acceptance incomplete; the public guide can accurately describe local evidence and the pending qualification.
 
