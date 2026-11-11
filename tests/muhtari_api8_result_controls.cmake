@@ -487,6 +487,9 @@ mutate_artifact(disabled-current-test-registration source ctest_inventory
   ctest_inventory_sha256)
 mutate_artifact(junit-skipped-current-test installed ctest_junit
   "skipped=\"0\"" "skipped=\"1\"" ctest_junit_sha256)
+mutate_artifact(junit-count-does-not-match-inventory source ctest_junit
+  "tests=\"7\"" "tests=\"8\"" ctest_junit_sha256
+  source-junit-count-does-not-match-inventory)
 mutate_artifact(process-timeout-current-test installed ctest_process_facts
   "timed_out=no" "timed_out=yes" ctest_process_facts_sha256)
 mutate_artifact(current-log-failure source ctest_log
