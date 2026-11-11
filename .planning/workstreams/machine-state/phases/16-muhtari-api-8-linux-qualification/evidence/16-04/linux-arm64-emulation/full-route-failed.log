@@ -1,0 +1,1036 @@
+-- The C compiler identification is GNU 13.3.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Populating nesturbator
+-- Configuring done (0.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/libfuturo-api8-src/build/muhtari-api8/_deps/nesturbator-subbuild
+[ 11%] Creating directories for 'nesturbator-populate'
+[ 22%] Performing download step (git clone) for 'nesturbator-populate'
+Cloning into 'nesturbator-src'...
+remote: Enumerating objects: 6935, done.
+remote: Counting objects:   0% (1/2888)
+remote: Counting objects:   1% (29/2888)
+remote: Counting objects:   2% (58/2888)
+remote: Counting objects:   3% (87/2888)
+remote: Counting objects:   4% (116/2888)
+remote: Counting objects:   5% (145/2888)
+remote: Counting objects:   6% (174/2888)
+remote: Counting objects:   7% (203/2888)
+remote: Counting objects:   8% (232/2888)
+remote: Counting objects:   9% (260/2888)
+remote: Counting objects:  10% (289/2888)
+remote: Counting objects:  11% (318/2888)
+remote: Counting objects:  12% (347/2888)
+remote: Counting objects:  13% (376/2888)
+remote: Counting objects:  14% (405/2888)
+remote: Counting objects:  15% (434/2888)
+remote: Counting objects:  16% (463/2888)
+remote: Counting objects:  17% (491/2888)
+remote: Counting objects:  18% (520/2888)
+remote: Counting objects:  19% (549/2888)
+remote: Counting objects:  20% (578/2888)
+remote: Counting objects:  21% (607/2888)
+remote: Counting objects:  22% (636/2888)
+remote: Counting objects:  23% (665/2888)
+remote: Counting objects:  24% (694/2888)
+remote: Counting objects:  25% (722/2888)
+remote: Counting objects:  26% (751/2888)
+remote: Counting objects:  27% (780/2888)
+remote: Counting objects:  28% (809/2888)
+remote: Counting objects:  29% (838/2888)
+remote: Counting objects:  30% (867/2888)
+remote: Counting objects:  31% (896/2888)
+remote: Counting objects:  32% (925/2888)
+remote: Counting objects:  33% (954/2888)
+remote: Counting objects:  34% (982/2888)
+remote: Counting objects:  35% (1011/2888)
+remote: Counting objects:  36% (1040/2888)
+remote: Counting objects:  37% (1069/2888)
+remote: Counting objects:  38% (1098/2888)
+remote: Counting objects:  39% (1127/2888)
+remote: Counting objects:  40% (1156/2888)
+remote: Counting objects:  41% (1185/2888)
+remote: Counting objects:  42% (1213/2888)
+remote: Counting objects:  43% (1242/2888)
+remote: Counting objects:  44% (1271/2888)
+remote: Counting objects:  45% (1300/2888)
+remote: Counting objects:  46% (1329/2888)
+remote: Counting objects:  47% (1358/2888)
+remote: Counting objects:  48% (1387/2888)
+remote: Counting objects:  49% (1416/2888)
+remote: Counting objects:  50% (1444/2888)
+remote: Counting objects:  51% (1473/2888)
+remote: Counting objects:  52% (1502/2888)
+remote: Counting objects:  53% (1531/2888)
+remote: Counting objects:  54% (1560/2888)
+remote: Counting objects:  55% (1589/2888)
+remote: Counting objects:  56% (1618/2888)
+remote: Counting objects:  57% (1647/2888)
+remote: Counting objects:  58% (1676/2888)
+remote: Counting objects:  59% (1704/2888)
+remote: Counting objects:  60% (1733/2888)
+remote: Counting objects:  61% (1762/2888)
+remote: Counting objects:  62% (1791/2888)
+remote: Counting objects:  63% (1820/2888)
+remote: Counting objects:  64% (1849/2888)
+remote: Counting objects:  65% (1878/2888)
+remote: Counting objects:  66% (1907/2888)
+remote: Counting objects:  67% (1935/2888)
+remote: Counting objects:  68% (1964/2888)
+remote: Counting objects:  69% (1993/2888)
+remote: Counting objects:  70% (2022/2888)
+remote: Counting objects:  71% (2051/2888)
+remote: Counting objects:  72% (2080/2888)
+remote: Counting objects:  73% (2109/2888)
+remote: Counting objects:  74% (2138/2888)
+remote: Counting objects:  75% (2166/2888)
+remote: Counting objects:  76% (2195/2888)
+remote: Counting objects:  77% (2224/2888)
+remote: Counting objects:  78% (2253/2888)
+remote: Counting objects:  79% (2282/2888)
+remote: Counting objects:  80% (2311/2888)
+remote: Counting objects:  81% (2340/2888)
+remote: Counting objects:  82% (2369/2888)
+remote: Counting objects:  83% (2398/2888)
+remote: Counting objects:  84% (2426/2888)
+remote: Counting objects:  85% (2455/2888)
+remote: Counting objects:  86% (2484/2888)
+remote: Counting objects:  87% (2513/2888)
+remote: Counting objects:  88% (2542/2888)
+remote: Counting objects:  89% (2571/2888)
+remote: Counting objects:  90% (2600/2888)
+remote: Counting objects:  91% (2629/2888)
+remote: Counting objects:  92% (2657/2888)
+remote: Counting objects:  93% (2686/2888)
+remote: Counting objects:  94% (2715/2888)
+remote: Counting objects:  95% (2744/2888)
+remote: Counting objects:  96% (2773/2888)
+remote: Counting objects:  97% (2802/2888)
+remote: Counting objects:  98% (2831/2888)
+remote: Counting objects:  99% (2860/2888)
+remote: Counting objects: 100% (2888/2888)
+remote: Counting objects: 100% (2888/2888), done.
+remote: Compressing objects:   0% (1/1371)
+remote: Compressing objects:   1% (14/1371)
+remote: Compressing objects:   2% (28/1371)
+remote: Compressing objects:   3% (42/1371)
+remote: Compressing objects:   4% (55/1371)
+remote: Compressing objects:   5% (69/1371)
+remote: Compressing objects:   6% (83/1371)
+remote: Compressing objects:   7% (96/1371)
+remote: Compressing objects:   8% (110/1371)
+remote: Compressing objects:   9% (124/1371)
+remote: Compressing objects:  10% (138/1371)
+remote: Compressing objects:  11% (151/1371)
+remote: Compressing objects:  12% (165/1371)
+remote: Compressing objects:  13% (179/1371)
+remote: Compressing objects:  14% (192/1371)
+remote: Compressing objects:  15% (206/1371)
+remote: Compressing objects:  16% (220/1371)
+remote: Compressing objects:  17% (234/1371)
+remote: Compressing objects:  18% (247/1371)
+remote: Compressing objects:  19% (261/1371)
+remote: Compressing objects:  20% (275/1371)
+remote: Compressing objects:  21% (288/1371)
+remote: Compressing objects:  22% (302/1371)
+remote: Compressing objects:  23% (316/1371)
+remote: Compressing objects:  24% (330/1371)
+remote: Compressing objects:  25% (343/1371)
+remote: Compressing objects:  26% (357/1371)
+remote: Compressing objects:  27% (371/1371)
+remote: Compressing objects:  28% (384/1371)
+remote: Compressing objects:  29% (398/1371)
+remote: Compressing objects:  30% (412/1371)
+remote: Compressing objects:  31% (426/1371)
+remote: Compressing objects:  32% (439/1371)
+remote: Compressing objects:  33% (453/1371)
+remote: Compressing objects:  34% (467/1371)
+remote: Compressing objects:  35% (480/1371)
+remote: Compressing objects:  36% (494/1371)
+remote: Compressing objects:  37% (508/1371)
+remote: Compressing objects:  38% (521/1371)
+remote: Compressing objects:  39% (535/1371)
+remote: Compressing objects:  40% (549/1371)
+remote: Compressing objects:  41% (563/1371)
+remote: Compressing objects:  42% (576/1371)
+remote: Compressing objects:  43% (590/1371)
+remote: Compressing objects:  44% (604/1371)
+remote: Compressing objects:  45% (617/1371)
+remote: Compressing objects:  46% (631/1371)
+remote: Compressing objects:  47% (645/1371)
+remote: Compressing objects:  48% (659/1371)
+remote: Compressing objects:  49% (672/1371)
+remote: Compressing objects:  50% (686/1371)
+remote: Compressing objects:  51% (700/1371)
+remote: Compressing objects:  52% (713/1371)
+remote: Compressing objects:  53% (727/1371)
+remote: Compressing objects:  54% (741/1371)
+remote: Compressing objects:  55% (755/1371)
+remote: Compressing objects:  56% (768/1371)
+remote: Compressing objects:  57% (782/1371)
+remote: Compressing objects:  58% (796/1371)
+remote: Compressing objects:  59% (809/1371)
+remote: Compressing objects:  60% (823/1371)
+remote: Compressing objects:  61% (837/1371)
+remote: Compressing objects:  62% (851/1371)
+remote: Compressing objects:  63% (864/1371)
+remote: Compressing objects:  64% (878/1371)
+remote: Compressing objects:  65% (892/1371)
+remote: Compressing objects:  66% (905/1371)
+remote: Compressing objects:  67% (919/1371)
+remote: Compressing objects:  68% (933/1371)
+remote: Compressing objects:  69% (946/1371)
+remote: Compressing objects:  70% (960/1371)
+remote: Compressing objects:  71% (974/1371)
+remote: Compressing objects:  72% (988/1371)
+remote: Compressing objects:  73% (1001/1371)
+remote: Compressing objects:  74% (1015/1371)
+remote: Compressing objects:  75% (1029/1371)
+remote: Compressing objects:  76% (1042/1371)
+remote: Compressing objects:  77% (1056/1371)
+remote: Compressing objects:  78% (1070/1371)
+remote: Compressing objects:  79% (1084/1371)
+remote: Compressing objects:  80% (1097/1371)
+remote: Compressing objects:  81% (1111/1371)
+remote: Compressing objects:  82% (1125/1371)
+remote: Compressing objects:  83% (1138/1371)
+remote: Compressing objects:  84% (1152/1371)
+remote: Compressing objects:  85% (1166/1371)
+remote: Compressing objects:  86% (1180/1371)
+remote: Compressing objects:  87% (1193/1371)
+remote: Compressing objects:  88% (1207/1371)
+remote: Compressing objects:  89% (1221/1371)
+remote: Compressing objects:  90% (1234/1371)
+remote: Compressing objects:  91% (1248/1371)
+remote: Compressing objects:  92% (1262/1371)
+remote: Compressing objects:  93% (1276/1371)
+remote: Compressing objects:  94% (1289/1371)
+remote: Compressing objects:  95% (1303/1371)
+remote: Compressing objects:  96% (1317/1371)
+remote: Compressing objects:  97% (1330/1371)
+remote: Compressing objects:  98% (1344/1371)
+remote: Compressing objects:  99% (1358/1371)
+remote: Compressing objects: 100% (1371/1371)
+remote: Compressing objects: 100% (1371/1371), done.
+Receiving objects:   0% (1/6935)
+Receiving objects:   1% (70/6935)
+Receiving objects:   2% (139/6935)
+Receiving objects:   3% (209/6935)
+Receiving objects:   4% (278/6935)
+Receiving objects:   5% (347/6935)
+Receiving objects:   6% (417/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:   7% (486/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:   8% (555/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:   9% (625/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  10% (694/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  11% (763/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  12% (833/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  13% (902/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  14% (971/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  15% (1041/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  16% (1110/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  17% (1179/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  18% (1249/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  19% (1318/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  20% (1387/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  21% (1457/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  22% (1526/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  23% (1596/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  24% (1665/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  25% (1734/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  26% (1804/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  27% (1873/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  28% (1942/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  29% (2012/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  30% (2081/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  31% (2150/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  32% (2220/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  33% (2289/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  34% (2358/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  35% (2428/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  36% (2497/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  37% (2566/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  38% (2636/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  39% (2705/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  40% (2774/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  41% (2844/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  42% (2913/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  43% (2983/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  44% (3052/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  45% (3121/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  46% (3191/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  47% (3260/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  48% (3329/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  49% (3399/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  50% (3468/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  51% (3537/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  52% (3607/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  53% (3676/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  54% (3745/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  55% (3815/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  55% (3873/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  56% (3884/6935), 1.61 MiB | 3.19 MiB/s
+Receiving objects:  57% (3953/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  58% (4023/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  59% (4092/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  60% (4161/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  61% (4231/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  62% (4300/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  63% (4370/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  64% (4439/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  65% (4508/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  66% (4578/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  67% (4647/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  68% (4716/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  69% (4786/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  70% (4855/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  71% (4924/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  72% (4994/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  73% (5063/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  74% (5132/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  75% (5202/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  76% (5271/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  77% (5340/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  78% (5410/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  79% (5479/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  80% (5548/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  81% (5618/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  82% (5687/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  83% (5757/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  84% (5826/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  85% (5895/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  86% (5965/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  87% (6034/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  88% (6103/6935), 6.41 MiB | 6.38 MiB/s
+Receiving objects:  89% (6173/6935), 9.19 MiB | 6.11 MiB/s
+Receiving objects:  90% (6242/6935), 9.19 MiB | 6.11 MiB/s
+Receiving objects:  91% (6311/6935), 9.19 MiB | 6.11 MiB/s
+Receiving objects:  92% (6381/6935), 9.19 MiB | 6.11 MiB/s
+Receiving objects:  93% (6450/6935), 9.19 MiB | 6.11 MiB/s
+Receiving objects:  94% (6519/6935), 9.19 MiB | 6.11 MiB/s
+Receiving objects:  95% (6589/6935), 9.19 MiB | 6.11 MiB/s
+Receiving objects:  96% (6658/6935), 9.19 MiB | 6.11 MiB/s
+Receiving objects:  97% (6727/6935), 9.19 MiB | 6.11 MiB/s
+Receiving objects:  98% (6797/6935), 9.19 MiB | 6.11 MiB/s
+remote: Total 6935 (delta 1799), reused 2247 (delta 1487), pack-reused 4047 (from 1)
+Receiving objects:  99% (6866/6935), 9.19 MiB | 6.11 MiB/s
+Receiving objects: 100% (6935/6935), 9.19 MiB | 6.11 MiB/s
+Receiving objects: 100% (6935/6935), 10.46 MiB | 6.56 MiB/s, done.
+Resolving deltas:   0% (0/3970)
+Resolving deltas:   1% (40/3970)
+Resolving deltas:   2% (80/3970)
+Resolving deltas:   3% (120/3970)
+Resolving deltas:   4% (159/3970)
+Resolving deltas:   5% (199/3970)
+Resolving deltas:   6% (239/3970)
+Resolving deltas:   7% (278/3970)
+Resolving deltas:   8% (320/3970)
+Resolving deltas:   9% (358/3970)
+Resolving deltas:  10% (397/3970)
+Resolving deltas:  11% (438/3970)
+Resolving deltas:  12% (477/3970)
+Resolving deltas:  13% (517/3970)
+Resolving deltas:  14% (556/3970)
+Resolving deltas:  15% (596/3970)
+Resolving deltas:  16% (636/3970)
+Resolving deltas:  17% (675/3970)
+Resolving deltas:  18% (715/3970)
+Resolving deltas:  19% (755/3970)
+Resolving deltas:  20% (794/3970)
+Resolving deltas:  21% (835/3970)
+Resolving deltas:  22% (874/3970)
+Resolving deltas:  23% (914/3970)
+Resolving deltas:  24% (953/3970)
+Resolving deltas:  25% (993/3970)
+Resolving deltas:  26% (1033/3970)
+Resolving deltas:  27% (1072/3970)
+Resolving deltas:  28% (1112/3970)
+Resolving deltas:  29% (1152/3970)
+Resolving deltas:  30% (1191/3970)
+Resolving deltas:  31% (1231/3970)
+Resolving deltas:  32% (1271/3970)
+Resolving deltas:  33% (1311/3970)
+Resolving deltas:  34% (1350/3970)
+Resolving deltas:  35% (1390/3970)
+Resolving deltas:  36% (1430/3970)
+Resolving deltas:  37% (1469/3970)
+Resolving deltas:  38% (1509/3970)
+Resolving deltas:  39% (1549/3970)
+Resolving deltas:  40% (1589/3970)
+Resolving deltas:  41% (1628/3970)
+Resolving deltas:  42% (1668/3970)
+Resolving deltas:  43% (1708/3970)
+Resolving deltas:  44% (1748/3970)
+Resolving deltas:  45% (1787/3970)
+Resolving deltas:  46% (1829/3970)
+Resolving deltas:  47% (1866/3970)
+Resolving deltas:  48% (1906/3970)
+Resolving deltas:  49% (1946/3970)
+Resolving deltas:  50% (1985/3970)
+Resolving deltas:  51% (2025/3970)
+Resolving deltas:  52% (2065/3970)
+Resolving deltas:  53% (2105/3970)
+Resolving deltas:  54% (2144/3970)
+Resolving deltas:  55% (2184/3970)
+Resolving deltas:  56% (2224/3970)
+Resolving deltas:  57% (2263/3970)
+Resolving deltas:  58% (2303/3970)
+Resolving deltas:  59% (2343/3970)
+Resolving deltas:  60% (2382/3970)
+Resolving deltas:  61% (2422/3970)
+Resolving deltas:  62% (2462/3970)
+Resolving deltas:  63% (2502/3970)
+Resolving deltas:  64% (2541/3970)
+Resolving deltas:  65% (2581/3970)
+Resolving deltas:  66% (2621/3970)
+Resolving deltas:  67% (2660/3970)
+Resolving deltas:  68% (2700/3970)
+Resolving deltas:  69% (2740/3970)
+Resolving deltas:  70% (2779/3970)
+Resolving deltas:  71% (2819/3970)
+Resolving deltas:  72% (2859/3970)
+Resolving deltas:  73% (2899/3970)
+Resolving deltas:  74% (2939/3970)
+Resolving deltas:  75% (2978/3970)
+Resolving deltas:  76% (3018/3970)
+Resolving deltas:  77% (3057/3970)
+Resolving deltas:  78% (3098/3970)
+Resolving deltas:  79% (3138/3970)
+Resolving deltas:  80% (3176/3970)
+Resolving deltas:  81% (3216/3970)
+Resolving deltas:  82% (3256/3970)
+Resolving deltas:  83% (3296/3970)
+Resolving deltas:  84% (3335/3970)
+Resolving deltas:  85% (3375/3970)
+Resolving deltas:  86% (3415/3970)
+Resolving deltas:  87% (3454/3970)
+Resolving deltas:  88% (3494/3970)
+Resolving deltas:  89% (3534/3970)
+Resolving deltas:  90% (3573/3970)
+Resolving deltas:  91% (3613/3970)
+Resolving deltas:  92% (3655/3970)
+Resolving deltas:  93% (3693/3970)
+Resolving deltas:  94% (3734/3970)
+Resolving deltas:  95% (3772/3970)
+Resolving deltas:  96% (3812/3970)
+Resolving deltas:  97% (3852/3970)
+Resolving deltas:  98% (3892/3970)
+Resolving deltas:  99% (3931/3970)
+Resolving deltas: 100% (3970/3970)
+Resolving deltas: 100% (3970/3970), done.
+HEAD is now at 2338608 chore(main): release 0.1.12 (#56)
+[ 33%] Performing update step for 'nesturbator-populate'
+[ 44%] No patch step for 'nesturbator-populate'
+[ 55%] No configure step for 'nesturbator-populate'
+[ 66%] No build step for 'nesturbator-populate'
+[ 77%] No install step for 'nesturbator-populate'
+[ 88%] No test step for 'nesturbator-populate'
+[100%] Completed 'nesturbator-populate'
+[100%] Built target nesturbator-populate
+-- Found Git: /usr/bin/git (found version "2.43.0")
+-- Performing Test NESTURBATOR_HAS_WDEFAULT_CONST_INIT_VAR
+-- Performing Test NESTURBATOR_HAS_WDEFAULT_CONST_INIT_VAR - Failed
+-- Populating muhtari
+-- Configuring done (0.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/libfuturo-api8-src/build/muhtari-api8/_deps/muhtari-subbuild
+[ 11%] Creating directories for 'muhtari-populate'
+[ 22%] Performing download step (git clone) for 'muhtari-populate'
+Cloning into 'muhtari-src'...
+remote: Enumerating objects: 5424, done.
+remote: Counting objects:   0% (1/3784)
+remote: Counting objects:   1% (38/3784)
+remote: Counting objects:   2% (76/3784)
+remote: Counting objects:   3% (114/3784)
+remote: Counting objects:   4% (152/3784)
+remote: Counting objects:   5% (190/3784)
+remote: Counting objects:   6% (228/3784)
+remote: Counting objects:   7% (265/3784)
+remote: Counting objects:   8% (303/3784)
+remote: Counting objects:   9% (341/3784)
+remote: Counting objects:  10% (379/3784)
+remote: Counting objects:  11% (417/3784)
+remote: Counting objects:  12% (455/3784)
+remote: Counting objects:  13% (492/3784)
+remote: Counting objects:  14% (530/3784)
+remote: Counting objects:  15% (568/3784)
+remote: Counting objects:  16% (606/3784)
+remote: Counting objects:  17% (644/3784)
+remote: Counting objects:  18% (682/3784)
+remote: Counting objects:  19% (719/3784)
+remote: Counting objects:  20% (757/3784)
+remote: Counting objects:  21% (795/3784)
+remote: Counting objects:  22% (833/3784)
+remote: Counting objects:  23% (871/3784)
+remote: Counting objects:  24% (909/3784)
+remote: Counting objects:  25% (946/3784)
+remote: Counting objects:  26% (984/3784)
+remote: Counting objects:  27% (1022/3784)
+remote: Counting objects:  28% (1060/3784)
+remote: Counting objects:  29% (1098/3784)
+remote: Counting objects:  30% (1136/3784)
+remote: Counting objects:  31% (1174/3784)
+remote: Counting objects:  32% (1211/3784)
+remote: Counting objects:  33% (1249/3784)
+remote: Counting objects:  34% (1287/3784)
+remote: Counting objects:  35% (1325/3784)
+remote: Counting objects:  36% (1363/3784)
+remote: Counting objects:  37% (1401/3784)
+remote: Counting objects:  38% (1438/3784)
+remote: Counting objects:  39% (1476/3784)
+remote: Counting objects:  40% (1514/3784)
+remote: Counting objects:  41% (1552/3784)
+remote: Counting objects:  42% (1590/3784)
+remote: Counting objects:  43% (1628/3784)
+remote: Counting objects:  44% (1665/3784)
+remote: Counting objects:  45% (1703/3784)
+remote: Counting objects:  46% (1741/3784)
+remote: Counting objects:  47% (1779/3784)
+remote: Counting objects:  48% (1817/3784)
+remote: Counting objects:  49% (1855/3784)
+remote: Counting objects:  50% (1892/3784)
+remote: Counting objects:  51% (1930/3784)
+remote: Counting objects:  52% (1968/3784)
+remote: Counting objects:  53% (2006/3784)
+remote: Counting objects:  54% (2044/3784)
+remote: Counting objects:  55% (2082/3784)
+remote: Counting objects:  56% (2120/3784)
+remote: Counting objects:  57% (2157/3784)
+remote: Counting objects:  58% (2195/3784)
+remote: Counting objects:  59% (2233/3784)
+remote: Counting objects:  60% (2271/3784)
+remote: Counting objects:  61% (2309/3784)
+remote: Counting objects:  62% (2347/3784)
+remote: Counting objects:  63% (2384/3784)
+remote: Counting objects:  64% (2422/3784)
+remote: Counting objects:  65% (2460/3784)
+remote: Counting objects:  66% (2498/3784)
+remote: Counting objects:  67% (2536/3784)
+remote: Counting objects:  68% (2574/3784)
+remote: Counting objects:  69% (2611/3784)
+remote: Counting objects:  70% (2649/3784)
+remote: Counting objects:  71% (2687/3784)
+remote: Counting objects:  72% (2725/3784)
+remote: Counting objects:  73% (2763/3784)
+remote: Counting objects:  74% (2801/3784)
+remote: Counting objects:  75% (2838/3784)
+remote: Counting objects:  76% (2876/3784)
+remote: Counting objects:  77% (2914/3784)
+remote: Counting objects:  78% (2952/3784)
+remote: Counting objects:  79% (2990/3784)
+remote: Counting objects:  80% (3028/3784)
+remote: Counting objects:  81% (3066/3784)
+remote: Counting objects:  82% (3103/3784)
+remote: Counting objects:  83% (3141/3784)
+remote: Counting objects:  84% (3179/3784)
+remote: Counting objects:  85% (3217/3784)
+remote: Counting objects:  86% (3255/3784)
+remote: Counting objects:  87% (3293/3784)
+remote: Counting objects:  88% (3330/3784)
+remote: Counting objects:  89% (3368/3784)
+remote: Counting objects:  90% (3406/3784)
+remote: Counting objects:  91% (3444/3784)
+remote: Counting objects:  92% (3482/3784)
+remote: Counting objects:  93% (3520/3784)
+remote: Counting objects:  94% (3557/3784)
+remote: Counting objects:  95% (3595/3784)
+remote: Counting objects:  96% (3633/3784)
+remote: Counting objects:  97% (3671/3784)
+remote: Counting objects:  98% (3709/3784)
+remote: Counting objects:  99% (3747/3784)
+remote: Counting objects: 100% (3784/3784)
+remote: Counting objects: 100% (3784/3784), done.
+remote: Compressing objects:   0% (1/1658)
+remote: Compressing objects:   1% (17/1658)
+remote: Compressing objects:   2% (34/1658)
+remote: Compressing objects:   3% (50/1658)
+remote: Compressing objects:   4% (67/1658)
+remote: Compressing objects:   5% (83/1658)
+remote: Compressing objects:   6% (100/1658)
+remote: Compressing objects:   7% (117/1658)
+remote: Compressing objects:   8% (133/1658)
+remote: Compressing objects:   9% (150/1658)
+remote: Compressing objects:  10% (166/1658)
+remote: Compressing objects:  11% (183/1658)
+remote: Compressing objects:  12% (199/1658)
+remote: Compressing objects:  13% (216/1658)
+remote: Compressing objects:  14% (233/1658)
+remote: Compressing objects:  15% (249/1658)
+remote: Compressing objects:  16% (266/1658)
+remote: Compressing objects:  17% (282/1658)
+remote: Compressing objects:  18% (299/1658)
+remote: Compressing objects:  19% (316/1658)
+remote: Compressing objects:  20% (332/1658)
+remote: Compressing objects:  21% (349/1658)
+remote: Compressing objects:  22% (365/1658)
+remote: Compressing objects:  23% (382/1658)
+remote: Compressing objects:  24% (398/1658)
+remote: Compressing objects:  25% (415/1658)
+remote: Compressing objects:  26% (432/1658)
+remote: Compressing objects:  27% (448/1658)
+remote: Compressing objects:  28% (465/1658)
+remote: Compressing objects:  29% (481/1658)
+remote: Compressing objects:  30% (498/1658)
+remote: Compressing objects:  31% (514/1658)
+remote: Compressing objects:  32% (531/1658)
+remote: Compressing objects:  33% (548/1658)
+remote: Compressing objects:  34% (564/1658)
+remote: Compressing objects:  35% (581/1658)
+remote: Compressing objects:  36% (597/1658)
+remote: Compressing objects:  37% (614/1658)
+remote: Compressing objects:  38% (631/1658)
+remote: Compressing objects:  39% (647/1658)
+remote: Compressing objects:  40% (664/1658)
+remote: Compressing objects:  41% (680/1658)
+remote: Compressing objects:  42% (697/1658)
+remote: Compressing objects:  43% (713/1658)
+remote: Compressing objects:  44% (730/1658)
+remote: Compressing objects:  45% (747/1658)
+remote: Compressing objects:  46% (763/1658)
+remote: Compressing objects:  47% (780/1658)
+remote: Compressing objects:  48% (796/1658)
+remote: Compressing objects:  49% (813/1658)
+remote: Compressing objects:  50% (829/1658)
+remote: Compressing objects:  51% (846/1658)
+remote: Compressing objects:  52% (863/1658)
+remote: Compressing objects:  53% (879/1658)
+remote: Compressing objects:  54% (896/1658)
+remote: Compressing objects:  55% (912/1658)
+remote: Compressing objects:  56% (929/1658)
+remote: Compressing objects:  57% (946/1658)
+remote: Compressing objects:  58% (962/1658)
+remote: Compressing objects:  59% (979/1658)
+remote: Compressing objects:  60% (995/1658)
+remote: Compressing objects:  61% (1012/1658)
+remote: Compressing objects:  62% (1028/1658)
+remote: Compressing objects:  63% (1045/1658)
+remote: Compressing objects:  64% (1062/1658)
+remote: Compressing objects:  65% (1078/1658)
+remote: Compressing objects:  66% (1095/1658)
+remote: Compressing objects:  67% (1111/1658)
+remote: Compressing objects:  68% (1128/1658)
+remote: Compressing objects:  69% (1145/1658)
+remote: Compressing objects:  70% (1161/1658)
+remote: Compressing objects:  71% (1178/1658)
+remote: Compressing objects:  72% (1194/1658)
+remote: Compressing objects:  73% (1211/1658)
+remote: Compressing objects:  74% (1227/1658)
+remote: Compressing objects:  75% (1244/1658)
+remote: Compressing objects:  76% (1261/1658)
+remote: Compressing objects:  77% (1277/1658)
+remote: Compressing objects:  78% (1294/1658)
+remote: Compressing objects:  79% (1310/1658)
+remote: Compressing objects:  80% (1327/1658)
+remote: Compressing objects:  81% (1343/1658)
+remote: Compressing objects:  82% (1360/1658)
+remote: Compressing objects:  83% (1377/1658)
+remote: Compressing objects:  84% (1393/1658)
+remote: Compressing objects:  85% (1410/1658)
+remote: Compressing objects:  86% (1426/1658)
+remote: Compressing objects:  87% (1443/1658)
+remote: Compressing objects:  88% (1460/1658)
+remote: Compressing objects:  89% (1476/1658)
+remote: Compressing objects:  90% (1493/1658)
+remote: Compressing objects:  91% (1509/1658)
+remote: Compressing objects:  92% (1526/1658)
+remote: Compressing objects:  93% (1542/1658)
+remote: Compressing objects:  94% (1559/1658)
+remote: Compressing objects:  95% (1576/1658)
+remote: Compressing objects:  96% (1592/1658)
+remote: Compressing objects:  97% (1609/1658)
+remote: Compressing objects:  98% (1625/1658)
+remote: Compressing objects:  99% (1642/1658)
+remote: Compressing objects: 100% (1658/1658)
+remote: Compressing objects: 100% (1658/1658), done.
+Receiving objects:   0% (1/5424)
+Receiving objects:   1% (55/5424)
+Receiving objects:   2% (109/5424)
+Receiving objects:   3% (163/5424)
+Receiving objects:   4% (217/5424)
+Receiving objects:   5% (272/5424)
+Receiving objects:   6% (326/5424)
+Receiving objects:   7% (380/5424)
+Receiving objects:   8% (434/5424)
+Receiving objects:   9% (489/5424)
+Receiving objects:  10% (543/5424)
+Receiving objects:  11% (597/5424)
+Receiving objects:  12% (651/5424)
+Receiving objects:  13% (706/5424)
+Receiving objects:  14% (760/5424)
+Receiving objects:  15% (814/5424)
+Receiving objects:  16% (868/5424)
+Receiving objects:  17% (923/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  18% (977/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  19% (1031/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  20% (1085/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  21% (1140/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  22% (1194/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  23% (1248/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  24% (1302/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  25% (1356/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  26% (1411/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  27% (1465/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  28% (1519/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  29% (1573/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  30% (1628/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  31% (1682/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  32% (1736/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  33% (1790/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  34% (1845/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  35% (1899/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  36% (1953/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  37% (2007/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  38% (2062/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  39% (2116/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  40% (2170/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  41% (2224/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  41% (2251/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  42% (2279/5424), 1.68 MiB | 3.34 MiB/s
+Receiving objects:  43% (2333/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  44% (2387/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  45% (2441/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  46% (2496/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  47% (2550/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  48% (2604/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  49% (2658/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  50% (2712/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  51% (2767/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  52% (2821/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  53% (2875/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  54% (2929/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  55% (2984/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  56% (3038/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  57% (3092/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  58% (3146/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  59% (3201/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  60% (3255/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  61% (3309/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  62% (3363/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  63% (3418/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  64% (3472/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  65% (3526/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  66% (3580/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  67% (3635/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  68% (3689/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  69% (3743/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  70% (3797/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  71% (3852/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  72% (3906/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  73% (3960/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  74% (4014/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  75% (4068/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  76% (4123/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  77% (4177/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  78% (4231/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  79% (4285/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  80% (4340/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  81% (4394/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  82% (4448/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  83% (4502/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  84% (4557/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  85% (4611/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  86% (4665/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  87% (4719/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  88% (4774/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  89% (4828/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  90% (4882/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  91% (4936/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  92% (4991/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  93% (5045/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  94% (5099/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  95% (5153/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  96% (5208/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  97% (5262/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects:  98% (5316/5424), 6.16 MiB | 6.15 MiB/s
+remote: Total 5424 (delta 2503), reused 2935 (delta 2113), pack-reused 1640 (from 1)
+Receiving objects:  99% (5370/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects: 100% (5424/5424), 6.16 MiB | 6.15 MiB/s
+Receiving objects: 100% (5424/5424), 9.54 MiB | 7.01 MiB/s, done.
+Resolving deltas:   0% (0/3125)
+Resolving deltas:   1% (32/3125)
+Resolving deltas:   2% (63/3125)
+Resolving deltas:   3% (94/3125)
+Resolving deltas:   4% (125/3125)
+Resolving deltas:   5% (157/3125)
+Resolving deltas:   6% (189/3125)
+Resolving deltas:   7% (219/3125)
+Resolving deltas:   8% (250/3125)
+Resolving deltas:   9% (282/3125)
+Resolving deltas:  10% (313/3125)
+Resolving deltas:  11% (344/3125)
+Resolving deltas:  12% (375/3125)
+Resolving deltas:  13% (407/3125)
+Resolving deltas:  14% (438/3125)
+Resolving deltas:  15% (469/3125)
+Resolving deltas:  16% (500/3125)
+Resolving deltas:  17% (532/3125)
+Resolving deltas:  18% (563/3125)
+Resolving deltas:  19% (594/3125)
+Resolving deltas:  20% (625/3125)
+Resolving deltas:  21% (657/3125)
+Resolving deltas:  22% (688/3125)
+Resolving deltas:  23% (719/3125)
+Resolving deltas:  24% (750/3125)
+Resolving deltas:  25% (782/3125)
+Resolving deltas:  26% (813/3125)
+Resolving deltas:  27% (844/3125)
+Resolving deltas:  28% (875/3125)
+Resolving deltas:  29% (907/3125)
+Resolving deltas:  30% (938/3125)
+Resolving deltas:  31% (969/3125)
+Resolving deltas:  32% (1000/3125)
+Resolving deltas:  33% (1032/3125)
+Resolving deltas:  34% (1063/3125)
+Resolving deltas:  35% (1094/3125)
+Resolving deltas:  36% (1126/3125)
+Resolving deltas:  37% (1157/3125)
+Resolving deltas:  38% (1188/3125)
+Resolving deltas:  39% (1219/3125)
+Resolving deltas:  40% (1250/3125)
+Resolving deltas:  41% (1282/3125)
+Resolving deltas:  42% (1313/3125)
+Resolving deltas:  43% (1344/3125)
+Resolving deltas:  44% (1375/3125)
+Resolving deltas:  45% (1407/3125)
+Resolving deltas:  46% (1439/3125)
+Resolving deltas:  47% (1470/3125)
+Resolving deltas:  48% (1500/3125)
+Resolving deltas:  49% (1532/3125)
+Resolving deltas:  50% (1563/3125)
+Resolving deltas:  51% (1594/3125)
+Resolving deltas:  52% (1625/3125)
+Resolving deltas:  53% (1657/3125)
+Resolving deltas:  54% (1688/3125)
+Resolving deltas:  55% (1719/3125)
+Resolving deltas:  56% (1750/3125)
+Resolving deltas:  57% (1782/3125)
+Resolving deltas:  58% (1815/3125)
+Resolving deltas:  59% (1844/3125)
+Resolving deltas:  60% (1875/3125)
+Resolving deltas:  61% (1907/3125)
+Resolving deltas:  62% (1938/3125)
+Resolving deltas:  63% (1969/3125)
+Resolving deltas:  64% (2000/3125)
+Resolving deltas:  65% (2032/3125)
+Resolving deltas:  66% (2063/3125)
+Resolving deltas:  67% (2094/3125)
+Resolving deltas:  68% (2125/3125)
+Resolving deltas:  69% (2157/3125)
+Resolving deltas:  70% (2188/3125)
+Resolving deltas:  71% (2219/3125)
+Resolving deltas:  72% (2250/3125)
+Resolving deltas:  73% (2282/3125)
+Resolving deltas:  74% (2313/3125)
+Resolving deltas:  75% (2344/3125)
+Resolving deltas:  76% (2376/3125)
+Resolving deltas:  77% (2407/3125)
+Resolving deltas:  78% (2438/3125)
+Resolving deltas:  79% (2469/3125)
+Resolving deltas:  80% (2500/3125)
+Resolving deltas:  81% (2532/3125)
+Resolving deltas:  82% (2563/3125)
+Resolving deltas:  83% (2594/3125)
+Resolving deltas:  84% (2625/3125)
+Resolving deltas:  85% (2657/3125)
+Resolving deltas:  86% (2688/3125)
+Resolving deltas:  87% (2719/3125)
+Resolving deltas:  88% (2751/3125)
+Resolving deltas:  89% (2782/3125)
+Resolving deltas:  90% (2813/3125)
+Resolving deltas:  91% (2844/3125)
+Resolving deltas:  92% (2875/3125)
+Resolving deltas:  93% (2907/3125)
+Resolving deltas:  94% (2938/3125)
+Resolving deltas:  95% (2969/3125)
+Resolving deltas:  96% (3000/3125)
+Resolving deltas:  97% (3032/3125)
+Resolving deltas:  98% (3063/3125)
+Resolving deltas:  99% (3094/3125)
+Resolving deltas: 100% (3125/3125)
+Resolving deltas: 100% (3125/3125), done.
+HEAD is now at 363b2e3 chore(main): release 0.12.0 (#48)
+[ 33%] Performing update step for 'muhtari-populate'
+[ 44%] No patch step for 'muhtari-populate'
+[ 55%] No configure step for 'muhtari-populate'
+[ 66%] No build step for 'muhtari-populate'
+[ 77%] No install step for 'muhtari-populate'
+[ 88%] No test step for 'muhtari-populate'
+[100%] Completed 'muhtari-populate'
+[100%] Built target muhtari-populate
+-- Configuring done (25.6s)
+-- Generating done (0.2s)
+-- Build files have been written to: /tmp/libfuturo-api8-src/build/muhtari-api8
+[  2%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_cartdb.dir/src/cartdb.c.o
+[  2%] Built target muhtari_cartdb
+[  4%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/instance.c.o
+[  6%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/frame.c.o
+[  9%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/synth.c.o
+[ 11%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/testcard.c.o
+[ 13%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/bus.c.o
+[ 15%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/tia.c.o
+[ 18%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/pokey.c.o
+[ 20%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/riot.c.o
+[ 22%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/maria.c.o
+[ 25%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/boot.c.o
+[ 27%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/sha1.c.o
+[ 29%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/state.c.o
+[ 31%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/cart.c.o
+[ 34%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/ports.c.o
+[ 34%] Built target muhtari_objs
+[ 36%] Building C object _deps/muhtari-build/CMakeFiles/muhtari_cpu.dir/src/cpu.c.o
+[ 36%] Built target muhtari_cpu
+[ 38%] Building C object _deps/muhtari-build/CMakeFiles/muhtari.dir/runner/crc32.c.o
+[ 40%] Building C object _deps/muhtari-build/CMakeFiles/muhtari.dir/runner/sha256.c.o
+[ 43%] Linking C static library libmuhtari.a
+[ 43%] Built target muhtari
+[ 45%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator_cpu.dir/src/cpu.c.o
+[ 45%] Built target nesturbator_cpu
+[ 47%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/instance.c.o
+[ 50%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/cartridge.c.o
+[ 52%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/crc32.c.o
+[ 54%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/state.c.o
+[ 56%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_nrom.c.o
+[ 59%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_mmc1.c.o
+[ 61%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_uxrom.c.o
+[ 63%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_cnrom.c.o
+[ 65%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_axrom.c.o
+[ 68%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_mmc3.c.o
+[ 70%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/frame.c.o
+[ 72%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/bus.c.o
+[ 75%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/apu.c.o
+[ 77%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/synth.c.o
+[ 79%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/ppu.c.o
+[ 81%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/palette.c.o
+[ 84%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/palette_ntsc.c.o
+[ 86%] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/testcard.c.o
+[ 88%] Linking C static library libnesturbator.a
+[ 88%] Built target nesturbator
+[ 90%] Building C object CMakeFiles/libfuturo.dir/src/synthetic.c.o
+[ 93%] Building C object CMakeFiles/libfuturo.dir/src/nesturbator_adapter.c.o
+[ 95%] Building C object CMakeFiles/libfuturo.dir/src/sha256.c.o
+[ 97%] Building C object CMakeFiles/libfuturo.dir/src/muhtari_adapter.c.o
+[100%] Linking C static library liblibfuturo.a
+[100%] Built target libfuturo
+[  2%] Built target muhtari_cartdb
+[ 32%] Built target muhtari_objs
+[ 34%] Built target muhtari_cpu
+[ 41%] Built target muhtari
+[ 43%] Built target nesturbator_cpu
+[ 84%] Built target nesturbator
+[ 95%] Built target libfuturo
+[ 97%] Building C object CMakeFiles/muhtari_api8_consumer.dir/tests/installed-consumer/muhtari_snapshot.c.o
+[100%] Linking C executable muhtari_api8_consumer
+[100%] Built target muhtari_api8_consumer
+-- Install configuration: "Debug"
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/libnesturbator.a
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/include/nesturbator.h
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/cmake/nesturbator/nesturbatorTargets.cmake
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/cmake/nesturbator/nesturbatorTargets-debug.cmake
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/cmake/nesturbator/nesturbatorConfig.cmake
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/cmake/nesturbator/nesturbatorConfigVersion.cmake
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/pkgconfig/nesturbator.pc
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/./LICENSE
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/liblibfuturo.a
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/include/libfuturo/libfuturo.h
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/cmake/libfuturo/libfuturoTargets.cmake
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/cmake/libfuturo/libfuturoTargets-debug.cmake
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/cmake/libfuturo/libfuturoConfig.cmake
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/cmake/libfuturo/libfuturoConfigVersion.cmake
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/share/licenses/libfuturo/LICENSE
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/libmuhtari.a
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/include/muhtari.h
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/cmake/muhtari/muhtariTargets.cmake
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/cmake/muhtari/muhtariTargets-debug.cmake
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/cmake/muhtari/muhtariConfig.cmake
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/lib/cmake/muhtari/muhtariConfigVersion.cmake
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/share/licenses/muhtari/LICENSE
+-- Installing: /tmp/libfuturo-api8-src/build/muhtari-api8-prefix/share/licenses/muhtari/THIRD-PARTY-NOTICES.md
+Internal ctest changing into directory: /tmp/libfuturo-api8-src/build/muhtari-api8
+Test project /tmp/libfuturo-api8-src/build/muhtari-api8
+      Start  3: muhtari_api8_profile
+ 1/15 Test  #3: muhtari_api8_profile ...................   Passed    0.02 sec
+      Start  4: muhtari_api8_fixture_boundary
+ 2/15 Test  #4: muhtari_api8_fixture_boundary ..........   Passed    0.03 sec
+      Start  5: muhtari_api8_fixture_oracle_controls
+ 3/15 Test  #5: muhtari_api8_fixture_oracle_controls ...   Passed    0.04 sec
+      Start  6: muhtari_api8_snapshot_contract
+ 4/15 Test  #6: muhtari_api8_snapshot_contract .........   Passed    0.04 sec
+      Start  7: muhtari_api8_source_fresh_process
+ 5/15 Test  #7: muhtari_api8_source_fresh_process ......   Passed    2.46 sec
+      Start  8: muhtari_api8_source_oracle_controls
+ 6/15 Test  #8: muhtari_api8_source_oracle_controls ....   Passed    4.65 sec
+      Start  9: muhtari_api8_supervisor_controls
+ 7/15 Test  #9: muhtari_api8_supervisor_controls .......***Timeout  60.01 sec
+
+      Start 10: muhtari_api8_validator_smoke
+ 8/15 Test #10: muhtari_api8_validator_smoke ...........   Passed    0.67 sec
+      Start 11: muhtari_api8_result_controls
+ 9/15 Test #11: muhtari_api8_result_controls ...........   Passed   58.13 sec
+      Start 12: muhtari_api8_relocated_consumer
+10/15 Test #12: muhtari_api8_relocated_consumer ........   Passed   38.55 sec
+      Start 13: muhtari_api8_package_modes
+11/15 Test #13: muhtari_api8_package_modes .............   Passed   71.38 sec
+      Start 14: muhtari_api8_contract
+12/15 Test #14: muhtari_api8_contract ..................***Failed  Required regular expression not found. Regex=[muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and recovery limits verified
+]  0.10 sec
+-- contract traceability: shared obligations, snapshot identity/epoch/capability controls, battery limits, and literal consumer evidence are linked
+CMake Error at /tmp/libfuturo-api8-src/cmake/ValidateMuhtariDocs.cmake:58 (string):
+  string sub-command REGEX, mode REPLACE: regex "^ *" matched an empty
+  string.
+Call Stack (most recent call first):
+  /tmp/libfuturo-api8-src/cmake/ValidateMuhtariDocs.cmake:174 (markdown_fence_marker)
+  /tmp/libfuturo-api8-src/cmake/ValidateMuhtariDocs.cmake:203 (strip_nonrendered_markdown)
+  /tmp/libfuturo-api8-src/cmake/CheckContract.cmake:428 (include)
+
+
+
+      Start 15: muhtari_api8_docs_contract
+13/15 Test #15: muhtari_api8_docs_contract .............***Failed  Required regular expression not found. Regex=[muhtari_api8_docs_contract: valid baseline accepted
+ duplicate and hidden headings/claims rejected
+]  0.16 sec
+CMake Error at /tmp/libfuturo-api8-src/tests/muhtari-api8-docs-contract.cmake:38 (message):
+  muhtari_api8_docs_contract: valid baseline rejected: CMake Error at
+  /tmp/libfuturo-api8-src/cmake/ValidateMuhtariDocs.cmake:58 (string):
+
+    string sub-command REGEX, mode REPLACE: regex "^ *" matched an empty
+    string.
+
+  Call Stack (most recent call first):
+
+    /tmp/libfuturo-api8-src/cmake/ValidateMuhtariDocs.cmake:174 (markdown_fence_marker)
+    /tmp/libfuturo-api8-src/cmake/ValidateMuhtariDocs.cmake:203 (strip_nonrendered_markdown)
+
+
+
+
+
+
+
+
+      Start 16: muhtari_api8_native_route_contract
+14/15 Test #16: muhtari_api8_native_route_contract .....   Passed    1.05 sec
+      Start 17: muhtari_api8_workflow_contract
+15/15 Test #17: muhtari_api8_workflow_contract .........   Passed    2.40 sec
+
+80% tests passed, 3 tests failed out of 15
+
+Label Time Summary:
+muhtari-api8-contract         =   3.71 sec*proc (4 tests)
+muhtari-api8-evidence         = 118.81 sec*proc (3 tests)
+muhtari-api8-fixture          =   0.07 sec*proc (2 tests)
+muhtari-api8-fresh-process    =   7.11 sec*proc (2 tests)
+muhtari-api8-installed        =  38.55 sec*proc (1 test)
+muhtari-api8-profile          =  71.39 sec*proc (2 tests)
+muhtari-api8-snapshot         =   0.04 sec*proc (1 test)
+
+Total Test time (real) = 239.72 sec
+
+The following tests FAILED:
+	  9 - muhtari_api8_supervisor_controls (Timeout)
+	 14 - muhtari_api8_contract (Failed)
+	 15 - muhtari_api8_docs_contract (Failed)
+Errors while running CTest

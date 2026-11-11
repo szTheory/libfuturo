@@ -1,0 +1,85 @@
+-- Populating nesturbator
+-- Configuring done (0.1s)
+-- Generating done (0.0s)
+-- Build files have been written to: <checkout>/build/muhtari-api8/_deps/nesturbator-subbuild
+[ 11%] Performing update step for 'nesturbator-populate'
+-- Already at requested ref: 2338608ab184f040620a30d17756f5e06a42d4e3
+[ 22%] No patch step for 'nesturbator-populate'
+[ 33%] No configure step for 'nesturbator-populate'
+[ 44%] No build step for 'nesturbator-populate'
+[ 55%] No install step for 'nesturbator-populate'
+[ 66%] No test step for 'nesturbator-populate'
+[ 77%] Completed 'nesturbator-populate'
+[100%] Built target nesturbator-populate
+-- Populating muhtari
+-- Configuring done (0.1s)
+-- Generating done (0.0s)
+-- Build files have been written to: <checkout>/build/muhtari-api8/_deps/muhtari-subbuild
+[ 11%] Performing update step for 'muhtari-populate'
+-- Already at requested ref: 363b2e338f69ad7a71c4c7df93f76eea6e6fed0a
+[ 22%] No patch step for 'muhtari-populate'
+[ 33%] No configure step for 'muhtari-populate'
+[ 44%] No build step for 'muhtari-populate'
+[ 55%] No install step for 'muhtari-populate'
+[ 66%] No test step for 'muhtari-populate'
+[ 77%] Completed 'muhtari-populate'
+[100%] Built target muhtari-populate
+-- Configuring done (1.8s)
+-- Generating done (0.2s)
+-- Build files have been written to: <checkout>/build/muhtari-api8
+[  2%] Built target muhtari_cartdb
+[ 34%] Built target muhtari_objs
+[ 36%] Built target muhtari_cpu
+[ 43%] Built target muhtari
+[ 45%] Built target nesturbator_cpu
+[ 88%] Built target nesturbator
+[100%] Built target libfuturo
+[  2%] Built target muhtari_cartdb
+[ 32%] Built target muhtari_objs
+[ 34%] Built target muhtari_cpu
+[ 41%] Built target muhtari
+[ 43%] Built target nesturbator_cpu
+[ 84%] Built target nesturbator
+[ 95%] Built target libfuturo
+[100%] Built target muhtari_api8_consumer
+-- Install configuration: "Debug"
+-- Installing: <checkout>/build/muhtari-api8-prefix/lib/libnesturbator.a
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/include/nesturbator.h
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/lib/cmake/nesturbator/nesturbatorTargets.cmake
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/lib/cmake/nesturbator/nesturbatorTargets-debug.cmake
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/lib/cmake/nesturbator/nesturbatorConfig.cmake
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/lib/cmake/nesturbator/nesturbatorConfigVersion.cmake
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/lib/pkgconfig/nesturbator.pc
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/LICENSE
+-- Installing: <checkout>/build/muhtari-api8-prefix/lib/liblibfuturo.a
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/include/libfuturo/libfuturo.h
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/lib/cmake/libfuturo/libfuturoTargets.cmake
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/lib/cmake/libfuturo/libfuturoTargets-debug.cmake
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/lib/cmake/libfuturo/libfuturoConfig.cmake
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/lib/cmake/libfuturo/libfuturoConfigVersion.cmake
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/share/licenses/libfuturo/LICENSE
+-- Installing: <checkout>/build/muhtari-api8-prefix/lib/libmuhtari.a
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/include/muhtari.h
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/lib/cmake/muhtari/muhtariTargets.cmake
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/lib/cmake/muhtari/muhtariTargets-debug.cmake
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/lib/cmake/muhtari/muhtariConfig.cmake
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/lib/cmake/muhtari/muhtariConfigVersion.cmake
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/share/licenses/muhtari/LICENSE
+-- Up-to-date: <checkout>/build/muhtari-api8-prefix/share/licenses/muhtari/THIRD-PARTY-NOTICES.md
+Test project <checkout>/build/muhtari-api8
+    Start 14: muhtari_api8_contract
+1/4 Test #14: muhtari_api8_contract ................   Passed    0.12 sec
+    Start 15: muhtari_api8_docs_contract
+2/4 Test #15: muhtari_api8_docs_contract ...........   Passed    1.02 sec
+    Start 16: muhtari_api8_native_route_contract
+3/4 Test #16: muhtari_api8_native_route_contract ...   Passed    0.22 sec
+    Start 17: muhtari_api8_workflow_contract
+4/4 Test #17: muhtari_api8_workflow_contract .......   Passed    0.34 sec
+
+100% tests passed out of 4
+
+Label Time Summary:
+muhtari-api8-contract    =   1.70 sec*proc (4 tests)
+
+Total Test time (real) =   1.71 sec
+muhtari_api8_check: mode=sampling focus=contract result=pass configure_seconds=2 build_seconds=1 install_seconds=0 ctest_seconds=2

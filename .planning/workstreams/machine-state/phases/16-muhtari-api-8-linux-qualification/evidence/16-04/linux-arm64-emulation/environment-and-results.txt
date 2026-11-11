@@ -1,0 +1,9 @@
+full_route_result=failed
+full_route_exit=8
+linux_container_arch=x86_64
+linux_container_os=Ubuntu 24.04.5 LTS
+docker_host_arch=linux/aarch64
+docker_image=libfuturo-v19-api8-linux-tools:20261111-fkymha image_id=sha256:b757a4c1fc8be8e4760d8652cc39aa3379bd076f968834248d72b081144c3d3b
+local_validator_sha256=4e85df7aef28d43d9831df1e61649f24d55b1f61c4683f38ef0db7173fbae45a
+container_validator_sha256=4e85df7aef28d43d9831df1e61649f24d55b1f61c4683f38ef0db7173fbae45a
+final_focused_contract_result=0

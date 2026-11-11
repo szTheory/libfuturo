@@ -1,0 +1,9 @@
+prefix=${pcfiledir}/../..
+libdir=${prefix}/lib
+includedir=${prefix}/include
+
+Name: nesturbator
+Description: NES emulator core
+Version: 0.1.12
+Libs: -L${libdir} -lnesturbator
+Cflags: -I${includedir}

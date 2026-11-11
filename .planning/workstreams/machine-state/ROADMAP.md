@@ -7,7 +7,7 @@
 - ✅ **v1.6 Battery-Free Fresh-Process Snapshot Restore** — Phases 13 and 13.1 (completed 2026-11-07; [archive](milestones/v1.6-ROADMAP.md))
 - ✅ **v1.7 Battery-Backed Fresh-Process Restore and Save Recovery** — Phase 14 (completed 2026-11-07; [archive](milestones/v1.7-ROADMAP.md))
 - ✅ **v1.8 Muhtari API 8 Battery-Backed Fresh-Process Snapshot Proof** — Phase 15 (completed 2026-11-09; [archive](milestones/v1.8-ROADMAP.md))
-- 🚧 **v1.9 Muhtari API 8 Linux Qualification** — Phase 16 (selected 2026-11-11; not implemented)
+- 🚧 **v1.9 Muhtari API 8 Linux Qualification** — Phase 16 (selected 2026-11-11; local macOS results pass, native Linux/hosted gates pending)
 
 ## v1.9 — Muhtari API 8 Linux Qualification
 
@@ -61,7 +61,7 @@
 - Implement the smallest portable adapter correction supported by the prototype, then extend only the platform/toolchain, relocation and evidence helpers needed by the two selected targets.
 - Preserve `./scripts/check-muhtari-api8.sh` without arguments as the complete API 8 command for local Linux/Docker, macOS arm64 and the Linux CI job; focused modes remain sampling only. Retain `./scripts/check.sh` for the existing API 7/default-off macOS regression. Do not attempt to qualify that whole native-host route on Linux.
 - Keep source and installed route reports separate, bind the actual tested bytes, and use existing negative/oracle controls at their consumer seams. Reuse canonical commands and staging; add no duplicate broad test campaign, production dependency or automatic retry.
-- Prefer the feasibility-proven Ubuntu 24.04/x86_64 runner for recurring Linux CI. The existing authorized GitHub repository/PR path can trigger the exact-source workflow after local acceptance; Plan 16-04 owns that hosted run. Existing browser-host runs are not Linux API 8 evidence, and local/emulated success cannot substitute for the exact-source run.
+- Prefer the feasibility-proven Ubuntu 24.04/x86_64 runner for recurring Linux CI. Plan 16-04 owns the exact-source workflow, but read-only discovery found no matching remote ref: the local commit is absent from the connected repository, and the existing browser-host PR has no API 8 Linux workflow. See [16-HOSTED-CI.md](phases/16-muhtari-api-8-linux-qualification/16-HOSTED-CI.md). Existing browser-host runs are not Linux API 8 evidence, and local/emulated success cannot substitute for the exact-source run.
 - All behavior checks are agent-owned; no maintainer-run UAT is expected. Update the rolling product roadmap at phase transitions and milestone close; do not claim unrun qualification or publish a software release.
 
 ## Progress

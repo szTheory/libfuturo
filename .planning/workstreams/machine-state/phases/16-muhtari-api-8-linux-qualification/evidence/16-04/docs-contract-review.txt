@@ -1,0 +1,15 @@
+Review finding WR-01 disposition: fixed and regression-tested.
+
+Changed files:
+- cmake/ValidateMuhtariDocs.cmake sha256=f254c168207937172bd7f23b78acb7c588108b4b869e47e79b06768d8b474679
+- tests/muhtari-api8-docs-contract.cmake sha256=9da89dbf3897962ce8a24787d915e2f69eb1c7ef315a0146a84f0d0a52c8f95b
+- docs/muhtari-profile.md sha256=2a4134ec2716ce9e92a8d32f70a7cd56a03860403a8dfddc516181f7dd1ff548
+
+Focused command: ./scripts/check-muhtari-api8.sh --focus contract
+Required CTest group: muhtari-api8-contract
+Result: 4/4 passed on both test environments.
+
+macOS: Darwin arm64, CMake 4.4.3; log: macos-arm64-api8/docs-contract-indented-heading-review.log.
+Linux parser compatibility: Ubuntu 24.04.5, x86_64 userspace, CMake 3.28.3 in Docker linux/amd64 emulation on a linux/aarch64 host; image ID sha256:b757a4c1fc8be8e4760d8652cc39aa3379bd076f968834248d72b081144c3d3b; log: linux-arm64-emulation/docs-contract-indented-heading-review.log.
+
+The added mutation moves a required API 8 claim below a three-space-indented level-two heading. The validator rejects the claim outside its owning section. Linux emulation is CMake compatibility evidence only; native Linux qualification and hosted exact-source CI remain pending.

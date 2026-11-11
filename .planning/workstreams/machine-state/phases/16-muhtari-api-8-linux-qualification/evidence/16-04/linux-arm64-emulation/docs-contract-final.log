@@ -1,0 +1,13 @@
+Internal ctest changing into directory: /tmp/libfuturo-api8-src/build/muhtari-api8
+Test project /tmp/libfuturo-api8-src/build/muhtari-api8
+    Start 14: muhtari_api8_contract
+1/2 Test #14: muhtari_api8_contract ............   Passed    0.14 sec
+    Start 15: muhtari_api8_docs_contract
+2/2 Test #15: muhtari_api8_docs_contract .......   Passed    1.06 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Label Time Summary:
+muhtari-api8-contract    =   1.20 sec*proc (2 tests)
+
+Total Test time (real) =   1.22 sec

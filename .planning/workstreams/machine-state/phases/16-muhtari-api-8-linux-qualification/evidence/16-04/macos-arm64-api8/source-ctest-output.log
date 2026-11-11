@@ -1,0 +1,505 @@
+Test project <checkout>/build/muhtari-api8
+      Start  3: muhtari_api8_profile
+ 1/15 Test  #3: muhtari_api8_profile ...................   Passed    0.27 sec
+      Start  4: muhtari_api8_fixture_boundary
+ 2/15 Test  #4: muhtari_api8_fixture_boundary ..........   Passed    0.01 sec
+      Start  5: muhtari_api8_fixture_oracle_controls
+ 3/15 Test  #5: muhtari_api8_fixture_oracle_controls ...   Passed    0.02 sec
+      Start  6: muhtari_api8_snapshot_contract
+ 4/15 Test  #6: muhtari_api8_snapshot_contract .........   Passed    0.02 sec
+      Start  7: muhtari_api8_source_fresh_process
+ 5/15 Test  #7: muhtari_api8_source_fresh_process ......   Passed    0.68 sec
+      Start  8: muhtari_api8_source_oracle_controls
+ 6/15 Test  #8: muhtari_api8_source_oracle_controls ....   Passed    1.76 sec
+      Start  9: muhtari_api8_supervisor_controls
+ 7/15 Test  #9: muhtari_api8_supervisor_controls .......   Passed   15.49 sec
+      Start 10: muhtari_api8_validator_smoke
+ 8/15 Test #10: muhtari_api8_validator_smoke ...........   Passed    0.14 sec
+      Start 11: muhtari_api8_result_controls
+ 9/15 Test #11: muhtari_api8_result_controls ...........   Passed   10.09 sec
+      Start 12: muhtari_api8_relocated_consumer
+10/15 Test #12: muhtari_api8_relocated_consumer ........   Passed    4.69 sec
+      Start 13: muhtari_api8_package_modes
+11/15 Test #13: muhtari_api8_package_modes .............   Passed   19.01 sec
+      Start 14: muhtari_api8_contract
+12/15 Test #14: muhtari_api8_contract ..................   Passed    0.09 sec
+      Start 15: muhtari_api8_docs_contract
+13/15 Test #15: muhtari_api8_docs_contract .............   Passed    0.43 sec
+      Start 16: muhtari_api8_native_route_contract
+14/15 Test #16: muhtari_api8_native_route_contract .....   Passed    0.12 sec
+      Start 17: muhtari_api8_workflow_contract
+15/15 Test #17: muhtari_api8_workflow_contract .........   Passed    0.18 sec
+
+100% tests passed out of 15
+
+Label Time Summary:
+muhtari-api8-contract         =   0.83 sec*proc (4 tests)
+muhtari-api8-evidence         =  25.71 sec*proc (3 tests)
+muhtari-api8-fixture          =   0.03 sec*proc (2 tests)
+muhtari-api8-fresh-process    =   2.44 sec*proc (2 tests)
+muhtari-api8-installed        =   4.69 sec*proc (1 test)
+muhtari-api8-profile          =  19.28 sec*proc (2 tests)
+muhtari-api8-snapshot         =   0.02 sec*proc (1 test)
+
+Total Test time (real) =  53.01 sec
+Start testing: Nov 11 11:17 EST
+----------------------------------------------------------
+3/45 Testing: muhtari_api8_profile
+3/45 Test: muhtari_api8_profile
+Command: "<checkout>/build/muhtari-api8/muhtari_api8_consumer"
+Directory: <checkout>/build/muhtari-api8
+"muhtari_api8_profile" start time: Nov 11 11:17 EST
+Output:
+----------------------------------------------------------
+muhtari_api8_profile: source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a version=0.12.0 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass
+<end of output>
+Test time =   0.27 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_api8_profile: source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a version=0.12.0 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass]
+"muhtari_api8_profile" end time: Nov 11 11:17 EST
+"muhtari_api8_profile" time elapsed: 00:00:00
+----------------------------------------------------------
+
+4/45 Testing: muhtari_api8_fixture_boundary
+4/45 Test: muhtari_api8_fixture_boundary
+Command: "<checkout>/build/muhtari-api8/muhtari_api8_consumer" "--fixture-boundary"
+Directory: <checkout>/build/muhtari-api8
+"muhtari_api8_fixture_boundary" start time: Nov 11 11:17 EST
+Output:
+----------------------------------------------------------
+muhtari_api8_fixture_identity: bytes=16512 sha256=136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e program=generated-linear-a78 topology=HSC-2048+SaveKey-32768 delay-outer=100 delay-inner=46
+muhtari_api8_fixture_vector: frame=1 samples=54 video=a2039dfec6c6b253a800d8f2a22c917aee174787618bf83508d04408901840fa pcm=77133f431d5e12dd850002c0d3d4e0fecbe3a7a699d604dc8c5eae9976e1d260 battery=526d5e5ef52a683b7c1b56bd4f930811aa8d7217114a21fa2270c581382d63cc hsc=FF savekey=FF generation=0
+muhtari_api8_fixture_vector: frame=2 samples=801 video=40290f536a0e1b2540d868d1a8d2f88c59a0e2d072e49bac762678f245fbb79a pcm=d4f75a98b2ac3685eae765036512f04f70d8c952340d8347f602c4b43c1ed15c battery=036d171c7642abeb0acc3670afc5a67422bf028b0086d0d8720a95985fdfdb64 hsc=43 savekey=FF generation=836
+muhtari_api8_fixture_vector: frame=3 samples=801 video=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225 pcm=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f battery=495ead1f5e803049666b25490aa47495e529eda7c8516eb3513947b403b4a583 hsc=37 savekey=5A generation=4153
+muhtari_api8_fixture_boundary: R2 frame 2 pending page and R3 frame 3 published; full-span literals verified
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_api8_fixture_boundary: R2 frame 2 pending page and R3 frame 3 published]
+"muhtari_api8_fixture_boundary" end time: Nov 11 11:17 EST
+"muhtari_api8_fixture_boundary" time elapsed: 00:00:00
+----------------------------------------------------------
+
+5/45 Testing: muhtari_api8_fixture_oracle_controls
+5/45 Test: muhtari_api8_fixture_oracle_controls
+Command: "<checkout>/build/muhtari-api8/muhtari_api8_consumer" "--fixture-oracle-controls"
+Directory: <checkout>/build/muhtari-api8
+"muhtari_api8_fixture_oracle_controls" start time: Nov 11 11:17 EST
+Output:
+----------------------------------------------------------
+muhtari_api8_fixture_identity: bytes=16512 sha256=136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e program=generated-linear-a78 topology=HSC-2048+SaveKey-32768 delay-outer=100 delay-inner=46
+muhtari_api8_fixture_vector: frame=1 samples=54 video=a2039dfec6c6b253a800d8f2a22c917aee174787618bf83508d04408901840fa pcm=77133f431d5e12dd850002c0d3d4e0fecbe3a7a699d604dc8c5eae9976e1d260 battery=526d5e5ef52a683b7c1b56bd4f930811aa8d7217114a21fa2270c581382d63cc hsc=FF savekey=FF generation=0
+muhtari_api8_fixture_vector: frame=2 samples=801 video=40290f536a0e1b2540d868d1a8d2f88c59a0e2d072e49bac762678f245fbb79a pcm=d4f75a98b2ac3685eae765036512f04f70d8c952340d8347f602c4b43c1ed15c battery=036d171c7642abeb0acc3670afc5a67422bf028b0086d0d8720a95985fdfdb64 hsc=43 savekey=FF generation=836
+muhtari_api8_fixture_vector: frame=3 samples=801 video=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225 pcm=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f battery=495ead1f5e803049666b25490aa47495e529eda7c8516eb3513947b403b4a583 hsc=37 savekey=5A generation=4153
+muhtari_api8_fixture_oracle_controls: frame,video,audio,battery literals rejected
+muhtari_api8_fixture_boundary: R2 frame 2 pending page and R3 frame 3 published; full-span literals verified
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_api8_fixture_oracle_controls: frame,video,audio,battery literals rejected]
+"muhtari_api8_fixture_oracle_controls" end time: Nov 11 11:17 EST
+"muhtari_api8_fixture_oracle_controls" time elapsed: 00:00:00
+----------------------------------------------------------
+
+6/45 Testing: muhtari_api8_snapshot_contract
+6/45 Test: muhtari_api8_snapshot_contract
+Command: "<checkout>/build/muhtari-api8/muhtari_api8_consumer" "--snapshot-contract"
+Directory: <checkout>/build/muhtari-api8
+"muhtari_api8_snapshot_contract" start time: Nov 11 11:17 EST
+Output:
+----------------------------------------------------------
+muhtari_api8_snapshot_contract: capability, bounded capture, identity preflight, cross-instance replay, stale-load rejection, and receiver-local battery generation verified
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_api8_snapshot_contract: capability, bounded capture, identity preflight, cross-instance replay, stale-load rejection, and receiver-local battery generation verified]
+"muhtari_api8_snapshot_contract" end time: Nov 11 11:17 EST
+"muhtari_api8_snapshot_contract" time elapsed: 00:00:00
+----------------------------------------------------------
+
+7/45 Testing: muhtari_api8_source_fresh_process
+7/45 Test: muhtari_api8_source_fresh_process
+Command: "/bin/sh" "<checkout>/tests/muhtari_fresh_process_supervisor.sh" "<checkout>/build/muhtari-api8/muhtari_api8_consumer"
+Directory: <checkout>/build/muhtari-api8
+"muhtari_api8_source_fresh_process" start time: Nov 11 11:17 EST
+Output:
+----------------------------------------------------------
+event=supervisor-start route=source
+event=a-start
+event=a-exit status=0
+event=checkpoint-close bytes=46204 sha256=e900b70f289e3868e8909acc2a4b08a0b128d133beb5b8de4b925906e606ff52
+event=selected-save-r3 bytes=35176 sha256=3357bc0f54927fbdd2f9644601c5b3996a9fff79a72d35d5665f089808479d30 ack-sha256=04d571ca9518125eadc0175844289b7a21fa9d34fa629c7c58485f9c937ffcf9
+verified_lifecycle=event=selected-save-commit-r3 bytes=35176 sha256=3357bc0f54927fbdd2f9644601c5b3996a9fff79a72d35d5665f089808479d30 ack-save-sha256=3357bc0f54927fbdd2f9644601c5b3996a9fff79a72d35d5665f089808479d30 generation=4153 readback=exact result=pass
+verified_lifecycle=event=checkpoint-close bytes=46204 sha256=e900b70f289e3868e8909acc2a4b08a0b128d133beb5b8de4b925906e606ff52
+verified_lifecycle=event=instance-destroyed
+verified_lifecycle=process_a_pass=muhtari_api8_process_a: frames=2 capture=R2 save=R3 result=pass
+verified_lifecycle=event=a-exit status=0
+event=b-start
+event=b-exit status=0
+event=battery-b-refusal name=zero_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=null_zero_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=truncated_header status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=truncated_native_payload status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=trailing_byte status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=malformed_magic status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=malformed_version status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=malformed_header status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=header_integrity status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=zero_total_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=overflow_total_extent status=3 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=inconsistent_total_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=zero_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=overflow_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=inconsistent_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=malformed_content_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=wrong_libfuturo_build status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=wrong_core_build status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=wrong_native_format status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=wrong_core_abi status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=wrong_behavior_revision status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=wrong_api_revision status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=wrong_profile status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=wrong_configuration status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=wrong_options status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=wrong_content_digest status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=native_corruption status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=native_semantic_invalid status=1 outer=valid native-checksum=valid validator=invalid-state preservation=continuation,full-media,generation,selected-save,ack result=pass
+event=battery-b-refusal name=same_length_content status=2 same-length=pass different-sha256=pass snapshot-operations=unsupported preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=checkpoint-reopened bytes=46204 sha256=e900b70f289e3868e8909acc2a4b08a0b128d133beb5b8de4b925906e606ff52
+verified_lifecycle=event=selected-save-imported-r3 sha256=3357bc0f54927fbdd2f9644601c5b3996a9fff79a72d35d5665f089808479d30 bytes=35176 generation=0 before-positive-advance=pass result=pass
+verified_lifecycle=event=battery-b-refusal name=zero_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=null_zero_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=truncated_header status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=truncated_native_payload status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=trailing_byte status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=malformed_magic status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=malformed_version status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=malformed_header status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=header_integrity status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=zero_total_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=overflow_total_extent status=3 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=inconsistent_total_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=zero_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=overflow_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=inconsistent_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=malformed_content_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=wrong_libfuturo_build status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=wrong_core_build status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=wrong_native_format status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=wrong_core_abi status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=wrong_behavior_revision status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=wrong_api_revision status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=wrong_profile status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=wrong_configuration status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=wrong_options status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=wrong_content_digest status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=native_corruption status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=native_semantic_invalid status=1 outer=valid native-checksum=valid validator=invalid-state preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-b-refusal name=same_length_content status=2 same-length=pass different-sha256=pass snapshot-operations=unsupported preservation=continuation,full-media,generation,selected-save,ack result=pass
+verified_lifecycle=event=battery-restore-r2 bytes=34816 generation=1 selected-r3-preserved=pass result=pass
+verified_lifecycle=event=pre-rename-failure-preserved-r3 sha256=3357bc0f54927fbdd2f9644601c5b3996a9fff79a72d35d5665f089808479d30 bytes=35176 stage-cleanup=pass result=pass
+verified_lifecycle=event=save-r2-readback-acknowledged sha256=a65b52e0d65d1683085232ff7ffdb0e4ca65fbaa93cd0674d0905d538a248a28 ack-save-sha256=a65b52e0d65d1683085232ff7ffdb0e4ca65fbaa93cd0674d0905d538a248a28 bytes=35176 generation=1 readback=exact result=pass
+verified_lifecycle=event=guest-r3-host-save-r2 sha256=a65b52e0d65d1683085232ff7ffdb0e4ca65fbaa93cd0674d0905d538a248a28 generation=1 guest-media=r3 host-ack=r2 result=pass
+verified_lifecycle=event=instance-destroyed
+verified_lifecycle=process_b_pass=muhtari_api8_process_b: loads=1 frame=3 video=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225 pcm=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f battery=full-span-r3 host-save=r2 result=pass
+verified_lifecycle=event=b-exit status=0
+event=selected-save-r2 bytes=35176 sha256=a65b52e0d65d1683085232ff7ffdb0e4ca65fbaa93cd0674d0905d538a248a28 ack-sha256=fe2e6fc7b1cf26ac302dedae72db6fbaa3ca1d7dc011c1dfc31f3803dcf1be69
+event=supervisor-success route=source result=pass
+<end of output>
+Test time =   0.68 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[event=supervisor-success route=source result=pass]
+"muhtari_api8_source_fresh_process" end time: Nov 11 11:17 EST
+"muhtari_api8_source_fresh_process" time elapsed: 00:00:00
+----------------------------------------------------------
+
+8/45 Testing: muhtari_api8_source_oracle_controls
+8/45 Test: muhtari_api8_source_oracle_controls
+Command: "/bin/sh" "<checkout>/tests/muhtari_fresh_process_oracle_controls.sh" "<checkout>/build/muhtari-api8/muhtari_api8_consumer" "<checkout>/tests/muhtari_fresh_process_supervisor.sh"
+Directory: <checkout>/build/muhtari-api8
+"muhtari_api8_source_oracle_controls" start time: Nov 11 11:17 EST
+Output:
+----------------------------------------------------------
+muhtari_api8_source_oracle_controls: frame,video,audio,media,capability denied result=pass
+<end of output>
+Test time =   1.76 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_api8_source_oracle_controls: frame,video,audio,media,capability denied result=pass]
+"muhtari_api8_source_oracle_controls" end time: Nov 11 11:17 EST
+"muhtari_api8_source_oracle_controls" time elapsed: 00:00:01
+----------------------------------------------------------
+
+9/45 Testing: muhtari_api8_supervisor_controls
+9/45 Test: muhtari_api8_supervisor_controls
+Command: "/bin/sh" "<checkout>/tests/muhtari_supervisor_controls.sh" "<checkout>/tests/muhtari_fresh_process_supervisor.sh" "<checkout>/build/muhtari-api8/muhtari_api8_consumer"
+Directory: <checkout>/build/muhtari-api8
+"muhtari_api8_supervisor_controls" start time: Nov 11 11:17 EST
+Output:
+----------------------------------------------------------
+muhtari_api8_supervisor_controls: lifecycle,ordering,custody,cleanup faults rejected result=pass
+<end of output>
+Test time =  15.49 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_api8_supervisor_controls: lifecycle,ordering,custody,cleanup faults rejected result=pass]
+"muhtari_api8_supervisor_controls" end time: Nov 11 11:17 EST
+"muhtari_api8_supervisor_controls" time elapsed: 00:00:15
+----------------------------------------------------------
+
+10/45 Testing: muhtari_api8_validator_smoke
+10/45 Test: muhtari_api8_validator_smoke
+Command: "/opt/homebrew/bin/cmake" "-DRESULT_CASES=muhtari-api8-validator-smoke" "-P" "<checkout>/cmake/ValidateRequiredResults.cmake"
+Directory: <checkout>/build/muhtari-api8
+"muhtari_api8_validator_smoke" start time: Nov 11 11:17 EST
+Output:
+----------------------------------------------------------
+-- muhtari_api8_validator_smoke: positive source-and-installed pair accepted; smoke does not qualify
+<end of output>
+Test time =   0.14 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_api8_validator_smoke: positive source-and-installed pair accepted]
+"muhtari_api8_validator_smoke" end time: Nov 11 11:17 EST
+"muhtari_api8_validator_smoke" time elapsed: 00:00:00
+----------------------------------------------------------
+
+11/45 Testing: muhtari_api8_result_controls
+11/45 Test: muhtari_api8_result_controls
+Command: "/opt/homebrew/bin/cmake" "-DPROJECT_ROOT=<checkout>" "-P" "<checkout>/tests/muhtari_api8_result_controls.cmake"
+Directory: <checkout>/build/muhtari-api8
+"muhtari_api8_result_controls" start time: Nov 11 11:17 EST
+Output:
+----------------------------------------------------------
+-- api8 evidence mutation rejected for intended reason: rehashed-installed-muhtari-archive (source-installed-identity-mismatch-muhtari_normalized_sha256)
+-- api8 pair mutation rejected for intended reason: fixture-identity-claims-not-in-ctest-log (source-fixture-report-log-identity-mismatch)
+-- api8 pair mutation rejected for intended reason: checkpoint-claims-not-in-ctest-log (source-ctest-log-lifecycle-mismatch)
+-- api8 evidence mutation rejected: installed-muhtari-reference-points-to-source-build (installed-artifact-route-reference-mismatch-muhtari_ref)
+-- api8 evidence mutation rejected: installed-muhtari-archive-symlink-to-source-build (installed-artifact-muhtari_ref)
+-- api8 target mutation rejected for intended reason: linux-arm64-is-unselected (source-unselected-target-platform-architecture)
+-- api8 target mutation rejected for intended reason: darwin-x86-64-is-unselected (source-unselected-target-platform-architecture)
+-- api8 mixed target pair rejected for intended reason: linux-source-darwin-installed (source-installed-identity-mismatch-platform)
+-- api8 mixed target pair rejected for intended reason: darwin-source-linux-installed (source-installed-identity-mismatch-platform)
+-- api8 target mutation rejected for intended reason: linux-historical-version (source-identity-or-status-muhtari_version)
+-- api8 target mutation rejected for intended reason: linux-historical-source (installed-identity-or-status-muhtari_source_revision)
+-- api8 target mutation rejected for intended reason: linux-wrong-api (source-identity-or-status-api_revision)
+-- api8 target mutation rejected for intended reason: linux-wrong-abi (installed-identity-or-status-api_abi)
+-- api8 target mutation rejected for intended reason: linux-wrong-behavior (source-identity-or-status-behavior_revision)
+-- api8 target mutation rejected for intended reason: linux-wrong-state-format (installed-identity-or-status-state_format)
+-- api8 target mutation rejected for intended reason: linux-wrong-profile (source-identity-or-status-profile)
+-- api8 target mutation rejected for intended reason: linux-wrong-configuration (installed-identity-or-status-configuration)
+-- api8 target mutation rejected for intended reason: linux-wrong-checkpoint-digest (source-checkpoint-close-reopen-report-mismatch)
+-- api8 target mutation rejected for intended reason: linux-stale-run (installed-identity-or-status-run_id)
+-- api8 target mutation rejected for intended reason: linux-cancelled-ctest (source-identity-or-status-ctest_signal)
+-- api8 target mutation rejected for intended reason: linux-ctest-timeout (installed-identity-or-status-ctest_timed_out)
+-- api8 target mutation rejected for intended reason: linux-wrong-literal (source-identity-or-status-replay_pcm_sha256)
+-- api8 target mutation rejected for intended reason: linux-installed-fixture-claim-without-log (installed-fixture-report-log-identity-mismatch)
+-- api8 target artifact rejected for intended reason: linux-focused-inventory (installed-test-not-registered-executed-passing-or-junit-not-run-muhtari_api8_installed_oracle_controls)
+-- api8 target artifact rejected for intended reason: linux-cancelled-junit-test (installed-test-not-registered-executed-passing-or-junit-not-run-muhtari_api8_profile)
+-- api8 target artifact rejected for intended reason: linux-child-process-failure (installed-ctest-process-not-successful)
+-- api8 target mutation rejected for intended reason: darwin-historical-version (source-identity-or-status-muhtari_version)
+-- api8 target mutation rejected for intended reason: darwin-historical-source (installed-identity-or-status-muhtari_source_revision)
+-- api8 target mutation rejected for intended reason: darwin-wrong-api (source-identity-or-status-api_revision)
+-- api8 target mutation rejected for intended reason: darwin-wrong-abi (installed-identity-or-status-api_abi)
+-- api8 target mutation rejected for intended reason: darwin-wrong-behavior (source-identity-or-status-behavior_revision)
+-- api8 target mutation rejected for intended reason: darwin-wrong-state-format (installed-identity-or-status-state_format)
+-- api8 target mutation rejected for intended reason: darwin-wrong-profile (source-identity-or-status-profile)
+-- api8 target mutation rejected for intended reason: darwin-wrong-configuration (installed-identity-or-status-configuration)
+-- api8 target mutation rejected for intended reason: darwin-wrong-checkpoint-digest (source-checkpoint-close-reopen-report-mismatch)
+-- api8 target mutation rejected for intended reason: darwin-stale-run (installed-identity-or-status-run_id)
+-- api8 target mutation rejected for intended reason: darwin-cancelled-ctest (source-identity-or-status-ctest_signal)
+-- api8 target mutation rejected for intended reason: darwin-ctest-timeout (installed-identity-or-status-ctest_timed_out)
+-- api8 target mutation rejected for intended reason: darwin-wrong-literal (source-identity-or-status-replay_pcm_sha256)
+-- api8 target mutation rejected for intended reason: darwin-installed-fixture-claim-without-log (installed-fixture-report-log-identity-mismatch)
+-- api8 target artifact rejected for intended reason: darwin-focused-inventory (installed-test-not-registered-executed-passing-or-junit-not-run-muhtari_api8_installed_oracle_controls)
+-- api8 target artifact rejected for intended reason: darwin-cancelled-junit-test (installed-test-not-registered-executed-passing-or-junit-not-run-muhtari_api8_profile)
+-- api8 target artifact rejected for intended reason: darwin-child-process-failure (installed-ctest-process-not-successful)
+-- api8 evidence mutation rejected: duplicate-route-key (source-identity-or-status-route)
+-- api8 evidence mutation rejected: wrong-run-id (installed-identity-or-status-run_id)
+-- api8 evidence mutation rejected: failed-ctest (source-identity-or-status-ctest_exit_status)
+-- api8 evidence mutation rejected: timed-out-process (installed-identity-or-status-ctest_timed_out)
+-- api8 evidence mutation rejected: absolute-private-artifact-ref (source-artifact-route-reference-mismatch-libfuturo_ref)
+-- api8 evidence mutation rejected: missing-a-exit (installed-ctest-log-lifecycle-mismatch)
+-- api8 evidence mutation rejected: reordered-checkpoint-and-import (source-ctest-log-lifecycle-mismatch)
+-- api8 evidence mutation rejected: missing-semantic-invalid-refusal (installed-ctest-log-lifecycle-mismatch)
+-- api8 evidence mutation rejected: duplicate-refusal (source-ctest-log-lifecycle-mismatch)
+-- api8 evidence mutation rejected: duplicate-test-result (installed-test-result-missing-or-duplicate-muhtari_api8_profile)
+-- api8 evidence mutation rejected: wrong-source-installed-fixture-identity (installed-fixture-report-log-identity-mismatch)
+-- api8 evidence mutation rejected: swapped-route (source-identity-or-status-route)
+-- api8 evidence mutation rejected: missing-pre-rename-recovery (installed-ctest-log-lifecycle-mismatch)
+-- api8 evidence mutation rejected: wrong-replay-audio (installed-ctest-log-lifecycle-mismatch)
+-- api8 evidence mutation rejected: wrong-replay-frame (source-ctest-log-lifecycle-mismatch)
+-- api8 evidence mutation rejected: wrong-replay-video (installed-ctest-log-lifecycle-mismatch)
+-- api8 evidence mutation rejected: wrong-full-span-literal (source-identity-or-status-replay_battery)
+-- api8 evidence mutation rejected: wrong-effective-options (installed-identity-or-status-effective_options)
+-- api8 evidence mutation rejected: wrong-pending-boundary (source-identity-or-status-snapshot_boundary)
+-- api8 evidence mutation rejected: wrong-replay-battery-digest (installed-identity-or-status-replay_battery_sha256)
+-- api8 evidence mutation rejected: missing-current-test-registration (source-junit-count-does-not-match-selected-test-inventory)
+-- api8 evidence mutation rejected: disabled-current-test-registration (source-test-not-registered-executed-passing-or-junit-not-run-muhtari_api8_profile)
+-- api8 evidence mutation rejected: junit-skipped-current-test (installed-junit-not-complete-passing)
+-- api8 evidence mutation rejected for intended reason: junit-count-does-not-match-selected-test-inventory (source-junit-count-does-not-match-selected-test-inventory)
+-- api8 evidence mutation rejected: process-timeout-current-test (installed-ctest-process-not-successful)
+-- api8 evidence mutation rejected: current-log-failure (source-ctest-log-or-wrong-oracle-control)
+-- api8 evidence mutation rejected: missing-wrong-oracle-controls (installed-ctest-log-or-wrong-oracle-control)
+-- api8 evidence mutation rejected: current-archive-bytes-mismatch (installed-artifact-muhtari_ref)
+-- api8 evidence mutation rejected: swapped-source-core-archive (installed-artifact-muhtari_ref)
+-- api8 evidence mutation rejected: swapped-source-consumer (installed-artifact-consumer_ref)
+-- api8 evidence mutation rejected: report-identity-hash (source-report-identity-digest-mismatch)
+-- muhtari_api8_result_controls: positive pair accepted; evidence mutations rejected result=pass
+<end of output>
+Test time =  10.09 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_api8_result_controls: positive pair accepted]
+"muhtari_api8_result_controls" end time: Nov 11 11:17 EST
+"muhtari_api8_result_controls" time elapsed: 00:00:10
+----------------------------------------------------------
+
+12/45 Testing: muhtari_api8_relocated_consumer
+12/45 Test: muhtari_api8_relocated_consumer
+Command: "/bin/sh" "<checkout>/tests/installed-consumer/relocate-muhtari-api8.sh" "<checkout>/build/muhtari-api8"
+Directory: <checkout>/build/muhtari-api8
+"muhtari_api8_relocated_consumer" start time: Nov 11 11:17 EST
+Output:
+----------------------------------------------------------
+-- Install configuration: "Debug"
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/libnesturbator.a
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/include/nesturbator.h
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/cmake/nesturbator/nesturbatorTargets.cmake
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/cmake/nesturbator/nesturbatorTargets-debug.cmake
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/cmake/nesturbator/nesturbatorConfig.cmake
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/cmake/nesturbator/nesturbatorConfigVersion.cmake
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/pkgconfig/nesturbator.pc
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/LICENSE
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/liblibfuturo.a
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/include/libfuturo/libfuturo.h
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/cmake/libfuturo/libfuturoTargets.cmake
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/cmake/libfuturo/libfuturoTargets-debug.cmake
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/cmake/libfuturo/libfuturoConfigVersion.cmake
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/share/licenses/libfuturo/LICENSE
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/libmuhtari.a
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/include/muhtari.h
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/cmake/muhtari/muhtariTargets.cmake
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/cmake/muhtari/muhtariTargets-debug.cmake
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/cmake/muhtari/muhtariConfig.cmake
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/lib/cmake/muhtari/muhtariConfigVersion.cmake
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/share/licenses/muhtari/LICENSE
+-- Installing: <scratch>/libfuturo-muhtari-api8-relocate.1gUHwJbM/original-stage/prefix/share/licenses/muhtari/THIRD-PARTY-NOTICES.md
+muhtari_api8_relocated_consumer: route=installed tests=6 result=pass report=installed-route.report report_sha256=sha256:72cea5dbae7e1cd36d94cc96eeae3d6ce0fec30c04b08fa97321876d02d17caf run_id=api8-20261111T161705Z-49282
+<end of output>
+Test time =   4.69 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_api8_relocated_consumer: route=installed tests=6 result=pass]
+"muhtari_api8_relocated_consumer" end time: Nov 11 11:17 EST
+"muhtari_api8_relocated_consumer" time elapsed: 00:00:04
+----------------------------------------------------------
+
+13/45 Testing: muhtari_api8_package_modes
+13/45 Test: muhtari_api8_package_modes
+Command: "/opt/homebrew/bin/cmake" "-DPROJECT_ROOT=<checkout>" "-DPACKAGE_TEST_ROOT=<checkout>/build/muhtari-api8" "-DPACKAGE_C_COMPILER=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang" "-DPACKAGE_OSX_ARCHITECTURES=arm64" "-DPACKAGE_OSX_SYSROOT=/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk" "-DPACKAGE_API8_BUILD=<checkout>/build/muhtari-api8" "-DPACKAGE_API8_PREFIX=<checkout>/build/muhtari-api8-prefix" "-P" "<checkout>/cmake/ExpectMuhtariApi8Package.cmake"
+Directory: <checkout>/build/muhtari-api8
+"muhtari_api8_package_modes" start time: Nov 11 11:17 EST
+Output:
+----------------------------------------------------------
+-- muhtari_api8_package_modes: default-off=api8-selector,invalid=reject api7=exact-metadata api8=exact-metadata foreign-archive=config-rejected foreign-config=redirect-rejected result=pass
+<end of output>
+Test time =  19.01 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_api8_package_modes: default-off=api8-selector,invalid=reject api7=exact-metadata api8=exact-metadata foreign-archive=config-rejected foreign-config=redirect-rejected result=pass]
+"muhtari_api8_package_modes" end time: Nov 11 11:18 EST
+"muhtari_api8_package_modes" time elapsed: 00:00:19
+----------------------------------------------------------
+
+14/45 Testing: muhtari_api8_contract
+14/45 Test: muhtari_api8_contract
+Command: "/opt/homebrew/bin/cmake" "-P" "<checkout>/cmake/CheckContract.cmake"
+Directory: <checkout>/build/muhtari-api8
+"muhtari_api8_contract" start time: Nov 11 11:18 EST
+Output:
+----------------------------------------------------------
+-- contract traceability: shared obligations, snapshot identity/epoch/capability controls, battery limits, and literal consumer evidence are linked
+-- muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and recovery limits verified
+-- muhtari_api8_documentation_contract: exact profile, fixture, pending-page route, host custody, and limits verified
+<end of output>
+Test time =   0.09 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and recovery limits verified]
+"muhtari_api8_contract" end time: Nov 11 11:18 EST
+"muhtari_api8_contract" time elapsed: 00:00:00
+----------------------------------------------------------
+
+15/45 Testing: muhtari_api8_docs_contract
+15/45 Test: muhtari_api8_docs_contract
+Command: "/opt/homebrew/bin/cmake" "-DPROJECT_ROOT=<checkout>" "-P" "<checkout>/tests/muhtari-api8-docs-contract.cmake"
+Directory: <checkout>/build/muhtari-api8
+"muhtari_api8_docs_contract" start time: Nov 11 11:18 EST
+Output:
+----------------------------------------------------------
+-- muhtari_api8_docs_contract: valid baseline accepted; duplicate and hidden headings/claims rejected
+<end of output>
+Test time =   0.43 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_api8_docs_contract: valid baseline accepted]
+"muhtari_api8_docs_contract" end time: Nov 11 11:18 EST
+"muhtari_api8_docs_contract" time elapsed: 00:00:00
+----------------------------------------------------------
+
+16/45 Testing: muhtari_api8_native_route_contract
+16/45 Test: muhtari_api8_native_route_contract
+Command: "/opt/homebrew/bin/cmake" "-DPROJECT_ROOT=<checkout>" "-DBUILD_DIR=<checkout>/build/muhtari-api8" "-P" "<checkout>/tests/muhtari_native_route_contract.cmake"
+Directory: <checkout>/build/muhtari-api8
+"muhtari_api8_native_route_contract" start time: Nov 11 11:18 EST
+Output:
+----------------------------------------------------------
+-- muhtari_api8_native_route_contract: selectors, private Linux POSIX declarations, and mutation controls verified (Linux syntax controls=deferred-to-linux-target)
+<end of output>
+Test time =   0.12 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_api8_native_route_contract: selectors, private Linux POSIX declarations, and mutation controls verified]
+"muhtari_api8_native_route_contract" end time: Nov 11 11:18 EST
+"muhtari_api8_native_route_contract" time elapsed: 00:00:00
+----------------------------------------------------------
+
+17/45 Testing: muhtari_api8_workflow_contract
+17/45 Test: muhtari_api8_workflow_contract
+Command: "/opt/homebrew/bin/cmake" "-DPROJECT_ROOT=<checkout>" "-P" "<checkout>/tests/muhtari-api8-workflow-contract.cmake"
+Directory: <checkout>/build/muhtari-api8
+"muhtari_api8_workflow_contract" start time: Nov 11 11:18 EST
+Output:
+----------------------------------------------------------
+-- muhtari_api8_workflow_contract: positive baseline and 27 structural mutations rejected
+<end of output>
+Test time =   0.18 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_api8_workflow_contract: positive baseline and 27 structural mutations rejected]
+"muhtari_api8_workflow_contract" end time: Nov 11 11:18 EST
+"muhtari_api8_workflow_contract" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Nov 11 11:18 EST
+
+muhtari-api8-contract =   0.83 sec*proc
+
+muhtari-api8-evidence =  25.71 sec*proc
+
+muhtari-api8-fixture =   0.03 sec*proc
+
+muhtari-api8-fresh-process =   2.44 sec*proc
+
+muhtari-api8-installed =   4.69 sec*proc
+
+muhtari-api8-profile =  19.28 sec*proc
+
+muhtari-api8-snapshot =   0.02 sec*proc

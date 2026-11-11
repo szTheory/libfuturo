@@ -1,0 +1,3 @@
+kind|name|applicability|outcome|detail|registered|enabled|executed|proof|result_ref
+required|source_muhtari_api8_fresh_process|required|passed|report_sha256=sha256:63ee4c78d552f8070b6abfaf4c6be86068a5043f10cabba93ae91acd8798d58b;route-bound-artifacts-and-current-ctest|TRUE|TRUE|TRUE|TRUE|source-route.report,source-route-report-identity.txt
+required|installed_muhtari_api8_fresh_process|required|passed|report_sha256=sha256:72cea5dbae7e1cd36d94cc96eeae3d6ce0fec30c04b08fa97321876d02d17caf;route-bound-artifacts-and-current-ctest|TRUE|TRUE|TRUE|TRUE|installed-route.report,installed-route-report-identity.txt

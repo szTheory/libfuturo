@@ -1,0 +1,6 @@
+route=source-build
+libfuturo=artifacts/source-build/liblibfuturo.a
+nesturbator=artifacts/source-build/libnesturbator.a
+muhtari=artifacts/source-build/libmuhtari.a
+consumer=artifacts/source-build/muhtari_api8_consumer
+resolution=source-build-targets-only

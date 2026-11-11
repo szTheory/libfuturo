@@ -1,0 +1,5 @@
+libfuturo=lib/liblibfuturo.a
+nesturbator=lib/libnesturbator.a
+muhtari=lib/libmuhtari.a
+resolution=only-moved-prefix
+source-and-build-fallback=unavailable-during-configure-build-ctest

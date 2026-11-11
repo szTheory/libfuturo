@@ -5,17 +5,17 @@ milestone_name: Muhtari API 8 Linux Qualification
 current_phase: 16
 current_phase_name: Muhtari API 8 Linux Qualification
 status: executing
-stopped_at: Completed 16-03-PLAN.md; Plan 16-04 next
-last_updated: "2026-11-11T14:59:56.293Z"
+stopped_at: Plan 16-04 local qualification recorded; native Linux and hosted source/ref gates remain open
+last_updated: "2026-11-11T16:36:00.000Z"
 last_activity: 2026-11-11
-last_activity_desc: Plan 16-03 workflow contract and scoped native guidance completed; hosted and full-route qualification remain with Plan 16-04.
-state_head: 87811d55cd96fac0d837eb0d28df30bbc7ae4a0f
+last_activity_desc: Full macOS API 8 and API 7 regressions passed; final docs contracts pass on macOS and Ubuntu/CMake 3.28; native Linux CI has no matching remote source ref.
+state_head: 079499f3a506f26fcb3a38e16e08ff252e174b19
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 4
   completed_plans: 3
-  percent: 0
+  percent: 75
 ---
 
 # Project State
@@ -31,14 +31,14 @@ See: [shared project context](../../PROJECT.md), [active roadmap](ROADMAP.md), [
 
 Phase: 16 (Muhtari API 8 Linux Qualification) — EXECUTING
 Plan: 4 of 4
-Status: Ready to execute
-Last activity: 2026-11-11 — Plan 16-03 completed; Plan 16-04 owns full-route and hosted qualification.
+Status: Local macOS qualification complete; native Linux and hosted source/ref gates remain open
+Last activity: 2026-11-11 — Plan 16-04 local routes and CMake 3.28 contracts recorded; exact hosted path is unavailable.
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [███████░░░] 75%
 
 ## Performance Metrics
 
-- Active v1.9: 0 completed phases; 0 planned/completed executable plans; no execution duration yet.
+- Active v1.9: Phase 16 in progress; 3/4 plans complete; Plan 16-04 has passing local macOS routes and a pending native Linux/hosted gate.
 - Completed v1.8: 1 phase, 5 plans, 13 tasks and 9/9 requirements; source and installed API 8 suites passed at their recorded macOS arm64 identity. The audit found no in-scope gaps.
 - Earlier completed milestones: v1.4 (4 plans), v1.5 (4), v1.6 (6 including Phase 13.1), and v1.7 (4). Historical timing and per-plan evidence remain in their archived summaries and milestone records.
 - Independent Quick 261109-ela closed the API 7 steady-advance metadata refusal/cleanup gap; it did not requalify a canonical route or change milestone progress.
@@ -54,7 +54,7 @@ Progress: [░░░░░░░░░░] 0%
 
 ### Decisions
 
-- v1.9 has one complete vertical Phase 16, continuing after completed Phase 15. Ignore the known init resolver's stale root v1.2 latest-completed value; do not rewrite unrelated workstream history.
+- v1.9 has one vertical Phase 16, continuing after completed Phase 15. Ignore the known init resolver's stale root v1.2 latest-completed value; do not rewrite unrelated workstream history.
 - Select Muhtari v0.12.0/source `363b2e338f69ad7a71c4c7df93f76eea6e6fed0a`, API 8/ABI 1/behavior 6/state format 1, `muhtari-ntsc-v2`, `muhtari-ntsc-battery-diagnostic`, and the existing generated HSC/SaveKey fixture and literal replay vector. Linux/x86_64 uses the feasibility-proven Ubuntu 24.04 environment; retain macOS arm64 API 8 at the same new identity plus API 7/default-off regressions.
 - Reuse the Docker feasibility result: strict C17 needed POSIX declarations before system headers; a temporary `_POSIX_C_SOURCE=200809L` correction passed the sampled source and relocated-consumer checks. Implement the smallest portable correction and only necessary route/evidence helpers; the prototype is not product qualification.
 - Phase 16 discussion selected a Linux-only file-scope feature macro before all headers, a dedicated single-job API 8 Linux workflow, pinned checkout/read-only permissions, and the existing full literal/refusal oracles. The comparison of alternatives and primary references are preserved in [16-DISCUSSION-LOG.md](phases/16-muhtari-api-8-linux-qualification/16-DISCUSSION-LOG.md) and [16-CONTEXT.md](phases/16-muhtari-api-8-linux-qualification/16-CONTEXT.md).
@@ -67,17 +67,21 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 16]: Archive report references must match the exact source-build or moved-prefix artifacts; installed package configs stay under the moved prefix, and symlink-backed evidence paths are rejected.
 - [Phase 16]: The recurring API 8 Linux job accepts only the unfiltered canonical command in one least-privilege Ubuntu 24.04 job.
 - [Phase 16]: Native support guidance records the selected v0.12.0 route and keeps browser v0.11.1 evidence separate and explicit about pending qualification.
+- [Phase 16 Plan 16-04]: Full macOS arm64 API 8 source/installed routes and API 7/default-off regression passed at `079499f3a506f26fcb3a38e16e08ff252e174b19`; the native Linux/x86_64 full route is not yet qualified.
+- [Phase 16 Plan 16-04]: CMake 3.28 rejected zero-length leading-space regexes in the documentation validator; explicit space scanning fixes it. Focused documentation contracts pass on both macOS and Ubuntu 24.04/CMake 3.28.
+- [Phase 16 Plan 16-04]: ARM-host Docker x86_64 emulation timed out in the supervisor controls and is diagnostic only; it is not Linux qualification and the timeout was not extended or retried.
+- [Hosted CI]: A repository name and unrelated PR do not establish an exact-source route. The local `079499f` commit is absent from `szTheory/libfuturo`; no matching machine-state ref or API 8 Linux workflow exists in the open browser-host PR. See [16-HOSTED-CI.md](phases/16-muhtari-api-8-linux-qualification/16-HOSTED-CI.md).
 
 ### Pending Todos
 
-- Continue authorized Phase 16 implementation, review and verification through the remaining plans.
-- Run the exact-source Linux workflow through the existing authorized GitHub repository/PR path in Plan 16-04; prior browser-host runs are not Linux API 8 evidence.
+- Resume Phase 16's exact-source hosted and native Linux checks only when a matching remote ref containing the API 8 Linux workflow is established; do not repeat unchanged GitHub discovery.
+- Continue the next independent project-owned roadmap outcome while this route-local hosted gate is unresolved.
 
 ### Blockers/Concerns
 
-- CI-01 remains pending until a passing exact-source hosted Linux run. Plan 16-04 owns that run through the existing GitHub repository/PR trigger path; no hosted result is claimed here.
+- CI-01 remains pending: the checkout has no Git remote, the final local commit is absent from the connected repository, and the only open PR is the unrelated browser-host candidate. The maintainer must establish the intended source/ref mapping before the agent can run the hosted workflow; no user UAT is required.
 - The separate Nesturbator v1.3 gameplay route remains blocked on its own release-bound receipt and qualification evidence. It is not a prerequisite for Phase 16 and no stop is lifted here.
-- v1.8 is completed and audited only at its recorded Muhtari v0.11.1/local macOS arm64 identity. The v0.12.0 full source/installed routes and API 7 regression remain unrun product checks for Plan 16-04.
+- v1.8 remains completed and audited at its recorded Muhtari v0.11.1/local macOS arm64 identity. The selected v0.12.0 macOS source/installed routes and API 7 regression now pass; native Linux remains pending.
 - Native cores remain trusted in-process. Orderly restart evidence does not establish crash containment, abrupt-exit/power-loss recovery, uncertain post-rename recovery, authentication or portable snapshots.
 
 ## Deferred Items
@@ -86,10 +90,10 @@ Historical scope exclusions remain exclusions, not open v1.9 debt. Additional pr
 
 ## Session Continuity
 
-**Last session:** 2026-11-11T14:59:56.245Z
-**Stopped At:** Completed 16-03-PLAN.md; Plan 16-04 next
-**Next actor:** Root performs the independent Plan 16-03 review, then OpenGSD executes Plan 16-04; no maintainer-run UAT is needed.
-**Next command:** `$gsd-execute-phase 16 --ws machine-state --auto` — run Plan 16-04's full source/installed acceptance and exact-source hosted Linux qualification.
-**Resume File:** .planning/workstreams/machine-state/phases/16-muhtari-api-8-linux-qualification/16-04-PLAN.md
+**Last session:** 2026-11-11T16:36:00.000Z
+**Stopped At:** Plan 16-04 local evidence recorded; hosted source/ref mapping is unresolved.
+**Next actor:** Root continues independent project-owned roadmap work. The maintainer acts only if it is necessary to establish the remote branch/PR mapping for CI-01; no maintainer-run UAT is needed.
+**Next command:** To be set after selecting the next independent milestone; resume hosted CI only after the source/ref mapping changes.
+**Resume File:** .planning/workstreams/machine-state/phases/16-muhtari-api-8-linux-qualification/16-HOSTED-CI.md
 
-The Phase 16 context and discussion log preserve the fan-out results, choices, tradeoffs and primary references. Plan 16-03's workflow contract and scoped guidance are committed; full v0.12.0 source/installed acceptance and hosted Linux qualification remain pending in Plan 16-04.
+The Phase 16 context and discussion log preserve the fan-out results, choices, tradeoffs and primary references. Local source/installed acceptance and the exact hosted-path blocker are preserved in Plan 16-04 artifacts. The phase remains incomplete while native Linux and hosted CI are pending.
