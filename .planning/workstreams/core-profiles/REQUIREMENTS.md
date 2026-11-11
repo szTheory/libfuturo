@@ -14,7 +14,7 @@
 
 ### Installed consumer and compatibility
 
-- [ ] **CONS-01**: Independent source-build and relocated installed consumers prove the exact PAL metadata and generated-fixture video/audio/timing oracle through only public LibFuturo APIs; their evidence binds the exact Muhtari release, profile, configuration, fixture, binaries and run results.
+- [x] **CONS-01**: Independent source-build and relocated installed consumers prove the exact PAL metadata and generated-fixture video/audio/timing oracle through only public LibFuturo APIs; their evidence binds the exact Muhtari release, profile, configuration, fixture, binaries and run results.
 - [x] **COMPAT-01**: Existing Muhtari API 7/default-off behavior and the API 8 `muhtari-ntsc-v2` snapshot route continue to pass their canonical regressions; snapshots remain unsupported for the PAL profile.
 - [ ] **CI-01**: The existing canonical API 8 check and required result validator include the PAL source and relocated-installed route on the selected macOS arm64 and Linux/x86_64 targets, with no scenario retry or duplicate CI job. Hosted evidence must bind the exact current source and workflow ref.
 
@@ -44,7 +44,7 @@
 | PROFILE-01 | Phase 1 | Complete |
 | PROFILE-02 | Phase 1 | Complete |
 | PROFILE-03 | Phase 1 | Complete |
-| CONS-01 | Phase 1 | Pending |
+| CONS-01 | Phase 1 | Complete |
 | COMPAT-01 | Phase 1 | Complete |
 | CI-01 | Phase 2 | Pending |
 | DOC-01 | Phase 2 | Pending |
