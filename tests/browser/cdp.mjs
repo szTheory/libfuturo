@@ -1488,6 +1488,10 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
     if (loaded.progress !== 0 || loaded.loads !== 1) {
       throw new Error("lifecycle fixture crossed an unexpected public load boundary");
     }
+    // `last_selection` becomes "loaded" before asynchronous battery restore lookup finishes.
+    // Wait until the file-read/restore transition releases the Start control before clicking it.
+    await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => !value.file_read_pending, "lifecycle fixture restore preparation");
     await clickTrusted(cdp, "#start-session");
     try {
       await waitForValue(cdp, "window.LibFuturoHost.report()",
@@ -1499,20 +1503,36 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
         const moduleObject = window.Module;
         const names = ["_lfweb_copy_media", "_lfweb_last_media_status",
           "_lfweb_media_extent", "_lfweb_media_generation_low",
-          "_lfweb_media_generation_high"];
+          "_lfweb_media_generation_high", "_lfweb_progress",
+          "_lfweb_last_advance_status"];
         const media = Object.fromEntries(names.map(name => [name, typeof moduleObject?.[name]]));
         const call = name => typeof moduleObject?.[name] === "function"
           ? moduleObject[name]() : null;
         return {
-          host,
+          host: host && {
+            ready: host.ready,
+            last_selection: host.last_selection,
+            file_read_pending: host.file_read_pending,
+            start_attempts: host.start_attempts,
+            started: host.started,
+            paused: host.paused,
+            advances: host.advances,
+            audio_context_state: host.audio_context_state,
+            audio_resume_pending: host.audio_resume_pending,
+            audio_graph_rms: host.audio_graph_rms,
+            progress: host.progress,
+          },
           status: document.querySelector("#status")?.textContent ?? null,
-          media_exports: media,
+          exports: media,
           last_media_status: call("_lfweb_last_media_status"),
           media_extent: call("_lfweb_media_extent"),
-          progress: call("_lfweb_progress"),
+          native_progress: call("_lfweb_progress"),
+          last_advance_status: call("_lfweb_last_advance_status"),
         };
       })()`);
-      throw new Error(`${error.message}; lifecycle start diagnostics: ${JSON.stringify(diagnostics)}`);
+      const failure = new Error(`${error.message}; lifecycle start diagnostics captured in browser report`);
+      failure.lifecycleStartDiagnostics = diagnostics;
+      throw failure;
     }
 
     const protocolResponse = await fetch(`http://127.0.0.1:${browserPort}/json/protocol`, {
@@ -2681,6 +2701,9 @@ async function main() {
       },
     };
     result.status = "browser-failed";
+    if (error?.lifecycleStartDiagnostics) {
+      result.lifecycle_start_diagnostics = error.lifecycleStartDiagnostics;
+    }
     process.exitCode = 1;
   }
   const reportPath = process.env.LIBFUTURO_BROWSER_REPORT;
