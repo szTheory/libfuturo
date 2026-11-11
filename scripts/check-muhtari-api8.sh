@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
+. "$ROOT_DIR/scripts/source-worktree-fingerprint.sh"
 
 usage() {
   printf '%s\n' \
@@ -36,7 +37,8 @@ require_command() {
   fi
 }
 
-for required_tool in uname date cmake ctest git grep awk sed cat cp mkdir dirname mv; do
+for required_tool in uname date cmake ctest git grep awk sed cat cp mkdir dirname mv \
+    mktemp readlink xargs; do
   require_command "$required_tool"
 done
 
@@ -202,6 +204,7 @@ if [[ -z "$FOCUS" ]]; then
     muhtari_api8_validator_smoke
     muhtari_api8_relocated_consumer
     muhtari_api8_result_controls
+    muhtari_api8_source_fingerprint_controls
     muhtari_api8_workflow_contract
   )
   MISSING_API8_TESTS=()
@@ -385,30 +388,7 @@ if [[ -z "$FOCUS" ]]; then
       printf '%s\n' 'error: API 8 CMake RANLIB is missing or not executable' >&2
       return 1
     fi
-    fingerprint=$(
-      {
-        git -C "$ROOT_DIR" diff --binary HEAD -- CMakeLists.txt \
-          cmake/MuhtariProbe.cmake src/muhtari_adapter.c \
-          cmake/ValidateRequiredResults.cmake cmake/ValidateMuhtariApi8Results.cmake \
-          scripts/check-muhtari-api8.sh tests/installed-consumer \
-          tests/muhtari_fresh_process_supervisor.sh \
-          tests/muhtari_fresh_process_oracle_controls.sh \
-          tests/muhtari_api8_result_controls.cmake \
-          tests/muhtari_native_route_contract.cmake
-        for changed_file in tests/installed-consumer/relocate-muhtari-api8.sh \
-            tests/installed-consumer/relocate-muhtari-api8-consumer-stage.sh \
-            cmake/MuhtariProbe.cmake src/muhtari_adapter.c \
-            cmake/ValidateMuhtariApi8Results.cmake \
-            tests/muhtari_api8_result_controls.cmake \
-            tests/muhtari_native_route_contract.cmake; do
-          if [ -f "$ROOT_DIR/$changed_file" ] &&
-             ! git -C "$ROOT_DIR" ls-files --error-unmatch "$changed_file" >/dev/null 2>&1; then
-            printf '%s\n' "$changed_file"
-            cat "$ROOT_DIR/$changed_file"
-          fi
-        done
-      } | sha256_stream
-    )
+    fingerprint=$(source_worktree_fingerprint "$ROOT_DIR")
     build_fingerprint=$(cat "$BUILD_DIR/CMakeCache.txt" "$BUILD_DIR/compile_commands.json" | sha256_stream)
     source_hash=$(sha256_file "$artifact_root/liblibfuturo.a")
     nesturbator_hash=$(sha256_file "$artifact_root/libnesturbator.a")

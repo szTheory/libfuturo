@@ -750,6 +750,20 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
     TIMEOUT 60)
 
   add_test(
+    NAME muhtari_api8_source_fingerprint_controls
+    COMMAND /bin/sh
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/muhtari_api8_source_fingerprint_controls.sh")
+  file(APPEND "${_required_tests}"
+    "muhtari_api8_source_fingerprint_controls\n")
+  file(APPEND "${_muhtari_api8_required_tests}"
+    "muhtari_api8_source_fingerprint_controls\n")
+  set_tests_properties(muhtari_api8_source_fingerprint_controls PROPERTIES
+    LABELS "muhtari-api8-contract"
+    PASS_REGULAR_EXPRESSION
+      "muhtari_api8_source_fingerprint_controls: tracked=6 staged=covered untracked=6 ignored=covered stable=true outside=excluded fail-closed=true sentinel=hidden result=pass"
+    TIMEOUT 120)
+
+  add_test(
     NAME muhtari_api8_relocated_consumer
     COMMAND /bin/sh
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer/relocate-muhtari-api8.sh"
