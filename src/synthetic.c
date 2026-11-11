@@ -29,9 +29,10 @@ static const char k_nesturbator_profile_id[] = "nesturbator-ntsc-v1";
 #endif
 #if defined(LF_HAS_MUHTARI)
 #if LF_MUHTARI_API_REVISION == 8
-static const char k_muhtari_profile_id[] = "muhtari-ntsc-v2";
+static const char k_muhtari_ntsc_profile_id[] = "muhtari-ntsc-v2";
+static const char k_muhtari_pal_profile_id[] = "muhtari-pal-v1";
 #else
-static const char k_muhtari_profile_id[] = "muhtari-ntsc-v1";
+static const char k_muhtari_ntsc_profile_id[] = "muhtari-ntsc-v1";
 #endif
 #endif
 
@@ -88,10 +89,31 @@ static int is_nesturbator_profile(const char *profile_id) {
 
 static int is_muhtari_profile(const char *profile_id) {
 #if defined(LF_HAS_MUHTARI)
-  return profile_id != NULL && strcmp(profile_id, k_muhtari_profile_id) == 0;
+  if (profile_id == NULL) {
+    return 0;
+  }
+  if (strcmp(profile_id, k_muhtari_ntsc_profile_id) == 0) {
+    return 1;
+  }
+#if LF_MUHTARI_API_REVISION == 8
+  return strcmp(profile_id, k_muhtari_pal_profile_id) == 0;
+#else
+  return 0;
+#endif
 #else
   (void)profile_id;
   return 0;
+#endif
+}
+
+static lf_muhtari_profile muhtari_profile_for_id(const char *profile_id) {
+#if defined(LF_HAS_MUHTARI) && LF_MUHTARI_API_REVISION == 8
+  return strcmp(profile_id, k_muhtari_pal_profile_id) == 0
+             ? LF_MUHTARI_PROFILE_PAL
+             : LF_MUHTARI_PROFILE_NTSC;
+#else
+  (void)profile_id;
+  return LF_MUHTARI_PROFILE_NTSC;
 #endif
 }
 
@@ -281,7 +303,8 @@ lf_status lf_get_profile(const char *profile_id, const char *configuration_id,
 #endif
 #if defined(LF_HAS_MUHTARI)
   if (is_muhtari_profile(profile_id)) {
-    return lf_muhtari_query_profile(configuration_id, out);
+    return lf_muhtari_query_profile(muhtari_profile_for_id(profile_id),
+                                    configuration_id, out);
   }
 #endif
   return LF_INVALID_ARGUMENT;
@@ -302,8 +325,10 @@ lf_status lf_get_capability(const char *profile_id,
   }
 #if defined(LF_HAS_MUHTARI)
   if (is_muhtari_profile(profile_id)) {
+    const lf_muhtari_profile muhtari_profile =
+        muhtari_profile_for_id(profile_id);
     const lf_status status = lf_muhtari_resolve_configuration(
-        configuration_id, &muhtari_configuration);
+        muhtari_profile, configuration_id, &muhtari_configuration);
     if (status != LF_OK) {
       return status;
     }
@@ -312,9 +337,11 @@ lf_status lf_get_capability(const char *profile_id,
       case LF_CAP_BOUNDED_EXECUTION:
       case LF_CAP_SOFTWARE_VIDEO:
       case LF_CAP_AUDIO:
-        break;
+        *supported = 1U;
+        return LF_OK;
       case LF_CAP_IN_MEMORY_MEDIA_COPY:
-        if (muhtari_configuration ==
+        if (muhtari_profile == LF_MUHTARI_PROFILE_NTSC &&
+            muhtari_configuration ==
             LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC) {
           *supported = 1U;
           return LF_OK;
@@ -322,7 +349,8 @@ lf_status lf_get_capability(const char *profile_id,
         return LF_UNSUPPORTED;
       case LF_CAP_SNAPSHOT:
 #if LF_MUHTARI_API_REVISION == 8
-        if (muhtari_configuration ==
+        if (muhtari_profile == LF_MUHTARI_PROFILE_NTSC &&
+            muhtari_configuration ==
             LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC) {
           *supported = 1U;
           return LF_OK;
@@ -420,7 +448,8 @@ lf_status lf_create(const char *profile_id, const lf_create_options *options,
     instance->owner_kind = LF_OWNER_MUHTARI;
     {
       const lf_status status = lf_muhtari_create(
-          allocate, deallocate, allocator_context, &instance->muhtari);
+          muhtari_profile_for_id(profile_id), allocate, deallocate,
+          allocator_context, &instance->muhtari);
       if (status != LF_OK) {
         deallocate(allocator_context, instance);
         return status;

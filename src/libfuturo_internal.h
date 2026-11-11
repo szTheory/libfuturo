@@ -5,13 +5,19 @@
 
 typedef struct lf_muhtari_state lf_muhtari_state;
 
+typedef enum lf_muhtari_profile {
+  LF_MUHTARI_PROFILE_NTSC = 0,
+  LF_MUHTARI_PROFILE_PAL = 1
+} lf_muhtari_profile;
+
 #if !defined(LF_WEB_BUILD)
 typedef struct lf_nesturbator_state lf_nesturbator_state;
 #endif
 
 typedef enum lf_muhtari_configuration {
   LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT = 0,
-  LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC = 1
+  LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC = 1,
+  LF_MUHTARI_CONFIGURATION_PAL_JOYSTICK_DEFAULT = 2
 } lf_muhtari_configuration;
 
 #if !defined(LF_WEB_BUILD)
@@ -59,10 +65,13 @@ lf_status lf_test_get_nesturbator_restore_attempts(
 #endif
 
 lf_status lf_muhtari_resolve_configuration(
-    const char *configuration_id, lf_muhtari_configuration *out);
-lf_status lf_muhtari_query_profile(const char *configuration_id,
+    lf_muhtari_profile profile, const char *configuration_id,
+    lf_muhtari_configuration *out);
+lf_status lf_muhtari_query_profile(lf_muhtari_profile profile,
+                                   const char *configuration_id,
                                    lf_profile *out);
-lf_status lf_muhtari_create(lf_allocate_fn allocate,
+lf_status lf_muhtari_create(lf_muhtari_profile profile,
+                            lf_allocate_fn allocate,
                              lf_deallocate_fn deallocate,
                              void *allocator_context,
                              lf_muhtari_state **out);
