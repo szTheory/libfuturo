@@ -669,6 +669,9 @@ static LFProductionViewResult lf_compare_production_geometry(
 }
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
   (void)notification;
+  if (self.testProductionView) {
+    lf_append_test_progress(@"app-start: did-finish-launching\n");
+  }
   [self startHost];
 }
 - (void)blockGuestCallForDrainTest {
@@ -1091,6 +1094,9 @@ static LFProductionViewResult lf_compare_production_geometry(
     return;
   }
   _didStart = YES;
+  if (self.testProductionView) {
+    lf_append_test_progress(@"app-start: host-initialization=begin\n");
+  }
   if (self.testDrainMode != LFHostTestDrainModeNone) {
     _testDrainRelease = dispatch_semaphore_create(0);
   }
@@ -1992,6 +1998,52 @@ static LFProductionViewResult lf_compare_production_geometry(
         (void)frame;
         (void)audioSamples;
         (void)capacity;
+        const char *eventName = NULL;
+        switch (event) {
+          case LFHostSessionEventAdvanceStarted:
+            eventName = "advance-started";
+            break;
+          case LFHostSessionEventAdvanceFinished:
+            eventName = "advance-finished";
+            break;
+          case LFHostSessionEventInstanceDestroyed:
+            eventName = "instance-destroyed";
+            break;
+          case LFHostSessionEventContentReleased:
+            eventName = "content-released";
+            break;
+          case LFHostSessionEventInstanceCreated:
+            eventName = "instance-created";
+            break;
+          case LFHostSessionEventLoadStarted:
+            eventName = "load-started";
+            break;
+          case LFHostSessionEventLoadFinished:
+            eventName = "load-finished";
+            break;
+          case LFHostSessionEventOutputBuffersAllocated:
+            eventName = "output-buffers-allocated";
+            break;
+          case LFHostSessionEventLoadAccepted:
+            eventName = "load-accepted";
+            break;
+          case LFHostSessionEventInputSampled:
+            eventName = "input-sampled";
+            break;
+          case LFHostSessionEventCoreAdvanceStarted:
+            eventName = "core-advance-started";
+            break;
+          case LFHostSessionEventOutputBuffersReleased:
+            eventName = "output-buffers-released";
+            break;
+          case LFHostSessionEventFrameInvalidationScheduled:
+            eventName = "frame-invalidation-scheduled";
+            break;
+        }
+        if (eventName != NULL) {
+          lf_append_test_progress([NSString
+              stringWithFormat:@"session-event=%s\n", eventName]);
+        }
         if (event != LFHostSessionEventInputSampled) {
           return;
         }
@@ -2020,6 +2072,9 @@ static LFProductionViewResult lf_compare_production_geometry(
         !strongSelf.testPanelFlow && !strongSelf.testCliRetry &&
         !strongSelf.testSchedulerRetry &&
         strongSelf.testDrainMode == LFHostTestDrainModeNone;
+    if (strongSelf.testProductionView) {
+      lf_append_test_progress(@"production-view: audio-init=begin\n");
+    }
     LFAudioOutput *audioOutput =
         enableAudioOutput
             ? [[LFAudioOutput alloc]
@@ -2027,6 +2082,11 @@ static LFProductionViewResult lf_compare_production_geometry(
                   requirePlaybackEvidence:strongSelf.testProductionView
                   lockFreeCheckOverride:nil]
             : nil;
+    if (strongSelf.testProductionView) {
+      lf_append_test_progress([NSString
+          stringWithFormat:@"production-view: audio-init=returned object=%d\n",
+                               audioOutput != nil]);
+    }
     lf_live_audio_output = audioOutput;
     __block __weak LFHostSession *weakSession = nil;
     LFHostClock clock = nil;
@@ -2034,6 +2094,9 @@ static LFProductionViewResult lf_compare_production_geometry(
         !strongSelf->_testSchedulerFaultApplied) {
       clock = ^uint64_t{ return UINT64_MAX; };
       strongSelf->_testSchedulerFaultApplied = YES;
+    }
+    if (strongSelf.testProductionView) {
+      lf_append_test_progress(@"production-view: session-init=begin\n");
     }
     LFHostSession *session = [[LFHostSession alloc]
         initWithFrameHandler:^(LFHostFrame *frame) {
@@ -2062,12 +2125,20 @@ static LFProductionViewResult lf_compare_production_geometry(
              observer:observer
       outputAllocator:allocator
           audioOutput:audioOutput];
+    if (strongSelf.testProductionView) {
+      lf_append_test_progress([NSString
+          stringWithFormat:@"production-view: session-init=returned object=%d\n",
+                               session != nil]);
+    }
     weakSession = session;
     strongSelf->_session = session;
     [session setAudioMuted:strongSelf->_audioMuted];
     [session setInputButtons:strongSelf.testProductionView
                                  ? UINT32_C(0x0001)
                                  : strongSelf->_inputState.buttons];
+    if (strongSelf.testProductionView) {
+      lf_append_test_progress(@"production-view: open-call=begin\n");
+    }
     [session openContentAtPath:path completion:^(BOOL success, NSError *error) {
       LFHostApplicationDelegate *completedSelf = weakSelf;
       if (completedSelf == nil || completedSelf->_session != weakSession ||
@@ -2116,6 +2187,9 @@ static LFProductionViewResult lf_compare_production_geometry(
       }
       [completedSelf showOpenError:error];
     }];
+    if (strongSelf.testProductionView) {
+      lf_append_test_progress(@"production-view: open-call=returned\n");
+    }
   };
   LFHostSession *previousSession = _session;
   _session = nil;
@@ -2906,8 +2980,36 @@ static void lf_append_test_progress(NSString *line) {
   (void)close(descriptor);
 }
 
+static void lf_configure_early_test_progress(int argc,
+                                             const char *argv[]) {
+  BOOL isProductionViewSmoke = NO;
+  for (int index = 1; index < argc; ++index) {
+    if (strcmp(argv[index], "--test-production-view") == 0) {
+      isProductionViewSmoke = YES;
+      break;
+    }
+  }
+  if (!isProductionViewSmoke) {
+    return;
+  }
+
+  for (int index = 1; index + 1 < argc; ++index) {
+    if (strcmp(argv[index], "--test-result-file") != 0) {
+      continue;
+    }
+    NSString *resultPath = [NSString stringWithUTF8String:argv[index + 1]];
+    if (resultPath != nil && resultPath.length > 0U) {
+      lf_test_progress_path =
+          [resultPath stringByAppendingString:@".progress"];
+      lf_append_test_progress(@"app-start: main-entered\n");
+    }
+    return;
+  }
+}
+
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
+    lf_configure_early_test_progress(argc, argv);
     NSString *contentPath = nil;
     NSArray<NSString *> *testFailurePaths = nil;
     NSString *testRetryPath = nil;
@@ -2923,6 +3025,8 @@ int main(int argc, const char *argv[]) {
                             &testCliRetry, &testSchedulerRetry, &testDrainMode,
                             &closeAfterPresentations, &testResultPath,
                             &testProductionView)) {
+      lf_append_test_progress([NSString
+          stringWithFormat:@"app-start: arguments=rejected argc=%d\n", argc]);
       (void)fprintf(stderr,
                     "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view]] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path]\n");
       return EXIT_FAILURE;
@@ -2936,17 +3040,35 @@ int main(int argc, const char *argv[]) {
     if ((testPanelFlow || testCliRetry || testSchedulerRetry ||
          testProductionView || testDrainMode != LFHostTestDrainModeNone) &&
         testResultPath != nil) {
-      lf_test_progress_path = [testResultPath stringByAppendingString:@".progress"];
+      lf_test_progress_path =
+          [testResultPath stringByAppendingString:@".progress"];
+    }
+    if (testProductionView) {
+      lf_append_test_progress(@"app-start: arguments=accepted mode=production-view\n");
     }
     lf_test_drain_mode = testDrainMode;
+    if (testProductionView) {
+      lf_append_test_progress(@"app-start: appkit-load=begin\n");
+    }
     if (!NSApplicationLoad()) {
-      (void)fprintf(stderr, "The native application environment is unavailable.\n");
+      if (testProductionView) {
+        lf_append_test_progress(@"app-start: appkit-load=failed\n");
+      }
+      (void)fprintf(stderr,
+                    "The native application environment is unavailable.\n");
       return EXIT_FAILURE;
     }
     NSApplication *application = NSApp;
     if (application == nil) {
-      (void)fprintf(stderr, "The native application environment is unavailable.\n");
+      if (testProductionView) {
+        lf_append_test_progress(@"app-start: appkit-instance=missing\n");
+      }
+      (void)fprintf(stderr,
+                    "The native application environment is unavailable.\n");
       return EXIT_FAILURE;
+    }
+    if (testProductionView) {
+      lf_append_test_progress(@"app-start: appkit-load=passed\n");
     }
     LFHostApplicationDelegate *delegate =
         [[LFHostApplicationDelegate alloc] init];
