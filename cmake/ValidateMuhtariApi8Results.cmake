@@ -101,14 +101,12 @@ function(api8_validate_route root report_path expected_route expected_run_id out
         "route|${expected_route}"
         "run_id|${expected_run_id}"
         "result|pass"
-        "platform|Darwin"
-        "architecture|arm64"
         "api_revision|8"
         "api_abi|1"
         "behavior_revision|6"
         "state_format|1"
-        "muhtari_version|0.11.1"
-        "muhtari_source_revision|d58f125297c4d63a7a8108112a5eafff6f53a76a"
+        "muhtari_version|0.12.0"
+        "muhtari_source_revision|363b2e338f69ad7a71c4c7df93f76eea6e6fed0a"
         "profile|muhtari-ntsc-v2"
         "configuration|muhtari-ntsc-battery-diagnostic"
         "effective_options|none"
@@ -134,6 +132,18 @@ function(api8_validate_route root report_path expected_route expected_run_id out
         break()
       endif()
     endforeach()
+  endif()
+  if(_ok)
+    api8_unique_value("${_report}" platform _platform _platform_unique)
+    api8_unique_value("${_report}" architecture _architecture _architecture_unique)
+    if(NOT _platform_unique OR NOT _architecture_unique)
+      set(_ok FALSE)
+      set(_reason "identity-or-status-platform-architecture")
+    elseif(NOT ((_platform STREQUAL "Linux" AND _architecture STREQUAL "x86_64") OR
+        (_platform STREQUAL "Darwin" AND _architecture STREQUAL "arm64")))
+      set(_ok FALSE)
+      set(_reason "unselected-target-platform-architecture")
+    endif()
   endif()
   if(_ok)
     foreach(_key IN ITEMS source_commit source_worktree_fingerprint build_fingerprint fixture_bytes
@@ -229,10 +239,16 @@ function(api8_validate_route root report_path expected_route expected_run_id out
           set(_reason "invalid-ctest-inventory")
         endif()
       elseif(_name STREQUAL "ctest_junit")
+        if(expected_route STREQUAL "installed")
+          set(_expected_test_count 6)
+        else()
+          set(_expected_test_count 7)
+        endif()
         if(NOT _artifact MATCHES "<testsuite" OR
-            _artifact MATCHES "failures=\"[1-9]" OR
-            _artifact MATCHES "skipped=\"[1-9]" OR
-            _artifact MATCHES "disabled=\"[1-9]")
+            NOT _artifact MATCHES "tests=\"${_expected_test_count}\"" OR
+            NOT _artifact MATCHES "failures=\"0\"" OR
+            NOT _artifact MATCHES "skipped=\"0\"" OR
+            NOT _artifact MATCHES "disabled=\"0\"")
           set(_ok FALSE)
           set(_reason "junit-not-complete-passing")
         endif()
@@ -308,10 +324,20 @@ function(api8_validate_route root report_path expected_route expected_run_id out
           set(_found FALSE)
         endif()
       endif()
+      string(REGEX MATCHALL
+        "<testcase[^>]*name=\"${_test}\"[^>]*>" _junit_cases "${_junit}")
+      list(LENGTH _junit_cases _junit_case_count)
+      set(_junit_case_pass FALSE)
+      if(_junit_case_count EQUAL 1)
+        list(GET _junit_cases 0 _junit_case)
+        if(_junit_case MATCHES "status=\"run\"")
+          set(_junit_case_pass TRUE)
+        endif()
+      endif()
       if(NOT _found OR NOT _junit MATCHES "name=\"${_test}\"" OR
-          NOT _log MATCHES "${_test}")
+          NOT _junit_case_pass OR NOT _log MATCHES "${_test}")
         set(_ok FALSE)
-        set(_reason "test-not-registered-executed-passing-${_test}")
+        set(_reason "test-not-registered-executed-passing-or-junit-not-run-${_test}")
         break()
       endif()
       api8_report_has_once("${_report}" "test_result=${_test}\\|passed" _result_once)
@@ -619,6 +645,16 @@ function(api8_validate_pair root source_report installed_report run_id output_ok
 endfunction()
 
 function(api8_create_smoke_fixture root route report_path)
+  if(ARGC GREATER 3)
+    set(platform "${ARGV3}")
+  else()
+    set(platform Darwin)
+  endif()
+  if(ARGC GREATER 4)
+    set(architecture "${ARGV4}")
+  else()
+    set(architecture arm64)
+  endif()
   set(_route_root "${root}/${route}")
   file(MAKE_DIRECTORY "${_route_root}/artifacts")
   set(_checkpoint_bytes 46176)
@@ -642,17 +678,28 @@ function(api8_create_smoke_fixture root route report_path)
       string(APPEND _contents "]}")
     elseif(_name STREQUAL "ctest_junit")
       if(route STREQUAL "source")
-        set(_contents "<testsuite tests=\"7\" failures=\"0\" skipped=\"0\" disabled=\"0\"><testcase name=\"muhtari_api8_profile\"/><testcase name=\"muhtari_api8_fixture_boundary\"/><testcase name=\"muhtari_api8_fixture_oracle_controls\"/><testcase name=\"muhtari_api8_snapshot_contract\"/><testcase name=\"muhtari_api8_source_fresh_process\"/><testcase name=\"muhtari_api8_source_oracle_controls\"/><testcase name=\"muhtari_api8_supervisor_controls\"/></testsuite>")
+        set(_junit_tests muhtari_api8_profile muhtari_api8_fixture_boundary
+          muhtari_api8_fixture_oracle_controls muhtari_api8_snapshot_contract
+          muhtari_api8_source_fresh_process muhtari_api8_source_oracle_controls
+          muhtari_api8_supervisor_controls)
       else()
-        set(_contents "<testsuite tests=\"6\" failures=\"0\" skipped=\"0\" disabled=\"0\"><testcase name=\"muhtari_api8_profile\"/><testcase name=\"muhtari_api8_fixture_boundary\"/><testcase name=\"muhtari_api8_fixture_oracle_controls\"/><testcase name=\"muhtari_api8_snapshot_contract\"/><testcase name=\"muhtari_api8_installed_fresh_process\"/><testcase name=\"muhtari_api8_installed_oracle_controls\"/></testsuite>")
+        set(_junit_tests muhtari_api8_profile muhtari_api8_fixture_boundary
+          muhtari_api8_fixture_oracle_controls muhtari_api8_snapshot_contract
+          muhtari_api8_installed_fresh_process muhtari_api8_installed_oracle_controls)
       endif()
+      list(LENGTH _junit_tests _junit_test_count)
+      set(_contents "<testsuite tests=\"${_junit_test_count}\" failures=\"0\" skipped=\"0\" disabled=\"0\">")
+      foreach(_junit_test IN LISTS _junit_tests)
+        string(APPEND _contents "<testcase name=\"${_junit_test}\" status=\"run\"/>")
+      endforeach()
+      string(APPEND _contents "</testsuite>")
     elseif(_name STREQUAL "ctest_log")
       set(_contents "100% tests passed, 0 tests failed\nmuhtari_api8_profile muhtari_api8_fixture_boundary muhtari_api8_fixture_oracle_controls muhtari_api8_snapshot_contract muhtari_api8_${route}_fresh_process muhtari_api8_${route}_oracle_controls muhtari_api8_supervisor_controls\nmuhtari_api8_${route}_oracle_controls: frame,video,audio,media,capability denied result=pass")
     elseif(_name STREQUAL "ctest_process_facts")
       set(_contents "exit_status=0\nsignal=none\ntimed_out=no\n")
     elseif(_name STREQUAL "package_resolution")
       if(route STREQUAL "installed")
-        set(_contents "libfuturo-archive=lib/liblibfuturo.a\nnesturbator-archive=lib/libnesturbator.a\nmuhtari-enabled=TRUE\nmuhtari-api=8\nmuhtari-version=0.11.1\nmuhtari-source=d58f125297c4d63a7a8108112a5eafff6f53a76a\n")
+        set(_contents "libfuturo-archive=lib/liblibfuturo.a\nnesturbator-archive=lib/libnesturbator.a\nmuhtari-enabled=TRUE\nmuhtari-api=8\nmuhtari-version=0.12.0\nmuhtari-source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\n")
       else()
         set(_contents "resolution=source-build-targets-only\n")
       endif()
@@ -672,7 +719,7 @@ function(api8_create_smoke_fixture root route report_path)
     set("_ref_${_name}" "${route}/artifacts/${_name}.dat")
     set("_hash_${_name}" "sha256:${_hash}")
   endforeach()
-  set(_report "format=libfuturo-muhtari-api8-route-v1\nroute=${route}\nrun_id=api8-smoke\nresult=pass\nsource_commit=0123456789abcdef0123456789abcdef01234567\nsource_worktree_fingerprint=sha256:1111111111111111111111111111111111111111111111111111111111111111\nbuild_fingerprint=sha256:4444444444444444444444444444444444444444444444444444444444444444\nplatform=Darwin\narchitecture=arm64\napi_revision=8\napi_abi=1\nbehavior_revision=6\nstate_format=1\nmuhtari_version=0.11.1\nmuhtari_source_revision=d58f125297c4d63a7a8108112a5eafff6f53a76a\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\nfixture_bytes=16512\nfixture_sha256=sha256:2222222222222222222222222222222222222222222222222222222222222222\nfixture_generator_ref=${_ref_fixture_generator}\nfixture_generator_sha256=${_hash_fixture_generator}\nfixture_base_ref=${_ref_fixture_base}\nfixture_base_sha256=${_hash_fixture_base}\ncheckpoint_bytes=46176\ncheckpoint_sha256=sha256:3333333333333333333333333333333333333333333333333333333333333333\nlibfuturo_ref=${_ref_libfuturo}\nlibfuturo_sha256=${_hash_libfuturo}\nnesturbator_ref=${_ref_nesturbator}\nnesturbator_sha256=${_hash_nesturbator}\nmuhtari_ref=${_ref_muhtari}\nmuhtari_sha256=${_hash_muhtari}\nconsumer_ref=${_ref_consumer}\nconsumer_sha256=${_hash_consumer}\nsupervisor_ref=${_ref_supervisor}\nsupervisor_sha256=${_hash_supervisor}\nprocess_tree_helper_ref=${_ref_process_tree_helper}\nprocess_tree_helper_sha256=${_hash_process_tree_helper}\noracle_controls_ref=${_ref_oracle_controls}\noracle_controls_sha256=${_hash_oracle_controls}\nctest_inventory_ref=${_ref_ctest_inventory}\nctest_inventory_sha256=${_hash_ctest_inventory}\nctest_junit_ref=${_ref_ctest_junit}\nctest_junit_sha256=${_hash_ctest_junit}\nctest_log_ref=${_ref_ctest_log}\nctest_log_sha256=${_hash_ctest_log}\nctest_process_facts_ref=${_ref_ctest_process_facts}\nctest_process_facts_sha256=${_hash_ctest_process_facts}\npackage_resolution_ref=${_ref_package_resolution}\npackage_resolution_sha256=${_hash_package_resolution}\nlink_audit_ref=${_ref_link_audit}\nlink_audit_sha256=${_hash_link_audit}\nctest_exit_status=0\nctest_signal=none\nctest_timed_out=no\nisolation=checkout,build unavailable during downstream configure,build,ctest\n")
+  set(_report "format=libfuturo-muhtari-api8-route-v1\nroute=${route}\nrun_id=api8-smoke\nresult=pass\nsource_commit=0123456789abcdef0123456789abcdef01234567\nsource_worktree_fingerprint=sha256:1111111111111111111111111111111111111111111111111111111111111111\nbuild_fingerprint=sha256:4444444444444444444444444444444444444444444444444444444444444444\nplatform=${platform}\narchitecture=${architecture}\napi_revision=8\napi_abi=1\nbehavior_revision=6\nstate_format=1\nmuhtari_version=0.12.0\nmuhtari_source_revision=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\nfixture_bytes=16512\nfixture_sha256=sha256:2222222222222222222222222222222222222222222222222222222222222222\nfixture_generator_ref=${_ref_fixture_generator}\nfixture_generator_sha256=${_hash_fixture_generator}\nfixture_base_ref=${_ref_fixture_base}\nfixture_base_sha256=${_hash_fixture_base}\ncheckpoint_bytes=46176\ncheckpoint_sha256=sha256:3333333333333333333333333333333333333333333333333333333333333333\nlibfuturo_ref=${_ref_libfuturo}\nlibfuturo_sha256=${_hash_libfuturo}\nnesturbator_ref=${_ref_nesturbator}\nnesturbator_sha256=${_hash_nesturbator}\nmuhtari_ref=${_ref_muhtari}\nmuhtari_sha256=${_hash_muhtari}\nconsumer_ref=${_ref_consumer}\nconsumer_sha256=${_hash_consumer}\nsupervisor_ref=${_ref_supervisor}\nsupervisor_sha256=${_hash_supervisor}\nprocess_tree_helper_ref=${_ref_process_tree_helper}\nprocess_tree_helper_sha256=${_hash_process_tree_helper}\noracle_controls_ref=${_ref_oracle_controls}\noracle_controls_sha256=${_hash_oracle_controls}\nctest_inventory_ref=${_ref_ctest_inventory}\nctest_inventory_sha256=${_hash_ctest_inventory}\nctest_junit_ref=${_ref_ctest_junit}\nctest_junit_sha256=${_hash_ctest_junit}\nctest_log_ref=${_ref_ctest_log}\nctest_log_sha256=${_hash_ctest_log}\nctest_process_facts_ref=${_ref_ctest_process_facts}\nctest_process_facts_sha256=${_hash_ctest_process_facts}\npackage_resolution_ref=${_ref_package_resolution}\npackage_resolution_sha256=${_hash_package_resolution}\nlink_audit_ref=${_ref_link_audit}\nlink_audit_sha256=${_hash_link_audit}\nctest_exit_status=0\nctest_signal=none\nctest_timed_out=no\nisolation=checkout,build unavailable during downstream configure,build,ctest\n")
   string(REPLACE
     "checkpoint_bytes=46176\ncheckpoint_sha256=sha256:3333333333333333333333333333333333333333333333333333333333333333"
     "checkpoint_bytes=${_checkpoint_bytes}\ncheckpoint_sha256=sha256:${_checkpoint_digest}"

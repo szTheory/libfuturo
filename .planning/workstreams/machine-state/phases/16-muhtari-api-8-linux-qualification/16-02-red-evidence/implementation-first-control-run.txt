@@ -1,0 +1,13 @@
+Command: cmake -DPROJECT_ROOT=. -P tests/muhtari_api8_result_controls.cmake
+Exit code: 1
+
+CMake Error at tests/muhtari_api8_result_controls.cmake:103 (message):
+  target control linux-arm64-is-unselected expected rejection
+  'unselected-target-platform-architecture', got valid=FALSE
+  reason='source-unselected-target-platform-architecture'
+Call Stack (most recent call first):
+  tests/muhtari_api8_result_controls.cmake:214 (assert_target_field_mutation)
+
+Assessment: the validator rejected the unsupported Linux/arm64 tuple as intended;
+the control incorrectly expected the unqualified helper reason instead of the
+`source-` prefix added by `api8_validate_pair`.

@@ -1,0 +1,9 @@
+Command: cmake -DPROJECT_ROOT=. -P tests/muhtari_api8_result_controls.cmake
+Exit code: 1
+
+The validator rejected the changed installed fixture identity. The control expected
+`installed-source-installed-identity-mismatch-fixture_sha256`, while the pair
+validator correctly returned `source-installed-identity-mismatch-fixture_sha256`.
+
+Assessment: pair-level identity disagreements are reported without a route prefix;
+the expected-reason assertion must reflect the validator's public reason contract.
