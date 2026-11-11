@@ -1,46 +1,43 @@
 ---
 phase: 16-muhtari-api-8-linux-qualification
-reviewed: 2026-11-11T15:03:01Z
+reviewed: 2026-11-11T15:19:51Z
 depth: deep
-files_reviewed: 7
+files_reviewed: 8
 files_reviewed_list:
   - .github/workflows/muhtari-api8-linux.yml
   - cmake/CheckMuhtariApi8Workflow.cmake
   - tests/muhtari-api8-workflow-contract.cmake
+  - tests/muhtari-api8-docs-contract.cmake
   - CMakeLists.txt
   - scripts/check-muhtari-api8.sh
   - docs/muhtari-profile.md
   - cmake/ValidateMuhtariDocs.cmake
 findings:
   critical: 0
-  warning: 1
+  warning: 0
   info: 0
-  total: 1
+  total: 0
   necessity: 0
-status: issues_found
+status: clean
 ---
 
 # Phase 16-03: Code Review Report
 
-**Reviewed:** 2026-11-11T15:03:01Z  
-**Depth:** deep  
-**Files Reviewed:** 7  
-**Status:** issues_found
+**Reviewed:** 2026-11-11T15:19:51Z
+**Depth:** deep
+**Files Reviewed:** 8
+**Status:** clean
 
 ## Summary
 
-The Linux workflow is narrowly scoped, read-only, pinned, time-bounded, and invokes the complete canonical command. Its structural checker and mutations cover the requested workflow changes. The documentation validator separates the native and browser identities, but it validates only the first matching H2 section for each identity and can miss later duplicate sections with contradictory claims.
+The Linux workflow is narrowly scoped, read-only, pinned, time-bounded, and invokes the complete canonical command. Its structural checker and mutations cover the requested workflow changes. The documentation validator checks unique API 8 and browser headings and excludes HTML comments, fenced blocks, and indented code using visual-column whitespace handling before asserting section identity. The controls cover duplicate headings, hidden headings, invalid fence closers, and hidden section claims with spaces and mixed tab stops. CTest and the canonical full-route inventory include this contract. Root reports the direct mutation contract and CheckContract passed. No open findings remain.
 
 ## Narrative Findings (AI reviewer)
 
-### WR-01 (WARNING): Duplicate profile sections can evade identity checks
-
-**File:** `cmake/ValidateMuhtariDocs.cmake:30-47, 51-69`
-**Issue:** The validator uses `string(FIND)` to select the first occurrence of each H2 heading, then checks only the text up to the next H2. It does not require either heading to be unique or inspect later matching sections. A second `## API 8 ... snapshot qualification` section placed after the browser section can claim the historical v0.11.1/source identity without entering either checked section; the global profile assertions do not reject those old identity strings. The docs contract can therefore pass while the same document contains a contradictory API 8 identity.
-**Fix:** Require each identity heading to occur exactly once at an actual H2 line, or validate every section with that heading. Add a mutation control that appends a duplicate API 8 section with the historical identity and requires rejection.
+No findings.
 
 ---
 
-_Reviewed: 2026-11-11T15:03:01Z_  
-_Reviewer: the agent (gsd-code-reviewer)_  
+_Reviewed: 2026-11-11T15:19:51Z_
+_Reviewer: the agent (gsd-code-reviewer)_
 _Depth: deep_
