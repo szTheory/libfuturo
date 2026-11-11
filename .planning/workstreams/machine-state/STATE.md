@@ -4,17 +4,17 @@ milestone: v1.9
 milestone_name: Muhtari API 8 Linux Qualification
 current_phase: 16
 current_phase_name: Muhtari API 8 Linux Qualification
-status: planning
-stopped_at: Phase 16 discussion complete; all recommendations and exact evidence boundaries are recorded. Planning is next.
-last_updated: "2026-11-11T12:13:52.418Z"
+status: executing
+stopped_at: Completed 16-02-PLAN.md
+last_updated: "2026-11-11T13:55:05.266Z"
 last_activity: 2026-11-11
-last_activity_desc: Phase 16 discussion completed with C/POSIX, CI and adversarial codebase reviews; context is recorded, planning is next.
-state_head: 27d8857bea85883b18789674451e27b70f722635
+last_activity_desc: Plan 16-02 completed; Phase 16 execution continues.
+state_head: ea18ce0496056d1400756cee2a361ec965ef0fdc
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 4
-  completed_plans: 0
+  completed_plans: 2
   percent: 0
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: [shared project context](../../PROJECT.md), [active roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [machine-state knowledge](../../notes/machine-state-knowledge.md). Completed milestone decisions and evidence live in [MILESTONES.md](MILESTONES.md) and the [v1.8 archive](milestones/v1.8-ROADMAP.md), [requirements](milestones/v1.8-REQUIREMENTS.md), and [audit](milestones/v1.8-MILESTONE-AUDIT.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 16 — qualify the exact Muhtari v0.12.0/API 8 battery-backed snapshot route on Linux/x86_64 through source and relocated installed consumers, with recurring CI and retained compatibility regressions.
+**Current focus:** Phase 16 — Muhtari API 8 Linux Qualification
 
 ## Current Position
 
-Phase: 16 (Muhtari API 8 Linux Qualification) — READY TO EXECUTE
-Plan: Not started (TBD during phase planning)
-Status: Ready for Phase 16 planning
-Last activity: 2026-11-11 — Phase 16 discussion completed with C/POSIX, CI and adversarial codebase reviews; context is recorded, planning is next.
+Phase: 16 (Muhtari API 8 Linux Qualification) — EXECUTING
+Plan: 3 of 4
+Status: Ready to execute
+Last activity: 2026-11-11 — Plan 16-02 completed; Phase 16 execution continues.
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -42,6 +42,12 @@ Progress: [░░░░░░░░░░] 0%
 - Completed v1.8: 1 phase, 5 plans, 13 tasks and 9/9 requirements; source and installed API 8 suites passed at their recorded macOS arm64 identity. The audit found no in-scope gaps.
 - Earlier completed milestones: v1.4 (4 plans), v1.5 (4), v1.6 (6 including Phase 13.1), and v1.7 (4). Historical timing and per-plan evidence remain in their archived summaries and milestone records.
 - Independent Quick 261109-ela closed the API 7 steady-advance metadata refusal/cleanup gap; it did not requalify a canonical route or change milestone progress.
+
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 16 P02 | 38min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -54,10 +60,12 @@ Progress: [░░░░░░░░░░] 0%
 - Keep `./scripts/check-muhtari-api8.sh` without arguments as the complete local/CI API 8 route and `./scripts/check.sh` as the API 7/default-off macOS regression. Focus modes sample only. No scenario retry, duplicate broad research or new production dependency is required.
 - Hosts retain checkpoint/save I/O and durable acknowledgment. A captures R2 then commits R3 and exits orderly; fresh B imports R3 before work, restores R2 and preserves host R3 through refusals/pre-rename failure until explicit successful commit and exact reopen/readback. Generation checks are receiver-local.
 - Standing authorization covers in-scope implementation, agent-run verification, review and recurring hosted LibFuturo CI. No sibling operations, hardware, broader support/portability/durability/authentication claim, software tag, release or publication is selected.
+- [Phase 16]: Only native Darwin/arm64 and Linux/x86_64 pairs pinned to Muhtari v0.12.0 are admissible.
+- [Phase 16]: Validator acceptance requires complete JUnit execution facts and source/installed artifact agreement; smoke fixtures are not product qualification.
 
 ### Pending Todos
 
-- Create executable Phase 16 plans, then continue authorized implementation, review and verification.
+- Continue authorized Phase 16 implementation, review and verification through the remaining plans.
 - Establish the authorized LibFuturo GitHub execution path for recurring Linux CI. Local Docker implementation and qualification can proceed independently; do not ask the maintainer to reproduce automated checks.
 
 ### Blockers/Concerns
@@ -73,10 +81,10 @@ Historical scope exclusions remain exclusions, not open v1.9 debt. Additional pr
 
 ## Session Continuity
 
-**Last session:** 2026-11-11T11:32:02Z
-**Stopped At:** Phase 16 discussion complete; all recommendations and exact evidence boundaries are recorded. Planning is next.
-**Next actor:** OpenGSD continues the selected machine-state work; no routine acknowledgment or maintainer-run UAT is needed.
-**Next command:** `$gsd-plan-phase 16 --ws machine-state --auto` — turn the accepted Phase 16 context into executable plans before autonomous execution.
-**Resume File:** .planning/workstreams/machine-state/phases/16-muhtari-api-8-linux-qualification/16-CONTEXT.md
+**Last session:** 2026-11-11T13:55:05.244Z
+**Stopped At:** Completed 16-02-PLAN.md
+**Next actor:** OpenGSD executes the remaining selected Phase 16 plans; no routine acknowledgment or maintainer-run UAT is needed.
+**Next command:** `$gsd-execute-phase 16 --ws machine-state --auto` — execute the remaining Phase 16 plans through canonical source/installed acceptance.
+**Resume File:** .planning/workstreams/machine-state/phases/16-muhtari-api-8-linux-qualification/16-03-PLAN.md
 
-The Phase 16 context and discussion log preserve the fan-out results, choices, tradeoffs and primary references. No implementation, product test or hosted-CI completion is claimed.
+The Phase 16 context and discussion log preserve the fan-out results, choices, tradeoffs and primary references. Plan 16-02 implementation and focused checks are committed; native Linux x86_64 acceptance, a canonical source/installed pair and hosted CI remain pending.

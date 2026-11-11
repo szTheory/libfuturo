@@ -50,7 +50,11 @@
 4. An integrator runs `./scripts/check-muhtari-api8.sh` without a focus filter locally on the selected Linux environment and in recurring Linux/x86_64 GitHub Actions, obtaining distinct source and relocated installed qualification results. The shared validator requires exact source/API/ABI/behavior/state-format, target, fixture and artifact identity plus required outcomes, rejects missing/mismatched/failed/skipped/cancelled or wrong-oracle evidence, and does not retry scenarios.
 5. Package and profile guidance lets an integrator identify the exact v0.12.0 Linux qualification, retained macOS arm64/API 7/default-off regression boundaries and canonical command, while clearly limiting evidence to the selected profile/configuration/fixture and orderly restart. Guidance makes no broader Linux, other-core/profile, state-portability, crash/power-loss, authentication, hardware or software-release claim.
 
-**Plans**: TBD
+**Plans**: 2/4 plans executed
+- [x] 16-01-PLAN.md
+- [x] 16-02-PLAN.md
+- [ ] 16-03-PLAN.md
+- [ ] 16-04-PLAN.md
 
 ### Planning and verification boundaries
 
@@ -66,6 +70,6 @@
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 16. Muhtari API 8 Linux Qualification | 0/TBD | Not started | - |
+| 16. Muhtari API 8 Linux Qualification | 2/4 | In Progress | - |
 
 **Coverage:** All 7 v1.9 requirements map exactly once to Phase 16; no orphaned or duplicated requirements. Previous milestones retain their archived evidence and are not requalified by this roadmap.
