@@ -85,7 +85,7 @@
       </div>
       <section id="empty-state" aria-labelledby="empty-state-heading">
         <h2 id="empty-state-heading">No game loaded</h2>
-        <p id="empty-state-copy">Choose a local .a78 file to begin. The host uses it for this session only; it does not upload or save the file or battery media.</p>
+        <p id="empty-state-copy">Choose a local .a78 file to begin. The file stays on this device; only this game's battery data can be saved in this browser.</p>
       </section>
       <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
       <p id="instructions">Focus the playfield, then use Arrow keys to move and Space for Button 1.</p>
@@ -152,6 +152,7 @@
         };
       })();
     </script>
+    <script src="/battery-saves.js"></script>
     <script src="/consumer-host.js"></script>
     <script src="/consumer.js"></script>
   </body>

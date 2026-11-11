@@ -244,6 +244,19 @@ function makeHarness() {
     indexedDB,
     crypto: webcrypto,
     addEventListener(name, callback) { windowListeners.set(name, callback); },
+    __libfuturoPageResults: {
+      results: {
+        positive: {
+          profile: "muhtari-ntsc-v2",
+          core: "muhtari",
+          core_build: "muhtari-fixture-build",
+          api: 8,
+          behavior: 6,
+          configuration: "muhtari-ntsc-battery-diagnostic",
+          libfuturo_build: "libfuturo-fixture-build",
+        },
+      },
+    },
   };
   const bridge = makeBridge(log);
   const context = vm.createContext({
@@ -280,6 +293,11 @@ async function settle() {
   }
 }
 
+async function sha256(bytes) {
+  return Array.from(new Uint8Array(await webcrypto.subtle.digest("SHA-256", bytes)),
+    value => value.toString(16).padStart(2, "0")).join("");
+}
+
 test("matching save restores before Start and changed media is acknowledged after readback", async () => {
   assert.ok(/battery-saves\.js/.test(html), "consumer page must load the battery save module");
   const harness = makeHarness();
@@ -300,7 +318,8 @@ test("matching save restores before Start and changed media is acknowledged afte
   await settle();
 
   assert.equal(harness.bridge._lfweb_advance_call_count(), 1);
-  assert.ok(harness.log.indexOf("transaction-complete") > selectionComplete);
+  assert.ok(harness.log.lastIndexOf("transaction-complete") > selectionComplete,
+    `write and readback transactions should complete after selection: ${JSON.stringify(harness.log)}`);
   assert.equal(harness.log.filter(item => item === "put").length, 1,
     "one changed generation should queue one replacement");
   const finalComplete = harness.log.lastIndexOf("transaction-complete");
@@ -308,4 +327,54 @@ test("matching save restores before Start and changed media is acknowledged afte
   assert.match(harness.elements.get("#status").textContent, /saved/i,
     "the UI acknowledges only after the store's readback transaction completes");
   assert.equal(harness.bridge._contentLength, 3);
+});
+
+test("matching stored media imports before Start and becomes the generation baseline", async () => {
+  const harness = makeHarness();
+  const fileBytes = Uint8Array.of(4, 5, 6);
+  const contentDigest = `sha256:${await sha256(fileBytes)}`;
+  const payload = new Uint8Array(34_816).fill(0x5a);
+  const identity = {
+    contentDigest,
+    coreId: "muhtari",
+    coreBuildId: "muhtari-fixture-build",
+    libfuturoBuildId: "libfuturo-fixture-build",
+    apiRevision: 8,
+    behaviorRevision: 6,
+    profileId: "muhtari-ntsc-v2",
+    configurationId: "muhtari-ntsc-battery-diagnostic",
+    mediaIdentity: "muhtari-battery-v1",
+    mediaExtentBytes: 34_816,
+    envelopeVersion: 1,
+  };
+  harness.indexedDB.rows.set(contentDigest, {
+    contentDigest,
+    identity,
+    envelopeVersion: 1,
+    hostRevision: 7,
+    payload,
+    payloadDigest: await sha256(payload),
+  });
+  harness.elements.get("#content-file").files = [{
+    size: fileBytes.length,
+    async arrayBuffer() { return fileBytes.buffer; },
+  }];
+
+  harness.elements.get("#content-file").dispatch("change");
+  await settle();
+
+  assert.ok(harness.log.indexOf("import") > harness.log.indexOf("transaction-complete"),
+    `import follows completed lookup: ${JSON.stringify(harness.log)}`);
+  assert.equal(harness.bridge.HEAPU8[1_200_000], 0x5a);
+  assert.equal(harness.bridge._lfweb_advance_call_count(), 0);
+  assert.equal(harness.window.LibFuturoHost.report().battery_save_acknowledged_revision, 7);
+  assert.equal(harness.elements.get("#start-session").disabled, false);
+
+  harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  await settle();
+
+  assert.equal(harness.bridge._lfweb_advance_call_count(), 1);
+  assert.equal(harness.indexedDB.rows.get(contentDigest).hostRevision, 8,
+    "the changed generation writes against the restored revision");
+  assert.ok(harness.elements.get("#status").textContent.includes("revision 8 saved"));
 });
