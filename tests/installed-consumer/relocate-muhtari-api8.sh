@@ -8,16 +8,22 @@ if [ -z "$build_dir" ] || [ ! -f "$build_dir/CMakeCache.txt" ]; then
   echo 'muhtari api8 relocation: configured API 8 build directory is required' >&2
   exit 2
 fi
-case "$(uname -s)/$(uname -m)" in
-  Darwin/arm64) ;;
-  *) echo 'muhtari api8 relocation: requires the selected Darwin/arm64 host' >&2; exit 2 ;;
+host_os=$(uname -s)
+host_arch=$(uname -m)
+case "$host_os/$host_arch" in
+  Darwin/arm64|Linux/x86_64) ;;
+  *) echo "muhtari api8 relocation: unsupported native target $host_os/$host_arch" >&2; exit 2 ;;
 esac
+if [ "$host_os" = Linux ] && [ "$(id -u)" -eq 0 ]; then
+  echo 'muhtari api8 relocation: Linux isolation requires a non-root execution uid' >&2
+  exit 2
+fi
 for expected in \
   'LIBFUTURO_ENABLE_MUHTARI:BOOL=ON' \
   'LIBFUTURO_MUHTARI_API_REVISION:STRING=8' \
   'LIBFUTURO_MUHTARI_CONFIGURED_API_REVISION:INTERNAL=8' \
-  'LIBFUTURO_MUHTARI_CONFIGURED_VERSION:INTERNAL=0.11.1' \
-  'LIBFUTURO_MUHTARI_CONFIGURED_SOURCE_REVISION:INTERNAL=d58f125297c4d63a7a8108112a5eafff6f53a76a'; do
+  'LIBFUTURO_MUHTARI_CONFIGURED_VERSION:INTERNAL=0.12.0' \
+  'LIBFUTURO_MUHTARI_CONFIGURED_SOURCE_REVISION:INTERNAL=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a'; do
   if ! grep -Fqx "$expected" "$build_dir/CMakeCache.txt"; then
     echo "muhtari api8 relocation: build identity mismatch: $expected" >&2
     exit 3
@@ -25,7 +31,11 @@ for expected in \
 done
 
 umask 077
-scratch=$(mktemp -d /private/tmp/libfuturo-muhtari-api8-relocate.XXXXXXXX) || exit 1
+case "$host_os" in
+  Darwin) scratch_template=/private/tmp/libfuturo-muhtari-api8-relocate.XXXXXXXX ;;
+  Linux) scratch_template=${TMPDIR:-/tmp}/libfuturo-muhtari-api8-relocate.XXXXXXXX ;;
+esac
+scratch=$(mktemp -d "$scratch_template") || exit 1
 run_id=${LF_MUHTARI_API8_RUN_ID:-"api8-$(date -u '+%Y%m%dT%H%M%SZ')-$$"}
 case "$run_id" in
   ''|*[!A-Za-z0-9._-]*) echo 'muhtari api8 relocation: invalid evidence run id' >&2; exit 2 ;;
@@ -39,8 +49,13 @@ conflict_build="$scratch/conflict-build"
 ambient_prefix="$scratch/ambient"
 evidence_root="$build_dir/evidence/$run_id"
 report_tmp="$scratch/installed-route.report"
-root_mode=$(stat -f %Lp "$root_dir")
-build_mode=$(stat -f %Lp "$build_dir")
+if [ "$host_os" = Darwin ]; then
+  root_mode=$(stat -f %Lp "$root_dir")
+  build_mode=$(stat -f %Lp "$build_dir")
+else
+  root_mode=$(stat -c %a "$root_dir")
+  build_mode=$(stat -c %a "$build_dir")
+fi
 ROOT_DIR=$root_dir
 BUILD_DIR=$build_dir
 ROOT_MODE=$root_mode
@@ -79,6 +94,13 @@ if [ -z "$c_compiler" ]; then
   echo 'muhtari api8 relocation: configured C compiler is missing' >&2
   exit 3
 fi
+for target_cache_key in CMAKE_TOOLCHAIN_FILE CMAKE_C_COMPILER_TARGET \
+    CMAKE_CXX_COMPILER_TARGET CMAKE_CROSSCOMPILING_EMULATOR; do
+  if grep -Eq "^${target_cache_key}:[^=]+=.+$" "$build_dir/CMakeCache.txt"; then
+    echo "muhtari api8 relocation: native installed route rejects nonempty $target_cache_key" >&2
+    exit 3
+  fi
+done
 
 mkdir -p "$original_prefix" "$consumer_source" \
   "$ambient_prefix/lib/cmake/libfuturo" \
@@ -124,6 +146,33 @@ else
   exit "$stage_status"
 fi
 stage_elapsed=$(( $(date +%s) - stage_started ))
+
+if [ "$host_os" = Linux ]; then
+  if ! target_header=$(readelf -h "$consumer_build/muhtari_api8_consumer"); then
+    echo 'muhtari api8 relocation: readelf could not inspect the installed consumer' >&2
+    exit 4
+  fi
+  if ! printf '%s\n' "$target_header" | grep -Eq '^[[:space:]]*Class:[[:space:]]+ELF64$' ||
+     ! printf '%s\n' "$target_header" | grep -Eq \
+       '^[[:space:]]*Machine:[[:space:]]+Advanced Micro Devices X86-64$'; then
+    echo 'muhtari api8 relocation: installed consumer is not ELF64 x86_64' >&2
+    exit 4
+  fi
+  target_os=Linux
+  target_arch=x86_64
+else
+  lipo_path=$(xcrun --find lipo)
+  if ! target_arches=$("$lipo_path" -archs "$consumer_build/muhtari_api8_consumer"); then
+    echo 'muhtari api8 relocation: lipo could not inspect the installed consumer' >&2
+    exit 4
+  fi
+  if [ "$target_arches" != arm64 ]; then
+    echo "muhtari api8 relocation: installed consumer must be Mach-O arm64, found $target_arches" >&2
+    exit 4
+  fi
+  target_os=Darwin
+  target_arch=arm64
+fi
 
 if [ -e "$evidence_root" ]; then
   echo "muhtari api8 relocation: evidence run id already exists: $run_id" >&2
@@ -179,7 +228,18 @@ printf '%s\n' \
   > "$evidence_root/installed-link-audit.txt"
 
 sha256_file() {
-  /usr/bin/shasum -a 256 "$1" | awk '{print $1}'
+  if [ "$host_os" = Darwin ]; then
+    shasum -a 256 "$1" | awk '{print $1}'
+  else
+    sha256sum "$1" | awk '{print $1}'
+  fi
+}
+sha256_stream() {
+  if [ "$host_os" = Darwin ]; then
+    shasum -a 256 | awk '{print $1}'
+  else
+    sha256sum | awk '{print $1}'
+  fi
 }
 hash_named_file() {
   source=$1
@@ -229,11 +289,11 @@ source_worktree_fingerprint=$(
         cat "$root_dir/$changed_file"
       fi
     done
-  } | /usr/bin/shasum -a 256 | awk '{print $1}'
+  } | sha256_stream
 )
 build_fingerprint=$(
   cat "$build_dir/CMakeCache.txt" "$build_dir/compile_commands.json" |
-    /usr/bin/shasum -a 256 | awk '{print $1}'
+    sha256_stream
 )
 libfuturo_hash=$(hash_named_file "$moved_prefix/lib/liblibfuturo.a" \
   "$evidence_root/artifacts/moved-prefix/lib/liblibfuturo.a")
@@ -275,9 +335,9 @@ link_audit_hash=$(sha256_file "$evidence_root/installed-link-audit.txt")
   printf 'route=installed\nrun_id=%s\nresult=pass\n' "$run_id"
   printf 'source_commit=%s\nsource_worktree_fingerprint=sha256:%s\nbuild_fingerprint=sha256:%s\n' \
     "$source_commit" "$source_worktree_fingerprint" "$build_fingerprint"
-  printf 'platform=%s\narchitecture=%s\n' "$(uname -s)" "$(uname -m)"
+  printf 'platform=%s\narchitecture=%s\n' "$target_os" "$target_arch"
   printf 'api_revision=8\napi_abi=1\nbehavior_revision=6\nstate_format=1\n'
-  printf 'muhtari_version=0.11.1\nmuhtari_source_revision=d58f125297c4d63a7a8108112a5eafff6f53a76a\n'
+  printf 'muhtari_version=0.12.0\nmuhtari_source_revision=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\n'
   printf 'profile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\n'
   printf 'effective_options=none\nreplay_frame=3\n'
   printf 'snapshot_boundary=R2-frame2-pending-savekey-write\n'
