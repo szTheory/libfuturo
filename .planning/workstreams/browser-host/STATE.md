@@ -2,14 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Browser Battery Save Persistence
+current_phase: 4
+current_phase_name: Browser Battery Save Lifecycle
+current_plan: 2
 status: planning
-last_updated: "2026-11-11T00:08:08Z"
-last_activity: 2026-11-10
+stopped_at: Completed 04-01; revised 04-02/04-03 plan audit accepted
+last_updated: "2026-11-11T01:02:03.213Z"
+last_activity: 2026-11-11
+last_activity_desc: Plan 04-01 measured the public media-copy path in pinned Chrome; its summary and evidence are saved.
+state_head: c1093446b83bad4d399d11ebf99b65826aed68ce
 progress:
   total_phases: 2
   completed_phases: 0
   total_plans: 3
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -20,19 +26,27 @@ progress:
 See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT-ROADMAP.md) (updated 2026-11-10).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v2.0 Browser Battery Save Persistence. The selected scope is the already deferred BROWSER-01, independent of the blocked Nesturbator gate. Phase 4 has three reviewed sequential plans and is ready to execute.
+**Current focus:** v2.0 Browser Battery Save Persistence. The selected scope is the already deferred BROWSER-01, independent of the blocked Nesturbator gate. Phase 4 Plan 04-01 is complete; the revised Plan 04-02/04-03 audit is complete and Plan 04-02 is ready to resume.
 
 ## Current Position
 
 Phase: Phase 4 — Browser Battery Save Lifecycle
 Plan: 04-01 through 04-03
-Status: Planned; goal-backward review passed
-Last activity: 2026-11-10 — Three Phase 4 plans and source-coverage audit created and checked
+Current Plan: 2
+Total Plans in Phase: 3
+Status: In Progress; Plan 04-01 complete, Plan 04-02 ready after the revised-plan audit
+Last activity: 2026-11-11 — Plan 04-01 measured the public media-copy path in pinned Chrome; its summary and evidence are saved.
+Progress: [░░░░░░░░░░] 0%
 
 
 ## Performance Metrics
 
-v2.0 is in requirements/roadmap planning. No product tests or CI have run for it. The archived v1.9 state contains its completed phase and timing details.
+v2.0 implementation has started. Plan 04-01 passed 128 qualification tests, 177 route precompile contract tests, two browser package CTests, relocated-consumer compilation, and the pinned host-lifecycle Chrome scenario. No hosted v2.0 CI has run; persistence and restore remain unverified. The archived v1.9 state contains its completed phase and timing details.
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 04 P01 | 5h 22m | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -60,10 +74,12 @@ v2.0 is in requirements/roadmap planning. No product tests or CI have run for it
 - [Phase 02]: Keep audio in the test host, gated by trusted Start/Resume, with frozen sample/PCM validation and a four-frame bounded queue; no new dependencies.
 - [Phase 2]: Keep BFCache restoration unclaimed when pinned Headless Shell reports it disabled; separately verify actual minimize/restore visibility.
 - [Phase 2]: Keep browser session controls dependency-free and derive control availability from host state.
+- [Phase 04]: Keep browser route diagnostics limited to copy counts, bytes, duration, extent, and identity validity; omit media bytes and generation values.
+- [Phase 04]: Keep BROWSER-01 pending until the remaining Phase 4 plans implement and verify persistence and restore.
 
 ### Pending Todos
 
-Execute the v2.0 browser-save phases, beginning with Phase 4's early per-advance copy-cost evidence and thin public media copy/import wrappers for the web consumer.
+Resume Phase 4 Plan 04-02; then complete Plan 04-03 and proceed to Phase 5. BROWSER-01 remains pending until save and restore behavior is verified.
 
 ### Blockers/Concerns
 
@@ -86,13 +102,13 @@ Execute the v2.0 browser-save phases, beginning with Phase 4's early per-advance
 
 ## Session Continuity
 
-Last session: 2026-11-10
-Stopped at: Phase 4 plan and goal-backward review complete; execution is next.
+Last session: 2026-11-11T01:02:03.189Z
+Stopped at: Completed 04-01; revised 04-02/04-03 plan audit accepted
 Resume file: None
 
-Next command: `$gsd-autonomous --ws browser-host` — execute and verify the v2.0 phases without waiting on the separate NES gate.
+Next command: `$gsd-autonomous --ws browser-host` — continue authorized v2.0 execution from Plan 04-02.
 Durability: v1.9 evidence is archived under `milestones/`; v2.0 scope and research are recorded in `REQUIREMENTS.md` and `research/v2.0-browser-saves/`; Phase 4 context and three reviewed plans are in `phases/04-browser-battery-save-lifecycle/`. PR #1 remains draft/unmerged, and no product tag or software release was created. The blocked Nesturbator gate remains separate.
 
 ## Operator Next Steps
 
-- Continue v2.0 with the autonomous GSD phase loop; Phase 4 should first measure the per-advance public media-copy path, then implement persistence using that measured signal.
+- Continue with the revised Plan 04-02/04-03 plans. No user action is needed for Plan 04-01.

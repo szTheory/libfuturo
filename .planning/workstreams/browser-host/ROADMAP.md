@@ -40,8 +40,8 @@
   2. After an orderly reload, selecting the same local content restores a valid matching save before the first positive guest advance; its identity matches the content digest, core/build/API/behavior, profile/configuration, media identity and exact extent. A missing save starts fresh, while invalid or incompatible data is refused without changing the live instance or stored record.
   3. Open, quota, write, abort, and stale-tab failures before commit leave the previous committed save and saved status intact; a revision check inside the IndexedDB write transaction rejects a stale writer. A post-commit readback mismatch withholds acknowledgment and reports an uncertain result without claiming rollback.
   4. The user can delete the save for the currently selected exact identity while saves for other identities remain.
-**Plans**: 0/3 plans executed
-- [ ] 04-01-PLAN.md
+**Plans**: 1/3 plans executed
+- [x] 04-01-PLAN.md
 - [ ] 04-02-PLAN.md
 - [ ] 04-03-PLAN.md
 
@@ -77,7 +77,7 @@ All 6 v2.0 requirements are assigned exactly once: the user-facing battery-save 
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 4. Browser Battery Save Lifecycle | 0/3 | Planned     | - |
+| 4. Browser Battery Save Lifecycle | 1/3 | In Progress | - |
 | 5. Browser Save Qualification and Guidance | 0/0 | Not started | - |
 
 ---
