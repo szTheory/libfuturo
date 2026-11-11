@@ -155,6 +155,70 @@ if(NOT _root_cmake MATCHES "set\\(CMAKE_C_STANDARD 17\\)" OR
     "muhtari_api8_native_route_contract: strict C17 with extensions disabled is required")
 endif()
 
+file(READ "${PROJECT_ROOT}/scripts/check-muhtari-api8.sh" _native_checker)
+foreach(_target_check_marker IN ITEMS
+    "CMAKE_TOOLCHAIN_FILE"
+    "CMAKE_C_COMPILER_TARGET"
+    "CMAKE_CROSSCOMPILING_EMULATOR"
+    "ELF64"
+    "Advanced Micro Devices X86-64"
+    "-archs"
+    "\"$TARGET_OS\" \"$TARGET_ARCH\"")
+  string(FIND "${_native_checker}" "${_target_check_marker}"
+    _target_check_marker_position)
+  if(_target_check_marker_position LESS 0)
+    message(FATAL_ERROR
+      "muhtari_api8_native_route_contract: canonical checker is missing target verification marker '${_target_check_marker}'")
+  endif()
+endforeach()
+
+set(_consumer_binary "${BUILD_DIR}/muhtari_api8_consumer")
+if(NOT EXISTS "${_consumer_binary}")
+  message(FATAL_ERROR
+    "muhtari_api8_native_route_contract: public consumer executable is missing")
+endif()
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+  find_program(_readelf_program NAMES readelf REQUIRED)
+  execute_process(
+    COMMAND "${_readelf_program}" -h "${_consumer_binary}"
+    RESULT_VARIABLE _target_inspection_result
+    OUTPUT_VARIABLE _target_header
+    ERROR_VARIABLE _target_inspection_error)
+  if(NOT _target_inspection_result EQUAL 0 OR
+     NOT _target_header MATCHES "Class:[ \t]+ELF64" OR
+     NOT _target_header MATCHES
+       "Machine:[ \t]+Advanced Micro Devices X86-64")
+    message(FATAL_ERROR
+      "muhtari_api8_native_route_contract: consumer must be an ELF64 Linux/x86_64 executable; inspection failed: ${_target_inspection_error}${_target_header}")
+  endif()
+elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
+  find_program(_xcrun_program NAMES xcrun REQUIRED)
+  execute_process(
+    COMMAND "${_xcrun_program}" --find lipo
+    RESULT_VARIABLE _lipo_lookup_result
+    OUTPUT_VARIABLE _lipo_program
+    ERROR_VARIABLE _lipo_lookup_error
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+  if(NOT _lipo_lookup_result EQUAL 0 OR NOT _lipo_program)
+    message(FATAL_ERROR
+      "muhtari_api8_native_route_contract: cannot find lipo for native consumer inspection: ${_lipo_lookup_error}")
+  endif()
+  execute_process(
+    COMMAND "${_lipo_program}" -archs "${_consumer_binary}"
+    RESULT_VARIABLE _target_inspection_result
+    OUTPUT_VARIABLE _target_architectures
+    ERROR_VARIABLE _target_inspection_error
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+  if(NOT _target_inspection_result EQUAL 0 OR
+     NOT _target_architectures STREQUAL "arm64")
+    message(FATAL_ERROR
+      "muhtari_api8_native_route_contract: consumer must contain only the native arm64 slice; inspection failed: ${_target_inspection_error}${_target_architectures}")
+  endif()
+else()
+  message(FATAL_ERROR
+    "muhtari_api8_native_route_contract: unsupported host system ${CMAKE_HOST_SYSTEM_NAME}")
+endif()
+
 set(_cache_file "${BUILD_DIR}/CMakeCache.txt")
 if(NOT EXISTS "${_cache_file}")
   message(FATAL_ERROR "Configured API 8 CMake cache is missing")

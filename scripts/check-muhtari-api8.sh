@@ -52,6 +52,10 @@ case "$OS_NAME/$ARCH_NAME" in
       printf '%s\n' 'error: xcrun could not select the macOS SDK' >&2
       exit 2
     fi
+    if ! LIPO_PATH="$(xcrun --find lipo)" || [[ -z "$LIPO_PATH" ]]; then
+      printf '%s\n' 'error: xcrun could not select lipo for native target verification' >&2
+      exit 2
+    fi
     HASH_MODE=shasum
     HASH_TOOL=shasum
     ;;
@@ -64,6 +68,8 @@ case "$OS_NAME/$ARCH_NAME" in
     fi
     require_command "$C_COMPILER_REQUESTED"
     C_COMPILER_PATH="$(command -v "$C_COMPILER_REQUESTED")"
+    require_command readelf
+    READELF_PATH="$(command -v readelf)"
     HASH_MODE=sha256sum
     HASH_TOOL=sha256sum
     ;;
@@ -153,6 +159,18 @@ if ! grep -Fqx \
   printf '%s\n' 'error: API 8 build cache does not hold the selected profile identity' >&2
   exit 3
 fi
+REJECTED_TARGET_CACHE_KEYS=(
+  CMAKE_TOOLCHAIN_FILE
+  CMAKE_C_COMPILER_TARGET
+  CMAKE_CROSSCOMPILING_EMULATOR
+)
+for target_cache_key in "${REJECTED_TARGET_CACHE_KEYS[@]}"; do
+  if grep -Eq "^${target_cache_key}:[^=]+=.+$" "$BUILD_DIR/CMakeCache.txt"; then
+    printf 'error: API 8 native route rejects nonempty %s configuration\n' \
+      "$target_cache_key" >&2
+    exit 3
+  fi
+done
 
 if [[ -z "$FOCUS" ]]; then
   API8_TEST_MANIFEST="$BUILD_DIR/muhtari-api8-required-tests.txt"
@@ -209,6 +227,34 @@ if [[ ! -x "$BUILD_DIR/muhtari_api8_consumer" ]]; then
   printf 'error: required API 8 public consumer is missing: %s\n' \
     "$BUILD_DIR/muhtari_api8_consumer" >&2
   exit 4
+fi
+if [[ "$OS_NAME" == Linux ]]; then
+  if ! TARGET_HEADER="$("$READELF_PATH" -h "$BUILD_DIR/muhtari_api8_consumer")"; then
+    printf '%s\n' 'error: readelf could not inspect the API 8 consumer target' >&2
+    exit 4
+  fi
+  if ! grep -Eq '^[[:space:]]*Class:[[:space:]]+ELF64$' <<<"$TARGET_HEADER" ||
+     ! grep -Eq \
+       '^[[:space:]]*Machine:[[:space:]]+Advanced Micro Devices X86-64$' \
+       <<<"$TARGET_HEADER"; then
+    printf '%s\n' \
+      'error: API 8 consumer binary is not a native Linux/x86_64 ELF64 target' >&2
+    exit 4
+  fi
+  TARGET_OS=Linux
+  TARGET_ARCH=x86_64
+else
+  if ! TARGET_ARCHES="$("$LIPO_PATH" -archs "$BUILD_DIR/muhtari_api8_consumer")"; then
+    printf '%s\n' 'error: lipo could not inspect the API 8 consumer target' >&2
+    exit 4
+  fi
+  if [[ "$TARGET_ARCHES" != arm64 ]]; then
+    printf 'error: API 8 consumer must contain only arm64, found: %s\n' \
+      "$TARGET_ARCHES" >&2
+    exit 4
+  fi
+  TARGET_OS=Darwin
+  TARGET_ARCH=arm64
 fi
 run_timed install "$CMAKE_BIN" --install "$BUILD_DIR" --prefix "$INSTALL_PREFIX"
 
@@ -356,7 +402,7 @@ if [[ -z "$FOCUS" ]]; then
     {
       printf 'format=libfuturo-muhtari-api8-route-v1\nroute=source\nrun_id=%s\nresult=pass\n' "$RUN_ID"
       printf 'source_commit=%s\nsource_worktree_fingerprint=sha256:%s\nbuild_fingerprint=sha256:%s\n' "$commit" "$fingerprint" "$build_fingerprint"
-      printf 'platform=%s\narchitecture=%s\napi_revision=8\napi_abi=1\nbehavior_revision=6\nstate_format=1\n' "$OS_NAME" "$ARCH_NAME"
+      printf 'platform=%s\narchitecture=%s\napi_revision=8\napi_abi=1\nbehavior_revision=6\nstate_format=1\n' "$TARGET_OS" "$TARGET_ARCH"
       printf 'muhtari_version=0.12.0\nmuhtari_source_revision=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\n'
       printf 'effective_options=none\nsnapshot_boundary=R2-frame2-pending-savekey-write\nreplay_boundary=R3-frame3-savekey-published\nreplay_savekey_offset=2051\nreplay_frame=3\nreplay_video_sha256=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225\nreplay_pcm_sha256=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f\nreplay_battery=full-span-r3\nreplay_battery_sha256=495ead1f5e803049666b25490aa47495e529eda7c8516eb3513947b403b4a583\nsnapshot_r2_battery_sha256=036d171c7642abeb0acc3670afc5a67422bf028b0086d0d8720a95985fdfdb64\n'
       printf 'fixture_bytes=%s\nfixture_sha256=sha256:%s\nfixture_generator_ref=artifacts/source-test-sources/muhtari_snapshot_fixture.h\nfixture_generator_sha256=sha256:%s\nfixture_base_ref=artifacts/source-test-sources/muhtari_fixture.h\nfixture_base_sha256=sha256:%s\n' "$fixture_bytes" "$fixture_digest" "$fixture_generator_hash" "$fixture_base_hash"
