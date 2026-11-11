@@ -797,7 +797,7 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
   set_tests_properties(muhtari_api8_docs_contract PROPERTIES
     LABELS "muhtari-api8-contract"
     PASS_REGULAR_EXPRESSION
-      "muhtari_api8_docs_contract: valid baseline accepted and contradictory duplicate profile headings rejected"
+      "muhtari_api8_docs_contract: valid baseline accepted; duplicate and hidden headings/claims rejected"
     TIMEOUT 60)
 
   add_test(
