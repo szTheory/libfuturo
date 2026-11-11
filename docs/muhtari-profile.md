@@ -1,10 +1,10 @@
-# Real Muhtari profiles: API 7 `muhtari-ntsc-v1` and API 8 `muhtari-ntsc-v2`
+# Real Muhtari profiles: API 7 NTSC and API 8 NTSC/PAL
 
 The API 7 section describes libfuturo's experimental adapter around Muhtari
-source commit `d5fd241e3f4d701d73867cc2e465c56a6fe6793d`; the API 8 section
-documents its separate exact-pin exception. Both static cores are linked into
-the host process. A native core failure can affect its host; neither profile
-makes a crash-containment claim.
+source commit `d5fd241e3f4d701d73867cc2e465c56a6fe6793d`; the API 8 sections
+document its separate exact-pin NTSC snapshot and explicitly selected PAL
+profile. Muhtari is linked into the host process. A native core failure can
+affect its host; these profiles make no crash-containment claim.
 
 Shared lifecycle, ownership, load, input, time, limits and error obligations
 are defined by the [native contract](contract.md):
@@ -170,6 +170,40 @@ capacity returns `LF_BUFFER_TOO_SMALL`; allocation refusal returns
 `LF_RESOURCE_EXHAUSTED`. Preflight rejects do not submit pending input or
 advance the guest. The accepted in-process core remains trusted and can affect
 its host if it fails.
+
+## API 8 `muhtari-pal-v1` qualification
+
+The PAL profile uses released Muhtari v0.12.0 at source commit
+`363b2e338f69ad7a71c4c7df93f76eea6e6fed0a`, with API revision 8, ABI revision
+1, behavior revision 6, and native state format 1. Its profile ID is
+`muhtari-pal-v1` and its effective configuration is
+`muhtari-pal-joystick-default`. API 8 NTSC remains the default selection;
+select PAL explicitly by profile and configuration.
+
+The public consumer observes 320x292 INDEX8 video at 3,546,894/71,051 frames
+per second and mono S16 audio at 48,000/1 Hz. Its audio capacity is 962
+samples per call.
+The first observed interval produces 960 samples, followed
+by 962/961/962/961/962 samples. These are public-consumer observations for the
+exact selected fixture and build, not a general timing guarantee.
+
+The consumer builds the project-generated A78 diagnostic described in the
+[Muhtari session fixture record](muhtari-session-fixture.md). The shared PAL
+consumer and literal output oracle are
+[`muhtari_pal.c`](../tests/installed-consumer/muhtari_pal.c) and
+[`muhtari_pal_oracle.h`](../tests/installed-consumer/muhtari_pal_oracle.h).
+The same public consumer/oracle runs through source-build and relocated
+installed consumers. No PAL output hashes are borrowed from the NTSC snapshot
+oracle.
+
+PAL is verified on macOS arm64 through source-build and relocated installed
+consumers. Native Linux/x86_64 and hosted API 8 qualification remain pending
+the exact-source/ref/workflow gate. PAL snapshots and media copy/import are
+unsupported. Physical PAL hardware calibration/accuracy and retail-game or
+broader platform compatibility are unqualified. No public pixel-aspect-ratio
+claim is made. The existing snapshot qualification below remains specific to
+`muhtari-ntsc-v2` and `muhtari-ntsc-battery-diagnostic`; it does not qualify
+PAL snapshots.
 
 ## API 8 `muhtari-ntsc-v2` snapshot qualification
 
