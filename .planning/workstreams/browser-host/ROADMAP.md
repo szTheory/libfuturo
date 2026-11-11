@@ -55,11 +55,11 @@
   1. The canonical browser route exercises actual IndexedDB commit, exact readback, orderly reload and restore in the pinned Chrome consumer using the exact Muhtari API 8 profile/configuration and pinned MIT battery diagnostic; existing input/audio scenarios retain the project-generated A78 fixture. Deterministic controls cover transaction abort, identity/refusal, privacy, stale writers, and selected-save deletion while preserving another identity's row.
   2. The existing required Linux browser job runs that canonical route and rejects missing, failed, skipped, cancelled or mismatched required results without retrying scenarios; no new browser job, dependency or broader qualification matrix is needed.
   3. Consumer documentation explains local content reselection, exact storage identity, refusal and scoped deletion, and clearly describes best-effort browser storage without claiming crash/power-loss recovery, eviction resistance, backup, sync, cross-browser support or snapshots.
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans executed; phase-level verification remains
 Plans:
 - [x] 05-01-PLAN.md — Add the real pinned-browser save/reload/restore tracer and focused route entry.
 - [x] 05-02-PLAN.md — Qualify IndexedDB failures, identity/refusal, privacy, scoped deletion, and strict aggregation.
-- [ ] 05-03-PLAN.md — Update consumer guidance and review full current-source CI timing.
+- [x] 05-03-PLAN.md — Update consumer guidance and review full current-source CI timing.
 
 ## Coverage
 
@@ -79,7 +79,7 @@ All 6 v2.0 requirements are assigned exactly once: the user-facing battery-save 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 4. Browser Battery Save Lifecycle | 3/3 | Complete | 2026-11-11 |
-| 5. Browser Save Qualification and Guidance | 2/3 | In Progress | - |
+| 5. Browser Save Qualification and Guidance | 3/3 | Phase verification pending | - |
 
 ---
 *Created: 2026-11-10 for v2.0 in the browser-host workstream; standard granularity and sequential phase convention continue from v1.9 Phase 3.*
