@@ -22,7 +22,7 @@ A host integrator can explicitly select one Muhtari API 8 PAL profile and observ
 
 ## Phases
 
-- [ ] **Phase 1: PAL Public Consumer Proof** - Deliver the bounded PAL profile through source and relocated installed consumers on macOS arm64 while preserving existing NTSC behavior.
+- [x] **Phase 1: PAL Public Consumer Proof** - Deliver the bounded PAL profile through source and relocated installed consumers on macOS arm64 while preserving existing NTSC behavior.
 - [ ] **Phase 2: Canonical Native Qualification** - Require PAL evidence in the existing API 8 route, qualify selected targets when the exact-source gate permits it, and document actual support.
 
 ## Phase Details
@@ -75,8 +75,8 @@ All 7 v1 requirements are assigned exactly once; no orphans or duplicates. Assig
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. PAL Public Consumer Proof | 3/3 | In Progress | - |
+| 1. PAL Public Consumer Proof | 3/3 | Complete | 2026-11-11 |
 | 2. Canonical Native Qualification | 0/TBD | Not started; Linux/hosted gate pending | - |
 
 ---
-*Roadmap created: 2026-11-11. No implementation or qualification is claimed by this planning artifact.*
+*Roadmap created: 2026-11-11. Phase 1 local macOS arm64 acceptance is recorded in `phases/01-pal-public-consumer-proof/01-VERIFICATION.md`. Phase 2 native Linux/hosted qualification and the public guide remain pending.*

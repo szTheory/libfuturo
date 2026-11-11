@@ -49,7 +49,7 @@
 | CI-01 | Phase 2 | Pending |
 | DOC-01 | Phase 2 | Pending |
 
-**Coverage:** 7/7 v1 requirements mapped exactly once; 0 unmapped. PROFILE-01, PROFILE-02, PROFILE-03 and COMPAT-01 are implemented and verified by Plans 01-01/01-02. CONS-01 remains pending Plan 01-03. CI-01 remains assigned to Phase 2 with its exact-source/ref/workflow gate for native Linux/hosted qualification; DOC-01 is also pending Phase 2.
+**Coverage:** 7/7 v1 requirements mapped exactly once; 0 unmapped. All five Phase 1 requirements (PROFILE-01, PROFILE-02, PROFILE-03, CONS-01, COMPAT-01) are implemented and verified in `phases/01-pal-public-consumer-proof/01-VERIFICATION.md`. CI-01 and DOC-01 remain assigned to Phase 2. Native Linux/hosted CI-01 qualification still requires the exact tested source commit to map to an authorized remote ref containing the selected workflow.
 
 ---
 *Requirements defined: 2026-11-11*  
