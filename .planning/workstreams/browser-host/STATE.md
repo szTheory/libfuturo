@@ -4,18 +4,18 @@ milestone: v2.0
 milestone_name: Browser Battery Save Persistence
 current_phase: 4
 current_phase_name: Browser Battery Save Lifecycle
-current_plan: 2
+current_plan: 3
 status: planning
-stopped_at: Completed 04-01; revised 04-02/04-03 plan audit accepted
-last_updated: "2026-11-11T01:02:03.213Z"
+stopped_at: Completed 04-02; continue Phase 4 Plan 04-03
+last_updated: "2026-11-11T01:23:36.677Z"
 last_activity: 2026-11-11
 last_activity_desc: Plan 04-01 measured the public media-copy path in pinned Chrome; its summary and evidence are saved.
-state_head: c1093446b83bad4d399d11ebf99b65826aed68ce
+state_head: 6d75bfffed88d570d9a6dec61ad3a327df338c38
 progress:
   total_phases: 2
   completed_phases: 0
   total_plans: 3
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -26,16 +26,16 @@ progress:
 See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT-ROADMAP.md) (updated 2026-11-10).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v2.0 Browser Battery Save Persistence. The selected scope is the already deferred BROWSER-01, independent of the blocked Nesturbator gate. Phase 4 Plan 04-01 is complete; the revised Plan 04-02/04-03 audit is complete and Plan 04-02 is ready to resume.
+**Current focus:** v2.0 Browser Battery Save Persistence. The selected scope is the already deferred BROWSER-01, independent of the blocked Nesturbator gate. Phase 4 Plans 04-01 and 04-02 are complete; Plan 04-03 is next. BROWSER-01 and BROWSER-05 remain pending until Phase 5 proves real IndexedDB reload and restore behavior.
 
 ## Current Position
 
 Phase: Phase 4 — Browser Battery Save Lifecycle
 Plan: 04-01 through 04-03
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 3
-Status: In Progress; Plan 04-01 complete, Plan 04-02 ready after the revised-plan audit
-Last activity: 2026-11-11 — Plan 04-01 measured the public media-copy path in pinned Chrome; its summary and evidence are saved.
+Status: In Progress; Plans 04-01 and 04-02 complete, Plan 04-03 ready
+Last activity: 2026-11-11 — Plan 04-02 added restore-before-start, changed-generation autosave, and exact bounded envelope refusal with passing host contracts.
 Progress: [░░░░░░░░░░] 0%
 
 
@@ -47,6 +47,7 @@ v2.0 implementation has started. Plan 04-01 passed 128 qualification tests, 177 
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 04 P01 | 5h 22m | 2 tasks | 6 files |
+| Phase 04 P02 | 20m | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -76,10 +77,13 @@ v2.0 implementation has started. Plan 04-01 passed 128 qualification tests, 177 
 - [Phase 2]: Keep browser session controls dependency-free and derive control availability from host state.
 - [Phase 04]: Keep browser route diagnostics limited to copy counts, bytes, duration, extent, and identity validity; omit media bytes and generation values.
 - [Phase 04]: Keep BROWSER-01 pending until the remaining Phase 4 plans implement and verify persistence and restore.
+- [Phase 04]: Bind saves to selected-content digest and exact qualified core, build, profile, configuration, and media identity; omit the digest from host reports and logs.
+- [Phase 04]: Queue changed-generation media snapshots asynchronously and acknowledge only after transaction completion plus exact fresh readback.
+- [Phase 04]: Keep BROWSER-01 and BROWSER-05 pending until Phase 5 proves real IndexedDB reload and restore behavior.
 
 ### Pending Todos
 
-Resume Phase 4 Plan 04-02; then complete Plan 04-03 and proceed to Phase 5. BROWSER-01 remains pending until save and restore behavior is verified.
+Complete Phase 4 Plan 04-03, then run Phase 4 verification and review. Continue to Phase 5 for real IndexedDB reload/restore qualification; BROWSER-01 and BROWSER-05 remain pending until that evidence passes.
 
 ### Blockers/Concerns
 
@@ -102,13 +106,13 @@ Resume Phase 4 Plan 04-02; then complete Plan 04-03 and proceed to Phase 5. BROW
 
 ## Session Continuity
 
-Last session: 2026-11-11T01:02:03.189Z
-Stopped at: Completed 04-01; revised 04-02/04-03 plan audit accepted
+Last session: 2026-11-11T01:23:36.638Z
+Stopped at: Completed 04-02; continue Phase 4 Plan 04-03
 Resume file: None
 
-Next command: `$gsd-autonomous --ws browser-host` — continue authorized v2.0 execution from Plan 04-02.
+Next command: `$gsd-autonomous --ws browser-host` — continue authorized v2.0 execution at Phase 4 Plan 04-03.
 Durability: v1.9 evidence is archived under `milestones/`; v2.0 scope and research are recorded in `REQUIREMENTS.md` and `research/v2.0-browser-saves/`; Phase 4 context and three reviewed plans are in `phases/04-browser-battery-save-lifecycle/`. PR #1 remains draft/unmerged, and no product tag or software release was created. The blocked Nesturbator gate remains separate.
 
 ## Operator Next Steps
 
-- Continue with the revised Plan 04-02/04-03 plans. No user action is needed for Plan 04-01.
+- Continue with Phase 4 Plan 04-03, then verify/review Phase 4 before starting Phase 5. No user action is needed for Plan 04-02.
