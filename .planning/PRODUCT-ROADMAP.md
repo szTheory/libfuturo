@@ -106,6 +106,20 @@ The v2.0 milestone delivered same-origin IndexedDB persistence for changed Muhta
 
 Qualify the existing `muhtari-ntsc-v2` battery-backed snapshot route on Linux/x86_64 using released Muhtari v0.12.0/API 8, through source and a relocated installed LibFuturo consumer. The portability fix and source/installed evidence validator are implemented. At commit `079499f3a506f26fcb3a38e16e08ff252e174b19`, the complete macOS arm64 API 8 route passed both consumers, the API 7/default-off regression passed 40/40 CTests and 51/51 required rows, and the documentation contracts passed on macOS and Ubuntu/CMake 3.28. An ARM-host Docker full route is diagnostic only: its supervisor control timed out under emulation; its CMake 3.28 docs failure was fixed and the focused contracts then passed. The required native Ubuntu 24.04/x86_64 route and exact-source hosted run remain pending because the checkout has no matching remote ref; the only open PR is the unrelated browser-host candidate. Preserve that gate in [16-HOSTED-CI.md](workstreams/machine-state/phases/16-muhtari-api-8-linux-qualification/16-HOSTED-CI.md) and its [local evidence](workstreams/machine-state/phases/16-muhtari-api-8-linux-qualification/16-LOCAL-QUALIFICATION.md). This qualifies one core/profile/fixture on macOS only so far; it does not claim Linux support, other profiles, crash or power-loss recovery, authentication, or portable snapshot formats. Continue independent project work while the source/ref mapping is unresolved. No new production dependency is expected. See the [machine-state knowledge and evidence note](notes/machine-state-knowledge.md).
 
+### Core profiles v1.0 — Muhtari PAL Profile Qualification — selected
+
+Proceed independently of machine-state v1.9's pending Linux/hosted route.
+Muhtari v0.12.0 explicitly supports PAL with fixed dimensions, exact rational
+cadence, and bounded audio output; LibFuturo's adapter still hardcodes NTSC
+profile metadata and sets the core region to NTSC. Add one distinct PAL profile
+through a source and relocated installed consumer, keep API 7/default-off and
+the qualified API 8 NTSC snapshot route intact, and keep PAL snapshots
+unsupported. Do not claim hardware calibration, retail-game compatibility,
+browser support, or broader PAL portability. Reuse the canonical API 8 route;
+hosted evidence remains conditional on a matching exact source/ref. The scope,
+alternatives, limits, primary source links, and evidence are in the
+[core-profiles milestone context](workstreams/core-profiles/MILESTONE-CONTEXT.md).
+
 ### Independent LibFuturo follow-ups
 
 Later Quick work completed the HOST-05 audio metadata guard ([`261104-dyr` summary](quick/261104-dyr-exercise-unsupported-audio-profile-and-r/261104-dyr-SUMMARY.md)), raised the relocated macOS host outer timeout to 180 seconds ([`261104-bj7` summary](quick/261104-bj7-increase-the-outer-relocated-macos-host-/261104-bj7-SUMMARY.md)), exercised normal/timeout/TERM cleanup in the shared wrapper ([`261104-g20` summary](quick/261104-g20-exercise-the-live-run-bounded-signal-can/261104-g20-SUMMARY.md)), and passed one full canonical local route with 30/30 CTests and 35/35 required results ([`261104-cop` verification](quick/261104-cop-run-one-full-canonical-check-outside-the/261104-cop-VERIFICATION.md)). The accessible mute follow-up is also complete ([`261104-s0l` summary](quick/261104-s0l-add-an-accessible-in-window-mute-toggle-/261104-s0l-SUMMARY.md)). Quick [`261109-ela`](workstreams/machine-state/quick/261109-ela-close-the-remaining-ajd-host-audio-metad/261109-ela-SUMMARY.md) adds a deterministic invalid-result injection on a steady timer advance and verifies refusal before further PCM/frame publication plus ordered, exactly-once terminal cleanup. The AJD report is now passed with no behavior gaps; its earlier canonical evidence remains historical, and this focused check did not repeat the full route. No maintainer UAT was needed. The separate v1.3 Phase 9 gate remains blocked.
@@ -124,16 +138,16 @@ This NES gate is not part of the v1.7 hosted-test authorization. It does not aut
 
 | Candidate outcome | Prerequisite / decisive unknown | Promotion trigger |
 |---|---|---|
-| Additional machine-state profiles, cores, or platforms beyond machine-state v1.9 | A concrete compatibility gap and an exact released source/fixture | Qualify only after the v1.9 Linux route establishes the exact current boundary or a distinct consumer need appears |
+| Additional Muhtari regions, expansion devices, cores, or platforms beyond the selected PAL profile | Another concrete gap, exact released source/fixture, and isolated consumer proof | Promote one at a time; do not require the unrelated v1.9 Linux gate to finish first |
 | Browser qualification beyond the v1.9 Chromium row | A passing first browser consumer and a named target/profile gap to resolve | Add another engine or operating system when the support claim and repeatable evidence are selected |
 | Nesturbator version requalification | A newer immutable release with a material behavior/API change | Test migration against the same NES profile; count it as version evidence, not cross-core generalization |
 | Playstead adoption | A specific Playstead consumer boundary and its own installed-artifact proof | A named adopter need; LibFuturo's own host does not establish Playstead integration |
 
 ## Mid
 
-### Additional Muhtari API 8 profiles or contrasts
+### Additional Muhtari API 8 profiles or contrasts after PAL
 
-Muhtari [v0.12.0](https://github.com/szTheory/muhtari/releases/tag/v0.12.0) is now the latest official release and retains API 8. The native C headers, sources, and CMake inputs are unchanged from v0.11.1; the release adds a separate offline WebAssembly libretro core. LibFuturo v1.8 qualified `muhtari-ntsc-v2`, one generated battery-backed HSC/SaveKey A78 fixture, and local macOS arm64 through source and relocated installed consumers. A Docker prototype now shows that the same route can build and pass its source and relocated installed consumer checks on Linux/x86_64 after a narrow POSIX feature-macro fix. Machine-state v1.9 will establish that exact released API 8 route on Linux while retaining the macOS v1.8 baseline. This is platform qualification for one profile, not broad portability or independent adopter evidence. Other profiles remain need-driven and require exact released identity plus passing consumer evidence.
+Muhtari [v0.12.0](https://github.com/szTheory/muhtari/releases/tag/v0.12.0) is the selected released API 8 source. LibFuturo v1.8 qualified `muhtari-ntsc-v2`, one generated battery-backed HSC/SaveKey A78 fixture, and local macOS arm64 through source and relocated installed consumers; machine-state v1.9 separately pursues Linux qualification for that exact profile. The selected core-profiles v1.0 outcome closes the concrete PAL gap through an independent public consumer. Other regions, expansion configurations, cores and platforms remain separate outcomes; do not block them on machine-state v1.9 or infer generality from one profile.
 
 ### Semantic alignment recommendation
 
