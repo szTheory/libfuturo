@@ -25,6 +25,23 @@
     return IDENTITY_FIELDS.every(field => left?.[field] === right?.[field]);
   }
 
+  function hasExactKeys(value, fields) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const keys = Object.keys(value);
+    return keys.length === fields.length && fields.every(field => Object.hasOwn(value, field));
+  }
+
+  function boundedEnvelopeBytes(row, payloadLength) {
+    const metadata = {
+      contentDigest: row.contentDigest,
+      identity: row.identity,
+      envelopeVersion: row.envelopeVersion,
+      hostRevision: row.hostRevision,
+      payloadDigest: row.payloadDigest,
+    };
+    return new TextEncoder().encode(JSON.stringify(metadata)).byteLength + payloadLength;
+  }
+
   function requestValue(request) {
     return new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
@@ -111,12 +128,16 @@
       },
 
       async validate(row, identity) {
-        if (!row || row.envelopeVersion !== ENVELOPE_VERSION ||
+        const rowFields = ["contentDigest", "identity", "envelopeVersion", "hostRevision", "payload", "payloadDigest"];
+        if (!hasExactKeys(row, rowFields) || !hasExactKeys(row.identity, IDENTITY_FIELDS) ||
+            row.contentDigest !== identity.contentDigest ||
+            !/^sha256:[0-9a-f]{64}$/.test(row.contentDigest) ||
+            row.envelopeVersion !== ENVELOPE_VERSION ||
             !equalIdentity(row.identity, identity) ||
             !Number.isSafeInteger(row.hostRevision) || row.hostRevision < 1) return false;
         const bytes = payloadBytes(row.payload);
         if (!bytes || bytes.length !== MEDIA_EXTENT ||
-            bytes.byteLength > MAX_ENVELOPE_BYTES ||
+            boundedEnvelopeBytes(row, bytes.byteLength) > MAX_ENVELOPE_BYTES ||
             identity.mediaExtentBytes !== MEDIA_EXTENT ||
             typeof row.payloadDigest !== "string") return false;
         return (await sha256(bytes)) === row.payloadDigest;
