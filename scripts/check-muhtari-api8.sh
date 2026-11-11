@@ -29,20 +29,54 @@ fi
 
 OS_NAME="$(uname -s)"
 ARCH_NAME="$(uname -m)"
-if [[ "$OS_NAME" != "Darwin" || "$ARCH_NAME" != "arm64" ]]; then
-  printf 'error: API 8 profile requires Darwin/arm64; found %s/%s\n' \
-    "$OS_NAME" "$ARCH_NAME" >&2
-  exit 2
-fi
-if ! command -v xcrun >/dev/null 2>&1; then
-  printf '%s\n' 'error: xcrun is required to select the macOS Clang and SDK' >&2
-  exit 2
-fi
+require_command() {
+  if ! command -v "$1" >/dev/null 2>&1; then
+    printf 'error: required build/check tool is unavailable: %s\n' "$1" >&2
+    exit 2
+  fi
+}
+
+for required_tool in uname date cmake ctest git grep awk sed cat cp mkdir; do
+  require_command "$required_tool"
+done
+
+case "$OS_NAME/$ARCH_NAME" in
+  Darwin/arm64)
+    require_command xcrun
+    if ! C_COMPILER_PATH="$(xcrun --find clang)" ||
+       [[ -z "$C_COMPILER_PATH" ]]; then
+      printf '%s\n' 'error: xcrun could not select the macOS Clang compiler' >&2
+      exit 2
+    fi
+    if ! SDK_PATH="$(xcrun --show-sdk-path)" || [[ -z "$SDK_PATH" ]]; then
+      printf '%s\n' 'error: xcrun could not select the macOS SDK' >&2
+      exit 2
+    fi
+    HASH_MODE=shasum
+    HASH_TOOL=shasum
+    ;;
+  Linux/x86_64)
+    C_COMPILER_REQUESTED="${CC:-cc}"
+    if [[ "$C_COMPILER_REQUESTED" == *[[:space:]]* ]]; then
+      printf 'error: CC must name one Linux C compiler executable: %s\n' \
+        "$C_COMPILER_REQUESTED" >&2
+      exit 2
+    fi
+    require_command "$C_COMPILER_REQUESTED"
+    C_COMPILER_PATH="$(command -v "$C_COMPILER_REQUESTED")"
+    HASH_MODE=sha256sum
+    HASH_TOOL=sha256sum
+    ;;
+  *)
+    printf 'error: API 8 profile supports only Darwin/arm64 and Linux/x86_64; found %s/%s\n' \
+      "$OS_NAME" "$ARCH_NAME" >&2
+    exit 2
+    ;;
+esac
+require_command "$HASH_TOOL"
 
 CMAKE_BIN="$(command -v cmake)"
 CTEST_BIN="$(command -v ctest)"
-CLANG_PATH="$(xcrun --find clang)"
-SDK_PATH="$(xcrun --show-sdk-path)"
 BUILD_DIR="$ROOT_DIR/build/muhtari-api8"
 INSTALL_PREFIX="$ROOT_DIR/build/muhtari-api8-prefix"
 CONFIGURE_SECONDS=
@@ -50,6 +84,27 @@ BUILD_SECONDS=
 INSTALL_SECONDS=
 CTEST_SECONDS=
 RUN_ID="api8-$(date -u '+%Y%m%dT%H%M%SZ')-$$"
+
+sha256_stream() {
+  if [[ "$HASH_MODE" == shasum ]]; then
+    "$HASH_TOOL" -a 256 | awk '{print $1}'
+  else
+    "$HASH_TOOL" | awk '{print $1}'
+  fi
+}
+
+sha256_file() {
+  local file="$1"
+  if [[ ! -f "$file" ]]; then
+    printf 'error: required SHA-256 input is missing: %s\n' "$file" >&2
+    return 1
+  fi
+  if [[ "$HASH_MODE" == shasum ]]; then
+    "$HASH_TOOL" -a 256 "$file" | awk '{print $1}'
+  else
+    "$HASH_TOOL" "$file" | awk '{print $1}'
+  fi
+}
 
 run_timed() {
   local phase="$1"
@@ -65,15 +120,22 @@ run_timed() {
   esac
 }
 
-run_timed configure "$CMAKE_BIN" -S "$ROOT_DIR" -B "$BUILD_DIR" \
+CONFIGURE_ARGS=(
   -DCMAKE_BUILD_TYPE=Debug \
-  "-DCMAKE_C_COMPILER=$CLANG_PATH" \
-  -DCMAKE_OSX_ARCHITECTURES=arm64 \
-  "-DCMAKE_OSX_SYSROOT=$SDK_PATH" \
+  "-DCMAKE_C_COMPILER=$C_COMPILER_PATH" \
   "-DCMAKE_INSTALL_PREFIX=$INSTALL_PREFIX" \
   -DFETCHCONTENT_QUIET=OFF \
   -DLIBFUTURO_ENABLE_MUHTARI=ON \
   -DLIBFUTURO_MUHTARI_API_REVISION=8
+)
+if [[ "$OS_NAME" == Darwin ]]; then
+  CONFIGURE_ARGS+=(
+    -DCMAKE_OSX_ARCHITECTURES=arm64
+    "-DCMAKE_OSX_SYSROOT=$SDK_PATH"
+  )
+fi
+run_timed configure "$CMAKE_BIN" -S "$ROOT_DIR" -B "$BUILD_DIR" \
+  "${CONFIGURE_ARGS[@]}"
 
 if ! grep -Fqx \
     'LIBFUTURO_ENABLE_MUHTARI:BOOL=ON' "$BUILD_DIR/CMakeCache.txt" ||
@@ -83,10 +145,10 @@ if ! grep -Fqx \
     'LIBFUTURO_MUHTARI_CONFIGURED_API_REVISION:INTERNAL=8' \
     "$BUILD_DIR/CMakeCache.txt" ||
    ! grep -Fqx \
-    'LIBFUTURO_MUHTARI_CONFIGURED_VERSION:INTERNAL=0.11.1' \
+    'LIBFUTURO_MUHTARI_CONFIGURED_VERSION:INTERNAL=0.12.0' \
     "$BUILD_DIR/CMakeCache.txt" ||
    ! grep -Fqx \
-    'LIBFUTURO_MUHTARI_CONFIGURED_SOURCE_REVISION:INTERNAL=d58f125297c4d63a7a8108112a5eafff6f53a76a' \
+    'LIBFUTURO_MUHTARI_CONFIGURED_SOURCE_REVISION:INTERNAL=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a' \
     "$BUILD_DIR/CMakeCache.txt"; then
   printf '%s\n' 'error: API 8 build cache does not hold the selected profile identity' >&2
   exit 3
@@ -98,6 +160,7 @@ if [[ -z "$FOCUS" ]]; then
     muhtari_api8_profile
     muhtari_api8_package_modes
     muhtari_api8_contract
+    muhtari_api8_native_route_contract
     muhtari_api8_fixture_boundary
     muhtari_api8_fixture_oracle_controls
     muhtari_api8_snapshot_contract
@@ -132,6 +195,21 @@ if [[ -s "$API8_TARGET_MANIFEST" ]]; then
 fi
 run_timed build "$CMAKE_BIN" --build "$BUILD_DIR" \
   --target "${BUILD_TARGETS[@]}"
+for required_archive in \
+    "$BUILD_DIR/liblibfuturo.a" \
+    "$BUILD_DIR/_deps/nesturbator-build/libnesturbator.a" \
+    "$BUILD_DIR/_deps/muhtari-build/libmuhtari.a"; do
+  if [[ ! -s "$required_archive" ]]; then
+    printf 'error: required API 8 build archive is missing or empty: %s\n' \
+      "$required_archive" >&2
+    exit 4
+  fi
+done
+if [[ ! -x "$BUILD_DIR/muhtari_api8_consumer" ]]; then
+  printf 'error: required API 8 public consumer is missing: %s\n' \
+    "$BUILD_DIR/muhtari_api8_consumer" >&2
+  exit 4
+fi
 run_timed install "$CMAKE_BIN" --install "$BUILD_DIR" --prefix "$INSTALL_PREFIX"
 
 if [[ -n "$FOCUS" ]]; then
@@ -232,28 +310,32 @@ if [[ -z "$FOCUS" ]]; then
       printf '%s\n' 'error: API 8 source route fixture/checkpoint identities are incomplete' >&2
       return 1
     fi
-    sha256_file() { /usr/bin/shasum -a 256 "$1" | awk '{print $1}'; }
     commit=$(git -C "$ROOT_DIR" rev-parse HEAD)
     fingerprint=$(
       {
         git -C "$ROOT_DIR" diff --binary HEAD -- CMakeLists.txt \
+          cmake/MuhtariProbe.cmake src/muhtari_adapter.c \
           cmake/ValidateRequiredResults.cmake cmake/ValidateMuhtariApi8Results.cmake \
           scripts/check-muhtari-api8.sh tests/installed-consumer \
           tests/muhtari_fresh_process_supervisor.sh \
           tests/muhtari_fresh_process_oracle_controls.sh \
-          tests/muhtari_api8_result_controls.cmake
+          tests/muhtari_api8_result_controls.cmake \
+          tests/muhtari_native_route_contract.cmake
         for changed_file in tests/installed-consumer/relocate-muhtari-api8.sh \
             tests/installed-consumer/relocate-muhtari-api8-consumer-stage.sh \
-            cmake/ValidateMuhtariApi8Results.cmake tests/muhtari_api8_result_controls.cmake; do
+            cmake/MuhtariProbe.cmake src/muhtari_adapter.c \
+            cmake/ValidateMuhtariApi8Results.cmake \
+            tests/muhtari_api8_result_controls.cmake \
+            tests/muhtari_native_route_contract.cmake; do
           if [ -f "$ROOT_DIR/$changed_file" ] &&
              ! git -C "$ROOT_DIR" ls-files --error-unmatch "$changed_file" >/dev/null 2>&1; then
             printf '%s\n' "$changed_file"
             cat "$ROOT_DIR/$changed_file"
           fi
         done
-      } | /usr/bin/shasum -a 256 | awk '{print $1}'
+      } | sha256_stream
     )
-    build_fingerprint=$(cat "$BUILD_DIR/CMakeCache.txt" "$BUILD_DIR/compile_commands.json" | /usr/bin/shasum -a 256 | awk '{print $1}')
+    build_fingerprint=$(cat "$BUILD_DIR/CMakeCache.txt" "$BUILD_DIR/compile_commands.json" | sha256_stream)
     source_hash=$(sha256_file "$artifact_root/liblibfuturo.a")
     nesturbator_hash=$(sha256_file "$artifact_root/libnesturbator.a")
     muhtari_hash=$(sha256_file "$artifact_root/libmuhtari.a")
@@ -275,7 +357,7 @@ if [[ -z "$FOCUS" ]]; then
       printf 'format=libfuturo-muhtari-api8-route-v1\nroute=source\nrun_id=%s\nresult=pass\n' "$RUN_ID"
       printf 'source_commit=%s\nsource_worktree_fingerprint=sha256:%s\nbuild_fingerprint=sha256:%s\n' "$commit" "$fingerprint" "$build_fingerprint"
       printf 'platform=%s\narchitecture=%s\napi_revision=8\napi_abi=1\nbehavior_revision=6\nstate_format=1\n' "$OS_NAME" "$ARCH_NAME"
-      printf 'muhtari_version=0.11.1\nmuhtari_source_revision=d58f125297c4d63a7a8108112a5eafff6f53a76a\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\n'
+      printf 'muhtari_version=0.12.0\nmuhtari_source_revision=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\n'
       printf 'effective_options=none\nsnapshot_boundary=R2-frame2-pending-savekey-write\nreplay_boundary=R3-frame3-savekey-published\nreplay_savekey_offset=2051\nreplay_frame=3\nreplay_video_sha256=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225\nreplay_pcm_sha256=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f\nreplay_battery=full-span-r3\nreplay_battery_sha256=495ead1f5e803049666b25490aa47495e529eda7c8516eb3513947b403b4a583\nsnapshot_r2_battery_sha256=036d171c7642abeb0acc3670afc5a67422bf028b0086d0d8720a95985fdfdb64\n'
       printf 'fixture_bytes=%s\nfixture_sha256=sha256:%s\nfixture_generator_ref=artifacts/source-test-sources/muhtari_snapshot_fixture.h\nfixture_generator_sha256=sha256:%s\nfixture_base_ref=artifacts/source-test-sources/muhtari_fixture.h\nfixture_base_sha256=sha256:%s\n' "$fixture_bytes" "$fixture_digest" "$fixture_generator_hash" "$fixture_base_hash"
       printf 'consumer_source_ref=artifacts/source-test-sources/muhtari_snapshot.c\nconsumer_source_sha256=sha256:%s\nsnapshot_oracle_ref=artifacts/source-test-sources/muhtari_snapshot_oracle.h\nsnapshot_oracle_sha256=sha256:%s\n' "$consumer_source_hash" "$snapshot_oracle_hash"
