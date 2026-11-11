@@ -343,15 +343,27 @@ function(api8_validate_route root report_path expected_route expected_run_id out
         if(NOT _json_error STREQUAL "NOTFOUND" OR NOT _kind STREQUAL "ctestInfo")
           set(_ok FALSE)
           set(_reason "invalid-ctest-inventory")
+        else()
+          string(JSON _expected_test_count ERROR_VARIABLE _test_count_error
+            LENGTH "${_artifact}" tests)
+          if(NOT _test_count_error STREQUAL "NOTFOUND" OR
+              _expected_test_count LESS 1)
+            set(_ok FALSE)
+            set(_reason "invalid-ctest-inventory")
+          endif()
         endif()
       elseif(_name STREQUAL "ctest_junit")
-        if(expected_route STREQUAL "installed")
-          set(_expected_test_count 6)
-        else()
-          set(_expected_test_count 7)
-        endif()
-        if(NOT _artifact MATCHES "<testsuite" OR
-            NOT _artifact MATCHES "tests=\"${_expected_test_count}\"" OR
+        string(REGEX MATCH
+          "<testsuite[^>]*tests=\"([0-9]+)\"" _junit_suite "${_artifact}")
+        set(_declared_junit_test_count "${CMAKE_MATCH_1}")
+        string(REGEX MATCHALL "<testcase[^>]*>" _junit_cases "${_artifact}")
+        list(LENGTH _junit_cases _junit_case_count)
+        if(NOT DEFINED _expected_test_count OR
+            NOT _declared_junit_test_count STREQUAL "${_expected_test_count}" OR
+            NOT _junit_case_count EQUAL _expected_test_count)
+          set(_ok FALSE)
+          set(_reason "junit-count-does-not-match-inventory")
+        elseif(NOT _artifact MATCHES "<testsuite" OR
             NOT _artifact MATCHES "failures=\"0\"" OR
             NOT _artifact MATCHES "skipped=\"0\"" OR
             NOT _artifact MATCHES "disabled=\"0\"")
