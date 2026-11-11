@@ -188,7 +188,7 @@ cp "$consumer_build/muhtari_api8_consumer" \
 cp "$consumer_build/muhtari_api8_pal_consumer" \
   "$evidence_root/artifacts/installed-consumer/muhtari_api8_pal_consumer"
 for source_file in \
-  CMakeLists.txt muhtari_snapshot.c muhtari_fixture.h \
+  CMakeLists.txt muhtari_snapshot.c muhtari_fixture.h muhtari_oracle.h \
   muhtari_snapshot_fixture.h muhtari_snapshot_oracle.h \
   muhtari_pal.c muhtari_pal_oracle.h \
   muhtari_snapshot_host.h muhtari_snapshot_faults.h \
@@ -274,6 +274,20 @@ fixture_line=$(sed -E 's/^[[:space:]]*[0-9]+: //' \
   grep -m 1 '^muhtari_api8_fixture_identity: bytes=')
 fixture_bytes=$(printf '%s\n' "$fixture_line" | sed -E 's/.* bytes=([0-9]+) sha256=.*/\1/')
 fixture_digest=$(printf '%s\n' "$fixture_line" | sed -E 's/.* sha256=([0-9a-f]{64}) .*/\1/')
+pal_fixture_lines=$(sed -E 's/^[[:space:]]*[0-9]+: //' \
+  "$consumer_build/ctest-output.log" | \
+  awk '/^muhtari_api8_pal_fixture_identity:/ { print }')
+if [ -z "$pal_fixture_lines" ] || \
+    printf '%s\n' "$pal_fixture_lines" | \
+      grep -Evx '^muhtari_api8_pal_fixture_identity: bytes=[0-9]+ sha256=[0-9a-f]{64}$' >/dev/null || \
+    ! printf '%s\n' "$pal_fixture_lines" | \
+      awk 'NR == 1 { first = $0 } $0 != first { different = 1 } END { if (NR == 0 || different) exit 1 }'; then
+  echo 'muhtari api8 relocation: PAL fixture identities are missing, malformed, or conflicting' >&2
+  exit 15
+fi
+pal_fixture_line=$(printf '%s\n' "$pal_fixture_lines" | head -n 1)
+pal_fixture_bytes=$(printf '%s\n' "$pal_fixture_line" | sed -E 's/^muhtari_api8_pal_fixture_identity: bytes=([0-9]+) sha256=.*/\1/')
+pal_fixture_digest=$(printf '%s\n' "$pal_fixture_line" | sed -E 's/.* sha256=([0-9a-f]{64})$/\1/')
 checkpoint_line=$(sed -E 's/^[[:space:]]*[0-9]+: //' \
   "$consumer_build/ctest-output.log" | \
   grep -m 1 '^event=checkpoint-close bytes=')
@@ -362,7 +376,7 @@ link_audit_hash=$(sha256_file "$evidence_root/installed-link-audit.txt")
   printf 'snapshot_r2_battery_sha256=036d171c7642abeb0acc3670afc5a67422bf028b0086d0d8720a95985fdfdb64\n'
   printf 'fixture_bytes=%s\nfixture_sha256=sha256:%s\n' "$fixture_bytes" "$fixture_digest"
   printf 'pal_profile=muhtari-pal-v1\npal_configuration=muhtari-pal-joystick-default\n'
-  printf 'pal_fixture_bytes=%s\npal_fixture_sha256=sha256:%s\n' "$fixture_bytes" "$fixture_digest"
+  printf 'pal_fixture_bytes=%s\npal_fixture_sha256=sha256:%s\n' "$pal_fixture_bytes" "$pal_fixture_digest"
   printf 'fixture_generator_ref=artifacts/installed-test-sources/muhtari_snapshot_fixture.h\n'
   printf 'fixture_generator_sha256=sha256:%s\n' "$fixture_generator_hash"
   printf 'fixture_base_ref=artifacts/installed-test-sources/muhtari_fixture.h\nfixture_base_sha256=sha256:%s\n' "$fixture_base_hash"
