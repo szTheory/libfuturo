@@ -3,6 +3,7 @@ set -eu
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 root_dir=$(CDPATH= cd -- "$script_dir/../.." && pwd)
+. "$root_dir/scripts/source-worktree-fingerprint.sh"
 build_dir=${1:-}
 if [ -z "$build_dir" ] || [ ! -f "$build_dir/CMakeCache.txt" ]; then
   echo 'muhtari api8 relocation: configured API 8 build directory is required' >&2
@@ -285,27 +286,7 @@ if ! printf '%s\n' "$fixture_bytes:$fixture_digest:$checkpoint_bytes:$checkpoint
 fi
 
 source_commit=$(git -C "$root_dir" rev-parse HEAD)
-source_worktree_fingerprint=$(
-  {
-    git -C "$root_dir" diff --binary HEAD -- CMakeLists.txt \
-      cmake/ValidateRequiredResults.cmake cmake/ValidateMuhtariApi8Results.cmake \
-      scripts/check-muhtari-api8.sh tests/installed-consumer \
-      tests/muhtari_fresh_process_supervisor.sh \
-      tests/muhtari_fresh_process_oracle_controls.sh \
-      tests/muhtari_api8_result_controls.cmake
-    for changed_file in \
-      tests/installed-consumer/relocate-muhtari-api8.sh \
-      tests/installed-consumer/relocate-muhtari-api8-consumer-stage.sh \
-      cmake/ValidateMuhtariApi8Results.cmake \
-      tests/muhtari_api8_result_controls.cmake; do
-      if [ -f "$root_dir/$changed_file" ] &&
-         ! git -C "$root_dir" ls-files --error-unmatch "$changed_file" >/dev/null 2>&1; then
-        printf '%s\n' "$changed_file"
-        cat "$root_dir/$changed_file"
-      fi
-    done
-  } | sha256_stream
-)
+source_worktree_fingerprint=$(source_worktree_fingerprint "$root_dir")
 build_fingerprint=$(
   cat "$build_dir/CMakeCache.txt" "$build_dir/compile_commands.json" |
     sha256_stream

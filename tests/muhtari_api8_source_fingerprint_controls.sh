@@ -33,16 +33,18 @@ fingerprint() {
   if fingerprint_value=$(source_worktree_fingerprint "$repo" 2>"$tmp/helper.stderr"); then
     :
   else
+    if printf '%s' "${fingerprint_value-}" | grep -Fq "$sentinel" ||
+       grep -Fq "$sentinel" "$tmp/helper.stderr"; then
+      fail 'source sentinel escaped during a failed fingerprint call'
+    fi
+    cat "$tmp/helper.stderr" >&2
     return 1
   fi
   if printf '%s' "$fingerprint_value" | grep -Fq "$sentinel" ||
      grep -Fq "$sentinel" "$tmp/helper.stderr"; then
     fail 'source sentinel escaped the digest-only helper output'
   fi
-  case "$fingerprint_value" in
-    sha256:*) digest=${fingerprint_value#sha256:} ;;
-    *) fail 'helper output is not one SHA-256 digest' ;;
-  esac
+  digest=$fingerprint_value
   if [ "${#digest}" -ne 64 ]; then
     fail 'helper output has an invalid SHA-256 length'
   fi
@@ -85,6 +87,14 @@ printf '%s\n' 'outside source roots' > "$repo/outside.txt"
 outside=$(fingerprint) || fail 'fingerprint failed with an out-of-scope file'
 [ "$baseline" = "$outside" ] || fail 'out-of-scope file changed the source digest'
 rm -f -- "$repo/outside.txt"
+
+printf '%s\n' 'src/ignored.input' > "$repo/.gitignore"
+printf 'ignored mutation %s\n' "$sentinel" > "$repo/src/ignored.input"
+ignored=$(fingerprint) || fail 'fingerprint failed with an ignored in-scope input'
+[ "$baseline" != "$ignored" ] || fail 'ignored in-scope input did not change the digest'
+rm -f -- "$repo/src/ignored.input" "$repo/.gitignore"
+restored=$(fingerprint) || fail 'fingerprint failed after removing ignored input'
+[ "$baseline" = "$restored" ] || fail 'removing ignored input did not restore the digest'
 
 tracked_count=0
 for input in CMakeLists.txt cmake/tracked.input src/tracked.input \
@@ -132,5 +142,5 @@ if [ "$(id -u)" -ne 0 ]; then
   chmod 600 "$repo/include/tracked.input"
 fi
 
-printf 'muhtari_api8_source_fingerprint_controls: tracked=%s staged=covered untracked=%s stable=true outside=excluded fail-closed=true sentinel=hidden result=pass\n' \
+printf 'muhtari_api8_source_fingerprint_controls: tracked=%s staged=covered untracked=%s ignored=covered stable=true outside=excluded fail-closed=true sentinel=hidden result=pass\n' \
   "$tracked_count" "$untracked_count"
