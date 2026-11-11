@@ -302,11 +302,7 @@
       const hasRevision = row !== undefined && row !== null &&
         Object.prototype.hasOwnProperty.call(Object(row), "hostRevision");
       const revision = hasRevision ? row.hostRevision : undefined;
-      let revisionJson = null;
-      if (hasRevision) {
-        try { revisionJson = JSON.stringify(revision) ?? "undefined"; } catch {}
-      }
-      state.save.deleteToken = { hasRevision, revision, revisionJson };
+      state.save.deleteToken = { hasRevision, revision };
       state.save.recordPresent = true;
       let valid = false;
       try { valid = await store.validate(row, identity); } catch {}

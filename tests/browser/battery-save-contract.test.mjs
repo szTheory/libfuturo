@@ -60,6 +60,7 @@ function makeIndexedDb(log) {
     corruptNextReadback: false,
     corruptOnNextRead: false,
     holdNextWriteComplete: false,
+    cloneReads: false,
     releaseWriteComplete: null,
   };
   let initialized = false;
@@ -112,9 +113,12 @@ function makeIndexedDb(log) {
           tx.pending += 1;
           queueMicrotask(() => {
             const staged = [...tx.staged].reverse().find(write => write.key === key);
-            request.result = staged
+            const stored = staged
               ? (staged.kind === "put" ? staged.value : undefined)
               : rows.get(key);
+            request.result = controls.cloneReads && stored !== undefined
+              ? structuredClone(stored)
+              : stored;
             if (controls.corruptOnNextRead && request.result) {
               controls.corruptOnNextRead = false;
               request.result = structuredClone(request.result);
@@ -189,6 +193,8 @@ function makeIndexedDb(log) {
     set corruptNextReadback(value) { controls.corruptNextReadback = value; },
     get holdNextWriteComplete() { return controls.holdNextWriteComplete; },
     set holdNextWriteComplete(value) { controls.holdNextWriteComplete = value; },
+    get cloneReads() { return controls.cloneReads; },
+    set cloneReads(value) { controls.cloneReads = value; },
     releaseWriteComplete() { controls.releaseWriteComplete?.(); },
     open() {
       const request = {};
@@ -559,6 +565,39 @@ test("a refused row can be confirmed for exact-identity deletion using its raw r
   assert.equal(harness.window.LibFuturoHost.report().battery_save_acknowledged_revision, 0);
   assert.equal(harness.elements.get("#start-session").disabled, false,
     "explicit deletion clears refusal so a fresh session can start normally");
+});
+
+test("confirmed deletion compares a cyclic malformed revision across IndexedDB clones", async () => {
+  const harness = makeHarness();
+  harness.indexedDB.cloneReads = true;
+  const fileBytes = Uint8Array.of(48, 49, 50);
+  const selected = await makeSavedRow(fileBytes, 3, 0x44);
+  const cyclicRevision = { marker: "invalid revision" };
+  cyclicRevision.self = cyclicRevision;
+  selected.row.hostRevision = cyclicRevision;
+  selected.row.unknownEnvelopeMember = true;
+  harness.indexedDB.rows.set(selected.contentDigest, selected.row);
+  harness.elements.get("#content-file").files = [{
+    size: fileBytes.length,
+    async arrayBuffer() { return fileBytes.buffer; },
+  }];
+  harness.elements.get("#content-file").dispatch("change");
+  await waitForHost(harness, selectionFinished, "cyclic refused-row lookup");
+
+  assert.equal(harness.window.LibFuturoHost.report().battery_save_status, "refused");
+  assert.equal(harness.elements.get("#delete-save").disabled, false);
+  harness.window.confirmResult = true;
+  harness.elements.get("#delete-save").dispatch("click");
+  await waitForHost(harness,
+    host => host.battery_save_status === "deleted", "cycle-safe refused-row deletion");
+
+  assert.equal(harness.indexedDB.rows.has(selected.contentDigest), false);
+  const deleteTransaction = harness.indexedDB.transactionEvents.find(event => event.type === "delete" &&
+    event.key === selected.contentDigest);
+  assert.ok(deleteTransaction, "the cycle-safe revision comparison permits exact-key deletion");
+  const readTransaction = harness.indexedDB.transactionEvents.find(event => event.type === "get" &&
+    event.key === selected.contentDigest && event.id === deleteTransaction.id);
+  assert.ok(readTransaction, "the observed cyclic revision is compared in the delete transaction");
 });
 
 test("refused-row deletion preserves a newer row when its observed revision is stale", async () => {
