@@ -5,6 +5,26 @@ if(NOT DEFINED PROJECT_ROOT OR NOT EXISTS "${PROJECT_ROOT}/cmake/ValidateMuhtari
 endif()
 include("${PROJECT_ROOT}/cmake/ValidateMuhtariApi8Results.cmake")
 
+function(api8_smoke_artifact_path root route artifact_name output_path)
+  if(artifact_name STREQUAL "libfuturo")
+    set(_archive_name liblibfuturo.a)
+  elseif(artifact_name STREQUAL "nesturbator")
+    set(_archive_name libnesturbator.a)
+  elseif(artifact_name STREQUAL "muhtari")
+    set(_archive_name libmuhtari.a)
+  endif()
+  if(_archive_name)
+    if(route STREQUAL "source")
+      set(_path "${root}/artifacts/source-build/${_archive_name}")
+    else()
+      set(_path "${root}/artifacts/moved-prefix/lib/${_archive_name}")
+    endif()
+  else()
+    set(_path "${root}/${route}/artifacts/${artifact_name}.dat")
+  endif()
+  set("${output_path}" "${_path}" PARENT_SCOPE)
+endfunction()
+
 string(RANDOM LENGTH 12 ALPHABET 0123456789abcdef _nonce)
 set(_scratch_root "${CMAKE_CURRENT_BINARY_DIR}/muhtari-api8-result-controls-${_nonce}")
 set(_root "${_scratch_root}/linux")
@@ -24,6 +44,9 @@ execute_process(COMMAND "${CMAKE_COMMAND}" -E copy_directory
   COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND "${CMAKE_COMMAND}" -E copy_directory
   "${_root}/installed/artifacts" "${_root}/baseline/installed-artifacts"
+  COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${CMAKE_COMMAND}" -E copy_directory
+  "${_root}/artifacts" "${_root}/baseline/root-artifacts"
   COMMAND_ERROR_IS_FATAL ANY)
 
 api8_validate_pair("${_root}" "${_source_report}" "${_installed_report}"
@@ -56,6 +79,9 @@ function(restore_pair)
       "${_root}/baseline/${_name}-artifacts" "${_root}/${_name}/artifacts"
       COMMAND_ERROR_IS_FATAL ANY)
   endforeach()
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E copy_directory
+    "${_root}/baseline/root-artifacts" "${_root}/artifacts"
+    COMMAND_ERROR_IS_FATAL ANY)
 endfunction()
 
 function(assert_baseline name)
@@ -128,7 +154,7 @@ function(assert_target_artifact_mutation name platform architecture route artifa
   if(NOT _baseline_valid)
     message(FATAL_ERROR "target control ${name} lacks a passing positive baseline: ${_baseline_reason}")
   endif()
-  set(_artifact "${_case_root}/${route}/artifacts/${artifact_name}.dat")
+  api8_smoke_artifact_path("${_case_root}" "${route}" "${artifact_name}" _artifact)
   file(READ "${_artifact}" _artifact_contents)
   string(REPLACE "${old}" "${new}" _changed "${_artifact_contents}")
   if(_changed STREQUAL _artifact_contents)
@@ -200,7 +226,7 @@ endfunction()
 function(mutate_artifact name route artifact_name old new hash_key)
   restore_pair()
   assert_baseline("${name}")
-  set(_artifact "${_root}/${route}/artifacts/${artifact_name}.dat")
+  api8_smoke_artifact_path("${_root}" "${route}" "${artifact_name}" _artifact)
   file(READ "${_artifact}" _contents)
   string(REPLACE "${old}" "${new}" _changed "${_contents}")
   if(_changed STREQUAL _contents)
@@ -289,13 +315,43 @@ endfunction()
 function(mutate_artifact_without_report name route artifact_name old new)
   restore_pair()
   assert_baseline("${name}")
-  set(_artifact "${_root}/${route}/artifacts/${artifact_name}.dat")
+  api8_smoke_artifact_path("${_root}" "${route}" "${artifact_name}" _artifact)
   file(READ "${_artifact}" _contents)
   string(REPLACE "${old}" "${new}" _changed "${_contents}")
   if(_changed STREQUAL _contents)
     message(FATAL_ERROR "control ${name} could not find its artifact mutation target")
   endif()
   file(WRITE "${_artifact}" "${_changed}")
+  expect_rejected("${name}")
+endfunction()
+
+function(mutate_installed_archive_reference_to_source name)
+  restore_pair()
+  assert_baseline("${name}")
+  set(_report_path "${_root}/installed-route.report")
+  file(READ "${_report_path}" _report)
+  string(REPLACE
+    "muhtari_ref=artifacts/moved-prefix/lib/libmuhtari.a"
+    "muhtari_ref=artifacts/source-build/libmuhtari.a"
+    _changed "${_report}")
+  if(_changed STREQUAL _report)
+    message(FATAL_ERROR "control ${name} could not find the installed Muhtari archive reference")
+  endif()
+  file(WRITE "${_report_path}" "${_changed}")
+  refresh_report_identity(installed)
+  expect_rejected("${name}")
+endfunction()
+
+function(mutate_installed_archive_symlink_to_source name)
+  restore_pair()
+  assert_baseline("${name}")
+  set(_source_archive "${_root}/artifacts/source-build/libmuhtari.a")
+  set(_installed_archive "${_root}/artifacts/moved-prefix/lib/libmuhtari.a")
+  file(REMOVE "${_installed_archive}")
+  file(CREATE_LINK "${_source_archive}" "${_installed_archive}" SYMBOLIC RESULT _link_result)
+  if(NOT _link_result STREQUAL "0")
+    message(FATAL_ERROR "control ${name} could not create the installed archive symlink: ${_link_result}")
+  endif()
   expect_rejected("${name}")
 endfunction()
 
@@ -310,6 +366,8 @@ mutate_pair_reports(fixture-identity-claims-not-in-ctest-log
   "fixture_bytes=16513\nfixture_sha256=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
   source-fixture-report-log-identity-mismatch)
 mutate_pair_checkpoint_claims(checkpoint-claims-not-in-ctest-log)
+mutate_installed_archive_reference_to_source(installed-muhtari-reference-points-to-source-build)
+mutate_installed_archive_symlink_to_source(installed-muhtari-archive-symlink-to-source-build)
 
 assert_target_field_mutation(linux-arm64-is-unselected Linux x86_64 source
   "architecture=x86_64\n" "architecture=arm64\n" unselected-target-platform-architecture)
@@ -380,7 +438,7 @@ mutate_report(wrong-run-id installed "run_id=api8-smoke\n" "run_id=api8-stale\n"
 mutate_report(failed-ctest source "ctest_exit_status=0\n" "ctest_exit_status=8\n")
 mutate_report(timed-out-process installed "ctest_timed_out=no\n" "ctest_timed_out=yes\n")
 mutate_report(absolute-private-artifact-ref source
-  "libfuturo_ref=source/artifacts/libfuturo.dat"
+  "libfuturo_ref=artifacts/source-build/liblibfuturo.a"
   "libfuturo_ref=/private/tmp/libfuturo.a")
 mutate_report(missing-a-exit installed
   "lifecycle_event=verified_lifecycle=event=a-exit status=0\n" "")
