@@ -41,6 +41,7 @@ static char g_media_identity[LFWEB_MEDIA_IDENTITY_CAPACITY];
 static int16_t g_audio[LFWEB_MAX_AUDIO_SAMPLES];
 static uint8_t g_fixture[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
 static size_t g_audio_samples;
+static size_t g_last_audio_samples;
 static size_t g_fixture_bytes;
 static size_t g_profile_queries;
 static size_t g_content_copies;
@@ -61,6 +62,7 @@ static int g_profile_validated;
 static int g_content_loaded;
 static int g_output_valid;
 static int g_audio_oracle_valid;
+static int g_loaded_generated_fixture;
 static uint32_t g_last_sampled_buttons;
 
 static int positive_identity(void) {
@@ -166,6 +168,7 @@ EMSCRIPTEN_KEEPALIVE int lfweb_load_buffer(size_t content_bytes) {
       .content_size_bytes = content_bytes,
       .configuration_id = EXPECTED_CONFIGURATION_ID,
   };
+  g_loaded_generated_fixture = 0;
   if (g_profile_validated == 0) {
     g_last_load_status = LF_UNSUPPORTED;
     return (int)g_last_load_status;
@@ -174,6 +177,7 @@ EMSCRIPTEN_KEEPALIVE int lfweb_load_buffer(size_t content_bytes) {
   g_progress = 0U;
   g_output_valid = 0;
   g_audio_samples = 0U;
+  g_last_audio_samples = 0U;
   g_media_extent = 0U;
   g_media_generation = 0U;
   g_last_media_status = LF_INVALID_ARGUMENT;
@@ -187,6 +191,10 @@ EMSCRIPTEN_KEEPALIVE int lfweb_load_buffer(size_t content_bytes) {
     g_last_load_status = LF_LIMIT_EXCEEDED;
     return (int)g_last_load_status;
   }
+  const size_t fixture_bytes = lfweb_fixture_size();
+  const int matches_generated_fixture =
+      content_bytes == fixture_bytes &&
+      memcmp(g_content, g_fixture, fixture_bytes) == 0;
   g_content_copies += 1U;
   if (g_instance == NULL) {
     if (lf_create(EXPECTED_PROFILE_ID, NULL, &g_instance) != LF_OK ||
@@ -205,8 +213,10 @@ EMSCRIPTEN_KEEPALIVE int lfweb_load_buffer(size_t content_bytes) {
     g_content_loaded = 1;
     g_progress = 0U;
     g_output_valid = 0;
+    g_loaded_generated_fixture = matches_generated_fixture;
   } else {
     g_content_loaded = 0;
+    g_loaded_generated_fixture = 0;
   }
   return (int)g_last_load_status;
 }
@@ -295,6 +305,7 @@ EMSCRIPTEN_KEEPALIVE int lfweb_advance_once(uint32_t buttons) {
       .audio_capacity_samples = LFWEB_MAX_AUDIO_SAMPLES,
   };
   lf_run_result result = {.struct_size = sizeof(result)};
+  g_last_audio_samples = 0U;
   g_advance_calls += 1U;
   g_output_valid = 0;
   g_audio_oracle_valid = 0;
@@ -307,6 +318,9 @@ EMSCRIPTEN_KEEPALIVE int lfweb_advance_once(uint32_t buttons) {
   g_last_advance_status = lf_set_input(g_instance, &input);
   if (g_last_advance_status == LF_OK) {
     g_last_advance_status = lf_advance(g_instance, &request, &result);
+  }
+  if (g_last_advance_status == LF_OK && result.struct_size == sizeof(result)) {
+    g_last_audio_samples = result.audio_produced_samples;
   }
   if (g_last_advance_status != LF_OK ||
       result.struct_size != sizeof(result) || result.requested_units != 1U ||
@@ -328,17 +342,21 @@ EMSCRIPTEN_KEEPALIVE int lfweb_advance_once(uint32_t buttons) {
     }
     return (int)g_last_advance_status;
   }
-  if (g_progress < LF_MUHTARI_ORACLE_FRAME_COUNT) {
-    char digest[65];
-    if (!lf_muhtari_oracle_pcm_matches(
-            g_audio, result.audio_produced_samples, g_progress, digest)) {
+  // The frozen PCM digest belongs to the generated fixture. Other valid media
+  // produce content-dependent sound, so validate their generic profile bounds.
+  if (g_loaded_generated_fixture != 0) {
+    if (g_progress < LF_MUHTARI_ORACLE_FRAME_COUNT) {
+      char digest[65];
+      if (!lf_muhtari_oracle_pcm_matches(
+              g_audio, result.audio_produced_samples, g_progress, digest)) {
+        g_last_advance_status = LF_INVALID_ARGUMENT;
+        return (int)g_last_advance_status;
+      }
+    } else if (result.audio_produced_samples != 800U &&
+               result.audio_produced_samples != 801U) {
       g_last_advance_status = LF_INVALID_ARGUMENT;
       return (int)g_last_advance_status;
     }
-  } else if (result.audio_produced_samples != 800U &&
-             result.audio_produced_samples != 801U) {
-    g_last_advance_status = LF_INVALID_ARGUMENT;
-    return (int)g_last_advance_status;
   }
   g_audio_oracle_valid = 1;
   g_last_sampled_buttons = result.sampled_buttons;
@@ -369,6 +387,12 @@ EMSCRIPTEN_KEEPALIVE int lfweb_content_loaded(void) { return g_content_loaded; }
 EMSCRIPTEN_KEEPALIVE int lfweb_last_load_status(void) { return (int)g_last_load_status; }
 EMSCRIPTEN_KEEPALIVE int lfweb_last_advance_status(void) { return (int)g_last_advance_status; }
 EMSCRIPTEN_KEEPALIVE size_t lfweb_audio_sample_count(void) { return g_audio_samples; }
+EMSCRIPTEN_KEEPALIVE size_t lfweb_last_audio_sample_count(void) {
+  return g_last_audio_samples;
+}
+EMSCRIPTEN_KEEPALIVE int lfweb_loaded_generated_fixture(void) {
+  return g_loaded_generated_fixture;
+}
 EMSCRIPTEN_KEEPALIVE size_t lfweb_progress(void) { return g_progress; }
 EMSCRIPTEN_KEEPALIVE size_t lfweb_profile_query_count(void) { return g_profile_queries; }
 EMSCRIPTEN_KEEPALIVE size_t lfweb_content_copy_count(void) { return g_content_copies; }

@@ -110,6 +110,17 @@ export function consumerReport({
       sha256: "d".repeat(64),
       loaded_or_read: false,
     },
+    save_fixture_metadata: {
+      id: "muhtari-battery-diagnostic-a78-v1",
+      source_path: "tests/diag/battery.a78",
+      manifest_path: "tests/roms/manifest.txt",
+      bytes: 16512,
+      sha256: "10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4",
+      fixture_source_commit: "4642ded6d026f456acf798a43efb081b76987018",
+      core_source_revision: "d58f125297c4d63a7a8108112a5eafff6f53a76a",
+      license: "MIT",
+      loaded_or_read: false,
+    },
     sdk: {
       image: "emscripten/emsdk:7.0.0@sha256:" + "e".repeat(64),
       requested_platform: "linux/amd64",
@@ -167,6 +178,16 @@ function scenarioEvidence(scenario) {
         duration_total_ms: 0.48, duration_max_ms: 0.06, extent_bytes: 34816,
         identity_valid: true } } };
   }
+  if (scenario === "host-saves") {
+    return { saves: { result: "pass", save_status: "saved", transaction_complete: true,
+      exact_fresh_readback: true, saved_media_oracle: true, saved_media_matches_live: true,
+      save_revision_count: 3, saved_extent_bytes: 34816, same_page_target: true,
+      same_origin: true, new_javascript_realm: true, fixture_reselected: true,
+      restore_status: "restored", restore_before_advance: true, restore_media_oracle: true,
+      restore_progress: 0, advanced_progress: 2, positive_advance: true,
+      continuation_media_oracle: true, continuation_transaction_complete: true,
+      continuation_exact_fresh_readback: true, continuation_revision_count: 4 } };
+  }
   return { ui: { result: "pass", runtime_error_state: true, stopped_state: true,
     keyboard_focus: true, semantic_contract: true } };
 }
@@ -215,6 +236,7 @@ export function browserReportFor(scenario, consumer, env = browserEnv) {
       abi_revision: consumer.package.abi_revision,
       behavior_revision: consumer.package.behavior_revision,
       fixture_metadata: consumer.fixture_metadata,
+      save_fixture_metadata: consumer.save_fixture_metadata,
       javascript_sha256: consumer.consumer.javascript_sha256,
       host_controller_sha256: consumer.consumer.host_controller_sha256,
       wasm_sha256: consumer.consumer.wasm_sha256,

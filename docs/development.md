@@ -55,8 +55,8 @@ test suite, or campaign is run.
 The browser package has a separate Linux/amd64 Emscripten and pinned
 Chrome-for-Testing route. From a clean checkout, run
 [`./scripts/check-browser-package.sh`](../scripts/check-browser-package.sh)
-with Docker and public network access. Its seven-scenario inventory, exact
-qualified profile and fixture, generated report paths, and browser-specific
+with Docker and public network access. Its eight-scenario inventory, exact
+qualified profile and fixtures, generated report paths, and browser-specific
 limits are in the [browser-host guide](browser-host.md). This does not replace
 the native macOS command above or extend its target qualification.
 

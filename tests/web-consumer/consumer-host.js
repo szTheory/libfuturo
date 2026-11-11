@@ -279,10 +279,15 @@
     state.save.deleteInFlight = false;
     state.save.queuedPayload = null;
     state.save.copyBuffer = new Uint8Array(34816);
+    // Seed the core's media identity/extent before any stored-row import. The
+    // bridge import validates against the currently loaded media descriptor.
+    if (Module._lfweb_copy_media() !== 0) {
+      throw new Error("public battery media copy failed before save lookup");
+    }
+    state.mediaGeneration = mediaGeneration();
     const identity = await batteryIdentity(bytes);
     if (!identity) {
       setSaveStatus("unavailable", "File ready. Battery saves are unavailable for this profile.");
-      if (Module._lfweb_copy_media() !== 0) throw new Error("public battery media copy failed");
       return;
     }
     state.save.identity = identity;
@@ -295,7 +300,6 @@
     } catch {
       state.save.store = null;
       setSaveStatus("unavailable", "File ready. Battery saves are unavailable; this session will not persist.");
-      if (Module._lfweb_copy_media() !== 0) throw new Error("public battery media copy failed");
       return;
     }
     if (row !== null) {
@@ -316,8 +320,7 @@
         ? row.payload
         : new Uint8Array(row.payload);
       Module.HEAPU8.set(payload, importPointer);
-      if (Module._lfweb_import_media(importPointer, payload.length) !== 0 ||
-          Module._lfweb_copy_media() !== 0) {
+      if (Module._lfweb_import_media(importPointer, payload.length) !== 0) {
         state.persistenceBlocked = true;
         setSaveStatus("refused", "Saved battery data could not be restored. Start without saving, delete it for this game, or choose another game.");
         return;
@@ -329,7 +332,6 @@
       state.mediaGeneration = mediaGeneration();
       return;
     }
-    if (Module._lfweb_copy_media() !== 0) throw new Error("public battery media copy failed");
     state.save.expectedRevision = 0;
     state.save.acknowledgedRevision = 0;
     setSaveStatus("ready", "File ready. No saved battery data found. Select Start session.");
@@ -719,12 +721,12 @@
     return state.audioQueue.reduce((total, entry) => total + entry.samples, 0);
   }
 
-  function audioSampleCountMatches(frameIndex, sampleCount) {
+  function audioSampleCountMatches(frameIndex, sampleCount, generatedFixture = true) {
     if (!Number.isInteger(sampleCount) || sampleCount <= 0 || sampleCount > 801) return false;
-    if (frameIndex < ORACLE_AUDIO_SAMPLE_COUNTS.length) {
+    if (generatedFixture && frameIndex < ORACLE_AUDIO_SAMPLE_COUNTS.length) {
       return sampleCount === ORACLE_AUDIO_SAMPLE_COUNTS[frameIndex];
     }
-    return sampleCount === 800 || sampleCount === 801;
+    return true;
   }
 
   function audioOracleProbe() {
@@ -734,6 +736,11 @@
       steady_800_valid: audioSampleCountMatches(15, 800),
       steady_801_valid: audioSampleCountMatches(15, 801),
       changed_steady_count_rejected: !audioSampleCountMatches(15, 802),
+      generic_first_54_valid: audioSampleCountMatches(0, 54, false),
+      generic_first_800_valid: audioSampleCountMatches(0, 800, false),
+      generic_first_801_valid: audioSampleCountMatches(0, 801, false),
+      generic_first_zero_rejected: !audioSampleCountMatches(0, 0, false),
+      generic_first_overflow_rejected: !audioSampleCountMatches(0, 802, false),
     };
   }
 
@@ -779,7 +786,8 @@
     }
     const frameIndex = state.audioFramesProduced;
     const sampleCount = Module._lfweb_audio_sample_count();
-    if (!audioSampleCountMatches(frameIndex, sampleCount)) {
+    const generatedFixture = Module._lfweb_loaded_generated_fixture() === 1;
+    if (!audioSampleCountMatches(frameIndex, sampleCount, generatedFixture)) {
       throw new Error("public PCM sample count differs from the frozen Muhtari oracle");
     }
     const oracleValid = Module._lfweb_audio_oracle_valid() === 1;

@@ -420,7 +420,7 @@ export function validateHostedEvidence({
           pull_request_number: browserPullRequest?.number ?? null,
           pull_request_base_sha: browserPullRequest?.base_sha ?? null,
           pull_request_base_ref: browserPullRequest?.base_ref ?? null,
-          executed_identity_basis: "report GITHUB_SHA equals archived checkout HEAD; report tree and all seven embedded scenario identities validate against that SHA/tree",
+          executed_identity_basis: "report GITHUB_SHA equals archived checkout HEAD; report tree and all eight embedded scenario identities validate against that SHA/tree",
         } : null,
       },
       native,

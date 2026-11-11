@@ -244,15 +244,20 @@ source `d58f125297c4d63a7a8108112a5eafff6f53a76a`, API 8 / ABI 1 / behavior 6,
 profile `muhtari-ntsc-v2`, and the explicit
 `muhtari-ntsc-battery-diagnostic` configuration through the relocated
 `libfuturo::web` consumer and one pinned Chrome for Testing Headless Shell
-route. It uses the generated 16,512-byte fixture recorded above and a separate
-seven-scenario browser-host inventory.
+route. Existing input/audio scenarios use the project-generated 16,512-byte
+fixture recorded above. The `host-saves` scenario separately uses the exact
+MIT `tests/diag/battery.a78` diagnostic from the pinned Muhtari source and its
+manifest. The route has an eight-scenario browser-host inventory.
 
-This browser evidence is session-only: the battery remains in the live browser
-session, and the route exercises no browser save or snapshot API. Its audio
-checks observe the Web Audio graph rather than physical speaker output, and
-BFCache restoration is not qualified. The browser row does not expand the
-native snapshot contract above or promise other browsers, mobile or hardware
-support, broad Wasm support, a stable ABI, or a software release.
+The `host-saves` scenario saves and reads back the full-span 1/1 battery oracle,
+reloads the same origin into a new page realm, reselects the diagnostic, and
+proves its 1/1 media was restored before guest advancement. It then checks the
+independent 2/2 continuation oracle and its committed readback. This route does
+not qualify arbitrary game media, browser snapshots, or machine-state recovery.
+Its audio checks observe the Web Audio graph rather than physical speaker output, and BFCache restoration
+is not qualified. The browser row does not expand the native snapshot contract
+above or promise other browsers, mobile or hardware support, broad Wasm support,
+a stable ABI, or a software release.
 
 ## Building and consuming the optional package
 
