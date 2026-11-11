@@ -1,0 +1,16 @@
+CR-01 route-reference bypass red/green evidence
+
+RED
+Command: cmake -DPROJECT_ROOT=. -P tests/muhtari_api8_result_controls.cmake
+Result: failed because the production validator accepted the installed Muhtari archive reference redirected to the identical source-build archive after the installed report sidecar was refreshed. The positive pair had validated before the mutation.
+
+GREEN
+Command: cmake -DPROJECT_ROOT=. -P tests/muhtari_api8_result_controls.cmake
+Result: passed. The positive source/installed pair was accepted; rehashed archive substitution, installed archive reference redirection, installed archive symlink, fixture/log changes, checkpoint/log changes, and the remaining target/evidence controls were rejected.
+
+Canonical focused group
+Command: ./scripts/check-muhtari-api8.sh --focus evidence
+Result: passed 3/3 (supervisor controls, required-results wrapper smoke, API 8 result controls). This is evidence-validator sampling, not source/installed product qualification.
+
+Review
+The final Phase 16 Plan 02 review is clean with zero findings; see 16-02-REVIEW.md.

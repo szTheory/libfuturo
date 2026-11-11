@@ -5,11 +5,11 @@ milestone_name: Muhtari API 8 Linux Qualification
 current_phase: 16
 current_phase_name: Muhtari API 8 Linux Qualification
 status: executing
-stopped_at: Plan 16-02 review fixes committed; Phase 16 continues
-last_updated: "2026-11-11T14:13:58.896Z"
+stopped_at: Plan 16-02 archive-path review fix committed and independently reviewed clean; Phase 16 continues
+last_updated: "2026-11-11T14:33:43Z"
 last_activity: 2026-11-11
-last_activity_desc: Plan 16-02 review fixes committed; Phase 16 execution continues.
-state_head: 06c24742c75ce2284a5ef249e1da9acc212c2d3b
+last_activity_desc: Plan 16-02 archive-path evidence bypass fixed, re-reviewed clean, and focused evidence checks passed; Phase 16 execution continues.
+state_head: e3181bd9452011ac40d23c27244fd62d90160366
 progress:
   total_phases: 1
   completed_phases: 0
@@ -63,6 +63,7 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 16]: Only native Darwin/arm64 and Linux/x86_64 pairs pinned to Muhtari v0.12.0 are admissible.
 - [Phase 16]: Validator acceptance requires complete JUnit execution facts and source/installed artifact agreement; smoke fixtures are not product qualification.
 - [Phase 16]: Validator pairs require equal core archive digests and fixture/lifecycle claims matching each route's hashed CTest log.
+- [Phase 16]: Archive report references must match the exact source-build or moved-prefix artifacts; installed package configs stay under the moved prefix, and symlink-backed evidence paths are rejected.
 
 ### Pending Todos
 
@@ -82,10 +83,10 @@ Historical scope exclusions remain exclusions, not open v1.9 debt. Additional pr
 
 ## Session Continuity
 
-**Last session:** 2026-11-11T14:13:55.154Z
-**Stopped At:** Plan 16-02 review fixes committed; Phase 16 continues
+**Last session:** 2026-11-11T14:33:43Z
+**Stopped At:** Plan 16-02 archive-path review fix committed and independently reviewed clean; Phase 16 continues
 **Next actor:** OpenGSD executes the remaining selected Phase 16 plans; no routine acknowledgment or maintainer-run UAT is needed.
-**Next command:** `$gsd-execute-phase 16 --ws machine-state --auto` — execute the remaining Phase 16 plans through canonical source/installed acceptance.
+**Next command:** `$gsd-execute-phase 16 --ws machine-state --auto` — execute the already scoped Plans 16-03 and 16-04 through canonical source/installed acceptance and hosted Linux qualification.
 **Resume File:** .planning/workstreams/machine-state/phases/16-muhtari-api-8-linux-qualification/16-03-PLAN.md
 
-The Phase 16 context and discussion log preserve the fan-out results, choices, tradeoffs and primary references. Plan 16-02 implementation and focused checks are committed; native Linux x86_64 acceptance, a canonical source/installed pair and hosted CI remain pending.
+The Phase 16 context and discussion log preserve the fan-out results, choices, tradeoffs and primary references. Plan 16-02 implementation, clean review and focused evidence checks are committed; native Linux x86_64 acceptance, a canonical source/installed pair and hosted CI remain pending.
