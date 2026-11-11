@@ -309,6 +309,18 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         saves.saved_extent_bytes !== 34816) {
       throw new Error("installed browser save scenario failed commit, reload, or restore assertions");
     }
+    const nativeControls = [
+      "abort_after_put_success", "abort_transaction_no_complete", "abort_prior_row_preserved",
+      "abort_ack_preserved", "stale_writer_conflict", "stale_writer_preserved_r2",
+      "stale_writer_ack_unchanged", "refusal_no_import", "refusal_no_advance",
+      "refusal_no_replace", "refusal_ack_cleared", "refusal_delete_enabled",
+      "delete_confirmed", "delete_selected_only", "privacy_scan_complete", "privacy_clean",
+    ];
+    const missingNativeControls = nativeControls.filter(field => saves[field] !== true);
+    if (missingNativeControls.length > 0) {
+      throw new Error("installed browser save scenario failed native storage, refusal, deletion, or privacy assertions: " +
+        missingNativeControls.join(", "));
+    }
     return { saves };
   }
   if (scenario === "host-ui") {
@@ -2001,16 +2013,426 @@ async function inspectHostSaveRecord(cdp, expectedCounter) {
   })()`);
 }
 
+async function openHostSavesCompanion(browserCdp, browserPort, localOrigin, expectedResponses,
+                                     browserNetworkErrors, browserConsoleErrors,
+                                     browserConsoleObservations) {
+  const { targetId } = await browserCdp.send("Target.createTarget", { url: "about:blank" });
+  let companion;
+  try {
+    const targetDeadline = Date.now() + 10_000;
+    let target = null;
+    while (Date.now() < targetDeadline) {
+      const response = await fetch(`http://127.0.0.1:${browserPort}/json/list`, {
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!response.ok) throw new Error("local browser CDP target listing failed");
+      target = (await response.json()).find(entry => entry.id === targetId);
+      if (target?.webSocketDebuggerUrl) break;
+      await delay(50);
+    }
+    if (!target?.webSocketDebuggerUrl) throw new Error("same-origin companion target did not appear");
+    companion = await CdpConnection.connect(target.webSocketDebuggerUrl);
+    const requests = [];
+    companion.onEvent(message => {
+      if (message.method === "Runtime.exceptionThrown") {
+        browserConsoleObservations.push(JSON.stringify(message.params?.exceptionDetails ?? {}));
+        browserConsoleErrors.push({ kind: "companion-exception" });
+      } else if (message.method === "Runtime.consoleAPICalled") {
+        browserConsoleObservations.push(JSON.stringify(message.params ?? {}));
+        if (message.params?.type === "error") browserConsoleErrors.push({ kind: "companion-console" });
+      } else if (message.method === "Log.entryAdded") {
+        browserConsoleObservations.push(JSON.stringify(message.params?.entry ?? {}));
+        if (message.params?.entry?.level === "error") browserConsoleErrors.push({ kind: "companion-log" });
+      } else if (message.method === "Network.requestWillBeSent") {
+        const request = message.params?.request ?? {};
+        const url = typeof request.url === "string" ? request.url : "";
+        requests.push({ url, method: request.method, hasPostData: request.hasPostData === true,
+          postData: typeof request.postData === "string" ? request.postData : null });
+        let parsed;
+        try { parsed = new URL(url); } catch {}
+        if (!parsed || parsed.origin !== localOrigin || parsed.search !== "" || parsed.hash !== "" ||
+            request.method !== "GET" || request.hasPostData === true ||
+            parsed.pathname !== "/favicon.ico" && !expectedResponses.has(parsed.pathname)) {
+          browserNetworkErrors.push({ kind: "companion-invalid-request" });
+        }
+      }
+    });
+    await companion.send("Page.enable");
+    await companion.send("Runtime.enable");
+    await companion.send("Network.enable", { maxTotalBufferSize: 20_000_000, maxResourceBufferSize: 10_000_000 });
+    await companion.send("Log.enable");
+    await companion.send("Page.navigate", { url: `${localOrigin}/` });
+    return { targetId, companion, requests };
+  } catch (error) {
+    companion?.close();
+    await browserCdp.send("Target.closeTarget", { targetId }).catch(() => {});
+    throw error;
+  }
+}
+
+async function prepareHostSavesCompanion(companion, fixturePath, localOrigin, expectedRevision) {
+  const ready = await waitForValue(companion,
+    `(() => { const ready = document.body?.dataset.ready === "true"; return {
+      ready, origin: location.origin, host: ready ? window.LibFuturoHost?.report?.() ?? null : null,
+    }; })()`,
+    value => value?.ready === true && value.origin === localOrigin && value.host?.ready === true,
+    "same-origin host-saves companion readiness", 45_000);
+  if (ready.host.progress !== 0 || ready.host.advances !== 0) {
+    throw new Error("host-saves companion advanced before its selected fixture check");
+  }
+  await setInputFile(companion, fixturePath);
+  const restored = await waitForValue(companion, "window.LibFuturoHost.report()",
+    value => value.last_selection === "loaded" && !value.file_read_pending &&
+      value.battery_save_status === "restored",
+    "second same-origin page restoring revision 1");
+  if (restored.battery_save_acknowledged_revision !== expectedRevision || restored.progress !== 0 ||
+      restored.advances !== 0) {
+    throw new Error("host-saves companion did not independently observe revision 1 before advance");
+  }
+  return evaluate(companion, `(async () => {
+    const selected = document.querySelector("#content-file").files[0];
+    const bytes = new Uint8Array(await selected.arrayBuffer());
+    const publicIdentity = window.__libfuturoPageResults?.results?.positive;
+    const contentDigest = await window.LibFuturoBatterySaves.digestContent(bytes);
+    const identity = {
+      contentDigest,
+      coreId: publicIdentity.core,
+      coreBuildId: publicIdentity.core_build,
+      libfuturoBuildId: publicIdentity.libfuturo_build,
+      apiRevision: publicIdentity.api,
+      behaviorRevision: publicIdentity.behavior,
+      profileId: publicIdentity.profile,
+      configurationId: publicIdentity.configuration,
+      mediaIdentity: "muhtari-battery-v1",
+      mediaExtentBytes: 34816,
+      envelopeVersion: window.LibFuturoBatterySaves.envelopeVersion,
+    };
+    const store = window.LibFuturoBatterySaves.createStore(indexedDB);
+    const row = await store.lookup(identity);
+    const valid = row !== null && row.hostRevision === ${expectedRevision} && await store.validate(row, identity);
+    window.__hostSavesControlState = {
+      identity, store, revisionOne: structuredClone(row),
+      pathCanary: ${JSON.stringify(fixturePath)},
+      filenameCanary: selected.name,
+      contentBytes: bytes,
+    };
+    return {
+      sameOrigin: location.origin === ${JSON.stringify(localOrigin)},
+      restoredRevisionOne: valid && row.hostRevision === ${expectedRevision},
+    };
+  })()`);
+}
+
+async function seedHostSavesSecondIdentity(companion) {
+  return evaluate(companion, `(async () => {
+    const state = window.__hostSavesControlState;
+    const generated = Uint8Array.from(window.LibFuturoHost.fixtureBytes());
+    const secondDigest = await window.LibFuturoBatterySaves.digestContent(generated);
+    const secondIdentity = { ...state.identity, contentDigest: secondDigest };
+    const secondWrite = await state.store.replace(secondIdentity, state.revisionOne.payload, 0);
+    const secondRow = await state.store.lookup(secondIdentity);
+    const secondValid = secondWrite.status === "saved" && secondRow !== null &&
+      await state.store.validate(secondRow, secondIdentity);
+    state.secondIdentity = secondIdentity;
+    state.secondRow = structuredClone(secondRow);
+    return { secondIdentitySeeded: secondValid };
+  })()`);
+}
+
+async function attemptHostSavesStaleWrite(companion, expectedRevision) {
+  return evaluate(companion, `(async () => {
+    const state = window.__hostSavesControlState;
+    const current = await state.store.lookup(state.identity);
+    const currentValid = current !== null && current.hostRevision === ${expectedRevision} &&
+      await state.store.validate(current, state.identity);
+    const expectedCurrent = structuredClone(current);
+    const stalePayload = Uint8Array.from(state.revisionOne.payload);
+    stalePayload[17] ^= 0x5a;
+    let conflict = false;
+    try {
+      await state.store.replace(state.identity, stalePayload, state.revisionOne.hostRevision);
+    } catch (error) {
+      conflict = error?.code === "conflict";
+    }
+    const fresh = await state.store.lookup(state.identity);
+    const rowText = row => row && JSON.stringify({
+      contentDigest: row.contentDigest, identity: row.identity, envelopeVersion: row.envelopeVersion,
+      hostRevision: row.hostRevision, payloadDigest: row.payloadDigest,
+      payload: Array.from(row.payload instanceof Uint8Array ? row.payload : new Uint8Array(row.payload)),
+    });
+    state.revisionTwo = expectedCurrent;
+    return {
+      stale_writer_conflict: conflict,
+      stale_writer_preserved_r2: currentValid && rowText(fresh) === rowText(expectedCurrent),
+      stale_writer_ack_unchanged: window.LibFuturoHost.report().battery_save_acknowledged_revision ===
+        state.revisionOne.hostRevision,
+    };
+  })()`);
+}
+
+async function abortHostSavesPutAfterSuccess(cdp, expectedRevision) {
+  return evaluate(cdp, `(async () => {
+    const file = document.querySelector("#content-file").files[0];
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const positive = window.__libfuturoPageResults?.results?.positive;
+    const identity = {
+      contentDigest: await window.LibFuturoBatterySaves.digestContent(bytes),
+      coreId: positive.core, coreBuildId: positive.core_build,
+      libfuturoBuildId: positive.libfuturo_build, apiRevision: positive.api,
+      behaviorRevision: positive.behavior, profileId: positive.profile,
+      configurationId: positive.configuration, mediaIdentity: "muhtari-battery-v1",
+      mediaExtentBytes: 34816, envelopeVersion: window.LibFuturoBatterySaves.envelopeVersion,
+    };
+    const store = window.LibFuturoBatterySaves.createStore(indexedDB);
+    const before = await store.lookup(identity);
+    const hostBefore = window.LibFuturoHost.report();
+    if (!before || before.hostRevision !== ${expectedRevision} ||
+        before.hostRevision !== hostBefore.battery_save_acknowledged_revision ||
+        !await store.validate(before, identity)) throw new Error("abort control needs the latest acknowledged revision");
+    const payload = Uint8Array.from(before.payload);
+    payload[31] ^= 0x3c;
+    const prototype = IDBObjectStore.prototype;
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, "put");
+    const events = { put_request_success: false, transaction_abort: false, transaction_complete: false };
+    let armed = true;
+    const wrappedPut = function(...args) {
+      const request = Reflect.apply(descriptor.value, this, args);
+      if (armed) {
+        armed = false;
+        const transaction = this.transaction;
+        transaction.addEventListener("abort", () => { events.transaction_abort = true; }, { once: true });
+        transaction.addEventListener("complete", () => { events.transaction_complete = true; }, { once: true });
+        request.addEventListener("success", () => {
+          events.put_request_success = true;
+          transaction.abort();
+        }, { once: true });
+      }
+      return request;
+    };
+    Object.defineProperty(prototype, "put", { ...descriptor, value: wrappedPut });
+    let rejected = false;
+    try {
+      await store.replace(identity, payload, before.hostRevision);
+    } catch {
+      rejected = true;
+    } finally {
+      Object.defineProperty(prototype, "put", descriptor);
+    }
+    const after = await store.lookup(identity);
+    const hostAfter = window.LibFuturoHost.report();
+    const rowText = row => JSON.stringify({
+      contentDigest: row.contentDigest, identity: row.identity, envelopeVersion: row.envelopeVersion,
+      hostRevision: row.hostRevision, payloadDigest: row.payloadDigest,
+      payload: Array.from(row.payload instanceof Uint8Array ? row.payload : new Uint8Array(row.payload)),
+    });
+    return {
+      abort_after_put_success: rejected && events.put_request_success && events.transaction_abort,
+      abort_transaction_no_complete: !events.transaction_complete,
+      abort_prior_row_preserved: await store.validate(after, identity) && rowText(after) === rowText(before),
+      abort_ack_preserved: hostAfter.battery_save_acknowledged_revision ===
+        hostBefore.battery_save_acknowledged_revision && hostAfter.battery_save_status === "saved",
+    };
+  })()`);
+}
+
+async function refuseAndDeleteHostSavesIdentity(companion, fixturePath, payloadCanary) {
+  await evaluate(companion, `(async () => {
+    const state = window.__hostSavesControlState;
+    const row = await state.store.lookup(state.identity);
+    const corrupt = structuredClone(row);
+    corrupt.identity.profileId = "host-saves-private-profile-canary";
+    const payload = Uint8Array.from(corrupt.payload);
+    const marker = new TextEncoder().encode(${JSON.stringify(payloadCanary)});
+    payload.set(marker, 1024);
+    corrupt.payload = payload;
+    corrupt.payloadDigest = await window.LibFuturoBatterySaves.digestContent(payload);
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("libfuturo-battery-saves", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(new Error("save mutation database open failed"));
+    });
+    try {
+      const transaction = database.transaction("saves", "readwrite");
+      const done = new Promise((resolve, reject) => {
+        transaction.oncomplete = resolve;
+        transaction.onabort = () => reject(new Error("save mutation transaction aborted"));
+        transaction.onerror = () => reject(new Error("save mutation transaction failed"));
+      });
+      transaction.objectStore("saves").put(corrupt);
+      await done;
+    } finally {
+      database.close();
+    }
+    state.corruptBeforeRefusal = structuredClone(corrupt);
+    state.payloadCanary = ${JSON.stringify(payloadCanary)};
+    state.payloadCanaryBytes = marker;
+    state.privacySentinels = {
+      selectedDigest: state.identity.contentDigest,
+      privatePath: state.pathCanary,
+      privateFilename: state.filenameCanary,
+      payload: state.payloadCanary,
+      contentBytes: state.contentBytes,
+    };
+  })()`);
+
+  const instrumentation = await evaluate(companion, `(() => {
+    const prototype = IDBObjectStore.prototype;
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, "put");
+    const originalImport = Module._lfweb_import_media;
+    const counters = { putCalls: 0, importCalls: 0 };
+    Object.defineProperty(prototype, "put", { ...descriptor, value: function(...args) {
+      counters.putCalls += 1;
+      return Reflect.apply(descriptor.value, this, args);
+    }});
+    Module._lfweb_import_media = function(...args) {
+      counters.importCalls += 1;
+      return Reflect.apply(originalImport, this, args);
+    };
+    window.__hostSavesRefusalInstrumentation = { prototype, descriptor, originalImport, counters };
+    return { installed: typeof originalImport === "function" };
+  })()`);
+  if (instrumentation?.installed !== true) {
+    throw new Error("host-saves refusal instrumentation could not wrap the native import");
+  }
+
+  await evaluate(companion, "document.querySelector('#content-file').value = ''");
+  await setInputFile(companion, fixturePath);
+  const refused = await waitForValue(companion, "window.LibFuturoHost.report()",
+    value => value.last_selection === "loaded" && !value.file_read_pending &&
+      value.battery_save_status === "refused",
+    "identity-mismatch save refusal without import or guest advance");
+  const refusal = await evaluate(companion, `(() => {
+    const instrumentation = window.__hostSavesRefusalInstrumentation;
+    Object.defineProperty(instrumentation.prototype, "put", instrumentation.descriptor);
+    Module._lfweb_import_media = instrumentation.originalImport;
+    const state = window.__hostSavesControlState;
+    const host = window.LibFuturoHost.report();
+    const privateRowText = row => row && JSON.stringify({
+      contentDigest: row.contentDigest, identity: row.identity, envelopeVersion: row.envelopeVersion,
+      hostRevision: row.hostRevision, payloadDigest: row.payloadDigest,
+      payload: Array.from(row.payload instanceof Uint8Array ? row.payload : new Uint8Array(row.payload)),
+    });
+    return (async () => {
+      const current = await state.store.lookup(state.identity);
+      return {
+        refusal_no_import: instrumentation.counters.importCalls === 0,
+        refusal_no_advance: host.progress === 0 && host.advances === 0,
+        refusal_no_replace: instrumentation.counters.putCalls === 0 &&
+          privateRowText(current) === privateRowText(state.corruptBeforeRefusal),
+        refusal_ack_cleared: host.battery_save_acknowledged_revision === 0,
+        refusal_delete_enabled: document.querySelector("#delete-save").disabled === false,
+      };
+    })();
+  })()`);
+  if (!refused || refusal.refusal_no_import !== true || refusal.refusal_no_advance !== true ||
+      refusal.refusal_no_replace !== true || refusal.refusal_ack_cleared !== true ||
+      refusal.refusal_delete_enabled !== true) {
+    const error = new Error("host-saves identity refusal imported, advanced, replaced, or hid the selected row");
+    error.runtimeDiagnostics = {
+      stage: "identity-refusal",
+      refusal,
+      host: {
+        save_status: refused.battery_save_status,
+        acknowledged_revision: refused.battery_save_acknowledged_revision,
+        progress: refused.progress,
+        advances: refused.advances,
+      },
+    };
+    throw error;
+  }
+
+  let dialogOpened;
+  const dialogPromise = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      unsubscribe();
+      reject(new Error("selected-save confirmation dialog did not open"));
+    }, 5_000);
+    const unsubscribe = companion.onEvent(message => {
+      if (message.method === "Page.javascriptDialogOpening") {
+        clearTimeout(timer);
+        unsubscribe();
+        dialogOpened = message.params?.type === "confirm";
+        resolve(dialogOpened);
+      }
+    });
+  });
+  const clickResult = clickTrusted(companion, "#delete-save", { scrollIntoView: true })
+    .then(() => null, error => error);
+  const confirmed = await dialogPromise;
+  if (confirmed !== true) throw new Error("selected-save deletion did not request explicit confirmation");
+  await companion.send("Page.handleJavaScriptDialog", { accept: true });
+  const clickError = await clickResult;
+  if (clickError) throw clickError;
+  const deleted = await waitForValue(companion, "window.LibFuturoHost.report()",
+    value => value.battery_save_status === "deleted", "confirmed selected-save deletion");
+  const deletion = await evaluate(companion, `(async () => {
+    const state = window.__hostSavesControlState;
+    const selectedAfter = await state.store.lookup(state.identity);
+    const secondAfter = await state.store.lookup(state.secondIdentity);
+    const rowText = row => row && JSON.stringify({
+      contentDigest: row.contentDigest, identity: row.identity, envelopeVersion: row.envelopeVersion,
+      hostRevision: row.hostRevision, payloadDigest: row.payloadDigest,
+      payload: Array.from(row.payload instanceof Uint8Array ? row.payload : new Uint8Array(row.payload)),
+    });
+    return {
+      delete_confirmed: ${JSON.stringify(dialogOpened)} && ${JSON.stringify(deleted.battery_save_status === "deleted")},
+      delete_selected_only: selectedAfter === null &&
+        rowText(secondAfter) === rowText(state.secondRow),
+    };
+  })()`);
+  return {
+    ...refusal,
+    ...deletion,
+  };
+}
+
+async function scanHostSavesPrivacy(companion, surfaces) {
+  return evaluate(companion, `(async () => {
+    const state = window.__hostSavesControlState;
+    const sentinels = state.privacySentinels;
+    const text = ${JSON.stringify(JSON.stringify(surfaces))};
+    const bytesToHex = bytes => Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+    let binary = "";
+    for (let offset = 0; offset < sentinels.contentBytes.length; offset += 1024) {
+      binary += String.fromCharCode(...sentinels.contentBytes.subarray(offset, offset + 1024));
+    }
+    const base64 = btoa(binary);
+    const payloadNumeric = Array.from(state.payloadCanaryBytes).join(",");
+    let payloadBinary = "";
+    for (let offset = 0; offset < state.payloadCanaryBytes.length; offset += 1024) {
+      payloadBinary += String.fromCharCode(...state.payloadCanaryBytes.subarray(offset, offset + 1024));
+    }
+    const privacySentinels = [
+      sentinels.selectedDigest, sentinels.privatePath, sentinels.privateFilename,
+      sentinels.payload, payloadNumeric, bytesToHex(state.payloadCanaryBytes), btoa(payloadBinary),
+      bytesToHex(sentinels.contentBytes), base64,
+    ].filter(value => typeof value === "string" && value.length > 0);
+    const urlText = JSON.stringify(${JSON.stringify(surfaces.urls)});
+    const telemetryText = JSON.stringify({
+      host: window.LibFuturoHost.report(), pageResults: window.__libfuturoPageResults,
+      pagePayload: ${JSON.stringify(surfaces.pagePayload)},
+    });
+    return {
+      privacy_scan_complete: true,
+      privacy_clean: privacySentinels.every(value =>
+        !text.includes(value) && !urlText.includes(value) && !telemetryText.includes(value)),
+    };
+  })()`);
+}
+
 async function runHostSaves(cdp, browserCdp, targetId, localOrigin, packageInfo,
-                            pagePayload, evidenceDir) {
+                            pagePayload, evidenceDir, browserPort, expectedResponses,
+                            requestLog, browserRequestObservations, browserConsoleObservations,
+                            browserNetworkErrors, browserConsoleErrors, protocolErrors, browserLog) {
   const inputDir = mkdtempSync(path.join(evidenceDir, "host-saves-fixture-"));
+  let companionControl = null;
   try {
     const fixtureBytes = readFileSync(process.env.LIBFUTURO_HOST_SAVES_FIXTURE);
     if (fixtureBytes.length !== HOST_SAVES_FIXTURE.bytes ||
         sha256(fixtureBytes) !== HOST_SAVES_FIXTURE.sha256) {
       throw new Error("host-saves staged fixture does not match the pinned MIT battery diagnostic");
     }
-    const fixturePath = path.join(inputDir, "battery-diagnostic.a78");
+    const fixturePath = path.join(inputDir, `host-saves-${randomBytes(12).toString("hex")}-private.a78`);
     writeFileSync(fixturePath, fixtureBytes, { mode: 0o600 });
     await setInputFile(cdp, fixturePath);
     const loaded = await waitForValue(cdp, "window.LibFuturoHost.report()",
@@ -2080,6 +2502,22 @@ async function runHostSaves(cdp, browserCdp, targetId, localOrigin, packageInfo,
         savedRecord?.exact_fresh_readback !== true || savedRecord?.saved_media_oracle !== true ||
         savedRecord?.saved_media_matches_live !== true || savedRecord?.saved_extent_bytes !== 34816) {
       throw new Error("host-saves committed record failed the independent full-span 1/1 fixture oracle");
+    }
+
+    companionControl = await openHostSavesCompanion(
+      browserCdp, browserPort, localOrigin, expectedResponses,
+      browserNetworkErrors, browserConsoleErrors, browserConsoleObservations,
+    );
+    const companionTargetInfo = await browserCdp.send("Target.getTargetInfo", {
+      targetId: companionControl.targetId,
+    });
+    const primaryTargetInfo = await browserCdp.send("Target.getTargetInfo", { targetId });
+    const companionSeed = await prepareHostSavesCompanion(
+      companionControl.companion, fixturePath, localOrigin, savedRecord.save_revision_count,
+    );
+    if (companionSeed?.sameOrigin !== true || companionSeed?.restoredRevisionOne !== true ||
+        companionTargetInfo.targetInfo?.browserContextId !== primaryTargetInfo.targetInfo?.browserContextId) {
+      throw new Error("host-saves companion did not independently observe R1 in the same origin/context");
     }
 
     const realmBefore = await evaluate(cdp, `(() => {
@@ -2246,6 +2684,42 @@ async function runHostSaves(cdp, browserCdp, targetId, localOrigin, packageInfo,
       throw new Error("host-saves continued 2/2 media did not commit with exact fresh readback");
     }
 
+    const secondIdentity = await seedHostSavesSecondIdentity(companionControl.companion);
+    if (secondIdentity?.secondIdentitySeeded !== true) {
+      throw new Error("host-saves selected-save deletion control could not seed the independent second identity");
+    }
+
+    const staleEvidence = await attemptHostSavesStaleWrite(
+      companionControl.companion, continuationRecord.save_revision_count,
+    );
+    if (staleEvidence.stale_writer_conflict !== true ||
+        staleEvidence.stale_writer_preserved_r2 !== true ||
+        staleEvidence.stale_writer_ack_unchanged !== true) {
+      throw new Error("host-saves stale R1 writer did not conflict while preserving committed R2");
+    }
+    const abortEvidence = await abortHostSavesPutAfterSuccess(
+      cdp, continuationRecord.save_revision_count,
+    );
+    if (abortEvidence.abort_after_put_success !== true ||
+        abortEvidence.abort_transaction_no_complete !== true ||
+        abortEvidence.abort_prior_row_preserved !== true ||
+        abortEvidence.abort_ack_preserved !== true) {
+      throw new Error("host-saves native put-success abort did not preserve the committed row and acknowledgment");
+    }
+    const payloadCanary = `LFWEB-PRIVATE-SAVE-${randomBytes(12).toString("hex")}`;
+    const refusalDeletionEvidence = await refuseAndDeleteHostSavesIdentity(
+      companionControl.companion, fixturePath, payloadCanary,
+    );
+    if (refusalDeletionEvidence.refusal_no_import !== true ||
+        refusalDeletionEvidence.refusal_no_advance !== true ||
+        refusalDeletionEvidence.refusal_no_replace !== true ||
+        refusalDeletionEvidence.refusal_ack_cleared !== true ||
+        refusalDeletionEvidence.refusal_delete_enabled !== true ||
+        refusalDeletionEvidence.delete_confirmed !== true ||
+        refusalDeletionEvidence.delete_selected_only !== true) {
+      throw new Error("host-saves refusal or confirmed selected-row deletion changed the wrong identity");
+    }
+
     pagePayload.results.saves = {
       result: "pass",
       save_status: settledSave.battery_save_status,
@@ -2269,9 +2743,55 @@ async function runHostSaves(cdp, browserCdp, targetId, localOrigin, packageInfo,
       continuation_transaction_complete: continuationRecord.transaction_complete,
       continuation_exact_fresh_readback: continuationRecord.exact_fresh_readback,
       continuation_revision_count: continuationRecord.save_revision_count,
+      ...staleEvidence,
+      ...abortEvidence,
+      ...refusalDeletionEvidence,
     };
+    let browserProcessLog = "";
+    const processLogPath = process.env.LIBFUTURO_BROWSER_PROCESS_LOG;
+    if (browserLog && processLogPath) {
+      await new Promise(resolve => browserLog.write("", resolve));
+    }
+    if (processLogPath && existsSync(processLogPath)) {
+      browserProcessLog = readFileSync(processLogPath, "utf8");
+    }
+    const urls = [
+      ...browserRequestObservations.map(request => request.url),
+      ...companionControl.requests.map(request => request.url),
+    ];
+    const reportCandidate = {
+      input: { save_fixture_metadata: {
+        id: HOST_SAVES_FIXTURE.id,
+        source_path: HOST_SAVES_FIXTURE.source_path,
+        manifest_path: HOST_SAVES_FIXTURE.manifest_path,
+        bytes: HOST_SAVES_FIXTURE.bytes,
+        sha256: HOST_SAVES_FIXTURE.sha256,
+        fixture_source_commit: HOST_SAVES_FIXTURE.fixture_source_commit,
+        core_source_revision: HOST_SAVES_FIXTURE.core_source_revision,
+        license: HOST_SAVES_FIXTURE.license,
+        loaded_or_read: HOST_SAVES_FIXTURE.loaded_or_read,
+      } },
+      scenarios: pagePayload.results,
+      requests: requestLog,
+      console_errors: browserConsoleErrors,
+      network_errors: browserNetworkErrors,
+      protocol_errors: protocolErrors,
+    };
+    const privacy = await scanHostSavesPrivacy(companionControl.companion, {
+      urls, requestLog, browserRequestObservations, companionRequests: companionControl.requests,
+      browserConsoleObservations, browserNetworkErrors, browserConsoleErrors, protocolErrors,
+      browserProcessLog, pagePayload, packageInfo, reportCandidate,
+    });
+    if (privacy?.privacy_scan_complete !== true || privacy?.privacy_clean !== true) {
+      throw new Error("host-saves private content sentinels appeared in an observed report, request, URL, log, or telemetry surface");
+    }
+    Object.assign(pagePayload.results.saves, privacy);
     return pagePayload;
   } finally {
+    if (companionControl) {
+      companionControl.companion.close();
+      await browserCdp.send("Target.closeTarget", { targetId: companionControl.targetId }).catch(() => {});
+    }
     rmSync(inputDir, { recursive: true, force: true });
   }
 }
@@ -3155,7 +3675,9 @@ async function runBrowser() {
     } else if (scenario === "host-saves") {
       pagePayload = await runHostSaves(
         cdp, browserCdp, pageTarget.id, localOrigin, packageInfo,
-        pagePayload, path.dirname(reportPath),
+        pagePayload, path.dirname(reportPath), browserPort, expectedResponses,
+        requestLog, browserRequestObservations, browserConsoleObservations,
+        browserNetworkErrors, browserConsoleErrors, protocolErrors, browserLog,
       );
     } else if (scenario === "host-ui") {
       pagePayload = await runHostUi(

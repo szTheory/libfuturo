@@ -1164,3 +1164,34 @@ test("delete-current-save disables after the host clears the selected content", 
     "deletion is unavailable after the content selection is cleared");
   assert.equal(harness.log.includes("delete"), false);
 });
+
+test("host-saves browser route includes native rollback, conflict, refusal, deletion, and privacy controls", () => {
+  const routeStart = browserCdpSource.indexOf("async function runHostSaves(");
+  const routeEnd = browserCdpSource.indexOf("\nfunction readCounters(", routeStart);
+  assert.ok(routeStart >= 0 && routeEnd > routeStart, "host-saves route is present");
+  const route = browserCdpSource.slice(routeStart, routeEnd);
+  for (const evidence of [
+    "abort_after_put_success", "abort_transaction_no_complete", "abort_prior_row_preserved",
+    "abort_ack_preserved", "stale_writer_conflict", "stale_writer_preserved_r2",
+    "refusal_no_import", "refusal_no_advance", "refusal_no_replace",
+    "refusal_ack_cleared", "delete_confirmed", "delete_selected_only",
+    "privacy_scan_complete", "privacy_clean",
+  ]) {
+    assert.ok(browserCdpSource.includes(evidence), `host-saves browser route must emit ${evidence}`);
+  }
+  assert.match(route, /openHostSavesCompanion/);
+  assert.match(route, /seedHostSavesSecondIdentity/);
+  assert.match(route, /attemptHostSavesStaleWrite/);
+  assert.match(route, /abortHostSavesPutAfterSuccess/);
+  assert.match(route, /refuseAndDeleteHostSavesIdentity/);
+  assert.match(route, /scanHostSavesPrivacy/);
+  assert.match(browserCdpSource, /IDBObjectStore\.prototype/);
+  assert.match(browserCdpSource, /addEventListener\(["']success["']/);
+  assert.match(browserCdpSource, /Target\.createTarget/);
+  assert.match(browserCdpSource, /_lfweb_import_media/);
+  assert.match(browserCdpSource, /#delete-save/);
+  assert.match(browserCdpSource, /handleJavaScriptDialog/);
+  assert.match(browserCdpSource,
+    /const clickResult = clickTrusted\(companion, "#delete-save"[\s\S]+const confirmed = await dialogPromise;[\s\S]+Page\.handleJavaScriptDialog[\s\S]+const clickError = await clickResult;/);
+  assert.match(browserCdpSource, /privacySentinels/);
+});
