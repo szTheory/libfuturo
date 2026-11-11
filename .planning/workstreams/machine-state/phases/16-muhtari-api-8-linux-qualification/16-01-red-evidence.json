@@ -1,0 +1,11 @@
+{
+  "command": "ctest --test-dir build/muhtari-api8 -R ^muhtari_api8_native_route_contract$ --output-on-failure --no-tests=error",
+  "exitCode": 8,
+  "targetTest": "muhtari_api8_native_route_contract",
+  "targetFile": "tests/muhtari_native_route_contract.cmake",
+  "expected": "Native API 8 selector chooses v0.12.0 at 363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
+  "actual": "Production selector chose the previous v0.11.1 commit d58f125297c4d63a7a8108112a5eafff6f53a76a",
+  "semanticAssessment": "The named CTest target failed its native API 8 commit assertion before source edits; this was the intended red result, not a build or fixture failure.",
+  "rawReport": "build/muhtari-api8/muhtari-native-route-contract-red.junit.xml",
+  "privacy": "Machine hostname and absolute local paths were removed from this tracked summary."
+}

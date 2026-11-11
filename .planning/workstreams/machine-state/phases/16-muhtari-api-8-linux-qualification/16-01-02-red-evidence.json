@@ -1,0 +1,13 @@
+{
+  "command": "ctest --test-dir build/muhtari-api8/task16-01-02-tdd-red-harness/build -R ^api8_checker_identity$ --output-on-failure --no-tests=error",
+  "innerCommand": "./scripts/check-muhtari-api8.sh --focus fresh-process",
+  "exitCode": 8,
+  "innerExitCode": 3,
+  "targetTest": "api8_checker_identity",
+  "targetFile": "scripts/check-muhtari-api8.sh",
+  "expected": "The checker accepts the exact native v0.12.0 identity and proceeds to the focused source route.",
+  "actual": "The pre-change checker required the previous v0.11.1 commit and rejected the configured v0.12.0 build before building or running a scenario.",
+  "semanticAssessment": "This was the intended identity-assertion red result. No fresh-process scenario started.",
+  "rawReport": "build/muhtari-api8/task16-01-02-red.junit.xml",
+  "privacy": "Machine hostname and absolute local paths were removed from this tracked summary."
+}

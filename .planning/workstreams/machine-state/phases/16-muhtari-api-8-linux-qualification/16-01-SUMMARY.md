@@ -121,6 +121,7 @@ status: complete
 - Ubuntu 24.04 `linux/amd64` emulation passed the focused fresh-process source route 2/2 and the route contract, including Linux POSIX positive/negative syntax controls and actual ELF64 x86_64 inspection. The Docker daemon is ARM/aarch64, so this remains emulated evidence.
 - A deliberate nonempty `CMAKE_CROSSCOMPILING_EMULATOR=/bin/true` cache mutation was rejected before build or tests.
 - `bash -n`, `git diff --check`, and the route contract passed after the review correction.
+- The standard GSD code review was rerun after the correction and closed with zero open findings; see [16-REVIEW.md](./16-REVIEW.md).
 
 Focused commands sample the source route. The no-argument full source/installed acceptance, native hosted x86_64 run, and API 7 regression have not run in this plan. The emulated Linux pass is not a portability or release claim.
 
