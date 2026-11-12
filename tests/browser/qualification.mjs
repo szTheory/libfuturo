@@ -520,7 +520,7 @@ function identityErrors(identity) {
     bytes: 16512,
     sha256: "10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4",
     fixture_source_commit: "4642ded6d026f456acf798a43efb081b76987018",
-    core_source_revision: "d58f125297c4d63a7a8108112a5eafff6f53a76a",
+    core_source_revision: "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
     license: "MIT",
     loaded_by_consumer_build: false,
   };
