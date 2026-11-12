@@ -207,7 +207,7 @@ static int selected_descriptor_matches(uint32_t profile_index,
     return 0;
   }
   if (profile_index == LFWEB_NTSC_PROFILE_INDEX) {
-    return *media_supported != 0;
+    return *media_supported != 0 && *snapshot_supported != 0;
   }
   return *media_supported == 0 && *snapshot_supported == 0;
 }

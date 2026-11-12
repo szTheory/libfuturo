@@ -6,6 +6,7 @@ import test from "node:test";
 const root = process.cwd();
 const html = readFileSync(path.join(root, "tests/web-consumer/consumer.html"), "utf8");
 const consumer = readFileSync(path.join(root, "tests/web-consumer/consumer.c"), "utf8");
+const consumerHost = readFileSync(path.join(root, "tests/web-consumer/consumer-host.js"), "utf8");
 const consumerCmake = readFileSync(path.join(root, "tests/web-consumer/CMakeLists.txt"), "utf8");
 const packageCmake = readFileSync(path.join(root, "tests/web-package/CMakeLists.txt"), "utf8");
 const packageScript = readFileSync(path.join(root, "scripts/check-browser-package.sh"), "utf8");
@@ -80,6 +81,24 @@ test("selected profile query rejects unsupported selectors and exposes the valid
   assertContains(consumer, /LF_CAP_SNAPSHOT/, "snapshot availability must be checked");
   assertContains(consumer, /lfweb_profile_id\s*\(/, "validated profile identity must be exposed");
   assertContains(consumer, /lfweb_configuration_id\s*\(/, "validated configuration identity must be exposed");
+});
+
+test("NTSC core snapshot capability stays distinct from browser snapshot support", () => {
+  const descriptor = section("static int selected_descriptor_matches(",
+    "static int query_profile_descriptor(");
+  assertContains(descriptor,
+    /return \*media_supported != 0 && \*snapshot_supported != 0;/,
+    "the exact NTSC core descriptor must retain its advertised snapshot capability");
+  assertContains(descriptor,
+    /return \*media_supported == 0 && \*snapshot_supported == 0;/,
+    "the PAL core descriptor must not advertise media or snapshot capability");
+  assertContains(consumerHost, /coreSnapshotSupported:\s*true/,
+    "the browser host's internal NTSC contract must match the selected core descriptor");
+  assertContains(consumerHost, /coreSnapshotSupported:\s*false/,
+    "the browser host's internal PAL contract must match the selected core descriptor");
+  assertContains(consumerHost,
+    /coreSnapshotSupported:\s*Module\._lfweb_profile_snapshot_supported\(\) === 1/,
+    "the host must compare the core capability without implementing browser snapshots");
 });
 
 test("active profile bounds drive storage, result validation, and controller input", () => {

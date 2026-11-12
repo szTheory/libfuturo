@@ -98,6 +98,9 @@ browser profile may be able to read site data. This route is qualified for
 orderly reload only. No promise is made about browser-crash or power-loss
 behavior, eviction, private-mode retention, backup, sync, migration,
 portability, another browser, or machine snapshots.
+Although the NTSC core descriptor advertises snapshot capability, this browser
+host exposes no machine-snapshot workflow; the PAL descriptor does not advertise
+that core capability.
 
 Chrome's [Headless mode](https://developer.chrome.com/docs/automation-and-testing/headless)
 runs without a visible browser window. The route uses the separately distributed

@@ -421,7 +421,7 @@ function makeBridge(log, {
     _lfweb_profile_input_mask: () => activeProfile().inputMask,
     _lfweb_profile_max_audio_samples: () => activeProfile().maxAudioSamples,
     _lfweb_profile_media_supported: () => Number(activeProfile().mediaSupported),
-    _lfweb_profile_snapshot_supported: () => 0,
+    _lfweb_profile_snapshot_supported: () => Number(selectedProfileIndex === 0),
     _lfweb_max_content_bytes: () => 1_048_704,
     _lfweb_content_buffer: () => 64,
     _lfweb_load_buffer(length) {
@@ -809,6 +809,13 @@ test("profile validation reports the failed field without exposing descriptor va
   const report = harness.window.LibFuturoHost.report();
   assert.equal(report.profile_validation_failure, "descriptor:profileId");
   assert.equal(Object.hasOwn(report, "profile_validation_value"), false);
+});
+
+test("NTSC core snapshot metadata does not add browser snapshot operations", () => {
+  const harness = makeHarness();
+  assert.equal(harness.bridge._lfweb_profile_snapshot_supported(), 1);
+  assert.equal(typeof harness.window.LibFuturoHost.snapshot, "undefined");
+  assert.equal(typeof harness.window.LibFuturoHost.restoreSnapshot, "undefined");
 });
 
 test("invalid public metadata is rejected before file properties or guest work", async () => {

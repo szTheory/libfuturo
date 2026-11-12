@@ -44,7 +44,7 @@
       maxAudioSamples: 801,
       maxContentBytes: MAX_CONTENT_BYTES,
       mediaSupported: true,
-      snapshotSupported: false,
+      coreSnapshotSupported: true,
     },
     {
       index: 1,
@@ -70,7 +70,7 @@
       maxAudioSamples: 962,
       maxContentBytes: MAX_CONTENT_BYTES,
       mediaSupported: false,
-      snapshotSupported: false,
+      coreSnapshotSupported: false,
     },
   ];
   const BROWSER_INPUT_MASK_NTSC = 0x000000f1;
@@ -314,7 +314,7 @@
         maxAudioSamples: Module._lfweb_profile_max_audio_samples(),
         maxContentBytes: Module._lfweb_max_content_bytes(),
         mediaSupported: Module._lfweb_profile_media_supported() === 1,
-        snapshotSupported: Module._lfweb_profile_snapshot_supported() === 1,
+        coreSnapshotSupported: Module._lfweb_profile_snapshot_supported() === 1,
       };
       const fields = [
         "profileId", "configurationId", "coreId", "coreBuildId", "apiRevision",
@@ -322,7 +322,7 @@
         "minVideoStrideBytes", "frameRateNumerator", "frameRateDenominator",
         "audioEncoding", "audioLayout", "audioRateNumerator", "audioRateDenominator",
         "audioChannels", "inputMask", "maxAudioSamples", "maxContentBytes",
-        "mediaSupported", "snapshotSupported",
+        "mediaSupported", "coreSnapshotSupported",
       ];
       const mismatchedField = fields.find(field => profile[field] !== expected[field]);
       if (mismatchedField) {
