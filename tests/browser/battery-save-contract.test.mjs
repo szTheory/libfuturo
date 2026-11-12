@@ -1928,6 +1928,17 @@ test("host tracer scrolls and verifies the enabled Stop control before profile t
     "PAL Stop click follows the visible, enabled, in-viewport guard");
 });
 
+test("host tracer binds PAL PCM evidence to the generated fixture", () => {
+  const routeStart = browserCdpSource.indexOf("async function runHostTracer(");
+  const routeEnd = browserCdpSource.indexOf("\nasync function runHostInput(", routeStart);
+  assert.ok(routeStart >= 0 && routeEnd > routeStart, "host-tracer route is present");
+  const route = browserCdpSource.slice(routeStart, routeEnd);
+  assert.match(route, /const palAudioFixtureLoaded = await evaluate\(cdp,\s*"Module\._lfweb_loaded_generated_fixture\(\)"\)/);
+  assert.match(route, /palAudioFixtureLoaded === 1 &&\s*palHost\.audio_oracle_frames_verified >= 6/);
+  assert.match(route, /pal_audio_fixture_loaded: palAudioFixtureLoaded/);
+  assert.match(route, /pal_audio_oracle_frames_verified: palHost\.audio_oracle_frames_verified/);
+});
+
 test("host-content storage privacy permits only the expected battery-save database", () => {
   const routeStart = browserCdpSource.indexOf("async function runHostContent(");
   const routeEnd = browserCdpSource.indexOf("\nasync function stopBrowser(", routeStart);

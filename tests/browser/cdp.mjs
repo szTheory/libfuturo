@@ -1004,7 +1004,10 @@ async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
     const paletteDiffersFromNtsc = !sameArray(palBackground, ntscBackground);
     const palScheduler = await evaluate(cdp, "window.LibFuturoHost.schedulerProbe()");
     const palCounts = palHost.audio_buffer_history.slice(0, 6).map(entry => entry.length);
-    const palAudioOraclePass = palHost.audio_oracle_frames_verified >= 6 &&
+    const palAudioFixtureLoaded = await evaluate(cdp,
+      "Module._lfweb_loaded_generated_fixture()");
+    const palAudioOraclePass = palAudioFixtureLoaded === 1 &&
+      palHost.audio_oracle_frames_verified >= 6 &&
       palHost.audio_oracle_last_valid === true;
     const runningPalUi = await evaluate(cdp, `(() => ({
       selector_disabled: document.querySelector("#profile-select").disabled,
@@ -1162,12 +1165,23 @@ async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
         !returnedRawPass || !returnedCanvasPass || returnedObservation.frame.raw.length !== 320 * 242 ||
         returnedObservation.host.active_video_width !== 320 ||
         returnedObservation.host.active_video_height !== 242) {
-      throw new Error("PAL tracer did not satisfy full raster, audio, cadence, input, or transition checks: " +
+      const error = new Error("PAL tracer did not satisfy full raster, audio, cadence, input, or transition checks: " +
         JSON.stringify({ palRawPass, palCanvasPass, palIndexed, paletteDiffersFromNtsc,
-          palAudioOraclePass, palCounts, frameRate: [palHost.active_frame_rate_numerator,
+          palAudioFixtureLoaded, palAudioOraclePass, palCounts, frameRate: [palHost.active_frame_rate_numerator,
             palHost.active_frame_rate_denominator], palScheduler, runningPalUi, inputPass,
           palQueuePass, palNoStorageOrMedia, probeCounts, directRefusalsPass,
           copyRefusal, importRefusal, staleCallbackNoCalls, returnedRawPass, returnedCanvasPass }));
+      error.runtimeDiagnostics = {
+        pal_audio_fixture_loaded: palAudioFixtureLoaded === 1,
+        pal_content_loaded: palHost.content_loaded === true,
+        pal_audio_frames_produced: palHost.audio_frames_produced,
+        pal_audio_oracle_frames_verified: palHost.audio_oracle_frames_verified,
+        pal_audio_oracle_frames_expected: palHost.audio_oracle_frames_expected,
+        pal_audio_oracle_last_valid: palHost.audio_oracle_last_valid === true,
+        pal_last_load_accepted: palLoaded.last_load_accepted === true,
+        pal_last_load_status: palHost.last_load_status,
+      };
+      throw error;
     }
 
     const pal = {
