@@ -13,6 +13,7 @@ const FILES = [
   "docs/browser-host.md",
   "scripts/check-browser-package.sh",
   "tests/web-consumer/CMakeLists.txt",
+  "tests/web-consumer/consumer-host.js",
 ];
 
 function readInputs(overrides = {}) {
@@ -87,7 +88,9 @@ function routeIdentity(files) {
   assert.match(script, /LIBFUTURO_BROWSER_QUALIFICATION_EVIDENCE=\/work\/evidence\/qualification/,
     "the route must keep per-scenario evidence under the run evidence directory");
   assert.match(files["tests/web-consumer/CMakeLists.txt"], /"-sENVIRONMENT=web"/);
-  assert.match(files["tests/web-consumer/CMakeLists.txt"], /"-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16"/);
+  assert.match(files["tests/web-consumer/consumer-host.js"], /Module\.UTF8ToString\(pointer\)/,
+    "the browser host reads public profile strings through the exported Emscripten decoder");
+  assert.match(files["tests/web-consumer/CMakeLists.txt"], /"-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16,UTF8ToString"/);
   return identity;
 }
 
@@ -139,7 +142,7 @@ function validateDocumentation(files) {
     ["clean committed source", "A clean checkout is required"],
     ["lineage identity", "source commit"],
     ["actual web link environment", "-sENVIRONMENT=web"],
-    ["exported heap views", "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16"],
+    ["exported heap views and UTF-8 profile IDs", "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16,UTF8ToString"],
     ["long-lived browser runtime", "-sEXIT_RUNTIME=0"],
     ["test launch sandbox flag", "--no-sandbox"],
     ["test launch GPU flag", "--disable-gpu"],

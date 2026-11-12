@@ -66,7 +66,7 @@ export function consumerReport({
   outerRunner = null,
 } = {}) {
   const linkCommand = parseGeneratedLinkCommand(
-    "emcc -O3 -sENVIRONMENT=web -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16 -sEXIT_RUNTIME=0 CMakeFiles/libfuturo_web_consumer.dir/consumer.c.o -o artifacts/consumer.js /work/relocated/lib/libfuturo-web.a /work/relocated/lib/libmuhtari.a\n",
+    "emcc -O3 -sENVIRONMENT=web -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16,UTF8ToString -sEXIT_RUNTIME=0 CMakeFiles/libfuturo_web_consumer.dir/consumer.c.o -o artifacts/consumer.js /work/relocated/lib/libfuturo-web.a /work/relocated/lib/libmuhtari.a\n",
     { buildDirectory: "/work/consumer-build", relocatedPrefix: "/work/relocated" },
   );
   return {

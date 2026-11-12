@@ -107,8 +107,8 @@ This is one pinned browser row, not a claim about other Chrome releases or
 browsers.
 
 The relocated consumer's actual link command selects `-sENVIRONMENT=web`,
-`-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16`, and keeps the Emscripten runtime
-alive after `main` with `-sEXIT_RUNTIME=0`. The browser is launched with `--no-sandbox`,
+`-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16,UTF8ToString`, and keeps the Emscripten
+runtime alive after `main` with `-sEXIT_RUNTIME=0`. The browser is launched with `--no-sandbox`,
 `--disable-gpu`, and `--disable-dev-shm-usage` for this controlled test
 environment. Those are route-specific launch settings: they make no production
 sandbox claim and provide no GPU-rendering qualification. Do not copy them as
