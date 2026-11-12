@@ -40,6 +40,16 @@ if [ "$core_origin" != 'https://github.com/szTheory/gabbaboy.git' ] ||
   exit 3
 fi
 
+source_commit=$(git -C "$root_dir" rev-parse HEAD)
+source_worktree=$(source_worktree_fingerprint "$root_dir")
+expected_source_commit=${LIBFUTURO_EXPECTED_SOURCE_COMMIT:-$source_commit}
+expected_source_worktree=${LIBFUTURO_EXPECTED_SOURCE_FINGERPRINT:-$source_worktree}
+if [ "$source_commit" != "$expected_source_commit" ] ||
+   [ "$source_worktree" != "$expected_source_worktree" ]; then
+  echo 'gabbaboy relocation: LibFuturo source identity differs from the captured build inputs' >&2
+  exit 3
+fi
+
 umask 077
 scratch=$(mktemp -d /private/tmp/libfuturo-gabbaboy-relocate.XXXXXXXX)
 run_id=$(basename "$scratch")
@@ -220,17 +230,28 @@ osx_architectures=$8; osx_sysroot=$9; deployment_target=${10}
   --target gabbaboy_installed_consumer gabbaboy_installed_link_check \
   --parallel 2 > "$consumer_build.build.log" 2>&1
 "$ctest_bin" --test-dir "$consumer_build" \
+  --show-only=json-v1 > "$consumer_build.ctest.inventory.json"
+"$ctest_bin" --test-dir "$consumer_build" \
   -R '^gabbaboy_installed_' --verbose --output-on-failure \
   --output-junit "$consumer_build.ctest.junit.xml" \
   > "$consumer_build.ctest.log" 2>&1
+printf 'format=libfuturo-gabbaboy-ctest-process-v1\nexit_status=0\nsignal=none\ntimed_out=no\n' \
+  > "$consumer_build.ctest-process-facts.txt"
 SH
 chmod 700 "$scratch/downstream-stage.sh"
 
-source_commit=$(git -C "$root_dir" rev-parse HEAD)
-source_worktree=$(source_worktree_fingerprint "$root_dir")
+current_source_commit=$(git -C "$root_dir" rev-parse HEAD)
+current_source_worktree=$(source_worktree_fingerprint "$root_dir")
+if [ "$current_source_commit" != "$expected_source_commit" ] ||
+   [ "$current_source_worktree" != "$expected_source_worktree" ]; then
+  echo 'gabbaboy relocation: LibFuturo source changed during package qualification' >&2
+  exit 5
+fi
+source_commit=$expected_source_commit
+source_worktree=$expected_source_worktree
 core_archive_sha=$(shasum -a 256 "$moved_prefix/lib/libgabbaboy_core.a" | awk '{print $1}')
 libfuturo_archive_sha=$(shasum -a 256 "$moved_prefix/lib/liblibfuturo.a" | awk '{print $1}')
-printf 'format=libfuturo-gabbaboy-relocated-consumer-v1\nrun_id=%s\n' \
+printf 'format=libfuturo-gabbaboy-installed-route-v1\nrun_id=%s\n' \
   "$run_id" > "$report_tmp"
 printf 'source_commit=%s\nsource_worktree_fingerprint=sha256:%s\n' \
   "$source_commit" "$source_worktree" >> "$report_tmp"
@@ -284,14 +305,27 @@ done
 mkdir -p "$evidence_root"
 cp "$normalized_log" "$evidence_root/installed-consumer.log"
 cp "$consumer_build.ctest.junit.xml" "$evidence_root/installed-consumer.junit.xml"
+cp "$consumer_build.ctest.inventory.json" \
+  "$evidence_root/installed-consumer.inventory.json"
+cp "$consumer_build.ctest-process-facts.txt" \
+  "$evidence_root/installed-consumer.process-facts.txt"
 cp "$consumer_build/package-resolution.txt" "$evidence_root/package-resolution.txt"
 cp "$consumer_build/gabbaboy_installed_consumer" \
   "$evidence_root/gabbaboy_installed_consumer"
 cp "$consumer_build/gabbaboy_installed_link_check" \
   "$evidence_root/gabbaboy_installed_link_check"
+cp "$moved_prefix/lib/liblibfuturo.a" "$evidence_root/liblibfuturo.a"
+cp "$moved_prefix/lib/libgabbaboy_core.a" "$evidence_root/libgabbaboy_core.a"
+cp "$moved_prefix/lib/cmake/libfuturo/libfuturoConfig.cmake" \
+  "$evidence_root/libfuturoConfig.cmake"
+cp "$moved_prefix/lib/cmake/GabbaBoy/GabbaBoyConfig.cmake" \
+  "$evidence_root/GabbaBoyConfig.cmake"
 printf 'build_id=%s\n' "$build_id" >> "$report_tmp"
+printf 'route=installed\nroute_status=passed\n' >> "$report_tmp"
 printf 'consumer_stage_exit=0\nconsumer_stage_signal=none\nconsumer_stage_timed_out=no\nconsumer_stage_elapsed_seconds=%s\n' \
   "$stage_elapsed" >> "$report_tmp"
+printf 'ctest_exit=0\nctest_signal=none\nctest_timed_out=no\n' \
+  >> "$report_tmp"
 printf 'consumer_configure_command=cmake -S consumer-source -B consumer-build with installed prefix=%s and package registries disabled\n' \
   "$moved_prefix" >> "$report_tmp"
 printf 'consumer_build_command=cmake --build consumer-build --target gabbaboy_installed_consumer gabbaboy_installed_link_check --parallel 2\n' \
@@ -299,15 +333,37 @@ printf 'consumer_build_command=cmake --build consumer-build --target gabbaboy_in
 printf 'consumer_test_command=ctest --test-dir consumer-build -R ^gabbaboy_installed_ --verbose --output-on-failure --output-junit\n' \
   >> "$report_tmp"
 printf 'installed_tests=6\n' >> "$report_tmp"
+printf 'test_count=6\n' >> "$report_tmp"
 printf 'installed_test_result=gabbaboy_installed_session|passed\ninstalled_test_result=gabbaboy_installed_input_stop|passed\ninstalled_test_result=gabbaboy_installed_refusals|passed\ninstalled_test_result=gabbaboy_installed_boundaries|passed\ninstalled_test_result=gabbaboy_installed_oracle_controls|passed\ninstalled_test_result=gabbaboy_installed_unsanitized_link|passed\n' \
   >> "$report_tmp"
 for evidence_file in installed-consumer.log installed-consumer.junit.xml \
+    installed-consumer.inventory.json installed-consumer.process-facts.txt \
     package-resolution.txt gabbaboy_installed_consumer \
-    gabbaboy_installed_link_check; do
+    gabbaboy_installed_link_check liblibfuturo.a libgabbaboy_core.a \
+    libfuturoConfig.cmake GabbaBoyConfig.cmake; do
   digest=$(shasum -a 256 "$evidence_root/$evidence_file" | awk '{print $1}')
   printf 'evidence=%s|sha256:%s\n' "$evidence_file" "$digest" \
     >> "$report_tmp"
 done
+printf 'libfuturo_archive_ref=liblibfuturo.a\ngabbaboy_archive_ref=libgabbaboy_core.a\n' \
+  >> "$report_tmp"
+printf 'libfuturo_config_ref=libfuturoConfig.cmake\ngabbaboy_config_ref=GabbaBoyConfig.cmake\n' \
+  >> "$report_tmp"
+printf 'consumer_executable_ref=gabbaboy_installed_consumer\nunsanitized_link_executable_ref=gabbaboy_installed_link_check\n' \
+  >> "$report_tmp"
+printf 'ctest_log_ref=installed-consumer.log\nctest_junit_ref=installed-consumer.junit.xml\nctest_inventory_ref=installed-consumer.inventory.json\nctest_process_ref=installed-consumer.process-facts.txt\npackage_resolution_ref=package-resolution.txt\n' \
+  >> "$report_tmp"
+printf 'ctest_log_sha256=sha256:%s\nctest_junit_sha256=sha256:%s\nctest_inventory_sha256=sha256:%s\nctest_process_sha256=sha256:%s\npackage_resolution_sha256=sha256:%s\n' \
+  "$(shasum -a 256 "$evidence_root/installed-consumer.log" | awk '{print $1}')" \
+  "$(shasum -a 256 "$evidence_root/installed-consumer.junit.xml" | awk '{print $1}')" \
+  "$(shasum -a 256 "$evidence_root/installed-consumer.inventory.json" | awk '{print $1}')" \
+  "$(shasum -a 256 "$evidence_root/installed-consumer.process-facts.txt" | awk '{print $1}')" \
+  "$(shasum -a 256 "$evidence_root/package-resolution.txt" | awk '{print $1}')" \
+  >> "$report_tmp"
+printf 'libfuturo_config_sha256=sha256:%s\ngabbaboy_config_sha256=sha256:%s\n' \
+  "$(shasum -a 256 "$evidence_root/libfuturoConfig.cmake" | awk '{print $1}')" \
+  "$(shasum -a 256 "$evidence_root/GabbaBoyConfig.cmake" | awk '{print $1}')" \
+  >> "$report_tmp"
 consumer_sha=$(shasum -a 256 \
   "$evidence_root/gabbaboy_installed_consumer" | awk '{print $1}')
 link_sha=$(shasum -a 256 \

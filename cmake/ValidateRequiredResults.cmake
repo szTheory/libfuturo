@@ -2758,6 +2758,25 @@ if(EXISTS "${SOURCE_BATTERY_FRESH_PROCESS_REPORT}" AND
   battery_fresh_process_identity_pair_proof("${_source_battery_report}"
     "${_installed_battery_report}" _battery_identity_pair_valid)
 endif()
+
+set(_gabbaboy_pair_valid FALSE)
+set(_gabbaboy_pair_reason "profile-not-enabled")
+if(GABBABOY_ENABLED)
+  foreach(_required_var GABBABOY_SOURCE_REPORT GABBABOY_SOURCE_ROOT
+      GABBABOY_INSTALLED_REPORT GABBABOY_INSTALLED_ROOT
+      GABBABOY_EXPECTED_SOURCE_COMMIT GABBABOY_EXPECTED_SOURCE_FINGERPRINT)
+    if(NOT DEFINED ${_required_var} OR "${${_required_var}}" STREQUAL "")
+      message(FATAL_ERROR "${_required_var} is required when GabbaBoy is enabled")
+    endif()
+  endforeach()
+  include("${CMAKE_CURRENT_LIST_DIR}/ValidateGabbaBoyResults.cmake")
+  gabbaboy_validate_pair("${GABBABOY_SOURCE_ROOT}"
+    "${GABBABOY_SOURCE_REPORT}" "${GABBABOY_INSTALLED_ROOT}"
+    "${GABBABOY_INSTALLED_REPORT}" "${GABBABOY_EXPECTED_SOURCE_COMMIT}"
+    "${GABBABOY_EXPECTED_SOURCE_FINGERPRINT}"
+    _gabbaboy_pair_valid _gabbaboy_pair_reason)
+endif()
+
 file(WRITE "${RESULT_OUTPUT}"
   "kind|name|applicability|outcome|detail|registered|enabled|executed|proof|result_ref\n")
 set(_required_rows 0)
@@ -2932,13 +2951,19 @@ foreach(_row IN LISTS _route_rows)
        AND NOT _name STREQUAL "installed_consumer_load_refusal"
        AND NOT _name STREQUAL "installed_muhtari_session"
        AND NOT _name STREQUAL "installed_muhtari_save_restart"
-       AND NOT _name STREQUAL "installed_macos_host")
+       AND NOT _name STREQUAL "installed_macos_host"
+       AND NOT _name STREQUAL "source_gabbaboy_dmg"
+       AND NOT _name STREQUAL "installed_gabbaboy_dmg")
       message(FATAL_ERROR "unknown required consumer result name '${_name}'")
     endif()
     set(_registered TRUE)
     set(_enabled TRUE)
     set(_result_ref "")
-    if(_name STREQUAL "installed_macos_host")
+    if(_name STREQUAL "source_gabbaboy_dmg")
+      set(_consumer_report_path "${GABBABOY_SOURCE_REPORT}")
+    elseif(_name STREQUAL "installed_gabbaboy_dmg")
+      set(_consumer_report_path "${GABBABOY_INSTALLED_REPORT}")
+    elseif(_name STREQUAL "installed_macos_host")
       set(_consumer_report_path "${MACOS_HOST_REPORT}")
     elseif(_name STREQUAL "source_fresh_process_snapshot")
       set(_consumer_report_path "${SOURCE_FRESH_PROCESS_REPORT}")
@@ -2956,7 +2981,13 @@ foreach(_row IN LISTS _route_rows)
       set(_executed TRUE)
       set(_report TRUE)
       file(READ "${_consumer_report_path}" _consumer_report)
-      consumer_report_proof("${_name}" "${_consumer_report}" _proof _detail)
+      if(_name STREQUAL "source_gabbaboy_dmg" OR
+          _name STREQUAL "installed_gabbaboy_dmg")
+        set(_proof "${_gabbaboy_pair_valid}")
+        set(_detail "${_gabbaboy_pair_reason}")
+      else()
+        consumer_report_proof("${_name}" "${_consumer_report}" _proof _detail)
+      endif()
       if((_name STREQUAL "source_battery_fresh_process_snapshot" OR
           _name STREQUAL "installed_consumer_battery_fresh_process_snapshot") AND
          NOT _battery_identity_pair_valid)

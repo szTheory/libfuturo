@@ -1,0 +1,589 @@
+cmake_minimum_required(VERSION 3.25)
+if(NOT DEFINED PROJECT_ROOT OR
+    NOT EXISTS "${PROJECT_ROOT}/cmake/ValidateGabbaBoyResults.cmake")
+  message(FATAL_ERROR "PROJECT_ROOT must identify the LibFuturo checkout")
+endif()
+set(GABBABOY_EXPECTED_SOURCE_COMMIT
+  "0123456789abcdef0123456789abcdef01234567")
+set(GABBABOY_EXPECTED_SOURCE_FINGERPRINT
+  "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+include("${PROJECT_ROOT}/cmake/ValidateGabbaBoyResults.cmake")
+
+function(gabbaboy_smoke_write_route root route)
+  set(_artifacts
+    liblibfuturo.a libgabbaboy_core.a ctest-output.log
+    ctest-results.junit.xml ctest-inventory.json ctest-process-facts.txt)
+  if(route STREQUAL "source")
+    list(APPEND _artifacts gabbaboy_probe gabbaboy_source_consumer)
+    set(_inventory_name ctest-inventory.json)
+    set(_log_name ctest-output.log)
+    set(_junit_name ctest-results.junit.xml)
+    set(_process_name ctest-process-facts.txt)
+  else()
+    list(APPEND _artifacts gabbaboy_installed_consumer
+      gabbaboy_installed_link_check libfuturoConfig.cmake
+      GabbaBoyConfig.cmake package-resolution.txt
+      installed-consumer.inventory.json installed-consumer.log
+      installed-consumer.junit.xml installed-consumer.process-facts.txt)
+    set(_inventory_name installed-consumer.inventory.json)
+    set(_log_name installed-consumer.log)
+    set(_junit_name installed-consumer.junit.xml)
+    set(_process_name installed-consumer.process-facts.txt)
+  endif()
+  file(MAKE_DIRECTORY "${root}")
+  foreach(_artifact IN LISTS _artifacts)
+    if(_artifact MATCHES "^ctest-")
+      continue()
+    endif()
+    if(_artifact STREQUAL "liblibfuturo.a" OR
+        _artifact STREQUAL "libgabbaboy_core.a")
+      file(WRITE "${root}/${_artifact}" "gabbaboy smoke package archive ${_artifact}\n")
+    else()
+      file(WRITE "${root}/${_artifact}" "gabbaboy smoke evidence ${route} ${_artifact}\n")
+    endif()
+  endforeach()
+  if(route STREQUAL "source")
+    file(MAKE_DIRECTORY "${root}/_deps/gabbaboy-build")
+    file(WRITE "${root}/_deps/gabbaboy-build/libgabbaboy_core.a"
+      "gabbaboy smoke package archive libgabbaboy_core.a\n")
+    set(_gabbaboy_archive_ref "_deps/gabbaboy-build/libgabbaboy_core.a")
+  else()
+    set(_gabbaboy_archive_ref libgabbaboy_core.a)
+  endif()
+
+  gabbaboy_expected_tests("${route}" _tests _markers _result_key)
+  list(LENGTH _tests _expected_count)
+  set(_inventory "{\"kind\":\"ctestInfo\",\"tests\":[")
+  set(_junit "<testsuites><testsuite>")
+  set(_log "")
+  set(_index 0)
+  foreach(_test IN LISTS _tests)
+    math(EXPR _index "${_index} + 1")
+    if(_index GREATER 1)
+      string(APPEND _inventory ",")
+    endif()
+    string(APPEND _inventory "{\"name\":\"${_test}\"}")
+    string(APPEND _junit
+      "<testcase name=\"${_test}\" status=\"run\" time=\"0.001\"></testcase>")
+    string(APPEND _log "${_index}/${_expected_count} Test #${_index}: ${_test} Passed 0.01 sec\n")
+  endforeach()
+  string(APPEND _inventory "]}")
+  string(APPEND _junit "</testsuite></testsuites>")
+  foreach(_spec IN LISTS _markers)
+    string(REPLACE "|" ";" _parts "${_spec}")
+    list(GET _parts 1 _marker)
+    string(APPEND _log "${_marker}\n")
+  endforeach()
+  string(APPEND _log "gabbaboy_build_id: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n")
+  file(WRITE "${root}/${_inventory_name}" "${_inventory}\n")
+  file(WRITE "${root}/${_junit_name}" "${_junit}\n")
+  file(WRITE "${root}/${_log_name}" "${_log}")
+  file(WRITE "${root}/${_process_name}"
+    "format=libfuturo-gabbaboy-ctest-process-v1\nexit_status=0\nsignal=none\ntimed_out=no\n")
+
+  if(route STREQUAL "installed")
+    file(WRITE "${root}/package-resolution.txt"
+      "libfuturo-archive=lib/liblibfuturo.a\n"
+      "nesturbator-archive=lib/libnesturbator.a\n"
+      "gabbaboy-archive=lib/libgabbaboy_core.a\n"
+      "libfuturo-config=lib/cmake/libfuturo/libfuturoConfig.cmake\n"
+      "nesturbator-config=lib/cmake/nesturbator/nesturbatorConfig.cmake\n"
+      "public-include=include\n"
+      "muhtari-enabled=FALSE\n"
+      "gabbaboy-enabled=TRUE\n"
+      "gabbaboy-config=lib/cmake/GabbaBoy/GabbaBoyConfig.cmake\n"
+      "gabbaboy-version-config=lib/cmake/GabbaBoy/GabbaBoyConfigVersion.cmake\n"
+      "gabbaboy-header=include/gabbaboy/gabbaboy.h\n"
+      "gabbaboy-license=share/licenses/gabbaboy/LICENSE\n"
+      "gabbaboy-notices=share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md\n"
+      "gabbaboy-version=0.3.0\n"
+      "gabbaboy-source=a3f3390451f9a893aa47475f15a722ada86daaa6\n")
+  endif()
+
+  string(CONCAT _report
+    "format=libfuturo-gabbaboy-${route}-route-v1\n"
+    "route=${route}\nroute_status=passed\n"
+    "source_commit=${GABBABOY_EXPECTED_SOURCE_COMMIT}\n"
+    "source_worktree_fingerprint=sha256:${GABBABOY_EXPECTED_SOURCE_FINGERPRINT}\n"
+    "core_origin=https://github.com/szTheory/gabbaboy.git\n"
+    "core_version=0.3.0\ncore_revision=a3f3390451f9a893aa47475f15a722ada86daaa6\n"
+    "profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n"
+    "fixture_bytes=32768\nfixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n"
+    "target=Darwin/arm64\nbuild_id=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+    "ctest_exit=0\nctest_signal=none\nctest_timed_out=no\n"
+    "test_count=${_expected_count}\n")
+  foreach(_test IN LISTS _tests)
+    string(APPEND _report "${_result_key}=${_test}|passed\n")
+  endforeach()
+  foreach(_spec IN ITEMS
+      "libfuturo_archive_ref|liblibfuturo.a|libfuturo_archive_sha256"
+      "gabbaboy_archive_ref|${_gabbaboy_archive_ref}|gabbaboy_archive_sha256")
+    string(REPLACE "|" ";" _parts "${_spec}")
+    list(GET _parts 0 _ref_key)
+    list(GET _parts 1 _ref)
+    list(GET _parts 2 _hash_key)
+    file(SHA256 "${root}/${_ref}" _hash)
+    string(APPEND _report "${_ref_key}=${_ref}\n${_hash_key}=sha256:${_hash}\n")
+  endforeach()
+  if(route STREQUAL "source")
+    set(_consumer_ref gabbaboy_source_consumer)
+    file(SHA256 "${root}/gabbaboy_probe" _probe_hash)
+    string(APPEND _report
+      "probe_executable_ref=gabbaboy_probe\nprobe_executable_sha256=sha256:${_probe_hash}\n")
+  else()
+    set(_consumer_ref gabbaboy_installed_consumer)
+    string(APPEND _report
+      "consumer_stage_exit=0\nconsumer_stage_signal=none\nconsumer_stage_timed_out=no\n")
+  endif()
+  file(SHA256 "${root}/${_consumer_ref}" _consumer_hash)
+  string(APPEND _report
+    "consumer_executable_ref=${_consumer_ref}\nconsumer_executable_sha256=sha256:${_consumer_hash}\n")
+  if(route STREQUAL "installed")
+    file(SHA256 "${root}/gabbaboy_installed_link_check" _link_hash)
+    file(SHA256 "${root}/libfuturoConfig.cmake" _lib_config_hash)
+    file(SHA256 "${root}/GabbaBoyConfig.cmake" _gb_config_hash)
+    file(SHA256 "${root}/package-resolution.txt" _resolution_hash)
+    file(SHA256 "${root}/${_inventory_name}" _inventory_hash)
+    string(APPEND _report
+      "unsanitized_link_executable_ref=gabbaboy_installed_link_check\n"
+      "unsanitized_link_executable_sha256=sha256:${_link_hash}\n"
+      "libfuturo_config_ref=libfuturoConfig.cmake\nlibfuturo_config_sha256=sha256:${_lib_config_hash}\n"
+      "gabbaboy_config_ref=GabbaBoyConfig.cmake\ngabbaboy_config_sha256=sha256:${_gb_config_hash}\n"
+      "package_resolution_ref=package-resolution.txt\npackage_resolution_sha256=sha256:${_resolution_hash}\n"
+      "ctest_inventory_ref=${_inventory_name}\nctest_inventory_sha256=sha256:${_inventory_hash}\n")
+    foreach(_evidence IN ITEMS
+        installed-consumer.log installed-consumer.junit.xml
+        installed-consumer.inventory.json installed-consumer.process-facts.txt
+        package-resolution.txt gabbaboy_installed_consumer
+        gabbaboy_installed_link_check liblibfuturo.a libgabbaboy_core.a
+        libfuturoConfig.cmake GabbaBoyConfig.cmake)
+      file(SHA256 "${root}/${_evidence}" _evidence_hash)
+      string(APPEND _report "evidence=${_evidence}|sha256:${_evidence_hash}\n")
+    endforeach()
+  else()
+    file(SHA256 "${root}/${_inventory_name}" _inventory_hash)
+    string(APPEND _report
+      "ctest_inventory_ref=${_inventory_name}\nctest_inventory_sha256=sha256:${_inventory_hash}\n")
+  endif()
+  foreach(_spec IN ITEMS
+      "ctest_log_ref|${_log_name}|ctest_log_sha256"
+      "ctest_junit_ref|${_junit_name}|ctest_junit_sha256"
+      "ctest_process_ref|${_process_name}|ctest_process_sha256")
+    string(REPLACE "|" ";" _parts "${_spec}")
+    list(GET _parts 0 _ref_key)
+    list(GET _parts 1 _ref)
+    list(GET _parts 2 _hash_key)
+    file(SHA256 "${root}/${_ref}" _hash)
+    string(APPEND _report "${_ref_key}=${_ref}\n${_hash_key}=sha256:${_hash}\n")
+  endforeach()
+  if(route STREQUAL "installed")
+    string(APPEND _report "installed_tests=${_expected_count}\n")
+  endif()
+  set(_report_path "${root}/${route}-route.report")
+  file(WRITE "${_report_path}" "${_report}")
+  file(SHA256 "${_report_path}" _report_hash)
+  file(WRITE "${root}/${route}-route-report-identity.txt"
+    "report_sha256=sha256:${_report_hash}\n")
+endfunction()
+
+function(gabbaboy_smoke_create_pair root)
+  file(MAKE_DIRECTORY "${root}")
+  gabbaboy_smoke_write_route("${root}/source" source)
+  gabbaboy_smoke_write_route("${root}/installed" installed)
+endfunction()
+
+function(gabbaboy_smoke_expect_rejected name mutation)
+  string(RANDOM LENGTH 8 ALPHABET 0123456789abcdef _nonce)
+  set(_root "${CMAKE_CURRENT_BINARY_DIR}/gabbaboy-result-controls-${_nonce}-${name}")
+  gabbaboy_smoke_create_pair("${_root}")
+  if(mutation STREQUAL "missing-source-report")
+    file(REMOVE "${_root}/source/source-route.report")
+  elseif(mutation STREQUAL "missing-installed-report")
+    file(REMOVE "${_root}/installed/installed-route.report")
+  elseif(mutation STREQUAL "source-profile")
+    set(_route source)
+    set(_key profile)
+    set(_old gabbaboy-dmg-v1)
+    set(_new other-profile)
+  elseif(mutation STREQUAL "installed-configuration")
+    set(_route installed)
+    set(_key configuration)
+    set(_old gabbaboy-dmg-default)
+    set(_new gabbaboy-cgb)
+  elseif(mutation STREQUAL "fixture-extent")
+    set(_route source)
+    set(_key fixture_bytes)
+    set(_old 32768)
+    set(_new 32769)
+  elseif(mutation STREQUAL "fixture-digest")
+    set(_route installed)
+    set(_key fixture_sha256)
+    set(_old sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db)
+    set(_new sha256:60ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db)
+  elseif(mutation STREQUAL "source-commit")
+    set(_route source)
+    set(_key source_commit)
+    set(_old "${GABBABOY_EXPECTED_SOURCE_COMMIT}")
+    set(_new f123456789abcdef0123456789abcdef01234567)
+  elseif(mutation STREQUAL "wrong-origin")
+    set(_route installed)
+    set(_key core_origin)
+    set(_old https://github.com/szTheory/gabbaboy.git)
+    set(_new https://example.invalid/gabbaboy.git)
+  elseif(mutation STREQUAL "wrong-version")
+    set(_route source)
+    set(_key core_version)
+    set(_old 0.3.0)
+    set(_new 0.3.1)
+  elseif(mutation STREQUAL "wrong-core-revision")
+    set(_route installed)
+    set(_key core_revision)
+    set(_old a3f3390451f9a893aa47475f15a722ada86daaa6)
+    set(_new b3f3390451f9a893aa47475f15a722ada86daaa6)
+  elseif(mutation STREQUAL "source-fingerprint")
+    set(_route installed)
+    set(_key source_worktree_fingerprint)
+    set(_old "sha256:${GABBABOY_EXPECTED_SOURCE_FINGERPRINT}")
+    set(_new sha256:1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef)
+  elseif(mutation STREQUAL "pair-build-id")
+    set(_route installed)
+    set(_key build_id)
+    set(_old sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)
+    set(_new sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
+  elseif(mutation STREQUAL "wrong-target")
+    set(_route installed)
+    set(_key target)
+    set(_old Darwin/arm64)
+    set(_new Linux/x86_64)
+  elseif(mutation STREQUAL "duplicate-key")
+    set(_route source)
+    set(_key profile)
+    set(_append "profile=gabbaboy-dmg-v1\n")
+  elseif(mutation STREQUAL "failed-status")
+    set(_route installed)
+    set(_key ctest_exit)
+    set(_old 0)
+    set(_new 8)
+  elseif(mutation STREQUAL "timeout")
+    set(_route installed)
+    set(_key consumer_stage_timed_out)
+    set(_old no)
+    set(_new yes)
+  elseif(mutation STREQUAL "stage-nonzero")
+    set(_route installed)
+    set(_key consumer_stage_exit)
+    set(_old 0)
+    set(_new 9)
+  elseif(mutation STREQUAL "stage-cancelled")
+    set(_route installed)
+    set(_key consumer_stage_signal)
+    set(_old none)
+    set(_new TERM)
+  elseif(mutation STREQUAL "cancelled")
+    set(_route source)
+    set(_key ctest_signal)
+    set(_old none)
+    set(_new TERM)
+  elseif(mutation STREQUAL "failed-test-row")
+    set(_route source)
+    set(_key source_test_result)
+    set(_old "gabbaboy_source_boundaries|passed")
+    set(_new "gabbaboy_source_boundaries|failed")
+  elseif(mutation STREQUAL "duplicate-test-row")
+    set(_route installed)
+    set(_key installed_test_result)
+    set(_append "installed_test_result=gabbaboy_installed_session|passed\n")
+  elseif(mutation STREQUAL "missing-test-row")
+    set(_route source)
+    set(_key source_test_result)
+    set(_remove "source_test_result=gabbaboy_source_refusals|passed\n")
+  elseif(mutation STREQUAL "traversal-reference")
+    set(_route source)
+    set(_key libfuturo_archive_ref)
+    set(_old liblibfuturo.a)
+    set(_new ../../outside.a)
+  elseif(mutation STREQUAL "absolute-reference")
+    set(_route installed)
+    set(_key gabbaboy_archive_ref)
+    set(_old libgabbaboy_core.a)
+    set(_new /tmp/libgabbaboy_core.a)
+  elseif(mutation STREQUAL "bad-artifact-hash")
+    file(APPEND "${_root}/source/liblibfuturo.a" "tampered\n")
+  elseif(mutation STREQUAL "installed-package-archive-mismatch")
+    set(_route installed)
+    file(APPEND "${_root}/installed/libgabbaboy_core.a" "substituted\n")
+    file(SHA256 "${_root}/installed/libgabbaboy_core.a" _hash)
+    set(_key gabbaboy_archive_sha256)
+    set(_old "sha256:[0-9a-f]+")
+    set(_new "sha256:${_hash}")
+  elseif(mutation STREQUAL "missing-unsanitized-link")
+    set(_route installed)
+    file(REMOVE "${_root}/installed/gabbaboy_installed_link_check")
+  elseif(mutation STREQUAL "missing-registration")
+    set(_route installed)
+    set(_file "installed-consumer.inventory.json")
+    file(READ "${_root}/installed/${_file}" _contents)
+    string(REPLACE "\"name\":\"gabbaboy_installed_boundaries\""
+      "\"unregistered\":\"gabbaboy_installed_boundaries\""
+      _contents "${_contents}")
+    file(WRITE "${_root}/installed/${_file}" "${_contents}")
+    file(SHA256 "${_root}/installed/${_file}" _hash)
+    set(_key ctest_inventory_sha256)
+    set(_old "sha256:[0-9a-f]+")
+    set(_new "sha256:${_hash}")
+  elseif(mutation STREQUAL "stale-log-failing-junit")
+    set(_route source)
+    file(READ "${_root}/source/ctest-results.junit.xml" _contents)
+    string(REPLACE
+      "<testcase name=\"gabbaboy_source_session\" status=\"run\" time=\"0.001\"></testcase>"
+      "<testcase name=\"gabbaboy_source_session\" status=\"run\" time=\"0.001\"><failure/></testcase>"
+      _contents "${_contents}")
+    file(WRITE "${_root}/source/ctest-results.junit.xml" "${_contents}")
+    file(SHA256 "${_root}/source/ctest-results.junit.xml" _hash)
+    set(_key ctest_junit_sha256)
+    set(_old "sha256:[0-9a-f]+")
+    set(_new "sha256:${_hash}")
+  elseif(mutation STREQUAL "junit-skipped")
+    set(_route installed)
+    file(READ "${_root}/installed/installed-consumer.junit.xml" _contents)
+    string(REPLACE "status=\"run\"" "status=\"notrun\"" _contents "${_contents}")
+    file(WRITE "${_root}/installed/installed-consumer.junit.xml" "${_contents}")
+    file(SHA256 "${_root}/installed/installed-consumer.junit.xml" _hash)
+    set(_key ctest_junit_sha256)
+    set(_old "sha256:[0-9a-f]+")
+    set(_new "sha256:${_hash}")
+  elseif(mutation STREQUAL "junit-disabled")
+    set(_route source)
+    file(READ "${_root}/source/ctest-results.junit.xml" _contents)
+    string(REPLACE "status=\"run\"" "status=\"disabled\"" _contents "${_contents}")
+    file(WRITE "${_root}/source/ctest-results.junit.xml" "${_contents}")
+    file(SHA256 "${_root}/source/ctest-results.junit.xml" _hash)
+    set(_key ctest_junit_sha256)
+    set(_old "sha256:[0-9a-f]+")
+    set(_new "sha256:${_hash}")
+  elseif(mutation STREQUAL "process-nonzero")
+    set(_route source)
+    file(READ "${_root}/source/ctest-process-facts.txt" _contents)
+    string(REPLACE "exit_status=0" "exit_status=8" _contents "${_contents}")
+    file(WRITE "${_root}/source/ctest-process-facts.txt" "${_contents}")
+    file(SHA256 "${_root}/source/ctest-process-facts.txt" _hash)
+    set(_key ctest_process_sha256)
+    set(_old "sha256:[0-9a-f]+")
+    set(_new "sha256:${_hash}")
+  elseif(mutation STREQUAL "duplicate-junit-case")
+    set(_route installed)
+    file(READ "${_root}/installed/installed-consumer.junit.xml" _contents)
+    string(REPLACE "</testsuite>"
+      "<testcase name=\"gabbaboy_installed_session\" status=\"run\" time=\"0.001\"></testcase></testsuite>"
+      _contents "${_contents}")
+    file(WRITE "${_root}/installed/installed-consumer.junit.xml" "${_contents}")
+    file(SHA256 "${_root}/installed/installed-consumer.junit.xml" _hash)
+    set(_key ctest_junit_sha256)
+    set(_old "sha256:[0-9a-f]+")
+    set(_new "sha256:${_hash}")
+  elseif(mutation STREQUAL "duplicate-inventory-case")
+    set(_route source)
+    file(READ "${_root}/source/ctest-inventory.json" _contents)
+    string(REPLACE "]}" ",{\"name\":\"gabbaboy_source_session\"}]}"
+      _contents "${_contents}")
+    file(WRITE "${_root}/source/ctest-inventory.json" "${_contents}")
+    file(SHA256 "${_root}/source/ctest-inventory.json" _hash)
+    set(_key ctest_inventory_sha256)
+    set(_old "sha256:[0-9a-f]+")
+    set(_new "sha256:${_hash}")
+  elseif(mutation STREQUAL "wrong-channel-order")
+    set(_route source)
+    file(READ "${_root}/source/ctest-output.log" _contents)
+    string(REPLACE "audio=stereo-s16" "audio=swapped-stereo-s16" _contents "${_contents}")
+    file(WRITE "${_root}/source/ctest-output.log" "${_contents}")
+    file(SHA256 "${_root}/source/ctest-output.log" _hash)
+    set(_key ctest_log_sha256)
+    set(_old "sha256:[0-9a-f]+")
+    set(_new "sha256:${_hash}")
+  elseif(mutation STREQUAL "wrong-oracle")
+    set(_route installed)
+    file(READ "${_root}/installed/installed-consumer.log" _contents)
+    string(REPLACE "gabbaboy_source_oracle_controls:" "wrong_oracle:" _contents "${_contents}")
+    file(WRITE "${_root}/installed/installed-consumer.log" "${_contents}")
+    file(SHA256 "${_root}/installed/installed-consumer.log" _hash)
+    set(_key ctest_log_sha256)
+    set(_old "sha256:[0-9a-f]+")
+    set(_new "sha256:${_hash}")
+  elseif(mutation STREQUAL "wrong-package-resolution")
+    set(_route installed)
+    file(READ "${_root}/installed/package-resolution.txt" _contents)
+    string(REPLACE "lib/libgabbaboy_core.a" "elsewhere/libgabbaboy_core.a"
+      _contents "${_contents}")
+    file(WRITE "${_root}/installed/package-resolution.txt" "${_contents}")
+    file(SHA256 "${_root}/installed/package-resolution.txt" _hash)
+    set(_key package_resolution_sha256)
+    set(_old "sha256:[0-9a-f]+")
+    set(_new "sha256:${_hash}")
+  elseif(mutation STREQUAL "duplicate-package-resolution")
+    set(_route installed)
+    set(_resolution_path "${_root}/installed/package-resolution.txt")
+    file(APPEND "${_resolution_path}"
+      "gabbaboy-archive=elsewhere/libgabbaboy_core.a\n")
+    file(SHA256 "${_resolution_path}" _hash)
+    set(_key package_resolution_sha256)
+    set(_new "sha256:${_hash}")
+    set(_report_path "${_root}/installed/installed-route.report")
+    file(READ "${_report_path}" _report)
+    gabbaboy_unique_value("${_report}" package_resolution_sha256
+      _old_hash _hash_unique)
+    if(NOT _hash_unique)
+      message(FATAL_ERROR "duplicate package-resolution control has no recorded hash")
+    endif()
+    string(REPLACE "evidence=package-resolution.txt|${_old_hash}"
+      "evidence=package-resolution.txt|${_new}" _updated_report "${_report}")
+    if(_updated_report STREQUAL _report)
+      message(FATAL_ERROR "duplicate package-resolution control did not update its evidence hash")
+    endif()
+    set(_report "${_updated_report}")
+    file(WRITE "${_report_path}" "${_report}")
+    set(_old "${_old_hash}")
+  elseif(mutation STREQUAL "missing-identity-sidecar")
+    file(REMOVE "${_root}/installed/installed-route-report-identity.txt")
+  else()
+    message(FATAL_ERROR "unknown GabbaBoy result mutation '${mutation}'")
+  endif()
+
+  if(DEFINED _route AND DEFINED _key)
+    set(_report_path "${_root}/${_route}/${_route}-route.report")
+    file(READ "${_report_path}" _report)
+    if(DEFINED _append)
+      string(APPEND _report "${_append}")
+    elseif(DEFINED _remove)
+      string(REPLACE "${_remove}" "" _report "${_report}")
+    else()
+      string(REPLACE "${_key}=${_old}" "${_key}=${_new}" _changed "${_report}")
+      if(_changed STREQUAL _report)
+        string(REGEX REPLACE "${_key}=sha256:[0-9a-f]+"
+          "${_key}=${_new}" _changed "${_report}")
+      endif()
+      if(_changed STREQUAL _report)
+        message(FATAL_ERROR "mutation ${mutation} did not alter ${_key}")
+      endif()
+      set(_report "${_changed}")
+    endif()
+    file(WRITE "${_report_path}" "${_report}")
+    file(SHA256 "${_report_path}" _report_hash)
+    file(WRITE "${_root}/${_route}/${_route}-route-report-identity.txt"
+      "report_sha256=sha256:${_report_hash}\n")
+  endif()
+
+  gabbaboy_validate_pair("${_root}/source" "${_root}/source/source-route.report"
+    "${_root}/installed" "${_root}/installed/installed-route.report"
+    "${GABBABOY_EXPECTED_SOURCE_COMMIT}" "${GABBABOY_EXPECTED_SOURCE_FINGERPRINT}"
+    _valid _reason)
+  if(_valid)
+    message(FATAL_ERROR "mutation ${mutation} unexpectedly passed GabbaBoy validation")
+  endif()
+  if(mutation STREQUAL "duplicate-package-resolution" AND
+      NOT _reason STREQUAL "installed-package-resolution-duplicate-gabbaboy-archive")
+    message(FATAL_ERROR
+      "duplicate package-resolution control failed for the wrong reason: ${_reason}")
+  endif()
+  message(STATUS "gabbaboy evidence mutation rejected: ${name} (${_reason})")
+  file(REMOVE_RECURSE "${_root}")
+endfunction()
+
+function(gabbaboy_smoke_expect_reindexed_pair_accepted root)
+  gabbaboy_smoke_create_pair("${root}")
+  set(_report_path "${root}/installed/installed-route.report")
+  file(READ "${_report_path}" _report)
+  foreach(_spec IN ITEMS
+      "liblibfuturo.a|libfuturo_archive_sha256"
+      "libgabbaboy_core.a|gabbaboy_archive_sha256")
+    string(REPLACE "|" ";" _parts "${_spec}")
+    list(GET _parts 0 _archive)
+    list(GET _parts 1 _hash_key)
+    file(APPEND "${root}/installed/${_archive}" "install-time ranlib index\n")
+    file(SHA256 "${root}/installed/${_archive}" _hash)
+    gabbaboy_unique_value("${_report}" "${_hash_key}" _old_hash _hash_unique)
+    if(NOT _hash_unique)
+      message(FATAL_ERROR "reindexed-pair control is missing ${_hash_key}")
+    endif()
+    string(REPLACE "${_hash_key}=${_old_hash}"
+      "${_hash_key}=sha256:${_hash}" _report "${_report}")
+    string(REPLACE "evidence=${_archive}|${_old_hash}"
+      "evidence=${_archive}|sha256:${_hash}" _report "${_report}")
+  endforeach()
+  file(WRITE "${_report_path}" "${_report}")
+  file(SHA256 "${_report_path}" _report_hash)
+  file(WRITE "${root}/installed/installed-route-report-identity.txt"
+    "report_sha256=sha256:${_report_hash}\n")
+  gabbaboy_validate_pair("${root}/source" "${root}/source/source-route.report"
+    "${root}/installed" "${_report_path}"
+    "${GABBABOY_EXPECTED_SOURCE_COMMIT}"
+    "${GABBABOY_EXPECTED_SOURCE_FINGERPRINT}" _valid _reason)
+  if(NOT _valid)
+    message(FATAL_ERROR "valid reindexed source/installed pair was rejected: ${_reason}")
+  endif()
+  file(REMOVE_RECURSE "${root}")
+endfunction()
+
+string(RANDOM LENGTH 8 ALPHABET 0123456789abcdef _nonce)
+set(_positive_root "${CMAKE_CURRENT_BINARY_DIR}/gabbaboy-result-controls-positive-${_nonce}")
+gabbaboy_smoke_create_pair("${_positive_root}")
+gabbaboy_validate_pair("${_positive_root}/source"
+  "${_positive_root}/source/source-route.report"
+  "${_positive_root}/installed"
+  "${_positive_root}/installed/installed-route.report"
+  "${GABBABOY_EXPECTED_SOURCE_COMMIT}"
+  "${GABBABOY_EXPECTED_SOURCE_FINGERPRINT}" _positive_ok _positive_reason)
+if(NOT _positive_ok)
+  message(FATAL_ERROR "positive GabbaBoy source/installed pair was rejected: ${_positive_reason}")
+endif()
+file(REMOVE_RECURSE "${_positive_root}")
+set(_reindexed_root "${CMAKE_CURRENT_BINARY_DIR}/gabbaboy-result-controls-reindexed-${_nonce}")
+gabbaboy_smoke_expect_reindexed_pair_accepted("${_reindexed_root}")
+
+set(_mutations
+  missing_source_report|missing-source-report
+  missing_installed_report|missing-installed-report
+  wrong_profile|source-profile
+  wrong_configuration|installed-configuration
+  wrong_fixture_extent|fixture-extent
+  wrong_fixture_digest|fixture-digest
+  wrong_commit|source-commit
+  wrong_origin|wrong-origin
+  wrong_version|wrong-version
+  wrong_core_revision|wrong-core-revision
+  wrong_fingerprint|source-fingerprint
+  wrong_build_identity|pair-build-id
+  wrong_target|wrong-target
+  duplicate_identity|duplicate-key
+  nonzero_child|failed-status
+  timeout|timeout
+  stage_nonzero|stage-nonzero
+  stage_cancelled|stage-cancelled
+  cancellation|cancelled
+  failed_case|failed-test-row
+  duplicate_case|duplicate-test-row
+  missing_case|missing-test-row
+  traversal_path|traversal-reference
+  absolute_path|absolute-reference
+  bad_artifact_hash|bad-artifact-hash
+  installed_package_archive_mismatch|installed-package-archive-mismatch
+  missing_unsanitized_link|missing-unsanitized-link
+  missing_registration|missing-registration
+  stale_log_with_failing_junit|stale-log-failing-junit
+  junit_skipped|junit-skipped
+  junit_disabled|junit-disabled
+  nonzero_process_with_passing_log|process-nonzero
+  duplicate_junit_identity|duplicate-junit-case
+  duplicate_inventory_identity|duplicate-inventory-case
+  wrong_oracle|wrong-oracle
+  wrong_channel_order|wrong-channel-order
+  wrong_package_path|wrong-package-resolution
+  duplicate_package_resolution|duplicate-package-resolution
+  missing_identity_sidecar|missing-identity-sidecar)
+foreach(_spec IN LISTS _mutations)
+  string(REPLACE "|" ";" _parts "${_spec}")
+  list(GET _parts 0 _name)
+  list(GET _parts 1 _mutation)
+  gabbaboy_smoke_expect_rejected("${_name}" "${_mutation}")
+endforeach()
+message(STATUS
+  "gabbaboy_result_controls: valid and reindexed pairs accepted; malformed, missing, failed and substituted evidence rejected result=pass")

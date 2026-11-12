@@ -787,6 +787,22 @@ if(NOT LIBFUTURO_ENABLE_GABBABOY)
 endif()
 
 if(LIBFUTURO_ENABLE_GABBABOY)
+  add_executable(gabbaboy_probe
+    tests/gabbaboy_probe.c
+    tests/installed-consumer/gabbaboy_fixture.h
+    tests/installed-consumer/gabbaboy_oracle.h)
+  target_link_libraries(gabbaboy_probe PRIVATE GabbaBoy::core)
+  target_include_directories(gabbaboy_probe PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer")
+  target_compile_options(gabbaboy_probe PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_required_consumer_test(gabbaboy_feasibility gabbaboy_probe)
+  set_tests_properties(gabbaboy_feasibility PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "public_av source=${_gabbaboy_verified_revision}"
+    TIMEOUT 30)
+
   add_executable(gabbaboy_source_consumer
     tests/installed-consumer/gabbaboy_session.c
     tests/installed-consumer/gabbaboy_fixture.h
@@ -890,6 +906,17 @@ if(LIBFUTURO_ENABLE_GABBABOY)
       TIMEOUT "${_package_timeout}"
       RUN_SERIAL TRUE)
   endforeach()
+
+  add_test(NAME gabbaboy_result_controls
+    COMMAND "${CMAKE_COMMAND}"
+      "-DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/gabbaboy_result_controls.cmake")
+  file(APPEND "${_required_tests}" "gabbaboy_result_controls\n")
+  set_tests_properties(gabbaboy_result_controls PROPERTIES
+    LABELS "gabbaboy-evidence"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_result_controls: valid and reindexed pairs accepted; malformed, missing, failed and substituted evidence rejected result=pass"
+    TIMEOUT 30)
 endif()
 
 if(LIBFUTURO_ENABLE_MUHTARI AND
@@ -1684,6 +1711,11 @@ file(APPEND "${_required_route_results}"
   "consumer|installed_macos_host|required\n"
   "unsupported|hosted_current_profile|unsupported\n"
 )
+if(LIBFUTURO_ENABLE_GABBABOY)
+  file(APPEND "${_required_route_results}"
+    "consumer|source_gabbaboy_dmg|required\n"
+    "consumer|installed_gabbaboy_dmg|required\n")
+endif()
 
 set(_owned_c_targets
   libfuturo_test synthetic_host synthetic_session synthetic_boundaries nesturbator_probe
