@@ -4,19 +4,19 @@ milestone: v2.1
 milestone_name: PAL Playback in the Browser Host
 current_phase: 7
 current_phase_name: PAL Browser Qualification and Guidance
-status: planning
-stopped_at: Phase 7 validation and research markers added; checker rerun pending
-last_updated: "2026-11-12T06:17:52.676Z"
+status: executing
+stopped_at: Completed 07-01-PLAN.md
+last_updated: "2026-11-12T06:47:03.137Z"
 last_activity: 2026-11-12
-last_activity_desc: Phase 7 checker planning gaps addressed; independent recheck is next
-state_head: b601e4435aac2bd7a6db3eb6acc3df3134492303
+last_activity_desc: Phase 7 execution started
+state_head: 3999452a327960154700395b8d64d861b737db46
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 6
-  completed_plans: 3
+  completed_plans: 4
   percent: 50
-current_plan: 1
+current_plan: 2
 ---
 
 # Project State
@@ -30,10 +30,10 @@ See: [shared PROJECT.md](../../PROJECT.md), [product direction](../../PRODUCT-RO
 
 ## Current Position
 
-Phase: 7 (PAL Browser Qualification and Guidance) — PLANNED; CHECKER PENDING
-Plan: 1 of 3
-Status: Three sequential plans cover scenario profile evidence, the full historical-save journey, and guidance/final canonical acceptance. Independent plan checking is pending; no Phase 7 implementation or browser route has run.
-Last activity: 2026-11-12 — Added the Nyquist validation strategy and explicit research resolution markers after independent plan review; plan coverage is unchanged and checker rerun is pending.
+Phase: 7 (PAL Browser Qualification and Guidance) — EXECUTING
+Plan: 2 of 3
+Status: Ready to execute
+Last activity: 2026-11-12 — Phase 7 execution started
 
 Progress: [█████░░░░░] 50%
 
@@ -49,6 +49,7 @@ Plan 06-03's final fast contract group passed 303/303 in 13.42 seconds. The relo
 | Phase 6 P1 | 29 min | 2 tasks | 11 files |
 | Phase 6 P2 | 55 min | 2 tasks | 6 files |
 | Phase 6 P3 | 141 min | 2 tasks | 8 files |
+| Phase 7 P01 | 19min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -94,6 +95,9 @@ Plan 06-03's final fast contract group passed 303/303 in 13.42 seconds. The relo
 - [Phase 05]: The existing single Linux browser job remains the canonical route; one local emulated comparison does not justify a recurring CI optimization.
 - [Phase 6]: Package identity now fingerprints the ordered NTSC and PAL profile/configuration pairs while scalar identity remains the NTSC default.
 - [Phase 6]: The focused installed-consumer PAL/NTSC and final-source NTSC lifecycle/save routes passed; save acknowledgments are tied to the active store and profile/content identity so Pause cannot discard a committed acknowledgment and stale profile completions remain rejected.
+- [Phase 7]: Runtime-selected scenario profiles remain distinct from the package declared profile set.
+- [Phase 7]: Require exact NTSC/PAL/NTSC tracer order and one NTSC pair for all other scenarios.
+- [Phase 7]: Keep the focused tracer as diagnostic evidence; final all-scenario qualification remains in Plan 07-03.
 
 ### Pending Todos
 
@@ -120,9 +124,9 @@ Phase 6 is verified. Phase 7 must run the final unfiltered relocated-consumer ro
 
 ## Session Continuity
 
-Last session: 2026-11-12T06:17:52Z
-Stopped at: Phase 7 validation and research markers added; checker rerun pending
-Resume file: .planning/workstreams/browser-host/phases/07-pal-browser-qualification-and-guidance/07-01-PLAN.md
+Last session: 2026-11-12T06:47:03.052Z
+Stopped at: Completed 07-01-PLAN.md
+Resume file: None
 
 Next actor: The orchestrator continues autonomously; no user action is needed for discussion defaults, implementation or automated verification within this milestone.
 Next command: `$gsd-autonomous --from 7 --ws browser-host` — complete independent plan checking, then execute and verify the final PAL browser qualification and guidance phase. Hosted CI remains pending until exact source/ref/workflow authorization exists.
