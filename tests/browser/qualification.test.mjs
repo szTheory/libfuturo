@@ -99,6 +99,10 @@ test("embeds only the reviewed nested browser evidence fields in the aggregate",
         browserReport.scenarios.saves.private_session_digest = "host-saves-digest-canary";
         browserReport.scenarios.saves.payload = "host-saves-payload-canary";
       }
+      if (spec.scenario === "host-tracer") {
+        browserReport.scenarios.tracer.pal.private_session_digest = "pal-private-canary";
+        browserReport.scenarios.tracer.pal.raw_pixels = [1, 2, 3];
+      }
       return { exitCode: 0, signal: null, timedOut: false, cancelled: false, browserReport };
     },
   });
@@ -117,6 +121,9 @@ test("embeds only the reviewed nested browser evidence fields in the aggregate",
   const saves = report.scenario_reports["host-saves"].scenarios.saves;
   assert.equal(Object.hasOwn(saves, "private_session_digest"), false);
   assert.equal(Object.hasOwn(saves, "payload"), false);
+  const tracer = report.scenario_reports["host-tracer"].scenarios.tracer;
+  assert.equal(Object.hasOwn(tracer.pal, "private_session_digest"), false);
+  assert.equal(Object.hasOwn(tracer.pal, "raw_pixels"), false);
 });
 
 test("rejects missing source tree provenance", async t => {
@@ -563,7 +570,10 @@ test("rejects profile-set and PAL host-tracer mutation controls", async t => {
   const tracerReport = baseline.scenario_reports["host-tracer"];
   tracerReport.input.profile_configurations = structuredClone(profileSet);
   Object.assign(tracerReport.scenarios.tracer, structuredClone(expectedTracer));
-  const baselineValidation = validateAggregate(baseline, { baseDirectory: fixture.root });
+  const baselineValidation = validateAggregate(baseline, {
+    baseDirectory: fixture.root,
+    requireEmbeddedScenarioReports: true,
+  });
   assert.equal(baselineValidation.valid, true,
     `focused fixture should validate before mutations: ${baselineValidation.errors.join("; ")}`);
 
@@ -586,6 +596,10 @@ test("rejects profile-set and PAL host-tracer mutation controls", async t => {
       report.scenario_reports["host-tracer"].scenarios.tracer.selected_profiles[1].configuration =
         profileSet[0].configuration;
     }],
+    ["selected profile order changed", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.selected_profiles[0] =
+        structuredClone(profileSet[1]);
+    }],
     ["C query results differ from package", report => {
       report.scenario_reports["host-tracer"].scenarios.tracer.c_profile_configurations.pop();
     }],
@@ -604,6 +618,9 @@ test("rejects profile-set and PAL host-tracer mutation controls", async t => {
     ["PAL audio sample sequence changed", report => {
       report.scenario_reports["host-tracer"].scenarios.tracer.pal.audio_sample_counts[0] += 1;
     }],
+    ["PAL audio queue exceeds capacity", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.audio_queue_peak_samples += 1;
+    }],
     ["PAL PCM oracle omitted", report => {
       report.scenario_reports["host-tracer"].scenarios.tracer.pal.pcm_oracle = "missing";
     }],
@@ -613,11 +630,26 @@ test("rejects profile-set and PAL host-tracer mutation controls", async t => {
     ["unsupported PAL key accepted", report => {
       report.scenario_reports["host-tracer"].scenarios.tracer.pal.unsupported_input_ignored = false;
     }],
-    ["PAL media call observed", report => {
-      report.scenario_reports["host-tracer"].scenarios.tracer.pal.media_copy_calls = 1;
+    ["PAL host media call observed", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.host_media_copy_calls = 1;
     }],
-    ["PAL IndexedDB call observed", report => {
-      report.scenario_reports["host-tracer"].scenarios.tracer.pal.indexeddb_calls = 1;
+    ["PAL media identity operation observed", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.media_identity_operations = 1;
+    }],
+    ["PAL C media import observed", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.c_media_import_api_calls = 1;
+    }],
+    ["PAL C media copy observed", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.c_media_copy_api_calls = 1;
+    }],
+    ["PAL IndexedDB open observed", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.indexeddb_open_calls = 1;
+    }],
+    ["PAL IndexedDB transaction observed", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.indexeddb_transaction_calls = 1;
+    }],
+    ["PAL IndexedDB object-store call observed", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.indexeddb_object_store_calls = 1;
     }],
     ["PAL save notice missing", report => {
       report.scenario_reports["host-tracer"].scenarios.tracer.pal.relocated_palette_notice_valid = false;
@@ -630,7 +662,10 @@ test("rejects profile-set and PAL host-tracer mutation controls", async t => {
   for (const [name, mutate] of mutations) {
     const report = copy(baseline);
     mutate(report);
-    const validation = validateAggregate(report, { baseDirectory: fixture.root });
+    const validation = validateAggregate(report, {
+      baseDirectory: fixture.root,
+      requireEmbeddedScenarioReports: true,
+    });
     assert.equal(validation.valid, false, `${name} unexpectedly passed validation`);
   }
 });

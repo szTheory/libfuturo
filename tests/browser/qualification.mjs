@@ -41,6 +41,17 @@ const SCENARIO_EVIDENCE_KEY = Object.freeze({
   "host-ui": ["ui"],
 });
 
+const SUPPORTED_PROFILE_CONFIGURATIONS = Object.freeze([
+  Object.freeze({ profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-battery-diagnostic" }),
+  Object.freeze({ profile: "muhtari-pal-v1", configuration: "muhtari-pal-joystick-default" }),
+]);
+const SELECTED_PROFILE_SEQUENCE = Object.freeze([
+  SUPPORTED_PROFILE_CONFIGURATIONS[0],
+  SUPPORTED_PROFILE_CONFIGURATIONS[1],
+  SUPPORTED_PROFILE_CONFIGURATIONS[0],
+]);
+const PAL_AUDIO_SAMPLE_COUNTS = Object.freeze([960, 962, 961, 962, 961, 962]);
+
 const TIMING_STAGE_DOMAINS = Object.freeze({
   outer_setup_image_acquisition: "outer",
   docker_run: "outer",
@@ -72,6 +83,14 @@ const TIMING_NESTING = Object.freeze({
 
 function objectLike(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function exactProfilePairs(value, expected = SUPPORTED_PROFILE_CONFIGURATIONS) {
+  return Array.isArray(value) && value.length === expected.length &&
+    value.every((pair, index) => objectLike(pair) &&
+      JSON.stringify(Object.keys(pair).sort()) === JSON.stringify(["configuration", "profile"]) &&
+      pair.profile === expected[index].profile &&
+      pair.configuration === expected[index].configuration);
 }
 
 function nonEmptyString(value) {
@@ -462,6 +481,13 @@ function identityErrors(identity) {
       "configuration", "libfuturo_build_id"]) {
       if (!nonEmptyString(pkg[key])) errors.push(`identity.package.${key} must be a non-empty string`);
     }
+    if (pkg.core !== "muhtari" || pkg.core_version !== "0.12.0" ||
+        pkg.core_source_revision !== "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a") {
+      errors.push("identity.package must identify released Muhtari v0.12.0 source");
+    }
+    if (!exactProfilePairs(pkg.profile_configurations)) {
+      errors.push("identity.package.profile_configurations must equal the exact ordered NTSC/PAL profile set");
+    }
     for (const key of ["api_revision", "abi_revision", "behavior_revision"]) {
       if (!Number.isSafeInteger(pkg[key]) || pkg[key] < 1) {
         errors.push(`identity.package.${key} must be a positive integer`);
@@ -600,12 +626,51 @@ function scenarioEvidenceErrors(scenario, browserReport) {
     }
   } else if (scenario === "host-tracer") {
     const tracer = evidence.tracer;
+    const pal = tracer?.pal;
+    const returnedNtsc = tracer?.returned_ntsc;
     if (tracer?.raw_index_oracle !== "pass" || tracer?.canvas_oracle !== "pass" ||
         tracer?.changed_pixel_control !== "rejected" || tracer?.start_trusted !== true ||
         tracer?.user_activation !== true || !Number.isFinite(tracer?.audio_graph_rms) ||
         tracer.audio_graph_rms <= 0 || tracer?.progress !== 2 ||
         tracer?.frame_progress !== 2 || tracer?.input_buttons !== 0) {
       errors.push("host-tracer CDP evidence lacks independent frame/audio, trusted-input, or progress checks");
+    }
+    if (!exactProfilePairs(tracer?.c_profile_configurations) ||
+        !exactProfilePairs(tracer?.selected_profiles, SELECTED_PROFILE_SEQUENCE) ||
+        tracer?.crossed_pairs_refused_before_load !== true) {
+      errors.push("host-tracer evidence lacks matching public profile queries, stopped NTSC/PAL transitions, or crossed-pair refusal");
+    }
+    if (!objectLike(pal) || pal.profile !== "muhtari-pal-v1" ||
+        pal.configuration !== "muhtari-pal-joystick-default" ||
+        pal.video_width !== 320 || pal.video_height !== 292 || pal.raw_pixel_count !== 93440 ||
+        pal.last_row_checked !== true || pal.last_pixel_checked !== true ||
+        pal.raw_index_oracle !== "pass" || pal.canvas_oracle !== "pass" ||
+        pal.palette_differs_from_ntsc !== true ||
+        pal.frame_rate_numerator !== 3546894 || pal.frame_rate_denominator !== 71051 ||
+        pal.scheduler_60hz_advances !== 50 || pal.scheduler_no_catch_up !== true ||
+        pal.audio_rate !== 48000 ||
+        JSON.stringify(pal.audio_sample_counts) !== JSON.stringify(PAL_AUDIO_SAMPLE_COUNTS) ||
+        pal.max_audio_samples !== 962 || pal.pcm_oracle !== "pass" ||
+        !Number.isSafeInteger(pal.audio_queue_peak_frames) || pal.audio_queue_peak_frames > 4 ||
+        !Number.isSafeInteger(pal.audio_queue_peak_samples) || pal.audio_queue_peak_samples > 4 * 962 ||
+        pal.input_mask !== 0x0000f1f1 || pal.offered_input_mask !== 0x10 ||
+        (pal.input_mask & pal.offered_input_mask) !== pal.offered_input_mask ||
+        pal.unsupported_input_ignored !== true ||
+        pal.host_media_copy_calls !== 0 || pal.media_identity_operations !== 0 ||
+        pal.c_media_copy_api_calls !== 0 || pal.c_media_import_api_calls !== 0 ||
+        pal.indexeddb_open_calls !== 0 || pal.indexeddb_transaction_calls !== 0 ||
+        pal.indexeddb_object_store_calls !== 0 || pal.save_unavailable_notice !== true ||
+        pal.save_controls_disabled !== true || pal.selector_disabled_running !== true ||
+        pal.selector_enabled_stopped !== true || pal.stale_callback_no_calls !== true ||
+        pal.fresh_content_after_switch !== true || pal.relocated_palette_notice_valid !== true) {
+      errors.push("host-tracer PAL evidence lacks the complete raster, release cadence/audio, input, zero-storage, or transition controls");
+    }
+    if (!objectLike(returnedNtsc) || returnedNtsc.profile !== "muhtari-ntsc-v2" ||
+        returnedNtsc.configuration !== "muhtari-ntsc-battery-diagnostic" ||
+        returnedNtsc.video_width !== 320 || returnedNtsc.video_height !== 242 ||
+        returnedNtsc.fresh_content_loaded !== true || returnedNtsc.raw_index_oracle !== "pass" ||
+        returnedNtsc.canvas_oracle !== "pass") {
+      errors.push("host-tracer did not recreate NTSC output from freshly selected content after PAL");
     }
   } else if (scenario === "host-content") {
     const content = evidence.content;
@@ -736,7 +801,7 @@ function embeddedScenarioReport(browserReport) {
     : value;
   const input = project(browserReport.input, [
     "source_snapshot_kind", "source_commit", "source_tree", "target", "core", "core_version",
-    "core_source_revision", "package_build_id", "package_archive_sha256", "core_archive_sha256",
+    "core_source_revision", "profile_configurations", "package_build_id", "package_archive_sha256", "core_archive_sha256",
     "profile", "configuration", "api_revision", "abi_revision", "behavior_revision",
     "fixture_metadata", "save_fixture_metadata", "javascript_sha256", "host_controller_sha256", "wasm_sha256", "link_command",
   ]);
@@ -788,7 +853,8 @@ function embeddedScenarioReport(browserReport) {
     positive: ["result", "instance_created", "instance_destroyed", "load_called"],
     mismatch: ["result", "status", "load_called", "content_accessed"],
     tracer: ["result", "raw_index_oracle", "canvas_oracle", "changed_pixel_control", "start_trusted",
-      "user_activation", "audio_graph_rms", "progress", "frame_progress", "input_buttons"],
+      "user_activation", "audio_graph_rms", "progress", "frame_progress", "input_buttons",
+      "selected_profiles", "c_profile_configurations", "crossed_pairs_refused_before_load", "pal", "returned_ntsc"],
     content: ["result", "valid_retry", "valid_retry_frame_oracle", "valid_retry_frame_progress",
       "valid_retry_input_buttons", "privacy_clean", "start_trusted", "user_activation"],
     input: ["result", "all_five_bits", "combined_input", "repeat_ignored", "keyup_release",
@@ -820,6 +886,33 @@ function embeddedScenarioReport(browserReport) {
       for (const slot of scenarioSlots[scenario]) {
         if (!Object.hasOwn(scenarios, slot)) continue;
         sanitizedScenarios[slot] = project(scenarios[slot], evidenceFields[slot]);
+        if (slot === "tracer" && objectLike(sanitizedScenarios[slot])) {
+          const profileFields = ["profile", "configuration"];
+          sanitizedScenarios[slot].selected_profiles = projectArray(
+            sanitizedScenarios[slot].selected_profiles, profileFields,
+          );
+          sanitizedScenarios[slot].c_profile_configurations = projectArray(
+            sanitizedScenarios[slot].c_profile_configurations, profileFields,
+          );
+          sanitizedScenarios[slot].pal = project(sanitizedScenarios[slot].pal, [
+            "profile", "configuration", "video_width", "video_height", "raw_pixel_count",
+            "last_row_checked", "last_pixel_checked", "raw_index_oracle", "canvas_oracle",
+            "palette_differs_from_ntsc", "frame_rate_numerator", "frame_rate_denominator",
+            "scheduler_60hz_advances", "scheduler_no_catch_up", "audio_rate",
+            "audio_sample_counts", "max_audio_samples", "audio_queue_peak_frames",
+            "audio_queue_peak_samples", "pcm_oracle", "input_mask", "offered_input_mask",
+            "unsupported_input_ignored", "host_media_copy_calls", "media_identity_operations",
+            "c_media_copy_api_calls", "c_media_import_api_calls", "indexeddb_open_calls",
+            "indexeddb_transaction_calls", "indexeddb_object_store_calls",
+            "save_unavailable_notice", "save_controls_disabled", "selector_disabled_running",
+            "selector_enabled_stopped", "stale_callback_no_calls", "fresh_content_after_switch",
+            "relocated_palette_notice_valid",
+          ]);
+          sanitizedScenarios[slot].returned_ntsc = project(sanitizedScenarios[slot].returned_ntsc, [
+            "profile", "configuration", "video_width", "video_height", "fresh_content_loaded",
+            "raw_index_oracle", "canvas_oracle",
+          ]);
+        }
         if (slot === "lifecycle" && objectLike(sanitizedScenarios[slot])) {
           sanitizedScenarios[slot].audio_retirement = project(
             sanitizedScenarios[slot].audio_retirement,
@@ -876,6 +969,7 @@ function reportIdentityErrors(identity, browserReport) {
     [input.core, expectedPackage.core, "core name"],
     [input.core_version, expectedPackage.core_version, "core version"],
     [input.core_source_revision, expectedPackage.core_source_revision, "core source revision"],
+    [input.profile_configurations, expectedPackage.profile_configurations, "ordered profile/configuration set"],
     [input.package_build_id, expectedPackage.libfuturo_build_id, "package build ID"],
     [input.package_archive_sha256, expectedPackage.archive_sha256, "package archive digest"],
     [input.core_archive_sha256, expectedPackage.core_archive_sha256, "core archive digest"],
