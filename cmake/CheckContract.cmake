@@ -19,6 +19,32 @@ function(require_text relative_path marker description)
   endif()
 endfunction()
 
+function(require_row_excludes relative_path row_marker description)
+  require_file("${relative_path}" "${description}")
+  file(READ "${_project_root}/${relative_path}" _content)
+  string(FIND "${_content}" "${row_marker}" _row_start)
+  if(_row_start EQUAL -1)
+    message(FATAL_ERROR
+      "contract traceability: ${description} is missing row '${row_marker}' in ${relative_path}")
+  endif()
+
+  string(SUBSTRING "${_content}" ${_row_start} -1 _row_tail)
+  string(FIND "${_row_tail}" "\n" _row_end)
+  if(_row_end EQUAL -1)
+    set(_row "${_row_tail}")
+  else()
+    string(SUBSTRING "${_row_tail}" 0 ${_row_end} _row)
+  endif()
+
+  foreach(_forbidden IN LISTS ARGN)
+    string(FIND "${_row}" "${_forbidden}" _forbidden_index)
+    if(NOT _forbidden_index EQUAL -1)
+      message(FATAL_ERROR
+        "contract traceability: ${description} contains obsolete claim '${_forbidden}'")
+    endif()
+  endforeach()
+endfunction()
+
 set(_obligations
   LC-LIFE-01
   LC-OWN-01
@@ -35,6 +61,7 @@ foreach(_path IN ITEMS
     include/libfuturo/libfuturo.h
     docs/synthetic-profile.md
     docs/nesturbator-profile.md
+    docs/nesturbator-seams.md
     examples/synthetic/main.c)
   require_file("${_path}" "shared contract reference target")
 endforeach()
@@ -195,6 +222,77 @@ require_text("docs/contract.md"
 require_text("docs/nesturbator-profile.md"
   "The battery-free route's stable identity is:"
   "Nesturbator battery-free stable identity")
+require_row_excludes("docs/nesturbator-seams.md" "| Snapshots |"
+  "Nesturbator seams snapshot claim"
+  "reports snapshot support as unavailable"
+  "Restore remains optional future work.")
+require_text("docs/nesturbator-seams.md"
+  "(nesturbator-profile.md#machine-snapshot-capture-and-restore)"
+  "Nesturbator seams snapshot profile link")
+require_text("docs/nesturbator-seams.md"
+  "supports loaded battery-free"
+  "Nesturbator seams battery-free same-instance snapshot scope")
+require_text("docs/nesturbator-seams.md"
+  "Battery-backed snapshot operations are limited"
+  "Nesturbator seams battery-backed snapshot scope")
+require_text("docs/nesturbator-seams.md"
+  "v0.1.12/source" "Nesturbator seams exact snapshot release")
+require_text("docs/nesturbator-seams.md"
+  "2338608ab184f040620a30d17756f5e06a42d4e3"
+  "Nesturbator seams exact snapshot source")
+require_text("docs/nesturbator-seams.md"
+  "API revision 1" "Nesturbator seams snapshot API revision")
+require_text("docs/nesturbator-seams.md"
+  "ABI version 1" "Nesturbator seams snapshot ABI version")
+require_text("docs/nesturbator-seams.md"
+  "behavior revision 9" "Nesturbator seams snapshot behavior revision")
+require_text("docs/nesturbator-seams.md"
+  "native state format 3" "Nesturbator seams snapshot state format")
+require_text("docs/nesturbator-seams.md"
+  "`nesturbator-ntsc-v1`" "Nesturbator seams snapshot profile")
+require_text("docs/nesturbator-seams.md"
+  "`nesturbator-default`" "Nesturbator seams snapshot configuration")
+require_text("docs/nesturbator-seams.md"
+  "`nesturbator-options-none-v1`" "Nesturbator seams snapshot options")
+require_text("docs/nesturbator-seams.md"
+  "24,592-byte generated battery-free NROM"
+  "Nesturbator seams battery-free snapshot fixture")
+require_text("docs/nesturbator-seams.md"
+  "e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235"
+  "Nesturbator seams battery-free snapshot digest")
+require_text("docs/nesturbator-seams.md"
+  "40,976-byte generated MMC1 fixture"
+  "Nesturbator seams battery-backed snapshot fixture")
+require_text("docs/nesturbator-seams.md"
+  "2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9"
+  "Nesturbator seams battery-backed snapshot digest")
+require_text("docs/nesturbator-seams.md"
+  "source and independently relocated installed public consumers"
+  "Nesturbator seams source and installed consumer qualification")
+require_text("docs/nesturbator-seams.md"
+  "local macOS arm64" "Nesturbator seams qualification target")
+require_text("docs/nesturbator-seams.md"
+  "host owns checkpoint file I/O"
+  "Nesturbator seams host-owned checkpoint I/O")
+require_text("docs/nesturbator-seams.md"
+  "abrupt termination, crash, power loss, `fsync`"
+  "Nesturbator seams abrupt recovery limits")
+require_text("docs/nesturbator-seams.md"
+  "uncertain post-rename recovery"
+  "Nesturbator seams post-rename recovery limit")
+require_text("docs/nesturbator-seams.md"
+  "stable ABI or" "Nesturbator seams stable ABI limit")
+require_text("docs/nesturbator-seams.md"
+  "snapshot format" "Nesturbator seams stable snapshot format limit")
+require_text("docs/nesturbator-seams.md"
+  "general portability across builds, cores, or platforms"
+  "Nesturbator seams general portability limit")
+require_text("docs/nesturbator-seams.md"
+  "authentication" "Nesturbator seams authentication limit")
+require_text("docs/nesturbator-seams.md"
+  "browser runtime" "Nesturbator seams browser qualification limit")
+require_text("docs/nesturbator-seams.md"
+  "physical hardware qualification" "Nesturbator seams hardware qualification limit")
 require_text("docs/nesturbator-profile.md"
   "The separate Phase 14 battery-backed fresh-process identity is:"
   "Nesturbator exact battery-backed fresh-process identity")
