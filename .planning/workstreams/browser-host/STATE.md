@@ -2,21 +2,21 @@
 gsd_state_version: "1.0"
 milestone: v2.1
 milestone_name: PAL Playback in the Browser Host
-current_phase: 6
-current_phase_name: Multi-Profile Browser Consumer
+current_phase: 7
+current_phase_name: PAL Browser Qualification and Guidance
 status: executing
-stopped_at: Halted 06-03-PLAN.md at the pinned-browser identity gate
-last_updated: "2026-11-12T04:06:31.877Z"
+stopped_at: Phase 6 verified; Phase 7 is next
+last_updated: "2026-11-12T05:43:39Z"
 last_activity: 2026-11-12
-last_activity_desc: Halted plan 06-03 at pinned-browser identity gate; preserve requirements as pending
-state_head: 90cbbd5e2b24123088b6d3dacec2d76272a65934
+last_activity_desc: Phase 6 passed goal-backward verification; Phase 7 qualification and guidance remain
+state_head: 35f67175d564b41317d8e5a32c5e24ebd0376396
 progress:
   total_phases: 2
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 3
-  completed_plans: 2
-  percent: 0
-current_plan: 3
+  completed_plans: 3
+  percent: 50
+current_plan: 1
 ---
 
 # Project State
@@ -26,28 +26,29 @@ current_plan: 3
 See: [shared PROJECT.md](../../PROJECT.md), [product direction](../../PRODUCT-ROADMAP.md), [v2.1 requirements](REQUIREMENTS.md), and [v2.1 research](research/v2.1-browser-pal/SUMMARY.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 6 — Multi-Profile Browser Consumer
+**Current focus:** Phase 7 — PAL Browser Qualification and Guidance
 
 ## Current Position
 
-Phase: 6 (Multi-Profile Browser Consumer) — EXECUTING
-Plan: 3 of 3
-Status: HALTED at the pinned-browser identity gate; 06-03 is recorded as halted, not complete.
-Last activity: 2026-11-12 — Corrected-source tracer, lifecycle, and save route attempts ended before their browser scenarios.
+Phase: 7 (PAL Browser Qualification and Guidance) — NEXT
+Plan: 1 of 1 (to be planned)
+Status: Phase 6 passed verification with all five roadmap truths and all four assigned requirements satisfied.
+Last activity: 2026-11-12 — Focused PAL/NTSC, lifecycle, save, and content browser routes passed; an independent verifier confirmed Phase 6.
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█████░░░░░] 50%
 
 
 ## Performance Metrics
 
-Plan 06-01's relocated package and consumer-only build checks passed. Plan 06-02's current-source host contracts passed 236/236 focused Node VM/qualification tests, including the PAL raster, cadence/audio bounds, no-storage gate, stale profile transitions, and NTSC regressions. This controlled bridge evidence does not prove the relocated Wasm consumer or pinned Chrome path; that is the remaining 06-03 check. Historical v2.0 local evidence passed 274/274 preflight checks and all eight pinned Chrome scenarios on attempt one: 151.783 seconds total, including 151.378 seconds in Docker; scenario execution took 72.669 seconds and overlaps with the Docker timing. See [the archived v2.0 audit](milestones/v2.0-MILESTONE-AUDIT.md). These historical local timings do not establish a current hosted bottleneck or justify another job, cache, shard, retry or timeout change.
-Plan 06-03's corrected-source contract group passed 295/295 per route and relocated package/build checks passed. Corrected-source `host-tracer`, `host-lifecycle`, and `host-saves` each reached pinned Chrome but timed out before the two identity results; none reached its browser scenario. Exact snapshot IDs and preserved reports are in [06-03 focused checks](phases/06-multi-profile-browser-consumer/evidence/06-focused-checks.md). This blocks browser-level claims for PAL output and the NTSC lifecycle/save regressions.
+Phase 6's relocated package, public consumer and pinned-Chrome checks passed. Its final fast contract group passed 303/303 in 13.42 seconds. The focused `host-tracer`, `host-lifecycle`, `host-saves`, and additional `host-content` routes passed. The PAL tracer snapshot predates the final save-only host fix; lifecycle/save/content reports use the final source tree. Goal-backward verification passed all five Phase 6 truths and satisfied BUILD-04/HOST-06/HOST-07/HOST-08. Exact evidence is linked in the [Phase 6 summary](phases/06-multi-profile-browser-consumer/06-03-SUMMARY.md), [focused checks](phases/06-multi-profile-browser-consumer/evidence/06-focused-checks.md), and [verification](phases/06-multi-profile-browser-consumer/06-VERIFICATION.md). Historical v2.0 local evidence passed 274/274 preflight checks and all eight pinned Chrome scenarios on attempt one: 151.783 seconds total, including 151.378 seconds in Docker; scenario execution took 72.669 seconds and overlaps with the Docker timing. See [the archived v2.0 audit](milestones/v2.0-MILESTONE-AUDIT.md). These timings do not establish a current hosted bottleneck or justify another job, cache, shard, retry or timeout change.
+Plan 06-03's final fast contract group passed 303/303 in 13.42 seconds. The relocated consumer and pinned Chrome passed the focused `host-tracer`, `host-lifecycle`, `host-saves`, and additional `host-content` routes. The PAL tracer snapshot predates the final save-only host fix; lifecycle/save/content reports use the final source tree. Goal-backward verification passed 5/5 Phase 6 truths and satisfied BUILD-04/HOST-06/HOST-07/HOST-08. Exact source snapshots and preserved reports are in [06-03 focused checks](phases/06-multi-profile-browser-consumer/evidence/06-focused-checks.md) and the [Phase 6 verification](phases/06-multi-profile-browser-consumer/06-VERIFICATION.md).
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 6 P1 | 29 min | 2 tasks | 11 files |
 | Phase 6 P2 | 55 min | 2 tasks | 6 files |
+| Phase 6 P3 | 141 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -92,18 +93,18 @@ Plan 06-03's corrected-source contract group passed 295/295 per route and reloca
 - [Phase 05]: Phase 05-03 browser guidance promises only orderly same-origin/profile reload, exact identity, and best-effort user-clearable storage; no unsupported guarantees.
 - [Phase 05]: The existing single Linux browser job remains the canonical route; one local emulated comparison does not justify a recurring CI optimization.
 - [Phase 6]: Package identity now fingerprints the ordered NTSC and PAL profile/configuration pairs while scalar identity remains the NTSC default.
+- [Phase 6]: The focused installed-consumer PAL/NTSC and final-source NTSC lifecycle/save routes passed; save acknowledgments are tied to the active store and profile/content identity so Pause cannot discard a committed acknowledgment and stale profile completions remain rejected.
 
 ### Pending Todos
 
-Plan 06-03 code and local package checks are committed, but its pinned-browser identity gate remains unresolved. Diagnose why the page produces no positive/mismatch identity result; do not repeat the routes until the cause is fixed and a new attempt is authorized. The host-lifecycle and host-saves browser regressions, PAL Chrome observations, and phase verifier assessment remain outstanding. Keep BUILD-04/HOST-06/07/08 pending. Phase 7 follows only after Phase 6 verification and retains the final journeys, old-build refusal/preservation, and guidance.
+Phase 6 is verified. Phase 7 must run the final unfiltered relocated-consumer route after the final relevant source commit, prove the old v0.11.1 same-content save is refused and preserved until explicit deletion, retain no-save startup and the new v0.12.0 save/reload path, and align browser guidance. Keep hosted CI pending until the exact tested-source/ref/workflow mapping exists; this does not block local Phase 7 work.
 
 ### Blockers/Concerns
 
 - No current-source v2.1 hosted run or authorized exact source/ref/workflow mapping exists; this checkout has no configured Git remote and branch-protection enforcement remains unverified. Preserve hosted status as pending, do not repeat unchanged discovery, and continue local implementation/qualification.
-- Current source has v2.1 host VM contracts for Muhtari v0.12.0, but the relocated installed consumer and PAL path in pinned Chrome remain unrun until 06-03. Historical v1.9/v2.0 runtime evidence remains Muhtari v0.11.1 NTSC on the pinned Chrome Linux/amd64 row. Storage remains best-effort and user-clearable; crash/power-loss recovery, eviction resistance, private-mode retention and other browsers remain unqualified.
+- Phase 6's focused relocated installed-consumer PAL path and final-source NTSC lifecycle/save paths pass locally on pinned Chrome Linux/amd64. Phase 7's final full journey remains. Storage remains best-effort and user-clearable; crash/power-loss recovery, eviction resistance, private-mode retention and other browsers remain unqualified.
 - The old-build save edge requires actual automated refusal/preservation coverage; the current single-row-per-content schema does not provide migration or coexistence. No maintainer UAT is planned.
 - Machine-state v1.9, core-profiles v1.0 native Linux/hosted gates and the Nesturbator v1.3 release gate remain independent; they do not block the selected browser work.
-- Plan 06-03 is halted at the pinned-browser identity gate: corrected-source host-tracer, host-lifecycle, and host-saves each failed to produce the two required identity results within 45 seconds; browser scenarios did not start. Do not retry these routes without a diagnosed relevant fix and explicit no-retry boundary review. Phase 6 requirements remain pending verifier assessment.
 
 ## Deferred Items
 
@@ -119,15 +120,15 @@ Plan 06-03 code and local package checks are committed, but its pinned-browser i
 
 ## Session Continuity
 
-Last session: 2026-11-12T04:06:31.861Z
-Stopped at: Halted 06-03-PLAN.md at the pinned-browser identity gate
-Resume file: .planning/workstreams/browser-host/phases/06-multi-profile-browser-consumer/06-03-SUMMARY.md
+Last session: 2026-11-12T05:43:39Z
+Stopped at: Phase 6 verified; proceed to Phase 7
+Resume file: .planning/workstreams/browser-host/phases/06-multi-profile-browser-consumer/06-VERIFICATION.md
 
 Next actor: The orchestrator continues autonomously; no user action is needed for discussion defaults, implementation or automated verification within this milestone.
-Next command: `$gsd-execute-phase 6 --ws browser-host` — execute Phase 6 Plan 06-03 against the relocated consumer and pinned local browser, preserving hosted status as pending until exact source/ref/workflow authorization exists.
-Durability: v1.9/v2.0 evidence remains archived under `milestones/`. v2.1 requirements, research synthesis, roadmap and current position are on disk; the orchestrator owns the milestone-start commit. No software tag or release has been created.
+Next command: `$gsd-autonomous --from 7 --ws browser-host` — discuss, plan, execute and verify the final PAL browser qualification and guidance phase, preserving hosted CI as pending until exact source/ref/workflow authorization exists.
+Durability: Phase 6 source, test fixes, reports, summary and verification are preserved; v2.1 roadmap and requirements reflect the passed phase. No user UAT is needed. No software tag or release has been created.
 
 ## Operator Next Steps
 
 
-- Continue with Phase 6 Plan 06-03; keep hosted CI pending until the exact authorized source/ref/workflow mapping is available.
+- Continue with Phase 7; keep hosted CI pending until the exact authorized source/ref/workflow mapping is available.

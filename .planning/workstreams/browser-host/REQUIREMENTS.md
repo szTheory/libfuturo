@@ -9,9 +9,9 @@
 ### Browser Package and Profiles
 
 - [x] **BUILD-04**: The relocated browser package pins released Muhtari v0.12.0/API 8 and declares the exact supported profile/configuration set: `muhtari-ntsc-v2` with `muhtari-ntsc-battery-diagnostic`, and `muhtari-pal-v1` with `muhtari-pal-joystick-default`; package/build identity binds that ordered set.
-- [ ] **HOST-06**: A browser user can explicitly select NTSC or PAL through a visibly labeled native control that defaults to NTSC; the selected profile/configuration is validated through the public API before content bytes are read or the guest advances, and a profile change cannot reuse stale session state.
-- [ ] **HOST-07**: The selected PAL session renders the complete 320×292 INDEX8 output through the exact released PAL RGB palette, advances at the exact 3,546,894/71,051 frame cadence, and emits bounded 48 kHz mono S16 audio with a 962-sample maximum; output, timing, and audio are driven by the validated PAL profile, while the existing NTSC host behavior remains intact. An automated pixel oracle checks PAL color mapping against the pinned table.
-- [ ] **HOST-08**: PAL browser sessions visibly report battery saves as unsupported, keep save controls unavailable, and make no media-copy or IndexedDB calls; machine snapshots remain unsupported.
+- [x] **HOST-06**: A browser user can explicitly select NTSC or PAL through a visibly labeled native control that defaults to NTSC; the selected profile/configuration is validated through the public API before content bytes are read or the guest advances, and a profile change cannot reuse stale session state.
+- [x] **HOST-07**: The selected PAL session renders the complete 320×292 INDEX8 output through the exact released PAL RGB palette, advances at the exact 3,546,894/71,051 frame cadence, and emits bounded 48 kHz mono S16 audio with a 962-sample maximum; output, timing, and audio are driven by the validated PAL profile, while the existing NTSC host behavior remains intact. An automated pixel oracle checks PAL color mapping against the pinned table.
+- [x] **HOST-08**: PAL browser sessions visibly report battery saves as unsupported, keep save controls unavailable, and make no media-copy or IndexedDB calls; machine snapshots remain unsupported.
 
 ### Save Compatibility
 
@@ -47,14 +47,14 @@ Every v2.1 requirement is assigned to exactly one phase in the [v2.1 roadmap](RO
 | Requirement | Phase | Status |
 |---|---|---|
 | BUILD-04 | Phase 6 | Complete |
-| HOST-06 | Phase 6 | Pending |
-| HOST-07 | Phase 6 | Pending |
-| HOST-08 | Phase 6 | Pending |
+| HOST-06 | Phase 6 | Complete |
+| HOST-07 | Phase 6 | Complete |
+| HOST-08 | Phase 6 | Complete |
 | HOST-09 | Phase 7 | Pending |
 | VERIFY-04 | Phase 7 | Pending |
 | DOC-03 | Phase 7 | Pending |
 
-**Coverage:** 7 requirements; 0 complete; 7 mapped; 0 unmapped; 0 duplicate phase assignments.
+**Coverage:** 7 requirements; 4 complete; 7 mapped; 0 unmapped; 0 duplicate phase assignments. Phase 7 owns the three remaining requirements.
 
 ---
 *Requirements defined: 2026-11-12*  

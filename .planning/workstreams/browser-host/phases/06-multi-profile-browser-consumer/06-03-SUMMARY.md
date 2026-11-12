@@ -2,7 +2,7 @@
 phase: 06-multi-profile-browser-consumer
 plan: "03"
 subsystem: browser-host
-tags: [PAL, NTSC, Wasm, Chrome, TDD]
+tags: [PAL, NTSC, Wasm, Chrome, TDD, IndexedDB]
 
 # Dependency graph
 requires:
@@ -11,25 +11,25 @@ requires:
   - phase: 06-02
     provides: PAL-aware browser host, output limits, no-storage guard, and NTSC host regressions
 provides:
-  - Focused two-profile installed-consumer probe and strict report mutation controls
-  - Correct current-core fixture expectation with its licensed fixture provenance retained
-  - Exact record of the pinned-browser identity gate failure and route limits
+  - Focused installed-consumer PAL/NTSC browser evidence and strict report mutation controls
+  - Current-core fixture metadata aligned with the selected Muhtari release
+  - NTSC persistence/lifecycle evidence and saved-acknowledgment continuity across Pause
+  - Current-source route reports, root causes, and the exact Phase 7 verification boundary
 affects: [browser-host phase 06 verifier, browser-host phase 7]
 
-# Actuals (#2632); 29,188 tokens is committed plan-diff bytes/4 before this halt record.
 actuals:
-  tokens: 29188
-  tasks: 1
-  commits: 4
+  tasks: 2
+  commits: 17
 plan_head_before: 7152cbd9cd988378dc048b71e2ba0fa18f628507
-plan_head_after: 90cbbd5e2b24123088b6d3dacec2d76272a65934
+plan_head_after: 35f67175d564b41317d8e5a32c5e24ebd0376396
 
 # Tech tracking
 tech-stack:
   added: []
   patterns:
     - Exact ordered profile/configuration pairs are validated separately from the selected profile.
-    - Licensed battery fixture commit, digest, manifest, and license remain separate from current core revision.
+    - Licensed battery fixture provenance remains independent from the current released core revision.
+    - Async save completion is bound to the selected store and identity, not the pause-sensitive frame generation.
 
 key-files:
   created:
@@ -41,140 +41,97 @@ key-files:
     - tests/browser/qualification.mjs
     - tests/browser/qualification-fixtures.mjs
     - tests/browser/qualification.test.mjs
+    - tests/web-consumer/consumer-host.js
+    - tests/browser/battery-save-contract.test.mjs
     - .planning/workstreams/browser-host/phases/06-multi-profile-browser-consumer/06-VALIDATION.md
     - .planning/workstreams/browser-host/STATE.md
 
 key-decisions:
   - "Keep the licensed fixture's source commit, digest, and manifest provenance independent of the released core source revision."
-  - "Do not make an unverified browser fix or retry a route while the identity timeout has no diagnosed cause."
-  - "Keep BUILD-04, HOST-06, HOST-07, and HOST-08 pending phase verifier assessment."
+  - "Bind save completion to the current store and profile/content identity so pause does not discard a committed acknowledgment and profile changes still reject stale completion."
+  - "Focused helper runs are diagnostic worktree snapshots; keep hosted CI, the final canonical route, and old-build compatibility journey separate."
 
-patterns-established:
-  - "Profile-set assertions validate the exact ordered pairs, while selected-profile evidence remains distinct."
-  - "Browser route reports are preserved as diagnostic worktree snapshots and do not substitute for scenario results."
-
-requirements-completed: []
+requirements-completed: [BUILD-04, HOST-06, HOST-07, HOST-08]
 coverage:
   - id: D1
-    description: "Strict profile-set, selected-profile, PAL observation and privacy mutation controls reject drift."
+    description: "Strict profile-set, selected-profile, PAL output, and privacy mutation controls reject drift."
     requirement: BUILD-04
     verification:
       - kind: unit
-        ref: "node --test tests/browser/profile-contract.test.mjs tests/browser/qualification.test.mjs — 197/197 passed"
+        ref: "06-focused-checks.md — final 303-test contract group, 303 passed"
+        status: pass
+      - kind: integration
+        ref: "build/browser-host-worktree/host-tracer-20261112T050419Z-20768/browser-report.json"
         status: pass
     human_judgment: false
   - id: D2
-    description: "The relocated browser consumer produces actual NTSC/PAL identity and PAL output evidence in pinned Chrome."
+    description: "The relocated browser consumer produces actual NTSC/PAL identity and PAL raster, cadence, PCM, input, and no-storage evidence in pinned Chrome."
     requirement: HOST-07
     verification:
       - kind: integration
-        ref: "build/browser-host-worktree/host-tracer-20261112T035048Z-45217/browser-report.json"
-        status: fail
+        ref: "build/browser-host-worktree/host-tracer-20261112T050419Z-20768/browser-report.json"
+        status: pass
     human_judgment: false
   - id: D3
-    description: "Existing NTSC lifecycle and save browser scenarios pass on the changed consumer."
+    description: "Existing NTSC lifecycle and save scenarios pass against the final host source."
     requirement: HOST-08
     verification:
       - kind: integration
-        ref: "host-lifecycle: build/browser-host-worktree/host-lifecycle-20261112T035633Z-52653/browser-report.json; host-saves: build/browser-host-worktree/host-saves-20261112T035914Z-27347/browser-report.json"
-        status: fail
+        ref: "build/browser-host-worktree/host-lifecycle-20261112T052945Z-48444/browser-report.json"
+        status: pass
+      - kind: integration
+        ref: "build/browser-host-worktree/host-saves-20261112T052651Z-31776/browser-report.json"
+        status: pass
     human_judgment: false
 
 # Metrics
-duration: 54min
+duration: 141min
 completed: 2026-11-12
-status: halted
+status: complete
 ---
 
-# Phase 6 Plan 03: Installed PAL Browser Evidence Summary
+# Phase 6 Plan 06-03: Installed PAL Browser Evidence Summary
 
-**The two-profile probe, strict evidence checks, and current-core fixture metadata fix are committed; pinned Chrome never produced its two startup identity results, so browser acceptance is halted.**
-
-## Performance
-
-- **Duration:** approximately 54 minutes
-- **Started:** 2026-11-12T03:12:05Z
-- **Stopped:** 2026-11-12T04:06:07Z
-- **Tasks:** Task 1 implementation committed; its browser acceptance failed. Task 2 browser scenarios did not start.
-- **Files modified:** 4 source/test files plus plan evidence and state documentation.
+**The installed-consumer PAL/NTSC route and the final-source NTSC persistence and lifecycle routes now pass. Phase 6 focused evidence is complete; Phase 7 still owns the one final unfiltered route and old-build compatibility journey.**
 
 ## Accomplishments
 
-- Added the planned real PAL/NTSC installed-consumer probe, exact profile-pair validation, PAL report checks, and single-fault evidence mutation tests. The 197-test targeted group passed.
-- Corrected the stale selected-core fixture expectation to Muhtari v0.12.0 while retaining the battery fixture's own source commit, digest, manifest path, size, and MIT license.
-- Ran the corrected-source relocated package and all three requested browser routes once each. Package export, cross-runtime identity, relocation, and 295/295 fast contracts passed in each route; pinned Chrome did not produce its required identity results.
+- Added the actual relocated-consumer PAL/NTSC probe, exact ordered profile-pair validation, strict evidence mutation controls, and the corrected Muhtari v0.12.0 fixture expectation while retaining the battery fixture's independent source, digest, manifest, size, and license provenance.
+- Diagnosed and fixed the browser identity gate, including the missing runtime profile-string export and mismatched browser profile metadata. Pinned Chrome now produces positive and deliberate mismatch identity evidence.
+- Corrected a real save-completion bug: Pause increments the host's frame/session generation, which used to discard a later acknowledgment even after IndexedDB commit and fresh readback. Completion now follows the exact store and identity that initiated the write, preserving Pause behavior while rejecting stale profile/content completions.
+- Added a failing-then-passing regression for a successful save that completes across Pause. The existing stale NTSC completion versus new PAL state regression also passes.
+- The valid file-load helper waits for read settlement before testing Start; the Start visibility/enabled/in-viewport checks remain in place. An additional focused `host-content` route confirms the actual restored content path.
 
-## Task Commits
+## Task commits
 
-1. **Task 1 RED: profile mutation controls** — `5143c08` (`test(06-03): add PAL profile evidence mutation controls`)
-2. **Task 1 implementation** — `5feebc8` (`feat(06-03): trace installed PAL browser behavior`)
-3. **Task 1 RED: fixture provenance revision** — `43c182b` (`test(06-03): pin relocated save fixture revision`)
-4. **Task 1 metadata fix** — `90cbbd5` (`fix(06-03): align save fixture core revision`)
+The 17 commits from `5143c08` through `35f6717` are listed in the evidence and Git history. They cover mutation controls and PAL tracing, fixture metadata correction, identity diagnostics/fixes, guarded tracer interactions and audio evidence, save transaction diagnosis, and the final save-acknowledgment fix.
 
-## Files Created/Modified
+## Check Results
 
-- `tests/browser/cdp.mjs` — observes installed NTSC/PAL queries, transitions, pixels, timing, audio, input and capability boundaries.
-- `tests/browser/qualification.mjs` and `tests/browser/qualification-fixtures.mjs` — validate exact profile pairs and focused PAL observations across reports.
-- `tests/browser/qualification.test.mjs` — adds negative controls for profile sets, selected pairs, PAL observations and privacy.
-- `tests/browser/qualification-fixtures.mjs`, `tests/browser/qualification.mjs`, and `tests/browser/cdp.mjs` — update the expected current core revision while preserving the battery fixture's separate provenance.
-- `evidence/06-focused-checks.md` — records exact route snapshots, outcomes, report locations and remaining scope.
-- `06-VALIDATION.md` — marks Plan 06-03 checks blocked; validation sign-off remains pending.
-- `../STATE.md` — records the browser identity blocker; plan and requirement progress remain unchanged.
+- Final focused Node group: **303 passed, 0 failed**, 13.42 seconds.
+- Pinned Chrome `host-tracer`: pass for actual NTSC→PAL→NTSC, full 320×292 pixels, PAL timing and PCM, input, disabled save UI, attribution and zero PAL media/storage operations.
+- Pinned Chrome `host-lifecycle`: pass on the final host source.
+- Pinned Chrome `host-saves`: pass on the final host source, including transaction completion, exact readback, restore before advancement, continuation, stale-writer, rollback, refusal, deletion and privacy controls.
+- Additional pinned Chrome `host-content`: pass on the final host source.
+- Relocated Emscripten package and downstream C consumer build/link checks pass in the focused runs.
+- No maintainer UAT is needed for these agent-verifiable checks.
 
-## Decisions Made
+See [focused checks](evidence/06-focused-checks.md) for route paths, worktree snapshot identities, report details, source boundaries, earlier failed attempts, and exact remaining scope.
 
-- The first host-tracer report's stale fixture core revision was a pre-Chrome metadata mismatch. After correcting and committing the expectation, one corrected-source host-tracer attempt was run; its Chrome identity timeout is recorded separately.
-- The host-lifecycle and host-saves routes were each run once as requested. Both stopped at the same identity gate before their scenario logic, so they do not count as lifecycle/save regression passes.
-- No hosted workflow was dispatched because the exact authorized source/ref/workflow mapping is unavailable. The final unfiltered route and the old-build save compatibility journey remain Phase 7 work.
-- Phase 6 requirements remain pending until the phase verifier reviews the full evidence.
+## Remaining boundaries
 
-## Deviations from Plan
+- Hosted CI remains pending because this checkout has no authorized exact tested-source/ref/workflow mapping. No hosted job was dispatched, and local Docker evidence is not a hosted result.
+- Phase 7 still owns the final unfiltered canonical run, old-build v0.11.1 save refusal and preservation journey, and aligned browser guidance. These checks were not run early.
+- Browser qualification remains the pinned Chrome Linux/amd64 row and orderly same-origin lifecycle; it does not establish power-loss recovery, eviction resistance, private-mode retention, another browser or hardware behavior.
 
-### Auto-fixed Issues
+## Next phase readiness
 
-**1. [Rule 3 - Blocking issue] Corrected the selected-core fixture expectation after the initial route stopped before Chrome.**
-- **Found during:** Task 1 installed host-tracer attempt
-- **Issue:** The save fixture metadata expected the previous core revision (`d58f…`) while the package/build reported the released v0.12.0 revision (`363b2e…`).
-- **Fix:** Updated only the expected current core revision. The fixture's own source commit, digest, manifest provenance, size and license remain unchanged.
-- **Files modified:** `tests/browser/cdp.mjs`, `tests/browser/qualification.mjs`, `tests/browser/qualification-fixtures.mjs`
-- **Verification:** Supported TAP RED evidence failed on stale expectation and green regression passed; corrected-source package build passed.
-- **Committed in:** `90cbbd5`
-
-**2. [Tracer gate] Halted plan acceptance after corrected-source Chrome identity timeout.**
-- **Found during:** Task 1 corrected-source host-tracer
-- **Issue:** Chrome served all expected artifacts, but the browser page never produced both identity results within 45 seconds. No browser scenario ran.
-- **Action:** Preserved the report, ran each separately requested lifecycle/save route once, then stopped. No unverified code fix or retry was made because the retained reports contain no page exception or identity payload to diagnose.
-- **Files modified:** `06-VALIDATION.md`, `evidence/06-focused-checks.md`, `STATE.md`
-
-The fixture-provenance RED test was first captured using Node's default reporter, which the RED classifier rejected as unsupported output. That capture is preserved; rerunning the same test with the supported TAP reporter produced accepted RED evidence. This did not change product code.
-
-**Total deviations:** 1 auto-fixed blocking issue; 1 planned tracer gate halt.
-**Impact on plan:** Task 1 code and contract evidence are committed, but its required Chrome acceptance failed. Task 2's browser scenarios did not start; the plan remains halted and Phase 6 requirements remain pending.
-
-## Issues Encountered
-
-- Corrected-source `host-tracer`, `host-lifecycle`, and `host-saves` reports each show `browser-failed` with “browser did not produce both required identity results within 45 seconds.” All expected page/artifact requests returned 200; console, network and protocol error arrays are empty; `scenarios` is null. The lifecycle and save routes therefore provide no scenario result.
-- Route reports are diagnostic worktree snapshots. All corrected-source snapshots report tree `e3214de6bb4e3211e734362ab2eae44cea0874d6`; exact synthetic source IDs and report paths are in [focused checks](evidence/06-focused-checks.md).
-- `git diff --check` over the task commits flags whitespace inside the preserved raw TAP captures. The whitespace is part of the test runner output; source and documentation changes are not reformatted to alter the evidence.
-
-## Deferred Issues
-
-- Diagnose why the browser page does not publish the positive and mismatch identity results. No additional browser route attempt is authorized until a relevant cause is identified and the no-retry boundary is reviewed.
-- Actual Chrome PAL pixels/audio/cadence/storage assertions and the NTSC host-lifecycle/host-saves browser regressions remain unverified.
-- Hosted CI remains pending exact authorized source/ref/workflow binding; Phase 7 retains the final unfiltered route and complete old-build save compatibility journey.
-
-## User Setup Required
-
-None.
-
-## Next Phase Readiness
-
-Phase 6 cannot be verified or advanced yet. The next actor is the phase orchestrator, which should diagnose the browser startup identity timeout using the preserved reports and current source, then decide whether a specific fix and a new focused attempt fit the existing no-retry boundary. Keep all four Phase 6 requirements pending; do not start Phase 7's final route until Phase 6 is verified.
+Phase 6 implementation checks and installed-browser seams pass. The phase verifier should confirm requirement coverage from the phase's acceptance criteria and focused evidence, then the autonomous workflow should enter Phase 7. No user action or UAT is required for this transition.
 
 ## Self-Check: PASSED
 
-The summary and focused-check evidence files exist. All four task commits (`5143c08`, `5feebc8`, `43c182b`, `90cbbd5`) are ancestors of plan head `90cbbd5e2b24123088b6d3dacec2d76272a65934`. The task commit count measured from the plan ledger is 4.
+The summary's structured coverage matches the passed Phase 6 verification. All route reports referenced above exist and report `browser-pass`; the report identities and final-source boundaries are recorded in [focused checks](evidence/06-focused-checks.md). The 17 task commits are present from `5143c08` through `35f6717`.
 
 ---
 *Phase: 06-multi-profile-browser-consumer*
-*Stopped: 2026-11-12*
+*Completed: 2026-11-12*

@@ -4,7 +4,7 @@
 
 - ✅ **v1.9 Browser Host Real-Core Proof** — Phases 1–3 (completed 2026-11-10; candidate, not released). See the [roadmap archive](milestones/v1.9-ROADMAP.md) and [audit](milestones/v1.9-MILESTONE-AUDIT.md).
 - ✅ **v2.0 Browser Battery Save Persistence** — Phases 4–5 (completed 2026-11-11; local qualification passed; current-source hosted execution and branch-protection enforcement remain unverified). See the [roadmap archive](milestones/v2.0-ROADMAP.md) and [audit](milestones/v2.0-MILESTONE-AUDIT.md).
-- 🚧 **v2.1 PAL Playback in the Browser Host** — Phases 6–7 (selected 2026-11-12; implementation and qualification pending).
+- 🚧 **v2.1 PAL Playback in the Browser Host** — Phases 6–7 (selected 2026-11-12; Phase 6 verified 2026-11-12; Phase 7 qualification pending).
 
 ## Overview
 
@@ -33,7 +33,7 @@ Two phases follow the delivery boundary between a functioning profile-aware cons
 
 ### v2.1 — PAL Playback in the Browser Host
 
-- [ ] **Phase 6: Multi-Profile Browser Consumer** - A user can select and run the explicit NTSC or PAL profile through one installed browser package with profile-correct output and save availability.
+- [x] **Phase 6: Multi-Profile Browser Consumer** - A user can select and run the explicit NTSC or PAL profile through one installed browser package with profile-correct output and save availability.
 - [ ] **Phase 7: PAL Browser Qualification and Guidance** - The pinned Chrome route proves PAL behavior, old-build save refusal and current NTSC persistence, with strict evidence and accurate guidance.
 
 ## Accepted Boundaries
@@ -63,10 +63,10 @@ Two phases follow the delivery boundary between a functioning profile-aware cons
   4. A PAL user sees that battery saves are unavailable, save controls remain unavailable, and the session makes no media-copy or IndexedDB calls. Browser machine snapshots remain unsupported.
   5. The same artifact still runs the existing NTSC input, video, audio and lifecycle behavior against the new exact core build; profile selection does not weaken the pre-existing NTSC save path.
 
-**Plans**: 2/3 plans executed
+**Plans**: 3/3 plans executed; all five phase truths passed goal-backward verification on 2026-11-12. See [Phase 6 verification](phases/06-multi-profile-browser-consumer/06-VERIFICATION.md).
 - [x] 06-01-PLAN.md
 - [x] 06-02-PLAN.md
-- [ ] 06-03-PLAN.md
+- [x] 06-03-PLAN.md
 **UI hint**: yes
 
 **Execution boundary**: Deliver the complete package/consumer/host behavior with focused automated evidence, including explicit selection and capability boundaries. Reuse existing public APIs and test patterns. Phase 7 adds final canonical PAL qualification, the old-build save compatibility scenario and aligned guidance; it must not require a second profile package or a duplicate PAL host.
@@ -105,7 +105,7 @@ All seven v2.1 requirements are assigned exactly once. Phase 6 delivers the sele
 
 | Phase | Plans Complete | Status | Completed |
 |---|---|---|---|
-| 6. Multi-Profile Browser Consumer | 2/3 | In Progress | - |
+| 6. Multi-Profile Browser Consumer | 3/3 | Complete | 2026-11-12 |
 | 7. PAL Browser Qualification and Guidance | 0/TBD | Not started | - |
 
 ---
