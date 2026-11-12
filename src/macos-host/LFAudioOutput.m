@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFAudioOutput.h"
+#if defined(LF_AUDIO_OUTPUT_TESTING)
+#import "LFAudioOutputTesting.h"
+#endif
 
 #include "LFAudioBufferPool.h"
 
@@ -40,6 +43,10 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
 @implementation LFAudioOutputCallbackState
 @end
 
+@interface LFAudioOutput ()
+- (void)initializeAudioGraph;
+@end
+
 @implementation LFAudioOutput {
   AVAudioEngine *_engine;
   AVAudioPlayerNode *_player;
@@ -47,9 +54,11 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
   AVAudioFormat *_engineFormat;
   NSMutableArray<AVAudioPCMBuffer *> *_buffers;
   LFAudioOutputCallbackState *_callbackState;
+#if defined(LF_AUDIO_OUTPUT_TESTING)
   LFAudioLockFreeCheckOverride _lockFreeCheckOverride;
   BOOL _manualRendering;
   BOOL _requirePlaybackEvidence;
+#endif
   BOOL _atomicsChecked;
   BOOL _lockFree;
   BOOL _started;
@@ -60,7 +69,9 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
   BOOL _engineStopped;
   BOOL _callbacksQuiescent;
   BOOL _outputFormatValid;
+#if defined(LF_AUDIO_OUTPUT_TESTING)
   BOOL _playbackMarkerScheduled;
+#endif
   double _outputSampleRate;
   uint32_t _outputChannels;
   NSUInteger _buffersScheduled;
@@ -69,6 +80,16 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
   NSError *_constructionError;
 }
 
+- (instancetype)initWithNativeOutput {
+  self = [super init];
+  if (self == nil) {
+    return nil;
+  }
+  [self initializeAudioGraph];
+  return self;
+}
+
+#if defined(LF_AUDIO_OUTPUT_TESTING)
 - (instancetype)initWithManualRendering:(BOOL)manualRendering
                 requirePlaybackEvidence:(BOOL)requirePlaybackEvidence
                  lockFreeCheckOverride:(LFAudioLockFreeCheckOverride)override {
@@ -79,10 +100,16 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
   _manualRendering = manualRendering;
   _requirePlaybackEvidence = requirePlaybackEvidence;
   _lockFreeCheckOverride = [override copy];
+  [self initializeAudioGraph];
+  return self;
+}
+#endif
+
+- (void)initializeAudioGraph {
   _callbackState = [[LFAudioOutputCallbackState alloc] init];
   if (!lf_audio_buffer_pool_init(&_callbackState->pool)) {
     _constructionError = lf_audio_error();
-    return self;
+    return;
   }
 
   _sourceFormat = [[AVAudioFormat alloc]
@@ -92,7 +119,7 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
               interleaved:YES];
   if (_sourceFormat == nil) {
     _constructionError = lf_audio_error();
-    return self;
+    return;
   }
   // AVAudioEngine's player-to-mixer graph uses Float32 PCM in both live and
   // offline modes. Keep S16 at the core boundary and convert before scheduling.
@@ -103,7 +130,7 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
               interleaved:NO];
   if (_engineFormat == nil) {
     _constructionError = lf_audio_error();
-    return self;
+    return;
   }
   _engine = [[AVAudioEngine alloc] init];
   _player = [[AVAudioPlayerNode alloc] init];
@@ -111,18 +138,22 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
       initWithCapacity:LF_AUDIO_BUFFER_POOL_CAPACITY];
   if (_engine == nil || _player == nil || _buffers == nil) {
     _constructionError = lf_audio_error();
-    return self;
+    return;
   }
 
   [_engine attachNode:_player];
-  if (_manualRendering &&
+  BOOL manualRendering = NO;
+#if defined(LF_AUDIO_OUTPUT_TESTING)
+  manualRendering = _manualRendering;
+#endif
+  if (manualRendering &&
       ![_engine enableManualRenderingMode:AVAudioEngineManualRenderingModeOffline
                                    format:_engineFormat
                         maximumFrameCount:
                             (AVAudioFrameCount)LF_AUDIO_BUFFER_POOL_MAX_FRAMES
                                      error:nil]) {
     _constructionError = lf_audio_error();
-    return self;
+    return;
   }
   [_engine connect:_player
                 to:_engine.mainMixerNode
@@ -134,11 +165,10 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
     if (buffer == nil || buffer.floatChannelData == NULL ||
         buffer.floatChannelData[0] == NULL) {
       _constructionError = lf_audio_error();
-      return self;
+      return;
     }
     [_buffers addObject:buffer];
   }
-  return self;
 }
 
 - (BOOL)isMuted {
@@ -176,9 +206,12 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
             &_callbackState->pool, index)
             ? YES
             : NO;
-    const BOOL accepted = _lockFreeCheckOverride != nil
-                              ? _lockFreeCheckOverride((NSUInteger)index, actual)
-                              : actual;
+    BOOL accepted = actual;
+#if defined(LF_AUDIO_OUTPUT_TESTING)
+    if (_lockFreeCheckOverride != nil) {
+      accepted = _lockFreeCheckOverride((NSUInteger)index, actual);
+    }
+#endif
     if (!accepted) {
       allLockFree = NO;
     }
@@ -206,7 +239,11 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
       return NO;
     }
   }
-  if (!_manualRendering) {
+  BOOL manualRendering = NO;
+#if defined(LF_AUDIO_OUTPUT_TESTING)
+  manualRendering = _manualRendering;
+#endif
+  if (!manualRendering) {
     AVAudioFormat *outputFormat = [_engine.outputNode outputFormatForBus:0U];
     if (outputFormat == nil || !isfinite(outputFormat.sampleRate) ||
         outputFormat.sampleRate <= 0.0 || outputFormat.channelCount == 0U) {
@@ -268,7 +305,11 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
       &_callbackState->pool, sampleCount, &token);
   if (claim == LF_AUDIO_BUFFER_DROPPED) {
     lf_audio_buffer_pool_schedule_end(&_callbackState->pool);
-    if (!_manualRendering && !_started &&
+    BOOL manualRendering = NO;
+#if defined(LF_AUDIO_OUTPUT_TESTING)
+    manualRendering = _manualRendering;
+#endif
+    if (!manualRendering && !_started &&
         _buffersScheduled >= LFAudioOutputPoolPrimeCount &&
         ![self startEngineAndPlayer]) {
       return NO;
@@ -287,8 +328,10 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
   }
   buffer.frameLength = (AVAudioFrameCount)sampleCount;
 
-  const BOOL observePlayback =
-      _requirePlaybackEvidence && !_playbackMarkerScheduled;
+  BOOL observePlayback = NO;
+#if defined(LF_AUDIO_OUTPUT_TESTING)
+  observePlayback = _requirePlaybackEvidence && !_playbackMarkerScheduled;
+#endif
   const AVAudioPlayerNodeCompletionCallbackType callbackType =
       observePlayback ? AVAudioPlayerNodeCompletionDataPlayedBack
                       : AVAudioPlayerNodeCompletionDataConsumed;
@@ -311,13 +354,19 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
   lf_audio_buffer_pool_schedule_end(&_callbackState->pool);
 
   if (observePlayback) {
+#if defined(LF_AUDIO_OUTPUT_TESTING)
     _playbackMarkerScheduled = YES;
+#endif
   }
   if (_firstScheduledNanoseconds == 0U) {
     _firstScheduledNanoseconds = lf_audio_monotonic_nanoseconds();
   }
   ++_buffersScheduled;
-  if (!_manualRendering && !_started &&
+  BOOL manualRendering = NO;
+#if defined(LF_AUDIO_OUTPUT_TESTING)
+  manualRendering = _manualRendering;
+#endif
+  if (!manualRendering && !_started &&
       _buffersScheduled >= LFAudioOutputPoolPrimeCount &&
       ![self startEngineAndPlayer]) {
     return NO;
@@ -325,6 +374,7 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
   return YES;
 }
 
+#if defined(LF_AUDIO_OUTPUT_TESTING)
 - (BOOL)startManualRendering {
   if (!_manualRendering) {
     return NO;
@@ -347,6 +397,7 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
       [_engine renderOffline:frameCount toBuffer:buffer error:error];
   return status == AVAudioEngineManualRenderingStatusSuccess;
 }
+#endif
 
 - (void)disarm {
   if (_callbackState != nil) {
@@ -361,15 +412,23 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
   [self disarm];
   if (_player != nil) {
     [_player stop];
+#if defined(LF_AUDIO_OUTPUT_TESTING)
     _playerStopped = [self playerStoppedPostconditionForIsPlaying:
                                  _player.isPlaying];
+#else
+    _playerStopped = !_player.isPlaying;
+#endif
   } else {
     _playerStopped = YES;
   }
   if (_engine != nil) {
     [_engine stop];
+#if defined(LF_AUDIO_OUTPUT_TESTING)
     _engineStopped = [self engineStoppedPostconditionForIsRunning:
                                  _engine.isRunning];
+#else
+    _engineStopped = !_engine.isRunning;
+#endif
   } else {
     _engineStopped = YES;
   }
@@ -391,6 +450,7 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
   return _playerStopped && _engineStopped && _callbacksQuiescent;
 }
 
+#if defined(LF_AUDIO_OUTPUT_TESTING)
 - (BOOL)hasDataPlayedBack {
   return _callbackState != nil &&
          lf_audio_buffer_pool_data_played_back(&_callbackState->pool) > 0U;
@@ -472,5 +532,6 @@ static uint64_t lf_audio_monotonic_nanoseconds(void) {
 - (BOOL)engineStoppedPostconditionForIsRunning:(BOOL)isRunning {
   return !isRunning;
 }
+#endif
 
 @end

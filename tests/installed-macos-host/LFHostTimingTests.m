@@ -2,6 +2,7 @@
 #import "LFHost.h"
 #import "LFHostSessionTesting.h"
 #import "LFAudioOutput.h"
+#import "LFAudioOutputTesting.h"
 
 #include "LFAudioBufferPool.h"
 

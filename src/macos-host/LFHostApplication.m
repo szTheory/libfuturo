@@ -4,6 +4,7 @@
 #import "LFInputState.h"
 #import "LFAudioOutput.h"
 #if defined(LF_MACOS_HOST_TESTING)
+#import "LFAudioOutputTesting.h"
 #import "LFHostSessionTesting.h"
 #endif
 
@@ -531,8 +532,10 @@ static LFProductionViewResult lf_compare_production_geometry(
 - (void)releaseTestGuestBarrier:(NSTimer *)timer;
 - (BOOL)verifyProductionViewFrame:(LFHostFrame *)frame;
 - (void)failProductionViewCheck;
+#if defined(LF_MACOS_HOST_TESTING)
 - (void)waitForAudioPlaybackThenClose;
 - (void)pollAudioPlaybackBeforeClose;
+#endif
 - (BOOL)canOpenContent;
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem;
 - (void)postAccessibilityAnnouncement:(NSString *)announcement
@@ -834,6 +837,7 @@ static LFProductionViewResult lf_compare_production_geometry(
     [session stopWithCompletion:finishDrain];
   }
 }
+#if defined(LF_MACOS_HOST_TESTING)
 - (void)waitForAudioPlaybackThenClose {
   NSAssert([NSThread isMainThread],
            @"audio-smoke completion polling must run on AppKit");
@@ -869,6 +873,7 @@ static LFProductionViewResult lf_compare_production_geometry(
     [weakSelf pollAudioPlaybackBeforeClose];
   });
 }
+#endif
 - (BOOL)verifyProductionViewFrame:(LFHostFrame *)frame {
   NSAssert([NSThread isMainThread],
            @"production-view capture must run on AppKit");
@@ -1340,11 +1345,13 @@ static LFProductionViewResult lf_compare_production_geometry(
             strongSelf.closeAfterPresentations) {
       return;
     }
+#if defined(LF_MACOS_HOST_TESTING)
     if (strongSelf.testProductionView &&
         ![lf_live_audio_output hasDataPlayedBack]) {
       [strongSelf waitForAudioPlaybackThenClose];
       return;
     }
+#endif
     [strongSelf->_window performClose:nil];
   };
   if (self.contentPath.length > 0U) {
@@ -2088,13 +2095,17 @@ static LFProductionViewResult lf_compare_production_geometry(
     if (strongSelf.testProductionView) {
       lf_append_test_progress(@"production-view: audio-init=begin\n");
     }
-    LFAudioOutput *audioOutput =
-        enableAudioOutput
-            ? [[LFAudioOutput alloc]
-                  initWithManualRendering:NO
-                  requirePlaybackEvidence:strongSelf.testProductionView
-                  lockFreeCheckOverride:nil]
-            : nil;
+    LFAudioOutput *audioOutput = nil;
+    if (enableAudioOutput) {
+#if defined(LF_MACOS_HOST_TESTING)
+      audioOutput = [[LFAudioOutput alloc]
+          initWithManualRendering:NO
+          requirePlaybackEvidence:strongSelf.testProductionView
+          lockFreeCheckOverride:nil];
+#else
+      audioOutput = [[LFAudioOutput alloc] initWithNativeOutput];
+#endif
+    }
     if (strongSelf.testProductionView) {
       lf_append_test_progress([NSString
           stringWithFormat:@"production-view: audio-init=returned object=%d\n",
@@ -2231,6 +2242,7 @@ static LFProductionViewResult lf_compare_production_geometry(
     }
     return;
   }
+#if defined(LF_MACOS_HOST_TESTING)
   if (self.testProductionView) {
     self.exitCode = 1;
     __weak LFHostApplicationDelegate *weakSelf = self;
@@ -2523,6 +2535,7 @@ static LFProductionViewResult lf_compare_production_geometry(
                              _testCloseCompleted,
                              lf_test_production_view_passed, audioPlayed]);
   }
+#endif
   if (self.closeAfterPresentations > 0U && _testCloseCompleted) {
     if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
       lf_append_test_progress([NSString
