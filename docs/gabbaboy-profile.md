@@ -1,0 +1,130 @@
+# GabbaBoy DMG profile
+
+`gabbaboy-dmg-v1` is an optional, default-off native profile built from
+GabbaBoy v0.3.0 source commit
+`a3f3390451f9a893aa47475f15a722ada86daaa6`. It selects only the upstream
+DMG-CPU-B software model. `gabbaboy-dmg-default` is its sole configuration.
+The profile is exercised through the public source consumer; relocated
+installed-consumer qualification is a later milestone plan.
+
+The profile's `api_revision` and `behavior_revision` are LibFuturo adapter
+declaration revisions (both currently 1), not GabbaBoy ABI or revision values.
+GabbaBoy has no stable binary ABI or runtime version-query API. The LibFuturo
+build identity therefore binds the full upstream commit and version, source,
+public headers, target configuration, selected profile, LibFuturo sources, and
+toolchain inputs. A build ID is exact build identity, not a compatibility
+promise.
+
+## Profile values
+
+| Property | Value |
+|---|---|
+| Input mask | Bits 0–7: A, B, Select, Start, Up, Down, Left, Right |
+| Work | One `LF_TIME_FRAME` per positive call; maximum one unit |
+| Frame cadence | 262,144 / 4,389 frames per second in steady state |
+| Video | 160×144 `LF_VIDEO_INDEX8`; one raw DMG shade byte per pixel |
+| Audio | Native signed 16-bit, interleaved stereo, 48,000/1 Hz |
+| Maximum audio | 1,608 scalar channel values (804 complete stereo frames) |
+| Maximum content | 32,768 bytes |
+| Persistent media, snapshots, hardware video, concurrent use | Unsupported |
+
+The host applies any palette to the four DMG shade values. The adapter copies
+only visible pixels in each row, keeps row padding untouched, and publishes
+only initialized caller-owned PCM and pixels. Audio capacity, maximum, and
+produced counts are scalar `int16_t` values in interleaved channel order; they
+are not sample-frame counts. Stereo counts are even, and the host derives
+frames as `audio_produced_samples / audio_channels`.
+
+The conservative audio bound includes up to 47 carried half-dots:
+`ceil((140448 + 47) × 48000 / 8388608) = 804` stereo frames. A positive
+advance requires capacity for the full 1,608 scalar-value profile maximum,
+even when the current audio phase produces fewer values. The video capacity
+must cover `(height - 1) * stride + width`; the minimum stride is 160 bytes.
+
+## Frame work and output
+
+The public work unit is a cumulative nominal interval of 140,448 half-dots.
+GabbaBoy preflights whole instructions and may stop before the next
+instruction, leaving an instruction tail. The adapter adds the prior private
+tail to the next native request, accepts only normal `GBB_STOP_BUDGET`, and
+updates that tail as requested minus consumed. The tail must remain below 48
+half-dots. It never rounds up consumed time or publishes half-dots as LibFuturo
+ticks; `core_ticks_valid` remains false.
+
+Each successful call must observe a fresh frame generation. After the first
+published frame, its completion timestamp must advance by exactly 140,448
+half-dots, adjusted only for time spent waiting in an explicit STOP state. A
+started native run that stops early, returns an unsupported result, or fails
+fresh-frame validation does not increment public work and leaves caller output
+spans unchanged. Native machine progress may already have occurred; no rollback
+of the core's internal state is promised.
+
+For the generated base fixture, the bootless core reaches its first VBlank
+131,328 half-dots after LCD enable. The fixture enables the LCD 1,296 half-dots
+after load, so its first completed frame is observed at 132,624; subsequent
+frame completions are exactly 140,448 half-dots apart. The source consumer
+checks the independent striped-pixel oracle, 803 then 804 stereo frames,
+asymmetric left/right output, scalar sample counts, frame progress, and buffer
+canaries.
+
+## Input and STOP
+
+`lf_set_input` stores the selected logical mask. At the start of a positive
+advance the adapter queries GabbaBoy's input clock and queues changed button
+edges at that guest timestamp. LibFuturo bits map explicitly to the GabbaBoy
+button enum. If the core is waiting in STOP, newly pressed button events are
+queued before one `STOP_WAKE` event; releases alone do not wake it.
+
+`GBB_STOP_STOPPED` returns `LF_OK` with zero completed work,
+`LF_STOP_CORE_HALTED`, invalid output flags, and unchanged caller buffers. STOP
+is resumable and is not latched as a permanent adapter halt. While waiting, the
+native clock may advance without producing a frame. The adapter accounts for
+that wait separately and resumes publication only after a fresh frame meets
+the cumulative interval check. `GBB_STOP_OUTPUT_FULL` maps to
+`LF_BUFFER_TOO_SMALL`; other unsupported native execution outcomes map to
+`LF_UNSUPPORTED`. These outcomes never publish partial caller output.
+
+## Content, ownership, and errors
+
+The adapter accepts only a 32 KiB, ROM-only cartridge with no external RAM and
+a DMG-only header. A valid image using another mapper, memory topology, or CGB
+header is well-formed but outside this profile and returns `LF_UNSUPPORTED`.
+Malformed or truncated input returns `LF_INVALID_ARGUMENT`; content above the
+32 KiB bound returns `LF_LIMIT_EXCEEDED`. Refusal occurs before replacing the
+active content, so a rejected load preserves a loaded continuation.
+
+The caller's ROM bytes are borrowed only during `lf_load`; GabbaBoy copies
+them on success. LibFuturo allocates its adapter state and staging buffers
+through the configured LibFuturo allocator. GabbaBoy owns its own internal
+allocations, which the LibFuturo allocator does not intercept. Calls on an
+instance must be serialized. The core remains trusted in-process native code;
+failure containment is not provided.
+
+Game-written battery media, machine snapshots, RTC host-time catch-up, CGB
+execution, MBC mappers, sub-frame input, browser/other-platform use, hardware
+accuracy, and broad retail-game compatibility are not claimed. The route is
+limited to the named source/build and generated ROM fixtures on local macOS
+arm64. The separate [fixture record](../tests/fixtures/gabbaboy/README.md)
+contains source derivation, license/provenance, hashes, and literal oracle
+details.
+
+## Errors and evidence boundary
+
+| Case | Result |
+|---|---|
+| Unknown profile ID | `LF_INVALID_ARGUMENT` |
+| Known profile with unknown configuration | `LF_UNSUPPORTED` |
+| Well-formed but unselected cartridge/profile/capability | `LF_UNSUPPORTED` |
+| Malformed content or invalid request | `LF_INVALID_ARGUMENT` |
+| Content, work, or native-time bound exceeded | `LF_LIMIT_EXCEEDED` |
+| Insufficient caller output capacity | `LF_BUFFER_TOO_SMALL` |
+| Adapter allocation failure | `LF_RESOURCE_EXHAUSTED` |
+| STOP wait with no completed frame | `LF_OK`, zero actual units, `LF_STOP_CORE_HALTED` |
+
+The shared obligations are [LC-INPUT-01](contract.md#lc-input-01),
+[LC-TIME-01](contract.md#lc-time-01),
+[LC-LIMIT-01](contract.md#lc-limit-01), and
+[LC-ERROR-01](contract.md#lc-error-01). At this milestone stage, source
+feasibility and the public source consumer have passed; installed-consumer
+qualification, canonical compatibility verification, other targets, hosted
+CI, and release remain unqualified.

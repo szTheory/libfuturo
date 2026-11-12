@@ -77,9 +77,10 @@ typedef struct lf_create_options {
 
 typedef struct lf_input {
   size_t struct_size;
-  /* synthetic-v1 uses bits 0-1. nesturbator-ntsc-v1 uses bits 0-7 for
-     port 0 (A, B, Select, Start, Up, Down, Left, Right) and bits 8-15 for
-     port 1 in the same order. muhtari-ntsc-v1 uses bit 0 and bits 4-7 for
+  /* synthetic-v1 uses bits 0-1. gabbaboy-dmg-v1 and nesturbator-ntsc-v1 use
+     bits 0-7 for port 0 (A, B, Select, Start, Up, Down, Left, Right).
+     nesturbator-ntsc-v1 also uses bits 8-15 for port 1 in the same order;
+     gabbaboy-dmg-v1 is single-player. muhtari-ntsc-v1 uses bit 0 and bits 4-7 for
      port 0 (Button 1, Up, Down, Left, Right) and bits 8, 12-15 for port 1. */
   uint32_t buttons;
 } lf_input;
@@ -110,6 +111,8 @@ typedef struct lf_run_request {
   size_t video_capacity_bytes;
   size_t video_stride_bytes;
   int16_t *audio_data;
+  /* Scalar int16_t channel values in interleaved order; capacity and complete
+     channel group requirements are profile-defined. */
   size_t audio_capacity_samples;
 } lf_run_request;
 
@@ -139,6 +142,7 @@ typedef struct lf_run_result {
   uint32_t audio_channels;
   size_t video_stride_bytes;
   size_t video_extent_bytes;
+  /* Scalar int16_t channel values in interleaved order, not sample frames. */
   size_t audio_produced_samples;
 } lf_run_result;
 
@@ -178,6 +182,7 @@ typedef struct lf_profile {
   uint32_t audio_rate_denominator;
   uint32_t audio_channels;
   size_t min_video_stride_bytes;
+  /* Maximum scalar int16_t channel values per call for interleaved audio. */
   size_t max_audio_samples_per_call;
   /* Zero means this profile's exact media extent depends on the loaded content;
      successful lf_copy_media calls report the loaded extent. */
