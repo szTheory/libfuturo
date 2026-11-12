@@ -118,10 +118,14 @@ find_library(QUARTZCORE_FRAMEWORK QuartzCore REQUIRED)
 find_library(COREGRAPHICS_FRAMEWORK CoreGraphics REQUIRED)
 find_library(UNIFORMTYPEIDENTIFIERS_FRAMEWORK UniformTypeIdentifiers REQUIRED)
 find_library(AVFAUDIO_FRAMEWORK AVFAudio REQUIRED)
+find_library(APPLICATIONSERVICES_FRAMEWORK ApplicationServices REQUIRED)
 find_program(CODESIGN_EXECUTABLE codesign REQUIRED)
 
+include("${CMAKE_CURRENT_SOURCE_DIR}/../../src/macos-host/CMakeLists.txt")
+
 add_executable(installed_macos_host MACOSX_BUNDLE
-  main.m LFHostSession.m LFContentReader.m LFInputState.m LFDisplayAdapter.m
+  main.m "${LF_MACOS_HOST_APPLICATION_SOURCE}"
+  LFHostSession.m LFContentReader.m LFInputState.m LFDisplayAdapter.m
   LFAudioBufferPool.c LFAudioOutput.m)
 set_target_properties(installed_macos_host PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.installed-host
@@ -145,6 +149,56 @@ target_link_libraries(installed_macos_host PRIVATE
   "${AVFAUDIO_FRAMEWORK}"
 )
 target_compile_options(installed_macos_host PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
+)
+target_compile_definitions(installed_macos_host PRIVATE
+  LF_MACOS_HOST_TESTING=1)
+target_include_directories(installed_macos_host PRIVATE
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}")
+
+add_executable(libfuturo_player MACOSX_BUNDLE
+  "${LF_MACOS_HOST_APPLICATION_SOURCE}"
+  LFHostSession.m LFContentReader.m LFInputState.m LFDisplayAdapter.m
+  LFAudioBufferPool.c LFAudioOutput.m)
+set_target_properties(libfuturo_player PROPERTIES
+  MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.player
+  MACOSX_BUNDLE_BUNDLE_NAME LibFuturo
+  MACOSX_BUNDLE_SHORT_VERSION_STRING 0.1.0
+  MACOSX_BUNDLE_BUNDLE_VERSION 0.1.0
+)
+add_custom_command(TARGET libfuturo_player POST_BUILD
+  COMMAND "${CODESIGN_EXECUTABLE}" --force --sign -
+    "$<TARGET_BUNDLE_DIR:libfuturo_player>"
+  COMMENT "Signing the local development player bundle"
+  VERBATIM
+)
+target_link_libraries(libfuturo_player PRIVATE
+  libfuturo::libfuturo
+  "${APPKIT_FRAMEWORK}"
+  "${FOUNDATION_FRAMEWORK}"
+  "${QUARTZCORE_FRAMEWORK}"
+  "${COREGRAPHICS_FRAMEWORK}"
+  "${UNIFORMTYPEIDENTIFIERS_FRAMEWORK}"
+  "${AVFAUDIO_FRAMEWORK}"
+)
+target_compile_definitions(libfuturo_player PRIVATE
+  LF_MACOS_HOST_PRODUCT_ENTRY=1)
+target_include_directories(libfuturo_player PRIVATE
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(libfuturo_player PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
+)
+
+add_executable(product_app_supervisor product-app-supervisor.m)
+target_link_libraries(product_app_supervisor PRIVATE
+  "${APPKIT_FRAMEWORK}"
+  "${FOUNDATION_FRAMEWORK}"
+  "${APPLICATIONSERVICES_FRAMEWORK}"
+)
+target_compile_options(product_app_supervisor PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
@@ -263,6 +317,15 @@ target_compile_options(native_smoke_protocol_controls PRIVATE
 )
 
 if(BUILD_TESTING)
+  add_test(NAME product_launch_smoke
+    COMMAND "$<TARGET_FILE:product_app_supervisor>"
+      "$<TARGET_BUNDLE_DIR:libfuturo_player>"
+  )
+  set_tests_properties(product_launch_smoke PROPERTIES
+    TIMEOUT 45
+    RESOURCE_LOCK native_app
+  )
+
   add_test(NAME host_tracer
     COMMAND "$<TARGET_FILE:host_tracer>" "${MUHTARI_FIXTURE_PATH}"
   )
