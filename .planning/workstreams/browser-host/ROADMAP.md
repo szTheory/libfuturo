@@ -83,7 +83,15 @@ Two phases follow the delivery boundary between a functioning profile-aware cons
   4. The existing single Linux browser job still invokes the same canonical command with no new dependency or job. Actual hosted execution is attempted only after exact authorized source/ref/workflow binding; absent binding remains visibly pending and cannot be reported as passing CI or a release gate.
   5. Browser guidance explains profile choice, exact identities and PAL bounds, unavailable PAL saves/snapshots, the preserved incompatible v0.11.1 row and explicit user choices, and the one pinned browser/target evidence limit without broader hardware, gameplay, browser or portability claims.
 
-**Plans**: TBD
+**Plans**: 3 plans
+**Wave 1**
+- [ ] 07-01-PLAN.md — Runtime-selected profile evidence and strict negative controls
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 07-02-PLAN.md — Historical-save refusal, non-persistent play, selected deletion and current-save reload
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 07-03-PLAN.md — Source-bound guidance and final exact-source canonical qualification
 
 **Verification boundary**: Run acceptance at the actual relocated public consumer and pinned browser seam with intentional negative controls, then one final unfiltered canonical run after the final relevant committed source. Reuse the existing NTSC IndexedDB controls and report validators. Measure route stages before proposing performance changes; current historical timings do not justify extra infrastructure. Keep unrun hosted qualification distinct from passing local evidence and record its exact gate at close.
 
