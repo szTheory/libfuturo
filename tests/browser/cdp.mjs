@@ -1042,9 +1042,52 @@ async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
       jsMediaAfterDirectCalls.import === jsMediaBeforeDirectCalls.import;
     const staleCaptured = await evaluate(cdp, "window.LibFuturoHost.captureNextFrameCallback()");
     if (staleCaptured !== true) throw new Error("PAL callback could not be captured before transition");
+    const palStopScrolled = await evaluate(cdp, `(() => {
+      const button = document.querySelector("#stop-session");
+      if (!button) return false;
+      button.scrollIntoView({ block: "center", inline: "nearest", behavior: "auto" });
+      return true;
+    })()`);
+    if (palStopScrolled !== true) throw new Error("host-tracer PAL Stop control is unavailable");
+    const palStopControl = await evaluate(cdp, `(() => {
+      const button = document.querySelector("#stop-session");
+      if (!button) return null;
+      const rect = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      return {
+        disabled: button.disabled,
+        visible: rect.width > 0 && rect.height > 0 &&
+          style.display !== "none" && style.visibility !== "hidden",
+        inViewport: rect.right > 0 && rect.bottom > 0 &&
+          rect.left < innerWidth && rect.top < innerHeight,
+      };
+    })()`);
+    if (!palStopControl || palStopControl.disabled !== false || palStopControl.visible !== true ||
+        palStopControl.inViewport !== true) {
+      throw new Error("host-tracer PAL Stop control is not visible and enabled");
+    }
     await clickTrusted(cdp, "#stop-session");
-    const palStopped = await waitForValue(cdp, "window.LibFuturoHost.report()",
-      value => value.stopped && !value.started, "PAL stop before NTSC return");
+    let palStopped;
+    try {
+      palStopped = await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => value.stopped && !value.started, "PAL stop before NTSC return");
+    } catch (error) {
+      error.runtimeDiagnostics = await evaluate(cdp, `(() => {
+        const host = window.LibFuturoHost.report();
+        const button = document.querySelector("#stop-session");
+        return {
+          started: host.started,
+          stopped: host.stopped,
+          paused: host.paused,
+          runtimeError: host.runtime_error,
+          progress: host.progress,
+          activeProfile: host.active_profile_id,
+          stopDisabled: button?.disabled ?? null,
+          activeElement: document.activeElement?.id ?? null,
+        };
+      })()`).catch(() => null);
+      throw error;
+    }
     await evaluate(cdp, "window.__libFuturoPalProbe.restore(); true");
     const selectorStopped = await evaluate(cdp,
       "!document.querySelector('#profile-select').disabled");
