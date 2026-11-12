@@ -4,10 +4,13 @@ import path from "node:path";
 import test from "node:test";
 
 const root = process.cwd();
+const html = readFileSync(path.join(root, "tests/web-consumer/consumer.html"), "utf8");
 const consumer = readFileSync(path.join(root, "tests/web-consumer/consumer.c"), "utf8");
 const consumerCmake = readFileSync(path.join(root, "tests/web-consumer/CMakeLists.txt"), "utf8");
 const packageCmake = readFileSync(path.join(root, "tests/web-package/CMakeLists.txt"), "utf8");
 const packageScript = readFileSync(path.join(root, "scripts/check-browser-package.sh"), "utf8");
+const paletteOracle = JSON.parse(readFileSync(
+  path.join(root, "tests/browser/fixtures/muhtari-pal-v0.12.0-palette.json"), "utf8"));
 
 function section(startMarker, endMarker) {
   const start = consumer.indexOf(startMarker);
@@ -20,6 +23,30 @@ function section(startMarker, endMarker) {
 function assertContains(source, pattern, message) {
   assert.ok(pattern.test(source), message);
 }
+
+test("browser page presents a visible NTSC-default profile selector and PAL save notice", () => {
+  assertContains(html, /<label for="profile-select">[^<]*profile[^<]*<\/label>/i,
+    "the native profile selector must have an associated visible label");
+  const selector = html.match(/<select\b[^>]*id="profile-select"[^>]*>([\s\S]*?)<\/select>/i);
+  assert.ok(selector, "the profile choice must use a native select control");
+  assertContains(selector[1], /<option value="0"[^>]*selected[^>]*>NTSC<\/option>/,
+    "NTSC must be selected by default");
+  assertContains(selector[1], /<option value="1"[^>]*>PAL<\/option>/,
+    "PAL must be an explicit profile choice");
+  assertContains(html, /id="pal-save-unavailable"[^>]*>[\s\S]*?battery saves are unavailable for PAL/i,
+    "PAL save unavailability must be visible in the page");
+});
+
+test("PAL palette oracle pins the full released source table independently", () => {
+  assert.equal(paletteOracle.release, "Muhtari v0.12.0");
+  assert.equal(paletteOracle.source_revision, "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a");
+  assert.equal(paletteOracle.source_path, "host/palette.c");
+  assert.equal(paletteOracle.source_sha256,
+    "d48f699211ee046cd3921894036686fe7f741b0c56e169d6ac4c97e3476b419b");
+  assert.equal(paletteOracle.table, "palette_warm_pal");
+  assert.equal(paletteOracle.rgb.length, 256);
+  assert.ok(paletteOracle.rgb.every(value => Number.isInteger(value) && value >= 0 && value <= 0xffffff));
+});
 
 test("selected profile query rejects unsupported selectors and exposes the validated descriptor", () => {
   assertContains(consumer,
