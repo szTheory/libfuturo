@@ -5,10 +5,10 @@ milestone_name: PAL Playback in the Browser Host
 current_phase: 7
 current_phase_name: PAL Browser Qualification and Guidance
 status: planning
-stopped_at: Phase 7 plans written; independent plan check pending
+stopped_at: Phase 7 validation and research markers added; checker rerun pending
 last_updated: "2026-11-12T06:17:52.676Z"
 last_activity: 2026-11-12
-last_activity_desc: Phase 7 has three executable plans; independent plan check is next
+last_activity_desc: Phase 7 checker planning gaps addressed; independent recheck is next
 state_head: b601e4435aac2bd7a6db3eb6acc3df3134492303
 progress:
   total_phases: 2
@@ -33,7 +33,7 @@ See: [shared PROJECT.md](../../PROJECT.md), [product direction](../../PRODUCT-RO
 Phase: 7 (PAL Browser Qualification and Guidance) — PLANNED; CHECKER PENDING
 Plan: 1 of 3
 Status: Three sequential plans cover scenario profile evidence, the full historical-save journey, and guidance/final canonical acceptance. Independent plan checking is pending; no Phase 7 implementation or browser route has run.
-Last activity: 2026-11-12 — Plans passed frontmatter/structure validation and all required scope is mapped in the source audit.
+Last activity: 2026-11-12 — Added the Nyquist validation strategy and explicit research resolution markers after independent plan review; plan coverage is unchanged and checker rerun is pending.
 
 Progress: [█████░░░░░] 50%
 
@@ -121,7 +121,7 @@ Phase 6 is verified. Phase 7 must run the final unfiltered relocated-consumer ro
 ## Session Continuity
 
 Last session: 2026-11-12T06:17:52Z
-Stopped at: Phase 7 plans written; independent plan check pending
+Stopped at: Phase 7 validation and research markers added; checker rerun pending
 Resume file: .planning/workstreams/browser-host/phases/07-pal-browser-qualification-and-guidance/07-01-PLAN.md
 
 Next actor: The orchestrator continues autonomously; no user action is needed for discussion defaults, implementation or automated verification within this milestone.

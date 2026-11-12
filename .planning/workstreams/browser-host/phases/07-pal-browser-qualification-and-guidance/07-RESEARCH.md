@@ -157,10 +157,10 @@ No authentication/session/access-control feature is introduced; those categories
 
 No test or browser route was executed for this research assignment, so runtime availability and Phase 7 outcomes remain unverified here. [VERIFIED: environment probes recorded 2026-11-12; task boundary from orchestrator]
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Per-scenario profile observation:** choose the smallest runtime observation already exposed by the consumer/report to make each scenario’s selected profile independently checkable. The current package default in `input.profile` is not sufficient; the tracer should retain its actual NTSC→PAL→NTSC sequence. No new product API should be introduced. [VERIFIED: `tests/browser/qualification.mjs:44-53,638-642,949-980`; `.planning/workstreams/browser-host/milestones/v2.1-MILESTONE-CONTEXT.md:37`]
-2. **Hosted acceptance:** the exact tested-source/ref/workflow mapping is absent from the active phase record. Keep hosted acceptance pending; retry discovery only when the mapping or remote evidence changes. [VERIFIED: `.planning/workstreams/browser-host/milestones/v2.1-MILESTONE-CONTEXT.md:14,42`; `.planning/WORKFLOW.md:23`]
+1. **Per-scenario profile observation — RESOLVED:** Plan 07-01 uses a common `selected_profiles` array of `{profile, configuration}` pairs. Host scenarios derive it from existing runtime `active_profile_id` and `active_configuration_id` snapshots at the exercised selection; identity derives it from the actual positive public-consumer result. The tracer retains its observed NTSC→PAL→NTSC sequence and the common report must agree. Other scenarios require the observed NTSC pair. The validator and safe projection require these observations independently of the package declaration; no product API is added. This is a selected implementation approach, not an executed result. [Plan: `07-01-PLAN.md`; VERIFIED seam: `tests/web-consumer/consumer-host.js:843-844`; existing tracer: `tests/browser/cdp.mjs:1247-1251`]
+2. **Hosted acceptance — RESOLVED scope decision; execution remains PENDING:** There is no exact tested-source/ref/workflow mapping. Plan 07-03 completes the local canonical route and records hosted acceptance as pending; it does not dispatch hosted CI or represent local evidence as hosted qualification. Revisit only when mapping or remote evidence changes. The missing external binding is a preserved route-local gate, not an unresolved planning choice or a blocker for the selected local work. [Plan: `07-03-PLAN.md`; VERIFIED: `.planning/workstreams/browser-host/milestones/v2.1-MILESTONE-CONTEXT.md:14,42`; `.planning/WORKFLOW.md:23`]
 
 ## Sources
 

@@ -93,6 +93,8 @@ Two phases follow the delivery boundary between a functioning profile-aware cons
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 07-03-PLAN.md — Source-bound guidance and final exact-source canonical qualification
 
+**Validation strategy**: [07-VALIDATION.md](phases/07-pal-browser-qualification-and-guidance/07-VALIDATION.md) maps every task to fast contracts, focused browser evidence and final canonical acceptance; execution results remain pending.
+
 **Verification boundary**: Run acceptance at the actual relocated public consumer and pinned browser seam with intentional negative controls, then one final unfiltered canonical run after the final relevant committed source. Reuse the existing NTSC IndexedDB controls and report validators. Measure route stages before proposing performance changes; current historical timings do not justify extra infrastructure. Keep unrun hosted qualification distinct from passing local evidence and record its exact gate at close.
 
 ## Coverage
