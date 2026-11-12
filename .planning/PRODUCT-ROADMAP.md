@@ -106,7 +106,7 @@ The v2.0 milestone delivered same-origin IndexedDB persistence for changed Muhta
 
 Qualify the existing `muhtari-ntsc-v2` battery-backed snapshot route on Linux/x86_64 using released Muhtari v0.12.0/API 8, through source and a relocated installed LibFuturo consumer. The portability fix and source/installed evidence validator are implemented. At commit `079499f3a506f26fcb3a38e16e08ff252e174b19`, the complete macOS arm64 API 8 route passed both consumers, the API 7/default-off regression passed 40/40 CTests and 51/51 required rows, and the documentation contracts passed on macOS and Ubuntu/CMake 3.28. An ARM-host Docker full route is diagnostic only: its supervisor control timed out under emulation; its CMake 3.28 docs failure was fixed and the focused contracts then passed. The required native Ubuntu 24.04/x86_64 route and exact-source hosted run remain pending because the checkout has no matching remote ref; the only open PR is the unrelated browser-host candidate. Preserve that gate in [16-HOSTED-CI.md](workstreams/machine-state/phases/16-muhtari-api-8-linux-qualification/16-HOSTED-CI.md) and its [local evidence](workstreams/machine-state/phases/16-muhtari-api-8-linux-qualification/16-LOCAL-QUALIFICATION.md). This qualifies one core/profile/fixture on macOS only so far; it does not claim Linux support, other profiles, crash or power-loss recovery, authentication, or portable snapshot formats. Continue independent project work while the source/ref mapping is unresolved. No new production dependency is expected. See the [machine-state knowledge and evidence note](notes/machine-state-knowledge.md).
 
-### Core profiles v1.0 — Muhtari PAL Profile Qualification — selected
+### Core profiles v1.0 — Muhtari PAL Profile Qualification — local route verified; external gate pending
 
 Proceed independently of machine-state v1.9's pending Linux/hosted route.
 Muhtari v0.12.0 explicitly supports PAL with fixed dimensions, exact rational
@@ -119,6 +119,12 @@ browser support, or broader PAL portability. Reuse the canonical API 8 route;
 hosted evidence remains conditional on a matching exact source/ref. The scope,
 alternatives, limits, primary source links, and evidence are in the
 [core-profiles milestone context](workstreams/core-profiles/MILESTONE-CONTEXT.md).
+
+The complete local profile contract is now verified through source and a relocated installed consumer on macOS arm64. Quick `261111-pcs` closed the PAL fixture-identity report gap; Phase 2 verification records only native Linux/x86_64 and exact-source hosted qualification as unresolved. Preserve that gate and do not hold independent browser work for it. See [Phase 2 verification](workstreams/core-profiles/phases/02-canonical-native-qualification/02-VERIFICATION.md) and [current state](workstreams/core-profiles/STATE.md).
+
+### Browser-host v2.1 — PAL Playback in the Browser Host — selected
+
+Add the released Muhtari v0.12.0/API 8 `muhtari-pal-v1` profile to the existing public browser consumer alongside its qualified NTSC route. Use one explicit NTSC+PAL profile-set artifact, a visible native selector defaulting to NTSC, profile-driven geometry/cadence/audio, and no PAL media-copy or IndexedDB path. Retain the NTSC save flow and make v0.11.1 same-content saves visibly incompatible-but-preserved after the exact core build changes; offer no-save start or explicit deletion, never automatic migration. Use the existing pinned Chrome 157 Linux/amd64 route and one workflow/job, with no new dependency. Local qualification can proceed; hosted acceptance remains subject to the exact source/ref/workflow binding. The [milestone context](workstreams/browser-host/milestones/v2.1-MILESTONE-CONTEXT.md) and [research synthesis](workstreams/browser-host/research/v2.1-browser-pal/SUMMARY.md) retain the decision matrix and evidence.
 
 ### Independent LibFuturo follow-ups
 
@@ -139,7 +145,7 @@ This NES gate is not part of the v1.7 hosted-test authorization. It does not aut
 | Candidate outcome | Prerequisite / decisive unknown | Promotion trigger |
 |---|---|---|
 | Additional Muhtari regions, expansion devices, cores, or platforms beyond the selected PAL profile | Another concrete gap, exact released source/fixture, and isolated consumer proof | Promote one at a time; do not require the unrelated v1.9 Linux gate to finish first |
-| Browser qualification beyond the v1.9 Chromium row | A passing first browser consumer and a named target/profile gap to resolve | Add another engine or operating system when the support claim and repeatable evidence are selected |
+| Browser qualification beyond the v2.1 PAL/NTSC Chrome row | A concrete released profile or target gap and an isolated consumer scenario | Add another engine or operating system when the support claim and repeatable evidence are selected; do not wait for unrelated native/hosted gates |
 | Nesturbator version requalification | A newer immutable release with a material behavior/API change | Test migration against the same NES profile; count it as version evidence, not cross-core generalization |
 | Playstead adoption | A specific Playstead consumer boundary and its own installed-artifact proof | A named adopter need; LibFuturo's own host does not establish Playstead integration |
 

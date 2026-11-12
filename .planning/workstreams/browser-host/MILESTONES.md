@@ -1,5 +1,13 @@
 # Milestones
 
+## v2.1 PAL Playback in the Browser Host (In progress: 2026-11-12)
+
+**Planned:** Phases 6–7; seven requirements, all pending.
+
+**Selected outcome:** One released Muhtari v0.12.0/API 8 browser artifact with explicit NTSC/PAL selection, profile-correct output and save availability, old-build NTSC save refusal/preservation, and strict pinned-Chrome qualification. See the [active roadmap](ROADMAP.md) and [research synthesis](research/v2.1-browser-pal/SUMMARY.md). Hosted execution remains gated on exact authorized source/ref/workflow binding; no software release is selected.
+
+---
+
 ## v2.0 Browser Battery Save Persistence (Completed: 2026-11-11; no software release)
 
 **Phases completed:** 2 phases, 6 plans, 12 tasks

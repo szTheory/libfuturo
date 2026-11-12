@@ -1,46 +1,56 @@
 ---
 gsd_state_version: "1.0"
-milestone: v2.0
-milestone_name: Browser Battery Save Persistence
-status: Awaiting next milestone
-stopped_at: v2.0 archived; next work is selected in the machine-state workstream
-last_updated: "2026-11-11T11:04:53.000Z"
-last_activity: 2026-11-11
-last_activity_desc: Archived browser-host v2.0 after final local qualification
-state_head: a192a02b5a76c7d488e4dce03c536989cce0e6e2
+milestone: v2.1
+milestone_name: PAL Playback in the Browser Host
+current_phase: 6
+current_phase_name: Multi-Profile Browser Consumer
+current_plan: Not started
+status: planning
+stopped_at: v2.1 roadmap created; ready for Phase 6 discussion and planning
+last_updated: "2026-11-12T00:25:59Z"
+last_activity: 2026-11-12
+last_activity_desc: Created v2.1 roadmap with Phases 6–7 and all seven requirements mapped
 progress:
   total_phases: 2
-  completed_phases: 2
-  total_plans: 6
-  completed_plans: 6
-  percent: 100
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
 
 ## Project Reference
 
-See: [shared PROJECT.md](../../PROJECT.md) and [product direction](../../PRODUCT-ROADMAP.md) (updated 2026-11-10).
+See: [shared PROJECT.md](../../PROJECT.md), [product direction](../../PRODUCT-ROADMAP.md), [v2.1 requirements](REQUIREMENTS.md), and [v2.1 research](research/v2.1-browser-pal/SUMMARY.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v2.0 is complete and archived. The next selected project work is machine-state v1.9 Linux/API 8 qualification.
+**Current focus:** v2.1 Phase 6 — Multi-Profile Browser Consumer. Deliver PAL beside NTSC through one explicit profile-set package while the independent native Linux/hosted routes remain gated.
 
 ## Current Position
 
-Phase: Milestone v2.0 archived
-Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-11-11 — Final pinned-browser route passed; v2.0 archived
+Phase: 6 of 7 — Multi-Profile Browser Consumer (first of two v2.1 phases)
+Plan: Not started
+Status: Ready for discussion and planning
+Last activity: 2026-11-12 — v2.1 roadmap created; seven requirements mapped exactly once
+
+Progress: [░░░░░░░░░░] 0%
+
 
 ## Performance Metrics
 
-The final local route passed on the current worktree snapshot: 274/274 preflight checks and all eight pinned Chrome scenarios passed on attempt one. Total route time was 151.783 seconds, including 151.378 seconds in Docker; scenario execution took 72.669 seconds and overlaps with the Docker timing. The final route and focused host-content evidence are linked from [the archived v2.0 audit](milestones/v2.0-MILESTONE-AUDIT.md). These local timings do not establish a hosted CI bottleneck.
+No v2.1 plan or browser route has run. Historical v2.0 local evidence passed 274/274 preflight checks and all eight pinned Chrome scenarios on attempt one: 151.783 seconds total, including 151.378 seconds in Docker; scenario execution took 72.669 seconds and overlaps with the Docker timing. See [the archived v2.0 audit](milestones/v2.0-MILESTONE-AUDIT.md). These historical local timings do not establish a current hosted bottleneck or justify another job, cache, shard, retry or timeout change.
 
 ## Accumulated Context
 
 ### Decisions
 
-- v1.9 uses released Muhtari v0.11.1/API 8, `muhtari-ntsc-v2`, the explicit battery-diagnostic configuration and its generated A78 fixture; exact identities are in [ROADMAP.md](ROADMAP.md#accepted-boundaries).
+- [v2.1]: Use released Muhtari v0.12.0/API 8 at `363b2e338f69ad7a71c4c7df93f76eea6e6fed0a` in one web artifact that declares/fingerprints the exact NTSC and PAL profile/configuration set. Keep native/public API boundaries and the current pinned toolchain/browser row.
+- [v2.1]: Use a visibly labeled native selector with NTSC default, validate before reading content/advancing, and require fresh session/content state after profile changes. Drive geometry, rational cadence, audio bounds and save availability from validated public metadata/capabilities.
+- [v2.1]: PAL saves/media and browser snapshots remain unsupported; display that limit, keep save controls unavailable and bypass every media-copy/IndexedDB path. Preserve the NTSC persistence suite.
+- [v2.1]: The core-build bump makes same-content v0.11.1 saves incompatible. Preserve the existing row and explicit start-without-saving/delete choices; never silently migrate, overwrite or delete it. Prove a new v0.12.0 save/reload after explicit deletion.
+- [v2.1]: Phase 6 delivers the complete profile-aware consumer with focused checks; Phase 7 qualifies the final PAL/NTSC journeys and guidance through the existing canonical route. No new dependencies, browser rows, duplicate jobs or speculative CI infrastructure.
+- [v1.9]: Released Muhtari v0.11.1/API 8, `muhtari-ntsc-v2`, the explicit battery-diagnostic configuration and its generated A78 fixture are historical qualified identities; see the [archived roadmap](milestones/v1.9-ROADMAP.md#accepted-boundaries).
 - Deliver three slices: distinct Muhtari-only installed Emscripten package/consumer; real Chromium host; canonical local check plus required Linux CI and documentation. This dedicated workstream resets numbering to Phase 1 and uses shared standard/sequential configuration.
 - Start with the research-pinned Emscripten 7.0.0 image. Phase 1 establishes one exact Chromium build/launch route and prototypes Node built-in WebSocket/CDP first; a new test dependency needs concrete maintenance or flakiness evidence. No toolchain/browser library ships with LibFuturo.
 - [v1.9]: Battery media was session-only; browser saves/snapshots, hardware audio, multi-browser, Safari, mobile, broad Wasm, stable ABI and software-release claims were excluded from that milestone.
@@ -76,13 +86,14 @@ The final local route passed on the current worktree snapshot: 274/274 preflight
 
 ### Pending Todos
 
-None. Both phases passed verification, the security and code reviews are complete, and the cross-phase audit found no implementation or integration gaps.
+Phase 6 discussion/planning and implementation are next. Phase 7 follows with actual PAL browser qualification, old-build save refusal/preservation, NTSC persistence regression and guidance. No v2.1 implementation or verification is complete.
 
 ### Blockers/Concerns
 
-- No current-source hosted v2.0 run was observed, and branch-protection enforcement remains unverified. This checkout has no configured Git remote.
-- Browser qualification is limited to Muhtari v0.11.1/API 8, `muhtari-ntsc-v2`, the pinned battery diagnostic fixture, and Chrome for Linux/amd64 in Docker on local Darwin/arm64. Browser storage is best-effort and user-clearable; crash/power-loss recovery, eviction resistance, private-mode retention, and other browsers are not qualified.
-- The Nesturbator v1.3 gate remains blocked on upstream evidence and is independent of this completed workstream.
+- No current-source v2.1 hosted run or authorized exact source/ref/workflow mapping exists; this checkout has no configured Git remote and branch-protection enforcement remains unverified. Preserve hosted status as pending, do not repeat unchanged discovery, and continue local implementation/qualification.
+- Current browser evidence remains historical v1.9/v2.0 Muhtari v0.11.1 NTSC on the pinned Chrome Linux/amd64 row. Muhtari v0.12.0 and PAL browser behavior are unrun. Storage remains best-effort and user-clearable; crash/power-loss recovery, eviction resistance, private-mode retention and other browsers remain unqualified.
+- The old-build save edge requires actual automated refusal/preservation coverage; the current single-row-per-content schema does not provide migration or coexistence. No maintainer UAT is planned.
+- Machine-state v1.9, core-profiles v1.0 native Linux/hosted gates and the Nesturbator v1.3 release gate remain independent; they do not block the selected browser work.
 
 ## Deferred Items
 
@@ -98,14 +109,15 @@ None. Both phases passed verification, the security and code reviews are complet
 
 ## Session Continuity
 
-Last session: 2026-11-11T08:03:06.556Z
-Stopped at: v2.0 completed and archived after final route qualification
-Resume file: [v2.0 milestone audit](milestones/v2.0-MILESTONE-AUDIT.md)
+Last session: 2026-11-12T00:25:59Z
+Stopped at: v2.1 roadmap created; ready for Phase 6 discussion/planning
+Resume file: [v2.1 roadmap](ROADMAP.md)
 
-Next command: `$gsd-new-milestone --ws machine-state --auto` — start the selected Linux/API 8 qualification milestone without waiting on the separate Nesturbator gate.
-Durability: v1.9 and v2.0 evidence are archived under `milestones/`; v2.0 phase plans, summaries, verification and review records are in `milestones/v2.0-phases/`. No software tag or release was created because this checkout has no configured remote and current-source hosted qualification is unverified. The machine-state selection and research are recorded in the shared product roadmap and [machine-state knowledge note](../../notes/machine-state-knowledge.md).
+Next actor: The orchestrator continues autonomously; no user action is needed for discussion defaults, implementation or automated verification within this milestone.
+Next command: `$gsd-autonomous --from 6 --ws browser-host` — discuss, plan, implement and verify the two v2.1 phases while preserving real hosted/source-ref and release gates.
+Durability: v1.9/v2.0 evidence remains archived under `milestones/`. v2.1 requirements, research synthesis, roadmap and current position are on disk; the orchestrator owns the milestone-start commit. No software tag or release has been created.
 
 ## Operator Next Steps
 
 
-- Continue in the machine-state workstream; the browser-host workstream has no open v2.0 tasks.
+- Continue Phase 6 through the autonomous workflow; preserve unrelated workstream gates and untracked artifacts.
