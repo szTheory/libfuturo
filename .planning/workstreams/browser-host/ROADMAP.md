@@ -63,7 +63,10 @@ Two phases follow the delivery boundary between a functioning profile-aware cons
   4. A PAL user sees that battery saves are unavailable, save controls remain unavailable, and the session makes no media-copy or IndexedDB calls. Browser machine snapshots remain unsupported.
   5. The same artifact still runs the existing NTSC input, video, audio and lifecycle behavior against the new exact core build; profile selection does not weaken the pre-existing NTSC save path.
 
-**Plans**: TBD
+**Plans**: 1/3 plans executed
+- [x] 06-01-PLAN.md
+- [ ] 06-02-PLAN.md
+- [ ] 06-03-PLAN.md
 **UI hint**: yes
 
 **Execution boundary**: Deliver the complete package/consumer/host behavior with focused automated evidence, including explicit selection and capability boundaries. Reuse existing public APIs and test patterns. Phase 7 adds final canonical PAL qualification, the old-build save compatibility scenario and aligned guidance; it must not require a second profile package or a duplicate PAL host.
@@ -102,7 +105,7 @@ All seven v2.1 requirements are assigned exactly once. Phase 6 delivers the sele
 
 | Phase | Plans Complete | Status | Completed |
 |---|---|---|---|
-| 6. Multi-Profile Browser Consumer | 0/TBD | Not started | - |
+| 6. Multi-Profile Browser Consumer | 1/3 | In Progress | - |
 | 7. PAL Browser Qualification and Guidance | 0/TBD | Not started | - |
 
 ---

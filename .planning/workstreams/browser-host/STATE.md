@@ -4,18 +4,19 @@ milestone: v2.1
 milestone_name: PAL Playback in the Browser Host
 current_phase: 6
 current_phase_name: Multi-Profile Browser Consumer
-current_plan: Not started
-status: planning
-stopped_at: v2.1 roadmap created; ready for Phase 6 discussion and planning
-last_updated: "2026-11-12T00:25:59Z"
+status: executing
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-11-12T02:10:03.217Z"
 last_activity: 2026-11-12
-last_activity_desc: Created v2.1 roadmap with Phases 6–7 and all seven requirements mapped
+last_activity_desc: Phase 6 execution started
+state_head: 2e6f3f51b6cc2dd599ba938edded27549b6fc02b
 progress:
   total_phases: 2
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 3
+  completed_plans: 1
   percent: 0
+current_plan: 2
 ---
 
 # Project State
@@ -25,21 +26,26 @@ progress:
 See: [shared PROJECT.md](../../PROJECT.md), [product direction](../../PRODUCT-ROADMAP.md), [v2.1 requirements](REQUIREMENTS.md), and [v2.1 research](research/v2.1-browser-pal/SUMMARY.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v2.1 Phase 6 — Multi-Profile Browser Consumer. Deliver PAL beside NTSC through one explicit profile-set package while the independent native Linux/hosted routes remain gated.
+**Current focus:** Phase 6 — Multi-Profile Browser Consumer
 
 ## Current Position
 
-Phase: 6 of 7 — Multi-Profile Browser Consumer (first of two v2.1 phases)
-Plan: Not started
-Status: Ready for discussion and planning
-Last activity: 2026-11-12 — v2.1 roadmap created; seven requirements mapped exactly once
+Phase: 6 (Multi-Profile Browser Consumer) — EXECUTING
+Plan: 2 of 3
+Status: Ready to execute
+Last activity: 2026-11-11 — Phase 6 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
 
 ## Performance Metrics
 
-No v2.1 plan or browser route has run. Historical v2.0 local evidence passed 274/274 preflight checks and all eight pinned Chrome scenarios on attempt one: 151.783 seconds total, including 151.378 seconds in Docker; scenario execution took 72.669 seconds and overlaps with the Docker timing. See [the archived v2.0 audit](milestones/v2.0-MILESTONE-AUDIT.md). These historical local timings do not establish a current hosted bottleneck or justify another job, cache, shard, retry or timeout change.
+Plan 06-01's relocated package and consumer-only build checks have run; no v2.1 browser scenarios have run yet. Historical v2.0 local evidence passed 274/274 preflight checks and all eight pinned Chrome scenarios on attempt one: 151.783 seconds total, including 151.378 seconds in Docker; scenario execution took 72.669 seconds and overlaps with the Docker timing. See [the archived v2.0 audit](milestones/v2.0-MILESTONE-AUDIT.md). These historical local timings do not establish a current hosted bottleneck or justify another job, cache, shard, retry or timeout change.
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 6 P1 | 29 min | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -83,6 +89,7 @@ No v2.1 plan or browser route has run. Historical v2.0 local evidence passed 274
 - [Phase 05]: A newly selected page resets its acknowledgment; stale-writer proof compares exact persisted R2 separately.
 - [Phase 05]: Phase 05-03 browser guidance promises only orderly same-origin/profile reload, exact identity, and best-effort user-clearable storage; no unsupported guarantees.
 - [Phase 05]: The existing single Linux browser job remains the canonical route; one local emulated comparison does not justify a recurring CI optimization.
+- [Phase 6]: Package identity now fingerprints the ordered NTSC and PAL profile/configuration pairs while scalar identity remains the NTSC default.
 
 ### Pending Todos
 
@@ -109,9 +116,9 @@ Phase 6 discussion/planning and implementation are next. Phase 7 follows with ac
 
 ## Session Continuity
 
-Last session: 2026-11-12T00:25:59Z
-Stopped at: v2.1 roadmap created; ready for Phase 6 discussion/planning
-Resume file: [v2.1 roadmap](ROADMAP.md)
+Last session: 2026-11-12T02:10:03.173Z
+Stopped at: Completed 06-01-PLAN.md
+Resume file: None
 
 Next actor: The orchestrator continues autonomously; no user action is needed for discussion defaults, implementation or automated verification within this milestone.
 Next command: `$gsd-autonomous --from 6 --ws browser-host` — discuss, plan, implement and verify the two v2.1 phases while preserving real hosted/source-ref and release gates.
