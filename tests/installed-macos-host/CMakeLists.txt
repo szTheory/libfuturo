@@ -169,6 +169,8 @@ set_target_properties(libfuturo_player PROPERTIES
   MACOSX_BUNDLE_SHORT_VERSION_STRING 0.1.0
   MACOSX_BUNDLE_BUNDLE_VERSION 0.1.0
 )
+lf_macos_host_add_notice_resources(libfuturo_player
+  "${EXPECTED_INSTALL_PREFIX}")
 add_custom_command(TARGET libfuturo_player POST_BUILD
   COMMAND "${CODESIGN_EXECUTABLE}" --force --sign -
     "$<TARGET_BUNDLE_DIR:libfuturo_player>"
@@ -354,9 +356,18 @@ target_compile_options(native_smoke_protocol_controls PRIVATE
 )
 
 if(BUILD_TESTING)
+  if(NOT DEFINED LF_MACOS_HOST_PROJECT_ROOT OR
+     LF_MACOS_HOST_PROJECT_ROOT STREQUAL "")
+    get_filename_component(LF_MACOS_HOST_PROJECT_ROOT
+      "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+  endif()
   add_test(NAME product_launch_smoke
     COMMAND "$<TARGET_FILE:product_app_supervisor>"
       "$<TARGET_BUNDLE_DIR:libfuturo_player>"
+  )
+  add_test(NAME product_documentation
+    COMMAND /bin/bash
+      "${LF_MACOS_HOST_PROJECT_ROOT}/scripts/check-macos-player.sh" --docs
   )
   set_tests_properties(product_launch_smoke PROPERTIES
     TIMEOUT 45
