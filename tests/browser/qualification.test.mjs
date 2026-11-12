@@ -937,6 +937,10 @@ test("rejects host-saves evidence without committed readback and pre-advance res
     mutations.push([`missing ${field}`, saves => { delete saves[field]; }]);
     mutations.push([`false ${field}`, saves => { saves[field] = false; }]);
   }
+  for (const field of ["post_delete_current_save", "post_delete_current_restore_before_advance"]) {
+    mutations.push([`missing ${field}`, saves => { delete saves[field]; }]);
+    mutations.push([`false ${field}`, saves => { saves[field] = false; }]);
+  }
   for (const [name, mutate] of mutations) {
     await t.test(name, () => {
       const browserReport = JSON.parse(original);
