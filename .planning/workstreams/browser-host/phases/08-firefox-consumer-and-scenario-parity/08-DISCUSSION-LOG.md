@@ -18,7 +18,7 @@ Three read-only reviews considered product/QA oracles, BiDi/harness architecture
 
 - Mozilla's official Firefox 160.0 release notes say it was first offered on 2026-11-10; it is the latest stable release as of this discussion date. Select `160.0` rather than the older `159.0.1` suggested in an interim review.
 - Mozilla's official release `SHA256SUMS` lists the `linux-x86_64/en-US/firefox-160.0.tar.xz` digest as `fde774e9757c8878534c05ec210db592bf6a1b244c57941ffb2e364c04f35fcd`. Planning must verify the signed manifest and bind this exact archive.
-- Mozilla's official geckodriver release page lists `0.37.1` as latest and identifies its signed release commit; Mozilla's support page lists Firefox 115 ESR as the minimum and no maximum. Planning must pin the exact `linux64` asset and digest and verify the release identity.
+- Mozilla's official geckodriver release page lists `0.37.1` as latest and identifies its signed release commit; Mozilla's support page lists Firefox 115 ESR as the minimum and no maximum. The official GitHub release API publishes the `linux64` archive SHA-256 `e815130ea95983e162ae91843b48d3a3ce991735635fce83a647afde21e09f7e` and an adjacent signature asset. Planning must verify the signature/release identity.
 - WebDriver BiDi commands in a Working Draft are candidate protocol operations, not proof of shipped Firefox support. The exact pinned pair must demonstrate the required operations.
 
 Primary references:
@@ -27,6 +27,7 @@ Primary references:
 - [Mozilla Firefox release archive](https://ftp.mozilla.org/pub/firefox/releases/160.0/)
 - [Firefox 160.0 signed SHA-256 manifest](https://ftp.mozilla.org/pub/firefox/releases/160.0/SHA256SUMS) and [signature](https://ftp.mozilla.org/pub/firefox/releases/160.0/SHA256SUMS.asc)
 - [Mozilla geckodriver 0.37.1 release](https://github.com/mozilla/geckodriver/releases/tag/v0.37.1) and [supported platforms](https://firefox-source-docs.mozilla.org/testing/geckodriver/Support.html)
+- [Official geckodriver v0.37.1 release metadata](https://api.github.com/repos/mozilla/geckodriver/releases/tags/v0.37.1)
 - [Mozilla remote protocol preferences](https://firefox-source-docs.mozilla.org/remote/Prefs.html) and [geckodriver container guidance](https://firefox-source-docs.mozilla.org/testing/geckodriver/Usage.html)
 - [W3C WebDriver BiDi Working Draft](https://www.w3.org/TR/webdriver-bidi/)
 

@@ -17,7 +17,7 @@ Run Chrome and Firefox serially inside the existing digest-pinned `linux/amd64` 
 ## Implementation Decisions
 
 ### Browser, driver, runtime, and execution boundary
-- Pin Firefox 160.0 from Mozilla's official Linux x86_64 en-US release archive and geckodriver 0.37.1 from the official Mozilla release. Bind and validate archive hashes, exact reported versions, and Firefox build ID; authenticate Mozilla's checksum manifest/release identity where supported.
+- Pin Firefox 160.0 from Mozilla's official Linux x86_64 en-US release archive (`sha256:fde774e9757c8878534c05ec210db592bf6a1b244c57941ffb2e364c04f35fcd`) and geckodriver 0.37.1 from the official Mozilla release (`linux64` tarball `sha256:e815130ea95983e162ae91843b48d3a3ce991735635fce83a647afde21e09f7e`). Bind and validate archive hashes, exact reported versions, and Firefox build ID; authenticate Mozilla's checksum manifest/release identity where supported.
 - Use the current digest-pinned Emscripten SDK image for both browser routes. Do not depend on mutable Firefox/geckodriver preinstalls on the outer GitHub runner, and do not introduce a host-to-container WebDriver connection.
 - Build/package/install/relocate the consumer once, then run the existing Chrome route and Firefox's full route serially against those same consumer bytes. Keep the existing single Linux job and 20-minute timeout until actual timing shows a need to change them.
 - Keep the local server loopback-only and `Cache-Control: no-store`. Bind any geckodriver/WebDriver/BiDi endpoints to loopback. This is web-content automation; do not enable Firefox chrome/system access.
@@ -63,7 +63,7 @@ Run Chrome and Firefox serially inside the existing digest-pinned `linux/amd64` 
 ## Specific Ideas
 
 - Firefox 160.0 x86_64 en-US archive: `https://ftp.mozilla.org/pub/firefox/releases/160.0/linux-x86_64/en-US/firefox-160.0.tar.xz`; Mozilla's `SHA256SUMS` lists digest `fde774e9757c8878534c05ec210db592bf6a1b244c57941ffb2e364c04f35fcd`. Verify against the signed `SHA256SUMS.asc` as part of the artifact-pin task.
-- Geckodriver 0.37.1 is the latest official release found for this planning date and Mozilla documents support from Firefox 115 ESR upward, with no listed upper bound. Bind the exact `linux64` release asset and digest from the official signed release during planning.
+- Geckodriver 0.37.1 is the latest official release found for this planning date and Mozilla documents support from Firefox 115 ESR upward, with no listed upper bound. Its official GitHub release metadata publishes the `linux64` archive digest above and an adjacent `.asc` signature asset; verify the signature/release identity during planning.
 - Mozilla's remote-protocol documentation says CDP support ended and WebDriver BiDi is the remaining remote protocol from Firefox 141. Mozilla also warns that geckodriver is not fully feature-complete; the bounded target-pair capability probe is therefore an acceptance prerequisite.
 - The top feasibility risk is genuine window visibility/lifecycle behavior in the selected container. A BiDi window-state command or headless mode is not itself proof that the page experienced the existing visibility transition; observe `document.hidden` and the product lifecycle state.
 </specifics>
