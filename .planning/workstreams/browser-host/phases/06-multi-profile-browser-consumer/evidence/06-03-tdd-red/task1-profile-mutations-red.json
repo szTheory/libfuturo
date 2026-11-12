@@ -1,0 +1,10 @@
+{
+  "command": "node --test --test-reporter=tap --test-name-pattern=rejects profile-set and PAL host-tracer mutation controls tests/browser/qualification.test.mjs",
+  "exitCode": 1,
+  "output": "TAP version 13\n# Subtest: rejects profile-set and PAL host-tracer mutation controls\nnot ok 1 - rejects profile-set and PAL host-tracer mutation controls\n  ---\n  duration_ms: 266.899084\n  type: 'test'\n  location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:553:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    package profile set missing unexpectedly passed validation\n    \n    true !== false\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: false\n  actual: true\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:634:12)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 0\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 583.563291\n",
+  "targetTest": "rejects profile-set and PAL host-tracer mutation controls",
+  "targetFile": "tests/browser/qualification.test.mjs",
+  "expected": "The focused profile-set and PAL host-tracer single-fault mutations are rejected by aggregate validation.",
+  "actual": "The pre-implementation validator accepts the missing ordered package profile set.",
+  "semanticAssessment": "Expected RED: the named target executed and failed directly because aggregate validation accepts a package identity with no ordered supported profile set; no syntax, collection, setup, or unrelated failure."
+}

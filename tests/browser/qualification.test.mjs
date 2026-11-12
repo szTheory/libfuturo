@@ -550,6 +550,91 @@ test("rejects single-field mutations across source, runner, build, browser, and 
   }
 });
 
+test("rejects profile-set and PAL host-tracer mutation controls", async t => {
+  const fixture = await makePassingRun(t);
+  const profileSet = [
+    { profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-battery-diagnostic" },
+    { profile: "muhtari-pal-v1", configuration: "muhtari-pal-joystick-default" },
+  ];
+  const consumer = consumerReport();
+  const expectedTracer = browserReportFor("host-tracer", consumer).scenarios.tracer;
+  const baseline = copy(fixture.report);
+  baseline.identity.package.profile_configurations = structuredClone(profileSet);
+  const tracerReport = baseline.scenario_reports["host-tracer"];
+  tracerReport.input.profile_configurations = structuredClone(profileSet);
+  Object.assign(tracerReport.scenarios.tracer, structuredClone(expectedTracer));
+  const baselineValidation = validateAggregate(baseline, { baseDirectory: fixture.root });
+  assert.equal(baselineValidation.valid, true,
+    `focused fixture should validate before mutations: ${baselineValidation.errors.join("; ")}`);
+
+  const mutations = [
+    ["package profile set missing", report => { delete report.identity.package.profile_configurations; }],
+    ["package profile set reversed", report => { report.identity.package.profile_configurations.reverse(); }],
+    ["package profile set duplicated", report => {
+      report.identity.package.profile_configurations[1] = structuredClone(profileSet[0]);
+    }],
+    ["package profile set extra pair", report => {
+      report.identity.package.profile_configurations.push({ profile: "other", configuration: "other" });
+    }],
+    ["package profile pair crossed", report => {
+      report.identity.package.profile_configurations[1].configuration = profileSet[0].configuration;
+    }],
+    ["browser report profile set differs", report => {
+      report.scenario_reports["host-tracer"].input.profile_configurations[1].profile = "unknown";
+    }],
+    ["selected PAL pair crossed", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.selected_profiles[1].configuration =
+        profileSet[0].configuration;
+    }],
+    ["C query results differ from package", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.c_profile_configurations.pop();
+    }],
+    ["crossed C pair refusal missing", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.crossed_pairs_refused_before_load = false;
+    }],
+    ["PAL raster pixel omitted", report => {
+      delete report.scenario_reports["host-tracer"].scenarios.tracer.pal.last_pixel_checked;
+    }],
+    ["PAL canvas oracle changed", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.canvas_oracle = "fail";
+    }],
+    ["PAL cadence changed", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.frame_rate_numerator += 1;
+    }],
+    ["PAL audio sample sequence changed", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.audio_sample_counts[0] += 1;
+    }],
+    ["PAL PCM oracle omitted", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.pcm_oracle = "missing";
+    }],
+    ["PAL input mask changed", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.input_mask = 0x10;
+    }],
+    ["unsupported PAL key accepted", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.unsupported_input_ignored = false;
+    }],
+    ["PAL media call observed", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.media_copy_calls = 1;
+    }],
+    ["PAL IndexedDB call observed", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.indexeddb_calls = 1;
+    }],
+    ["PAL save notice missing", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.pal.relocated_palette_notice_valid = false;
+    }],
+    ["return NTSC storage stale", report => {
+      report.scenario_reports["host-tracer"].scenarios.tracer.returned_ntsc.video_height = 292;
+    }],
+  ];
+
+  for (const [name, mutate] of mutations) {
+    const report = copy(baseline);
+    mutate(report);
+    const validation = validateAggregate(report, { baseDirectory: fixture.root });
+    assert.equal(validation.valid, false, `${name} unexpectedly passed validation`);
+  }
+});
+
 test("rejects report mismatch, stale metadata, path traversal, and status conflicts", async t => {
   const fixture = await makePassingRun(t);
   for (const [name, mutate, expectedError] of [

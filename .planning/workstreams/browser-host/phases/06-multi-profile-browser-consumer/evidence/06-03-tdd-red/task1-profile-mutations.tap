@@ -1,0 +1,561 @@
+TAP version 13
+# Subtest: rejects profile-set and PAL host-tracer mutation controls
+    # Subtest: package profile set missing
+    not ok 1 - package profile set missing
+      ---
+      duration_ms: 2.492416
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        package profile set missing unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: package profile set reversed
+    not ok 2 - package profile set reversed
+      ---
+      duration_ms: 1.94575
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        package profile set reversed unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: package profile set duplicated
+    not ok 3 - package profile set duplicated
+      ---
+      duration_ms: 1.5515
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        package profile set duplicated unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: package profile set extra pair
+    not ok 4 - package profile set extra pair
+      ---
+      duration_ms: 1.41825
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        package profile set extra pair unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: package profile pair crossed
+    not ok 5 - package profile pair crossed
+      ---
+      duration_ms: 1.620541
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        package profile pair crossed unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: browser report profile set differs
+    not ok 6 - browser report profile set differs
+      ---
+      duration_ms: 1.306917
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        browser report profile set differs unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: selected PAL pair crossed
+    not ok 7 - selected PAL pair crossed
+      ---
+      duration_ms: 1.218125
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        selected PAL pair crossed unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: C query results differ from package
+    not ok 8 - C query results differ from package
+      ---
+      duration_ms: 1.430833
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        C query results differ from package unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: crossed C pair refusal missing
+    not ok 9 - crossed C pair refusal missing
+      ---
+      duration_ms: 1.255667
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        crossed C pair refusal missing unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: PAL raster pixel omitted
+    not ok 10 - PAL raster pixel omitted
+      ---
+      duration_ms: 1.296416
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        PAL raster pixel omitted unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: PAL canvas oracle changed
+    not ok 11 - PAL canvas oracle changed
+      ---
+      duration_ms: 1.360375
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        PAL canvas oracle changed unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: PAL cadence changed
+    not ok 12 - PAL cadence changed
+      ---
+      duration_ms: 1.128209
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        PAL cadence changed unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: PAL audio sample sequence changed
+    not ok 13 - PAL audio sample sequence changed
+      ---
+      duration_ms: 1.07775
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        PAL audio sample sequence changed unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: PAL PCM oracle omitted
+    not ok 14 - PAL PCM oracle omitted
+      ---
+      duration_ms: 1.234041
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        PAL PCM oracle omitted unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: PAL input mask changed
+    not ok 15 - PAL input mask changed
+      ---
+      duration_ms: 1.083417
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        PAL input mask changed unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: unsupported PAL key accepted
+    not ok 16 - unsupported PAL key accepted
+      ---
+      duration_ms: 1.473833
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        unsupported PAL key accepted unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: PAL media call observed
+    not ok 17 - PAL media call observed
+      ---
+      duration_ms: 1.35675
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        PAL media call observed unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: PAL IndexedDB call observed
+    not ok 18 - PAL IndexedDB call observed
+      ---
+      duration_ms: 1.185375
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        PAL IndexedDB call observed unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: PAL save notice missing
+    not ok 19 - PAL save notice missing
+      ---
+      duration_ms: 1.170625
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        PAL save notice missing unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    # Subtest: return NTSC storage stale
+    not ok 20 - return NTSC storage stale
+      ---
+      duration_ms: 1.142667
+      type: 'test'
+      location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        return NTSC storage stale unexpectedly passed validation
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:635:14)
+        Test.runInAsyncScope (node:async_hooks:226:14)
+        Test.run (node:internal/test_runner/test:1402:25)
+        Test.start (node:internal/test_runner/test:1262:17)
+        TestContext.test (node:internal/test_runner/test:400:20)
+        TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:631:13)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    1..20
+not ok 1 - rejects profile-set and PAL host-tracer mutation controls
+  ---
+  duration_ms: 96.651583
+  type: 'test'
+  location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:553:1'
+  failureType: 'subtestsFailed'
+  error: '20 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 21
+# suites 0
+# pass 0
+# fail 21
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 155.721708
