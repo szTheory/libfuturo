@@ -2378,6 +2378,65 @@ async function runHostLifecycle(cdp, browserCdp, browserPort, targetId, localOri
   }
 }
 
+async function installHostSavesDatabaseProbe(cdp) {
+  return evaluate(cdp, `(() => {
+    const events = [];
+    const push = event => {
+      if (events.length < 32) events.push(event);
+    };
+    const originals = [];
+    const wrap = (owner, key, kind) => {
+      if (!owner) return false;
+      const descriptor = Object.getOwnPropertyDescriptor(owner, key);
+      if (!descriptor || typeof descriptor.value !== "function" || !descriptor.configurable) return false;
+      const original = descriptor.value;
+      Object.defineProperty(owner, key, { ...descriptor, value: function(...args) {
+        const result = Reflect.apply(original, this, args);
+        if (kind === "open") {
+          push("open:issued");
+          result.addEventListener("success", () => push("open:success"), { once: true });
+          result.addEventListener("error", () => push("open:error"), { once: true });
+        } else if (kind === "transaction") {
+          push("transaction:created");
+          result.addEventListener("complete", () => push("transaction:complete"), { once: true });
+          result.addEventListener("abort", () => push("transaction:abort"), { once: true });
+        } else {
+          push(kind + ":issued");
+          result.addEventListener("success", () => push(kind + ":success"), { once: true });
+          result.addEventListener("error", () => push(kind + ":error"), { once: true });
+        }
+        return result;
+      }});
+      originals.push([owner, key, descriptor]);
+      return true;
+    };
+    const factory = Object.getPrototypeOf(indexedDB);
+    for (const [owner, key, kind] of [
+      [factory, "open", "open"],
+      [IDBDatabase.prototype, "transaction", "transaction"],
+      [IDBObjectStore.prototype, "get", "get"],
+      [IDBObjectStore.prototype, "put", "put"],
+    ]) {
+      if (!wrap(owner, key, kind)) {
+        for (const [restoreOwner, restoreKey, descriptor] of originals.reverse()) {
+          Object.defineProperty(restoreOwner, restoreKey, descriptor);
+        }
+        return false;
+      }
+    }
+    window.__libFuturoHostSavesDbProbe = {
+      snapshot: () => [...events],
+      restore() {
+        for (const [owner, key, descriptor] of originals.reverse()) {
+          Object.defineProperty(owner, key, descriptor);
+        }
+        originals.length = 0;
+      },
+    };
+    return true;
+  })()`);
+}
+
 async function installBatteryOraclePause(cdp, counter) {
   if (counter !== 1 && counter !== 2) throw new Error("unsupported battery fixture oracle counter");
   const installed = await evaluate(cdp, `((counter) => {
@@ -2982,6 +3041,10 @@ async function runHostSaves(cdp, browserCdp, targetId, localOrigin, packageInfo,
     }
     const initialMediaGeneration = await evaluate(cdp,
       "(BigInt(Module._lfweb_media_generation_high()) << 32n | BigInt(Module._lfweb_media_generation_low())).toString()");
+    const databaseProbeInstalled = await installHostSavesDatabaseProbe(cdp);
+    if (databaseProbeInstalled !== true) {
+      throw new Error("host-saves could not install its bounded IndexedDB event probe");
+    }
 
     await installBatteryOraclePause(cdp, 1);
     await clickTrusted(cdp, "#start-session");
@@ -3027,6 +3090,8 @@ async function runHostSaves(cdp, browserCdp, targetId, localOrigin, packageInfo,
           media_copy_failures: value.media_copy_failures,
           media_generation_changed: (BigInt(Module._lfweb_media_generation_high()) << 32n |
             BigInt(Module._lfweb_media_generation_low())).toString() !== ${JSON.stringify(initialMediaGeneration)},
+          indexeddb_events: await evaluate(cdp,
+            "window.__libFuturoHostSavesDbProbe?.snapshot?.() ?? null"),
           live_media_counter_one: ${JSON.stringify(liveMediaCounterOne)},
         };
       })()`);

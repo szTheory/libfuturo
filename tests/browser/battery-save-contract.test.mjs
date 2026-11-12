@@ -1892,6 +1892,29 @@ test("host-saves browser route includes native rollback, conflict, refusal, dele
   assert.match(browserCdpSource, /privacySentinels/);
 });
 
+test("host-saves preserves only fixed IndexedDB transaction events on a stalled write", () => {
+  const routeStart = browserCdpSource.indexOf("async function runHostSaves(");
+  const routeEnd = browserCdpSource.indexOf("\nfunction readCounters(", routeStart);
+  assert.ok(routeStart >= 0 && routeEnd > routeStart, "host-saves route is present");
+  const route = browserCdpSource.slice(routeStart, routeEnd);
+  const probeStart = browserCdpSource.indexOf("async function installHostSavesDatabaseProbe(");
+  const probeEnd = browserCdpSource.indexOf("\nasync function installBatteryOraclePause(", probeStart);
+  assert.ok(probeStart >= 0 && probeEnd > probeStart, "database event probe is present");
+  const probe = browserCdpSource.slice(probeStart, probeEnd);
+  for (const event of ["open:issued", "open:success", "open:error", "transaction:created",
+    "transaction:complete", "transaction:abort"]) {
+    assert.ok(probe.includes(event), `fixed IndexedDB event is tracked: ${event}`);
+  }
+  assert.match(probe, /\[IDBObjectStore\.prototype, "get", "get"\]/);
+  assert.match(probe, /\[IDBObjectStore\.prototype, "put", "put"\]/);
+  assert.match(probe, /push\(kind \+ ":issued"\)/);
+  assert.match(probe, /push\(kind \+ ":success"\)/);
+  assert.match(route, /installHostSavesDatabaseProbe\(cdp\)/);
+  assert.match(route, /indexeddb_events:\s*await evaluate\(cdp,/);
+  assert.doesNotMatch(probe, /args\[0\]|contentDigest|identity|payload|keyPath/,
+    "the probe must not record keys or content-derived values");
+});
+
 test("host-content retry brings the Start control into view and diagnoses an unhandled click", () => {
   const selectionStart = browserCdpSource.indexOf("async function selectContentFile(");
   const selectionEnd = browserCdpSource.indexOf("\nfunction collectBfcacheReasons(", selectionStart);
