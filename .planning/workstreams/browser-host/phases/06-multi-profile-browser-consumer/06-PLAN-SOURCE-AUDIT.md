@@ -1,6 +1,6 @@
 # Phase 6 plan source audit
 
-The three plans run in order because they share the installed C/JS and evidence files. Each has two tasks, each task modifies at most five files, and plan file scopes are 8, 6 and 9 paths. Calibration factor is 1 with zero samples and low confidence; projected plan costs are 34k, 42k and 32k tokens. Discovery reuses committed release research and verified code patterns; no new library choice or dependency is required.
+The three plans run in order because they share the installed C/JS and evidence files. Each has two tasks, each task modifies at most five files, and plan file scopes are 8, 6 and 9 paths. The workstream-scoped `estimate-calibration --ws browser-host` check reports factor 1, zero samples, and low confidence; raw plan estimates are 34k, 42k, and 32k tokens, each below the 100k budget. Discovery reuses committed release research and verified code patterns; no new library choice or dependency is required.
 
 | Source | Item | Plan/task | Status |
 |--------|------|-----------|--------|
