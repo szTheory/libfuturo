@@ -229,14 +229,14 @@ test("parses ordered CMake link arguments and captures response-file contents", 
   const root = mkdtempSync(path.join(os.tmpdir(), "browser-link-command-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(path.join(root, "CMakeFiles"), { recursive: true });
-  const responseContents = "-sENVIRONMENT=web -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16";
+  const responseContents = "-sENVIRONMENT=web -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16,UTF8ToString";
   writeFileSync(path.join(root, "CMakeFiles", "consumer.rsp"), responseContents);
   const command = "emcc -O3 @CMakeFiles/consumer.rsp CMakeFiles/consumer.c.o -o artifacts/consumer.js /work/relocated/lib/libfuturo-web.a /work/relocated/lib/libmuhtari.a\n";
   const parsed = parse(command, { buildDirectory: root, relocatedPrefix: "/work/relocated" });
 
   assert.match(parsed.command_sha256, /^[a-f0-9]{64}$/);
   assert.deepEqual(parsed.ordered_arguments, [
-    "emcc", "-O3", "-sENVIRONMENT=web", "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16",
+    "emcc", "-O3", "-sENVIRONMENT=web", "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16,UTF8ToString",
     "CMakeFiles/consumer.c.o", "-o", "artifacts/consumer.js",
     "/work/relocated/lib/libfuturo-web.a", "/work/relocated/lib/libmuhtari.a",
   ]);

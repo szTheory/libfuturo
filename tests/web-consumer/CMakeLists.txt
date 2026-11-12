@@ -115,7 +115,7 @@ target_compile_definitions(libfuturo_web_consumer PRIVATE
   "EXPECTED_FIXTURE_SHA256=\"${EXPECTED_FIXTURE_SHA256}\"")
 target_link_options(libfuturo_web_consumer PRIVATE
   "-sENVIRONMENT=web"
-  "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16"
+  "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16,UTF8ToString"
   "-sEXIT_RUNTIME=1")
 set_target_properties(libfuturo_web_consumer PROPERTIES
   OUTPUT_NAME consumer

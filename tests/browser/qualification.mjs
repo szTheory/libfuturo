@@ -402,7 +402,7 @@ function linkCommandErrors(linkCommand) {
         errors.push("identity.consumer ordered link arguments do not match the generated command and response files");
       }
     }
-    for (const required of ["-sENVIRONMENT=web", "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16", "-sEXIT_RUNTIME=0",
+    for (const required of ["-sENVIRONMENT=web", "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16,UTF8ToString", "-sEXIT_RUNTIME=0",
       "/work/relocated/lib/libfuturo-web.a", "/work/relocated/lib/libmuhtari.a"]) {
       if (!linkCommand.ordered_arguments.includes(required)) {
         errors.push(`identity.consumer ordered link arguments are missing ${required}`);
