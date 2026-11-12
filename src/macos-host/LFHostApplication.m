@@ -3,6 +3,9 @@
 #import "LFHost.h"
 #import "LFInputState.h"
 #import "LFAudioOutput.h"
+#if defined(LF_MACOS_HOST_TESTING)
+#import "LFHostSessionTesting.h"
+#endif
 
 #import <AppKit/AppKit.h>
 #import <CoreGraphics/CoreGraphics.h>
@@ -1856,6 +1859,7 @@ static LFProductionViewResult lf_compare_production_geometry(
         strongSelf->_contentAttempt != openAttempt) {
       return;
     }
+#if defined(LF_MACOS_HOST_TESTING)
     BOOL failOutputAllocation = strongSelf->_testFailOutputAllocationOnNextOpen;
     strongSelf->_testFailOutputAllocationOnNextOpen = NO;
     LFHostSessionObserver observer = nil;
@@ -2066,6 +2070,8 @@ static LFProductionViewResult lf_compare_production_geometry(
         }
       };
     }
+#endif
+#if defined(LF_MACOS_HOST_TESTING)
     LFHostOutputAllocator allocator = nil;
     if (failOutputAllocation) {
       allocator = ^void *(size_t count, size_t size) {
@@ -2074,6 +2080,7 @@ static LFProductionViewResult lf_compare_production_geometry(
         return NULL;
       };
     }
+#endif
     const BOOL enableAudioOutput =
         !strongSelf.testPanelFlow && !strongSelf.testCliRetry &&
         !strongSelf.testSchedulerRetry &&
@@ -2095,42 +2102,52 @@ static LFProductionViewResult lf_compare_production_geometry(
     }
     lf_live_audio_output = audioOutput;
     __block __weak LFHostSession *weakSession = nil;
+#if defined(LF_MACOS_HOST_TESTING)
     LFHostClock clock = nil;
     if (strongSelf.testSchedulerRetry &&
         !strongSelf->_testSchedulerFaultApplied) {
       clock = ^uint64_t{ return UINT64_MAX; };
       strongSelf->_testSchedulerFaultApplied = YES;
     }
+#endif
     if (strongSelf.testProductionView) {
       lf_append_test_progress(@"production-view: session-init=begin\n");
     }
+    LFHostFrameHandler frameHandler = ^(LFHostFrame *frame) {
+      LFHostApplicationDelegate *frameSelf = weakSelf;
+      if (frameSelf != nil &&
+          (frameSelf.testPanelFlow || frameSelf.testCliRetry ||
+           frameSelf.testSchedulerRetry) &&
+          frame.sequence <= 3U) {
+        lf_append_test_progress([NSString
+            stringWithFormat:@"session-frame: generation=%llu sequence=%llu\n",
+                                 (unsigned long long)frame.generation,
+                                 (unsigned long long)frame.sequence]);
+      }
+      if (frameSelf == nil || frameSelf->_closeRequested ||
+          frameSelf->_session != weakSession) {
+        return;
+      }
+      frameSelf->_activeGeneration = frame.generation;
+      if (frameSelf.testProductionView && frame.sequence == 1U) {
+        lf_append_test_progress(@"production-view: first-frame\n");
+      }
+      [frameSelf->_gameView showFrame:frame];
+    };
+#if defined(LF_MACOS_HOST_TESTING)
     LFHostSession *session = [[LFHostSession alloc]
-        initWithFrameHandler:^(LFHostFrame *frame) {
-          LFHostApplicationDelegate *frameSelf = weakSelf;
-          if (frameSelf != nil &&
-              (frameSelf.testPanelFlow || frameSelf.testCliRetry ||
-               frameSelf.testSchedulerRetry) &&
-              frame.sequence <= 3U) {
-            lf_append_test_progress([NSString
-                stringWithFormat:@"session-frame: generation=%llu sequence=%llu\n",
-                                     (unsigned long long)frame.generation,
-                                     (unsigned long long)frame.sequence]);
-          }
-          if (frameSelf == nil || frameSelf->_closeRequested ||
-              frameSelf->_session != weakSession) {
-            return;
-          }
-          frameSelf->_activeGeneration = frame.generation;
-          if (frameSelf.testProductionView && frame.sequence == 1U) {
-            lf_append_test_progress(@"production-view: first-frame\n");
-          }
-          [frameSelf->_gameView showFrame:frame];
-        }
-        callbackQueue:dispatch_get_main_queue()
-                clock:clock
-             observer:observer
-      outputAllocator:allocator
-          audioOutput:audioOutput];
+        initWithFrameHandler:frameHandler
+               callbackQueue:dispatch_get_main_queue()
+                       clock:clock
+                    observer:observer
+             outputAllocator:allocator
+                 audioOutput:audioOutput];
+#else
+    LFHostSession *session = [[LFHostSession alloc]
+        initWithFrameHandler:frameHandler
+               callbackQueue:dispatch_get_main_queue()
+                 audioOutput:audioOutput];
+#endif
     if (strongSelf.testProductionView) {
       lf_append_test_progress([NSString
           stringWithFormat:@"production-view: session-init=returned object=%d\n",

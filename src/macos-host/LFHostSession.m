@@ -16,6 +16,17 @@
 #include <string.h>
 #include <time.h>
 
+#if defined(LF_HOST_SESSION_TESTING)
+#define LF_HOST_SESSION_OBSERVE(owner, ...)                                 \
+  do {                                                                      \
+    if ((owner)->_observer != nil) {                                        \
+      (owner)->_observer(__VA_ARGS__);                                      \
+    }                                                                       \
+  } while (0)
+#else
+#define LF_HOST_SESSION_OBSERVE(owner, ...) ((void)0)
+#endif
+
 NSString *const LFHostSessionErrorDomain =
     @"org.libfuturo.installed-host.session";
 NSString *const LFHostSessionCoreStatusKey = @"lf_core_status";
@@ -80,9 +91,11 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
 @implementation LFHostSession {
   dispatch_queue_t _queue;
   dispatch_queue_t _callbackQueue;
+#if defined(LF_HOST_SESSION_TESTING)
   LFHostClock _clock;
   LFHostSessionObserver _observer;
   LFHostOutputAllocator _outputAllocator;
+#endif
   LFAudioOutput *_audioOutput;
   dispatch_source_t _timer;
   lf_instance *_instance;
@@ -101,9 +114,11 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   BOOL _stopFinished;
   BOOL _callReserved;
   BOOL _timerStarted;
+#if defined(LF_HOST_SESSION_TESTING)
   BOOL _manualTimerDelivery;
   BOOL _testAdvanceOneOverdueDeadline;
   uint64_t _testScheduledDeadline;
+#endif
   BOOL _opening;
   BOOL _opened;
   BOOL _mainInvalidationPending;
@@ -118,12 +133,39 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
 }
 
 - (instancetype)initWithFrameHandler:(LFHostFrameHandler)frameHandler {
+#if defined(LF_HOST_SESSION_TESTING)
   return [self initWithFrameHandler:frameHandler
                       callbackQueue:dispatch_get_main_queue()
                               clock:nil
                            observer:nil];
+#else
+  return [self initWithFrameHandler:frameHandler
+                      callbackQueue:dispatch_get_main_queue()
+                        audioOutput:nil];
+#endif
 }
 
+- (instancetype)initWithFrameHandler:(LFHostFrameHandler)frameHandler
+                       callbackQueue:(dispatch_queue_t)callbackQueue
+                         audioOutput:(LFAudioOutput *)audioOutput {
+  self = [super init];
+  if (self != nil) {
+    static uint64_t nextGeneration = 0U;
+    @synchronized([LFHostSession class]) {
+      _generation = ++nextGeneration;
+    }
+    _queue = dispatch_queue_create("org.libfuturo.host.guest", DISPATCH_QUEUE_SERIAL);
+    _callbackQueue = callbackQueue != nil ? callbackQueue
+                                         : dispatch_get_main_queue();
+    _audioOutput = audioOutput;
+    _frameHandler = [frameHandler copy];
+    _stopCompletions = [NSMutableArray array];
+    _contentReader = [[LFContentReader alloc] init];
+  }
+  return self;
+}
+
+#if defined(LF_HOST_SESSION_TESTING)
 - (instancetype)initWithFrameHandler:(LFHostFrameHandler)frameHandler
                        callbackQueue:(dispatch_queue_t)callbackQueue
                                clock:(LFHostClock)clock
@@ -154,22 +196,16 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
                             observer:(LFHostSessionObserver)observer
                      outputAllocator:(LFHostOutputAllocator)outputAllocator
                          audioOutput:(LFAudioOutput *)audioOutput {
-  self = [super init];
+  self = [self initWithFrameHandler:frameHandler
+                      callbackQueue:callbackQueue
+                        audioOutput:audioOutput];
   if (self != nil) {
-    static uint64_t nextGeneration = 0U;
-    @synchronized([LFHostSession class]) {
-      _generation = ++nextGeneration;
-    }
-    _queue = dispatch_queue_create("org.libfuturo.host.guest", DISPATCH_QUEUE_SERIAL);
-    _callbackQueue = callbackQueue != nil ? callbackQueue
-                                         : dispatch_get_main_queue();
     if (clock != nil) {
       _clock = [clock copy];
     } else {
       _clock = ^uint64_t{ return lf_monotonic_nanoseconds(); };
     }
     _observer = [observer copy];
-    _audioOutput = audioOutput;
     if (outputAllocator != nil) {
       _outputAllocator = [outputAllocator copy];
     } else {
@@ -177,11 +213,25 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
         return calloc(count, size);
       };
     }
-    _frameHandler = [frameHandler copy];
-    _stopCompletions = [NSMutableArray array];
-    _contentReader = [[LFContentReader alloc] init];
   }
   return self;
+}
+#endif
+
+- (uint64_t)currentTime {
+#if defined(LF_HOST_SESSION_TESTING)
+  return _clock();
+#else
+  return lf_monotonic_nanoseconds();
+#endif
+}
+
+- (void *)allocateOutputCount:(size_t)count size:(size_t)size {
+#if defined(LF_HOST_SESSION_TESTING)
+  return _outputAllocator(count, size);
+#else
+  return calloc(count, size);
+#endif
 }
 
 #if defined(LF_HOST_SESSION_TESTING)
@@ -302,25 +352,20 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       .audio_capacity_samples = _audioCapacity,
   };
   lf_run_result result = {.struct_size = sizeof(result)};
-  if (_observer != nil) {
-    _observer(LFHostSessionEventAdvanceStarted, nil, nil, _audioCapacity, 0U);
-  }
+  LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAdvanceStarted, nil, nil,
+                          _audioCapacity, 0U);
   uint32_t latestButtons = 0U;
   @synchronized(self) {
     latestButtons = _inputButtons;
   }
   lf_input input = {.struct_size = sizeof(input), .buttons = latestButtons};
-  if (_observer != nil) {
-    _observer(LFHostSessionEventInputSampled, nil, nil, _audioCapacity,
-              latestButtons);
-  }
+  LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventInputSampled, nil, nil,
+                          _audioCapacity, latestButtons);
   const lf_status inputStatus = lf_set_input(_instance, &input);
   lf_status advanceStatus = inputStatus;
   if (inputStatus == LF_OK) {
-    if (_observer != nil) {
-      _observer(LFHostSessionEventCoreAdvanceStarted, nil, nil,
-                _audioCapacity, latestButtons);
-    }
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventCoreAdvanceStarted, nil,
+                            nil, _audioCapacity, latestButtons);
     advanceStatus = lf_advance(_instance, &request, &result);
   }
   [self releaseCoreCall];
@@ -345,19 +390,15 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       result.video_stride_bytes != 320U || result.video_extent_bytes != _videoBytes ||
       result.audio_produced_samples > _audioCapacity ||
       result.core_ticks_valid != 0U || result.cumulative_core_ticks != 0U) {
-    if (_observer != nil) {
-      _observer(LFHostSessionEventAdvanceFinished, nil, nil, _audioCapacity,
-                latestButtons);
-    }
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAdvanceFinished, nil, nil,
+                            _audioCapacity, latestButtons);
     return NO;
   }
   if (_audioOutput != nil && result.audio_produced_samples > 0U &&
       ![_audioOutput scheduleSamples:_audio
                                count:result.audio_produced_samples]) {
-    if (_observer != nil) {
-      _observer(LFHostSessionEventAdvanceFinished, nil, nil, _audioCapacity,
-                latestButtons);
-    }
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAdvanceFinished, nil, nil,
+                            _audioCapacity, latestButtons);
     return NO;
   }
   NSData *raw = [NSData dataWithBytes:_video length:_videoBytes];
@@ -366,10 +407,8 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
                                     rowBytes:(NSUInteger)LFDisplayWidth
                                   generation:_generation];
   if (displaySurface == nil) {
-    if (_observer != nil) {
-      _observer(LFHostSessionEventAdvanceFinished, nil, nil, _audioCapacity,
-                latestButtons);
-    }
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAdvanceFinished, nil, nil,
+                            _audioCapacity, latestButtons);
     return NO;
   }
   LFHostFrame *frame = [[LFHostFrame alloc]
@@ -378,12 +417,14 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
      audioProducedSamples:result.audio_produced_samples
                rawIndices:raw
           displaySurface:displaySurface];
+#if defined(LF_HOST_SESSION_TESTING)
   if (_observer != nil) {
     NSData *audioSamples = [NSData dataWithBytes:_audio
                                            length:result.audio_produced_samples * sizeof(*_audio)];
     _observer(LFHostSessionEventAdvanceFinished, frame, audioSamples,
               _audioCapacity, latestButtons);
   }
+#endif
   [self publishFrame:frame];
   return YES;
 }
@@ -403,10 +444,8 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   if (!scheduleMain) {
     return;
   }
-  if (_observer != nil) {
-    _observer(LFHostSessionEventFrameInvalidationScheduled, frame, nil, 0U,
-              0U);
-  }
+  LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventFrameInvalidationScheduled,
+                          frame, nil, 0U, 0U);
   dispatch_async(_callbackQueue, ^{
     LFHostFrame *latest = nil;
     @synchronized(self) {
@@ -423,6 +462,7 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   });
 }
 
+#if defined(LF_HOST_SESSION_TESTING)
 - (BOOL)enableManualTimerDeliveryForTesting {
   @synchronized(self) {
     if (_stopping || _opened || _timerStarted) {
@@ -470,6 +510,7 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
 - (void)barrierOwnerForTesting:(dispatch_block_t)completion {
   dispatch_async(_queue, completion);
 }
+#endif
 
 - (BOOL)startTimer {
   @synchronized(self) {
@@ -477,7 +518,11 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       return NO;
     }
     _timerStarted = YES;
-    if (!_manualTimerDelivery) {
+    BOOL createTimer = YES;
+#if defined(LF_HOST_SESSION_TESTING)
+    createTimer = !_manualTimerDelivery;
+#endif
+    if (createTimer) {
       _timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0U, 0U, _queue);
       if (_timer == nil) {
         _timerStarted = NO;
@@ -502,18 +547,24 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   BOOL manual = NO;
   @synchronized(self) {
     active = _timerStarted && !_stopping;
+#if defined(LF_HOST_SESSION_TESTING)
     manual = _manualTimerDelivery;
+#endif
   }
   if (!active) {
     return NO;
   }
-  const uint64_t now = _clock();
+  const uint64_t now = [self currentTime];
   uint64_t deadline = 0U;
   if (!lf_deadline(_clockOrigin, _nextDeadlineIndex, &deadline)) {
     return NO;
   }
   if (deadline <= now) {
-    if (_testAdvanceOneOverdueDeadline) {
+    BOOL advanceOneOverdueDeadline = NO;
+#if defined(LF_HOST_SESSION_TESTING)
+    advanceOneOverdueDeadline = _testAdvanceOneOverdueDeadline;
+#endif
+    if (advanceOneOverdueDeadline) {
       if (_nextDeadlineIndex == UINT64_MAX) {
         return NO;
       }
@@ -542,7 +593,9 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   const int64_t boundedDelay = delay > (uint64_t)INT64_MAX
                                    ? INT64_MAX
                                    : (int64_t)delay;
+#if defined(LF_HOST_SESSION_TESTING)
   _testScheduledDeadline = deadline;
+#endif
   if (manual) {
     return YES;
   }
@@ -559,7 +612,7 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   if (!active) {
     return;
   }
-  const uint64_t now = _clock();
+  const uint64_t now = [self currentTime];
   uint64_t deadline = 0U;
   if (!lf_deadline(_clockOrigin, _nextDeadlineIndex, &deadline)) {
     [self stopWithCompletion:nil];
@@ -688,8 +741,9 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     }
     lf_status status = lf_create("muhtari-ntsc-v1", NULL, &self->_instance);
     [self releaseCoreCall];
-    if (self->_instance != NULL && self->_observer != nil) {
-      self->_observer(LFHostSessionEventInstanceCreated, nil, nil, 0U, 0U);
+    if (self->_instance != NULL) {
+      LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventInstanceCreated, nil,
+                              nil, 0U, 0U);
     }
     if (status != LF_OK || self->_instance == NULL) {
       contentBytes = nil;
@@ -720,16 +774,15 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       }];
       return;
     }
-    if (self->_observer != nil) {
-      self->_observer(LFHostSessionEventLoadStarted, nil, nil, 0U, 0U);
-    }
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventLoadStarted, nil, nil, 0U,
+                            0U);
     status = lf_load(self->_instance, &load, &loaded);
     [self releaseCoreCall];
     contentBytes = nil;
-    if (self->_observer != nil) {
-      self->_observer(LFHostSessionEventContentReleased, nil, nil, 0U, 0U);
-      self->_observer(LFHostSessionEventLoadFinished, nil, nil, 0U, 0U);
-    }
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventContentReleased, nil, nil,
+                            0U, 0U);
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventLoadFinished, nil, nil, 0U,
+                            0U);
     if (status != LF_OK || loaded.loaded != 1U ||
         loaded.content_size_bytes != load.content_size_bytes) {
       [self stopWithCompletion:^{
@@ -741,16 +794,15 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       }];
       return;
     }
-    if (self->_observer != nil) {
-      self->_observer(LFHostSessionEventLoadAccepted, nil, nil, 0U, 0U);
-    }
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventLoadAccepted, nil, nil, 0U,
+                            0U);
     self->_videoBytes = (size_t)self->_profile.video_width *
                         (size_t)self->_profile.video_height;
     self->_audioCapacity = self->_profile.max_audio_samples_per_call;
-    self->_video = (uint8_t *)self->_outputAllocator(self->_videoBytes,
-                                                     sizeof(*self->_video));
-    self->_audio = (int16_t *)self->_outputAllocator(self->_audioCapacity,
-                                                      sizeof(*self->_audio));
+    self->_video = (uint8_t *)[self allocateOutputCount:self->_videoBytes
+                                                   size:sizeof(*self->_video)];
+    self->_audio = (int16_t *)[self allocateOutputCount:self->_audioCapacity
+                                                   size:sizeof(*self->_audio)];
     if (self->_video == NULL || self->_audio == NULL) {
       [self stopWithCompletion:^{
         [self deliverOpenCompletion:completion success:NO
@@ -761,15 +813,13 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       }];
       return;
     }
-    if (self->_observer != nil) {
-      self->_observer(LFHostSessionEventOutputBuffersAllocated, nil, nil, 0U,
-                      0U);
-    }
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventOutputBuffersAllocated, nil,
+                            nil, 0U, 0U);
     @synchronized(self) {
       self->_opening = NO;
       self->_opened = YES;
     }
-    self->_clockOrigin = self->_clock();
+    self->_clockOrigin = [self currentTime];
     self->_nextDeadlineIndex = 1U;
     if (![self advanceOne]) {
       [self stopWithCompletion:^{
@@ -815,7 +865,9 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   @synchronized(self) {
     _stopping = YES;
     _timerStarted = NO;
+#if defined(LF_HOST_SESSION_TESTING)
     _testScheduledDeadline = 0U;
+#endif
     if (_stopFinished) {
       finishImmediately = completion != nil;
     } else if (completion != nil) {
@@ -843,19 +895,15 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     }
     if (self->_instance != NULL) {
       (void)lf_destroy(&self->_instance);
-      if (self->_observer != nil) {
-        self->_observer(LFHostSessionEventInstanceDestroyed, nil, nil, 0U,
-                        0U);
-      }
+      LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventInstanceDestroyed, nil,
+                              nil, 0U, 0U);
     }
     free(self->_video);
     self->_video = NULL;
     free(self->_audio);
     self->_audio = NULL;
-    if (self->_observer != nil) {
-      self->_observer(LFHostSessionEventOutputBuffersReleased, nil, nil, 0U,
-                      0U);
-    }
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventOutputBuffersReleased, nil,
+                            nil, 0U, 0U);
 #if defined(LF_HOST_SESSION_TESTING)
     @synchronized(self) {
       self->_testingProfileMutation = nil;

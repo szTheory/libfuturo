@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFDisplayAdapter.h"
 #import "LFHost.h"
+#import "LFHostSessionTesting.h"
 
 #import <QuartzCore/QuartzCore.h>
 
