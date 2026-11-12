@@ -5,18 +5,18 @@ milestone_name: PAL Playback in the Browser Host
 current_phase: 6
 current_phase_name: Multi-Profile Browser Consumer
 status: executing
-stopped_at: Completed 06-01-PLAN.md
-last_updated: "2026-11-12T02:10:03.217Z"
+stopped_at: Completed 06-02-PLAN.md
+last_updated: "2026-11-12T03:07:17.626Z"
 last_activity: 2026-11-12
-last_activity_desc: Phase 6 execution started
-state_head: 2e6f3f51b6cc2dd599ba938edded27549b6fc02b
+last_activity_desc: Completed plan 06-02; plan 06-03 is next
+state_head: 3fed3d9d3aec1b7a7cdb9d366132e8637c724313
 progress:
   total_phases: 2
   completed_phases: 0
   total_plans: 3
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
-current_plan: 2
+current_plan: 3
 ---
 
 # Project State
@@ -31,21 +31,22 @@ See: [shared PROJECT.md](../../PROJECT.md), [product direction](../../PRODUCT-RO
 ## Current Position
 
 Phase: 6 (Multi-Profile Browser Consumer) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
-Last activity: 2026-11-11 — Phase 6 execution started
+Last activity: 2026-11-12 — Completed 06-02-PLAN.md
 
 Progress: [░░░░░░░░░░] 0%
 
 
 ## Performance Metrics
 
-Plan 06-01's relocated package and consumer-only build checks have run; no v2.1 browser scenarios have run yet. Historical v2.0 local evidence passed 274/274 preflight checks and all eight pinned Chrome scenarios on attempt one: 151.783 seconds total, including 151.378 seconds in Docker; scenario execution took 72.669 seconds and overlaps with the Docker timing. See [the archived v2.0 audit](milestones/v2.0-MILESTONE-AUDIT.md). These historical local timings do not establish a current hosted bottleneck or justify another job, cache, shard, retry or timeout change.
+Plan 06-01's relocated package and consumer-only build checks passed. Plan 06-02's current-source host contracts passed 236/236 focused Node VM/qualification tests, including the PAL raster, cadence/audio bounds, no-storage gate, stale profile transitions, and NTSC regressions. This controlled bridge evidence does not prove the relocated Wasm consumer or pinned Chrome path; that is the remaining 06-03 check. Historical v2.0 local evidence passed 274/274 preflight checks and all eight pinned Chrome scenarios on attempt one: 151.783 seconds total, including 151.378 seconds in Docker; scenario execution took 72.669 seconds and overlaps with the Docker timing. See [the archived v2.0 audit](milestones/v2.0-MILESTONE-AUDIT.md). These historical local timings do not establish a current hosted bottleneck or justify another job, cache, shard, retry or timeout change.
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 6 P1 | 29 min | 2 tasks | 11 files |
+| Phase 6 P2 | 55 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -93,12 +94,12 @@ Plan 06-01's relocated package and consumer-only build checks have run; no v2.1 
 
 ### Pending Todos
 
-Phase 6 discussion/planning and implementation are next. Phase 7 follows with actual PAL browser qualification, old-build save refusal/preservation, NTSC persistence regression and guidance. No v2.1 implementation or verification is complete.
+Plan 06-03 remains: exercise the changed consumer through relocated C/Wasm artifacts and the pinned local browser route, then record the actual source/build/browser evidence. Phase 7 follows with final PAL/NTSC save journeys, old-build refusal/preservation, and guidance. HOST-06/07/08 remain pending phase-level acceptance until the installed-consumer evidence is in.
 
 ### Blockers/Concerns
 
 - No current-source v2.1 hosted run or authorized exact source/ref/workflow mapping exists; this checkout has no configured Git remote and branch-protection enforcement remains unverified. Preserve hosted status as pending, do not repeat unchanged discovery, and continue local implementation/qualification.
-- Current browser evidence remains historical v1.9/v2.0 Muhtari v0.11.1 NTSC on the pinned Chrome Linux/amd64 row. Muhtari v0.12.0 and PAL browser behavior are unrun. Storage remains best-effort and user-clearable; crash/power-loss recovery, eviction resistance, private-mode retention and other browsers remain unqualified.
+- Current source has v2.1 host VM contracts for Muhtari v0.12.0, but the relocated installed consumer and PAL path in pinned Chrome remain unrun until 06-03. Historical v1.9/v2.0 runtime evidence remains Muhtari v0.11.1 NTSC on the pinned Chrome Linux/amd64 row. Storage remains best-effort and user-clearable; crash/power-loss recovery, eviction resistance, private-mode retention and other browsers remain unqualified.
 - The old-build save edge requires actual automated refusal/preservation coverage; the current single-row-per-content schema does not provide migration or coexistence. No maintainer UAT is planned.
 - Machine-state v1.9, core-profiles v1.0 native Linux/hosted gates and the Nesturbator v1.3 release gate remain independent; they do not block the selected browser work.
 
@@ -116,15 +117,15 @@ Phase 6 discussion/planning and implementation are next. Phase 7 follows with ac
 
 ## Session Continuity
 
-Last session: 2026-11-12T02:10:03.173Z
-Stopped at: Completed 06-01-PLAN.md
+Last session: 2026-11-12T03:07:17.560Z
+Stopped at: Completed 06-02-PLAN.md
 Resume file: None
 
 Next actor: The orchestrator continues autonomously; no user action is needed for discussion defaults, implementation or automated verification within this milestone.
-Next command: `$gsd-autonomous --from 6 --ws browser-host` — discuss, plan, implement and verify the two v2.1 phases while preserving real hosted/source-ref and release gates.
+Next command: `$gsd-execute-phase 6 --ws browser-host` — execute Phase 6 Plan 06-03 against the relocated consumer and pinned local browser, preserving hosted status as pending until exact source/ref/workflow authorization exists.
 Durability: v1.9/v2.0 evidence remains archived under `milestones/`. v2.1 requirements, research synthesis, roadmap and current position are on disk; the orchestrator owns the milestone-start commit. No software tag or release has been created.
 
 ## Operator Next Steps
 
 
-- Continue Phase 6 through the autonomous workflow; preserve unrelated workstream gates and untracked artifacts.
+- Continue with Phase 6 Plan 06-03; keep hosted CI pending until the exact authorized source/ref/workflow mapping is available.
