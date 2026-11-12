@@ -818,9 +818,51 @@ async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
         initialProfile.active_video_width !== 320 || initialProfile.active_video_height !== 242) {
       throw new Error("host-tracer did not begin on the exact NTSC profile");
     }
+    const stopScrolled = await evaluate(cdp, `(() => {
+      const button = document.querySelector("#stop-session");
+      if (!button) return false;
+      button.scrollIntoView({ block: "center", inline: "nearest", behavior: "auto" });
+      return true;
+    })()`);
+    if (stopScrolled !== true) throw new Error("host-tracer Stop control is unavailable");
+    const stopControl = await evaluate(cdp, `(() => {
+      const button = document.querySelector("#stop-session");
+      if (!button) return null;
+      const rect = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      return {
+        disabled: button.disabled,
+        visible: rect.width > 0 && rect.height > 0 &&
+          style.display !== "none" && style.visibility !== "hidden",
+        inViewport: rect.right > 0 && rect.bottom > 0 &&
+          rect.left < innerWidth && rect.top < innerHeight,
+      };
+    })()`);
+    if (!stopControl || stopControl.disabled !== false || stopControl.visible !== true ||
+        stopControl.inViewport !== true) {
+      throw new Error("host-tracer Stop control is not visible and enabled");
+    }
     await clickTrusted(cdp, "#stop-session");
-    const ntscStopped = await waitForValue(cdp, "window.LibFuturoHost.report()",
-      value => value.stopped && !value.started, "initial NTSC stop before profile transition");
+    let ntscStopped;
+    try {
+      ntscStopped = await waitForValue(cdp, "window.LibFuturoHost.report()",
+        value => value.stopped && !value.started, "initial NTSC stop before profile transition");
+    } catch (error) {
+      error.runtimeDiagnostics = await evaluate(cdp, `(() => {
+        const host = window.LibFuturoHost.report();
+        const button = document.querySelector("#stop-session");
+        return {
+          started: host.started,
+          stopped: host.stopped,
+          paused: host.paused,
+          runtimeError: host.runtime_error,
+          progress: host.progress,
+          stopDisabled: button?.disabled ?? null,
+          activeElement: document.activeElement?.id ?? null,
+        };
+      })()`).catch(() => null);
+      throw error;
+    }
     if (ntscStopped.active_profile_id !== SUPPORTED_PROFILE_CONFIGURATIONS[0].profile) {
       throw new Error("initial NTSC session did not stop on its selected profile");
     }

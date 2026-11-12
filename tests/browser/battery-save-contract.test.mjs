@@ -1913,6 +1913,17 @@ test("host-content retry brings the Start control into view and diagnoses an unh
   assert.match(route, /error\.runtimeDiagnostics = \{[\s\S]{0,500}before_click: retryStartBefore/);
 });
 
+test("host tracer scrolls and verifies the enabled Stop control before profile transition", () => {
+  const routeStart = browserCdpSource.indexOf("async function runHostTracer(");
+  const routeEnd = browserCdpSource.indexOf("\nasync function runHostInput(", routeStart);
+  assert.ok(routeStart >= 0 && routeEnd > routeStart, "host-tracer route is present");
+  const route = browserCdpSource.slice(routeStart, routeEnd);
+  assert.match(route, /#stop-session[\s\S]{0,400}scrollIntoView/);
+  assert.match(route, /if \(!stopControl \|\| stopControl\.disabled !== false \|\| stopControl\.visible !== true \|\|\s*stopControl\.inViewport !== true\)/);
+  assert.ok(route.indexOf("stopControl.inViewport !== true") < route.indexOf('clickTrusted(cdp, "#stop-session")'),
+    "Stop click follows the visible, enabled, in-viewport guard");
+});
+
 test("host-content storage privacy permits only the expected battery-save database", () => {
   const routeStart = browserCdpSource.indexOf("async function runHostContent(");
   const routeEnd = browserCdpSource.indexOf("\nasync function stopBrowser(", routeStart);
