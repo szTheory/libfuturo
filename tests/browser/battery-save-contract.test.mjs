@@ -253,16 +253,37 @@ function makeIndexedDb(log) {
 }
 
 class FakeAudioContext {
-  constructor({ sampleRate }) {
+  constructor({ sampleRate }, controls = null) {
     this.sampleRate = sampleRate;
     this.state = "suspended";
     this.currentTime = 0;
     this.destination = {};
+    this.controls = controls;
+    this.listeners = new Map();
+    this.resumeCalls = 0;
+    this.suspendCalls = 0;
   }
 
-  async resume() { this.state = "running"; }
-  async suspend() { this.state = "suspended"; }
-  addEventListener() {}
+  async resume() {
+    this.resumeCalls += 1;
+    if (this.controls?.holdNextResume) {
+      this.controls.holdNextResume = false;
+      this.controls.resumeStarted = true;
+      await new Promise(resolve => { this.controls.releaseResume = resolve; });
+    }
+    this.state = "running";
+    for (const listener of this.listeners.get("statechange") ?? []) listener();
+  }
+  async suspend() {
+    this.suspendCalls += 1;
+    this.state = "suspended";
+    for (const listener of this.listeners.get("statechange") ?? []) listener();
+  }
+  addEventListener(name, listener) {
+    const listeners = this.listeners.get(name) ?? [];
+    listeners.push(listener);
+    this.listeners.set(name, listeners);
+  }
   createAnalyser() {
     return {
       fftSize: 0,
@@ -304,8 +325,10 @@ function makeBridge(log, {
   let contentLength = 0;
   let mediaIdentitySeeded = false;
   let importHadMediaIdentity = false;
+  let importCalls = 0;
   let lastAudioOracleValid = false;
   let selectedProfileIndex = 0;
+  let profileSelectCalls = 0;
   let profileVideoWidth = 320;
   let profileQueryCount = 0;
   let mediaCopyCalls = 0;
@@ -358,6 +381,7 @@ function makeBridge(log, {
     _lfweb_profile_matches: () => { profileQueryCount += 1; return 1; },
     _lfweb_profile_query_count: () => profileQueryCount,
     _lfweb_select_profile(index) {
+      profileSelectCalls += 1;
       log.push(`profile:${index}`);
       if (index !== 0 && index !== 1) return 2;
       if (index !== selectedProfileIndex) {
@@ -439,6 +463,7 @@ function makeBridge(log, {
     _lfweb_media_generation_high: () => { enterMediaApi("generation-high"); return 0; },
     _lfweb_media_buffer: () => { enterMediaApi("buffer"); return mediaPointer; },
     _lfweb_import_media(pointer, extent) {
+      importCalls += 1;
       enterMediaApi("import");
       log.push("import");
       importHadMediaIdentity = mediaIdentitySeeded;
@@ -471,6 +496,8 @@ function makeBridge(log, {
     _test_forbid_unsupported_media_calls(value) { forbidUnsupportedMediaCalls = value; },
     _test_set_profile_video_width(value) { profileVideoWidth = value; },
     _test_destroy_calls: () => destroyCalls,
+    _test_profile_select_calls: () => profileSelectCalls,
+    _test_import_calls: () => importCalls,
     _test_input_calls: () => [...inputCalls],
   };
   Object.defineProperty(bridge, "_contentLength", { get: () => contentLength });
@@ -481,6 +508,12 @@ function makeBridge(log, {
 function makeHarness(bridgeOptions = {}) {
   const log = [];
   const indexedDB = makeIndexedDb(log);
+  const audioControls = {
+    holdNextResume: false,
+    resumeStarted: false,
+    releaseResume: null,
+    contexts: [],
+  };
   const ids = ["profile-select", "pal-save-unavailable", "content-file", "start-session", "pause-session", "stop-session",
     "start-without-saving", "stop-warning", "empty-state", "status", "playfield", "result", "delete-save"];
   const elements = new Map(ids.map(id => [`#${id}`, new Element(id)]));
@@ -520,6 +553,12 @@ function makeHarness(bridgeOptions = {}) {
     },
   };
   const bridge = makeBridge(log, bridgeOptions);
+  class HarnessAudioContext extends FakeAudioContext {
+    constructor(options) {
+      super(options, audioControls);
+      audioControls.contexts.push(this);
+    }
+  }
   const animationFrames = new Map();
   let nextAnimationHandle = 1;
   const context = vm.createContext({
@@ -527,7 +566,7 @@ function makeHarness(bridgeOptions = {}) {
     document,
     Module: bridge,
     navigator: { userActivation: { isActive: true } },
-    AudioContext: FakeAudioContext,
+    AudioContext: HarnessAudioContext,
     performance: { now: () => 1 },
     requestAnimationFrame: callback => {
       const handle = nextAnimationHandle++;
@@ -559,7 +598,7 @@ function makeHarness(bridgeOptions = {}) {
     callback(timestampMs);
     return true;
   }
-  return { bridge, document, elements, indexedDB, log, window, runFrame };
+  return { audioControls, bridge, document, elements, indexedDB, log, window, runFrame };
 }
 
 const settledSaveStatuses = new Set(["saved", "failed", "unavailable", "conflict", "uncertain"]);
@@ -571,6 +610,25 @@ async function waitForHost(harness, predicate, description) {
     if (predicate(report)) return report;
   }
   assert.fail(`timed out waiting for ${description}: ${JSON.stringify(harness.window.LibFuturoHost.report())}`);
+}
+
+function chooseProfile(harness, index) {
+  const selector = harness.elements.get("#profile-select");
+  selector.value = String(index);
+  selector.dispatch("change", { target: selector });
+}
+
+async function loadContent(harness, bytes = Uint8Array.of(1, 2, 3)) {
+  beginContentSelection(harness, bytes);
+  await waitForHost(harness, selectionFinished, "content selection");
+}
+
+function beginContentSelection(harness, bytes = Uint8Array.of(1, 2, 3)) {
+  harness.elements.get("#content-file").files = [{
+    size: bytes.length,
+    async arrayBuffer() { return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength); },
+  }];
+  harness.elements.get("#content-file").dispatch("change");
 }
 
 function selectionFinished(host) {
@@ -811,6 +869,208 @@ test("PAL keeps rational no-catch-up cadence and accepts the active audio maximu
   await waitForHost(overflow,
     host => host.lifecycle.includes("start-failed"), "963-sample PAL bound refusal");
   assert.equal(overflow.window.LibFuturoHost.report().started, false);
+});
+
+test("profile changes require a stopped guest and discard loaded or stopped session state", async () => {
+  const ready = makeHarness({ generatedFixtureLoaded: false });
+  await loadContent(ready);
+  const selectCalls = ready.bridge._test_profile_select_calls();
+  const destroysBeforeSameProfile = ready.bridge._test_destroy_calls();
+  chooseProfile(ready, 0);
+  assert.equal(ready.bridge._test_profile_select_calls(), selectCalls,
+    "same-profile selection does not reconfigure the bridge");
+  assert.equal(ready.bridge._test_destroy_calls(), destroysBeforeSameProfile,
+    "same-profile selection retains the loaded guest");
+  chooseProfile(ready, 1);
+  assert.equal(ready.bridge._test_destroy_calls(), destroysBeforeSameProfile + 1,
+    "a loaded old instance is destroyed exactly once");
+  assert.equal(ready.bridge._lfweb_selected_profile_index(), 1);
+  assert.equal(ready.elements.get("#content-file").value, "");
+  assert.equal(ready.window.LibFuturoHost.report().content_loaded, false);
+  assert.equal(ready.window.LibFuturoHost.report().battery_save_acknowledged_revision, 0);
+  assert.equal(ready.elements.get("#playfield").height, 292);
+  chooseProfile(ready, 0);
+  assert.equal(ready.bridge._test_destroy_calls(), destroysBeforeSameProfile + 1,
+    "returning to NTSC without a loaded guest does not destroy twice");
+  ready.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  assert.equal(ready.window.LibFuturoHost.report().started, false,
+    "every profile change requires a new content selection");
+
+  const stopped = makeHarness({ generatedFixtureLoaded: false });
+  await loadContent(stopped);
+  stopped.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  await waitForHost(stopped, host => host.started && host.progress === 1, "stopped-transition first frame");
+  assert.equal(stopped.elements.get("#profile-select").disabled, true);
+  chooseProfile(stopped, 1);
+  assert.equal(stopped.bridge._lfweb_selected_profile_index(), 0,
+    "a synthetic running-state change cannot change the bridge profile");
+  assert.equal(stopped.elements.get("#profile-select").value, "0");
+  stopped.elements.get("#pause-session").dispatch("click");
+  assert.equal(stopped.window.LibFuturoHost.report().paused, true);
+  assert.equal(stopped.elements.get("#profile-select").disabled, true);
+  chooseProfile(stopped, 1);
+  assert.equal(stopped.bridge._lfweb_selected_profile_index(), 0,
+    "a synthetic paused-state change cannot change the bridge profile");
+  stopped.elements.get("#stop-session").dispatch("click");
+  const destroyedAtStop = stopped.bridge._test_destroy_calls();
+  chooseProfile(stopped, 1);
+  assert.equal(stopped.bridge._test_destroy_calls(), destroyedAtStop,
+    "switching after Stop does not destroy the already-destroyed guest");
+  assert.equal(stopped.window.LibFuturoHost.report().content_loaded, false);
+  assert.equal(stopped.elements.get("#profile-select").disabled, false);
+});
+
+test("profile change invalidates an unresolved file read before it can load content", async () => {
+  const harness = makeHarness();
+  const bytes = Uint8Array.of(9, 8, 7);
+  let readStarted = false;
+  let releaseRead;
+  harness.elements.get("#content-file").files = [{
+    size: bytes.length,
+    arrayBuffer() {
+      readStarted = true;
+      return new Promise(resolve => { releaseRead = () => resolve(bytes.buffer); });
+    },
+  }];
+  harness.elements.get("#content-file").dispatch("change");
+  for (let index = 0; index < 200 && !readStarted; index += 1) {
+    await new Promise(resolve => setTimeout(resolve, 2));
+  }
+  assert.equal(readStarted, true, "the test holds an actual File.arrayBuffer operation");
+  chooseProfile(harness, 1);
+  releaseRead();
+  await waitForHost(harness, selectionFinished, "stale file read completion");
+  assert.equal(harness.bridge._lfweb_selected_profile_index(), 1);
+  assert.equal(harness.bridge._lfweb_content_loaded(), 0);
+  assert.equal(harness.bridge._lfweb_advance_call_count(), 0);
+  assert.equal(harness.window.LibFuturoHost.report().last_selection, "profile-changed");
+});
+
+test("stale content digest cannot create an NTSC store after a PAL switch", async () => {
+  const harness = makeHarness();
+  let digestStarted = false;
+  let releaseDigest;
+  let storeCreations = 0;
+  harness.window.LibFuturoBatterySaves.digestContent = () => {
+    digestStarted = true;
+    return new Promise(resolve => { releaseDigest = () => resolve("sha256:held-old-ntsc-digest"); });
+  };
+  harness.window.LibFuturoBatterySaves.createStore = () => {
+    storeCreations += 1;
+    throw new Error("stale digest must not create storage");
+  };
+  beginContentSelection(harness);
+  for (let index = 0; index < 200 && !digestStarted; index += 1) {
+    await new Promise(resolve => setTimeout(resolve, 2));
+  }
+  assert.equal(digestStarted, true, "the NTSC identity digest is held at its asynchronous boundary");
+  chooseProfile(harness, 1);
+  releaseDigest();
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(harness.bridge._lfweb_selected_profile_index(), 1);
+  assert.equal(harness.bridge._test_destroy_calls(), 1);
+  assert.equal(harness.indexedDB.openCalls, 0);
+  assert.equal(storeCreations, 0);
+  assert.equal(harness.window.LibFuturoHost.report().content_loaded, false);
+});
+
+test("stale restore validation cannot import old NTSC media into the selected PAL profile", async () => {
+  const harness = makeHarness();
+  const bytes = Uint8Array.of(4, 5, 6);
+  const saved = await makeSavedRow(bytes);
+  let validateStarted = false;
+  let releaseValidation;
+  let storeCreations = 0;
+  harness.window.LibFuturoBatterySaves.createStore = () => {
+    storeCreations += 1;
+    return {
+      async lookup() { return saved.row; },
+      validate() {
+        validateStarted = true;
+        return new Promise(resolve => { releaseValidation = () => resolve(true); });
+      },
+    };
+  };
+  beginContentSelection(harness, bytes);
+  for (let index = 0; index < 200 && !validateStarted; index += 1) {
+    await new Promise(resolve => setTimeout(resolve, 2));
+  }
+  assert.equal(validateStarted, true, "the restore payload validation is held");
+  chooseProfile(harness, 1);
+  const mediaApiCallsAfterSwitch = harness.bridge._test_media_api_calls();
+  releaseValidation();
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(harness.bridge._lfweb_selected_profile_index(), 1);
+  assert.equal(harness.bridge._test_import_calls(), 0,
+    "old restore bytes never enter the new profile");
+  assert.equal(harness.bridge._test_destroy_calls(), 1);
+  assert.equal(harness.indexedDB.openCalls, 0);
+  assert.deepEqual(harness.bridge._test_media_api_calls(), mediaApiCallsAfterSwitch,
+    "the stale restore continuation enters no media API after the switch");
+  assert.equal(storeCreations, 1);
+  assert.equal(harness.window.LibFuturoHost.report().battery_save_status, "unavailable");
+});
+
+test("a pending AudioContext resume cannot start the old guest after profile change", async () => {
+  const harness = makeHarness({ generatedFixtureLoaded: false });
+  await loadContent(harness);
+  harness.audioControls.holdNextResume = true;
+  harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  for (let index = 0; index < 200 && !harness.audioControls.resumeStarted; index += 1) {
+    await new Promise(resolve => setTimeout(resolve, 2));
+  }
+  assert.equal(harness.audioControls.resumeStarted, true, "audio resume is held before guest start");
+  const oldAudio = harness.audioControls.contexts[0];
+  chooseProfile(harness, 1);
+  harness.audioControls.releaseResume();
+  for (let index = 0; index < 200 && oldAudio.state !== "running"; index += 1) {
+    await new Promise(resolve => setTimeout(resolve, 2));
+  }
+  assert.equal(harness.window.LibFuturoHost.report().started, false);
+  assert.equal(harness.bridge._lfweb_advance_call_count(), 0);
+  assert.equal(oldAudio.state, "suspended",
+    "the stale resume is retired after its promise settles");
+  assert.equal(harness.window.LibFuturoHost.report().audio_context_state, "none",
+    "the old context is detached from the new profile session");
+  assert.equal(harness.window.LibFuturoHost.report().audio_resume_pending, false);
+});
+
+test("late NTSC save completion cannot acknowledge or clear the new PAL state", async () => {
+  const harness = makeHarness({ generatedFixtureLoaded: false });
+  await loadContent(harness);
+  harness.indexedDB.holdNextWriteComplete = true;
+  harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  await waitForHost(harness,
+    host => host.battery_save_write_in_flight && harness.indexedDB.transactionEvents.some(event => event.type === "hold"),
+    "held NTSC save transaction");
+  harness.elements.get("#stop-session").dispatch("click");
+  chooseProfile(harness, 1);
+  assert.equal(harness.window.LibFuturoHost.report().battery_save_status, "unavailable");
+  assert.equal(harness.window.LibFuturoHost.report().battery_save_acknowledged_revision, 0);
+  const opensAfterSwitch = harness.indexedDB.openCalls;
+  const eventsAtSwitch = harness.indexedDB.transactionEvents.length;
+  harness.indexedDB.releaseWriteComplete();
+  const heldWrite = harness.indexedDB.transactionEvents.find(event => event.type === "hold");
+  for (let index = 0; index < 200 && !harness.indexedDB.transactionEvents.some(
+    event => event.type === "complete" && event.id === heldWrite?.id,
+  ); index += 1) {
+    await new Promise(resolve => setTimeout(resolve, 2));
+  }
+  await new Promise(resolve => setTimeout(resolve, 25));
+  const report = harness.window.LibFuturoHost.report();
+  assert.equal(report.active_profile_id, "muhtari-pal-v1");
+  assert.equal(report.battery_save_status, "unavailable");
+  assert.equal(report.battery_save_acknowledged_revision, 0);
+  assert.equal(report.battery_save_write_in_flight, false);
+  const completionEvents = harness.indexedDB.transactionEvents.slice(eventsAtSwitch);
+  assert.ok(harness.indexedDB.openCalls >= opensAfterSwitch,
+    "a write already underway may finish its own required fresh readback");
+  assert.equal(completionEvents.some(event => event.type === "put" || event.type === "delete"), false,
+    "the old completion starts no further mutating storage work");
+  assert.equal(completionEvents.filter(event => event.type === "begin").every(event => event.mode === "readonly"), true,
+    "only the in-flight replacement's readback can begin after the switch");
+  assert.equal(harness.indexedDB.rows.size, 1,
+    "the already committed NTSC row is preserved by PAL cleanup");
 });
 
 test("generated-fixture PCM oracle is selected by exact bytes and reset on each load", () => {
