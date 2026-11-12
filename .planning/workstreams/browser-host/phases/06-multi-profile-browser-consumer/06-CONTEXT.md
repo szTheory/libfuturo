@@ -20,7 +20,7 @@ Phase 6 establishes focused consumer behavior. Phase 7 owns the final canonical 
 
 ### Profile changes and host behavior
 - **D-03:** Disable profile selection while running or paused. When stopped, switching profiles destroys the old instance exactly once, invalidates callbacks, clears loaded content and persistence state, stops audio and discards queued samples, resets cadence phase, clears/recreates canvas and image storage, and requires fresh content selection.
-- **D-04:** Derive geometry, cadence, audio limits, and input availability from validated public metadata. Use the existing maximum-capacity buffers for the two supported profiles (320×292 pixels and 962 audio samples), while enforcing the selected profile's active extents. Respect PAL's `0x10` joystick input mask and ignore unsupported keys. Browser animation callbacks schedule work; they are not evidence of physical display cadence.
+- **D-04:** Derive geometry, cadence, audio limits, and input availability from validated public metadata. Use the existing maximum-capacity buffers for the two supported profiles (320×292 pixels and 962 audio samples), while enforcing the selected profile's active extents. Validate PAL's public `input_mask` as `0x0000F1F1`; the browser may offer/test its currently accepted `0x10` joystick subset, and must never treat that subset as the full public mask. Browser animation callbacks schedule work; they are not evidence of physical display cadence.
 - **D-05:** Branch on PAL's no-media capability before media copy, save identity construction, restore lookup, and IndexedDB open/access. Keep save controls visible but disabled with a plain explanation that battery saves are unavailable for PAL. Keep browser machine snapshots unsupported.
 
 ### PAL pixel colors and licensing
@@ -29,7 +29,7 @@ Phase 6 establishes focused consumer behavior. Phase 7 owns the final canonical 
 
 ### Save compatibility and verification
 - **D-08:** Preserve same-content v0.11.1 IndexedDB rows and the existing explicit choices to start without saving or delete the selected incompatible row. Never automatically migrate, overwrite, or delete. After explicit deletion, retain proof that the v0.12.0 NTSC save/reload path works; this end-to-end compatibility journey belongs to Phase 7.
-- **D-09:** Add focused deterministic checks for profile identity/query, validation before reads/advance, session reset, geometry/canvas recreation, cadence/sample bounds, PAL input mask and palette, and zero PAL media/IndexedDB operations. Keep Phase 7's single unfiltered canonical route at the actual relocated consumer and pinned Chrome boundary; do not repeat it for planning-record reconciliation.
+- **D-09:** Add focused deterministic checks for profile identity/query, validation before reads/advance, session reset, geometry/canvas recreation, cadence/sample bounds, the exact public PAL input mask plus browser offered-key subset, PAL palette, and zero PAL media/IndexedDB operations. Keep Phase 7's single unfiltered canonical route at the actual relocated consumer and pinned Chrome boundary; do not repeat it for planning-record reconciliation.
 - **D-10:** Keep the existing browser row and single workflow job. Add no dependency, duplicate job, scenario retry, cache, shard, or timeout change without measured evidence that it improves the current critical path while preserving the same route and artifact gates.
 
 ### Role review synthesized in auto discussion
@@ -55,9 +55,11 @@ Phase 6 establishes focused consumer behavior. Phase 7 owns the final canonical 
 - `.planning/workstreams/browser-host/ROADMAP.md` — accepted phase boundaries, success criteria, and hosted/release gates.
 - `.planning/workstreams/browser-host/milestones/v2.1-MILESTONE-CONTEXT.md` — milestone alternatives, exact identities, save compatibility, and verification boundary.
 - `.planning/WORKFLOW.md` — standing autonomous progress, external-gate, verification, CI-efficiency, and release defaults.
+- `CMakeLists.txt` and `cmake/libfuturoWebConfig.cmake.in` — Web package identity, fingerprint inputs, and installed metadata.
 
 ### Existing consumer and verification
 - `tests/web-consumer/consumer.c` — installed public C consumer and profile/configuration queries.
+- `src/muhtari_adapter.c` and `tests/installed-consumer/muhtari_pal_oracle.h` — exact PAL public input mask (`0x0000F1F1`) and independent PAL fixture oracle; `0x10` is one tested input bit.
 - `tests/web-consumer/consumer-host.js` — browser host, NTSC palette, rendering, pacing, audio, input, and persistence seams.
 - `tests/web-consumer/consumer.html` — browser controls and canvas.
 - `scripts/check-browser-package.sh` — canonical package/browser validation command.
