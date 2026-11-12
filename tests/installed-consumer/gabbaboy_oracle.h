@@ -1,0 +1,112 @@
+#ifndef LIBFUTURO_TESTS_INSTALLED_CONSUMER_GABBABOY_ORACLE_H
+#define LIBFUTURO_TESTS_INSTALLED_CONSUMER_GABBABOY_ORACLE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#define LF_GABBABOY_EXPECTED_FRAME_WIDTH 160U
+#define LF_GABBABOY_EXPECTED_FRAME_HEIGHT 144U
+#define LF_GABBABOY_EXPECTED_FIRST_FRAME_HALF_DOTS UINT64_C(132624)
+#define LF_GABBABOY_EXPECTED_FRAME_INTERVAL_HALF_DOTS UINT64_C(140448)
+#define LF_GABBABOY_EXPECTED_FIRST_AUDIO_FRAMES 803U
+#define LF_GABBABOY_EXPECTED_SECOND_AUDIO_FRAMES 804U
+#define LF_GABBABOY_EXPECTED_LEFT_SAMPLE_7 INT16_C(3136)
+
+/* Independent image derivation: tile 1 is 16 bytes of $AA, so both bitplanes
+ * alternate set/clear horizontally. The base BGP=$E4 maps colors identically.
+ * In the STOP fixture BGP=$E1 maps color 3 to shade 3 and color 0 to shade 1. */
+static inline uint8_t lf_gabbaboy_expected_pixel_base(size_t x, size_t y) {
+  return x < 8U && y < 8U && (x & 1U) == 0U ? 3U : 0U;
+}
+
+static inline uint8_t lf_gabbaboy_expected_pixel_after_stop(size_t x, size_t y) {
+  if (x < 8U && y < 8U && (x & 1U) == 0U) {
+    return 3U;
+  }
+  return 1U;
+}
+
+static inline int lf_gabbaboy_frame_matches_expected(
+    const uint8_t *pixels, size_t pitch_bytes,
+    uint8_t (*expected_pixel)(size_t x, size_t y)) {
+  if (pixels == NULL || pitch_bytes < LF_GABBABOY_EXPECTED_FRAME_WIDTH) {
+    return 0;
+  }
+  for (size_t y = 0U; y < LF_GABBABOY_EXPECTED_FRAME_HEIGHT; ++y) {
+    for (size_t x = 0U; x < LF_GABBABOY_EXPECTED_FRAME_WIDTH; ++x) {
+      if (pixels[y * pitch_bytes + x] != expected_pixel(x, y)) {
+        return 0;
+      }
+    }
+  }
+  return 1;
+}
+
+static inline int lf_gabbaboy_frame_matches_base(const uint8_t *pixels,
+                                                 size_t pitch_bytes) {
+  return lf_gabbaboy_frame_matches_expected(
+      pixels, pitch_bytes, lf_gabbaboy_expected_pixel_base);
+}
+
+static inline int lf_gabbaboy_frame_matches_after_stop(
+    const uint8_t *pixels, size_t pitch_bytes) {
+  return lf_gabbaboy_frame_matches_expected(
+      pixels, pitch_bytes, lf_gabbaboy_expected_pixel_after_stop);
+}
+
+static inline int lf_gabbaboy_frame_follows(
+    uint64_t previous_generation, uint64_t current_generation,
+    uint64_t previous_completion_half_dots,
+    uint64_t current_completion_half_dots,
+    uint64_t expected_interval_half_dots) {
+  return current_generation == previous_generation + 1U &&
+         current_completion_half_dots > previous_completion_half_dots &&
+         current_completion_half_dots - previous_completion_half_dots ==
+             expected_interval_half_dots;
+}
+
+static inline uint8_t lf_gabbaboy_expected_input_pixel(size_t button_index,
+                                                        size_t x,
+                                                        size_t y) {
+  if (x >= button_index * 8U && x < (button_index + 1U) * 8U &&
+      y < 8U && ((x - button_index * 8U) & 1U) == 0U) {
+    return 3U;
+  }
+  return 0U;
+}
+
+static inline int lf_gabbaboy_input_frame_matches(const uint8_t *pixels,
+                                                   size_t pitch_bytes,
+                                                   size_t button_index) {
+  if (pixels == NULL || pitch_bytes < LF_GABBABOY_EXPECTED_FRAME_WIDTH ||
+      button_index >= 8U) {
+    return 0;
+  }
+  for (size_t y = 0U; y < LF_GABBABOY_EXPECTED_FRAME_HEIGHT; ++y) {
+    for (size_t x = 0U; x < LF_GABBABOY_EXPECTED_FRAME_WIDTH; ++x) {
+      if (pixels[y * pitch_bytes + x] !=
+          lf_gabbaboy_expected_input_pixel(button_index, x, y)) {
+        return 0;
+      }
+    }
+  }
+  return 1;
+}
+
+static inline int lf_gabbaboy_all_inputs_frame_matches(const uint8_t *pixels,
+                                                        size_t pitch_bytes) {
+  if (pixels == NULL || pitch_bytes < LF_GABBABOY_EXPECTED_FRAME_WIDTH) {
+    return 0;
+  }
+  for (size_t y = 0U; y < LF_GABBABOY_EXPECTED_FRAME_HEIGHT; ++y) {
+    for (size_t x = 0U; x < LF_GABBABOY_EXPECTED_FRAME_WIDTH; ++x) {
+      const uint8_t expected = x < 64U && y < 8U && (x & 1U) == 0U ? 3U : 0U;
+      if (pixels[y * pitch_bytes + x] != expected) {
+        return 0;
+      }
+    }
+  }
+  return 1;
+}
+
+#endif
