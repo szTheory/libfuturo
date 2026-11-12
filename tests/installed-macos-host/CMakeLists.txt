@@ -157,7 +157,8 @@ target_compile_options(installed_macos_host PRIVATE
 )
 target_compile_definitions(installed_macos_host PRIVATE
   LF_MACOS_HOST_TESTING=1
-  LF_HOST_SESSION_TESTING=1)
+  LF_HOST_SESSION_TESTING=1
+  LF_AUDIO_OUTPUT_TESTING=1)
 target_include_directories(installed_macos_host PRIVATE
   "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
   "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -284,6 +285,7 @@ add_executable(host_timing LFHostTimingTests.m
   "${LF_MACOS_HOST_SESSION_SOURCE}"
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}")
 target_compile_definitions(host_timing PRIVATE LF_HOST_SESSION_TESTING=1)
+target_compile_definitions(host_timing PRIVATE LF_AUDIO_OUTPUT_TESTING=1)
 target_sources(host_timing PRIVATE "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
@@ -329,6 +331,7 @@ target_compile_options(host_display PRIVATE
 add_executable(host_audio LFHostAudioTests.m
   "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
+target_compile_definitions(host_audio PRIVATE LF_AUDIO_OUTPUT_TESTING=1)
 target_link_libraries(host_audio PRIVATE
   "${FOUNDATION_FRAMEWORK}"
   "${AVFAUDIO_FRAMEWORK}"

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFAudioOutput.h"
+#import "LFAudioOutputTesting.h"
 
 #include "LFAudioBufferPool.h"
 
