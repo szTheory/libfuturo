@@ -292,7 +292,7 @@ test("documentation controls reject one-fault identity, link, and scope drift", 
   const changedCore = readInputs();
   changedCore["scripts/check-browser-package.sh"] =
     changedCore["scripts/check-browser-package.sh"].replace(
-      "-DEXPECTED_MUHTARI_SOURCE_REVISION=d58f125297c4d63a7a8108112a5eafff6f53a76a",
+      "-DEXPECTED_MUHTARI_SOURCE_REVISION=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
       "-DEXPECTED_MUHTARI_SOURCE_REVISION=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     );
   assert.ok(validateDocumentation(changedCore).some(error => error.includes("core source revision")),

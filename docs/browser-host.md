@@ -44,11 +44,18 @@ and `--scenario=<name>` for diagnosis. These are diagnostic-only focused modes
 and do not replace the no-argument route: a successful single scenario or build
 stage is not a complete browser qualification.
 
-## Qualified row and build settings
+Current package identity: Muhtari `0.12.0`, source
+`363b2e338f69ad7a71c4c7df93f76eea6e6fed0a`, with the ordered profile set
+`muhtari-ntsc-v2` / `muhtari-ntsc-battery-diagnostic`, then
+`muhtari-pal-v1` / `muhtari-pal-joystick-default`. This source is not yet
+browser-qualified. The `0.11.1` row below is historical NTSC evidence; Phase 7
+owns current-source PAL and save-compatibility qualification.
 
-The route fixes these inputs in the script, relocated-consumer configuration
-and qualification inventory. The contract test reads the values from those
-files so the guide cannot silently drift from the executable route.
+## Historical qualified row and build settings
+
+The earlier qualified NTSC route fixed these inputs in its script and relocated
+consumer. The current package identity is listed above; this historical row does
+not qualify the v0.12.0 source or PAL browser behavior.
 
 | Input | Qualified value |
 | --- | --- |
