@@ -83,7 +83,7 @@ Two phases follow the delivery boundary between a functioning profile-aware cons
   4. The existing single Linux browser job still invokes the same canonical command with no new dependency or job. Actual hosted execution is attempted only after exact authorized source/ref/workflow binding; absent binding remains visibly pending and cannot be reported as passing CI or a release gate.
   5. Browser guidance explains profile choice, exact identities and PAL bounds, unavailable PAL saves/snapshots, the preserved incompatible v0.11.1 row and explicit user choices, and the one pinned browser/target evidence limit without broader hardware, gameplay, browser or portability claims.
 
-**Plans**: 2/3 plans executed
+**Plans**: 3/3 plans executed
 **Wave 1**
 - [x] 07-01-PLAN.md — Runtime-selected profile evidence and strict negative controls
 
@@ -91,9 +91,9 @@ Two phases follow the delivery boundary between a functioning profile-aware cons
 - [x] 07-02-PLAN.md — Historical-save refusal, non-persistent play, selected deletion and current-save reload
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 07-03-PLAN.md — Source-bound guidance and final exact-source canonical qualification
+- [x] 07-03-PLAN.md — Source-bound guidance and final exact-source canonical qualification
 
-**Validation strategy**: [07-VALIDATION.md](phases/07-pal-browser-qualification-and-guidance/07-VALIDATION.md) maps every task to fast contracts, focused browser evidence and final canonical acceptance; execution results remain pending.
+**Validation strategy**: [07-VALIDATION.md](phases/07-pal-browser-qualification-and-guidance/07-VALIDATION.md) maps every task to fast contracts, focused browser evidence and final canonical acceptance. All three plan results and the final local route are recorded in their summaries/evidence; independent goal-backward phase verification remains next, and hosted execution remains pending its exact source/ref/workflow gate.
 
 **Verification boundary**: Run acceptance at the actual relocated public consumer and pinned browser seam with intentional negative controls, then one final unfiltered canonical run after the final relevant committed source. Reuse the existing NTSC IndexedDB controls and report validators. Measure route stages before proposing performance changes; current historical timings do not justify extra infrastructure. Keep unrun hosted qualification distinct from passing local evidence and record its exact gate at close.
 
@@ -116,7 +116,7 @@ All seven v2.1 requirements are assigned exactly once. Phase 6 delivers the sele
 | Phase | Plans Complete | Status | Completed |
 |---|---|---|---|
 | 6. Multi-Profile Browser Consumer | 3/3 | Complete | 2026-11-12 |
-| 7. PAL Browser Qualification and Guidance | 2/3 | In Progress | - |
+| 7. PAL Browser Qualification and Guidance | 3/3 | In Progress | - |
 
 ---
 *Created: 2026-11-12 for v2.1 in the browser-host workstream; standard granularity and sequential phase numbering continue from v2.0 Phase 5.*

@@ -4,17 +4,17 @@ milestone: v2.1
 milestone_name: PAL Playback in the Browser Host
 current_phase: 7
 current_phase_name: PAL Browser Qualification and Guidance
-status: executing
-stopped_at: Completed 07-02-PLAN.md
-last_updated: "2026-11-12T07:31:56.891Z"
+status: verifying
+stopped_at: Completed 07-03-PLAN.md; phase ready for verification
+last_updated: "2026-11-12T08:19:28.618Z"
 last_activity: 2026-11-12
-last_activity_desc: Phase 7 Plan 07-02 complete; Plan 07-03 ready
-state_head: 236a97f4db5bf6e8a32b96161de2d4a28e5fa739
+last_activity_desc: Phase 7 Plan 07-03 complete; final local eight-scenario route passed, independent verification pending
+state_head: 66e849cc4421a3a085e802501e1879d82aa8e8b5
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 6
-  completed_plans: 5
+  completed_plans: 6
   percent: 50
 current_plan: 3
 ---
@@ -30,10 +30,10 @@ See: [shared PROJECT.md](../../PROJECT.md), [product direction](../../PRODUCT-RO
 
 ## Current Position
 
-Phase: 7 (PAL Browser Qualification and Guidance) — EXECUTING
+Phase: 7 (PAL Browser Qualification and Guidance) — VERIFYING
 Plan: 3 of 3
-Status: Ready to execute
-Last activity: 2026-11-12 — Phase 7 Plan 07-02 complete
+Status: Phase complete — ready for verification
+Last activity: 2026-11-12 — Phase 7 Plan 07-03 complete; final local route passed
 
 Progress: [█████░░░░░] 50%
 
@@ -51,8 +51,11 @@ Plan 06-03's final fast contract group passed 303/303 in 13.42 seconds. The relo
 | Phase 6 P3 | 141 min | 2 tasks | 8 files |
 | Phase 7 P01 | 19min | 2 tasks | 4 files |
 | Phase 7 P2 | 42min | 2 tasks | 4 files |
+| Phase 07-pal-browser-qualification-and-guidance P03 | 38min | 2 tasks | 6 files |
 
 Phase 7 Plan 07-02 passed the 287-test contract group and the focused relocated-consumer `host-saves` route. The route proves valid v0.11.1 row refusal, real no-save preservation, selected-only deletion, current-build save/readback and reload restore before advance. Exact source/report evidence is linked in the [Plan 07-02 summary](phases/07-pal-browser-qualification-and-guidance/07-02-SUMMARY.md). The final all-scenario route and guidance remain for Plan 07-03.
+
+Phase 7 Plan 07-03 passed the final 307-test contract group and the no-argument eight-scenario browser route on attempt one, after fixing the production report's missing ordered profile set. Exact tested source/tree, final report, timings, and pending hosted/branch-protection boundaries are in [the Plan 07-03 summary](phases/07-pal-browser-qualification-and-guidance/07-03-SUMMARY.md) and [sanitized route evidence](phases/07-pal-browser-qualification-and-guidance/evidence/07-final-route.md). Independent goal-backward phase verification and milestone audit remain next; the hosted gate does not block independent local work.
 
 ## Accumulated Context
 
@@ -100,19 +103,22 @@ Phase 7 Plan 07-02 passed the 287-test contract group and the focused relocated-
 - [Phase 6]: The focused installed-consumer PAL/NTSC and final-source NTSC lifecycle/save routes passed; save acknowledgments are tied to the active store and profile/content identity so Pause cannot discard a committed acknowledgment and stale profile completions remain rejected.
 - [Phase 7]: Runtime-selected scenario profiles remain distinct from the package declared profile set.
 - [Phase 7]: Require exact NTSC/PAL/NTSC tracer order and one NTSC pair for all other scenarios.
-- [Phase 7]: Keep the focused tracer as diagnostic evidence; final all-scenario qualification remains in Plan 07-03.
+- [Phase 7]: Keep the focused tracer as diagnostic evidence; final all-scenario qualification passed on the exact committed source and is recorded in Plan 07-03 evidence.
 - [Phase 7]: Historical row validation uses bare SHA-256 hex for payloadDigest; content identity retains the sha256: prefix.
 - [Phase 7]: Selected incompatible-row deletion is proven before current-build persistence; the independent row remains byte-equivalent through save and reload.
+- [Phase 07-pal-browser-qualification-and-guidance]: Preserve the installed consumer's exact ordered NTSC/PAL profile/configuration set in every browser report, separately from profiles selected by each scenario.
+- [Phase 07-pal-browser-qualification-and-guidance]: Record the exact local browser route as passed while keeping hosted execution pending exact source/ref/workflow binding and branch protection unverified.
+- [Phase 07-pal-browser-qualification-and-guidance]: Keep the single browser workflow, dependency surface and pins unchanged because local timing did not establish a recurring hosted CI bottleneck.
 
 ### Pending Todos
 
-Phase 6 is verified. Phase 7 Plan 07-02 is complete; run the final unfiltered relocated-consumer route after the final relevant source commit and align browser guidance in Plan 07-03. Keep hosted CI pending until the exact tested-source/ref/workflow mapping exists; this does not block local Phase 7 work.
+Phase 6 is verified. Phase 7 Plans 07-01 through 07-03 are executed; final local browser qualification and guidance are recorded on the exact tested source. Run the independent goal-backward phase verifier and milestone audit. Keep hosted CI pending until the exact tested-source/ref/workflow mapping exists; it does not block independent LibFuturo work.
 
 ### Blockers/Concerns
 
 - No current-source v2.1 hosted run or authorized exact source/ref/workflow mapping exists; this checkout has no configured Git remote and branch-protection enforcement remains unverified. Preserve hosted status as pending, do not repeat unchanged discovery, and continue local implementation/qualification.
-- Phase 6's focused relocated installed-consumer PAL path and final-source NTSC lifecycle/save paths pass locally on pinned Chrome Linux/amd64. Phase 7's final full journey remains. Storage remains best-effort and user-clearable; crash/power-loss recovery, eviction resistance, private-mode retention and other browsers remain unqualified.
-- The accepted single-row-per-content schema does not provide cross-build coexistence or automatic migration; users explicitly delete the incompatible row before a new current-build save can be stored. Plan 07-02 proves that choice sequence locally; final phase qualification remains.
+- Phase 6's focused relocated installed-consumer PAL path and final-source NTSC lifecycle/save paths pass locally on pinned Chrome Linux/amd64. Phase 7's exact local all-scenario journey now passes; hosted execution and branch-protection enforcement remain unverified. Storage remains best-effort and user-clearable; crash/power-loss recovery, eviction resistance, private-mode retention and other browsers remain unqualified.
+- The accepted single-row-per-content schema does not provide cross-build coexistence or automatic migration; users explicitly delete the incompatible row before a new current-build save can be stored. Plan 07-02 and the final Plan 07-03 route prove that choice sequence locally.
 - Machine-state v1.9, core-profiles v1.0 native Linux/hosted gates and the Nesturbator v1.3 release gate remain independent; they do not block the selected browser work.
 
 ## Deferred Items
@@ -129,15 +135,15 @@ Phase 6 is verified. Phase 7 Plan 07-02 is complete; run the final unfiltered re
 
 ## Session Continuity
 
-Last session: 2026-11-12T07:31:56.802Z
-Stopped at: Completed 07-02-PLAN.md
+Last session: 2026-11-12T08:19:28.384Z
+Stopped at: Completed 07-03-PLAN.md; phase ready for verification
 Resume file: None
 
 Next actor: The orchestrator continues autonomously; no user action is needed for discussion defaults, implementation or automated verification within this milestone.
-Next command: `$gsd-autonomous --from 7 --ws browser-host` — complete independent plan checking, then execute and verify the final PAL browser qualification and guidance phase. Hosted CI remains pending until exact source/ref/workflow authorization exists.
-Durability: Phase 6 evidence is preserved. Phase 7 discussion/research, three plans and source audit are recorded; implementation and final qualification remain pending. No user UAT is needed. No software tag or release has been created.
+Next command: `$gsd-autonomous --from 7 --ws browser-host` — run independent goal-backward phase verification and the milestone audit from the recorded local evidence. No plan execution remains; hosted CI stays pending until exact source/ref/workflow authorization exists.
+Durability: Phase 6 evidence is preserved. Phase 7 discussion/research, three plans, source audit, guidance, report-wiring fix, final local qualification, and sanitized evidence are recorded. Independent phase verification and milestone audit remain; no user UAT is needed. No software tag or release has been created.
 
 ## Operator Next Steps
 
 
-- Continue with Phase 7; keep hosted CI pending until the exact authorized source/ref/workflow mapping is available.
+- Run the independent Phase 7 goal-backward verifier and milestone audit; keep hosted CI pending until the exact authorized source/ref/workflow mapping is available.

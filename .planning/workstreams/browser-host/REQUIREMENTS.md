@@ -19,8 +19,8 @@
 
 ### Qualification and Guidance
 
-- [ ] **VERIFY-04**: The canonical relocated-consumer route exercises NTSC and PAL in the pinned Chrome for Testing 157 Linux/amd64 row, including PAL raster/cadence/audio, zero PAL media/IndexedDB calls, old-build NTSC save refusal/preservation, and the existing NTSC save/reload regressions; strict evidence binds package/profile-set, selected profile, source/build, fixture, browser, served artifacts and results, and rejects missing, failed, skipped or mismatched scenarios without retry.
-- [ ] **DOC-03**: Browser guidance explains explicit profile choice, exact supported identities and measured PAL output, PAL's unsupported battery saves/snapshots, the incompatible-but-preserved v0.11.1 save behavior, and the exact Chrome/target qualification limits without broader browser, hardware, gameplay or portability claims.
+- [x] **VERIFY-04**: The canonical relocated-consumer route exercises NTSC and PAL in the pinned Chrome for Testing 157 Linux/amd64 row, including PAL raster/cadence/audio, zero PAL media/IndexedDB calls, old-build NTSC save refusal/preservation, and the existing NTSC save/reload regressions; strict evidence binds package/profile-set, selected profile, source/build, fixture, browser, served artifacts and results, and rejects missing, failed, skipped or mismatched scenarios without retry.
+- [x] **DOC-03**: Browser guidance explains explicit profile choice, exact supported identities and measured PAL output, PAL's unsupported battery saves/snapshots, the incompatible-but-preserved v0.11.1 save behavior, and the exact Chrome/target qualification limits without broader browser, hardware, gameplay or portability claims.
 
 ## Future Requirements
 
@@ -51,10 +51,10 @@ Every v2.1 requirement is assigned to exactly one phase in the [v2.1 roadmap](RO
 | HOST-07 | Phase 6 | Complete |
 | HOST-08 | Phase 6 | Complete |
 | HOST-09 | Phase 7 | Complete |
-| VERIFY-04 | Phase 7 | Pending |
-| DOC-03 | Phase 7 | Pending |
+| VERIFY-04 | Phase 7 | Complete |
+| DOC-03 | Phase 7 | Complete |
 
-**Coverage:** 7 requirements; 4 complete; 7 mapped; 0 unmapped; 0 duplicate phase assignments. Phase 7 owns the three remaining requirements.
+**Coverage:** 7 requirements; 7 complete in plan execution evidence; 7 mapped; 0 unmapped; 0 duplicate phase assignments. Phase 6 owns four requirements and Phase 7 owns three. Independent v2.1 milestone verification/audit remains pending.
 
 ---
 *Requirements defined: 2026-11-12*  
