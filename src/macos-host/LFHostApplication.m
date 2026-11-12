@@ -23,8 +23,10 @@
 #include <string.h>
 #include <unistd.h>
 
+#if defined(LF_MACOS_HOST_TESTING)
 static NSString *lf_test_result_path = nil;
 static NSString *lf_test_progress_path = nil;
+#endif
 static BOOL lf_test_panel_flow = NO;
 static BOOL lf_test_cli_retry = NO;
 static BOOL lf_test_scheduler_retry = NO;
@@ -75,9 +77,12 @@ static LFHostTestDrainMode lf_test_drain_mode = LFHostTestDrainModeNone;
 #endif
 
 static BOOL lf_write_test_result(NSString *path);
+#if defined(LF_MACOS_HOST_TESTING)
 static void lf_append_test_progress(NSString *line);
 static const char *lf_test_result_marker(void);
-static void lf_append_test_progress(NSString *line);
+#else
+#define lf_append_test_progress(...) ((void)0)
+#endif
 
 @interface LFHostView : LFInputView
 @property(nonatomic, copy) void (^presentationHandler)(LFHostFrame *frame);
@@ -2473,10 +2478,13 @@ static LFProductionViewResult lf_compare_production_geometry(
 }
 - (void)applicationWillTerminate:(NSNotification *)notification {
   (void)notification;
+#if defined(LF_MACOS_HOST_TESTING)
   _testDrainApplicationWillTerminate =
       self.testDrainMode != LFHostTestDrainModeNone;
+#endif
   [_inputState stopObserving];
   [_gameView clearFrame];
+#if defined(LF_MACOS_HOST_TESTING)
   if (self.testDrainMode != LFHostTestDrainModeNone) {
     if (![self finishDrainTest] ||
         !lf_write_test_result(lf_test_result_path)) {
@@ -2486,6 +2494,7 @@ static LFProductionViewResult lf_compare_production_geometry(
     (void)fflush(stdout);
     exit(EXIT_SUCCESS);
   }
+#endif
 }
 - (BOOL)windowShouldClose:(NSWindow *)sender {
   (void)sender;
@@ -2536,6 +2545,7 @@ static LFProductionViewResult lf_compare_production_geometry(
                              lf_test_production_view_passed, audioPlayed]);
   }
 #endif
+#if defined(LF_MACOS_HOST_TESTING)
   if (self.closeAfterPresentations > 0U && _testCloseCompleted) {
     if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
       lf_append_test_progress([NSString
@@ -2621,7 +2631,9 @@ static LFProductionViewResult lf_compare_production_geometry(
     (void)fflush(stdout);
     exit(EXIT_SUCCESS);
   }
+#endif
 }
+#if defined(LF_MACOS_HOST_TESTING)
 - (BOOL)testCloseCompleted {
   return _testCloseCompleted;
 }
@@ -2720,6 +2732,7 @@ static LFProductionViewResult lf_compare_production_geometry(
   }
   return passed;
 }
+#endif
 @end
 
 #if defined(LF_MACOS_HOST_TESTING)
@@ -3138,11 +3151,13 @@ static BOOL lf_write_test_result(NSString *path) {
   return NO;
 }
 static const char *lf_test_result_marker(void) { return ""; }
-static void lf_append_test_progress(NSString *line) { (void)line; }
 
 int main(int argc, const char *argv[]) {
-  (void)argc;
   (void)argv;
+  if (argc != 1) {
+    (void)fputs("Application-specific arguments are not supported.\n", stderr);
+    return EXIT_FAILURE;
+  }
   @autoreleasepool {
     if (!NSApplicationLoad()) {
       (void)fprintf(stderr,
