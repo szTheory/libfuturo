@@ -32,7 +32,7 @@ See: [shared project context](../../PROJECT.md), [active roadmap](ROADMAP.md), [
 Phase: 16 (Muhtari API 8 Linux Qualification) — EXECUTING
 Plan: 4 of 4
 Status: Plan 16-04 is partial; local macOS qualification is complete; native Linux and exact-source hosted gates remain open
-Last activity: 2026-11-11 — Plan 16-04 closure committed; core-profiles v1.0 Phase 1 discussion captured as independent rolling work.
+Last activity: 2026-11-12 — Quick 261112-75w corrected Nesturbator snapshot guidance and added a required documentation contract; Phase 16 native Linux and hosted gates remain pending.
 
 Progress: [███████░░░] 75%
 
@@ -83,6 +83,11 @@ Progress: [███████░░░] 75%
 - The separate Nesturbator v1.3 gameplay route remains blocked on its own release-bound receipt and qualification evidence. It is not a prerequisite for Phase 16 and no stop is lifted here.
 - v1.8 remains completed and audited at its recorded Muhtari v0.11.1/local macOS arm64 identity. The selected v0.12.0 macOS source/installed routes and API 7 regression now pass; native Linux remains pending.
 - Native cores remain trusted in-process. Orderly restart evidence does not establish crash containment, abrupt-exit/power-loss recovery, uncertain post-rename recovery, authentication or portable snapshots.
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Status | Directory |
+|---|-------------|------|--------|--------|-----------|
 
 ## Deferred Items
 
