@@ -83,12 +83,12 @@ Two phases follow the delivery boundary between a functioning profile-aware cons
   4. The existing single Linux browser job still invokes the same canonical command with no new dependency or job. Actual hosted execution is attempted only after exact authorized source/ref/workflow binding; absent binding remains visibly pending and cannot be reported as passing CI or a release gate.
   5. Browser guidance explains profile choice, exact identities and PAL bounds, unavailable PAL saves/snapshots, the preserved incompatible v0.11.1 row and explicit user choices, and the one pinned browser/target evidence limit without broader hardware, gameplay, browser or portability claims.
 
-**Plans**: 1/3 plans executed
+**Plans**: 2/3 plans executed
 **Wave 1**
 - [x] 07-01-PLAN.md — Runtime-selected profile evidence and strict negative controls
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 07-02-PLAN.md — Historical-save refusal, non-persistent play, selected deletion and current-save reload
+- [x] 07-02-PLAN.md — Historical-save refusal, non-persistent play, selected deletion and current-save reload
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 07-03-PLAN.md — Source-bound guidance and final exact-source canonical qualification
@@ -116,7 +116,7 @@ All seven v2.1 requirements are assigned exactly once. Phase 6 delivers the sele
 | Phase | Plans Complete | Status | Completed |
 |---|---|---|---|
 | 6. Multi-Profile Browser Consumer | 3/3 | Complete | 2026-11-12 |
-| 7. PAL Browser Qualification and Guidance | 1/3 | In Progress | - |
+| 7. PAL Browser Qualification and Guidance | 2/3 | In Progress | - |
 
 ---
 *Created: 2026-11-12 for v2.1 in the browser-host workstream; standard granularity and sequential phase numbering continue from v2.0 Phase 5.*

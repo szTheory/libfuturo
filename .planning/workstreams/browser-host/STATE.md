@@ -5,18 +5,18 @@ milestone_name: PAL Playback in the Browser Host
 current_phase: 7
 current_phase_name: PAL Browser Qualification and Guidance
 status: executing
-stopped_at: Completed 07-01-PLAN.md
-last_updated: "2026-11-12T06:47:03.137Z"
+stopped_at: Completed 07-02-PLAN.md
+last_updated: "2026-11-12T07:31:56.891Z"
 last_activity: 2026-11-12
-last_activity_desc: Phase 7 execution started
-state_head: 3999452a327960154700395b8d64d861b737db46
+last_activity_desc: Phase 7 Plan 07-02 complete; Plan 07-03 ready
+state_head: 236a97f4db5bf6e8a32b96161de2d4a28e5fa739
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 6
-  completed_plans: 4
+  completed_plans: 5
   percent: 50
-current_plan: 2
+current_plan: 3
 ---
 
 # Project State
@@ -31,9 +31,9 @@ See: [shared PROJECT.md](../../PROJECT.md), [product direction](../../PRODUCT-RO
 ## Current Position
 
 Phase: 7 (PAL Browser Qualification and Guidance) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
-Last activity: 2026-11-12 — Phase 7 execution started
+Last activity: 2026-11-12 — Phase 7 Plan 07-02 complete
 
 Progress: [█████░░░░░] 50%
 
@@ -50,6 +50,9 @@ Plan 06-03's final fast contract group passed 303/303 in 13.42 seconds. The relo
 | Phase 6 P2 | 55 min | 2 tasks | 6 files |
 | Phase 6 P3 | 141 min | 2 tasks | 8 files |
 | Phase 7 P01 | 19min | 2 tasks | 4 files |
+| Phase 7 P2 | 42min | 2 tasks | 4 files |
+
+Phase 7 Plan 07-02 passed the 287-test contract group and the focused relocated-consumer `host-saves` route. The route proves valid v0.11.1 row refusal, real no-save preservation, selected-only deletion, current-build save/readback and reload restore before advance. Exact source/report evidence is linked in the [Plan 07-02 summary](phases/07-pal-browser-qualification-and-guidance/07-02-SUMMARY.md). The final all-scenario route and guidance remain for Plan 07-03.
 
 ## Accumulated Context
 
@@ -98,16 +101,18 @@ Plan 06-03's final fast contract group passed 303/303 in 13.42 seconds. The relo
 - [Phase 7]: Runtime-selected scenario profiles remain distinct from the package declared profile set.
 - [Phase 7]: Require exact NTSC/PAL/NTSC tracer order and one NTSC pair for all other scenarios.
 - [Phase 7]: Keep the focused tracer as diagnostic evidence; final all-scenario qualification remains in Plan 07-03.
+- [Phase 7]: Historical row validation uses bare SHA-256 hex for payloadDigest; content identity retains the sha256: prefix.
+- [Phase 7]: Selected incompatible-row deletion is proven before current-build persistence; the independent row remains byte-equivalent through save and reload.
 
 ### Pending Todos
 
-Phase 6 is verified. Phase 7 must run the final unfiltered relocated-consumer route after the final relevant source commit, prove the old v0.11.1 same-content save is refused and preserved until explicit deletion, retain no-save startup and the new v0.12.0 save/reload path, and align browser guidance. Keep hosted CI pending until the exact tested-source/ref/workflow mapping exists; this does not block local Phase 7 work.
+Phase 6 is verified. Phase 7 Plan 07-02 is complete; run the final unfiltered relocated-consumer route after the final relevant source commit and align browser guidance in Plan 07-03. Keep hosted CI pending until the exact tested-source/ref/workflow mapping exists; this does not block local Phase 7 work.
 
 ### Blockers/Concerns
 
 - No current-source v2.1 hosted run or authorized exact source/ref/workflow mapping exists; this checkout has no configured Git remote and branch-protection enforcement remains unverified. Preserve hosted status as pending, do not repeat unchanged discovery, and continue local implementation/qualification.
 - Phase 6's focused relocated installed-consumer PAL path and final-source NTSC lifecycle/save paths pass locally on pinned Chrome Linux/amd64. Phase 7's final full journey remains. Storage remains best-effort and user-clearable; crash/power-loss recovery, eviction resistance, private-mode retention and other browsers remain unqualified.
-- The old-build save edge requires actual automated refusal/preservation coverage; the current single-row-per-content schema does not provide migration or coexistence. No maintainer UAT is planned.
+- The accepted single-row-per-content schema does not provide cross-build coexistence or automatic migration; users explicitly delete the incompatible row before a new current-build save can be stored. Plan 07-02 proves that choice sequence locally; final phase qualification remains.
 - Machine-state v1.9, core-profiles v1.0 native Linux/hosted gates and the Nesturbator v1.3 release gate remain independent; they do not block the selected browser work.
 
 ## Deferred Items
@@ -124,8 +129,8 @@ Phase 6 is verified. Phase 7 must run the final unfiltered relocated-consumer ro
 
 ## Session Continuity
 
-Last session: 2026-11-12T06:47:03.052Z
-Stopped at: Completed 07-01-PLAN.md
+Last session: 2026-11-12T07:31:56.802Z
+Stopped at: Completed 07-02-PLAN.md
 Resume file: None
 
 Next actor: The orchestrator continues autonomously; no user action is needed for discussion defaults, implementation or automated verification within this milestone.

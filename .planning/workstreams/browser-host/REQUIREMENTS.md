@@ -15,7 +15,7 @@
 
 ### Save Compatibility
 
-- [ ] **HOST-09**: When same-content IndexedDB data was written under Muhtari v0.11.1, the v0.12.0 host refuses it as an exact-build mismatch, preserves it until the user explicitly deletes it, and retains the existing option to start without saving; no automatic cross-build migration or overwrite occurs. After explicit deletion, a new v0.12.0 NTSC save/reload remains functional.
+- [x] **HOST-09**: When same-content IndexedDB data was written under Muhtari v0.11.1, the v0.12.0 host refuses it as an exact-build mismatch, preserves it until the user explicitly deletes it, and retains the existing option to start without saving; no automatic cross-build migration or overwrite occurs. After explicit deletion, a new v0.12.0 NTSC save/reload remains functional.
 
 ### Qualification and Guidance
 
@@ -50,7 +50,7 @@ Every v2.1 requirement is assigned to exactly one phase in the [v2.1 roadmap](RO
 | HOST-06 | Phase 6 | Complete |
 | HOST-07 | Phase 6 | Complete |
 | HOST-08 | Phase 6 | Complete |
-| HOST-09 | Phase 7 | Pending |
+| HOST-09 | Phase 7 | Complete |
 | VERIFY-04 | Phase 7 | Pending |
 | DOC-03 | Phase 7 | Pending |
 
