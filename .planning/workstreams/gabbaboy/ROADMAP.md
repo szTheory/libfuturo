@@ -29,11 +29,11 @@ The selected dependency is GabbaBoy v0.3.0 source `a3f3390451f9a893aa47475f15a72
   3. A consumer can distinguish malformed and unsupported profile/content/operation requests from output-capacity and work-limit failures; the specified rejected loads and preflight failures preserve the live continuation, guest progress and caller output spans. Deliberate boundary and wrong-oracle controls cannot pass as a valid route.
   4. The existing canonical check path requires the new source and relocated-consumer results, rejects missing, failed or unexpectedly skipped proof, and passes the applicable existing Nesturbator, Muhtari API 7/default-off and API 8 NTSC/PAL regressions without a public struct/ABI change or another workflow job. Accepted results identify the exact tested source, fixture, build and installed artifacts.
   5. An integrator can read the profile and audio-count guidance, retain the required dependency/fixture notices, and distinguish the verified local macOS arm64 route from unrun targets and excluded capabilities; the guide makes no CGB, snapshot, battery-persistence, sub-frame-input, browser, hardware or broader platform claim.
-**Plans**: 3/6 plans executed
+**Plans**: 4/6 plans executed
 - [x] 01-01-PLAN.md — exact-source feasibility passed; Plan 02 is unblocked
 - [x] 01-02-PLAN.md — opt-in DMG adapter, source consumer, default-off refusal, and contract checks passed
 - [x] 01-03-PLAN.md — eight-button, STOP, refusal/boundary, overflow, and wrong-oracle routes passed
-- [ ] 01-04-PLAN.md
+- [x] 01-04-PLAN.md — relocated installed consumer, default-off artifacts, and package/source substitution controls passed
 - [ ] 01-05-PLAN.md
 - [ ] 01-06-PLAN.md
 
@@ -60,12 +60,12 @@ The selected dependency is GabbaBoy v0.3.0 source `a3f3390451f9a893aa47475f15a72
 | CI-01 | Phase 1 | Mandatory fail-closed canonical results with existing workflow topology |
 | DOC-01 | Phase 1 | Exact profile/audio semantics, rights and truthful local evidence limits |
 
-All 7 requirements map to exactly one phase. Plans 01–03 now pass the direct source probe and LibFuturo source consumer, including input/STOP/refusal/boundary controls. The relocated installed consumer, package controls, and canonical route remain unimplemented and unverified.
+All 7 requirements map to exactly one phase. Plans 01–04 now pass exact-source feasibility, the public source consumer, the relocated installed consumer, and default-off/package substitution controls. Plan 05 will bind these routes to the canonical required-result validator; Plan 06 will run the final compatibility route.
 
 ## Progress
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. DMG Public Consumer Qualification | 3/6 | Source input/refusal coverage passed; installed consumer next | - |
+| 1. DMG Public Consumer Qualification | 4/6 | Relocated route and package controls passed; canonical evidence integration next | - |
 
-**Next command:** `$gsd-execute-phase 1 --ws gabbaboy --no-transition` — continue at Plan 04, proving the same consumer behavior from a relocated installed package.
+**Next command:** `$gsd-execute-phase 1 --ws gabbaboy --no-transition` — bind source and relocated installed results into the existing canonical required-result path.

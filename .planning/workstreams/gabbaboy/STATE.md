@@ -5,17 +5,17 @@ milestone_name: Game Boy DMG Profile Qualification
 current_phase: 1
 current_phase_name: DMG Public Consumer Qualification
 status: executing
-stopped_at: Plan 03 complete; Plan 04 relocated installed-package qualification next
-last_updated: "2026-11-12T15:55:27Z"
+stopped_at: Plan 04 complete; Plan 05 canonical required-result integration next
+last_updated: "2026-11-12T16:28:16Z"
 last_activity: 2026-11-12
-last_activity_desc: Public input, STOP, refusal, boundary, and wrong-oracle routes passed
-state_head: 4251d62
+last_activity_desc: Relocated package, default-off mode, substitution, and source-integrity controls passed
+state_head: 9722614
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 6
-  completed_plans: 3
-  percent: 50
+  completed_plans: 4
+  percent: 67
 workstream: gabbaboy
 ---
 
@@ -31,19 +31,19 @@ See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), se
 ## Current Position
 
 Phase: 1 of 1 — DMG Public Consumer Qualification
-Plan: 01-01 source feasibility, 01-02 public source route, and 01-03 input/refusal coverage complete; 01-04 next
+Plan: 01-01 through 01-04 complete; Plan 05 canonical required-result integration next
 Status: Execution in progress
-Last activity: 2026-11-12 — Plan 02 source consumer and default-off refusal passed
+Last activity: 2026-11-12 — relocated installed route and package controls passed
 
-Progress: [█████░░░░░] 50%
+Progress: [███████░░░] 67%
 
 ## Performance Metrics
 
-Plan 01's focused feasibility CTest passed in 0.60 seconds after adding the strict instruction-tail bound. Plan 02's source consumer passed in 0.32 seconds, contract traceability in 0.12 seconds, and the default-off consumer in 0.02 seconds. Plan 03's seven focused source checks passed in 0.68 seconds combined; the direct feasibility probe passed in 0.14 seconds. The separate bounded cadence/debt sweeps took about five seconds. Total milestone and canonical-route cost remain unmeasured.
+Plan 01's focused feasibility CTest passed in 0.60 seconds after adding the strict instruction-tail bound. Plan 02's source consumer passed in 0.32 seconds, contract traceability in 0.12 seconds, and the default-off consumer in 0.02 seconds. Plan 03's seven focused source checks passed in 0.68 seconds combined; the direct feasibility probe passed in 0.14 seconds. Plan 04's six relocated installed cases passed in 15.04 seconds, package mode controls in 14.70 seconds, package substitution/source controls in 26.39 seconds, and seven source/traceability regressions in 2.12 seconds. The separate bounded cadence/debt sweeps took about five seconds. Total milestone and canonical-route cost remain unmeasured.
 
 | Phase | Completed plans | Status |
 |-------|-----------------|--------|
-| 1 | 3/6 | Plan 03 complete; Plan 04 next |
+| 1 | 4/6 | Plan 04 complete; Plan 05 next |
 
 ## Accumulated Context
 
@@ -57,6 +57,8 @@ Plan 01's focused feasibility CTest passed in 0.60 seconds after adding the stri
 - Keep source and relocated installed proof, lawful generated ROM, independent oracles, refusal/boundary controls, documentation and current-profile regressions in one phase. All observable verification is agent-owned.
 - Plan 02 added and locally verified the opt-in production adapter/source consumer and a default-off public refusal test. The consumer checks the base generated fixture; all-eight-button, STOP, malformed-load, and boundary behavior remain for Plan 03.
 - Plan 03 passed visible eight-button mapping, STOP/wake versus lockup, load and preflight preservation, arithmetic/audio/video boundaries, and deliberate wrong-oracle controls. These remain source-build evidence; the same surface must pass from a relocated install in Plan 04.
+- Plan 04 installs only the selected static core, its public header, exact version/source metadata, and required notices. The relocated package passed the shared six-case consumer route while checkout/build paths were inaccessible; default-off, path, redirect, foreign-target, missing-artifact, source-override, and tampered-source controls passed. Evidence is in [Plan 04 summary](phases/01-dmg-public-consumer-qualification/01-04-SUMMARY.md) and `build/gabbaboy/relocation-reports/libfuturo-gabbaboy-relocate.V7z2R1gh/installed-route.report`.
+- Plan 05 will bind source and installed reports into the existing required-result validator and canonical `scripts/check.sh` path. The full canonical compatibility route remains for Plan 06; there is no app bundle or release from this package qualification to install for dogfooding.
 - CGB, sub-frame APIs, RTC catch-up, persistence, snapshots, other-target/hosted qualification and release/tag/publication remain outside scope. Other workstreams retain their existing stops.
 
 ### Pending Todos
@@ -65,15 +67,15 @@ None outside the selected roadmap.
 
 ### Blockers/Concerns
 
-- No external entry blocker is known for the selected local source route. Plan 01 settled cadence, startup, audio bounds, instruction overshoot/STOP wake, early-stop behavior and the independent generated-ROM oracle. Plan 02 now proves the base fixture through the LibFuturo source consumer; Plan 03 still owns visible input, STOP resumption, and refusal/boundary behavior.
+- No external entry blocker is known for the selected local source/installed route. Source feasibility, public behavior, relocated packaging, and local package controls now pass. The remaining work is canonical evidence integration in Plan 05 and full compatibility acceptance in Plan 06.
 - Current hosted source/ref/workflow mapping is absent. No hosted result is selected or claimed; do not repeat unchanged discovery or let that gate stop local work.
-- Relocated installed-consumer and canonical runtime proof are not implemented yet. The local source consumer does not qualify package resolution or other platforms.
+- Other platforms, hosted execution, broad retail-game compatibility, and a user-facing app bundle remain outside this milestone's evidence.
 
 ## Session Continuity
 
-Last session: 2026-11-12T15:55:27Z
-Stopped at: Plan 03 complete; Plan 04 is next
-Resume file: .planning/workstreams/gabbaboy/phases/01-dmg-public-consumer-qualification/01-04-PLAN.md
+Last session: 2026-11-12T16:28:16Z
+Stopped at: Plan 04 complete; Plan 05 is next
+Resume file: .planning/workstreams/gabbaboy/phases/01-dmg-public-consumer-qualification/01-05-PLAN.md
 **Next actor:** The orchestrator continues the selected workstream autonomously; no maintainer UAT is assigned.
-**Next command:** `$gsd-execute-phase 1 --ws gabbaboy --no-transition` — implement Plan 04's relocated installed package, shared consumer cases, and package-substitution/default-off controls.
-**Context durability:** Milestone scope, requirements, decisions, six plans, source coverage audit, Plan 01 feasibility plus Plan 02/03 summaries, executable test results, and current position are recorded in this workstream. Source behavior is qualified for the generated fixtures; installed-package and canonical acceptance remain outstanding.
+**Next command:** `$gsd-execute-phase 1 --ws gabbaboy --no-transition` — bind the source and relocated installed evidence into the existing canonical required-result path.
+**Context durability:** Milestone scope, requirements, decisions, six plans, source coverage audit, Plan 01 feasibility and Plan 02–04 summaries, executable test results, and current position are recorded in this workstream. Source and relocated installed behavior are qualified for the generated fixtures; canonical acceptance remains outstanding.
