@@ -45,11 +45,26 @@ and do not replace the no-argument route: a successful single scenario or build
 stage is not a complete browser qualification.
 
 Current package identity: Muhtari `0.12.0`, source
-`363b2e338f69ad7a71c4c7df93f76eea6e6fed0a`, with the ordered profile set
-`muhtari-ntsc-v2` / `muhtari-ntsc-battery-diagnostic`, then
-`muhtari-pal-v1` / `muhtari-pal-joystick-default`. This source is not yet
-browser-qualified. The `0.11.1` row below is historical NTSC evidence; Phase 7
-owns current-source PAL and save-compatibility qualification.
+`363b2e338f69ad7a71c4c7df93f76eea6e6fed0a`, with this ordered
+profile/configuration set:
+
+1. `muhtari-ntsc-v2` / `muhtari-ntsc-battery-diagnostic`
+2. `muhtari-pal-v1` / `muhtari-pal-joystick-default`
+
+The consumer exposes a visibly labeled native profile selector with NTSC
+selected by default. PAL output is a complete 320×292 INDEX8 raster at the
+exact 3,546,894/71,051 frames per second cadence, with 48,000 Hz mono S16 audio
+and a maximum of 962 samples per frame. The route checks the PAL raster,
+cadence and bounded PCM against its independent expectations. PAL battery
+saves are unsupported, and machine snapshots remain unsupported.
+
+Package identity alone is not browser qualification. The exact source/build,
+profile set, selected profiles, fixture, browser and served artifacts for a
+completed run are recorded in that run's aggregate report; this guide does not
+embed a self-referential source SHA. Treat local qualification as passed only
+when the report records `qualification-pass` and all eight scenarios pass on
+their attempt-one run. The `0.11.1` row below is historical NTSC evidence,
+not a result for the current `0.12.0` source.
 
 ## Historical qualified row and build settings
 
@@ -76,20 +91,32 @@ reselect the same local content; a matching battery save is restored before the
 guest advances. The selected local file is not retained by the page across the
 reload, so the content must be selected again.
 
-The host matches a saved row against the selected content digest, core ID and
-build, LibFuturo build ID, API and behavior revisions, profile and effective
-configuration, and battery media identity and extent. It also validates the
-save envelope version and host-owned revision. The selected content digest is
-used only in local IndexedDB identity metadata; the original content bytes,
-filename, or path are not stored. The battery-media payload is stored locally
-so the emulator can resume.
+For an NTSC session, the host matches a saved row against the selected content
+digest, core ID and build, LibFuturo build ID, API and behavior revisions,
+profile and effective configuration, and battery media identity and extent.
+It also validates the save envelope version and host-owned revision. The
+selected content digest is used only in local IndexedDB identity metadata; the
+original content bytes, filename, or path are not stored. The battery-media
+payload is stored locally so the emulator can resume. PAL has no qualified
+battery media, so its save controls stay unavailable and the browser host does
+not perform media-copy or IndexedDB save/restore operations for PAL.
 
-If no matching row exists, the consumer starts a fresh session. If a row is
-corrupt or its identity does not match, the host refuses it: it will not import
-that row or replace it with a new save. The consumer reports the refusal and
-offers a non-persistent start, deletion for this game, or selection of another
-game. Deletion requires confirmation and can delete only the saved row for the
-currently selected identity; other content identities remain unchanged.
+If no matching row exists, the consumer starts a fresh session. A same-content
+row saved by Muhtari `0.11.1` is valid under its historical build identity but
+is refused by the current exact-build identity after the upgrade to Muhtari
+`0.12.0`. Refusal does not import, replace, or delete the row. Choosing **Start
+without saving** allows non-persistent play and does not replace the preserved
+row. To save under the current build, explicitly confirm deleting the selected
+row for this game; only that selected row is removed, while other content
+identities remain unchanged. After deletion, a new current-build save can be
+restored after an orderly reload. There is no automatic migration or
+cross-build row coexistence in the current one-row-per-content schema.
+
+Other corrupt or identity-mismatched rows are also refused rather than
+imported or replaced. The consumer reports the refusal and offers a
+non-persistent start, deletion for this game, or selection of another game.
+Deletion requires confirmation and can delete only the saved row for the
+currently selected identity.
 
 Browser storage is best-effort and user-clearable. Browser settings or site-data
 cleanup can remove it, and the browser may evict it. No encryption or
@@ -136,11 +163,21 @@ files are local generated evidence, not source inputs.
 Treat the browser route as passed only when the aggregate reports
 `qualification-pass`, binds the consumer and browser reports to the same source
 and run identity, and validates all eight attempt-one scenarios as passed. The
-script's final `Result: PASS` is its exit result; focused mode success, package
-build success or an individual scenario report is not the aggregate result.
-The report records local and hosted runner facts differently. A local run does
-not establish a hosted result, and workflow configuration alone does not show
-that hosted jobs passed or that repository branch protection requires them.
+`selected_profiles` field separately records the profile/configuration each
+scenario exercised; the package's declared profile set does not by itself
+prove that both profiles ran. `host-tracer` must report the observed
+NTSC→PAL→NTSC sequence, while every other scenario reports the NTSC pair. The
+aggregate binds source/build, package/profile set, fixture, browser, served
+artifacts and scenario results, and fails on missing or mismatched evidence
+without retrying scenarios. The script's final `Result: PASS` is its exit
+result; focused mode success, package build success or an individual scenario
+report is not the aggregate result.
+
+The report records local and hosted runner facts separately. A local run does
+not establish a hosted result. Hosted execution is pending until an authorized
+remote ref contains the exact tested source and selected workflow; workflow
+configuration alone does not show that hosted jobs passed. Branch-protection
+enforcement is unverified.
 
 ## Evidence limits
 

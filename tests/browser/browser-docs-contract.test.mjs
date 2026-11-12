@@ -13,6 +13,7 @@ const FILES = [
   "docs/browser-host.md",
   "scripts/check-browser-package.sh",
   "tests/web-consumer/CMakeLists.txt",
+  "tests/web-consumer/consumer.html",
   "tests/web-consumer/consumer-host.js",
 ];
 
@@ -38,9 +39,17 @@ function cmakeArgument(script, name) {
   return capture(script, new RegExp(`-D${name}=([^\\s\\\\]+)`), name);
 }
 
+function profileNumber(profileSource, consumerHost, name, label) {
+  const value = capture(profileSource, new RegExp(`${name}:\\s*([A-Za-z0-9_]+)`), label);
+  if (/^\d+$/.test(value)) return Number(value);
+  return Number(capture(consumerHost, new RegExp(`const ${value} = (\\d+);`), label));
+}
+
 function routeIdentity(files) {
   const script = files["scripts/check-browser-package.sh"];
   const cmake = files["tests/web-consumer/CMakeLists.txt"];
+  const consumerHtml = files["tests/web-consumer/consumer.html"];
+  const consumerHost = files["tests/web-consumer/consumer-host.js"];
   const fixtureMatch = script.match(
     /fixture_metadata:\s*\{\s*id:\s*\\?"([^"\\]+)\\?",\s*bytes:\s*(\d+),\s*sha256:\s*\\?"([a-f0-9]{64})\\?"/,
   );
@@ -72,6 +81,70 @@ function routeIdentity(files) {
     abiRevision: capture(cmake, /CORE_ABI_REVISION STREQUAL "([0-9]+)"/, "API 8 ABI revision"),
     behaviorRevision: capture(cmake, /CORE_BEHAVIOR_REVISION STREQUAL "([0-9]+)"/, "API 8 behavior revision"),
   };
+  const hostProfiles = [...consumerHost.matchAll(
+    /\{\s*index:\s*(\d+),\s*profileId:\s*"([^"]+)",\s*configurationId:\s*"([^"]+)",/g,
+  )].map(([, index, profile, configuration]) => ({
+    index: Number(index), profile, configuration,
+  }));
+  const reportedProfiles = [...script.matchAll(
+    /\{\s*profile:\s*\\?"([^"\\]+)\\?",\s*configuration:\s*\\?"([^"\\]+)\\?"\s*\}/g,
+  )].map(([, profile, configuration]) => ({ profile, configuration }));
+  const cmakeProfiles = capture(cmake,
+    /if\(NOT "\$\{libfuturo_web_PROFILE_IDS\}" STREQUAL\s+"([^"]+)"/,
+    "ordered profile IDs").split(";");
+  const cmakeConfigurations = capture(cmake,
+    /NOT "\$\{libfuturo_web_CONFIGURATION_IDS\}" STREQUAL\s+"([^"]+)"/,
+    "ordered configuration IDs").split(";");
+  if (hostProfiles.length !== 2 || reportedProfiles.length !== 2) {
+    throw new Error("could not read the ordered NTSC/PAL profile set from the consumer and route report");
+  }
+  const profileConfigurations = hostProfiles.map(({ profile, configuration }) => ({
+    profile, configuration,
+  }));
+  assert.deepEqual(reportedProfiles, profileConfigurations,
+    "route report and actual consumer must declare the same ordered profile/configuration pairs");
+  assert.deepEqual(cmakeProfiles, hostProfiles.map(profile => profile.profile),
+    "relocated consumer profile IDs must match the host's ordered profile contracts");
+  assert.deepEqual(cmakeConfigurations, hostProfiles.map(profile => profile.configuration),
+    "relocated consumer configuration IDs must match the host's ordered profile contracts");
+  const profileOptions = [...consumerHtml.matchAll(
+    /<option value="(\d+)"( selected)?>([^<]+)<\/option>/g,
+  )].map(([, index, selected, label]) => ({ index: Number(index), selected: Boolean(selected), label }));
+  assert.match(consumerHtml, /<label for="profile-select">Emulation profile<\/label>/,
+    "profile selection must be visibly labeled");
+  assert.deepEqual(profileOptions, [
+    { index: hostProfiles[0].index, selected: true, label: "NTSC" },
+    { index: hostProfiles[1].index, selected: false, label: "PAL" },
+  ], "the visible NTSC/PAL control must map to the ordered profile set and default to NTSC");
+
+  const palStart = consumerHost.indexOf(`profileId: "${hostProfiles[1].profile}"`);
+  const palEnd = consumerHost.indexOf("\n    },", palStart);
+  if (palStart < 0 || palEnd < 0) throw new Error("could not read the PAL profile contract");
+  const palContract = consumerHost.slice(palStart, palEnd);
+  if (!/const INDEX8_FORMAT = 3/.test(consumerHost) || !/videoFormat: INDEX8_FORMAT/.test(palContract)) {
+    throw new Error("could not confirm the PAL INDEX8 video format");
+  }
+  if (!/const S16_NATIVE_ENCODING = 1/.test(consumerHost) ||
+      !/audioEncoding: S16_NATIVE_ENCODING/.test(palContract)) {
+    throw new Error("could not confirm the PAL S16 audio encoding");
+  }
+  const pal = {
+    width: profileNumber(palContract, consumerHost, "width", "PAL raster width"),
+    height: profileNumber(palContract, consumerHost, "height", "PAL raster height"),
+    frameRateNumerator: Number(capture(palContract, /frameRateNumerator:\s*(\d+)/, "PAL frame rate numerator")),
+    frameRateDenominator: Number(capture(palContract, /frameRateDenominator:\s*(\d+)/, "PAL frame rate denominator")),
+    audioRateNumerator: Number(capture(palContract, /audioRateNumerator:\s*(\d+)/, "PAL audio rate numerator")),
+    audioRateDenominator: Number(capture(palContract, /audioRateDenominator:\s*(\d+)/, "PAL audio rate denominator")),
+    audioChannels: Number(capture(palContract, /audioChannels:\s*(\d+)/, "PAL audio channels")),
+    maxAudioSamples: Number(capture(palContract, /maxAudioSamples:\s*(\d+)/, "PAL maximum audio samples")),
+    mediaSupported: capture(palContract, /mediaSupported:\s*(true|false)/, "PAL media support") === "true",
+    snapshotSupported: capture(palContract, /coreSnapshotSupported:\s*(true|false)/, "PAL snapshot support") === "true",
+  };
+  if (pal.mediaSupported || pal.snapshotSupported) {
+    throw new Error("the browser guide cannot claim PAL saves or snapshots unsupported when the PAL contract enables them");
+  }
+  identity.profileConfigurations = profileConfigurations;
+  identity.pal = pal;
   assert.match(identity.sdkImage, /@sha256:[a-f0-9]{64}$/,
     "the Emscripten image must remain digest-pinned");
   assert.equal(identity.sdkPlatform, "linux/amd64");
@@ -120,6 +193,15 @@ function validateDocumentation(files) {
     ["behavior revision", `behavior ${identity.behaviorRevision}`],
     ["profile", identity.profile],
     ["configuration", identity.configuration],
+    ["NTSC profile/configuration pair", `\`${identity.profileConfigurations[0].profile}\` / \`${identity.profileConfigurations[0].configuration}\``],
+    ["PAL profile/configuration pair", `\`${identity.profileConfigurations[1].profile}\` / \`${identity.profileConfigurations[1].configuration}\``],
+    ["visible selector and NTSC default", "visibly labeled native profile selector with NTSC selected by default"],
+    ["PAL complete raster format", `${identity.pal.width}×${identity.pal.height} INDEX8`],
+    ["PAL exact frame cadence", `${Number(identity.pal.frameRateNumerator).toLocaleString("en-US")}/${Number(identity.pal.frameRateDenominator).toLocaleString("en-US")} frames per second`],
+    ["PAL bounded audio format", `${Number(identity.pal.audioRateNumerator).toLocaleString("en-US")} Hz mono S16`],
+    ["PAL maximum audio samples", `${identity.pal.maxAudioSamples} samples per frame`],
+    ["PAL saves unsupported", "PAL battery saves are unsupported"],
+    ["PAL machine snapshots unsupported", "machine snapshots remain unsupported"],
     ["fixture id", identity.fixtureId],
     ["fixture provenance", "project-generated input/audio fixture and a pinned MIT battery diagnostic"],
     ["fixture extent", `${Number(identity.fixtureBytes).toLocaleString("en-US")} bytes`],
@@ -161,8 +243,15 @@ function validateDocumentation(files) {
     ["accepted save guidance: profile and configuration identity", "profile and effective configuration"],
     ["accepted save guidance: battery media identity and extent", "battery media identity and extent"],
     ["accepted save guidance: envelope identity", "envelope version"],
-    ["accepted save guidance: refusal preserves the stored row", "will not import that row or replace it with a new save"],
+    ["accepted save guidance: refusal preserves the stored row", "Refusal does not import, replace, or delete the row"],
+    ["accepted upgrade guidance: historical row validity", "valid under its historical build identity"],
+    ["accepted upgrade guidance: current-build refusal", "refused by the current exact-build identity"],
+    ["accepted upgrade guidance: no-save play", "Start without saving"],
+    ["accepted upgrade guidance: no-save persistence boundary", "does not replace the preserved row"],
     ["accepted save guidance: selected-identity deletion", "delete only the saved row for the currently selected identity"],
+    ["accepted upgrade guidance: explicit deletion confirmation", "explicitly confirm deleting the selected row"],
+    ["accepted upgrade guidance: post-delete current save restore", "new current-build save can be restored after an orderly reload"],
+    ["accepted upgrade guidance: no migration or row coexistence", "no automatic migration or cross-build row coexistence"],
     ["accepted save guidance: unrelated identities remain", "other content identities remain unchanged"],
     ["accepted save guidance: best-effort and user-clearable storage", "best-effort and user-clearable"],
     ["accepted save guidance: original content is not stored", "the original content bytes, filename, or path are not stored"],
@@ -235,8 +324,22 @@ function validateDocumentation(files) {
   if (!/qualification-pass/.test(guide) || !/all eight|all 8|eight scenarios/i.test(normalizedGuide)) {
     errors.push("browser guide must explain that the aggregate pass represents the complete eight-scenario route");
   }
+  for (const scenario of SCENARIO_INVENTORY) {
+    if (!normalizedGuide.includes(`\`${scenario}\``)) {
+      errors.push(`browser guide must name required scenario ${scenario} in the aggregate evidence`);
+    }
+  }
+  for (const expected of ["selected_profiles", "attempt-one", "source/build", "fixture", "browser", "served artifacts"]) {
+    if (!normalizedGuide.includes(expected)) errors.push(`browser guide must explain required aggregate binding: ${expected}`);
+  }
   if (!/local[^.]{0,80}hosted|hosted[^.]{0,80}local/i.test(normalizedGuide)) {
     errors.push("browser guide must distinguish local runner evidence from hosted runner evidence");
+  }
+  if (!/hosted execution is pending[^.]{0,180}exact tested source[^.]{0,180}(?:workflow|selected workflow)/i.test(normalizedGuide)) {
+    errors.push("browser guide must keep hosted execution pending until exact source/workflow binding exists");
+  }
+  if (!/branch.protection[^.]{0,100}(?:unverified|not verified|not established)/i.test(normalizedGuide)) {
+    errors.push("browser guide must state that branch-protection enforcement is unverified");
   }
   if (!/source[^.]{0,80}not authentication|identity[^.]{0,80}not authentication/i.test(normalizedGuide)) {
     errors.push("browser guide must explain that recorded identity is not authenticity or attestation");
@@ -310,6 +413,28 @@ test("documentation controls reject one-fault identity, link, and scope drift", 
   assert.ok(validateDocumentation(changedBrowser).some(error => error.includes("browser version")),
     "a changed browser pin must be rejected against the unchanged guide");
 
+  const changedProfileSet = readInputs();
+  changedProfileSet["tests/web-consumer/consumer-host.js"] =
+    changedProfileSet["tests/web-consumer/consumer-host.js"].replace(
+      'profileId: "muhtari-pal-v1"', 'profileId: "muhtari-pal-v2"');
+  assert.ok(validateDocumentation(changedProfileSet).some(error =>
+    error.includes("ordered profile") || error.includes("PAL profile/configuration pair")),
+  "the guide must remain bound to the consumer's ordered profile set");
+
+  const changedPalFrameRate = readInputs();
+  changedPalFrameRate["tests/web-consumer/consumer-host.js"] =
+    changedPalFrameRate["tests/web-consumer/consumer-host.js"].replace(
+      "frameRateNumerator: 3546894", "frameRateNumerator: 3546895");
+  assert.ok(validateDocumentation(changedPalFrameRate).some(error => error.includes("PAL exact frame cadence")),
+    "a changed PAL cadence contract must be rejected against the unchanged guide");
+
+  const changedDefaultProfile = readInputs();
+  changedDefaultProfile["tests/web-consumer/consumer.html"] =
+    changedDefaultProfile["tests/web-consumer/consumer.html"].replace(
+      '<option value="0" selected>NTSC</option>', '<option value="0">NTSC</option>');
+  assert.ok(validateDocumentation(changedDefaultProfile).some(error => error.startsWith("qualification inputs:")),
+    "the guide contract must reject a changed selector default");
+
   const changedFixture = readInputs();
   changedFixture["scripts/check-browser-package.sh"] =
     changedFixture["scripts/check-browser-package.sh"].replaceAll(
@@ -360,4 +485,36 @@ test("documentation controls reject one-fault identity, link, and scope drift", 
   assert.ok(validateDocumentation(missingLimitation).some(error =>
     error.includes("same-origin browser save scope") || error.includes("no browser snapshot qualification")),
   "omitting the browser battery and persistence limits must be rejected");
+
+  const missingHostedGate = readInputs();
+  missingHostedGate["docs/browser-host.md"] = guideInputs["docs/browser-host.md"].replace(
+    /Hosted execution is pending until an authorized\s+remote ref contains the exact tested source and selected workflow; workflow\s+configuration alone does not show that hosted jobs passed\. Branch-protection\s+enforcement is unverified\./,
+    "Hosted results are described in workflow configuration.");
+  assert.notEqual(missingHostedGate["docs/browser-host.md"], guideInputs["docs/browser-host.md"],
+    "hosted gate mutation must change the guide");
+  const hostedErrors = validateDocumentation(missingHostedGate);
+  assert.ok(hostedErrors.some(error => error.includes("hosted execution pending")), hostedErrors.join("\n"));
+  assert.ok(hostedErrors.some(error => error.includes("branch-protection enforcement")), hostedErrors.join("\n"));
+});
+
+test("browser upgrade guidance keeps the old row and requires explicit user choices", () => {
+  const original = readInputs();
+  const mutations = [
+    ["historical row validity", /valid under its historical build identity/, "written by an earlier version"],
+    ["refusal preservation", /Refusal does not import, replace, or delete the row\./, "Refusal reports the incompatible identity."],
+    ["start without saving", /Choosing \*\*Start\s+without saving\*\* allows non-persistent play and does not replace the preserved\s+row\./, "The consumer offers a play choice."],
+    ["explicit selected deletion", /explicitly confirm deleting the selected\s+row for this game/, "delete game data"],
+    ["post-delete current restore", /new current-build save can be\s+restored after an orderly reload/, "save data can be restored"],
+    ["no migration or coexistence", /There is no automatic migration or\s+cross-build row coexistence/, "Rows are checked against the current identity"],
+  ];
+  for (const [label, expected, replacement] of mutations) {
+    const files = readInputs();
+    files["docs/browser-host.md"] = original["docs/browser-host.md"].replace(expected, replacement);
+    assert.notEqual(files["docs/browser-host.md"], original["docs/browser-host.md"],
+      `${label} mutation must change the guide`);
+    const errors = validateDocumentation(files);
+    assert.ok(errors.some(error => error.toLowerCase().includes(label.split(" ")[0].toLowerCase()) ||
+      error.includes("accepted upgrade guidance") || error.includes("accepted save guidance")),
+    `the unsupported ${label} change must be rejected: ${errors.join("\n")}`);
+  }
 });
