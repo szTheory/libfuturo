@@ -928,6 +928,15 @@ test("rejects host-saves evidence without committed readback and pre-advance res
     ["deletion changed unrelated row", saves => { saves.delete_selected_only = false; }],
     ["privacy scan failed", saves => { saves.privacy_clean = false; }],
   ];
+  const legacyCompatibilityControls = [
+    "legacy_identity_valid", "legacy_build_mismatch_refused", "legacy_row_preserved_on_refusal",
+    "no_save_start_trusted", "no_save_positive_advance", "no_save_no_import",
+    "no_save_no_replace", "no_save_row_preserved", "no_save_ack_cleared",
+  ];
+  for (const field of legacyCompatibilityControls) {
+    mutations.push([`missing ${field}`, saves => { delete saves[field]; }]);
+    mutations.push([`false ${field}`, saves => { saves[field] = false; }]);
+  }
   for (const [name, mutate] of mutations) {
     await t.test(name, () => {
       const browserReport = JSON.parse(original);
@@ -936,7 +945,7 @@ test("rejects host-saves evidence without committed readback and pre-advance res
       const validation = validateAggregate(copy(fixture.report), { baseDirectory: fixture.root });
       assert.equal(validation.valid, false);
       assert.ok(validation.errors.some(error =>
-        /host-saves CDP evidence lacks (the 1\/1 save, pre-advance 1\/1 restore, or 2\/2 continuation readback|native abort rollback, stale-writer, refusal, scoped deletion, or privacy checks)/.test(error)),
+        /host-saves CDP evidence lacks (the 1\/1 save, pre-advance 1\/1 restore, or 2\/2 continuation readback|native abort rollback, stale-writer, legacy refusal\/no-save preservation, scoped deletion, or privacy checks)/.test(error)),
       `expected a host-saves diagnostic, got: ${validation.errors.join("; ")}`);
       writeFileSync(reportPath, original);
     });
