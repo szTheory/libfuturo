@@ -75,16 +75,24 @@ endforeach()
 foreach(_path IN ITEMS
     docs/gabbaboy-profile.md
     cmake/ExpectGabbaBoyOracleFailure.cmake
+    cmake/ExpectGabbaBoyPackage.cmake
+    cmake/GabbaBoyConfig.cmake.in
     src/gabbaboy_adapter.c
     tests/gabbaboy_disabled.c
     tests/gabbaboy_cumulative_overflow.c
     tests/installed-consumer/gabbaboy_session.c
     tests/installed-consumer/gabbaboy_fixture.h
-    tests/installed-consumer/gabbaboy_oracle.h)
+    tests/installed-consumer/gabbaboy_oracle.h
+    tests/installed-consumer/gabbaboy_disabled.c
+    tests/installed-consumer/relocate-gabbaboy.sh)
   require_file("${_path}" "GabbaBoy public-route reference target")
 endforeach()
 require_text("CMakeLists.txt" "LIBFUTURO_ENABLE_GABBABOY"
   "default-off GabbaBoy build option")
+require_text("CMakeLists.txt" "THIRD_PARTY_NOTICES.md"
+  "GabbaBoy package license and notice install")
+require_text("cmake/libfuturoConfig.cmake.in" "GabbaBoy::core"
+  "colocated GabbaBoy package identity")
 foreach(_path IN ITEMS
     src/muhtari_adapter.c
     tests/installed-consumer/muhtari_snapshot.c

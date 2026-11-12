@@ -681,11 +681,14 @@ set(LIBFUTURO_NESTURBATOR_CMAKE_DIR
   "${CMAKE_INSTALL_LIBDIR}/cmake/nesturbator")
 set(LIBFUTURO_MUHTARI_CMAKE_DIR
   "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
+set(LIBFUTURO_GABBABOY_CMAKE_DIR
+  "${CMAKE_INSTALL_LIBDIR}/cmake/GabbaBoy")
 configure_package_config_file(
   cmake/libfuturoConfig.cmake.in
   "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfig.cmake"
   INSTALL_DESTINATION "${_libfuturo_cmake_dir}"
   PATH_VARS LIBFUTURO_NESTURBATOR_CMAKE_DIR LIBFUTURO_MUHTARI_CMAKE_DIR
+    LIBFUTURO_GABBABOY_CMAKE_DIR
 )
 write_basic_package_version_file(
   "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfigVersion.cmake"
@@ -734,6 +737,34 @@ if(LIBFUTURO_ENABLE_MUHTARI)
       "${muhtari_SOURCE_DIR}/LICENSE"
       "${muhtari_SOURCE_DIR}/THIRD-PARTY-NOTICES.md"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/muhtari")
+endif()
+
+if(LIBFUTURO_ENABLE_GABBABOY)
+  set(_gabbaboy_cmake_dir "${LIBFUTURO_GABBABOY_CMAKE_DIR}")
+  set(LIBFUTURO_GABBABOY_ARCHIVE_RELATIVE
+    "${CMAKE_INSTALL_LIBDIR}/${CMAKE_STATIC_LIBRARY_PREFIX}gabbaboy_core${CMAKE_STATIC_LIBRARY_SUFFIX}")
+  set(LIBFUTURO_GABBABOY_INCLUDE_RELATIVE
+    "${CMAKE_INSTALL_INCLUDEDIR}")
+  configure_package_config_file(
+    cmake/GabbaBoyConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/GabbaBoyConfig.cmake"
+    INSTALL_DESTINATION "${_gabbaboy_cmake_dir}")
+  write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/GabbaBoyConfigVersion.cmake"
+    VERSION "${LIBFUTURO_GABBABOY_PACKAGE_VERSION}"
+    COMPATIBILITY ExactVersion)
+  install(TARGETS gabbaboy_core
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+  install(DIRECTORY "${gabbaboy_SOURCE_DIR}/include/gabbaboy"
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+  install(FILES
+      "${CMAKE_CURRENT_BINARY_DIR}/GabbaBoyConfig.cmake"
+      "${CMAKE_CURRENT_BINARY_DIR}/GabbaBoyConfigVersion.cmake"
+    DESTINATION "${_gabbaboy_cmake_dir}")
+  install(FILES
+      "${gabbaboy_SOURCE_DIR}/LICENSE"
+      "${gabbaboy_SOURCE_DIR}/THIRD_PARTY_NOTICES.md"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/gabbaboy")
 endif()
 
 add_executable(synthetic_host examples/synthetic/main.c)
@@ -818,6 +849,47 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_cumulative_overflow PROPERTIES
     PASS_REGULAR_EXPRESSION
       "gabbaboy_cumulative_overflow: rejected-before-core result=pass")
+
+  add_test(NAME gabbaboy_installed_consumer
+    COMMAND /bin/sh
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer/relocate-gabbaboy.sh"
+      "${CMAKE_BINARY_DIR}")
+  file(APPEND "${_required_tests}" "gabbaboy_installed_consumer\n")
+  set_tests_properties(gabbaboy_installed_consumer PROPERTIES
+    LABELS "gabbaboy-installed"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_installed_consumer: route=installed tests=6 result=pass"
+    TIMEOUT 1200
+    RUN_SERIAL TRUE)
+
+  foreach(_package_mode IN ITEMS modes controls)
+    add_test(NAME "gabbaboy_package_${_package_mode}"
+      COMMAND "${CMAKE_COMMAND}"
+        "-DMODE=${_package_mode}"
+        "-DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+        "-DPACKAGE_TEST_ROOT=${CMAKE_BINARY_DIR}"
+        "-DPACKAGE_C_COMPILER=${CMAKE_C_COMPILER}"
+        "-DPACKAGE_OSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}"
+        "-DPACKAGE_OSX_SYSROOT=${CMAKE_OSX_SYSROOT}"
+        "-DPACKAGE_SOURCE_BUILD=${CMAKE_BINARY_DIR}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectGabbaBoyPackage.cmake")
+    file(APPEND "${_required_tests}"
+      "gabbaboy_package_${_package_mode}\n")
+    if(_package_mode STREQUAL "modes")
+      set(_package_marker
+        "gabbaboy_package_modes: fresh-default=off,unacquired,unlinked enabled=pipe,space redirect,foreign-dir=ignored result=pass")
+      set(_package_timeout 900)
+    else()
+      set(_package_marker
+        "gabbaboy_package_controls: missing-archive,missing-config,source-override,tampered-origin,revision,worktree rejected result=pass")
+      set(_package_timeout 300)
+    endif()
+    set_tests_properties("gabbaboy_package_${_package_mode}" PROPERTIES
+      LABELS "gabbaboy-package"
+      PASS_REGULAR_EXPRESSION "${_package_marker}"
+      TIMEOUT "${_package_timeout}"
+      RUN_SERIAL TRUE)
+  endforeach()
 endif()
 
 if(LIBFUTURO_ENABLE_MUHTARI AND

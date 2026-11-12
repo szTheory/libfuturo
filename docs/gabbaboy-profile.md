@@ -4,8 +4,14 @@
 GabbaBoy v0.3.0 source commit
 `a3f3390451f9a893aa47475f15a722ada86daaa6`. It selects only the upstream
 DMG-CPU-B software model. `gabbaboy-dmg-default` is its sole configuration.
-The profile is exercised through the public source consumer; relocated
-installed-consumer qualification is a later milestone plan.
+The public source consumer and relocated installed-consumer route both use the
+same generated ROM and literal output oracle. Current qualification is local
+macOS arm64 only.
+
+The enabled CMake package places the pinned static core, its public header,
+version/source metadata, and the upstream MIT and third-party notices beside
+LibFuturo's package. It omits GabbaBoy's runner and demo fixtures. The normal
+default-off package does not acquire or install GabbaBoy.
 
 The profile's `api_revision` and `behavior_revision` are LibFuturo adapter
 declaration revisions (both currently 1), not GabbaBoy ABI or revision values.
@@ -106,8 +112,8 @@ failure containment is not provided.
 Game-written battery media, machine snapshots, RTC host-time catch-up, CGB
 execution, MBC mappers, sub-frame input, browser/other-platform use, hardware
 accuracy, and broad retail-game compatibility are not claimed. The route is
-limited to the named source/build and generated ROM fixtures on local macOS
-arm64. The separate [fixture record](../tests/fixtures/gabbaboy/README.md)
+limited to the named pinned source, relocated package, generated ROM fixtures,
+and local macOS arm64. The separate [fixture record](../tests/fixtures/gabbaboy/README.md)
 contains source derivation, license/provenance, hashes, and literal oracle
 details.
 
@@ -127,7 +133,7 @@ details.
 The shared obligations are [LC-INPUT-01](contract.md#lc-input-01),
 [LC-TIME-01](contract.md#lc-time-01),
 [LC-LIMIT-01](contract.md#lc-limit-01), and
-[LC-ERROR-01](contract.md#lc-error-01). At this milestone stage, source
-feasibility and the public source consumer have passed; installed-consumer
-qualification, canonical compatibility verification, other targets, hosted
-CI, and release remain unqualified.
+[LC-ERROR-01](contract.md#lc-error-01). Source feasibility, the source public
+consumer, and six relocated installed-consumer checks have passed locally.
+Canonical compatibility verification, other targets, hosted CI, and release
+remain unqualified.

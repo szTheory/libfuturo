@@ -1,0 +1,25 @@
+@PACKAGE_INIT@
+
+if(NOT TARGET GabbaBoy::core)
+  set_and_check(_gabbaboy_archive
+    "${PACKAGE_PREFIX_DIR}/@LIBFUTURO_GABBABOY_ARCHIVE_RELATIVE@")
+  set_and_check(_gabbaboy_include_dir
+    "${PACKAGE_PREFIX_DIR}/@LIBFUTURO_GABBABOY_INCLUDE_RELATIVE@")
+  add_library(GabbaBoy::core STATIC IMPORTED)
+  set_target_properties(GabbaBoy::core PROPERTIES
+    IMPORTED_LOCATION "${_gabbaboy_archive}"
+    INTERFACE_INCLUDE_DIRECTORIES "${_gabbaboy_include_dir}"
+    INTERFACE_COMPILE_FEATURES c_std_17)
+endif()
+if(NOT TARGET GabbaBoy::core)
+  set(GabbaBoy_FOUND FALSE)
+  set(GabbaBoy_NOT_FOUND_MESSAGE
+    "The installed GabbaBoy package did not provide GabbaBoy::core")
+  return()
+endif()
+
+set(GabbaBoy_VERSION "@LIBFUTURO_GABBABOY_PACKAGE_VERSION@")
+set(GabbaBoy_SOURCE_REVISION
+  "@LIBFUTURO_GABBABOY_PACKAGE_SOURCE_REVISION@")
+set(GabbaBoy_FOUND TRUE)
+check_required_components(GabbaBoy)

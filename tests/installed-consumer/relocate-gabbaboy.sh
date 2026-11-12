@@ -1,0 +1,323 @@
+#!/bin/sh
+set -eu
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+root_dir=$(CDPATH= cd -- "$script_dir/../.." && pwd)
+. "$root_dir/scripts/source-worktree-fingerprint.sh"
+build_dir=${1:-}
+if [ -z "$build_dir" ] || [ ! -f "$build_dir/CMakeCache.txt" ]; then
+  echo 'gabbaboy relocation: configured source build is required' >&2
+  exit 2
+fi
+case "$(uname -s)/$(uname -m)" in
+  Darwin/arm64) ;;
+  *) echo "gabbaboy relocation: unsupported native target $(uname -s)/$(uname -m)" >&2; exit 2 ;;
+esac
+for expected in \
+  'LIBFUTURO_ENABLE_GABBABOY:BOOL=ON' \
+  'LIBFUTURO_GABBABOY_CONFIGURED_VERSION:INTERNAL=0.3.0' \
+  'LIBFUTURO_GABBABOY_CONFIGURED_SOURCE_REVISION:INTERNAL=a3f3390451f9a893aa47475f15a722ada86daaa6' \
+  'LIBFUTURO_ENABLE_MUHTARI:BOOL=OFF'; do
+  if ! grep -Fqx "$expected" "$build_dir/CMakeCache.txt"; then
+    echo "gabbaboy relocation: build identity mismatch: $expected" >&2
+    exit 3
+  fi
+done
+
+gabbaboy_source=$(sed -n 's/^GabbaBoy_SOURCE_DIR:STATIC=//p' \
+  "$build_dir/CMakeCache.txt")
+if [ -z "$gabbaboy_source" ] || [ ! -d "$gabbaboy_source" ]; then
+  echo 'gabbaboy relocation: acquired source path is unavailable' >&2
+  exit 3
+fi
+core_origin=$(git -C "$gabbaboy_source" remote get-url origin)
+core_revision=$(git -C "$gabbaboy_source" rev-parse HEAD)
+core_status=$(git -C "$gabbaboy_source" status --porcelain=v1 --untracked-files=all)
+if [ "$core_origin" != 'https://github.com/szTheory/gabbaboy.git' ] ||
+   [ "$core_revision" != 'a3f3390451f9a893aa47475f15a722ada86daaa6' ] ||
+   [ -n "$core_status" ]; then
+  echo 'gabbaboy relocation: acquired GabbaBoy source identity is not exact and clean' >&2
+  exit 3
+fi
+
+umask 077
+scratch=$(mktemp -d /private/tmp/libfuturo-gabbaboy-relocate.XXXXXXXX)
+run_id=$(basename "$scratch")
+stage_prefix="$scratch/stage-prefix"
+moved_prefix="$scratch/moved prefix"
+consumer_source="$scratch/consumer-source"
+consumer_build="$scratch/consumer-build"
+ambient_prefix="$scratch/ambient"
+report_tmp="$scratch/relocation-report.txt"
+evidence_root="$build_dir/relocation-reports/$run_id"
+
+ROOT_DIR=$root_dir
+BUILD_DIR=$build_dir
+ROOT_MODE=$(stat -f %Lp "$ROOT_DIR")
+BUILD_MODE=$(stat -f %Lp "$BUILD_DIR")
+SCRATCH=$scratch
+STAGE_ROOT="$scratch/absent-isolation-stage"
+REPORT_TMP=$report_tmp
+PATHS_PROTECTED=0
+HELPER_PID=
+. "$root_dir/scripts/process-tree-cleanup.sh"
+. "$script_dir/relocate-bounded-stage.sh"
+
+restore_original_paths() {
+  restore_error=0
+  chmod "$ROOT_MODE" "$ROOT_DIR" 2>/dev/null || restore_error=1
+  chmod "$BUILD_MODE" "$BUILD_DIR" 2>/dev/null || restore_error=1
+  if [ "$restore_error" -ne 0 ]; then
+    echo 'gabbaboy relocation: could not restore source/build permissions' >&2
+    return 1
+  fi
+  PATHS_PROTECTED=0
+}
+
+cleanup() {
+  status=$?
+  trap - EXIT HUP INT TERM
+  if [ -n "$HELPER_PID" ]; then
+    kill -TERM "$HELPER_PID" 2>/dev/null || true
+    wait "$HELPER_PID" 2>/dev/null || true
+  fi
+  if [ "$PATHS_PROTECTED" -eq 1 ]; then
+    restore_original_paths || status=1
+  fi
+  if [ "$status" -eq 0 ]; then
+    rm -rf -- "$scratch"
+  else
+    printf 'gabbaboy relocation: diagnostic scratch retained at %s\n' "$scratch" >&2
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+cmake_bin=$(command -v cmake)
+ctest_bin=$(command -v ctest)
+c_compiler=$(sed -n 's/^CMAKE_C_COMPILER:[^=]*=//p' \
+  "$build_dir/CMakeCache.txt" | head -n 1)
+if [ -z "$c_compiler" ]; then
+  echo 'gabbaboy relocation: configured C compiler is unavailable' >&2
+  exit 3
+fi
+osx_architectures=$(sed -n 's/^CMAKE_OSX_ARCHITECTURES:[^=]*=//p' \
+  "$build_dir/CMakeCache.txt" | head -n 1)
+osx_sysroot=$(sed -n 's/^CMAKE_OSX_SYSROOT:[^=]*=//p' \
+  "$build_dir/CMakeCache.txt" | head -n 1)
+osx_deployment_target=$(sed -n 's/^CMAKE_OSX_DEPLOYMENT_TARGET:[^=]*=//p' \
+  "$build_dir/CMakeCache.txt" | head -n 1)
+compiler_version=$("$c_compiler" --version | head -n 1)
+for cache_key in CMAKE_TOOLCHAIN_FILE CMAKE_C_COMPILER_TARGET \
+    CMAKE_CROSSCOMPILING_EMULATOR; do
+  if grep -Eq "^${cache_key}:[^=]+=.+$" "$build_dir/CMakeCache.txt"; then
+    echo "gabbaboy relocation: native route rejects nonempty $cache_key" >&2
+    exit 3
+  fi
+done
+if [ -n "$osx_sysroot" ]; then
+  sdk_path=$osx_sysroot
+  sdk_version=explicit-sysroot
+else
+  sdk_path=$(xcrun --show-sdk-path)
+  sdk_version=$(xcrun --show-sdk-version)
+fi
+
+mkdir -p "$stage_prefix" "$consumer_source" \
+  "$ambient_prefix/lib/cmake/libfuturo" \
+  "$ambient_prefix/lib/cmake/nesturbator" \
+  "$ambient_prefix/lib/cmake/GabbaBoy"
+printf '%s\n' 'message(FATAL_ERROR "ambient libfuturo package selected")' \
+  > "$ambient_prefix/lib/cmake/libfuturo/libfuturoConfig.cmake"
+printf '%s\n' 'message(FATAL_ERROR "ambient Nesturbator package selected")' \
+  > "$ambient_prefix/lib/cmake/nesturbator/nesturbatorConfig.cmake"
+printf '%s\n' 'message(FATAL_ERROR "ambient GabbaBoy package selected")' \
+  > "$ambient_prefix/lib/cmake/GabbaBoy/GabbaBoyConfig.cmake"
+
+run_bounded package-install 120 "$cmake_bin" --install "$build_dir" \
+  --prefix "$stage_prefix"
+for artifact in \
+    "$stage_prefix/lib/liblibfuturo.a" \
+    "$stage_prefix/lib/libgabbaboy_core.a" \
+    "$stage_prefix/include/libfuturo/libfuturo.h" \
+    "$stage_prefix/include/gabbaboy/gabbaboy.h" \
+    "$stage_prefix/share/licenses/gabbaboy/LICENSE" \
+    "$stage_prefix/share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md"; do
+  if [ ! -f "$artifact" ]; then
+    echo "gabbaboy relocation: required installed artifact is missing: $artifact" >&2
+    exit 4
+  fi
+done
+if [ -e "$stage_prefix/bin/gabbaboy-runner" ] ||
+   [ -e "$stage_prefix/share/gabbaboy" ]; then
+  echo 'gabbaboy relocation: upstream runner/demo artifacts leaked into the SDK' >&2
+  exit 4
+fi
+mv "$stage_prefix" "$moved_prefix"
+
+for file in CMakeLists.txt gabbaboy_session.c gabbaboy_fixture.h \
+    gabbaboy_oracle.h; do
+  cp "$script_dir/$file" "$consumer_source/$file"
+done
+cp "$root_dir/cmake/ExpectGabbaBoyOracleFailure.cmake" \
+  "$consumer_source/ExpectGabbaBoyOracleFailure.cmake"
+
+cat > "$scratch/fixture-emitter.c" <<'C'
+#include <stdio.h>
+#include <stdint.h>
+#include "gabbaboy_fixture.h"
+
+int main(int argc, char **argv) {
+  uint8_t image[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  size_t bytes = lf_build_gabbaboy_fixture(image, sizeof(image));
+  if (argc != 2 || bytes != sizeof(image)) return 2;
+  FILE *output = fopen(argv[1], "wb");
+  if (output == NULL) return 3;
+  size_t written = fwrite(image, 1U, bytes, output);
+  int close_status = fclose(output);
+  return written == bytes && close_status == 0 ? 0 : 4;
+}
+C
+run_bounded fixture-generator-build 30 "$c_compiler" -std=c17 -Wall -Wextra \
+  -Werror -I "$script_dir" "$scratch/fixture-emitter.c" \
+  -o "$scratch/fixture-emitter"
+run_bounded fixture-generator 15 "$scratch/fixture-emitter" \
+  "$scratch/base-diagnostic.gb"
+fixture_bytes=$(wc -c < "$scratch/base-diagnostic.gb" | tr -d ' ')
+fixture_sha=$(shasum -a 256 "$scratch/base-diagnostic.gb" | awk '{print $1}')
+if [ "$fixture_bytes" != 32768 ] ||
+   [ "$fixture_sha" != 50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db ]; then
+  echo 'gabbaboy relocation: generated base fixture identity differs from its recorded bytes/digest' >&2
+  exit 4
+fi
+
+cat > "$scratch/downstream-stage.sh" <<'SH'
+#!/bin/sh
+set -eu
+cmake_bin=$1; ctest_bin=$2; consumer_source=$3; consumer_build=$4
+moved_prefix=$5; ambient_prefix=$6; c_compiler=$7
+osx_architectures=$8; osx_sysroot=$9; deployment_target=${10}
+"$cmake_bin" -S "$consumer_source" -B "$consumer_build" \
+  -DEXPECTED_MUHTARI_ENABLED=OFF \
+  -DEXPECTED_GABBABOY_ENABLED=ON \
+  -DEXPECTED_GABBABOY_VERSION=0.3.0 \
+  -DEXPECTED_GABBABOY_SOURCE_REVISION=a3f3390451f9a893aa47475f15a722ada86daaa6 \
+  -DLIBFUTURO_CONSUMER_GABBABOY_ONLY=ON \
+  "-DEXPECTED_INSTALL_PREFIX=$moved_prefix" \
+  "-DLIBFUTURO_FOREIGN_GABBABOY_DIR=$ambient_prefix/lib/cmake/GabbaBoy" \
+  "-DCMAKE_PREFIX_PATH=$ambient_prefix" \
+  -DCMAKE_FIND_USE_PACKAGE_REGISTRY=FALSE \
+  -DCMAKE_BUILD_TYPE=Debug \
+  "-DCMAKE_C_COMPILER=$c_compiler" \
+  "-DCMAKE_OSX_ARCHITECTURES=$osx_architectures" \
+  "-DCMAKE_OSX_SYSROOT=$osx_sysroot" \
+  "-DCMAKE_OSX_DEPLOYMENT_TARGET=$deployment_target" \
+  > "$consumer_build.configure.log" 2>&1
+"$cmake_bin" --build "$consumer_build" \
+  --target gabbaboy_installed_consumer gabbaboy_installed_link_check \
+  --parallel 2 > "$consumer_build.build.log" 2>&1
+"$ctest_bin" --test-dir "$consumer_build" \
+  -R '^gabbaboy_installed_' --verbose --output-on-failure \
+  --output-junit "$consumer_build.ctest.junit.xml" \
+  > "$consumer_build.ctest.log" 2>&1
+SH
+chmod 700 "$scratch/downstream-stage.sh"
+
+source_commit=$(git -C "$root_dir" rev-parse HEAD)
+source_worktree=$(source_worktree_fingerprint "$root_dir")
+core_archive_sha=$(shasum -a 256 "$moved_prefix/lib/libgabbaboy_core.a" | awk '{print $1}')
+libfuturo_archive_sha=$(shasum -a 256 "$moved_prefix/lib/liblibfuturo.a" | awk '{print $1}')
+printf 'format=libfuturo-gabbaboy-relocated-consumer-v1\nrun_id=%s\n' \
+  "$run_id" > "$report_tmp"
+printf 'source_commit=%s\nsource_worktree_fingerprint=sha256:%s\n' \
+  "$source_commit" "$source_worktree" >> "$report_tmp"
+printf 'core_origin=%s\ncore_version=0.3.0\ncore_revision=%s\n' \
+  "$core_origin" "$core_revision" >> "$report_tmp"
+printf 'profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n' \
+  >> "$report_tmp"
+printf 'fixture_bytes=%s\nfixture_sha256=sha256:%s\n' \
+  "$fixture_bytes" "$fixture_sha" >> "$report_tmp"
+printf 'target=%s/%s\ncompiler=%s\ncompiler_version=%s\n' \
+  "$(uname -s)" "$(uname -m)" "$c_compiler" "$compiler_version" \
+  >> "$report_tmp"
+printf 'sdk_path=%s\nsdk_version=%s\n' "$sdk_path" "$sdk_version" \
+  >> "$report_tmp"
+printf 'compiler_architectures=%s\ndeployment_target=%s\n' \
+  "${osx_architectures:-default}" "${osx_deployment_target:-default}" \
+  >> "$report_tmp"
+printf 'libfuturo_archive_sha256=sha256:%s\ngabbaboy_archive_sha256=sha256:%s\n' \
+  "$libfuturo_archive_sha" "$core_archive_sha" >> "$report_tmp"
+
+cd "$scratch"
+stage_started=$(date +%s)
+run_isolated_stage gabbaboy-downstream 1200 /bin/sh \
+  "$scratch/downstream-stage.sh" "$cmake_bin" "$ctest_bin" \
+  "$consumer_source" "$consumer_build" "$moved_prefix" \
+  "$ambient_prefix" "$c_compiler" "$osx_architectures" \
+  "$osx_sysroot" "$osx_deployment_target"
+stage_elapsed=$(( $(date +%s) - stage_started ))
+
+normalized_log="$scratch/normalized-ctest.log"
+sed -E 's/^[[:space:]]*[0-9]+: //' "$consumer_build.ctest.log" \
+  > "$normalized_log"
+build_id=$(sed -n 's/^gabbaboy_build_id: //p' "$normalized_log" | head -n 1)
+if ! printf '%s\n' "$build_id" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+  echo 'gabbaboy relocation: installed consumer omitted a valid build identity' >&2
+  exit 5
+fi
+for marker in \
+  'gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass' \
+  'gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass' \
+  'gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass' \
+  'gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass' \
+  'gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1' \
+  '100% tests passed out of 6'; do
+  if ! grep -Fq "$marker" "$normalized_log"; then
+    echo "gabbaboy relocation: installed ctest log omitted required marker: $marker" >&2
+    exit 5
+  fi
+done
+
+mkdir -p "$evidence_root"
+cp "$normalized_log" "$evidence_root/installed-consumer.log"
+cp "$consumer_build.ctest.junit.xml" "$evidence_root/installed-consumer.junit.xml"
+cp "$consumer_build/package-resolution.txt" "$evidence_root/package-resolution.txt"
+cp "$consumer_build/gabbaboy_installed_consumer" \
+  "$evidence_root/gabbaboy_installed_consumer"
+cp "$consumer_build/gabbaboy_installed_link_check" \
+  "$evidence_root/gabbaboy_installed_link_check"
+printf 'build_id=%s\n' "$build_id" >> "$report_tmp"
+printf 'consumer_stage_exit=0\nconsumer_stage_signal=none\nconsumer_stage_timed_out=no\nconsumer_stage_elapsed_seconds=%s\n' \
+  "$stage_elapsed" >> "$report_tmp"
+printf 'consumer_configure_command=cmake -S consumer-source -B consumer-build with installed prefix=%s and package registries disabled\n' \
+  "$moved_prefix" >> "$report_tmp"
+printf 'consumer_build_command=cmake --build consumer-build --target gabbaboy_installed_consumer gabbaboy_installed_link_check --parallel 2\n' \
+  >> "$report_tmp"
+printf 'consumer_test_command=ctest --test-dir consumer-build -R ^gabbaboy_installed_ --verbose --output-on-failure --output-junit\n' \
+  >> "$report_tmp"
+printf 'installed_tests=6\n' >> "$report_tmp"
+printf 'installed_test_result=gabbaboy_installed_session|passed\ninstalled_test_result=gabbaboy_installed_input_stop|passed\ninstalled_test_result=gabbaboy_installed_refusals|passed\ninstalled_test_result=gabbaboy_installed_boundaries|passed\ninstalled_test_result=gabbaboy_installed_oracle_controls|passed\ninstalled_test_result=gabbaboy_installed_unsanitized_link|passed\n' \
+  >> "$report_tmp"
+for evidence_file in installed-consumer.log installed-consumer.junit.xml \
+    package-resolution.txt gabbaboy_installed_consumer \
+    gabbaboy_installed_link_check; do
+  digest=$(shasum -a 256 "$evidence_root/$evidence_file" | awk '{print $1}')
+  printf 'evidence=%s|sha256:%s\n' "$evidence_file" "$digest" \
+    >> "$report_tmp"
+done
+consumer_sha=$(shasum -a 256 \
+  "$evidence_root/gabbaboy_installed_consumer" | awk '{print $1}')
+link_sha=$(shasum -a 256 \
+  "$evidence_root/gabbaboy_installed_link_check" | awk '{print $1}')
+printf 'consumer_executable_sha256=sha256:%s\nunsanitized_link_executable_sha256=sha256:%s\n' \
+  "$consumer_sha" "$link_sha" >> "$report_tmp"
+cp "$report_tmp" "$evidence_root/installed-route.report"
+report_sha=$(shasum -a 256 "$evidence_root/installed-route.report" | awk '{print $1}')
+printf 'report_sha256=sha256:%s\n' "$report_sha" \
+  > "$evidence_root/installed-route-report-identity.txt"
+
+printf 'gabbaboy_installed_consumer: route=installed tests=6 result=pass report=%s report_sha256=sha256:%s run_id=%s\n' \
+  "$evidence_root/installed-route.report" "$report_sha" "$run_id"
