@@ -93,13 +93,17 @@ export function consumerReport({
     package: {
       target: "libfuturo::web",
       core: "muhtari",
-      core_version: "0.11.1",
-      core_source_revision: "d58f125297c4d63a7a8108112a5eafff6f53a76a",
+      core_version: "0.12.0",
+      core_source_revision: "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
       api_revision: 8,
       abi_revision: 1,
       behavior_revision: 6,
       profile: "muhtari-ntsc-v2",
       configuration: "muhtari-ntsc-battery-diagnostic",
+      profile_configurations: [
+        { profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-battery-diagnostic" },
+        { profile: "muhtari-pal-v1", configuration: "muhtari-pal-joystick-default" },
+      ],
       libfuturo_build_id: "web-build-test",
       archive_sha256: "b".repeat(64),
       core_archive_sha256: "c".repeat(64),
@@ -152,7 +156,39 @@ function scenarioEvidence(scenario) {
   if (scenario === "host-tracer") {
     return { tracer: { result: "pass", raw_index_oracle: "pass", canvas_oracle: "pass",
       changed_pixel_control: "rejected", start_trusted: true, user_activation: true,
-      audio_graph_rms: 0.25, progress: 2, frame_progress: 2, input_buttons: 0 } };
+      audio_graph_rms: 0.25, progress: 2, frame_progress: 2, input_buttons: 0,
+      selected_profiles: [
+        { profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-battery-diagnostic" },
+        { profile: "muhtari-pal-v1", configuration: "muhtari-pal-joystick-default" },
+        { profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-battery-diagnostic" },
+      ],
+      c_profile_configurations: [
+        { profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-battery-diagnostic" },
+        { profile: "muhtari-pal-v1", configuration: "muhtari-pal-joystick-default" },
+      ],
+      crossed_pairs_refused_before_load: true,
+      pal: {
+        profile: "muhtari-pal-v1", configuration: "muhtari-pal-joystick-default",
+        video_width: 320, video_height: 292, raw_pixel_count: 93440,
+        last_row_checked: true, last_pixel_checked: true,
+        raw_index_oracle: "pass", canvas_oracle: "pass", palette_differs_from_ntsc: true,
+        frame_rate_numerator: 3546894, frame_rate_denominator: 71051,
+        scheduler_60hz_advances: 50, scheduler_no_catch_up: true,
+        audio_rate: 48000, audio_sample_counts: [960, 962, 961, 962, 961, 962],
+        max_audio_samples: 962, audio_queue_peak_frames: 4, pcm_oracle: "pass",
+        input_mask: 0x0000f1f1, offered_input_mask: 0x10, unsupported_input_ignored: true,
+        media_copy_calls: 0, media_import_calls: 0, indexeddb_calls: 0,
+        save_unavailable_notice: true, save_controls_disabled: true,
+        selector_disabled_running: true, selector_enabled_stopped: true,
+        stale_callback_no_calls: true, fresh_content_after_switch: true,
+        relocated_palette_notice_valid: true,
+      },
+      returned_ntsc: {
+        profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-battery-diagnostic",
+        video_width: 320, video_height: 242, fresh_content_loaded: true,
+        raw_index_oracle: "pass", canvas_oracle: "pass",
+      },
+    } };
   }
   if (scenario === "host-content") {
     return { content: { result: "pass", valid_retry: true, valid_retry_frame_oracle: true,
@@ -241,6 +277,7 @@ export function browserReportFor(scenario, consumer, env = browserEnv) {
       core_archive_sha256: consumer.package.core_archive_sha256,
       profile: consumer.package.profile,
       configuration: consumer.package.configuration,
+      profile_configurations: consumer.package.profile_configurations,
       api_revision: consumer.package.api_revision,
       abi_revision: consumer.package.abi_revision,
       behavior_revision: consumer.package.behavior_revision,
