@@ -12,6 +12,14 @@ The read-only local checkout scan found `$HOME/projects/nesturbator` on a dirty 
 
 **Decision:** CI no longer blocks. Phase 9 remains blocked only on the publisher's immutable release-bound receipt; LibFuturo continues the independent GabbaBoy milestone rather than waiting on that external publication.
 
+## Read-only recheck — 2026-11-12 19:38Z
+
+The v1.3 gate remains unchanged. The public v0.1.13 release/profile and required CI results are as recorded in the 14:53 refresh above. The `provider-ntsc-release.json` receipt is still absent at both the immutable v0.1.13 tag and current upstream `main`; the profile remains `candidate-only` with `release_binding: pending`. LibFuturo has not downloaded the package or run the relocated consumer, so PKG-01 remains downstream and unverified.
+
+The only newly visible PR is [PR #68](https://github.com/szTheory/nesturbator/pull/68), head `4cf3d948…`. Its description still lists release/package verification as remaining work, so it is not receipt or released-package evidence. The explicitly authorized local checkout at `$HOME/projects/nesturbator` remains dirty on `phase/29-bounded-mmc2-banking-and-continuation` at `7a004f2`; it reports version 0.1.12, local tags only through v0.1.11, cached `origin/main` at `b25146c…`, a candidate-only provider profile and no release receipt. It does not represent the published v0.1.13 package. No sibling files were changed, package downloaded, test run or workflow triggered.
+
+**Decision:** Keep Phase 9 parked until the publisher provides the immutable v0.1.13 release-bound receipt. Candidate/resulting-main/release CI is already green; do not repeat unchanged status discovery or attempt package qualification before the entry receipt exists. Continue independent LibFuturo work.
+
 ## Earlier read-only refresh — before PR #66/#67 merge
 
 Nesturbator published [`v0.1.13`](https://github.com/szTheory/nesturbator/releases/tag/v0.1.13) on 2026-11-12. The release tag and current `main` identify commit `8923b66cca16739c5b402643798515cf5537ae22`. Its macOS arm64 library asset has GitHub-reported SHA-256 `71b91ab8b7b07f9db5432b7eed2eb5132f21e87ba285d5beb0a8c3c0afa41672`. Release workflow run [43146569548](https://github.com/szTheory/nesturbator/actions/runs/43146569548) completed successfully at that exact commit, including `ci / CI required`.
