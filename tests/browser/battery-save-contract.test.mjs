@@ -1935,6 +1935,7 @@ test("host tracer binds PAL PCM evidence to the generated fixture", () => {
   const route = browserCdpSource.slice(routeStart, routeEnd);
   assert.match(route, /const palAudioFixtureLoaded = await evaluate\(cdp,\s*"Module\._lfweb_loaded_generated_fixture\(\)"\)/);
   assert.match(route, /palAudioFixtureLoaded === 1 &&\s*palHost\.audio_oracle_frames_verified >= 6/);
+  assert.doesNotMatch(route, /const palAudioOraclePass =[^;]*audio_oracle_last_valid/);
   assert.match(route, /pal_audio_fixture_loaded: palAudioFixtureLoaded/);
   assert.match(route, /pal_audio_oracle_frames_verified: palHost\.audio_oracle_frames_verified/);
 });
