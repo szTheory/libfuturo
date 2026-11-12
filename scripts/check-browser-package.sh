@@ -370,7 +370,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
       HOST_SAVES_FIXTURE_CORE_REVISION=$(git -C /work/build/_deps/muhtari-src rev-parse HEAD)
       HOST_SAVES_FIXTURE_BYTES=$(wc -c < "$HOST_SAVES_FIXTURE_SOURCE" | tr -d '[:space:]')
       HOST_SAVES_FIXTURE_SHA256=$(sha256sum "$HOST_SAVES_FIXTURE_SOURCE" | cut -d " " -f 1)
-      if [[ "$HOST_SAVES_FIXTURE_CORE_REVISION" != d58f125297c4d63a7a8108112a5eafff6f53a76a ||
+      if [[ "$HOST_SAVES_FIXTURE_CORE_REVISION" != 363b2e338f69ad7a71c4c7df93f76eea6e6fed0a ||
             "$HOST_SAVES_FIXTURE_BYTES" != 16512 ||
             "$HOST_SAVES_FIXTURE_SHA256" != 10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4 ]]; then
         printf "error: pinned Muhtari battery fixture identity mismatch (core=%s bytes=%s sha256=%s)\\n" \
@@ -413,9 +413,9 @@ docker run --rm --platform "$SDK_PLATFORM" \
         -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF \
         -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF \
         -DEXPECTED_INSTALL_PREFIX=/work/relocated \
-        -DEXPECTED_MUHTARI_VERSION=0.11.1 \
+        -DEXPECTED_MUHTARI_VERSION=0.12.0 \
         -DEXPECTED_MUHTARI_API_REVISION=8 \
-        -DEXPECTED_MUHTARI_SOURCE_REVISION=d58f125297c4d63a7a8108112a5eafff6f53a76a \
+        -DEXPECTED_MUHTARI_SOURCE_REVISION=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a \
         "-DEXPECTED_LIBFUTURO_SOURCE_REVISION=$LIBFUTURO_SOURCE_REVISION" \
         -DEXPECTED_PROFILE_ID=muhtari-ntsc-v2 \
         -DEXPECTED_CONFIGURATION_ID=muhtari-ntsc-battery-diagnostic \
@@ -516,7 +516,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
             nesting: { total_includes: [\"outer_setup_image_acquisition\", \"docker_run\"], docker_run_contains: [\"package_configure\", \"package_build\", \"package_install_relocation\", \"consumer_configure\", \"consumer_build\", \"browser_setup\", \"scenario_execution\"], scenario_execution: \"sum-of-serial-scenario-intervals\", warning: \"container and scenario stage durations are nested inside docker_run; do not add them to total\" }\
           },\
 
-          package: { target: \"libfuturo::web\", core: \"muhtari\", core_version: \"0.11.1\", core_source_revision: \"d58f125297c4d63a7a8108112a5eafff6f53a76a\", api_revision: 8, abi_revision: 1, behavior_revision: 6, profile: \"muhtari-ntsc-v2\", configuration: \"muhtari-ntsc-battery-diagnostic\", libfuturo_build_id: process.env.LIBFUTURO_WEB_BUILD_ID, archive_sha256: process.env.WEB_ARCHIVE_SHA256, core_archive_sha256: process.env.MUHTARI_ARCHIVE_SHA256 },\
+          package: { target: \"libfuturo::web\", core: \"muhtari\", core_version: \"0.12.0\", core_source_revision: \"363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\", api_revision: 8, abi_revision: 1, behavior_revision: 6, profile: \"muhtari-ntsc-v2\", configuration: \"muhtari-ntsc-battery-diagnostic\", profile_configurations: [{ profile: \"muhtari-ntsc-v2\", configuration: \"muhtari-ntsc-battery-diagnostic\" }, { profile: \"muhtari-pal-v1\", configuration: \"muhtari-pal-joystick-default\" }], libfuturo_build_id: process.env.LIBFUTURO_WEB_BUILD_ID, archive_sha256: process.env.WEB_ARCHIVE_SHA256, core_archive_sha256: process.env.MUHTARI_ARCHIVE_SHA256 },\
           fixture_metadata: { id: \"generated-muhtari-a78-api8-v1\", bytes: 16512, sha256: \"136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e\", loaded_by_consumer_build: false },\
           save_fixture_metadata: { id: \"muhtari-battery-diagnostic-a78-v1\", source_path: \"tests/diag/battery.a78\", manifest_path: \"tests/roms/manifest.txt\", bytes: Number(process.env.HOST_SAVES_FIXTURE_BYTES), sha256: process.env.HOST_SAVES_FIXTURE_SHA256, fixture_source_commit: \"4642ded6d026f456acf798a43efb081b76987018\", core_source_revision: process.env.HOST_SAVES_FIXTURE_CORE_REVISION, license: \"MIT\", loaded_by_consumer_build: false },\
           sdk: { image: process.env.LIBFUTURO_SDK_IMAGE, requested_platform: process.env.LIBFUTURO_SDK_PLATFORM, resolved_platform: process.env.LIBFUTURO_SDK_RESOLVED_PLATFORM, container_architecture: process.env.CONTAINER_ARCH, compiler: process.env.EMCC_VERSION },\
@@ -684,7 +684,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
 
     printf "\nExact package compile result: source=%s api=8 revision=%s archive=libfuturo-web.a graph=pass\n" \
       "$LIBFUTURO_SOURCE_REVISION" \
-      "d58f125297c4d63a7a8108112a5eafff6f53a76a"
+      "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a"
     if [[ "$LIBFUTURO_BUILD_PACKAGE" == true ]]; then
       printf "Relocated package result: prefix=/work/relocated identity=pass nesturbator=absent\n"
     fi

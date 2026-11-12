@@ -69,8 +69,34 @@ if(LIBFUTURO_BUILD_WEB)
     set(LIBFUTURO_GIT_REVISION "${LIBFUTURO_WEB_SOURCE_REVISION}")
   endif()
 
+  set(LIBFUTURO_WEB_PROFILE_IDS
+    "muhtari-ntsc-v2"
+    "muhtari-pal-v1")
+  set(LIBFUTURO_WEB_CONFIGURATION_IDS
+    "muhtari-ntsc-battery-diagnostic"
+    "muhtari-pal-joystick-default")
+  list(LENGTH LIBFUTURO_WEB_PROFILE_IDS _libfuturo_web_profile_count)
+  list(LENGTH LIBFUTURO_WEB_CONFIGURATION_IDS
+    _libfuturo_web_configuration_count)
+  if(NOT "${_libfuturo_web_profile_count}" STREQUAL
+     "${_libfuturo_web_configuration_count}")
+    message(FATAL_ERROR
+      "The browser package profile and configuration lists must be paired")
+  endif()
+  math(EXPR _libfuturo_web_profile_last_index
+    "${_libfuturo_web_profile_count} - 1")
+  set(_libfuturo_web_profile_set_identity "")
+  foreach(_profile_index RANGE 0 ${_libfuturo_web_profile_last_index})
+    list(GET LIBFUTURO_WEB_PROFILE_IDS ${_profile_index} _profile_id)
+    list(GET LIBFUTURO_WEB_CONFIGURATION_IDS ${_profile_index}
+      _configuration_id)
+    string(APPEND _libfuturo_web_profile_set_identity
+      "profile[${_profile_index}]=${_profile_id}\n"
+      "configuration[${_profile_index}]=${_configuration_id}\n")
+  endforeach()
+
   set(_libfuturo_web_identity
-    "package=libfuturo-web\ncore=muhtari\napi=${_muhtari_verified_api_revision}\nversion=${_muhtari_verified_version}\nsource=${_muhtari_verified_revision}\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\nsdk-image=${LIBFUTURO_WEB_SDK_IMAGE}\nsdk-platform=${LIBFUTURO_WEB_SDK_PLATFORM}\n")
+    "package=libfuturo-web\ncore=muhtari\napi=${_muhtari_verified_api_revision}\nversion=${_muhtari_verified_version}\nsource=${_muhtari_verified_revision}\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\n${_libfuturo_web_profile_set_identity}sdk-image=${LIBFUTURO_WEB_SDK_IMAGE}\nsdk-platform=${LIBFUTURO_WEB_SDK_PLATFORM}\n")
   foreach(_web_identity_variable
       CMAKE_SYSTEM_NAME CMAKE_SYSTEM_PROCESSOR CMAKE_C_COMPILER_ID
       CMAKE_C_COMPILER_VERSION CMAKE_C_COMPILER_TARGET CMAKE_C_FLAGS

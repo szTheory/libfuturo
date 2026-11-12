@@ -13,6 +13,8 @@ set(libfuturo_web_SOURCE_REVISION
   "@LIBFUTURO_WEB_PACKAGE_LIBFUTURO_SOURCE_REVISION@")
 set(libfuturo_web_PROFILE_ID "muhtari-ntsc-v2")
 set(libfuturo_web_CONFIGURATION_ID "muhtari-ntsc-battery-diagnostic")
+set(libfuturo_web_PROFILE_IDS "@LIBFUTURO_WEB_PROFILE_IDS@")
+set(libfuturo_web_CONFIGURATION_IDS "@LIBFUTURO_WEB_CONFIGURATION_IDS@")
 set(libfuturo_web_TOOLCHAIN_ID "@LIBFUTURO_WEB_TOOLCHAIN_ID@")
 set(libfuturo_web_BUILD_ID "@LIBFUTURO_WEB_BUILD_ID@")
 set(libfuturo_web_SDK_IMAGE "@LIBFUTURO_WEB_SDK_IMAGE@")

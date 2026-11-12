@@ -114,12 +114,12 @@ if(TARGET libfuturo::libfuturo OR TARGET nesturbator::nesturbator)
 endif()
 if(NOT libfuturo_web_TARGET STREQUAL "libfuturo::web" OR
    NOT libfuturo_web_CORE STREQUAL "muhtari" OR
-   NOT libfuturo_web_CORE_VERSION STREQUAL "0.11.1" OR
+   NOT libfuturo_web_CORE_VERSION STREQUAL "0.12.0" OR
    NOT libfuturo_web_CORE_API_REVISION STREQUAL "8" OR
    NOT libfuturo_web_CORE_ABI_REVISION STREQUAL "1" OR
    NOT libfuturo_web_CORE_BEHAVIOR_REVISION STREQUAL "6" OR
    NOT libfuturo_web_CORE_SOURCE_REVISION STREQUAL
-       "d58f125297c4d63a7a8108112a5eafff6f53a76a" OR
+       "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a" OR
    NOT libfuturo_web_PROFILE_ID STREQUAL "muhtari-ntsc-v2" OR
    NOT libfuturo_web_CONFIGURATION_ID STREQUAL
        "muhtari-ntsc-battery-diagnostic" OR
@@ -131,6 +131,13 @@ if(NOT libfuturo_web_TARGET STREQUAL "libfuturo::web" OR
    NOT libfuturo_web_SDK_PLATFORM STREQUAL "linux/amd64")
   message(FATAL_ERROR
     "The installed browser package identity does not match the selected Muhtari/Emscripten build")
+endif()
+if(NOT "${libfuturo_web_PROFILE_IDS}" STREQUAL
+       "muhtari-ntsc-v2;muhtari-pal-v1" OR
+   NOT "${libfuturo_web_CONFIGURATION_IDS}" STREQUAL
+       "muhtari-ntsc-battery-diagnostic;muhtari-pal-joystick-default")
+  message(FATAL_ERROR
+    "The installed browser package profile/configuration set is missing or out of order")
 endif()
 
 function(assert_under_web_prefix path description)
