@@ -35,13 +35,17 @@ static const char k_muhtari_pal_profile_id[] = "muhtari-pal-v1";
 static const char k_muhtari_ntsc_profile_id[] = "muhtari-ntsc-v1";
 #endif
 #endif
+#if defined(LF_HAS_GABBABOY)
+static const char k_gabbaboy_profile_id[] = "gabbaboy-dmg-v1";
+#endif
 
 typedef enum lf_owner_kind {
   LF_OWNER_SYNTHETIC = 1,
 #if !defined(LF_WEB_BUILD)
   LF_OWNER_NESTURBATOR = 2,
 #endif
-  LF_OWNER_MUHTARI = 3
+  LF_OWNER_MUHTARI = 3,
+  LF_OWNER_GABBABOY = 4
 } lf_owner_kind;
 
 struct lf_instance {
@@ -60,6 +64,9 @@ struct lf_instance {
   lf_nesturbator_state *nesturbator;
 #endif
   lf_muhtari_state *muhtari;
+#if defined(LF_HAS_GABBABOY)
+  lf_gabbaboy_state *gabbaboy;
+#endif
 };
 
 static void *default_allocate(void *context, size_t bytes) {
@@ -100,6 +107,16 @@ static int is_muhtari_profile(const char *profile_id) {
 #else
   return 0;
 #endif
+#else
+  (void)profile_id;
+  return 0;
+#endif
+}
+
+static int is_gabbaboy_profile(const char *profile_id) {
+#if defined(LF_HAS_GABBABOY)
+  return profile_id != NULL &&
+         strcmp(profile_id, k_gabbaboy_profile_id) == 0;
 #else
   (void)profile_id;
   return 0;
@@ -193,13 +210,20 @@ static void release_instance_payload(lf_instance *instance) {
 #if !defined(LF_WEB_BUILD)
   if (instance->owner_kind == LF_OWNER_NESTURBATOR) {
     lf_nesturbator_destroy(&instance->nesturbator);
-  } else
-#endif
-  {
-#if defined(LF_HAS_MUHTARI)
-    lf_muhtari_destroy(&instance->muhtari);
-#endif
+    return;
   }
+#endif
+#if defined(LF_HAS_MUHTARI)
+  if (instance->owner_kind == LF_OWNER_MUHTARI) {
+    lf_muhtari_destroy(&instance->muhtari);
+    return;
+  }
+#endif
+#if defined(LF_HAS_GABBABOY)
+  if (instance->owner_kind == LF_OWNER_GABBABOY) {
+    lf_gabbaboy_destroy(&instance->gabbaboy);
+  }
+#endif
 }
 
 static lf_status advance_synthetic(lf_instance *instance,
@@ -309,6 +333,11 @@ lf_status lf_get_profile(const char *profile_id, const char *configuration_id,
                                     configuration_id, out);
   }
 #endif
+#if defined(LF_HAS_GABBABOY)
+  if (is_gabbaboy_profile(profile_id)) {
+    return lf_gabbaboy_query_profile(configuration_id, out);
+  }
+#endif
   return LF_INVALID_ARGUMENT;
 }
 
@@ -322,9 +351,33 @@ lf_status lf_get_capability(const char *profile_id,
   }
   *supported = 0U;
   if (!is_synthetic_profile(profile_id) && !is_nesturbator_profile(profile_id) &&
-      !is_muhtari_profile(profile_id)) {
+      !is_muhtari_profile(profile_id) && !is_gabbaboy_profile(profile_id)) {
     return LF_INVALID_ARGUMENT;
   }
+#if defined(LF_HAS_GABBABOY)
+  if (is_gabbaboy_profile(profile_id)) {
+    const lf_status status =
+        lf_gabbaboy_validate_configuration(configuration_id);
+    if (status != LF_OK) {
+      return status;
+    }
+    switch (capability) {
+      case LF_CAP_LOGICAL_INPUT:
+      case LF_CAP_BOUNDED_EXECUTION:
+      case LF_CAP_SOFTWARE_VIDEO:
+      case LF_CAP_AUDIO:
+        *supported = 1U;
+        return LF_OK;
+      case LF_CAP_IN_MEMORY_MEDIA_COPY:
+      case LF_CAP_SNAPSHOT:
+      case LF_CAP_HARDWARE_VIDEO:
+      case LF_CAP_CONCURRENT_USE:
+        return LF_UNSUPPORTED;
+      default:
+        return LF_INVALID_ARGUMENT;
+    }
+  }
+#endif
 #if defined(LF_HAS_MUHTARI)
   if (is_muhtari_profile(profile_id)) {
     const lf_muhtari_profile muhtari_profile =
@@ -407,7 +460,7 @@ lf_status lf_create(const char *profile_id, const lf_create_options *options,
   }
   *out = NULL;
   if (!is_synthetic_profile(profile_id) && !is_nesturbator_profile(profile_id) &&
-      !is_muhtari_profile(profile_id)) {
+      !is_muhtari_profile(profile_id) && !is_gabbaboy_profile(profile_id)) {
     return LF_INVALID_ARGUMENT;
   }
   if (options != NULL) {
@@ -452,6 +505,22 @@ lf_status lf_create(const char *profile_id, const lf_create_options *options,
       const lf_status status = lf_muhtari_create_for_profile(
           muhtari_profile_for_id(profile_id), allocate, deallocate,
           allocator_context, &instance->muhtari);
+      if (status != LF_OK) {
+        deallocate(allocator_context, instance);
+        return status;
+      }
+    }
+    *out = instance;
+    return LF_OK;
+  }
+#endif
+
+#if defined(LF_HAS_GABBABOY)
+  if (is_gabbaboy_profile(profile_id)) {
+    instance->owner_kind = LF_OWNER_GABBABOY;
+    {
+      const lf_status status = lf_gabbaboy_create(
+          allocate, deallocate, allocator_context, &instance->gabbaboy);
       if (status != LF_OK) {
         deallocate(allocator_context, instance);
         return status;
@@ -513,6 +582,11 @@ lf_status lf_set_input(lf_instance *instance, const lf_input *input) {
     return lf_muhtari_set_input(instance->muhtari, input);
   }
 #endif
+#if defined(LF_HAS_GABBABOY)
+  if (instance->owner_kind == LF_OWNER_GABBABOY) {
+    return lf_gabbaboy_set_input(instance->gabbaboy, input);
+  }
+#endif
   if (input->struct_size != sizeof(*input) ||
       (input->buttons & ~LF_SYNTHETIC_INPUT_MASK) != 0U) {
     return LF_INVALID_ARGUMENT;
@@ -538,6 +612,11 @@ lf_status lf_load(lf_instance *instance, const lf_load_request *request,
 #if defined(LF_HAS_MUHTARI)
   if (instance->owner_kind == LF_OWNER_MUHTARI) {
     return lf_muhtari_load(instance->muhtari, request, out);
+  }
+#endif
+#if defined(LF_HAS_GABBABOY)
+  if (instance->owner_kind == LF_OWNER_GABBABOY) {
+    return lf_gabbaboy_load(instance->gabbaboy, request, out);
   }
 #endif
   *out = (lf_load_result){.struct_size = sizeof(*out)};
@@ -591,6 +670,11 @@ lf_status lf_advance(lf_instance *instance, const lf_run_request *request,
     return lf_muhtari_advance(instance->muhtari, request, out);
   }
 #endif
+#if defined(LF_HAS_GABBABOY)
+  if (instance != NULL && instance->owner_kind == LF_OWNER_GABBABOY) {
+    return lf_gabbaboy_advance(instance->gabbaboy, request, out);
+  }
+#endif
   *out = (lf_run_result){
       .struct_size = sizeof(*out),
       .stop_reason = LF_STOP_REJECTED,
@@ -624,6 +708,11 @@ lf_status lf_copy_media(lf_instance *instance, uint8_t *destination,
                                  capacity_bytes, out);
   }
 #endif
+#if defined(LF_HAS_GABBABOY)
+  if (instance->owner_kind == LF_OWNER_GABBABOY) {
+    return LF_UNSUPPORTED;
+  }
+#endif
   if (capacity_bytes < LF_SYNTHETIC_MEDIA_EXTENT) {
     return LF_BUFFER_TOO_SMALL;
   }
@@ -653,6 +742,11 @@ lf_status lf_import_media(lf_instance *instance, const char *identity,
   if (instance->owner_kind == LF_OWNER_MUHTARI) {
     return lf_muhtari_import_media(instance->muhtari, identity, source,
                                    extent_bytes);
+  }
+#endif
+#if defined(LF_HAS_GABBABOY)
+  if (instance->owner_kind == LF_OWNER_GABBABOY) {
+    return LF_UNSUPPORTED;
   }
 #endif
   if (!instance->synthetic_content_loaded ||

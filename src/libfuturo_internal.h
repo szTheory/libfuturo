@@ -5,6 +5,10 @@
 
 typedef struct lf_muhtari_state lf_muhtari_state;
 
+#if defined(LF_HAS_GABBABOY)
+typedef struct lf_gabbaboy_state lf_gabbaboy_state;
+#endif
+
 typedef enum lf_muhtari_profile {
   LF_MUHTARI_PROFILE_NTSC = 0,
   LF_MUHTARI_PROFILE_PAL = 1
@@ -95,6 +99,25 @@ lf_status lf_muhtari_import_media(lf_muhtari_state *state,
                                   const char *identity,
                                   const uint8_t *source,
                                   size_t extent_bytes);
+
+#if defined(LF_HAS_GABBABOY)
+lf_status lf_gabbaboy_query_profile(const char *configuration_id,
+                                    lf_profile *out);
+lf_status lf_gabbaboy_validate_configuration(const char *configuration_id);
+lf_status lf_gabbaboy_create(lf_allocate_fn allocate,
+                             lf_deallocate_fn deallocate,
+                             void *allocator_context,
+                             lf_gabbaboy_state **out);
+void lf_gabbaboy_destroy(lf_gabbaboy_state **owned);
+lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
+                           const lf_load_request *request,
+                           lf_load_result *out);
+lf_status lf_gabbaboy_set_input(lf_gabbaboy_state *state,
+                                const lf_input *input);
+lf_status lf_gabbaboy_advance(lf_gabbaboy_state *state,
+                              const lf_run_request *request,
+                              lf_run_result *out);
+#endif
 #if defined(LF_MUHTARI_API_REVISION) && LF_MUHTARI_API_REVISION == 8
 lf_status lf_muhtari_get_snapshot_size(lf_muhtari_state *state,
                                        size_t *required_bytes);
