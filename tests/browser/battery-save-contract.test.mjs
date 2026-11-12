@@ -26,13 +26,18 @@ class Element {
     this.files = [];
     this.listeners = new Map();
     this.dataset = {};
-    this.width = 320;
-    this.height = 242;
+    this._width = 320;
+    this._height = 242;
     this.tabIndex = 0;
     this.imageAllocations = [];
     this.renderedImage = null;
     this.context = null;
   }
+
+  get width() { return this._width; }
+  set width(value) { this._width = value; this.renderedImage = null; }
+  get height() { return this._height; }
+  set height(value) { this._height = value; this.renderedImage = null; }
 
   addEventListener(name, callback) {
     const callbacks = this.listeners.get(name) ?? [];
@@ -74,6 +79,7 @@ function makeIndexedDb(log) {
   const transactionEvents = [];
   const controls = {
     failNextOpen: false,
+    forbidOpen: false,
     failNextPut: null,
     corruptNextReadback: false,
     corruptOnNextRead: false,
@@ -211,6 +217,8 @@ function makeIndexedDb(log) {
     get openCalls() { return openCalls; },
     get failNextOpen() { return controls.failNextOpen; },
     set failNextOpen(value) { controls.failNextOpen = value; },
+    get forbidOpen() { return controls.forbidOpen; },
+    set forbidOpen(value) { controls.forbidOpen = value; },
     get failNextPut() { return controls.failNextPut; },
     set failNextPut(value) { controls.failNextPut = value; },
     get corruptNextReadback() { return controls.corruptNextReadback; },
@@ -222,6 +230,7 @@ function makeIndexedDb(log) {
     releaseWriteComplete() { controls.releaseWriteComplete?.(); },
     open() {
       openCalls += 1;
+      if (controls.forbidOpen) throw new Error("forbidden IndexedDB.open entry");
       const request = {};
       queueMicrotask(() => {
         if (indexedDB.failNextOpen) {
@@ -297,8 +306,11 @@ function makeBridge(log, {
   let importHadMediaIdentity = false;
   let lastAudioOracleValid = false;
   let selectedProfileIndex = 0;
+  let profileVideoWidth = 320;
   let profileQueryCount = 0;
   let mediaCopyCalls = 0;
+  const mediaApiCalls = new Map();
+  let forbidUnsupportedMediaCalls = false;
   let destroyCalls = 0;
   let lastSampledButtons = 0;
   const inputCalls = [];
@@ -317,6 +329,13 @@ function makeBridge(log, {
   const stringPointers = new Map();
   let nextStringPointer = 1_600_000;
   const activeProfile = () => profiles[selectedProfileIndex];
+  const enterMediaApi = name => {
+    mediaApiCalls.set(name, (mediaApiCalls.get(name) ?? 0) + 1);
+    log.push(`media-api:${name}`);
+    if (forbidUnsupportedMediaCalls && !activeProfile().mediaSupported) {
+      throw new Error(`forbidden PAL media API entry: ${name}`);
+    }
+  };
   const stringPointer = value => {
     if (!stringPointers.has(value)) {
       const pointer = nextStringPointer;
@@ -357,7 +376,7 @@ function makeBridge(log, {
     _lfweb_profile_api_revision: () => 8,
     _lfweb_profile_behavior_revision: () => 6,
     _lfweb_profile_video_format: () => 3,
-    _lfweb_profile_video_width: () => 320,
+    _lfweb_profile_video_width: () => profileVideoWidth,
     _lfweb_profile_video_height: () => activeProfile().height,
     _lfweb_profile_video_bytes_per_pixel: () => 1,
     _lfweb_profile_min_video_stride_bytes: () => 320,
@@ -406,6 +425,7 @@ function makeBridge(log, {
     _lfweb_output_valid: () => 1,
     _lfweb_last_sampled_buttons: () => lastSampledButtons,
     _lfweb_copy_media() {
+      enterMediaApi("copy");
       mediaCopyCalls += 1;
       log.push("media-copy");
       if (!activeProfile().mediaSupported) return 2;
@@ -413,12 +433,13 @@ function makeBridge(log, {
       mediaIdentitySeeded = true;
       return 0;
     },
-    _lfweb_media_extent: () => media.length,
-    _lfweb_media_identity_buffer: () => identityPointer,
-    _lfweb_media_generation_low: () => generation,
-    _lfweb_media_generation_high: () => 0,
-    _lfweb_media_buffer: () => mediaPointer,
+    _lfweb_media_extent: () => { enterMediaApi("extent"); return media.length; },
+    _lfweb_media_identity_buffer: () => { enterMediaApi("identity"); return identityPointer; },
+    _lfweb_media_generation_low: () => { enterMediaApi("generation-low"); return generation; },
+    _lfweb_media_generation_high: () => { enterMediaApi("generation-high"); return 0; },
+    _lfweb_media_buffer: () => { enterMediaApi("buffer"); return mediaPointer; },
     _lfweb_import_media(pointer, extent) {
+      enterMediaApi("import");
       log.push("import");
       importHadMediaIdentity = mediaIdentitySeeded;
       if (!mediaIdentitySeeded || extent !== media.length) return 2;
@@ -446,6 +467,10 @@ function makeBridge(log, {
         : progress === 1 ? 54 : 801,
     _lfweb_audio_oracle_valid: () => Number(lastAudioOracleValid),
     _test_media_copy_calls: () => mediaCopyCalls,
+    _test_media_api_calls: () => Object.fromEntries(mediaApiCalls),
+    _test_forbid_unsupported_media_calls(value) { forbidUnsupportedMediaCalls = value; },
+    _test_set_profile_video_width(value) { profileVideoWidth = value; },
+    _test_destroy_calls: () => destroyCalls,
     _test_input_calls: () => [...inputCalls],
   };
   Object.defineProperty(bridge, "_contentLength", { get: () => contentLength });
@@ -485,7 +510,7 @@ function makeHarness(bridgeOptions = {}) {
         positive: {
           profile: "muhtari-ntsc-v2",
           core: "muhtari",
-          core_build: "muhtari-fixture-build",
+          core_build: "muhtari-363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
           api: 8,
           behavior: 6,
           configuration: "muhtari-ntsc-battery-diagnostic",
@@ -572,7 +597,7 @@ async function makeSavedRow(fileBytes, hostRevision = 5, mediaByte = 0x49) {
       identity: {
         contentDigest,
         coreId: "muhtari",
-        coreBuildId: "muhtari-fixture-build",
+        coreBuildId: "muhtari-363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
         libfuturoBuildId: "libfuturo-fixture-build",
         apiRevision: 8,
         behaviorRevision: 6,
@@ -635,12 +660,18 @@ test("selected PAL host renders the release raster and bypasses every storage en
   selector.dispatch("change", { target: selector });
   assert.equal(harness.bridge._lfweb_selected_profile_index(), 1,
     "the native selector enters the public PAL profile bridge");
+  harness.bridge._test_forbid_unsupported_media_calls(true);
+  harness.indexedDB.forbidOpen = true;
 
   let digestCalls = 0;
-  const digestContent = harness.window.LibFuturoBatterySaves.digestContent;
   harness.window.LibFuturoBatterySaves.digestContent = (...args) => {
     digestCalls += 1;
-    return digestContent(...args);
+    throw new Error("forbidden PAL content identity digest");
+  };
+  let storeFactoryCalls = 0;
+  harness.window.LibFuturoBatterySaves.createStore = () => {
+    storeFactoryCalls += 1;
+    throw new Error("forbidden PAL save store creation");
   };
   let fileSizeReads = 0;
   let fileBytesReads = 0;
@@ -652,11 +683,13 @@ test("selected PAL host renders the release raster and bypasses every storage en
   harness.elements.get("#content-file").files = [file];
   harness.elements.get("#content-file").dispatch("change");
   await waitForHost(harness, selectionFinished, "PAL file selection");
-  assert.equal(fileSizeReads, 1);
+  assert.equal(fileSizeReads, 2);
   assert.equal(fileBytesReads, 1);
   assert.equal(harness.indexedDB.openCalls, 0);
   assert.equal(digestCalls, 0);
+  assert.equal(storeFactoryCalls, 0);
   assert.equal(harness.bridge._test_media_copy_calls(), 0);
+  assert.deepEqual(harness.bridge._test_media_api_calls(), {});
   assert.equal(harness.elements.get("#delete-save").disabled, true);
   assert.match(harness.elements.get("#pal-save-unavailable").textContent, /battery saves are unavailable for PAL/i);
 
@@ -672,18 +705,18 @@ test("selected PAL host renders the release raster and bypasses every storage en
   for (let index = 0; index < 256; index += 1) {
     const rgb = palPaletteOracle.rgb[index];
     const at = index * 4;
-    assert.deepEqual(rgba.slice(at, at + 4), [(rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255, 255],
+    assert.deepEqual(Array.from(rgba.slice(at, at + 4)), [(rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255, 255],
       `PAL palette index ${index} must match the independent release oracle`);
   }
   const finalPixel = rgba.length - 4;
   const finalRgb = palPaletteOracle.rgb[(320 * 292 - 1) & 255];
-  assert.deepEqual(rgba.slice(finalPixel), [(finalRgb >>> 16) & 255, (finalRgb >>> 8) & 255, finalRgb & 255, 255],
+  assert.deepEqual(Array.from(rgba.slice(finalPixel)), [(finalRgb >>> 16) & 255, (finalRgb >>> 8) & 255, finalRgb & 255, 255],
     "the final raster pixel is rendered through the PAL table");
 
   for (const timestamp of [0, 25, 50, 75, 100]) assert.equal(harness.runFrame(timestamp), true);
   const report = harness.window.LibFuturoHost.report();
   assert.equal(report.progress, 6);
-  assert.deepEqual(report.audio_buffer_history.slice(0, 6).map(frame => frame.length), palCounts);
+  assert.deepEqual(Array.from(report.audio_buffer_history.slice(0, 6), frame => frame.length), palCounts);
   assert.ok(report.audio_queue_peak_frames <= 4);
   assert.ok(report.audio_queue_peak_samples <= 4 * 962);
   const playfield = harness.elements.get("#playfield");
@@ -691,9 +724,93 @@ test("selected PAL host renders the release raster and bypasses every storage en
   assert.deepEqual(harness.bridge._test_input_calls(), [], "unsupported PAL browser keys are ignored");
   playfield.dispatch("keydown", { key: "ArrowUp", repeat: false, preventDefault() {} });
   assert.deepEqual(harness.bridge._test_input_calls(), [0x10], "the offered PAL joystick subset remains usable");
+  assert.equal(harness.window.LibFuturoHost.failNextFrameForTest(), true);
+  assert.equal(harness.runFrame(125), true);
+  await waitForHost(harness, host => host.runtime_error, "PAL runtime error path");
+  harness.elements.get("#stop-session").dispatch("click");
+  assert.equal(harness.window.LibFuturoHost.report().stopped, true);
   assert.equal(harness.indexedDB.openCalls, 0);
   assert.equal(digestCalls, 0);
+  assert.equal(storeFactoryCalls, 0);
   assert.equal(harness.bridge._test_media_copy_calls(), 0);
+  assert.deepEqual(harness.bridge._test_media_api_calls(), {});
+  assert.equal(harness.indexedDB.transactionEvents.length, 0);
+});
+
+test("invalid public metadata is rejected before file properties or guest work", async () => {
+  const harness = makeHarness();
+  harness.bridge._test_set_profile_video_width(321);
+  let sizeReads = 0;
+  let byteReads = 0;
+  harness.elements.get("#content-file").files = [{
+    get size() { sizeReads += 1; throw new Error("File.size must stay unread"); },
+    async arrayBuffer() { byteReads += 1; throw new Error("file bytes must stay unread"); },
+  }];
+  harness.elements.get("#content-file").dispatch("change");
+  await waitForHost(harness, selectionFinished, "rejected descriptor selection");
+  assert.equal(sizeReads, 0);
+  assert.equal(byteReads, 0);
+  assert.equal(harness.bridge._lfweb_advance_call_count(), 0);
+  assert.equal(harness.window.LibFuturoHost.report().last_selection, "profile-refused");
+});
+
+test("default NTSC keeps the previous warm palette output", async () => {
+  const harness = makeHarness({ videoPattern: true });
+  harness.elements.get("#content-file").files = [{
+    size: 3,
+    async arrayBuffer() { return Uint8Array.of(1, 2, 3).buffer; },
+  }];
+  harness.elements.get("#content-file").dispatch("change");
+  await waitForHost(harness, selectionFinished, "NTSC color regression file selection");
+  harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  await waitForHost(harness, host => host.started && host.progress === 1, "NTSC color regression first frame");
+  const rgba = harness.window.LibFuturoHost.canvasPixels();
+  for (const [index, rgb] of [[0, 0x000000], [1, 0x1e1e1e], [2, 0x333333], [16, 0x271500], [255, 0xffef93]]) {
+    const at = index * 4;
+    assert.deepEqual(Array.from(rgba.slice(at, at + 4)), [rgb >>> 16, (rgb >>> 8) & 255, rgb & 255, 255],
+      `NTSC palette index ${index} remains unchanged`);
+  }
+});
+
+test("PAL keeps rational no-catch-up cadence and accepts the active audio maximum", async () => {
+  const scheduler = makeHarness();
+  const selector = scheduler.elements.get("#profile-select");
+  selector.value = "1";
+  selector.dispatch("change", { target: selector });
+  const probe = scheduler.window.LibFuturoHost.schedulerProbe();
+  assert.deepEqual(Array.from(probe.due), [true, false, false, false, true]);
+  assert.equal(probe.sixty_hz_advances, 50, "PAL phase carry tracks 3,546,894/71,051 at 60 Hz observations");
+  assert.equal(probe.delayed_once, true);
+  assert.equal(probe.delayed_next_due, false, "an overdue callback does not trigger catch-up work");
+
+  const valid = makeHarness({ generatedFixtureLoaded: false, audioSampleCount: () => 962 });
+  const validSelector = valid.elements.get("#profile-select");
+  validSelector.value = "1";
+  validSelector.dispatch("change", { target: validSelector });
+  valid.elements.get("#content-file").files = [{
+    size: 3,
+    async arrayBuffer() { return Uint8Array.of(1, 2, 3).buffer; },
+  }];
+  valid.elements.get("#content-file").dispatch("change");
+  await waitForHost(valid, selectionFinished, "generic PAL maximum selection");
+  valid.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  await waitForHost(valid, host => host.started && host.progress === 1, "962-sample PAL frame");
+  assert.equal(valid.window.LibFuturoHost.report().audio_buffer_history[0].length, 962);
+
+  const overflow = makeHarness({ generatedFixtureLoaded: false, audioSampleCount: () => 963 });
+  const overflowSelector = overflow.elements.get("#profile-select");
+  overflowSelector.value = "1";
+  overflowSelector.dispatch("change", { target: overflowSelector });
+  overflow.elements.get("#content-file").files = [{
+    size: 3,
+    async arrayBuffer() { return Uint8Array.of(1, 2, 3).buffer; },
+  }];
+  overflow.elements.get("#content-file").dispatch("change");
+  await waitForHost(overflow, selectionFinished, "generic PAL overflow selection");
+  overflow.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  await waitForHost(overflow,
+    host => host.lifecycle.includes("start-failed"), "963-sample PAL bound refusal");
+  assert.equal(overflow.window.LibFuturoHost.report().started, false);
 });
 
 test("generated-fixture PCM oracle is selected by exact bytes and reset on each load", () => {
@@ -1023,7 +1140,7 @@ test("matching stored media imports before Start and becomes the generation base
   const identity = {
     contentDigest,
     coreId: "muhtari",
-    coreBuildId: "muhtari-fixture-build",
+    coreBuildId: "muhtari-363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
     libfuturoBuildId: "libfuturo-fixture-build",
     apiRevision: 8,
     behaviorRevision: 6,
@@ -1079,7 +1196,7 @@ test("unknown envelope fields are refused and same-length content cannot select 
   const identity = {
     contentDigest,
     coreId: "muhtari",
-    coreBuildId: "muhtari-fixture-build",
+    coreBuildId: "muhtari-363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
     libfuturoBuildId: "libfuturo-fixture-build",
     apiRevision: 8,
     behaviorRevision: 6,
@@ -1134,7 +1251,7 @@ test("incompatible identity, version, extent, and corrupt payloads are refused b
   const identity = {
     contentDigest,
     coreId: "muhtari",
-    coreBuildId: "muhtari-fixture-build",
+    coreBuildId: "muhtari-363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
     libfuturoBuildId: "libfuturo-fixture-build",
     apiRevision: 8,
     behaviorRevision: 6,
@@ -1198,7 +1315,7 @@ test("quota rejection preserves the saved row and exposes failure while guest ti
     identity: {
       contentDigest,
       coreId: "muhtari",
-      coreBuildId: "muhtari-fixture-build",
+      coreBuildId: "muhtari-363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
       libfuturoBuildId: "libfuturo-fixture-build",
       apiRevision: 8,
       behaviorRevision: 6,
