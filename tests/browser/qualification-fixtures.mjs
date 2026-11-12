@@ -136,6 +136,7 @@ export function consumerReport({
       javascript_sha256: "f".repeat(64),
       host_controller_sha256: "8".repeat(64),
       wasm_sha256: "1".repeat(64),
+      battery_saves_sha256: "7".repeat(64),
       link_command: linkCommand,
     },
     browser: {
@@ -298,7 +299,14 @@ export function browserReportFor(scenario, consumer, env = browserEnv) {
       javascript_sha256: consumer.consumer.javascript_sha256,
       host_controller_sha256: consumer.consumer.host_controller_sha256,
       wasm_sha256: consumer.consumer.wasm_sha256,
+      battery_saves_sha256: consumer.consumer.battery_saves_sha256,
       link_command: consumer.consumer.link_command,
+    },
+    served_artifact_hashes: {
+      "/battery-saves.js": consumer.consumer.battery_saves_sha256,
+      "/consumer-host.js": consumer.consumer.host_controller_sha256,
+      "/consumer.js": consumer.consumer.javascript_sha256,
+      "/consumer.wasm": consumer.consumer.wasm_sha256,
     },
     scenarios,
   };

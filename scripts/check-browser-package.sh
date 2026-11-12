@@ -472,11 +472,12 @@ docker run --rm --platform "$SDK_PLATFORM" \
       CONSUMER_JS_SHA256=$(sha256sum /work/consumer-build/artifacts/consumer.js | cut -d " " -f 1)
       CONSUMER_HOST_SHA256=$(sha256sum /work/consumer-build/artifacts/consumer-host.js | cut -d " " -f 1)
       CONSUMER_WASM_SHA256=$(sha256sum /work/consumer-build/artifacts/consumer.wasm | cut -d " " -f 1)
+      BATTERY_SAVES_SHA256=$(sha256sum /src/tests/web-consumer/battery-saves.js | cut -d " " -f 1)
       EMCC_VERSION=$(emcc --version | sed -n "1p")
       CONTAINER_ARCH=$(uname -m)
       CONTAINER_OS_NAME=${CONTAINER_OS_NAME}
       export LIBFUTURO_WEB_BUILD_ID WEB_ARCHIVE_SHA256 MUHTARI_ARCHIVE_SHA256 \
-        CONSUMER_JS_SHA256 CONSUMER_HOST_SHA256 CONSUMER_WASM_SHA256 EMCC_VERSION CONTAINER_ARCH CONTAINER_OS_NAME \
+        CONSUMER_JS_SHA256 CONSUMER_HOST_SHA256 CONSUMER_WASM_SHA256 BATTERY_SAVES_SHA256 EMCC_VERSION CONTAINER_ARCH CONTAINER_OS_NAME \
         HOST_SAVES_FIXTURE_BYTES HOST_SAVES_FIXTURE_SHA256 HOST_SAVES_FIXTURE_CORE_REVISION
       export LIBFUTURO_TIMING_PACKAGE_CONFIGURE_SECONDS="$PACKAGE_CONFIGURE_SECONDS" \
         LIBFUTURO_TIMING_PACKAGE_BUILD_SECONDS="$PACKAGE_BUILD_SECONDS" \
@@ -521,7 +522,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
           fixture_metadata: { id: \"generated-muhtari-a78-api8-v1\", bytes: 16512, sha256: \"136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e\", loaded_by_consumer_build: false },\
           save_fixture_metadata: { id: \"muhtari-battery-diagnostic-a78-v1\", source_path: \"tests/diag/battery.a78\", manifest_path: \"tests/roms/manifest.txt\", bytes: Number(process.env.HOST_SAVES_FIXTURE_BYTES), sha256: process.env.HOST_SAVES_FIXTURE_SHA256, fixture_source_commit: \"4642ded6d026f456acf798a43efb081b76987018\", core_source_revision: process.env.HOST_SAVES_FIXTURE_CORE_REVISION, license: \"MIT\", loaded_by_consumer_build: false },\
           sdk: { image: process.env.LIBFUTURO_SDK_IMAGE, requested_platform: process.env.LIBFUTURO_SDK_PLATFORM, resolved_platform: process.env.LIBFUTURO_SDK_RESOLVED_PLATFORM, container_architecture: process.env.CONTAINER_ARCH, compiler: process.env.EMCC_VERSION },\
-          consumer: { source: \"public-header-only\", target: \"libfuturo_web_consumer\", javascript_sha256: process.env.CONSUMER_JS_SHA256, host_controller_sha256: process.env.CONSUMER_HOST_SHA256, wasm_sha256: process.env.CONSUMER_WASM_SHA256, link_command: linkCommand, positive_identity: \"built-not-yet-run\", mismatch_before_load: \"built-not-yet-run\" },\
+          consumer: { source: \"public-header-only\", target: \"libfuturo_web_consumer\", javascript_sha256: process.env.CONSUMER_JS_SHA256, host_controller_sha256: process.env.CONSUMER_HOST_SHA256, wasm_sha256: process.env.CONSUMER_WASM_SHA256, battery_saves_sha256: process.env.BATTERY_SAVES_SHA256, link_command: linkCommand, positive_identity: \"built-not-yet-run\", mismatch_before_load: \"built-not-yet-run\" },\
           browser: { status: \"not-run-in-consumer-only-mode\", runtime_packages_classification: \"installed-unpinned\", runtime_packages: [] }\
         };\
         writeFileSync(\"/work/evidence/consumer-report.json\", JSON.stringify(report, null, 2) + \"\\n\", { mode: 0o600 });\
