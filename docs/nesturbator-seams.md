@@ -23,10 +23,52 @@ redistribution that includes this statically linked library.
 | Binary ABI | No stable plugin ABI or cross-build binary compatibility is promised. This integration links a source-built static library into the host process. |
 | nesturbator behavior | The public header reports behavior revision 9, separately from ABI version 1 and library version 0.1.12. The full source pin identifies the tested code, not interchangeable behavior across revisions. |
 | Persistent media | The source core exposes a mutable battery-backed memory span. The selected profile supports host-owned copy/import for a loaded cartridge; the generated MMC1 fixture and local consumer prove this one pinned profile's ordinary save/restart path. This is not a cross-core or cross-version save format. |
-| Snapshots | The public adapter reports snapshot support as unavailable. The source header's state format version 3 is not an interchangeability promise. Restore remains optional future work. |
+| Snapshots | The public adapter exposes experimental snapshots for the qualified Nesturbator profile. Ordinary snapshots are bound to the live instance and successful-load session; only the exact battery-free NROM and generated MMC1 fixtures below have orderly fresh-process qualification. Native state format 3 is an identity field, not an interchangeability promise. |
 
 The complete selected profile, public ownership rules, limits, and status
 postconditions are in [nesturbator-profile.md](nesturbator-profile.md).
+
+## Snapshot qualification scope
+
+The experimental public snapshot capability supports loaded battery-free
+content in profile `nesturbator-ntsc-v1` with the NULL configuration query
+(effective configuration `nesturbator-default`) and options
+`nesturbator-options-none-v1`. Battery-backed snapshot operations are limited
+to the exact generated MMC1 fixture below. For ordinary capture and restore,
+bytes are valid only for the same live instance, profile, effective
+configuration, core build, native state format, and successful-load session.
+Snapshot operations do not advance guest execution. The detailed contract is in
+the [profile's machine snapshot section](nesturbator-profile.md#machine-snapshot-capture-and-restore).
+
+The two separately qualified orderly fresh-process routes use Nesturbator
+v0.1.12/source `2338608ab184f040620a30d17756f5e06a42d4e3`, API revision 1,
+ABI version 1, behavior revision 9, and native state format 3, with profile
+`nesturbator-ntsc-v1`, effective configuration `nesturbator-default`, and
+options `nesturbator-options-none-v1`:
+
+- The 24,592-byte generated battery-free NROM has SHA-256
+  `e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235`.
+- The only battery-backed exception is the 40,976-byte generated MMC1 fixture
+  with SHA-256
+  `2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9`.
+  Other battery-backed content, including another image with the same mapper,
+  does not inherit this qualification.
+
+Both routes require matching exact LibFuturo and core builds and were qualified
+through source and independently relocated installed public consumers on
+local macOS arm64. The host owns checkpoint file I/O and save selection; each
+producer must successfully close the checkpoint and exit orderly before a
+fresh consumer restores it. For the MMC1 route, the host imports the selected
+save before guest execution and retains ownership of save commits and their
+acknowledgments.
+
+These results do not qualify abrupt termination, crash, power loss, `fsync`,
+or uncertain post-rename recovery. They do not establish a stable ABI or
+snapshot format, general portability across builds, cores, or platforms,
+authentication, a browser runtime, or physical hardware qualification. The
+core remains linked in the host process without sandboxing or crash isolation.
+Native state format 3 identifies this tested state representation; it does not
+promise interchangeability.
 
 ## Source facts and adapter mapping
 
