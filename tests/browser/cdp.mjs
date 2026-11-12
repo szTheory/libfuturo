@@ -34,6 +34,19 @@ const HOST_SAVES_FIXTURE = Object.freeze({
   sha256: "10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4",
   loaded_by_consumer_build: false,
 });
+const SUPPORTED_PROFILE_CONFIGURATIONS = Object.freeze([
+  { profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-battery-diagnostic" },
+  { profile: "muhtari-pal-v1", configuration: "muhtari-pal-joystick-default" },
+]);
+const SELECTED_PROFILE_SEQUENCE = Object.freeze([
+  SUPPORTED_PROFILE_CONFIGURATIONS[0],
+  SUPPORTED_PROFILE_CONFIGURATIONS[1],
+  SUPPORTED_PROFILE_CONFIGURATIONS[0],
+]);
+const PAL_AUDIO_SAMPLE_COUNTS = Object.freeze([960, 962, 961, 962, 961, 962]);
+const PAL_PALETTE_FIXTURE = JSON.parse(readFileSync(
+  new URL("./fixtures/muhtari-pal-v0.12.0-palette.json", import.meta.url), "utf8",
+));
 
 function requireEnvironment() {
   for (const name of requiredEnv) {
@@ -166,7 +179,14 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
   }
   if (scenario === "host-tracer") {
     const tracer = browserPayload.results.tracer;
-    if (!tracer || tracer.result !== "pass" || tracer.profile !== packageInfo.profile ||
+    if (!sameProfilePairs(packageInfo.profile_configurations, SUPPORTED_PROFILE_CONFIGURATIONS) ||
+        !sameProfilePairs(browserPayload.results.positive?.profile_configurations,
+          SUPPORTED_PROFILE_CONFIGURATIONS) ||
+        browserPayload.results.positive?.result !== "pass" ||
+        browserPayload.results.mismatch?.result !== "pass" ||
+        browserPayload.results.mismatch?.load_called !== false ||
+        browserPayload.results.mismatch?.content_accessed !== false ||
+        !tracer || tracer.result !== "pass" || tracer.profile !== packageInfo.profile ||
         tracer.configuration !== packageInfo.configuration || tracer.api !== packageInfo.api_revision ||
         tracer.raw_index_oracle !== "pass" || tracer.canvas_oracle !== "pass" ||
         tracer.changed_pixel_control !== "rejected" || tracer.start_trusted !== true ||
@@ -174,7 +194,16 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         !Number.isFinite(tracer.audio_graph_rms) || tracer.audio_graph_rms <= 0 ||
         tracer.instance_created !== true ||
         tracer.load_called !== 1 || tracer.progress !== 2 ||
-        tracer.frame_progress !== 2 || tracer.input_buttons !== 0) {
+        tracer.frame_progress !== 2 || tracer.input_buttons !== 0 ||
+        !sameProfilePairs(tracer.c_profile_configurations, SUPPORTED_PROFILE_CONFIGURATIONS) ||
+        !sameProfilePairs(tracer.selected_profiles, SELECTED_PROFILE_SEQUENCE) ||
+        tracer.crossed_pairs_refused_before_load !== true ||
+        tracer.pal?.raw_index_oracle !== "pass" || tracer.pal?.canvas_oracle !== "pass" ||
+        tracer.pal?.last_pixel_checked !== true ||
+        JSON.stringify(tracer.pal?.audio_sample_counts) !== JSON.stringify(PAL_AUDIO_SAMPLE_COUNTS) ||
+        tracer.pal?.pcm_oracle !== "pass" ||
+        tracer.returned_ntsc?.raw_index_oracle !== "pass" ||
+        tracer.returned_ntsc?.canvas_oracle !== "pass") {
       throw new Error("installed browser host tracer failed its public-core boundary checks");
     }
     return { tracer };
@@ -658,8 +687,17 @@ function sameArray(actual, expected) {
     actual.every((value, index) => value === expected[index]);
 }
 
-function expectedSteadyRawFrame(color) {
-  return new Array(320 * 242).fill(color);
+function sameProfilePairs(actual, expected) {
+  return Array.isArray(actual) && actual.length === expected.length &&
+    actual.every((pair, index) => pair && typeof pair === "object" &&
+      !Array.isArray(pair) &&
+      JSON.stringify(Object.keys(pair).sort()) === JSON.stringify(["configuration", "profile"]) &&
+      pair.profile === expected[index].profile &&
+      pair.configuration === expected[index].configuration);
+}
+
+function expectedSteadyRawFrame(color, height = 242) {
+  return new Array(320 * height).fill(color);
 }
 
 function expectedCanvasFrame(raw) {
@@ -678,14 +716,41 @@ function expectedCanvasFrame(raw) {
   return expected;
 }
 
+function expectedPalCanvasFrame(raw) {
+  const palette = PAL_PALETTE_FIXTURE.rgb;
+  if (!Array.isArray(palette) || palette.length !== 256) return null;
+  const expected = new Array(raw.length * 4);
+  for (let index = 0; index < raw.length; index += 1) {
+    const color = palette[raw[index]];
+    if (!Number.isInteger(color) || color < 0 || color > 0xffffff) return null;
+    const at = index * 4;
+    expected[at] = (color >>> 16) & 255;
+    expected[at + 1] = (color >>> 8) & 255;
+    expected[at + 2] = color & 255;
+    expected[at + 3] = 255;
+  }
+  return expected;
+}
+
 async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
   const inputDir = mkdtempSync(path.join(evidenceDir, "tracer-input-"));
   try {
+    if (!sameProfilePairs(packageInfo.profile_configurations, SUPPORTED_PROFILE_CONFIGURATIONS) ||
+        !sameProfilePairs(pagePayload.results?.positive?.profile_configurations,
+          SUPPORTED_PROFILE_CONFIGURATIONS) ||
+        pagePayload.results?.mismatch?.result !== "pass" ||
+        pagePayload.results?.mismatch?.load_called !== false ||
+        pagePayload.results?.mismatch?.content_accessed !== false) {
+      throw new Error("installed C consumer did not report both exact profile pairs and crossed-pair refusals");
+    }
     const bridgeTypes = await evaluate(cdp,
-      "({fixture_size:typeof Module._lfweb_fixture_size,fixture_buffer:typeof Module._lfweb_fixture_buffer,profile:typeof Module._lfweb_profile_matches,heap:typeof Module.HEAPU8,subarray:typeof Module.HEAPU8?.subarray})");
+      "({fixture_size:typeof Module._lfweb_fixture_size,fixture_buffer:typeof Module._lfweb_fixture_buffer,profile:typeof Module._lfweb_profile_matches,select_profile:typeof Module._lfweb_select_profile,copy_media:typeof Module._lfweb_copy_media,import_media:typeof Module._lfweb_import_media,media_copy_count:typeof Module._lfweb_media_copy_api_call_count,media_import_count:typeof Module._lfweb_media_import_api_call_count,heap:typeof Module.HEAPU8,subarray:typeof Module.HEAPU8?.subarray})");
     if (bridgeTypes.fixture_size !== "function" ||
         bridgeTypes.fixture_buffer !== "function" ||
-        bridgeTypes.profile !== "function" || bridgeTypes.heap !== "object" ||
+        bridgeTypes.profile !== "function" || bridgeTypes.select_profile !== "function" ||
+        bridgeTypes.copy_media !== "function" || bridgeTypes.import_media !== "function" ||
+        bridgeTypes.media_copy_count !== "function" || bridgeTypes.media_import_count !== "function" ||
+        bridgeTypes.heap !== "object" ||
         bridgeTypes.subarray !== "function") {
       throw new Error("browser host bridge exports unavailable: " + JSON.stringify(bridgeTypes));
     }
@@ -746,6 +811,322 @@ async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
     const changed = [...expectedRaw];
     changed[0] ^= 1;
     const changedPixelRejected = !sameArray(frame.raw, changed);
+
+    const initialProfile = await evaluate(cdp, "window.LibFuturoHost.report()");
+    if (initialProfile.active_profile_id !== SUPPORTED_PROFILE_CONFIGURATIONS[0].profile ||
+        initialProfile.active_configuration_id !== SUPPORTED_PROFILE_CONFIGURATIONS[0].configuration ||
+        initialProfile.active_video_width !== 320 || initialProfile.active_video_height !== 242) {
+      throw new Error("host-tracer did not begin on the exact NTSC profile");
+    }
+    await clickTrusted(cdp, "#stop-session");
+    const ntscStopped = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.stopped && !value.started, "initial NTSC stop before profile transition");
+    if (ntscStopped.active_profile_id !== SUPPORTED_PROFILE_CONFIGURATIONS[0].profile) {
+      throw new Error("initial NTSC session did not stop on its selected profile");
+    }
+
+    const instrumentationInstalled = await evaluate(cdp, `(() => {
+      const probe = {
+        active: false,
+        counts: { indexeddb_open_calls: 0, indexeddb_transaction_calls: 0,
+          indexeddb_object_store_calls: 0, host_media_copy_calls: 0,
+          media_identity_operations: 0 },
+        originals: [],
+        wrap(owner, key, counter) {
+          if (!owner) return false;
+          const descriptor = Object.getOwnPropertyDescriptor(owner, key);
+          if (!descriptor || typeof descriptor.value !== "function" || !descriptor.configurable) return false;
+          const original = descriptor.value;
+          const state = this;
+          Object.defineProperty(owner, key, { ...descriptor, value: function(...args) {
+            if (state.active) state.counts[counter] += 1;
+            return Reflect.apply(original, this, args);
+          }});
+          this.originals.push([owner, key, descriptor]);
+          return true;
+        },
+        restore() {
+          for (const [owner, key, descriptor] of this.originals.reverse()) {
+            Object.defineProperty(owner, key, descriptor);
+          }
+          this.originals.length = 0;
+          this.active = false;
+        },
+      };
+      const factory = Object.getPrototypeOf(indexedDB);
+      const targets = [
+        [factory, "open", "indexeddb_open_calls"],
+        [IDBDatabase.prototype, "transaction", "indexeddb_transaction_calls"],
+        ...["get", "getAll", "put", "add", "delete", "clear"].map(name =>
+          [IDBObjectStore.prototype, name, "indexeddb_object_store_calls"]),
+      ];
+      for (const [owner, key, counter] of targets) {
+        if (!probe.wrap(owner, key, counter)) {
+          probe.restore();
+          return false;
+        }
+      }
+      const mediaMethods = [
+        ["_lfweb_copy_media", "host_media_copy_calls"],
+        ["_lfweb_import_media", "media_identity_operations"],
+        ["_lfweb_media_extent", "media_identity_operations"],
+        ["_lfweb_media_identity_buffer", "media_identity_operations"],
+        ["_lfweb_media_generation_high", "media_identity_operations"],
+        ["_lfweb_media_generation_low", "media_identity_operations"],
+        ["_lfweb_media_buffer", "media_identity_operations"],
+      ];
+      for (const [key, counter] of mediaMethods) {
+        if (!probe.wrap(Module, key, counter)) {
+          probe.restore();
+          return false;
+        }
+      }
+      window.__libFuturoPalProbe = probe;
+      return true;
+    })()`);
+    if (instrumentationInstalled !== true) {
+      throw new Error("CDP test context could not instrument PAL storage and media entry points");
+    }
+
+    const selectorReady = await evaluate(cdp, `(() => {
+      const select = document.querySelector("#profile-select");
+      return Boolean(select && !select.disabled && !select.hidden &&
+        select.getClientRects().length && select.value === "0");
+    })()`);
+    if (selectorReady !== true) throw new Error("visible native profile selector was unavailable after Stop");
+    await evaluate(cdp, "window.__libFuturoPalProbe.active = true; true");
+    const selectedPal = await evaluate(cdp, `(() => {
+      const select = document.querySelector("#profile-select");
+      select.value = "1";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    })()`);
+    if (selectedPal !== true) throw new Error("native profile selector could not request PAL");
+    const palSelected = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.active_profile_id === SUPPORTED_PROFILE_CONFIGURATIONS[1].profile &&
+        value.active_configuration_id === SUPPORTED_PROFILE_CONFIGURATIONS[1].configuration &&
+        value.active_video_width === 320 && value.active_video_height === 292 && !value.started,
+      "stopped PAL profile selection");
+    const switchedPalUi = await evaluate(cdp, `(() => ({
+      selector_enabled: !document.querySelector("#profile-select").disabled,
+      notice_visible: !document.querySelector("#pal-save-unavailable").hidden &&
+        document.querySelector("#pal-save-unavailable").textContent.includes("Battery saves are unavailable for PAL."),
+      canvas_width: document.querySelector("#playfield").width,
+      canvas_height: document.querySelector("#playfield").height,
+      canvas_blank: window.LibFuturoHost.canvasBlank(),
+      start_without_saving_disabled: document.querySelector("#start-without-saving").disabled,
+      start_without_saving_hidden: document.querySelector("#start-without-saving").hidden,
+      delete_save_disabled: document.querySelector("#delete-save").disabled,
+    }))()`);
+    if (!switchedPalUi.selector_enabled || !switchedPalUi.notice_visible ||
+        switchedPalUi.canvas_width !== 320 || switchedPalUi.canvas_height !== 292 ||
+        !switchedPalUi.canvas_blank || !switchedPalUi.start_without_saving_disabled ||
+        !switchedPalUi.start_without_saving_hidden || !switchedPalUi.delete_save_disabled) {
+      throw new Error("PAL switch did not recreate its canvas and expose the no-save controls");
+    }
+    const noticePath = path.join(process.env.LIBFUTURO_CONSUMER_DIR, "MUHTARI-PALETTE-NOTICES.md");
+    const relocatedNotice = readFileSync(noticePath, "utf8");
+    const relocatedPaletteNoticeValid = relocatedNotice.includes("363b2e338f69ad7a71c4c7df93f76eea6e6fed0a") &&
+      relocatedNotice.includes("7800-devtools/a7800") &&
+      relocatedNotice.includes("## MIT License") &&
+      relocatedNotice.includes("## BSD 3-Clause License") &&
+      relocatedNotice.includes("Redistribution and use in source and binary forms");
+    if (!relocatedPaletteNoticeValid) {
+      throw new Error("relocated PAL palette notice lacks source attribution or complete license text");
+    }
+
+    const palFixturePath = path.join(inputDir, "fixture-pal.a78");
+    writeFileSync(palFixturePath, Buffer.from(fixtureValues), { mode: 0o600 });
+    await setInputFile(cdp, palFixturePath);
+    const palLoaded = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.last_selection === "loaded" && !value.file_read_pending,
+      "fresh generated content load under PAL");
+    if (palLoaded.active_media_supported !== false || palLoaded.media_copy_calls !== 0 ||
+        palLoaded.media_identity_valid !== false || palLoaded.progress !== 0) {
+      throw new Error("PAL content selection performed media work or failed to reset progress");
+    }
+    await installFrameCaptureAtProgress(cdp, "__libfuturoTracerPalFrame", 6);
+    await clickTrusted(cdp, "#start-session");
+    const palObservation = await waitForValue(cdp,
+      "({host:window.LibFuturoHost.report(),frame:window.__libfuturoTracerPalFrame})",
+      value => value.host.started && value.frame?.progress === 6,
+      "six PAL public frames and full raster capture", 8_000);
+    const palHost = palObservation.host;
+    const palFrame = palObservation.frame;
+    const expectedPalRaw = expectedSteadyRawFrame(0x33, 292);
+    const palRawPass = sameArray(palFrame.raw, expectedPalRaw);
+    const expectedPalCanvas = expectedPalCanvasFrame(expectedPalRaw);
+    const palCanvasPass = sameArray(palFrame.canvas, expectedPalCanvas);
+    const ntscBackground = expectedCanvasFrame([0x33]);
+    const palBackground = expectedPalCanvasFrame([0x33]);
+    const paletteDiffersFromNtsc = !sameArray(palBackground, ntscBackground);
+    const palScheduler = await evaluate(cdp, "window.LibFuturoHost.schedulerProbe()");
+    const palCounts = palHost.audio_buffer_history.slice(0, 6).map(entry => entry.length);
+    const palAudioOraclePass = palHost.audio_oracle_frames_verified >= 6 &&
+      palHost.audio_oracle_last_valid === true;
+    const runningPalUi = await evaluate(cdp, `(() => ({
+      selector_disabled: document.querySelector("#profile-select").disabled,
+      notice_visible: !document.querySelector("#pal-save-unavailable").hidden,
+      save_controls_disabled: document.querySelector("#start-without-saving").disabled &&
+        document.querySelector("#start-without-saving").hidden &&
+        document.querySelector("#delete-save").disabled,
+    }))()`);
+    const inputMask = palHost.active_input_mask;
+    const inputTransitionsBefore = palHost.input_transition_calls;
+    await dispatchKeyboardEvent(cdp, "keyDown", "ArrowUp");
+    const pressedPal = await waitForInputSample(cdp, 0x10, "PAL offered joystick input");
+    await dispatchKeyboardEvent(cdp, "keyUp", "ArrowUp");
+    const releasedPal = await waitForInputSample(cdp, 0, "PAL joystick release");
+    const unsupportedBefore = releasedPal.input_transition_calls;
+    await cdp.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "x", code: "KeyX", windowsVirtualKeyCode: 88,
+    });
+    await cdp.send("Input.dispatchKeyEvent", {
+      type: "keyUp", key: "x", code: "KeyX", windowsVirtualKeyCode: 88,
+    });
+    await delay(50);
+    const unsupportedAfter = await evaluate(cdp, "window.LibFuturoHost.report()");
+
+    const jsMediaBeforeDirectCalls = await evaluate(cdp,
+      "({copy:Module._lfweb_media_copy_api_call_count(),import:Module._lfweb_media_import_api_call_count()})");
+    await evaluate(cdp, "window.__libFuturoPalProbe.active = false; true");
+    const copyRefusal = await evaluate(cdp, "Module._lfweb_copy_media()");
+    const importRefusal = await evaluate(cdp, "Module._lfweb_import_media(0, 34816)");
+    const jsMediaAfterDirectCalls = await evaluate(cdp,
+      "({copy:Module._lfweb_media_copy_api_call_count(),import:Module._lfweb_media_import_api_call_count()})");
+    const directRefusalsPass = Number.isInteger(copyRefusal) && copyRefusal !== 0 &&
+      Number.isInteger(importRefusal) && importRefusal !== 0 &&
+      jsMediaAfterDirectCalls.copy === jsMediaBeforeDirectCalls.copy &&
+      jsMediaAfterDirectCalls.import === jsMediaBeforeDirectCalls.import;
+    const staleCaptured = await evaluate(cdp, "window.LibFuturoHost.captureNextFrameCallback()");
+    if (staleCaptured !== true) throw new Error("PAL callback could not be captured before transition");
+    await clickTrusted(cdp, "#stop-session");
+    const palStopped = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.stopped && !value.started, "PAL stop before NTSC return");
+    await evaluate(cdp, "window.__libFuturoPalProbe.restore(); true");
+    const selectorStopped = await evaluate(cdp,
+      "!document.querySelector('#profile-select').disabled");
+    if (selectorStopped !== true) throw new Error("profile selector remained disabled after PAL Stop");
+    await evaluate(cdp, `(() => {
+      const select = document.querySelector("#profile-select");
+      select.value = "0";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    })()`);
+    const returnedProfile = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.active_profile_id === SUPPORTED_PROFILE_CONFIGURATIONS[0].profile &&
+        value.active_configuration_id === SUPPORTED_PROFILE_CONFIGURATIONS[0].configuration &&
+        value.active_video_width === 320 && value.active_video_height === 242 && !value.started,
+      "stopped NTSC profile return");
+    await evaluate(cdp, "window.LibFuturoHost.invokeCapturedStaleFrameCallback(); true");
+    const afterStaleCallback = await evaluate(cdp, "window.LibFuturoHost.report()");
+    const staleCallbackNoCalls = afterStaleCallback.advances === palStopped.advances &&
+      afterStaleCallback.stale_callback_invoked === true;
+
+    await setInputFile(cdp, fixturePath);
+    const returnedLoad = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.last_selection === "loaded" && !value.file_read_pending,
+      "fresh generated content reload under returned NTSC");
+    if (!returnedLoad.last_load_accepted || returnedLoad.progress !== 0 ||
+        returnedLoad.active_profile_id !== SUPPORTED_PROFILE_CONFIGURATIONS[0].profile) {
+      throw new Error("NTSC return did not require and accept fresh content");
+    }
+    await installFrameCaptureAtProgress(cdp, "__libfuturoTracerReturnedNtscFrame", 2);
+    await clickTrusted(cdp, "#start-session");
+    const returnedObservation = await waitForValue(cdp,
+      "({host:window.LibFuturoHost.report(),frame:window.__libfuturoTracerReturnedNtscFrame})",
+      value => value.host.started && value.frame?.progress === 2,
+      "fresh NTSC public output after PAL", 8_000);
+    const returnedRaw = expectedSteadyRawFrame(0x33);
+    const returnedRawPass = sameArray(returnedObservation.frame.raw, returnedRaw);
+    const returnedCanvasPass = sameArray(returnedObservation.frame.canvas,
+      expectedCanvasFrame(returnedRaw));
+    const palsIndexOfLast = 319 + (291 * 320);
+    const palIndexed = palFrame.raw.length === 320 * 292 &&
+      palsIndexOfLast === palFrame.raw.length - 1 &&
+      palFrame.raw.slice(320 * 291).length === 320 &&
+      palFrame.raw[palsIndexOfLast] === 0x33;
+    const inputPass = inputMask === 0x0000f1f1 &&
+      (inputMask & 0x10) === 0x10 && pressedPal.input_buttons === 0x10 &&
+      releasedPal.input_buttons === 0 && unsupportedAfter.input_transition_calls === unsupportedBefore &&
+      unsupportedAfter.input_buttons === 0 && unsupportedBefore === inputTransitionsBefore + 2;
+    const palQueuePass = Number.isSafeInteger(palHost.audio_queue_peak_frames) &&
+      palHost.audio_queue_peak_frames <= 4 &&
+      Number.isSafeInteger(palHost.audio_queue_peak_samples) &&
+      palHost.audio_queue_peak_samples <= 4 * 962;
+    const probeCounts = await evaluate(cdp,
+      "window.__libFuturoPalProbe?.counts ?? null");
+    const palNoStorageOrMedia = probeCounts !== null &&
+      probeCounts.indexeddb_open_calls === 0 &&
+      probeCounts.indexeddb_transaction_calls === 0 &&
+      probeCounts.indexeddb_object_store_calls === 0 &&
+      probeCounts.host_media_copy_calls === 0 &&
+      probeCounts.media_identity_operations === 0 &&
+      palHost.media_copy_calls === 0 && palHost.media_identity_valid === false &&
+      jsMediaAfterDirectCalls.copy === jsMediaBeforeDirectCalls.copy &&
+      jsMediaAfterDirectCalls.import === jsMediaBeforeDirectCalls.import;
+    if (!palRawPass || !palCanvasPass || !palIndexed || !paletteDiffersFromNtsc ||
+        !palAudioOraclePass || !sameArray(palCounts, PAL_AUDIO_SAMPLE_COUNTS) ||
+        palHost.active_frame_rate_numerator !== 3546894 ||
+        palHost.active_frame_rate_denominator !== 71051 ||
+        palScheduler.sixty_hz_advances !== 50 || palScheduler.delayed_once !== true ||
+        palScheduler.delayed_next_due !== false || palScheduler.maxConcurrent !== 1 ||
+        !runningPalUi.selector_disabled || !runningPalUi.notice_visible ||
+        !runningPalUi.save_controls_disabled || !inputPass || !palQueuePass ||
+        !palNoStorageOrMedia || !directRefusalsPass || !staleCallbackNoCalls ||
+        !returnedRawPass || !returnedCanvasPass || returnedObservation.frame.raw.length !== 320 * 242 ||
+        returnedObservation.host.active_video_width !== 320 ||
+        returnedObservation.host.active_video_height !== 242) {
+      throw new Error("PAL tracer did not satisfy full raster, audio, cadence, input, or transition checks: " +
+        JSON.stringify({ palRawPass, palCanvasPass, palIndexed, paletteDiffersFromNtsc,
+          palAudioOraclePass, palCounts, frameRate: [palHost.active_frame_rate_numerator,
+            palHost.active_frame_rate_denominator], palScheduler, runningPalUi, inputPass,
+          palQueuePass, palNoStorageOrMedia, probeCounts, directRefusalsPass,
+          copyRefusal, importRefusal, staleCallbackNoCalls, returnedRawPass, returnedCanvasPass }));
+    }
+
+    const pal = {
+      profile: palSelected.active_profile_id,
+      configuration: palSelected.active_configuration_id,
+      video_width: palSelected.active_video_width,
+      video_height: palSelected.active_video_height,
+      raw_pixel_count: palFrame.raw.length,
+      last_row_checked: palIndexed,
+      last_pixel_checked: palIndexed && palFrame.raw[palsIndexOfLast] === 0x33,
+      raw_index_oracle: palRawPass ? "pass" : "fail",
+      canvas_oracle: palCanvasPass ? "pass" : "fail",
+      palette_differs_from_ntsc: paletteDiffersFromNtsc,
+      frame_rate_numerator: palHost.active_frame_rate_numerator,
+      frame_rate_denominator: palHost.active_frame_rate_denominator,
+      scheduler_60hz_advances: palScheduler.sixty_hz_advances,
+      scheduler_no_catch_up: palScheduler.delayed_once && !palScheduler.delayed_next_due &&
+        palScheduler.maxConcurrent === 1,
+      audio_rate: palHost.audio_rate,
+      audio_sample_counts: palCounts,
+      max_audio_samples: palHost.active_audio_max_samples,
+      audio_queue_peak_frames: palHost.audio_queue_peak_frames,
+      audio_queue_peak_samples: palHost.audio_queue_peak_samples,
+      pcm_oracle: palAudioOraclePass ? "pass" : "fail",
+      input_mask: inputMask,
+      offered_input_mask: 0x10,
+      unsupported_input_ignored: inputPass,
+      host_media_copy_calls: probeCounts.host_media_copy_calls,
+      media_identity_operations: probeCounts.media_identity_operations,
+      c_media_copy_api_calls: jsMediaAfterDirectCalls.copy - jsMediaBeforeDirectCalls.copy,
+      c_media_import_api_calls: jsMediaAfterDirectCalls.import - jsMediaBeforeDirectCalls.import,
+      indexeddb_open_calls: probeCounts.indexeddb_open_calls,
+      indexeddb_transaction_calls: probeCounts.indexeddb_transaction_calls,
+      indexeddb_object_store_calls: probeCounts.indexeddb_object_store_calls,
+      save_unavailable_notice: switchedPalUi.notice_visible && runningPalUi.notice_visible,
+      save_controls_disabled: switchedPalUi.start_without_saving_disabled &&
+        switchedPalUi.start_without_saving_hidden && switchedPalUi.delete_save_disabled &&
+        runningPalUi.save_controls_disabled,
+      selector_disabled_running: runningPalUi.selector_disabled,
+      selector_enabled_stopped: switchedPalUi.selector_enabled && selectorStopped,
+      stale_callback_no_calls: staleCallbackNoCalls,
+      fresh_content_after_switch: palLoaded.last_load_accepted && returnedLoad.last_load_accepted,
+      relocated_palette_notice_valid: relocatedPaletteNoticeValid,
+    };
     pagePayload.results.tracer = {
       result: "pass",
       profile: packageInfo.profile,
@@ -763,6 +1144,25 @@ async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
       progress: frame.progress,
       frame_progress: frame.frame_progress,
       input_buttons: frame.input_buttons,
+      selected_profiles: [
+        { profile: initialProfile.active_profile_id, configuration: initialProfile.active_configuration_id },
+        { profile: palSelected.active_profile_id, configuration: palSelected.active_configuration_id },
+        { profile: returnedProfile.active_profile_id, configuration: returnedProfile.active_configuration_id },
+      ],
+      c_profile_configurations: pagePayload.results.positive.profile_configurations,
+      crossed_pairs_refused_before_load: pagePayload.results.mismatch.result === "pass" &&
+        pagePayload.results.mismatch.load_called === false &&
+        pagePayload.results.mismatch.content_accessed === false,
+      pal,
+      returned_ntsc: {
+        profile: returnedObservation.host.active_profile_id,
+        configuration: returnedObservation.host.active_configuration_id,
+        video_width: returnedObservation.host.active_video_width,
+        video_height: returnedObservation.host.active_video_height,
+        fresh_content_loaded: returnedLoad.last_load_accepted && returnedLoad.progress === 0,
+        raw_index_oracle: returnedRawPass ? "pass" : "fail",
+        canvas_oracle: returnedCanvasPass ? "pass" : "fail",
+      },
     };
     if (!rawPass || !canvasPass || !changedPixelRejected) {
       const mismatch = (actual, expected) => {
@@ -787,6 +1187,7 @@ async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
     }
     return pagePayload;
   } finally {
+    await evaluate(cdp, "window.__libFuturoPalProbe?.restore(); true").catch(() => {});
     rmSync(inputDir, { recursive: true, force: true });
   }
 }
@@ -797,6 +1198,7 @@ async function dispatchKeyboardEvent(cdp, type, key, autoRepeat = false) {
     ArrowDown: { code: "ArrowDown", windowsVirtualKeyCode: 40 },
     ArrowLeft: { code: "ArrowLeft", windowsVirtualKeyCode: 37 },
     ArrowRight: { code: "ArrowRight", windowsVirtualKeyCode: 39 },
+    x: { code: "KeyX", windowsVirtualKeyCode: 88 },
     " ": { code: "Space", windowsVirtualKeyCode: 32 },
   };
   const mapped = codes[key];
