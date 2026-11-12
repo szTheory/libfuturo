@@ -1922,6 +1922,10 @@ test("host tracer scrolls and verifies the enabled Stop control before profile t
   assert.match(route, /if \(!stopControl \|\| stopControl\.disabled !== false \|\| stopControl\.visible !== true \|\|\s*stopControl\.inViewport !== true\)/);
   assert.ok(route.indexOf("stopControl.inViewport !== true") < route.indexOf('clickTrusted(cdp, "#stop-session")'),
     "Stop click follows the visible, enabled, in-viewport guard");
+  assert.match(route, /if \(!palStopControl \|\| palStopControl\.disabled !== false \|\| palStopControl\.visible !== true \|\|\s*palStopControl\.inViewport !== true\)/);
+  const palStopClick = route.indexOf('clickTrusted(cdp, "#stop-session")', route.indexOf('clickTrusted(cdp, "#stop-session")') + 1);
+  assert.ok(palStopClick >= 0 && route.lastIndexOf("palStopControl.inViewport !== true", palStopClick) < palStopClick,
+    "PAL Stop click follows the visible, enabled, in-viewport guard");
 });
 
 test("host-content storage privacy permits only the expected battery-save database", () => {
