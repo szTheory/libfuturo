@@ -847,3 +847,15 @@ lf_status lf_test_get_nesturbator_restore_attempts(
       instance->nesturbator, attempts);
 }
 #endif
+
+#if defined(LF_GABBABOY_TESTING)
+lf_status lf_test_set_gabbaboy_cumulative_frames(
+    lf_instance *instance, uint64_t cumulative_frames) {
+  if (instance == NULL || instance->owner_kind != LF_OWNER_GABBABOY) {
+    return LF_INVALID_ARGUMENT;
+  }
+  lf_gabbaboy_set_cumulative_frames_for_testing(instance->gabbaboy,
+                                                 cumulative_frames);
+  return LF_OK;
+}
+#endif

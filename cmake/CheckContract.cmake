@@ -74,8 +74,10 @@ foreach(_path IN ITEMS
 endforeach()
 foreach(_path IN ITEMS
     docs/gabbaboy-profile.md
+    cmake/ExpectGabbaBoyOracleFailure.cmake
     src/gabbaboy_adapter.c
     tests/gabbaboy_disabled.c
+    tests/gabbaboy_cumulative_overflow.c
     tests/installed-consumer/gabbaboy_session.c
     tests/installed-consumer/gabbaboy_fixture.h
     tests/installed-consumer/gabbaboy_oracle.h)
@@ -106,6 +108,9 @@ require_text("tests/installed-consumer/gabbaboy_session.c"
   "audio_produced_samples" "public GabbaBoy stereo output assertion")
 require_text("tests/gabbaboy_disabled.c" "gabbaboy-dmg-v1"
   "default-off GabbaBoy profile refusal")
+require_text("cmake/ExpectGabbaBoyOracleFailure.cmake"
+  "gabbaboy_oracle_mismatch: kind="
+  "specific GabbaBoy wrong-oracle failure marker")
 
 foreach(_obligation IN LISTS _obligations)
   foreach(_path IN ITEMS

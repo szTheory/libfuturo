@@ -588,3 +588,12 @@ lf_status lf_gabbaboy_advance(lf_gabbaboy_state *state,
   out->audio_produced_samples = audio_frame_count * 2U;
   return LF_OK;
 }
+
+#if defined(LF_GABBABOY_TESTING)
+void lf_gabbaboy_set_cumulative_frames_for_testing(
+    lf_gabbaboy_state *state, uint64_t cumulative_frames) {
+  if (state != NULL) {
+    state->cumulative_frames = cumulative_frames;
+  }
+}
+#endif
