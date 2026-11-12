@@ -129,9 +129,8 @@ endif()
 include("${LF_MACOS_HOST_SOURCE_ROOT}/CMakeLists.txt")
 
 add_executable(installed_macos_host MACOSX_BUNDLE
-  main.m "${LF_MACOS_HOST_APPLICATION_SOURCE}"
-  "${LF_MACOS_HOST_SESSION_SOURCE}"
-  LFContentReader.m LFInputState.m LFDisplayAdapter.m
+  main.m ${LF_MACOS_HOST_PRODUCTION_SOURCES}
+  LFDisplayAdapter.m
   LFAudioBufferPool.c LFAudioOutput.m)
 set_target_properties(installed_macos_host PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.installed-host
@@ -165,9 +164,8 @@ target_include_directories(installed_macos_host PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}")
 
 add_executable(libfuturo_player MACOSX_BUNDLE
-  "${LF_MACOS_HOST_APPLICATION_SOURCE}"
-  "${LF_MACOS_HOST_SESSION_SOURCE}"
-  LFContentReader.m LFInputState.m LFDisplayAdapter.m
+  ${LF_MACOS_HOST_PRODUCTION_SOURCES}
+  LFDisplayAdapter.m
   LFAudioBufferPool.c LFAudioOutput.m)
 set_target_properties(libfuturo_player PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.player
@@ -213,7 +211,7 @@ target_compile_options(product_app_supervisor PRIVATE
 
 add_executable(host_tracer
   LFHostTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
-  LFContentReader.m LFDisplayAdapter.m
+  "${LF_MACOS_HOST_CONTENT_READER_SOURCE}" LFDisplayAdapter.m
   LFAudioBufferPool.c LFAudioOutput.m)
 target_compile_definitions(host_tracer PRIVATE LF_HOST_SESSION_TESTING=1)
 target_include_directories(host_tracer PRIVATE
@@ -231,18 +229,26 @@ target_compile_options(host_tracer PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
-add_executable(host_content LFContentTests.m LFContentReader.m)
+add_executable(host_content LFContentTests.m
+  "${LF_MACOS_HOST_CONTENT_READER_SOURCE}")
 target_link_libraries(host_content PRIVATE "${FOUNDATION_FRAMEWORK}")
+target_include_directories(host_content PRIVATE
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_options(host_content PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
-add_executable(host_input LFInputTests.m LFInputState.m)
+add_executable(host_input LFInputTests.m
+  "${LF_MACOS_HOST_INPUT_STATE_SOURCE}")
 target_link_libraries(host_input PRIVATE
   "${APPKIT_FRAMEWORK}"
   "${FOUNDATION_FRAMEWORK}"
 )
+target_include_directories(host_input PRIVATE
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_options(host_input PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
@@ -250,7 +256,8 @@ target_compile_options(host_input PRIVATE
 
 add_executable(host_input_session
   LFHostInputTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
-  LFContentReader.m LFInputState.m
+  "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
+  "${LF_MACOS_HOST_INPUT_STATE_SOURCE}"
   LFDisplayAdapter.m LFAudioBufferPool.c LFAudioOutput.m)
 target_include_directories(host_input_session PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}"
@@ -269,7 +276,8 @@ target_compile_options(host_input_session PRIVATE
 )
 
 add_executable(host_timing LFHostTimingTests.m
-  "${LF_MACOS_HOST_SESSION_SOURCE}" LFContentReader.m)
+  "${LF_MACOS_HOST_SESSION_SOURCE}"
+  "${LF_MACOS_HOST_CONTENT_READER_SOURCE}")
 target_sources(host_timing PRIVATE LFDisplayAdapter.m LFAudioBufferPool.c
   LFAudioOutput.m)
 target_include_directories(host_timing PRIVATE
@@ -290,7 +298,7 @@ target_compile_options(host_timing PRIVATE
 
 add_executable(host_display
   LFDisplayTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
-  LFContentReader.m LFDisplayAdapter.m
+  "${LF_MACOS_HOST_CONTENT_READER_SOURCE}" LFDisplayAdapter.m
   LFAudioBufferPool.c LFAudioOutput.m)
 target_include_directories(host_display PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}"
