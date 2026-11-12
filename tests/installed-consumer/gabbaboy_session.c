@@ -1109,6 +1109,7 @@ int main(int argc, char **argv) {
       !profile_matches(&profile) || !capabilities_match()) {
     return fail("public profile or capability declaration differed from the measured route");
   }
+  const char *const build_id = profile.build_id;
   profile.struct_size = sizeof(profile);
   if (lf_get_profile("gabbaboy-dmg-v1", "unknown-configuration", &profile) !=
           LF_UNSUPPORTED ||
@@ -1160,5 +1161,6 @@ int main(int argc, char **argv) {
       "gabbaboy_source_session: source=%s profile=gabbaboy-dmg-v1 "
       "configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass\n",
       LIBFUTURO_GABBABOY_SOURCE_REVISION);
+  (void)printf("gabbaboy_build_id: %s\n", build_id);
   return EXIT_SUCCESS;
 }

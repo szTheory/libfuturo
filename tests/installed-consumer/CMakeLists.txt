@@ -36,6 +36,24 @@ if(NOT DEFINED EXPECTED_MUHTARI_SOURCE_REVISION)
     set(EXPECTED_MUHTARI_SOURCE_REVISION "")
   endif()
 endif()
+if(NOT DEFINED EXPECTED_GABBABOY_ENABLED)
+  set(EXPECTED_GABBABOY_ENABLED OFF)
+endif()
+if(NOT DEFINED EXPECTED_GABBABOY_VERSION)
+  if(EXPECTED_GABBABOY_ENABLED)
+    set(EXPECTED_GABBABOY_VERSION "0.3.0")
+  else()
+    set(EXPECTED_GABBABOY_VERSION "")
+  endif()
+endif()
+if(NOT DEFINED EXPECTED_GABBABOY_SOURCE_REVISION)
+  if(EXPECTED_GABBABOY_ENABLED)
+    set(EXPECTED_GABBABOY_SOURCE_REVISION
+      "a3f3390451f9a893aa47475f15a722ada86daaa6")
+  else()
+    set(EXPECTED_GABBABOY_SOURCE_REVISION "")
+  endif()
+endif()
 file(REAL_PATH "${EXPECTED_INSTALL_PREFIX}" _expected_prefix)
 
 # A package config must reject a same-named imported core selected from a
@@ -66,6 +84,23 @@ if(DEFINED LIBFUTURO_PRELOADED_CORE_CONFLICT)
     set_target_properties(muhtari::muhtari PROPERTIES
       IMPORTED_CONFIGURATIONS DEBUG
       IMPORTED_LOCATION_DEBUG "${_foreign_core_archive}")
+  elseif(LIBFUTURO_PRELOADED_CORE_CONFLICT STREQUAL "gabbaboy-generic" OR
+         LIBFUTURO_PRELOADED_CORE_CONFLICT STREQUAL "gabbaboy-debug")
+    if(NOT EXPECTED_GABBABOY_ENABLED)
+      message(FATAL_ERROR
+        "GabbaBoy target conflict requires an enabled installed package")
+    endif()
+    set(_foreign_core_archive "${_foreign_core_dir}/libgabbaboy_core.a")
+    file(WRITE "${_foreign_core_archive}" "foreign GabbaBoy archive\n")
+    add_library(GabbaBoy::core STATIC IMPORTED GLOBAL)
+    if(LIBFUTURO_PRELOADED_CORE_CONFLICT STREQUAL "gabbaboy-generic")
+      set_target_properties(GabbaBoy::core PROPERTIES
+        IMPORTED_LOCATION "${_foreign_core_archive}")
+    else()
+      set_target_properties(GabbaBoy::core PROPERTIES
+        IMPORTED_CONFIGURATIONS DEBUG
+        IMPORTED_LOCATION_DEBUG "${_foreign_core_archive}")
+    endif()
   else()
     message(FATAL_ERROR
       "unsupported preloaded core conflict '${LIBFUTURO_PRELOADED_CORE_CONFLICT}'")
@@ -83,8 +118,13 @@ if(DEFINED LIBFUTURO_PRELOADED_CORE_CONFLICT)
     message(FATAL_ERROR
       "the ${LIBFUTURO_PRELOADED_CORE_CONFLICT} conflict was not rejected by the identity check: '${libfuturo_NOT_FOUND_MESSAGE}'")
   endif()
-  if(NOT libfuturo_NOT_FOUND_MESSAGE MATCHES
+  if(LIBFUTURO_PRELOADED_CORE_CONFLICT MATCHES "^gabbaboy-")
+    set(_expected_conflicting_target "GabbaBoy::core")
+  else()
+    set(_expected_conflicting_target
       "${LIBFUTURO_PRELOADED_CORE_CONFLICT}::${LIBFUTURO_PRELOADED_CORE_CONFLICT}")
+  endif()
+  if(NOT libfuturo_NOT_FOUND_MESSAGE MATCHES "${_expected_conflicting_target}")
     message(FATAL_ERROR
       "the ${LIBFUTURO_PRELOADED_CORE_CONFLICT} conflict was rejected by the wrong core identity check: '${libfuturo_NOT_FOUND_MESSAGE}'")
   endif()
@@ -100,6 +140,11 @@ file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/nesturbator-config.cmake"
   "message(FATAL_ERROR \"Nesturbator package redirect was incorrectly selected\")\n")
 file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/muhtari-config.cmake"
   "message(FATAL_ERROR \"Muhtari package redirect was incorrectly selected\")\n")
+file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/gabbaboy-config.cmake"
+  "message(FATAL_ERROR \"GabbaBoy package redirect was incorrectly selected\")\n")
+if(DEFINED LIBFUTURO_FOREIGN_GABBABOY_DIR)
+  set(GabbaBoy_DIR "${LIBFUTURO_FOREIGN_GABBABOY_DIR}")
+endif()
 
 find_package(libfuturo CONFIG REQUIRED
   PATHS "${_expected_prefix}/lib/cmake/libfuturo"
@@ -128,6 +173,20 @@ if(NOT EXPECTED_MUHTARI_ENABLED AND
     NOT libfuturo_MUHTARI_SOURCE_REVISION STREQUAL ""))
   message(FATAL_ERROR
     "disabled installed package claims an acquired Muhtari core")
+endif()
+if(EXPECTED_GABBABOY_ENABLED)
+  if(NOT libfuturo_GABBABOY_ENABLED OR
+     NOT libfuturo_GABBABOY_VERSION STREQUAL EXPECTED_GABBABOY_VERSION OR
+     NOT libfuturo_GABBABOY_SOURCE_REVISION STREQUAL
+         EXPECTED_GABBABOY_SOURCE_REVISION)
+    message(FATAL_ERROR
+      "installed libfuturo GabbaBoy identity differs from expected version=${EXPECTED_GABBABOY_VERSION} source=${EXPECTED_GABBABOY_SOURCE_REVISION}; got enabled=${libfuturo_GABBABOY_ENABLED} version=${libfuturo_GABBABOY_VERSION} source=${libfuturo_GABBABOY_SOURCE_REVISION}")
+  endif()
+elseif(libfuturo_GABBABOY_ENABLED OR
+       NOT libfuturo_GABBABOY_VERSION STREQUAL "" OR
+       NOT libfuturo_GABBABOY_SOURCE_REVISION STREQUAL "")
+  message(FATAL_ERROR
+    "default installed package claims an acquired GabbaBoy core")
 endif()
 
 function(assert_under_prefix candidate description)
@@ -208,6 +267,46 @@ if(EXPECTED_MUHTARI_ENABLED)
     "${_muhtari_resolution}muhtari-api=${muhtari_API_REVISION}\nmuhtari-version=${muhtari_VERSION}\nmuhtari-source=${muhtari_SOURCE_REVISION}\nmuhtari-archive=${_muhtari_archive_relative}\nmuhtari-config=${_muhtari_config_relative}\nmuhtari-version-config=${_muhtari_version_config_relative}\nmuhtari-header=include/muhtari.h\nmuhtari-license=share/licenses/muhtari/LICENSE\nmuhtari-notices=share/licenses/muhtari/THIRD-PARTY-NOTICES.md\n")
 endif()
 
+set(_gabbaboy_resolution
+  "gabbaboy-enabled=${libfuturo_GABBABOY_ENABLED}\n")
+if(EXPECTED_GABBABOY_ENABLED)
+  if(NOT TARGET GabbaBoy::core OR NOT GabbaBoy_FOUND)
+    message(FATAL_ERROR "installed package did not provide GabbaBoy::core")
+  endif()
+  assert_under_prefix("${GabbaBoy_DIR}/GabbaBoyConfig.cmake"
+    "GabbaBoy package config")
+  assert_under_prefix("${GabbaBoy_DIR}/GabbaBoyConfigVersion.cmake"
+    "GabbaBoy package version config")
+  file(READ "${GabbaBoy_DIR}/GabbaBoyConfigVersion.cmake"
+    _gabbaboy_version_config)
+  string(REPLACE "." "\\." _expected_gabbaboy_version_pattern
+    "${EXPECTED_GABBABOY_VERSION}")
+  if(NOT GabbaBoy_VERSION STREQUAL EXPECTED_GABBABOY_VERSION OR
+     NOT GabbaBoy_SOURCE_REVISION STREQUAL
+       EXPECTED_GABBABOY_SOURCE_REVISION OR
+     NOT _gabbaboy_version_config MATCHES
+       "set\\(PACKAGE_VERSION \\\"${_expected_gabbaboy_version_pattern}\\\"\\)")
+    message(FATAL_ERROR
+      "installed GabbaBoy metadata differs from the selected version/source")
+  endif()
+  imported_location(GabbaBoy::core _gabbaboy_archive)
+  assert_under_prefix("${_gabbaboy_archive}" "GabbaBoy archive")
+  assert_under_prefix("${_expected_prefix}/include/gabbaboy/gabbaboy.h"
+    "GabbaBoy public header")
+  assert_under_prefix("${_expected_prefix}/share/licenses/gabbaboy/LICENSE"
+    "GabbaBoy license")
+  assert_under_prefix("${_expected_prefix}/share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md"
+    "GabbaBoy third-party notices")
+  file(RELATIVE_PATH _gabbaboy_archive_relative "${_expected_prefix}"
+    "${_gabbaboy_archive}")
+  file(RELATIVE_PATH _gabbaboy_config_relative "${_expected_prefix}"
+    "${GabbaBoy_DIR}/GabbaBoyConfig.cmake")
+  file(RELATIVE_PATH _gabbaboy_version_config_relative "${_expected_prefix}"
+    "${GabbaBoy_DIR}/GabbaBoyConfigVersion.cmake")
+  set(_gabbaboy_resolution
+    "${_gabbaboy_resolution}gabbaboy-version=${GabbaBoy_VERSION}\ngabbaboy-source=${GabbaBoy_SOURCE_REVISION}\ngabbaboy-archive=${_gabbaboy_archive_relative}\ngabbaboy-config=${_gabbaboy_config_relative}\ngabbaboy-version-config=${_gabbaboy_version_config_relative}\ngabbaboy-header=include/gabbaboy/gabbaboy.h\ngabbaboy-license=share/licenses/gabbaboy/LICENSE\ngabbaboy-notices=share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md\n")
+endif()
+
 get_target_property(_public_includes libfuturo::libfuturo
   INTERFACE_INCLUDE_DIRECTORIES)
 set(_public_include "")
@@ -236,7 +335,8 @@ file(WRITE "${CMAKE_BINARY_DIR}/package-resolution.txt"
   "libfuturo-config=${_libfuturo_config_relative}\n"
   "nesturbator-config=${_nesturbator_config_relative}\n"
   "public-include=${_public_include_relative}\n"
-  "${_muhtari_resolution}")
+  "${_muhtari_resolution}"
+  "${_gabbaboy_resolution}")
 
 option(LIBFUTURO_CONSUMER_PACKAGE_ONLY
   "Build only a small public package-boundary consumer" OFF)
@@ -249,21 +349,30 @@ if(LIBFUTURO_CONSUMER_PACKAGE_ONLY)
     message(FATAL_ERROR
       "default installed package exposed a Muhtari imported target")
   endif()
+  if(EXPECTED_GABBABOY_ENABLED OR libfuturo_GABBABOY_ENABLED OR
+     TARGET GabbaBoy::core OR GabbaBoy_FOUND)
+    message(FATAL_ERROR
+      "default installed package exposed a GabbaBoy target or profile")
+  endif()
   foreach(_forbidden IN ITEMS
       "${_expected_prefix}/include/muhtari.h"
       "${_expected_prefix}/lib/libmuhtari.a"
       "${_expected_prefix}/lib/cmake/muhtari"
-      "${_expected_prefix}/share/licenses/muhtari")
+      "${_expected_prefix}/share/licenses/muhtari"
+      "${_expected_prefix}/include/gabbaboy/gabbaboy.h"
+      "${_expected_prefix}/lib/libgabbaboy_core.a"
+      "${_expected_prefix}/lib/cmake/GabbaBoy"
+      "${_expected_prefix}/share/licenses/gabbaboy")
     if(EXISTS "${_forbidden}")
       message(FATAL_ERROR
-        "default installed package contains an optional Muhtari artifact: ${_forbidden}")
+        "default installed package contains an optional core artifact: ${_forbidden}")
     endif()
   endforeach()
   get_target_property(_base_link_requirements libfuturo::libfuturo
     INTERFACE_LINK_LIBRARIES)
-  if(_base_link_requirements MATCHES "[Mm]uhtari")
+  if(_base_link_requirements MATCHES "[Mm]uhtari|[Gg]abba[Bb]oy")
     message(FATAL_ERROR
-      "default installed package links an optional Muhtari dependency: ${_base_link_requirements}")
+      "default installed package links an optional core dependency: ${_base_link_requirements}")
   endif()
 
   add_executable(muhtari_disabled_consumer muhtari_disabled.c)
@@ -277,6 +386,87 @@ if(LIBFUTURO_CONSUMER_PACKAGE_ONLY)
     PASS_REGULAR_EXPRESSION
       "muhtari_disabled: unknown-profile=explicit base-profile=usable result=pass"
     TIMEOUT 30)
+  add_executable(gabbaboy_disabled_consumer gabbaboy_disabled.c)
+  target_link_libraries(gabbaboy_disabled_consumer PRIVATE
+    libfuturo::libfuturo)
+  target_compile_options(gabbaboy_disabled_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME gabbaboy_disabled_consumer
+    COMMAND "$<TARGET_FILE:gabbaboy_disabled_consumer>")
+  set_tests_properties(gabbaboy_disabled_consumer PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_disabled: unknown-profile=explicit base-profile=usable result=pass"
+    TIMEOUT 30)
+  return()
+endif()
+
+if(EXPECTED_GABBABOY_ENABLED)
+  add_executable(gabbaboy_installed_consumer
+    gabbaboy_session.c gabbaboy_fixture.h gabbaboy_oracle.h)
+  target_link_libraries(gabbaboy_installed_consumer PRIVATE
+    libfuturo::libfuturo)
+  target_compile_definitions(gabbaboy_installed_consumer PRIVATE
+    "LIBFUTURO_GABBABOY_SOURCE_REVISION=\"${EXPECTED_GABBABOY_SOURCE_REVISION}\"")
+  target_compile_options(gabbaboy_installed_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME gabbaboy_installed_session
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>")
+  set_tests_properties(gabbaboy_installed_session PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_session: source=${EXPECTED_GABBABOY_SOURCE_REVISION} profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
+    TIMEOUT 30)
+  foreach(_case IN ITEMS input-stop refusals boundaries)
+    string(REPLACE "-" "_" _case_suffix "${_case}")
+    add_test(NAME "gabbaboy_installed_${_case_suffix}"
+      COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" "--${_case}")
+  endforeach()
+  set_tests_properties(gabbaboy_installed_input_stop PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass"
+    TIMEOUT 30)
+  set_tests_properties(gabbaboy_installed_refusals PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass"
+    TIMEOUT 30)
+  set_tests_properties(gabbaboy_installed_boundaries PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_oracle_controls
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      "-DGABBABOY_EXPECTED_SOURCE=${EXPECTED_GABBABOY_SOURCE_REVISION}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoyOracleFailure.cmake")
+  set_tests_properties(gabbaboy_installed_oracle_controls PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1"
+    TIMEOUT 50)
+
+  # This second consumer proves the production archive links without sanitizer
+  # runtimes even when a downstream app uses ordinary toolchain flags.
+  add_executable(gabbaboy_installed_link_check
+    gabbaboy_session.c gabbaboy_fixture.h gabbaboy_oracle.h)
+  target_link_libraries(gabbaboy_installed_link_check PRIVATE
+    libfuturo::libfuturo)
+  target_compile_definitions(gabbaboy_installed_link_check PRIVATE
+    "LIBFUTURO_GABBABOY_SOURCE_REVISION=\"${EXPECTED_GABBABOY_SOURCE_REVISION}\"")
+  target_compile_options(gabbaboy_installed_link_check PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME gabbaboy_installed_unsanitized_link
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_link_check>")
+  set_tests_properties(gabbaboy_installed_unsanitized_link PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_session: source=${EXPECTED_GABBABOY_SOURCE_REVISION} profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
+    TIMEOUT 30)
+endif()
+
+option(LIBFUTURO_CONSUMER_GABBABOY_ONLY
+  "Configure only the GabbaBoy public installed-consumer route" OFF)
+if(LIBFUTURO_CONSUMER_GABBABOY_ONLY)
+  if(NOT EXPECTED_GABBABOY_ENABLED)
+    message(FATAL_ERROR
+      "GabbaBoy-only consumer mode requires an enabled installed package")
+  endif()
   return()
 endif()
 
