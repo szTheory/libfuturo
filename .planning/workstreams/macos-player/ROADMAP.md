@@ -26,9 +26,9 @@ Deliver one product-owned macOS arm64 app using the existing `muhtari-ntsc-v1` h
 3. The production view presents the 320x242 raster using aspect-preserving nearest-neighbor scaling and letterboxing. Profile-valid PCM reaches the native audio path; the accessible mute control changes output gain while guest work continues.
 4. Replacing content, closing, quitting and recovering from a failed load stop new guest work, drain admitted work and release owned resources exactly once. Errors remain recoverable within the documented lifecycle; no bounded shutdown or containment is promised for a hung trusted in-process core.
 5. The production executable has no test-only fault injection, evidence/progress output or forced-shutdown CLI controls. User guidance describes opening private A78 files, both control ports, mute, the approximate palette, macOS arm64 scope, and absence of saves/snapshots, without named-game or broad compatibility claims. Any retained user-facing content CLI uses the picker's validation path.
-**Plans**: 1/3 plans executed
+**Plans**: 2/3 plans executed
 - [x] 01-01-PLAN.md
-- [ ] 01-02-PLAN.md
+- [x] 01-02-PLAN.md
 - [ ] 01-03-PLAN.md
 **UI hint**: yes
 
@@ -65,13 +65,13 @@ Each requirement is assigned to exactly one delivery phase. Phase 1's checks are
 | HOST-01 | Phase 1 | Pending |
 | HOST-02 | Phase 1 | Pending |
 | INPUT-01 | Phase 1 | Pending |
-| VIDEO-01 | Phase 1 | Pending |
-| AUDIO-01 | Phase 1 | Pending |
+| VIDEO-01 | Phase 1 | Complete |
+| AUDIO-01 | Phase 1 | Complete |
 | LIFECYCLE-01 | Phase 1 | Pending |
 | REL-01 | Phase 2 | Pending |
 | REL-02 | Phase 2 | Pending |
 | VERIFY-01 | Phase 2 | Pending |
-| DOC-01 | Phase 1 | Pending |
+| DOC-01 | Phase 1 | Complete |
 
 **Coverage:** 12/12 individual v1 requirements are mapped exactly once in both this roadmap and REQUIREMENTS.md; no orphans. No behavior is verified by roadmap creation.
 
@@ -79,15 +79,15 @@ Each requirement is assigned to exactly one delivery phase. Phase 1's checks are
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Product A78 Playback App | 1/3 | In Progress | - |
+| 1. Product A78 Playback App | 2/3 | In Progress | - |
 | 2. Verified macOS Release and Dogfood Install | 0/TBD | Not started | - |
 
 ## Grounding and Boundaries
 
 - Accepted scope: [milestone context](MILESTONE-CONTEXT.md), [requirements](REQUIREMENTS.md), [workflow policy](../../WORKFLOW.md), [project](../../PROJECT.md), and [rolling product roadmap](../../PRODUCT-ROADMAP.md).
 - Existing behavior and limits: [native macOS host guide](../../../docs/native-macos-host.md).
-- Existing implementation: `tests/installed-macos-host/{main.m,LFHostSession.m,LFContentReader.m,LFInputState.m,LFDisplayAdapter.m,LFAudioOutput.m,LFAudioBufferPool.c}`. The current `CMakeLists.txt` builds `installed_macos_host`, requires generated-fixture/oracle inputs, and ad-hoc signs its test bundle; none of those properties establishes a product release.
+- Existing implementation: `src/macos-host/` owns the shared product host sources; `tests/installed-macos-host/` retains the test harness and test-only controls. `scripts/check-macos-player.sh --build` builds the local product against an installed public package, while `./scripts/check.sh` remains the canonical project qualification command.
 - Reuse relevant evidence paths: `LFContentTests.m`, `LFHostInputTests.m`, `LFHostTimingTests.m`, `LFDisplayTests.m`, `LFHostAudioTests.m`, `run-native-smoke.sh`, `run-native-open-retry.sh`, `run-native-lifecycle.sh`, `native-app-bundle-preflight.sh`, `cmake/CheckMacOSHostEvidence.cmake`, `scripts/check.sh` and `.github/workflows/native.yml`.
 - Generated fixtures are automated app-path evidence only. No bundled private/commercial content, named-title qualification, saves/HSC/SaveKey, snapshots, other profiles/cores/targets, hardware, library UI or crash isolation enters this milestone. Upstream repositories stay read-only.
 
-**Next workflow:** `$gsd-discuss-phase 1 --ws macos-player` — resolve the product/test split and executable production-app acceptance details within the selected scope.
+**Next workflow:** `$gsd-execute-phase 1 --ws macos-player` — execute Plan 03's product/test boundary checks and final canonical qualification.

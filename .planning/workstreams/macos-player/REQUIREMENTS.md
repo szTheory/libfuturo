@@ -16,8 +16,8 @@
 - [ ] **HOST-01**: A user can open a caller-selected local A78 file through the app picker; canceling the initial picker leaves the app idle, while canceling a replacement picker preserves the active session. An accepted file loads through the selected `muhtari-ntsc-v1` profile. The app does not copy, bundle, or log the file contents or private path.
 - [ ] **HOST-02**: Empty, unreadable, non-regular, truncated, over-limit, or rejected content produces bounded accessible error feedback, frees the failed candidate exactly once, and leaves the app in a documented retryable state without leaking content bytes or private paths.
 - [ ] **INPUT-01**: Port 0 maps Arrow keys and Space; port 1 maps W/A/S/D and F. Held input clears on view/window/app focus loss, input is sampled at the documented guest boundary, and unmapped keys do not enter text handling.
-- [ ] **VIDEO-01**: The app presents the selected 320x242 raster with aspect-preserving nearest-neighbor scaling and letterboxing; its palette is identified as an emulator approximation, not calibrated hardware output.
-- [ ] **AUDIO-01**: The app sends profile-valid PCM through the macOS audio path with an accessible mute control and orderly audio/session shutdown.
+- [x] **VIDEO-01**: The app presents the selected 320x242 raster with aspect-preserving nearest-neighbor scaling and letterboxing; its palette is identified as an emulator approximation, not calibrated hardware output.
+- [x] **AUDIO-01**: The app sends profile-valid PCM through the macOS audio path with an accessible mute control and orderly audio/session shutdown.
 - [ ] **LIFECYCLE-01**: Replacing content, closing the window, quitting, and recovering from load failure stop new guest work, drain reserved work, release owned resources exactly once, and do not claim containment of a hung in-process core.
 
 ### Release and evidence
@@ -25,7 +25,7 @@
 - [ ] **REL-01**: The release artifact contains the exact app and all required license/notice materials, is identity-bound to the tested LibFuturo source and selected released core, and is validated as the same bytes that are published.
 - [ ] **REL-02**: Direct macOS distribution uses a valid Developer ID signature, hardened runtime and notarization ticket, or the release remains explicitly pending; an ad-hoc signature is not described as a Gatekeeper-ready public release.
 - [ ] **VERIFY-01**: The agent-run canonical checks cover the production app source, installed app bundle, caller-content failure/retry, keyboard, production-view output, audio, lifecycle, package identity, notices, and relevant negative controls. The exact gated release artifact is copied to `~/Applications`, launched, and recorded by version and digest only after its release gates pass.
-- [ ] **DOC-01**: User guidance explains how to open their own A78 content and use the controls, states that the default profile has no save-media or snapshot support, names only the verified macOS target, and makes no named-game or broad compatibility claim.
+- [x] **DOC-01**: User guidance explains how to open their own A78 content and use the controls, states that the default profile has no save-media or snapshot support, names only the verified macOS target, and makes no named-game or broad compatibility claim.
 
 ## Out of Scope
 
@@ -47,13 +47,13 @@
 | HOST-01 | Phase 1 | Pending |
 | HOST-02 | Phase 1 | Pending |
 | INPUT-01 | Phase 1 | Pending |
-| VIDEO-01 | Phase 1 | Pending |
-| AUDIO-01 | Phase 1 | Pending |
+| VIDEO-01 | Phase 1 | Complete |
+| AUDIO-01 | Phase 1 | Complete |
 | LIFECYCLE-01 | Phase 1 | Pending |
 | REL-01 | Phase 2 | Pending |
 | REL-02 | Phase 2 | Pending |
 | VERIFY-01 | Phase 2 | Pending |
-| DOC-01 | Phase 1 | Pending |
+| DOC-01 | Phase 1 | Complete |
 
 **Coverage:** 12/12 requirements are mapped exactly once; none is verified until executable evidence exists.
 
