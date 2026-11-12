@@ -97,9 +97,9 @@ Historical scope exclusions remain exclusions, not open v1.9 debt. Additional pr
 ## Session Continuity
 
 **Last session:** 2026-11-11T17:20:00.000Z
-**Stopped At:** Plan 16-04 was closed as partial with the documentation-validator defect fixed and focused checks passing; its native Linux/hosted gate remains pending. Core-profiles v1.0 is active independently.
-**Next actor:** Agent continues core-profiles v1.0. The maintainer acts only if needed to establish the remote branch/ref mapping for either route; no maintainer-run UAT is needed.
-**Next command:** `$gsd-autonomous --ws core-profiles --auto` — continue the selected independent PAL profile milestone; revisit Phase 16's hosted gate only when its source/ref mapping changes.
+**Stopped At:** Plan 16-04 remains partial after local macOS qualification and focused Linux/CMake contract checks; native Linux and exact-source hosted gates are pending. Quick 261112-75w closed the stale Nesturbator snapshot-guidance gap. Browser-host v2.2 is now the selected independent engine-qualification outcome.
+**Next actor:** Agent continues browser-host v2.2 autonomously. The maintainer acts only if an exact source/ref/workflow mapping is needed for a hosted gate; no maintainer-run UAT is required.
+**Next command:** `$gsd-autonomous --ws browser-host --auto` — deliver Firefox Linux/amd64 qualification while preserving machine-state's separate pending Linux/hosted gate.
 **Resume File:** .planning/workstreams/core-profiles/phases/01-pal-public-consumer-proof/01-CONTEXT.md
 
 The Phase 16 context and discussion log preserve the fan-out results, choices, tradeoffs and primary references. Local source/installed acceptance and the exact hosted-path blocker are preserved in Plan 16-04 artifacts. The phase remains incomplete while native Linux and hosted CI are pending.
