@@ -5,11 +5,11 @@ milestone_name: PAL Playback in the Browser Host
 current_phase: 6
 current_phase_name: Multi-Profile Browser Consumer
 status: executing
-stopped_at: Completed 06-02-PLAN.md
-last_updated: "2026-11-12T03:07:17.626Z"
+stopped_at: Halted 06-03-PLAN.md at the pinned-browser identity gate
+last_updated: "2026-11-12T04:06:31.877Z"
 last_activity: 2026-11-12
-last_activity_desc: Completed plan 06-02; plan 06-03 is next
-state_head: 3fed3d9d3aec1b7a7cdb9d366132e8637c724313
+last_activity_desc: Halted plan 06-03 at pinned-browser identity gate; preserve requirements as pending
+state_head: 90cbbd5e2b24123088b6d3dacec2d76272a65934
 progress:
   total_phases: 2
   completed_phases: 0
@@ -32,8 +32,8 @@ See: [shared PROJECT.md](../../PROJECT.md), [product direction](../../PRODUCT-RO
 
 Phase: 6 (Multi-Profile Browser Consumer) — EXECUTING
 Plan: 3 of 3
-Status: Ready to execute
-Last activity: 2026-11-12 — Completed 06-02-PLAN.md
+Status: HALTED at the pinned-browser identity gate; 06-03 is recorded as halted, not complete.
+Last activity: 2026-11-12 — Corrected-source tracer, lifecycle, and save route attempts ended before their browser scenarios.
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -41,6 +41,7 @@ Progress: [░░░░░░░░░░] 0%
 ## Performance Metrics
 
 Plan 06-01's relocated package and consumer-only build checks passed. Plan 06-02's current-source host contracts passed 236/236 focused Node VM/qualification tests, including the PAL raster, cadence/audio bounds, no-storage gate, stale profile transitions, and NTSC regressions. This controlled bridge evidence does not prove the relocated Wasm consumer or pinned Chrome path; that is the remaining 06-03 check. Historical v2.0 local evidence passed 274/274 preflight checks and all eight pinned Chrome scenarios on attempt one: 151.783 seconds total, including 151.378 seconds in Docker; scenario execution took 72.669 seconds and overlaps with the Docker timing. See [the archived v2.0 audit](milestones/v2.0-MILESTONE-AUDIT.md). These historical local timings do not establish a current hosted bottleneck or justify another job, cache, shard, retry or timeout change.
+Plan 06-03's corrected-source contract group passed 295/295 per route and relocated package/build checks passed. Corrected-source `host-tracer`, `host-lifecycle`, and `host-saves` each reached pinned Chrome but timed out before the two identity results; none reached its browser scenario. Exact snapshot IDs and preserved reports are in [06-03 focused checks](phases/06-multi-profile-browser-consumer/evidence/06-focused-checks.md). This blocks browser-level claims for PAL output and the NTSC lifecycle/save regressions.
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
@@ -94,7 +95,7 @@ Plan 06-01's relocated package and consumer-only build checks passed. Plan 06-02
 
 ### Pending Todos
 
-Plan 06-03 remains: exercise the changed consumer through relocated C/Wasm artifacts and the pinned local browser route, then record the actual source/build/browser evidence. Phase 7 follows with final PAL/NTSC save journeys, old-build refusal/preservation, and guidance. HOST-06/07/08 remain pending phase-level acceptance until the installed-consumer evidence is in.
+Plan 06-03 code and local package checks are committed, but its pinned-browser identity gate remains unresolved. Diagnose why the page produces no positive/mismatch identity result; do not repeat the routes until the cause is fixed and a new attempt is authorized. The host-lifecycle and host-saves browser regressions, PAL Chrome observations, and phase verifier assessment remain outstanding. Keep BUILD-04/HOST-06/07/08 pending. Phase 7 follows only after Phase 6 verification and retains the final journeys, old-build refusal/preservation, and guidance.
 
 ### Blockers/Concerns
 
@@ -102,6 +103,7 @@ Plan 06-03 remains: exercise the changed consumer through relocated C/Wasm artif
 - Current source has v2.1 host VM contracts for Muhtari v0.12.0, but the relocated installed consumer and PAL path in pinned Chrome remain unrun until 06-03. Historical v1.9/v2.0 runtime evidence remains Muhtari v0.11.1 NTSC on the pinned Chrome Linux/amd64 row. Storage remains best-effort and user-clearable; crash/power-loss recovery, eviction resistance, private-mode retention and other browsers remain unqualified.
 - The old-build save edge requires actual automated refusal/preservation coverage; the current single-row-per-content schema does not provide migration or coexistence. No maintainer UAT is planned.
 - Machine-state v1.9, core-profiles v1.0 native Linux/hosted gates and the Nesturbator v1.3 release gate remain independent; they do not block the selected browser work.
+- Plan 06-03 is halted at the pinned-browser identity gate: corrected-source host-tracer, host-lifecycle, and host-saves each failed to produce the two required identity results within 45 seconds; browser scenarios did not start. Do not retry these routes without a diagnosed relevant fix and explicit no-retry boundary review. Phase 6 requirements remain pending verifier assessment.
 
 ## Deferred Items
 
@@ -117,9 +119,9 @@ Plan 06-03 remains: exercise the changed consumer through relocated C/Wasm artif
 
 ## Session Continuity
 
-Last session: 2026-11-12T03:07:17.560Z
-Stopped at: Completed 06-02-PLAN.md
-Resume file: None
+Last session: 2026-11-12T04:06:31.861Z
+Stopped at: Halted 06-03-PLAN.md at the pinned-browser identity gate
+Resume file: .planning/workstreams/browser-host/phases/06-multi-profile-browser-consumer/06-03-SUMMARY.md
 
 Next actor: The orchestrator continues autonomously; no user action is needed for discussion defaults, implementation or automated verification within this milestone.
 Next command: `$gsd-execute-phase 6 --ws browser-host` — execute Phase 6 Plan 06-03 against the relocated consumer and pinned local browser, preserving hosted status as pending until exact source/ref/workflow authorization exists.
