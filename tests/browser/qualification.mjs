@@ -273,6 +273,7 @@ function identityFromConsumer(consumerReport, env) {
       javascript_sha256: consumerReport.consumer.javascript_sha256,
       host_controller_sha256: consumerReport.consumer.host_controller_sha256,
       wasm_sha256: consumerReport.consumer.wasm_sha256,
+      battery_saves_sha256: consumerReport.consumer.battery_saves_sha256,
       link_command: clone(consumerReport.consumer.link_command),
     },
     browser: {
@@ -573,6 +574,9 @@ function identityErrors(identity) {
     if (!sha256(consumer.host_controller_sha256)) {
       errors.push("identity.consumer.host_controller_sha256 must be a SHA-256 digest");
     }
+    if (!sha256(consumer.battery_saves_sha256)) {
+      errors.push("identity.consumer.battery_saves_sha256 must be a SHA-256 digest");
+    }
     errors.push(...linkCommandErrors(consumer.link_command));
   }
 
@@ -806,7 +810,7 @@ function readScenarioReport(baseDirectory, reference) {
   return JSON.parse(readFileSync(realCandidate, "utf8"));
 }
 
-function embeddedScenarioReport(browserReport) {
+function embeddedScenarioReport(browserReport, identity) {
   const project = (value, fields) => {
     if (!objectLike(value)) return value;
     return Object.fromEntries(fields.filter(key => Object.hasOwn(value, key)).map(key => [key, value[key]]));
@@ -818,7 +822,8 @@ function embeddedScenarioReport(browserReport) {
     "source_snapshot_kind", "source_commit", "source_tree", "target", "core", "core_version",
     "core_source_revision", "profile_configurations", "package_build_id", "package_archive_sha256", "core_archive_sha256",
     "profile", "configuration", "api_revision", "abi_revision", "behavior_revision",
-    "fixture_metadata", "save_fixture_metadata", "javascript_sha256", "host_controller_sha256", "wasm_sha256", "link_command",
+    "fixture_metadata", "save_fixture_metadata", "javascript_sha256", "host_controller_sha256", "wasm_sha256",
+    "battery_saves_sha256", "link_command",
   ]);
   if (objectLike(input)) {
     input.fixture_metadata = project(input.fixture_metadata, [
@@ -857,6 +862,21 @@ function embeddedScenarioReport(browserReport) {
   if (objectLike(container)) {
     // This is the explicit process.versions field, not an environment dump; keep it whole so identity stays exact across Node patch releases.
     if (objectLike(container.node_versions)) container.node_versions = { ...container.node_versions };
+  }
+  const expectedServedArtifactHashes = {
+    "/battery-saves.js": identity?.consumer?.battery_saves_sha256,
+    "/consumer-host.js": identity?.consumer?.host_controller_sha256,
+    "/consumer.js": identity?.consumer?.javascript_sha256,
+    "/consumer.wasm": identity?.consumer?.wasm_sha256,
+  };
+  const servedArtifactHashes = {};
+  if (objectLike(browserReport.served_artifact_hashes)) {
+    for (const [asset, expectedHash] of Object.entries(expectedServedArtifactHashes)) {
+      const observedHash = browserReport.served_artifact_hashes[asset];
+      if (sha256(expectedHash) && observedHash === expectedHash) {
+        servedArtifactHashes[asset] = observedHash;
+      }
+    }
   }
 
   const scenarioSlots = {
@@ -962,6 +982,7 @@ function embeddedScenarioReport(browserReport) {
     browser,
     input,
     qualification: project(browserReport.qualification, ["run_id", "scenario", "attempt", "generated_at"]),
+    served_artifact_hashes: servedArtifactHashes,
     scenarios: sanitizedScenarios,
   };
   return Object.fromEntries(Object.keys(safeReport)
@@ -1005,6 +1026,7 @@ function reportIdentityErrors(identity, browserReport) {
     [input.javascript_sha256, identity.consumer.javascript_sha256, "consumer JavaScript digest"],
     [input.host_controller_sha256, identity.consumer.host_controller_sha256, "host controller digest"],
     [input.wasm_sha256, identity.consumer.wasm_sha256, "consumer Wasm digest"],
+    [input.battery_saves_sha256, identity.consumer.battery_saves_sha256, "battery save helper digest"],
     [input.link_command, identity.consumer.link_command, "generated link command"],
     [sdk.image, identity.sdk.image, "SDK image"],
     [sdk.requested_platform, identity.sdk.requested_platform, "SDK platform"],
@@ -1027,6 +1049,27 @@ function reportIdentityErrors(identity, browserReport) {
   if (typeof browser.binary_version !== "string" ||
       !browser.binary_version.includes(identity.browser.version)) {
     errors.push("browser report binary version does not match suite identity");
+  }
+  return errors;
+}
+
+function servedArtifactHashErrors(identity, browserReport) {
+  const hashes = browserReport.served_artifact_hashes;
+  const expected = {
+    "/battery-saves.js": identity?.consumer?.battery_saves_sha256,
+    "/consumer-host.js": identity?.consumer?.host_controller_sha256,
+    "/consumer.js": identity?.consumer?.javascript_sha256,
+    "/consumer.wasm": identity?.consumer?.wasm_sha256,
+  };
+  if (!objectLike(hashes) ||
+      JSON.stringify(Object.keys(hashes).sort()) !== JSON.stringify(Object.keys(expected).sort())) {
+    return ["browser report served_artifact_hashes must contain exactly the four qualified assets"];
+  }
+  const errors = [];
+  for (const [asset, digest] of Object.entries(expected)) {
+    if (!sha256(digest) || hashes[asset] !== digest) {
+      errors.push(`browser report served artifact digest does not match run identity for ${asset}`);
+    }
   }
   return errors;
 }
@@ -1319,6 +1362,7 @@ export function validateAggregate(aggregate, {
     if (aggregateIdentityErrors.length === 0) {
       errors.push(...reportIdentityErrors(aggregate.identity, browserReport));
     }
+    errors.push(...servedArtifactHashErrors(aggregate.identity, browserReport));
     errors.push(...scenarioEvidenceErrors(scenario, browserReport));
   }
 
@@ -1652,7 +1696,7 @@ export async function runQualification({
     if (objectLike(browserReport)) {
       attachQualificationMetadata(browserReport, result, runId, childCompleted.toISOString());
       atomicWriteJson(browserReportPath, browserReport);
-      report.scenario_reports[scenario] = embeddedScenarioReport(browserReport);
+      report.scenario_reports[scenario] = embeddedScenarioReport(browserReport, report.identity);
     }
     if (objectLike(browserReport) && result.child.exit_code === 0 && result.child.signal === null &&
         result.child.timed_out === false && result.child.cancelled === false &&

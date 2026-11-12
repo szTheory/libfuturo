@@ -43,6 +43,25 @@ const SELECTED_PROFILE_SEQUENCE = Object.freeze([
   SUPPORTED_PROFILE_CONFIGURATIONS[1],
   SUPPORTED_PROFILE_CONFIGURATIONS[0],
 ]);
+const PROFILE_OBSERVER_SOURCE = [
+  "(() => {",
+  "  let attached = false;",
+  "  const record = () => {",
+  "    if (typeof window.Module?._lfweb_profile_query_count !== 'function') return false;",
+  "    const state = window.LibFuturoHost?.report?.();",
+  "    if (!state || typeof state.active_profile_id !== 'string' || typeof state.active_configuration_id !== 'string') return false;",
+  "    window.__libfuturoObserveProfile(JSON.stringify({ profile: state.active_profile_id, configuration: state.active_configuration_id }));",
+  "    return true;",
+  "  };",
+  "  const attach = () => {",
+  "    if (attached || !record()) return;",
+  "    attached = true;",
+  "    document.addEventListener('change', event => { if (event.target?.id === 'profile-select') record(); });",
+  "  };",
+  "  const timer = setInterval(() => { if (attached) clearInterval(timer); else attach(); }, 10);",
+  "  window.addEventListener('pageshow', attach);",
+  "})();",
+].join("\n");
 const PAL_AUDIO_SAMPLE_COUNTS = Object.freeze([960, 962, 961, 962, 961, 962]);
 const PAL_PALETTE_FIXTURE = JSON.parse(readFileSync(
   new URL("./fixtures/muhtari-pal-v0.12.0-palette.json", import.meta.url), "utf8",
@@ -147,7 +166,7 @@ class CdpConnection {
   }
 }
 
-function expectedScenarioResults(packageInfo, browserPayload, scenario, runtimeSelectedProfile = null) {
+function expectedScenarioResults(packageInfo, browserPayload, scenario, runtimeSelectedProfiles = null) {
   if (!browserPayload || !browserPayload.results || !browserPayload.failures) {
     throw new Error("browser page did not return the expected result envelope");
   }
@@ -269,7 +288,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario, runtimeS
         !Number.isFinite(content.audio_graph_rms) || content.audio_graph_rms <= 0) {
       throw new Error("installed browser content scenario failed refusal, retry, privacy, or lifecycle checks");
     }
-    return { content, selected_profiles: [runtimeSelectedProfile] };
+    return { content, selected_profiles: runtimeSelectedProfiles };
   }
   if (scenario === "host-input") {
     const input = browserPayload.results.input;
@@ -285,7 +304,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario, runtimeS
         input.no_hidden_catch_up !== true) {
       throw new Error("installed browser input scenario failed cadence, mapping, release, or hidden-state checks");
     }
-    return { input, selected_profiles: [runtimeSelectedProfile] };
+    return { input, selected_profiles: runtimeSelectedProfiles };
   }
   if (scenario === "host-input-audio") {
     const audio = browserPayload.results.audio;
@@ -304,7 +323,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario, runtimeS
         audio.no_auto_resume !== true || audio.explicit_resume_advanced !== true) {
       throw new Error("installed browser audio scenario failed activation, PCM, queue, or interruption checks");
     }
-    return { audio, selected_profiles: [runtimeSelectedProfile] };
+    return { audio, selected_profiles: runtimeSelectedProfiles };
   }
   if (scenario === "host-lifecycle") {
     const lifecycle = browserPayload.results.lifecycle;
@@ -324,7 +343,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario, runtimeS
         !lifecycle.bfcache_not_restored_reasons.includes("BackForwardCacheDisabledForDelegate")) {
       throw new Error("installed browser lifecycle scenario failed hidden, pagehide, or teardown assertions");
     }
-    return { lifecycle, selected_profiles: [runtimeSelectedProfile] };
+    return { lifecycle, selected_profiles: runtimeSelectedProfiles };
   }
   if (scenario === "host-saves") {
     const saves = browserPayload.results.saves;
@@ -361,7 +380,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario, runtimeS
       throw new Error("installed browser save scenario failed native storage, refusal, deletion, or privacy assertions: " +
         missingNativeControls.join(", "));
     }
-    return { saves, selected_profiles: [runtimeSelectedProfile] };
+    return { saves, selected_profiles: runtimeSelectedProfiles };
   }
   if (scenario === "host-ui") {
     const ui = browserPayload.results.ui;
@@ -379,7 +398,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario, runtimeS
     if (!ui || ui.result !== "pass" || failed.length > 0) {
       throw new Error("installed browser UI scenario failed checks: " + failed.join(", "));
     }
-    return { ui, selected_profiles: [runtimeSelectedProfile] };
+    return { ui, selected_profiles: runtimeSelectedProfiles };
   }
   throw new Error(`unsupported pinned browser scenario: ${scenario}`);
 }
@@ -4341,7 +4360,8 @@ async function runBrowser() {
   const sourceBatterySavesSha256 = await hashFile(
     path.join(process.cwd(), "tests/web-consumer/battery-saves.js"),
   );
-  if (batterySavesSha256 !== sourceBatterySavesSha256) {
+  if (batterySavesSha256 !== sourceBatterySavesSha256 ||
+      sourceBatterySavesSha256 !== consumerReport.consumer.battery_saves_sha256) {
     throw new Error("served battery save helper differs from the selected source snapshot");
   }
   if (!existsSync(path.join(consumerDir, "MUHTARI-PALETTE-NOTICES.md"))) {
@@ -4387,6 +4407,7 @@ async function runBrowser() {
   const browserConsoleErrors = [];
   const protocolErrors = [];
   const bfcacheNotUsed = [];
+  const runtimeProfileObservations = [];
   const responseMeta = new Map();
   const observedResponseHashes = new Map();
   const pendingBodyReads = new Set();
@@ -4533,6 +4554,7 @@ async function runBrowser() {
       javascript_sha256: actualConsumerHashes.javascript,
       host_controller_sha256: hostControllerSha256,
       wasm_sha256: actualConsumerHashes.wasm,
+      battery_saves_sha256: batterySavesSha256,
       link_command: consumerReport.consumer.link_command,
     },
     wasm_module_exports: wasmModuleExports,
@@ -4614,6 +4636,21 @@ async function runBrowser() {
     cdp.onEvent(message => {
       if (message.method === "Harness.protocolError") {
         protocolErrors.push({ kind: "invalid-cdp-message" });
+      } else if (message.method === "Runtime.bindingCalled" &&
+          message.params?.name === "__libfuturoObserveProfile") {
+        try {
+          const pair = JSON.parse(message.params.payload);
+          if (typeof pair?.profile !== "string" || typeof pair?.configuration !== "string") {
+            throw new Error("malformed profile pair");
+          }
+          const previous = runtimeProfileObservations.at(-1);
+          if (!previous || previous.profile !== pair.profile ||
+              previous.configuration !== pair.configuration) {
+            runtimeProfileObservations.push({ profile: pair.profile, configuration: pair.configuration });
+          }
+        } catch {
+          protocolErrors.push({ kind: "invalid-profile-observation" });
+        }
       } else if (message.method === "Runtime.exceptionThrown") {
         browserConsoleObservations.push(JSON.stringify(message.params?.exceptionDetails ?? {}));
         browserConsoleErrors.push({ kind: "exception" });
@@ -4704,6 +4741,10 @@ async function runBrowser() {
 
     await cdp.send("Page.enable");
     await cdp.send("Runtime.enable");
+    if (scenario !== "identity" && scenario !== "host-tracer") {
+      await cdp.send("Runtime.addBinding", { name: "__libfuturoObserveProfile" });
+      await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: PROFILE_OBSERVER_SOURCE });
+    }
     await cdp.send("Network.enable", { maxTotalBufferSize: 20_000_000, maxResourceBufferSize: 10_000_000 });
     await cdp.send("Log.enable");
     await cdp.send("Page.navigate", { url: `${localOrigin}/` });
@@ -4769,6 +4810,10 @@ async function runBrowser() {
       };
       throw error;
     }
+    if (scenario !== "identity" && scenario !== "host-tracer") {
+      await waitForObservation(() => runtimeProfileObservations,
+        observations => observations.length > 0, "initial runtime-selected profile");
+    }
     let pagePayload = JSON.parse(pageState.output);
     let finalizePrivacy = null;
     result.page_result_keys = Object.keys(pagePayload.results).sort();
@@ -4817,17 +4862,25 @@ async function runBrowser() {
         path.dirname(reportPath),
       );
     }
-    let runtimeSelectedProfile = null;
+    let runtimeSelectedProfiles = null;
     if (scenario !== "identity" && scenario !== "host-tracer") {
       const hostSnapshot = await evaluate(cdp, "window.LibFuturoHost?.report?.() ?? null");
       if (!hostSnapshot || typeof hostSnapshot.active_profile_id !== "string" ||
           typeof hostSnapshot.active_configuration_id !== "string") {
         throw new Error("browser host did not expose its selected profile after the scenario");
       }
-      runtimeSelectedProfile = {
+      const finalProfile = {
         profile: hostSnapshot.active_profile_id,
         configuration: hostSnapshot.active_configuration_id,
       };
+      runtimeSelectedProfiles = [...runtimeProfileObservations];
+      if (!runtimeSelectedProfiles.length ||
+          !sameProfilePairs(runtimeSelectedProfiles, [{
+            profile: packageInfo.profile, configuration: packageInfo.configuration,
+          }]) ||
+          JSON.stringify(runtimeSelectedProfiles.at(-1)) !== JSON.stringify(finalProfile)) {
+        throw new Error("single-profile browser scenario observed a missing or non-NTSC profile transition");
+      }
     }
     await delay(200);
     await Promise.all([...pendingBodyReads]);
@@ -4855,7 +4908,7 @@ async function runBrowser() {
     result.served_artifact_hashes = Object.fromEntries(observedResponseHashes);
     result.page_results = pagePayload.results;
     result.scenarios = expectedScenarioResults(
-      packageInfo, pagePayload, scenario, runtimeSelectedProfile,
+      packageInfo, pagePayload, scenario, runtimeSelectedProfiles,
     );
     result.status = "browser-pass";
     result.elapsed_seconds = Math.round((Date.now() - started) / 100) / 10;

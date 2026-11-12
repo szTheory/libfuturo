@@ -111,6 +111,7 @@ test("embeds only the reviewed nested browser evidence fields in the aggregate",
       const browserReport = browserReportFor(spec.scenario, consumer);
       if (spec.scenario === "identity") {
         browserReport.unexpected_secret = "top-level-canary";
+        browserReport.served_artifact_hashes.unexpected_secret = "served-artifact-canary";
         browserReport.input.unexpected_secret = "input-canary";
         browserReport.input.save_fixture_metadata.private_session_digest = "save-fixture-private-canary";
         browserReport.input.link_command.unexpected_secret = "link-canary";
@@ -139,6 +140,13 @@ test("embeds only the reviewed nested browser evidence fields in the aggregate",
   assert.equal(Object.hasOwn(embedded.input.save_fixture_metadata, "private_session_digest"), false);
   assert.equal(Object.hasOwn(embedded.input.link_command, "unexpected_secret"), false);
   assert.equal(Object.hasOwn(embedded.browser, "unexpected_secret"), false);
+  assert.equal(Object.hasOwn(embedded.served_artifact_hashes, "unexpected_secret"), false);
+  assert.deepEqual(embedded.served_artifact_hashes, {
+    "/battery-saves.js": consumer.consumer.battery_saves_sha256,
+    "/consumer-host.js": consumer.consumer.host_controller_sha256,
+    "/consumer.js": consumer.consumer.javascript_sha256,
+    "/consumer.wasm": consumer.consumer.wasm_sha256,
+  });
   assert.equal(embedded.container.node_versions.node, "22.15.0");
   assert.equal(embedded.container.node_versions.undici, "6.21.0");
   assert.equal(Object.hasOwn(embedded.container, "unexpected_secret"), false);
@@ -162,6 +170,91 @@ test("rejects missing source tree provenance", async t => {
   assert.equal(validation.valid, false);
   assert.ok(validation.errors.some(error => /source_tree/.test(error)),
     `expected a source_tree diagnostic, got: ${validation.errors.join("; ")}`);
+});
+
+test("drops malformed served-artifact containers before persisting the aggregate", async t => {
+  for (const [name, mutate] of [
+    ["array", report => { report.served_artifact_hashes = ["served-artifact-private-canary"]; }],
+    ["string", report => { report.served_artifact_hashes = "served-artifact-private-canary"; }],
+    ["malformed allowed asset value", report => {
+      report.served_artifact_hashes["/consumer.js"] = ["served-artifact-private-canary"];
+    }],
+    ["wrong allowed asset digest", report => {
+      report.served_artifact_hashes["/consumer.js"] = "9".repeat(64);
+    }],
+  ]) {
+    await t.test(name, async t => {
+      const root = mkdtempSync(path.join(os.tmpdir(), "browser-qualification-malformed-hashes-"));
+      t.after(() => rmSync(root, { recursive: true, force: true }));
+      const consumer = consumerReport();
+      const reportPath = path.join(root, "browser-qualification.json");
+      const report = await runQualification({
+        reportPath,
+        evidenceDirectory: path.join(root, "qualification"),
+        consumerReport: consumer,
+        runId: `run-malformed-${name.replaceAll(" ", "-")}-01`,
+        env: browserEnv,
+        spawnScenario: async spec => {
+          makeLogFiles(spec);
+          const browserReport = browserReportFor(spec.scenario, consumer);
+          if (spec.scenario === "identity") mutate(browserReport);
+          return { exitCode: 0, signal: null, timedOut: false, cancelled: false, browserReport };
+        },
+      });
+
+      assert.equal(report.status, "qualification-failed");
+      assert.ok(report.failure.validation_errors.some(error => /served[_ ]artifact/.test(error)));
+      if (name === "array" || name === "string") {
+        assert.deepEqual(report.scenario_reports.identity.served_artifact_hashes, {});
+      } else {
+        assert.equal(Object.hasOwn(report.scenario_reports.identity.served_artifact_hashes, "/consumer.js"), false);
+      }
+      assert.equal(readFileSync(reportPath, "utf8").includes("served-artifact-private-canary"), false);
+    });
+  }
+});
+
+test("requires the exact served artifact hash set and digests in embedded reports", async t => {
+  const fixture = await makePassingRun(t);
+  const baseline = copy(fixture.report);
+  assert.equal(validateAggregate(baseline, {
+    baseDirectory: fixture.root,
+    requireEmbeddedScenarioReports: true,
+  }).valid, true);
+
+  const mutations = [
+    ["missing map", hashes => { delete hashes["/battery-saves.js"]; }],
+    ["wrong digest", hashes => { hashes["/consumer-host.js"] = "9".repeat(64); }],
+    ["unexpected asset", hashes => { hashes["/unexpected.js"] = "a".repeat(64); }],
+  ];
+  const childReportPath = path.join(fixture.evidenceDirectory,
+    "scenarios", "host-content", "browser-report.json");
+  const originalChildReport = readFileSync(childReportPath, "utf8");
+  for (const [name, mutate] of mutations) {
+    await t.test(`embedded ${name}`, () => {
+      const report = copy(baseline);
+      mutate(report.scenario_reports["host-content"].served_artifact_hashes);
+      const validation = validateAggregate(report, {
+        baseDirectory: fixture.root, requireEmbeddedScenarioReports: true,
+      });
+      assert.equal(validation.valid, false);
+      assert.ok(validation.errors.some(error => /served[_ ]artifact/.test(error)),
+        `expected a served-artifact diagnostic, got: ${validation.errors.join("; ")}`);
+    });
+    await t.test(`external child report ${name}`, () => {
+      const childReport = JSON.parse(originalChildReport);
+      mutate(childReport.served_artifact_hashes);
+      writeFileSync(childReportPath, `${JSON.stringify(childReport)}\n`);
+      try {
+        const validation = validateAggregate(copy(baseline), { baseDirectory: fixture.root });
+        assert.equal(validation.valid, false);
+        assert.ok(validation.errors.some(error => /served[_ ]artifact/.test(error)),
+          `expected a served-artifact diagnostic, got: ${validation.errors.join("; ")}`);
+      } finally {
+        writeFileSync(childReportPath, originalChildReport);
+      }
+    });
+  }
 });
 
 test("requires the exact number of frozen PCM oracle frames in audio evidence", async t => {
@@ -531,6 +624,7 @@ test("rejects single-field mutations across source, runner, build, browser, and 
     ["consumer JavaScript", report => { report.identity.consumer.javascript_sha256 = digest("9"); }],
     ["host controller", report => { report.identity.consumer.host_controller_sha256 = digest("9"); }],
     ["consumer Wasm", report => { report.identity.consumer.wasm_sha256 = digest("9"); }],
+    ["battery save helper", report => { report.identity.consumer.battery_saves_sha256 = digest("9"); }],
     ["generated command digest", report => { report.identity.consumer.link_command.command_sha256 = digest("9"); }],
     ["generated command text", report => { report.identity.consumer.link_command.command_text += " -sASSERTIONS=1"; }],
     ["normalized command", report => { report.identity.consumer.link_command.normalized_command = "emcc different"; }],
@@ -768,6 +862,13 @@ test("requires exact selected-profile evidence for every scenario and the tracer
       report.scenario_reports.identity.scenarios.selected_profiles[0].configuration =
         "muhtari-pal-joystick-default";
     }],
+    ["single-profile scenario switched away and back", report => {
+      report.scenario_reports["host-content"].scenarios.selected_profiles = [
+        { profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-battery-diagnostic" },
+        { profile: "muhtari-pal-v1", configuration: "muhtari-pal-joystick-default" },
+        { profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-battery-diagnostic" },
+      ];
+    }],
     ["extra selected pair", report => {
       report.scenario_reports.identity.scenarios.selected_profiles.push({
         profile: "muhtari-pal-v1", configuration: "muhtari-pal-joystick-default",
@@ -823,6 +924,7 @@ test("rejects report mismatch, stale metadata, path traversal, and status confli
   const original = readFileSync(browserReportPath, "utf8");
   for (const [name, mutate, expectedError] of [
     ["mismatched consumer", report => { report.input.wasm_sha256 = "9".repeat(64); }, /consumer Wasm digest does not match/],
+    ["mismatched battery helper", report => { report.input.battery_saves_sha256 = "9".repeat(64); }, /battery save helper digest does not match/],
     ["mismatched core version", report => { report.input.core_version = "0.0.0"; }, /core version does not match/],
     ["mismatched core revision", report => { report.input.core_source_revision = "9".repeat(40); }, /core source revision does not match/],
     ["mismatched ABI revision", report => { report.input.abi_revision = 2; }, /ABI revision does not match/],
