@@ -4519,6 +4519,7 @@ async function runBrowser() {
       core: packageInfo.core,
       core_version: packageInfo.core_version,
       core_source_revision: packageInfo.core_source_revision,
+      profile_configurations: packageInfo.profile_configurations,
       package_build_id: packageInfo.libfuturo_build_id,
       package_archive_sha256: packageInfo.archive_sha256,
       core_archive_sha256: packageInfo.core_archive_sha256,

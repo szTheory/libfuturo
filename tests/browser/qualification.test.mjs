@@ -27,6 +27,18 @@ test("uses the exact eight-scenario browser qualification inventory", () => {
   assert.equal(SCENARIO_INVENTORY.filter(scenario => scenario === "host-saves").length, 1);
 });
 
+test("browser scenario reports preserve the installed ordered profile set", () => {
+  const runBrowserStart = browserCdpSource.indexOf("async function runBrowser() {");
+  const inputStart = browserCdpSource.indexOf("    input: {", runBrowserStart);
+  const inputEnd = browserCdpSource.indexOf("\n    },", inputStart);
+  assert.ok(runBrowserStart >= 0 && inputStart > runBrowserStart && inputEnd > inputStart,
+    "the browser report must build an input identity inside runBrowser");
+  const inputIdentity = browserCdpSource.slice(inputStart, inputEnd);
+  assert.match(inputIdentity,
+    /profile_configurations:\s*packageInfo\.profile_configurations,/,
+    "scenario reports must carry the exact ordered profile/configuration pairs from the installed consumer report");
+});
+
 test("preserves safe page readiness and partial identity results on browser startup timeout", () => {
   assert.match(browserCdpSource, /ready:\s*document\.body\?\.dataset\.ready/);
   assert.match(browserCdpSource, /identity_scenarios/);
