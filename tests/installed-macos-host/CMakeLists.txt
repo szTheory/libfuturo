@@ -129,8 +129,7 @@ endif()
 include("${LF_MACOS_HOST_SOURCE_ROOT}/CMakeLists.txt")
 
 add_executable(installed_macos_host MACOSX_BUNDLE
-  main.m ${LF_MACOS_HOST_PRODUCTION_SOURCES}
-  LFAudioBufferPool.c LFAudioOutput.m)
+  main.m ${LF_MACOS_HOST_PRODUCTION_SOURCES})
 set_target_properties(installed_macos_host PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.installed-host
   MACOSX_BUNDLE_BUNDLE_NAME libfuturo
@@ -163,8 +162,7 @@ target_include_directories(installed_macos_host PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}")
 
 add_executable(libfuturo_player MACOSX_BUNDLE
-  ${LF_MACOS_HOST_PRODUCTION_SOURCES}
-  LFAudioBufferPool.c LFAudioOutput.m)
+  ${LF_MACOS_HOST_PRODUCTION_SOURCES})
 set_target_properties(libfuturo_player PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.player
   MACOSX_BUNDLE_BUNDLE_NAME LibFuturo
@@ -211,7 +209,8 @@ add_executable(host_tracer
   LFHostTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
   "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
-  LFAudioBufferPool.c LFAudioOutput.m)
+  "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
+  "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
 target_compile_definitions(host_tracer PRIVATE LF_HOST_SESSION_TESTING=1)
 target_include_directories(host_tracer PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}"
@@ -258,7 +257,8 @@ add_executable(host_input_session
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
   "${LF_MACOS_HOST_INPUT_STATE_SOURCE}"
   "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
-  LFAudioBufferPool.c LFAudioOutput.m)
+  "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
+  "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
 target_include_directories(host_input_session PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}"
   "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
@@ -279,8 +279,8 @@ add_executable(host_timing LFHostTimingTests.m
   "${LF_MACOS_HOST_SESSION_SOURCE}"
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}")
 target_sources(host_timing PRIVATE "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
-  LFAudioBufferPool.c
-  LFAudioOutput.m)
+  "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
+  "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
 target_include_directories(host_timing PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}"
   "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
@@ -301,7 +301,8 @@ add_executable(host_display
   LFDisplayTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
   "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
-  LFAudioBufferPool.c LFAudioOutput.m)
+  "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
+  "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
 target_include_directories(host_display PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}"
   "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
@@ -318,11 +319,16 @@ target_compile_options(host_display PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
-add_executable(host_audio LFHostAudioTests.m LFAudioBufferPool.c LFAudioOutput.m)
+add_executable(host_audio LFHostAudioTests.m
+  "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
+  "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
 target_link_libraries(host_audio PRIVATE
   "${FOUNDATION_FRAMEWORK}"
   "${AVFAUDIO_FRAMEWORK}"
 )
+target_include_directories(host_audio PRIVATE
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_options(host_audio PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
