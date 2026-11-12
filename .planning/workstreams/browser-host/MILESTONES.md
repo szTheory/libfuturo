@@ -1,5 +1,15 @@
 # Milestones
 
+## v2.2 Firefox Browser Host Qualification (Selected: 2026-11-12; not started; no software release)
+
+**Scope:** Add one exact Firefox/Gecko Linux/amd64 qualification row through the relocated Muhtari v0.12.0/API 8 NTSC/PAL consumer, preserve Chrome, and require the existing eight scenario outcomes with strict browser/source/artifact evidence.
+
+**Phases:** Phase 8 owns the Firefox consumer and scenario route; Phase 9 owns exact evidence, recurring CI and guidance. Hosted source/ref/workflow binding is pending. Safari, mobile, hardware, other targets, release, tag and publication are out of scope.
+
+**Decision context:** [v2.2 milestone context](milestones/v2.2-MILESTONE-CONTEXT.md) records the product/QA, harness, CI and primary-source review.
+
+---
+
 ## v2.1 PAL Playback in the Browser Host (Completed: 2026-11-12; no software release)
 
 **Phases completed:** 2 phases, 6 plans, 10 tasks

@@ -42,13 +42,13 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| HOST-10 | Pending roadmap mapping | Pending |
-| VERIFY-05 | Pending roadmap mapping | Pending |
-| VERIFY-06 | Pending roadmap mapping | Pending |
-| CI-02 | Pending roadmap mapping | Pending |
-| DOC-04 | Pending roadmap mapping | Pending |
+| HOST-10 | Phase 8 | Pending |
+| VERIFY-05 | Phase 8 | Pending |
+| VERIFY-06 | Phase 9 | Pending |
+| CI-02 | Phase 9 | Pending |
+| DOC-04 | Phase 9 | Pending |
 
-**Coverage:** 5 requirements; 0 mapped; 5 unmapped until roadmap creation.
+**Coverage:** 5 requirements; 5 mapped exactly once; 0 unmapped. Phase 8 owns 2 requirements; Phase 9 owns 3 requirements. All remain pending execution and verification.
 
 ---
 *Requirements defined: 2026-11-12 after the Firefox second-engine selection and three-role feasibility review.*
