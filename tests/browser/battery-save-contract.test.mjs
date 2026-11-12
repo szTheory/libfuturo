@@ -13,6 +13,8 @@ const consumerCSource = readFileSync(path.join(root, "tests/web-consumer/consume
 const savesSource = readFileSync(path.join(root, "tests/web-consumer/battery-saves.js"), "utf8");
 const consumerCmakeSource = readFileSync(path.join(root, "tests/web-consumer/CMakeLists.txt"), "utf8");
 const browserCdpSource = readFileSync(path.join(root, "tests/browser/cdp.mjs"), "utf8");
+const palPaletteOracle = JSON.parse(readFileSync(
+  path.join(root, "tests/browser/fixtures/muhtari-pal-v0.12.0-palette.json"), "utf8"));
 
 class Element {
   constructor(id) {
@@ -27,6 +29,9 @@ class Element {
     this.width = 320;
     this.height = 242;
     this.tabIndex = 0;
+    this.imageAllocations = [];
+    this.renderedImage = null;
+    this.context = null;
   }
 
   addEventListener(name, callback) {
@@ -42,13 +47,25 @@ class Element {
   focus() {}
 
   getContext() {
-    const imageData = { data: new Uint8ClampedArray(this.width * this.height * 4) };
-    return {
-      createImageData: () => imageData,
-      putImageData() {},
-      clearRect() { imageData.data.fill(0); },
-      getImageData: () => imageData,
+    if (this.context) return this.context;
+    const canvas = this;
+    this.context = {
+      createImageData(width, height) {
+        const image = { width, height, data: new Uint8ClampedArray(width * height * 4) };
+        canvas.imageAllocations.push({ width, height });
+        return image;
+      },
+      putImageData(image) { canvas.renderedImage = image; },
+      clearRect() { canvas.renderedImage?.data.fill(0); },
+      getImageData() {
+        return canvas.renderedImage ?? {
+          width: canvas.width,
+          height: canvas.height,
+          data: new Uint8ClampedArray(canvas.width * canvas.height * 4),
+        };
+      },
     };
+    return this.context;
   }
 }
 
@@ -65,6 +82,7 @@ function makeIndexedDb(log) {
     releaseWriteComplete: null,
   };
   let initialized = false;
+  let openCalls = 0;
   let nextTransactionId = 1;
   const db = {
     objectStoreNames: { contains: name => name === "battery-saves" },
@@ -190,6 +208,7 @@ function makeIndexedDb(log) {
   const indexedDB = {
     rows,
     transactionEvents,
+    get openCalls() { return openCalls; },
     get failNextOpen() { return controls.failNextOpen; },
     set failNextOpen(value) { controls.failNextOpen = value; },
     get failNextPut() { return controls.failNextPut; },
@@ -202,6 +221,7 @@ function makeIndexedDb(log) {
     set cloneReads(value) { controls.cloneReads = value; },
     releaseWriteComplete() { controls.releaseWriteComplete?.(); },
     open() {
+      openCalls += 1;
       const request = {};
       queueMicrotask(() => {
         if (indexedDB.failNextOpen) {
@@ -259,7 +279,8 @@ class FakeAudioContext {
 
 function makeBridge(log, {
   generatedFixtureLoaded = true,
-  audioSampleCount = progress => progress === 1 ? 54 : 801,
+  audioSampleCount = null,
+  videoPattern = false,
 } = {}) {
   const heap = new Uint8Array(2_000_000);
   const mediaPointer = 1_200_000;
@@ -275,11 +296,82 @@ function makeBridge(log, {
   let mediaIdentitySeeded = false;
   let importHadMediaIdentity = false;
   let lastAudioOracleValid = false;
+  let selectedProfileIndex = 0;
+  let profileQueryCount = 0;
+  let mediaCopyCalls = 0;
+  let destroyCalls = 0;
+  let lastSampledButtons = 0;
+  const inputCalls = [];
+  const profiles = [
+    {
+      profileId: "muhtari-ntsc-v2", configurationId: "muhtari-ntsc-battery-diagnostic",
+      height: 242, frameNumerator: 39375000, frameDenominator: 656711,
+      maxAudioSamples: 801, inputMask: 0x000000f1, mediaSupported: true,
+    },
+    {
+      profileId: "muhtari-pal-v1", configurationId: "muhtari-pal-joystick-default",
+      height: 292, frameNumerator: 3546894, frameDenominator: 71051,
+      maxAudioSamples: 962, inputMask: 0x0000f1f1, mediaSupported: false,
+    },
+  ];
+  const stringPointers = new Map();
+  let nextStringPointer = 1_600_000;
+  const activeProfile = () => profiles[selectedProfileIndex];
+  const stringPointer = value => {
+    if (!stringPointers.has(value)) {
+      const pointer = nextStringPointer;
+      nextStringPointer += value.length + 1;
+      for (let index = 0; index < value.length; index += 1) heap[pointer + index] = value.charCodeAt(index);
+      heap[pointer + value.length] = 0;
+      stringPointers.set(value, pointer);
+    }
+    return stringPointers.get(value);
+  };
+  const palSampleCounts = [960, 962, 961, 962, 961, 962];
   const bridge = {
     HEAPU8: heap,
     HEAP16: new Int16Array(heap.buffer),
-    _lfweb_profile_matches: () => 1,
-    _lfweb_profile_query_count: () => 1,
+    UTF8ToString(pointer) {
+      let value = "";
+      while (heap[pointer] !== 0) value += String.fromCharCode(heap[pointer++]);
+      return value;
+    },
+    _lfweb_profile_matches: () => { profileQueryCount += 1; return 1; },
+    _lfweb_profile_query_count: () => profileQueryCount,
+    _lfweb_select_profile(index) {
+      log.push(`profile:${index}`);
+      if (index !== 0 && index !== 1) return 2;
+      if (index !== selectedProfileIndex) {
+        selectedProfileIndex = index;
+        loaded = false;
+        progress = 0;
+        generation = 0;
+      }
+      return 0;
+    },
+    _lfweb_selected_profile_index: () => selectedProfileIndex,
+    _lfweb_profile_id: () => stringPointer(activeProfile().profileId),
+    _lfweb_configuration_id: () => stringPointer(activeProfile().configurationId),
+    _lfweb_core_id: () => stringPointer("muhtari"),
+    _lfweb_core_build_id: () => stringPointer("muhtari-363b2e338f69ad7a71c4c7df93f76eea6e6fed0a"),
+    _lfweb_profile_api_revision: () => 8,
+    _lfweb_profile_behavior_revision: () => 6,
+    _lfweb_profile_video_format: () => 3,
+    _lfweb_profile_video_width: () => 320,
+    _lfweb_profile_video_height: () => activeProfile().height,
+    _lfweb_profile_video_bytes_per_pixel: () => 1,
+    _lfweb_profile_min_video_stride_bytes: () => 320,
+    _lfweb_profile_frame_rate_numerator: () => activeProfile().frameNumerator,
+    _lfweb_profile_frame_rate_denominator: () => activeProfile().frameDenominator,
+    _lfweb_profile_audio_encoding: () => 1,
+    _lfweb_profile_audio_layout: () => 1,
+    _lfweb_profile_audio_rate_numerator: () => 48000,
+    _lfweb_profile_audio_rate_denominator: () => 1,
+    _lfweb_profile_audio_channels: () => 1,
+    _lfweb_profile_input_mask: () => activeProfile().inputMask,
+    _lfweb_profile_max_audio_samples: () => activeProfile().maxAudioSamples,
+    _lfweb_profile_media_supported: () => Number(activeProfile().mediaSupported),
+    _lfweb_profile_snapshot_supported: () => 0,
     _lfweb_max_content_bytes: () => 1_048_704,
     _lfweb_content_buffer: () => 64,
     _lfweb_load_buffer(length) {
@@ -297,17 +389,26 @@ function makeBridge(log, {
     _lfweb_fixture_buffer: () => 32,
     _lfweb_progress: () => progress,
     _lfweb_advance_call_count: () => advanceCalls,
-    _lfweb_advance_once() {
+    _lfweb_advance_once(buttons = 0) {
+      lastSampledButtons = buttons;
       lastAudioOracleValid = generatedFixtureLoaded && progress < 15;
       advanceCalls += 1;
       progress += 1;
       generation += 1;
       media[0] = generation & 255;
+      if (videoPattern) {
+        const pointer = 1_300_000;
+        const length = 320 * activeProfile().height;
+        for (let index = 0; index < length; index += 1) heap[pointer + index] = index & 255;
+      }
       return 0;
     },
     _lfweb_output_valid: () => 1,
-    _lfweb_last_sampled_buttons: () => 0,
+    _lfweb_last_sampled_buttons: () => lastSampledButtons,
     _lfweb_copy_media() {
+      mediaCopyCalls += 1;
+      log.push("media-copy");
+      if (!activeProfile().mediaSupported) return 2;
       heap.set(media, mediaPointer);
       mediaIdentitySeeded = true;
       return 0;
@@ -328,18 +429,24 @@ function makeBridge(log, {
     _lfweb_video_buffer: () => 1_300_000,
     _lfweb_loaded_generated_fixture: () => Number(generatedFixtureLoaded),
     _lfweb_audio_buffer: () => 1_400_000,
-    _lfweb_set_input: () => 0,
-    _lfweb_destroy: () => 1,
+    _lfweb_set_input(buttons) { inputCalls.push(buttons); return 0; },
+    _lfweb_destroy: () => { destroyCalls += 1; return 1; },
     _lfweb_last_load_status: () => 0,
     _lfweb_content_copy_count: () => 1,
     _lfweb_load_call_count: () => 1,
     _lfweb_instance_create_count: () => 1,
-    _lfweb_destroy_call_count: () => 0,
+    _lfweb_destroy_call_count: () => destroyCalls,
     _lfweb_input_transition_count: () => 0,
     _lfweb_last_media_status: () => 0,
     _lfweb_last_advance_status: () => 0,
-    _lfweb_audio_sample_count: () => audioSampleCount(progress),
+    _lfweb_audio_sample_count: () => audioSampleCount
+      ? audioSampleCount(progress)
+      : selectedProfileIndex === 1
+        ? palSampleCounts[Math.min(progress - 1, palSampleCounts.length - 1)]
+        : progress === 1 ? 54 : 801,
     _lfweb_audio_oracle_valid: () => Number(lastAudioOracleValid),
+    _test_media_copy_calls: () => mediaCopyCalls,
+    _test_input_calls: () => [...inputCalls],
   };
   Object.defineProperty(bridge, "_contentLength", { get: () => contentLength });
   Object.defineProperty(bridge, "_importHadMediaIdentity", { get: () => importHadMediaIdentity });
@@ -349,11 +456,12 @@ function makeBridge(log, {
 function makeHarness(bridgeOptions = {}) {
   const log = [];
   const indexedDB = makeIndexedDb(log);
-  const ids = ["content-file", "start-session", "pause-session", "stop-session",
+  const ids = ["profile-select", "pal-save-unavailable", "content-file", "start-session", "pause-session", "stop-session",
     "start-without-saving", "stop-warning", "empty-state", "status", "playfield", "result", "delete-save"];
   const elements = new Map(ids.map(id => [`#${id}`, new Element(id)]));
   elements.get("#delete-save").disabled = true;
   elements.get("#start-without-saving").hidden = true;
+  elements.get("#profile-select").value = "0";
   const documentListeners = new Map();
   const document = {
     hidden: false,
@@ -387,6 +495,8 @@ function makeHarness(bridgeOptions = {}) {
     },
   };
   const bridge = makeBridge(log, bridgeOptions);
+  const animationFrames = new Map();
+  let nextAnimationHandle = 1;
   const context = vm.createContext({
     window,
     document,
@@ -394,8 +504,12 @@ function makeHarness(bridgeOptions = {}) {
     navigator: { userActivation: { isActive: true } },
     AudioContext: FakeAudioContext,
     performance: { now: () => 1 },
-    requestAnimationFrame: () => 1,
-    cancelAnimationFrame() {},
+    requestAnimationFrame: callback => {
+      const handle = nextAnimationHandle++;
+      animationFrames.set(handle, callback);
+      return handle;
+    },
+    cancelAnimationFrame: handle => animationFrames.delete(handle),
     crypto: webcrypto,
     TextEncoder,
     Uint8Array,
@@ -412,7 +526,15 @@ function makeHarness(bridgeOptions = {}) {
   vm.runInContext(savesSource, context, { filename: "battery-saves.js" });
   vm.runInContext(hostSource, context, { filename: "consumer-host.js" });
   window.LibFuturoHost.initialize();
-  return { bridge, document, elements, indexedDB, log, window };
+  function runFrame(timestampMs) {
+    const next = animationFrames.entries().next().value;
+    if (!next) return false;
+    const [handle, callback] = next;
+    animationFrames.delete(handle);
+    callback(timestampMs);
+    return true;
+  }
+  return { bridge, document, elements, indexedDB, log, window, runFrame };
 }
 
 const settledSaveStatuses = new Set(["saved", "failed", "unavailable", "conflict", "uncertain"]);
@@ -497,6 +619,81 @@ test("matching save restores before Start and changed media is acknowledged afte
   assert.match(harness.elements.get("#status").textContent, /saved/i,
     "the UI acknowledges only after the store's readback transaction completes");
   assert.equal(harness.bridge._contentLength, 3);
+});
+
+test("selected PAL host renders the release raster and bypasses every storage entry", async () => {
+  const palCounts = [960, 962, 961, 962, 961, 962];
+  const harness = makeHarness({
+    generatedFixtureLoaded: true,
+    videoPattern: true,
+    audioSampleCount: progress => palCounts[Math.min(progress - 1, palCounts.length - 1)],
+  });
+  const selector = harness.elements.get("#profile-select");
+  assert.ok(selector, "the page has an explicit profile selector");
+  assert.equal(selector.value, "0", "NTSC is the initial profile");
+  selector.value = "1";
+  selector.dispatch("change", { target: selector });
+  assert.equal(harness.bridge._lfweb_selected_profile_index(), 1,
+    "the native selector enters the public PAL profile bridge");
+
+  let digestCalls = 0;
+  const digestContent = harness.window.LibFuturoBatterySaves.digestContent;
+  harness.window.LibFuturoBatterySaves.digestContent = (...args) => {
+    digestCalls += 1;
+    return digestContent(...args);
+  };
+  let fileSizeReads = 0;
+  let fileBytesReads = 0;
+  const bytes = Uint8Array.of(1, 2, 3, 4);
+  const file = {
+    get size() { fileSizeReads += 1; return bytes.length; },
+    async arrayBuffer() { fileBytesReads += 1; return bytes.buffer; },
+  };
+  harness.elements.get("#content-file").files = [file];
+  harness.elements.get("#content-file").dispatch("change");
+  await waitForHost(harness, selectionFinished, "PAL file selection");
+  assert.equal(fileSizeReads, 1);
+  assert.equal(fileBytesReads, 1);
+  assert.equal(harness.indexedDB.openCalls, 0);
+  assert.equal(digestCalls, 0);
+  assert.equal(harness.bridge._test_media_copy_calls(), 0);
+  assert.equal(harness.elements.get("#delete-save").disabled, true);
+  assert.match(harness.elements.get("#pal-save-unavailable").textContent, /battery saves are unavailable for PAL/i);
+
+  harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  await waitForHost(harness, host => host.started && host.progress === 1, "first PAL guest frame");
+  const canvas = harness.elements.get("#playfield");
+  assert.equal(canvas.width, 320);
+  assert.equal(canvas.height, 292);
+  assert.equal(canvas.imageAllocations.at(-1).width, 320);
+  assert.equal(canvas.imageAllocations.at(-1).height, 292);
+  const rgba = harness.window.LibFuturoHost.canvasPixels();
+  assert.equal(rgba.length, 320 * 292 * 4, "the complete active raster is painted");
+  for (let index = 0; index < 256; index += 1) {
+    const rgb = palPaletteOracle.rgb[index];
+    const at = index * 4;
+    assert.deepEqual(rgba.slice(at, at + 4), [(rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255, 255],
+      `PAL palette index ${index} must match the independent release oracle`);
+  }
+  const finalPixel = rgba.length - 4;
+  const finalRgb = palPaletteOracle.rgb[(320 * 292 - 1) & 255];
+  assert.deepEqual(rgba.slice(finalPixel), [(finalRgb >>> 16) & 255, (finalRgb >>> 8) & 255, finalRgb & 255, 255],
+    "the final raster pixel is rendered through the PAL table");
+
+  for (const timestamp of [0, 25, 50, 75, 100]) assert.equal(harness.runFrame(timestamp), true);
+  const report = harness.window.LibFuturoHost.report();
+  assert.equal(report.progress, 6);
+  assert.deepEqual(report.audio_buffer_history.slice(0, 6).map(frame => frame.length), palCounts);
+  assert.ok(report.audio_queue_peak_frames <= 4);
+  assert.ok(report.audio_queue_peak_samples <= 4 * 962);
+  const playfield = harness.elements.get("#playfield");
+  playfield.dispatch("keydown", { key: "ArrowDown", repeat: false, preventDefault() {} });
+  assert.deepEqual(harness.bridge._test_input_calls(), [], "unsupported PAL browser keys are ignored");
+  playfield.dispatch("keydown", { key: "ArrowUp", repeat: false, preventDefault() {} });
+  assert.deepEqual(harness.bridge._test_input_calls(), [0x10], "the offered PAL joystick subset remains usable");
+  assert.equal(harness.indexedDB.openCalls, 0);
+  assert.equal(digestCalls, 0);
+  assert.equal(harness.bridge._test_media_copy_calls(), 0);
 });
 
 test("generated-fixture PCM oracle is selected by exact bytes and reset on each load", () => {
