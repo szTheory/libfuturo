@@ -53,7 +53,10 @@ v2.2 qualifies one exact Firefox release on Linux/amd64 through the existing rel
   2. The Firefox consumer preserves the profile-correct rendering and cadence, trusted audio activation and PCM behavior, focused input, lifecycle cleanup, and existing save/restore/refusal behavior established by Chrome; engine-specific automation does not replace the independent product oracles.
   3. The unfiltered Firefox route executes all eight existing browser scenarios with their negative controls in one attempt and reports failure for a failed, missing, skipped or cancelled scenario, with no automatic retries or smoke-only qualification.
   4. The existing Chrome route still exercises its original full behavior and independent oracles after Firefox automation is added; both routes consume the same relocated package/profile set.
-**Plans**: TBD
+**Plans**: 0/3 plans executed
+- [ ] 08-01-PLAN.md
+- [ ] 08-02-PLAN.md
+- [ ] 08-03-PLAN.md
 **UI hint**: yes
 
 **Planning constraints**: Select and bind the exact Firefox release, compatible driver, Node runtime and Linux/amd64 execution image before execution. Prefer Node built-ins and a focused BiDi adapter; justify any test-only dependency with concrete reliability or maintenance benefit and add no runtime dependency. If preserving the eight oracles requires fragile or disproportionate machinery, record the limitation and stop before weakening coverage. Source implementation and permitted local checks may proceed while hosted binding is pending.
@@ -78,7 +81,7 @@ v2.2 qualifies one exact Firefox release on Linux/amd64 through the existing rel
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 8. Firefox Consumer and Scenario Parity | 0/TBD | Not started | - |
+| 8. Firefox Consumer and Scenario Parity | 0/3 | Planned     | - |
 | 9. Firefox Evidence, CI and Qualification Guidance | 0/TBD | Not started | - |
 
 **Coverage:** All 5 v2.2 requirements map to exactly one phase: HOST-10 and VERIFY-05 → Phase 8; VERIFY-06, CI-02 and DOC-04 → Phase 9. No orphaned or duplicated requirements. Qualification remains unrun until execution evidence is recorded.
