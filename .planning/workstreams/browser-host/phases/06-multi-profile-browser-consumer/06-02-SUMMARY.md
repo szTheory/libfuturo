@@ -33,6 +33,10 @@ tech-stack:
 key-files:
   created:
     - tests/browser/fixtures/muhtari-pal-v0.12.0-palette.json
+    - .planning/workstreams/browser-host/phases/06-multi-profile-browser-consumer/evidence/06-02-tdd-red/task1-selector.json
+    - .planning/workstreams/browser-host/phases/06-multi-profile-browser-consumer/evidence/06-02-tdd-red/task1-pal-path.json
+    - .planning/workstreams/browser-host/phases/06-multi-profile-browser-consumer/evidence/06-02-tdd-red/task2-audio-resume.json
+    - .planning/workstreams/browser-host/phases/06-multi-profile-browser-consumer/evidence/06-02-tdd-red/task2-audio-clock.json
   modified:
     - tests/web-consumer/consumer-host.js
     - tests/web-consumer/consumer.html
@@ -127,7 +131,7 @@ The plan ledger records six commits from `b5751d51c47f01462c9307c3b09e1311772b9e
 - `node --test tests/browser/battery-save-contract.test.mjs tests/browser/profile-contract.test.mjs` — **40 passed, 0 failed**; rerun after the Task 1 commit for the tracer feedback gate.
 - `node --test tests/browser/battery-save-contract.test.mjs tests/browser/profile-contract.test.mjs tests/browser/qualification.test.mjs` — **236 passed, 0 failed** after Task 2 and the final source change.
 - `git diff --check` — passed before the Task 2 implementation commit.
-- TDD RED records for the selector, PAL bridge path, stale AudioContext resume, and profile audio-clock reset were accepted by `gsd_run check tdd-red-evidence` as `RED_EVIDENCE_OK`; each named target failed its intended behavior assertion.
+- TDD RED records for the selector, PAL bridge path, stale AudioContext resume, and profile audio-clock reset were accepted by `gsd_run check tdd-red-evidence` as `RED_EVIDENCE_OK`; each named target failed its intended behavior assertion. Full TAP reports and classifier records are preserved under `evidence/06-02-tdd-red/`.
 
 ## Evidence Boundary
 
