@@ -31,6 +31,20 @@ class ProductionHostHeaderContract(unittest.TestCase):
         self.assertNotIn("initWithHooks:", production)
         self.assertIn("LFContentReaderHooks", testing)
 
+    def test_audio_manual_rendering_is_only_in_testing_header(self):
+        production = (MACOS_HOST / "LFAudioOutput.h").read_text()
+
+        self.assertNotIn("initWithManualRendering:", production)
+        self.assertNotIn("startManualRendering", production)
+        self.assertNotIn("renderManualFrames:", production)
+
+    def test_audio_evidence_surface_is_only_in_testing_header(self):
+        production = (MACOS_HOST / "LFAudioOutput.h").read_text()
+
+        self.assertNotIn("LFAudioOutputEvidence", production)
+        self.assertNotIn("liveEvidenceMarker", production)
+        self.assertNotIn("playerStoppedPostconditionForIsPlaying:", production)
+
 
 if __name__ == "__main__":
     unittest.main()
