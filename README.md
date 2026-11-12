@@ -4,9 +4,11 @@ libfuturo is an experimental C interface for integrating console emulator cores
 with hosts. Its public C examples cover the deterministic `synthetic-v1`
 profile and real-core profiles: Nesturbator for NES and optional Muhtari API 7
 `muhtari-ntsc-v1` plus API 8 `muhtari-ntsc-v2` and explicitly selected
-`muhtari-pal-v1` Atari 7800 sessions. The synthetic profile is a
-conformance fixture; it does not emulate console hardware or qualify hardware
-accuracy. Muhtari remains disabled in the base SDK unless a consumer opts in.
+`muhtari-pal-v1` Atari 7800 sessions, and optional GabbaBoy
+`gabbaboy-dmg-v1` DMG sessions. The synthetic profile is a conformance
+fixture; it does not emulate console hardware or qualify hardware accuracy.
+Muhtari remains disabled in the base SDK unless a consumer opts in. GabbaBoy
+also remains disabled in the base SDK unless a consumer opts in.
 
 ## Try the local consumer
 
@@ -53,6 +55,13 @@ scope and unsupported operations. The public
 [`muhtari_host` example](examples/muhtari/main.c) uses the same declared profile
 metadata and host-owned buffers. It does not apply a palette or claim battery
 recovery.
+
+The optional [GabbaBoy DMG profile guide](docs/gabbaboy-profile.md) records the
+exact v0.3.0 source pin, generated ROM provenance, frame/input behavior,
+indexed shade output and interleaved stereo limits. Its source and relocated
+installed consumers check the same independent fixture oracle. The selected
+route is local macOS arm64 only; it does not claim CGB, hardware accuracy,
+battery persistence, snapshots, or broad retail-game compatibility.
 
 The local route also verifies game-save restoration across fresh processes,
 recovery from a controlled pre-rename write failure, and the same journey from

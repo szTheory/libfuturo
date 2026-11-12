@@ -63,10 +63,23 @@ EXPECTED_MUHTARI_COMMIT=$(sed -n \
 MUHTARI_SOURCE=$(sed -n 's/^muhtari_SOURCE_DIR:STATIC=//p' "$BUILD_DIR/CMakeCache.txt")
 MUHTARI_ENABLED=$(sed -n 's/^LIBFUTURO_ENABLE_MUHTARI:BOOL=//p' \
   "$BUILD_DIR/CMakeCache.txt")
+EXPECTED_GABBABOY_VERSION=$(sed -n \
+  's/^LIBFUTURO_GABBABOY_CONFIGURED_VERSION:INTERNAL=//p' \
+  "$BUILD_DIR/CMakeCache.txt")
+EXPECTED_GABBABOY_COMMIT=$(sed -n \
+  's/^LIBFUTURO_GABBABOY_CONFIGURED_SOURCE_REVISION:INTERNAL=//p' \
+  "$BUILD_DIR/CMakeCache.txt")
+GABBABOY_SOURCE=$(sed -n 's/^GabbaBoy_SOURCE_DIR:STATIC=//p' \
+  "$BUILD_DIR/CMakeCache.txt")
+GABBABOY_ENABLED=$(sed -n 's/^LIBFUTURO_ENABLE_GABBABOY:BOOL=//p' \
+  "$BUILD_DIR/CMakeCache.txt")
 if [ -z "$SOURCE_COMMIT" ] || [ -z "$EXPECTED_CORE_ORIGIN" ] ||
    [ -z "$EXPECTED_CORE_COMMIT" ] || [ -z "$CORE_SOURCE" ] ||
    [ -z "$EXPECTED_MUHTARI_ORIGIN" ] || [ -z "$EXPECTED_MUHTARI_COMMIT" ] ||
    [ -z "$MUHTARI_SOURCE" ] || [ "$MUHTARI_ENABLED" != ON ] ||
+   [ -z "$EXPECTED_GABBABOY_VERSION" ] ||
+   [ -z "$EXPECTED_GABBABOY_COMMIT" ] || [ -z "$GABBABOY_SOURCE" ] ||
+   [ "$GABBABOY_ENABLED" != ON ] ||
    { [ "$EXPECTED_MUHTARI_API_REVISION" != 7 ] &&
      [ "$EXPECTED_MUHTARI_API_REVISION" != 8 ]; }; then
   echo 'relocation consumer: could not establish source or dependency identity' >&2
@@ -74,17 +87,34 @@ if [ -z "$SOURCE_COMMIT" ] || [ -z "$EXPECTED_CORE_ORIGIN" ] ||
 fi
 case "$EXPECTED_MUHTARI_API_REVISION:$EXPECTED_MUHTARI_VERSION:$EXPECTED_MUHTARI_COMMIT" in
   7:0.10.0:d5fd241e3f4d701d73867cc2e465c56a6fe6793d) ;;
-  8:0.11.1:d58f125297c4d63a7a8108112a5eafff6f53a76a) ;;
+  8:0.12.0:363b2e338f69ad7a71c4c7df93f76eea6e6fed0a) ;;
   *)
     echo 'relocation consumer: configured Muhtari API/version/source tuple is unsupported' >&2
     exit 1
     ;;
 esac
+if [ "$EXPECTED_GABBABOY_VERSION:$EXPECTED_GABBABOY_COMMIT" != \
+     '0.3.0:a3f3390451f9a893aa47475f15a722ada86daaa6' ]; then
+  echo 'relocation consumer: configured GabbaBoy version/source tuple is unsupported' >&2
+  exit 1
+fi
 CORE_ORIGIN=$(git -C "$CORE_SOURCE" remote get-url origin)
 CORE_COMMIT=$(git -C "$CORE_SOURCE" rev-parse HEAD)
 if [ "$CORE_ORIGIN" != "$EXPECTED_CORE_ORIGIN" ] ||
    [ "$CORE_COMMIT" != "$EXPECTED_CORE_COMMIT" ]; then
   echo 'relocation consumer: acquired dependency identity differs from the declared pin' >&2
+  exit 1
+fi
+EXPECTED_GABBABOY_ORIGIN=$(sed -nE \
+  's/^set\(_gabbaboy_repository "([^"]+)"\)$/\1/p' \
+  "$ROOT_DIR/cmake/GabbaBoyProbe.cmake")
+GABBABOY_ORIGIN=$(git -C "$GABBABOY_SOURCE" remote get-url origin)
+GABBABOY_COMMIT=$(git -C "$GABBABOY_SOURCE" rev-parse HEAD)
+GABBABOY_STATUS=$(git -C "$GABBABOY_SOURCE" status --porcelain=v1 --untracked-files=all)
+if [ "$GABBABOY_ORIGIN" != "$EXPECTED_GABBABOY_ORIGIN" ] ||
+   [ "$GABBABOY_COMMIT" != "$EXPECTED_GABBABOY_COMMIT" ] ||
+   [ -n "$GABBABOY_STATUS" ]; then
+  echo 'relocation consumer: acquired GabbaBoy identity or clean-source check failed' >&2
   exit 1
 fi
 MUHTARI_ORIGIN=$(git -C "$MUHTARI_SOURCE" remote get-url origin)
@@ -342,6 +372,11 @@ if [ ! -f "$STAGE_PREFIX/lib/cmake/libfuturo/libfuturoConfig.cmake" ] ||
    [ ! -f "$STAGE_PREFIX/lib/cmake/muhtari/muhtariConfigVersion.cmake" ] ||
    [ ! -f "$STAGE_PREFIX/lib/libmuhtari.a" ] ||
    [ ! -f "$STAGE_PREFIX/include/muhtari.h" ] ||
+   [ ! -f "$STAGE_PREFIX/lib/cmake/GabbaBoy/GabbaBoyConfig.cmake" ] ||
+   [ ! -f "$STAGE_PREFIX/lib/libgabbaboy_core.a" ] ||
+   [ ! -f "$STAGE_PREFIX/include/gabbaboy/gabbaboy.h" ] ||
+   [ ! -f "$STAGE_PREFIX/share/licenses/gabbaboy/LICENSE" ] ||
+   [ ! -f "$STAGE_PREFIX/share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md" ] ||
    [ ! -f "$STAGE_PREFIX/share/licenses/libfuturo/LICENSE" ] ||
    [ ! -f "$STAGE_PREFIX/share/licenses/muhtari/LICENSE" ] ||
    [ ! -f "$STAGE_PREFIX/share/licenses/muhtari/THIRD-PARTY-NOTICES.md" ] ||
@@ -362,6 +397,11 @@ fi
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_oracle.h" "$CONSUMER_SOURCE/muhtari_oracle.h"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_save.c" "$CONSUMER_SOURCE/muhtari_save.c"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_save_oracle.h" "$CONSUMER_SOURCE/muhtari_save_oracle.h"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/gabbaboy_disabled.c" "$CONSUMER_SOURCE/gabbaboy_disabled.c"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/gabbaboy_session.c" "$CONSUMER_SOURCE/gabbaboy_session.c"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/gabbaboy_fixture.h" "$CONSUMER_SOURCE/gabbaboy_fixture.h"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/gabbaboy_oracle.h" "$CONSUMER_SOURCE/gabbaboy_oracle.h"
+/bin/cp "$ROOT_DIR/cmake/ExpectGabbaBoyOracleFailure.cmake" "$CONSUMER_SOURCE/ExpectGabbaBoyOracleFailure.cmake"
 /bin/cp "$ROOT_DIR/cmake/ExpectMuhtariOracleFailure.cmake" "$CONSUMER_SOURCE/ExpectMuhtariOracleFailure.cmake"
 if [ "$MODE" = "--battery-fresh-process-snapshot" ]; then
   /bin/cp "$ROOT_DIR/tests/nesturbator_fresh_process_supervisor.sh" \
@@ -515,6 +555,9 @@ run_isolated_stage configure 60 /usr/bin/env -i \
   -DEXPECTED_MUHTARI_API_REVISION="$EXPECTED_MUHTARI_API_REVISION" \
   -DEXPECTED_MUHTARI_VERSION="$EXPECTED_MUHTARI_VERSION" \
   -DEXPECTED_MUHTARI_SOURCE_REVISION="$EXPECTED_MUHTARI_COMMIT" \
+  -DEXPECTED_GABBABOY_ENABLED=ON \
+  -DEXPECTED_GABBABOY_VERSION="$EXPECTED_GABBABOY_VERSION" \
+  -DEXPECTED_GABBABOY_SOURCE_REVISION="$EXPECTED_GABBABOY_COMMIT" \
   -Dnesturbator_DIR="$AMBIENT_NESTURBATOR_DIR" \
   -Dmuhtari_DIR="$AMBIENT_MUHTARI_DIR" \
   -DCMAKE_PREFIX_PATH="$MOVED_PREFIX" \

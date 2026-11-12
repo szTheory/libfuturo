@@ -8,6 +8,38 @@ The public source consumer and relocated installed-consumer route both use the
 same generated ROM and literal output oracle. Current qualification is local
 macOS arm64 only.
 
+## Build and install the opt-in profile
+
+The base package leaves GabbaBoy off. For a local installed package, configure
+with the explicit option below. CMake acquires only the pinned public source
+commit shown above and rejects a local source override. The optional upstream
+player and its SDL dependency are disabled. The install prefix keeps the
+package self-contained under this checkout:
+
+```sh
+cmake -S . -B build-gabbaboy \\
+  -DBUILD_TESTING=OFF \\
+  -DLIBFUTURO_ENABLE_GABBABOY=ON \\
+  -DCMAKE_INSTALL_PREFIX="$PWD/install-gabbaboy"
+cmake --build build-gabbaboy --parallel 2
+cmake --install build-gabbaboy
+```
+
+An external CMake consumer can use the resulting prefix with:
+
+```cmake
+find_package(libfuturo CONFIG REQUIRED)
+target_link_libraries(my_host PRIVATE libfuturo::libfuturo)
+```
+
+Pass `-DCMAKE_PREFIX_PATH="$PWD/install-gabbaboy"` when configuring that
+consumer. Query `gabbaboy-dmg-v1` with `gabbaboy-dmg-default`; the installed
+package reports the selected version and full source commit. The install
+contains the static core, public header, CMake package files, upstream `LICENSE`
+and `THIRD_PARTY_NOTICES.md` under `share/licenses/gabbaboy/`. It excludes the
+upstream runner and demo fixtures. This is an SDK package, not a user-facing
+macOS app bundle.
+
 The enabled CMake package places the pinned static core, its public header,
 version/source metadata, and the upstream MIT and third-party notices beside
 LibFuturo's package. It omits GabbaBoy's runner and demo fixtures. The normal
@@ -26,7 +58,7 @@ promise.
 | Property | Value |
 |---|---|
 | Input mask | Bits 0–7: A, B, Select, Start, Up, Down, Left, Right |
-| Work | One `LF_TIME_FRAME` per positive call; maximum one unit |
+| Work | One `LF_TIME_FRAME` per positive call; maximum one unit; cumulative frame count is bounded by `UINT32_MAX` |
 | Frame cadence | 262,144 / 4,389 frames per second in steady state |
 | Video | 160×144 `LF_VIDEO_INDEX8`; one raw DMG shade byte per pixel |
 | Audio | Native signed 16-bit, interleaved stereo, 48,000/1 Hz |
@@ -119,6 +151,11 @@ details.
 
 ## Errors and evidence boundary
 
+Preflight rejections happen before a native run and preserve the active guest
+continuation and caller output spans. Once a native run starts, an unexpected
+early stop or result still leaves caller outputs unpublished, but the native
+core may have advanced internally; the adapter cannot roll that work back.
+
 | Case | Result |
 |---|---|
 | Unknown profile ID | `LF_INVALID_ARGUMENT` |
@@ -128,7 +165,9 @@ details.
 | Content, work, or native-time bound exceeded | `LF_LIMIT_EXCEEDED` |
 | Insufficient caller output capacity | `LF_BUFFER_TOO_SMALL` |
 | Adapter allocation failure | `LF_RESOURCE_EXHAUSTED` |
-| STOP wait with no completed frame | `LF_OK`, zero actual units, `LF_STOP_CORE_HALTED` |
+| Zero work units | `LF_OK`, zero actual work, no guest advance or output publication |
+| Positive call waiting in STOP without a completed frame | `LF_OK`, zero actual work, `LF_STOP_CORE_HALTED`; buffers unchanged and STOP remains resumable |
+| Native lockup or halted idle | `LF_OK`, zero actual work, `LF_STOP_CORE_HALTED`; button input does not resume a lockup |
 
 The shared obligations are [LC-INPUT-01](contract.md#lc-input-01),
 [LC-TIME-01](contract.md#lc-time-01),

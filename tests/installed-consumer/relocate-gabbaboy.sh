@@ -17,7 +17,10 @@ for expected in \
   'LIBFUTURO_ENABLE_GABBABOY:BOOL=ON' \
   'LIBFUTURO_GABBABOY_CONFIGURED_VERSION:INTERNAL=0.3.0' \
   'LIBFUTURO_GABBABOY_CONFIGURED_SOURCE_REVISION:INTERNAL=a3f3390451f9a893aa47475f15a722ada86daaa6' \
-  'LIBFUTURO_ENABLE_MUHTARI:BOOL=OFF'; do
+  'LIBFUTURO_ENABLE_MUHTARI:BOOL=ON' \
+  'LIBFUTURO_MUHTARI_CONFIGURED_API_REVISION:INTERNAL=7' \
+  'LIBFUTURO_MUHTARI_CONFIGURED_VERSION:INTERNAL=0.10.0' \
+  'LIBFUTURO_MUHTARI_CONFIGURED_SOURCE_REVISION:INTERNAL=d5fd241e3f4d701d73867cc2e465c56a6fe6793d'; do
   if ! grep -Fqx "$expected" "$build_dir/CMakeCache.txt"; then
     echo "gabbaboy relocation: build identity mismatch: $expected" >&2
     exit 3
@@ -192,7 +195,8 @@ int main(int argc, char **argv) {
 }
 C
 run_bounded fixture-generator-build 30 "$c_compiler" -std=c17 -Wall -Wextra \
-  -Werror -I "$script_dir" "$scratch/fixture-emitter.c" \
+  -Werror -arch "$osx_architectures" -isysroot "$sdk_path" \
+  -I "$script_dir" "$scratch/fixture-emitter.c" \
   -o "$scratch/fixture-emitter"
 run_bounded fixture-generator 15 "$scratch/fixture-emitter" \
   "$scratch/base-diagnostic.gb"
@@ -211,7 +215,10 @@ cmake_bin=$1; ctest_bin=$2; consumer_source=$3; consumer_build=$4
 moved_prefix=$5; ambient_prefix=$6; c_compiler=$7
 osx_architectures=$8; osx_sysroot=$9; deployment_target=${10}
 "$cmake_bin" -S "$consumer_source" -B "$consumer_build" \
-  -DEXPECTED_MUHTARI_ENABLED=OFF \
+  -DEXPECTED_MUHTARI_ENABLED=ON \
+  -DEXPECTED_MUHTARI_API_REVISION=7 \
+  -DEXPECTED_MUHTARI_VERSION=0.10.0 \
+  -DEXPECTED_MUHTARI_SOURCE_REVISION=d5fd241e3f4d701d73867cc2e465c56a6fe6793d \
   -DEXPECTED_GABBABOY_ENABLED=ON \
   -DEXPECTED_GABBABOY_VERSION=0.3.0 \
   -DEXPECTED_GABBABOY_SOURCE_REVISION=a3f3390451f9a893aa47475f15a722ada86daaa6 \

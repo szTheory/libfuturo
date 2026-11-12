@@ -74,7 +74,10 @@ function(configure_consumer label prefix build)
   run_checked("${label} configure" 60
     "${CMAKE_COMMAND}" -S "${_consumer_source}" -B "${build}"
     "-DEXPECTED_INSTALL_PREFIX=${prefix}"
-    -DEXPECTED_MUHTARI_ENABLED=OFF
+    "-DEXPECTED_MUHTARI_ENABLED=${_package_muhtari_enabled}"
+    "-DEXPECTED_MUHTARI_API_REVISION=${_package_muhtari_API_REVISION}"
+    "-DEXPECTED_MUHTARI_VERSION=${_package_muhtari_VERSION}"
+    "-DEXPECTED_MUHTARI_SOURCE_REVISION=${_package_muhtari_SOURCE_REVISION}"
     -DEXPECTED_GABBABOY_ENABLED=ON
     -DEXPECTED_GABBABOY_VERSION=0.3.0
     -DEXPECTED_GABBABOY_SOURCE_REVISION=a3f3390451f9a893aa47475f15a722ada86daaa6
@@ -101,6 +104,26 @@ function(install_enabled prefix)
     endif()
   endforeach()
 endfunction()
+
+file(STRINGS "${PACKAGE_SOURCE_BUILD}/CMakeCache.txt" _package_muhtari_option
+  REGEX "^LIBFUTURO_ENABLE_MUHTARI:BOOL=")
+if(_package_muhtari_option STREQUAL "LIBFUTURO_ENABLE_MUHTARI:BOOL=ON")
+  set(_package_muhtari_enabled ON)
+  foreach(_key IN ITEMS API_REVISION VERSION SOURCE_REVISION)
+    file(STRINGS "${PACKAGE_SOURCE_BUILD}/CMakeCache.txt" _value_line
+      REGEX "^LIBFUTURO_MUHTARI_CONFIGURED_${_key}:INTERNAL=")
+    if(NOT _value_line MATCHES "^LIBFUTURO_MUHTARI_CONFIGURED_${_key}:INTERNAL=(.*)$")
+      message(FATAL_ERROR
+        "gabbaboy_package_${MODE}: enabled package has no verified Muhtari ${_key}")
+    endif()
+    set(_package_muhtari_${_key} "${CMAKE_MATCH_1}")
+  endforeach()
+else()
+  set(_package_muhtari_enabled OFF)
+  set(_package_muhtari_API_REVISION 0)
+  set(_package_muhtari_VERSION "")
+  set(_package_muhtari_SOURCE_REVISION "")
+endif()
 
 file(STRINGS "${PACKAGE_SOURCE_BUILD}/CMakeCache.txt" _gabbaboy_source_line
   REGEX "^GabbaBoy_SOURCE_DIR:STATIC=")
@@ -248,7 +271,10 @@ if(MODE STREQUAL "modes")
       "${CMAKE_COMMAND}" -S "${_consumer_source}"
       -B "${_scratch}/${_conflict}-consumer"
       "-DEXPECTED_INSTALL_PREFIX=${_pipe_prefix}"
-      -DEXPECTED_MUHTARI_ENABLED=OFF
+      "-DEXPECTED_MUHTARI_ENABLED=${_package_muhtari_enabled}"
+      "-DEXPECTED_MUHTARI_API_REVISION=${_package_muhtari_API_REVISION}"
+      "-DEXPECTED_MUHTARI_VERSION=${_package_muhtari_VERSION}"
+      "-DEXPECTED_MUHTARI_SOURCE_REVISION=${_package_muhtari_SOURCE_REVISION}"
       -DEXPECTED_GABBABOY_ENABLED=ON
       "-DLIBFUTURO_PRELOADED_CORE_CONFLICT=${_conflict}"
       -DCMAKE_BUILD_TYPE=Debug
@@ -288,7 +314,10 @@ foreach(_missing IN ITEMS archive config)
     60 "${CMAKE_COMMAND}" -S "${_consumer_source}"
     -B "${_scratch}/missing-${_missing}-consumer"
     "-DEXPECTED_INSTALL_PREFIX=${_broken_prefix}"
-    -DEXPECTED_MUHTARI_ENABLED=OFF
+    "-DEXPECTED_MUHTARI_ENABLED=${_package_muhtari_enabled}"
+    "-DEXPECTED_MUHTARI_API_REVISION=${_package_muhtari_API_REVISION}"
+    "-DEXPECTED_MUHTARI_VERSION=${_package_muhtari_VERSION}"
+    "-DEXPECTED_MUHTARI_SOURCE_REVISION=${_package_muhtari_SOURCE_REVISION}"
     -DEXPECTED_GABBABOY_ENABLED=ON
     -DEXPECTED_GABBABOY_VERSION=0.3.0
     -DEXPECTED_GABBABOY_SOURCE_REVISION=a3f3390451f9a893aa47475f15a722ada86daaa6

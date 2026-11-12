@@ -41,7 +41,7 @@ endif()
 set(_contract_script "${CMAKE_CURRENT_LIST_FILE}")
 set(_probe_path "${PROJECT_ROOT}/cmake/MuhtariProbe.cmake")
 set(_native_api8_commit "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a")
-set(_web_api8_commit "d58f125297c4d63a7a8108112a5eafff6f53a76a")
+set(_web_api8_commit "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a")
 set(_api7_commit "d5fd241e3f4d701d73867cc2e465c56a6fe6793d")
 
 function(run_selector_case name api web expected_commit expected_version
@@ -78,12 +78,25 @@ endfunction()
 
 run_selector_case(native-api8 8 OFF "${_native_api8_commit}" 0.12.0
   FALSE "" "${_probe_path}")
-run_selector_case(web-api8 8 ON "${_web_api8_commit}" 0.11.1
+run_selector_case(web-api8 8 ON "${_web_api8_commit}" 0.12.0
   FALSE "" "${_probe_path}")
 run_selector_case(native-api7 7 OFF "${_api7_commit}" 0.10.0
   FALSE "" "${_probe_path}")
 run_selector_case(invalid-api 9 OFF "" "" TRUE
   "LIBFUTURO_MUHTARI_API_REVISION must be exactly 7 or 8" "${_probe_path}")
+
+file(READ "${PROJECT_ROOT}/tests/installed-consumer/relocate-consumer.sh"
+  _generic_relocation_script)
+set(_generic_api8_tuple
+  "8:0.12.0:${_native_api8_commit})")
+string(FIND "${_generic_relocation_script}" "${_generic_api8_tuple}"
+  _generic_api8_tuple_position)
+if(_generic_api8_tuple_position LESS 0 OR
+   _generic_relocation_script MATCHES
+     "8:0\\.11\\.1:d58f125297c4d63a7a8108112a5eafff6f53a76a")
+  message(FATAL_ERROR
+    "muhtari_api8_native_route_contract: generic relocated consumer must accept only the current API 8 version/source tuple")
+endif()
 
 set(_mutation_dir "${BUILD_DIR}/muhtari-native-route-contract")
 file(MAKE_DIRECTORY "${_mutation_dir}")
@@ -104,25 +117,26 @@ file(WRITE "${_wrong_native_probe_path}" "${_wrong_native_probe}")
 run_selector_case(wrong-native-pin 8 OFF "${_native_api8_commit}" 0.12.0
   TRUE "selected source commit" "${_wrong_native_probe_path}")
 
-set(_wrong_web_assignment
+set(_stale_web_assignment
   "set(_muhtari_commit \"${_web_api8_commit}\")")
-string(FIND "${_original_probe}" "${_wrong_web_assignment}"
+string(FIND "${_original_probe}" "${_stale_web_assignment}"
   _web_assignment_position)
 if(_web_assignment_position LESS 0)
   message(FATAL_ERROR
-    "muhtari_api8_native_route_contract: expected web API 8 pin is not in the production selector")
+    "muhtari_api8_native_route_contract: current web API 8 pin is not in the production selector")
 endif()
-string(REPLACE "${_wrong_web_assignment}"
-  "set(_muhtari_commit \"${_native_api8_commit}\")"
-  _wrong_web_probe "${_original_probe}")
-string(REPLACE "set(_muhtari_expected_version \"0.11.1\")"
-  "set(_muhtari_expected_version \"0.12.0\")"
-  _wrong_web_probe "${_wrong_web_probe}")
-set(_wrong_web_probe_path "${_mutation_dir}/wrong-web-pin.cmake")
-file(WRITE "${_wrong_web_probe_path}" "${_wrong_web_probe}")
-run_selector_case(unguarded-global-api8-pin-bump 8 ON
-  "${_web_api8_commit}" 0.11.1 TRUE "selected source commit"
-  "${_wrong_web_probe_path}")
+set(_stale_web_commit "d58f125297c4d63a7a8108112a5eafff6f53a76a")
+string(REPLACE "${_stale_web_assignment}"
+  "set(_muhtari_commit \"${_stale_web_commit}\")"
+  _stale_web_probe "${_original_probe}")
+string(REPLACE "set(_muhtari_expected_version \"0.12.0\")"
+  "set(_muhtari_expected_version \"0.11.1\")"
+  _stale_web_probe "${_stale_web_probe}")
+set(_stale_web_probe_path "${_mutation_dir}/stale-web-pin.cmake")
+file(WRITE "${_stale_web_probe_path}" "${_stale_web_probe}")
+run_selector_case(stale-web-api8-pin 8 ON
+  "${_web_api8_commit}" 0.12.0 TRUE "selected source commit"
+  "${_stale_web_probe_path}")
 
 file(READ "${PROJECT_ROOT}/src/muhtari_adapter.c" _adapter_source_text)
 string(FIND "${_adapter_source_text}" "#if defined(__linux__)" _linux_guard)

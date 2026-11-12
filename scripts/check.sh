@@ -463,6 +463,14 @@ CTEST_PID=
 trap - INT TERM HUP
 trap - QUIT
 cat "$CTEST_LOG"
+if ! grep -Eiq 'AddressSanitizer|UndefinedBehaviorSanitizer|runtime error:' \
+    "$CTEST_LOG" "$CTEST_JUNIT" 2>/dev/null; then
+  SANITIZER_DIAGNOSTICS=no
+else
+  SANITIZER_DIAGNOSTICS=yes
+fi
+printf 'sanitizer_diagnostics=%s\n' "$SANITIZER_DIAGNOSTICS" \
+  >> "$CTEST_PROCESS_FACTS"
 
 ctest_case_elapsed_seconds() {
   local test_name="$1"
@@ -647,7 +655,7 @@ gabbaboy_package_modes|gabbaboy_package_modes: fresh-default=off,unacquired,unli
 gabbaboy_package_controls|gabbaboy_package_controls: missing-archive,missing-config,source-override,tampered-origin,revision,worktree rejected result=pass
 gabbaboy_result_controls|gabbaboy_result_controls: valid and reindexed pairs accepted; malformed, missing, failed and substituted evidence rejected result=pass
 nesturbator_load_corpus|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass
-instrumentation_scope|instrumentation_scope: controls=10 actual_units=23 normal_archives=clean assertion-complete=true result=pass
+instrumentation_scope|instrumentation_scope: controls=10 actual_units=24 normal_archives=clean assertion-complete=true result=pass
 nesturbator_load_allocations|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=allocations layout_count=21 observed_ordinals=complete histories=unloaded,loaded ownership-balanced=true assertion-complete=true result=pass
 nesturbator_load_positives|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=positives cases=default-explicit,replacement-reset,trainer-p05 assertion-complete=true result=pass
 nesturbator_ines_legacy_chr_ram|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 mode=ines-v1-implicit-chr-ram case=I04-01 status=LF_OK continuation-frames=3 result=pass
@@ -666,15 +674,6 @@ required_result_controls|required_result_validator_battery: routes=source,instal
 muhtari_save_oracle_negative_control|muhtari_save_oracle_negative_control: detected expected full-span mismatch normal-exit=0 wrong-exit=1
 process_tree_cleanup|process_tree_cleanup: late TERM-resistant descendant stopped after leader exit; result=pass
 MARKERS
-
-if ! grep -Eiq 'AddressSanitizer|UndefinedBehaviorSanitizer|runtime error:' \
-    "$CTEST_LOG" "$CTEST_JUNIT" 2>/dev/null; then
-  SANITIZER_DIAGNOSTICS=no
-else
-  SANITIZER_DIAGNOSTICS=yes
-fi
-printf 'sanitizer_diagnostics=%s\n' "$SANITIZER_DIAGNOSTICS" \
-  >> "$CTEST_PROCESS_FACTS"
 
 rm -f "$REQUIRED_RESULTS"
 GABBABOY_CURRENT_SOURCE_COMMIT="$(git rev-parse HEAD)"
