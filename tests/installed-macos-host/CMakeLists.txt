@@ -156,7 +156,8 @@ target_compile_options(installed_macos_host PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 target_compile_definitions(installed_macos_host PRIVATE
-  LF_MACOS_HOST_TESTING=1)
+  LF_MACOS_HOST_TESTING=1
+  LF_HOST_SESSION_TESTING=1)
 target_include_directories(installed_macos_host PRIVATE
   "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
   "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -231,6 +232,7 @@ target_compile_options(host_tracer PRIVATE
 
 add_executable(host_content LFContentTests.m
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}")
+target_compile_definitions(host_content PRIVATE LF_CONTENT_READER_TESTING=1)
 target_link_libraries(host_content PRIVATE "${FOUNDATION_FRAMEWORK}")
 target_include_directories(host_content PRIVATE
   "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
@@ -261,6 +263,7 @@ add_executable(host_input_session
   "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
+target_compile_definitions(host_input_session PRIVATE LF_HOST_SESSION_TESTING=1)
 target_include_directories(host_input_session PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}"
   "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
@@ -280,6 +283,7 @@ target_compile_options(host_input_session PRIVATE
 add_executable(host_timing LFHostTimingTests.m
   "${LF_MACOS_HOST_SESSION_SOURCE}"
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}")
+target_compile_definitions(host_timing PRIVATE LF_HOST_SESSION_TESTING=1)
 target_sources(host_timing PRIVATE "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
@@ -305,6 +309,7 @@ add_executable(host_display
   "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
+target_compile_definitions(host_display PRIVATE LF_HOST_SESSION_TESTING=1)
 target_include_directories(host_display PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}"
   "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"

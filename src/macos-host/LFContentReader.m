@@ -1,29 +1,41 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFContentReader.h"
+#if defined(LF_CONTENT_READER_TESTING)
+#import "LFContentReaderTesting.h"
+#endif
 
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
 
 static NSString *const kLFContentReaderErrorDomain =
     @"org.libfuturo.installed-host.content-reader";
 
 @implementation LFContentReader {
+#if defined(LF_CONTENT_READER_TESTING)
   LFContentOpenHandler _openFile;
   LFContentStatHandler _statFile;
   LFContentReadHandler _readFile;
   LFContentCloseHandler _closeFile;
   LFContentAllocateHandler _allocate;
   LFContentFreeHandler _deallocate;
+#endif
 }
 
 - (instancetype)init {
+#if defined(LF_CONTENT_READER_TESTING)
   return [self initWithHooks:NULL];
+#else
+  return [super init];
+#endif
 }
 
+#if defined(LF_CONTENT_READER_TESTING)
 - (instancetype)initWithHooks:(const LFContentReaderHooks *)hooks {
   self = [super init];
   if (self != nil) {
@@ -66,6 +78,22 @@ static NSString *const kLFContentReaderErrorDomain =
   }
   return self;
 }
+#define LF_READER_OPEN(path, flags) _openFile((path), (flags))
+#define LF_READER_STAT(descriptor, status) _statFile((descriptor), (status))
+#define LF_READER_READ(descriptor, bytes, count) \
+  _readFile((descriptor), (bytes), (count))
+#define LF_READER_CLOSE(descriptor) _closeFile((descriptor))
+#define LF_READER_ALLOCATE(size) _allocate((size))
+#define LF_READER_DEALLOCATE(bytes) _deallocate((bytes))
+#else
+#define LF_READER_OPEN(path, flags) open((path), (flags))
+#define LF_READER_STAT(descriptor, status) fstat((descriptor), (status))
+#define LF_READER_READ(descriptor, bytes, count) \
+  read((descriptor), (bytes), (count))
+#define LF_READER_CLOSE(descriptor) close((descriptor))
+#define LF_READER_ALLOCATE(size) malloc((size))
+#define LF_READER_DEALLOCATE(bytes) free((bytes))
+#endif
 
 - (void)setError:(NSError * _Nullable * _Nullable)error
             code:(LFContentReaderErrorCode)code
@@ -91,7 +119,8 @@ static NSString *const kLFContentReaderErrorDomain =
   }
 
   const int descriptor =
-      _openFile(path.fileSystemRepresentation, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+      LF_READER_OPEN(path.fileSystemRepresentation,
+                     O_RDONLY | O_CLOEXEC | O_NONBLOCK);
   if (descriptor < 0) {
     [self setError:error
               code:LFContentReaderErrorOpen
@@ -109,7 +138,7 @@ static NSString *const kLFContentReaderErrorDomain =
   size_t size = 0U;
   size_t offset = 0U;
 
-  if (_statFile(descriptor, &before) != 0) {
+  if (LF_READER_STAT(descriptor, &before) != 0) {
     goto cleanup;
   }
   if (!S_ISREG(before.st_mode) || before.st_size <= 0 ||
@@ -120,7 +149,7 @@ static NSString *const kLFContentReaderErrorDomain =
     goto cleanup;
   }
   size = (size_t)before.st_size;
-  buffer = (uint8_t *)_allocate(size);
+  buffer = (uint8_t *)LF_READER_ALLOCATE(size);
   if (buffer == NULL) {
     errorCode = LFContentReaderErrorAllocation;
     errorMessage = @"The selected content could not be loaded.";
@@ -128,7 +157,8 @@ static NSString *const kLFContentReaderErrorDomain =
   }
 
   while (offset < size) {
-    const ssize_t count = _readFile(descriptor, buffer + offset, size - offset);
+    const ssize_t count =
+        LF_READER_READ(descriptor, buffer + offset, size - offset);
     if (count < 0 && errno == EINTR) {
       continue;
     }
@@ -142,7 +172,7 @@ static NSString *const kLFContentReaderErrorDomain =
 
   for (;;) {
     uint8_t extra = 0U;
-    const ssize_t count = _readFile(descriptor, &extra, sizeof(extra));
+    const ssize_t count = LF_READER_READ(descriptor, &extra, sizeof(extra));
     if (count < 0 && errno == EINTR) {
       continue;
     }
@@ -159,7 +189,8 @@ static NSString *const kLFContentReaderErrorDomain =
     break;
   }
 
-  if (_statFile(descriptor, &after) != 0 || before.st_dev != after.st_dev ||
+  if (LF_READER_STAT(descriptor, &after) != 0 ||
+      before.st_dev != after.st_dev ||
       before.st_ino != after.st_ino || before.st_size != after.st_size ||
       before.st_mtimespec.tv_sec != after.st_mtimespec.tv_sec ||
       before.st_mtimespec.tv_nsec != after.st_mtimespec.tv_nsec ||
@@ -180,9 +211,9 @@ static NSString *const kLFContentReaderErrorDomain =
 
 cleanup:
   if (buffer != NULL) {
-    _deallocate(buffer);
+    LF_READER_DEALLOCATE(buffer);
   }
-  if (_closeFile(descriptor) != 0) {
+  if (LF_READER_CLOSE(descriptor) != 0) {
     successfulRead = NO;
     errorCode = LFContentReaderErrorMetadata;
     errorMessage = @"The selected content could not be closed after reading.";

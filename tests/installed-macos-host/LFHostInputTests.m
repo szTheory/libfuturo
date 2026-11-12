@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFHost.h"
+#import "LFHostSessionTesting.h"
 #import "LFInputState.h"
 
 #include "muhtari_oracle.h"

@@ -25,7 +25,7 @@ class ProductionHostHeaderContract(unittest.TestCase):
 
     def test_reader_hooks_are_only_in_testing_header(self):
         production = (MACOS_HOST / "LFContentReader.h").read_text()
-        testing = (TEST_HOST / "LFHostSessionTesting.h").read_text()
+        testing = (TEST_HOST / "LFContentReaderTesting.h").read_text()
 
         self.assertNotIn("LFContentReaderHooks", production)
         self.assertNotIn("initWithHooks:", production)

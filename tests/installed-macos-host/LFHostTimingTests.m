@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFHost.h"
+#import "LFHostSessionTesting.h"
 #import "LFAudioOutput.h"
 
 #include "LFAudioBufferPool.h"
@@ -12,15 +13,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-@interface LFHostSession (TimingTests)
-- (BOOL)enableManualTimerDeliveryForTesting;
-- (BOOL)enableCatchUpFaultForTesting;
-- (void)deliverTimerForTestingWithCompletion:(dispatch_block_t)completion;
-- (void)readTimingStateForTesting:
-    (void (^)(uint64_t nextIndex, uint64_t deadline, BOOL active))completion;
-- (void)barrierOwnerForTesting:(dispatch_block_t)completion;
-@end
 
 static const uint64_t kRateNumerator = UINT64_C(39375000);
 static const uint64_t kRateDenominator = UINT64_C(656711);

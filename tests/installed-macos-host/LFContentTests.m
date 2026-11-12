@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFContentReader.h"
+#import "LFContentReaderTesting.h"
 
 #include <errno.h>
 #include <fcntl.h>
