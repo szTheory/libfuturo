@@ -659,6 +659,15 @@ target_include_directories(libfuturo_test PUBLIC
 target_compile_definitions(libfuturo_test PRIVATE
   LF_NESTURBATOR_TESTING=1
   "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
+if(LIBFUTURO_ENABLE_GABBABOY)
+  target_sources(libfuturo_test PRIVATE src/gabbaboy_adapter.c)
+  target_link_libraries(libfuturo_test PRIVATE GabbaBoy::core)
+  target_compile_definitions(libfuturo_test PRIVATE
+    LF_HAS_GABBABOY=1
+    LF_GABBABOY_TESTING=1
+    "LF_GABBABOY_SOURCE_REVISION=\"${_gabbaboy_verified_revision}\""
+    "LF_GABBABOY_VERSION=\"${_gabbaboy_verified_version}\"")
+endif()
 
 lf_compute_build_fingerprint(libfuturo _libfuturo_build_id)
 lf_compute_build_fingerprint(libfuturo_test _libfuturo_test_build_id)
@@ -762,6 +771,53 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_session: source=${_gabbaboy_verified_revision} profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
     TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_source_input_stop
+    gabbaboy_source_consumer --input-stop)
+  set_tests_properties(gabbaboy_source_input_stop PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass"
+    TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_source_refusals
+    gabbaboy_source_consumer --refusals)
+  set_tests_properties(gabbaboy_source_refusals PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass"
+    TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_source_boundaries
+    gabbaboy_source_consumer --boundaries)
+  set_tests_properties(gabbaboy_source_boundaries PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_source_oracle_controls
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
+      "-DGABBABOY_EXPECTED_SOURCE=${_gabbaboy_verified_revision}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectGabbaBoyOracleFailure.cmake")
+  file(APPEND "${_required_tests}" "gabbaboy_source_oracle_controls\n")
+  file(APPEND "${_required_targets}" "gabbaboy_source_consumer\n")
+  set_tests_properties(gabbaboy_source_oracle_controls PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1"
+    TIMEOUT 50)
+
+  add_executable(gabbaboy_cumulative_overflow
+    tests/gabbaboy_cumulative_overflow.c)
+  target_link_libraries(gabbaboy_cumulative_overflow PRIVATE libfuturo_test)
+  target_include_directories(gabbaboy_cumulative_overflow PRIVATE src)
+  target_compile_definitions(gabbaboy_cumulative_overflow PRIVATE
+    LF_GABBABOY_TESTING=1
+    LF_HAS_GABBABOY=1)
+  target_compile_options(gabbaboy_cumulative_overflow PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+    -fsanitize=address,undefined -fno-omit-frame-pointer)
+  target_link_options(gabbaboy_cumulative_overflow PRIVATE
+    -fsanitize=address,undefined)
+  add_required_consumer_test(gabbaboy_cumulative_overflow
+    gabbaboy_cumulative_overflow)
+  set_tests_properties(gabbaboy_cumulative_overflow PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_cumulative_overflow: rejected-before-core result=pass")
 endif()
 
 if(LIBFUTURO_ENABLE_MUHTARI AND

@@ -81,8 +81,11 @@ is resumable and is not latched as a permanent adapter halt. While waiting, the
 native clock may advance without producing a frame. The adapter accounts for
 that wait separately and resumes publication only after a fresh frame meets
 the cumulative interval check. `GBB_STOP_OUTPUT_FULL` maps to
-`LF_BUFFER_TOO_SMALL`; other unsupported native execution outcomes map to
-`LF_UNSUPPORTED`. These outcomes never publish partial caller output.
+`LF_BUFFER_TOO_SMALL`. `GBB_STOP_HALTED_IDLE` and an illegal-opcode
+`GBB_STOP_LOCKUP` return `LF_OK` with `LF_STOP_CORE_HALTED` and zero completed
+work; a button press does not make a locked-up CPU resumable. Other unsupported
+native execution outcomes map to `LF_UNSUPPORTED`. These outcomes never
+publish partial caller output.
 
 ## Content, ownership, and errors
 

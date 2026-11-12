@@ -117,6 +117,12 @@ lf_status lf_gabbaboy_set_input(lf_gabbaboy_state *state,
 lf_status lf_gabbaboy_advance(lf_gabbaboy_state *state,
                               const lf_run_request *request,
                               lf_run_result *out);
+#if defined(LF_GABBABOY_TESTING)
+void lf_gabbaboy_set_cumulative_frames_for_testing(
+    lf_gabbaboy_state *state, uint64_t cumulative_frames);
+lf_status lf_test_set_gabbaboy_cumulative_frames(
+    lf_instance *instance, uint64_t cumulative_frames);
+#endif
 #endif
 #if defined(LF_MUHTARI_API_REVISION) && LF_MUHTARI_API_REVISION == 8
 lf_status lf_muhtari_get_snapshot_size(lf_muhtari_state *state,
