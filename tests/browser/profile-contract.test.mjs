@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+
+const root = process.cwd();
+const consumer = readFileSync(path.join(root, "tests/web-consumer/consumer.c"), "utf8");
+const consumerCmake = readFileSync(path.join(root, "tests/web-consumer/CMakeLists.txt"), "utf8");
+const packageCmake = readFileSync(path.join(root, "tests/web-package/CMakeLists.txt"), "utf8");
+const packageScript = readFileSync(path.join(root, "scripts/check-browser-package.sh"), "utf8");
+
+function section(startMarker, endMarker) {
+  const start = consumer.indexOf(startMarker);
+  assert.notEqual(start, -1, `missing consumer section: ${startMarker}`);
+  const end = consumer.indexOf(endMarker, start + startMarker.length);
+  assert.notEqual(end, -1, `missing consumer section boundary: ${endMarker}`);
+  return consumer.slice(start, end);
+}
+
+function assertContains(source, pattern, message) {
+  assert.ok(pattern.test(source), message);
+}
+
+test("selected profile query rejects unsupported selectors and exposes the validated descriptor", () => {
+  assertContains(consumer,
+    /EMSCRIPTEN_KEEPALIVE\s+int\s+lfweb_select_profile\s*\(\s*uint32_t\s+\w+\s*\)/,
+    "the installed consumer must export numeric NTSC/PAL selection");
+  assertContains(consumer, /muhtari-ntsc-v2/, "NTSC profile must remain selectable");
+  assertContains(consumer, /muhtari-ntsc-battery-diagnostic/, "NTSC battery configuration must remain selectable");
+  assertContains(consumer, /muhtari-pal-v1/, "PAL profile must be selectable");
+  assertContains(consumer, /muhtari-pal-joystick-default/, "PAL configuration must be selectable");
+  assertContains(consumer, /lf_get_profile\s*\(/, "the selected descriptor must come from the public profile API");
+  assertContains(consumer, /lf_get_capability\s*\(/, "selected capabilities must come from the public API");
+  assertContains(consumer, /LF_CAP_IN_MEMORY_MEDIA_COPY/, "media availability must be queried");
+  assertContains(consumer, /LF_CAP_SNAPSHOT/, "snapshot availability must be checked");
+  assertContains(consumer, /lfweb_profile_id\s*\(/, "validated profile identity must be exposed");
+  assertContains(consumer, /lfweb_configuration_id\s*\(/, "validated configuration identity must be exposed");
+});
+
+test("active profile bounds drive storage, result validation, and controller input", () => {
+  assertContains(consumer, /LFWEB_MAX_VIDEO_HEIGHT\s+292U/, "video storage must fit the PAL raster");
+  assertContains(consumer, /LFWEB_MAX_AUDIO_SAMPLES\s+962U/, "audio storage must fit the PAL maximum");
+  assertContains(consumer, /g_video\s*\[\s*LFWEB_MAX_VIDEO_BYTES\s*\]/, "video storage must use maximum capacity");
+  assertContains(consumer, /lf_muhtari_pal_oracle_pcm_matches\s*\(/, "fixture PAL PCM must use the release-bound oracle");
+  const advance = section("EMSCRIPTEN_KEEPALIVE int lfweb_advance_once",
+    "EMSCRIPTEN_KEEPALIVE int lfweb_set_input");
+  assertContains(advance, /g_selected_profile\.video_height/, "video height must follow the selected descriptor");
+  assertContains(advance, /g_selected_profile\.max_audio_samples_per_call/, "audio bounds must follow the selected descriptor");
+  assertContains(advance, /g_selected_profile\.min_video_stride_bytes/, "video stride must follow the selected descriptor");
+  const input = section("EMSCRIPTEN_KEEPALIVE int lfweb_set_input",
+    "EMSCRIPTEN_KEEPALIVE int lfweb_output_valid");
+  assertContains(input, /g_selected_profile\.input_mask/, "input validation must use the public selected mask");
+});
+
+test("PAL media refusal precedes public calls and exposes sanitized API counters", () => {
+  const copy = section("EMSCRIPTEN_KEEPALIVE int lfweb_copy_media",
+    "EMSCRIPTEN_KEEPALIVE int lfweb_import_media");
+  const copyGate = copy.indexOf("g_selected_media_supported");
+  const copyCall = copy.indexOf("lf_copy_media(");
+  assert.ok(copyGate >= 0 && copyGate < copyCall,
+    "unsupported media must be refused before lf_copy_media");
+  assertContains(copy, /g_media_copy_api_calls\s*\+=\s*1U/, "public media copy calls need an observable count");
+
+  const importAndBuffer = section("EMSCRIPTEN_KEEPALIVE int lfweb_import_media",
+    "EMSCRIPTEN_KEEPALIVE uintptr_t lfweb_media_buffer");
+  const importGate = importAndBuffer.indexOf("g_selected_media_supported");
+  const importCall = importAndBuffer.indexOf("lf_import_media(");
+  assert.ok(importGate >= 0 && importGate < importCall,
+    "unsupported media must be refused before lf_import_media");
+  assertContains(importAndBuffer, /g_media_import_api_calls\s*\+=\s*1U/, "public media import calls need an observable count");
+  assertContains(consumer, /lfweb_media_copy_api_call_count\s*\(/, "copy API count must be exposed");
+  assertContains(consumer, /lfweb_media_import_api_call_count\s*\(/, "import API count must be exposed");
+});
+
+test("installed identity names both ordered pairs and stages the PAL oracle", () => {
+  assertContains(packageCmake,
+    /libfuturo_web_PROFILE_IDS[\s\S]*?muhtari-ntsc-v2;muhtari-pal-v1/,
+    "installed package must export both ordered profile IDs");
+  assertContains(packageCmake,
+    /libfuturo_web_CONFIGURATION_IDS[\s\S]*?muhtari-ntsc-battery-diagnostic;muhtari-pal-joystick-default/,
+    "installed package must export both ordered configurations");
+  assertContains(consumerCmake,
+    /libfuturo_web_PROFILE_IDS[\s\S]*?muhtari-ntsc-v2;muhtari-pal-v1/,
+    "consumer must verify both ordered profile IDs");
+  assertContains(consumerCmake,
+    /libfuturo_web_CONFIGURATION_IDS[\s\S]*?muhtari-ntsc-battery-diagnostic;muhtari-pal-joystick-default/,
+    "consumer must verify both ordered configurations");
+  assertContains(consumer,
+    /profile_configurations:[\s\S]*?muhtari-ntsc-v2[\s\S]*?muhtari-pal-v1/,
+    "positive installed identity must report both exact pairs");
+  assertContains(packageScript,
+    /cp \/src\/tests\/installed-consumer\/muhtari_pal_oracle\.h/,
+    "installed consumer build must stage the PAL oracle header");
+});
