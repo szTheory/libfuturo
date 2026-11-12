@@ -74,6 +74,14 @@
 - Internal adapter layout, test-file split, deterministic ROM instruction organization, and report format under the locked observable behavior and scope.
 - Run focused development checks first, then current canonical checks after the final change. No user-run verification is needed.
 
+## Source execution finding — D-12
+
+The pinned DMG core can return `GBB_STOP_BUDGET` with `consumed_half_dots` smaller than its requested budget: it preflights whole instructions and leaves the next instruction unstarted when it cannot fit. The authored input fixture showed calls consuming 140,448, 140,440, and 140,440 half-dots while completed frame timestamps remained exactly 140,448 apart. Across 2,048 requested frame intervals, a carry-forward probe kept maximum and final debt at 16 half-dots, with no overshoot; cumulative consumed time plus pending debt equaled the nominal target. The pinned DMG instruction table's largest normal instruction cost is 48 half-dots.
+
+**Decision:** D-04 and D-06 now define the public work unit cumulatively. The adapter carries a private residual under 48 half-dots into the next request, accepts only `GBB_STOP_BUDGET`, and publishes only after a fresh frame advances by exactly 140,448 half-dots. It never rounds up consumed time. STOPPED and OUTPUT_FULL remain separate. This is a source-backed correction to an overly strict per-call assumption, not a new capability claim.
+
+**Evidence:** `gabbaboy_feasibility` passed in 0.60 seconds after a direct `<48` debt assertion was added. The 2,048-interval audio phase sweep reported 1,645,875 stereo frames (717 intervals of 803 and 1,331 of 804); the 2,048-interval carry sweep reported max debt 16, final debt 16, consumed 287,637,488 half-dots, and 1,645,874 emitted audio frames. Both loops run under the existing 30-second process bound. Fixture identities and the precise route are in `01-FEASIBILITY.md` and `tests/fixtures/gabbaboy/README.md`.
+
 ## Deferred Ideas
 
 - CGB, new public sub-frame/half-dot APIs, battery and snapshot support, RTC wall-clock behavior, other targets, hosted qualification, hardware claims, and software publication.

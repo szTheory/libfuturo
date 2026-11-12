@@ -29,8 +29,8 @@ The selected dependency is GabbaBoy v0.3.0 source `a3f3390451f9a893aa47475f15a72
   3. A consumer can distinguish malformed and unsupported profile/content/operation requests from output-capacity and work-limit failures; the specified rejected loads and preflight failures preserve the live continuation, guest progress and caller output spans. Deliberate boundary and wrong-oracle controls cannot pass as a valid route.
   4. The existing canonical check path requires the new source and relocated-consumer results, rejects missing, failed or unexpectedly skipped proof, and passes the applicable existing Nesturbator, Muhtari API 7/default-off and API 8 NTSC/PAL regressions without a public struct/ABI change or another workflow job. Accepted results identify the exact tested source, fixture, build and installed artifacts.
   5. An integrator can read the profile and audio-count guidance, retain the required dependency/fixture notices, and distinguish the verified local macOS arm64 route from unrun targets and excluded capabilities; the guide makes no CGB, snapshot, battery-persistence, sub-frame-input, browser, hardware or broader platform claim.
-**Plans**: 0/6 plans executed
-- [ ] 01-01-PLAN.md
+**Plans**: 1/6 plans executed
+- [x] 01-01-PLAN.md — exact-source feasibility passed; Plan 02 is unblocked
 - [ ] 01-02-PLAN.md
 - [ ] 01-03-PLAN.md
 - [ ] 01-04-PLAN.md
@@ -60,12 +60,12 @@ The selected dependency is GabbaBoy v0.3.0 source `a3f3390451f9a893aa47475f15a72
 | CI-01 | Phase 1 | Mandatory fail-closed canonical results with existing workflow topology |
 | DOC-01 | Phase 1 | Exact profile/audio semantics, rights and truthful local evidence limits |
 
-All 7 requirements map to exactly one phase. Mapping is not completion; no runtime checks have run for this milestone.
+All 7 requirements map to exactly one phase. Plan 01's direct GabbaBoy source/fixture probe is complete; the LibFuturo source consumer, installed consumer, and canonical route remain unimplemented and unverified.
 
 ## Progress
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. DMG Public Consumer Qualification | 0/6 | Plans validated; ready for execution | - |
+| 1. DMG Public Consumer Qualification | 1/6 | Feasibility passed; public adapter next | - |
 
-**Next command:** `$gsd-execute-phase 1 --ws gabbaboy --no-transition` — execute and verify the six sequential plans while preserving other workstreams' gates.
+**Next command:** `$gsd-execute-phase 1 --ws gabbaboy --no-transition` — continue at Plan 02, implementing the public LibFuturo adapter with the measured cumulative frame/debt rule.

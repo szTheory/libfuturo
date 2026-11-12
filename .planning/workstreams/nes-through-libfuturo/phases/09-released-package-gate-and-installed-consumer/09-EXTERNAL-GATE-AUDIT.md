@@ -1,9 +1,31 @@
 # Phase 9 External Gate Audit
 
+## Current read-only refresh — 2026-11-12 14:53Z
+
+The immutable [`v0.1.13` release](https://github.com/szTheory/nesturbator/releases/tag/v0.1.13) points to `8923b66cca16739c5b402643798515cf5537ae22`. The release profile at that tag remains `candidate-only` with `release_binding: pending`, and [`docs/provider-ntsc-release.json`](https://github.com/szTheory/nesturbator/blob/v0.1.13/docs/provider-ntsc-release.json) is absent (GitHub contents API returns 404). The macOS arm64 library archive digest is `71b91ab8b7b07f9db5432b7eed2eb5132f21e87ba285d5beb0a8c3c0afa41672`.
+
+The newer CI route is green: [PR #66 candidate run 42928850071](https://github.com/szTheory/nesturbator/actions/runs/42928850071) passed for candidate `c2f76e1f0dc377be390d9a5ef886ca562d6af235`; [resulting-main run 43143976823](https://github.com/szTheory/nesturbator/actions/runs/43143976823) passed for `81cd8f1481f26fd157b55ede9539ee0632b7f0da`; [release PR #67 run 43144016472](https://github.com/szTheory/nesturbator/actions/runs/43144016472) passed for release commit `ecca030c60aba8d00ded393c754e51a91dd36192`; and [release-source run 43146569548](https://github.com/szTheory/nesturbator/actions/runs/43146569548) passed for the immutable tag. PRs #66 and #67 are merged. This supersedes the earlier use of PR #64's failed run as current candidate evidence; PR #64 remains a separate historical open PR.
+
+The published `provider-ntsc.json` names the DABG guide and ROM digest but still marks the package as candidate-only. It does not publish the required release-bound receipt; the source commit/license/use/notice binding needed by this gate is not available in the tagged receipt because that file is absent.
+
+The read-only local checkout scan found `$HOME/projects/nesturbator` on a dirty feature branch with cached `origin/main` and local tags behind the published release. An uncommitted local handoff record there is not published evidence. No file was edited, package downloaded, build/test run, or upstream workflow operated.
+
+**Decision:** CI no longer blocks. Phase 9 remains blocked only on the publisher's immutable release-bound receipt; LibFuturo continues the independent GabbaBoy milestone rather than waiting on that external publication.
+
+## Earlier read-only refresh — before PR #66/#67 merge
+
+Nesturbator published [`v0.1.13`](https://github.com/szTheory/nesturbator/releases/tag/v0.1.13) on 2026-11-12. The release tag and current `main` identify commit `8923b66cca16739c5b402643798515cf5537ae22`. Its macOS arm64 library asset has GitHub-reported SHA-256 `71b91ab8b7b07f9db5432b7eed2eb5132f21e87ba285d5beb0a8c3c0afa41672`. Release workflow run [43146569548](https://github.com/szTheory/nesturbator/actions/runs/43146569548) completed successfully at that exact commit, including `ci / CI required`.
+
+The release does **not** clear LibFuturo's entry gate. At the release commit, `docs/provider-ntsc.json` still says `candidate-only` and `release_binding: pending`; the tree has no `docs/provider-ntsc-release.json`. PR #64 remains open at head `36aab4cdbc57f7f4ba2a14cb90b3b73f89640f0c`, and its exact-head required CI run [41931113009](https://github.com/szTheory/nesturbator/actions/runs/41931113009) remains failed; the separate Nightly run [41931113053](https://github.com/szTheory/nesturbator/actions/runs/41931113053) is not a substitute. The published release's passing main CI and package digest cannot replace the missing release-bound provider receipt or the failed exact-candidate result.
+
+Muhtari [`v0.13.1`](https://github.com/szTheory/muhtari/releases/tag/v0.13.1) was published on 2026-11-11. The public comparison from v0.12.0 to v0.13.1 contains no changed `include/` or `src/` files; it adds the Emscripten libretro release bundle and restores its publication. The selected LibFuturo machine-state/browser profile remains bound to the already qualified v0.12.0 API 8 source; no source-level requalification need was identified by this release.
+
+This was read-only metadata/source inspection. No package was downloaded or installed, no upstream workflow was dispatched, and no sibling repository was modified. Keep the v1.3 gate stopped; continue independent LibFuturo work.
+
 **Checked:** 2026-11-03 (America/New_York)
 **Method:** Read-only public GitHub release, tag, branch, pull request, Actions run/job, and source-file lookups. No release package/archive was downloaded or installed, no upstream CI was dispatched, and no sibling repository was changed.
 
-## Findings
+## Historical findings from the v0.1.12 / PR #64 refresh
 
 | Gate evidence | Public record | Result |
 |---|---|---|
@@ -26,8 +48,8 @@ Local Phase 9 has discussion context and this audit, but no `09-*-PLAN.md`. Revi
 
 ## Gate Decision
 
-**Phase 9 is still blocked for version-specific work and qualification.** The public CI runs for v0.1.12 are successful, but the approved roadmap says not to substitute it. The currently open upstream qualification PR has no published release receipt and its latest exact-head CI failed. Its draft profile identifies DABG and the pinned Zlib-licensed scenario, but marks release binding pending; the receipt generator records the ROM digest without the upstream DABG source/license/use/notice evidence, and the repository has no DABG notice in its third-party notice file or install rules. No complete eligible-candidate receipt was found. Therefore the public evidence does not satisfy the release gate, and no package/profile/fixture assumption may be introduced from these records.
+**Phase 9 is still blocked for version-specific work and qualification, but CI is no longer the blocker.** The current v0.1.13 candidate, resulting-main, release-PR, and release-source checks pass. The immutable release's provider profile remains candidate-only and `docs/provider-ntsc-release.json` is absent. The DABG gameplay ROM digest is published in the profile, but the gate still needs a release-bound receipt naming the exact package/source/build and profile and binding the scenario source, digest, Zlib license, permitted-use terms, and required notice. No package/profile/fixture assumption may be introduced before that receipt is published.
 
-To clear the gate, the publisher of the intended candidate must complete and publish the eligible release, publish a receipt that identifies its immutable package/source/build and version-bound profile, names the DABG source commit and ROM digest, records the Zlib license and permitted-use/notice terms, and records complete passing exact-candidate and resulting-main CI results for that same release identity. The publisher must also preserve the required notice in its source distribution. The upstream release-source CI is an additional Nesturbator release gate; LibFuturo's approved GATE-02 remains limited to exact-candidate and resulting-main CI. LibFuturo can then validate the receipt and package without triggering upstream CI.
+The remaining upstream action is to publish the immutable release-bound receipt and required notice for v0.1.13. The candidate and resulting-main CI requirements are already satisfied by the current exact runs linked above. The upstream release-source run is also green; LibFuturo can validate the published receipt and package without triggering upstream CI.
 
 The maintainer-approved candidate-independent preparation remains possible, but it will not clear this external gate. No package was built or installed as part of this audit.

@@ -5,11 +5,11 @@ milestone_name: NES Through LibFuturo
 current_phase: 9
 current_phase_name: context gathered; waiting on eligible external release receipt
 status: Blocked on candidate receipt; version-specific work not authorized
-stopped_at: Phase 9 remains parked at the external release gate; public candidate facts refreshed 2026-11-09
-last_updated: "2026-11-09T16:19:29Z"
-last_activity: 2026-11-09
-last_activity_desc: Refreshed read-only PR #64 candidate status; Phase 9 gate remains blocked
-state_head: e28ddf1434cc802140cfacd6ae7bf133ade4245e
+stopped_at: Phase 9 remains parked at the external release-receipt gate; v0.1.13 candidate, resulting-main, release-PR, and release-source CI all pass, but the published receipt is absent
+last_updated: "2026-11-12T14:53:43Z"
+last_activity: 2026-11-12
+last_activity_desc: Read-only refresh confirmed newer candidate, resulting-main, release-PR, and release-source CI passed; published release-bound receipt is still missing
+state_head: 793ac00
 progress:
   total_phases: 2
   completed_phases: 0
@@ -25,14 +25,14 @@ progress:
 See: [.planning/PROJECT.md](../../PROJECT.md) (updated 2026-11-09)
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 9 remains blocked: the candidate is not release-bound, and its required exact-head CI failed. Read-only status checked 2026-11-09: PR #64 remains open at head `36aab4c`; its candidate now includes DABG source/license/use/notice evidence, but the profile remains candidate-only/release-binding pending and no eligible published receipt or passing resulting-main evidence is established. The latest release remains v0.1.12 and is not an eligible substitute. Preserve the hard gate; do not plan version-specific qualification against this unchanged external state. The candidate-independent native host loading/menu/window/error polish is complete with focused local verification in [quick task 261104-mjg](quick/261104-mjg-polish-native-host-loading-menu-window-s/261104-mjg-SUMMARY.md). The audio metadata refusal path and relocated consumer cancellation checks remain covered by [quick task 261104-dyr](quick/261104-dyr-exercise-unsupported-audio-profile-and-r/261104-dyr-SUMMARY.md) and [quick task 261104-g20](quick/261104-g20-exercise-the-live-run-bounded-signal-can/261104-g20-SUMMARY.md); the outer timeout evidence is in [quick task 261104-cop](quick/261104-cop-run-one-full-canonical-check-outside-the/261104-cop-VERIFICATION.md). The advisory native audio UI follow-up is complete: [quick task 261104-s0l](quick/261104-s0l-add-an-accessible-in-window-mute-toggle-/261104-s0l-SUMMARY.md) adds an accessible mute control and verifies output muting while guest audio generation continues. A candidate-independent software-quality audit found no systemic CI/DX gap and fixed one Clang-detected optional-string contract issue; its compile-database analyzer follow-up took 40.92 seconds and found no new correctness defect. The analyzer remains opt-in and local; see [quick task 261104-r9m](quick/261104-r9m-evaluate-an-advisory-apple-clang-analyze/261104-r9m-SUMMARY.md) and [the quality audit](research/software-quality-audit-2026-11-04.md). Do not repeat the canonical route for these closed follow-ups. Keep Phase 9 parked until eligible release-bound evidence arrives.
+**Current focus:** Phase 9 remains blocked only on the published receipt. Nesturbator v0.1.13 is immutable at `8923b66cca16739c5b402643798515cf5537ae22`; the exact-candidate PR #66 run, resulting-main run, release PR #67 run, and release-source run all pass. The released provider profile still says `candidate-only` / `release_binding: pending`, and `docs/provider-ntsc-release.json` is absent. The older PR #64 CI failure has been superseded by the newer passing candidate route and is historical. Do not plan version-specific NES qualification before the receipt is published; continue the independent GabbaBoy workstream meanwhile. Muhtari v0.13.1 contains no `include/` or `src/` changes relative to v0.12.0.
 
 ## Current Position
 
 Phase: 9 — context gathered; waiting on eligible external release receipt
 Plan: —
 Status: Blocked on candidate receipt; version-specific work not authorized
-Last activity: 2026-11-09 — Read-only PR #64 status refreshed; Phase 9 remains blocked on eligible release-bound Nesturbator evidence
+Last activity: 2026-11-12 — v0.1.13 exact-candidate, resulting-main, release-PR and release-source CI passed; provider receipt remains absent
 
 
 ## Performance Metrics
