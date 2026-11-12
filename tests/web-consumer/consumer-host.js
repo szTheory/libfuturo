@@ -330,6 +330,9 @@
     const profile = state.profile;
     if (!state.profileValidated || !profile) throw new Error("selected profile is unavailable");
     const pixelCount = profile.width * profile.height;
+    if (!Number.isSafeInteger(pixelCount) || pixelCount <= 0 || pixelCount > MAX_PIXELS) {
+      throw new Error("selected profile exceeds the host raster capacity");
+    }
     const videoPointer = Module._lfweb_video_buffer();
     const raw = Module.HEAPU8.subarray(videoPointer, videoPointer + pixelCount);
     if (raw.length !== pixelCount || image.width !== profile.width || image.height !== profile.height) {
@@ -358,7 +361,6 @@
     state.paused = false;
     state.stopped = false;
     state.runtimeError = false;
-    state.guestAlive = false;
     clearCanvas();
     setStatus(message);
     updateControls();
@@ -624,8 +626,12 @@
       try { state.audioAnalyser.disconnect(); } catch {}
       state.audioAnalyser = null;
     }
-    if (state.audioContext && state.audioContext.state === "running") {
-      void state.audioContext.suspend();
+    const retiredAudioContext = state.audioContext;
+    state.audioContext = null;
+    state.audioResumePending = false;
+    state.nextAudioTime = 0;
+    if (retiredAudioContext && retiredAudioContext.state === "running") {
+      void retiredAudioContext.suspend();
     }
     if (state.guestAlive) {
       if (Module._lfweb_destroy() !== 1) {
@@ -1350,6 +1356,7 @@
 
   function observeAudioState(audio) {
     audio.addEventListener("statechange", () => {
+      if (state.audioContext !== audio) return;
       if (audio.state === "running") {
         state.audioResumePending = false;
         return;
@@ -1369,6 +1376,7 @@
 
   async function onStart(event, allowNonPersistentStart = false) {
     let generation = state.generation;
+    let attemptAudio = null;
     state.startAttempts += 1;
     const startingWithoutSaving = allowNonPersistentStart && state.persistenceBlocked;
     const resumingWithoutSaving = state.runningWithoutSaving && state.started && state.paused;
@@ -1391,6 +1399,7 @@
         state.audioContextsCreated += 1;
         observeAudioState(audio);
       }
+      attemptAudio = audio;
       state.audioResumePending = true;
       let resume;
       if (state.nextAudioResumeFailure) {
@@ -1402,7 +1411,14 @@
       const sampleRate = state.profile.audioRateNumerator / state.profile.audioRateDenominator;
       if (audio.sampleRate !== sampleRate) throw new Error("audio context rate differs from the profile");
       await resume;
-      if (generation !== state.generation) return;
+      if (generation !== state.generation) {
+        try { await audio.suspend(); } catch {}
+        return;
+      }
+      if (state.audioContext !== audio) {
+        try { await audio.suspend(); } catch {}
+        return;
+      }
       state.audioResumePending = false;
       if (audio.state !== "running") throw new Error("audio context did not enter running state");
       connectAudioGraph(audio);
@@ -1425,7 +1441,12 @@
       else if (state.save.writeInFlight) setStatus("Running. Battery save is in progress.");
       else setStatus("Running.");
     } catch {
-      if (generation !== state.generation) return;
+      if (generation !== state.generation) {
+        if (attemptAudio && attemptAudio.state === "running") {
+          try { await attemptAudio.suspend(); } catch {}
+        }
+        return;
+      }
       state.audioResumePending = false;
       pauseGuestLoop();
       generation = state.generation;
