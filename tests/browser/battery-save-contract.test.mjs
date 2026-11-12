@@ -680,6 +680,35 @@ async function makeSavedRow(fileBytes, hostRevision = 5, mediaByte = 0x49) {
   };
 }
 
+test("pausing does not discard a pending committed battery save acknowledgement", async () => {
+  const harness = makeHarness();
+  let resolveWrite;
+  const createStore = harness.window.LibFuturoBatterySaves.createStore;
+  harness.window.LibFuturoBatterySaves.createStore = (...args) => {
+    const store = Reflect.apply(createStore, harness.window.LibFuturoBatterySaves, args);
+    store.replace = () => new Promise(resolve => { resolveWrite = resolve; });
+    return store;
+  };
+  await loadContent(harness);
+
+  harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  await waitForHost(harness,
+    host => host.progress === 1 && host.battery_save_write_in_flight,
+    "pending save at first guest frame");
+  assert.equal(typeof resolveWrite, "function");
+
+  harness.elements.get("#pause-session").dispatch("click");
+  assert.equal(harness.window.LibFuturoHost.report().paused, true);
+  resolveWrite({ status: "saved", revision: 1 });
+
+  await waitForHost(harness,
+    host => !host.battery_save_write_in_flight && host.battery_save_status === "saved",
+    "save acknowledgement after pause");
+  const settled = harness.window.LibFuturoHost.report();
+  assert.equal(settled.battery_save_acknowledged_revision, 1);
+  assert.equal(settled.battery_save_present, true);
+});
+
 test("matching save restores before Start and changed media is acknowledged after readback", async () => {
   assert.ok(/battery-saves\.js/.test(html), "consumer page must load the battery save module");
   const harness = makeHarness();
