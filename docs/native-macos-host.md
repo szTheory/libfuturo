@@ -1,11 +1,11 @@
-# Native macOS host
+<!-- generated-by: gsd-doc-writer -->
+# Native macOS player
 
-The first interactive host is a local macOS arm64 consumer of the installed
-`libfuturo` package and the `muhtari-ntsc-v1` profile. It accepts caller
-content through an AppKit Open panel or `--content <file>`. Both routes use the
-same bounded reader and load path. Starting without `--content` opens the
-picker; canceling it leaves the host idle, so the canvas remains black until
-content loads.
+The LibFuturo player is a local macOS arm64 app built from the installed
+`libfuturo` package and the `muhtari-ntsc-v1` profile. The native AppKit picker
+opens caller-selected local A78 files; it is the product app's only content
+entry path, with no content-path command-line option. The app does not bundle,
+copy, or log the selected file's contents or private path.
 
 The window title and accessible title show **No content**, **Opening**, or
 **Ready: _filename_**. Ready appears after the active content's first frame has
@@ -19,58 +19,38 @@ controller legend plus Open button visible. Its height is 302 points; its
 width is derived from the larger of the display with margins and the measured
 legend width with the existing footer spacing.
 
-## Optional local launch
+## Build and launch a local development app
 
-Run the canonical check first. It creates and verifies a project-authored A78
-diagnostic and preserves that generated fixture under ignored build output.
-The fixture is for development and automated acceptance; the host does not
-special-case it.
-
-From the checkout root on macOS arm64:
+From the checkout root on macOS arm64, build the player bundle with the focused
+helper:
 
 ```sh
-./scripts/check.sh
-
-FIXTURE="$(find build/check/relocation-reports/host-artifacts \
-  -type f -name diagnostic-fixture.a78 -print | LC_ALL=C sort | tail -n 1)"
-test -n "$FIXTURE" && test -f "$FIXTURE"
-
-PREFIX="$PWD/build/macos-host-prefix"
-cmake --install build/check --prefix "$PREFIX"
-
-cmake -S tests/installed-macos-host -B build/macos-host \
-  -DEXPECTED_INSTALL_PREFIX="$PREFIX" \
-  -DMUHTARI_FIXTURE_PATH="$PWD/$FIXTURE" \
-  -DMUHTARI_ORACLE_INCLUDE_DIR="$PWD/tests/installed-consumer" \
-  -DCMAKE_PREFIX_PATH="$PREFIX" \
-  -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_OSX_ARCHITECTURES=arm64
-cmake --build build/macos-host --target installed_macos_host --parallel 2
+./scripts/check-macos-player.sh --build
 ```
 
-Open the picker:
+The helper builds the product-only app and the focused installed-consumer test
+configuration. The app bundle to launch is
+`build/macos-player/libfuturo_player.app`. Launch it without blocking the
+terminal or taking foreground focus:
 
 ```sh
-open -W -a "$PWD/build/macos-host/installed_macos_host.app"
+open -g "$PWD/build/macos-player/libfuturo_player.app"
 ```
 
-Or load a local A78 directly:
+On launch the app presents the native file picker. Select an A78 file there;
+the `.a78` filter is a convenience and the selected file is still validated by
+the bounded reader. Picker cancellation behaves as follows:
 
-```sh
-open -W -a "$PWD/build/macos-host/installed_macos_host.app" \
-  --args --content "/path/to/content.a78"
-```
+- canceling the initial picker leaves the app idle
+- canceling a replacement picker preserves the active session
 
-The picker accepts caller-selected content; its `.a78` filter is only a
-convenience. The selected profile rejects empty, non-regular, unreadable,
-truncated, and over-limit files before loading. Its maximum input extent is
-1,048,704 bytes. A reader or load failure displays a content-specific error
-and returns to idle so another file can be selected. A playback scheduler or
-first-advance failure instead says playback could not start and offers Open as
-the recovery path; other session-start failures do not incorrectly label the
-file unsupported. Closing or rejecting content stops new guest work, waits for
-an already reserved call, then destroys the instance and releases its buffers.
-A core call that hangs can still prevent shutdown from finishing.
+Empty, unreadable, non-regular, truncated, over-limit, or rejected inputs produce bounded
+accessible feedback and allow retry through Open. The selected profile rejects
+inputs over 1,048,704 bytes. Reader/load failures return to a retryable state
+without echoing the private path or file contents. Replacement and shutdown
+stop new guest work, drain an already reserved call, then destroy the instance
+and release its buffers. A trusted in-process core call that hangs can still
+prevent shutdown from finishing.
 
 ## Controls and display
 
@@ -85,23 +65,28 @@ The host recognizes W / A / S / D / F by typed letter and by the matching US
 physical key position, so the letter controls work across keyboard layouts.
 Other keys are consumed by the game view without reaching AppKit's text-input
 handler. Repeated key events are consumed, and held input clears when the view,
-window, or application loses focus. Input is sampled immediately before each
+window, or application loses focus. The game view regains keyboard focus after
+the picker or an error sheet closes. Input is sampled immediately before each
 serialized `lf_advance`; a tap shorter than one frame can be missed.
 
 The display preserves the profile's 320 × 242 raster ratio, letterboxes when
 needed, and uses nearest-neighbor scaling. Raw INDEX8 output remains separate
-from the RGBA presentation surface. The copied warm NTSC palette is an
-emulator approximation, not calibrated Atari hardware output; its provenance
-and required MIT/BSD-3-Clause notices are in
-[`tests/installed-macos-host/MUHTARI-PALETTE-NOTICES.md`](../tests/installed-macos-host/MUHTARI-PALETTE-NOTICES.md).
+from the RGBA presentation surface. The warm NTSC palette is an emulator
+approximation, not calibrated Atari hardware output. Its provenance and
+required MIT/BSD-3-Clause notices are in
+[`src/macos-host/MUHTARI-PALETTE-NOTICES.md`](../src/macos-host/MUHTARI-PALETTE-NOTICES.md).
 
 The first partial guest interval runs immediately after load. The schedule
 then targets exactly 39,375,000 / 656,711 frames per second using monotonic
 deadlines, one `lf_advance` call at a time. Expired deadlines are skipped
 rather than replayed in a catch-up burst; macOS scheduling does not guarantee
-real-time delivery. Each positive call still receives host-owned capacity for
-up to 801 PCM samples. Phase 7 discards those samples and opens no audio
-device; Phase 8 schedules generated audio through the native output path.
+real-time delivery. Each positive call receives host-owned capacity for up to
+801 PCM samples.
+
+The selected `muhtari-ntsc-v1` profile has no save-media or snapshot support;
+it provides no persistent game saves. The app does not claim support for named
+games or broad retail-game compatibility; the generated diagnostic used by
+automated checks is not a game compatibility qualification.
 
 ## Audio
 
@@ -121,8 +106,8 @@ PCM generation, buffer scheduling, and retirement continue. The choice belongs
 to the current window/process and carries into newly opened or replacement
 content; a fresh process starts with audio on.
 
-The relocated smoke succeeds only after a `.dataPlayedBack` completion, a
-nonzero active system output-node format, and separate checks that
+The automated native-output smoke succeeds only after a `.dataPlayedBack`
+completion, a nonzero active system output-node format, and separate checks that
 `AVAudioPlayerNode.isPlaying` and `AVAudioEngine.isRunning` are both false after
 stop. This establishes that AVFAudio reported playback through the configured
 system output path for that run. It does not establish audible speaker output,
@@ -137,19 +122,23 @@ for completion handlers before releasing their state. A trusted in-process
 `lf_advance` that hangs can still delay close without a bounded shutdown
 promise.
 
-## Evidence and limits
+## Development status and limits
 
-`./scripts/check.sh` is the canonical build and verification command. Its
-required installed-host route configures, builds, and runs the host from a
-moved installed prefix while the original source, build, and staging paths are
-unavailable. It runs the host CTests and native app launch through `open`,
-checks the actual presented diagnostic pixels, key/focus handling,
-content/retry behavior, cadence and shutdown, and preserves sanitized
-identity-bound evidence under `build/check/relocation-reports/`.
+`./scripts/check.sh` is the canonical full project check for project
+qualification. The focused player helper also supports
+`./scripts/check-macos-player.sh --docs` for the user guide contract and
+`./scripts/check-macos-player.sh --tests '<CTest regex>'` for selected checks
+after `--build`. Automated checks cover the shared host
+implementation and local product bundle, including the generated diagnostic,
+view pixels, keyboard/focus handling, content/retry behavior, cadence, audio,
+and shutdown.
 
-This local route uses trusted in-process core libraries. It is not a sandbox
-or crash boundary. The evidence is limited to macOS arm64, the selected
-profile, and the generated diagnostic. A separate local title try is optional
-and does not establish title compatibility, hardware accuracy, another
-platform, browser support, hosted CI, release qualification, or bounded
-shutdown for a hung core.
+This is a local development bundle, not a public release. The bundle is
+ad-hoc signed for local launch; public distribution, Developer ID signing,
+hardened runtime, notarization, and Applications installation in
+`~/Applications` remain pending their release gates. Local evidence is limited
+to macOS arm64, the
+selected profile, and generated diagnostic content. It does not establish
+audible speaker output, calibrated hardware colors, named-title
+compatibility, support for another platform, browser support, or bounded
+shutdown for a hung trusted in-process core.

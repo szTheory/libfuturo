@@ -415,13 +415,21 @@ if [ "$HOST_MODE" -eq 1 ]; then
   /bin/mkdir -p "$HOST_CONSUMER_SOURCE/src/macos-host"
   /bin/cp -R "$ROOT_DIR/src/macos-host/." \
     "$HOST_CONSUMER_SOURCE/src/macos-host/"
-  if [ ! -f "$HOST_CONSUMER_SOURCE/MUHTARI-PALETTE-NOTICES.md" ] ||
+  /bin/mkdir -p "$HOST_CONSUMER_SOURCE/scripts" \
+    "$HOST_CONSUMER_SOURCE/docs" "$HOST_CONSUMER_SOURCE/cmake"
+  /bin/cp "$ROOT_DIR/scripts/check-macos-player.sh" \
+    "$HOST_CONSUMER_SOURCE/scripts/check-macos-player.sh"
+  /bin/cp "$ROOT_DIR/docs/native-macos-host.md" \
+    "$HOST_CONSUMER_SOURCE/docs/native-macos-host.md"
+  /bin/cp "$ROOT_DIR/cmake/CheckMacOSHostEvidence.cmake" \
+    "$HOST_CONSUMER_SOURCE/cmake/CheckMacOSHostEvidence.cmake"
+  if [ ! -f "$HOST_CONSUMER_SOURCE/src/macos-host/MUHTARI-PALETTE-NOTICES.md" ] ||
      ! grep -Fq 'd5fd241e3f4d701d73867cc2e465c56a6fe6793d' \
-       "$HOST_CONSUMER_SOURCE/MUHTARI-PALETTE-NOTICES.md" ||
+       "$HOST_CONSUMER_SOURCE/src/macos-host/MUHTARI-PALETTE-NOTICES.md" ||
      ! grep -Fq '## MIT License' \
-       "$HOST_CONSUMER_SOURCE/MUHTARI-PALETTE-NOTICES.md" ||
+       "$HOST_CONSUMER_SOURCE/src/macos-host/MUHTARI-PALETTE-NOTICES.md" ||
      ! grep -Fq '## BSD 3-Clause License' \
-       "$HOST_CONSUMER_SOURCE/MUHTARI-PALETTE-NOTICES.md"; then
+       "$HOST_CONSUMER_SOURCE/src/macos-host/MUHTARI-PALETTE-NOTICES.md"; then
     echo 'relocation consumer: copied palette source is missing its provenance or licenses' >&2
     exit 1
   fi
@@ -680,6 +688,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
       "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
       -S "$HOST_CONSUMER_SOURCE" -B "$HOST_CONSUMER_BUILD" \
       -DLF_MACOS_HOST_SOURCE_ROOT="$HOST_CONSUMER_SOURCE/src/macos-host" \
+      -DLF_MACOS_HOST_PROJECT_ROOT="$HOST_CONSUMER_SOURCE" \
       -DEXPECTED_INSTALL_PREFIX="$MOVED_PREFIX" \
       -DMUHTARI_FIXTURE_PATH="$MUHTARI_FIXTURE_PATH" \
       -DMUHTARI_ORACLE_INCLUDE_DIR="$HOST_CONSUMER_SOURCE" \
@@ -814,6 +823,23 @@ if [ "$HOST_MODE" -eq 1 ]; then
   else
     exit "$?"
   fi
+  if grep -Eq '<(skipped|failure|error)([[:space:]>]|/)' \
+      "$SCRATCH/macos-host.junit.xml"; then
+    echo 'relocation consumer: host CTest reported a skipped or failed case' >&2
+    exit 1
+  fi
+  for host_test in product_launch_smoke product_documentation \
+      host_tracer host_content host_input host_input_session host_timing \
+      host_display host_audio native_window_smoke native_smoke_cleanup_controls \
+      native_smoke_protocol_controls native_open_retry native_lifecycle; do
+    if ! grep -Eq "\"name\"[[:space:]]*:[[:space:]]*\"$host_test\"" \
+        "$SCRATCH/macos-host-inventory.json" ||
+       ! grep -Fq "name=\"$host_test\"" "$SCRATCH/macos-host.junit.xml" ||
+       ! grep -F "$host_test" "$SCRATCH/macos-host.log" | grep -Fq 'Passed'; then
+      echo 'relocation consumer: required host/product CTest result is missing or not passed' >&2
+      exit 1
+    fi
+  done
   HOST_MARKER='installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass'
   PRODUCTION_VIEW_MARKER='installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass'
   OPEN_RETRY_MARKER='installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass'
@@ -932,7 +958,8 @@ if [ "$HOST_MODE" -eq 1 ]; then
   printf 'macos-host-ctest-result=passed\n' >> "$REPORT_TMP"
   printf 'macos-host-ctest-exit=0\nmacos-host-ctest-signal=none\nmacos-host-ctest-timed-out=no\n' \
     >> "$REPORT_TMP"
-  for host_test in host_tracer host_content host_input host_input_session \
+  for host_test in product_launch_smoke product_documentation \
+      host_tracer host_content host_input host_input_session \
       host_timing host_display host_audio native_window_smoke native_smoke_cleanup_controls \
       native_smoke_protocol_controls native_open_retry native_lifecycle; do
     printf 'macos-host-ctest-test=%s|passed\n' "$host_test" >> "$REPORT_TMP"
