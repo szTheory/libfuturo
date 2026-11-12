@@ -5,17 +5,17 @@ milestone_name: Game Boy DMG Profile Qualification
 current_phase: 1
 current_phase_name: DMG Public Consumer Qualification
 status: executing
-stopped_at: Plan 01 complete; Plan 02 public adapter next
-last_updated: "2026-11-12T15:00:23Z"
+stopped_at: Plan 02 complete; Plan 03 public input, STOP, and refusal coverage next
+last_updated: "2026-11-12T15:31:07Z"
 last_activity: 2026-11-12
-last_activity_desc: Exact-source GabbaBoy feasibility passed; source behavior and bounded instruction-tail rule are recorded
-state_head: b0c1653
+last_activity_desc: Opted-in DMG source consumer and default-off profile refusal passed
+state_head: 1b6ed1f
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 6
-  completed_plans: 1
-  percent: 17
+  completed_plans: 2
+  percent: 33
 workstream: gabbaboy
 ---
 
@@ -31,19 +31,19 @@ See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), se
 ## Current Position
 
 Phase: 1 of 1 — DMG Public Consumer Qualification
-Plan: 01-01 source feasibility complete; 01-02 public adapter in progress
+Plan: 01-01 source feasibility and 01-02 public source route complete; 01-03 next
 Status: Execution in progress
-Last activity: 2026-11-12 — exact-source feasibility passed; Plan 02 is implementing the optional public adapter and source consumer
+Last activity: 2026-11-12 — Plan 02 source consumer and default-off refusal passed
 
-Progress: [█░░░░░░░░░] 17%
+Progress: [███░░░░░░░] 33%
 
 ## Performance Metrics
 
-Plan 01's focused feasibility CTest passed in 0.60 seconds after adding the strict instruction-tail bound. The separate bounded cadence/debt sweeps took about five seconds. Total milestone and canonical-route cost remain unmeasured.
+Plan 01's focused feasibility CTest passed in 0.60 seconds after adding the strict instruction-tail bound. Plan 02's source consumer passed in 0.32 seconds, contract traceability in 0.12 seconds, and the default-off consumer in 0.02 seconds. The separate bounded cadence/debt sweeps took about five seconds. Total milestone and canonical-route cost remain unmeasured.
 
 | Phase | Completed plans | Status |
 |-------|-----------------|--------|
-| 1 | 1/6 | Plan 01 complete; Plan 02 in progress |
+| 1 | 2/6 | Plan 02 complete; Plan 03 next |
 
 ## Accumulated Context
 
@@ -55,6 +55,7 @@ Plan 01's focused feasibility CTest passed in 0.60 seconds after adding the stri
 - Translate button edges at the core's current guest time, then queue STOP_WAKE for a newly pressed control; do not latch GabbaBoy STOP as a permanent halt. Plan 01 confirmed the bootless first VBlank at 131,328 half-dots and the steady cadence at 262,144/4,389 frames/s.
 - Execute a cumulative 140,448-half-dot frame budget across native calls. Carry only request-minus-consumed instruction tail, require tail <48 half-dots, and publish only when the fresh frame timestamp proves the cumulative interval; never synthesize public ticks.
 - Keep source and relocated installed proof, lawful generated ROM, independent oracles, refusal/boundary controls, documentation and current-profile regressions in one phase. All observable verification is agent-owned.
+- Plan 02 added and locally verified the opt-in production adapter/source consumer and a default-off public refusal test. The consumer checks the base generated fixture; all-eight-button, STOP, malformed-load, and boundary behavior remain for Plan 03.
 - CGB, sub-frame APIs, RTC catch-up, persistence, snapshots, other-target/hosted qualification and release/tag/publication remain outside scope. Other workstreams retain their existing stops.
 
 ### Pending Todos
@@ -63,15 +64,15 @@ None outside the selected roadmap.
 
 ### Blockers/Concerns
 
-- No external entry blocker is known for the selected local source route. Plan 01 settled cadence, startup, audio bounds, instruction overshoot/STOP wake, early-stop behavior and the independent generated-ROM oracle; the public adapter and consumer evidence remain to be implemented.
+- No external entry blocker is known for the selected local source route. Plan 01 settled cadence, startup, audio bounds, instruction overshoot/STOP wake, early-stop behavior and the independent generated-ROM oracle. Plan 02 now proves the base fixture through the LibFuturo source consumer; Plan 03 still owns visible input, STOP resumption, and refusal/boundary behavior.
 - Current hosted source/ref/workflow mapping is absent. No hosted result is selected or claimed; do not repeat unchanged discovery or let that gate stop local work.
-- No GabbaBoy implementation or runtime proof exists in LibFuturo yet. Upstream release evidence and source inspection are planning input only.
+- Installed-consumer and canonical runtime proof are not implemented yet. Upstream release evidence and the local source consumer do not qualify a relocated package or other platforms.
 
 ## Session Continuity
 
-Last session: 2026-11-12T15:00:23Z
-Stopped at: Plan 01 complete; Plan 02 public adapter in progress
-Resume file: .planning/workstreams/gabbaboy/phases/01-dmg-public-consumer-qualification/01-02-PLAN.md
+Last session: 2026-11-12T15:31:07Z
+Stopped at: Plan 02 complete; Plan 03 is next
+Resume file: .planning/workstreams/gabbaboy/phases/01-dmg-public-consumer-qualification/01-03-PLAN.md
 **Next actor:** The orchestrator continues the selected workstream autonomously; no maintainer UAT is assigned.
-**Next command:** `$gsd-execute-phase 1 --ws gabbaboy --no-transition` — continue Plan 02's public adapter and source consumer.
-**Context durability:** Milestone scope, requirements, decisions, six plans, source coverage audit, Plan 01 feasibility report and summary, and current position are recorded in this workstream. Plan 01's result is a source feasibility probe, not yet LibFuturo adapter or installed-consumer qualification.
+**Next command:** `$gsd-execute-phase 1 --ws gabbaboy --no-transition` — implement Plan 03's visible input, resumable STOP, refusal, and output-boundary checks.
+**Context durability:** Milestone scope, requirements, decisions, six plans, source coverage audit, Plan 01 feasibility and Plan 02 source-consumer summaries, executable test results, and current position are recorded in this workstream. The source route is qualified for its base generated fixture only; installed-package and canonical acceptance remain outstanding.
