@@ -4129,6 +4129,7 @@ async function runBrowser() {
           const results = page?.results ?? {};
           const names = ["positive", "mismatch"];
           const module = window.Module;
+          const host = window.LibFuturoHost?.report?.();
           return {
             complete: document.body?.dataset.complete ?? null,
             result: document.body?.dataset.result ?? null,
@@ -4149,6 +4150,8 @@ async function runBrowser() {
             module_runtime_initialized: typeof module?.runtimeInitialized === "boolean"
               ? module.runtimeInitialized : null,
             main_export_present: typeof module?._main === "function",
+            module_utf8_to_string_present: typeof module?.UTF8ToString === "function",
+            profile_validation_failure: host?.profile_validation_failure ?? null,
           };
         })()`,
         returnByValue: true,
@@ -4173,6 +4176,8 @@ async function runBrowser() {
           module_called_run: pageState?.module_called_run ?? null,
           module_runtime_initialized: pageState?.module_runtime_initialized ?? null,
           main_export_present: pageState?.main_export_present ?? null,
+          module_utf8_to_string_present: pageState?.module_utf8_to_string_present ?? null,
+          profile_validation_failure: pageState?.profile_validation_failure ?? null,
         },
       };
       throw error;
