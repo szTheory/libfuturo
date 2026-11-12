@@ -1,15 +1,16 @@
 ---
 phase: "7"
 slug: "pal-browser-qualification-and-guidance"
-status: draft
-nyquist_compliant: false
+status: complete
+nyquist_compliant: true
 wave_0_complete: true
 created: "2026-11-12"
+completed: "2026-11-12"
 ---
 
 # Phase 7 — Validation Strategy
 
-> Per-phase validation contract for feedback sampling during execution. This is planned coverage; no Phase 7 tests or browser routes have run.
+> Phase 7 validation record. All planned task checks have passing automated evidence; the local final route is qualified for its exact pinned consumer and browser scope.
 
 ## Test Infrastructure
 
@@ -17,32 +18,32 @@ created: "2026-11-12"
 |----------|-------|
 | **Framework** | Existing Node.js built-in `node:test`; relocated C/Wasm consumer and pinned Chrome through the existing Emscripten/CDP route |
 | **Config file** | None for Node test runner; existing canonical script owns route pins |
-| **Quick run command** | `node --test tests/browser/battery-save-contract.test.mjs tests/browser/profile-contract.test.mjs tests/browser/qualification.test.mjs` |
+| **Quick run command** | `node --test tests/browser/battery-save-contract.test.mjs tests/browser/profile-contract.test.mjs tests/browser/qualification.test.mjs tests/browser/browser-docs-contract.test.mjs tests/browser/workflow-contract.test.mjs` |
 | **Full suite command** | `./scripts/check-browser-package.sh` — one final unfiltered route after final relevant source/docs commit |
-| **Estimated runtime** | Target under 30 seconds for quick Node feedback, to be measured on Phase 7 source. Phase 6's final five-file group took 13.42 seconds; the historical full route took about 152 seconds. These are historical local measurements, not current or hosted results. |
+| **Measured runtime** | The five-file quick group passed 307/307 in 6.30 seconds (`duration_ms: 6296.55`) on the completed Phase 7 source. It meets the 30-second target. The final local browser route took 155.79 seconds; hosted queue/run timing is unavailable. |
 
 ## Sampling Rate
 
-- **Before each task commit:** Run the task's smallest relevant Node command; use the quick group when storage, profile selection and report aggregation cross boundaries. Run the required focused browser check after fast contracts pass.
-- **After Wave 1:** Node profile/report contracts plus one focused `host-tracer` diagnostic establish runtime profile capture; later mutation-only edits require the relevant Node rerun, not another unchanged browser run.
-- **After Wave 2:** Quick contracts plus one focused `host-saves` diagnostic establish the full compatibility journey. Diagnose failures with targeted checks and bounded retests after fixes.
-- **After Wave 3 / before phase verification:** The five-file Node group and final source/docs commit precede one final no-argument canonical route. Do not repeat the full route merely for bookkeeping or unchanged evidence.
-- **Max feedback latency:** Target 30 seconds for quick contracts; record actual latency before changing the target. Package/browser commands are slower integration checks and use the existing bounded process/route timeouts.
+- **Before each task commit:** The planned focused Node commands passed. Focused browser checks followed their fast contracts: `host-tracer` after Wave 1 and `host-saves` after Wave 2.
+- **After Wave 1:** Profile/report contracts and the relocated `host-tracer` diagnostic passed; the observed sequence was NTSC → PAL → NTSC.
+- **After Wave 2:** Storage/profile/report contracts passed 287/287 and the relocated `host-saves` journey passed, including the privacy scan and old-save choices.
+- **After Wave 3 / before phase verification:** The five-file Node group passed 307/307; one final no-argument canonical route passed all eight scenarios on attempt one at the exact committed source.
+- **Max feedback latency:** Target 30 seconds for quick contracts; the measured five-file suite took 6.30 seconds. The 155.79-second package/browser route is an integration check, not quick feedback.
 
 ## Per-Task Verification Map
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 07-01-01 | 01 | 1 | VERIFY-04 | T-07-01, T-07-02 | Runtime-selected profile pairs survive strict report validation/projection independently of package declaration | Node contracts + focused relocated CDP | `node --test tests/browser/profile-contract.test.mjs tests/browser/qualification.test.mjs`; `bash scripts/check-browser-host-worktree.sh host-tracer` | Existing files | ⬜ pending |
-| 07-01-02 | 01 | 1 | VERIFY-04 | T-07-01, T-07-02 | Each scenario rejects absent/incorrect profile evidence; tracer order and sanitizer controls reject false/unsafe claims | Node one-fault mutations | `node --test tests/browser/profile-contract.test.mjs tests/browser/qualification.test.mjs` | Existing files | ⬜ pending |
-| 07-02-01 | 02 | 2 | HOST-09, VERIFY-04 | T-07-03, T-07-04, T-07-05 | Valid historical identity refuses before import; trusted no-save play preserves full old row with no replacement/acknowledgment | Node storage/profile/report contracts and mandatory-field mutations | `node --test tests/browser/battery-save-contract.test.mjs tests/browser/profile-contract.test.mjs tests/browser/qualification.test.mjs` | Existing files | ⬜ pending |
-| 07-02-02 | 02 | 2 | HOST-09, VERIFY-04 | T-07-03, T-07-04, T-07-05 | Confirmed selected deletion preserves independent row; current save/readback reloads before advance; private data stays in-page | Node mutations + focused real IndexedDB/CDP | `node --test tests/browser/battery-save-contract.test.mjs tests/browser/profile-contract.test.mjs tests/browser/qualification.test.mjs`; `bash scripts/check-browser-host-worktree.sh host-saves` | Existing files | ⬜ pending |
-| 07-03-01 | 03 | 3 | DOC-03, VERIFY-04 | T-07-07 | Guide matches exact profiles, bounds, compatibility choices and evidence limits; mutations catch broadened/stale guidance | Node docs/workflow and regression contracts | `node --test tests/browser/battery-save-contract.test.mjs tests/browser/profile-contract.test.mjs tests/browser/qualification.test.mjs tests/browser/browser-docs-contract.test.mjs tests/browser/workflow-contract.test.mjs` | Existing files | ⬜ pending |
-| 07-03-02 | 03 | 3 | HOST-09, VERIFY-04, DOC-03 | T-07-06, T-07-07, T-07-08 | Exact clean committed source, all eight attempt-one scenarios, relocated artifacts, profile/output/save/privacy evidence and honest hosted boundary | Canonical package + installed consumer + pinned-browser aggregate | `./scripts/check-browser-package.sh` | Existing script; evidence record created by task | ⬜ pending |
+| 07-01-01 | 01 | 1 | VERIFY-04 | T-07-01, T-07-02 | Runtime-selected profile pairs survive strict report validation/projection independently of package declaration | Node contracts + focused relocated CDP | `node --test tests/browser/profile-contract.test.mjs tests/browser/qualification.test.mjs`; `bash scripts/check-browser-host-worktree.sh host-tracer` | Existing files | ✅ passed — profile contracts and relocated tracer; observed NTSC→PAL→NTSC in [07-01 summary](07-01-SUMMARY.md) and [browser report](../../../../../build/browser-host-worktree/host-tracer-20261112T063710Z-36726/browser-report.json) |
+| 07-01-02 | 01 | 1 | VERIFY-04 | T-07-01, T-07-02 | Each scenario rejects absent/incorrect profile evidence; tracer order and sanitizer controls reject false/unsafe claims | Node one-fault mutations | `node --test tests/browser/profile-contract.test.mjs tests/browser/qualification.test.mjs` | Existing files | ✅ passed — missing, malformed, crossed, extra, reordered and unsafe-field mutations; [07-01 summary](07-01-SUMMARY.md) |
+| 07-02-01 | 02 | 2 | HOST-09, VERIFY-04 | T-07-03, T-07-04, T-07-05 | Valid historical identity refuses before import; trusted no-save play preserves full old row with no replacement/acknowledgment | Node storage/profile/report contracts and mandatory-field mutations | `node --test tests/browser/battery-save-contract.test.mjs tests/browser/profile-contract.test.mjs tests/browser/qualification.test.mjs` | Existing files | ✅ passed — valid historical row, build-only refusal, trusted no-save play and preserved row; [07-02 summary](07-02-SUMMARY.md) |
+| 07-02-02 | 02 | 2 | HOST-09, VERIFY-04 | T-07-03, T-07-04, T-07-05 | Confirmed selected deletion preserves independent row; current save/readback reloads before advance; private data stays in-page | Node mutations + focused real IndexedDB/CDP | `node --test tests/browser/battery-save-contract.test.mjs tests/browser/profile-contract.test.mjs tests/browser/qualification.test.mjs`; `bash scripts/check-browser-host-worktree.sh host-saves` | Existing files | ✅ passed — contracts 287/287; relocated save route and privacy scan passed; [07-02 summary](07-02-SUMMARY.md) |
+| 07-03-01 | 03 | 3 | DOC-03, VERIFY-04 | T-07-07 | Guide matches exact profiles, bounds, compatibility choices and evidence limits; mutations catch broadened/stale guidance | Node docs/workflow and regression contracts | `node --test tests/browser/battery-save-contract.test.mjs tests/browser/profile-contract.test.mjs tests/browser/qualification.test.mjs tests/browser/browser-docs-contract.test.mjs tests/browser/workflow-contract.test.mjs` | Existing files | ✅ passed — final five-file group 307/307; [07-03 summary](07-03-SUMMARY.md) |
+| 07-03-02 | 03 | 3 | HOST-09, VERIFY-04, DOC-03 | T-07-06, T-07-07, T-07-08 | Exact clean committed source, all eight attempt-one scenarios, relocated artifacts, profile/output/save/privacy evidence and honest hosted boundary | Canonical package + installed consumer + pinned-browser aggregate | `./scripts/check-browser-package.sh` | Existing script; evidence record created by task | ✅ passed — 8/8 on attempt one, source `66e849c`, `qualification-pass`; [final route evidence](evidence/07-final-route.md) |
 
-*Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky. No row is an execution result until the agent records fresh evidence.*
+*Status: ✅ green · ❌ red · ⚠️ flaky. Rows link to the phase's recorded execution evidence.*
 
-The no-argument script rejects every untracked file. Plan 07-03 therefore uses a clean temporary verification clone at the exact final source SHA/tree, preserving unrelated files in the shared checkout. Focused worktree-helper reports remain diagnostic snapshots. Final acceptance must inspect all eight child results and the strict aggregate; a selected-scenario pass cannot substitute for it.
+The no-argument script rejects every untracked file. Plan 07-03 therefore used a clean temporary verification clone at the exact final source SHA/tree, preserving unrelated files in the shared checkout. Focused worktree-helper reports remain diagnostic snapshots. The final aggregate and all eight child reports passed; no scenario retry occurred. The first candidate's aggregate failed on missing package profile-set wiring, which was fixed and requalified at `66e849c`; details are in the [final route evidence](evidence/07-final-route.md).
 
 ## Required Failure Controls
 
@@ -55,7 +56,7 @@ The no-argument script rejects every untracked file. Plan 07-03 therefore uses a
 
 ## Wave 0 Requirements
 
-Existing infrastructure covers all phase requirements. All referenced test files, route scripts and browser/store seams already exist; no framework install, scaffold, new dependency or product test API is required. Plans 07-01 and 07-02 add the new required observations, fixtures and mutation cases before accepting their behavior; Plan 07-03 extends the existing docs contract.
+Existing infrastructure covers all phase requirements. All referenced test files, route scripts and browser/store seams already exist; no framework install, scaffold, new dependency or product test API was required. Plans 07-01 and 07-02 added required observations, fixtures and mutation cases; Plan 07-03 extended the existing docs contract.
 
 - [x] Ground all automated command paths in existing files.
 - [x] Map every task and HOST-09/VERIFY-04/DOC-03 to automated verification.
@@ -72,9 +73,9 @@ All in-scope phase behaviors have automated verification. No maintainer-run UAT 
 - [x] Sampling continuity: every task has automated feedback.
 - [x] Wave 0 covers all infrastructure references.
 - [x] No watch-mode flags or scenario retries.
-- [ ] Current-source feedback latency measured against the 30-second target.
-- [ ] Focused actual-browser profile and full save-choice journeys pass.
-- [ ] Final exact-source unfiltered canonical aggregate passes with all required controls.
-- [ ] `nyquist_compliant: true` set after implementation evidence and validation review.
+- [x] Current-source feedback latency measured at 6.30 seconds against the 30-second target.
+- [x] Focused actual-browser profile and full save-choice journeys pass.
+- [x] Final exact-source unfiltered canonical aggregate passes with all required controls.
+- [x] `nyquist_compliant: true` set after implementation evidence and validation review.
 
-**Approval:** Pending execution and validation review. `status: draft` and `nyquist_compliant: false` deliberately prevent this strategy from being mistaken for completed qualification.
+**Validation review:** Complete. All six planned task checks are covered by passing automated evidence, and the exact-source local aggregate passed. No in-scope behavior requires maintainer UAT. Hosted CI remains pending exact source/ref/workflow authorization; branch-protection enforcement remains unverified. Those external boundaries are recorded in [final route evidence](evidence/07-final-route.md) and are not represented as local validation failures.
