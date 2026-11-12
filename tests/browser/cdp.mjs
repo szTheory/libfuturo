@@ -147,7 +147,7 @@ class CdpConnection {
   }
 }
 
-function expectedScenarioResults(packageInfo, browserPayload, scenario) {
+function expectedScenarioResults(packageInfo, browserPayload, scenario, runtimeSelectedProfile = null) {
   if (!browserPayload || !browserPayload.results || !browserPayload.failures) {
     throw new Error("browser page did not return the expected result envelope");
   }
@@ -175,7 +175,11 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         mismatch.content_accessed !== false) {
       throw new Error("mismatched identity was not refused before content access");
     }
-    return { positive, mismatch };
+    return {
+      positive,
+      mismatch,
+      selected_profiles: [{ profile: positive.profile, configuration: positive.configuration }],
+    };
   }
   if (scenario === "host-tracer") {
     const tracer = browserPayload.results.tracer;
@@ -206,7 +210,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         tracer.returned_ntsc?.canvas_oracle !== "pass") {
       throw new Error("installed browser host tracer failed its public-core boundary checks");
     }
-    return { tracer };
+    return { tracer, selected_profiles: tracer.selected_profiles };
   }
   if (scenario === "host-content") {
     const content = browserPayload.results.content;
@@ -265,7 +269,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         !Number.isFinite(content.audio_graph_rms) || content.audio_graph_rms <= 0) {
       throw new Error("installed browser content scenario failed refusal, retry, privacy, or lifecycle checks");
     }
-    return { content };
+    return { content, selected_profiles: [runtimeSelectedProfile] };
   }
   if (scenario === "host-input") {
     const input = browserPayload.results.input;
@@ -281,7 +285,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         input.no_hidden_catch_up !== true) {
       throw new Error("installed browser input scenario failed cadence, mapping, release, or hidden-state checks");
     }
-    return { input };
+    return { input, selected_profiles: [runtimeSelectedProfile] };
   }
   if (scenario === "host-input-audio") {
     const audio = browserPayload.results.audio;
@@ -300,7 +304,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         audio.no_auto_resume !== true || audio.explicit_resume_advanced !== true) {
       throw new Error("installed browser audio scenario failed activation, PCM, queue, or interruption checks");
     }
-    return { audio };
+    return { audio, selected_profiles: [runtimeSelectedProfile] };
   }
   if (scenario === "host-lifecycle") {
     const lifecycle = browserPayload.results.lifecycle;
@@ -320,7 +324,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
         !lifecycle.bfcache_not_restored_reasons.includes("BackForwardCacheDisabledForDelegate")) {
       throw new Error("installed browser lifecycle scenario failed hidden, pagehide, or teardown assertions");
     }
-    return { lifecycle };
+    return { lifecycle, selected_profiles: [runtimeSelectedProfile] };
   }
   if (scenario === "host-saves") {
     const saves = browserPayload.results.saves;
@@ -354,7 +358,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
       throw new Error("installed browser save scenario failed native storage, refusal, deletion, or privacy assertions: " +
         missingNativeControls.join(", "));
     }
-    return { saves };
+    return { saves, selected_profiles: [runtimeSelectedProfile] };
   }
   if (scenario === "host-ui") {
     const ui = browserPayload.results.ui;
@@ -372,7 +376,7 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario) {
     if (!ui || ui.result !== "pass" || failed.length > 0) {
       throw new Error("installed browser UI scenario failed checks: " + failed.join(", "));
     }
-    return { ui };
+    return { ui, selected_profiles: [runtimeSelectedProfile] };
   }
   throw new Error(`unsupported pinned browser scenario: ${scenario}`);
 }
@@ -4428,6 +4432,18 @@ async function runBrowser() {
         path.dirname(reportPath),
       );
     }
+    let runtimeSelectedProfile = null;
+    if (scenario !== "identity" && scenario !== "host-tracer") {
+      const hostSnapshot = await evaluate(cdp, "window.LibFuturoHost?.report?.() ?? null");
+      if (!hostSnapshot || typeof hostSnapshot.active_profile_id !== "string" ||
+          typeof hostSnapshot.active_configuration_id !== "string") {
+        throw new Error("browser host did not expose its selected profile after the scenario");
+      }
+      runtimeSelectedProfile = {
+        profile: hostSnapshot.active_profile_id,
+        configuration: hostSnapshot.active_configuration_id,
+      };
+    }
     await delay(200);
     await Promise.all([...pendingBodyReads]);
     await delay(100);
@@ -4453,7 +4469,9 @@ async function runBrowser() {
     if (finalizePrivacy) finalizePrivacy();
     result.served_artifact_hashes = Object.fromEntries(observedResponseHashes);
     result.page_results = pagePayload.results;
-    result.scenarios = expectedScenarioResults(packageInfo, pagePayload, scenario);
+    result.scenarios = expectedScenarioResults(
+      packageInfo, pagePayload, scenario, runtimeSelectedProfile,
+    );
     result.status = "browser-pass";
     result.elapsed_seconds = Math.round((Date.now() - started) / 100) / 10;
     return result;

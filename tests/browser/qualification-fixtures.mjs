@@ -241,6 +241,10 @@ function scenarioEvidence(scenario) {
 }
 
 export function browserReportFor(scenario, consumer, env = browserEnv) {
+  const scenarios = scenarioEvidence(scenario);
+  scenarios.selected_profiles = scenario === "host-tracer"
+    ? structuredClone(scenarios.tracer.selected_profiles)
+    : [{ profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-battery-diagnostic" }];
   return {
     schema_version: 2,
     status: "browser-pass",
@@ -291,7 +295,7 @@ export function browserReportFor(scenario, consumer, env = browserEnv) {
       wasm_sha256: consumer.consumer.wasm_sha256,
       link_command: consumer.consumer.link_command,
     },
-    scenarios: scenarioEvidence(scenario),
+    scenarios,
   };
 }
 

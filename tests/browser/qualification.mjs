@@ -613,6 +613,17 @@ function scenarioEvidenceErrors(scenario, browserReport) {
     }
   }
 
+  const expectedSelectedProfiles = scenario === "host-tracer"
+    ? SELECTED_PROFILE_SEQUENCE
+    : [SUPPORTED_PROFILE_CONFIGURATIONS[0]];
+  if (!exactProfilePairs(evidence.selected_profiles, expectedSelectedProfiles)) {
+    errors.push(`${scenario} selected_profiles must match its exact runtime-selected profile sequence`);
+  }
+  if (scenario === "host-tracer" &&
+      JSON.stringify(evidence.selected_profiles) !== JSON.stringify(evidence.tracer?.selected_profiles)) {
+    errors.push("host-tracer common selected_profiles must match its independently observed transition sequence");
+  }
+
   if (scenario === "identity") {
     const positive = evidence.positive;
     const mismatch = evidence.mismatch;
@@ -927,6 +938,9 @@ function embeddedScenarioReport(browserReport) {
         }
       }
     }
+    sanitizedScenarios.selected_profiles = projectArray(
+      scenarios.selected_profiles, ["profile", "configuration"],
+    );
   }
   const safeReport = {
     schema_version: browserReport.schema_version,
