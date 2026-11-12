@@ -501,25 +501,25 @@
 
   function persistBatterySnapshot(payload) {
     if (!state.profile?.mediaSupported) return;
-    const generation = state.generation;
     if (state.save.writeInFlight) {
       state.save.queuedPayload = payload;
       return;
     }
     if (!state.save.store || !state.save.identity || state.save.status === "refused") return;
+    const store = state.save.store;
+    const identity = state.save.identity;
+    const isCurrentSave = () => state.save.store === store && state.save.identity === identity;
     state.save.writeInFlight = true;
     setSaveStatus("saving");
     updateControls();
-    void state.save.store.replace(
-      state.save.identity, payload, state.save.expectedRevision,
-    ).then(result => {
-      if (generation !== state.generation) return;
+    void store.replace(identity, payload, state.save.expectedRevision).then(result => {
+      if (!isCurrentSave()) return;
       state.save.expectedRevision = result.revision;
       state.save.acknowledgedRevision = result.revision;
       state.save.recordPresent = true;
       setSaveStatus("saved", `Battery save revision ${result.revision} saved.`);
     }).catch(error => {
-      if (generation !== state.generation) return;
+      if (!isCurrentSave()) return;
       const status = error?.code === "conflict" || error?.code === "uncertain"
         ? error.code
         : error?.code === "unavailable" ? "unavailable" : "failed";
@@ -531,7 +531,7 @@
             ? "Battery saves are unavailable; guest play continues without persistence."
             : "Battery save failed; guest play continues and the previous save remains acknowledged.");
     }).finally(() => {
-      if (generation !== state.generation) return;
+      if (!isCurrentSave()) return;
       state.save.writeInFlight = false;
       const queued = state.save.queuedPayload;
       state.save.queuedPayload = null;
