@@ -1909,6 +1909,11 @@ test("host-saves preserves only fixed IndexedDB transaction events on a stalled 
   assert.match(probe, /\[IDBObjectStore\.prototype, "put", "put"\]/);
   assert.match(probe, /push\(kind \+ ":issued"\)/);
   assert.match(probe, /push\(kind \+ ":success"\)/);
+  assert.match(probe, /for \(const method of \["lookup", "validate", "replace"\]\)/);
+  assert.match(probe, /push\("store:" \+ method \+ ":issued"\)/);
+  assert.match(probe, /push\("store:" \+ method \+ ":resolved"\)/);
+  assert.match(probe, /push\("store:" \+ method \+ ":rejected"\)/);
+  assert.match(probe, /window\.LibFuturoBatterySaves/);
   assert.match(route, /installHostSavesDatabaseProbe\(cdp\)/);
   assert.match(route, /const indexedDbEvents = await evaluate\(cdp,/);
   assert.match(route, /indexeddb_events:\s*\$\{JSON\.stringify\(indexedDbEvents\)\}/);

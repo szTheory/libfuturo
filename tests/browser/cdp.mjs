@@ -2411,6 +2411,38 @@ async function installHostSavesDatabaseProbe(cdp) {
       return true;
     };
     const factory = Object.getPrototypeOf(indexedDB);
+    const saveApi = window.LibFuturoBatterySaves;
+    const createStoreDescriptor = saveApi &&
+      Object.getOwnPropertyDescriptor(saveApi, "createStore");
+    if (!createStoreDescriptor || typeof createStoreDescriptor.value !== "function" ||
+        !createStoreDescriptor.configurable) return false;
+    const createStore = createStoreDescriptor.value;
+    Object.defineProperty(saveApi, "createStore", { ...createStoreDescriptor, value: function(...args) {
+      const store = Reflect.apply(createStore, this, args);
+      for (const method of ["lookup", "validate", "replace"]) {
+        const original = store[method];
+        if (typeof original !== "function") return store;
+        store[method] = function(...methodArgs) {
+          push("store:" + method + ":issued");
+          let result;
+          try {
+            result = Reflect.apply(original, this, methodArgs);
+          } catch (error) {
+            push("store:" + method + ":rejected");
+            throw error;
+          }
+          return Promise.resolve(result).then(value => {
+            push("store:" + method + ":resolved");
+            return value;
+          }, error => {
+            push("store:" + method + ":rejected");
+            throw error;
+          });
+        };
+      }
+      return store;
+    }});
+    originals.push([saveApi, "createStore", createStoreDescriptor]);
     for (const [owner, key, kind] of [
       [factory, "open", "open"],
       [IDBDatabase.prototype, "transaction", "transaction"],
@@ -3031,6 +3063,10 @@ async function runHostSaves(cdp, browserCdp, targetId, localOrigin, packageInfo,
     }
     const fixturePath = path.join(inputDir, `host-saves-${randomBytes(12).toString("hex")}-private.a78`);
     writeFileSync(fixturePath, fixtureBytes, { mode: 0o600 });
+    const databaseProbeInstalled = await installHostSavesDatabaseProbe(cdp);
+    if (databaseProbeInstalled !== true) {
+      throw new Error("host-saves could not install its bounded IndexedDB event probe");
+    }
     await setInputFile(cdp, fixturePath);
     const loaded = await waitForValue(cdp, "window.LibFuturoHost.report()",
       value => value.last_selection === "loaded" && !value.file_read_pending,
@@ -3041,10 +3077,6 @@ async function runHostSaves(cdp, browserCdp, targetId, localOrigin, packageInfo,
     }
     const initialMediaGeneration = await evaluate(cdp,
       "(BigInt(Module._lfweb_media_generation_high()) << 32n | BigInt(Module._lfweb_media_generation_low())).toString()");
-    const databaseProbeInstalled = await installHostSavesDatabaseProbe(cdp);
-    if (databaseProbeInstalled !== true) {
-      throw new Error("host-saves could not install its bounded IndexedDB event probe");
-    }
 
     await installBatteryOraclePause(cdp, 1);
     await clickTrusted(cdp, "#start-session");
