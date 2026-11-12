@@ -557,6 +557,29 @@ test("rejects single-field mutations across source, runner, build, browser, and 
   }
 });
 
+test("binds the licensed battery fixture to the current core without changing its own provenance", () => {
+  const report = consumerReport();
+  assert.equal(report.package.core_source_revision,
+    "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a");
+  assert.equal(report.save_fixture_metadata.core_source_revision,
+    report.package.core_source_revision);
+  assert.deepEqual({
+    source_path: report.save_fixture_metadata.source_path,
+    manifest_path: report.save_fixture_metadata.manifest_path,
+    fixture_source_commit: report.save_fixture_metadata.fixture_source_commit,
+    bytes: report.save_fixture_metadata.bytes,
+    sha256: report.save_fixture_metadata.sha256,
+    license: report.save_fixture_metadata.license,
+  }, {
+    source_path: "tests/diag/battery.a78",
+    manifest_path: "tests/roms/manifest.txt",
+    fixture_source_commit: "4642ded6d026f456acf798a43efb081b76987018",
+    bytes: 16512,
+    sha256: "10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4",
+    license: "MIT",
+  });
+});
+
 test("rejects profile-set and PAL host-tracer mutation controls", async t => {
   const fixture = await makePassingRun(t);
   const profileSet = [
