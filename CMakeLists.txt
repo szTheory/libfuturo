@@ -1326,6 +1326,10 @@ set(_muhtari_archive_argument "")
 if(LIBFUTURO_ENABLE_MUHTARI)
   set(_muhtari_archive_argument "$<TARGET_FILE:muhtari>")
 endif()
+set(_gabbaboy_archive_argument "")
+if(LIBFUTURO_ENABLE_GABBABOY)
+  set(_gabbaboy_archive_argument "$<TARGET_FILE:gabbaboy_core>")
+endif()
 add_test(
   NAME oracle_negative_control
   COMMAND "${CMAKE_COMMAND}"
@@ -1561,15 +1565,24 @@ add_test(
     "-DMUHTARI_SOURCE_DIR=${muhtari_SOURCE_DIR}"
     "-DMUHTARI_REVISION=${_muhtari_verified_revision}"
     "-DMUHTARI_ARCHIVE=${_muhtari_archive_argument}"
+    "-DLIBFUTURO_GABBABOY_ENABLED=${LIBFUTURO_ENABLE_GABBABOY}"
+    "-DGABBABOY_SOURCE_DIR=${gabbaboy_SOURCE_DIR}"
+    "-DGABBABOY_REVISION=${_gabbaboy_verified_revision}"
+    "-DGABBABOY_ARCHIVE=${_gabbaboy_archive_argument}"
     "-DCOMPILER_ID=${CMAKE_C_COMPILER_ID}"
     "-DCOMPILER_VERSION=${CMAKE_C_COMPILER_VERSION}"
     "-DTARGET_PROFILE=${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}-${CMAKE_OSX_ARCHITECTURES}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckInstrumentationScope.cmake"
 )
 file(APPEND "${_required_tests}" "instrumentation_scope\n")
+if(LIBFUTURO_ENABLE_GABBABOY)
+  set(_instrumentation_expected_units 24)
+else()
+  set(_instrumentation_expected_units 23)
+endif()
 set_tests_properties(instrumentation_scope PROPERTIES
   PASS_REGULAR_EXPRESSION
-    "instrumentation_scope: controls=10 actual_units=23 normal_archives=clean assertion-complete=true result=pass"
+    "instrumentation_scope: controls=10 actual_units=${_instrumentation_expected_units} normal_archives=clean assertion-complete=true result=pass"
   TIMEOUT 15
 )
 add_test(

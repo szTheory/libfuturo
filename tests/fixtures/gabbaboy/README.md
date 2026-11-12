@@ -7,6 +7,7 @@ These ROM-only images are emitted by [`gabbaboy_fixture.h`](../../installed-cons
 - Authored for this project; 32 KiB, ROM-only, no external RAM, bootless DMG header.
 - The header checksum is computed by the builder. No commercial game bytes, boot ROM, copyrighted logo, external assembler, or copied GabbaBoy implementation is used.
 - The probe uses GabbaBoy v0.3.0 at [`a3f3390451f9a893aa47475f15a722ada86daaa6`](https://github.com/szTheory/gabbaboy/tree/a3f3390451f9a893aa47475f15a722ada86daaa6). The upstream source is MIT licensed; retain its `LICENSE` and `THIRD-PARTY-NOTICES.md` with any linked distribution. This fixture does not incorporate upstream implementation code.
+- The opt-in installed package places these notices at `share/licenses/gabbaboy/LICENSE` and `share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md`; its package-resolution and retained-artifact checks verify both files.
 - The fixture builder and test code are original project files and follow the repository's license policy.
 
 ## Generated image identities

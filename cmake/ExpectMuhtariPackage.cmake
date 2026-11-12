@@ -23,6 +23,26 @@ set(_override_build "${_scratch_root}/override-build")
 set(_override_source "${_scratch_root}/muhtari-source-override")
 file(MAKE_DIRECTORY "${_scratch_root}" "${_consumer_source}" "${_override_source}")
 
+file(STRINGS "${PACKAGE_SOURCE_BUILD}/CMakeCache.txt" _gabbaboy_option
+  REGEX "^LIBFUTURO_ENABLE_GABBABOY:BOOL=")
+if(_gabbaboy_option STREQUAL "LIBFUTURO_ENABLE_GABBABOY:BOOL=ON")
+  set(_package_gabbaboy_enabled ON)
+  foreach(_key IN ITEMS VERSION SOURCE_REVISION)
+    file(STRINGS "${PACKAGE_SOURCE_BUILD}/CMakeCache.txt" _value_line
+      REGEX "^LIBFUTURO_GABBABOY_CONFIGURED_${_key}:INTERNAL=")
+    if(NOT _value_line MATCHES
+        "^LIBFUTURO_GABBABOY_CONFIGURED_${_key}:INTERNAL=(.*)$")
+      message(FATAL_ERROR
+        "muhtari_package_modes: enabled package has no verified GabbaBoy ${_key}")
+    endif()
+    set(_package_gabbaboy_${_key} "${CMAKE_MATCH_1}")
+  endforeach()
+else()
+  set(_package_gabbaboy_enabled OFF)
+  set(_package_gabbaboy_VERSION "")
+  set(_package_gabbaboy_SOURCE_REVISION "")
+endif()
+
 function(run_checked label timeout_seconds)
   execute_process(
     COMMAND ${ARGN}
@@ -39,12 +59,21 @@ function(run_checked label timeout_seconds)
   set(_stderr "${_stderr}" PARENT_SCOPE)
 endfunction()
 
-function(run_core_identity_conflict core_name install_prefix expected_muhtari)
+function(run_core_identity_conflict core_name install_prefix expected_muhtari
+    expected_gabbaboy)
   set(_conflict_build "${_scratch_root}/${core_name}-conflict-build")
+  set(_gabbaboy_expected_args
+    "-DEXPECTED_GABBABOY_ENABLED=${expected_gabbaboy}")
+  if(expected_gabbaboy)
+    list(APPEND _gabbaboy_expected_args
+      "-DEXPECTED_GABBABOY_VERSION=${_package_gabbaboy_VERSION}"
+      "-DEXPECTED_GABBABOY_SOURCE_REVISION=${_package_gabbaboy_SOURCE_REVISION}")
+  endif()
   execute_process(
     COMMAND "${CMAKE_COMMAND}" -S "${_consumer_source}" -B "${_conflict_build}"
       "-DEXPECTED_INSTALL_PREFIX=${install_prefix}"
       "-DEXPECTED_MUHTARI_ENABLED=${expected_muhtari}"
+      ${_gabbaboy_expected_args}
       "-DLIBFUTURO_PRELOADED_CORE_CONFLICT=${core_name}"
       "-DCMAKE_BUILD_TYPE=Debug"
       "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
@@ -124,18 +153,24 @@ file(COPY_FILE "${PROJECT_ROOT}/tests/installed-consumer/CMakeLists.txt"
   "${_consumer_source}/CMakeLists.txt")
 file(COPY_FILE "${PROJECT_ROOT}/tests/installed-consumer/muhtari_disabled.c"
   "${_consumer_source}/muhtari_disabled.c")
+file(COPY_FILE "${PROJECT_ROOT}/tests/installed-consumer/gabbaboy_disabled.c"
+  "${_consumer_source}/gabbaboy_disabled.c")
 foreach(_consumer_source_file IN ITEMS
     nesturbator_session.c nesturbator_load.c nesturbator_save_fixture.h
     nesturbator_save_oracle.h muhtari_session.c muhtari_fixture.h
-    muhtari_oracle.h muhtari_save.c muhtari_save_oracle.h)
+    muhtari_oracle.h muhtari_save.c muhtari_save_oracle.h
+    gabbaboy_session.c gabbaboy_fixture.h gabbaboy_oracle.h)
   file(COPY_FILE
     "${PROJECT_ROOT}/tests/installed-consumer/${_consumer_source_file}"
     "${_consumer_source}/${_consumer_source_file}")
 endforeach()
+file(COPY_FILE "${PROJECT_ROOT}/cmake/ExpectGabbaBoyOracleFailure.cmake"
+  "${_consumer_source}/ExpectGabbaBoyOracleFailure.cmake")
 run_checked("default-off downstream configure" 60
   "${CMAKE_COMMAND}" -S "${_consumer_source}" -B "${_consumer_build}"
   "-DEXPECTED_INSTALL_PREFIX=${_install_prefix}"
   -DEXPECTED_MUHTARI_ENABLED=OFF
+  -DEXPECTED_GABBABOY_ENABLED=OFF
   -DLIBFUTURO_CONSUMER_PACKAGE_ONLY=ON)
 run_checked("default-off downstream build" 60
   "${CMAKE_COMMAND}" --build "${_consumer_build}"
@@ -153,7 +188,7 @@ if(_consumer_marker EQUAL -1)
     "muhtari_package_modes: downstream default-off consumer marker is missing\n${_consumer_output}")
 endif()
 
-run_core_identity_conflict(nesturbator "${_install_prefix}" OFF)
+run_core_identity_conflict(nesturbator "${_install_prefix}" OFF OFF)
 
 # Reuse the current enabled build's selected artifacts to verify that a
 # preloaded Muhtari target cannot substitute another archive either.
@@ -177,10 +212,14 @@ run_checked("enabled package configure from a pipe-containing prefix" 60
   -B "${_scratch_root}/pipe-prefix-consumer-build"
   "-DEXPECTED_INSTALL_PREFIX=${_enabled_prefix}"
   -DEXPECTED_MUHTARI_ENABLED=ON
+  "-DEXPECTED_GABBABOY_ENABLED=${_package_gabbaboy_enabled}"
+  "-DEXPECTED_GABBABOY_VERSION=${_package_gabbaboy_VERSION}"
+  "-DEXPECTED_GABBABOY_SOURCE_REVISION=${_package_gabbaboy_SOURCE_REVISION}"
   "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
   "-DCMAKE_OSX_ARCHITECTURES=${PACKAGE_OSX_ARCHITECTURES}"
   "-DCMAKE_OSX_SYSROOT=${PACKAGE_OSX_SYSROOT}")
-run_core_identity_conflict(muhtari "${_enabled_prefix}" ON)
+run_core_identity_conflict(muhtari "${_enabled_prefix}" ON
+  "${_package_gabbaboy_enabled}")
 
 execute_process(COMMAND date +%s OUTPUT_VARIABLE _override_start
   OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE _date_result)

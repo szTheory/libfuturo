@@ -140,7 +140,7 @@ endfunction()
 
 function(assert_no_normal_compile_sanitizers json record_count)
   set(_normal_targets libfuturo nesturbator nesturbator_cpu
-    muhtari muhtari_objs muhtari_cpu muhtari_cartdb)
+    muhtari muhtari_objs muhtari_cpu muhtari_cartdb gabbaboy_core)
   if(record_count GREATER 0)
     math(EXPR _last_index "${record_count} - 1")
     foreach(_index RANGE 0 ${_last_index})
@@ -394,7 +394,7 @@ function(run_actual)
       BUILD_DIR SCOPE_OUTPUT LIBFUTURO_ARCHIVE NESTURBATOR_ARCHIVE
       INSTRUMENTED_ARCHIVE NM_TOOL CORPUS_LINK_COMMAND CORPUS_EXECUTABLE
       NESTURBATOR_REVISION COMPILER_ID COMPILER_VERSION TARGET_PROFILE
-      LIBFUTURO_MUHTARI_ENABLED)
+      LIBFUTURO_MUHTARI_ENABLED LIBFUTURO_GABBABOY_ENABLED)
     if(NOT DEFINED ${_required} OR "${${_required}}" STREQUAL "")
       scope_fail("actual mode is missing required input ${_required}")
     endif()
@@ -412,6 +412,17 @@ function(run_actual)
     if(NOT MUHTARI_REVISION STREQUAL
        "d5fd241e3f4d701d73867cc2e465c56a6fe6793d")
       scope_fail("verified Muhtari source pin does not match the approved revision")
+    endif()
+  endif()
+  if(LIBFUTURO_GABBABOY_ENABLED)
+    foreach(_required GABBABOY_SOURCE_DIR GABBABOY_REVISION GABBABOY_ARCHIVE)
+      if(NOT DEFINED ${_required} OR "${${_required}}" STREQUAL "")
+        scope_fail("GabbaBoy-enabled mode is missing required input ${_required}")
+      endif()
+    endforeach()
+    if(NOT GABBABOY_REVISION STREQUAL
+       "a3f3390451f9a893aa47475f15a722ada86daaa6")
+      scope_fail("verified GabbaBoy source pin does not match the approved revision")
     endif()
   endif()
 
@@ -452,6 +463,9 @@ function(run_actual)
     "libfuturo_test|src/sha256.c"
     "nesturbator_load_corpus|tests/nesturbator_load_corpus.c"
   )
+  if(LIBFUTURO_GABBABOY_ENABLED)
+    list(APPEND _test_units "libfuturo_test|src/gabbaboy_adapter.c")
+  endif()
   foreach(_pair IN LISTS _test_units)
     string(REPLACE "|" ";" _fields "${_pair}")
     list(GET _fields 0 _target)
@@ -464,7 +478,11 @@ function(run_actual)
     nesturbator_instrumented "${_core_record_count}")
   assert_target_record_count("${_json}" "${_record_count}"
     nesturbator_instrumented_cpu 1)
-  assert_target_record_count("${_json}" "${_record_count}" libfuturo_test 3)
+  if(LIBFUTURO_GABBABOY_ENABLED)
+    assert_target_record_count("${_json}" "${_record_count}" libfuturo_test 4)
+  else()
+    assert_target_record_count("${_json}" "${_record_count}" libfuturo_test 3)
+  endif()
   assert_target_record_count("${_json}" "${_record_count}"
     nesturbator_load_corpus 1)
 
@@ -509,6 +527,11 @@ function(run_actual)
     assert_target_record_count("${_json}" "${_record_count}" muhtari_objs 13)
     assert_target_record_count("${_json}" "${_record_count}" muhtari_cpu 1)
     assert_target_record_count("${_json}" "${_record_count}" muhtari_cartdb 1)
+  endif()
+  if(LIBFUTURO_GABBABOY_ENABLED)
+    assert_unit_record("${_json}" "${_record_count}"
+      libfuturo src/gabbaboy_adapter.c "${PROJECT_SOURCE_DIR}" FALSE)
+    math(EXPR _libfuturo_units "${_libfuturo_units} + 1")
   endif()
   assert_target_record_count("${_json}" "${_record_count}" libfuturo
     "${_libfuturo_units}")
@@ -570,6 +593,22 @@ function(run_actual)
     endif()
     file(SHA256 "${MUHTARI_ARCHIVE}" _muhtari_sha)
   endif()
+  if(LIBFUTURO_GABBABOY_ENABLED)
+    if(NOT EXISTS "${GABBABOY_ARCHIVE}")
+      scope_fail("normal GabbaBoy archive is missing")
+    endif()
+    execute_process(COMMAND "${NM_TOOL}" -u "${GABBABOY_ARCHIVE}"
+      RESULT_VARIABLE _gabbaboy_nm_result OUTPUT_VARIABLE _gabbaboy_nm_output
+      ERROR_VARIABLE _gabbaboy_nm_error)
+    if(NOT _gabbaboy_nm_result EQUAL 0)
+      scope_fail("selected nm could not inspect normal GabbaBoy archive: ${_gabbaboy_nm_error}")
+    endif()
+    if(_gabbaboy_nm_output MATCHES "U[ \\t]+_*asan"
+       OR _gabbaboy_nm_output MATCHES "U[ \\t]+_*ubsan")
+      scope_fail("normal GabbaBoy archive references a sanitizer runtime")
+    endif()
+    file(SHA256 "${GABBABOY_ARCHIVE}" _gabbaboy_sha)
+  endif()
   if(NOT EXISTS "${INSTRUMENTED_ARCHIVE}")
     scope_fail("instrumented Nesturbator archive is missing")
   endif()
@@ -594,6 +633,11 @@ function(run_actual)
   endforeach()
   list(SORT _unit_evidence)
   list(LENGTH _unit_evidence _actual_unit_count)
+  if(LIBFUTURO_GABBABOY_ENABLED)
+    set(_libfuturo_test_units 4)
+  else()
+    set(_libfuturo_test_units 3)
+  endif()
   string(CONCAT _evidence
     "format=libfuturo-instrumentation-scope-v1\n"
     "source_origin=https://github.com/szTheory/nesturbator.git\n"
@@ -610,7 +654,7 @@ function(run_actual)
     "instrumented_archive=libnesturbator_instrumented.a sha256:${_instrumented_sha}\n"
     "corpus_link=libfuturo_test+nesturbator_instrumented sanitizer_runtime=address,undefined\n"
     "instrumented_core_units=19 cartridge=present cpu_object=present\n"
-    "instrumented_consumer_units=libfuturo_test:3 nesturbator_load_corpus:1\n"
+    "instrumented_consumer_units=libfuturo_test:${_libfuturo_test_units} nesturbator_load_corpus:1\n"
     "actual_flag_records=${_actual_unit_count} of ${_actual_unit_count}\n"
     "other_test_consumers=synthetic_host,synthetic_session,synthetic_boundaries,nesturbator_session,nesturbator_load_corpus,conformance_positive use the private instrumented core through libfuturo_test\n"
     "runtime_only_core_consumers=nesturbator_probe,conformance_clear_on_unsupported_load,conformance_double_guest_units use the ordinary Nesturbator archive; their owned wrapper/defect code is separately ASan/UBSan compiled\n"
@@ -618,6 +662,28 @@ function(run_actual)
     "normal_downstream_link=retained relocated-consumer save/restart gate\n"
     "limitations=selected exact pin and local target profile only; no fuzzing or other-platform qualification\n"
   )
+  if(LIBFUTURO_GABBABOY_ENABLED)
+    string(REPLACE
+      "source_origin=https://github.com/szTheory/nesturbator.git\n"
+      "source_origin=https://github.com/szTheory/nesturbator.git\ngabbaboy_source_origin=https://github.com/szTheory/gabbaboy.git\ngabbaboy_source_revision=${GABBABOY_REVISION}\ngabbaboy_source_gate=origin,full_revision,clean_source_passed\n"
+      _evidence "${_evidence}")
+    string(REPLACE
+      "instrumented_consumer_units=libfuturo_test:${_libfuturo_test_units} nesturbator_load_corpus:1\n"
+      "instrumented_consumer_units=libfuturo_test:${_libfuturo_test_units} nesturbator_load_corpus:1\nnormal_archive_gabbaboy=libgabbaboy_core.a sha256:${_gabbaboy_sha} sanitizer_symbols=none\n"
+      _evidence "${_evidence}")
+    string(REPLACE
+      "gabbaboy_source_gate=origin,full_revision,clean_source_passed\n"
+      "gabbaboy_source_gate=origin,full_revision,clean_source_passed\ninstrumented_gabbaboy_adapter=libfuturo_test:src/gabbaboy_adapter.c asan_ubsan=yes frame_pointer=yes\nnormal_gabbaboy_adapter=libfuturo:src/gabbaboy_adapter.c sanitizer_flags=none\n"
+      _evidence "${_evidence}")
+    string(REPLACE
+      "other_test_consumers=synthetic_host,synthetic_session,synthetic_boundaries,nesturbator_session,nesturbator_load_corpus,conformance_positive use the private instrumented core through libfuturo_test\n"
+      "other_test_consumers=synthetic_host,synthetic_session,synthetic_boundaries,nesturbator_session,nesturbator_load_corpus,gabbaboy_cumulative_overflow,conformance_positive use the private instrumented core through libfuturo_test\n"
+      _evidence "${_evidence}")
+    string(REPLACE
+      "installed_targets=libfuturo and nesturbator use ordinary sanitizer-free archives\n"
+      "installed_targets=libfuturo, nesturbator, and GabbaBoy use ordinary sanitizer-free archives\n"
+      _evidence "${_evidence}")
+  endif()
   if(LIBFUTURO_MUHTARI_ENABLED)
     string(REPLACE
       "source_origin=https://github.com/szTheory/nesturbator.git\n"
