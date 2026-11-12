@@ -11,6 +11,8 @@ include(CMakePackageConfigHelpers)
 
 option(LIBFUTURO_ENABLE_MUHTARI
   "Build and install the optional Muhtari profile" OFF)
+option(LIBFUTURO_ENABLE_GABBABOY
+  "Build and install the optional GabbaBoy DMG profile" OFF)
 option(LIBFUTURO_BUILD_WEB
   "Build the opt-in Emscripten package for the exact Muhtari API 8 profile" OFF)
 set(LIBFUTURO_WEB_SDK_IMAGE "" CACHE STRING
@@ -61,6 +63,10 @@ if(LIBFUTURO_BUILD_WEB)
      NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "8")
     message(FATAL_ERROR
       "LIBFUTURO_BUILD_WEB requires LIBFUTURO_ENABLE_MUHTARI=ON and API revision 8")
+  endif()
+  if(LIBFUTURO_ENABLE_GABBABOY)
+    message(FATAL_ERROR
+      "LIBFUTURO_BUILD_WEB does not include the native-only GabbaBoy profile")
   endif()
 
   include(cmake/MuhtariProbe.cmake)
@@ -287,6 +293,9 @@ add_instrumented_nesturbator()
 if(LIBFUTURO_ENABLE_MUHTARI)
   include(cmake/MuhtariProbe.cmake)
 endif()
+if(LIBFUTURO_ENABLE_GABBABOY)
+  include(cmake/GabbaBoyProbe.cmake)
+endif()
 
 set(_required_tests "${CMAKE_BINARY_DIR}/required-tests.txt")
 set(_required_targets "${CMAKE_BINARY_DIR}/required-targets.txt")
@@ -355,6 +364,10 @@ function(lf_compute_build_fingerprint target_name result_var)
   if(LIBFUTURO_ENABLE_MUHTARI)
     list(APPEND _fingerprint_files cmake/MuhtariProbe.cmake)
   endif()
+  if(LIBFUTURO_ENABLE_GABBABOY AND
+     "src/gabbaboy_adapter.c" IN_LIST _source_labels)
+    list(APPEND _fingerprint_files cmake/GabbaBoyProbe.cmake)
+  endif()
   list(REMOVE_DUPLICATES _fingerprint_files)
   list(SORT _fingerprint_files)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
@@ -384,6 +397,56 @@ function(lf_compute_build_fingerprint target_name result_var)
     lf_build_fingerprint_record(_records
       "target/${target_name}/${_property}" "${_joined_value}")
   endforeach()
+
+  if("src/gabbaboy_adapter.c" IN_LIST _source_labels)
+    lf_build_fingerprint_record(_records "selection/gabbaboy"
+      "enabled;version=${_gabbaboy_verified_version};source=${_gabbaboy_verified_revision};profile=gabbaboy-dmg-v1;configuration=gabbaboy-dmg-default;adapter-api=1;adapter-behavior=1")
+    get_target_property(_gabbaboy_target_sources gabbaboy_core SOURCES)
+    get_target_property(_gabbaboy_source_dir gabbaboy_core SOURCE_DIR)
+    set(_gabbaboy_fingerprint_files
+      "${_gabbaboy_source_dir}/CMakeLists.txt")
+    foreach(_gabbaboy_source IN LISTS _gabbaboy_target_sources)
+      if(IS_ABSOLUTE "${_gabbaboy_source}")
+        list(APPEND _gabbaboy_fingerprint_files "${_gabbaboy_source}")
+      else()
+        list(APPEND _gabbaboy_fingerprint_files
+          "${_gabbaboy_source_dir}/${_gabbaboy_source}")
+      endif()
+    endforeach()
+    file(GLOB_RECURSE _gabbaboy_public_headers CONFIGURE_DEPENDS
+      "${_gabbaboy_source_dir}/include/gabbaboy/*.h")
+    list(APPEND _gabbaboy_fingerprint_files ${_gabbaboy_public_headers})
+    list(REMOVE_DUPLICATES _gabbaboy_fingerprint_files)
+    list(SORT _gabbaboy_fingerprint_files)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+      ${_gabbaboy_fingerprint_files})
+    foreach(_gabbaboy_input IN LISTS _gabbaboy_fingerprint_files)
+      if(NOT EXISTS "${_gabbaboy_input}")
+        message(FATAL_ERROR
+          "Missing GabbaBoy fingerprint input: ${_gabbaboy_input}")
+      endif()
+      file(SHA256 "${_gabbaboy_input}" _gabbaboy_input_hash)
+      file(RELATIVE_PATH _gabbaboy_input_label "${_gabbaboy_source_dir}"
+        "${_gabbaboy_input}")
+      lf_build_fingerprint_record(_records
+        "dependency/gabbaboy/${_gabbaboy_input_label}"
+        "${_gabbaboy_input_hash}")
+    endforeach()
+    foreach(_property COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES
+        INCLUDE_DIRECTORIES SYSTEM_INCLUDE_DIRECTORIES COMPILE_FEATURES
+        LINK_OPTIONS C_STANDARD C_STANDARD_REQUIRED C_EXTENSIONS)
+      get_target_property(_gabbaboy_value gabbaboy_core "${_property}")
+      if(NOT _gabbaboy_value OR _gabbaboy_value MATCHES "-NOTFOUND$")
+        set(_gabbaboy_value "")
+      endif()
+      string(JOIN "\n" _gabbaboy_joined_value ${_gabbaboy_value})
+      lf_build_fingerprint_record(_records
+        "dependency/gabbaboy/target/${_property}"
+        "${_gabbaboy_joined_value}")
+    endforeach()
+  else()
+    lf_build_fingerprint_record(_records "selection/gabbaboy" "omitted")
+  endif()
 
   foreach(_variable CMAKE_BUILD_TYPE CMAKE_CONFIGURATION_TYPES CMAKE_C_STANDARD
       CMAKE_C_STANDARD_REQUIRED CMAKE_C_EXTENSIONS CMAKE_C_COMPILER_ID
@@ -544,6 +607,28 @@ else()
   set(LIBFUTURO_MUHTARI_PACKAGE_VERSION "")
   set(LIBFUTURO_MUHTARI_PACKAGE_SOURCE_REVISION "")
 endif()
+if(LIBFUTURO_ENABLE_GABBABOY)
+  target_sources(libfuturo PRIVATE src/gabbaboy_adapter.c)
+  target_link_libraries(libfuturo PRIVATE GabbaBoy::core)
+  target_compile_definitions(libfuturo PRIVATE
+    LF_HAS_GABBABOY=1
+    "LF_GABBABOY_SOURCE_REVISION=\"${_gabbaboy_verified_revision}\""
+    "LF_GABBABOY_VERSION=\"${_gabbaboy_verified_version}\"")
+  set(LIBFUTURO_GABBABOY_ENABLED TRUE)
+  set(LIBFUTURO_GABBABOY_PACKAGE_VERSION "${_gabbaboy_verified_version}")
+  set(LIBFUTURO_GABBABOY_PACKAGE_SOURCE_REVISION
+    "${_gabbaboy_verified_revision}")
+else()
+  set(LIBFUTURO_GABBABOY_ENABLED FALSE)
+  set(LIBFUTURO_GABBABOY_PACKAGE_VERSION "")
+  set(LIBFUTURO_GABBABOY_PACKAGE_SOURCE_REVISION "")
+endif()
+set(LIBFUTURO_GABBABOY_CONFIGURED_VERSION
+  "${LIBFUTURO_GABBABOY_PACKAGE_VERSION}" CACHE INTERNAL
+  "Verified GabbaBoy version selected for this configured build" FORCE)
+set(LIBFUTURO_GABBABOY_CONFIGURED_SOURCE_REVISION
+  "${LIBFUTURO_GABBABOY_PACKAGE_SOURCE_REVISION}" CACHE INTERNAL
+  "Verified GabbaBoy source revision selected for this configured build" FORCE)
 set(LIBFUTURO_MUHTARI_CONFIGURED_API_REVISION
   "${LIBFUTURO_MUHTARI_PACKAGE_API_REVISION}" CACHE INTERNAL
   "Verified Muhtari API revision selected for this configured build" FORCE)
@@ -649,6 +734,35 @@ add_required_consumer_test(synthetic_tracer synthetic_host)
 add_executable(synthetic_session tests/synthetic_session.c)
 target_link_libraries(synthetic_session PRIVATE libfuturo_test)
 add_required_consumer_test(synthetic_session synthetic_session)
+
+if(NOT LIBFUTURO_ENABLE_GABBABOY)
+  add_executable(gabbaboy_disabled tests/gabbaboy_disabled.c)
+  target_link_libraries(gabbaboy_disabled PRIVATE libfuturo)
+  target_compile_options(gabbaboy_disabled PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_required_consumer_test(gabbaboy_disabled gabbaboy_disabled)
+  set_tests_properties(gabbaboy_disabled PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_disabled: profile=unavailable result=pass")
+endif()
+
+if(LIBFUTURO_ENABLE_GABBABOY)
+  add_executable(gabbaboy_source_consumer
+    tests/installed-consumer/gabbaboy_session.c
+    tests/installed-consumer/gabbaboy_fixture.h
+    tests/installed-consumer/gabbaboy_oracle.h)
+  target_link_libraries(gabbaboy_source_consumer PRIVATE libfuturo)
+  target_compile_options(gabbaboy_source_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  target_compile_definitions(gabbaboy_source_consumer PRIVATE
+    "LIBFUTURO_GABBABOY_SOURCE_REVISION=\"${_gabbaboy_verified_revision}\"")
+  add_required_consumer_test(gabbaboy_source_session gabbaboy_source_consumer)
+  set_tests_properties(gabbaboy_source_session PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_session: source=${_gabbaboy_verified_revision} profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
+    TIMEOUT 30)
+endif()
 
 if(LIBFUTURO_ENABLE_MUHTARI AND
    LIBFUTURO_MUHTARI_API_REVISION STREQUAL "8")
