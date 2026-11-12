@@ -761,12 +761,13 @@ function scenarioEvidenceErrors(scenario, browserReport) {
       "stale_writer_ack_unchanged", "legacy_identity_valid", "legacy_build_mismatch_refused",
       "legacy_row_preserved_on_refusal", "no_save_start_trusted", "no_save_positive_advance",
       "no_save_no_import", "no_save_no_replace", "no_save_row_preserved", "no_save_ack_cleared",
+      "post_delete_current_save", "post_delete_current_restore_before_advance",
       "refusal_no_import", "refusal_no_advance",
       "refusal_no_replace", "refusal_ack_cleared", "refusal_delete_enabled",
       "delete_confirmed", "delete_selected_only", "privacy_scan_complete", "privacy_clean",
     ];
     if (requiredNativeControls.some(field => saves?.[field] !== true)) {
-      errors.push("host-saves CDP evidence lacks native abort rollback, stale-writer, legacy refusal/no-save preservation, scoped deletion, or privacy checks");
+      errors.push("host-saves CDP evidence lacks native abort rollback, stale-writer, legacy refusal/no-save preservation, post-delete save/restore, scoped deletion, or privacy checks");
     }
   } else if (scenario === "host-ui") {
     const ui = evidence.ui;
@@ -889,7 +890,8 @@ function embeddedScenarioReport(browserReport) {
       "stale_writer_preserved_r2", "stale_writer_ack_unchanged", "legacy_identity_valid",
       "legacy_build_mismatch_refused", "legacy_row_preserved_on_refusal", "no_save_start_trusted",
       "no_save_positive_advance", "no_save_no_import", "no_save_no_replace",
-      "no_save_row_preserved", "no_save_ack_cleared", "refusal_no_import",
+      "no_save_row_preserved", "no_save_ack_cleared", "post_delete_current_save",
+      "post_delete_current_restore_before_advance", "refusal_no_import",
       "refusal_no_advance", "refusal_no_replace", "refusal_ack_cleared",
       "refusal_delete_enabled", "delete_confirmed", "delete_selected_only",
       "privacy_scan_complete", "privacy_clean"],

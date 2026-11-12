@@ -235,6 +235,7 @@ function scenarioEvidence(scenario) {
       legacy_build_mismatch_refused: true, legacy_row_preserved_on_refusal: true,
       no_save_start_trusted: true, no_save_positive_advance: true, no_save_no_import: true,
       no_save_no_replace: true, no_save_row_preserved: true, no_save_ack_cleared: true,
+      post_delete_current_save: true, post_delete_current_restore_before_advance: true,
       refusal_no_import: true, refusal_no_advance: true,
       refusal_no_replace: true, refusal_ack_cleared: true, refusal_delete_enabled: true,
       delete_confirmed: true, delete_selected_only: true,

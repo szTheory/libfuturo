@@ -2558,7 +2558,7 @@ async function inspectLiveBatteryOracle(cdp, counter) {
   })()`);
 }
 
-async function inspectHostSaveRecord(cdp, expectedCounter) {
+async function inspectHostSaveRecord(cdp, expectedCounter, expectedRowCount = 1) {
   return evaluate(cdp, `(async () => {
     const fail = () => ({ valid: false });
     const host = window.LibFuturoHost.report();
@@ -2591,8 +2591,9 @@ async function inspectHostSaveRecord(cdp, expectedCounter) {
         request.onerror = () => reject(new Error("save read request failed"));
       });
       await completed;
-      if (!Array.isArray(rows) || rows.length !== 1) return fail();
-      const row = rows[0];
+      if (!Array.isArray(rows) || rows.length !== ${expectedRowCount}) return fail();
+      const row = rows.find(candidate => candidate?.contentDigest === selectedDigest);
+      if (!row) return fail();
       const identity = row?.identity;
       const payload = row?.payload;
       const identityFields = ["apiRevision", "behaviorRevision", "configurationId",
@@ -2887,7 +2888,8 @@ async function refuseAndDeleteHostSavesIdentity(companion, fixturePath, payloadC
     const marker = new TextEncoder().encode(${JSON.stringify(payloadCanary)});
     payload.set(marker, 1024);
     legacyRow.payload = payload;
-    legacyRow.payloadDigest = await window.LibFuturoBatterySaves.digestContent(payload);
+    legacyRow.payloadDigest = (await window.LibFuturoBatterySaves.digestContent(payload))
+      .slice("sha256:".length);
     const legacyValid = await state.store.validate(legacyRow, historicalIdentity);
     const currentRefused = !await state.store.validate(legacyRow, state.identity);
     const changedIdentityFields = Object.keys(state.identity)
@@ -2916,6 +2918,11 @@ async function refuseAndDeleteHostSavesIdentity(companion, fixturePath, payloadC
       database.close();
     }
     const stored = await state.store.lookup(state.identity);
+    const storedDigestMatches = Boolean(stored &&
+      (await window.LibFuturoBatterySaves.digestContent(stored.payload)).slice("sha256:".length) ===
+        stored.payloadDigest);
+    const storedIdentityMatchesLegacy = Boolean(stored &&
+      window.LibFuturoBatterySaves.identityMatches(stored.identity, historicalIdentity));
     const privateRowText = row => row && JSON.stringify({
       contentDigest: row.contentDigest, identity: row.identity, envelopeVersion: row.envelopeVersion,
       hostRevision: row.hostRevision, payloadDigest: row.payloadDigest,
@@ -2937,14 +2944,26 @@ async function refuseAndDeleteHostSavesIdentity(companion, fixturePath, payloadC
     };
     return {
       seeded: seededExactly && legacyValid && currentRefused,
+      seeded_exactly: seededExactly,
       legacy_identity_valid: legacyValid,
       current_identity_refused: currentRefused,
       build_only_mismatch: buildOnlyMismatch,
+      stored_payload_digest_matches: storedDigestMatches,
+      stored_identity_matches_legacy: storedIdentityMatchesLegacy,
     };
   })()`);
   if (seeded?.seeded !== true || seeded.legacy_identity_valid !== true ||
       seeded.current_identity_refused !== true || seeded.build_only_mismatch !== true) {
-    throw new Error("host-saves could not prove and seed a valid historical-build row");
+    const error = new Error("host-saves could not prove and seed a valid historical-build row");
+    error.runtimeDiagnostics = {
+      seeded_exactly: seeded?.seeded_exactly === true,
+      legacy_identity_valid: seeded?.legacy_identity_valid === true,
+      current_identity_refused: seeded?.current_identity_refused === true,
+      build_only_mismatch: seeded?.build_only_mismatch === true,
+      stored_payload_digest_matches: seeded?.stored_payload_digest_matches === true,
+      stored_identity_matches_legacy: seeded?.stored_identity_matches_legacy === true,
+    };
+    throw error;
   }
 
   const instrumentation = await evaluate(companion, `(() => {
@@ -3163,6 +3182,216 @@ async function refuseAndDeleteHostSavesIdentity(companion, fixturePath, payloadC
     ...refusal,
     ...noSave,
     ...deletion,
+  };
+}
+
+async function verifyPostDeleteCurrentBuildSave(cdp, browserCdp, targetId, companion, fixturePath) {
+  await clickTrusted(cdp, "#stop-session", { scrollIntoView: true });
+  const stopped = await waitForValue(cdp, "window.LibFuturoHost.report()",
+    value => value.stopped === true && value.started === false,
+    "stop the pre-deletion continuation before refreshing the selected identity");
+  if (stopped.started !== false) throw new Error("host-saves continuation did not stop before selected-row reload");
+
+  const originalTarget = await browserCdp.send("Target.getTargetInfo", { targetId });
+  const beforeReload = await evaluate(cdp, `(() => {
+    window.__libfuturoPostDeleteRealmMarker = true;
+    return { origin: location.origin, target: location.href };
+  })()`);
+  if (beforeReload.origin !== new URL(beforeReload.target).origin) {
+    throw new Error("host-saves post-delete page did not have a same-origin target");
+  }
+  await cdp.send("Page.reload", { ignoreCache: true });
+  const ready = await waitForValue(cdp, `(() => ({
+    complete: document.body?.dataset.complete,
+    result: document.body?.dataset.result,
+    ready: document.body?.dataset.ready === "true",
+    realmMarkerPresent: Object.hasOwn(window, "__libfuturoPostDeleteRealmMarker"),
+    origin: location.origin,
+    host: document.body?.dataset.ready === "true" ? window.LibFuturoHost?.report?.() ?? null : null,
+  }))()`, value => value?.complete === "true" && value.result === "pass" &&
+    value.ready === true && value.host?.ready === true,
+  "same-target post-delete reload and explicit host readiness", 45_000);
+  const reloadedTarget = await browserCdp.send("Target.getTargetInfo", { targetId });
+  const sameTarget = originalTarget.targetInfo?.targetId === targetId &&
+    reloadedTarget.targetInfo?.targetId === targetId;
+  const sameOrigin = beforeReload.origin === ready.origin;
+  const newRealm = ready.realmMarkerPresent === false;
+  if (!sameTarget || !sameOrigin || !newRealm) {
+    throw new Error("host-saves post-delete reload changed target/origin or reused its JavaScript realm");
+  }
+
+  await setInputFile(cdp, fixturePath);
+  const selected = await waitForValue(cdp, "window.LibFuturoHost.report()",
+    value => value.last_selection === "loaded" && !value.file_read_pending &&
+      value.battery_save_status === "ready",
+    "reselected fixture after selected legacy row deletion settles without restore");
+  if (selected.progress !== 0 || selected.advances !== 0 || selected.battery_save_present) {
+    throw new Error("host-saves selected deletion did not leave a fresh current-build session ready to start");
+  }
+  const startBefore = await inspectStartControl(cdp);
+  if (!startBefore || startBefore.disabled !== false || startBefore.connected !== true ||
+      startBefore.display === "none" || startBefore.visibility === "hidden" ||
+      startBefore.rect.width <= 0 || startBefore.rect.height <= 0 ||
+      startBefore.hostReady !== true || startBefore.fileReadPending !== false ||
+      startBefore.lastLoadAccepted !== true || startBefore.saveStatus !== "ready") {
+    throw new Error(`host-saves post-delete Start control was not visible, enabled, and settled: ${JSON.stringify(startBefore)}`);
+  }
+
+  await installBatteryOraclePause(cdp, 1);
+  await clickTrusted(cdp, "#start-session", { scrollIntoView: true });
+  let savedAtOne;
+  try {
+    savedAtOne = await waitForValue(cdp, "window.LibFuturoHost.report()",
+      value => value.progress > 0 && value.advances > 0 && value.paused,
+      "current-build guest pause at independent battery-fixture 1/1 checkpoint after deletion", 50_000);
+  } catch (error) {
+    error.runtimeDiagnostics = await inspectLiveBatteryOracle(cdp, 1);
+    throw error;
+  } finally {
+    await releaseBatteryOraclePause(cdp);
+  }
+  if (!savedAtOne.started || savedAtOne.trusted_start !== true || savedAtOne.user_activation !== true) {
+    throw new Error("host-saves post-delete current-build session did not start from trusted user input");
+  }
+  const settledSave = await waitForValue(cdp, "window.LibFuturoHost.report()",
+    value => value.progress === savedAtOne.progress && value.paused &&
+      !value.battery_save_write_in_flight && !value.battery_save_queued &&
+      ["saved", "failed", "conflict", "uncertain", "unavailable"].includes(value.battery_save_status),
+    "post-delete current-build transaction and fresh readback settle", 10_000);
+  const savedRecord = await inspectHostSaveRecord(cdp, 1, 2);
+  if (settledSave.battery_save_status !== "saved" || savedRecord?.valid !== true ||
+      savedRecord?.transaction_complete !== true || savedRecord?.exact_fresh_readback !== true ||
+      savedRecord?.saved_media_oracle !== true || savedRecord?.saved_media_matches_live !== true ||
+      savedRecord?.saved_extent_bytes !== 34816) {
+    throw new Error("host-saves post-delete current-build row failed transaction, identity, readback, or media checks");
+  }
+
+  const rowsAfterSave = await evaluate(companion, `(async () => {
+    const state = window.__hostSavesControlState;
+    const rowText = row => row && JSON.stringify({
+      contentDigest: row.contentDigest, identity: row.identity, envelopeVersion: row.envelopeVersion,
+      hostRevision: row.hostRevision, payloadDigest: row.payloadDigest,
+      payload: Array.from(row.payload instanceof Uint8Array ? row.payload : new Uint8Array(row.payload)),
+    });
+    const current = await state.store.lookup(state.identity);
+    const second = await state.store.lookup(state.secondIdentity);
+    const currentValid = current !== null && await state.store.validate(current, state.identity);
+    const secondPreserved = rowText(second) === rowText(state.secondRow);
+    if (currentValid && secondPreserved) state.postDeleteCurrentRow = structuredClone(current);
+    return { currentValid, secondPreserved, snapshotStored: Boolean(state.postDeleteCurrentRow) };
+  })()`);
+  const postDeleteCurrentSave = settledSave.battery_save_status === "saved" &&
+    savedAtOne.trusted_start === true && savedAtOne.user_activation === true &&
+    savedRecord.transaction_complete === true &&
+    savedRecord.exact_fresh_readback === true && savedRecord.saved_media_oracle === true &&
+    savedRecord.saved_media_matches_live === true && savedRecord.saved_extent_bytes === 34816 &&
+    rowsAfterSave?.currentValid === true && rowsAfterSave?.secondPreserved === true &&
+    rowsAfterSave?.snapshotStored === true;
+  if (!postDeleteCurrentSave) {
+    throw new Error("host-saves post-delete current save replaced the independent row or failed exact checks");
+  }
+
+  await evaluate(cdp, "window.__libfuturoPostDeleteRealmMarker = true");
+  await cdp.send("Page.reload", { ignoreCache: true });
+  const restoredPage = await waitForValue(cdp, `(() => ({
+    complete: document.body?.dataset.complete,
+    result: document.body?.dataset.result,
+    ready: document.body?.dataset.ready === "true",
+    origin: location.origin,
+    realmMarkerPresent: Object.hasOwn(window, "__libfuturoPostDeleteRealmMarker"),
+    host: document.body?.dataset.ready === "true" ? window.LibFuturoHost?.report?.() ?? null : null,
+  }))()`, value => value?.complete === "true" && value.result === "pass" &&
+    value.ready === true && value.host?.ready === true,
+  "same-target current-build save reload readiness", 45_000);
+  const restoreTarget = await browserCdp.send("Target.getTargetInfo", { targetId });
+  if (restoreTarget.targetInfo?.targetId !== targetId || restoredPage.origin !== beforeReload.origin ||
+      restoredPage.realmMarkerPresent !== false) {
+    throw new Error("host-saves current-build reload did not retain same target/origin and create a fresh realm");
+  }
+  await setInputFile(cdp, fixturePath);
+  const restored = await waitForValue(cdp, "window.LibFuturoHost.report()",
+    value => value.last_selection === "loaded" && !value.file_read_pending &&
+      value.battery_save_status === "restored",
+    "post-delete current-build save restores before any guest advance", 10_000);
+  const restoredOracle = await evaluate(cdp, `(async () => {
+    const host = window.LibFuturoHost.report();
+    const file = document.querySelector("#content-file")?.files?.[0];
+    const positive = window.__libfuturoPageResults?.results?.positive;
+    if (!file || !positive) return { identityValid: false, payloadOracle: false, mediaOracle: false };
+    const contentBytes = new Uint8Array(await file.arrayBuffer());
+    const contentDigest = await window.LibFuturoBatterySaves.digestContent(contentBytes);
+    const identity = {
+      contentDigest, coreId: positive.core, coreBuildId: positive.core_build,
+      libfuturoBuildId: positive.libfuturo_build, apiRevision: positive.api,
+      behaviorRevision: positive.behavior, profileId: positive.profile,
+      configurationId: positive.configuration, mediaIdentity: "muhtari-battery-v1",
+      mediaExtentBytes: 34816, envelopeVersion: window.LibFuturoBatterySaves.envelopeVersion,
+    };
+    const row = await window.LibFuturoBatterySaves.createStore(indexedDB).lookup(identity);
+    const identityValid = row !== null && await window.LibFuturoBatterySaves
+      .createStore(indexedDB).validate(row, identity) &&
+      row.contentDigest === contentDigest && row.identity.contentDigest === contentDigest &&
+      row.identity.coreId === positive.core && row.identity.coreBuildId === positive.core_build &&
+      row.identity.libfuturoBuildId === positive.libfuturo_build &&
+      row.identity.apiRevision === positive.api && row.identity.behaviorRevision === positive.behavior &&
+      row.identity.profileId === positive.profile && row.identity.configurationId === positive.configuration &&
+      row.identity.mediaIdentity === "muhtari-battery-v1" && row.identity.mediaExtentBytes === 34816 &&
+      row.identity.envelopeVersion === window.LibFuturoBatterySaves.envelopeVersion &&
+      row.hostRevision === host.battery_save_acknowledged_revision;
+    const expected = new Uint8Array(34816);
+    expected.fill(0xFF);
+    expected[0x0100] = 1;
+    expected[0x0101] = 0;
+    expected[0x6800] = 1;
+    expected[0x6801] = 0;
+    const payload = row?.payload instanceof Uint8Array ? row.payload : new Uint8Array(row?.payload ?? []);
+    const payloadOracle = payload.length === expected.length &&
+      payload.every((byte, index) => byte === expected[index]);
+    const copied = Module._lfweb_copy_media() === 0;
+    const pointer = Module._lfweb_media_buffer();
+    const media = copied ? Module.HEAPU8.subarray(pointer, pointer + expected.length) : new Uint8Array();
+    const mediaOracle = media.length === expected.length &&
+      media.every((byte, index) => byte === expected[index]);
+    return {
+      selectionSettled: host.last_selection === "loaded" && host.file_read_pending === false,
+      restored: host.battery_save_status === "restored",
+      zeroProgress: host.progress === 0 && host.advances === 0,
+      acknowledged: identityValid && row.hostRevision === ${savedRecord.save_revision_count},
+      identityValid, payloadOracle, mediaOracle,
+      extent: media.length === 34816 && payload.length === 34816,
+    };
+  })()`);
+  const rowsAfterReload = await evaluate(companion, `(async () => {
+    const state = window.__hostSavesControlState;
+    const rowText = row => row && JSON.stringify({
+      contentDigest: row.contentDigest, identity: row.identity, envelopeVersion: row.envelopeVersion,
+      hostRevision: row.hostRevision, payloadDigest: row.payloadDigest,
+      payload: Array.from(row.payload instanceof Uint8Array ? row.payload : new Uint8Array(row.payload)),
+    });
+    const current = await state.store.lookup(state.identity);
+    const second = await state.store.lookup(state.secondIdentity);
+    return {
+      selectedCurrentRowUnchanged: rowText(current) === rowText(state.postDeleteCurrentRow),
+      selectedCurrentRowValid: current !== null && await state.store.validate(current, state.identity),
+      independentRowPreserved: rowText(second) === rowText(state.secondRow),
+    };
+  })()`);
+  const postDeleteCurrentRestoreBeforeAdvance = sameTarget && sameOrigin &&
+    restoredPage.origin === beforeReload.origin && restoredPage.realmMarkerPresent === false &&
+    restored.last_selection === "loaded" && restored.file_read_pending === false &&
+    restored.battery_save_status === "restored" && restored.progress === 0 && restored.advances === 0 &&
+    restoredOracle?.selectionSettled === true && restoredOracle?.restored === true &&
+    restoredOracle?.zeroProgress === true && restoredOracle?.acknowledged === true &&
+    restoredOracle?.identityValid === true && restoredOracle?.payloadOracle === true &&
+    restoredOracle?.mediaOracle === true && restoredOracle?.extent === true &&
+    rowsAfterReload?.selectedCurrentRowUnchanged === true &&
+    rowsAfterReload?.selectedCurrentRowValid === true && rowsAfterReload?.independentRowPreserved === true;
+  if (!postDeleteCurrentRestoreBeforeAdvance) {
+    throw new Error("host-saves current-build restore failed identity, row, media, or zero-progress checks");
+  }
+  return {
+    post_delete_current_save: postDeleteCurrentSave,
+    post_delete_current_restore_before_advance: postDeleteCurrentRestoreBeforeAdvance,
   };
 }
 
@@ -3506,6 +3735,13 @@ async function runHostSaves(cdp, browserCdp, targetId, localOrigin, packageInfo,
         refusalDeletionEvidence.delete_selected_only !== true) {
       throw new Error("host-saves refusal or confirmed selected-row deletion changed the wrong identity");
     }
+    const postDeleteEvidence = await verifyPostDeleteCurrentBuildSave(
+      cdp, browserCdp, targetId, companionControl.companion, fixturePath,
+    );
+    if (postDeleteEvidence.post_delete_current_save !== true ||
+        postDeleteEvidence.post_delete_current_restore_before_advance !== true) {
+      throw new Error("host-saves selected deletion did not lead to a current-build save and pre-advance restore");
+    }
 
     pagePayload.results.saves = {
       result: "pass",
@@ -3533,6 +3769,7 @@ async function runHostSaves(cdp, browserCdp, targetId, localOrigin, packageInfo,
       ...staleEvidence,
       ...abortEvidence,
       ...refusalDeletionEvidence,
+      ...postDeleteEvidence,
     };
     let browserProcessLog = "";
     const processLogPath = process.env.LIBFUTURO_BROWSER_PROCESS_LOG;

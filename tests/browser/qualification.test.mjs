@@ -949,7 +949,7 @@ test("rejects host-saves evidence without committed readback and pre-advance res
       const validation = validateAggregate(copy(fixture.report), { baseDirectory: fixture.root });
       assert.equal(validation.valid, false);
       assert.ok(validation.errors.some(error =>
-        /host-saves CDP evidence lacks (the 1\/1 save, pre-advance 1\/1 restore, or 2\/2 continuation readback|native abort rollback, stale-writer, legacy refusal\/no-save preservation, scoped deletion, or privacy checks)/.test(error)),
+        /host-saves CDP evidence lacks (the 1\/1 save, pre-advance 1\/1 restore, or 2\/2 continuation readback|native abort rollback, stale-writer, legacy refusal\/no-save preservation, post-delete save\/restore, scoped deletion, or privacy checks)/.test(error)),
       `expected a host-saves diagnostic, got: ${validation.errors.join("; ")}`);
       writeFileSync(reportPath, original);
     });
