@@ -1,7 +1,7 @@
 # v1.0 — Game Boy DMG Profile Qualification
 
 **Selected:** 2026-11-12  
-**Status:** Selected for planning and implementation  
+**Status:** Completed 2026-11-12; local macOS arm64 qualification passed
 **Workstream:** `gabbaboy`
 
 ## Goal
@@ -57,3 +57,7 @@ Add a third real core and one bounded Game Boy DMG profile through LibFuturo's p
 ## Recommendation and confidence
 
 Proceed with one vertical DMG profile qualification through the public source and relocated installed consumers. Keep the public contract frame-granular. Define stereo counts as interleaved scalar channel values and test that contract explicitly. The exact-source probe passed, establishing the generated-ROM oracle, startup/cadence, stereo bounds, STOP wake and bounded instruction-tail behavior; confidence is high in those facts and medium in the remaining adapter/package integration effort.
+
+## Closeout
+
+The selected profile and generated ROM passed source and relocated installed-consumer qualification on local macOS arm64. All seven requirements and the one phase passed; see the [phase verification](phases/01-dmg-public-consumer-qualification/01-VERIFICATION.md), [integration audit](phases/01-dmg-public-consumer-qualification/01-INTEGRATION.md), and [v1.0 milestone audit](milestones/v1.0-MILESTONE-AUDIT.md). Hosted CI and other targets remain unqualified. The SDK/static-core package contains no user-facing app bundle, so there was nothing to install in `~/Applications`. No software release, tag, or publication was selected.

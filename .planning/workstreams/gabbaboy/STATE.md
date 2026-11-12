@@ -4,18 +4,18 @@ milestone: v1.0
 milestone_name: Game Boy DMG Profile Qualification
 current_phase: 1
 current_phase_name: DMG Public Consumer Qualification
-status: executing
-stopped_at: Plan 04 complete; Plan 05 canonical required-result integration next
-last_updated: "2026-11-12T16:28:16Z"
+status: complete
+stopped_at: v1.0 complete; local qualification and milestone audit passed with one non-blocking evidence-labeling debt
+last_updated: "2026-11-12T19:16:11Z"
 last_activity: 2026-11-12
-last_activity_desc: Relocated package, default-off mode, substitution, and source-integrity controls passed
-state_head: 9722614
+last_activity_desc: Final canonical source/installed qualification passed; verification, integration, and milestone closeout recorded
+state_head: 12c79f3
 progress:
   total_phases: 1
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 6
-  completed_plans: 4
-  percent: 67
+  completed_plans: 6
+  percent: 100
 workstream: gabbaboy
 ---
 
@@ -23,27 +23,27 @@ workstream: gabbaboy
 
 ## Project Reference
 
-See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), selected [milestone context](MILESTONE-CONTEXT.md), [requirements](REQUIREMENTS.md), [research](research/v1.0-SUMMARY.md), and [roadmap](ROADMAP.md).
+See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), completed [milestone context](MILESTONE-CONTEXT.md), [archived requirements](milestones/v1.0-REQUIREMENTS.md), [research](research/v1.0-SUMMARY.md), and [roadmap](ROADMAP.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Plan and deliver the complete optional/default-off local DMG source/installed-consumer qualification in one vertical phase.
+**Current focus:** v1.0 is complete; there is no active Gabbaboy phase.
 
 ## Current Position
 
-Phase: 1 of 1 — DMG Public Consumer Qualification
-Plan: 01-01 through 01-04 complete; Plan 05 canonical required-result integration next
-Status: Execution in progress
-Last activity: 2026-11-12 — relocated installed route and package controls passed
+Phase: 1 of 1 — DMG Public Consumer Qualification — complete
+Plan: 01-01 through 01-06 complete
+Status: Milestone complete for selected local macOS arm64 scope
+Last activity: 2026-11-12 — final canonical checks, code review, verification and audit recorded
 
-Progress: [███████░░░] 67%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
-Plan 01's focused feasibility CTest passed in 0.60 seconds after adding the strict instruction-tail bound. Plan 02's source consumer passed in 0.32 seconds, contract traceability in 0.12 seconds, and the default-off consumer in 0.02 seconds. Plan 03's seven focused source checks passed in 0.68 seconds combined; the direct feasibility probe passed in 0.14 seconds. Plan 04's six relocated installed cases passed in 15.04 seconds, package mode controls in 14.70 seconds, package substitution/source controls in 26.39 seconds, and seven source/traceability regressions in 2.12 seconds. The separate bounded cadence/debt sweeps took about five seconds. Total milestone and canonical-route cost remain unmeasured.
+The final canonical route passed 51/51 CTests and 64/64 required results. Configure/build/CTest took 2/4/257 seconds; the three other relocated consumer routes took 36/25/24 seconds. The API 8 compatibility route passed 17/17 CTests with configure/build/install/CTest at 1/1/0/90.48 seconds. Earlier focused-check timings are retained in Plans 01–04. These local measurements do not establish a hosted CI bottleneck; no cache, sharding, or workflow-topology change was justified.
 
 | Phase | Completed plans | Status |
 |-------|-----------------|--------|
-| 1 | 4/6 | Plan 04 complete; Plan 05 next |
+| 1 | 6/6 | Complete; see [verification](phases/01-dmg-public-consumer-qualification/01-VERIFICATION.md) and [audit](milestones/v1.0-MILESTONE-AUDIT.md) |
 
 ## Accumulated Context
 
@@ -57,8 +57,8 @@ Plan 01's focused feasibility CTest passed in 0.60 seconds after adding the stri
 - Keep source and relocated installed proof, lawful generated ROM, independent oracles, refusal/boundary controls, documentation and current-profile regressions in one phase. All observable verification is agent-owned.
 - Plan 02 added and locally verified the opt-in production adapter/source consumer and a default-off public refusal test. The consumer checks the base generated fixture; all-eight-button, STOP, malformed-load, and boundary behavior remain for Plan 03.
 - Plan 03 passed visible eight-button mapping, STOP/wake versus lockup, load and preflight preservation, arithmetic/audio/video boundaries, and deliberate wrong-oracle controls. These remain source-build evidence; the same surface must pass from a relocated install in Plan 04.
-- Plan 04 installs only the selected static core, its public header, exact version/source metadata, and required notices. The relocated package passed the shared six-case consumer route while checkout/build paths were inaccessible; default-off, path, redirect, foreign-target, missing-artifact, source-override, and tampered-source controls passed. Evidence is in [Plan 04 summary](phases/01-dmg-public-consumer-qualification/01-04-SUMMARY.md) and `build/gabbaboy/relocation-reports/libfuturo-gabbaboy-relocate.V7z2R1gh/installed-route.report`.
-- Plan 05 will bind source and installed reports into the existing required-result validator and canonical `scripts/check.sh` path. The full canonical compatibility route remains for Plan 06; there is no app bundle or release from this package qualification to install for dogfooding.
+- Plan 04 installs only the selected static core, its public header, exact version/source metadata, and required notices. The relocated package passed the shared six-case consumer route while checkout/build paths were inaccessible; default-off, path, redirect, foreign-target, missing-artifact, source-override, and tampered-source controls passed. Evidence is in the [Plan 04 summary](phases/01-dmg-public-consumer-qualification/01-04-SUMMARY.md) and final [Plan 06 installed report](phases/01-dmg-public-consumer-qualification/evidence/plan06-canonical/installed-route.report).
+- Plan 05 bound source and installed reports into the existing required-result validator and canonical `scripts/check.sh` path. Plan 06 passed the final canonical route and API 8 regression. There is no user-facing app bundle in this package qualification, so no Applications install or launch smoke was due.
 - CGB, sub-frame APIs, RTC catch-up, persistence, snapshots, other-target/hosted qualification and release/tag/publication remain outside scope. Other workstreams retain their existing stops.
 
 ### Pending Todos
@@ -67,15 +67,15 @@ None outside the selected roadmap.
 
 ### Blockers/Concerns
 
-- No external entry blocker is known for the selected local source/installed route. Source feasibility, public behavior, relocated packaging, and local package controls now pass. The remaining work is canonical evidence integration in Plan 05 and full compatibility acceptance in Plan 06.
-- Current hosted source/ref/workflow mapping is absent. No hosted result is selected or claimed; do not repeat unchanged discovery or let that gate stop local work.
-- Other platforms, hosted execution, broad retail-game compatibility, and a user-facing app bundle remain outside this milestone's evidence.
+- No in-scope product or integration gap remains. All seven requirements and the single phase passed for the selected local macOS arm64 source/installed route.
+- Hosted source/ref qualification, other platforms, broad retail-game compatibility, CGB, battery persistence and snapshots remain outside this milestone's evidence.
+- The audit records a non-blocking ambiguity: the canonical aggregate and GabbaBoy pair use different digest scopes under the same generic field name. The canonical check and route validator bind the declared-build-input digest correctly; future aggregate evidence should name the scopes distinctly.
 
 ## Session Continuity
 
-Last session: 2026-11-12T16:28:16Z
-Stopped at: Plan 04 complete; Plan 05 is next
+Last session: 2026-11-12T19:16:11Z
+Stopped at: v1.0 milestone complete
 Resume file: .planning/workstreams/gabbaboy/phases/01-dmg-public-consumer-qualification/01-05-PLAN.md
 **Next actor:** The orchestrator continues the selected workstream autonomously; no maintainer UAT is assigned.
-**Next command:** `$gsd-execute-phase 1 --ws gabbaboy --no-transition` — bind the source and relocated installed evidence into the existing canonical required-result path.
-**Context durability:** Milestone scope, requirements, decisions, six plans, source coverage audit, Plan 01 feasibility and Plan 02–04 summaries, executable test results, and current position are recorded in this workstream. Source and relocated installed behavior are qualified for the generated fixtures; canonical acceptance remains outstanding.
+**Next command:** `$gsd-new-milestone --ws gabbaboy` — define a new Gabbaboy outcome after the rolling roadmap selects one.
+**Context durability:** Milestone scope, seven requirements, decisions, all six plan summaries, raw source/installed evidence, clean code review, phase verification, Nyquist validation, security audit (19/19 closed), integration audit, release/dogfooding disposition, and milestone audit are preserved in this workstream. The SDK package had no user-facing `.app` to install. No maintainer action is needed to preserve this result.

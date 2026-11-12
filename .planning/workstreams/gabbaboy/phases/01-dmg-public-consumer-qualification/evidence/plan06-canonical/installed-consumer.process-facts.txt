@@ -1,0 +1,4 @@
+format=libfuturo-gabbaboy-ctest-process-v1
+exit_status=0
+signal=none
+timed_out=no

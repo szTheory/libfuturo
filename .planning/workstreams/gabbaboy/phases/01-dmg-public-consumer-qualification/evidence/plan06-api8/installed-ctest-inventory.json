@@ -1,0 +1,453 @@
+{
+  "backtraceGraph" : 
+  {
+    "commands" : 
+    [
+      "add_test"
+    ],
+    "files" : 
+    [
+      "<scratch>/consumer-source/CMakeLists.txt"
+    ],
+    "nodes" : 
+    [
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 490,
+        "parent" : 0
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 496,
+        "parent" : 2
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 502,
+        "parent" : 4
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 618,
+        "parent" : 6
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 633,
+        "parent" : 8
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 640,
+        "parent" : 10
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 647,
+        "parent" : 12
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 654,
+        "parent" : 14
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 661,
+        "parent" : 16
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 672,
+        "parent" : 18
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 702,
+        "parent" : 20
+      }
+    ]
+  },
+  "kind" : "ctestInfo",
+  "tests" : 
+  [
+    {
+      "backtrace" : 1,
+      "name" : "nesturbator_installed_snapshot",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "nesturbator_snapshot_installed_consumer: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 configuration=nesturbator-default fixture=generated-battery-free-nrom-v1 replay=frame3,ticks2144304,av-literal refusals=5,continuation-preserved result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 45.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<scratch>/consumer-build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 3,
+      "name" : "nesturbator_installed_battery_snapshot",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "nesturbator_battery_snapshot: route=installed source=2338608ab184f040620a30d17756f5e06a42d4e3 release=v0.1.12 build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 api=1 behavior=9 state-format=3 configuration=nesturbator-default fixture=generated-battery-mmc1-v1 bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 media=full-span-8192,restored-literal capture=2 newer=3 restored=2 replay=frame3,ticks2144280,rgb5a5a5a,audio799 generation=changed-once,identical-unchanged refusal-vector=continuation,media,generation,selected-save,ack foreign=altered-mmc1,mmc3-refused failed-replacement=prior-commit-and-ack-preserved recovery=prior-exact,restored-selected,reopened-exact result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 45.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<scratch>/consumer-build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 5,
+      "name" : "nesturbator_installed_battery_snapshot_oracle_control",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "nesturbator_battery_snapshot_oracle_control: route=installed progress,video,audio,media=rejected result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 45.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<scratch>/consumer-build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 7,
+      "name" : "muhtari_api8_profile",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-profile"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_profile: source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a version=0.12.0 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<scratch>/consumer-build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 9,
+      "name" : "muhtari_api8_installed_pal_profile",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-installed",
+            "muhtari-api8-pal-profile"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_pal_profile: profile=muhtari-pal-v1 configuration=muhtari-pal-joystick-default geometry=320x292 fps=3546894/71051 audio=48000/1x1 capacity=962 first=960 steady=961/962 input=0x10 fresh_sessions=2 refusals=config,video,audio,snapshot,media failed_load=PAL-config ntsc_control_frames=4 ntsc=muhtari-ntsc-v2 result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<scratch>/consumer-build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 11,
+      "name" : "muhtari_api8_fixture_boundary",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-fixture",
+            "muhtari-api8-installed"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_fixture_boundary: R2 frame 2 pending page and R3 frame 3 published",
+            " full-span literals verified"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<scratch>/consumer-build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 13,
+      "name" : "muhtari_api8_fixture_oracle_controls",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-fixture",
+            "muhtari-api8-installed"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_fixture_oracle_controls: frame,video,audio,battery literals rejected"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<scratch>/consumer-build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 15,
+      "name" : "muhtari_api8_snapshot_contract",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-installed",
+            "muhtari-api8-snapshot"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_snapshot_contract: capability, bounded capture, identity preflight, cross-instance replay, stale-load rejection, and receiver-local battery generation verified"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<scratch>/consumer-build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 17,
+      "command" : 
+      [
+        "/bin/sh",
+        "<scratch>/consumer-source/muhtari_fresh_process_supervisor.sh",
+        "<scratch>/consumer-build/muhtari_api8_consumer"
+      ],
+      "name" : "muhtari_api8_installed_fresh_process",
+      "properties" : 
+      [
+        {
+          "name" : "ENVIRONMENT",
+          "value" : 
+          [
+            "LF_PROCESS_TREE_HELPER=<scratch>/consumer-source/process-tree-cleanup.sh",
+            "LF_FRESH_PROCESS_ROUTE=installed",
+            "LF_FRESH_PROCESS_TIMEOUT_SECONDS=30"
+          ]
+        },
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-fresh-process",
+            "muhtari-api8-installed"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "event=supervisor-success route=installed result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 90.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<scratch>/consumer-build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 19,
+      "command" : 
+      [
+        "/bin/sh",
+        "<scratch>/consumer-source/muhtari_fresh_process_oracle_controls.sh",
+        "<scratch>/consumer-build/muhtari_api8_consumer",
+        "<scratch>/consumer-source/muhtari_fresh_process_supervisor.sh"
+      ],
+      "name" : "muhtari_api8_installed_oracle_controls",
+      "properties" : 
+      [
+        {
+          "name" : "ENVIRONMENT",
+          "value" : 
+          [
+            "LF_PROCESS_TREE_HELPER=<scratch>/consumer-source/process-tree-cleanup.sh",
+            "LF_FRESH_PROCESS_ROUTE=installed",
+            "LF_FRESH_PROCESS_TIMEOUT_SECONDS=30"
+          ]
+        },
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-fresh-process",
+            "muhtari-api8-installed"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_installed_oracle_controls: frame,video,audio,media,capability denied result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 90.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<scratch>/consumer-build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 21,
+      "name" : "nesturbator_installed_load",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "nesturbator_installed_load: refusals=7 replacement=reset continuation-frames=3 result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 60.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<scratch>/consumer-build"
+        }
+      ]
+    }
+  ],
+  "version" : 
+  {
+    "major" : 1,
+    "minor" : 0
+  }
+}

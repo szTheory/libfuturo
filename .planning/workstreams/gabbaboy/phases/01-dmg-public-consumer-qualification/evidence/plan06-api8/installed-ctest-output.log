@@ -1,0 +1,188 @@
+UpdateCTestConfiguration  from :<scratch>/consumer-build/DartConfiguration.tcl
+Parse Config file:<scratch>/consumer-build/DartConfiguration.tcl
+Test project <scratch>/consumer-build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 4
+    Start  4: muhtari_api8_profile
+
+4: Test command: <scratch>/consumer-build/muhtari_api8_consumer
+4: Working Directory: <scratch>/consumer-build
+4: Test timeout computed to be: 30
+4: muhtari_api8_profile: source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a version=0.12.0 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass
+1/7 Test  #4: muhtari_api8_profile .....................   Passed    0.31 sec
+test 5
+    Start  5: muhtari_api8_installed_pal_profile
+
+5: Test command: <scratch>/consumer-build/muhtari_api8_pal_consumer
+5: Working Directory: <scratch>/consumer-build
+5: Test timeout computed to be: 30
+5: muhtari_api8_pal_fixture_identity: bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+5: muhtari_api8_pal_fixture_identity: bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+5: muhtari_api8_pal_fixture_identity: bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+5: muhtari_api8_pal_fixture_identity: bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+5: muhtari_api8_pal_fixture_identity: bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+5: muhtari_api8_pal_profile: profile=muhtari-pal-v1 configuration=muhtari-pal-joystick-default geometry=320x292 fps=3546894/71051 audio=48000/1x1 capacity=962 first=960 steady=961/962 input=0x10 fresh_sessions=2 refusals=config,video,audio,snapshot,media failed_load=PAL-config ntsc_control_frames=4 ntsc=muhtari-ntsc-v2 result=pass
+2/7 Test  #5: muhtari_api8_installed_pal_profile .......   Passed    0.37 sec
+test 6
+    Start  6: muhtari_api8_fixture_boundary
+
+6: Test command: <scratch>/consumer-build/muhtari_api8_consumer "--fixture-boundary"
+6: Working Directory: <scratch>/consumer-build
+6: Test timeout computed to be: 30
+6: muhtari_api8_fixture_identity: bytes=16512 sha256=136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e program=generated-linear-a78 topology=HSC-2048+SaveKey-32768 delay-outer=100 delay-inner=46
+6: muhtari_api8_fixture_vector: frame=1 samples=54 video=a2039dfec6c6b253a800d8f2a22c917aee174787618bf83508d04408901840fa pcm=77133f431d5e12dd850002c0d3d4e0fecbe3a7a699d604dc8c5eae9976e1d260 battery=526d5e5ef52a683b7c1b56bd4f930811aa8d7217114a21fa2270c581382d63cc hsc=FF savekey=FF generation=0
+6: muhtari_api8_fixture_vector: frame=2 samples=801 video=40290f536a0e1b2540d868d1a8d2f88c59a0e2d072e49bac762678f245fbb79a pcm=d4f75a98b2ac3685eae765036512f04f70d8c952340d8347f602c4b43c1ed15c battery=036d171c7642abeb0acc3670afc5a67422bf028b0086d0d8720a95985fdfdb64 hsc=43 savekey=FF generation=836
+6: muhtari_api8_fixture_vector: frame=3 samples=801 video=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225 pcm=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f battery=495ead1f5e803049666b25490aa47495e529eda7c8516eb3513947b403b4a583 hsc=37 savekey=5A generation=4153
+6: muhtari_api8_fixture_boundary: R2 frame 2 pending page and R3 frame 3 published; full-span literals verified
+3/7 Test  #6: muhtari_api8_fixture_boundary ............   Passed    0.02 sec
+test 7
+    Start  7: muhtari_api8_fixture_oracle_controls
+
+7: Test command: <scratch>/consumer-build/muhtari_api8_consumer "--fixture-oracle-controls"
+7: Working Directory: <scratch>/consumer-build
+7: Test timeout computed to be: 30
+7: muhtari_api8_fixture_identity: bytes=16512 sha256=136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e program=generated-linear-a78 topology=HSC-2048+SaveKey-32768 delay-outer=100 delay-inner=46
+7: muhtari_api8_fixture_vector: frame=1 samples=54 video=a2039dfec6c6b253a800d8f2a22c917aee174787618bf83508d04408901840fa pcm=77133f431d5e12dd850002c0d3d4e0fecbe3a7a699d604dc8c5eae9976e1d260 battery=526d5e5ef52a683b7c1b56bd4f930811aa8d7217114a21fa2270c581382d63cc hsc=FF savekey=FF generation=0
+7: muhtari_api8_fixture_vector: frame=2 samples=801 video=40290f536a0e1b2540d868d1a8d2f88c59a0e2d072e49bac762678f245fbb79a pcm=d4f75a98b2ac3685eae765036512f04f70d8c952340d8347f602c4b43c1ed15c battery=036d171c7642abeb0acc3670afc5a67422bf028b0086d0d8720a95985fdfdb64 hsc=43 savekey=FF generation=836
+7: muhtari_api8_fixture_vector: frame=3 samples=801 video=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225 pcm=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f battery=495ead1f5e803049666b25490aa47495e529eda7c8516eb3513947b403b4a583 hsc=37 savekey=5A generation=4153
+7: muhtari_api8_fixture_oracle_controls: frame,video,audio,battery literals rejected
+7: muhtari_api8_fixture_boundary: R2 frame 2 pending page and R3 frame 3 published; full-span literals verified
+4/7 Test  #7: muhtari_api8_fixture_oracle_controls .....   Passed    0.02 sec
+test 8
+    Start  8: muhtari_api8_snapshot_contract
+
+8: Test command: <scratch>/consumer-build/muhtari_api8_consumer "--snapshot-contract"
+8: Working Directory: <scratch>/consumer-build
+8: Test timeout computed to be: 30
+8: muhtari_api8_snapshot_contract: capability, bounded capture, identity preflight, cross-instance replay, stale-load rejection, and receiver-local battery generation verified
+5/7 Test  #8: muhtari_api8_snapshot_contract ...........   Passed    0.03 sec
+test 9
+    Start  9: muhtari_api8_installed_fresh_process
+
+9: Test command: /bin/sh "<scratch>/consumer-source/muhtari_fresh_process_supervisor.sh" "<scratch>/consumer-build/muhtari_api8_consumer"
+9: Working Directory: <scratch>/consumer-build
+9: Environment variables: 
+9:  LF_PROCESS_TREE_HELPER=<scratch>/consumer-source/process-tree-cleanup.sh
+9:  LF_FRESH_PROCESS_ROUTE=installed
+9:  LF_FRESH_PROCESS_TIMEOUT_SECONDS=30
+9: Test timeout computed to be: 90
+9: event=supervisor-start route=installed
+9: event=a-start
+9: event=a-exit status=0
+9: event=checkpoint-close bytes=46204 sha256=3a229597a15984bdf3159979ca774b4249b7da5dd76aac5d503587feb1f58a98
+9: event=selected-save-r3 bytes=35176 sha256=44496485259b22e77302974ce9b1f1ae1c52b7d67dc3c299b65689665628f421 ack-sha256=942aaad44fd3ce4ddf9d3f9338c4b457f9e7f41ef345fa7c1f05e3c788e64f6f
+9: verified_lifecycle=event=selected-save-commit-r3 bytes=35176 sha256=44496485259b22e77302974ce9b1f1ae1c52b7d67dc3c299b65689665628f421 ack-save-sha256=44496485259b22e77302974ce9b1f1ae1c52b7d67dc3c299b65689665628f421 generation=4153 readback=exact result=pass
+9: verified_lifecycle=event=checkpoint-close bytes=46204 sha256=3a229597a15984bdf3159979ca774b4249b7da5dd76aac5d503587feb1f58a98
+9: verified_lifecycle=event=instance-destroyed
+9: verified_lifecycle=process_a_pass=muhtari_api8_process_a: frames=2 capture=R2 save=R3 result=pass
+9: verified_lifecycle=event=a-exit status=0
+9: event=b-start
+9: event=b-exit status=0
+9: event=battery-b-refusal name=zero_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=null_zero_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=truncated_header status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=truncated_native_payload status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=trailing_byte status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=malformed_magic status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=malformed_version status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=malformed_header status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=header_integrity status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=zero_total_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=overflow_total_extent status=3 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=inconsistent_total_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=zero_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=overflow_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=inconsistent_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=malformed_content_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=wrong_libfuturo_build status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=wrong_core_build status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=wrong_native_format status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=wrong_core_abi status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=wrong_behavior_revision status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=wrong_api_revision status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=wrong_profile status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=wrong_configuration status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=wrong_options status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=wrong_content_digest status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=native_corruption status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=native_semantic_invalid status=1 outer=valid native-checksum=valid validator=invalid-state preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: event=battery-b-refusal name=same_length_content status=2 same-length=pass different-sha256=pass snapshot-operations=unsupported preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=checkpoint-reopened bytes=46204 sha256=3a229597a15984bdf3159979ca774b4249b7da5dd76aac5d503587feb1f58a98
+9: verified_lifecycle=event=selected-save-imported-r3 sha256=44496485259b22e77302974ce9b1f1ae1c52b7d67dc3c299b65689665628f421 bytes=35176 generation=0 before-positive-advance=pass result=pass
+9: verified_lifecycle=event=battery-b-refusal name=zero_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=null_zero_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=truncated_header status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=truncated_native_payload status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=trailing_byte status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=malformed_magic status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=malformed_version status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=malformed_header status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=header_integrity status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=zero_total_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=overflow_total_extent status=3 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=inconsistent_total_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=zero_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=overflow_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=inconsistent_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=malformed_content_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=wrong_libfuturo_build status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=wrong_core_build status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=wrong_native_format status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=wrong_core_abi status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=wrong_behavior_revision status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=wrong_api_revision status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=wrong_profile status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=wrong_configuration status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=wrong_options status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=wrong_content_digest status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=native_corruption status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=native_semantic_invalid status=1 outer=valid native-checksum=valid validator=invalid-state preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-b-refusal name=same_length_content status=2 same-length=pass different-sha256=pass snapshot-operations=unsupported preservation=continuation,full-media,generation,selected-save,ack result=pass
+9: verified_lifecycle=event=battery-restore-r2 bytes=34816 generation=1 selected-r3-preserved=pass result=pass
+9: verified_lifecycle=event=pre-rename-failure-preserved-r3 sha256=44496485259b22e77302974ce9b1f1ae1c52b7d67dc3c299b65689665628f421 bytes=35176 stage-cleanup=pass result=pass
+9: verified_lifecycle=event=save-r2-readback-acknowledged sha256=7654b68db905266f3a81d20b7b82750f45bb538f3b5e3ce626e2c9ba25baf797 ack-save-sha256=7654b68db905266f3a81d20b7b82750f45bb538f3b5e3ce626e2c9ba25baf797 bytes=35176 generation=1 readback=exact result=pass
+9: verified_lifecycle=event=guest-r3-host-save-r2 sha256=7654b68db905266f3a81d20b7b82750f45bb538f3b5e3ce626e2c9ba25baf797 generation=1 guest-media=r3 host-ack=r2 result=pass
+9: verified_lifecycle=event=instance-destroyed
+9: verified_lifecycle=process_b_pass=muhtari_api8_process_b: loads=1 frame=3 video=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225 pcm=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f battery=full-span-r3 host-save=r2 result=pass
+9: verified_lifecycle=event=b-exit status=0
+9: event=selected-save-r2 bytes=35176 sha256=7654b68db905266f3a81d20b7b82750f45bb538f3b5e3ce626e2c9ba25baf797 ack-sha256=32f12836408aed8791e4eadd82812f28733dd5b04f5e432a200c60a425f75762
+9: event=supervisor-success route=installed result=pass
+6/7 Test  #9: muhtari_api8_installed_fresh_process .....   Passed    0.91 sec
+test 10
+    Start 10: muhtari_api8_installed_oracle_controls
+
+10: Test command: /bin/sh "<scratch>/consumer-source/muhtari_fresh_process_oracle_controls.sh" "<scratch>/consumer-build/muhtari_api8_consumer" "<scratch>/consumer-source/muhtari_fresh_process_supervisor.sh"
+10: Working Directory: <scratch>/consumer-build
+10: Environment variables: 
+10:  LF_PROCESS_TREE_HELPER=<scratch>/consumer-source/process-tree-cleanup.sh
+10:  LF_FRESH_PROCESS_ROUTE=installed
+10:  LF_FRESH_PROCESS_TIMEOUT_SECONDS=30
+10: Test timeout computed to be: 90
+10: muhtari_api8_installed_oracle_controls: frame,video,audio,media,capability denied result=pass
+7/7 Test #10: muhtari_api8_installed_oracle_controls ...   Passed    2.41 sec
+
+The following tests passed:
+	muhtari_api8_profile
+	muhtari_api8_installed_pal_profile
+	muhtari_api8_fixture_boundary
+	muhtari_api8_fixture_oracle_controls
+	muhtari_api8_snapshot_contract
+	muhtari_api8_installed_fresh_process
+	muhtari_api8_installed_oracle_controls
+
+100% tests passed out of 7
+
+Label Time Summary:
+muhtari-api8-fixture          =   0.04 sec*proc (2 tests)
+muhtari-api8-fresh-process    =   3.32 sec*proc (2 tests)
+muhtari-api8-installed        =   3.76 sec*proc (6 tests)
+muhtari-api8-pal-profile      =   0.37 sec*proc (1 test)
+muhtari-api8-profile          =   0.31 sec*proc (1 test)
+muhtari-api8-snapshot         =   0.03 sec*proc (1 test)
+
+Total Test time (real) =   4.07 sec

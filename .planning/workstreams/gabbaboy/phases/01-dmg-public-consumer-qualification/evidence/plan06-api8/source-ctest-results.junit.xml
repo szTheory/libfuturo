@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Darwin-clang"
+	tests="17"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname="Mac.cable.rcn.com"
+	time="90"
+	timestamp="2026-11-12T13:46:25"
+	>
+	<testcase name="muhtari_api8_profile" classname="muhtari_api8_profile" time="0.0190861" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-profile"/>
+		</properties>
+		<system-out>muhtari_api8_profile: source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a version=0.12.0 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_pal_profile" classname="muhtari_api8_pal_profile" time="0.101486" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-fixture;muhtari-api8-profile"/>
+		</properties>
+		<system-out>muhtari_api8_pal_fixture_identity: bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+muhtari_api8_pal_fixture_identity: bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+muhtari_api8_pal_fixture_identity: bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+muhtari_api8_pal_fixture_identity: bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+muhtari_api8_pal_fixture_identity: bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+muhtari_api8_pal_profile: profile=muhtari-pal-v1 configuration=muhtari-pal-joystick-default geometry=320x292 fps=3546894/71051 audio=48000/1x1 capacity=962 first=960 steady=961/962 input=0x10 fresh_sessions=2 refusals=config,video,audio,snapshot,media failed_load=PAL-config ntsc_control_frames=4 ntsc=muhtari-ntsc-v2 result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_fixture_boundary" classname="muhtari_api8_fixture_boundary" time="0.019959" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-fixture"/>
+		</properties>
+		<system-out>muhtari_api8_fixture_identity: bytes=16512 sha256=136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e program=generated-linear-a78 topology=HSC-2048+SaveKey-32768 delay-outer=100 delay-inner=46
+muhtari_api8_fixture_vector: frame=1 samples=54 video=a2039dfec6c6b253a800d8f2a22c917aee174787618bf83508d04408901840fa pcm=77133f431d5e12dd850002c0d3d4e0fecbe3a7a699d604dc8c5eae9976e1d260 battery=526d5e5ef52a683b7c1b56bd4f930811aa8d7217114a21fa2270c581382d63cc hsc=FF savekey=FF generation=0
+muhtari_api8_fixture_vector: frame=2 samples=801 video=40290f536a0e1b2540d868d1a8d2f88c59a0e2d072e49bac762678f245fbb79a pcm=d4f75a98b2ac3685eae765036512f04f70d8c952340d8347f602c4b43c1ed15c battery=036d171c7642abeb0acc3670afc5a67422bf028b0086d0d8720a95985fdfdb64 hsc=43 savekey=FF generation=836
+muhtari_api8_fixture_vector: frame=3 samples=801 video=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225 pcm=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f battery=495ead1f5e803049666b25490aa47495e...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_fixture_oracle_controls" classname="muhtari_api8_fixture_oracle_controls" time="0.0254079" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-fixture"/>
+		</properties>
+		<system-out>muhtari_api8_fixture_identity: bytes=16512 sha256=136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e program=generated-linear-a78 topology=HSC-2048+SaveKey-32768 delay-outer=100 delay-inner=46
+muhtari_api8_fixture_vector: frame=1 samples=54 video=a2039dfec6c6b253a800d8f2a22c917aee174787618bf83508d04408901840fa pcm=77133f431d5e12dd850002c0d3d4e0fecbe3a7a699d604dc8c5eae9976e1d260 battery=526d5e5ef52a683b7c1b56bd4f930811aa8d7217114a21fa2270c581382d63cc hsc=FF savekey=FF generation=0
+muhtari_api8_fixture_vector: frame=2 samples=801 video=40290f536a0e1b2540d868d1a8d2f88c59a0e2d072e49bac762678f245fbb79a pcm=d4f75a98b2ac3685eae765036512f04f70d8c952340d8347f602c4b43c1ed15c battery=036d171c7642abeb0acc3670afc5a67422bf028b0086d0d8720a95985fdfdb64 hsc=43 savekey=FF generation=836
+muhtari_api8_fixture_vector: frame=3 samples=801 video=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225 pcm=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f battery=495ead1f5e803049666b25490aa47495e...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_snapshot_contract" classname="muhtari_api8_snapshot_contract" time="0.0268494" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-snapshot"/>
+		</properties>
+		<system-out>muhtari_api8_snapshot_contract: capability, bounded capture, identity preflight, cross-instance replay, stale-load rejection, and receiver-local battery generation verified
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_source_fresh_process" classname="muhtari_api8_source_fresh_process" time="0.986798" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-fresh-process"/>
+		</properties>
+		<system-out>event=supervisor-start route=source
+event=a-start
+event=a-exit status=0
+event=checkpoint-close bytes=46204 sha256=a0abc52924590cee3ca4aa3eb54e69980c01d630e1db578a97600cc8d0a8d7c5
+event=selected-save-r3 bytes=35176 sha256=44496485259b22e77302974ce9b1f1ae1c52b7d67dc3c299b65689665628f421 ack-sha256=942aaad44fd3ce4ddf9d3f9338c4b457f9e7f41ef345fa7c1f05e3c788e64f6f
+verified_lifecycle=event=selected-save-commit-r3 bytes=35176 sha256=44496485259b22e77302974ce9b1f1ae1c52b7d67dc3c299b65689665628f421 ack-save-sha256=44496485259b22e77302974ce9b1f1ae1c52b7d67dc3c299b65689665628f421 generation=4153 readback=exact result=pass
+verified_lifecycle=event=checkpoint-close bytes=46204 sha256=a0abc52924590cee3ca4aa3eb54e69980c01d630e1db578a97600cc8d0a8d7c5
+verified_lifecycle=event=instance-destroyed
+verified_lifecycle=process_a_pass=muhtari_api8_process_a: frames=2 capture=R2 save=R3 result=pass
+verified_lifecycle=event=a-exit status=0
+event=b-start
+event=b-exit status=0
+event=battery-b-refusal name=zero_extent status=1 preservati...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_source_oracle_controls" classname="muhtari_api8_source_oracle_controls" time="2.44475" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-fresh-process"/>
+		</properties>
+		<system-out>muhtari_api8_source_oracle_controls: frame,video,audio,media,capability denied result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_supervisor_controls" classname="muhtari_api8_supervisor_controls" time="17.0642" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-evidence"/>
+		</properties>
+		<system-out>muhtari_api8_supervisor_controls: lifecycle,ordering,custody,cleanup faults rejected result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_validator_smoke" classname="muhtari_api8_validator_smoke" time="0.246569" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-evidence"/>
+		</properties>
+		<system-out>-- muhtari_api8_validator_smoke: positive source-and-installed pair accepted; smoke does not qualify
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_result_controls" classname="muhtari_api8_result_controls" time="23.6159" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-evidence"/>
+		</properties>
+		<system-out>-- api8 evidence mutation rejected for intended reason: rehashed-installed-muhtari-archive (source-installed-identity-mismatch-muhtari_normalized_sha256)
+-- api8 pair mutation rejected for intended reason: fixture-identity-claims-not-in-ctest-log (source-fixture-report-log-identity-mismatch)
+-- api8 target mutation rejected for intended reason: source-pal-fixture-digest-not-in-own-log (source-fixture-report-log-identity-mismatch)
+-- api8 target mutation rejected for intended reason: installed-pal-fixture-digest-not-in-own-log (installed-fixture-report-log-identity-mismatch)
+-- api8 target mutation rejected for intended reason: source-pal-fixture-size-not-in-own-log (source-fixture-report-log-identity-mismatch)
+-- api8 pair mutation rejected for intended reason: shared-false-pal-digest-still-disagrees-with-logs (source-fixture-report-log-identity-mismatch)
+-- api8 evidence mutation rejected for intended reason: missing-source-pal-identity-output (source-fixture-report-log-identity-mismatch)
+-- api8 evidence mu...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_source_fingerprint_controls" classname="muhtari_api8_source_fingerprint_controls" time="9.18065" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-contract"/>
+		</properties>
+		<system-out>muhtari_api8_source_fingerprint_controls: tracked=6 staged=covered untracked=6 ignored=covered stable=true outside=excluded fail-closed=true sentinel=hidden result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_relocated_consumer" classname="muhtari_api8_relocated_consumer" time="10.8067" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-installed"/>
+		</properties>
+		<system-out>-- Install configuration: "Debug"
+-- Installing: /private/tmp/libfuturo-muhtari-api8-relocate.Br5v6nsb/original-stage/prefix/lib/libnesturbator.a
+-- Installing: /private/tmp/libfuturo-muhtari-api8-relocate.Br5v6nsb/original-stage/prefix/include/nesturbator.h
+-- Installing: /private/tmp/libfuturo-muhtari-api8-relocate.Br5v6nsb/original-stage/prefix/lib/cmake/nesturbator/nesturbatorTargets.cmake
+-- Installing: /private/tmp/libfuturo-muhtari-api8-relocate.Br5v6nsb/original-stage/prefix/lib/cmake/nesturbator/nesturbatorTargets-debug.cmake
+-- Installing: /private/tmp/libfuturo-muhtari-api8-relocate.Br5v6nsb/original-stage/prefix/lib/cmake/nesturbator/nesturbatorConfig.cmake
+-- Installing: /private/tmp/libfuturo-muhtari-api8-relocate.Br5v6nsb/original-stage/prefix/lib/cmake/nesturbator/nesturbatorConfigVersion.cmake
+-- Installing: /private/tmp/libfuturo-muhtari-api8-relocate.Br5v6nsb/original-stage/prefix/lib/pkgconfig/nesturbator.pc
+-- Installing: /private/tmp/libfuturo-muhtari-api8-relocate.Br5v6nsb/original-stag...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_package_modes" classname="muhtari_api8_package_modes" time="22.1278" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-profile"/>
+		</properties>
+		<system-out>-- muhtari_api8_package_modes: default-off=api8-selector,invalid=reject api7=exact-metadata api8=exact-metadata foreign-archive=config-rejected foreign-config=redirect-rejected result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_contract" classname="muhtari_api8_contract" time="0.113343" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-contract"/>
+		</properties>
+		<system-out>-- contract traceability: shared obligations, snapshot identity/epoch/capability controls, battery limits, and literal consumer evidence are linked
+-- muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and recovery limits verified
+-- muhtari_api8_documentation_contract: exact profile, fixture, pending-page route, host custody, and limits verified
+-- muhtari_api8_pal_documentation_contract: exact released profile, output, scoped targets, and explicit limits verified
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_docs_contract" classname="muhtari_api8_docs_contract" time="3.27854" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-contract"/>
+		</properties>
+		<system-out>-- muhtari_api8_docs_contract: valid baseline accepted; duplicate, hidden, scoped, claim, and README regressions rejected
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_native_route_contract" classname="muhtari_api8_native_route_contract" time="0.161366" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-contract"/>
+		</properties>
+		<system-out>-- muhtari_api8_native_route_contract: selectors, private Linux POSIX declarations, and mutation controls verified (Linux syntax controls=deferred-to-linux-target)
+</system-out>
+	</testcase>
+	<testcase name="muhtari_api8_workflow_contract" classname="muhtari_api8_workflow_contract" time="0.239614" status="run">
+		<properties>
+			<property name="cmake_labels" value="muhtari-api8-contract"/>
+		</properties>
+		<system-out>-- muhtari_api8_workflow_contract: positive baseline and 27 structural mutations rejected
+</system-out>
+	</testcase>
+</testsuite>

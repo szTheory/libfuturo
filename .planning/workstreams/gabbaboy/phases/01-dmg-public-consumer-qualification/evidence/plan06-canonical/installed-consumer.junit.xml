@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Darwin-clang"
+	tests="6"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname="MacBook-Pro.local"
+	time="1"
+	timestamp="2026-11-12T13:48:28"
+	>
+	<testcase name="gabbaboy_installed_session" classname="gabbaboy_installed_session" time="0.280941" status="run">
+		<properties/>
+		<system-out>gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass
+gabbaboy_build_id: sha256:f3a9276b4e5ad707a06c124e8027534f34c2fd03b397e5934b7b17a644be9bf1
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_installed_input_stop" classname="gabbaboy_installed_input_stop" time="0.433795" status="run">
+		<properties/>
+		<system-out>gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_installed_refusals" classname="gabbaboy_installed_refusals" time="0.0264788" status="run">
+		<properties/>
+		<system-out>gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_installed_boundaries" classname="gabbaboy_installed_boundaries" time="0.0634045" status="run">
+		<properties/>
+		<system-out>gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_installed_oracle_controls" classname="gabbaboy_installed_oracle_controls" time="0.0484853" status="run">
+		<properties/>
+		<system-out>-- gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_installed_unsanitized_link" classname="gabbaboy_installed_unsanitized_link" time="0.305604" status="run">
+		<properties/>
+		<system-out>gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass
+gabbaboy_build_id: sha256:f3a9276b4e5ad707a06c124e8027534f34c2fd03b397e5934b7b17a644be9bf1
+</system-out>
+	</testcase>
+</testsuite>

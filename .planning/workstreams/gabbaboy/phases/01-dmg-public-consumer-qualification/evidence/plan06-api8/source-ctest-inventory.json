@@ -1,0 +1,851 @@
+{
+  "backtraceGraph" : 
+  {
+    "commands" : 
+    [
+      "add_test",
+      "add_required_consumer_test",
+      "add_muhtari_api8_consumer_test"
+    ],
+    "files" : 
+    [
+      "<checkout>/CMakeLists.txt"
+    ],
+    "nodes" : 
+    [
+      {
+        "file" : 0
+      },
+      {
+        "command" : 2,
+        "file" : 0,
+        "line" : 934,
+        "parent" : 0
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 323,
+        "parent" : 1
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 316,
+        "parent" : 2
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 2,
+        "file" : 0,
+        "line" : 948,
+        "parent" : 4
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 323,
+        "parent" : 5
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 316,
+        "parent" : 6
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 2,
+        "file" : 0,
+        "line" : 955,
+        "parent" : 8
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 323,
+        "parent" : 9
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 316,
+        "parent" : 10
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 2,
+        "file" : 0,
+        "line" : 962,
+        "parent" : 12
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 323,
+        "parent" : 13
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 316,
+        "parent" : 14
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 2,
+        "file" : 0,
+        "line" : 969,
+        "parent" : 16
+      },
+      {
+        "command" : 1,
+        "file" : 0,
+        "line" : 323,
+        "parent" : 17
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 316,
+        "parent" : 18
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 976,
+        "parent" : 20
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 991,
+        "parent" : 22
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 1005,
+        "parent" : 24
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 1020,
+        "parent" : 26
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 1034,
+        "parent" : 28
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 1047,
+        "parent" : 30
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 1061,
+        "parent" : 32
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 1079,
+        "parent" : 34
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 1099,
+        "parent" : 36
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 1112,
+        "parent" : 38
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 1126,
+        "parent" : 40
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 1142,
+        "parent" : 42
+      }
+    ]
+  },
+  "kind" : "ctestInfo",
+  "tests" : 
+  [
+    {
+      "backtrace" : 3,
+      "command" : 
+      [
+        "<checkout>/build/muhtari-api8/muhtari_api8_consumer"
+      ],
+      "name" : "muhtari_api8_profile",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-profile"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_profile: source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a version=0.12.0 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 7,
+      "command" : 
+      [
+        "<checkout>/build/muhtari-api8/muhtari_api8_pal_consumer"
+      ],
+      "name" : "muhtari_api8_pal_profile",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-fixture",
+            "muhtari-api8-profile"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_pal_profile: profile=muhtari-pal-v1 configuration=muhtari-pal-joystick-default geometry=320x292 fps=3546894/71051 audio=48000/1x1 capacity=962 first=960 steady=961/962 input=0x10 fresh_sessions=2 refusals=config,video,audio,snapshot,media failed_load=PAL-config ntsc_control_frames=4 ntsc=muhtari-ntsc-v2 result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 11,
+      "command" : 
+      [
+        "<checkout>/build/muhtari-api8/muhtari_api8_consumer",
+        "--fixture-boundary"
+      ],
+      "name" : "muhtari_api8_fixture_boundary",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-fixture"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_fixture_boundary: R2 frame 2 pending page and R3 frame 3 published",
+            " full-span literals verified"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 15,
+      "command" : 
+      [
+        "<checkout>/build/muhtari-api8/muhtari_api8_consumer",
+        "--fixture-oracle-controls"
+      ],
+      "name" : "muhtari_api8_fixture_oracle_controls",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-fixture"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_fixture_oracle_controls: frame,video,audio,battery literals rejected"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 19,
+      "command" : 
+      [
+        "<checkout>/build/muhtari-api8/muhtari_api8_consumer",
+        "--snapshot-contract"
+      ],
+      "name" : "muhtari_api8_snapshot_contract",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-snapshot"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_snapshot_contract: capability, bounded capture, identity preflight, cross-instance replay, stale-load rejection, and receiver-local battery generation verified"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 21,
+      "command" : 
+      [
+        "/bin/sh",
+        "<checkout>/tests/muhtari_fresh_process_supervisor.sh",
+        "<checkout>/build/muhtari-api8/muhtari_api8_consumer"
+      ],
+      "name" : "muhtari_api8_source_fresh_process",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-fresh-process"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "event=supervisor-success route=source result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 60.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 23,
+      "command" : 
+      [
+        "/bin/sh",
+        "<checkout>/tests/muhtari_fresh_process_oracle_controls.sh",
+        "<checkout>/build/muhtari-api8/muhtari_api8_consumer",
+        "<checkout>/tests/muhtari_fresh_process_supervisor.sh"
+      ],
+      "name" : "muhtari_api8_source_oracle_controls",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-fresh-process"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_source_oracle_controls: frame,video,audio,media,capability denied result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 60.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 25,
+      "command" : 
+      [
+        "/bin/sh",
+        "<checkout>/tests/muhtari_supervisor_controls.sh",
+        "<checkout>/tests/muhtari_fresh_process_supervisor.sh",
+        "<checkout>/build/muhtari-api8/muhtari_api8_consumer"
+      ],
+      "name" : "muhtari_api8_supervisor_controls",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-evidence"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_supervisor_controls: lifecycle,ordering,custody,cleanup faults rejected result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 60.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 27,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DRESULT_CASES=muhtari-api8-validator-smoke",
+        "-P",
+        "<checkout>/cmake/ValidateRequiredResults.cmake"
+      ],
+      "name" : "muhtari_api8_validator_smoke",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-evidence"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_validator_smoke: positive source-and-installed pair accepted",
+            " smoke does not qualify"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 29,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DPROJECT_ROOT=<checkout>",
+        "-P",
+        "<checkout>/tests/muhtari_api8_result_controls.cmake"
+      ],
+      "name" : "muhtari_api8_result_controls",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-evidence"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_result_controls: positive pair accepted",
+            " evidence mutations rejected result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 60.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 31,
+      "command" : 
+      [
+        "/bin/sh",
+        "<checkout>/tests/muhtari_api8_source_fingerprint_controls.sh"
+      ],
+      "name" : "muhtari_api8_source_fingerprint_controls",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-contract"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_source_fingerprint_controls: tracked=6 staged=covered untracked=6 ignored=covered stable=true outside=excluded fail-closed=true sentinel=hidden result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 120.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 33,
+      "command" : 
+      [
+        "/bin/sh",
+        "<checkout>/tests/installed-consumer/relocate-muhtari-api8.sh",
+        "<checkout>/build/muhtari-api8"
+      ],
+      "name" : "muhtari_api8_relocated_consumer",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-installed"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_relocated_consumer: route=installed tests=7 result=pass"
+          ]
+        },
+        {
+          "name" : "RUN_SERIAL",
+          "value" : true
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 1200.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 35,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DPROJECT_ROOT=<checkout>",
+        "-DPACKAGE_TEST_ROOT=<checkout>/build/muhtari-api8",
+        "-DPACKAGE_C_COMPILER=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+        "-DPACKAGE_OSX_ARCHITECTURES=arm64",
+        "-DPACKAGE_OSX_SYSROOT=/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+        "-DPACKAGE_API8_BUILD=<checkout>/build/muhtari-api8",
+        "-DPACKAGE_API8_PREFIX=<checkout>/build/muhtari-api8-prefix",
+        "-P",
+        "<checkout>/cmake/ExpectMuhtariApi8Package.cmake"
+      ],
+      "name" : "muhtari_api8_package_modes",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-profile"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_package_modes: default-off=api8-selector,invalid=reject api7=exact-metadata api8=exact-metadata foreign-archive=config-rejected foreign-config=redirect-rejected result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 900.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 37,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-P",
+        "<checkout>/cmake/CheckContract.cmake"
+      ],
+      "name" : "muhtari_api8_contract",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-contract"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and recovery limits verified"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 39,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DPROJECT_ROOT=<checkout>",
+        "-P",
+        "<checkout>/tests/muhtari-api8-docs-contract.cmake"
+      ],
+      "name" : "muhtari_api8_docs_contract",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-contract"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_docs_contract: valid baseline accepted",
+            " duplicate and hidden headings/claims rejected"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 60.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 41,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DPROJECT_ROOT=<checkout>",
+        "-DBUILD_DIR=<checkout>/build/muhtari-api8",
+        "-P",
+        "<checkout>/tests/muhtari_native_route_contract.cmake"
+      ],
+      "name" : "muhtari_api8_native_route_contract",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-contract"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_native_route_contract: selectors, private Linux POSIX declarations, and mutation controls verified"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 60.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    },
+    {
+      "backtrace" : 43,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DPROJECT_ROOT=<checkout>",
+        "-P",
+        "<checkout>/tests/muhtari-api8-workflow-contract.cmake"
+      ],
+      "name" : "muhtari_api8_workflow_contract",
+      "properties" : 
+      [
+        {
+          "name" : "LABELS",
+          "value" : 
+          [
+            "muhtari-api8-contract"
+          ]
+        },
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "muhtari_api8_workflow_contract: positive baseline and 27 structural mutations rejected"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 60.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "<checkout>/build/muhtari-api8"
+        }
+      ]
+    }
+  ],
+  "version" : 
+  {
+    "major" : 1,
+    "minor" : 0
+  }
+}

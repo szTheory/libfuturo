@@ -1,0 +1,433 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Darwin-clang"
+	tests="51"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname="Mac"
+	time="256"
+	timestamp="2026-11-12T13:48:17"
+	>
+	<testcase name="synthetic_tracer" classname="synthetic_tracer" time="0.0959268" status="run">
+		<properties/>
+		<system-out>profile: synthetic-v1 core=synthetic build=sha256:aab2ac8f033c01f1bfffb1481cfb189e51957a72e7815c206f317ef97cf04a53 api=1 behavior=1
+limits: input-mask=3 work/call=4 guest/session=8 quantum=1 overshoot=0
+capability logical-input: LF_OK, supported=1
+capability bounded-execution: LF_OK, supported=1
+capability software-video: LF_OK, supported=1
+capability audio: LF_OK, supported=1
+capability in-memory-media-copy: LF_OK, supported=1
+capability snapshot: LF_UNSUPPORTED, supported=0
+capability hardware-video: LF_UNSUPPORTED, supported=0
+capability concurrent-use: LF_UNSUPPORTED, supported=0
+call 1 input=0 requested=1 actual=1 cumulative=1 stop=LF_STOP_BUDGET_REACHED overshoot=0
+  video=Gray8 2x2 stride=2 extent=4 bytes=1,1,0,2
+  audio=S16_NATIVE mono interleaved rate=8000/1 samples=2: 16 -16
+  media=synthetic-media-v1 extent=4 generation=1 bytes=76,70,1,1
+call 2 input=1 requested=2 actual=2 cumulative=3 stop=LF_STOP_BUDGET_REACHED overshoot=0
+  video=Gray8 2x2 stride=2 extent=4 bytes=3,5,1,8
+  audio=S16_NATIVE mono ...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="synthetic_session" classname="synthetic_session" time="0.0899951" status="run">
+		<properties/>
+		<system-out>synthetic_session: three literal session rows passed
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_feasibility" classname="gabbaboy_feasibility" time="0.149475" status="run">
+		<properties>
+			<property name="cmake_labels" value="gabbaboy-profile"/>
+		</properties>
+		<system-out>public_av source=a3f3390451f9a893aa47475f15a722ada86daaa6 rom=32768 first={consumed:140448 samples:803 completion:132624} steady={consumed:140448 samples:804 completion:273072} short={reason:2 consumed:140328 samples:803} now=561672
+stop entry=1272 no_wake=140448 release=140448 resumed=140448 frame=413528 generation=1
+input_frame consumption=140448,140440,140440 completions=132296,272744,413192
+input_buttons tested=8 individually and together; order=A,B,Select,Start,Up,Down,Left,Right
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_source_session" classname="gabbaboy_source_session" time="0.0231745" status="run">
+		<properties>
+			<property name="cmake_labels" value="gabbaboy-profile"/>
+		</properties>
+		<system-out>gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass
+gabbaboy_build_id: sha256:f3a9276b4e5ad707a06c124e8027534f34c2fd03b397e5934b7b17a644be9bf1
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_source_input_stop" classname="gabbaboy_source_input_stop" time="0.390011" status="run">
+		<properties/>
+		<system-out>gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_source_refusals" classname="gabbaboy_source_refusals" time="0.022229" status="run">
+		<properties/>
+		<system-out>gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_source_boundaries" classname="gabbaboy_source_boundaries" time="0.0581475" status="run">
+		<properties/>
+		<system-out>gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_source_oracle_controls" classname="gabbaboy_source_oracle_controls" time="0.040347" status="run">
+		<properties/>
+		<system-out>-- gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_cumulative_overflow" classname="gabbaboy_cumulative_overflow" time="0.0933524" status="run">
+		<properties/>
+		<system-out>gabbaboy_cumulative_overflow: rejected-before-core result=pass
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_installed_consumer" classname="gabbaboy_installed_consumer" time="11.1096" status="run">
+		<properties>
+			<property name="cmake_labels" value="gabbaboy-installed"/>
+		</properties>
+		<system-out>gabbaboy_installed_consumer: route=installed tests=6 result=pass report=$HOME/projects/libfuturo/build/check/relocation-reports/libfuturo-gabbaboy-relocate.W5OOEiHV/installed-route.report report_sha256=sha256:073e2a8fb449db1bed04c8e8cd2c224bab2172b9fbcfb32bc4a52ca1900ab0bb run_id=libfuturo-gabbaboy-relocate.W5OOEiHV
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_package_modes" classname="gabbaboy_package_modes" time="5.56455" status="run">
+		<properties>
+			<property name="cmake_labels" value="gabbaboy-package"/>
+		</properties>
+		<system-out>-- gabbaboy_package_modes: fresh-default=off,unacquired,unlinked enabled=pipe,space redirect,foreign-dir=ignored result=pass
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_package_controls" classname="gabbaboy_package_controls" time="10.3671" status="run">
+		<properties>
+			<property name="cmake_labels" value="gabbaboy-package"/>
+		</properties>
+		<system-out>-- gabbaboy_package_controls: missing-archive,missing-config,source-override,tampered-origin,revision,worktree rejected result=pass
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_result_controls" classname="gabbaboy_result_controls" time="0.642155" status="run">
+		<properties>
+			<property name="cmake_labels" value="gabbaboy-evidence"/>
+		</properties>
+		<system-out>-- gabbaboy evidence mutation rejected: missing_source_report (source-source-identity-or-status-format)
+-- gabbaboy evidence mutation rejected: missing_installed_report (installed-installed-identity-or-status-format)
+-- gabbaboy evidence mutation rejected: wrong_profile (source-source-identity-or-status-profile)
+-- gabbaboy evidence mutation rejected: wrong_configuration (installed-installed-identity-or-status-configuration)
+-- gabbaboy evidence mutation rejected: wrong_fixture_extent (source-source-identity-or-status-fixture_bytes)
+-- gabbaboy evidence mutation rejected: wrong_fixture_digest (installed-installed-identity-or-status-fixture_sha256)
+-- gabbaboy evidence mutation rejected: wrong_commit (source-source-identity-or-status-source_commit)
+-- gabbaboy evidence mutation rejected: wrong_origin (installed-installed-identity-or-status-core_origin)
+-- gabbaboy evidence mutation rejected: wrong_version (source-source-identity-or-status-core_version)
+-- gabbaboy evidence mutation rejected: wrong_core_revisio...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="muhtari_session" classname="muhtari_session" time="0.141923" status="run">
+		<properties/>
+		<system-out>muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_load_refusals" classname="muhtari_load_refusals" time="0.491959" status="run">
+		<properties/>
+		<system-out>muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_frame_boundaries" classname="muhtari_frame_boundaries" time="0.121997" status="run">
+		<properties/>
+		<system-out>muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_oracle_negative_control" classname="muhtari_oracle_negative_control" time="0.20425" status="run">
+		<properties/>
+		<system-out>-- muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1
+</system-out>
+	</testcase>
+	<testcase name="muhtari_save_oracle_negative_control" classname="muhtari_save_oracle_negative_control" time="0.189505" status="run">
+		<properties/>
+		<system-out>-- muhtari_save_oracle_negative_control: detected expected full-span mismatch normal-exit=0 wrong-exit=1
+</system-out>
+	</testcase>
+	<testcase name="muhtari_example" classname="muhtari_example" time="0.112669" status="run">
+		<properties/>
+		<system-out>-- muhtari_example: fixture=owned-a78-linear-16k bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256 source=project-authored-C-generator license=Apache-2.0 example=partial-and-steady-public-session result=pass
+</system-out>
+	</testcase>
+	<testcase name="installed_macos_host" classname="installed_macos_host" time="75.4075" status="run">
+		<properties/>
+		<system-out>[  6%] Built target gabbaboy_core
+[  6%] Built target nesturbator_cpu
+[  9%] Built target muhtari_cartdb
+[ 40%] Built target muhtari_objs
+[ 40%] Built target muhtari_cpu
+[ 84%] Built target nesturbator
+[ 87%] Built target muhtari
+[100%] Built target libfuturo
+-- Install configuration: "Debug"
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/libnesturbator.a
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/include/nesturbator.h
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/nesturbator/nesturbatorTargets.cmake
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/nesturbator/nesturbatorTargets-debug.cmake
+-- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/nesturbator/nesturbatorConfig.cmake
+-- Ins...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="muhtari_guest_limit" classname="muhtari_guest_limit" time="0.122993" status="run">
+		<properties/>
+		<system-out>muhtari_guest_limit: cumulative=UINT32_MAX exact one-over=rejected zero-work=noop next-native-interval=oracle-match allocation-free-advances=4 create-failure-ordinals=complete setup-allocations=measured result=pass (creation-ordinals=4 setup=5)
+</system-out>
+	</testcase>
+	<testcase name="muhtari_test_seam_scope" classname="muhtari_test_seam_scope" time="0.036906" status="run">
+		<properties/>
+		<system-out>-- muhtari_test_seam_scope: production=absent test=private result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_package_modes" classname="muhtari_package_modes" time="15.6267" status="run">
+		<properties/>
+		<system-out>-- muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable core-target-conflicts=nesturbator,muhtari pipe-prefix=accepted override=exact-source-gate result=pass default-off-seconds=10 override-seconds=5
+</system-out>
+	</testcase>
+	<testcase name="oracle_negative_control" classname="oracle_negative_control" time="0.243994" status="run">
+		<properties/>
+		<system-out>-- oracle_negative_control: detected expected video mismatch (normal exit 0, wrong exit 1)
+</system-out>
+	</testcase>
+	<testcase name="synthetic_boundaries" classname="synthetic_boundaries" time="0.118873" status="run">
+		<properties/>
+		<system-out>synthetic_boundaries: lifecycle and public boundary cases passed
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_probe" classname="nesturbator_probe" time="0.114865" status="run">
+		<properties/>
+		<system-out>nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_session" classname="nesturbator_session" time="2.09698" status="run">
+		<properties/>
+		<system-out>event=snapshot-case name=empty_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=truncated_header status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=truncated_snapshot status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=oversized_extent status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=extent_overflow status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=encoded_total_overflow status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=declared_total_mismatch status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=native_extent_mismatch status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=bad_magic sta...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_source_snapshot_capability_controls" classname="nesturbator_source_snapshot_capability_controls" time="1.53102" status="run">
+		<properties/>
+		<system-out>event=checkpoint-close bytes=5290 sha256=9f9800c6a5c4ae3b58dad0d900ab60a7e25292eed871a8eb168bed61c9a642de
+event=instance-destroyed
+nesturbator_snapshot_process_a: loads=2 frames=2 ticks=1429560 result=pass
+event=checkpoint-reopened bytes=5290 sha256=9f9800c6a5c4ae3b58dad0d900ab60a7e25292eed871a8eb168bed61c9a642de
+event=snapshot-case name=valid_exact_extent status=ok result=pass continuation=literal native_attempt_delta=1
+event=snapshot-case name=empty_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=truncated_header status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=truncated_snapshot status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=oversized_extent status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=extent_overflow status=limit-exceeded result=pass continuation=literal native_attempt_delt...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_installed_snapshot_capability_controls" classname="nesturbator_installed_snapshot_capability_controls" time="0.444567" status="run">
+		<properties/>
+		<system-out>event=checkpoint-close bytes=5290
+event=instance-destroyed
+nesturbator_snapshot_process_a: loads=2 frames=2 ticks=1429560 result=pass
+event=checkpoint-reopened bytes=5290
+event=snapshot-case name=valid_exact_extent status=ok result=pass continuation=literal route=public-api
+event=snapshot-case name=empty_extent status=invalid-argument result=pass continuation=literal route=public-api
+event=snapshot-case name=truncated_header status=invalid-argument result=pass continuation=literal route=public-api
+event=snapshot-case name=truncated_snapshot status=invalid-argument result=pass continuation=literal route=public-api
+event=snapshot-case name=oversized_extent status=limit-exceeded result=pass continuation=literal route=public-api
+event=snapshot-case name=extent_overflow status=limit-exceeded result=pass continuation=literal route=public-api
+event=snapshot-case name=encoded_total_overflow status=limit-exceeded result=pass continuation=literal route=public-api
+event=snapshot-case name=declared_total_mismatch status=...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_snapshot_replay" classname="nesturbator_snapshot_replay" time="0.357208" status="run">
+		<properties/>
+		<system-out>nesturbator_snapshot_replay: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom capability,capture,replay=frame3,ticks2144304,av-literal result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_fresh_process_snapshot" classname="nesturbator_fresh_process_snapshot" time="2.34764" status="run">
+		<properties/>
+		<system-out>-- event=supervisor-start
+event=a-start
+event=a-exit status=0
+event=checkpoint-close bytes=5290 sha256=db75aaa1b764374020e95b447952dbf83d660414e8a4505b490b2fb0671f7d33
+event=snapshot-identity envelope-version=2 header-bytes=388 total-bytes=5290 native-bytes=4902 state-format=3 core-abi=1 behavior-revision=9 core-build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 libfuturo-build=sha256:aab2ac8f033c01f1bfffb1481cfb189e51957a72e7815c206f317ef97cf04a53 profile=nesturbator-ntsc-v1 configuration=nesturbator-default options=nesturbator-options-none-v1 content-bytes=24592 content-sha256=e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235
+event=instance-destroyed
+event=a-success-closed-and-destroyed
+event=b-start
+event=b-exit status=0
+event=snapshot-case name=valid_exact_extent status=ok result=pass continuation=literal native_attempt_delta=1
+event=snapshot-case name=empty_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=truncated_head...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_battery_fresh_process_snapshot" classname="nesturbator_battery_fresh_process_snapshot" time="1.42725" status="run">
+		<properties/>
+		<system-out>-- event=supervisor-start
+event=a-start
+event=a-exit status=0
+event=checkpoint-close bytes=13496 sha256=66968eaf32452d9bef50829d6791692c7dad66f2895e9afbe6815e7dcc52ce9c
+event=snapshot-identity envelope-version=2 header-bytes=388 total-bytes=13496 native-bytes=13108 state-format=3 core-abi=1 behavior-revision=9 core-build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 libfuturo-build=sha256:aab2ac8f033c01f1bfffb1481cfb189e51957a72e7815c206f317ef97cf04a53 profile=nesturbator-ntsc-v1 configuration=nesturbator-default options=nesturbator-options-none-v1 content-bytes=40976 content-sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9
+event=instance-destroyed
+event=a-success-closed-and-destroyed
+event=b-start
+event=b-exit status=0
+event=checkpoint-reopened bytes=13496 sha256=66968eaf32452d9bef50829d6791692c7dad66f2895e9afbe6815e7dcc52ce9c
+event=b-success
+event=battery-b-refusal name=zero_extent status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_fresh_process_supervisor_controls" classname="nesturbator_fresh_process_supervisor_controls" time="14.7971" status="run">
+		<properties/>
+		<system-out>nesturbator_supervisor_controls: failure-stops, battery-failure-stops, valid-order-starts-b result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_snapshot_refusals" classname="nesturbator_snapshot_refusals" time="1.30333" status="run">
+		<properties/>
+		<system-out>event=snapshot-case name=empty_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=truncated_header status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=truncated_snapshot status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=oversized_extent status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=extent_overflow status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=encoded_total_overflow status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=declared_total_mismatch status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=native_extent_mismatch status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+event=snapshot-case name=bad_magic sta...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_snapshot_oracle_control" classname="nesturbator_snapshot_oracle_control" time="0.302037" status="run">
+		<properties/>
+		<system-out>snapshot wrong continuation oracle
+snapshot replay failed at stage 5
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_battery_snapshot_recovery" classname="nesturbator_battery_snapshot_recovery" time="0.604214" status="run">
+		<properties/>
+		<system-out>nesturbator_battery_snapshot: route=source source=2338608ab184f040620a30d17756f5e06a42d4e3 release=v0.1.12 build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 api=1 behavior=9 state-format=3 configuration=nesturbator-default fixture=generated-battery-mmc1-v1 bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 media=full-span-8192,restored-literal capture=2 newer=3 restored=2 replay=frame3,ticks2144280,rgb5a5a5a,audio799 generation=changed-once,identical-unchanged refusal-vector=continuation,media,generation,selected-save,ack foreign=altered-mmc1,mmc3-refused failed-replacement=prior-commit-and-ack-preserved recovery=prior-exact,restored-selected,reopened-exact result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_battery_snapshot_oracle_control" classname="nesturbator_battery_snapshot_oracle_control" time="0.170765" status="run">
+		<properties/>
+		<system-out>nesturbator_battery_snapshot_oracle_assertion: dimension=progress result=rejected
+nesturbator_battery_snapshot_oracle_assertion: dimension=video result=rejected
+nesturbator_battery_snapshot_oracle_assertion: dimension=audio result=rejected
+nesturbator_battery_snapshot_oracle_assertion: dimension=media result=rejected
+nesturbator_battery_snapshot_oracle_control: route=source progress,video,audio,media=rejected result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_load_corpus" classname="nesturbator_load_corpus" time="62.3016" status="run">
+		<properties/>
+		<system-out>load_corpus: case=A01-01 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A01-02 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A01-03 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A01-04 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A02-01 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A02-02 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A02-03 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A02-04 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A03-01 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A03-02 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A03-03 expected=LF_INVALID_ARGUMENT result=pass
+load_corpus: case=A04-01 expected=LF_UNSUPPORTED result=pass
+load_corpus: case=A04-02 expected=LF_UNSUPPORTED result=pass
+load_corpus: case=A04-03 expected=LF_OK result=pass
+load_corpus: case=A04-04 expected=LF_OK result=pass
+load_corpus: case=A05-01 expected=LF_INVALID_ARGUMENT result=pass
+load_c...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_load_allocations" classname="nesturbator_load_allocations" time="4.82792" status="run">
+		<properties/>
+		<system-out>allocation_baseline: layout_id=F01 case=B00-01 observed_count=1 requested_bytes=24592 destroy_balance=complete
+allocation_observation: layout_id=F01 case=B00-01 observed_count=1 failure_ordinal=1 requested_bytes=24592 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+allocation_observation: layout_id=F01 case=B00-01 observed_count=1 failure_ordinal=1 requested_bytes=24592 history=loaded live_before=6 live_after=6 destroy_balance=complete
+allocation_baseline: layout_id=F02 case=B00-03 observed_count=1 requested_bytes=24592 destroy_balance=complete
+allocation_observation: layout_id=F02 case=B00-03 observed_count=1 failure_ordinal=1 requested_bytes=24592 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+allocation_observation: layout_id=F02 case=B00-03 observed_count=1 failure_ordinal=1 requested_bytes=24592 history=loaded live_before=6 live_after=6 destroy_balance=complete
+allocation_baseline: layout_id=F03 case=H04-03 observed_count=1 requested_bytes=33296 destroy_balance=...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_load_positives" classname="nesturbator_load_positives" time="0.438212" status="run">
+		<properties/>
+		<system-out>positive_case: P01 default-and-explicit configuration, three literal frames, copied content=pass
+positive_case: P03 replacement reset frame/tick/input/media state and copied content=pass
+positive_case: P05 trainer seed offsets 4096..4607 and three frames=pass
+nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=positives cases=default-explicit,replacement-reset,trainer-p05 assertion-complete=true result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_ines_legacy_chr_ram" classname="nesturbator_ines_legacy_chr_ram" time="0.1705" status="run">
+		<properties/>
+		<system-out>nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 mode=ines-v1-implicit-chr-ram case=I04-01 status=LF_OK continuation-frames=3 result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_load_oracle_controls" classname="nesturbator_load_oracle_controls" time="0.514084" status="run">
+		<properties/>
+		<system-out>-- nesturbator_load_oracle_controls: normal=pass wrong-status=ordinary-mismatch divergence=media-bytes offset=0 result=pass
+</system-out>
+	</testcase>
+	<testcase name="instrumentation_scope" classname="instrumentation_scope" time="11.4187" status="run">
+		<properties/>
+		<system-out>-- instrumentation_scope: controls=10 actual_units=24 normal_archives=clean assertion-complete=true result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_save_restart" classname="nesturbator_save_restart" time="0.630225" status="run">
+		<properties/>
+		<system-out>-- nesturbator_save_restart: fixture-digest=sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 result=pass
+-- nesturbator_save_restart: real-save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass
+-- nesturbator_save_restart: failed-write-recovery=old-commit-old-ack-fresh-restorer result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_load_failures" classname="nesturbator_load_failures" time="9.1208" status="run">
+		<properties/>
+		<system-out>nesturbator_session: load-failures refused-loads=13 allocations=1 result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_frame_failures" classname="nesturbator_frame_failures" time="1.41142" status="run">
+		<properties/>
+		<system-out>nesturbator_session: jam-terminal latch-and-reload result=pass
+nesturbator_session: frame-failures capacities=checked jam=latched,reload-recovers result=pass
+</system-out>
+	</testcase>
+	<testcase name="nesturbator_oracle_negative_control" classname="nesturbator_oracle_negative_control" time="7.37337" status="run">
+		<properties/>
+		<system-out>-- nesturbator_oracle_negative_control: detected expected RGB mismatch (normal exit 0, wrong exit 1)
+</system-out>
+	</testcase>
+	<testcase name="conformance" classname="conformance" time="0.322018" status="run">
+		<properties/>
+		<system-out>-- conformance: positive API assertions pass; isolated load and guest-time violations fail with their exact obligation diagnostics
+</system-out>
+	</testcase>
+	<testcase name="required_result_controls" classname="required_result_controls" time="2.70587" status="run">
+		<properties/>
+		<system-out>-- macos_host_evidence_controls: cases=complete,missing-registration,reordered-report-tests,reordered-inventory-tests,reordered-junit-tests,missing-report,native-marker,missing-cleanup-marker,missing-protocol-marker,cleanup-marker-wrong-test,protocol-marker-wrong-test,retry-markers-wrong-test,audio-missing-format-completion-player-stop-engine-stop-identity,nonzero,timeout,cancelled,skipped,disabled,evidence-free,wrong-pin,wrong-source,package-resolution,artifact-identities,isolation-stage,headless-only,unsupported,duplicate,absolute-path,pid-trailing-garbage result=pass
+-- required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,mu...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="process_tree_cleanup" classname="process_tree_cleanup" time="8.249" status="run">
+		<properties/>
+		<system-out>process_tree_cleanup: canonical PID/PGID parser matrix passed; malformed group-signal calls=0
+case=normal wrapper_status=23 signal=none timed_out=no ctest_pid=92565 exit_status_observed=23 group=absent restoration=worker-before-exit elapsed_seconds=6 result=pass
+case=timeout wrapper_status=124 signal=none timed_out=yes ctest_pid=92052 exit_status_observed=143 group=absent restoration=worker-before-exit elapsed_seconds=7 result=pass
+case=term wrapper_status=143 signal=TERM timed_out=no ctest_pid=92739 exit_status_observed=143 group=absent restoration=worker-before-exit elapsed_seconds=6 result=pass
+process_tree_cleanup: late TERM-resistant descendant stopped after leader exit; result=pass
+process_tree_cleanup: live relocated wrapper exit, timeout, and TERM cases passed; scope=local-Darwin-arm64 result=pass
+</system-out>
+	</testcase>
+	<testcase name="contract_traceability" classname="contract_traceability" time="0.13162" status="run">
+		<properties/>
+		<system-out>-- contract traceability: shared obligations, snapshot identity/epoch/capability controls, battery limits, and literal consumer evidence are linked
+-- muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and recovery limits verified
+-- muhtari_api8_documentation_contract: exact profile, fixture, pending-page route, host custody, and limits verified
+-- muhtari_api8_pal_documentation_contract: exact released profile, output, scoped targets, and explicit limits verified
+</system-out>
+	</testcase>
+</testsuite>

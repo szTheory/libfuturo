@@ -1,0 +1,71 @@
+UpdateCTestConfiguration  from :/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build/DartConfiguration.tcl
+Parse Config file:/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build/DartConfiguration.tcl
+Test project /private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: gabbaboy_installed_session
+
+Test command: /private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build/gabbaboy_installed_consumer
+Working Directory: /private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build
+Test timeout computed to be: 30
+gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass
+gabbaboy_build_id: sha256:f3a9276b4e5ad707a06c124e8027534f34c2fd03b397e5934b7b17a644be9bf1
+1/6 Test #1: gabbaboy_installed_session ............   Passed    0.28 sec
+test 2
+    Start 2: gabbaboy_installed_input_stop
+
+Test command: /private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build/gabbaboy_installed_consumer "--input-stop"
+Working Directory: /private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build
+Test timeout computed to be: 30
+gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass
+2/6 Test #2: gabbaboy_installed_input_stop .........   Passed    0.43 sec
+test 3
+    Start 3: gabbaboy_installed_refusals
+
+Test command: /private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build/gabbaboy_installed_consumer "--refusals"
+Working Directory: /private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build
+Test timeout computed to be: 30
+gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass
+3/6 Test #3: gabbaboy_installed_refusals ...........   Passed    0.03 sec
+test 4
+    Start 4: gabbaboy_installed_boundaries
+
+Test command: /private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build/gabbaboy_installed_consumer "--boundaries"
+Working Directory: /private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build
+Test timeout computed to be: 30
+gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass
+4/6 Test #4: gabbaboy_installed_boundaries .........   Passed    0.06 sec
+test 5
+    Start 5: gabbaboy_installed_oracle_controls
+
+Test command: /opt/homebrew/bin/cmake "-DGABBABOY_SESSION_EXE=/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build/gabbaboy_installed_consumer" "-DGABBABOY_EXPECTED_SOURCE=a3f3390451f9a893aa47475f15a722ada86daaa6" "-P" "/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-source/ExpectGabbaBoyOracleFailure.cmake"
+Working Directory: /private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build
+Test timeout computed to be: 50
+-- gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1
+5/6 Test #5: gabbaboy_installed_oracle_controls ....   Passed    0.05 sec
+test 6
+    Start 6: gabbaboy_installed_unsanitized_link
+
+Test command: /private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build/gabbaboy_installed_link_check
+Working Directory: /private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build
+Test timeout computed to be: 30
+gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass
+gabbaboy_build_id: sha256:f3a9276b4e5ad707a06c124e8027534f34c2fd03b397e5934b7b17a644be9bf1
+6/6 Test #6: gabbaboy_installed_unsanitized_link ...   Passed    0.31 sec
+
+The following tests passed:
+	gabbaboy_installed_session
+	gabbaboy_installed_input_stop
+	gabbaboy_installed_refusals
+	gabbaboy_installed_boundaries
+	gabbaboy_installed_oracle_controls
+	gabbaboy_installed_unsanitized_link
+
+100% tests passed out of 6
+
+Total Test time (real) =   1.16 sec

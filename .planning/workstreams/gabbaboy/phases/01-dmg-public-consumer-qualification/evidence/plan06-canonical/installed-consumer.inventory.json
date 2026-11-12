@@ -1,0 +1,242 @@
+{
+  "backtraceGraph" : 
+  {
+    "commands" : 
+    [
+      "add_test"
+    ],
+    "files" : 
+    [
+      "/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-source/CMakeLists.txt"
+    ],
+    "nodes" : 
+    [
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 412,
+        "parent" : 0
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 420,
+        "parent" : 2
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 420,
+        "parent" : 4
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 420,
+        "parent" : 6
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 435,
+        "parent" : 8
+      },
+      {
+        "file" : 0
+      },
+      {
+        "command" : 0,
+        "file" : 0,
+        "line" : 455,
+        "parent" : 10
+      }
+    ]
+  },
+  "kind" : "ctestInfo",
+  "tests" : 
+  [
+    {
+      "backtrace" : 1,
+      "command" : 
+      [
+        "/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build/gabbaboy_installed_consumer"
+      ],
+      "name" : "gabbaboy_installed_session",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 3,
+      "command" : 
+      [
+        "/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build/gabbaboy_installed_consumer",
+        "--input-stop"
+      ],
+      "name" : "gabbaboy_installed_input_stop",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 5,
+      "command" : 
+      [
+        "/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build/gabbaboy_installed_consumer",
+        "--refusals"
+      ],
+      "name" : "gabbaboy_installed_refusals",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 7,
+      "command" : 
+      [
+        "/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build/gabbaboy_installed_consumer",
+        "--boundaries"
+      ],
+      "name" : "gabbaboy_installed_boundaries",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 9,
+      "command" : 
+      [
+        "/opt/homebrew/bin/cmake",
+        "-DGABBABOY_SESSION_EXE=/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build/gabbaboy_installed_consumer",
+        "-DGABBABOY_EXPECTED_SOURCE=a3f3390451f9a893aa47475f15a722ada86daaa6",
+        "-P",
+        "/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-source/ExpectGabbaBoyOracleFailure.cmake"
+      ],
+      "name" : "gabbaboy_installed_oracle_controls",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 50.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build"
+        }
+      ]
+    },
+    {
+      "backtrace" : 11,
+      "command" : 
+      [
+        "/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build/gabbaboy_installed_link_check"
+      ],
+      "name" : "gabbaboy_installed_unsanitized_link",
+      "properties" : 
+      [
+        {
+          "name" : "PASS_REGULAR_EXPRESSION",
+          "value" : 
+          [
+            "gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
+          ]
+        },
+        {
+          "name" : "TIMEOUT",
+          "value" : 30.0
+        },
+        {
+          "name" : "WORKING_DIRECTORY",
+          "value" : "/private/tmp/libfuturo-gabbaboy-relocate.W5OOEiHV/consumer-build"
+        }
+      ]
+    }
+  ],
+  "version" : 
+  {
+    "major" : 1,
+    "minor" : 0
+  }
+}

@@ -1,0 +1,171 @@
+format=libfuturo-muhtari-api8-route-v1
+route=source
+run_id=api8-20261112T184623Z-48925
+result=pass
+source_commit=e3b06da215411579f9b290350d86dda9dce5de71
+source_worktree_fingerprint=sha256:88cf5874a460b2f2b6652a210a844bfa4bdfe78b072bcd91cd5c29af4538dcbd
+build_fingerprint=sha256:cac1d36e6135f89f512533ebe764fc12ecdb2b292ce5e57e7af90d86bd0b64f6
+platform=Darwin
+architecture=arm64
+api_revision=8
+api_abi=1
+behavior_revision=6
+state_format=1
+muhtari_version=0.12.0
+muhtari_source_revision=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a
+profile=muhtari-ntsc-v2
+configuration=muhtari-ntsc-battery-diagnostic
+pal_profile=muhtari-pal-v1
+pal_configuration=muhtari-pal-joystick-default
+pal_fixture_bytes=16512
+pal_fixture_sha256=sha256:783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+effective_options=none
+snapshot_boundary=R2-frame2-pending-savekey-write
+replay_boundary=R3-frame3-savekey-published
+replay_savekey_offset=2051
+replay_frame=3
+replay_video_sha256=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225
+replay_pcm_sha256=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f
+replay_battery=full-span-r3
+replay_battery_sha256=495ead1f5e803049666b25490aa47495e529eda7c8516eb3513947b403b4a583
+snapshot_r2_battery_sha256=036d171c7642abeb0acc3670afc5a67422bf028b0086d0d8720a95985fdfdb64
+fixture_bytes=16512
+fixture_sha256=sha256:136cbead3da4bde24ea23acf36eb8daacced88074bbe021888aa4e17d987195e
+fixture_generator_ref=artifacts/source-test-sources/muhtari_snapshot_fixture.h
+fixture_generator_sha256=sha256:3039e930658365cb2bd6110d1c12c493f7c9492ac8de2f9304d0969aff921a38
+fixture_base_ref=artifacts/source-test-sources/muhtari_fixture.h
+fixture_base_sha256=sha256:ecf14481ff2f45d6a00487f21dc3eb1f5c13ee7d0414931b3e890ce9b8bf1e01
+consumer_source_ref=artifacts/source-test-sources/muhtari_snapshot.c
+consumer_source_sha256=sha256:5ed3e7dc8670d3ab553838ab8f51817fcacf544635cba0e64497fab6575bbe71
+snapshot_oracle_ref=artifacts/source-test-sources/muhtari_snapshot_oracle.h
+snapshot_oracle_sha256=sha256:11e9a2a3da694b7710644d3f8b8d80ab0863eff1f36c3afda57dead09683dfbd
+pal_consumer_ref=artifacts/source-build/muhtari_api8_pal_consumer
+pal_consumer_sha256=sha256:0d82ddbd96caabe36c5fcc7581a417b23a96e9c81e3160d418e64f07bf0fbce0
+pal_consumer_source_ref=artifacts/source-test-sources/muhtari_pal.c
+pal_consumer_source_sha256=sha256:5b7f880084db8834165877114ddbea4da25cddbe91a44ce8c8b1486b19859de4
+pal_oracle_ref=artifacts/source-test-sources/muhtari_pal_oracle.h
+pal_oracle_sha256=sha256:a3648e44e929c17469005ec5d006d50a4a9b3c298b7fc6c3ef4260d2c6901034
+checkpoint_bytes=46204
+checkpoint_sha256=sha256:a0abc52924590cee3ca4aa3eb54e69980c01d630e1db578a97600cc8d0a8d7c5
+libfuturo_ref=artifacts/source-build/liblibfuturo.a
+libfuturo_sha256=sha256:ae88c8339af289d7007e193dbf73523c571bfd397ae51dfa8e3f19f2de4fa0f1
+libfuturo_normalized_sha256=sha256:64ae16f3bcc7e6dc3ace6e4f3d19de0856097362a65f5e2f824a26802cb1e069
+nesturbator_ref=artifacts/source-build/libnesturbator.a
+nesturbator_sha256=sha256:731ee172ffe6b2ccf60e57280de46fff7f3a4d7f87487c2672511e9038b2fe3d
+nesturbator_normalized_sha256=sha256:3b5e5d974c20b70a49ae59b037de096478377e23492d0a11f90a4e89fa477db5
+muhtari_ref=artifacts/source-build/libmuhtari.a
+muhtari_sha256=sha256:d3eb3324b9d3dd5f70432ba479b0e96a97f2891a6882b42f222e32abb8adc2f4
+muhtari_normalized_sha256=sha256:46a524bf206ec8a0aa03b6440fdfaa731afab672d5cbb95b2e12b48f913be4c9
+consumer_ref=artifacts/source-build/muhtari_api8_consumer
+consumer_sha256=sha256:0e74414d7f7315eeb8c1a62555ad2a0689bcf593e1346457f1abf89e5a091f23
+supervisor_ref=artifacts/source-test-sources/muhtari_fresh_process_supervisor.sh
+supervisor_sha256=sha256:f7c3b0edce3800d0f799f9744db8177e0c6d8f9a26a04a8280da8f436974275a
+process_tree_helper_ref=artifacts/source-test-sources/process-tree-cleanup.sh
+process_tree_helper_sha256=sha256:728824ab4899835e5c1957d8ab247c67d8ebb13cfacd7f3ac90f5a94495d6ea6
+oracle_controls_ref=artifacts/source-test-sources/muhtari_fresh_process_oracle_controls.sh
+oracle_controls_sha256=sha256:c520aa62b2343646d9e0847cf0c14ab65735e7bc5f3fff6fe155aad93c055446
+ctest_inventory_ref=source-ctest-inventory.json
+ctest_inventory_sha256=sha256:5f3b8bd3c61f018aafb10b975b07b6356458a8df023167ca82a17f5bce655ee7
+ctest_junit_ref=source-ctest-results.junit.xml
+ctest_junit_sha256=sha256:a07a7c47be8e25fc4c84c38d813fe5dad6cfc0b9fd3ffe91d57967ac349ff895
+ctest_log_ref=source-ctest-output.log
+ctest_log_sha256=sha256:3d7fc7b45b5e31be1982e548ec03dd9aac0a7036ef85162e4f4ea22a1aaedfe4
+ctest_process_facts_ref=source-ctest-process-facts.txt
+ctest_process_facts_sha256=sha256:97ea841c65c1df203e5519f17f1d6166cd1427b64ebd1999d4af3472a77219c2
+package_resolution_ref=source-package-resolution.txt
+package_resolution_sha256=sha256:e5632ad7544f7e44788b1fa2cf62c0d78653e16e8ca611ab74eca04ef869c521
+link_audit_ref=source-link-audit.txt
+link_audit_sha256=sha256:636573d32ab93f9e1f6f2048a2441e2108cb8daa232ec13d1650075d879163f8
+ctest_exit_status=0
+ctest_signal=none
+ctest_timed_out=no
+source_build=libfuturo-source-tree
+test_result=muhtari_api8_profile|passed
+test_result=muhtari_api8_pal_profile|passed
+test_result=muhtari_api8_fixture_boundary|passed
+test_result=muhtari_api8_fixture_oracle_controls|passed
+test_result=muhtari_api8_snapshot_contract|passed
+test_result=muhtari_api8_source_fresh_process|passed
+test_result=muhtari_api8_source_oracle_controls|passed
+test_result=muhtari_api8_supervisor_controls|passed
+behavior_event=event=supervisor-start route=source
+behavior_event=event=a-start
+behavior_event=event=a-exit status=0
+behavior_event=event=checkpoint-close bytes=46204 sha256=a0abc52924590cee3ca4aa3eb54e69980c01d630e1db578a97600cc8d0a8d7c5
+behavior_event=event=selected-save-r3 bytes=35176 sha256=44496485259b22e77302974ce9b1f1ae1c52b7d67dc3c299b65689665628f421 ack-sha256=942aaad44fd3ce4ddf9d3f9338c4b457f9e7f41ef345fa7c1f05e3c788e64f6f
+lifecycle_event=verified_lifecycle=event=selected-save-commit-r3 bytes=35176 sha256=44496485259b22e77302974ce9b1f1ae1c52b7d67dc3c299b65689665628f421 ack-save-sha256=44496485259b22e77302974ce9b1f1ae1c52b7d67dc3c299b65689665628f421 generation=4153 readback=exact result=pass
+lifecycle_event=verified_lifecycle=event=checkpoint-close bytes=46204 sha256=a0abc52924590cee3ca4aa3eb54e69980c01d630e1db578a97600cc8d0a8d7c5
+lifecycle_event=verified_lifecycle=event=instance-destroyed
+lifecycle_event=verified_lifecycle=process_a_pass=muhtari_api8_process_a: frames=2 capture=R2 save=R3 result=pass
+lifecycle_event=verified_lifecycle=event=a-exit status=0
+behavior_event=event=b-start
+behavior_event=event=b-exit status=0
+behavior_event=event=battery-b-refusal name=zero_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=null_zero_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=truncated_header status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=truncated_native_payload status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=trailing_byte status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=malformed_magic status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=malformed_version status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=malformed_header status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=header_integrity status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=zero_total_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=overflow_total_extent status=3 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=inconsistent_total_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=zero_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=overflow_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=inconsistent_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=malformed_content_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=wrong_libfuturo_build status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=wrong_core_build status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=wrong_native_format status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=wrong_core_abi status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=wrong_behavior_revision status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=wrong_api_revision status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=wrong_profile status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=wrong_configuration status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=wrong_options status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=wrong_content_digest status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=native_corruption status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=native_semantic_invalid status=1 outer=valid native-checksum=valid validator=invalid-state preservation=continuation,full-media,generation,selected-save,ack result=pass
+behavior_event=event=battery-b-refusal name=same_length_content status=2 same-length=pass different-sha256=pass snapshot-operations=unsupported preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=checkpoint-reopened bytes=46204 sha256=a0abc52924590cee3ca4aa3eb54e69980c01d630e1db578a97600cc8d0a8d7c5
+lifecycle_event=verified_lifecycle=event=selected-save-imported-r3 sha256=44496485259b22e77302974ce9b1f1ae1c52b7d67dc3c299b65689665628f421 bytes=35176 generation=0 before-positive-advance=pass result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=zero_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=null_zero_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=truncated_header status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=truncated_native_payload status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=trailing_byte status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=malformed_magic status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=malformed_version status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=malformed_header status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=header_integrity status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=zero_total_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=overflow_total_extent status=3 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=inconsistent_total_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=zero_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=overflow_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=inconsistent_native_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=malformed_content_extent status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=wrong_libfuturo_build status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=wrong_core_build status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=wrong_native_format status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=wrong_core_abi status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=wrong_behavior_revision status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=wrong_api_revision status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=wrong_profile status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=wrong_configuration status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=wrong_options status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=wrong_content_digest status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=native_corruption status=1 preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=native_semantic_invalid status=1 outer=valid native-checksum=valid validator=invalid-state preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-b-refusal name=same_length_content status=2 same-length=pass different-sha256=pass snapshot-operations=unsupported preservation=continuation,full-media,generation,selected-save,ack result=pass
+lifecycle_event=verified_lifecycle=event=battery-restore-r2 bytes=34816 generation=1 selected-r3-preserved=pass result=pass
+lifecycle_event=verified_lifecycle=event=pre-rename-failure-preserved-r3 sha256=44496485259b22e77302974ce9b1f1ae1c52b7d67dc3c299b65689665628f421 bytes=35176 stage-cleanup=pass result=pass
+lifecycle_event=verified_lifecycle=event=save-r2-readback-acknowledged sha256=7654b68db905266f3a81d20b7b82750f45bb538f3b5e3ce626e2c9ba25baf797 ack-save-sha256=7654b68db905266f3a81d20b7b82750f45bb538f3b5e3ce626e2c9ba25baf797 bytes=35176 generation=1 readback=exact result=pass
+lifecycle_event=verified_lifecycle=event=guest-r3-host-save-r2 sha256=7654b68db905266f3a81d20b7b82750f45bb538f3b5e3ce626e2c9ba25baf797 generation=1 guest-media=r3 host-ack=r2 result=pass
+lifecycle_event=verified_lifecycle=event=instance-destroyed
+lifecycle_event=verified_lifecycle=process_b_pass=muhtari_api8_process_b: loads=1 frame=3 video=59b78332303fa3c631ae7cd522ad45627f739b49a48e8c0b0c07f45ea79bd225 pcm=09474df08fabeb22495ea69a6becd73374879d6840862382d0691c6e7a13a13f battery=full-span-r3 host-save=r2 result=pass
+lifecycle_event=verified_lifecycle=event=b-exit status=0
+behavior_event=event=selected-save-r2 bytes=35176 sha256=7654b68db905266f3a81d20b7b82750f45bb538f3b5e3ce626e2c9ba25baf797 ack-sha256=32f12836408aed8791e4eadd82812f28733dd5b04f5e432a200c60a425f75762
+behavior_event=event=supervisor-success route=source result=pass

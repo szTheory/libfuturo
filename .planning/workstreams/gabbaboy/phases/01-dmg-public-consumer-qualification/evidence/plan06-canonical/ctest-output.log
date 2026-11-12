@@ -1,0 +1,1140 @@
+UpdateCTestConfiguration  from :$HOME/projects/libfuturo/build/check/DartConfiguration.tcl
+Parse Config file:$HOME/projects/libfuturo/build/check/DartConfiguration.tcl
+Test project $HOME/projects/libfuturo/build/check
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+      Start  1: synthetic_tracer
+
+1: Test command: $HOME/projects/libfuturo/build/check/synthetic_host
+1: Working Directory: $HOME/projects/libfuturo/build/check
+1: Test timeout computed to be: 30
+1: profile: synthetic-v1 core=synthetic build=sha256:aab2ac8f033c01f1bfffb1481cfb189e51957a72e7815c206f317ef97cf04a53 api=1 behavior=1
+1: limits: input-mask=3 work/call=4 guest/session=8 quantum=1 overshoot=0
+1: capability logical-input: LF_OK, supported=1
+1: capability bounded-execution: LF_OK, supported=1
+1: capability software-video: LF_OK, supported=1
+1: capability audio: LF_OK, supported=1
+1: capability in-memory-media-copy: LF_OK, supported=1
+1: capability snapshot: LF_UNSUPPORTED, supported=0
+1: capability hardware-video: LF_UNSUPPORTED, supported=0
+1: capability concurrent-use: LF_UNSUPPORTED, supported=0
+1: call 1 input=0 requested=1 actual=1 cumulative=1 stop=LF_STOP_BUDGET_REACHED overshoot=0
+1:   video=Gray8 2x2 stride=2 extent=4 bytes=1,1,0,2
+1:   audio=S16_NATIVE mono interleaved rate=8000/1 samples=2: 16 -16
+1:   media=synthetic-media-v1 extent=4 generation=1 bytes=76,70,1,1
+1: call 2 input=1 requested=2 actual=2 cumulative=3 stop=LF_STOP_BUDGET_REACHED overshoot=0
+1:   video=Gray8 2x2 stride=2 extent=4 bytes=3,5,1,8
+1:   audio=S16_NATIVE mono interleaved rate=8000/1 samples=4: 48 -48 80 -80
+1:   media=synthetic-media-v1 extent=4 generation=3 bytes=76,70,3,5
+1: call 3 input=2 requested=1 actual=1 cumulative=4 stop=LF_STOP_BUDGET_REACHED overshoot=0
+1:   video=Gray8 2x2 stride=2 extent=4 bytes=4,8,2,12
+1:   audio=S16_NATIVE mono interleaved rate=8000/1 samples=2: 128 -128
+1:   media=synthetic-media-v1 extent=4 generation=4 bytes=76,70,4,8
+ 1/51 Test  #1: synthetic_tracer .....................................   Passed    0.10 sec
+test 2
+      Start  2: synthetic_session
+
+2: Test command: $HOME/projects/libfuturo/build/check/synthetic_session
+2: Working Directory: $HOME/projects/libfuturo/build/check
+2: Test timeout computed to be: 30
+2: synthetic_session: three literal session rows passed
+ 2/51 Test  #2: synthetic_session ....................................   Passed    0.09 sec
+test 3
+      Start  3: gabbaboy_feasibility
+
+3: Test command: $HOME/projects/libfuturo/build/check/gabbaboy_probe
+3: Working Directory: $HOME/projects/libfuturo/build/check
+3: Test timeout computed to be: 30
+3: public_av source=a3f3390451f9a893aa47475f15a722ada86daaa6 rom=32768 first={consumed:140448 samples:803 completion:132624} steady={consumed:140448 samples:804 completion:273072} short={reason:2 consumed:140328 samples:803} now=561672
+3: stop entry=1272 no_wake=140448 release=140448 resumed=140448 frame=413528 generation=1
+3: input_frame consumption=140448,140440,140440 completions=132296,272744,413192
+3: input_buttons tested=8 individually and together; order=A,B,Select,Start,Up,Down,Left,Right
+ 3/51 Test  #3: gabbaboy_feasibility .................................   Passed    0.15 sec
+test 4
+      Start  4: gabbaboy_source_session
+
+4: Test command: $HOME/projects/libfuturo/build/check/gabbaboy_source_consumer
+4: Working Directory: $HOME/projects/libfuturo/build/check
+4: Test timeout computed to be: 30
+4: gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass
+4: gabbaboy_build_id: sha256:f3a9276b4e5ad707a06c124e8027534f34c2fd03b397e5934b7b17a644be9bf1
+ 4/51 Test  #4: gabbaboy_source_session ..............................   Passed    0.02 sec
+test 5
+      Start  5: gabbaboy_source_input_stop
+
+5: Test command: $HOME/projects/libfuturo/build/check/gabbaboy_source_consumer "--input-stop"
+5: Working Directory: $HOME/projects/libfuturo/build/check
+5: Test timeout computed to be: 30
+5: gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass
+ 5/51 Test  #5: gabbaboy_source_input_stop ...........................   Passed    0.39 sec
+test 6
+      Start  6: gabbaboy_source_refusals
+
+6: Test command: $HOME/projects/libfuturo/build/check/gabbaboy_source_consumer "--refusals"
+6: Working Directory: $HOME/projects/libfuturo/build/check
+6: Test timeout computed to be: 30
+6: gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass
+ 6/51 Test  #6: gabbaboy_source_refusals .............................   Passed    0.02 sec
+test 7
+      Start  7: gabbaboy_source_boundaries
+
+7: Test command: $HOME/projects/libfuturo/build/check/gabbaboy_source_consumer "--boundaries"
+7: Working Directory: $HOME/projects/libfuturo/build/check
+7: Test timeout computed to be: 30
+7: gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass
+ 7/51 Test  #7: gabbaboy_source_boundaries ...........................   Passed    0.06 sec
+test 8
+      Start  8: gabbaboy_source_oracle_controls
+
+8: Test command: /opt/homebrew/bin/cmake "-DGABBABOY_SESSION_EXE=$HOME/projects/libfuturo/build/check/gabbaboy_source_consumer" "-DGABBABOY_EXPECTED_SOURCE=a3f3390451f9a893aa47475f15a722ada86daaa6" "-P" "$HOME/projects/libfuturo/cmake/ExpectGabbaBoyOracleFailure.cmake"
+8: Working Directory: $HOME/projects/libfuturo/build/check
+8: Test timeout computed to be: 50
+8: -- gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1
+ 8/51 Test  #8: gabbaboy_source_oracle_controls ......................   Passed    0.04 sec
+test 9
+      Start  9: gabbaboy_cumulative_overflow
+
+9: Test command: $HOME/projects/libfuturo/build/check/gabbaboy_cumulative_overflow
+9: Working Directory: $HOME/projects/libfuturo/build/check
+9: Test timeout computed to be: 30
+9: gabbaboy_cumulative_overflow: rejected-before-core result=pass
+ 9/51 Test  #9: gabbaboy_cumulative_overflow .........................   Passed    0.09 sec
+test 10
+      Start 10: gabbaboy_installed_consumer
+
+10: Test command: /bin/sh "$HOME/projects/libfuturo/tests/installed-consumer/relocate-gabbaboy.sh" "$HOME/projects/libfuturo/build/check"
+10: Working Directory: $HOME/projects/libfuturo/build/check
+10: Test timeout computed to be: 1200
+10: gabbaboy_installed_consumer: route=installed tests=6 result=pass report=$HOME/projects/libfuturo/build/check/relocation-reports/libfuturo-gabbaboy-relocate.W5OOEiHV/installed-route.report report_sha256=sha256:073e2a8fb449db1bed04c8e8cd2c224bab2172b9fbcfb32bc4a52ca1900ab0bb run_id=libfuturo-gabbaboy-relocate.W5OOEiHV
+10/51 Test #10: gabbaboy_installed_consumer ..........................   Passed   11.11 sec
+test 11
+      Start 11: gabbaboy_package_modes
+
+11: Test command: /opt/homebrew/bin/cmake "-DMODE=modes" "-DPROJECT_ROOT=$HOME/projects/libfuturo" "-DPACKAGE_TEST_ROOT=$HOME/projects/libfuturo/build/check" "-DPACKAGE_C_COMPILER=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang" "-DPACKAGE_OSX_ARCHITECTURES=arm64" "-DPACKAGE_OSX_SYSROOT=/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk" "-DPACKAGE_SOURCE_BUILD=$HOME/projects/libfuturo/build/check" "-P" "$HOME/projects/libfuturo/cmake/ExpectGabbaBoyPackage.cmake"
+11: Working Directory: $HOME/projects/libfuturo/build/check
+11: Test timeout computed to be: 900
+11: -- gabbaboy_package_modes: fresh-default=off,unacquired,unlinked enabled=pipe,space redirect,foreign-dir=ignored result=pass
+11/51 Test #11: gabbaboy_package_modes ...............................   Passed    5.56 sec
+test 12
+      Start 12: gabbaboy_package_controls
+
+12: Test command: /opt/homebrew/bin/cmake "-DMODE=controls" "-DPROJECT_ROOT=$HOME/projects/libfuturo" "-DPACKAGE_TEST_ROOT=$HOME/projects/libfuturo/build/check" "-DPACKAGE_C_COMPILER=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang" "-DPACKAGE_OSX_ARCHITECTURES=arm64" "-DPACKAGE_OSX_SYSROOT=/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk" "-DPACKAGE_SOURCE_BUILD=$HOME/projects/libfuturo/build/check" "-P" "$HOME/projects/libfuturo/cmake/ExpectGabbaBoyPackage.cmake"
+12: Working Directory: $HOME/projects/libfuturo/build/check
+12: Test timeout computed to be: 300
+12: -- gabbaboy_package_controls: missing-archive,missing-config,source-override,tampered-origin,revision,worktree rejected result=pass
+12/51 Test #12: gabbaboy_package_controls ............................   Passed   10.37 sec
+test 13
+      Start 13: gabbaboy_result_controls
+
+13: Test command: /opt/homebrew/bin/cmake "-DPROJECT_ROOT=$HOME/projects/libfuturo" "-P" "$HOME/projects/libfuturo/tests/gabbaboy_result_controls.cmake"
+13: Working Directory: $HOME/projects/libfuturo/build/check
+13: Test timeout computed to be: 30
+13: -- gabbaboy evidence mutation rejected: missing_source_report (source-source-identity-or-status-format)
+13: -- gabbaboy evidence mutation rejected: missing_installed_report (installed-installed-identity-or-status-format)
+13: -- gabbaboy evidence mutation rejected: wrong_profile (source-source-identity-or-status-profile)
+13: -- gabbaboy evidence mutation rejected: wrong_configuration (installed-installed-identity-or-status-configuration)
+13: -- gabbaboy evidence mutation rejected: wrong_fixture_extent (source-source-identity-or-status-fixture_bytes)
+13: -- gabbaboy evidence mutation rejected: wrong_fixture_digest (installed-installed-identity-or-status-fixture_sha256)
+13: -- gabbaboy evidence mutation rejected: wrong_commit (source-source-identity-or-status-source_commit)
+13: -- gabbaboy evidence mutation rejected: wrong_origin (installed-installed-identity-or-status-core_origin)
+13: -- gabbaboy evidence mutation rejected: wrong_version (source-source-identity-or-status-core_version)
+13: -- gabbaboy evidence mutation rejected: wrong_core_revision (installed-installed-identity-or-status-core_revision)
+13: -- gabbaboy evidence mutation rejected: wrong_fingerprint (installed-installed-identity-or-status-source_worktree_fingerprint)
+13: -- gabbaboy evidence mutation rejected: wrong_build_identity (source-installed-identity-mismatch-build_id)
+13: -- gabbaboy evidence mutation rejected: wrong_target (installed-installed-identity-or-status-target)
+13: -- gabbaboy evidence mutation rejected: duplicate_identity (source-source-identity-or-status-profile)
+13: -- gabbaboy evidence mutation rejected: nonzero_child (installed-installed-identity-or-status-ctest_exit)
+13: -- gabbaboy evidence mutation rejected: timeout (installed-installed-identity-or-status-consumer_stage_timed_out)
+13: -- gabbaboy evidence mutation rejected: stage_nonzero (installed-installed-identity-or-status-consumer_stage_exit)
+13: -- gabbaboy evidence mutation rejected: stage_cancelled (installed-installed-identity-or-status-consumer_stage_signal)
+13: -- gabbaboy evidence mutation rejected: cancellation (source-source-identity-or-status-ctest_signal)
+13: -- gabbaboy evidence mutation rejected: failed_case (source-source-test-result-inventory-mismatch)
+13: -- gabbaboy evidence mutation rejected: duplicate_case (installed-installed-test-result-inventory-mismatch)
+13: -- gabbaboy evidence mutation rejected: missing_case (source-source-test-result-inventory-mismatch)
+13: -- gabbaboy evidence mutation rejected: traversal_path (source-source-artifact-mismatch-libfuturo_archive_ref)
+13: -- gabbaboy evidence mutation rejected: absolute_path (installed-installed-artifact-mismatch-gabbaboy_archive_ref)
+13: -- gabbaboy evidence mutation rejected: bad_artifact_hash (source-source-artifact-mismatch-libfuturo_archive_ref)
+13: -- gabbaboy evidence mutation rejected: installed_package_archive_mismatch (installed-installed-evidence-rows-invalid)
+13: -- gabbaboy evidence mutation rejected: missing_unsanitized_link (installed-installed-artifact-mismatch-unsanitized_link_executable_ref)
+13: -- gabbaboy evidence mutation rejected: missing_registration (installed-installed-evidence-rows-invalid)
+13: -- gabbaboy evidence mutation rejected: stale_log_with_failing_junit (source-source-junit-case-not-passed-gabbaboy_source_session)
+13: -- gabbaboy evidence mutation rejected: junit_skipped (installed-installed-evidence-rows-invalid)
+13: -- gabbaboy evidence mutation rejected: junit_disabled (source-source-junit-case-not-passed-gabbaboy_feasibility)
+13: -- gabbaboy evidence mutation rejected: nonzero_process_with_passing_log (source-source-ctest-process-not-successful)
+13: -- gabbaboy evidence mutation rejected: duplicate_junit_identity (installed-installed-evidence-rows-invalid)
+13: -- gabbaboy evidence mutation rejected: duplicate_inventory_identity (source-source-test-registration-missing-or-duplicate-gabbaboy_source_session)
+13: -- gabbaboy evidence mutation rejected: wrong_oracle (installed-installed-evidence-rows-invalid)
+13: -- gabbaboy evidence mutation rejected: wrong_channel_order (source-source-expected-consumer-marker-missing)
+13: -- gabbaboy evidence mutation rejected: wrong_package_path (installed-package-resolution-identity-gabbaboy-archive)
+13: -- gabbaboy evidence mutation rejected: duplicate_package_resolution (installed-package-resolution-duplicate-gabbaboy-archive)
+13: -- gabbaboy evidence mutation rejected: missing_identity_sidecar (installed-installed-report-identity-mismatch)
+13: -- gabbaboy_result_controls: valid and reindexed pairs accepted; malformed, missing, failed and substituted evidence rejected result=pass
+13/51 Test #13: gabbaboy_result_controls .............................   Passed    0.64 sec
+test 14
+      Start 14: muhtari_session
+
+14: Test command: $HOME/projects/libfuturo/build/check/muhtari_session
+14: Working Directory: $HOME/projects/libfuturo/build/check
+14: Test timeout computed to be: 30
+14: muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass
+14/51 Test #14: muhtari_session ......................................   Passed    0.14 sec
+test 15
+      Start 15: muhtari_load_refusals
+
+15: Test command: $HOME/projects/libfuturo/build/check/muhtari_session "--load-refusals"
+15: Working Directory: $HOME/projects/libfuturo/build/check
+15: Test timeout computed to be: 60
+15: muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass
+15/51 Test #15: muhtari_load_refusals ................................   Passed    0.49 sec
+test 16
+      Start 16: muhtari_frame_boundaries
+
+16: Test command: $HOME/projects/libfuturo/build/check/muhtari_session "--frame-boundaries"
+16: Working Directory: $HOME/projects/libfuturo/build/check
+16: Test timeout computed to be: 90
+16: muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass
+16/51 Test #16: muhtari_frame_boundaries .............................   Passed    0.12 sec
+test 17
+      Start 17: muhtari_oracle_negative_control
+
+17: Test command: /opt/homebrew/bin/cmake "-DMUHTARI_SESSION_EXE=$HOME/projects/libfuturo/build/check/muhtari_session" "-P" "$HOME/projects/libfuturo/cmake/ExpectMuhtariOracleFailure.cmake"
+17: Working Directory: $HOME/projects/libfuturo/build/check
+17: Test timeout computed to be: 50
+17: -- muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1
+17/51 Test #17: muhtari_oracle_negative_control ......................   Passed    0.20 sec
+test 18
+      Start 18: muhtari_save_oracle_negative_control
+
+18: Test command: /opt/homebrew/bin/cmake "-DMUHTARI_SAVE_EXE=$HOME/projects/libfuturo/build/check/muhtari_save_oracle_probe" "-DMUHTARI_SAVE_FIXTURE=$HOME/projects/libfuturo/build/check/_deps/muhtari-src/tests/diag/battery.a78" "-P" "$HOME/projects/libfuturo/cmake/ExpectMuhtariOracleFailure.cmake"
+18: Working Directory: $HOME/projects/libfuturo/build/check
+18: Test timeout computed to be: 70
+18: -- muhtari_save_oracle_negative_control: detected expected full-span mismatch normal-exit=0 wrong-exit=1
+18/51 Test #18: muhtari_save_oracle_negative_control .................   Passed    0.19 sec
+test 19
+      Start 19: muhtari_example
+
+19: Test command: /opt/homebrew/bin/cmake "-DMUHTARI_SESSION_EXE=$HOME/projects/libfuturo/build/check/muhtari_session" "-DMUHTARI_HOST_EXE=$HOME/projects/libfuturo/build/check/muhtari_host" "-DMUHTARI_TEST_ROOT=$HOME/projects/libfuturo/build/check" "-P" "$HOME/projects/libfuturo/cmake/ExpectMuhtariExample.cmake"
+19: Working Directory: $HOME/projects/libfuturo/build/check
+19: Test timeout computed to be: 60
+19: -- muhtari_example: fixture=owned-a78-linear-16k bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256 source=project-authored-C-generator license=Apache-2.0 example=partial-and-steady-public-session result=pass
+19/51 Test #19: muhtari_example ......................................   Passed    0.11 sec
+test 20
+      Start 20: installed_macos_host
+
+20: Test command: /bin/sh "$HOME/projects/libfuturo/tests/installed-consumer/relocate-consumer.sh" "--macos-host"
+20: Working Directory: $HOME/projects/libfuturo/build/check
+20: Test timeout computed to be: 300
+20: [  6%] Built target gabbaboy_core
+20: [  6%] Built target nesturbator_cpu
+20: [  9%] Built target muhtari_cartdb
+20: [ 40%] Built target muhtari_objs
+20: [ 40%] Built target muhtari_cpu
+20: [ 84%] Built target nesturbator
+20: [ 87%] Built target muhtari
+20: [100%] Built target libfuturo
+20: -- Install configuration: "Debug"
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/libnesturbator.a
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/include/nesturbator.h
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/nesturbator/nesturbatorTargets.cmake
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/nesturbator/nesturbatorTargets-debug.cmake
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/nesturbator/nesturbatorConfig.cmake
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/nesturbator/nesturbatorConfigVersion.cmake
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/pkgconfig/nesturbator.pc
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/LICENSE
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/liblibfuturo.a
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/include/libfuturo/libfuturo.h
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/libfuturo/libfuturoTargets.cmake
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/libfuturo/libfuturoTargets-debug.cmake
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/libfuturo/libfuturoConfigVersion.cmake
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/share/licenses/libfuturo/LICENSE
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/libmuhtari.a
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/include/muhtari.h
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/muhtari/muhtariTargets.cmake
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/muhtari/muhtariTargets-debug.cmake
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/muhtari/muhtariConfig.cmake
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/muhtari/muhtariConfigVersion.cmake
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/share/licenses/muhtari/LICENSE
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/share/licenses/muhtari/THIRD-PARTY-NOTICES.md
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/libgabbaboy_core.a
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/include/gabbaboy
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/include/gabbaboy/gabbaboy.h
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/GabbaBoy/GabbaBoyConfig.cmake
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/lib/cmake/GabbaBoy/GabbaBoyConfigVersion.cmake
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/share/licenses/gabbaboy/LICENSE
+20: -- Installing: $HOME/projects/libfuturo/build/check/relocation-stage-libfuturo-relocate.eZuGxk/prefix/share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md
+20: -- macos_host_evidence: macos-host-evidence-complete
+20: installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass
+20: relocation consumer: macOS host passed; evidence=build/check/relocation-reports/relocate-libfuturo-relocate.eZuGxk.txt
+20/51 Test #20: installed_macos_host .................................   Passed   75.41 sec
+test 21
+      Start 21: muhtari_guest_limit
+
+21: Test command: $HOME/projects/libfuturo/build/check/muhtari_boundaries
+21: Working Directory: $HOME/projects/libfuturo/build/check
+21: Test timeout computed to be: 45
+21: muhtari_guest_limit: cumulative=UINT32_MAX exact one-over=rejected zero-work=noop next-native-interval=oracle-match allocation-free-advances=4 create-failure-ordinals=complete setup-allocations=measured result=pass (creation-ordinals=4 setup=5)
+21/51 Test #21: muhtari_guest_limit ..................................   Passed    0.12 sec
+test 22
+      Start 22: muhtari_test_seam_scope
+
+22: Test command: /opt/homebrew/bin/cmake "-DNM_TOOL=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/nm" "-DPRODUCTION_ARCHIVE=$HOME/projects/libfuturo/build/check/liblibfuturo.a" "-DTEST_ADAPTER_ARCHIVE=$HOME/projects/libfuturo/build/check/libmuhtari_test_adapter.a" "-P" "$HOME/projects/libfuturo/cmake/CheckMuhtariTestSeam.cmake"
+22: Working Directory: $HOME/projects/libfuturo/build/check
+22: Test timeout computed to be: 15
+22: -- muhtari_test_seam_scope: production=absent test=private result=pass
+22/51 Test #22: muhtari_test_seam_scope ..............................   Passed    0.04 sec
+test 23
+      Start 23: muhtari_package_modes
+
+23: Test command: /opt/homebrew/bin/cmake "-DPROJECT_ROOT=$HOME/projects/libfuturo" "-DPACKAGE_TEST_ROOT=$HOME/projects/libfuturo/build/check" "-DPACKAGE_C_COMPILER=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang" "-DPACKAGE_OSX_ARCHITECTURES=arm64" "-DPACKAGE_OSX_SYSROOT=/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk" "-DPACKAGE_SOURCE_BUILD=$HOME/projects/libfuturo/build/check" "-P" "$HOME/projects/libfuturo/cmake/ExpectMuhtariPackage.cmake"
+23: Working Directory: $HOME/projects/libfuturo/build/check
+23: Test timeout computed to be: 600
+23: -- muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable core-target-conflicts=nesturbator,muhtari pipe-prefix=accepted override=exact-source-gate result=pass default-off-seconds=10 override-seconds=5
+23/51 Test #23: muhtari_package_modes ................................   Passed   15.63 sec
+test 24
+      Start 24: oracle_negative_control
+
+24: Test command: /opt/homebrew/bin/cmake "-DSYNTHETIC_SESSION_EXE=$HOME/projects/libfuturo/build/check/synthetic_session" "-P" "$HOME/projects/libfuturo/cmake/ExpectOracleFailure.cmake"
+24: Working Directory: $HOME/projects/libfuturo/build/check
+24: Test timeout computed to be: 15
+24: -- oracle_negative_control: detected expected video mismatch (normal exit 0, wrong exit 1)
+24/51 Test #24: oracle_negative_control ..............................   Passed    0.24 sec
+test 25
+      Start 25: synthetic_boundaries
+
+25: Test command: $HOME/projects/libfuturo/build/check/synthetic_boundaries
+25: Working Directory: $HOME/projects/libfuturo/build/check
+25: Test timeout computed to be: 30
+25: synthetic_boundaries: lifecycle and public boundary cases passed
+25/51 Test #25: synthetic_boundaries .................................   Passed    0.12 sec
+test 26
+      Start 26: nesturbator_probe
+
+26: Test command: $HOME/projects/libfuturo/build/check/nesturbator_probe
+26: Working Directory: $HOME/projects/libfuturo/build/check
+26: Test timeout computed to be: 15
+26: nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass
+26/51 Test #26: nesturbator_probe ....................................   Passed    0.11 sec
+test 27
+      Start 27: nesturbator_session
+
+27: Test command: $HOME/projects/libfuturo/build/check/nesturbator_session
+27: Working Directory: $HOME/projects/libfuturo/build/check
+27: Test timeout computed to be: 30
+27: event=snapshot-case name=empty_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=truncated_header status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=truncated_snapshot status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=oversized_extent status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=extent_overflow status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=encoded_total_overflow status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=declared_total_mismatch status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=native_extent_mismatch status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=bad_magic status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=bad_header_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=unsupported_version status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=native_state_format status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=core_abi status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=behavior_revision status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=core_build status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=libfuturo_build status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=profile status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=configuration status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=options status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=content_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=frame_overflow status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=pending_input status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=continuation_flags status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-case name=native_payload_corrupt status=invalid-argument result=pass continuation=literal native_attempt_delta=1
+27: event=snapshot-case name=content_digest status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+27: event=snapshot-content-control bytes=24592 same_length=pass different_sha256=pass battery_free=pass profile=nesturbator-ntsc-v1 configuration=nesturbator-default route_eligible=pass
+27: nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass frames=8 ticks=5718168 audio_samples=799
+27/51 Test #27: nesturbator_session ..................................   Passed    2.10 sec
+test 28
+      Start 28: nesturbator_source_snapshot_capability_controls
+
+28: Test command: $HOME/projects/libfuturo/build/check/nesturbator_source_snapshot_capability_controls
+28: Working Directory: $HOME/projects/libfuturo/build/check
+28: Test timeout computed to be: 30
+28: event=checkpoint-close bytes=5290 sha256=9f9800c6a5c4ae3b58dad0d900ab60a7e25292eed871a8eb168bed61c9a642de
+28: event=instance-destroyed
+28: nesturbator_snapshot_process_a: loads=2 frames=2 ticks=1429560 result=pass
+28: event=checkpoint-reopened bytes=5290 sha256=9f9800c6a5c4ae3b58dad0d900ab60a7e25292eed871a8eb168bed61c9a642de
+28: event=snapshot-case name=valid_exact_extent status=ok result=pass continuation=literal native_attempt_delta=1
+28: event=snapshot-case name=empty_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=truncated_header status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=truncated_snapshot status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=oversized_extent status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=extent_overflow status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=encoded_total_overflow status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=declared_total_mismatch status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=native_extent_mismatch status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=bad_magic status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=bad_header_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=unsupported_version status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=native_state_format status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=core_abi status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=behavior_revision status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=core_build status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=libfuturo_build status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=profile status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=configuration status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=options status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=content_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=frame_overflow status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=pending_input status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=continuation_flags status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-case name=native_payload_corrupt status=invalid-argument result=pass continuation=literal native_attempt_delta=1
+28: event=snapshot-case name=content_digest status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+28: event=snapshot-content-control bytes=24592 same_length=pass different_sha256=pass battery_free=pass profile=nesturbator-ntsc-v1 configuration=nesturbator-default route_eligible=pass
+28: nesturbator_snapshot_process_b: frame=3 ticks=2144304 video=41e5a1 audio=799-silence result=pass
+28: event=checkpoint-reopened bytes=5290 sha256=9f9800c6a5c4ae3b58dad0d900ab60a7e25292eed871a8eb168bed61c9a642de
+28: nesturbator_snapshot_process_a: capture lifecycle failed
+28: nesturbator_snapshot_process_b: restore lifecycle failed
+28: nesturbator_snapshot_process_a: capture lifecycle failed
+28: nesturbator_snapshot_process_b: restore lifecycle failed
+28: nesturbator_snapshot_process_a: capture lifecycle failed
+28: nesturbator_snapshot_process_b: restore lifecycle failed
+28: nesturbator_snapshot_process_a: capture lifecycle failed
+28: nesturbator_snapshot_process_b: restore lifecycle failed
+28: nesturbator_snapshot_process_b: restore lifecycle failed
+28: event=wrong-oracle-rejected
+28: snapshot_capability_controls: route=source entries=A,B denied=zero-snapshot-calls result=pass
+28/51 Test #28: nesturbator_source_snapshot_capability_controls ......   Passed    1.53 sec
+test 29
+      Start 29: nesturbator_installed_snapshot_capability_controls
+
+29: Test command: $HOME/projects/libfuturo/build/check/nesturbator_installed_snapshot_capability_controls
+29: Working Directory: $HOME/projects/libfuturo/build/check
+29: Test timeout computed to be: 30
+29: event=checkpoint-close bytes=5290
+29: event=instance-destroyed
+29: nesturbator_snapshot_process_a: loads=2 frames=2 ticks=1429560 result=pass
+29: event=checkpoint-reopened bytes=5290
+29: event=snapshot-case name=valid_exact_extent status=ok result=pass continuation=literal route=public-api
+29: event=snapshot-case name=empty_extent status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=truncated_header status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=truncated_snapshot status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=oversized_extent status=limit-exceeded result=pass continuation=literal route=public-api
+29: event=snapshot-case name=extent_overflow status=limit-exceeded result=pass continuation=literal route=public-api
+29: event=snapshot-case name=encoded_total_overflow status=limit-exceeded result=pass continuation=literal route=public-api
+29: event=snapshot-case name=declared_total_mismatch status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=native_extent_mismatch status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=bad_magic status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=bad_header_extent status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=unsupported_version status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=native_state_format status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=core_abi status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=behavior_revision status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=core_build status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=libfuturo_build status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=profile status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=configuration status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=options status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=content_extent status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=frame_overflow status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=pending_input status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=continuation_flags status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=native_payload_corrupt status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-case name=content_digest status=invalid-argument result=pass continuation=literal route=public-api
+29: event=snapshot-content-control bytes=24592 same_length=pass different_sha256=pass battery_free=pass profile=nesturbator-ntsc-v1 configuration=nesturbator-default route_eligible=pass
+29: nesturbator_snapshot_process_b: frame=3 ticks=2144304 video=41e5a1 audio=799-silence result=pass
+29: event=checkpoint-reopened bytes=5290
+29: nesturbator_snapshot_process_a: capture lifecycle failed
+29: nesturbator_snapshot_process_b: restore lifecycle failed
+29: nesturbator_snapshot_process_a: capture lifecycle failed
+29: nesturbator_snapshot_process_b: restore lifecycle failed
+29: nesturbator_snapshot_process_a: capture lifecycle failed
+29: nesturbator_snapshot_process_b: restore lifecycle failed
+29: nesturbator_snapshot_process_a: capture lifecycle failed
+29: nesturbator_snapshot_process_b: restore lifecycle failed
+29: nesturbator_snapshot_process_b: restore lifecycle failed
+29: event=wrong-oracle-rejected
+29: snapshot_capability_controls: route=installed entries=A,B denied=zero-snapshot-calls result=pass
+29/51 Test #29: nesturbator_installed_snapshot_capability_controls ...   Passed    0.44 sec
+test 30
+      Start 30: nesturbator_snapshot_replay
+
+30: Test command: $HOME/projects/libfuturo/build/check/nesturbator_session "--snapshot-replay"
+30: Working Directory: $HOME/projects/libfuturo/build/check
+30: Test timeout computed to be: 60
+30: nesturbator_snapshot_replay: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom capability,capture,replay=frame3,ticks2144304,av-literal result=pass
+30/51 Test #30: nesturbator_snapshot_replay ..........................   Passed    0.36 sec
+test 31
+      Start 31: nesturbator_fresh_process_snapshot
+
+31: Test command: /opt/homebrew/bin/cmake "-DNESTURBATOR_SESSION_EXE=$HOME/projects/libfuturo/build/check/nesturbator_session" "-DSOURCE_LIBFUTURO_ARCHIVE=$HOME/projects/libfuturo/build/check/liblibfuturo_test.a" "-DSOURCE_NESTURBATOR_ARCHIVE=$HOME/projects/libfuturo/build/check/_deps/nesturbator-build/libnesturbator.a" "-DSOURCE_SUPERVISOR=$HOME/projects/libfuturo/tests/nesturbator_fresh_process_supervisor.sh" "-DSOURCE_PROCESS_HELPER=$HOME/projects/libfuturo/scripts/process-tree-cleanup.sh" "-DSOURCE_ROOT=$HOME/projects/libfuturo" "-DSOURCE_REPORT=$HOME/projects/libfuturo/build/check/fresh-process-source-report.txt" "-DSOURCE_COMMIT=e3b06da215411579f9b290350d86dda9dce5de71" "-DSOURCE_LIBFUTURO_BUILD_ID=sha256:aab2ac8f033c01f1bfffb1481cfb189e51957a72e7815c206f317ef97cf04a53" "-P" "$HOME/projects/libfuturo/cmake/ExpectNesturbatorFreshProcessSnapshot.cmake"
+31: Working Directory: $HOME/projects/libfuturo/build/check
+31: Test timeout computed to be: 120
+31: -- event=supervisor-start
+31: event=a-start
+31: event=a-exit status=0
+31: event=checkpoint-close bytes=5290 sha256=db75aaa1b764374020e95b447952dbf83d660414e8a4505b490b2fb0671f7d33
+31: event=snapshot-identity envelope-version=2 header-bytes=388 total-bytes=5290 native-bytes=4902 state-format=3 core-abi=1 behavior-revision=9 core-build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 libfuturo-build=sha256:aab2ac8f033c01f1bfffb1481cfb189e51957a72e7815c206f317ef97cf04a53 profile=nesturbator-ntsc-v1 configuration=nesturbator-default options=nesturbator-options-none-v1 content-bytes=24592 content-sha256=e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235
+31: event=instance-destroyed
+31: event=a-success-closed-and-destroyed
+31: event=b-start
+31: event=b-exit status=0
+31: event=snapshot-case name=valid_exact_extent status=ok result=pass continuation=literal native_attempt_delta=1
+31: event=snapshot-case name=empty_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=truncated_header status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=truncated_snapshot status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=oversized_extent status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=extent_overflow status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=encoded_total_overflow status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=declared_total_mismatch status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=native_extent_mismatch status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=bad_magic status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=bad_header_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=unsupported_version status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=native_state_format status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=core_abi status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=behavior_revision status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=core_build status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=libfuturo_build status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=profile status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=configuration status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=options status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=content_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=frame_overflow status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=pending_input status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=continuation_flags status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-case name=native_payload_corrupt status=invalid-argument result=pass continuation=literal native_attempt_delta=1
+31: event=snapshot-case name=content_digest status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+31: event=snapshot-content-control bytes=24592 same_length=pass different_sha256=pass battery_free=pass profile=nesturbator-ntsc-v1 configuration=nesturbator-default route_eligible=pass
+31: event=checkpoint-reopened bytes=5290 sha256=db75aaa1b764374020e95b447952dbf83d660414e8a4505b490b2fb0671f7d33
+31: event=b-success
+31: event=b-wrong-oracle-start
+31: event=b-wrong-oracle-rejected status=1
+31: event=supervisor-success
+31: 
+31/51 Test #31: nesturbator_fresh_process_snapshot ...................   Passed    2.35 sec
+test 32
+      Start 32: nesturbator_battery_fresh_process_snapshot
+
+32: Test command: /opt/homebrew/bin/cmake "-DNESTURBATOR_SESSION_EXE=$HOME/projects/libfuturo/build/check/nesturbator_session" "-DSOURCE_LIBFUTURO_ARCHIVE=$HOME/projects/libfuturo/build/check/liblibfuturo_test.a" "-DSOURCE_NESTURBATOR_ARCHIVE=$HOME/projects/libfuturo/build/check/_deps/nesturbator-build/libnesturbator.a" "-DSOURCE_SUPERVISOR=$HOME/projects/libfuturo/tests/nesturbator_fresh_process_supervisor.sh" "-DSOURCE_PROCESS_HELPER=$HOME/projects/libfuturo/scripts/process-tree-cleanup.sh" "-DSOURCE_ROOT=$HOME/projects/libfuturo" "-DSOURCE_REPORT=$HOME/projects/libfuturo/build/check/battery-fresh-process-source-report.txt" "-DSOURCE_MODE=battery" "-DSOURCE_COMMIT=e3b06da215411579f9b290350d86dda9dce5de71" "-DSOURCE_LIBFUTURO_BUILD_ID=sha256:aab2ac8f033c01f1bfffb1481cfb189e51957a72e7815c206f317ef97cf04a53" "-P" "$HOME/projects/libfuturo/cmake/ExpectNesturbatorFreshProcessSnapshot.cmake"
+32: Working Directory: $HOME/projects/libfuturo/build/check
+32: Test timeout computed to be: 180
+32: -- event=supervisor-start
+32: event=a-start
+32: event=a-exit status=0
+32: event=checkpoint-close bytes=13496 sha256=66968eaf32452d9bef50829d6791692c7dad66f2895e9afbe6815e7dcc52ce9c
+32: event=snapshot-identity envelope-version=2 header-bytes=388 total-bytes=13496 native-bytes=13108 state-format=3 core-abi=1 behavior-revision=9 core-build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 libfuturo-build=sha256:aab2ac8f033c01f1bfffb1481cfb189e51957a72e7815c206f317ef97cf04a53 profile=nesturbator-ntsc-v1 configuration=nesturbator-default options=nesturbator-options-none-v1 content-bytes=40976 content-sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9
+32: event=instance-destroyed
+32: event=a-success-closed-and-destroyed
+32: event=b-start
+32: event=b-exit status=0
+32: event=checkpoint-reopened bytes=13496 sha256=66968eaf32452d9bef50829d6791692c7dad66f2895e9afbe6815e7dcc52ce9c
+32: event=b-success
+32: event=battery-b-refusal name=zero_extent status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=null_zero_extent status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=truncated_header status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=truncated_native_payload status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=trailing_byte status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=malformed_magic status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=malformed_version status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=malformed_header status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=malformed_total_length status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=malformed_native_length status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=malformed_content_extent status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=wrong_core_build status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=wrong_libfuturo_build status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=wrong_native_format status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=wrong_core_abi status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=wrong_behavior_revision status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=wrong_profile status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=wrong_configuration status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=wrong_options status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=wrong_content_digest status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=native_corruption status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=repeated_invalid_candidate status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal name=repeated_invalid_candidate status=invalid-argument preservation=continuation,full-media,generation,selected-save,ack result=pass
+32: event=battery-b-refusal-baseline generation=45 media=R2 selected-save=R3 result=pass
+32: event=battery-save-custody-r3-imported-r2-restored-r2-committed
+32: event=supervisor-success
+32: 
+32: -- nesturbator_battery_fresh_process_snapshot: result=pass
+32/51 Test #32: nesturbator_battery_fresh_process_snapshot ...........   Passed    1.43 sec
+test 33
+      Start 33: nesturbator_fresh_process_supervisor_controls
+
+33: Test command: /bin/sh "$HOME/projects/libfuturo/tests/nesturbator_supervisor_controls.sh" "$HOME/projects/libfuturo/tests/nesturbator_fresh_process_supervisor.sh"
+33: Working Directory: $HOME/projects/libfuturo/build/check
+33: Test timeout computed to be: 60
+33: nesturbator_supervisor_controls: failure-stops, battery-failure-stops, valid-order-starts-b result=pass
+33/51 Test #33: nesturbator_fresh_process_supervisor_controls ........   Passed   14.80 sec
+test 34
+      Start 34: nesturbator_snapshot_refusals
+
+34: Test command: $HOME/projects/libfuturo/build/check/nesturbator_session "--snapshot-refusals"
+34: Working Directory: $HOME/projects/libfuturo/build/check
+34: Test timeout computed to be: 60
+34: event=snapshot-case name=empty_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=truncated_header status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=truncated_snapshot status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=oversized_extent status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=extent_overflow status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=encoded_total_overflow status=limit-exceeded result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=declared_total_mismatch status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=native_extent_mismatch status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=bad_magic status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=bad_header_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=unsupported_version status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=native_state_format status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=core_abi status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=behavior_revision status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=core_build status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=libfuturo_build status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=profile status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=configuration status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=options status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=content_extent status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=frame_overflow status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=pending_input status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=continuation_flags status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-case name=native_payload_corrupt status=invalid-argument result=pass continuation=literal native_attempt_delta=1
+34: event=snapshot-case name=content_digest status=invalid-argument result=pass continuation=literal native_attempt_delta=0
+34: event=snapshot-content-control bytes=24592 same_length=pass different_sha256=pass battery_free=pass profile=nesturbator-ntsc-v1 configuration=nesturbator-default route_eligible=pass
+34: nesturbator_snapshot_refusals: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom cases=envelope,native,foreign-content,battery,session-overflow,reloaded-capacity continuation=literal result=pass
+34/51 Test #34: nesturbator_snapshot_refusals ........................   Passed    1.30 sec
+test 35
+      Start 35: nesturbator_snapshot_oracle_control
+
+35: Test command: $HOME/projects/libfuturo/build/check/nesturbator_session "--snapshot-wrong-expected"
+35: Working Directory: $HOME/projects/libfuturo/build/check
+35: Test timeout computed to be: 45
+35: snapshot wrong continuation oracle
+35: snapshot replay failed at stage 5
+35/51 Test #35: nesturbator_snapshot_oracle_control ..................   Passed    0.30 sec
+test 36
+      Start 36: nesturbator_battery_snapshot_recovery
+
+36: Test command: $HOME/projects/libfuturo/build/check/nesturbator_session "--snapshot-battery"
+36: Working Directory: $HOME/projects/libfuturo/build/check
+36: Test timeout computed to be: 60
+36: nesturbator_battery_snapshot: route=source source=2338608ab184f040620a30d17756f5e06a42d4e3 release=v0.1.12 build=nesturbator-2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 api=1 behavior=9 state-format=3 configuration=nesturbator-default fixture=generated-battery-mmc1-v1 bytes=40976 sha256=2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 media=full-span-8192,restored-literal capture=2 newer=3 restored=2 replay=frame3,ticks2144280,rgb5a5a5a,audio799 generation=changed-once,identical-unchanged refusal-vector=continuation,media,generation,selected-save,ack foreign=altered-mmc1,mmc3-refused failed-replacement=prior-commit-and-ack-preserved recovery=prior-exact,restored-selected,reopened-exact result=pass
+36/51 Test #36: nesturbator_battery_snapshot_recovery ................   Passed    0.60 sec
+test 37
+      Start 37: nesturbator_battery_snapshot_oracle_control
+
+37: Test command: $HOME/projects/libfuturo/build/check/nesturbator_session "--snapshot-battery-wrong-expected"
+37: Working Directory: $HOME/projects/libfuturo/build/check
+37: Test timeout computed to be: 45
+37: nesturbator_battery_snapshot_oracle_assertion: dimension=progress result=rejected
+37: nesturbator_battery_snapshot_oracle_assertion: dimension=video result=rejected
+37: nesturbator_battery_snapshot_oracle_assertion: dimension=audio result=rejected
+37: nesturbator_battery_snapshot_oracle_assertion: dimension=media result=rejected
+37: nesturbator_battery_snapshot_oracle_control: route=source progress,video,audio,media=rejected result=pass
+37/51 Test #37: nesturbator_battery_snapshot_oracle_control ..........   Passed    0.17 sec
+test 38
+      Start 38: nesturbator_load_corpus
+
+38: Test command: $HOME/projects/libfuturo/build/check/nesturbator_load_corpus "--all"
+38: Working Directory: $HOME/projects/libfuturo/build/check
+38: Test timeout computed to be: 180
+38: load_corpus: case=A01-01 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A01-02 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A01-03 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A01-04 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A02-01 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A02-02 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A02-03 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A02-04 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A03-01 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A03-02 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A03-03 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A04-01 expected=LF_UNSUPPORTED result=pass
+38: load_corpus: case=A04-02 expected=LF_UNSUPPORTED result=pass
+38: load_corpus: case=A04-03 expected=LF_OK result=pass
+38: load_corpus: case=A04-04 expected=LF_OK result=pass
+38: load_corpus: case=A05-01 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A05-02 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A05-03 expected=LF_LIMIT_EXCEEDED result=pass
+38: load_corpus: case=A06-01 expected=LF_UNSUPPORTED result=pass
+38: load_corpus: case=A06-02 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A06-03 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A06-04 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=A06-05 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H01-01 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H01-02 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H01-03 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H01-04 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H02-01 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H02-02 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H02-03 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H03-01 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H03-02 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H03-03 expected=LF_OK result=pass
+38: load_corpus: case=H04-01 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H04-02 expected=LF_OK result=pass
+38: load_corpus: case=H04-03 expected=LF_OK result=pass
+38: load_corpus: case=H05-01 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H05-02 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H05-03 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H05-04 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H05-05 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H05-06 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H06-01 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H06-02 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H06-03 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H06-04 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H07-01 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H07-02 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H07-03 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H07-04 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H07-05 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H07-06 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H07-07 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H07-08 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H08-01 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H08-02 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H08-03 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H08-04 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H08-05 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H08-06 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H08-07 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H08-08 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H08-09 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H08-10 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H09-01 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case=H09-02 expected=LF_INVALID_ARGUMENT result=pass
+38: load_corpus: case_id=S01-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=f1a92b3566ea80802c302bb3c03a15c95d5844d49dd11a6c78d3486af40356f6 observation_result=pass elapsed_seconds=0.152185
+38: load_corpus: case_id=S01-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=34cde1a5a88e69748b562c645aef1011577b766d22a6e597379f1d2012fcd872 observation_result=pass elapsed_seconds=0.002054
+38: load_corpus: case_id=S01-03 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=76cc61d88ef2eea97bd6404638f4323234668795915f84b664162e089e9fd9bf observation_result=pass elapsed_seconds=0.003399
+38: load_corpus: case_id=S01-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=38243d32e465d1daf235122d95c3adcf61565dc78becdd0d87cd68c5169fce92 observation_result=pass elapsed_seconds=0.156002
+38: load_corpus: case_id=S02-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=36de5c32dfeb2f20f8632189743d6ba44de192a42022daf6677044690abf5afd observation_result=pass elapsed_seconds=0.151044
+38: load_corpus: case_id=S02-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=34cde1a5a88e69748b562c645aef1011577b766d22a6e597379f1d2012fcd872 observation_result=pass elapsed_seconds=0.002025
+38: load_corpus: case_id=S02-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=5ea07b8b749e89acf4ec7aa868c99c5a0539bf5f21162ef4c0e4794cf049c51b observation_result=pass elapsed_seconds=0.152667
+38: load_corpus: case_id=S03-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=68660af1bd8a963f1e83dec43328fdfd21430314ef16ca1bf82c2fc393c2fe67 observation_result=pass elapsed_seconds=0.351172
+38: load_corpus: case_id=S03-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=7d6212918a41b21a1d6c95b6e3accb7640a39c97ff83611d952dde6f88dcf2b8 observation_result=pass elapsed_seconds=0.672893
+38: load_corpus: case_id=S03-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=ee57c68d87657658f5501543cbad5ad9daf27068c590fba8c0ae72e92cdaec54 observation_result=pass elapsed_seconds=0.149471
+38: load_corpus: case_id=S04-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=28140e69e7184013658c718dc42a60cca616fc1c9a63ffb5bd5381348a96bb2e observation_result=pass elapsed_seconds=0.147287
+38: load_corpus: case_id=S04-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=195e7547bf4a8f940e62126c3043c3ca3bd6caf0c994856d24e807056276e356 observation_result=pass elapsed_seconds=0.148523
+38: load_corpus: case_id=S05-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=1334e8c6fbc28b1bd1aa2b567f855334adf5610c011e720be616939e3459e286 observation_result=pass elapsed_seconds=0.002770
+38: load_corpus: case_id=S05-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=e0a217187d5ef6b79411a756f2b1746a278fddb333c6a9d775a1ec3c62f237d0 observation_result=pass elapsed_seconds=0.003776
+38: load_corpus: case_id=S05-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=f101e73dcb335dbf25ea4d2a2a257add2d5e3969602c835c4cb5b58067a43700 observation_result=pass elapsed_seconds=0.153592
+38: load_corpus: case_id=S05-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=dbf78bda873045d80d348109457a051114ea41731f2b41d1feee03e805a8d022 observation_result=pass elapsed_seconds=0.149351
+38: load_corpus: case_id=S05-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=24b4aaef026310721420c48f9457ce429c6b12e59f9b77ec5495f3e326166397 observation_result=pass elapsed_seconds=0.146942
+38: load_corpus: case_id=S05-06 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=8073121295912181adf57bc586a507ef5f1fc829cf716dcb97d4aaa7c318a933 observation_result=pass elapsed_seconds=0.148285
+38: load_corpus: case_id=S06-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=97774259bac223d58fd9c8d1a49bc302d3f77a7cdaaa5720e8e2593e88ca1752 observation_result=pass elapsed_seconds=0.001985
+38: load_corpus: case_id=S06-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=62c09023685d8682887bfc72cb0fa86d6b1983642dfd34f58fc1bccc0f1e123c observation_result=pass elapsed_seconds=0.154274
+38: load_corpus: case_id=S06-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=f7302365298f1ef7284ca7b6f13db96351d6aa9cba234a1ac1827c0d0a1910f5 observation_result=pass elapsed_seconds=0.153060
+38: load_corpus: case_id=S06-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=867a604de016d171545ffe9ac3c2372164fc8e9842819499047b5406a63f1144 observation_result=pass elapsed_seconds=0.146438
+38: load_corpus: case_id=S06-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=5c2d53c29f6f8443e2d93ff9f6ad09cdbf46ccd3bbf8c77a3523155d2ea806a1 observation_result=pass elapsed_seconds=0.148157
+38: load_corpus: case_id=S07-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=3f930c1a006cd54b1cc22374227f09378b6d0aefe08260494766488b61eabd07 observation_result=pass elapsed_seconds=0.002131
+38: load_corpus: case_id=S08-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=9073aa716fc3fb2b39732ed2020098ab8579c947f68b978df5302162f8171698 observation_result=pass elapsed_seconds=0.154059
+38: load_corpus: case_id=S08-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=195852bf9921e9da252f5482ddea683f6593b6206572f6bc932984c56fa09ec9 observation_result=pass elapsed_seconds=0.044313
+38: load_corpus: case_id=S08-03 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=9ae5ca9ecd073dd9f0bf2b7b4fe2b79077ed881829795efd14faa71ad7a3f6d5 observation_result=pass elapsed_seconds=0.370571
+38: load_corpus: case_id=S08-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=d3a54f73f3d142482ff22a66eb2f7dccbf624e75793abaf6e0d25227e421dbdd observation_result=pass elapsed_seconds=0.170814
+38: load_corpus: case_id=S09-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=97774259bac223d58fd9c8d1a49bc302d3f77a7cdaaa5720e8e2593e88ca1752 observation_result=pass elapsed_seconds=0.002509
+38: load_corpus: case_id=S09-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=1334e8c6fbc28b1bd1aa2b567f855334adf5610c011e720be616939e3459e286 observation_result=pass elapsed_seconds=0.002238
+38: load_corpus: case_id=B00-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=34cde1a5a88e69748b562c645aef1011577b766d22a6e597379f1d2012fcd872 observation_result=pass elapsed_seconds=0.002259
+38: load_corpus: case_id=B00-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=76cc61d88ef2eea97bd6404638f4323234668795915f84b664162e089e9fd9bf observation_result=pass elapsed_seconds=0.003978
+38: load_corpus: case_id=B00-03 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=7ef816351fe325856f3ae770e320dfa0a0cf8c1a0c6bd9aa05721e79492e4cb7 observation_result=pass elapsed_seconds=0.001602
+38: load_corpus: case_id=B00-04 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=2fbee78cee3c184014e53047f8cbee517877bedcc55363974ff6aab6f5b7a6f9 observation_result=pass elapsed_seconds=0.003120
+38: load_corpus: case_id=B01-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=87e917b24ff15d88917b3bfd4f26cecd7a1a2d11db36e92b2bb0ceb12e1d8937 observation_result=pass elapsed_seconds=0.182416
+38: load_corpus: case_id=B01-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=f1a92b3566ea80802c302bb3c03a15c95d5844d49dd11a6c78d3486af40356f6 observation_result=pass elapsed_seconds=0.182161
+38: load_corpus: case_id=B01-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=5b90aad7852a8a9b0e4401bce8367675efa57192e4baac31c9b68e138c1e6330 observation_result=pass elapsed_seconds=0.189165
+38: load_corpus: case_id=B01-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=38243d32e465d1daf235122d95c3adcf61565dc78becdd0d87cd68c5169fce92 observation_result=pass elapsed_seconds=0.194966
+38: load_corpus: case_id=B01-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=5ea07b8b749e89acf4ec7aa868c99c5a0539bf5f21162ef4c0e4794cf049c51b observation_result=pass elapsed_seconds=0.203058
+38: load_corpus: case_id=B01-06 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=ba8453e0c49071e7cea290c20a4c1ff12f8f0bed99e161f80cabd021e8d516ed observation_result=pass elapsed_seconds=0.192813
+38: load_corpus: case_id=B01-07 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=a570187342654b218554f7150c3f837698a846c4fe3ebbbd839aa3041402f066 observation_result=pass elapsed_seconds=0.190671
+38: load_corpus: case_id=B20-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=db1f802657c1c5b5f9c0370ddf76b1c85da87544214c5012f914de8a6f5b33c6 observation_result=pass elapsed_seconds=0.002629
+38: load_corpus: case_id=B20-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=69b8a2a685ee9cf73895dad10305bbcda0764a1d54d885754001695e2bec33f1 observation_result=pass elapsed_seconds=0.005078
+38: load_corpus: case_id=B20-03 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=a78a54ea879d64e75ec568b7caa37aa13f153f493813fb73c74eef128662c9e0 observation_result=pass elapsed_seconds=0.465615
+38: load_corpus: case_id=B20-04 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=4ed6a582b6f5aebfb25d583256611965f97dc641e4a4d0c45b07344ff40bd8d7 observation_result=pass elapsed_seconds=0.002155
+38: load_corpus: case_id=B20-05 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=7e9b79400fe435dcb495cecc228d9744cf3d9504ed6eedbe4065c6b088b977ae observation_result=pass elapsed_seconds=0.482160
+38: load_corpus: case_id=B20-06 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=eaaded7fa9c3be9baf82ecf0d3bd26168081267ed561a89e4671311aa06d9f75 observation_result=pass elapsed_seconds=0.006736
+38: load_corpus: case_id=B21-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=43760eff223cc8d8cb3a8c5eb5a8a7d8cd62b3b13200b482796e473e3b2abf73 observation_result=pass elapsed_seconds=0.205762
+38: load_corpus: case_id=B21-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=9073aa716fc3fb2b39732ed2020098ab8579c947f68b978df5302162f8171698 observation_result=pass elapsed_seconds=0.202920
+38: load_corpus: case_id=B21-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=6e988383946aa5ecf5d596678635f2dcef9c4aa17a44ea29fd62ddcb1e4cb194 observation_result=pass elapsed_seconds=0.195129
+38: load_corpus: case_id=B21-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=7d6212918a41b21a1d6c95b6e3accb7640a39c97ff83611d952dde6f88dcf2b8 observation_result=pass elapsed_seconds=0.871076
+38: load_corpus: case_id=B21-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=64ad0a02ad791871ad0ff60e839374c34bb7770dd1cde5735d5b0ac86162a64e observation_result=pass elapsed_seconds=0.223908
+38: load_corpus: case_id=B21-06 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=e90410342b9202c7ba46a3f79d4dda5794dddda3b322d902637189ce0ac7f553 observation_result=pass elapsed_seconds=0.227500
+38: load_corpus: case_id=B30-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=40394d8e181a3fbe4ae1f2521a4f4ecd68c3ff800acecfc942b59f4b8ccd511f observation_result=pass elapsed_seconds=0.003076
+38: load_corpus: case_id=B30-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=a07aab05f70efbe3c46a4330dc5053718bb7952c384ba59923dc70140badef13 observation_result=pass elapsed_seconds=0.005169
+38: load_corpus: case_id=B30-03 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=23f8eb3b1d2d6efef4be5db5abe4ffea70583ee7ed2cca5fea7b159e8b5d2462 observation_result=pass elapsed_seconds=0.004383
+38: load_corpus: case_id=B30-04 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=bf1fa5fa5e21c4d34e4ffc9eb02579a6feac1fa79d4a769d1322cd7fc9a9caeb observation_result=pass elapsed_seconds=0.006022
+38: load_corpus: case_id=B30-05 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=e4b43c223171907d5249d05f32b4bef3365e009c1698f9b7fb979f92c4a84c48 observation_result=pass elapsed_seconds=0.006340
+38: load_corpus: case_id=B30-06 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=b5dd6c351918d82d9d0205736e393334635bf8665fcc38500e2869bca323a65e observation_result=pass elapsed_seconds=0.008712
+38: load_corpus: case_id=B31-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=dee4313184a96edb1cddfe74e3ceb3ab92ae595b720bdf19ed2a2557de6fec7e observation_result=pass elapsed_seconds=0.230335
+38: load_corpus: case_id=B31-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=5ddd2608c5e334953b3f133ead8030574165afedd92d67a1afe90f3fc83fa1e9 observation_result=pass elapsed_seconds=0.225313
+38: load_corpus: case_id=B31-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=9cd4ce77e81c5a31645d3bba2d1349985f3836a6e3706085318f25e339071a37 observation_result=pass elapsed_seconds=0.228864
+38: load_corpus: case_id=B31-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=433ea26087600f2fa3cb17fdc73536e35d3a654b81349dc494030131f662717b observation_result=pass elapsed_seconds=0.240294
+38: load_corpus: case_id=B31-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=ee3d3e26ccda1e784083353ca32b89aeb78904b51d0c541255321b54ebaf320f observation_result=pass elapsed_seconds=0.227124
+38: load_corpus: case_id=B31-06 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=d83283340e9a0526d762e0e120b4192709b50b2f7d4a747137bca6ab68b31890 observation_result=pass elapsed_seconds=0.232861
+38: load_corpus: case_id=B31-07 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=cbfe8e0de6513aa7691c38f26effd3247bc87259db25bb0a93e8dc288122aa1e observation_result=pass elapsed_seconds=0.231588
+38: load_corpus: case_id=B70-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=2cd09afbef52bf9e4b693d0dac2f3ebaa292c41ceb929ffb6dd0ffb197260276 observation_result=pass elapsed_seconds=0.004347
+38: load_corpus: case_id=B70-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=d451641f2f579b6306209faa527297f17308b28a9cd1f23dd48f1c900cae2349 observation_result=pass elapsed_seconds=0.012216
+38: load_corpus: case_id=B70-03 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=bbc5a8c12d0eac10baf8dd9374fecb80086b88106a119da6f6c85edae95a3932 observation_result=pass elapsed_seconds=0.031977
+38: load_corpus: case_id=B71-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=1fde73f0863c20409b2fbf28a5d455cfe9ce84cf1914748115bd76097b9aa6a8 observation_result=pass elapsed_seconds=0.223167
+38: load_corpus: case_id=B71-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=e569559e233e9c9eafc454dae6dac9c42703bd0e4d0c29595c8d535c9ee2d303 observation_result=pass elapsed_seconds=0.225442
+38: load_corpus: case_id=B71-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=3f0bea83cdad174156b69539104a1dcd01d8bcfab6d385e779ca3daf85434aca observation_result=pass elapsed_seconds=0.232281
+38: load_corpus: case_id=B71-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=57bbdb5aba4f7e9063212978183f0d9d896ea7dcebbfdbe9e1737c8c600c7f6c observation_result=pass elapsed_seconds=0.276315
+38: load_corpus: case_id=B71-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=53d3ce2fd484fa4c20992d49730969ca59d7e7a3a7e3f759d6fff6fcc20dda32 observation_result=pass elapsed_seconds=0.230806
+38: load_corpus: case_id=B71-06 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=c918be603b5c23f2f324cefffa9da02d4b0f4f3baec1f08c6fc82427c13adfee observation_result=pass elapsed_seconds=0.227258
+38: load_corpus: case_id=B71-07 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=356f58bb645ffeca008c31487d54f98c7376ac0ea7be18d8d0b859ebee3990e0 observation_result=pass elapsed_seconds=0.226002
+38: load_corpus: case_id=B10-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=04e4c2380bde5bc19af556c78329416fbea5f10be02762cf2ffb4ba55e4dc5c3 observation_result=pass elapsed_seconds=0.005072
+38: load_corpus: case_id=B10-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=cf639a13a4f8613ad027c2c6a43a4cad10333206bf6849ca12f82eec92a63edc observation_result=pass elapsed_seconds=0.009233
+38: load_corpus: case_id=B10-03 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=f35fa9098aefaf6192886307d3c1abe0336b1568a70215c620bb77e4b6dadf86 observation_result=pass elapsed_seconds=0.017622
+38: load_corpus: case_id=B10-04 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=a3416b2e7c8f17311dc395c57d308ef1c1bc6d193cf9f7b3727e285c8f4c9818 observation_result=pass elapsed_seconds=0.033942
+38: load_corpus: case_id=B10-05 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=b695d2cb73f6edf86d991c2c64ff5cf0cce0dab9a2e8776160ab007e7e111811 observation_result=pass elapsed_seconds=0.065797
+38: load_corpus: case_id=B10-06 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=3a3ab0b267fd170e7d176b7491882b72e744c11a1b7bd51c2eb8858c6c66986a observation_result=pass elapsed_seconds=0.006171
+38: load_corpus: case_id=B10-07 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=ac4bbf96dfca45c6149a9d06aa113c4bb8d59dd816492c48885d116a4e0e590c observation_result=pass elapsed_seconds=0.008301
+38: load_corpus: case_id=B10-08 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=f12843354c394ed8a05b66ec2705b75f8fe482900fa979ff3e97af0f183e7339 observation_result=pass elapsed_seconds=0.012112
+38: load_corpus: case_id=B10-09 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=a068e82527a8197438a18cbf97e646c52d427a9bc6ab0fbde4b8b8e1363b40c4 observation_result=pass elapsed_seconds=0.020404
+38: load_corpus: case_id=B10-10 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=eced2fe9bbc4d8ba01ae4abe7a6af3c15adecd0e438eba9422580c4f53b748f8 observation_result=pass elapsed_seconds=0.004178
+38: load_corpus: case_id=B10-11 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=e9151f13ccc11ccbba04efd6fbd717e043498c5338924341df49e54a46d16247 observation_result=pass elapsed_seconds=0.005096
+38: load_corpus: case_id=B11-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=403e5dd7f3d9f947b2e5b2ab3fd853162a3d47996acac1dd53d6f93b803bff26 observation_result=pass elapsed_seconds=0.225375
+38: load_corpus: case_id=B11-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=6618526a4264e822b96a2d396bddde6e6140582f8e6603b3f5a3c9be40e7de90 observation_result=pass elapsed_seconds=0.231987
+38: load_corpus: case_id=B11-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=f5962869c2d4545d97a79da6ad6fb61f14f82773234040d255b5337dd95e7617 observation_result=pass elapsed_seconds=0.419387
+38: load_corpus: case_id=B11-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=7adb5d97c9e068d12a11c80fd2fa86e1d4d21632a58989bce42d674fd3e7bf79 observation_result=pass elapsed_seconds=0.228759
+38: load_corpus: case_id=B11-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=8a3da91b95a2ff98d2b9c3d9894b3da7a355b81861001b5470dd85df55143d7d observation_result=pass elapsed_seconds=0.231319
+38: load_corpus: case_id=B11-06 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=09aabe8f736cf9bf04f9fb152661b9cdcf3b287f110718ab42ede192f64196da observation_result=pass elapsed_seconds=0.278087
+38: load_corpus: case_id=B11-07 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=10b152d89461ef3082978a91164ea65c7721bea936cd70112c2426b45bad4e93 observation_result=pass elapsed_seconds=0.321203
+38: load_corpus: case_id=B11-08 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=4098bac8c6d0be696960528f363374ffb23f279d8e79ec0139975b5410d3d18d observation_result=pass elapsed_seconds=0.231615
+38: load_corpus: case_id=B11-09 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=306247d57734d55df6ecf9c751994f8c630e3fb1eb8381fb6773d558bfca2515 observation_result=pass elapsed_seconds=0.238399
+38: load_corpus: case_id=B12-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=04e4c2380bde5bc19af556c78329416fbea5f10be02762cf2ffb4ba55e4dc5c3 observation_result=pass elapsed_seconds=0.005065
+38: load_corpus: case_id=B12-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=e8d179013c75c2fc030589a35ba660f444c871e172c42bfd1ded9c2d31904e49 observation_result=pass elapsed_seconds=0.004862
+38: load_corpus: case_id=B12-03 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=e5b1289125d2e9be4bdb61a0a68a4a470486f7c6fa5df83e1081e98e8661ff39 observation_result=pass elapsed_seconds=0.004847
+38: load_corpus: case_id=B12-04 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=3a313636b378d87379be90b96ddfb5037b00620129bfb06c51b744d20bd9e4f9 observation_result=pass elapsed_seconds=0.004844
+38: load_corpus: case_id=B12-05 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=71f89224edbf24787e2941fa7e67e947e9131d63a292d4a2abf90d62389e5e4f observation_result=pass elapsed_seconds=0.004907
+38: load_corpus: case_id=B12-06 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=2b2bce3144ace6ac729457b67b073bbf576f8d0873ba85ead8c9f85319a69fa8 observation_result=pass elapsed_seconds=0.005118
+38: load_corpus: case_id=B12-07 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=24da240c944654bdad0650de8553e774e358fcca263518a3ca5e8f531acbfec3 observation_result=pass elapsed_seconds=0.004935
+38: load_corpus: case_id=B12-08 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=96ef6363d3eabaea4a73a80bc671289cdfcf633abf42fe2800607243800bb47f observation_result=pass elapsed_seconds=0.004881
+38: load_corpus: case_id=B12-09 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=d2e5fcaca0b518fdb1bd30d7598005e53cef55bde23683b8c4ee66a9e352d825 observation_result=pass elapsed_seconds=0.064479
+38: load_corpus: case_id=B13-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=aa2f570d134816f4eb0f72f69c8446d62a9884d77b07d30584d0ff42687ab72c observation_result=pass elapsed_seconds=0.229645
+38: load_corpus: case_id=B13-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=91acc8806a40155d8a2eaecc8efb216f50f99c4ac70c95b3f93d708cc5c81192 observation_result=pass elapsed_seconds=0.230142
+38: load_corpus: case_id=B13-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=d1f2ab94e2a00244492b5c437b1df5bc6f51f3f7f97d35c93dc34d896fd19c95 observation_result=pass elapsed_seconds=0.232355
+38: load_corpus: case_id=B13-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=472f3e4040ff8dbd31df559e043c564f36bf291db98d263cf3f5a18f246b4528 observation_result=pass elapsed_seconds=0.227565
+38: load_corpus: case_id=B13-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=99a875f3b857a3fa8bb0cb27c4a05bba274de836c9c14fa97cd404e0bb7f23ef observation_result=pass elapsed_seconds=0.230728
+38: load_corpus: case_id=B13-06 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=ce43c87aa7076890bc7c2d1e6e58670da681bb7c047ab7091fbc0d5aaacbd9a0 observation_result=pass elapsed_seconds=0.231121
+38: load_corpus: case_id=B13-07 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=15612b4932147ad6975a1cb4b738f089dccc27c01f245d731cdd30d5dd566555 observation_result=pass elapsed_seconds=0.216311
+38: load_corpus: case_id=B13-08 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=b4be5fc897425f9a481d74f58651c94f79c0907e77a21ddfc581f09fde322d46 observation_result=pass elapsed_seconds=0.225131
+38: load_corpus: case_id=B13-09 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=b9da7d94f02ebf7c8d2f2e824731b0c4b2d49f163981f06aea7edeb496fd642c observation_result=pass elapsed_seconds=0.226466
+38: load_corpus: case_id=B13-10 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=809b4971107c206b5e07ccee71fc869668c70dcadbaa669f0d13110a3b2757e8 observation_result=pass elapsed_seconds=0.223307
+38: load_corpus: case_id=B40-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=92bb09061f338ba28d75bfee3c1d267894459086b49472644f473ff8b77442ff observation_result=pass elapsed_seconds=0.003104
+38: load_corpus: case_id=B40-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=aa9ecd336e0eda67b123752e74267149ce435493bb0e70750b7df2cf52aa2e01 observation_result=pass elapsed_seconds=0.004758
+38: load_corpus: case_id=B40-03 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=e88949d3dbbc82d23d5ec5d25a93102a991337c83be09f6bbfa769659624a882 observation_result=pass elapsed_seconds=0.008462
+38: load_corpus: case_id=B40-04 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=3f4173cfdf169e7accead8c92c395c218441b84c48ba463da4b6663e3e808f71 observation_result=pass elapsed_seconds=0.016587
+38: load_corpus: case_id=B40-05 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=b14e55d72c7dcd839147e128b1379568932a42c626a0f537f3857bd6cddc31dc observation_result=pass elapsed_seconds=0.032883
+38: load_corpus: case_id=B40-06 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=b8a855435393c870b113e3744debba4e270f669d3a9f309c735aebc54dfcc1be observation_result=pass elapsed_seconds=0.063298
+38: load_corpus: case_id=B40-07 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=3947b51be1ea35360e06fa3b4e6e87c3935d08a13170079d71f90fd447d4b7aa observation_result=pass elapsed_seconds=0.034119
+38: load_corpus: case_id=B40-08 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=4eb296637a60e57874a59614e04f779cb76f2036f96c3080b5d20fb6bcdcb1cc observation_result=pass elapsed_seconds=0.004026
+38: load_corpus: case_id=B41-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=3a929ef631eca41fc83a0586cede5145488d72f178b0d29017e252381f60c28f observation_result=pass elapsed_seconds=0.005313
+38: load_corpus: case_id=B41-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=52d152d80c481b9483e5ea3df7a46e688915c558dd6c27bcc3e43d74ff0f1093 observation_result=pass elapsed_seconds=0.004841
+38: load_corpus: case_id=B41-03 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=1e07c981a32a049631785364f6426e51e4b9c5129c02d8d31b67ce71c4327142 observation_result=pass elapsed_seconds=0.004995
+38: load_corpus: case_id=B41-04 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=37bbf6e203ceeb59756ebf24bb18ede8bce92ed5f213b9acd8a1b471c0fa9dbb observation_result=pass elapsed_seconds=0.004320
+38: load_corpus: case_id=B42-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=face02fa8a598febed402c6c34da9605387420ed9852a363e99b0cf8541e72c9 observation_result=pass elapsed_seconds=0.213940
+38: load_corpus: case_id=B42-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=24bb5e1ebc7cbe75b49f256f03b87dc99d1149cbcbd400a85770c2509cc044ac observation_result=pass elapsed_seconds=0.220151
+38: load_corpus: case_id=B42-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=8fa203df293544d1f2cce65a4b7e5fd21c2eae52b0564339b5701dd1a6a6ff48 observation_result=pass elapsed_seconds=0.390602
+38: load_corpus: case_id=B42-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=0105a471ceaca28839ab0b3ba6ce5b0d3e1140503b73da824adcdc18028dfdb6 observation_result=pass elapsed_seconds=0.222541
+38: load_corpus: case_id=B42-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=630d0283a09ab8237b5418bb6e35a2788c96a9e92df06c76186f0bcb2e97fbe4 observation_result=pass elapsed_seconds=0.226238
+38: load_corpus: case_id=B42-06 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=aa6892542428dcb3cd5b3dc110e10171c2dacdc6f40ba1cd82d500c83f8c8f36 observation_result=pass elapsed_seconds=0.307233
+38: load_corpus: case_id=B42-07 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=5a034e91bde8a9f9acad69fd79770333992f00e8ea4086c31c8678b3e472ccd2 observation_result=pass elapsed_seconds=0.218602
+38: load_corpus: case_id=B42-08 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=d0ad77a8e5e9535a630b8c70584e4bcd2b1fd16704dc84423842f58a6e2d5b41 observation_result=pass elapsed_seconds=0.214477
+38: load_corpus: case_id=B42-09 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=e2133c36adb9e66f52b9f4b592ca9cc87087257f69a6b5e082b67fd59ea3ebb1 observation_result=pass elapsed_seconds=0.212989
+38: load_corpus: case_id=B43-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=b5050d6f672245a70e87e49866220d4609861265878836c29455f68a1b9ea62a observation_result=pass elapsed_seconds=0.211472
+38: load_corpus: case_id=B43-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=4fb6cee4e4d0f5b0097f3d32f258754238fb707c58cb49b1fb7ba444b478d698 observation_result=pass elapsed_seconds=0.217271
+38: load_corpus: case_id=B43-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=d132c18c261cf93199bcb818a42c0250c100ad9d61064e40213e3cccf5f25a31 observation_result=pass elapsed_seconds=0.212435
+38: load_corpus: case_id=B43-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=ed884fa721cd01abefed4a1a890904667c62afbe610b1a721d50bd54a2e3577c observation_result=pass elapsed_seconds=0.207772
+38: load_corpus: case_id=B43-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=20b035d58f68000b33c351b3ea9d72c2fd6985f934c823d7b0a403feba877581 observation_result=pass elapsed_seconds=0.202170
+38: load_corpus: case_id=B43-06 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=fced902c65c2dd292bebb3258de39359e7c01889ff94ba9da678d2b55bf4407a observation_result=pass elapsed_seconds=0.203589
+38: load_corpus: case_id=B43-07 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=c7f51923ce3b1c7c22d52d4c4a08024de30375659e48293c57dcae2712143422 observation_result=pass elapsed_seconds=0.203261
+38: load_corpus: case_id=B43-08 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=08210b6e5417c4c2dc94a0d6fa1b40d8537f8316fd556d06fe79df41d1880731 observation_result=pass elapsed_seconds=0.195329
+38: load_corpus: case_id=B50-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=c89a90a3c80c8de14820146508b3841425d53062f8877855af069256254a7ec9 observation_result=pass elapsed_seconds=0.200223
+38: load_corpus: case_id=B50-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=7ca73e0c58aa6fcc4ad50a4adebab1a8540a01a4e47bd73a6477e38722310b16 observation_result=pass elapsed_seconds=0.200147
+38: load_corpus: case_id=B50-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=265e7d8c37e4c5483e9136d468829917d3f3a9aeea9a2bf40188fb87bbea7725 observation_result=pass elapsed_seconds=0.195764
+38: load_corpus: case_id=B50-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=53d267653090f4e981fe9bc1627ef70594cfa069c40be0f9dbcb8bbe6c43c7c8 observation_result=pass elapsed_seconds=0.199839
+38: load_corpus: case_id=R01-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=04e4c2380bde5bc19af556c78329416fbea5f10be02762cf2ffb4ba55e4dc5c3 observation_result=pass elapsed_seconds=0.007103
+38: load_corpus: case_id=R01-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=deaed63916598be42a32beb7d5b335bee8af7a2e486729ef3c955a0874f0d501 observation_result=pass elapsed_seconds=0.200834
+38: load_corpus: case_id=R01-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=91acc8806a40155d8a2eaecc8efb216f50f99c4ac70c95b3f93d708cc5c81192 observation_result=pass elapsed_seconds=0.205121
+38: load_corpus: case_id=R01-04 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=e8d179013c75c2fc030589a35ba660f444c871e172c42bfd1ded9c2d31904e49 observation_result=pass elapsed_seconds=0.004429
+38: load_corpus: case_id=R01-05 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=e5b1289125d2e9be4bdb61a0a68a4a470486f7c6fa5df83e1081e98e8661ff39 observation_result=pass elapsed_seconds=0.004245
+38: load_corpus: case_id=R01-06 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=3a313636b378d87379be90b96ddfb5037b00620129bfb06c51b744d20bd9e4f9 observation_result=pass elapsed_seconds=0.004193
+38: load_corpus: case_id=R01-07 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=aa2f570d134816f4eb0f72f69c8446d62a9884d77b07d30584d0ff42687ab72c observation_result=pass elapsed_seconds=0.199888
+38: load_corpus: case_id=R01-08 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=dabbbfbb850a3385d3301d3b0ad3da87bf38b34f320ae61048303d19428f892f observation_result=pass elapsed_seconds=0.199760
+38: load_corpus: case_id=R02-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=04e4c2380bde5bc19af556c78329416fbea5f10be02762cf2ffb4ba55e4dc5c3 observation_result=pass elapsed_seconds=0.004236
+38: load_corpus: case_id=R02-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=5aa9817d79dace33567a14c09b42ba312961eccb00570971fe39888d426cf96e observation_result=pass elapsed_seconds=0.195171
+38: load_corpus: case_id=R02-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=d1f2ab94e2a00244492b5c437b1df5bc6f51f3f7f97d35c93dc34d896fd19c95 observation_result=pass elapsed_seconds=0.198829
+38: load_corpus: case_id=R02-04 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=71f89224edbf24787e2941fa7e67e947e9131d63a292d4a2abf90d62389e5e4f observation_result=pass elapsed_seconds=0.004158
+38: load_corpus: case_id=R02-05 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=2b2bce3144ace6ac729457b67b073bbf576f8d0873ba85ead8c9f85319a69fa8 observation_result=pass elapsed_seconds=0.004302
+38: load_corpus: case_id=R02-06 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=24da240c944654bdad0650de8553e774e358fcca263518a3ca5e8f531acbfec3 observation_result=pass elapsed_seconds=0.004120
+38: load_corpus: case_id=R02-07 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=70139486569a20081578d5b78e082f72193cb0f65a2c60e6685fad602ac81725 observation_result=pass elapsed_seconds=0.197122
+38: load_corpus: case_id=R02-08 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=f1f69f28e85bef3fc28d9a2b42b4f28a460c6ae453c464ec412a33ff13bafedb observation_result=pass elapsed_seconds=0.197144
+38: load_corpus: case_id=R03-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=3a929ef631eca41fc83a0586cede5145488d72f178b0d29017e252381f60c28f observation_result=pass elapsed_seconds=0.004484
+38: load_corpus: case_id=R03-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=4e6fb412eca14b4ddf3e4af32aeb24a276f5d86aabad02e17435c4e212e4a9c6 observation_result=pass elapsed_seconds=0.195727
+38: load_corpus: case_id=R03-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=b5050d6f672245a70e87e49866220d4609861265878836c29455f68a1b9ea62a observation_result=pass elapsed_seconds=0.194556
+38: load_corpus: case_id=R03-04 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=52d152d80c481b9483e5ea3df7a46e688915c558dd6c27bcc3e43d74ff0f1093 observation_result=pass elapsed_seconds=0.004258
+38: load_corpus: case_id=R03-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=4fb6cee4e4d0f5b0097f3d32f258754238fb707c58cb49b1fb7ba444b478d698 observation_result=pass elapsed_seconds=0.196359
+38: load_corpus: case_id=R03-06 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=9b09791d764fec92d4eb1d641407e310f8e5b29fd19f4d3f3478b22b326e89d1 observation_result=pass elapsed_seconds=0.197365
+38: load_corpus: case_id=R03-07 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=afde0614db222a368e1e886c31dda7d70af0b79cd6bccc0a00f5ba2d625f92ee observation_result=pass elapsed_seconds=0.198295
+38: load_corpus: case_id=R03-08 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=8e91ddb950fedbcf071e2c3a16c0dd2c5b57edadc4503a45f10f104affbe318b observation_result=pass elapsed_seconds=0.195425
+38: load_corpus: case_id=R04-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=3a929ef631eca41fc83a0586cede5145488d72f178b0d29017e252381f60c28f observation_result=pass elapsed_seconds=0.004586
+38: load_corpus: case_id=R04-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=5c2b902baeddfad34ff3acefb858b81a125fe3b3f78fd8fbbce736a565914eb6 observation_result=pass elapsed_seconds=0.197582
+38: load_corpus: case_id=R04-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=d132c18c261cf93199bcb818a42c0250c100ad9d61064e40213e3cccf5f25a31 observation_result=pass elapsed_seconds=0.192645
+38: load_corpus: case_id=R04-04 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=1e07c981a32a049631785364f6426e51e4b9c5129c02d8d31b67ce71c4327142 observation_result=pass elapsed_seconds=0.004447
+38: load_corpus: case_id=R04-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=ed884fa721cd01abefed4a1a890904667c62afbe610b1a721d50bd54a2e3577c observation_result=pass elapsed_seconds=0.196091
+38: load_corpus: case_id=R04-06 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=0fb780afa940da467437e439074a1c0b29c09da52eb8d86ed54e0a7e6c0ece3a observation_result=pass elapsed_seconds=0.196943
+38: load_corpus: case_id=R04-07 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=7fbd8528ca1b6930457fd83f6b9fa8d6c7bec76d7b5ffad9747edc30ad534815 observation_result=pass elapsed_seconds=0.193983
+38: load_corpus: case_id=R04-08 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=0cc726b8e5f50225acd456b2a7f3f4d0f02956e82a76a70d84e20a4cb0fd18ee observation_result=pass elapsed_seconds=0.192964
+38: load_corpus: case_id=R05-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=36de5c32dfeb2f20f8632189743d6ba44de192a42022daf6677044690abf5afd observation_result=pass elapsed_seconds=0.191183
+38: load_corpus: case_id=R05-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=3b656172927d81785635b9bd091e4430a679ebb3dfcdc6de47b66ed983726092 observation_result=pass elapsed_seconds=0.191266
+38: load_corpus: case_id=R05-03 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=7ef816351fe325856f3ae770e320dfa0a0cf8c1a0c6bd9aa05721e79492e4cb7 observation_result=pass elapsed_seconds=0.001955
+38: load_corpus: case_id=R05-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=e756f71998aafa178ceae9e70ed47aadac8b380a8fd2322126f0e7a6e4f185c9 observation_result=pass elapsed_seconds=0.196785
+38: load_corpus: case_id=R05-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=b4214ab97a33f8685db21f68636eb44c995db585ee48e252dbe4e973e00a46d7 observation_result=pass elapsed_seconds=0.194361
+38: load_corpus: case_id=R06-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=34cde1a5a88e69748b562c645aef1011577b766d22a6e597379f1d2012fcd872 observation_result=pass elapsed_seconds=0.002599
+38: load_corpus: case_id=R06-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=e3105f4d671cfcee594b6edcc1bee3b21ca1e41b605a6e9c5ba76a28eab528c3 observation_result=pass elapsed_seconds=0.196852
+38: load_corpus: case_id=R06-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=960b8375bd8a5d059611d233511a576a21ce0b2d33c9162703a42e4d1a392954 observation_result=pass elapsed_seconds=0.198493
+38: load_corpus: case_id=R06-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=82428c39c38786559cc4a6c2e1afbc5a795a8f2e06c78020c2b4e0d70aaee479 observation_result=pass elapsed_seconds=0.198204
+38: load_corpus: case_id=R07-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=53606ecd7a3a51cf9dbec53195f81025e06d1d2bd430a5aaf768fffb0fc790a7 observation_result=pass elapsed_seconds=0.191483
+38: load_corpus: case_id=R07-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=6925eac48fb438eb0385b4e821b282c03ed2190118bf5f5f5cc990902aa2bc11 observation_result=pass elapsed_seconds=0.194701
+38: load_corpus: case_id=R08-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=f31c41a65101c753b8e66cd22a3b955deafe9207bc40e0ab5267b1a5df77b89e observation_result=pass elapsed_seconds=0.198589
+38: load_corpus: case_id=R08-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=781677a794a92caba291b0420cc37f7a07500c38dea1d3d44c0423f59fc33ad4 observation_result=pass elapsed_seconds=0.208856
+38: load_corpus: case_id=R08-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=57675a3d989a2bc98a07ead3f868dad95a1b60ed9cf0ba33b47bfbf6926d3154 observation_result=pass elapsed_seconds=0.218139
+38: load_corpus: case_id=R08-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=0201c1dbb2628f1d676543a99a0492a3a6242c467f55a6111a196687d1c52cd9 observation_result=pass elapsed_seconds=0.233923
+38: load_corpus: case_id=R08-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=c279ada83f49847c0087891d06db1266f18f401b4560385c8340298e3d27b00a observation_result=pass elapsed_seconds=0.232225
+38: load_corpus: case_id=R08-06 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=f637c323eb17b4ef091d65ecf13f6ba845a51ca7789980d31eb97602769f1034 observation_result=pass elapsed_seconds=0.214368
+38: load_corpus: case_id=R08-07 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=8ef79c1b5eadcca6e6e6f2bb88ce04cb78d213e2cc9a839809d78e7f2b8040d2 observation_result=pass elapsed_seconds=0.209751
+38: load_corpus: case_id=R08-08 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=c8fc82165fee734cb97648f2ceb18a611271ac53e8ad7a9c1326d50d467df701 observation_result=pass elapsed_seconds=0.216599
+38: load_corpus: case_id=I01-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=47e8c42356bc51e033caaeb852e04177efd47042476ff3b6a35921f1f1a23493 observation_result=pass elapsed_seconds=0.031633
+38: load_corpus: case_id=I01-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=1dd7befe58727aeb3dd6c608a2c084485abc683b6a1ebfc4158ed7e1772df8ef observation_result=pass elapsed_seconds=0.028946
+38: load_corpus: case_id=I01-03 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=7368b2cfcb12687460691ef10455827d32b1d7aee3ee71d368acd3b46b050e59 observation_result=pass elapsed_seconds=0.060065
+38: load_corpus: case_id=I01-04 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=7ddddf6e326645ed4651255068faf21b0747b6503c7a687f79cd97f5655aff47 observation_result=pass elapsed_seconds=0.056186
+38: load_corpus: case_id=I02-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=5cbd35b0e49b6bde707616bea9b613d7aa32c89dbe780205faeb4f72de6b9ad6 observation_result=pass elapsed_seconds=0.004658
+38: load_corpus: case_id=I02-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=aca8a45ce3bb75409b68b5dcb6da53b6928249e7e28868cf32ffc1fcb78b12f1 observation_result=pass elapsed_seconds=0.004486
+38: load_corpus: case_id=I03-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=28b190f06c2d3168585998e283c9278b9abadbbd002477dd5db9710522e9a4aa observation_result=pass elapsed_seconds=0.202061
+38: load_corpus: case_id=I03-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=426392c416e8f1db0c562b34cb8f9a2e8c891698751d40db3c5d0faa87dbe05e observation_result=pass elapsed_seconds=0.196064
+38: load_corpus: case_id=I03-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=2def6776a83c0b67dcf9a4c29b9a1743ddfdf18965d342b17f5269d074ac253c observation_result=pass elapsed_seconds=0.195701
+38: load_corpus: case_id=I03-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=11273f40962c6067fb60c07e4f737b8a2e7541a262ed217e94e56e417fe1ea37 observation_result=pass elapsed_seconds=0.191134
+38: load_corpus: case_id=E01-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 observation_result=pass elapsed_seconds=0.180075
+38: load_corpus: case_id=E01-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=8ce86a6ae65d3692e7305e2c58ac62eebd97d3d943e093f577da25c36988246b observation_result=pass elapsed_seconds=0.182429
+38: load_corpus: case_id=E01-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=96feb2dc25c6e1c670cca5a84d50faab87255057fb15123ce88448711e38a7d5 observation_result=pass elapsed_seconds=0.180773
+38: load_corpus: case_id=E01-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=8fbd8dbd0c41df71fdb2b2e02e911cea6225d12e18904219cfbd9e93717250d5 observation_result=pass elapsed_seconds=0.185250
+38: load_corpus: case_id=E01-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=ae948b6c4d8af4139ea591013df05b009635c34294c4dedcf42b64f74836d2ac observation_result=pass elapsed_seconds=0.184964
+38: load_corpus: case_id=E01-06 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=d5cf636f31c30263adbfbd199433069058697b4d137d3878163c66533d4e3e99 observation_result=pass elapsed_seconds=0.185093
+38: load_corpus: case_id=E01-07 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=05d40b0d658baa777841145373f17bb29485c0f1e2facd59124f142561204e75 observation_result=pass elapsed_seconds=0.181617
+38: load_corpus: case_id=E01-08 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=4fdd4931805f6932f72d5df03d3c7f3ad6848a1190e1d12b88bfd5e637743f33 observation_result=pass elapsed_seconds=0.002576
+38: load_corpus: case_id=E01-09 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=c647df824cb6923a5785fd369803c4a63b25497f29e78af1aa9592e045ceb2be observation_result=pass elapsed_seconds=0.186070
+38: load_corpus: case_id=E02-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=a88c2632def4ef7e7f796b2409d86d3bdbc1684e8b8fdefe12ae2cc7aaa7db18 observation_result=pass elapsed_seconds=0.188584
+38: load_corpus: case_id=E02-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=762c4f239deedff6a4bcc962a7d13107de760d50ed8cc4c78784a7210a72a1dd observation_result=pass elapsed_seconds=0.184904
+38: load_corpus: case_id=E02-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=56c653b741b11a37104c933d2b3f68ac08bfb8c578e538c8ed70e416517b39b7 observation_result=pass elapsed_seconds=0.184807
+38: load_corpus: case_id=E02-04 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=4a8b5420235cda37838b1ef261d759d1e34d5b0220043255b9288354c3949a5c observation_result=pass elapsed_seconds=0.181389
+38: load_corpus: case_id=E02-05 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=bdf2fdcf589ad86c7d009737d61d0a51d7d544bc0645b8fd2c95805ee893cd12 observation_result=pass elapsed_seconds=0.186138
+38: load_corpus: case_id=E02-06 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=4fbd08fd8a4777935c6a04d3620a592d58c6c69212fbe855435c3bca372ee1d2 observation_result=pass elapsed_seconds=0.187053
+38: load_corpus: case_id=E02-07 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=b97616a67c8373a712fb5bc66aea934f3e9403f6de065f3b12fe97b9ba66a66c observation_result=pass elapsed_seconds=0.002896
+38: load_corpus: case_id=E02-08 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=aa02666fe309640bd3164fe41da370e06c86a78ce8c1472d2d5e76fa8f6ba403 observation_result=pass elapsed_seconds=0.183100
+38: load_corpus: case_id=E03-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=b84f508c5106761465ea130457ea1e0292c0ba680e5cd3caf0ab48b5b3b01ed5 observation_result=pass elapsed_seconds=0.195446
+38: load_corpus: case_id=E03-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=07c2c25b99e6d9cd739bb2098a3247b2452fde73a78cdfe54548c221e3ac9e9a observation_result=pass elapsed_seconds=0.194293
+38: load_corpus: case_id=E04-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=610be8f03b921e90c66c92939ef7d76b0619d8bd2697c2d4672fa2d81b175145 observation_result=pass elapsed_seconds=0.197089
+38: load_corpus: case_id=E04-02 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=f1a11ee8b248f529fa2b2b0ffae03affe99445ce20c89038a6f6cc0ca8ce0cf0 observation_result=pass elapsed_seconds=0.003878
+38: load_corpus: case_id=E04-03 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=a89f9c73477ae16fb69caee39e44e50d2875873bebc927b07726131225672c1e observation_result=pass elapsed_seconds=0.191819
+38: load_corpus: case_id=E05-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=0ae0a7f6ebcc0a28d91192e229505b67b4c69112f4c553777e29d7f0477b11ea observation_result=pass elapsed_seconds=0.004238
+38: load_corpus: case_id=X01-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=81211acdf052feab488e69f479c149f2079d1cac0ca554f0e9740ca3c0064ce1 observation_result=pass elapsed_seconds=0.002499
+38: load_corpus: case_id=X01-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=f6bdf259cbbdacbb0f8a424efc232504243c121369cce53d7010802db9f40b2e observation_result=pass elapsed_seconds=0.188878
+38: load_corpus: case_id=X02-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=18eeb1f6086811c7665ed8fa68ef29c1d4f6bca3e25dfd1a226c18014dd0e494 observation_result=pass elapsed_seconds=0.054902
+38: load_corpus: case_id=X02-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=56b5a45125021e56f13f9c34df0a30a69bd1fada994253acb0b11ce432321f29 observation_result=pass elapsed_seconds=0.268115
+38: load_corpus: case_id=X03-01 expected_status=LF_OK actual_status=LF_OK history=classification-only-load-destroy content_digest=cb894e79fcefe0bb84bbc595da63fe4be15c51b22958eb8ad04c9b258628718e observation_result=pass elapsed_seconds=0.003723
+38: load_corpus: case_id=X03-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=98e500a0b084352f3188b549f4b47fc884e5cc111a2fbb800fb532b3dfe40f9b observation_result=pass elapsed_seconds=0.187792
+38: load_corpus: case_id=X04-01 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=26438df9bc2731b6ed851b31d8ede81dafd0524d49d15941c3be59006bffe2b5 observation_result=pass elapsed_seconds=0.192936
+38: load_corpus: case_id=X04-02 expected_status=LF_INVALID_ARGUMENT actual_status=LF_INVALID_ARGUMENT history=unloaded+loaded-refusal content_digest=780c3f195cad49bb0367605a3318f58975404f7af8fcaa7eac4ae8d4df171454 observation_result=pass elapsed_seconds=0.201530
+38: load_corpus: case_id=X04-03 expected_status=LF_UNSUPPORTED actual_status=LF_UNSUPPORTED history=unloaded+loaded-refusal content_digest=fdab28d70c9086e875a2fbfc5eb8e0c566fafb5b4ed30bca804227bedd4cb299 observation_result=pass elapsed_seconds=0.199952
+38: nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass
+38/51 Test #38: nesturbator_load_corpus ..............................   Passed   62.30 sec
+test 39
+      Start 39: nesturbator_load_allocations
+
+39: Test command: $HOME/projects/libfuturo/build/check/nesturbator_load_corpus "--allocations"
+39: Working Directory: $HOME/projects/libfuturo/build/check
+39: Test timeout computed to be: 180
+39: allocation_baseline: layout_id=F01 case=B00-01 observed_count=1 requested_bytes=24592 destroy_balance=complete
+39: allocation_observation: layout_id=F01 case=B00-01 observed_count=1 failure_ordinal=1 requested_bytes=24592 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F01 case=B00-01 observed_count=1 failure_ordinal=1 requested_bytes=24592 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F02 case=B00-03 observed_count=1 requested_bytes=24592 destroy_balance=complete
+39: allocation_observation: layout_id=F02 case=B00-03 observed_count=1 failure_ordinal=1 requested_bytes=24592 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F02 case=B00-03 observed_count=1 failure_ordinal=1 requested_bytes=24592 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F03 case=H04-03 observed_count=1 requested_bytes=33296 destroy_balance=complete
+39: allocation_observation: layout_id=F03 case=H04-03 observed_count=1 failure_ordinal=1 requested_bytes=33296 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F03 case=H04-03 observed_count=1 failure_ordinal=1 requested_bytes=33296 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F04 case=B00-03+trainer observed_count=1 requested_bytes=33296 destroy_balance=complete
+39: allocation_observation: layout_id=F04 case=B00-03+trainer observed_count=1 failure_ordinal=1 requested_bytes=33296 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F04 case=B00-03+trainer observed_count=1 failure_ordinal=1 requested_bytes=33296 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F05 case=B20-03 observed_count=1 requested_bytes=4202512 destroy_balance=complete
+39: allocation_observation: layout_id=F05 case=B20-03 observed_count=1 failure_ordinal=1 requested_bytes=4202512 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F05 case=B20-03 observed_count=1 failure_ordinal=1 requested_bytes=4202512 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F06 case=B20-06 observed_count=1 requested_bytes=57360 destroy_balance=complete
+39: allocation_observation: layout_id=F06 case=B20-06 observed_count=1 failure_ordinal=1 requested_bytes=57360 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F06 case=B20-06 observed_count=1 failure_ordinal=1 requested_bytes=57360 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F07 case=B30-06 observed_count=1 requested_bytes=65552 destroy_balance=complete
+39: allocation_observation: layout_id=F07 case=B30-06 observed_count=1 failure_ordinal=1 requested_bytes=65552 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F07 case=B30-06 observed_count=1 failure_ordinal=1 requested_bytes=65552 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F08 case=B70-03 observed_count=1 requested_bytes=270352 destroy_balance=complete
+39: allocation_observation: layout_id=F08 case=B70-03 observed_count=1 failure_ordinal=1 requested_bytes=270352 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F08 case=B70-03 observed_count=1 failure_ordinal=1 requested_bytes=270352 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F09 case=B12-01 observed_count=1 requested_bytes=40976 destroy_balance=complete
+39: allocation_observation: layout_id=F09 case=B12-01 observed_count=1 failure_ordinal=1 requested_bytes=40976 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F09 case=B12-01 observed_count=1 failure_ordinal=1 requested_bytes=40976 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F10 case=B12-02 observed_count=1 requested_bytes=49168 destroy_balance=complete
+39: allocation_observation: layout_id=F10 case=B12-02 observed_count=1 failure_ordinal=1 requested_bytes=49168 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F10 case=B12-02 observed_count=1 failure_ordinal=1 requested_bytes=49168 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F11 case=B12-05 observed_count=1 requested_bytes=49168 destroy_balance=complete
+39: allocation_observation: layout_id=F11 case=B12-05 observed_count=1 failure_ordinal=1 requested_bytes=49168 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F11 case=B12-05 observed_count=1 failure_ordinal=1 requested_bytes=49168 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F12 case=B12-08 observed_count=1 requested_bytes=57360 destroy_balance=complete
+39: allocation_observation: layout_id=F12 case=B12-08 observed_count=1 failure_ordinal=1 requested_bytes=57360 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F12 case=B12-08 observed_count=1 failure_ordinal=1 requested_bytes=57360 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F13 case=mapper1-P512-C-R-W32 observed_count=1 requested_bytes=565264 destroy_balance=complete
+39: allocation_observation: layout_id=F13 case=mapper1-P512-C-R-W32 observed_count=1 failure_ordinal=1 requested_bytes=565264 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F13 case=mapper1-P512-C-R-W32 observed_count=1 failure_ordinal=1 requested_bytes=565264 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F14 case=B12-09 observed_count=1 requested_bytes=565264 destroy_balance=complete
+39: allocation_observation: layout_id=F14 case=B12-09 observed_count=1 failure_ordinal=1 requested_bytes=565264 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F14 case=B12-09 observed_count=1 failure_ordinal=1 requested_bytes=565264 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F15 case=E05-01 observed_count=1 requested_bytes=57872 destroy_balance=complete
+39: allocation_observation: layout_id=F15 case=E05-01 observed_count=1 failure_ordinal=1 requested_bytes=57872 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F15 case=E05-01 observed_count=1 failure_ordinal=1 requested_bytes=57872 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F16 case=E04-02 observed_count=1 requested_bytes=49680 destroy_balance=complete
+39: allocation_observation: layout_id=F16 case=E04-02 observed_count=1 failure_ordinal=1 requested_bytes=49680 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F16 case=E04-02 observed_count=1 failure_ordinal=1 requested_bytes=49680 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F17 case=B41-01 observed_count=1 requested_bytes=40976 destroy_balance=complete
+39: allocation_observation: layout_id=F17 case=B41-01 observed_count=1 failure_ordinal=1 requested_bytes=40976 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F17 case=B41-01 observed_count=1 failure_ordinal=1 requested_bytes=40976 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F18 case=B41-02 observed_count=1 requested_bytes=49168 destroy_balance=complete
+39: allocation_observation: layout_id=F18 case=B41-02 observed_count=1 failure_ordinal=1 requested_bytes=49168 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F18 case=B41-02 observed_count=1 failure_ordinal=1 requested_bytes=49168 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F19 case=B41-03 observed_count=1 requested_bytes=49168 destroy_balance=complete
+39: allocation_observation: layout_id=F19 case=B41-03 observed_count=1 failure_ordinal=1 requested_bytes=49168 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F19 case=B41-03 observed_count=1 failure_ordinal=1 requested_bytes=49168 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F20 case=B40-08 observed_count=1 requested_bytes=40976 destroy_balance=complete
+39: allocation_observation: layout_id=F20 case=B40-08 observed_count=1 failure_ordinal=1 requested_bytes=40976 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F20 case=B40-08 observed_count=1 failure_ordinal=1 requested_bytes=40976 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: allocation_baseline: layout_id=F21 case=X03-01 observed_count=1 requested_bytes=49680 destroy_balance=complete
+39: allocation_observation: layout_id=F21 case=X03-01 observed_count=1 failure_ordinal=1 requested_bytes=49680 history=unloaded live_before=5 live_after=5 destroy_balance=complete
+39: allocation_observation: layout_id=F21 case=X03-01 observed_count=1 failure_ordinal=1 requested_bytes=49680 history=loaded live_before=6 live_after=6 destroy_balance=complete
+39: nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=allocations layout_count=21 observed_ordinals=complete histories=unloaded,loaded ownership-balanced=true assertion-complete=true result=pass
+39/51 Test #39: nesturbator_load_allocations .........................   Passed    4.83 sec
+test 40
+      Start 40: nesturbator_load_positives
+
+40: Test command: $HOME/projects/libfuturo/build/check/nesturbator_load_corpus "--positives"
+40: Working Directory: $HOME/projects/libfuturo/build/check
+40: Test timeout computed to be: 30
+40: positive_case: P01 default-and-explicit configuration, three literal frames, copied content=pass
+40: positive_case: P03 replacement reset frame/tick/input/media state and copied content=pass
+40: positive_case: P05 trainer seed offsets 4096..4607 and three frames=pass
+40: nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=positives cases=default-explicit,replacement-reset,trainer-p05 assertion-complete=true result=pass
+40/51 Test #40: nesturbator_load_positives ...........................   Passed    0.44 sec
+test 41
+      Start 41: nesturbator_ines_legacy_chr_ram
+
+41: Test command: $HOME/projects/libfuturo/build/check/nesturbator_load_corpus "--ines-legacy-chr-ram"
+41: Working Directory: $HOME/projects/libfuturo/build/check
+41: Test timeout computed to be: 30
+41: nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 mode=ines-v1-implicit-chr-ram case=I04-01 status=LF_OK continuation-frames=3 result=pass
+41/51 Test #41: nesturbator_ines_legacy_chr_ram ......................   Passed    0.17 sec
+test 42
+      Start 42: nesturbator_load_oracle_controls
+
+42: Test command: /opt/homebrew/bin/cmake "-DNESTURBATOR_LOAD_CORPUS_EXE=$HOME/projects/libfuturo/build/check/nesturbator_load_corpus" "-P" "$HOME/projects/libfuturo/cmake/ExpectNesturbatorLoadFailure.cmake"
+42: Working Directory: $HOME/projects/libfuturo/build/check
+42: Test timeout computed to be: 50
+42: -- nesturbator_load_oracle_controls: normal=pass wrong-status=ordinary-mismatch divergence=media-bytes offset=0 result=pass
+42/51 Test #42: nesturbator_load_oracle_controls .....................   Passed    0.51 sec
+test 43
+      Start 43: instrumentation_scope
+
+43: Test command: /opt/homebrew/bin/cmake "-DMODE=all" "-DCOMPILE_COMMANDS=$HOME/projects/libfuturo/build/check/compile_commands.json" "-DUNIT_LIST=$HOME/projects/libfuturo/build/check/instrumented-core-units.txt" "-DPROJECT_SOURCE_DIR=$HOME/projects/libfuturo" "-DNESTURBATOR_SOURCE_DIR=$HOME/projects/libfuturo/build/check/_deps/nesturbator-src" "-DBUILD_DIR=$HOME/projects/libfuturo/build/check" "-DSCOPE_OUTPUT=$HOME/projects/libfuturo/build/check/instrumentation-scope.txt" "-DLIBFUTURO_ARCHIVE=$HOME/projects/libfuturo/build/check/liblibfuturo.a" "-DNESTURBATOR_ARCHIVE=$HOME/projects/libfuturo/build/check/_deps/nesturbator-build/libnesturbator.a" "-DINSTRUMENTED_ARCHIVE=$HOME/projects/libfuturo/build/check/libnesturbator_instrumented.a" "-DNM_TOOL=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/nm" "-DCORPUS_LINK_COMMAND=$HOME/projects/libfuturo/build/check/CMakeFiles/nesturbator_load_corpus.dir/link.txt" "-DCORPUS_EXECUTABLE=$HOME/projects/libfuturo/build/check/nesturbator_load_corpus" "-DNESTURBATOR_REVISION=2338608ab184f040620a30d17756f5e06a42d4e3" "-DLIBFUTURO_MUHTARI_ENABLED=ON" "-DMUHTARI_SOURCE_DIR=$HOME/projects/libfuturo/build/check/_deps/muhtari-src" "-DMUHTARI_REVISION=d5fd241e3f4d701d73867cc2e465c56a6fe6793d" "-DMUHTARI_ARCHIVE=$HOME/projects/libfuturo/build/check/_deps/muhtari-build/libmuhtari.a" "-DLIBFUTURO_GABBABOY_ENABLED=ON" "-DGABBABOY_SOURCE_DIR=$HOME/projects/libfuturo/build/check/_deps/gabbaboy-src" "-DGABBABOY_REVISION=a3f3390451f9a893aa47475f15a722ada86daaa6" "-DGABBABOY_ARCHIVE=$HOME/projects/libfuturo/build/check/_deps/gabbaboy-build/libgabbaboy_core.a" "-DCOMPILER_ID=AppleClang" "-DCOMPILER_VERSION=21.0.0.21000101" "-DTARGET_PROFILE=Darwin-arm64-arm64" "-P" "$HOME/projects/libfuturo/cmake/CheckInstrumentationScope.cmake"
+43: Working Directory: $HOME/projects/libfuturo/build/check
+43: Test timeout computed to be: 15
+43: -- instrumentation_scope: controls=10 actual_units=24 normal_archives=clean assertion-complete=true result=pass
+43/51 Test #43: instrumentation_scope ................................   Passed   11.42 sec
+test 44
+      Start 44: nesturbator_save_restart
+
+44: Test command: /opt/homebrew/bin/cmake "-DNESTURBATOR_SESSION_EXE=$HOME/projects/libfuturo/build/check/nesturbator_session" "-P" "$HOME/projects/libfuturo/cmake/ExpectNesturbatorSaveRestart.cmake"
+44: Working Directory: $HOME/projects/libfuturo/build/check
+44: Test timeout computed to be: 150
+44: -- nesturbator_save_restart: fixture-digest=sha256:2282919ee95a168d9f37e972bce7858758eccc724bb3e40279b01735244673a9 result=pass
+44: -- nesturbator_save_restart: real-save-restart=writer,committed-fresh-restorer,failed-update,fresh-restorer result=pass
+44: -- nesturbator_save_restart: failed-write-recovery=old-commit-old-ack-fresh-restorer result=pass
+44/51 Test #44: nesturbator_save_restart .............................   Passed    0.63 sec
+test 45
+      Start 45: nesturbator_load_failures
+
+45: Test command: $HOME/projects/libfuturo/build/check/nesturbator_session "--load-failures"
+45: Working Directory: $HOME/projects/libfuturo/build/check
+45: Test timeout computed to be: 60
+45: nesturbator_session: load-failures refused-loads=13 allocations=1 result=pass
+45/51 Test #45: nesturbator_load_failures ............................   Passed    9.12 sec
+test 46
+      Start 46: nesturbator_frame_failures
+
+46: Test command: $HOME/projects/libfuturo/build/check/nesturbator_session "--frame-failures"
+46: Working Directory: $HOME/projects/libfuturo/build/check
+46: Test timeout computed to be: 30
+46: nesturbator_session: jam-terminal latch-and-reload result=pass
+46: nesturbator_session: frame-failures capacities=checked jam=latched,reload-recovers result=pass
+46/51 Test #46: nesturbator_frame_failures ...........................   Passed    1.41 sec
+test 47
+      Start 47: nesturbator_oracle_negative_control
+
+47: Test command: /opt/homebrew/bin/cmake "-DNESTURBATOR_SESSION_EXE=$HOME/projects/libfuturo/build/check/nesturbator_session" "-P" "$HOME/projects/libfuturo/cmake/ExpectNesturbatorOracleFailure.cmake"
+47: Working Directory: $HOME/projects/libfuturo/build/check
+47: Test timeout computed to be: 60
+47: -- nesturbator_oracle_negative_control: detected expected RGB mismatch (normal exit 0, wrong exit 1)
+47/51 Test #47: nesturbator_oracle_negative_control ..................   Passed    7.37 sec
+test 48
+      Start 48: conformance
+
+48: Test command: /opt/homebrew/bin/cmake "-DCONFORMANCE_EXE=$HOME/projects/libfuturo/build/check/conformance_positive" "-DCONFORMANCE_LOAD_VARIANT_EXE=$HOME/projects/libfuturo/build/check/conformance_clear_on_unsupported_load" "-DCONFORMANCE_TIME_VARIANT_EXE=$HOME/projects/libfuturo/build/check/conformance_double_guest_units" "-P" "$HOME/projects/libfuturo/cmake/ExpectConformanceFailure.cmake"
+48: Working Directory: $HOME/projects/libfuturo/build/check
+48: Test timeout computed to be: 45
+48: -- conformance: positive API assertions pass; isolated load and guest-time violations fail with their exact obligation diagnostics
+48/51 Test #48: conformance ..........................................   Passed    0.32 sec
+test 49
+      Start 49: required_result_controls
+
+49: Test command: /opt/homebrew/bin/cmake "-DRESULT_CASES=all" "-P" "$HOME/projects/libfuturo/cmake/ValidateRequiredResults.cmake"
+49: Working Directory: $HOME/projects/libfuturo/build/check
+49: Test timeout computed to be: 15
+49: -- macos_host_evidence_controls: cases=complete,missing-registration,reordered-report-tests,reordered-inventory-tests,reordered-junit-tests,missing-report,native-marker,missing-cleanup-marker,missing-protocol-marker,cleanup-marker-wrong-test,protocol-marker-wrong-test,retry-markers-wrong-test,audio-missing-format-completion-player-stop-engine-stop-identity,nonzero,timeout,cancelled,skipped,disabled,evidence-free,wrong-pin,wrong-source,package-resolution,artifact-identities,isolation-stage,headless-only,unsupported,duplicate,absolute-path,pid-trailing-garbage result=pass
+49: -- required_result_validator: controls=required-positive,missing-registration,missing-report,disabled,failed,skipped,cancelled,evidence-free,advisory-pass,advisory-failure,unsupported,distinct-save-load,missing-load-marker,nonzero-child,timeout,cancelled-child,save-only,unknown-consumer,muhtari-complete,muhtari-missing-marker,muhtari-nonzero-child,muhtari-missing-normal-link,muhtari-legacy-only,muhtari-missing-normal,muhtari-missing-refusal,muhtari-missing-boundaries,muhtari-missing-oracle-control,muhtari-missing-archive,muhtari-nonzero-boundary,muhtari-timeout-boundary,muhtari-cancelled-boundary,muhtari-unexpected-unsupported,muhtari-save-complete,muhtari-save-missing-marker,muhtari-save-wrong-source-pin,muhtari-save-missing-archive,muhtari-save-missing-executable,muhtari-save-missing-oracle-control,muhtari-save-wrong-oracle-marker,muhtari-save-oracle-nonzero-child,muhtari-save-nonzero-child,muhtari-save-cancelled-child,snapshot-complete,snapshot-missing-marker,snapshot-wrong-pin-profile-configuration-fixture-format,snapshot-missing-stage-and-archive-executable-identities,snapshot-wrong-libfuturo-identity,snapshot-wrong-core-identity,snapshot-wrong-executable-identity,snapshot-nonzero-timeout-cancelled-child,fresh-process-source-complete,fresh-process-installed-complete,fresh-process-reordered-events,fresh-process-missing-refusal,fresh-process-missing-marker,fresh-process-wrong-identity,fresh-process-wrong-checkpoint-hash,fresh-process-wrong-checkpoint-extent,fresh-process-missing-artifact,fresh-process-bad-artifact-hash,fresh-process-failed,fresh-process-skipped,fresh-process-timeout,fresh-process-cancelled,fresh-process-nonzero-child,fresh-process-wrong-oracle,fresh-process-wrong-package-artifact,battery-complete,missing-registration-report-result,battery-wrong-pin-release-profile-configuration-fixture-digest-extent-target,wrong-state-format-api-behavior-build,wrong-source-commit-fingerprint,wrong-libfuturo-core-executable-hash,missing-source-and-installed-artifact-hashes,wrong-replay-full-media-generation-refusal-native-identity,wrong-failed-replacement-or-successful-reopen,missing-stage-recovery-oracle-marker,wrong-oracle-marker,recovery-nonzero-skipped-timeout-cancelled,oracle-nonzero-skipped-cancelled,stage-failed,duplicate-identity-child-exit,legacy-snapshot-save-only result=pass
+49: -- required_result_validator_battery: routes=source,installed;controls=positive,identity-pair-mismatch,report-path-run-id-junit-traversal,duplicate-identity-event-refusal,missing-marker-refusal-close-reopen-save-custody,wrong-status-exit-pin-release-build-profile-config-options-native-format-fixture-digest-extent-target-checkpoint-digest-extent,replay-frame-ticks-video-audio-media,generation-binding,source-artifact-missing-bad-hash,installed-executable-package-hash-row result=pass
+49/51 Test #49: required_result_controls .............................   Passed    2.71 sec
+test 50
+      Start 50: process_tree_cleanup
+
+50: Test command: /bin/sh "$HOME/projects/libfuturo/scripts/probe-process-tree-cleanup.sh"
+50: Working Directory: $HOME/projects/libfuturo/build/check
+50: Test timeout computed to be: 36
+50: process_tree_cleanup: canonical PID/PGID parser matrix passed; malformed group-signal calls=0
+50: case=normal wrapper_status=23 signal=none timed_out=no ctest_pid=92565 exit_status_observed=23 group=absent restoration=worker-before-exit elapsed_seconds=6 result=pass
+50: case=timeout wrapper_status=124 signal=none timed_out=yes ctest_pid=92052 exit_status_observed=143 group=absent restoration=worker-before-exit elapsed_seconds=7 result=pass
+50: case=term wrapper_status=143 signal=TERM timed_out=no ctest_pid=92739 exit_status_observed=143 group=absent restoration=worker-before-exit elapsed_seconds=6 result=pass
+50: process_tree_cleanup: late TERM-resistant descendant stopped after leader exit; result=pass
+50: process_tree_cleanup: live relocated wrapper exit, timeout, and TERM cases passed; scope=local-Darwin-arm64 result=pass
+50/51 Test #50: process_tree_cleanup .................................   Passed    8.25 sec
+test 51
+      Start 51: contract_traceability
+
+51: Test command: /opt/homebrew/bin/cmake "-P" "$HOME/projects/libfuturo/cmake/CheckContract.cmake"
+51: Working Directory: $HOME/projects/libfuturo/build/check
+51: Test timeout computed to be: 15
+51: -- contract traceability: shared obligations, snapshot identity/epoch/capability controls, battery limits, and literal consumer evidence are linked
+51: -- muhtari_documentation_contract: selectors, topology, media ownership, fixture provenance, pre-rename boundary, and recovery limits verified
+51: -- muhtari_api8_documentation_contract: exact profile, fixture, pending-page route, host custody, and limits verified
+51: -- muhtari_api8_pal_documentation_contract: exact released profile, output, scoped targets, and explicit limits verified
+51/51 Test #51: contract_traceability ................................   Passed    0.13 sec
+
+100% tests passed out of 51
+
+Label Time Summary:
+gabbaboy-evidence     =   0.64 sec*proc (1 test)
+gabbaboy-installed    =  11.11 sec*proc (1 test)
+gabbaboy-package      =  15.93 sec*proc (2 tests)
+gabbaboy-profile      =   0.17 sec*proc (2 tests)
+
+Total Test time (real) = 256.60 sec
