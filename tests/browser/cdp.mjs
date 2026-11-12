@@ -3072,6 +3072,8 @@ async function runHostSaves(cdp, browserCdp, targetId, localOrigin, packageInfo,
         "native battery 1/1 transaction and readback to settle", 10_000);
     } catch (error) {
       const liveMediaCounterOne = await inspectLiveBatteryOracle(cdp, 1);
+      const indexedDbEvents = await evaluate(cdp,
+        "window.__libFuturoHostSavesDbProbe?.snapshot?.() ?? null").catch(() => null);
       error.runtimeDiagnostics = await evaluate(cdp, `(() => {
         const value = window.LibFuturoHost.report();
         return {
@@ -3090,8 +3092,7 @@ async function runHostSaves(cdp, browserCdp, targetId, localOrigin, packageInfo,
           media_copy_failures: value.media_copy_failures,
           media_generation_changed: (BigInt(Module._lfweb_media_generation_high()) << 32n |
             BigInt(Module._lfweb_media_generation_low())).toString() !== ${JSON.stringify(initialMediaGeneration)},
-          indexeddb_events: await evaluate(cdp,
-            "window.__libFuturoHostSavesDbProbe?.snapshot?.() ?? null"),
+          indexeddb_events: ${JSON.stringify(indexedDbEvents)},
           live_media_counter_one: ${JSON.stringify(liveMediaCounterOne)},
         };
       })()`);
