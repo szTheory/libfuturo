@@ -1,6 +1,6 @@
 ---
 phase: 06-multi-profile-browser-consumer
-verified: 2026-11-12T05:43:39Z
+verified: 2026-11-12T05:52:23Z
 status: passed
 score: 5/5 must-haves verified
 covered_files:
@@ -29,7 +29,7 @@ covered_files:
   - tests/web-consumer/consumer.c
   - tests/web-consumer/consumer.html
   - tests/web-package/CMakeLists.txt
-covered_digest: "v4:sha256:4fd9e8032c242994ce9de5a6812900e25db9e30a935978645dd3171ca50f918c"
+covered_digest: "v4:sha256:ea2c95008e36155903dab207f5ff8b917c8ce3db40c52fcad061538c01b34f43"
 behavior_unverified: 0
 overrides_applied: 0
 ---
@@ -38,7 +38,7 @@ overrides_applied: 0
 
 **Phase Goal:** A browser user can explicitly select NTSC or PAL through one relocated public consumer and receive the selected profile's correct display, timing, audio and save availability without stale session state.
 
-**Verified:** 2026-11-12  
+**Verified:** 2026-11-12T05:52:23Z
 **Status:** passed  
 **Re-verification:** No
 
@@ -131,5 +131,5 @@ None for Phase 6. All five roadmap truths and the four assigned requirements hav
 
 ---
 
-_Verified: 2026-11-12T05:43:39Z_  
+_Verified: 2026-11-12T05:52:23Z_
 _Verifier: gsd-verifier_
