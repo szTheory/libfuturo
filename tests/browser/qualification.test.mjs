@@ -31,6 +31,8 @@ test("preserves safe page readiness and partial identity results on browser star
   assert.match(browserCdpSource, /ready:\s*document\.body\?\.dataset\.ready/);
   assert.match(browserCdpSource, /identity_scenarios/);
   assert.match(browserCdpSource, /failure_kinds/);
+  assert.match(browserCdpSource, /module_utf8_to_string_present/);
+  assert.match(browserCdpSource, /profile_validation_failure/);
   assert.match(browserCdpSource, /error\.runtimeDiagnostics\s*=\s*\{[\s\S]{0,400}identity_startup/);
 });
 

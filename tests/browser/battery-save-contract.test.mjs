@@ -802,6 +802,15 @@ test("selected PAL host renders the release raster and bypasses every storage en
   assert.equal(harness.indexedDB.transactionEvents.length, 0);
 });
 
+test("profile validation reports the failed field without exposing descriptor values", () => {
+  const harness = makeHarness();
+  harness.bridge.UTF8ToString = () => "";
+  assert.throws(() => harness.window.LibFuturoHost.initialize(), /exact profile is unavailable/);
+  const report = harness.window.LibFuturoHost.report();
+  assert.equal(report.profile_validation_failure, "descriptor:profileId");
+  assert.equal(Object.hasOwn(report, "profile_validation_value"), false);
+});
+
 test("invalid public metadata is rejected before file properties or guest work", async () => {
   const harness = makeHarness();
   harness.bridge._test_set_profile_video_width(321);

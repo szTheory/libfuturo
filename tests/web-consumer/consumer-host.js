@@ -169,6 +169,7 @@
     lastLoadAccepted: false,
     fileReadPending: false,
     runtimeError: false,
+    profileValidationFailure: null,
     nextFileReadGate: null,
     activeFileReadRelease: null,
     nextRuntimeError: false,
@@ -270,11 +271,18 @@
   function profileMatches() {
     state.profileValidated = false;
     state.profile = null;
+    state.profileValidationFailure = null;
     try {
-      if (Module._lfweb_profile_matches() !== 1) return false;
+      if (Module._lfweb_profile_matches() !== 1) {
+        state.profileValidationFailure = "core-profile";
+        return false;
+      }
       const index = Module._lfweb_selected_profile_index();
       const expected = PROFILE_CONTRACTS[index];
-      if (!expected || Number(profileSelect.value) !== index) return false;
+      if (!expected || Number(profileSelect.value) !== index) {
+        state.profileValidationFailure = "selected-profile-index";
+        return false;
+      }
       const readString = accessor => {
         const pointer = Module[accessor]();
         return Number.isSafeInteger(pointer) && pointer > 0
@@ -316,12 +324,17 @@
         "audioChannels", "inputMask", "maxAudioSamples", "maxContentBytes",
         "mediaSupported", "snapshotSupported",
       ];
-      if (fields.some(field => profile[field] !== expected[field])) return false;
+      const mismatchedField = fields.find(field => profile[field] !== expected[field]);
+      if (mismatchedField) {
+        state.profileValidationFailure = `descriptor:${mismatchedField}`;
+        return false;
+      }
       state.profile = profile;
       state.profileValidated = true;
       return true;
     } catch {
       state.profile = null;
+      state.profileValidationFailure = "profile-accessor-exception";
       return false;
     }
   }
@@ -863,6 +876,7 @@
       profile_gate_before_reads: [...state.profileGateBeforeReads],
       profile_queries_after_selection_gate: [...state.profileQueriesAfterSelectionGate],
       initialize_profile_queries: state.initializeProfileQueries,
+      profile_validation_failure: state.profileValidationFailure,
       profile_queries: Module._lfweb_profile_query_count(),
       copies: Module._lfweb_content_copy_count(),
       loads: Module._lfweb_load_call_count(),
