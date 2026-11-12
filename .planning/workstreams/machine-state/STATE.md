@@ -6,10 +6,10 @@ current_phase: 16
 current_phase_name: Muhtari API 8 Linux Qualification
 status: executing
 stopped_at: Plan 16-04 is partial; its CMake 3.28 documentation-contract defect is fixed and focused contracts pass; native Linux/hosted source-ref gates remain open
-last_updated: "2026-11-11T17:20:00.000Z"
-last_activity: 2026-11-11
-last_activity_desc: Plan 16-04 is committed partial after the CMake 3.28 validator fix and focused macOS/Linux-emulation contract checks; native Linux and exact-source hosted gates remain open. Core-profiles v1.0 was selected as the next independent outcome, and its Phase 1 context is captured.
-state_head: 079499f3a506f26fcb3a38e16e08ff252e174b19
+last_updated: "2026-11-12T10:47:17.908Z"
+last_activity: 2026-11-12
+last_activity_desc: Quick 261112-75w corrected the Nesturbator snapshot guide and added a required documentation contract; Phase 16 native Linux and exact-source hosted gates remain open.
+state_head: 675e2eaff6cc3cbd89d2504d24d364f51fb2b721
 progress:
   total_phases: 1
   completed_phases: 0
@@ -34,7 +34,7 @@ Plan: 4 of 4
 Status: Plan 16-04 is partial; local macOS qualification is complete; native Linux and exact-source hosted gates remain open
 Last activity: 2026-11-12 — Quick 261112-75w corrected Nesturbator snapshot guidance and added a required documentation contract; Phase 16 native Linux and hosted gates remain pending.
 
-Progress: [███████░░░] 75%
+Progress: [████████░░] 75%
 
 ## Performance Metrics
 
@@ -88,6 +88,7 @@ Progress: [███████░░░] 75%
 
 | # | Description | Date | Commit | Status | Directory |
 |---|-------------|------|--------|--------|-----------|
+| 261112-75w | Correct the outdated Nesturbator snapshot claim and guard the supported scope | 2026-11-12 | 675e2ea | Verified | [261112-75w-correct-the-outdated-nesturbator-snapsho](./quick/261112-75w-correct-the-outdated-nesturbator-snapsho/) |
 
 ## Deferred Items
 
