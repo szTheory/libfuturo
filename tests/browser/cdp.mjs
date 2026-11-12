@@ -1006,9 +1006,10 @@ async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
     const palCounts = palHost.audio_buffer_history.slice(0, 6).map(entry => entry.length);
     const palAudioFixtureLoaded = await evaluate(cdp,
       "Module._lfweb_loaded_generated_fixture()");
+    // The frame-local last-valid flag turns false after the 15-frame oracle
+    // window, so use its cumulative count for the first six captured frames.
     const palAudioOraclePass = palAudioFixtureLoaded === 1 &&
-      palHost.audio_oracle_frames_verified >= 6 &&
-      palHost.audio_oracle_last_valid === true;
+      palHost.audio_oracle_frames_verified >= 6;
     const runningPalUi = await evaluate(cdp, `(() => ({
       selector_disabled: document.querySelector("#profile-select").disabled,
       notice_visible: !document.querySelector("#pal-save-unavailable").hidden,
