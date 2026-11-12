@@ -35,6 +35,9 @@ printf 'GitHub runner image: ImageOS=%s ImageVersion=%s\n' \
   "${ImageOS:-not-provided}" "${ImageVersion:-not-provided}"
 
 BUILD_DIR="$ROOT_DIR/build/check"
+. "$ROOT_DIR/scripts/source-worktree-fingerprint.sh"
+GABBABOY_EXPECTED_SOURCE_COMMIT="$(git rev-parse HEAD)"
+GABBABOY_EXPECTED_SOURCE_FINGERPRINT="$(source_worktree_fingerprint "$ROOT_DIR")"
 NETWORK_CONFIGURE_TIMEOUT_SECONDS=300
 BUILD_TIMEOUT_SECONDS=180
 CONFIGURE_ELAPSED_SECONDS=
@@ -191,7 +194,8 @@ if run_bounded "CMake configure and public dependency fetch" \
       -DCMAKE_OSX_ARCHITECTURES=arm64 \
       -DCMAKE_OSX_SYSROOT="$SDK_PATH" \
       -DFETCHCONTENT_QUIET=OFF \
-      -DLIBFUTURO_ENABLE_MUHTARI=ON; then
+      -DLIBFUTURO_ENABLE_MUHTARI=ON \
+      -DLIBFUTURO_ENABLE_GABBABOY=ON; then
   :
 else
   exit "$?"
@@ -199,6 +203,16 @@ fi
 
 if ! grep -Fqx 'LIBFUTURO_ENABLE_MUHTARI:BOOL=ON' "$BUILD_DIR/CMakeCache.txt"; then
   printf '%s\n' 'error: canonical configure did not retain LIBFUTURO_ENABLE_MUHTARI=ON' >&2
+  exit 3
+fi
+if ! grep -Fqx 'LIBFUTURO_ENABLE_GABBABOY:BOOL=ON' "$BUILD_DIR/CMakeCache.txt" ||
+   ! grep -Fqx \
+     'LIBFUTURO_GABBABOY_CONFIGURED_VERSION:INTERNAL=0.3.0' \
+     "$BUILD_DIR/CMakeCache.txt" ||
+   ! grep -Fqx \
+     'LIBFUTURO_GABBABOY_CONFIGURED_SOURCE_REVISION:INTERNAL=a3f3390451f9a893aa47475f15a722ada86daaa6' \
+     "$BUILD_DIR/CMakeCache.txt"; then
+  printf '%s\n' 'error: canonical configure did not retain the selected GabbaBoy identity' >&2
   exit 3
 fi
 
@@ -252,6 +266,17 @@ EXPECTED_REQUIRED_TESTS=(
   muhtari_guest_limit
   muhtari_test_seam_scope
   muhtari_package_modes
+  gabbaboy_feasibility
+  gabbaboy_source_session
+  gabbaboy_source_input_stop
+  gabbaboy_source_refusals
+  gabbaboy_source_boundaries
+  gabbaboy_source_oracle_controls
+  gabbaboy_cumulative_overflow
+  gabbaboy_installed_consumer
+  gabbaboy_package_modes
+  gabbaboy_package_controls
+  gabbaboy_result_controls
   installed_macos_host
   nesturbator_load_corpus
   instrumentation_scope
@@ -290,6 +315,9 @@ EXPECTED_REQUIRED_TARGETS=(
   muhtari_host
   muhtari_boundaries
   muhtari_test_adapter
+  gabbaboy_source_consumer
+  gabbaboy_probe
+  gabbaboy_cumulative_overflow
   nesturbator_source_snapshot_capability_controls
   nesturbator_installed_snapshot_capability_controls
   nesturbator_load_corpus
@@ -325,6 +353,8 @@ EXPECTED_ROUTE_ROWS+=(
   'consumer|installed_muhtari_session|required'
   'consumer|installed_muhtari_save_restart|required'
   'consumer|installed_macos_host|required'
+  'consumer|source_gabbaboy_dmg|required'
+  'consumer|installed_gabbaboy_dmg|required'
   'unsupported|hosted_current_profile|unsupported'
 )
 EXPECTED_ROUTE_LIST="$(printf '%s\n' "${EXPECTED_ROUTE_ROWS[@]}" | LC_ALL=C sort)"
@@ -386,6 +416,8 @@ trap 'on_ctest_signal QUIT' QUIT
 lf_process_tree_start env \
   "ASAN_OPTIONS=${ASAN_OPTIONS:+${ASAN_OPTIONS}:}halt_on_error=1" \
   "UBSAN_OPTIONS=${UBSAN_OPTIONS:+${UBSAN_OPTIONS}:}halt_on_error=1:print_stacktrace=1" \
+  "LIBFUTURO_EXPECTED_SOURCE_COMMIT=$GABBABOY_EXPECTED_SOURCE_COMMIT" \
+  "LIBFUTURO_EXPECTED_SOURCE_FINGERPRINT=$GABBABOY_EXPECTED_SOURCE_FINGERPRINT" \
   ctest --test-dir "$BUILD_DIR" --output-on-failure --verbose --no-tests=error \
   --output-junit "$CTEST_JUNIT" > "$CTEST_LOG" 2>&1
 CTEST_PID=$LF_PROCESS_TREE_ROOT
@@ -520,6 +552,66 @@ if [[ "$CTEST_SIGNAL" == none ]]; then
   fi
 fi
 
+GABBABOY_SOURCE_REPORT="$BUILD_DIR/source-route.report"
+GABBABOY_SOURCE_ROOT="$BUILD_DIR"
+GABBABOY_INSTALLED_REPORT="$BUILD_DIR/relocation-reports/absent-gabbaboy/installed-route.report"
+GABBABOY_INSTALLED_ROOT="$(dirname "$GABBABOY_INSTALLED_REPORT")"
+GABBABOY_INSTALLED_REPORT_REL="$(sed -nE \
+  's/.*gabbaboy_installed_consumer: route=installed tests=6 result=pass report=([^ ]+).*/\1/p' \
+  "$CTEST_LOG" | tail -n 1)"
+if [[ "$GABBABOY_INSTALLED_REPORT_REL" == "$BUILD_DIR"/relocation-reports/*/installed-route.report &&
+      -f "$GABBABOY_INSTALLED_REPORT_REL" ]]; then
+  GABBABOY_INSTALLED_REPORT="$GABBABOY_INSTALLED_REPORT_REL"
+  GABBABOY_INSTALLED_ROOT="$(dirname "$GABBABOY_INSTALLED_REPORT")"
+fi
+
+GABBABOY_BUILD_ID="$(sed -nE \
+  's/.*gabbaboy_build_id: (sha256:[0-9a-f]{64}).*/\1/p' \
+  "$CTEST_LOG" | head -n 1)"
+gabbaboy_sha256() {
+  cmake -E sha256sum "$1" | awk '{print $1}'
+}
+GABBABOY_ROUTE_STATUS=passed
+if [[ "$CTEST_STATUS" != 0 || "$CTEST_SIGNAL" != none ]]; then
+  GABBABOY_ROUTE_STATUS=failed
+fi
+{
+  printf 'format=libfuturo-gabbaboy-source-route-v1\n'
+  printf 'route=source\nroute_status=%s\n' "$GABBABOY_ROUTE_STATUS"
+  printf 'source_commit=%s\nsource_worktree_fingerprint=sha256:%s\n' \
+    "$GABBABOY_EXPECTED_SOURCE_COMMIT" "$GABBABOY_EXPECTED_SOURCE_FINGERPRINT"
+  printf 'core_origin=https://github.com/szTheory/gabbaboy.git\ncore_version=0.3.0\ncore_revision=a3f3390451f9a893aa47475f15a722ada86daaa6\n'
+  printf 'profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n'
+  printf 'fixture_bytes=32768\nfixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n'
+  printf 'target=%s/%s\nbuild_id=%s\n' "$OS_NAME" "$ARCH_NAME" "$GABBABOY_BUILD_ID"
+  printf 'ctest_exit=%s\nctest_signal=%s\nctest_timed_out=no\n' "$CTEST_STATUS" "$CTEST_SIGNAL"
+  printf 'test_count=7\n'
+  if [[ "$GABBABOY_ROUTE_STATUS" == passed ]]; then
+    printf 'source_test_result=gabbaboy_feasibility|passed\nsource_test_result=gabbaboy_source_session|passed\nsource_test_result=gabbaboy_source_input_stop|passed\nsource_test_result=gabbaboy_source_refusals|passed\nsource_test_result=gabbaboy_source_boundaries|passed\nsource_test_result=gabbaboy_source_oracle_controls|passed\nsource_test_result=gabbaboy_cumulative_overflow|passed\n'
+  else
+    printf 'source_test_result=gabbaboy_feasibility|notrun\nsource_test_result=gabbaboy_source_session|notrun\nsource_test_result=gabbaboy_source_input_stop|notrun\nsource_test_result=gabbaboy_source_refusals|notrun\nsource_test_result=gabbaboy_source_boundaries|notrun\nsource_test_result=gabbaboy_source_oracle_controls|notrun\nsource_test_result=gabbaboy_cumulative_overflow|notrun\n'
+  fi
+  printf 'libfuturo_archive_ref=liblibfuturo.a\nlibfuturo_archive_sha256=sha256:%s\n' \
+    "$(gabbaboy_sha256 "$BUILD_DIR/liblibfuturo.a")"
+  printf 'gabbaboy_archive_ref=_deps/gabbaboy-build/libgabbaboy_core.a\ngabbaboy_archive_sha256=sha256:%s\n' \
+    "$(gabbaboy_sha256 "$BUILD_DIR/_deps/gabbaboy-build/libgabbaboy_core.a")"
+  printf 'probe_executable_ref=gabbaboy_probe\nprobe_executable_sha256=sha256:%s\n' \
+    "$(gabbaboy_sha256 "$BUILD_DIR/gabbaboy_probe")"
+  printf 'consumer_executable_ref=gabbaboy_source_consumer\nconsumer_executable_sha256=sha256:%s\n' \
+    "$(gabbaboy_sha256 "$BUILD_DIR/gabbaboy_source_consumer")"
+  printf 'ctest_log_ref=ctest-output.log\nctest_log_sha256=sha256:%s\n' \
+    "$(gabbaboy_sha256 "$CTEST_LOG")"
+  printf 'ctest_junit_ref=ctest-results.junit.xml\nctest_junit_sha256=sha256:%s\n' \
+    "$(gabbaboy_sha256 "$CTEST_JUNIT")"
+  printf 'ctest_inventory_ref=ctest-inventory.json\nctest_inventory_sha256=sha256:%s\n' \
+    "$(gabbaboy_sha256 "$CTEST_INVENTORY")"
+  printf 'ctest_process_ref=ctest-process-facts.txt\nctest_process_sha256=sha256:%s\n' \
+    "$(gabbaboy_sha256 "$CTEST_PROCESS_FACTS")"
+} > "$GABBABOY_SOURCE_REPORT"
+GABBABOY_SOURCE_REPORT_SHA="$(gabbaboy_sha256 "$GABBABOY_SOURCE_REPORT")"
+printf 'report_sha256=sha256:%s\n' "$GABBABOY_SOURCE_REPORT_SHA" \
+  > "$GABBABOY_SOURCE_ROOT/source-route-report-identity.txt"
+
 cat > "$EXPECTED_MARKERS_FILE" <<'MARKERS'
 nesturbator_probe|nesturbator_probe: source=2338608ab184f040620a30d17756f5e06a42d4e3 lifecycle=create,destroy result=pass
 nesturbator_session|nesturbator_session: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 fixture=generated-nrom load,input,frame,av,close result=pass
@@ -543,6 +635,17 @@ muhtari_oracle_negative_control|muhtari_oracle_negative_control: detected expect
 muhtari_guest_limit|muhtari_guest_limit: cumulative=UINT32_MAX exact one-over=rejected zero-work=noop next-native-interval=oracle-match allocation-free-advances=4 create-failure-ordinals=complete setup-allocations=measured result=pass
 muhtari_test_seam_scope|muhtari_test_seam_scope: production=absent test=private result=pass
 muhtari_package_modes|muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable core-target-conflicts=nesturbator,muhtari pipe-prefix=accepted override=exact-source-gate result=pass
+gabbaboy_feasibility|public_av source=a3f3390451f9a893aa47475f15a722ada86daaa6
+gabbaboy_source_session|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass
+gabbaboy_source_input_stop|gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass
+gabbaboy_source_refusals|gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass
+gabbaboy_source_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass
+gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1
+gabbaboy_cumulative_overflow|gabbaboy_cumulative_overflow: rejected-before-core result=pass
+gabbaboy_installed_consumer|gabbaboy_installed_consumer: route=installed tests=6 result=pass
+gabbaboy_package_modes|gabbaboy_package_modes: fresh-default=off,unacquired,unlinked enabled=pipe,space redirect,foreign-dir=ignored result=pass
+gabbaboy_package_controls|gabbaboy_package_controls: missing-archive,missing-config,source-override,tampered-origin,revision,worktree rejected result=pass
+gabbaboy_result_controls|gabbaboy_result_controls: valid and reindexed pairs accepted; malformed, missing, failed and substituted evidence rejected result=pass
 nesturbator_load_corpus|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass
 instrumentation_scope|instrumentation_scope: controls=10 actual_units=23 normal_archives=clean assertion-complete=true result=pass
 nesturbator_load_allocations|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=allocations layout_count=21 observed_ordinals=complete histories=unloaded,loaded ownership-balanced=true assertion-complete=true result=pass
@@ -574,6 +677,13 @@ printf 'sanitizer_diagnostics=%s\n' "$SANITIZER_DIAGNOSTICS" \
   >> "$CTEST_PROCESS_FACTS"
 
 rm -f "$REQUIRED_RESULTS"
+GABBABOY_CURRENT_SOURCE_COMMIT="$(git rev-parse HEAD)"
+GABBABOY_CURRENT_SOURCE_FINGERPRINT="$(source_worktree_fingerprint "$ROOT_DIR")"
+if [[ "$GABBABOY_CURRENT_SOURCE_COMMIT" != "$GABBABOY_EXPECTED_SOURCE_COMMIT" ||
+      "$GABBABOY_CURRENT_SOURCE_FINGERPRINT" != "$GABBABOY_EXPECTED_SOURCE_FINGERPRINT" ]]; then
+  printf '%s\n' 'error: LibFuturo build inputs changed during the canonical check; refusing mismatched source evidence' >&2
+  exit 3
+fi
 cmake \
   "-DRESULT_CASES=actual" \
   "-DRESULT_MANIFEST=$RESULT_MANIFEST" \
@@ -589,6 +699,13 @@ cmake \
   "-DBATTERY_FRESH_PROCESS_RELOCATION_REPORT=$BATTERY_FRESH_PROCESS_RELOCATION_REPORT" \
   "-DMACOS_HOST_REPORT=$MACOS_HOST_REPORT" \
   "-DMACOS_HOST_ARTIFACT_ROOT=$BUILD_DIR" \
+  "-DGABBABOY_ENABLED=ON" \
+  "-DGABBABOY_SOURCE_REPORT=$GABBABOY_SOURCE_REPORT" \
+  "-DGABBABOY_SOURCE_ROOT=$GABBABOY_SOURCE_ROOT" \
+  "-DGABBABOY_INSTALLED_REPORT=$GABBABOY_INSTALLED_REPORT" \
+  "-DGABBABOY_INSTALLED_ROOT=$GABBABOY_INSTALLED_ROOT" \
+  "-DGABBABOY_EXPECTED_SOURCE_COMMIT=$GABBABOY_EXPECTED_SOURCE_COMMIT" \
+  "-DGABBABOY_EXPECTED_SOURCE_FINGERPRINT=$GABBABOY_EXPECTED_SOURCE_FINGERPRINT" \
   "-DRESULT_OUTPUT=$REQUIRED_RESULTS" \
   "-DRESULT_BASE_DIR=$BUILD_DIR" \
   "-DPRIVATE_ROOT=$ROOT_DIR" \

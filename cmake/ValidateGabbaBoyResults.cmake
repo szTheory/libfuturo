@@ -1,0 +1,632 @@
+# Fail-closed pair validation for the exact local GabbaBoy DMG source and
+# relocated installed-consumer routes. This validates retained artifacts,
+# CTest/JUnit execution, and the public consumer markers; a report string alone
+# is never sufficient proof.
+
+function(gabbaboy_unique_value report key output_value output_unique)
+  string(REPLACE "\r" "" _normalized "${report}")
+  string(REPLACE "\n" ";" _lines "${_normalized}")
+  set(_count 0)
+  set(_value "")
+  foreach(_line IN LISTS _lines)
+    if(_line MATCHES "^${key}=(.*)$")
+      math(EXPR _count "${_count} + 1")
+      set(_value "${CMAKE_MATCH_1}")
+    endif()
+  endforeach()
+  if(_count EQUAL 1)
+    set(_unique TRUE)
+  else()
+    set(_unique FALSE)
+  endif()
+  set("${output_value}" "${_value}" PARENT_SCOPE)
+  set("${output_unique}" "${_unique}" PARENT_SCOPE)
+endfunction()
+
+function(gabbaboy_require_value report key expected output_ok output_reason)
+  gabbaboy_unique_value("${report}" "${key}" _value _unique)
+  if(_unique AND "${_value}" STREQUAL "${expected}")
+    set(_ok TRUE)
+    set(_reason accepted)
+  else()
+    set(_ok FALSE)
+    set(_reason "identity-or-status-${key}")
+  endif()
+  set("${output_ok}" "${_ok}" PARENT_SCOPE)
+  set("${output_reason}" "${_reason}" PARENT_SCOPE)
+endfunction()
+
+function(gabbaboy_safe_artifact root report ref_key hash_key expected_ref output_ok)
+  gabbaboy_unique_value("${report}" "${ref_key}" _relative _ref_unique)
+  gabbaboy_unique_value("${report}" "${hash_key}" _expected_hash _hash_unique)
+  set(_ok FALSE)
+  if(_ref_unique AND _hash_unique AND _relative STREQUAL "${expected_ref}" AND
+      NOT IS_ABSOLUTE "${_relative}" AND NOT _relative MATCHES "(^|/)\.\.(/|$)" AND
+      _expected_hash MATCHES "^sha256:[0-9a-f]+$")
+    string(LENGTH "${_expected_hash}" _expected_hash_length)
+    if(NOT _expected_hash_length EQUAL 71)
+      set(_ref_unique FALSE)
+    endif()
+  endif()
+  if(_ref_unique AND _hash_unique AND _relative STREQUAL "${expected_ref}" AND
+      NOT IS_ABSOLUTE "${_relative}" AND NOT _relative MATCHES "(^|/)\.\.(/|$)" AND
+      _expected_hash MATCHES "^sha256:[0-9a-f]+$")
+    set(_root "${root}")
+    file(REAL_PATH "${_root}" _root_real)
+    set(_candidate "${_root_real}/${_relative}")
+    if(EXISTS "${_candidate}" AND NOT IS_DIRECTORY "${_candidate}" AND
+        NOT IS_SYMLINK "${_candidate}")
+      file(REAL_PATH "${_candidate}" _candidate_real)
+      cmake_path(NORMAL_PATH _candidate OUTPUT_VARIABLE _candidate_normalized)
+      string(FIND "${_candidate_real}" "${_root_real}/" _inside)
+      if(_inside EQUAL 0 AND _candidate_real STREQUAL _candidate_normalized)
+        file(SHA256 "${_candidate_real}" _actual_hash)
+        if("sha256:${_actual_hash}" STREQUAL "${_expected_hash}")
+          set(_ok TRUE)
+        endif()
+      endif()
+    endif()
+  endif()
+  set("${output_ok}" "${_ok}" PARENT_SCOPE)
+endfunction()
+
+function(gabbaboy_validate_evidence_rows root report output_ok)
+  set(_expected
+    GabbaBoyConfig.cmake
+    gabbaboy_installed_consumer
+    gabbaboy_installed_link_check
+    installed-consumer.inventory.json
+    installed-consumer.junit.xml
+    installed-consumer.log
+    installed-consumer.process-facts.txt
+    libfuturoConfig.cmake
+    libgabbaboy_core.a
+    liblibfuturo.a
+    package-resolution.txt)
+  set(_actual)
+  set(_seen)
+  set(_ok TRUE)
+  string(REPLACE "\r" "" _normalized "${report}")
+  string(REPLACE "\n" ";" _lines "${_normalized}")
+  foreach(_line IN LISTS _lines)
+    if(_line MATCHES "^evidence=(.*)$")
+      set(_record "${CMAKE_MATCH_1}")
+      if(NOT _record MATCHES "^([^|]+)\\|sha256:([0-9a-f]+)$")
+        set(_ok FALSE)
+        break()
+      endif()
+      set(_relative "${CMAKE_MATCH_1}")
+      set(_expected_hash "${CMAKE_MATCH_2}")
+      string(LENGTH "${_expected_hash}" _hash_length)
+      list(FIND _seen "${_relative}" _duplicate_index)
+      if(NOT _hash_length EQUAL 64 OR _duplicate_index GREATER_EQUAL 0 OR
+          IS_ABSOLUTE "${_relative}" OR _relative MATCHES "(^|/)\.\.(/|$)")
+        set(_ok FALSE)
+        break()
+      endif()
+      list(APPEND _seen "${_relative}")
+      list(APPEND _actual "${_relative}")
+      set(_root "${root}")
+      file(REAL_PATH "${_root}" _root_real)
+      set(_candidate "${_root_real}/${_relative}")
+      if(NOT EXISTS "${_candidate}" OR IS_DIRECTORY "${_candidate}" OR
+          IS_SYMLINK "${_candidate}")
+        set(_ok FALSE)
+        break()
+      endif()
+      file(REAL_PATH "${_candidate}" _candidate_real)
+      cmake_path(NORMAL_PATH _candidate OUTPUT_VARIABLE _candidate_normalized)
+      string(FIND "${_candidate_real}" "${_root_real}/" _inside)
+      if(NOT _inside EQUAL 0 OR NOT _candidate_real STREQUAL _candidate_normalized)
+        set(_ok FALSE)
+        break()
+      endif()
+      file(SHA256 "${_candidate_real}" _actual_hash)
+      if(NOT "${_actual_hash}" STREQUAL "${_expected_hash}")
+        set(_ok FALSE)
+        break()
+      endif()
+    endif()
+  endforeach()
+  list(SORT _actual)
+  list(SORT _expected)
+  if(NOT _actual STREQUAL _expected)
+    set(_ok FALSE)
+  endif()
+  set("${output_ok}" "${_ok}" PARENT_SCOPE)
+endfunction()
+
+function(gabbaboy_validate_package_resolution resolution output_ok output_reason)
+  set(_expected
+    "libfuturo-archive|lib/liblibfuturo.a"
+    "nesturbator-archive|lib/libnesturbator.a"
+    "gabbaboy-archive|lib/libgabbaboy_core.a"
+    "libfuturo-config|lib/cmake/libfuturo/libfuturoConfig.cmake"
+    "nesturbator-config|lib/cmake/nesturbator/nesturbatorConfig.cmake"
+    "public-include|include"
+    "muhtari-enabled|FALSE"
+    "gabbaboy-enabled|TRUE"
+    "gabbaboy-config|lib/cmake/GabbaBoy/GabbaBoyConfig.cmake"
+    "gabbaboy-version|0.3.0"
+    "gabbaboy-source|a3f3390451f9a893aa47475f15a722ada86daaa6"
+    "gabbaboy-version-config|lib/cmake/GabbaBoy/GabbaBoyConfigVersion.cmake"
+    "gabbaboy-header|include/gabbaboy/gabbaboy.h"
+    "gabbaboy-license|share/licenses/gabbaboy/LICENSE"
+    "gabbaboy-notices|share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md")
+  set(_actual)
+  set(_seen)
+  set(_ok TRUE)
+  set(_reason accepted)
+  string(REPLACE "\r" "" _normalized "${resolution}")
+  string(REPLACE "\n" ";" _lines "${_normalized}")
+  foreach(_line IN LISTS _lines)
+    if(_line STREQUAL "")
+      continue()
+    endif()
+    if(NOT _line MATCHES "^([^=]+)=(.*)$")
+      set(_ok FALSE)
+      set(_reason package-resolution-malformed)
+      break()
+    endif()
+    set(_key "${CMAKE_MATCH_1}")
+    set(_value "${CMAKE_MATCH_2}")
+    list(FIND _seen "${_key}" _duplicate_index)
+    if(NOT _duplicate_index EQUAL -1)
+      set(_ok FALSE)
+      set(_reason "package-resolution-duplicate-${_key}")
+      break()
+    endif()
+    list(APPEND _seen "${_key}")
+    set(_matched FALSE)
+    foreach(_spec IN LISTS _expected)
+      string(REPLACE "|" ";" _parts "${_spec}")
+      list(GET _parts 0 _expected_key)
+      list(GET _parts 1 _expected_value)
+      if(_key STREQUAL _expected_key)
+        set(_matched TRUE)
+        if(NOT _value STREQUAL _expected_value)
+          set(_ok FALSE)
+          set(_reason "package-resolution-identity-${_key}")
+        else()
+          list(APPEND _actual "${_key}|${_value}")
+        endif()
+        break()
+      endif()
+    endforeach()
+    if(NOT _ok)
+      break()
+    endif()
+    if(NOT _matched)
+      set(_ok FALSE)
+      set(_reason "package-resolution-unknown-${_key}")
+      break()
+    endif()
+  endforeach()
+  if(_ok)
+    list(SORT _actual)
+    set(_sorted_expected "${_expected}")
+    list(SORT _sorted_expected)
+    if(NOT _actual STREQUAL _sorted_expected)
+      set(_ok FALSE)
+      set(_reason package-resolution-required-key-set-mismatch)
+    endif()
+  endif()
+  set("${output_ok}" "${_ok}" PARENT_SCOPE)
+  set("${output_reason}" "${_reason}" PARENT_SCOPE)
+endfunction()
+
+function(gabbaboy_identity_sidecar_matches report_path route output_ok)
+  get_filename_component(_root "${report_path}" DIRECTORY)
+  set(_identity_path "${_root}/${route}-route-report-identity.txt")
+  set(_ok FALSE)
+  if(EXISTS "${report_path}" AND NOT IS_DIRECTORY "${report_path}" AND
+      EXISTS "${_identity_path}" AND NOT IS_DIRECTORY "${_identity_path}")
+    file(SHA256 "${report_path}" _report_hash)
+    file(READ "${_identity_path}" _identity)
+    gabbaboy_unique_value("${_identity}" report_sha256 _recorded _unique)
+    if(_unique AND "${_recorded}" STREQUAL "sha256:${_report_hash}")
+      set(_ok TRUE)
+    endif()
+  endif()
+  set("${output_ok}" "${_ok}" PARENT_SCOPE)
+endfunction()
+
+function(gabbaboy_junit_case_passed junit test_name output_ok)
+  string(REGEX MATCHALL "<testcase[^>]*name=\"${test_name}\"" _starts "${junit}")
+  list(LENGTH _starts _count)
+  set(_ok FALSE)
+  if(_count EQUAL 1)
+    string(FIND "${junit}" "<testcase name=\"${test_name}\"" _start)
+    if(NOT _start EQUAL -1)
+      string(SUBSTRING "${junit}" ${_start} -1 _tail)
+      string(FIND "${_tail}" "</testcase>" _relative_end)
+      if(NOT _relative_end EQUAL -1)
+        math(EXPR _length "${_relative_end} + 11")
+        string(SUBSTRING "${_tail}" 0 ${_length} _case)
+        if(NOT _case MATCHES "<failure|<error|<skipped|status=\"(notrun|disabled)\"")
+          set(_ok TRUE)
+        endif()
+      endif()
+    endif()
+  endif()
+  set("${output_ok}" "${_ok}" PARENT_SCOPE)
+endfunction()
+
+function(gabbaboy_expected_tests route output_tests output_markers output_result_key)
+  if(route STREQUAL "source")
+    set(_tests
+      gabbaboy_feasibility
+      gabbaboy_source_session
+      gabbaboy_source_input_stop
+      gabbaboy_source_refusals
+      gabbaboy_source_boundaries
+      gabbaboy_source_oracle_controls
+      gabbaboy_cumulative_overflow)
+    set(_markers
+      "gabbaboy_feasibility|public_av source=a3f3390451f9a893aa47475f15a722ada86daaa6"
+      "gabbaboy_source_session|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
+      "gabbaboy_source_input_stop|gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass"
+      "gabbaboy_source_refusals|gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass"
+      "gabbaboy_source_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass"
+      "gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1"
+      "gabbaboy_cumulative_overflow|gabbaboy_cumulative_overflow: rejected-before-core result=pass")
+    set(_result_key source_test_result)
+  else()
+    set(_tests
+      gabbaboy_installed_session
+      gabbaboy_installed_input_stop
+      gabbaboy_installed_refusals
+      gabbaboy_installed_boundaries
+      gabbaboy_installed_oracle_controls
+      gabbaboy_installed_unsanitized_link)
+    set(_markers
+      "gabbaboy_installed_session|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
+      "gabbaboy_installed_input_stop|gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass"
+      "gabbaboy_installed_refusals|gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass"
+      "gabbaboy_installed_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass"
+      "gabbaboy_installed_oracle_controls|gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1"
+      "gabbaboy_installed_unsanitized_link|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass")
+    set(_result_key installed_test_result)
+  endif()
+  set("${output_tests}" "${_tests}" PARENT_SCOPE)
+  set("${output_markers}" "${_markers}" PARENT_SCOPE)
+  set("${output_result_key}" "${_result_key}" PARENT_SCOPE)
+endfunction()
+
+function(gabbaboy_validate_route root report_path route output_ok output_reason)
+  set(_ok TRUE)
+  set(_reason accepted)
+  if(NOT EXISTS "${report_path}" OR IS_DIRECTORY "${report_path}" OR
+      IS_SYMLINK "${report_path}")
+    set(_ok FALSE)
+    set(_reason report-missing-or-unsafe)
+  else()
+    file(READ "${report_path}" _report)
+  endif()
+
+  set(_expected_fields
+    "format|libfuturo-gabbaboy-${route}-route-v1"
+    "route|${route}"
+    "route_status|passed"
+    "source_commit|${GABBABOY_EXPECTED_SOURCE_COMMIT}"
+    "source_worktree_fingerprint|sha256:${GABBABOY_EXPECTED_SOURCE_FINGERPRINT}"
+    "core_origin|https://github.com/szTheory/gabbaboy.git"
+    "core_version|0.3.0"
+    "core_revision|a3f3390451f9a893aa47475f15a722ada86daaa6"
+    "profile|gabbaboy-dmg-v1"
+    "configuration|gabbaboy-dmg-default"
+    "fixture_bytes|32768"
+    "fixture_sha256|sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db"
+    "target|Darwin/arm64"
+    "ctest_exit|0"
+    "ctest_signal|none"
+    "ctest_timed_out|no")
+  foreach(_spec IN LISTS _expected_fields)
+    string(REPLACE "|" ";" _parts "${_spec}")
+    list(GET _parts 0 _key)
+    list(GET _parts 1 _expected)
+    gabbaboy_require_value("${_report}" "${_key}" "${_expected}" _field_ok _field_reason)
+    if(NOT _field_ok)
+      set(_ok FALSE)
+      set(_reason "${route}-${_field_reason}")
+      break()
+    endif()
+  endforeach()
+
+  if(_ok)
+    gabbaboy_unique_value("${_report}" build_id _build_id _build_id_unique)
+    string(LENGTH "${_build_id}" _build_id_length)
+    if(NOT _build_id_unique OR NOT _build_id MATCHES "^sha256:[0-9a-f]+$" OR
+        NOT _build_id_length EQUAL 71)
+      set(_ok FALSE)
+      set(_reason "${route}-build-identity-malformed")
+    endif()
+  endif()
+
+  if(_ok AND route STREQUAL "installed")
+    foreach(_spec IN ITEMS
+        "consumer_stage_exit|0" "consumer_stage_signal|none"
+        "consumer_stage_timed_out|no")
+      string(REPLACE "|" ";" _parts "${_spec}")
+      list(GET _parts 0 _key)
+      list(GET _parts 1 _expected)
+      gabbaboy_require_value("${_report}" "${_key}" "${_expected}" _field_ok _field_reason)
+      if(NOT _field_ok)
+        set(_ok FALSE)
+        set(_reason "installed-${_field_reason}")
+        break()
+      endif()
+    endforeach()
+  endif()
+
+  if(_ok)
+    gabbaboy_expected_tests("${route}" _tests _markers _result_key)
+    gabbaboy_unique_value("${_report}" test_count _test_count _count_unique)
+    list(LENGTH _tests _expected_count)
+    if(NOT _count_unique OR NOT "${_test_count}" STREQUAL "${_expected_count}")
+      set(_ok FALSE)
+      set(_reason "${route}-test-count-mismatch")
+    endif()
+    set(_actual_results)
+    string(REPLACE "\r" "" _normalized_report "${_report}")
+    string(REPLACE "\n" ";" _report_lines "${_normalized_report}")
+    foreach(_line IN LISTS _report_lines)
+      if(_line MATCHES "^${_result_key}=(.*)$")
+        list(APPEND _actual_results "${CMAKE_MATCH_1}")
+      endif()
+    endforeach()
+    set(_expected_results)
+    foreach(_test IN LISTS _tests)
+      list(APPEND _expected_results "${_test}|passed")
+    endforeach()
+    list(SORT _actual_results)
+    list(SORT _expected_results)
+    if(NOT _actual_results STREQUAL _expected_results)
+      set(_ok FALSE)
+      set(_reason "${route}-test-result-inventory-mismatch")
+    endif()
+  endif()
+
+  if(_ok)
+    if(route STREQUAL "source")
+      set(_expected_artifacts
+        "libfuturo_archive_ref|libfuturo_archive_sha256|liblibfuturo.a"
+        "gabbaboy_archive_ref|gabbaboy_archive_sha256|_deps/gabbaboy-build/libgabbaboy_core.a"
+        "probe_executable_ref|probe_executable_sha256|gabbaboy_probe"
+        "consumer_executable_ref|consumer_executable_sha256|gabbaboy_source_consumer")
+    else()
+      set(_expected_artifacts
+        "libfuturo_archive_ref|libfuturo_archive_sha256|liblibfuturo.a"
+        "gabbaboy_archive_ref|gabbaboy_archive_sha256|libgabbaboy_core.a"
+        "consumer_executable_ref|consumer_executable_sha256|gabbaboy_installed_consumer"
+        "unsanitized_link_executable_ref|unsanitized_link_executable_sha256|gabbaboy_installed_link_check")
+    endif()
+    foreach(_spec IN LISTS _expected_artifacts)
+      string(REPLACE "|" ";" _parts "${_spec}")
+      list(GET _parts 0 _ref_key)
+      list(GET _parts 1 _hash_key)
+      list(GET _parts 2 _expected_ref)
+      gabbaboy_safe_artifact("${root}" "${_report}" "${_ref_key}" "${_hash_key}"
+        "${_expected_ref}" _artifact_ok)
+      if(NOT _artifact_ok)
+        set(_ok FALSE)
+        set(_reason "${route}-artifact-mismatch-${_ref_key}")
+        break()
+      endif()
+    endforeach()
+  endif()
+
+  if(_ok AND route STREQUAL "installed")
+    set(_installed_artifacts
+      "package_resolution_ref|package_resolution_sha256|package-resolution.txt"
+      "ctest_inventory_ref|ctest_inventory_sha256|installed-consumer.inventory.json"
+      "libfuturo_config_ref|libfuturo_config_sha256|libfuturoConfig.cmake"
+      "gabbaboy_config_ref|gabbaboy_config_sha256|GabbaBoyConfig.cmake")
+    foreach(_spec IN LISTS _installed_artifacts)
+      string(REPLACE "|" ";" _parts "${_spec}")
+      list(GET _parts 0 _ref_key)
+      list(GET _parts 1 _hash_key)
+      list(GET _parts 2 _expected_ref)
+      gabbaboy_safe_artifact("${root}" "${_report}" "${_ref_key}" "${_hash_key}"
+        "${_expected_ref}" _artifact_ok)
+      if(NOT _artifact_ok)
+        set(_ok FALSE)
+        set(_reason "installed-artifact-mismatch-${_ref_key}")
+        break()
+      endif()
+    endforeach()
+    if(_ok)
+      set(_package_resolution "${root}/package-resolution.txt")
+      file(READ "${_package_resolution}" _resolution)
+      gabbaboy_validate_package_resolution("${_resolution}"
+        _resolution_ok _resolution_reason)
+      if(NOT _resolution_ok)
+        set(_ok FALSE)
+        set(_reason "${_resolution_reason}")
+      endif()
+    endif()
+    if(_ok)
+      gabbaboy_validate_evidence_rows("${root}" "${_report}" _evidence_ok)
+      if(NOT _evidence_ok)
+        set(_ok FALSE)
+        set(_reason installed-evidence-rows-invalid)
+      endif()
+    endif()
+  endif()
+
+  if(_ok)
+    set(_log_ref ctest_log_ref)
+    set(_log_hash ctest_log_sha256)
+    set(_junit_ref ctest_junit_ref)
+    set(_junit_hash ctest_junit_sha256)
+    set(_process_ref ctest_process_ref)
+    set(_process_hash ctest_process_sha256)
+    if(route STREQUAL "source")
+      set(_log_file ctest-output.log)
+      set(_junit_file ctest-results.junit.xml)
+      set(_inventory_ref ctest_inventory_ref)
+      set(_inventory_hash ctest_inventory_sha256)
+      set(_inventory_file ctest-inventory.json)
+      set(_process_file ctest-process-facts.txt)
+    else()
+      set(_log_file installed-consumer.log)
+      set(_junit_file installed-consumer.junit.xml)
+      set(_inventory_file installed-consumer.inventory.json)
+      set(_process_file installed-consumer.process-facts.txt)
+    endif()
+    foreach(_spec IN ITEMS
+        "${_log_ref}|${_log_hash}|${_log_file}"
+        "${_junit_ref}|${_junit_hash}|${_junit_file}")
+      string(REPLACE "|" ";" _parts "${_spec}")
+      list(GET _parts 0 _ref_key)
+      list(GET _parts 1 _hash_key)
+      list(GET _parts 2 _expected_ref)
+      gabbaboy_safe_artifact("${root}" "${_report}" "${_ref_key}" "${_hash_key}"
+        "${_expected_ref}" _artifact_ok)
+      if(NOT _artifact_ok)
+        set(_ok FALSE)
+        set(_reason "${route}-ctest-artifact-mismatch-${_ref_key}")
+        break()
+      endif()
+    endforeach()
+    if(_ok AND route STREQUAL "source")
+      gabbaboy_safe_artifact("${root}" "${_report}" "${_inventory_ref}"
+        "${_inventory_hash}" "${_inventory_file}" _artifact_ok)
+      if(NOT _artifact_ok)
+        set(_ok FALSE)
+        set(_reason source-ctest-inventory-mismatch)
+      endif()
+    endif()
+    if(_ok)
+      gabbaboy_unique_value("${_report}" "${_process_ref}" _process_relative _process_ref_unique)
+      gabbaboy_unique_value("${_report}" "${_process_hash}" _process_expected_hash _process_hash_unique)
+      set(_process_path "${root}/${_process_relative}")
+      if(NOT _process_ref_unique OR NOT _process_hash_unique OR
+          NOT _process_relative STREQUAL "${_process_file}" OR
+          IS_ABSOLUTE "${_process_relative}" OR
+          _process_relative MATCHES "(^|/)\\.\\.(/|$)" OR
+          NOT EXISTS "${_process_path}" OR IS_DIRECTORY "${_process_path}" OR
+          IS_SYMLINK "${_process_path}")
+        set(_ok FALSE)
+        set(_reason "${route}-ctest-process-evidence-missing")
+      else()
+        file(SHA256 "${_process_path}" _process_actual_hash)
+        if(NOT "sha256:${_process_actual_hash}" STREQUAL "${_process_expected_hash}")
+          set(_ok FALSE)
+          set(_reason "${route}-ctest-process-evidence-hash-mismatch")
+        endif()
+      endif()
+    endif()
+    if(_ok)
+      set(_process_facts "${root}/${_process_file}")
+      file(READ "${_process_facts}" _facts)
+      foreach(_spec IN ITEMS "exit_status|0" "signal|none" "timed_out|no")
+        string(REPLACE "|" ";" _parts "${_spec}")
+        list(GET _parts 0 _key)
+        list(GET _parts 1 _expected)
+        gabbaboy_require_value("${_facts}" "${_key}" "${_expected}"
+          _fact_ok _fact_reason)
+        if(NOT _fact_ok)
+          set(_ok FALSE)
+          set(_reason "${route}-ctest-process-not-successful")
+          break()
+        endif()
+      endforeach()
+    endif()
+  endif()
+
+  if(_ok)
+    set(_junit_path "${root}/${_junit_file}")
+    set(_log_path "${root}/${_log_file}")
+    set(_inventory_path "${root}/${_inventory_file}")
+    file(READ "${_junit_path}" _junit)
+    file(READ "${_log_path}" _log)
+    file(READ "${_inventory_path}" _inventory)
+    foreach(_test IN LISTS _tests)
+      gabbaboy_junit_case_passed("${_junit}" "${_test}" _case_ok)
+      if(NOT _case_ok)
+        set(_ok FALSE)
+        set(_reason "${route}-junit-case-not-passed-${_test}")
+        break()
+      endif()
+      string(REGEX MATCHALL "\"name\"[ \t]*:[ \t]*\"${_test}\"" _inventory_hits "${_inventory}")
+      list(LENGTH _inventory_hits _inventory_count)
+      if(NOT _inventory_count EQUAL 1)
+        set(_ok FALSE)
+        set(_reason "${route}-test-registration-missing-or-duplicate-${_test}")
+        break()
+      endif()
+    endforeach()
+    if(_ok)
+      foreach(_spec IN LISTS _markers)
+        string(REPLACE "|" ";" _parts "${_spec}")
+        list(GET _parts 1 _marker)
+        string(FIND "${_log}" "${_marker}" _found)
+        if(_found EQUAL -1)
+          set(_ok FALSE)
+          set(_reason "${route}-expected-consumer-marker-missing")
+          break()
+        endif()
+      endforeach()
+    endif()
+  endif()
+
+  if(_ok)
+    gabbaboy_identity_sidecar_matches("${report_path}" "${route}" _identity_ok)
+    if(NOT _identity_ok)
+      set(_ok FALSE)
+      set(_reason "${route}-report-identity-mismatch")
+    endif()
+  endif()
+  set("${output_ok}" "${_ok}" PARENT_SCOPE)
+  set("${output_reason}" "${_reason}" PARENT_SCOPE)
+endfunction()
+
+function(gabbaboy_validate_pair source_root source_report installed_root installed_report
+    expected_commit expected_fingerprint output_ok output_reason)
+  set(_ok FALSE)
+  set(_reason source-report-invalid)
+  gabbaboy_validate_route("${source_root}" "${source_report}" source _source_ok _source_reason)
+  if(_source_ok)
+    gabbaboy_validate_route("${installed_root}" "${installed_report}" installed
+      _installed_ok _installed_reason)
+    if(_installed_ok)
+      file(READ "${source_report}" _source)
+      file(READ "${installed_report}" _installed)
+      # Compare route identities, not archive bytes: macOS CMake install runs
+      # ranlib on copied static archives. Each route independently verifies its
+      # recorded archive hashes against the artifacts it retains.
+      set(_pair_fields source_commit source_worktree_fingerprint core_origin
+        core_version core_revision profile configuration fixture_bytes fixture_sha256
+        target build_id)
+      set(_ok TRUE)
+      set(_reason accepted)
+      foreach(_key IN LISTS _pair_fields)
+        gabbaboy_unique_value("${_source}" "${_key}" _source_value _source_unique)
+        gabbaboy_unique_value("${_installed}" "${_key}" _installed_value _installed_unique)
+        if(NOT _source_unique OR NOT _installed_unique OR
+            NOT "${_source_value}" STREQUAL "${_installed_value}")
+          set(_ok FALSE)
+          set(_reason "source-installed-identity-mismatch-${_key}")
+          break()
+        endif()
+      endforeach()
+      if(_ok)
+        gabbaboy_unique_value("${_source}" source_commit _commit _commit_unique)
+        gabbaboy_unique_value("${_source}" source_worktree_fingerprint _fingerprint _fingerprint_unique)
+        if(NOT _commit_unique OR NOT _fingerprint_unique OR
+            NOT "${_commit}" STREQUAL "${expected_commit}" OR
+            NOT "${_fingerprint}" STREQUAL "sha256:${expected_fingerprint}")
+          set(_ok FALSE)
+          set(_reason expected-source-identity-mismatch)
+        endif()
+      endif()
+    else()
+      set(_reason "installed-${_installed_reason}")
+    endif()
+  else()
+    set(_reason "source-${_source_reason}")
+  endif()
+  set("${output_ok}" "${_ok}" PARENT_SCOPE)
+  set("${output_reason}" "${_reason}" PARENT_SCOPE)
+endfunction()
