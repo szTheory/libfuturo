@@ -105,6 +105,8 @@ test("embeds only the reviewed nested browser evidence fields in the aggregate",
         browserReport.browser.unexpected_secret = "browser-canary";
         browserReport.container.unexpected_secret = "container-canary";
         browserReport.scenarios.unexpected_secret = "scenario-canary";
+        browserReport.scenarios.selected_profiles[0].private_session_digest =
+          "selected-profile-private-canary";
       }
       if (spec.scenario === "host-saves") {
         browserReport.scenarios.saves.private_session_digest = "host-saves-digest-canary";
@@ -129,6 +131,9 @@ test("embeds only the reviewed nested browser evidence fields in the aggregate",
   assert.equal(embedded.container.node_versions.undici, "6.21.0");
   assert.equal(Object.hasOwn(embedded.container, "unexpected_secret"), false);
   assert.equal(Object.hasOwn(embedded.scenarios, "unexpected_secret"), false);
+  assert.deepEqual(Object.keys(embedded.scenarios.selected_profiles[0]).sort(),
+    ["configuration", "profile"]);
+  assert.equal(Object.hasOwn(embedded.scenarios.selected_profiles[0], "private_session_digest"), false);
   const saves = report.scenario_reports["host-saves"].scenarios.saves;
   assert.equal(Object.hasOwn(saves, "private_session_digest"), false);
   assert.equal(Object.hasOwn(saves, "payload"), false);
@@ -701,6 +706,88 @@ test("rejects profile-set and PAL host-tracer mutation controls", async t => {
       requireEmbeddedScenarioReports: true,
     });
     assert.equal(validation.valid, false, `${name} unexpectedly passed validation`);
+  }
+});
+
+test("requires exact selected-profile evidence for every scenario and the tracer sequence", async t => {
+  const fixture = await makePassingRun(t);
+  const baseline = copy(fixture.report);
+  const baselineValidation = validateAggregate(baseline, {
+    baseDirectory: fixture.root,
+    requireEmbeddedScenarioReports: true,
+  });
+  assert.equal(baselineValidation.valid, true,
+    `selected-profile baseline should pass: ${baselineValidation.errors.join("; ")}`);
+
+  for (const scenario of SCENARIO_INVENTORY) {
+    await t.test(`${scenario} rejects missing or drifted selected profile`, () => {
+      for (const [name, mutate] of [
+        ["missing", report => { delete report.scenario_reports[scenario].scenarios.selected_profiles; }],
+        ["drifted", report => {
+          report.scenario_reports[scenario].scenarios.selected_profiles[0].configuration = "wrong";
+        }],
+      ]) {
+        const report = copy(baseline);
+        mutate(report);
+        const validation = validateAggregate(report, {
+          baseDirectory: fixture.root,
+          requireEmbeddedScenarioReports: true,
+        });
+        assert.equal(validation.valid, false,
+          `${scenario} ${name} selected profile unexpectedly passed`);
+      }
+    });
+  }
+
+  const mutations = [
+    ["wrong type", report => {
+      report.scenario_reports.identity.scenarios.selected_profiles = "not-an-array";
+    }],
+    ["empty array", report => {
+      report.scenario_reports.identity.scenarios.selected_profiles = [];
+    }],
+    ["malformed pair", report => {
+      report.scenario_reports.identity.scenarios.selected_profiles = [{ profile: "muhtari-ntsc-v2" }];
+    }],
+    ["wrong selected profile", report => {
+      report.scenario_reports.identity.scenarios.selected_profiles[0].profile = "unknown-profile";
+    }],
+    ["crossed profile and configuration", report => {
+      report.scenario_reports.identity.scenarios.selected_profiles[0].configuration =
+        "muhtari-pal-joystick-default";
+    }],
+    ["extra selected pair", report => {
+      report.scenario_reports.identity.scenarios.selected_profiles.push({
+        profile: "muhtari-pal-v1", configuration: "muhtari-pal-joystick-default",
+      });
+    }],
+    ["tracer omits PAL visit", report => {
+      report.scenario_reports["host-tracer"].scenarios.selected_profiles.splice(1, 1);
+    }],
+    ["tracer reorders observed visits", report => {
+      const profiles = report.scenario_reports["host-tracer"].scenarios.selected_profiles;
+      [profiles[0], profiles[1]] = [profiles[1], profiles[0]];
+    }],
+    ["tracer duplicates NTSC visit", report => {
+      report.scenario_reports["host-tracer"].scenarios.selected_profiles[1] = structuredClone(
+        report.scenario_reports["host-tracer"].scenarios.selected_profiles[0],
+      );
+    }],
+    ["tracer common sequence differs from host observations", report => {
+      report.scenario_reports["host-tracer"].scenarios.selected_profiles[1].configuration =
+        "muhtari-ntsc-battery-diagnostic";
+    }],
+  ];
+  for (const [name, mutate] of mutations) {
+    await t.test(name, () => {
+      const report = copy(baseline);
+      mutate(report);
+      const validation = validateAggregate(report, {
+        baseDirectory: fixture.root,
+        requireEmbeddedScenarioReports: true,
+      });
+      assert.equal(validation.valid, false, `${name} unexpectedly passed validation`);
+    });
   }
 });
 
