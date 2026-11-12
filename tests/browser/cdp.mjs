@@ -349,7 +349,10 @@ function expectedScenarioResults(packageInfo, browserPayload, scenario, runtimeS
     const nativeControls = [
       "abort_after_put_success", "abort_transaction_no_complete", "abort_prior_row_preserved",
       "abort_ack_preserved", "stale_writer_conflict", "stale_writer_preserved_r2",
-      "stale_writer_ack_unchanged", "refusal_no_import", "refusal_no_advance",
+      "stale_writer_ack_unchanged", "legacy_identity_valid", "legacy_build_mismatch_refused",
+      "legacy_row_preserved_on_refusal", "no_save_start_trusted", "no_save_positive_advance",
+      "no_save_no_import", "no_save_no_replace", "no_save_row_preserved", "no_save_ack_cleared",
+      "refusal_no_import", "refusal_no_advance",
       "refusal_no_replace", "refusal_ack_cleared", "refusal_delete_enabled",
       "delete_confirmed", "delete_selected_only", "privacy_scan_complete", "privacy_clean",
     ];
@@ -2869,16 +2872,28 @@ async function abortHostSavesPutAfterSuccess(cdp, expectedRevision) {
 }
 
 async function refuseAndDeleteHostSavesIdentity(companion, fixturePath, payloadCanary) {
-  await evaluate(companion, `(async () => {
+  const seeded = await evaluate(companion, `(async () => {
     const state = window.__hostSavesControlState;
-    const row = await state.store.lookup(state.identity);
-    const corrupt = structuredClone(row);
-    corrupt.identity.profileId = "host-saves-private-profile-canary";
-    const payload = Uint8Array.from(corrupt.payload);
+    const currentRow = await state.store.lookup(state.identity);
+    if (!currentRow || !await state.store.validate(currentRow, state.identity)) return { seeded: false };
+    const historicalIdentity = {
+      ...state.identity,
+      coreBuildId: "muhtari-d58f125297c4d63a7a8108112a5eafff6f53a76a",
+      libfuturoBuildId: "sha256:7eaad509365cff5b42103ea7338b156e577f6d8ffc38f7410e069f6f8328d607",
+    };
+    const legacyRow = structuredClone(currentRow);
+    legacyRow.identity = historicalIdentity;
+    const payload = Uint8Array.from(legacyRow.payload);
     const marker = new TextEncoder().encode(${JSON.stringify(payloadCanary)});
     payload.set(marker, 1024);
-    corrupt.payload = payload;
-    corrupt.payloadDigest = await window.LibFuturoBatterySaves.digestContent(payload);
+    legacyRow.payload = payload;
+    legacyRow.payloadDigest = await window.LibFuturoBatterySaves.digestContent(payload);
+    const legacyValid = await state.store.validate(legacyRow, historicalIdentity);
+    const currentRefused = !await state.store.validate(legacyRow, state.identity);
+    const changedIdentityFields = Object.keys(state.identity)
+      .filter(field => state.identity[field] !== historicalIdentity[field]).sort();
+    const buildOnlyMismatch = JSON.stringify(changedIdentityFields) ===
+      JSON.stringify(["coreBuildId", "libfuturoBuildId"]);
     const database = await new Promise((resolve, reject) => {
       const request = indexedDB.open("libfuturo-battery-saves", 1);
       request.onsuccess = () => resolve(request.result);
@@ -2891,12 +2906,26 @@ async function refuseAndDeleteHostSavesIdentity(companion, fixturePath, payloadC
         transaction.onabort = () => reject(new Error("save mutation transaction aborted"));
         transaction.onerror = () => reject(new Error("save mutation transaction failed"));
       });
-      transaction.objectStore("saves").put(corrupt);
-      await done;
+      const request = transaction.objectStore("saves").put(legacyRow);
+      const put = new Promise((resolve, reject) => {
+        request.onsuccess = resolve;
+        request.onerror = () => reject(new Error("save mutation row write failed"));
+      });
+      await Promise.all([done, put]);
     } finally {
       database.close();
     }
-    state.corruptBeforeRefusal = structuredClone(corrupt);
+    const stored = await state.store.lookup(state.identity);
+    const privateRowText = row => row && JSON.stringify({
+      contentDigest: row.contentDigest, identity: row.identity, envelopeVersion: row.envelopeVersion,
+      hostRevision: row.hostRevision, payloadDigest: row.payloadDigest,
+      payload: Array.from(row.payload instanceof Uint8Array ? row.payload : new Uint8Array(row.payload)),
+    });
+    const seededExactly = privateRowText(stored) === privateRowText(legacyRow);
+    state.legacyIdentity = historicalIdentity;
+    state.legacyBeforeRefusal = structuredClone(legacyRow);
+    state.legacyIdentityValid = legacyValid;
+    state.currentIdentityRefused = currentRefused && buildOnlyMismatch;
     state.payloadCanary = ${JSON.stringify(payloadCanary)};
     state.payloadCanaryBytes = marker;
     state.privacySentinels = {
@@ -2906,12 +2935,25 @@ async function refuseAndDeleteHostSavesIdentity(companion, fixturePath, payloadC
       payload: state.payloadCanary,
       contentBytes: state.contentBytes,
     };
+    return {
+      seeded: seededExactly && legacyValid && currentRefused,
+      legacy_identity_valid: legacyValid,
+      current_identity_refused: currentRefused,
+      build_only_mismatch: buildOnlyMismatch,
+    };
   })()`);
+  if (seeded?.seeded !== true || seeded.legacy_identity_valid !== true ||
+      seeded.current_identity_refused !== true || seeded.build_only_mismatch !== true) {
+    throw new Error("host-saves could not prove and seed a valid historical-build row");
+  }
 
   const instrumentation = await evaluate(companion, `(() => {
     const prototype = IDBObjectStore.prototype;
     const descriptor = Object.getOwnPropertyDescriptor(prototype, "put");
     const originalImport = Module._lfweb_import_media;
+    if (!descriptor || typeof descriptor.value !== "function" || typeof originalImport !== "function") {
+      return { installed: false };
+    }
     const counters = { putCalls: 0, importCalls: 0 };
     Object.defineProperty(prototype, "put", { ...descriptor, value: function(...args) {
       counters.putCalls += 1;
@@ -2922,56 +2964,160 @@ async function refuseAndDeleteHostSavesIdentity(companion, fixturePath, payloadC
       return Reflect.apply(originalImport, this, args);
     };
     window.__hostSavesRefusalInstrumentation = { prototype, descriptor, originalImport, counters };
-    return { installed: typeof originalImport === "function" };
+    return { installed: true };
   })()`);
   if (instrumentation?.installed !== true) {
-    throw new Error("host-saves refusal instrumentation could not wrap the native import");
+    await evaluate(companion, `(() => {
+      const value = window.__hostSavesRefusalInstrumentation;
+      if (!value) return true;
+      Object.defineProperty(value.prototype, "put", value.descriptor);
+      Module._lfweb_import_media = value.originalImport;
+      delete window.__hostSavesRefusalInstrumentation;
+      return true;
+    })()`).catch(() => {});
+    throw new Error("host-saves refusal instrumentation could not wrap the native import and IndexedDB replacement");
   }
 
-  await evaluate(companion, "document.querySelector('#content-file').value = ''");
-  await setInputFile(companion, fixturePath);
-  const refused = await waitForValue(companion, "window.LibFuturoHost.report()",
-    value => value.last_selection === "loaded" && !value.file_read_pending &&
-      value.battery_save_status === "refused",
-    "identity-mismatch save refusal without import or guest advance");
-  const refusal = await evaluate(companion, `(() => {
-    const instrumentation = window.__hostSavesRefusalInstrumentation;
-    Object.defineProperty(instrumentation.prototype, "put", instrumentation.descriptor);
-    Module._lfweb_import_media = instrumentation.originalImport;
-    const state = window.__hostSavesControlState;
-    const host = window.LibFuturoHost.report();
-    const privateRowText = row => row && JSON.stringify({
-      contentDigest: row.contentDigest, identity: row.identity, envelopeVersion: row.envelopeVersion,
-      hostRevision: row.hostRevision, payloadDigest: row.payloadDigest,
-      payload: Array.from(row.payload instanceof Uint8Array ? row.payload : new Uint8Array(row.payload)),
-    });
-    return (async () => {
+  let refusal;
+  let noSave;
+  try {
+    await evaluate(companion, "document.querySelector('#content-file').value = ''");
+    await setInputFile(companion, fixturePath);
+    const refused = await waitForValue(companion, "window.LibFuturoHost.report()",
+      value => value.last_selection === "loaded" && !value.file_read_pending &&
+        value.battery_save_status === "refused",
+      "settled identity-mismatch save refusal without import or guest advance");
+    refusal = await evaluate(companion, `(async () => {
+      const instrumentation = window.__hostSavesRefusalInstrumentation;
+      const state = window.__hostSavesControlState;
+      const host = window.LibFuturoHost.report();
+      const privateRowText = row => row && JSON.stringify({
+        contentDigest: row.contentDigest, identity: row.identity, envelopeVersion: row.envelopeVersion,
+        hostRevision: row.hostRevision, payloadDigest: row.payloadDigest,
+        payload: Array.from(row.payload instanceof Uint8Array ? row.payload : new Uint8Array(row.payload)),
+      });
       const current = await state.store.lookup(state.identity);
+      const rowPreserved = privateRowText(current) === privateRowText(state.legacyBeforeRefusal);
       return {
+        legacy_identity_valid: state.legacyIdentityValid === true,
+        legacy_build_mismatch_refused: state.currentIdentityRefused === true &&
+          host.battery_save_status === "refused",
+        legacy_row_preserved_on_refusal: rowPreserved,
         refusal_no_import: instrumentation.counters.importCalls === 0,
         refusal_no_advance: host.progress === 0 && host.advances === 0,
-        refusal_no_replace: instrumentation.counters.putCalls === 0 &&
-          privateRowText(current) === privateRowText(state.corruptBeforeRefusal),
+        refusal_no_replace: instrumentation.counters.putCalls === 0 && rowPreserved,
         refusal_ack_cleared: host.battery_save_acknowledged_revision === 0,
         refusal_delete_enabled: document.querySelector("#delete-save").disabled === false,
       };
-    })();
-  })()`);
-  if (!refused || refusal.refusal_no_import !== true || refusal.refusal_no_advance !== true ||
-      refusal.refusal_no_replace !== true || refusal.refusal_ack_cleared !== true ||
-      refusal.refusal_delete_enabled !== true) {
-    const error = new Error("host-saves identity refusal imported, advanced, replaced, or hid the selected row");
-    error.runtimeDiagnostics = {
-      stage: "identity-refusal",
-      refusal,
-      host: {
+    })()`);
+    if (refused.last_selection !== "loaded" || refused.file_read_pending !== false ||
+        refused.battery_save_status !== "refused" ||
+        refusal.legacy_identity_valid !== true || refusal.legacy_build_mismatch_refused !== true ||
+        refusal.legacy_row_preserved_on_refusal !== true || refusal.refusal_no_import !== true ||
+        refusal.refusal_no_advance !== true || refusal.refusal_no_replace !== true ||
+        refusal.refusal_ack_cleared !== true || refusal.refusal_delete_enabled !== true) {
+      const error = new Error("host-saves valid historical identity refusal imported, advanced, replaced, or hid the selected row");
+      error.runtimeDiagnostics = { stage: "legacy-identity-refusal", refusal, host: {
         save_status: refused.battery_save_status,
         acknowledged_revision: refused.battery_save_acknowledged_revision,
         progress: refused.progress,
         advances: refused.advances,
-      },
-    };
-    throw error;
+      } };
+      throw error;
+    }
+
+    const startControl = await evaluate(companion, `(() => {
+      const button = document.querySelector("#start-without-saving");
+      if (!button) return null;
+      button.scrollIntoView({ block: "center", inline: "center", behavior: "auto" });
+      const rect = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      const host = window.LibFuturoHost.report();
+      return {
+        disabled: button.disabled, hidden: button.hidden,
+        display: style.display, visibility: style.visibility,
+        width: rect.width, height: rect.height,
+        viewportWidth: innerWidth, viewportHeight: innerHeight,
+        startAttempts: host.start_attempts, fileReadPending: host.file_read_pending,
+        saveStatus: host.battery_save_status,
+      };
+    })()`);
+    if (!startControl || startControl.disabled !== false || startControl.hidden !== false ||
+        startControl.display === "none" || startControl.visibility === "hidden" ||
+        startControl.width <= 0 || startControl.height <= 0 ||
+        startControl.fileReadPending !== false || startControl.saveStatus !== "refused") {
+      throw new Error("host-saves trusted no-save control was not visible, enabled, and settled");
+    }
+    await clickTrusted(companion, "#start-without-saving", { scrollIntoView: true });
+    const started = await waitForValue(companion, `(() => ({
+      host: window.LibFuturoHost.report(),
+      status: document.querySelector("#status")?.textContent ?? "",
+    }))()`, value => value?.host?.start_attempts > startControl.startAttempts &&
+      value.host.started === true && value.host.trusted_start === true &&
+      value.host.user_activation === true && value.status === "Running without battery saving.",
+    "trusted Start without saving handler and positive session start");
+    const advanced = await waitForValue(companion, "window.LibFuturoHost.report()",
+      value => value.started === true && value.progress > 0 && value.advances > 0,
+      "positive guest advancement during non-persistent play");
+    await clickTrusted(companion, "#pause-session", { scrollIntoView: true });
+    const paused = await waitForValue(companion, "window.LibFuturoHost.report()",
+      value => value.paused === true && value.progress > 0 && value.advances > 0,
+      "no-save guest pause after positive advancement");
+    noSave = await evaluate(companion, `(async () => {
+      const instrumentation = window.__hostSavesRefusalInstrumentation;
+      const state = window.__hostSavesControlState;
+      const host = window.LibFuturoHost.report();
+      const privateRowText = row => row && JSON.stringify({
+        contentDigest: row.contentDigest, identity: row.identity, envelopeVersion: row.envelopeVersion,
+        hostRevision: row.hostRevision, payloadDigest: row.payloadDigest,
+        payload: Array.from(row.payload instanceof Uint8Array ? row.payload : new Uint8Array(row.payload)),
+      });
+      const current = await state.store.lookup(state.identity);
+      const rowPreserved = privateRowText(current) === privateRowText(state.legacyBeforeRefusal);
+      return {
+        no_save_start_trusted: ${JSON.stringify(startControl.disabled === false)} &&
+          ${JSON.stringify(startControl.hidden === false)} &&
+          ${JSON.stringify(startControl.display !== "none" && startControl.visibility !== "hidden")} &&
+          ${JSON.stringify(startControl.width > 0 && startControl.height > 0)} &&
+          host.start_attempts > ${startControl.startAttempts} && host.trusted_start === true &&
+          host.user_activation === true && ${JSON.stringify(started.status === "Running without battery saving.")},
+        no_save_positive_advance: ${JSON.stringify(advanced.progress > 0 && advanced.advances > 0)} &&
+          host.progress > 0 && host.advances > 0 && ${JSON.stringify(paused.paused === true)},
+        no_save_no_import: instrumentation.counters.importCalls === 0,
+        no_save_no_replace: instrumentation.counters.putCalls === 0,
+        no_save_row_preserved: rowPreserved,
+        no_save_ack_cleared: host.battery_save_acknowledged_revision === 0 &&
+          host.battery_save_status === "refused",
+      };
+    })()`);
+    const noSaveFields = ["no_save_start_trusted", "no_save_positive_advance", "no_save_no_import",
+      "no_save_no_replace", "no_save_row_preserved", "no_save_ack_cleared"];
+    if (noSaveFields.some(field => noSave[field] !== true)) {
+      throw new Error("host-saves non-persistent session advanced, imported, replaced, or acknowledged the preserved legacy row");
+    }
+    await clickTrusted(companion, "#stop-session", { scrollIntoView: true });
+    const stopped = await waitForValue(companion, "window.LibFuturoHost.report()",
+      value => value.stopped === true && value.started === false,
+      "stop after non-persistent legacy-save play");
+    if (stopped.stopped !== true) throw new Error("host-saves no-save session did not stop before deletion");
+    await setInputFile(companion, fixturePath);
+    const refusedAgain = await waitForValue(companion, "window.LibFuturoHost.report()",
+      value => value.last_selection === "loaded" && !value.file_read_pending &&
+        value.battery_save_status === "refused",
+      "settled legacy-row refusal before selected deletion");
+    if (refusedAgain.last_selection !== "loaded" || refusedAgain.file_read_pending !== false ||
+        refusedAgain.battery_save_status !== "refused") {
+      throw new Error("host-saves legacy row did not return to the settled refusal state before deletion");
+    }
+  } finally {
+    await evaluate(companion, `(() => {
+      const value = window.__hostSavesRefusalInstrumentation;
+      if (!value) return true;
+      Object.defineProperty(value.prototype, "put", value.descriptor);
+      Module._lfweb_import_media = value.originalImport;
+      delete window.__hostSavesRefusalInstrumentation;
+      return true;
+    })()`).catch(() => false);
   }
 
   let dialogOpened;
@@ -3015,6 +3161,7 @@ async function refuseAndDeleteHostSavesIdentity(companion, fixturePath, payloadC
   })()`);
   return {
     ...refusal,
+    ...noSave,
     ...deletion,
   };
 }

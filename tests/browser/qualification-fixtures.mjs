@@ -231,7 +231,11 @@ function scenarioEvidence(scenario) {
       abort_after_put_success: true, abort_transaction_no_complete: true,
       abort_prior_row_preserved: true, abort_ack_preserved: true,
       stale_writer_conflict: true, stale_writer_preserved_r2: true,
-      stale_writer_ack_unchanged: true, refusal_no_import: true, refusal_no_advance: true,
+      stale_writer_ack_unchanged: true, legacy_identity_valid: true,
+      legacy_build_mismatch_refused: true, legacy_row_preserved_on_refusal: true,
+      no_save_start_trusted: true, no_save_positive_advance: true, no_save_no_import: true,
+      no_save_no_replace: true, no_save_row_preserved: true, no_save_ack_cleared: true,
+      refusal_no_import: true, refusal_no_advance: true,
       refusal_no_replace: true, refusal_ack_cleared: true, refusal_delete_enabled: true,
       delete_confirmed: true, delete_selected_only: true,
       privacy_scan_complete: true, privacy_clean: true } };
