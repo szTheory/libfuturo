@@ -73,6 +73,17 @@ foreach(_path IN ITEMS
   require_file("${_path}" "Muhtari format/cadence reference target")
 endforeach()
 foreach(_path IN ITEMS
+    docs/gabbaboy-profile.md
+    src/gabbaboy_adapter.c
+    tests/gabbaboy_disabled.c
+    tests/installed-consumer/gabbaboy_session.c
+    tests/installed-consumer/gabbaboy_fixture.h
+    tests/installed-consumer/gabbaboy_oracle.h)
+  require_file("${_path}" "GabbaBoy public-route reference target")
+endforeach()
+require_text("CMakeLists.txt" "LIBFUTURO_ENABLE_GABBABOY"
+  "default-off GabbaBoy build option")
+foreach(_path IN ITEMS
     src/muhtari_adapter.c
     tests/installed-consumer/muhtari_snapshot.c
     tests/installed-consumer/muhtari_snapshot_oracle.h
@@ -84,6 +95,17 @@ foreach(_path IN ITEMS
     scripts/check-muhtari-api8.sh)
   require_file("${_path}" "API 8 public-route reference target")
 endforeach()
+
+foreach(_obligation IN ITEMS LC-INPUT-01 LC-TIME-01 LC-LIMIT-01 LC-ERROR-01)
+  require_text("docs/gabbaboy-profile.md" "${_obligation}"
+    "GabbaBoy ${_obligation} profile rule")
+endforeach()
+require_text("tests/installed-consumer/gabbaboy_session.c"
+  "lf_gabbaboy_frame_matches_base" "independent GabbaBoy pixel oracle")
+require_text("tests/installed-consumer/gabbaboy_session.c"
+  "audio_produced_samples" "public GabbaBoy stereo output assertion")
+require_text("tests/gabbaboy_disabled.c" "gabbaboy-dmg-v1"
+  "default-off GabbaBoy profile refusal")
 
 foreach(_obligation IN LISTS _obligations)
   foreach(_path IN ITEMS
