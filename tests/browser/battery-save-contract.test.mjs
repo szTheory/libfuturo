@@ -1910,7 +1910,10 @@ test("host-saves preserves only fixed IndexedDB transaction events on a stalled 
   assert.match(probe, /push\(kind \+ ":issued"\)/);
   assert.match(probe, /push\(kind \+ ":success"\)/);
   assert.match(route, /installHostSavesDatabaseProbe\(cdp\)/);
-  assert.match(route, /indexeddb_events:\s*await evaluate\(cdp,/);
+  assert.match(route, /const indexedDbEvents = await evaluate\(cdp,/);
+  assert.match(route, /indexeddb_events:\s*\$\{JSON\.stringify\(indexedDbEvents\)\}/);
+  assert.doesNotMatch(route, /indexeddb_events:\s*await evaluate\(cdp,/,
+    "browser-side diagnostics must not contain Node-side CDP expressions");
   assert.doesNotMatch(probe, /args\[0\]|contentDigest|identity|payload|keyPath/,
     "the probe must not record keys or content-derived values");
 });
