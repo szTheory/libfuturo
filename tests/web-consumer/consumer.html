@@ -82,6 +82,13 @@
   <body data-complete="false" data-ready="false" data-result="pending">
     <main>
       <h1>Atari 7800 session</h1>
+      <div id="profile-controls">
+        <label for="profile-select">Emulation profile</label>
+        <select id="profile-select">
+          <option value="0" selected>NTSC</option>
+          <option value="1">PAL</option>
+        </select>
+      </div>
       <div id="file-controls">
         <label for="content-file">Choose a local .a78 file</label>
         <input id="content-file" type="file" accept=".a78">
@@ -97,6 +104,7 @@
       </div>
       <div id="save-controls" role="group" aria-label="Battery save controls">
         <button id="delete-save" type="button" disabled>Delete saved battery data for this game</button>
+        <p id="pal-save-unavailable" hidden>Battery saves are unavailable for PAL.</p>
         <p>Deleting requires confirmation and affects only the selected game's matching save.</p>
       </div>
       <section id="empty-state" aria-labelledby="empty-state-heading">

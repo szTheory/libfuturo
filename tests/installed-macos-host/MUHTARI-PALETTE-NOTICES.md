@@ -9,6 +9,16 @@ from TREBORS PRO PALETTES V7” and stores `0x00RRGGBB` values. The libfuturo
 adapter retains the NTSC rows and converts them into a separate opaque RGBA8
 surface; raw Muhtari INDEX8 bytes remain unchanged.
 
+`tests/web-consumer/consumer-host.js` also carries Muhtari's separate
+256-entry `palette_warm_pal` table from the released v0.12.0 `host/palette.c`
+at commit `363b2e338f69ad7a71c4c7df93f76eea6e6fed0a` (source SHA-256
+`d48f699211ee046cd3921894036686fe7f741b0c56e169d6ac4c97e3476b419b`). It is
+the `pal_hue0_warm` through `pal_hue15_warm` sequence from the same
+`7800-devtools/a7800` source commit listed above. The MIT attribution for
+Muhtari's transcription and the BSD-3-Clause terms for that source apply to
+both copied tables; the complete notices below travel with the relocated
+browser artifacts as well as the native adapter.
+
 Muhtari identifies its palette source as `src/mame/drivers/a7800.cpp` from
 `7800-devtools/a7800` commit
 `7a2afdc1ea08fc331b16b750d8c1f02d4ef62fc8`, SHA-256

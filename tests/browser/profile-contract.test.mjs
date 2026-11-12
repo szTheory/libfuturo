@@ -9,6 +9,7 @@ const consumer = readFileSync(path.join(root, "tests/web-consumer/consumer.c"), 
 const consumerCmake = readFileSync(path.join(root, "tests/web-consumer/CMakeLists.txt"), "utf8");
 const packageCmake = readFileSync(path.join(root, "tests/web-package/CMakeLists.txt"), "utf8");
 const packageScript = readFileSync(path.join(root, "scripts/check-browser-package.sh"), "utf8");
+const paletteNotice = readFileSync(path.join(root, "tests/installed-macos-host/MUHTARI-PALETTE-NOTICES.md"), "utf8");
 const paletteOracle = JSON.parse(readFileSync(
   path.join(root, "tests/browser/fixtures/muhtari-pal-v0.12.0-palette.json"), "utf8"));
 
@@ -46,6 +47,23 @@ test("PAL palette oracle pins the full released source table independently", () 
   assert.equal(paletteOracle.table, "palette_warm_pal");
   assert.equal(paletteOracle.rgb.length, 256);
   assert.ok(paletteOracle.rgb.every(value => Number.isInteger(value) && value >= 0 && value <= 0xffffff));
+});
+
+test("PAL palette attribution and both license notices ship with relocated artifacts", () => {
+  assertContains(paletteNotice, /palette_warm_pal/,
+    "the notice identifies the copied PAL table");
+  assertContains(paletteNotice, /363b2e338f69ad7a71c4c7df93f76eea6e6fed0a/,
+    "the notice pins the released Muhtari source revision");
+  assertContains(paletteNotice, /d48f699211ee046cd3921894036686fe7f741b0c56e169d6ac4c97e3476b419b/,
+    "the notice records the exact source-file digest");
+  assertContains(paletteNotice, /7800-devtools\/a7800/,
+    "the notice retains the palette source attribution");
+  assertContains(paletteNotice, /## MIT License[\s\S]*## BSD 3-Clause License/,
+    "both complete license texts remain present");
+  assertContains(paletteNotice, /not calibrated Atari hardware or CRT output/,
+    "the notice keeps the color approximation limit");
+  assertContains(consumerCmake, /MUHTARI-PALETTE-NOTICES\.md/,
+    "the existing relocation path includes the expanded notice");
 });
 
 test("selected profile query rejects unsupported selectors and exposes the validated descriptor", () => {

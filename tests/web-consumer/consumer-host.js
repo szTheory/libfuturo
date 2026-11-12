@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: MIT AND BSD-3-Clause
  * Warm NTSC palette copied from muhtari/host/palette.c at
- * d5fd241e3f4d701d73867cc2e465c56a6fe6793d.
+ * d5fd241e3f4d701d73867cc2e465c56a6fe6793d. Warm PAL palette copied from
+ * the released Muhtari v0.12.0 host/palette.c at
+ * 363b2e338f69ad7a71c4c7df93f76eea6e6fed0a (source SHA-256
+ * d48f699211ee046cd3921894036686fe7f741b0c56e169d6ac4c97e3476b419b).
  * The upstream table is derived from a7800 src/mame/drivers/a7800.cpp at
  * 7a2afdc1ea08fc331b16b750d8c1f02d4ef62fc8. Keep
  * MUHTARI-PALETTE-NOTICES.md with relocated host artifacts.
@@ -8,23 +11,83 @@
 (() => {
   "use strict";
 
-  const WIDTH = 320;
-  const HEIGHT = 242;
-  const PIXELS = WIDTH * HEIGHT;
+  const MAX_WIDTH = 320;
+  const MAX_HEIGHT = 292;
+  const NTSC_HEIGHT = 242;
+  const MAX_PIXELS = MAX_WIDTH * MAX_HEIGHT;
   const MAX_CONTENT_BYTES = 1048704;
-  const PROFILE_ID = "muhtari-ntsc-v2";
-  const CONFIGURATION_ID = "muhtari-ntsc-battery-diagnostic";
-  const FRAME_NUMERATOR = 656711n;
-  const FRAME_DENOMINATOR = 39375000n;
-  const FRAME_STEP_SCALED_MICROSECONDS = FRAME_NUMERATOR * 1000000n;
+  const INDEX8_FORMAT = 3;
+  const S16_NATIVE_ENCODING = 1;
+  const INTERLEAVED_AUDIO_LAYOUT = 1;
+  const PROFILE_CONTRACTS = [
+    {
+      index: 0,
+      profileId: "muhtari-ntsc-v2",
+      configurationId: "muhtari-ntsc-battery-diagnostic",
+      coreId: "muhtari",
+      coreBuildId: "muhtari-363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
+      apiRevision: 8,
+      behaviorRevision: 6,
+      videoFormat: INDEX8_FORMAT,
+      width: MAX_WIDTH,
+      height: NTSC_HEIGHT,
+      videoBytesPerPixel: 1,
+      minVideoStrideBytes: MAX_WIDTH,
+      frameRateNumerator: 39375000,
+      frameRateDenominator: 656711,
+      audioEncoding: S16_NATIVE_ENCODING,
+      audioLayout: INTERLEAVED_AUDIO_LAYOUT,
+      audioRateNumerator: 48000,
+      audioRateDenominator: 1,
+      audioChannels: 1,
+      inputMask: 0x000000f1,
+      maxAudioSamples: 801,
+      maxContentBytes: MAX_CONTENT_BYTES,
+      mediaSupported: true,
+      snapshotSupported: false,
+    },
+    {
+      index: 1,
+      profileId: "muhtari-pal-v1",
+      configurationId: "muhtari-pal-joystick-default",
+      coreId: "muhtari",
+      coreBuildId: "muhtari-363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
+      apiRevision: 8,
+      behaviorRevision: 6,
+      videoFormat: INDEX8_FORMAT,
+      width: MAX_WIDTH,
+      height: MAX_HEIGHT,
+      videoBytesPerPixel: 1,
+      minVideoStrideBytes: MAX_WIDTH,
+      frameRateNumerator: 3546894,
+      frameRateDenominator: 71051,
+      audioEncoding: S16_NATIVE_ENCODING,
+      audioLayout: INTERLEAVED_AUDIO_LAYOUT,
+      audioRateNumerator: 48000,
+      audioRateDenominator: 1,
+      audioChannels: 1,
+      inputMask: 0x0000f1f1,
+      maxAudioSamples: 962,
+      maxContentBytes: MAX_CONTENT_BYTES,
+      mediaSupported: false,
+      snapshotSupported: false,
+    },
+  ];
+  const BROWSER_INPUT_MASK_NTSC = 0x000000f1;
+  const BROWSER_INPUT_MASK_PAL = 0x00000010;
+  const ORACLE_AUDIO_SAMPLE_COUNTS_NTSC = [54, 801, 801, 800, 801, 800, 801, 800,
+    801, 800, 801, 801, 800, 801, 800];
+  const ORACLE_AUDIO_SAMPLE_COUNTS_PAL = [960, 962, 961, 962, 961, 962];
   const KEY_BUTTONS = new Map([
     ["ArrowUp", 0x10], ["ArrowDown", 0x20], ["ArrowLeft", 0x40],
     ["ArrowRight", 0x80], [" ", 0x01],
   ]);
-  const ORACLE_AUDIO_SAMPLE_COUNTS = [54, 801, 801, 800, 801, 800, 801, 800,
-    801, 800, 801, 801, 800, 801, 800];
   const palette = new Uint32Array([0,1973790,3355443,4539717,5723991,6776679,7763574,8750469,9671571,10592673,11513775,12369084,13224393,14079702,14935011,15724527,2561280,3812096,4996608,6115328,7168256,8155136,9142016,10063360,10984471,11840045,12760896,13616210,14405986,15261298,16050817,16775055,4521984,5640192,6694912,7748352,8736000,9657856,10579456,11500817,12356648,13212220,14067790,14923103,15712878,16502654,16768140,16771226,5570560,6619136,7671552,8660736,9583360,10505238,11427116,12283199,13139025,13994849,14850417,15640448,16430479,16761501,16764842,16767928,5701632,6750208,7798808,8722222,9710913,10633298,11489635,12411507,13267586,14123408,14913438,15703468,16559033,16758982,16762579,16765664,4849717,5963847,7012441,7999849,8988792,9911431,10833557,11755171,12611249,13467070,14322891,15112920,15902948,16758513,16761853,16765183,3080295,4325495,5439622,6560148,7548834,8536752,9524157,10446026,11367383,12223203,13079024,13934588,14724351,15579903,16369663,16766207,131,1900690,3282080,4533165,5652155,6705352,7758037,8745185,9666542,10587898,11508991,12364543,13219839,14075135,14864895,15720191,136,5783,404901,2179250,3494335,4743884,5861849,6914534,7901170,8887806,9808895,10729727,11650559,12505855,13361151,14216191,6775,12422,17300,21666,1533104,2979005,4228042,5345751,6463459,7515632,8502012,9422847,10343679,11264511,12119551,13040127,12111,16992,21616,25727,29837,1933980,3314089,4562871,5680580,6732497,7784414,8770794,9691638,10612223,11532799,12386303,15117,19749,23865,27979,359516,2132844,3512699,4695946,5813656,6865574,7917492,8838081,9824462,10745051,11599847,12517363,15360,19968,24064,224770,2063646,3443763,4627014,5810263,6862439,7848823,8835205,9755796,10676642,11597231,12451773,13303754,13056,17920,1464064,2909952,4159232,5342464,6394893,7447078,8433466,9420108,10340956,11196012,12116859,12971914,13827224,14614438,1188096,2700544,4016128,5200128,6252800,7305216,8292096,9278720,10199835,11120944,11976259,12831573,13686885,14541940,15331715,16186770,3735552,4922880,6042368,7030016,8082944,9004800,9991680,10913024,11768604,12624178,13479748,14335061,15190374,15980149,16769924,16773011]);
 
+  const palettePal = new Uint32Array([0,1973790,3355443,4539717,5723991,6776679,7763574,8750469,9671571,10592673,11513775,12369084,13224393,14079702,14935011,15724527,991744,2569728,3885312,5069312,6187520,7174400,8226816,9147904,10069020,10990129,11910980,12766293,13621606,14476661,15266180,16055954,3605504,4792064,5911552,6964736,7952384,8939520,9860864,10782208,11703323,12558897,13414467,14269781,15059557,15914869,16704643,16773266,5111808,6225920,7281664,8270080,9257984,10179840,11101710,11957542,12813370,13668940,14524509,15314541,16169852,16763018,16766361,16769703,5767168,6815744,7799040,8789507,9777951,10700340,11556678,12412759,13268584,14124407,14980230,15770260,16560034,16760240,16763581,16766666,5439502,6488102,7536698,8524364,9447773,10370413,11292540,12148618,13004697,13860519,14716340,15506369,16296398,16758491,16761831,16765172,4128848,5308512,6357104,7410559,8399502,9322140,10309546,11165879,12087492,12943313,13798878,14589162,15444471,16234495,16762111,16765439,1900663,3276934,4523668,5644706,6698416,7751869,8739274,9660887,10582244,11503600,12359164,13214719,14070271,14860031,15715327,16505087,137,263575,2039973,3421618,4671424,5789900,6842585,7829734,8816370,9737726,10658815,11579647,12435199,13290495,14145535,15000831,2691,9105,14495,936621,2513850,3828680,5012180,6130145,7182317,8168954,9155327,10076415,10997247,11852287,12707583,13562623,9575,14710,19333,23700,683170,2325423,3705533,4888778,6006486,7058659,8045039,9031419,9952255,10872831,11727871,12648447,13877,18503,22872,26984,31096,1869702,3249813,4498595,5616048,6668222,7720139,8706263,9627108,10547696,11468284,12320767,15360,19968,24343,28461,1080896,2657362,3971938,5089394,6207105,7259024,8245406,9231787,10152377,11072966,11927507,12779487,14592,19200,23552,1600512,3046144,4295189,5478443,6530623,7582544,8569185,9490033,10410624,11331470,12186524,13041578,13893560,11264,1261312,2707456,4022528,5206272,6258688,7310848,8297489,9284136,10205244,11126094,11981406,12836462,13691773,14546828,15335322,2561024,3877632,5062144,6115328,7168000,8155136,9142016,10063360,10984471,11905581,12760896,13616210,14405986,15261298,16050817,16775055]);
+
+  const profileSelect = document.querySelector("#profile-select");
+  const palSaveUnavailable = document.querySelector("#pal-save-unavailable");
   const fileInput = document.querySelector("#content-file");
   const startButton = document.querySelector("#start-session");
   const startWithoutSavingButton = document.querySelector("#start-without-saving");
@@ -36,7 +99,7 @@
   const statusNode = document.querySelector("#status");
   const canvas = document.querySelector("#playfield");
   const context = canvas.getContext("2d", { alpha: false, colorSpace: "srgb" });
-  if (!fileInput || !startButton || !startWithoutSavingButton || !pauseButton || !stopButton || !deleteSaveButton || !stopWarning ||
+  if (!profileSelect || !palSaveUnavailable || !fileInput || !startButton || !startWithoutSavingButton || !pauseButton || !stopButton || !deleteSaveButton || !stopWarning ||
       !emptyState || !statusNode || !canvas || !context) {
     throw new Error("required browser host element unavailable");
   }
@@ -44,6 +107,8 @@
   const state = {
     ready: false,
     profileValidated: false,
+    profile: null,
+    guestAlive: false,
     reads: 0,
     wasmCopies: 0,
     initializeProfileQueries: 0,
@@ -125,8 +190,8 @@
   };
   const heldKeys = new Set();
 
-  const image = context.createImageData(WIDTH, HEIGHT, { colorSpace: "srgb" });
-  const pixels = image.data;
+  let image = context.createImageData(canvas.width, canvas.height, { colorSpace: "srgb" });
+  let pixels = image.data;
 
   function setStatus(value) {
     statusNode.textContent = value;
@@ -141,6 +206,12 @@
     const active = state.started && !state.stopped;
     const hasContent = state.lastLoadAccepted && !state.stopped;
     const checking = state.fileReadPending;
+    const mediaAvailable = state.profile?.mediaSupported === true;
+    profileSelect.disabled = active;
+    palSaveUnavailable.hidden = !state.profile || mediaAvailable;
+    if (state.profile && !mediaAvailable) {
+      palSaveUnavailable.textContent = "Battery saves are unavailable for PAL.";
+    }
     const canResumeWithoutSaving = state.runningWithoutSaving && active && state.paused;
     const refusedSaveSelected = state.persistenceBlocked && hasContent;
     fileInput.disabled = checking || active || state.runtimeError || state.save.writeInFlight || state.save.deleteInFlight;
@@ -154,7 +225,7 @@
     pauseButton.disabled = checking || !active || state.paused || state.runtimeError;
     stopButton.disabled = checking || !hasContent;
     deleteSaveButton.disabled = checking || !hasContent || state.save.deleteInFlight || state.save.writeInFlight ||
-      active || state.runtimeError || !state.save.recordPresent;
+      active || state.runtimeError || !mediaAvailable || !state.save.recordPresent;
     stopWarning.hidden = stopButton.disabled;
     emptyState.hidden = hasContent || state.stopped;
   }
@@ -193,21 +264,80 @@
   }
 
   function clearCanvas() {
-    context.clearRect(0, 0, WIDTH, HEIGHT);
+    context.clearRect(0, 0, canvas.width, canvas.height);
   }
 
   function profileMatches() {
-    state.profileValidated = Module._lfweb_profile_matches() === 1;
-    return state.profileValidated &&
-      Module._lfweb_max_content_bytes() === MAX_CONTENT_BYTES;
+    state.profileValidated = false;
+    state.profile = null;
+    try {
+      if (Module._lfweb_profile_matches() !== 1) return false;
+      const index = Module._lfweb_selected_profile_index();
+      const expected = PROFILE_CONTRACTS[index];
+      if (!expected || Number(profileSelect.value) !== index) return false;
+      const readString = accessor => {
+        const pointer = Module[accessor]();
+        return Number.isSafeInteger(pointer) && pointer > 0
+          ? Module.UTF8ToString(pointer)
+          : "";
+      };
+      const profile = {
+        ...expected,
+        index,
+        profileId: readString("_lfweb_profile_id"),
+        configurationId: readString("_lfweb_configuration_id"),
+        coreId: readString("_lfweb_core_id"),
+        coreBuildId: readString("_lfweb_core_build_id"),
+        apiRevision: Module._lfweb_profile_api_revision(),
+        behaviorRevision: Module._lfweb_profile_behavior_revision(),
+        videoFormat: Module._lfweb_profile_video_format(),
+        width: Module._lfweb_profile_video_width(),
+        height: Module._lfweb_profile_video_height(),
+        videoBytesPerPixel: Module._lfweb_profile_video_bytes_per_pixel(),
+        minVideoStrideBytes: Module._lfweb_profile_min_video_stride_bytes(),
+        frameRateNumerator: Module._lfweb_profile_frame_rate_numerator(),
+        frameRateDenominator: Module._lfweb_profile_frame_rate_denominator(),
+        audioEncoding: Module._lfweb_profile_audio_encoding(),
+        audioLayout: Module._lfweb_profile_audio_layout(),
+        audioRateNumerator: Module._lfweb_profile_audio_rate_numerator(),
+        audioRateDenominator: Module._lfweb_profile_audio_rate_denominator(),
+        audioChannels: Module._lfweb_profile_audio_channels(),
+        inputMask: Module._lfweb_profile_input_mask(),
+        maxAudioSamples: Module._lfweb_profile_max_audio_samples(),
+        maxContentBytes: Module._lfweb_max_content_bytes(),
+        mediaSupported: Module._lfweb_profile_media_supported() === 1,
+        snapshotSupported: Module._lfweb_profile_snapshot_supported() === 1,
+      };
+      const fields = [
+        "profileId", "configurationId", "coreId", "coreBuildId", "apiRevision",
+        "behaviorRevision", "videoFormat", "width", "height", "videoBytesPerPixel",
+        "minVideoStrideBytes", "frameRateNumerator", "frameRateDenominator",
+        "audioEncoding", "audioLayout", "audioRateNumerator", "audioRateDenominator",
+        "audioChannels", "inputMask", "maxAudioSamples", "maxContentBytes",
+        "mediaSupported", "snapshotSupported",
+      ];
+      if (fields.some(field => profile[field] !== expected[field])) return false;
+      state.profile = profile;
+      state.profileValidated = true;
+      return true;
+    } catch {
+      state.profile = null;
+      return false;
+    }
   }
 
   function copyAndRenderFrame() {
+    const profile = state.profile;
+    if (!state.profileValidated || !profile) throw new Error("selected profile is unavailable");
+    const pixelCount = profile.width * profile.height;
     const videoPointer = Module._lfweb_video_buffer();
-    const raw = Module.HEAPU8.subarray(videoPointer, videoPointer + PIXELS);
-    if (raw.length !== PIXELS) throw new Error("invalid public video extent");
-    for (let index = 0; index < PIXELS; index += 1) {
-      const rgb = palette[raw[index]];
+    const raw = Module.HEAPU8.subarray(videoPointer, videoPointer + pixelCount);
+    if (raw.length !== pixelCount || image.width !== profile.width || image.height !== profile.height) {
+      throw new Error("invalid public video extent");
+    }
+    const colors = profile.index === 1 ? palettePal : palette;
+    for (let index = 0; index < pixelCount; index += 1) {
+      const rgb = colors[raw[index]];
       const at = index * 4;
       pixels[at] = (rgb >>> 16) & 255;
       pixels[at + 1] = (rgb >>> 8) & 255;
@@ -228,6 +358,7 @@
     state.paused = false;
     state.stopped = false;
     state.runtimeError = false;
+    state.guestAlive = false;
     clearCanvas();
     setStatus(message);
     updateControls();
@@ -238,27 +369,31 @@
       BigInt(Module._lfweb_media_generation_low());
   }
 
-  function batteryIdentity(bytes) {
+  async function batteryIdentity(bytes, generation) {
+    const profile = state.profile;
     const positive = window.__libfuturoPageResults?.results?.positive;
-    if (!positive || positive.profile !== PROFILE_ID || positive.core !== "muhtari" ||
+    if (!profile?.mediaSupported || profile.index !== 0 ||
+        !positive || positive.profile !== profile.profileId || positive.core !== profile.coreId ||
         positive.api !== 8 || positive.behavior !== 6 ||
-        positive.configuration !== CONFIGURATION_ID ||
-        typeof positive.core_build !== "string" || typeof positive.libfuturo_build !== "string") {
+        positive.configuration !== profile.configurationId ||
+        positive.core_build !== profile.coreBuildId || typeof positive.libfuturo_build !== "string") {
       return null;
     }
-    return window.LibFuturoBatterySaves.digestContent(bytes).then(contentDigest => ({
+    const contentDigest = await window.LibFuturoBatterySaves.digestContent(bytes);
+    if (generation !== state.generation) return null;
+    return {
       contentDigest,
-      coreId: positive.core,
-      coreBuildId: positive.core_build,
+      coreId: profile.coreId,
+      coreBuildId: profile.coreBuildId,
       libfuturoBuildId: positive.libfuturo_build,
-      apiRevision: positive.api,
-      behaviorRevision: positive.behavior,
-      profileId: positive.profile,
-      configurationId: positive.configuration,
+      apiRevision: profile.apiRevision,
+      behaviorRevision: profile.behaviorRevision,
+      profileId: profile.profileId,
+      configurationId: profile.configurationId,
       mediaIdentity: "muhtari-battery-v1",
       mediaExtentBytes: 34816,
       envelopeVersion: window.LibFuturoBatterySaves.envelopeVersion,
-    }));
+    };
   }
 
   function setSaveStatus(status, message) {
@@ -266,7 +401,7 @@
     if (message) setStatus(message);
   }
 
-  async function prepareBatteryRestore(bytes) {
+  async function prepareBatteryRestore(bytes, generation) {
     state.persistenceBlocked = false;
     state.runningWithoutSaving = false;
     state.save.identity = null;
@@ -278,6 +413,13 @@
     state.save.writeInFlight = false;
     state.save.deleteInFlight = false;
     state.save.queuedPayload = null;
+    state.save.copyBuffer = null;
+    if (!state.profile?.mediaSupported) {
+      state.mediaGeneration = null;
+      setSaveStatus("unavailable", "Battery saves are unavailable for PAL.");
+      updateControls();
+      return;
+    }
     state.save.copyBuffer = new Uint8Array(34816);
     // Seed the core's media identity/extent before any stored-row import. The
     // bridge import validates against the currently loaded media descriptor.
@@ -285,7 +427,8 @@
       throw new Error("public battery media copy failed before save lookup");
     }
     state.mediaGeneration = mediaGeneration();
-    const identity = await batteryIdentity(bytes);
+    const identity = await batteryIdentity(bytes, generation);
+    if (generation !== state.generation) return;
     if (!identity) {
       setSaveStatus("unavailable", "File ready. Battery saves are unavailable for this profile.");
       return;
@@ -298,10 +441,12 @@
     try {
       row = await store.lookup(identity);
     } catch {
+      if (generation !== state.generation) return;
       state.save.store = null;
       setSaveStatus("unavailable", "File ready. Battery saves are unavailable; this session will not persist.");
       return;
     }
+    if (generation !== state.generation) return;
     if (row !== null) {
       const hasRevision = row !== undefined && row !== null &&
         Object.prototype.hasOwnProperty.call(Object(row), "hostRevision");
@@ -310,6 +455,7 @@
       state.save.recordPresent = true;
       let valid = false;
       try { valid = await store.validate(row, identity); } catch {}
+      if (generation !== state.generation) return;
       if (!valid) {
         state.persistenceBlocked = true;
         setSaveStatus("refused", "Saved battery data could not be verified. Start without saving, delete it for this game, or choose another game.");
@@ -339,6 +485,8 @@
   }
 
   function persistBatterySnapshot(payload) {
+    if (!state.profile?.mediaSupported) return;
+    const generation = state.generation;
     if (state.save.writeInFlight) {
       state.save.queuedPayload = payload;
       return;
@@ -350,11 +498,13 @@
     void state.save.store.replace(
       state.save.identity, payload, state.save.expectedRevision,
     ).then(result => {
+      if (generation !== state.generation) return;
       state.save.expectedRevision = result.revision;
       state.save.acknowledgedRevision = result.revision;
       state.save.recordPresent = true;
       setSaveStatus("saved", `Battery save revision ${result.revision} saved.`);
     }).catch(error => {
+      if (generation !== state.generation) return;
       const status = error?.code === "conflict" || error?.code === "uncertain"
         ? error.code
         : error?.code === "unavailable" ? "unavailable" : "failed";
@@ -366,6 +516,7 @@
             ? "Battery saves are unavailable; guest play continues without persistence."
             : "Battery save failed; guest play continues and the previous save remains acknowledged.");
     }).finally(() => {
+      if (generation !== state.generation) return;
       state.save.writeInFlight = false;
       const queued = state.save.queuedPayload;
       state.save.queuedPayload = null;
@@ -377,22 +528,24 @@
   }
 
   function queueBatterySnapshot(mediaPointer, extent) {
-    if (!state.save.store || !state.save.identity || state.persistenceBlocked ||
+    if (!state.profile?.mediaSupported || !state.save.store || !state.save.identity || state.persistenceBlocked ||
         state.save.status === "unavailable" || extent !== state.save.copyBuffer.length) return;
     state.save.copyBuffer.set(Module.HEAPU8.subarray(mediaPointer, mediaPointer + extent));
     persistBatterySnapshot(Uint8Array.from(state.save.copyBuffer));
   }
 
   async function deleteSelectedSave() {
-    if (deleteSaveButton.disabled || !state.save.recordPresent || !state.save.deleteToken ||
+    if (!state.profile?.mediaSupported || deleteSaveButton.disabled || !state.save.recordPresent || !state.save.deleteToken ||
         !state.save.store || !state.save.identity || state.save.deleteInFlight) return false;
     if (!window.confirm("Delete the saved battery data for this selected game? This cannot be undone.")) {
       return false;
     }
+    const generation = state.generation;
     state.save.deleteInFlight = true;
     updateControls();
     try {
       await state.save.store.delete(state.save.identity, state.save.deleteToken);
+      if (generation !== state.generation) return false;
       state.save.recordPresent = false;
       state.save.expectedRevision = 0;
       state.save.acknowledgedRevision = 0;
@@ -404,6 +557,7 @@
       setSaveStatus("deleted", "Saved battery data for this game was deleted. Start a fresh session when ready.");
       return true;
     } catch (error) {
+      if (generation !== state.generation) return false;
       const status = error?.code === "conflict" || error?.code === "refused"
         ? error.code
         : error?.code === "unavailable" ? "unavailable" : "failed";
@@ -416,12 +570,128 @@
             : "Battery save deletion failed; the saved data remains available.");
       return false;
     } finally {
+      if (generation !== state.generation) return;
       state.save.deleteInFlight = false;
       updateControls();
     }
   }
 
+  function resetSaveStateForProfileChange() {
+    state.persistenceBlocked = false;
+    state.runningWithoutSaving = false;
+    state.save.identity = null;
+    state.save.store = null;
+    state.save.status = "unavailable";
+    state.save.expectedRevision = 0;
+    state.save.acknowledgedRevision = 0;
+    state.save.deleteToken = null;
+    state.save.recordPresent = false;
+    state.save.writeInFlight = false;
+    state.save.deleteInFlight = false;
+    state.save.queuedPayload = null;
+    state.save.copyBuffer = null;
+  }
+
+  function switchProfile(nextIndex) {
+    const previousIndex = state.profile?.index ?? Module._lfweb_selected_profile_index();
+    if (!Number.isSafeInteger(nextIndex) || !PROFILE_CONTRACTS[nextIndex] ||
+        (state.started && !state.stopped)) {
+      profileSelect.value = String(previousIndex);
+      updateControls();
+      return false;
+    }
+    if (nextIndex === previousIndex) {
+      profileSelect.value = String(nextIndex);
+      updateControls();
+      return true;
+    }
+
+    // Old callbacks become inert before any guest, file, or audio resource is released.
+    state.generation += 1;
+    if (state.frameHandle !== null) cancelAnimationFrame(state.frameHandle);
+    state.frameHandle = null;
+    state.pendingFrameCallback = null;
+    state.frameGate = null;
+    const releaseRead = state.activeFileReadRelease;
+    state.activeFileReadRelease = null;
+    state.nextFileReadGate = null;
+    if (releaseRead) releaseRead();
+    state.fileReadPending = false;
+    clearHeldInput();
+    state.inputButtons = 0;
+    retireAllAudio();
+    if (state.audioAnalyser) {
+      try { state.audioAnalyser.disconnect(); } catch {}
+      state.audioAnalyser = null;
+    }
+    if (state.audioContext && state.audioContext.state === "running") {
+      void state.audioContext.suspend();
+    }
+    if (state.guestAlive) {
+      if (Module._lfweb_destroy() !== 1) {
+        state.runtimeError = true;
+        setStatus(RUNTIME_ERROR);
+        updateControls();
+        return false;
+      }
+      state.guestAlive = false;
+    }
+
+    state.started = false;
+    state.paused = false;
+    state.stopped = false;
+    state.runtimeError = false;
+    state.frameAdvancing = false;
+    state.lastLoadAccepted = false;
+    state.loadStatus = -1;
+    state.lastSelection = "profile-changed";
+    state.mediaGeneration = null;
+    state.mediaGenerationChanges = 0;
+    state.mediaExtentBytes = 0;
+    state.mediaIdentityValid = false;
+    resetSaveStateForProfileChange();
+    resetSessionMetrics();
+    fileInput.value = "";
+    clearCanvas();
+
+    const selectStatus = Module._lfweb_select_profile(nextIndex);
+    if (selectStatus !== 0 || !profileMatches() || state.profile?.index !== nextIndex) {
+      const restoreIndex = PROFILE_CONTRACTS[previousIndex] ? previousIndex : 0;
+      profileSelect.value = String(restoreIndex);
+      Module._lfweb_select_profile(restoreIndex);
+      profileMatches();
+      setStatus("The selected profile is unavailable. Choose NTSC or PAL and try again.");
+      updateControls();
+      return false;
+    }
+
+    profileSelect.value = String(nextIndex);
+    canvas.width = state.profile.width;
+    canvas.height = state.profile.height;
+    image = context.createImageData(state.profile.width, state.profile.height, { colorSpace: "srgb" });
+    pixels = image.data;
+    clearCanvas();
+    setStatus(state.profile.mediaSupported
+      ? "NTSC selected. Choose a local .a78 file to begin."
+      : "PAL selected. Battery saves are unavailable for PAL. Choose a local .a78 file to begin.");
+    updateControls();
+    fileInput.focus();
+    return true;
+  }
+
+  function onProfileChange() {
+    const requestedIndex = Number(profileSelect.value);
+    const currentIndex = state.profile?.index ?? Module._lfweb_selected_profile_index();
+    if (state.started && !state.stopped) {
+      profileSelect.value = String(currentIndex);
+      updateControls();
+      return false;
+    }
+    return switchProfile(requestedIndex);
+  }
+
   async function onFileChange() {
+    const generation = state.generation;
     state.selections += 1;
     const selected = fileInput.files && fileInput.files.length === 1
       ? fileInput.files[0]
@@ -433,6 +703,7 @@
     updateControls();
 
     const finishRead = () => {
+      if (generation !== state.generation) return;
       state.fileReadPending = false;
       updateControls();
     };
@@ -458,7 +729,8 @@
       finishRead();
       return;
     }
-    if (selected.size > MAX_CONTENT_BYTES) {
+    const maxContentBytes = state.profile?.maxContentBytes;
+    if (!Number.isSafeInteger(maxContentBytes) || selected.size > maxContentBytes) {
       state.lastSelection = "oversized";
       resetRejectedSelection(FILE_ERROR);
       finishRead();
@@ -471,6 +743,7 @@
       if (readGate) await new Promise(resolve => {
         state.activeFileReadRelease = resolve;
       });
+      if (generation !== state.generation) return;
       state.activeFileReadRelease = null;
       const profileQueriesBeforeRead = Module._lfweb_profile_query_count();
       if (state.reads === 0) {
@@ -485,7 +758,9 @@
       );
       state.reads += 1;
       const bytes = new Uint8Array(await selected.arrayBuffer());
-      if (bytes.length === 0 || bytes.length > MAX_CONTENT_BYTES) {
+      if (generation !== state.generation) return;
+      if (!profileMatches() || !state.profile ||
+          bytes.length === 0 || bytes.length > state.profile.maxContentBytes) {
         state.lastSelection = "size-changed";
         resetRejectedSelection(FILE_ERROR);
         finishRead();
@@ -507,6 +782,7 @@
         finishRead();
         return;
       }
+      state.guestAlive = true;
       state.lastSelection = "loaded";
       resetSessionMetrics();
       state.started = false;
@@ -514,19 +790,27 @@
       state.stopped = false;
       state.runtimeError = false;
       try {
-        await prepareBatteryRestore(bytes);
+        await prepareBatteryRestore(bytes, generation);
       } catch {
+        if (generation !== state.generation) return;
         state.save.store = null;
         state.persistenceBlocked = false;
-        setSaveStatus("unavailable", "File ready. Battery saves are unavailable; this session will not persist.");
-        if (Module._lfweb_copy_media() === 0) state.mediaGeneration = mediaGeneration();
+        if (state.profile?.mediaSupported) {
+          setSaveStatus("unavailable", "File ready. Battery saves are unavailable; this session will not persist.");
+          if (Module._lfweb_copy_media() === 0) state.mediaGeneration = mediaGeneration();
+        } else {
+          state.mediaGeneration = null;
+          setSaveStatus("unavailable", "Battery saves are unavailable for PAL.");
+        }
       }
+      if (generation !== state.generation) return;
       clearCanvas();
       if (state.save.status === "ready") {
         setStatus("File ready. No saved battery data found. Select Start session.");
       }
       finishRead();
     } catch {
+      if (generation !== state.generation) return;
       state.lastSelection = "read-failed";
       resetRejectedSelection(FILE_ERROR);
       finishRead();
@@ -537,6 +821,18 @@
     return {
       ready: state.ready,
       profile_first: state.profileValidated,
+      active_profile_id: state.profile?.profileId ?? null,
+      active_configuration_id: state.profile?.configurationId ?? null,
+      active_video_width: state.profile?.width ?? null,
+      active_video_height: state.profile?.height ?? null,
+      active_frame_rate_numerator: state.profile?.frameRateNumerator ?? null,
+      active_frame_rate_denominator: state.profile?.frameRateDenominator ?? null,
+      active_audio_rate: state.profile
+        ? state.profile.audioRateNumerator / state.profile.audioRateDenominator
+        : null,
+      active_audio_max_samples: state.profile?.maxAudioSamples ?? null,
+      active_input_mask: state.profile?.inputMask ?? null,
+      active_media_supported: state.profile?.mediaSupported ?? false,
       selections: state.selections,
       last_selection: state.lastSelection,
       reads: state.reads,
@@ -571,7 +867,9 @@
       input_transition_calls: Module._lfweb_input_transition_count(),
       audio_frames_produced: state.audioFramesProduced,
       audio_oracle_frames_verified: state.audioOracleFramesVerified,
-      audio_oracle_frames_expected: ORACLE_AUDIO_SAMPLE_COUNTS.length,
+      audio_oracle_frames_expected: state.profile?.index === 1
+        ? ORACLE_AUDIO_SAMPLE_COUNTS_PAL.length
+        : ORACLE_AUDIO_SAMPLE_COUNTS_NTSC.length,
       audio_oracle_last_valid: state.audioOracleLastValid,
       audio_buffer_history: [...state.audioBufferHistory],
       audio_queue_frames: state.audioQueue.length,
@@ -609,16 +907,17 @@
   }
 
   function rawFrame() {
+    const pixelCount = state.profile ? state.profile.width * state.profile.height : 0;
     const pointer = Module._lfweb_video_buffer();
-    return Array.from(Module.HEAPU8.subarray(pointer, pointer + PIXELS));
+    return Array.from(Module.HEAPU8.subarray(pointer, pointer + pixelCount));
   }
 
   function canvasPixels() {
-    return Array.from(context.getImageData(0, 0, WIDTH, HEIGHT).data);
+    return Array.from(context.getImageData(0, 0, canvas.width, canvas.height).data);
   }
 
   function canvasBlank() {
-    const rgba = context.getImageData(0, 0, WIDTH, HEIGHT).data;
+    const rgba = context.getImageData(0, 0, canvas.width, canvas.height).data;
     const backgroundAlpha = rgba[3];
     if (backgroundAlpha !== 0 && backgroundAlpha !== 255) return false;
     for (let at = 0; at < rgba.length; at += 4) {
@@ -652,22 +951,27 @@
   function heldButtonMask() {
     let buttons = 0;
     for (const key of heldKeys) buttons |= KEY_BUTTONS.get(key) ?? 0;
-    return buttons;
+    const offeredMask = state.profile?.index === 1
+      ? BROWSER_INPUT_MASK_PAL
+      : BROWSER_INPUT_MASK_NTSC;
+    return buttons & offeredMask & (state.profile?.inputMask ?? 0);
   }
 
-  function createRationalFrameGate() {
+  function createRationalFrameGate(profile = state.profile) {
     let nextDeadline = null;
     return {
       due(timestampMs) {
-        if (!Number.isFinite(timestampMs) || timestampMs < 0) return false;
-        const now = BigInt(Math.round(timestampMs * 1000)) * FRAME_DENOMINATOR;
+        if (!profile || !Number.isFinite(timestampMs) || timestampMs < 0) return false;
+        const rateNumerator = BigInt(profile.frameRateNumerator);
+        const frameStepScaledMicroseconds = BigInt(profile.frameRateDenominator) * 1000000n;
+        const now = BigInt(Math.round(timestampMs * 1000)) * rateNumerator;
         if (nextDeadline === null) nextDeadline = now;
         if (now < nextDeadline) return false;
         // Carry the rational phase forward. If we missed deadlines, resume one interval
         // after this callback instead of running catch-up work.
-        const followingDeadline = nextDeadline + FRAME_STEP_SCALED_MICROSECONDS;
+        const followingDeadline = nextDeadline + frameStepScaledMicroseconds;
         nextDeadline = followingDeadline <= now
-          ? now + FRAME_STEP_SCALED_MICROSECONDS
+          ? now + frameStepScaledMicroseconds
           : followingDeadline;
         return true;
       },
@@ -678,12 +982,12 @@
     const gate = createRationalFrameGate();
     const timestamps = [0, 10, 17, 20, 34];
     const due = timestamps.map(timestamp => gate.due(timestamp));
-    const displayGate = createRationalFrameGate();
+    const displayGate = createRationalFrameGate(state.profile);
     let displayAdvances = 0;
     for (let index = 0; index <= 60; index += 1) {
       if (displayGate.due(index * 1000 / 60)) displayAdvances += 1;
     }
-    const delayedGate = createRationalFrameGate();
+    const delayedGate = createRationalFrameGate(state.profile);
     const delayedOnce = delayedGate.due(0) && delayedGate.due(100);
     const delayedNext = delayedGate.due(100.01);
     let busy = false;
@@ -723,35 +1027,48 @@
   }
 
   function audioSampleCountMatches(frameIndex, sampleCount, generatedFixture = true) {
-    if (!Number.isInteger(sampleCount) || sampleCount <= 0 || sampleCount > 801) return false;
-    if (generatedFixture && frameIndex < ORACLE_AUDIO_SAMPLE_COUNTS.length) {
-      return sampleCount === ORACLE_AUDIO_SAMPLE_COUNTS[frameIndex];
+    const profile = state.profile;
+    if (!profile || !Number.isInteger(sampleCount) || sampleCount <= 0 ||
+        sampleCount > profile.maxAudioSamples) return false;
+    const oracleCounts = profile.index === 1
+      ? ORACLE_AUDIO_SAMPLE_COUNTS_PAL
+      : ORACLE_AUDIO_SAMPLE_COUNTS_NTSC;
+    if (generatedFixture && frameIndex < oracleCounts.length) {
+      return sampleCount === oracleCounts[frameIndex];
     }
     return true;
   }
 
   function audioOracleRequired(frameIndex, generatedFixture = true) {
+    const oracleCounts = state.profile?.index === 1
+      ? ORACLE_AUDIO_SAMPLE_COUNTS_PAL
+      : ORACLE_AUDIO_SAMPLE_COUNTS_NTSC;
     return generatedFixture && Number.isInteger(frameIndex) && frameIndex >= 0 &&
-      frameIndex < ORACLE_AUDIO_SAMPLE_COUNTS.length;
+      frameIndex < oracleCounts.length;
   }
 
   function audioOracleProbe() {
+    const oracleCounts = state.profile?.index === 1
+      ? ORACLE_AUDIO_SAMPLE_COUNTS_PAL
+      : ORACLE_AUDIO_SAMPLE_COUNTS_NTSC;
+    const startupSamples = state.profile?.index === 1 ? 960 : 54;
+    const maxSamples = state.profile?.maxAudioSamples ?? 801;
     return {
-      oracle_frames_expected: ORACLE_AUDIO_SAMPLE_COUNTS.length,
+      oracle_frames_expected: oracleCounts.length,
       generated_first_frame_requires_oracle: audioOracleRequired(0),
-      generated_last_frame_requires_oracle: audioOracleRequired(ORACLE_AUDIO_SAMPLE_COUNTS.length - 1),
-      generated_following_frame_skips_oracle: !audioOracleRequired(ORACLE_AUDIO_SAMPLE_COUNTS.length),
+      generated_last_frame_requires_oracle: audioOracleRequired(oracleCounts.length - 1),
+      generated_following_frame_skips_oracle: !audioOracleRequired(oracleCounts.length),
       generic_first_frame_skips_oracle: !audioOracleRequired(0, false),
-      startup_count_valid: audioSampleCountMatches(0, 54),
-      changed_startup_count_rejected: !audioSampleCountMatches(0, 55),
+      startup_count_valid: audioSampleCountMatches(0, startupSamples),
+      changed_startup_count_rejected: !audioSampleCountMatches(0, startupSamples + 1),
       steady_800_valid: audioSampleCountMatches(15, 800),
       steady_801_valid: audioSampleCountMatches(15, 801),
-      changed_steady_count_rejected: !audioSampleCountMatches(15, 802),
+      changed_steady_count_rejected: !audioSampleCountMatches(15, maxSamples + 1),
       generic_first_54_valid: audioSampleCountMatches(0, 54, false),
       generic_first_800_valid: audioSampleCountMatches(0, 800, false),
-      generic_first_801_valid: audioSampleCountMatches(0, 801, false),
+      generic_first_801_valid: audioSampleCountMatches(0, maxSamples, false),
       generic_first_zero_rejected: !audioSampleCountMatches(0, 0, false),
-      generic_first_overflow_rejected: !audioSampleCountMatches(0, 802, false),
+      generic_first_overflow_rejected: !audioSampleCountMatches(0, maxSamples + 1, false),
     };
   }
 
@@ -792,7 +1109,11 @@
   }
 
   function queuePublicAudio(audio) {
-    if (!audio || audio.state !== "running" || audio.sampleRate !== 48000) {
+    const profile = state.profile;
+    const sampleRate = profile
+      ? profile.audioRateNumerator / profile.audioRateDenominator
+      : 0;
+    if (!profile || !audio || audio.state !== "running" || audio.sampleRate !== sampleRate) {
       throw new Error("audio context is not running at the profile rate");
     }
     const frameIndex = state.audioFramesProduced;
@@ -815,8 +1136,8 @@
 
     const pointer = Module._lfweb_audio_buffer();
     const samples = Module.HEAP16.slice(pointer >>> 1, (pointer >>> 1) + sampleCount);
-    const buffer = audio.createBuffer(1, samples.length, 48000);
-    if (buffer.sampleRate !== 48000 || buffer.numberOfChannels !== 1 ||
+    const buffer = audio.createBuffer(profile.audioChannels, samples.length, sampleRate);
+    if (buffer.sampleRate !== sampleRate || buffer.numberOfChannels !== profile.audioChannels ||
         buffer.length !== sampleCount) {
       throw new Error("browser created an AudioBuffer outside the profile format");
     }
@@ -826,7 +1147,7 @@
     }
 
     while (state.audioQueue.length >= 4 ||
-        audioQueueSamples() + sampleCount > 3204) {
+        audioQueueSamples() + sampleCount > 4 * profile.maxAudioSamples) {
       retireAudioEntry(state.audioQueue[0]);
     }
     const source = audio.createBufferSource();
@@ -874,6 +1195,11 @@
   function advanceGuestFrame() {
     if (state.frameAdvancing || !state.started || state.paused || state.stopped ||
         !state.audioContext || state.audioContext.state !== "running") return false;
+    if (!profileMatches() || !state.profile) throw new Error("selected profile is unavailable before guest advance");
+    const profile = state.profile;
+    if ((state.inputButtons & ~profile.inputMask) !== 0) {
+      throw new Error("browser input exceeded the selected profile mask");
+    }
     state.frameAdvancing = true;
     try {
       const before = Module._lfweb_progress();
@@ -883,33 +1209,35 @@
           Module._lfweb_last_sampled_buttons() !== state.inputButtons) {
         throw new Error("public guest frame failed validation");
       }
-      const mediaCopyStart = performance.now();
-      const mediaStatus = Module._lfweb_copy_media();
-      const mediaCopyDuration = performance.now() - mediaCopyStart;
-      state.mediaCopyCalls += 1;
-      state.mediaCopyDurationTotalMs += mediaCopyDuration;
-      state.mediaCopyDurationMaxMs = Math.max(
-        state.mediaCopyDurationMaxMs, mediaCopyDuration,
-      );
-      if (mediaStatus !== 0) {
-        state.mediaCopyFailures += 1;
-        throw new Error("public battery media copy failed");
+      if (profile.mediaSupported) {
+        const mediaCopyStart = performance.now();
+        const mediaStatus = Module._lfweb_copy_media();
+        const mediaCopyDuration = performance.now() - mediaCopyStart;
+        state.mediaCopyCalls += 1;
+        state.mediaCopyDurationTotalMs += mediaCopyDuration;
+        state.mediaCopyDurationMaxMs = Math.max(
+          state.mediaCopyDurationMaxMs, mediaCopyDuration,
+        );
+        if (mediaStatus !== 0) {
+          state.mediaCopyFailures += 1;
+          throw new Error("public battery media copy failed");
+        }
+        const mediaExtent = Module._lfweb_media_extent();
+        const mediaIdentityPointer = Module._lfweb_media_identity_buffer();
+        const mediaIdentityValid = matchesBatteryMediaIdentity(mediaIdentityPointer);
+        const nextMediaGeneration = mediaGeneration();
+        const mediaChanged = state.mediaGeneration !== null &&
+          state.mediaGeneration !== nextMediaGeneration;
+        state.mediaCopyBytes += mediaExtent;
+        state.mediaExtentBytes = mediaExtent;
+        if (mediaChanged) state.mediaGenerationChanges += 1;
+        state.mediaGeneration = nextMediaGeneration;
+        state.mediaIdentityValid = mediaIdentityValid;
+        if (mediaExtent !== 34816 || !mediaIdentityValid) {
+          throw new Error("public battery media identity or extent failed validation");
+        }
+        if (mediaChanged) queueBatterySnapshot(Module._lfweb_media_buffer(), mediaExtent);
       }
-      const mediaExtent = Module._lfweb_media_extent();
-      const mediaIdentityPointer = Module._lfweb_media_identity_buffer();
-      const mediaIdentityValid = matchesBatteryMediaIdentity(mediaIdentityPointer);
-      const nextMediaGeneration = mediaGeneration();
-      const mediaChanged = state.mediaGeneration !== null &&
-        state.mediaGeneration !== nextMediaGeneration;
-      state.mediaCopyBytes += mediaExtent;
-      state.mediaExtentBytes = mediaExtent;
-      if (mediaChanged) state.mediaGenerationChanges += 1;
-      state.mediaGeneration = nextMediaGeneration;
-      state.mediaIdentityValid = mediaIdentityValid;
-      if (mediaExtent !== 34816 || !mediaIdentityValid) {
-        throw new Error("public battery media identity or extent failed validation");
-      }
-      if (mediaChanged) queueBatterySnapshot(Module._lfweb_media_buffer(), mediaExtent);
       copyAndRenderFrame();
       queuePublicAudio(state.audioContext);
       state.inputSamples.push(Module._lfweb_last_sampled_buttons());
@@ -947,7 +1275,7 @@
   }
 
   function beginGuestLoop() {
-    state.frameGate = createRationalFrameGate();
+    state.frameGate = createRationalFrameGate(state.profile);
     state.paused = false;
     state.generation += 1;
     scheduleGuestFrame(state.generation);
@@ -1009,6 +1337,7 @@
       return false;
     }
 
+    state.guestAlive = false;
     state.stopped = true;
     state.lastLoadAccepted = false;
     clearCanvas();
@@ -1039,10 +1368,11 @@
   }
 
   async function onStart(event, allowNonPersistentStart = false) {
+    let generation = state.generation;
     state.startAttempts += 1;
     const startingWithoutSaving = allowNonPersistentStart && state.persistenceBlocked;
     const resumingWithoutSaving = state.runningWithoutSaving && state.started && state.paused;
-    if (!event.isTrusted || !navigator.userActivation?.isActive ||
+    if (!profileMatches() || !state.profile || !event.isTrusted || !navigator.userActivation?.isActive ||
         !state.lastLoadAccepted || (state.persistenceBlocked && !startingWithoutSaving && !resumingWithoutSaving) || state.stopped) {
       setStatus("Select a valid game before starting a session.");
       return;
@@ -1069,8 +1399,10 @@
       } else {
         resume = audio.resume();
       }
-      if (audio.sampleRate !== 48000) throw new Error("audio context rate differs from the profile");
+      const sampleRate = state.profile.audioRateNumerator / state.profile.audioRateDenominator;
+      if (audio.sampleRate !== sampleRate) throw new Error("audio context rate differs from the profile");
       await resume;
+      if (generation !== state.generation) return;
       state.audioResumePending = false;
       if (audio.state !== "running") throw new Error("audio context did not enter running state");
       connectAudioGraph(audio);
@@ -1078,26 +1410,32 @@
         state.started = true;
         state.paused = false;
         state.stopped = false;
+        beginGuestLoop();
+        generation = state.generation;
         if (!advanceGuestFrame()) throw new Error("public guest advance failed");
         state.lifecycle.push("started");
       } else if (state.paused) {
+        beginGuestLoop();
+        generation = state.generation;
         state.lifecycle.push("resumed");
       }
-      beginGuestLoop();
       updateControls();
       canvas.focus();
       if (state.runningWithoutSaving) setStatus("Running without battery saving.");
       else if (state.save.writeInFlight) setStatus("Running. Battery save is in progress.");
       else setStatus("Running.");
     } catch {
+      if (generation !== state.generation) return;
       state.audioResumePending = false;
       pauseGuestLoop();
+      generation = state.generation;
       clearHeldInput();
       state.started = wasStarted;
       state.paused = wasStarted;
       retireAllAudio();
       if (state.audioContext && state.audioContext.state === "running") {
         try { await state.audioContext.suspend(); } catch {}
+        if (generation !== state.generation) return;
       }
       state.lifecycle.push(wasStarted ? "resume-failed" : "start-failed");
       setStatus(wasStarted ? RESUME_ERROR : START_ERROR);
@@ -1158,6 +1496,7 @@
   window.addEventListener("pagehide", onPageHide);
   window.addEventListener("pageshow", onPageShow);
   fileInput.addEventListener("change", () => { void onFileChange(); });
+  profileSelect.addEventListener("change", onProfileChange);
   startButton.addEventListener("click", event => { void onStart(event); });
   startWithoutSavingButton.addEventListener("click", event => { void onStart(event, true); });
   pauseButton.addEventListener("click", onPause);
@@ -1185,7 +1524,9 @@
       if (!profileMatches()) throw new Error("the exact profile is unavailable");
       state.initializeProfileQueries = Module._lfweb_profile_query_count();
       state.ready = true;
+      profileSelect.value = String(state.profile.index);
       state.profileValidated = false;
+      updateControls();
     },
     report,
     holdNextFileRead() {
