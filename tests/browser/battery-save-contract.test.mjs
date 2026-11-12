@@ -262,6 +262,7 @@ class FakeAudioContext {
     this.listeners = new Map();
     this.resumeCalls = 0;
     this.suspendCalls = 0;
+    this.startedAudioTimes = [];
   }
 
   async resume() {
@@ -303,7 +304,13 @@ class FakeAudioContext {
     };
   }
   createBufferSource() {
-    return { connect() {}, start() {}, stop() {}, disconnect() {}, onended: null };
+    return {
+      connect() {},
+      start: when => this.startedAudioTimes.push(when),
+      stop() {},
+      disconnect() {},
+      onended: null,
+    };
   }
 }
 
@@ -944,6 +951,45 @@ test("profile change invalidates an unresolved file read before it can load cont
   assert.equal(harness.bridge._lfweb_content_loaded(), 0);
   assert.equal(harness.bridge._lfweb_advance_call_count(), 0);
   assert.equal(harness.window.LibFuturoHost.report().last_selection, "profile-changed");
+});
+
+test("rejected metadata retains ownership so the prior loaded guest is destroyed on switch", async () => {
+  const harness = makeHarness({ generatedFixtureLoaded: false });
+  await loadContent(harness);
+  harness.bridge._test_set_profile_video_width(321);
+  beginContentSelection(harness, Uint8Array.of(6, 5, 4));
+  await waitForHost(harness, selectionFinished, "invalid replacement metadata");
+  assert.equal(harness.window.LibFuturoHost.report().last_selection, "profile-refused");
+  assert.equal(harness.bridge._test_destroy_calls(), 0,
+    "refusing a file must not pretend the still-loaded C guest was destroyed");
+  harness.bridge._test_set_profile_video_width(320);
+  chooseProfile(harness, 1);
+  assert.equal(harness.bridge._test_destroy_calls(), 1,
+    "profile cleanup still owns and destroys the prior loaded guest exactly once");
+});
+
+test("NTSC to PAL round trip starts with fresh profile cadence and audio state", async () => {
+  const harness = makeHarness({ generatedFixtureLoaded: false });
+  await loadContent(harness);
+  harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  await waitForHost(harness, host => host.started && host.progress === 1, "NTSC round-trip first frame");
+  assert.equal(harness.window.LibFuturoHost.report().audio_buffer_history[0].length, 54);
+  harness.audioControls.contexts.at(-1).currentTime = 10;
+  harness.elements.get("#stop-session").dispatch("click");
+  chooseProfile(harness, 1);
+  assert.equal(harness.window.LibFuturoHost.report().audio_buffer_history.length, 0,
+    "profile change clears old NTSC sample history");
+  assert.equal(harness.window.LibFuturoHost.report().audio_queue_frames, 0,
+    "profile change retires the old queued audio sources");
+  await loadContent(harness, Uint8Array.of(3, 2, 1));
+  harness.elements.get("#start-session").dispatch("click", { isTrusted: true });
+  await waitForHost(harness, host => host.started && host.progress === 1, "fresh PAL first frame");
+  assert.equal(harness.window.LibFuturoHost.report().audio_buffer_history[0].length, 960,
+    "a PAL round trip begins at its first rational audio interval");
+  assert.equal(harness.audioControls.contexts.at(-1).startedAudioTimes[0], 0,
+    "new profile audio starts from its new context clock, not the retired context time");
+  assert.equal(harness.window.LibFuturoHost.report().active_frame_rate_numerator, 3546894);
+  assert.equal(harness.window.LibFuturoHost.report().active_frame_rate_denominator, 71051);
 });
 
 test("stale content digest cannot create an NTSC store after a PAL switch", async () => {
