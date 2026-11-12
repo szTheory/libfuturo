@@ -530,9 +530,14 @@ test("destroy clears per-session audio and generated-fixture diagnostics", () =>
   const destroy = consumerCSource.match(
     /EMSCRIPTEN_KEEPALIVE int lfweb_destroy\(void\) \{([\s\S]*?)\n\}/,
   )?.[1];
+  const cleanup = consumerCSource.match(
+    /static void clear_profile_session_data\(void\) \{([\s\S]*?)\n\}/,
+  )?.[1];
   assert.ok(destroy, "consumer destroy implementation exists");
-  assert.match(destroy, /g_last_audio_samples\s*=\s*0U;/);
-  assert.match(destroy, /g_loaded_generated_fixture\s*=\s*0;/);
+  assert.ok(cleanup, "shared profile/session cleanup exists");
+  assert.match(destroy, /clear_profile_session_data\(\);/);
+  assert.match(cleanup, /g_last_audio_samples\s*=\s*0U;/);
+  assert.match(cleanup, /g_loaded_generated_fixture\s*=\s*0;/);
 });
 
 test("generated media keeps strict PCM counts while other media uses profile bounds", async () => {

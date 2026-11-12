@@ -47,6 +47,8 @@ test("active profile bounds drive storage, result validation, and controller inp
   assertContains(advance, /g_selected_profile\.video_height/, "video height must follow the selected descriptor");
   assertContains(advance, /g_selected_profile\.max_audio_samples_per_call/, "audio bounds must follow the selected descriptor");
   assertContains(advance, /g_selected_profile\.min_video_stride_bytes/, "video stride must follow the selected descriptor");
+  assertContains(advance, /buttons\s*&\s*~g_selected_profile\.input_mask/,
+    "advance input must stay within the public selected mask");
   const input = section("EMSCRIPTEN_KEEPALIVE int lfweb_set_input",
     "EMSCRIPTEN_KEEPALIVE int lfweb_output_valid");
   assertContains(input, /g_selected_profile\.input_mask/, "input validation must use the public selected mask");
@@ -86,8 +88,11 @@ test("installed identity names both ordered pairs and stages the PAL oracle", ()
     /libfuturo_web_CONFIGURATION_IDS[\s\S]*?muhtari-ntsc-battery-diagnostic;muhtari-pal-joystick-default/,
     "consumer must verify both ordered configurations");
   assertContains(consumer,
-    /profile_configurations:[\s\S]*?muhtari-ntsc-v2[\s\S]*?muhtari-pal-v1/,
+    /profile_configurations/,
     "positive installed identity must report both exact pairs");
+  assertContains(consumer,
+    /profile\.profile_id,\s*profile\.effective_configuration_id,\s*pal_profile\.profile_id,\s*pal_profile\.effective_configuration_id/,
+    "the positive report must use both successfully queried public descriptors");
   assertContains(packageScript,
     /cp \/src\/tests\/installed-consumer\/muhtari_pal_oracle\.h/,
     "installed consumer build must stage the PAL oracle header");

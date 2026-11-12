@@ -400,6 +400,7 @@ docker run --rm --platform "$SDK_PLATFORM" \
       fi
       cp /src/tests/installed-consumer/muhtari_fixture.h /work/consumer-source/muhtari_fixture.h
       cp /src/tests/installed-consumer/muhtari_oracle.h /work/consumer-source/muhtari_oracle.h
+      cp /src/tests/installed-consumer/muhtari_pal_oracle.h /work/consumer-source/muhtari_pal_oracle.h
       mkdir -p /work/installed-macos-host
       cp /src/tests/installed-macos-host/MUHTARI-PALETTE-NOTICES.md /work/installed-macos-host/MUHTARI-PALETTE-NOTICES.md
       rm -rf /work/build

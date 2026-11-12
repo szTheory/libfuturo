@@ -36,6 +36,13 @@ if(NOT "${libfuturo_web_CORE_VERSION}" STREQUAL "${EXPECTED_MUHTARI_VERSION}" OR
    NOT "${libfuturo_web_SOURCE_REVISION}" STREQUAL "${EXPECTED_LIBFUTURO_SOURCE_REVISION}")
   message(FATAL_ERROR "Installed browser package identity differs from the selected route")
 endif()
+if(NOT "${libfuturo_web_PROFILE_IDS}" STREQUAL
+       "muhtari-ntsc-v2;muhtari-pal-v1" OR
+   NOT "${libfuturo_web_CONFIGURATION_IDS}" STREQUAL
+       "muhtari-ntsc-battery-diagnostic;muhtari-pal-joystick-default")
+  message(FATAL_ERROR
+    "Installed browser package profile/configuration set is missing or out of order")
+endif()
 string(LENGTH "${EXPECTED_FIXTURE_SHA256}" _fixture_digest_length)
 if(NOT _fixture_digest_length EQUAL 64 OR
    NOT EXPECTED_FIXTURE_SHA256 MATCHES "^[0-9a-f]+$")
