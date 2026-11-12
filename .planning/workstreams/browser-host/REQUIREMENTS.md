@@ -10,7 +10,7 @@
 
 - [ ] **BUILD-04**: The relocated browser package pins released Muhtari v0.12.0/API 8 and declares the exact supported profile/configuration set: `muhtari-ntsc-v2` with `muhtari-ntsc-battery-diagnostic`, and `muhtari-pal-v1` with `muhtari-pal-joystick-default`; package/build identity binds that ordered set.
 - [ ] **HOST-06**: A browser user can explicitly select NTSC or PAL through a visibly labeled native control that defaults to NTSC; the selected profile/configuration is validated through the public API before content bytes are read or the guest advances, and a profile change cannot reuse stale session state.
-- [ ] **HOST-07**: The selected PAL session renders the complete 320×292 INDEX8 output, advances at the exact 3,546,894/71,051 frame cadence, and emits bounded 48 kHz mono S16 audio with a 962-sample maximum; output, timing, and audio are driven by the validated PAL profile, while the existing NTSC host behavior remains intact.
+- [ ] **HOST-07**: The selected PAL session renders the complete 320×292 INDEX8 output through the exact released PAL RGB palette, advances at the exact 3,546,894/71,051 frame cadence, and emits bounded 48 kHz mono S16 audio with a 962-sample maximum; output, timing, and audio are driven by the validated PAL profile, while the existing NTSC host behavior remains intact. An automated pixel oracle checks PAL color mapping against the pinned table.
 - [ ] **HOST-08**: PAL browser sessions visibly report battery saves as unsupported, keep save controls unavailable, and make no media-copy or IndexedDB calls; machine snapshots remain unsupported.
 
 ### Save Compatibility
