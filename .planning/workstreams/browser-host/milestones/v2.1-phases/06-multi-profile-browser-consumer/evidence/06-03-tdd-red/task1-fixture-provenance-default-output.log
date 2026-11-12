@@ -1,0 +1,32 @@
+✖ binds the licensed battery fixture to the current core without changing its own provenance (2.11375ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 68.204875
+
+✖ failing tests:
+
+test at tests/browser/qualification.test.mjs:560:1
+✖ binds the licensed battery fixture to the current core without changing its own provenance (2.11375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'd58f125297c4d63a7a8108112a5eafff6f53a76a'
+  - '363b2e338f69ad7a71c4c7df93f76eea6e6fed0a'
+  
+      at TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:562:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'd58f125297c4d63a7a8108112a5eafff6f53a76a',
+    expected: '363b2e338f69ad7a71c4c7df93f76eea6e6fed0a',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

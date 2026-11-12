@@ -1,0 +1,36 @@
+TAP version 13
+# Subtest: binds the licensed battery fixture to the current core without changing its own provenance
+not ok 1 - binds the licensed battery fixture to the current core without changing its own provenance
+  ---
+  duration_ms: 1.89
+  type: 'test'
+  location: '$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:560:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'd58f125297c4d63a7a8108112a5eafff6f53a76a'
+    - '363b2e338f69ad7a71c4c7df93f76eea6e6fed0a'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: '363b2e338f69ad7a71c4c7df93f76eea6e6fed0a'
+  actual: 'd58f125297c4d63a7a8108112a5eafff6f53a76a'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/qualification.test.mjs:562:10)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.start (node:internal/test_runner/test:1262:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 57.7835

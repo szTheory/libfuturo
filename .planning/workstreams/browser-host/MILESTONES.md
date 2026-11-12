@@ -1,10 +1,18 @@
 # Milestones
 
-## v2.1 PAL Playback in the Browser Host (In progress: 2026-11-12)
+## v2.1 PAL Playback in the Browser Host (Completed: 2026-11-12; no software release)
 
-**Planned:** Phases 6–7; seven requirements, all pending.
+**Phases completed:** 2 phases, 6 plans, 10 tasks
 
-**Selected outcome:** One released Muhtari v0.12.0/API 8 browser artifact with explicit NTSC/PAL selection, profile-correct output and save availability, old-build NTSC save refusal/preservation, and strict pinned-Chrome qualification. See the [active roadmap](ROADMAP.md) and [research synthesis](research/v2.1-browser-pal/SUMMARY.md). Hosted execution remains gated on exact authorized source/ref/workflow binding; no software release is selected.
+**Key accomplishments:**
+- Muhtari v0.12.0 browser package identity now binds the ordered NTSC/PAL profiles and compiles a guarded profile-aware C consumer.
+- Muhtari’s released PAL profile now drives the browser raster, rational audio cadence and capability boundary, with stale session work retired on profile changes.
+- The final-source installed-consumer route passes all eight pinned-Chrome scenarios on the first attempt, including PAL output, NTSC save persistence, and old-build save refusal/preservation/deletion/restore.
+- Each browser scenario now proves which profile it exercised, with strict validation and privacy-safe aggregate reporting.
+- The installed browser host now proves old-build save refusal, real no-save play, selected-only deletion, and current-build save restoration at zero guest progress.
+- The browser guide now matches the exact profile and save contract, and the final committed source passes the complete local Chrome qualification route.
+
+**Delivery boundary:** This closes the OpenGSD planning milestone only. No software tag, release, publication, hosted CI pass, or branch-protection pass is claimed.
 
 ---
 

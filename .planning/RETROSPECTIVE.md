@@ -231,6 +231,45 @@
 
 ---
 
+## Milestone: v2.1 — PAL Playback in the Browser Host
+
+**Completed:** 2026-11-12 (OpenGSD planning milestone; no software release)
+**Phases:** 2 | **Plans:** 6 | **Tasks:** 10 | **Sessions:** not tracked
+
+### What Was Built
+- One relocated Muhtari v0.12.0/API 8 browser package fingerprints the ordered NTSC/PAL profile set and validates both through the public C consumer.
+- A native selector drives profile-specific raster, cadence, input, audio and save availability; profile switches retire stale work and clear session state.
+- The pinned-Chrome route proves PAL pixels/timing/audio, unsupported PAL persistence, historical NTSC save refusal and preservation, explicit no-save/deletion choices, and current-build save restore after reload.
+- Strict evidence binds source, package, selected profile, fixtures, browser, served assets and results; the browser guide reflects the measured scope.
+
+### What Worked
+- The relocated consumer and pinned browser supplied end-to-end evidence for the actual C/Wasm boundary rather than relying on controlled host mocks.
+- The asynchronous content-read race was isolated with a focused scenario before the single final eight-scenario route.
+- Integration and security reviews reused the exact validated source and preserved reports without repeating the expensive route.
+- Local and hosted evidence remained clearly distinct; no unsupported release or cross-platform claim was introduced.
+
+### What Was Inefficient
+- Phase 6's report fingerprint became stale after Phase 7 changed shared host files and needed a supported verifier refresh; freeze shared changes before final phase verification where possible.
+- The initial content scenario treated `last_selection == "loaded"` as settled before the restore lookup and read-finally cleanup completed. Waiting for `file_read_pending == false` removed the harness race and proved the saved/no-save control was ready before interaction.
+- The milestone close initially inherited an outdated one-line Phase 6 summary in its generated accomplishment list. The archive entry was corrected to describe the final route; future closeouts should compare generated one-liners to the latest phase state.
+
+### Patterns Established
+- Bind package capability sets separately from the profile exercised by each runtime scenario.
+- Wait on explicit async settlement before interacting with stateful browser controls.
+- Keep verifier, integration and security records source-bound, and retain full local route reports under ignored build output.
+- Record hosted source/ref and branch-protection gaps without letting them block independent local development.
+
+### Key Lessons
+1. A UI status can announce a successful substep before its asynchronous operation settles; expose and assert a separate settlement signal in browser automation.
+2. Reverify shared consumers against the final cross-phase source, not only the phase where they were first implemented.
+3. Treat OpenGSD completion as planning archival, not as a software release; report local Chrome evidence without implying hosted qualification.
+4. At a milestone boundary, continue with the next unblocked project-owned outcome and keep independent external gates visible in their own workstreams.
+
+### Cost Observations
+- Model mix and session count: not tracked consistently.
+- Plan execution: 6 plans, 10 tasks. The final local canonical browser route took about 152 seconds; the 361-test browser contract group took 13.85 seconds.
+- No hosted run was available to establish a recurring CI bottleneck. The single local route did not justify a new dependency, cache, shard, retry, timeout or workflow job.
+
 ## Cross-Milestone Trends
 
 ### Process Evolution

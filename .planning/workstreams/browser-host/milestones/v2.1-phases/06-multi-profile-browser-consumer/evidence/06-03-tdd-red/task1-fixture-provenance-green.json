@@ -1,0 +1,10 @@
+{
+  "command": "node --test --test-reporter=tap --test-name-pattern='binds the licensed battery fixture' tests/browser/qualification.test.mjs",
+  "exitCode": 0,
+  "output": "TAP version 13\n# Subtest: binds the licensed battery fixture to the current core without changing its own provenance\nok 1 - binds the licensed battery fixture to the current core without changing its own provenance\n  ---\n  duration_ms: 16.991375\n  type: 'test'\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 224.545583\n",
+  "targetTest": "binds the licensed battery fixture to the current core without changing its own provenance",
+  "targetFile": "tests/browser/qualification.test.mjs",
+  "expected": "current core revision matches package while original fixture commit, manifest, digest, byte count, and license remain unchanged",
+  "actual": "pass",
+  "semanticAssessment": "The same named regression now passes with the fixture core source revision synchronized to the moved package; all independent fixture provenance assertions remain exact."
+}

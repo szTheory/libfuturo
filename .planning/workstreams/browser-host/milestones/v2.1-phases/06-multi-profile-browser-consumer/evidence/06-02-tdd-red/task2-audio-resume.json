@@ -1,0 +1,10 @@
+{
+  "command": "node --test --test-name-pattern=\"a pending AudioContext resume cannot start the old guest after profile change\" --test-reporter=tap tests/browser/battery-save-contract.test.mjs",
+  "exitCode": 1,
+  "output": "TAP version 13\n# Subtest: a pending AudioContext resume cannot start the old guest after profile change\nnot ok 1 - a pending AudioContext resume cannot start the old guest after profile change\n  ---\n  duration_ms: 15.0815\n  type: 'test'\n  location: '$HOME/projects/libfuturo/tests/browser/battery-save-contract.test.mjs:1014:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    the stale resume is retired after its promise settles\n    + actual - expected\n    \n    + 'running'\n    - 'suspended'\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: 'suspended'\n  actual: 'running'\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file://$HOME/projects/libfuturo/tests/browser/battery-save-contract.test.mjs:1031:10)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 0\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 109.020292\n",
+  "targetTest": "a pending AudioContext resume cannot start the old guest after profile change",
+  "targetFile": "tests/browser/battery-save-contract.test.mjs",
+  "expected": "After a profile change, the prior AudioContext resume must be retired and cannot remain attached or running.",
+  "actual": "The target assertion fails because the stale resume leaves the prior AudioContext running.",
+  "semanticAssessment": "The named behavior test executes and fails at the planned stale-resume state assertion after profile selection; setup and test loading succeed."
+}
