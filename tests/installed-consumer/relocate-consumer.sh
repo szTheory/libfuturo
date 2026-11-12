@@ -412,6 +412,9 @@ fi
 if [ "$HOST_MODE" -eq 1 ]; then
   /bin/mkdir -p "$HOST_CONSUMER_SOURCE"
   /bin/cp -R "$ROOT_DIR/tests/installed-macos-host/." "$HOST_CONSUMER_SOURCE/"
+  /bin/mkdir -p "$HOST_CONSUMER_SOURCE/src/macos-host"
+  /bin/cp -R "$ROOT_DIR/src/macos-host/." \
+    "$HOST_CONSUMER_SOURCE/src/macos-host/"
   if [ ! -f "$HOST_CONSUMER_SOURCE/MUHTARI-PALETTE-NOTICES.md" ] ||
      ! grep -Fq 'd5fd241e3f4d701d73867cc2e465c56a6fe6793d' \
        "$HOST_CONSUMER_SOURCE/MUHTARI-PALETTE-NOTICES.md" ||
@@ -676,6 +679,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
       "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
       "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
       -S "$HOST_CONSUMER_SOURCE" -B "$HOST_CONSUMER_BUILD" \
+      -DLF_MACOS_HOST_SOURCE_ROOT="$HOST_CONSUMER_SOURCE/src/macos-host" \
       -DEXPECTED_INSTALL_PREFIX="$MOVED_PREFIX" \
       -DMUHTARI_FIXTURE_PATH="$MUHTARI_FIXTURE_PATH" \
       -DMUHTARI_ORACLE_INCLUDE_DIR="$HOST_CONSUMER_SOURCE" \

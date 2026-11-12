@@ -121,11 +121,17 @@ find_library(AVFAUDIO_FRAMEWORK AVFAudio REQUIRED)
 find_library(APPLICATIONSERVICES_FRAMEWORK ApplicationServices REQUIRED)
 find_program(CODESIGN_EXECUTABLE codesign REQUIRED)
 
-include("${CMAKE_CURRENT_SOURCE_DIR}/../../src/macos-host/CMakeLists.txt")
+if(NOT DEFINED LF_MACOS_HOST_SOURCE_ROOT OR
+   LF_MACOS_HOST_SOURCE_ROOT STREQUAL "")
+  get_filename_component(LF_MACOS_HOST_SOURCE_ROOT
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/macos-host" ABSOLUTE)
+endif()
+include("${LF_MACOS_HOST_SOURCE_ROOT}/CMakeLists.txt")
 
 add_executable(installed_macos_host MACOSX_BUNDLE
   main.m "${LF_MACOS_HOST_APPLICATION_SOURCE}"
-  LFHostSession.m LFContentReader.m LFInputState.m LFDisplayAdapter.m
+  "${LF_MACOS_HOST_SESSION_SOURCE}"
+  LFContentReader.m LFInputState.m LFDisplayAdapter.m
   LFAudioBufferPool.c LFAudioOutput.m)
 set_target_properties(installed_macos_host PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.installed-host
@@ -155,11 +161,13 @@ target_compile_options(installed_macos_host PRIVATE
 target_compile_definitions(installed_macos_host PRIVATE
   LF_MACOS_HOST_TESTING=1)
 target_include_directories(installed_macos_host PRIVATE
-  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}")
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
 
 add_executable(libfuturo_player MACOSX_BUNDLE
   "${LF_MACOS_HOST_APPLICATION_SOURCE}"
-  LFHostSession.m LFContentReader.m LFInputState.m LFDisplayAdapter.m
+  "${LF_MACOS_HOST_SESSION_SOURCE}"
+  LFContentReader.m LFInputState.m LFDisplayAdapter.m
   LFAudioBufferPool.c LFAudioOutput.m)
 set_target_properties(libfuturo_player PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.player
@@ -204,10 +212,14 @@ target_compile_options(product_app_supervisor PRIVATE
 )
 
 add_executable(host_tracer
-  LFHostTests.m LFHostSession.m LFContentReader.m LFDisplayAdapter.m
+  LFHostTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
+  LFContentReader.m LFDisplayAdapter.m
   LFAudioBufferPool.c LFAudioOutput.m)
 target_compile_definitions(host_tracer PRIVATE LF_HOST_SESSION_TESTING=1)
-target_include_directories(host_tracer PRIVATE "${MUHTARI_ORACLE_INCLUDE_DIR}")
+target_include_directories(host_tracer PRIVATE
+  "${MUHTARI_ORACLE_INCLUDE_DIR}"
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(host_tracer PRIVATE
   libfuturo::libfuturo
   "${FOUNDATION_FRAMEWORK}"
@@ -237,10 +249,13 @@ target_compile_options(host_input PRIVATE
 )
 
 add_executable(host_input_session
-  LFHostInputTests.m LFHostSession.m LFContentReader.m LFInputState.m
+  LFHostInputTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
+  LFContentReader.m LFInputState.m
   LFDisplayAdapter.m LFAudioBufferPool.c LFAudioOutput.m)
 target_include_directories(host_input_session PRIVATE
-  "${MUHTARI_ORACLE_INCLUDE_DIR}")
+  "${MUHTARI_ORACLE_INCLUDE_DIR}"
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(host_input_session PRIVATE
   libfuturo::libfuturo
   "${APPKIT_FRAMEWORK}"
@@ -253,11 +268,14 @@ target_compile_options(host_input_session PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
-add_executable(host_timing LFHostTimingTests.m LFHostSession.m LFContentReader.m)
+add_executable(host_timing LFHostTimingTests.m
+  "${LF_MACOS_HOST_SESSION_SOURCE}" LFContentReader.m)
 target_sources(host_timing PRIVATE LFDisplayAdapter.m LFAudioBufferPool.c
   LFAudioOutput.m)
 target_include_directories(host_timing PRIVATE
-  "${MUHTARI_ORACLE_INCLUDE_DIR}")
+  "${MUHTARI_ORACLE_INCLUDE_DIR}"
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(host_timing PRIVATE
   libfuturo::libfuturo
   "${APPKIT_FRAMEWORK}"
@@ -271,10 +289,13 @@ target_compile_options(host_timing PRIVATE
 )
 
 add_executable(host_display
-  LFDisplayTests.m LFHostSession.m LFContentReader.m LFDisplayAdapter.m
+  LFDisplayTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
+  LFContentReader.m LFDisplayAdapter.m
   LFAudioBufferPool.c LFAudioOutput.m)
 target_include_directories(host_display PRIVATE
-  "${MUHTARI_ORACLE_INCLUDE_DIR}")
+  "${MUHTARI_ORACLE_INCLUDE_DIR}"
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(host_display PRIVATE
   libfuturo::libfuturo
   "${FOUNDATION_FRAMEWORK}"
