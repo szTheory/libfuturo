@@ -9,6 +9,8 @@ import { SCENARIO_INVENTORY, runBrowserChild, runQualification, validateAggregat
 import * as qualificationModule from "./qualification.mjs";
 import { browserEnv, browserReportFor, consumerReport, createPassingRun, makeLogFiles } from "./qualification-fixtures.mjs";
 
+const browserCdpSource = readFileSync(fileURLToPath(new URL("./cdp.mjs", import.meta.url)), "utf8");
+
 const expectedScenarios = [
   "identity",
   "host-tracer",
@@ -23,6 +25,13 @@ const expectedScenarios = [
 test("uses the exact eight-scenario browser qualification inventory", () => {
   assert.deepEqual(SCENARIO_INVENTORY, expectedScenarios);
   assert.equal(SCENARIO_INVENTORY.filter(scenario => scenario === "host-saves").length, 1);
+});
+
+test("preserves safe page readiness and partial identity results on browser startup timeout", () => {
+  assert.match(browserCdpSource, /ready:\s*document\.body\?\.dataset\.ready/);
+  assert.match(browserCdpSource, /identity_scenarios/);
+  assert.match(browserCdpSource, /failure_kinds/);
+  assert.match(browserCdpSource, /error\.runtimeDiagnostics\s*=\s*\{[\s\S]{0,400}identity_startup/);
 });
 
 test("accepts focused host-saves selection while retaining the full no-argument route", () => {

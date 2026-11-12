@@ -4124,7 +4124,33 @@ async function runBrowser() {
     let pageState = null;
     while (Date.now() < pageDeadline) {
       const evaluation = await cdp.send("Runtime.evaluate", {
-        expression: "({complete: document.body?.dataset.complete, result: document.body?.dataset.result, output: document.querySelector('#result')?.textContent})",
+        expression: `(() => {
+          const page = window.__libfuturoPageResults;
+          const results = page?.results ?? {};
+          const names = ["positive", "mismatch"];
+          const module = window.Module;
+          return {
+            complete: document.body?.dataset.complete ?? null,
+            result: document.body?.dataset.result ?? null,
+            ready: document.body?.dataset.ready ?? null,
+            output: document.querySelector("#result")?.textContent ?? null,
+            identity_scenarios: names.filter(name => Object.hasOwn(results, name)),
+            identity_outcomes: names.flatMap(name => {
+              const value = results[name];
+              return value ? [{
+                scenario: name,
+                outcome: typeof value.result === "string" ? value.result : "unknown",
+              }] : [];
+            }),
+            failure_kinds: Array.isArray(page?.failures) ? page.failures.map(failure =>
+              typeof failure?.kind === "string" ? failure.kind : "unknown") : [],
+            module_present: typeof module === "object" && module !== null,
+            module_called_run: typeof module?.calledRun === "boolean" ? module.calledRun : null,
+            module_runtime_initialized: typeof module?.runtimeInitialized === "boolean"
+              ? module.runtimeInitialized : null,
+            main_export_present: typeof module?._main === "function",
+          };
+        })()`,
         returnByValue: true,
         awaitPromise: true,
       });
@@ -4134,7 +4160,22 @@ async function runBrowser() {
       await delay(100);
     }
     if (pageState?.complete !== "true" || pageState?.result !== "pass") {
-      throw new Error("browser did not produce both required identity results within 45 seconds");
+      const error = new Error("browser did not produce both required identity results within 45 seconds");
+      error.runtimeDiagnostics = {
+        identity_startup: {
+          ready: pageState?.ready ?? null,
+          complete: pageState?.complete ?? null,
+          result: pageState?.result ?? null,
+          identity_scenarios: pageState?.identity_scenarios ?? [],
+          identity_outcomes: pageState?.identity_outcomes ?? [],
+          failure_kinds: pageState?.failure_kinds ?? [],
+          module_present: pageState?.module_present ?? null,
+          module_called_run: pageState?.module_called_run ?? null,
+          module_runtime_initialized: pageState?.module_runtime_initialized ?? null,
+          main_export_present: pageState?.main_export_present ?? null,
+        },
+      };
+      throw error;
     }
     let pagePayload = JSON.parse(pageState.output);
     let finalizePrivacy = null;
