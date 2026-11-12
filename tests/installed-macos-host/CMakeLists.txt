@@ -5,6 +5,8 @@ include(CTest)
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 if(NOT DEFINED EXPECTED_INSTALL_PREFIX OR EXPECTED_INSTALL_PREFIX STREQUAL "")
   message(FATAL_ERROR "EXPECTED_INSTALL_PREFIX is required")
@@ -377,8 +379,27 @@ if(BUILD_TESTING)
     COMMAND /bin/bash
       "${LF_MACOS_HOST_PROJECT_ROOT}/scripts/check-macos-player.sh" --docs
   )
+  add_test(NAME product_bundle_boundary
+    COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/check-product-boundary.py"
+      --bundle "$<TARGET_BUNDLE_DIR:libfuturo_player>"
+      --compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json"
+  )
+  add_test(NAME product_bundle_boundary_controls
+    COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/check-product-boundary.py"
+      --bundle "$<TARGET_BUNDLE_DIR:libfuturo_player>"
+      --compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json"
+      --controls
+      --supervisor "$<TARGET_FILE:product_app_supervisor>"
+      --product-executable "$<TARGET_FILE:libfuturo_player>"
+  )
   set_tests_properties(product_launch_smoke PROPERTIES
     TIMEOUT 45
+    RESOURCE_LOCK native_app
+  )
+  set_tests_properties(product_bundle_boundary_controls PROPERTIES
+    TIMEOUT 90
     RESOURCE_LOCK native_app
   )
 

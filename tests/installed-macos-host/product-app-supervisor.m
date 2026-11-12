@@ -6,6 +6,8 @@
 
 #include <stdio.h>
 #include <poll.h>
+#include <signal.h>
+#include <stdlib.h>
 #include <string.h>
 
 static BOOL lf_process_has_window(pid_t pid, BOOL *openPanelVisible) {
@@ -65,10 +67,136 @@ static BOOL lf_stop_exact_application(NSRunningApplication *application) {
   return application.isTerminated;
 }
 
+static BOOL lf_run_argument_probe(NSString *executable,
+                                  NSArray<NSString *> *arguments,
+                                  NSArray<NSString *> *privatePaths) {
+  NSTask *task = [[NSTask alloc] init];
+  NSPipe *standardOutput = [NSPipe pipe];
+  NSPipe *standardError = [NSPipe pipe];
+  task.executableURL = [NSURL fileURLWithPath:executable];
+  task.arguments = arguments;
+  task.standardOutput = standardOutput;
+  task.standardError = standardError;
+  NSError *launchError = nil;
+  if (![task launchAndReturnError:&launchError]) {
+    return NO;
+  }
+
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:4.0];
+  while (task.isRunning && [deadline timeIntervalSinceNow] > 0.0) {
+    (void)CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.02, true);
+    (void)poll(NULL, 0U, 20);
+  }
+  const BOOL completed = !task.isRunning;
+  if (!completed) {
+    [task terminate];
+    NSDate *terminationDeadline = [NSDate dateWithTimeIntervalSinceNow:2.0];
+    while (task.isRunning &&
+           [terminationDeadline timeIntervalSinceNow] > 0.0) {
+      (void)CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.02, true);
+      (void)poll(NULL, 0U, 20);
+    }
+  }
+  if (task.isRunning) {
+    (void)kill(task.processIdentifier, SIGKILL);
+    NSDate *killDeadline = [NSDate dateWithTimeIntervalSinceNow:2.0];
+    while (task.isRunning && [killDeadline timeIntervalSinceNow] > 0.0) {
+      (void)CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.02, true);
+      (void)poll(NULL, 0U, 20);
+    }
+  }
+
+  NSData *stdoutBytes = [[standardOutput.fileHandleForReading readDataToEndOfFile] copy];
+  NSData *stderrBytes = [[standardError.fileHandleForReading readDataToEndOfFile] copy];
+  NSMutableData *combined = [stdoutBytes mutableCopy];
+  [combined appendData:stderrBytes];
+  NSData *genericBytes = [NSData
+      dataWithBytes:"Application-specific arguments are not supported."
+             length:sizeof("Application-specific arguments are not supported.") - 1U];
+  BOOL leaksPath = NO;
+  BOOL noSideEffects = YES;
+  for (NSString *privatePath in privatePaths) {
+    NSData *privateBytes = [privatePath dataUsingEncoding:NSUTF8StringEncoding];
+    if (privateBytes != nil &&
+        [combined rangeOfData:privateBytes
+                      options:0U
+                        range:NSMakeRange(0U, combined.length)].location != NSNotFound) {
+      leaksPath = YES;
+    }
+    if ([[NSFileManager defaultManager] fileExistsAtPath:privatePath]) {
+      noSideEffects = NO;
+    }
+  }
+  const BOOL genericRejection =
+      [stderrBytes rangeOfData:genericBytes
+                        options:0U
+                          range:NSMakeRange(0U, stderrBytes.length)].location != NSNotFound;
+  return completed && task.terminationStatus != 0 && genericRejection &&
+         !leaksPath && noSideEffects;
+}
+
+static int lf_probe_product_arguments(NSString *executable) {
+  char scratchTemplate[] = "/tmp/libfuturo-product-args.XXXXXX";
+  char *scratchBytes = mkdtemp(scratchTemplate);
+  if (scratchBytes == NULL) {
+    (void)fprintf(stderr, "product_argument_controls: scratch=failed\n");
+    return 1;
+  }
+  NSString *scratch = [NSString stringWithUTF8String:scratchBytes];
+  NSString *contentPath = [scratch stringByAppendingPathComponent:
+      @"PRIVATE_ARG_CONTENT_SENTINEL.a78"];
+  NSString *faultPath = [scratch stringByAppendingPathComponent:
+      @"PRIVATE_ARG_FAULT_SENTINEL.a78"];
+  NSString *resultPath = [scratch stringByAppendingPathComponent:
+      @"PRIVATE_ARG_RESULT_SENTINEL"];
+  NSString *progressTarget = [scratch stringByAppendingPathComponent:
+      @"PRIVATE_ARG_PROGRESS_SENTINEL"];
+  NSString *shutdownPath = [scratch stringByAppendingPathComponent:
+      @"PRIVATE_ARG_SHUTDOWN_SENTINEL"];
+  NSArray<NSString *> *privatePaths = @[
+    contentPath, faultPath, resultPath, progressTarget,
+    [progressTarget stringByAppendingString:@".progress"], shutdownPath,
+  ];
+  NSArray<NSArray<NSString *> *> *probes = @[
+    @[@"--content", contentPath],
+    @[@"--test-scheduler-retry", faultPath],
+    @[@"--test-result-file", resultPath],
+    @[@"--test-production-view", @"--content", contentPath,
+      @"--test-result-file", progressTarget],
+    @[@"--test-drain-quit"],
+  ];
+  BOOL allRejected = YES;
+  for (NSArray<NSString *> *probe in probes) {
+    if (!lf_run_argument_probe(executable, probe, privatePaths)) {
+      allRejected = NO;
+      break;
+    }
+  }
+  NSError *cleanupError = nil;
+  const BOOL cleaned = [[NSFileManager defaultManager]
+      removeItemAtPath:scratch error:&cleanupError];
+  if (!allRejected || !cleaned) {
+    (void)fprintf(stderr,
+                  "product_argument_controls: rejected=%d cleanup=%d result=fail\n",
+                  allRejected, cleaned);
+    return 1;
+  }
+  (void)printf("product_argument_controls: rejected=5 cleanup=confirmed result=pass\n");
+  return 0;
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
+    if (argc == 3 && strcmp(argv[1], "--probe-arguments") == 0) {
+      NSString *executable = [NSString stringWithUTF8String:argv[2]];
+      if (executable == nil || executable.length == 0U) {
+        return 2;
+      }
+      return lf_probe_product_arguments(executable);
+    }
     if (argc != 2) {
-      (void)fprintf(stderr, "usage: product_app_supervisor <app-bundle>\n");
+      (void)fprintf(stderr,
+                    "usage: product_app_supervisor <app-bundle> | --probe-arguments <executable>\n");
       return 2;
     }
     NSString *bundlePath = [NSString stringWithUTF8String:argv[1]];
