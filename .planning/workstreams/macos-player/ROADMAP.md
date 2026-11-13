@@ -4,7 +4,7 @@
 
 **Workstream:** `macos-player`  
 **Selected:** 2026-11-12  
-**Status:** Not started
+**Status:** In progress
 
 Deliver one product-owned macOS arm64 app using the existing `muhtari-ntsc-v1` host behavior. The maintainer selected A78 after comparison with GabbaBoy DMG; host generalization for DMG is deferred. Local implementation and verification can proceed while exact-source hosted qualification and Apple distribution credentials remain unavailable. GSD milestone v1.0 is separate from the conditional first software release target `0.1.0`.
 
@@ -47,7 +47,9 @@ Deliver one product-owned macOS arm64 app using the existing `muhtari-ntsc-v1` h
 3. Release evidence identifies the exact tested LibFuturo source, selected released Muhtari/core profile, app bundle and archive bytes. The authorized remote ref contains that source and selected workflow, and required hosted checks qualify that exact source before publication; an unrelated ref/run cannot satisfy the gate.
 4. The final distributed app has a valid Developer ID signature, hardened runtime and a verified notarization ticket, with its final artifact checks preserved after signing/stapling. An unavailable identity or failed gate leaves release and installation explicitly pending; ad-hoc local signing never counts as public distribution qualification.
 5. Only after every release gate passes, the exact validated archive bytes are published and the matching app is copied to `~/Applications`. A bounded agent-run launch records version, digest and result for the installed app, with no intervening rebuild or substitution and no title compatibility claim.
-**Plans**: TBD
+**Plans**: 2 plans
+- [ ] 02-01-PLAN.md — Package and stage one local app ZIP with archive boundary controls
+- [ ] 02-02-PLAN.md — Bind exact source/artifact evidence and run the gated release/install sequence
 **UI hint**: yes
 
 **Planning guidance:** Begin with locally executable package construction, staged installation and production-app verification; staging must use an isolated test prefix, not `~/Applications`. Reuse `./scripts/check.sh` and the existing native workflow route where suitable, adding only checks needed for the product/artifact boundary. Do not add speculative CI optimization. Bind reports to concrete source/artifact identities, preserve required negative controls and distinguish local, hosted, signed-artifact and final-installed results. Validate the final signed/stapled bundle and archive rather than treating pre-signing evidence as proof of final bytes. Determine the archive form from the narrow distribution need; a DMG or installer framework is not an accepted prerequisite.
@@ -61,26 +63,26 @@ Each requirement is assigned to exactly one delivery phase. Phase 1's checks are
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | APP-01 | Phase 2 | Pending |
-| APP-02 | Phase 1 | Pending |
-| HOST-01 | Phase 1 | Pending |
-| HOST-02 | Phase 1 | Pending |
-| INPUT-01 | Phase 1 | Pending |
+| APP-02 | Phase 1 | Passed |
+| HOST-01 | Phase 1 | Passed |
+| HOST-02 | Phase 1 | Passed |
+| INPUT-01 | Phase 1 | Passed |
 | VIDEO-01 | Phase 1 | Complete |
 | AUDIO-01 | Phase 1 | Complete |
-| LIFECYCLE-01 | Phase 1 | Pending |
+| LIFECYCLE-01 | Phase 1 | Passed |
 | REL-01 | Phase 2 | Pending |
 | REL-02 | Phase 2 | Pending |
 | VERIFY-01 | Phase 2 | Pending |
 | DOC-01 | Phase 1 | Complete |
 
-**Coverage:** 12/12 individual v1 requirements are mapped exactly once in both this roadmap and REQUIREMENTS.md; no orphans. No behavior is verified by roadmap creation.
+**Coverage:** 12/12 individual v1 requirements are mapped exactly once in both this roadmap and REQUIREMENTS.md; no orphans. Phase 1 has passing implementation evidence; Phase 2 release evidence remains pending.
 
 ## Progress
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Product A78 Playback App | 3/3 | Complete    | 2026-11-12 |
-| 2. Verified macOS Release and Dogfood Install | 0/TBD | Not started | - |
+| 2. Verified macOS Release and Dogfood Install | 0/2 | In progress | - |
 
 ## Grounding and Boundaries
 
@@ -90,4 +92,4 @@ Each requirement is assigned to exactly one delivery phase. Phase 1's checks are
 - Reuse relevant evidence paths: `LFContentTests.m`, `LFHostInputTests.m`, `LFHostTimingTests.m`, `LFDisplayTests.m`, `LFHostAudioTests.m`, `run-native-smoke.sh`, `run-native-open-retry.sh`, `run-native-lifecycle.sh`, `native-app-bundle-preflight.sh`, `cmake/CheckMacOSHostEvidence.cmake`, `scripts/check.sh` and `.github/workflows/native.yml`.
 - Generated fixtures are automated app-path evidence only. No bundled private/commercial content, named-title qualification, saves/HSC/SaveKey, snapshots, other profiles/cores/targets, hardware, library UI or crash isolation enters this milestone. Upstream repositories stay read-only.
 
-**Next workflow:** `$gsd-execute-phase 1 --ws macos-player` — execute Plan 03's product/test boundary checks and final canonical qualification.
+**Next workflow:** `$gsd-execute-phase 2 --ws macos-player` — build and validate the isolated local ZIP package, then proceed to source/artifact evidence and the gated release preflight.

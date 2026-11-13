@@ -43,19 +43,19 @@
 | Requirement | Phase | Status |
 |---|---|---|
 | APP-01 | Phase 2 | Pending |
-| APP-02 | Phase 1 | Complete |
-| HOST-01 | Phase 1 | Complete |
-| HOST-02 | Phase 1 | Complete |
-| INPUT-01 | Phase 1 | Complete |
-| VIDEO-01 | Phase 1 | Complete |
-| AUDIO-01 | Phase 1 | Complete |
-| LIFECYCLE-01 | Phase 1 | Complete |
+| APP-02 | Phase 1 | Passed |
+| HOST-01 | Phase 1 | Passed |
+| HOST-02 | Phase 1 | Passed |
+| INPUT-01 | Phase 1 | Passed |
+| VIDEO-01 | Phase 1 | Passed |
+| AUDIO-01 | Phase 1 | Passed |
+| LIFECYCLE-01 | Phase 1 | Passed |
 | REL-01 | Phase 2 | Pending |
 | REL-02 | Phase 2 | Pending |
 | VERIFY-01 | Phase 2 | Pending |
-| DOC-01 | Phase 1 | Complete |
+| DOC-01 | Phase 1 | Passed |
 
-**Coverage:** 12/12 requirements are mapped exactly once; none is verified until executable evidence exists.
+**Coverage:** All 12 requirements are mapped exactly once. Phase 1's eight requirements passed their phase verification; Phase 2's four requirements remain pending gated release evidence.
 
 ---
 *Requirements defined: 2026-11-12 from the maintainer's A78 dogfood selection and the current source/evidence audit.*
