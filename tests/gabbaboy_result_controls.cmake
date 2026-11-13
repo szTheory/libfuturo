@@ -15,6 +15,8 @@ function(gabbaboy_smoke_write_route root route)
     ctest-results.junit.xml ctest-inventory.json ctest-process-facts.txt)
   if(route STREQUAL "source")
     list(APPEND _artifacts gabbaboy_probe gabbaboy_source_consumer)
+    set(_consumer_ref gabbaboy_source_consumer)
+    set(_execution_path "${root}/gabbaboy_source_consumer")
     set(_inventory_name ctest-inventory.json)
     set(_log_name ctest-output.log)
     set(_junit_name ctest-results.junit.xml)
@@ -25,6 +27,8 @@ function(gabbaboy_smoke_write_route root route)
       GabbaBoyConfig.cmake package-resolution.txt
       installed-consumer.inventory.json installed-consumer.log
       installed-consumer.junit.xml installed-consumer.process-facts.txt)
+    set(_consumer_ref gabbaboy_installed_consumer)
+    set(_execution_path "${root}/consumer-build/gabbaboy_installed_consumer")
     set(_inventory_name installed-consumer.inventory.json)
     set(_log_name installed-consumer.log)
     set(_junit_name installed-consumer.junit.xml)
@@ -62,7 +66,14 @@ function(gabbaboy_smoke_write_route root route)
     if(_index GREATER 1)
       string(APPEND _inventory ",")
     endif()
-    string(APPEND _inventory "{\"name\":\"${_test}\"}")
+    set(_command "[]")
+    if(_test MATCHES "save_restart$")
+      set(_command "[\"/usr/bin/cmake\",\"-DGABBABOY_SESSION_EXE=${_execution_path}\"]")
+    elseif(_test MATCHES "battery_(media|refusals)$" OR
+        _test MATCHES "save_envelope_refusals$")
+      set(_command "[\"${_execution_path}\"]")
+    endif()
+    string(APPEND _inventory "{\"name\":\"${_test}\",\"command\":${_command}}")
     string(APPEND _junit
       "<testcase name=\"${_test}\" status=\"run\" time=\"0.001\"></testcase>")
     string(APPEND _log "${_index}/${_expected_count} Test #${_index}: ${_test} Passed 0.01 sec\n")
@@ -78,8 +89,14 @@ function(gabbaboy_smoke_write_route root route)
   file(WRITE "${root}/${_inventory_name}" "${_inventory}\n")
   file(WRITE "${root}/${_junit_name}" "${_junit}\n")
   file(WRITE "${root}/${_log_name}" "${_log}")
+  file(SHA256 "${root}/${_consumer_ref}" _consumer_hash)
+  if(route STREQUAL "source")
+    set(_process_consumer_name gabbaboy_source_consumer)
+  else()
+    set(_process_consumer_name gabbaboy_installed_consumer)
+  endif()
   file(WRITE "${root}/${_process_name}"
-    "format=libfuturo-gabbaboy-ctest-process-v1\nexit_status=0\nsignal=none\ntimed_out=no\n")
+    "format=libfuturo-gabbaboy-ctest-process-v1\nexit_status=0\nsignal=none\ntimed_out=no\n${_process_consumer_name}_before_sha256=sha256:${_consumer_hash}\n${_process_consumer_name}_after_sha256=sha256:${_consumer_hash}\n")
 
   if(route STREQUAL "installed")
     file(WRITE "${root}/package-resolution.txt"
@@ -119,7 +136,13 @@ function(gabbaboy_smoke_write_route root route)
     "profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n"
     "fixture_bytes=32768\nfixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n"
     "battery_fixture_bytes=32768\nbattery_fixture_sha256=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a\n"
-    "battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_behavior_revision=1\n"
+    "battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_behavior_revision=2\n"
+    "battery_media_marker=gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass\n"
+    "battery_media_refusal_marker=gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass\n"
+    "battery_restart_marker=gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass\n"
+    "battery_envelope_refusal_marker=gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass\n"
+    "battery_failure_recovery_marker=gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass\n"
+    "battery_fresh_recovery_marker=gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass\n"
     "target=Darwin/arm64\nbuild_id=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
     "ctest_exit=0\nctest_signal=none\nctest_timed_out=no\n"
     "suite_ctest_exit=0\nsuite_ctest_signal=none\nsuite_ctest_timed_out=no\n"
@@ -147,9 +170,10 @@ function(gabbaboy_smoke_write_route root route)
     string(APPEND _report
       "consumer_stage_exit=0\nconsumer_stage_signal=none\nconsumer_stage_timed_out=no\n")
   endif()
-  file(SHA256 "${root}/${_consumer_ref}" _consumer_hash)
   string(APPEND _report
-    "consumer_executable_ref=${_consumer_ref}\nconsumer_executable_sha256=sha256:${_consumer_hash}\n")
+    "consumer_executable_ref=${_consumer_ref}\nconsumer_executable_sha256=sha256:${_consumer_hash}\n"
+    "executed_consumer_executable_ref=${_consumer_ref}\nexecuted_consumer_executable_sha256=sha256:${_consumer_hash}\n"
+    "executed_consumer_executable_path=${_execution_path}\n")
   if(route STREQUAL "installed")
     file(SHA256 "${root}/gabbaboy_installed_link_check" _link_hash)
     file(SHA256 "${root}/libfuturoConfig.cmake" _lib_config_hash)
@@ -208,7 +232,62 @@ function(gabbaboy_smoke_expect_rejected name mutation)
   string(RANDOM LENGTH 8 ALPHABET 0123456789abcdef _nonce)
   set(_root "${CMAKE_CURRENT_BINARY_DIR}/gabbaboy-result-controls-${_nonce}-${name}")
   gabbaboy_smoke_create_pair("${_root}")
-  if(mutation STREQUAL "missing-source-report")
+  if(mutation MATCHES "^test-row:(source|installed):(missing|duplicate|failed):([A-Za-z0-9_]+)$")
+    set(_route "${CMAKE_MATCH_1}")
+    set(_action "${CMAKE_MATCH_2}")
+    set(_test_name "${CMAKE_MATCH_3}")
+    if(_route STREQUAL "source")
+      set(_key source_test_result)
+      set(_row "source_test_result=${_test_name}|passed")
+    else()
+      set(_key installed_test_result)
+      set(_row "installed_test_result=${_test_name}|passed")
+    endif()
+    if(_action STREQUAL "missing")
+      set(_remove "${_row}\n")
+    elseif(_action STREQUAL "duplicate")
+      set(_append "${_row}\n")
+    else()
+      set(_old "${_test_name}|passed")
+      set(_new "${_test_name}|failed")
+    endif()
+    set(_expected_reason "${_route}-${_route}-test-result-inventory-mismatch")
+  elseif(mutation MATCHES "^wrong-battery-field:([A-Za-z0-9_]+)$")
+    set(_route installed)
+    set(_key "${CMAKE_MATCH_1}")
+    set(_report_path "${_root}/installed/installed-route.report")
+    file(READ "${_report_path}" _battery_report)
+    gabbaboy_unique_value("${_battery_report}" "${_key}" _old _unique)
+    if(NOT _unique)
+      message(FATAL_ERROR "battery-field control cannot find unique ${_key}")
+    endif()
+    set(_new "${_old}-corrupted")
+    set(_expected_reason "installed-battery-proof-field-mismatch-${_key}")
+  elseif(mutation STREQUAL "wrong-executed-consumer-hash")
+    set(_route source)
+    set(_key executed_consumer_executable_sha256)
+    set(_old "sha256:[0-9a-f]+")
+    set(_new sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
+    set(_expected_reason source-consumer-execution-identity-executed_consumer_executable_sha256)
+  elseif(mutation STREQUAL "wrong-executed-consumer-path")
+    set(_route source)
+    set(_key executed_consumer_executable_path)
+    set(_old "${_root}/source/gabbaboy_source_consumer")
+    set(_new "/tmp/other/gabbaboy_source_consumer")
+    set(_expected_reason source-consumer-execution-command-mismatch-gabbaboy_source_battery_media)
+  elseif(mutation STREQUAL "wrong-inventory-consumer-command")
+    set(_route source)
+    set(_file "ctest-inventory.json")
+    file(READ "${_root}/source/${_file}" _contents)
+    string(REPLACE "\"command\":[\"${_root}/source/gabbaboy_source_consumer\"]"
+      "\"command\":[\"/tmp/other/gabbaboy_source_consumer\"]" _contents "${_contents}")
+    file(WRITE "${_root}/source/${_file}" "${_contents}")
+    file(SHA256 "${_root}/source/${_file}" _hash)
+    set(_key ctest_inventory_sha256)
+    set(_old "sha256:[0-9a-f]+")
+    set(_new "sha256:${_hash}")
+    set(_expected_reason source-consumer-execution-command-mismatch-gabbaboy_source_battery_media)
+  elseif(mutation STREQUAL "missing-source-report")
     file(REMOVE "${_root}/source/source-route.report")
   elseif(mutation STREQUAL "missing-installed-report")
     file(REMOVE "${_root}/installed/installed-route.report")
@@ -599,7 +678,41 @@ set(_mutations
   wrong_configuration|installed-configuration
   wrong_fixture_extent|fixture-extent
   wrong_fixture_digest|fixture-digest
-  wrong_battery_fixture_digest|battery-fixture-digest
+  wrong_battery_fixture_bytes|wrong-battery-field:battery_fixture_bytes
+  wrong_battery_fixture_digest|wrong-battery-field:battery_fixture_sha256
+  wrong_battery_media_identity|wrong-battery-field:battery_media_identity
+  wrong_battery_media_extent|wrong-battery-field:battery_media_extent
+  wrong_dmg_behavior_revision|wrong-battery-field:dmg_behavior_revision
+  wrong_battery_media_marker|wrong-battery-field:battery_media_marker
+  wrong_battery_media_refusal_marker|wrong-battery-field:battery_media_refusal_marker
+  wrong_battery_restart_marker|wrong-battery-field:battery_restart_marker
+  wrong_battery_envelope_refusal_marker|wrong-battery-field:battery_envelope_refusal_marker
+  wrong_battery_failure_recovery_marker|wrong-battery-field:battery_failure_recovery_marker
+  wrong_battery_fresh_recovery_marker|wrong-battery-field:battery_fresh_recovery_marker
+  missing_source_battery_media_row|test-row:source:missing:gabbaboy_source_battery_media
+  duplicate_source_battery_media_row|test-row:source:duplicate:gabbaboy_source_battery_media
+  failed_source_battery_media_row|test-row:source:failed:gabbaboy_source_battery_media
+  missing_source_battery_refusals_row|test-row:source:missing:gabbaboy_source_battery_refusals
+  duplicate_source_battery_refusals_row|test-row:source:duplicate:gabbaboy_source_battery_refusals
+  failed_source_battery_refusals_row|test-row:source:failed:gabbaboy_source_battery_refusals
+  missing_source_battery_restart_row|test-row:source:missing:gabbaboy_source_save_restart
+  duplicate_source_battery_restart_row|test-row:source:duplicate:gabbaboy_source_save_restart
+  failed_source_battery_restart_row|test-row:source:failed:gabbaboy_source_save_restart
+  missing_source_battery_envelope_row|test-row:source:missing:gabbaboy_source_save_envelope_refusals
+  duplicate_source_battery_envelope_row|test-row:source:duplicate:gabbaboy_source_save_envelope_refusals
+  failed_source_battery_envelope_row|test-row:source:failed:gabbaboy_source_save_envelope_refusals
+  missing_installed_battery_media_row|test-row:installed:missing:gabbaboy_installed_battery_media
+  duplicate_installed_battery_media_row|test-row:installed:duplicate:gabbaboy_installed_battery_media
+  failed_installed_battery_media_row|test-row:installed:failed:gabbaboy_installed_battery_media
+  missing_installed_battery_refusals_row|test-row:installed:missing:gabbaboy_installed_battery_refusals
+  duplicate_installed_battery_refusals_row|test-row:installed:duplicate:gabbaboy_installed_battery_refusals
+  failed_installed_battery_refusals_row|test-row:installed:failed:gabbaboy_installed_battery_refusals
+  missing_installed_battery_restart_row|test-row:installed:missing:gabbaboy_installed_save_restart
+  duplicate_installed_battery_restart_row|test-row:installed:duplicate:gabbaboy_installed_save_restart
+  failed_installed_battery_restart_row|test-row:installed:failed:gabbaboy_installed_save_restart
+  missing_installed_battery_envelope_row|test-row:installed:missing:gabbaboy_installed_save_envelope_refusals
+  duplicate_installed_battery_envelope_row|test-row:installed:duplicate:gabbaboy_installed_save_envelope_refusals
+  failed_installed_battery_envelope_row|test-row:installed:failed:gabbaboy_installed_save_envelope_refusals
   wrong_commit|source-commit
   wrong_origin|wrong-origin
   wrong_version|wrong-version

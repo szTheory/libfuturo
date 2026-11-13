@@ -269,6 +269,10 @@ EXPECTED_REQUIRED_TESTS=(
   muhtari_package_modes
   gabbaboy_feasibility
   gabbaboy_source_session
+  gabbaboy_source_battery_media
+  gabbaboy_source_battery_refusals
+  gabbaboy_source_save_restart
+  gabbaboy_source_save_envelope_refusals
   gabbaboy_source_input_stop
   gabbaboy_source_refusals
   gabbaboy_source_boundaries
@@ -399,6 +403,8 @@ if ! ctest --test-dir "$BUILD_DIR" --show-only=json-v1 > "$CTEST_INVENTORY"; the
   printf '%s\n' 'error: CTest could not produce its fresh JSON-v1 test inventory' >&2
   exit 4
 fi
+GABBABOY_SOURCE_EXECUTABLE_BEFORE_SHA="sha256:$(cmake -E sha256sum \
+  "$BUILD_DIR/gabbaboy_source_consumer" | awk '{print $1}')"
 
 CTEST_PID=
 CTEST_SIGNAL=none
@@ -461,6 +467,11 @@ fi
 CTEST_ELAPSED_SECONDS=$((SECONDS - CTEST_STARTED_AT))
 printf 'format=libfuturo-ctest-process-v1\nctest_pid=%s\nexit_status=%s\nsignal=%s\ntimed_out=no\ninventory=ctest-inventory.json\njunit=ctest-results.junit.xml\nlog=ctest-output.log\n' \
   "$CTEST_PID" "$CTEST_STATUS" "$CTEST_SIGNAL" > "$CTEST_PROCESS_FACTS"
+GABBABOY_SOURCE_EXECUTABLE_AFTER_SHA="sha256:$(cmake -E sha256sum \
+  "$BUILD_DIR/gabbaboy_source_consumer" | awk '{print $1}')"
+printf 'gabbaboy_source_consumer_before_sha256=%s\ngabbaboy_source_consumer_after_sha256=%s\n' \
+  "$GABBABOY_SOURCE_EXECUTABLE_BEFORE_SHA" \
+  "$GABBABOY_SOURCE_EXECUTABLE_AFTER_SHA" >> "$CTEST_PROCESS_FACTS"
 CTEST_PID=
 trap - INT TERM HUP
 trap - QUIT
@@ -586,6 +597,10 @@ gabbaboy_source_tests_passed() {
   for test_name in \
     gabbaboy_feasibility \
     gabbaboy_source_session \
+    gabbaboy_source_battery_media \
+    gabbaboy_source_battery_refusals \
+    gabbaboy_source_save_restart \
+    gabbaboy_source_save_envelope_refusals \
     gabbaboy_source_input_stop \
     gabbaboy_source_refusals \
     gabbaboy_source_boundaries \
@@ -615,6 +630,11 @@ if ! gabbaboy_source_tests_passed; then
   GABBABOY_ROUTE_STATUS=failed
   GABBABOY_ROUTE_CTEST_EXIT=1
 fi
+if [[ "$GABBABOY_SOURCE_EXECUTABLE_BEFORE_SHA" != \
+      "$GABBABOY_SOURCE_EXECUTABLE_AFTER_SHA" ]]; then
+  GABBABOY_ROUTE_STATUS=failed
+  GABBABOY_ROUTE_CTEST_EXIT=1
+fi
 {
   printf 'format=libfuturo-gabbaboy-source-route-v1\n'
   printf 'route=source\nroute_status=%s\n' "$GABBABOY_ROUTE_STATUS"
@@ -623,17 +643,38 @@ fi
   printf 'core_origin=https://github.com/szTheory/gabbaboy.git\ncore_version=0.3.0\ncore_revision=a3f3390451f9a893aa47475f15a722ada86daaa6\n'
   printf 'profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n'
   printf 'fixture_bytes=32768\nfixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n'
+  printf 'battery_fixture_bytes=32768\nbattery_fixture_sha256=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a\n'
+  printf 'battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_behavior_revision=2\n'
+  printf 'battery_media_marker=gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass\n'
+  printf 'battery_media_refusal_marker=gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass\n'
+  printf 'battery_restart_marker=gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass\n'
+  printf 'battery_envelope_refusal_marker=gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass\n'
+  printf 'battery_failure_recovery_marker=gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass\n'
+  printf 'battery_fresh_recovery_marker=gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass\n'
   printf 'target=%s/%s\nbuild_id=%s\n' "$OS_NAME" "$ARCH_NAME" "$GABBABOY_BUILD_ID"
   printf 'ctest_exit=%s\nctest_signal=none\nctest_timed_out=no\n' \
     "$GABBABOY_ROUTE_CTEST_EXIT"
   printf 'suite_ctest_exit=%s\nsuite_ctest_signal=%s\nsuite_ctest_timed_out=no\n' \
     "$CTEST_STATUS" "$CTEST_SIGNAL"
-  printf 'test_count=7\n'
-  if [[ "$GABBABOY_ROUTE_STATUS" == passed ]]; then
-    printf 'source_test_result=gabbaboy_feasibility|passed\nsource_test_result=gabbaboy_source_session|passed\nsource_test_result=gabbaboy_source_input_stop|passed\nsource_test_result=gabbaboy_source_refusals|passed\nsource_test_result=gabbaboy_source_boundaries|passed\nsource_test_result=gabbaboy_source_oracle_controls|passed\nsource_test_result=gabbaboy_cumulative_overflow|passed\n'
-  else
-    printf 'source_test_result=gabbaboy_feasibility|notrun\nsource_test_result=gabbaboy_source_session|notrun\nsource_test_result=gabbaboy_source_input_stop|notrun\nsource_test_result=gabbaboy_source_refusals|notrun\nsource_test_result=gabbaboy_source_boundaries|notrun\nsource_test_result=gabbaboy_source_oracle_controls|notrun\nsource_test_result=gabbaboy_cumulative_overflow|notrun\n'
-  fi
+  source_route_tests=(
+    gabbaboy_feasibility
+    gabbaboy_source_session
+    gabbaboy_source_battery_media
+    gabbaboy_source_battery_refusals
+    gabbaboy_source_save_restart
+    gabbaboy_source_save_envelope_refusals
+    gabbaboy_source_input_stop
+    gabbaboy_source_refusals
+    gabbaboy_source_boundaries
+    gabbaboy_source_oracle_controls
+    gabbaboy_cumulative_overflow
+  )
+  printf 'test_count=%s\n' "${#source_route_tests[@]}"
+  source_result=notrun
+  if [[ "$GABBABOY_ROUTE_STATUS" == passed ]]; then source_result=passed; fi
+  for test_name in "${source_route_tests[@]}"; do
+    printf 'source_test_result=%s|%s\n' "$test_name" "$source_result"
+  done
   printf 'libfuturo_archive_ref=liblibfuturo.a\nlibfuturo_archive_sha256=sha256:%s\n' \
     "$(gabbaboy_sha256 "$BUILD_DIR/liblibfuturo.a")"
   printf 'gabbaboy_archive_ref=_deps/gabbaboy-build/libgabbaboy_core.a\ngabbaboy_archive_sha256=sha256:%s\n' \
@@ -642,6 +683,10 @@ fi
     "$(gabbaboy_sha256 "$BUILD_DIR/gabbaboy_probe")"
   printf 'consumer_executable_ref=gabbaboy_source_consumer\nconsumer_executable_sha256=sha256:%s\n' \
     "$(gabbaboy_sha256 "$BUILD_DIR/gabbaboy_source_consumer")"
+  printf 'executed_consumer_executable_ref=gabbaboy_source_consumer\nexecuted_consumer_executable_sha256=%s\n' \
+    "$GABBABOY_SOURCE_EXECUTABLE_BEFORE_SHA"
+  printf 'executed_consumer_executable_path=%s/gabbaboy_source_consumer\n' \
+    "$BUILD_DIR"
   printf 'ctest_log_ref=ctest-output.log\nctest_log_sha256=sha256:%s\n' \
     "$(gabbaboy_sha256 "$CTEST_LOG")"
   printf 'ctest_junit_ref=ctest-results.junit.xml\nctest_junit_sha256=sha256:%s\n' \
@@ -680,6 +725,12 @@ muhtari_test_seam_scope|muhtari_test_seam_scope: production=absent test=private 
 muhtari_package_modes|muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable core-target-conflicts=nesturbator,muhtari pipe-prefix=accepted override=exact-source-gate result=pass
 gabbaboy_feasibility|public_av source=a3f3390451f9a893aa47475f15a722ada86daaa6
 gabbaboy_source_session|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass
+gabbaboy_source_battery_media|gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass
+gabbaboy_source_battery_refusals|gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass
+gabbaboy_source_save_restart|gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass
+gabbaboy_source_save_envelope_refusals|gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass
+gabbaboy_source_save_failure_writer|gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass
+gabbaboy_source_save_recovery|gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass
 gabbaboy_source_input_stop|gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass
 gabbaboy_source_refusals|gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass
 gabbaboy_source_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass

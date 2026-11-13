@@ -364,6 +364,14 @@ function(lf_compute_build_fingerprint target_name result_var)
   if(LIBFUTURO_ENABLE_MUHTARI)
     list(APPEND _fingerprint_files cmake/MuhtariProbe.cmake)
   endif()
+  if(LIBFUTURO_ENABLE_GABBABOY)
+    list(APPEND _fingerprint_files
+      tests/installed-consumer/gabbaboy_session.c
+      tests/installed-consumer/gabbaboy_fixture.h
+      tests/installed-consumer/gabbaboy_oracle.h
+      cmake/ExpectGabbaBoySaveRestart.cmake
+      cmake/ExpectGabbaBoyOracleFailure.cmake)
+  endif()
   if(LIBFUTURO_ENABLE_GABBABOY AND
      "src/gabbaboy_adapter.c" IN_LIST _source_labels)
     list(APPEND _fingerprint_files cmake/GabbaBoyProbe.cmake)
