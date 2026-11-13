@@ -47,8 +47,8 @@ Deliver one product-owned macOS arm64 app using the existing `muhtari-ntsc-v1` h
 3. Release evidence identifies the exact tested LibFuturo source, selected released Muhtari/core profile, app bundle and archive bytes. The authorized remote ref contains that source and selected workflow, and required hosted checks qualify that exact source before publication; an unrelated ref/run cannot satisfy the gate.
 4. The final distributed app has a valid Developer ID signature, hardened runtime and a verified notarization ticket, with its final artifact checks preserved after signing/stapling. An unavailable identity or failed gate leaves release and installation explicitly pending; ad-hoc local signing never counts as public distribution qualification.
 5. Only after every release gate passes, the exact validated archive bytes are published and the matching app is copied to `~/Applications`. A bounded agent-run launch records version, digest and result for the installed app, with no intervening rebuild or substitution and no title compatibility claim.
-**Plans**: 2 plans
-- [ ] 02-01-PLAN.md — Package and stage one local app ZIP with archive boundary controls
+**Plans**: 1/2 plans complete
+- [x] 02-01-PLAN.md — Package and stage one local app ZIP with archive boundary controls
 - [ ] 02-02-PLAN.md — Bind exact source/artifact evidence and run the gated release/install sequence
 **UI hint**: yes
 
@@ -82,7 +82,7 @@ Each requirement is assigned to exactly one delivery phase. Phase 1's checks are
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Product A78 Playback App | 3/3 | Complete    | 2026-11-12 |
-| 2. Verified macOS Release and Dogfood Install | 0/2 | In progress | - |
+| 2. Verified macOS Release and Dogfood Install | 1/2 | In progress | - |
 
 ## Grounding and Boundaries
 
