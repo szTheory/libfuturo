@@ -1,7 +1,14 @@
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
 #include <libfuturo/libfuturo.h>
 
 #include "gabbaboy_fixture.h"
 #include "gabbaboy_oracle.h"
+#include "nesturbator_save_fixture.h"
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -22,6 +29,48 @@
 #define AUDIO_CAPACITY_SAMPLES 1608U
 #define VIDEO_SENTINEL UINT8_C(0xA5)
 #define AUDIO_SENTINEL INT16_C(0x5A5A)
+#define SAVE_PROFILE_CAPACITY 32U
+#define SAVE_CONFIGURATION_CAPACITY 32U
+#define SAVE_MEDIA_CAPACITY 48U
+#define SAVE_DIGEST_BYTES 32U
+#define SAVE_ENVELOPE_HEADER_BYTES \
+  (8U + 4U + 4U + 8U + 8U + SAVE_DIGEST_BYTES + SAVE_DIGEST_BYTES + \
+   SAVE_PROFILE_CAPACITY + SAVE_CONFIGURATION_CAPACITY + SAVE_MEDIA_CAPACITY)
+#define SAVE_ENVELOPE_MAX_BYTES \
+  ((size_t)SAVE_ENVELOPE_HEADER_BYTES + GABBABOY_BATTERY_EXTENT)
+#define SAVE_HOST_PROFILE "gabbaboy-dmg-v1"
+#define SAVE_HOST_CONFIGURATION "gabbaboy-dmg-default"
+#define SAVE_HOST_MEDIA_ID "gabbaboy-dmg-mbc1-battery-v1"
+
+static const uint8_t k_save_envelope_magic[8] = {
+    (uint8_t)'L', (uint8_t)'F', (uint8_t)'G', (uint8_t)'B',
+    (uint8_t)'S', (uint8_t)'A', (uint8_t)'V', 0U};
+
+typedef struct save_envelope_header {
+  uint8_t magic[8];
+  uint32_t version;
+  uint32_t header_bytes;
+  uint64_t extent_bytes;
+  uint64_t guest_generation;
+  uint8_t content_digest[SAVE_DIGEST_BYTES];
+  uint8_t payload_digest[SAVE_DIGEST_BYTES];
+  char profile_id[SAVE_PROFILE_CAPACITY];
+  char configuration_id[SAVE_CONFIGURATION_CAPACITY];
+  char media_id[SAVE_MEDIA_CAPACITY];
+} save_envelope_header;
+
+typedef struct save_acknowledgment {
+  uint8_t envelope_digest[SAVE_DIGEST_BYTES];
+  uint64_t host_revision;
+  uint64_t guest_generation;
+  int committed;
+} save_acknowledgment;
+
+typedef enum save_stage_result {
+  SAVE_STAGE_FAILED = 0,
+  SAVE_STAGE_COMMITTED = 1,
+  SAVE_STAGE_INJECTED_PREFIX_FAILURE = 2
+} save_stage_result;
 
 static int fail(const char *message) {
   (void)fprintf(stderr, "gabbaboy_source_session: %s\n", message);
@@ -1709,7 +1758,583 @@ static int emit_battery_fixture(const char *path) {
                sizeof(rom));
   return EXIT_SUCCESS;
 }
+static void save_encode_u32(uint8_t output[4], uint32_t value) {
+  for (size_t index = 0U; index < 4U; ++index) {
+    output[index] = (uint8_t)(value >> (unsigned int)(index * 8U));
+  }
+}
+
+static uint32_t save_decode_u32(const uint8_t input[4]) {
+  uint32_t value = 0U;
+  for (size_t index = 0U; index < 4U; ++index) {
+    value |= (uint32_t)input[index] << (unsigned int)(index * 8U);
+  }
+  return value;
+}
+
+static void save_encode_u64(uint8_t output[8], uint64_t value) {
+  for (size_t index = 0U; index < 8U; ++index) {
+    output[index] = (uint8_t)(value >> (unsigned int)(index * 8U));
+  }
+}
+
+static uint64_t save_decode_u64(const uint8_t input[8]) {
+  uint64_t value = 0U;
+  for (size_t index = 0U; index < 8U; ++index) {
+    value |= (uint64_t)input[index] << (unsigned int)(index * 8U);
+  }
+  return value;
+}
+
+static int save_sha256(const uint8_t *bytes, size_t extent_bytes,
+                       uint8_t digest[SAVE_DIGEST_BYTES]) {
+  return bytes != NULL && digest != NULL &&
+         lf_nesturbator_save_fixture_sha256(bytes, extent_bytes, digest);
+}
+
+static int save_write_all(int fd, const uint8_t *bytes, size_t extent_bytes) {
+  size_t written = 0U;
+  if (fd < 0 || (extent_bytes != 0U && bytes == NULL)) {
+    return 0;
+  }
+  while (written < extent_bytes) {
+    const ssize_t amount = write(fd, bytes + written, extent_bytes - written);
+    if (amount < 0 && errno == EINTR) {
+      continue;
+    }
+    if (amount <= 0) {
+      return 0;
+    }
+    written += (size_t)amount;
+  }
+  return 1;
+}
+
+static int save_read_all(int fd, uint8_t *bytes, size_t extent_bytes) {
+  size_t received = 0U;
+  if (fd < 0 || (extent_bytes != 0U && bytes == NULL)) {
+    return 0;
+  }
+  while (received < extent_bytes) {
+    const ssize_t amount = read(fd, bytes + received, extent_bytes - received);
+    if (amount < 0 && errno == EINTR) {
+      continue;
+    }
+    if (amount <= 0) {
+      return 0;
+    }
+    received += (size_t)amount;
+  }
+  return 1;
+}
+
+static int save_encode_header(const save_envelope_header *header,
+                              uint8_t encoded[SAVE_ENVELOPE_HEADER_BYTES]) {
+  size_t offset = 0U;
+  if (header == NULL || encoded == NULL) {
+    return 0;
+  }
+  memcpy(encoded + offset, header->magic, sizeof(header->magic));
+  offset += sizeof(header->magic);
+  save_encode_u32(encoded + offset, header->version);
+  offset += 4U;
+  save_encode_u32(encoded + offset, header->header_bytes);
+  offset += 4U;
+  save_encode_u64(encoded + offset, header->extent_bytes);
+  offset += 8U;
+  save_encode_u64(encoded + offset, header->guest_generation);
+  offset += 8U;
+  memcpy(encoded + offset, header->content_digest,
+         sizeof(header->content_digest));
+  offset += sizeof(header->content_digest);
+  memcpy(encoded + offset, header->payload_digest,
+         sizeof(header->payload_digest));
+  offset += sizeof(header->payload_digest);
+  memcpy(encoded + offset, header->profile_id, sizeof(header->profile_id));
+  offset += sizeof(header->profile_id);
+  memcpy(encoded + offset, header->configuration_id,
+         sizeof(header->configuration_id));
+  offset += sizeof(header->configuration_id);
+  memcpy(encoded + offset, header->media_id, sizeof(header->media_id));
+  offset += sizeof(header->media_id);
+  return offset == (size_t)SAVE_ENVELOPE_HEADER_BYTES;
+}
+
+static int save_decode_header(const uint8_t encoded[SAVE_ENVELOPE_HEADER_BYTES],
+                              save_envelope_header *header) {
+  size_t offset = 0U;
+  if (encoded == NULL || header == NULL) {
+    return 0;
+  }
+  memset(header, 0, sizeof(*header));
+  memcpy(header->magic, encoded + offset, sizeof(header->magic));
+  offset += sizeof(header->magic);
+  header->version = save_decode_u32(encoded + offset);
+  offset += 4U;
+  header->header_bytes = save_decode_u32(encoded + offset);
+  offset += 4U;
+  header->extent_bytes = save_decode_u64(encoded + offset);
+  offset += 8U;
+  header->guest_generation = save_decode_u64(encoded + offset);
+  offset += 8U;
+  memcpy(header->content_digest, encoded + offset,
+         sizeof(header->content_digest));
+  offset += sizeof(header->content_digest);
+  memcpy(header->payload_digest, encoded + offset,
+         sizeof(header->payload_digest));
+  offset += sizeof(header->payload_digest);
+  memcpy(header->profile_id, encoded + offset, sizeof(header->profile_id));
+  offset += sizeof(header->profile_id);
+  memcpy(header->configuration_id, encoded + offset,
+         sizeof(header->configuration_id));
+  offset += sizeof(header->configuration_id);
+  memcpy(header->media_id, encoded + offset, sizeof(header->media_id));
+  offset += sizeof(header->media_id);
+  return offset == (size_t)SAVE_ENVELOPE_HEADER_BYTES;
+}
+
+static int save_fixed_identity_matches(const char *actual, size_t capacity,
+                                       const char *expected) {
+  char encoded[SAVE_MEDIA_CAPACITY] = {0};
+  const int length = expected == NULL
+                         ? -1
+                         : snprintf(encoded, capacity, "%s", expected);
+  return actual != NULL && capacity <= sizeof(encoded) && length >= 0 &&
+         (size_t)length < capacity && memcmp(actual, encoded, capacity) == 0;
+}
+
+static int save_make_header(save_envelope_header *header,
+                            const uint8_t content_digest[SAVE_DIGEST_BYTES],
+                            const uint8_t *payload, uint64_t guest_generation) {
+  if (header == NULL || content_digest == NULL || payload == NULL ||
+      guest_generation == 0U) {
+    return 0;
+  }
+  memset(header, 0, sizeof(*header));
+  memcpy(header->magic, k_save_envelope_magic, sizeof(header->magic));
+  header->version = 1U;
+  header->header_bytes = (uint32_t)SAVE_ENVELOPE_HEADER_BYTES;
+  header->extent_bytes = (uint64_t)GABBABOY_BATTERY_EXTENT;
+  header->guest_generation = guest_generation;
+  memcpy(header->content_digest, content_digest,
+         sizeof(header->content_digest));
+  if (snprintf(header->profile_id, sizeof(header->profile_id), "%s",
+               SAVE_HOST_PROFILE) < 0 ||
+      snprintf(header->configuration_id, sizeof(header->configuration_id),
+               "%s", SAVE_HOST_CONFIGURATION) < 0 ||
+      snprintf(header->media_id, sizeof(header->media_id), "%s",
+               SAVE_HOST_MEDIA_ID) < 0 ||
+      !save_sha256(payload, GABBABOY_BATTERY_EXTENT,
+                   header->payload_digest)) {
+    return 0;
+  }
+  return 1;
+}
+
+static int save_encode_envelope(const save_envelope_header *header,
+                                const uint8_t *payload,
+                                uint8_t output[SAVE_ENVELOPE_MAX_BYTES]) {
+  if (header == NULL || payload == NULL || output == NULL ||
+      header->extent_bytes != (uint64_t)GABBABOY_BATTERY_EXTENT ||
+      !save_encode_header(header, output)) {
+    return 0;
+  }
+  memcpy(output + (size_t)SAVE_ENVELOPE_HEADER_BYTES, payload,
+         GABBABOY_BATTERY_EXTENT);
+  return 1;
+}
+
+static int save_decode_envelope(const uint8_t *bytes, size_t length,
+                                const uint8_t expected_content_digest[
+                                    SAVE_DIGEST_BYTES],
+                                save_envelope_header *header,
+                                const uint8_t **payload_out) {
+  uint8_t digest[SAVE_DIGEST_BYTES];
+  if (bytes == NULL || expected_content_digest == NULL || header == NULL ||
+      payload_out == NULL || length < (size_t)SAVE_ENVELOPE_HEADER_BYTES ||
+      !save_decode_header(bytes, header) ||
+      memcmp(header->magic, k_save_envelope_magic,
+             sizeof(k_save_envelope_magic)) != 0 ||
+      header->version != 1U ||
+      header->header_bytes != (uint32_t)SAVE_ENVELOPE_HEADER_BYTES ||
+      header->extent_bytes != (uint64_t)GABBABOY_BATTERY_EXTENT ||
+      header->extent_bytes > (uint64_t)(SIZE_MAX -
+                                        (size_t)SAVE_ENVELOPE_HEADER_BYTES) ||
+      length != (size_t)SAVE_ENVELOPE_HEADER_BYTES +
+                    (size_t)header->extent_bytes ||
+      header->guest_generation == 0U ||
+      memcmp(header->content_digest, expected_content_digest,
+             SAVE_DIGEST_BYTES) != 0 ||
+      !save_fixed_identity_matches(header->profile_id,
+                                   sizeof(header->profile_id),
+                                   SAVE_HOST_PROFILE) ||
+      !save_fixed_identity_matches(header->configuration_id,
+                                   sizeof(header->configuration_id),
+                                   SAVE_HOST_CONFIGURATION) ||
+      !save_fixed_identity_matches(header->media_id,
+                                   sizeof(header->media_id),
+                                   SAVE_HOST_MEDIA_ID)) {
+    return 0;
+  }
+  *payload_out = bytes + (size_t)SAVE_ENVELOPE_HEADER_BYTES;
+  if (!save_sha256(*payload_out, GABBABOY_BATTERY_EXTENT, digest) ||
+      memcmp(digest, header->payload_digest, sizeof(digest)) != 0) {
+    *payload_out = NULL;
+    return 0;
+  }
+  return 1;
+}
+
+static int save_read_file(const char *path, uint8_t *bytes, size_t capacity,
+                          size_t *actual_bytes) {
+  struct stat status;
+  uint8_t trailing = 0U;
+  ssize_t trailing_count = 0;
+  size_t length = 0U;
+  int fd = -1;
+  int okay = 0;
+  if (path == NULL || path[0] == '\0' || bytes == NULL ||
+      actual_bytes == NULL) {
+    return 0;
+  }
+  fd = open(path, O_RDONLY);
+  if (fd < 0 || fstat(fd, &status) != 0 || !S_ISREG(status.st_mode) ||
+      status.st_size < 0 || (uintmax_t)status.st_size > (uintmax_t)capacity) {
+    goto cleanup;
+  }
+  length = (size_t)status.st_size;
+  if (!save_read_all(fd, bytes, length)) {
+    goto cleanup;
+  }
+  trailing_count = read(fd, &trailing, sizeof(trailing));
+  if (trailing_count != 0) {
+    goto cleanup;
+  }
+  if (close(fd) != 0) {
+    fd = -1;
+    goto cleanup;
+  }
+  fd = -1;
+  *actual_bytes = length;
+  okay = 1;
+
+cleanup:
+  if (fd >= 0) {
+    (void)close(fd);
+  }
+  return okay;
+}
+
+static int save_acknowledgment_matches(const save_acknowledgment *left,
+                                       const save_acknowledgment *right) {
+  return left != NULL && right != NULL &&
+         left->committed == right->committed &&
+         left->host_revision == right->host_revision &&
+         left->guest_generation == right->guest_generation &&
+         memcmp(left->envelope_digest, right->envelope_digest,
+                SAVE_DIGEST_BYTES) == 0;
+}
+
+static int save_publish_acknowledgment(
+    const uint8_t *envelope, size_t envelope_bytes,
+    const save_envelope_header *header,
+    save_acknowledgment *acknowledgment) {
+  save_acknowledgment published = {0};
+  if (envelope == NULL || header == NULL || acknowledgment == NULL ||
+      !save_sha256(envelope, envelope_bytes, published.envelope_digest)) {
+    return 0;
+  }
+  published.committed = 1;
+  published.guest_generation = header->guest_generation;
+  if (acknowledgment->committed != 0 &&
+      memcmp(acknowledgment->envelope_digest, published.envelope_digest,
+             SAVE_DIGEST_BYTES) == 0) {
+    published.host_revision = acknowledgment->host_revision;
+  } else {
+    if (acknowledgment->host_revision == UINT64_MAX) {
+      return 0;
+    }
+    published.host_revision = acknowledgment->host_revision + 1U;
+  }
+  *acknowledgment = published;
+  return 1;
+}
+
+static save_stage_result save_commit(const char *path,
+                                    const save_envelope_header *header,
+                                    const uint8_t *payload,
+                                    int inject_prefix_failure,
+                                    save_acknowledgment *acknowledgment) {
+  char stage_path[PATH_MAX];
+  uint8_t expected[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t actual[SAVE_ENVELOPE_MAX_BYTES];
+  const uint8_t *decoded_payload = NULL;
+  save_envelope_header decoded_header;
+  size_t actual_bytes = 0U;
+  int fd = -1;
+  int close_status = 0;
+  int stage_exists = 0;
+  int path_length = 0;
+  if (path == NULL || header == NULL || payload == NULL ||
+      acknowledgment == NULL || inject_prefix_failure < 0 ||
+      inject_prefix_failure > 1 ||
+      !save_encode_envelope(header, payload, expected)) {
+    return SAVE_STAGE_FAILED;
+  }
+  path_length = snprintf(stage_path, sizeof(stage_path), "%s.stage.XXXXXX",
+                         path);
+  if (path_length < 0 || (size_t)path_length >= sizeof(stage_path)) {
+    return SAVE_STAGE_FAILED;
+  }
+  fd = mkstemp(stage_path);
+  if (fd < 0) {
+    return SAVE_STAGE_FAILED;
+  }
+  stage_exists = 1;
+  if (inject_prefix_failure != 0) {
+    const size_t prefix_bytes = (size_t)SAVE_ENVELOPE_HEADER_BYTES +
+                                (size_t)header->extent_bytes / 2U;
+    if (prefix_bytes <= (size_t)SAVE_ENVELOPE_HEADER_BYTES ||
+        !save_write_all(fd, expected, prefix_bytes)) {
+      goto cleanup;
+    }
+    close_status = close(fd);
+    fd = -1;
+    if (close_status != 0 || unlink(stage_path) != 0) {
+      stage_exists = 0;
+      return SAVE_STAGE_FAILED;
+    }
+    stage_exists = 0;
+    return SAVE_STAGE_INJECTED_PREFIX_FAILURE;
+  }
+  if (!save_write_all(fd, expected, sizeof(expected))) {
+    goto cleanup;
+  }
+  close_status = close(fd);
+  fd = -1;
+  if (close_status != 0 || rename(stage_path, path) != 0) {
+    goto cleanup;
+  }
+  stage_exists = 0;
+  if (!save_read_file(path, actual, sizeof(actual), &actual_bytes) ||
+      actual_bytes != sizeof(expected) ||
+      memcmp(actual, expected, sizeof(expected)) != 0 ||
+      !save_decode_envelope(actual, actual_bytes, header->content_digest,
+                            &decoded_header, &decoded_payload) ||
+      memcmp(&decoded_header, header, sizeof(*header)) != 0 ||
+      memcmp(decoded_payload, payload, GABBABOY_BATTERY_EXTENT) != 0 ||
+      !save_publish_acknowledgment(actual, actual_bytes, &decoded_header,
+                                   acknowledgment)) {
+    return SAVE_STAGE_FAILED;
+  }
+  return SAVE_STAGE_COMMITTED;
+
+cleanup:
+  if (fd >= 0) {
+    (void)close(fd);
+  }
+  if (stage_exists != 0 && unlink(stage_path) != 0 && errno != ENOENT) {
+    return SAVE_STAGE_FAILED;
+  }
+  return SAVE_STAGE_FAILED;
+}
+
+static int save_expected_content_digest(uint8_t digest[SAVE_DIGEST_BYTES]) {
+  static uint8_t fixture[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  if (lf_build_gabbaboy_battery_fixture(fixture, sizeof(fixture)) !=
+          sizeof(fixture) ||
+      !save_sha256(fixture, sizeof(fixture), digest)) {
+    return 0;
+  }
+  return 1;
+}
+
+static int save_open_dmg(lf_instance **instance,
+                         uint8_t content_digest[SAVE_DIGEST_BYTES]) {
+  static uint8_t fixture[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  if (instance == NULL || content_digest == NULL ||
+      lf_build_gabbaboy_battery_fixture(fixture, sizeof(fixture)) !=
+          sizeof(fixture) ||
+      !save_sha256(fixture, sizeof(fixture), content_digest) ||
+      !open_session(fixture, sizeof(fixture), instance)) {
+    return 0;
+  }
+  return 1;
+}
+
+static int save_capture_media(lf_instance *instance, uint8_t *payload,
+                              uint8_t progress, lf_media_info *info) {
+  if (instance == NULL || payload == NULL || info == NULL) {
+    return 0;
+  }
+  info->struct_size = sizeof(*info);
+  if (lf_copy_media(instance, payload, GABBABOY_BATTERY_EXTENT, info) !=
+          LF_OK ||
+      info->extent_bytes != GABBABOY_BATTERY_EXTENT ||
+      info->identity == NULL || strcmp(info->identity, SAVE_HOST_MEDIA_ID) != 0 ||
+      !lf_gabbaboy_battery_matches(payload, GABBABOY_BATTERY_EXTENT,
+                                   progress)) {
+    return 0;
+  }
+  return 1;
+}
+
+static int save_import_validated(lf_instance *instance, const uint8_t *bytes,
+                                 size_t length,
+                                 const uint8_t content_digest[
+                                     SAVE_DIGEST_BYTES],
+                                 uint32_t *import_calls,
+                                 save_envelope_header *header_out) {
+  save_envelope_header header;
+  const uint8_t *payload = NULL;
+  if (instance == NULL || import_calls == NULL ||
+      !save_decode_envelope(bytes, length, content_digest, &header, &payload)) {
+    return 0;
+  }
+  *import_calls += 1U;
+  if (lf_import_media(instance, header.media_id, payload,
+                      (size_t)header.extent_bytes) != LF_OK) {
+    return 0;
+  }
+  if (header_out != NULL) {
+    *header_out = header;
+  }
+  return 1;
+}
+
+static int save_read_validated(const char *path,
+                               const uint8_t content_digest[
+                                   SAVE_DIGEST_BYTES],
+                               uint8_t bytes[SAVE_ENVELOPE_MAX_BYTES],
+                               size_t *length,
+                               save_envelope_header *header,
+                               const uint8_t **payload) {
+  if (!save_read_file(path, bytes, SAVE_ENVELOPE_MAX_BYTES, length) ||
+      !save_decode_envelope(bytes, *length, content_digest, header, payload)) {
+    return 0;
+  }
+  return 1;
+}
+
+static int run_save_writer(const char *directory) {
+  char save_path[PATH_MAX];
+  uint8_t content_digest[SAVE_DIGEST_BYTES];
+  uint8_t payload[GABBABOY_BATTERY_EXTENT];
+  uint8_t later[GABBABOY_BATTERY_EXTENT];
+  uint8_t first_envelope[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t repeated_envelope[SAVE_ENVELOPE_MAX_BYTES];
+  size_t first_envelope_bytes = 0U;
+  size_t repeated_envelope_bytes = 0U;
+  lf_instance *instance = NULL;
+  lf_media_info initial_info = {.struct_size = sizeof(initial_info)};
+  lf_media_info info = {.struct_size = sizeof(info)};
+  lf_media_info later_info = {.struct_size = sizeof(later_info)};
+  save_envelope_header header;
+  save_acknowledgment first_ack = {0};
+  save_acknowledgment repeated_ack = {0};
+  int okay = 0;
+  const int path_length = snprintf(save_path, sizeof(save_path), "%s/selected.save",
+                                   directory == NULL ? "" : directory);
+  if (path_length < 0 || (size_t)path_length >= sizeof(save_path) ||
+      !save_open_dmg(&instance, content_digest) ||
+      !save_capture_media(instance, payload, UINT8_C(0xFF), &initial_info) ||
+      initial_info.guest_generation != 0U || !battery_advance_frame(instance, 1U) ||
+      !save_capture_media(instance, payload, UINT8_C(0), &info) ||
+      !battery_advance_frame(instance, 2U) ||
+      !save_capture_media(instance, payload, UINT8_C(1), &info) ||
+      info.guest_generation != 2U ||
+      !save_make_header(&header, content_digest, payload,
+                        info.guest_generation) ||
+      !battery_advance_frame(instance, 3U) ||
+      !save_capture_media(instance, later, UINT8_C(2), &later_info) ||
+      later_info.guest_generation <= info.guest_generation ||
+      !lf_gabbaboy_battery_matches(payload, sizeof(payload), UINT8_C(1)) ||
+      save_commit(save_path, &header, payload, 0, &first_ack) !=
+          SAVE_STAGE_COMMITTED ||
+      first_ack.committed != 1 || first_ack.host_revision != 1U ||
+      first_ack.guest_generation != info.guest_generation ||
+      !save_read_file(save_path, first_envelope, sizeof(first_envelope),
+                      &first_envelope_bytes) ||
+      save_commit(save_path, &header, payload, 0, &repeated_ack) !=
+          SAVE_STAGE_COMMITTED ||
+      !save_acknowledgment_matches(&first_ack, &repeated_ack) ||
+      !save_read_file(save_path, repeated_envelope, sizeof(repeated_envelope),
+                      &repeated_envelope_bytes) ||
+      first_envelope_bytes != repeated_envelope_bytes ||
+      memcmp(first_envelope, repeated_envelope, first_envelope_bytes) != 0) {
+    goto cleanup;
+  }
+  okay = 1;
+
+cleanup:
+  (void)lf_destroy(&instance);
+  if (!okay) {
+    return fail("save writer did not commit an exact and idempotent checkpoint");
+  }
+  (void)printf("gabbaboy_source_save_writer: guest-byte=1 generation=%" PRIu64
+               " committed-payload=exact idempotent-commit=byte-identical "
+               "result=pass\n",
+               info.guest_generation);
+  return EXIT_SUCCESS;
+}
+
+static int run_save_restorer(const char *path) {
+  uint8_t content_digest[SAVE_DIGEST_BYTES];
+  uint8_t envelope[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t initial[GABBABOY_BATTERY_EXTENT];
+  uint8_t restored[GABBABOY_BATTERY_EXTENT];
+  uint8_t continued[GABBABOY_BATTERY_EXTENT];
+  const uint8_t *payload = NULL;
+  size_t envelope_bytes = 0U;
+  save_envelope_header header;
+  lf_instance *instance = NULL;
+  lf_media_info initial_info = {.struct_size = sizeof(initial_info)};
+  lf_media_info restored_info = {.struct_size = sizeof(restored_info)};
+  lf_media_info continued_info = {.struct_size = sizeof(continued_info)};
+  uint32_t import_calls = 0U;
+  uint32_t positive_advances = 0U;
+  int okay = 0;
+  if (!save_expected_content_digest(content_digest) ||
+      !save_read_validated(path, content_digest, envelope, &envelope_bytes,
+                           &header, &payload) ||
+      !save_open_dmg(&instance, content_digest) ||
+      !save_capture_media(instance, initial, UINT8_C(0xFF), &initial_info) ||
+      initial_info.guest_generation != 0U || positive_advances != 0U ||
+      !save_import_validated(instance, envelope, envelope_bytes,
+                             content_digest, &import_calls, NULL) ||
+      import_calls != 1U ||
+      !save_capture_media(instance, restored, UINT8_C(1), &restored_info) ||
+      restored_info.guest_generation != initial_info.guest_generation + 1U ||
+      positive_advances != 0U || !battery_advance_frame(instance, 1U)) {
+    goto cleanup;
+  }
+  positive_advances += 1U;
+  if (!save_capture_media(instance, continued, UINT8_C(2), &continued_info) ||
+      continued_info.guest_generation <= restored_info.guest_generation ||
+      memcmp(restored, payload, GABBABOY_BATTERY_EXTENT) != 0) {
+    goto cleanup;
+  }
+  okay = 1;
+
+cleanup:
+  (void)lf_destroy(&instance);
+  if (!okay) {
+    return fail("fresh save restorer rejected its envelope or continued from the wrong checkpoint");
+  }
+  (void)printf("gabbaboy_source_save_restorer: imported-byte=1 continuation=2 "
+               "import-before-advance=pass generation=%" PRIu64 " result=pass\n",
+               continued_info.guest_generation);
+  return EXIT_SUCCESS;
+}
+
+
 int main(int argc, char **argv) {
+  if (argc == 3 && strcmp(argv[1], "--save-writer") == 0) {
+    return run_save_writer(argv[2]);
+  }
+  if (argc == 3 && strcmp(argv[1], "--save-restorer") == 0) {
+    return run_save_restorer(argv[2]);
+  }
   if (argc == 2 && strcmp(argv[1], "--battery-media") == 0) {
     return verify_battery_media();
   }
