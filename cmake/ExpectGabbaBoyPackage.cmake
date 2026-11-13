@@ -61,7 +61,7 @@ function(copy_consumer_inputs destination)
   file(MAKE_DIRECTORY "${destination}")
   foreach(_file IN ITEMS CMakeLists.txt muhtari_disabled.c
       gabbaboy_disabled.c gabbaboy_session.c gabbaboy_fixture.h
-      gabbaboy_oracle.h)
+      gabbaboy_oracle.h nesturbator_save_fixture.h)
     file(COPY_FILE
       "${PROJECT_ROOT}/tests/installed-consumer/${_file}"
       "${destination}/${_file}")
