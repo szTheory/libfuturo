@@ -1085,7 +1085,113 @@ static int run_wrong_oracle(const char *kind) {
   return EXIT_FAILURE;
 }
 
+#define GABBABOY_BATTERY_EXTENT 8192U
+#define GABBABOY_BATTERY_ID "gabbaboy-dmg-mbc1-battery-v1"
+
+static int battery_advance_frame(lf_instance *instance,
+                                 uint64_t expected_frame) {
+  uint8_t video[VIDEO_STORAGE_BYTES];
+  int16_t audio[AUDIO_STORAGE_SAMPLES];
+  reset_io(video, audio);
+  const lf_run_request request = {
+      .struct_size = sizeof(request),
+      .work_units = 1U,
+      .video_data = video,
+      .video_capacity_bytes = VIDEO_CAPACITY,
+      .video_stride_bytes = VIDEO_STRIDE,
+      .audio_data = audio,
+      .audio_capacity_samples = AUDIO_CAPACITY_SAMPLES,
+  };
+  lf_run_result result = {.struct_size = sizeof(result)};
+  return lf_advance(instance, &request, &result) == LF_OK &&
+         result.requested_units == 1U && result.actual_units == 1U &&
+         result.overshoot_units == 0U &&
+         result.stop_reason == LF_STOP_BUDGET_REACHED &&
+         result.cumulative_units == expected_frame &&
+         result.time_unit == LF_TIME_FRAME && result.video_valid == 1U &&
+         result.audio_valid == 1U;
+}
+
+static int battery_media_matches(lf_instance *instance,
+                                 uint8_t expected_first_byte,
+                                 uint8_t *captured) {
+  uint8_t local[GABBABOY_BATTERY_EXTENT];
+  lf_media_info info = {.struct_size = sizeof(info)};
+  uint8_t *destination = captured != NULL ? captured : local;
+  if (lf_copy_media(instance, destination, GABBABOY_BATTERY_EXTENT, &info) !=
+          LF_OK ||
+      info.identity == NULL || strcmp(info.identity, GABBABOY_BATTERY_ID) != 0 ||
+      info.extent_bytes != GABBABOY_BATTERY_EXTENT) {
+    return 0;
+  }
+  for (size_t index = 0U; index < GABBABOY_BATTERY_EXTENT; ++index) {
+    const uint8_t expected = index == 0U ? expected_first_byte : 0xFFU;
+    if (destination[index] != expected) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int verify_battery_media(void) {
+  uint8_t rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  uint8_t saved[GABBABOY_BATTERY_EXTENT];
+  uint32_t capability = 0U;
+  lf_profile profile = {.struct_size = sizeof(profile)};
+  lf_instance *writer = NULL;
+  lf_instance *restorer = NULL;
+  if (lf_get_capability("gabbaboy-dmg-v1", NULL,
+                        LF_CAP_IN_MEMORY_MEDIA_COPY, &capability) != LF_OK ||
+      capability != 1U) {
+    return fail("battery-media assertion: DMG profile must advertise caller-owned media copy");
+  }
+  if (lf_get_profile("gabbaboy-dmg-v1", NULL, &profile) != LF_OK ||
+      profile.behavior_revision != 2U || profile.media_extent_bytes != 0U) {
+    return fail("battery-media assertion: content-dependent profile extent and revision differ");
+  }
+  if (lf_build_gabbaboy_battery_fixture(rom, sizeof(rom)) != sizeof(rom) ||
+      !open_session(rom, sizeof(rom), &writer) ||
+      !open_session(rom, sizeof(rom), &restorer)) {
+    (void)lf_destroy(&writer);
+    (void)lf_destroy(&restorer);
+    return fail("battery-media assertion: exact generated MBC1 cartridge was not admitted");
+  }
+  if (!battery_media_matches(writer, 0xFFU, NULL)) {
+    (void)lf_destroy(&writer);
+    (void)lf_destroy(&restorer);
+    return fail("battery-media assertion: initial full span was not erased");
+  }
+  if (!battery_advance_frame(writer, 1U) ||
+      !battery_media_matches(writer, 0x00U, NULL)) {
+    (void)lf_destroy(&writer);
+    (void)lf_destroy(&restorer);
+    return fail("battery-media assertion: first completed guest checkpoint was not zero");
+  }
+  if (!battery_advance_frame(writer, 2U) ||
+      !battery_media_matches(writer, 0x01U, saved)) {
+    (void)lf_destroy(&writer);
+    (void)lf_destroy(&restorer);
+    return fail("battery-media assertion: next guest checkpoint was not one");
+  }
+  if (lf_import_media(restorer, GABBABOY_BATTERY_ID, saved, sizeof(saved)) !=
+          LF_OK ||
+      !battery_media_matches(restorer, 0x01U, NULL) ||
+      !battery_advance_frame(restorer, 1U) ||
+      !battery_media_matches(restorer, 0x02U, NULL)) {
+    (void)lf_destroy(&writer);
+    (void)lf_destroy(&restorer);
+    return fail("battery-media assertion: fresh instance did not restore one and continue to two");
+  }
+  (void)lf_destroy(&writer);
+  (void)lf_destroy(&restorer);
+  (void)puts("gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass");
+  return EXIT_SUCCESS;
+}
+
 int main(int argc, char **argv) {
+  if (argc == 2 && strcmp(argv[1], "--battery-media") == 0) {
+    return verify_battery_media();
+  }
   if (argc == 2 && strcmp(argv[1], "--input-stop") == 0) {
     return verify_input_and_stop();
   }
