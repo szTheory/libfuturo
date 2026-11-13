@@ -415,6 +415,35 @@ if(EXPECTED_GABBABOY_ENABLED)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_session: source=${EXPECTED_GABBABOY_SOURCE_REVISION} profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
     TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_battery_media
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --battery-media)
+  set_tests_properties(gabbaboy_installed_battery_media PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_battery_refusals
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --battery-media-refusals)
+  set_tests_properties(gabbaboy_installed_battery_refusals PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_save_restart
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySaveRestart.cmake")
+  set_tests_properties(gabbaboy_installed_save_restart PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
+    TIMEOUT 90)
+  add_test(NAME gabbaboy_installed_save_envelope_refusals
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -DGABBABOY_SAVE_TEST_MODE=refusals
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySaveRestart.cmake")
+  set_tests_properties(gabbaboy_installed_save_envelope_refusals PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass"
+    TIMEOUT 120)
   foreach(_case IN ITEMS input-stop refusals boundaries)
     string(REPLACE "-" "_" _case_suffix "${_case}")
     add_test(NAME "gabbaboy_installed_${_case_suffix}"
