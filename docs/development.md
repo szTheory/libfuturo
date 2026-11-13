@@ -146,7 +146,10 @@ The canonical command writes these files under `build/check/`:
   sanitizer and `Darwin/arm64` settings; compiler, CMake, CTest, SDK, and OS
   versions; generated fixture identity; sorted relative installed-file SHA-256
   digests; the installed consumer executable digest; and required-result
-  references and outcomes.
+  references and outcomes. Route fingerprints are explicitly scoped in this
+  aggregate record: the Nesturbator battery snapshot uses
+  `nesturbator_battery_snapshot_source_worktree_fingerprint`, while GabbaBoy
+  uses `gabbaboy_source_build_inputs_fingerprint` alongside its source commit.
 - `required-results.tsv` — one applicability, outcome, and detail row per
   canonical route result, with registration, execution, proof, and
   result-reference fields.

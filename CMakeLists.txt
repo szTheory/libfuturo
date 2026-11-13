@@ -917,6 +917,16 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_result_controls: valid and reindexed pairs accepted; unrelated suite failure isolated; malformed, missing, failed and substituted evidence rejected result=pass"
     TIMEOUT 30)
+
+  add_test(NAME verification_identity_fields
+    COMMAND /bin/bash
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/verification_identity_fields.sh")
+  file(APPEND "${_required_tests}" "verification_identity_fields\n")
+  set_tests_properties(verification_identity_fields PROPERTIES
+    LABELS "gabbaboy-evidence"
+    PASS_REGULAR_EXPRESSION
+      "verification_identity_fields_controls: missing,duplicate,malformed=rejected result=pass"
+    TIMEOUT 30)
 endif()
 
 if(LIBFUTURO_ENABLE_MUHTARI AND

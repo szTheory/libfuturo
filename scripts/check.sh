@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 . "$ROOT_DIR/scripts/process-tree-cleanup.sh"
+. "$ROOT_DIR/scripts/verification-identity-fields.sh"
 
 OS_NAME="$(uname -s)"
 ARCH_NAME="$(uname -m)"
@@ -277,6 +278,7 @@ EXPECTED_REQUIRED_TESTS=(
   gabbaboy_package_modes
   gabbaboy_package_controls
   gabbaboy_result_controls
+  verification_identity_fields
   installed_macos_host
   nesturbator_load_corpus
   instrumentation_scope
@@ -687,6 +689,7 @@ gabbaboy_installed_consumer|gabbaboy_installed_consumer: route=installed tests=6
 gabbaboy_package_modes|gabbaboy_package_modes: fresh-default=off,unacquired,unlinked enabled=pipe,space redirect,foreign-dir=ignored result=pass
 gabbaboy_package_controls|gabbaboy_package_controls: missing-archive,missing-config,source-override,tampered-origin,revision,worktree rejected result=pass
 gabbaboy_result_controls|gabbaboy_result_controls: valid and reindexed pairs accepted; malformed, missing, failed and substituted evidence rejected result=pass
+verification_identity_fields|verification_identity_fields_controls: missing,duplicate,malformed=rejected result=pass
 nesturbator_load_corpus|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass
 instrumentation_scope|instrumentation_scope: controls=10 actual_units=24 normal_archives=clean assertion-complete=true result=pass
 nesturbator_load_allocations|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=allocations layout_count=21 observed_ordinals=complete histories=unloaded,loaded ownership-balanced=true assertion-complete=true result=pass
@@ -856,7 +859,10 @@ IDENTITY_TMP="$IDENTITY_RECORD.tmp"
     printf 'macos_host_report_ref=missing\n'
     printf 'macos_host_report_sha256=missing\n'
   fi
-  cat "$REQUIRED_RESULTS"
+  append_scoped_route_fingerprints \
+    "$REQUIRED_RESULTS" \
+    "$GABBABOY_EXPECTED_SOURCE_COMMIT" \
+    "$GABBABOY_EXPECTED_SOURCE_FINGERPRINT"
 } > "$IDENTITY_TMP"
 mv "$IDENTITY_TMP" "$IDENTITY_RECORD"
 if grep -Fq "$ROOT_DIR" "$IDENTITY_RECORD" || grep -Eq '(^|[=|])(/Users/|/private/tmp/)' "$IDENTITY_RECORD"; then
