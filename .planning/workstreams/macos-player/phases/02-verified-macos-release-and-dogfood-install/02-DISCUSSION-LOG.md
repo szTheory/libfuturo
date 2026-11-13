@@ -1,5 +1,9 @@
 # Phase 2 Discussion Log
 
+## Execution discovery — native workflow coverage (2026-11-12)
+
+While implementing release evidence, the selected `.github/workflows/native.yml` was checked against the Phase 2 source gate. It ran only `./scripts/check.sh`; a green run therefore would not qualify the user-facing macOS player bundle. Keep the existing single macOS job and add the product build, artifact-only ZIP/extraction validation, archive rejection controls, product-boundary checks, and documentation contract to that job. Keep the actual LaunchServices launch in the bounded local staged/release checks because the hosted GUI session has not been qualified as reliable. The exact-source gate now requires the package and boundary commands in the selected workflow before accepting its successful run. This adds recurring release-relevant coverage without introducing a second job or speculative cache.
+
 **Date:** 2026-11-12  
 **Mode:** Autonomous recommendation synthesis under the maintainer's rolling-progress authorization.
 

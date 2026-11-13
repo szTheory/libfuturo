@@ -43,3 +43,5 @@ The source-to-hosted-run binding, Apple notarization credentials, and publicatio
 - Apple, [Inside Code Signing: Hashes](https://developer.apple.com/documentation/technotes/tn3126-inside-code-signing-hashes)
 - GitHub, [Workflow events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
 - GitHub, [Artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
+- GitHub, [REST API endpoints for workflow runs](https://docs.github.com/en/rest/actions/workflow-runs) and [workflow jobs](https://docs.github.com/en/rest/actions/workflow-jobs) — exact source binding uses the run's repository/path/ref/SHA/status/conclusion and the required job's conclusion.
+- GitHub CLI, [`gh release create`](https://cli.github.com/manual/gh_release_create) and [`gh release download`](https://cli.github.com/manual/gh_release_download) — use the exact validated commit as the tag target, then download the named release asset and compare its digest before installation.
