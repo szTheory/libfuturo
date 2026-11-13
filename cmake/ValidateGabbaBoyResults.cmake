@@ -36,6 +36,141 @@ function(gabbaboy_require_value report key expected output_ok output_reason)
   set("${output_reason}" "${_reason}" PARENT_SCOPE)
 endfunction()
 
+function(gabbaboy_validate_consumer_execution route root report inventory facts
+    output_ok output_reason)
+  if(route STREQUAL "source")
+    set(_consumer_ref gabbaboy_source_consumer)
+    set(_before_key gabbaboy_source_consumer_before_sha256)
+    set(_after_key gabbaboy_source_consumer_after_sha256)
+    set(_test_prefix gabbaboy_source_)
+    set(_expected_tests
+      gabbaboy_source_battery_media
+      gabbaboy_source_battery_refusals
+      gabbaboy_source_save_restart
+      gabbaboy_source_save_envelope_refusals)
+  else()
+    set(_consumer_ref gabbaboy_installed_consumer)
+    set(_before_key gabbaboy_installed_consumer_before_sha256)
+    set(_after_key gabbaboy_installed_consumer_after_sha256)
+    set(_test_prefix gabbaboy_installed_)
+    set(_expected_tests
+      gabbaboy_installed_battery_media
+      gabbaboy_installed_battery_refusals
+      gabbaboy_installed_save_restart
+      gabbaboy_installed_save_envelope_refusals)
+  endif()
+
+  set(_ok TRUE)
+  set(_reason accepted)
+  foreach(_spec IN ITEMS
+      "consumer_executable_ref|${_consumer_ref}"
+      "executed_consumer_executable_ref|${_consumer_ref}")
+    string(REPLACE "|" ";" _parts "${_spec}")
+    list(GET _parts 0 _key)
+    list(GET _parts 1 _expected)
+    gabbaboy_require_value("${report}" "${_key}" "${_expected}"
+      _field_ok _field_reason)
+    if(NOT _field_ok)
+      set(_ok FALSE)
+      set(_reason "${route}-consumer-execution-identity-${_key}")
+      break()
+    endif()
+  endforeach()
+
+  if(_ok)
+    set(_artifact "${root}/${_consumer_ref}")
+    if(NOT EXISTS "${_artifact}" OR IS_DIRECTORY "${_artifact}" OR
+        IS_SYMLINK "${_artifact}")
+      set(_ok FALSE)
+      set(_reason "${route}-consumer-execution-artifact-missing")
+    else()
+      file(SHA256 "${_artifact}" _artifact_hash)
+      set(_expected_hash "sha256:${_artifact_hash}")
+      foreach(_key IN ITEMS consumer_executable_sha256
+          executed_consumer_executable_sha256)
+        gabbaboy_require_value("${report}" "${_key}" "${_expected_hash}"
+          _field_ok _field_reason)
+        if(NOT _field_ok)
+          set(_ok FALSE)
+          set(_reason "${route}-consumer-execution-identity-${_key}")
+          break()
+        endif()
+      endforeach()
+    endif()
+  endif()
+
+  if(_ok)
+    gabbaboy_unique_value("${report}" executed_consumer_executable_path
+      _executable_path _path_unique)
+    if(NOT _path_unique OR NOT IS_ABSOLUTE "${_executable_path}" OR
+        NOT _executable_path MATCHES "/${_consumer_ref}$")
+      set(_ok FALSE)
+      set(_reason "${route}-consumer-execution-path-malformed")
+    endif()
+  endif()
+
+  if(_ok)
+    foreach(_key IN ITEMS "${_before_key}" "${_after_key}")
+      gabbaboy_unique_value("${facts}" "${_key}" _recorded_hash _hash_unique)
+      if(NOT _hash_unique OR NOT "${_recorded_hash}" STREQUAL "${_expected_hash}")
+        set(_ok FALSE)
+        set(_reason "${route}-consumer-process-identity-${_key}")
+        break()
+      endif()
+    endforeach()
+  endif()
+
+  if(_ok)
+    string(JSON _inventory_count ERROR_VARIABLE _json_error
+      LENGTH "${inventory}" tests)
+    if(NOT _json_error STREQUAL "NOTFOUND" OR
+        NOT _inventory_count MATCHES "^[0-9]+$")
+      set(_ok FALSE)
+      set(_reason "${route}-consumer-execution-inventory-invalid")
+    else()
+      foreach(_wanted IN LISTS _expected_tests)
+        set(_found_count 0)
+        set(_matched_executable FALSE)
+        math(EXPR _last "${_inventory_count} - 1")
+        foreach(_index RANGE 0 ${_last})
+          string(JSON _name ERROR_VARIABLE _name_error
+            GET "${inventory}" tests ${_index} name)
+          if(_name_error STREQUAL "NOTFOUND" AND _name STREQUAL _wanted)
+            math(EXPR _found_count "${_found_count} + 1")
+            string(JSON _command_count ERROR_VARIABLE _command_error
+              LENGTH "${inventory}" tests ${_index} command)
+            if(_command_error STREQUAL "NOTFOUND" AND
+                _command_count MATCHES "^[0-9]+$")
+              math(EXPR _command_last "${_command_count} - 1")
+              foreach(_arg_index RANGE 0 ${_command_last})
+                string(JSON _arg ERROR_VARIABLE _arg_error
+                  GET "${inventory}" tests ${_index} command ${_arg_index})
+                if(NOT _arg_error STREQUAL "NOTFOUND")
+                  continue()
+                endif()
+                if((_wanted MATCHES "save_restart$" AND
+                    _arg STREQUAL "-DGABBABOY_SESSION_EXE=${_executable_path}") OR
+                    (NOT _wanted MATCHES "save_restart$" AND
+                    _arg_index EQUAL 0 AND _arg STREQUAL "${_executable_path}"))
+                  set(_matched_executable TRUE)
+                endif()
+              endforeach()
+            endif()
+          endif()
+        endforeach()
+        if(NOT _found_count EQUAL 1 OR NOT _matched_executable)
+          set(_ok FALSE)
+          set(_reason "${route}-consumer-execution-command-mismatch-${_wanted}")
+          break()
+        endif()
+      endforeach()
+    endif()
+  endif()
+
+  set("${output_ok}" "${_ok}" PARENT_SCOPE)
+  set("${output_reason}" "${_reason}" PARENT_SCOPE)
+endfunction()
+
 function(gabbaboy_safe_artifact root report ref_key hash_key expected_ref output_ok)
   gabbaboy_unique_value("${report}" "${ref_key}" _relative _ref_unique)
   gabbaboy_unique_value("${report}" "${hash_key}" _expected_hash _hash_unique)
@@ -261,11 +396,45 @@ function(gabbaboy_junit_case_passed junit test_name output_ok)
   set("${output_ok}" "${_ok}" PARENT_SCOPE)
 endfunction()
 
+function(gabbaboy_battery_proof_fields report output_ok output_reason)
+  set(_specs
+    "battery_fixture_bytes|32768"
+    "battery_fixture_sha256|sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a"
+    "battery_media_identity|mbc1-battery-ram-v1"
+    "battery_media_extent|8192"
+    "dmg_behavior_revision|2"
+    "battery_media_marker|gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass"
+    "battery_media_refusal_marker|gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass"
+    "battery_restart_marker|gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
+    "battery_envelope_refusal_marker|gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass"
+    "battery_failure_recovery_marker|gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass"
+    "battery_fresh_recovery_marker|gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass")
+  set(_ok TRUE)
+  set(_reason accepted)
+  foreach(_spec IN LISTS _specs)
+    string(REPLACE "|" ";" _parts "${_spec}")
+    list(GET _parts 0 _key)
+    list(GET _parts 1 _expected)
+    gabbaboy_unique_value("${report}" "${_key}" _value _unique)
+    if(NOT _unique OR NOT "${_value}" STREQUAL "${_expected}")
+      set(_ok FALSE)
+      set(_reason "battery-proof-field-mismatch-${_key}")
+      break()
+    endif()
+  endforeach()
+  set("${output_ok}" "${_ok}" PARENT_SCOPE)
+  set("${output_reason}" "${_reason}" PARENT_SCOPE)
+endfunction()
+
 function(gabbaboy_expected_tests route output_tests output_markers output_result_key)
   if(route STREQUAL "source")
     set(_tests
       gabbaboy_feasibility
       gabbaboy_source_session
+      gabbaboy_source_battery_media
+      gabbaboy_source_battery_refusals
+      gabbaboy_source_save_restart
+      gabbaboy_source_save_envelope_refusals
       gabbaboy_source_input_stop
       gabbaboy_source_refusals
       gabbaboy_source_boundaries
@@ -274,6 +443,12 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
     set(_markers
       "gabbaboy_feasibility|public_av source=a3f3390451f9a893aa47475f15a722ada86daaa6"
       "gabbaboy_source_session|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
+      "gabbaboy_source_battery_media|gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass"
+      "gabbaboy_source_battery_refusals|gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass"
+      "gabbaboy_source_save_restart|gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
+      "gabbaboy_source_save_envelope_refusals|gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass"
+      "gabbaboy_source_save_restart|gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass"
+      "gabbaboy_source_save_restart|gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass"
       "gabbaboy_source_input_stop|gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass"
       "gabbaboy_source_refusals|gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass"
       "gabbaboy_source_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass"
@@ -283,6 +458,10 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
   else()
     set(_tests
       gabbaboy_installed_session
+      gabbaboy_installed_battery_media
+      gabbaboy_installed_battery_refusals
+      gabbaboy_installed_save_restart
+      gabbaboy_installed_save_envelope_refusals
       gabbaboy_installed_input_stop
       gabbaboy_installed_refusals
       gabbaboy_installed_boundaries
@@ -290,6 +469,12 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       gabbaboy_installed_unsanitized_link)
     set(_markers
       "gabbaboy_installed_session|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
+      "gabbaboy_installed_battery_media|gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass"
+      "gabbaboy_installed_battery_refusals|gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass"
+      "gabbaboy_installed_save_restart|gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
+      "gabbaboy_installed_save_envelope_refusals|gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass"
+      "gabbaboy_installed_save_restart|gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass"
+      "gabbaboy_installed_save_restart|gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass"
       "gabbaboy_installed_input_stop|gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass"
       "gabbaboy_installed_refusals|gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass"
       "gabbaboy_installed_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass"
@@ -341,6 +526,14 @@ function(gabbaboy_validate_route root report_path route output_ok output_reason)
       break()
     endif()
   endforeach()
+
+  if(_ok)
+    gabbaboy_battery_proof_fields("${_report}" _battery_fields_ok _battery_fields_reason)
+    if(NOT _battery_fields_ok)
+      set(_ok FALSE)
+      set(_reason "${_battery_fields_reason}")
+    endif()
+  endif()
 
   if(_ok)
     gabbaboy_unique_value("${_report}" suite_ctest_exit _suite_ctest_exit _suite_exit_unique)
@@ -565,7 +758,7 @@ function(gabbaboy_validate_route root report_path route output_ok output_reason)
       elseif(NOT "${_facts_signal}" STREQUAL "none" OR
           NOT "${_facts_timed_out}" STREQUAL "no" OR
           (route STREQUAL "installed" AND NOT "${_facts_exit}" STREQUAL "0"))
-        # The source route is scoped to its own seven passing CTest cases; a
+        # The source route is scoped to its own required passing CTest cases; a
         # different test in the same full-suite invocation may fail. The
         # installed route runs its own isolated CTest invocation, so it must
         # still have a successful process exit.
@@ -582,6 +775,19 @@ function(gabbaboy_validate_route root report_path route output_ok output_reason)
     file(READ "${_junit_path}" _junit)
     file(READ "${_log_path}" _log)
     file(READ "${_inventory_path}" _inventory)
+    file(READ "${root}/${_process_file}" _facts)
+    gabbaboy_validate_consumer_execution("${route}" "${root}" "${_report}"
+      "${_inventory}" "${_facts}" _execution_ok _execution_reason)
+    if(NOT _execution_ok)
+      set(_ok FALSE)
+      set(_reason "${_execution_reason}")
+    endif()
+    string(REGEX MATCHALL "gabbaboy_build_id: ${_build_id}" _build_id_markers "${_log}")
+    list(LENGTH _build_id_markers _build_id_marker_count)
+    if(NOT _build_id_marker_count EQUAL 1)
+      set(_ok FALSE)
+      set(_reason "${route}-build-identity-log-mismatch")
+    endif()
     foreach(_test IN LISTS _tests)
       gabbaboy_junit_case_passed("${_junit}" "${_test}" _case_ok)
       if(NOT _case_ok)
@@ -638,7 +844,8 @@ function(gabbaboy_validate_pair source_root source_report installed_root install
       # recorded archive hashes against the artifacts it retains.
       set(_pair_fields source_commit source_worktree_fingerprint core_origin
         core_version core_revision profile configuration fixture_bytes fixture_sha256
-        target build_id)
+        battery_fixture_bytes battery_fixture_sha256 battery_media_identity
+        battery_media_extent dmg_behavior_revision target build_id)
       set(_ok TRUE)
       set(_reason accepted)
       foreach(_key IN LISTS _pair_fields)

@@ -238,13 +238,22 @@ osx_architectures=$8; osx_sysroot=$9; deployment_target=${10}
 "$cmake_bin" --build "$consumer_build" \
   --target gabbaboy_installed_consumer gabbaboy_installed_link_check \
   --parallel 2 > "$consumer_build.build.log" 2>&1
+consumer_before_sha=$(shasum -a 256 \
+  "$consumer_build/gabbaboy_installed_consumer" | awk '{print $1}')
 "$ctest_bin" --test-dir "$consumer_build" \
   --show-only=json-v1 > "$consumer_build.ctest.inventory.json"
 "$ctest_bin" --test-dir "$consumer_build" \
   -R '^gabbaboy_installed_' --verbose --output-on-failure \
   --output-junit "$consumer_build.ctest.junit.xml" \
   > "$consumer_build.ctest.log" 2>&1
-printf 'format=libfuturo-gabbaboy-ctest-process-v1\nexit_status=0\nsignal=none\ntimed_out=no\n' \
+consumer_after_sha=$(shasum -a 256 \
+  "$consumer_build/gabbaboy_installed_consumer" | awk '{print $1}')
+if [ "$consumer_before_sha" != "$consumer_after_sha" ]; then
+  echo 'gabbaboy relocation: installed consumer executable changed during its test route' >&2
+  exit 6
+fi
+printf 'format=libfuturo-gabbaboy-ctest-process-v1\nexit_status=0\nsignal=none\ntimed_out=no\ngabbaboy_installed_consumer_before_sha256=sha256:%s\ngabbaboy_installed_consumer_after_sha256=sha256:%s\n' \
+  "$consumer_before_sha" "$consumer_after_sha" \
   > "$consumer_build.ctest-process-facts.txt"
 SH
 chmod 700 "$scratch/downstream-stage.sh"
@@ -270,6 +279,22 @@ printf 'profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n' \
   >> "$report_tmp"
 printf 'fixture_bytes=%s\nfixture_sha256=sha256:%s\n' \
   "$fixture_bytes" "$fixture_sha" >> "$report_tmp"
+printf 'battery_fixture_bytes=32768\nbattery_fixture_sha256=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a\n' \
+  >> "$report_tmp"
+printf 'battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_behavior_revision=2\n' \
+  >> "$report_tmp"
+printf 'battery_media_marker=gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass\n' \
+  >> "$report_tmp"
+printf 'battery_media_refusal_marker=gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass\n' \
+  >> "$report_tmp"
+printf 'battery_restart_marker=gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass\n' \
+  >> "$report_tmp"
+printf 'battery_envelope_refusal_marker=gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass\n' \
+  >> "$report_tmp"
+printf 'battery_failure_recovery_marker=gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass\n' \
+  >> "$report_tmp"
+printf 'battery_fresh_recovery_marker=gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass\n' \
+  >> "$report_tmp"
 printf 'target=%s/%s\ncompiler=%s\ncompiler_version=%s\n' \
   "$(uname -s)" "$(uname -m)" "$c_compiler" "$compiler_version" \
   >> "$report_tmp"
@@ -304,6 +329,8 @@ for marker in \
   'gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass' \
   'gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass' \
   'gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass' \
+  'gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass' \
+  'gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass' \
   'gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass' \
   'gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass' \
   'gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass' \
@@ -383,8 +410,23 @@ consumer_sha=$(shasum -a 256 \
   "$evidence_root/gabbaboy_installed_consumer" | awk '{print $1}')
 link_sha=$(shasum -a 256 \
   "$evidence_root/gabbaboy_installed_link_check" | awk '{print $1}')
+consumer_before_sha=$(sed -n \
+  's/^gabbaboy_installed_consumer_before_sha256=//p' \
+  "$evidence_root/installed-consumer.process-facts.txt")
+consumer_after_sha=$(sed -n \
+  's/^gabbaboy_installed_consumer_after_sha256=//p' \
+  "$evidence_root/installed-consumer.process-facts.txt")
+if [ "$consumer_before_sha" != "sha256:$consumer_sha" ] ||
+   [ "$consumer_after_sha" != "sha256:$consumer_sha" ]; then
+  echo 'gabbaboy relocation: retained consumer differs from the executed installed artifact' >&2
+  exit 6
+fi
 printf 'consumer_executable_sha256=sha256:%s\nunsanitized_link_executable_sha256=sha256:%s\n' \
   "$consumer_sha" "$link_sha" >> "$report_tmp"
+printf 'executed_consumer_executable_ref=gabbaboy_installed_consumer\nexecuted_consumer_executable_sha256=sha256:%s\n' \
+  "$consumer_sha" >> "$report_tmp"
+printf 'executed_consumer_executable_path=%s/gabbaboy_installed_consumer\n' \
+  "$consumer_build" >> "$report_tmp"
 cp "$report_tmp" "$evidence_root/installed-route.report"
 report_sha=$(shasum -a 256 "$evidence_root/installed-route.report" | awk '{print $1}')
 printf 'report_sha256=sha256:%s\n' "$report_sha" \
