@@ -64,7 +64,9 @@ promise.
 | Audio | Native signed 16-bit, interleaved stereo, 48,000/1 Hz |
 | Maximum audio | 1,608 scalar channel values (804 complete stereo frames) |
 | Maximum content | 32,768 bytes |
-| Persistent media, snapshots, hardware video, concurrent use | Unsupported |
+| API / behavior revision | 1 / 2 |
+| Persistent media | Profile advertises caller-owned media copy; only the selected loaded DMG cartridge below exposes a span |
+| Snapshots, hardware video, concurrent use | Unsupported |
 
 The host applies any palette to the four DMG shade values. The adapter copies
 only visible pixels in each row, keeps row padding untouched, and publishes
@@ -78,6 +80,12 @@ The conservative audio bound includes up to 47 carried half-dots:
 advance requires capacity for the full 1,608 scalar-value profile maximum,
 even when the current audio phase produces fewer values. The video capacity
 must cover `(height - 1) * stride + width`; the minimum stride is 160 bytes.
+
+The profile-level `media_extent_bytes` is zero because the loaded cartridge
+selects whether a media span exists. The DMG profile advertises
+`LF_CAP_IN_MEMORY_MEDIA_COPY`; loading the exact battery cartridge below
+exposes an 8,192-byte span through `lf_copy_media` and `lf_import_media`. A
+ROM-only cartridge has no span, so both operations return `LF_UNSUPPORTED`.
 
 ## Frame work and output
 
@@ -127,12 +135,36 @@ publish partial caller output.
 
 ## Content, ownership, and errors
 
-The adapter accepts only a 32 KiB, ROM-only cartridge with no external RAM and
-a DMG-only header. A valid image using another mapper, memory topology, or CGB
-header is well-formed but outside this profile and returns `LF_UNSUPPORTED`.
+The DMG profile accepts its 32 KiB ROM-only cartridge and one battery-backed
+exception: MBC1 cartridge type `0x03`, ROM-size code `0x00`, and RAM-size code
+`0x02` (8,192 bytes). That selected cartridge exposes the identity
+`gabbaboy-dmg-mbc1-battery-v1`. Other mapper, RAM, battery, RTC, rumble, or CGB
+topologies are outside this profile and return `LF_UNSUPPORTED`; the separately
+selected CGB profile remains ROM-only and makes no battery-persistence claim.
 Malformed or truncated input returns `LF_INVALID_ARGUMENT`; content above the
 32 KiB bound returns `LF_LIMIT_EXCEEDED`. Refusal occurs before replacing the
 active content, so a rejected load preserves a loaded continuation.
+
+`lf_copy_media` copies the complete loaded span into caller-owned storage. The
+returned bytes do not alias the core and remain unchanged if guest execution
+later changes its media. For each successful load, the adapter captures the
+native battery-generation baseline; `guest_generation` starts at zero and
+reports the native generation delta. Guest writes and byte-changing imports
+advance the native generation; importing identical bytes leaves it unchanged.
+This token describes guest media changes only, not a host save revision or a
+durable acknowledgment. `lf_import_media` requires the matching identity and
+exact 8,192-byte extent after load and before the first positive advance.
+
+The host owns save identity, serialization, writes, and acknowledgment. The
+consumer validates content digest, selected profile and configuration, media
+identity, extent, and payload integrity before importing. It stages a
+replacement before rename, reopens and verifies the selected record before
+acknowledging it, and preserves the prior bytes and acknowledgment when the
+tested partial-stage failure occurs before rename. This is test-only envelope
+behavior, not a public LibFuturo save format or a promise of crash/power-loss
+recovery. The generated fixture proves an orderly fresh-process restart on
+the pinned source and relocated package on local macOS arm64; it does not
+qualify other targets or a user-facing application.
 
 The caller's ROM bytes are borrowed only during `lf_load`; GabbaBoy copies
 them on success. LibFuturo allocates its adapter state and staging buffers
@@ -141,11 +173,12 @@ allocations, which the LibFuturo allocator does not intercept. Calls on an
 instance must be serialized. The core remains trusted in-process native code;
 failure containment is not provided.
 
-Game-written battery media, machine snapshots, RTC host-time catch-up, CGB
-execution, MBC mappers, sub-frame input, browser/other-platform use, hardware
-accuracy, and broad retail-game compatibility are not claimed. The route is
-limited to the named pinned source, relocated package, generated ROM fixtures,
-and local macOS arm64. The separate [fixture record](../tests/fixtures/gabbaboy/README.md)
+Machine snapshots, RTC host-time catch-up, other MBC mappers or RAM topologies,
+CGB persistence, sub-frame input, browser/other-platform use, hardware
+accuracy, and broad retail-game compatibility are not claimed by this DMG
+profile. The DMG route is limited to
+the named pinned source, relocated package, generated ROM fixtures, and local
+macOS arm64. The separate [fixture record](../tests/fixtures/gabbaboy/README.md)
 contains source derivation, license/provenance, hashes, and literal oracle
 details.
 
@@ -172,7 +205,8 @@ core may have advanced internally; the adapter cannot roll that work back.
 The shared obligations are [LC-INPUT-01](contract.md#lc-input-01),
 [LC-TIME-01](contract.md#lc-time-01),
 [LC-LIMIT-01](contract.md#lc-limit-01), and
-[LC-ERROR-01](contract.md#lc-error-01). Source feasibility, the source public
-consumer, and six relocated installed-consumer checks have passed locally.
-Canonical compatibility verification, other targets, hosted CI, and release
+[LC-ERROR-01](contract.md#lc-error-01). The current local macOS arm64
+qualification evidence is retained in the Phase 3 qualification record; it
+binds the exact source, fixture, package, consumers, and reports. Other
+targets, hosted CI, hardware, broad game compatibility, and software release
 remain unqualified.
