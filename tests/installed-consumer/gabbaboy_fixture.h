@@ -197,4 +197,66 @@ static inline size_t lf_build_gabbaboy_input_fixture(uint8_t *destination,
   return cursor < rom_bytes - 0x0150U ? rom_bytes : 0U;
 }
 
+
+static inline size_t lf_build_gabbaboy_battery_fixture(
+    uint8_t *destination, size_t capacity) {
+  static const uint8_t battery_preamble[] = {
+      0xF3U,                         /* DI */
+      0x3EU, 0x0AU,                  /* enable MBC1 RAM */
+      0xEAU, 0x00U, 0x00U,           /* LD ($0000),A */
+      0xFAU, 0x00U, 0xA0U,           /* LD A,($A000) */
+      0xFEU, 0xFFU,                  /* CP $FF (erased media) */
+      0x20U, 0x06U,                  /* imported byte: increment it */
+      0xAFU,                         /* erased media: initialize to zero */
+      0xEAU, 0x00U, 0xA0U,           /* LD ($A000),A */
+      0x18U, 0x04U,                  /* skip imported-value path */
+      0x3CU,                         /* imported value: INC A */
+      0xEAU, 0x00U, 0xA0U,           /* LD ($A000),A */
+      0xC3U, 0x00U, 0x02U            /* JP $0200 (DMG diagnostic) */
+  };
+  static const uint8_t battery_frame_loop[] = {
+      0xF0U, 0x44U,                  /* LDH A,(LY) */
+      0xFEU, 0x90U,                  /* CP first VBlank line */
+      0x38U, 0xFAU,                  /* JR C,wait_vblank */
+      0xF0U, 0x44U,                  /* LDH A,(LY) */
+      0xFEU, 0x90U,                  /* CP first VBlank line */
+      0x30U, 0xFAU,                  /* JR NC,wait_visible */
+      0xFAU, 0x00U, 0xA0U,           /* LD A,($A000) */
+      0x3CU,                         /* INC A */
+      0xEAU, 0x00U, 0xA0U,           /* LD ($A000),A */
+      0x18U, 0xEBU                   /* JR wait_vblank */
+  };
+  const size_t rom_bytes =
+      lf_build_gabbaboy_fixture(destination, capacity);
+  const size_t program_address = 0x0200U;
+  const size_t loop_address =
+      program_address + sizeof(lf_gabbaboy_fixture_program);
+  if (rom_bytes != (size_t)LF_GABBABOY_FIXTURE_ROM_BYTES ||
+      sizeof(battery_preamble) > 0x0200U - 0x0150U ||
+      loop_address + sizeof(battery_frame_loop) > rom_bytes) {
+    return 0U;
+  }
+
+  destination[0x0147U] = 0x03U; /* MBC1 + RAM + battery */
+  destination[0x0148U] = 0x00U; /* 32 KiB */
+  destination[0x0149U] = 0x02U; /* 8 KiB external RAM */
+  uint8_t checksum = 0U;
+  for (size_t i = 0x0134U; i <= 0x014CU; ++i) {
+    checksum = (uint8_t)(checksum - destination[i] - 1U);
+  }
+  destination[0x014DU] = checksum;
+
+  memcpy(destination + program_address, lf_gabbaboy_fixture_program,
+         sizeof(lf_gabbaboy_fixture_program));
+  /* Let setup fall through into the VBlank-paced battery write loop. */
+  destination[program_address + sizeof(lf_gabbaboy_fixture_program) - 2U] =
+      0x00U;
+  destination[program_address + sizeof(lf_gabbaboy_fixture_program) - 1U] =
+      0x00U;
+  memcpy(destination + 0x0150U, battery_preamble,
+         sizeof(battery_preamble));
+  memcpy(destination + loop_address, battery_frame_loop,
+         sizeof(battery_frame_loop));
+  return rom_bytes;
+}
 #endif
