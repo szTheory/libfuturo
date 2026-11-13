@@ -333,6 +333,8 @@ printf 'consumer_stage_exit=0\nconsumer_stage_signal=none\nconsumer_stage_timed_
   "$stage_elapsed" >> "$report_tmp"
 printf 'ctest_exit=0\nctest_signal=none\nctest_timed_out=no\n' \
   >> "$report_tmp"
+printf 'suite_ctest_exit=0\nsuite_ctest_signal=none\nsuite_ctest_timed_out=no\n' \
+  >> "$report_tmp"
 printf 'consumer_configure_command=cmake -S consumer-source -B consumer-build with installed prefix=%s and package registries disabled\n' \
   "$moved_prefix" >> "$report_tmp"
 printf 'consumer_build_command=cmake --build consumer-build --target gabbaboy_installed_consumer gabbaboy_installed_link_check --parallel 2\n' \

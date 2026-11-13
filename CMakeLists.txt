@@ -915,7 +915,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_result_controls PROPERTIES
     LABELS "gabbaboy-evidence"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_result_controls: valid and reindexed pairs accepted; malformed, missing, failed and substituted evidence rejected result=pass"
+      "gabbaboy_result_controls: valid and reindexed pairs accepted; unrelated suite failure isolated; malformed, missing, failed and substituted evidence rejected result=pass"
     TIMEOUT 30)
 endif()
 
@@ -1505,7 +1505,9 @@ add_required_consumer_test(nesturbator_load_corpus nesturbator_load_corpus
 set_tests_properties(nesturbator_load_corpus PROPERTIES
   PASS_REGULAR_EXPRESSION
     "nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass"
-  TIMEOUT 180
+  # The full 307-case matrix measured 168.85 seconds locally; allow headroom
+  # for slower CI runners while keeping the exhaustive check bounded.
+  TIMEOUT 240
 )
 add_required_consumer_test(nesturbator_load_allocations nesturbator_load_corpus
   --allocations
@@ -1583,7 +1585,9 @@ endif()
 set_tests_properties(instrumentation_scope PROPERTIES
   PASS_REGULAR_EXPRESSION
     "instrumentation_scope: controls=10 actual_units=${_instrumentation_expected_units} normal_archives=clean assertion-complete=true result=pass"
-  TIMEOUT 15
+  # Ten isolated CMake negative-control runs plus archive inspection measured
+  # 19.87 seconds locally; retain headroom for slower CI runners.
+  TIMEOUT 30
 )
 add_test(
   NAME nesturbator_save_restart
