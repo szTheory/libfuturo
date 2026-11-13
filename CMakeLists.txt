@@ -832,6 +832,17 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass"
     TIMEOUT 30)
+  add_test(NAME gabbaboy_source_save_restart
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectGabbaBoySaveRestart.cmake")
+  file(APPEND "${_required_tests}" "gabbaboy_source_save_restart\n")
+  file(APPEND "${_required_targets}" "gabbaboy_source_consumer\n")
+  set_tests_properties(gabbaboy_source_save_restart PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
+    TIMEOUT 90)
   add_required_consumer_test(gabbaboy_source_input_stop
     gabbaboy_source_consumer --input-stop)
   set_tests_properties(gabbaboy_source_input_stop PROPERTIES
