@@ -1085,8 +1085,8 @@ static int run_wrong_oracle(const char *kind) {
   return EXIT_FAILURE;
 }
 
-#define GABBABOY_BATTERY_EXTENT 8192U
-#define GABBABOY_BATTERY_ID "gabbaboy-dmg-mbc1-battery-v1"
+#define GABBABOY_BATTERY_EXTENT LF_GABBABOY_EXPECTED_BATTERY_EXTENT
+#define GABBABOY_BATTERY_ID LF_GABBABOY_EXPECTED_BATTERY_ID
 
 static int battery_advance_frame(lf_instance *instance,
                                  uint64_t expected_frame) {
@@ -1124,13 +1124,8 @@ static int battery_media_matches(lf_instance *instance,
       info.extent_bytes != GABBABOY_BATTERY_EXTENT) {
     return 0;
   }
-  for (size_t index = 0U; index < GABBABOY_BATTERY_EXTENT; ++index) {
-    const uint8_t expected = index == 0U ? expected_first_byte : 0xFFU;
-    if (destination[index] != expected) {
-      return 0;
-    }
-  }
-  return 1;
+  return lf_gabbaboy_battery_matches(destination, GABBABOY_BATTERY_EXTENT,
+                                      expected_first_byte);
 }
 
 static int verify_battery_media(void) {
@@ -1173,24 +1168,559 @@ static int verify_battery_media(void) {
     (void)lf_destroy(&restorer);
     return fail("battery-media assertion: next guest checkpoint was not one");
   }
+  if (!lf_gabbaboy_battery_matches(saved, sizeof(saved), 0x01U) ||
+      !battery_advance_frame(writer, 3U) ||
+      !battery_media_matches(writer, 0x02U, NULL)) {
+    (void)lf_destroy(&writer);
+    (void)lf_destroy(&restorer);
+    return fail("battery-media assertion: retained caller copy changed with its producer");
+  }
+  (void)lf_destroy(&writer);
   if (lf_import_media(restorer, GABBABOY_BATTERY_ID, saved, sizeof(saved)) !=
           LF_OK ||
-      !battery_media_matches(restorer, 0x01U, NULL) ||
-      !battery_advance_frame(restorer, 1U) ||
-      !battery_media_matches(restorer, 0x02U, NULL)) {
+      !battery_media_matches(restorer, 0x01U, NULL)) {
     (void)lf_destroy(&writer);
     (void)lf_destroy(&restorer);
     return fail("battery-media assertion: fresh instance did not restore one and continue to two");
   }
-  (void)lf_destroy(&writer);
+  saved[1] = 0x00U;
+  if (!battery_media_matches(restorer, 0x01U, NULL) ||
+      !battery_advance_frame(restorer, 1U) ||
+      !battery_media_matches(restorer, 0x02U, NULL)) {
+    (void)lf_destroy(&restorer);
+    return fail("battery-media assertion: fresh instance did not restore one and continue to two");
+  }
   (void)lf_destroy(&restorer);
   (void)puts("gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass");
   return EXIT_SUCCESS;
 }
 
+static int battery_copy_matches(lf_instance *instance,
+                                const uint8_t *expected_bytes,
+                                uint8_t expected_progress,
+                                uint64_t expected_generation,
+                                lf_media_info *out_info) {
+  uint8_t copied[GABBABOY_BATTERY_EXTENT];
+  lf_media_info info = {.struct_size = sizeof(info)};
+  if (lf_copy_media(instance, copied, sizeof(copied), &info) != LF_OK ||
+      info.identity == NULL || strcmp(info.identity, GABBABOY_BATTERY_ID) != 0 ||
+      info.extent_bytes != GABBABOY_BATTERY_EXTENT ||
+      info.guest_generation != expected_generation ||
+      (expected_bytes == NULL
+           ? !lf_gabbaboy_battery_matches(copied, sizeof(copied),
+                                           expected_progress)
+           : memcmp(copied, expected_bytes, sizeof(copied)) != 0)) {
+    return 0;
+  }
+  if (out_info != NULL) {
+    *out_info = info;
+  }
+  return 1;
+}
+
+static int media_info_matches_sentinel(const lf_media_info *info) {
+  return info->struct_size == sizeof(*info) &&
+         info->identity != NULL && strcmp(info->identity, "unchanged") == 0 &&
+         info->extent_bytes == 17U && info->guest_generation == 23U;
+}
+
+static int battery_copy_refusal(lf_instance *instance, size_t capacity,
+                                lf_status expected_status) {
+  uint8_t storage[GABBABOY_BATTERY_EXTENT + 2U];
+  const char *const sentinel_identity = "unchanged";
+  lf_media_info info = {
+      .struct_size = sizeof(info),
+      .identity = sentinel_identity,
+      .extent_bytes = 17U,
+      .guest_generation = 23U,
+  };
+  memset(storage, UINT8_C(0xA5), sizeof(storage));
+  const lf_status status =
+      lf_copy_media(instance, storage + 1U, capacity, &info);
+  if (status != expected_status || !media_info_matches_sentinel(&info)) {
+    return 0;
+  }
+  for (size_t index = 0U; index < sizeof(storage); ++index) {
+    if (storage[index] != UINT8_C(0xA5)) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int battery_copy_capacity(lf_instance *instance, size_t capacity) {
+  uint8_t storage[GABBABOY_BATTERY_EXTENT + 2U];
+  lf_media_info info = {.struct_size = sizeof(info)};
+  memset(storage, UINT8_C(0xA5), sizeof(storage));
+  if (lf_copy_media(instance, storage + 1U, capacity, &info) != LF_OK ||
+      info.identity == NULL || strcmp(info.identity, GABBABOY_BATTERY_ID) != 0 ||
+      info.extent_bytes != GABBABOY_BATTERY_EXTENT ||
+      info.guest_generation != 0U ||
+      !lf_gabbaboy_battery_matches(storage + 1U,
+                                    GABBABOY_BATTERY_EXTENT, 0xFFU) ||
+      storage[0] != UINT8_C(0xA5) ||
+      storage[GABBABOY_BATTERY_EXTENT + 1U] != UINT8_C(0xA5)) {
+    return 0;
+  }
+  return 1;
+}
+
+static int battery_import_refusal_preserves(
+    lf_instance *instance, const char *identity, const uint8_t *source,
+    size_t extent_bytes, lf_status expected_status,
+    const uint8_t *expected_media, uint64_t expected_generation) {
+  const lf_status status =
+      lf_import_media(instance, identity, source, extent_bytes);
+  return status == expected_status &&
+         battery_copy_matches(instance, expected_media, 0xFFU,
+                              expected_generation, NULL);
+}
+
+static int battery_advance_pair(lf_instance *target, lf_instance *control,
+                                uint64_t expected_frame,
+                                uint8_t expected_progress,
+                                uint64_t expected_generation,
+                                uint32_t expected_buttons) {
+  uint8_t video[2][VIDEO_STORAGE_BYTES];
+  int16_t audio[2][AUDIO_STORAGE_SAMPLES];
+  lf_run_request request[2] = {{0}, {0}};
+  lf_run_result result[2] = {
+      {.struct_size = sizeof(result[0])},
+      {.struct_size = sizeof(result[1])},
+  };
+  lf_instance *instances[2] = {target, control};
+  for (size_t side = 0U; side < 2U; ++side) {
+    reset_io(video[side], audio[side]);
+    request[side] = (lf_run_request){
+        .struct_size = sizeof(request[side]),
+        .work_units = 1U,
+        .video_data = video[side],
+        .video_capacity_bytes = VIDEO_CAPACITY,
+        .video_stride_bytes = VIDEO_STRIDE,
+        .audio_data = audio[side],
+        .audio_capacity_samples = AUDIO_CAPACITY_SAMPLES,
+    };
+    if (lf_advance(instances[side], &request[side], &result[side]) != LF_OK ||
+        result[side].actual_units != 1U ||
+        result[side].cumulative_units != expected_frame ||
+        result[side].sampled_buttons != expected_buttons ||
+        result[side].video_valid != 1U || result[side].audio_valid != 1U) {
+      return 0;
+    }
+  }
+  if (result[0].audio_produced_samples != result[1].audio_produced_samples ||
+      memcmp(video[0], video[1], sizeof(video[0])) != 0 ||
+      memcmp(audio[0], audio[1], sizeof(audio[0])) != 0 ||
+      !battery_copy_matches(target, NULL, expected_progress,
+                            expected_generation, NULL) ||
+      !battery_copy_matches(control, NULL, expected_progress,
+                            expected_generation, NULL)) {
+    return 0;
+  }
+  return 1;
+}
+
+static int battery_failed_replacement_preserves(
+    lf_instance *instance, const lf_load_request *request,
+    lf_status expected_status, uint8_t expected_progress,
+    uint64_t expected_generation, const char *case_name) {
+  lf_load_result result = {.struct_size = sizeof(result)};
+  const lf_status status = lf_load(instance, request, &result);
+  if (status != expected_status || result.loaded != 1U ||
+      result.content_size_bytes != LF_GABBABOY_FIXTURE_ROM_BYTES ||
+      result.effective_configuration_id == NULL ||
+      strcmp(result.effective_configuration_id,
+             "gabbaboy-dmg-default") != 0 ||
+      !battery_copy_matches(instance, NULL, expected_progress,
+                            expected_generation, NULL)) {
+    (void)fprintf(stderr,
+                  "gabbaboy_battery_refusals: replacement=%s status=%d expected=%d loaded=%u\n",
+                  case_name, (int)status, (int)expected_status,
+                  (unsigned)result.loaded);
+    return 0;
+  }
+  return 1;
+}
+
+static int battery_unloaded_replacement_refuses(
+    lf_instance *instance, const lf_load_request *request,
+    lf_status expected_status, const char *case_name) {
+  lf_load_result result = {.struct_size = sizeof(result)};
+  const lf_status status = lf_load(instance, request, &result);
+  if (status != expected_status || result.loaded != 0U ||
+      result.content_size_bytes != 0U ||
+      result.effective_configuration_id != NULL) {
+    (void)fprintf(stderr,
+                  "gabbaboy_battery_refusals: unloaded-replacement=%s status=%d expected=%d loaded=%u\n",
+                  case_name, (int)status, (int)expected_status,
+                  (unsigned)result.loaded);
+    return 0;
+  }
+  return 1;
+}
+
+typedef struct battery_replacement_case {
+  const char *name;
+  uint8_t cartridge_type;
+  uint8_t cgb_flag;
+  uint8_t rom_size_code;
+  uint8_t ram_size_code;
+  size_t content_size;
+  int bad_checksum;
+  lf_status expected_status;
+} battery_replacement_case;
+
+static int verify_battery_copy_import_boundaries(void) {
+  uint8_t battery_rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  uint8_t rom_only[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  uint8_t saved[GABBABOY_BATTERY_EXTENT];
+  uint8_t changed[GABBABOY_BATTERY_EXTENT];
+  uint8_t saved_before[GABBABOY_BATTERY_EXTENT];
+  uint8_t import_storage[GABBABOY_BATTERY_EXTENT + 1U];
+  uint32_t capability = 0U;
+  lf_instance *target = NULL;
+  lf_instance *control = NULL;
+  lf_instance *unloaded = NULL;
+  lf_instance *rom_only_instance = NULL;
+  if (lf_get_capability("gabbaboy-dmg-v1", NULL,
+                        LF_CAP_IN_MEMORY_MEDIA_COPY, &capability) != LF_OK ||
+      capability != 1U ||
+      lf_build_gabbaboy_battery_fixture(battery_rom, sizeof(battery_rom)) !=
+          sizeof(battery_rom) ||
+      lf_build_gabbaboy_fixture(rom_only, sizeof(rom_only)) != sizeof(rom_only) ||
+      !open_session(battery_rom, sizeof(battery_rom), &target) ||
+      !open_session(battery_rom, sizeof(battery_rom), &control) ||
+      lf_create("gabbaboy-dmg-v1", NULL, &unloaded) != LF_OK ||
+      unloaded == NULL ||
+      !open_session(rom_only, sizeof(rom_only), &rom_only_instance)) {
+    (void)lf_destroy(&target);
+    (void)lf_destroy(&control);
+    (void)lf_destroy(&unloaded);
+    (void)lf_destroy(&rom_only_instance);
+    return fail("battery-refusals assertion: setup failed");
+  }
+
+  int okay = battery_copy_refusal(target, 0U, LF_BUFFER_TOO_SMALL) &&
+             battery_copy_refusal(target, GABBABOY_BATTERY_EXTENT - 1U,
+                                  LF_BUFFER_TOO_SMALL) &&
+             battery_copy_capacity(target, GABBABOY_BATTERY_EXTENT) &&
+             battery_copy_capacity(target, GABBABOY_BATTERY_EXTENT + 1U);
+  uint8_t guard[GABBABOY_BATTERY_EXTENT];
+  memset(guard, UINT8_C(0xA5), sizeof(guard));
+  lf_media_info sentinel_info = {
+      .struct_size = sizeof(sentinel_info),
+      .identity = "unchanged",
+      .extent_bytes = 17U,
+      .guest_generation = 23U,
+  };
+  okay &= lf_copy_media(NULL, guard, sizeof(guard), &sentinel_info) ==
+              LF_INVALID_ARGUMENT &&
+          media_info_matches_sentinel(&sentinel_info);
+  okay &= lf_copy_media(target, NULL, sizeof(guard), &sentinel_info) ==
+              LF_INVALID_ARGUMENT &&
+          media_info_matches_sentinel(&sentinel_info);
+  okay &= lf_copy_media(target, guard, sizeof(guard), NULL) ==
+          LF_INVALID_ARGUMENT;
+  sentinel_info.struct_size = 0U;
+  okay &= lf_copy_media(target, guard, sizeof(guard), &sentinel_info) ==
+              LF_INVALID_ARGUMENT &&
+          sentinel_info.struct_size == 0U;
+  for (size_t index = 0U; index < sizeof(guard); ++index) {
+    okay &= guard[index] == UINT8_C(0xA5);
+  }
+
+  okay &= lf_copy_media(unloaded, guard, sizeof(guard), &sentinel_info) ==
+              LF_INVALID_ARGUMENT &&
+          lf_import_media(unloaded, GABBABOY_BATTERY_ID, guard,
+                          GABBABOY_BATTERY_EXTENT) == LF_INVALID_ARGUMENT;
+  sentinel_info.struct_size = sizeof(sentinel_info);
+  okay &= lf_copy_media(rom_only_instance, guard, sizeof(guard),
+                        &sentinel_info) == LF_UNSUPPORTED &&
+          lf_import_media(rom_only_instance, GABBABOY_BATTERY_ID, guard,
+                          GABBABOY_BATTERY_EXTENT) == LF_UNSUPPORTED;
+
+  lf_media_info initial_info = {.struct_size = sizeof(initial_info)};
+  okay &= battery_copy_matches(target, NULL, 0xFFU, 0U, &initial_info) &&
+          battery_copy_matches(control, NULL, 0xFFU, 0U, NULL);
+  memset(saved, UINT8_C(0xFF), sizeof(saved));
+  if (lf_copy_media(target, saved, sizeof(saved), &initial_info) != LF_OK) {
+    okay = 0;
+  }
+  memcpy(saved_before, saved, sizeof(saved_before));
+  const lf_input input = {.struct_size = sizeof(input), .buttons = 1U};
+  okay &= lf_set_input(target, &input) == LF_OK &&
+          lf_set_input(control, &input) == LF_OK;
+  memcpy(import_storage, saved, sizeof(saved));
+  import_storage[sizeof(saved)] = UINT8_C(0xA5);
+  uint8_t erased_media[GABBABOY_BATTERY_EXTENT];
+  memset(erased_media, UINT8_C(0xFF), sizeof(erased_media));
+  okay &= battery_import_refusal_preserves(target, NULL, saved, sizeof(saved),
+                                           LF_INVALID_ARGUMENT, erased_media, 0U);
+  okay &= battery_import_refusal_preserves(target, "", saved, sizeof(saved),
+                                           LF_INVALID_ARGUMENT, erased_media, 0U);
+  okay &= battery_import_refusal_preserves(target, "wrong-battery", saved,
+                                           sizeof(saved), LF_UNSUPPORTED,
+                                           erased_media, 0U);
+  okay &= battery_import_refusal_preserves(target, GABBABOY_BATTERY_ID, NULL,
+                                           sizeof(saved), LF_INVALID_ARGUMENT,
+                                           erased_media, 0U);
+  okay &= battery_import_refusal_preserves(target, GABBABOY_BATTERY_ID,
+                                           import_storage, 0U,
+                                           LF_INVALID_ARGUMENT, erased_media, 0U);
+  okay &= battery_import_refusal_preserves(target, GABBABOY_BATTERY_ID,
+                                           import_storage, sizeof(saved) - 1U,
+                                           LF_INVALID_ARGUMENT, erased_media, 0U);
+  okay &= battery_import_refusal_preserves(target, GABBABOY_BATTERY_ID,
+                                           import_storage, sizeof(import_storage),
+                                           LF_INVALID_ARGUMENT, erased_media, 0U);
+  okay &= memcmp(saved, saved_before, sizeof(saved)) == 0 &&
+          memcmp(import_storage, erased_media, sizeof(saved)) == 0 &&
+          import_storage[sizeof(saved)] == UINT8_C(0xA5);
+
+  okay &= lf_import_media(target, GABBABOY_BATTERY_ID, saved, sizeof(saved)) ==
+              LF_OK &&
+          battery_copy_matches(target, saved, 0xFFU, 0U, NULL);
+  okay &= lf_import_media(control, GABBABOY_BATTERY_ID, saved, sizeof(saved)) ==
+              LF_OK &&
+          battery_copy_matches(control, saved, 0xFFU, 0U, NULL);
+  okay &= lf_import_media(target, GABBABOY_BATTERY_ID, saved, sizeof(saved)) ==
+              LF_OK &&
+          battery_copy_matches(target, saved, 0xFFU, 0U, NULL);
+  okay &= lf_import_media(control, GABBABOY_BATTERY_ID, saved, sizeof(saved)) ==
+              LF_OK &&
+          battery_copy_matches(control, saved, 0xFFU, 0U, NULL);
+  memcpy(changed, saved, sizeof(changed));
+  changed[1] = UINT8_C(0xFE);
+  okay &= lf_import_media(target, GABBABOY_BATTERY_ID, changed,
+                          sizeof(changed)) == LF_OK &&
+          battery_copy_matches(target, changed, 0xFFU, 1U, NULL);
+  okay &= lf_import_media(control, GABBABOY_BATTERY_ID, changed,
+                          sizeof(changed)) == LF_OK &&
+          battery_copy_matches(control, changed, 0xFFU, 1U, NULL);
+  okay &= lf_import_media(target, GABBABOY_BATTERY_ID, changed,
+                          sizeof(changed)) == LF_OK &&
+          battery_copy_matches(target, changed, 0xFFU, 1U, NULL);
+  okay &= lf_import_media(control, GABBABOY_BATTERY_ID, changed,
+                          sizeof(changed)) == LF_OK &&
+          battery_copy_matches(control, changed, 0xFFU, 1U, NULL);
+  okay &= lf_import_media(target, GABBABOY_BATTERY_ID, saved, sizeof(saved)) ==
+              LF_OK &&
+          battery_copy_matches(target, saved, 0xFFU, 2U, NULL);
+  okay &= lf_import_media(control, GABBABOY_BATTERY_ID, saved, sizeof(saved)) ==
+              LF_OK &&
+          battery_copy_matches(control, saved, 0xFFU, 2U, NULL);
+
+  const lf_run_request zero_work = {
+      .struct_size = sizeof(zero_work),
+      .work_units = 0U,
+  };
+  lf_run_result zero_result = {.struct_size = sizeof(zero_result)};
+  okay &= lf_advance(target, &zero_work, &zero_result) == LF_OK &&
+          zero_result.actual_units == 0U &&
+          lf_advance(control, &zero_work, &zero_result) == LF_OK &&
+          zero_result.actual_units == 0U;
+  lf_run_request rejected_work = {
+      .struct_size = sizeof(rejected_work),
+      .work_units = 1U,
+  };
+  lf_run_result rejected_result = {.struct_size = sizeof(rejected_result)};
+  okay &= lf_advance(target, &rejected_work, &rejected_result) ==
+              LF_INVALID_ARGUMENT &&
+          lf_advance(control, &rejected_work, &rejected_result) ==
+              LF_INVALID_ARGUMENT;
+  okay &= lf_import_media(target, GABBABOY_BATTERY_ID, saved, sizeof(saved)) ==
+              LF_OK &&
+          battery_copy_matches(target, saved, 0xFFU, 2U, NULL);
+  okay &= lf_import_media(control, GABBABOY_BATTERY_ID, saved, sizeof(saved)) ==
+              LF_OK &&
+          battery_copy_matches(control, saved, 0xFFU, 2U, NULL);
+  okay &= battery_advance_pair(target, control, 1U, 0x00U, 3U, 1U);
+  okay &= battery_import_refusal_preserves(target, GABBABOY_BATTERY_ID, changed,
+                                           sizeof(changed),
+                                           LF_INVALID_ARGUMENT, NULL, 3U);
+  okay &= battery_advance_pair(target, control, 2U, 0x01U, 4U, 1U);
+
+  (void)lf_destroy(&target);
+  (void)lf_destroy(&control);
+  (void)lf_destroy(&unloaded);
+  (void)lf_destroy(&rom_only_instance);
+  if (!okay) {
+    return fail("battery-refusals assertion: copy/import capacities, ownership, generation or advance gates differed");
+  }
+  return 1;
+}
+
+static int verify_battery_replacement_matrix(void) {
+  static const battery_replacement_case cases[] = {
+      {"mbc1-type-01", 0x01U, 0U, 0U, 0U,
+       LF_GABBABOY_FIXTURE_ROM_BYTES, 0, LF_UNSUPPORTED},
+      {"mbc1-type-02", 0x02U, 0U, 0U, 0x02U,
+       LF_GABBABOY_FIXTURE_ROM_BYTES, 0, LF_UNSUPPORTED},
+      {"other-mapper", 0x19U, 0U, 0U, 0U,
+       LF_GABBABOY_FIXTURE_ROM_BYTES, 0, LF_UNSUPPORTED},
+      {"rtc", 0x10U, 0U, 0U, 0x02U,
+       LF_GABBABOY_FIXTURE_ROM_BYTES, 0, LF_UNSUPPORTED},
+      {"wrong-rom-code", 0x03U, 0U, 0x01U, 0x02U,
+       LF_GABBABOY_FIXTURE_ROM_BYTES, 0, LF_INVALID_ARGUMENT},
+      {"wrong-ram-code-none", 0x03U, 0U, 0U, 0U,
+       LF_GABBABOY_FIXTURE_ROM_BYTES, 0, LF_UNSUPPORTED},
+      {"wrong-ram-code-32k", 0x03U, 0U, 0U, 0x03U,
+       LF_GABBABOY_FIXTURE_ROM_BYTES, 0, LF_UNSUPPORTED},
+      {"cgb-native", 0x03U, 0x80U, 0U, 0x02U,
+       LF_GABBABOY_FIXTURE_ROM_BYTES, 0, LF_UNSUPPORTED},
+      {"cgb-only", 0x03U, 0xC0U, 0U, 0x02U,
+       LF_GABBABOY_FIXTURE_ROM_BYTES, 0, LF_UNSUPPORTED},
+      {"bad-checksum", 0x03U, 0U, 0U, 0x02U,
+       LF_GABBABOY_FIXTURE_ROM_BYTES, 1, LF_INVALID_ARGUMENT},
+      {"truncated", 0x03U, 0U, 0U, 0x02U,
+       LF_GABBABOY_FIXTURE_ROM_BYTES - 1U, 0, LF_INVALID_ARGUMENT},
+  };
+  uint8_t battery_rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  uint8_t candidate[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  lf_instance *target = NULL;
+  lf_instance *control = NULL;
+  lf_instance *unloaded = NULL;
+  if (lf_build_gabbaboy_battery_fixture(battery_rom, sizeof(battery_rom)) !=
+          sizeof(battery_rom) ||
+      !open_session(battery_rom, sizeof(battery_rom), &target) ||
+      !open_session(battery_rom, sizeof(battery_rom), &control) ||
+      lf_create("gabbaboy-dmg-v1", NULL, &unloaded) != LF_OK ||
+      unloaded == NULL) {
+    (void)lf_destroy(&target);
+    (void)lf_destroy(&control);
+    (void)lf_destroy(&unloaded);
+    return 0;
+  }
+  const lf_input input = {.struct_size = sizeof(input), .buttons = 1U};
+  int okay = lf_set_input(target, &input) == LF_OK &&
+             lf_set_input(control, &input) == LF_OK;
+  uint8_t progress = 0xFFU;
+  uint64_t generation = 0U;
+  uint64_t frame = 0U;
+  for (size_t index = 0U; index < sizeof(cases) / sizeof(cases[0]); ++index) {
+    const battery_replacement_case *test_case = &cases[index];
+    memcpy(candidate, battery_rom, sizeof(candidate));
+    candidate[0x0143U] = test_case->cgb_flag;
+    candidate[0x0147U] = test_case->cartridge_type;
+    candidate[0x0148U] = test_case->rom_size_code;
+    candidate[0x0149U] = test_case->ram_size_code;
+    repair_header_checksum(candidate);
+    if (test_case->bad_checksum != 0) {
+      candidate[0x014DU] ^= UINT8_C(1);
+    }
+    const lf_load_request request = {
+        .struct_size = sizeof(request),
+        .content_data = candidate,
+        .content_size_bytes = test_case->content_size,
+    };
+    okay &= battery_failed_replacement_preserves(
+        target, &request, test_case->expected_status, progress, generation,
+        test_case->name);
+    okay &= battery_unloaded_replacement_refuses(
+        unloaded, &request, test_case->expected_status, test_case->name);
+    if (frame == 0U) {
+      okay &= battery_advance_pair(target, control, 1U, 0x00U, 1U, 1U);
+      frame = 1U;
+      progress = 0x00U;
+      generation = 1U;
+    } else {
+      ++frame;
+      ++progress;
+      ++generation;
+      okay &= battery_advance_pair(target, control, frame, progress,
+                                   generation, 1U);
+    }
+  }
+
+  lf_load_request reload = {
+      .struct_size = sizeof(reload),
+      .content_data = battery_rom,
+      .content_size_bytes = sizeof(battery_rom),
+  };
+  lf_load_result reload_result = {.struct_size = sizeof(reload_result)};
+  okay &= lf_load(target, &reload, &reload_result) == LF_OK &&
+          reload_result.loaded == 1U &&
+          battery_copy_matches(target, NULL, 0xFFU, 0U, NULL);
+  okay &= battery_advance_frame(target, 1U) &&
+          battery_copy_matches(target, NULL, 0x00U, 1U, NULL);
+  (void)lf_destroy(&target);
+  (void)lf_destroy(&control);
+  (void)lf_destroy(&unloaded);
+  return okay;
+}
+
+static int verify_battery_media_refusals(void) {
+  if (!verify_battery_copy_import_boundaries() ||
+      !verify_battery_replacement_matrix()) {
+    return fail("battery-refusals assertion: selected state or caller storage changed on refusal");
+  }
+  (void)puts("gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass");
+  return EXIT_SUCCESS;
+}
+
+static int run_wrong_battery_oracle(const char *kind) {
+  uint8_t rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  uint8_t media[GABBABOY_BATTERY_EXTENT];
+  lf_media_info info = {.struct_size = sizeof(info)};
+  lf_instance *instance = NULL;
+  if (lf_build_gabbaboy_battery_fixture(rom, sizeof(rom)) != sizeof(rom) ||
+      !open_session(rom, sizeof(rom), &instance) ||
+      lf_copy_media(instance, media, sizeof(media), &info) != LF_OK) {
+    (void)lf_destroy(&instance);
+    return fail("could not prepare battery oracle control");
+  }
+  int mismatch = 0;
+  if (strcmp(kind, "tail") == 0) {
+    media[GABBABOY_BATTERY_EXTENT - 1U] ^= UINT8_C(1);
+    mismatch = !lf_gabbaboy_battery_matches(media, sizeof(media), 0xFFU);
+  } else if (strcmp(kind, "progress") == 0) {
+    mismatch = !lf_gabbaboy_battery_matches(media, sizeof(media), 0x00U);
+  } else if (strcmp(kind, "identity") == 0) {
+    mismatch = strcmp(info.identity, "gabbaboy-dmg-mbc1-battery-v2") != 0;
+  } else {
+    (void)lf_destroy(&instance);
+    return fail("unknown deliberate battery oracle mutation");
+  }
+  (void)lf_destroy(&instance);
+  if (!mismatch) {
+    return fail("deliberately false battery oracle unexpectedly matched");
+  }
+  (void)fprintf(stderr, "gabbaboy_battery_oracle_mismatch: kind=%s\n", kind);
+  return EXIT_FAILURE;
+}
+
+static int emit_battery_fixture(const char *path) {
+  uint8_t rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  FILE *output = NULL;
+  if (path == NULL || path[0] == '\0' ||
+      lf_build_gabbaboy_battery_fixture(rom, sizeof(rom)) != sizeof(rom)) {
+    return fail("battery fixture emission arguments were invalid");
+  }
+  output = fopen(path, "wb");
+  if (output == NULL) {
+    return fail("battery fixture could not be emitted");
+  }
+  const size_t written = fwrite(rom, 1U, sizeof(rom), output);
+  const int close_status = fclose(output);
+  if (written != sizeof(rom) || close_status != 0) {
+    return fail("battery fixture could not be emitted");
+  }
+  (void)printf("gabbaboy_source_battery_fixture: bytes=%zu result=pass\n",
+               sizeof(rom));
+  return EXIT_SUCCESS;
+}
 int main(int argc, char **argv) {
   if (argc == 2 && strcmp(argv[1], "--battery-media") == 0) {
     return verify_battery_media();
+  }
+  if (argc == 2 && strcmp(argv[1], "--battery-media-refusals") == 0) {
+    return verify_battery_media_refusals();
+  }
+  if (argc == 3 && strcmp(argv[1], "--battery-oracle-negative") == 0) {
+    return run_wrong_battery_oracle(argv[2]);
+  }
+  if (argc == 3 && strcmp(argv[1], "--emit-battery-fixture") == 0) {
+    return emit_battery_fixture(argv[2]);
   }
   if (argc == 2 && strcmp(argv[1], "--input-stop") == 0) {
     return verify_input_and_stop();
