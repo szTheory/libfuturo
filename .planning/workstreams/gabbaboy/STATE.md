@@ -5,9 +5,11 @@ milestone_name: CGB-CPU-E Profile Qualification
 current_phase: 2
 current_phase_name: CGB Public Consumer Qualification
 status: planning
-stopped_at: v1.1 roadmap written; Phase 2 is ready for discussion and planning
-last_updated: "2026-11-13T04:42:27Z"
+stopped_at: Phase 2 context gathered
+last_updated: "2026-11-13T04:57:02.692Z"
 last_activity: 2026-11-13
+last_activity_desc: v1.1 roadmap maps all ten requirements to one vertical phase
+state_head: 07035dbcd3d79a31924f55f243491133048e57c8
 progress:
   total_phases: 1
   completed_phases: 0
@@ -84,9 +86,9 @@ The v1.1 Phase 2 discussion must settle the exact content-admission matrix, gene
 
 ## Session Continuity
 
-Last session: 2026-11-13T04:42:27Z
-Stopped at: v1.1 roadmap written; Phase 2 discussion and planning are next
-Resume file: .planning/workstreams/gabbaboy/ROADMAP.md
+Last session: 2026-11-13T04:57:02.672Z
+Stopped at: Phase 2 context gathered
+Resume file: .planning/workstreams/gabbaboy/phases/02-cgb-public-consumer-qualification/02-CONTEXT.md
 **Next actor:** The orchestrator continues the selected workstream autonomously; no maintainer UAT is assigned.
 **Next command:** `$gsd-discuss-phase 2 --ws gabbaboy` — settle concrete CGB admission, fixture and adapter choices, then plan source/installed qualification.
 **Context durability:** v1.1 scope, ten pending requirements, one-phase roadmap and current position are saved in this workstream. v1.0 evidence remains archived; no CGB implementation, test, support or release result is claimed. The orchestrator owns review and commit of this roadmap.
