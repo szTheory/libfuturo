@@ -14,6 +14,7 @@ usage() {
   cat <<'USAGE'
 Usage:
   ./scripts/check-macos-player.sh --build
+  ./scripts/check-macos-player.sh --package
   ./scripts/check-macos-player.sh --tests REGEX
   ./scripts/check-macos-player.sh --docs
 USAGE
@@ -194,6 +195,14 @@ case "$mode" in
   --build)
     [[ $# -eq 0 ]] || { usage >&2; exit 2; }
     build_player
+    ;;
+  --package)
+    [[ $# -eq 0 ]] || { usage >&2; exit 2; }
+    [[ -d "$PRODUCT_ONLY_BUILD/libfuturo_player.app" ]] ||
+      fail "product app is unavailable; run --build first"
+    [[ -x "$HOST_BUILD/product_app_supervisor" ]] ||
+      fail "product app supervisor is unavailable; run --build first"
+    "$ROOT_DIR/scripts/package-macos-player.sh"
     ;;
   --tests)
     [[ $# -eq 1 && -n "$1" ]] || { usage >&2; exit 2; }
