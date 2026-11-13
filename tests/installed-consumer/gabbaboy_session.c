@@ -34,7 +34,7 @@ static int profile_matches(const lf_profile *profile) {
          profile->core_id != NULL && strcmp(profile->core_id, "gabbaboy") == 0 &&
          profile->build_id != NULL && strncmp(profile->build_id, "sha256:", 7U) == 0 &&
          strlen(profile->build_id) == 71U &&
-         profile->api_revision == 1U && profile->behavior_revision == 1U &&
+         profile->api_revision == 1U && profile->behavior_revision == 2U &&
          profile->input_mask == UINT32_C(0xFF) &&
          profile->max_work_units == 1U &&
          profile->max_guest_units == UINT32_MAX &&
@@ -68,9 +68,9 @@ static int capabilities_match(void) {
       LF_CAP_BOUNDED_EXECUTION,
       LF_CAP_SOFTWARE_VIDEO,
       LF_CAP_AUDIO,
+      LF_CAP_IN_MEMORY_MEDIA_COPY,
   };
   static const lf_capability unsupported[] = {
-      LF_CAP_IN_MEMORY_MEDIA_COPY,
       LF_CAP_SNAPSHOT,
       LF_CAP_HARDWARE_VIDEO,
       LF_CAP_CONCURRENT_USE,

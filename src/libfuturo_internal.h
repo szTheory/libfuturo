@@ -117,6 +117,14 @@ lf_status lf_gabbaboy_set_input(lf_gabbaboy_state *state,
 lf_status lf_gabbaboy_advance(lf_gabbaboy_state *state,
                               const lf_run_request *request,
                               lf_run_result *out);
+lf_status lf_gabbaboy_copy_media(lf_gabbaboy_state *state,
+                                 uint8_t *destination,
+                                 size_t capacity_bytes,
+                                 lf_media_info *out);
+lf_status lf_gabbaboy_import_media(lf_gabbaboy_state *state,
+                                   const char *identity,
+                                   const uint8_t *source,
+                                   size_t extent_bytes);
 #if defined(LF_GABBABOY_TESTING)
 void lf_gabbaboy_set_cumulative_frames_for_testing(
     lf_gabbaboy_state *state, uint64_t cumulative_frames);

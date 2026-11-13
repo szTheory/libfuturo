@@ -369,6 +369,8 @@ lf_status lf_get_capability(const char *profile_id,
         *supported = 1U;
         return LF_OK;
       case LF_CAP_IN_MEMORY_MEDIA_COPY:
+        *supported = 1U;
+        return LF_OK;
       case LF_CAP_SNAPSHOT:
       case LF_CAP_HARDWARE_VIDEO:
       case LF_CAP_CONCURRENT_USE:
@@ -710,7 +712,8 @@ lf_status lf_copy_media(lf_instance *instance, uint8_t *destination,
 #endif
 #if defined(LF_HAS_GABBABOY)
   if (instance->owner_kind == LF_OWNER_GABBABOY) {
-    return LF_UNSUPPORTED;
+    return lf_gabbaboy_copy_media(instance->gabbaboy, destination,
+                                   capacity_bytes, out);
   }
 #endif
   if (capacity_bytes < LF_SYNTHETIC_MEDIA_EXTENT) {
@@ -746,7 +749,8 @@ lf_status lf_import_media(lf_instance *instance, const char *identity,
 #endif
 #if defined(LF_HAS_GABBABOY)
   if (instance->owner_kind == LF_OWNER_GABBABOY) {
-    return LF_UNSUPPORTED;
+    return lf_gabbaboy_import_media(instance->gabbaboy, identity, source,
+                                    extent_bytes);
   }
 #endif
   if (!instance->synthetic_content_loaded ||
