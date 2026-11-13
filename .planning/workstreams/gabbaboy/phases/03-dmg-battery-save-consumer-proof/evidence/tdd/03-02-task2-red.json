@@ -1,0 +1,10 @@
+{
+  "command": "ctest --test-dir build/check -R ^gabbaboy_source_save_envelope_refusals$ --output-on-failure --no-tests=error --output-junit build/check/gabbaboy-save-envelope-refusals-red.xml",
+  "exitCode": 8,
+  "output": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"Darwin-clang\"\n\ttests=\"1\"\n\tfailures=\"1\"\n\tdisabled=\"0\"\n\tskipped=\"0\"\n\thostname=\"Mac\"\n\ttime=\"0\"\n\ttimestamp=\"2026-11-13T14:43:40\"\n\t>\n\t<testcase name=\"gabbaboy_source_save_envelope_refusals\" classname=\"gabbaboy_source_save_envelope_refusals\" time=\"0.311243\" status=\"fail\">\n\t\t<failure message=\"Failed\"/>\n\t\t<properties>\n\t\t\t<property name=\"cmake_labels\" value=\"gabbaboy-profile\"/>\n\t\t</properties>\n\t\t<system-out>CMake Error at $HOME/projects/libfuturo/cmake/ExpectGabbaBoySaveRestart.cmake:34 (message):\n  gabbaboy_source_save_envelope_refusals: malformed-envelope assertion failed\n\n  gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6\n  profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448\n  audio=stereo-s16 result=pass\n\n  gabbaboy_build_id:\n  sha256:a18980cd8062f94603c844a0c0719e38910a4e06c78e1fb6b209a2acf5c78cac\n\n\n\n\n\n  \n  scratch=$HOME/projects/libfuturo/build/check/gabbaboy-save-016613fa3ef78e5f\nCall Stack (most recent call first):\n  $HOME/projects/libfuturo/cmake/ExpectGabbaBoySaveRestart.cmake:92 (fail_save_test)\n\n\n</system-out>\n\t</testcase>\n</testsuite>\n",
+  "targetTest": "gabbaboy_source_save_envelope_refusals",
+  "targetFile": "cmake/ExpectGabbaBoySaveRestart.cmake",
+  "expected": "The named refusal route rejects malformed envelopes before native import and preserves selected/live state.",
+  "actual": "The fixture, digest check and committed writer passed, but the test-host refusal mode emitted no expected refusal assertion marker.",
+  "semanticAssessment": "The distinct named CTest compiled and executed its fixture and writer setup, then failed at the planned envelope-refusal acceptance marker because the CLI route was not yet connected. This was not a build, discovery, or fixture failure."
+}

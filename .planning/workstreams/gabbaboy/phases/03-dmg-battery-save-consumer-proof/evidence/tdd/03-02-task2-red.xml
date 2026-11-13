@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Darwin-clang"
+	tests="1"
+	failures="1"
+	disabled="0"
+	skipped="0"
+	hostname="Mac"
+	time="0"
+	timestamp="2026-11-13T14:43:40"
+	>
+	<testcase name="gabbaboy_source_save_envelope_refusals" classname="gabbaboy_source_save_envelope_refusals" time="0.311243" status="fail">
+		<failure message="Failed"/>
+		<properties>
+			<property name="cmake_labels" value="gabbaboy-profile"/>
+		</properties>
+		<system-out>CMake Error at $HOME/projects/libfuturo/cmake/ExpectGabbaBoySaveRestart.cmake:34 (message):
+  gabbaboy_source_save_envelope_refusals: malformed-envelope assertion failed
+
+  gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6
+  profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448
+  audio=stereo-s16 result=pass
+
+  gabbaboy_build_id:
+  sha256:a18980cd8062f94603c844a0c0719e38910a4e06c78e1fb6b209a2acf5c78cac
+
+
+
+
+
+  
+  scratch=$HOME/projects/libfuturo/build/check/gabbaboy-save-016613fa3ef78e5f
+Call Stack (most recent call first):
+  $HOME/projects/libfuturo/cmake/ExpectGabbaBoySaveRestart.cmake:92 (fail_save_test)
+
+
+</system-out>
+	</testcase>
+</testsuite>

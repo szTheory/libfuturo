@@ -6,6 +6,9 @@ if(NOT EXISTS "${GABBABOY_SESSION_EXE}")
   message(FATAL_ERROR
     "gabbaboy_source_save_restart: consumer executable is unavailable")
 endif()
+if(NOT DEFINED GABBABOY_SAVE_TEST_MODE OR GABBABOY_SAVE_TEST_MODE STREQUAL "")
+  set(GABBABOY_SAVE_TEST_MODE "restart")
+endif()
 string(RANDOM LENGTH 16 ALPHABET 0123456789abcdef save_suffix)
 set(save_scratch_dir
     "${CMAKE_CURRENT_BINARY_DIR}/gabbaboy-save-${save_suffix}")
@@ -72,6 +75,27 @@ if(NOT "${writer_result}" STREQUAL "0" OR writer_marker EQUAL -1)
     "gabbaboy_source_save_restart: successful writer or exact acknowledgment marker failed\n${writer_output}")
 endif()
 
+if(GABBABOY_SAVE_TEST_MODE STREQUAL "refusals")
+  execute_process(
+    COMMAND "${GABBABOY_SESSION_EXE}" --save-envelope-refusals "${save_path}"
+    RESULT_VARIABLE refusal_result
+    OUTPUT_VARIABLE refusal_stdout
+    ERROR_VARIABLE refusal_stderr
+    TIMEOUT 20
+  )
+  set(refusal_output "${refusal_stdout}\n${refusal_stderr}")
+  string(FIND "${refusal_output}"
+    "gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass"
+    refusal_marker)
+  if(NOT "${refusal_result}" STREQUAL "0" OR refusal_marker EQUAL -1)
+    fail_save_test(
+      "gabbaboy_source_save_envelope_refusals: malformed-envelope assertion failed\n${refusal_output}")
+  endif()
+elseif(NOT GABBABOY_SAVE_TEST_MODE STREQUAL "restart")
+  fail_save_test(
+    "gabbaboy_source_save_restart: unknown test mode '${GABBABOY_SAVE_TEST_MODE}'")
+endif()
+
 execute_process(
   COMMAND "${GABBABOY_SESSION_EXE}" --save-restorer "${save_path}"
   RESULT_VARIABLE restorer_result
@@ -88,6 +112,45 @@ if(NOT "${restorer_result}" STREQUAL "0" OR restorer_marker EQUAL -1)
     "gabbaboy_source_save_restart: distinct restorer did not recover the committed checkpoint\n${restorer_output}")
 endif()
 
+if(GABBABOY_SAVE_TEST_MODE STREQUAL "refusals")
+  execute_process(
+    COMMAND "${GABBABOY_SESSION_EXE}" --save-failed-writer "${save_path}"
+    RESULT_VARIABLE failure_result
+    OUTPUT_VARIABLE failure_stdout
+    ERROR_VARIABLE failure_stderr
+    TIMEOUT 20
+  )
+  set(failure_output "${failure_stdout}\n${failure_stderr}")
+  string(FIND "${failure_output}"
+    "gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass"
+    failure_marker)
+  if(NOT "${failure_result}" STREQUAL "0" OR failure_marker EQUAL -1)
+    fail_save_test(
+      "gabbaboy_source_save_envelope_refusals: failed replacement did not preserve the prior commit\n${failure_output}")
+  endif()
+
+  execute_process(
+    COMMAND "${GABBABOY_SESSION_EXE}" --save-restorer "${save_path}"
+    RESULT_VARIABLE recovery_result
+    OUTPUT_VARIABLE recovery_stdout
+    ERROR_VARIABLE recovery_stderr
+    TIMEOUT 20
+  )
+  set(recovery_output "${recovery_stdout}\n${recovery_stderr}")
+  string(FIND "${recovery_output}"
+    "gabbaboy_source_save_restorer: imported-byte=1 continuation=2 import-before-advance=pass"
+    recovery_marker)
+  if(NOT "${recovery_result}" STREQUAL "0" OR recovery_marker EQUAL -1)
+    fail_save_test(
+      "gabbaboy_source_save_envelope_refusals: fresh recovery process did not restore the previous commit\n${recovery_output}")
+  endif()
+endif()
+
 file(REMOVE_RECURSE "${save_scratch_dir}")
-message(STATUS
-  "gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass")
+if(GABBABOY_SAVE_TEST_MODE STREQUAL "restart")
+  message(STATUS
+    "gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass")
+else()
+  message(STATUS
+    "gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass")
+endif()
