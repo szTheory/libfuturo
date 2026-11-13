@@ -579,7 +579,7 @@ GABBABOY_SOURCE_ROOT="$BUILD_DIR"
 GABBABOY_INSTALLED_REPORT="$BUILD_DIR/relocation-reports/absent-gabbaboy/installed-route.report"
 GABBABOY_INSTALLED_ROOT="$(dirname "$GABBABOY_INSTALLED_REPORT")"
 GABBABOY_INSTALLED_REPORT_REL="$(sed -nE \
-  's/.*gabbaboy_installed_consumer: route=installed tests=11 result=pass report=([^ ]+).*/\1/p' \
+  's/.*gabbaboy_installed_consumer: route=installed tests=14 result=pass report=([^ ]+).*/\1/p' \
   "$CTEST_LOG" | tail -n 1)"
 if [[ "$GABBABOY_INSTALLED_REPORT_REL" == "$BUILD_DIR"/relocation-reports/*/installed-route.report &&
       -f "$GABBABOY_INSTALLED_REPORT_REL" ]]; then
@@ -601,8 +601,8 @@ gabbaboy_source_tests_passed() {
     gabbaboy_source_battery_media \
     gabbaboy_source_battery_refusals \
     gabbaboy_source_save_restart \
-    gabbaboy_source_battery_oracle_controls \
     gabbaboy_source_save_envelope_refusals \
+    gabbaboy_source_battery_oracle_controls \
     gabbaboy_source_input_stop \
     gabbaboy_source_refusals \
     gabbaboy_source_boundaries \
@@ -665,8 +665,8 @@ fi
     gabbaboy_source_battery_media
     gabbaboy_source_battery_refusals
     gabbaboy_source_save_restart
-    gabbaboy_source_battery_oracle_controls
     gabbaboy_source_save_envelope_refusals
+    gabbaboy_source_battery_oracle_controls
     gabbaboy_source_input_stop
     gabbaboy_source_refusals
     gabbaboy_source_boundaries
@@ -689,8 +689,7 @@ fi
     "$(gabbaboy_sha256 "$BUILD_DIR/gabbaboy_source_consumer")"
   printf 'executed_consumer_executable_ref=gabbaboy_source_consumer\nexecuted_consumer_executable_sha256=%s\n' \
     "$GABBABOY_SOURCE_EXECUTABLE_BEFORE_SHA"
-  printf 'executed_consumer_executable_path=%s/gabbaboy_source_consumer\n' \
-    "$BUILD_DIR"
+  printf 'executed_consumer_executable_path=gabbaboy_source_consumer\n'
   printf 'ctest_log_ref=ctest-output.log\nctest_log_sha256=sha256:%s\n' \
     "$(gabbaboy_sha256 "$CTEST_LOG")"
   printf 'ctest_junit_ref=ctest-results.junit.xml\nctest_junit_sha256=sha256:%s\n' \
@@ -741,11 +740,11 @@ gabbaboy_source_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..
 gabbaboy_source_battery_oracle_controls|gabbaboy_source_battery_oracle_controls: route=source wrong=progress,tail,identity ordinary-mismatch=1
 gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1
 gabbaboy_cumulative_overflow|gabbaboy_cumulative_overflow: rejected-before-core result=pass
-gabbaboy_installed_consumer|gabbaboy_installed_consumer: route=installed tests=10 result=pass
+gabbaboy_installed_consumer|gabbaboy_installed_consumer: route=installed tests=14 result=pass
 gabbaboy_package_modes|gabbaboy_package_modes: fresh-default=off,unacquired,unlinked enabled=pipe,space redirect,foreign-dir=ignored result=pass
 gabbaboy_package_controls|gabbaboy_package_controls: missing-archive,missing-config,source-override,tampered-origin,revision,worktree rejected result=pass
 gabbaboy_result_controls|gabbaboy_result_controls: valid and reindexed pairs accepted; malformed, missing, failed and substituted evidence rejected result=pass
-verification_identity_fields|verification_identity_fields_controls: missing,duplicate,malformed=rejected result=pass
+verification_identity_fields|verification_identity_fields_controls: missing,duplicate,malformed-battery,malformed-gabbaboy=rejected result=pass
 nesturbator_load_corpus|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass
 instrumentation_scope|instrumentation_scope: controls=10 actual_units=24 normal_archives=clean assertion-complete=true result=pass
 nesturbator_load_allocations|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=allocations layout_count=21 observed_ordinals=complete histories=unloaded,loaded ownership-balanced=true assertion-complete=true result=pass
@@ -916,7 +915,7 @@ IDENTITY_TMP="$IDENTITY_RECORD.tmp"
     printf 'macos_host_report_sha256=missing\n'
   fi
   append_scoped_route_fingerprints \
-    "$REQUIRED_RESULTS" \
+    "$SOURCE_BATTERY_FRESH_PROCESS_REPORT" \
     "$GABBABOY_EXPECTED_SOURCE_COMMIT" \
     "$GABBABOY_EXPECTED_SOURCE_FINGERPRINT"
 } > "$IDENTITY_TMP"
