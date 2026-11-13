@@ -818,6 +818,20 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_session: source=${_gabbaboy_verified_revision} profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
     TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_source_battery_media
+    gabbaboy_source_consumer --battery-media)
+  set_tests_properties(gabbaboy_source_battery_media PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass"
+    TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_source_battery_refusals
+    gabbaboy_source_consumer --battery-media-refusals)
+  set_tests_properties(gabbaboy_source_battery_refusals PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass"
+    TIMEOUT 30)
   add_required_consumer_test(gabbaboy_source_input_stop
     gabbaboy_source_consumer --input-stop)
   set_tests_properties(gabbaboy_source_input_stop PROPERTIES

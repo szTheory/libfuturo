@@ -11,6 +11,30 @@
 #define LF_GABBABOY_EXPECTED_FIRST_AUDIO_FRAMES 803U
 #define LF_GABBABOY_EXPECTED_SECOND_AUDIO_FRAMES 804U
 #define LF_GABBABOY_EXPECTED_LEFT_SAMPLE_7 INT16_C(3136)
+#define LF_GABBABOY_EXPECTED_BATTERY_EXTENT 8192U
+#define LF_GABBABOY_EXPECTED_BATTERY_ID "gabbaboy-dmg-mbc1-battery-v1"
+
+/* The qualified cartridge changes byte zero only. Every other battery byte
+ * remains erased, so this literal oracle checks the complete consumer span. */
+static inline uint8_t lf_gabbaboy_expected_battery_byte(size_t offset,
+                                                         uint8_t progress) {
+  return offset == 0U ? progress : UINT8_C(0xFF);
+}
+
+static inline int lf_gabbaboy_battery_matches(const uint8_t *bytes,
+                                               size_t extent_bytes,
+                                               uint8_t progress) {
+  if (bytes == NULL || extent_bytes != LF_GABBABOY_EXPECTED_BATTERY_EXTENT) {
+    return 0;
+  }
+  for (size_t offset = 0U; offset < extent_bytes; ++offset) {
+    if (bytes[offset] !=
+        lf_gabbaboy_expected_battery_byte(offset, progress)) {
+      return 0;
+    }
+  }
+  return 1;
+}
 
 /* Independent image derivation: tile 1 is 16 bytes of $AA, so both bitplanes
  * alternate set/clear horizontally. The base BGP=$E4 maps colors identically.
