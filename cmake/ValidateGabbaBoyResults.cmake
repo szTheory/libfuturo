@@ -343,6 +343,20 @@ function(gabbaboy_validate_route root report_path route output_ok output_reason)
   endforeach()
 
   if(_ok)
+    gabbaboy_unique_value("${_report}" suite_ctest_exit _suite_ctest_exit _suite_exit_unique)
+    gabbaboy_unique_value("${_report}" suite_ctest_signal _suite_ctest_signal _suite_signal_unique)
+    gabbaboy_unique_value("${_report}" suite_ctest_timed_out _suite_ctest_timed_out _suite_timeout_unique)
+    if(NOT _suite_exit_unique OR NOT _suite_ctest_exit MATCHES "^[0-9]+$" OR
+        NOT _suite_signal_unique OR
+        NOT _suite_ctest_signal MATCHES "^(none|INT|TERM|HUP|QUIT)$" OR
+        NOT _suite_timeout_unique OR
+        NOT _suite_ctest_timed_out MATCHES "^(yes|no)$")
+      set(_ok FALSE)
+      set(_reason "${route}-suite-ctest-status-malformed")
+    endif()
+  endif()
+
+  if(_ok)
     gabbaboy_unique_value("${_report}" build_id _build_id _build_id_unique)
     string(LENGTH "${_build_id}" _build_id_length)
     if(NOT _build_id_unique OR NOT _build_id MATCHES "^sha256:[0-9a-f]+$" OR
@@ -529,18 +543,35 @@ function(gabbaboy_validate_route root report_path route output_ok output_reason)
     if(_ok)
       set(_process_facts "${root}/${_process_file}")
       file(READ "${_process_facts}" _facts)
-      foreach(_spec IN ITEMS "exit_status|0" "signal|none" "timed_out|no")
-        string(REPLACE "|" ";" _parts "${_spec}")
-        list(GET _parts 0 _key)
-        list(GET _parts 1 _expected)
-        gabbaboy_require_value("${_facts}" "${_key}" "${_expected}"
-          _fact_ok _fact_reason)
-        if(NOT _fact_ok)
-          set(_ok FALSE)
-          set(_reason "${route}-ctest-process-not-successful")
-          break()
-        endif()
-      endforeach()
+      gabbaboy_unique_value("${_facts}" exit_status _facts_exit _facts_exit_unique)
+      gabbaboy_unique_value("${_facts}" signal _facts_signal _facts_signal_unique)
+      gabbaboy_unique_value("${_facts}" timed_out _facts_timed_out _facts_timeout_unique)
+      gabbaboy_unique_value("${_report}" suite_ctest_exit _reported_suite_exit _reported_suite_exit_unique)
+      gabbaboy_unique_value("${_report}" suite_ctest_signal _reported_suite_signal _reported_suite_signal_unique)
+      gabbaboy_unique_value("${_report}" suite_ctest_timed_out _reported_suite_timed_out _reported_suite_timeout_unique)
+      if(NOT _facts_exit_unique OR NOT _facts_exit MATCHES "^[0-9]+$" OR
+          NOT _facts_signal_unique OR
+          NOT _facts_signal MATCHES "^(none|INT|TERM|HUP|QUIT)$" OR
+          NOT _facts_timeout_unique OR NOT _facts_timed_out MATCHES "^(yes|no)$")
+        set(_ok FALSE)
+        set(_reason "${route}-ctest-process-evidence-malformed")
+      elseif(NOT _reported_suite_exit_unique OR
+          NOT _reported_suite_signal_unique OR NOT _reported_suite_timeout_unique OR
+          NOT "${_facts_exit}" STREQUAL "${_reported_suite_exit}" OR
+          NOT "${_facts_signal}" STREQUAL "${_reported_suite_signal}" OR
+          NOT "${_facts_timed_out}" STREQUAL "${_reported_suite_timed_out}")
+        set(_ok FALSE)
+        set(_reason "${route}-ctest-process-evidence-mismatch")
+      elseif(NOT "${_facts_signal}" STREQUAL "none" OR
+          NOT "${_facts_timed_out}" STREQUAL "no" OR
+          (route STREQUAL "installed" AND NOT "${_facts_exit}" STREQUAL "0"))
+        # The source route is scoped to its own seven passing CTest cases; a
+        # different test in the same full-suite invocation may fail. The
+        # installed route runs its own isolated CTest invocation, so it must
+        # still have a successful process exit.
+        set(_ok FALSE)
+        set(_reason "${route}-ctest-process-not-successful")
+      endif()
     endif()
   endif()
 

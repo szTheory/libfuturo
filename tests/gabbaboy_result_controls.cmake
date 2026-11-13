@@ -120,6 +120,7 @@ function(gabbaboy_smoke_write_route root route)
     "fixture_bytes=32768\nfixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n"
     "target=Darwin/arm64\nbuild_id=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
     "ctest_exit=0\nctest_signal=none\nctest_timed_out=no\n"
+    "suite_ctest_exit=0\nsuite_ctest_signal=none\nsuite_ctest_timed_out=no\n"
     "test_count=${_expected_count}\n")
   foreach(_test IN LISTS _tests)
     string(APPEND _report "${_result_key}=${_test}|passed\n")
@@ -532,6 +533,34 @@ function(gabbaboy_smoke_expect_reindexed_pair_accepted root)
   file(REMOVE_RECURSE "${root}")
 endfunction()
 
+function(gabbaboy_smoke_expect_unrelated_suite_failure_accepted root)
+  gabbaboy_smoke_create_pair("${root}")
+  set(_process_path "${root}/source/ctest-process-facts.txt")
+  file(READ "${_process_path}" _process_facts)
+  string(REPLACE "exit_status=0" "exit_status=8" _process_facts "${_process_facts}")
+  file(WRITE "${_process_path}" "${_process_facts}")
+  file(SHA256 "${_process_path}" _process_hash)
+
+  set(_report_path "${root}/source/source-route.report")
+  file(READ "${_report_path}" _report)
+  string(REPLACE "suite_ctest_exit=0" "suite_ctest_exit=8" _report "${_report}")
+  string(REGEX REPLACE "ctest_process_sha256=sha256:[0-9a-f]+"
+    "ctest_process_sha256=sha256:${_process_hash}" _report "${_report}")
+  file(WRITE "${_report_path}" "${_report}")
+  file(SHA256 "${_report_path}" _report_hash)
+  file(WRITE "${root}/source/source-route-report-identity.txt"
+    "report_sha256=sha256:${_report_hash}\n")
+  gabbaboy_validate_pair("${root}/source" "${_report_path}"
+    "${root}/installed" "${root}/installed/installed-route.report"
+    "${GABBABOY_EXPECTED_SOURCE_COMMIT}"
+    "${GABBABOY_EXPECTED_SOURCE_FINGERPRINT}" _valid _reason)
+  if(NOT _valid)
+    message(FATAL_ERROR
+      "passing GabbaBoy route was rejected when an unrelated suite test failed: ${_reason}")
+  endif()
+  file(REMOVE_RECURSE "${root}")
+endfunction()
+
 string(RANDOM LENGTH 8 ALPHABET 0123456789abcdef _nonce)
 set(_positive_root "${CMAKE_CURRENT_BINARY_DIR}/gabbaboy-result-controls-positive-${_nonce}")
 gabbaboy_smoke_create_pair("${_positive_root}")
@@ -547,6 +576,9 @@ endif()
 file(REMOVE_RECURSE "${_positive_root}")
 set(_reindexed_root "${CMAKE_CURRENT_BINARY_DIR}/gabbaboy-result-controls-reindexed-${_nonce}")
 gabbaboy_smoke_expect_reindexed_pair_accepted("${_reindexed_root}")
+set(_unrelated_failure_root
+  "${CMAKE_CURRENT_BINARY_DIR}/gabbaboy-result-controls-unrelated-suite-${_nonce}")
+gabbaboy_smoke_expect_unrelated_suite_failure_accepted("${_unrelated_failure_root}")
 
 set(_mutations
   missing_source_report|missing-source-report
@@ -595,4 +627,4 @@ foreach(_spec IN LISTS _mutations)
   gabbaboy_smoke_expect_rejected("${_name}" "${_mutation}")
 endforeach()
 message(STATUS
-  "gabbaboy_result_controls: valid and reindexed pairs accepted; malformed, missing, failed and substituted evidence rejected result=pass")
+  "gabbaboy_result_controls: valid and reindexed pairs accepted; unrelated full-suite test failure isolated; inconsistent, malformed, missing, failed and substituted evidence rejected result=pass")

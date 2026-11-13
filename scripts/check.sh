@@ -579,9 +579,39 @@ GABBABOY_BUILD_ID="$(sed -nE \
 gabbaboy_sha256() {
   cmake -E sha256sum "$1" | awk '{print $1}'
 }
+gabbaboy_source_tests_passed() {
+  local test_name
+  for test_name in \
+    gabbaboy_feasibility \
+    gabbaboy_source_session \
+    gabbaboy_source_input_stop \
+    gabbaboy_source_refusals \
+    gabbaboy_source_boundaries \
+    gabbaboy_source_oracle_controls \
+    gabbaboy_cumulative_overflow; do
+    if ! awk -v expected="$test_name" '
+      /Test[[:space:]]+#[0-9]+:/ {
+        line = $0
+        if (match(line, /Test[[:space:]]+#[0-9]+:[[:space:]]+[^[:space:]]+/)) {
+          name = substr(line, RSTART, RLENGTH)
+          sub(/^Test[[:space:]]+#[0-9]+:[[:space:]]+/, "", name)
+          if (name == expected) {
+            seen++
+            if (line ~ /[[:space:]]Passed([[:space:]]|$)/) passed++
+          }
+        }
+      }
+      END { exit !(seen == 1 && passed == 1) }
+    ' "$CTEST_LOG"; then
+      return 1
+    fi
+  done
+}
 GABBABOY_ROUTE_STATUS=passed
-if [[ "$CTEST_STATUS" != 0 || "$CTEST_SIGNAL" != none ]]; then
+GABBABOY_ROUTE_CTEST_EXIT=0
+if ! gabbaboy_source_tests_passed; then
   GABBABOY_ROUTE_STATUS=failed
+  GABBABOY_ROUTE_CTEST_EXIT=1
 fi
 {
   printf 'format=libfuturo-gabbaboy-source-route-v1\n'
@@ -592,7 +622,10 @@ fi
   printf 'profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n'
   printf 'fixture_bytes=32768\nfixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n'
   printf 'target=%s/%s\nbuild_id=%s\n' "$OS_NAME" "$ARCH_NAME" "$GABBABOY_BUILD_ID"
-  printf 'ctest_exit=%s\nctest_signal=%s\nctest_timed_out=no\n' "$CTEST_STATUS" "$CTEST_SIGNAL"
+  printf 'ctest_exit=%s\nctest_signal=none\nctest_timed_out=no\n' \
+    "$GABBABOY_ROUTE_CTEST_EXIT"
+  printf 'suite_ctest_exit=%s\nsuite_ctest_signal=%s\nsuite_ctest_timed_out=no\n' \
+    "$CTEST_STATUS" "$CTEST_SIGNAL"
   printf 'test_count=7\n'
   if [[ "$GABBABOY_ROUTE_STATUS" == passed ]]; then
     printf 'source_test_result=gabbaboy_feasibility|passed\nsource_test_result=gabbaboy_source_session|passed\nsource_test_result=gabbaboy_source_input_stop|passed\nsource_test_result=gabbaboy_source_refusals|passed\nsource_test_result=gabbaboy_source_boundaries|passed\nsource_test_result=gabbaboy_source_oracle_controls|passed\nsource_test_result=gabbaboy_cumulative_overflow|passed\n'
