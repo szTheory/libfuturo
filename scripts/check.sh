@@ -567,7 +567,7 @@ GABBABOY_SOURCE_ROOT="$BUILD_DIR"
 GABBABOY_INSTALLED_REPORT="$BUILD_DIR/relocation-reports/absent-gabbaboy/installed-route.report"
 GABBABOY_INSTALLED_ROOT="$(dirname "$GABBABOY_INSTALLED_REPORT")"
 GABBABOY_INSTALLED_REPORT_REL="$(sed -nE \
-  's/.*gabbaboy_installed_consumer: route=installed tests=6 result=pass report=([^ ]+).*/\1/p' \
+  's/.*gabbaboy_installed_consumer: route=installed tests=10 result=pass report=([^ ]+).*/\1/p' \
   "$CTEST_LOG" | tail -n 1)"
 if [[ "$GABBABOY_INSTALLED_REPORT_REL" == "$BUILD_DIR"/relocation-reports/*/installed-route.report &&
       -f "$GABBABOY_INSTALLED_REPORT_REL" ]]; then
@@ -685,7 +685,7 @@ gabbaboy_source_refusals|gabbaboy_source_refusals: loaded,unloaded,content,media
 gabbaboy_source_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass
 gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1
 gabbaboy_cumulative_overflow|gabbaboy_cumulative_overflow: rejected-before-core result=pass
-gabbaboy_installed_consumer|gabbaboy_installed_consumer: route=installed tests=6 result=pass
+gabbaboy_installed_consumer|gabbaboy_installed_consumer: route=installed tests=10 result=pass
 gabbaboy_package_modes|gabbaboy_package_modes: fresh-default=off,unacquired,unlinked enabled=pipe,space redirect,foreign-dir=ignored result=pass
 gabbaboy_package_controls|gabbaboy_package_controls: missing-archive,missing-config,source-override,tampered-origin,revision,worktree rejected result=pass
 gabbaboy_result_controls|gabbaboy_result_controls: valid and reindexed pairs accepted; malformed, missing, failed and substituted evidence rejected result=pass

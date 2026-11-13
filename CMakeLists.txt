@@ -912,7 +912,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_installed_consumer PROPERTIES
     LABELS "gabbaboy-installed"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_installed_consumer: route=installed tests=6 result=pass"
+      "gabbaboy_installed_consumer: route=installed tests=10 result=pass"
     TIMEOUT 1200
     RUN_SERIAL TRUE)
 
