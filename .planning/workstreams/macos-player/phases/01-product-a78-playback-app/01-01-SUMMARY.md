@@ -54,10 +54,10 @@ coverage:
         status: pass
     human_judgment: false
   - id: P1-RELOCATION-SYNTAX
-    description: Relocated-consumer script syntax and explicit copied-source-root ownership were checked; the complete canonical relocated route remains for the final phase gate.
+    description: Relocated-consumer script syntax and explicit copied-source-root ownership were checked; the final canonical relocated route was verified in Plan 03.
     requirement: HOST-01
     verification:
-      - kind: static
+      - kind: other
         ref: "sh -n tests/installed-consumer/relocate-consumer.sh; git diff --check; source ownership check (pass)"
         status: pass
     human_judgment: false

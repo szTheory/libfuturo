@@ -10,7 +10,7 @@ Deliver one product-owned macOS arm64 app using the existing `muhtari-ntsc-v1` h
 
 ## Phases
 
-- [ ] **Phase 1: Product A78 Playback App** - Run caller-supplied A78 content through production-owned host code with the existing controls, presentation, audio and recovery behavior.
+- [x] **Phase 1: Product A78 Playback App** - Run caller-supplied A78 content through production-owned host code with the existing controls, presentation, audio and recovery behavior. (completed 2026-11-12)
 - [ ] **Phase 2: Verified macOS Release and Dogfood Install** - Qualify the production bundle and exact release artifact, then publish and install only after source and Apple distribution gates pass.
 
 ## Phase Details
@@ -26,10 +26,10 @@ Deliver one product-owned macOS arm64 app using the existing `muhtari-ntsc-v1` h
 3. The production view presents the 320x242 raster using aspect-preserving nearest-neighbor scaling and letterboxing. Profile-valid PCM reaches the native audio path; the accessible mute control changes output gain while guest work continues.
 4. Replacing content, closing, quitting and recovering from a failed load stop new guest work, drain admitted work and release owned resources exactly once. Errors remain recoverable within the documented lifecycle; no bounded shutdown or containment is promised for a hung trusted in-process core.
 5. The production executable has no test-only fault injection, evidence/progress output or forced-shutdown CLI controls. User guidance describes opening private A78 files, both control ports, mute, the approximate palette, macOS arm64 scope, and absence of saves/snapshots, without named-game or broad compatibility claims. Any retained user-facing content CLI uses the picker's validation path.
-**Plans**: 2/3 plans executed
+**Plans**: 3/3 plans complete
 - [x] 01-01-PLAN.md
 - [x] 01-02-PLAN.md
-- [ ] 01-03-PLAN.md
+- [x] 01-03-PLAN.md
 **UI hint**: yes
 
 **Planning guidance:** Resolve the smallest product/test split before implementation. Promote shared host implementation into a product-owned source/target; retain test drivers separately so tests exercise production code without shipping their controls. Do not duplicate the host or introduce a new framework, public API/ABI, mandatory runtime dependency, additional core or profile. A local development bundle is allowed here; it is not a public release and must not be installed in `~/Applications`.
@@ -79,7 +79,7 @@ Each requirement is assigned to exactly one delivery phase. Phase 1's checks are
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Product A78 Playback App | 2/3 | In Progress | - |
+| 1. Product A78 Playback App | 3/3 | Complete    | 2026-11-12 |
 | 2. Verified macOS Release and Dogfood Install | 0/TBD | Not started | - |
 
 ## Grounding and Boundaries

@@ -128,13 +128,13 @@ The display and audio code now live in the product source tree, and a focused co
 2. **Task 2: Promote native audio ownership without changing its real-time boundary** — `0c63b3f`
 3. **Task 3: Provide independent product construction, focused checks and user guidance** — `93886ba`
 
-## Verification
+## Evidence
 
 - Task 1: build plus `product_launch_smoke`, `host_display`, and `native_window_smoke` passed (3/3).
 - Task 2: build plus `host_audio`, `host_timing`, and `native_window_smoke` passed (3/3).
 - Task 3: `./scripts/check-macos-player.sh --build` passed its API 7 SDK build, fixture provenance/size/digest checks, install, product-only build, installed-consumer build, notice checks, and content-free bundle check.
 - `./scripts/check-macos-player.sh --docs` passed; the final selected CTest run passed `product_launch_smoke`, `product_documentation`, `host_tracer`, `host_display`, and `host_audio` (5/5).
-- `bash -n scripts/check-macos-player.sh`, `sh -n tests/installed-consumer/relocate-consumer.sh`, and `git diff --check` passed.
+- Shell syntax checks for `scripts/check-macos-player.sh` and `tests/installed-consumer/relocate-consumer.sh`, plus `git diff --check`, passed.
 - The full `./scripts/check.sh` and relocated-consumer end-to-end route were not run; Plan 03 owns canonical qualification and its expanded evidence inventory. The native tests were run in the established outside-sandbox execution context. One existing unused-function compiler warning in `LFHostTests.m` remains unchanged from Plan 01.
 
 ## Decisions Made

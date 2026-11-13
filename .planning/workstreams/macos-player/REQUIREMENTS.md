@@ -9,16 +9,16 @@
 ### Product app
 
 - [ ] **APP-01**: A macOS arm64 user can install and launch a product-owned LibFuturo `.app` from a gated release. Its bundle identity and version identify LibFuturo, it is not the relocated-consumer test harness, and its release archive contains no game content.
-- [ ] **APP-02**: The shipped app does not contain or expose test-only fault injection, evidence/progress file writing, forced-shutdown controls, or private test hooks. Any retained command-line content option is a documented user-facing path with the same validation as the picker.
+- [x] **APP-02**: The shipped app does not contain or expose test-only fault injection, evidence/progress file writing, forced-shutdown controls, or private test hooks. Any retained command-line content option is a documented user-facing path with the same validation as the picker.
 
 ### A78 host behavior
 
-- [ ] **HOST-01**: A user can open a caller-selected local A78 file through the app picker; canceling the initial picker leaves the app idle, while canceling a replacement picker preserves the active session. An accepted file loads through the selected `muhtari-ntsc-v1` profile. The app does not copy, bundle, or log the file contents or private path.
-- [ ] **HOST-02**: Empty, unreadable, non-regular, truncated, over-limit, or rejected content produces bounded accessible error feedback, frees the failed candidate exactly once, and leaves the app in a documented retryable state without leaking content bytes or private paths.
-- [ ] **INPUT-01**: Port 0 maps Arrow keys and Space; port 1 maps W/A/S/D and F. Held input clears on view/window/app focus loss, input is sampled at the documented guest boundary, and unmapped keys do not enter text handling.
+- [x] **HOST-01**: A user can open a caller-selected local A78 file through the app picker; canceling the initial picker leaves the app idle, while canceling a replacement picker preserves the active session. An accepted file loads through the selected `muhtari-ntsc-v1` profile. The app does not copy, bundle, or log the file contents or private path.
+- [x] **HOST-02**: Empty, unreadable, non-regular, truncated, over-limit, or rejected content produces bounded accessible error feedback, frees the failed candidate exactly once, and leaves the app in a documented retryable state without leaking content bytes or private paths.
+- [x] **INPUT-01**: Port 0 maps Arrow keys and Space; port 1 maps W/A/S/D and F. Held input clears on view/window/app focus loss, input is sampled at the documented guest boundary, and unmapped keys do not enter text handling.
 - [x] **VIDEO-01**: The app presents the selected 320x242 raster with aspect-preserving nearest-neighbor scaling and letterboxing; its palette is identified as an emulator approximation, not calibrated hardware output.
 - [x] **AUDIO-01**: The app sends profile-valid PCM through the macOS audio path with an accessible mute control and orderly audio/session shutdown.
-- [ ] **LIFECYCLE-01**: Replacing content, closing the window, quitting, and recovering from load failure stop new guest work, drain reserved work, release owned resources exactly once, and do not claim containment of a hung in-process core.
+- [x] **LIFECYCLE-01**: Replacing content, closing the window, quitting, and recovering from load failure stop new guest work, drain reserved work, release owned resources exactly once, and do not claim containment of a hung in-process core.
 
 ### Release and evidence
 
@@ -43,13 +43,13 @@
 | Requirement | Phase | Status |
 |---|---|---|
 | APP-01 | Phase 2 | Pending |
-| APP-02 | Phase 1 | Pending |
-| HOST-01 | Phase 1 | Pending |
-| HOST-02 | Phase 1 | Pending |
-| INPUT-01 | Phase 1 | Pending |
+| APP-02 | Phase 1 | Complete |
+| HOST-01 | Phase 1 | Complete |
+| HOST-02 | Phase 1 | Complete |
+| INPUT-01 | Phase 1 | Complete |
 | VIDEO-01 | Phase 1 | Complete |
 | AUDIO-01 | Phase 1 | Complete |
-| LIFECYCLE-01 | Phase 1 | Pending |
+| LIFECYCLE-01 | Phase 1 | Complete |
 | REL-01 | Phase 2 | Pending |
 | REL-02 | Phase 2 | Pending |
 | VERIFY-01 | Phase 2 | Pending |
