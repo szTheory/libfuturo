@@ -118,6 +118,8 @@ function(gabbaboy_smoke_write_route root route)
     "core_version=0.3.0\ncore_revision=a3f3390451f9a893aa47475f15a722ada86daaa6\n"
     "profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n"
     "fixture_bytes=32768\nfixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n"
+    "battery_fixture_bytes=32768\nbattery_fixture_sha256=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a\n"
+    "battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_behavior_revision=1\n"
     "target=Darwin/arm64\nbuild_id=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
     "ctest_exit=0\nctest_signal=none\nctest_timed_out=no\n"
     "suite_ctest_exit=0\nsuite_ctest_signal=none\nsuite_ctest_timed_out=no\n"
@@ -230,6 +232,12 @@ function(gabbaboy_smoke_expect_rejected name mutation)
     set(_key fixture_sha256)
     set(_old sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db)
     set(_new sha256:60ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db)
+  elseif(mutation STREQUAL "battery-fixture-digest")
+    set(_route installed)
+    set(_key battery_fixture_sha256)
+    set(_old sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a)
+    set(_new sha256:7a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a)
+    set(_expected_reason installed-battery-proof-field-mismatch-battery_fixture_sha256)
   elseif(mutation STREQUAL "source-commit")
     set(_route source)
     set(_key source_commit)
@@ -489,6 +497,10 @@ function(gabbaboy_smoke_expect_rejected name mutation)
   if(_valid)
     message(FATAL_ERROR "mutation ${mutation} unexpectedly passed GabbaBoy validation")
   endif()
+  if(DEFINED _expected_reason AND NOT _reason STREQUAL _expected_reason)
+    message(FATAL_ERROR
+      "mutation ${mutation} failed for the wrong reason: expected ${_expected_reason}, got ${_reason}")
+  endif()
   if(mutation STREQUAL "duplicate-package-resolution" AND
       NOT _reason STREQUAL "installed-package-resolution-duplicate-gabbaboy-archive")
     message(FATAL_ERROR
@@ -587,6 +599,7 @@ set(_mutations
   wrong_configuration|installed-configuration
   wrong_fixture_extent|fixture-extent
   wrong_fixture_digest|fixture-digest
+  wrong_battery_fixture_digest|battery-fixture-digest
   wrong_commit|source-commit
   wrong_origin|wrong-origin
   wrong_version|wrong-version
