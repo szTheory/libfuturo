@@ -166,6 +166,19 @@ successful load and before the first positive guest advance. A rejected
 envelope MUST leave the active media span unchanged. The reported guest
 generation remains a core change token, not a durable acknowledgment.
 
+For the selected GabbaBoy DMG MBC1 type `$03` cartridge, `lf_copy_media`
+returns the complete 8,192-byte `gabbaboy-dmg-mbc1-battery-v1` span as an
+independent caller-owned copy. The profile advertises in-memory media copy,
+while its profile-level extent is zero because the loaded cartridge selects
+the span; a ROM-only load still refuses media operations. The host validates
+content, profile/configuration, media identity, exact extent, and payload
+integrity before import, and imports only after load and before positive guest
+work. The source and relocated consumer journey in
+[`ExpectGabbaBoySaveRestart.cmake`](../cmake/ExpectGabbaBoySaveRestart.cmake)
+checks orderly fresh-process restore and a partial-stage failure before rename;
+the latter preserves the previous selected bytes and acknowledgment. This is
+not a public save format or a crash/power-loss durability claim.
+
 <a id="lc-snapshot-01"></a>
 ### LC-SNAPSHOT-01 — snapshot selection and ownership
 
@@ -369,7 +382,7 @@ profiles; they do not broaden the support matrix.
 | [LC-TIME-01](#lc-time-01) | `lf_run_request`, `lf_run_result`, `lf_time_unit`, `lf_profile` cadence fields | Both public examples check profile metadata and completed guest work. | [Synthetic time](synthetic-profile.md#input-and-state-transitions); [Nesturbator time](nesturbator-profile.md#input-frames-video-and-audio); [Muhtari time](muhtari-profile.md#input-frames-video-and-audio); [GabbaBoy time](gabbaboy-profile.md#frame-work-and-output) | [`check_common_profile_declarations`](../tests/conformance.c) checks existing formats and `0/0` cadence; Muhtari consumers and `gabbaboy_source_session` check their exact cadence and output progress. |
 | [LC-LIMIT-01](#lc-limit-01) | `lf_profile`, `lf_run_request`, `lf_run_result` | Both public examples read selected profile limits and submit bounded output spans. | [Synthetic bounds](synthetic-profile.md#identity-capabilities-and-limits); [Nesturbator bounds](nesturbator-profile.md#input-frames-video-and-audio); [Muhtari bounds](muhtari-profile.md#input-frames-video-and-audio); [GabbaBoy bounds](gabbaboy-profile.md#profile-values) | [`test_work_and_lifetime_boundaries`](../tests/synthetic_boundaries.c), `exercise_frame_failures`, relocated Muhtari frame-boundary assertions, and source/relocated GabbaBoy capacity and canary assertions. |
 | [LC-ERROR-01](#lc-error-01) | `lf_status` and all status-returning declarations | Both public examples report failed public operations. | [Synthetic postconditions](synthetic-profile.md#ownership-errors-and-postconditions); [Nesturbator postconditions](nesturbator-profile.md#errors-and-postconditions); [Muhtari postconditions](muhtari-profile.md#capabilities-errors-and-evidence-boundary); [GabbaBoy postconditions](gabbaboy-profile.md#errors-and-evidence-boundary) | `synthetic_boundaries`, `exercise_load_failure_cases`, `exercise_frame_failures`, relocated Muhtari refusal/boundary assertions, and `gabbaboy_source_session`. |
-| [LC-HOST-01](#lc-host-01) | `lf_media_info`, `lf_copy_media`, `lf_import_media` | [`main`](../examples/synthetic/main.c) copies media into host storage. | [Synthetic media](synthetic-profile.md#in-memory-media); [Nesturbator media](nesturbator-profile.md#persistent-media-and-extent); [Muhtari media](muhtari-profile.md#persistent-media-and-save-identity) | [`ExpectNesturbatorSaveRestart.cmake`](../cmake/ExpectNesturbatorSaveRestart.cmake) and the relocated Muhtari save/restart journey check commit, rejection, fresh restore, and prior-save recovery. |
+| [LC-HOST-01](#lc-host-01) | `lf_media_info`, `lf_copy_media`, `lf_import_media` | [`main`](../examples/synthetic/main.c) copies media into host storage. | [Synthetic media](synthetic-profile.md#in-memory-media); [Nesturbator media](nesturbator-profile.md#persistent-media-and-extent); [Muhtari media](muhtari-profile.md#persistent-media-and-save-identity); [GabbaBoy DMG battery media](gabbaboy-profile.md#content-ownership-and-errors) | [`ExpectNesturbatorSaveRestart.cmake`](../cmake/ExpectNesturbatorSaveRestart.cmake), the relocated Muhtari journey, and [`ExpectGabbaBoySaveRestart.cmake`](../cmake/ExpectGabbaBoySaveRestart.cmake) check identity validation, commit/rejection, fresh restore, and prior-save recovery for their stated profiles. |
 | [LC-SNAPSHOT-01–05](#lc-snapshot-01) | `lf_get_snapshot_size`, `lf_capture_snapshot`, `lf_restore_snapshot` | Snapshot spans remain caller-owned and serialized. | [Nesturbator snapshot rules](nesturbator-profile.md#machine-snapshot-capture-and-restore); [Muhtari API 8 snapshot rules](muhtari-profile.md#api-8-muhtari-ntsc-v2-snapshot-qualification) | Nesturbator session/fresh-process assertions plus `muhtari_api8_snapshot_contract`, `muhtari_api8_source_fresh_process`, and the moved `muhtari_api8_installed_fresh_process`; both API 8 route reports are accepted by `ValidateMuhtariApi8Results.cmake`. |
 
 ## Reading the profile rules
