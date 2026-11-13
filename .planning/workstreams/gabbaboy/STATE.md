@@ -5,11 +5,11 @@ milestone_name: Game Boy DMG Profile Qualification
 current_phase: 1
 current_phase_name: DMG Public Consumer Qualification
 status: complete
-stopped_at: v1.0 complete; local qualification and milestone audit passed with one non-blocking evidence-labeling debt
-last_updated: "2026-11-12T19:16:11Z"
+stopped_at: v1.0 complete; Quick 261112-fps clarified fingerprint scopes in future aggregate evidence
+last_updated: "2026-11-13T04:21:39Z"
 last_activity: 2026-11-12
-last_activity_desc: Final canonical source/installed qualification passed; verification, integration, and milestone closeout recorded
-state_head: 12c79f3
+last_activity_desc: Quick 261112-fps gave aggregate Nesturbator and GabbaBoy fingerprints distinct labels and added a required regression control
+state_head: 0c3e462f207ce1419b9de41ea4d4f04fbf648f7f
 progress:
   total_phases: 1
   completed_phases: 1
@@ -33,7 +33,7 @@ See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), co
 Phase: 1 of 1 — DMG Public Consumer Qualification — complete
 Plan: 01-01 through 01-06 complete
 Status: Milestone complete for selected local macOS arm64 scope
-Last activity: 2026-11-12 — final canonical checks, code review, verification and audit recorded
+Last activity: 2026-11-12 — Quick 261112-fps clarified future aggregate fingerprint labels; v1.0 qualification remains complete
 
 Progress: [██████████] 100%
 
@@ -69,12 +69,18 @@ None outside the selected roadmap.
 
 - No in-scope product or integration gap remains. All seven requirements and the single phase passed for the selected local macOS arm64 source/installed route.
 - Hosted source/ref qualification, other platforms, broad retail-game compatibility, CGB, battery persistence and snapshots remain outside this milestone's evidence.
-- The audit records a non-blocking ambiguity: the canonical aggregate and GabbaBoy pair use different digest scopes under the same generic field name. The canonical check and route validator bind the declared-build-input digest correctly; future aggregate evidence should name the scopes distinctly.
+- The v1.0 archived aggregate retains its original generic fingerprint alias; the GabbaBoy route pair remains consistent and validator-checked. Quick 261112-fps makes future aggregate records use distinct Nesturbator battery-snapshot and GabbaBoy build-input keys. The historical evidence is unchanged.
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Status | Directory |
+|---|---|---|---|---|---|
+| 261112-fps | Clarify aggregate verification fingerprint scopes | 2026-11-12 | 0c3e462 | Verified | [261112-fps summary](./quick/261112-fps-clarify-verification-fingerprint-scopes/261112-fps-SUMMARY.md) |
 
 ## Session Continuity
 
-Last session: 2026-11-12T19:16:11Z
-Stopped at: v1.0 milestone complete
+Last session: 2026-11-13T04:21:39Z
+Stopped at: v1.0 milestone and Quick 261112-fps complete; proceed to the next selected independent LibFuturo outcome
 Resume file: .planning/workstreams/gabbaboy/phases/01-dmg-public-consumer-qualification/01-05-PLAN.md
 **Next actor:** The orchestrator continues the selected workstream autonomously; no maintainer UAT is assigned.
 **Next command:** `$gsd-new-milestone --ws gabbaboy` — define a new Gabbaboy outcome after the rolling roadmap selects one.
