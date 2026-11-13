@@ -47,9 +47,9 @@ Deliver one product-owned macOS arm64 app using the existing `muhtari-ntsc-v1` h
 3. Release evidence identifies the exact tested LibFuturo source, selected released Muhtari/core profile, app bundle and archive bytes. The authorized remote ref contains that source and selected workflow, and required hosted checks qualify that exact source before publication; an unrelated ref/run cannot satisfy the gate.
 4. The final distributed app has a valid Developer ID signature, hardened runtime and a verified notarization ticket, with its final artifact checks preserved after signing/stapling. An unavailable identity or failed gate leaves release and installation explicitly pending; ad-hoc local signing never counts as public distribution qualification.
 5. Only after every release gate passes, the exact validated archive bytes are published and the matching app is copied to `~/Applications`. A bounded agent-run launch records version, digest and result for the installed app, with no intervening rebuild or substitution and no title compatibility claim.
-**Plans**: 1/2 plans complete
+**Plans**: 1/2 plans complete; second plan halted at external gates
 - [x] 02-01-PLAN.md — Package and stage one local app ZIP with archive boundary controls
-- [ ] 02-02-PLAN.md — Bind exact source/artifact evidence and run the gated release/install sequence
+- [ ] 02-02-PLAN.md — Bind exact source/artifact evidence and run the gated release/install sequence (local tooling ready; source/notarization gates pending)
 **UI hint**: yes
 
 **Planning guidance:** Begin with locally executable package construction, staged installation and production-app verification; staging must use an isolated test prefix, not `~/Applications`. Reuse `./scripts/check.sh` and the existing native workflow route where suitable, adding only checks needed for the product/artifact boundary. Do not add speculative CI optimization. Bind reports to concrete source/artifact identities, preserve required negative controls and distinguish local, hosted, signed-artifact and final-installed results. Validate the final signed/stapled bundle and archive rather than treating pre-signing evidence as proof of final bytes. Determine the archive form from the narrow distribution need; a DMG or installer framework is not an accepted prerequisite.
@@ -82,7 +82,7 @@ Each requirement is assigned to exactly one delivery phase. Phase 1's checks are
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Product A78 Playback App | 3/3 | Complete    | 2026-11-12 |
-| 2. Verified macOS Release and Dogfood Install | 1/2 | In progress | - |
+| 2. Verified macOS Release and Dogfood Install | 1/2 | Halted at external release gates | - |
 
 ## Grounding and Boundaries
 

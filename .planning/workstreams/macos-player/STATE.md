@@ -5,12 +5,12 @@ milestone_name: Native macOS A78 Dogfood App
 current_phase: 2
 current_phase_name: Verified macOS Release and Dogfood Install
 current_plan: 2 of 2
-status: executing
-stopped_at: Plan 02-01 complete; Plan 02-02 local evidence and release preflight in progress, external release gates remain pending
+status: blocked
+stopped_at: Plan 02-02 local evidence, CI coverage, and fail-closed release path are committed; hosted source mapping and notarization gates remain pending
 last_updated: "2026-11-12"
 last_activity: 2026-11-12
-last_activity_desc: Plan 02-01 packaged and staged the local app ZIP; source/artifact evidence is next
-state_head: e3fea01ac8157493093b608dcf92417b386adc91
+last_activity_desc: Plan 02-02 local release tooling and recurring product CI coverage are committed; publication gates remain unresolved
+state_head: 1851a18e0194ea83b2e017f64f72dee621cdb826
 progress:
   total_phases: 2
   completed_phases: 1
@@ -25,8 +25,8 @@ progress:
 
 Phase: 2 — Verified macOS Release and Dogfood Install
 Plan: 2 of 2 — Bind source/artifact evidence and run gated release preflight
-Status: In progress; hosted-source and notarization gates remain pending
-Last activity: 2026-11-12 — Local ZIP packaging, isolated launch, archive controls, and product-boundary tests passed
+Status: Halted at external source/ref/workflow and notarization gates; continue independent project work
+Last activity: 2026-11-12 — Local evidence, native CI coverage, archive controls, and fail-closed release preflight passed
 
 
 ## Progress
@@ -36,8 +36,8 @@ Last activity: 2026-11-12 — Local ZIP packaging, isolated launch, archive cont
 
 ## Session Continuity
 
-**Last session:** 2026-11-12 — Plan 02-01 completed and committed
-**Stopped At:** Continue Plan 02-02 local evidence/preflight; do not cross unresolved hosted-source or Apple notarization gates
+**Last session:** 2026-11-12 — Plan 02-02 local tooling committed; release stopped at unresolved gates
+**Stopped At:** Continue an independent project-owned roadmap outcome; resume macOS signing/publication only after exact source mapping and notarization access are available
 **Resume File:** None
 
 ## Performance Metrics
