@@ -133,6 +133,22 @@ implementation and local product bundle, including the generated diagnostic,
 view pixels, keyboard/focus handling, content/retry behavior, cadence, audio,
 and shutdown.
 
+After `--build`, create and launch a local ZIP through isolated staging with:
+
+```sh
+./scripts/check-macos-player.sh --package
+```
+
+Record local source, profile, bundle, notice, and archive identities with
+`python3 scripts/record-macos-player-release-evidence.py`. The evidence stays
+under `build/macos-player-artifacts/` and is labeled local-only. Run
+`./scripts/check-macos-player-source-gate.sh` to check an authorized exact
+repository/ref/workflow mapping and its matching successful native run; when
+that mapping is unavailable, the result remains pending and no hosted run is
+started. `./scripts/release-macos-player.sh --preflight` reports source,
+signing, and notarization readiness without signing, publishing, tagging, or
+installing the app.
+
 This is a local development bundle, not a public release. The bundle is
 ad-hoc signed for local launch; public distribution, Developer ID signing,
 hardened runtime, notarization, and Applications installation in

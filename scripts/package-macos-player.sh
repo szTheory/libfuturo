@@ -12,6 +12,15 @@ ARCHIVE_CHECKER="$ROOT_DIR/tests/installed-macos-host/check-product-archive.py"
 ARTIFACT_PARENT="$BUILD_ROOT/macos-player-artifacts"
 STAGING_PARENT="$BUILD_ROOT/macos-player-staging"
 ARCHIVE_NAME="LibFuturo-0.1.0-local.zip"
+SKIP_LAUNCH=false
+
+if [[ $# -gt 0 ]]; then
+  [[ $# -eq 1 && "$1" = --skip-launch ]] || {
+    printf '%s\n' 'usage: package-macos-player.sh [--skip-launch]' >&2
+    exit 2
+  }
+  SKIP_LAUNCH=true
+fi
 
 fail() {
   printf 'macos_player_package: %s result=fail\n' "$1" >&2
@@ -120,6 +129,11 @@ AFTER_EXTRACT_SHA256="$(/usr/bin/shasum -a 256 "$ARCHIVE" | awk '{print $1}')"
 [[ "$AFTER_EXTRACT_SHA256" = "$ARCHIVE_SHA256" ]] ||
   fail 'local archive bytes changed during staged validation'
 
-"$SUPERVISOR" "$STAGED_APP"
-printf 'macos_player_package: archive=%s sha256=%s staging=isolated launch=pass signature=integrity-only distribution=not-qualified result=pass\n' \
-  "$ARCHIVE_NAME" "$ARCHIVE_SHA256"
+if [[ "$SKIP_LAUNCH" = true ]]; then
+  printf 'macos_player_package: archive=%s sha256=%s staging=isolated launch=skipped signature=integrity-only distribution=not-qualified result=pass\n' \
+    "$ARCHIVE_NAME" "$ARCHIVE_SHA256"
+else
+  "$SUPERVISOR" "$STAGED_APP"
+  printf 'macos_player_package: archive=%s sha256=%s staging=isolated launch=pass signature=integrity-only distribution=not-qualified result=pass\n' \
+    "$ARCHIVE_NAME" "$ARCHIVE_SHA256"
+fi
