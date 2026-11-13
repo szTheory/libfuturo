@@ -12,6 +12,60 @@ if(NOT DEFINED GABBABOY_EXPECTED_SOURCE OR
     "gabbaboy_source_oracle_controls: exact source identity was not provided")
 endif()
 
+if(GABBABOY_BATTERY_ONLY)
+  if(NOT DEFINED GABBABOY_ORACLE_ROUTE OR
+     NOT GABBABOY_ORACLE_ROUTE MATCHES "^(source|installed)$")
+    set(GABBABOY_ORACLE_ROUTE source)
+  endif()
+  execute_process(
+    COMMAND "${GABBABOY_SESSION_EXE}" --battery-media
+    RESULT_VARIABLE battery_normal_result
+    OUTPUT_VARIABLE battery_normal_stdout
+    ERROR_VARIABLE battery_normal_stderr
+    TIMEOUT 15
+  )
+  if(NOT "${battery_normal_result}" STREQUAL "0")
+    message(FATAL_ERROR
+      "gabbaboy_${GABBABOY_ORACLE_ROUTE}_battery_oracle_controls: normal battery route failed with '${battery_normal_result}'\n${battery_normal_stdout}\n${battery_normal_stderr}")
+  endif()
+  set(battery_normal_output "${battery_normal_stdout}\n${battery_normal_stderr}")
+  set(battery_normal_marker
+    "gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass")
+  string(FIND "${battery_normal_output}" "${battery_normal_marker}"
+    battery_normal_marker_index)
+  if(battery_normal_marker_index EQUAL -1)
+    message(FATAL_ERROR
+      "gabbaboy_${GABBABOY_ORACLE_ROUTE}_battery_oracle_controls: normal battery route omitted its exact success marker\n${battery_normal_output}")
+  endif()
+
+  foreach(kind IN ITEMS progress tail identity)
+    execute_process(
+      COMMAND "${GABBABOY_SESSION_EXE}" --battery-oracle-negative "${kind}"
+      RESULT_VARIABLE battery_wrong_result
+      OUTPUT_VARIABLE battery_wrong_stdout
+      ERROR_VARIABLE battery_wrong_stderr
+      TIMEOUT 15
+    )
+    if(NOT "${battery_wrong_result}" STREQUAL "1")
+      message(FATAL_ERROR
+        "gabbaboy_${GABBABOY_ORACLE_ROUTE}_battery_oracle_controls: ${kind} mutation returned '${battery_wrong_result}', expected ordinary mismatch exit 1\n${battery_wrong_stdout}\n${battery_wrong_stderr}")
+    endif()
+    set(battery_wrong_output
+      "${battery_wrong_stdout}\n${battery_wrong_stderr}")
+    string(FIND "${battery_wrong_output}"
+      "gabbaboy_battery_oracle_mismatch: kind=${kind}"
+      battery_mismatch_marker)
+    if(battery_mismatch_marker EQUAL -1)
+      message(FATAL_ERROR
+        "gabbaboy_${GABBABOY_ORACLE_ROUTE}_battery_oracle_controls: ${kind} mutation omitted its exact mismatch marker\n${battery_wrong_output}")
+    endif()
+  endforeach()
+
+  message(STATUS
+    "gabbaboy_${GABBABOY_ORACLE_ROUTE}_battery_oracle_controls: route=${GABBABOY_ORACLE_ROUTE} wrong=progress,tail,identity ordinary-mismatch=1")
+  return()
+endif()
+
 execute_process(
   COMMAND "${GABBABOY_SESSION_EXE}"
   RESULT_VARIABLE normal_result

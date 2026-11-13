@@ -470,6 +470,17 @@ if(EXPECTED_GABBABOY_ENABLED)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1"
     TIMEOUT 50)
+  add_test(NAME gabbaboy_installed_battery_oracle_controls
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      "-DGABBABOY_EXPECTED_SOURCE=${EXPECTED_GABBABOY_SOURCE_REVISION}"
+      -DGABBABOY_ORACLE_ROUTE=installed
+      -DGABBABOY_BATTERY_ONLY=ON
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoyOracleFailure.cmake")
+  set_tests_properties(gabbaboy_installed_battery_oracle_controls PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_installed_battery_oracle_controls: route=installed wrong=progress,tail,identity ordinary-mismatch=1"
+    TIMEOUT 50)
 
   # This second consumer proves the production archive links without sanitizer
   # runtimes even when a downstream app uses ordinary toolchain flags.

@@ -273,6 +273,7 @@ EXPECTED_REQUIRED_TESTS=(
   gabbaboy_source_battery_refusals
   gabbaboy_source_save_restart
   gabbaboy_source_save_envelope_refusals
+  gabbaboy_source_battery_oracle_controls
   gabbaboy_source_input_stop
   gabbaboy_source_refusals
   gabbaboy_source_boundaries
@@ -578,7 +579,7 @@ GABBABOY_SOURCE_ROOT="$BUILD_DIR"
 GABBABOY_INSTALLED_REPORT="$BUILD_DIR/relocation-reports/absent-gabbaboy/installed-route.report"
 GABBABOY_INSTALLED_ROOT="$(dirname "$GABBABOY_INSTALLED_REPORT")"
 GABBABOY_INSTALLED_REPORT_REL="$(sed -nE \
-  's/.*gabbaboy_installed_consumer: route=installed tests=10 result=pass report=([^ ]+).*/\1/p' \
+  's/.*gabbaboy_installed_consumer: route=installed tests=11 result=pass report=([^ ]+).*/\1/p' \
   "$CTEST_LOG" | tail -n 1)"
 if [[ "$GABBABOY_INSTALLED_REPORT_REL" == "$BUILD_DIR"/relocation-reports/*/installed-route.report &&
       -f "$GABBABOY_INSTALLED_REPORT_REL" ]]; then
@@ -600,6 +601,7 @@ gabbaboy_source_tests_passed() {
     gabbaboy_source_battery_media \
     gabbaboy_source_battery_refusals \
     gabbaboy_source_save_restart \
+    gabbaboy_source_battery_oracle_controls \
     gabbaboy_source_save_envelope_refusals \
     gabbaboy_source_input_stop \
     gabbaboy_source_refusals \
@@ -650,6 +652,7 @@ fi
   printf 'battery_restart_marker=gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass\n'
   printf 'battery_envelope_refusal_marker=gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass\n'
   printf 'battery_failure_recovery_marker=gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass\n'
+  printf 'battery_oracle_marker=gabbaboy_source_battery_oracle_controls: route=source wrong=progress,tail,identity ordinary-mismatch=1\n'
   printf 'battery_fresh_recovery_marker=gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass\n'
   printf 'target=%s/%s\nbuild_id=%s\n' "$OS_NAME" "$ARCH_NAME" "$GABBABOY_BUILD_ID"
   printf 'ctest_exit=%s\nctest_signal=none\nctest_timed_out=no\n' \
@@ -662,6 +665,7 @@ fi
     gabbaboy_source_battery_media
     gabbaboy_source_battery_refusals
     gabbaboy_source_save_restart
+    gabbaboy_source_battery_oracle_controls
     gabbaboy_source_save_envelope_refusals
     gabbaboy_source_input_stop
     gabbaboy_source_refusals
@@ -734,6 +738,7 @@ gabbaboy_source_save_recovery|gabbaboy_source_save_recovery: fresh-restorer=impo
 gabbaboy_source_input_stop|gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass
 gabbaboy_source_refusals|gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass
 gabbaboy_source_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass
+gabbaboy_source_battery_oracle_controls|gabbaboy_source_battery_oracle_controls: route=source wrong=progress,tail,identity ordinary-mismatch=1
 gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1
 gabbaboy_cumulative_overflow|gabbaboy_cumulative_overflow: rejected-before-core result=pass
 gabbaboy_installed_consumer|gabbaboy_installed_consumer: route=installed tests=10 result=pass

@@ -893,6 +893,20 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1"
     TIMEOUT 50)
+  add_test(NAME gabbaboy_source_battery_oracle_controls
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
+      "-DGABBABOY_EXPECTED_SOURCE=${_gabbaboy_verified_revision}"
+      "-DGABBABOY_ORACLE_ROUTE=source"
+      -DGABBABOY_BATTERY_ONLY=ON
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectGabbaBoyOracleFailure.cmake")
+  file(APPEND "${_required_tests}"
+    "gabbaboy_source_battery_oracle_controls\n")
+  file(APPEND "${_required_targets}" "gabbaboy_source_consumer\n")
+  set_tests_properties(gabbaboy_source_battery_oracle_controls PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_battery_oracle_controls: route=source wrong=progress,tail,identity ordinary-mismatch=1"
+    TIMEOUT 50)
 
   add_executable(gabbaboy_cumulative_overflow
     tests/gabbaboy_cumulative_overflow.c)
@@ -920,7 +934,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_installed_consumer PROPERTIES
     LABELS "gabbaboy-installed"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_installed_consumer: route=installed tests=10 result=pass"
+      "gabbaboy_installed_consumer: route=installed tests=11 result=pass"
     TIMEOUT 1200
     RUN_SERIAL TRUE)
 
