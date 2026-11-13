@@ -295,6 +295,8 @@ printf 'battery_failure_recovery_marker=gabbaboy_source_save_failure_writer: pre
   >> "$report_tmp"
 printf 'battery_fresh_recovery_marker=gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass\n' \
   >> "$report_tmp"
+printf 'battery_oracle_marker=gabbaboy_installed_battery_oracle_controls: route=installed wrong=progress,tail,identity ordinary-mismatch=1\n' \
+  >> "$report_tmp"
 printf 'target=%s/%s\ncompiler=%s\ncompiler_version=%s\n' \
   "$(uname -s)" "$(uname -m)" "$c_compiler" "$compiler_version" \
   >> "$report_tmp"
@@ -334,8 +336,9 @@ for marker in \
   'gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass' \
   'gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass' \
   'gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass' \
+  'gabbaboy_installed_battery_oracle_controls: route=installed wrong=progress,tail,identity ordinary-mismatch=1' \
   'gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1' \
-  '100% tests passed out of 10'; do
+  '100% tests passed out of 11'; do
   if ! grep -Fq "$marker" "$normalized_log"; then
     echo "gabbaboy relocation: installed ctest log omitted required marker: $marker" >&2
     exit 5
@@ -374,9 +377,11 @@ printf 'consumer_build_command=cmake --build consumer-build --target gabbaboy_in
   >> "$report_tmp"
 printf 'consumer_test_command=ctest --test-dir consumer-build -R ^gabbaboy_installed_ --verbose --output-on-failure --output-junit\n' \
   >> "$report_tmp"
-printf 'installed_tests=10\n' >> "$report_tmp"
-printf 'test_count=10\n' >> "$report_tmp"
+printf 'installed_tests=11\n' >> "$report_tmp"
+printf 'test_count=11\n' >> "$report_tmp"
 printf 'installed_test_result=gabbaboy_installed_session|passed\ninstalled_test_result=gabbaboy_installed_battery_media|passed\ninstalled_test_result=gabbaboy_installed_battery_refusals|passed\ninstalled_test_result=gabbaboy_installed_save_restart|passed\ninstalled_test_result=gabbaboy_installed_save_envelope_refusals|passed\ninstalled_test_result=gabbaboy_installed_input_stop|passed\ninstalled_test_result=gabbaboy_installed_refusals|passed\ninstalled_test_result=gabbaboy_installed_boundaries|passed\ninstalled_test_result=gabbaboy_installed_oracle_controls|passed\ninstalled_test_result=gabbaboy_installed_unsanitized_link|passed\n' \
+  >> "$report_tmp"
+printf 'installed_test_result=gabbaboy_installed_battery_oracle_controls|passed\n' \
   >> "$report_tmp"
 for evidence_file in installed-consumer.log installed-consumer.junit.xml \
     installed-consumer.inventory.json installed-consumer.process-facts.txt \
@@ -432,5 +437,5 @@ report_sha=$(shasum -a 256 "$evidence_root/installed-route.report" | awk '{print
 printf 'report_sha256=sha256:%s\n' "$report_sha" \
   > "$evidence_root/installed-route-report-identity.txt"
 
-printf 'gabbaboy_installed_consumer: route=installed tests=10 result=pass report=%s report_sha256=sha256:%s run_id=%s\n' \
+printf 'gabbaboy_installed_consumer: route=installed tests=11 result=pass report=%s report_sha256=sha256:%s run_id=%s\n' \
   "$evidence_root/installed-route.report" "$report_sha" "$run_id"

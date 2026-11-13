@@ -143,6 +143,7 @@ function(gabbaboy_smoke_write_route root route)
     "battery_envelope_refusal_marker=gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass\n"
     "battery_failure_recovery_marker=gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass\n"
     "battery_fresh_recovery_marker=gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass\n"
+    "battery_oracle_marker=gabbaboy_${route}_battery_oracle_controls: route=${route} wrong=progress,tail,identity ordinary-mismatch=1\n"
     "target=Darwin/arm64\nbuild_id=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
     "ctest_exit=0\nctest_signal=none\nctest_timed_out=no\n"
     "suite_ctest_exit=0\nsuite_ctest_signal=none\nsuite_ctest_timed_out=no\n"
@@ -689,6 +690,7 @@ set(_mutations
   wrong_battery_envelope_refusal_marker|wrong-battery-field:battery_envelope_refusal_marker
   wrong_battery_failure_recovery_marker|wrong-battery-field:battery_failure_recovery_marker
   wrong_battery_fresh_recovery_marker|wrong-battery-field:battery_fresh_recovery_marker
+  wrong_battery_oracle_marker|wrong-battery-field:battery_oracle_marker
   missing_source_battery_media_row|test-row:source:missing:gabbaboy_source_battery_media
   duplicate_source_battery_media_row|test-row:source:duplicate:gabbaboy_source_battery_media
   failed_source_battery_media_row|test-row:source:failed:gabbaboy_source_battery_media

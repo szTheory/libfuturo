@@ -396,7 +396,9 @@ function(gabbaboy_junit_case_passed junit test_name output_ok)
   set("${output_ok}" "${_ok}" PARENT_SCOPE)
 endfunction()
 
-function(gabbaboy_battery_proof_fields report output_ok output_reason)
+function(gabbaboy_battery_proof_fields report route output_ok output_reason)
+  set(_battery_oracle_marker
+    "gabbaboy_${route}_battery_oracle_controls: route=${route} wrong=progress,tail,identity ordinary-mismatch=1")
   set(_specs
     "battery_fixture_bytes|32768"
     "battery_fixture_sha256|sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a"
@@ -408,7 +410,8 @@ function(gabbaboy_battery_proof_fields report output_ok output_reason)
     "battery_restart_marker|gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
     "battery_envelope_refusal_marker|gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass"
     "battery_failure_recovery_marker|gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass"
-    "battery_fresh_recovery_marker|gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass")
+    "battery_fresh_recovery_marker|gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass"
+    "battery_oracle_marker|${_battery_oracle_marker}")
   set(_ok TRUE)
   set(_reason accepted)
   foreach(_spec IN LISTS _specs)
@@ -435,6 +438,7 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       gabbaboy_source_battery_refusals
       gabbaboy_source_save_restart
       gabbaboy_source_save_envelope_refusals
+      gabbaboy_source_battery_oracle_controls
       gabbaboy_source_input_stop
       gabbaboy_source_refusals
       gabbaboy_source_boundaries
@@ -453,6 +457,7 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       "gabbaboy_source_refusals|gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass"
       "gabbaboy_source_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass"
       "gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1"
+      "gabbaboy_source_battery_oracle_controls|gabbaboy_source_battery_oracle_controls: route=source wrong=progress,tail,identity ordinary-mismatch=1"
       "gabbaboy_cumulative_overflow|gabbaboy_cumulative_overflow: rejected-before-core result=pass")
     set(_result_key source_test_result)
   else()
@@ -462,6 +467,7 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       gabbaboy_installed_battery_refusals
       gabbaboy_installed_save_restart
       gabbaboy_installed_save_envelope_refusals
+      gabbaboy_installed_battery_oracle_controls
       gabbaboy_installed_input_stop
       gabbaboy_installed_refusals
       gabbaboy_installed_boundaries
@@ -479,6 +485,7 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       "gabbaboy_installed_refusals|gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass"
       "gabbaboy_installed_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass"
       "gabbaboy_installed_oracle_controls|gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1"
+      "gabbaboy_installed_battery_oracle_controls|gabbaboy_installed_battery_oracle_controls: route=installed wrong=progress,tail,identity ordinary-mismatch=1"
       "gabbaboy_installed_unsanitized_link|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass")
     set(_result_key installed_test_result)
   endif()
@@ -528,7 +535,8 @@ function(gabbaboy_validate_route root report_path route output_ok output_reason)
   endforeach()
 
   if(_ok)
-    gabbaboy_battery_proof_fields("${_report}" _battery_fields_ok _battery_fields_reason)
+    gabbaboy_battery_proof_fields("${_report}" "${route}"
+      _battery_fields_ok _battery_fields_reason)
     if(NOT _battery_fields_ok)
       set(_ok FALSE)
       set(_reason "${_battery_fields_reason}")
