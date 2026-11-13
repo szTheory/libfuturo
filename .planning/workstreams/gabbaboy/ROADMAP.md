@@ -1,71 +1,70 @@
 # Roadmap: libfuturo
 
-## v1.0 — Game Boy DMG Profile Qualification — completed 2026-11-12
+## v1.1 — CGB-CPU-E Profile Qualification
 
 **Workstream:** `gabbaboy`  
-**Selected:** 2026-11-12  
-**Scope:** One optional/default-off local macOS arm64 DMG-CPU-B profile through source and relocated installed LibFuturo consumers.
+**Selected:** 2026-11-13
+**Scope:** One optional/default-off GabbaBoy v0.3.0 CGB-CPU-E software profile through public source and relocated installed consumers on local macOS arm64.
 
 ## Overview
 
-A host integrator can opt into one GabbaBoy DMG profile, load a project-owned generated ROM, advance frames with logical input, and receive bounded indexed pixels and native stereo PCM through the existing public API. The default package remains free of the optional core. The same behavior must work from a relocated installed package, with exact source/artifact identity, refusal controls, existing-profile regressions and accurate guidance. These requirements form one vertical qualification outcome; a separate packaging, test or documentation phase would leave that outcome incomplete.
+A host integrator can select a distinct CGB-CPU-E profile, load project-owned generated content, advance frames with logical input, and receive bounded RGB24 video and native stereo PCM through LibFuturo's existing API. The profile follows the pinned core's header-selected native CGB or DMG-compatibility mode and converts completed RGB555 pixels with the documented channel expansion. The same behavior must pass from a relocated installed package with independent fixture-derived oracles, refusal controls and exact source/artifact identity.
 
-The selected dependency is GabbaBoy v0.3.0 source `a3f3390451f9a893aa47475f15a722ada86daaa6`, built as a static C core with its MIT and required third-party notices. The [milestone context](MILESTONE-CONTEXT.md), [archived requirements](milestones/v1.0-REQUIREMENTS.md), and [research](research/v1.0-SUMMARY.md) own the decision and evidence limits.
+The selected dependency remains GabbaBoy v0.3.0 source `a3f3390451f9a893aa47475f15a722ada86daaa6`. The [milestone context](MILESTONE-CONTEXT.md) owns the selection and claim limits; [requirements](REQUIREMENTS.md) own the ten accepted behaviors. Completed DMG qualification remains in the [v1.0 archive](milestones/v1.0-ROADMAP.md). Source implementation, fixture proof, package proof, regressions and guidance form one vertical outcome; none is a separate delivered feature.
 
 ## Phases
 
-- [x] **Phase 1: DMG Public Consumer Qualification** - Qualified one exact-source DMG profile, its generated-ROM behavior and refusal boundaries through source and relocated installed consumers while preserving existing profiles.
+- [ ] **Phase 2: CGB Public Consumer Qualification** - Qualify the selected CGB-CPU-E profile, its generated-content RGB/input/audio behavior and failure boundaries through source and relocated installed consumers while preserving the DMG and existing-core routes.
 
 ## Phase Details
 
-### Phase 1: DMG Public Consumer Qualification
+### Phase 2: CGB Public Consumer Qualification
 
-**Goal**: A host integrator can use one explicitly selected GabbaBoy DMG-CPU-B profile through public LibFuturo source and installed artifacts, with predictable frame/input/output behavior and truthful local qualification limits.
-**Depends on**: Nothing (first phase in this independent workstream; existing profile and packaging paths are the regression baseline)
-**Requirements**: PROFILE-01, PROFILE-02, PROFILE-03, CONS-01, COMPAT-01, CI-01, DOC-01
+**Goal**: A host integrator can use one explicitly selected GabbaBoy CGB-CPU-E software profile through public LibFuturo source and installed artifacts, with correct RGB24 conversion, predictable frame/input/audio behavior and truthful local qualification limits.
+**Depends on**: Completed v1.0 Phase 1 DMG qualification (existing adapter, optional dependency, package and evidence paths are the regression baseline)
+**Requirements**: PROFILE-04, PROFILE-05, PROFILE-06, OUTPUT-01, OUTPUT-02, OUTPUT-03, CONS-02, COMPAT-02, CI-02, DOC-02
 **Success Criteria** (what must be TRUE):
-  1. A consumer can query `gabbaboy-dmg-v1` / `gabbaboy-dmg-default` and identify the exact released core/source, supported eight-button mask, frame work and timing rules, 160x144 `LF_VIDEO_INDEX8` shades, 48 kHz interleaved stereo S16 audio, applicable bounds and supported capabilities without inferring CGB or persistence support.
-  2. Separate source-build and relocated installed consumers can load the same project-generated lawful ROM, apply input at advance start, advance one documented frame interval at a time and match independent literal pixel/audio/progress assertions. Output remains caller-owned; audio capacities, maxima and produced counts count scalar channel samples in interleaved order and preserve complete stereo pairs.
-  3. A consumer can distinguish malformed and unsupported profile/content/operation requests from output-capacity and work-limit failures; the specified rejected loads and preflight failures preserve the live continuation, guest progress and caller output spans. Deliberate boundary and wrong-oracle controls cannot pass as a valid route.
-  4. The existing canonical check path requires the new source and relocated-consumer results, rejects missing, failed or unexpectedly skipped proof, and passes the applicable existing Nesturbator, Muhtari API 7/default-off and API 8 NTSC/PAL regressions without a public struct/ABI change or another workflow job. Accepted results identify the exact tested source, fixture, build and installed artifacts.
-  5. An integrator can read the profile and audio-count guidance, retain the required dependency/fixture notices, and distinguish the verified local macOS arm64 route from unrun targets and excluded capabilities; the guide makes no CGB, snapshot, battery-persistence, sub-frame-input, browser, hardware or broader platform claim.
-**Plans**: 6/6 complete
-- [x] 01-01-PLAN.md — exact-source feasibility passed
-- [x] 01-02-PLAN.md — opt-in DMG adapter, source consumer, default-off refusal, and contract checks passed
-- [x] 01-03-PLAN.md — eight-button, STOP, refusal/boundary, overflow, and wrong-oracle routes passed
-- [x] 01-04-PLAN.md — relocated installed consumer, default-off artifacts, and package/source substitution controls passed
-- [x] 01-05-PLAN.md — canonical source/installed evidence integration and mutation controls passed
-- [x] 01-06-PLAN.md — final local compatibility route and documentation passed
+  1. A consumer can query and create `gabbaboy-cgb-v1` / `gabbaboy-cgb-default` and identify the exact pinned model/source/build, frame-level logical input, 160x144 R/G/B-byte `LF_VIDEO_RGB24` output with minimum stride 480, stereo S16 audio, cadence, extents, limits and capabilities without a public ABI or enum change.
+  2. Source and relocated installed public consumers can load the generated native-CGB and DMG-compatibility fixtures, observe header-selected behavior, advance documented frame intervals with selected input, and match independent literal RGB-channel, progress and stereo-output assertions while retaining caller ownership and complete audio pairs.
+  3. A consumer can distinguish invalid, unsupported and over-limit requests from insufficient output capacity; rejected replacement loads and contract-defined preflight failures preserve live continuation and caller spans. Wrong-color, wrong-mode, wrong-count, identity and buffer-bound controls cannot pass as valid proof.
+  4. The canonical route requires matching CGB source and relocated installed evidence, rejects missing or stale identity/result records, and passes default-off, existing DMG, API 7 and Muhtari API 8 NTSC/PAL regressions with the existing dependency and CI job topology.
+  5. An integrator can read the profile and support guidance, reproduce the selected local route, retain fixture/dependency rights and notices, and distinguish generated-fixture software-model evidence from unqualified CGB games, hardware, perceptual fidelity, persistence, snapshots, browser and other-platform behavior.
+**Plans**: TBD
 
 **Planning constraints**:
 
-- Keep GabbaBoy default-off, matching the optional Muhtari dependency policy; explicitly enable it in the canonical qualification build and test that the default package does not leak the core.
-- Begin with a focused exact-source build and adapter/fixture feasibility slice. Establish precise frame cadence/startup, stereo sample bounds, instruction overshoot, STOP wake, and early-stop behavior before publishing profile declarations; research or a prototype must settle these facts rather than inventing values.
-- Keep `LF_TIME_FRAME` and `LF_INPUT_AT_ADVANCE_START`. Translate the pending logical mask at the core's current guest time, including press-edge then STOP_WAKE ordering; do not expose half-dot or timestamped-input APIs, or reuse the NES-specific tick unit for GabbaBoy. The selected frame budget is 140,448 half-dots; the bootless first VBlank at 131,328 half-dots and any completion/early-stop caveat must remain visible in the profile and results.
-- Preserve native stereo without a mixdown. Clarify scalar sample-count semantics in the existing contract/declarations and test both channel ordering and capacity arithmetic without changing public struct layout or current mono values.
-- Use project-owned generated ROM source with a concise provenance record and an independent consumer oracle. A core-versus-adapter comparison alone does not establish the oracle or hardware accuracy.
-- Reuse current CMake/CTest, installed-package isolation, required-result controls and canonical commands. Select focused development checks, then run the final relevant canonical compatibility routes after the last relevant source change. Run checks in the background and keep all observable acceptance agent-owned; no maintainer UAT is required.
-- Keep the current workflow/job topology and actual time bounds. Record added setup/build/test cost before proposing caching, sharding, parallel jobs or time-limit changes. Hosted execution remains unrun until an authorized exact source/ref/workflow mapping exists; that mapping is not a milestone entry gate or a local qualification substitute.
-- No CGB/RGB555, public ABI/struct expansion, sub-frame/half-dot API, RTC wall-time catch-up, battery persistence, snapshots, Linux/Windows/browser/hardware qualification, package-manager/runtime dependency, software release/tag/publication, upstream CI or sibling-repository operation is selected.
+- Keep GabbaBoy optional and default-off, preserve `gabbaboy-dmg-v1` / `gabbaboy-dmg-default`, and add no public struct/ABI change, new enum value, production/test dependency or workflow job.
+- Start with a focused exact-source fixture/adapter feasibility slice. Establish the CGB profile's startup/frame timestamps, master-half-dot budget behavior, bounded instruction-tail/STOP/speed-switch behavior and stereo bounds before reusing DMG constants. Select and document the CGB content-admission matrix and limit explicitly; do not silently widen the existing DMG profile.
+- Preserve the pinned core's ROM-header mode selection. Exercise generated native-CGB and DMG-compatibility cases and an unsupported execution-mode case; probe and validate profile/content restrictions before committing a replacement load. Keep battery persistence, RTC catch-up and snapshots unsupported.
+- Stage aligned native-endian RGB555 values privately and expand each five-bit channel with `(c << 3) | (c >> 2)` into R/G/B bytes. Apply no perceptual correction. Validate stride, byte extent, arithmetic and capacity before guest work, and check row padding/tails with independent colors that detect channel-order and expansion errors.
+- Keep frame work as `LF_TIME_FRAME`, input at advance start, and native 48 kHz interleaved stereo S16 output with scalar channel-sample counts and complete pairs. Use only pinned source semantics; do not infer hardware accuracy or finer-time input.
+- Use project-owned generated source with recorded rights/digests and a fixture-derived literal oracle. A native-core-versus-adapter comparison may diagnose a seam but cannot replace the independent oracle or establish gameplay/hardware support.
+- Reuse the current source consumer, installed-package isolation, required-result validator and negative-control patterns. Bind exact source/build, fixture, selected profile/mode, package and reports; an installed proof must run without checkout/build reachability.
+- Run focused background checks during development, then one final relevant `scripts/check.sh` route and the required `scripts/check-muhtari-api8.sh` compatibility route after the final relevant change. Repeat only for a new change, failure or unresolved concern; all selected acceptance is agent-verifiable.
+- Keep actual time bounds and record incremental setup/build/test cost. Current timing evidence does not justify cache, sharding, concurrency or topology changes. A hosted run is not selected and cannot be dispatched without exact tested-source/ref/workflow binding.
+- No CGB game-level, physical hardware, perceptual color/audio, battery/RTC persistence, snapshot, sub-frame, browser, Linux, Windows or hosted claim is selected. No app bundle, Applications install, software release, tag, publication or sibling-repository operation is part of this phase; assess release suitability at milestone close.
 
 ## Requirement Coverage
 
 | Requirement | Owning phase | Acceptance focus |
 |-------------|--------------|------------------|
-| PROFILE-01 | Phase 1 | Explicit profile/configuration identity, formats, timing, limits and capabilities |
-| PROFILE-02 | Phase 1 | Generated-ROM frame/input/output behavior and caller ownership |
-| PROFILE-03 | Phase 1 | Refusal, bounds and live-state/output preservation |
-| CONS-01 | Phase 1 | Independent source and relocated installed public consumers |
-| COMPAT-01 | Phase 1 | Existing profiles and public ABI preserved; excluded claims remain excluded |
-| CI-01 | Phase 1 | Mandatory fail-closed canonical results with existing workflow topology |
-| DOC-01 | Phase 1 | Exact profile/audio semantics, rights and truthful local evidence limits |
+| PROFILE-04 | Phase 2 | Explicit CGB profile/configuration, pinned identity, semantics and bounds |
+| PROFILE-05 | Phase 2 | Existing RGB24 format, byte layout, stride and cadence without ABI changes |
+| PROFILE-06 | Phase 2 | Header-selected CGB/compatibility behavior and unsupported-mode rejection |
+| OUTPUT-01 | Phase 2 | Independent RGB555 expansion and caller-span boundaries |
+| OUTPUT-02 | Phase 2 | Fixture-derived frame/input/stereo behavior through the public source consumer |
+| OUTPUT-03 | Phase 2 | Status, refusal, preflight continuation and output preservation |
+| CONS-02 | Phase 2 | Matching source and relocated installed public-consumer proof |
+| COMPAT-02 | Phase 2 | Default-off, DMG, API 7 and API 8 NTSC/PAL regressions |
+| CI-02 | Phase 2 | Required canonical results and identity rejection with current topology |
+| DOC-02 | Phase 2 | Exact profile/conversion/rights guidance and truthful local evidence limits |
 
-All 7 requirements map to exactly one phase. The final source and relocated-installed routes, required-result validator, default-off/package substitution controls, and compatibility routes passed. See [phase verification](phases/01-dmg-public-consumer-qualification/01-VERIFICATION.md), [Nyquist validation](phases/01-dmg-public-consumer-qualification/01-VALIDATION.md), [security audit](phases/01-dmg-public-consumer-qualification/01-SECURITY.md), [integration audit](phases/01-dmg-public-consumer-qualification/01-INTEGRATION.md), and [milestone audit](milestones/v1.0-MILESTONE-AUDIT.md).
+All 10 requirements map to exactly one phase. No requirement is orphaned or duplicated. Implementation and qualification remain unrun.
 
 ## Progress
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. DMG Public Consumer Qualification | 6/6 | Complete — local macOS arm64 qualification passed | 2026-11-12 |
+| 2. CGB Public Consumer Qualification | 0/TBD | Not started — ready for discussion and planning | - |
 
-**Next command:** `$gsd-new-milestone --ws gabbaboy` — define a new Gabbaboy outcome when one is selected; v1.0 is closed.
+**Next command:** `$gsd-discuss-phase 2 --ws gabbaboy` — settle the phase's concrete admission, fixture and adapter choices, then plan the single vertical qualification route.
