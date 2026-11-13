@@ -118,7 +118,7 @@ wait_for_result() {
   /bin/cat "$RESULT_FILE"
 }
 
-EXPECTED='installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass'
+EXPECTED='installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented replacement-cancel=preserved result=pass'
 /usr/bin/open -n -a "$APP_BUNDLE" --args \
   --test-panel-flow \
   --test-panel-failure "$SCRATCH/absent.a78" \

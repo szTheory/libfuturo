@@ -540,6 +540,8 @@ static LFProductionViewResult lf_compare_production_geometry(
 #if defined(LF_MACOS_HOST_TESTING)
 - (void)waitForAudioPlaybackThenClose;
 - (void)pollAudioPlaybackBeforeClose;
+- (void)configureTestPanelResponseQueue;
+- (void)provideTestPanelResponseForPanel:(NSOpenPanel *)panel;
 #endif
 - (BOOL)canOpenContent;
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem;
@@ -614,6 +616,9 @@ static LFProductionViewResult lf_compare_production_geometry(
   NSUInteger _testSchedulerRetryReadyCount;
   NSUInteger _testFeedbackTransitions;
   NSUInteger _testAccessibilityAnnouncements;
+#if defined(LF_MACOS_HOST_TESTING)
+  NSString *_testLastAccessibilityAnnouncement;
+#endif
   NSUInteger _testReadyTransitions;
   NSUInteger _testOpenActionInvocations;
   NSUInteger _testOpenPanelRequests;
@@ -660,6 +665,15 @@ static LFProductionViewResult lf_compare_production_geometry(
   uint64_t _activeGeneration;
   NSUInteger _testPanelStep;
   NSUInteger _testPanelCancels;
+#if defined(LF_MACOS_HOST_TESTING)
+  NSMutableArray<NSDictionary<NSString *, id> *> *_testPanelResponses;
+  BOOL _testReplacementCancelStarted;
+  BOOL _testReplacementCancelCompleted;
+  BOOL _testReplacementCancelPassed;
+  LFHostSession *_testReplacementSession;
+  uint64_t _testReplacementGeneration;
+  NSUInteger _testReplacementAdvanceCount;
+#endif
   NSUInteger _testSelections;
   NSUInteger _testErrorsShown;
   NSUInteger _testErrorsDismissed;
@@ -1345,6 +1359,28 @@ static LFProductionViewResult lf_compare_production_geometry(
           }];
       return;
     }
+#if defined(LF_MACOS_HOST_TESTING)
+    if (strongSelf.testPanelFlow &&
+        !strongSelf->_testReplacementCancelStarted &&
+        strongSelf->_testSelections ==
+            strongSelf.testFailurePaths.count + 1U) {
+      strongSelf->_testReplacementCancelStarted = YES;
+      strongSelf->_testReplacementSession = strongSelf->_session;
+      strongSelf->_testReplacementGeneration =
+          strongSelf->_activeGeneration;
+      strongSelf->_testReplacementAdvanceCount =
+          strongSelf->_testAdvancesStarted;
+      lf_append_test_progress(
+          @"replacement-picker: session-ready open=started\n");
+      [strongSelf openContent:nil];
+      return;
+    }
+    if (strongSelf.testPanelFlow &&
+        strongSelf->_testReplacementCancelStarted &&
+        !strongSelf->_testReplacementCancelCompleted) {
+      return;
+    }
+#endif
     if (strongSelf->_closeRequested || strongSelf.closeAfterPresentations == 0U ||
         strongSelf->_gameView.completedPresentations <
             strongSelf.closeAfterPresentations) {
@@ -1376,6 +1412,9 @@ static LFProductionViewResult lf_compare_production_geometry(
         NSAccessibilityPriorityKey : @(priority)});
   if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
     ++_testAccessibilityAnnouncements;
+#if defined(LF_MACOS_HOST_TESTING)
+    _testLastAccessibilityAnnouncement = [announcement copy];
+#endif
     lf_append_test_progress([NSString
         stringWithFormat:@"announcement: count=%lu text=%@\n",
                              (unsigned long)_testAccessibilityAnnouncements,
@@ -1663,6 +1702,61 @@ static LFProductionViewResult lf_compare_production_geometry(
   }
   [self showOpenPanel];
 }
+#if defined(LF_MACOS_HOST_TESTING)
+- (void)configureTestPanelResponseQueue {
+  _testPanelResponses = [NSMutableArray array];
+  if (!self.testPanelFlow) {
+    return;
+  }
+  [_testPanelResponses addObject:@{
+    @"response" : @(NSModalResponseCancel),
+    @"url" : [NSNull null],
+  }];
+  for (NSString *path in self.testFailurePaths) {
+    [_testPanelResponses addObject:@{
+      @"response" : @(NSModalResponseOK),
+      @"url" : [NSURL fileURLWithPath:path],
+    }];
+  }
+  [_testPanelResponses addObject:@{
+    @"response" : @(NSModalResponseOK),
+    @"url" : [NSURL fileURLWithPath:self.testRetryPath],
+  }];
+  [_testPanelResponses addObject:@{
+    @"response" : @(NSModalResponseCancel),
+    @"url" : [NSNull null],
+  }];
+}
+- (void)provideTestPanelResponseForPanel:(NSOpenPanel *)panel {
+  NSAssert([NSThread isMainThread], @"test picker responses run on AppKit");
+  if (_testPanelResponses.count == 0U) {
+    _testFlowFailed = YES;
+    lf_append_test_progress(@"test-assertion-failed: panel-response-queue-empty\n");
+    [self completeOpenPanel:panel
+                   response:NSModalResponseCancel
+                 selectedURL:nil];
+    return;
+  }
+  NSDictionary<NSString *, id> *next = _testPanelResponses.firstObject;
+  [_testPanelResponses removeObjectAtIndex:0U];
+  const NSModalResponse response = [next[@"response"] integerValue];
+  id urlValue = next[@"url"];
+  NSURL *selectedURL = [urlValue isKindOfClass:[NSURL class]] ? urlValue : nil;
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                               (int64_t)(250U * NSEC_PER_MSEC)),
+                 dispatch_get_main_queue(), ^{
+    LFHostApplicationDelegate *strongSelf = weakSelf;
+    if (strongSelf == nil || strongSelf->_openPanel != panel) {
+      return;
+    }
+    [panel orderOut:nil];
+    [strongSelf completeOpenPanel:panel
+                         response:response
+                       selectedURL:selectedURL];
+  });
+}
+#endif
 - (void)showOpenPanel {
   if (![self canOpenContent]) {
     return;
@@ -1701,6 +1795,12 @@ static LFProductionViewResult lf_compare_production_geometry(
                          selectedURL:response == NSModalResponseOK ? panel.URL : nil];
     }
   }];
+#if defined(LF_MACOS_HOST_TESTING)
+  if (self.testPanelFlow) {
+    [self provideTestPanelResponseForPanel:panel];
+    return;
+  }
+#endif
   if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
     const NSUInteger panelStep = _testPanelStep;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
@@ -1761,6 +1861,11 @@ static LFProductionViewResult lf_compare_production_geometry(
     return;
   }
   if (response != NSModalResponseOK || selectedURL == nil) {
+#if defined(LF_MACOS_HOST_TESTING)
+    const BOOL replacementCancel =
+        self.testPanelFlow && _testReplacementCancelStarted &&
+        !_testReplacementCancelCompleted;
+#endif
     if (self.testPanelFlow && _testPanelStep == 0U) {
       ++_testPanelCancels;
       @synchronized(self) {
@@ -1781,6 +1886,37 @@ static LFProductionViewResult lf_compare_production_geometry(
       [self updateOpenAction];
     }
     [self restoreGameViewFocus];
+#if defined(LF_MACOS_HOST_TESTING)
+    if (replacementCancel) {
+      const BOOL sameSession = _session == _testReplacementSession;
+      const BOOL sameGeneration =
+          _activeGeneration == _testReplacementGeneration;
+      const BOOL advanced =
+          _testAdvancesStarted > _testReplacementAdvanceCount;
+      const BOOL ready =
+          _contentFeedbackState == LFHostContentFeedbackReady;
+      const BOOL titleReady = [_window.title containsString:@"Ready:"];
+      const BOOL accessibleTitle =
+          [_window.accessibilityTitle isEqualToString:_window.title];
+      const BOOL openEnabled = _openButton.enabled && _openMenuItem.isEnabled;
+      const BOOL focusRestored = _window.firstResponder == _gameView;
+      const BOOL canOpen = [self canOpenContent];
+      const BOOL preserved = sameSession && sameGeneration && advanced && ready &&
+                             titleReady && accessibleTitle && openEnabled &&
+                             focusRestored && canOpen;
+      _testReplacementCancelCompleted = YES;
+      _testReplacementCancelPassed = preserved;
+      if (!preserved) {
+        _testFlowFailed = YES;
+      }
+      lf_append_test_progress([NSString
+          stringWithFormat:
+              @"replacement-picker: result=%@ session=%d generation=%d advanced=%d ready=%d title=%d accessible=%d open-enabled=%d focus=%d can-open=%d\n",
+              preserved ? @"pass" : @"fail", sameSession, sameGeneration,
+              advanced, ready, titleReady, accessibleTitle, openEnabled,
+              focusRestored, canOpen]);
+    }
+#endif
     return;
   }
   if (self.testPanelFlow) {
@@ -2356,7 +2492,27 @@ static LFProductionViewResult lf_compare_production_geometry(
       }
     }
   }
-  [alert addButtonWithTitle:@"OK"];
+  [alert addButtonWithTitle:@"Dismiss Error"];
+#if defined(LF_MACOS_HOST_TESTING)
+  if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
+    NSString *expectedTitle = contentFailure
+                                  ? @"Could not open content"
+                              : playbackFailure
+                                  ? @"Playback could not start"
+                                  : @"Could not start the session";
+    NSString *expectedBody = contentFailure
+                                 ? @"The selected content could not be opened. Check that it is supported and try again."
+                             : playbackFailure
+                                 ? @"The content opened, but playback could not start. Dismiss this message and choose Open… to try again."
+                                 : @"The selected content could not be started. Dismiss this message and choose Open… to try again.";
+    if (![alert.messageText isEqualToString:expectedTitle] ||
+        ![alert.informativeText isEqualToString:expectedBody] ||
+        alert.buttons.count != 1U ||
+        ![alert.buttons.firstObject.title isEqualToString:@"Dismiss Error"]) {
+      _testFlowFailed = YES;
+    }
+  }
+#endif
   _errorAlert = alert;
   [self updateOpenAction];
   if (self.testSchedulerRetry) {
@@ -2397,6 +2553,12 @@ static LFProductionViewResult lf_compare_production_geometry(
     ++_testErrorsShown;
     [self postAccessibilityAnnouncement:alert.messageText
                                 priority:NSAccessibilityPriorityHigh];
+#if defined(LF_MACOS_HOST_TESTING)
+    if (![self->_testLastAccessibilityAnnouncement
+            isEqualToString:alert.messageText]) {
+      self->_testFlowFailed = YES;
+    }
+#endif
     lf_append_test_progress([NSString
         stringWithFormat:@"scheduler-error: code=%ld destroyed-before-alert=%lu playback-copy=%d\n",
                              (long)error.code, (unsigned long)destroyDelta,
@@ -2408,6 +2570,12 @@ static LFProductionViewResult lf_compare_production_geometry(
   } else if (self.testPanelFlow || self.testCliRetry) {
     [self postAccessibilityAnnouncement:alert.messageText
                                 priority:NSAccessibilityPriorityHigh];
+#if defined(LF_MACOS_HOST_TESTING)
+    if (![self->_testLastAccessibilityAnnouncement
+            isEqualToString:alert.messageText]) {
+      self->_testFlowFailed = YES;
+    }
+#endif
   }
   __weak LFHostApplicationDelegate *weakSelf = self;
   [alert beginSheetModalForWindow:_window completionHandler:^(NSModalResponse response) {
@@ -2559,6 +2727,9 @@ static LFProductionViewResult lf_compare_production_geometry(
       @synchronized(self) {
         const BOOL countersMatch =
             !_testFlowFailed && _testPanelCancels == 1U && _testCancelWasIdle &&
+            _testReplacementCancelStarted &&
+            _testReplacementCancelCompleted &&
+            _testReplacementCancelPassed &&
             _testErrorsShown == self.testFailurePaths.count &&
             _testErrorsDismissed == self.testFailurePaths.count &&
             _testSelections == self.testFailurePaths.count + 1U &&
@@ -2617,7 +2788,8 @@ static LFProductionViewResult lf_compare_production_geometry(
     }
     if (lf_test_panel_flow) {
       (void)printf("installed_macos_host: picker=present cancel=idle reader=6 "
-                   "load=2 allocation=1 retry=presented result=pass\n");
+                   "load=2 allocation=1 retry=presented "
+                   "replacement-cancel=preserved result=pass\n");
     } else if (lf_test_cli_retry) {
       (void)printf("installed_macos_host: cli=invalid-load "
                    "error=after-cleanup retry=presented result=pass\n");
@@ -2912,7 +3084,7 @@ static const char *lf_test_result_marker(void) {
   }
   return lf_test_panel_flow
       ? "installed_macos_host: picker=present cancel=idle reader=6 load=2 "
-        "allocation=1 retry=presented result=pass\n"
+        "allocation=1 retry=presented replacement-cancel=preserved result=pass\n"
       : lf_test_cli_retry
       ? "installed_macos_host: cli=invalid-load error=after-cleanup "
         "retry=presented result=pass\n"
@@ -3131,6 +3303,9 @@ int LFHostTestMain(int argc, const char *argv[]) {
     delegate.testProductionView = testProductionView;
     delegate.testDrainMode = testDrainMode;
     delegate.closeAfterPresentations = closeAfterPresentations;
+#if defined(LF_MACOS_HOST_TESTING)
+    [delegate configureTestPanelResponseQueue];
+#endif
     [application setDelegate:delegate];
     [delegate startHost];
     [application run];

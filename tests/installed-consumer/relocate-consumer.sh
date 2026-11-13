@@ -716,6 +716,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
       "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
       "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
       --build "$HOST_CONSUMER_BUILD" --target installed_macos_host \
+      libfuturo_player product_app_supervisor \
       host_tracer host_content host_input host_input_session host_timing \
       host_display host_audio native_smoke_supervisor native_smoke_protocol_controls \
       --parallel 2; then
@@ -829,6 +830,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
     exit 1
   fi
   for host_test in product_launch_smoke product_documentation \
+      product_bundle_boundary product_bundle_boundary_controls \
       host_tracer host_content host_input host_input_session host_timing \
       host_display host_audio native_window_smoke native_smoke_cleanup_controls \
       native_smoke_protocol_controls native_open_retry native_lifecycle; do
@@ -842,7 +844,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
   done
   HOST_MARKER='installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass'
   PRODUCTION_VIEW_MARKER='installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass'
-  OPEN_RETRY_MARKER='installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented result=pass'
+  OPEN_RETRY_MARKER='installed_macos_host: picker=present cancel=idle reader=6 load=2 allocation=1 retry=presented replacement-cancel=preserved result=pass'
   CLI_RETRY_MARKER='installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass'
   TRACER_MARKER='host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass'
   CONTENT_MARKER='host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass'
@@ -959,6 +961,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
   printf 'macos-host-ctest-exit=0\nmacos-host-ctest-signal=none\nmacos-host-ctest-timed-out=no\n' \
     >> "$REPORT_TMP"
   for host_test in product_launch_smoke product_documentation \
+      product_bundle_boundary product_bundle_boundary_controls \
       host_tracer host_content host_input host_input_session \
       host_timing host_display host_audio native_window_smoke native_smoke_cleanup_controls \
       native_smoke_protocol_controls native_open_retry native_lifecycle; do

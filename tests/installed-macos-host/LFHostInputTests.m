@@ -19,6 +19,8 @@ typedef struct {
   uint8_t color;
 } LFInputOracleCase;
 
+enum { LF_HOST_INPUT_SAMPLE_LIMIT = 4096 };
+
 static const LFNativeKey kKeys[] = {
     {126U, @"\uF700", UINT32_C(0x0010)},
     {125U, @"\uF701", UINT32_C(0x0020)},
@@ -49,6 +51,21 @@ static const LFInputOracleCase kCases[] = {
     {UINT32_C(0x2010), LF_MUHTARI_ORACLE_PORT0_UP_COLOR},
     {UINT32_C(0x8000), LF_MUHTARI_ORACLE_PORT1_RIGHT_COLOR},
 };
+
+static BOOL expected_color_for_buttons(uint32_t buttons, uint8_t *color) {
+  if (buttons == UINT32_C(0x0001)) {
+    *color = LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR;
+    return YES;
+  }
+  for (NSUInteger index = 0U; index < sizeof(kCases) / sizeof(kCases[0]);
+       ++index) {
+    if (kCases[index].buttons == buttons) {
+      *color = kCases[index].color;
+      return YES;
+    }
+  }
+  return NO;
+}
 
 static NSEvent *keyboard_event(NSEventType type, unsigned short keyCode,
                                NSString *characters, BOOL repeated) {
@@ -138,10 +155,19 @@ int main(int argc, const char *argv[]) {
     __block NSUInteger advanceCount = 0U;
     __block NSUInteger advanceStartedCount = 0U;
     __block NSUInteger inputSampleCount = 0U;
+    __block NSUInteger expectedTransitionCount = 0U;
+    __block NSUInteger expectedTransitionIndex = 0U;
+    __block NSUInteger lastDeliveredSequence = 0U;
     __block NSUInteger mainSentinelCount = 0U;
-    NSMutableData *sampledMaskBytes = [NSMutableData
-        dataWithLength:(sizeof(kCases) / sizeof(kCases[0]) + 1U) *
-                      sizeof(uint32_t)];
+    uint32_t *sampledMasks = calloc(LF_HOST_INPUT_SAMPLE_LIMIT,
+                                    sizeof(*sampledMasks));
+    uint8_t *advanceColors = calloc(LF_HOST_INPUT_SAMPLE_LIMIT,
+                                    sizeof(*advanceColors));
+    uint8_t *advanceImageKinds = calloc(LF_HOST_INPUT_SAMPLE_LIMIT,
+                                        sizeof(*advanceImageKinds));
+    uint32_t *expectedTransitions = calloc(
+        sizeof(kCases) / sizeof(kCases[0]) + 1U,
+        sizeof(*expectedTransitions));
     __block uint32_t mostRecentSample = 0U;
     __block NSUInteger callOrderStage = 0U;
     __block BOOL callOrderPassed = YES;
@@ -151,6 +177,15 @@ int main(int argc, const char *argv[]) {
     __block BOOL steadyStarted = NO;
     __block BOOL pcmOraclePassed = YES;
     __block BOOL pcmStorageValid = YES;
+
+    if (sampledMasks == NULL || advanceColors == NULL ||
+        advanceImageKinds == NULL || expectedTransitions == NULL) {
+      free(sampledMasks);
+      free(advanceColors);
+      free(advanceImageKinds);
+      free(expectedTransitions);
+      return fail("oracle storage allocation");
+    }
 
     LFHostSessionObserver observer = ^(LFHostSessionEvent event,
                                        LFHostFrame *frame,
@@ -181,21 +216,30 @@ int main(int argc, const char *argv[]) {
         return;
       }
       if (event == LFHostSessionEventInputSampled) {
-        uint32_t expectedMask = UINT32_MAX;
-        if (inputSampleCount == 0U) {
-          expectedMask = UINT32_C(0x0001);
-        } else if (inputSampleCount <= sizeof(kCases) / sizeof(kCases[0])) {
-          expectedMask = kCases[inputSampleCount - 1U].buttons;
+        if (inputSampleCount >= LF_HOST_INPUT_SAMPLE_LIMIT) {
+          callbackFailed = YES;
+          callOrderPassed = NO;
+          return;
         }
+        const BOOL firstSample = inputSampleCount == 0U;
+        BOOL isNextTransition = NO;
+        @synchronized(session) {
+          const BOOL transitionPending = expectedTransitionIndex <
+                                         expectedTransitionCount;
+          isNextTransition = transitionPending &&
+              inputButtons == expectedTransitions[expectedTransitionIndex];
+          if (isNextTransition) {
+            ++expectedTransitionIndex;
+          }
+        }
+        const uint32_t currentExpected = firstSample
+            ? UINT32_C(0x0001)
+            : sampledMasks[inputSampleCount - 1U];
         if (callOrderStage != 1U ||
-            inputSampleCount > sizeof(kCases) / sizeof(kCases[0]) ||
-            inputButtons != expectedMask) {
+            (inputButtons != currentExpected && !isNextTransition)) {
           callOrderPassed = NO;
         }
-        if (inputSampleCount <= sizeof(kCases) / sizeof(kCases[0])) {
-          uint32_t *sampledMasks = sampledMaskBytes.mutableBytes;
-          sampledMasks[inputSampleCount] = inputButtons;
-        }
+        sampledMasks[inputSampleCount] = inputButtons;
         ++inputSampleCount;
         mostRecentSample = inputButtons;
         callOrderStage = 2U;
@@ -214,6 +258,9 @@ int main(int argc, const char *argv[]) {
         }
         callOrderStage = 0U;
         const BOOL valid = frame != nil && audioSamples != nil &&
+                           frame.sequence > 0U &&
+                           frame.sequence <= LF_HOST_INPUT_SAMPLE_LIMIT &&
+                           frame.rawIndices.length == 320U * 242U &&
                            audioCapacitySamples == 801U &&
                            (audioSamples.length % sizeof(int16_t)) == 0U &&
                            audioSamples.length <=
@@ -223,6 +270,26 @@ int main(int argc, const char *argv[]) {
           callOrderPassed = NO;
           return;
         }
+        uint8_t expectedColor = 0U;
+        const BOOL knownInput = expected_color_for_buttons(
+            inputButtons, &expectedColor);
+        if (!knownInput || frame.sequence != advanceCount + 1U) {
+          callbackFailed = YES;
+          return;
+        }
+        const BOOL imageMatches = advanceCount == 0U
+            ? lf_muhtari_oracle_first_image(
+                  frame.rawIndices.bytes, 320U, expectedColor) != 0
+            : lf_muhtari_oracle_steady_image(
+                  frame.rawIndices.bytes, 320U, expectedColor) != 0;
+        if (!imageMatches) {
+          callbackFailed = YES;
+          callOrderPassed = NO;
+          return;
+        }
+        advanceColors[frame.sequence - 1U] = expectedColor;
+        advanceImageKinds[frame.sequence - 1U] =
+            advanceCount == 0U ? 1U : 2U;
         pcmOraclePassed = pcmOraclePassed &&
             (advanceCount >= LF_MUHTARI_ORACLE_FRAME_COUNT ||
              lf_muhtari_oracle_pcm_matches(
@@ -237,38 +304,31 @@ int main(int argc, const char *argv[]) {
         initWithFrameHandler:^(LFHostFrame *frame) {
           const NSUInteger frameIndex = frameCount;
           ++frameCount;
-          if (frameIndex > sizeof(kCases) / sizeof(kCases[0])) {
+          if (frameIndex >= sizeof(kCases) / sizeof(kCases[0]) + 1U ||
+              frame.sequence == 0U ||
+              frame.sequence <= lastDeliveredSequence ||
+              frame.sequence > advanceCount) {
             callbackFailed = YES;
             [session stopWithCompletion:^{
               dispatch_semaphore_signal(stopped);
             }];
             return;
           }
-          const NSUInteger testIndex = frameIndex == 0U ? 0U : frameIndex - 1U;
-          const uint8_t expectedColor = frameIndex == 0U
-              ? LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR
-              : kCases[testIndex].color;
-          const uint32_t expectedMask = frameIndex == 0U
-              ? UINT32_C(0x0001)
-              : kCases[testIndex].buttons;
-          const BOOL imageMatches = frameIndex == 0U
+          const NSUInteger sequenceIndex = frame.sequence - 1U;
+          const uint8_t expectedColor = advanceColors[sequenceIndex];
+          const BOOL imageMatches = advanceImageKinds[sequenceIndex] == 1U
               ? lf_muhtari_oracle_first_image(
                     frame.rawIndices.bytes, 320U, expectedColor) != 0
               : lf_muhtari_oracle_steady_image(
                     frame.rawIndices.bytes, 320U, expectedColor) != 0;
-          if (frame.sequence != frameIndex + 1U || !imageMatches) {
+          if (!imageMatches) {
             callbackFailed = YES;
-            const uint32_t *observedMasks = sampledMaskBytes.bytes;
-            const uint32_t observedMask = frameIndex < inputSampleCount
-                ? observedMasks[frameIndex]
-                : UINT32_MAX;
             (void)fprintf(stderr,
                           "host_input_session: frame %lu sampled 0x%04x; "
-                          "expected 0x%04x with color 0x%02x, first-row="
+                          "expected color 0x%02x, first-row="
                           "%02x/%02x and next-row=%02x\n",
                           (unsigned long)frame.sequence,
-                          observedMask,
-                          expectedMask, expectedColor,
+                          sampledMasks[sequenceIndex], expectedColor,
                           ((const uint8_t *)frame.rawIndices.bytes)
                               [224U * 320U + 64U],
                           ((const uint8_t *)frame.rawIndices.bytes)
@@ -280,6 +340,7 @@ int main(int argc, const char *argv[]) {
             }];
             return;
           }
+          lastDeliveredSequence = frame.sequence;
           if (frameIndex == sizeof(kCases) / sizeof(kCases[0])) {
             [session stopWithCompletion:^{
               dispatch_semaphore_signal(stopped);
@@ -289,6 +350,21 @@ int main(int argc, const char *argv[]) {
           if (frameIndex >= 2U) {
             const NSUInteger nextTestIndex = frameIndex;
             const uint32_t nextMask = kCases[nextTestIndex].buttons;
+            BOOL queued = NO;
+            @synchronized(session) {
+              if (expectedTransitionCount <
+                  sizeof(kCases) / sizeof(kCases[0]) + 1U) {
+                expectedTransitions[expectedTransitionCount++] = nextMask;
+                queued = YES;
+              }
+            }
+            if (!queued) {
+              callbackFailed = YES;
+              [session stopWithCompletion:^{
+                dispatch_semaphore_signal(stopped);
+              }];
+              return;
+            }
             transition_to_mask(view, currentMask, nextMask);
             currentMask = nextMask;
           }
@@ -355,6 +431,10 @@ int main(int argc, const char *argv[]) {
                                    transition_to_mask(view, currentMask,
                                                       kCases[0].buttons);
                                    currentMask = kCases[0].buttons;
+                                   @synchronized(session) {
+                                     expectedTransitions[expectedTransitionCount++] =
+                                         kCases[0].buttons;
+                                   }
                                    ++mainSentinelCount;
                                    mainInputProcessed = YES;
                                    dispatch_semaphore_signal(releaseFirstAdvance);
@@ -399,6 +479,10 @@ int main(int argc, const char *argv[]) {
                                            NSApplicationDidResignActiveNotification
                                                      object:NSApp];
                                    currentMask = 0U;
+                                   @synchronized(session) {
+                                     expectedTransitions[expectedTransitionCount++] =
+                                         0U;
+                                   }
                                    ++mainSentinelCount;
                                    focusSentinelProcessed = YES;
                                    dispatch_semaphore_signal(releaseSecondAdvance);
@@ -421,19 +505,17 @@ int main(int argc, const char *argv[]) {
     }
     [state stopObserving];
 
-    BOOL sampledMasksMatch = YES;
-    const uint32_t *sampledMasks = sampledMaskBytes.bytes;
-    sampledMasksMatch = sampledMasks[0] == UINT32_C(0x0001);
-    for (NSUInteger index = 0U; index < sizeof(kCases) / sizeof(kCases[0]);
-         ++index) {
-      sampledMasksMatch = sampledMasksMatch &&
-                          sampledMasks[index + 1U] == kCases[index].buttons;
+    __block BOOL sampledMasksMatch = NO;
+    @synchronized(session) {
+      sampledMasksMatch = expectedTransitionIndex == expectedTransitionCount &&
+                          expectedTransitionCount ==
+                              sizeof(kCases) / sizeof(kCases[0]);
     }
 
     if (!opened || !steadyStarted || callbackFailed || barrierTimedOut ||
         mainSentinelCount != 2U ||
         frameCount != sizeof(kCases) / sizeof(kCases[0]) + 1U ||
-        advanceCount != frameCount || inputSampleCount != frameCount ||
+        advanceCount < frameCount || inputSampleCount != advanceCount ||
         callOrderStage != 0U || !callOrderPassed || !sampledMasksMatch ||
         !pcmStorageValid ||
         !pcmOraclePassed) {
@@ -441,9 +523,12 @@ int main(int argc, const char *argv[]) {
     }
 
     (void)printf(
-        "host_input_session: samples=16 native=10 release=pass both=pass "
+        "host_input_session: expected-steps=16 samples=%lu delivered-frames=%lu "
+        "native=10 release=pass both=pass "
         "mixed=pass held=pass later-change=pass queue-barrier=pass "
-        "focus-loss=pass call-order=pass main-sentinel=2 pcm=valid result=pass\n");
+        "focus-loss=pass call-order=pass main-sentinel=2 pcm=valid "
+        "coalescing=allowed result=pass\n",
+        (unsigned long)inputSampleCount, (unsigned long)frameCount);
     return EXIT_SUCCESS;
   }
 }

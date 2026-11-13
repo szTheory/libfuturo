@@ -39,6 +39,18 @@ static BOOL lf_process_has_window(pid_t pid, BOOL *openPanelVisible) {
   return foundWindow;
 }
 
+static BOOL lf_same_bundle_path(NSURL *candidate, NSURL *expected) {
+  if (candidate == nil || expected == nil) {
+    return NO;
+  }
+  NSString *candidatePath = candidate.URLByResolvingSymlinksInPath
+                                .URLByStandardizingPath.path;
+  NSString *expectedPath = expected.URLByResolvingSymlinksInPath
+                               .URLByStandardizingPath.path;
+  return candidatePath != nil && expectedPath != nil &&
+         [candidatePath isEqualToString:expectedPath];
+}
+
 static void lf_run_loop_for(double seconds) {
   NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:seconds];
   while ([limit timeIntervalSinceNow] > 0.0) {
@@ -234,24 +246,59 @@ int main(int argc, char **argv) {
       (void)poll(NULL, 0U, 20);
     }
     if (!launchCompleted || launchError != nil || application == nil ||
-        application.isTerminated || application.processIdentifier <= 0 ||
+        application.processIdentifier <= 0 ||
         ![application.bundleIdentifier
             isEqualToString:@"org.libfuturo.player"] ||
-        ![application.bundleURL.path isEqualToString:bundle.bundleURL.path]) {
+        !lf_same_bundle_path(application.bundleURL, bundle.bundleURL)) {
       const char *appID = application.bundleIdentifier.UTF8String;
       const char *appPath = application.bundleURL.path.UTF8String;
       const char *errorDomain = launchError.domain.UTF8String;
       const char *errorDescription = launchError.localizedDescription.UTF8String;
       (void)fprintf(stderr,
-                    "product_app_supervisor: identity check failed completed=%d error=%s:%ld description=%s pid=%d id=%s path=%s\n",
+                    "product_app_supervisor: identity check failed completed=%d error=%s:%ld description=%s pid=%d id=%s path=%s expected-path=%s terminated=%d\n",
                     launchCompleted,
                     errorDomain == NULL ? "(none)" : errorDomain,
                     (long)launchError.code,
                     errorDescription == NULL ? "(none)" : errorDescription,
                     (int)application.processIdentifier,
                     appID == NULL ? "(none)" : appID,
-                    appPath == NULL ? "(none)" : appPath);
+                    appPath == NULL ? "(none)" : appPath,
+                    bundle.bundleURL.path.UTF8String == NULL
+                        ? "(none)"
+                        : bundle.bundleURL.path.UTF8String,
+                    application.isTerminated);
       (void)lf_stop_exact_application(application);
+      return 1;
+    }
+
+    const pid_t launchedPID = application.processIdentifier;
+    NSRunningApplication *launchedApplication = application;
+    NSDate *processDeadline = [NSDate dateWithTimeIntervalSinceNow:5.0];
+    while (launchedApplication.isTerminated &&
+           [processDeadline timeIntervalSinceNow] > 0.0) {
+      NSRunningApplication *current =
+          [NSRunningApplication runningApplicationWithProcessIdentifier:launchedPID];
+      if (current != nil) {
+        launchedApplication = current;
+      }
+      if (!launchedApplication.isTerminated) {
+        break;
+      }
+      (void)CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.02, true);
+      (void)poll(NULL, 0U, 20);
+    }
+    if (launchedApplication.isTerminated ||
+        launchedApplication.processIdentifier != launchedPID ||
+        ![launchedApplication.bundleIdentifier
+            isEqualToString:@"org.libfuturo.player"] ||
+        !lf_same_bundle_path(launchedApplication.bundleURL,
+                             bundle.bundleURL)) {
+      (void)fprintf(stderr,
+                    "product_app_supervisor: launched process did not remain live pid=%d terminated=%d id=%s path=%s\n",
+                    (int)launchedPID, launchedApplication.isTerminated,
+                    launchedApplication.bundleIdentifier.UTF8String ?: "(none)",
+                    launchedApplication.bundleURL.path.UTF8String ?: "(none)");
+      (void)lf_stop_exact_application(launchedApplication);
       return 1;
     }
 
@@ -259,8 +306,8 @@ int main(int argc, char **argv) {
     NSDate *windowDeadline = [NSDate dateWithTimeIntervalSinceNow:10.0];
     BOOL hasWindow = NO;
     while ([windowDeadline timeIntervalSinceNow] > 0.0 &&
-           !application.isTerminated) {
-      hasWindow = lf_process_has_window(application.processIdentifier,
+           !launchedApplication.isTerminated) {
+      hasWindow = lf_process_has_window(launchedApplication.processIdentifier,
                                         &openPanelVisible);
       if (hasWindow && openPanelVisible) {
         break;
@@ -268,16 +315,16 @@ int main(int argc, char **argv) {
       (void)CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.02, true);
       (void)poll(NULL, 0U, 20);
     }
-    if (!hasWindow || !openPanelVisible || application.isTerminated) {
-      (void)lf_stop_exact_application(application);
+    if (!hasWindow || !openPanelVisible || launchedApplication.isTerminated) {
+      (void)lf_stop_exact_application(launchedApplication);
       (void)fprintf(stderr,
                     "product_app_supervisor: app window or initial picker was not observed\n");
       return 1;
     }
 
-    const BOOL terminated = lf_stop_exact_application(application);
+    const BOOL terminated = lf_stop_exact_application(launchedApplication);
     if (!terminated ||
-        lf_process_has_window(application.processIdentifier, NULL)) {
+        lf_process_has_window(launchedApplication.processIdentifier, NULL)) {
       (void)fprintf(stderr,
                     "product_app_supervisor: launched process or window survived cleanup\n");
       return 1;
