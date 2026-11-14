@@ -665,7 +665,7 @@ fi
     "$(gabbaboy_sha256 "$ROOT_DIR/tests/installed-consumer/gabbaboy_mbc5_fixture.h")"
   printf 'fixture_license=Apache-2.0\nfixture_license_sha256=sha256:%s\n' \
     "$(gabbaboy_sha256 "$ROOT_DIR/LICENSE")"
-  printf 'battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_behavior_revision=2\n'
+  printf 'battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_behavior_revision=3\n'
   printf 'battery_media_marker=gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass\n'
   printf 'battery_media_refusal_marker=gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass\n'
   printf 'battery_restart_marker=gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass\n'
