@@ -1,4 +1,10 @@
 cmake_minimum_required(VERSION 3.25)
+if(NOT DEFINED PROJECT_ROOT AND DEFINED LIBFUTURO_SOURCE_DIR)
+  set(PROJECT_ROOT "${LIBFUTURO_SOURCE_DIR}")
+endif()
+if(NOT DEFINED LIBFUTURO_SOURCE_DIR AND DEFINED PROJECT_ROOT)
+  set(LIBFUTURO_SOURCE_DIR "${PROJECT_ROOT}")
+endif()
 if(NOT DEFINED PROJECT_ROOT OR
     NOT EXISTS "${PROJECT_ROOT}/cmake/ValidateGabbaBoyResults.cmake")
   message(FATAL_ERROR "PROJECT_ROOT must identify the LibFuturo checkout")
@@ -56,6 +62,10 @@ function(gabbaboy_smoke_write_route root route)
   else()
     set(_gabbaboy_archive_ref libgabbaboy_core.a)
   endif()
+  file(SHA256 "${LIBFUTURO_SOURCE_DIR}/tests/installed-consumer/gabbaboy_fixture.h"
+    _mbc5_provenance_hash)
+  file(SHA256 "${LIBFUTURO_SOURCE_DIR}/LICENSE" _fixture_license_hash)
+  file(SHA256 "${root}/${_gabbaboy_archive_ref}" _package_archive_hash)
 
   gabbaboy_expected_tests("${route}" _tests _markers _result_key)
   list(LENGTH _tests _expected_count)
@@ -69,10 +79,12 @@ function(gabbaboy_smoke_write_route root route)
       string(APPEND _inventory ",")
     endif()
     set(_command "[]")
-    if(_test MATCHES "save_(restart|envelope_refusals)$")
+    if(_test MATCHES "(mbc5_)?save_(restart|envelope_refusals)$" OR
+        _test MATCHES "mbc5_(save_)?oracle_controls$")
       set(_command "[\"/usr/bin/cmake\",\"-DGABBABOY_SESSION_EXE=${_execution_command_path}\"]")
     elseif(_test MATCHES "battery_(media|refusals)$" OR
-        _test MATCHES "save_envelope_refusals$")
+        _test MATCHES "save_envelope_refusals$" OR
+        _test MATCHES "mbc5_(media|refusals)$")
       set(_command "[\"${_execution_command_path}\"]")
     endif()
     string(APPEND _inventory "{\"name\":\"${_test}\",\"command\":${_command}}")
@@ -147,6 +159,9 @@ function(gabbaboy_smoke_write_route root route)
     "profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n"
     "fixture_bytes=32768\nfixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n"
     "battery_fixture_bytes=32768\nbattery_fixture_sha256=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a\n"
+    "mbc5_fixture_bytes=32768\nmbc5_fixture_sha256=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197\n"
+    "mbc5_fixture_provenance_ref=tests/installed-consumer/gabbaboy_fixture.h\nmbc5_fixture_provenance_sha256=sha256:${_mbc5_provenance_hash}\n"
+    "fixture_license=Apache-2.0\nfixture_license_sha256=sha256:${_fixture_license_hash}\n"
     "battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_behavior_revision=2\n"
     "battery_media_marker=gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass\n"
     "battery_media_refusal_marker=gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass\n"
@@ -155,7 +170,15 @@ function(gabbaboy_smoke_write_route root route)
     "battery_failure_recovery_marker=gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass\n"
     "battery_fresh_recovery_marker=gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass\n"
     "battery_oracle_marker=gabbaboy_${route}_battery_oracle_controls: route=${route} wrong=progress,tail,identity ordinary-mismatch=1\n"
+    "mbc5_media_identity=gabbaboy-dmg-mbc5-battery-v1\nmbc5_media_extent=8192\n"
+    "mbc5_media_marker=gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass\n"
+    "mbc5_refusal_marker=gabbaboy_source_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,advance preservation=pass\n"
+    "mbc5_restart_marker=gabbaboy_source_mbc5_save_restart_result: fixture-digest=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197 writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass\n"
+    "mbc5_envelope_refusal_marker=gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass\n"
+    "mbc5_failure_recovery_marker=gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass\n"
+    "mbc5_oracle_marker=gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass\n"
     "target=Darwin/arm64\nbuild_id=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+    "installed_package_identity=gabbaboy-0.3.0@a3f3390451f9a893aa47475f15a722ada86daaa6/archive=sha256:${_package_archive_hash}\n"
     "ctest_exit=0\nctest_signal=none\nctest_timed_out=no\n"
     "suite_ctest_exit=0\nsuite_ctest_signal=none\nsuite_ctest_timed_out=no\n"
     "test_count=${_expected_count}\n")
@@ -275,6 +298,17 @@ function(gabbaboy_smoke_expect_rejected name mutation)
     endif()
     set(_new "${_old}-corrupted")
     set(_expected_reason "installed-battery-proof-field-mismatch-${_key}")
+  elseif(mutation STREQUAL "wrong-installed-package-identity")
+    set(_route installed)
+    set(_key installed_package_identity)
+    set(_report_path "${_root}/installed/installed-route.report")
+    file(READ "${_report_path}" _package_report)
+    gabbaboy_unique_value("${_package_report}" "${_key}" _old _unique)
+    if(NOT _unique)
+      message(FATAL_ERROR "installed-package control cannot find unique package identity")
+    endif()
+    set(_new "${_old}-substituted")
+    set(_expected_reason "installed-installed-package-identity-mismatch")
   elseif(mutation STREQUAL "wrong-executed-consumer-hash")
     set(_route source)
     set(_key executed_consumer_executable_sha256)
@@ -454,13 +488,27 @@ function(gabbaboy_smoke_expect_rejected name mutation)
     set(_new "sha256:${_hash}")
   elseif(mutation STREQUAL "junit-skipped")
     set(_route installed)
-    file(READ "${_root}/installed/installed-consumer.junit.xml" _contents)
-    string(REPLACE "status=\"run\"" "status=\"notrun\"" _contents "${_contents}")
-    file(WRITE "${_root}/installed/installed-consumer.junit.xml" "${_contents}")
-    file(SHA256 "${_root}/installed/installed-consumer.junit.xml" _hash)
+    set(_junit_path "${_root}/installed/installed-consumer.junit.xml")
+    file(READ "${_junit_path}" _contents)
+    string(REPLACE
+      "<testcase name=\"gabbaboy_installed_mbc5_media\" status=\"run\" time=\"0.001\"></testcase>"
+      "<testcase name=\"gabbaboy_installed_mbc5_media\" status=\"notrun\" time=\"0.001\"><skipped/></testcase>"
+      _contents "${_contents}")
+    file(WRITE "${_junit_path}" "${_contents}")
+    file(SHA256 "${_junit_path}" _hash)
+    set(_report_path "${_root}/installed/installed-route.report")
+    file(READ "${_report_path}" _report)
+    gabbaboy_unique_value("${_report}" ctest_junit_sha256 _old_hash _hash_unique)
+    if(NOT _hash_unique)
+      message(FATAL_ERROR "MBC5 skipped-row control has no recorded JUnit hash")
+    endif()
+    string(REPLACE "evidence=installed-consumer.junit.xml|${_old_hash}"
+      "evidence=installed-consumer.junit.xml|sha256:${_hash}" _report "${_report}")
+    file(WRITE "${_report_path}" "${_report}")
     set(_key ctest_junit_sha256)
-    set(_old "sha256:[0-9a-f]+")
+    set(_old "${_old_hash}")
     set(_new "sha256:${_hash}")
+    set(_expected_reason "installed-installed-junit-case-not-passed-gabbaboy_installed_mbc5_media")
   elseif(mutation STREQUAL "junit-disabled")
     set(_route source)
     file(READ "${_root}/source/ctest-results.junit.xml" _contents)
@@ -621,6 +669,17 @@ function(gabbaboy_smoke_expect_reindexed_pair_accepted root)
       "${_hash_key}=sha256:${_hash}" _report "${_report}")
     string(REPLACE "evidence=${_archive}|${_old_hash}"
       "evidence=${_archive}|sha256:${_hash}" _report "${_report}")
+    if(_archive STREQUAL "libgabbaboy_core.a")
+      gabbaboy_unique_value("${_report}" installed_package_identity
+        _old_package_identity _package_identity_unique)
+      if(NOT _package_identity_unique)
+        message(FATAL_ERROR "reindexed package control is missing installed package identity")
+      endif()
+      set(_new_package_identity
+        "gabbaboy-0.3.0@a3f3390451f9a893aa47475f15a722ada86daaa6/archive=sha256:${_hash}")
+      string(REPLACE "installed_package_identity=${_old_package_identity}"
+        "installed_package_identity=${_new_package_identity}" _report "${_report}")
+    endif()
   endforeach()
   file(WRITE "${_report_path}" "${_report}")
   file(SHA256 "${_report_path}" _report_hash)
@@ -702,6 +761,21 @@ set(_mutations
   wrong_battery_failure_recovery_marker|wrong-battery-field:battery_failure_recovery_marker
   wrong_battery_fresh_recovery_marker|wrong-battery-field:battery_fresh_recovery_marker
   wrong_battery_oracle_marker|wrong-battery-field:battery_oracle_marker
+  wrong_mbc5_fixture_bytes|wrong-battery-field:mbc5_fixture_bytes
+  wrong_mbc5_fixture_digest|wrong-battery-field:mbc5_fixture_sha256
+  wrong_mbc5_provenance_reference|wrong-battery-field:mbc5_fixture_provenance_ref
+  wrong_mbc5_provenance_digest|wrong-battery-field:mbc5_fixture_provenance_sha256
+  wrong_fixture_license|wrong-battery-field:fixture_license
+  wrong_fixture_license_digest|wrong-battery-field:fixture_license_sha256
+  wrong_mbc5_media_identity|wrong-battery-field:mbc5_media_identity
+  wrong_mbc5_media_extent|wrong-battery-field:mbc5_media_extent
+  wrong_mbc5_media_marker|wrong-battery-field:mbc5_media_marker
+  wrong_mbc5_refusal_marker|wrong-battery-field:mbc5_refusal_marker
+  wrong_mbc5_restart_marker|wrong-battery-field:mbc5_restart_marker
+  wrong_mbc5_envelope_refusal_marker|wrong-battery-field:mbc5_envelope_refusal_marker
+  wrong_mbc5_failure_recovery_marker|wrong-battery-field:mbc5_failure_recovery_marker
+  wrong_mbc5_oracle_marker|wrong-battery-field:mbc5_oracle_marker
+  wrong_installed_package_identity|wrong-installed-package-identity
   missing_source_battery_media_row|test-row:source:missing:gabbaboy_source_battery_media
   duplicate_source_battery_media_row|test-row:source:duplicate:gabbaboy_source_battery_media
   failed_source_battery_media_row|test-row:source:failed:gabbaboy_source_battery_media
@@ -726,6 +800,37 @@ set(_mutations
   missing_installed_battery_envelope_row|test-row:installed:missing:gabbaboy_installed_save_envelope_refusals
   duplicate_installed_battery_envelope_row|test-row:installed:duplicate:gabbaboy_installed_save_envelope_refusals
   failed_installed_battery_envelope_row|test-row:installed:failed:gabbaboy_installed_save_envelope_refusals
+  missing_source_mbc5_media_row|test-row:source:missing:gabbaboy_source_mbc5_media
+  duplicate_source_mbc5_media_row|test-row:source:duplicate:gabbaboy_source_mbc5_media
+  failed_source_mbc5_media_row|test-row:source:failed:gabbaboy_source_mbc5_media
+  missing_source_mbc5_refusals_row|test-row:source:missing:gabbaboy_source_mbc5_refusals
+  duplicate_source_mbc5_refusals_row|test-row:source:duplicate:gabbaboy_source_mbc5_refusals
+  failed_source_mbc5_refusals_row|test-row:source:failed:gabbaboy_source_mbc5_refusals
+  missing_source_mbc5_restart_row|test-row:source:missing:gabbaboy_source_mbc5_save_restart
+  duplicate_source_mbc5_restart_row|test-row:source:duplicate:gabbaboy_source_mbc5_save_restart
+  failed_source_mbc5_restart_row|test-row:source:failed:gabbaboy_source_mbc5_save_restart
+  missing_source_mbc5_envelope_row|test-row:source:missing:gabbaboy_source_mbc5_save_envelope_refusals
+  duplicate_source_mbc5_envelope_row|test-row:source:duplicate:gabbaboy_source_mbc5_save_envelope_refusals
+  failed_source_mbc5_envelope_row|test-row:source:failed:gabbaboy_source_mbc5_save_envelope_refusals
+  missing_source_mbc5_oracle_row|test-row:source:missing:gabbaboy_source_mbc5_save_oracle_controls
+  duplicate_source_mbc5_oracle_row|test-row:source:duplicate:gabbaboy_source_mbc5_save_oracle_controls
+  failed_source_mbc5_oracle_row|test-row:source:failed:gabbaboy_source_mbc5_save_oracle_controls
+  missing_installed_mbc5_media_row|test-row:installed:missing:gabbaboy_installed_mbc5_media
+  duplicate_installed_mbc5_media_row|test-row:installed:duplicate:gabbaboy_installed_mbc5_media
+  failed_installed_mbc5_media_row|test-row:installed:failed:gabbaboy_installed_mbc5_media
+  missing_installed_mbc5_refusals_row|test-row:installed:missing:gabbaboy_installed_mbc5_refusals
+  duplicate_installed_mbc5_refusals_row|test-row:installed:duplicate:gabbaboy_installed_mbc5_refusals
+  failed_installed_mbc5_refusals_row|test-row:installed:failed:gabbaboy_installed_mbc5_refusals
+  missing_installed_mbc5_restart_row|test-row:installed:missing:gabbaboy_installed_mbc5_save_restart
+  duplicate_installed_mbc5_restart_row|test-row:installed:duplicate:gabbaboy_installed_mbc5_save_restart
+  failed_installed_mbc5_restart_row|test-row:installed:failed:gabbaboy_installed_mbc5_save_restart
+  missing_installed_mbc5_envelope_row|test-row:installed:missing:gabbaboy_installed_mbc5_save_envelope_refusals
+  duplicate_installed_mbc5_envelope_row|test-row:installed:duplicate:gabbaboy_installed_mbc5_save_envelope_refusals
+  failed_installed_mbc5_envelope_row|test-row:installed:failed:gabbaboy_installed_mbc5_save_envelope_refusals
+  missing_installed_mbc5_oracle_row|test-row:installed:missing:gabbaboy_installed_mbc5_oracle_controls
+  duplicate_installed_mbc5_oracle_row|test-row:installed:duplicate:gabbaboy_installed_mbc5_oracle_controls
+  failed_installed_mbc5_oracle_row|test-row:installed:failed:gabbaboy_installed_mbc5_oracle_controls
+  skipped_installed_mbc5_media|junit-skipped
   wrong_commit|source-commit
   wrong_origin|wrong-origin
   wrong_version|wrong-version

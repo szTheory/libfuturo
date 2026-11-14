@@ -47,7 +47,12 @@ function(gabbaboy_validate_consumer_execution route root report inventory facts
       gabbaboy_source_battery_media
       gabbaboy_source_battery_refusals
       gabbaboy_source_save_restart
-      gabbaboy_source_save_envelope_refusals)
+      gabbaboy_source_save_envelope_refusals
+      gabbaboy_source_mbc5_media
+      gabbaboy_source_mbc5_refusals
+      gabbaboy_source_mbc5_save_restart
+      gabbaboy_source_mbc5_save_envelope_refusals
+      gabbaboy_source_mbc5_save_oracle_controls)
   else()
     set(_consumer_ref gabbaboy_installed_consumer)
     set(_before_key gabbaboy_installed_consumer_before_sha256)
@@ -57,7 +62,12 @@ function(gabbaboy_validate_consumer_execution route root report inventory facts
       gabbaboy_installed_battery_media
       gabbaboy_installed_battery_refusals
       gabbaboy_installed_save_restart
-      gabbaboy_installed_save_envelope_refusals)
+      gabbaboy_installed_save_envelope_refusals
+      gabbaboy_installed_mbc5_media
+      gabbaboy_installed_mbc5_refusals
+      gabbaboy_installed_mbc5_save_restart
+      gabbaboy_installed_mbc5_save_envelope_refusals
+      gabbaboy_installed_mbc5_oracle_controls)
   endif()
 
   set(_ok TRUE)
@@ -161,10 +171,15 @@ function(gabbaboy_validate_consumer_execution route root report inventory facts
                 if(NOT _arg_error STREQUAL "NOTFOUND")
                   continue()
                 endif()
-                if((_wanted MATCHES "save_(restart|envelope_refusals)$" AND
+                set(_uses_cmake_wrapper FALSE)
+                if(_wanted MATCHES "(mbc5_)?save_(restart|envelope_refusals)$" OR
+                    _wanted MATCHES "mbc5_(save_)?oracle_controls$")
+                  set(_uses_cmake_wrapper TRUE)
+                endif()
+                if((_uses_cmake_wrapper AND
                     _arg STREQUAL "-DGABBABOY_SESSION_EXE=${_execution_command_path}") OR
-                    (NOT _wanted MATCHES "save_(restart|envelope_refusals)$" AND
-                    _arg_index EQUAL 0 AND _arg STREQUAL "${_execution_command_path}"))
+                    (NOT _uses_cmake_wrapper AND _arg_index EQUAL 0 AND
+                    _arg STREQUAL "${_execution_command_path}"))
                   set(_matched_executable TRUE)
                 endif()
               endforeach()
@@ -182,6 +197,30 @@ function(gabbaboy_validate_consumer_execution route root report inventory facts
 
   set("${output_ok}" "${_ok}" PARENT_SCOPE)
   set("${output_reason}" "${_reason}" PARENT_SCOPE)
+endfunction()
+
+function(gabbaboy_log_contains_test_marker log test_name marker output_ok)
+  string(REPLACE "\r" "" _normalized "${log}")
+  string(REPLACE "\n" ";" _lines "${_normalized}")
+  set(_active FALSE)
+  set(_found FALSE)
+  foreach(_line IN LISTS _lines)
+    if(_line MATCHES "^ *Start +[0-9]+: ([A-Za-z0-9_]+) *$")
+      if(CMAKE_MATCH_1 STREQUAL "${test_name}")
+        set(_active TRUE)
+      else()
+        set(_active FALSE)
+      endif()
+    endif()
+    if(_active)
+      string(FIND "${_line}" "${marker}" _marker_position)
+      if(NOT _marker_position EQUAL -1)
+        set(_found TRUE)
+        break()
+      endif()
+    endif()
+  endforeach()
+  set("${output_ok}" "${_found}" PARENT_SCOPE)
 endfunction()
 
 function(gabbaboy_safe_artifact root report ref_key hash_key expected_ref output_ok)
@@ -412,6 +451,20 @@ endfunction()
 function(gabbaboy_battery_proof_fields report route output_ok output_reason)
   set(_battery_oracle_marker
     "gabbaboy_${route}_battery_oracle_controls: route=${route} wrong=progress,tail,identity ordinary-mismatch=1")
+  set(_fixture_source_root "${LIBFUTURO_SOURCE_DIR}")
+  if(_fixture_source_root STREQUAL "" AND DEFINED PROJECT_ROOT)
+    set(_fixture_source_root "${PROJECT_ROOT}")
+  endif()
+  if(NOT IS_DIRECTORY "${_fixture_source_root}" OR
+      NOT EXISTS "${_fixture_source_root}/tests/installed-consumer/gabbaboy_fixture.h" OR
+      NOT EXISTS "${_fixture_source_root}/LICENSE")
+    set("${output_ok}" FALSE PARENT_SCOPE)
+    set("${output_reason}" "${route}-fixture-provenance-source-unavailable" PARENT_SCOPE)
+    return()
+  endif()
+  file(SHA256 "${_fixture_source_root}/tests/installed-consumer/gabbaboy_fixture.h"
+    _mbc5_provenance_sha256)
+  file(SHA256 "${_fixture_source_root}/LICENSE" _fixture_license_sha256)
   set(_specs
     "battery_fixture_bytes|32768"
     "battery_fixture_sha256|sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a"
@@ -424,7 +477,21 @@ function(gabbaboy_battery_proof_fields report route output_ok output_reason)
     "battery_envelope_refusal_marker|gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass"
     "battery_failure_recovery_marker|gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass"
     "battery_fresh_recovery_marker|gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass"
-    "battery_oracle_marker|${_battery_oracle_marker}")
+    "battery_oracle_marker|${_battery_oracle_marker}"
+    "mbc5_fixture_bytes|32768"
+    "mbc5_fixture_sha256|sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197"
+    "mbc5_fixture_provenance_ref|tests/installed-consumer/gabbaboy_fixture.h"
+    "mbc5_fixture_provenance_sha256|sha256:${_mbc5_provenance_sha256}"
+    "fixture_license|Apache-2.0"
+    "fixture_license_sha256|sha256:${_fixture_license_sha256}"
+    "mbc5_media_identity|gabbaboy-dmg-mbc5-battery-v1"
+    "mbc5_media_extent|8192"
+    "mbc5_media_marker|gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass"
+    "mbc5_refusal_marker|gabbaboy_source_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,advance preservation=pass"
+    "mbc5_restart_marker|gabbaboy_source_mbc5_save_restart_result: fixture-digest=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197 writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
+    "mbc5_envelope_refusal_marker|gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass"
+    "mbc5_failure_recovery_marker|gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass"
+    "mbc5_oracle_marker|gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass")
   set(_ok TRUE)
   set(_reason accepted)
   foreach(_spec IN LISTS _specs)
@@ -452,6 +519,11 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       gabbaboy_source_save_restart
       gabbaboy_source_save_envelope_refusals
       gabbaboy_source_battery_oracle_controls
+      gabbaboy_source_mbc5_media
+      gabbaboy_source_mbc5_refusals
+      gabbaboy_source_mbc5_save_restart
+      gabbaboy_source_mbc5_save_envelope_refusals
+      gabbaboy_source_mbc5_save_oracle_controls
       gabbaboy_source_input_stop
       gabbaboy_source_refusals
       gabbaboy_source_boundaries
@@ -471,6 +543,12 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       "gabbaboy_source_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass"
       "gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1"
       "gabbaboy_source_battery_oracle_controls|gabbaboy_source_battery_oracle_controls: route=source wrong=progress,tail,identity ordinary-mismatch=1"
+      "gabbaboy_source_mbc5_media|gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass"
+      "gabbaboy_source_mbc5_refusals|gabbaboy_source_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,advance preservation=pass"
+      "gabbaboy_source_mbc5_save_restart|gabbaboy_source_mbc5_save_restart_result: fixture-digest=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197 writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
+      "gabbaboy_source_mbc5_save_restart|gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass"
+      "gabbaboy_source_mbc5_save_envelope_refusals|gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass"
+      "gabbaboy_source_mbc5_save_oracle_controls|gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass"
       "gabbaboy_cumulative_overflow|gabbaboy_cumulative_overflow: rejected-before-core result=pass")
     set(_result_key source_test_result)
   else()
@@ -481,6 +559,11 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       gabbaboy_installed_save_restart
       gabbaboy_installed_save_envelope_refusals
       gabbaboy_installed_battery_oracle_controls
+      gabbaboy_installed_mbc5_media
+      gabbaboy_installed_mbc5_refusals
+      gabbaboy_installed_mbc5_save_restart
+      gabbaboy_installed_mbc5_save_envelope_refusals
+      gabbaboy_installed_mbc5_oracle_controls
       gabbaboy_installed_input_stop
       gabbaboy_installed_refusals
       gabbaboy_installed_boundaries
@@ -499,6 +582,12 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       "gabbaboy_installed_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass"
       "gabbaboy_installed_oracle_controls|gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1"
       "gabbaboy_installed_battery_oracle_controls|gabbaboy_installed_battery_oracle_controls: route=installed wrong=progress,tail,identity ordinary-mismatch=1"
+      "gabbaboy_installed_mbc5_media|gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass"
+      "gabbaboy_installed_mbc5_refusals|gabbaboy_source_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,advance preservation=pass"
+      "gabbaboy_installed_mbc5_save_restart|gabbaboy_source_mbc5_save_restart_result: fixture-digest=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197 writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
+      "gabbaboy_installed_mbc5_save_restart|gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass"
+      "gabbaboy_installed_mbc5_save_envelope_refusals|gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass"
+      "gabbaboy_installed_mbc5_oracle_controls|gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass"
       "gabbaboy_installed_unsanitized_link|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass")
     set(_result_key installed_test_result)
   endif()
@@ -651,6 +740,24 @@ function(gabbaboy_validate_route root report_path route output_ok output_reason)
         break()
       endif()
     endforeach()
+  endif()
+
+  if(_ok AND route STREQUAL "installed")
+    gabbaboy_unique_value("${_report}" gabbaboy_archive_sha256
+      _installed_core_hash _installed_core_hash_unique)
+    if(_installed_core_hash_unique AND
+        _installed_core_hash MATCHES "^sha256:[0-9a-f]+$")
+      set(_expected_package_identity
+        "gabbaboy-0.3.0@a3f3390451f9a893aa47475f15a722ada86daaa6/archive=${_installed_core_hash}")
+    else()
+      set(_expected_package_identity "invalid")
+    endif()
+    gabbaboy_require_value("${_report}" installed_package_identity
+      "${_expected_package_identity}" _package_identity_ok _package_identity_reason)
+    if(NOT _package_identity_ok)
+      set(_ok FALSE)
+      set(_reason "installed-package-identity-mismatch")
+    endif()
   endif()
 
   if(_ok AND route STREQUAL "installed")
@@ -873,11 +980,13 @@ function(gabbaboy_validate_route root report_path route output_ok output_reason)
     if(_ok)
       foreach(_spec IN LISTS _markers)
         string(REPLACE "|" ";" _parts "${_spec}")
+        list(GET _parts 0 _test_name)
         list(GET _parts 1 _marker)
-        string(FIND "${_log}" "${_marker}" _found)
-        if(_found EQUAL -1)
+        gabbaboy_log_contains_test_marker("${_log}" "${_test_name}"
+          "${_marker}" _marker_attributed)
+        if(NOT _marker_attributed)
           set(_ok FALSE)
-          set(_reason "${route}-expected-consumer-marker-missing")
+          set(_reason "${route}-expected-consumer-marker-missing-or-misattributed-${_test_name}")
           break()
         endif()
       endforeach()
@@ -912,7 +1021,11 @@ function(gabbaboy_validate_pair source_root source_report installed_root install
       set(_pair_fields source_commit source_worktree_fingerprint core_origin
         core_version core_revision profile configuration fixture_bytes fixture_sha256
         battery_fixture_bytes battery_fixture_sha256 battery_media_identity
-        battery_media_extent dmg_behavior_revision target build_id)
+        battery_media_extent dmg_behavior_revision mbc5_fixture_bytes
+        mbc5_fixture_sha256 mbc5_fixture_provenance_ref
+        mbc5_fixture_provenance_sha256 fixture_license
+        fixture_license_sha256 mbc5_media_identity mbc5_media_extent
+        target build_id)
       set(_ok TRUE)
       set(_reason accepted)
       foreach(_key IN LISTS _pair_fields)
@@ -925,6 +1038,18 @@ function(gabbaboy_validate_pair source_root source_report installed_root install
           break()
         endif()
       endforeach()
+      if(_ok)
+        gabbaboy_unique_value("${_source}" consumer_executable_sha256
+          _source_consumer_hash _source_consumer_hash_unique)
+        gabbaboy_unique_value("${_installed}" consumer_executable_sha256
+          _installed_consumer_hash _installed_consumer_hash_unique)
+        if(NOT _source_consumer_hash_unique OR
+            NOT _installed_consumer_hash_unique OR
+            "${_source_consumer_hash}" STREQUAL "${_installed_consumer_hash}")
+          set(_ok FALSE)
+          set(_reason "source-installed-consumer-executable-not-distinct")
+        endif()
+      endif()
       if(_ok)
         gabbaboy_unique_value("${_source}" source_commit _commit _commit_unique)
         gabbaboy_unique_value("${_source}" source_worktree_fingerprint _fingerprint _fingerprint_unique)
