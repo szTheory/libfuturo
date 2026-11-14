@@ -35,6 +35,8 @@
 #define SAVE_PROFILE_CAPACITY 32U
 #define SAVE_CONFIGURATION_CAPACITY 32U
 #define SAVE_MEDIA_CAPACITY 48U
+#define GABBABOY_BATTERY_EXTENT LF_GABBABOY_EXPECTED_BATTERY_EXTENT
+#define GABBABOY_BATTERY_ID LF_GABBABOY_EXPECTED_BATTERY_ID
 #define SAVE_DIGEST_BYTES 32U
 #define SAVE_ENVELOPE_HEADER_BYTES \
   (8U + 4U + 4U + 8U + 8U + SAVE_DIGEST_BYTES + SAVE_DIGEST_BYTES + \
@@ -1179,9 +1181,6 @@ static int run_wrong_oracle(const char *kind) {
   (void)fprintf(stderr, "gabbaboy_oracle_mismatch: kind=%s\n", kind);
   return EXIT_FAILURE;
 }
-
-#define GABBABOY_BATTERY_EXTENT LF_GABBABOY_EXPECTED_BATTERY_EXTENT
-#define GABBABOY_BATTERY_ID LF_GABBABOY_EXPECTED_BATTERY_ID
 
 static int battery_advance_frame(lf_instance *instance,
                                  uint64_t expected_frame) {

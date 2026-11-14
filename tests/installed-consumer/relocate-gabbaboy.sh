@@ -33,6 +33,13 @@ case "$(uname -s)/$(uname -m)" in
   *) echo "gabbaboy relocation: unsupported native target $(uname -s)/$(uname -m)" >&2; exit 2 ;;
 esac
 if [ "$preflight_mbc5" -eq 1 ]; then
+  source_consumer_build_makefile="$build_dir/CMakeFiles/gabbaboy_source_consumer.dir/build.make"
+  source_consumer_object='CMakeFiles/gabbaboy_source_consumer.dir/tests/installed-consumer/gabbaboy_session.c.o'
+  if [ -f "$source_consumer_build_makefile" ] && command -v make >/dev/null 2>&1; then
+    make -C "$build_dir" \
+      -f CMakeFiles/gabbaboy_source_consumer.dir/build.make \
+      "$source_consumer_object"
+  fi
   "$cmake_bin" --build "$build_dir" --target gabbaboy_source_consumer --parallel 2
 fi
 for expected in \
