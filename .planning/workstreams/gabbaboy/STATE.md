@@ -4,17 +4,17 @@ milestone: v1.3
 milestone_name: GabbaBoy DMG MBC5 Battery-Backed Save Persistence
 current_phase: 4
 current_phase_name: DMG MBC5 Battery Save Consumer Proof
-status: executing
-stopped_at: Completed Phase 4 Plan 04-02
-last_updated: "2026-11-14T07:52:27.135Z"
+status: verifying
+stopped_at: Plan 04-03 code and review complete; installed-consumer runtime is blocked by host Seatbelt profile application
+last_updated: "2026-11-14T09:17:04.985Z"
 last_activity: 2026-11-14
-last_activity_desc: Phase 4 Plan 04-02 complete; Plan 04-03 ready
-state_head: 1fcaebd6f222bbe8c54b3fb1cf46790d3cfd59a6
+last_activity_desc: Plan 04-03 implementation and code review complete; relocated installed verification awaits a host that permits nested Seatbelt.
+state_head: 5614048aa1a6f612195e9c22894628653e8419ee
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 4
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -31,9 +31,9 @@ See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), th
 
 Phase: 4 (DMG MBC5 Battery Save Consumer Proof) — EXECUTING
 Plan: 3 of 4
-Status: Ready to execute
+Status: verifying
 Progress: [░░░░░░░░░░] 0%
-Last activity: 2026-11-14 — Plan 04-02 complete; Plan 04-03 ready
+Last activity: 2026-11-14 — Plan 04-03 code and review complete; installed verification awaits a host that permits nested Seatbelt.
 
 
 ## Performance Metrics
@@ -108,6 +108,7 @@ The completed Phase 2 metrics and evidence remain in the v1.1 archive; they are 
 - CGB battery media, RTC catch-up, snapshots, game-level and physical/perceptual accuracy, browser, other-platform and hosted evidence remain unqualified or outside scope. Other workstreams retain their route-local gates.
 - The shared worktree remains dirty. Scoped GabbaBoy commits contain only plan task changes; unrelated edits remain unstaged. No cleanup, reset, stash, or live checkout/build permission change occurred.
 - The v1.0 archived aggregate retains its original generic fingerprint alias; the GabbaBoy route pair remains consistent and validator-checked. Quick 261112-fps makes future aggregate records use distinct Nesturbator battery-snapshot and GabbaBoy build-input keys. The historical evidence is unchanged.
+- Phase 4 Plan 04-03 installed-consumer verification is gated: this macOS host rejects nested Seatbelt profile application (sandbox_apply: Operation not permitted) before downstream configure/build/CTest. Do not retry here or weaken isolation; resume the short preflight on a host that supports the per-process deny profile.
 
 ### Quick Tasks Completed
 
@@ -117,12 +118,12 @@ The completed Phase 2 metrics and evidence remain in the v1.1 archive; they are 
 
 ## Session Continuity
 
-Last session: 2026-11-14T07:51:04.118Z
-Stopped at: Completed Phase 4 Plan 04-02
-Resume file: phases/04-dmg-mbc5-battery-save-consumer-proof/04-03-PLAN.md
-**Next actor:** The phase executor continues with Plan 04-03.
-**Next command:** $gsd-execute-phase 4 --ws gabbaboy — qualify the MBC5 save journey through the relocated installed consumer.
-**Context durability:** Plan 04-02 code is committed as 1fcaebd; the summary, interim review, and Plan 03 position are recorded in .planning. Unrelated shared dirty changes remain untouched and unstaged.
+Last session: 2026-11-14T09:17:04.963Z
+Stopped at: Plan 04-03 code and review complete; installed-consumer runtime is blocked by host Seatbelt profile application
+Resume file: phases/04-dmg-mbc5-battery-save-consumer-proof/04-03-SUMMARY.md
+**Next actor:** Maintainer on a host that supports per-process Seatbelt profile application
+**Next command:** bash tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5 — rerun on a host that supports the per-process deny profile, then continue with $gsd-execute-phase 4 --ws gabbaboy
+**Context durability:** Plan 04-03 code is committed in six scoped commits through 5614048; its halted summary, final code review, and host gate are recorded in .planning/workstreams/gabbaboy. Unrelated shared dirty changes remain untouched and unstaged.
 
 ## Operator Next Steps
 

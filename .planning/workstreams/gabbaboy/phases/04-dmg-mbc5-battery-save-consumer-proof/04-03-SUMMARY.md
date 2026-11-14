@@ -1,0 +1,101 @@
+---
+phase: 04-dmg-mbc5-battery-save-consumer-proof
+plan: "03"
+subsystem: testing
+tags: [gabbaboy, mbc5, installed-consumer, evidence-validation]
+requires:
+  - phase: 04-dmg-mbc5-battery-save-consumer-proof
+    provides: MBC5 media copy/import and host-owned save/restart source consumer
+provides:
+  - Five installed MBC5 consumer cases and a short relocated preflight
+  - Identity-bound MBC5 evidence validation and negative controls
+affects: [gabbaboy-save, installed-consumer, phase-04-04]
+actuals:
+  tasks: 2
+  commits: 6
+tech-stack:
+  added: []
+  patterns:
+    - Per-process isolation denies checkout/build access without changing live permissions.
+    - Canonical source evidence inventory is checked against the validator inventory.
+key-files:
+  created: []
+  modified: [scripts/check.sh, tests/gabbaboy_result_controls.cmake, tests/installed-consumer/CMakeLists.txt, tests/installed-consumer/relocate-gabbaboy.sh, cmake/ExpectGabbaBoySaveRestart.cmake, cmake/ValidateGabbaBoyResults.cmake]
+key-decisions:
+  - Keep sandbox application fail-closed; do not retry on this host or weaken isolation.
+  - Keep v1.3 commits scoped to MBC5 qualification and preserve unrelated dirty changes.
+requirements-completed: []
+coverage:
+  - id: D1
+    description: Relocated installed MBC5 save behavior uses moved artifacts with checkout/build reads denied.
+    requirement: CONS-04
+    verification:
+      - kind: integration
+        ref: bash tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5
+        status: blocked
+    human_judgment: false
+    rationale: The source-side steps passed, but macOS rejected the nested Seatbelt profile before downstream installed configure/build/CTest.
+  - id: D2
+    description: Required MBC5 evidence and producer inventory fail closed on missing or mismatched rows.
+    requirement: CONS-04
+    verification:
+      - kind: integration
+        ref: cmake -DLIBFUTURO_SOURCE_DIR="$PWD" -P tests/gabbaboy_result_controls.cmake
+        status: pass
+    human_judgment: false
+duration: 31m
+completed: 2026-11-14
+status: halted
+plan_head_before: d2d1c4f1e52b11006185787d60f85099c1ff97d0
+plan_head_after: 5614048aa1a6f612195e9c22894628653e8419ee
+commits: 6
+---
+
+# Phase 04 Plan 03: Relocated MBC5 consumer and evidence validation
+
+**The relocated MBC5 cases and evidence controls are implemented. Source-side checks passed, while installed runtime verification stopped at the host sandbox gate.**
+
+## Accomplishments
+
+- Registered five installed MBC5 cases for media, refusals, save/restart, malformed envelopes, and independent oracle controls.
+- Added `--preflight-mbc5` to stage and probe the relocated consumer before the full route.
+- Added identity-bound source and installed report fields, exact result-row validation, and negative controls.
+- Fixed canonical source report wiring and the source result inventory. The control also ignores comments and here-document text while checking active producer rows.
+- Kept all isolation checks process-scoped; no live checkout or build permissions changed.
+
+## Checks
+
+- In the isolated implementation clone, the source route passed 17/17 `gabbaboy_source_*` CTests. This did not qualify the relocated installed consumer.
+- The command cmake -DLIBFUTURO_SOURCE_DIR="$PWD" -P tests/gabbaboy_result_controls.cmake passed in the implementation clone and again after the changes were integrated into the shared worktree. Missing, failed, skipped, duplicate, and mismatched report evidence was rejected by the negative controls.
+- bash -n scripts/check.sh, sh -n tests/installed-consumer/relocate-gabbaboy.sh, and scoped git diff --check passed after integration.
+- The short relocated preflight built the source consumer, then stopped when macOS rejected nested `/usr/bin/sandbox-exec` profile application with `sandbox_apply: Operation not permitted`. The downstream installed consumer was not configured, built, or run. A single direct host probe confirmed the same restriction (exit 71); no further retry was made.
+- No installed CTest ran. No checkout/build permission was changed. The shared worktree’s unrelated dirty CGB and browser-host experiments were preserved and were not included in the six v1.3 code commits.
+
+## Scoped code commits
+
+- `0af5745` — add relocated MBC5 consumer preflight
+- `195b0da` — require identity-bound MBC5 evidence
+- `a0645e8` — wire canonical MBC5 report
+- `4dd5926` — validate canonical source route inventory
+- `325b324` — harden producer inventory control
+- `5614048` — ignore comments in producer inventory scan
+
+## Files Created/Modified
+
+- `scripts/check.sh` — canonical source evidence producer and installed report marker discovery
+- `tests/gabbaboy_result_controls.cmake` — source inventory and report negative controls
+- `tests/installed-consumer/CMakeLists.txt` — installed MBC5 test registration
+- `tests/installed-consumer/relocate-gabbaboy.sh` — relocated MBC5 preflight and report production
+- `cmake/ExpectGabbaBoySaveRestart.cmake` — stable save/restart marker
+- `cmake/ValidateGabbaBoyResults.cmake` — required identity and route evidence checks
+
+## Open gate
+
+CONS-04 remains unverified at the installed boundary. Resume with `bash tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5` on a host where the per-process Seatbelt profile can be applied. If that passes, continue Phase 4 with Plan 04-04. Do not replace the isolation check with permission changes or a weaker probe.
+
+The source-code review is closed with no remaining findings; see [04-REVIEW.md](04-REVIEW.md). This plan is **halted**, not complete, until the installed route passes.
+
+## Self-Check: PASS
+
+- Summary records the six scoped code commits and the unresolved installed runtime gate.
+- Referenced implementation files and review artifact exist.
