@@ -61,8 +61,38 @@ if(GABBABOY_BATTERY_ONLY)
     endif()
   endforeach()
 
+  foreach(kind IN ITEMS copy-import replacement-matrix)
+    execute_process(
+      COMMAND "${GABBABOY_SESSION_EXE}"
+        --battery-media-refusals-fail "${kind}"
+      RESULT_VARIABLE refusal_failure_result
+      OUTPUT_VARIABLE refusal_failure_stdout
+      ERROR_VARIABLE refusal_failure_stderr
+      TIMEOUT 15
+    )
+    if(NOT "${refusal_failure_result}" STREQUAL "1")
+      message(FATAL_ERROR
+        "gabbaboy_${GABBABOY_ORACLE_ROUTE}_battery_oracle_controls: injected ${kind} refusal failure returned '${refusal_failure_result}', expected ordinary failure exit 1\n${refusal_failure_stdout}\n${refusal_failure_stderr}")
+    endif()
+    set(refusal_failure_output
+      "${refusal_failure_stdout}\n${refusal_failure_stderr}")
+    string(FIND "${refusal_failure_output}"
+      "gabbaboy_battery_refusal_injection: kind=${kind}"
+      refusal_failure_marker)
+    if(refusal_failure_marker EQUAL -1)
+      message(FATAL_ERROR
+        "gabbaboy_${GABBABOY_ORACLE_ROUTE}_battery_oracle_controls: injected ${kind} refusal failure omitted its diagnostic\n${refusal_failure_output}")
+    endif()
+    string(FIND "${refusal_failure_output}"
+      "gabbaboy_source_battery_refusals:" refusal_success_marker)
+    if(NOT refusal_success_marker EQUAL -1)
+      message(FATAL_ERROR
+        "gabbaboy_${GABBABOY_ORACLE_ROUTE}_battery_oracle_controls: injected ${kind} refusal failure emitted the success marker\n${refusal_failure_output}")
+    endif()
+  endforeach()
+
   message(STATUS
-    "gabbaboy_${GABBABOY_ORACLE_ROUTE}_battery_oracle_controls: route=${GABBABOY_ORACLE_ROUTE} wrong=progress,tail,identity ordinary-mismatch=1")
+    "gabbaboy_${GABBABOY_ORACLE_ROUTE}_battery_oracle_controls: route=${GABBABOY_ORACLE_ROUTE} wrong=progress,tail,identity ordinary-mismatch=1 refusal-failures=copy-import,replacement-matrix")
   return()
 endif()
 
