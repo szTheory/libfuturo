@@ -222,7 +222,8 @@ fi
 mv "$stage_prefix" "$moved_prefix"
 
 for file in CMakeLists.txt gabbaboy_session.c gabbaboy_fixture.h \
-    gabbaboy_oracle.h nesturbator_save_fixture.h; do
+    gabbaboy_oracle.h gabbaboy_mbc5_fixture.h \
+    gabbaboy_mbc5_oracle.h nesturbator_save_fixture.h; do
   cp "$script_dir/$file" "$consumer_source/$file"
 done
 cp "$root_dir/cmake/ExpectGabbaBoySaveRestart.cmake" \
@@ -231,8 +232,10 @@ cp "$root_dir/cmake/ExpectGabbaBoyOracleFailure.cmake" \
   "$consumer_source/ExpectGabbaBoyOracleFailure.cmake"
 cp "$root_dir/LICENSE" "$consumer_source/fixture-license.txt"
 fixture_provenance_sha=$(shasum -a 256 "$consumer_source/gabbaboy_fixture.h" | awk '{print $1}')
+mbc5_fixture_provenance_sha=$(shasum -a 256 "$consumer_source/gabbaboy_mbc5_fixture.h" | awk '{print $1}')
 fixture_license_sha=$(shasum -a 256 "$consumer_source/fixture-license.txt" | awk '{print $1}')
 if [ "$fixture_provenance_sha" != "$(shasum -a 256 "$script_dir/gabbaboy_fixture.h" | awk '{print $1}')" ] ||
+   [ "$mbc5_fixture_provenance_sha" != "$(shasum -a 256 "$script_dir/gabbaboy_mbc5_fixture.h" | awk '{print $1}')" ] ||
    [ "$fixture_license_sha" != "$(shasum -a 256 "$root_dir/LICENSE" | awk '{print $1}')" ]; then
   echo 'gabbaboy relocation: staged fixture provenance or license identity changed' >&2
   exit 4
@@ -346,8 +349,8 @@ printf 'battery_fixture_bytes=32768\nbattery_fixture_sha256=sha256:6a390ee39a3a8
   >> "$report_tmp"
 printf 'mbc5_fixture_bytes=32768\nmbc5_fixture_sha256=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197\n' \
   >> "$report_tmp"
-printf 'mbc5_fixture_provenance_ref=tests/installed-consumer/gabbaboy_fixture.h\nmbc5_fixture_provenance_sha256=sha256:%s\n' \
-  "$fixture_provenance_sha" >> "$report_tmp"
+printf 'mbc5_fixture_provenance_ref=tests/installed-consumer/gabbaboy_mbc5_fixture.h\nmbc5_fixture_provenance_sha256=sha256:%s\n' \
+  "$mbc5_fixture_provenance_sha" >> "$report_tmp"
 printf 'fixture_license=Apache-2.0\nfixture_license_sha256=sha256:%s\n' \
   "$fixture_license_sha" >> "$report_tmp"
 printf 'battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_behavior_revision=2\n' \
