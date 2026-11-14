@@ -894,6 +894,46 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass"
     TIMEOUT 30)
+  add_test(NAME gabbaboy_source_mbc5_save_restart
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=mbc5
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectGabbaBoySaveRestart.cmake")
+  file(APPEND "${_required_tests}" "gabbaboy_source_mbc5_save_restart\n")
+  file(APPEND "${_required_targets}" "gabbaboy_source_consumer\n")
+  set_tests_properties(gabbaboy_source_mbc5_save_restart PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_mbc5_save_restart: fixture-digest=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197 writer-pid=[0-9]+ restorer-pid=[0-9]+ writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
+    TIMEOUT 90)
+  add_test(NAME gabbaboy_source_mbc5_save_envelope_refusals
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=mbc5
+      -DGABBABOY_SAVE_TEST_MODE=refusals
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectGabbaBoySaveRestart.cmake")
+  file(APPEND "${_required_tests}"
+    "gabbaboy_source_mbc5_save_envelope_refusals\n")
+  file(APPEND "${_required_targets}" "gabbaboy_source_consumer\n")
+  set_tests_properties(gabbaboy_source_mbc5_save_envelope_refusals PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_source_mbc5_save_oracle_controls
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=mbc5
+      -DGABBABOY_SAVE_TEST_MODE=oracle-controls
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectGabbaBoySaveRestart.cmake")
+  file(APPEND "${_required_tests}"
+    "gabbaboy_source_mbc5_save_oracle_controls\n")
+  file(APPEND "${_required_targets}" "gabbaboy_source_consumer\n")
+  set_tests_properties(gabbaboy_source_mbc5_save_oracle_controls PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass"
+    TIMEOUT 30)
   add_required_consumer_test(gabbaboy_source_input_stop
     gabbaboy_source_consumer --input-stop)
   set_tests_properties(gabbaboy_source_input_stop PROPERTIES
