@@ -10,13 +10,13 @@ Requirements for milestone v1.3. Each maps to one roadmap phase.
 
 ### Profile and content
 
-- [ ] **PROFILE-08**: A consumer can query the existing `gabbaboy-dmg-v1` / `gabbaboy-dmg-default` profile and learn its MBC5 battery-media capability, exact supported topology, media ownership, and unchanged public API/ABI contract.
-- [ ] **CONTENT-02**: The DMG profile accepts one generated 32 KiB MBC5 type `$1B` cartridge with 8 KiB RAM (ROM-size code `$00`, RAM-size code `$02`) and rejects other MBC5 types/geometries without replacing the active guest.
+- [x] **PROFILE-08**: A consumer can query the existing `gabbaboy-dmg-v1` / `gabbaboy-dmg-default` profile and learn its MBC5 battery-media capability, exact supported topology, media ownership, and unchanged public API/ABI contract.
+- [x] **CONTENT-02**: The DMG profile accepts one generated 32 KiB MBC5 type `$1B` cartridge with 8 KiB RAM (ROM-size code `$00`, RAM-size code `$02`) and rejects other MBC5 types/geometries without replacing the active guest.
 
 ### Public media operations
 
-- [ ] **MEDIA-03**: For the selected MBC5 cartridge, `lf_copy_media` returns an independent caller-owned copy of exactly 8,192 battery bytes, a mapper-specific media identity, exact extent, and profile-defined guest generation; ROM-only behavior remains unchanged.
-- [ ] **MEDIA-04**: `lf_import_media` accepts only the selected MBC5 identity and exact extent, validates before mutation, preserves live guest/media and caller outputs on refusal, and remains limited to the established pre-advance import boundary.
+- [x] **MEDIA-03**: For the selected MBC5 cartridge, `lf_copy_media` returns an independent caller-owned copy of exactly 8,192 battery bytes, a mapper-specific media identity, exact extent, and profile-defined guest generation; ROM-only behavior remains unchanged.
+- [x] **MEDIA-04**: `lf_import_media` accepts only the selected MBC5 identity and exact extent, validates before mutation, preserves live guest/media and caller outputs on refusal, and remains limited to the established pre-advance import boundary.
 
 ### Host-owned save and restart
 
@@ -53,10 +53,10 @@ Populated by the v1.3 roadmap after phase creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PROFILE-08 | Phase 4 | Pending |
-| CONTENT-02 | Phase 4 | Pending |
-| MEDIA-03 | Phase 4 | Pending |
-| MEDIA-04 | Phase 4 | Pending |
+| PROFILE-08 | Phase 4 | Complete |
+| CONTENT-02 | Phase 4 | Complete |
+| MEDIA-03 | Phase 4 | Complete |
+| MEDIA-04 | Phase 4 | Complete |
 | SAVE-04 | Phase 4 | Pending |
 | SAVE-05 | Phase 4 | Pending |
 | SAVE-06 | Phase 4 | Pending |
