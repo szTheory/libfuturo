@@ -19,6 +19,16 @@ function(require_text relative_path marker description)
   endif()
 endfunction()
 
+function(require_absent_text relative_path marker description)
+  require_file("${relative_path}" "${description}")
+  file(READ "${_project_root}/${relative_path}" _content)
+  string(FIND "${_content}" "${marker}" _marker_index)
+  if(NOT _marker_index EQUAL -1)
+    message(FATAL_ERROR
+      "contract traceability: ${description} still contains '${marker}'")
+  endif()
+endfunction()
+
 function(require_row_excludes relative_path row_marker description)
   require_file("${relative_path}" "${description}")
   file(READ "${_project_root}/${relative_path}" _content)
@@ -171,6 +181,20 @@ if(_gabbaboy_ctest_inventory STREQUAL "" OR
 endif()
 require_text("scripts/check.sh" "-DLIBFUTURO_SOURCE_DIR=$ROOT_DIR"
   "GabbaBoy fixture provenance resolves against the source checkout")
+foreach(_route IN ITEMS source installed)
+  require_text("cmake/ValidateGabbaBoyResults.cmake"
+    "gabbaboy_${_route}_save_envelope_refusals|gabbaboy_source_save_failure_writer:"
+    "${_route} failed-save marker is attributed to the envelope/refusal test")
+  require_text("cmake/ValidateGabbaBoyResults.cmake"
+    "gabbaboy_${_route}_save_envelope_refusals|gabbaboy_source_save_recovery:"
+    "${_route} recovery marker is attributed to the envelope/refusal test")
+  require_absent_text("cmake/ValidateGabbaBoyResults.cmake"
+    "gabbaboy_${_route}_save_restart|gabbaboy_source_save_failure_writer:"
+    "${_route} failed-save marker attribution")
+  require_absent_text("cmake/ValidateGabbaBoyResults.cmake"
+    "gabbaboy_${_route}_save_restart|gabbaboy_source_save_recovery:"
+    "${_route} recovery marker attribution")
+endforeach()
 
 foreach(_obligation IN LISTS _obligations)
   foreach(_path IN ITEMS
