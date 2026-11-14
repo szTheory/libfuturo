@@ -84,6 +84,8 @@ foreach(_path IN ITEMS
     tests/installed-consumer/gabbaboy_session.c
     tests/installed-consumer/gabbaboy_fixture.h
     tests/installed-consumer/gabbaboy_oracle.h
+    tests/installed-consumer/gabbaboy_mbc5_fixture.h
+    tests/installed-consumer/gabbaboy_mbc5_oracle.h
     tests/installed-consumer/gabbaboy_disabled.c
     tests/installed-consumer/relocate-gabbaboy.sh)
   require_file("${_path}" "GabbaBoy public-route reference target")
@@ -135,6 +137,40 @@ require_text("tests/gabbaboy_disabled.c" "gabbaboy-dmg-v1"
 require_text("cmake/ExpectGabbaBoyOracleFailure.cmake"
   "gabbaboy_oracle_mismatch: kind="
   "specific GabbaBoy wrong-oracle failure marker")
+require_text("cmake/ExpectGabbaBoySaveRestart.cmake"
+  "set(save_fixture_command --emit-mbc5-battery-fixture)"
+  "MBC5 save fixture command")
+require_text("tests/installed-consumer/gabbaboy_session.c"
+  "--emit-mbc5-battery-fixture" "MBC5 fixture emission command")
+require_text("cmake/ExpectGabbaBoyPackage.cmake"
+  "gabbaboy_mbc5_fixture.h gabbaboy_mbc5_oracle.h"
+  "MBC5 package consumer fixture staging")
+file(READ "${_project_root}/CMakeLists.txt" _gabbaboy_cmake_tests)
+string(REGEX MATCH
+  "gabbaboy_installed_consumer: route=installed tests=([0-9]+) result=pass"
+  _gabbaboy_ctest_inventory "${_gabbaboy_cmake_tests}")
+set(_gabbaboy_ctest_count "${CMAKE_MATCH_1}")
+file(READ
+  "${_project_root}/tests/installed-consumer/relocate-gabbaboy.sh"
+  _gabbaboy_relocation)
+string(REGEX MATCH "installed_tests=([0-9]+)" _gabbaboy_report_inventory
+  "${_gabbaboy_relocation}")
+set(_gabbaboy_report_count "${CMAKE_MATCH_1}")
+file(READ "${_project_root}/scripts/check.sh" _gabbaboy_check)
+string(REGEX MATCH
+  "gabbaboy_installed_consumer: route=installed tests=([0-9]+) result=pass"
+  _gabbaboy_check_inventory "${_gabbaboy_check}")
+set(_gabbaboy_check_count "${CMAKE_MATCH_1}")
+if(_gabbaboy_ctest_inventory STREQUAL "" OR
+    _gabbaboy_report_inventory STREQUAL "" OR
+    _gabbaboy_check_inventory STREQUAL "" OR
+    NOT _gabbaboy_ctest_count STREQUAL _gabbaboy_report_count OR
+    NOT _gabbaboy_ctest_count STREQUAL _gabbaboy_check_count)
+  message(FATAL_ERROR
+    "contract traceability: installed GabbaBoy test inventory differs across CTest, check.sh, and relocation report")
+endif()
+require_text("scripts/check.sh" "-DLIBFUTURO_SOURCE_DIR=$ROOT_DIR"
+  "GabbaBoy fixture provenance resolves against the source checkout")
 
 foreach(_obligation IN LISTS _obligations)
   foreach(_path IN ITEMS
