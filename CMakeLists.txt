@@ -1004,7 +1004,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_installed_consumer PROPERTIES
     LABELS "gabbaboy-installed"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_installed_consumer: route=installed tests=11 result=pass"
+      "gabbaboy_installed_consumer: route=installed tests=16 result=pass"
     TIMEOUT 1200
     RUN_SERIAL TRUE)
 
@@ -1055,7 +1055,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(verification_identity_fields PROPERTIES
     LABELS "gabbaboy-evidence"
     PASS_REGULAR_EXPRESSION
-      "verification_identity_fields_controls: missing,duplicate,malformed=rejected result=pass"
+      "verification_identity_fields_controls: missing,duplicate,malformed-battery,malformed-gabbaboy=rejected result=pass"
     TIMEOUT 30)
 endif()
 

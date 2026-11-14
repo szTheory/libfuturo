@@ -779,7 +779,7 @@ gabbaboy_source_mbc5_save_restart|gabbaboy_source_mbc5_save_failure: pre-rename=
 gabbaboy_source_mbc5_save_envelope_refusals|gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass
 gabbaboy_source_mbc5_save_oracle_controls|gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass
 gabbaboy_cumulative_overflow|gabbaboy_cumulative_overflow: rejected-before-core result=pass
-gabbaboy_installed_consumer|gabbaboy_installed_consumer: route=installed tests=14 result=pass
+gabbaboy_installed_consumer|gabbaboy_installed_consumer: route=installed tests=16 result=pass
 gabbaboy_package_modes|gabbaboy_package_modes: fresh-default=off,unacquired,unlinked enabled=pipe,space redirect,foreign-dir=ignored result=pass
 gabbaboy_package_controls|gabbaboy_package_controls: missing-archive,missing-config,source-override,tampered-origin,revision,worktree rejected result=pass
 gabbaboy_result_controls|gabbaboy_result_controls: valid and reindexed pairs accepted; malformed, missing, failed and substituted evidence rejected result=pass
@@ -835,6 +835,7 @@ cmake \
   "-DGABBABOY_INSTALLED_ROOT=$GABBABOY_INSTALLED_ROOT" \
   "-DGABBABOY_EXPECTED_SOURCE_COMMIT=$GABBABOY_EXPECTED_SOURCE_COMMIT" \
   "-DGABBABOY_EXPECTED_SOURCE_FINGERPRINT=$GABBABOY_EXPECTED_SOURCE_FINGERPRINT" \
+  "-DLIBFUTURO_SOURCE_DIR=$ROOT_DIR" \
   "-DRESULT_OUTPUT=$REQUIRED_RESULTS" \
   "-DRESULT_BASE_DIR=$BUILD_DIR" \
   "-DPRIVATE_ROOT=$ROOT_DIR" \
