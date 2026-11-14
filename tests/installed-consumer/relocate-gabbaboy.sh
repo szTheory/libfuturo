@@ -226,6 +226,12 @@ for file in CMakeLists.txt gabbaboy_session.c gabbaboy_fixture.h \
     gabbaboy_mbc5_oracle.h nesturbator_save_fixture.h; do
   cp "$script_dir/$file" "$consumer_source/$file"
 done
+for required_header in gabbaboy_mbc5_fixture.h gabbaboy_mbc5_oracle.h; do
+  if [ ! -s "$consumer_source/$required_header" ]; then
+    echo "gabbaboy relocation: staged consumer source is missing $required_header" >&2
+    exit 4
+  fi
+done
 cp "$root_dir/cmake/ExpectGabbaBoySaveRestart.cmake" \
   "$consumer_source/ExpectGabbaBoySaveRestart.cmake"
 cp "$root_dir/cmake/ExpectGabbaBoyOracleFailure.cmake" \
