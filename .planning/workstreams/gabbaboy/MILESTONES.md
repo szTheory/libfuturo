@@ -2,7 +2,11 @@
 
 ## Active
 
-No GabbaBoy milestone is active. Promote another profile or capability only when the shared product roadmap identifies a concrete user outcome.
+### v1.3 — DMG MBC5 Battery-Backed Save Persistence (Planning)
+
+Phase 4 is planned as four sequential slices: public MBC5 media behavior, host-owned save/restart, relocated installed evidence, then compatibility/docs and canonical local checks. The selected scope is one generated `$1B` / 32 KiB ROM / 8 KiB RAM fixture on local macOS arm64. The committed source baseline remains MBC1/ROM-only; the shared CGB implementation edits remain dirty and outside this milestone.
+
+See the active [requirements](REQUIREMENTS.md), [roadmap](ROADMAP.md), and [Phase 4 plans](phases/04-dmg-mbc5-battery-save-consumer-proof/).
 
 ## Completed
 

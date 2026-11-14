@@ -16,6 +16,7 @@ Qualify one generated 32 KiB DMG MBC5 cartridge (type `$1B`, ROM-size code `$00`
 
 ### Profile and content
 - Keep `gabbaboy-dmg-v1` / `gabbaboy-dmg-default`, the GabbaBoy v0.3.0 pin, optional/default-off packaging, and the public API/ABI unchanged.
+- Increment the DMG profile's existing `behavior_revision` from 2 to 3 to identify the added MBC5 battery behavior; keep `api_revision` at 1 and preserve public struct/enum layouts and MBC1 behavior.
 - Accept only the selected generated DMG MBC5 `$1B` fixture with 32 KiB ROM and 8 KiB RAM; refuse unsupported MBC5 types/geometries without replacing the active guest.
 - Report the selected profile's bounded battery-media capability, exact topology, and caller ownership.
 

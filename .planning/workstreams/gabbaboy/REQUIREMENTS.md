@@ -53,8 +53,19 @@ Populated by the v1.3 roadmap after phase creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| PROFILE-08 | Phase 4 | Pending |
+| CONTENT-02 | Phase 4 | Pending |
+| MEDIA-03 | Phase 4 | Pending |
+| MEDIA-04 | Phase 4 | Pending |
+| SAVE-04 | Phase 4 | Pending |
+| SAVE-05 | Phase 4 | Pending |
+| SAVE-06 | Phase 4 | Pending |
+| CONS-04 | Phase 4 | Pending |
+| COMPAT-04 | Phase 4 | Pending |
+| CI-03 | Phase 4 | Pending |
+| DOC-04 | Phase 4 | Pending |
 
-**Coverage:** 10 requirements; phase mapping pending.
+**Coverage:** 11/11 v1 requirements mapped exactly once to Phase 4; no orphans or duplicates.
 
 ## Research Basis
 

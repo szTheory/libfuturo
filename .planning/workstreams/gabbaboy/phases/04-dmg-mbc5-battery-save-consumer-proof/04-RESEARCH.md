@@ -20,7 +20,7 @@
 
 The committed adapter accepts ROM-only DMG type `$00` and MBC1 battery type `$03`; its existing media handlers retain an 8,192-byte extent, generation baseline, and mapper-specific MBC1 identity. The pinned GabbaBoy v0.3.0 source exposes caller-buffered battery size/copy/import/generation functions and documents MBC5 `$1B` with the selected 32 KiB/8 KiB topology. This supports an adapter and consumer extension without a dependency update or public API change, but does not establish LibFuturo MBC5 support until the source and relocated installed routes pass.
 
-Repository HEAD is `1901c0a` at research time. The previously committed v1.2 source has the MBC1 route; the shared working tree also has uncommitted CGB adapter, dispatcher, fixture, consumer, and CMake changes. Those changes overlap files Phase 4 is likely to extend and cannot be treated as baseline. Keep the MBC5 change separable from those hunks, stage only Phase 4 changes, and bind qualification to committed source. If file-level overlap prevents a clean source attribution, qualify the MBC5 patch against a clean copy of the committed baseline and then merge only the isolated MBC5 changes into the shared tree; do not clean, reset, stash, or stage the dirty CGB work.
+Repository HEAD is `1901c0a` at research time. The previously committed v1.2 source has the MBC1 route; the shared working tree also has uncommitted CGB adapter, dispatcher, fixture, consumer, and CMake changes. Those changes overlap files Phase 4 will extend and cannot be treated as baseline. The resolved GSD configuration runs executors sequentially in this shared checkout. Preserve every dirty change, stage only MBC5 hunks from shared files, inspect the staged diff, and bind qualification to a clean temporary clone at the resulting commit. Never clean, reset, stash, or stage the dirty CGB work.
 
 No tests were run for this research record. The existing v1.2 source and API 8 route measurements are historical baselines, not Phase 4 verification.
 </research_summary>
@@ -44,6 +44,7 @@ No tests were run for this research record. The existing v1.2 source and API 8 r
 ## Identity, Generation, and Persistence
 
 - MBC1 and MBC5 both expose 8 KiB but represent different cartridge mappings. Keep the committed MBC1 identity for compatibility and add an explicit MBC5 identity. This is an accepted additive identity choice; reconsider generalization only if another mapper or a consumer requirement demands one normalized identity.
+- The DMG profile currently reports API revision 1 / behavior revision 2. Adding a supported cartridge behavior increments only `behavior_revision` to 3; public API/ABI and the existing profile/configuration IDs remain unchanged.
 - Keep `lf_profile.media_extent_bytes` content-dependent at zero. For loaded `$1B`, report exactly 8,192 bytes through `lf_copy_media`.
 - Subtract the native generation at load from current GabbaBoy generation. `guest_generation` is a guest media change token, not host durability or save revision.
 - Validate the host record's content/profile/configuration/media identity/extent/payload before import; import before any positive guest advance. Preserve the existing pre-rename injection as orderly replacement recovery only.
@@ -54,7 +55,7 @@ No tests were run for this research record. The existing v1.2 source and API 8 r
 <fixture_and_evidence>
 ## Fixture and Evidence
 
-Use a separate generated 32,768-byte image with `$0147=$1B`, `$0148=$00`, `$0149=$02`, valid header checksum, recorded generation provenance/license, and SHA-256. Expected battery bytes must come from an independent literal oracle, including the complete erased tail and guest-written progress; do not derive expected bytes through GabbaBoy's copy/export API. Keep the existing MBC1 fixture and digest stable.
+Use a separate generated 32,768-byte image with `$0147=$1B`, `$0148=$00`, `$0149=$02`, valid header checksum, recorded generation provenance/license, and SHA-256. The fixture builder and ROM content are project-authored under repository Apache-2.0 `LICENSE` (`cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`); the image contains no third-party/game/boot-ROM bytes. Bind the fixture-source digest, generated image digest, provenance record hash, license identifier, and license-file digest in both route reports and validators. Expected battery bytes must come from an independent literal oracle, including the complete erased tail and guest-written progress; do not derive expected bytes through GabbaBoy's copy/export API. Keep the existing MBC1 fixture and digest stable.
 
 Source and installed consumers should each establish erased state, guest-written bytes, a stable independent full-span copy, exact identity/extent/generation, wrong identity/extent refusal without mutation, import before positive advance in a fresh process, a second literal checkpoint, malformed-envelope refusal before import, and pre-rename recovery of the previous complete record. The relocated process must use the moved install and staged consumer artifacts while checkout/build paths are denied using the established per-process mechanism, never permission changes on live paths.
 </fixture_and_evidence>
@@ -70,19 +71,19 @@ Source and installed consumers should each establish erased state, guest-written
 
 ### Proposed route commands
 
-- Focused source: `ctest --test-dir build/check --output-on-failure -R '^gabbaboy_source_(session|battery_media|battery_refusals|save_restart|save_envelope_refusals|battery_oracle_controls)$'` after configuring/building the opt-in tree.
-- Relocated installed consumer: run the registered `gabbaboy_installed_*` CTest cases after the focused source checks; the plan must name the exact registered selection and expected result markers.
+- Focused source: configure `build/gabbaboy-v13-phase4` with the local macOS arm64 Clang/SDK and both pinned cores enabled, then run exact `gabbaboy_source_mbc5_*` selectors with `--no-tests=error`.
+- Relocated installed consumer: `gabbaboy_installed_mbc5_media`, `gabbaboy_installed_mbc5_refusals`, `gabbaboy_installed_mbc5_save_restart`, `gabbaboy_installed_mbc5_save_envelope_refusals`, and `gabbaboy_installed_mbc5_oracle_controls`; require per-row `installed_test_result=<test>|passed` markers.
 - Canonical local route: `bash scripts/check.sh`, followed only after it exits successfully by `bash scripts/check-muhtari-api8.sh`.
 
 These are proposed checks, not run for this research record. The planner must verify test names against the current committed CMake route and give every runnable plan command an observable failure condition.
 </validation_architecture>
 
 <open_questions>
-## Open Questions for Planning
+## Planning Resolutions
 
-- Does the current host save envelope already accept mapper-specific media identities without a format change? Verify its implementation before selecting a change.
-- What is the smallest clean source-attribution procedure when Phase 4 edits overlap the existing dirty CGB hunks? The plan must keep the main shared worktree untouched by cleanup and stage only MBC5 changes.
-- Which exact CTest names and report markers can be added without treating dirty CGB tests as the MBC5 baseline?
+1. **Host envelope identity:** The envelope has a fixed 48-byte media-identity field, but `gabbaboy_session.c` currently validates the MBC1 string through a constant. Parameterize the consumer-side expected identity and use `gabbaboy-dmg-mbc5-battery-v1` for MBC5. Keep envelope version 1, field widths, checksum layout, and MBC1 behavior unchanged; this is no public save format.
+2. **Dirty source attribution:** `workflow.use_worktrees=false` is the resolved GSD setting, so phase tasks run sequentially in the shared checkout. Use a new focused build path, preserve all dirty edits, stage only MBC5 hunks from mixed files, inspect the staged diff before each commit, and stop if a mixed CGB hunk cannot be separated safely. After the MBC5 commit, verify the exact source identity in a temporary clean clone. Do not clean/reset/stash the shared checkout, and do not change checkout/build permissions.
+3. **Test names and result markers:** Required source tests are `gabbaboy_source_mbc5_profile`, `gabbaboy_source_mbc5_admission`, `gabbaboy_source_mbc5_media`, `gabbaboy_source_mbc5_refusals`, `gabbaboy_source_mbc5_save_restart`, `gabbaboy_source_mbc5_save_envelope_refusals`, and `gabbaboy_source_mbc5_save_oracle_controls`. Required installed rows add the `gabbaboy_installed_mbc5_` prefix for media, refusals, save restart, save-envelope refusals, and oracle controls. Core markers include exact media identity/extent/load-relative generation (`generation=0,1,2 import=changed+1`), refusal preservation, separate writer/restorer process identity, and oversized-envelope rejection. Each installed row records `installed_test_result=<exact-CTest-name>|passed` and is attributed to its own CTest section.
 </open_questions>
 
 <sources>

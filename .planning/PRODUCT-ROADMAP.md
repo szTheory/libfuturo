@@ -118,7 +118,7 @@ The optional/default-off GabbaBoy DMG profile now qualifies one generated MBC1 t
 
 ## Immediate
 
-### GabbaBoy v1.3 — DMG MBC5 battery-backed save persistence — selected 2026-11-13
+### GabbaBoy v1.3 — DMG MBC5 battery-backed save persistence — selected 2026-11-14
 
 Extend the completed DMG save route to one generated 32 KiB MBC5 type `$1B` cartridge with 8 KiB battery RAM through the existing public media-copy/import API. Prove the exact image extent and identity, save guest-written bytes, restore before guest execution in a fresh process, and continue from an independent fixture oracle through source and relocated-installed consumers. This is project-owned, needs no Muhtari capability, and does not depend on the pending Nesturbulator receipt, Linux/hosted source-ref, Firefox one-attempt, or macOS signing/notarization gates. Treat MBC5 RAM as unqualified until this route passes; make no general MBC5, broader game, CGB battery, RTC, snapshot, ABI, or release claim. The local evidence target remains macOS arm64. No CI topology change is indicated by current timings. The [v1.2 requirements archive](workstreams/gabbaboy/milestones/v1.2-REQUIREMENTS.md) records MBC5 as deferred.
 

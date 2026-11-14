@@ -2,13 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v1.3
 milestone_name: GabbaBoy DMG MBC5 Battery-Backed Save Persistence
+current_phase: 4
+current_phase_name: DMG MBC5 Battery Save Consumer Proof
 status: planning
-last_updated: "2026-11-14T05:11:33.649Z"
+stopped_at: Four-wave plan complete; implementation is next
+last_updated: "2026-11-14T06:30:26.399Z"
 last_activity: 2026-11-14
+last_activity_desc: independent Phase 4 plan check passed
+state_head: 37b94e4628aa3f8d8d3c5b375f00889d43c64d94
 progress:
-  total_phases: 0
+  total_phases: 1
   completed_phases: 0
-  total_plans: 0
+  total_plans: 4
   completed_plans: 0
   percent: 0
 ---
@@ -20,14 +25,14 @@ progress:
 See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), the completed [v1.2 context](milestones/v1.2-MILESTONE-CONTEXT.md), [requirements](milestones/v1.2-REQUIREMENTS.md), [roadmap](milestones/v1.2-ROADMAP.md), and [audit](milestones/v1.2-MILESTONE-AUDIT.md). Earlier profile milestones remain archived in [v1.1](milestones/v1.1-ROADMAP.md) and [v1.0](milestones/v1.0-ROADMAP.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Open the next GabbaBoy milestone for DMG MBC5 battery-backed save persistence.
+**Current focus:** Deliver the v1.3 DMG MBC5 battery-backed save journey through source and relocated-installed consumers on local macOS arm64.
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-11-14 — Milestone v1.3 started
+Phase: 4 (DMG MBC5 Battery Save Consumer Proof) — READY TO EXECUTE
+Plan: Four plans (04-01 through 04-04)
+Status: Four-wave plan checked; ready to execute
+Last activity: 2026-11-14 — independent Phase 4 plan check passed
 
 
 ## Performance Metrics
@@ -80,9 +85,18 @@ The completed Phase 2 metrics and evidence remain in the v1.1 archive; they are 
 - Use short focused preflights before long background native checks. Never change live checkout/build permissions for isolation; retain the per-process deny/scratch approach and native host cleanup rules.
 - Source and installed evidence will be local macOS arm64 only. Hosted/other-platform, CGB persistence, RTC, snapshots, broad game/hardware, crash/power-loss, release/tag/publication, and sibling-repository operations remain outside this milestone.
 
+### v1.3 accepted scope and constraints
+
+- Qualify one generated 32 KiB DMG MBC5 type `$1B` cartridge with 8 KiB battery RAM through existing `lf_copy_media` / `lf_import_media` APIs and source plus relocated installed consumers. Map all eleven v1.3 requirements to the single vertical Phase 4.
+- Keep the existing GabbaBoy v0.3.0 pin, optional/default-off packaging, public API/ABI, dependency surface, and CI topology. Preserve ROM-only and MBC1 `$03` behavior, API 7/default-off, and Muhtari API 8 NTSC/PAL regressions.
+- Keep save envelope and durable acknowledgment host-owned. Validate identity, geometry, and payload before import; import before positive guest advance. A controlled pre-rename failure supports only orderly replacement recovery, not crash or power-loss claims.
+- Run short fixture/load/media preflights before the several-minute canonical check. Preserve per-process isolation; never change live checkout/build permissions.
+- The pre-existing uncommitted CGB implementation diff is not committed baseline and is outside v1.3. Do not modify it or include it in v1.3 artifacts or commits. Evidence must identify committed source independently of that diff.
+- Local macOS arm64 is the sole target. Other MBC5 topologies, rumble, CGB battery media, snapshots, hardware/retail-game/broad compatibility, hosted/other-platform qualification, new CI jobs/dependencies, speculative optimization, and sibling-repository operations remain out of scope.
+
 ### Pending Todos
 
-- No v1.2 closeout tasks remain. Select future work from [PRODUCT-ROADMAP.md](../../PRODUCT-ROADMAP.md) when a concrete project-owned outcome is available.
+- Execute Phase 4 plans 04-01 through 04-04. Run the short fixture/load/media and installed preflights before the canonical local route.
 
 ### Blockers/Concerns
 
@@ -100,17 +114,17 @@ The completed Phase 2 metrics and evidence remain in the v1.1 archive; they are 
 
 ## Session Continuity
 
-Last session: 2026-11-14T04:18:00Z
-Stopped at: v1.2 archive checkpoint committed; MBC5 selected as the next unblocked GabbaBoy outcome
-Resume file: milestones/v1.2-MILESTONE-AUDIT.md
-**Next actor:** The workstream owner opens the next milestone for the selected DMG MBC5 battery-save consumer route.
-**Next command:** `$gsd-new-milestone --ws gabbaboy` — define the next milestone's requirements and roadmap for one generated MBC5 battery-backed save route.
-**Context durability:** The v1.2 audit, context, requirements, roadmap, and phase evidence are archived in commit `599b544`. The active requirements file is removed after the archive checkpoint. The shared tree remains dirty; no cleanup or reset was performed.
+Last session: 2026-11-14 — Phase 4 plan check passed
+Stopped at: Four-wave plan complete; implementation is next
+Resume file: phases/04-dmg-mbc5-battery-save-consumer-proof/04-01-PLAN.md
+**Next actor:** The phase executor begins Plan 04-01.
+**Next command:** `$gsd-execute-phase 4 --ws gabbaboy` — implement the public MBC5 media path, save/restart, installed evidence, and compatibility closeout.
+**Context durability:** The v1.2 audit and phase evidence remain archived in commit `599b544`. The v1.3 roadmap, requirements, four plans, and current position are saved in the dirty shared worktree; no unrelated changes were cleaned or reset.
 
 ## Operator Next Steps
 
 
-- Open GabbaBoy v1.3 for the selected MBC5 battery-save consumer route.
+- Plan and execute Phase 4 of GabbaBoy v1.3 for the selected DMG MBC5 battery-save consumer route.
 
 
 ## Decisions
