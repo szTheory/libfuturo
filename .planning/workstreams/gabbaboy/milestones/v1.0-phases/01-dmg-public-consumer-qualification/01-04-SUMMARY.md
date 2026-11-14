@@ -101,7 +101,7 @@ status: complete
 
 ## Verification
 
-- Relocated installed consumer: six of six checks passed in 15.04 seconds. Report: [`installed-route.report`](../../../../../build/gabbaboy/relocation-reports/libfuturo-gabbaboy-relocate.V7z2R1gh/installed-route.report).
+- Relocated installed consumer: six of six checks passed in 15.04 seconds. Report: [`installed-route.report`](evidence/plan06-canonical/installed-route.report).
 - `gabbaboy_package_modes` passed in 14.70 seconds; `gabbaboy_package_controls` passed in 26.39 seconds.
 - Seven source regressions passed in 2.12 seconds: session, input/STOP, refusals, boundaries, wrong-oracle controls, cumulative overflow, and contract traceability.
 - `sh -n tests/installed-consumer/relocate-gabbaboy.sh` and `git diff --check` passed.

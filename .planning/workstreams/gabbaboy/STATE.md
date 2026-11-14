@@ -25,14 +25,14 @@ current_phase: 3
 See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), the completed [v1.2 context](milestones/v1.2-MILESTONE-CONTEXT.md), [requirements](milestones/v1.2-REQUIREMENTS.md), [roadmap](milestones/v1.2-ROADMAP.md), and [audit](milestones/v1.2-MILESTONE-AUDIT.md). Earlier profile milestones remain archived in [v1.1](milestones/v1.1-ROADMAP.md) and [v1.0](milestones/v1.0-ROADMAP.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Select the next concrete GabbaBoy outcome from the shared product roadmap.
+**Current focus:** Open the next GabbaBoy milestone for DMG MBC5 battery-backed save persistence.
 
 ## Current Position
 
 Phase: Milestone v1.2 complete and archived
 Plan: —
-Status: Awaiting next project-owned outcome selection
-Last activity: 2026-11-13 — v1.2 audited and archived with accepted non-blocking planning debt
+Status: Next outcome selected; milestone not yet opened
+Last activity: 2026-11-13 — v1.2 archive checkpoint committed; MBC5 selected from the rolling roadmap
 
 ## Performance Metrics
 
@@ -105,16 +105,16 @@ The completed Phase 2 metrics and evidence remain in the v1.1 archive; they are 
 ## Session Continuity
 
 Last session: 2026-11-14T04:18:00Z
-Stopped at: v1.2 audit accepted and milestone files archived; next project-owned outcome not yet selected
+Stopped at: v1.2 archive checkpoint committed; MBC5 selected as the next unblocked GabbaBoy outcome
 Resume file: milestones/v1.2-MILESTONE-AUDIT.md
-**Next actor:** The workstream owner selects the next concrete LibFuturo outcome using the shared rolling product roadmap and existing external-gate records.
-**Next command:** `$gsd-progress --ws gabbaboy` — inspect the post-archive workstream and route to the next unblocked project-owned outcome.
-**Context durability:** The audit, context, requirements, roadmap, and phase evidence are preserved under `milestones/v1.2-*`. The active requirements file remains in place until its archive checkpoint is committed. The shared tree is dirty and must not be cleaned or reset.
+**Next actor:** The workstream owner opens the next milestone for the selected DMG MBC5 battery-save consumer route.
+**Next command:** `$gsd-new-milestone --ws gabbaboy` — define the next milestone's requirements and roadmap for one generated MBC5 battery-backed save route.
+**Context durability:** The v1.2 audit, context, requirements, roadmap, and phase evidence are archived in commit `599b544`. The active requirements file is removed after the archive checkpoint. The shared tree remains dirty; no cleanup or reset was performed.
 
 ## Operator Next Steps
 
 
-- Select the next project-owned outcome from the shared product roadmap before opening a new GabbaBoy milestone.
+- Open GabbaBoy v1.3 for the selected MBC5 battery-save consumer route.
 
 
 ## Decisions

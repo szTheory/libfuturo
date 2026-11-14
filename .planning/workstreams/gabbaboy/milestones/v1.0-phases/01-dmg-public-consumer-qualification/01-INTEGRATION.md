@@ -25,7 +25,7 @@
 
 - Canonical GabbaBoy reports: [`source-route.report`](evidence/plan06-canonical/source-route.report), [`installed-route.report`](evidence/plan06-canonical/installed-route.report), their `*-report-identity.txt` files, [`required-results.tsv`](evidence/plan06-canonical/required-results.tsv), [`ctest-results.junit.xml`](evidence/plan06-canonical/ctest-results.junit.xml), and [`ctest-output.log`](evidence/plan06-canonical/ctest-output.log). Report SHA-256 values are `5bd1e90c…` and `073e2a8f…`.
 - API 8 regression: [`source-route.report`](evidence/plan06-api8/source-route.report), [`installed-route.report`](evidence/plan06-api8/installed-route.report), both JUnit records, and [`required-results.tsv`](evidence/plan06-api8/required-results.tsv).
-- Fixture provenance and literal expectations: [`tests/fixtures/gabbaboy/README.md`](../../../../../tests/fixtures/gabbaboy/README.md). Profile contract and explicit exclusions: [`docs/gabbaboy-profile.md`](../../../../../docs/gabbaboy-profile.md).
+- Fixture provenance and literal expectations: [`tests/fixtures/gabbaboy/README.md`](../../../../../../tests/fixtures/gabbaboy/README.md). Profile contract and explicit exclusions: [`docs/gabbaboy-profile.md`](../../../../../../docs/gabbaboy-profile.md).
 - Qualification is local macOS arm64 only. The canonical manifest marks hosted qualification unsupported for this selected profile; Linux, Windows, browser, hardware, broad retail-game compatibility, and software release are not established by these records.
 
 ## Evidence tooling debt

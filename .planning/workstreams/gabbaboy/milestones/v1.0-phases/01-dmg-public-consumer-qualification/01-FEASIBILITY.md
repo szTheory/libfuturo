@@ -6,7 +6,7 @@
 
 - Upstream: `https://github.com/szTheory/gabbaboy.git`, version 0.3.0, commit `a3f3390451f9a893aa47475f15a722ada86daaa6`, clean fetched source tree.
 - Platform: Darwin 25.6.0, arm64; Apple Clang 21.0.0; macOS SDK 26.5; CMake 4.4.3.
-- Fixture source: `tests/installed-consumer/gabbaboy_fixture.h`; independent literals: `tests/installed-consumer/gabbaboy_oracle.h`; image hashes and derivations: [`tests/fixtures/gabbaboy/README.md`](../../../../../tests/fixtures/gabbaboy/README.md).
+- Fixture source: `tests/installed-consumer/gabbaboy_fixture.h`; independent literals: `tests/installed-consumer/gabbaboy_oracle.h`; image hashes and derivations: [`tests/fixtures/gabbaboy/README.md`](../../../../../../tests/fixtures/gabbaboy/README.md).
 - Source adapter/API declarations have not been added. Only the public GabbaBoy API is used by this probe; it does not inspect private core structs.
 
 ## Reproduction
