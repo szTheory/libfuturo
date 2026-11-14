@@ -856,6 +856,20 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed\\+1 result=pass"
     TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_source_mbc5_admission
+    gabbaboy_source_consumer --mbc5-admission)
+  set_tests_properties(gabbaboy_source_mbc5_admission PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_mbc5_admission: accepted=\\$1B/00/02 rejected=other-topology active=preserved result=pass"
+    TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_source_mbc5_refusals
+    gabbaboy_source_consumer --mbc5-refusals)
+  set_tests_properties(gabbaboy_source_mbc5_refusals PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,advance preservation=pass"
+    TIMEOUT 30)
   add_test(NAME gabbaboy_source_save_restart
     COMMAND "${CMAKE_COMMAND}"
       "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
