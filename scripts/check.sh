@@ -686,6 +686,7 @@ fi
   printf 'suite_ctest_exit=%s\nsuite_ctest_signal=%s\nsuite_ctest_timed_out=no\n' \
     "$CTEST_STATUS" "$CTEST_SIGNAL"
   source_route_tests=(
+    gabbaboy_feasibility
     gabbaboy_source_session
     gabbaboy_source_battery_media
     gabbaboy_source_battery_refusals
