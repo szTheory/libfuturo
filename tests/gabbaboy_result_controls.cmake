@@ -35,14 +35,33 @@ foreach(_producer_contract IN ITEMS
   endif()
 endforeach()
 
-string(REGEX MATCH "source_route_tests=\\(([^)]*)\\)" _source_route_block
+string(REGEX MATCHALL "source_route_tests=" _source_route_declarations
+  "${_canonical_check_script}")
+list(LENGTH _source_route_declarations _source_route_declaration_count)
+if(NOT _source_route_declaration_count EQUAL 1)
+  message(FATAL_ERROR
+    "canonical source route must have exactly one source_route_tests declaration")
+endif()
+string(REGEX MATCH "source_route_tests=[ \t]*\\(([^)]*)\\)" _source_route_block
   "${_canonical_check_script}")
 if(_source_route_block STREQUAL "")
   message(FATAL_ERROR "canonical source route test inventory is missing")
 endif()
 set(_source_route_body "${CMAKE_MATCH_1}")
-string(REGEX MATCHALL "gabbaboy_[A-Za-z0-9_]+" _produced_source_tests
-  "${_source_route_body}")
+string(REPLACE "\n" ";" _source_route_lines "${_source_route_body}")
+set(_produced_source_tests "")
+foreach(_source_route_line IN LISTS _source_route_lines)
+  string(STRIP "${_source_route_line}" _source_route_line)
+  if(_source_route_line STREQUAL "" OR _source_route_line MATCHES "^#")
+    continue()
+  endif()
+  if(_source_route_line MATCHES "^(gabbaboy_[A-Za-z0-9_]+)([ \t]+#.*)?$")
+    list(APPEND _produced_source_tests "${CMAKE_MATCH_1}")
+  else()
+    message(FATAL_ERROR
+      "canonical source route contains an unexpected inventory entry: ${_source_route_line}")
+  endif()
+endforeach()
 gabbaboy_expected_tests(source _expected_source_tests _source_markers _source_result_key)
 list(SORT _produced_source_tests)
 list(SORT _expected_source_tests)
