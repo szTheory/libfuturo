@@ -426,7 +426,7 @@ if [ "$preflight_mbc5" -eq 1 ]; then
     fi
   done
   if ! grep -Eq 'gabbaboy_source_mbc5_save_restart: fixture-digest=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197 writer-pid=[0-9]+ restorer-pid=[0-9]+ writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass' "$normalized_log" ||
-     ! grep -Fq '100% tests passed, 0 tests failed out of 2' "$normalized_log" ||
+     ! grep -Eq '100% tests passed(, 0 tests failed)? out of 2' "$normalized_log" ||
      ! grep -Fq 'isolation_stage=gabbaboy-downstream checked_paths=checkout,build availability=unavailable,unavailable result=passed' "$report_tmp"; then
     echo 'gabbaboy relocation preflight: test result, fresh-process restore, or path denial evidence is missing' >&2
     exit 5
