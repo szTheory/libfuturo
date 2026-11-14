@@ -1,49 +1,57 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.1
-milestone_name: CGB-CPU-E Profile Qualification
-current_phase: 2
-current_phase_name: CGB Public Consumer Qualification
-status: planning
-stopped_at: Phase 2 context gathered
-last_updated: "2026-11-13T04:57:02.692Z"
+milestone: v1.2
+milestone_name: GabbaBoy DMG Battery-Backed Save Persistence
+status: Awaiting next milestone
+stopped_at: Phase 3 complete — all phases complete
+last_updated: "2026-11-14T04:18:34.965Z"
 last_activity: 2026-11-13
-last_activity_desc: v1.1 roadmap maps all ten requirements to one vertical phase
-state_head: 07035dbcd3d79a31924f55f243491133048e57c8
+last_activity_desc: Milestone v1.2 completed and archived
+state_head: e8222be5793df7bbdd1fb6ef0d013995d67f715e
 progress:
   total_phases: 1
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
-  percent: 0
+  completed_phases: 1
+  total_plans: 5
+  completed_plans: 5
+  percent: 100
 workstream: gabbaboy
+current_phase: 3
 ---
 
 # Project State
 
 ## Project Reference
 
-See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), active [milestone context](MILESTONE-CONTEXT.md), [requirements](REQUIREMENTS.md), and [roadmap](ROADMAP.md). Completed DMG qualification is in the [v1.0 archive](milestones/v1.0-ROADMAP.md).
+See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), the completed [v1.2 context](milestones/v1.2-MILESTONE-CONTEXT.md), [requirements](milestones/v1.2-REQUIREMENTS.md), [roadmap](milestones/v1.2-ROADMAP.md), and [audit](milestones/v1.2-MILESTONE-AUDIT.md). Earlier profile milestones remain archived in [v1.1](milestones/v1.1-ROADMAP.md) and [v1.0](milestones/v1.0-ROADMAP.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.1 Phase 2 will qualify the CGB-CPU-E software profile through source and relocated installed consumers on local macOS arm64. The accumulated implementation notes below describe completed v1.0 DMG work; they are historical, not CGB qualification.
+**Current focus:** Select the next concrete GabbaBoy outcome from the shared product roadmap.
 
 ## Current Position
 
-Phase: 2 of 2 overall; first and only phase in v1.1 — CGB Public Consumer Qualification
+Phase: Milestone v1.2 complete and archived
 Plan: —
-Status: Roadmap ready; phase discussion and planning next
-Last activity: 2026-11-13 — v1.1 roadmap maps all ten requirements to one vertical phase
-
-Progress: [░░░░░░░░░░] 0%
+Status: Awaiting next project-owned outcome selection
+Last activity: 2026-11-13 — v1.2 audited and archived with accepted non-blocking planning debt
 
 ## Performance Metrics
 
-The final canonical route passed 51/51 CTests and 64/64 required results. Configure/build/CTest took 2/4/257 seconds; the three other relocated consumer routes took 36/25/24 seconds. The API 8 compatibility route passed 17/17 CTests with configure/build/install/CTest at 1/1/0/90.48 seconds. Earlier focused-check timings are retained in Plans 01–04. These local measurements do not establish a hosted CI bottleneck; no cache, sharding, or workflow-topology change was justified.
+Phase 3 Plans 03-01 through 03-05 are complete and archived. Independent verification passed all six observable truths and ten requirements; the three scope judgments are recorded against the prior approval in [03-UAT.md](milestones/v1.2-phases/03-dmg-battery-save-consumer-proof/03-UAT.md). The latest `scripts/check.sh` run passed 60/60 CTests and 73/73 required results (410.65 seconds CTest); the sequential Muhtari API 8 route passed 17/17 CTests (100.70 seconds). Both bind to final source fingerprint `4d17e9c…`; exact route identities and artifacts are in [03-QUALIFICATION.md](milestones/v1.2-phases/03-dmg-battery-save-consumer-proof/03-QUALIFICATION.md). The security review closed all 15 threats and Nyquist validation covers all ten requirements. These local measurements do not establish a hosted CI bottleneck; no CI topology change was justified. Historical v1.1 metrics remain in the archived milestone.
 
 | Phase | Completed plans | Status |
 |-------|-----------------|--------|
-| 2 | 0/TBD | Not started; roadmap and ten requirements defined |
+| 3 | 5/5 | Complete — phase verification passed |
+
+The completed Phase 2 metrics and evidence remain in the v1.1 archive; they are a regression baseline, not v1.2 acceptance.
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 03 P01 | 33m | 2 tasks | 9 files |
+| Phase 03 P02 | 36m | 2 tasks | 7 files |
+| Phase 03 P03 | 101m | 3 tasks | 9 files |
+| Phase 03 P04 | 96min | 2 tasks | 11 files |
+| Phase 03 P05 | 40min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -67,15 +75,25 @@ The final canonical route passed 51/51 CTests and 64/64 required results. Config
 - Convert core RGB555 frames to existing `LF_VIDEO_RGB24`; do not change the public ABI or enum values. Use native CGB and DMG-compatibility generated fixtures, and do not infer game, physical hardware or perceptual accuracy.
 - Keep battery persistence, RTC catch-up, snapshots, other targets, hosted qualification, and app release out of this milestone. Source/ref and notarization gates on other workstreams remain route-local.
 
+### v1.2 accepted decisions
+
+- The maintainer explicitly authorized the recommended scope on 2026-11-13 after the v1.1 audit/archive: one generated 32 KiB DMG-only MBC1 type `$03` / 8 KiB RAM battery route; host-owned save and orderly fresh-process restore; CGB battery media and RTC catch-up excluded.
+- Keep `gabbaboy-dmg-v1` / `gabbaboy-dmg-default` and existing public media operations; do not change public structs, enums, API revision, dependency pin, or CI topology. Preserve ROM-only DMG, CGB, default-off, API 7, and API 8 NTSC/PAL behavior.
+- Keep guest media identity/generation separate from host content/profile/configuration identity, staged save replacement, and durable acknowledgment. The consumer's envelope is not a LibFuturo save-file format.
+- Phase 3 is one vertical public-consumer outcome encompassing source behavior, independent fixture/media oracle, failed-save recovery, relocated artifacts, compatibility, and guidance. All ten requirements map exactly once to it.
+- Use short focused preflights before long background native checks. Never change live checkout/build permissions for isolation; retain the per-process deny/scratch approach and native host cleanup rules.
+- Source and installed evidence will be local macOS arm64 only. Hosted/other-platform, CGB persistence, RTC, snapshots, broad game/hardware, crash/power-loss, release/tag/publication, and sibling-repository operations remain outside this milestone.
+
 ### Pending Todos
 
-The v1.1 Phase 2 discussion must settle the exact content-admission matrix, generated fixtures and the adapter's supported CGB mode boundary from the pinned source before planning implementation.
+- No v1.2 closeout tasks remain. Select future work from [PRODUCT-ROADMAP.md](../../PRODUCT-ROADMAP.md) when a concrete project-owned outcome is available.
 
 ### Blockers/Concerns
 
-- No CGB implementation or qualification check has run yet. No in-scope technical blocker is known; the RGB24 enum and pinned CGB-CPU-E API already exist.
-- The NES provider receipt, machine-state Linux/hosted source-ref, Firefox one-attempt and macOS app source-mapping/notarization gates remain unchanged. Do not reopen them or let them block this profile work.
-- CGB game-level compatibility, physical/perceptual accuracy, battery persistence, RTC catch-up, snapshots, browser and other-platform evidence are outside v1.1.
+- No v1.2 scope or authorization blocker remains. Its audit accepted bounded planning/traceability debt; verification, security, validation, integration, and both final canonical local routes are complete and archived.
+- Safe-resume lookups for numeric plans 03-01 through 03-03 found unrelated Browser Host commits with matching IDs; each commit path was checked. GabbaBoy Plans 03-01 through 03-03 now have summaries and verified task commits.
+- CGB battery media, RTC catch-up, snapshots, game-level and physical/perceptual accuracy, browser, other-platform and hosted evidence remain unqualified or outside scope. Other workstreams retain their route-local gates.
+- The shared worktree remains dirty. Scoped GabbaBoy commits contain only plan task changes; unrelated edits remain unstaged. No cleanup, reset, stash, or live checkout/build permission change occurred.
 - The v1.0 archived aggregate retains its original generic fingerprint alias; the GabbaBoy route pair remains consistent and validator-checked. Quick 261112-fps makes future aggregate records use distinct Nesturbator battery-snapshot and GabbaBoy build-input keys. The historical evidence is unchanged.
 
 ### Quick Tasks Completed
@@ -86,9 +104,26 @@ The v1.1 Phase 2 discussion must settle the exact content-admission matrix, gene
 
 ## Session Continuity
 
-Last session: 2026-11-13T04:57:02.672Z
-Stopped at: Phase 2 context gathered
-Resume file: .planning/workstreams/gabbaboy/phases/02-cgb-public-consumer-qualification/02-CONTEXT.md
-**Next actor:** The orchestrator continues the selected workstream autonomously; no maintainer UAT is assigned.
-**Next command:** `$gsd-discuss-phase 2 --ws gabbaboy` — settle concrete CGB admission, fixture and adapter choices, then plan source/installed qualification.
-**Context durability:** v1.1 scope, ten pending requirements, one-phase roadmap and current position are saved in this workstream. v1.0 evidence remains archived; no CGB implementation, test, support or release result is claimed. The orchestrator owns review and commit of this roadmap.
+Last session: 2026-11-14T04:18:00Z
+Stopped at: v1.2 audit accepted and milestone files archived; next project-owned outcome not yet selected
+Resume file: milestones/v1.2-MILESTONE-AUDIT.md
+**Next actor:** The workstream owner selects the next concrete LibFuturo outcome using the shared rolling product roadmap and existing external-gate records.
+**Next command:** `$gsd-progress --ws gabbaboy` — inspect the post-archive workstream and route to the next unblocked project-owned outcome.
+**Context durability:** The audit, context, requirements, roadmap, and phase evidence are preserved under `milestones/v1.2-*`. The active requirements file remains in place until its archive checkpoint is committed. The shared tree is dirty and must not be cleaned or reset.
+
+## Operator Next Steps
+
+
+- Select the next project-owned outcome from the shared product roadmap before opening a new GabbaBoy milestone.
+
+
+## Decisions
+
+- [Phase 03]: GabbaBoy DMG media support is limited to type 0x03, 32 KiB ROM, and 8 KiB RAM; other battery topologies remain unsupported.
+- [Phase 03]: Keep profile media_extent_bytes at 0 because the loaded cartridge determines the span; increment only the DMG behavior revision to 2.
+- [Phase 03]: Keep media bytes caller-owned and expose the loaded save only through public copy/import calls; make no public layout changes.
+- [Phase 03]: Keep the versioned envelope inside the test host; LibFuturo continues to expose only caller-owned media copy/import.
+- [Phase 03]: Track host acknowledgment revision separately from guest generation and claim only orderly restart plus an injected pre-rename failure.
+- [Phase 03]: Source and installed route validators must attribute each GabbaBoy build ID to its expected CTest section.
+- [Phase 03]: Keep Plan 03-04 qualification local to Darwin/arm64; local timings do not justify a CI topology change.
+- [Phase 03]: Battery refusal checks now use live post-frame media state, return boolean results, and independently gate the success marker.

@@ -2,10 +2,31 @@
 
 ## Active
 
-- **v1.1 — CGB-CPU-E Profile Qualification** (selected 2026-11-13; Phase 2 roadmap defined). See the [milestone context](MILESTONE-CONTEXT.md), [requirements](REQUIREMENTS.md), and [roadmap](ROADMAP.md).
+No GabbaBoy milestone is active. Promote another profile or capability only when the shared product roadmap identifies a concrete user outcome.
 
 ## Completed
 
-- **v1.0 — Game Boy DMG Profile Qualification** (completed 2026-11-12; local macOS arm64 source and relocated-installed qualification passed). See the [archived context](milestones/v1.0-MILESTONE-CONTEXT.md), [roadmap](milestones/v1.0-ROADMAP.md), [requirements](milestones/v1.0-REQUIREMENTS.md), [audit](milestones/v1.0-MILESTONE-AUDIT.md), [phase verification](milestones/v1.0-phases/01-dmg-public-consumer-qualification/01-VERIFICATION.md), [Nyquist validation](milestones/v1.0-phases/01-dmg-public-consumer-qualification/01-VALIDATION.md), [security audit](milestones/v1.0-phases/01-dmg-public-consumer-qualification/01-SECURITY.md), and [integration audit](milestones/v1.0-phases/01-dmg-public-consumer-qualification/01-INTEGRATION.md).
+### v1.2 — DMG Battery-Backed Save Persistence (Completed 2026-11-13; bounded planning debt accepted)
 
-This is an OpenGSD qualification milestone, not a software release. No user-facing macOS app bundle was produced, so no Applications install or launch smoke was due. No tag or publication was selected.
+**Phases completed:** 1 phase, 5 plans, 11 tasks
+
+**Key accomplishments:**
+- The DMG profile copies and restores an exact 8 KiB MBC1 battery image through the public API, with independent full-span and refusal checks.
+- A host validates, commits, restores, and rejects a test-owned battery save across separate consumer processes while preserving the prior selected save after a controlled pre-rename failure.
+- The relocated installed consumer proves the battery journey under checkout/build denial, and source/install evidence rejects mismatched artifacts and wrong battery oracles.
+- The local macOS arm64 source and relocated consumer routes passed; all ten requirements, six integration seams, three end-to-end flows, and Nyquist validation passed.
+- The audit records 18 spec-less assumptions, three descriptor-less prohibitions, and one unclassified fallback projection as accepted non-blocking planning/traceability debt.
+
+See the archived [context](milestones/v1.2-MILESTONE-CONTEXT.md), [roadmap](milestones/v1.2-ROADMAP.md), [requirements](milestones/v1.2-REQUIREMENTS.md), [audit](milestones/v1.2-MILESTONE-AUDIT.md), and [phase evidence](milestones/v1.2-phases/03-dmg-battery-save-consumer-proof/). No software release, tag, or publication was selected.
+
+### v1.1 — CGB-CPU-E Profile Qualification (Completed 2026-11-13)
+
+The optional/default-off CGB-CPU-E profile passed source and relocated-installed public-consumer qualification on local macOS arm64. The audit passed all ten requirements, five integration seams, three end-to-end flows, and Nyquist validation. No software release, tag, or publication was selected.
+
+See the archived [context](milestones/v1.1-MILESTONE-CONTEXT.md), [roadmap](milestones/v1.1-ROADMAP.md), [requirements](milestones/v1.1-REQUIREMENTS.md), [audit](milestones/v1.1-MILESTONE-AUDIT.md), and [phase evidence](milestones/v1.1-phases/02-cgb-public-consumer-qualification/).
+
+### v1.0 — Game Boy DMG Profile Qualification (Completed 2026-11-12)
+
+The optional/default-off DMG profile passed source and relocated-installed-consumer qualification on local macOS arm64. All seven requirements and the phase were verified. No app bundle, software release, tag, or publication was selected.
+
+See the archived [context](milestones/v1.0-MILESTONE-CONTEXT.md), [roadmap](milestones/v1.0-ROADMAP.md), [requirements](milestones/v1.0-REQUIREMENTS.md), [audit](milestones/v1.0-MILESTONE-AUDIT.md), and [phase evidence](milestones/v1.0-phases/01-dmg-public-consumer-qualification/).
