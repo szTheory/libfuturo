@@ -661,8 +661,8 @@ fi
   printf 'fixture_bytes=32768\nfixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n'
   printf 'battery_fixture_bytes=32768\nbattery_fixture_sha256=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a\n'
   printf 'mbc5_fixture_bytes=32768\nmbc5_fixture_sha256=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197\n'
-  printf 'mbc5_fixture_provenance_ref=tests/installed-consumer/gabbaboy_fixture.h\nmbc5_fixture_provenance_sha256=sha256:%s\n' \
-    "$(gabbaboy_sha256 "$ROOT_DIR/tests/installed-consumer/gabbaboy_fixture.h")"
+  printf 'mbc5_fixture_provenance_ref=tests/installed-consumer/gabbaboy_mbc5_fixture.h\nmbc5_fixture_provenance_sha256=sha256:%s\n' \
+    "$(gabbaboy_sha256 "$ROOT_DIR/tests/installed-consumer/gabbaboy_mbc5_fixture.h")"
   printf 'fixture_license=Apache-2.0\nfixture_license_sha256=sha256:%s\n' \
     "$(gabbaboy_sha256 "$ROOT_DIR/LICENSE")"
   printf 'battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_behavior_revision=2\n'

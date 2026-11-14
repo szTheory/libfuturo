@@ -22,7 +22,7 @@ file(READ "${PROJECT_ROOT}/scripts/check.sh" _canonical_check_script)
 foreach(_producer_contract IN ITEMS
     "tests=[0-9]+ result=pass report="
     "mbc5_fixture_bytes=32768"
-    "mbc5_fixture_provenance_ref=tests/installed-consumer/gabbaboy_fixture.h"
+    "mbc5_fixture_provenance_ref=tests/installed-consumer/gabbaboy_mbc5_fixture.h"
     "fixture_license=Apache-2.0"
     "mbc5_media_identity=gabbaboy-dmg-mbc5-battery-v1"
     "gabbaboy_source_mbc5_profile"
@@ -154,7 +154,7 @@ function(gabbaboy_smoke_write_route root route)
   else()
     set(_gabbaboy_archive_ref libgabbaboy_core.a)
   endif()
-  file(SHA256 "${LIBFUTURO_SOURCE_DIR}/tests/installed-consumer/gabbaboy_fixture.h"
+  file(SHA256 "${LIBFUTURO_SOURCE_DIR}/tests/installed-consumer/gabbaboy_mbc5_fixture.h"
     _mbc5_provenance_hash)
   file(SHA256 "${LIBFUTURO_SOURCE_DIR}/LICENSE" _fixture_license_hash)
   file(SHA256 "${root}/${_gabbaboy_archive_ref}" _package_archive_hash)
@@ -252,7 +252,7 @@ function(gabbaboy_smoke_write_route root route)
     "fixture_bytes=32768\nfixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n"
     "battery_fixture_bytes=32768\nbattery_fixture_sha256=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a\n"
     "mbc5_fixture_bytes=32768\nmbc5_fixture_sha256=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197\n"
-    "mbc5_fixture_provenance_ref=tests/installed-consumer/gabbaboy_fixture.h\nmbc5_fixture_provenance_sha256=sha256:${_mbc5_provenance_hash}\n"
+    "mbc5_fixture_provenance_ref=tests/installed-consumer/gabbaboy_mbc5_fixture.h\nmbc5_fixture_provenance_sha256=sha256:${_mbc5_provenance_hash}\n"
     "fixture_license=Apache-2.0\nfixture_license_sha256=sha256:${_fixture_license_hash}\n"
     "battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_behavior_revision=2\n"
     "battery_media_marker=gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass\n"

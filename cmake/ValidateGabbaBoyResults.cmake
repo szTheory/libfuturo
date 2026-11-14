@@ -457,12 +457,13 @@ function(gabbaboy_battery_proof_fields report route output_ok output_reason)
   endif()
   if(NOT IS_DIRECTORY "${_fixture_source_root}" OR
       NOT EXISTS "${_fixture_source_root}/tests/installed-consumer/gabbaboy_fixture.h" OR
+      NOT EXISTS "${_fixture_source_root}/tests/installed-consumer/gabbaboy_mbc5_fixture.h" OR
       NOT EXISTS "${_fixture_source_root}/LICENSE")
     set("${output_ok}" FALSE PARENT_SCOPE)
     set("${output_reason}" "${route}-fixture-provenance-source-unavailable" PARENT_SCOPE)
     return()
   endif()
-  file(SHA256 "${_fixture_source_root}/tests/installed-consumer/gabbaboy_fixture.h"
+  file(SHA256 "${_fixture_source_root}/tests/installed-consumer/gabbaboy_mbc5_fixture.h"
     _mbc5_provenance_sha256)
   file(SHA256 "${_fixture_source_root}/LICENSE" _fixture_license_sha256)
   set(_specs
@@ -480,7 +481,7 @@ function(gabbaboy_battery_proof_fields report route output_ok output_reason)
     "battery_oracle_marker|${_battery_oracle_marker}"
     "mbc5_fixture_bytes|32768"
     "mbc5_fixture_sha256|sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197"
-    "mbc5_fixture_provenance_ref|tests/installed-consumer/gabbaboy_fixture.h"
+    "mbc5_fixture_provenance_ref|tests/installed-consumer/gabbaboy_mbc5_fixture.h"
     "mbc5_fixture_provenance_sha256|sha256:${_mbc5_provenance_sha256}"
     "fixture_license|Apache-2.0"
     "fixture_license_sha256|sha256:${_fixture_license_sha256}"
