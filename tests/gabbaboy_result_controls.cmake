@@ -15,6 +15,26 @@ set(GABBABOY_EXPECTED_SOURCE_FINGERPRINT
   "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
 include("${PROJECT_ROOT}/cmake/ValidateGabbaBoyResults.cmake")
 
+# Keep the canonical producer wired to the validator's newly required MBC5
+# fields. The positive/negative report fixtures below exercise validation but
+# cannot detect a missing field in scripts/check.sh itself.
+file(READ "${PROJECT_ROOT}/scripts/check.sh" _canonical_check_script)
+foreach(_producer_contract IN ITEMS
+    "tests=[0-9]+ result=pass report="
+    "mbc5_fixture_bytes=32768"
+    "mbc5_fixture_provenance_ref=tests/installed-consumer/gabbaboy_fixture.h"
+    "fixture_license=Apache-2.0"
+    "mbc5_media_identity=gabbaboy-dmg-mbc5-battery-v1"
+    "gabbaboy_source_mbc5_profile"
+    "gabbaboy_source_mbc5_admission"
+    "gabbaboy_source_mbc5_save_oracle_controls")
+  string(FIND "${_canonical_check_script}" "${_producer_contract}" _producer_contract_offset)
+  if(_producer_contract_offset EQUAL -1)
+    message(FATAL_ERROR
+      "canonical scripts/check.sh is missing GabbaBoy MBC5 report contract: ${_producer_contract}")
+  endif()
+endforeach()
+
 function(gabbaboy_smoke_write_route root route)
   set(_artifacts
     liblibfuturo.a libgabbaboy_core.a ctest-output.log
