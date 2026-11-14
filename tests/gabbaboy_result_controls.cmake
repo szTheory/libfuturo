@@ -35,6 +35,22 @@ foreach(_producer_contract IN ITEMS
   endif()
 endforeach()
 
+string(REGEX MATCH "source_route_tests=\\(([^)]*)\\)" _source_route_block
+  "${_canonical_check_script}")
+if(_source_route_block STREQUAL "")
+  message(FATAL_ERROR "canonical source route test inventory is missing")
+endif()
+set(_source_route_body "${CMAKE_MATCH_1}")
+string(REGEX MATCHALL "gabbaboy_[A-Za-z0-9_]+" _produced_source_tests
+  "${_source_route_body}")
+gabbaboy_expected_tests(source _expected_source_tests _source_markers _source_result_key)
+list(SORT _produced_source_tests)
+list(SORT _expected_source_tests)
+if(NOT "${_produced_source_tests}" STREQUAL "${_expected_source_tests}")
+  message(FATAL_ERROR
+    "canonical source route inventory differs from validator; expected=${_expected_source_tests}; produced=${_produced_source_tests}")
+endif()
+
 function(gabbaboy_smoke_write_route root route)
   set(_artifacts
     liblibfuturo.a libgabbaboy_core.a ctest-output.log
