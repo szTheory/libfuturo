@@ -9,6 +9,8 @@
 
 #include "gabbaboy_fixture.h"
 #include "gabbaboy_oracle.h"
+#include "gabbaboy_mbc5_fixture.h"
+#include "gabbaboy_mbc5_oracle.h"
 #include "nesturbator_save_fixture.h"
 
 #include <inttypes.h>
@@ -84,7 +86,7 @@ static int profile_matches(const lf_profile *profile) {
          profile->core_id != NULL && strcmp(profile->core_id, "gabbaboy") == 0 &&
          profile->build_id != NULL && strncmp(profile->build_id, "sha256:", 7U) == 0 &&
          strlen(profile->build_id) == 71U &&
-         profile->api_revision == 1U && profile->behavior_revision == 2U &&
+         profile->api_revision == 1U && profile->behavior_revision == 3U &&
          profile->input_mask == UINT32_C(0xFF) &&
          profile->max_work_units == 1U &&
          profile->max_guest_units == UINT32_MAX &&
@@ -1191,7 +1193,7 @@ static int verify_battery_media(void) {
     return fail("battery-media assertion: DMG profile must advertise caller-owned media copy");
   }
   if (lf_get_profile("gabbaboy-dmg-v1", NULL, &profile) != LF_OK ||
-      profile.behavior_revision != 2U || profile.media_extent_bytes != 0U) {
+      profile.behavior_revision != 3U || profile.media_extent_bytes != 0U) {
     return fail("battery-media assertion: content-dependent profile extent and revision differ");
   }
   if (lf_build_gabbaboy_battery_fixture(rom, sizeof(rom)) != sizeof(rom) ||
@@ -1242,6 +1244,80 @@ static int verify_battery_media(void) {
   }
   (void)lf_destroy(&restorer);
   (void)puts("gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass");
+  return EXIT_SUCCESS;
+}
+
+static int mbc5_copy_matches(lf_instance *instance, uint8_t expected_progress,
+                             uint64_t expected_generation,
+                             uint8_t *captured) {
+  uint8_t local[LF_GABBABOY_MBC5_MEDIA_EXTENT];
+  lf_media_info info = {.struct_size = sizeof(info)};
+  uint8_t *destination = captured != NULL ? captured : local;
+  if (lf_copy_media(instance, destination, LF_GABBABOY_MBC5_MEDIA_EXTENT,
+                    &info) != LF_OK ||
+      info.identity == NULL ||
+      strcmp(info.identity, LF_GABBABOY_MBC5_MEDIA_ID) != 0 ||
+      info.extent_bytes != LF_GABBABOY_MBC5_MEDIA_EXTENT ||
+      info.guest_generation != expected_generation) {
+    return 0;
+  }
+  return lf_gabbaboy_mbc5_media_matches(
+      destination, LF_GABBABOY_MBC5_MEDIA_EXTENT, expected_progress);
+}
+
+static int verify_mbc5_profile(void) {
+  uint32_t capability = 0U;
+  lf_profile profile = {.struct_size = sizeof(profile)};
+  if (lf_get_profile("gabbaboy-dmg-v1", "gabbaboy-dmg-default", &profile) !=
+          LF_OK ||
+      !profile_matches(&profile) ||
+      lf_get_capability("gabbaboy-dmg-v1", "gabbaboy-dmg-default",
+                        LF_CAP_IN_MEMORY_MEDIA_COPY, &capability) != LF_OK ||
+      capability != 1U) {
+    return fail("MBC5 profile assertion: DMG profile, API/behavior revision, content-selected extent, or caller media-copy capability differed");
+  }
+  (void)puts("gabbaboy_source_mbc5_profile: api=1 behavior=3 capability=caller-media-copy extent=content-selected result=pass");
+  return EXIT_SUCCESS;
+}
+
+static int verify_mbc5_media(void) {
+  uint8_t rom[LF_GABBABOY_MBC5_FIXTURE_ROM_BYTES];
+  uint8_t saved[LF_GABBABOY_MBC5_MEDIA_EXTENT];
+  lf_instance *writer = NULL;
+  lf_instance *restorer = NULL;
+  if (lf_build_gabbaboy_mbc5_fixture(rom, sizeof(rom)) != sizeof(rom) ||
+      rom[0x0147U] != 0x1BU || rom[0x0148U] != 0x00U ||
+      rom[0x0149U] != 0x02U ||
+      !open_session(rom, sizeof(rom), &writer) ||
+      !open_session(rom, sizeof(rom), &restorer)) {
+    (void)lf_destroy(&writer);
+    (void)lf_destroy(&restorer);
+    return fail("MBC5 media assertion: exact generated $1B/00/02 cartridge was not admitted");
+  }
+  if (!mbc5_copy_matches(writer, UINT8_C(0xFF), 0U, NULL) ||
+      !battery_advance_frame(writer, 1U) ||
+      !mbc5_copy_matches(writer, 0U, 1U, NULL) ||
+      !battery_advance_frame(writer, 2U) ||
+      !mbc5_copy_matches(writer, 1U, 2U, saved) ||
+      !lf_gabbaboy_mbc5_media_matches(saved, sizeof(saved), 1U) ||
+      !battery_advance_frame(writer, 3U) ||
+      !mbc5_copy_matches(writer, 2U, 3U, NULL) ||
+      !lf_gabbaboy_mbc5_media_matches(saved, sizeof(saved), 1U)) {
+    (void)lf_destroy(&writer);
+    (void)lf_destroy(&restorer);
+    return fail("MBC5 media assertion: full-span source checkpoints or caller-owned copy changed");
+  }
+  (void)lf_destroy(&writer);
+  if (lf_import_media(restorer, LF_GABBABOY_MBC5_MEDIA_ID, saved,
+                      sizeof(saved)) != LF_OK ||
+      !mbc5_copy_matches(restorer, 1U, 1U, NULL) ||
+      !battery_advance_frame(restorer, 1U) ||
+      !mbc5_copy_matches(restorer, 2U, 2U, NULL)) {
+    (void)lf_destroy(&restorer);
+    return fail("MBC5 media assertion: changed import was not visible before advance and continued to the next checkpoint");
+  }
+  (void)lf_destroy(&restorer);
+  (void)puts("gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass");
   return EXIT_SUCCESS;
 }
 
@@ -2649,6 +2725,12 @@ int main(int argc, char **argv) {
   }
   if (argc == 2 && strcmp(argv[1], "--battery-media") == 0) {
     return verify_battery_media();
+  }
+  if (argc == 2 && strcmp(argv[1], "--mbc5-profile") == 0) {
+    return verify_mbc5_profile();
+  }
+  if (argc == 2 && strcmp(argv[1], "--mbc5-media") == 0) {
+    return verify_mbc5_media();
   }
   if (argc == 2 && strcmp(argv[1], "--battery-media-refusals") == 0) {
     return verify_battery_media_refusals();

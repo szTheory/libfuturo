@@ -35,6 +35,8 @@
 static const char k_profile_id[] = "gabbaboy-dmg-v1";
 static const char k_configuration_id[] = "gabbaboy-dmg-default";
 static const char k_dmg_battery_identity[] = "gabbaboy-dmg-mbc1-battery-v1";
+static const char k_dmg_mbc5_battery_identity[] =
+    "gabbaboy-dmg-mbc5-battery-v1";
 static const char k_core_id[] = "gabbaboy";
 
 struct lf_gabbaboy_state {
@@ -53,6 +55,7 @@ struct lf_gabbaboy_state {
   uint32_t delivered_buttons;
   size_t battery_extent_bytes;
   uint64_t battery_generation_at_load;
+  const char *battery_identity;
   int loaded;
   int positive_advance_started;
   int has_frame;
@@ -137,7 +140,11 @@ static int info_is_selected_rom(const gbb_info *info) {
                            info->rom_size_bytes == 32768U &&
                            info->ram_size_bytes == LF_GABBABOY_BATTERY_BYTES &&
                            (info->flags & GBB_INFO_HAS_BATTERY) != 0U;
-  return rom_only || mbc1_battery;
+  const int mbc5_battery = info->cartridge_type == 0x1BU &&
+                           info->rom_size_bytes == 32768U &&
+                           info->ram_size_bytes == LF_GABBABOY_BATTERY_BYTES &&
+                           (info->flags & GBB_INFO_HAS_BATTERY) != 0U;
+  return rom_only || mbc1_battery || mbc5_battery;
 }
 
 lf_status lf_gabbaboy_validate_configuration(const char *configuration_id) {
@@ -166,7 +173,7 @@ lf_status lf_gabbaboy_query_profile(const char *configuration_id,
       .core_id = k_core_id,
       .build_id = LF_BUILD_ID,
       .api_revision = 1U,
-      .behavior_revision = 2U,
+      .behavior_revision = 3U,
       .input_mask = LF_GABBABOY_INPUT_MASK,
       .max_work_units = 1U,
       .max_guest_units = UINT32_MAX,
@@ -326,7 +333,8 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
   }
   size_t battery_extent_bytes = 0U;
   uint64_t battery_generation_at_load = 0U;
-  if (loaded_info.cartridge_type == 0x03U) {
+  if (loaded_info.cartridge_type == 0x03U ||
+      loaded_info.cartridge_type == 0x1BU) {
     core_error = gbb_battery_size(state->core, &battery_extent_bytes);
     if (core_error != GBB_OK ||
         battery_extent_bytes != LF_GABBABOY_BATTERY_BYTES) {
@@ -341,6 +349,12 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
   state->loaded = 1;
   state->battery_extent_bytes = battery_extent_bytes;
   state->battery_generation_at_load = battery_generation_at_load;
+  state->battery_identity =
+      loaded_info.cartridge_type == 0x03U
+          ? k_dmg_battery_identity
+          : (loaded_info.cartridge_type == 0x1BU
+                 ? k_dmg_mbc5_battery_identity
+                 : NULL);
   state->positive_advance_started = 0;
   state->cumulative_frames = 0U;
   state->instruction_debt = 0U;
@@ -386,7 +400,8 @@ lf_status lf_gabbaboy_copy_media(lf_gabbaboy_state *state,
   if (state->loaded == 0) {
     return LF_INVALID_ARGUMENT;
   }
-  if (state->battery_extent_bytes != LF_GABBABOY_BATTERY_BYTES) {
+  if (state->battery_extent_bytes != LF_GABBABOY_BATTERY_BYTES ||
+      state->battery_identity == NULL) {
     return LF_UNSUPPORTED;
   }
   if (capacity_bytes < state->battery_extent_bytes) {
@@ -416,7 +431,7 @@ lf_status lf_gabbaboy_copy_media(lf_gabbaboy_state *state,
   memcpy(destination, temporary, native_extent_bytes);
   *out = (lf_media_info){
       .struct_size = sizeof(*out),
-      .identity = k_dmg_battery_identity,
+      .identity = state->battery_identity,
       .extent_bytes = native_extent_bytes,
       .guest_generation = native_generation - state->battery_generation_at_load,
   };
@@ -435,10 +450,11 @@ lf_status lf_gabbaboy_import_media(lf_gabbaboy_state *state,
   if (state->loaded == 0) {
     return LF_INVALID_ARGUMENT;
   }
-  if (state->battery_extent_bytes != LF_GABBABOY_BATTERY_BYTES) {
+  if (state->battery_extent_bytes != LF_GABBABOY_BATTERY_BYTES ||
+      state->battery_identity == NULL) {
     return LF_UNSUPPORTED;
   }
-  if (strcmp(identity, k_dmg_battery_identity) != 0) {
+  if (strcmp(identity, state->battery_identity) != 0) {
     return LF_UNSUPPORTED;
   }
   if (extent_bytes != state->battery_extent_bytes) {

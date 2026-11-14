@@ -814,7 +814,9 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   add_executable(gabbaboy_source_consumer
     tests/installed-consumer/gabbaboy_session.c
     tests/installed-consumer/gabbaboy_fixture.h
-    tests/installed-consumer/gabbaboy_oracle.h)
+    tests/installed-consumer/gabbaboy_oracle.h
+    tests/installed-consumer/gabbaboy_mbc5_fixture.h
+    tests/installed-consumer/gabbaboy_mbc5_oracle.h)
   target_link_libraries(gabbaboy_source_consumer PRIVATE libfuturo)
   target_compile_options(gabbaboy_source_consumer PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
@@ -839,6 +841,20 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     LABELS "gabbaboy-profile"
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass"
+    TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_source_mbc5_profile
+    gabbaboy_source_consumer --mbc5-profile)
+  set_tests_properties(gabbaboy_source_mbc5_profile PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_mbc5_profile: api=1 behavior=3 capability=caller-media-copy extent=content-selected result=pass"
+    TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_source_mbc5_media
+    gabbaboy_source_consumer --mbc5-media)
+  set_tests_properties(gabbaboy_source_mbc5_media PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed\\+1 result=pass"
     TIMEOUT 30)
   add_test(NAME gabbaboy_source_save_restart
     COMMAND "${CMAKE_COMMAND}"
