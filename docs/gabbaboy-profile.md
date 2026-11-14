@@ -188,9 +188,9 @@ CGB persistence, sub-frame input, browser/other-platform use, hardware
 accuracy, and broad retail-game compatibility are not claimed by this DMG
 profile. The DMG route is limited to
 the named pinned source, relocated package, generated ROM fixtures, and local
-macOS arm64. The separate [fixture record](../tests/fixtures/gabbaboy/README.md)
-contains source derivation, license/provenance, hashes, and literal oracle
-details.
+macOS arm64. See the [MBC5 support record](support/gabbaboy-dmg-mbc5-battery.md)
+for its evidence and limits, and the [fixture record](../tests/fixtures/gabbaboy/README.md)
+for source derivation, license/provenance, hashes, and literal oracle details.
 
 ## Errors and evidence boundary
 
@@ -216,7 +216,7 @@ The shared obligations are [LC-INPUT-01](contract.md#lc-input-01),
 [LC-TIME-01](contract.md#lc-time-01),
 [LC-LIMIT-01](contract.md#lc-limit-01), and
 [LC-ERROR-01](contract.md#lc-error-01). The current local macOS arm64
-qualification evidence is retained in the Phase 3 qualification record; it
+qualification evidence is retained in the Phase 4 qualification record; it
 binds the exact source, fixture, package, consumers, and reports. Other
 targets, hosted CI, hardware, broad game compatibility, and software release
 remain unqualified.

@@ -74,6 +74,7 @@ foreach(_path IN ITEMS
 endforeach()
 foreach(_path IN ITEMS
     docs/gabbaboy-profile.md
+    docs/support/gabbaboy-dmg-mbc5-battery.md
     cmake/ExpectGabbaBoyOracleFailure.cmake
     cmake/ExpectGabbaBoyPackage.cmake
     cmake/GabbaBoyConfig.cmake.in
@@ -109,6 +110,21 @@ endforeach()
 foreach(_obligation IN ITEMS LC-INPUT-01 LC-TIME-01 LC-LIMIT-01 LC-ERROR-01)
   require_text("docs/gabbaboy-profile.md" "${_obligation}"
     "GabbaBoy ${_obligation} profile rule")
+endforeach()
+require_text("docs/gabbaboy-profile.md" "API / behavior revision | 1 / 3"
+  "GabbaBoy DMG behavior revision")
+require_text("docs/gabbaboy-profile.md" "MBC5 type `0x1B`"
+  "selected DMG MBC5 topology")
+foreach(_obligation IN ITEMS
+    "gabbaboy-dmg-mbc5-battery-v1"
+    "32 KiB"
+    "Apache-2.0"
+    "before any positive guest advancement"
+    "macOS arm64"
+    "pre-rename recovery only"
+    "other MBC5 geometries")
+  require_text("docs/support/gabbaboy-dmg-mbc5-battery.md" "${_obligation}"
+    "GabbaBoy MBC5 support record ${_obligation}")
 endforeach()
 require_text("tests/installed-consumer/gabbaboy_session.c"
   "lf_gabbaboy_frame_matches_base" "independent GabbaBoy pixel oracle")
