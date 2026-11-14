@@ -46,7 +46,9 @@ LibFuturo's package. It omits GabbaBoy's runner and demo fixtures. The normal
 default-off package does not acquire or install GabbaBoy.
 
 The profile's `api_revision` and `behavior_revision` are LibFuturo adapter
-declaration revisions (both currently 1), not GabbaBoy ABI or revision values.
+declaration revisions, not GabbaBoy ABI or revision values. The MBC5 media
+addition advances only the behavior revision from 2 to 3; API revision 1,
+public struct layouts, enums, and function signatures remain unchanged.
 GabbaBoy has no stable binary ABI or runtime version-query API. The LibFuturo
 build identity therefore binds the full upstream commit and version, source,
 public headers, target configuration, selected profile, LibFuturo sources, and
@@ -64,8 +66,8 @@ promise.
 | Audio | Native signed 16-bit, interleaved stereo, 48,000/1 Hz |
 | Maximum audio | 1,608 scalar channel values (804 complete stereo frames) |
 | Maximum content | 32,768 bytes |
-| API / behavior revision | 1 / 2 |
-| Persistent media | Profile advertises caller-owned media copy; only the selected loaded DMG cartridge below exposes a span |
+| API / behavior revision | 1 / 3 |
+| Persistent media | Profile advertises caller-owned media copy; a selected loaded DMG MBC1 or MBC5 battery cartridge below exposes an 8,192-byte span |
 | Snapshots, hardware video, concurrent use | Unsupported |
 
 The host applies any palette to the four DMG shade values. The adapter copies
@@ -83,9 +85,10 @@ must cover `(height - 1) * stride + width`; the minimum stride is 160 bytes.
 
 The profile-level `media_extent_bytes` is zero because the loaded cartridge
 selects whether a media span exists. The DMG profile advertises
-`LF_CAP_IN_MEMORY_MEDIA_COPY`; loading the exact battery cartridge below
-exposes an 8,192-byte span through `lf_copy_media` and `lf_import_media`. A
-ROM-only cartridge has no span, so both operations return `LF_UNSUPPORTED`.
+`LF_CAP_IN_MEMORY_MEDIA_COPY`; loading either exact battery cartridge below
+exposes an 8,192-byte caller-owned span through `lf_copy_media` and
+`lf_import_media`. A ROM-only cartridge has no span, so both operations return
+`LF_UNSUPPORTED`.
 
 ## Frame work and output
 
@@ -135,22 +138,29 @@ publish partial caller output.
 
 ## Content, ownership, and errors
 
-The DMG profile accepts its 32 KiB ROM-only cartridge and one battery-backed
-exception: MBC1 cartridge type `0x03`, ROM-size code `0x00`, and RAM-size code
-`0x02` (8,192 bytes). That selected cartridge exposes the identity
-`gabbaboy-dmg-mbc1-battery-v1`. Other mapper, RAM, battery, RTC, rumble, or CGB
-topologies are outside this profile and return `LF_UNSUPPORTED`; the separately
-selected CGB profile remains ROM-only and makes no battery-persistence claim.
-Malformed or truncated input returns `LF_INVALID_ARGUMENT`; content above the
-32 KiB bound returns `LF_LIMIT_EXCEEDED`. Refusal occurs before replacing the
-active content, so a rejected load preserves a loaded continuation.
+The DMG profile accepts its 32 KiB ROM-only cartridge and two battery-backed
+exceptions:
+
+- MBC1 type `0x03`, ROM-size code `0x00`, RAM-size code `0x02` (8,192 bytes),
+  with identity `gabbaboy-dmg-mbc1-battery-v1`.
+- MBC5 type `0x1B`, ROM-size code `0x00`, RAM-size code `0x02` (8,192 bytes),
+  with identity `gabbaboy-dmg-mbc5-battery-v1`.
+
+Other mapper, RAM, battery, RTC, rumble, or CGB topologies are outside this
+profile and return `LF_UNSUPPORTED`; the separately selected CGB profile
+remains ROM-only and makes no battery-persistence claim. Malformed or truncated
+input returns `LF_INVALID_ARGUMENT`; content above the 32 KiB bound returns
+`LF_LIMIT_EXCEEDED`. Refusal occurs before replacing the active content, so a
+rejected load preserves a loaded continuation.
 
 `lf_copy_media` copies the complete loaded span into caller-owned storage. The
 returned bytes do not alias the core and remain unchanged if guest execution
-later changes its media. For each successful load, the adapter captures the
-native battery-generation baseline; `guest_generation` starts at zero and
-reports the native generation delta. Guest writes and byte-changing imports
-advance the native generation; importing identical bytes leaves it unchanged.
+later changes its media. The media identity is mapper-specific and the extent
+is exactly 8,192 bytes for either selected MBC1 or MBC5 cartridge. For each
+successful load, the adapter captures the native battery-generation baseline;
+`guest_generation` starts at zero and reports the native generation delta.
+Guest writes and byte-changing imports advance the native generation; importing
+identical bytes leaves it unchanged.
 This token describes guest media changes only, not a host save revision or a
 durable acknowledgment. `lf_import_media` requires the matching identity and
 exact 8,192-byte extent after load and before the first positive advance.
