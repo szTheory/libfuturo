@@ -5,11 +5,11 @@ milestone_name: GabbaBoy DMG MBC5 Battery-Backed Save Persistence
 current_phase: 4
 current_phase_name: DMG MBC5 Battery Save Consumer Proof
 status: verifying
-stopped_at: Plan 04-03 source build fixed; relocated installed route still blocked by host Seatbelt profile application
-last_updated: "2026-11-14T15:31:56.310Z"
+stopped_at: Plan 04-03 corrected relocated preflight pending on maintainer MacBook Pro
+last_updated: "2026-11-14T15:47:52.433Z"
 last_activity: 2026-11-14
-last_activity_desc: Plan 04-03 compile error fixed and fast object preflight added; relocated installed verification remains host-gated.
-state_head: 609891cd09a132e7e7020b5490e9865abf07949f
+last_activity_desc: Plan 04-03 MBC5 staged-header/provenance fixes committed; source controls pass, corrected relocated preflight still pending on MacBook Pro.
+state_head: 590ade06af9b3efe409ce6e91b44370b4351d919
 progress:
   total_phases: 1
   completed_phases: 0
@@ -33,7 +33,7 @@ Phase: 4 (DMG MBC5 Battery Save Consumer Proof) — EXECUTING
 Plan: 3 of 4
 Status: verifying
 Progress: [░░░░░░░░░░] 0%
-Last activity: 2026-11-14 — Plan 04-03 compile fix committed; source builds, relocated verification remains blocked at Seatbelt.
+Last activity: 2026-11-14 — Plan 04-03 MBC5 staged-header/provenance fixes committed; source controls pass, corrected relocated preflight still pending on MacBook Pro.
 
 
 ## Performance Metrics
@@ -108,7 +108,7 @@ The completed Phase 2 metrics and evidence remain in the v1.1 archive; they are 
 - CGB battery media, RTC catch-up, snapshots, game-level and physical/perceptual accuracy, browser, other-platform and hosted evidence remain unqualified or outside scope. Other workstreams retain their route-local gates.
 - The shared worktree remains dirty. Scoped GabbaBoy commits contain only plan task changes; unrelated edits remain unstaged. No cleanup, reset, stash, or live checkout/build permission change occurred.
 - The v1.0 archived aggregate retains its original generic fingerprint alias; the GabbaBoy route pair remains consistent and validator-checked. Quick 261112-fps makes future aggregate records use distinct Nesturbator battery-snapshot and GabbaBoy build-input keys. The historical evidence is unchanged.
-- Phase 4 Plan 04-03 installed-consumer verification is gated: this macOS host rejects nested Seatbelt profile application (sandbox_apply: Operation not permitted) before downstream configure/build/CTest. Do not retry here or weaken isolation; resume the short preflight on a host that supports the per-process deny profile.
+- Plan 04-03 installed verification remains pending. The maintainer MacBook Pro run reached downstream compile and exposed omitted MBC5 headers; commits 2fa82cf/590ade0 fix source staging and provenance. The managed runner cannot apply nested Seatbelt, so rerun the corrected short preflight on the maintainer MacBook Pro; no installed CTests have passed.
 
 ### Quick Tasks Completed
 
@@ -118,12 +118,12 @@ The completed Phase 2 metrics and evidence remain in the v1.1 archive; they are 
 
 ## Session Continuity
 
-Last session: 2026-11-14T15:31:56.276Z
-Stopped at: Plan 04-03 source build fixed; relocated installed route still blocked by host Seatbelt profile application
+Last session: 2026-11-14T15:47:52.402Z
+Stopped at: Plan 04-03 corrected relocated preflight pending on maintainer MacBook Pro
 Resume file: phases/04-dmg-mbc5-battery-save-consumer-proof/04-03-SUMMARY.md
-**Next actor:** Maintainer on a host that supports per-process Seatbelt profile application
-**Next command:** bash tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5 — run on a host that supports the per-process deny profile, then continue with $gsd-execute-phase 4 --ws gabbaboy
-**Context durability:** The seven scoped v1.3 commits include the compile fix and fast preflight. The current summary, review, and host gate are recorded in .planning/workstreams/gabbaboy; unrelated shared dirty changes remain preserved.
+**Next actor:** Maintainer on MacBook Pro
+**Next command:** sh tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5 — if it passes, continue with $gsd-execute-phase 4 --ws gabbaboy
+**Context durability:** Nine scoped v1.3 code commits include the compiler preflight, MBC5 header staging, and provenance fixes. Summary/review updated; shared unrelated dirty files remain preserved and excluded.
 
 ## Operator Next Steps
 

@@ -12,7 +12,7 @@ provides:
 affects: [gabbaboy-save, installed-consumer, phase-04-04]
 actuals:
   tasks: 2
-  commits: 7
+  commits: 9
 tech-stack:
   added: []
   patterns:
@@ -34,7 +34,7 @@ coverage:
         ref: bash tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5
         status: blocked
     human_judgment: false
-    rationale: After the source compile fix, the source consumer built, but macOS rejected the nested Seatbelt profile before downstream installed configure/build/CTest.
+    rationale: The maintainer MacBook Pro run reached downstream compilation and exposed missing staged MBC5 headers. The copy list and provenance are fixed; the managed runner cannot apply nested Seatbelt, so a corrected MacBook Pro run is still needed.
   - id: D2
     description: Required MBC5 evidence and producer inventory fail closed on missing or mismatched rows.
     requirement: CONS-04
@@ -47,13 +47,13 @@ duration: 31m
 completed: 2026-11-14
 status: halted
 plan_head_before: d2d1c4f1e52b11006185787d60f85099c1ff97d0
-plan_head_after: 609891c
-commits: 7
+plan_head_after: 590ade0
+commits: 9
 ---
 
 # Phase 04 Plan 03: Relocated MBC5 consumer and evidence validation
 
-**The relocated MBC5 cases and evidence controls are implemented. Source-side checks passed, while installed runtime verification stopped at the host sandbox gate.**
+**The relocated MBC5 cases and evidence controls are implemented. Source-side checks pass; installed runtime verification awaits a corrected MacBook Pro preflight.**
 
 ## Accomplishments
 
@@ -68,8 +68,10 @@ commits: 7
 - In the isolated implementation clone, the source route passed 17/17 `gabbaboy_source_*` CTests. This did not qualify the relocated installed consumer.
 - The command cmake -DLIBFUTURO_SOURCE_DIR="$PWD" -P tests/gabbaboy_result_controls.cmake passed in the implementation clone and again after the changes were integrated into the shared worktree. Missing, failed, skipped, duplicate, and mismatched report evidence was rejected by the negative controls.
 - bash -n scripts/check.sh, sh -n tests/installed-consumer/relocate-gabbaboy.sh, and scoped git diff --check passed after integration.
-- The short relocated preflight built the source consumer, then stopped when macOS rejected nested `/usr/bin/sandbox-exec` profile application with `sandbox_apply: Operation not permitted`. The downstream installed consumer was not configured, built, or run. A single direct host probe confirmed the same restriction (exit 71); no further retry was made.
-- No installed CTest ran. No checkout/build permission was changed. The shared worktree’s unrelated dirty CGB and browser-host experiments were preserved and were not included in the seven scoped v1.3 commits.
+- An earlier managed-runner attempt stopped when nested `/usr/bin/sandbox-exec` returned `sandbox_apply: Operation not permitted`. The maintainer's later MacBook Pro run reached the isolated downstream configure/build and exposed a missing `gabbaboy_mbc5_fixture.h` include before any CTest ran.
+- The relocation copy list now stages both MBC5 fixture/oracle headers, validates their presence, and hashes the actual MBC5 fixture header for report provenance. The validator and result controls bind that same header. These changes are in commits `2fa82cf` and `590ade0`.
+- The report controls passed after the provenance correction. A corrected preflight attempt from the managed runner again stopped at its nested Seatbelt restriction before downstream configure/build; the corrected MacBook Pro preflight is still pending. No installed CTest ran and no checkout/build permission changed.
+- The shared worktree’s unrelated dirty CGB and browser-host experiments were preserved and were not included in the nine scoped v1.3 code commits.
 - The maintainer's fresh preflight exposed a compile error before the sandbox step: the shared MBC1 extent alias was declared below a static initializer that used it. The alias definitions were moved before first use in commit `609891c`.
 - A direct generated-object compile reproduced the undeclared identifier before the fix and passed after it. The preflight now performs this object-only compile before building dependencies; the source consumer target then built successfully. The route still stopped at the Seatbelt gate, before installed tests.
 
@@ -82,6 +84,8 @@ commits: 7
 - `325b324` — harden producer inventory control
 - `5614048` — ignore comments in producer inventory scan
 - `609891c` — fix extent alias order and compile the source consumer before dependencies
+- `2fa82cf` — stage and bind the MBC5 fixture source
+- `590ade0` — check staged MBC5 headers before downstream configure/build
 
 ## Files Created/Modified
 
@@ -94,11 +98,11 @@ commits: 7
 
 ## Open gate
 
-CONS-04 remains unverified at the installed boundary. Resume with `bash tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5` on a host where the per-process Seatbelt profile can be applied. The preflight now compiles the consumer source object first, so source errors surface before dependency rebuilds. If the route passes, continue Phase 4 with Plan 04-04. Do not replace the isolation check with permission changes or a weaker probe.
+CONS-04 remains unverified at the installed boundary. Run `sh tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5` on the maintainer MacBook Pro, where the previous run reached downstream compilation. The preflight compiles the source consumer object first and checks staged MBC5 headers before downstream configuration. If the corrected route passes, continue Phase 4 with Plan 04-04. Do not replace the isolation check with permission changes or a weaker probe.
 
 The source-code review is closed with no remaining findings; see [04-REVIEW.md](04-REVIEW.md). This plan is **halted**, not complete, until the installed route passes.
 
 ## Self-Check: PASS
 
-- Summary records the six scoped code commits and the unresolved installed runtime gate.
+- Summary records the nine scoped code commits and the unresolved installed runtime gate.
 - Referenced implementation files and review artifact exist.
