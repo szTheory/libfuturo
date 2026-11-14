@@ -59,6 +59,14 @@ jobs:
           persist-credentials: false
       - name: Run canonical checks
         run: ./scripts/check.sh
+
+      - name: Build and verify the macOS player package
+        run: |
+          ./scripts/check-macos-player.sh --build
+          ./scripts/check-macos-player.sh --package --skip-launch
+          bash tests/installed-macos-host/check-product-archive-controls.sh
+          ./scripts/check-macos-player.sh --tests 'product_bundle_boundary|product_bundle_boundary_controls'
+          ./scripts/check-macos-player.sh --docs
 ]=])
 elseif(_workflow_kind STREQUAL "browser")
   set(_expected_name "Browser qualification")
