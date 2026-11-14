@@ -262,6 +262,8 @@ else()
       "gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass")
     message(STATUS
       "gabbaboy_source_mbc5_save_restart: fixture-digest=sha256:${save_fixture_digest} writer-pid=${writer_pid} restorer-pid=${restorer_pid} writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass")
+    message(STATUS
+      "gabbaboy_source_mbc5_save_restart_result: fixture-digest=sha256:${save_fixture_digest} writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass")
   else()
     message(STATUS "${save_refusals_marker}")
   endif()
