@@ -2,7 +2,7 @@
 
 ## Scope
 
-This interim review covers Plan 04-02 changes in `CMakeLists.txt`, `cmake/ExpectGabbaBoySaveRestart.cmake`, and `tests/installed-consumer/gabbaboy_session.c`. Plans 04-03 and 04-04 remain pending and will extend this review.
+This review covers Plan 04-02 changes in `CMakeLists.txt`, `cmake/ExpectGabbaBoySaveRestart.cmake`, and `tests/installed-consumer/gabbaboy_session.c`, plus the Plan 04-03 implementation and verification follow-ups. Plan 04-04 remains pending and will extend this review.
 
 ## Findings
 
@@ -24,7 +24,7 @@ The scoped implementation review initially found report-wiring and source invent
 
 The final independent Luna review found no remaining findings in the reviewed implementation commits. Syntax checks, the result-control script, and the isolated source route passed. The managed runner's Seatbelt failure initially appeared to block downstream verification; a later maintainer MacBook Pro run reached downstream compilation and exposed a staged-header omission, recorded below.
 
-**Final Plan 04-03 verdict:** Code review closed with no findings. CONS-04 is not complete: run the relocated preflight on a host that supports the per-process deny profile, then continue to Plan 04-04.
+**Final Plan 04-03 verdict:** Code review closed with no findings. The installed qualification was still pending at this point in the review; the final verification follow-up below closes CONS-04.
 
 ## Compiler-preflight follow-up
 
@@ -36,4 +36,10 @@ The relocated route again stopped at nested Seatbelt profile application with `s
 
 The maintainer MacBook Pro's downstream compile reported that `gabbaboy_mbc5_fixture.h` was missing from the copied consumer source. The relocation script now copies and checks both MBC5 fixture/oracle headers before downstream configure. The MBC5 report provenance previously named the MBC1 fixture header; commit `2fa82cf` updates the producer, validator, and controls to hash the actual `gabbaboy_mbc5_fixture.h`. Commit `590ade0` adds a fast staged-header presence guard.
 
-Shell syntax and the complete MBC5 result-control suite pass after these corrections. The managed runner cannot apply nested Seatbelt, so installed CTests remain unrun. The corrected preflight must be rerun on the maintainer MacBook Pro; the earlier MacBook run only established the missing-header compile failure.
+## Final Plan 04-03 verification follow-up
+
+The exact committed source passed the MBC5 preflight and all 17 source consumer CTests. The relocated installed route then passed all 16 tests with checkout/build paths denied. Its report binds source commit `b3c09c4affb1d8bbb4ce27a487d56a3dda1bf086`, behavior revision 3, and the installed artifacts; SHA-256 is `96e77198b6b504a05807a3f2210cbd83e0f8a7d33a0d642eb001c0e7424438aa`.
+
+A cheap report-consistency check caught that the producer and validator still recorded behavior revision 2 while the adapter and public consumer required revision 3. Commit `b3c09c4` updates the source and installed report fields, expected validator value, and negative-control fixture. The focused result-control suite rejects revision-2 evidence and passes with revision 3. The final report now states `dmg_behavior_revision=3`.
+
+The managed runner's nested `sandbox-exec` attempt is restricted before the isolated downstream stage. The exact-source preflight and installed route passed when run with the existing per-process deny profile under elevated command permission. Checkout/build permissions were not changed. No remaining Plan 04-03 findings are open; Plan 04-04 will extend this review to compatibility and documentation.
