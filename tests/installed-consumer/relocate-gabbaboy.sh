@@ -359,7 +359,7 @@ printf 'mbc5_fixture_provenance_ref=tests/installed-consumer/gabbaboy_mbc5_fixtu
   "$mbc5_fixture_provenance_sha" >> "$report_tmp"
 printf 'fixture_license=Apache-2.0\nfixture_license_sha256=sha256:%s\n' \
   "$fixture_license_sha" >> "$report_tmp"
-printf 'battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_behavior_revision=2\n' \
+printf 'battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_behavior_revision=3\n' \
   >> "$report_tmp"
 printf 'battery_media_marker=gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass\n' \
   >> "$report_tmp"
