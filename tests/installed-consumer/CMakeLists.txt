@@ -482,6 +482,48 @@ if(EXPECTED_GABBABOY_ENABLED)
       "gabbaboy_installed_battery_oracle_controls: route=installed wrong=progress,tail,identity ordinary-mismatch=1"
     TIMEOUT 50)
 
+  add_test(NAME gabbaboy_installed_mbc5_media
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --mbc5-media)
+  set_tests_properties(gabbaboy_installed_mbc5_media PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed\\+1 result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_mbc5_refusals
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --mbc5-refusals)
+  set_tests_properties(gabbaboy_installed_mbc5_refusals PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,advance preservation=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_mbc5_save_restart
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=mbc5
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySaveRestart.cmake")
+  set_tests_properties(gabbaboy_installed_mbc5_save_restart PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_mbc5_save_restart: fixture-digest=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197 writer-pid=[0-9]+ restorer-pid=[0-9]+ writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
+    TIMEOUT 90)
+  add_test(NAME gabbaboy_installed_mbc5_save_envelope_refusals
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=mbc5
+      -DGABBABOY_SAVE_TEST_MODE=refusals
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySaveRestart.cmake")
+  set_tests_properties(gabbaboy_installed_mbc5_save_envelope_refusals PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass"
+    TIMEOUT 90)
+  add_test(NAME gabbaboy_installed_mbc5_oracle_controls
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=mbc5
+      -DGABBABOY_SAVE_TEST_MODE=oracle-controls
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySaveRestart.cmake")
+  set_tests_properties(gabbaboy_installed_mbc5_oracle_controls PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass"
+    TIMEOUT 30)
+
   # This second consumer proves the production archive links without sanitizer
   # runtimes even when a downstream app uses ordinary toolchain flags.
   add_executable(gabbaboy_installed_link_check

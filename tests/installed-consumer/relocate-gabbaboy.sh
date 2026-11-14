@@ -4,7 +4,26 @@ set -eu
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 root_dir=$(CDPATH= cd -- "$script_dir/../.." && pwd)
 . "$root_dir/scripts/source-worktree-fingerprint.sh"
-build_dir=${1:-}
+preflight_mbc5=0
+if [ "${1:-}" = '--preflight-mbc5' ]; then
+  preflight_mbc5=1
+  build_dir=${2:-"$root_dir/build/gabbaboy-v13-phase4"}
+else
+  build_dir=${1:-}
+fi
+cmake_bin=$(command -v cmake)
+if [ "$preflight_mbc5" -eq 1 ] && [ ! -f "$build_dir/CMakeCache.txt" ]; then
+  mkdir -p "$build_dir"
+  c_compiler=$(xcrun --find clang)
+  osx_sysroot=$(xcrun --show-sdk-path)
+  "$cmake_bin" -S "$root_dir" -B "$build_dir" \
+    -DCMAKE_BUILD_TYPE=Debug \
+    "-DCMAKE_C_COMPILER=$c_compiler" \
+    -DCMAKE_OSX_ARCHITECTURES=arm64 \
+    "-DCMAKE_OSX_SYSROOT=$osx_sysroot" \
+    -DLIBFUTURO_ENABLE_MUHTARI=ON \
+    -DLIBFUTURO_ENABLE_GABBABOY=ON
+fi
 if [ -z "$build_dir" ] || [ ! -f "$build_dir/CMakeCache.txt" ]; then
   echo 'gabbaboy relocation: configured source build is required' >&2
   exit 2
@@ -13,6 +32,9 @@ case "$(uname -s)/$(uname -m)" in
   Darwin/arm64) ;;
   *) echo "gabbaboy relocation: unsupported native target $(uname -s)/$(uname -m)" >&2; exit 2 ;;
 esac
+if [ "$preflight_mbc5" -eq 1 ]; then
+  "$cmake_bin" --build "$build_dir" --target gabbaboy_source_consumer --parallel 2
+fi
 for expected in \
   'LIBFUTURO_ENABLE_GABBABOY:BOOL=ON' \
   'LIBFUTURO_GABBABOY_CONFIGURED_VERSION:INTERNAL=0.3.0' \
@@ -66,25 +88,49 @@ evidence_root="$build_dir/relocation-reports/$run_id"
 
 ROOT_DIR=$root_dir
 BUILD_DIR=$build_dir
-ROOT_MODE=$(stat -f %Lp "$ROOT_DIR")
-BUILD_MODE=$(stat -f %Lp "$BUILD_DIR")
 SCRATCH=$scratch
 STAGE_ROOT="$scratch/absent-isolation-stage"
 REPORT_TMP=$report_tmp
-PATHS_PROTECTED=0
 HELPER_PID=
 . "$root_dir/scripts/process-tree-cleanup.sh"
 . "$script_dir/relocate-bounded-stage.sh"
 
-restore_original_paths() {
-  restore_error=0
-  chmod "$ROOT_MODE" "$ROOT_DIR" 2>/dev/null || restore_error=1
-  chmod "$BUILD_MODE" "$BUILD_DIR" 2>/dev/null || restore_error=1
-  if [ "$restore_error" -ne 0 ]; then
-    echo 'gabbaboy relocation: could not restore source/build permissions' >&2
+SANDBOX_EXEC=$(command -v sandbox-exec || true)
+SANDBOX_PROFILE="$scratch/gabbaboy-isolation.sb"
+if [ -z "$SANDBOX_EXEC" ]; then
+  echo 'gabbaboy relocation: per-process sandbox-exec is required for path isolation' >&2
+  exit 4
+fi
+printf '(version 1)\n(allow default)\n(deny file-read* (subpath "%s"))\n(deny file-write* (subpath "%s"))\n(deny file-read* (subpath "%s"))\n(deny file-write* (subpath "%s"))\n' \
+  "$ROOT_DIR" "$ROOT_DIR" "$BUILD_DIR" "$BUILD_DIR" > "$SANDBOX_PROFILE"
+
+# Override the legacy helper's chmod-based implementation. The downstream
+# process and its children inherit this deny profile; checkout/build modes are
+# never changed during this route.
+run_isolated_stage() {
+  stage_name=$1
+  timeout_limit=$2
+  shift 2
+  if ! "$SANDBOX_EXEC" -f "$SANDBOX_PROFILE" /bin/sh -c '
+      for path in "$1/CMakeLists.txt" "$2/CMakeCache.txt"; do
+        if /bin/cat "$path" >/dev/null 2>&1; then
+          printf "isolated process can still read %s\\n" "$path" >&2
+          exit 1
+        fi
+      done
+    ' probe "$ROOT_DIR" "$BUILD_DIR"; then
+    echo "gabbaboy relocation: $stage_name isolation probe did not block checkout/build reads" >&2
     return 1
   fi
-  PATHS_PROTECTED=0
+  if run_bounded "$stage_name" "$timeout_limit" \
+      "$SANDBOX_EXEC" -f "$SANDBOX_PROFILE" "$@"; then
+    stage_status=0
+  else
+    stage_status=$?
+  fi
+  [ "$stage_status" -eq 0 ] || return "$stage_status"
+  printf 'isolation_stage=%s checked_paths=checkout,build availability=unavailable,unavailable result=passed\n' \
+    "$stage_name" >> "$REPORT_TMP"
 }
 
 cleanup() {
@@ -93,9 +139,6 @@ cleanup() {
   if [ -n "$HELPER_PID" ]; then
     kill -TERM "$HELPER_PID" 2>/dev/null || true
     wait "$HELPER_PID" 2>/dev/null || true
-  fi
-  if [ "$PATHS_PROTECTED" -eq 1 ]; then
-    restore_original_paths || status=1
   fi
   if [ "$status" -eq 0 ]; then
     rm -rf -- "$scratch"
@@ -179,6 +222,14 @@ cp "$root_dir/cmake/ExpectGabbaBoySaveRestart.cmake" \
   "$consumer_source/ExpectGabbaBoySaveRestart.cmake"
 cp "$root_dir/cmake/ExpectGabbaBoyOracleFailure.cmake" \
   "$consumer_source/ExpectGabbaBoyOracleFailure.cmake"
+cp "$root_dir/LICENSE" "$consumer_source/fixture-license.txt"
+fixture_provenance_sha=$(shasum -a 256 "$consumer_source/gabbaboy_fixture.h" | awk '{print $1}')
+fixture_license_sha=$(shasum -a 256 "$consumer_source/fixture-license.txt" | awk '{print $1}')
+if [ "$fixture_provenance_sha" != "$(shasum -a 256 "$script_dir/gabbaboy_fixture.h" | awk '{print $1}')" ] ||
+   [ "$fixture_license_sha" != "$(shasum -a 256 "$root_dir/LICENSE" | awk '{print $1}')" ]; then
+  echo 'gabbaboy relocation: staged fixture provenance or license identity changed' >&2
+  exit 4
+fi
 
 cat > "$scratch/fixture-emitter.c" <<'C'
 #include <stdio.h>
@@ -216,6 +267,7 @@ set -eu
 cmake_bin=$1; ctest_bin=$2; consumer_source=$3; consumer_build=$4
 moved_prefix=$5; ambient_prefix=$6; c_compiler=$7
 osx_architectures=$8; osx_sysroot=$9; deployment_target=${10}
+route_mode=${11}
 "$cmake_bin" -S "$consumer_source" -B "$consumer_build" \
   -DEXPECTED_MUHTARI_ENABLED=ON \
   -DEXPECTED_MUHTARI_API_REVISION=7 \
@@ -242,8 +294,13 @@ consumer_before_sha=$(shasum -a 256 \
   "$consumer_build/gabbaboy_installed_consumer" | awk '{print $1}')
 "$ctest_bin" --test-dir "$consumer_build" \
   --show-only=json-v1 > "$consumer_build.ctest.inventory.json"
+if [ "$route_mode" = preflight-mbc5 ]; then
+  test_regex='^gabbaboy_installed_mbc5_(media|save_restart)$'
+else
+  test_regex='^gabbaboy_installed_'
+fi
 "$ctest_bin" --test-dir "$consumer_build" \
-  -R '^gabbaboy_installed_' --verbose --output-on-failure \
+  -R "$test_regex" --verbose --output-on-failure \
   --output-junit "$consumer_build.ctest.junit.xml" \
   > "$consumer_build.ctest.log" 2>&1
 consumer_after_sha=$(shasum -a 256 \
@@ -256,7 +313,6 @@ printf 'format=libfuturo-gabbaboy-ctest-process-v1\nexit_status=0\nsignal=none\n
   "$consumer_before_sha" "$consumer_after_sha" \
   > "$consumer_build.ctest-process-facts.txt"
 SH
-chmod 700 "$scratch/downstream-stage.sh"
 
 current_source_commit=$(git -C "$root_dir" rev-parse HEAD)
 current_source_worktree=$(source_worktree_fingerprint "$root_dir")
@@ -281,6 +337,12 @@ printf 'fixture_bytes=%s\nfixture_sha256=sha256:%s\n' \
   "$fixture_bytes" "$fixture_sha" >> "$report_tmp"
 printf 'battery_fixture_bytes=32768\nbattery_fixture_sha256=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a\n' \
   >> "$report_tmp"
+printf 'mbc5_fixture_bytes=32768\nmbc5_fixture_sha256=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197\n' \
+  >> "$report_tmp"
+printf 'mbc5_fixture_provenance_ref=tests/installed-consumer/gabbaboy_fixture.h\nmbc5_fixture_provenance_sha256=sha256:%s\n' \
+  "$fixture_provenance_sha" >> "$report_tmp"
+printf 'fixture_license=Apache-2.0\nfixture_license_sha256=sha256:%s\n' \
+  "$fixture_license_sha" >> "$report_tmp"
 printf 'battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_behavior_revision=2\n' \
   >> "$report_tmp"
 printf 'battery_media_marker=gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass\n' \
@@ -297,6 +359,20 @@ printf 'battery_fresh_recovery_marker=gabbaboy_source_save_recovery: fresh-resto
   >> "$report_tmp"
 printf 'battery_oracle_marker=gabbaboy_installed_battery_oracle_controls: route=installed wrong=progress,tail,identity ordinary-mismatch=1\n' \
   >> "$report_tmp"
+printf 'mbc5_media_identity=gabbaboy-dmg-mbc5-battery-v1\nmbc5_media_extent=8192\n' \
+  >> "$report_tmp"
+printf 'mbc5_media_marker=gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass\n' \
+  >> "$report_tmp"
+printf 'mbc5_refusal_marker=gabbaboy_source_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,advance preservation=pass\n' \
+  >> "$report_tmp"
+printf 'mbc5_restart_marker=gabbaboy_source_mbc5_save_restart_result: fixture-digest=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197 writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass\n' \
+  >> "$report_tmp"
+printf 'mbc5_envelope_refusal_marker=gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass\n' \
+  >> "$report_tmp"
+printf 'mbc5_failure_recovery_marker=gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass\n' \
+  >> "$report_tmp"
+printf 'mbc5_oracle_marker=gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass\n' \
+  >> "$report_tmp"
 printf 'target=%s/%s\ncompiler=%s\ncompiler_version=%s\n' \
   "$(uname -s)" "$(uname -m)" "$c_compiler" "$compiler_version" \
   >> "$report_tmp"
@@ -307,19 +383,41 @@ printf 'compiler_architectures=%s\ndeployment_target=%s\n' \
   >> "$report_tmp"
 printf 'libfuturo_archive_sha256=sha256:%s\ngabbaboy_archive_sha256=sha256:%s\n' \
   "$libfuturo_archive_sha" "$core_archive_sha" >> "$report_tmp"
+printf 'installed_package_identity=gabbaboy-0.3.0@a3f3390451f9a893aa47475f15a722ada86daaa6/archive=sha256:%s\n' \
+  "$core_archive_sha" >> "$report_tmp"
 
 cd "$scratch"
 stage_started=$(date +%s)
+route_mode=canonical
+if [ "$preflight_mbc5" -eq 1 ]; then route_mode=preflight-mbc5; fi
 run_isolated_stage gabbaboy-downstream 1200 /bin/sh \
   "$scratch/downstream-stage.sh" "$cmake_bin" "$ctest_bin" \
   "$consumer_source" "$consumer_build" "$moved_prefix" \
   "$ambient_prefix" "$c_compiler" "$osx_architectures" \
-  "$osx_sysroot" "$osx_deployment_target"
+  "$osx_sysroot" "$osx_deployment_target" "$route_mode"
 stage_elapsed=$(( $(date +%s) - stage_started ))
 
 normalized_log="$scratch/normalized-ctest.log"
 sed -E 's/^[[:space:]]*[0-9]+: //' "$consumer_build.ctest.log" \
   > "$normalized_log"
+if [ "$preflight_mbc5" -eq 1 ]; then
+  for marker in \
+    'gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass' \
+    'gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass'; do
+    if ! grep -Fq "$marker" "$normalized_log"; then
+      echo "gabbaboy relocation preflight: missing MBC5 marker: $marker" >&2
+      exit 5
+    fi
+  done
+  if ! grep -Eq 'gabbaboy_source_mbc5_save_restart: fixture-digest=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197 writer-pid=[0-9]+ restorer-pid=[0-9]+ writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass' "$normalized_log" ||
+     ! grep -Fq '100% tests passed, 0 tests failed out of 2' "$normalized_log" ||
+     ! grep -Fq 'isolation_stage=gabbaboy-downstream checked_paths=checkout,build availability=unavailable,unavailable result=passed' "$report_tmp"; then
+    echo 'gabbaboy relocation preflight: test result, fresh-process restore, or path denial evidence is missing' >&2
+    exit 5
+  fi
+  printf 'gabbaboy_installed_mbc5_preflight: tests=media,save-restart checkout=denied build=denied result=pass\n'
+  exit 0
+fi
 build_id=$(sed -n 's/^gabbaboy_build_id: //p' "$normalized_log" | head -n 1)
 if ! printf '%s\n' "$build_id" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
   echo 'gabbaboy relocation: installed consumer omitted a valid build identity' >&2
@@ -336,9 +434,15 @@ for marker in \
   'gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass' \
   'gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass' \
   'gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass' \
+  'gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass' \
+  'gabbaboy_source_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,advance preservation=pass' \
+  'gabbaboy_source_mbc5_save_restart_result: fixture-digest=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197 writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass' \
+  'gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass' \
+  'gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass' \
+  'gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass' \
   'gabbaboy_installed_battery_oracle_controls: route=installed wrong=progress,tail,identity ordinary-mismatch=1' \
   'gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1' \
-  '100% tests passed out of 11'; do
+  '100% tests passed out of 16'; do
   if ! grep -Fq "$marker" "$normalized_log"; then
     echo "gabbaboy relocation: installed ctest log omitted required marker: $marker" >&2
     exit 5
@@ -377,11 +481,13 @@ printf 'consumer_build_command=cmake --build consumer-build --target gabbaboy_in
   >> "$report_tmp"
 printf 'consumer_test_command=ctest --test-dir consumer-build -R ^gabbaboy_installed_ --verbose --output-on-failure --output-junit\n' \
   >> "$report_tmp"
-printf 'installed_tests=11\n' >> "$report_tmp"
-printf 'test_count=11\n' >> "$report_tmp"
+printf 'installed_tests=16\n' >> "$report_tmp"
+printf 'test_count=16\n' >> "$report_tmp"
 printf 'installed_test_result=gabbaboy_installed_session|passed\ninstalled_test_result=gabbaboy_installed_battery_media|passed\ninstalled_test_result=gabbaboy_installed_battery_refusals|passed\ninstalled_test_result=gabbaboy_installed_save_restart|passed\ninstalled_test_result=gabbaboy_installed_save_envelope_refusals|passed\ninstalled_test_result=gabbaboy_installed_input_stop|passed\ninstalled_test_result=gabbaboy_installed_refusals|passed\ninstalled_test_result=gabbaboy_installed_boundaries|passed\ninstalled_test_result=gabbaboy_installed_oracle_controls|passed\ninstalled_test_result=gabbaboy_installed_unsanitized_link|passed\n' \
   >> "$report_tmp"
 printf 'installed_test_result=gabbaboy_installed_battery_oracle_controls|passed\n' \
+  >> "$report_tmp"
+printf 'installed_test_result=gabbaboy_installed_mbc5_media|passed\ninstalled_test_result=gabbaboy_installed_mbc5_refusals|passed\ninstalled_test_result=gabbaboy_installed_mbc5_save_restart|passed\ninstalled_test_result=gabbaboy_installed_mbc5_save_envelope_refusals|passed\ninstalled_test_result=gabbaboy_installed_mbc5_oracle_controls|passed\n' \
   >> "$report_tmp"
 for evidence_file in installed-consumer.log installed-consumer.junit.xml \
     installed-consumer.inventory.json installed-consumer.process-facts.txt \
@@ -437,5 +543,5 @@ report_sha=$(shasum -a 256 "$evidence_root/installed-route.report" | awk '{print
 printf 'report_sha256=sha256:%s\n' "$report_sha" \
   > "$evidence_root/installed-route-report-identity.txt"
 
-printf 'gabbaboy_installed_consumer: route=installed tests=11 result=pass report=%s report_sha256=sha256:%s run_id=%s\n' \
+printf 'gabbaboy_installed_consumer: route=installed tests=16 result=pass report=%s report_sha256=sha256:%s run_id=%s\n' \
   "$evidence_root/installed-route.report" "$report_sha" "$run_id"
