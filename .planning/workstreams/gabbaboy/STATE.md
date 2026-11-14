@@ -5,11 +5,11 @@ milestone_name: GabbaBoy DMG MBC5 Battery-Backed Save Persistence
 current_phase: 4
 current_phase_name: DMG MBC5 Battery Save Consumer Proof
 status: verifying
-stopped_at: Plan 04-03 code and review complete; installed-consumer runtime is blocked by host Seatbelt profile application
-last_updated: "2026-11-14T09:17:04.985Z"
+stopped_at: Plan 04-03 source build fixed; relocated installed route still blocked by host Seatbelt profile application
+last_updated: "2026-11-14T15:31:56.310Z"
 last_activity: 2026-11-14
-last_activity_desc: Plan 04-03 implementation and code review complete; relocated installed verification awaits a host that permits nested Seatbelt.
-state_head: 5614048aa1a6f612195e9c22894628653e8419ee
+last_activity_desc: Plan 04-03 compile error fixed and fast object preflight added; relocated installed verification remains host-gated.
+state_head: 609891cd09a132e7e7020b5490e9865abf07949f
 progress:
   total_phases: 1
   completed_phases: 0
@@ -33,7 +33,7 @@ Phase: 4 (DMG MBC5 Battery Save Consumer Proof) — EXECUTING
 Plan: 3 of 4
 Status: verifying
 Progress: [░░░░░░░░░░] 0%
-Last activity: 2026-11-14 — Plan 04-03 code and review complete; installed verification awaits a host that permits nested Seatbelt.
+Last activity: 2026-11-14 — Plan 04-03 compile fix committed; source builds, relocated verification remains blocked at Seatbelt.
 
 
 ## Performance Metrics
@@ -118,12 +118,12 @@ The completed Phase 2 metrics and evidence remain in the v1.1 archive; they are 
 
 ## Session Continuity
 
-Last session: 2026-11-14T09:17:04.963Z
-Stopped at: Plan 04-03 code and review complete; installed-consumer runtime is blocked by host Seatbelt profile application
+Last session: 2026-11-14T15:31:56.276Z
+Stopped at: Plan 04-03 source build fixed; relocated installed route still blocked by host Seatbelt profile application
 Resume file: phases/04-dmg-mbc5-battery-save-consumer-proof/04-03-SUMMARY.md
 **Next actor:** Maintainer on a host that supports per-process Seatbelt profile application
-**Next command:** bash tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5 — rerun on a host that supports the per-process deny profile, then continue with $gsd-execute-phase 4 --ws gabbaboy
-**Context durability:** Plan 04-03 code is committed in six scoped commits through 5614048; its halted summary, final code review, and host gate are recorded in .planning/workstreams/gabbaboy. Unrelated shared dirty changes remain untouched and unstaged.
+**Next command:** bash tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5 — run on a host that supports the per-process deny profile, then continue with $gsd-execute-phase 4 --ws gabbaboy
+**Context durability:** The seven scoped v1.3 commits include the compile fix and fast preflight. The current summary, review, and host gate are recorded in .planning/workstreams/gabbaboy; unrelated shared dirty changes remain preserved.
 
 ## Operator Next Steps
 

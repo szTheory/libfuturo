@@ -12,7 +12,7 @@ provides:
 affects: [gabbaboy-save, installed-consumer, phase-04-04]
 actuals:
   tasks: 2
-  commits: 6
+  commits: 7
 tech-stack:
   added: []
   patterns:
@@ -34,7 +34,7 @@ coverage:
         ref: bash tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5
         status: blocked
     human_judgment: false
-    rationale: The source-side steps passed, but macOS rejected the nested Seatbelt profile before downstream installed configure/build/CTest.
+    rationale: After the source compile fix, the source consumer built, but macOS rejected the nested Seatbelt profile before downstream installed configure/build/CTest.
   - id: D2
     description: Required MBC5 evidence and producer inventory fail closed on missing or mismatched rows.
     requirement: CONS-04
@@ -47,8 +47,8 @@ duration: 31m
 completed: 2026-11-14
 status: halted
 plan_head_before: d2d1c4f1e52b11006185787d60f85099c1ff97d0
-plan_head_after: 5614048aa1a6f612195e9c22894628653e8419ee
-commits: 6
+plan_head_after: 609891c
+commits: 7
 ---
 
 # Phase 04 Plan 03: Relocated MBC5 consumer and evidence validation
@@ -69,7 +69,9 @@ commits: 6
 - The command cmake -DLIBFUTURO_SOURCE_DIR="$PWD" -P tests/gabbaboy_result_controls.cmake passed in the implementation clone and again after the changes were integrated into the shared worktree. Missing, failed, skipped, duplicate, and mismatched report evidence was rejected by the negative controls.
 - bash -n scripts/check.sh, sh -n tests/installed-consumer/relocate-gabbaboy.sh, and scoped git diff --check passed after integration.
 - The short relocated preflight built the source consumer, then stopped when macOS rejected nested `/usr/bin/sandbox-exec` profile application with `sandbox_apply: Operation not permitted`. The downstream installed consumer was not configured, built, or run. A single direct host probe confirmed the same restriction (exit 71); no further retry was made.
-- No installed CTest ran. No checkout/build permission was changed. The shared worktree’s unrelated dirty CGB and browser-host experiments were preserved and were not included in the six v1.3 code commits.
+- No installed CTest ran. No checkout/build permission was changed. The shared worktree’s unrelated dirty CGB and browser-host experiments were preserved and were not included in the seven scoped v1.3 commits.
+- The maintainer's fresh preflight exposed a compile error before the sandbox step: the shared MBC1 extent alias was declared below a static initializer that used it. The alias definitions were moved before first use in commit `609891c`.
+- A direct generated-object compile reproduced the undeclared identifier before the fix and passed after it. The preflight now performs this object-only compile before building dependencies; the source consumer target then built successfully. The route still stopped at the Seatbelt gate, before installed tests.
 
 ## Scoped code commits
 
@@ -79,6 +81,7 @@ commits: 6
 - `4dd5926` — validate canonical source route inventory
 - `325b324` — harden producer inventory control
 - `5614048` — ignore comments in producer inventory scan
+- `609891c` — fix extent alias order and compile the source consumer before dependencies
 
 ## Files Created/Modified
 
@@ -91,7 +94,7 @@ commits: 6
 
 ## Open gate
 
-CONS-04 remains unverified at the installed boundary. Resume with `bash tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5` on a host where the per-process Seatbelt profile can be applied. If that passes, continue Phase 4 with Plan 04-04. Do not replace the isolation check with permission changes or a weaker probe.
+CONS-04 remains unverified at the installed boundary. Resume with `bash tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5` on a host where the per-process Seatbelt profile can be applied. The preflight now compiles the consumer source object first, so source errors surface before dependency rebuilds. If the route passes, continue Phase 4 with Plan 04-04. Do not replace the isolation check with permission changes or a weaker probe.
 
 The source-code review is closed with no remaining findings; see [04-REVIEW.md](04-REVIEW.md). This plan is **halted**, not complete, until the installed route passes.
 

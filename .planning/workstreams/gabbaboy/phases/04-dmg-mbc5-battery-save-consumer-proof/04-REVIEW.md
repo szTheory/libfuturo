@@ -25,3 +25,9 @@ The scoped implementation review initially found report-wiring and source invent
 The final independent Luna review found no remaining code findings. Syntax checks, the result-control script, and the isolated source route passed. The installed runtime gate remains open because the host rejects nested Seatbelt profile application before downstream configure/build/CTest; that is recorded as an environment blocker in [04-03-SUMMARY.md](04-03-SUMMARY.md), not as a code-review finding.
 
 **Final Plan 04-03 verdict:** Code review closed with no findings. CONS-04 is not complete: run the relocated preflight on a host that supports the per-process deny profile, then continue to Plan 04-04.
+
+## Compiler-preflight follow-up
+
+The maintainer's fresh source build exposed a dirty-worktree compile error: `GABBABOY_BATTERY_EXTENT` was used in the shared source consumer's MBC1 contract before its definition. Commit `609891c` moves the alias definitions before first use and adds a generated-object compile before the dependency build in the short preflight. The direct object compile failed before the fix and passed afterward; the source consumer target then built successfully.
+
+The relocated route again stopped at nested Seatbelt profile application with `sandbox_apply: Operation not permitted`, before downstream configure/build/CTest. The compile finding is resolved; the installed runtime gate remains open.
