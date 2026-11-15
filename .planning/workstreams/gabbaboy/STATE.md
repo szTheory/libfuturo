@@ -5,16 +5,16 @@ milestone_name: GabbaBoy CGB Profile Current-Baseline Requalification
 current_phase: 5
 current_phase_name: CGB Profile Current-Baseline Requalification
 status: executing
-stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-11-15T07:13:31.596Z"
+stopped_at: Completed 05-02-PLAN.md
+last_updated: "2026-11-15T07:43:50.408Z"
 last_activity: 2026-11-15
-last_activity_desc: Completed Phase 05 Plan 01 source CGB consumer qualification
-state_head: aa5ca1c2d3d99685ffcd9ceed4cbf452957dad44
+last_activity_desc: Completed Phase 05 Plan 02 relocated consumer and inventory controls
+state_head: 8d3ef190a27b31fd65a99debcece4453922b4051
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 3
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -30,9 +30,9 @@ See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), th
 ## Current Position
 
 Phase: 5 (CGB Profile Current-Baseline Requalification) — EXECUTING
-Plan: 2 of 3
-Status: Executing Phase 5
-Last activity: 2026-11-15 — Completed Phase 05 Plan 01 source CGB consumer qualification
+Plan: 3 of 3
+Status: Ready to execute
+Last activity: 2026-11-15 — Completed Phase 05 Plan 02 relocated consumer and inventory controls
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -49,6 +49,7 @@ The v1.3 local source and relocated-installed route passed; its archived timings
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 05 P01 | 27m | 2 tasks | 6 files |
+| Phase 05 P02 | 26min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -60,6 +61,8 @@ The v1.3 local source and relocated-installed route passed; its archived timings
 - CGB battery/save, RTC, snapshots, game-level/hardware/perceptual claims, browser, other platforms, hosted qualification, and release are out of scope.
 - Keep exact-source identity and relocated path isolation in the acceptance route. Run short preflights before canonical checks; current timing evidence does not justify CI changes.
 - [Phase 05]: Keep the CGB profile optional/default-off and let the ROM header select native or compatibility behavior.
+- [Phase 05]: Keep installed CGB tests and identity requirements in the existing relocation/report route.
+- [Phase 05]: Use the current 19-case installed inventory as the route marker and reject the stale 16-case value.
 
 ### Pending Todos
 
@@ -79,9 +82,9 @@ No planning blocker. The shared worktree contains dirty CGB and unrelated workst
 
 ## Session Continuity
 
-Last session: 2026-11-15T07:13:31.582Z
-Stopped at: Completed 05-01-PLAN.md
+Last session: 2026-11-15T07:43:50.391Z
+Stopped at: Completed 05-02-PLAN.md
 Resume file: None
 **Next actor:** GSD orchestrator
-**Next command:** `$gsd-execute-phase 5 --plan 02 --ws gabbaboy` — qualify the relocated installed consumer and reconcile its test inventory.
-**Context durability:** Plan 05-01 source changes, checks, and decisions are committed. Remaining dirty CGB and unrelated edits are preserved and uncommitted. The next plan can start from this state.
+**Next command:** `$gsd-execute-phase 5 --plan 03 --ws gabbaboy` — run final current-source CGB installed-consumer qualification and the canonical compatibility route.
+**Context durability:** Plan 05-01 and 05-02 implementation commits, summaries, checks, and decisions are saved. The full relocated CGB tests and canonical route remain for Plan 03. Remaining dirty CGB and unrelated edits are preserved and uncommitted.
