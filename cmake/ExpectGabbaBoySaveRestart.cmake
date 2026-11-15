@@ -58,6 +58,8 @@ if(EXISTS "${save_scratch_dir}")
     "gabbaboy_source_save_restart: unique scratch directory already exists")
 endif()
 file(MAKE_DIRECTORY "${save_scratch_dir}")
+file(CHMOD "${save_scratch_dir}"
+  PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
 if(NOT IS_DIRECTORY "${save_scratch_dir}")
   message(FATAL_ERROR
     "gabbaboy_source_save_restart: could not create scratch directory")
@@ -65,6 +67,8 @@ endif()
 set(fixture_path "${save_scratch_dir}/${save_fixture_name}")
 set(save_work_dir "${save_scratch_dir}/storage")
 file(MAKE_DIRECTORY "${save_work_dir}")
+file(CHMOD "${save_work_dir}"
+  PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
 if(NOT IS_DIRECTORY "${save_work_dir}")
   message(FATAL_ERROR
     "gabbaboy_source_save_restart: could not create storage directory")
