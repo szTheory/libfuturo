@@ -363,6 +363,412 @@ static int verify_cgb_session(void) {
   return EXIT_SUCCESS;
 }
 
+static void repair_header_checksum(uint8_t *rom);
+
+static int open_cgb_session(const uint8_t *rom, size_t rom_size,
+                            lf_instance **out_instance) {
+  lf_instance *instance = NULL;
+  const lf_load_request request = {
+      .struct_size = sizeof(request),
+      .content_data = rom,
+      .content_size_bytes = rom_size,
+  };
+  lf_load_result result = {.struct_size = sizeof(result)};
+  if (out_instance == NULL || rom == NULL || rom_size == 0U) {
+    return 0;
+  }
+  *out_instance = NULL;
+  if (lf_create("gabbaboy-cgb-v1", NULL, &instance) != LF_OK ||
+      instance == NULL || lf_load(instance, &request, &result) != LF_OK ||
+      result.loaded != 1U || result.content_size_bytes != rom_size ||
+      result.effective_configuration_id == NULL ||
+      strcmp(result.effective_configuration_id,
+             "gabbaboy-cgb-default") != 0) {
+    (void)lf_destroy(&instance);
+    return 0;
+  }
+  *out_instance = instance;
+  return 1;
+}
+
+static int cgb_advance_pair(lf_instance *left, lf_instance *right,
+                            uint64_t expected_cumulative, int compat_mode,
+                            int a_pressed) {
+  uint8_t video[2][CGB_VIDEO_STORAGE_BYTES];
+  int16_t audio[2][CGB_AUDIO_STORAGE_SAMPLES];
+  lf_run_result result[2] = {{.struct_size = sizeof(result[0])},
+                             {.struct_size = sizeof(result[1])}};
+  const lf_run_request request = {
+      .struct_size = sizeof(request),
+      .work_units = 1U,
+      .video_capacity_bytes = CGB_VIDEO_CAPACITY,
+      .video_stride_bytes = CGB_VIDEO_STRIDE,
+      .audio_capacity_samples = AUDIO_CAPACITY_SAMPLES,
+  };
+  const lf_input input = {.struct_size = sizeof(input), .buttons = 0U};
+  if (left == NULL || right == NULL || lf_set_input(left, &input) != LF_OK ||
+      lf_set_input(right, &input) != LF_OK) {
+    return 0;
+  }
+  for (size_t session = 0U; session < 2U; ++session) {
+    memset(video[session], VIDEO_SENTINEL, sizeof(video[session]));
+    for (size_t sample = 0U; sample < CGB_AUDIO_STORAGE_SAMPLES; ++sample) {
+      audio[session][sample] = AUDIO_SENTINEL;
+    }
+  }
+  lf_run_request requests[2] = {request, request};
+  requests[0].video_data = video[0];
+  requests[0].audio_data = audio[0];
+  requests[1].video_data = video[1];
+  requests[1].audio_data = audio[1];
+  const lf_status left_status = lf_advance(left, &requests[0], &result[0]);
+  const lf_status right_status = lf_advance(right, &requests[1], &result[1]);
+  if (left_status != LF_OK || right_status != LF_OK ||
+      result[0].actual_units != 1U || result[1].actual_units != 1U ||
+      result[0].cumulative_units != expected_cumulative ||
+      result[1].cumulative_units != expected_cumulative ||
+      result[0].video_valid != 1U || result[1].video_valid != 1U ||
+      result[0].audio_valid != 1U || result[1].audio_valid != 1U ||
+      result[0].video_format != LF_VIDEO_RGB24 ||
+      result[1].video_format != LF_VIDEO_RGB24 ||
+      result[0].video_extent_bytes != CGB_VIDEO_REQUIRED_EXTENT ||
+      result[1].video_extent_bytes != CGB_VIDEO_REQUIRED_EXTENT ||
+      result[0].audio_produced_samples != result[1].audio_produced_samples ||
+      result[0].audio_produced_samples > AUDIO_CAPACITY_SAMPLES ||
+      result[0].audio_produced_samples % 2U != 0U ||
+      memcmp(video[0], video[1], sizeof(video[0])) != 0 ||
+      memcmp(audio[0], audio[1], sizeof(audio[0])) != 0) {
+    return 0;
+  }
+  const int image_matches =
+      compat_mode != 0
+          ? lf_gabbaboy_cgb_compat_frame_matches_rgb24(video[0],
+                                                       CGB_VIDEO_STRIDE)
+          : lf_gabbaboy_cgb_frame_matches_rgb24(video[0], CGB_VIDEO_STRIDE,
+                                                a_pressed);
+  if (!image_matches) {
+    return 0;
+  }
+  if (compat_mode != 0) {
+    if (audio[0][14] != LF_GABBABOY_EXPECTED_LEFT_SAMPLE_7 ||
+        audio[0][15] != 0) {
+      return 0;
+    }
+  } else {
+    for (size_t sample = 0U; sample < result[0].audio_produced_samples;
+         ++sample) {
+      if (audio[0][sample] != 0) {
+        return 0;
+      }
+    }
+  }
+  for (size_t session = 0U; session < 2U; ++session) {
+    for (size_t row = 0U; row < LF_GABBABOY_EXPECTED_FRAME_HEIGHT; ++row) {
+      for (size_t column = 480U; column < CGB_VIDEO_STRIDE; ++column) {
+        if (video[session][row * (size_t)CGB_VIDEO_STRIDE + column] !=
+            VIDEO_SENTINEL) {
+          return 0;
+        }
+      }
+    }
+    for (size_t sample = result[session].audio_produced_samples;
+         sample < CGB_AUDIO_STORAGE_SAMPLES; ++sample) {
+      if (audio[session][sample] != AUDIO_SENTINEL) {
+        return 0;
+      }
+    }
+  }
+  return 1;
+}
+
+static int cgb_failed_load_preserves_state(lf_instance *instance,
+                                           const lf_load_request *request,
+                                           lf_status expected_status) {
+  lf_load_result result = {.struct_size = sizeof(result)};
+  const lf_status status = lf_load(instance, request, &result);
+  return status == expected_status && result.loaded == 1U &&
+         result.content_size_bytes == LF_GABBABOY_FIXTURE_ROM_BYTES &&
+         result.effective_configuration_id != NULL &&
+         strcmp(result.effective_configuration_id,
+                "gabbaboy-cgb-default") == 0;
+}
+
+static int verify_cgb_refusals(void) {
+  uint8_t native_rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  uint8_t compat_rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  uint8_t variant[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  uint8_t oversized[LF_GABBABOY_FIXTURE_ROM_BYTES + 1U];
+  uint8_t media[16];
+  uint8_t snapshot[16];
+  lf_instance *target = NULL;
+  lf_instance *control = NULL;
+  lf_instance *compat_target = NULL;
+  lf_instance *compat_control = NULL;
+  int okay = lf_build_gabbaboy_cgb_fixture(native_rom, sizeof(native_rom)) ==
+                 sizeof(native_rom) &&
+             lf_build_gabbaboy_cgb_compat_fixture(compat_rom,
+                                                   sizeof(compat_rom)) ==
+                 sizeof(compat_rom) &&
+             open_cgb_session(native_rom, sizeof(native_rom), &target) &&
+             open_cgb_session(native_rom, sizeof(native_rom), &control);
+  if (!okay || !cgb_advance_pair(target, control, 1U, 0, 0)) {
+    (void)lf_destroy(&target);
+    (void)lf_destroy(&control);
+    return fail("could not establish native CGB and control continuations");
+  }
+
+  memset(media, 0xA5, sizeof(media));
+  const uint8_t media_before[sizeof(media)] = {
+      0xA5U, 0xA5U, 0xA5U, 0xA5U, 0xA5U, 0xA5U, 0xA5U, 0xA5U,
+      0xA5U, 0xA5U, 0xA5U, 0xA5U, 0xA5U, 0xA5U, 0xA5U, 0xA5U};
+  memset(snapshot, 0x5A, sizeof(snapshot));
+  const uint8_t snapshot_before[sizeof(snapshot)] = {
+      0x5AU, 0x5AU, 0x5AU, 0x5AU, 0x5AU, 0x5AU, 0x5AU, 0x5AU,
+      0x5AU, 0x5AU, 0x5AU, 0x5AU, 0x5AU, 0x5AU, 0x5AU, 0x5AU};
+  lf_media_info media_info = {.struct_size = sizeof(media_info)};
+  size_t snapshot_size = 91U;
+  const uint8_t media_payload[4] = {1U, 2U, 3U, 4U};
+  okay &= lf_copy_media(target, media, sizeof(media), &media_info) ==
+              LF_UNSUPPORTED &&
+          memcmp(media, media_before, sizeof(media)) == 0;
+  okay &= lf_import_media(target, "gabbaboy-media-v1", media_payload,
+                          sizeof(media_payload)) == LF_UNSUPPORTED;
+  okay &= lf_get_snapshot_size(target, &snapshot_size) == LF_UNSUPPORTED;
+  okay &= lf_capture_snapshot(target, snapshot, sizeof(snapshot)) ==
+              LF_UNSUPPORTED &&
+          memcmp(snapshot, snapshot_before, sizeof(snapshot)) == 0;
+  okay &= lf_restore_snapshot(target, media_payload,
+                              sizeof(media_payload)) == LF_UNSUPPORTED;
+
+  lf_load_request request = {
+      .struct_size = sizeof(request),
+      .content_data = native_rom,
+      .content_size_bytes = sizeof(native_rom),
+  };
+  request.configuration_id = "wrong-cgb-configuration";
+  okay &= cgb_failed_load_preserves_state(target, &request, LF_UNSUPPORTED);
+  request.configuration_id = NULL;
+  memcpy(variant, native_rom, sizeof(variant));
+  variant[0x0143U] = 0x84U; /* PGB mode remains unsupported. */
+  repair_header_checksum(variant);
+  request.content_data = variant;
+  request.content_size_bytes = sizeof(variant);
+  okay &= cgb_failed_load_preserves_state(target, &request, LF_UNSUPPORTED);
+  memcpy(variant, native_rom, sizeof(variant));
+  variant[0x0147U] = 0x09U; /* Battery-backed ROM+RAM is outside this profile. */
+  variant[0x0149U] = 0x02U;
+  repair_header_checksum(variant);
+  request.content_data = variant;
+  okay &= cgb_failed_load_preserves_state(target, &request, LF_UNSUPPORTED);
+  memcpy(variant, native_rom, sizeof(variant));
+  variant[0x0147U] = 0x08U; /* External RAM without battery is also excluded. */
+  variant[0x0149U] = 0x02U;
+  repair_header_checksum(variant);
+  request.content_data = variant;
+  okay &= cgb_failed_load_preserves_state(target, &request, LF_UNSUPPORTED);
+  memcpy(oversized, native_rom, sizeof(native_rom));
+  oversized[sizeof(native_rom)] = 0U;
+  request.content_data = oversized;
+  request.content_size_bytes = sizeof(oversized);
+  okay &= cgb_failed_load_preserves_state(target, &request, LF_LIMIT_EXCEEDED);
+
+  okay &= cgb_advance_pair(target, control, 2U, 0, 0);
+  (void)lf_destroy(&target);
+  (void)lf_destroy(&control);
+
+  okay &= open_cgb_session(native_rom, sizeof(native_rom), &compat_target) &&
+          open_cgb_session(native_rom, sizeof(native_rom), &compat_control);
+  if (okay) {
+    const lf_load_request compat_request = {
+        .struct_size = sizeof(compat_request),
+        .content_data = compat_rom,
+        .content_size_bytes = sizeof(compat_rom),
+    };
+    lf_load_result first = {.struct_size = sizeof(first)};
+    lf_load_result second = {.struct_size = sizeof(second)};
+    okay &= lf_load(compat_target, &compat_request, &first) == LF_OK &&
+            first.loaded == 1U &&
+            lf_load(compat_control, &compat_request, &second) == LF_OK &&
+            second.loaded == 1U;
+    okay &= cgb_advance_pair(compat_target, compat_control, 1U, 1, 0);
+  }
+  (void)lf_destroy(&compat_target);
+  (void)lf_destroy(&compat_control);
+  if (!okay) {
+    return fail("CGB header modes, refusal preservation, media/snapshot opt-outs or oracle differed");
+  }
+  (void)puts(
+      "gabbaboy_cgb_source_refusals: modes=native,compat pgb,content,replacement,media,snapshot=pass result=pass");
+  return EXIT_SUCCESS;
+}
+
+static int cgb_failed_advance_preserves_spans(
+    lf_instance *instance, const lf_run_request *request,
+    lf_status expected_status) {
+  uint8_t video[CGB_VIDEO_STORAGE_BYTES];
+  int16_t audio[CGB_AUDIO_STORAGE_SAMPLES];
+  memset(video, VIDEO_SENTINEL, sizeof(video));
+  for (size_t sample = 0U; sample < CGB_AUDIO_STORAGE_SAMPLES; ++sample) {
+    audio[sample] = AUDIO_SENTINEL;
+  }
+  lf_run_request local = *request;
+  if (local.video_data != NULL) {
+    local.video_data = video;
+  }
+  if (local.audio_data != NULL) {
+    local.audio_data = audio;
+  }
+  lf_run_result result = {.struct_size = sizeof(result)};
+  const lf_status status = lf_advance(instance, &local, &result);
+  if (status != expected_status || result.actual_units != 0U ||
+      result.cumulative_units != 0U || result.video_valid != 0U ||
+      result.audio_valid != 0U || result.stop_reason != LF_STOP_REJECTED) {
+    (void)fprintf(stderr,
+                  "cgb-boundary-detail: status=%d expected=%d work=%u stride=%zu video-capacity=%zu audio-capacity=%zu actual=%u stop=%d\n",
+                  (int)status, (int)expected_status,
+                  (unsigned)local.work_units, local.video_stride_bytes,
+                  local.video_capacity_bytes, local.audio_capacity_samples,
+                  (unsigned)result.actual_units, (int)result.stop_reason);
+    return 0;
+  }
+  if (local.video_data != NULL) {
+    for (size_t index = 0U; index < sizeof(video); ++index) {
+      if (video[index] != VIDEO_SENTINEL) {
+        return 0;
+      }
+    }
+  }
+  if (local.audio_data != NULL) {
+    for (size_t index = 0U; index < CGB_AUDIO_STORAGE_SAMPLES; ++index) {
+      if (audio[index] != AUDIO_SENTINEL) {
+        return 0;
+      }
+    }
+  }
+  return 1;
+}
+
+static int verify_cgb_boundaries(void) {
+  uint8_t rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  lf_instance *instance = NULL;
+  if (lf_build_gabbaboy_cgb_fixture(rom, sizeof(rom)) != sizeof(rom) ||
+      !open_cgb_session(rom, sizeof(rom), &instance)) {
+    return fail("could not construct the CGB boundary fixture");
+  }
+  uint8_t video[CGB_VIDEO_STORAGE_BYTES];
+  int16_t audio[CGB_AUDIO_STORAGE_SAMPLES];
+  lf_run_request request = {
+      .struct_size = sizeof(request),
+      .work_units = 1U,
+      .video_data = video,
+      .video_capacity_bytes = CGB_VIDEO_CAPACITY,
+      .video_stride_bytes = CGB_VIDEO_STRIDE,
+      .audio_data = audio,
+      .audio_capacity_samples = AUDIO_CAPACITY_SAMPLES,
+  };
+  int okay = 1;
+  const lf_run_request zero_work = {
+      .struct_size = sizeof(zero_work),
+      .work_units = 0U,
+  };
+  lf_run_result zero_result = {.struct_size = sizeof(zero_result)};
+  okay &= lf_advance(instance, &zero_work, &zero_result) == LF_OK &&
+          zero_result.actual_units == 0U &&
+          zero_result.cumulative_units == 0U &&
+          zero_result.video_valid == 0U && zero_result.audio_valid == 0U;
+  request.work_units = 2U;
+  okay &= cgb_failed_advance_preserves_spans(instance, &request,
+                                             LF_LIMIT_EXCEEDED);
+  request.work_units = 1U;
+  request.struct_size = 0U;
+  okay &= cgb_failed_advance_preserves_spans(instance, &request,
+                                             LF_INVALID_ARGUMENT);
+  request.struct_size = sizeof(request);
+  request.video_data = NULL;
+  okay &= cgb_failed_advance_preserves_spans(instance, &request,
+                                             LF_INVALID_ARGUMENT);
+  request.video_data = video;
+  request.audio_data = NULL;
+  okay &= cgb_failed_advance_preserves_spans(instance, &request,
+                                             LF_INVALID_ARGUMENT);
+  request.audio_data = audio;
+  request.video_stride_bytes = 479U;
+  okay &= cgb_failed_advance_preserves_spans(instance, &request,
+                                             LF_INVALID_ARGUMENT);
+  request.video_stride_bytes = CGB_VIDEO_STRIDE;
+  request.video_capacity_bytes = CGB_VIDEO_REQUIRED_EXTENT - 1U;
+  okay &= cgb_failed_advance_preserves_spans(instance, &request,
+                                             LF_BUFFER_TOO_SMALL);
+  request.video_stride_bytes = 480U;
+  request.video_capacity_bytes = (size_t)144U * 480U;
+  request.audio_capacity_samples = AUDIO_CAPACITY_SAMPLES - 1U;
+  okay &= cgb_failed_advance_preserves_spans(instance, &request,
+                                             LF_BUFFER_TOO_SMALL);
+  request.audio_capacity_samples = AUDIO_CAPACITY_SAMPLES;
+  request.video_capacity_bytes = SIZE_MAX;
+  request.video_stride_bytes = SIZE_MAX / 143U + 1U;
+  okay &= cgb_failed_advance_preserves_spans(instance, &request,
+                                             LF_LIMIT_EXCEEDED);
+  request.video_stride_bytes = (SIZE_MAX - 480U) / 143U + 1U;
+  okay &= cgb_failed_advance_preserves_spans(instance, &request,
+                                             LF_LIMIT_EXCEEDED);
+
+  request.video_data = video;
+  request.video_capacity_bytes = (size_t)144U * 480U;
+  request.video_stride_bytes = 480U;
+  request.audio_data = audio;
+  request.audio_capacity_samples = AUDIO_CAPACITY_SAMPLES;
+  memset(video, VIDEO_SENTINEL, sizeof(video));
+  for (size_t sample = 0U; sample < CGB_AUDIO_STORAGE_SAMPLES; ++sample) {
+    audio[sample] = AUDIO_SENTINEL;
+  }
+  lf_run_result result = {.struct_size = sizeof(result)};
+  const lf_status valid_status = lf_advance(instance, &request, &result);
+  const size_t audio_produced_samples = result.audio_produced_samples;
+  okay &= valid_status == LF_OK && result.actual_units == 1U &&
+          result.cumulative_units == 1U &&
+          result.stop_reason == LF_STOP_BUDGET_REACHED &&
+          result.video_valid == 1U && result.audio_valid == 1U &&
+          result.video_format == LF_VIDEO_RGB24 &&
+          result.video_stride_bytes == 480U &&
+          result.video_extent_bytes == (size_t)144U * 480U &&
+          result.audio_produced_samples ==
+              LF_GABBABOY_EXPECTED_FIRST_AUDIO_FRAMES * 2U &&
+          result.audio_produced_samples <= AUDIO_CAPACITY_SAMPLES &&
+          audio_produced_samples <= CGB_AUDIO_STORAGE_SAMPLES &&
+          result.audio_produced_samples % 2U == 0U &&
+          lf_gabbaboy_cgb_frame_matches_rgb24(video, 480U, 0);
+  if (!okay) {
+    (void)fprintf(stderr,
+                  "cgb-valid-boundary-detail: status=%d actual=%u cumulative=%llu stop=%d extent=%zu samples=%zu format=%d pixels=%d\n",
+                  (int)valid_status, (unsigned)result.actual_units,
+                  (unsigned long long)result.cumulative_units,
+                  (int)result.stop_reason, result.video_extent_bytes,
+                  result.audio_produced_samples, (int)result.video_format,
+                  lf_gabbaboy_cgb_frame_matches_rgb24(video, 480U, 0));
+  }
+  if (audio_produced_samples <= CGB_AUDIO_STORAGE_SAMPLES) {
+    for (size_t sample = 0U; sample < audio_produced_samples; ++sample) {
+      okay &= audio[sample] == 0;
+    }
+    for (size_t sample = audio_produced_samples;
+         sample < CGB_AUDIO_STORAGE_SAMPLES; ++sample) {
+      okay &= audio[sample] == AUDIO_SENTINEL;
+    }
+  }
+  for (size_t index = result.video_extent_bytes;
+       index < CGB_VIDEO_STORAGE_BYTES; ++index) {
+    okay &= video[index] == VIDEO_SENTINEL;
+  }
+  (void)lf_destroy(&instance);
+  if (!okay) {
+    return fail("CGB video/audio preflight, exact capacities, speed-switch frame or bounds differed");
+  }
+  (void)puts(
+      "gabbaboy_cgb_source_boundaries: video-stride=479,480 audio=1607,1608 extent=minus-one,exact overflow=multiply,add speed-switch=pass result=pass");
+  return EXIT_SUCCESS;
+}
+
 static int advance_and_check(lf_instance *instance, uint64_t expected_frame,
                              size_t expected_audio_frames) {
   uint8_t video[VIDEO_STORAGE_BYTES];
@@ -3386,6 +3792,12 @@ int main(int argc, char **argv) {
   }
   if (argc == 2 && strcmp(argv[1], "--cgb-session") == 0) {
     return verify_cgb_session();
+  }
+  if (argc == 2 && strcmp(argv[1], "--cgb-refusals") == 0) {
+    return verify_cgb_refusals();
+  }
+  if (argc == 2 && strcmp(argv[1], "--cgb-boundaries") == 0) {
+    return verify_cgb_boundaries();
   }
   if (argc == 2 && strcmp(argv[1], "--input-stop") == 0) {
     return verify_input_and_stop();

@@ -119,6 +119,13 @@ static inline size_t lf_build_gabbaboy_cgb_fixture(uint8_t *destination,
   return rom_bytes;
 }
 
+static inline size_t lf_build_gabbaboy_cgb_compat_fixture(
+    uint8_t *destination, size_t capacity) {
+  /* The existing generated DMG diagnostic is admitted through the CGB
+   * profile's header-selected DMG compatibility path. */
+  return lf_build_gabbaboy_fixture(destination, capacity);
+}
+
 static inline size_t lf_build_gabbaboy_stop_fixture(uint8_t *destination,
                                                      size_t capacity) {
   static const uint8_t stop_tail[] = {
