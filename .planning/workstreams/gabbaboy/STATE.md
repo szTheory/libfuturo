@@ -1,19 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.3
-milestone_name: GabbaBoy DMG MBC5 Battery-Backed Save Persistence
-status: Awaiting next milestone
-stopped_at: v1.3 archived; awaiting selection of the next milestone
-last_updated: "2026-11-15T02:47:47.164Z"
-last_activity: 2026-11-15
-last_activity_desc: Milestone v1.3 completed and archived
-state_head: 792df51a75523dd67cc685e57f49209afe87fdd3
+milestone: v1.4
+milestone_name: GabbaBoy CGB Profile Current-Baseline Requalification
+status: planning
+last_updated: "2026-11-15T03:51:30.514Z"
+last_activity: 2026-11-14
 progress:
-  total_phases: 1
-  completed_phases: 1
-  total_plans: 4
-  completed_plans: 4
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -27,11 +24,11 @@ See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), th
 
 ## Current Position
 
-Phase: v1.3 complete and archived
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone selection
-Progress: 100% for v1.3
-Last activity: 2026-11-14 — v1.3 audit complete and milestone archived
+Status: Defining requirements
+Last activity: 2026-11-14 — Milestone v1.4 started
+
 
 ## Performance Metrics
 
