@@ -67,3 +67,5 @@ The roadmap assigns every requirement to exactly one phase.
 ## Verification limits
 
 Only local macOS arm64 source and relocated installed evidence is selected. Generated fixtures do not establish CGB game-level compatibility or hardware/perceptual accuracy. No CGB persistence, RTC, snapshot, browser, other-platform, hosted, or release claim follows.
+
+`CONS-05`, `COMPAT-05`, and `CHECK-01` remain pending after the failed Plan 05-03 invocation. D-08 authorizes one separate Plan 05-04 route only after its host-permitted relocated MBC5 preflight proves the sandbox launches and checkout/build reads are denied. If that preflight fails, or the sole new canonical invocation fails, keep those requirements pending; do not count the failed Plan 05-03 route as passing evidence.

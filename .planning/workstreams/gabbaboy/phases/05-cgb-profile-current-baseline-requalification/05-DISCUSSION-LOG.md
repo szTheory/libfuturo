@@ -19,3 +19,7 @@ No unresolved user-facing gray area was found. Implementation details remain wit
 ## Deferred Ideas
 
 - CGB battery saves, RTC, snapshots, game-level/hardware/perceptual qualification, browser and other-platform support, hosted qualification, and release/tag/publication.
+
+## 2026-11-15 follow-up decision
+
+The user approved: “Plan a separate run.” Record this as **D-08** in `05-CONTEXT.md`: Plan 05-03's single canonical invocation remains failed and spent; Plan 05-04 may make exactly one new canonical invocation only after its host-permitted relocated MBC5 preflight proves sandbox launch and checkout/build read denial. A failed preflight stops before the long route; a failed canonical invocation is recorded without retry. Keep D-07 and all of Plan 05-03's failure evidence unchanged.

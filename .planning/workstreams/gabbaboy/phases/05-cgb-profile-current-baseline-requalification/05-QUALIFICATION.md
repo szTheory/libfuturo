@@ -80,3 +80,7 @@ The canonical route therefore did not produce a valid relocated installed
 CGB result, failed its overall required-result validation, and does not support
 a CGB qualification or compatibility-completion claim. This plan's one final
 canonical invocation is spent; no retry was made.
+
+## Separately authorized route
+
+**D-08, 2026-11-15:** The user approved planning one separate route as Plan 05-04. This does not alter the failed result above or restore Plan 05-03's spent invocation. Plan 05-04 must first run the relocated MBC5 preflight through `sandbox_permissions=require_escalated` and confirm that the child sandbox launches and checkout/build reads are denied. A failed preflight stops before the canonical route. Only after that preflight passes may Plan 05-04 invoke `./scripts/check.sh` once through the same host-permission path; no retry is authorized. Record that new route in `05-04-QUALIFICATION.md`, preserving this complete Plan 05-03 record.
