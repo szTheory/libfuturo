@@ -23,7 +23,7 @@ The local macOS arm64 qualification covers one generated 32 KiB MBC5 type `$1B` 
 
 **Milestone Goal:** Make the optional CGB profile durable in current LibFuturo source and requalify native-CGB and DMG-compatibility generated fixtures through source-built and relocated-installed consumers on local macOS arm64.
 
-- [ ] **Phase 5: CGB Profile Current-Baseline Requalification** - Deliver the optional CGB software profile from the current committed baseline with source and relocated-installed consumer evidence, compatibility regressions, and bounded support guidance.
+- [ ] **Phase 5: CGB Profile Current-Baseline Requalification (blocked)** - Core source behavior and bounded support guidance are complete; source/installed qualification remains blocked by two required report identity rows.
 
 ## Phase Details
 
@@ -37,7 +37,7 @@ The local macOS arm64 qualification covers one generated 32 KiB MBC5 type `$1B` 
   3. Source and installed consumers exercise both generated fixtures with expected frame progress, logical input, bounded complete stereo output, deterministic RGB555-to-RGB24 expansion, independent row-stride/capacity/arithmetic checks, and documented refusal behavior that preserves caller spans and guest state where promised.
   4. The canonical local `scripts/check.sh` route requires current-source and relocated-installed results for both fixtures, validates source/core/fixture/package identities and negative controls, and proves the relocated process cannot read or write checkout/build paths; the existing DMG ROM-only, MBC1/MBC5 battery-save, API 7/default-off, and Muhtari API 8 NTSC/PAL regressions pass without changing CI topology.
   5. The profile guide and support ledger describe the selected pinned CGB-CPU-E software model, generated fixtures, RGB24 mapping, and local macOS arm64 evidence, and make the persistence, RTC, snapshot, game-level, hardware/perceptual, browser, other-platform, hosted, and release limits clear.
-**Plans:** 2/4 plans executed
+**Plans:** 2/4 complete; 4/4 attempted. Plans 05-03 and 05-04 have blocked qualification outcomes.
 
 Plans:
 **Wave 1**
@@ -48,16 +48,16 @@ Plans:
 
 **Wave 3** *(Plan 05-02 is complete; Plan 05-04 does not depend on blocked Plan 05-03)*
 - [ ] 05-03-PLAN.md — Bounded support guidance and first current-source qualification (blocked: canonical invocation failed; its one-run limit is spent)
-- [ ] 05-04-PLAN.md — Separate host-permitted preflight and one canonical qualification invocation (depends on 05-02 only)
+- [ ] 05-04-PLAN.md — Separate host-permitted preflight and one canonical qualification invocation (blocked: preflight passed; sole canonical run exited 1 with two required identity rows failed; no retry authorized)
 
 ## Requirement Coverage
 
 | Requirement | Owning phase | Status |
 |-------------|--------------|--------|
-| PROFILE-09 | Phase 5 | Pending |
-| CONTENT-03 | Phase 5 | Pending |
-| OUTPUT-04 | Phase 5 | Pending |
-| REFUSAL-01 | Phase 5 | Pending |
+| PROFILE-09 | Phase 5 | Complete |
+| CONTENT-03 | Phase 5 | Complete |
+| OUTPUT-04 | Phase 5 | Complete |
+| REFUSAL-01 | Phase 5 | Complete |
 | CONS-05 | Phase 5 | Pending |
 | COMPAT-05 | Phase 5 | Pending |
 | CHECK-01 | Phase 5 | Pending |
@@ -70,4 +70,4 @@ All eight v1.4 requirements map exactly once to Phase 5. Qualification is limite
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 4. DMG MBC5 Battery Save Consumer Proof | v1.3 | 4/4 | Complete | 2026-11-14 |
-| 5. CGB Profile Current-Baseline Requalification | v1.4 | 2/4 | In Progress | - |
+| 5. CGB Profile Current-Baseline Requalification | v1.4 | 2/4 complete; 4/4 attempted | Blocked | - |

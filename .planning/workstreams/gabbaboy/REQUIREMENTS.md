@@ -2,7 +2,7 @@
 
 **Milestone:** v1.4  
 **Workstream:** `gabbaboy`  
-**Status:** Defining requirements  
+**Status:** Phase blocked — source/installed qualification incomplete  
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing, and failure behavior.
 
 ## Context and decision
@@ -68,4 +68,4 @@ The roadmap assigns every requirement to exactly one phase.
 
 Only local macOS arm64 source and relocated installed evidence is selected. Generated fixtures do not establish CGB game-level compatibility or hardware/perceptual accuracy. No CGB persistence, RTC, snapshot, browser, other-platform, hosted, or release claim follows.
 
-`CONS-05`, `COMPAT-05`, and `CHECK-01` remain pending after the failed Plan 05-03 invocation. D-08 authorizes one separate Plan 05-04 route only after its host-permitted relocated MBC5 preflight proves the sandbox launches and checkout/build reads are denied. If that preflight fails, or the sole new canonical invocation fails, keep those requirements pending; do not count the failed Plan 05-03 route as passing evidence.
+`CONS-05`, `COMPAT-05`, and `CHECK-01` remain pending. Plan 05-03's failed route remains historical and spent. Plan 05-04's MBC5 preflight passed, but its sole canonical invocation exited 1 after final required-result validation rejected both `source_gabbaboy_dmg` and `installed_gabbaboy_dmg`: the source route report omitted a separate target identity. The Plan 05-04 invocation is spent; D-08 authorizes no retry. A new plan and authorization are needed before another canonical route.
