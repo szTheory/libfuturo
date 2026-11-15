@@ -40,7 +40,7 @@ The selected claim is fixture-level behavior through LibFuturo's public source
 and relocated installed consumers, bound to the pinned core source, generated
 fixture identity and installed package artifacts. Qualification is limited to
 local macOS arm64 source-built and relocated-installed consumer evidence. See
-the [Phase 5 qualification record](../../.planning/workstreams/gabbaboy/phases/05-cgb-profile-current-baseline-requalification/05-QUALIFICATION.md)
+the [Phase 5 qualification record](../../.planning/workstreams/gabbaboy/phases/05-cgb-profile-current-baseline-requalification/05-05-QUALIFICATION.md)
 for the exact run and identities.
 
 This record does not claim physical hardware accuracy, perceptual color,
