@@ -24,6 +24,15 @@ if [ "$preflight_mbc5" -eq 1 ] && [ ! -f "$build_dir/CMakeCache.txt" ]; then
     -DLIBFUTURO_ENABLE_MUHTARI=ON \
     -DLIBFUTURO_ENABLE_GABBABOY=ON
 fi
+if [ -n "$build_dir" ]; then
+  case "$build_dir" in
+    /*) ;;
+    *) build_dir="$root_dir/$build_dir" ;;
+  esac
+  if [ -d "$build_dir" ]; then
+    build_dir=$(CDPATH= cd -- "$build_dir" && pwd -P)
+  fi
+fi
 if [ -z "$build_dir" ] || [ ! -f "$build_dir/CMakeCache.txt" ]; then
   echo 'gabbaboy relocation: configured source build is required' >&2
   exit 2
@@ -139,7 +148,6 @@ run_isolated_stage() {
   printf 'isolation_stage=%s checked_paths=checkout,build availability=unavailable,unavailable result=passed\n' \
     "$stage_name" >> "$REPORT_TMP"
 }
-
 cleanup() {
   status=$?
   trap - EXIT HUP INT TERM
@@ -254,12 +262,20 @@ cat > "$scratch/fixture-emitter.c" <<'C'
 
 int main(int argc, char **argv) {
   uint8_t image[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  if (argc != 3) return 2;
   size_t bytes = lf_build_gabbaboy_fixture(image, sizeof(image));
-  if (argc != 2 || bytes != sizeof(image)) return 2;
+  if (bytes != sizeof(image)) return 2;
   FILE *output = fopen(argv[1], "wb");
   if (output == NULL) return 3;
   size_t written = fwrite(image, 1U, bytes, output);
   int close_status = fclose(output);
+  if (written != bytes || close_status != 0) return 4;
+  bytes = lf_build_gabbaboy_cgb_fixture(image, sizeof(image));
+  if (bytes != sizeof(image)) return 2;
+  output = fopen(argv[2], "wb");
+  if (output == NULL) return 3;
+  written = fwrite(image, 1U, bytes, output);
+  close_status = fclose(output);
   return written == bytes && close_status == 0 ? 0 : 4;
 }
 C
@@ -268,11 +284,15 @@ run_bounded fixture-generator-build 30 "$c_compiler" -std=c17 -Wall -Wextra \
   -I "$script_dir" "$scratch/fixture-emitter.c" \
   -o "$scratch/fixture-emitter"
 run_bounded fixture-generator 15 "$scratch/fixture-emitter" \
-  "$scratch/base-diagnostic.gb"
+  "$scratch/base-diagnostic.gb" "$scratch/cgb-color-input.gb"
 fixture_bytes=$(wc -c < "$scratch/base-diagnostic.gb" | tr -d ' ')
 fixture_sha=$(shasum -a 256 "$scratch/base-diagnostic.gb" | awk '{print $1}')
+cgb_fixture_bytes=$(wc -c < "$scratch/cgb-color-input.gb" | tr -d ' ')
+cgb_fixture_sha=$(shasum -a 256 "$scratch/cgb-color-input.gb" | awk '{print $1}')
 if [ "$fixture_bytes" != 32768 ] ||
-   [ "$fixture_sha" != 50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db ]; then
+   [ "$fixture_sha" != 50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db ] ||
+   [ "$cgb_fixture_bytes" != 32768 ] ||
+   [ "$cgb_fixture_sha" != ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac ]; then
   echo 'gabbaboy relocation: generated base fixture identity differs from its recorded bytes/digest' >&2
   exit 4
 fi
@@ -351,6 +371,12 @@ printf 'profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n' \
   >> "$report_tmp"
 printf 'fixture_bytes=%s\nfixture_sha256=sha256:%s\n' \
   "$fixture_bytes" "$fixture_sha" >> "$report_tmp"
+printf 'cgb_profile=gabbaboy-cgb-v1\ncgb_configuration=gabbaboy-cgb-default\n' \
+  >> "$report_tmp"
+printf 'cgb_fixture_bytes=32768\ncgb_fixture_sha256=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac\n' \
+  >> "$report_tmp"
+printf 'compatibility_fixture_bytes=32768\ncompatibility_fixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n' \
+  >> "$report_tmp"
 printf 'battery_fixture_bytes=32768\nbattery_fixture_sha256=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a\n' \
   >> "$report_tmp"
 printf 'mbc5_fixture_bytes=32768\nmbc5_fixture_sha256=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197\n' \
@@ -450,6 +476,9 @@ for marker in \
   'gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass' \
   'gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass' \
   'gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass' \
+  'gabbaboy_cgb_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass' \
+  'gabbaboy_cgb_source_refusals: modes=native,compat pgb,content,replacement,media,snapshot=pass result=pass' \
+  'gabbaboy_cgb_source_boundaries: video-stride=479,480 audio=1607,1608 extent=minus-one,exact overflow=multiply,add speed-switch=pass result=pass' \
   'gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass' \
   'gabbaboy_source_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,advance preservation=pass' \
   'gabbaboy_source_mbc5_save_restart_result: fixture-digest=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197 writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass' \
@@ -457,8 +486,8 @@ for marker in \
   'gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass' \
   'gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass' \
   'gabbaboy_installed_battery_oracle_controls: route=installed wrong=progress,tail,identity ordinary-mismatch=1' \
-  'gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1' \
-  '100% tests passed out of 16'; do
+  'gabbaboy_source_oracle_controls: detected dmg=shade,channel,count,progress cgb=channel,mode,count,progress mismatches normal-exit=0 wrong-exit=1' \
+  '100% tests passed out of 19'; do
   if ! grep -Fq "$marker" "$normalized_log"; then
     echo "gabbaboy relocation: installed ctest log omitted required marker: $marker" >&2
     exit 5
@@ -497,9 +526,9 @@ printf 'consumer_build_command=cmake --build consumer-build --target gabbaboy_in
   >> "$report_tmp"
 printf 'consumer_test_command=ctest --test-dir consumer-build -R ^gabbaboy_installed_ --verbose --output-on-failure --output-junit\n' \
   >> "$report_tmp"
-printf 'installed_tests=16\n' >> "$report_tmp"
-printf 'test_count=16\n' >> "$report_tmp"
-printf 'installed_test_result=gabbaboy_installed_session|passed\ninstalled_test_result=gabbaboy_installed_battery_media|passed\ninstalled_test_result=gabbaboy_installed_battery_refusals|passed\ninstalled_test_result=gabbaboy_installed_save_restart|passed\ninstalled_test_result=gabbaboy_installed_save_envelope_refusals|passed\ninstalled_test_result=gabbaboy_installed_input_stop|passed\ninstalled_test_result=gabbaboy_installed_refusals|passed\ninstalled_test_result=gabbaboy_installed_boundaries|passed\ninstalled_test_result=gabbaboy_installed_oracle_controls|passed\ninstalled_test_result=gabbaboy_installed_unsanitized_link|passed\n' \
+printf 'installed_tests=19\n' >> "$report_tmp"
+printf 'test_count=19\n' >> "$report_tmp"
+printf 'installed_test_result=gabbaboy_installed_session|passed\ninstalled_test_result=gabbaboy_installed_battery_media|passed\ninstalled_test_result=gabbaboy_installed_battery_refusals|passed\ninstalled_test_result=gabbaboy_installed_save_restart|passed\ninstalled_test_result=gabbaboy_installed_save_envelope_refusals|passed\ninstalled_test_result=gabbaboy_installed_cgb_session|passed\ninstalled_test_result=gabbaboy_installed_cgb_refusals|passed\ninstalled_test_result=gabbaboy_installed_cgb_boundaries|passed\ninstalled_test_result=gabbaboy_installed_input_stop|passed\ninstalled_test_result=gabbaboy_installed_refusals|passed\ninstalled_test_result=gabbaboy_installed_boundaries|passed\ninstalled_test_result=gabbaboy_installed_oracle_controls|passed\ninstalled_test_result=gabbaboy_installed_unsanitized_link|passed\n' \
   >> "$report_tmp"
 printf 'installed_test_result=gabbaboy_installed_battery_oracle_controls|passed\n' \
   >> "$report_tmp"
@@ -559,5 +588,5 @@ report_sha=$(shasum -a 256 "$evidence_root/installed-route.report" | awk '{print
 printf 'report_sha256=sha256:%s\n' "$report_sha" \
   > "$evidence_root/installed-route-report-identity.txt"
 
-printf 'gabbaboy_installed_consumer: route=installed tests=16 result=pass report=%s report_sha256=sha256:%s run_id=%s\n' \
+printf 'gabbaboy_installed_consumer: route=installed tests=19 result=pass report=%s report_sha256=sha256:%s run_id=%s\n' \
   "$evidence_root/installed-route.report" "$report_sha" "$run_id"
