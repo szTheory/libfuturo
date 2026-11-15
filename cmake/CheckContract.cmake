@@ -84,6 +84,7 @@ foreach(_path IN ITEMS
 endforeach()
 foreach(_path IN ITEMS
     docs/gabbaboy-profile.md
+    docs/support/gabbaboy-cgb-v1.md
     docs/support/gabbaboy-dmg-mbc5-battery.md
     cmake/ExpectGabbaBoyOracleFailure.cmake
     cmake/ExpectGabbaBoyPackage.cmake
@@ -127,6 +128,54 @@ require_text("docs/gabbaboy-profile.md" "API / behavior revision | 1 / 3"
   "GabbaBoy DMG behavior revision")
 require_text("docs/gabbaboy-profile.md" "MBC5 type `0x1B`"
   "selected DMG MBC5 topology")
+foreach(_obligation IN ITEMS
+    "gabbaboy-cgb-v1"
+    "CGB-CPU-E"
+    "gabbaboy-cgb-default"
+    "GabbaBoy v0.3.0"
+    "native-CGB"
+    "DMG-compatibility"
+    "red/green/blue"
+    "(c << 3) | (c >> 2)"
+    "local macOS arm64")
+  require_text("docs/gabbaboy-profile.md" "${_obligation}"
+    "GabbaBoy CGB guide ${_obligation}")
+endforeach()
+foreach(_obligation IN ITEMS
+    "gabbaboy-cgb-v1"
+    "gabbaboy-cgb-default"
+    "CGB-CPU-E"
+    "a3f3390451f9a893aa47475f15a722ada86daaa6"
+    "native-CGB fixture"
+    "DMG-compatibility fixture"
+    "red, green, blue byte order"
+    "(c << 3) | (c >> 2)"
+    "macOS arm64 source-built and relocated-installed consumer evidence"
+    "CGB game-save persistence"
+    "RTC behavior"
+    "machine snapshots"
+    "game-level compatibility"
+    "physical hardware accuracy"
+    "perceptual color"
+    "browser support"
+    "another operating system or CPU"
+    "hosted qualification"
+    "release/tag/publication qualification"
+    "API, ABI, or enum changes"
+    "dependency pin")
+  require_text("docs/support/gabbaboy-cgb-v1.md" "${_obligation}"
+    "GabbaBoy CGB support record ${_obligation}")
+endforeach()
+require_text("docs/support/gabbaboy-cgb-v1.md" "05-QUALIFICATION.md"
+  "exact CGB qualification record link")
+foreach(_obligation IN ITEMS
+    "DMG ROM-only"
+    "MBC1 and MBC5 battery-save"
+    "API 7/default-off"
+    "Muhtari API 8 NTSC/PAL")
+  require_text("docs/support/gabbaboy-cgb-v1.md" "${_obligation}"
+    "preserved compatibility route ${_obligation}")
+endforeach()
 foreach(_obligation IN ITEMS
     "gabbaboy-dmg-mbc5-battery-v1"
     "32 KiB"
