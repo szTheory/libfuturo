@@ -11,7 +11,7 @@ provides:
   - Phase validation and Gabbaboy metadata reconciled to the failed required-result outcome.
 affects: [gabbaboy-cgb, phase-05-qualification]
 actuals:
-  tokens: 8286
+  tokens: 8312
   tasks: 3
   commits: 3
 plan_head_before: c08f5162122f5f04b74598dba859f73ccbe0d119
