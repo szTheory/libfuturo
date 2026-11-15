@@ -14,7 +14,18 @@ if(NOT DEFINED GABBABOY_SAVE_TEST_PROFILE OR
   set(GABBABOY_SAVE_TEST_PROFILE "mbc1")
 endif()
 
-if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc5")
+if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "cgb-mbc5")
+  set(save_fixture_command --emit-cgb-mbc5-battery-fixture)
+  set(save_fixture_name generated-cgb-mbc5-battery.gb)
+  set(save_fixture_digest
+    "0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808")
+  set(save_writer_command --cgb-mbc5-save-writer)
+  set(save_restorer_command --cgb-mbc5-save-restorer)
+  set(save_writer_marker
+    "gabbaboy_source_cgb_mbc5_save_writer: media=gabbaboy-cgb-mbc5-battery-v1 generation=2 payload=exact idempotent=byte-identical result=pass")
+  set(save_restorer_marker
+    "gabbaboy_source_cgb_mbc5_save_restorer: imported=1 continuation=2 import-before-advance=pass result=pass")
+elseif(GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc5")
   set(save_fixture_command --emit-mbc5-battery-fixture)
   set(save_fixture_name generated-mbc5-battery.gb)
   set(save_fixture_digest
@@ -142,9 +153,15 @@ if(NOT "${writer_result}" STREQUAL "0" OR writer_marker EQUAL -1)
   fail_save_test(
     "gabbaboy_source_save_restart: successful writer or exact acknowledgment marker failed\n${writer_output}")
 endif()
-if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc5")
+if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc5" OR
+   GABBABOY_SAVE_TEST_PROFILE STREQUAL "cgb-mbc5")
+  if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "cgb-mbc5")
+    set(save_writer_prefix "gabbaboy_source_cgb_mbc5_save_writer")
+  else()
+    set(save_writer_prefix "gabbaboy_source_mbc5_save_writer")
+  endif()
   string(REGEX MATCH
-    "gabbaboy_source_mbc5_save_writer:[^\r\n]*pid=([0-9]+)"
+    "${save_writer_prefix}:[^\r\n]*pid=([0-9]+)"
     writer_pid_match "${writer_output}")
   set(writer_pid "${CMAKE_MATCH_1}")
   if(writer_pid_match STREQUAL "" OR writer_pid STREQUAL "")
@@ -185,9 +202,15 @@ if(NOT "${restorer_result}" STREQUAL "0" OR restorer_marker EQUAL -1)
   fail_save_test(
     "gabbaboy_source_save_restart: distinct restorer did not recover the committed checkpoint\n${restorer_output}")
 endif()
-if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc5")
+if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc5" OR
+   GABBABOY_SAVE_TEST_PROFILE STREQUAL "cgb-mbc5")
+  if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "cgb-mbc5")
+    set(save_restorer_prefix "gabbaboy_source_cgb_mbc5_save_restorer")
+  else()
+    set(save_restorer_prefix "gabbaboy_source_mbc5_save_restorer")
+  endif()
   string(REGEX MATCH
-    "gabbaboy_source_mbc5_save_restorer:[^\r\n]*pid=([0-9]+)"
+    "${save_restorer_prefix}:[^\r\n]*pid=([0-9]+)"
     restorer_pid_match "${restorer_output}")
   set(restorer_pid "${CMAKE_MATCH_1}")
   if(restorer_pid_match STREQUAL "" OR restorer_pid STREQUAL "" OR
@@ -265,6 +288,9 @@ if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc1")
         "gabbaboy_source_save_recovery: fresh-restorer=imported-byte-1,continuation-2 import-before-advance=pass result=pass")
     endif()
   endif()
+elseif(GABBABOY_SAVE_TEST_PROFILE STREQUAL "cgb-mbc5")
+  message(STATUS
+    "gabbaboy_source_cgb_mbc5_save_restart: fixture-digest=sha256:${save_fixture_digest} writer-pid=${writer_pid} restorer-pid=${restorer_pid} writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass")
 else()
   if(GABBABOY_SAVE_TEST_MODE STREQUAL "restart")
     message(STATUS
