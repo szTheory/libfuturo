@@ -8,7 +8,7 @@ requires:
     provides: Successful current-baseline qualification recorded by Plan 05-05.
 provides:
   - Public CGB support record links to the passing 05-05 qualification.
-  - Static contract requires that exact qualification filename.
+  - Static contract requires the full Markdown destination and verifies the qualification file exists.
   - Supplemental post-edit fingerprint and targeted-check record.
 affects: [gabbaboy-support, phase-05-doc-05]
 tech-stack:
@@ -27,7 +27,7 @@ key-decisions:
 requirements-completed: [DOC-05]
 coverage:
   - id: D1
-    description: The public support record links to the passing qualification and the static contract guards its exact filename.
+    description: The public support record links to the committed passing qualification and the static contract guards the exact destination.
     requirement: DOC-05
     verification:
       - kind: other
@@ -51,7 +51,7 @@ plan_head_after: 7868da1028759938bade2abb182894b3440e8d8f
 
 # Phase 5 Plan 06: CGB Qualification Evidence Link Summary
 
-**The public CGB support record now points to the successful 05-05 qualification, with a static filename guard and a separate post-edit evidence record.**
+**The public CGB support record now points to the successful, committed 05-05 qualification, with an exact-link guard and a separate post-edit evidence record.**
 
 ## Accomplishments
 
@@ -59,6 +59,15 @@ plan_head_after: 7868da1028759938bade2abb182894b3440e8d8f
 - Passed the targeted contract check and scoped whitespace check.
 - Recorded the post-edit scoped fingerprint and clarified that the canonical route was not rerun for it.
 - Preserved the existing 05-05 and historical qualification records.
+
+## Review Follow-up
+
+Review found that `05-05-QUALIFICATION.md` existed only in the dirty shared
+worktree, so the support link would break in a clean checkout. The unchanged
+qualification record is now tracked. The static contract checks the full
+Markdown destination and requires the destination file to exist. Both targeted
+checks passed again. The updated source fingerprint reflects only that
+contract assertion change; the full route was not rerun.
 
 ## Files Created or Modified
 
@@ -73,7 +82,10 @@ plan_head_after: 7868da1028759938bade2abb182894b3440e8d8f
 
 ## Deviations from Plan
 
-None. The plan's scoped documentation edits and two targeted checks completed as written.
+The post-plan review follow-up tracked the unchanged 05-05 report and strengthened
+the contract from a filename check to an exact destination and file-existence
+check. No native qualification rerun was needed; the existing route evidence
+remains bound to its previously passing source fingerprint.
 
 ## Issues Encountered
 
