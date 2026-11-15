@@ -11,6 +11,8 @@
 #include "gabbaboy_oracle.h"
 #include "gabbaboy_mbc5_fixture.h"
 #include "gabbaboy_mbc5_oracle.h"
+#include "gabbaboy_cgb_mbc5_fixture.h"
+#include "gabbaboy_cgb_mbc5_oracle.h"
 #include "nesturbator_save_fixture.h"
 
 #include <inttypes.h>
@@ -90,6 +92,7 @@ typedef struct save_route {
   save_fixture_builder build_fixture;
   save_media_matcher media_matches;
   int is_mbc5;
+  int is_cgb;
 } save_route;
 
 static size_t save_build_mbc1_fixture(uint8_t *destination, size_t capacity) {
@@ -100,6 +103,11 @@ static size_t save_build_mbc5_fixture(uint8_t *destination, size_t capacity) {
   return lf_build_gabbaboy_mbc5_fixture(destination, capacity);
 }
 
+static size_t save_build_cgb_mbc5_fixture(uint8_t *destination,
+                                          size_t capacity) {
+  return lf_build_gabbaboy_cgb_mbc5_fixture(destination, capacity);
+}
+
 static const save_route k_save_route_mbc1 = {
     SAVE_HOST_PROFILE,
     SAVE_HOST_CONFIGURATION,
@@ -108,6 +116,7 @@ static const save_route k_save_route_mbc1 = {
     LF_GABBABOY_FIXTURE_ROM_BYTES,
     save_build_mbc1_fixture,
     lf_gabbaboy_battery_matches,
+    0,
     0};
 
 static const save_route k_save_route_mbc5 = {
@@ -118,6 +127,18 @@ static const save_route k_save_route_mbc5 = {
     LF_GABBABOY_MBC5_FIXTURE_ROM_BYTES,
     save_build_mbc5_fixture,
     lf_gabbaboy_mbc5_media_matches,
+    1,
+    0};
+
+static const save_route k_save_route_cgb_mbc5 = {
+    "gabbaboy-cgb-v1",
+    "gabbaboy-cgb-default",
+    LF_GABBABOY_CGB_MBC5_MEDIA_ID,
+    LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT,
+    LF_GABBABOY_CGB_MBC5_FIXTURE_ROM_BYTES,
+    save_build_cgb_mbc5_fixture,
+    lf_gabbaboy_cgb_mbc5_media_matches,
+    1,
     1};
 
 static int fail(const char *message) {
@@ -210,6 +231,16 @@ static int capabilities_match(const char *profile_id,
 #define CGB_VIDEO_STORAGE_BYTES (CGB_VIDEO_CAPACITY + 9U)
 #define CGB_VIDEO_REQUIRED_EXTENT ((size_t)CGB_VIDEO_STRIDE * 143U + 480U)
 #define CGB_AUDIO_STORAGE_SAMPLES 1610U
+#define CGB_MBC5_VIDEO_STRIDE 480U
+#define CGB_MBC5_VIDEO_CAPACITY \
+  ((size_t)CGB_MBC5_VIDEO_STRIDE * LF_GABBABOY_EXPECTED_FRAME_HEIGHT)
+#define CGB_MBC5_VIDEO_REQUIRED_EXTENT \
+  ((size_t)CGB_MBC5_VIDEO_STRIDE * \
+       (LF_GABBABOY_EXPECTED_FRAME_HEIGHT - 1U) + \
+   LF_GABBABOY_EXPECTED_FRAME_WIDTH * 3U)
+#define CGB_MBC5_VIDEO_STORAGE_BYTES (CGB_MBC5_VIDEO_CAPACITY + 9U)
+#define CGB_MBC5_AUDIO_STORAGE_SAMPLES 1610U
+
 
 static int cgb_profile_matches(const lf_profile *profile) {
   return profile->profile_id != NULL &&
@@ -217,7 +248,7 @@ static int cgb_profile_matches(const lf_profile *profile) {
          profile->core_id != NULL && strcmp(profile->core_id, "gabbaboy") == 0 &&
          profile->build_id != NULL && strncmp(profile->build_id, "sha256:", 7U) == 0 &&
          strlen(profile->build_id) == 71U &&
-         profile->api_revision == 1U && profile->behavior_revision == 1U &&
+         profile->api_revision == 1U && profile->behavior_revision == 2U &&
          profile->input_mask == UINT32_C(0xFF) &&
          profile->max_work_units == 1U &&
          profile->max_guest_units == UINT32_MAX &&
@@ -255,7 +286,7 @@ static int verify_cgb_session(void) {
   if (rom_size != sizeof(rom) ||
       lf_get_profile("gabbaboy-cgb-v1", NULL, &profile) != LF_OK ||
       !cgb_profile_matches(&profile) ||
-      !capabilities_match("gabbaboy-cgb-v1", NULL, 0)) {
+      !capabilities_match("gabbaboy-cgb-v1", NULL, 1)) {
     return fail("CGB profile metadata or capabilities differed from the selected contract");
   }
   const char *const build_id = profile.build_id;
@@ -865,6 +896,36 @@ static int open_session(const uint8_t *rom, size_t rom_size,
     return 0;
   }
   if (lf_load(instance, &request, &result) != LF_OK || result.loaded != 1U) {
+    (void)lf_destroy(&instance);
+    return 0;
+  }
+  *out_instance = instance;
+  return 1;
+}
+
+static int open_session_for_route(const save_route *route, const uint8_t *rom,
+                                  size_t rom_size,
+                                  lf_instance **out_instance) {
+  if (route == NULL || out_instance == NULL || rom == NULL || rom_size == 0U) {
+    return 0;
+  }
+  *out_instance = NULL;
+  if (route->is_cgb == 0) {
+    return open_session(rom, rom_size, out_instance);
+  }
+  lf_instance *instance = NULL;
+  const lf_load_request request = {
+      .struct_size = sizeof(request),
+      .content_data = rom,
+      .content_size_bytes = rom_size,
+      .configuration_id = "gabbaboy-cgb-default",
+  };
+  lf_load_result result = {.struct_size = sizeof(result)};
+  if (lf_create("gabbaboy-cgb-v1", NULL, &instance) != LF_OK ||
+      instance == NULL || lf_load(instance, &request, &result) != LF_OK ||
+      result.loaded != 1U || result.content_size_bytes != rom_size ||
+      result.effective_configuration_id == NULL ||
+      strcmp(result.effective_configuration_id, "gabbaboy-cgb-default") != 0) {
     (void)lf_destroy(&instance);
     return 0;
   }
@@ -1778,6 +1839,54 @@ static int battery_advance_frame(lf_instance *instance,
          result.audio_valid == 1U;
 }
 
+static int save_advance_frame_for(const save_route *route,
+                                  lf_instance *instance,
+                                  uint64_t expected_frame) {
+  if (route == NULL || instance == NULL) {
+    return 0;
+  }
+  if (route->is_cgb == 0) {
+    return battery_advance_frame(instance, expected_frame);
+  }
+
+  uint8_t video[CGB_MBC5_VIDEO_STORAGE_BYTES];
+  int16_t audio[CGB_MBC5_AUDIO_STORAGE_SAMPLES];
+  memset(video, VIDEO_SENTINEL, sizeof(video));
+  for (size_t index = 0U; index < CGB_MBC5_AUDIO_STORAGE_SAMPLES; ++index) {
+    audio[index] = AUDIO_SENTINEL;
+  }
+  const lf_run_request request = {
+      .struct_size = sizeof(request),
+      .work_units = 1U,
+      .video_data = video,
+      .video_capacity_bytes = CGB_MBC5_VIDEO_CAPACITY,
+      .video_stride_bytes = CGB_MBC5_VIDEO_STRIDE,
+      .audio_data = audio,
+      .audio_capacity_samples = AUDIO_CAPACITY_SAMPLES,
+  };
+  lf_run_result result = {.struct_size = sizeof(result)};
+  if (lf_advance(instance, &request, &result) != LF_OK ||
+      result.requested_units != 1U || result.actual_units != 1U ||
+      result.overshoot_units != 0U ||
+      result.stop_reason != LF_STOP_BUDGET_REACHED ||
+      result.cumulative_units != expected_frame ||
+      result.time_unit != LF_TIME_FRAME || result.video_valid != 1U ||
+      result.video_format != LF_VIDEO_RGB24 ||
+      result.video_stride_bytes != CGB_MBC5_VIDEO_STRIDE ||
+      result.video_extent_bytes != CGB_MBC5_VIDEO_REQUIRED_EXTENT ||
+      result.audio_valid != 1U ||
+      result.audio_produced_samples > AUDIO_CAPACITY_SAMPLES) {
+    return 0;
+  }
+  for (size_t index = CGB_MBC5_VIDEO_REQUIRED_EXTENT;
+       index < sizeof(video); ++index) {
+    if (video[index] != VIDEO_SENTINEL) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
 static int battery_media_matches(lf_instance *instance,
                                  uint8_t expected_first_byte,
                                  uint8_t *captured) {
@@ -1877,6 +1986,102 @@ static int mbc5_copy_matches(lf_instance *instance, uint8_t expected_progress,
   }
   return lf_gabbaboy_mbc5_media_matches(
       destination, LF_GABBABOY_MBC5_MEDIA_EXTENT, expected_progress);
+}
+
+static int cgb_mbc5_copy_matches(lf_instance *instance,
+                                 uint8_t expected_progress,
+                                 uint64_t expected_generation,
+                                 uint8_t *captured) {
+  uint8_t local[LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT];
+  lf_media_info info = {.struct_size = sizeof(info)};
+  uint8_t *destination = captured != NULL ? captured : local;
+  if (lf_copy_media(instance, destination,
+                    LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT, &info) != LF_OK ||
+      info.identity == NULL ||
+      strcmp(info.identity, LF_GABBABOY_CGB_MBC5_MEDIA_ID) != 0 ||
+      info.extent_bytes != LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT ||
+      info.guest_generation != expected_generation) {
+    return 0;
+  }
+  return lf_gabbaboy_cgb_mbc5_media_matches(
+      destination, LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT, expected_progress);
+}
+
+static int verify_cgb_mbc5_preflight(void) {
+  uint8_t rom[LF_GABBABOY_CGB_MBC5_FIXTURE_ROM_BYTES];
+  lf_profile profile = {.struct_size = sizeof(profile)};
+  lf_instance *instance = NULL;
+  uint32_t capability = 0U;
+  if (lf_build_gabbaboy_cgb_mbc5_fixture(rom, sizeof(rom)) != sizeof(rom) ||
+      rom[0x0143U] != 0x80U || rom[0x0147U] != 0x1BU ||
+      rom[0x0148U] != 0x00U || rom[0x0149U] != 0x02U) {
+    return fail("CGB MBC5 preflight assertion: generated header was not exact");
+  }
+  if (!open_session_for_route(&k_save_route_cgb_mbc5, rom, sizeof(rom),
+                              &instance)) {
+    return fail("CGB MBC5 preflight assertion: exact native fixture admission was refused");
+  }
+  const int profile_ok =
+      lf_get_profile("gabbaboy-cgb-v1", "gabbaboy-cgb-default", &profile) ==
+          LF_OK &&
+      profile.api_revision == 1U && profile.behavior_revision == 2U &&
+      profile.media_extent_bytes == 0U &&
+      lf_get_capability("gabbaboy-cgb-v1", "gabbaboy-cgb-default",
+                        LF_CAP_IN_MEMORY_MEDIA_COPY, &capability) == LF_OK &&
+      capability == 1U;
+  const int media_ok = cgb_mbc5_copy_matches(instance, UINT8_C(0xFF), 0U,
+                                             NULL);
+  (void)lf_destroy(&instance);
+  if (!profile_ok || !media_ok) {
+    return fail("CGB MBC5 preflight assertion: profile revision or initial media differed");
+  }
+  (void)puts("gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior2 native=80/1B/00/02 media=8192 result=pass");
+  return EXIT_SUCCESS;
+}
+
+static int verify_cgb_mbc5_media(void) {
+  uint8_t rom[LF_GABBABOY_CGB_MBC5_FIXTURE_ROM_BYTES];
+  uint8_t saved[LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT];
+  lf_instance *writer = NULL;
+  lf_instance *restorer = NULL;
+  if (lf_build_gabbaboy_cgb_mbc5_fixture(rom, sizeof(rom)) != sizeof(rom) ||
+      !open_session_for_route(&k_save_route_cgb_mbc5, rom, sizeof(rom),
+                              &writer) ||
+      !open_session_for_route(&k_save_route_cgb_mbc5, rom, sizeof(rom),
+                              &restorer)) {
+    (void)lf_destroy(&writer);
+    (void)lf_destroy(&restorer);
+    return fail("CGB MBC5 media assertion: exact native cartridge was not admitted");
+  }
+  if (!cgb_mbc5_copy_matches(writer, UINT8_C(0xFF), 0U, NULL) ||
+      !save_advance_frame_for(&k_save_route_cgb_mbc5, writer, 1U) ||
+      !cgb_mbc5_copy_matches(writer, UINT8_C(0), 1U, NULL) ||
+      !save_advance_frame_for(&k_save_route_cgb_mbc5, writer, 2U) ||
+      !cgb_mbc5_copy_matches(writer, UINT8_C(1), 2U, saved) ||
+      !lf_gabbaboy_cgb_mbc5_media_matches(saved, sizeof(saved), UINT8_C(1)) ||
+      !save_advance_frame_for(&k_save_route_cgb_mbc5, writer, 3U) ||
+      !cgb_mbc5_copy_matches(writer, UINT8_C(2), 3U, NULL) ||
+      !lf_gabbaboy_cgb_mbc5_media_matches(saved, sizeof(saved), UINT8_C(1)) ||
+      !cgb_mbc5_copy_matches(restorer, UINT8_C(0xFF), 0U, NULL)) {
+    (void)lf_destroy(&writer);
+    (void)lf_destroy(&restorer);
+    return fail("CGB MBC5 media assertion: full-span fixture checkpoints differed");
+  }
+  (void)lf_destroy(&writer);
+  if (lf_import_media(restorer, LF_GABBABOY_CGB_MBC5_MEDIA_ID, saved,
+                      sizeof(saved)) != LF_OK ||
+      !cgb_mbc5_copy_matches(restorer, UINT8_C(1), 1U, NULL) ||
+      lf_import_media(restorer, LF_GABBABOY_CGB_MBC5_MEDIA_ID, saved,
+                      sizeof(saved)) != LF_OK ||
+      !cgb_mbc5_copy_matches(restorer, UINT8_C(1), 1U, NULL) ||
+      !save_advance_frame_for(&k_save_route_cgb_mbc5, restorer, 1U) ||
+      !cgb_mbc5_copy_matches(restorer, UINT8_C(2), 2U, NULL)) {
+    (void)lf_destroy(&restorer);
+    return fail("CGB MBC5 media assertion: import generation or continuation differed");
+  }
+  (void)lf_destroy(&restorer);
+  (void)puts("gabbaboy_source_cgb_mbc5_media: identity=gabbaboy-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass");
+  return EXIT_SUCCESS;
 }
 
 static int verify_mbc5_profile(void) {
@@ -2733,6 +2938,28 @@ static int emit_mbc5_battery_fixture(const char *path) {
                sizeof(rom));
   return EXIT_SUCCESS;
 }
+
+static int emit_cgb_mbc5_battery_fixture(const char *path) {
+  uint8_t rom[LF_GABBABOY_CGB_MBC5_FIXTURE_ROM_BYTES];
+  FILE *output = NULL;
+  if (path == NULL || path[0] == '\0' ||
+      lf_build_gabbaboy_cgb_mbc5_fixture(rom, sizeof(rom)) != sizeof(rom)) {
+    return fail("CGB MBC5 fixture emission arguments were invalid");
+  }
+  output = fopen(path, "wb");
+  if (output == NULL) {
+    return fail("CGB MBC5 fixture could not be emitted");
+  }
+  const size_t written = fwrite(rom, 1U, sizeof(rom), output);
+  const int close_status = fclose(output);
+  if (written != sizeof(rom) || close_status != 0) {
+    return fail("CGB MBC5 fixture could not be emitted");
+  }
+  (void)printf("gabbaboy_source_cgb_mbc5_fixture: bytes=%zu header=80/1B/00/02 result=pass\n",
+               sizeof(rom));
+  return EXIT_SUCCESS;
+}
+
 static void save_encode_u32(uint8_t output[4], uint32_t value) {
   for (size_t index = 0U; index < 4U; ++index) {
     output[index] = (uint8_t)(value >> (unsigned int)(index * 8U));
@@ -3134,7 +3361,7 @@ static int save_open_for(const save_route *route, lf_instance **instance,
       route->build_fixture == NULL ||
       route->build_fixture(fixture, sizeof(fixture)) != sizeof(fixture) ||
       !save_sha256(fixture, sizeof(fixture), content_digest) ||
-      !open_session(fixture, sizeof(fixture), instance)) {
+      !open_session_for_route(route, fixture, sizeof(fixture), instance)) {
     return 0;
   }
   return 1;
@@ -3274,14 +3501,15 @@ static int run_save_writer_for(const save_route *route,
       !save_open_for(route, &instance, content_digest) ||
       !save_capture_media_for(route, instance, payload, UINT8_C(0xFF),
                               &initial_info) ||
-      initial_info.guest_generation != 0U || !battery_advance_frame(instance, 1U) ||
+      initial_info.guest_generation != 0U ||
+      !save_advance_frame_for(route, instance, 1U) ||
       !save_capture_media_for(route, instance, payload, UINT8_C(0), &info) ||
-      !battery_advance_frame(instance, 2U) ||
+      !save_advance_frame_for(route, instance, 2U) ||
       !save_capture_media_for(route, instance, payload, UINT8_C(1), &info) ||
       info.guest_generation != 2U ||
       !save_make_header_for(route, &header, content_digest, payload,
                             info.guest_generation) ||
-      !battery_advance_frame(instance, 3U) ||
+      !save_advance_frame_for(route, instance, 3U) ||
       !save_capture_media_for(route, instance, later, UINT8_C(2), &later_info) ||
       later_info.guest_generation <= info.guest_generation ||
       !route->media_matches(payload, route->media_extent, UINT8_C(1)) ||
@@ -3307,7 +3535,11 @@ cleanup:
   if (!okay) {
     return fail("save writer did not commit an exact and idempotent checkpoint");
   }
-  if (route->is_mbc5 != 0) {
+  if (route->is_cgb != 0) {
+    (void)printf("gabbaboy_source_cgb_mbc5_save_writer: media=%s generation=%" PRIu64
+                 " payload=exact idempotent=byte-identical result=pass pid=%ld\n",
+                 route->media_id, info.guest_generation, (long)getpid());
+  } else if (route->is_mbc5 != 0) {
     (void)printf("gabbaboy_source_mbc5_save_writer: media=%s generation=%" PRIu64
                  " payload=exact idempotent=byte-identical result=pass pid=%ld\n",
                  route->media_id, info.guest_generation, (long)getpid());
@@ -3353,7 +3585,8 @@ static int run_save_restorer_for(const save_route *route, const char *path) {
       !save_capture_media_for(route, instance, restored, UINT8_C(1),
                               &restored_info) ||
       restored_info.guest_generation != initial_info.guest_generation + 1U ||
-      positive_advances != 0U || !battery_advance_frame(instance, 1U)) {
+      positive_advances != 0U ||
+      !save_advance_frame_for(route, instance, 1U)) {
     goto cleanup;
   }
   positive_advances += 1U;
@@ -3370,7 +3603,11 @@ cleanup:
   if (!okay) {
     return fail("fresh save restorer rejected its envelope or continued from the wrong checkpoint");
   }
-  if (route->is_mbc5 != 0) {
+  if (route->is_cgb != 0) {
+    (void)printf("gabbaboy_source_cgb_mbc5_save_restorer: imported=1 continuation=2 "
+                 "import-before-advance=pass result=pass pid=%ld\n",
+                 (long)getpid());
+  } else if (route->is_mbc5 != 0) {
     (void)printf("gabbaboy_source_mbc5_save_restorer: imported=1 continuation=2 "
                  "import-before-advance=pass result=pass pid=%ld\n",
                  (long)getpid());
@@ -3732,6 +3969,22 @@ static int run_save_envelope_refusals(const char *path) {
 }
 
 int main(int argc, char **argv) {
+  if (argc == 2 && strcmp(argv[1], "--cgb-mbc5-preflight") == 0) {
+    return verify_cgb_mbc5_preflight();
+  }
+  if (argc == 2 && strcmp(argv[1], "--cgb-mbc5-media") == 0) {
+    return verify_cgb_mbc5_media();
+  }
+  if (argc == 3 &&
+      strcmp(argv[1], "--emit-cgb-mbc5-battery-fixture") == 0) {
+    return emit_cgb_mbc5_battery_fixture(argv[2]);
+  }
+  if (argc == 3 && strcmp(argv[1], "--cgb-mbc5-save-writer") == 0) {
+    return run_save_writer_for(&k_save_route_cgb_mbc5, argv[2]);
+  }
+  if (argc == 3 && strcmp(argv[1], "--cgb-mbc5-save-restorer") == 0) {
+    return run_save_restorer_for(&k_save_route_cgb_mbc5, argv[2]);
+  }
   if (argc == 3 && strcmp(argv[1], "--mbc5-save-failed-writer") == 0) {
     return run_save_failed_writer_for(&k_save_route_mbc5, argv[2]);
   }
