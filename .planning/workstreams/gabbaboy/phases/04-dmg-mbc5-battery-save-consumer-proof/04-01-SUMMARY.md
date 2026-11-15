@@ -42,8 +42,10 @@ coverage:
       - kind: integration
         ref: "ctest: gabbaboy_source_mbc5_profile (clean clone at 6700f5e)"
         status: pass
-    human_judgment: true
-    rationale: The profile values are automated; documentation wording and API/ABI scope remain for the Phase 4 documentation contract check.
+      - kind: integration
+        ref: "ctest: contract_traceability (checks DMG API/behavior revision and MBC5 support-record obligations)"
+        status: pass
+    human_judgment: false
   - id: D2
     description: Only the generated 32 KiB MBC5 type $1B / 8 KiB RAM cartridge is admitted, and rejected candidates preserve the active guest.
     requirement: CONTENT-02
