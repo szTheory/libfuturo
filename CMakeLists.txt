@@ -934,6 +934,13 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass"
     TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_cgb_source_session
+    gabbaboy_source_consumer --cgb-session)
+  set_tests_properties(gabbaboy_cgb_source_session PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_cgb_source_session: source=${_gabbaboy_verified_revision} profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass"
+    TIMEOUT 30)
   add_required_consumer_test(gabbaboy_source_input_stop
     gabbaboy_source_consumer --input-stop)
   set_tests_properties(gabbaboy_source_input_stop PROPERTIES

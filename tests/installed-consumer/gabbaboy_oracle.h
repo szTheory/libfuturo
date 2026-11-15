@@ -36,6 +36,35 @@ static inline int lf_gabbaboy_battery_matches(const uint8_t *bytes,
   return 1;
 }
 
+static inline void lf_gabbaboy_cgb_expected_pixel(size_t x, size_t y,
+                                                   int a_pressed,
+                                                   uint8_t rgb[3]) {
+  const int red_pixel = a_pressed != 0 && x < 8U && y < 8U &&
+                        (x & 1U) == 0U;
+  rgb[0] = red_pixel != 0 ? UINT8_C(255) : UINT8_C(0);
+  rgb[1] = red_pixel != 0 ? UINT8_C(0) : UINT8_C(255);
+  rgb[2] = 0U;
+}
+
+static inline int lf_gabbaboy_cgb_frame_matches_rgb24(
+    const uint8_t *pixels, size_t stride_bytes, int a_pressed) {
+  if (pixels == NULL || stride_bytes < LF_GABBABOY_EXPECTED_FRAME_WIDTH * 3U) {
+    return 0;
+  }
+  for (size_t y = 0U; y < LF_GABBABOY_EXPECTED_FRAME_HEIGHT; ++y) {
+    for (size_t x = 0U; x < LF_GABBABOY_EXPECTED_FRAME_WIDTH; ++x) {
+      uint8_t expected[3];
+      const size_t offset = y * stride_bytes + x * 3U;
+      lf_gabbaboy_cgb_expected_pixel(x, y, a_pressed, expected);
+      if (pixels[offset] != expected[0] || pixels[offset + 1U] != expected[1] ||
+          pixels[offset + 2U] != expected[2]) {
+        return 0;
+      }
+    }
+  }
+  return 1;
+}
+
 /* Independent image derivation: tile 1 is 16 bytes of $AA, so both bitplanes
  * alternate set/clear horizontally. The base BGP=$E4 maps colors identically.
  * In the STOP fixture BGP=$E1 maps color 3 to shade 3 and color 0 to shade 1. */
