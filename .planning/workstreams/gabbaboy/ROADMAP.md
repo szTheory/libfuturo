@@ -14,7 +14,7 @@ The scope retains the pinned GabbaBoy v0.3.0 dependency, public API/ABI, and exi
 
 ## Phases
 
-- [ ] **Phase 4: DMG MBC5 Battery Save Consumer Proof** - A host preserves and restores the selected generated MBC5 game's battery progress through source and relocated-installed public consumers, with refusal-safe operations and bounded local evidence.
+- [x] **Phase 4: DMG MBC5 Battery Save Consumer Proof** - A host preserves and restores the selected generated MBC5 game's battery progress through source and relocated-installed public consumers, with refusal-safe operations and bounded local evidence. (completed 2026-11-14)
 
 ## Phase Details
 
@@ -30,7 +30,7 @@ The scope retains the pinned GabbaBoy v0.3.0 dependency, public API/ABI, and exi
   4. The same journey and refusal controls pass through a relocated installed consumer with evidence bound to exact source, generated fixture/license, installed package, consumer artifacts, media identity, and oracle; the relocated process cannot access checkout/build paths, and missing, failed, skipped, or mismatched evidence cannot satisfy the canonical local route.
   5. The canonical local checks retain default-off packaging, ROM-only and MBC1 `$03` behavior, API 7/default-off and Muhtari API 8 NTSC/PAL regressions without a new job or public API/ABI revision; the GabbaBoy guide and support record state the exact fixture, ownership, import ordering, local macOS arm64 evidence, and limits. Short fixture/load/media preflights run before the several-minute canonical route; no crash/power-loss, hardware, retail-game, broad MBC5, hosted, or other-platform claim is made.
 
-**Plans**: 3/4 plans executed
+**Plans**: 4/4 plans complete
 **Wave 1**
 - [x] 04-01-PLAN.md
 
@@ -41,7 +41,7 @@ The scope retains the pinned GabbaBoy v0.3.0 dependency, public API/ABI, and exi
 - [x] 04-03-PLAN.md
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 04-04-PLAN.md
+- [x] 04-04-PLAN.md
 
 ## Requirement Coverage
 
@@ -65,4 +65,4 @@ All 11 requirement IDs present in the active v1.3 requirements file map exactly 
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 4. DMG MBC5 Battery Save Consumer Proof | 3/4 | In Progress | - |
+| 4. DMG MBC5 Battery Save Consumer Proof | 4/4 | Complete    | 2026-11-14 |

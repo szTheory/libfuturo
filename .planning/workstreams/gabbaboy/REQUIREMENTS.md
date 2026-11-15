@@ -20,16 +20,16 @@ Requirements for milestone v1.3. Each maps to one roadmap phase.
 
 ### Host-owned save and restart
 
-- [ ] **SAVE-04**: A source-built public consumer saves fixture-derived MBC5 progress in consumer-owned storage; a fresh process validates the record, imports all bytes before positive guest advancement, observes restored progress, and reaches a second independent literal checkpoint.
-- [ ] **SAVE-05**: Malformed, truncated, wrong-content, wrong-profile/configuration, wrong-media-identity, wrong-extent, and wrong-payload records are rejected before import while the previously committed host save and live guest remain usable.
-- [ ] **SAVE-06**: A controlled pre-rename save failure preserves the prior complete record and a fresh process restores it. The evidence claims orderly replacement recovery only, not crash or power-loss durability.
+- [x] **SAVE-04**: A source-built public consumer saves fixture-derived MBC5 progress in consumer-owned storage; a fresh process validates the record, imports all bytes before positive guest advancement, observes restored progress, and reaches a second independent literal checkpoint.
+- [x] **SAVE-05**: Malformed, truncated, wrong-content, wrong-profile/configuration, wrong-media-identity, wrong-extent, and wrong-payload records are rejected before import while the previously committed host save and live guest remain usable.
+- [x] **SAVE-06**: A controlled pre-rename save failure preserves the prior complete record and a fresh process restores it. The evidence claims orderly replacement recovery only, not crash or power-loss durability.
 
 ### Consumers, compatibility, and guidance
 
-- [ ] **CONS-04**: Source and relocated installed consumers independently pass the selected MBC5 save journey and refusal controls, with evidence bound to the exact source, fixture, installed package, consumer artifacts, media identity, and oracle result; the relocated route cannot access checkout/build paths.
-- [ ] **COMPAT-04**: GabbaBoy stays optional/default-off; ROM-only and MBC1 `$03` behavior, API 7/default-off, and Muhtari API 8 NTSC/PAL regressions remain intact, with no public struct, enum, or API revision change.
-- [ ] **CI-03**: The canonical local `scripts/check.sh` route requires the MBC5 source and installed results and rejects missing, failed, or unexpectedly skipped evidence; retain the existing job topology and run the API 8 regression route sequentially.
-- [ ] **DOC-04**: The GabbaBoy guide and support record document the exact MBC5 `$1B`/8 KiB media layout, fixture provenance, caller ownership, host import ordering, local evidence, and limits without implying general MBC5, retail-game, rumble, hardware, or power-loss support.
+- [x] **CONS-04**: Source and relocated installed consumers independently pass the selected MBC5 save journey and refusal controls, with evidence bound to the exact source, fixture, installed package, consumer artifacts, media identity, and oracle result; the relocated route cannot access checkout/build paths.
+- [x] **COMPAT-04**: GabbaBoy stays optional/default-off; ROM-only and MBC1 `$03` behavior, API 7/default-off, and Muhtari API 8 NTSC/PAL regressions remain intact, with no public struct, enum, or API revision change.
+- [x] **CI-03**: The canonical local `scripts/check.sh` route requires the MBC5 source and installed results and rejects missing, failed, or unexpectedly skipped evidence; retain the existing job topology and run the API 8 regression route sequentially.
+- [x] **DOC-04**: The GabbaBoy guide and support record document the exact MBC5 `$1B`/8 KiB media layout, fixture provenance, caller ownership, host import ordering, local evidence, and limits without implying general MBC5, retail-game, rumble, hardware, or power-loss support.
 
 ## Future Requirements
 
@@ -57,13 +57,13 @@ Populated by the v1.3 roadmap after phase creation.
 | CONTENT-02 | Phase 4 | Complete |
 | MEDIA-03 | Phase 4 | Complete |
 | MEDIA-04 | Phase 4 | Complete |
-| SAVE-04 | Phase 4 | Pending |
-| SAVE-05 | Phase 4 | Pending |
-| SAVE-06 | Phase 4 | Pending |
-| CONS-04 | Phase 4 | Pending |
-| COMPAT-04 | Phase 4 | Pending |
-| CI-03 | Phase 4 | Pending |
-| DOC-04 | Phase 4 | Pending |
+| SAVE-04 | Phase 4 | Complete |
+| SAVE-05 | Phase 4 | Complete |
+| SAVE-06 | Phase 4 | Complete |
+| CONS-04 | Phase 4 | Complete |
+| COMPAT-04 | Phase 4 | Complete |
+| CI-03 | Phase 4 | Complete |
+| DOC-04 | Phase 4 | Complete |
 
 **Coverage:** 11/11 v1 requirements mapped exactly once to Phase 4; no orphans or duplicates.
 
