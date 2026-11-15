@@ -150,6 +150,12 @@ require_text("cmake/ExpectGabbaBoyOracleFailure.cmake"
 require_text("cmake/ExpectGabbaBoySaveRestart.cmake"
   "set(save_fixture_command --emit-mbc5-battery-fixture)"
   "MBC5 save fixture command")
+require_text("cmake/ExpectGabbaBoySaveRestart.cmake"
+  "file(CHMOD \"\${save_scratch_dir}\"\n  PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)"
+  "owner-only GabbaBoy save-test scratch directory")
+require_text("cmake/ExpectGabbaBoySaveRestart.cmake"
+  "file(CHMOD \"\${save_work_dir}\"\n  PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)"
+  "owner-only GabbaBoy save-test storage directory")
 require_text("tests/installed-consumer/gabbaboy_session.c"
   "--emit-mbc5-battery-fixture" "MBC5 fixture emission command")
 require_text("cmake/ExpectGabbaBoyPackage.cmake"
