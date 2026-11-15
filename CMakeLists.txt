@@ -369,6 +369,9 @@ function(lf_compute_build_fingerprint target_name result_var)
       tests/installed-consumer/gabbaboy_session.c
       tests/installed-consumer/gabbaboy_fixture.h
       tests/installed-consumer/gabbaboy_oracle.h
+      tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h
+      tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h
+      tests/installed-consumer/gabbaboy_cgb_mbc5_fixture_check.c
       cmake/ExpectGabbaBoySaveRestart.cmake
       cmake/ExpectGabbaBoyOracleFailure.cmake)
   endif()
@@ -816,7 +819,9 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     tests/installed-consumer/gabbaboy_fixture.h
     tests/installed-consumer/gabbaboy_oracle.h
     tests/installed-consumer/gabbaboy_mbc5_fixture.h
-    tests/installed-consumer/gabbaboy_mbc5_oracle.h)
+    tests/installed-consumer/gabbaboy_mbc5_oracle.h
+    tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h
+    tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h)
   target_link_libraries(gabbaboy_source_consumer PRIVATE libfuturo)
   target_compile_options(gabbaboy_source_consumer PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
@@ -934,6 +939,32 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass"
     TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_source_cgb_mbc5_preflight
+    gabbaboy_source_consumer --cgb-mbc5-preflight)
+  set_tests_properties(gabbaboy_source_cgb_mbc5_preflight PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior2 native=80/1B/00/02 media=8192 result=pass"
+    TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_source_cgb_mbc5_media
+    gabbaboy_source_consumer --cgb-mbc5-media)
+  set_tests_properties(gabbaboy_source_cgb_mbc5_media PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc5_media: identity=gabbaboy-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed\\+1 result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_source_cgb_mbc5_save_restart
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=cgb-mbc5
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectGabbaBoySaveRestart.cmake")
+  file(APPEND "${_required_tests}" "gabbaboy_source_cgb_mbc5_save_restart\n")
+  file(APPEND "${_required_targets}" "gabbaboy_source_consumer\n")
+  set_tests_properties(gabbaboy_source_cgb_mbc5_save_restart PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc5_save_restart: fixture-digest=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808 writer-pid=[0-9]+ restorer-pid=[0-9]+ writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
+    TIMEOUT 90)
   add_required_consumer_test(gabbaboy_cgb_source_session
     gabbaboy_source_consumer --cgb-session)
   set_tests_properties(gabbaboy_cgb_source_session PROPERTIES
