@@ -274,6 +274,9 @@ EXPECTED_REQUIRED_TESTS=(
   gabbaboy_source_save_restart
   gabbaboy_source_save_envelope_refusals
   gabbaboy_source_battery_oracle_controls
+  gabbaboy_cgb_source_session
+  gabbaboy_cgb_source_refusals
+  gabbaboy_cgb_source_boundaries
   gabbaboy_source_mbc5_profile
   gabbaboy_source_mbc5_media
   gabbaboy_source_mbc5_admission
@@ -610,13 +613,16 @@ gabbaboy_source_tests_passed() {
     gabbaboy_source_save_restart \
     gabbaboy_source_save_envelope_refusals \
     gabbaboy_source_battery_oracle_controls \
-  gabbaboy_source_mbc5_profile \
-  gabbaboy_source_mbc5_media \
-  gabbaboy_source_mbc5_admission \
-  gabbaboy_source_mbc5_refusals \
-  gabbaboy_source_mbc5_save_restart \
-  gabbaboy_source_mbc5_save_envelope_refusals \
-  gabbaboy_source_mbc5_save_oracle_controls \
+    gabbaboy_cgb_source_session \
+    gabbaboy_cgb_source_refusals \
+    gabbaboy_cgb_source_boundaries \
+    gabbaboy_source_mbc5_profile \
+    gabbaboy_source_mbc5_media \
+    gabbaboy_source_mbc5_admission \
+    gabbaboy_source_mbc5_refusals \
+    gabbaboy_source_mbc5_save_restart \
+    gabbaboy_source_mbc5_save_envelope_refusals \
+    gabbaboy_source_mbc5_save_oracle_controls \
     gabbaboy_source_input_stop \
     gabbaboy_source_refusals \
     gabbaboy_source_boundaries \
@@ -659,6 +665,9 @@ fi
   printf 'core_origin=https://github.com/szTheory/gabbaboy.git\ncore_version=0.3.0\ncore_revision=a3f3390451f9a893aa47475f15a722ada86daaa6\n'
   printf 'profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n'
   printf 'fixture_bytes=32768\nfixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n'
+  printf 'cgb_profile=gabbaboy-cgb-v1\ncgb_configuration=gabbaboy-cgb-default\n'
+  printf 'cgb_fixture_bytes=32768\ncgb_fixture_sha256=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac\n'
+  printf 'compatibility_fixture_bytes=32768\ncompatibility_fixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n'
   printf 'battery_fixture_bytes=32768\nbattery_fixture_sha256=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a\n'
   printf 'mbc5_fixture_bytes=32768\nmbc5_fixture_sha256=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197\n'
   printf 'mbc5_fixture_provenance_ref=tests/installed-consumer/gabbaboy_mbc5_fixture.h\nmbc5_fixture_provenance_sha256=sha256:%s\n' \
@@ -693,6 +702,9 @@ fi
     gabbaboy_source_save_restart
     gabbaboy_source_save_envelope_refusals
     gabbaboy_source_battery_oracle_controls
+    gabbaboy_cgb_source_session
+    gabbaboy_cgb_source_refusals
+    gabbaboy_cgb_source_boundaries
     gabbaboy_source_mbc5_media
     gabbaboy_source_mbc5_refusals
     gabbaboy_source_mbc5_save_restart
@@ -768,8 +780,12 @@ gabbaboy_source_save_recovery|gabbaboy_source_save_recovery: fresh-restorer=impo
 gabbaboy_source_input_stop|gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass
 gabbaboy_source_refusals|gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass
 gabbaboy_source_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass
+gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected dmg=shade,channel,count,progress cgb=channel,mode,count,progress mismatches normal-exit=0 wrong-exit=1
 gabbaboy_source_battery_oracle_controls|gabbaboy_source_battery_oracle_controls: route=source wrong=progress,tail,identity ordinary-mismatch=1
-gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1
+gabbaboy_cgb_source_session|gabbaboy_cgb_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass
+gabbaboy_cgb_source_refusals|gabbaboy_cgb_source_refusals: modes=native,compat pgb,content,replacement,media,snapshot=pass result=pass
+gabbaboy_cgb_source_boundaries|gabbaboy_cgb_source_boundaries: video-stride=479,480 audio=1607,1608 extent=minus-one,exact overflow=multiply,add speed-switch=pass result=pass
+gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected dmg=shade,channel,count,progress cgb=channel,mode,count,progress mismatches normal-exit=0 wrong-exit=1
 gabbaboy_source_mbc5_profile|gabbaboy_source_mbc5_profile: api=1 behavior=3 capability=caller-media-copy extent=content-selected result=pass
 gabbaboy_source_mbc5_media|gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass
 gabbaboy_source_mbc5_admission|gabbaboy_source_mbc5_admission: accepted=$1B/00/02 rejected=other-topology active=preserved result=pass
@@ -779,7 +795,7 @@ gabbaboy_source_mbc5_save_restart|gabbaboy_source_mbc5_save_failure: pre-rename=
 gabbaboy_source_mbc5_save_envelope_refusals|gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass
 gabbaboy_source_mbc5_save_oracle_controls|gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass
 gabbaboy_cumulative_overflow|gabbaboy_cumulative_overflow: rejected-before-core result=pass
-gabbaboy_installed_consumer|gabbaboy_installed_consumer: route=installed tests=16 result=pass
+gabbaboy_installed_consumer|gabbaboy_installed_consumer: route=installed tests=19 result=pass
 gabbaboy_package_modes|gabbaboy_package_modes: fresh-default=off,unacquired,unlinked enabled=pipe,space redirect,foreign-dir=ignored result=pass
 gabbaboy_package_controls|gabbaboy_package_controls: missing-archive,missing-config,source-override,tampered-origin,revision,worktree rejected result=pass
 gabbaboy_result_controls|gabbaboy_result_controls: valid and reindexed pairs accepted; malformed, missing, failed and substituted evidence rejected result=pass

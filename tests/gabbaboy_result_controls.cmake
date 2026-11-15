@@ -14,11 +14,54 @@ set(GABBABOY_EXPECTED_SOURCE_COMMIT
 set(GABBABOY_EXPECTED_SOURCE_FINGERPRINT
   "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
 include("${PROJECT_ROOT}/cmake/ValidateGabbaBoyResults.cmake")
+file(READ "${PROJECT_ROOT}/scripts/check.sh" _canonical_check_script)
+
+# The validator's required test list is the inventory authority. Protect the
+# canonical producer from the stale 16-test marker and confirm the existing
+# CTest/relocation markers agree with its current 19-test installed route.
+gabbaboy_expected_tests(installed _expected_installed_tests
+  _expected_installed_markers _expected_installed_result_key)
+list(LENGTH _expected_installed_tests _expected_installed_count)
+if(NOT _expected_installed_count EQUAL 19)
+  message(FATAL_ERROR
+    "installed route inventory changed unexpectedly: expected 19, found ${_expected_installed_count}")
+endif()
+file(READ "${PROJECT_ROOT}/CMakeLists.txt" _canonical_cmake)
+file(READ "${PROJECT_ROOT}/tests/installed-consumer/relocate-gabbaboy.sh"
+  _relocation_script)
+foreach(_candidate_count IN ITEMS 16 19)
+  set(_candidate_marker
+    "gabbaboy_installed_consumer|gabbaboy_installed_consumer: route=installed tests=${_candidate_count} result=pass")
+  string(FIND "${_canonical_check_script}" "${_candidate_marker}" _check_marker_offset)
+  if("${_candidate_count}" STREQUAL "${_expected_installed_count}")
+    if(_check_marker_offset EQUAL -1)
+      message(FATAL_ERROR
+        "scripts/check.sh must accept the ${_candidate_count}-test installed result marker")
+    endif()
+  elseif(NOT _check_marker_offset EQUAL -1)
+    message(FATAL_ERROR
+      "scripts/check.sh still accepts the stale ${_candidate_count}-test installed result marker")
+  endif()
+endforeach()
+foreach(_producer_marker IN ITEMS
+    "gabbaboy_installed_consumer: route=installed tests=${_expected_installed_count} result=pass"
+    "installed_tests=${_expected_installed_count}"
+    "test_count=${_expected_installed_count}")
+  if(_producer_marker MATCHES "^gabbaboy_installed_consumer:")
+    set(_producer_script "${_canonical_cmake}")
+  else()
+    set(_producer_script "${_relocation_script}")
+  endif()
+  string(FIND "${_producer_script}" "${_producer_marker}" _producer_marker_offset)
+  if(_producer_marker_offset EQUAL -1)
+    message(FATAL_ERROR
+      "installed CTest/relocation inventory is missing marker ${_producer_marker}")
+  endif()
+endforeach()
 
 # Keep the canonical producer wired to the validator's newly required MBC5
 # fields. The positive/negative report fixtures below exercise validation but
 # cannot detect a missing field in scripts/check.sh itself.
-file(READ "${PROJECT_ROOT}/scripts/check.sh" _canonical_check_script)
 foreach(_producer_contract IN ITEMS
     "tests=[0-9]+ result=pass report="
     "mbc5_fixture_bytes=32768"
@@ -250,6 +293,9 @@ function(gabbaboy_smoke_write_route root route)
     "core_version=0.3.0\ncore_revision=a3f3390451f9a893aa47475f15a722ada86daaa6\n"
     "profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n"
     "fixture_bytes=32768\nfixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n"
+    "cgb_profile=gabbaboy-cgb-v1\ncgb_configuration=gabbaboy-cgb-default\n"
+    "cgb_fixture_bytes=32768\ncgb_fixture_sha256=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac\n"
+    "compatibility_fixture_bytes=32768\ncompatibility_fixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n"
     "battery_fixture_bytes=32768\nbattery_fixture_sha256=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a\n"
     "mbc5_fixture_bytes=32768\nmbc5_fixture_sha256=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197\n"
     "mbc5_fixture_provenance_ref=tests/installed-consumer/gabbaboy_mbc5_fixture.h\nmbc5_fixture_provenance_sha256=sha256:${_mbc5_provenance_hash}\n"
@@ -379,6 +425,18 @@ function(gabbaboy_smoke_expect_rejected name mutation)
       set(_new "${_test_name}|failed")
     endif()
     set(_expected_reason "${_route}-${_route}-test-result-inventory-mismatch")
+  elseif(mutation STREQUAL "wrong-installed-test-count")
+    set(_route installed)
+    set(_key test_count)
+    set(_report_path "${_root}/installed/installed-route.report")
+    file(READ "${_report_path}" _installed_report)
+    gabbaboy_unique_value("${_installed_report}" "${_key}" _old _unique)
+    if(NOT _unique OR NOT "${_old}" STREQUAL "${_expected_installed_count}")
+      message(FATAL_ERROR
+        "installed-count control expected a unique ${_expected_installed_count} test count")
+    endif()
+    set(_new 16)
+    set(_expected_reason "installed-installed-test-count-mismatch")
   elseif(mutation MATCHES "^wrong-battery-field:([A-Za-z0-9_]+)$")
     set(_route installed)
     set(_key "${CMAKE_MATCH_1}")
@@ -449,6 +507,16 @@ function(gabbaboy_smoke_expect_rejected name mutation)
     set(_key fixture_sha256)
     set(_old sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db)
     set(_new sha256:60ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db)
+  elseif(mutation STREQUAL "cgb-profile")
+    set(_route source)
+    set(_key cgb_profile)
+    set(_old gabbaboy-cgb-v1)
+    set(_new other-cgb-profile)
+  elseif(mutation STREQUAL "cgb-fixture-digest")
+    set(_route installed)
+    set(_key cgb_fixture_sha256)
+    set(_old sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac)
+    set(_new sha256:320b77da64df9bef5362a87919b995336f949c2f5e950dd332521508d6d83da2)
   elseif(mutation STREQUAL "battery-fixture-digest")
     set(_route installed)
     set(_key battery_fixture_sha256)
@@ -841,6 +909,8 @@ set(_mutations
   wrong_configuration|installed-configuration
   wrong_fixture_extent|fixture-extent
   wrong_fixture_digest|fixture-digest
+  wrong_cgb_profile|cgb-profile
+  wrong_cgb_fixture_digest|cgb-fixture-digest
   wrong_battery_fixture_bytes|wrong-battery-field:battery_fixture_bytes
   wrong_battery_fixture_digest|wrong-battery-field:battery_fixture_sha256
   wrong_battery_media_identity|wrong-battery-field:battery_media_identity
@@ -923,6 +993,7 @@ set(_mutations
   duplicate_installed_mbc5_oracle_row|test-row:installed:duplicate:gabbaboy_installed_mbc5_oracle_controls
   failed_installed_mbc5_oracle_row|test-row:installed:failed:gabbaboy_installed_mbc5_oracle_controls
   skipped_installed_mbc5_media|junit-skipped
+  wrong_installed_test_count|wrong-installed-test-count
   wrong_commit|source-commit
   wrong_origin|wrong-origin
   wrong_version|wrong-version

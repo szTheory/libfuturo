@@ -529,6 +529,9 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       gabbaboy_source_refusals
       gabbaboy_source_boundaries
       gabbaboy_source_oracle_controls
+      gabbaboy_cgb_source_session
+      gabbaboy_cgb_source_refusals
+      gabbaboy_cgb_source_boundaries
       gabbaboy_cumulative_overflow)
     set(_markers
       "gabbaboy_feasibility|public_av source=a3f3390451f9a893aa47475f15a722ada86daaa6"
@@ -542,8 +545,11 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       "gabbaboy_source_input_stop|gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass"
       "gabbaboy_source_refusals|gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass"
       "gabbaboy_source_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass"
-      "gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1"
+      "gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected dmg=shade,channel,count,progress cgb=channel,mode,count,progress mismatches normal-exit=0 wrong-exit=1"
       "gabbaboy_source_battery_oracle_controls|gabbaboy_source_battery_oracle_controls: route=source wrong=progress,tail,identity ordinary-mismatch=1"
+      "gabbaboy_cgb_source_session|gabbaboy_cgb_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass"
+      "gabbaboy_cgb_source_refusals|gabbaboy_cgb_source_refusals: modes=native,compat pgb,content,replacement,media,snapshot=pass result=pass"
+      "gabbaboy_cgb_source_boundaries|gabbaboy_cgb_source_boundaries: video-stride=479,480 audio=1607,1608 extent=minus-one,exact overflow=multiply,add speed-switch=pass result=pass"
       "gabbaboy_source_mbc5_media|gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass"
       "gabbaboy_source_mbc5_refusals|gabbaboy_source_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,advance preservation=pass"
       "gabbaboy_source_mbc5_save_restart|gabbaboy_source_mbc5_save_restart_result: fixture-digest=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197 writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
@@ -569,6 +575,9 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       gabbaboy_installed_refusals
       gabbaboy_installed_boundaries
       gabbaboy_installed_oracle_controls
+      gabbaboy_installed_cgb_session
+      gabbaboy_installed_cgb_refusals
+      gabbaboy_installed_cgb_boundaries
       gabbaboy_installed_unsanitized_link)
     set(_markers
       "gabbaboy_installed_session|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
@@ -581,8 +590,11 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       "gabbaboy_installed_input_stop|gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass"
       "gabbaboy_installed_refusals|gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass"
       "gabbaboy_installed_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass"
-      "gabbaboy_installed_oracle_controls|gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1"
+      "gabbaboy_installed_oracle_controls|gabbaboy_source_oracle_controls: detected dmg=shade,channel,count,progress cgb=channel,mode,count,progress mismatches normal-exit=0 wrong-exit=1"
       "gabbaboy_installed_battery_oracle_controls|gabbaboy_installed_battery_oracle_controls: route=installed wrong=progress,tail,identity ordinary-mismatch=1"
+      "gabbaboy_installed_cgb_session|gabbaboy_cgb_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass"
+      "gabbaboy_installed_cgb_refusals|gabbaboy_cgb_source_refusals: modes=native,compat pgb,content,replacement,media,snapshot=pass result=pass"
+      "gabbaboy_installed_cgb_boundaries|gabbaboy_cgb_source_boundaries: video-stride=479,480 audio=1607,1608 extent=minus-one,exact overflow=multiply,add speed-switch=pass result=pass"
       "gabbaboy_installed_mbc5_media|gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass"
       "gabbaboy_installed_mbc5_refusals|gabbaboy_source_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,advance preservation=pass"
       "gabbaboy_installed_mbc5_save_restart|gabbaboy_source_mbc5_save_restart_result: fixture-digest=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197 writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
@@ -621,6 +633,12 @@ function(gabbaboy_validate_route root report_path route output_ok output_reason)
     "configuration|gabbaboy-dmg-default"
     "fixture_bytes|32768"
     "fixture_sha256|sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db"
+    "cgb_profile|gabbaboy-cgb-v1"
+    "cgb_configuration|gabbaboy-cgb-default"
+    "cgb_fixture_bytes|32768"
+    "cgb_fixture_sha256|sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac"
+    "compatibility_fixture_bytes|32768"
+    "compatibility_fixture_sha256|sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db"
     "target|Darwin/arm64"
     "ctest_exit|0"
     "ctest_signal|none"
