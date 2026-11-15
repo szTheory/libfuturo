@@ -1,5 +1,21 @@
 # GabbaBoy Core Profile Milestones
 
+## v1.4 GabbaBoy CGB Profile Current-Baseline Requalification (Shipped: 2026-11-15)
+
+**Phases completed:** 1 phases, 6 plans, 13 tasks
+
+**Audit:** Passed all 8 requirements, the 1 phase, 5 integration paths, and 4 end-to-end flow families with no in-scope gaps or technical debt. The final route passed 67/67 CTests, 80/80 required-result rows, and 19/19 installed GabbaBoy cases on local macOS arm64. No software release, tag, or publication was produced. See the [audit](milestones/v1.4-MILESTONE-AUDIT.md).
+
+**Key accomplishments:**
+- The current-source public consumer now exercises the pinned CGB profile with both generated ROM-header modes, independent pixel expectations, and bounded refusal/output checks.
+- The relocated consumer now stages the required fixtures, requires all three installed CGB scenarios, and binds route evidence to the 19-test inventory.
+- The CGB support record and contract assertions now state the fixture-only boundary; the single canonical run passed source cases but failed to establish relocated installed isolation.
+- The MBC5 isolation preflight passed, but the sole canonical run exited 1 because two required source/installed identity rows failed validation.
+- The source report now keeps target identity on its own line, and the one authorized canonical run passed all required evidence.
+- The public CGB support record now points to the latest passing route recorded in the 05-06 addendum, with an exact-link guard and separate route and post-link fingerprints.
+
+---
+
 ## v1.3 GabbaBoy DMG MBC5 Battery-Backed Save Persistence (Shipped: 2026-11-14; audit: tech debt)
 
 **Phases completed:** 1 phases, 4 plans, 5 tasks
