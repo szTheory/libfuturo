@@ -6,10 +6,10 @@ current_phase: 5
 current_phase_name: CGB Profile Current-Baseline Requalification
 status: blocked
 stopped_at: Plan 05-04 canonical qualification failed required-result validation; both authorized route invocations are spent
-last_updated: "2026-11-15T14:45:00Z"
+last_updated: "2026-11-15T14:57:11Z"
 last_activity: 2026-11-15
-last_activity_desc: Completed Phase 05 Plan 02 relocated consumer and inventory controls
-state_head: 5514bc4b32ccf8ccf956518df10e1b90ef990e62
+last_activity_desc: Plan 05-04 passed sandbox preflight; canonical evidence is blocked by a missing source-report target field
+state_head: 5d5dad22f797206844a4e4854ed8fb8dd674eddc
 progress:
   total_phases: 1
   completed_phases: 0
@@ -29,7 +29,7 @@ See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), th
 
 ## Current Position
 
-Phase: 5 (CGB Profile Current-Baseline Requalification) — IN PROGRESS
+Phase: 5 (CGB Profile Current-Baseline Requalification) — BLOCKED
 Plan: 4 of 4 attempted (2 complete; 05-03 and 05-04 blocked)
 Status: Blocked — Plan 05-04's sole canonical run exited 1 after required-result validation rejected two report identity rows; no retry is authorized
 Last activity: 2026-11-15 — Plan 05-04 preflight passed; canonical route failed with 78/80 required results
@@ -51,13 +51,13 @@ The v1.3 local source and relocated-installed route passed; its archived timings
 | Phase 05 P01 | 27m | 2 tasks | 6 files |
 | Phase 05 P02 | 26min | 2 tasks | 5 files |
 | Phase 05 P03 | 22min | 2 tasks | 5 files |
-| Phase 05 P04 | Not run | 3 tasks | Qualification and planning metadata only |
+| Phase 05 P04 | 27m | 3 tasks | 6 files |
 
 ## Accumulated Context
 
 ### Decisions
 
-- Current committed HEAD is DMG-only. Dirty CGB implementation, tests, and docs are candidate changes for v1.4; archived v1.1 qualification is historical and does not prove current support.
+- At v1.4 phase start, committed HEAD was DMG-only and the CGB implementation, tests, and docs were dirty candidate changes. Plan 05-01 made the CGB implementation and fixtures durable; Plan 05-03 committed the bounded guide. Current-source CGB tests and the relocated installed CGB route pass, but the canonical source/installed identity pair remains unqualified because the source report omits a separate target field.
 - Qualify one generated native-CGB and one DMG-compatibility fixture through source and relocated-installed consumers on local macOS arm64, using pinned GabbaBoy v0.3.0 and the CGB-CPU-E software model.
 - Keep CGB optional/default-off, public API/ABI/enums, dependency pin, and CI topology unchanged. Preserve existing DMG ROM-only, MBC1/MBC5 save behavior, API 7/default-off, and Muhtari API 8 NTSC/PAL behavior.
 - CGB battery/save, RTC, snapshots, game-level/hardware/perceptual claims, browser, other platforms, hosted qualification, and release are out of scope.
