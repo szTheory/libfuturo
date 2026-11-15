@@ -1,0 +1,1 @@
+No external API integration: this phase requalifies the existing in-process native C API and local installed package through source and relocated consumers; it adds no remote API, SDK, service, or endpoint integration.

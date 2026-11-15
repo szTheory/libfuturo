@@ -37,7 +37,17 @@ The local macOS arm64 qualification covers one generated 32 KiB MBC5 type `$1B` 
   3. Source and installed consumers exercise both generated fixtures with expected frame progress, logical input, bounded complete stereo output, deterministic RGB555-to-RGB24 expansion, independent row-stride/capacity/arithmetic checks, and documented refusal behavior that preserves caller spans and guest state where promised.
   4. The canonical local `scripts/check.sh` route requires current-source and relocated-installed results for both fixtures, validates source/core/fixture/package identities and negative controls, and proves the relocated process cannot read or write checkout/build paths; the existing DMG ROM-only, MBC1/MBC5 battery-save, API 7/default-off, and Muhtari API 8 NTSC/PAL regressions pass without changing CI topology.
   5. The profile guide and support ledger describe the selected pinned CGB-CPU-E software model, generated fixtures, RGB24 mapping, and local macOS arm64 evidence, and make the persistence, RTC, snapshot, game-level, hardware/perceptual, browser, other-platform, hosted, and release limits clear.
-**Plans**: TBD
+**Plans:** 3 plans
+
+Plans:
+**Wave 1**
+- [ ] 05-01-PLAN.md — Source CGB tracer, fixture output, refusal, and boundary coverage
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 05-02-PLAN.md — Relocated installed consumer evidence and 16-to-19 inventory consistency
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 05-03-PLAN.md — Bounded support guidance and final current-source qualification
 
 ## Requirement Coverage
 
