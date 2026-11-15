@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v1.5
 milestone_name: GabbaBoy CGB MBC5 Battery-Backed Save Persistence
 status: planning
-last_updated: "2026-11-15T19:05:48.560Z"
+last_updated: "2026-11-15T19:21:30Z"
 last_activity: 2026-11-15
 progress:
-  total_phases: 0
+  total_phases: 1
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -17,27 +17,29 @@ progress:
 
 ## Project Reference
 
-See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), the archived [v1.4 requirements](milestones/v1.4-REQUIREMENTS.md), [roadmap](milestones/v1.4-ROADMAP.md), and [audit](milestones/v1.4-MILESTONE-AUDIT.md). Earlier milestones are linked from [ROADMAP.md](ROADMAP.md).
+See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), active [requirements](REQUIREMENTS.md), [roadmap](ROADMAP.md), and [v1.5 research](research/v1.5-cgb-mbc5-battery/SUMMARY.md). v1.4 is [audited and archived](milestones/v1.4-MILESTONE-AUDIT.md); earlier milestones are linked from the roadmap.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing, and failure behavior.
-**Current focus:** v1.4 archived; next work follows the shared rolling product roadmap
+**Current focus:** v1.5 Phase 6 — CGB MBC5 battery save and restart through public consumers
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-11-15 — Milestone v1.5 started
+Phase: 6 of 6 (CGB MBC5 Battery Save and Restart; sole phase in v1.5)
+Plan: Not yet planned
+Status: Ready for phase discussion
+Last activity: 2026-11-15 — v1.5 research and requirements complete; Phase 6 roadmap maps all 11 requirements
 
+Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
-The v1.4 local source and relocated-installed route passed; measured timings did not justify a CI topology change. Use short fixture/load/output preflights before costly native routes. See the [v1.4 audit](milestones/v1.4-MILESTONE-AUDIT.md) for evidence and route identity.
+No v1.5 build, test, or qualification has run. The v1.4 local source and relocated-installed route passed; measured timings did not justify a CI topology change. Use short fixture/header/media and changed-consumer compilation preflights before costly native routes. See the [v1.4 audit](milestones/v1.4-MILESTONE-AUDIT.md) for historical evidence and route identity.
 
 | Phase | Plans | Status |
 |-------|-------|--------|
 | 4 | 4/4 | Complete |
 | 5 | 6/6 | Complete; audit passed and archived |
+| 6 | 0/TBD | Research/requirements/roadmap complete; discussion next |
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
@@ -53,19 +55,11 @@ The v1.4 local source and relocated-installed route passed; measured timings did
 
 ### Decisions
 
-- At v1.4 phase start, committed HEAD was DMG-only. Plan 05-01 made the CGB implementation and fixtures durable; Plan 05-03 committed the bounded guide. Plan 05-05 restored the dirty source-report newline, guarded it with a static producer check, and passed the current-source source/installed identity pair.
-- Qualify one generated native-CGB and one DMG-compatibility fixture through source and relocated-installed consumers on local macOS arm64, using pinned GabbaBoy v0.3.0 and the CGB-CPU-E software model.
-- Keep CGB optional/default-off, public API/ABI/enums, dependency pin, and CI topology unchanged. Preserve existing DMG ROM-only, MBC1/MBC5 save behavior, API 7/default-off, and Muhtari API 8 NTSC/PAL behavior.
-- CGB battery/save, RTC, snapshots, game-level/hardware/perceptual claims, browser, other platforms, hosted qualification, and release are out of scope.
-- Keep exact-source identity and relocated path isolation in the acceptance route. Run short preflights before canonical checks; current timing evidence does not justify CI changes.
-- [Phase 05]: Keep the CGB profile optional/default-off and let the ROM header select native or compatibility behavior.
-- [Phase 05]: Keep installed CGB tests and identity requirements in the existing relocation/report route.
-- [Phase 05]: Use the current 19-case installed inventory as the route marker and reject the stale 16-case value.
-- [Phase 05, D-08]: Plan 05-03's failed canonical invocation remains spent. One separate Plan 05-04 invocation is authorized only after a host-permitted MBC5 preflight proves sandbox launch and checkout/build read denial; a failed preflight aborts before the canonical route.
-- [Phase 05, Plan 05-04]: The preflight passed with checkout/build reads denied. The sole `./scripts/check.sh` run took 315 seconds and exited 1: CTest passed 67/67, but required-result validation failed 2 of 80 rows because the source route report omitted a separate `target` field. Plan 05-04 is spent; CONS-05, COMPAT-05, and CHECK-01 remain pending.
-- [Phase 05, D-09]: The user authorized one final fix and qualification attempt. Plan 05-05 restored the newline, added a producer-contract guard, passed the MBC5 preflight, and ran `./scripts/check.sh` once: 374 seconds, CTest 67/67, required results 80/80, both source and installed reports passed. This authorization is spent.
-- After Plan 05-06 closed, the maintainer authorized one separate fix-and-requalification. The old failed relocation preflight was tied to commit `6b9643b` and lacked staged MBC5 consumer headers; the current runner copies and checks both headers. Its focused host preflight passed, then `./scripts/check.sh` passed 67/67 CTests and 80/80 required results; the installed GabbaBoy route passed 19/19. The paired source/installed evidence and hashes are in `05-06-QUALIFICATION.md`; this separate authorization is spent.
-- The milestone integration check found the support link pointed at the earlier qualification. The live link and exact-file contract now target the 05-06 addendum. Contract and whitespace checks passed; the full route remains bound to `3fe6e201…`, and later link-only fingerprint `c68833ce…` has no native-route claim.
+- v1.5 is a new, separately scoped persistence outcome after the passed v1.4 archive. Qualify only one generated native-CGB MBC5 `$1B` cartridge with 32 KiB ROM and 8 KiB battery RAM on local macOS arm64 and pinned GabbaBoy v0.3.0.
+- Reuse the public caller-buffered media API and host-owned save envelope. Give CGB MBC5 a media identity distinct from DMG MBC5; independently check the complete span and restore in a fresh process before positive advance.
+- Keep optional/default-off packaging, the public API/ABI, dependency pin, and existing DMG/CGB playback/save behavior. Retain CI topology unless timings establish a real benefit.
+- Run cheap exact-source fixture/header/media and consumer compilation preflights before the long native route. Diagnose the first failure and resume the scoped route once after repair. Isolation never changes live checkout/build permissions.
+- v1.4's passing requalification and spent one-time attempts remain historical in the [archived audit](milestones/v1.4-MILESTONE-AUDIT.md) and [05-06 qualification](milestones/v1.4-phases/05-cgb-profile-current-baseline-requalification/05-06-QUALIFICATION.md); no repeated v1.4 route is authorized by this new milestone.
 
 ### Pending Todos
 
@@ -73,25 +67,25 @@ None recorded.
 
 ### Blockers/Concerns
 
-The v1.4 milestone has no unresolved phase or integration blocker. Its authorized current-source route passed; historical failed attempts and exact limits are preserved in the archived phase evidence. The one-time qualification authorization is spent, so do not repeat the canonical route without a new reason and authorization. The shared worktree remains dirty with unrelated workstream edits; preserve them.
+No unrelated external gate blocks Phase 6. CGB battery runtime behavior, fixture/oracle correctness, refusal preservation, and source/installed restart remain unverified until implemented and run. The shared worktree is dirty; preserve unrelated edits and treat existing dirty consumer/fixture/build/document changes as unverified inputs rather than committed v1.5 evidence.
 
 ## Deferred Items
 
 | Category | Item | Status | Milestone |
 |----------|------|--------|-----------|
-| Persistence/state | CGB battery saves, RTC, snapshots | Deferred | Future |
-| Compatibility/targets | Game-level, hardware/perceptual, browser, other-platform, hosted qualification | Out of scope | v1.4 |
-| Publication | Release/tag/publication | Out of scope | v1.4 |
+| Persistence/state | Other CGB battery topologies, compatibility-mode battery saves, RTC/rumble, snapshots, crash/power-loss durability, cross-process locking | Deferred | Future |
+| Compatibility/targets | Game-level, hardware/perceptual, browser, other-platform, hosted qualification | Out of scope | v1.5 |
+| Publication | Release/tag/publication | Out of scope | v1.5 |
 
 ## Session Continuity
 
 Last session: 2026-11-15
-Stopped at: v1.4 audit passed and milestone artifacts archived
-Resume file: milestones/v1.4-MILESTONE-AUDIT.md
-**Next actor:** Rolling-roadmap selector
-**Next command:** No new GabbaBoy milestone is open. Select the next project-owned outcome from the shared rolling roadmap before opening work in its owning workstream.
-**Context durability:** The audit, requirements, roadmap, and complete Phase 5 artifact set are archived under `milestones/`. The local source/installed route passed; the shared worktree remains dirty and unrelated edits are preserved.
+Stopped at: v1.5 research, requirements, and single-phase roadmap complete; no implementation plans created
+Resume file: ROADMAP.md
+**Next actor:** Agent continuing the authorized rolling work
+**Next command:** `$gsd-discuss-phase 6 --ws gabbaboy` — record exact acceptance decisions and verification boundaries before implementation planning.
+**Context durability:** v1.4 archives, v1.5 research, requirements, roadmap, and this position are preserved under the workstream. The shared worktree remains dirty and unrelated edits are preserved.
 
 ## Operator Next Steps
 
-- Continue with the highest-impact project-owned outcome selected in `../../PRODUCT-ROADMAP.md`; keep unrelated external gates local to their owning workstreams.
+- Continue Phase 6 discussion, planning, implementation, and agent-run verification within the accepted v1.5 scope; keep unrelated external gates local to their owning workstreams.
