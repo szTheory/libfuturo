@@ -270,6 +270,40 @@
 - Plan execution: 6 plans, 10 tasks. The final local canonical browser route took about 152 seconds; the 361-test browser contract group took 13.85 seconds.
 - No hosted run was available to establish a recurring CI bottleneck. The single local route did not justify a new dependency, cache, shard, retry, timeout or workflow job.
 
+## Milestone: v1.3 — GabbaBoy DMG MBC5 Battery-Backed Save Persistence
+
+**Completed:** 2026-11-14 (OpenGSD planning milestone; no software release)
+**Phases:** 1 | **Plans:** 4 | **Tasks:** 5 | **Sessions:** not tracked
+
+### What Was Built
+- One generated DMG MBC5 `$1B` cartridge with 32 KiB ROM and 8 KiB RAM can copy and restore host-owned battery progress through the existing public media API.
+- Source and relocated installed consumers prove fresh-process save restoration, malformed-record refusal, orderly pre-rename recovery, and continued progress from independent fixture oracles.
+- The exact-source canonical route retains existing DMG, API 7, and sequential Muhtari API 8 regressions without changing CI topology.
+
+### What Worked
+- Exact-source identity, fixture provenance, separate literal oracles, and relocated path denial made the qualification boundary clear.
+- Short media/save preflights preceded the multi-minute canonical and API 8 routes.
+- The milestone audit reconciled requirement checkboxes, phase verification, plan-summary frontmatter, and a separate integration review before archival.
+
+### What Was Inefficient
+- An older relocated-consumer run stopped at compile because the script did not stage the two new MBC5 fixture headers. Commits `2fa82cf` and `590ade0` staged them and added an early consistency check. Reading the retained failure log first identified the cause without another long suite.
+- The pair validator does not enumerate the MBC5 profile/admission rows individually even though the canonical route requires the tests and markers. The audit records this as non-blocking traceability debt.
+
+### Patterns Established
+- Check staged consumer inputs before configuring or building downstream consumers.
+- Keep shared dirty experiments separate from exact committed-source qualification.
+- Preserve local timing evidence, but change CI only when repeated timings show a real bottleneck.
+
+### Key Lessons
+1. Retained scratch directories should be inspected before repeating a failed preflight; the downstream log can distinguish an old staging defect from a current product issue.
+2. Keep the canonical required-test gate and the pair-validator inventory aligned so evidence remains directly attributable per CTest.
+3. Exact-source qualification does not turn dirty shared-worktree experiments into committed behavior.
+
+### Cost Observations
+- Model mix and session count: not tracked consistently.
+- The final local `scripts/check.sh` route passed 64/64 CTests and 77/77 required rows (373.18 seconds CTest); the sequential API 8 route passed 17/17 (107.66 seconds CTest).
+- These local measurements did not establish a hosted CI bottleneck; no CI job or topology change was made.
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -279,6 +313,7 @@
 | v1.0 | Not tracked | 4 | Moved from greenfield scope to a verified native headless consumer path with a real core and installed package. |
 | v1.1 | Not tracked | 2 | Proved a second pinned core through an installed consumer and added its host-owned battery recovery to the canonical route. |
 | v1.2 | Not tracked | 2 | Added a relocated interactive macOS host with production-view evidence and a bounded live audio path. |
+| v1.3 (gabbaboy) | Not tracked | 1 | Added an exact MBC5 battery-save consumer route and recorded one narrow evidence-inventory warning without changing CI topology. |
 | v1.4 | Not tracked | 1 | Added an identity-bound, same-instance snapshot proof with source and relocated installed-consumer results required in the canonical local route. |
 | v1.5 | Not tracked | 1 | Extended the exact-profile snapshot proof to battery restore, guest media generation, and recoverable host save revisions. |
 | v1.9 (browser-host) | Not tracked | 3 | Added a relocated Muhtari API 8 browser consumer with pinned Chromium and a real host route; software release remains separate. |

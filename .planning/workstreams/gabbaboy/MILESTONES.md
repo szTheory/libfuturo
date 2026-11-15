@@ -1,12 +1,18 @@
 # GabbaBoy Core Profile Milestones
 
-## Active
+## v1.3 GabbaBoy DMG MBC5 Battery-Backed Save Persistence (Shipped: 2026-11-14; audit: tech debt)
 
-### v1.3 — DMG MBC5 Battery-Backed Save Persistence (Planning)
+**Phases completed:** 1 phases, 4 plans, 5 tasks
 
-Phase 4 is planned as four sequential slices: public MBC5 media behavior, host-owned save/restart, relocated installed evidence, then compatibility/docs and canonical local checks. The selected scope is one generated `$1B` / 32 KiB ROM / 8 KiB RAM fixture on local macOS arm64. The committed source baseline remains MBC1/ROM-only; the shared CGB implementation edits remain dirty and outside this milestone.
+**Key accomplishments:**
+- The selected MBC5 cartridge uses LibFuturo's caller-owned media API with a mapper-specific identity and exact 8 KiB persistence span.
+- A host-owned record restores in a fresh process before guest advancement, rejects malformed or mismatched records, and preserves the prior complete record after a controlled pre-rename failure.
+- The source and relocated installed consumers pass the save, refusal, recovery, and independent oracle routes; the installed process cannot read checkout/build paths.
+- The canonical route retains default-off, ROM-only/MBC1, API 7, and sequential Muhtari API 8 NTSC/PAL regressions without a CI topology change.
 
-See the active [requirements](REQUIREMENTS.md), [roadmap](ROADMAP.md), and [Phase 4 plans](phases/04-dmg-mbc5-battery-save-consumer-proof/).
+**Known traceability debt:** The canonical route requires the MBC5 profile and admission CTests, but `ValidateGabbaBoyResults.cmake` does not list them as separate source result rows. See the [audit](milestones/v1.3-MILESTONE-AUDIT.md) and [integration report](milestones/v1.3-phases/04-dmg-mbc5-battery-save-consumer-proof/04-INTEGRATION.md). No product requirement or flow is blocked.
+
+---
 
 ## Completed
 

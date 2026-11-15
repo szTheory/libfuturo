@@ -2,13 +2,12 @@
 gsd_state_version: "1.0"
 milestone: v1.3
 milestone_name: GabbaBoy DMG MBC5 Battery-Backed Save Persistence
-current_phase: 4
-status: completed
-stopped_at: Phase 4 complete — all phases complete
-last_updated: "2026-11-15T02:22:26.917Z"
+status: Awaiting next milestone
+stopped_at: v1.3 archived; awaiting selection of the next milestone
+last_updated: "2026-11-15T02:47:47.164Z"
 last_activity: 2026-11-15
-last_activity_desc: Phase 4 complete; v1.3 milestone audit pending
-state_head: cce764749e283cb61daea7be241bcaeaf337ea03
+last_activity_desc: Milestone v1.3 completed and archived
+state_head: 792df51a75523dd67cc685e57f49209afe87fdd3
 progress:
   total_phases: 1
   completed_phases: 1
@@ -21,19 +20,18 @@ progress:
 
 ## Project Reference
 
-See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), the completed [v1.2 context](milestones/v1.2-MILESTONE-CONTEXT.md), [requirements](milestones/v1.2-REQUIREMENTS.md), [roadmap](milestones/v1.2-ROADMAP.md), and [audit](milestones/v1.2-MILESTONE-AUDIT.md). Earlier profile milestones remain archived in [v1.1](milestones/v1.1-ROADMAP.md) and [v1.0](milestones/v1.0-ROADMAP.md).
+See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), the archived [v1.3 requirements](milestones/v1.3-REQUIREMENTS.md), [roadmap](milestones/v1.3-ROADMAP.md), and [audit](milestones/v1.3-MILESTONE-AUDIT.md). Earlier profile and save milestones are archived in [v1.2](milestones/v1.2-ROADMAP.md), [v1.1](milestones/v1.1-ROADMAP.md), and [v1.0](milestones/v1.0-ROADMAP.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 4 — DMG MBC5 Battery Save Consumer Proof
+**Current focus:** v1.3 archived; the next workstream outcome has not been started.
 
 ## Current Position
 
-Phase: 4
-Plan: Not started
-Status: All phases complete
-Progress: [██████████] 100%
-Last activity: 2026-11-15 — Phase 4 complete; v1.3 milestone audit pending
-
+Phase: v1.3 complete and archived
+Plan: —
+Status: Awaiting next milestone selection
+Progress: 100% for v1.3
+Last activity: 2026-11-14 — v1.3 audit complete and milestone archived
 
 ## Performance Metrics
 
@@ -98,7 +96,7 @@ The completed Phase 2 metrics and evidence remain in the v1.1 archive; they are 
 
 ### Pending Todos
 
-- None for v1.3 Phase 4. All four plans, local qualification, automated UAT, and independent verification are complete; the milestone audit is next.
+- None for v1.3. The audit is complete and archived; no next milestone has been started.
 
 ### Blockers/Concerns
 
@@ -107,7 +105,7 @@ The completed Phase 2 metrics and evidence remain in the v1.1 archive; they are 
 - CGB battery media, RTC catch-up, snapshots, game-level and physical/perceptual accuracy, browser, other-platform and hosted evidence remain unqualified or outside scope. Other workstreams retain their route-local gates.
 - The shared worktree remains dirty. Scoped GabbaBoy commits contain only plan task changes; unrelated edits remain unstaged. No cleanup, reset, stash, or live checkout/build permission change occurred.
 - The v1.0 archived aggregate retains its original generic fingerprint alias; the GabbaBoy route pair remains consistent and validator-checked. Quick 261112-fps makes future aggregate records use distinct Nesturbator battery-snapshot and GabbaBoy build-input keys. The historical evidence is unchanged.
-- Plan 04-03 installed verification is complete. The exact committed source passed the relocated MBC5 preflight and full installed route with checkout/build access denied. The later shared-runner preflight stopped at macOS Seatbelt application before downstream CMake/CTest; it is not product-failure evidence. No live checkout/build permissions changed.
+- Plan 04-03 installed verification is complete. The exact committed source passed the relocated MBC5 preflight and full installed route with checkout/build access denied. The user-pasted preflight's retained scratch (`/private/tmp/libfuturo-gabbaboy-relocate.trJkp4em`) shows a downstream compile failure because the older script snapshot did not stage `gabbaboy_mbc5_fixture.h`. Commits `2fa82cf` and `590ade0` added both MBC5 header copies and an early staging check; exact-source commit `58dafe9` passed. A separate direct Seatbelt probe in the managed runner was an environment restriction, not the cause of the pasted failure. No live checkout/build permissions changed.
 
 ### Quick Tasks Completed
 
@@ -117,17 +115,18 @@ The completed Phase 2 metrics and evidence remain in the v1.1 archive; they are 
 
 ## Session Continuity
 
-Last session: 2026-11-15T02:22:26.917Z
-Stopped at: Phase 4 verified and marked complete; v1.3 milestone audit pending
-Resume file: phases/04-dmg-mbc5-battery-save-consumer-proof/04-VERIFICATION.md
+Last session: 2026-11-15T02:47:47Z
+Stopped at: v1.3 audit complete and milestone archived; next outcome not started
+Resume file: milestones/v1.3-MILESTONE-AUDIT.md
 **Next actor:** Codex orchestrator
-**Next command:** $gsd-audit-milestone v1.3 --ws gabbaboy
-**Context durability:** Phase summaries, qualification, automated UAT, validation, review, security, and goal verification are recorded. Qualification is bound to source commit 58dafe9; unrelated dirty worktree changes remain preserved and excluded.
+**Next command:** $gsd-new-milestone --ws gabbaboy — select the next project-owned GabbaBoy outcome after the audited archive.
+**Context durability:** Phase summaries, exact-source qualification, integration audit, automated UAT, validation, review, security, and milestone audit are archived. Qualification is bound to source commit 58dafe9. Dirty CGB/browser experiments remain preserved and excluded.
 
 ## Operator Next Steps
 
 
-- Audit v1.3 before archiving: $gsd-audit-milestone v1.3 --ws gabbaboy.
+
+- The next milestone has not been started. Use `$gsd-new-milestone --ws gabbaboy` when proceeding with the next outcome.
 
 
 ## Decisions
