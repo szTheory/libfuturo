@@ -10,17 +10,17 @@ Research: [v1.5 synthesis](research/v1.5-cgb-mbc5-battery/SUMMARY.md), [features
 
 ### Profile and content
 
-- [ ] **PROFILE-10**: A public consumer can query `gabbaboy-cgb-v1` / `gabbaboy-cgb-default` and identify the CGB battery-media behavior revision without a public API, struct, or enum change.
-- [ ] **CONTENT-04**: The CGB profile admits one generated native-CGB MBC5 type `$1B` cartridge with a 32 KiB ROM, 8 KiB battery RAM, and no RTC or rumble; unsupported neighboring topologies and compatibility-mode battery content are rejected before replacing the active guest.
+- [x] **PROFILE-10**: A public consumer can query `gabbaboy-cgb-v1` / `gabbaboy-cgb-default` and identify the CGB battery-media behavior revision without a public API, struct, or enum change.
+- [x] **CONTENT-04**: The CGB profile admits one generated native-CGB MBC5 type `$1B` cartridge with a 32 KiB ROM, 8 KiB battery RAM, and no RTC or rumble; unsupported neighboring topologies and compatibility-mode battery content are rejected before replacing the active guest.
 
 ### Battery media
 
-- [ ] **MEDIA-05**: For the selected cartridge, `lf_copy_media` returns all 8,192 battery bytes in caller-owned storage with an exact extent, a CGB-specific identity distinct from DMG MBC5, and generation data consistent with the public contract.
-- [ ] **MEDIA-06**: `lf_import_media` accepts only the selected CGB identity and exact extent before positive guest advancement; invalid identity, extent, capacity, or timing is rejected without changing the guest or caller outputs where the public contract promises preservation.
+- [x] **MEDIA-05**: For the selected cartridge, `lf_copy_media` returns all 8,192 battery bytes in caller-owned storage with an exact extent, a CGB-specific identity distinct from DMG MBC5, and generation data consistent with the public contract.
+- [x] **MEDIA-06**: `lf_import_media` accepts only the selected CGB identity and exact extent before positive guest advancement; invalid identity, extent, capacity, or timing is rejected without changing the guest or caller outputs where the public contract promises preservation.
 
 ### Host-owned save and restart
 
-- [ ] **SAVE-07**: A source-built public consumer saves guest-written bytes in consumer-owned storage; a fresh process validates and imports the complete record before its first positive guest advance, then observes restored progress and reaches a second independent literal checkpoint.
+- [x] **SAVE-07**: A source-built public consumer saves guest-written bytes in consumer-owned storage; a fresh process validates and imports the complete record before its first positive guest advance, then observes restored progress and reaches a second independent literal checkpoint.
 - [ ] **SAVE-08**: Malformed, truncated, wrong-content, wrong-profile/configuration, wrong-identity, wrong-extent, and wrong-digest records are refused before import while the live guest and prior complete host save remain usable.
 - [ ] **SAVE-09**: A controlled pre-rename save replacement failure preserves the previous complete record, which a fresh process can still restore; evidence claims orderly replacement recovery only, not crash or power-loss durability.
 
@@ -55,11 +55,11 @@ The roadmapper assigns each v1 requirement to exactly one phase.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PROFILE-10 | Phase 6 | Pending |
-| CONTENT-04 | Phase 6 | Pending |
-| MEDIA-05 | Phase 6 | Pending |
-| MEDIA-06 | Phase 6 | Pending |
-| SAVE-07 | Phase 6 | Pending |
+| PROFILE-10 | Phase 6 | Complete |
+| CONTENT-04 | Phase 6 | Complete |
+| MEDIA-05 | Phase 6 | Complete |
+| MEDIA-06 | Phase 6 | Complete |
+| SAVE-07 | Phase 6 | Complete |
 | SAVE-08 | Phase 6 | Pending |
 | SAVE-09 | Phase 6 | Pending |
 | CONS-06 | Phase 6 | Pending |
@@ -74,4 +74,4 @@ The roadmapper assigns each v1 requirement to exactly one phase.
 
 ---
 *Requirements defined: 2026-11-15*
-*Last updated: 2026-11-15 after v1.5 Phase 6 roadmap creation*
+*Last updated: 2026-11-15 after Plan 06-02; SAVE-08 and SAVE-09 remain open for installed-consumer qualification.*

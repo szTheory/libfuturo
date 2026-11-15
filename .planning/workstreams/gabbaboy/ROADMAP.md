@@ -2,7 +2,7 @@
 
 ## Milestones
 
-- 🚧 **v1.5 — GabbaBoy CGB MBC5 Battery-Backed Save Persistence** — Phase 6; requirements and research complete, phase discussion next.
+- 🚧 **v1.5 — GabbaBoy CGB MBC5 Battery-Backed Save Persistence** — Plans 06-01 and 06-02 source evidence passed; Plan 06-03 installed-consumer qualification is next.
 - ✅ **v1.4 — GabbaBoy CGB Profile Current-Baseline Requalification** — completed 2026-11-15; see [roadmap](milestones/v1.4-ROADMAP.md), [requirements](milestones/v1.4-REQUIREMENTS.md), [audit](milestones/v1.4-MILESTONE-AUDIT.md), and [phase evidence](milestones/v1.4-phases/).
 - ✅ **v1.3 — DMG MBC5 Battery-Backed Save Persistence** — completed 2026-11-14; see [roadmap](milestones/v1.3-ROADMAP.md) and [audit](milestones/v1.3-MILESTONE-AUDIT.md).
 - ✅ **v1.2 — DMG Battery-Backed Save Persistence** — archived with bounded planning/traceability debt; see [roadmap](milestones/v1.2-ROADMAP.md) and [audit](milestones/v1.2-MILESTONE-AUDIT.md).
@@ -43,7 +43,11 @@ Phase numbering continues from the archived v1.4 Phase 5.
   3. A fresh process can validate and restore a consumer-owned save before positive guest advancement, observe restored progress, and reach a second independent checkpoint; malformed or mismatched records and a controlled pre-rename failure preserve the prior complete save and usable guest. (SAVE-07, SAVE-08, SAVE-09)
   4. Source and relocated installed consumers independently pass that same journey and refusal controls on local macOS arm64, with matching exact-source/core/fixture/package/consumer identities and checkout/build access denied for installed execution; canonical evidence validation rejects missing, failed, skipped, or stale results. (CONS-06, CHECK-02)
   5. Existing DMG and CGB playback/save consumers and compatibility regressions retain their behavior with optional/default-off packaging, the public API/ABI, and the dependency pin preserved; support guidance describes only the tested topology, ownership, ordering, evidence, and recovery limits. (COMPAT-06, DOC-06)
-**Plans**: TBD — produced by `$gsd-plan-phase 6 --ws gabbaboy` after phase discussion.
+**Plans**: Four plans / eight tasks, independently reviewed; see [06-01](phases/06-cgb-mbc5-battery-save-and-restart/06-01-PLAN.md), [06-02](phases/06-cgb-mbc5-battery-save-and-restart/06-02-PLAN.md), [06-03](phases/06-cgb-mbc5-battery-save-and-restart/06-03-PLAN.md), and [06-04](phases/06-cgb-mbc5-battery-save-and-restart/06-04-PLAN.md). The [validation map](phases/06-cgb-mbc5-battery-save-and-restart/06-VALIDATION.md) covers all plan tasks and v1.5 requirements.
+- [x] 06-01-PLAN.md
+- [x] 06-02-PLAN.md
+- [ ] 06-03-PLAN.md
+- [ ] 06-04-PLAN.md
 
 ### Acceptance and execution boundaries
 
@@ -62,6 +66,6 @@ This phase does not qualify other cartridge types or ROM/RAM geometries, larger 
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 6. CGB MBC5 Battery Save and Restart | v1.5 | 0/TBD | Not started | — |
+| 6. CGB MBC5 Battery Save and Restart | v1.5 | 2/4 | In Progress | — |
 
-**Next command:** `$gsd-discuss-phase 6 --ws gabbaboy` — record the exact acceptance decisions and verification boundaries before creating implementation plans.
+**Next command:** `$gsd-execute-phase 6 --ws gabbaboy` — continue with Plan 06-03's staged relocated-installed consumer and paired-evidence qualification.
