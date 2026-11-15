@@ -37,6 +37,7 @@ static const char k_muhtari_ntsc_profile_id[] = "muhtari-ntsc-v1";
 #endif
 #if defined(LF_HAS_GABBABOY)
 static const char k_gabbaboy_profile_id[] = "gabbaboy-dmg-v1";
+static const char k_gabbaboy_cgb_profile_id[] = "gabbaboy-cgb-v1";
 #endif
 
 typedef enum lf_owner_kind {
@@ -116,7 +117,8 @@ static int is_muhtari_profile(const char *profile_id) {
 static int is_gabbaboy_profile(const char *profile_id) {
 #if defined(LF_HAS_GABBABOY)
   return profile_id != NULL &&
-         strcmp(profile_id, k_gabbaboy_profile_id) == 0;
+         (strcmp(profile_id, k_gabbaboy_profile_id) == 0 ||
+          strcmp(profile_id, k_gabbaboy_cgb_profile_id) == 0);
 #else
   (void)profile_id;
   return 0;
@@ -335,7 +337,7 @@ lf_status lf_get_profile(const char *profile_id, const char *configuration_id,
 #endif
 #if defined(LF_HAS_GABBABOY)
   if (is_gabbaboy_profile(profile_id)) {
-    return lf_gabbaboy_query_profile(configuration_id, out);
+    return lf_gabbaboy_query_profile(profile_id, configuration_id, out);
   }
 #endif
   return LF_INVALID_ARGUMENT;
@@ -356,8 +358,8 @@ lf_status lf_get_capability(const char *profile_id,
   }
 #if defined(LF_HAS_GABBABOY)
   if (is_gabbaboy_profile(profile_id)) {
-    const lf_status status =
-        lf_gabbaboy_validate_configuration(configuration_id);
+    const lf_status status = lf_gabbaboy_validate_configuration(
+        profile_id, configuration_id);
     if (status != LF_OK) {
       return status;
     }
@@ -369,8 +371,12 @@ lf_status lf_get_capability(const char *profile_id,
         *supported = 1U;
         return LF_OK;
       case LF_CAP_IN_MEMORY_MEDIA_COPY:
-        *supported = 1U;
-        return LF_OK;
+        if (strcmp(profile_id, k_gabbaboy_profile_id) == 0 ||
+            strcmp(profile_id, k_gabbaboy_cgb_profile_id) == 0) {
+          *supported = 1U;
+          return LF_OK;
+        }
+        return LF_UNSUPPORTED;
       case LF_CAP_SNAPSHOT:
       case LF_CAP_HARDWARE_VIDEO:
       case LF_CAP_CONCURRENT_USE:
@@ -522,6 +528,7 @@ lf_status lf_create(const char *profile_id, const lf_create_options *options,
     instance->owner_kind = LF_OWNER_GABBABOY;
     {
       const lf_status status = lf_gabbaboy_create(
+          profile_id,
           allocate, deallocate, allocator_context, &instance->gabbaboy);
       if (status != LF_OK) {
         deallocate(allocator_context, instance);

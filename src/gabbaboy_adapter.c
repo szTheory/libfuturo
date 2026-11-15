@@ -40,6 +40,8 @@ static const char k_cgb_configuration_id[] = "gabbaboy-cgb-default";
 static const char k_dmg_battery_identity[] = "gabbaboy-dmg-mbc1-battery-v1";
 static const char k_dmg_mbc5_battery_identity[] =
     "gabbaboy-dmg-mbc5-battery-v1";
+static const char k_cgb_mbc5_battery_identity[] =
+    "gabbaboy-cgb-mbc5-battery-v1";
 static const char k_core_id[] = "gabbaboy";
 
 typedef union lf_gabbaboy_frame {
@@ -174,12 +176,19 @@ static int info_is_selected_rom(const gbb_info *info, int cgb_profile) {
                              (info->flags & GBB_INFO_HAS_BATTERY) != 0U;
     return dmg_mode && (rom_only || mbc1_battery || mbc5_battery);
   }
-  return info->cartridge_type == 0U && info->rom_size_bytes == 32768U &&
-         info->ram_size_bytes == 0U &&
-         (info->flags & GBB_INFO_HAS_BATTERY) == 0U &&
-         (info->mode == (uint32_t)GBB_MODE_CGB ||
-          info->mode == (uint32_t)GBB_MODE_CGB_DMG_COMPAT) &&
-         info->cgb_support != (uint8_t)GBB_CGB_SUPPORT_PGB;
+  const int cgb_rom_only =
+      info->cartridge_type == 0U && info->rom_size_bytes == 32768U &&
+      info->ram_size_bytes == 0U &&
+      (info->flags & GBB_INFO_HAS_BATTERY) == 0U &&
+      (info->mode == (uint32_t)GBB_MODE_CGB ||
+       info->mode == (uint32_t)GBB_MODE_CGB_DMG_COMPAT) &&
+      info->cgb_support != (uint8_t)GBB_CGB_SUPPORT_PGB;
+  const int cgb_mbc5_battery =
+      info->mode == (uint32_t)GBB_MODE_CGB &&
+      info->cartridge_type == 0x1BU && info->rom_size_bytes == 32768U &&
+      info->ram_size_bytes == LF_GABBABOY_BATTERY_BYTES &&
+      (info->flags & GBB_INFO_HAS_BATTERY) != 0U;
+  return cgb_rom_only || cgb_mbc5_battery;
 }
 
 lf_status lf_gabbaboy_validate_configuration(const char *profile_id,
@@ -216,7 +225,7 @@ lf_status lf_gabbaboy_query_profile(const char *profile_id,
       .core_id = k_core_id,
       .build_id = LF_BUILD_ID,
       .api_revision = 1U,
-      .behavior_revision = cgb_profile != 0 ? 1U : 3U,
+      .behavior_revision = cgb_profile != 0 ? 2U : 3U,
       .input_mask = LF_GABBABOY_INPUT_MASK,
       .max_work_units = 1U,
       .max_guest_units = UINT32_MAX,
@@ -415,7 +424,9 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
       loaded_info.cartridge_type == 0x03U
           ? k_dmg_battery_identity
           : (loaded_info.cartridge_type == 0x1BU
-                 ? k_dmg_mbc5_battery_identity
+                 ? (state->cgb_profile != 0
+                        ? k_cgb_mbc5_battery_identity
+                        : k_dmg_mbc5_battery_identity)
                  : NULL);
   state->positive_advance_started = 0;
   state->cumulative_frames = 0U;
