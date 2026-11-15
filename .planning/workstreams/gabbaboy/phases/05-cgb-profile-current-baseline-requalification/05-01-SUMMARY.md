@@ -97,7 +97,7 @@ Each task was committed atomically:
 1. **Task 1: Trace one native-CGB session through the public source consumer** - `b434818` (`feat`)
 2. **Task 2: Complete CGB refusal and output-boundary coverage in source consumers** - `e7f77b5` (`test`)
 
-**Plan metadata:** pending.
+**Plan metadata:** included in the final plan documentation commit.
 
 ## Files Created/Modified
 

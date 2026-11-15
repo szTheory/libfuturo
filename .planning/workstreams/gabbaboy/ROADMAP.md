@@ -37,11 +37,11 @@ The local macOS arm64 qualification covers one generated 32 KiB MBC5 type `$1B` 
   3. Source and installed consumers exercise both generated fixtures with expected frame progress, logical input, bounded complete stereo output, deterministic RGB555-to-RGB24 expansion, independent row-stride/capacity/arithmetic checks, and documented refusal behavior that preserves caller spans and guest state where promised.
   4. The canonical local `scripts/check.sh` route requires current-source and relocated-installed results for both fixtures, validates source/core/fixture/package identities and negative controls, and proves the relocated process cannot read or write checkout/build paths; the existing DMG ROM-only, MBC1/MBC5 battery-save, API 7/default-off, and Muhtari API 8 NTSC/PAL regressions pass without changing CI topology.
   5. The profile guide and support ledger describe the selected pinned CGB-CPU-E software model, generated fixtures, RGB24 mapping, and local macOS arm64 evidence, and make the persistence, RTC, snapshot, game-level, hardware/perceptual, browser, other-platform, hosted, and release limits clear.
-**Plans:** 3 plans
+**Plans:** 1/3 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 05-01-PLAN.md — Source CGB tracer, fixture output, refusal, and boundary coverage
+- [x] 05-01-PLAN.md — Source CGB tracer, fixture output, refusal, and boundary coverage
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 05-02-PLAN.md — Relocated installed consumer evidence and 16-to-19 inventory consistency
@@ -69,4 +69,4 @@ All eight v1.4 requirements map exactly once to Phase 5. Qualification is limite
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 4. DMG MBC5 Battery Save Consumer Proof | v1.3 | 4/4 | Complete | 2026-11-14 |
-| 5. CGB Profile Current-Baseline Requalification | v1.4 | 0/TBD | Not started | - |
+| 5. CGB Profile Current-Baseline Requalification | v1.4 | 1/3 | In Progress | - |

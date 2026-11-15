@@ -17,13 +17,13 @@ No additional domain research is planned: this is a source-baseline requalificat
 
 ### Profile and content
 
-- [ ] **PROFILE-09**: A consumer can select `gabbaboy-cgb-v1` / `gabbaboy-cgb-default` from the current LibFuturo source and installed package and query the pinned core/build identity, frame/input semantics, RGB24 video, native stereo audio, cadence, bounds, and supported operations without a public ABI or enum change.
-- [ ] **CONTENT-03**: The ROM header selects native CGB or DMG-compatibility behavior within the CGB profile; the consumer has no separate mode switch, and unsupported mode/content or failed replacement preserves the previously loaded guest.
+- [x] **PROFILE-09**: A consumer can select `gabbaboy-cgb-v1` / `gabbaboy-cgb-default` from the current LibFuturo source and installed package and query the pinned core/build identity, frame/input semantics, RGB24 video, native stereo audio, cadence, bounds, and supported operations without a public ABI or enum change.
+- [x] **CONTENT-03**: The ROM header selects native CGB or DMG-compatibility behavior within the CGB profile; the consumer has no separate mode switch, and unsupported mode/content or failed replacement preserves the previously loaded guest.
 
 ### Playback behavior
 
-- [ ] **OUTPUT-04**: Generated fixtures produce the expected frame progress, logical input response, bounded complete stereo samples, and deterministic RGB555-to-RGB24 channel expansion; independent literal checks cover row stride, output capacity, and relevant arithmetic boundaries.
-- [ ] **REFUSAL-01**: Invalid output spans, unsupported media/snapshot operations, and rejected content return the documented status before mutation and preserve caller spans and the selected guest wherever the public contract promises preservation.
+- [x] **OUTPUT-04**: Generated fixtures produce the expected frame progress, logical input response, bounded complete stereo samples, and deterministic RGB555-to-RGB24 channel expansion; independent literal checks cover row stride, output capacity, and relevant arithmetic boundaries.
+- [x] **REFUSAL-01**: Invalid output spans, unsupported media/snapshot operations, and rejected content return the documented status before mutation and preserve caller spans and the selected guest wherever the public contract promises preservation.
 
 ### Installed consumer and compatibility
 
@@ -55,10 +55,10 @@ The roadmap assigns every requirement to exactly one phase.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PROFILE-09 | Phase 5 | Pending |
-| CONTENT-03 | Phase 5 | Pending |
-| OUTPUT-04 | Phase 5 | Pending |
-| REFUSAL-01 | Phase 5 | Pending |
+| PROFILE-09 | Phase 5 | Complete |
+| CONTENT-03 | Phase 5 | Complete |
+| OUTPUT-04 | Phase 5 | Complete |
+| REFUSAL-01 | Phase 5 | Complete |
 | CONS-05 | Phase 5 | Pending |
 | COMPAT-05 | Phase 5 | Pending |
 | CHECK-01 | Phase 5 | Pending |
