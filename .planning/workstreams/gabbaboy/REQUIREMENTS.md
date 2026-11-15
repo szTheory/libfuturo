@@ -55,14 +55,14 @@ The roadmap assigns every requirement to exactly one phase.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PROFILE-09 | — | Pending |
-| CONTENT-03 | — | Pending |
-| OUTPUT-04 | — | Pending |
-| REFUSAL-01 | — | Pending |
-| CONS-05 | — | Pending |
-| COMPAT-05 | — | Pending |
-| CHECK-01 | — | Pending |
-| DOC-05 | — | Pending |
+| PROFILE-09 | Phase 5 | Pending |
+| CONTENT-03 | Phase 5 | Pending |
+| OUTPUT-04 | Phase 5 | Pending |
+| REFUSAL-01 | Phase 5 | Pending |
+| CONS-05 | Phase 5 | Pending |
+| COMPAT-05 | Phase 5 | Pending |
+| CHECK-01 | Phase 5 | Pending |
+| DOC-05 | Phase 5 | Pending |
 
 ## Verification limits
 

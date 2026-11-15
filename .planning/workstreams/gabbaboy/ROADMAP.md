@@ -6,6 +6,7 @@
 - ✅ **v1.1 — CGB-CPU-E Profile Qualification** — archived; see [roadmap](milestones/v1.1-ROADMAP.md) and [audit](milestones/v1.1-MILESTONE-AUDIT.md).
 - ✅ **v1.2 — DMG Battery-Backed Save Persistence** — archived with bounded planning/traceability debt; see [roadmap](milestones/v1.2-ROADMAP.md) and [audit](milestones/v1.2-MILESTONE-AUDIT.md).
 - ✅ **v1.3 — DMG MBC5 Battery-Backed Save Persistence** — completed 2026-11-14; audit records one non-blocking validator-inventory traceability warning; see [roadmap](milestones/v1.3-ROADMAP.md) and [audit](milestones/v1.3-MILESTONE-AUDIT.md).
+- 🚧 **v1.4 — GabbaBoy CGB Profile Current-Baseline Requalification** — one phase, Phase 5.
 
 ## Phases
 
@@ -18,4 +19,44 @@ The local macOS arm64 qualification covers one generated 32 KiB MBC5 type `$1B` 
 
 </details>
 
-No next GabbaBoy milestone has been opened.
+### 🚧 v1.4 — GabbaBoy CGB Profile Current-Baseline Requalification (Planning)
+
+**Milestone Goal:** Make the optional CGB profile durable in current LibFuturo source and requalify native-CGB and DMG-compatibility generated fixtures through source-built and relocated-installed consumers on local macOS arm64.
+
+- [ ] **Phase 5: CGB Profile Current-Baseline Requalification** - Deliver the optional CGB software profile from the current committed baseline with source and relocated-installed consumer evidence, compatibility regressions, and bounded support guidance.
+
+## Phase Details
+
+### Phase 5: CGB Profile Current-Baseline Requalification
+**Goal**: A host can opt into the GabbaBoy CGB-CPU-E profile from current LibFuturo source and installed artifacts, run generated native-CGB and DMG-compatibility fixtures through the public consumer boundary, and rely on the documented limits without changing existing DMG behavior or the public contract.
+**Depends on**: Phase 4; this is a current-baseline requalification. The v1.1 archive is historical evidence, and current committed HEAD is DMG-only; the existing dirty CGB implementation, test, and documentation edits must be made durable and qualified as this phase's work.
+**Requirements**: PROFILE-09, CONTENT-03, OUTPUT-04, REFUSAL-01, CONS-05, COMPAT-05, CHECK-01, DOC-05
+**Success Criteria** (what must be TRUE):
+  1. A consumer can enable the optional `gabbaboy-cgb-v1` / `gabbaboy-cgb-default` profile from current source and the installed package, while the default remains off; the profile reports the pinned core/build identity, frame and input semantics, RGB24 video, native stereo audio, cadence, bounds, and supported operations without changing public API, ABI, or enums.
+  2. The ROM header alone selects native CGB or DMG-compatibility behavior for the CGB profile, with no separate mode switch; unsupported mode/content and failed replacement leave the previously loaded guest usable.
+  3. Source and installed consumers exercise both generated fixtures with expected frame progress, logical input, bounded complete stereo output, deterministic RGB555-to-RGB24 expansion, independent row-stride/capacity/arithmetic checks, and documented refusal behavior that preserves caller spans and guest state where promised.
+  4. The canonical local `scripts/check.sh` route requires current-source and relocated-installed results for both fixtures, validates source/core/fixture/package identities and negative controls, and proves the relocated process cannot read or write checkout/build paths; the existing DMG ROM-only, MBC1/MBC5 battery-save, API 7/default-off, and Muhtari API 8 NTSC/PAL regressions pass without changing CI topology.
+  5. The profile guide and support ledger describe the selected pinned CGB-CPU-E software model, generated fixtures, RGB24 mapping, and local macOS arm64 evidence, and make the persistence, RTC, snapshot, game-level, hardware/perceptual, browser, other-platform, hosted, and release limits clear.
+**Plans**: TBD
+
+## Requirement Coverage
+
+| Requirement | Owning phase | Status |
+|-------------|--------------|--------|
+| PROFILE-09 | Phase 5 | Pending |
+| CONTENT-03 | Phase 5 | Pending |
+| OUTPUT-04 | Phase 5 | Pending |
+| REFUSAL-01 | Phase 5 | Pending |
+| CONS-05 | Phase 5 | Pending |
+| COMPAT-05 | Phase 5 | Pending |
+| CHECK-01 | Phase 5 | Pending |
+| DOC-05 | Phase 5 | Pending |
+
+All eight v1.4 requirements map exactly once to Phase 5. Qualification is limited to generated fixtures and the pinned software model on local macOS arm64. Short exact-source fixture/load/output preflights precede the canonical route; current timing evidence does not justify CI topology changes.
+
+## Progress
+
+| Phase | Milestone | Plans Complete | Status | Completed |
+|-------|-----------|----------------|--------|-----------|
+| 4. DMG MBC5 Battery Save Consumer Proof | v1.3 | 4/4 | Complete | 2026-11-14 |
+| 5. CGB Profile Current-Baseline Requalification | v1.4 | 0/TBD | Not started | - |
