@@ -166,7 +166,11 @@ foreach(_obligation IN ITEMS
   require_text("docs/support/gabbaboy-cgb-v1.md" "${_obligation}"
     "GabbaBoy CGB support record ${_obligation}")
 endforeach()
-require_text("docs/support/gabbaboy-cgb-v1.md" "05-05-QUALIFICATION.md"
+require_file(
+  ".planning/workstreams/gabbaboy/phases/05-cgb-profile-current-baseline-requalification/05-05-QUALIFICATION.md"
+  "passing CGB qualification evidence")
+require_text("docs/support/gabbaboy-cgb-v1.md"
+  "[Phase 5 qualification record](../../.planning/workstreams/gabbaboy/phases/05-cgb-profile-current-baseline-requalification/05-05-QUALIFICATION.md)"
   "exact CGB qualification record link")
 foreach(_obligation IN ITEMS
     "DMG ROM-only"
