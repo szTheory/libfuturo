@@ -101,10 +101,13 @@ lf_status lf_muhtari_import_media(lf_muhtari_state *state,
                                   size_t extent_bytes);
 
 #if defined(LF_HAS_GABBABOY)
-lf_status lf_gabbaboy_query_profile(const char *configuration_id,
+lf_status lf_gabbaboy_query_profile(const char *profile_id,
+                                    const char *configuration_id,
                                     lf_profile *out);
-lf_status lf_gabbaboy_validate_configuration(const char *configuration_id);
-lf_status lf_gabbaboy_create(lf_allocate_fn allocate,
+lf_status lf_gabbaboy_validate_configuration(const char *profile_id,
+                                             const char *configuration_id);
+lf_status lf_gabbaboy_create(const char *profile_id,
+                             lf_allocate_fn allocate,
                              lf_deallocate_fn deallocate,
                              void *allocator_context,
                              lf_gabbaboy_state **out);

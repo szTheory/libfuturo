@@ -159,13 +159,14 @@ static int profile_matches(const lf_profile *profile) {
                 "gabbaboy-dmg-default") == 0;
 }
 
-static int capabilities_match(void) {
+static int capabilities_match(const char *profile_id,
+                              const char *configuration_id,
+                              int media_copy_supported) {
   static const lf_capability supported[] = {
       LF_CAP_LOGICAL_INPUT,
       LF_CAP_BOUNDED_EXECUTION,
       LF_CAP_SOFTWARE_VIDEO,
       LF_CAP_AUDIO,
-      LF_CAP_IN_MEMORY_MEDIA_COPY,
   };
   static const lf_capability unsupported[] = {
       LF_CAP_SNAPSHOT,
@@ -176,7 +177,7 @@ static int capabilities_match(void) {
   for (size_t index = 0U; index < sizeof(supported) / sizeof(supported[0]);
        ++index) {
     value = 0U;
-    if (lf_get_capability("gabbaboy-dmg-v1", NULL, supported[index], &value) !=
+    if (lf_get_capability(profile_id, configuration_id, supported[index], &value) !=
             LF_OK ||
         value != 1U) {
       return 0;
@@ -185,16 +186,181 @@ static int capabilities_match(void) {
   for (size_t index = 0U;
        index < sizeof(unsupported) / sizeof(unsupported[0]); ++index) {
     value = 1U;
-    if (lf_get_capability("gabbaboy-dmg-v1", NULL, unsupported[index],
+    if (lf_get_capability(profile_id, configuration_id, unsupported[index],
                           &value) != LF_UNSUPPORTED ||
         value != 0U) {
       return 0;
     }
   }
+  value = media_copy_supported != 0 ? 0U : 1U;
+  const lf_status media_status = lf_get_capability(
+      profile_id, configuration_id, LF_CAP_IN_MEMORY_MEDIA_COPY, &value);
+  if (media_status != (media_copy_supported != 0 ? LF_OK : LF_UNSUPPORTED) ||
+      value != (media_copy_supported != 0 ? 1U : 0U)) {
+    return 0;
+  }
   value = 1U;
-  return lf_get_capability("gabbaboy-dmg-v1", "unknown-configuration",
+  return lf_get_capability(profile_id, "unknown-configuration",
                            LF_CAP_AUDIO, &value) == LF_UNSUPPORTED &&
          value == 0U;
+}
+
+#define CGB_VIDEO_STRIDE 487U
+#define CGB_VIDEO_CAPACITY ((size_t)CGB_VIDEO_STRIDE * 144U)
+#define CGB_VIDEO_STORAGE_BYTES (CGB_VIDEO_CAPACITY + 9U)
+#define CGB_VIDEO_REQUIRED_EXTENT ((size_t)CGB_VIDEO_STRIDE * 143U + 480U)
+#define CGB_AUDIO_STORAGE_SAMPLES 1610U
+
+static int cgb_profile_matches(const lf_profile *profile) {
+  return profile->profile_id != NULL &&
+         strcmp(profile->profile_id, "gabbaboy-cgb-v1") == 0 &&
+         profile->core_id != NULL && strcmp(profile->core_id, "gabbaboy") == 0 &&
+         profile->build_id != NULL && strncmp(profile->build_id, "sha256:", 7U) == 0 &&
+         strlen(profile->build_id) == 71U &&
+         profile->api_revision == 1U && profile->behavior_revision == 1U &&
+         profile->input_mask == UINT32_C(0xFF) &&
+         profile->max_work_units == 1U &&
+         profile->max_guest_units == UINT32_MAX &&
+         profile->atomic_quantum_units == 1U &&
+         profile->max_overshoot_units == 0U &&
+         profile->time_unit == LF_TIME_FRAME &&
+         profile->input_sampling == LF_INPUT_AT_ADVANCE_START &&
+         profile->video_format == LF_VIDEO_RGB24 &&
+         profile->video_width == LF_GABBABOY_EXPECTED_FRAME_WIDTH &&
+         profile->video_height == LF_GABBABOY_EXPECTED_FRAME_HEIGHT &&
+         profile->video_bytes_per_pixel == 3U &&
+         profile->min_video_stride_bytes == 480U &&
+         profile->audio_encoding == LF_AUDIO_S16_NATIVE &&
+         profile->audio_layout == LF_AUDIO_INTERLEAVED &&
+         profile->audio_rate_numerator == 48000U &&
+         profile->audio_rate_denominator == 1U &&
+         profile->audio_channels == 2U &&
+         profile->max_audio_samples_per_call == AUDIO_CAPACITY_SAMPLES &&
+         profile->max_content_bytes == LF_GABBABOY_FIXTURE_ROM_BYTES &&
+         profile->media_extent_bytes == 0U &&
+         profile->frame_rate_numerator == 262144U &&
+         profile->frame_rate_denominator == 4389U &&
+         profile->effective_configuration_id != NULL &&
+         strcmp(profile->effective_configuration_id,
+                "gabbaboy-cgb-default") == 0;
+}
+
+static int verify_cgb_session(void) {
+  uint8_t rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  uint8_t video[CGB_VIDEO_STORAGE_BYTES];
+  int16_t audio[CGB_AUDIO_STORAGE_SAMPLES];
+  lf_profile profile = {.struct_size = sizeof(profile)};
+  lf_instance *instance = NULL;
+  const size_t rom_size = lf_build_gabbaboy_cgb_fixture(rom, sizeof(rom));
+  if (rom_size != sizeof(rom) ||
+      lf_get_profile("gabbaboy-cgb-v1", NULL, &profile) != LF_OK ||
+      !cgb_profile_matches(&profile) ||
+      !capabilities_match("gabbaboy-cgb-v1", NULL, 0)) {
+    return fail("CGB profile metadata or capabilities differed from the selected contract");
+  }
+  const char *const build_id = profile.build_id;
+  if (lf_create("gabbaboy-cgb-v1", NULL, &instance) != LF_OK ||
+      instance == NULL) {
+    return fail("could not create the selected public CGB profile");
+  }
+  const lf_load_request load_request = {
+      .struct_size = sizeof(load_request),
+      .content_data = rom,
+      .content_size_bytes = rom_size,
+  };
+  lf_load_result load_result = {.struct_size = sizeof(load_result)};
+  if (lf_load(instance, &load_request, &load_result) != LF_OK ||
+      load_result.loaded != 1U || load_result.content_size_bytes != rom_size ||
+      load_result.effective_configuration_id == NULL ||
+      strcmp(load_result.effective_configuration_id,
+             "gabbaboy-cgb-default") != 0) {
+    (void)lf_destroy(&instance);
+    return fail("generated CGB ROM did not load with its declared configuration");
+  }
+  const lf_input input = {.struct_size = sizeof(input), .buttons = 1U};
+  if (lf_set_input(instance, &input) != LF_OK) {
+    (void)lf_destroy(&instance);
+    return fail("public CGB logical input was rejected");
+  }
+  memset(video, VIDEO_SENTINEL, sizeof(video));
+  for (size_t index = 0U; index < CGB_AUDIO_STORAGE_SAMPLES; ++index) {
+    audio[index] = AUDIO_SENTINEL;
+  }
+  const lf_run_request request = {
+      .struct_size = sizeof(request),
+      .work_units = 1U,
+      .video_data = video,
+      .video_capacity_bytes = CGB_VIDEO_CAPACITY,
+      .video_stride_bytes = CGB_VIDEO_STRIDE,
+      .audio_data = audio,
+      .audio_capacity_samples = AUDIO_CAPACITY_SAMPLES,
+  };
+  lf_run_result result = {.struct_size = sizeof(result)};
+  const lf_status advance_status = lf_advance(instance, &request, &result);
+  if (advance_status != LF_OK ||
+      result.requested_units != 1U || result.actual_units != 1U ||
+      result.overshoot_units != 0U ||
+      result.stop_reason != LF_STOP_BUDGET_REACHED ||
+      result.cumulative_units != 1U || result.time_unit != LF_TIME_FRAME ||
+      result.video_valid != 1U || result.audio_valid != 1U ||
+      result.video_format != LF_VIDEO_RGB24 ||
+      result.sampled_buttons != 1U ||
+      result.audio_encoding != LF_AUDIO_S16_NATIVE ||
+      result.audio_layout != LF_AUDIO_INTERLEAVED ||
+      result.video_width != LF_GABBABOY_EXPECTED_FRAME_WIDTH ||
+      result.video_height != LF_GABBABOY_EXPECTED_FRAME_HEIGHT ||
+      result.audio_rate_numerator != 48000U ||
+      result.audio_rate_denominator != 1U || result.audio_channels != 2U ||
+      result.video_stride_bytes != CGB_VIDEO_STRIDE ||
+      result.video_extent_bytes !=
+          ((size_t)CGB_VIDEO_STRIDE * 143U + 480U) ||
+      result.audio_produced_samples !=
+          LF_GABBABOY_EXPECTED_FIRST_AUDIO_FRAMES * 2U ||
+      !lf_gabbaboy_cgb_frame_matches_rgb24(video, CGB_VIDEO_STRIDE, 1)) {
+    (void)fprintf(stderr,
+                  "cgb-session-detail: status=%d actual=%u cumulative=%llu stop=%d format=%d sampled=%u extent=%zu samples=%zu pixels=%d first=%u,%u,%u\n",
+                  (int)advance_status, (unsigned)result.actual_units,
+                  (unsigned long long)result.cumulative_units,
+                  (int)result.stop_reason, (int)result.video_format,
+                  (unsigned)result.sampled_buttons, result.video_extent_bytes,
+                  result.audio_produced_samples,
+                  lf_gabbaboy_cgb_frame_matches_rgb24(video, CGB_VIDEO_STRIDE, 1),
+                  (unsigned)video[0], (unsigned)video[1], (unsigned)video[2]);
+    (void)lf_destroy(&instance);
+    return fail("CGB public frame, RGB24 oracle, input, audio or bounds differed");
+  }
+  for (size_t row = 0U; row < LF_GABBABOY_EXPECTED_FRAME_HEIGHT; ++row) {
+    for (size_t column = 480U; column < CGB_VIDEO_STRIDE; ++column) {
+      if (video[row * (size_t)CGB_VIDEO_STRIDE + column] != VIDEO_SENTINEL) {
+        (void)lf_destroy(&instance);
+        return fail("RGB24 row padding was overwritten");
+      }
+    }
+  }
+  for (size_t sample = 0U; sample < result.audio_produced_samples; ++sample) {
+    if (audio[sample] != 0) {
+      (void)lf_destroy(&instance);
+      return fail("silent CGB fixture produced unexpected stereo PCM");
+    }
+  }
+  for (size_t sample = result.audio_produced_samples;
+       sample < CGB_AUDIO_STORAGE_SAMPLES; ++sample) {
+    if (audio[sample] != AUDIO_SENTINEL) {
+      (void)lf_destroy(&instance);
+      return fail("CGB advance wrote beyond its reported audio extent");
+    }
+  }
+  if (lf_destroy(&instance) != LF_OK || instance != NULL) {
+    return fail("public CGB instance was not destroyed");
+  }
+  (void)printf(
+      "gabbaboy_cgb_source_session: source=%s profile=gabbaboy-cgb-v1 "
+      "configuration=gabbaboy-cgb-default interval=140448 "
+      "fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac "
+      "video=rgb24 input=A audio=stereo-s16 result=pass\n",
+      LIBFUTURO_GABBABOY_SOURCE_REVISION);
+  (void)printf("gabbaboy_cgb_build_id: %s\n", build_id);
+  return EXIT_SUCCESS;
 }
 
 static int advance_and_check(lf_instance *instance, uint64_t expected_frame,
@@ -3218,6 +3384,9 @@ int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "--emit-battery-fixture") == 0) {
     return emit_battery_fixture(argv[2]);
   }
+  if (argc == 2 && strcmp(argv[1], "--cgb-session") == 0) {
+    return verify_cgb_session();
+  }
   if (argc == 2 && strcmp(argv[1], "--input-stop") == 0) {
     return verify_input_and_stop();
   }
@@ -3238,7 +3407,7 @@ int main(int argc, char **argv) {
     return fail("fixture construction failed");
   }
   if (lf_get_profile("gabbaboy-dmg-v1", NULL, &profile) != LF_OK ||
-      !profile_matches(&profile) || !capabilities_match()) {
+      !profile_matches(&profile) || !capabilities_match("gabbaboy-dmg-v1", NULL, 1)) {
     return fail("public profile or capability declaration differed from the measured route");
   }
   const char *const build_id = profile.build_id;

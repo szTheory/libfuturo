@@ -36,6 +36,35 @@ static const uint8_t lf_gabbaboy_fixture_program[] = {
     0x18U, 0xFEU                   /* $018B JR $018B */
 };
 
+/* Generated CGB fixture: palette 0 uses green for color 0 and red for color 1.
+ * A press of A selects tile 1, whose low bitplane alternates color 1 and 0.
+ * After setup the guest performs one KEY1/STOP speed switch and then idles. */
+static const uint8_t lf_gabbaboy_cgb_fixture_program[] = {
+    0xF3U,                         /* DI */
+    0x3EU, 0x00U, 0xE0U, 0x40U,    /* LCD off for legal VRAM setup */
+    0x3EU, 0x00U, 0xE0U, 0x4FU,    /* VBK 0 */
+    0x21U, 0x10U, 0x80U,           /* HL = tile 1 low bitplane */
+    0x06U, 0x08U,                  /* B = eight rows */
+    0x3EU, 0xAAU,                  /* alternating color 1/0 pixels */
+    0x22U, 0x23U, 0x05U, 0x20U, 0xFBU, /* write each tile row */
+    0x3EU, 0x80U, 0xE0U, 0x68U,    /* BG palette index 0, auto-increment */
+    0x3EU, 0xE0U, 0xE0U, 0x69U,    /* color 0 low byte: green */
+    0x3EU, 0x03U, 0xE0U, 0x69U,    /* color 0 high byte */
+    0x3EU, 0x1FU, 0xE0U, 0x69U,    /* color 1 low byte: red */
+    0x3EU, 0x00U, 0xE0U, 0x69U,    /* color 1 high byte */
+    0x3EU, 0x10U, 0xE0U, 0x00U,    /* select action-button row */
+    0xF0U, 0x00U,                  /* read active-low joypad input */
+    0xE6U, 0x01U,                  /* test A */
+    0x20U, 0x06U,                  /* no press: leave tile map blank */
+    0x21U, 0x00U, 0x98U,           /* HL = first BG-map cell */
+    0x3EU, 0x01U, 0x77U,           /* select tile 1 when A is pressed */
+    0x3EU, 0x30U, 0xE0U, 0x00U,    /* release JOYP lines before STOP */
+    0x3EU, 0x91U, 0xE0U, 0x40U,    /* LCD on, BG on, unsigned tiles */
+    0x3EU, 0x01U, 0xE0U, 0x4DU,    /* arm CGB double-speed switch */
+    0x10U, 0x00U,                  /* STOP performs the speed switch */
+    0x18U, 0xFEU                   /* stable idle loop */
+};
+
 static inline size_t lf_build_gabbaboy_fixture(uint8_t *destination,
                                                 size_t capacity) {
   const size_t rom_bytes = (size_t)LF_GABBABOY_FIXTURE_ROM_BYTES;
@@ -60,6 +89,33 @@ static inline size_t lf_build_gabbaboy_fixture(uint8_t *destination,
   destination[0x014DU] = checksum;
   memcpy(destination + program_address, lf_gabbaboy_fixture_program,
          sizeof(lf_gabbaboy_fixture_program));
+  return rom_bytes;
+}
+
+static inline size_t lf_build_gabbaboy_cgb_fixture(uint8_t *destination,
+                                                    size_t capacity) {
+  const size_t rom_bytes = (size_t)LF_GABBABOY_FIXTURE_ROM_BYTES;
+  const size_t program_address = 0x0150U;
+  if (destination == NULL || capacity < rom_bytes ||
+      program_address + sizeof(lf_gabbaboy_cgb_fixture_program) > rom_bytes) {
+    return 0U;
+  }
+  memset(destination, 0, rom_bytes);
+  destination[0x0100U] = 0xC3U; /* JP $0150 */
+  destination[0x0101U] = 0x50U;
+  destination[0x0102U] = 0x01U;
+  memcpy(destination + 0x0134U, "LIBFUTURO-CGB", 12U);
+  destination[0x0143U] = 0x80U; /* CGB capable; run native CGB mode. */
+  destination[0x0147U] = 0x00U; /* ROM only */
+  destination[0x0148U] = 0x00U; /* 32 KiB */
+  destination[0x0149U] = 0x00U; /* no external RAM */
+  uint8_t checksum = 0U;
+  for (size_t i = 0x0134U; i <= 0x014CU; ++i) {
+    checksum = (uint8_t)(checksum - destination[i] - 1U);
+  }
+  destination[0x014DU] = checksum;
+  memcpy(destination + program_address, lf_gabbaboy_cgb_fixture_program,
+         sizeof(lf_gabbaboy_cgb_fixture_program));
   return rom_bytes;
 }
 
