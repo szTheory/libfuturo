@@ -21,10 +21,14 @@ if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "cgb-mbc5")
     "0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808")
   set(save_writer_command --cgb-mbc5-save-writer)
   set(save_restorer_command --cgb-mbc5-save-restorer)
+  set(save_failed_writer_command --cgb-mbc5-save-failed-writer)
+  set(save_refusals_command --cgb-mbc5-save-envelope-refusals)
   set(save_writer_marker
     "gabbaboy_source_cgb_mbc5_save_writer: media=gabbaboy-cgb-mbc5-battery-v1 generation=2 payload=exact idempotent=byte-identical result=pass")
   set(save_restorer_marker
     "gabbaboy_source_cgb_mbc5_save_restorer: imported=1 continuation=2 import-before-advance=pass result=pass")
+  set(save_refusals_marker
+    "gabbaboy_source_cgb_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass")
 elseif(GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc5")
   set(save_fixture_command --emit-mbc5-battery-fixture)
   set(save_fixture_name generated-mbc5-battery.gb)
@@ -114,7 +118,102 @@ if(NOT "${hash_result}" STREQUAL "0" OR hash_marker EQUAL -1)
 endif()
 
 if(GABBABOY_SAVE_TEST_MODE STREQUAL "oracle-controls")
-  if(NOT GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc5")
+  if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "cgb-mbc5")
+    execute_process(
+      COMMAND "${GABBABOY_SESSION_EXE}" "${save_writer_command}" "${save_work_dir}"
+      RESULT_VARIABLE positive_writer_result
+      OUTPUT_VARIABLE positive_writer_stdout
+      ERROR_VARIABLE positive_writer_stderr
+      TIMEOUT 20
+    )
+    set(positive_writer_output
+      "${positive_writer_stdout}\n${positive_writer_stderr}")
+    string(FIND "${positive_writer_output}" "${save_writer_marker}"
+      positive_writer_marker)
+    if(NOT "${positive_writer_result}" STREQUAL "0" OR
+       positive_writer_marker EQUAL -1)
+      fail_save_test(
+        "gabbaboy_source_cgb_mbc5_save_oracle_controls: positive writer failed before wrong-oracle controls\n${positive_writer_output}")
+    endif()
+    execute_process(
+      COMMAND "${GABBABOY_SESSION_EXE}" "${save_restorer_command}" "${save_path}"
+      RESULT_VARIABLE positive_restorer_result
+      OUTPUT_VARIABLE positive_restorer_stdout
+      ERROR_VARIABLE positive_restorer_stderr
+      TIMEOUT 20
+    )
+    set(positive_restorer_output
+      "${positive_restorer_stdout}\n${positive_restorer_stderr}")
+    string(FIND "${positive_restorer_output}" "${save_restorer_marker}"
+      positive_restorer_marker)
+    if(NOT "${positive_restorer_result}" STREQUAL "0" OR
+       positive_restorer_marker EQUAL -1)
+      fail_save_test(
+        "gabbaboy_source_cgb_mbc5_save_oracle_controls: positive fresh-process restore failed before wrong-oracle controls\n${positive_restorer_output}")
+    endif()
+    foreach(oracle_kind IN ITEMS progress tail identity)
+      execute_process(
+        COMMAND "${GABBABOY_SESSION_EXE}"
+          --cgb-mbc5-save-oracle-negative "${oracle_kind}"
+        RESULT_VARIABLE oracle_result
+        OUTPUT_VARIABLE oracle_stdout
+        ERROR_VARIABLE oracle_stderr
+        TIMEOUT 10
+      )
+      set(oracle_output "${oracle_stdout}\n${oracle_stderr}")
+      string(FIND "${oracle_output}"
+        "gabbaboy_cgb_mbc5_save_oracle_mismatch: kind=${oracle_kind}"
+        oracle_marker)
+      if(NOT "${oracle_result}" STREQUAL "1" OR oracle_marker EQUAL -1)
+        fail_save_test(
+          "gabbaboy_source_cgb_mbc5_save_oracle_controls: ${oracle_kind} mismatch did not exit ordinarily with its diagnostic\n${oracle_output}")
+      endif()
+      string(FIND "${oracle_output}"
+        "gabbaboy_source_cgb_mbc5_save_oracle_controls:" oracle_success)
+      if(NOT oracle_success EQUAL -1)
+        fail_save_test(
+          "gabbaboy_source_cgb_mbc5_save_oracle_controls: ${oracle_kind} mismatch emitted a success marker\n${oracle_output}")
+      endif()
+    endforeach()
+    foreach(helper_kind IN ITEMS replacement-matrix copy-import)
+      if(helper_kind STREQUAL "replacement-matrix")
+        set(helper_command --cgb-mbc5-admission-fail)
+        set(helper_marker
+          "gabbaboy_cgb_mbc5_admission_injection: kind=replacement-matrix result=forced-failure")
+        set(helper_success
+          "gabbaboy_source_cgb_mbc5_admission:")
+      else()
+        set(helper_command --cgb-mbc5-refusals-fail)
+        set(helper_marker
+          "gabbaboy_cgb_mbc5_refusal_injection: kind=copy-import result=forced-failure")
+        set(helper_success
+          "gabbaboy_source_cgb_mbc5_refusals:")
+      endif()
+      execute_process(
+        COMMAND "${GABBABOY_SESSION_EXE}" "${helper_command}" "${helper_kind}"
+        RESULT_VARIABLE helper_result
+        OUTPUT_VARIABLE helper_stdout
+        ERROR_VARIABLE helper_stderr
+        TIMEOUT 20
+      )
+      set(helper_output "${helper_stdout}\n${helper_stderr}")
+      string(FIND "${helper_output}" "${helper_marker}" helper_marker_index)
+      if(NOT "${helper_result}" STREQUAL "1" OR
+         helper_marker_index EQUAL -1)
+        fail_save_test(
+          "gabbaboy_source_cgb_mbc5_save_oracle_controls: ${helper_kind} helper failure was not returned as an ordinary failure\n${helper_output}")
+      endif()
+      string(FIND "${helper_output}" "${helper_success}" helper_success_index)
+      if(NOT helper_success_index EQUAL -1)
+        fail_save_test(
+          "gabbaboy_source_cgb_mbc5_save_oracle_controls: ${helper_kind} helper failure emitted a success marker\n${helper_output}")
+      endif()
+    endforeach()
+    file(REMOVE_RECURSE "${save_scratch_dir}")
+    message(STATUS
+      "gabbaboy_source_cgb_mbc5_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failures=copy-import,replacement-matrix result=pass")
+    return()
+  elseif(NOT GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc5")
     fail_save_test("gabbaboy_source_mbc5_save_oracle_controls: MBC5 profile is required")
   endif()
   foreach(oracle_kind IN ITEMS progress tail identity)
@@ -184,7 +283,8 @@ if(GABBABOY_SAVE_TEST_MODE STREQUAL "refusals")
     fail_save_test(
       "gabbaboy_source_save_envelope_refusals: malformed-envelope assertion failed\n${refusal_output}")
   endif()
-elseif(NOT GABBABOY_SAVE_TEST_MODE STREQUAL "restart")
+elseif(NOT GABBABOY_SAVE_TEST_MODE STREQUAL "restart" AND
+       NOT GABBABOY_SAVE_TEST_MODE STREQUAL "recovery")
   fail_save_test(
     "gabbaboy_source_save_restart: unknown test mode '${GABBABOY_SAVE_TEST_MODE}'")
 endif()
@@ -223,7 +323,9 @@ endif()
 if((GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc1" AND
     GABBABOY_SAVE_TEST_MODE STREQUAL "refusals") OR
    (GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc5" AND
-    GABBABOY_SAVE_TEST_MODE STREQUAL "restart"))
+    GABBABOY_SAVE_TEST_MODE STREQUAL "restart") OR
+   (GABBABOY_SAVE_TEST_PROFILE STREQUAL "cgb-mbc5" AND
+    GABBABOY_SAVE_TEST_MODE STREQUAL "recovery"))
   execute_process(
     COMMAND "${GABBABOY_SESSION_EXE}" "${save_failed_writer_command}" "${save_path}"
     RESULT_VARIABLE failure_result
@@ -235,6 +337,9 @@ if((GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc1" AND
   if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc1")
     set(failure_marker_text
       "gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass")
+  elseif(GABBABOY_SAVE_TEST_PROFILE STREQUAL "cgb-mbc5")
+    set(failure_marker_text
+      "gabbaboy_source_cgb_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pending result=pass")
   else()
     set(failure_marker_text
       "gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pending result=pass")
@@ -258,19 +363,31 @@ if((GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc1" AND
     fail_save_test(
       "gabbaboy_source_save_envelope_refusals: fresh recovery process did not restore the previous commit\n${recovery_output}")
   endif()
-  if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc5")
+  if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc5" OR
+     GABBABOY_SAVE_TEST_PROFILE STREQUAL "cgb-mbc5")
+    if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "cgb-mbc5")
+      set(failure_prefix "gabbaboy_source_cgb_mbc5_save_failure")
+      set(recovery_prefix "gabbaboy_source_cgb_mbc5_save_restorer")
+    else()
+      set(failure_prefix "gabbaboy_source_mbc5_save_failure")
+      set(recovery_prefix "gabbaboy_source_mbc5_save_restorer")
+    endif()
     string(REGEX MATCH
-      "gabbaboy_source_mbc5_save_failure:[^\r\n]*pid=([0-9]+)"
+      "${failure_prefix}:[^\r\n]*pid=([0-9]+)"
       failure_pid_match "${failure_output}")
     set(failure_pid "${CMAKE_MATCH_1}")
     string(REGEX MATCH
-      "gabbaboy_source_mbc5_save_restorer:[^\r\n]*pid=([0-9]+)"
+      "${recovery_prefix}:[^\r\n]*pid=([0-9]+)"
       recovery_pid_match "${recovery_output}")
     set(recovery_pid "${CMAKE_MATCH_1}")
     if(failure_pid_match STREQUAL "" OR recovery_pid_match STREQUAL "" OR
-       failure_pid STREQUAL recovery_pid)
+       failure_pid STREQUAL recovery_pid OR
+       failure_pid STREQUAL writer_pid OR
+       recovery_pid STREQUAL writer_pid OR
+       failure_pid STREQUAL restorer_pid OR
+       recovery_pid STREQUAL restorer_pid)
       fail_save_test(
-        "gabbaboy_source_mbc5_save_restart: failure recovery did not use a fresh process\n${failure_output}\n${recovery_output}")
+        "gabbaboy_source_save_recovery: writer, failed writer and recovery process identities were missing or not distinct\n${writer_output}\n${failure_output}\n${recovery_output}")
     endif()
   endif()
 endif()
@@ -289,8 +406,17 @@ if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc1")
     endif()
   endif()
 elseif(GABBABOY_SAVE_TEST_PROFILE STREQUAL "cgb-mbc5")
-  message(STATUS
-    "gabbaboy_source_cgb_mbc5_save_restart: fixture-digest=sha256:${save_fixture_digest} writer-pid=${writer_pid} restorer-pid=${restorer_pid} writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass")
+  if(GABBABOY_SAVE_TEST_MODE STREQUAL "restart")
+    message(STATUS
+      "gabbaboy_source_cgb_mbc5_save_restart: fixture-digest=sha256:${save_fixture_digest} writer-pid=${writer_pid} restorer-pid=${restorer_pid} writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass")
+  elseif(GABBABOY_SAVE_TEST_MODE STREQUAL "refusals")
+    message(STATUS "${save_refusals_marker}")
+  elseif(GABBABOY_SAVE_TEST_MODE STREQUAL "recovery")
+    message(STATUS
+      "gabbaboy_source_cgb_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass")
+    message(STATUS
+      "gabbaboy_source_cgb_mbc5_save_recovery: writer-pid=${writer_pid} first-restorer-pid=${restorer_pid} failed-writer-pid=${failure_pid} recovery-pid=${recovery_pid} processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass result=pass")
+  endif()
 else()
   if(GABBABOY_SAVE_TEST_MODE STREQUAL "restart")
     message(STATUS

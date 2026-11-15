@@ -2438,7 +2438,7 @@ static int cgb_mbc5_replacement_refuses_and_preserves(
   return 1;
 }
 
-static int verify_cgb_mbc5_admission(void) {
+static int verify_cgb_mbc5_admission(const char *failure_injection) {
   static const cgb_mbc5_replacement_case cases[] = {
       {0x80U, 0x19U, 0x00U, 0x00U, 32768U, 0, LF_UNSUPPORTED},
       {0x80U, 0x1AU, 0x00U, 0x02U, 32768U, 0, LF_UNSUPPORTED},
@@ -2473,6 +2473,22 @@ static int verify_cgb_mbc5_admission(void) {
     return fail("CGB MBC5 admission assertion: exact active guests could not be prepared");
   }
   uint64_t next_frame = 1U;
+  if (failure_injection != NULL &&
+      strcmp(failure_injection, "replacement-matrix") == 0) {
+    cgb_mbc5_replacement_case wrong_expectation = cases[0];
+    wrong_expectation.expected_status = LF_OK;
+    (void)fprintf(stderr,
+                  "gabbaboy_cgb_mbc5_admission_injection: kind=replacement-matrix result=forced-failure\n");
+    const int helper_ok = cgb_mbc5_replacement_refuses_and_preserves(
+        target, control, unloaded, next_frame, &wrong_expectation);
+    (void)lf_destroy(&target);
+    (void)lf_destroy(&control);
+    (void)lf_destroy(&unloaded);
+    if (helper_ok) {
+      return fail("CGB MBC5 admission assertion: replacement helper failure was not propagated");
+    }
+    return fail("CGB MBC5 admission assertion: injected replacement-helper failure was propagated");
+  }
   for (size_t index = 0U; index < sizeof(cases) / sizeof(cases[0]); ++index) {
     if (!cgb_mbc5_replacement_refuses_and_preserves(
             target, control, unloaded, next_frame, &cases[index])) {
@@ -2490,13 +2506,19 @@ static int verify_cgb_mbc5_admission(void) {
   return EXIT_SUCCESS;
 }
 
-static int cgb_mbc5_copy_capacity(lf_instance *instance, size_t capacity) {
+static int cgb_mbc5_copy_capacity(lf_instance *instance, size_t capacity,
+                                  int force_failure) {
   uint8_t storage[LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT + 2U];
   const char *const sentinel_identity = "caller-sentinel";
   lf_media_info info = {.struct_size = sizeof(info),
                         .identity = sentinel_identity,
                         .extent_bytes = 0x1234U,
                         .guest_generation = UINT64_C(0x5678)};
+  if (force_failure != 0) {
+    (void)fprintf(stderr,
+                  "gabbaboy_cgb_mbc5_refusal_injection: kind=copy-import result=forced-failure\n");
+    return 0;
+  }
   memset(storage, 0xA5, sizeof(storage));
   const lf_status status = lf_copy_media(instance, storage + 1U, capacity,
                                          &info);
@@ -2532,7 +2554,7 @@ static int cgb_mbc5_import_refusal_preserves(
                                expected_generation, NULL);
 }
 
-static int verify_cgb_mbc5_refusals(void) {
+static int verify_cgb_mbc5_refusals(const char *failure_injection) {
   uint8_t rom[LF_GABBABOY_CGB_MBC5_FIXTURE_ROM_BYTES];
   uint8_t storage[LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT + 2U];
   uint8_t payload[LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT];
@@ -3246,6 +3268,46 @@ static int run_wrong_mbc5_save_oracle(const char *kind) {
     return fail("deliberately false MBC5 save oracle unexpectedly matched");
   }
   (void)fprintf(stderr, "gabbaboy_mbc5_save_oracle_mismatch: kind=%s\n", kind);
+  return EXIT_FAILURE;
+}
+
+static int run_wrong_cgb_mbc5_save_oracle(const char *kind) {
+  uint8_t rom[LF_GABBABOY_CGB_MBC5_FIXTURE_ROM_BYTES];
+  uint8_t media[LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT];
+  lf_media_info info = {.struct_size = sizeof(info)};
+  lf_instance *instance = NULL;
+  if (lf_build_gabbaboy_cgb_mbc5_fixture(rom, sizeof(rom)) != sizeof(rom) ||
+      !open_session_for_route(&k_save_route_cgb_mbc5, rom, sizeof(rom),
+                              &instance) ||
+      lf_copy_media(instance, media, sizeof(media), &info) != LF_OK ||
+      info.extent_bytes != LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT ||
+      info.identity == NULL ||
+      strcmp(info.identity, LF_GABBABOY_CGB_MBC5_MEDIA_ID) != 0 ||
+      !lf_gabbaboy_cgb_mbc5_media_matches(media, sizeof(media),
+                                           UINT8_C(0xFF))) {
+    (void)lf_destroy(&instance);
+    return fail("could not prepare CGB MBC5 save oracle control");
+  }
+  int mismatch = 0;
+  if (strcmp(kind, "tail") == 0) {
+    media[LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT - 1U] ^= UINT8_C(1);
+    mismatch = !lf_gabbaboy_cgb_mbc5_media_matches(
+        media, sizeof(media), UINT8_C(0xFF));
+  } else if (strcmp(kind, "progress") == 0) {
+    mismatch = !lf_gabbaboy_cgb_mbc5_media_matches(
+        media, sizeof(media), UINT8_C(0));
+  } else if (strcmp(kind, "identity") == 0) {
+    mismatch = strcmp(info.identity, LF_GABBABOY_MBC5_MEDIA_ID) != 0;
+  } else {
+    (void)lf_destroy(&instance);
+    return fail("unknown deliberate CGB MBC5 save oracle mutation");
+  }
+  (void)lf_destroy(&instance);
+  if (!mismatch) {
+    return fail("deliberately false CGB MBC5 save oracle unexpectedly matched");
+  }
+  (void)fprintf(stderr,
+                "gabbaboy_cgb_mbc5_save_oracle_mismatch: kind=%s\n", kind);
   return EXIT_FAILURE;
 }
 
@@ -4025,7 +4087,7 @@ static int run_save_failed_writer_for(const save_route *route,
       import_calls != 1U ||
       !save_capture_media_for(route, instance, imported, UINT8_C(1),
                               &imported_info) ||
-      !battery_advance_frame(instance, 1U) ||
+      !save_advance_frame_for(route, instance, 1U) ||
       !save_capture_media_for(route, instance, attempted, UINT8_C(2),
                               &attempted_info) ||
       attempted_info.guest_generation == 0U) {
@@ -4062,7 +4124,12 @@ cleanup:
   if (!okay) {
     return fail("partial staged save failure changed the selected envelope or prior acknowledgment");
   }
-  if (route->is_mbc5 != 0) {
+  if (route->is_cgb != 0) {
+    (void)printf("gabbaboy_source_cgb_mbc5_save_failure: pre-rename=failed "
+                 "previous-envelope=exact previous-ack=exact "
+                 "stage-cleanup=pass fresh-restore=pending result=pass pid=%ld\n",
+                 (long)getpid());
+  } else if (route->is_mbc5 != 0) {
     (void)printf("gabbaboy_source_mbc5_save_failure: pre-rename=failed "
                  "previous-envelope=exact previous-ack=exact "
                  "stage-cleanup=pass fresh-restore=pending result=pass pid=%ld\n",
@@ -4282,8 +4349,8 @@ static int run_save_envelope_refusals_for(const save_route *route,
       memcmp(live_before, live_after, sizeof(live_before)) != 0 ||
       !save_check_selected_unchanged_for(
           route, path, selected, selected_bytes, &selected_ack, &host_ack) ||
-      !battery_advance_frame(target, 1U) ||
-      !battery_advance_frame(control, 1U) ||
+      !save_advance_frame_for(route, target, 1U) ||
+      !save_advance_frame_for(route, control, 1U) ||
       !save_capture_media_for(route, target, continued, UINT8_C(0),
                               &target_after) ||
       !save_capture_media_for(route, control, control_media, UINT8_C(0),
@@ -4308,7 +4375,9 @@ cleanup:
   if (!okay) {
     return fail("malformed save envelope reached import or changed selected/live state");
   }
-  if (route->is_mbc5 != 0) {
+  if (route->is_cgb != 0) {
+    (void)puts("gabbaboy_source_cgb_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass");
+  } else if (route->is_mbc5 != 0) {
     (void)puts("gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass");
   } else {
     (void)puts("gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass");
@@ -4328,10 +4397,16 @@ int main(int argc, char **argv) {
     return verify_cgb_mbc5_media();
   }
   if (argc == 2 && strcmp(argv[1], "--cgb-mbc5-admission") == 0) {
-    return verify_cgb_mbc5_admission();
+    return verify_cgb_mbc5_admission(NULL);
+  }
+  if (argc == 3 && strcmp(argv[1], "--cgb-mbc5-admission-fail") == 0) {
+    return verify_cgb_mbc5_admission(argv[2]);
   }
   if (argc == 2 && strcmp(argv[1], "--cgb-mbc5-refusals") == 0) {
-    return verify_cgb_mbc5_refusals();
+    return verify_cgb_mbc5_refusals(NULL);
+  }
+  if (argc == 3 && strcmp(argv[1], "--cgb-mbc5-refusals-fail") == 0) {
+    return verify_cgb_mbc5_refusals(argv[2]);
   }
   if (argc == 3 &&
       strcmp(argv[1], "--emit-cgb-mbc5-battery-fixture") == 0) {
@@ -4342,6 +4417,16 @@ int main(int argc, char **argv) {
   }
   if (argc == 3 && strcmp(argv[1], "--cgb-mbc5-save-restorer") == 0) {
     return run_save_restorer_for(&k_save_route_cgb_mbc5, argv[2]);
+  }
+  if (argc == 3 && strcmp(argv[1], "--cgb-mbc5-save-failed-writer") == 0) {
+    return run_save_failed_writer_for(&k_save_route_cgb_mbc5, argv[2]);
+  }
+  if (argc == 3 && strcmp(argv[1], "--cgb-mbc5-save-envelope-refusals") == 0) {
+    return run_save_envelope_refusals_for(&k_save_route_cgb_mbc5, argv[2]);
+  }
+  if (argc == 3 &&
+      strcmp(argv[1], "--cgb-mbc5-save-oracle-negative") == 0) {
+    return run_wrong_cgb_mbc5_save_oracle(argv[2]);
   }
   if (argc == 3 && strcmp(argv[1], "--mbc5-save-failed-writer") == 0) {
     return run_save_failed_writer_for(&k_save_route_mbc5, argv[2]);
