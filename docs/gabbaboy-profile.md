@@ -1,5 +1,31 @@
 # GabbaBoy DMG profile
 
+This guide is specific to the DMG-CPU-B profile. The separately selected
+`gabbaboy-cgb-v1` CGB-CPU-E profile and its evidence limits are recorded in the
+[CGB support record](support/gabbaboy-cgb-v1.md).
+
+## Separate CGB-CPU-E profile
+
+`gabbaboy-cgb-v1` selects the pinned GabbaBoy v0.3.0 CGB-CPU-E software model
+at source commit
+[`a3f3390451f9a893aa47475f15a722ada86daaa6`](https://github.com/szTheory/gabbaboy/tree/a3f3390451f9a893aa47475f15a722ada86daaa6).
+Its sole configuration is `gabbaboy-cgb-default`. The profile remains
+optional and default-off; the ROM header selects native CGB or DMG-compatibility
+mode without a host mode switch.
+
+The selected checks use project-authored generated native-CGB and
+DMG-compatibility fixtures. Video is 160×144 `LF_VIDEO_RGB24`, with
+red/green/blue byte order. Each RGB555 channel expands independently as
+`(c << 3) | (c >> 2)`. Evidence is limited to public source-built and relocated
+installed consumers on local macOS arm64; see the
+[CGB support record](support/gabbaboy-cgb-v1.md) for the exact qualification.
+
+This profile does not claim CGB save persistence, RTC behavior, machine
+snapshots, game-level compatibility, physical hardware or perceptual accuracy,
+browser support, another platform, hosted qualification, or release
+qualification. It adds no public API, ABI, or enum change and does not change
+the pinned dependency.
+
 `gabbaboy-dmg-v1` is an optional, default-off native profile built from
 GabbaBoy v0.3.0 source commit
 `a3f3390451f9a893aa47475f15a722ada86daaa6`. It selects only the upstream
@@ -186,7 +212,8 @@ failure containment is not provided.
 Machine snapshots, RTC host-time catch-up, other MBC mappers or RAM topologies,
 CGB persistence, sub-frame input, browser/other-platform use, hardware
 accuracy, and broad retail-game compatibility are not claimed by this DMG
-profile. The DMG route is limited to
+profile. CGB execution has a separate profile and evidence boundary described in the
+[CGB support record](support/gabbaboy-cgb-v1.md). The DMG route is limited to
 the named pinned source, relocated package, generated ROM fixtures, and local
 macOS arm64. See the [MBC5 support record](support/gabbaboy-dmg-mbc5-battery.md)
 for its evidence and limits, and the [fixture record](../tests/fixtures/gabbaboy/README.md)
