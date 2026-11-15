@@ -1,7 +1,7 @@
 # Phase 6 Pattern Map
 
-**Phase:** 6 — CGB MBC5 Battery Save and Restart  
-**Created:** 2026-11-15  
+**Phase:** 6 — CGB MBC5 Battery Save and Restart
+**Created:** 2026-11-15
 **Input:** `06-CONTEXT.md`, `06-RESEARCH.md`
 
 ## Files and closest analogs
