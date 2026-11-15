@@ -304,6 +304,40 @@
 - The final local `scripts/check.sh` route passed 64/64 CTests and 77/77 required rows (373.18 seconds CTest); the sequential API 8 route passed 17/17 (107.66 seconds CTest).
 - These local measurements did not establish a hosted CI bottleneck; no CI job or topology change was made.
 
+## Milestone: v1.4 — GabbaBoy CGB Profile Current-Baseline Requalification
+
+**Completed:** 2026-11-15 (OpenGSD planning milestone; no software release)
+**Phases:** 1 | **Plans:** 6 | **Tasks:** 13 | **Sessions:** not tracked
+
+### What Was Built
+- The optional/default-off CGB-CPU-E profile was made durable in current LibFuturo source and qualified with generated native-CGB and DMG-compatibility fixtures.
+- Source and relocated installed consumers proved profile selection, output, refusal boundaries, compatibility, path isolation, and identity-bound evidence on local macOS arm64.
+- The support record now links to the latest passing route; v1.4's audit and all phase evidence are archived.
+
+### What Worked
+- Exact source/core identities, generated fixtures, independent pixel expectations, and the relocated consumer kept the qualification boundary clear.
+- A short host preflight caught the stale MBC5 staging issue before another full route; the current one-time requalification passed.
+- Cross-phase integration review found and fixed the stale support link, and the exact-file contract check caught regressions cheaply without repeating the native route.
+
+### What Was Inefficient
+- An earlier relocation script failed to stage the MBC5 fixture headers, and a prior report omitted a required target identity. Both defects were diagnosed from retained evidence; cheap staging and report-contract checks now guard those seams.
+- The generated milestone accomplishments retained historical failed attempts beside later passing evidence. Closeout summaries now include the final audit result to make that chronology explicit.
+
+### Patterns Established
+- Validate fixture staging, source-report shape, and support-link destinations before a multi-minute native route.
+- Use per-process path isolation and scratch fixtures; do not change live checkout or build permissions.
+- Keep later documentation-only fingerprints distinct from the exact source/installed qualification identity.
+
+### Key Lessons
+1. Inspect the failing stage and retained scratch before repeating a long consumer route; compilation and staging defects should be caught before dependency-heavy qualification.
+2. Keep report producer contracts and exact support-link targets under focused checks so evidence-only corrections do not require native reruns.
+3. Treat OpenGSD archival as planning history, not a software release or expanded compatibility claim.
+
+### Cost Observations
+- Model mix and sessions: not tracked.
+- The final current-source route passed 67/67 CTests and 80/80 required rows; the installed GabbaBoy consumer passed 19/19 cases. The full route was run once under the separate requalification authorization.
+- Measured timings did not justify a CI topology change; no CI change or dependency was added.
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -314,7 +348,8 @@
 | v1.1 | Not tracked | 2 | Proved a second pinned core through an installed consumer and added its host-owned battery recovery to the canonical route. |
 | v1.2 | Not tracked | 2 | Added a relocated interactive macOS host with production-view evidence and a bounded live audio path. |
 | v1.3 (gabbaboy) | Not tracked | 1 | Added an exact MBC5 battery-save consumer route and recorded one narrow evidence-inventory warning without changing CI topology. |
-| v1.4 | Not tracked | 1 | Added an identity-bound, same-instance snapshot proof with source and relocated installed-consumer results required in the canonical local route. |
+| v1.4 (machine-state) | Not tracked | 1 | Added an identity-bound, same-instance snapshot proof with source and relocated installed-consumer results required in the canonical local route. |
+| v1.4 (gabbaboy) | Not tracked | 1 | Qualified the current CGB profile through generated source and relocated installed consumers; battery persistence remains a separate outcome. |
 | v1.5 | Not tracked | 1 | Extended the exact-profile snapshot proof to battery restore, guest media generation, and recoverable host save revisions. |
 | v1.9 (browser-host) | Not tracked | 3 | Added a relocated Muhtari API 8 browser consumer with pinned Chromium and a real host route; software release remains separate. |
 | v2.0 (browser-host) | Not tracked | 2 | Added same-origin IndexedDB battery persistence and exact reload/restore qualification through the installed browser consumer. |
@@ -326,7 +361,8 @@
 | v1.0 | 20 passed | 25/25 complete for the accepted profile | Exact pinned Nesturbator source dependency; no dependency-count comparison captured. |
 | v1.1 | 29 passed | 7/7 complete for the accepted local profile | Optional, default-off pinned Muhtari source dependency; no dependency-count comparison captured. |
 | v1.2 | 30 passed | 7/7 complete for the selected local profile | No package dependency; macOS host uses Apple AppKit, QuartzCore and AVFAudio. |
-| v1.4 | 33 passed | 5/5 complete for the accepted local profile | No new dependency; reused the existing exact-pinned Nesturbator source. |
+| v1.4 (machine-state) | 33 passed | 5/5 complete for the accepted local profile | No new dependency; reused the existing exact-pinned Nesturbator source. |
+| v1.4 (gabbaboy) | 67 passed | 8/8 complete for generated fixtures and the pinned CGB-CPU-E software model | No dependency or CI topology change. |
 | v1.5 | 35 passed | 7/7 complete for the exact generated MMC1 fixture route | No new dependency; reused the existing Nesturbator pin and relocation pipeline. |
 | v2.0 (browser-host) | 8 browser scenarios | 6/6 complete for the pinned Muhtari/API 8 route | No new dependency; reused the installed consumer and pinned browser. |
 
