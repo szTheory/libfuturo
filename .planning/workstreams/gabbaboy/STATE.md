@@ -6,8 +6,8 @@ current_phase: 4
 status: completed
 stopped_at: Phase 4 complete — all phases complete
 last_updated: "2026-11-15T02:22:26.917Z"
-last_activity: 2026-11-14
-last_activity_desc: Phase 4 complete
+last_activity: 2026-11-15
+last_activity_desc: Phase 4 complete; v1.3 milestone audit pending
 state_head: cce764749e283cb61daea7be241bcaeaf337ea03
 progress:
   total_phases: 1
@@ -32,7 +32,7 @@ Phase: 4
 Plan: Not started
 Status: All phases complete
 Progress: [██████████] 100%
-Last activity: 2026-11-14 — Phase 4 complete
+Last activity: 2026-11-15 — Phase 4 complete; v1.3 milestone audit pending
 
 
 ## Performance Metrics
@@ -107,7 +107,7 @@ The completed Phase 2 metrics and evidence remain in the v1.1 archive; they are 
 - CGB battery media, RTC catch-up, snapshots, game-level and physical/perceptual accuracy, browser, other-platform and hosted evidence remain unqualified or outside scope. Other workstreams retain their route-local gates.
 - The shared worktree remains dirty. Scoped GabbaBoy commits contain only plan task changes; unrelated edits remain unstaged. No cleanup, reset, stash, or live checkout/build permission change occurred.
 - The v1.0 archived aggregate retains its original generic fingerprint alias; the GabbaBoy route pair remains consistent and validator-checked. Quick 261112-fps makes future aggregate records use distinct Nesturbator battery-snapshot and GabbaBoy build-input keys. The historical evidence is unchanged.
-- Plan 04-03 installed verification remains pending. The maintainer MacBook Pro run reached downstream compile and exposed omitted MBC5 headers; commits 2fa82cf/590ade0 fix source staging and provenance. The managed runner cannot apply nested Seatbelt, so rerun the corrected short preflight on the maintainer MacBook Pro; no installed CTests have passed.
+- Plan 04-03 installed verification is complete. The exact committed source passed the relocated MBC5 preflight and full installed route with checkout/build access denied. The later shared-runner preflight stopped at macOS Seatbelt application before downstream CMake/CTest; it is not product-failure evidence. No live checkout/build permissions changed.
 
 ### Quick Tasks Completed
 

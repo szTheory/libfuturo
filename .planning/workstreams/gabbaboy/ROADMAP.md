@@ -47,17 +47,17 @@ The scope retains the pinned GabbaBoy v0.3.0 dependency, public API/ABI, and exi
 
 | Requirement | Owning phase | Status |
 |-------------|--------------|--------|
-| PROFILE-08 | Phase 4 | Pending |
-| CONTENT-02 | Phase 4 | Pending |
-| MEDIA-03 | Phase 4 | Pending |
-| MEDIA-04 | Phase 4 | Pending |
-| SAVE-04 | Phase 4 | Pending |
-| SAVE-05 | Phase 4 | Pending |
-| SAVE-06 | Phase 4 | Pending |
-| CONS-04 | Phase 4 | Pending |
-| COMPAT-04 | Phase 4 | Pending |
-| CI-03 | Phase 4 | Pending |
-| DOC-04 | Phase 4 | Pending |
+| PROFILE-08 | Phase 4 | Complete |
+| CONTENT-02 | Phase 4 | Complete |
+| MEDIA-03 | Phase 4 | Complete |
+| MEDIA-04 | Phase 4 | Complete |
+| SAVE-04 | Phase 4 | Complete |
+| SAVE-05 | Phase 4 | Complete |
+| SAVE-06 | Phase 4 | Complete |
+| CONS-04 | Phase 4 | Complete |
+| COMPAT-04 | Phase 4 | Complete |
+| CI-03 | Phase 4 | Complete |
+| DOC-04 | Phase 4 | Complete |
 
 All 11 requirement IDs present in the active v1.3 requirements file map exactly once to Phase 4, with no orphaned or duplicated requirements.
 
