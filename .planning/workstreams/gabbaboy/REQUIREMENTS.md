@@ -33,7 +33,7 @@ No additional domain research is planned: this is a source-baseline requalificat
 ### Automation and support guidance
 
 - [ ] **CHECK-01**: The canonical local `scripts/check.sh` route requires the CGB source and installed results, validates current source/fixture/package identities and negative controls, and keeps the existing CI job topology.
-- [ ] **DOC-05**: The GabbaBoy profile guide and support ledger describe the selected CGB-CPU-E software model, generated fixtures, RGB24 mapping, local macOS arm64 evidence, and explicit limits without implying retail-game, hardware, perceptual, persistence, browser, or other-platform support.
+- [x] **DOC-05**: The GabbaBoy profile guide and support ledger describe the selected CGB-CPU-E software model, generated fixtures, RGB24 mapping, local macOS arm64 evidence, and explicit limits without implying retail-game, hardware, perceptual, persistence, browser, or other-platform support.
 
 ## Future requirements
 
@@ -62,7 +62,7 @@ The roadmap assigns every requirement to exactly one phase.
 | CONS-05 | Phase 5 | Pending |
 | COMPAT-05 | Phase 5 | Pending |
 | CHECK-01 | Phase 5 | Pending |
-| DOC-05 | Phase 5 | Pending |
+| DOC-05 | Phase 5 | Complete |
 
 ## Verification limits
 

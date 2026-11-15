@@ -47,7 +47,7 @@ Plans:
 - [x] 05-02-PLAN.md — Relocated installed consumer evidence and 16-to-19 inventory consistency
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 05-03-PLAN.md — Bounded support guidance and final current-source qualification
+- [ ] 05-03-PLAN.md — Bounded support guidance and final current-source qualification (blocked: child sandbox could not be applied)
 
 ## Requirement Coverage
 
@@ -60,7 +60,7 @@ Plans:
 | CONS-05 | Phase 5 | Pending |
 | COMPAT-05 | Phase 5 | Pending |
 | CHECK-01 | Phase 5 | Pending |
-| DOC-05 | Phase 5 | Pending |
+| DOC-05 | Phase 5 | Complete |
 
 All eight v1.4 requirements map exactly once to Phase 5. Qualification is limited to generated fixtures and the pinned software model on local macOS arm64. Short exact-source fixture/load/output preflights precede the canonical route; current timing evidence does not justify CI topology changes.
 

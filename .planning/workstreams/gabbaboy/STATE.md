@@ -5,11 +5,11 @@ milestone_name: GabbaBoy CGB Profile Current-Baseline Requalification
 current_phase: 5
 current_phase_name: CGB Profile Current-Baseline Requalification
 status: executing
-stopped_at: Completed 05-02-PLAN.md
-last_updated: "2026-11-15T07:43:50.408Z"
+stopped_at: Plan 05-03 canonical CGB qualification blocked by child sandbox failure
+last_updated: "2026-11-15T08:13:29.351Z"
 last_activity: 2026-11-15
 last_activity_desc: Completed Phase 05 Plan 02 relocated consumer and inventory controls
-state_head: 8d3ef190a27b31fd65a99debcece4453922b4051
+state_head: 5514bc4b32ccf8ccf956518df10e1b90ef990e62
 progress:
   total_phases: 1
   completed_phases: 0
@@ -29,10 +29,10 @@ See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), th
 
 ## Current Position
 
-Phase: 5 (CGB Profile Current-Baseline Requalification) — EXECUTING
+Phase: 5 (CGB Profile Current-Baseline Requalification) — BLOCKED
 Plan: 3 of 3
-Status: Ready to execute
-Last activity: 2026-11-15 — Completed Phase 05 Plan 02 relocated consumer and inventory controls
+Status: Blocked by child sandbox launch failure
+Last activity: 2026-11-15 — Plan 05-03 canonical qualification failed when sandbox-exec could not apply the child isolation profile
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -43,13 +43,14 @@ The v1.3 local source and relocated-installed route passed; its archived timings
 | Phase | Plans | Status |
 |-------|-------|--------|
 | 4 | 4/4 | Complete |
-| 5 | 1/3 | In Progress |
+| 5 | 2/3 | In Progress |
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 05 P01 | 27m | 2 tasks | 6 files |
 | Phase 05 P02 | 26min | 2 tasks | 5 files |
+| Phase 05 P03 | 22min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -63,6 +64,7 @@ The v1.3 local source and relocated-installed route passed; its archived timings
 - [Phase 05]: Keep the CGB profile optional/default-off and let the ROM header select native or compatibility behavior.
 - [Phase 05]: Keep installed CGB tests and identity requirements in the existing relocation/report route.
 - [Phase 05]: Use the current 19-case installed inventory as the route marker and reject the stale 16-case value.
+- [Phase 05]: Do not repeat the single canonical CGB qualification run after the host sandbox refused child isolation; leave installed qualification blocked.
 
 ### Pending Todos
 
@@ -70,7 +72,8 @@ None recorded.
 
 ### Blockers/Concerns
 
-No planning blocker. The shared worktree contains dirty CGB and unrelated workstream edits; preserve all of them and qualify only the exact current GabbaBoy source selected for this milestone.
+Plan 05-03 is blocked because the host refused to apply the child sandbox. The shared worktree contains other dirty workstream edits; preserve them and qualify only the exact current GabbaBoy source selected for this milestone.
+- The one `./scripts/check.sh` run exited 1 after `sandbox-exec` returned `sandbox_apply: Operation not permitted`; relocated installed results and checkout/build denial evidence are missing. Do not rerun under this plan.
 
 ## Deferred Items
 
@@ -82,9 +85,9 @@ No planning blocker. The shared worktree contains dirty CGB and unrelated workst
 
 ## Session Continuity
 
-Last session: 2026-11-15T07:43:50.391Z
-Stopped at: Completed 05-02-PLAN.md
-Resume file: None
-**Next actor:** GSD orchestrator
-**Next command:** `$gsd-execute-phase 5 --plan 03 --ws gabbaboy` — run final current-source CGB installed-consumer qualification and the canonical compatibility route.
-**Context durability:** Plan 05-01 and 05-02 implementation commits, summaries, checks, and decisions are saved. The full relocated CGB tests and canonical route remain for Plan 03. Remaining dirty CGB and unrelated edits are preserved and uncommitted.
+Last session: 2026-11-15T08:13:29.334Z
+Stopped at: Plan 05-03 canonical CGB qualification blocked by child sandbox failure
+Resume file: 05-QUALIFICATION.md
+**Next actor:** Maintainer / GSD orchestrator
+**Next command:** `$gsd-plan-phase 5 --ws gabbaboy` — create a separately authorized qualification route that can run the required child isolation check; the one-run limit for Plan 05-03 is spent.
+**Context durability:** Plan 05-01 and 05-02 remain complete. Plan 05-03 documentation, exact run identities, failure evidence, and blocker are saved. The current-source CGB source tests passed, but the relocated installed consumer did not produce a result report. Unrelated dirty work remains preserved.
