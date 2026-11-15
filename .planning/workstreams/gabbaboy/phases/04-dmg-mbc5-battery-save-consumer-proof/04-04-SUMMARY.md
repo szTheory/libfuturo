@@ -12,7 +12,7 @@ provides:
 affects: [gabbaboy-save, gabbaboy-milestone-audit]
 actuals:
   tasks: 3
-  commits: 2
+  commits: 3
 tech-stack:
   added: []
   patterns:
@@ -71,7 +71,7 @@ status: complete
 
 # Phase 04 Plan 04: Final compatibility and qualification
 
-**The exact committed MBC5 source passed the canonical source/installed route and the sequential Muhtari API 8 regression.**
+**The exact committed MBC5 source passed the canonical source/installed route and the sequential Muhtari API 8 regression, and the phase security audit closed all planned threats.**
 
 ## Performance
 
@@ -82,30 +82,37 @@ status: complete
 
 ## Accomplishments
 
-- Recorded source, installed package, fixture, provenance, license, executable, and source fingerprint identities for commit `22cb22b7340f881cabffe64a4923d67759b22479` in [04-QUALIFICATION.md](04-QUALIFICATION.md).
+- Recorded source, installed package, fixture, provenance, license, executable, and source fingerprint identities for commit `58dafe9d7670d925b8e629aa6c6c6d7b8df498a2` in [04-QUALIFICATION.md](04-QUALIFICATION.md).
 - Completed the validation map with all task rows and Wave 0 requirements passing.
 - Verified the public docs and the final evidence pair with the Node docs contract and Gabbaboy result controls.
-- Confirmed the posted consumer compile error came from the unrelated dirty CGB consumer rewrite; the exact committed source compiled and passed its relocated preflight.
+- Diagnosed the earlier missing MBC5 fixture header in the relocated staging script and confirmed its committed staging guard; the current exact-source consumer passed the relocated preflight.
+- Restricted the save-test scratch root and storage directory to owner-only `0700`, then verified the modes with a direct runtime probe. The security audit closed all nine unique planned threats; code review is clean.
 
 ## Task Commits
 
 1. **Align the MBC5 evidence contract** — `236389c` (`test: align MBC5 consumer evidence contract`)
 2. **Attribute battery recovery markers correctly** — `22cb22b` (`fix: attribute battery recovery markers to refusal route`)
 
-These two focused fixes were validated by the final canonical run. No source or CI changes were needed after it.
+These two focused fixes were validated by the canonical run. A later test-hardening fix was separately reviewed and then included in the final exact-source qualification. It did not change library behavior or CI topology.
+
+3. **Restrict GabbaBoy save-test scratch permissions** — `58dafe9` (`fix(test): restrict GabbaBoy save scratch permissions`)
 
 ## Checks
 
-- MBC5 relocated preflight passed on the clean exact-source clone.
-- `bash scripts/check.sh`: 64/64 CTests and 77/77 required evidence rows passed; source route 17/17 and relocated installed route 16/16; total CTest time 302.14 seconds.
-- `bash scripts/check-muhtari-api8.sh`, run afterward: 17/17 tests passed in 73.58 seconds. The route covers Muhtari v0.12.0/API 8 NTSC and PAL package consumers and preserves API 7/default-off package behavior.
+- The MBC5 relocated preflight passed on exact committed source with checkout/build denied to the downstream process.
+- `bash scripts/check.sh`: 64/64 CTests and 77/77 required evidence rows passed; source route 17/17 and relocated installed route 16/16, including all five installed MBC5 cases; total CTest time 373.18 seconds.
+- `bash scripts/check-muhtari-api8.sh`, run afterward: 17/17 tests passed in 107.66 seconds. The route covers Muhtari v0.12.0/API 8 NTSC and PAL package consumers and preserves API 7/default-off package behavior.
+- Four focused source save/recovery CTests passed, the exact-source contract check passed, and the mode probe observed `0700` on both generated directories.
+- Security audit: 9/9 unique threats closed, no blocking or nonblocking threats open. Code review: clean.
 - `node --test tests/browser/browser-docs-contract.test.mjs`: 11/11 passed.
 - `cmake -DLIBFUTURO_SOURCE_DIR="$PWD" -P tests/gabbaboy_result_controls.cmake`: valid evidence accepted and malformed, missing, substituted, failed, skipped, and mismatched evidence rejected.
 - `bash -n scripts/check.sh`, `sh -n tests/installed-consumer/relocate-gabbaboy.sh`, and `cmake -P cmake/CheckContract.cmake` passed before the canonical run.
 
 ## Deviations and issues
 
-The first full API 8 attempt was interrupted by slow GitHub transfer/DNS failures during package-mode configuration and three test timeouts. A short connectivity preflight then passed; the three affected controls passed individually, followed by a complete 17/17 API 8 run. This was an environment/network issue, not a Muhtari capability gap. No CI change was warranted.
+The first API 8 attempt was interrupted by slow GitHub transfer/DNS failures and three test timeouts. A short connectivity preflight then passed; the affected controls passed individually, followed by complete 17/17 API 8 runs. The final run is bound to commit `58dafe9` and the same fingerprint as the canonical MBC5 route. Local timing still does not justify a CI change.
+
+The shared dirty `gabbaboy_session.c` CGB experiment still omits the MBC5 save CLI handlers and is not included in qualification. It was preserved without cleanup or reset. The canonical checks ran from a separate clean exact-source clone.
 
 The shared dirty worktree remains intact. The exact-source clone excluded the uncommitted CGB and browser experiments, and no live checkout/build permissions were changed.
 
@@ -119,7 +126,7 @@ Phase 4's three requirements are complete. Run the Gabbaboy v1.3 milestone audit
 
 ## Self-Check: PASSED
 
-- Both final route reports bind to the same committed source and source fingerprint.
+- Both final route reports bind to commit `58dafe9d7670d925b8e629aa6c6c6d7b8df498a2` and source fingerprint `sha256:d97b456a32bf3d315c09702679729607dd6bb09798c07b988e85a73b574bff76`.
 - Required result counts, fixture provenance, license identity, package identity, and local-only limits agree with the machine reports.
 - All recorded automated checks passed after the final qualification artifacts were added.
 
