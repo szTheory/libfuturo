@@ -1,9 +1,9 @@
 ---
 phase: "05"
 slug: "cgb-profile-current-baseline-requalification"
-status: draft
+status: blocked
 nyquist_compliant: false
-wave_0_complete: false
+wave_0_complete: true
 created: "2026-11-14"
 ---
 
@@ -19,7 +19,7 @@ created: "2026-11-14"
 | **Config file** | `CMakeLists.txt`; canonical config is in `scripts/check.sh` |
 | **Quick run command** | `cmake --build build/check --target gabbaboy_source_consumer --parallel 2 && ctest --test-dir build/check --output-on-failure --no-tests=error -R '^gabbaboy_cgb_source_(session|refusals|boundaries)$'` |
 | **Full suite command** | `./scripts/check.sh` |
-| **Estimated runtime** | Not measured for the current dirty baseline; record the final run duration |
+| **Measured runtime** | 171 seconds; canonical command exited 1 because the child sandbox could not be applied |
 
 ## Sampling Rate
 
@@ -32,13 +32,14 @@ created: "2026-11-14"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| TBD after planning | TBD | TBD | PROFILE-09, CONTENT-03, OUTPUT-04, REFUSAL-01 | TBD | Invalid content and spans are rejected before mutation; guest and caller spans remain intact | source consumer | `cmake --build build/check --target gabbaboy_source_consumer --parallel 2 && ctest --test-dir build/check --output-on-failure --no-tests=error -R '^gabbaboy_cgb_source_(session|refusals|boundaries)$'` | ✅ | ⬜ pending |
-| TBD after planning | TBD | TBD | CONS-05, COMPAT-05, CHECK-01 | TBD | Relocated process cannot read or write checkout/build paths; MBC1/MBC5 routes remain covered | installed consumer + canonical | `./scripts/check.sh` | ✅ | ⬜ pending |
-| TBD after planning | TBD | TBD | DOC-05 | TBD | Docs state the tested software model and explicit support limits | documentation | `git diff --check` plus documentation review | ✅ | ⬜ pending |
+| 05-01 source | 05-01 | 1 | PROFILE-09, CONTENT-03, OUTPUT-04, REFUSAL-01 | T-05-06 | Invalid content and spans refuse before mutation; guest and caller spans remain intact | source consumer | `ctest --test-dir build/check --output-on-failure --no-tests=error -R '^gabbaboy_cgb_source_(session|refusals|boundaries)$'` | ✅ | ✅ passed |
+| 05-02 installed preflight | 05-02 | 2 | CONS-05, COMPAT-05, CHECK-01 | T-05-06, T-05-SC | Relocation staging and 19-test marker are consistent; child denies checkout/build access | installed preflight + result controls | `bash tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5 build/check`; `cmake -DLIBFUTURO_SOURCE_DIR="$PWD" -P tests/gabbaboy_result_controls.cmake` | ✅ | ✅ passed |
+| 05-03 Task 1 | 05-03 | 3 | DOC-05 | T-05-06 | Support claim stays within pinned model, generated fixtures, RGB24 mapping, and explicit limits | contract + documentation | `cmake -DLIBFUTURO_SOURCE_DIR="$PWD" -P cmake/CheckContract.cmake && git diff --check -- docs/gabbaboy-profile.md docs/support/gabbaboy-cgb-v1.md cmake/CheckContract.cmake` | ✅ | ✅ passed |
+| 05-03 Task 2 | 05-03 | 3 | CONS-05, COMPAT-05, CHECK-01 | T-05-06, T-05-SC | Installed consumer must deny checkout/build access and bind current source/package identities | canonical source + installed consumer | `./scripts/check.sh` (one invocation; 171s; exit 1) | ✅ | ❌ blocked: sandbox denied child launch; 80 required results, 15 failed |
 
 ## Wave 0 Requirements
 
-Existing CMake/CTest and generated fixture infrastructure cover the phase requirements. Before the full canonical route, use the cheap source preflight and reconcile the installed consumer test-count marker: `scripts/check.sh` currently expects 16 while CMake and the relocation runner emit 19.
+Existing CMake/CTest and generated fixture infrastructure cover the phase requirements. Plan 02 reconciled the installed inventory to 19 and its 16/19 result controls passed. The final canonical run passed the source CGB cases, but the host refused child `sandbox-exec` for relocated consumers; current installed evidence and the accepted exact-source identity pair remain missing.
 
 ## Manual-Only Verifications
 
@@ -46,11 +47,11 @@ Review the profile guide and support ledger for accurate software-model and scop
 
 ## Validation Sign-Off
 
-- [ ] Every planned task has an automated verify command or documented reason it is manual
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verification
-- [ ] Wave 0 preflight covers the CGB source scenarios
-- [ ] No watch-mode flags
-- [ ] Feedback latency is measured for the canonical run
+- [x] Every planned task has an automated verify command or documented reason it is manual
+- [x] Sampling continuity: no 3 consecutive tasks without automated verification
+- [x] Wave 0 preflight covers the CGB source scenarios
+- [x] No watch-mode flags
+- [x] Feedback latency is measured for the canonical run
 - [ ] `nyquist_compliant: true` set after execution and validation
 
-**Approval:** pending
+**Approval:** blocked — the one final canonical invocation failed before it established relocated consumer isolation; do not claim qualification from source-only results.
