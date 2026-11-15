@@ -185,6 +185,8 @@ static int info_is_selected_rom(const gbb_info *info, int cgb_profile) {
       info->cgb_support != (uint8_t)GBB_CGB_SUPPORT_PGB;
   const int cgb_mbc5_battery =
       info->mode == (uint32_t)GBB_MODE_CGB &&
+      info->cgb_flag == 0x80U &&
+      info->cgb_support == (uint8_t)GBB_CGB_SUPPORT_ENHANCED &&
       info->cartridge_type == 0x1BU && info->rom_size_bytes == 32768U &&
       info->ram_size_bytes == LF_GABBABOY_BATTERY_BYTES &&
       (info->flags & GBB_INFO_HAS_BATTERY) != 0U;

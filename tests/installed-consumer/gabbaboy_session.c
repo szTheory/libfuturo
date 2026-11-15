@@ -2336,6 +2336,358 @@ static int verify_mbc5_refusals(void) {
   return EXIT_SUCCESS;
 }
 
+typedef struct cgb_mbc5_replacement_case {
+  uint8_t cgb_flag;
+  uint8_t cartridge_type;
+  uint8_t rom_size_code;
+  uint8_t ram_size_code;
+  size_t content_size;
+  int corrupt_checksum;
+  lf_status expected_status;
+} cgb_mbc5_replacement_case;
+
+static int cgb_mbc5_replacement_refuses_and_preserves(
+    lf_instance *target, lf_instance *control, lf_instance *unloaded,
+    uint64_t next_frame, const cgb_mbc5_replacement_case *test_case) {
+  uint8_t candidate[LF_GABBABOY_CGB_MBC5_FIXTURE_ROM_BYTES + 1U];
+  const size_t rom_size = LF_GABBABOY_CGB_MBC5_FIXTURE_ROM_BYTES;
+  const uint8_t before_progress =
+      next_frame == 1U ? UINT8_C(0xFF) : (uint8_t)(next_frame - 2U);
+  const uint64_t before_generation = next_frame - 1U;
+  const uint8_t after_progress = (uint8_t)(next_frame - 1U);
+  if (test_case == NULL ||
+      lf_build_gabbaboy_cgb_mbc5_fixture(candidate, sizeof(candidate)) !=
+          rom_size) {
+    return 0;
+  }
+  candidate[0x0143U] = test_case->cgb_flag;
+  candidate[0x0147U] = test_case->cartridge_type;
+  candidate[0x0148U] = test_case->rom_size_code;
+  candidate[0x0149U] = test_case->ram_size_code;
+  repair_header_checksum(candidate);
+  if (test_case->corrupt_checksum != 0) {
+    candidate[0x014DU] ^= UINT8_C(1);
+  }
+  if (!cgb_mbc5_copy_matches(target, before_progress, before_generation,
+                             NULL) ||
+      !cgb_mbc5_copy_matches(control, before_progress, before_generation,
+                             NULL)) {
+    return 0;
+  }
+  const lf_load_request request = {
+      .struct_size = sizeof(request),
+      .content_data = candidate,
+      .content_size_bytes = test_case->content_size,
+      .configuration_id = "gabbaboy-cgb-default",
+  };
+  lf_load_result result = {.struct_size = sizeof(result)};
+  const lf_status loaded_status = lf_load(target, &request, &result);
+  if (loaded_status != test_case->expected_status || result.loaded != 1U ||
+      result.content_size_bytes != rom_size ||
+      result.effective_configuration_id == NULL ||
+      strcmp(result.effective_configuration_id, "gabbaboy-cgb-default") != 0 ||
+      !cgb_mbc5_copy_matches(target, before_progress, before_generation,
+                             NULL)) {
+    (void)fprintf(stderr,
+                  "gabbaboy_cgb_mbc5_admission_detail: phase=loaded flag=%02X type=%02X rom=%02X ram=%02X size=%zu status=%d expected=%d loaded=%u content=%zu\n",
+                  (unsigned)test_case->cgb_flag,
+                  (unsigned)test_case->cartridge_type,
+                  (unsigned)test_case->rom_size_code,
+                  (unsigned)test_case->ram_size_code,
+                  test_case->content_size, (int)loaded_status,
+                  (int)test_case->expected_status, (unsigned)result.loaded,
+                  result.content_size_bytes);
+    return 0;
+  }
+
+  lf_load_result unloaded_result = {.struct_size = sizeof(unloaded_result)};
+  const lf_status unloaded_status =
+      lf_load(unloaded, &request, &unloaded_result);
+  if (unloaded_status != test_case->expected_status ||
+      unloaded_result.loaded != 0U ||
+      unloaded_result.content_size_bytes != 0U ||
+      unloaded_result.effective_configuration_id != NULL) {
+    (void)fprintf(stderr,
+                  "gabbaboy_cgb_mbc5_admission_detail: phase=unloaded flag=%02X type=%02X rom=%02X ram=%02X size=%zu status=%d expected=%d loaded=%u content=%zu\n",
+                  (unsigned)test_case->cgb_flag,
+                  (unsigned)test_case->cartridge_type,
+                  (unsigned)test_case->rom_size_code,
+                  (unsigned)test_case->ram_size_code,
+                  test_case->content_size, (int)unloaded_status,
+                  (int)test_case->expected_status,
+                  (unsigned)unloaded_result.loaded,
+                  unloaded_result.content_size_bytes);
+    return 0;
+  }
+  const int target_advanced = save_advance_frame_for(
+      &k_save_route_cgb_mbc5, target, next_frame);
+  const int control_advanced = save_advance_frame_for(
+      &k_save_route_cgb_mbc5, control, next_frame);
+  const int target_matches =
+      cgb_mbc5_copy_matches(target, after_progress, next_frame, NULL);
+  const int control_matches =
+      cgb_mbc5_copy_matches(control, after_progress, next_frame, NULL);
+  if (!target_advanced || !control_advanced || !target_matches ||
+      !control_matches) {
+    (void)fprintf(stderr,
+                  "gabbaboy_cgb_mbc5_admission_detail: phase=continuation next=%" PRIu64 " target-advance=%d control-advance=%d target-media=%d control-media=%d\n",
+                  next_frame, target_advanced, control_advanced,
+                  target_matches, control_matches);
+    return 0;
+  }
+  return 1;
+}
+
+static int verify_cgb_mbc5_admission(void) {
+  static const cgb_mbc5_replacement_case cases[] = {
+      {0x80U, 0x19U, 0x00U, 0x00U, 32768U, 0, LF_UNSUPPORTED},
+      {0x80U, 0x1AU, 0x00U, 0x02U, 32768U, 0, LF_UNSUPPORTED},
+      {0x80U, 0x03U, 0x00U, 0x02U, 32768U, 0, LF_UNSUPPORTED},
+      {0x80U, 0x13U, 0x00U, 0x02U, 32768U, 0, LF_UNSUPPORTED},
+      {0x80U, 0x1EU, 0x00U, 0x02U, 32768U, 0, LF_UNSUPPORTED},
+      {0x80U, 0x1BU, 0x01U, 0x02U, 32768U, 0, LF_INVALID_ARGUMENT},
+      {0x80U, 0x1BU, 0x00U, 0x01U, 32768U, 0, LF_UNSUPPORTED},
+      {0x80U, 0x1BU, 0x00U, 0x03U, 32768U, 0, LF_UNSUPPORTED},
+      {0x00U, 0x1BU, 0x00U, 0x02U, 32768U, 0, LF_UNSUPPORTED},
+      {0xC0U, 0x1BU, 0x00U, 0x02U, 32768U, 0, LF_UNSUPPORTED},
+      {0x84U, 0x1BU, 0x00U, 0x02U, 32768U, 0, LF_UNSUPPORTED},
+      {0x80U, 0x1BU, 0x00U, 0x02U, 32768U, 1, LF_INVALID_ARGUMENT},
+      {0x80U, 0x1BU, 0x00U, 0x02U, 32767U, 0, LF_INVALID_ARGUMENT},
+      {0x80U, 0x1BU, 0x00U, 0x02U, 32769U, 0, LF_LIMIT_EXCEEDED},
+  };
+  uint8_t rom[LF_GABBABOY_CGB_MBC5_FIXTURE_ROM_BYTES];
+  lf_instance *target = NULL;
+  lf_instance *control = NULL;
+  lf_instance *unloaded = NULL;
+  if (lf_build_gabbaboy_cgb_mbc5_fixture(rom, sizeof(rom)) != sizeof(rom) ||
+      !open_session_for_route(&k_save_route_cgb_mbc5, rom, sizeof(rom),
+                              &target) ||
+      !open_session_for_route(&k_save_route_cgb_mbc5, rom, sizeof(rom),
+                              &control) ||
+      lf_create("gabbaboy-cgb-v1", NULL, &unloaded) != LF_OK ||
+      !cgb_mbc5_copy_matches(target, UINT8_C(0xFF), 0U, NULL) ||
+      !cgb_mbc5_copy_matches(control, UINT8_C(0xFF), 0U, NULL)) {
+    (void)lf_destroy(&target);
+    (void)lf_destroy(&control);
+    (void)lf_destroy(&unloaded);
+    return fail("CGB MBC5 admission assertion: exact active guests could not be prepared");
+  }
+  uint64_t next_frame = 1U;
+  for (size_t index = 0U; index < sizeof(cases) / sizeof(cases[0]); ++index) {
+    if (!cgb_mbc5_replacement_refuses_and_preserves(
+            target, control, unloaded, next_frame, &cases[index])) {
+      (void)lf_destroy(&target);
+      (void)lf_destroy(&control);
+      (void)lf_destroy(&unloaded);
+      return fail("CGB MBC5 admission assertion: malformed or neighboring cartridge replaced an active guest or changed its continuation");
+    }
+    ++next_frame;
+  }
+  (void)lf_destroy(&target);
+  (void)lf_destroy(&control);
+  (void)lf_destroy(&unloaded);
+  (void)puts("gabbaboy_source_cgb_mbc5_admission: accepted=80/1B/00/02 rejected=neighboring-topology,compatibility active=preserved result=pass");
+  return EXIT_SUCCESS;
+}
+
+static int cgb_mbc5_copy_capacity(lf_instance *instance, size_t capacity) {
+  uint8_t storage[LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT + 2U];
+  const char *const sentinel_identity = "caller-sentinel";
+  lf_media_info info = {.struct_size = sizeof(info),
+                        .identity = sentinel_identity,
+                        .extent_bytes = 0x1234U,
+                        .guest_generation = UINT64_C(0x5678)};
+  memset(storage, 0xA5, sizeof(storage));
+  const lf_status status = lf_copy_media(instance, storage + 1U, capacity,
+                                         &info);
+  if (capacity < LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT) {
+    if (status != LF_BUFFER_TOO_SMALL || info.identity != sentinel_identity ||
+        info.extent_bytes != 0x1234U ||
+        info.guest_generation != UINT64_C(0x5678)) {
+      return 0;
+    }
+    for (size_t index = 0U; index < sizeof(storage); ++index) {
+      if (storage[index] != 0xA5U) {
+        return 0;
+      }
+    }
+    return 1;
+  }
+  return status == LF_OK && info.identity != NULL &&
+         strcmp(info.identity, LF_GABBABOY_CGB_MBC5_MEDIA_ID) == 0 &&
+         info.extent_bytes == LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT &&
+         info.guest_generation == 0U && storage[0] == 0xA5U &&
+         storage[LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT + 1U] == 0xA5U &&
+         lf_gabbaboy_cgb_mbc5_media_matches(
+             storage + 1U, LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT, UINT8_C(0xFF));
+}
+
+static int cgb_mbc5_import_refusal_preserves(
+    lf_instance *instance, const char *identity, const uint8_t *source,
+    size_t extent_bytes, lf_status expected_status, uint8_t expected_progress,
+    uint64_t expected_generation) {
+  return lf_import_media(instance, identity, source, extent_bytes) ==
+             expected_status &&
+         cgb_mbc5_copy_matches(instance, expected_progress,
+                               expected_generation, NULL);
+}
+
+static int verify_cgb_mbc5_refusals(void) {
+  uint8_t rom[LF_GABBABOY_CGB_MBC5_FIXTURE_ROM_BYTES];
+  uint8_t storage[LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT + 2U];
+  uint8_t payload[LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT];
+  uint8_t before[LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT];
+  lf_instance *target = NULL;
+  lf_instance *control = NULL;
+  lf_instance *restorer = NULL;
+  lf_instance *unloaded = NULL;
+  lf_instance *rom_only = NULL;
+  if (lf_build_gabbaboy_cgb_mbc5_fixture(rom, sizeof(rom)) != sizeof(rom) ||
+      !open_session_for_route(&k_save_route_cgb_mbc5, rom, sizeof(rom),
+                              &target) ||
+      !open_session_for_route(&k_save_route_cgb_mbc5, rom, sizeof(rom),
+                              &control) ||
+      !open_session_for_route(&k_save_route_cgb_mbc5, rom, sizeof(rom),
+                              &restorer) ||
+      lf_create("gabbaboy-cgb-v1", NULL, &unloaded) != LF_OK ||
+      !cgb_mbc5_copy_capacity(target, 0U) ||
+      !cgb_mbc5_copy_capacity(target,
+                              LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT - 1U) ||
+      !cgb_mbc5_copy_capacity(target,
+                              LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT) ||
+      !cgb_mbc5_copy_capacity(target,
+                              LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT + 1U)) {
+    (void)lf_destroy(&target);
+    (void)lf_destroy(&control);
+    (void)lf_destroy(&restorer);
+    (void)lf_destroy(&unloaded);
+    return fail("CGB MBC5 refusal assertion: setup or copy-capacity sentinels failed");
+  }
+
+  int okay = 1;
+  memset(storage, 0xA5, sizeof(storage));
+  lf_media_info info = {.struct_size = sizeof(info),
+                        .identity = "caller-sentinel",
+                        .extent_bytes = 17U,
+                        .guest_generation = 29U};
+  okay &= lf_copy_media(NULL, storage, LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT,
+                        &info) == LF_INVALID_ARGUMENT &&
+          info.identity != NULL && strcmp(info.identity, "caller-sentinel") == 0 &&
+          info.extent_bytes == 17U && info.guest_generation == 29U &&
+          storage[0] == 0xA5U;
+  okay &= lf_copy_media(target, NULL, LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT,
+                        &info) == LF_INVALID_ARGUMENT &&
+          info.identity != NULL && strcmp(info.identity, "caller-sentinel") == 0 &&
+          info.extent_bytes == 17U && info.guest_generation == 29U;
+  okay &= lf_copy_media(target, storage, LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT,
+                        NULL) == LF_INVALID_ARGUMENT && storage[0] == 0xA5U;
+  lf_media_info bad_info = {.struct_size = sizeof(info) - 1U,
+                            .identity = "caller-sentinel",
+                            .extent_bytes = 17U,
+                            .guest_generation = 29U};
+  okay &= lf_copy_media(target, storage, LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT,
+                        &bad_info) == LF_INVALID_ARGUMENT &&
+          bad_info.identity != NULL &&
+          strcmp(bad_info.identity, "caller-sentinel") == 0 &&
+          bad_info.extent_bytes == 17U && bad_info.guest_generation == 29U &&
+          storage[0] == 0xA5U;
+  okay &= lf_copy_media(unloaded, storage,
+                        LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT, &info) ==
+              LF_INVALID_ARGUMENT &&
+          info.identity != NULL && strcmp(info.identity, "caller-sentinel") == 0 &&
+          info.extent_bytes == 17U && info.guest_generation == 29U;
+
+  uint8_t invalid_rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  okay &= lf_build_gabbaboy_cgb_fixture(invalid_rom, sizeof(invalid_rom)) ==
+          sizeof(invalid_rom) &&
+          open_session_for_route(&k_save_route_cgb_mbc5, invalid_rom,
+                                 sizeof(invalid_rom), &rom_only);
+  memset(storage, 0xA5, sizeof(storage));
+  info = (lf_media_info){.struct_size = sizeof(info),
+                         .identity = "caller-sentinel",
+                         .extent_bytes = 17U,
+                         .guest_generation = 29U};
+  okay &= lf_copy_media(rom_only, storage,
+                        LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT, &info) ==
+              LF_UNSUPPORTED &&
+          info.identity != NULL && strcmp(info.identity, "caller-sentinel") == 0 &&
+          info.extent_bytes == 17U && info.guest_generation == 29U &&
+          storage[0] == 0xA5U && storage[sizeof(storage) - 1U] == 0xA5U;
+
+  memset(payload, 0x5A, sizeof(payload));
+  okay &= cgb_mbc5_import_refusal_preserves(
+      target, NULL, payload, sizeof(payload), LF_INVALID_ARGUMENT,
+      UINT8_C(0xFF), 0U) &&
+      cgb_mbc5_import_refusal_preserves(
+          target, "", payload, sizeof(payload), LF_INVALID_ARGUMENT,
+          UINT8_C(0xFF), 0U) &&
+      cgb_mbc5_import_refusal_preserves(
+          target, "unknown-battery", payload, sizeof(payload), LF_UNSUPPORTED,
+          UINT8_C(0xFF), 0U) &&
+      cgb_mbc5_import_refusal_preserves(
+          target, LF_GABBABOY_MBC5_MEDIA_ID, payload, sizeof(payload),
+          LF_UNSUPPORTED, UINT8_C(0xFF), 0U) &&
+      cgb_mbc5_import_refusal_preserves(
+          target, LF_GABBABOY_CGB_MBC5_MEDIA_ID, payload, 0U,
+          LF_INVALID_ARGUMENT, UINT8_C(0xFF), 0U) &&
+      cgb_mbc5_import_refusal_preserves(
+          target, LF_GABBABOY_CGB_MBC5_MEDIA_ID, payload,
+          sizeof(payload) - 1U, LF_INVALID_ARGUMENT, UINT8_C(0xFF), 0U) &&
+      cgb_mbc5_import_refusal_preserves(
+          target, LF_GABBABOY_CGB_MBC5_MEDIA_ID, payload,
+          sizeof(payload) + 1U, LF_INVALID_ARGUMENT, UINT8_C(0xFF), 0U) &&
+      lf_import_media(unloaded, LF_GABBABOY_CGB_MBC5_MEDIA_ID, payload,
+                      sizeof(payload)) == LF_INVALID_ARGUMENT &&
+      lf_import_media(rom_only, LF_GABBABOY_CGB_MBC5_MEDIA_ID, payload,
+                      sizeof(payload)) == LF_UNSUPPORTED;
+
+  if (!save_advance_frame_for(&k_save_route_cgb_mbc5, target, 1U) ||
+      !save_advance_frame_for(&k_save_route_cgb_mbc5, control, 1U) ||
+      !cgb_mbc5_copy_matches(target, 0U, 1U, NULL) ||
+      !cgb_mbc5_copy_matches(control, 0U, 1U, NULL)) {
+    okay = 0;
+  }
+  okay &= cgb_mbc5_import_refusal_preserves(
+      target, LF_GABBABOY_CGB_MBC5_MEDIA_ID, payload, sizeof(payload),
+      LF_INVALID_ARGUMENT, 0U, 1U) &&
+      cgb_mbc5_copy_matches(control, 0U, 1U, NULL);
+
+  const lf_run_request zero_work = {
+      .struct_size = sizeof(zero_work),
+      .work_units = 0U,
+  };
+  lf_run_result zero_result = {.struct_size = sizeof(zero_result)};
+  okay &= lf_advance(restorer, &zero_work, &zero_result) == LF_OK &&
+          zero_result.actual_units == 0U && zero_result.cumulative_units == 0U &&
+          zero_result.video_valid == 0U && zero_result.audio_valid == 0U &&
+          zero_result.video_extent_bytes == 0U &&
+          zero_result.audio_produced_samples == 0U &&
+          cgb_mbc5_copy_matches(restorer, UINT8_C(0xFF), 0U, NULL);
+
+  lf_media_info captured_info = {.struct_size = sizeof(captured_info)};
+  okay &= lf_copy_media(target, before, sizeof(before), &captured_info) == LF_OK &&
+          captured_info.identity != NULL &&
+          strcmp(captured_info.identity, LF_GABBABOY_CGB_MBC5_MEDIA_ID) == 0 &&
+          captured_info.guest_generation == 1U &&
+          lf_gabbaboy_cgb_mbc5_media_matches(before, sizeof(before), 0U) &&
+          lf_import_media(restorer, LF_GABBABOY_CGB_MBC5_MEDIA_ID, before,
+                          sizeof(before)) == LF_OK &&
+          cgb_mbc5_copy_matches(restorer, 0U, 1U, NULL) &&
+          lf_import_media(restorer, LF_GABBABOY_CGB_MBC5_MEDIA_ID, before,
+                          sizeof(before)) == LF_OK &&
+          cgb_mbc5_copy_matches(restorer, 0U, 1U, NULL);
+  (void)lf_destroy(&target);
+  (void)lf_destroy(&control);
+  (void)lf_destroy(&restorer);
+  (void)lf_destroy(&unloaded);
+  (void)lf_destroy(&rom_only);
+  if (!okay) {
+    return fail("CGB MBC5 refusal assertion: invalid media calls changed caller outputs, live media, generation, or continuation");
+  }
+  (void)puts("gabbaboy_source_cgb_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation result=pass");
+  return EXIT_SUCCESS;
+}
+
 static int battery_copy_matches(lf_instance *instance,
                                 const uint8_t *expected_bytes,
                                 uint8_t expected_progress,
@@ -3974,6 +4326,12 @@ int main(int argc, char **argv) {
   }
   if (argc == 2 && strcmp(argv[1], "--cgb-mbc5-media") == 0) {
     return verify_cgb_mbc5_media();
+  }
+  if (argc == 2 && strcmp(argv[1], "--cgb-mbc5-admission") == 0) {
+    return verify_cgb_mbc5_admission();
+  }
+  if (argc == 2 && strcmp(argv[1], "--cgb-mbc5-refusals") == 0) {
+    return verify_cgb_mbc5_refusals();
   }
   if (argc == 3 &&
       strcmp(argv[1], "--emit-cgb-mbc5-battery-fixture") == 0) {
