@@ -444,6 +444,24 @@ if(EXPECTED_GABBABOY_ENABLED)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass"
     TIMEOUT 120)
+  add_test(NAME gabbaboy_installed_cgb_session
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-session)
+  set_tests_properties(gabbaboy_installed_cgb_session PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_cgb_source_session: source=${EXPECTED_GABBABOY_SOURCE_REVISION} profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_cgb_refusals
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-refusals)
+  set_tests_properties(gabbaboy_installed_cgb_refusals PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_cgb_source_refusals: modes=native,compat pgb,content,replacement,media,snapshot=pass result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_cgb_boundaries
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-boundaries)
+  set_tests_properties(gabbaboy_installed_cgb_boundaries PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_cgb_source_boundaries: video-stride=479,480 audio=1607,1608 extent=minus-one,exact overflow=multiply,add speed-switch=pass result=pass"
+    TIMEOUT 30)
   foreach(_case IN ITEMS input-stop refusals boundaries)
     string(REPLACE "-" "_" _case_suffix "${_case}")
     add_test(NAME "gabbaboy_installed_${_case_suffix}"
@@ -468,7 +486,7 @@ if(EXPECTED_GABBABOY_ENABLED)
       -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoyOracleFailure.cmake")
   set_tests_properties(gabbaboy_installed_oracle_controls PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1"
+      "gabbaboy_source_oracle_controls: detected dmg=shade,channel,count,progress cgb=channel,mode,count,progress mismatches normal-exit=0 wrong-exit=1"
     TIMEOUT 50)
   add_test(NAME gabbaboy_installed_battery_oracle_controls
     COMMAND "${CMAKE_COMMAND}"
