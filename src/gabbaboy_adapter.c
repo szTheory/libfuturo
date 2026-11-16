@@ -881,7 +881,15 @@ static lf_status snapshot_compute_checksum(
          LF_GABBABOY_SNAPSHOT_HEADER_BYTES -
              (LF_GABBABOY_SNAPSHOT_CHECKSUM_OFFSET +
               LF_GABBABOY_SNAPSHOT_CHECKSUM_BYTES));
+  cursor += LF_GABBABOY_SNAPSHOT_HEADER_BYTES -
+            (LF_GABBABOY_SNAPSHOT_CHECKSUM_OFFSET +
+             LF_GABBABOY_SNAPSHOT_CHECKSUM_BYTES);
   memcpy(input + cursor, native_payload, native_bytes);
+  cursor += native_bytes;
+  if (cursor != input_bytes) {
+    state->deallocate(state->allocator_context, input);
+    return LF_INVALID_ARGUMENT;
+  }
   hash_ok = lf_sha256_bytes(input, input_bytes, checksum);
   state->deallocate(state->allocator_context, input);
   return hash_ok != 0 ? LF_OK : LF_INVALID_ARGUMENT;
