@@ -13,6 +13,26 @@
 #define LF_GABBABOY_EXPECTED_LEFT_SAMPLE_7 INT16_C(3136)
 #define LF_GABBABOY_EXPECTED_BATTERY_EXTENT 8192U
 #define LF_GABBABOY_EXPECTED_BATTERY_ID "gabbaboy-dmg-mbc1-battery-v1"
+#define LF_GABBABOY_EXPECTED_SNAPSHOT_HEADER_BYTES 512U
+#define LF_GABBABOY_EXPECTED_SNAPSHOT_NATIVE_BYTES 197368U
+#define LF_GABBABOY_EXPECTED_SNAPSHOT_TOTAL_BYTES \
+  (LF_GABBABOY_EXPECTED_SNAPSHOT_HEADER_BYTES + \
+   LF_GABBABOY_EXPECTED_SNAPSHOT_NATIVE_BYTES)
+#define LF_GABBABOY_EXPECTED_SNAPSHOT_FRAME2_MEDIA_BYTE UINT8_C(1)
+#define LF_GABBABOY_EXPECTED_SNAPSHOT_REPLAY_FRAME3_MEDIA_BYTE UINT8_C(2)
+#define LF_GABBABOY_EXPECTED_SNAPSHOT_REPLAY_AUDIO_FRAMES 803U
+
+/* Independent extent and replay derivation: the pinned GBBS format 1 core
+ * reports 189176 fixed state bytes plus the cartridge's 8192-byte RAM. The
+ * LibFuturo contract adds a fixed 512-byte wrapper. The generated battery
+ * program initializes erased RAM to zero at its first VBlank, then increments
+ * it once per VBlank; after frame 2 it is 1 and replaying frame 3 yields 2.
+ * At the selected 48 kHz route, one 140448-half-dot interval is
+ * 48000 * 140448 / 8388608 = 803.625 sample frames; the qualified fixture's
+ * third-frame interval therefore emits 803 complete stereo frames. The
+ * baseline sample literal above belongs to the shorter DMG diagnostic setup;
+ * snapshot continuation compares the entire PCM span against a separately
+ * advanced instance of this exact fixture. */
 
 /* The qualified cartridge changes byte zero only. Every other battery byte
  * remains erased, so this literal oracle checks the complete consumer span. */

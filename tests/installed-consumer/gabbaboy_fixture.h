@@ -260,6 +260,35 @@ static inline size_t lf_build_gabbaboy_input_fixture(uint8_t *destination,
   return cursor < rom_bytes - 0x0150U ? rom_bytes : 0U;
 }
 
+static inline size_t lf_gabbaboy_promote_fixture_to_mbc1_battery(
+    uint8_t *rom, size_t rom_bytes) {
+  uint8_t checksum = 0U;
+  if (rom == NULL || rom_bytes != (size_t)LF_GABBABOY_FIXTURE_ROM_BYTES) {
+    return 0U;
+  }
+  rom[0x0147U] = 0x03U; /* MBC1 + RAM + battery */
+  rom[0x0148U] = 0x00U; /* 32 KiB ROM */
+  rom[0x0149U] = 0x02U; /* 8 KiB external RAM */
+  for (size_t index = 0x0134U; index <= 0x014CU; ++index) {
+    checksum = (uint8_t)(checksum - rom[index] - 1U);
+  }
+  rom[0x014DU] = checksum;
+  return rom_bytes;
+}
+
+static inline size_t lf_build_gabbaboy_snapshot_input_fixture(
+    uint8_t *destination, size_t capacity) {
+  const size_t rom_bytes =
+      lf_build_gabbaboy_input_fixture(destination, capacity);
+  return lf_gabbaboy_promote_fixture_to_mbc1_battery(destination, rom_bytes);
+}
+
+static inline size_t lf_build_gabbaboy_snapshot_stop_fixture(
+    uint8_t *destination, size_t capacity) {
+  const size_t rom_bytes =
+      lf_build_gabbaboy_stop_fixture(destination, capacity);
+  return lf_gabbaboy_promote_fixture_to_mbc1_battery(destination, rom_bytes);
+}
 
 static inline size_t lf_build_gabbaboy_battery_fixture(
     uint8_t *destination, size_t capacity) {
