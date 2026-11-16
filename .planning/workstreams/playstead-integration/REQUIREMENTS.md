@@ -50,10 +50,17 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PROFILE-01 | Pending roadmap approval | Draft |
-| SNAP-01–04 | Pending roadmap approval | Draft |
-| SAVE-01–02 | Pending roadmap approval | Draft |
-| CONS-01–02 | Pending roadmap approval | Draft |
-| COMPAT-01 | Pending roadmap approval | Draft |
-| DOC-01 | Pending roadmap approval | Draft |
-| ADOPT-01 | Pending roadmap approval | Draft |
+| PROFILE-01 | Phase 9 | Pending |
+| SNAP-01 | Phase 9 | Pending |
+| SNAP-02 | Phase 9 | Pending |
+| SNAP-03 | Phase 10 | Pending |
+| SNAP-04 | Phase 9 | Pending |
+| SAVE-01 | Phase 10 | Pending |
+| SAVE-02 | Phase 10 | Pending |
+| CONS-01 | Phase 10 | Pending |
+| CONS-02 | Phase 11 | Pending |
+| COMPAT-01 | Phase 9 | Pending |
+| DOC-01 | Phase 11 | Pending |
+| ADOPT-01 | Phase 11 | Pending |
+
+**Coverage:** 12/12 requirements mapped exactly once; none accepted as implemented yet. Roadmap structure awaits orchestrator review.
