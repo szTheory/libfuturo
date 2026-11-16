@@ -2679,7 +2679,9 @@ typedef enum snapshot_refusal_mutation {
   SNAPSHOT_MUTATE_CUMULATIVE_FRAMES,
   SNAPSHOT_MUTATE_FRAME_HISTORY,
   SNAPSHOT_MUTATE_FRAME_TIME,
+  SNAPSHOT_MUTATE_FRAME_TIME_INCONSISTENT,
   SNAPSHOT_MUTATE_STOPPED_TIME,
+  SNAPSHOT_MUTATE_STOPPED_WAIT_INCONSISTENT,
   SNAPSHOT_MUTATE_STOPPED_WAIT_WITHOUT_STOP,
   SNAPSHOT_MUTATE_NATIVE_CRC,
   SNAPSHOT_MUTATE_NATIVE_DOMAIN,
@@ -2708,6 +2710,14 @@ static void snapshot_test_put_u64(uint8_t *bytes, uint64_t value) {
   for (size_t index = 0U; index < 8U; ++index) {
     bytes[index] = (uint8_t)(value >> (unsigned int)(index * 8U));
   }
+}
+
+static uint64_t snapshot_test_get_u64(const uint8_t *bytes) {
+  uint64_t value = 0U;
+  for (size_t index = 0U; index < 8U; ++index) {
+    value |= (uint64_t)bytes[index] << (unsigned int)(index * 8U);
+  }
+  return value;
 }
 
 static int snapshot_test_hash(const uint8_t *bytes, size_t byte_count,
@@ -2874,6 +2884,35 @@ static int snapshot_test_zero_work(lf_instance *instance,
     *result_out = result;
   }
   return 1;
+}
+
+static int snapshot_test_run_results_equal(const lf_run_result *left,
+                                           const lf_run_result *right) {
+  return left != NULL && right != NULL &&
+         left->struct_size == right->struct_size &&
+         left->requested_units == right->requested_units &&
+         left->actual_units == right->actual_units &&
+         left->overshoot_units == right->overshoot_units &&
+         left->sampled_buttons == right->sampled_buttons &&
+         left->video_valid == right->video_valid &&
+         left->audio_valid == right->audio_valid &&
+         left->cumulative_units == right->cumulative_units &&
+         left->core_ticks_valid == right->core_ticks_valid &&
+         left->cumulative_core_ticks == right->cumulative_core_ticks &&
+         left->time_unit == right->time_unit &&
+         left->core_tick_time_unit == right->core_tick_time_unit &&
+         left->stop_reason == right->stop_reason &&
+         left->video_format == right->video_format &&
+         left->audio_encoding == right->audio_encoding &&
+         left->audio_layout == right->audio_layout &&
+         left->video_width == right->video_width &&
+         left->video_height == right->video_height &&
+         left->audio_rate_numerator == right->audio_rate_numerator &&
+         left->audio_rate_denominator == right->audio_rate_denominator &&
+         left->audio_channels == right->audio_channels &&
+         left->video_stride_bytes == right->video_stride_bytes &&
+         left->video_extent_bytes == right->video_extent_bytes &&
+         left->audio_produced_samples == right->audio_produced_samples;
 }
 
 static int snapshot_test_capture(lf_instance *instance, uint8_t *snapshot,
@@ -3128,10 +3167,28 @@ static int snapshot_test_apply_mutation(uint8_t *snapshot,
           snapshot + SNAPSHOT_TEST_LAST_FRAME_COMPLETION_OFFSET,
           (UINT64_C(1) << 62U) + UINT64_C(1));
       break;
+    case SNAPSHOT_MUTATE_FRAME_TIME_INCONSISTENT: {
+      const size_t offset = SNAPSHOT_TEST_LAST_FRAME_COMPLETION_OFFSET;
+      const uint64_t value = snapshot_test_get_u64(snapshot + offset);
+      if (value > UINT64_MAX - UINT64_C(140448)) {
+        return 0;
+      }
+      snapshot_test_put_u64(snapshot + offset, value + UINT64_C(140448));
+      break;
+    }
     case SNAPSHOT_MUTATE_STOPPED_TIME:
       snapshot_test_put_u64(snapshot + SNAPSHOT_TEST_STOPPED_WAIT_OFFSET,
                             (UINT64_C(1) << 62U) + UINT64_C(1));
       break;
+    case SNAPSHOT_MUTATE_STOPPED_WAIT_INCONSISTENT: {
+      const size_t offset = SNAPSHOT_TEST_STOPPED_WAIT_OFFSET;
+      const uint64_t value = snapshot_test_get_u64(snapshot + offset);
+      if (value > UINT64_MAX - UINT64_C(140448)) {
+        return 0;
+      }
+      snapshot_test_put_u64(snapshot + offset, value + UINT64_C(140448));
+      break;
+    }
     case SNAPSHOT_MUTATE_STOPPED_WAIT_WITHOUT_STOP:
       snapshot_test_put_u64(snapshot + SNAPSHOT_TEST_STOPPED_WAIT_OFFSET,
                             UINT64_C(1));
@@ -3385,7 +3442,7 @@ static int snapshot_test_refusal_vector(const snapshot_refusal_vector *vector,
   }
   failure_stage = "zero-work-after";
   if (!snapshot_test_zero_work(target, &zero_after) ||
-      memcmp(&zero_before, &zero_after, sizeof(zero_before)) != 0 ||
+      !snapshot_test_run_results_equal(&zero_before, &zero_after) ||
       !snapshot_test_media_is_erased(target, 0U) ||
       !snapshot_test_media_is_erased(control, 0U)) {
     goto cleanup;
@@ -3535,8 +3592,12 @@ static int verify_snapshot_refusals(void) {
        LF_INVALID_ARGUMENT, 2U},
       {"frame-time-limit", SNAPSHOT_MUTATE_FRAME_TIME,
        LF_INVALID_ARGUMENT, 0U},
+      {"frame-time-native-mismatch",
+       SNAPSHOT_MUTATE_FRAME_TIME_INCONSISTENT, LF_INVALID_ARGUMENT, 1U},
       {"stopped-time-limit", SNAPSHOT_MUTATE_STOPPED_TIME,
        LF_INVALID_ARGUMENT, 1U},
+      {"stopped-wait-native-mismatch",
+       SNAPSHOT_MUTATE_STOPPED_WAIT_INCONSISTENT, LF_INVALID_ARGUMENT, 2U},
       {"stopped-wait-domain", SNAPSHOT_MUTATE_STOPPED_WAIT_WITHOUT_STOP,
        LF_INVALID_ARGUMENT, 0U},
       {"native-crc", SNAPSHOT_MUTATE_NATIVE_CRC, LF_INVALID_ARGUMENT, 0U},
@@ -4046,7 +4107,7 @@ static int snapshot_test_wrong_content_changed_ram(void) {
   if (restore_status != LF_INVALID_ARGUMENT ||
       memcmp(source, source_before, snapshot_bytes) != 0 ||
       !snapshot_test_zero_work(target, &zero_after) ||
-      memcmp(&zero_before, &zero_after, sizeof(zero_before)) != 0 ||
+      !snapshot_test_run_results_equal(&zero_before, &zero_after) ||
       !snapshot_test_capture(target, receiver_after, snapshot_bytes) ||
       memcmp(receiver_before, receiver_after, snapshot_bytes) != 0 ||
       !snapshot_test_read_media(target, media_after,
