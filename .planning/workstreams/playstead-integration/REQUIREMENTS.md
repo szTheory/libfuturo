@@ -13,7 +13,7 @@
 - [x] **SNAP-01**: After each successful load of the selected cartridge, a host can query the exact opaque snapshot extent and capture it into caller-owned storage; sizing and capture do not advance guest execution, and short capacity leaves the complete destination and machine unchanged.
 - [x] **SNAP-02**: The public snapshot API restores the selected route only when the LibFuturo build, pinned GabbaBoy source/build, profile/configuration, native state format, content identity and exact bounds match the profile's declared compatibility identity.
 - [ ] **SNAP-03**: A valid snapshot captured by a source consumer can be restored by a fresh process using the same qualified build, profile/configuration and exact generated content, then continue to an independent literal checkpoint.
-- [ ] **SNAP-04**: Malformed, truncated, over-limit, wrong-build, wrong-profile, wrong-configuration, or wrong-content snapshots are rejected before publishing outputs or mutating native state, adapter continuation, guest media, or generation; unsupported operations return `LF_UNSUPPORTED` without mutation.
+- [x] **SNAP-04**: Malformed, truncated, over-limit, wrong-build, wrong-profile, wrong-configuration, or wrong-content snapshots are rejected before publishing outputs or mutating native state, adapter continuation, guest media, or generation; unsupported operations return `LF_UNSUPPORTED` without mutation.
 
 ### Game-save and snapshot separation
 
@@ -24,7 +24,7 @@
 
 - [ ] **CONS-01**: A source-built public consumer proves the selected generated DMG MBC1 snapshot/save journey, refusal controls, and continuation against independent literal expectations.
 - [ ] **CONS-02**: A relocated installed public consumer independently proves the same journey and refusal controls without access to the checkout, build tree, or staging directory; its evidence identifies the exact package, source, fixture and consumer results.
-- [ ] **COMPAT-01**: Snapshot support remains optional/default-off, and the canonical regression route preserves existing GabbaBoy DMG battery-save behavior, CGB behavior, other qualified core/profile routes, and unsupported declarations.
+- [x] **COMPAT-01**: Snapshot support remains optional/default-off, and the canonical regression route preserves existing GabbaBoy DMG battery-save behavior, CGB behavior, other qualified core/profile routes, and unsupported declarations.
 
 ### Documentation and adoption boundary
 
@@ -54,12 +54,12 @@
 | SNAP-01 | Phase 9 | Complete |
 | SNAP-02 | Phase 9 | Complete |
 | SNAP-03 | Phase 10 | Pending |
-| SNAP-04 | Phase 9 | Pending |
+| SNAP-04 | Phase 9 | Complete |
 | SAVE-01 | Phase 10 | Pending |
 | SAVE-02 | Phase 10 | Pending |
 | CONS-01 | Phase 10 | Pending |
 | CONS-02 | Phase 11 | Pending |
-| COMPAT-01 | Phase 9 | Pending |
+| COMPAT-01 | Phase 9 | Complete |
 | DOC-01 | Phase 11 | Pending |
 | ADOPT-01 | Phase 11 | Pending |
 
