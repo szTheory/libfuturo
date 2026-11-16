@@ -14,6 +14,8 @@
 
 **Qualification:** Local macOS arm64 only, for the generated `$1B` / 32 KiB ROM / 8 KiB RAM fixture. See the [audit](milestones/v1.5-MILESTONE-AUDIT.md) and archived [phase evidence](milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/).
 
+**Retrospective:** [v1.5 lessons](RETROSPECTIVE.md).
+
 **Git range:** `c4a7261` → `74afa7d` changed 16 tracked files (+1,520/−92) in the committed implementation slice. Final qualification also used the dirty worktree snapshot recorded in the audit. No software release, tag, or publication was produced.
 
 **What's next:** Select the next milestone from the rolling product roadmap; subsequent GabbaBoy phase numbering starts at 7.
