@@ -852,7 +852,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_source_snapshot_refusals PROPERTIES
     LABELS "gabbaboy-snapshot"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_snapshot_refusals: vectors=41 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass"
+      "gabbaboy_source_snapshot_refusals: vectors=42 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass"
     TIMEOUT 30)
   add_test(NAME gabbaboy_source_snapshot_oracle_controls
     COMMAND "${CMAKE_COMMAND}"

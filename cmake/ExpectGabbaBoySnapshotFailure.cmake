@@ -57,7 +57,7 @@ require_snapshot_success(
   "gabbaboy_source_snapshot_replay: capability=default,null unloaded=invalid frame=2,3 restore=continuation media-generation=changed-once,identical-stable result=pass")
 require_snapshot_success(
   "--snapshot-refusals"
-  "gabbaboy_source_snapshot_refusals: vectors=41 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass")
+  "gabbaboy_source_snapshot_refusals: vectors=42 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass")
 
 foreach(kind IN ITEMS status progress input video audio media-tail generation)
   require_snapshot_failure(

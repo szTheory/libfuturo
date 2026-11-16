@@ -2068,6 +2068,19 @@ static int snapshot_stopped_step(lf_instance *instance) {
   return 1;
 }
 
+static int snapshot_stopped_step_after_frame(lf_instance *instance,
+                                             uint64_t frame) {
+  uint8_t video[VIDEO_STORAGE_BYTES];
+  int16_t audio[AUDIO_STORAGE_SAMPLES];
+  reset_io(video, audio);
+  lf_run_result result = {.struct_size = sizeof(result)};
+  return advance_with_limits(instance, 1U, video, VIDEO_CAPACITY, VIDEO_STRIDE,
+                             audio, AUDIO_CAPACITY_SAMPLES, &result) == LF_OK &&
+         result.actual_units == 0U && result.cumulative_units == frame &&
+         result.video_valid == 0U && result.audio_valid == 0U &&
+         result.stop_reason == LF_STOP_CORE_HALTED;
+}
+
 static int snapshot_stopped_wake(lf_instance *instance, uint8_t *video,
                                  int16_t *audio, lf_run_result *result) {
   const lf_input release = {.struct_size = sizeof(release), .buttons = 0U};
@@ -2080,6 +2093,32 @@ static int snapshot_stopped_wake(lf_instance *instance, uint8_t *video,
     return 0;
   }
   return lf_gabbaboy_frame_matches_after_stop(video, VIDEO_STRIDE);
+}
+
+static int snapshot_stopped_wake_after_frame(
+    lf_instance *instance, uint64_t frame, uint8_t *video, int16_t *audio,
+    lf_run_result *result) {
+  const lf_input release = {.struct_size = sizeof(release), .buttons = 0U};
+  const lf_input press = {.struct_size = sizeof(press), .buttons = 1U};
+  if (lf_set_input(instance, &release) != LF_OK ||
+      !snapshot_stopped_step_after_frame(instance, frame) ||
+      lf_set_input(instance, &press) != LF_OK) {
+    return 0;
+  }
+  reset_io(video, audio);
+  *result = (lf_run_result){.struct_size = sizeof(*result)};
+  if (advance_with_limits(instance, 1U, video, VIDEO_CAPACITY, VIDEO_STRIDE,
+                          audio, AUDIO_CAPACITY_SAMPLES, result) != LF_OK ||
+      result->actual_units != 1U || result->cumulative_units != frame + 1U ||
+      result->sampled_buttons != 1U || result->video_valid != 1U ||
+      result->audio_valid != 1U ||
+      result->stop_reason != LF_STOP_BUDGET_REACHED ||
+      result->audio_produced_samples > AUDIO_CAPACITY_SAMPLES ||
+      result->audio_produced_samples % 2U != 0U ||
+      !lf_gabbaboy_frame_matches_after_stop(video, VIDEO_STRIDE)) {
+    return 0;
+  }
+  return 1;
 }
 
 static int snapshot_set_buttons(lf_instance *instance, uint32_t buttons) {
@@ -2192,6 +2231,18 @@ static int snapshot_enter_stopped_wait(lf_instance *instance) {
          snapshot_stopped_step(instance) &&
          snapshot_set_buttons(instance, 0U) &&
          snapshot_stopped_step(instance);
+}
+
+static int snapshot_enter_stopped_wait_after_frame(lf_instance *instance,
+                                                   uint64_t frame) {
+  const lf_input press = {.struct_size = sizeof(press), .buttons = 1U};
+  const lf_input release = {.struct_size = sizeof(release), .buttons = 0U};
+  if (lf_set_input(instance, &press) != LF_OK ||
+      !snapshot_stopped_step_after_frame(instance, frame) ||
+      lf_set_input(instance, &release) != LF_OK) {
+    return 0;
+  }
+  return snapshot_stopped_step_after_frame(instance, frame);
 }
 
 static int snapshot_stop_outputs_match(lf_instance *left,
@@ -2682,6 +2733,7 @@ typedef enum snapshot_refusal_mutation {
   SNAPSHOT_MUTATE_FRAME_TIME_INCONSISTENT,
   SNAPSHOT_MUTATE_STOPPED_TIME,
   SNAPSHOT_MUTATE_STOPPED_WAIT_INCONSISTENT,
+  SNAPSHOT_MUTATE_STOPPED_WAIT_DECREMENT,
   SNAPSHOT_MUTATE_STOPPED_WAIT_WITHOUT_STOP,
   SNAPSHOT_MUTATE_NATIVE_CRC,
   SNAPSHOT_MUTATE_NATIVE_DOMAIN,
@@ -3189,6 +3241,15 @@ static int snapshot_test_apply_mutation(uint8_t *snapshot,
       snapshot_test_put_u64(snapshot + offset, value + UINT64_C(140448));
       break;
     }
+    case SNAPSHOT_MUTATE_STOPPED_WAIT_DECREMENT: {
+      const size_t offset = SNAPSHOT_TEST_STOPPED_WAIT_OFFSET;
+      const uint64_t value = snapshot_test_get_u64(snapshot + offset);
+      if (value <= 1U) {
+        return 0;
+      }
+      snapshot_test_put_u64(snapshot + offset, value - 1U);
+      break;
+    }
     case SNAPSHOT_MUTATE_STOPPED_WAIT_WITHOUT_STOP:
       snapshot_test_put_u64(snapshot + SNAPSHOT_TEST_STOPPED_WAIT_OFFSET,
                             UINT64_C(1));
@@ -3217,6 +3278,32 @@ static int snapshot_test_apply_mutation(uint8_t *snapshot,
          snapshot_test_repair_outer_checksum(snapshot, snapshot_bytes);
 }
 
+static size_t snapshot_test_build_frame_stop_fixture(
+    uint8_t *rom, size_t capacity) {
+  static const uint8_t frame_stop_program[] = {
+      0x3EU, 0x91U,             /* LCD on */
+      0xE0U, 0x40U,
+      0xF0U, 0x44U,             /* wait through first VBlank */
+      0xFEU, 0x90U,
+      0x20U, 0xFAU,
+      0xF0U, 0x44U,             /* then stop on line 70 of the next frame */
+      0xFEU, 0x46U,
+      0x20U, 0xFAU,
+      0x10U, 0x00U,             /* STOP */
+      0x3EU, 0x91U, 0xE0U, 0x40U, /* resume with the established stop marker */
+      0x00U, 0x00U, 0x00U, 0x00U,
+      0x18U, 0xFEU,
+  };
+  const size_t rom_bytes =
+      lf_build_gabbaboy_snapshot_stop_fixture(rom, capacity);
+  if (rom_bytes != (size_t)LF_GABBABOY_FIXTURE_ROM_BYTES ||
+      sizeof(frame_stop_program) > rom_bytes - 0x0185U) {
+    return 0U;
+  }
+  memcpy(rom + 0x0185U, frame_stop_program, sizeof(frame_stop_program));
+  return rom_bytes;
+}
+
 static int snapshot_test_prepare_pair(unsigned int baseline,
                                      uint8_t rom[LF_GABBABOY_FIXTURE_ROM_BYTES],
                                      lf_instance **target_out,
@@ -3226,6 +3313,9 @@ static int snapshot_test_prepare_pair(unsigned int baseline,
   lf_instance *control = NULL;
   if (baseline == 2U) {
     rom_bytes = lf_build_gabbaboy_snapshot_stop_fixture(
+        rom, LF_GABBABOY_FIXTURE_ROM_BYTES);
+  } else if (baseline == 3U) {
+    rom_bytes = snapshot_test_build_frame_stop_fixture(
         rom, LF_GABBABOY_FIXTURE_ROM_BYTES);
   } else {
     rom_bytes = lf_build_gabbaboy_snapshot_input_fixture(
@@ -3255,6 +3345,30 @@ static int snapshot_test_prepare_pair(unsigned int baseline,
       (void)lf_destroy(&control);
       return 0;
     }
+  } else if (baseline == 3U) {
+    if (!snapshot_set_buttons(target, 0U) ||
+        !snapshot_set_buttons(control, 0U)) {
+      (void)lf_destroy(&target);
+      (void)lf_destroy(&control);
+      return 0;
+    }
+    if (!snapshot_test_advance_literal_pair(
+            target, control, 1U, 0U,
+            LF_GABBABOY_EXPECTED_FIRST_AUDIO_FRAMES, SNAPSHOT_IMAGE_NONE)) {
+      (void)lf_destroy(&target);
+      (void)lf_destroy(&control);
+      return 0;
+    }
+    if (!snapshot_enter_stopped_wait_after_frame(target, 1U)) {
+      (void)lf_destroy(&target);
+      (void)lf_destroy(&control);
+      return 0;
+    }
+    if (!snapshot_enter_stopped_wait_after_frame(control, 1U)) {
+      (void)lf_destroy(&target);
+      (void)lf_destroy(&control);
+      return 0;
+    }
   }
   if (!snapshot_set_buttons(target, 1U) ||
       !snapshot_set_buttons(control, 1U) ||
@@ -3272,6 +3386,24 @@ static int snapshot_test_prepare_pair(unsigned int baseline,
 static int snapshot_test_continue_pair(unsigned int baseline,
                                       lf_instance *target,
                                       lf_instance *control) {
+  if (baseline == 3U) {
+    uint8_t target_video[VIDEO_STORAGE_BYTES];
+    uint8_t control_video[VIDEO_STORAGE_BYTES];
+    int16_t target_audio[AUDIO_STORAGE_SAMPLES];
+    int16_t control_audio[AUDIO_STORAGE_SAMPLES];
+    lf_run_result target_result = {.struct_size = sizeof(target_result)};
+    lf_run_result control_result = {.struct_size = sizeof(control_result)};
+    return snapshot_stopped_wake_after_frame(
+               target, 1U, target_video, target_audio, &target_result) &&
+           snapshot_stopped_wake_after_frame(
+               control, 1U, control_video, control_audio, &control_result) &&
+           target_result.cumulative_units == 2U &&
+           control_result.cumulative_units == 2U &&
+           target_result.audio_produced_samples ==
+               control_result.audio_produced_samples &&
+           memcmp(target_video, control_video, sizeof(target_video)) == 0 &&
+           memcmp(target_audio, control_audio, sizeof(target_audio)) == 0;
+  }
   if (baseline == 2U) {
     uint8_t target_video[VIDEO_STORAGE_BYTES];
     uint8_t control_video[VIDEO_STORAGE_BYTES];
@@ -3598,6 +3730,8 @@ static int verify_snapshot_refusals(void) {
        LF_INVALID_ARGUMENT, 1U},
       {"stopped-wait-native-mismatch",
        SNAPSHOT_MUTATE_STOPPED_WAIT_INCONSISTENT, LF_INVALID_ARGUMENT, 2U},
+      {"stopped-wait-decrement",
+       SNAPSHOT_MUTATE_STOPPED_WAIT_DECREMENT, LF_INVALID_ARGUMENT, 3U},
       {"stopped-wait-domain", SNAPSHOT_MUTATE_STOPPED_WAIT_WITHOUT_STOP,
        LF_INVALID_ARGUMENT, 0U},
       {"native-crc", SNAPSHOT_MUTATE_NATIVE_CRC, LF_INVALID_ARGUMENT, 0U},
