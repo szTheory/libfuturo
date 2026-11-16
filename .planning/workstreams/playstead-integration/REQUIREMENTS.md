@@ -9,9 +9,9 @@
 
 ### Profile and snapshot contract
 
-- [ ] **PROFILE-01**: A host integrator can query snapshot availability for `gabbaboy-dmg-v1` / `gabbaboy-dmg-default`; snapshot operations accept only the selected DMG MBC1 type `$03`, 32 KiB ROM, 8 KiB battery RAM, no-RTC topology, and report unsupported for other loaded content.
-- [ ] **SNAP-01**: After each successful load of the selected cartridge, a host can query the exact opaque snapshot extent and capture it into caller-owned storage; sizing and capture do not advance guest execution, and short capacity leaves the complete destination and machine unchanged.
-- [ ] **SNAP-02**: The public snapshot API restores the selected route only when the LibFuturo build, pinned GabbaBoy source/build, profile/configuration, native state format, content identity and exact bounds match the profile's declared compatibility identity.
+- [x] **PROFILE-01**: A host integrator can query snapshot availability for `gabbaboy-dmg-v1` / `gabbaboy-dmg-default`; snapshot operations accept only the selected DMG MBC1 type `$03`, 32 KiB ROM, 8 KiB battery RAM, no-RTC topology, and report unsupported for other loaded content.
+- [x] **SNAP-01**: After each successful load of the selected cartridge, a host can query the exact opaque snapshot extent and capture it into caller-owned storage; sizing and capture do not advance guest execution, and short capacity leaves the complete destination and machine unchanged.
+- [x] **SNAP-02**: The public snapshot API restores the selected route only when the LibFuturo build, pinned GabbaBoy source/build, profile/configuration, native state format, content identity and exact bounds match the profile's declared compatibility identity.
 - [ ] **SNAP-03**: A valid snapshot captured by a source consumer can be restored by a fresh process using the same qualified build, profile/configuration and exact generated content, then continue to an independent literal checkpoint.
 - [ ] **SNAP-04**: Malformed, truncated, over-limit, wrong-build, wrong-profile, wrong-configuration, or wrong-content snapshots are rejected before publishing outputs or mutating native state, adapter continuation, guest media, or generation; unsupported operations return `LF_UNSUPPORTED` without mutation.
 
@@ -50,9 +50,9 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PROFILE-01 | Phase 9 | Pending |
-| SNAP-01 | Phase 9 | Pending |
-| SNAP-02 | Phase 9 | Pending |
+| PROFILE-01 | Phase 9 | Complete |
+| SNAP-01 | Phase 9 | Complete |
+| SNAP-02 | Phase 9 | Complete |
 | SNAP-03 | Phase 10 | Pending |
 | SNAP-04 | Phase 9 | Pending |
 | SAVE-01 | Phase 10 | Pending |

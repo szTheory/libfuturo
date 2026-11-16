@@ -33,9 +33,9 @@ Phase numbering continues after the completed project's Phase 8. These phase IDs
   3. A matching snapshot restores through the public API only when its LibFuturo build, pinned GabbaBoy source/build, profile/configuration, native state format, content identity, and exact bounds match the declared compatibility identity.
   4. Malformed, truncated, over-limit, wrong-build, wrong-profile, wrong-configuration, and wrong-content snapshots are refused before output publication or mutation of native state, adapter continuation, guest media, or generation; unsupported operations return `LF_UNSUPPORTED` without mutation.
   5. The canonical regression route shows snapshot support remains optional/default-off and preserves existing GabbaBoy DMG battery saves, CGB behavior, other qualified core/profile routes, and unsupported declarations.
-**Plans**: 0/3 plans executed
+**Plans**: 1/3 plans executed
 **Wave 1**
-- [ ] 09-01-PLAN.md
+- [x] 09-01-PLAN.md
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 09-02-PLAN.md
@@ -74,7 +74,7 @@ Phase numbering continues after the completed project's Phase 8. These phase IDs
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 9. Qualified DMG MBC1 Snapshot Contract | 0/3 | Planned | - |
+| 9. Qualified DMG MBC1 Snapshot Contract | 1/3 | In Progress | - |
 | 10. Fresh-Process Restore and Independent Save Revisions | 0/TBD | Not started | - |
 | 11. Relocated Installed Snapshot Qualification | 0/TBD | Not started | - |
 
