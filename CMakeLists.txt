@@ -2045,3 +2045,85 @@ target_link_options(conformance_clear_on_unsupported_load PRIVATE
 target_link_options(conformance_double_guest_units PRIVATE
   -fsanitize=address,undefined
 )
+
+if(BUILD_TESTING AND LIBFUTURO_ENABLE_GABBABOY AND
+   LIBFUTURO_ENABLE_MUHTARI)
+  set(_phase9_snapshot_explicit_tests
+    gabbaboy_feasibility
+    gabbaboy_cumulative_overflow
+    synthetic_tracer
+    synthetic_session
+    synthetic_boundaries
+    nesturbator_session
+    nesturbator_snapshot_replay
+    nesturbator_snapshot_refusals
+    nesturbator_snapshot_oracle_control
+    nesturbator_battery_snapshot_recovery
+    nesturbator_battery_snapshot_oracle_control
+    muhtari_session
+    muhtari_load_refusals
+    muhtari_frame_boundaries
+    muhtari_guest_limit
+  )
+  get_property(_phase9_snapshot_registered_tests DIRECTORY PROPERTY TESTS)
+  foreach(_phase9_test_name IN LISTS _phase9_snapshot_explicit_tests)
+    if(NOT _phase9_test_name IN_LIST _phase9_snapshot_registered_tests)
+      message(FATAL_ERROR
+        "Phase 9 source regression is not registered: ${_phase9_test_name}")
+    endif()
+  endforeach()
+
+  set(_phase9_snapshot_tests ${_phase9_snapshot_explicit_tests})
+  foreach(_phase9_test_name IN LISTS _phase9_snapshot_registered_tests)
+    if(_phase9_test_name MATCHES
+        "^(gabbaboy_source_|gabbaboy_cgb_source_)")
+      list(APPEND _phase9_snapshot_tests "${_phase9_test_name}")
+    endif()
+  endforeach()
+  list(REMOVE_DUPLICATES _phase9_snapshot_tests)
+  list(SORT _phase9_snapshot_tests)
+
+  set(_phase9_snapshot_target_map
+    "${CMAKE_BINARY_DIR}/phase9-source-test-targets.tsv")
+  file(WRITE "${_phase9_snapshot_target_map}" "")
+  foreach(_phase9_test_name IN LISTS _phase9_snapshot_tests)
+    get_property(_phase9_labels TEST "${_phase9_test_name}" PROPERTY LABELS)
+    if(_phase9_labels STREQUAL "_phase9_labels-NOTFOUND")
+      set(_phase9_labels "")
+    endif()
+    list(APPEND _phase9_labels "gabbaboy-snapshot-phase9-regression")
+    list(REMOVE_DUPLICATES _phase9_labels)
+    set_tests_properties("${_phase9_test_name}" PROPERTIES
+      LABELS "${_phase9_labels}")
+
+    if(_phase9_test_name STREQUAL "gabbaboy_feasibility")
+      set(_phase9_target_name gabbaboy_probe)
+    elseif(_phase9_test_name STREQUAL "gabbaboy_cumulative_overflow")
+      set(_phase9_target_name gabbaboy_cumulative_overflow)
+    elseif(_phase9_test_name MATCHES
+        "^(gabbaboy_source_|gabbaboy_cgb_source_)")
+      set(_phase9_target_name gabbaboy_source_consumer)
+    elseif(_phase9_test_name STREQUAL "synthetic_tracer")
+      set(_phase9_target_name synthetic_host)
+    elseif(_phase9_test_name STREQUAL "synthetic_session")
+      set(_phase9_target_name synthetic_session)
+    elseif(_phase9_test_name STREQUAL "synthetic_boundaries")
+      set(_phase9_target_name synthetic_boundaries)
+    elseif(_phase9_test_name MATCHES "^nesturbator_")
+      set(_phase9_target_name nesturbator_session)
+    elseif(_phase9_test_name STREQUAL "muhtari_guest_limit")
+      set(_phase9_target_name muhtari_boundaries)
+    elseif(_phase9_test_name MATCHES "^muhtari_")
+      set(_phase9_target_name muhtari_session)
+    else()
+      message(FATAL_ERROR
+        "Phase 9 CTest '${_phase9_test_name}' has no source target mapping")
+    endif()
+    if(NOT TARGET "${_phase9_target_name}")
+      message(FATAL_ERROR
+        "Phase 9 CTest '${_phase9_test_name}' maps to missing target '${_phase9_target_name}'")
+    endif()
+    file(APPEND "${_phase9_snapshot_target_map}"
+      "${_phase9_test_name}\t${_phase9_target_name}\n")
+  endforeach()
+endif()
