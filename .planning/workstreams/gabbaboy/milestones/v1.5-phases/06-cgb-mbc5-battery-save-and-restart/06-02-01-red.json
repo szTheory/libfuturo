@@ -1,0 +1,13 @@
+{
+  "command": "bash scripts/check-gabbaboy-cgb-mbc5-preflight.sh --source build/gabbaboy && ctest --test-dir build/gabbaboy -R ^gabbaboy_source_cgb_mbc5_(admission|refusals)$ --output-on-failure --timeout 45 --output-junit build/gabbaboy/.planning/workstreams/gabbaboy/phases/06-cgb-mbc5-battery-save-and-restart/06-02-01-red.xml",
+  "exitCode": 8,
+  "output": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"Darwin-cc\"\n\ttests=\"2\"\n\tfailures=\"2\"\n\tdisabled=\"0\"\n\tskipped=\"0\"\n\thostname=\"Mac.cable.rcn.com\"\n\ttime=\"0\"\n\ttimestamp=\"2026-11-15T16:15:24\"\n\t>\n\t<testcase name=\"gabbaboy_source_cgb_mbc5_admission\" classname=\"gabbaboy_source_cgb_mbc5_admission\" time=\"0.0105558\" status=\"fail\">\n\t\t<failure message=\"Failed\"/>\n\t\t<properties>\n\t\t\t<property name=\"cmake_labels\" value=\"gabbaboy-profile\"/>\n\t\t</properties>\n\t\t<system-out>gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass\ngabbaboy_build_id: sha256:42f990ebf09def6e8fb7eccad038caae60f1aed23b050e1222928ba0982c0409\n</system-out>\n\t</testcase>\n\t<testcase name=\"gabbaboy_source_cgb_mbc5_refusals\" classname=\"gabbaboy_source_cgb_mbc5_refusals\" time=\"0.0117505\" status=\"fail\">\n\t\t<failure message=\"Failed\"/>\n\t\t<properties>\n\t\t\t<property name=\"cmake_labels\" value=\"gabbaboy-profile\"/>\n\t\t</properties>\n\t\t<system-out>gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass\ngabbaboy_build_id: sha256:42f990ebf09def6e8fb7eccad038caae60f1aed23b050e1222928ba0982c0409\n</system-out>\n\t</testcase>\n</testsuite>\n",
+  "consoleOutput": "Both focused CTests failed because the consumer returned the generic DMG session success marker instead of the required CGB MBC5 marker. The expected marker assertion is the red target; the fixture/source preflight passed.",
+  "targetTest": "gabbaboy_source_cgb_mbc5_admission",
+  "targetFile": "tests/installed-consumer/gabbaboy_session.c",
+  "expected": "The CGB MBC5 admission test emits the exact accepted native topology and rejected neighboring-topology/compatibility marker.",
+  "actual": "The consumer falls through to the generic DMG session and omits the CGB MBC5 admission marker.",
+  "reportPath": ".planning/workstreams/gabbaboy/phases/06-cgb-mbc5-battery-save-and-restart/06-02-01-red.xml",
+  "runStartedAt": "2026-11-15T21:15:24Z",
+  "reportModifiedAt": "2026-11-15T21:16:35Z"
+}

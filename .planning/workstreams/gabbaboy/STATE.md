@@ -2,44 +2,39 @@
 gsd_state_version: "1.0"
 milestone: v1.5
 milestone_name: GabbaBoy CGB MBC5 Battery-Backed Save Persistence
-current_phase: 6
-current_phase_name: CGB MBC5 Battery Save and Restart; sole phase in v1.5
-current_plan: 3
-status: Executing Plan 06-03
-stopped_at: Completed 06-02-PLAN.md
-last_updated: "2026-11-15T21:55:03Z"
-last_activity: 2026-11-15
-last_activity_desc: Plan 06-02 refusal and recovery controls passed; all eight focused source CGB MBC5 CTests are green
-state_head: c2e188b9f62c04f69909ab5e6b3bf197e7c161f2
+status: Awaiting next milestone
+stopped_at: v1.5 milestone archived — next milestone not selected
+last_updated: "2026-11-16T02:09:19Z"
+last_activity: 2026-11-16
+last_activity_desc: Milestone v1.5 completed and archived
+state_head: 74afa7daa9b46fd1b8b9729b0925c0e1f30f00e5
 progress:
   total_phases: 1
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 4
-  completed_plans: 2
+  completed_plans: 4
+current_phase: 06
 ---
 
 # Project State
 
 ## Project Reference
 
-See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), active [requirements](REQUIREMENTS.md), [roadmap](ROADMAP.md), and [v1.5 research](research/v1.5-cgb-mbc5-battery/SUMMARY.md). v1.4 is [audited and archived](milestones/v1.4-MILESTONE-AUDIT.md); earlier milestones are linked from the roadmap.
+See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), the [roadmap](ROADMAP.md), archived [v1.5 requirements](milestones/v1.5-REQUIREMENTS.md), and [v1.5 research](research/v1.5-cgb-mbc5-battery/SUMMARY.md). v1.5 is [audited and archived](milestones/v1.5-MILESTONE-AUDIT.md); earlier milestones are linked from the roadmap.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing, and failure behavior.
-**Current focus:** v1.5 Phase 6 — CGB MBC5 battery save and restart through public consumers
+**Current focus:** v1.5 is audited and archived without a Git tag or software publication. No next milestone is active.
 
 ## Current Position
 
-Phase: 6 of 6 (CGB MBC5 Battery Save and Restart; sole phase in v1.5)
-Current Plan: 3
-Total Plans in Phase: 4
-Status: Executing Plan 06-03
-Last activity: 2026-11-15 — Plan 06-02 refusal, hostile-save, recovery, and oracle controls passed; Plan 06-03 next
-
-Progress: [█████░░░░░] 50%
+Phase: Milestone v1.5 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-16 — Milestone v1.5 completed and archived
 
 ## Performance Metrics
 
-Plans 06-01 and 06-02 source evidence passed: exact fixture/header and object preflights, the CGB media/save-restart journey, admission/media refusals, hostile-record preservation, pre-rename recovery, and oracle/helper-failure controls. All eight focused source CGB MBC5 CTests passed; see [06-01 summary](phases/06-cgb-mbc5-battery-save-and-restart/06-01-SUMMARY.md) and [06-02 summary](phases/06-cgb-mbc5-battery-save-and-restart/06-02-SUMMARY.md). No v1.5 relocated-installed or canonical qualification has run. The v1.4 local source and relocated-installed route passed; measured timings did not justify a CI topology change. Use short fixture/header/media and changed-consumer compilation preflights before costly native routes. See the [v1.4 audit](milestones/v1.4-MILESTONE-AUDIT.md) for historical evidence and route identity.
+Plans 06-01 through 06-04 are complete. The final local macOS arm64 qualification is bound to fingerprint `885882db8abad9a8af0deaff50cd29e7217a3a7351b180572b5d8fcd30059932`: source and installed CGB MBC5 evidence passed, canonical CTest passed 75/75, all 88 required evidence rows passed, and API 8 passed 17/17. The validation, security, code review, and goal verifier gates passed. See the [qualification](milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-QUALIFICATION.md), [verification](milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-VERIFICATION.md), [security audit](milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-SECURITY.md), and [milestone audit](milestones/v1.5-MILESTONE-AUDIT.md). Earlier restricted-context sandbox failures are retained as historical evidence; the native host-shell route passed the required per-process denial controls. Docker and a VM were not used. The v1.4 local source and relocated-installed route passed; measured timings did not justify a CI topology change. See the [v1.4 audit](milestones/v1.4-MILESTONE-AUDIT.md) for historical evidence and route identity.
 
 On 2026-11-15 the maintainer authorized one current-source `sh tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5` after an earlier downstream build failed because its staged source lacked the MBC5 fixture header. The current relocation script stages and checks both MBC5 headers; the one rerun passed the media and fresh-process save/restore cases with checkout/build reads denied. It ran at HEAD `c4a7261aed3dc416d040de4f29515c47714e79ea`, worktree fingerprint `sha256:c68833ce417edbfff8d7bc1112aaa27fa22a7426eb12323bfbdcb04fa1511879`. This is supplemental DMG MBC5 harness evidence only; it is not v1.5 CGB MBC5 qualification and does not reopen the archived v1.4 route.
 
@@ -47,7 +42,7 @@ On 2026-11-15 the maintainer authorized one current-source `sh tests/installed-c
 |-------|-------|--------|
 | 4 | 4/4 | Complete |
 | 5 | 6/6 | Complete; audit passed and archived |
-| 6 | 2/4 | Plans 06-01 and 06-02 source qualification complete; Plan 06-03 installed-consumer qualification in progress |
+| 6 | 4/4 | Complete; current-source local qualification and phase verification passed |
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
@@ -60,6 +55,8 @@ On 2026-11-15 the maintainer authorized one current-source `sh tests/installed-c
 | Phase 05 P06 | Duration not tracked; one later canonical route passed | 1 task | qualification and support-link evidence |
 | Phase 06 P01 | 22m 37s | 2 tasks | 9 files |
 | Phase 06 P02 | 40m | 2 tasks | 6 files |
+| Phase 06 P03 | Duration not tracked; focused installed CGB MBC5 cases passed | 2 tasks | scoped installed route and evidence controls |
+| Phase 06 P04 | Duration not tracked; 2/2 tasks complete | 2 tasks | support contract, repaired package staging, current-source qualification, reviews |
 
 ## Accumulated Context
 
@@ -79,7 +76,7 @@ None recorded.
 
 ### Blockers/Concerns
 
-No unrelated external gate blocks Phase 6. The exact source CGB MBC5 journey, neighboring-topology and invalid-media refusals, hostile-record preservation, and controlled replacement recovery passed in Plans 06-01 and 06-02. Relocated-installed isolation, paired report validation, support-contract review, and final canonical qualification remain pending. The shared worktree is dirty; preserve unrelated edits and treat uncommitted consumer/fixture/build/document changes as unverified inputs rather than v1.5 evidence.
+No active Phase 6 blocker remains. The earlier sandbox failure and staging repair are preserved in [06-QUALIFICATION.md](milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-QUALIFICATION.md); the final exact-source native macOS route passed. Scope limits remain explicit: no qualification for other cartridge topologies, hosted CI, hardware, other platforms, game-level compatibility, or crash/power-loss durability. The shared worktree remains dirty and uncommitted; unrelated edits and retained failure scratch were preserved.
 
 ## Deferred Items
 
@@ -91,13 +88,14 @@ No unrelated external gate blocks Phase 6. The exact source CGB MBC5 journey, ne
 
 ## Session Continuity
 
-Last session: 2026-11-15T21:55:03Z
-Stopped at: Completed 06-02-PLAN.md; Plan 06-03 is next
-Resume file: phases/06-cgb-mbc5-battery-save-and-restart/06-03-PLAN.md
-**Next actor:** Agent continuing the authorized rolling work
-**Next command:** $gsd-execute-phase 6 --ws gabbaboy — continue with staged relocated-installed qualification in Plan 06-03
-**Context durability:** v1.4 archives, v1.5 research, requirements, roadmap, and this position are preserved under the workstream. The shared worktree remains dirty and unrelated edits are preserved.
+Last session: 2026-11-16T02:09:19Z
+Stopped at: v1.5 milestone archived; next milestone not selected
+Resume file: ../../PRODUCT-ROADMAP.md
+**Next actor:** GSD orchestrator; select the next in-scope GabbaBoy milestone from the rolling product roadmap.
+**Next command:** $gsd-new-milestone --ws gabbaboy — select the next outcome, define its requirements, and establish its roadmap.
+**Context durability:** The audit, qualification, plan summaries, archived requirements, and roadmap are preserved in this workstream. The shared source worktree remains dirty and uncommitted; unrelated edits and failure scratch remain preserved.
 
 ## Operator Next Steps
 
-- Continue the reviewed Plan 06-03 installed-consumer and paired-evidence work; keep unrelated external gates local to their owning workstreams.
+
+- Select the next milestone from the rolling product roadmap. No additional Phase 6 checks are pending; v1.5 did not create a Git tag or software release.

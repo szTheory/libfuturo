@@ -1,0 +1,9 @@
+{
+  "workflow": {
+    "_auto_chain_active": false,
+    "use_worktrees": false
+  },
+  "git": {
+    "create_tag": false
+  }
+}

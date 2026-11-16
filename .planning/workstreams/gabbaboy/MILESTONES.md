@@ -1,5 +1,25 @@
 # GabbaBoy Core Profile Milestones
 
+## v1.5 GabbaBoy CGB MBC5 Battery-Backed Save Persistence (Completed: 2026-11-15)
+
+**Delivered:** Bounded host-owned battery save and fresh-process restore for one generated native-CGB MBC5 cartridge profile.
+
+**Phases completed:** 1 phase, 4 plans, 8 tasks
+
+**Key accomplishments:**
+- Added native CGB MBC5 battery media with an independent 8 KiB oracle and source-consumer save/restart journey.
+- Added topology, media, and save refusal matrices; a controlled replacement failure preserves the previous save for fresh-process recovery.
+- Qualified the relocated installed consumer under checkout/build denial and bound reports to exact source, core, fixture, package, and consumer identities.
+- Passed the canonical CTest and required-evidence routes plus sequential Muhtari API 8 compatibility; support wording records the tested boundary.
+
+**Qualification:** Local macOS arm64 only, for the generated `$1B` / 32 KiB ROM / 8 KiB RAM fixture. See the [audit](milestones/v1.5-MILESTONE-AUDIT.md) and archived [phase evidence](milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/).
+
+**Git range:** `c4a7261` → `74afa7d` changed 16 tracked files (+1,520/−92) in the committed implementation slice. Final qualification also used the dirty worktree snapshot recorded in the audit. No software release, tag, or publication was produced.
+
+**What's next:** Select the next milestone from the rolling product roadmap; subsequent GabbaBoy phase numbering starts at 7.
+
+---
+
 ## v1.4 GabbaBoy CGB Profile Current-Baseline Requalification (Shipped: 2026-11-15)
 
 **Phases completed:** 1 phases, 6 plans, 13 tasks
