@@ -2074,11 +2074,24 @@ static int snapshot_stopped_step_after_frame(lf_instance *instance,
   int16_t audio[AUDIO_STORAGE_SAMPLES];
   reset_io(video, audio);
   lf_run_result result = {.struct_size = sizeof(result)};
-  return advance_with_limits(instance, 1U, video, VIDEO_CAPACITY, VIDEO_STRIDE,
-                             audio, AUDIO_CAPACITY_SAMPLES, &result) == LF_OK &&
-         result.actual_units == 0U && result.cumulative_units == frame &&
-         result.video_valid == 0U && result.audio_valid == 0U &&
-         result.stop_reason == LF_STOP_CORE_HALTED;
+  if (advance_with_limits(instance, 1U, video, VIDEO_CAPACITY, VIDEO_STRIDE,
+                          audio, AUDIO_CAPACITY_SAMPLES, &result) != LF_OK ||
+      result.actual_units != 0U || result.cumulative_units != frame ||
+      result.video_valid != 0U || result.audio_valid != 0U ||
+      result.stop_reason != LF_STOP_CORE_HALTED) {
+    return 0;
+  }
+  for (size_t index = 0U; index < VIDEO_STORAGE_BYTES; ++index) {
+    if (video[index] != VIDEO_SENTINEL) {
+      return 0;
+    }
+  }
+  for (size_t index = 0U; index < AUDIO_STORAGE_SAMPLES; ++index) {
+    if (audio[index] != AUDIO_SENTINEL) {
+      return 0;
+    }
+  }
+  return 1;
 }
 
 static int snapshot_stopped_wake(lf_instance *instance, uint8_t *video,
