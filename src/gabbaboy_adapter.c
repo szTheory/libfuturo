@@ -927,13 +927,19 @@ static lf_status map_snapshot_load_error(gbb_error error);
 
 static lf_status snapshot_validate_native_timing(
     lf_gabbaboy_state *state, const uint8_t *native_payload,
-    size_t native_bytes, int has_frame, uint64_t last_frame_generation,
-    uint64_t last_frame_completion, uint64_t stopped_wait) {
+    size_t native_bytes, int has_frame, int stopped,
+    uint64_t cumulative_frames, uint64_t instruction_debt,
+    uint64_t last_frame_generation, uint64_t last_frame_completion,
+    uint64_t stopped_wait, uint32_t pending_buttons,
+    uint32_t delivered_buttons, uint32_t flags) {
   gbb_instance *candidate = NULL;
+  lf_gabbaboy_frame *candidate_video = NULL;
+  gbb_audio_frame *candidate_audio = NULL;
+  uint8_t *probe_video = NULL;
+  int16_t *probe_audio = NULL;
   gbb_error core_error = GBB_OK;
   gbb_input_clock clock = {.struct_size = GBB_INPUT_CLOCK_SIZE_V1};
   gbb_frame_info frame_info = {0};
-  uint8_t frame[LF_GABBABOY_VIDEO_EXTENT];
   uint64_t elapsed_after_frame = 0U;
   lf_status status = LF_INVALID_ARGUMENT;
   if (state == NULL || state->snapshot_rom == NULL ||
@@ -943,6 +949,12 @@ static lf_status snapshot_validate_native_timing(
   core_error = gbb_create(GBB_PROFILE_DMG_CPU_B, &candidate);
   if (core_error != GBB_OK) {
     return map_core_error(core_error);
+  }
+  candidate_video = (lf_gabbaboy_frame *)state->allocate(
+      state->allocator_context, sizeof(*candidate_video));
+  if (candidate_video == NULL) {
+    status = LF_RESOURCE_EXHAUSTED;
+    goto cleanup;
   }
   core_error = gbb_load_rom(candidate, state->snapshot_rom,
                             LF_GABBABOY_ROM_BYTES);
@@ -960,7 +972,8 @@ static lf_status snapshot_validate_native_timing(
     status = map_core_error(core_error);
     goto cleanup;
   }
-  core_error = gbb_copy_frame(candidate, frame, sizeof(frame),
+  core_error = gbb_copy_frame(candidate, candidate_video->index8,
+                              sizeof(candidate_video->index8),
                               LF_GABBABOY_VIDEO_WIDTH, &frame_info);
   if (has_frame != 0) {
     if (core_error != GBB_OK ||
@@ -984,10 +997,92 @@ static lf_status snapshot_validate_native_timing(
   if (stopped_wait > elapsed_after_frame) {
     goto cleanup;
   }
+  if (stopped != 0 && has_frame != 0) {
+    lf_gabbaboy_state candidate_state = *state;
+    lf_run_request probe_request = {0};
+    lf_run_result probe_result = {.struct_size = sizeof(probe_result)};
+    uint32_t wake_button = 1U;
+    candidate_audio = (gbb_audio_frame *)state->allocate(
+        state->allocator_context,
+        (size_t)LF_GABBABOY_MAX_NATIVE_AUDIO_FRAMES *
+            sizeof(*candidate_audio));
+    probe_video = (uint8_t *)state->allocate(
+        state->allocator_context, LF_GABBABOY_VIDEO_EXTENT);
+    probe_audio = (int16_t *)state->allocate(
+        state->allocator_context,
+        LF_GABBABOY_MAX_AUDIO_SAMPLES * sizeof(*probe_audio));
+    if (candidate_audio == NULL || probe_video == NULL ||
+        probe_audio == NULL) {
+      status = LF_RESOURCE_EXHAUSTED;
+      goto cleanup;
+    }
+    candidate_state.core = candidate;
+    candidate_state.native_video = candidate_video;
+    candidate_state.native_audio = candidate_audio;
+    candidate_state.cumulative_frames = cumulative_frames;
+    candidate_state.instruction_debt = instruction_debt;
+    candidate_state.last_frame_generation = last_frame_generation;
+    candidate_state.last_frame_completion_half_dots =
+        last_frame_completion;
+    candidate_state.stopped_wait_half_dots = stopped_wait;
+    candidate_state.pending_buttons = pending_buttons;
+    candidate_state.delivered_buttons = delivered_buttons;
+    candidate_state.positive_advance_started =
+        (flags & LF_GABBABOY_SNAPSHOT_FLAG_POSITIVE_ADVANCE) != 0U;
+    candidate_state.has_frame = has_frame;
+    candidate_state.stopped = stopped;
+    while (wake_button <= LF_GABBABOY_INPUT_MASK &&
+           (delivered_buttons & wake_button) != 0U) {
+      wake_button <<= 1U;
+    }
+    probe_request = (lf_run_request){
+        .struct_size = sizeof(probe_request),
+        .work_units = 1U,
+        .video_data = probe_video,
+        .video_capacity_bytes = LF_GABBABOY_VIDEO_EXTENT,
+        .video_stride_bytes = LF_GABBABOY_VIDEO_WIDTH,
+        .audio_data = probe_audio,
+        .audio_capacity_samples = LF_GABBABOY_MAX_AUDIO_SAMPLES,
+    };
+    if (wake_button > LF_GABBABOY_INPUT_MASK) {
+      candidate_state.pending_buttons = 0U;
+      status = lf_gabbaboy_advance(&candidate_state, &probe_request,
+                                   &probe_result);
+      if (status != LF_OK || candidate_state.stopped == 0 ||
+          probe_result.actual_units != 0U) {
+        goto cleanup;
+      }
+      candidate_state.pending_buttons = 1U;
+      probe_result.struct_size = sizeof(probe_result);
+    } else {
+      candidate_state.pending_buttons = delivered_buttons | wake_button;
+    }
+    status = lf_gabbaboy_advance(&candidate_state, &probe_request,
+                                 &probe_result);
+    if (status != LF_OK || probe_result.actual_units != 1U) {
+      if (status != LF_RESOURCE_EXHAUSTED &&
+          status != LF_LIMIT_EXCEEDED) {
+        status = LF_INVALID_ARGUMENT;
+      }
+      goto cleanup;
+    }
+  }
   status = LF_OK;
 
 cleanup:
   gbb_destroy(candidate);
+  if (candidate_video != NULL) {
+    state->deallocate(state->allocator_context, candidate_video);
+  }
+  if (candidate_audio != NULL) {
+    state->deallocate(state->allocator_context, candidate_audio);
+  }
+  if (probe_video != NULL) {
+    state->deallocate(state->allocator_context, probe_video);
+  }
+  if (probe_audio != NULL) {
+    state->deallocate(state->allocator_context, probe_audio);
+  }
   return status;
 }
 
@@ -1214,7 +1309,10 @@ lf_status lf_gabbaboy_restore_snapshot(lf_gabbaboy_state *state,
       state, source + LF_GABBABOY_SNAPSHOT_HEADER_BYTES,
       encoded_native_bytes,
       (flags & LF_GABBABOY_SNAPSHOT_FLAG_HAS_FRAME) != 0U,
-      last_frame_generation, last_frame_completion, stopped_wait);
+      (flags & LF_GABBABOY_SNAPSHOT_FLAG_STOPPED) != 0U,
+      cumulative_frames, instruction_debt, last_frame_generation,
+      last_frame_completion, stopped_wait, pending_buttons,
+      delivered_buttons, flags);
   if (status != LF_OK) {
     return status;
   }
