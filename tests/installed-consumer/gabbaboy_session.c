@@ -3086,6 +3086,92 @@ static int snapshot_test_advance_literal_pair(lf_instance *target,
   return 1;
 }
 
+static int snapshot_test_advance_vblank_pair(lf_instance *target,
+                                             lf_instance *control,
+                                             uint64_t frame,
+                                             lf_stop_reason stop_reason) {
+  uint8_t target_video[VIDEO_STORAGE_BYTES];
+  uint8_t control_video[VIDEO_STORAGE_BYTES];
+  int16_t target_audio[AUDIO_STORAGE_SAMPLES];
+  int16_t control_audio[AUDIO_STORAGE_SAMPLES];
+  lf_run_result target_result = {.struct_size = sizeof(target_result)};
+  lf_run_result control_result = {.struct_size = sizeof(control_result)};
+  reset_io(target_video, target_audio);
+  reset_io(control_video, control_audio);
+  const lf_status target_status = advance_with_limits(
+      target, 1U, target_video, VIDEO_CAPACITY, VIDEO_STRIDE, target_audio,
+      AUDIO_CAPACITY_SAMPLES, &target_result);
+  const lf_status control_status = advance_with_limits(
+      control, 1U, control_video, VIDEO_CAPACITY, VIDEO_STRIDE, control_audio,
+      AUDIO_CAPACITY_SAMPLES, &control_result);
+  if (target_status != LF_OK || control_status != LF_OK ||
+      target_result.requested_units != 1U ||
+      control_result.requested_units != 1U ||
+      target_result.actual_units != 1U || control_result.actual_units != 1U ||
+      target_result.overshoot_units != 0U ||
+      control_result.overshoot_units != 0U ||
+      target_result.cumulative_units != frame ||
+      control_result.cumulative_units != frame ||
+      target_result.sampled_buttons != 0U ||
+      control_result.sampled_buttons != 0U ||
+      target_result.video_valid != 1U || control_result.video_valid != 1U ||
+      target_result.audio_valid != 1U || control_result.audio_valid != 1U ||
+      target_result.stop_reason != stop_reason ||
+      control_result.stop_reason != stop_reason ||
+      target_result.video_format != LF_VIDEO_INDEX8 ||
+      control_result.video_format != LF_VIDEO_INDEX8 ||
+      target_result.video_extent_bytes != VIDEO_REQUIRED_EXTENT ||
+      control_result.video_extent_bytes != VIDEO_REQUIRED_EXTENT ||
+      target_result.audio_produced_samples == 0U ||
+      target_result.audio_produced_samples > AUDIO_CAPACITY_SAMPLES ||
+      target_result.audio_produced_samples % 2U != 0U ||
+      target_result.audio_produced_samples !=
+          control_result.audio_produced_samples ||
+      !snapshot_test_run_results_equal(&target_result, &control_result) ||
+      memcmp(target_video, control_video, sizeof(target_video)) != 0 ||
+      memcmp(target_audio, control_audio, sizeof(target_audio)) != 0) {
+    (void)fprintf(stderr,
+                  "snapshot_vblank_stop_detail: status=%d,%d frame=%llu,%llu expected=%llu stop=%d,%d expected-stop=%d samples=%zu,%zu\n",
+                  (int)target_status, (int)control_status,
+                  (unsigned long long)target_result.cumulative_units,
+                  (unsigned long long)control_result.cumulative_units,
+                  (unsigned long long)frame,
+                  (int)target_result.stop_reason,
+                  (int)control_result.stop_reason, (int)stop_reason,
+                  target_result.audio_produced_samples,
+                  control_result.audio_produced_samples);
+    return 0;
+  }
+  for (size_t row = 0U; row < LF_GABBABOY_EXPECTED_FRAME_HEIGHT; ++row) {
+    for (size_t column = LF_GABBABOY_EXPECTED_FRAME_WIDTH;
+         column < VIDEO_STRIDE; ++column) {
+      if (target_video[row * (size_t)VIDEO_STRIDE + column] !=
+          VIDEO_SENTINEL) {
+        return 0;
+      }
+    }
+  }
+  for (size_t index = VIDEO_REQUIRED_EXTENT;
+       index < sizeof(target_video); ++index) {
+    if (target_video[index] != VIDEO_SENTINEL) {
+      return 0;
+    }
+  }
+  for (size_t index = target_result.audio_produced_samples;
+       index < AUDIO_CAPACITY_SAMPLES; ++index) {
+    if (target_audio[index] != AUDIO_SENTINEL) {
+      return 0;
+    }
+  }
+  for (size_t index = AUDIO_CAPACITY_SAMPLES;
+       index < AUDIO_STORAGE_SAMPLES; ++index) {
+    if (target_audio[index] != AUDIO_SENTINEL) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
 static int snapshot_test_apply_mutation(uint8_t *snapshot,
                                         size_t snapshot_bytes,
                                         snapshot_refusal_mutation mutation,
@@ -3304,6 +3390,35 @@ static size_t snapshot_test_build_frame_stop_fixture(
   return rom_bytes;
 }
 
+static size_t snapshot_test_build_vblank_stop_fixture(uint8_t *rom,
+                                                      size_t capacity) {
+  static const uint8_t vblank_stop_program[] = {
+      0x3EU, 0x91U,             /* LCD on */
+      0xE0U, 0x40U,
+      0xF0U, 0x44U,             /* wait for the first VBlank */
+      0xFEU, 0x90U,
+      0x20U, 0xFAU,
+      0xF0U, 0x44U,             /* leave that VBlank */
+      0xFEU, 0x90U,
+      0x28U, 0xFAU,
+      0xF0U, 0x44U,             /* wait for the next VBlank */
+      0xFEU, 0x90U,
+      0x20U, 0xFAU,
+      0x10U, 0x00U,             /* STOP just after publishing the frame */
+      0x3EU, 0x91U, 0xE0U, 0x40U, /* resume with the established stop marker */
+      0x00U, 0x00U, 0x00U, 0x00U,
+      0x18U, 0xFEU,
+  };
+  const size_t rom_bytes =
+      lf_build_gabbaboy_snapshot_stop_fixture(rom, capacity);
+  if (rom_bytes != (size_t)LF_GABBABOY_FIXTURE_ROM_BYTES ||
+      sizeof(vblank_stop_program) > rom_bytes - 0x0185U) {
+    return 0U;
+  }
+  memcpy(rom + 0x0185U, vblank_stop_program, sizeof(vblank_stop_program));
+  return rom_bytes;
+}
+
 static int snapshot_test_prepare_pair(unsigned int baseline,
                                      uint8_t rom[LF_GABBABOY_FIXTURE_ROM_BYTES],
                                      lf_instance **target_out,
@@ -3386,19 +3501,23 @@ static int snapshot_test_prepare_pair(unsigned int baseline,
 static int snapshot_test_continue_pair(unsigned int baseline,
                                       lf_instance *target,
                                       lf_instance *control) {
-  if (baseline == 3U) {
+  if (baseline == 3U || baseline == 4U) {
     uint8_t target_video[VIDEO_STORAGE_BYTES];
     uint8_t control_video[VIDEO_STORAGE_BYTES];
     int16_t target_audio[AUDIO_STORAGE_SAMPLES];
     int16_t control_audio[AUDIO_STORAGE_SAMPLES];
     lf_run_result target_result = {.struct_size = sizeof(target_result)};
     lf_run_result control_result = {.struct_size = sizeof(control_result)};
+    const uint64_t stopped_frame = baseline == 3U ? 1U : 2U;
     return snapshot_stopped_wake_after_frame(
-               target, 1U, target_video, target_audio, &target_result) &&
+               target, stopped_frame, target_video, target_audio,
+               &target_result) &&
            snapshot_stopped_wake_after_frame(
-               control, 1U, control_video, control_audio, &control_result) &&
-           target_result.cumulative_units == 2U &&
-           control_result.cumulative_units == 2U &&
+               control, stopped_frame, control_video, control_audio,
+               &control_result) &&
+           snapshot_test_run_results_equal(&target_result, &control_result) &&
+           target_result.cumulative_units == stopped_frame + 1U &&
+           control_result.cumulative_units == stopped_frame + 1U &&
            target_result.audio_produced_samples ==
                control_result.audio_produced_samples &&
            memcmp(target_video, control_video, sizeof(target_video)) == 0 &&
@@ -3448,6 +3567,88 @@ static int snapshot_test_continue_pair(unsigned int baseline,
                  ? LF_GABBABOY_EXPECTED_SNAPSHOT_REPLAY_AUDIO_FRAMES
                  : LF_GABBABOY_EXPECTED_SECOND_AUDIO_FRAMES,
              SNAPSHOT_IMAGE_INPUT_A);
+}
+
+static int snapshot_test_vblank_stop_snapshot(void) {
+  uint8_t rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  uint8_t *target_snapshot = NULL;
+  uint8_t *control_snapshot = NULL;
+  uint8_t *restored_snapshot = NULL;
+  lf_instance *target = NULL;
+  lf_instance *control = NULL;
+  const size_t snapshot_bytes =
+      LF_GABBABOY_EXPECTED_SNAPSHOT_TOTAL_BYTES;
+  const size_t rom_bytes =
+      snapshot_test_build_vblank_stop_fixture(rom, sizeof(rom));
+  const char *failure_stage = "fixture";
+  int okay = 0;
+  if (rom_bytes != sizeof(rom) || !open_session(rom, rom_bytes, &target) ||
+      !open_session(rom, rom_bytes, &control)) {
+    goto cleanup;
+  }
+  failure_stage = "initial-vblank";
+  if (!snapshot_set_buttons(target, 0U) ||
+      !snapshot_set_buttons(control, 0U) ||
+      !snapshot_test_advance_vblank_pair(target, control, 1U,
+                                         LF_STOP_BUDGET_REACHED)) {
+    goto cleanup;
+  }
+  failure_stage = "vblank-stop";
+  if (!snapshot_test_advance_vblank_pair(target, control, 2U,
+                                         LF_STOP_CORE_HALTED) ||
+      !snapshot_test_media_is_erased(target, 0U) ||
+      !snapshot_test_media_is_erased(control, 0U)) {
+    goto cleanup;
+  }
+  failure_stage = "capture-baseline";
+  target_snapshot = (uint8_t *)malloc(snapshot_bytes);
+  control_snapshot = (uint8_t *)malloc(snapshot_bytes);
+  restored_snapshot = (uint8_t *)malloc(snapshot_bytes);
+  if (target_snapshot == NULL || control_snapshot == NULL ||
+      restored_snapshot == NULL ||
+      !snapshot_set_buttons(target, 1U) ||
+      !snapshot_set_buttons(control, 1U) ||
+      !snapshot_test_capture(target, target_snapshot, snapshot_bytes) ||
+      !snapshot_test_capture(control, control_snapshot, snapshot_bytes) ||
+      memcmp(target_snapshot, control_snapshot, snapshot_bytes) != 0) {
+    goto cleanup;
+  }
+  failure_stage = "self-restore";
+  const lf_status self_restore_status =
+      lf_restore_snapshot(target, target_snapshot, snapshot_bytes);
+  if (self_restore_status != LF_OK) {
+    (void)fprintf(stderr,
+                  "snapshot_vblank_stop_restore_status: status=%d\n",
+                  (int)self_restore_status);
+    goto cleanup;
+  }
+  if (!snapshot_test_capture(target, restored_snapshot, snapshot_bytes) ||
+      memcmp(target_snapshot, restored_snapshot, snapshot_bytes) != 0 ||
+      !snapshot_test_media_is_erased(target, 0U)) {
+    goto cleanup;
+  }
+  failure_stage = "continuation";
+  if (!snapshot_test_continue_pair(4U, target, control) ||
+      !snapshot_test_media_is_erased(target, 0U) ||
+      !snapshot_test_media_is_erased(control, 0U)) {
+    goto cleanup;
+  }
+  okay = 1;
+
+cleanup:
+  free(target_snapshot);
+  free(control_snapshot);
+  free(restored_snapshot);
+  (void)lf_destroy(&target);
+  (void)lf_destroy(&control);
+  if (okay == 0) {
+    (void)fprintf(stderr,
+                  "snapshot_vblank_stop_failure: stage=%s\n",
+                  failure_stage);
+    return 0;
+  }
+  (void)printf("gabbaboy_source_snapshot_vblank_stop: frame=2 self-restore=exact continuation=control media=preserved result=pass\n");
+  return 1;
 }
 
 static int snapshot_test_public_arguments(void);
@@ -3754,6 +3955,9 @@ static int verify_snapshot_refusals(void) {
           sizeof(alternate_rom);
   if (!okay) {
     return fail("snapshot-refusals assertion: generated selected fixtures were unavailable");
+  }
+  if (!snapshot_test_vblank_stop_snapshot()) {
+    return EXIT_FAILURE;
   }
   /* The mutation is outside the executed diagnostic program and header. The
    * public loader still validates and hashes the complete 32 KiB ROM. */

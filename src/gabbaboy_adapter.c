@@ -1549,6 +1549,79 @@ lf_status lf_gabbaboy_advance(lf_gabbaboy_state *state,
       state->stopped_wait_half_dots += core_result.consumed_half_dots;
     }
     state->stopped = 1;
+    memset(state->native_video, 0, sizeof(*state->native_video));
+    frame_info = (gbb_frame_info){0};
+    if (state->cgb_profile != 0) {
+      core_error = gbb_copy_frame_rgb555(
+          state->core, state->native_video->rgb555,
+          sizeof(state->native_video->rgb555),
+          (size_t)LF_GABBABOY_VIDEO_WIDTH * sizeof(uint16_t), &frame_info);
+    } else {
+      core_error = gbb_copy_frame(state->core, state->native_video->index8,
+                                  sizeof(state->native_video->index8),
+                                  (size_t)LF_GABBABOY_VIDEO_WIDTH,
+                                  &frame_info);
+    }
+    if (core_error == GBB_OK) {
+      int frame_completed = 0;
+      if (frame_info.width != LF_GABBABOY_VIDEO_WIDTH ||
+          frame_info.height != LF_GABBABOY_VIDEO_HEIGHT ||
+          frame_info.generation == 0U) {
+        return LF_UNSUPPORTED;
+      }
+      if (state->has_frame == 0) {
+        if (frame_info.generation != 1U) {
+          return LF_UNSUPPORTED;
+        }
+        frame_completed = 1;
+      } else if (frame_info.generation == state->last_frame_generation) {
+        if (frame_info.completion_half_dots !=
+            state->last_frame_completion_half_dots) {
+          return LF_UNSUPPORTED;
+        }
+      } else {
+        if (frame_info.generation != state->last_frame_generation + 1U ||
+            state->stopped_wait_half_dots >
+                UINT64_MAX - LF_GABBABOY_FRAME_HALF_DOTS) {
+          return LF_UNSUPPORTED;
+        }
+        expected_frame_delta = LF_GABBABOY_FRAME_HALF_DOTS +
+                               state->stopped_wait_half_dots;
+        if (frame_info.completion_half_dots <=
+                state->last_frame_completion_half_dots ||
+            frame_info.completion_half_dots -
+                    state->last_frame_completion_half_dots !=
+                expected_frame_delta) {
+          return LF_UNSUPPORTED;
+        }
+        frame_completed = 1;
+      }
+      if (frame_completed != 0) {
+        if (state->cumulative_frames == UINT64_MAX ||
+            (state->cgb_profile != 0 && !rgb555_frame_is_valid(state))) {
+          return state->cumulative_frames == UINT64_MAX ? LF_LIMIT_EXCEEDED
+                                                         : LF_UNSUPPORTED;
+        }
+        copy_completed_outputs(state, request, audio_frame_count);
+        state->last_frame_generation = frame_info.generation;
+        state->last_frame_completion_half_dots =
+            frame_info.completion_half_dots;
+        state->stopped_wait_half_dots = 0U;
+        state->has_frame = 1;
+        state->cumulative_frames += 1U;
+        out->actual_units = 1U;
+        out->overshoot_units = 0U;
+        out->sampled_buttons = state->pending_buttons;
+        out->video_valid = 1U;
+        out->audio_valid = 1U;
+        out->cumulative_units = state->cumulative_frames;
+        out->video_extent_bytes = video_extent_bytes;
+        out->audio_produced_samples = audio_frame_count * 2U;
+      }
+    } else if (core_error != GBB_FRAME_NOT_READY || state->has_frame != 0) {
+      return core_error == GBB_FRAME_NOT_READY ? LF_UNSUPPORTED
+                                                : map_core_error(core_error);
+    }
     out->stop_reason = LF_STOP_CORE_HALTED;
     return LF_OK;
   }
