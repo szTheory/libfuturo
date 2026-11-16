@@ -63,4 +63,4 @@
 | DOC-01 | Phase 11 | Pending |
 | ADOPT-01 | Phase 11 | Pending |
 
-**Coverage:** 12/12 requirements mapped exactly once; none accepted as implemented yet. Roadmap structure awaits orchestrator review.
+**Coverage:** 12/12 requirements mapped exactly once; none accepted as implemented yet. The roadmap is approved; requirement acceptance remains pending execution and verification.
