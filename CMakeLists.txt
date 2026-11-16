@@ -833,6 +833,13 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_session: source=${_gabbaboy_verified_revision} profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
     TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_source_snapshot_replay
+    gabbaboy_source_consumer --snapshot-replay)
+  set_tests_properties(gabbaboy_source_snapshot_replay PROPERTIES
+    LABELS "gabbaboy-snapshot"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_snapshot_replay: capability=default,null unloaded=invalid frame=2,3 restore=continuation media-generation=changed-once,identical-stable result=pass"
+    TIMEOUT 30)
   add_required_consumer_test(gabbaboy_source_battery_media
     gabbaboy_source_consumer --battery-media)
   set_tests_properties(gabbaboy_source_battery_media PROPERTIES
