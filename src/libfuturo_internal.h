@@ -128,6 +128,14 @@ lf_status lf_gabbaboy_import_media(lf_gabbaboy_state *state,
                                    const char *identity,
                                    const uint8_t *source,
                                    size_t extent_bytes);
+lf_status lf_gabbaboy_get_snapshot_size(lf_gabbaboy_state *state,
+                                        size_t *required_bytes);
+lf_status lf_gabbaboy_capture_snapshot(lf_gabbaboy_state *state,
+                                       uint8_t *destination,
+                                       size_t capacity_bytes);
+lf_status lf_gabbaboy_restore_snapshot(lf_gabbaboy_state *state,
+                                       const uint8_t *source,
+                                       size_t extent_bytes);
 #if defined(LF_GABBABOY_TESTING)
 void lf_gabbaboy_set_cumulative_frames_for_testing(
     lf_gabbaboy_state *state, uint64_t cumulative_frames);

@@ -152,7 +152,7 @@ static int profile_matches(const lf_profile *profile) {
          profile->core_id != NULL && strcmp(profile->core_id, "gabbaboy") == 0 &&
          profile->build_id != NULL && strncmp(profile->build_id, "sha256:", 7U) == 0 &&
          strlen(profile->build_id) == 71U &&
-         profile->api_revision == 1U && profile->behavior_revision == 3U &&
+         profile->api_revision == 1U && profile->behavior_revision == 4U &&
          profile->input_mask == UINT32_C(0xFF) &&
          profile->max_work_units == 1U &&
          profile->max_guest_units == UINT32_MAX &&
@@ -190,7 +190,6 @@ static int capabilities_match(const char *profile_id,
       LF_CAP_AUDIO,
   };
   static const lf_capability unsupported[] = {
-      LF_CAP_SNAPSHOT,
       LF_CAP_HARDWARE_VIDEO,
       LF_CAP_CONCURRENT_USE,
   };
@@ -212,6 +211,16 @@ static int capabilities_match(const char *profile_id,
         value != 0U) {
       return 0;
     }
+  }
+  value = 1U;
+  const int snapshot_supported =
+      strcmp(profile_id, "gabbaboy-dmg-v1") == 0;
+  const lf_status snapshot_status = lf_get_capability(
+      profile_id, configuration_id, LF_CAP_SNAPSHOT, &value);
+  if (snapshot_status !=
+          (snapshot_supported != 0 ? LF_OK : LF_UNSUPPORTED) ||
+      value != (snapshot_supported != 0 ? 1U : 0U)) {
+    return 0;
   }
   value = media_copy_supported != 0 ? 0U : 1U;
   const lf_status media_status = lf_get_capability(
@@ -2025,7 +2034,7 @@ static int verify_battery_media(void) {
     return fail("battery-media assertion: DMG profile must advertise caller-owned media copy");
   }
   if (lf_get_profile("gabbaboy-dmg-v1", NULL, &profile) != LF_OK ||
-      profile.behavior_revision != 3U || profile.media_extent_bytes != 0U) {
+      profile.behavior_revision != 4U || profile.media_extent_bytes != 0U) {
     return fail("battery-media assertion: content-dependent profile extent and revision differ");
   }
   if (lf_build_gabbaboy_battery_fixture(rom, sizeof(rom)) != sizeof(rom) ||
