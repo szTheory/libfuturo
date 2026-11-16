@@ -1903,6 +1903,115 @@ static int battery_media_matches(lf_instance *instance,
                                       expected_first_byte);
 }
 
+static int snapshot_media_matches(lf_instance *instance,
+                                  uint8_t expected_first_byte,
+                                  uint64_t *generation) {
+  uint8_t media[GABBABOY_BATTERY_EXTENT];
+  lf_media_info info = {.struct_size = sizeof(info)};
+  if (lf_copy_media(instance, media, sizeof(media), &info) != LF_OK ||
+      info.identity == NULL || strcmp(info.identity, GABBABOY_BATTERY_ID) != 0 ||
+      info.extent_bytes != sizeof(media) ||
+      !lf_gabbaboy_battery_matches(media, sizeof(media), expected_first_byte)) {
+    return 0;
+  }
+  if (generation != NULL) {
+    *generation = info.guest_generation;
+  }
+  return 1;
+}
+
+static int verify_snapshot_replay(void) {
+  uint8_t rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  uint8_t unloaded_snapshot[32];
+  lf_instance *unloaded = NULL;
+  lf_instance *instance = NULL;
+  uint32_t snapshot_capability = 0U;
+  size_t snapshot_bytes = 0U;
+  size_t snapshot_size_after_frame = 0U;
+  size_t snapshot_capacity = 0U;
+  uint8_t *snapshot = NULL;
+  uint64_t generation_after_two = 0U;
+  uint64_t generation_after_size = 0U;
+  uint64_t generation_after_capture = 0U;
+  uint64_t generation_after_three = 0U;
+  uint64_t generation_after_restore = 0U;
+  uint64_t generation_after_identical_restore = 0U;
+  int okay = 1;
+
+  if (lf_get_capability("gabbaboy-dmg-v1", NULL, LF_CAP_SNAPSHOT,
+                        &snapshot_capability) != LF_OK ||
+      snapshot_capability != 1U) {
+    return fail("snapshot-replay assertion: DMG snapshot route was not advertised");
+  }
+  snapshot_capability = 0U;
+  if (lf_get_capability("gabbaboy-dmg-v1", "gabbaboy-dmg-default",
+                        LF_CAP_SNAPSHOT, &snapshot_capability) != LF_OK ||
+      snapshot_capability != 1U ||
+      lf_build_gabbaboy_battery_fixture(rom, sizeof(rom)) != sizeof(rom) ||
+      lf_create("gabbaboy-dmg-v1", NULL, &unloaded) != LF_OK ||
+      unloaded == NULL) {
+    (void)lf_destroy(&unloaded);
+    return fail("snapshot-replay assertion: explicit route or fixture setup failed");
+  }
+  memset(unloaded_snapshot, UINT8_C(0x5A), sizeof(unloaded_snapshot));
+  snapshot_bytes = SIZE_MAX;
+  okay &= lf_get_snapshot_size(unloaded, &snapshot_bytes) ==
+              LF_INVALID_ARGUMENT &&
+          snapshot_bytes == SIZE_MAX;
+  okay &= lf_capture_snapshot(unloaded, unloaded_snapshot,
+                              sizeof(unloaded_snapshot)) == LF_INVALID_ARGUMENT;
+  okay &= lf_restore_snapshot(unloaded, unloaded_snapshot,
+                              sizeof(unloaded_snapshot)) == LF_INVALID_ARGUMENT;
+  for (size_t index = 0U; index < sizeof(unloaded_snapshot); ++index) {
+    okay &= unloaded_snapshot[index] == UINT8_C(0x5A);
+  }
+  (void)lf_destroy(&unloaded);
+  if (!okay || !open_session(rom, sizeof(rom), &instance)) {
+    (void)lf_destroy(&instance);
+    return fail("snapshot-replay assertion: unloaded calls or selected load differed");
+  }
+
+  snapshot_bytes = 0U;
+  if (lf_get_snapshot_size(instance, &snapshot_bytes) != LF_OK ||
+      snapshot_bytes == 0U || snapshot_bytes > (size_t)(1024U * 1024U)) {
+    (void)lf_destroy(&instance);
+    return fail("snapshot-replay assertion: exact loaded snapshot size was unavailable");
+  }
+  snapshot_capacity = snapshot_bytes;
+  snapshot = (uint8_t *)malloc(snapshot_bytes);
+  if (snapshot == NULL || !battery_advance_frame(instance, 1U) ||
+      !battery_advance_frame(instance, 2U) ||
+      !snapshot_media_matches(instance, 0x01U, &generation_after_two) ||
+      lf_get_snapshot_size(instance, &snapshot_size_after_frame) != LF_OK ||
+      snapshot_size_after_frame != snapshot_capacity ||
+      !snapshot_media_matches(instance, 0x01U, &generation_after_size) ||
+      generation_after_size != generation_after_two ||
+      lf_capture_snapshot(instance, snapshot, snapshot_capacity) != LF_OK ||
+      !snapshot_media_matches(instance, 0x01U, &generation_after_capture) ||
+      generation_after_capture != generation_after_two ||
+      !battery_advance_frame(instance, 3U) ||
+      !snapshot_media_matches(instance, 0x02U, &generation_after_three) ||
+      lf_restore_snapshot(instance, snapshot, snapshot_capacity) != LF_OK ||
+      !snapshot_media_matches(instance, 0x01U, &generation_after_restore) ||
+      generation_after_three == UINT64_MAX ||
+      generation_after_restore != generation_after_three + 1U ||
+      lf_restore_snapshot(instance, snapshot, snapshot_capacity) != LF_OK ||
+      !snapshot_media_matches(instance, 0x01U,
+                              &generation_after_identical_restore) ||
+      generation_after_identical_restore != generation_after_restore ||
+      !battery_advance_frame(instance, 3U) ||
+      !snapshot_media_matches(instance, 0x02U, NULL)) {
+    free(snapshot);
+    (void)lf_destroy(&instance);
+    return fail("snapshot-replay assertion: native restore, media generation, or frame-3 oracle differed");
+  }
+
+  free(snapshot);
+  (void)lf_destroy(&instance);
+  (void)puts("gabbaboy_source_snapshot_replay: capability=default,null unloaded=invalid frame=2,3 restore=continuation media-generation=changed-once,identical-stable result=pass");
+  return EXIT_SUCCESS;
+}
+
 static int verify_battery_media(void) {
   uint8_t rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
   uint8_t saved[GABBABOY_BATTERY_EXTENT];
@@ -4390,6 +4499,9 @@ static int run_save_envelope_refusals(const char *path) {
 }
 
 int main(int argc, char **argv) {
+  if (argc == 2 && strcmp(argv[1], "--snapshot-replay") == 0) {
+    return verify_snapshot_replay();
+  }
   if (argc == 2 && strcmp(argv[1], "--cgb-mbc5-preflight") == 0) {
     return verify_cgb_mbc5_preflight();
   }
