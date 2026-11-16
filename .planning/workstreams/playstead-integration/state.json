@@ -1,0 +1,28 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v1.3 — Playstead GB/MBC1 Snapshot Readiness",
+  "phases": [
+    {
+      "number": "9",
+      "name": "Qualified DMG MBC1 Snapshot Contract",
+      "status": "in_progress"
+    },
+    {
+      "number": "10",
+      "name": "Fresh-Process Restore and Independent Save Revisions",
+      "status": "pending"
+    },
+    {
+      "number": "11",
+      "name": "Relocated Installed Snapshot Qualification",
+      "status": "pending"
+    }
+  ],
+  "next": {
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step",
+    "reason": "Phase 1 of 3 · executing"
+  },
+  "updated_at": "2026-11-16T20:16:04.702Z"
+}
