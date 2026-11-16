@@ -847,6 +847,13 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_snapshot_capture: size=197880 native=197368 bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass"
     TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_source_snapshot_refusals
+    gabbaboy_source_consumer --snapshot-refusals)
+  set_tests_properties(gabbaboy_source_snapshot_refusals PROPERTIES
+    LABELS "gabbaboy-snapshot"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_snapshot_refusals: vectors=39 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass"
+    TIMEOUT 30)
   add_required_consumer_test(gabbaboy_source_battery_media
     gabbaboy_source_consumer --battery-media)
   set_tests_properties(gabbaboy_source_battery_media PROPERTIES
