@@ -121,6 +121,7 @@ struct lf_gabbaboy_state {
   uint8_t content_digest[32];
   uint64_t battery_generation_at_load;
   const char *battery_identity;
+  uint8_t *snapshot_rom;
   int cgb_profile;
   int loaded;
   int positive_advance_started;
@@ -333,6 +334,10 @@ void lf_gabbaboy_destroy(lf_gabbaboy_state **owned) {
     gbb_destroy(state->core);
     state->core = NULL;
   }
+  if (state->snapshot_rom != NULL) {
+    deallocate(allocator_context, state->snapshot_rom);
+    state->snapshot_rom = NULL;
+  }
   if (state->native_audio != NULL) {
     deallocate(allocator_context, state->native_audio);
     state->native_audio = NULL;
@@ -420,6 +425,9 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
   lf_status status = LF_OK;
   size_t battery_extent_bytes = 0U;
   uint64_t battery_generation_at_load = 0U;
+  uint8_t *candidate_snapshot_rom = NULL;
+  uint8_t *previous_snapshot_rom = NULL;
+  int candidate_snapshot_eligible = 0;
   if (out == NULL || out->struct_size != sizeof(*out)) {
     return LF_INVALID_ARGUMENT;
   }
@@ -463,6 +471,24 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
       return LF_UNSUPPORTED;
     }
   }
+  candidate_snapshot_eligible =
+      state->cgb_profile == 0 &&
+      request->content_size_bytes == LF_GABBABOY_ROM_BYTES &&
+      candidate_info.cartridge_type == 0x03U &&
+      candidate_info.rom_size_bytes == LF_GABBABOY_ROM_BYTES &&
+      candidate_info.ram_size_bytes == LF_GABBABOY_BATTERY_BYTES &&
+      (candidate_info.flags & GBB_INFO_HAS_BATTERY) != 0U &&
+      (candidate_info.flags & (GBB_INFO_HAS_RTC | GBB_INFO_HAS_RUMBLE)) == 0U;
+  if (candidate_snapshot_eligible != 0) {
+    candidate_snapshot_rom =
+        (uint8_t *)state->allocate(state->allocator_context,
+                                   LF_GABBABOY_ROM_BYTES);
+    if (candidate_snapshot_rom == NULL) {
+      return LF_RESOURCE_EXHAUSTED;
+    }
+    memcpy(candidate_snapshot_rom, request->content_data,
+           LF_GABBABOY_ROM_BYTES);
+  }
 
   /* gbb_probe_rom runs the same content validation as gbb_load_rom without
    * mutating the current instance. Once the replacement succeeds, the pinned
@@ -474,7 +500,16 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
                             (const uint8_t *)request->content_data,
                             request->content_size_bytes);
   if (core_error != GBB_OK) {
+    if (candidate_snapshot_rom != NULL) {
+      state->deallocate(state->allocator_context, candidate_snapshot_rom);
+    }
     return map_core_error(core_error);
+  }
+  previous_snapshot_rom = state->snapshot_rom;
+  state->snapshot_rom = candidate_snapshot_rom;
+  candidate_snapshot_rom = NULL;
+  if (previous_snapshot_rom != NULL) {
+    state->deallocate(state->allocator_context, previous_snapshot_rom);
   }
   state->loaded = 1;
   state->battery_extent_bytes = battery_extent_bytes;
@@ -490,14 +525,7 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
   state->content_size_bytes = request->content_size_bytes;
   memcpy(state->content_digest, candidate_content_digest,
          sizeof(state->content_digest));
-  state->snapshot_eligible =
-      state->cgb_profile == 0 &&
-      request->content_size_bytes == LF_GABBABOY_ROM_BYTES &&
-      candidate_info.cartridge_type == 0x03U &&
-      candidate_info.rom_size_bytes == LF_GABBABOY_ROM_BYTES &&
-      candidate_info.ram_size_bytes == LF_GABBABOY_BATTERY_BYTES &&
-      (candidate_info.flags & GBB_INFO_HAS_BATTERY) != 0U &&
-      (candidate_info.flags & (GBB_INFO_HAS_RTC | GBB_INFO_HAS_RUMBLE)) == 0U;
+  state->snapshot_eligible = candidate_snapshot_eligible;
   state->positive_advance_started = 0;
   state->cumulative_frames = 0U;
   state->instruction_debt = 0U;
@@ -895,6 +923,74 @@ static lf_status snapshot_compute_checksum(
   return hash_ok != 0 ? LF_OK : LF_INVALID_ARGUMENT;
 }
 
+static lf_status map_snapshot_load_error(gbb_error error);
+
+static lf_status snapshot_validate_native_timing(
+    lf_gabbaboy_state *state, const uint8_t *native_payload,
+    size_t native_bytes, int has_frame, uint64_t last_frame_generation,
+    uint64_t last_frame_completion, uint64_t stopped_wait) {
+  gbb_instance *candidate = NULL;
+  gbb_error core_error = GBB_OK;
+  gbb_input_clock clock = {.struct_size = GBB_INPUT_CLOCK_SIZE_V1};
+  gbb_frame_info frame_info = {0};
+  uint8_t frame[LF_GABBABOY_VIDEO_EXTENT];
+  uint64_t elapsed_after_frame = 0U;
+  lf_status status = LF_INVALID_ARGUMENT;
+  if (state == NULL || state->snapshot_rom == NULL ||
+      native_payload == NULL || native_bytes == 0U) {
+    return LF_INVALID_ARGUMENT;
+  }
+  core_error = gbb_create(GBB_PROFILE_DMG_CPU_B, &candidate);
+  if (core_error != GBB_OK) {
+    return map_core_error(core_error);
+  }
+  core_error = gbb_load_rom(candidate, state->snapshot_rom,
+                            LF_GABBABOY_ROM_BYTES);
+  if (core_error != GBB_OK) {
+    status = map_core_error(core_error);
+    goto cleanup;
+  }
+  core_error = gbb_load_state(candidate, native_payload, native_bytes);
+  if (core_error != GBB_OK) {
+    status = map_snapshot_load_error(core_error);
+    goto cleanup;
+  }
+  core_error = gbb_get_input_clock(candidate, &clock);
+  if (core_error != GBB_OK) {
+    status = map_core_error(core_error);
+    goto cleanup;
+  }
+  core_error = gbb_copy_frame(candidate, frame, sizeof(frame),
+                              LF_GABBABOY_VIDEO_WIDTH, &frame_info);
+  if (has_frame != 0) {
+    if (core_error != GBB_OK ||
+        frame_info.width != LF_GABBABOY_VIDEO_WIDTH ||
+        frame_info.height != LF_GABBABOY_VIDEO_HEIGHT ||
+        frame_info.generation != last_frame_generation ||
+        frame_info.completion_half_dots != last_frame_completion) {
+      goto cleanup;
+    }
+  } else if (core_error != GBB_FRAME_NOT_READY) {
+    goto cleanup;
+  }
+  if (has_frame != 0) {
+    if (clock.now_half_dots < last_frame_completion) {
+      goto cleanup;
+    }
+    elapsed_after_frame = clock.now_half_dots - last_frame_completion;
+  } else {
+    elapsed_after_frame = clock.now_half_dots;
+  }
+  if (stopped_wait > elapsed_after_frame) {
+    goto cleanup;
+  }
+  status = LF_OK;
+
+cleanup:
+  gbb_destroy(candidate);
+  return status;
+}
+
 lf_status lf_gabbaboy_get_snapshot_size(lf_gabbaboy_state *state,
                                         size_t *required_bytes) {
   size_t native_bytes = 0U;
@@ -1113,6 +1209,14 @@ lf_status lf_gabbaboy_restore_snapshot(lf_gabbaboy_state *state,
   if (memcmp(source + LF_GABBABOY_SNAPSHOT_CHECKSUM_OFFSET, checksum,
              sizeof(checksum)) != 0) {
     return LF_INVALID_ARGUMENT;
+  }
+  status = snapshot_validate_native_timing(
+      state, source + LF_GABBABOY_SNAPSHOT_HEADER_BYTES,
+      encoded_native_bytes,
+      (flags & LF_GABBABOY_SNAPSHOT_FLAG_HAS_FRAME) != 0U,
+      last_frame_generation, last_frame_completion, stopped_wait);
+  if (status != LF_OK) {
+    return status;
   }
   core_error = gbb_load_state(
       state->core, source + LF_GABBABOY_SNAPSHOT_HEADER_BYTES,
