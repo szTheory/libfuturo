@@ -5,6 +5,8 @@
 #include <limits.h>
 #include <string.h>
 
+#include "sha256.h"
+
 #ifndef LF_BUILD_ID
 #define LF_BUILD_ID "unversioned"
 #endif
@@ -32,6 +34,56 @@
 #define LF_GABBABOY_MAX_NATIVE_TIME (UINT64_C(1) << 62U)
 #define LF_GABBABOY_INPUT_MASK UINT32_C(0xFF)
 #define LF_GABBABOY_RGB24_BYTES_PER_PIXEL 3U
+#define LF_GABBABOY_SNAPSHOT_HEADER_BYTES 512U
+#define LF_GABBABOY_MAX_SNAPSHOT_BYTES (1024U * 1024U)
+#define LF_GABBABOY_SNAPSHOT_CHECKSUM_BYTES 32U
+#define LF_GABBABOY_SNAPSHOT_NATIVE_STATE_FORMAT 1U
+#define LF_GABBABOY_SNAPSHOT_NATIVE_BEHAVIOR 1U
+#define LF_GABBABOY_SNAPSHOT_ADAPTER_API 1U
+#define LF_GABBABOY_SNAPSHOT_ADAPTER_BEHAVIOR 4U
+#define LF_GABBABOY_SNAPSHOT_FLAG_POSITIVE_ADVANCE 1U
+#define LF_GABBABOY_SNAPSHOT_FLAG_HAS_FRAME 2U
+#define LF_GABBABOY_SNAPSHOT_FLAG_STOPPED 4U
+#define LF_GABBABOY_SNAPSHOT_KNOWN_FLAGS 7U
+
+enum {
+  LF_GABBABOY_SNAPSHOT_MAGIC_OFFSET = 0U,
+  LF_GABBABOY_SNAPSHOT_VERSION_OFFSET = 8U,
+  LF_GABBABOY_SNAPSHOT_HEADER_SIZE_OFFSET = 12U,
+  LF_GABBABOY_SNAPSHOT_TOTAL_SIZE_OFFSET = 16U,
+  LF_GABBABOY_SNAPSHOT_NATIVE_SIZE_OFFSET = 24U,
+  LF_GABBABOY_SNAPSHOT_CHECKSUM_OFFSET = 32U,
+  LF_GABBABOY_SNAPSHOT_LIBFUTURO_BUILD_OFFSET = 64U,
+  LF_GABBABOY_SNAPSHOT_GABBABOY_RELEASE_OFFSET = 144U,
+  LF_GABBABOY_SNAPSHOT_GABBABOY_SOURCE_OFFSET = 176U,
+  LF_GABBABOY_SNAPSHOT_NATIVE_FORMAT_OFFSET = 240U,
+  LF_GABBABOY_SNAPSHOT_NATIVE_BEHAVIOR_OFFSET = 244U,
+  LF_GABBABOY_SNAPSHOT_ADAPTER_API_OFFSET = 248U,
+  LF_GABBABOY_SNAPSHOT_ADAPTER_BEHAVIOR_OFFSET = 252U,
+  LF_GABBABOY_SNAPSHOT_PROFILE_OFFSET = 256U,
+  LF_GABBABOY_SNAPSHOT_CONFIGURATION_OFFSET = 288U,
+  LF_GABBABOY_SNAPSHOT_OPTIONS_OFFSET = 320U,
+  LF_GABBABOY_SNAPSHOT_CONTENT_SIZE_OFFSET = 352U,
+  LF_GABBABOY_SNAPSHOT_CONTENT_DIGEST_OFFSET = 360U,
+  LF_GABBABOY_SNAPSHOT_CUMULATIVE_FRAMES_OFFSET = 392U,
+  LF_GABBABOY_SNAPSHOT_INSTRUCTION_DEBT_OFFSET = 400U,
+  LF_GABBABOY_SNAPSHOT_LAST_FRAME_GENERATION_OFFSET = 408U,
+  LF_GABBABOY_SNAPSHOT_LAST_FRAME_COMPLETION_OFFSET = 416U,
+  LF_GABBABOY_SNAPSHOT_STOPPED_WAIT_OFFSET = 424U,
+  LF_GABBABOY_SNAPSHOT_PENDING_BUTTONS_OFFSET = 432U,
+  LF_GABBABOY_SNAPSHOT_DELIVERED_BUTTONS_OFFSET = 436U,
+  LF_GABBABOY_SNAPSHOT_FLAGS_OFFSET = 440U,
+  LF_GABBABOY_SNAPSHOT_RESERVED_OFFSET = 444U,
+  LF_GABBABOY_SNAPSHOT_BUILD_ID_BYTES = 80U,
+  LF_GABBABOY_SNAPSHOT_RELEASE_BYTES = 32U,
+  LF_GABBABOY_SNAPSHOT_SOURCE_BYTES = 64U,
+  LF_GABBABOY_SNAPSHOT_PROFILE_BYTES = 32U,
+  LF_GABBABOY_SNAPSHOT_CONFIGURATION_BYTES = 32U,
+  LF_GABBABOY_SNAPSHOT_OPTIONS_BYTES = 32U,
+};
+
+static const uint8_t k_gabbaboy_snapshot_magic[8] = {
+    'L', 'F', 'G', 'B', 'S', 'N', 'P', 0U};
 
 static const char k_dmg_profile_id[] = "gabbaboy-dmg-v1";
 static const char k_dmg_configuration_id[] = "gabbaboy-dmg-default";
@@ -43,6 +95,7 @@ static const char k_dmg_mbc5_battery_identity[] =
 static const char k_cgb_mbc5_battery_identity[] =
     "gabbaboy-cgb-mbc5-battery-v1";
 static const char k_core_id[] = "gabbaboy";
+static const char k_dmg_options_id[] = "gabbaboy-dmg-options-none-v1";
 
 typedef union lf_gabbaboy_frame {
   uint8_t index8[LF_GABBABOY_VIDEO_EXTENT];
@@ -64,6 +117,8 @@ struct lf_gabbaboy_state {
   uint32_t pending_buttons;
   uint32_t delivered_buttons;
   size_t battery_extent_bytes;
+  size_t content_size_bytes;
+  uint8_t content_digest[32];
   uint64_t battery_generation_at_load;
   const char *battery_identity;
   int cgb_profile;
@@ -71,6 +126,7 @@ struct lf_gabbaboy_state {
   int positive_advance_started;
   int has_frame;
   int stopped;
+  int snapshot_eligible;
 };
 
 static lf_status map_core_error(gbb_error error) {
@@ -227,7 +283,7 @@ lf_status lf_gabbaboy_query_profile(const char *profile_id,
       .core_id = k_core_id,
       .build_id = LF_BUILD_ID,
       .api_revision = 1U,
-      .behavior_revision = cgb_profile != 0 ? 2U : 3U,
+      .behavior_revision = cgb_profile != 0 ? 2U : 4U,
       .input_mask = LF_GABBABOY_INPUT_MASK,
       .max_work_units = 1U,
       .max_guest_units = UINT32_MAX,
@@ -359,9 +415,11 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
                            const lf_load_request *request,
                            lf_load_result *out) {
   gbb_info candidate_info = {.struct_size = sizeof(candidate_info)};
-  gbb_info loaded_info = {.struct_size = sizeof(loaded_info)};
+  uint8_t candidate_content_digest[32];
   gbb_error core_error = GBB_OK;
   lf_status status = LF_OK;
+  size_t battery_extent_bytes = 0U;
+  uint64_t battery_generation_at_load = 0U;
   if (out == NULL || out->struct_size != sizeof(*out)) {
     return LF_INVALID_ARGUMENT;
   }
@@ -393,43 +451,53 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
   if (!info_is_selected_rom(&candidate_info, state->cgb_profile)) {
     return LF_UNSUPPORTED;
   }
+  if (!lf_sha256_bytes((const uint8_t *)request->content_data,
+                       request->content_size_bytes,
+                       candidate_content_digest)) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (candidate_info.cartridge_type == 0x03U ||
+      candidate_info.cartridge_type == 0x1BU) {
+    battery_extent_bytes = (size_t)candidate_info.ram_size_bytes;
+    if (battery_extent_bytes != LF_GABBABOY_BATTERY_BYTES) {
+      return LF_UNSUPPORTED;
+    }
+  }
+
+  /* gbb_probe_rom runs the same content validation as gbb_load_rom without
+   * mutating the current instance. Once the replacement succeeds, the pinned
+   * core guarantees the battery generation starts at zero. Derive all adapter
+   * metadata before that commit so no fallible query can return an error after
+   * the core has replaced its guest while this wrapper still describes the
+   * previous one. */
   core_error = gbb_load_rom(state->core,
                             (const uint8_t *)request->content_data,
                             request->content_size_bytes);
   if (core_error != GBB_OK) {
     return map_core_error(core_error);
   }
-  core_error = gbb_get_info(state->core, &loaded_info);
-  if (core_error != GBB_OK ||
-      !info_is_selected_rom(&loaded_info, state->cgb_profile)) {
-    return core_error == GBB_OK ? LF_UNSUPPORTED : map_core_error(core_error);
-  }
-  size_t battery_extent_bytes = 0U;
-  uint64_t battery_generation_at_load = 0U;
-  if (loaded_info.cartridge_type == 0x03U ||
-      loaded_info.cartridge_type == 0x1BU) {
-    core_error = gbb_battery_size(state->core, &battery_extent_bytes);
-    if (core_error != GBB_OK ||
-        battery_extent_bytes != LF_GABBABOY_BATTERY_BYTES) {
-      return core_error == GBB_OK ? LF_UNSUPPORTED : map_core_error(core_error);
-    }
-    core_error = gbb_battery_generation(state->core,
-                                        &battery_generation_at_load);
-    if (core_error != GBB_OK) {
-      return map_core_error(core_error);
-    }
-  }
   state->loaded = 1;
   state->battery_extent_bytes = battery_extent_bytes;
   state->battery_generation_at_load = battery_generation_at_load;
   state->battery_identity =
-      loaded_info.cartridge_type == 0x03U
+      candidate_info.cartridge_type == 0x03U
           ? k_dmg_battery_identity
-          : (loaded_info.cartridge_type == 0x1BU
+          : (candidate_info.cartridge_type == 0x1BU
                  ? (state->cgb_profile != 0
                         ? k_cgb_mbc5_battery_identity
                         : k_dmg_mbc5_battery_identity)
                  : NULL);
+  state->content_size_bytes = request->content_size_bytes;
+  memcpy(state->content_digest, candidate_content_digest,
+         sizeof(state->content_digest));
+  state->snapshot_eligible =
+      state->cgb_profile == 0 &&
+      request->content_size_bytes == LF_GABBABOY_ROM_BYTES &&
+      candidate_info.cartridge_type == 0x03U &&
+      candidate_info.rom_size_bytes == LF_GABBABOY_ROM_BYTES &&
+      candidate_info.ram_size_bytes == LF_GABBABOY_BATTERY_BYTES &&
+      (candidate_info.flags & GBB_INFO_HAS_BATTERY) != 0U &&
+      (candidate_info.flags & (GBB_INFO_HAS_RTC | GBB_INFO_HAS_RUMBLE)) == 0U;
   state->positive_advance_started = 0;
   state->cumulative_frames = 0U;
   state->instruction_debt = 0U;
@@ -541,6 +609,521 @@ lf_status lf_gabbaboy_import_media(lf_gabbaboy_state *state,
     return LF_INVALID_ARGUMENT;
   }
   return map_core_error(gbb_import_battery(state->core, source, extent_bytes));
+}
+
+static void snapshot_put_u32(uint8_t output[4], uint32_t value) {
+  for (size_t index = 0U; index < 4U; ++index) {
+    output[index] = (uint8_t)(value >> (unsigned int)(index * 8U));
+  }
+}
+
+static uint32_t snapshot_get_u32(const uint8_t input[4]) {
+  uint32_t value = 0U;
+  for (size_t index = 0U; index < 4U; ++index) {
+    value |= (uint32_t)input[index] << (unsigned int)(index * 8U);
+  }
+  return value;
+}
+
+static void snapshot_put_u64(uint8_t output[8], uint64_t value) {
+  for (size_t index = 0U; index < 8U; ++index) {
+    output[index] = (uint8_t)(value >> (unsigned int)(index * 8U));
+  }
+}
+
+static uint64_t snapshot_get_u64(const uint8_t input[8]) {
+  uint64_t value = 0U;
+  for (size_t index = 0U; index < 8U; ++index) {
+    value |= (uint64_t)input[index] << (unsigned int)(index * 8U);
+  }
+  return value;
+}
+
+static int snapshot_size_to_u64(size_t value, uint64_t *out) {
+  if (out == NULL) {
+    return 0;
+  }
+#if SIZE_MAX > UINT64_MAX
+  if (value > (size_t)UINT64_MAX) {
+    return 0;
+  }
+#endif
+  *out = (uint64_t)value;
+  return 1;
+}
+
+static int snapshot_u64_to_size(uint64_t value, size_t *out) {
+  if (out == NULL) {
+    return 0;
+  }
+#if SIZE_MAX < UINT64_MAX
+  if (value > (uint64_t)SIZE_MAX) {
+    return 0;
+  }
+#endif
+  *out = (size_t)value;
+  return 1;
+}
+
+static int snapshot_write_identity(uint8_t *destination, size_t capacity,
+                                   const char *identity) {
+  const size_t length = identity != NULL ? strlen(identity) : capacity;
+  if (destination == NULL || identity == NULL || length >= capacity) {
+    return 0;
+  }
+  memset(destination, 0, capacity);
+  memcpy(destination, identity, length);
+  return 1;
+}
+
+static int snapshot_identity_matches(const uint8_t *encoded, size_t capacity,
+                                     const char *identity) {
+  const size_t length = identity != NULL ? strlen(identity) : capacity;
+  if (encoded == NULL || identity == NULL || length >= capacity ||
+      memcmp(encoded, identity, length) != 0) {
+    return 0;
+  }
+  for (size_t index = length; index < capacity; ++index) {
+    if (encoded[index] != 0U) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static lf_status get_snapshot_native_size(lf_gabbaboy_state *state,
+                                          size_t *native_bytes,
+                                          size_t *total_bytes) {
+  size_t queried_native_bytes = 0U;
+  gbb_error core_error = GBB_OK;
+  if (state == NULL || native_bytes == NULL || total_bytes == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (state->loaded == 0) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (state->snapshot_eligible == 0 || state->cgb_profile != 0 ||
+      state->content_size_bytes != LF_GABBABOY_ROM_BYTES ||
+      state->battery_extent_bytes != LF_GABBABOY_BATTERY_BYTES ||
+      state->battery_identity != k_dmg_battery_identity) {
+    return LF_UNSUPPORTED;
+  }
+  core_error = gbb_state_size(state->core, &queried_native_bytes);
+  if (core_error != GBB_OK) {
+    return map_core_error(core_error);
+  }
+  if (queried_native_bytes == 0U) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (queried_native_bytes >
+      (size_t)LF_GABBABOY_MAX_SNAPSHOT_BYTES -
+          (size_t)LF_GABBABOY_SNAPSHOT_HEADER_BYTES) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  *native_bytes = queried_native_bytes;
+  *total_bytes = (size_t)LF_GABBABOY_SNAPSHOT_HEADER_BYTES +
+                 queried_native_bytes;
+  return LF_OK;
+}
+
+static uint32_t snapshot_continuation_flags(
+    const lf_gabbaboy_state *state) {
+  uint32_t flags = 0U;
+  if (state->positive_advance_started != 0) {
+    flags |= LF_GABBABOY_SNAPSHOT_FLAG_POSITIVE_ADVANCE;
+  }
+  if (state->has_frame != 0) {
+    flags |= LF_GABBABOY_SNAPSHOT_FLAG_HAS_FRAME;
+  }
+  if (state->stopped != 0) {
+    flags |= LF_GABBABOY_SNAPSHOT_FLAG_STOPPED;
+  }
+  return flags;
+}
+
+static int snapshot_build_header(const lf_gabbaboy_state *state,
+                                 size_t native_bytes, size_t total_bytes,
+                                 uint8_t header[
+                                     LF_GABBABOY_SNAPSHOT_HEADER_BYTES]) {
+  uint64_t native_bytes_u64 = 0U;
+  uint64_t total_bytes_u64 = 0U;
+  uint64_t content_size_u64 = 0U;
+  if (state == NULL || header == NULL ||
+      !snapshot_size_to_u64(native_bytes, &native_bytes_u64) ||
+      !snapshot_size_to_u64(total_bytes, &total_bytes_u64) ||
+      !snapshot_size_to_u64(state->content_size_bytes, &content_size_u64)) {
+    return 0;
+  }
+  memset(header, 0, LF_GABBABOY_SNAPSHOT_HEADER_BYTES);
+  memcpy(header + LF_GABBABOY_SNAPSHOT_MAGIC_OFFSET,
+         k_gabbaboy_snapshot_magic, sizeof(k_gabbaboy_snapshot_magic));
+  snapshot_put_u32(header + LF_GABBABOY_SNAPSHOT_VERSION_OFFSET, 1U);
+  snapshot_put_u32(header + LF_GABBABOY_SNAPSHOT_HEADER_SIZE_OFFSET,
+                   LF_GABBABOY_SNAPSHOT_HEADER_BYTES);
+  snapshot_put_u64(header + LF_GABBABOY_SNAPSHOT_TOTAL_SIZE_OFFSET,
+                   total_bytes_u64);
+  snapshot_put_u64(header + LF_GABBABOY_SNAPSHOT_NATIVE_SIZE_OFFSET,
+                   native_bytes_u64);
+  snapshot_put_u32(header + LF_GABBABOY_SNAPSHOT_NATIVE_FORMAT_OFFSET,
+                   LF_GABBABOY_SNAPSHOT_NATIVE_STATE_FORMAT);
+  snapshot_put_u32(header + LF_GABBABOY_SNAPSHOT_NATIVE_BEHAVIOR_OFFSET,
+                   LF_GABBABOY_SNAPSHOT_NATIVE_BEHAVIOR);
+  snapshot_put_u32(header + LF_GABBABOY_SNAPSHOT_ADAPTER_API_OFFSET,
+                   LF_GABBABOY_SNAPSHOT_ADAPTER_API);
+  snapshot_put_u32(header + LF_GABBABOY_SNAPSHOT_ADAPTER_BEHAVIOR_OFFSET,
+                   LF_GABBABOY_SNAPSHOT_ADAPTER_BEHAVIOR);
+  if (!snapshot_write_identity(
+          header + LF_GABBABOY_SNAPSHOT_LIBFUTURO_BUILD_OFFSET,
+          LF_GABBABOY_SNAPSHOT_BUILD_ID_BYTES, LF_BUILD_ID) ||
+      !snapshot_write_identity(
+          header + LF_GABBABOY_SNAPSHOT_GABBABOY_RELEASE_OFFSET,
+          LF_GABBABOY_SNAPSHOT_RELEASE_BYTES, LF_GABBABOY_VERSION) ||
+      !snapshot_write_identity(
+          header + LF_GABBABOY_SNAPSHOT_GABBABOY_SOURCE_OFFSET,
+          LF_GABBABOY_SNAPSHOT_SOURCE_BYTES, LF_GABBABOY_SOURCE_REVISION) ||
+      !snapshot_write_identity(header + LF_GABBABOY_SNAPSHOT_PROFILE_OFFSET,
+                               LF_GABBABOY_SNAPSHOT_PROFILE_BYTES,
+                               k_dmg_profile_id) ||
+      !snapshot_write_identity(
+          header + LF_GABBABOY_SNAPSHOT_CONFIGURATION_OFFSET,
+          LF_GABBABOY_SNAPSHOT_CONFIGURATION_BYTES,
+          k_dmg_configuration_id) ||
+      !snapshot_write_identity(header + LF_GABBABOY_SNAPSHOT_OPTIONS_OFFSET,
+                               LF_GABBABOY_SNAPSHOT_OPTIONS_BYTES,
+                               k_dmg_options_id)) {
+    return 0;
+  }
+  snapshot_put_u64(header + LF_GABBABOY_SNAPSHOT_CONTENT_SIZE_OFFSET,
+                   content_size_u64);
+  memcpy(header + LF_GABBABOY_SNAPSHOT_CONTENT_DIGEST_OFFSET,
+         state->content_digest, sizeof(state->content_digest));
+  snapshot_put_u64(header + LF_GABBABOY_SNAPSHOT_CUMULATIVE_FRAMES_OFFSET,
+                   state->cumulative_frames);
+  snapshot_put_u64(header + LF_GABBABOY_SNAPSHOT_INSTRUCTION_DEBT_OFFSET,
+                   state->instruction_debt);
+  snapshot_put_u64(
+      header + LF_GABBABOY_SNAPSHOT_LAST_FRAME_GENERATION_OFFSET,
+      state->last_frame_generation);
+  snapshot_put_u64(
+      header + LF_GABBABOY_SNAPSHOT_LAST_FRAME_COMPLETION_OFFSET,
+      state->last_frame_completion_half_dots);
+  snapshot_put_u64(header + LF_GABBABOY_SNAPSHOT_STOPPED_WAIT_OFFSET,
+                   state->stopped_wait_half_dots);
+  snapshot_put_u32(header + LF_GABBABOY_SNAPSHOT_PENDING_BUTTONS_OFFSET,
+                   state->pending_buttons);
+  snapshot_put_u32(header + LF_GABBABOY_SNAPSHOT_DELIVERED_BUTTONS_OFFSET,
+                   state->delivered_buttons);
+  snapshot_put_u32(header + LF_GABBABOY_SNAPSHOT_FLAGS_OFFSET,
+                   snapshot_continuation_flags(state));
+  return 1;
+}
+
+static int snapshot_continuation_is_valid(uint64_t cumulative_frames,
+                                          uint64_t instruction_debt,
+                                          uint64_t last_frame_generation,
+                                          uint64_t last_frame_completion,
+                                          uint64_t stopped_wait,
+                                          uint32_t pending_buttons,
+                                          uint32_t delivered_buttons,
+                                          uint32_t flags) {
+  const int positive_advance =
+      (flags & LF_GABBABOY_SNAPSHOT_FLAG_POSITIVE_ADVANCE) != 0U;
+  const int has_frame = (flags & LF_GABBABOY_SNAPSHOT_FLAG_HAS_FRAME) != 0U;
+  const int stopped = (flags & LF_GABBABOY_SNAPSHOT_FLAG_STOPPED) != 0U;
+  if ((flags & ~(uint32_t)LF_GABBABOY_SNAPSHOT_KNOWN_FLAGS) != 0U ||
+      (pending_buttons & ~LF_GABBABOY_INPUT_MASK) != 0U ||
+      (delivered_buttons & ~LF_GABBABOY_INPUT_MASK) != 0U ||
+      cumulative_frames > (uint64_t)UINT32_MAX ||
+      instruction_debt >= LF_GABBABOY_MAX_INSTRUCTION_HALF_DOTS ||
+      last_frame_completion > LF_GABBABOY_MAX_NATIVE_TIME ||
+      stopped_wait > LF_GABBABOY_MAX_NATIVE_TIME ||
+      (has_frame &&
+       (cumulative_frames == 0U ||
+        last_frame_generation != cumulative_frames ||
+        last_frame_completion == 0U)) ||
+      (!has_frame &&
+       (cumulative_frames != 0U || last_frame_generation != 0U ||
+        last_frame_completion != 0U)) ||
+      (!positive_advance &&
+       (cumulative_frames != 0U || instruction_debt != 0U ||
+        delivered_buttons != 0U || has_frame || stopped)) ||
+      (stopped && !positive_advance) || (stopped_wait != 0U && !stopped)) {
+    return 0;
+  }
+  return 1;
+}
+
+static lf_status snapshot_compute_checksum(
+    lf_gabbaboy_state *state,
+    const uint8_t header[LF_GABBABOY_SNAPSHOT_HEADER_BYTES],
+    const uint8_t *native_payload, size_t native_bytes, size_t total_bytes,
+    uint8_t checksum[LF_GABBABOY_SNAPSHOT_CHECKSUM_BYTES]) {
+  uint8_t *input = NULL;
+  size_t input_bytes = 0U;
+  size_t cursor = 0U;
+  int hash_ok = 0;
+  if (state == NULL || header == NULL || native_payload == NULL ||
+      checksum == NULL || total_bytes < LF_GABBABOY_SNAPSHOT_HEADER_BYTES ||
+      native_bytes != total_bytes - LF_GABBABOY_SNAPSHOT_HEADER_BYTES) {
+    return LF_INVALID_ARGUMENT;
+  }
+  input_bytes = total_bytes -
+                (size_t)LF_GABBABOY_SNAPSHOT_CHECKSUM_BYTES;
+  input = (uint8_t *)state->allocate(state->allocator_context, input_bytes);
+  if (input == NULL) {
+    return LF_RESOURCE_EXHAUSTED;
+  }
+  memcpy(input + cursor, header, LF_GABBABOY_SNAPSHOT_CHECKSUM_OFFSET);
+  cursor += LF_GABBABOY_SNAPSHOT_CHECKSUM_OFFSET;
+  memcpy(input + cursor,
+         header + LF_GABBABOY_SNAPSHOT_CHECKSUM_OFFSET +
+             LF_GABBABOY_SNAPSHOT_CHECKSUM_BYTES,
+         LF_GABBABOY_SNAPSHOT_HEADER_BYTES -
+             (LF_GABBABOY_SNAPSHOT_CHECKSUM_OFFSET +
+              LF_GABBABOY_SNAPSHOT_CHECKSUM_BYTES));
+  memcpy(input + cursor, native_payload, native_bytes);
+  hash_ok = lf_sha256_bytes(input, input_bytes, checksum);
+  state->deallocate(state->allocator_context, input);
+  return hash_ok != 0 ? LF_OK : LF_INVALID_ARGUMENT;
+}
+
+lf_status lf_gabbaboy_get_snapshot_size(lf_gabbaboy_state *state,
+                                        size_t *required_bytes) {
+  size_t native_bytes = 0U;
+  size_t total_bytes = 0U;
+  const lf_status status =
+      get_snapshot_native_size(state, &native_bytes, &total_bytes);
+  (void)native_bytes;
+  if (status != LF_OK) {
+    return status;
+  }
+  if (required_bytes == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  *required_bytes = total_bytes;
+  return LF_OK;
+}
+
+lf_status lf_gabbaboy_capture_snapshot(lf_gabbaboy_state *state,
+                                       uint8_t *destination,
+                                       size_t capacity_bytes) {
+  uint8_t header[LF_GABBABOY_SNAPSHOT_HEADER_BYTES];
+  uint8_t checksum[LF_GABBABOY_SNAPSHOT_CHECKSUM_BYTES];
+  size_t native_bytes = 0U;
+  size_t total_bytes = 0U;
+  gbb_error core_error = GBB_OK;
+  lf_status status = LF_OK;
+  if (state == NULL || destination == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  status = get_snapshot_native_size(state, &native_bytes, &total_bytes);
+  if (status != LF_OK) {
+    return status;
+  }
+  if (capacity_bytes < total_bytes) {
+    return LF_BUFFER_TOO_SMALL;
+  }
+  if (!snapshot_build_header(state, native_bytes, total_bytes, header)) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  core_error = gbb_save_state(
+      state->core,
+      destination + LF_GABBABOY_SNAPSHOT_HEADER_BYTES, native_bytes);
+  if (core_error != GBB_OK) {
+    return map_core_error(core_error);
+  }
+  status = snapshot_compute_checksum(
+      state, header, destination + LF_GABBABOY_SNAPSHOT_HEADER_BYTES,
+      native_bytes, total_bytes, checksum);
+  if (status != LF_OK) {
+    return status;
+  }
+  memcpy(header + LF_GABBABOY_SNAPSHOT_CHECKSUM_OFFSET, checksum,
+         sizeof(checksum));
+  memcpy(destination, header, sizeof(header));
+  return LF_OK;
+}
+
+static int snapshot_reserved_bytes_are_zero(const uint8_t *header) {
+  for (size_t index = LF_GABBABOY_SNAPSHOT_RESERVED_OFFSET;
+       index < LF_GABBABOY_SNAPSHOT_HEADER_BYTES; ++index) {
+    if (header[index] != 0U) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static lf_status map_snapshot_load_error(gbb_error error) {
+  switch (error) {
+    case GBB_STATE_UNSUPPORTED_VERSION:
+    case GBB_STATE_IDENTITY_MISMATCH:
+    case GBB_STATE_NO_ROM:
+    case GBB_STATE_BAD_FORMAT:
+    case GBB_STATE_SIZE_MISMATCH:
+    case GBB_STATE_CORRUPT:
+    case GBB_STATE_INVALID_CONTENT:
+      return LF_INVALID_ARGUMENT;
+    default:
+      return map_core_error(error);
+  }
+}
+
+lf_status lf_gabbaboy_restore_snapshot(lf_gabbaboy_state *state,
+                                       const uint8_t *source,
+                                       size_t extent_bytes) {
+  uint64_t total_bytes_u64 = 0U;
+  uint64_t native_bytes_u64 = 0U;
+  uint64_t content_size_u64 = 0U;
+  uint64_t cumulative_frames = 0U;
+  uint64_t instruction_debt = 0U;
+  uint64_t last_frame_generation = 0U;
+  uint64_t last_frame_completion = 0U;
+  uint64_t stopped_wait = 0U;
+  uint32_t pending_buttons = 0U;
+  uint32_t delivered_buttons = 0U;
+  uint32_t flags = 0U;
+  size_t encoded_total_bytes = 0U;
+  size_t encoded_native_bytes = 0U;
+  size_t expected_native_bytes = 0U;
+  size_t expected_total_bytes = 0U;
+  uint8_t checksum[LF_GABBABOY_SNAPSHOT_CHECKSUM_BYTES];
+  gbb_error core_error = GBB_OK;
+  lf_status status = LF_OK;
+  if (state == NULL || source == NULL || extent_bytes == 0U) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (state->loaded == 0) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (extent_bytes > (size_t)LF_GABBABOY_MAX_SNAPSHOT_BYTES) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  if (extent_bytes < (size_t)LF_GABBABOY_SNAPSHOT_HEADER_BYTES) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (state->snapshot_eligible == 0 || state->cgb_profile != 0 ||
+      state->content_size_bytes != LF_GABBABOY_ROM_BYTES ||
+      state->battery_extent_bytes != LF_GABBABOY_BATTERY_BYTES ||
+      state->battery_identity != k_dmg_battery_identity) {
+    return LF_UNSUPPORTED;
+  }
+  status = get_snapshot_native_size(state, &expected_native_bytes,
+                                    &expected_total_bytes);
+  if (status != LF_OK) {
+    return status;
+  }
+  if (memcmp(source + LF_GABBABOY_SNAPSHOT_MAGIC_OFFSET,
+             k_gabbaboy_snapshot_magic,
+             sizeof(k_gabbaboy_snapshot_magic)) != 0 ||
+      snapshot_get_u32(source + LF_GABBABOY_SNAPSHOT_VERSION_OFFSET) != 1U ||
+      snapshot_get_u32(source +
+                       LF_GABBABOY_SNAPSHOT_HEADER_SIZE_OFFSET) !=
+          LF_GABBABOY_SNAPSHOT_HEADER_BYTES) {
+    return LF_INVALID_ARGUMENT;
+  }
+  total_bytes_u64 =
+      snapshot_get_u64(source + LF_GABBABOY_SNAPSHOT_TOTAL_SIZE_OFFSET);
+  native_bytes_u64 =
+      snapshot_get_u64(source + LF_GABBABOY_SNAPSHOT_NATIVE_SIZE_OFFSET);
+  content_size_u64 =
+      snapshot_get_u64(source + LF_GABBABOY_SNAPSHOT_CONTENT_SIZE_OFFSET);
+  cumulative_frames =
+      snapshot_get_u64(source + LF_GABBABOY_SNAPSHOT_CUMULATIVE_FRAMES_OFFSET);
+  instruction_debt = snapshot_get_u64(
+      source + LF_GABBABOY_SNAPSHOT_INSTRUCTION_DEBT_OFFSET);
+  last_frame_generation = snapshot_get_u64(
+      source + LF_GABBABOY_SNAPSHOT_LAST_FRAME_GENERATION_OFFSET);
+  last_frame_completion = snapshot_get_u64(
+      source + LF_GABBABOY_SNAPSHOT_LAST_FRAME_COMPLETION_OFFSET);
+  stopped_wait =
+      snapshot_get_u64(source + LF_GABBABOY_SNAPSHOT_STOPPED_WAIT_OFFSET);
+  pending_buttons = snapshot_get_u32(
+      source + LF_GABBABOY_SNAPSHOT_PENDING_BUTTONS_OFFSET);
+  delivered_buttons = snapshot_get_u32(
+      source + LF_GABBABOY_SNAPSHOT_DELIVERED_BUTTONS_OFFSET);
+  flags = snapshot_get_u32(source + LF_GABBABOY_SNAPSHOT_FLAGS_OFFSET);
+  if (total_bytes_u64 > (uint64_t)LF_GABBABOY_MAX_SNAPSHOT_BYTES ||
+      native_bytes_u64 > (uint64_t)LF_GABBABOY_MAX_SNAPSHOT_BYTES ||
+      !snapshot_u64_to_size(total_bytes_u64, &encoded_total_bytes) ||
+      !snapshot_u64_to_size(native_bytes_u64, &encoded_native_bytes)) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  if (encoded_total_bytes != extent_bytes ||
+      encoded_total_bytes != expected_total_bytes ||
+      encoded_native_bytes != expected_native_bytes ||
+      encoded_total_bytes - (size_t)LF_GABBABOY_SNAPSHOT_HEADER_BYTES !=
+          encoded_native_bytes ||
+      content_size_u64 != (uint64_t)LF_GABBABOY_ROM_BYTES ||
+      content_size_u64 != (uint64_t)state->content_size_bytes ||
+      snapshot_get_u32(source + LF_GABBABOY_SNAPSHOT_NATIVE_FORMAT_OFFSET) !=
+          LF_GABBABOY_SNAPSHOT_NATIVE_STATE_FORMAT ||
+      snapshot_get_u32(source +
+                       LF_GABBABOY_SNAPSHOT_NATIVE_BEHAVIOR_OFFSET) !=
+          LF_GABBABOY_SNAPSHOT_NATIVE_BEHAVIOR ||
+      snapshot_get_u32(source + LF_GABBABOY_SNAPSHOT_ADAPTER_API_OFFSET) !=
+          LF_GABBABOY_SNAPSHOT_ADAPTER_API ||
+      snapshot_get_u32(source +
+                       LF_GABBABOY_SNAPSHOT_ADAPTER_BEHAVIOR_OFFSET) !=
+          LF_GABBABOY_SNAPSHOT_ADAPTER_BEHAVIOR ||
+      !snapshot_identity_matches(
+          source + LF_GABBABOY_SNAPSHOT_LIBFUTURO_BUILD_OFFSET,
+          LF_GABBABOY_SNAPSHOT_BUILD_ID_BYTES, LF_BUILD_ID) ||
+      !snapshot_identity_matches(
+          source + LF_GABBABOY_SNAPSHOT_GABBABOY_RELEASE_OFFSET,
+          LF_GABBABOY_SNAPSHOT_RELEASE_BYTES, LF_GABBABOY_VERSION) ||
+      !snapshot_identity_matches(
+          source + LF_GABBABOY_SNAPSHOT_GABBABOY_SOURCE_OFFSET,
+          LF_GABBABOY_SNAPSHOT_SOURCE_BYTES,
+          LF_GABBABOY_SOURCE_REVISION) ||
+      !snapshot_identity_matches(source + LF_GABBABOY_SNAPSHOT_PROFILE_OFFSET,
+                                 LF_GABBABOY_SNAPSHOT_PROFILE_BYTES,
+                                 k_dmg_profile_id) ||
+      !snapshot_identity_matches(
+          source + LF_GABBABOY_SNAPSHOT_CONFIGURATION_OFFSET,
+          LF_GABBABOY_SNAPSHOT_CONFIGURATION_BYTES,
+          k_dmg_configuration_id) ||
+      !snapshot_identity_matches(source + LF_GABBABOY_SNAPSHOT_OPTIONS_OFFSET,
+                                 LF_GABBABOY_SNAPSHOT_OPTIONS_BYTES,
+                                 k_dmg_options_id) ||
+      memcmp(source + LF_GABBABOY_SNAPSHOT_CONTENT_DIGEST_OFFSET,
+             state->content_digest, sizeof(state->content_digest)) != 0 ||
+      !snapshot_reserved_bytes_are_zero(source) ||
+      !snapshot_continuation_is_valid(
+          cumulative_frames, instruction_debt, last_frame_generation,
+          last_frame_completion, stopped_wait, pending_buttons,
+          delivered_buttons, flags)) {
+    return LF_INVALID_ARGUMENT;
+  }
+  status = snapshot_compute_checksum(
+      state, source,
+      source + LF_GABBABOY_SNAPSHOT_HEADER_BYTES, encoded_native_bytes,
+      encoded_total_bytes, checksum);
+  if (status != LF_OK) {
+    return status;
+  }
+  if (memcmp(source + LF_GABBABOY_SNAPSHOT_CHECKSUM_OFFSET, checksum,
+             sizeof(checksum)) != 0) {
+    return LF_INVALID_ARGUMENT;
+  }
+  core_error = gbb_load_state(
+      state->core, source + LF_GABBABOY_SNAPSHOT_HEADER_BYTES,
+      encoded_native_bytes);
+  if (core_error != GBB_OK) {
+    return map_snapshot_load_error(core_error);
+  }
+  state->cumulative_frames = cumulative_frames;
+  state->instruction_debt = instruction_debt;
+  state->last_frame_generation = last_frame_generation;
+  state->last_frame_completion_half_dots = last_frame_completion;
+  state->stopped_wait_half_dots = stopped_wait;
+  state->pending_buttons = pending_buttons;
+  state->delivered_buttons = delivered_buttons;
+  state->positive_advance_started =
+      (flags & LF_GABBABOY_SNAPSHOT_FLAG_POSITIVE_ADVANCE) != 0U;
+  state->has_frame = (flags & LF_GABBABOY_SNAPSHOT_FLAG_HAS_FRAME) != 0U;
+  state->stopped = (flags & LF_GABBABOY_SNAPSHOT_FLAG_STOPPED) != 0U;
+  return LF_OK;
 }
 
 static lf_status queue_pending_input(lf_gabbaboy_state *state,
