@@ -927,7 +927,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_source_snapshot_save_restart PROPERTIES
     LABELS "gabbaboy-snapshot;gabbaboy-snapshot-save"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_snapshot_save_restart: producer-pid=[0-9]+ restorer-pid=[0-9]+ fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a import-before-advance=pass restore-before-advance=pass selected-r3=exact r2-reopen-before-ack=pass continuation=literal result=pass"
+      "gabbaboy_source_snapshot_save_restart: producer-pid=[0-9]+ restorer-pid=[0-9]+ fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a import-before-advance=pass restore-before-advance=pass selected-r3=exact pre-rename=failed r3-envelope=exact r3-ack=exact live-r2=exact stage-cleanup=pass r2-restaged=pass r2-reopen-before-ack=pass continuation=literal result=pass"
     TIMEOUT 60)
   add_test(NAME gabbaboy_source_save_envelope_refusals
     COMMAND "${CMAKE_COMMAND}"

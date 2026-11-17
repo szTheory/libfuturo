@@ -7325,7 +7325,7 @@ cleanup:
     return fail("fresh-process snapshot save producer failed its R2/R3 or snapshot assertions");
   }
   (void)printf(
-      "gabbaboy_source_snapshot_save_producer: profile=%s configuration=%s build=%s fixture=%s snapshot=%s r2-payload=%s r3-payload=%s r2-envelope=%s r3-envelope=%s producer-pid=%ld result=pass\n",
+      "gabbaboy_source_snapshot_save_producer: profile=%s configuration=%s build=%s fixture=%s snapshot=%s r2-payload=%s r3-payload=%s r2-envelope=%s r3-envelope-digest=%s producer-pid=%ld result=pass\n",
       k_save_route_mbc1.profile_id, k_save_route_mbc1.configuration_id,
       build_id, fixture_hex, snapshot_hex, r2_payload_hex, r3_payload_hex,
       r2_envelope_hex, r3_envelope_hex, (long)getpid());
@@ -7347,32 +7347,47 @@ static int run_snapshot_save_restorer(const char *checkpoint_path,
   uint8_t r3_payload_digest[SAVE_DIGEST_BYTES];
   uint8_t r3_envelope[SAVE_ENVELOPE_MAX_BYTES];
   uint8_t selected_after_restore[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t failed_selected_envelope[SAVE_ENVELOPE_MAX_BYTES];
   uint8_t r2_commit_envelope[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t idempotent_envelope[SAVE_ENVELOPE_MAX_BYTES];
   uint8_t r3_payload[GABBABOY_BATTERY_EXTENT];
   uint8_t restored_r2[GABBABOY_BATTERY_EXTENT];
+  uint8_t live_r2_after_failure[GABBABOY_BATTERY_EXTENT];
   uint8_t continued_r3[GABBABOY_BATTERY_EXTENT];
   uint8_t *snapshot = NULL;
+  uint8_t *snapshot_after_failure = NULL;
   const uint8_t *selected_r3_payload = NULL;
   const uint8_t *selected_after_restore_payload = NULL;
+  const uint8_t *failed_selected_payload = NULL;
   const uint8_t *committed_r2_payload = NULL;
+  const uint8_t *idempotent_payload = NULL;
   size_t r3_envelope_bytes = 0U;
   size_t selected_after_restore_bytes = 0U;
+  size_t failed_selected_bytes = 0U;
   size_t r2_commit_envelope_bytes = 0U;
+  size_t idempotent_envelope_bytes = 0U;
   size_t snapshot_bytes = 0U;
   size_t checkpoint_bytes = 0U;
   save_envelope_header selected_r3_header;
   save_envelope_header imported_r3_header;
   save_envelope_header selected_after_restore_header;
+  save_envelope_header failed_selected_header;
   save_envelope_header committed_r2_header;
+  save_envelope_header idempotent_header;
   save_envelope_header r2_header;
   lf_media_info empty_info = {.struct_size = sizeof(empty_info)};
   lf_media_info imported_r3_info = {.struct_size = sizeof(imported_r3_info)};
   lf_media_info restored_r2_info = {.struct_size = sizeof(restored_r2_info)};
+  lf_media_info live_r2_after_failure_info = {
+      .struct_size = sizeof(live_r2_after_failure_info)};
   lf_media_info continued_r3_info = {.struct_size = sizeof(continued_r3_info)};
+  lf_run_result zero_before = {.struct_size = sizeof(zero_before)};
+  lf_run_result zero_after = {.struct_size = sizeof(zero_after)};
   lf_instance *instance = NULL;
   save_acknowledgment selected_r3_acknowledgment = {0};
   save_acknowledgment retained_r3_acknowledgment = {0};
   save_acknowledgment expected_r2_acknowledgment = {0};
+  save_acknowledgment before_idempotent_acknowledgment = {0};
   uint32_t import_calls = 0U;
   uint32_t positive_advances = 0U;
   int okay = 0;
@@ -7446,9 +7461,46 @@ static int run_snapshot_save_restorer(const char *checkpoint_path,
     goto cleanup;
   }
 
-  if (!save_make_header_for(&k_save_route_mbc1, &r2_header, fixture_digest,
-                            restored_r2, restored_r2_info.guest_generation) ||
+  if (!snapshot_test_zero_work(instance, &zero_before) ||
+      !snapshot_test_capture(instance, snapshot, snapshot_bytes) ||
+      !save_make_header_for(&k_save_route_mbc1, &r2_header, fixture_digest,
+                            restored_r2, restored_r2_info.guest_generation)) {
+    goto cleanup;
+  }
+  snapshot_after_failure = (uint8_t *)malloc(snapshot_bytes);
+  if (snapshot_after_failure == NULL ||
       save_commit_for(&k_save_route_mbc1, selected_save_path, &r2_header,
+                      restored_r2, 1, &selected_r3_acknowledgment) !=
+          SAVE_STAGE_INJECTED_PREFIX_FAILURE ||
+      !save_acknowledgment_matches(&selected_r3_acknowledgment,
+                                   &retained_r3_acknowledgment) ||
+      !save_read_validated_for(&k_save_route_mbc1, selected_save_path,
+                               fixture_digest, failed_selected_envelope,
+                               &failed_selected_bytes, &failed_selected_header,
+                               &failed_selected_payload) ||
+      failed_selected_bytes != r3_envelope_bytes ||
+      memcmp(failed_selected_envelope, r3_envelope, r3_envelope_bytes) != 0 ||
+      memcmp(failed_selected_payload, r3_payload, sizeof(r3_payload)) != 0 ||
+      memcmp(&failed_selected_header, &selected_r3_header,
+             sizeof(selected_r3_header)) != 0 ||
+      !save_only_selected_file_remains(selected_save_path) ||
+      !snapshot_test_zero_work(instance, &zero_after) ||
+      !snapshot_test_run_results_equal(&zero_before, &zero_after) ||
+      !snapshot_test_capture(instance, snapshot_after_failure, snapshot_bytes) ||
+      memcmp(snapshot, snapshot_after_failure, snapshot_bytes) != 0 ||
+      !save_capture_media_for(&k_save_route_mbc1, instance,
+                              live_r2_after_failure, UINT8_C(0x01),
+                              &live_r2_after_failure_info) ||
+      live_r2_after_failure_info.guest_generation !=
+          restored_r2_info.guest_generation ||
+      memcmp(live_r2_after_failure, restored_r2, sizeof(restored_r2)) != 0 ||
+      !save_acknowledgment_matches(&selected_r3_acknowledgment,
+                                   &retained_r3_acknowledgment) ||
+      !save_only_selected_file_remains(selected_save_path)) {
+    goto cleanup;
+  }
+
+  if (save_commit_for(&k_save_route_mbc1, selected_save_path, &r2_header,
                       restored_r2, 0, &selected_r3_acknowledgment) !=
           SAVE_STAGE_COMMITTED ||
       !save_read_validated_for(&k_save_route_mbc1, selected_save_path,
@@ -7469,6 +7521,29 @@ static int run_snapshot_save_restorer(const char *checkpoint_path,
           &expected_r2_acknowledgment) ||
       !save_acknowledgment_matches(&selected_r3_acknowledgment,
                                    &expected_r2_acknowledgment) ||
+      selected_r3_acknowledgment.host_revision !=
+          retained_r3_acknowledgment.host_revision + 1U ||
+      selected_r3_acknowledgment.guest_generation !=
+          restored_r2_info.guest_generation) {
+    goto cleanup;
+  }
+
+  before_idempotent_acknowledgment = selected_r3_acknowledgment;
+  if (save_commit_for(&k_save_route_mbc1, selected_save_path, &r2_header,
+                      restored_r2, 0, &selected_r3_acknowledgment) !=
+          SAVE_STAGE_COMMITTED ||
+      !save_acknowledgment_matches(&selected_r3_acknowledgment,
+                                   &before_idempotent_acknowledgment) ||
+      !save_read_validated_for(&k_save_route_mbc1, selected_save_path,
+                               fixture_digest, idempotent_envelope,
+                               &idempotent_envelope_bytes, &idempotent_header,
+                               &idempotent_payload) ||
+      idempotent_envelope_bytes != r2_commit_envelope_bytes ||
+      memcmp(idempotent_envelope, r2_commit_envelope,
+             r2_commit_envelope_bytes) != 0 ||
+      memcmp(&idempotent_header, &r2_header, sizeof(r2_header)) != 0 ||
+      memcmp(idempotent_payload, restored_r2, sizeof(restored_r2)) != 0 ||
+      !save_only_selected_file_remains(selected_save_path) ||
       !save_advance_frame_for(&k_save_route_mbc1, instance, 3U)) {
     goto cleanup;
   }
@@ -7492,6 +7567,7 @@ static int run_snapshot_save_restorer(const char *checkpoint_path,
   okay = 1;
 
 cleanup:
+  free(snapshot_after_failure);
   free(snapshot);
   if (instance != NULL && lf_destroy(&instance) != LF_OK) {
     okay = 0;
@@ -7500,7 +7576,7 @@ cleanup:
     return fail("fresh-process snapshot save restorer failed its R2/R3 preservation or continuation assertions");
   }
   (void)printf(
-      "gabbaboy_source_snapshot_save_restorer: profile=%s configuration=%s build=%s fixture=%s snapshot=%s r2-payload=%s r3-payload=%s r3-envelope=%s r2-commit-envelope=%s import-before-advance=pass restore-before-advance=pass selected-r3=exact r2-reopen-before-ack=pass continuation=literal restorer-pid=%ld result=pass\n",
+      "gabbaboy_source_snapshot_save_restorer: profile=%s configuration=%s build=%s fixture=%s snapshot=%s r2-payload=%s r3-payload=%s r3-envelope-digest=%s r2-commit-envelope=%s import-before-advance=pass restore-before-advance=pass selected-r3=exact pre-rename=failed r3-envelope=exact r3-ack=exact live-r2=exact stage-cleanup=pass r2-restaged=pass r2-reopen-before-ack=pass continuation=literal restorer-pid=%ld result=pass\n",
       k_save_route_mbc1.profile_id, k_save_route_mbc1.configuration_id,
       build_id, fixture_hex, snapshot_hex, r2_payload_hex, r3_payload_hex,
       r3_envelope_hex, r2_commit_envelope_hex, (long)getpid());

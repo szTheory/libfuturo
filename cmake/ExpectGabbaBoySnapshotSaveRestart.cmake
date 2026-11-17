@@ -112,14 +112,15 @@ foreach(required IN ITEMS "result=pass")
   endif()
 endforeach()
 foreach(field IN ITEMS profile configuration build fixture snapshot r2-payload
-                       r3-payload r2-envelope r3-envelope producer-pid)
+                       r3-payload r2-envelope r3-envelope-digest producer-pid)
   extract_snapshot_save_field("${producer_marker}" "${field}" "producer_${field}")
   if(producer_${field} STREQUAL "")
     fail_snapshot_save_test(
       "gabbaboy_source_snapshot_save_restart: producer marker lacks ${field}\n${producer_output}")
   endif()
 endforeach()
-foreach(field IN ITEMS fixture snapshot r2-payload r3-payload r2-envelope r3-envelope)
+foreach(field IN ITEMS fixture snapshot r2-payload r3-payload r2-envelope
+                       r3-envelope-digest)
   validate_snapshot_save_digest("${producer_${field}}" "producer ${field}")
 endforeach()
 string(LENGTH "${producer_build}" producer_build_length)
@@ -129,7 +130,7 @@ if(NOT producer_fixture STREQUAL snapshot_save_fixture_digest OR
    NOT producer_build MATCHES "^sha256:[0-9a-f]+$" OR
    NOT producer_build_length EQUAL 71 OR
    producer_r2_payload STREQUAL producer_r3_payload OR
-   producer_r2_envelope STREQUAL producer_r3_envelope OR
+   producer_r2-envelope STREQUAL producer_r3-envelope-digest OR
    NOT producer_producer-pid MATCHES "^[1-9][0-9]*$")
   fail_snapshot_save_test(
     "gabbaboy_source_snapshot_save_restart: producer identity, payload, envelope, or PID evidence differs\n${producer_output}")
@@ -169,7 +170,9 @@ endif()
 list(GET restorer_markers 0 restorer_marker)
 foreach(required IN ITEMS
     "import-before-advance=pass" "restore-before-advance=pass"
-    "selected-r3=exact" "r2-reopen-before-ack=pass"
+    "selected-r3=exact" "pre-rename=failed" "r3-envelope=exact"
+    "r3-ack=exact" "live-r2=exact" "stage-cleanup=pass"
+    "r2-restaged=pass" "r2-reopen-before-ack=pass"
     "continuation=literal" "result=pass")
   string(FIND "${restorer_marker}" "${required}" required_index)
   if(required_index EQUAL -1)
@@ -178,15 +181,16 @@ foreach(required IN ITEMS
   endif()
 endforeach()
 foreach(field IN ITEMS profile configuration build fixture snapshot r2-payload
-                       r3-payload r3-envelope r2-commit-envelope restorer-pid)
+                       r3-payload r3-envelope-digest r2-commit-envelope
+                       restorer-pid)
   extract_snapshot_save_field("${restorer_marker}" "${field}" "restorer_${field}")
   if(restorer_${field} STREQUAL "")
     fail_snapshot_save_test(
       "gabbaboy_source_snapshot_save_restart: restorer marker lacks ${field}\n${restorer_output}")
   endif()
 endforeach()
-foreach(field IN ITEMS fixture snapshot r2-payload r3-payload r3-envelope
-                       r2-commit-envelope)
+foreach(field IN ITEMS fixture snapshot r2-payload r3-payload
+                       r3-envelope-digest r2-commit-envelope)
   validate_snapshot_save_digest("${restorer_${field}}" "restorer ${field}")
 endforeach()
 string(LENGTH "${restorer_build}" restorer_build_length)
@@ -197,16 +201,16 @@ if(NOT restorer_profile STREQUAL producer_profile OR
    NOT restorer_snapshot STREQUAL producer_snapshot OR
    NOT restorer_r2-payload STREQUAL producer_r2-payload OR
    NOT restorer_r3-payload STREQUAL producer_r3-payload OR
-   NOT restorer_r3-envelope STREQUAL producer_r3-envelope OR
+   NOT restorer_r3-envelope-digest STREQUAL producer_r3-envelope-digest OR
    NOT restorer_build MATCHES "^sha256:[0-9a-f]+$" OR
    NOT restorer_build_length EQUAL 71 OR
    NOT restorer_restorer-pid MATCHES "^[1-9][0-9]*$" OR
    restorer_restorer-pid STREQUAL producer_producer-pid OR
-   restorer_r2-commit-envelope STREQUAL restorer_r3-envelope)
+   restorer_r2-commit-envelope STREQUAL restorer_r3-envelope-digest)
   fail_snapshot_save_test(
     "gabbaboy_source_snapshot_save_restart: restorer identity, exact payload/envelope, or distinct-PID evidence differs\n${restorer_output}")
 endif()
 
 file(REMOVE_RECURSE "${snapshot_save_scratch_dir}")
 message(STATUS
-  "gabbaboy_source_snapshot_save_restart: producer-pid=${producer_producer-pid} restorer-pid=${restorer_restorer-pid} fixture-digest=sha256:${snapshot_save_fixture_digest} import-before-advance=pass restore-before-advance=pass selected-r3=exact r2-reopen-before-ack=pass continuation=literal result=pass")
+  "gabbaboy_source_snapshot_save_restart: producer-pid=${producer_producer-pid} restorer-pid=${restorer_restorer-pid} fixture-digest=sha256:${snapshot_save_fixture_digest} import-before-advance=pass restore-before-advance=pass selected-r3=exact pre-rename=failed r3-envelope=exact r3-ack=exact live-r2=exact stage-cleanup=pass r2-restaged=pass r2-reopen-before-ack=pass continuation=literal result=pass")
