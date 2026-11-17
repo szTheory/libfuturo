@@ -269,12 +269,18 @@ EXPECTED_REQUIRED_TESTS=(
   muhtari_package_modes
   gabbaboy_feasibility
   gabbaboy_source_session
+  gabbaboy_source_snapshot_replay
+  gabbaboy_source_snapshot_capture
+  gabbaboy_source_snapshot_refusals
+  gabbaboy_source_snapshot_oracle_controls
+  gabbaboy_source_snapshot_save_restart
   gabbaboy_source_battery_media
   gabbaboy_source_battery_refusals
   gabbaboy_source_save_restart
   gabbaboy_source_save_envelope_refusals
   gabbaboy_source_battery_oracle_controls
   gabbaboy_cgb_source_session
+  gabbaboy_cgb_source_stop_compat
   gabbaboy_cgb_source_refusals
   gabbaboy_cgb_source_boundaries
   gabbaboy_source_mbc5_profile
@@ -608,12 +614,18 @@ gabbaboy_source_tests_passed() {
   for test_name in \
     gabbaboy_feasibility \
     gabbaboy_source_session \
+    gabbaboy_source_snapshot_replay \
+    gabbaboy_source_snapshot_capture \
+    gabbaboy_source_snapshot_refusals \
+    gabbaboy_source_snapshot_oracle_controls \
+    gabbaboy_source_snapshot_save_restart \
     gabbaboy_source_battery_media \
     gabbaboy_source_battery_refusals \
     gabbaboy_source_save_restart \
     gabbaboy_source_save_envelope_refusals \
     gabbaboy_source_battery_oracle_controls \
     gabbaboy_cgb_source_session \
+    gabbaboy_cgb_source_stop_compat \
     gabbaboy_cgb_source_refusals \
     gabbaboy_cgb_source_boundaries \
     gabbaboy_source_mbc5_profile \
@@ -697,12 +709,18 @@ fi
   source_route_tests=(
     gabbaboy_feasibility
     gabbaboy_source_session
+    gabbaboy_source_snapshot_replay
+    gabbaboy_source_snapshot_capture
+    gabbaboy_source_snapshot_refusals
+    gabbaboy_source_snapshot_oracle_controls
+    gabbaboy_source_snapshot_save_restart
     gabbaboy_source_battery_media
     gabbaboy_source_battery_refusals
     gabbaboy_source_save_restart
     gabbaboy_source_save_envelope_refusals
     gabbaboy_source_battery_oracle_controls
     gabbaboy_cgb_source_session
+    gabbaboy_cgb_source_stop_compat
     gabbaboy_cgb_source_refusals
     gabbaboy_cgb_source_boundaries
     gabbaboy_source_mbc5_media
@@ -771,6 +789,11 @@ muhtari_test_seam_scope|muhtari_test_seam_scope: production=absent test=private 
 muhtari_package_modes|muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable core-target-conflicts=nesturbator,muhtari pipe-prefix=accepted override=exact-source-gate result=pass
 gabbaboy_feasibility|public_av source=a3f3390451f9a893aa47475f15a722ada86daaa6
 gabbaboy_source_session|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass
+gabbaboy_source_snapshot_replay|gabbaboy_source_snapshot_replay: capability=default,null unloaded=invalid frame=2,3 restore=continuation stop-ceiling=restorable media-generation=changed-once,identical-stable result=pass
+gabbaboy_source_snapshot_capture|gabbaboy_source_snapshot_capture: size=197880 native=197368 preadvance=empty-and-imported-media-self-restore bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass
+gabbaboy_source_snapshot_refusals|gabbaboy_source_snapshot_refusals: vectors=46 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass
+gabbaboy_source_snapshot_oracle_controls|gabbaboy_source_snapshot_oracle_controls: wrong=status,progress,input,video,audio,media-tail,generation refusal-failures=wrapper-refusal,native-refusal ordinary-exit=1
+gabbaboy_source_snapshot_save_restart|import-before-advance=pass restore-before-advance=pass selected-r3=exact pre-rename=failed r3-envelope=exact r3-ack=exact live-r2=exact stage-cleanup=pass r2-restaged=pass r2-reopen-before-ack=pass continuation=literal result=pass
 gabbaboy_source_battery_media|gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass
 gabbaboy_source_battery_refusals|gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass
 gabbaboy_source_save_restart|gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass
@@ -783,6 +806,7 @@ gabbaboy_source_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..
 gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected dmg=shade,channel,count,progress cgb=channel,mode,count,progress mismatches normal-exit=0 wrong-exit=1
 gabbaboy_source_battery_oracle_controls|gabbaboy_source_battery_oracle_controls: route=source wrong=progress,tail,identity ordinary-mismatch=1
 gabbaboy_cgb_source_session|gabbaboy_cgb_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass
+gabbaboy_cgb_source_stop_compat|gabbaboy_cgb_source_stop_compat: behavior=2 vblank-before-stop=zero-work buffers=unchanged result=pass
 gabbaboy_cgb_source_refusals|gabbaboy_cgb_source_refusals: modes=native,compat pgb,content,replacement,media,snapshot=pass result=pass
 gabbaboy_cgb_source_boundaries|gabbaboy_cgb_source_boundaries: video-stride=479,480 audio=1607,1608 extent=minus-one,exact overflow=multiply,add speed-switch=pass result=pass
 gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected dmg=shade,channel,count,progress cgb=channel,mode,count,progress mismatches normal-exit=0 wrong-exit=1
