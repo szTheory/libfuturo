@@ -2,7 +2,7 @@
 
 ## Milestones
 
-- 🚧 **v1.3 Playstead GB/MBC1 Snapshot Readiness** — Phases 9–11; roadmap approved, Phase 9 planned, implementation not started.
+- 🚧 **v1.3 Playstead GB/MBC1 Snapshot Readiness** — Phases 9–11; Phase 9 source qualification and verification passed, Phase 10 plans approved and execution is next.
 
 ## Overview
 
@@ -54,7 +54,16 @@ Phase numbering continues after the completed project's Phase 8. These phase IDs
   3. After restore, the consumer observes R2 inside the emulated cartridge while the host-selected R3 record and its acknowledgment remain intact; snapshot restore neither writes nor acknowledges a host-managed save revision.
   4. R3 remains selected until an explicit successful commit of restored R2 bytes; the consumer reopens and verifies that R2 commit before acknowledging it.
   5. The source-built public consumer proves the complete snapshot/save journey, refusal controls, and continuation against independent literal expectations, with failures reported as failures rather than missing or skipped success evidence.
-**Plans**: TBD
+**Plans**: 3 planned; 0/3 complete
+
+**Wave 1**
+- [ ] [10-01: Fresh-process R2/R3 journey](phases/10-fresh-process-restore-and-independent-save-revisions/10-01-PLAN.md)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] [10-02: Oracle controls and fail-closed source gate](phases/10-fresh-process-restore-and-independent-save-revisions/10-02-PLAN.md)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] [10-03: Review and exact-source qualification](phases/10-fresh-process-restore-and-independent-save-revisions/10-03-PLAN.md)
 
 ### Phase 11: Relocated Installed Snapshot Qualification
 
@@ -70,12 +79,12 @@ Phase numbering continues after the completed project's Phase 8. These phase IDs
 
 ## Progress
 
-**Execution Order:** Phase 9 → Phase 10 → Phase 11. All three Phase 9 plans and the exact local macOS arm64 source-consumer qualification are complete; phase-level verification remains next. Phase 10 and 11 are pending and were not started. Phase 9 requirements are complete for the qualified source route; later-phase requirements remain pending.
+**Execution Order:** Phase 9 → Phase 10 → Phase 11. Phase 9 source qualification and phase verification are complete. Phase 10 planning passed independent review and all four requirements map to its three sequential plans; execution is next. Phase 11 remains pending. Phase 9 requirements are complete for the qualified source route; later-phase requirements remain pending.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 9. Qualified DMG MBC1 Snapshot Contract | 3/3 | Complete    | 2026-11-16 |
-| 10. Fresh-Process Restore and Independent Save Revisions | 0/TBD | Not started | - |
+| 10. Fresh-Process Restore and Independent Save Revisions | 0/3 | Planned | - |
 | 11. Relocated Installed Snapshot Qualification | 0/TBD | Not started | - |
 
 ## Coverage
