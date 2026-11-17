@@ -70,6 +70,7 @@ Produce a reviewed, evidence-backed architecture decision record in LibFuturo's 
 - `docs/bootstrap/architecture.md` — selected trusted in-process core model and deferred crash isolation.
 - `.planning/workstreams/playstead-integration/milestones/v1.3-MILESTONE-AUDIT.md` — completed SDK qualification scope and non-claims.
 - `.planning/workstreams/playstead-integration/milestones/v1.3-REQUIREMENTS.md` — archived v1.3 requirements and future-scope boundary.
+- `.planning/workstreams/playstead-integration/milestones/v1.3-phases/11-relocated-installed-snapshot-qualification/11-REVIEW.md` — prior review-record structure to adapt for an independent claim/evidence review.
 - `.planning/workstreams/playstead-integration/milestones/v1.3-phases/11-relocated-installed-snapshot-qualification/11-QUALIFICATION.md` — exact installed artifact and qualified route evidence.
 
 </canonical_refs>
@@ -81,6 +82,7 @@ Produce a reviewed, evidence-backed architecture decision record in LibFuturo's 
 - Use a runtime identity, not a console label, as the namespace owner for durable saves and snapshots.
 - The first later workflow is proposed for a new session and must not touch existing mGBA records.
 - Write the decision record to `.planning/workstreams/playstead-integration/phases/12-runtime-and-state-identity-architecture-decision/12-ADR.md` so it remains in the v1.4 archive and can inform any separately authorized follow-up milestone.
+- Record an independent claim-and-evidence review in `.planning/workstreams/playstead-integration/phases/12-runtime-and-state-identity-architecture-decision/12-REVIEW.md`; keep that review distinct from GSD phase verification.
 
 </specifics>
 
