@@ -66,6 +66,7 @@ Produce a reviewed, evidence-backed architecture decision record in LibFuturo's 
 - `.planning/workstreams/playstead-integration/research/v1.4-runtime-boundary/PITFALLS.md` — cross-runtime reuse, aliasing, silent switching, and isolation risks.
 
 ### Project architecture and prior qualification
+- `docs/bootstrap/decisions.md` — accepted persistence, trust-boundary, and compatibility decision principles.
 - `docs/bootstrap/architecture.md` — selected trusted in-process core model and deferred crash isolation.
 - `.planning/workstreams/playstead-integration/milestones/v1.3-MILESTONE-AUDIT.md` — completed SDK qualification scope and non-claims.
 - `.planning/workstreams/playstead-integration/milestones/v1.3-REQUIREMENTS.md` — archived v1.3 requirements and future-scope boundary.
@@ -79,6 +80,7 @@ Produce a reviewed, evidence-backed architecture decision record in LibFuturo's 
 - Keep runtime selection explicit and visible at new-session creation.
 - Use a runtime identity, not a console label, as the namespace owner for durable saves and snapshots.
 - The first later workflow is proposed for a new session and must not touch existing mGBA records.
+- Write the decision record to `.planning/workstreams/playstead-integration/phases/12-runtime-and-state-identity-architecture-decision/12-ADR.md` so it remains in the v1.4 archive and can inform any separately authorized follow-up milestone.
 
 </specifics>
 
