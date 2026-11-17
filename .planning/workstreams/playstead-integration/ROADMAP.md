@@ -16,7 +16,7 @@ Expose optional snapshots through the public LibFuturo API for one exact GabbaBo
 
 Phase numbering continues after the completed project's Phase 8. These phase IDs belong to `playstead-integration`; matching numbers in another workstream do not imply shared execution or dependencies. Use `--ws playstead-integration` throughout.
 
-- [ ] **Phase 9: Qualified DMG MBC1 Snapshot Contract** — Hosts discover, capture, and restore the exact route with identity-bound, mutation-safe refusals.
+- [x] **Phase 9: Qualified DMG MBC1 Snapshot Contract** — Hosts discover, capture, and restore the exact route with identity-bound, mutation-safe refusals. (completed 2026-11-16)
 - [ ] **Phase 10: Fresh-Process Restore and Independent Save Revisions** — A source consumer restores R2 machine state while preserving the newer host-selected R3 save until explicit commit.
 - [ ] **Phase 11: Relocated Installed Snapshot Qualification** — An isolated installed consumer proves the full journey and public guidance states the exact supported boundary.
 
@@ -33,7 +33,7 @@ Phase numbering continues after the completed project's Phase 8. These phase IDs
   3. A matching snapshot restores through the public API only when its LibFuturo build, pinned GabbaBoy source/build, profile/configuration, native state format, content identity, and exact bounds match the declared compatibility identity.
   4. Malformed, truncated, over-limit, wrong-build, wrong-profile, wrong-configuration, and wrong-content snapshots are refused before output publication or mutation of native state, adapter continuation, guest media, or generation; unsupported operations return `LF_UNSUPPORTED` without mutation.
   5. The canonical regression route shows snapshot support remains optional/default-off and preserves existing GabbaBoy DMG battery saves, CGB behavior, other qualified core/profile routes, and unsupported declarations.
-**Plans**: 3/3 plans executed
+**Plans**: 3/3 plans complete
 **Wave 1**
 - [x] 09-01-PLAN.md
 
@@ -74,7 +74,7 @@ Phase numbering continues after the completed project's Phase 8. These phase IDs
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 9. Qualified DMG MBC1 Snapshot Contract | 3/3 | In Progress | - |
+| 9. Qualified DMG MBC1 Snapshot Contract | 3/3 | Complete    | 2026-11-16 |
 | 10. Fresh-Process Restore and Independent Save Revisions | 0/TBD | Not started | - |
 | 11. Relocated Installed Snapshot Qualification | 0/TBD | Not started | - |
 

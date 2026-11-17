@@ -6,7 +6,7 @@
     {
       "number": "9",
       "name": "Qualified DMG MBC1 Snapshot Contract",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "10",
@@ -20,9 +20,9 @@
     }
   ],
   "next": {
-    "command": "/gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 1 of 3 · executing"
+    "command": "$gsd-progress --next",
+    "label": "Advance to the next step (plan phase 10)",
+    "reason": "Phase 2 of 3 — needs a plan"
   },
-  "updated_at": "2026-11-16T20:16:04.702Z"
+  "updated_at": "2026-11-17T02:53:18.445Z"
 }

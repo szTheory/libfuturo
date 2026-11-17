@@ -14,7 +14,7 @@
 | Loaded cartridge | DMG MBC1 type `$03`, exactly 32,768-byte ROM and 8,192-byte battery RAM, no RTC or rumble |
 | GabbaBoy source / version | `a3f3390451f9a893aa47475f15a722ada86daaa6` / `0.3.0` |
 | GabbaBoy native state format / behavior | `1 / 1` |
-| Snapshot adapter API / behavior | `1 / 4` |
+| Snapshot adapter API / behavior | `1 / 5` |
 | Public API or ABI change | None; snapshot capability stays optional and default-off |
 
 The selected route's source-authored DMG MBC1 battery fixture is exactly 32,768 bytes and has SHA-256 `6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a`. The ROM identity is also embedded in each snapshot header. The upstream GabbaBoy package is the pinned MIT-licensed source named above; the generated ROM fixtures are project-authored and contain no commercial ROM or BIOS data.
@@ -36,13 +36,13 @@ The source fixture record contains the base input and STOP ROM digests: `4455c5f
 
 ## Source and build identity
 
-The final source-worktree fingerprint was `71d33e0de5a10cbba781871dac6ed858a0e9f07e8245351772574a157e17a2b6`. The recorded values for `before`, `preflight`, `source-regressions`, `default-off`, `api8-consumer-object`, `api8-regressions`, and `final` are identical in `build/gabbaboy-snapshot-phase9/phase9-source-fingerprints.txt`. The fingerprint covers the enumerated CMake, `cmake/`, `src/`, `include/`, `scripts/`, and `tests/` build inputs and fails the gate if they change during evidence collection.
+The final source-worktree fingerprint was `ece9487739e8342c969e97d625745360ae5b6da994e5f409627ae1d03310cebf`. The recorded values for `before`, `preflight`, `source-regressions`, `default-off`, `api8-consumer-object`, `api8-regressions`, and `final` are identical in `build/gabbaboy-snapshot-phase9/phase9-source-fingerprints.txt`. The fingerprint covers the enumerated CMake, `cmake/`, `src/`, `include/`, `scripts/`, and `tests/` build inputs and fails the gate if they change during evidence collection.
 
 | Build selection | CMake selection | LibFuturo build identity |
 |---|---|---|
-| Main source route | GabbaBoy ON, Muhtari ON, Muhtari API 7 | `sha256:f850975c86acf0dc33a3ace38458017ed5b056fe2836768f62b6e0cc2d047453` |
-| Default-off route | GabbaBoy and Muhtari options omitted; cache confirms both OFF | `sha256:e2cf5c3a416d630a16f38d05d5945f7aff7d5f8d8daa3d6081374be64c6e1d91` |
-| Alternate dispatcher route | GabbaBoy ON, Muhtari ON, Muhtari API 8 | `sha256:b1f3287534e1d25f02fffaf5cea5d63480d8e9f4216691a37b60cfc9317160eb` |
+| Main source route | GabbaBoy ON, Muhtari ON, Muhtari API 7 | `sha256:a1cafb80d66b59ef17f1fbe231a45ec62432e4f7a5fd47f71c128843673eb6a0` |
+| Default-off route | GabbaBoy and Muhtari options omitted; cache confirms both OFF | `sha256:dba505afe6496ee7b7ea4caa72262d38289eb9bf3652c4d468e4cf5f55478552` |
+| Alternate dispatcher route | GabbaBoy ON, Muhtari ON, Muhtari API 8 | `sha256:f1cefdf934108c435e4f81ded594d086a9f7d938d8101da23f3c1448cacc7554` |
 
 These build identities differ because CMake computes the identity from the target's source manifest, project headers and selected CMake/probe inputs, plus compile and link properties. Optional-feature selection and the API 7/API 8 dispatcher configuration therefore bind distinct identities. The default-off identity is not a snapshot-capable build. This is expected: snapshots bind to the exact LibFuturo build and are not portable across these configurations.
 
@@ -64,7 +64,7 @@ Capture returned exactly 197,880 bytes: a 512-byte LibFuturo header followed by 
 | 240 | 4 | Native state format, `1` |
 | 244 | 4 | Native state behavior, `1` |
 | 248 | 4 | Snapshot adapter API, `1` |
-| 252 | 4 | Snapshot adapter behavior, `4` |
+| 252 | 4 | Snapshot adapter behavior, `5` |
 | 256 | 32 | Profile ID, `gabbaboy-dmg-v1` |
 | 288 | 32 | Configuration ID, `gabbaboy-dmg-default` |
 | 320 | 32 | Options identity, `gabbaboy-dmg-options-none-v1` |
@@ -78,10 +78,41 @@ Capture returned exactly 197,880 bytes: a 512-byte LibFuturo header followed by 
 | 432 | 4 | Pending logical buttons |
 | 436 | 4 | Delivered logical buttons |
 | 440 | 4 | Continuation flags: positive advance `1`, frame present `2`, STOPPED `4`; known mask `7` |
-| 444–511 | 68 | Reserved zero bytes |
+| 444 | 8 | Signed native-clock delta, little-endian two's-complement |
+| 452–511 | 60 | Reserved zero bytes |
 | 512 | 197,368 | Native GabbaBoy payload |
 
 The checksum is SHA-256 over header bytes `[0,32)`, header bytes `[64,512)`, and the complete native payload. The checksum field `[32,64)` is excluded. Capture and restore use caller-owned buffers. The eligible route retains an additional 32 KiB ROM copy through the configured LibFuturo allocator while loaded; restore uses it for the isolated scratch core. A successful replacement swaps in a new eligible copy or frees the previous copy, and destroy frees it. The caller's ROM buffer is borrowed only during `lf_load`.
+
+The signed native-clock delta at offset 444 is
+`native_clock - cumulative_frames × 140448 + instruction_debt`. Restore
+recomputes it from the loaded scratch core's native clock before changing the
+live instance. It preserves valid offsets caused by early STOP paths and
+rejects an isolated in-range debt edit even when the outer checksum is repaired.
+The adapter does not canonicalize debt when native execution stops. For a
+snapshot with positive-advance clear, restore compares the loaded native payload
+against a freshly loaded machine after importing the snapshot's same battery
+RAM, so a valid pre-advance battery import remains restorable while a
+zero-time native lockup cannot be relabeled as untouched state. A one-half-dot
+scratch probe checks the native STOP bit; the candidate is reloaded from the
+unchanged payload before further checks.
+
+The outer SHA-256 is an integrity checksum, not authentication. Coherently
+editing native state or multiple mutually consistent wrapper fields and
+recomputing their checksums is outside this format's provenance guarantee; the
+phase tests repaired single-field debt and STOP mutations and required their
+rejection before live mutation.
+
+At the exact native clock ceiling (`2^62` half-dots), GabbaBoy's one-half-dot
+probe returns `GBB_STOP_NO_PROGRESS` whether the CPU is waiting in STOP or
+cannot start another operation. The core exposes no read-only STOP-state query
+for this boundary. Restore therefore preserves the wrapper STOP flag only for
+that exact no-progress-at-ceiling case; positive work still returns
+`LF_LIMIT_EXCEEDED`. The source consumer promotes a generated valid STOP
+snapshot to the pinned native time ceiling, repairs the native CRC and outer
+checksum, restores it, and verifies zero-work remains halted while positive
+work stays rejected. The ceiling exception cannot independently authenticate
+the wrapper STOP bit; checksums establish integrity, not snapshot provenance.
 
 ## Verification run
 
@@ -109,15 +140,9 @@ The final focused command selected exactly:
 ctest --test-dir build/gabbaboy-snapshot-phase9 --output-on-failure --no-tests=error -R '^gabbaboy_source_snapshot_(replay|capture|refusals|oracle_controls)$'
 ```
 
-The refusal vectors total 44, including checksum-repaired semantic mutations that set STOPPED on a running native payload and clear STOPPED on a stopped native payload. Both are refused before live mutation. The positive VBlank-before-STOP route captures/restores frame 2 exactly and continues identically to its control with media preserved. The generated CGB regression proves the preserved behavior revision 2 returns zero work with unchanged caller buffers when VBlank precedes STOP.
+The refusal vectors total 46, including checksum-repaired semantic mutations that set STOPPED on a running native payload, clear STOPPED on a stopped native payload, and change instruction debt to another in-range value for running and stopped snapshots. All are refused before live mutation. The positive VBlank-before-STOP route captures/restores frame 2 exactly and continues identically to its control with media preserved. The generated CGB regression proves the preserved behavior revision 2 returns zero work with unchanged caller buffers when VBlank precedes STOP.
 
-The affected CGB compatibility set was rerun with:
-
-```sh
-ctest --test-dir build/gabbaboy-snapshot-phase9 --output-on-failure --no-tests=error -R '^(gabbaboy_cgb_source_(session|stop_compat|refusals|boundaries)|gabbaboy_source_cgb_mbc5_(preflight|media|admission|refusals|save_restart|save_envelope_refusals|save_recovery|save_oracle_controls))$'
-```
-
-It passed all 12 selected tests. The final review is clean in [`09-REVIEW.md`](09-REVIEW.md); it reviewed the ten plan-scoped files and recorded no findings.
+The exact source gate includes all 12 affected CGB/MBC5 compatibility tests from the prior focused filter; all 12 passed as part of its 48-test inventory. The phase-level review is being refreshed against the final implementation in [`09-REVIEW.md`](09-REVIEW.md).
 
 ## Qualification boundary
 

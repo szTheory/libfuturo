@@ -1,6 +1,6 @@
 ---
 phase: 09-qualified-dmg-mbc1-snapshot-contract
-reviewed: 2026-11-17T00:08:51Z
+reviewed: 2026-11-17T02:27:14Z
 depth: standard
 files_reviewed: 10
 files_reviewed_list:
@@ -25,14 +25,19 @@ status: clean
 
 # Phase 09: Code Review Report
 
-**Reviewed:** 2026-11-17T00:08:51Z
+**Reviewed:** 2026-11-17T02:27:14Z
+
 **Depth:** standard
+
 **Files Reviewed:** 10
+
 **Status:** clean
 
 ## Summary
 
-All reviewed files meet quality standards. No issues found. The documentation now limits frame publication at STOP to the exact eligible DMG MBC1 snapshot route and says other routes preserve zero-work behavior with unchanged buffers. The prior implementation findings remain resolved: bounded ROM ownership is documented, scratch candidate validation checks both native/wrapper STOP mismatch directions and reloads the native candidate before later checks, CGB STOP behavior is guarded and covered by a generated regression, and the source gate inventories include the updated refusal vector count and CGB test. The executor reported the full source-only gate passing; I did not run tests.
+The final re-review found no remaining implementation blockers or warnings in the Phase 09 scope. The exact-ceiling exception is limited to a scratch probe that returns `GBB_STOP_NO_PROGRESS` with zero consumed half-dots while the native clock equals `2^62`; below that ceiling, STOP classification still requires `GBB_STOP_STOPPED` with one half-dot consumed. Positive advancement checks the native-time bound before queuing input or running guest work and returns `LF_LIMIT_EXCEEDED` at the ceiling. The public-consumer regression repairs both the native CRC and outer checksum, restores the ceiling snapshot, confirms zero-work reports halted before and after a rejected positive advance, and checks the failed call leaves caller spans unchanged.
+
+The remaining boundary is documented in the qualification ledger: the pinned core has no read-only STOP-state query at the exact time ceiling, so restore must trust the wrapper STOP bit in that one no-progress case. The envelope checksum provides integrity, not authentication. The canonical source-only gate is recorded as passed in the qualification ledger; I did not run tests as part of this review.
 
 ## Narrative Findings (AI reviewer)
 
@@ -40,6 +45,8 @@ No findings.
 
 ---
 
-_Reviewed: 2026-11-17T00:08:51Z_
+_Reviewed: 2026-11-17T02:27:14Z_
+
 _Reviewer: the agent (gsd-code-reviewer)_
+
 _Depth: standard_
