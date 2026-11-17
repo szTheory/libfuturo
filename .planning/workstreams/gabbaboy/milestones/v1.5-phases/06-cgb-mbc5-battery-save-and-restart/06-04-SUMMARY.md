@@ -42,7 +42,7 @@ coverage:
     description: Public support wording and its contract describe the exact native CGB MBC5 topology, host ownership, ordering, and limits.
     requirement: DOC-06
     verification:
-      - kind: test
+      - kind: unit
         ref: cmake -DPROJECT_ROOT=. -P cmake/CheckContract.cmake
         status: pass
     human_judgment: false
@@ -50,7 +50,7 @@ coverage:
     description: Paired evidence controls reject malformed, missing, failed, substituted, stale, and evidence-free reports.
     requirement: CHECK-02
     verification:
-      - kind: test
+      - kind: unit
         ref: cmake -DPROJECT_ROOT=. -P tests/gabbaboy_result_controls.cmake
         status: pass
     human_judgment: false
@@ -58,7 +58,7 @@ coverage:
     description: Package-mode consumers stage the CGB fixture and oracle headers, and the current relocated macOS consumer passes.
     requirement: COMPAT-06
     verification:
-      - kind: test
+      - kind: unit
         ref: build/check/ctest-results.junit.xml#contract_traceability
         status: pass
       - kind: integration
@@ -91,6 +91,7 @@ coverage:
         status: pass
     human_judgment: false
 status: complete
+current_source_refresh: incomplete
 ---
 
 # Phase 06 Plan 04: CGB MBC5 Battery Save and Restart Summary
@@ -154,3 +155,34 @@ continue with the exact next GSD command recorded in STATE.md.
 The source and installed reports, required-results inventory, process facts,
 validation map, and support record identify the same final fingerprint and
 qualified scope.
+
+## Later current-source refresh (2026-11-17)
+
+The qualification above remains historical for fingerprint
+`885882db8abad9a8af0deaff50cd29e7217a3a7351b180572b5d8fcd30059932`. On the
+later source snapshot `a63a932a0e66a5a788ee7170ae876eeb4a5242eafeab671b813bd112b7461884`,
+the preflight, eight focused CGB source tests, and 27-test installed consumer
+passed. The repaired full route had not passed at the time that summary was
+written; the staging repair passed in isolation. See the [current qualification
+record](06-QUALIFICATION.md) for the final authorized attempt recorded below.
+
+## Final authorized current-source attempt (2026-11-17)
+
+After maintainer authorization, the exact-source preflight passed and all eight
+focused CGB MBC5 source cases passed. The one authorized `bash scripts/check.sh`
+then completed 82 CTests in 278.10 seconds: 79 passed and three failed:
+`gabbaboy_installed_consumer`, `installed_macos_host`, and
+`process_tree_cleanup`. Each failure followed `sandbox-exec` reporting
+`sandbox_apply: Operation not permitted`; required-results validation reported
+95 required rows and 15 failures. The source route report binds to current
+fingerprint `sha256:a63a932a0e66a5a788ee7170ae876eeb4a5242eafeab671b813bd112b7461884`,
+but installed isolation evidence did not qualify. The exact OS cause remains
+unproven.
+
+API 8 was not run because the canonical route failed. The additional canonical
+attempt authorized on 2026-11-17 is spent; no further canonical or API 8 run is
+authorized by that decision. Logs and result hashes are recorded in
+`06-QUALIFICATION.md`. The historical v1.5 qualification remains intact, while
+the current-source refresh remains incomplete. The current verifier now has a
+valid GSD fingerprint and reports `gaps_found`; it identifies the failed
+canonical gate and unrun current-source API 8 as the remaining evidence gaps.

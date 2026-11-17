@@ -40,6 +40,12 @@ created: "2026-11-15"
 | T-06-12 | Tampering | Source fingerprint binding | high | mitigate | Build inputs are hashed; canonical and relocation routes capture and recheck identity. The independently recomputed fingerprint matches both final reports. See scripts/source-worktree-fingerprint.sh:58, scripts/check.sh:39,865 and tests/installed-consumer/relocate-gabbaboy.sh:113,450. | closed |
 | T-06-13 | Denial of service | Qualification route | medium | mitigate | Cheap object preflight precedes the linked journey; native stages have time bounds and process-tree cleanup; CGB tests have bounded timeouts. See scripts/check-gabbaboy-cgb-mbc5-preflight.sh:82, scripts/check.sh:106, cmake/ExpectGabbaBoySaveRestart.cmake:292, and CMakeLists.txt:977. | closed |
 | T-06-SC | Tampering | Pinned package source | high | mitigate | Public origin, exact revision, version, source cleanliness, and installed source identity remain pinned; no package or pin was added. See cmake/GabbaBoyProbe.cmake:3,7,47 and tests/installed-consumer/relocate-gabbaboy.sh:106. | closed |
+| T-06-18 | Tampering | Refusal report serialization | high | mitigate | The serializer emits the unchanged child's `default-reset=pass` field; the static child/report/validator check passed, and canonical required-results passed 95/95. See tests/installed-consumer/relocate-consumer.sh and the captured Phase 06-06 canonical report. | closed |
+| T-06-19 | Elevation of privilege | Route approval and native context | high | mitigate | Both one-attempt routes were authorized for the exact source fingerprint, target, pins, Bash capture context and bounded limits; API 8 ran only after canonical success. See 06-06-QUALIFICATION.md. | closed |
+| T-06-20 | Spoofing | Qualification identity and old attempts | high | mitigate | Historical, spent and current attempts remain separately recorded; both current reports and before/after captures match the approved fingerprint. The old 06-05 empty captures remain unchanged. See the canonical and API 8 manifests in the 06-06 qualification record. | closed |
+| T-06-21 | Repudiation | Capture wrapper and evidence replacement | high | mitigate | Both routes used exclusive four-file captures with actual exits and before/after fingerprints; prior canonical and API 8 shared outputs were preserved and hash-verified before reuse. | closed |
+| T-06-22 | Elevation of privilege | Installed checkout/build denial | high | mitigate | Canonical relocated CGB and API 8 installed reports record checkout/build unavailable to downstream consumers; no live permission mutation or bypass was used. | closed |
+| T-06-23 | Denial of service | Native process lifecycle | medium | mitigate | Routes ran sequentially in background; existing per-stage and per-test limits and supervised cleanup were retained; no aggregate timeout or retry was added. | closed |
 
 *Status: open · closed · open — below high threshold (non-blocking)*
 *Severity: critical > high > medium > low — only open threats at or above the workflow block threshold count toward threats_open.*
@@ -54,6 +60,7 @@ No accepted risks.
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-11-15 | 14 | 14 | 0 | gsd-security-auditor, ASVS Level 1 |
+| 2026-11-17 | 20 | 20 | 0 | phase 06-06 terminal review, ASVS Level 1 |
 
 ## Security Audit
 
@@ -71,3 +78,28 @@ The read-only audit verified each declared Phase 06 mitigation against implement
 - [x] status: verified set in frontmatter
 
 **Approval:** verified 2026-11-15
+
+## Security Audit 2026-11-17
+
+| Metric | Count |
+|---|---|
+| Threats found | 0 |
+| Closed | 14 |
+| Open | 0 |
+
+## Plan 06-06 Security Reconciliation (2026-11-17)
+
+The six new threats in Plan 06-06 are closed by the exact-source approval
+record, corrected serializer contract, passing canonical and API 8 reports,
+exclusive route captures, preserved prior-output manifests, installed path
+denial, and the no-retry execution record. Both native attempts passed on the
+same approved fingerprint; no additional route was run. This adds six closed
+threats to the 14 previously audited mitigations and leaves `threats_open: 0`.
+
+## Security Audit 2026-11-17
+
+| Metric | Count |
+|---|---|
+| Threats found | 6 |
+| Closed | 6 |
+| Open | 0 |

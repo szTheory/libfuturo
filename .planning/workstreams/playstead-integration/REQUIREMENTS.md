@@ -1,66 +1,59 @@
-# Requirements — Playstead GB/MBC1 Snapshot Readiness
+# Requirements — Playstead Runtime Integration Architecture Decision
 
-**Status:** Approved by maintainer
-**Workstream:** `playstead-integration`
-**Milestone:** v1.3
-**Scope source:** Maintainer-approved milestone direction and the read-only Playstead comparison summarized in [PRODUCT-ROADMAP.md](../../PRODUCT-ROADMAP.md).
+**Status:** Approved for v1.4 decision work  
+**Workstream:** `playstead-integration`  
+**Milestone:** v1.4  
+**Scope source:** Maintainer-authorized recommendation after the completed v1.3 SDK qualification. The milestone evaluates runtime/process and state identity; it does not implement a Playstead cutover.
 
 ## v1 Requirements
 
-### Profile and snapshot contract
+### Architecture decision
 
-- [x] **PROFILE-01**: A host integrator can query snapshot availability for `gabbaboy-dmg-v1` / `gabbaboy-dmg-default`; snapshot operations accept only the selected DMG MBC1 type `$03`, 32 KiB ROM, 8 KiB battery RAM, no-RTC topology, and report unsupported for other loaded content.
-- [x] **SNAP-01**: After each successful load of the selected cartridge, a host can query the exact opaque snapshot extent and capture it into caller-owned storage; sizing and capture do not advance guest execution, and short capacity leaves the complete destination and machine unchanged.
-- [x] **SNAP-02**: The public snapshot API restores the selected route only when the LibFuturo build, pinned GabbaBoy source/build, profile/configuration, native state format, content identity and exact bounds match the profile's declared compatibility identity.
-- [ ] **SNAP-03**: A valid snapshot captured by a source consumer can be restored by a fresh process using the same qualified build, profile/configuration and exact generated content, then continue to an independent literal checkpoint.
-- [x] **SNAP-04**: Malformed, truncated, over-limit, wrong-build, wrong-profile, wrong-configuration, or wrong-content snapshots are rejected before publishing outputs or mutating native state, adapter continuation, guest media, or generation; unsupported operations return `LF_UNSUPPORTED` without mutation.
+- [ ] **ARCH-01**: The architecture decision record (ADR) compares retaining mGBA as the sole runtime, adding LibFuturo as a distinct runtime for selected new sessions, and replacing/migrating existing sessions. It separates documented facts, inference, unknowns, user impact, maintenance cost, compatibility risk, and required evidence.
+- [ ] **ARCH-02**: The ADR recommends one bounded path or explicitly defers adoption, and records why the other paths were not selected. It identifies any condition that could change the recommendation.
 
-### Game-save and snapshot separation
+### Runtime and persistence identity
 
-- [ ] **SAVE-01**: Restoring a machine snapshot may rewind the cartridge RAM inside the emulated machine, but it does not write or acknowledge a host-managed game-save revision; the host can retain a newer selected save independently.
-- [ ] **SAVE-02**: The generated consumer journey captures machine state with media R2, selects and records newer save revision R3, restores the checkpoint in a fresh process after importing R3, and preserves R3 and its acknowledgment until an explicit successful R2 commit is reopened and verified.
+- [ ] **IDENTITY-01**: The ADR preserves existing mGBA save and snapshot records under their current mGBA runtime identity; it makes no claim that mGBA state or battery-save bytes are compatible with GabbaBoy or LibFuturo.
+- [ ] **IDENTITY-02**: If a LibFuturo path is recommended, the ADR assigns it a distinct runtime identity bound to the exact core/build, profile/configuration, content identity, and snapshot format; its battery saves and whole-machine snapshots use separate namespaces from mGBA records.
+- [ ] **IDENTITY-03**: The ADR states that runtime selection is explicit and cannot silently redirect an existing session or let two runtimes write the same durable revision.
 
-### Consumer proof and compatibility
+### Process and trust boundary
 
-- [ ] **CONS-01**: A source-built public consumer proves the selected generated DMG MBC1 snapshot/save journey, refusal controls, and continuation against independent literal expectations.
-- [ ] **CONS-02**: A relocated installed public consumer independently proves the same journey and refusal controls without access to the checkout, build tree, or staging directory; its evidence identifies the exact package, source, fixture and consumer results.
-- [x] **COMPAT-01**: Snapshot support remains optional/default-off, and the canonical regression route preserves existing GabbaBoy DMG battery-save behavior, CGB behavior, other qualified core/profile routes, and unsupported declarations.
+- [ ] **TRUST-01**: The ADR distinguishes LibFuturo's trusted in-process native-core model from a supervised worker process. It does not describe in-process linking, API opacity, or test-path denial as crash isolation or sandboxing; a worker recommendation includes the OS policy, IPC, lifecycle, and failure evidence it would require.
 
-### Documentation and adoption boundary
+### Migration and implementation handoff
 
-- [ ] **DOC-01**: Public guidance documents snapshot ownership, exact compatibility identity, orderly fresh-process limits, and the separation between machine snapshots and durable game-save revisions; it does not claim a stable portable state format or crash/power-loss durability.
-- [ ] **ADOPT-01**: The support record identifies this as a LibFuturo SDK capability for one exact GabbaBoy route; it does not claim Playstead cutover, mGBA save/state interoperability, or broad Game Boy compatibility.
+- [ ] **MIGRATION-01**: v1.4 selects no automatic mGBA-to-LibFuturo state or save conversion. Any future conversion proposal must name source/target identities, retain the original record until the converted record is reopened and verified, and define fail-closed refusal and rollback behavior.
+- [ ] **HANDOFF-01**: The ADR lists the evidence and authority required before an implementation milestone, including an explicitly authorized read-only review of the current Playstead source/data model, exact mGBA build and state identity, named first user workflow, and a bounded installed-consumer acceptance route.
+- [ ] **SCOPE-01**: v1.4 changes only LibFuturo planning/evidence documents. It does not modify the Playstead repository, replace its runtime, migrate user records, or claim Playstead adoption.
 
-## Future requirements
+## Future Requirements
 
-- A Playstead runtime cutover or process-isolated LibFuturo host, after a separate architecture and trust-boundary decision.
-- Additional GabbaBoy cartridge topologies, CGB snapshots, cores, platforms, or broader game compatibility.
-- A LibFuturo Player Game Boy interface, controller support, Pause/Select, Settings, or library/catalogue features.
-- Cross-core or cross-build snapshot migration, a stable shared state format, abrupt-exit/crash/power-loss recovery, and cross-device synchronization.
+- Implementing a Playstead LibFuturo runtime, package integration, runtime selector, or host adapter after the ADR and authorized source review.
+- Any mGBA save/state conversion, cross-runtime portability, or migration tooling.
+- Process-isolated core execution, sandbox policy, IPC protocol, crash recovery, or resource enforcement.
+- Additional GabbaBoy profiles, cores, platforms, game-level compatibility, or user-data synchronization.
 
-## Out of scope
+## Out of Scope
 
-- Changes to the Playstead repository, replacement of its managed mGBA runtime, or migration of existing mGBA snapshots.
-- Any claim that same-sized mGBA and GabbaBoy battery data is interchangeable; any claim that GabbaBoy snapshots load in mGBA.
-- Commercial ROM/BIOS fixtures, hardware qualification, browser/Linux/Windows qualification, hosted CI, release, tag, or publication.
-- A general-purpose multi-system player, Playstead library/import/custody UI, or cloud/revision service in LibFuturo.
-- Crash isolation or sandboxing; the linked core remains trusted in-process native code.
+- Playstead repository writes, runtime cutover, data migration, or live operations.
+- Reading a local Playstead sibling checkout during v1.4; any later source review requires explicit read-only authorization.
+- Claims that same-size battery RAM, matching ROM content, or a console label proves save/state compatibility.
+- A stable cross-core or cross-build snapshot format, crash/power-loss durability, hardware qualification, release, tag, or publication.
 
 ## Traceability
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PROFILE-01 | Phase 9 | Complete |
-| SNAP-01 | Phase 9 | Complete |
-| SNAP-02 | Phase 9 | Complete |
-| SNAP-03 | Phase 10 | Pending |
-| SNAP-04 | Phase 9 | Complete |
-| SAVE-01 | Phase 10 | Pending |
-| SAVE-02 | Phase 10 | Pending |
-| CONS-01 | Phase 10 | Pending |
-| CONS-02 | Phase 11 | Pending |
-| COMPAT-01 | Phase 9 | Complete |
-| DOC-01 | Phase 11 | Pending |
-| ADOPT-01 | Phase 11 | Pending |
+| ARCH-01 | Phase 12 | Pending |
+| ARCH-02 | Phase 12 | Pending |
+| IDENTITY-01 | Phase 12 | Pending |
+| IDENTITY-02 | Phase 12 | Pending |
+| IDENTITY-03 | Phase 12 | Pending |
+| TRUST-01 | Phase 12 | Pending |
+| MIGRATION-01 | Phase 12 | Pending |
+| HANDOFF-01 | Phase 12 | Pending |
+| SCOPE-01 | Phase 12 | Pending |
 
-**Coverage:** 12/12 requirements map exactly once. Phase 9 requirements are complete for the exact local macOS arm64 source-consumer route documented in [09-QUALIFICATION.md](phases/09-qualified-dmg-mbc1-snapshot-contract/09-QUALIFICATION.md); Phase 10 and 11 requirements remain pending their fresh-process and relocated installed acceptance routes.
+**Coverage:** All nine v1.4 requirements are assigned exactly once to Phase 12.

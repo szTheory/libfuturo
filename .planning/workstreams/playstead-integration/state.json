@@ -1,28 +1,18 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v1.3 — Playstead GB/MBC1 Snapshot Readiness",
+  "milestone": "v1.4 — Playstead Runtime Integration Architecture Decision",
   "phases": [
     {
-      "number": "9",
-      "name": "Qualified DMG MBC1 Snapshot Contract",
-      "status": "complete"
-    },
-    {
-      "number": "10",
-      "name": "Fresh-Process Restore and Independent Save Revisions",
-      "status": "pending"
-    },
-    {
-      "number": "11",
-      "name": "Relocated Installed Snapshot Qualification",
+      "number": "12",
+      "name": "Runtime and State-Identity Architecture Decision",
       "status": "pending"
     }
   ],
   "next": {
-    "command": "$gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 2 of 3 · executing"
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step (plan phase 12)",
+    "reason": "Phase 1 of 1 — needs a plan"
   },
-  "updated_at": "2026-11-17T03:40:38.643Z"
+  "updated_at": "2026-11-17T23:36:19.197Z"
 }

@@ -1,203 +1,212 @@
 ---
 phase: 06-cgb-mbc5-battery-save-and-restart
-verified: 2026-11-16T01:20:43Z
+verified: 2026-11-17T19:08:01Z
 status: passed
-score: 16/16 plan must-haves; 5/5 roadmap truths; 11/11 requirements
+score: "5/5 roadmap truths; 11/11 requirements"
 covered_files:
-  - .planning/workstreams/gabbaboy/phases/06-cgb-mbc5-battery-save-and-restart/06-01-PLAN.md
-  - .planning/workstreams/gabbaboy/phases/06-cgb-mbc5-battery-save-and-restart/06-01-SUMMARY.md
-  - .planning/workstreams/gabbaboy/phases/06-cgb-mbc5-battery-save-and-restart/06-02-PLAN.md
-  - .planning/workstreams/gabbaboy/phases/06-cgb-mbc5-battery-save-and-restart/06-02-SUMMARY.md
-  - .planning/workstreams/gabbaboy/phases/06-cgb-mbc5-battery-save-and-restart/06-03-PLAN.md
-  - .planning/workstreams/gabbaboy/phases/06-cgb-mbc5-battery-save-and-restart/06-03-SUMMARY.md
-  - .planning/workstreams/gabbaboy/phases/06-cgb-mbc5-battery-save-and-restart/06-04-PLAN.md
-  - .planning/workstreams/gabbaboy/phases/06-cgb-mbc5-battery-save-and-restart/06-04-SUMMARY.md
+  - .planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-01-PLAN.md
+  - .planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-01-SUMMARY.md
+  - .planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-02-PLAN.md
+  - .planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-02-SUMMARY.md
+  - .planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-03-PLAN.md
+  - .planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-03-SUMMARY.md
+  - .planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-04-PLAN.md
+  - .planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-04-SUMMARY.md
+  - .planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-05-PLAN.md
+  - .planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-06-PLAN.md
+  - .planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-06-SUMMARY.md
   - CMakeLists.txt
   - build/check/ctest-inventory.json
   - build/check/ctest-output.log
   - build/check/ctest-process-facts.txt
   - build/check/ctest-results.junit.xml
-  - build/check/relocation-reports/libfuturo-gabbaboy-relocate.BafUKIPD/installed-route.report
+  - build/check/relocation-reports/libfuturo-gabbaboy-relocate.Uv33K3CA/installed-consumer.inventory.json
+  - build/check/relocation-reports/libfuturo-gabbaboy-relocate.Uv33K3CA/installed-consumer.junit.xml
+  - build/check/relocation-reports/libfuturo-gabbaboy-relocate.Uv33K3CA/installed-consumer.log
+  - build/check/relocation-reports/libfuturo-gabbaboy-relocate.Uv33K3CA/installed-consumer.process-facts.txt
+  - build/check/relocation-reports/libfuturo-gabbaboy-relocate.Uv33K3CA/installed-route.report
   - build/check/required-results.tsv
   - build/check/source-route.report
-  - build/check/verification-identity.txt
-  - build/muhtari-api8/evidence/api8-20261116T005540Z-6713/installed-route.report
-  - build/muhtari-api8/evidence/api8-20261116T005540Z-6713/source-route.report
-  - cmake/CheckContract.cmake
-  - cmake/ExpectGabbaBoyOracleFailure.cmake
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/api8-attempt-artifacts-manifest.tsv
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/api8-run-artifacts/installed-ctest-inventory.json
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/api8-run-artifacts/installed-ctest-output.log
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/api8-run-artifacts/installed-ctest-process-facts.txt
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/api8-run-artifacts/installed-ctest-results.junit.xml
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/api8-run-artifacts/installed-route.report
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/api8-run-artifacts/required-results.tsv
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/api8-run-artifacts/source-ctest-inventory.json
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/api8-run-artifacts/source-ctest-output.log
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/api8-run-artifacts/source-ctest-process-facts.txt
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/api8-run-artifacts/source-ctest-results.junit.xml
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/api8-run-artifacts/source-route.report
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/api8.exit
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/api8.log
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/source-fingerprint.after
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/source-fingerprint.before
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/canonical-attempt-artifacts/canonical.exit
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/canonical-attempt-artifacts/canonical.log
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/canonical-attempt-artifacts/manifest.tsv
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/canonical-attempt-artifacts/source-fingerprint.after
+  - build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/canonical-attempt-artifacts/source-fingerprint.before
   - cmake/ExpectGabbaBoySaveRestart.cmake
   - cmake/ValidateGabbaBoyResults.cmake
+  - cmake/ValidateRequiredResults.cmake
   - docs/gabbaboy-profile.md
   - docs/support/gabbaboy-cgb-v1.md
-  - scripts/check-gabbaboy-cgb-mbc5-preflight.sh
+  - include/libfuturo/libfuturo.h
   - scripts/check-muhtari-api8.sh
   - scripts/check.sh
   - src/gabbaboy_adapter.c
   - src/synthetic.c
-  - tests/fixtures/gabbaboy/README.md
   - tests/gabbaboy_result_controls.cmake
   - tests/installed-consumer/CMakeLists.txt
-  - tests/installed-consumer/collect-gabbaboy-cgb-mbc5.sh
   - tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h
-  - tests/installed-consumer/gabbaboy_cgb_mbc5_fixture_check.c
   - tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h
   - tests/installed-consumer/gabbaboy_session.c
+  - tests/installed-consumer/relocate-consumer.sh
   - tests/installed-consumer/relocate-gabbaboy.sh
-covered_digest: "v4:sha256:63f03320ab6b76a97efbee531d17a7362523918c2af8c665d3bd9bfa9f3e1246"
+covered_digest: "v4:sha256:0406fd180ef508adf793d0e4f105b6cd797af4d4ad82057c48806a987cab6b96"
 behavior_unverified: 0
 overrides_applied: 0
-decision_coverage:
-  honored: 8
-  total: 8
-  not_honored: []
+re_verification:
+  previous_status: gaps_found
+  previous_score: "3/5 roadmap truths; 14/16 plan truths; 10/11 requirements"
+  gaps_closed:
+    - "The corrected source now passes the canonical current-source source/installed CGB route and the 95/95 required-results gate."
+    - "The same corrected source now passes the sequential Muhtari API 8 source/installed route and its 2/2 required-results gate."
+  gaps_remaining: []
+  regressions: []
 ---
 
 # Phase 06: CGB MBC5 Battery Save and Restart Verification
 
-**Phase goal:** A LibFuturo host can preserve and restore the selected generated native-CGB MBC5 cartridge's progress across processes through the public source and relocated installed package, while invalid media and failed save replacement preserve the guest and prior save.
+**Phase Goal:** A LibFuturo host can preserve and restore the selected generated native-CGB MBC5 cartridge's progress across processes through the public source and relocated installed package, while invalid media and failed save replacement preserve the guest and prior save.
 
-**Verified:** 2026-11-16T01:20:43Z  
-**Status:** passed
+**Verified:** 2026-11-17T19:08:01Z  
+**Status:** passed — all five roadmap truths and all eleven v1.5 requirements are verified against the corrected current-source evidence.
+
+## Re-verification scope
+
+The previous report was `gaps_found`. Its current-source canonical acceptance and current API 8 compatibility items are now closed by Plan 06-06 on build-input fingerprint `sha256:25793e06f72350401d75bf0629ca7b4d2f2873be02f32f61479b746b2f25254d`, checkout `1b897a85b9b31f51a3631fd914f1204c5dd7a324`, Darwin/arm64, GabbaBoy `a3f3390451f9a893aa47475f15a722ada86daaa6`, and Muhtari 0.12.0 `363b2e338f69ad7a71c4c7df93f76eea6e6fed0a`. Both authorized routes have matching before/after source fingerprints. This refresh did not run tests, preflights, native apps, or qualification routes; it inspected actual code and the retained run outputs.
+
+The older qualified fingerprint `885882db…59932` remains historical. Plan 06-05 remains incomplete and unchanged: its one authorized canonical attempt at `a63a932a…b7461884` passed CTest 82/82 but failed required-results 94/95 on the refusal-marker delimiter; API 8 was correctly left unrun there. The correction and new exact-source authorization belong to Plan 06-06. This report verifies the current phase goal; it does not claim Plan 06-05 completion or alter its result.
 
 ## Goal Achievement
 
-### Roadmap Success Criteria
+### Observable Truths
 
-| # | Truth | Status | Evidence |
+| # | Roadmap truth | Status | Evidence |
 |---|---|---|---|
-| 1 | Public profile selects behavior revision 2 and admits only native CGB $1B / 32 KiB ROM / 8 KiB RAM. | VERIFIED | src/gabbaboy_adapter.c checks mode, CGB flag/support, mapper, ROM and RAM sizes before replacement; source and installed reports record API 1 / behavior 2 and fixture digest 0ae72990…537808. |
-| 2 | Public media copy/import uses 8,192 caller-owned bytes, a CGB-specific identity, generation rules and refusal preservation. | VERIFIED | Source and installed JUnit rows show the 8,192-byte CGB identity, generations 0/1/2, import generation +1, capacity/identity/extent/timing refusals, preserved outputs/media and continuation. The independent oracle checks the full span. |
-| 3 | A fresh process restores host-owned progress before positive advance; hostile records and failed replacement preserve the prior save and usable guest. | VERIFIED | Both JUnit reports show distinct writer/restorer PIDs, import-before-advance, continuation 1→2, zero imports for malformed records, and distinct failed-writer/recovery PIDs with exact prior envelope and acknowledgment. |
-| 4 | Source and relocated installed consumers pass the same cases on the qualified local target, with exact paired identity and checkout/build denial; evidence validation fails closed. | VERIFIED | Current source report and installed report both bind to fingerprint sha256:885882db8abad9a8af0deaff50cd29e7217a3a7351b180572b5d8fcd30059932. Installed report records 27/27 passed and checkout/build unavailable to the child; mutation-control CTests reject missing, skipped, stale and substituted evidence. |
-| 5 | Existing compatibility behavior and default-off packaging remain covered; public support claims match the bounded evidence. | VERIFIED | Canonical route passed 75/75 CTests and required-results 88/88; the sequential API 8 route passed 17/17 on the same source fingerprint. The support record and contract checks state the selected topology, host ownership/order, local target, recovery limit and unsupported scope. |
+| 1 | A public consumer can query the CGB battery behavior and load the exact native-CGB type `$1B` / 32 KiB ROM / 8 KiB RAM fixture; unsupported neighboring topologies and compatibility-mode battery content are refused before replacing an active guest. | VERIFIED | `src/gabbaboy_adapter.c` restricts admission to native CGB, type `$1B`, ROM 32 KiB, RAM 8 KiB, battery flag, and no RTC/rumble. `src/synthetic.c` dispatches the public profile path to the adapter. Current source report exposes API 1 / behavior 2 and the exact `80/1B/00/02` admission/refusal markers; see `build/check/source-route.report` and the paired installed report. |
+| 2 | The consumer copies/imports all 8,192 bytes under a CGB-specific media identity and generation/import-order contract; an independent full-span oracle checks initial and guest-written bytes, and invalid media preserves guest state and caller outputs as promised. | VERIFIED | The adapter and public media API retain caller-buffered ownership. `gabbaboy_cgb_mbc5_oracle.h` checks all 8,192 bytes. Current source and installed reports record `gabbaboy-cgb-mbc5-battery-v1`, extent 8192, generations `0,1,2`, changed import `+1`, full-span oracle, and refusal preservation. |
+| 3 | A fresh process restores consumer-owned progress before positive advancement, reaches a second checkpoint, and invalid records or a controlled pre-rename failure preserve the previous complete save and usable guest. | VERIFIED | Current source and installed reports record distinct writer/restorer processes, import-before-advance, literal continuation, zero imports for hostile records, exact previous envelope/acknowledgment, stage cleanup, and fresh-process recovery. The canonical CTest output and installed report are retained. |
+| 4 | Source and relocated installed consumers independently pass the journey and refusal controls on local macOS arm64 with matching artifact identities and checkout/build denial; canonical evidence validation rejects incomplete or stale results. | VERIFIED | Canonical CTest passed 82/82 and the aggregate accepted required-results 95/95. Source and relocated installed reports match the approved commit, fingerprint, core and target; installed consumer passed 27/27 and records checkout/build unavailable. The current `required-results.tsv` includes both source and installed GabbaBoy rows. |
+| 5 | Existing DMG/CGB compatibility behavior, optional/default-off packaging, API/ABI and dependency pin remain intact; support guidance describes only the tested topology and limits. | VERIFIED | Canonical CTest passed 82/82 including compatibility and documentation-contract checks. The sequential Muhtari API 8 route passed CTest 17/17 with required-results 2/2 on the same fingerprint. Current support pages state the exact native CGB MBC5 topology, ownership, order and recovery boundary. No public interface or dependency pin changed in Plan 06-06. |
 
-**Roadmap score:** 5/5 truths verified.
+**Score:** 5/5 roadmap truths verified; 11/11 requirements satisfied. No behavior-dependent truth remains unverified.
 
-### Plan Must-Haves
+### Plan truth reconciliation
 
-| Plan | Must-have truth | Status | Evidence |
-|---|---|---|---|
-| 06-01 | CGB profile reports behavior revision 2 without changing API revision or identities. | VERIFIED | Adapter profile query sets API 1 and CGB behavior 2; canonical contract and source/installed reports agree. |
-| 06-01 | Selected native CGB MBC5 exposes exactly 8,192 caller-owned bytes under a distinct CGB identity. | VERIFIED | Adapter admission and media callbacks implement this contract; source and installed media cases pass with identity gabbaboy-cgb-mbc5-battery-v1 and exact extent. |
-| 06-01 | A different process imports saved progress before positive advance and reaches a second literal checkpoint. | VERIFIED | Source JUnit records distinct writer/restorer PIDs; the installed JUnit records its own distinct PIDs; both show import-before-advance and continuation to literal 2. |
-| 06-01 | Fixture validation and exact changed-object checks precede linked public checks in the preflight. | VERIFIED | The preflight script enforces fixture compile/header/digest, pinned source check, exact adapter and consumer object builds, then link and public checks. Verification run: bash scripts/check-gabbaboy-cgb-mbc5-preflight.sh --source build/check, exit 0; all stages passed with the expected fixture digest. The final qualification record also records the cheap gates as passed before its canonical route. |
-| 06-02 | Unsupported neighboring cartridges and compatibility-mode battery content cannot replace the active guest. | VERIFIED | Source and installed admission tests pass after exercising neighboring topology and compatibility candidates while checking active guest preservation. |
-| 06-02 | Invalid media and records preserve guest state, caller outputs and prior complete save as promised. | VERIFIED | Refusal and envelope tests pass; markers assert full media/generation/output preservation, zero imports, and exact prior record/acknowledgment. |
-| 06-02 | Controlled pre-rename failure preserves the prior record/acknowledgment and a fresh process restores it. | VERIFIED | Source and installed recovery JUnit rows record ordinary failure injection, exact previous envelope/acknowledgment, clean stage, and distinct recovery process. |
-| 06-02 | Wrong progress, tail and identity expectations fail with ordinary nonzero exits. | VERIFIED | Oracle-control CTest runs the positive path then checks each deliberate mismatch exits 1 with its diagnostic and without a success marker. |
-| 06-03 | Relocated installed consumer passes CGB media, restart, refusal, recovery and oracle cases. | VERIFIED | Installed JUnit records all eight CGB MBC5 cases passed from the moved package. |
-| 06-03 | Installed execution cannot read checkout/build paths under per-process isolation, with live permissions unchanged. | VERIFIED | Installed report records checkout/build unavailable during downstream configure/build/test; verification identity records the actual denial and preserved host access. |
-| 06-03 | Source and installed evidence match exact source, dependency, fixture/oracle, consumer, package and target identities. | VERIFIED | Both route reports carry the same source fingerprint, pinned core revision, CGB fixture/oracle hashes, artifact hashes and Darwin/arm64 target. |
-| 06-03 | Canonical evidence validator rejects stale, missing, failed, skipped, malformed and substituted evidence. | VERIFIED | The 75-test canonical run includes the result-control case; retained output shows mutations for omitted rows, skipped tests, wrong identities/digests and malformed reports rejected. Required-results reports 88/88. |
-| 06-04 | Final current-source canonical route requires and passes both source and relocated-installed CGB evidence. | VERIFIED | Current source and installed route reports have matching fingerprint sha256:885882db8abad9a8af0deaff50cd29e7217a3a7351b180572b5d8fcd30059932; canonical route passed 75/75 and required-results 88/88. |
-| 06-04 | Default-off, API 7, Muhtari API 8, DMG and existing CGB behavior retain their compatibility checks. | VERIFIED | Canonical required route passed 75/75; package mode tests retain default-off/API 7 checks; API 8 source and installed reports both pass at the same fingerprint, 17/17 overall. Existing DMG MBC1/MBC5 and CGB playback rows pass. |
-| 06-04 | Public support wording matches the tested topology, ownership, ordering, target and orderly-replacement limits. | VERIFIED | docs/support/gabbaboy-cgb-v1.md and fixture README describe those limits; CheckContract and contract_traceability pass. |
-| 06-04 | Passing, failed, unsupported and unrun checks remain visibly distinct. | VERIFIED | 06-QUALIFICATION.md identifies current passed routes, superseded failures, and the hosted-current-profile check as unsupported; no stale run is presented as current qualification. |
+| Plan | Outcome |
+|---|---|
+| 06-01 | 4/4 truths remain verified by the prior report and current source/installed evidence; no related regression found. |
+| 06-02 | 4/4 truths remain verified by prior current-source checks and retained recovery/refusal markers; no related regression found. |
+| 06-03 | 4/4 truths remain verified; the current installed report and aggregate retain exact artifact identity, path denial and required-result controls. |
+| 06-04 | 4/4 truths verified; its canonical-pass and compatibility truths, previously failed/uncertain on the old current source, now pass in Plan 06-06 on the corrected identity. |
+| 06-05 | **Incomplete, preserved as required.** Its actual `a63a932a` attempt remains failed at 94/95, its API 8 route remains unrun, and no summary was created. It is not represented as a completed plan or as a successful route on that old fingerprint. |
+| 06-06 | 5/5 closure truths verified: matching serializer/child/validator field; historical 06-05 failure preserved; fresh authorization recorded before execution; canonical pass; sequential separately authorized API 8 pass. |
 
-**Plan score:** 16/16 must-haves verified. No behavior-dependent truth remains untested.
+Plan 06-05's incomplete summary metadata remains a GSD plan-completion condition separate from these verified phase outcomes. It was not edited or completed during this refresh.
 
-## Requirements Coverage
+### Requirements Coverage
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| PROFILE-10 | SATISFIED | Public CGB profile query reports behavior revision 2 with API revision 1; compatibility contract passed. |
-| CONTENT-04 | SATISFIED | Exact native topology is admitted; neighboring and compatibility-mode battery candidates are refused before replacing the active guest. |
-| MEDIA-05 | SATISFIED | Caller-owned 8,192-byte copy, distinct CGB identity, full-span oracle and generation 0/1/2 checks pass. |
-| MEDIA-06 | SATISFIED | Invalid identity, capacity, extent and timing calls preserve promised outputs, media, generation and continuation. |
-| SAVE-07 | SATISFIED | Host-owned envelope restores in a distinct fresh process before positive advance and reaches the next literal checkpoint. |
-| SAVE-08 | SATISFIED | Malformed and mismatched envelope matrix is rejected before import and preserves the prior save and usable guest. |
-| SAVE-09 | SATISFIED | Controlled pre-rename failure preserves previous bytes/acknowledgment; fresh process restores the previous record. |
-| CONS-06 | SATISFIED | Source and relocated installed consumers pass paired exact-identity cases under actual checkout/build denial. |
-| COMPAT-06 | SATISFIED | Default-off/API 7, existing DMG/CGB behavior and API 8 compatibility checks pass; no API/ABI or dependency pin change. |
-| CHECK-02 | SATISFIED | Canonical route passes; fail-closed evidence mutation controls reject incomplete or substituted results. |
-| DOC-06 | SATISFIED | Support guide, profile guide and fixture provenance state the exact tested topology, host contract, qualification target and limitations. |
+| PROFILE-10 | SATISFIED | Current source and installed markers expose the named CGB profile with API revision 1 and behavior revision 2. |
+| CONTENT-04 | SATISFIED | Source and installed admission/refusal markers cover the exact topology, unsupported neighbors and active-guest preservation. |
+| MEDIA-05 | SATISFIED | Source and installed markers bind all 8,192 bytes to the distinct CGB identity and generation behavior; independent oracle checks the entire span. |
+| MEDIA-06 | SATISFIED | Source and installed refusals cover identity, extent, capacity and timing while checking promised state/output preservation. |
+| SAVE-07 | SATISFIED | Reports and CTest evidence record fresh-process import before advancement, restored progress and a second literal checkpoint. |
+| SAVE-08 | SATISFIED | Hostile-record marker records zero imports and exact prior save/acknowledgment preservation. |
+| SAVE-09 | SATISFIED | The pre-rename failure path preserves the prior record/acknowledgment and a fresh process restores it. |
+| CONS-06 | SATISFIED | Canonical source and relocated installed routes pass on the same fingerprint; installed CGB consumer passed 27/27 with checkout/build unavailable. |
+| COMPAT-06 | SATISFIED | Canonical compatibility suite and same-fingerprint Muhtari API 8 source/installed route pass; API 8 CTest 17/17 and required-results 2/2. |
+| CHECK-02 | SATISFIED | Canonical required-results passed 95/95; the result-control CTest and strict source/installed identity checks remain in the canonical route. |
+| DOC-06 | SATISFIED | Contract CTest passes and current profile/support documents limit their claims to the tested topology, target, ownership and recovery boundary. |
 
-All 11 Phase 6 requirement IDs in the workstream REQUIREMENTS.md are claimed by the plans and have implementation plus current acceptance evidence. No Phase 6 requirement is orphaned.
+No v1.5 requirement mapped to Phase 06 is orphaned.
 
-## Required Artifacts
+### Required Artifacts
 
 | Artifact | Status | Evidence |
 |---|---|---|
-| tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h | VERIFIED | Substantive generated fixture; included by source and installed consumer. |
-| tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h | VERIFIED | Separate full-span oracle; expected bytes do not come from core export. |
-| scripts/check-gabbaboy-cgb-mbc5-preflight.sh | VERIFIED | Ordered fixture, source identity, exact-object, link and public checks; also passed during verification. |
-| tests/installed-consumer/gabbaboy_session.c | VERIFIED | Public consumer roles cover admission, media, save, restore, refusals and negative controls. |
-| cmake/ExpectGabbaBoySaveRestart.cmake | VERIFIED | Drives fresh writer/restorer/recovery processes against consumer-owned selected.save. |
-| tests/installed-consumer/relocate-gabbaboy.sh | VERIFIED | Stages headers and builds/runs the moved installed consumer under path denial. |
-| cmake/ValidateGabbaBoyResults.cmake | VERIFIED | Enforces exact CGB markers, identities, process facts and current evidence fields. |
-| tests/gabbaboy_result_controls.cmake | VERIFIED | Positive and hostile-report controls are part of the passing canonical route. |
-| docs/gabbaboy-profile.md | VERIFIED | Describes the selected CGB behavior and its separation from DMG claims. |
-| docs/support/gabbaboy-cgb-v1.md | VERIFIED | Bounded current support record links the exact qualification. |
-| 06-QUALIFICATION.md | VERIFIED | Records exact source/installed/API8 evidence, hashes, target and limitations. |
+| `src/gabbaboy_adapter.c`, `src/synthetic.c`, public header | VERIFIED | CGB profile query, topology admission, public dispatch, media identity/copy/import are substantive and exercised by current route reports. |
+| Generated CGB fixture and independent oracle | VERIFIED | Exact 32 KiB fixture and 8 KiB oracle are present; current reports bind fixture digest `0ae72990…537808` and builder/oracle identities. |
+| `tests/installed-consumer/gabbaboy_session.c`, `cmake/ExpectGabbaBoySaveRestart.cmake` | VERIFIED | Writer, restorer, refusal, pre-rename failure and fresh recovery roles are wired and report distinct process identities and ordered markers. |
+| Relocation script and installed consumer CMake | VERIFIED | The consumer is staged, moved, rebuilt and run; report records 27/27 passing tests and checkout/build denial. |
+| `cmake/ValidateGabbaBoyResults.cmake`, required-results validator and controls | VERIFIED | Canonical route passes the paired exact-source checks; hostile/incomplete evidence controls are registered and included in the passing suite. |
+| Canonical and API 8 route scripts | VERIFIED | Retained exact-source reports and route captures pass; no route was rerun during verification. |
+| Profile/support documentation | VERIFIED | Contract checks pass and support scope matches the tested native-CGB MBC5 path. |
 
-GSD artifact checks passed for all declared plan artifacts (11/11). Substantive content and live wiring were checked manually; the generic key-link matcher missed several dynamic/public-boundary relationships, which were traced through the consumer, CMake test registrations and route scripts below.
+### Key Link Verification
 
-## Key Link Verification
-
-| From | To | Status | Evidence |
+| From | To | Via | Status |
 |---|---|---|---|
-| src/gabbaboy_adapter.c | tests/installed-consumer/gabbaboy_session.c | WIRED | Session calls the public load/copy/import API; the API dispatch reaches the adapter. Source and installed tests exercise those calls. |
-| cmake/ExpectGabbaBoySaveRestart.cmake | consumer-owned selected.save | WIRED | Driver passes the selected.save path to writer, refusal, failed-writer and fresh-restorer process roles. |
-| CMakeLists.txt | tests/installed-consumer/gabbaboy_session.c | WIRED | Required focused CTests invoke the consumer roles and require exact markers. |
-| cmake/ExpectGabbaBoySaveRestart.cmake | consumer-owned selected.save recovery | WIRED | Recovery route first commits a save, injects a pre-rename failure, then passes the same path to another process and verifies exact previous bytes/ack. |
-| tests/installed-consumer/relocate-gabbaboy.sh | tests/installed-consumer/CMakeLists.txt | WIRED | Relocation script copies the driver and both CGB headers, configures the staged CMake consumer, builds against the moved package and runs the focused installed test set. |
-| scripts/check.sh | cmake/ValidateGabbaBoyResults.cmake | WIRED | Canonical route invokes ValidateRequiredResults.cmake, which includes the GabbaBoy validator; that validator checks both current reports and their identities. |
-| scripts/check.sh | 06-QUALIFICATION.md evidence | WIRED | The qualification record names the exact source/installed report paths and hashes produced by the canonical route and matches their source fingerprint. |
-| docs/support/gabbaboy-cgb-v1.md | 06-QUALIFICATION.md | WIRED | Support record links the current qualification and states the same bounded scope. |
+| Public profile dispatch in `src/synthetic.c` | `src/gabbaboy_adapter.c` | Profile/capability/load/media dispatch | WIRED |
+| `src/gabbaboy_adapter.c` | GabbaBoy core | Selected-profile and cartridge-info checks; media copy/import calls | WIRED |
+| `cmake/ExpectGabbaBoySaveRestart.cmake` | `tests/installed-consumer/gabbaboy_session.c` | Writer, restorer, failure and recovery process roles | WIRED |
+| `tests/installed-consumer/relocate-gabbaboy.sh` | Installed consumer project | Stage, relocate, configure, build, run and deny checkout/build access | WIRED |
+| `scripts/check.sh` | `cmake/ValidateGabbaBoyResults.cmake` | Paired source/installed reports and strict identities | WIRED |
+| `scripts/check.sh` | `cmake/ValidateRequiredResults.cmake` | Required CTest/consumer inventory acceptance | WIRED |
+| Support documentation | Phase 06 qualification | Exact scope and evidence links | WIRED |
 
-The CLI key-link heuristic returned false for six rows because it searches simple source references and cannot resolve public API dispatch, dynamic paths, or the canonical validator include chain. Manual traces above confirm those connections; no link is orphaned.
+### Data-Flow Trace
 
-## Data-Flow Trace
-
-| Data | Source | Flow | Status |
+| Artifact | Data | Source → consumer | Status |
 |---|---|---|---|
-| ROM fixture | Project-authored CGB fixture builder | Fixture → public source/installed consumer → adapter probe/load | FLOWING |
-| Battery media | Pinned GabbaBoy core | Core copy → adapter temporary buffer → caller-owned 8,192-byte storage → independent oracle | FLOWING |
-| Save record | Consumer-owned envelope | Full envelope validation → public import before positive advance → restored guest progress | FLOWING |
-| Installed execution | Moved LibFuturo/GabbaBoy package | Staged consumer links moved archives and runs with checkout/build reads denied | FLOWING |
+| CGB fixture | 32 KiB generated native-CGB MBC5 image | Project-authored fixture builder → public load → adapter → pinned GabbaBoy | FLOWING |
+| Battery media | 8,192 bytes | Core → caller-owned buffer → independent literal oracle | FLOWING |
+| Host save | Complete consumer-owned record | Validation → fresh-process import before advance → second checkpoint | FLOWING |
+| Installed execution | Relocated package and generated fixture | Installed package → isolated downstream consumer | FLOWING |
 
-There is no rendered UI or database-backed value in this infrastructure phase; rendered-value tracing is not applicable.
+### Behavioral Spot-Checks
 
-## Behavioral Spot-Checks
+These are retained route outputs from the approved qualification. No tests or routes were rerun during this verification refresh.
 
-| Behavior | Command/evidence | Result | Status |
+| Behavior | Retained evidence | Observed result | Status |
 |---|---|---|---|
-| Exact fixture and source object preflight | bash scripts/check-gabbaboy-cgb-mbc5-preflight.sh --source build/check | Exit 0; fixture digest, pinned core, exact adapter/consumer objects, link and public profile/media checks all passed. Run during verification. | PASS |
-| Source CGB journey and refusal invariants | build/check/ctest-results.junit.xml and source-route.report | Eight named CGB MBC5 CTests passed; report records distinct writer/restorer and recovery PIDs, full-span checkpoints, refusal preservation and source identity. | PASS |
-| Relocated installed journey and isolation | build/check/relocation-reports/libfuturo-gabbaboy-relocate.BafUKIPD/installed-consumer.junit.xml and installed-route.report | Eight CGB MBC5 CTests passed; 27/27 installed tests passed and checkout/build were unavailable to the downstream process. | PASS |
-| Canonical current-source route | build/check/ctest-output.log, required-results.tsv and verification-identity.txt | CTest 75/75; required results 88/88; source and installed reports share the current fingerprint. Hosted-current-profile remains separately unsupported. | PASS |
-| API 8 compatibility route | build/muhtari-api8/evidence/api8-20261116T005540Z-6713 source and installed reports | Source and installed routes passed sequentially; 17/17, same source fingerprint. | PASS |
-| Contract and result mutation controls | Canonical CTest log/JUnit | Contract traceability and evidence mutation controls passed; malformed, missing, stale, skipped and substituted cases were rejected. | PASS |
+| Canonical source and installed qualification | `build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/canonical-attempt-artifacts/canonical.log`; `build/check/ctest-output.log` | Exit 0; CTest 82/82; required-results 95/95; before/after fingerprint matches approved source. | PASS |
+| Source CGB battery behavior | `build/check/source-route.report` (SHA-256 `ef138716…c95e413`) | API 1 / behavior 2, exact topology, media/refusal/oracle/save/recovery markers passed. | PASS |
+| Relocated installed CGB consumer | `build/check/relocation-reports/libfuturo-gabbaboy-relocate.Uv33K3CA/installed-route.report` (SHA-256 `b81d35f3…e1e6fcce`) | 27/27 passed; all eight CGB MBC5 cases passed; checkout/build unavailable in child. | PASS |
+| Muhtari API 8 compatibility | `build/gabbaboy/phase06-06-qualification-20261117T180131Z-0l1ndmx1/api8-attempt-20261117T182127Z-26caef1d/api8-run-artifacts/` | Exit 0; CTest 17/17; required-results 2/2; source and installed reports match the approved fingerprint and run ID `api8-20261117T182249Z-43572`. | PASS |
+| Refusal marker serialization | `tests/installed-consumer/relocate-consumer.sh:1140`, child marker and `cmake/ValidateRequiredResults.cmake` | `default-reset=pass` matches the unchanged child marker and strict validator; canonical required row passed. | PASS |
 
-The canonical suite and API 8 route were not rerun during verification; their retained final-source reports and process/JUnit evidence were inspected. Only the focused preflight was executed here.
+### Probe Execution
 
-## Probe Execution
+No phase plan declares a probe script, and this is not a migration/tooling phase. No probe applies.
 
-No phase-declared probe path or conventional scripts/*/tests/probe-*.sh belongs to this feature phase. The CGB preflight above is the relevant focused executable check and passed. Existing process-cleanup probes are unrelated to this phase's success criteria.
-
-## Anti-Patterns Found
+### Anti-Patterns Found
 
 | File | Pattern | Severity | Impact |
 |---|---|---|---|
-| — | None. | — | No TODO/FIXME/XXX or placeholder stubs were found in the phase implementation files. Matches for XXXXXX are mktemp templates, not debt markers. No empty implementation pattern or disabled requirement-linked test was found. |
+| — | No debt markers or incomplete implementation stubs found in the reviewed phase code paths; focused 06-06 code review found zero findings. | — | No blocker identified. |
 
-The independent media oracle is a separate fixture header and compares literal progress plus the remaining 8,191 bytes; it does not derive expected media from the core export. The host test writes the host-owned envelope as the consumer integration under test.
+### Advisory (New Scope, Unevidenced)
 
-## Decision Coverage
+None. The scan found no new-scope concern requiring an advisory.
 
-All 8 trackable decisions in 06-CONTEXT.md are represented in the plans, implementation, support contract or qualification evidence. None were missing. This gate is warning-only and does not change the phase status.
+### Human Verification Required
 
-## Human Verification
+None. The acceptance behavior has agent-run exact-source evidence on the selected local macOS arm64 route. No user-operated check or hardware judgment is required.
 
-N/A — infrastructure/library phase. The acceptance criteria cover automated public-consumer behavior and exact qualification evidence; no UI, hardware, or user-facing flow is claimed.
+### Gaps Summary
 
-## Residuals
+No remaining Phase 06 roadmap truth or v1.5 requirement gap was found. The previously stale current-source report is refreshed against the corrected exact-source qualification. The older 06-05 attempt remains failed and incomplete by design, with its API 8 route unrun on that old fingerprint; the later 06-06 record independently supplies passing current-source canonical and API 8 evidence. This report does not turn the failed 06-05 attempt into a pass, create a 06-05 summary, or authorize another route.
 
-The product goal and all planned qualification truths are verified for generated fixtures on local macOS arm64 with pinned GabbaBoy 0.3.0. Other cartridge topologies, compatibility-mode battery, RTC/rumble, snapshots, crash or power-loss durability, cross-process locking, hardware, browser/other platforms, hosted qualification, game-level compatibility and publication remain outside this claim.
-
-Workstream bookkeeping is stale relative to the verified evidence: STATE.md still says Plan 06-04 is blocked by sandbox denial and 3/4 plans are complete; ROADMAP.md still shows 06-03 and 06-04 unchecked. This verification task did not modify workstream state. The orchestrator should reconcile those records after accepting this report. The stale bookkeeping does not contradict the current fingerprint-bound reports or the achieved code goal.
+The verifier report itself is now current, but the workstream's GSD implementation-complete state may remain false because Plan 06-05 has no summary. Keep that plan-history boundary visible; do not treat it as a reason to repeat qualification.
 
 ---
 
-Verified: 2026-11-16T01:20:43Z  
-Verifier: gsd-verifier agent
+_Verified: 2026-11-17T19:08:01Z_  
+_Verifier: the agent (gsd-verifier)_
+

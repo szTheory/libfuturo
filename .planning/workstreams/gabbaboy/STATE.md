@@ -1,19 +1,20 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.5
-milestone_name: GabbaBoy CGB MBC5 Battery-Backed Save Persistence
-status: Awaiting next milestone
-stopped_at: v1.5 milestone archived — next milestone not selected
-last_updated: "2026-11-16T02:13:20Z"
-last_activity: 2026-11-16
-last_activity_desc: Milestone v1.5 completed and archived
-state_head: 74afa7daa9b46fd1b8b9729b0925c0e1f30f00e5
+current_phase: 06
+current_phase_name: cgb-mbc5-battery-save-and-restart
+status: Milestone v1.5 complete and archived; historical Plan 06-05 remains incomplete
+stopped_at: v1.5 audit reconciled with Phase 06-06 current-source verification and automated UAT
+last_updated: "2026-11-17T23:12:45Z"
+last_activity: 2026-11-17
+last_activity_desc: v1.5 audit passed after Phase 06-06 verifier and UAT closed the current-source gap
+state_head: f86614846d2a4d37e58b49b229228f0ef3fb1767
 progress:
   total_phases: 1
   completed_phases: 1
-  total_plans: 4
-  completed_plans: 4
-current_phase: 06
+  total_plans: 6
+  completed_plans: 5
+milestone_name: GabbaBoy CGB MBC5 Battery-Backed Save Persistence
 ---
 
 # Project State
@@ -23,18 +24,18 @@ current_phase: 06
 See the shared [project](../../PROJECT.md) and [workflow](../../WORKFLOW.md), the [roadmap](ROADMAP.md), archived [v1.5 requirements](milestones/v1.5-REQUIREMENTS.md), and [v1.5 research](research/v1.5-cgb-mbc5-battery/SUMMARY.md). v1.5 is [audited and archived](milestones/v1.5-MILESTONE-AUDIT.md); earlier milestones are linked from the roadmap.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing, and failure behavior.
-**Current focus:** v1.5 is audited and archived without a Git tag or software publication. No next milestone is active.
+**Current focus:** v1.5 is audited and archived. Preserve spent Plan 06-05 as an incomplete historical attempt; Plan 06-06 supplies the passing current-source evidence.
 
 ## Current Position
 
 Phase: Milestone v1.5 complete
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-11-16 — Milestone v1.5 completed and archived
+Status: Audit passed and archived. Phase 06 current-source qualification passed; Plan 06-05 remains an incomplete historical attempt.
+Last activity: 2026-11-17 — v1.5 audit reconciled with current-source qualification and UAT
 
 ## Performance Metrics
 
-Plans 06-01 through 06-04 are complete. The final local macOS arm64 qualification is bound to fingerprint `885882db8abad9a8af0deaff50cd29e7217a3a7351b180572b5d8fcd30059932`: source and installed CGB MBC5 evidence passed, canonical CTest passed 75/75, all 88 required evidence rows passed, and API 8 passed 17/17. The validation, security, code review, and goal verifier gates passed. See the [qualification](milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-QUALIFICATION.md), [verification](milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-VERIFICATION.md), [security audit](milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-SECURITY.md), and [milestone audit](milestones/v1.5-MILESTONE-AUDIT.md). Earlier restricted-context sandbox failures are retained as historical evidence; the native host-shell route passed the required per-process denial controls. Docker and a VM were not used. The v1.4 local source and relocated-installed route passed; measured timings did not justify a CI topology change. See the [v1.4 audit](milestones/v1.4-MILESTONE-AUDIT.md) for historical evidence and route identity.
+Plans 06-01 through 06-04 remain historically complete. The original local macOS arm64 qualification is still bound to fingerprint `885882db8abad9a8af0deaff50cd29e7217a3a7351b180572b5d8fcd30059932`. The spent 06-05 attempt remains a separate failure at `a63a932a…b7461884`: CTest 82/82, required-results 94/95 from the refusal-marker delimiter mismatch, and empty wrapper exit/after captures; API 8 was not run there. Plan 06-06 corrected that one delimiter and received fresh exact-source authorization. At `25793e06f72350401d75bf0629ca7b4d2f2873be02f32f61479b746b2f25254d`, the canonical route passed CTest 82/82 and required-results 95/95, including relocated CGB consumer 27/27. The sequential API 8 route then passed CTest 17/17 and required-results 2/2. Both runs' before/after fingerprints match. Their package, consumer, report and capture identities are in [06-06-QUALIFICATION.md](milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-06-QUALIFICATION.md); copied API 8 outputs are bound by a 78-file SHA-256 manifest. CONS-06 and COMPAT-06 have passing current-source qualification evidence. The verifier passed all five roadmap truths and eleven v1.5 requirements; automated UAT recorded 19 passes. Historical reports, current validation and 06-05 captures remain distinct. The worktree is still dirty and uncommitted; no cleanup or reset was performed.
 
 On 2026-11-15 the maintainer authorized one current-source `sh tests/installed-consumer/relocate-gabbaboy.sh --preflight-mbc5` after an earlier downstream build failed because its staged source lacked the MBC5 fixture header. The current relocation script stages and checks both MBC5 headers; the one rerun passed the media and fresh-process save/restore cases with checkout/build reads denied. It ran at HEAD `c4a7261aed3dc416d040de4f29515c47714e79ea`, worktree fingerprint `sha256:c68833ce417edbfff8d7bc1112aaa27fa22a7426eb12323bfbdcb04fa1511879`. This is supplemental DMG MBC5 harness evidence only; it is not v1.5 CGB MBC5 qualification and does not reopen the archived v1.4 route.
 
@@ -42,7 +43,7 @@ On 2026-11-15 the maintainer authorized one current-source `sh tests/installed-c
 |-------|-------|--------|
 | 4 | 4/4 | Complete |
 | 5 | 6/6 | Complete; audit passed and archived |
-| 6 | 4/4 | Complete; current-source local qualification and phase verification passed |
+| 6 | 5/6 | v1.5 audit passed; current-source qualification and verification passed in 06-06; 06-05 remains historically incomplete |
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
@@ -57,6 +58,7 @@ On 2026-11-15 the maintainer authorized one current-source `sh tests/installed-c
 | Phase 06 P02 | 40m | 2 tasks | 6 files |
 | Phase 06 P03 | Duration not tracked; focused installed CGB MBC5 cases passed | 2 tasks | scoped installed route and evidence controls |
 | Phase 06 P04 | Duration not tracked; 2/2 tasks complete | 2 tasks | support contract, repaired package staging, current-source qualification, reviews |
+| Phase 06 P06 | 29 min | 3 tasks | 6 planned files |
 
 ## Accumulated Context
 
@@ -76,7 +78,7 @@ None recorded.
 
 ### Blockers/Concerns
 
-No active Phase 6 blocker remains. The earlier sandbox failure and staging repair are preserved in [06-QUALIFICATION.md](milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-QUALIFICATION.md); the final exact-source native macOS route passed. Scope limits remain explicit: no qualification for other cartridge topologies, hosted CI, hardware, other platforms, game-level compatibility, or crash/power-loss durability. The shared worktree remains dirty and uncommitted; unrelated edits and retained failure scratch were preserved.
+The earlier 79/82 sandbox failure and spent 06-05 82/82 plus 94/95 marker-mismatch failure remain historical, with all old captures unchanged. The corrected current-source canonical and API 8 routes each passed once on the approved `25793e06…b25254d` fingerprint; before/after identities match. The verifier passed 5/5 roadmap truths and all 11 requirements; UAT recorded 19 automated passes. Plan 06-05 remains incomplete and unchanged, and both one-time authorizations are consumed; do not run another native route under them. The worktree remains dirty and most phase documents are uncommitted; the UAT closeout is committed. No cleanup, reset, branch change, or roadmap transition was performed.
 
 ## Deferred Items
 
@@ -88,14 +90,14 @@ No active Phase 6 blocker remains. The earlier sandbox failure and staging repai
 
 ## Session Continuity
 
-Last session: 2026-11-16T02:13:20Z
-Stopped at: v1.5 milestone archived; next milestone not selected
-Resume file: ../../PRODUCT-ROADMAP.md
-**Next actor:** GSD orchestrator; select the next in-scope GabbaBoy milestone from the rolling product roadmap.
-**Next command:** $gsd-new-milestone --ws gabbaboy — select the next outcome, define its requirements, and establish its roadmap.
-**Context durability:** The audit, qualification, plan summaries, archived requirements, and roadmap are preserved in this workstream. The shared source worktree remains dirty and uncommitted; unrelated edits and failure scratch remain preserved.
+Last session: 2026-11-17
+Stopped at: v1.5 audit passed and the milestone was archived. Plan 06-05 remains an incomplete historical attempt; Plan 06-06 closes the current-source qualification gap.
+Resume file: None
+**Next actor:** The GSD orchestrator evaluating the next project-owned milestone candidate. Playstead v1.3 is also complete; its next candidate is a separate architecture decision about runtime/process and state identity.
+**Next command:** `$gsd-new-milestone --ws playstead-integration` — start requirements-first discovery for the recommended Playstead integration architecture milestone, without implying runtime cutover or sibling-repository edits.
+**Context durability:** Current authorization, canonical and API 8 route outcomes, before/after captures, package and consumer identities, Plan 06-06 summary, security/validation/review results, verifier results, UAT, and the preserved 06-05 failure are recorded in the archived phase artifacts and v1.5 audit. No route rerun, cleanup, reset, branch change, tag, or release was performed. The shared worktree contains other uncommitted work; keep context until those changes are committed or otherwise preserved.
 
 ## Operator Next Steps
 
 
-- Select the next milestone from the rolling product roadmap. No additional Phase 6 checks are pending; v1.5 did not create a Git tag or software release.
+- The v1.5 audit includes the post-archive current-source qualification and UAT results. The spent 06-05 failure remains intact; 06-06 supplies the passing current-source evidence. No Git tag or software release was created.

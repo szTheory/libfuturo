@@ -338,6 +338,38 @@
 - The final current-source route passed 67/67 CTests and 80/80 required rows; the installed GabbaBoy consumer passed 19/19 cases. The full route was run once under the separate requalification authorization.
 - Measured timings did not justify a CI topology change; no CI change or dependency was added.
 
+## Milestone: v1.3 — Playstead GB/MBC1 Snapshot Readiness
+
+**Completed:** 2026-11-17 (OpenGSD planning milestone; no software release)
+**Phases:** 3 | **Plans:** 8 | **Tasks:** 13 | **Sessions:** not tracked
+
+### What Was Built
+- The optional GabbaBoy DMG MBC1 snapshot route now proves identity-bound capture/restore, orderly fresh-process R2/R3 save independence, and relocated installed consumption for one generated cartridge on Darwin/arm64.
+- Public contract/profile/support guidance names caller ownership, exact compatibility identity, save-revision separation, reproduction evidence, and limits without claiming Playstead cutover, mGBA interchange, portability, or crash durability.
+
+### What Worked
+- Independent literal oracles, mutation controls, exact report hashes, and a separate relocated package consumer kept the source and installed claims distinct.
+- The final source/canonical route was not repeated after authorization; later docs history was recorded separately from the tested source commit and input fingerprint.
+- A goal-backward phase verification and cross-phase integration check closed the requirement matrix across all three phases.
+
+### What Was Inefficient
+- The revision-3 report from the first installed pass was historical and could not support the final revision-1/4 claim. The source-report generator correction and one-time final route resolved this; the qualification now distinguishes both records.
+- A later docs/CheckContract commit changed HEAD after the route. The closeout records the exact route identity as commit 48006ffc plus fingerprint cd824… and does not call the later commit the executed source.
+
+### Patterns Established
+- Bind support language to separate source and installed reports, including exact package, fixture, executable, JUnit, inventory, and isolation evidence.
+- Treat versioned OpenGSD milestones as planning records rather than software releases; archive only after requirements and cross-phase flows pass.
+
+### Key Lessons
+1. Correct stale evidence generators before the final authorized route, then preserve the tested source commit and build-input fingerprint separately from documentation history.
+2. A relocated installed consumer must prove its own full result inventory and path denial; a source route cannot substitute for it.
+3. SDK readiness does not imply an adopter cutover. Keep process/state identity and sibling-repository changes behind a separate architecture decision.
+
+### Cost Observations
+- Model mix and sessions: not tracked.
+- The final source gate passed source 50/50, default-off 1/1, API 8 9/9, and fresh-process 10/10. The canonical route passed 82/82 CTests and 95/95 required results; the installed suite passed 33/33 cases, including all six snapshot cases and three-path denial.
+- No dependency, hosted run, release, tag, publication, hardware, or sibling-repository operation was added.
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -350,6 +382,7 @@
 | v1.3 (gabbaboy) | Not tracked | 1 | Added an exact MBC5 battery-save consumer route and recorded one narrow evidence-inventory warning without changing CI topology. |
 | v1.4 (machine-state) | Not tracked | 1 | Added an identity-bound, same-instance snapshot proof with source and relocated installed-consumer results required in the canonical local route. |
 | v1.4 (gabbaboy) | Not tracked | 1 | Qualified the current CGB profile through generated source and relocated installed consumers; battery persistence remains a separate outcome. |
+| v1.3 (playstead-integration) | Not tracked | 3 | Added exact DMG MBC1 snapshots, fresh-process save-revision separation, and relocated installed qualification; Playstead cutover remains a separate decision. |
 | v1.5 | Not tracked | 1 | Extended the exact-profile snapshot proof to battery restore, guest media generation, and recoverable host save revisions. |
 | v1.9 (browser-host) | Not tracked | 3 | Added a relocated Muhtari API 8 browser consumer with pinned Chromium and a real host route; software release remains separate. |
 | v2.0 (browser-host) | Not tracked | 2 | Added same-origin IndexedDB battery persistence and exact reload/restore qualification through the installed browser consumer. |
@@ -363,6 +396,7 @@
 | v1.2 | 30 passed | 7/7 complete for the selected local profile | No package dependency; macOS host uses Apple AppKit, QuartzCore and AVFAudio. |
 | v1.4 (machine-state) | 33 passed | 5/5 complete for the accepted local profile | No new dependency; reused the existing exact-pinned Nesturbator source. |
 | v1.4 (gabbaboy) | 67 passed | 8/8 complete for generated fixtures and the pinned CGB-CPU-E software model | No dependency or CI topology change. |
+| v1.3 (playstead-integration) | 82 passed | 12/12 complete for the exact generated DMG MBC1 SDK route | No new dependency; reused the existing GabbaBoy pin and installed-consumer pipeline. |
 | v1.5 | 35 passed | 7/7 complete for the exact generated MMC1 fixture route | No new dependency; reused the existing Nesturbator pin and relocation pipeline. |
 | v2.0 (browser-host) | 8 browser scenarios | 6/6 complete for the pinned Muhtari/API 8 route | No new dependency; reused the installed consumer and pinned browser. |
 

@@ -1,48 +1,49 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.3
-milestone_name: Playstead GB/MBC1 Snapshot Readiness
-current_phase: 10
-current_phase_name: Fresh-Process Restore and Independent Save Revisions
-status: executing
-stopped_at: Phase 10 plans passed independent review; ready to execute
-last_updated: "2026-11-17T03:40:38.632Z"
+milestone: v1.4
+milestone_name: Playstead Runtime Integration Architecture Decision
+current_phase: 12
+current_phase_name: Runtime and State-Identity Architecture Decision
+status: planning
+stopped_at: v1.4 Phase 12 roadmap and requirement traceability are complete; planning has not started.
+last_updated: "2026-11-17T23:36:19.186Z"
 last_activity: 2026-11-17
-last_activity_desc: Phase 9 complete, transitioned to Phase 10
-state_head: caba2e1e3d905ed12fd9db09938da995e5a05eda
+last_activity_desc: v1.4 Phase 12 roadmap created; all nine requirements mapped
+state_head: 4505aed9d3e21395c9cb843e9a9325ff665d167e
 progress:
-  total_phases: 3
-  completed_phases: 1
-  total_plans: 6
-  completed_plans: 3
+  total_phases: 1
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
 
 ## Project Reference
 
-See: [PROJECT.md](../../PROJECT.md) and this workstream's [approved requirements](REQUIREMENTS.md) and [roadmap](ROADMAP.md).
+See: [PROJECT.md](../../PROJECT.md), the completed [v1.3 roadmap](milestones/v1.3-ROADMAP.md), [requirements](milestones/v1.3-REQUIREMENTS.md), [audit](milestones/v1.3-MILESTONE-AUDIT.md), and [current roadmap](ROADMAP.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 9 is qualified and phase-verified for the exact local source route. Phase 10 has three approved, independently checked plans for fresh-process R2/R3 source-consumer proof; Phase 11 remains pending.
+**Current focus:** v1.4 is defining an architecture decision for the Playstead runtime/process and state-identity boundary. No runtime cutover or sibling-repository edit is in scope.
 
 ## Current Position
 
-Phase: 10 (Fresh-Process Restore and Independent Save Revisions) — READY TO EXECUTE
-Plan: 10-01 through 10-03 planned; 10-01 is first
-Status: Ready to execute
-Last activity: 2026-11-17 — Phase 10 plans passed independent plan review
+Phase: 12 (Runtime and State-Identity Architecture Decision) — READY TO EXECUTE
+Plan: —
+Status: Roadmap complete; ready to plan
+Last activity: 2026-11-17 — v1.4 Phase 12 roadmap created; all nine requirements mapped
 
-Progress: [███░░░░░░░] 33%
 
 ## Performance Metrics
 
-**Velocity:** Three plans executed; this sample is too small to establish a trend.
+**Velocity:** Eight plans across three phases; this sample is too small to establish a trend.
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 9 | 3 | - | - |
-| 10–11 | 0/TBD | Not started | - |
+| 10 | 3/3 | Complete | 2026-11-17 |
+| 11 | 2/2 | Complete | 2026-11-17 |
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
@@ -50,10 +51,15 @@ Progress: [███░░░░░░░] 33%
 | Phase 09 P01 | 45min | 2 tasks | 7 files |
 | Phase 09 P02 | 36min 34sec | 2 tasks | 4 files |
 | Phase 09 P03 | 4h 0m | 2 tasks | 8 files |
+| Phase 11 P01 | not-measured | 2 tasks | 7 files |
+| Phase 11 P02 | not-measured-resumed-execution | 3 tasks | 8 files |
 
 ## Accumulated Context
 
 ### Decisions
+
+- v1.4 is one decision-only Phase 12. It preserves existing mGBA runtime/save/snapshot identities and evaluates an explicitly selected additive LibFuturo route; no Playstead cutover, migration, sibling-repository inspection, or write is in scope.
+- All nine v1.4 requirements map exactly once to Phase 12. The ADR must distinguish the trusted in-process model from a worker process and specify future implementation evidence and authority.
 
 - Approved scope is one generated GabbaBoy DMG MBC1 type `$03` tuple: 32 KiB ROM, 8 KiB battery RAM, no RTC; `gabbaboy-dmg-v1` / `gabbaboy-dmg-default`.
 - Exact identity and mutation-safe refusals precede the source fresh-process R2/R3 journey, then independent relocated installed proof and public support guidance. All 12 requirements have one phase owner.
@@ -70,23 +76,31 @@ Progress: [███░░░░░░░] 33%
 - [Phase 09]: Validate native STOP state against wrapper flags on an isolated scratch core before live restore mutation.
 - [Phase 09]: Publish a VBlank completed before STOP only on the eligible DMG MBC1 snapshot route; preserve prior behavior on CGB and other routes.
 - [Phase 09]: Keep fresh-process R2/R3 proof and relocated installed proof pending Phases 10 and 11.
+- [Phase 11]: Keep the selected GabbaBoy DMG MBC1 identity and public API/ABI unchanged.
+- [Phase 11]: Require all 33 installed tests, six snapshot cases, exact artifact identities, and three-path denial evidence.
+- [Phase 11]: Qualified only the generated GabbaBoy DMG MBC1 route on Darwin/arm64, with API/DMG behavior revisions 1/4 and no API/ABI change.
+- [Phase 11]: Final route identity is source commit 48006ffc plus fingerprint cd824cd3…ba30fa; later docs/CheckContract history is not the executed source commit.
 
 ### Pending Todos
 
-- Execute Phase 10 Plans 10-01 through 10-03; the independent plan checker and post-planning coverage gate passed.
+- Plan and execute Phase 12's architecture decision record, using the v1.4 research and preserving the stated no-cutover/no-sibling-write boundary.
 
 ### Blockers/Concerns
 
-- Phase 9 has local macOS arm64 source-consumer qualification only. Phase 10 remains unexecuted; Phase 11 relocated installed proof remains pending.
-- Existing NES receipt, hosted-source, Firefox attempt, and macOS release gates remain owned by their workstreams. This milestone excludes hosted CI, release, tag, publication, hardware, browser/Linux/Windows qualification, and sibling-repository operations.
+- v1.3 is complete for the exact generated GabbaBoy DMG MBC1 route on local Darwin/arm64. The final source and canonical reports bind source commit `48006ffc7f894d433a8b6ef4d735463456deaaf7` plus fingerprint `sha256:cd824cd3f5726965e5fe27633ace3bbfa9b3296749020b2da078370bbeba30fa`; later docs/CheckContract commit `4505aed9d3e21395c9cb843e9a9325ff665d167e` is not the executed source commit. See the archived [qualification](milestones/v1.3-phases/11-relocated-installed-snapshot-qualification/11-QUALIFICATION.md), [verification](milestones/v1.3-phases/11-relocated-installed-snapshot-qualification/11-VERIFICATION.md), and [audit](milestones/v1.3-MILESTONE-AUDIT.md).
+- v1.4 is decision-only. The existing Playstead runtime has not been re-inspected for this milestone; do not infer implementation details beyond the archived project context. No cutover, mGBA-state migration, Playstead-repository edit, or change to its process/trust boundary is authorized by the SDK qualification. Existing NES receipt, hosted-source, Firefox, and macOS release gates remain owned by their workstreams.
 
 ## Deferred Items
 
-Playstead runtime/process integration, additional cartridge/CGB/core/platform routes, Player features, portable snapshot migration, and crash recovery remain outside this milestone; see [future requirements](REQUIREMENTS.md#future-requirements).
+Runtime cutover, Playstead-repository implementation, mGBA-to-GabbaBoy state conversion, additional cartridge/CGB/core/platform routes, Player features, portable snapshot migration, and crash recovery remain outside v1.4 unless later explicitly selected; see the archived [v1.3 future requirements](milestones/v1.3-REQUIREMENTS.md#future-requirements).
 
 ## Session Continuity
 
-Last session: 2026-11-17T03:40:38Z
-Stopped at: Phase 10 plans passed independent review; ready to execute
+Last session: 2026-11-17
+Stopped at: v1.4 Phase 12 roadmap and requirement traceability are complete; planning has not started.
 Resume file: None
-Next command: $gsd-execute-phase 10 --ws playstead-integration
+Next actor: GSD orchestrator — plan Phase 12, then execute the decision-only ADR work within its approved boundaries.
+
+## Operator Next Steps
+
+- v1.4 is decision-only. Do not begin runtime implementation, inspect a local Playstead checkout, or edit the Playstead repository as part of its discovery, planning, or execution.

@@ -37,7 +37,7 @@ coverage:
     description: The canonical evidence controls accepted the valid schema and rejected malformed, stale, incomplete, and substituted evidence.
     requirement: CHECK-02
     verification:
-      - kind: test
+      - kind: unit
         ref: tests/gabbaboy_result_controls.cmake
         status: pass
     human_judgment: false
@@ -45,7 +45,7 @@ coverage:
     description: The evidence collector accepts CTest's dotted Passed rows and rejects Failed rows.
     requirement: CHECK-02
     verification:
-      - kind: test
+      - kind: unit
         ref: tests/installed-consumer/collect-gabbaboy-cgb-mbc5.sh --check-ctest-pass-parser
         status: pass
     human_judgment: false
