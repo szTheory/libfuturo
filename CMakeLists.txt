@@ -917,6 +917,18 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
     TIMEOUT 90)
+  add_test(NAME gabbaboy_source_snapshot_save_restart
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectGabbaBoySnapshotSaveRestart.cmake")
+  file(APPEND "${_required_tests}"
+    "gabbaboy_source_snapshot_save_restart\n")
+  file(APPEND "${_required_targets}" "gabbaboy_source_consumer\n")
+  set_tests_properties(gabbaboy_source_snapshot_save_restart PROPERTIES
+    LABELS "gabbaboy-snapshot;gabbaboy-snapshot-save"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_snapshot_save_restart: producer-pid=[0-9]+ restorer-pid=[0-9]+ fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a import-before-advance=pass restore-before-advance=pass selected-r3=exact r2-reopen-before-ack=pass continuation=literal result=pass"
+    TIMEOUT 60)
   add_test(NAME gabbaboy_source_save_envelope_refusals
     COMMAND "${CMAKE_COMMAND}"
       "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"

@@ -193,6 +193,7 @@ EXPECTED_MAIN_TESTS=(
   gabbaboy_source_snapshot_capture
   gabbaboy_source_snapshot_refusals
   gabbaboy_source_snapshot_oracle_controls
+  gabbaboy_source_snapshot_save_restart
   gabbaboy_source_battery_media
   gabbaboy_source_battery_refusals
   gabbaboy_source_mbc5_profile
