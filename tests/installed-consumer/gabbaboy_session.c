@@ -431,6 +431,92 @@ static int open_cgb_session(const uint8_t *rom, size_t rom_size,
   return 1;
 }
 
+static int verify_cgb_stop_compat(void) {
+  static const uint8_t stop_after_vblank_program[] = {
+      0x3EU, 0x91U,             /* LCD on */
+      0xE0U, 0x40U,
+      0xF0U, 0x44U,             /* wait for the first VBlank */
+      0xFEU, 0x90U,
+      0x20U, 0xFAU,
+      0xF0U, 0x44U,             /* leave that VBlank */
+      0xFEU, 0x90U,
+      0x28U, 0xFAU,
+      0xF0U, 0x44U,             /* wait for the next VBlank */
+      0xFEU, 0x90U,
+      0x20U, 0xFAU,
+      0x10U, 0x00U,             /* STOP just after the new VBlank */
+      0x18U, 0xFEU,
+  };
+  uint8_t rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  uint8_t video[CGB_VIDEO_STORAGE_BYTES];
+  int16_t audio[CGB_AUDIO_STORAGE_SAMPLES];
+  lf_profile profile = {.struct_size = sizeof(profile)};
+  lf_instance *instance = NULL;
+  lf_run_request request = {
+      .struct_size = sizeof(request),
+      .work_units = 1U,
+      .video_capacity_bytes = CGB_VIDEO_CAPACITY,
+      .video_stride_bytes = CGB_VIDEO_STRIDE,
+      .audio_capacity_samples = AUDIO_CAPACITY_SAMPLES,
+  };
+  lf_run_result result = {.struct_size = sizeof(result)};
+  const size_t rom_size = lf_build_gabbaboy_cgb_fixture(rom, sizeof(rom));
+  if (rom_size != sizeof(rom) ||
+      sizeof(stop_after_vblank_program) > rom_size - 0x0150U ||
+      lf_get_profile("gabbaboy-cgb-v1", NULL, &profile) != LF_OK ||
+      !cgb_profile_matches(&profile)) {
+    return fail("CGB STOP compatibility fixture or profile revision differed");
+  }
+  memcpy(rom + 0x0150U, stop_after_vblank_program,
+         sizeof(stop_after_vblank_program));
+  if (!open_cgb_session(rom, rom_size, &instance)) {
+    return fail("CGB STOP compatibility fixture did not load");
+  }
+  request.video_data = video;
+  request.audio_data = audio;
+  memset(video, VIDEO_SENTINEL, sizeof(video));
+  for (size_t sample = 0U; sample < CGB_AUDIO_STORAGE_SAMPLES; ++sample) {
+    audio[sample] = AUDIO_SENTINEL;
+  }
+  if (lf_advance(instance, &request, &result) != LF_OK ||
+      result.actual_units != 1U || result.cumulative_units != 1U ||
+      result.video_valid != 1U || result.audio_valid != 1U) {
+    (void)lf_destroy(&instance);
+    return fail("CGB STOP compatibility fixture did not publish its first frame");
+  }
+  memset(video, VIDEO_SENTINEL, sizeof(video));
+  for (size_t sample = 0U; sample < CGB_AUDIO_STORAGE_SAMPLES; ++sample) {
+    audio[sample] = AUDIO_SENTINEL;
+  }
+  result = (lf_run_result){.struct_size = sizeof(result)};
+  if (lf_advance(instance, &request, &result) != LF_OK ||
+      result.requested_units != 1U || result.actual_units != 0U ||
+      result.cumulative_units != 1U ||
+      result.stop_reason != LF_STOP_CORE_HALTED || result.video_valid != 0U ||
+      result.audio_valid != 0U || result.video_extent_bytes != 0U ||
+      result.audio_produced_samples != 0U) {
+    (void)lf_destroy(&instance);
+    return fail("CGB STOP after a new VBlank changed its previous zero-work result");
+  }
+  for (size_t index = 0U; index < sizeof(video); ++index) {
+    if (video[index] != VIDEO_SENTINEL) {
+      (void)lf_destroy(&instance);
+      return fail("CGB STOP after a new VBlank changed the video sentinel");
+    }
+  }
+  for (size_t sample = 0U; sample < CGB_AUDIO_STORAGE_SAMPLES; ++sample) {
+    if (audio[sample] != AUDIO_SENTINEL) {
+      (void)lf_destroy(&instance);
+      return fail("CGB STOP after a new VBlank changed the audio sentinel");
+    }
+  }
+  if (lf_destroy(&instance) != LF_OK || instance != NULL) {
+    return fail("CGB STOP compatibility instance was not destroyed");
+  }
+  (void)puts("gabbaboy_cgb_source_stop_compat: behavior=2 vblank-before-stop=zero-work buffers=unchanged result=pass");
+  return EXIT_SUCCESS;
+}
+
 static int cgb_advance_pair(lf_instance *left, lf_instance *right,
                             uint64_t expected_cumulative, int compat_mode,
                             int a_pressed) {
@@ -2739,6 +2825,8 @@ typedef enum snapshot_refusal_mutation {
   SNAPSHOT_MUTATE_PENDING_BUTTONS,
   SNAPSHOT_MUTATE_DELIVERED_BUTTONS,
   SNAPSHOT_MUTATE_FLAGS,
+  SNAPSHOT_MUTATE_STOPPED_FLAG_SET,
+  SNAPSHOT_MUTATE_STOPPED_FLAG_CLEAR,
   SNAPSHOT_MUTATE_INSTRUCTION_DEBT,
   SNAPSHOT_MUTATE_CUMULATIVE_FRAMES,
   SNAPSHOT_MUTATE_FRAME_HISTORY,
@@ -2769,6 +2857,11 @@ static void snapshot_test_put_u32(uint8_t *bytes, uint32_t value) {
   for (size_t index = 0U; index < 4U; ++index) {
     bytes[index] = (uint8_t)(value >> (unsigned int)(index * 8U));
   }
+}
+
+static uint32_t snapshot_test_get_u32(const uint8_t *bytes) {
+  return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8U) |
+         ((uint32_t)bytes[2] << 16U) | ((uint32_t)bytes[3] << 24U);
 }
 
 static void snapshot_test_put_u64(uint8_t *bytes, uint64_t value) {
@@ -3301,6 +3394,18 @@ static int snapshot_test_apply_mutation(uint8_t *snapshot,
       snapshot_test_put_u32(snapshot + SNAPSHOT_TEST_FLAGS_OFFSET,
                             UINT32_C(8));
       break;
+    case SNAPSHOT_MUTATE_STOPPED_FLAG_SET: {
+      const size_t offset = SNAPSHOT_TEST_FLAGS_OFFSET;
+      const uint32_t flags = snapshot_test_get_u32(snapshot + offset);
+      snapshot_test_put_u32(snapshot + offset, flags | UINT32_C(4));
+      break;
+    }
+    case SNAPSHOT_MUTATE_STOPPED_FLAG_CLEAR: {
+      const size_t offset = SNAPSHOT_TEST_FLAGS_OFFSET;
+      const uint32_t flags = snapshot_test_get_u32(snapshot + offset);
+      snapshot_test_put_u32(snapshot + offset, flags & ~UINT32_C(4));
+      break;
+    }
     case SNAPSHOT_MUTATE_INSTRUCTION_DEBT:
       snapshot_test_put_u64(snapshot + SNAPSHOT_TEST_INSTRUCTION_DEBT_OFFSET,
                             UINT64_C(48));
@@ -3930,6 +4035,10 @@ static int verify_snapshot_refusals(void) {
       {"delivered-buttons", SNAPSHOT_MUTATE_DELIVERED_BUTTONS,
        LF_INVALID_ARGUMENT, 1U},
       {"continuation-flags", SNAPSHOT_MUTATE_FLAGS, LF_INVALID_ARGUMENT, 2U},
+      {"stopped-flag-on-running-native",
+       SNAPSHOT_MUTATE_STOPPED_FLAG_SET, LF_INVALID_ARGUMENT, 1U},
+      {"stopped-flag-off-stopped-native",
+       SNAPSHOT_MUTATE_STOPPED_FLAG_CLEAR, LF_INVALID_ARGUMENT, 2U},
       {"instruction-debt", SNAPSHOT_MUTATE_INSTRUCTION_DEBT,
        LF_INVALID_ARGUMENT, 0U},
       {"cumulative-limit", SNAPSHOT_MUTATE_CUMULATIVE_FRAMES,
@@ -7083,6 +7192,9 @@ int main(int argc, char **argv) {
   }
   if (argc == 2 && strcmp(argv[1], "--cgb-session") == 0) {
     return verify_cgb_session();
+  }
+  if (argc == 2 && strcmp(argv[1], "--cgb-stop-compat") == 0) {
+    return verify_cgb_stop_compat();
   }
   if (argc == 2 && strcmp(argv[1], "--cgb-refusals") == 0) {
     return verify_cgb_refusals();
