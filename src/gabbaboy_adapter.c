@@ -967,6 +967,24 @@ static lf_status snapshot_validate_native_timing(
     status = map_snapshot_load_error(core_error);
     goto cleanup;
   }
+  {
+    /* A one-half-dot native run cannot complete a running CPU instruction.
+     * GabbaBoy instead advances exactly one stopped-wait dot when its native
+     * STOP bit is set. This distinguishes native STOP from a wrapper flag
+     * mismatch without inspecting the opaque native wire payload. */
+    const gbb_run_result stop_probe = gbb_run(candidate, 1U, NULL, 0U);
+    const int native_stopped =
+        stop_probe.reason == GBB_STOP_STOPPED &&
+        stop_probe.consumed_half_dots == 1U;
+    if (native_stopped != (stopped != 0)) {
+      goto cleanup;
+    }
+    core_error = gbb_load_state(candidate, native_payload, native_bytes);
+    if (core_error != GBB_OK) {
+      status = map_snapshot_load_error(core_error);
+      goto cleanup;
+    }
+  }
   core_error = gbb_get_input_clock(candidate, &clock);
   if (core_error != GBB_OK) {
     status = map_core_error(core_error);
@@ -1549,6 +1567,10 @@ lf_status lf_gabbaboy_advance(lf_gabbaboy_state *state,
       state->stopped_wait_half_dots += core_result.consumed_half_dots;
     }
     state->stopped = 1;
+    if (state->snapshot_eligible == 0) {
+      out->stop_reason = LF_STOP_CORE_HALTED;
+      return LF_OK;
+    }
     memset(state->native_video, 0, sizeof(*state->native_video));
     frame_info = (gbb_frame_info){0};
     if (state->cgb_profile != 0) {

@@ -213,6 +213,7 @@ EXPECTED_MAIN_TESTS=(
   gabbaboy_source_cgb_mbc5_save_recovery
   gabbaboy_source_cgb_mbc5_save_oracle_controls
   gabbaboy_cgb_source_session
+  gabbaboy_cgb_source_stop_compat
   gabbaboy_cgb_source_refusals
   gabbaboy_cgb_source_boundaries
   gabbaboy_source_input_stop

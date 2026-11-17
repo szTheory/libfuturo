@@ -73,8 +73,10 @@ default-off package does not acquire or install GabbaBoy.
 
 The profile's `api_revision` and `behavior_revision` are LibFuturo adapter
 declaration revisions, not GabbaBoy ABI or revision values. The MBC5 media
-addition advances only the behavior revision from 2 to 3; API revision 1,
-public struct layouts, enums, and function signatures remain unchanged.
+addition advances the DMG behavior revision from 2 to 3; the optional DMG MBC1
+snapshot route below advances it from 3 to 4. API revision 1, public struct
+layouts, enums, and function signatures remain unchanged. The separately
+selected CGB profile remains at behavior revision 2.
 GabbaBoy has no stable binary ABI or runtime version-query API. The LibFuturo
 build identity therefore binds the full upstream commit and version, source,
 public headers, target configuration, selected profile, LibFuturo sources, and
@@ -86,15 +88,16 @@ promise.
 | Property | Value |
 |---|---|
 | Input mask | Bits 0–7: A, B, Select, Start, Up, Down, Left, Right |
-| Work | One `LF_TIME_FRAME` per positive call; maximum one unit; cumulative frame count is bounded by `UINT32_MAX` |
+| Work | Up to one `LF_TIME_FRAME` per positive call; a call may return zero work while STOP waits without a new VBlank; cumulative frame count is bounded by `UINT32_MAX` |
 | Frame cadence | 262,144 / 4,389 frames per second in steady state |
 | Video | 160×144 `LF_VIDEO_INDEX8`; one raw DMG shade byte per pixel |
 | Audio | Native signed 16-bit, interleaved stereo, 48,000/1 Hz |
 | Maximum audio | 1,608 scalar channel values (804 complete stereo frames) |
 | Maximum content | 32,768 bytes |
-| API / behavior revision | 1 / 3 |
+| API / behavior revision | 1 / 4 |
 | Persistent media | Profile advertises caller-owned media copy; a selected loaded DMG MBC1 or MBC5 battery cartridge below exposes an 8,192-byte span |
-| Snapshots, hardware video, concurrent use | Unsupported |
+| Snapshots | Optional for the exact loaded DMG MBC1 type `$03` battery cartridge below when GabbaBoy is enabled; other routes are unsupported |
+| Hardware video, concurrent use | Unsupported |
 
 The host applies any palette to the four DMG shade values. The adapter copies
 only visible pixels in each row, keeps row padding untouched, and publishes
@@ -116,23 +119,47 @@ exposes an 8,192-byte caller-owned span through `lf_copy_media` and
 `lf_import_media`. A ROM-only cartridge has no span, so both operations return
 `LF_UNSUPPORTED`.
 
+## Optional DMG MBC1 snapshots
+
+Snapshot support is opt-in and remains disabled by default with
+`LIBFUTURO_ENABLE_GABBABOY`. It is declared by API revision 1 and DMG behavior
+revision 4 for `gabbaboy-dmg-v1` / `gabbaboy-dmg-default`; instance operations
+accept only a loaded DMG MBC1 type `$03` cartridge with a 32 KiB ROM, exactly
+8 KiB of battery RAM, no RTC, and no rumble. ROM-only, MBC5, CGB, and other
+loaded topologies remain unsupported. Capture uses caller-owned storage and
+does not advance guest execution. Restore requires the exact LibFuturo build,
+pinned GabbaBoy source/build, profile/configuration, native state format, ROM
+identity, and envelope bounds; the bytes are not a portable cross-build state
+format.
+
+The selected snapshot route has local source-consumer qualification on macOS
+arm64 using the generated fixture. This source-only result does not qualify a
+fresh-process snapshot/save journey or a relocated installed snapshot
+consumer; those acceptance boundaries remain for later phase work.
+
 ## Frame work and output
 
 The public work unit is a cumulative nominal interval of 140,448 half-dots.
 GabbaBoy preflights whole instructions and may stop before the next
-instruction, leaving an instruction tail. The adapter adds the prior private
-tail to the next native request, accepts only normal `GBB_STOP_BUDGET`, and
-updates that tail as requested minus consumed. The tail must remain below 48
-half-dots. It never rounds up consumed time or publishes half-dots as LibFuturo
-ticks; `core_ticks_valid` remains false.
+instruction, leaving an instruction tail. For normal `GBB_STOP_BUDGET`, the
+adapter adds the prior private tail to the next native request and updates that
+tail as requested minus consumed. The tail must remain below 48 half-dots. STOP
+results follow the separate handling below. The adapter never rounds up
+consumed time or publishes half-dots as LibFuturo ticks; `core_ticks_valid`
+remains false.
 
-Each successful call must observe a fresh frame generation. After the first
-published frame, its completion timestamp must advance by exactly 140,448
-half-dots, adjusted only for time spent waiting in an explicit STOP state. A
-started native run that stops early, returns an unsupported result, or fails
-fresh-frame validation does not increment public work and leaves caller output
-spans unchanged. Native machine progress may already have occurred; no rollback
-of the core's internal state is promised.
+Each successful frame-producing call must observe a fresh frame generation.
+After the first published frame, its completion timestamp must advance by
+exactly 140,448 half-dots, adjusted only for time spent waiting in an explicit
+STOP state. If a native run returns `GBB_STOP_STOPPED` without a new VBlank, it
+reports zero completed work and leaves caller output spans unchanged. On the
+exact eligible DMG MBC1 snapshot route, if VBlank completed before STOP in that
+run, the adapter publishes that frame and reports one completed work unit.
+Other loaded routes retain their prior STOP result: zero completed work,
+invalid output flags, and unchanged caller output spans. An unsupported native
+result or failed fresh-frame validation does not increment public work and
+leaves caller output spans unchanged. Native machine progress may already have
+occurred; no rollback of the core's internal state is promised.
 
 For the generated base fixture, the bootless core reaches its first VBlank
 131,328 half-dots after LCD enable. The fixture enables the LCD 1,296 half-dots
@@ -150,11 +177,15 @@ edges at that guest timestamp. LibFuturo bits map explicitly to the GabbaBoy
 button enum. If the core is waiting in STOP, newly pressed button events are
 queued before one `STOP_WAKE` event; releases alone do not wake it.
 
-`GBB_STOP_STOPPED` returns `LF_OK` with zero completed work,
-`LF_STOP_CORE_HALTED`, invalid output flags, and unchanged caller buffers. STOP
-is resumable and is not latched as a permanent adapter halt. While waiting, the
-native clock may advance without producing a frame. The adapter accounts for
-that wait separately and resumes publication only after a fresh frame meets
+`GBB_STOP_STOPPED` returns `LF_OK` with `LF_STOP_CORE_HALTED`. On the exact
+eligible DMG MBC1 snapshot route, if the native run completed a new VBlank
+before executing STOP, the adapter publishes that frame as one completed work
+unit, updates its frame metadata, and returns valid audio/video output with the
+halted reason. Other routes preserve the prior zero-work, invalid-output STOP
+result and leave caller buffers unchanged. STOP is resumable and is not latched
+as a permanent adapter halt. While waiting, the native clock may advance
+without producing a frame; only explicit no-wake STOP calls contribute to the
+saved wait. The snapshot route resumes publication after a fresh frame meets
 the cumulative interval check. `GBB_STOP_OUTPUT_FULL` maps to
 `LF_BUFFER_TOO_SMALL`. `GBB_STOP_HALTED_IDLE` and an illegal-opcode
 `GBB_STOP_LOCKUP` return `LF_OK` with `LF_STOP_CORE_HALTED` and zero completed
@@ -203,16 +234,21 @@ the pinned source and relocated package on local macOS arm64; it does not
 qualify other targets or a user-facing application.
 
 The caller's ROM bytes are borrowed only during `lf_load`; GabbaBoy copies
-them on success. LibFuturo allocates its adapter state and staging buffers
-through the configured LibFuturo allocator. GabbaBoy owns its own internal
-allocations, which the LibFuturo allocator does not intercept. Calls on an
-instance must be serialized. The core remains trusted in-process native code;
-failure containment is not provided.
+them on success. For the eligible DMG MBC1 snapshot route, the adapter also
+retains an additional 32 KiB ROM copy through the configured LibFuturo
+allocator while that cartridge is loaded; it uses the copy to validate a
+candidate snapshot in an isolated scratch core. Successful replacement swaps
+in a new eligible-route copy or frees the old one; `lf_destroy` also frees it.
+Other adapter state and staging buffers use the same configured allocator.
+GabbaBoy owns its own internal allocations, which the LibFuturo allocator does not
+intercept. Calls on an instance must be serialized. The core remains trusted
+in-process native code; failure containment is not provided.
 
-Machine snapshots, RTC host-time catch-up, other MBC mappers or RAM topologies,
-CGB persistence, sub-frame input, browser/other-platform use, hardware
-accuracy, and broad retail-game compatibility are not claimed by this DMG
-profile. CGB execution has a separate profile and evidence boundary described in the
+Snapshots outside the exact selected MBC1 route above, RTC host-time catch-up,
+other MBC mappers or RAM topologies, CGB persistence, sub-frame input,
+browser/other-platform use, hardware accuracy, and broad retail-game
+compatibility are not claimed by this DMG profile. CGB execution has a separate
+profile and evidence boundary described in the
 [CGB support record](support/gabbaboy-cgb-v1.md). The DMG route is limited to
 the named pinned source, relocated package, generated ROM fixtures, and local
 macOS arm64. See the [MBC5 support record](support/gabbaboy-dmg-mbc5-battery.md)
@@ -222,9 +258,12 @@ for source derivation, license/provenance, hashes, and literal oracle details.
 ## Errors and evidence boundary
 
 Preflight rejections happen before a native run and preserve the active guest
-continuation and caller output spans. Once a native run starts, an unexpected
-early stop or result still leaves caller outputs unpublished, but the native
-core may have advanced internally; the adapter cannot roll that work back.
+continuation and caller output spans. If a run completes a VBlank before
+entering STOP, the exact eligible DMG MBC1 snapshot route publishes that frame
+with the halted result. Other routes preserve their prior zero-work STOP result.
+Unexpected early stops, unsupported results, and failed frame validation leave
+caller outputs unpublished, but the native core may have advanced internally;
+the adapter cannot roll that work back.
 
 | Case | Result |
 |---|---|
@@ -237,6 +276,7 @@ core may have advanced internally; the adapter cannot roll that work back.
 | Adapter allocation failure | `LF_RESOURCE_EXHAUSTED` |
 | Zero work units | `LF_OK`, zero actual work, no guest advance or output publication |
 | Positive call waiting in STOP without a completed frame | `LF_OK`, zero actual work, `LF_STOP_CORE_HALTED`; buffers unchanged and STOP remains resumable |
+| Positive call completes a frame before STOP | Exact eligible DMG MBC1 snapshot route: `LF_OK`, one completed work unit with valid audio/video and `LF_STOP_CORE_HALTED`; other routes: `LF_OK`, zero work, invalid output flags and unchanged buffers |
 | Native lockup or halted idle | `LF_OK`, zero actual work, `LF_STOP_CORE_HALTED`; button input does not resume a lockup |
 
 The shared obligations are [LC-INPUT-01](contract.md#lc-input-01),

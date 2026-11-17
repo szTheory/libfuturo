@@ -852,7 +852,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_source_snapshot_refusals PROPERTIES
     LABELS "gabbaboy-snapshot"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_snapshot_refusals: vectors=42 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass"
+      "gabbaboy_source_snapshot_refusals: vectors=44 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass"
     TIMEOUT 30)
   add_test(NAME gabbaboy_source_snapshot_oracle_controls
     COMMAND "${CMAKE_COMMAND}"
@@ -1058,6 +1058,13 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     LABELS "gabbaboy-profile"
     PASS_REGULAR_EXPRESSION
       "gabbaboy_cgb_source_session: source=${_gabbaboy_verified_revision} profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass"
+    TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_cgb_source_stop_compat
+    gabbaboy_source_consumer --cgb-stop-compat)
+  set_tests_properties(gabbaboy_cgb_source_stop_compat PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_cgb_source_stop_compat: behavior=2 vblank-before-stop=zero-work buffers=unchanged result=pass"
     TIMEOUT 30)
   add_required_consumer_test(gabbaboy_cgb_source_refusals
     gabbaboy_source_consumer --cgb-refusals)
