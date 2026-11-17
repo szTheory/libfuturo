@@ -33,7 +33,7 @@ Phase numbering continues after the completed project's Phase 8. These phase IDs
   3. A matching snapshot restores through the public API only when its LibFuturo build, pinned GabbaBoy source/build, profile/configuration, native state format, content identity, and exact bounds match the declared compatibility identity.
   4. Malformed, truncated, over-limit, wrong-build, wrong-profile, wrong-configuration, and wrong-content snapshots are refused before output publication or mutation of native state, adapter continuation, guest media, or generation; unsupported operations return `LF_UNSUPPORTED` without mutation.
   5. The canonical regression route shows snapshot support remains optional/default-off and preserves existing GabbaBoy DMG battery saves, CGB behavior, other qualified core/profile routes, and unsupported declarations.
-**Plans**: 2/3 plans executed
+**Plans**: 3/3 plans executed
 **Wave 1**
 - [x] 09-01-PLAN.md
 
@@ -41,7 +41,7 @@ Phase numbering continues after the completed project's Phase 8. These phase IDs
 - [x] 09-02-PLAN.md
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 09-03-PLAN.md
+- [x] 09-03-PLAN.md
 
 ### Phase 10: Fresh-Process Restore and Independent Save Revisions
 
@@ -70,11 +70,11 @@ Phase numbering continues after the completed project's Phase 8. These phase IDs
 
 ## Progress
 
-**Execution Order:** Phase 9 → Phase 10 → Phase 11. Phase 9 plan execution is in progress; Phase 10–11 and runtime qualification remain pending. Requirement assignment is complete; requirement acceptance is pending execution and verification.
+**Execution Order:** Phase 9 → Phase 10 → Phase 11. All three Phase 9 plans and the exact local macOS arm64 source-consumer qualification are complete; phase-level verification remains next. Phase 10 and 11 are pending and were not started. Phase 9 requirements are complete for the qualified source route; later-phase requirements remain pending.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 9. Qualified DMG MBC1 Snapshot Contract | 2/3 | In Progress | - |
+| 9. Qualified DMG MBC1 Snapshot Contract | 3/3 | In Progress | - |
 | 10. Fresh-Process Restore and Independent Save Revisions | 0/TBD | Not started | - |
 | 11. Relocated Installed Snapshot Qualification | 0/TBD | Not started | - |
 

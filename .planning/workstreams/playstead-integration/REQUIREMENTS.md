@@ -63,4 +63,4 @@
 | DOC-01 | Phase 11 | Pending |
 | ADOPT-01 | Phase 11 | Pending |
 
-**Coverage:** 12/12 requirements mapped exactly once; none accepted as implemented yet. The roadmap is approved; requirement acceptance remains pending execution and verification.
+**Coverage:** 12/12 requirements map exactly once. Phase 9 requirements are complete for the exact local macOS arm64 source-consumer route documented in [09-QUALIFICATION.md](phases/09-qualified-dmg-mbc1-snapshot-contract/09-QUALIFICATION.md); Phase 10 and 11 requirements remain pending their fresh-process and relocated installed acceptance routes.
