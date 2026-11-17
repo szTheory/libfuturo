@@ -132,10 +132,11 @@ pinned GabbaBoy source/build, profile/configuration, native state format, ROM
 identity, and envelope bounds; the bytes are not a portable cross-build state
 format.
 
-The selected snapshot route has local source-consumer qualification on macOS
-arm64 using the generated fixture. This source-only result does not qualify a
-fresh-process snapshot/save journey or a relocated installed snapshot
-consumer; those acceptance boundaries remain for later phase work.
+The selected snapshot route passed its exact-source source consumer and
+relocated installed consumer on local macOS arm64. The installed report binds
+DMG API/behavior revisions 1/4 and all 33 cases, including the six snapshot
+cases. The exact tuple, caller ownership, fresh-process save ordering,
+reproduction commands, and claim limits are recorded in the [DMG MBC1 snapshot support record](support/gabbaboy-dmg-mbc1-snapshot.md).
 
 ## Frame work and output
 
