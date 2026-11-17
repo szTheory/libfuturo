@@ -45,6 +45,8 @@
    SAVE_PROFILE_CAPACITY + SAVE_CONFIGURATION_CAPACITY + SAVE_MEDIA_CAPACITY)
 #define SAVE_ENVELOPE_MAX_BYTES \
   ((size_t)SAVE_ENVELOPE_HEADER_BYTES + GABBABOY_BATTERY_EXTENT)
+#define SNAPSHOT_SAVE_EXPECTED_BYTES ((size_t)197880U)
+#define SNAPSHOT_SAVE_MAX_BYTES ((size_t)(1024U * 1024U))
 #define SAVE_HOST_PROFILE "gabbaboy-dmg-v1"
 #define SAVE_HOST_CONFIGURATION "gabbaboy-dmg-default"
 #define SAVE_HOST_MEDIA_ID "gabbaboy-dmg-mbc1-battery-v1"
@@ -6477,6 +6479,81 @@ static int save_sha256(const uint8_t *bytes, size_t extent_bytes,
          lf_nesturbator_save_fixture_sha256(bytes, extent_bytes, digest);
 }
 
+static void save_digest_hex(const uint8_t digest[SAVE_DIGEST_BYTES],
+                            char output[2U * SAVE_DIGEST_BYTES + 1U]) {
+  static const char digits[] = "0123456789abcdef";
+  if (digest == NULL || output == NULL) {
+    return;
+  }
+  for (size_t index = 0U; index < SAVE_DIGEST_BYTES; ++index) {
+    output[index * 2U] = digits[(unsigned int)(digest[index] >> 4U)];
+    output[index * 2U + 1U] = digits[(unsigned int)(digest[index] & 0x0FU)];
+  }
+  output[2U * SAVE_DIGEST_BYTES] = '\0';
+}
+
+static int save_build_identity_for(const save_route *route,
+                                   char output[80U]) {
+  lf_profile profile = {.struct_size = sizeof(profile)};
+  if (output == NULL || route == NULL || route->profile_id == NULL ||
+      route->configuration_id == NULL) {
+    return 0;
+  }
+  output[0] = '\0';
+  if (lf_get_profile(route->profile_id, route->configuration_id, &profile) !=
+          LF_OK ||
+      profile.profile_id == NULL ||
+      strcmp(profile.profile_id, route->profile_id) != 0 ||
+      profile.effective_configuration_id == NULL ||
+      strcmp(profile.effective_configuration_id, route->configuration_id) !=
+          0 ||
+      profile.build_id == NULL ||
+      strncmp(profile.build_id, "sha256:", 7U) != 0 ||
+      strlen(profile.build_id) != 71U) {
+    return 0;
+  }
+  const int length = snprintf(output, 80U, "%s", profile.build_id);
+  return length == 71;
+}
+
+static int save_open_explicit_for(
+    const save_route *route, lf_instance **instance,
+    uint8_t content_digest[SAVE_DIGEST_BYTES]) {
+  static uint8_t fixture[LF_GABBABOY_MBC5_FIXTURE_ROM_BYTES];
+  lf_instance *opened = NULL;
+  if (instance == NULL) {
+    return 0;
+  }
+  *instance = NULL;
+  if (route == NULL || content_digest == NULL ||
+      route->build_fixture == NULL || route->profile_id == NULL ||
+      route->configuration_id == NULL ||
+      route->build_fixture(fixture, sizeof(fixture)) != route->rom_extent ||
+      !save_sha256(fixture, route->rom_extent, content_digest) ||
+      lf_create(route->profile_id, NULL, &opened) != LF_OK ||
+      opened == NULL) {
+    (void)lf_destroy(&opened);
+    return 0;
+  }
+  const lf_load_request request = {
+      .struct_size = sizeof(request),
+      .content_data = fixture,
+      .content_size_bytes = route->rom_extent,
+      .configuration_id = route->configuration_id,
+  };
+  lf_load_result result = {.struct_size = sizeof(result)};
+  if (lf_load(opened, &request, &result) != LF_OK || result.loaded != 1U ||
+      result.content_size_bytes != route->rom_extent ||
+      result.effective_configuration_id == NULL ||
+      strcmp(result.effective_configuration_id, route->configuration_id) !=
+          0) {
+    (void)lf_destroy(&opened);
+    return 0;
+  }
+  *instance = opened;
+  return 1;
+}
+
 static int save_write_all(int fd, const uint8_t *bytes, size_t extent_bytes) {
   size_t written = 0U;
   if (fd < 0 || (extent_bytes != 0U && bytes == NULL)) {
@@ -7107,6 +7184,329 @@ static int run_save_restorer(const char *path) {
   return run_save_restorer_for(&k_save_route_mbc1, path);
 }
 
+static int run_snapshot_save_producer(const char *checkpoint_path,
+                                      const char *save_directory) {
+  char save_path[PATH_MAX];
+  char build_id[80U];
+  char fixture_hex[2U * SAVE_DIGEST_BYTES + 1U];
+  char snapshot_hex[2U * SAVE_DIGEST_BYTES + 1U];
+  char r2_payload_hex[2U * SAVE_DIGEST_BYTES + 1U];
+  char r3_payload_hex[2U * SAVE_DIGEST_BYTES + 1U];
+  char r2_envelope_hex[2U * SAVE_DIGEST_BYTES + 1U];
+  char r3_envelope_hex[2U * SAVE_DIGEST_BYTES + 1U];
+  uint8_t fixture_digest[SAVE_DIGEST_BYTES];
+  uint8_t snapshot_digest[SAVE_DIGEST_BYTES];
+  uint8_t r2_payload_digest[SAVE_DIGEST_BYTES];
+  uint8_t r3_payload_digest[SAVE_DIGEST_BYTES];
+  uint8_t r2_payload[GABBABOY_BATTERY_EXTENT];
+  uint8_t r3_payload[GABBABOY_BATTERY_EXTENT];
+  uint8_t r2_envelope[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t r3_envelope[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t r2_envelope_digest[SAVE_DIGEST_BYTES];
+  uint8_t r3_envelope_digest[SAVE_DIGEST_BYTES];
+  const uint8_t *verified_r2_payload = NULL;
+  const uint8_t *verified_r3_payload = NULL;
+  uint8_t *snapshot = NULL;
+  size_t snapshot_bytes = 0U;
+  size_t r2_envelope_bytes = 0U;
+  size_t r3_envelope_bytes = 0U;
+  save_envelope_header r2_header;
+  save_envelope_header r3_header;
+  save_envelope_header verified_r2_header;
+  save_envelope_header verified_r3_header;
+  lf_media_info r2_info = {.struct_size = sizeof(r2_info)};
+  lf_media_info r3_info = {.struct_size = sizeof(r3_info)};
+  lf_instance *instance = NULL;
+  save_acknowledgment acknowledgment = {0};
+  save_acknowledgment r2_acknowledgment = {0};
+  int snapshot_fd = -1;
+  int okay = 0;
+
+  const int save_path_length =
+      snprintf(save_path, sizeof(save_path), "%s/selected.save",
+               save_directory == NULL ? "" : save_directory);
+  if (checkpoint_path == NULL || checkpoint_path[0] == '\0' ||
+      save_directory == NULL || save_directory[0] == '\0' ||
+      save_path_length < 0 || (size_t)save_path_length >= sizeof(save_path) ||
+      !save_build_identity_for(&k_save_route_mbc1, build_id) ||
+      !save_open_explicit_for(&k_save_route_mbc1, &instance, fixture_digest) ||
+      !battery_advance_frame(instance, 1U) ||
+      !battery_advance_frame(instance, 2U) ||
+      !save_capture_media_for(&k_save_route_mbc1, instance, r2_payload,
+                              UINT8_C(0x01), &r2_info) ||
+      r2_info.guest_generation != 2U) {
+    goto cleanup;
+  }
+
+  if (lf_get_snapshot_size(instance, &snapshot_bytes) != LF_OK ||
+      snapshot_bytes != SNAPSHOT_SAVE_EXPECTED_BYTES ||
+      snapshot_bytes > SNAPSHOT_SAVE_MAX_BYTES) {
+    goto cleanup;
+  }
+  snapshot = (uint8_t *)malloc(snapshot_bytes);
+  if (snapshot == NULL ||
+      lf_capture_snapshot(instance, snapshot, snapshot_bytes) != LF_OK ||
+      !snapshot_media_matches(instance, UINT8_C(0x01), NULL) ||
+      !save_sha256(snapshot, snapshot_bytes, snapshot_digest)) {
+    goto cleanup;
+  }
+  snapshot_fd = open(checkpoint_path,
+                     O_WRONLY | O_CREAT | O_EXCL,
+                     S_IRUSR | S_IWUSR);
+  if (snapshot_fd < 0 || !save_write_all(snapshot_fd, snapshot,
+                                          snapshot_bytes)) {
+    goto cleanup;
+  }
+  const int snapshot_close_status = close(snapshot_fd);
+  snapshot_fd = -1;
+  if (snapshot_close_status != 0 ||
+      !save_make_header_for(&k_save_route_mbc1, &r2_header, fixture_digest,
+                            r2_payload, r2_info.guest_generation) ||
+      save_commit_for(&k_save_route_mbc1, save_path, &r2_header, r2_payload,
+                      0, &acknowledgment) != SAVE_STAGE_COMMITTED ||
+      acknowledgment.committed != 1 || acknowledgment.host_revision != 1U ||
+      acknowledgment.guest_generation != r2_info.guest_generation ||
+      !save_read_validated_for(&k_save_route_mbc1, save_path, fixture_digest,
+                               r2_envelope, &r2_envelope_bytes,
+                               &verified_r2_header, &verified_r2_payload) ||
+      r2_envelope_bytes != (size_t)SAVE_ENVELOPE_HEADER_BYTES +
+                               GABBABOY_BATTERY_EXTENT ||
+      memcmp(&r2_header, &verified_r2_header, sizeof(r2_header)) != 0 ||
+      memcmp(r2_payload, verified_r2_payload, sizeof(r2_payload)) != 0 ||
+      !save_sha256(r2_envelope, r2_envelope_bytes, r2_envelope_digest)) {
+    goto cleanup;
+  }
+  r2_acknowledgment = acknowledgment;
+
+  if (!battery_advance_frame(instance, 3U) ||
+      !save_capture_media_for(&k_save_route_mbc1, instance, r3_payload,
+                              UINT8_C(0x02), &r3_info) ||
+      r3_info.guest_generation <= r2_info.guest_generation ||
+      memcmp(r2_payload, r3_payload, sizeof(r2_payload)) == 0 ||
+      !save_make_header_for(&k_save_route_mbc1, &r3_header, fixture_digest,
+                            r3_payload, r3_info.guest_generation) ||
+      save_commit_for(&k_save_route_mbc1, save_path, &r3_header, r3_payload,
+                      0, &acknowledgment) != SAVE_STAGE_COMMITTED ||
+      acknowledgment.host_revision != r2_acknowledgment.host_revision + 1U ||
+      acknowledgment.guest_generation != r3_info.guest_generation ||
+      !save_read_validated_for(&k_save_route_mbc1, save_path, fixture_digest,
+                               r3_envelope, &r3_envelope_bytes,
+                               &verified_r3_header, &verified_r3_payload) ||
+      r3_envelope_bytes != r2_envelope_bytes ||
+      memcmp(r3_envelope, r2_envelope, r3_envelope_bytes) == 0 ||
+      memcmp(&r3_header, &verified_r3_header, sizeof(r3_header)) != 0 ||
+      memcmp(r3_payload, verified_r3_payload, sizeof(r3_payload)) != 0 ||
+      !save_sha256(r3_envelope, r3_envelope_bytes, r3_envelope_digest) ||
+      !save_only_selected_file_remains(save_path)) {
+    goto cleanup;
+  }
+
+  if (!save_sha256(r2_payload, sizeof(r2_payload), r2_payload_digest) ||
+      !save_sha256(r3_payload, sizeof(r3_payload), r3_payload_digest)) {
+    goto cleanup;
+  }
+  save_digest_hex(fixture_digest, fixture_hex);
+  save_digest_hex(snapshot_digest, snapshot_hex);
+  save_digest_hex(r2_payload_digest, r2_payload_hex);
+  save_digest_hex(r3_payload_digest, r3_payload_hex);
+  save_digest_hex(r2_envelope_digest, r2_envelope_hex);
+  save_digest_hex(r3_envelope_digest, r3_envelope_hex);
+  okay = 1;
+
+cleanup:
+  if (snapshot_fd >= 0 && close(snapshot_fd) != 0) {
+    okay = 0;
+  }
+  free(snapshot);
+  if (instance != NULL && lf_destroy(&instance) != LF_OK) {
+    okay = 0;
+  }
+  if (!okay) {
+    return fail("fresh-process snapshot save producer failed its R2/R3 or snapshot assertions");
+  }
+  (void)printf(
+      "gabbaboy_source_snapshot_save_producer: profile=%s configuration=%s build=%s fixture=%s snapshot=%s r2-payload=%s r3-payload=%s r2-envelope=%s r3-envelope=%s producer-pid=%ld result=pass\n",
+      k_save_route_mbc1.profile_id, k_save_route_mbc1.configuration_id,
+      build_id, fixture_hex, snapshot_hex, r2_payload_hex, r3_payload_hex,
+      r2_envelope_hex, r3_envelope_hex, (long)getpid());
+  return EXIT_SUCCESS;
+}
+
+static int run_snapshot_save_restorer(const char *checkpoint_path,
+                                      const char *selected_save_path) {
+  char build_id[80U];
+  char fixture_hex[2U * SAVE_DIGEST_BYTES + 1U];
+  char snapshot_hex[2U * SAVE_DIGEST_BYTES + 1U];
+  char r2_payload_hex[2U * SAVE_DIGEST_BYTES + 1U];
+  char r3_payload_hex[2U * SAVE_DIGEST_BYTES + 1U];
+  char r3_envelope_hex[2U * SAVE_DIGEST_BYTES + 1U];
+  char r2_commit_envelope_hex[2U * SAVE_DIGEST_BYTES + 1U];
+  uint8_t fixture_digest[SAVE_DIGEST_BYTES];
+  uint8_t snapshot_digest[SAVE_DIGEST_BYTES];
+  uint8_t r2_payload_digest[SAVE_DIGEST_BYTES];
+  uint8_t r3_payload_digest[SAVE_DIGEST_BYTES];
+  uint8_t r3_envelope[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t selected_after_restore[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t r2_commit_envelope[SAVE_ENVELOPE_MAX_BYTES];
+  uint8_t r3_payload[GABBABOY_BATTERY_EXTENT];
+  uint8_t restored_r2[GABBABOY_BATTERY_EXTENT];
+  uint8_t continued_r3[GABBABOY_BATTERY_EXTENT];
+  uint8_t *snapshot = NULL;
+  const uint8_t *selected_r3_payload = NULL;
+  const uint8_t *selected_after_restore_payload = NULL;
+  const uint8_t *committed_r2_payload = NULL;
+  size_t r3_envelope_bytes = 0U;
+  size_t selected_after_restore_bytes = 0U;
+  size_t r2_commit_envelope_bytes = 0U;
+  size_t snapshot_bytes = 0U;
+  size_t checkpoint_bytes = 0U;
+  save_envelope_header selected_r3_header;
+  save_envelope_header imported_r3_header;
+  save_envelope_header selected_after_restore_header;
+  save_envelope_header committed_r2_header;
+  save_envelope_header r2_header;
+  lf_media_info empty_info = {.struct_size = sizeof(empty_info)};
+  lf_media_info imported_r3_info = {.struct_size = sizeof(imported_r3_info)};
+  lf_media_info restored_r2_info = {.struct_size = sizeof(restored_r2_info)};
+  lf_media_info continued_r3_info = {.struct_size = sizeof(continued_r3_info)};
+  lf_instance *instance = NULL;
+  save_acknowledgment selected_r3_acknowledgment = {0};
+  save_acknowledgment retained_r3_acknowledgment = {0};
+  save_acknowledgment expected_r2_acknowledgment = {0};
+  uint32_t import_calls = 0U;
+  uint32_t positive_advances = 0U;
+  int okay = 0;
+
+  if (checkpoint_path == NULL || checkpoint_path[0] == '\0' ||
+      selected_save_path == NULL || selected_save_path[0] == '\0' ||
+      !save_build_identity_for(&k_save_route_mbc1, build_id) ||
+      !save_expected_content_digest_for(&k_save_route_mbc1, fixture_digest) ||
+      !save_read_validated_for(&k_save_route_mbc1, selected_save_path,
+                               fixture_digest, r3_envelope,
+                               &r3_envelope_bytes, &selected_r3_header,
+                               &selected_r3_payload) ||
+      !k_save_route_mbc1.media_matches(
+          selected_r3_payload, k_save_route_mbc1.media_extent, UINT8_C(0x02)) ||
+      !save_open_explicit_for(&k_save_route_mbc1, &instance, fixture_digest) ||
+      !save_capture_media_for(&k_save_route_mbc1, instance, restored_r2,
+                              UINT8_C(0xFF), &empty_info) ||
+      empty_info.guest_generation != 0U || positive_advances != 0U) {
+    goto cleanup;
+  }
+  memcpy(r3_payload, selected_r3_payload, sizeof(r3_payload));
+  if (!save_import_validated_for(
+          &k_save_route_mbc1, instance, r3_envelope, r3_envelope_bytes,
+          fixture_digest, &import_calls, &selected_r3_acknowledgment,
+          &imported_r3_header) ||
+      import_calls != 1U ||
+      memcmp(&selected_r3_header, &imported_r3_header,
+             sizeof(selected_r3_header)) != 0 ||
+      selected_r3_acknowledgment.committed != 1 ||
+      selected_r3_acknowledgment.host_revision != 1U ||
+      selected_r3_acknowledgment.guest_generation !=
+          selected_r3_header.guest_generation ||
+      !save_capture_media_for(&k_save_route_mbc1, instance, continued_r3,
+                              UINT8_C(0x02), &imported_r3_info) ||
+      memcmp(continued_r3, r3_payload, sizeof(r3_payload)) != 0 ||
+      positive_advances != 0U) {
+    goto cleanup;
+  }
+  retained_r3_acknowledgment = selected_r3_acknowledgment;
+
+  if (lf_get_snapshot_size(instance, &snapshot_bytes) != LF_OK ||
+      snapshot_bytes != SNAPSHOT_SAVE_EXPECTED_BYTES ||
+      snapshot_bytes > SNAPSHOT_SAVE_MAX_BYTES) {
+    goto cleanup;
+  }
+  snapshot = (uint8_t *)malloc(snapshot_bytes);
+  if (snapshot == NULL ||
+      !save_read_file(checkpoint_path, snapshot, snapshot_bytes,
+                      &checkpoint_bytes) ||
+      checkpoint_bytes != snapshot_bytes ||
+      !save_sha256(snapshot, snapshot_bytes, snapshot_digest) ||
+      positive_advances != 0U ||
+      lf_restore_snapshot(instance, snapshot, snapshot_bytes) != LF_OK ||
+      positive_advances != 0U ||
+      !save_capture_media_for(&k_save_route_mbc1, instance, restored_r2,
+                              UINT8_C(0x01), &restored_r2_info) ||
+      restored_r2_info.guest_generation <= imported_r3_info.guest_generation ||
+      !save_read_validated_for(
+          &k_save_route_mbc1, selected_save_path, fixture_digest,
+          selected_after_restore, &selected_after_restore_bytes,
+          &selected_after_restore_header, &selected_after_restore_payload) ||
+      selected_after_restore_bytes != r3_envelope_bytes ||
+      memcmp(selected_after_restore, r3_envelope, r3_envelope_bytes) != 0 ||
+      memcmp(selected_after_restore_payload, r3_payload,
+             sizeof(r3_payload)) != 0 ||
+      memcmp(&selected_after_restore_header, &selected_r3_header,
+             sizeof(selected_r3_header)) != 0 ||
+      !save_acknowledgment_matches(&selected_r3_acknowledgment,
+                                   &retained_r3_acknowledgment) ||
+      !save_only_selected_file_remains(selected_save_path)) {
+    goto cleanup;
+  }
+
+  if (!save_make_header_for(&k_save_route_mbc1, &r2_header, fixture_digest,
+                            restored_r2, restored_r2_info.guest_generation) ||
+      save_commit_for(&k_save_route_mbc1, selected_save_path, &r2_header,
+                      restored_r2, 0, &selected_r3_acknowledgment) !=
+          SAVE_STAGE_COMMITTED ||
+      !save_read_validated_for(&k_save_route_mbc1, selected_save_path,
+                               fixture_digest, r2_commit_envelope,
+                               &r2_commit_envelope_bytes,
+                               &committed_r2_header, &committed_r2_payload) ||
+      r2_commit_envelope_bytes != r3_envelope_bytes ||
+      memcmp(r2_commit_envelope, r3_envelope,
+             r2_commit_envelope_bytes) == 0 ||
+      memcmp(&committed_r2_header, &r2_header, sizeof(r2_header)) != 0 ||
+      memcmp(committed_r2_payload, restored_r2, sizeof(restored_r2)) != 0 ||
+      !save_only_selected_file_remains(selected_save_path)) {
+    goto cleanup;
+  }
+  expected_r2_acknowledgment = retained_r3_acknowledgment;
+  if (!save_publish_acknowledgment(
+          r2_commit_envelope, r2_commit_envelope_bytes, &committed_r2_header,
+          &expected_r2_acknowledgment) ||
+      !save_acknowledgment_matches(&selected_r3_acknowledgment,
+                                   &expected_r2_acknowledgment) ||
+      !save_advance_frame_for(&k_save_route_mbc1, instance, 3U)) {
+    goto cleanup;
+  }
+  positive_advances += 1U;
+  if (!save_capture_media_for(&k_save_route_mbc1, instance, continued_r3,
+                              UINT8_C(0x02), &continued_r3_info) ||
+      continued_r3_info.guest_generation <= restored_r2_info.guest_generation ||
+      memcmp(restored_r2, continued_r3, sizeof(restored_r2)) == 0 ||
+      !save_sha256(restored_r2, sizeof(restored_r2), r2_payload_digest) ||
+      !save_sha256(r3_payload, sizeof(r3_payload), r3_payload_digest)) {
+    goto cleanup;
+  }
+  save_digest_hex(fixture_digest, fixture_hex);
+  save_digest_hex(snapshot_digest, snapshot_hex);
+  save_digest_hex(r2_payload_digest, r2_payload_hex);
+  save_digest_hex(r3_payload_digest, r3_payload_hex);
+  save_digest_hex(expected_r2_acknowledgment.envelope_digest,
+                  r2_commit_envelope_hex);
+  save_digest_hex(retained_r3_acknowledgment.envelope_digest,
+                  r3_envelope_hex);
+  okay = 1;
+
+cleanup:
+  free(snapshot);
+  if (instance != NULL && lf_destroy(&instance) != LF_OK) {
+    okay = 0;
+  }
+  if (!okay) {
+    return fail("fresh-process snapshot save restorer failed its R2/R3 preservation or continuation assertions");
+  }
+  (void)printf(
+      "gabbaboy_source_snapshot_save_restorer: profile=%s configuration=%s build=%s fixture=%s snapshot=%s r2-payload=%s r3-payload=%s r3-envelope=%s r2-commit-envelope=%s import-before-advance=pass restore-before-advance=pass selected-r3=exact r2-reopen-before-ack=pass continuation=literal restorer-pid=%ld result=pass\n",
+      k_save_route_mbc1.profile_id, k_save_route_mbc1.configuration_id,
+      build_id, fixture_hex, snapshot_hex, r2_payload_hex, r3_payload_hex,
+      r3_envelope_hex, r2_commit_envelope_hex, (long)getpid());
+  return EXIT_SUCCESS;
+}
+
 static int run_save_failed_writer_for(const save_route *route,
                                       const char *path) {
   uint8_t content_digest[SAVE_DIGEST_BYTES];
@@ -7532,6 +7932,12 @@ int main(int argc, char **argv) {
   }
   if (argc == 3 && strcmp(argv[1], "--save-restorer") == 0) {
     return run_save_restorer(argv[2]);
+  }
+  if (argc == 4 && strcmp(argv[1], "--snapshot-save-producer") == 0) {
+    return run_snapshot_save_producer(argv[2], argv[3]);
+  }
+  if (argc == 4 && strcmp(argv[1], "--snapshot-save-restorer") == 0) {
+    return run_snapshot_save_restorer(argv[2], argv[3]);
   }
   if (argc == 2 && strcmp(argv[1], "--battery-media") == 0) {
     return verify_battery_media();
