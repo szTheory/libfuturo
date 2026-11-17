@@ -274,6 +274,7 @@ EXPECTED_REQUIRED_TESTS=(
   gabbaboy_source_snapshot_refusals
   gabbaboy_source_snapshot_oracle_controls
   gabbaboy_source_snapshot_save_restart
+  gabbaboy_source_snapshot_save_oracle_controls
   gabbaboy_source_battery_media
   gabbaboy_source_battery_refusals
   gabbaboy_source_save_restart
@@ -290,6 +291,14 @@ EXPECTED_REQUIRED_TESTS=(
   gabbaboy_source_mbc5_save_restart
   gabbaboy_source_mbc5_save_envelope_refusals
   gabbaboy_source_mbc5_save_oracle_controls
+  gabbaboy_source_cgb_mbc5_preflight
+  gabbaboy_source_cgb_mbc5_media
+  gabbaboy_source_cgb_mbc5_admission
+  gabbaboy_source_cgb_mbc5_refusals
+  gabbaboy_source_cgb_mbc5_save_restart
+  gabbaboy_source_cgb_mbc5_save_envelope_refusals
+  gabbaboy_source_cgb_mbc5_save_recovery
+  gabbaboy_source_cgb_mbc5_save_oracle_controls
   gabbaboy_source_input_stop
   gabbaboy_source_refusals
   gabbaboy_source_boundaries
@@ -619,6 +628,7 @@ gabbaboy_source_tests_passed() {
     gabbaboy_source_snapshot_refusals \
     gabbaboy_source_snapshot_oracle_controls \
     gabbaboy_source_snapshot_save_restart \
+    gabbaboy_source_snapshot_save_oracle_controls \
     gabbaboy_source_battery_media \
     gabbaboy_source_battery_refusals \
     gabbaboy_source_save_restart \
@@ -635,6 +645,14 @@ gabbaboy_source_tests_passed() {
     gabbaboy_source_mbc5_save_restart \
     gabbaboy_source_mbc5_save_envelope_refusals \
     gabbaboy_source_mbc5_save_oracle_controls \
+    gabbaboy_source_cgb_mbc5_preflight \
+    gabbaboy_source_cgb_mbc5_media \
+    gabbaboy_source_cgb_mbc5_admission \
+    gabbaboy_source_cgb_mbc5_refusals \
+    gabbaboy_source_cgb_mbc5_save_restart \
+    gabbaboy_source_cgb_mbc5_save_envelope_refusals \
+    gabbaboy_source_cgb_mbc5_save_recovery \
+    gabbaboy_source_cgb_mbc5_save_oracle_controls \
     gabbaboy_source_input_stop \
     gabbaboy_source_refusals \
     gabbaboy_source_boundaries \
@@ -701,6 +719,23 @@ fi
   printf 'mbc5_envelope_refusal_marker=gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass\n'
   printf 'mbc5_failure_recovery_marker=gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass\n'
   printf 'mbc5_oracle_marker=gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass\n'
+  printf 'cgb_mbc5_api_revision=1\ncgb_mbc5_behavior_revision=2\ncgb_mbc5_profile=gabbaboy-cgb-v1\ncgb_mbc5_configuration=gabbaboy-cgb-default\n'
+  printf 'cgb_mbc5_fixture_bytes=32768\ncgb_mbc5_fixture_sha256=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808\ncgb_mbc5_fixture_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h\n'
+  printf 'cgb_mbc5_fixture_builder_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h\ncgb_mbc5_fixture_builder_sha256=sha256:%s\n' \
+    "$(gabbaboy_sha256 "$ROOT_DIR/tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h")"
+  printf 'cgb_mbc5_fixture_check_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_fixture_check.c\ncgb_mbc5_fixture_check_sha256=sha256:%s\n' \
+    "$(gabbaboy_sha256 "$ROOT_DIR/tests/installed-consumer/gabbaboy_cgb_mbc5_fixture_check.c")"
+  printf 'cgb_mbc5_oracle_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h\ncgb_mbc5_oracle_sha256=sha256:%s\n' \
+    "$(gabbaboy_sha256 "$ROOT_DIR/tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h")"
+  printf 'cgb_mbc5_media_identity=gabbaboy-cgb-mbc5-battery-v1\ncgb_mbc5_media_extent=8192\n'
+  printf 'cgb_mbc5_preflight_marker=gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior2 native=80/1B/00/02 media=8192 result=pass\n'
+  printf 'cgb_mbc5_media_marker=gabbaboy_source_cgb_mbc5_media: identity=gabbaboy-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass\n'
+  printf 'cgb_mbc5_admission_marker=gabbaboy_source_cgb_mbc5_admission: accepted=80/1B/00/02 rejected=neighboring-topology,compatibility active=preserved result=pass\n'
+  printf 'cgb_mbc5_refusal_marker=gabbaboy_source_cgb_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation result=pass\n'
+  printf 'cgb_mbc5_restart_marker=gabbaboy_source_cgb_mbc5_save_restart: fixture-digest=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808 writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass\n'
+  printf 'cgb_mbc5_envelope_refusal_marker=gabbaboy_source_cgb_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass\n'
+  printf 'cgb_mbc5_recovery_marker=gabbaboy_source_cgb_mbc5_save_recovery: processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass result=pass\n'
+  printf 'cgb_mbc5_oracle_marker=gabbaboy_source_cgb_mbc5_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failures=copy-import,replacement-matrix result=pass\n'
   printf 'target=%s/%s\nbuild_id=%s\n' "$OS_NAME" "$ARCH_NAME" "$GABBABOY_BUILD_ID"
   printf 'ctest_exit=%s\nctest_signal=none\nctest_timed_out=no\n' \
     "$GABBABOY_ROUTE_CTEST_EXIT"
@@ -714,6 +749,7 @@ fi
     gabbaboy_source_snapshot_refusals
     gabbaboy_source_snapshot_oracle_controls
     gabbaboy_source_snapshot_save_restart
+    gabbaboy_source_snapshot_save_oracle_controls
     gabbaboy_source_battery_media
     gabbaboy_source_battery_refusals
     gabbaboy_source_save_restart
@@ -728,6 +764,14 @@ fi
     gabbaboy_source_mbc5_save_restart
     gabbaboy_source_mbc5_save_envelope_refusals
     gabbaboy_source_mbc5_save_oracle_controls
+    gabbaboy_source_cgb_mbc5_preflight
+    gabbaboy_source_cgb_mbc5_media
+    gabbaboy_source_cgb_mbc5_admission
+    gabbaboy_source_cgb_mbc5_refusals
+    gabbaboy_source_cgb_mbc5_save_restart
+    gabbaboy_source_cgb_mbc5_save_envelope_refusals
+    gabbaboy_source_cgb_mbc5_save_recovery
+    gabbaboy_source_cgb_mbc5_save_oracle_controls
     gabbaboy_source_input_stop
     gabbaboy_source_refusals
     gabbaboy_source_boundaries
@@ -794,6 +838,7 @@ gabbaboy_source_snapshot_capture|gabbaboy_source_snapshot_capture: size=197880 n
 gabbaboy_source_snapshot_refusals|gabbaboy_source_snapshot_refusals: vectors=46 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass
 gabbaboy_source_snapshot_oracle_controls|gabbaboy_source_snapshot_oracle_controls: wrong=status,progress,input,video,audio,media-tail,generation refusal-failures=wrapper-refusal,native-refusal ordinary-exit=1
 gabbaboy_source_snapshot_save_restart|import-before-advance=pass restore-before-advance=pass selected-r3=exact pre-rename=failed r3-envelope=exact r3-ack=exact live-r2=exact stage-cleanup=pass r2-restaged=pass r2-reopen-before-ack=pass continuation=literal result=pass
+gabbaboy_source_snapshot_save_oracle_controls|gabbaboy_source_snapshot_save_oracle_controls: positive=writer,restorer wrong=restored-media,selected-envelope,acknowledgment,continuation ordinary-mismatch=1 positive-markers=absent result=pass
 gabbaboy_source_battery_media|gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass
 gabbaboy_source_battery_refusals|gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass
 gabbaboy_source_save_restart|gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass
@@ -819,10 +864,10 @@ gabbaboy_source_mbc5_save_restart|gabbaboy_source_mbc5_save_failure: pre-rename=
 gabbaboy_source_mbc5_save_envelope_refusals|gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass
 gabbaboy_source_mbc5_save_oracle_controls|gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass
 gabbaboy_cumulative_overflow|gabbaboy_cumulative_overflow: rejected-before-core result=pass
-gabbaboy_installed_consumer|gabbaboy_installed_consumer: route=installed tests=19 result=pass
+gabbaboy_installed_consumer|gabbaboy_installed_consumer: route=installed tests=33 result=pass
 gabbaboy_package_modes|gabbaboy_package_modes: fresh-default=off,unacquired,unlinked enabled=pipe,space redirect,foreign-dir=ignored result=pass
 gabbaboy_package_controls|gabbaboy_package_controls: missing-archive,missing-config,source-override,tampered-origin,revision,worktree rejected result=pass
-gabbaboy_result_controls|gabbaboy_result_controls: valid and reindexed pairs accepted; malformed, missing, failed and substituted evidence rejected result=pass
+gabbaboy_result_controls|gabbaboy_result_controls: valid and reindexed pairs accepted; unrelated full-suite test failure isolated; inconsistent, malformed, missing, failed and substituted evidence rejected result=pass
 verification_identity_fields|verification_identity_fields_controls: missing,duplicate,malformed-battery,malformed-gabbaboy=rejected result=pass
 nesturbator_load_corpus|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass
 instrumentation_scope|instrumentation_scope: controls=10 actual_units=24 normal_archives=clean assertion-complete=true result=pass

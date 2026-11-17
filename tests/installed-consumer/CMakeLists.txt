@@ -401,14 +401,19 @@ if(LIBFUTURO_CONSUMER_PACKAGE_ONLY)
 endif()
 
 if(EXPECTED_GABBABOY_ENABLED)
+  add_library(gabbaboy_installed_consumer_objects OBJECT EXCLUDE_FROM_ALL
+    gabbaboy_session.c gabbaboy_fixture.h gabbaboy_oracle.h
+    gabbaboy_cgb_mbc5_fixture.h gabbaboy_cgb_mbc5_oracle.h)
+  target_link_libraries(gabbaboy_installed_consumer_objects PRIVATE
+    libfuturo::libfuturo)
+  target_compile_definitions(gabbaboy_installed_consumer_objects PRIVATE
+    "LIBFUTURO_GABBABOY_SOURCE_REVISION=\"${EXPECTED_GABBABOY_SOURCE_REVISION}\"")
+  target_compile_options(gabbaboy_installed_consumer_objects PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
   add_executable(gabbaboy_installed_consumer
-    gabbaboy_session.c gabbaboy_fixture.h gabbaboy_oracle.h)
+    $<TARGET_OBJECTS:gabbaboy_installed_consumer_objects>)
   target_link_libraries(gabbaboy_installed_consumer PRIVATE
     libfuturo::libfuturo)
-  target_compile_definitions(gabbaboy_installed_consumer PRIVATE
-    "LIBFUTURO_GABBABOY_SOURCE_REVISION=\"${EXPECTED_GABBABOY_SOURCE_REVISION}\"")
-  target_compile_options(gabbaboy_installed_consumer PRIVATE
-    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
   add_test(NAME gabbaboy_installed_session
     COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>")
   set_tests_properties(gabbaboy_installed_session PROPERTIES
@@ -542,10 +547,118 @@ if(EXPECTED_GABBABOY_ENABLED)
       "gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass"
     TIMEOUT 30)
 
+  add_test(NAME gabbaboy_installed_snapshot_replay
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --snapshot-replay)
+  set_tests_properties(gabbaboy_installed_snapshot_replay PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_snapshot_replay: capability=default,null unloaded=invalid frame=2,3 restore=continuation stop-ceiling=restorable media-generation=changed-once,identical-stable result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_snapshot_capture
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --snapshot-capture)
+  set_tests_properties(gabbaboy_installed_snapshot_capture PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_snapshot_capture: size=197880 native=197368 preadvance=empty-and-imported-media-self-restore bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_snapshot_refusals
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --snapshot-refusals)
+  set_tests_properties(gabbaboy_installed_snapshot_refusals PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_snapshot_refusals: vectors=46 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_snapshot_oracle_controls
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySnapshotFailure.cmake")
+  set_tests_properties(gabbaboy_installed_snapshot_oracle_controls PROPERTIES
+    TIMEOUT 45)
+  add_test(NAME gabbaboy_installed_snapshot_save_restart
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySnapshotSaveRestart.cmake")
+  set_tests_properties(gabbaboy_installed_snapshot_save_restart PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_snapshot_save_restart: producer-pid=[0-9]+ restorer-pid=[0-9]+ fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a import-before-advance=pass restore-before-advance=pass selected-r3=exact pre-rename=failed r3-envelope=exact r3-ack=exact live-r2=exact stage-cleanup=pass r2-restaged=pass r2-reopen-before-ack=pass continuation=literal result=pass"
+    TIMEOUT 60)
+  add_test(NAME gabbaboy_installed_snapshot_save_oracle_controls
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -DGABBABOY_SNAPSHOT_SAVE_MODE=oracle-controls
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySnapshotSaveRestart.cmake")
+  set_tests_properties(gabbaboy_installed_snapshot_save_oracle_controls PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_snapshot_save_oracle_controls: positive=writer,restorer wrong=restored-media,selected-envelope,acknowledgment,continuation ordinary-mismatch=1 positive-markers=absent result=pass"
+    TIMEOUT 240)
+
+  add_test(NAME gabbaboy_installed_cgb_mbc5_preflight
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-mbc5-preflight)
+  set_tests_properties(gabbaboy_installed_cgb_mbc5_preflight PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior2 native=80/1B/00/02 media=8192 result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_cgb_mbc5_media
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-mbc5-media)
+  set_tests_properties(gabbaboy_installed_cgb_mbc5_media PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc5_media: identity=gabbaboy-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed\\+1 result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_cgb_mbc5_admission
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-mbc5-admission)
+  set_tests_properties(gabbaboy_installed_cgb_mbc5_admission PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc5_admission: accepted=80/1B/00/02 rejected=neighboring-topology,compatibility active=preserved result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_cgb_mbc5_refusals
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-mbc5-refusals)
+  set_tests_properties(gabbaboy_installed_cgb_mbc5_refusals PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_cgb_mbc5_save_restart
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=cgb-mbc5
+      -DGABBABOY_SAVE_TEST_MODE=restart
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySaveRestart.cmake")
+  set_tests_properties(gabbaboy_installed_cgb_mbc5_save_restart PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc5_save_restart: fixture-digest=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808 writer-pid=[0-9]+ restorer-pid=[0-9]+ writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
+    TIMEOUT 90)
+  add_test(NAME gabbaboy_installed_cgb_mbc5_save_envelope_refusals
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=cgb-mbc5
+      -DGABBABOY_SAVE_TEST_MODE=refusals
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySaveRestart.cmake")
+  set_tests_properties(gabbaboy_installed_cgb_mbc5_save_envelope_refusals PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass"
+    TIMEOUT 90)
+  add_test(NAME gabbaboy_installed_cgb_mbc5_save_recovery
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=cgb-mbc5
+      -DGABBABOY_SAVE_TEST_MODE=recovery
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySaveRestart.cmake")
+  set_tests_properties(gabbaboy_installed_cgb_mbc5_save_recovery PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc5_save_recovery: writer-pid=[0-9]+ first-restorer-pid=[0-9]+ failed-writer-pid=[0-9]+ recovery-pid=[0-9]+ processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass result=pass"
+    TIMEOUT 120)
+  add_test(NAME gabbaboy_installed_cgb_mbc5_save_oracle_controls
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=cgb-mbc5
+      -DGABBABOY_SAVE_TEST_MODE=oracle-controls
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySaveRestart.cmake")
+  set_tests_properties(gabbaboy_installed_cgb_mbc5_save_oracle_controls PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc5_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failures=copy-import,replacement-matrix result=pass"
+    TIMEOUT 90)
+
   # This second consumer proves the production archive links without sanitizer
   # runtimes even when a downstream app uses ordinary toolchain flags.
   add_executable(gabbaboy_installed_link_check
-    gabbaboy_session.c gabbaboy_fixture.h gabbaboy_oracle.h)
+    gabbaboy_session.c gabbaboy_fixture.h gabbaboy_oracle.h
+    gabbaboy_cgb_mbc5_fixture.h gabbaboy_cgb_mbc5_oracle.h)
   target_link_libraries(gabbaboy_installed_link_check PRIVATE
     libfuturo::libfuturo)
   target_compile_definitions(gabbaboy_installed_link_check PRIVATE

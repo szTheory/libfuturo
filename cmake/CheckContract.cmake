@@ -97,6 +97,9 @@ foreach(_path IN ITEMS
     tests/installed-consumer/gabbaboy_oracle.h
     tests/installed-consumer/gabbaboy_mbc5_fixture.h
     tests/installed-consumer/gabbaboy_mbc5_oracle.h
+    tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h
+    tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h
+    tests/installed-consumer/gabbaboy_cgb_mbc5_fixture_check.c
     tests/installed-consumer/gabbaboy_disabled.c
     tests/installed-consumer/relocate-gabbaboy.sh)
   require_file("${_path}" "GabbaBoy public-route reference target")
@@ -124,7 +127,7 @@ foreach(_obligation IN ITEMS LC-INPUT-01 LC-TIME-01 LC-LIMIT-01 LC-ERROR-01)
   require_text("docs/gabbaboy-profile.md" "${_obligation}"
     "GabbaBoy ${_obligation} profile rule")
 endforeach()
-require_text("docs/gabbaboy-profile.md" "API / behavior revision | 1 / 3"
+require_text("docs/gabbaboy-profile.md" "API / behavior revision | 1 / 4"
   "GabbaBoy DMG behavior revision")
 require_text("docs/gabbaboy-profile.md" "MBC5 type `0x1B`"
   "selected DMG MBC5 topology")
@@ -137,6 +140,11 @@ foreach(_obligation IN ITEMS
     "DMG-compatibility"
     "red/green/blue"
     "(c << 3) | (c >> 2)"
+    "API revision 1 and behavior revision 2"
+    "native CGB MBC5 type `\$1B`"
+    "gabbaboy-cgb-mbc5-battery-v1"
+    "8 KiB of RAM"
+    "profile-level media extent remains"
     "local macOS arm64")
   require_text("docs/gabbaboy-profile.md" "${_obligation}"
     "GabbaBoy CGB guide ${_obligation}")
@@ -150,8 +158,26 @@ foreach(_obligation IN ITEMS
     "DMG-compatibility fixture"
     "red, green, blue byte order"
     "(c << 3) | (c >> 2)"
-    "macOS arm64 source-built and relocated-installed consumer evidence"
-    "CGB game-save persistence"
+    "battery-backed native-CGB MBC5 fixture"
+    "Native CGB MBC5 battery persistence"
+    "\$143=\$80"
+    "\$147=\$1B"
+    "\$148=\$00"
+    "\$149=\$02"
+    "gabbaboy-cgb-mbc5-battery-v1"
+    "caller-owned media span"
+    "host owns the complete save record"
+    "validates the complete host record before import"
+    "before the first positive advance"
+    "Guest media generation, host record revision, and durable acknowledgment"
+    "pre-rename"
+    "crash/power-loss durability guarantee"
+    "local macOS arm64"
+    "source-built and relocated-installed consumer"
+    "Phase 6 qualification passed"
+    "does not qualify battery persistence"
+    "other CGB battery topologies"
+    "DMG-compatibility battery"
     "RTC behavior"
     "machine snapshots"
     "game-level compatibility"
@@ -167,11 +193,17 @@ foreach(_obligation IN ITEMS
     "GabbaBoy CGB support record ${_obligation}")
 endforeach()
 require_file(
-  ".planning/workstreams/gabbaboy/phases/05-cgb-profile-current-baseline-requalification/05-05-QUALIFICATION.md"
+  ".planning/workstreams/gabbaboy/milestones/v1.4-phases/05-cgb-profile-current-baseline-requalification/05-06-QUALIFICATION.md"
   "passing CGB qualification evidence")
 require_text("docs/support/gabbaboy-cgb-v1.md"
-  "[Phase 5 qualification record](../../.planning/workstreams/gabbaboy/phases/05-cgb-profile-current-baseline-requalification/05-05-QUALIFICATION.md)"
-  "exact CGB qualification record link")
+  "[Phase 5 record](../../.planning/workstreams/gabbaboy/milestones/v1.4-phases/05-cgb-profile-current-baseline-requalification/05-06-QUALIFICATION.md)"
+  "historical CGB playback qualification link")
+require_file(
+  ".planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-QUALIFICATION.md"
+  "current CGB battery qualification record")
+require_text("docs/support/gabbaboy-cgb-v1.md"
+  "[Phase 6 qualification record](../../.planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-QUALIFICATION.md)"
+  "exact CGB battery qualification record link")
 foreach(_obligation IN ITEMS
     "DMG ROM-only"
     "MBC1 and MBC5 battery-save"
@@ -195,6 +227,12 @@ require_text("tests/installed-consumer/gabbaboy_session.c"
   "lf_gabbaboy_frame_matches_base" "independent GabbaBoy pixel oracle")
 require_text("tests/installed-consumer/gabbaboy_session.c"
   "audio_produced_samples" "public GabbaBoy stereo output assertion")
+require_text("tests/installed-consumer/relocate-consumer.sh"
+  "gabbaboy_cgb_mbc5_fixture.h"
+  "installed macOS consumer CGB fixture staging")
+require_text("tests/installed-consumer/relocate-consumer.sh"
+  "gabbaboy_cgb_mbc5_oracle.h"
+  "installed macOS consumer CGB oracle staging")
 require_text("tests/gabbaboy_disabled.c" "gabbaboy-dmg-v1"
   "default-off GabbaBoy profile refusal")
 require_text("cmake/ExpectGabbaBoyOracleFailure.cmake"
@@ -238,6 +276,32 @@ if(_gabbaboy_ctest_inventory STREQUAL "" OR
   message(FATAL_ERROR
     "contract traceability: installed GabbaBoy test inventory differs across CTest, check.sh, and relocation report")
 endif()
+foreach(_snapshot_test IN ITEMS
+    gabbaboy_installed_snapshot_replay
+    gabbaboy_installed_snapshot_capture
+    gabbaboy_installed_snapshot_refusals
+    gabbaboy_installed_snapshot_oracle_controls
+    gabbaboy_installed_snapshot_save_restart
+    gabbaboy_installed_snapshot_save_oracle_controls)
+  require_text("tests/installed-consumer/CMakeLists.txt"
+    "add_test(NAME ${_snapshot_test}"
+    "installed snapshot CTest registration ${_snapshot_test}")
+  require_text("cmake/ValidateGabbaBoyResults.cmake"
+    "${_snapshot_test}"
+    "installed snapshot evidence inventory ${_snapshot_test}")
+endforeach()
+require_text("tests/installed-consumer/relocate-gabbaboy.sh"
+  "ExpectGabbaBoySnapshotFailure.cmake"
+  "installed snapshot failure supervisor staging")
+require_text("tests/installed-consumer/relocate-gabbaboy.sh"
+  "ExpectGabbaBoySnapshotSaveRestart.cmake"
+  "installed snapshot save-restart supervisor staging")
+require_text("tests/installed-consumer/relocate-gabbaboy.sh"
+  "checked_paths=checkout,build,staging"
+  "three-path installed consumer isolation report")
+require_text("cmake/ValidateGabbaBoyResults.cmake"
+  "child_read=denied,denied,denied availability=unavailable,unavailable,unavailable"
+  "three-path installed consumer isolation validator")
 require_text("scripts/check.sh" "-DLIBFUTURO_SOURCE_DIR=$ROOT_DIR"
   "GabbaBoy fixture provenance resolves against the source checkout")
 foreach(_route IN ITEMS source installed)

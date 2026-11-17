@@ -929,6 +929,19 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_snapshot_save_restart: producer-pid=[0-9]+ restorer-pid=[0-9]+ fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a import-before-advance=pass restore-before-advance=pass selected-r3=exact pre-rename=failed r3-envelope=exact r3-ack=exact live-r2=exact stage-cleanup=pass r2-restaged=pass r2-reopen-before-ack=pass continuation=literal result=pass"
     TIMEOUT 60)
+  add_test(NAME gabbaboy_source_snapshot_save_oracle_controls
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
+      -DGABBABOY_SNAPSHOT_SAVE_MODE=oracle-controls
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectGabbaBoySnapshotSaveRestart.cmake")
+  file(APPEND "${_required_tests}"
+    "gabbaboy_source_snapshot_save_oracle_controls\n")
+  file(APPEND "${_required_targets}" "gabbaboy_source_consumer\n")
+  set_tests_properties(gabbaboy_source_snapshot_save_oracle_controls PROPERTIES
+    LABELS "gabbaboy-snapshot;gabbaboy-snapshot-save"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_snapshot_save_oracle_controls: positive=writer,restorer wrong=restored-media,selected-envelope,acknowledgment,continuation ordinary-mismatch=1 positive-markers=absent result=pass"
+    TIMEOUT 240)
   add_test(NAME gabbaboy_source_save_envelope_refusals
     COMMAND "${CMAKE_COMMAND}"
       "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
@@ -1119,7 +1132,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   file(APPEND "${_required_targets}" "gabbaboy_source_consumer\n")
   set_tests_properties(gabbaboy_source_oracle_controls PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1"
+      "gabbaboy_source_oracle_controls: detected dmg=shade,channel,count,progress cgb=channel,mode,count,progress mismatches normal-exit=0 wrong-exit=1"
     TIMEOUT 50)
   add_test(NAME gabbaboy_source_battery_oracle_controls
     COMMAND "${CMAKE_COMMAND}"
@@ -1162,7 +1175,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_installed_consumer PROPERTIES
     LABELS "gabbaboy-installed"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_installed_consumer: route=installed tests=16 result=pass"
+      "gabbaboy_installed_consumer: route=installed tests=33 result=pass"
     TIMEOUT 1200
     RUN_SERIAL TRUE)
 
@@ -1203,7 +1216,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_result_controls PROPERTIES
     LABELS "gabbaboy-evidence"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_result_controls: valid and reindexed pairs accepted; unrelated suite failure isolated; malformed, missing, failed and substituted evidence rejected result=pass"
+      "gabbaboy_result_controls: valid and reindexed pairs accepted; unrelated full-suite test failure isolated; inconsistent, malformed, missing, failed and substituted evidence rejected result=pass"
     TIMEOUT 30)
 
   add_test(NAME verification_identity_fields
