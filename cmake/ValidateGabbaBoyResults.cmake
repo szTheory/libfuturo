@@ -44,6 +44,12 @@ function(gabbaboy_validate_consumer_execution route root report inventory facts
     set(_after_key gabbaboy_source_consumer_after_sha256)
     set(_test_prefix gabbaboy_source_)
     set(_expected_tests
+      gabbaboy_source_snapshot_replay
+      gabbaboy_source_snapshot_capture
+      gabbaboy_source_snapshot_refusals
+      gabbaboy_source_snapshot_oracle_controls
+      gabbaboy_source_snapshot_save_restart
+      gabbaboy_source_snapshot_save_oracle_controls
       gabbaboy_source_battery_media
       gabbaboy_source_battery_refusals
       gabbaboy_source_save_restart
@@ -59,6 +65,12 @@ function(gabbaboy_validate_consumer_execution route root report inventory facts
     set(_after_key gabbaboy_installed_consumer_after_sha256)
     set(_test_prefix gabbaboy_installed_)
     set(_expected_tests
+      gabbaboy_installed_snapshot_replay
+      gabbaboy_installed_snapshot_capture
+      gabbaboy_installed_snapshot_refusals
+      gabbaboy_installed_snapshot_oracle_controls
+      gabbaboy_installed_snapshot_save_restart
+      gabbaboy_installed_snapshot_save_oracle_controls
       gabbaboy_installed_battery_media
       gabbaboy_installed_battery_refusals
       gabbaboy_installed_save_restart
@@ -172,7 +184,8 @@ function(gabbaboy_validate_consumer_execution route root report inventory facts
                   continue()
                 endif()
                 set(_uses_cmake_wrapper FALSE)
-                if(_wanted MATCHES "(mbc5_)?save_(restart|envelope_refusals)$" OR
+                if(_wanted MATCHES "snapshot_(save_(restart|oracle_controls)|oracle_controls)$" OR
+                    _wanted MATCHES "(mbc5_)?save_(restart|envelope_refusals)$" OR
                     _wanted MATCHES "mbc5_(save_)?oracle_controls$")
                   set(_uses_cmake_wrapper TRUE)
                 endif()
@@ -448,6 +461,32 @@ function(gabbaboy_junit_case_passed junit test_name output_ok)
   set("${output_ok}" "${_ok}" PARENT_SCOPE)
 endfunction()
 
+function(gabbaboy_cgb_mbc5_process_markers_valid log output_ok)
+  set(_ok FALSE)
+  string(REGEX MATCH
+    "gabbaboy_source_cgb_mbc5_save_restart: fixture-digest=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808 writer-pid=([0-9]+) restorer-pid=([0-9]+) writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
+    _restart_marker "${log}")
+  set(_restart_writer "${CMAKE_MATCH_1}")
+  set(_restart_restorer "${CMAKE_MATCH_2}")
+  if(NOT _restart_marker STREQUAL "" AND
+     NOT _restart_writer STREQUAL "" AND
+     NOT _restart_restorer STREQUAL "" AND
+     NOT _restart_writer STREQUAL _restart_restorer)
+    string(REGEX MATCH
+      "gabbaboy_source_cgb_mbc5_save_recovery: writer-pid=([0-9]+) first-restorer-pid=([0-9]+) failed-writer-pid=([0-9]+) recovery-pid=([0-9]+) processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass result=pass"
+      _recovery_marker "${log}")
+    set(_recovery_pids "${CMAKE_MATCH_1};${CMAKE_MATCH_2};${CMAKE_MATCH_3};${CMAKE_MATCH_4}")
+    if(NOT _recovery_marker STREQUAL "")
+      list(REMOVE_DUPLICATES _recovery_pids)
+      list(LENGTH _recovery_pids _recovery_pid_count)
+      if(_recovery_pid_count EQUAL 4)
+        set(_ok TRUE)
+      endif()
+    endif()
+  endif()
+  set("${output_ok}" "${_ok}" PARENT_SCOPE)
+endfunction()
+
 function(gabbaboy_battery_proof_fields report route output_ok output_reason)
   set(_battery_oracle_marker
     "gabbaboy_${route}_battery_oracle_controls: route=${route} wrong=progress,tail,identity ordinary-mismatch=1")
@@ -458,6 +497,9 @@ function(gabbaboy_battery_proof_fields report route output_ok output_reason)
   if(NOT IS_DIRECTORY "${_fixture_source_root}" OR
       NOT EXISTS "${_fixture_source_root}/tests/installed-consumer/gabbaboy_fixture.h" OR
       NOT EXISTS "${_fixture_source_root}/tests/installed-consumer/gabbaboy_mbc5_fixture.h" OR
+      NOT EXISTS "${_fixture_source_root}/tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h" OR
+      NOT EXISTS "${_fixture_source_root}/tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h" OR
+      NOT EXISTS "${_fixture_source_root}/tests/installed-consumer/gabbaboy_cgb_mbc5_fixture_check.c" OR
       NOT EXISTS "${_fixture_source_root}/LICENSE")
     set("${output_ok}" FALSE PARENT_SCOPE)
     set("${output_reason}" "${route}-fixture-provenance-source-unavailable" PARENT_SCOPE)
@@ -465,6 +507,12 @@ function(gabbaboy_battery_proof_fields report route output_ok output_reason)
   endif()
   file(SHA256 "${_fixture_source_root}/tests/installed-consumer/gabbaboy_mbc5_fixture.h"
     _mbc5_provenance_sha256)
+  file(SHA256 "${_fixture_source_root}/tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h"
+    _cgb_mbc5_builder_sha256)
+  file(SHA256 "${_fixture_source_root}/tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h"
+    _cgb_mbc5_oracle_sha256)
+  file(SHA256 "${_fixture_source_root}/tests/installed-consumer/gabbaboy_cgb_mbc5_fixture_check.c"
+    _cgb_mbc5_fixture_check_sha256)
   file(SHA256 "${_fixture_source_root}/LICENSE" _fixture_license_sha256)
   set(_specs
     "battery_fixture_bytes|32768"
@@ -492,7 +540,30 @@ function(gabbaboy_battery_proof_fields report route output_ok output_reason)
     "mbc5_restart_marker|gabbaboy_source_mbc5_save_restart_result: fixture-digest=sha256:912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197 writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
     "mbc5_envelope_refusal_marker|gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass"
     "mbc5_failure_recovery_marker|gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass"
-    "mbc5_oracle_marker|gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass")
+    "mbc5_oracle_marker|gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass"
+    "cgb_mbc5_api_revision|1"
+    "cgb_mbc5_behavior_revision|2"
+    "cgb_mbc5_profile|gabbaboy-cgb-v1"
+    "cgb_mbc5_configuration|gabbaboy-cgb-default"
+    "cgb_mbc5_fixture_bytes|32768"
+    "cgb_mbc5_fixture_sha256|sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808"
+    "cgb_mbc5_fixture_ref|tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h"
+    "cgb_mbc5_fixture_builder_ref|tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h"
+    "cgb_mbc5_fixture_builder_sha256|sha256:${_cgb_mbc5_builder_sha256}"
+    "cgb_mbc5_fixture_check_ref|tests/installed-consumer/gabbaboy_cgb_mbc5_fixture_check.c"
+    "cgb_mbc5_fixture_check_sha256|sha256:${_cgb_mbc5_fixture_check_sha256}"
+    "cgb_mbc5_oracle_ref|tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h"
+    "cgb_mbc5_oracle_sha256|sha256:${_cgb_mbc5_oracle_sha256}"
+    "cgb_mbc5_media_identity|gabbaboy-cgb-mbc5-battery-v1"
+    "cgb_mbc5_media_extent|8192"
+    "cgb_mbc5_preflight_marker|gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior2 native=80/1B/00/02 media=8192 result=pass"
+    "cgb_mbc5_media_marker|gabbaboy_source_cgb_mbc5_media: identity=gabbaboy-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass"
+    "cgb_mbc5_admission_marker|gabbaboy_source_cgb_mbc5_admission: accepted=80/1B/00/02 rejected=neighboring-topology,compatibility active=preserved result=pass"
+    "cgb_mbc5_refusal_marker|gabbaboy_source_cgb_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation result=pass"
+    "cgb_mbc5_restart_marker|gabbaboy_source_cgb_mbc5_save_restart: fixture-digest=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808 writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
+    "cgb_mbc5_envelope_refusal_marker|gabbaboy_source_cgb_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass"
+    "cgb_mbc5_recovery_marker|gabbaboy_source_cgb_mbc5_save_recovery: processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass result=pass"
+    "cgb_mbc5_oracle_marker|gabbaboy_source_cgb_mbc5_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failures=copy-import,replacement-matrix result=pass")
   set(_ok TRUE)
   set(_reason accepted)
   foreach(_spec IN LISTS _specs)
@@ -515,6 +586,12 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
     set(_tests
       gabbaboy_feasibility
       gabbaboy_source_session
+      gabbaboy_source_snapshot_replay
+      gabbaboy_source_snapshot_capture
+      gabbaboy_source_snapshot_refusals
+      gabbaboy_source_snapshot_oracle_controls
+      gabbaboy_source_snapshot_save_restart
+      gabbaboy_source_snapshot_save_oracle_controls
       gabbaboy_source_battery_media
       gabbaboy_source_battery_refusals
       gabbaboy_source_save_restart
@@ -530,12 +607,27 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       gabbaboy_source_boundaries
       gabbaboy_source_oracle_controls
       gabbaboy_cgb_source_session
+      gabbaboy_cgb_source_stop_compat
       gabbaboy_cgb_source_refusals
       gabbaboy_cgb_source_boundaries
+      gabbaboy_source_cgb_mbc5_preflight
+      gabbaboy_source_cgb_mbc5_media
+      gabbaboy_source_cgb_mbc5_admission
+      gabbaboy_source_cgb_mbc5_refusals
+      gabbaboy_source_cgb_mbc5_save_restart
+      gabbaboy_source_cgb_mbc5_save_envelope_refusals
+      gabbaboy_source_cgb_mbc5_save_recovery
+      gabbaboy_source_cgb_mbc5_save_oracle_controls
       gabbaboy_cumulative_overflow)
     set(_markers
       "gabbaboy_feasibility|public_av source=a3f3390451f9a893aa47475f15a722ada86daaa6"
       "gabbaboy_source_session|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
+      "gabbaboy_source_snapshot_replay|gabbaboy_source_snapshot_replay: capability=default,null unloaded=invalid frame=2,3 restore=continuation stop-ceiling=restorable media-generation=changed-once,identical-stable result=pass"
+      "gabbaboy_source_snapshot_capture|gabbaboy_source_snapshot_capture: size=197880 native=197368 preadvance=empty-and-imported-media-self-restore bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass"
+      "gabbaboy_source_snapshot_refusals|gabbaboy_source_snapshot_refusals: vectors=46 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass"
+      "gabbaboy_source_snapshot_oracle_controls|gabbaboy_source_snapshot_oracle_controls: wrong=status,progress,input,video,audio,media-tail,generation refusal-failures=wrapper-refusal,native-refusal ordinary-exit=1"
+      "gabbaboy_source_snapshot_save_restart|gabbaboy_source_snapshot_save_restart: producer-pid="
+      "gabbaboy_source_snapshot_save_oracle_controls|gabbaboy_source_snapshot_save_oracle_controls: positive=writer,restorer wrong=restored-media,selected-envelope,acknowledgment,continuation ordinary-mismatch=1 positive-markers=absent result=pass"
       "gabbaboy_source_battery_media|gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass"
       "gabbaboy_source_battery_refusals|gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass"
       "gabbaboy_source_save_restart|gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
@@ -548,6 +640,7 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       "gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected dmg=shade,channel,count,progress cgb=channel,mode,count,progress mismatches normal-exit=0 wrong-exit=1"
       "gabbaboy_source_battery_oracle_controls|gabbaboy_source_battery_oracle_controls: route=source wrong=progress,tail,identity ordinary-mismatch=1"
       "gabbaboy_cgb_source_session|gabbaboy_cgb_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass"
+      "gabbaboy_cgb_source_stop_compat|gabbaboy_cgb_source_stop_compat: behavior=2 vblank-before-stop=zero-work buffers=unchanged result=pass"
       "gabbaboy_cgb_source_refusals|gabbaboy_cgb_source_refusals: modes=native,compat pgb,content,replacement,media,snapshot=pass result=pass"
       "gabbaboy_cgb_source_boundaries|gabbaboy_cgb_source_boundaries: video-stride=479,480 audio=1607,1608 extent=minus-one,exact overflow=multiply,add speed-switch=pass result=pass"
       "gabbaboy_source_mbc5_media|gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass"
@@ -556,6 +649,14 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       "gabbaboy_source_mbc5_save_restart|gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass"
       "gabbaboy_source_mbc5_save_envelope_refusals|gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass"
       "gabbaboy_source_mbc5_save_oracle_controls|gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass"
+      "gabbaboy_source_cgb_mbc5_preflight|gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior2 native=80/1B/00/02 media=8192 result=pass"
+      "gabbaboy_source_cgb_mbc5_media|gabbaboy_source_cgb_mbc5_media: identity=gabbaboy-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass"
+      "gabbaboy_source_cgb_mbc5_admission|gabbaboy_source_cgb_mbc5_admission: accepted=80/1B/00/02 rejected=neighboring-topology,compatibility active=preserved result=pass"
+      "gabbaboy_source_cgb_mbc5_refusals|gabbaboy_source_cgb_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation result=pass"
+      "gabbaboy_source_cgb_mbc5_save_restart|gabbaboy_source_cgb_mbc5_save_restart: fixture-digest=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808 writer-pid="
+      "gabbaboy_source_cgb_mbc5_save_envelope_refusals|gabbaboy_source_cgb_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass"
+      "gabbaboy_source_cgb_mbc5_save_recovery|gabbaboy_source_cgb_mbc5_save_recovery: writer-pid="
+      "gabbaboy_source_cgb_mbc5_save_oracle_controls|gabbaboy_source_cgb_mbc5_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failures=copy-import,replacement-matrix result=pass"
       "gabbaboy_cumulative_overflow|gabbaboy_cumulative_overflow: rejected-before-core result=pass")
     set(_result_key source_test_result)
   else()
@@ -563,6 +664,12 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       gabbaboy_installed_session
       gabbaboy_installed_battery_media
       gabbaboy_installed_battery_refusals
+      gabbaboy_installed_snapshot_replay
+      gabbaboy_installed_snapshot_capture
+      gabbaboy_installed_snapshot_refusals
+      gabbaboy_installed_snapshot_oracle_controls
+      gabbaboy_installed_snapshot_save_restart
+      gabbaboy_installed_snapshot_save_oracle_controls
       gabbaboy_installed_save_restart
       gabbaboy_installed_save_envelope_refusals
       gabbaboy_installed_battery_oracle_controls
@@ -578,11 +685,25 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       gabbaboy_installed_cgb_session
       gabbaboy_installed_cgb_refusals
       gabbaboy_installed_cgb_boundaries
+      gabbaboy_installed_cgb_mbc5_preflight
+      gabbaboy_installed_cgb_mbc5_media
+      gabbaboy_installed_cgb_mbc5_admission
+      gabbaboy_installed_cgb_mbc5_refusals
+      gabbaboy_installed_cgb_mbc5_save_restart
+      gabbaboy_installed_cgb_mbc5_save_envelope_refusals
+      gabbaboy_installed_cgb_mbc5_save_recovery
+      gabbaboy_installed_cgb_mbc5_save_oracle_controls
       gabbaboy_installed_unsanitized_link)
     set(_markers
       "gabbaboy_installed_session|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
       "gabbaboy_installed_battery_media|gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass"
       "gabbaboy_installed_battery_refusals|gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass"
+      "gabbaboy_installed_snapshot_replay|gabbaboy_source_snapshot_replay: capability=default,null unloaded=invalid frame=2,3 restore=continuation stop-ceiling=restorable media-generation=changed-once,identical-stable result=pass"
+      "gabbaboy_installed_snapshot_capture|gabbaboy_source_snapshot_capture: size=197880 native=197368 preadvance=empty-and-imported-media-self-restore bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass"
+      "gabbaboy_installed_snapshot_refusals|gabbaboy_source_snapshot_refusals: vectors=46 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass"
+      "gabbaboy_installed_snapshot_oracle_controls|gabbaboy_source_snapshot_oracle_controls: wrong=status,progress,input,video,audio,media-tail,generation refusal-failures=wrapper-refusal,native-refusal ordinary-exit=1"
+      "gabbaboy_installed_snapshot_save_restart|gabbaboy_source_snapshot_save_restart: producer-pid="
+      "gabbaboy_installed_snapshot_save_oracle_controls|gabbaboy_source_snapshot_save_oracle_controls: positive=writer,restorer wrong=restored-media,selected-envelope,acknowledgment,continuation ordinary-mismatch=1 positive-markers=absent result=pass"
       "gabbaboy_installed_save_restart|gabbaboy_source_save_restart: fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass"
       "gabbaboy_installed_save_envelope_refusals|gabbaboy_source_save_envelope_refusals: mutations=magic,version,truncated,trailing,size-overflow,payload-digest,content,profile,configuration,media,extent=0,8191,8193 imports=zero selected=exact native=identity,extent continuation=pass result=pass"
       "gabbaboy_installed_save_envelope_refusals|gabbaboy_source_save_failure_writer: prefix-write=failed-before-rename previous-envelope=exact previous-ack=exact stage-cleanup=pass result=pass"
@@ -601,6 +722,14 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       "gabbaboy_installed_mbc5_save_restart|gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass"
       "gabbaboy_installed_mbc5_save_envelope_refusals|gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass"
       "gabbaboy_installed_mbc5_oracle_controls|gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass"
+      "gabbaboy_installed_cgb_mbc5_preflight|gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior2 native=80/1B/00/02 media=8192 result=pass"
+      "gabbaboy_installed_cgb_mbc5_media|gabbaboy_source_cgb_mbc5_media: identity=gabbaboy-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass"
+      "gabbaboy_installed_cgb_mbc5_admission|gabbaboy_source_cgb_mbc5_admission: accepted=80/1B/00/02 rejected=neighboring-topology,compatibility active=preserved result=pass"
+      "gabbaboy_installed_cgb_mbc5_refusals|gabbaboy_source_cgb_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation result=pass"
+      "gabbaboy_installed_cgb_mbc5_save_restart|gabbaboy_source_cgb_mbc5_save_restart: fixture-digest=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808 writer-pid="
+      "gabbaboy_installed_cgb_mbc5_save_envelope_refusals|gabbaboy_source_cgb_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass"
+      "gabbaboy_installed_cgb_mbc5_save_recovery|gabbaboy_source_cgb_mbc5_save_recovery: writer-pid="
+      "gabbaboy_installed_cgb_mbc5_save_oracle_controls|gabbaboy_source_cgb_mbc5_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failures=copy-import,replacement-matrix result=pass"
       "gabbaboy_installed_unsanitized_link|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass")
     set(_result_key installed_test_result)
   endif()
@@ -691,7 +820,8 @@ function(gabbaboy_validate_route root report_path route output_ok output_reason)
   if(_ok AND route STREQUAL "installed")
     foreach(_spec IN ITEMS
         "consumer_stage_exit|0" "consumer_stage_signal|none"
-        "consumer_stage_timed_out|no")
+        "consumer_stage_timed_out|no"
+        "isolation_stage|gabbaboy-downstream checked_paths=checkout,build,staging outside_read=passed,passed,passed child_read=denied,denied,denied availability=unavailable,unavailable,unavailable result=passed")
       string(REPLACE "|" ";" _parts "${_spec}")
       list(GET _parts 0 _key)
       list(GET _parts 1 _expected)
@@ -712,23 +842,25 @@ function(gabbaboy_validate_route root report_path route output_ok output_reason)
       set(_ok FALSE)
       set(_reason "${route}-test-count-mismatch")
     endif()
-    set(_actual_results)
-    string(REPLACE "\r" "" _normalized_report "${_report}")
-    string(REPLACE "\n" ";" _report_lines "${_normalized_report}")
-    foreach(_line IN LISTS _report_lines)
-      if(_line MATCHES "^${_result_key}=(.*)$")
-        list(APPEND _actual_results "${CMAKE_MATCH_1}")
+    if(_ok)
+      set(_actual_results)
+      string(REPLACE "\r" "" _normalized_report "${_report}")
+      string(REPLACE "\n" ";" _report_lines "${_normalized_report}")
+      foreach(_line IN LISTS _report_lines)
+        if(_line MATCHES "^${_result_key}=(.*)$")
+          list(APPEND _actual_results "${CMAKE_MATCH_1}")
+        endif()
+      endforeach()
+      set(_expected_results)
+      foreach(_test IN LISTS _tests)
+        list(APPEND _expected_results "${_test}|passed")
+      endforeach()
+      list(SORT _actual_results)
+      list(SORT _expected_results)
+      if(NOT _actual_results STREQUAL _expected_results)
+        set(_ok FALSE)
+        set(_reason "${route}-test-result-inventory-mismatch")
       endif()
-    endforeach()
-    set(_expected_results)
-    foreach(_test IN LISTS _tests)
-      list(APPEND _expected_results "${_test}|passed")
-    endforeach()
-    list(SORT _actual_results)
-    list(SORT _expected_results)
-    if(NOT _actual_results STREQUAL _expected_results)
-      set(_ok FALSE)
-      set(_reason "${route}-test-result-inventory-mismatch")
     endif()
   endif()
 
@@ -1010,6 +1142,38 @@ function(gabbaboy_validate_route root report_path route output_ok output_reason)
         endif()
       endforeach()
     endif()
+    if(_ok AND route STREQUAL "installed")
+      # The installed save-restart case is a separate-process proof, not merely
+      # a test name plus a prefix marker. Bind its full recovery semantics and
+      # require distinct producer/restorer process identities.
+      set(_snapshot_restart_pattern
+        "gabbaboy_source_snapshot_save_restart: producer-pid=([0-9]+) restorer-pid=([0-9]+) fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a import-before-advance=pass restore-before-advance=pass selected-r3=exact pre-rename=failed r3-envelope=exact r3-ack=exact live-r2=exact stage-cleanup=pass r2-restaged=pass r2-reopen-before-ack=pass continuation=literal result=pass")
+      string(REGEX MATCHALL "${_snapshot_restart_pattern}" _snapshot_restart_hits
+        "${_log}")
+      list(LENGTH _snapshot_restart_hits _snapshot_restart_count)
+      if(NOT _snapshot_restart_count EQUAL 1)
+        set(_ok FALSE)
+        set(_reason
+          "installed-snapshot-save-restart-semantics-missing-or-duplicate")
+      else()
+        list(GET _snapshot_restart_hits 0 _snapshot_restart_hit)
+        string(REGEX MATCH
+          "producer-pid=([0-9]+) restorer-pid=([0-9]+)"
+          _snapshot_restart_pids "${_snapshot_restart_hit}")
+        if(NOT _snapshot_restart_pids OR
+            CMAKE_MATCH_1 STREQUAL CMAKE_MATCH_2)
+          set(_ok FALSE)
+          set(_reason "installed-snapshot-save-restart-processes-not-distinct")
+        endif()
+      endif()
+    endif()
+    if(_ok)
+      gabbaboy_cgb_mbc5_process_markers_valid("${_log}" _cgb_process_markers_ok)
+      if(NOT _cgb_process_markers_ok)
+        set(_ok FALSE)
+        set(_reason "${route}-cgb-mbc5-process-identities-missing-or-not-distinct")
+      endif()
+    endif()
   endif()
 
   if(_ok)
@@ -1044,6 +1208,12 @@ function(gabbaboy_validate_pair source_root source_report installed_root install
         mbc5_fixture_sha256 mbc5_fixture_provenance_ref
         mbc5_fixture_provenance_sha256 fixture_license
         fixture_license_sha256 mbc5_media_identity mbc5_media_extent
+        cgb_mbc5_api_revision cgb_mbc5_behavior_revision cgb_mbc5_profile
+        cgb_mbc5_configuration cgb_mbc5_fixture_bytes cgb_mbc5_fixture_sha256
+        cgb_mbc5_fixture_ref cgb_mbc5_fixture_builder_ref
+        cgb_mbc5_fixture_builder_sha256 cgb_mbc5_fixture_check_ref
+        cgb_mbc5_fixture_check_sha256 cgb_mbc5_oracle_ref
+        cgb_mbc5_oracle_sha256 cgb_mbc5_media_identity cgb_mbc5_media_extent
         target build_id)
       set(_ok TRUE)
       set(_reason accepted)

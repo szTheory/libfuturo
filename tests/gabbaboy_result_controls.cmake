@@ -17,19 +17,38 @@ include("${PROJECT_ROOT}/cmake/ValidateGabbaBoyResults.cmake")
 file(READ "${PROJECT_ROOT}/scripts/check.sh" _canonical_check_script)
 
 # The validator's required test list is the inventory authority. Protect the
-# canonical producer from the stale 16-test marker and confirm the existing
-# CTest/relocation markers agree with its current 19-test installed route.
+# canonical producer from stale 16-, 19-, 27-, and 29-test markers and confirm the
+# CTest/relocation markers agree with its current source and installed routes.
+gabbaboy_expected_tests(source _expected_source_tests
+  _expected_source_markers _expected_source_result_key)
+list(LENGTH _expected_source_tests _expected_source_count)
+if(NOT _expected_source_count EQUAL 35)
+  message(FATAL_ERROR
+    "source route inventory changed unexpectedly: expected 35, found ${_expected_source_count}")
+endif()
 gabbaboy_expected_tests(installed _expected_installed_tests
   _expected_installed_markers _expected_installed_result_key)
 list(LENGTH _expected_installed_tests _expected_installed_count)
-if(NOT _expected_installed_count EQUAL 19)
+if(NOT _expected_installed_count EQUAL 33)
   message(FATAL_ERROR
-    "installed route inventory changed unexpectedly: expected 19, found ${_expected_installed_count}")
+    "installed route inventory changed unexpectedly: expected 33, found ${_expected_installed_count}")
 endif()
 file(READ "${PROJECT_ROOT}/CMakeLists.txt" _canonical_cmake)
 file(READ "${PROJECT_ROOT}/tests/installed-consumer/relocate-gabbaboy.sh"
   _relocation_script)
-foreach(_candidate_count IN ITEMS 16 19)
+execute_process(
+  COMMAND sh
+    "${PROJECT_ROOT}/tests/installed-consumer/collect-gabbaboy-cgb-mbc5.sh"
+    --check-ctest-pass-parser
+  RESULT_VARIABLE _ctest_parser_status
+  OUTPUT_VARIABLE _ctest_parser_output
+  ERROR_VARIABLE _ctest_parser_error)
+if(NOT _ctest_parser_status EQUAL 0 OR
+   NOT _ctest_parser_output MATCHES "installed CTest pass parser: pass")
+  message(FATAL_ERROR
+    "installed CTest pass parser control failed: ${_ctest_parser_output}${_ctest_parser_error}")
+endif()
+foreach(_candidate_count IN ITEMS 16 19 27 29 33)
   set(_candidate_marker
     "gabbaboy_installed_consumer|gabbaboy_installed_consumer: route=installed tests=${_candidate_count} result=pass")
   string(FIND "${_canonical_check_script}" "${_candidate_marker}" _check_marker_offset)
@@ -70,13 +89,49 @@ foreach(_producer_contract IN ITEMS
     "mbc5_media_identity=gabbaboy-dmg-mbc5-battery-v1"
     "gabbaboy_source_mbc5_profile"
     "gabbaboy_source_mbc5_admission"
-    "gabbaboy_source_mbc5_save_oracle_controls")
+    "gabbaboy_source_mbc5_save_oracle_controls"
+    "cgb_mbc5_api_revision=1"
+    "cgb_mbc5_behavior_revision=2"
+    "cgb_mbc5_profile=gabbaboy-cgb-v1"
+    "cgb_mbc5_configuration=gabbaboy-cgb-default"
+    "cgb_mbc5_fixture_bytes=32768"
+    "cgb_mbc5_fixture_sha256=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808"
+    "cgb_mbc5_fixture_builder_sha256"
+    "cgb_mbc5_fixture_check_sha256"
+    "cgb_mbc5_oracle_sha256"
+    "cgb_mbc5_media_identity=gabbaboy-cgb-mbc5-battery-v1"
+    "cgb_mbc5_media_extent=8192"
+    "gabbaboy_source_cgb_mbc5_save_recovery"
+    "gabbaboy_source_cgb_mbc5_save_oracle_controls")
   string(FIND "${_canonical_check_script}" "${_producer_contract}" _producer_contract_offset)
   if(_producer_contract_offset EQUAL -1)
     message(FATAL_ERROR
       "canonical scripts/check.sh is missing GabbaBoy MBC5 report contract: ${_producer_contract}")
   endif()
 endforeach()
+
+# The installed producer must emit the exact normalized recovery field that
+# the strict validator requires. The raw CTest log separately retains all four
+# process IDs; this report field summarizes their verified distinctness.
+set(_installed_cgb_recovery_printf
+  "printf 'cgb_mbc5_recovery_marker=gabbaboy_source_cgb_mbc5_save_recovery: processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass result=pass\\n'")
+string(FIND "${_relocation_script}" "${_installed_cgb_recovery_printf}"
+  _installed_cgb_recovery_printf_offset)
+if(_installed_cgb_recovery_printf_offset EQUAL -1)
+  message(FATAL_ERROR
+    "installed relocation producer CGB MBC5 recovery marker differs from the validator contract")
+endif()
+
+# The source report's target identity must start on its own line. Assert the
+# producer's exact printf includes the escaped newline before the closing quote.
+set(_mbc5_oracle_printf
+  "printf 'mbc5_oracle_marker=gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass\\n'")
+string(FIND "${_canonical_check_script}" "${_mbc5_oracle_printf}"
+  _mbc5_oracle_printf_offset)
+if(_mbc5_oracle_printf_offset EQUAL -1)
+  message(FATAL_ERROR
+    "canonical scripts/check.sh MBC5 oracle marker must end with an escaped newline")
+endif()
 
 file(STRINGS "${PROJECT_ROOT}/scripts/check.sh" _canonical_check_lines)
 set(_source_route_declaration_count 0)
@@ -199,6 +254,12 @@ function(gabbaboy_smoke_write_route root route)
   endif()
   file(SHA256 "${LIBFUTURO_SOURCE_DIR}/tests/installed-consumer/gabbaboy_mbc5_fixture.h"
     _mbc5_provenance_hash)
+  file(SHA256 "${LIBFUTURO_SOURCE_DIR}/tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h"
+    _cgb_mbc5_builder_hash)
+  file(SHA256 "${LIBFUTURO_SOURCE_DIR}/tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h"
+    _cgb_mbc5_oracle_hash)
+  file(SHA256 "${LIBFUTURO_SOURCE_DIR}/tests/installed-consumer/gabbaboy_cgb_mbc5_fixture_check.c"
+    _cgb_mbc5_fixture_check_hash)
   file(SHA256 "${LIBFUTURO_SOURCE_DIR}/LICENSE" _fixture_license_hash)
   file(SHA256 "${root}/${_gabbaboy_archive_ref}" _package_archive_hash)
 
@@ -214,12 +275,17 @@ function(gabbaboy_smoke_write_route root route)
       string(APPEND _inventory ",")
     endif()
     set(_command "[]")
-    if(_test MATCHES "(mbc5_)?save_(restart|envelope_refusals)$" OR
-        _test MATCHES "mbc5_(save_)?oracle_controls$")
+    if(_test MATCHES "snapshot_save_(restart|oracle_controls)$" OR
+        _test MATCHES "snapshot_oracle_controls$" OR
+        _test MATCHES "(mbc5_)?save_(restart|envelope_refusals)$" OR
+        _test MATCHES "mbc5_(save_)?oracle_controls$" OR
+        _test MATCHES "cgb_mbc5_save_(restart|envelope_refusals|recovery|oracle_controls)$")
       set(_command "[\"/usr/bin/cmake\",\"-DGABBABOY_SESSION_EXE=${_execution_command_path}\"]")
-    elseif(_test MATCHES "battery_(media|refusals)$" OR
+    elseif(_test MATCHES "snapshot_(replay|capture|refusals)$" OR
+        _test MATCHES "battery_(media|refusals)$" OR
         _test MATCHES "save_envelope_refusals$" OR
-        _test MATCHES "mbc5_(media|refusals)$")
+        _test MATCHES "mbc5_(media|refusals)$" OR
+        _test MATCHES "cgb_mbc5_(preflight|media|admission|refusals)$")
       set(_command "[\"${_execution_command_path}\"]")
     endif()
     string(APPEND _inventory "{\"name\":\"${_test}\",\"command\":${_command}}")
@@ -231,9 +297,22 @@ function(gabbaboy_smoke_write_route root route)
       list(GET _parts 0 _marker_name)
       if(_marker_name STREQUAL "${_test}")
         list(GET _parts 1 _marker)
-        string(APPEND _log "${_marker}\n")
+        if(NOT _test MATCHES "cgb_mbc5_save_(restart|recovery)$" AND
+            NOT _test MATCHES "gabbaboy_(source|installed)_snapshot_save_restart$")
+          string(APPEND _log "${_marker}\n")
+        endif()
       endif()
     endforeach()
+    if(_test MATCHES "gabbaboy_(source|installed)_snapshot_save_restart$")
+      string(APPEND _log
+        "gabbaboy_source_snapshot_save_restart: producer-pid=101 restorer-pid=102 fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a import-before-advance=pass restore-before-advance=pass selected-r3=exact pre-rename=failed r3-envelope=exact r3-ack=exact live-r2=exact stage-cleanup=pass r2-restaged=pass r2-reopen-before-ack=pass continuation=literal result=pass\n")
+    elseif(_test MATCHES "cgb_mbc5_save_restart$")
+      string(APPEND _log
+        "gabbaboy_source_cgb_mbc5_save_restart: fixture-digest=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808 writer-pid=101 restorer-pid=102 writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass\n")
+    elseif(_test MATCHES "cgb_mbc5_save_recovery$")
+      string(APPEND _log
+        "gabbaboy_source_cgb_mbc5_save_recovery: writer-pid=201 first-restorer-pid=202 failed-writer-pid=203 recovery-pid=204 processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass result=pass\n")
+    endif()
     if(_test STREQUAL "gabbaboy_source_session" OR
         _test STREQUAL "gabbaboy_installed_session" OR
         _test STREQUAL "gabbaboy_installed_unsanitized_link")
@@ -315,6 +394,20 @@ function(gabbaboy_smoke_write_route root route)
     "mbc5_envelope_refusal_marker=gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass\n"
     "mbc5_failure_recovery_marker=gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass\n"
     "mbc5_oracle_marker=gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass\n"
+    "cgb_mbc5_api_revision=1\ncgb_mbc5_behavior_revision=2\ncgb_mbc5_profile=gabbaboy-cgb-v1\ncgb_mbc5_configuration=gabbaboy-cgb-default\n"
+    "cgb_mbc5_fixture_bytes=32768\ncgb_mbc5_fixture_sha256=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808\ncgb_mbc5_fixture_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h\n"
+    "cgb_mbc5_fixture_builder_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h\ncgb_mbc5_fixture_builder_sha256=sha256:${_cgb_mbc5_builder_hash}\n"
+    "cgb_mbc5_fixture_check_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_fixture_check.c\ncgb_mbc5_fixture_check_sha256=sha256:${_cgb_mbc5_fixture_check_hash}\n"
+    "cgb_mbc5_oracle_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h\ncgb_mbc5_oracle_sha256=sha256:${_cgb_mbc5_oracle_hash}\n"
+    "cgb_mbc5_media_identity=gabbaboy-cgb-mbc5-battery-v1\ncgb_mbc5_media_extent=8192\n"
+    "cgb_mbc5_preflight_marker=gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior2 native=80/1B/00/02 media=8192 result=pass\n"
+    "cgb_mbc5_media_marker=gabbaboy_source_cgb_mbc5_media: identity=gabbaboy-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass\n"
+    "cgb_mbc5_admission_marker=gabbaboy_source_cgb_mbc5_admission: accepted=80/1B/00/02 rejected=neighboring-topology,compatibility active=preserved result=pass\n"
+    "cgb_mbc5_refusal_marker=gabbaboy_source_cgb_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation result=pass\n"
+    "cgb_mbc5_restart_marker=gabbaboy_source_cgb_mbc5_save_restart: fixture-digest=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808 writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass\n"
+    "cgb_mbc5_envelope_refusal_marker=gabbaboy_source_cgb_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass\n"
+    "cgb_mbc5_recovery_marker=gabbaboy_source_cgb_mbc5_save_recovery: processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass result=pass\n"
+    "cgb_mbc5_oracle_marker=gabbaboy_source_cgb_mbc5_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failures=copy-import,replacement-matrix result=pass\n"
     "target=Darwin/arm64\nbuild_id=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
     "installed_package_identity=gabbaboy-0.3.0@a3f3390451f9a893aa47475f15a722ada86daaa6/archive=sha256:${_package_archive_hash}\n"
     "ctest_exit=0\nctest_signal=none\nctest_timed_out=no\n"
@@ -341,7 +434,8 @@ function(gabbaboy_smoke_write_route root route)
   else()
     set(_consumer_ref gabbaboy_installed_consumer)
     string(APPEND _report
-      "consumer_stage_exit=0\nconsumer_stage_signal=none\nconsumer_stage_timed_out=no\n")
+      "consumer_stage_exit=0\nconsumer_stage_signal=none\nconsumer_stage_timed_out=no\n"
+      "isolation_stage=gabbaboy-downstream checked_paths=checkout,build,staging outside_read=passed,passed,passed child_read=denied,denied,denied availability=unavailable,unavailable,unavailable result=passed\n")
   endif()
   string(APPEND _report
     "consumer_executable_ref=${_consumer_ref}\nconsumer_executable_sha256=sha256:${_consumer_hash}\n"
@@ -401,6 +495,32 @@ function(gabbaboy_smoke_create_pair root)
   gabbaboy_smoke_write_route("${root}/installed" installed)
 endfunction()
 
+function(gabbaboy_smoke_refresh_installed_evidence root evidence_file)
+  set(_artifact "${root}/installed/${evidence_file}")
+  file(SHA256 "${_artifact}" _hash)
+  set(_report_path "${root}/installed/installed-route.report")
+  file(READ "${_report_path}" _report)
+  if(evidence_file STREQUAL "installed-consumer.log")
+    set(_hash_key ctest_log_sha256)
+  elseif(evidence_file STREQUAL "installed-consumer.junit.xml")
+    set(_hash_key ctest_junit_sha256)
+  else()
+    set(_hash_key ctest_inventory_sha256)
+  endif()
+  gabbaboy_unique_value("${_report}" "${_hash_key}" _old_hash _unique)
+  if(NOT _unique)
+    message(FATAL_ERROR "snapshot mutation cannot find ${_hash_key}")
+  endif()
+  string(REPLACE "${_hash_key}=${_old_hash}"
+    "${_hash_key}=sha256:${_hash}" _report "${_report}")
+  string(REPLACE "evidence=${evidence_file}|${_old_hash}"
+    "evidence=${evidence_file}|sha256:${_hash}" _report "${_report}")
+  file(WRITE "${_report_path}" "${_report}")
+  file(SHA256 "${_report_path}" _report_hash)
+  file(WRITE "${root}/installed/installed-route-report-identity.txt"
+    "report_sha256=sha256:${_report_hash}\n")
+endfunction()
+
 function(gabbaboy_smoke_expect_rejected name mutation)
   string(RANDOM LENGTH 8 ALPHABET 0123456789abcdef _nonce)
   set(_root "${CMAKE_CURRENT_BINARY_DIR}/gabbaboy-result-controls-${_nonce}-${name}")
@@ -425,6 +545,112 @@ function(gabbaboy_smoke_expect_rejected name mutation)
       set(_new "${_test_name}|failed")
     endif()
     set(_expected_reason "${_route}-${_route}-test-result-inventory-mismatch")
+  elseif(mutation MATCHES "^snapshot-test-row:(missing|duplicate|failed):(gabbaboy_installed_snapshot_[A-Za-z0-9_]+)$")
+    set(_route installed)
+    set(_action "${CMAKE_MATCH_1}")
+    set(_test_name "${CMAKE_MATCH_2}")
+    set(_key installed_test_result)
+    set(_row "installed_test_result=${_test_name}|passed")
+    if(_action STREQUAL "missing")
+      set(_remove "${_row}\n")
+    elseif(_action STREQUAL "duplicate")
+      set(_append "${_row}\n")
+    else()
+      set(_old "${_test_name}|passed")
+      set(_new "${_test_name}|failed")
+    endif()
+    set(_expected_reason "installed-installed-test-result-inventory-mismatch")
+  elseif(mutation MATCHES "^snapshot-registration:(gabbaboy_installed_snapshot_[A-Za-z0-9_]+)$")
+    set(_test_name "${CMAKE_MATCH_1}")
+    set(_inventory_path "${_root}/installed/installed-consumer.inventory.json")
+    file(READ "${_inventory_path}" _inventory)
+    string(REPLACE "\"name\":\"${_test_name}\""
+      "\"name\":\"unregistered_${_test_name}\"" _inventory "${_inventory}")
+    if(_inventory STREQUAL "")
+      message(FATAL_ERROR "snapshot registration mutation removed its inventory")
+    endif()
+    file(WRITE "${_inventory_path}" "${_inventory}")
+    gabbaboy_smoke_refresh_installed_evidence("${_root}"
+      installed-consumer.inventory.json)
+    set(_expected_reason
+      "installed-installed-test-registration-missing-or-duplicate-${_test_name}")
+  elseif(mutation MATCHES "^snapshot-junit:(skipped|disabled|failed):(gabbaboy_installed_snapshot_[A-Za-z0-9_]+)$")
+    set(_state "${CMAKE_MATCH_1}")
+    set(_test_name "${CMAKE_MATCH_2}")
+    set(_junit_path "${_root}/installed/installed-consumer.junit.xml")
+    file(READ "${_junit_path}" _junit)
+    set(_passed "<testcase name=\"${_test_name}\" status=\"run\" time=\"0.001\"></testcase>")
+    if(_state STREQUAL "skipped")
+      set(_changed "<testcase name=\"${_test_name}\" status=\"notrun\" time=\"0.001\"><skipped/></testcase>")
+    elseif(_state STREQUAL "disabled")
+      set(_changed "<testcase name=\"${_test_name}\" status=\"disabled\" time=\"0.001\"></testcase>")
+    else()
+      set(_changed "<testcase name=\"${_test_name}\" status=\"run\" time=\"0.001\"><failure/></testcase>")
+    endif()
+    string(REPLACE "${_passed}" "${_changed}" _junit "${_junit}")
+    if(_junit MATCHES "${_passed}")
+      message(FATAL_ERROR "snapshot JUnit mutation did not alter ${_test_name}")
+    endif()
+    file(WRITE "${_junit_path}" "${_junit}")
+    gabbaboy_smoke_refresh_installed_evidence("${_root}"
+      installed-consumer.junit.xml)
+    set(_expected_reason "installed-installed-junit-case-not-passed-${_test_name}")
+  elseif(mutation MATCHES "^snapshot-marker:(missing|wrong):(gabbaboy_installed_snapshot_[A-Za-z0-9_]+)$")
+    set(_state "${CMAKE_MATCH_1}")
+    set(_test_name "${CMAKE_MATCH_2}")
+    set(_log_path "${_root}/installed/installed-consumer.log")
+    file(READ "${_log_path}" _log)
+    gabbaboy_expected_tests(installed _tests _markers _result_key)
+    set(_expected_marker "")
+    foreach(_spec IN LISTS _markers)
+      string(REPLACE "|" ";" _parts "${_spec}")
+      list(GET _parts 0 _marker_test)
+      if(_marker_test STREQUAL "${_test_name}")
+        list(GET _parts 1 _expected_marker)
+        break()
+      endif()
+    endforeach()
+    if(_expected_marker STREQUAL "")
+      message(FATAL_ERROR "snapshot marker mutation cannot find ${_test_name}")
+    endif()
+    if(_test_name STREQUAL "gabbaboy_installed_snapshot_save_restart")
+      if(_state STREQUAL "missing")
+        string(REGEX REPLACE
+          "gabbaboy_source_snapshot_save_restart: producer-pid=[^\r\n]*" ""
+          _log "${_log}")
+      else()
+        string(REPLACE "r2-reopen-before-ack=pass"
+          "r2-reopen-before-ack=fail" _log "${_log}")
+      endif()
+    elseif(_state STREQUAL "missing")
+      string(REPLACE "${_expected_marker}\n" "" _log "${_log}")
+    else()
+      if(_expected_marker MATCHES "result=pass$")
+        string(REPLACE "result=pass" "result=fail" _wrong_marker
+          "${_expected_marker}")
+      elseif(_expected_marker MATCHES "ordinary-exit=1$")
+        string(REPLACE "ordinary-exit=1" "ordinary-exit=0" _wrong_marker
+          "${_expected_marker}")
+      else()
+        message(FATAL_ERROR "snapshot wrong-marker control lacks a known semantic suffix")
+      endif()
+      string(REPLACE "${_expected_marker}" "${_wrong_marker}"
+        _log "${_log}")
+    endif()
+    if(_log STREQUAL "")
+      message(FATAL_ERROR "snapshot marker mutation erased the whole CTest log")
+    endif()
+    file(WRITE "${_log_path}" "${_log}")
+    gabbaboy_smoke_refresh_installed_evidence("${_root}"
+      installed-consumer.log)
+    if(_test_name STREQUAL "gabbaboy_installed_snapshot_save_restart" AND
+        _state STREQUAL "wrong")
+      set(_expected_reason
+        "installed-installed-snapshot-save-restart-semantics-missing-or-duplicate")
+    else()
+      set(_expected_reason
+        "installed-installed-expected-consumer-marker-missing-or-misattributed-${_test_name}")
+    endif()
   elseif(mutation STREQUAL "wrong-installed-test-count")
     set(_route installed)
     set(_key test_count)
@@ -435,7 +661,29 @@ function(gabbaboy_smoke_expect_rejected name mutation)
       message(FATAL_ERROR
         "installed-count control expected a unique ${_expected_installed_count} test count")
     endif()
-    set(_new 16)
+    set(_new 26)
+    set(_expected_reason "installed-installed-test-count-mismatch")
+  elseif(mutation STREQUAL "historical-installed-19")
+    set(_route installed)
+    set(_key test_count)
+    set(_report_path "${_root}/installed/installed-route.report")
+    file(READ "${_report_path}" _report)
+    gabbaboy_unique_value("${_report}" test_count _old _unique)
+    if(NOT _unique OR NOT "${_old}" STREQUAL "${_expected_installed_count}")
+      message(FATAL_ERROR "historical 19-test control lacks current installed inventory")
+    endif()
+    set(_new 19)
+    set(_expected_reason "installed-installed-test-count-mismatch")
+  elseif(mutation MATCHES "^historical-installed-(27|29)$")
+    set(_route installed)
+    set(_key test_count)
+    set(_report_path "${_root}/installed/installed-route.report")
+    file(READ "${_report_path}" _report)
+    gabbaboy_unique_value("${_report}" test_count _old _unique)
+    if(NOT _unique OR NOT "${_old}" STREQUAL "${_expected_installed_count}")
+      message(FATAL_ERROR "historical installed control lacks current 33-test evidence")
+    endif()
+    set(_new "${CMAKE_MATCH_1}")
     set(_expected_reason "installed-installed-test-count-mismatch")
   elseif(mutation MATCHES "^wrong-battery-field:([A-Za-z0-9_]+)$")
     set(_route installed)
@@ -448,6 +696,34 @@ function(gabbaboy_smoke_expect_rejected name mutation)
     endif()
     set(_new "${_old}-corrupted")
     set(_expected_reason "installed-battery-proof-field-mismatch-${_key}")
+  elseif(mutation MATCHES "^duplicate-battery-field:([A-Za-z0-9_]+)$")
+    set(_route installed)
+    set(_key "${CMAKE_MATCH_1}")
+    set(_report_path "${_root}/installed/installed-route.report")
+    file(READ "${_report_path}" _battery_report)
+    gabbaboy_unique_value("${_battery_report}" "${_key}" _old _unique)
+    if(NOT _unique)
+      message(FATAL_ERROR "duplicate battery-field control cannot find unique ${_key}")
+    endif()
+    set(_append "${_key}=${_old}\n")
+    set(_expected_reason "installed-battery-proof-field-mismatch-${_key}")
+  elseif(mutation STREQUAL "foreign-cgb-mbc5-identity")
+    set(_route installed)
+    set(_key cgb_mbc5_media_identity)
+    set(_old gabbaboy-cgb-mbc5-battery-v1)
+    set(_new gabbaboy-dmg-mbc5-battery-v1)
+    set(_expected_reason "installed-battery-proof-field-mismatch-cgb_mbc5_media_identity")
+  elseif(mutation MATCHES "^duplicate-battery-field:([A-Za-z0-9_]+)$")
+    set(_route installed)
+    set(_key "${CMAKE_MATCH_1}")
+    set(_report_path "${_root}/installed/installed-route.report")
+    file(READ "${_report_path}" _battery_report)
+    gabbaboy_unique_value("${_battery_report}" "${_key}" _old _unique)
+    if(NOT _unique)
+      message(FATAL_ERROR "duplicate battery-field control cannot find unique ${_key}")
+    endif()
+    set(_append "${_key}=${_old}\n")
+    set(_expected_reason "installed-battery-proof-field-mismatch-${_key}")
   elseif(mutation STREQUAL "wrong-installed-package-identity")
     set(_route installed)
     set(_key installed_package_identity)
@@ -459,6 +735,46 @@ function(gabbaboy_smoke_expect_rejected name mutation)
     endif()
     set(_new "${_old}-substituted")
     set(_expected_reason "installed-installed-package-identity-mismatch")
+  elseif(mutation STREQUAL "missing-installed-isolation")
+    set(_route installed)
+    set(_key isolation_stage)
+    set(_remove "isolation_stage=gabbaboy-downstream checked_paths=checkout,build,staging outside_read=passed,passed,passed child_read=denied,denied,denied availability=unavailable,unavailable,unavailable result=passed\n")
+    set(_expected_reason "installed-installed-identity-or-status-isolation_stage")
+  elseif(mutation STREQUAL "old-two-path-isolation")
+    set(_route installed)
+    set(_key isolation_stage)
+    set(_old "gabbaboy-downstream checked_paths=checkout,build,staging outside_read=passed,passed,passed child_read=denied,denied,denied availability=unavailable,unavailable,unavailable result=passed")
+    set(_new "gabbaboy-downstream checked_paths=checkout,build availability=unavailable,unavailable result=passed")
+    set(_expected_reason "installed-installed-identity-or-status-isolation_stage")
+  elseif(mutation STREQUAL "missing-cgb-mbc5-recovery-marker" OR
+      mutation STREQUAL "missing-cgb-mbc5-oracle-marker")
+    set(_route installed)
+    set(_log_path "${_root}/installed/installed-consumer.log")
+    file(READ "${_log_path}" _log_contents)
+    if(mutation STREQUAL "missing-cgb-mbc5-recovery-marker")
+      set(_marker_line
+        "gabbaboy_source_cgb_mbc5_save_recovery: writer-pid=201 first-restorer-pid=202 failed-writer-pid=203 recovery-pid=204 processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass result=pass\n")
+      set(_expected_reason "installed-installed-expected-consumer-marker-missing-or-misattributed-gabbaboy_installed_cgb_mbc5_save_recovery")
+    else()
+      set(_marker_line
+        "gabbaboy_source_cgb_mbc5_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failures=copy-import,replacement-matrix result=pass\n")
+      set(_expected_reason "installed-installed-expected-consumer-marker-missing-or-misattributed-gabbaboy_installed_cgb_mbc5_save_oracle_controls")
+    endif()
+    string(REPLACE "${_marker_line}" "" _log_contents "${_log_contents}")
+    file(WRITE "${_log_path}" "${_log_contents}")
+    file(SHA256 "${_log_path}" _new_hash)
+    set(_report_path "${_root}/installed/installed-route.report")
+    file(READ "${_report_path}" _report)
+    gabbaboy_unique_value("${_report}" ctest_log_sha256 _old_hash _hash_unique)
+    if(NOT _hash_unique)
+      message(FATAL_ERROR "CGB MBC5 marker control has no recorded CTest log hash")
+    endif()
+    string(REPLACE "evidence=installed-consumer.log|${_old_hash}"
+      "evidence=installed-consumer.log|sha256:${_new_hash}" _report "${_report}")
+    file(WRITE "${_report_path}" "${_report}")
+    set(_key ctest_log_sha256)
+    set(_old "${_old_hash}")
+    set(_new "sha256:${_new_hash}")
   elseif(mutation STREQUAL "wrong-executed-consumer-hash")
     set(_route source)
     set(_key executed_consumer_executable_sha256)
@@ -937,6 +1253,29 @@ set(_mutations
   wrong_mbc5_envelope_refusal_marker|wrong-battery-field:mbc5_envelope_refusal_marker
   wrong_mbc5_failure_recovery_marker|wrong-battery-field:mbc5_failure_recovery_marker
   wrong_mbc5_oracle_marker|wrong-battery-field:mbc5_oracle_marker
+  wrong_cgb_mbc5_api_revision|wrong-battery-field:cgb_mbc5_api_revision
+  wrong_cgb_mbc5_behavior_revision|wrong-battery-field:cgb_mbc5_behavior_revision
+  wrong_cgb_mbc5_profile|wrong-battery-field:cgb_mbc5_profile
+  wrong_cgb_mbc5_configuration|wrong-battery-field:cgb_mbc5_configuration
+  wrong_cgb_mbc5_fixture_bytes|wrong-battery-field:cgb_mbc5_fixture_bytes
+  wrong_cgb_mbc5_fixture_digest|wrong-battery-field:cgb_mbc5_fixture_sha256
+  wrong_cgb_mbc5_fixture_reference|wrong-battery-field:cgb_mbc5_fixture_ref
+  wrong_cgb_mbc5_builder_hash|wrong-battery-field:cgb_mbc5_fixture_builder_sha256
+  wrong_cgb_mbc5_fixture_check_hash|wrong-battery-field:cgb_mbc5_fixture_check_sha256
+  wrong_cgb_mbc5_oracle_reference|wrong-battery-field:cgb_mbc5_oracle_ref
+  wrong_cgb_mbc5_oracle_hash|wrong-battery-field:cgb_mbc5_oracle_sha256
+  wrong_cgb_mbc5_media_identity|wrong-battery-field:cgb_mbc5_media_identity
+  wrong_cgb_mbc5_media_extent|wrong-battery-field:cgb_mbc5_media_extent
+  wrong_cgb_mbc5_preflight_marker|wrong-battery-field:cgb_mbc5_preflight_marker
+  wrong_cgb_mbc5_media_marker|wrong-battery-field:cgb_mbc5_media_marker
+  wrong_cgb_mbc5_admission_marker|wrong-battery-field:cgb_mbc5_admission_marker
+  wrong_cgb_mbc5_refusal_marker|wrong-battery-field:cgb_mbc5_refusal_marker
+  wrong_cgb_mbc5_restart_marker|wrong-battery-field:cgb_mbc5_restart_marker
+  wrong_cgb_mbc5_envelope_marker|wrong-battery-field:cgb_mbc5_envelope_refusal_marker
+  wrong_cgb_mbc5_recovery_marker|wrong-battery-field:cgb_mbc5_recovery_marker
+  wrong_cgb_mbc5_oracle_marker|wrong-battery-field:cgb_mbc5_oracle_marker
+  duplicate_cgb_mbc5_api_revision|duplicate-battery-field:cgb_mbc5_api_revision
+  foreign_cgb_mbc5_identity|foreign-cgb-mbc5-identity
   wrong_installed_package_identity|wrong-installed-package-identity
   missing_source_battery_media_row|test-row:source:missing:gabbaboy_source_battery_media
   duplicate_source_battery_media_row|test-row:source:duplicate:gabbaboy_source_battery_media
@@ -992,6 +1331,26 @@ set(_mutations
   missing_installed_mbc5_oracle_row|test-row:installed:missing:gabbaboy_installed_mbc5_oracle_controls
   duplicate_installed_mbc5_oracle_row|test-row:installed:duplicate:gabbaboy_installed_mbc5_oracle_controls
   failed_installed_mbc5_oracle_row|test-row:installed:failed:gabbaboy_installed_mbc5_oracle_controls
+  missing_source_cgb_mbc5_preflight_row|test-row:source:missing:gabbaboy_source_cgb_mbc5_preflight
+  missing_source_cgb_mbc5_media_row|test-row:source:missing:gabbaboy_source_cgb_mbc5_media
+  missing_source_cgb_mbc5_admission_row|test-row:source:missing:gabbaboy_source_cgb_mbc5_admission
+  missing_source_cgb_mbc5_refusals_row|test-row:source:missing:gabbaboy_source_cgb_mbc5_refusals
+  missing_source_cgb_mbc5_restart_row|test-row:source:missing:gabbaboy_source_cgb_mbc5_save_restart
+  missing_source_cgb_mbc5_envelope_row|test-row:source:missing:gabbaboy_source_cgb_mbc5_save_envelope_refusals
+  missing_source_cgb_mbc5_recovery_row|test-row:source:missing:gabbaboy_source_cgb_mbc5_save_recovery
+  missing_source_cgb_mbc5_oracle_row|test-row:source:missing:gabbaboy_source_cgb_mbc5_save_oracle_controls
+  missing_installed_cgb_mbc5_preflight_row|test-row:installed:missing:gabbaboy_installed_cgb_mbc5_preflight
+  missing_installed_cgb_mbc5_media_row|test-row:installed:missing:gabbaboy_installed_cgb_mbc5_media
+  missing_installed_cgb_mbc5_admission_row|test-row:installed:missing:gabbaboy_installed_cgb_mbc5_admission
+  missing_installed_cgb_mbc5_refusals_row|test-row:installed:missing:gabbaboy_installed_cgb_mbc5_refusals
+  missing_installed_cgb_mbc5_restart_row|test-row:installed:missing:gabbaboy_installed_cgb_mbc5_save_restart
+  missing_installed_cgb_mbc5_envelope_row|test-row:installed:missing:gabbaboy_installed_cgb_mbc5_save_envelope_refusals
+  missing_installed_cgb_mbc5_recovery_row|test-row:installed:missing:gabbaboy_installed_cgb_mbc5_save_recovery
+  missing_installed_cgb_mbc5_oracle_row|test-row:installed:missing:gabbaboy_installed_cgb_mbc5_save_oracle_controls
+  missing_installed_recovery_marker|missing-cgb-mbc5-recovery-marker
+  missing_installed_oracle_marker|missing-cgb-mbc5-oracle-marker
+  missing_installed_isolation|missing-installed-isolation
+  historical_19_test_installed_evidence|historical-installed-19
   skipped_installed_mbc5_media|junit-skipped
   wrong_installed_test_count|wrong-installed-test-count
   wrong_commit|source-commit
@@ -1026,7 +1385,40 @@ set(_mutations
   wrong_channel_order|wrong-channel-order
   wrong_package_path|wrong-package-resolution
   duplicate_package_resolution|duplicate-package-resolution
+  old_two_path_isolation|old-two-path-isolation
+  historical_27_test_installed_evidence|historical-installed-27
+  historical_29_test_installed_evidence|historical-installed-29
   missing_identity_sidecar|missing-identity-sidecar)
+foreach(_snapshot_test IN ITEMS
+    gabbaboy_installed_snapshot_replay
+    gabbaboy_installed_snapshot_capture
+    gabbaboy_installed_snapshot_refusals
+    gabbaboy_installed_snapshot_oracle_controls
+    gabbaboy_installed_snapshot_save_restart
+    gabbaboy_installed_snapshot_save_oracle_controls)
+  foreach(_row_action IN ITEMS missing duplicate failed)
+    list(APPEND _mutations
+      "${_snapshot_test}_${_row_action}_row|snapshot-test-row:${_row_action}:${_snapshot_test}")
+  endforeach()
+  list(APPEND _mutations
+    "${_snapshot_test}_missing_registration|snapshot-registration:${_snapshot_test}")
+  foreach(_junit_state IN ITEMS skipped disabled failed)
+    list(APPEND _mutations
+      "${_snapshot_test}_junit_${_junit_state}|snapshot-junit:${_junit_state}:${_snapshot_test}")
+  endforeach()
+  foreach(_marker_state IN ITEMS missing wrong)
+    list(APPEND _mutations
+      "${_snapshot_test}_semantic_${_marker_state}|snapshot-marker:${_marker_state}:${_snapshot_test}")
+  endforeach()
+endforeach()
+set(_snapshot_restart_wrong_control
+  "gabbaboy_installed_snapshot_save_restart_semantic_wrong|snapshot-marker:wrong:gabbaboy_installed_snapshot_save_restart")
+list(FIND _mutations "${_snapshot_restart_wrong_control}"
+  _snapshot_restart_wrong_index)
+if(NOT _snapshot_restart_wrong_index EQUAL -1)
+  list(REMOVE_AT _mutations ${_snapshot_restart_wrong_index})
+  list(PREPEND _mutations "${_snapshot_restart_wrong_control}")
+endif()
 foreach(_spec IN LISTS _mutations)
   string(REPLACE "|" ";" _parts "${_spec}")
   list(GET _parts 0 _name)
