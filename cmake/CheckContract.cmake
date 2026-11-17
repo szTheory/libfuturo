@@ -754,6 +754,63 @@ require_text("cmake/ValidateMuhtariApi8Results.cmake"
 require_text("scripts/check-muhtari-api8.sh"
   "RESULT_CASES=muhtari-api8-actual" "API 8 production result validation")
 
+# GabbaBoy's exact DMG MBC1 snapshot/save exception must remain discoverable
+# from both the public profile and shared contract. Keep the exact support
+# boundary scoped to its evidence table row so explanatory exclusions remain
+# permitted elsewhere in the documents.
+require_file("docs/support/gabbaboy-dmg-mbc1-snapshot.md"
+  "GabbaBoy DMG MBC1 snapshot support record")
+require_text("docs/gabbaboy-profile.md"
+  "[DMG MBC1 snapshot support record](support/gabbaboy-dmg-mbc1-snapshot.md)"
+  "GabbaBoy profile support link")
+require_text("docs/contract.md"
+  "[DMG MBC1 snapshot support record](support/gabbaboy-dmg-mbc1-snapshot.md)"
+  "shared contract support link")
+foreach(_claim IN ITEMS
+    "gabbaboy-dmg-v1` / `gabbaboy-dmg-default"
+    "DMG MBC1 type `$03`"
+    "32,768-byte ROM, 8,192-byte battery RAM"
+    "SHA-256 `6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a`"
+    "API / DMG behavior revision | 1 / 4"
+    "Native state format / behavior | 1 / 1"
+    "Snapshot adapter API / behavior | 1 / 5"
+    "Darwin / arm64"
+    "LF_BUILD_ID"
+    "lf_get_snapshot_size"
+    "1 MiB"
+    "host-selected save R3"
+    "pre-rename replacement failure"
+    "Only orderly close and process"
+    "not establish concurrent-call guarantees"
+    "stable cross-build format"
+    "mGBA save/state"
+    "Playstead cutover"
+    "trusted in-process")
+  require_text("docs/support/gabbaboy-dmg-mbc1-snapshot.md" "${_claim}"
+    "GabbaBoy MBC1 support claim ${_claim}")
+endforeach()
+require_row_excludes("docs/gabbaboy-profile.md" "| Snapshots |"
+  "GabbaBoy profile snapshot scope row"
+  "all Game Boy cartridges" "portable cross-build format"
+  "Playstead cutover")
+require_absent_text("docs/gabbaboy-profile.md"
+  "This source-only result does not qualify a fresh-process snapshot/save journey"
+  "stale GabbaBoy source-only snapshot qualification wording")
+require_text("tests/installed-consumer/relocate-gabbaboy.sh"
+  "dmg_api_revision=1\\ndmg_behavior_revision=4"
+  "installed report DMG API/behavior revision tuple")
+require_text("scripts/check.sh"
+  "dmg_api_revision=1\\ndmg_behavior_revision=4"
+  "source report DMG API/behavior revision tuple")
+require_text("cmake/ValidateGabbaBoyResults.cmake"
+  "dmg_api_revision|1" "installed validator DMG API revision")
+require_text("cmake/ValidateGabbaBoyResults.cmake"
+  "dmg_behavior_revision|4" "installed validator DMG behavior revision")
+require_text("tests/gabbaboy_result_controls.cmake"
+  "dmg-behavior-revision-3" "stale DMG behavior revision mutation")
+require_text("tests/gabbaboy_result_controls.cmake"
+  "wrong_dmg_api_revision" "DMG API revision mutation")
+
 message(STATUS
   "contract traceability: shared obligations, snapshot identity/epoch/capability controls, battery limits, and literal consumer evidence are linked")
 

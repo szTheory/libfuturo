@@ -255,6 +255,32 @@ or uncertain post-rename recovery. Other builds, cores, profiles, layouts,
 targets, and architectures do not inherit either exception. This local
 consumer evidence does not qualify physical hardware or a browser runtime.
 
+The GabbaBoy battery-backed fresh-process exception is limited to the exact
+`gabbaboy-dmg-v1` / `gabbaboy-dmg-default` DMG MBC1 type `$03` route documented
+in the [DMG MBC1 snapshot support record](support/gabbaboy-dmg-mbc1-snapshot.md).
+It binds API/DMG behavior revisions 1/4, native state format/behavior 1/1,
+snapshot adapter API/behavior 1/5, the pinned GabbaBoy build, and the exact
+generated ROM. In Process A the host captures machine state with cartridge
+media R2, selects and records newer host save R3, closes its checkpoint, and
+exits orderly. Fresh Process B imports R3 and restores the checkpoint before
+positive guest advancement. The guest media returns to R2 while the host's R3
+record and local acknowledgment remain unchanged through restore and the tested
+pre-rename failure. The host may advance acknowledgment to R2 only after an
+explicit successful commit is reopened and verified; the consumer then checks
+the independent literal continuation. Process-local generation and
+acknowledgment counters are not portable durable revision identifiers.
+
+The exact-source source route and relocated installed consumer passed on local
+Darwin/arm64. The installed report binds API/behavior revisions 1/4 and records
+all 33 cases, including all six snapshot cases and checkout/build/staging
+denial. Its run-specific fingerprint, package, executable, and result digests
+are recorded in the Phase 11 qualification record. Only orderly close and
+process exit are covered. This exception does not promise concurrent calls, stable cross-build state,
+abrupt-exit/crash/`fsync`/power-loss recovery, or uncertain post-rename
+durability. It makes no Playstead cutover, mGBA interchange, broad Game Boy
+compatibility, CGB snapshot, other-platform, or hardware claim. The linked core
+remains trusted in-process native code.
+
 The API 8 Muhtari exception is independently qualified for Muhtari v0.11.1 at
 source commit `d58f125297c4d63a7a8108112a5eafff6f53a76a` (API 8, ABI 1,
 behavior revision 6, native state format 1), profile `muhtari-ntsc-v2`,
