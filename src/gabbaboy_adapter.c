@@ -40,7 +40,7 @@
 #define LF_GABBABOY_SNAPSHOT_NATIVE_STATE_FORMAT 1U
 #define LF_GABBABOY_SNAPSHOT_NATIVE_BEHAVIOR 1U
 #define LF_GABBABOY_SNAPSHOT_ADAPTER_API 1U
-#define LF_GABBABOY_SNAPSHOT_ADAPTER_BEHAVIOR 4U
+#define LF_GABBABOY_SNAPSHOT_ADAPTER_BEHAVIOR 5U
 #define LF_GABBABOY_SNAPSHOT_FLAG_POSITIVE_ADVANCE 1U
 #define LF_GABBABOY_SNAPSHOT_FLAG_HAS_FRAME 2U
 #define LF_GABBABOY_SNAPSHOT_FLAG_STOPPED 4U
@@ -73,7 +73,8 @@ enum {
   LF_GABBABOY_SNAPSHOT_PENDING_BUTTONS_OFFSET = 432U,
   LF_GABBABOY_SNAPSHOT_DELIVERED_BUTTONS_OFFSET = 436U,
   LF_GABBABOY_SNAPSHOT_FLAGS_OFFSET = 440U,
-  LF_GABBABOY_SNAPSHOT_RESERVED_OFFSET = 444U,
+  LF_GABBABOY_SNAPSHOT_NATIVE_CLOCK_DELTA_OFFSET = 444U,
+  LF_GABBABOY_SNAPSHOT_RESERVED_OFFSET = 452U,
   LF_GABBABOY_SNAPSHOT_BUILD_ID_BYTES = 80U,
   LF_GABBABOY_SNAPSHOT_RELEASE_BYTES = 32U,
   LF_GABBABOY_SNAPSHOT_SOURCE_BYTES = 64U,
@@ -667,6 +668,42 @@ static uint64_t snapshot_get_u64(const uint8_t input[8]) {
   return value;
 }
 
+/* Keep the native clock's phase relative to wrapper frame/debt accounting in
+ * the envelope. The signed delta covers native time consumed by STOP, HALT,
+ * and other early-return paths, where frame count and debt alone cannot
+ * reconstruct the clock. */
+static int snapshot_compute_native_clock_delta(uint64_t native_clock,
+                                               uint64_t cumulative_frames,
+                                               uint64_t instruction_debt,
+                                               int64_t *out_delta) {
+  uint64_t frame_clock = 0U;
+  uint64_t magnitude = 0U;
+  if (out_delta == NULL ||
+      cumulative_frames > UINT64_MAX / LF_GABBABOY_FRAME_HALF_DOTS) {
+    return 0;
+  }
+  frame_clock = cumulative_frames * LF_GABBABOY_FRAME_HALF_DOTS;
+  if (native_clock >= frame_clock) {
+    magnitude = native_clock - frame_clock;
+    if (magnitude > (uint64_t)INT64_MAX - instruction_debt) {
+      return 0;
+    }
+    *out_delta = (int64_t)(magnitude + instruction_debt);
+    return 1;
+  }
+  magnitude = frame_clock - native_clock;
+  if (instruction_debt >= magnitude) {
+    *out_delta = (int64_t)(instruction_debt - magnitude);
+    return 1;
+  }
+  magnitude -= instruction_debt;
+  if (magnitude > (uint64_t)INT64_MAX) {
+    return 0;
+  }
+  *out_delta = -(int64_t)magnitude;
+  return 1;
+}
+
 static int snapshot_size_to_u64(size_t value, uint64_t *out) {
   if (out == NULL) {
     return 0;
@@ -776,10 +813,16 @@ static int snapshot_build_header(const lf_gabbaboy_state *state,
   uint64_t native_bytes_u64 = 0U;
   uint64_t total_bytes_u64 = 0U;
   uint64_t content_size_u64 = 0U;
+  int64_t native_clock_delta = 0;
+  gbb_input_clock clock = {.struct_size = GBB_INPUT_CLOCK_SIZE_V1};
   if (state == NULL || header == NULL ||
       !snapshot_size_to_u64(native_bytes, &native_bytes_u64) ||
       !snapshot_size_to_u64(total_bytes, &total_bytes_u64) ||
-      !snapshot_size_to_u64(state->content_size_bytes, &content_size_u64)) {
+      !snapshot_size_to_u64(state->content_size_bytes, &content_size_u64) ||
+      gbb_get_input_clock(state->core, &clock) != GBB_OK ||
+      !snapshot_compute_native_clock_delta(
+          clock.now_half_dots, state->cumulative_frames,
+          state->instruction_debt, &native_clock_delta)) {
     return 0;
   }
   memset(header, 0, LF_GABBABOY_SNAPSHOT_HEADER_BYTES);
@@ -843,6 +886,8 @@ static int snapshot_build_header(const lf_gabbaboy_state *state,
                    state->delivered_buttons);
   snapshot_put_u32(header + LF_GABBABOY_SNAPSHOT_FLAGS_OFFSET,
                    snapshot_continuation_flags(state));
+  snapshot_put_u64(header + LF_GABBABOY_SNAPSHOT_NATIVE_CLOCK_DELTA_OFFSET,
+                   (uint64_t)native_clock_delta);
   return 1;
 }
 
@@ -931,16 +976,20 @@ static lf_status snapshot_validate_native_timing(
     uint64_t cumulative_frames, uint64_t instruction_debt,
     uint64_t last_frame_generation, uint64_t last_frame_completion,
     uint64_t stopped_wait, uint32_t pending_buttons,
-    uint32_t delivered_buttons, uint32_t flags) {
+    uint32_t delivered_buttons, uint64_t encoded_native_clock_delta,
+    uint32_t flags) {
   gbb_instance *candidate = NULL;
   lf_gabbaboy_frame *candidate_video = NULL;
   gbb_audio_frame *candidate_audio = NULL;
   uint8_t *probe_video = NULL;
+  uint8_t *pristine_native_payload = NULL;
+  uint8_t *snapshot_battery = NULL;
   int16_t *probe_audio = NULL;
   gbb_error core_error = GBB_OK;
   gbb_input_clock clock = {.struct_size = GBB_INPUT_CLOCK_SIZE_V1};
   gbb_frame_info frame_info = {0};
   uint64_t elapsed_after_frame = 0U;
+  int64_t expected_native_clock_delta = 0;
   lf_status status = LF_INVALID_ARGUMENT;
   if (state == NULL || state->snapshot_rom == NULL ||
       native_payload == NULL || native_bytes == 0U) {
@@ -962,20 +1011,86 @@ static lf_status snapshot_validate_native_timing(
     status = map_core_error(core_error);
     goto cleanup;
   }
+  if ((flags & LF_GABBABOY_SNAPSHOT_FLAG_POSITIVE_ADVANCE) == 0U) {
+    pristine_native_payload = (uint8_t *)state->allocate(
+        state->allocator_context, native_bytes);
+    if (pristine_native_payload == NULL) {
+      status = LF_RESOURCE_EXHAUSTED;
+      goto cleanup;
+    }
+    core_error =
+        gbb_save_state(candidate, pristine_native_payload, native_bytes);
+    if (core_error != GBB_OK) {
+      status = map_core_error(core_error);
+      goto cleanup;
+    }
+  }
   core_error = gbb_load_state(candidate, native_payload, native_bytes);
   if (core_error != GBB_OK) {
     status = map_snapshot_load_error(core_error);
     goto cleanup;
   }
+  if ((flags & LF_GABBABOY_SNAPSHOT_FLAG_POSITIVE_ADVANCE) == 0U) {
+    snapshot_battery = (uint8_t *)state->allocate(
+        state->allocator_context, state->battery_extent_bytes);
+    if (snapshot_battery == NULL) {
+      status = LF_RESOURCE_EXHAUSTED;
+      goto cleanup;
+    }
+    core_error = gbb_copy_battery(candidate, snapshot_battery,
+                                  state->battery_extent_bytes);
+    if (core_error != GBB_OK) {
+      status = map_core_error(core_error);
+      goto cleanup;
+    }
+    core_error =
+        gbb_load_state(candidate, pristine_native_payload, native_bytes);
+    if (core_error != GBB_OK) {
+      status = map_snapshot_load_error(core_error);
+      goto cleanup;
+    }
+    core_error = gbb_import_battery(candidate, snapshot_battery,
+                                    state->battery_extent_bytes);
+    if (core_error != GBB_OK) {
+      status = map_core_error(core_error);
+      goto cleanup;
+    }
+    core_error =
+        gbb_save_state(candidate, pristine_native_payload, native_bytes);
+    if (core_error != GBB_OK) {
+      status = map_core_error(core_error);
+      goto cleanup;
+    }
+    if (memcmp(pristine_native_payload, native_payload, native_bytes) != 0) {
+      goto cleanup;
+    }
+    state->deallocate(state->allocator_context, snapshot_battery);
+    snapshot_battery = NULL;
+    state->deallocate(state->allocator_context, pristine_native_payload);
+    pristine_native_payload = NULL;
+  }
   {
-    /* A one-half-dot native run cannot complete a running CPU instruction.
-     * GabbaBoy instead advances exactly one stopped-wait dot when its native
-     * STOP bit is set. This distinguishes native STOP from a wrapper flag
-     * mismatch without inspecting the opaque native wire payload. */
+    /* A one-half-dot probe distinguishes native STOP without inspecting the
+     * opaque native payload. Reload the original bytes before later checks. */
     const gbb_run_result stop_probe = gbb_run(candidate, 1U, NULL, 0U);
-    const int native_stopped =
+    int native_stopped =
         stop_probe.reason == GBB_STOP_STOPPED &&
         stop_probe.consumed_half_dots == 1U;
+    /* At the exact native-time ceiling the pinned core cannot advance even
+     * while stopped, so STOPPED and a running no-progress state are
+     * indistinguishable through its public query surface. Preserve the
+     * snapshot's wrapper STOP bit for this terminal state; positive work is
+     * independently rejected by the native-time bound. */
+    if (native_stopped == 0 && stopped != 0 &&
+        stop_probe.reason == GBB_STOP_NO_PROGRESS &&
+        stop_probe.consumed_half_dots == 0U) {
+      core_error = gbb_get_input_clock(candidate, &clock);
+      if (core_error != GBB_OK) {
+        status = map_core_error(core_error);
+        goto cleanup;
+      }
+      native_stopped = clock.now_half_dots == LF_GABBABOY_MAX_NATIVE_TIME;
+    }
     if (native_stopped != (stopped != 0)) {
       goto cleanup;
     }
@@ -988,6 +1103,19 @@ static lf_status snapshot_validate_native_timing(
   core_error = gbb_get_input_clock(candidate, &clock);
   if (core_error != GBB_OK) {
     status = map_core_error(core_error);
+    goto cleanup;
+  }
+  /* The positive-advance bit is wrapper continuation state. Its clear value
+   * is valid only when the native state matches a fresh load after restoring
+   * the snapshot's battery RAM to that same fresh state. */
+  if ((flags & LF_GABBABOY_SNAPSHOT_FLAG_POSITIVE_ADVANCE) == 0U &&
+      clock.now_half_dots != 0U) {
+    goto cleanup;
+  }
+  if (!snapshot_compute_native_clock_delta(
+          clock.now_half_dots, cumulative_frames, instruction_debt,
+          &expected_native_clock_delta) ||
+      (uint64_t)expected_native_clock_delta != encoded_native_clock_delta) {
     goto cleanup;
   }
   core_error = gbb_copy_frame(candidate, candidate_video->index8,
@@ -1089,6 +1217,12 @@ static lf_status snapshot_validate_native_timing(
 
 cleanup:
   gbb_destroy(candidate);
+  if (pristine_native_payload != NULL) {
+    state->deallocate(state->allocator_context, pristine_native_payload);
+  }
+  if (snapshot_battery != NULL) {
+    state->deallocate(state->allocator_context, snapshot_battery);
+  }
   if (candidate_video != NULL) {
     state->deallocate(state->allocator_context, candidate_video);
   }
@@ -1197,6 +1331,7 @@ lf_status lf_gabbaboy_restore_snapshot(lf_gabbaboy_state *state,
   uint64_t last_frame_generation = 0U;
   uint64_t last_frame_completion = 0U;
   uint64_t stopped_wait = 0U;
+  uint64_t encoded_native_clock_delta = 0U;
   uint32_t pending_buttons = 0U;
   uint32_t delivered_buttons = 0U;
   uint32_t flags = 0U;
@@ -1213,17 +1348,17 @@ lf_status lf_gabbaboy_restore_snapshot(lf_gabbaboy_state *state,
   if (state->loaded == 0) {
     return LF_INVALID_ARGUMENT;
   }
-  if (extent_bytes > (size_t)LF_GABBABOY_MAX_SNAPSHOT_BYTES) {
-    return LF_LIMIT_EXCEEDED;
-  }
-  if (extent_bytes < (size_t)LF_GABBABOY_SNAPSHOT_HEADER_BYTES) {
-    return LF_INVALID_ARGUMENT;
-  }
   if (state->snapshot_eligible == 0 || state->cgb_profile != 0 ||
       state->content_size_bytes != LF_GABBABOY_ROM_BYTES ||
       state->battery_extent_bytes != LF_GABBABOY_BATTERY_BYTES ||
       state->battery_identity != k_dmg_battery_identity) {
     return LF_UNSUPPORTED;
+  }
+  if (extent_bytes > (size_t)LF_GABBABOY_MAX_SNAPSHOT_BYTES) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  if (extent_bytes < (size_t)LF_GABBABOY_SNAPSHOT_HEADER_BYTES) {
+    return LF_INVALID_ARGUMENT;
   }
   status = get_snapshot_native_size(state, &expected_native_bytes,
                                     &expected_total_bytes);
@@ -1245,6 +1380,8 @@ lf_status lf_gabbaboy_restore_snapshot(lf_gabbaboy_state *state,
       snapshot_get_u64(source + LF_GABBABOY_SNAPSHOT_NATIVE_SIZE_OFFSET);
   content_size_u64 =
       snapshot_get_u64(source + LF_GABBABOY_SNAPSHOT_CONTENT_SIZE_OFFSET);
+  encoded_native_clock_delta = snapshot_get_u64(
+      source + LF_GABBABOY_SNAPSHOT_NATIVE_CLOCK_DELTA_OFFSET);
   cumulative_frames =
       snapshot_get_u64(source + LF_GABBABOY_SNAPSHOT_CUMULATIVE_FRAMES_OFFSET);
   instruction_debt = snapshot_get_u64(
@@ -1330,7 +1467,7 @@ lf_status lf_gabbaboy_restore_snapshot(lf_gabbaboy_state *state,
       (flags & LF_GABBABOY_SNAPSHOT_FLAG_STOPPED) != 0U,
       cumulative_frames, instruction_debt, last_frame_generation,
       last_frame_completion, stopped_wait, pending_buttons,
-      delivered_buttons, flags);
+      delivered_buttons, encoded_native_clock_delta, flags);
   if (status != LF_OK) {
     return status;
   }

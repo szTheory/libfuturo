@@ -2363,9 +2363,13 @@ static int snapshot_stop_outputs_match(lf_instance *left,
          memcmp(left_audio, right_audio, sizeof(left_audio)) == 0;
 }
 
+static int snapshot_test_set_stopped_clock_ceiling(uint8_t *snapshot,
+                                                   size_t snapshot_bytes);
+
 static int snapshot_replay_stopped_wait_and_wake(void) {
   uint8_t rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
   uint8_t *snapshot = NULL;
+  uint8_t *ceiling_snapshot = NULL;
   size_t snapshot_bytes = 0U;
   lf_instance *target = NULL;
   lf_instance *control = NULL;
@@ -2380,22 +2384,56 @@ static int snapshot_replay_stopped_wait_and_wake(void) {
     return 0;
   }
   snapshot = (uint8_t *)malloc(snapshot_bytes);
-  if (snapshot == NULL || !snapshot_enter_stopped_wait(target) ||
+  ceiling_snapshot = (uint8_t *)malloc(snapshot_bytes);
+  if (snapshot == NULL || ceiling_snapshot == NULL ||
+      !snapshot_enter_stopped_wait(target) ||
       !snapshot_enter_stopped_wait(control) ||
       lf_capture_snapshot(target, snapshot, snapshot_bytes) != LF_OK ||
       !snapshot_stop_outputs_match(target, control)) {
     free(snapshot);
+    free(ceiling_snapshot);
     (void)lf_destroy(&target);
     (void)lf_destroy(&control);
     return 0;
   }
+  memcpy(ceiling_snapshot, snapshot, snapshot_bytes);
 
   okay = lf_restore_snapshot(target, snapshot, snapshot_bytes) == LF_OK;
   memset(snapshot, UINT8_C(0xCD), snapshot_bytes);
   okay &= snapshot_reload(control, rom) &&
           snapshot_enter_stopped_wait(control) &&
           snapshot_stop_outputs_match(target, control);
+  if (okay != 0) {
+    uint8_t video_placeholder = 0U;
+    int16_t audio_placeholder = 0;
+    const lf_run_request zero_work = {
+        .struct_size = sizeof(zero_work),
+        .work_units = 0U,
+    };
+    const lf_run_request positive_work = {
+        .struct_size = sizeof(positive_work),
+        .work_units = 1U,
+        .video_data = &video_placeholder,
+        .video_capacity_bytes = VIDEO_CAPACITY,
+        .video_stride_bytes = VIDEO_STRIDE,
+        .audio_data = &audio_placeholder,
+        .audio_capacity_samples = AUDIO_CAPACITY_SAMPLES,
+    };
+    lf_run_result zero_result = {.struct_size = sizeof(zero_result)};
+    okay = snapshot_test_set_stopped_clock_ceiling(ceiling_snapshot,
+                                                   snapshot_bytes) &&
+           lf_restore_snapshot(target, ceiling_snapshot, snapshot_bytes) ==
+               LF_OK &&
+           lf_advance(target, &zero_work, &zero_result) == LF_OK &&
+           zero_result.actual_units == 0U &&
+           zero_result.stop_reason == LF_STOP_CORE_HALTED &&
+           failed_advance_preserves_spans(target, &positive_work,
+                                          LF_LIMIT_EXCEEDED, 0U) &&
+           lf_advance(target, &zero_work, &zero_result) == LF_OK &&
+           zero_result.stop_reason == LF_STOP_CORE_HALTED;
+  }
   free(snapshot);
+  free(ceiling_snapshot);
   (void)lf_destroy(&target);
   (void)lf_destroy(&control);
   return okay;
@@ -2489,7 +2527,7 @@ static int verify_snapshot_replay(void) {
 
   free(snapshot);
   (void)lf_destroy(&instance);
-  (void)puts("gabbaboy_source_snapshot_replay: capability=default,null unloaded=invalid frame=2,3 restore=continuation media-generation=changed-once,identical-stable result=pass");
+  (void)puts("gabbaboy_source_snapshot_replay: capability=default,null unloaded=invalid frame=2,3 restore=continuation stop-ceiling=restorable media-generation=changed-once,identical-stable result=pass");
   return EXIT_SUCCESS;
 }
 
@@ -2542,8 +2580,10 @@ static int snapshot_unsupported_routes(const uint8_t *snapshot,
 static int verify_snapshot_capture(void) {
   uint8_t rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
   uint8_t variant[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  uint8_t preadvance_media[LF_GABBABOY_EXPECTED_BATTERY_EXTENT];
   lf_instance *target = NULL;
   lf_instance *control = NULL;
+  lf_instance *preadvance_instance = NULL;
   uint8_t *snapshot = NULL;
   uint8_t *short_span = NULL;
   uint8_t *exact_span = NULL;
@@ -2612,6 +2652,63 @@ static int verify_snapshot_capture(void) {
           lf_capture_snapshot(target, snapshot,
                               LF_GABBABOY_EXPECTED_SNAPSHOT_TOTAL_BYTES) ==
               LF_OK;
+  const lf_status preadvance_empty_restore = lf_restore_snapshot(
+      target, snapshot, LF_GABBABOY_EXPECTED_SNAPSHOT_TOTAL_BYTES);
+  const lf_status preadvance_empty_recapture = lf_capture_snapshot(
+      target, short_span + 1U, LF_GABBABOY_EXPECTED_SNAPSHOT_TOTAL_BYTES);
+  const int preadvance_empty_match =
+      memcmp(snapshot, short_span + 1U,
+             LF_GABBABOY_EXPECTED_SNAPSHOT_TOTAL_BYTES) == 0;
+  if (preadvance_empty_restore != LF_OK ||
+      preadvance_empty_recapture != LF_OK || !preadvance_empty_match) {
+    (void)fprintf(stderr,
+                  "snapshot_preadvance_empty_detail: restore=%d recapture=%d equal=%d\n",
+                  (int)preadvance_empty_restore,
+                  (int)preadvance_empty_recapture,
+                  preadvance_empty_match);
+    okay = 0;
+  }
+  memset(preadvance_media, UINT8_C(0x3C), sizeof(preadvance_media));
+  const int preadvance_instance_open =
+      open_session(rom, sizeof(rom), &preadvance_instance);
+  const lf_status preadvance_import =
+      preadvance_instance_open
+          ? lf_import_media(preadvance_instance,
+                            LF_GABBABOY_EXPECTED_BATTERY_ID,
+                            preadvance_media, sizeof(preadvance_media))
+          : LF_INVALID_ARGUMENT;
+  const lf_status preadvance_media_capture =
+      preadvance_import == LF_OK
+          ? lf_capture_snapshot(preadvance_instance, snapshot,
+                                LF_GABBABOY_EXPECTED_SNAPSHOT_TOTAL_BYTES)
+          : LF_INVALID_ARGUMENT;
+  const lf_status preadvance_media_restore =
+      preadvance_media_capture == LF_OK
+          ? lf_restore_snapshot(preadvance_instance, snapshot,
+                                LF_GABBABOY_EXPECTED_SNAPSHOT_TOTAL_BYTES)
+          : LF_INVALID_ARGUMENT;
+  const lf_status preadvance_media_recapture =
+      preadvance_media_restore == LF_OK
+          ? lf_capture_snapshot(preadvance_instance, exact_span + 1U,
+                                LF_GABBABOY_EXPECTED_SNAPSHOT_TOTAL_BYTES)
+          : LF_INVALID_ARGUMENT;
+  const int preadvance_media_match =
+      preadvance_media_recapture == LF_OK &&
+      memcmp(snapshot, exact_span + 1U,
+             LF_GABBABOY_EXPECTED_SNAPSHOT_TOTAL_BYTES) == 0;
+  if (preadvance_import != LF_OK || preadvance_media_capture != LF_OK ||
+      preadvance_media_restore != LF_OK ||
+      preadvance_media_recapture != LF_OK || !preadvance_media_match) {
+    (void)fprintf(stderr,
+                  "snapshot_preadvance_media_detail: open=%d import=%d capture=%d restore=%d recapture=%d equal=%d\n",
+                  preadvance_instance_open, (int)preadvance_import,
+                  (int)preadvance_media_capture,
+                  (int)preadvance_media_restore,
+                  (int)preadvance_media_recapture,
+                  preadvance_media_match);
+    okay = 0;
+  }
+  (void)lf_destroy(&preadvance_instance);
 
   okay &= battery_advance_frame(target, 1U) &&
           battery_advance_frame(control, 1U) &&
@@ -2771,7 +2868,7 @@ static int verify_snapshot_capture(void) {
   if (!okay) {
     return fail("snapshot-capture assertion: exact bounds, zero-work, independent continuation, or unsupported route differed");
   }
-  (void)puts("gabbaboy_source_snapshot_capture: size=197880 native=197368 bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass");
+  (void)puts("gabbaboy_source_snapshot_capture: size=197880 native=197368 preadvance=empty-and-imported-media-self-restore bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass");
   return EXIT_SUCCESS;
 }
 
@@ -2784,6 +2881,8 @@ enum {
   SNAPSHOT_TEST_CONTENT_DIGEST_OFFSET = 360U,
   SNAPSHOT_TEST_CUMULATIVE_OFFSET = 392U,
   SNAPSHOT_TEST_INSTRUCTION_DEBT_OFFSET = 400U,
+  SNAPSHOT_TEST_NATIVE_CLOCK_DELTA_OFFSET = 444U,
+  SNAPSHOT_TEST_RESERVED_OFFSET = 452U,
   SNAPSHOT_TEST_LAST_FRAME_GENERATION_OFFSET = 408U,
   SNAPSHOT_TEST_LAST_FRAME_COMPLETION_OFFSET = 416U,
   SNAPSHOT_TEST_STOPPED_WAIT_OFFSET = 424U,
@@ -2828,6 +2927,7 @@ typedef enum snapshot_refusal_mutation {
   SNAPSHOT_MUTATE_STOPPED_FLAG_SET,
   SNAPSHOT_MUTATE_STOPPED_FLAG_CLEAR,
   SNAPSHOT_MUTATE_INSTRUCTION_DEBT,
+  SNAPSHOT_MUTATE_IN_RANGE_INSTRUCTION_DEBT,
   SNAPSHOT_MUTATE_CUMULATIVE_FRAMES,
   SNAPSHOT_MUTATE_FRAME_HISTORY,
   SNAPSHOT_MUTATE_FRAME_TIME,
@@ -2876,6 +2976,58 @@ static uint64_t snapshot_test_get_u64(const uint8_t *bytes) {
     value |= (uint64_t)bytes[index] << (unsigned int)(index * 8U);
   }
   return value;
+}
+
+static int snapshot_test_repair_outer_checksum(uint8_t *snapshot,
+                                               size_t snapshot_bytes);
+static int snapshot_test_repair_native_crc(uint8_t *snapshot,
+                                           size_t snapshot_bytes);
+
+static int snapshot_test_set_stopped_clock_ceiling(uint8_t *snapshot,
+                                                   size_t snapshot_bytes) {
+  enum {
+    /* Pinned GabbaBoy 0.3.0 GBBS v1 time_half_dots body offset 319155 for
+     * 128 KiB cartridge RAM, reduced by 122880 for the selected 8 KiB RAM. */
+    SNAPSHOT_TEST_NATIVE_TIME_OFFSET = 196339U,
+    SNAPSHOT_TEST_POSITIVE_ADVANCE_FLAG = 1U,
+    SNAPSHOT_TEST_HAS_FRAME_FLAG = 2U,
+    SNAPSHOT_TEST_STOPPED_FLAG = 4U,
+  };
+  const uint64_t time_limit = UINT64_C(1) << 62U;
+  uint8_t *native = NULL;
+  uint64_t old_clock = 0U;
+  uint64_t old_wait = 0U;
+  uint32_t flags = 0U;
+  if (snapshot == NULL || snapshot_bytes !=
+                              LF_GABBABOY_EXPECTED_SNAPSHOT_TOTAL_BYTES ||
+      snapshot_bytes < SNAPSHOT_TEST_HEADER_BYTES +
+                           SNAPSHOT_TEST_NATIVE_TIME_OFFSET + 8U) {
+    return 0;
+  }
+  native = snapshot + SNAPSHOT_TEST_HEADER_BYTES;
+  flags = snapshot_test_get_u32(snapshot + SNAPSHOT_TEST_FLAGS_OFFSET);
+  old_clock = snapshot_test_get_u64(
+      snapshot + SNAPSHOT_TEST_NATIVE_CLOCK_DELTA_OFFSET);
+  old_wait = snapshot_test_get_u64(snapshot + SNAPSHOT_TEST_STOPPED_WAIT_OFFSET);
+  if ((flags & SNAPSHOT_TEST_POSITIVE_ADVANCE_FLAG) == 0U ||
+      (flags & SNAPSHOT_TEST_HAS_FRAME_FLAG) != 0U ||
+      (flags & SNAPSHOT_TEST_STOPPED_FLAG) == 0U ||
+      snapshot_test_get_u64(snapshot + SNAPSHOT_TEST_CUMULATIVE_OFFSET) != 0U ||
+      snapshot_test_get_u64(snapshot + SNAPSHOT_TEST_INSTRUCTION_DEBT_OFFSET) !=
+          0U ||
+      old_clock < old_wait || old_clock >= time_limit) {
+    return 0;
+  }
+  /* For this no-frame snapshot the prior delta equals native clock. Preserve
+   * the measured STOP-entry time while extending its wait to the core limit. */
+  snapshot_test_put_u64(
+      native + SNAPSHOT_TEST_NATIVE_TIME_OFFSET, time_limit);
+  snapshot_test_put_u64(snapshot + SNAPSHOT_TEST_STOPPED_WAIT_OFFSET,
+                        time_limit - (old_clock - old_wait));
+  snapshot_test_put_u64(snapshot + SNAPSHOT_TEST_NATIVE_CLOCK_DELTA_OFFSET,
+                        time_limit);
+  return snapshot_test_repair_native_crc(snapshot, snapshot_bytes) &&
+         snapshot_test_repair_outer_checksum(snapshot, snapshot_bytes);
 }
 
 static int snapshot_test_hash(const uint8_t *bytes, size_t byte_count,
@@ -3301,7 +3453,7 @@ static int snapshot_test_apply_mutation(uint8_t *snapshot,
       snapshot_test_put_u32(snapshot + 12U, 511U);
       break;
     case SNAPSHOT_MUTATE_RESERVED:
-      snapshot[444U] = 1U;
+      snapshot[SNAPSHOT_TEST_RESERVED_OFFSET] = 1U;
       break;
     case SNAPSHOT_MUTATE_CHECKSUM:
       snapshot[SNAPSHOT_TEST_CHECKSUM_OFFSET] ^= UINT8_C(1);
@@ -3410,6 +3562,14 @@ static int snapshot_test_apply_mutation(uint8_t *snapshot,
       snapshot_test_put_u64(snapshot + SNAPSHOT_TEST_INSTRUCTION_DEBT_OFFSET,
                             UINT64_C(48));
       break;
+    case SNAPSHOT_MUTATE_IN_RANGE_INSTRUCTION_DEBT: {
+      const size_t offset = SNAPSHOT_TEST_INSTRUCTION_DEBT_OFFSET;
+      const uint64_t value = snapshot_test_get_u64(snapshot + offset);
+      snapshot_test_put_u64(snapshot + offset,
+                            value == UINT64_C(47) ? UINT64_C(0)
+                                                  : UINT64_C(47));
+      break;
+    }
     case SNAPSHOT_MUTATE_CUMULATIVE_FRAMES:
       snapshot_test_put_u64(snapshot + SNAPSHOT_TEST_CUMULATIVE_OFFSET,
                             (uint64_t)UINT32_MAX + UINT64_C(1));
@@ -3751,6 +3911,32 @@ static int snapshot_test_vblank_stop_snapshot(void) {
       !snapshot_test_media_is_erased(control, 0U)) {
     goto cleanup;
   }
+  failure_stage = "post-wake-capture";
+  if (!snapshot_test_capture(target, target_snapshot, snapshot_bytes) ||
+      !snapshot_test_capture(control, control_snapshot, snapshot_bytes) ||
+      memcmp(target_snapshot, control_snapshot, snapshot_bytes) != 0) {
+    goto cleanup;
+  }
+  failure_stage = "post-wake-self-restore";
+  if (lf_restore_snapshot(target, target_snapshot, snapshot_bytes) != LF_OK ||
+      !snapshot_test_capture(target, restored_snapshot, snapshot_bytes) ||
+      memcmp(target_snapshot, restored_snapshot, snapshot_bytes) != 0) {
+    goto cleanup;
+  }
+  failure_stage = "post-wake-debt-refusal";
+  memcpy(restored_snapshot, target_snapshot, snapshot_bytes);
+  const uint64_t original_debt = snapshot_test_get_u64(
+      target_snapshot + SNAPSHOT_TEST_INSTRUCTION_DEBT_OFFSET);
+  snapshot_test_put_u64(
+      restored_snapshot + SNAPSHOT_TEST_INSTRUCTION_DEBT_OFFSET,
+      original_debt == UINT64_C(47) ? UINT64_C(0) : UINT64_C(47));
+  if (!snapshot_test_repair_outer_checksum(restored_snapshot, snapshot_bytes) ||
+      lf_restore_snapshot(target, restored_snapshot, snapshot_bytes) !=
+          LF_INVALID_ARGUMENT ||
+      !snapshot_test_capture(target, control_snapshot, snapshot_bytes) ||
+      memcmp(target_snapshot, control_snapshot, snapshot_bytes) != 0) {
+    goto cleanup;
+  }
   okay = 1;
 
 cleanup:
@@ -3765,7 +3951,186 @@ cleanup:
                   failure_stage);
     return 0;
   }
-  (void)printf("gabbaboy_source_snapshot_vblank_stop: frame=2 self-restore=exact continuation=control media=preserved result=pass\n");
+  (void)printf("gabbaboy_source_snapshot_vblank_stop: frame=2 self-restore=exact post-wake=running-self-restore,repair-debt-refused continuation=control media=preserved result=pass\n");
+  return 1;
+}
+
+static int snapshot_test_cleared_advance_flag_after_lockup(void) {
+  uint8_t rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  uint8_t video[VIDEO_STORAGE_BYTES];
+  int16_t audio[AUDIO_STORAGE_SAMPLES];
+  uint8_t media[LF_GABBABOY_EXPECTED_BATTERY_EXTENT];
+  uint8_t *before = NULL;
+  uint8_t *mutated = NULL;
+  uint8_t *after = NULL;
+  lf_instance *target = NULL;
+  lf_instance *control = NULL;
+  const size_t snapshot_bytes =
+      LF_GABBABOY_EXPECTED_SNAPSHOT_TOTAL_BYTES;
+  lf_run_result target_result = {.struct_size = sizeof(target_result)};
+  lf_run_result control_result = {.struct_size = sizeof(control_result)};
+  int okay = 0;
+
+  if (lf_build_gabbaboy_snapshot_input_fixture(rom, sizeof(rom)) !=
+      sizeof(rom)) {
+    return fail("snapshot-lockup assertion: generated fixture was unavailable");
+  }
+  /* An illegal opcode at the reset entry locks immediately without advancing
+   * native time, before the first VBlank. */
+  rom[0x0100U] = UINT8_C(0xD3);
+  if (!open_session(rom, sizeof(rom), &target) ||
+      !open_session(rom, sizeof(rom), &control)) {
+    goto cleanup;
+  }
+  reset_io(video, audio);
+  if (advance_with_limits(target, 1U, video, VIDEO_CAPACITY, VIDEO_STRIDE,
+                          audio, AUDIO_CAPACITY_SAMPLES,
+                          &target_result) != LF_OK ||
+      target_result.actual_units != 0U ||
+      target_result.cumulative_units != 0U ||
+      target_result.stop_reason != LF_STOP_CORE_HALTED) {
+    goto cleanup;
+  }
+  reset_io(video, audio);
+  if (advance_with_limits(control, 1U, video, VIDEO_CAPACITY, VIDEO_STRIDE,
+                          audio, AUDIO_CAPACITY_SAMPLES,
+                          &control_result) != LF_OK ||
+      !snapshot_test_run_results_equal(&target_result, &control_result)) {
+    goto cleanup;
+  }
+
+  before = (uint8_t *)malloc(snapshot_bytes);
+  mutated = (uint8_t *)malloc(snapshot_bytes);
+  after = (uint8_t *)malloc(snapshot_bytes);
+  if (before == NULL || mutated == NULL || after == NULL ||
+      !snapshot_test_capture(target, before, snapshot_bytes) ||
+      !snapshot_test_capture(control, after, snapshot_bytes) ||
+      memcmp(before, after, snapshot_bytes) != 0) {
+    goto cleanup;
+  }
+  if (lf_restore_snapshot(target, before, snapshot_bytes) != LF_OK ||
+      !snapshot_test_capture(target, after, snapshot_bytes) ||
+      memcmp(before, after, snapshot_bytes) != 0) {
+    goto cleanup;
+  }
+  memcpy(mutated, before, snapshot_bytes);
+  const uint32_t flags = snapshot_test_get_u32(
+      mutated + SNAPSHOT_TEST_FLAGS_OFFSET);
+  if ((flags & UINT32_C(1)) == 0U) {
+    goto cleanup;
+  }
+  snapshot_test_put_u32(mutated + SNAPSHOT_TEST_FLAGS_OFFSET,
+                        flags & ~UINT32_C(1));
+  if (!snapshot_test_repair_outer_checksum(mutated, snapshot_bytes) ||
+      lf_restore_snapshot(target, mutated, snapshot_bytes) !=
+          LF_INVALID_ARGUMENT ||
+      !snapshot_test_capture(target, after, snapshot_bytes) ||
+      memcmp(before, after, snapshot_bytes) != 0) {
+    goto cleanup;
+  }
+
+  memset(media, 0x00, sizeof(media));
+  if (lf_import_media(target, LF_GABBABOY_EXPECTED_BATTERY_ID, media,
+                      sizeof(media)) != LF_INVALID_ARGUMENT ||
+      !snapshot_test_media_is_erased(target, 0U) ||
+      !snapshot_test_media_is_erased(control, 0U)) {
+    goto cleanup;
+  }
+  okay = 1;
+
+cleanup:
+  free(before);
+  free(mutated);
+  free(after);
+  (void)lf_destroy(&target);
+  (void)lf_destroy(&control);
+  if (okay == 0) {
+    return fail("snapshot-lockup assertion: repaired advance-flag refusal changed the machine or reopened media import");
+  }
+  (void)puts("gabbaboy_source_snapshot_lockup_refusal: pre-vblank=zero-time-lockup repaired-advance-flag=refused media-import=refused self-restore=exact result=pass");
+  return 1;
+}
+
+static int snapshot_test_halt_debt_canonicalization(void) {
+  uint8_t rom[LF_GABBABOY_FIXTURE_ROM_BYTES];
+  uint8_t video[VIDEO_STORAGE_BYTES];
+  int16_t audio[AUDIO_STORAGE_SAMPLES];
+  uint8_t *before = NULL;
+  uint8_t *mutated = NULL;
+  uint8_t *after = NULL;
+  lf_instance *target = NULL;
+  lf_instance *control = NULL;
+  const size_t snapshot_bytes =
+      LF_GABBABOY_EXPECTED_SNAPSHOT_TOTAL_BYTES;
+  lf_run_result target_result = {.struct_size = sizeof(target_result)};
+  lf_run_result control_result = {.struct_size = sizeof(control_result)};
+  int okay = 0;
+
+  if (lf_build_gabbaboy_snapshot_input_fixture(rom, sizeof(rom)) !=
+      sizeof(rom)) {
+    return fail("snapshot-halt debt assertion: generated fixture was unavailable");
+  }
+  /* The reset entry jumps here; HALT advances native idle time without
+   * publishing a frame, exercising the early-return timing path. */
+  rom[0x0150U] = UINT8_C(0x76);
+  if (!open_session(rom, sizeof(rom), &target) ||
+      !open_session(rom, sizeof(rom), &control)) {
+    goto cleanup;
+  }
+  reset_io(video, audio);
+  if (advance_with_limits(target, 1U, video, VIDEO_CAPACITY, VIDEO_STRIDE,
+                          audio, AUDIO_CAPACITY_SAMPLES,
+                          &target_result) != LF_OK ||
+      target_result.actual_units != 0U ||
+      target_result.cumulative_units != 0U ||
+      target_result.stop_reason != LF_STOP_CORE_HALTED) {
+    goto cleanup;
+  }
+  reset_io(video, audio);
+  if (advance_with_limits(control, 1U, video, VIDEO_CAPACITY, VIDEO_STRIDE,
+                          audio, AUDIO_CAPACITY_SAMPLES,
+                          &control_result) != LF_OK ||
+      !snapshot_test_run_results_equal(&target_result, &control_result)) {
+    goto cleanup;
+  }
+
+  before = (uint8_t *)malloc(snapshot_bytes);
+  mutated = (uint8_t *)malloc(snapshot_bytes);
+  after = (uint8_t *)malloc(snapshot_bytes);
+  if (before == NULL || mutated == NULL || after == NULL ||
+      !snapshot_test_capture(target, before, snapshot_bytes) ||
+      !snapshot_test_capture(control, after, snapshot_bytes) ||
+      memcmp(before, after, snapshot_bytes) != 0 ||
+      snapshot_test_get_u64(
+          before + SNAPSHOT_TEST_INSTRUCTION_DEBT_OFFSET) != 0U ||
+      lf_restore_snapshot(target, before, snapshot_bytes) != LF_OK ||
+      !snapshot_test_capture(target, after, snapshot_bytes) ||
+      memcmp(before, after, snapshot_bytes) != 0) {
+    goto cleanup;
+  }
+
+  memcpy(mutated, before, snapshot_bytes);
+  snapshot_test_put_u64(
+      mutated + SNAPSHOT_TEST_INSTRUCTION_DEBT_OFFSET, UINT64_C(47));
+  if (!snapshot_test_repair_outer_checksum(mutated, snapshot_bytes) ||
+      lf_restore_snapshot(target, mutated, snapshot_bytes) !=
+          LF_INVALID_ARGUMENT ||
+      !snapshot_test_capture(target, after, snapshot_bytes) ||
+      memcmp(before, after, snapshot_bytes) != 0) {
+    goto cleanup;
+  }
+  okay = 1;
+
+cleanup:
+  free(before);
+  free(mutated);
+  free(after);
+  (void)lf_destroy(&target);
+  (void)lf_destroy(&control);
+  if (okay == 0) {
+    return fail("snapshot-halt debt assertion: restore did not preserve the halted-idle continuation");
+  }
+  (void)puts("gabbaboy_source_snapshot_halt_debt: pre-vblank=halted-idle debt=zero repaired-debt=refused self-restore=exact result=pass");
   return 1;
 }
 
@@ -4041,6 +4406,10 @@ static int verify_snapshot_refusals(void) {
        SNAPSHOT_MUTATE_STOPPED_FLAG_CLEAR, LF_INVALID_ARGUMENT, 2U},
       {"instruction-debt", SNAPSHOT_MUTATE_INSTRUCTION_DEBT,
        LF_INVALID_ARGUMENT, 0U},
+      {"in-range-instruction-debt-running",
+       SNAPSHOT_MUTATE_IN_RANGE_INSTRUCTION_DEBT, LF_INVALID_ARGUMENT, 1U},
+      {"in-range-instruction-debt-stopped",
+       SNAPSHOT_MUTATE_IN_RANGE_INSTRUCTION_DEBT, LF_INVALID_ARGUMENT, 2U},
       {"cumulative-limit", SNAPSHOT_MUTATE_CUMULATIVE_FRAMES,
        LF_INVALID_ARGUMENT, 1U},
       {"frame-history", SNAPSHOT_MUTATE_FRAME_HISTORY,
@@ -4078,7 +4447,9 @@ static int verify_snapshot_refusals(void) {
   if (!okay) {
     return fail("snapshot-refusals assertion: generated selected fixtures were unavailable");
   }
-  if (!snapshot_test_vblank_stop_snapshot()) {
+  if (!snapshot_test_cleared_advance_flag_after_lockup() ||
+      !snapshot_test_halt_debt_canonicalization() ||
+      !snapshot_test_vblank_stop_snapshot()) {
     return EXIT_FAILURE;
   }
   /* The mutation is outside the executed diagnostic program and header. The

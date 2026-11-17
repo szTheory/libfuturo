@@ -838,21 +838,21 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_source_snapshot_replay PROPERTIES
     LABELS "gabbaboy-snapshot"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_snapshot_replay: capability=default,null unloaded=invalid frame=2,3 restore=continuation media-generation=changed-once,identical-stable result=pass"
+      "gabbaboy_source_snapshot_replay: capability=default,null unloaded=invalid frame=2,3 restore=continuation stop-ceiling=restorable media-generation=changed-once,identical-stable result=pass"
     TIMEOUT 30)
   add_required_consumer_test(gabbaboy_source_snapshot_capture
     gabbaboy_source_consumer --snapshot-capture)
   set_tests_properties(gabbaboy_source_snapshot_capture PROPERTIES
     LABELS "gabbaboy-snapshot"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_snapshot_capture: size=197880 native=197368 bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass"
+      "gabbaboy_source_snapshot_capture: size=197880 native=197368 preadvance=empty-and-imported-media-self-restore bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass"
     TIMEOUT 30)
   add_required_consumer_test(gabbaboy_source_snapshot_refusals
     gabbaboy_source_consumer --snapshot-refusals)
   set_tests_properties(gabbaboy_source_snapshot_refusals PROPERTIES
     LABELS "gabbaboy-snapshot"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_snapshot_refusals: vectors=44 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass"
+      "gabbaboy_source_snapshot_refusals: vectors=46 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass"
     TIMEOUT 30)
   add_test(NAME gabbaboy_source_snapshot_oracle_controls
     COMMAND "${CMAKE_COMMAND}"
