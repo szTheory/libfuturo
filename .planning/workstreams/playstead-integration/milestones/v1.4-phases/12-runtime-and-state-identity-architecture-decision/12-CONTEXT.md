@@ -1,7 +1,7 @@
 # Phase 12: Runtime and State-Identity Architecture Decision - Context
 
-**Gathered:** 2026-11-17  
-**Status:** Ready for planning  
+**Gathered:** 2026-11-17<br>
+**Status:** Ready for planning<br>
 **Source:** PRD Express Path (`.planning/workstreams/playstead-integration/REQUIREMENTS.md`) and the maintainer's authorization of the documented recommendation.
 
 <domain>

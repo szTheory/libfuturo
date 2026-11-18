@@ -1,7 +1,7 @@
 # Phase 12: Runtime and State-Identity Architecture Decision - Pattern Map
 
-**Mapped:** 2026-11-17  
-**Files analyzed:** 2 (the ADR and a recommended independent review record)  
+**Mapped:** 2026-11-17<br>
+**Files analyzed:** 2 (the ADR and a recommended independent review record)<br>
 **Analogs found:** 2 / 2
 
 ## File Classification
@@ -47,6 +47,6 @@ The context explicitly names `12-ADR.md`. It requires a reviewed ADR but does no
 
 ## Metadata
 
-**Analog search scope:** tracked `docs/bootstrap` files and archived `playstead-integration` v1.3 audit, qualification, and review records.  
-**Tracked analogs verified with:** `git ls-files`.  
+**Analog search scope:** tracked `docs/bootstrap` files and archived `playstead-integration` v1.3 audit, qualification, and review records.<br>
+**Tracked analogs verified with:** `git ls-files`.<br>
 **Pattern extraction date:** 2026-11-17
