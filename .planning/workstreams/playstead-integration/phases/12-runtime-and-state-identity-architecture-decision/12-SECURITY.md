@@ -27,7 +27,7 @@ created: "2026-11-17"
 | T-12-02 | Tampering | Existing runtime-owned save/snapshot records | medium | mitigate | v1.4 reads and writes no records, prohibits aliases/conversion, and requires source retention, fail-closed refusal, reopen/verify, and rollback for any separately authorized future converter. | closed for v1.4 scope |
 | T-12-SC | Supply chain | Phase 12 review artifacts | low | accept | The phase adds only Markdown artifacts and no packages, executable files, or dependency changes. | closed — below high block threshold |
 
-*Status: open · closed · closed — below the configured `high` threshold (non-blocking)*
+*Threat status: 3 total · 3 closed or accepted · 0 open (block threshold: `high`).*
 
 ## Accepted Risks Log
 
