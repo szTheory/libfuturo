@@ -1,6 +1,6 @@
 ---
 phase: 12-runtime-and-state-identity-architecture-decision
-verified: 2026-11-18T01:24:08Z
+verified: 2026-11-18T01:41:57.657Z
 status: passed
 score: 11/11 must-haves verified
 covered_files:
@@ -22,20 +22,23 @@ covered_digest: "v4:sha256:d92a91f4e5b067f2fa3c4b7a5d51a55683eda6357b7dbae956b48
 behavior_unverified: 0
 overrides_applied: 0
 re_verification:
-  previous_status: gaps_found
+  previous_status: passed
   previous_score: 11/11
-  gaps_closed:
-    - "The ADR directly links the v1.4 runtime-boundary research summary used to support the bounded LibFuturo evidence claims."
+  gaps_closed: []
   gaps_remaining: []
   regressions: []
+decision_coverage:
+  honored: 0
+  total: 0
+  not_honored: []
 ---
 
 # Phase 12: Runtime and State-Identity Architecture Decision Verification Report
 
 **Phase Goal:** A maintainer can decide whether and how Playstead should adopt LibFuturo without stranding existing mGBA saves or snapshots, and can identify the evidence and authority needed before implementation.
-**Verified:** 2026-11-18T01:24:08Z
+**Verified:** 2026-11-18T01:41:57.657Z
 **Status:** passed
-**Re-verification:** Yes — after closure of the direct research-link gap.
+**Re-verification:** Yes — against the completed Phase 12 state.
 
 ## Goal Achievement
 
@@ -112,7 +115,7 @@ Not applicable. The 14 edge probes are documentary dispositions, not executable 
 | HANDOFF-01 | 12-01, 12-02 | ✓ SATISFIED (documentary) | Authorized read-only source review, identity discovery, first workflow, and bounded installed-consumer evidence are named. |
 | SCOPE-01 | 12-01, 12-02 | ✓ SATISFIED (documentary) | Scope excludes Playstead inspection/edit, cutover, migration, live operation, and adoption claims. |
 
-The workstream requirements traceability table remains **Pending** for all nine IDs. This report records verification evidence only; it does not change any requirement or phase completion state.
+The current workstream requirements traceability table marks all nine IDs **Complete**. The roadmap marks Phase 12 complete, and `STATE.md` reports `status: completed`, 2/2 plans, and 100% progress. Both plan summaries were written before the final `phase.complete` update and contain historical “Pending final Phase 12 verification” wording. `STATE.md` also retains an older pending todo and verifier handoff in its continuity fields. These historical handoffs are superseded by the current completed status and this report; they are not current blockers. This report records verification evidence and does not alter those completion records.
 
 ## Documentary Checks
 
@@ -123,12 +126,20 @@ The workstream requirements traceability table remains **Pending** for all nine 
 | Research link | PASS | realpath and file existence checks resolve the ADR's relative target to the workstream research summary. |
 | Local Markdown links | PASS | All local targets in ADR and review resolve; GSD's exact-path probe does not recognize the relative-link forms. |
 | Phase commits | PASS, 2/2 | GSD validated documented task commits bc81225 and e34280e. |
-| Scope/status | PASS | Workstream state remains executing with Phase 12 at verification; requirements remain Pending. No state or requirement file was changed. |
+| Scope/status | PASS | Current roadmap and `state.json` mark Phase 12 complete; `REQUIREMENTS.md` marks all nine requirements complete; `STATE.md` reports completed/100%. Historical pending-verification and verifier-handoff text in the summaries/state continuity fields is superseded by these post-completion records. |
 | Anti-pattern scan | None found | No substantive placeholder, empty implementation, or unreferenced debt marker was found in the phase artifacts. |
+
+### Decision Coverage
+
+The canonical context-coverage check found no trackable decisions in `12-CONTEXT.md` (0/0; no decision coverage gap).
+
+### Test Quality Audit
+
+Not applicable. The plans assign no test files; this phase delivers documentary decisions and review evidence only. No product or runtime tests were run.
 
 ## Re-verification
 
-The previous report had one gap: a missing direct ADR link to the v1.4 runtime-boundary research summary. The current ADR diff adds that citation only. 12-REVIEW.md records that the target was independently checked and that the follow-up changes no claim, recommendation, or limitation. I confirmed the relative path resolves and the target supports the citation's synthesis statement. All prior truths, artifacts, and links passed regression checks; no new gaps or regressions were found.
+The prior verification passed 11/11 before `phase.complete` updated the workstream records. This run rechecked all roadmap criteria, plan truths, artifacts, links, and requirement coverage against the completed roadmap, requirements, and state. The earlier direct research-link gap remains closed: `12-REVIEW.md` records the resolved citation and confirms it changes no claim, recommendation, or limitation. All current truths and artifacts pass; no gaps or regressions were found. The completion records are preserved as authored and no Playstead checkout was inspected.
 
 ### Advisory (New Scope, Unevidenced)
 
@@ -140,9 +151,9 @@ None. All phase criteria are documentary and were checked against the ADR, requi
 
 ## Gaps Summary
 
-The sole prior key-link gap is closed. All 11 observable truths, five roadmap success criteria, nine requirements, and required artifacts are verified for this documentary phase. No future phase is listed in the active v1.4 roadmap to defer any item to. No requirements, roadmap completion marker, or phase state was changed. No Playstead checkout was inspected and no code/runtime tests or operations were run.
+All 11 observable truths, five roadmap success criteria, nine completed requirements, and required artifacts are verified for this documentary phase. The active v1.4 roadmap has no later phase to defer work to. `phase.complete` has already marked the phase and requirements complete; this report now reflects that state. No Playstead checkout was inspected, and no source, product/runtime tests, migration, release, or sibling-repository operations were run.
 
 ---
 
-_Verified: 2026-11-18T01:24:08Z_  
+_Verified: 2026-11-18T01:41:57.657Z_
 _Verifier: the agent (gsd-verifier)_
