@@ -1,6 +1,6 @@
 # ADR: Runtime and State-Identity Boundary for Playstead
 
-**Status:** Recommended; awaiting the independent claim-and-evidence review in Plan 12-02
+**Status:** Recommended; independently reviewed in [12-REVIEW.md](12-REVIEW.md)
 **Date:** 2026-11-17
 **Scope:** LibFuturo architecture decision only. This record does not authorize or describe a Playstead implementation.
 
