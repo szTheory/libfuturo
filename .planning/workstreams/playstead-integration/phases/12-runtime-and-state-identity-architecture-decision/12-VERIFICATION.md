@@ -1,12 +1,11 @@
 ---
 phase: 12-runtime-and-state-identity-architecture-decision
-verified: 2026-11-18T01:41:57.657Z
+verified: 2026-11-18T02:17:39Z
 status: passed
 score: 11/11 must-haves verified
 covered_files:
   - .planning/workstreams/playstead-integration/REQUIREMENTS.md
   - .planning/workstreams/playstead-integration/ROADMAP.md
-  - .planning/workstreams/playstead-integration/STATE.md
   - .planning/workstreams/playstead-integration/milestones/v1.3-phases/11-relocated-installed-snapshot-qualification/11-QUALIFICATION.md
   - .planning/workstreams/playstead-integration/phases/12-runtime-and-state-identity-architecture-decision/12-01-PLAN.md
   - .planning/workstreams/playstead-integration/phases/12-runtime-and-state-identity-architecture-decision/12-01-SUMMARY.md
@@ -18,7 +17,7 @@ covered_files:
   - .planning/workstreams/playstead-integration/phases/12-runtime-and-state-identity-architecture-decision/12-VALIDATION.md
   - .planning/workstreams/playstead-integration/research/v1.4-runtime-boundary/SUMMARY.md
   - docs/bootstrap/architecture.md
-covered_digest: "v4:sha256:d92a91f4e5b067f2fa3c4b7a5d51a55683eda6357b7dbae956b48d85e22af35b"
+covered_digest: "v4:sha256:bf0da6cf5567473208fc1c5d03b00a53c09dcc8e6bee8865841552077dce6d1f"
 behavior_unverified: 0
 overrides_applied: 0
 re_verification:
@@ -36,7 +35,7 @@ decision_coverage:
 # Phase 12: Runtime and State-Identity Architecture Decision Verification Report
 
 **Phase Goal:** A maintainer can decide whether and how Playstead should adopt LibFuturo without stranding existing mGBA saves or snapshots, and can identify the evidence and authority needed before implementation.
-**Verified:** 2026-11-18T01:41:57.657Z
+**Verified:** 2026-11-18T01:58:32Z
 **Status:** passed
 **Re-verification:** Yes — against the completed Phase 12 state.
 
@@ -56,7 +55,7 @@ decision_coverage:
 | 8 | In-scope findings are corrected and rechecked; unsupported or future-dependent facts remain explicit unknowns or gates. | ✓ VERIFIED | Review follow-up independently confirms the research-summary link resolves and says it changes no claim, recommendation, or limitation. It records zero substantive findings and preserves future unknowns. |
 | 9 | The review identifies scope and reviewed files, records requirement evidence/limitations and dispositions, and says no Playstead checkout was inspected and adoption is not qualified. | ✓ VERIFIED | Review scope and exact-file list, requirement and findings tables, and remaining limits state the review boundary and no-inspection/no-qualification result. |
 | 10 | All 14 surfaced spec-less edge probes map to a documentary criterion or remain flagged, scope-bounded assumptions. | ✓ VERIFIED | The review contains 14 individual dispositions and retains unclassified probes as flagged assumptions; it invents no runtime semantics. |
-| 11 | Every security disposition has evidence and rationale, no high-severity item remains open, and ASVS Level 1 is not represented as certification. | ✓ VERIFIED | 12-SECURITY.md and the review disposition table cover T-12-01, T-12-02, and T-12-SC; both limit ASVS Level 1 to a control taxonomy. |
+| 11 | Every security disposition has evidence and rationale, no high-severity item remains open, and ASVS Level 1 is not represented as certification. | ✓ VERIFIED | The threat register, corrected summary, and 2026-11-18 audit in `12-SECURITY.md` report three closed or accepted and zero open; `12-REVIEW.md` records evidence/rationale for all three and limits ASVS Level 1 to a control taxonomy. |
 
 **Score:** 11/11 truths verified (0 present, behavior-unverified).
 
@@ -76,8 +75,8 @@ decision_coverage:
 |---|---|---|---|
 | 12-ADR.md | Decision, alternatives, evidence limits, identities, trust boundary, migration policy, and implementation gates | ✓ VERIFIED | Substantive and contains all eight required sections. GSD verify.artifacts passed for Plan 12-01. |
 | 12-REVIEW.md | Independent claim/evidence review, requirement and success-criteria coverage, probe/security dispositions, and limits | ✓ VERIFIED | Substantive with all required coverage tables. GSD verify.artifacts passed for Plan 12-02. |
-| 12-SECURITY.md | Documentary threat dispositions | ✓ VERIFIED | All three threat dispositions have rationale; no unresolved high-severity item. |
-| 12-VALIDATION.md | Validation scope and documentary-check limits | ✓ VERIFIED | Separates structural checks from documentary judgment and states product behavior checks are not applicable. |
+| 12-SECURITY.md | Documentary threat dispositions | ✓ VERIFIED | Frontmatter says verified/zero open; the threat table and corrected summary report 3 closed or accepted, 0 open. The 2026-11-18 audit confirms the same counts. |
+| 12-VALIDATION.md | Validation scope and documentary-check limits | ✓ VERIFIED | Separates structural checks from semantic review and states product tests are not applicable; the 2026-11-18 audit reports 0 gaps, 0 resolved, 0 escalated. |
 
 ## Key Link Verification
 
@@ -115,19 +114,22 @@ Not applicable. The 14 edge probes are documentary dispositions, not executable 
 | HANDOFF-01 | 12-01, 12-02 | ✓ SATISFIED (documentary) | Authorized read-only source review, identity discovery, first workflow, and bounded installed-consumer evidence are named. |
 | SCOPE-01 | 12-01, 12-02 | ✓ SATISFIED (documentary) | Scope excludes Playstead inspection/edit, cutover, migration, live operation, and adoption claims. |
 
-The current workstream requirements traceability table marks all nine IDs **Complete**. The roadmap marks Phase 12 complete, and `STATE.md` reports `status: completed`, 2/2 plans, and 100% progress. Both plan summaries were written before the final `phase.complete` update and contain historical “Pending final Phase 12 verification” wording. `STATE.md` also retains an older pending todo and verifier handoff in its continuity fields. These historical handoffs are superseded by the current completed status and this report; they are not current blockers. This report records verification evidence and does not alter those completion records.
+The workstream requirements traceability table marks all nine IDs **Complete**; `ROADMAP.md` marks Phase 12 complete with 2/2 plans; and the latest `12-02-SUMMARY.md` lists all nine IDs under `requirements-completed` and records the completed-verification handoff. The earlier `12-01-SUMMARY.md` predates Plan 12-02 and its pending-work wording is historical.
+
+`STATE.md` now reports Phase 12 complete, with 2/2 plans and 100% progress. Its session-continuity section still contains the historical verifier handoff from before this refresh; the phase completion fields and this report supersede that handoff. The milestone audit and archive are the next workstream actions. This verification does not edit state files.
 
 ## Documentary Checks
 
 | Check | Result | Evidence and limit |
 |---|---|---|
 | Plan artifacts | PASS, 2/2 | GSD verify.artifacts passed for ADR and review artifacts. |
-| Plan structure checks | PASS, 3/3 | Re-ran the eight ADR-heading check and both review checks (nine requirement IDs; six required sections). |
+| Plan structure checks | PASS, 3/3 | Re-ran the eight ADR-heading check and both review checks (nine requirement IDs; six required sections). Also confirmed all 14 probe dispositions and five criteria are present. |
 | Research link | PASS | realpath and file existence checks resolve the ADR's relative target to the workstream research summary. |
 | Local Markdown links | PASS | All local targets in ADR and review resolve; GSD's exact-path probe does not recognize the relative-link forms. |
 | Phase commits | PASS, 2/2 | GSD validated documented task commits bc81225 and e34280e. |
-| Scope/status | PASS | Current roadmap and `state.json` mark Phase 12 complete; `REQUIREMENTS.md` marks all nine requirements complete; `STATE.md` reports completed/100%. Historical pending-verification and verifier-handoff text in the summaries/state continuity fields is superseded by these post-completion records. |
-| Anti-pattern scan | None found | No substantive placeholder, empty implementation, or unreferenced debt marker was found in the phase artifacts. |
+| Scope/status | PASS | `ROADMAP.md`, `REQUIREMENTS.md`, and `STATE.md` mark the phase and nine requirements complete. The legacy verifier handoff in `STATE.md` is historical; the milestone audit and archive are next. |
+| Audit trails | PASS | Validation reports 0 gaps, 0 resolved, and 0 escalated. Security reports 3 closed or accepted and 0 open; the prior contradictory summary line is corrected. |
+| Anti-pattern scan | None found | No placeholder, empty implementation, or unreferenced debt marker was found in the phase artifacts. |
 
 ### Decision Coverage
 
@@ -139,7 +141,7 @@ Not applicable. The plans assign no test files; this phase delivers documentary 
 
 ## Re-verification
 
-The prior verification passed 11/11 before `phase.complete` updated the workstream records. This run rechecked all roadmap criteria, plan truths, artifacts, links, and requirement coverage against the completed roadmap, requirements, and state. The earlier direct research-link gap remains closed: `12-REVIEW.md` records the resolved citation and confirms it changes no claim, recommendation, or limitation. All current truths and artifacts pass; no gaps or regressions were found. The completion records are preserved as authored and no Playstead checkout was inspected.
+The previous verification passed 11/11 and had no `gaps:` section. This full pass re-established all 11 truths, five roadmap criteria, both plan artifacts, three declared key links, nine requirements, source citations, and scope limits against the final ADR, review, qualification, workstream records, and refreshed audit trails. The previously disputed research citation resolves and is supported by the research summary. The security status is now internally consistent at 3 closed or accepted and 0 open; validation reports no gaps. No goal-level gap or regression was found. `STATE.md` is complete; the remaining old verifier handoff is superseded by the completed status. No Playstead checkout was inspected.
 
 ### Advisory (New Scope, Unevidenced)
 
@@ -151,9 +153,9 @@ None. All phase criteria are documentary and were checked against the ADR, requi
 
 ## Gaps Summary
 
-All 11 observable truths, five roadmap success criteria, nine completed requirements, and required artifacts are verified for this documentary phase. The active v1.4 roadmap has no later phase to defer work to. `phase.complete` has already marked the phase and requirements complete; this report now reflects that state. No Playstead checkout was inspected, and no source, product/runtime tests, migration, release, or sibling-repository operations were run.
+All 11 observable truths, five roadmap success criteria, nine completed requirements, and required artifacts are verified for this documentation-only phase. The active v1.4 roadmap has no later phase to defer work to. Phase 12 is complete; the milestone audit and archive remain. No user decision is needed. No Playstead checkout was inspected, and no product/runtime tests, migration, release, or sibling-repository operations were performed.
 
 ---
 
-_Verified: 2026-11-18T01:41:57.657Z_
+_Verified: 2026-11-18T02:17:39Z_
 _Verifier: the agent (gsd-verifier)_
