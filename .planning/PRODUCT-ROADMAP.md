@@ -128,15 +128,15 @@ The optional/default-off GabbaBoy DMG profile now qualifies one generated MBC1 t
 
 The optional/default-off GabbaBoy DMG profile now qualifies one generated MBC5 type `$1B` cartridge with 8 KiB battery RAM through the existing public media-copy/import API. A host-owned save record restores before guest execution in a fresh process; malformed records and failed replacement preserve the previous complete record. The exact-source source and relocated-installed consumer routes passed on local macOS arm64. The audit passed all eleven requirements and records one narrow validator-inventory traceability warning, with no product or integration blocker. No software release, tag, or publication was produced. See the [v1.3 audit](workstreams/gabbaboy/milestones/v1.3-MILESTONE-AUDIT.md), [archived requirements](workstreams/gabbaboy/milestones/v1.3-REQUIREMENTS.md), and [archived roadmap](workstreams/gabbaboy/milestones/v1.3-ROADMAP.md).
 
+## Delivered — Playstead Runtime Integration Architecture Decision (OpenGSD v1.4, Phase 12)
+
+Completed 2026-11-17 as a decision-only milestone. The ADR recommends preserving existing mGBA sessions and records; any future LibFuturo runtime should be an explicit, separate choice for selected new sessions with independent runtime, save, and snapshot identities. It distinguishes trusted in-process linking from a supervised worker, rejects automatic mGBA conversion, and records the evidence and authority required before implementation. Phase 12 passed all nine requirements and the milestone audit found no in-scope gaps. No Playstead checkout was inspected or edited; no cutover, migration, software release, product tag, or publication occurred. See the [v1.4 audit](workstreams/playstead-integration/milestones/v1.4-MILESTONE-AUDIT.md), [archive](workstreams/playstead-integration/milestones/v1.4-ROADMAP.md), and [ADR](workstreams/playstead-integration/milestones/v1.4-phases/12-runtime-and-state-identity-architecture-decision/12-ADR.md).
+
+### Playstead next-milestone entry condition
+
+A follow-on implementation milestone has not been selected. It first requires separate maintainer authorization for a read-only review of the current Playstead source and data model. Until then, do not inspect or edit that sibling repository or infer its runtime and persistence details.
+
 ## Immediate
-
-### Playstead v1.4 — Runtime Integration Architecture Decision — active
-
-The v1.3 SDK capability is now qualified through source and relocated installed consumers for the exact generated GabbaBoy DMG MBC1 32 KiB ROM / 8 KiB SRAM / no-RTC tuple. The final canonical route passed CTest 82/82 and required-results 95/95; the installed report records 33/33 cases, all six snapshot cases, and checkout/build/staging denial. The source and installed results bind source commit `48006ffc7f894d433a8b6ef4d735463456deaaf7` plus fingerprint `sha256:cd824cd3f5726965e5fe27633ace3bbfa9b3296749020b2da078370bbeba30fa`; later docs/CheckContract commit `4505aed9d3e21395c9cb843e9a9325ff665d167e` is not the executed source commit. See the [v1.3 audit](workstreams/playstead-integration/milestones/v1.3-MILESTONE-AUDIT.md) and [qualification record](workstreams/playstead-integration/milestones/v1.3-phases/11-relocated-installed-snapshot-qualification/11-QUALIFICATION.md).
-
-v1.3 qualified the SDK capability through source and relocated installed consumers for the exact generated GabbaBoy DMG MBC1 tuple. Its audit passed 12/12 requirements, 3/3 phases, 4/4 integration seams, and 3/3 end-to-end flows. See the [v1.3 audit](workstreams/playstead-integration/milestones/v1.3-MILESTONE-AUDIT.md) and [archived roadmap](workstreams/playstead-integration/milestones/v1.3-ROADMAP.md).
-
-v1.4 is now scoped to decide the runtime/process and state-identity model: retain mGBA as the existing runtime, add a LibFuturo route for selected new sessions, or consider a future migration. The milestone must preserve the distinction between emulator save formats and runtime identity. It does not authorize a runtime cutover, migration implementation, or Playstead-repository edits. Those require a later explicit decision and project boundary authorization.
 
 ### GabbaBoy v1.4 — CGB Profile Current-Baseline Requalification — completed 2026-11-15
 

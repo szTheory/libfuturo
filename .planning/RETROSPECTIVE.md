@@ -370,6 +370,39 @@
 - The final source gate passed source 50/50, default-off 1/1, API 8 9/9, and fresh-process 10/10. The canonical route passed 82/82 CTests and 95/95 required results; the installed suite passed 33/33 cases, including all six snapshot cases and three-path denial.
 - No dependency, hosted run, release, tag, publication, hardware, or sibling-repository operation was added.
 
+## Milestone: v1.4 — Playstead Runtime Integration Architecture Decision
+
+**Completed:** 2026-11-17 (OpenGSD planning milestone; no software release)
+**Phases:** 1 | **Plans:** 2 | **Tasks:** 2 | **Sessions:** not tracked
+
+### What Was Built
+- A reviewed ADR comparing mGBA-only, an explicit LibFuturo runtime for selected new sessions, and future replacement or migration.
+- Clear runtime, save, snapshot, process-trust, migration, and implementation-handoff boundaries that preserve existing mGBA records.
+
+### What Worked
+- The ADR separated verified SDK evidence from inference and Playstead-specific unknowns without inspecting the sibling checkout.
+- Independent claim-to-source review found no substantive findings; all nine requirements and five success criteria passed.
+- The inherited pre-close item was closed with later installed-consumer evidence and a targeted Markdown fix, then the audit scan returned clean without acknowledging debt.
+
+### What Was Inefficient
+- The closeout initially treated a required archive/commit step as a handoff boundary. The maintainer clarified that authorized work includes the full archive, roadmap/state updates, commits, and next-milestone evaluation; pause only at a real authority or scope gate.
+- The milestone aggregator counted one task even though each of the two plan summaries records one task. The milestone log was corrected to the evidence-backed total of two.
+
+### Patterns Established
+- For decision-only milestones, verify the claim-to-evidence mapping and decision boundaries; runtime tests do not apply when no product behavior is delivered.
+- Resolve inherited deferred items using later exact evidence and explicit status markers; do not treat the acknowledgement path as a substitute for resolution.
+- Keep required sibling-repository review authority explicit and separate from SDK or planning approvals.
+
+### Key Lessons
+1. A milestone closeout continues through archival, safety commits, state and rolling-roadmap updates, and selection of the next action; a commit is not a workflow boundary.
+2. Keep architecture recommendations bounded by verified evidence and record unknown implementation details as unknown.
+3. Stop before a sibling-repository review when the project requires separate authorization, and identify that exact authority action as the next handoff.
+
+### Cost Observations
+- Model mix and sessions: not tracked.
+- No product tests or runtime checks applied; the phase was documentation-only. The archived verifier passed all nine requirements; the separate v1.3 closeout scan returned zero open items after resolving its inherited deferred entry.
+- No dependency, hosted run, release, tag, publication, or Playstead-repository operation was added.
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -386,6 +419,7 @@
 | v1.5 | Not tracked | 1 | Extended the exact-profile snapshot proof to battery restore, guest media generation, and recoverable host save revisions. |
 | v1.9 (browser-host) | Not tracked | 3 | Added a relocated Muhtari API 8 browser consumer with pinned Chromium and a real host route; software release remains separate. |
 | v2.0 (browser-host) | Not tracked | 2 | Added same-origin IndexedDB battery persistence and exact reload/restore qualification through the installed browser consumer. |
+| v1.4 (playstead-integration) | Not tracked | 1 | Recorded a reviewed runtime/state-identity decision while preserving mGBA records and the separate authorization needed for implementation discovery. |
 
 ### Cumulative Quality
 
@@ -399,6 +433,7 @@
 | v1.3 (playstead-integration) | 82 passed | 12/12 complete for the exact generated DMG MBC1 SDK route | No new dependency; reused the existing GabbaBoy pin and installed-consumer pipeline. |
 | v1.5 | 35 passed | 7/7 complete for the exact generated MMC1 fixture route | No new dependency; reused the existing Nesturbator pin and relocation pipeline. |
 | v2.0 (browser-host) | 8 browser scenarios | 6/6 complete for the pinned Muhtari/API 8 route | No new dependency; reused the installed consumer and pinned browser. |
+| v1.4 (playstead-integration) | Not applicable — decision-only phase | 9/9 complete | No product or runtime dependency added. |
 
 ### Top Lessons (Verified Across Milestones)
 
@@ -407,3 +442,4 @@
 - Ensure every required validator is wired into the canonical route and appears in its structured result evidence.
 - Bind machine snapshots to a defined instance and load session, and prove their effects with literal continuation and refusal controls.
 - Keep restored guest media generation distinct from the host's durable-save revision and acknowledgment; test failed and successful replacement commits through the public consumer.
+- Continue authorized milestone work through its archive and next-candidate evaluation; treat source-review authority as a real boundary, not the commit count.

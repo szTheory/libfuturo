@@ -2,40 +2,36 @@
 gsd_state_version: "1.0"
 milestone: v1.4
 milestone_name: Playstead Runtime Integration Architecture Decision
-current_phase: 12
-current_plan: Not started
-status: completed
+status: Awaiting next milestone
 stopped_at: Phase 12 complete — all phases complete
-last_updated: "2026-11-18T02:18:48.427Z"
+last_updated: "2026-11-18T02:40:38Z"
 last_activity: 2026-11-17
-last_activity_desc: Phase 12 complete
-state_head: 3e9f6ea21aed76df4cc44e9b5096f91004b0540b
+last_activity_desc: Milestone v1.4 completed and archived
+state_head: 65e5dbe4f8fcca6bb47ff876045b4ca44271207c
 progress:
   total_phases: 1
   completed_phases: 1
   total_plans: 2
   completed_plans: 2
   percent: 100
+current_phase: 12
 ---
 
 # Project State
 
 ## Project Reference
 
-See: [PROJECT.md](../../PROJECT.md), the completed [v1.3 roadmap](milestones/v1.3-ROADMAP.md), [requirements](milestones/v1.3-REQUIREMENTS.md), [audit](milestones/v1.3-MILESTONE-AUDIT.md), and [current roadmap](ROADMAP.md).
+See: [PROJECT.md](../../PROJECT.md), the completed [v1.4 roadmap](milestones/v1.4-ROADMAP.md), [requirements](milestones/v1.4-REQUIREMENTS.md), [audit](milestones/v1.4-MILESTONE-AUDIT.md), and [current roadmap](ROADMAP.md). The completed v1.3 records remain in [its archive](milestones/v1.3-ROADMAP.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 12 — Runtime and State-Identity Architecture Decision
+**Current focus:** v1.4 is archived. The next Playstead milestone requires separately authorized read-only source review.
 
 ## Current Position
 
-Phase: 12
-Current Plan: Not started
-Total Plans in Phase: 2
-Plan: 1 of 2
-Status: All phases complete
-Last activity: 2026-11-17 — Phase 12 complete
-
+Phase: Milestone v1.4 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-17 — Milestone v1.4 completed and archived
 
 ## Performance Metrics
 
@@ -63,7 +59,7 @@ Last activity: 2026-11-17 — Phase 12 complete
 ### Decisions
 
 - v1.4 is one decision-only Phase 12. It preserves existing mGBA runtime/save/snapshot identities and evaluates an explicitly selected additive LibFuturo route; no Playstead cutover, migration, sibling-repository inspection, or write is in scope.
-- All nine v1.4 requirements map exactly once to Phase 12. The ADR must distinguish the trusted in-process model from a worker process and specify future implementation evidence and authority.
+- All nine v1.4 requirements mapped exactly once to Phase 12. The ADR distinguishes the trusted in-process model from a worker process and specifies future implementation evidence and authority.
 
 - Approved scope is one generated GabbaBoy DMG MBC1 type `$03` tuple: 32 KiB ROM, 8 KiB battery RAM, no RTC; `gabbaboy-dmg-v1` / `gabbaboy-dmg-default`.
 - Exact identity and mutation-safe refusals precede the source fresh-process R2/R3 journey, then independent relocated installed proof and public support guidance. All 12 requirements have one phase owner.
@@ -89,12 +85,12 @@ Last activity: 2026-11-17 — Phase 12 complete
 
 ### Pending Todos
 
-- Execute Phase 12 plans 12-01 and 12-02 in order, preserving the no-cutover/no-Playstead-inspection boundary.
+None. A follow-on Playstead milestone cannot be scoped until the maintainer authorizes a read-only review of the current Playstead source and data model.
 
 ### Blockers/Concerns
 
 - v1.3 is complete for the exact generated GabbaBoy DMG MBC1 route on local Darwin/arm64. The final source and canonical reports bind source commit `48006ffc7f894d433a8b6ef4d735463456deaaf7` plus fingerprint `sha256:cd824cd3f5726965e5fe27633ace3bbfa9b3296749020b2da078370bbeba30fa`; later docs/CheckContract commit `4505aed9d3e21395c9cb843e9a9325ff665d167e` is not the executed source commit. See the archived [qualification](milestones/v1.3-phases/11-relocated-installed-snapshot-qualification/11-QUALIFICATION.md), [verification](milestones/v1.3-phases/11-relocated-installed-snapshot-qualification/11-VERIFICATION.md), and [audit](milestones/v1.3-MILESTONE-AUDIT.md).
-- v1.4 is decision-only. The existing Playstead runtime has not been re-inspected for this milestone; do not infer implementation details beyond the archived project context. No cutover, mGBA-state migration, Playstead-repository edit, or change to its process/trust boundary is authorized by the SDK qualification. Existing NES receipt, hosted-source, Firefox, and macOS release gates remain owned by their workstreams.
+- v1.4 is complete and archived as a decision-only milestone. The existing Playstead runtime was not re-inspected; do not infer implementation details beyond the archived context. No cutover, mGBA-state migration, Playstead-repository edit, or change to its process/trust boundary was authorized. A future Playstead implementation milestone requires explicit authorization for read-only source/data-model review first. NES receipt, hosted-source, Firefox, and macOS release gates remain owned by their workstreams.
 
 ## Deferred Items
 
@@ -102,12 +98,12 @@ Runtime cutover, Playstead-repository implementation, mGBA-to-GabbaBoy state con
 
 ## Session Continuity
 
-Last session: 2026-11-18T01:02:24.445Z
-Stopped at: Phase 12 complete — all phases complete
+Last session: 2026-11-18T02:40:38Z
+Stopped at: v1.4 archived; next Playstead milestone awaits read-only source-review authorization
 Resume file: None
-Next actor: GSD verifier — check Phase 12 goal, requirements, and success criteria.
+Next actor: Maintainer — authorize read-only Playstead source/data-model review, or select another in-scope workstream.
 
 ## Operator Next Steps
 
-- v1.4 is decision-only. Do not begin runtime implementation, inspect a local Playstead checkout, or edit the Playstead repository as part of its discovery, planning, or execution.
-- Next command: `$gsd-execute-phase 12 --ws playstead-integration` resumes at verification without rerunning summarized plans.
+
+- After the required read-only source-review authorization, run `$gsd-new-milestone --ws playstead-integration` to scope the next Playstead milestone. This does not grant repository write or runtime-operation authority.

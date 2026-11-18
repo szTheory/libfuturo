@@ -16,9 +16,9 @@ status: clean
 
 # Phase 06: Code Review Report
 
-**Reviewed:** 2026-11-17T18:43:59Z  
-**Depth:** standard  
-**Files Reviewed:** 1  
+**Reviewed:** 2026-11-17T18:43:59Z<br>
+**Depth:** standard<br>
+**Files Reviewed:** 1<br>
 **Status:** clean
 
 ## Summary
@@ -47,6 +47,6 @@ script.
 
 ---
 
-_Reviewed: 2026-11-17T18:43:59Z_  
-_Reviewer: the agent (gsd-code-reviewer)_  
+_Reviewed: 2026-11-17T18:43:59Z_<br>
+_Reviewer: the agent (gsd-code-reviewer)_<br>
 _Depth: standard_

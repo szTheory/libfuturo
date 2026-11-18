@@ -82,7 +82,7 @@ re_verification:
 
 **Phase Goal:** A LibFuturo host can preserve and restore the selected generated native-CGB MBC5 cartridge's progress across processes through the public source and relocated installed package, while invalid media and failed save replacement preserve the guest and prior save.
 
-**Verified:** 2026-11-17T19:08:01Z  
+**Verified:** 2026-11-17T19:08:01Z<br>
 **Status:** passed — all five roadmap truths and all eleven v1.5 requirements are verified against the corrected current-source evidence.
 
 ## Re-verification scope
@@ -203,10 +203,14 @@ None. The acceptance behavior has agent-run exact-source evidence on the selecte
 
 No remaining Phase 06 roadmap truth or v1.5 requirement gap was found. The previously stale current-source report is refreshed against the corrected exact-source qualification. The older 06-05 attempt remains failed and incomplete by design, with its API 8 route unrun on that old fingerprint; the later 06-06 record independently supplies passing current-source canonical and API 8 evidence. This report does not turn the failed 06-05 attempt into a pass, create a 06-05 summary, or authorize another route.
 
-The verifier report itself is now current, but the workstream's GSD implementation-complete state may remain false because Plan 06-05 has no summary. Keep that plan-history boundary visible; do not treat it as a reason to repeat qualification.
+At the time of this refresh, the verifier report matched the then-current source. The workstream's GSD implementation-complete state may still remain false because Plan 06-05 has no summary. Keep that plan-history boundary visible; do not treat it as a reason to repeat qualification.
 
 ---
 
-_Verified: 2026-11-17T19:08:01Z_  
+_Verified: 2026-11-17T19:08:01Z_<br>
 _Verifier: the agent (gsd-verifier)_
+
+## Subsequent Freshness Check
+
+On 2026-11-18, GSD's `verification.status` query reported this archived report as stale because covered shared source files changed after the verification timestamp. The qualification evidence above remains bound to build-input fingerprint `sha256:25793e06f72350401d75bf0629ca7b4d2f2873be02f32f61479b746b2f25254d`; it does not qualify those later edits. No new GabbaBoy route was run during the Playstead v1.4 closeout.
 

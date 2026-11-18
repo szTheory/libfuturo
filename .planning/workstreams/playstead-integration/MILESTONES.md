@@ -1,5 +1,15 @@
 # Milestones
 
+## v1.4 Playstead Runtime Integration Architecture Decision (Shipped: 2026-11-17)
+
+**Phases completed:** 1 phase, 2 plans, 2 tasks
+
+**Key accomplishments:**
+- The Phase 12 ADR records a conditional additive-runtime recommendation while preserving mGBA records and the unresolved Playstead implementation facts.
+- The runtime and state-identity ADR now has an independent, source-grounded review with no substantive findings and all Playstead-specific unknowns preserved.
+
+---
+
 ## v1.3 Playstead GB/MBC1 Snapshot Readiness (Shipped: 2026-11-17)
 
 **Phases completed:** 3 phases, 8 plans, 13 tasks

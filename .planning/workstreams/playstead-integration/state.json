@@ -10,9 +10,9 @@
     }
   ],
   "next": {
-    "command": "$gsd-new-milestone",
-    "label": "Start a new milestone",
-    "reason": "All phases complete — start a new milestone"
+    "command": "$gsd-new-milestone --ws playstead-integration",
+    "label": "Scope next Playstead milestone",
+    "reason": "v1.4 is archived; read-only Playstead source/data-model review requires separate maintainer authorization before implementation scope is planned."
   },
-  "updated_at": "2026-11-18T02:18:48.436Z"
+  "updated_at": "2026-11-18T02:40:38Z"
 }
