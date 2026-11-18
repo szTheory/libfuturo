@@ -32,10 +32,10 @@ Phase numbering continues after Phase 11; use `--ws playstead-integration` for e
   3. The ADR distinguishes trusted in-process linking from a worker process and states what isolation is and is not provided; any proposed worker lists the required OS policy, IPC, lifecycle, and failure evidence.
   4. The migration policy forbids automatic conversion and explains the source-preservation, fail-closed refusal, reopen-and-verify, and rollback evidence required before a later converter could be selected.
   5. The implementation handoff names the authorized read-only Playstead source review, exact mGBA/runtime identities, first user workflow, and bounded consumer evidence still needed; v1.4 itself contains no Playstead edit, cutover, migration, or adoption claim.
-**Plans**: 0/2 plans complete
+**Plans**: 1/2 plans executed
 
 **Wave 1**
-- [ ] 12-01-PLAN.md — Runtime and state-identity decision
+- [x] 12-01-PLAN.md — Runtime and state-identity decision
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 12-02-PLAN.md — Independent ADR review
@@ -46,7 +46,7 @@ Phase numbering continues after Phase 11; use `--ws playstead-integration` for e
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 12. Runtime and State-Identity Architecture Decision | 0/2 | Ready to execute | - |
+| 12. Runtime and State-Identity Architecture Decision | 1/2 | Ready to execute | - |
 
 **Coverage:** All nine v1.4 requirements map exactly once to Phase 12. The completed v1.3 evidence remains in the [milestone archive](milestones/v1.3-ROADMAP.md).
 
