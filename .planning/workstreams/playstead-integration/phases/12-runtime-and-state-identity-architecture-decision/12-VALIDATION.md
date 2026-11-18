@@ -13,7 +13,7 @@ created: "2026-11-17"
 
 ## Validation Scope
 
-Phase 12 produces an ADR and an independent claim/evidence review. It adds no product code, executable behavior, or runtime operation. Therefore, executable behavior coverage is **not applicable** to this phase. All nine requirements concern the accuracy and bounds of documentary claims; semantic acceptance is human-review-only. The independent review reports all nine requirements covered and zero substantive findings, while the final GSD Phase 12 verification remains a separate pending record.
+Phase 12 produces an ADR and an independent claim/evidence review. It adds no product code, executable behavior, or runtime operation. Therefore, executable behavior coverage is **not applicable** to this phase. All nine requirements concern the accuracy and bounds of documentary claims; semantic acceptance is human-review-only. The independent review reports all nine requirements covered and zero substantive findings. The final GSD Phase 12 verification passed 11/11 observable truths and marked all nine requirements complete; see `12-VERIFICATION.md`.
 
 The structural commands below establish that expected headings and requirement identifiers appear in the documents. They do not prove that the claims are correct, that their evidence is sufficient, or that any future Playstead behavior meets them. Those judgments are documented in `12-REVIEW.md` and remain limited to the cited LibFuturo evidence.
 
@@ -54,7 +54,7 @@ The structural commands below establish that expected headings and requirement i
 | 12-01-01 / 12-02-01 | HANDOFF-01 | Pass: separately authorized source review, identity discovery, first workflow, and bounded installed-consumer evidence are reviewed. | Checks A and B are structural only. | N/A — the handoff describes future evidence, not implemented behavior. |
 | 12-01-01 / 12-02-01 | SCOPE-01 | Pass: the documentation-only boundary and absence of Playstead changes or adoption claims are reviewed. | Check B checks the requirement ID's presence, not whether work stayed within scope; the review records the no-checkout-inspection boundary. | N/A — no Playstead runtime work is in scope. |
 
-`12-01-SUMMARY.md` and `12-02-SUMMARY.md` report the listed checks as passed. This validation record did not rerun them. The requirement results above are the independent review's documentary judgments, not automated test results; the requirements remain pending the separate final phase verification as recorded in `12-02-SUMMARY.md`.
+`12-01-SUMMARY.md` and `12-02-SUMMARY.md` report the listed checks as passed. This validation record did not rerun them. The requirement results above are the independent review's documentary judgments, not automated test results. `12-02-SUMMARY.md` now records all nine requirements as complete, consistent with the final phase verification.
 
 ## Automated Document Checks Reported Passed
 
@@ -112,7 +112,7 @@ The comparative recommendation, evidence limits, unknown Playstead facts, identi
 - [x] No watch-mode flags; document checks complete in under one second locally.
 - [ ] `nyquist_compliant: true` — intentionally false because semantic acceptance is manual-only and no product behavior is implemented.
 
-**Approval:** Validated as a documentary phase; executable behavior coverage is not applicable. The separate GSD goal-backward verification is pending.
+**Approval:** Validated as a documentary phase; executable behavior coverage is not applicable. The separate GSD goal-backward verification passed and is recorded in `12-VERIFICATION.md`.
 
 ## Remaining Validation Limits
 
@@ -120,4 +120,12 @@ The comparative recommendation, evidence limits, unknown Playstead facts, identi
 - No source, runtime, migration, release, or sibling-repository tests or operations were run.
 - The advisory source-code review hook found no reviewable source changes; its output path was not run because this phase already uses `12-REVIEW.md` for the required independent ADR evidence review.
 - The exact v1.3 LibFuturo evidence remains limited to the generated GabbaBoy DMG MBC1 route and local Darwin/arm64 qualification described in `12-REVIEW.md`; it does not establish mGBA interchange or Playstead behavior.
-- The separate GSD Phase 12 verification/audit remains pending; this file does not mark requirements or phase completion.
+- This file records validation coverage only. Phase completion is recorded in the workstream roadmap/state, and the goal-backward verification is recorded in `12-VERIFICATION.md`.
+
+## Validation Audit 2026-11-18
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |

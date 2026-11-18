@@ -49,3 +49,11 @@ created: "2026-11-17"
 - [x] `status: verified` set in frontmatter.
 
 **Approval:** Verified for the documentation-only Phase 12 scope on 2026-11-17. Any future converter, runtime writer, worker process, or Playstead implementation requires a fresh threat review and separately authorized scope.
+
+## Security Audit 2026-11-18
+
+| Metric | Count |
+|---|---|
+| Threats found | 3 |
+| Closed | 3 |
+| Open | 0 |

@@ -28,7 +28,16 @@ key-files:
 key-decisions:
   - "The ADR's substantive evidence and recommendation required no correction; its status now links the completed independent review."
   - "Keep Playstead-specific runtime, mGBA build, record model, and entry-point facts unknown pending separate read-only authorization."
-requirements-completed: []
+requirements-completed:
+  - ARCH-01
+  - ARCH-02
+  - IDENTITY-01
+  - IDENTITY-02
+  - IDENTITY-03
+  - TRUST-01
+  - MIGRATION-01
+  - HANDOFF-01
+  - SCOPE-01
 duration: about 10 minutes
 completed: 2026-11-17
 status: complete
@@ -56,15 +65,15 @@ status: complete
 
 | Requirement | Review result | Phase completion |
 |---|---|---|
-| ARCH-01 | Covered by option, impact, cost, risk, and evidence comparison. | Pending final Phase 12 verification. |
-| ARCH-02 | Conditional additive recommendation and decision-changing evidence reviewed. | Pending final Phase 12 verification. |
-| IDENTITY-01 | Existing mGBA ownership and no-interoperability claim reviewed; exact record identity remains unknown. | Pending final Phase 12 verification. |
-| IDENTITY-02 | Runtime/core/build/profile/content/snapshot identity and separate save/snapshot namespaces reviewed. | Pending final Phase 12 verification. |
-| IDENTITY-03 | Explicit new-session selection and single runtime ownership reviewed. | Pending final Phase 12 verification. |
-| TRUST-01 | Trusted in-process limits and conditional worker evidence reviewed. | Pending final Phase 12 verification. |
-| MIGRATION-01 | No automatic conversion; future source retention, refusal, reopen/verify, and rollback gates reviewed. | Pending final Phase 12 verification. |
-| HANDOFF-01 | Authorized source review, first workflow, and relocated installed-consumer evidence reviewed. | Pending final Phase 12 verification. |
-| SCOPE-01 | Documentation-only scope and no Playstead adoption or cutover claim reviewed. | Pending final Phase 12 verification. |
+| ARCH-01 | Covered by option, impact, cost, risk, and evidence comparison. | Verified complete in `12-VERIFICATION.md`. |
+| ARCH-02 | Conditional additive recommendation and decision-changing evidence reviewed. | Verified complete in `12-VERIFICATION.md`. |
+| IDENTITY-01 | Existing mGBA ownership and no-interoperability claim reviewed; exact record identity remains unknown. | Verified complete in `12-VERIFICATION.md`. |
+| IDENTITY-02 | Runtime/core/build/profile/content/snapshot identity and separate save/snapshot namespaces reviewed. | Verified complete in `12-VERIFICATION.md`. |
+| IDENTITY-03 | Explicit new-session selection and single runtime ownership reviewed. | Verified complete in `12-VERIFICATION.md`. |
+| TRUST-01 | Trusted in-process limits and conditional worker evidence reviewed. | Verified complete in `12-VERIFICATION.md`. |
+| MIGRATION-01 | No automatic conversion; future source retention, refusal, reopen/verify, and rollback gates reviewed. | Verified complete in `12-VERIFICATION.md`. |
+| HANDOFF-01 | Authorized source review, first workflow, and relocated installed-consumer evidence reviewed. | Verified complete in `12-VERIFICATION.md`. |
+| SCOPE-01 | Documentation-only scope and no Playstead adoption or cutover claim. | Verified complete in `12-VERIFICATION.md`. |
 
 ## Task commits
 
@@ -90,7 +99,7 @@ The parent executor will commit this summary and the workstream state/roadmap bo
 
 ## Remaining unknowns and next phase action
 
-The current Playstead version/process topology, exact mGBA package/build and record keys, user entry points, and any need for migration or process containment remain unknown. Phase 12 requirements are not marked complete in this plan summary. Run the final Phase 12 GSD verifier/audit against both plans before marking any requirement or the phase complete.
+The current Playstead version/process topology, exact mGBA package/build and record keys, user entry points, and any need for migration or process containment remain unknown pending the separately authorized read-only source review. Phase 12 has since passed goal-backward verification, and all nine requirements are complete; see `12-VERIFICATION.md`. This decision-only milestone does not resolve future implementation facts.
 
 ## Self-Check: PASSED
 
