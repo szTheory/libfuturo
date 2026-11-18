@@ -2,7 +2,7 @@
 
 ## Milestones
 
-- 📋 **v1.5 Additive Playstead LibFuturo Runtime** — Phases 13–14; planning only until Playstead implementation is separately authorized.
+- 📋 **v1.5 Additive Playstead LibFuturo Runtime** — Phases 13–14; implementation is authorized within the recorded limits and currently blocked by the package-consumption dependency in Phase 13.
 - ✅ **v1.4 Playstead Runtime Integration Architecture Decision** — completed 2026-11-17; one decision-only phase, two plans, nine requirements. See the [archived roadmap](milestones/v1.4-ROADMAP.md), [requirements](milestones/v1.4-REQUIREMENTS.md), and [audit](milestones/v1.4-MILESTONE-AUDIT.md).
 - ✅ **v1.3 Playstead GB/MBC1 Snapshot Readiness** — completed 2026-11-17; three phases, eight plans, twelve requirements. See the [archived roadmap](milestones/v1.3-ROADMAP.md), [requirements](milestones/v1.3-REQUIREMENTS.md), and [audit](milestones/v1.3-MILESTONE-AUDIT.md).
 
@@ -14,7 +14,7 @@ The authorized [source and data-model review](research/v1.5-playstead-source-rev
 
 **Selected route:** `gabbaboy-dmg-v1` / `gabbaboy-dmg-default`, DMG MBC1 type `$03`, 32 KiB ROM, 8 KiB battery RAM, no RTC or rumble, generated or licensed content, exact relocated installed LibFuturo package, local macOS arm64.
 
-**Authority:** LibFuturo planning can continue. The completed Playstead review was read-only; implementation requiring writes or operational runs in `$HOME/projects/playstead` remains gated on explicit authorization. This roadmap grants no sibling-repository write or run authority. No mGBA record conversion, aliasing, migration, worker/sandbox, extra profile/platform, hardware, or crash/power-loss claim is selected.
+**Authority:** The maintainer has authorized Phase 13 Playstead writes and isolated local/server fixture tests and migration-recovery runs. Live-database access, app stand-up, deployment, and release remain out of scope. No mGBA record conversion, aliasing, worker/sandbox, extra profile/platform, hardware, or crash/power-loss claim is selected.
 
 ## Phases
 
@@ -50,6 +50,8 @@ Phase numbering continues after Phase 12. Carry `--ws playstead-integration` thr
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 13-04-PLAN.md
 
+**Execution gate (2026-11-18):** Wave 0 refreshed the exact target in [13-WAVE0.md](phases/13-runtime-owned-saves-and-snapshot-selections/13-WAVE0.md). The branch and commit match the reviewed source, but Playstead has no LibFuturo consumer and no digest for a host-consumed package. Plan 13-01 blocks identity-dependent edits without that evidence, while Phase 14 currently owns package consumption. The phase is paused before source edits pending a plan-boundary decision. The recommended adjustment is to let Phase 13 prove generic owner-scoped persistence and mGBA preservation, then keep exact installed-package identity validation in Phase 14.
+
 ### Phase 14: Explicit LibFuturo Sessions and Installed Continuation
 
 **Goal**: A user can explicitly create and reopen a new LibFuturo session for the selected DMG MBC1 route, keeping battery-save progress independent of snapshot rewind and existing mGBA records.
@@ -71,7 +73,7 @@ Phase numbering continues after Phase 12. Carry `--ws playstead-integration` thr
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 13. Runtime-Owned Saves and Snapshot Selections | 0/4 | Planned     | — |
+| 13. Runtime-Owned Saves and Snapshot Selections | 0/4 | Blocked     | — |
 | 14. Explicit LibFuturo Sessions and Installed Continuation | 0/TBD | Not started | — |
 
 **Coverage:** All 11 v1.5 requirements map exactly once: six to Phase 13 and five to Phase 14. No requirement is implemented or verified by creating this roadmap.
@@ -94,4 +96,4 @@ Phase numbering continues after Phase 12. Carry `--ws playstead-integration` thr
 
 ## Current Focus
 
-Phase 13 is ready for detailed planning in LibFuturo. Run `$gsd-plan-phase 13 --ws playstead-integration` to produce the runtime-owned persistence plans and their preservation/refusal checks. Do not execute Playstead source changes or runtime operations until the maintainer grants the corresponding sibling-repository authority.
+Phase 13 Wave 0 is recorded. Run `$gsd-plan-phase 13 --gaps --ws playstead-integration` to resolve the package-consumption dependency before resuming implementation. The maintainer's existing authorization covers scoped Playstead writes and isolated tests; no additional authorization is needed for those actions once the plan gate is resolved.

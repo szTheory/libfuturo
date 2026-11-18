@@ -4,11 +4,11 @@ milestone: v1.5
 milestone_name: Additive Playstead LibFuturo Runtime
 current_phase: 13
 current_phase_name: Runtime-Owned Saves and Snapshot Selections
-status: executing
-stopped_at: Phase 13 ready to execute; the first plan task requires separate Playstead write and operational authorization
-last_updated: "2026-11-18T15:22:06.493Z"
+status: blocked
+stopped_at: Phase 13 Plan 13-01 Wave 0; no Playstead-consumed LibFuturo package exists to bind the required digest
+last_updated: "2026-11-18T16:19:18Z"
 last_activity: 2026-11-18
-last_activity_desc: Phase 13 planning complete
+last_activity_desc: Phase 13 target refresh recorded; package-consumption dependency blocks implementation
 state_head: ac4fb5871e991711d87b411401450fc97e99873a
 progress:
   total_phases: 2
@@ -25,14 +25,14 @@ progress:
 See: [PROJECT.md](../../PROJECT.md), the completed [v1.4 roadmap](milestones/v1.4-ROADMAP.md), [requirements](milestones/v1.4-REQUIREMENTS.md), [audit](milestones/v1.4-MILESTONE-AUDIT.md), and [current roadmap](ROADMAP.md). The completed v1.3 records remain in [its archive](milestones/v1.3-ROADMAP.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.5 planning: runtime-owned save lines and snapshot selections, followed by explicit new LibFuturo sessions. The [source review](research/v1.5-playstead-source-review/SOURCE-REVIEW.md) is complete; Playstead implementation remains separately gated.
+**Current focus:** v1.5 execution: runtime-owned save lines and snapshot selections, followed by explicit new LibFuturo sessions. Playstead writes and isolated fixture checks are authorized, but Phase 13 is blocked because the host does not yet consume a LibFuturo package whose digest can be bound to its records.
 
 ## Current Position
 
 Phase: 13 (Runtime-Owned Saves and Snapshot Selections) — READY TO EXECUTE
-Plan: —
-Status: Ready to execute
-Last activity: 2026-11-18 — Phase 13 planning complete
+Plan: 13-01 — Wave 0 preflight
+Status: Blocked before source edits
+Last activity: 2026-11-18 — Target matches the reviewed ref; LibFuturo package consumption is absent
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -92,29 +92,31 @@ Progress: [░░░░░░░░░░] 0%
 
 ### Pending Todos
 
-Plan Phase 13 in LibFuturo. Keep Playstead implementation and operational runs pending their explicit authorization.
+Resolve the Phase 13 / Phase 14 dependency: Phase 13 requires a digest for a LibFuturo package consumed by Playstead, but Phase 14 currently owns that integration. Recommended gap plan: keep generic owner-scoped persistence and legacy preservation in Phase 13; keep exact installed-package identity binding and consumer qualification in Phase 14.
 
 ### Blockers/Concerns
 
 - v1.3 is complete for the exact generated GabbaBoy DMG MBC1 route on local Darwin/arm64. The final source and canonical reports bind source commit `48006ffc7f894d433a8b6ef4d735463456deaaf7` plus fingerprint `sha256:cd824cd3f5726965e5fe27633ace3bbfa9b3296749020b2da078370bbeba30fa`; later docs/CheckContract commit `4505aed9d3e21395c9cb843e9a9325ff665d167e` is not the executed source commit. See the archived [qualification](milestones/v1.3-phases/11-relocated-installed-snapshot-qualification/11-QUALIFICATION.md), [verification](milestones/v1.3-phases/11-relocated-installed-snapshot-qualification/11-VERIFICATION.md), and [audit](milestones/v1.3-MILESTONE-AUDIT.md).
-- The maintainer authorized read-only Playstead source/data-model inspection, which is complete. That authorization does not permit Playstead repository writes, builds/tests, app launch, database operations, or runtime operations. Plan in LibFuturo; obtain the corresponding explicit authority before executing a sibling-repository change or run.
-- Playstead source observations are based on `cf62b19e61517cd149f978ba0f2d63803ba3c4e4` plus a heavily uncommitted working tree. Refresh relevant identity against the intended source/ref before implementation or release claims. No Playstead tests or builds were run by the review.
+- The maintainer authorized Phase 13 Playstead writes and isolated local/server fixture tests and migration-recovery runs. Live-database access, app stand-up, deployment, and release remain out of scope.
+- Phase 13 Wave 0 refreshed `$HOME/projects/playstead` at branch `feat/dev-standup-and-uat7-closure`, commit `cf62b19e61517cd149f978ba0f2d63803ba3c4e4`. The target has 451 tracked modified paths and 1,858 untracked paths; all five planned persistence files are already modified and six server migrations are untracked. No Playstead file was changed by this execution.
+- No LibFuturo reference exists in the Playstead app/server product source or Xcode package list. The exact digest for a host-consumed LibFuturo package is therefore unavailable; the plan explicitly blocks identity-dependent edits without it. Phase 14 currently owns package consumption, so Phase 13's current precondition conflicts with the roadmap order. See [13-WAVE0.md](phases/13-runtime-owned-saves-and-snapshot-selections/13-WAVE0.md).
+- No Playstead builds, tests, or database commands were run. The test database override was unset; future server tests must use a unique `PLAYSTEAD_TEST_DATABASE`, not the `playstead_test` fallback.
 - v1.4 is archived as a decision-only milestone; v1.5 planning selects no mGBA migration or worker/sandbox. NES receipt, hosted-source, Firefox, and macOS release gates remain owned by their workstreams.
 - The pre-archive Phase 12 readiness check passed. After archival, the generic freshness query reports stale because the phase files and active requirements file moved; its suggested execute command does not apply to the archived phase. See the [v1.4 audit](milestones/v1.4-MILESTONE-AUDIT.md#post-archive-freshness).
 
 ## Deferred Items
 
-Replacing existing mGBA sessions, mGBA-to-GabbaBoy save/state conversion, additional cartridge/CGB/core/platform routes, Player features, worker isolation, portable snapshot migration, and crash/power-loss recovery remain outside v1.5. Additive Playstead implementation is planned but cannot execute without sibling-repository authority.
+Replacing existing mGBA sessions, mGBA-to-GabbaBoy save/state conversion, additional cartridge/CGB/core/platform routes, Player features, worker isolation, portable snapshot migration, and crash/power-loss recovery remain outside v1.5. Additive Playstead implementation is authorized within the stated limits but cannot pass the Phase 13 identity gate until the package-consumption dependency is resolved.
 
 ## Session Continuity
 
 Last session: 2026-11-18
-Stopped at: Phase 13 ready to execute; the first plan task requires separate Playstead write and operational authorization
+Stopped at: Phase 13 Plan 13-01 Wave 0; package-consumption prerequisite is absent
 Resume file: None
-Next actor: Maintainer — authorize Playstead writes and operational runs; then agent resumes Phase 13 execution
-Next command: $gsd-execute-phase 13 --ws playstead-integration
+Next actor: Maintainer — decide whether to accept the recommended Phase 13 / Phase 14 gap-plan adjustment
+Next command: $gsd-plan-phase 13 --gaps --ws playstead-integration
 
 ## Operator Next Steps
 
 
-- Run `$gsd-plan-phase 13 --ws playstead-integration` to specify runtime-owned save/state identity, legacy-record preservation, and mismatch-refusal checks. This planning command does not grant Playstead write or runtime-operation authority.
+- Resolve the package-consumption dependency with `$gsd-plan-phase 13 --gaps --ws playstead-integration`. Existing scoped Playstead write/test authorization remains in effect after the plan is revised.
