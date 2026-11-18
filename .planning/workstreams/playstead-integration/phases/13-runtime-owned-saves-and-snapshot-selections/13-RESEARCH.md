@@ -303,27 +303,20 @@ These are phase acceptance invariants, not claims that Playstead already impleme
 
 | # | Claim | Section | Risk if Wrong |
 |---|-------|---------|---------------|
-| A1 | A stable runtime-owner scope can be represented separately from the immutable per-record compatibility identity. [ASSUMED] | Architecture Patterns | A schema that conflates owner and build identity may split selection too aggressively or accept the wrong build. |
-| A2 | The current target can capture an exact installed LibFuturo package identity distinct from core build/profile identity. [ASSUMED] | Standard Stack / Open Questions | Records may not prove which installed package produced or consumed them. |
-| A3 | The authorized review does not provide the exact local/server database engines, adapter versions, or test commands. [ASSUMED] | Standard Stack / Validation Architecture | A proposed migration or command could be invalid for the actual target. |
+| A1 | The refreshed target supports an additive translation of the chosen owner contract to its storage schema. [ASSUMED] | Architecture Patterns / Implementation Preconditions | If it cannot preserve legacy rows and partition durable selection, stop before any schema change. |
+| A2 | The authorized target can bind the LibFuturo artifact actually consumed by the host to its own digest. [ASSUMED] | Implementation Preconditions | Block identity-dependent implementation if artifact provenance is missing. |
+| A3 | The authorized target provides an isolated local and server migration test mechanism. [ASSUMED] | Implementation Preconditions / Validation Architecture | Block migration edits if a bounded fixture and a recovery check cannot be established. |
 | A4 | No new third-party package is needed to add owner keys and selection checks to existing persistence layers. [ASSUMED] | Standard Stack | If the actual implementation has a missing persistence capability, the plan must account for it after review. |
 
-## Open Questions
+## Planning Resolutions and Implementation Preconditions
 
-1. **What is the canonical owner key and how does the legacy path represent mGBA without updating existing rows?**
-   - What we know: Existing local/server battery-line keys omit runtime; legacy mGBA records must keep their meaning and values. [CITED: SOURCE-REVIEW.md:28-39; VERIFIED: .planning/workstreams/playstead-integration/13-CONTEXT.md:19-26]
-   - What's unclear: The exact schema/unique-index mechanics and how legacy rows resolve on each DB adapter. [ASSUMED]
-   - Recommendation: Use an explicit owner dimension for new LibFuturo rows and preserve the existing mGBA key as a legacy path; confirm the minimal DB-specific representation after authorized source refresh. [VERIFIED: .planning/workstreams/playstead-integration/13-CONTEXT.md:41-45]
+All three research questions have a planning resolution. Wave 0 checks whether the authorized target can realize these contracts and records the evidence in `13-WAVE0.md` before any Playstead edit.
 
-2. **How will the stored record prove the exact installed LibFuturo package?**
-   - What we know: The public profile exposes `profile_id`, `core_id`, and `build_id`; the snapshot contract also binds `LF_BUILD_ID` and the pinned core identity. [VERIFIED: include/libfuturo/libfuturo.h:167-202; docs/support/gabbaboy-dmg-mbc1-snapshot.md:40-46]
-   - What's unclear: Whether the Playstead installed package exposes a separate artifact/manifest digest to record. [ASSUMED]
-   - Recommendation: Keep the installed-package identity distinct from core build and profile fields; Phase 14 must show that the value comes from the installed artifact. [ASSUMED]
-
-3. **What exact storage backends and test runners should implement the migration and negative controls?**
-   - What we know: The source review identifies local store/migration and server migration/API paths, but its stated limits forbid treating it as a clean/released source identity. [CITED: SOURCE-REVIEW.md:7-13,50-69]
-   - What's unclear: Current branch identity, DB adapter/version, test commands, and whether those source paths changed after the review. [ASSUMED]
-   - Recommendation: Make source refresh and test inventory the first implementation task after separate Playstead authorization; do not run the LibFuturo repository's test command as a substitute for Playstead coverage. [VERIFIED: .planning/workstreams/playstead-integration/STATE.md:98-100]
+| Research item | Planning resolution | Blocking execution precondition |
+|---------------|---------------------|---------------------------------|
+| Owner key and legacy mGBA resolution | Resolve an existing mGBA session through its original key and records. Give new LibFuturo records an explicit stable runtime owner, separate from build and package identity. Use owner and existing identity dimensions for battery-line uniqueness and persist independent local snapshot histories and manual selections by owner, asset set and slot as applicable. Apply the same logical owner to synchronized operations. [CITED: SOURCE-REVIEW.md:28-48; VERIFIED: 13-CONTEXT.md] | Record the target schema constraints and the additive local/server schema mechanics that support this contract without converting or rewriting mGBA rows. Stop before migration edits if either store cannot preserve both owners through its recovery path. |
+| Exact installed package identity | Store a separately validated SHA-256 digest identifying the LibFuturo package artifact consumed by the host, sourced from the exact artifact itself or verified package metadata bound to the artifact that the host actually links. Archived LibFuturo installed qualification records distinct archive, package config and build identities, establishing the evidence pattern. [VERIFIED: ../../milestones/v1.3-phases/11-relocated-installed-snapshot-qualification/11-QUALIFICATION.md, “Relocated installed result”] | Record the artifact source, consumption binding and digest extraction and validation method from the authorized Playstead target. Require a supported identity source before identity-dependent edits. Core/build, profile/configuration, and source revision remain separate fields. Phase 14 runs the installed end-to-end journey. |
+| Target storage and verification | Use the refreshed target's existing storage and test conventions with isolated generated or licensed fixtures. Upgrade a legacy-only fixture, create new-owner records, then test recovery from a compatible checkpoint that contains both record sets. Compare IDs, bytes, histories, selections and acknowledgments in the fixture without retaining raw payloads in tracked files or logs. [CITED: SOURCE-REVIEW.md:50-69; VERIFIED: 13-VALIDATION.md] | Record actual target paths, engine and adapter versions, migration and recovery mechanisms, and canonical focused and full commands for both stores. Stop before implementation if safe target identity or an applicable test mechanism is unavailable. LibFuturo's suite does not establish Playstead behavior. |
 
 ## Environment Availability
 
@@ -405,6 +398,7 @@ These are phase acceptance invariants, not claims that Playstead already impleme
 - `.planning/workstreams/playstead-integration/research/v1.5-playstead-source-review/SOURCE-REVIEW.md` — authorized read-only Playstead data-model evidence; applies to the documented dirty working tree only. [CITED]
 - `include/libfuturo/libfuturo.h` — snapshot restore/refusal and save-media/acknowledgment boundary. [VERIFIED]
 - `docs/support/gabbaboy-dmg-mbc1-snapshot.md` — exact selected route, compatibility identity, independent save acknowledgment, and qualification limits. [VERIFIED]
+- `.planning/workstreams/playstead-integration/milestones/v1.3-phases/11-relocated-installed-snapshot-qualification/11-QUALIFICATION.md` — artifact digest evidence for the archived LibFuturo installed route. [VERIFIED]
 - `AGENTS.md`, `.planning/WORKFLOW.md`, `.planning/skills/libfuturo-workflow/SKILL.md` — project and workflow constraints. [VERIFIED]
 
 ### Secondary: official technical documentation

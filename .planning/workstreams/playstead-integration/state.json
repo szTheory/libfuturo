@@ -1,18 +1,23 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v1.4 — Playstead Runtime Integration Architecture Decision",
+  "milestone": "v1.5 — Additive Playstead LibFuturo Runtime",
   "phases": [
     {
-      "number": "12",
-      "name": "Runtime and State-Identity Architecture Decision",
-      "status": "complete"
+      "number": "13",
+      "name": "Runtime-Owned Saves and Snapshot Selections",
+      "status": "in_progress"
+    },
+    {
+      "number": "14",
+      "name": "Explicit LibFuturo Sessions and Installed Continuation",
+      "status": "pending"
     }
   ],
   "next": {
-    "command": "$gsd-new-milestone --ws playstead-integration",
-    "label": "Scope next Playstead milestone",
-    "reason": "v1.4 is archived; read-only Playstead source/data-model review requires separate maintainer authorization before implementation scope is planned."
+    "command": "$gsd-progress --next",
+    "label": "Advance to the next step",
+    "reason": "Phase 1 of 2 · 0% · executing"
   },
-  "updated_at": "2026-11-18T02:40:38Z"
+  "updated_at": "2026-11-18T15:22:06.503Z"
 }

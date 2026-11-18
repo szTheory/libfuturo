@@ -38,12 +38,12 @@ created: "2026-11-18"
 
 | Requirement | Behavior to verify | Test type | Plan/task assignment | Automated command | Status |
 |-------------|-------------------|-----------|----------------------|-------------------|--------|
-| RUNTIME-02 | Existing sessions still select the original mGBA runtime, line, revisions, state selection, bytes, and acknowledgments. | Persistence integration | Assign from finalized plan decomposition | `MISSING — Wave 0 must identify the focused existing-session persistence test command after authorization.` | ⬜ pending |
-| RUNTIME-03 | New records retain the exact core/build, installed package, profile/effective configuration, content digest, and applicable save/state format; changing any identity is refused before mutation. | Unit + persistence integration | Assign from finalized plan decomposition | `MISSING — Wave 0 must identify focused compatibility and persistence test commands after authorization.` | ⬜ pending |
-| RECORD-01 | Identical content under mGBA and LibFuturo resolves to distinct battery lines; changing one leaves the other line, revisions, and acknowledgments unchanged. | Local + server persistence integration | Assign from finalized plan decomposition | `MISSING — Wave 0 must identify local and server battery-line test commands after authorization.` | ⬜ pending |
-| RECORD-02 | Runtime-owned state history and manual selection/head resolution are independent locally and on the server, while the mGBA selection remains intact. | Local + API persistence integration | Assign from finalized plan decomposition | `MISSING — Wave 0 must identify local and server state-selection test commands after authorization.` | ⬜ pending |
-| RECORD-03 | Battery-save capture/commit/selection and whole-machine snapshot capture/restore/selection remain separate; restoring a snapshot preserves a newer battery-save revision and acknowledgment. | Persistence integration | Assign from finalized plan decomposition | `MISSING — Wave 0 must identify the focused save-versus-snapshot integration test command after authorization.` | ⬜ pending |
-| RECORD-04 | Wrong owner, content, or profile refuses before record bytes, selected head/slot, or acknowledgment changes. | Negative-control persistence integration | Assign from finalized plan decomposition | `MISSING — Wave 0 must identify the focused refusal-before-mutation test command after authorization.` | ⬜ pending |
+| RUNTIME-02 | Resolve an existing session and compare its original mGBA runtime, battery line, selected snapshot and complete snapshot history before and after, including IDs, bytes and acknowledgments. | Existing-session resolver integration + persistence integration | 13-02 Task 1 | `MISSING — Wave 0 must identify the focused existing-session persistence test command after authorization.` | ⬜ pending |
+| RUNTIME-03 | New records retain the exact core/build, distinct installed-package identity, profile/effective configuration, content digest, and applicable save/state format; changing any identity is refused before mutation. | Unit + persistence integration | 13-02 Tasks 1–2; 13-03 Tasks 1–2; 13-04 Task 1 | `MISSING — Wave 0 must identify focused compatibility and persistence test commands after authorization.` | ⬜ pending |
+| RECORD-01 | Identical content under mGBA and LibFuturo resolves to distinct battery lines; changing one leaves the other line, revisions, and acknowledgments unchanged. | Local + server persistence integration and migration recovery | 13-02 Tasks 1 (local implementation and recovery fixture) and 2 (server implementation and recovery fixture); 13-04 Task 2 (run and record) | `MISSING — Wave 0 must identify local/server battery-line and migration recovery test commands after authorization.` | ⬜ pending |
+| RECORD-02 | For the same content and manual slot, both owners retain separate histories and selected heads locally and on the server. Verify local reopen and preservation of both owners' complete records across isolated recovery. | Local + API persistence integration and migration recovery | 13-03 Tasks 1 (local schema and recovery fixture) and 2 (server implementation and recovery fixture); 13-04 Task 2 (run and record) | `MISSING — Wave 0 must identify local/server state-selection and migration recovery test commands after authorization.` | ⬜ pending |
+| RECORD-03 | Battery-save capture/commit/selection and whole-machine snapshot capture/restore/selection remain separate; restoring a snapshot preserves a newer battery-save revision and acknowledgment. | Persistence integration | 13-03 Task 3; 13-04 Task 1 | `MISSING — Wave 0 must identify the focused save-versus-snapshot integration test command after authorization.` | ⬜ pending |
+| RECORD-04 | Wrong owner, content, or profile refuses before record bytes, selected head/slot, or acknowledgment changes. | Negative-control persistence integration | 13-04 Task 1 | `MISSING — Wave 0 must identify the focused refusal-before-mutation test command after authorization.` | ⬜ pending |
 
 ---
 
@@ -51,8 +51,11 @@ created: "2026-11-18"
 
 - [ ] Confirm the intended Playstead source identity and obtain the separate authorization required before any sibling write or operational check.
 - [ ] Identify the local/server database stacks, test configuration, canonical focused commands, canonical full-suite commands, and migration test mechanism from the authorized implementation target.
-- [ ] Create a bounded pre-feature fixture with an existing mGBA battery line, state history, manual selection, and acknowledgments; preserve and compare exact IDs and bytes across migration and refusal cases.
-- [ ] Add generated or licensed content fixtures for same-content cross-runtime cases; do not use private commercial ROM/BIOS material.
+- [ ] Identify the bounded fixture setup for an isolated pre-feature mGBA battery line, state history, manual selection and acknowledgments. Assign implementation tasks to compare exact IDs and bytes across migration and refusal cases.
+- [ ] Identify generated or licensed content for the same-content cross-runtime fixtures. Keep commercial ROM/BIOS and raw save/snapshot payloads out of tracked fixtures and logs.
+- [ ] Record in 13-WAVE0.md how the host's consumed LibFuturo package is identified and how its distinct SHA-256 digest is obtained and validated from that artifact or its verified metadata.
+- [ ] Reconcile all 17 probe-edge source identities/statuses and the recall→precision prohibition ledger with no-silent-drop accounting in 13-WAVE0.md; retain unresolved edges and descriptor-less flagged-unverified prohibitions.
+- [ ] Specify isolated local and server recovery tests that upgrade a legacy fixture, add new owner records, then recover a compatible checkpoint containing both record sets. Plans 13-02 and 13-03 implement these tests in their respective migration tasks.
 
 ---
 
@@ -70,5 +73,7 @@ All Phase 13 persistence behaviors must have automated verification. No manual-o
 - [ ] No watch-mode flags
 - [ ] Feedback latency is measured and bounded
 - [ ] `nyquist_compliant: true` set after validation is completed
+- [ ] Every high-severity security finding is closed before phase acceptance; any accepted finding has concrete evidence and the authorized reviewer recorded.
+- [ ] Final validation run records exact post-run result/status for each finalized requirement mapping.
 
 **Approval:** pending
