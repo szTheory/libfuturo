@@ -27,7 +27,7 @@ The runtime choice is separate from the process boundary. A second runtime does 
 
 ## Evidence and confidence
 
-The table distinguishes project evidence from general implementation examples and from Playstead facts that remain unknown. The v1.3 result is a precise LibFuturo SDK qualification, not evidence that Playstead uses the SDK or that its records interoperate with mGBA.
+The [v1.4 runtime-boundary research summary](../../research/v1.4-runtime-boundary/SUMMARY.md) synthesizes the investigated options and evidence limits. The table distinguishes project evidence from general implementation examples and from Playstead facts that remain unknown. The v1.3 result is a precise LibFuturo SDK qualification, not evidence that Playstead uses the SDK or that its records interoperate with mGBA.
 
 | Claim | Evidence | Claim type | Limit |
 |---|---|---|---|

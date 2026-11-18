@@ -17,7 +17,7 @@
 
 Phase numbering continues after Phase 11; use `--ws playstead-integration` for every command in this workflow.
 
-- [ ] **Phase 12: Runtime and State-Identity Architecture Decision** — Choose or defer an additive LibFuturo runtime using explicit identity, persistence, and trust-boundary rules.
+- [x] **Phase 12: Runtime and State-Identity Architecture Decision** — Choose or defer an additive LibFuturo runtime using explicit identity, persistence, and trust-boundary rules. (completed 2026-11-17)
 
 ## Phase Details
 
@@ -32,7 +32,7 @@ Phase numbering continues after Phase 11; use `--ws playstead-integration` for e
   3. The ADR distinguishes trusted in-process linking from a worker process and states what isolation is and is not provided; any proposed worker lists the required OS policy, IPC, lifecycle, and failure evidence.
   4. The migration policy forbids automatic conversion and explains the source-preservation, fail-closed refusal, reopen-and-verify, and rollback evidence required before a later converter could be selected.
   5. The implementation handoff names the authorized read-only Playstead source review, exact mGBA/runtime identities, first user workflow, and bounded consumer evidence still needed; v1.4 itself contains no Playstead edit, cutover, migration, or adoption claim.
-**Plans**: 2/2 plans executed
+**Plans**: 2/2 plans complete
 
 **Wave 1**
 - [x] 12-01-PLAN.md — Runtime and state-identity decision
@@ -46,7 +46,7 @@ Phase numbering continues after Phase 11; use `--ws playstead-integration` for e
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 12. Runtime and State-Identity Architecture Decision | 2/2 | Verifying | - |
+| 12. Runtime and State-Identity Architecture Decision | 2/2 | Complete    | 2026-11-17 |
 
 **Coverage:** All nine v1.4 requirements map exactly once to Phase 12. The completed v1.3 evidence remains in the [milestone archive](milestones/v1.3-ROADMAP.md).
 

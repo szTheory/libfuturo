@@ -6,13 +6,13 @@
     {
       "number": "12",
       "name": "Runtime and State-Identity Architecture Decision",
-      "status": "pending"
+      "status": "complete"
     }
   ],
   "next": {
-    "command": "$gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 1 of 1 · 0% · executing"
+    "command": "$gsd-new-milestone",
+    "label": "Start a new milestone",
+    "reason": "All phases complete — start a new milestone"
   },
-  "updated_at": "2026-11-18T01:03:04.285Z"
+  "updated_at": "2026-11-18T01:27:27.168Z"
 }

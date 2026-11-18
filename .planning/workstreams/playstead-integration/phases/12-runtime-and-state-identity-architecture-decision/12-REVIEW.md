@@ -74,6 +74,10 @@ The 14 rows below expand the grouped entries from `12-01-PLAN.md` into individua
 |---|---|---|---|
 | None (substantive) | No unsupported or materially ambiguous claim was found in the full scoped source comparison. | Closed — zero substantive findings; no high-severity finding remains open. | Status metadata only: updated to identify the independent review and link this report; no evidence or decision correction was needed. |
 
+### Follow-up review: direct research link
+
+The ADR's Evidence and confidence introduction now links directly to `../../research/v1.4-runtime-boundary/SUMMARY.md`. The relative target resolves to the workstream research summary, whose executive summary, key findings, and research gaps support the statement that it synthesizes the investigated options and evidence limits. This closes the ADR's `key_links` gap; it changes no claim, recommendation, or limitation. The follow-up leaves the substantive finding count at zero and introduces no high-severity finding.
+
 The exact v1.3 claim remains bounded to the generated `gabbaboy-dmg-v1` / `gabbaboy-dmg-default` DMG MBC1 route: generated 32 KiB content, 8 KiB battery RAM, no RTC, GabbaBoy v0.3.0, local Darwin/arm64, and the recorded API/behavior and state-format identities. The retained qualification binds source commit `48006ffc7f894d433a8b6ef4d735463456deaaf7` and fingerprint `sha256:cd824cd3f5726965e5fe27633ace3bbfa9b3296749020b2da078370bbeba30fa`. It does not qualify Playstead, mGBA interchange, other profiles/targets, portable snapshots, or crash/power-loss durability.
 
 The mGBA primary sources document core-specific state fields and distinct state/savedata APIs. Because the linked sources track `master`, they do not identify the Playstead-pinned mGBA build or prove any Playstead record behavior. The ADR explicitly keeps those facts unknown and makes no compatibility claim.
