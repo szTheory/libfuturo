@@ -5,10 +5,10 @@ milestone_name: A78 Console Select Support
 current_plan: null
 status: Awaiting next milestone
 stopped_at: v1.1 milestone archived; no next milestone selected
-last_updated: "2026-11-19T22:56:24Z"
+last_updated: "2026-11-19T22:58:58Z"
 last_activity: 2026-11-19
 last_activity_desc: Milestone v1.1 completed and archived
-state_head: e3c8e89cddf015ab928af6b2e8bd8955531a59b0
+state_head: 8c7b4abb750395167a28bfdafb9ff9fd6729f721
 progress:
   total_phases: 1
   completed_phases: 1
@@ -54,7 +54,7 @@ Last activity: 2026-11-19 — Milestone v1.1 audited, completed, and archived
 
 ## Session Continuity
 
-**Last session:** 2026-11-19T22:56:24Z
+**Last session:** 2026-11-19T22:58:58Z
 **Stopped At:** v1.1 audited, completed, and archived; no next milestone selected.
 **Resume File:** [archived Phase 3 verification](milestones/v1.1-phases/03-a78-console-select/03-VERIFICATION.md)
 **Next actor:** The maintainer selects whether to promote a macOS player candidate; no action is needed to preserve v1.1.
@@ -73,6 +73,11 @@ Last activity: 2026-11-19 — Milestone v1.1 audited, completed, and archived
 
 - v1.1 is archived with all 8 requirements and 7/7 verification truths passed. The integration and UI reviews record three non-blocking evidence opportunities: inject the session-replacement interleaving, join the AppKit menu journey and generated-guest oracle in one run, and observe/capture native keyboard and VoiceOver navigation. See the [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md) and [archived UI review](milestones/v1.1-phases/03-a78-console-select/03-UI-REVIEW.md).
 - The earlier v1.0 release still requires exact source/ref/workflow binding and Apple notarization access. See the [archived v1.0 roadmap](milestones/v1.0-ROADMAP.md#phase-2-verified-macos-release-and-dogfood-install).
+
+## Cleanup
+
+- Phase 3 is archived under `milestones/v1.1-phases/`; no active phase directories or locally known stale branches remain.
+- The maintainer chose to keep all five existing Quick task directories in place because they have no milestone provenance; they were not bucketed into v1.1.
 
 ## Quick Task Tracking
 
