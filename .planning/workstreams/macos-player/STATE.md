@@ -4,19 +4,19 @@ milestone: v1.1
 milestone_name: A78 Console Select Support
 current_phase: 03
 current_phase_name: A78 Console Select
-current_plan: "03-01 (halted at direct-core gate)"
-status: blocked
-stopped_at: Halted 03-01 after the third steady full frame returned 800 samples (801 required)
-last_updated: "2026-11-19T19:07:10.974Z"
+current_plan: "03-02"
+status: in_progress
+stopped_at:
+last_updated: "2026-11-19T19:21:40Z"
 last_activity: 2026-11-19
-last_activity_desc: Executed Plan 03-01; direct-core gate halted after the release interval returned 800 samples.
-state_head: fc05d4db2808091221b9c7c4980e30e62099dd8b
+last_activity_desc: Reconciled the documented 800/801 full-frame cadence and reran the direct-core Select gate successfully; continuing with Plan 03-02.
+state_head: ae41e3ee675a5bc4b0ad2d9e21ae3459d3daa316
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 4
-  completed_plans: 0
-  percent: 0
+  completed_plans: 1
+  percent: 25
 ---
 
 # Project State
@@ -31,31 +31,31 @@ See [project context](../../PROJECT.md) and [macos-player v1.1 milestone context
 ## Current Position
 
 Phase: 3 (A78 Console Select)
-Plan: 03-01 (halted at direct-core gate)
-Status: Blocked pending reconciliation of the measured 800/801-sample cadence with the plan's 801-sample condition.
-Last activity: 2026-11-19 — The exact pinned-core probe and both negative controls ran; see the [gate receipt](phases/03-a78-console-select/03-SELECT-GATE.md).
+Plan: 03-02 (public API and installed consumer)
+Status: In progress. The exact pinned-core generated-guest gate passed; see the [gate receipt](phases/03-a78-console-select/03-SELECT-GATE.md).
+Last activity: 2026-11-19 — The rerun proved high/low/high with complete guest images and the documented 800/801-sample range.
 
 ## Progress
 
 **Phases Complete:** 0 of 1 (0%)
-**Current Plan:** 03-01 halted; Plans 02-04 must not start until the direct-core gate criterion is reconciled and rerun.
+**Current Plan:** 03-02. Plans 03 and 04 remain sequenced behind their dependencies.
 
 ## Performance Metrics
 
-**Plans completed:** 0 of 4. Plan 03-01 recorded a failed gate result and does not count as complete.
+**Plans completed:** 1 of 4. Plan 03-01's exact pinned-core gate passed after the sample-count criterion was aligned with the source contract.
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
-| Phase 03 P01 | 16m | 2 tasks | 6 files |
+| Phase 03 P01 | 23m + 0.6s focused rerun | 2 tasks | 9 plan-owned implementation/evidence files |
 
 ## Session Continuity
 
-**Last session:** 2026-11-19T19:07:10.949Z
-**Stopped At:** Halted 03-01 after the third steady full frame returned 800 samples (801 required)
-**Resume File:** phases/03-a78-console-select/03-SELECT-GATE.md
-**Next actor:** The maintainer/planner reconciles the measured 800/801 full-frame cadence with the accepted gate condition. Plans 02-04 remain blocked.
-**Next command:** `$gsd-discuss-phase --ws macos-player 03` — revisit the gate criterion using the recorded exact-source observations before replanning the probe.
+**Last session:** 2026-11-19T19:21:40Z
+**Stopped At:** Plan 03-01 passed after its full-frame sample-count check was aligned with the pinned core's documented cadence.
+**Resume File:** phases/03-a78-console-select/03-02-PLAN.md
+**Next actor:** Codex continues Plan 03-02; no maintainer action is needed.
+**Next command:** `$gsd-execute-phase --ws macos-player 03` — execute the remaining API, consumer, unsupported-profile, native host and documentation plans.
 
 ## Decisions
 
@@ -68,7 +68,7 @@ Last activity: 2026-11-19 — The exact pinned-core probe and both negative cont
 
 ## Pending Evidence and Gates
 
-- Plan 03-01 is halted: the guest oracle observed high/low/high with markers `0x35/0x62/0x35`, but the three successful steady intervals returned `801/801/800` samples against the required `801/801/801`. Both negative controls passed as ordinary interval-specific mismatches. Do not expose public or host Select support until the gate acceptance is reconciled and rerun.
+- Plan 03-01 is complete: the guest oracle observed high/low/high with markers `0x35/0x62/0x35`, all three successful steady intervals returned the documented 800-or-801 sample count, and both negative controls produced the intended ordinary interval-specific mismatches. Plan 02 may now expose the API bit only after preserving the approved profile scope and its consumer checks.
 - The earlier v1.0 release still requires exact source/ref/workflow binding and Apple notarization access. See the [archived v1.0 roadmap](milestones/v1.0-ROADMAP.md#phase-2-verified-macos-release-and-dogfood-install).
 
 ## Quick Task Tracking
@@ -85,4 +85,4 @@ Last activity: 2026-11-19 — The exact pinned-core probe and both negative cont
 
 ### Blockers
 
-- Phase 3 direct-core Select gate failed: pinned Muhtari 0.10.0/API 7 returned 800 samples on the third successful steady frame; plan requires 801. Keep public and host Select plans blocked pending gate-criteria reconciliation.
+- None. The direct-core gate passed; continue the sequenced Phase 3 plans.

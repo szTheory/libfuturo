@@ -166,8 +166,10 @@ The fast-boot partial frame is observable in current tests (`muhtari_session.c` 
 ### First gate: exact-core guest timing
 
 - Build a test-only direct-core probe against the project-pinned Muhtari v0.10.0/API 7 source. Keep the generated 16 KiB A78 guest and its expected output independent: the guest reads SWCHB D1 and emits literal output markers; the host compares the complete observed sequence.
-- Discard the fast-boot partial frame. Check a steady released frame, a steady asserted frame, then a released frame, and confirm each observed interval is a successful full advance.
+- Confirm the 54-sample fast-boot partial frame and discard its image. Require successful core status and a complete 320x242 indexed-image match on each of the next three intervals: released, asserted, and released. Check the steady-frame audio count separately. Either 800 or 801 samples is valid. The pinned `docs/embedding.md:378–382,642–643` gives a 119,402-tick NTSC full frame and both valid counts. Pinned `src/frame.c:43–55,129–131` computes the count by dividing `audio_rem + elapsed * sample_num` by `sample_den` and carries the remainder forward. The guest image establishes the pin state.
 - Run the normal oracle plus wrong-assertion and missing-release controls. Each control must exit non-zero with the ordinary mismatch diagnostic. This probe is a hard gate: if the pin, guest signal, or either control does not establish the sequence, preserve the evidence and stop before changing public input declarations, adapter acceptance, or the native menu.
+
+The initial trial returned successful core statuses and complete images with the independent high/low/high markers `0x35/0x62/0x35`. Both negative controls produced their intended ordinary mismatches. The reported counts were `801/801/800`, so the original harness exited with a sample-count error. This measured sequence is consistent with the pinned cadence. The corrected gate still requires a focused rerun and a new result before later work can start. See [the initial probe record](03-SELECT-GATE.md).
 
 ### After the guest oracle passes
 

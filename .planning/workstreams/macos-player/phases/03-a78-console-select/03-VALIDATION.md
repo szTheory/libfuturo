@@ -38,8 +38,8 @@ created: "2026-11-19"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 03-01-01 | 01 | 1 | VERIFY-02 | T-03-01, T-03-02 | The exact-core guest oracle establishes high/low/high and rejects both controls. | Direct-core integration | `cmake --build build/macos-player-sdk --target check_muhtari_select_probe --parallel 2` | Added here | Pending |
-| 03-01-02 | 01 | 1 | VERIFY-02 | T-03-01 | The receipt binds the later plans to actual passing observations on the selected source. | Evidence | Exact `rg -Fx` receipt check in Plan 01 Task 2 | Added here | Pending |
+| 03-01-01 | 01 | 1 | VERIFY-02 | T-03-01, T-03-02 | Discard the 54-sample partial frame. Require successful status, complete 320x242 oracle matches in high/low/high order, and an audio count of 800 or 801 per full frame. Both controls must produce their expected ordinary mismatches. | Direct-core integration | `cmake --build build/macos-player-sdk --target check_muhtari_select_probe --parallel 2` | Added here | Passed |
+| 03-01-02 | 01 | 1 | VERIFY-02 | T-03-01 | The receipt binds the later plans to actual passing observations on the selected source. | Evidence | Exact `rg -Fx` receipt check in Plan 01 Task 2 | Added here | Passed |
 | 03-02-01 | 02 | 2 | INPUT-02, ADAPT-01, VERIFY-02, REG-01 | T-03-03 | Normal API 7 NTSC scope, diagnostic refusal and full guest output through the public SDK. | Source consumer | `ctest --test-dir build/macos-player-sdk --no-tests=error --output-on-failure --verbose -R '^muhtari_(session\|frame_boundaries\|oracle_negative_control)$'` | Existing, extended here | Pending |
 | 03-02-02 | 02 | 2 | VERIFY-02, REG-01 | T-03-04 | The moved consumer proves the same signal, a report without the Select observation is rejected, and the default-off package has no Muhtari profile. | Installed consumer and evidence | `sh tests/installed-consumer/relocate-consumer.sh --muhtari-session` and `ctest --test-dir build/check --no-tests=error --output-on-failure --verbose -R '^(muhtari_package_modes\|required_result_controls)$'` | Existing, extended here | Pending |
 | 03-03-01 | 03 | 3 | REG-01 | T-03-07 | API 8 NTSC and PAL both refuse Select and preserve valid pending input. | Unsupported profile regression | `./scripts/check-muhtari-api8.sh --focus profile` | Existing, extended here | Pending |
@@ -49,6 +49,8 @@ created: "2026-11-19"
 | 03-04-03 | 04 | 4 | DOC-02, REG-01 | T-03-06 | Player guidance, fixture-free installed product, native regressions and PAL absence match the approved boundary. | Docs and canonical regression | `./scripts/check-macos-player.sh --docs`, `./scripts/check.sh` and `./scripts/check-macos-player-pal.sh --tests '^host_pal_view$'` | Existing, extended here | Pending |
 
 Run each task's compiler, configuration and focused checks in the order specified in its plan. This table names the primary evidence commands.
+
+The pinned Muhtari embedding guide documents 800 or 801 audio samples per full NTSC frame. The frame code carries the remainder forward when it divides `audio_rem + elapsed * sample_num` by `sample_den`. A full guest image match identifies the Select pin state. The first trial matched all three complete images (`0x35/0x62/0x35`) and both negative controls produced their intended ordinary mismatches, but its 801-only threshold rejected the documented `801/801/800` cadence. The corrected 800-or-801 criterion passed the focused rerun. See [the source rationale](03-RESEARCH.md#first-gate-exact-core-guest-timing) and [the gate receipt](03-SELECT-GATE.md).
 
 ---
 

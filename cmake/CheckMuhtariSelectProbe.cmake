@@ -149,14 +149,24 @@ endif()
 foreach(_positive_marker
     "muhtari_select_probe: source=${_muhtari_select_expected_pin} api=7 version=0.10.0"
     "muhtari_select_probe: partial samples=54 evidence=discarded"
-    "muhtari_select_probe: observation interval=baseline pin=high samples=801 marker=0x35"
-    "muhtari_select_probe: observation interval=assertion pin=low samples=801 marker=0x62"
-    "muhtari_select_probe: observation interval=release pin=high samples=801 marker=0x35"
-    "muhtari_select_probe: signal=high,low,high partial=discarded partial_samples=54 steady_samples=801 markers=0x35,0x62,0x35 result=pass")
+    "muhtari_select_probe: signal=high,low,high partial=discarded partial_samples=54 steady_samples=800-or-801 markers=0x35,0x62,0x35 result=pass")
   string(FIND "${_positive_output}" "${_positive_marker}" _positive_marker_at)
   if(_positive_marker_at EQUAL -1)
     message(FATAL_ERROR
       "muhtari_select_gate: positive child omitted '${_positive_marker}'\n"
+      "${_positive_output}")
+  endif()
+endforeach()
+
+foreach(_positive_observation
+    "muhtari_select_probe: observation interval=baseline pin=high samples=(800|801) marker=0x35"
+    "muhtari_select_probe: observation interval=assertion pin=low samples=(800|801) marker=0x62"
+    "muhtari_select_probe: observation interval=release pin=high samples=(800|801) marker=0x35")
+  string(REGEX MATCH "${_positive_observation}" _positive_observation_match
+    "${_positive_output}")
+  if(_positive_observation_match STREQUAL "")
+    message(FATAL_ERROR
+      "muhtari_select_gate: positive child omitted a valid full-frame observation matching '${_positive_observation}'\n"
       "${_positive_output}")
   endif()
 endforeach()

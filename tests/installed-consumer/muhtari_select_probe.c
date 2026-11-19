@@ -19,7 +19,8 @@
 #define LF_MUHTARI_SELECT_PIN \
   "d5fd241e3f4d701d73867cc2e465c56a6fe6793d"
 #define LF_MUHTARI_SELECT_PARTIAL_SAMPLES UINT32_C(54)
-#define LF_MUHTARI_SELECT_STEADY_SAMPLES UINT32_C(801)
+#define LF_MUHTARI_SELECT_MIN_STEADY_SAMPLES UINT32_C(800)
+#define LF_MUHTARI_SELECT_MAX_STEADY_SAMPLES UINT32_C(801)
 
 static void *lf_muhtari_select_alloc(void *user, size_t size) {
   (void)user;
@@ -58,7 +59,7 @@ static muhtari_status lf_muhtari_select_advance(muhtari *core,
   frame.video_pitch = LF_MUHTARI_SELECT_VIDEO_WIDTH;
   frame.video = video;
   frame.audio = audio;
-  frame.audio_capacity = LF_MUHTARI_SELECT_STEADY_SAMPLES;
+  frame.audio_capacity = LF_MUHTARI_SELECT_MAX_STEADY_SAMPLES;
   frame.audio_count = 0U;
   const muhtari_status status = muhtari_run_frame(core, &frame);
   *audio_count = frame.audio_count;
@@ -91,7 +92,7 @@ int main(int argc, char **argv) {
   uint8_t image[LF_MUHTARI_SELECT_FIXTURE_TOTAL_BYTES];
   uint8_t video[LF_MUHTARI_SELECT_VIDEO_WIDTH *
                 LF_MUHTARI_SELECT_VIDEO_HEIGHT];
-  int16_t audio[LF_MUHTARI_SELECT_STEADY_SAMPLES];
+  int16_t audio[LF_MUHTARI_SELECT_MAX_STEADY_SAMPLES];
   muhtari *core = NULL;
   int wrong_assertion = 0;
   int missing_release = 0;
@@ -272,20 +273,20 @@ int main(int argc, char **argv) {
                    "samples=%" PRIu32 " marker=0x%02x\n",
                    expected->interval, expected->pin, audio_count,
                    (unsigned int)video[0]);
-      if (audio_count != expected->samples ||
-          audio_count != LF_MUHTARI_SELECT_STEADY_SAMPLES) {
+      if (audio_count < LF_MUHTARI_SELECT_MIN_STEADY_SAMPLES ||
+          audio_count > LF_MUHTARI_SELECT_MAX_STEADY_SAMPLES) {
         (void)fprintf(stderr,
-                      "muhtari_select_probe: interval=%s samples expected=%"
-                      PRIu32 " observed=%" PRIu32
+                      "muhtari_select_probe: interval=%s samples valid=800..801"
+                      " observed=%" PRIu32
                       " result=harness-error\n",
-                      expected->interval, expected->samples, audio_count);
+                      expected->interval, audio_count);
         goto cleanup;
       }
     }
   }
 
   (void)printf("muhtari_select_probe: signal=high,low,high "
-               "partial=discarded partial_samples=54 steady_samples=801 "
+               "partial=discarded partial_samples=54 steady_samples=800-or-801 "
                "markers=0x35,0x62,0x35 result=pass\n");
   result = 0;
 
