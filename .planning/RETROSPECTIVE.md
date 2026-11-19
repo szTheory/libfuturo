@@ -403,6 +403,41 @@
 - No product tests or runtime checks applied; the phase was documentation-only. The archived verifier passed all nine requirements; the separate v1.3 closeout scan returned zero open items after resolving its inherited deferred entry.
 - No dependency, hosted run, release, tag, publication, or Playstead-repository operation was added.
 
+## Milestone: v1.1 (macos-player) — A78 Console Select Support
+
+**Completed:** 2026-11-19 (OpenGSD milestone; no software release or product tag)  
+**Phases:** 1 | **Plans:** 4 | **Tasks:** 9 | **Sessions:** not tracked
+
+### What Was Built
+- The selected Muhtari API 7 NTSC route now exposes console Select through the existing input layout and adapter, with source and relocated installed-consumer proof using a generated A78 guest.
+- The native Game menu invokes a synchronized one-advance Select pulse; API 8, PAL, diagnostic, and default-off paths retain their refusal behavior.
+- The SDK and player guides describe the supported profile and generated-fixture evidence limits.
+
+### What Worked
+- The exact pinned-core generated-guest gate ran before any public Select capability was exposed, and independent wrong-assertion and missing-release controls showed that the oracle fails when expected.
+- Source and relocated installed consumers checked the same released/asserted/released guest signal; separate native AppKit and session checks covered menu dispatch and pulse lifecycle.
+- The final canonical local route passed 90/90 CTests and 103/103 required results. Review, security, validation, and goal-backward verification were recorded before the milestone audit.
+
+### What Was Inefficient
+- One phase-close summary heuristic interpreted a `cmake -P` command argument as a missing file; this was a reporting warning, not a product or test failure.
+- The workstream had no explicit tag setting, so the closeout resolver defaulted to creating a tag even though the project-level setting disables tags. An explicit workstream `git.create_tag: false` was added and the resolved closeout hook was checked before archiving.
+- The worktree contained unrelated edits, so source changes could not be committed as a clean feature-only change; planning artifacts were committed individually and the shared source edits remain preserved in the worktree.
+
+### Patterns Established
+- Require exact-source generated-fixture evidence before exposing a core capability, then verify the same contract through source and relocated installed consumers.
+- Connect the actual native menu route to its session lifecycle tests, and state clearly when a UI observation is advisory rather than a blocker.
+- Explicitly set workstream-level release/tag policy when a workstream config would otherwise inherit a fail-open default.
+
+### Key Lessons
+1. Preserve oracle calibration controls with the fixture proof so a passing sequence is meaningful.
+2. Keep the AppKit action, session pulse, and guest-visible signal connected in evidence, even when platform UI and independent pixel checks run in separate tests.
+3. Resolve workstream-specific archive and tag behavior from dry-run output before mutation; project-level config may not govern a workstream-scoped config file.
+
+### Cost Observations
+- Model mix and sessions: not tracked.
+- The milestone audit passed all eight requirements, one phase, seven integration connection groups, and six end-to-end flows. UI review scored 22/24 with three advisory evidence improvements; none blocked requirements or flows.
+- No new production dependency, hosted CI run, hardware run, software release, product tag, or sibling-repository operation was added.
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -420,6 +455,7 @@
 | v1.9 (browser-host) | Not tracked | 3 | Added a relocated Muhtari API 8 browser consumer with pinned Chromium and a real host route; software release remains separate. |
 | v2.0 (browser-host) | Not tracked | 2 | Added same-origin IndexedDB battery persistence and exact reload/restore qualification through the installed browser consumer. |
 | v1.4 (playstead-integration) | Not tracked | 1 | Recorded a reviewed runtime/state-identity decision while preserving mGBA records and the separate authorization needed for implementation discovery. |
+| v1.1 (macos-player) | Not tracked | 1 | Added API 7 NTSC console Select through generated source/installed consumer proof and the native AppKit player; no release or tag was produced. |
 
 ### Cumulative Quality
 
@@ -434,6 +470,7 @@
 | v1.5 | 35 passed | 7/7 complete for the exact generated MMC1 fixture route | No new dependency; reused the existing Nesturbator pin and relocation pipeline. |
 | v2.0 (browser-host) | 8 browser scenarios | 6/6 complete for the pinned Muhtari/API 8 route | No new dependency; reused the installed consumer and pinned browser. |
 | v1.4 (playstead-integration) | Not applicable — decision-only phase | 9/9 complete | No product or runtime dependency added. |
+| v1.1 (macos-player) | 90 passed | 8/8 complete for the pinned API 7 NTSC generated-fixture route | No new production dependency; existing Muhtari pin and installed-consumer pipeline reused. |
 
 ### Top Lessons (Verified Across Milestones)
 

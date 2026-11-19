@@ -2,21 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v1.1
 milestone_name: A78 Console Select Support
-current_phase: 03
-current_phase_name: A78 Console Select
-current_plan: "03-02"
-status: in_progress
-stopped_at:
-last_updated: "2026-11-19T19:21:40Z"
+current_plan: null
+status: Awaiting next milestone
+stopped_at: v1.1 milestone archived; no next milestone selected
+last_updated: "2026-11-19T22:52:55Z"
 last_activity: 2026-11-19
-last_activity_desc: Reconciled the documented 800/801 full-frame cadence and reran the direct-core Select gate successfully; continuing with Plan 03-02.
-state_head: ae41e3ee675a5bc4b0ad2d9e21ae3459d3daa316
+last_activity_desc: Milestone v1.1 completed and archived
+state_head: f5e7c816b970b2a1823a1d3694fb99764f3f014a
 progress:
   total_phases: 1
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 4
-  completed_plans: 1
-  percent: 25
+  completed_plans: 4
+  percent: 100
+current_phase: 03
 ---
 
 # Project State
@@ -26,36 +25,40 @@ progress:
 See [project context](../../PROJECT.md) and [macos-player v1.1 milestone context](MILESTONE-CONTEXT.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 3, A78 Console Select.
+**Current focus:** Select the next macOS player milestone from the rolling product roadmap.
 
 ## Current Position
 
-Phase: 3 (A78 Console Select)
-Plan: 03-02 (public API and installed consumer)
-Status: In progress. The exact pinned-core generated-guest gate passed; see the [gate receipt](phases/03-a78-console-select/03-SELECT-GATE.md).
-Last activity: 2026-11-19 — The rerun proved high/low/high with complete guest images and the documented 800/801-sample range.
+Phase: Milestone v1.1 archived
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-19 — Milestone v1.1 audited, completed, and archived
 
 ## Progress
 
-**Phases Complete:** 0 of 1 (0%)
-**Current Plan:** 03-02. Plans 03 and 04 remain sequenced behind their dependencies.
+**Phases Complete:** 1 of 1 (100%)
+**Plans Complete:** 4 of 4 (100%)
+**Current Plan:** —
 
 ## Performance Metrics
 
-**Plans completed:** 1 of 4. Plan 03-01's exact pinned-core gate passed after the sample-count criterion was aligned with the source contract.
+**Plans completed:** 4 of 4 (9 tasks). Goal-backward verification passed all seven observable truths and all eight requirements. The final canonical route passed 90/90 CTests and 103/103 required results; the standard code review was clean.
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 03 P01 | 23m + 0.6s focused rerun | 2 tasks | 9 plan-owned implementation/evidence files |
+| Phase 03 P02 | 19m | 2 tasks | API adapter, consumer checks and relocated result binding |
+| Phase 03 P03 | 8m | 2 tasks | API 8 refusals, SDK profile guide and example |
+| Phase 03 P04 | duration not captured | 3 tasks | Session pulse, native menu action, host tests and player guidance |
 
 ## Session Continuity
 
-**Last session:** 2026-11-19T19:21:40Z
-**Stopped At:** Plan 03-01 passed after its full-frame sample-count check was aligned with the pinned core's documented cadence.
-**Resume File:** phases/03-a78-console-select/03-02-PLAN.md
-**Next actor:** Codex continues Plan 03-02; no maintainer action is needed.
-**Next command:** `$gsd-execute-phase --ws macos-player 03` — execute the remaining API, consumer, unsupported-profile, native host and documentation plans.
+**Last session:** 2026-11-19T22:52:55Z
+**Stopped At:** v1.1 audited, completed, and archived; no next milestone selected.
+**Resume File:** [archived Phase 3 verification](milestones/v1.1-phases/03-a78-console-select/03-VERIFICATION.md)
+**Next actor:** The maintainer selects whether to promote a macOS player candidate; no action is needed to preserve v1.1.
+**Next command:** `$gsd-new-milestone --ws macos-player` — review the rolling product roadmap and decide the next macOS player milestone scope.
 
 ## Decisions
 
@@ -68,7 +71,7 @@ Last activity: 2026-11-19 — The rerun proved high/low/high with complete guest
 
 ## Pending Evidence and Gates
 
-- Plan 03-01 is complete: the guest oracle observed high/low/high with markers `0x35/0x62/0x35`, all three successful steady intervals returned the documented 800-or-801 sample count, and both negative controls produced the intended ordinary interval-specific mismatches. Plan 02 may now expose the API bit only after preserving the approved profile scope and its consumer checks.
+- v1.1 is archived with all 8 requirements and 7/7 verification truths passed. The integration and UI reviews record three non-blocking evidence opportunities: inject the session-replacement interleaving, join the AppKit menu journey and generated-guest oracle in one run, and observe/capture native keyboard and VoiceOver navigation. See the [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md) and [archived UI review](milestones/v1.1-phases/03-a78-console-select/03-UI-REVIEW.md).
 - The earlier v1.0 release still requires exact source/ref/workflow binding and Apple notarization access. See the [archived v1.0 roadmap](milestones/v1.0-ROADMAP.md#phase-2-verified-macos-release-and-dogfood-install).
 
 ## Quick Task Tracking
@@ -85,4 +88,8 @@ Last activity: 2026-11-19 — The rerun proved high/low/high with complete guest
 
 ### Blockers
 
-- None. The direct-core gate passed; continue the sequenced Phase 3 plans.
+- None for completed v1.1. The separate v1.0 signing/notarization release gates remain pending as recorded above.
+
+## Operator Next Steps
+
+- Run `$gsd-new-milestone --ws macos-player` to discuss and select the next milestone; the GabbaBoy DMG player remains a proposal until that discussion.
