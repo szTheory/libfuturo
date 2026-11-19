@@ -5,10 +5,10 @@ milestone_name: A78 Console Select Support
 current_plan: null
 status: Awaiting next milestone
 stopped_at: v1.1 milestone archived; no next milestone selected
-last_updated: "2026-11-19T22:52:55Z"
+last_updated: "2026-11-19T22:56:24Z"
 last_activity: 2026-11-19
 last_activity_desc: Milestone v1.1 completed and archived
-state_head: f5e7c816b970b2a1823a1d3694fb99764f3f014a
+state_head: e3c8e89cddf015ab928af6b2e8bd8955531a59b0
 progress:
   total_phases: 1
   completed_phases: 1
@@ -54,7 +54,7 @@ Last activity: 2026-11-19 — Milestone v1.1 audited, completed, and archived
 
 ## Session Continuity
 
-**Last session:** 2026-11-19T22:52:55Z
+**Last session:** 2026-11-19T22:56:24Z
 **Stopped At:** v1.1 audited, completed, and archived; no next milestone selected.
 **Resume File:** [archived Phase 3 verification](milestones/v1.1-phases/03-a78-console-select/03-VERIFICATION.md)
 **Next actor:** The maintainer selects whether to promote a macOS player candidate; no action is needed to preserve v1.1.
