@@ -118,6 +118,10 @@ The checkout contains about 26,500 lines across C, Objective-C and headers in th
 
 The first adopter is the developer integrating a core/host through public artifacts. A clean separate consumer proves a useful packaging boundary; independently authored adoption is a stronger later signal. Playstead is an intended consumer, not a service dependency or authority over this project's scope. Owned cores can accelerate negotiation, but shared authors/conventions are not independent evidence of generality. Contrasting media, timing, graphics and external consumers must challenge broad promises before they harden.
 
+### Reference player and frontend boundary
+
+The LibFuturo player is a small, profile-aware reference and dogfood host, not a separate app per console and not a required launcher layer. A supported desktop platform should have one player capable of opening the supported core/profile routes; add host-specific adapters at real seams instead of multiplying console-specific shells or building a speculative universal UI framework. Playstead and third-party launchers integrate through the public LibFuturo API directly. They may provide richer libraries, content custody, accounts, synchronization, save history, and visual customization without making those features part of the reference player. Treat this as the working architecture across milestone discussions; reopen it only for explicit maintainer direction or material new evidence. macOS, Linux, Windows, browser, and constrained-device targets require separate qualification and are not implied by one another.
+
 ## Constraints
 
 - **Semantics:** Specify ownership, lifetimes, allowed calls, guest-time units/sample points, actual progress, limits, failures and observable effects. Guest-work bounds do not imply wall-time deadlines or hard preemption. Start with serialized public calls per instance; interleaving, concurrency and linked-machine scheduling are separate evidence claims.

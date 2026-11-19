@@ -16,7 +16,7 @@ See the [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md), [archived roadmap
 
 ## Current direction
 
-No new macOS player milestone is selected. The native GabbaBoy DMG companion remains a candidate for the next milestone discussion; see the [rolling product roadmap](../../PRODUCT-ROADMAP.md). Playstead remains parked.
+**v1.2 — Unified macOS Reference Player: GabbaBoy DMG** is selected. Extend the same profile-aware macOS app to A78 and GabbaBoy DMG, gated by fresh exact-source, generated-fixture, and relocated installed-consumer evidence. The accepted scope and cross-project fan-out are recorded in the [v1.2 context](milestones/v1.2-MILESTONE-CONTEXT.md) and [scope research](research/v1.2-profile-aware-player/SUMMARY.md). The player remains a spartan reference/dogfood host; Playstead and other launchers consume the SDK directly. The [rolling product roadmap](../../PRODUCT-ROADMAP.md) proposes a Linux profile-aware reference host as the next candidate after v1.2, not as approved scope. Playstead remains parked.
 
 ## Earlier milestone still incomplete
 

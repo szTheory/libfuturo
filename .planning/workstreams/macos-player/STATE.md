@@ -1,77 +1,71 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.1
-milestone_name: A78 Console Select Support
-current_plan: null
-status: Awaiting next milestone
-stopped_at: v1.1 milestone archived; no next milestone selected
-last_updated: "2026-11-19T22:58:58Z"
+milestone: v1.2
+milestone_name: "Unified macOS Reference Player: GabbaBoy DMG"
+status: planning
+last_updated: "2026-11-19T23:51:17.973Z"
 last_activity: 2026-11-19
-last_activity_desc: Milestone v1.1 completed and archived
-state_head: 8c7b4abb750395167a28bfdafb9ff9fd6729f721
 progress:
-  total_phases: 1
-  completed_phases: 1
-  total_plans: 4
-  completed_plans: 4
-  percent: 100
-current_phase: 03
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
 
 ## Project Reference
 
-See [project context](../../PROJECT.md) and [macos-player v1.1 milestone context](MILESTONE-CONTEXT.md).
+See [project context](../../PROJECT.md), the [v1.2 milestone context](milestones/v1.2-MILESTONE-CONTEXT.md), and the [current roadmap](ROADMAP.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Select the next macOS player milestone from the rolling product roadmap.
+**Current focus:** Freshly qualify the exact GabbaBoy DMG profile through generated-fixture and relocated installed-consumer evidence before integrating it into the shared macOS reference app.
 
 ## Current Position
 
-Phase: Milestone v1.1 archived
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-11-19 — Milestone v1.1 audited, completed, and archived
+Status: Defining requirements
+Last activity: 2026-11-19 — Milestone v1.2 started
+
 
 ## Progress
 
-**Phases Complete:** 1 of 1 (100%)
-**Plans Complete:** 4 of 4 (100%)
+**Phases Complete:** 0 of 0 (roadmap being written)
+**Plans Complete:** 0 of 0
 **Current Plan:** —
 
 ## Performance Metrics
 
-**Plans completed:** 4 of 4 (9 tasks). Goal-backward verification passed all seven observable truths and all eight requirements. The final canonical route passed 90/90 CTests and 103/103 required results; the standard code review was clean.
-**Per-Plan Metrics:**
-
-| Plan | Duration | Tasks | Files |
-|------|----------|-------|-------|
-| Phase 03 P01 | 23m + 0.6s focused rerun | 2 tasks | 9 plan-owned implementation/evidence files |
-| Phase 03 P02 | 19m | 2 tasks | API adapter, consumer checks and relocated result binding |
-| Phase 03 P03 | 8m | 2 tasks | API 8 refusals, SDK profile guide and example |
-| Phase 03 P04 | duration not captured | 3 tasks | Session pulse, native menu action, host tests and player guidance |
+No v1.2 plans have run yet. v1.1's phase metrics and final route are preserved in the [archived v1.1 state](milestones/v1.1-STATE.md) and [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md).
 
 ## Session Continuity
 
-**Last session:** 2026-11-19T22:58:58Z
-**Stopped At:** v1.1 audited, completed, and archived; no next milestone selected.
-**Resume File:** [archived Phase 3 verification](milestones/v1.1-phases/03-a78-console-select/03-VERIFICATION.md)
-**Next actor:** The maintainer selects whether to promote a macOS player candidate; no action is needed to preserve v1.1.
-**Next command:** `$gsd-new-milestone --ws macos-player` — review the rolling product roadmap and decide the next macOS player milestone scope.
+**Last session:** 2026-11-19 — v1.2 selection and requirements
+**Stopped At:** Defining the v1.2 phase roadmap after the maintainer approved the scope.
+**Resume File:** [v1.2 requirements](REQUIREMENTS.md) and [scope context](milestones/v1.2-MILESTONE-CONTEXT.md)
+**Next actor:** The GSD roadmapper creates the v1.2 phases; the maintainer has already approved the product scope and fixed-keyboard-map recommendation.
+**Next command:** `$gsd-autonomous --ws macos-player` after the roadmap is committed — discuss, plan, and execute each approved phase, then audit and close the milestone. Phase 5 app work must not start until Phase 4's fresh source/fixture/installed-consumer gate passes.
 
 ## Decisions
 
 - [v1.1]: Add end-to-end A78 console Select through the API 7 profile and native macOS player; require exact pinned-source and generated-fixture proof before exposing the capability.
 - [v1.1 roadmap]: Use one end-to-end phase. The first plan establishes the generated guest oracle on the exact pinned core, gating all public and native menu support.
 - [v1.1]: Keep work independent of Playstead.
+- [v1.2]: Use one profile-aware macOS reference player for A78 and GabbaBoy DMG; Playstead and other launchers use the public SDK directly.
+- [v1.2]: Requalify the exact GabbaBoy source, generated battery fixture, and relocated installed consumer against the current LibFuturo tree before host integration.
+- [v1.2]: Include local battery-backed game saves only; defer machine snapshots because restore can rewind cartridge RAM.
+- [v1.2]: Use fixed DMG keyboard controls and standard macOS full-screen; defer rebind UI and physical controllers.
+- [v1.2]: Keep the reference player spartan and local; no library, sync, advanced-effect, cross-platform, Playstead, CGB, or release scope.
 - [Phase 01-product-a78-playback-app]: Keep the product app fixture-free and consume only the installed public LibFuturo package.
 - [Phase 01-product-a78-playback-app]: Bundle only an explicit list of project, core, and palette notices; keep generated diagnostic content in build output.
 - [Phase 01-product-a78-playback-app]: Describe release signing, notarization, and Applications installation as pending release gates without exposing workflow phase labels in user documentation.
 
 ## Pending Evidence and Gates
 
-- v1.1 is archived with all 8 requirements and 7/7 verification truths passed. The integration and UI reviews record three non-blocking evidence opportunities: inject the session-replacement interleaving, join the AppKit menu journey and generated-guest oracle in one run, and observe/capture native keyboard and VoiceOver navigation. See the [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md) and [archived UI review](milestones/v1.1-phases/03-a78-console-select/03-UI-REVIEW.md).
+- v1.2 Phase 4 must freshly qualify the pinned DMG profile and current-tree source/installed consumer before any DMG player integration. Existing records are historical only.
+- v1.1 is archived with all 8 requirements and 7/7 verification truths passed. Its integration/UI evidence suggestions are advisory, not v1.2 blockers; see the [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md).
 - The earlier v1.0 release still requires exact source/ref/workflow binding and Apple notarization access. See the [archived v1.0 roadmap](milestones/v1.0-ROADMAP.md#phase-2-verified-macos-release-and-dogfood-install).
 
 ## Cleanup
@@ -93,8 +87,8 @@ Last activity: 2026-11-19 — Milestone v1.1 audited, completed, and archived
 
 ### Blockers
 
-- None for completed v1.1. The separate v1.0 signing/notarization release gates remain pending as recorded above.
+- None currently. The v1.2 Phase 4 qualification is a hard entry gate for app integration; a failure must be resolved before Phase 5 begins. The separate v1.0 signing/notarization release gates remain pending as recorded above.
 
 ## Operator Next Steps
 
-- Run `$gsd-new-milestone --ws macos-player` to discuss and select the next milestone; the GabbaBoy DMG player remains a proposal until that discussion.
+- Finish creating and committing the v1.2 roadmap, then run `$gsd-autonomous --ws macos-player` to discuss, plan, execute, and verify its approved phases through milestone audit. Do not bypass the Phase 4 entry gate.

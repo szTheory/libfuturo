@@ -2,12 +2,13 @@
 
 ## Milestones
 
+- ◉ **v1.2 — Unified macOS Reference Player: GabbaBoy DMG** — selected; phase roadmap being defined.
 - ✅ **v1.1 — A78 Console Select Support** — Phase 3 completed and archived 2026-11-19.
 - ⏸ **v1.0 — Native macOS A78 Dogfood App** — Phase 1 complete; Phase 2 release gates remain pending.
 
 ## Current direction
 
-No new macOS player milestone is selected. The rolling [product roadmap](../../PRODUCT-ROADMAP.md) proposes a native GabbaBoy DMG companion for the next milestone discussion. Promote it only after a fresh exact-source, generated-fixture, and installed-consumer check, and a separate scope decision for display, controls, and audio. Keep saves and snapshots out unless selected. Playstead remains parked.
+v1.2 extends the same macOS reference app to the approved A78 and GabbaBoy DMG routes. The fresh exact-source, generated-fixture, and relocated installed-consumer gate must pass before app integration. DMG display, a fixed keyboard map, stereo audio, standard macOS full-screen, and local battery-backed game saves are in scope; machine snapshots, CGB, rebind settings, library/sync, other platform ports, and release activity are out. See the [v1.2 context](milestones/v1.2-MILESTONE-CONTEXT.md) and [scope research](research/v1.2-profile-aware-player/SUMMARY.md). Playstead remains parked.
 
 ## Completed: v1.1 — A78 Console Select Support
 

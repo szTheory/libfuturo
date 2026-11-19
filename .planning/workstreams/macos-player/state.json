@@ -1,18 +1,12 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v1.1 — A78 Console Select Support",
-  "phases": [
-    {
-      "number": "3",
-      "name": "A78 Console Select",
-      "status": "complete"
-    }
-  ],
+  "milestone": "v1.2",
+  "phases": [],
   "next": {
-    "command": "$gsd-new-milestone --ws macos-player",
-    "label": "Select next macOS player milestone",
-    "reason": "v1.1 is archived; review the rolling roadmap and choose a next milestone scope."
+    "command": "$gsd-discuss-phase",
+    "label": "Discuss the first phase",
+    "reason": "Project initialized — plan your first phase"
   },
-  "updated_at": "2026-11-19T22:58:58Z"
+  "updated_at": "2026-11-19T23:51:17.976Z"
 }
