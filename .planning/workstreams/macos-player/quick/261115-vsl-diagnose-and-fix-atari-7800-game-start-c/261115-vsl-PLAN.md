@@ -69,7 +69,7 @@ Scope adjustment: include `tests/installed-macos-host/CMakeLists.txt` in the tas
 
 <context>
 @.planning/workstreams/macos-player/STATE.md
-@.planning/workstreams/macos-player/MILESTONE-CONTEXT.md
+@.planning/workstreams/macos-player/milestones/v1.0-MILESTONE-CONTEXT.md
 @include/libfuturo/libfuturo.h
 @src/muhtari_adapter.c
 @src/macos-host/LFInputState.m

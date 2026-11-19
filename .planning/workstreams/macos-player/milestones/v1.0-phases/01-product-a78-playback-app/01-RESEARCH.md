@@ -8,9 +8,9 @@
 
 ### Locked Decisions
 
-- “Promote the host implementation into a product-owned source/target so tests exercise the same production host code. Remove test-only result flags, fault injection and test progress logging from the shipped app. Do not ship the relocated-consumer harness as the product.” [VERIFIED: `.planning/workstreams/macos-player/MILESTONE-CONTEXT.md`]
+- “Promote the host implementation into a product-owned source/target so tests exercise the same production host code. Remove test-only result flags, fault injection and test progress logging from the shipped app. Do not ship the relocated-consumer harness as the product.” [VERIFIED: `.planning/workstreams/macos-player/milestones/v1.0-MILESTONE-CONTEXT.md`]
 - “The product app uses the native picker as its only content-entry path; it does not expose `--content` or another content-path command-line option.” [DECIDED: `.planning/workstreams/macos-player/phases/01-product-a78-playback-app/01-CONTEXT.md`, D-02]
-- “Bundle only the app and required project/upstream notices. The user supplies their own A78 files. Keep bounded content reads, recoverable error/retry and orderly close; never log or copy private game content.” [VERIFIED: `.planning/workstreams/macos-player/MILESTONE-CONTEXT.md`]
+- “Bundle only the app and required project/upstream notices. The user supplies their own A78 files. Keep bounded content reads, recoverable error/retry and orderly close; never log or copy private game content.” [VERIFIED: `.planning/workstreams/macos-player/milestones/v1.0-MILESTONE-CONTEXT.md`]
 - “Do not duplicate the host or introduce a new framework, public API/ABI, mandatory runtime dependency, additional core or profile.” [VERIFIED: `.planning/workstreams/macos-player/ROADMAP.md`]
 - “A local development bundle is allowed here; it is not a public release and must not be installed in `~/Applications`.” [VERIFIED: `.planning/workstreams/macos-player/ROADMAP.md`]
 
@@ -21,7 +21,7 @@
 
 ### Deferred Ideas (OUT OF SCOPE)
 
-- “Persistent game saves, HSC/SaveKey, snapshots, additional profiles/cores, browser, hardware, other OS/architectures, broad retail-game compatibility and full-player/library features are out of scope.” [VERIFIED: `.planning/workstreams/macos-player/MILESTONE-CONTEXT.md`]
+- “Persistent game saves, HSC/SaveKey, snapshots, additional profiles/cores, browser, hardware, other OS/architectures, broad retail-game compatibility and full-player/library features are out of scope.” [VERIFIED: `.planning/workstreams/macos-player/milestones/v1.0-MILESTONE-CONTEXT.md`]
 - “The archive form [is] from the narrow distribution need; a DMG or installer framework is not an accepted prerequisite.” [VERIFIED: `.planning/workstreams/macos-player/ROADMAP.md`]
 
 ## Project Constraints (from AGENTS.md)
@@ -161,7 +161,7 @@ Illustrative only; retain exact existing framework and LibFuturo links and make 
 - **Test a second copy:** duplicate source allows behavior to diverge from shipped app.
 - **Make format filtering the validator:** `.a78` picker filtering is convenience; retain bounded reader checks after picker selection. The former content CLI remains test-harness-only. [VERIFIED: `docs/native-macos-host.md` lines 22-23; DECIDED: Phase 1 D-02]
 - **Treat ad-hoc signing as distribution readiness:** Apple’s notarization guidance requires valid Developer ID signing and hardened runtime; actual release identity belongs to Phase 2. [CITED: https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution]
-- **Promote without required notices or include user media:** preserve palette/core/project notice materials and exclude A78 content from bundles/archives. [VERIFIED: `.planning/workstreams/macos-player/MILESTONE-CONTEXT.md`]
+- **Promote without required notices or include user media:** preserve palette/core/project notice materials and exclude A78 content from bundles/archives. [VERIFIED: `.planning/workstreams/macos-player/milestones/v1.0-MILESTONE-CONTEXT.md`]
 
 ## Don't Hand-Roll
 
@@ -311,7 +311,7 @@ Illustrative only; retain exact existing framework and LibFuturo links and make 
 
 - `docs/native-macos-host.md` - current host interaction, bounded file path, controls, display, timing, audio and limits.
 - `tests/installed-macos-host/CMakeLists.txt`, `main.m`, `LFHostSession.m`, `LFHostSessionTesting.h` - current target graph and product/test coupling.
-- `.planning/workstreams/macos-player/{MILESTONE-CONTEXT.md,REQUIREMENTS.md,ROADMAP.md}` - accepted decisions and requirements.
+- `.planning/workstreams/macos-player/milestones/{v1.0-MILESTONE-CONTEXT.md,v1.0-REQUIREMENTS.md,v1.0-ROADMAP.md}` - accepted decisions and requirements.
 
 ### Secondary (MEDIUM confidence)
 

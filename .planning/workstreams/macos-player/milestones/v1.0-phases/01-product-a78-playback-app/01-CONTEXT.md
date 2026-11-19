@@ -40,7 +40,7 @@ Deliver a locally buildable product-owned macOS arm64 app for caller-supplied At
 ## Canonical References
 
 ### Accepted scope and workflow
-- `.planning/workstreams/macos-player/MILESTONE-CONTEXT.md` — selected outcome, alternatives, product and release boundaries.
+- `.planning/workstreams/macos-player/milestones/v1.0-MILESTONE-CONTEXT.md` — selected outcome, alternatives, product and release boundaries.
 - `.planning/workstreams/macos-player/REQUIREMENTS.md` — the twelve acceptance requirements and exclusions.
 - `.planning/workstreams/macos-player/ROADMAP.md` — phase goals, evidence and Phase 2 gates.
 - `.planning/WORKFLOW.md` — autonomous progress, agent-owned verification, source-bound hosted checks, and CI/release defaults.

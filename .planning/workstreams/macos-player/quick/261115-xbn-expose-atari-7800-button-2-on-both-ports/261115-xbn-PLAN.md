@@ -74,7 +74,7 @@ No private game file or path is needed. Preserve the existing dirty worktree and
 <context>
 @.planning/workstreams/macos-player/STATE.md
 @.planning/workstreams/macos-player/REQUIREMENTS.md
-@.planning/workstreams/macos-player/MILESTONE-CONTEXT.md
+@.planning/workstreams/macos-player/milestones/v1.0-MILESTONE-CONTEXT.md
 @.planning/WORKFLOW.md
 @.planning/skills/libfuturo-workflow/SKILL.md
 @src/muhtari_adapter.c
