@@ -15,11 +15,12 @@ Expose guest-visible A78 Select through the existing Muhtari API 7 profile and n
 
 The exact pin in tracked `cmake/MuhtariProbe.cmake` is Muhtari v0.10.0/API 7, commit `d5fd241e3f4d701d73867cc2e465c56a6fe6793d`. Its tagged API defines `MUHTARI_SWITCH_SELECT`; the pinned implementation maps it to the active-low guest-visible SWCHB Select pin. The current LibFuturo API 7 mask and adapter omit it. Because the mask is shared by NTSC and PAL, the new capability must be limited to `muhtari-ntsc-v1`. The independent generated-fixture oracle should check a settled advance, then release on the next advance; avoid the core's first partial fast-boot frame. Full evidence and primary-source references are in the [research synthesis](../workstreams/macos-player/research/v1.1-a78-console-select/SUMMARY.md), [source findings](../workstreams/macos-player/research/v1.1-a78-console-select/STACK.md), and [pitfall review](../workstreams/macos-player/research/v1.1-a78-console-select/PITFALLS.md).
 
-Important implementation details to keep in view during requirements approval and GSD planning:
+Approved implementation details to keep in view during autonomous execution:
 
-- Reuse the existing input struct layout and select the next unused logical input bit only after a source check.
+- Reuse the existing input struct layout and logical bit `0x00020000`.
 - The current API 7 input mask is shared with PAL; profile-scoped advertisement matters more than API number.
-- Session pulse semantics need to cover paused, failed/non-advancing, duplicate-trigger, and release paths. The native menu action must be separately tested; a session-only test does not prove menu wiring.
+- Disable the accessible shortcut-free `Game > Select` menu action while paused or without a ready supported session. One action produces one successful-advance pulse and release; non-advancing work does not consume it; terminal failure or session replacement clears it; repeated pending activation coalesces.
+- Test the actual menu action and its availability as well as the session pulse; a session-only test does not prove menu wiring.
 - Preserve a proof stop: if the pinned source or independent fixture cannot show the signal, stop before advertising the capability.
 - Keep the full generated oracle, source consumer, relocated installed consumer, and regression checks agent-run; automate useful repeatable checks and add recurring CI only where it has distinct continuing value.
 
@@ -35,6 +36,6 @@ Important implementation details to keep in view during requirements approval an
 
 Firefox belongs to the separate browser-host v2.2 workstream. The Chrome for Testing Linux/amd64 row from v2.1 is already qualified; Firefox was selected only as an additional engine. The one Firefox 160.0/geckodriver 0.37.1 attempt used downloaded browser/driver artifacts in the pinned headless Linux test environment, not the maintainer's locally installed Firefox or its extensions. The attempt failed at trusted input because the harness sent pointer and keyboard actions together, so the key could precede focus. The harness ordering regression was fixed and tested; the browser was not retried, preserving the explicit one-attempt stop. NoScript/adblock are not implicated by the evidence, and this does not block native player or Chrome work. See [Firefox attempt record](../workstreams/browser-host/phases/08-firefox-consumer-and-scenario-parity/08-01-SUMMARY.md) and [browser-host state](../workstreams/browser-host/STATE.md).
 
-## Next command after requirements and roadmap approval
+## Next command after context reset
 
 Run **`$gsd-autonomous --ws macos-player`**. It will carry the approved v1.1 scope through discuss, plan, and execution phase by phase, with agent-owned verification and preserved release/safety gates. The `.planning/WORKFLOW.md`, current workstream context, selected requirements/roadmap, research, and rolling successor proposal preserve the gameplan; the maintainer does not need to restate the fan-out, verification, dependency, or Playstead preferences.
