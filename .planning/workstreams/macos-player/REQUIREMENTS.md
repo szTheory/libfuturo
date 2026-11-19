@@ -1,61 +1,62 @@
-# Requirements: macOS player v1.0
+# Requirements: macOS player v1.1 — A78 Console Select Support
 
-**Milestone:** v1.0 Native macOS A78 Dogfood App  
-**Defined:** 2026-11-12  
-**Core value:** An integrator or maintainer can run one selected real core through an understandable, bounded macOS host.
+**Defined:** 2026-11-19  
+**Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
 
 ## v1 Requirements
 
-### Product app
+Requirements for this milestone. Each will map to exactly one roadmap phase.
 
-- [ ] **APP-01**: A macOS arm64 user can install and launch a product-owned LibFuturo `.app` from a gated release. Its bundle identity and version identify LibFuturo, it is not the relocated-consumer test harness, and its release archive contains no game content.
-- [x] **APP-02**: The shipped app does not contain or expose test-only fault injection, evidence/progress file writing, forced-shutdown controls, or private test hooks. Any retained command-line content option is a documented user-facing path with the same validation as the picker.
+### Public input and core adapter
 
-### A78 host behavior
+- [ ] **INPUT-02**: A consumer can set A78 console Select using logical input bit `0x00020000` in the existing `lf_input` layout, and LibFuturo accepts and advertises that capability only for the normal `muhtari-ntsc-v1` profile and configuration.
+- [ ] **ADAPT-01**: On the selected Muhtari API 7 route, the adapter maps the Select input bit to `MUHTARI_SWITCH_SELECT` at the existing guest-input sampling boundary so the core receives the console switch on the intended advance.
 
-- [x] **HOST-01**: A user can open a caller-selected local A78 file through the app picker; canceling the initial picker leaves the app idle, while canceling a replacement picker preserves the active session. An accepted file loads through the selected `muhtari-ntsc-v1` profile. The app does not copy, bundle, or log the file contents or private path.
-- [x] **HOST-02**: Empty, unreadable, non-regular, truncated, over-limit, or rejected content produces bounded accessible error feedback, frees the failed candidate exactly once, and leaves the app in a documented retryable state without leaking content bytes or private paths.
-- [x] **INPUT-01**: Port 0 maps Arrow keys and Space; port 1 maps W/A/S/D and F. Held input clears on view/window/app focus loss, input is sampled at the documented guest boundary, and unmapped keys do not enter text handling.
-- [x] **VIDEO-01**: The app presents the selected 320x242 raster with aspect-preserving nearest-neighbor scaling and letterboxing; its palette is identified as an emulator approximation, not calibrated hardware output.
-- [x] **AUDIO-01**: The app sends profile-valid PCM through the macOS audio path with an accessible mute control and orderly audio/session shutdown.
-- [x] **LIFECYCLE-01**: Replacing content, closing the window, quitting, and recovering from load failure stop new guest work, drain reserved work, release owned resources exactly once, and do not claim containment of a hung in-process core.
+### Native player control
 
-### Release and evidence
+- [ ] **HOST-03**: A user with a ready, advancing `muhtari-ntsc-v1` session can invoke an accessible `Game > Select` menu action without a keyboard shortcut; the action is unavailable when there is no supported ready session or the session is paused.
+- [ ] **HOST-04**: One accepted Select action produces a pulse for one successful guest advance and releases Select on the next successful guest advance. A non-advancing or failed operation does not silently consume a pending pulse; terminal failure or session replacement clears it safely. Repeated activation while one pulse is pending is coalesced and cannot extend the pulse.
 
-- [ ] **REL-01**: The release artifact contains the exact app and all required license/notice materials, is identity-bound to the tested LibFuturo source and selected released core, and is validated as the same bytes that are published.
-- [ ] **REL-02**: Direct macOS distribution uses a valid Developer ID signature, hardened runtime and notarization ticket, or the release remains explicitly pending; an ad-hoc signature is not described as a Gatekeeper-ready public release.
-- [ ] **VERIFY-01**: The agent-run canonical checks cover the production app source, installed app bundle, caller-content failure/retry, keyboard, production-view output, audio, lifecycle, package identity, notices, and relevant negative controls. The exact gated release artifact is copied to `~/Applications`, launched, and recorded by version and digest only after its release gates pass.
-- [x] **DOC-01**: User guidance explains how to open their own A78 content and use the controls, states that the default profile has no save-media or snapshot support, names only the verified macOS target, and makes no named-game or broad compatibility claim.
+### Independent verification and regression
+
+- [ ] **VERIFY-02**: An agent-run generated A78 fixture and independent oracle prove guest-visible active-low Select is released before the action, asserted for the intended steady-state advance, and released on the next successful advance through both a source consumer and a relocated installed consumer.
+- [ ] **VERIFY-03**: Automated checks invoke the actual native menu action and verify its availability, accessibility label, and lack of a keyboard shortcut, as well as pulse, pause, non-advancing, failure, repeated-activation, and session-replacement behavior.
+- [ ] **REG-01**: The canonical focused route proves existing buttons, directions, Reset, API 8, PAL, diagnostic, and Muhtari-disabled/default-off behavior remain unchanged; it uses no new production dependency.
+
+### User guidance
+
+- [ ] **DOC-02**: User guidance explains how to invoke Select from the Game menu, when it is available, and that it is a console control for the selected profile; it does not claim named-title, physical-hardware, or broader compatibility.
+
+## Future Requirements
+
+Acknowledged possible follow-ups, not part of this milestone's roadmap.
+
+### Additional player controls or profiles
+
+- **HOST-05**: A user can map Select to a keyboard key or physical controller after a separate conflict and hardware-scope decision.
+- **PROFILE-01**: A user can access console Select through another core/profile after its own source and consumer evidence proves support.
 
 ## Out of Scope
 
 | Feature | Reason |
 |---|---|
-| Bundled ROMs, title database, named retail-game or broad compatibility claims | The existing evidence uses a generated diagnostic; redistribution rights and individual title compatibility are not established. |
-| HSC/SaveKey, persistent game saves, snapshots, rewind or crash/power-loss recovery | The selected `muhtari-ntsc-v1` default host profile provides no save-media route; these are separate host and core capabilities. |
-| GabbaBoy DMG, Nesturbator NES, additional Muhtari profiles, browser, hardware, other architectures or OS targets | Each needs its own selected profile, host behavior and executable qualification. NES retains its independent release-bound receipt gate. |
-| General-purpose multi-core player, content library, controller mapping UI, accounts, synchronization or updater service | This is one bounded local dogfood/reference app, not a full player product. |
-| New public LibFuturo API/ABI or mandatory third-party runtime dependency | The existing public contract and macOS system frameworks suffice for this host scope unless phase research finds a proven gap. |
-| Publishing from an unbound source/ref or bypassing unavailable signing credentials | Exact source/ref/workflow and macOS distribution identity are release gates; they do not block local implementation and verification. |
+| Select on PAL, API 8, diagnostic, or default-off routes | The existing API 7 mask is shared by NTSC/PAL; this milestone adds Select only to the normal A78 NTSC profile. These routes remain regression controls. |
+| Keyboard shortcut, configurable mappings, or physical controller support | No conflict-free key or hardware acceptance scope was selected; the accessible menu action covers this milestone. |
+| Saves, snapshots, bundled content, named-game compatibility, or hardware claims | These are independent capabilities and are not established by the generated Select fixture. |
+| Playstead integration or dependency | The maintainer has parked Playstead until they signal it is ready to drive or unblock work. |
+| A78 v1.0 signed release, publication, or notarized installation | Exact source/ref/workflow mapping and notarization access remain separate pending release gates. |
+| New runtime dependency, public structure field, ABI layout change, core upgrade, or sibling-repository operation | Existing input storage and pinned Muhtari support are sufficient; the selected work is confined to this repository and the public consumer boundary. |
 
 ## Traceability
 
+Populated by the roadmap workflow; every v1 requirement must map to exactly one phase.
+
 | Requirement | Phase | Status |
 |---|---|---|
-| APP-01 | Phase 2 | Pending |
-| APP-02 | Phase 1 | Passed |
-| HOST-01 | Phase 1 | Passed |
-| HOST-02 | Phase 1 | Passed |
-| INPUT-01 | Phase 1 | Passed |
-| VIDEO-01 | Phase 1 | Passed |
-| AUDIO-01 | Phase 1 | Passed |
-| LIFECYCLE-01 | Phase 1 | Passed |
-| REL-01 | Phase 2 | Pending |
-| REL-02 | Phase 2 | Pending |
-| VERIFY-01 | Phase 2 | Pending |
-| DOC-01 | Phase 1 | Passed |
+| Pending roadmap creation | — | Pending |
 
-**Coverage:** All 12 requirements are mapped exactly once. Phase 1's eight requirements passed their phase verification; Phase 2's four requirements remain pending gated release evidence.
+**Coverage:** 8 v1 requirements; phase mapping pending.
 
 ---
-*Requirements defined: 2026-11-12 from the maintainer's A78 dogfood selection and the current source/evidence audit.*
+*Requirements defined: 2026-11-19 after maintainer approval of the complete requirements set.*
+*Last updated: 2026-11-19 for macos-player v1.1 milestone start.*
