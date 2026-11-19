@@ -2159,3 +2159,32 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_GABBABOY AND
       "${_phase9_test_name}\t${_phase9_target_name}\n")
   endforeach()
 endif()
+
+if(BUILD_TESTING AND LIBFUTURO_ENABLE_MUHTARI AND
+   LIBFUTURO_MUHTARI_API_REVISION STREQUAL "7")
+  add_executable(muhtari_select_probe EXCLUDE_FROM_ALL
+    tests/installed-consumer/muhtari_select_probe.c
+    tests/installed-consumer/muhtari_select_fixture.h
+    tests/installed-consumer/muhtari_select_oracle.h)
+  target_link_libraries(muhtari_select_probe PRIVATE muhtari::muhtari)
+  target_compile_definitions(muhtari_select_probe PRIVATE
+    "LIBFUTURO_MUHTARI_SOURCE_REVISION=\"${_muhtari_verified_revision}\"")
+  target_compile_definitions(muhtari_select_probe PRIVATE
+    "LIBFUTURO_MUHTARI_EXPECTED_VERSION=\"${_muhtari_verified_version}\"")
+  target_compile_options(muhtari_select_probe PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+  add_custom_target(check_muhtari_select_probe
+    COMMAND "${CMAKE_COMMAND}"
+      "-DMUHTARI_SELECT_EXE=$<TARGET_FILE:muhtari_select_probe>"
+      "-DMUHTARI_SELECT_SOURCE_DIR=${muhtari_SOURCE_DIR}"
+      "-DMUHTARI_SELECT_PIN=${_muhtari_verified_revision}"
+      "-DMUHTARI_SELECT_API=${_muhtari_verified_api_revision}"
+      "-DMUHTARI_SELECT_VERSION=${_muhtari_verified_version}"
+      "-DMUHTARI_SELECT_CMAKE_VERSION=${CMAKE_VERSION}"
+      "-DMUHTARI_SELECT_ARCH=${CMAKE_OSX_ARCHITECTURES}"
+      "-DMUHTARI_SELECT_COMPILER=${CMAKE_C_COMPILER}"
+      "-DMUHTARI_SELECT_SYSROOT=${CMAKE_OSX_SYSROOT}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckMuhtariSelectProbe.cmake"
+    DEPENDS muhtari_select_probe
+    VERBATIM)
+endif()
