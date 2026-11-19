@@ -6,7 +6,7 @@
 
 **Selected:** 2026-11-19
 
-**Status:** Approved; Phase 3 not started
+**Status:** Phase 3 is blocked at the direct-core Select gate.
 
 A macOS arm64 player can use the Atari 7800 console Select switch through the existing Muhtari API 7 NTSC player. This milestone qualifies the selected profile with generated content and automated consumer evidence.
 
@@ -28,11 +28,11 @@ A macOS arm64 player can use the Atari 7800 console Select switch through the ex
 4. The canonical focused checks continue to verify Button 1/2, directions and Reset, and confirm Select stays unavailable on API 8, PAL, diagnostic and Muhtari-disabled/default-off paths. Existing build configurations use their current production dependencies.
 5. The player guide explains how to invoke Select, when it is available and which console profile it applies to. It describes the generated-fixture scope of the verification.
 
-**Plans**: 4 plans
+**Plans**: 1/4 plans executed
 
 Plans:
 
-- [ ] 03-01-PLAN.md — Prove full-frame Select timing and both oracle controls on the exact pinned core.
+- [ ] 03-01-PLAN.md — Halted: the third full advance returned 800 samples against the required 801; see [gate receipt](phases/03-a78-console-select/03-SELECT-GATE.md).
 - [ ] 03-02-PLAN.md — Scope the public Select bit and verify it through source and relocated SDK consumers.
 - [ ] 03-03-PLAN.md — Verify API 8 NTSC and PAL refusals and align the SDK guide and example.
 - [ ] 03-04-PLAN.md — Add the native Game menu action, verify the session pulse and update the player guide.
@@ -64,7 +64,7 @@ All 8 v1 requirements are mapped exactly once.
 
 | Phase | Plans Complete | Status | Completed |
 |---|---|---|---|
-| 3. A78 Console Select | 0/4 | Planned | - |
+| 3. A78 Console Select | 0/4 | Blocked at direct-core gate | - |
 
 ## Boundaries
 
