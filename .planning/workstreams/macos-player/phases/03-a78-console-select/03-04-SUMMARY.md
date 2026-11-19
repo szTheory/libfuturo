@@ -18,7 +18,7 @@ affects: [HOST-03, HOST-04, VERIFY-03, DOC-02, REG-01]
 actuals:
   tokens: 24000
   tasks: 3
-  commits: 1
+  commits: 2
 tech-stack:
   added: []
   patterns:
@@ -106,7 +106,7 @@ status: complete
 - Corrected supporting installed-consumer and CTest evidence plumbing exposed by the full host route, including expected input masks, result markers, test ordering, and fake audio capacity.
 - The code review's redundant oracle guard was removed. A clean standard re-review followed.
 
-## Verification
+## Checks
 
 - Strict Objective-C syntax preflights for the session/input tests and AppKit host sources — passed.
 - `./scripts/check-macos-player.sh --build` — passed; installed the fixture-free product app.
@@ -127,19 +127,23 @@ The installed consumer route requires the authorized out-of-sandbox execution co
 - Updated test harness assumptions only where the selected profile's real input mask, sample capacity, and CTest/report inventory required it. No product dependency or profile scope was broadened.
 - No per-task source commit was made because the shared worktree contains unrelated project work. The separate review report was committed as `9a32e42`.
 
+## Task Commits
+
+No per-task source commits were made because the relevant shared source files also contain unrelated workstream edits. The planning summary is committed separately; review and audit reports have their own documentation commits.
+
 ## Limits
 
 Evidence covers the selected pinned Muhtari API 7 NTSC profile and project-authored generated fixture. It does not qualify retail titles, physical controllers, other platforms, hosted CI, or release signing/notarization. The separate A78 v1.0 release gates remain pending; no release or tag was created.
 
 ## Next Phase Readiness
 
-All four Phase 3 plans have passing implementation checks. Goal-backward phase verification and the v1.1 milestone audit remain the final workflow steps.
+All four Phase 3 plans and the goal-backward verification passed. The v1.1 milestone audit remains.
 
 ## Self-Check: PASSED
 
 - All listed modified files exist. Each plan acceptance criterion is represented by a passing focused, installed-consumer, native-menu, PAL, documentation, or canonical check above.
 - The plan-level verification commands passed; the final canonical suite was rerun after the last source change.
-- Source changes remain uncommitted because relevant files also contain unrelated shared-worktree edits. This summary is committed as planning evidence without staging those source files.
+- Source changes remain in the shared worktree because relevant files also contain unrelated edits. This summary is committed as planning evidence without staging those source files.
 
 ---
 *Phase: 03-a78-console-select*
