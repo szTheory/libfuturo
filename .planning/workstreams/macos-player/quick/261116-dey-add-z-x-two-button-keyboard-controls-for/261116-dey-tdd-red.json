@@ -1,0 +1,10 @@
+{
+  "command": "./build/macos-player/host_input",
+  "exitCode": 1,
+  "output": "TAP version 13\nok 1 - port 1 W key sets and clears bit 12\nnot ok 2 - physical and typed Z set Player 1 right fire and release independently\nok 3 - remaining eleven key mappings set and clear their bits\nok 4 - letter aliases hold independently and unmapped keys are consumed\nok 5 - typed X and G aliases map to independent Button 2 inputs\nok 6 - repeats, interleaved releases, opposing keys and unknown keys preserve independent state\nok 7 - null key events do not mutate a joystick bit\nok 8 - resigning the first responder releases all held keys\nok 9 - window and application resignation clear keys and teardown unregisters observers\n1..9\n# host_input: mappings=12 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=fail",
+  "targetTest": "physical and typed Z set Player 1 right fire and release independently",
+  "targetFile": "tests/installed-macos-host/LFInputTests.m",
+  "expected": "Physical Z and typed z each set Player 1 Button 1 bit 0 and release it.",
+  "actual": "The target TAP assertion failed because the input mask did not become 0x0001.",
+  "semanticAssessment": "The new target test compiled and ran, and it failed on the planned right-fire mask assertion. Existing tests passed; this is valid RED evidence for the missing Z mapping."
+}

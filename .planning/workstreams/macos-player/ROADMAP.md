@@ -8,6 +8,8 @@
 
 Deliver one product-owned macOS arm64 app using the existing `muhtari-ntsc-v1` host behavior. The maintainer selected A78 after comparison with GabbaBoy DMG; host generalization for DMG is deferred. Local implementation and verification can proceed while exact-source hosted qualification and Apple distribution credentials remain unavailable. GSD milestone v1.0 is separate from the conditional first software release target `0.1.0`.
 
+**Maintainer update (2026-11-16):** A successful local `./scripts/check-macos-player.sh --build` now updates `~/Applications/LibFuturo.app` for immediate dogfooding. CI skips the install, and updates defer while the app is running. The home directory is resolved at runtime; account-specific paths and names are not stored in the repository. This ad-hoc development install does not satisfy the separate signed/notarized release gate.
+
 ## Phases
 
 - [x] **Phase 1: Product A78 Playback App** - Run caller-supplied A78 content through production-owned host code with the existing controls, presentation, audio and recovery behavior. (completed 2026-11-12)
@@ -32,7 +34,7 @@ Deliver one product-owned macOS arm64 app using the existing `muhtari-ntsc-v1` h
 - [x] 01-03-PLAN.md
 **UI hint**: yes
 
-**Planning guidance:** Resolve the smallest product/test split before implementation. Promote shared host implementation into a product-owned source/target; retain test drivers separately so tests exercise production code without shipping their controls. Do not duplicate the host or introduce a new framework, public API/ABI, mandatory runtime dependency, additional core or profile. A local development bundle is allowed here; it is not a public release and must not be installed in `~/Applications`.
+**Planning guidance:** Resolve the smallest product/test split before implementation. Promote shared host implementation into a product-owned source/target; retain test drivers separately so tests exercise production code without shipping their controls. Do not duplicate the host or introduce a new framework, public API/ABI, mandatory runtime dependency, additional core or profile. A local development bundle remains distinct from a public release; per the later maintainer request, successful local builds auto-update the personal dogfood copy in `~/Applications` without satisfying release gates.
 
 **Required local evidence:** Preserve the canonical `./scripts/check.sh` SDK/profile and relocated-consumer route. Adapt focused content, input, timing, display, audio and lifecycle checks to the shared production implementation as it moves. Exercise the production view with independent generated-diagnostic pixel/geometry oracles, failure/retry and ownership negative controls. Establish behavior during this phase rather than postponing all testing to release work. Background app execution is the default; use a foreground interval only when a specific check requires it and explain/bound it first.
 
@@ -54,7 +56,7 @@ Deliver one product-owned macOS arm64 app using the existing `muhtari-ntsc-v1` h
 
 **Planning guidance:** Begin with locally executable package construction, staged installation and production-app verification; staging must use an isolated test prefix, not `~/Applications`. Reuse `./scripts/check.sh` and the existing native workflow route where suitable, adding only checks needed for the product/artifact boundary. Do not add speculative CI optimization. Bind reports to concrete source/artifact identities, preserve required negative controls and distinguish local, hosted, signed-artifact and final-installed results. Validate the final signed/stapled bundle and archive rather than treating pre-signing evidence as proof of final bytes. Determine the archive form from the narrow distribution need; a DMG or installer framework is not an accepted prerequisite.
 
-**External gates:** The milestone context records no Git remote/source mapping. Do not rediscover an unchanged mapping repeatedly, dispatch hosted CI without an exact authorized source/ref/workflow match, publish an unbound candidate, create a release tag prematurely, or install intermediate builds. Check the actual available Developer ID/notarization identity before claiming distribution readiness. Record each unresolved gate and its next actor once; continue independent local packaging, checks and documentation without weakening it. Phase 2 and the milestone remain incomplete while required release/install evidence is pending. Existing NES, Linux and browser gates are independent and do not block this app's local work.
+**External gates:** The milestone context records no Git remote/source mapping. Do not rediscover an unchanged mapping repeatedly, dispatch hosted CI without an exact authorized source/ref/workflow match, publish an unbound candidate, create a release tag prematurely, or treat the local development install as a released artifact. Check the actual available Developer ID/notarization identity before claiming distribution readiness. Record each unresolved gate and its next actor once; continue independent local packaging, checks and documentation without weakening it. Phase 2 and the milestone remain incomplete while required release/install evidence is pending. Existing NES, Linux and browser gates are independent and do not block this app's local work.
 
 ## Requirement Coverage
 

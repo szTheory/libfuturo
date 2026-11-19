@@ -1,6 +1,6 @@
 ---
 phase: 01-product-a78-playback-app
-verified: 2026-11-13T02:19:52Z
+verified: 2026-11-16T15:48:27Z
 status: passed
 score: 5/5 must-haves verified
 covered_files:
@@ -10,67 +10,45 @@ covered_files:
   - .planning/workstreams/macos-player/phases/01-product-a78-playback-app/01-02-SUMMARY.md
   - .planning/workstreams/macos-player/phases/01-product-a78-playback-app/01-03-PLAN.md
   - .planning/workstreams/macos-player/phases/01-product-a78-playback-app/01-03-SUMMARY.md
-  - .planning/workstreams/macos-player/phases/01-product-a78-playback-app/01-03-task01-red-evidence.json
-  - .planning/workstreams/macos-player/phases/01-product-a78-playback-app/01-03-task02-red-evidence.json
   - .planning/workstreams/macos-player/phases/01-product-a78-playback-app/01-REVIEW.md
-  - .planning/workstreams/macos-player/phases/01-product-a78-playback-app/01-UAT.md
-  - CMakeLists.txt
-  - build/check/ctest-results.junit.xml
-  - build/check/relocation-reports/host-artifacts/libfuturo-relocate.Cp5HyH/ctest-junit.xml
-  - build/check/relocation-reports/host-artifacts/libfuturo-relocate.Cp5HyH/ctest-log.txt
-  - build/check/relocation-reports/host-artifacts/libfuturo-relocate.Cp5HyH/ctest-process-facts.txt
-  - build/check/relocation-reports/relocate-libfuturo-relocate.Cp5HyH.txt
-  - build/check/required-results.tsv
-  - build/check/verification-identity.txt
-  - cmake/CheckMacOSHostEvidence.cmake
-  - cmake/ValidateGabbaBoyResults.cmake
+  - .planning/workstreams/macos-player/phases/01-product-a78-playback-app/01-SECURITY.md
+  - .planning/workstreams/macos-player/phases/01-product-a78-playback-app/01-UI-REVIEW.md
+  - .planning/workstreams/macos-player/phases/01-product-a78-playback-app/01-UI-SPEC.md
+  - .planning/workstreams/macos-player/phases/01-product-a78-playback-app/01-VALIDATION.md
   - docs/native-macos-host.md
+  - include/libfuturo/libfuturo.h
   - scripts/check-macos-player.sh
-  - scripts/check.sh
-  - src/macos-host/CMakeLists.txt
-  - src/macos-host/LFAudioBufferPool.c
-  - src/macos-host/LFAudioBufferPool.h
-  - src/macos-host/LFAudioOutput.h
-  - src/macos-host/LFAudioOutput.m
-  - src/macos-host/LFContentReader.h
-  - src/macos-host/LFContentReader.m
-  - src/macos-host/LFDisplayAdapter.h
-  - src/macos-host/LFDisplayAdapter.m
+  - scripts/install-macos-player-local.sh
   - src/macos-host/LFHost.h
-  - src/macos-host/LFHostApplication.h
   - src/macos-host/LFHostApplication.m
-  - src/macos-host/LFHostAudioMetadata.h
   - src/macos-host/LFHostSession.m
-  - src/macos-host/LFInputState.h
   - src/macos-host/LFInputState.m
-  - tests/gabbaboy_result_controls.cmake
-  - tests/installed-consumer/relocate-consumer.sh
-  - tests/installed-consumer/relocate-gabbaboy.sh
+  - src/muhtari_adapter.c
   - tests/installed-macos-host/CMakeLists.txt
-  - tests/installed-macos-host/LFAudioOutputTesting.h
-  - tests/installed-macos-host/LFContentReaderTesting.h
-  - tests/installed-macos-host/LFContentTests.m
-  - tests/installed-macos-host/LFDisplayTests.m
-  - tests/installed-macos-host/LFHostAudioTests.m
   - tests/installed-macos-host/LFHostInputTests.m
-  - tests/installed-macos-host/LFHostSessionTesting.h
   - tests/installed-macos-host/LFHostTests.m
-  - tests/installed-macos-host/LFHostTimingTests.m
   - tests/installed-macos-host/LFInputTests.m
-  - tests/installed-macos-host/check-product-boundary.py
-  - tests/installed-macos-host/main.m
-  - tests/installed-macos-host/product-app-supervisor.m
-covered_digest: "v4:sha256:cdc34ff1479ac35476286c2af9a660481b10f28a4e86f45a9351f73608864bc0"
+covered_digest: "v4:sha256:089423eb30a1e55fc85b0f0ca814aa035678e46d34f43fa17b1662adf74bd229"
 behavior_unverified: 0
 overrides_applied: 0
+re_verification:
+  previous_status: passed
+  previous_score: 5/5
+  previous_verified: 2026-11-13T02:19:52Z
+  previous_covered_digest: "v4:sha256:cdc34ff1479ac35476286c2af9a660481b10f28a4e86f45a9351f73608864bc0"
+  previous_source_commit: 0fdeeb0eadccc8eafcf256427050c345c968bed5
+  gaps_closed: []
+  gaps_remaining: []
+  regressions: []
 ---
 
 # Phase 1: Product A78 Playback App Verification Report
 
-**Phase goal:** A macOS arm64 user can run a locally built product app, open their own A78 content, play through the selected Muhtari NTSC host and recover from errors without exposing the test harness controls.
+**Phase goal:** A macOS arm64 user can run a locally built product app, open their own A78 content, play through the selected Muhtari NTSC host and recover from errors without exposing the test harness's controls.
 
-**Verified:** 2026-11-13 02:19 UTC  
-**Status:** Passed. All five phase success criteria and all eight assigned requirements have agent-run evidence.
+**Verified:** 2026-11-16 15:48 UTC
+**Status:** Passed. The five roadmap truths remain supported; current controls, documentation, build, and product-boundary checks passed.
+**Refresh:** The prior passing report was stale after local source and documentation changes. This refresh does not rerun completed plans or the full canonical suite.
 
 ## Goal Achievement
 
@@ -78,51 +56,74 @@ overrides_applied: 0
 
 | # | Truth | Status | Evidence |
 |---|---|---|---|
-| 1 | The product opens caller-selected A78 content through its picker; initial cancellation stays idle, replacement cancellation preserves the active session, invalid content produces bounded accessible feedback, and retry succeeds without disclosing private paths or content. | ✓ VERIFIED | The canonical run passed the content, picker-contract, picker-control, and `native_open_retry` checks. The relocated installed macOS host route passed; its exact report is `build/check/relocation-reports/relocate-libfuturo-relocate.Cp5HyH.txt`, with nested JUnit and process facts under the matching `host-artifacts` directory. |
-| 2 | Both documented keyboard layouts reach the selected ports, focus loss clears held input, input is sampled at guest advancement, and unmapped keys do not become text input. | ✓ VERIFIED | Canonical host input and input-session checks passed. The final input oracle checks each actual core advance and its image while allowing delivered frame sequences to skip values when the host coalesces pending main-queue invalidations. |
-| 3 | The production view presents the selected 320×242 raster with nearest-neighbor scaling and letterboxing; profile-valid audio reaches the native path and the mute control works while guest work continues. | ✓ VERIFIED | Canonical display and audio checks passed, including the relocated installed host route. The evidence establishes the selected local macOS audio path, not physical audibility. |
-| 4 | Replacement, close, quit, and load-error recovery stop new guest work, drain admitted work, and release resources once; no containment or bounded shutdown for a hung trusted core is claimed. | ✓ VERIFIED | Canonical lifecycle, timing, content-failure, and relocated host checks passed. The phase claims only the tested orderly lifecycle and failure paths; trusted in-process core hangs remain outside scope. |
-| 5 | The product executable and bundle exclude test controls and game fixtures, and user guidance accurately describes caller-owned A78 content, controls, profile limits, and the verified target. | ✓ VERIFIED | The product bundle boundary and contamination controls passed in the canonical run. The product guide contract check passed; product and test targets share production host sources while test-only seams remain confined to test builds. |
+| 1 | The product opens caller-selected A78 content through the native picker and selected `muhtari-ntsc-v1` path; cancellation and invalid-content recovery preserve the documented idle/retry states without copying content or exposing private paths. | ✓ VERIFIED | The previous canonical run at commit `0fdeeb0` plus its recorded dirty-source fingerprint passed the content, picker, retry, and relocated-consumer checks. Current source inspection confirms the picker still enters the shared bounded-reader/session path; recent changes did not alter that path. The previous report and Plan 03 summary retain the exact historical identity. |
+| 2 | Documented keyboard controls reach both ProLine ports, held input clears on focus loss, input is sampled at guest advancement, and unmapped keys are consumed. | ✓ VERIFIED | Current `host_input` and `host_input_session` checks passed 2/2 after the Button 2, Z/X, Space alias, typed-letter precedence, and Reset changes. They exercise port mappings, independent releases, focus loss, per-advance sampling, and one-frame reset input. |
+| 3 | The production view presents the 320×242 raster with aspect-preserving nearest-neighbor scaling and letterboxing; profile-valid audio reaches the native output path, and mute does not stop guest work. | ✓ VERIFIED | The previous exact-identity canonical run passed the display and audio checks. The current build passed, and display/audio implementation files are unchanged by this refresh. Evidence establishes the selected macOS audio path, not physical speaker audibility. |
+| 4 | Replacement, close, quit, and load-error recovery stop new guest work, drain admitted work, and release owned resources exactly once; no containment or bounded shutdown of a hung trusted core is claimed. | ✓ VERIFIED | The prior exact-identity canonical run passed lifecycle, timing, load-recovery, and relocated host checks. Current changes add a queued console-reset pulse while retaining the existing serialized lifecycle; no current full lifecycle rerun is claimed. |
+| 5 | The product bundle excludes test controls and game fixtures, uses the product-owned app/source boundary, and user guidance describes supported controls, target, notices, and limits accurately. | ✓ VERIFIED | Current product build passed. Current `product_bundle_boundary` and its contamination controls passed 2/2 against the built bundle; the current documentation contract passed. The source manifest and relocation script still compile the shared product implementation against installed public packages. |
 
-**Score:** 5/5 phase success criteria verified.
+**Score:** 5/5 roadmap success criteria verified.
 
 ### Required artifacts
 
-| Artifact | Status | Evidence |
-|---|---|---|
-| Product-owned macOS app and shared native host source | ✓ VERIFIED | Product launch smoke and the relocated installed consumer passed; the product uses the installed public package and selected `muhtari-ntsc-v1` behavior. |
-| Bounded content, keyboard, view, audio, and lifecycle checks | ✓ VERIFIED | Canonical CTest reports 51 tests, zero failures, and zero skips; the relocated macOS host route passed. |
-| Product/test boundary and calibrated negative controls | ✓ VERIFIED | Actual bundle inspection and deliberate contamination controls passed; the product has no test-only command-line modes or bundled diagnostic content. |
-| User guidance and canonical check entry points | ✓ VERIFIED | `docs/native-macos-host.md`, `scripts/check-macos-player.sh`, and the canonical check route are included in the covered set; the contract check passed. |
+| Artifact | Expected | Status | Details |
+|---|---|---|---|
+| `src/macos-host/LFHostApplication.m` | Shared production controller and view | ✓ VERIFIED | Contains the picker/session path and product menus; test-only orchestration remains behind the test compile boundary. Current app build passed. |
+| `src/macos-host/CMakeLists.txt` | Product-owned source manifest and bundle target | ✓ VERIFIED | Product and test consumers use the source manifest; current product build and bundle inspection passed. |
+| `tests/installed-macos-host/product-app-supervisor.m` | External product launch/cleanup oracle | ✓ VERIFIED | Substantive supervisor remains wired to the app smoke target; its prior exact-source launch smoke passed. |
+| `tests/installed-macos-host/check-product-boundary.py` | Actual bundle and contamination checks | ✓ VERIFIED | Current built bundle and negative controls passed 2/2. |
+| `src/macos-host/MUHTARI-PALETTE-NOTICES.md` | Palette provenance and notices | ✓ VERIFIED | Current product-bundle boundary check reports complete notices. |
+| `scripts/check-macos-player.sh`, `scripts/install-macos-player-local.sh` | Reproducible local app build and requested development-copy update | ✓ VERIFIED | The app build target passed; documentation describes the local ad-hoc install and runtime home-directory resolution. This does not qualify a release artifact or claim a successful install from this refresh. |
+| `docs/native-macos-host.md` | Accurate controls, platform, content, and feature limits | ✓ VERIFIED | Current documentation contract passed after control/help updates. |
 
-### Wiring
+### Key link verification
 
-The native picker calls the shared product controller, which uses the bounded reader and serialized session. The session samples input at guest advancement and sends frames/audio to the production display/audio adapters. The relocated consumer compiles these same product sources against installed packages; the external supervisor observes the actual product bundle and owns launch evidence and cleanup. The canonical route requires the relocated macOS host report rather than relying on source-only tests.
+| From | To | Via | Status | Details |
+|---|---|---|---|---|
+| `LFHostApplication.m` | `LFHostSession.m` / `LFContentReader.m` | Picker selection enters bounded read and serialized open | ✓ WIRED | Manually traced in current source; the previous canonical picker/retry and relocated-consumer tests exercised this route. |
+| `LFInputState.m` | `LFHostSession.m` | Button mask publication and sampling before `lf_advance` | ✓ WIRED | Current `host_input` and `host_input_session` checks passed, including the added mappings and reset pulse. |
+| Product and installed-host CMake targets | `src/macos-host` source manifest | Shared production implementation with test-only definitions isolated to tests | ✓ WIRED | Current build and actual bundle boundary checks passed. |
+| `relocate-consumer.sh` | copied macOS host source tree | Runtime staging followed by installed-package configure/build | ✓ WIRED | The path is dynamic, so the static key-link heuristic does not resolve it reliably. Script inspection plus the previous passing relocated-consumer report support the link; this refresh did not rerun that route. |
+| Product docs | `scripts/check-macos-player.sh --docs` | Contract checker | ✓ WIRED | Current documentation check passed. |
 
-## Requirements coverage
+### Behavioral spot-checks
+
+| Behavior | Command/evidence | Result | Status |
+|---|---|---|---|
+| Product source and input targets build | `cmake --build build/macos-player --target libfuturo_player host_input host_input_session --parallel 2` | Build passed; local ad-hoc bundle linked and signed. | ✓ PASS |
+| Updated keyboard and session input behavior | `./scripts/check-macos-player.sh --tests '^(host_input|host_input_session)$'` | 2/2 passed on current source. | ✓ PASS |
+| Product bundle boundary and calibrated negatives | `ctest --test-dir build/macos-player --no-tests=error -R '^product_bundle_boundary(_controls)?$' --output-on-failure` | 2/2 passed on current built bundle. | ✓ PASS |
+| Updated user guidance | `./scripts/check-macos-player.sh --docs` | Passed on current documentation. | ✓ PASS |
+| Canonical host, picker, display, audio, lifecycle, and relocated-consumer route | Prior Phase 1 report and Plan 03 report at commit `0fdeeb0` plus recorded dirty-source fingerprint | 51/51 CTests and 64/64 required-result checks passed at that recorded identity; not rerun for this refresh. | ✓ PASS (historical identity) |
+| Scoped whitespace check | Parent's current scoped `git diff --check` | Passed. | ✓ PASS |
+
+### Requirements coverage
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| APP-02 | ✓ SATISFIED for the local product boundary | Product bundle boundary checks and contamination controls passed. |
-| HOST-01 | ✓ SATISFIED for the selected local A78 route | Picker, initial/replacement cancellation, selected Muhtari profile, and relocated consumer checks passed. |
-| HOST-02 | ✓ SATISFIED for the tested failure and retry cases | Bounded reader, privacy, accessible feedback, cleanup, and successful retry checks passed. |
-| INPUT-01 | ✓ SATISFIED for the documented keyboard behavior | Input mapping, focus-loss, sampling, unmapped-key, and per-advance image checks passed. |
-| VIDEO-01 | ✓ SATISFIED for the selected display path | Production-view output, geometry, nearest-filtering, and letterbox checks passed. |
-| AUDIO-01 | ✓ SATISFIED for the selected macOS output path | PCM metadata, playback completion, mute behavior, continued guest progress, and orderly shutdown checks passed. |
-| LIFECYCLE-01 | ✓ SATISFIED for the exercised orderly and error transitions | Replacement, close/quit, failed-load cleanup, and exact-once ownership checks passed. Hung-core containment is not claimed. |
-| DOC-01 | ✓ SATISFIED | User guidance contract check passed and states the actual platform/profile and save/snapshot limits. |
+| APP-02 | ✓ SATISFIED | Current built-bundle inspection and contamination controls passed. |
+| HOST-01 | ✓ SATISFIED | Prior exact-identity picker/cancel/load and relocated-consumer evidence; current picker/session path inspected. |
+| HOST-02 | ✓ SATISFIED | Prior exact-identity failure/retry/cleanup evidence; implementation path remains unchanged in the current follow-up. |
+| INPUT-01 | ✓ SATISFIED | Current focused mapping/session checks pass; original Arrow/Space and WASD/F behavior remains alongside the added actions. |
+| VIDEO-01 | ✓ SATISFIED | Prior exact-identity display oracle passed; current product rebuild passed. |
+| AUDIO-01 | ✓ SATISFIED | Prior exact-identity audio path and mute checks passed; no claim of physical audibility. |
+| LIFECYCLE-01 | ✓ SATISFIED | Prior exact-identity lifecycle and drain checks passed; current source build passed. Hung-core containment remains excluded. |
+| DOC-01 | ✓ SATISFIED | Current documentation contract passed. |
 
-**Coverage:** 8/8 Phase 1 requirements satisfied. Phase 2 requirements APP-01, REL-01, REL-02, and VERIFY-01 remain pending by design.
+No orphaned Phase 1 requirements were found. Phase 2 release and exact-artifact requirements remain pending by design.
 
-## Verification evidence and limits
+### Probe execution
 
-The final recorded canonical local run passed all 51 CTests and all 64 required-result validations. Its source identity records commit `0fdeeb0` plus the exact dirty-worktree fingerprint used by that run. The final Plan 03 commits did not change the tested source bytes; the summary and source-route record preserve that relationship. Phase 2 must independently qualify the final clean source and exact release artifact before publication or installation.
+Not applicable: Phase 1 declares no migration/tooling probe script.
 
-This is local macOS arm64 evidence for the selected A78 diagnostic route and `muhtari-ntsc-v1`. It does not establish named commercial-game compatibility, another core/profile, another operating system or architecture, public distribution signing/notarization, or physical audibility. No user-run UAT is needed for Phase 1: all assigned engineering behavior has passing automated evidence.
+### Anti-patterns found
 
-## Review and gaps
+No blocking debt markers or stub implementations were found in the reviewed phase files. The current native build emitted compiler warnings in test-only portions of `LFHostApplication.m`; compilation and the focused checks passed. The refreshed code review records no findings.
 
-The scoped code review and focused follow-up reported no blocking or nonblocking findings. No Phase 1 gaps were found. The release and `~/Applications` installation remain Phase 2 gates; local packaging, artifact checks, and release-readiness work can proceed without those external gates being resolved.
+## Limits and gaps
+
+No Phase 1 requirement gap was found. The current local source has not rerun the full canonical suite or relocated-consumer route; those results remain historical evidence bound to the identity recorded above. Current-source evidence is limited to the focused build, input/session checks, product bundle boundary checks, docs contract, and scoped diff check. The local ad-hoc development app is not a public release, and this report does not qualify notarization, an exact release archive, `~/Applications` release installation, other cores/profiles, physical audio, or named game compatibility.
 
 ---
-*Phase: 01-product-a78-playback-app*
+_Verified: 2026-11-16T15:48:27Z_
+_Verifier: gsd-verifier_

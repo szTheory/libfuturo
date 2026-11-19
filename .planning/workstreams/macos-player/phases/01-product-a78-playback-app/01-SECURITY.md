@@ -57,3 +57,11 @@ No accepted risks.
 **Approval:** verified 2026-11-13
 
 The audit covers the plan-authored mitigation register at ASVS level 1. It does not expand the selected local macOS arm64 scope or claim crash containment for a trusted in-process core.
+
+## Security Audit 2026-11-16
+
+| Metric | Count |
+|---|---|
+| Threats found | 0 |
+| Closed | 10 |
+| Open | 0 |

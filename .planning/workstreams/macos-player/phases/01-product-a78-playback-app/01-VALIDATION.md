@@ -50,6 +50,18 @@ created: "2026-11-12"
 
 The final canonical run exercised the required source, installed-package, and relocated macOS-host routes after these focused plan checks. It passed all 51 CTests and all 64 required-result validations; no coverage gap was found.
 
+### Current control follow-up coverage — 2026-11-16
+
+The post-phase Atari 7800 control changes reuse Phase 1's host-input test boundary; this supplement records their current evidence without changing Phase 1's original requirement scope or historical canonical result.
+
+| Follow-up behavior | Current check | Evidence |
+|---|---|---|
+| Z/X and Space aliases, both fire buttons, typed-letter and US physical-position mappings, independent held keys, releases, focus loss, and typed-letter precedence on a conflicting key event | `./scripts/check-macos-player.sh --tests '^(host_input|host_input_session)$'` | Current-source host input checks passed 2/2. `LFInputTests.m` includes the conflict case where key code 6 and typed `s` resolve to Player 2 Down, and `LFHostInputTests.m` exercises all 16 two-button masks through the generated Muhtari session, including X, Space, G, and F. |
+| Keyboard Reset and Game-menu Reset pulse/release | Same `host_input_session` check | The session oracle checks keyboard and menu Reset, one-frame release, input sampling, and subsequent guest progress. |
+| Updated user guide and in-app accessible controls help | `./scripts/check-macos-player.sh --docs`; product target build | The guide check and product build pass. The in-app `accessibilityHelp` text is source/review checked; no automated assertion currently reads that runtime accessibility string. |
+
+These follow-up checks do not establish DualSense/controller input, console Pause/Select, or pause support; those remain outside Phase 1's acceptance scope.
+
 ---
 
 ## Wave 0 Requirements
