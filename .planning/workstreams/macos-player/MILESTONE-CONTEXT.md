@@ -15,9 +15,11 @@ Expose the console Select switch to a user of the native A78 player and prove it
 - Preserve Button 1/2, directions, Reset, API 8, and default-off behavior. Add no dependency, hardware requirement, sibling-repository write, or sibling operational run.
 - Verify the exact pinned Muhtari API 7 source and fixture path during research. If the source or an independent fixture oracle cannot prove the behavior, stop before adding the public capability and record the evidence.
 
-## Evidence leads and uncertainty
+## Evidence and remaining uncertainty
 
-The current A78 profile mask and `make_core_input()` path reportedly forward Reset but not Select. A Muhtari header from ignored player build output reportedly declares `MUHTARI_SWITCH_SELECT`, and a bundled implementation reportedly maps it to the console switch register. These are leads only, not durable acceptance evidence. Confirm the exact pinned release, API 7 A78 route, supported switch mask, and fixture oracle from primary upstream source and this checkout before finalizing requirements or implementation details.
+The exact API 7 pin is Muhtari `v0.10.0`, commit `d5fd241e3f4d701d73867cc2e465c56a6fe6793d`, recorded in tracked `cmake/MuhtariProbe.cmake`. Its tagged header defines `MUHTARI_SWITCH_SELECT`; the pinned implementation applies it to the guest-visible active-low SWCHB Select pin. The current LibFuturo API 7 adapter forwards Reset but omits Select. See the [research summary](research/v1.1-a78-console-select/SUMMARY.md), [stack evidence](research/v1.1-a78-console-select/STACK.md), and [architecture map](research/v1.1-a78-console-select/ARCHITECTURE.md).
+
+The key containment detail is that the current API 7 input mask is shared by NTSC and PAL profiles. Adding Select at the API-version level would advertise it on PAL too; the accepted route is `muhtari-ntsc-v1` only. The remaining acceptance uncertainty is in LibFuturo: choose the public bit assignment and prove an independent generated fixture observes Select on exactly one steady-state advance and release on the next, through source and relocated installed consumers. The fixture must avoid Muhtari's first partial frame after fast boot. If this oracle cannot prove the signal, stop before publishing the new capability.
 
 ## Boundaries and continuity
 
