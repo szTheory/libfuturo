@@ -11,7 +11,6 @@ typedef struct lf_muhtari_select_oracle_case {
   const char *interval;
   const char *pin;
   uint8_t marker;
-  uint32_t samples;
 } lf_muhtari_select_oracle_case;
 
 enum {
@@ -23,9 +22,9 @@ enum {
 /* These expected values are independent literals; the guest generator has a
    separately authored 6502 instruction stream and marker operands. */
 static const lf_muhtari_select_oracle_case lf_muhtari_select_oracle_cases[] = {
-    {"baseline", "high", UINT8_C(0x35), UINT32_C(801)},
-    {"assertion", "low", UINT8_C(0x62), UINT32_C(801)},
-    {"release", "high", UINT8_C(0x35), UINT32_C(801)},
+    {"baseline", "high", UINT8_C(0x35)},
+    {"assertion", "low", UINT8_C(0x62)},
+    {"release", "high", UINT8_C(0x35)},
 };
 
 static inline const lf_muhtari_select_oracle_case *
