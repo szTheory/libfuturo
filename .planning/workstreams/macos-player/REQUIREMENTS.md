@@ -49,13 +49,18 @@ Acknowledged possible follow-ups, not part of this milestone's roadmap.
 
 ## Traceability
 
-Populated by the roadmap workflow; every v1 requirement must map to exactly one phase.
-
 | Requirement | Phase | Status |
 |---|---|---|
-| Pending roadmap creation | — | Pending |
+| INPUT-02 | Phase 3 | Pending |
+| ADAPT-01 | Phase 3 | Pending |
+| HOST-03 | Phase 3 | Pending |
+| HOST-04 | Phase 3 | Pending |
+| VERIFY-02 | Phase 3 | Pending |
+| VERIFY-03 | Phase 3 | Pending |
+| REG-01 | Phase 3 | Pending |
+| DOC-02 | Phase 3 | Pending |
 
-**Coverage:** 8 v1 requirements; phase mapping pending.
+All 8 v1 requirements are mapped exactly once.
 
 ---
 *Requirements defined: 2026-11-19 after maintainer approval of the complete requirements set.*

@@ -1,97 +1,65 @@
-# Roadmap: libfuturo macos-player
+# Roadmap: libfuturo
 
-## v1.0 — Native macOS A78 Dogfood App
+## v1.1 — A78 Console Select Support
 
-**Workstream:** `macos-player`  
-**Selected:** 2026-11-12  
-**Status:** In progress
+**Workstream:** `macos-player`
 
-Deliver one product-owned macOS arm64 app using the existing `muhtari-ntsc-v1` host behavior. The maintainer selected A78 after comparison with GabbaBoy DMG; host generalization for DMG is deferred. Local implementation and verification can proceed while exact-source hosted qualification and Apple distribution credentials remain unavailable. GSD milestone v1.0 is separate from the conditional first software release target `0.1.0`.
+**Selected:** 2026-11-19
 
-**Maintainer update (2026-11-16):** A successful local `./scripts/check-macos-player.sh --build` now updates `~/Applications/LibFuturo.app` for immediate dogfooding. CI skips the install, and updates defer while the app is running. The home directory is resolved at runtime; account-specific paths and names are not stored in the repository. This ad-hoc development install does not satisfy the separate signed/notarized release gate.
+**Status:** Approved; Phase 3 not started
+
+A macOS arm64 player can use the Atari 7800 console Select switch through the existing Muhtari API 7 NTSC player. This milestone qualifies the selected profile with generated content and automated consumer evidence.
 
 ## Phases
 
-- [x] **Phase 1: Product A78 Playback App** - Run caller-supplied A78 content through production-owned host code with the existing controls, presentation, audio and recovery behavior. (completed 2026-11-12)
-- [ ] **Phase 2: Verified macOS Release and Dogfood Install** - Qualify the production bundle and exact release artifact, then publish and install only after source and Apple distribution gates pass.
+- [ ] **Phase 3: A78 Console Select** - Expose the native Game menu action and prove the one-advance Select pulse and release at the guest boundary.
 
 ## Phase Details
 
-### Phase 1: Product A78 Playback App
-
-**Goal**: A macOS arm64 user can run a locally built product app, open their own A78 content, play through the selected Muhtari NTSC host and recover from errors without exposing the test harness's controls.
-**Depends on**: Nothing (first phase; reuses the existing installed Muhtari host)
-**Requirements**: APP-02, HOST-01, HOST-02, INPUT-01, VIDEO-01, AUDIO-01, LIFECYCLE-01, DOC-01
+### Phase 3: A78 Console Select
+**Goal**: A macOS arm64 user can select the A78 console switch from the Game menu during active play, and an SDK consumer can drive the same switch through the normal `muhtari-ntsc-v1` profile.
+**Depends on**: The existing local API 7 player and SDK consumer delivered before v1.1.
+**Requirements**: INPUT-02, ADAPT-01, HOST-03, HOST-04, VERIFY-02, VERIFY-03, REG-01, DOC-02
 **Success Criteria** (what must be TRUE):
-1. The production app opens caller-selected A78 files through its picker and `muhtari-ntsc-v1`; canceling the initial picker leaves it idle, while canceling a replacement picker preserves the active session. Empty, unreadable, non-regular, truncated, over-limit and rejected inputs yield accessible bounded feedback and allow retry, without copying content into app-managed storage or logging private paths/content.
-2. Port 0 responds to Arrow keys and Space, and port 1 to W/A/S/D and F with the existing layout behavior. Held input clears on view, window and app focus loss; input is sampled immediately before serialized guest advancement and unmapped keys do not reach text handling.
-3. The production view presents the 320x242 raster using aspect-preserving nearest-neighbor scaling and letterboxing. Profile-valid PCM reaches the native audio path; the accessible mute control changes output gain while guest work continues.
-4. Replacing content, closing, quitting and recovering from a failed load stop new guest work, drain admitted work and release owned resources exactly once. Errors remain recoverable within the documented lifecycle; no bounded shutdown or containment is promised for a hung trusted in-process core.
-5. The production executable has no test-only fault injection, evidence/progress output or forced-shutdown CLI controls. User guidance describes opening private A78 files, both control ports, mute, the approximate palette, macOS arm64 scope, and absence of saves/snapshots, without named-game or broad compatibility claims. Any retained user-facing content CLI uses the picker's validation path.
-**Plans**: 3/3 plans complete
-- [x] 01-01-PLAN.md
-- [x] 01-02-PLAN.md
-- [x] 01-03-PLAN.md
+
+1. A consumer using the existing `lf_input` layout can discover and submit logical Select bit `0x00020000` only on the normal `muhtari-ntsc-v1` profile and configuration. Source and relocated installed consumers both observe the generated guest's active-low Select signal as released, asserted for the intended steady-state advance, then released on the next successful advance.
+2. The actual native **Game > Select** menu item has an accessible label and no keyboard shortcut. A user can invoke it with a ready, advancing supported session. AppKit disables it while paused or without a supported ready session.
+3. Invoking the menu action produces one successful guest advance with Select asserted and the next successful advance with Select released. Automated checks show that non-advancing work and recoverable failures preserve a pending pulse, repeated pending actions coalesce, and terminal failure or session replacement clears it.
+4. The canonical focused checks continue to verify Button 1/2, directions and Reset, and confirm Select stays unavailable on API 8, PAL, diagnostic and Muhtari-disabled/default-off paths. Existing build configurations use their current production dependencies.
+5. The player guide explains how to invoke Select, when it is available and which console profile it applies to. It describes the generated-fixture scope of the verification.
+
+**Plans**: TBD
 **UI hint**: yes
 
-**Planning guidance:** Resolve the smallest product/test split before implementation. Promote shared host implementation into a product-owned source/target; retain test drivers separately so tests exercise production code without shipping their controls. Do not duplicate the host or introduce a new framework, public API/ABI, mandatory runtime dependency, additional core or profile. A local development bundle remains distinct from a public release; per the later maintainer request, successful local builds auto-update the personal dogfood copy in `~/Applications` without satisfying release gates.
+#### Planning and verification
 
-**Required local evidence:** Preserve the canonical `./scripts/check.sh` SDK/profile and relocated-consumer route. Adapt focused content, input, timing, display, audio and lifecycle checks to the shared production implementation as it moves. Exercise the production view with independent generated-diagnostic pixel/geometry oracles, failure/retry and ownership negative controls. Establish behavior during this phase rather than postponing all testing to release work. Background app execution is the default; use a foreground interval only when a specific check requires it and explain/bound it first.
-
-### Phase 2: Verified macOS Release and Dogfood Install
-
-**Goal**: A user receives a source-bound, signed and notarized macOS arm64 LibFuturo app with required notices and no game content, and the maintainer can launch the exact gated release from `~/Applications`.
-**Depends on**: Phase 1; external source/ref/workflow binding and Apple distribution identity are required only for the gated release and final install
-**Requirements**: APP-01, REL-01, REL-02, VERIFY-01
-**Success Criteria** (what must be TRUE):
-1. A separately installed/staged product bundle launches on the verified macOS arm64 target, identifies LibFuturo by bundle identity/version, and works without checkout/build/staging dependencies. The release archive includes the app and required project, core and palette notices, with no game content or test-harness executable.
-2. Canonical automated evidence covers production source and installed-bundle content failure/retry, keyboard/focus, actual production-view output, audio/mute and lifecycle behavior. Package checks reject test-hook presence, missing notices, wrong identity, missing required linked artifacts and invalid/missing behavioral evidence; no user test task duplicates these checks.
-3. Release evidence identifies the exact tested LibFuturo source, selected released Muhtari/core profile, app bundle and archive bytes. The authorized remote ref contains that source and selected workflow, and required hosted checks qualify that exact source before publication; an unrelated ref/run cannot satisfy the gate.
-4. The final distributed app has a valid Developer ID signature, hardened runtime and a verified notarization ticket, with its final artifact checks preserved after signing/stapling. An unavailable identity or failed gate leaves release and installation explicitly pending; ad-hoc local signing never counts as public distribution qualification.
-5. Only after every release gate passes, the exact validated archive bytes are published and the matching app is copied to `~/Applications`. A bounded agent-run launch records version, digest and result for the installed app, with no intervening rebuild or substitution and no title compatibility claim.
-**Plans**: 1/2 plans complete; second plan halted at external gates
-- [x] 02-01-PLAN.md — Package and stage one local app ZIP with archive boundary controls
-- [ ] 02-02-PLAN.md — Bind exact source/artifact evidence and run the gated release/install sequence (local tooling ready; source/notarization gates pending)
-**UI hint**: yes
-
-**Planning guidance:** Begin with locally executable package construction, staged installation and production-app verification; staging must use an isolated test prefix, not `~/Applications`. Reuse `./scripts/check.sh` and the existing native workflow route where suitable, adding only checks needed for the product/artifact boundary. Do not add speculative CI optimization. Bind reports to concrete source/artifact identities, preserve required negative controls and distinguish local, hosted, signed-artifact and final-installed results. Validate the final signed/stapled bundle and archive rather than treating pre-signing evidence as proof of final bytes. Determine the archive form from the narrow distribution need; a DMG or installer framework is not an accepted prerequisite.
-
-**External gates:** The milestone context records no Git remote/source mapping. Do not rediscover an unchanged mapping repeatedly, dispatch hosted CI without an exact authorized source/ref/workflow match, publish an unbound candidate, create a release tag prematurely, or treat the local development install as a released artifact. Check the actual available Developer ID/notarization identity before claiming distribution readiness. Record each unresolved gate and its next actor once; continue independent local packaging, checks and documentation without weakening it. Phase 2 and the milestone remain incomplete while required release/install evidence is pending. Existing NES, Linux and browser gates are independent and do not block this app's local work.
+1. Make fixture timing the first plan and a prerequisite for any public exposure. Use the exact released Muhtari v0.10.0/API 7 pin (`d5fd241e3f4d701d73867cc2e465c56a6fe6793d`) to probe a lawfully generated A78 fixture and an independent oracle for the guest-visible active-low SWCHB D1 signal. Warm past the partial frame after fast boot. Confirm high/low/high on successive successful steady-state advances and use wrong-assertion and missing-release controls to demonstrate that the oracle can fail. If the exact pin or guest oracle cannot establish that behavior, record the evidence and stop before adding public or menu support.
+2. After the probe passes, scope both input advertisement and acceptance to the normal `muhtari-ntsc-v1` configuration. The API 7 input mask is shared with PAL. Map the accepted logical bit to `MUHTARI_SWITCH_SELECT` at the existing guest-input sampling boundary and prove the guest sequence through both the source and relocated installed public consumers.
+3. Exercise the actual AppKit target/action and the serialized session path for the positive and negative cases. Reuse the existing native host and consumer routes. Run cheap contract and changed-source compile checks before dependency-heavy builds and the long canonical route. Reuse existing CI where a check adds recurring coverage at a distinct boundary. Keep the fixture-timing probe as focused evidence if its proof is already covered by the canonical checks.
 
 ## Requirement Coverage
 
-Each requirement is assigned to exactly one delivery phase. Phase 1's checks are prerequisites to the complete source/installed/release evidence owned by VERIFY-01 in Phase 2; the requirement itself is not duplicated.
-
 | Requirement | Phase | Status |
-|-------------|-------|--------|
-| APP-01 | Phase 2 | Pending |
-| APP-02 | Phase 1 | Passed |
-| HOST-01 | Phase 1 | Passed |
-| HOST-02 | Phase 1 | Passed |
-| INPUT-01 | Phase 1 | Passed |
-| VIDEO-01 | Phase 1 | Complete |
-| AUDIO-01 | Phase 1 | Complete |
-| LIFECYCLE-01 | Phase 1 | Passed |
-| REL-01 | Phase 2 | Pending |
-| REL-02 | Phase 2 | Pending |
-| VERIFY-01 | Phase 2 | Pending |
-| DOC-01 | Phase 1 | Complete |
+|---|---|---|
+| INPUT-02 | Phase 3 | Pending |
+| ADAPT-01 | Phase 3 | Pending |
+| HOST-03 | Phase 3 | Pending |
+| HOST-04 | Phase 3 | Pending |
+| VERIFY-02 | Phase 3 | Pending |
+| VERIFY-03 | Phase 3 | Pending |
+| REG-01 | Phase 3 | Pending |
+| DOC-02 | Phase 3 | Pending |
 
-**Coverage:** 12/12 individual v1 requirements are mapped exactly once in both this roadmap and REQUIREMENTS.md; no orphans. Phase 1 has passing implementation evidence; Phase 2 release evidence remains pending.
+All 8 v1 requirements are mapped exactly once.
 
 ## Progress
 
 | Phase | Plans Complete | Status | Completed |
-|-------|----------------|--------|-----------|
-| 1. Product A78 Playback App | 3/3 | Complete    | 2026-11-12 |
-| 2. Verified macOS Release and Dogfood Install | 1/2 | Halted at external release gates | - |
+|---|---|---|---|
+| 3. A78 Console Select | 0/TBD | Not started | - |
 
-## Grounding and Boundaries
+## Boundaries
 
-- Accepted scope: [milestone context](MILESTONE-CONTEXT.md), [requirements](REQUIREMENTS.md), [workflow policy](../../WORKFLOW.md), [project](../../PROJECT.md), and [rolling product roadmap](../../PRODUCT-ROADMAP.md).
-- Existing behavior and limits: [native macOS host guide](../../../docs/native-macos-host.md).
-- Existing implementation: `src/macos-host/` owns the shared product host sources; `tests/installed-macos-host/` retains the test harness and test-only controls. `scripts/check-macos-player.sh --build` builds the local product against an installed public package, while `./scripts/check.sh` remains the canonical project qualification command.
-- Reuse relevant evidence paths: `LFContentTests.m`, `LFHostInputTests.m`, `LFHostTimingTests.m`, `LFDisplayTests.m`, `LFHostAudioTests.m`, `run-native-smoke.sh`, `run-native-open-retry.sh`, `run-native-lifecycle.sh`, `native-app-bundle-preflight.sh`, `cmake/CheckMacOSHostEvidence.cmake`, `scripts/check.sh` and `.github/workflows/native.yml`.
-- Generated fixtures are automated app-path evidence only. No bundled private/commercial content, named-title qualification, saves/HSC/SaveKey, snapshots, other profiles/cores/targets, hardware, library UI or crash isolation enters this milestone. Upstream repositories stay read-only.
-
-**Next workflow:** `$gsd-execute-phase 2 --ws macos-player` — build and validate the isolated local ZIP package, then proceed to source/artifact evidence and the gated release preflight.
+- Scope and evidence are recorded in the [milestone context](MILESTONE-CONTEXT.md), [requirements](REQUIREMENTS.md) and [research summary](research/v1.1-a78-console-select/SUMMARY.md).
+- The [v1.0 release phase](milestones/v1.0-ROADMAP.md#phase-2-verified-macos-release-and-dogfood-install) remains pending on exact LibFuturo source/ref/workflow binding and Apple notarization access. The Phase 3 result is local SDK and player qualification for the generated fixture and selected profile.
+- Playstead, new dependencies, hardware runs, sibling-repository operations, named-title qualification and release activity stay outside the approved milestone. Follow the [maintainer workflow defaults](../../WORKFLOW.md) for background checks and agent-owned verification.
