@@ -4,18 +4,18 @@ milestone: v1.2
 milestone_name: "Unified macOS Reference Player: GabbaBoy DMG"
 current_phase: 5
 current_phase_name: A78 and DMG in One macOS Player
-current_plan: 3
+current_plan: 4
 status: executing
-stopped_at: Plan 05-02 complete; executing Plan 05-03
-last_updated: "2026-11-20T04:20:11.731Z"
+stopped_at: Plan 05-03 complete; executing Plan 05-04
+last_updated: "2026-11-20T04:41:48.935Z"
 last_activity: 2026-11-20
-last_activity_desc: Plan 05-02 completed; beginning DMG stereo audio integration
-state_head: 045011ed1c30b4db06dde642cf61bc150f7d01d0
+last_activity_desc: Plan 05-03 passed; beginning production picker and full-screen integration
+state_head: 040a27e4c24dcf30c6b6cfc896b1026f2e28f86e
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 5
-  completed_plans: 3
+  completed_plans: 4
   percent: 33
 ---
 
@@ -31,15 +31,15 @@ See [project context](../../PROJECT.md), the [v1.2 milestone context](milestones
 ## Current Position
 
 Phase: 5 — A78 and DMG in One macOS Player
-Plan: 3 of 4 — Preserve DMG stereo through the native audio path
+Plan: 4 of 4 — Integrate the production picker and verify full-screen continuity
 Status: Executing
-Last activity: 2026-11-20 — Plan 05-02 passed; Plan 05-03 is next
+Last activity: 2026-11-20 — Plan 05-03 passed; Plan 05-04 is executing
 
 ## Progress
 
 **Phases Complete:** 1 of 3
-**Plans Complete:** 3 of 5 (Phase 5: 2/4; Phase 6: TBD)
-**Current Plan:** Phase 5, Plan 05-03
+**Plans Complete:** 4 of 5 (Phase 5: 3/4; Phase 6: TBD)
+**Current Plan:** Phase 5, Plan 05-04
 
 ## Performance Metrics
 
@@ -50,12 +50,13 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 |------|----------|-------|-------|
 | Phase 5 P1 | 46min | 2 tasks | 8 files |
 | Phase 5 P2 | 17min | 2 tasks | 9 files |
+| Phase 5 P3 | 20min | 2 tasks | 8 files |
 
 ## Session Continuity
 
-**Last session:** 2026-11-20T04:19:57.759Z
-**Stopped At:** Plan 05-02 complete; executing Plan 05-03
-**Resume File:** .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-03-PLAN.md
+**Last session:** 2026-11-20T04:41:48.822Z
+**Stopped At:** Plan 05-03 complete; executing Plan 05-04
+**Resume File:** .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-04-PLAN.md
 **Next actor:** The agent continues with authorized Phase 5 implementation and verification.
 **Next command:** $gsd-autonomous --ws macos-player
 
@@ -102,4 +103,4 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Operator Next Steps
 
-- Continue with `$gsd-autonomous --ws macos-player` to run Plan 05-03 audio, Plan 05-04 app/full-screen integration, and Phase 6 local battery saves.
+- Continue with `$gsd-autonomous --ws macos-player` to finish Plan 05-04 app/full-screen integration, refresh Phase 4 exact-source evidence, then run Phase 6 local battery saves.
