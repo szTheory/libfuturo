@@ -2,15 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v1.2
 milestone_name: "Unified macOS Reference Player: GabbaBoy DMG"
+current_plan: —
 status: planning
-last_updated: "2026-11-19T23:51:17.973Z"
+stopped_at: Roadmap and requirement traceability written for phases 4–6. Phase 4 qualification is pending.
+last_updated: "2026-11-20T00:01:44.036Z"
 last_activity: 2026-11-19
+state_head: 2c3d33d90f7f2040ecd7ad5af564be756fd29fc9
 progress:
-  total_phases: 0
+  total_phases: 3
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
   percent: 0
+current_phase: 4
+current_phase_name: GabbaBoy DMG Consumer Qualification
 ---
 
 # Project State
@@ -24,29 +29,28 @@ See [project context](../../PROJECT.md), the [v1.2 milestone context](milestones
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 4 (GabbaBoy DMG Consumer Qualification)
 Plan: —
-Status: Defining requirements
-Last activity: 2026-11-19 — Milestone v1.2 started
-
+Status: Ready to plan
+Last activity: 2026-11-19
 
 ## Progress
 
-**Phases Complete:** 0 of 0 (roadmap being written)
-**Plans Complete:** 0 of 0
+**Phases Complete:** 0 of 3
+**Plans Complete:** 0 (plan count to be set during phase planning)
 **Current Plan:** —
 
 ## Performance Metrics
 
-No v1.2 plans have run yet. v1.1's phase metrics and final route are preserved in the [archived v1.1 state](milestones/v1.1-STATE.md) and [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md).
+No v1.2 plans have run yet. The [v1.1 phase verification](milestones/v1.1-phases/03-a78-console-select/03-VERIFICATION.md) and [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md) preserve the prior route and results.
 
 ## Session Continuity
 
-**Last session:** 2026-11-19 — v1.2 selection and requirements
-**Stopped At:** Defining the v1.2 phase roadmap after the maintainer approved the scope.
-**Resume File:** [v1.2 requirements](REQUIREMENTS.md) and [scope context](milestones/v1.2-MILESTONE-CONTEXT.md)
-**Next actor:** The GSD roadmapper creates the v1.2 phases; the maintainer has already approved the product scope and fixed-keyboard-map recommendation.
-**Next command:** `$gsd-autonomous --ws macos-player` after the roadmap is committed — discuss, plan, and execute each approved phase, then audit and close the milestone. Phase 5 app work must not start until Phase 4's fresh source/fixture/installed-consumer gate passes.
+**Last session:** 2026-11-19 — v1.2 milestone setup
+**Stopped At:** Roadmap and requirement traceability written for phases 4–6. Phase 4 qualification is pending.
+**Resume File:** [v1.2 roadmap](ROADMAP.md#phase-4-gabbaboy-dmg-consumer-qualification) and [scope context](milestones/v1.2-MILESTONE-CONTEXT.md)
+**Next actor:** The maintainer starts the requested fresh session. The agent runs the Phase 4 qualification and advances to the app only after the gate passes.
+**Next command:** `$gsd-autonomous --ws macos-player` — discuss, plan, and execute from Phase 4 through milestone audit and closeout.
 
 ## Decisions
 
@@ -91,4 +95,4 @@ No v1.2 plans have run yet. v1.1's phase metrics and final route are preserved i
 
 ## Operator Next Steps
 
-- Finish creating and committing the v1.2 roadmap, then run `$gsd-autonomous --ws macos-player` to discuss, plan, execute, and verify its approved phases through milestone audit. Do not bypass the Phase 4 entry gate.
+- In a fresh session, run `$gsd-autonomous --ws macos-player`. A passing current-tree Phase 4 report is required to begin Phase 5.

@@ -57,16 +57,16 @@ Acknowledged possible follow-ups; not part of this milestone.
 
 | Requirement | Phase | Status |
 |---|---|---|
-| QUAL-01 | Pending roadmap | Pending |
-| VERIFY-04 | Pending roadmap | Pending |
-| HOST-05 | Pending roadmap | Pending |
-| HOST-06 | Pending roadmap | Pending |
-| HOST-07 | Pending roadmap | Pending |
-| HOST-08 | Pending roadmap | Pending |
-| HOST-09 | Pending roadmap | Pending |
-| REG-02 | Pending roadmap | Pending |
-| SAVE-07 | Pending roadmap | Pending |
-| VERIFY-05 | Pending roadmap | Pending |
-| DOC-03 | Pending roadmap | Pending |
+| QUAL-01 | Phase 4 | Pending |
+| VERIFY-04 | Phase 4 | Pending |
+| HOST-05 | Phase 5 | Pending |
+| HOST-06 | Phase 5 | Pending |
+| HOST-07 | Phase 5 | Pending |
+| HOST-08 | Phase 5 | Pending |
+| HOST-09 | Phase 5 | Pending |
+| REG-02 | Phase 5 | Pending |
+| SAVE-07 | Phase 6 | Pending |
+| VERIFY-05 | Phase 6 | Pending |
+| DOC-03 | Phase 6 | Pending |
 
-All 11 v1 requirements await phase assignment by the roadmapper.
+All 11 v1 requirements map to one phase each in the [roadmap](ROADMAP.md#phase-details).
