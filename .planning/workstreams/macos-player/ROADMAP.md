@@ -57,7 +57,7 @@ Plans:
 
 Plans:
 - [x] 05-01-PLAN.md — Add and prove the installed dual-profile DMG session route.
-- [ ] 05-02-PLAN.md — Present literal DMG shades and wire the fixed keyboard map.
+- [x] 05-02-PLAN.md — Present literal DMG shades and wire the fixed keyboard map.
 - [ ] 05-03-PLAN.md — Preserve DMG stereo through the native audio path.
 - [ ] 05-04-PLAN.md — Integrate the production picker, verify full-screen continuity, document and close the installed gate.
 
@@ -90,7 +90,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |---|---|---|---|
 | 4. GabbaBoy DMG Consumer Qualification | 1/1 | Complete    | 2026-11-19 |
-| 5. A78 and DMG in One macOS Player | 1/4 | Executing | — |
+| 5. A78 and DMG in One macOS Player | 2/4 | Executing | — |
 | 6. Local DMG Battery Saves | 0/TBD | Not started | — |
 
 All 11 v1.2 requirements are assigned once. See the [requirements traceability table](REQUIREMENTS.md#traceability).

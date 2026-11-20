@@ -4,18 +4,18 @@ milestone: v1.2
 milestone_name: "Unified macOS Reference Player: GabbaBoy DMG"
 current_phase: 5
 current_phase_name: A78 and DMG in One macOS Player
-current_plan: 1
+current_plan: 3
 status: executing
-stopped_at: Plan 05-01 complete; executing 05-02
-last_updated: "2026-11-20T04:03:09Z"
+stopped_at: Plan 05-02 complete; executing Plan 05-03
+last_updated: "2026-11-20T04:20:11.731Z"
 last_activity: 2026-11-20
-last_activity_desc: Plan 05-01 completed; implementing the DMG palette and fixed keyboard map
-state_head: 2206b762b2c8663ea600e9e454178c200e722a51
+last_activity_desc: Plan 05-02 completed; beginning DMG stereo audio integration
+state_head: 045011ed1c30b4db06dde642cf61bc150f7d01d0
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 5
-  completed_plans: 2
+  completed_plans: 3
   percent: 33
 ---
 
@@ -31,15 +31,15 @@ See [project context](../../PROJECT.md), the [v1.2 milestone context](milestones
 ## Current Position
 
 Phase: 5 — A78 and DMG in One macOS Player
-Plan: 2 of 4 — Present literal DMG shades and wire the fixed keyboard map
+Plan: 3 of 4 — Preserve DMG stereo through the native audio path
 Status: Executing
-Last activity: 2026-11-20 — Plan 05-01 passed; Plan 05-02 implementation started
+Last activity: 2026-11-20 — Plan 05-02 passed; Plan 05-03 is next
 
 ## Progress
 
 **Phases Complete:** 1 of 3
-**Plans Complete:** 2 of 5 (Phase 5: 1/4; Phase 6: TBD)
-**Current Plan:** Phase 5, Plan 05-02
+**Plans Complete:** 3 of 5 (Phase 5: 2/4; Phase 6: TBD)
+**Current Plan:** Phase 5, Plan 05-03
 
 ## Performance Metrics
 
@@ -49,14 +49,15 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 5 P1 | 46min | 2 tasks | 8 files |
+| Phase 5 P2 | 17min | 2 tasks | 9 files |
 
 ## Session Continuity
 
-**Last session:** 2026-11-20T04:03:09Z
-**Stopped At:** Plan 05-01 complete; executing 05-02
-**Resume File:** .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-02-PLAN.md
+**Last session:** 2026-11-20T04:19:57.759Z
+**Stopped At:** Plan 05-02 complete; executing Plan 05-03
+**Resume File:** .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-03-PLAN.md
 **Next actor:** The agent continues with authorized Phase 5 implementation and verification.
-**Next command:** $gsd-execute-phase 5 --ws macos-player
+**Next command:** $gsd-autonomous --ws macos-player
 
 ## Decisions
 
@@ -74,7 +75,7 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Pending Evidence and Gates
 
-- v1.2 Phase 4 passed its fresh exact-pin, generated-fixture, source and relocated installed-consumer gate on 2026-11-19. See [Phase 4 qualification](phases/04-gabbaboy-dmg-consumer-qualification/04-QUALIFICATION.md) and [verification](phases/04-gabbaboy-dmg-consumer-qualification/04-VERIFICATION.md); this permits Phase 5 integration.
+- v1.2 Phase 4 passed its fresh exact-pin, generated-fixture, source and relocated installed-consumer gate before Phase 5 integration. See [Phase 4 qualification](phases/04-gabbaboy-dmg-consumer-qualification/04-QUALIFICATION.md) and [verification](phases/04-gabbaboy-dmg-consumer-qualification/04-VERIFICATION.md). GSD now marks that verification fingerprint stale after later source changes; refresh the same-source evidence after Phase 5 implementation is complete and before milestone closeout.
 - v1.1 is archived with all 8 requirements and 7/7 verification truths passed. Its integration/UI evidence suggestions are advisory, not v1.2 blockers; see the [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md).
 - The earlier v1.0 release still requires exact source/ref/workflow binding and Apple notarization access. See the [archived v1.0 roadmap](milestones/v1.0-ROADMAP.md#phase-2-verified-macos-release-and-dogfood-install).
 
@@ -101,4 +102,4 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Operator Next Steps
 
-- Continue with `$gsd-autonomous --ws macos-player` to run the remaining approved A78/DMG player work and local battery-save phase.
+- Continue with `$gsd-autonomous --ws macos-player` to run Plan 05-03 audio, Plan 05-04 app/full-screen integration, and Phase 6 local battery saves.

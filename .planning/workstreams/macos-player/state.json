@@ -21,8 +21,8 @@
   ],
   "next": {
     "command": "$gsd-autonomous --ws macos-player",
-    "label": "Continue the authorized v1.2 phases",
-    "reason": "Phase 5 Plan 05-02 is executing"
+    "label": "Continue approved milestone workflow",
+    "reason": "Plan 05-03 is next; refresh Phase 4 exact-source evidence after the Phase 5 source changes are complete."
   },
-  "updated_at": "2026-11-20T04:03:09Z"
+  "updated_at": "2026-11-20T04:20:11Z"
 }
