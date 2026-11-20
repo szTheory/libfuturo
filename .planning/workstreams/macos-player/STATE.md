@@ -4,17 +4,17 @@ milestone: v1.2
 milestone_name: "Unified macOS Reference Player: GabbaBoy DMG"
 current_phase: 5
 current_phase_name: A78 and DMG in One macOS Player
-current_plan: —
-status: planning
-stopped_at: Phase 5 UI-SPEC approved
-last_updated: "2026-11-20T02:20:24.958Z"
-last_activity: 2026-11-19
-last_activity_desc: Phase 4 complete, transitioned to Phase 5
+current_plan: 1
+status: executing
+stopped_at: Phase 5 planning complete; executing 05-01
+last_updated: "2026-11-20T03:00:38Z"
+last_activity: 2026-11-20
+last_activity_desc: Phase 5 plans approved; starting installed DMG session integration
 state_head: 0ac2487ec38636cc4ea243888f886122688e6e4a
 progress:
   total_phases: 3
   completed_phases: 1
-  total_plans: 1
+  total_plans: 5
   completed_plans: 1
   percent: 33
 ---
@@ -31,15 +31,15 @@ See [project context](../../PROJECT.md), the [v1.2 milestone context](milestones
 ## Current Position
 
 Phase: 5 — A78 and DMG in One macOS Player
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-11-19 — Phase 4 complete, transitioned to Phase 5
+Plan: 1 of 4 — Install and prove the dual-profile session route
+Status: Executing
+Last activity: 2026-11-20 — Phase 5 plans approved; starting installed DMG session integration
 
 ## Progress
 
 **Phases Complete:** 1 of 3
-**Plans Complete:** 1 (current planned total; Phases 5–6 plan counts TBD)
-**Current Plan:** —
+**Plans Complete:** 1 of 5 (Phase 5: 0/4; Phase 6: TBD)
+**Current Plan:** Phase 5, Plan 05-01
 
 ## Performance Metrics
 
@@ -47,11 +47,11 @@ No v1.2 plans have run yet. The [v1.1 phase verification](milestones/v1.1-phases
 
 ## Session Continuity
 
-**Last session:** 2026-11-20T02:20:24.562Z
-**Stopped At:** Phase 5 UI-SPEC approved
-**Resume File:** .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-UI-SPEC.md
-**Next actor:** The agent continues with Phase 5 discussion, planning, implementation, and verification.
-**Next command:** $gsd-autonomous --ws macos-player
+**Last session:** 2026-11-20T03:00:38Z
+**Stopped At:** Phase 5 plans approved; Plan 05-01 execution begins
+**Resume File:** .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-01-PLAN.md
+**Next actor:** The agent continues with authorized Phase 5 implementation and verification.
+**Next command:** $gsd-execute-phase 5 --ws macos-player
 
 ## Decisions
 
@@ -69,7 +69,7 @@ No v1.2 plans have run yet. The [v1.1 phase verification](milestones/v1.1-phases
 
 ## Pending Evidence and Gates
 
-- v1.2 Phase 4 must freshly qualify the pinned DMG profile and current-tree source/installed consumer before any DMG player integration. Existing records are historical only.
+- v1.2 Phase 4 passed its fresh exact-pin, generated-fixture, source and relocated installed-consumer gate on 2026-11-19. See [Phase 4 qualification](phases/04-gabbaboy-dmg-consumer-qualification/04-QUALIFICATION.md) and [verification](phases/04-gabbaboy-dmg-consumer-qualification/04-VERIFICATION.md); this permits Phase 5 integration.
 - v1.1 is archived with all 8 requirements and 7/7 verification truths passed. Its integration/UI evidence suggestions are advisory, not v1.2 blockers; see the [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md).
 - The earlier v1.0 release still requires exact source/ref/workflow binding and Apple notarization access. See the [archived v1.0 roadmap](milestones/v1.0-ROADMAP.md#phase-2-verified-macos-release-and-dogfood-install).
 
@@ -92,8 +92,8 @@ No v1.2 plans have run yet. The [v1.1 phase verification](milestones/v1.1-phases
 
 ### Blockers
 
-- None currently. The v1.2 Phase 4 qualification is a hard entry gate for app integration; a failure must be resolved before Phase 5 begins. The separate v1.0 signing/notarization release gates remain pending as recorded above.
+- None currently. Phase 5 is executing under its approved plans. The separate v1.0 signing/notarization release gates remain pending as recorded above.
 
 ## Operator Next Steps
 
-- In a fresh session, run `$gsd-autonomous --ws macos-player`. A passing current-tree Phase 4 report is required to begin Phase 5.
+- Continue with `$gsd-execute-phase 5 --ws macos-player` to carry out the four approved plans for the shared A78/DMG app.

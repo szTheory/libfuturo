@@ -30,7 +30,7 @@ Keep the existing native AppKit hierarchy, window, file picker, menus, error she
 - Preserve the existing `Open…`, File > `Open…`, and Command-O entry points and existing idle, opening, ready, error, and shutdown behavior. Canceling a replacement picker keeps the active session and frame. Selecting a replacement follows the existing ordered stop, drain, and resource-release lifecycle.
 - Keep the game display as the window's primary visual anchor. The footer legend, status, and controls remain visually subordinate to the game raster, following the existing A78 hierarchy.
 - Keep the current native title pattern, `libfuturo — Ready: <basename>`, for both profiles. The title uses only the basename; it never shows a private path or content bytes.
-- Render each profile's actual output dimensions and colors in the production game view. For DMG, use the profile's 160×144 output and verified palette values. Preserve the existing A78 320×242 output and approximate warm NTSC palette. Fit either raster with aspect-preserving nearest-neighbor scaling and letterbox unused space; never crop, stretch, or apply effects. Keep the empty viewport black.
+- Render each profile's actual output dimensions in the production game view. For DMG, use the profile's 160×144 output and map raw shade indices 0–3 to the app-owned DMG-inspired palette `#E0F8D0`, `#88C070`, `#346856`, `#081820`, in that light-to-dark order. These colors are host presentation choices; LibFuturo reports raw shade indices, not RGB values. Preserve the existing A78 320×242 output and approximate warm NTSC palette. Fit either raster with aspect-preserving nearest-neighbor scaling and letterbox unused space; never crop, stretch, or apply effects. Keep the empty viewport black.
 - Keep one resizable window and the existing footer/control hierarchy. Retain the current A78 legend and show a compact profile-appropriate DMG legend: `Arrows Move · Z A · X B · Return Start · Shift Select`. Keep the full mapping available to assistive technology even when the footer wraps or is visually compressed. Let the game viewport preserve the active profile's aspect ratio as the window changes; keep the footer and all controls visible at the existing minimum window size.
 - The DMG map is fixed: Arrow keys move, Z is A, X is B, Return is Start, and Shift is Select. A78 keeps its existing Arrow/Z/X and W/A/S/D/F/G mapping, console Reset, and Game > Select. Do not add rebinding, controller configuration, or controller UI.
 - Preserve Game > Pause/Resume, Reset, Select, Mute/Unmute, and Open behavior. Full-screen entry and exit use standard macOS window behavior. The same session, controls, audio state, and guest progress stay active through a full-screen transition.
@@ -76,7 +76,7 @@ AppKit appearance and the user's macOS settings own the interface palette. Do no
 | Secondary text and controls | AppKit semantic label and control colors | Legend, footer, menus, buttons, picker, and alert |
 | Game viewport background | Black | Empty state and letterboxed raster area |
 | A78 content pixels | Existing warm NTSC palette | A78 guest output only; continue to describe it as an emulator approximation |
-| DMG content pixels | Colors associated with the selected DMG profile output | Guest pixels only; preserve the literal verified output colors |
+| DMG content pixels | Host-owned DMG-inspired four-shade table: `#E0F8D0`, `#88C070`, `#346856`, `#081820` | Guest pixels only; map raw shade indices 0–3 in light-to-dark order; do not describe RGB values as SDK metadata |
 | Accent | macOS system accent and focus colors | OS-provided focus, selected menu row, and active control indication only |
 | Destructive | None | This phase adds no destructive UI action |
 
@@ -97,7 +97,7 @@ Accent reserved for native focus, selected menu rows, and active control indicat
 
 ## Accessibility Contract
 
-- Keep a descriptive display label for the active profile (`Atari 7800 display` or `DMG display`) and help that describes its raster dimensions and color behavior.
+- Keep a descriptive display label for the active profile (`Atari 7800 display` or `DMG display`) and help that describes its raster dimensions and color behavior, including that DMG shades use the player's fixed host palette.
 - Keep each profile's keyboard map available to assistive technology as well as in the visible footer legend. Include that A78 keyboard input remains available only when its A78 session is active.
 - Keep the visible and accessible window title synchronized across No content, Opening, and Ready states. Announce state changes and error headings using the existing AppKit accessibility notification pattern.
 - Keep `Open…` accessible action name `Open content`; expose the mute action as `Mute audio` / `Unmute audio`, value `On` / `Muted`, and help that gameplay and audio generation continue while output is muted.
