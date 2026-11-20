@@ -6,16 +6,16 @@ current_phase: 5
 current_phase_name: A78 and DMG in One macOS Player
 current_plan: 1
 status: executing
-stopped_at: Phase 5 planning complete; executing 05-01
-last_updated: "2026-11-20T03:00:38Z"
+stopped_at: Plan 05-01 complete; executing 05-02
+last_updated: "2026-11-20T04:03:09Z"
 last_activity: 2026-11-20
-last_activity_desc: Phase 5 plans approved; starting installed DMG session integration
-state_head: 0ac2487ec38636cc4ea243888f886122688e6e4a
+last_activity_desc: Plan 05-01 completed; implementing the DMG palette and fixed keyboard map
+state_head: 2206b762b2c8663ea600e9e454178c200e722a51
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 5
-  completed_plans: 1
+  completed_plans: 2
   percent: 33
 ---
 
@@ -31,25 +31,30 @@ See [project context](../../PROJECT.md), the [v1.2 milestone context](milestones
 ## Current Position
 
 Phase: 5 — A78 and DMG in One macOS Player
-Plan: 1 of 4 — Install and prove the dual-profile session route
+Plan: 2 of 4 — Present literal DMG shades and wire the fixed keyboard map
 Status: Executing
-Last activity: 2026-11-20 — Phase 5 plans approved; starting installed DMG session integration
+Last activity: 2026-11-20 — Plan 05-01 passed; Plan 05-02 implementation started
 
 ## Progress
 
 **Phases Complete:** 1 of 3
-**Plans Complete:** 1 of 5 (Phase 5: 0/4; Phase 6: TBD)
-**Current Plan:** Phase 5, Plan 05-01
+**Plans Complete:** 2 of 5 (Phase 5: 1/4; Phase 6: TBD)
+**Current Plan:** Phase 5, Plan 05-02
 
 ## Performance Metrics
 
-No v1.2 plans have run yet. The [v1.1 phase verification](milestones/v1.1-phases/03-a78-console-select/03-VERIFICATION.md) and [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md) preserve the prior route and results.
+The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase verification](milestones/v1.1-phases/03-a78-console-select/03-VERIFICATION.md) and [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md) preserve the prior route and results.
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 5 P1 | 46min | 2 tasks | 8 files |
 
 ## Session Continuity
 
-**Last session:** 2026-11-20T03:00:38Z
-**Stopped At:** Phase 5 plans approved; Plan 05-01 execution begins
-**Resume File:** .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-01-PLAN.md
+**Last session:** 2026-11-20T04:03:09Z
+**Stopped At:** Plan 05-01 complete; executing 05-02
+**Resume File:** .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-02-PLAN.md
 **Next actor:** The agent continues with authorized Phase 5 implementation and verification.
 **Next command:** $gsd-execute-phase 5 --ws macos-player
 
@@ -61,7 +66,7 @@ No v1.2 plans have run yet. The [v1.1 phase verification](milestones/v1.1-phases
 - [v1.2]: Use one profile-aware macOS reference player for A78 and GabbaBoy DMG; Playstead and other launchers use the public SDK directly.
 - [v1.2]: Requalify the exact GabbaBoy source, generated battery fixture, and relocated installed consumer against the current LibFuturo tree before host integration.
 - [v1.2]: Include local battery-backed game saves only; defer machine snapshots because restore can rewind cartridge RAM.
-- [v1.2]: Use fixed DMG keyboard controls and standard macOS full-screen; defer rebind UI and physical controllers.
+- [v1.2]: Use arrows for DMG directions, Z=A, X=B, Return=Start, and Shift=Select; use standard macOS full-screen and defer rebind UI and physical controllers.
 - [v1.2]: Keep the reference player spartan and local; no library, sync, advanced-effect, cross-platform, Playstead, CGB, or release scope.
 - [Phase 01-product-a78-playback-app]: Keep the product app fixture-free and consume only the installed public LibFuturo package.
 - [Phase 01-product-a78-playback-app]: Bundle only an explicit list of project, core, and palette notices; keep generated diagnostic content in build output.
@@ -96,4 +101,4 @@ No v1.2 plans have run yet. The [v1.1 phase verification](milestones/v1.1-phases
 
 ## Operator Next Steps
 
-- Continue with `$gsd-execute-phase 5 --ws macos-player` to carry out the four approved plans for the shared A78/DMG app.
+- Continue with `$gsd-autonomous --ws macos-player` to run the remaining approved A78/DMG player work and local battery-save phase.

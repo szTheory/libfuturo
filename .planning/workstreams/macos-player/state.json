@@ -11,7 +11,7 @@
     {
       "number": "5",
       "name": "A78 and DMG in One macOS Player",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "6",
@@ -20,9 +20,9 @@
     }
   ],
   "next": {
-    "command": "/gsd-progress --next",
-    "label": "Advance to the next step (plan phase 5)",
-    "reason": "Phase 2 of 3 — needs a plan"
+    "command": "$gsd-autonomous --ws macos-player",
+    "label": "Continue the authorized v1.2 phases",
+    "reason": "Phase 5 Plan 05-02 is executing"
   },
-  "updated_at": "2026-11-20T01:39:25.432Z"
+  "updated_at": "2026-11-20T04:03:09Z"
 }
