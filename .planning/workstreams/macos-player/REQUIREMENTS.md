@@ -10,8 +10,8 @@ Each requirement maps to exactly one roadmap phase.
 
 ### Exact-source qualification
 
-- [ ] **QUAL-01**: A maintainer can run a fresh, reproducible qualification of the selected GabbaBoy v0.3.0 commit `a3f3390451f9a893aa47475f15a722ada86daaa6` and the `gabbaboy-dmg-v1` / `gabbaboy-dmg-default` profile against the current LibFuturo tree; the gate records source, package, fixture, consumer, and result identities and refuses mismatches.
-- [ ] **VERIFY-04**: An independently checked, project-generated 32 KiB DMG MBC1 battery fixture (type `$03`, 8 KiB RAM, no RTC) proves the selected profile's expected input, video, and stereo-audio behavior through both a source consumer and a relocated installed consumer before app integration starts.
+- [x] **QUAL-01**: A maintainer can run a fresh, reproducible qualification of the selected GabbaBoy v0.3.0 commit `a3f3390451f9a893aa47475f15a722ada86daaa6` and the `gabbaboy-dmg-v1` / `gabbaboy-dmg-default` profile against the current LibFuturo tree; the gate records source, package, fixture, consumer, and result identities and refuses mismatches.
+- [x] **VERIFY-04**: An independently checked, project-generated 32 KiB DMG MBC1 battery fixture (type `$03`, 8 KiB RAM, no RTC) proves the selected profile's expected input, video, and stereo-audio behavior through both a source consumer and a relocated installed consumer before app integration starts.
 
 ### Profile-aware macOS host
 
@@ -57,8 +57,8 @@ Acknowledged possible follow-ups; not part of this milestone.
 
 | Requirement | Phase | Status |
 |---|---|---|
-| QUAL-01 | Phase 4 | Pending |
-| VERIFY-04 | Phase 4 | Pending |
+| QUAL-01 | Phase 4 | Complete |
+| VERIFY-04 | Phase 4 | Complete |
 | HOST-05 | Phase 5 | Pending |
 | HOST-06 | Phase 5 | Pending |
 | HOST-07 | Phase 5 | Pending |
