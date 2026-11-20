@@ -6,7 +6,7 @@
 
 ## Captured identity and scope
 
-- **Attempt:** `libfuturo-macos-player-04.kvV03vgb` (started 2026-11-20T01:20:05+00:00)
+- **Attempt:** `libfuturo-macos-player-04.kvV03vgb` (started 2026-11-20T00:54:44Z)
 - **Platform:** Darwin/arm64; macOS 26.6.2; Apple clang version 21.0.0 (clang-2100.1.1.101); SDK `/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk`
 - **LibFuturo source commit at configure:** `5eab7771844b69a6e20b3a369df676e8f8d1054e`
 - **Effective source fingerprint:** `sha256:0b36867114712f43a2322f7dd36c16171e9b8c2f25a52f9a7f23f1853c9fe429` over tracked, modified and untracked declared CMake/CMakeLists, cmake, src, include, scripts and tests inputs.

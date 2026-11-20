@@ -12,7 +12,7 @@ One local macOS arm64 reference app opens Atari 7800 and the selected GabbaBoy D
 
 ## Phases
 
-- [ ] **Phase 4: GabbaBoy DMG Consumer Qualification** - Qualify the selected pin and generated fixture through source and relocated installed SDK consumers before app integration.
+- [x] **Phase 4: GabbaBoy DMG Consumer Qualification** - Qualify the selected pin and generated fixture through source and relocated installed SDK consumers before app integration. (completed 2026-11-19)
 - [ ] **Phase 5: A78 and DMG in One macOS Player** - Open and play either route in the same app with the correct controls, video, audio, and native full-screen.
 - [ ] **Phase 6: Local DMG Battery Saves** - Carry game progress across a fresh app process and document the two supported routes.
 
@@ -32,10 +32,10 @@ One local macOS arm64 reference app opens Atari 7800 and the selected GabbaBoy D
 2. The project-generated DMG MBC1 cartridge independently checks as a 32 KiB ROM, type `$03`, with 8 KiB battery RAM and no RTC. Source and relocated installed consumers using public SDK calls each match independent expected input, 160×144 video, and stereo PCM observations for the selected route.
 3. An independent consumer builds and runs against the relocated package with the checkout, build and original staging paths denied. A wrong pin, fixture or artifact identity, mismatched oracle result, or missing required evidence cannot pass the gate. A failed qualification blocks Phase 5.
 
-**Plans**: 1 plan
+**Plans**: 1/1 plans complete
 
 Plans:
-- [ ] 04-01-PLAN.md — Qualify the pinned DMG route through source and isolated relocated installed SDK consumers.
+- [x] 04-01-PLAN.md — Qualify the pinned DMG route through source and isolated relocated installed SDK consumers.
 
 ### Phase 5: A78 and DMG in One macOS Player
 
@@ -83,7 +83,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |---|---|---|---|
-| 4. GabbaBoy DMG Consumer Qualification | 0/1 | Not started | — |
+| 4. GabbaBoy DMG Consumer Qualification | 1/1 | Complete    | 2026-11-19 |
 | 5. A78 and DMG in One macOS Player | 0/TBD | Not started | — |
 | 6. Local DMG Battery Saves | 0/TBD | Not started | — |
 

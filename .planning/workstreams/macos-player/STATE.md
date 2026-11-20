@@ -2,21 +2,21 @@
 gsd_state_version: "1.0"
 milestone: v1.2
 milestone_name: "Unified macOS Reference Player: GabbaBoy DMG"
-current_phase: 4
-current_phase_name: GabbaBoy DMG Consumer Qualification
+current_phase: 5
+current_phase_name: A78 and DMG in One macOS Player
 current_plan: —
-status: executing
-stopped_at: Roadmap and requirement traceability written for phases 4–6. Phase 4 qualification is pending.
-last_updated: "2026-11-20T00:47:35.156Z"
+status: planning
+stopped_at: Phase 4 verified; continuing with Phase 5 discussion
+last_updated: "2026-11-20T01:46:10.698Z"
 last_activity: 2026-11-19
-last_activity_desc: Phase 4 planning complete
-state_head: 9b4e9abc22f3332dbe592e33070c121d6ddee8d3
+last_activity_desc: Phase 4 complete, transitioned to Phase 5
+state_head: 2566c33b1cea3b0e3c00f14c8bda9a6ab3b03509
 progress:
   total_phases: 3
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 1
-  completed_plans: 0
-  percent: 0
+  completed_plans: 1
+  percent: 33
 ---
 
 # Project State
@@ -26,19 +26,19 @@ progress:
 See [project context](../../PROJECT.md), the [v1.2 milestone context](milestones/v1.2-MILESTONE-CONTEXT.md), and the [current roadmap](ROADMAP.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Freshly qualify the exact GabbaBoy DMG profile through generated-fixture and relocated installed-consumer evidence before integrating it into the shared macOS reference app.
+**Current focus:** Integrate the selected DMG route into the shared A78 and DMG macOS player.
 
 ## Current Position
 
-Phase: 4 (GabbaBoy DMG Consumer Qualification) — READY TO EXECUTE
-Plan: —
-Status: Ready to execute
-Last activity: 2026-11-19 — Phase 4 planning complete
+Phase: 5 — A78 and DMG in One macOS Player
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-19 — Phase 4 complete, transitioned to Phase 5
 
 ## Progress
 
-**Phases Complete:** 0 of 3
-**Plans Complete:** 0 (plan count to be set during phase planning)
+**Phases Complete:** 1 of 3
+**Plans Complete:** 1 (current planned total; Phases 5–6 plan counts TBD)
 **Current Plan:** —
 
 ## Performance Metrics
@@ -47,11 +47,11 @@ No v1.2 plans have run yet. The [v1.1 phase verification](milestones/v1.1-phases
 
 ## Session Continuity
 
-**Last session:** 2026-11-19 — v1.2 milestone setup
-**Stopped At:** Roadmap and requirement traceability written for phases 4–6. Phase 4 qualification is pending.
-**Resume File:** [v1.2 roadmap](ROADMAP.md#phase-4-gabbaboy-dmg-consumer-qualification) and [scope context](milestones/v1.2-MILESTONE-CONTEXT.md)
-**Next actor:** The maintainer starts the requested fresh session. The agent runs the Phase 4 qualification and advances to the app only after the gate passes.
-**Next command:** `$gsd-autonomous --ws macos-player` — discuss, plan, and execute from Phase 4 through milestone audit and closeout.
+**Last session:** 2026-11-20T01:45:39.898Z
+**Stopped At:** Phase 4 verified; continuing with Phase 5 discussion
+**Resume File:** ROADMAP.md#phase-5-a78-and-dmg-in-one-macos-player
+**Next actor:** The agent continues with Phase 5 discussion, planning, implementation, and verification.
+**Next command:** $gsd-autonomous --ws macos-player
 
 ## Decisions
 

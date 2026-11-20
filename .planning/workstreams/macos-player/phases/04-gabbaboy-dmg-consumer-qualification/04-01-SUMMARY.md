@@ -103,8 +103,8 @@ status: complete
 ## Files Created or Modified
 
 - `04-QUALIFICATION.md` — scope, identities, route results, retry diagnosis, and evidence links.
-- `evidence/source-route.json` — source and installed route identities and observations.
-- `evidence/qualification-manifest.json` — 62 hash-bound evidence artifacts and requirement gate result.
+- `.planning/workstreams/macos-player/phases/04-gabbaboy-dmg-consumer-qualification/evidence/source-route.json` — source and installed route identities and observations.
+- `.planning/workstreams/macos-player/phases/04-gabbaboy-dmg-consumer-qualification/evidence/qualification-manifest.json` — 62 hash-bound evidence artifacts and requirement gate result.
 - `REQUIREMENTS.md` — marks only `QUAL-01` and `VERIFY-04` complete.
 
 ## Decisions Made

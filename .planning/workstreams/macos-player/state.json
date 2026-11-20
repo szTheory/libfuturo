@@ -1,12 +1,28 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v1.2",
-  "phases": [],
+  "milestone": "v1.2 — Unified macOS Reference Player: GabbaBoy DMG",
+  "phases": [
+    {
+      "number": "4",
+      "name": "GabbaBoy DMG Consumer Qualification",
+      "status": "complete"
+    },
+    {
+      "number": "5",
+      "name": "A78 and DMG in One macOS Player",
+      "status": "pending"
+    },
+    {
+      "number": "6",
+      "name": "Local DMG Battery Saves",
+      "status": "pending"
+    }
+  ],
   "next": {
-    "command": "$gsd-discuss-phase",
-    "label": "Discuss the first phase",
-    "reason": "Project initialized — plan your first phase"
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step (plan phase 5)",
+    "reason": "Phase 2 of 3 — needs a plan"
   },
-  "updated_at": "2026-11-19T23:51:17.976Z"
+  "updated_at": "2026-11-20T01:39:25.432Z"
 }
