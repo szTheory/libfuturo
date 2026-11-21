@@ -149,3 +149,12 @@ test("production CMake contract pins the relocated API 7 player tuple", async ()
   assert.ok(bridge.includes("LFWEB_MAX_CONTENT_BYTES 1048704U"));
   assert.ok(bridge.includes("LFWEB_SUPPORTED_INPUT UINT32_C(0x0003F3F3)"));
 });
+
+test("native qualification checks accessible names used by the product page", async () => {
+  const html = await readFile(path.join(PROJECT_ROOT, "examples/web-player/index.html"), "utf8");
+  const route = await readFile(path.join(PROJECT_ROOT, "tests/browser/mac-player.mjs"), "utf8");
+  for (const name of ["No cartridge selected", "Game controls", "Game screen"]) {
+    assert.ok(html.includes(name), `product page is missing accessible name: ${name}`);
+    assert.ok(route.includes(`axNames.includes("${name}")`), `native qualification is missing accessible name: ${name}`);
+  }
+});
