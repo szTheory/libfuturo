@@ -31,7 +31,8 @@ Requalify the exact selected Muhtari API 7 A78 and GabbaBoy DMG profiles through
 ### Evidence boundary
 - Keep this source/relocated-consumer report local and separate from future native Ubuntu desktop and hosted reports.
 - Bind the report to the exact package, fixtures, binaries, toolchain, and source tuple. Do not infer picker, window, event, physical audio, or hosted behavior.
-- The current Docker daemon probe reports `linux/aarch64`; Ubuntu x86_64 emulation and native Ubuntu desktop availability are not yet established. Any emulated result must be labeled as such.
+- The current Docker daemon reports `linux/aarch64`; the pre-existing local `ubuntu:24.04` image is `linux/amd64` and a no-network, no-mount run reported Ubuntu 24.04 plus `uname -m=x86_64`. A separate no-network probe with one read-only allowlisted prefix could read its sentinel and could not read run-owned checkout/build/stage sentinel paths. Label this target route as emulated and bind it to the inspected local image ID. These probes prove the container OS/architecture and explicit-mount boundary only, not source qualification, build-tool availability, or a native Ubuntu desktop.
+- The pre-existing Ubuntu image has no CMake, CTest, Ninja, C compiler, or Git. If the isolated path preflight passes, standard build tools may be installed only inside a disposable container from the image's signed Ubuntu apt repositories; record package versions and source. Do not install tools on the macOS host, add project dependencies, pull an image, or change shared-path permissions.
 
 ### the agent's Discretion
 - Reuse the smallest existing probe, fixture, oracle, CMake, and relocation helpers that establish these criteria.

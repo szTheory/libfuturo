@@ -34,7 +34,10 @@
   2. A relocated installed consumer runs generated A78 and DMG fixtures and matches independent input, guest-progress, video, and audio oracles plus the profile-appropriate persistence result: no unsupported A78 save claim and exact supported DMG battery-cartridge capability only.
   3. Deliberate profile/configuration, malformed-content, contradictory-result, and original-prefix controls are rejected with the expected reason and without using filenames as profile identity.
   4. The report binds source, package, fixture, consumer binaries, toolchain, and outcomes for both profiles.
-**Plans**: TBD
+**Plans**: 2 plans
+Plans:
+- [ ] 07-01-PLAN.md — Preflight Ubuntu 24.04 x86_64 isolation and qualify one shared-fixture A78 source/relocated route with refusal controls.
+- [ ] 07-02-PLAN.md — Qualify DMG, update the 11-row API coverage matrix, and bind both profiles into local evidence.
 
 ### Phase 8: Ubuntu Window, Picker, and Audio Feasibility
 **Goal**: A maintainer can choose a native Linux backend from observed Ubuntu desktop behavior before that backend is committed to the player.

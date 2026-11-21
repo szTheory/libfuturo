@@ -229,26 +229,20 @@ The exact test targets already present include `muhtari_session`, `muhtari_load_
 | A1 | A small wrapper around an already available Ubuntu process-isolation mechanism will have lower total maintenance/security cost than introducing a dedicated sandbox dependency. | Standard Stack, Don't Hand-Roll | The route might need a pinned, provisioned isolation dependency or a different runner contract. Decide from target-runner probes before implementation; never silently skip denial. |
 | A2 | A Linux x86_64 runner can execute CMake/CTest for the existing pinned cores with the project's declared public dependencies. | Environment Availability | Fresh source qualification may be blocked by missing compiler, network, or core build requirements. Probe the real runner before long builds. |
 
-## Open Questions
+## Resolved Planning Decisions
 
-1. **Which process-level mechanism is available and reliable on the actual Ubuntu 24.04 x86_64 runner?**
-   - What we know: the current relocation isolation uses macOS `sandbox-exec`; that helper is not a Linux implementation. [VERIFIED: `tests/installed-consumer/relocate-gabbaboy.sh:243-285`; `tests/installed-consumer/relocate-bounded-stage.sh:157-189`]
-   - What's unclear: no Linux host was available here; `bwrap`, `unshare`, and `readelf` were not available on this Darwin host, and the Docker daemon was not probed.
-   - Recommendation: first run a bounded availability and deny-probe on the target runner. Use the smallest existing runner mechanism; fail closed if it cannot deny all three protected paths. Avoid adding a package until this probe shows it is necessary. [ASSUMED]
+1. **Linux process isolation remains an execution-time, fail-closed selection.** The local runner now has a pre-existing Ubuntu 24.04 `linux/amd64` image; an isolated no-network/no-mount invocation reported `ID=ubuntu`, `VERSION_ID=24.04`, and `uname -m=x86_64` while Docker reports `linux/aarch64`. This target process is therefore emulated and must be labeled as such; it proves neither build-tool availability nor path denial. Use a no-pull, no-network preflight before source work. A disposable Ubuntu container may install standard build tools from its signed Ubuntu apt repositories only after that preflight passes; record exact package versions and repository identity. Never install tools on the Mac host or change shared-path permissions. On the accepted route, prove the same consumer boundary positively reads the relocated package and negatively probes every checkout, build, and original staging path; if any proof is unavailable, stop before pinned-source fetch/configure/build/install. [VERIFIED: Phase 7 context; 2026-11-21 `docker image inspect`, no-network target probe, and `docker info`; `.planning/WORKFLOW.md:65-85`; existing macOS-only isolation at `tests/installed-consumer/relocate-gabbaboy.sh:243-285` and `tests/installed-consumer/relocate-bounded-stage.sh:157-189`]
 
-2. **Does the Linux consumer route need ELF dependency inspection in addition to runtime denial?**
-   - What we know: the installed CMake package validates imported archive locations and metadata. [VERIFIED: `cmake/libfuturoConfig.cmake.in:3-99,134-205`]
-   - What's unclear: no Linux installed binary was built during this research, so dynamic/static dependency details are unobserved.
-   - Recommendation: let the Ubuntu plan decide from the actual package link model; at minimum verify the consumer uses the moved LibFuturo archive and its expected public package metadata. Do not claim an ELF/static-link property without inspecting the built artifact. [ASSUMED]
+2. **A standalone ELF dependency scan is not required for this phase's relocation claim.** The shipped `libfuturo` target is declared `STATIC` in root `CMakeLists.txt:616-621`; `cmake/libfuturoConfig.cmake.in:3-99` requires imported static-library targets and checks their resolved locations against colocated installed archives. The source and relocated configure/link records must capture the imported archive paths, and the source/relocated binaries must execute under the proven denial boundary. That establishes the selected package link and runtime relocation behavior needed here; it does not claim absence of system shared libraries or a complete ELF dependency audit. If the package target ceases to be static or a link/runtime record points into a denied origin, fail closed and revisit the evidence contract before claiming qualification. [VERIFIED: `CMakeLists.txt:616-621`; `cmake/libfuturoConfig.cmake.in:3-99`]
 
 ## Environment Availability
 
 | Dependency | Required by | Available here | Version / observation | Fallback |
 |------------|-------------|---------------|-----------------------|----------|
-| Ubuntu 24.04 x86_64 | Accepted qualification target | No | Research host is Darwin 25.6.0 arm64; target route not executed. | Use a project-authorized Ubuntu runner; keep this local report distinct from future hosted evidence. |
-| CMake / CTest / Ninja / Git / C compiler | Fresh build and consumers | Yes, on macOS only | CMake/CTest 4.4.3, Ninja 1.13.2, Apple Clang 21, Git 2.41. These do not establish Ubuntu toolchain compatibility. | Record exact Ubuntu versions on the actual run. |
+| Ubuntu 24.04 x86_64 | Accepted qualification target | Yes, emulated container only | Pre-existing local image `sha256:7da97f743f397971f35dd21cd2d19a7da070a150e0cfa3eda559e71891ec7533`; `ID=ubuntu`, `VERSION_ID=24.04`, `uname -m=x86_64`; Docker daemon `linux/aarch64`. | Keep the emulated route explicit; this does not establish native Ubuntu desktop availability. |
+| CMake / CTest / Ninja / Git / C compiler | Fresh build and consumers | No in Ubuntu image; yes on macOS only | Ubuntu image lacks CMake, CTest, Ninja, C compiler, and Git. Mac versions are CMake/CTest 4.4.3, Ninja 1.13.2, Apple Clang 21, Git 2.41 and do not establish Ubuntu toolchain compatibility. | After the no-network isolation preflight passes, provision standard tools only inside a disposable Ubuntu container and record exact versions/repository. |
 | `bwrap` / `unshare` / `readelf` | Potential Linux isolation/artifact inspection | No on this host | Not installed/available in the Darwin environment; Linux availability unknown. | Probe the real runner. Do not translate missing local Linux tools into a Linux capability claim. |
-| Docker CLI / daemon | Possible container runner | CLI yes; daemon unknown | Docker CLI 29.5.2 present; daemon status was not checked. | Use only if daemon/runner is explicitly available and the same deny condition is proven. |
+| Docker CLI / daemon | Possible container runner | CLI yes; daemon reports `linux/aarch64` | This does not establish Ubuntu 24.04 x86_64 execution or emulation. | Use only if the actual process reports Ubuntu 24.04 and x86_64 and target mode is measured; prove the same deny controls before source work. |
 | Network access to pinned public Git sources | Fresh FetchContent population | Not tested for this phase | A fresh uncached build may need the declared public upstream sources. | Use already populated build cache only if source/revision/cleanliness checks still establish the exact pins; otherwise report the unavailable dependency. |
 
 ## Validation Architecture
@@ -276,7 +270,7 @@ The exact test targets already present include `muhtari_session`, `muhtari_load_
 - Per source route: fresh exact-pin build followed by focused A78 and DMG source consumers.
 - Per relocated route: validate all denied-path probes first, then configure/build/run the focused installed consumers against the moved prefix.
 - Phase gate: source and relocated reports must bind matching source/package/core/fixture/consumer/toolchain identities and have no unrun result represented as passing.
-- Wave 0 gap: no proven Linux relocation deny helper or Ubuntu runner availability has been established by this research. Add this as an explicit first-plan preflight; if it fails, preserve the gate as blocked instead of running an unisolated substitute. [ASSUMED]
+- Wave 0 gap: a no-network Docker probe now establishes that the existing emulated Ubuntu 24.04 x86_64 container and one-read-only-mount allowlist behave as expected, but no reusable qualification driver, source build, or actual relocated-package denial run exists yet. Implement and execute the fail-closed driver before fetching pinned sources; a failed proof keeps the phase unsupported rather than using an unisolated substitute. [VERIFIED: planning-time probe recorded below]
 
 ## Security Domain
 
@@ -318,11 +312,11 @@ No external source was needed: the contract is in the accepted phase context and
 **Confidence breakdown:**
 - Exact source/profile and behavior contract: HIGH — phase context and source-of-truth probes/profile docs were inspected.
 - Existing fixtures/oracles and CTest coverage: HIGH — implementation and registration files were inspected.
-- Linux isolation implementation and Linux environment: MEDIUM/LOW — current macOS route is understood, but no Linux runtime was available to exercise a candidate.
+- Linux target route: HIGH for the bounded emulated Ubuntu 24.04 x86_64 container probe; Linux isolation driver and actual relocated-package route: MEDIUM/LOW until the phase driver proves them against built artifacts. Native Ubuntu desktop availability remains unestablished.
 
 **Research date:** 2026-11-21  
 **Valid until:** Recheck at plan/execution time; runner and tool availability are environment-sensitive.
 
 ## Planning-time environment recheck
 
-On 2026-11-21, `docker info --format '{{.OSType}}/{{.Architecture}}'` returned `linux/aarch64` in the current tool environment. This establishes only the connected Docker daemon's platform identity. It does not establish Ubuntu 24.04 x86_64 emulation, successful pinned-source builds in that target, Linux path-denial behavior, or a native Ubuntu desktop. Probe those separately before relying on them.
+On 2026-11-21, `docker info --format '{{.OSType}}/{{.Architecture}}'` returned `linux/aarch64`; the already-local `ubuntu:24.04` image inspected as `linux/amd64` with ID `sha256:7da97f743f397971f35dd21cd2d19a7da070a150e0cfa3eda559e71891ec7533`. A bounded `docker run --pull=never --platform=linux/amd64 --network=none` with no mounts and a read-only root filesystem reported `ubuntu 24.04 noble`, `uname -m=x86_64`, and LinuxKit kernel `6.12.76-linuxkit`; this is an emulated x86_64 target process. A second no-network container received exactly one read-only run-owned prefix mount, read its sentinel, and denied the run-owned checkout/build/stage sentinel paths; the driver must repeat this proof before source work and probe actual moved-package access before relocated configure/build/test. The image lacks CMake/CTest, Ninja, a C compiler, and Git. These checks do not establish successful pinned-source builds or a native Ubuntu desktop. After the passing isolation preflight, use only a disposable container and signed Ubuntu apt repositories to provision the standard build tools; do not install host tools or pull an image.
