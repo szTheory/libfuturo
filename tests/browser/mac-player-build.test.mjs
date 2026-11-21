@@ -10,6 +10,60 @@ import { createPlayerServer } from "../../examples/web-player/serve.mjs";
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
+test("Mac player preflight verifies pinned metadata without launching Chrome", async () => {
+  const shell = await readFile(path.join(PROJECT_ROOT, "scripts/check-browser-macos-player.sh"), "utf8");
+  const route = await readFile(path.join(PROJECT_ROOT, "tests/browser/mac-player.mjs"), "utf8");
+  const shellCode = shell.split(/\r?\n/).filter(line => !/^\s*#/.test(line)).join("\n");
+  const routeGuard = shellCode.indexOf('if [[ "$MODE" != build-only ]]; then');
+  const runnerCall = shellCode.indexOf('node "$ROOT_DIR/tests/browser/mac-player.mjs"');
+  assert.ok(routeGuard >= 0 && runnerCall > routeGuard,
+    "the native runner must remain behind the smoke/qualify mode guard");
+  assert.match(shellCode, /readonly CFT_VERSION='158\.0\.8127\.36'/,
+    "the native CFT version pin must remain literal and exact");
+
+  const preflight = shellCode.slice(routeGuard, runnerCall);
+  assert.doesNotMatch(preflight, /\$CHROME_BINARY[^\n]*--version|\$\(\s*["']?\$CHROME_BINARY["']?\s+--version/,
+    "preflight must not execute Chrome, including inside command substitution");
+  assert.match(preflight, /if \[\[ "\$CFT_ACTUAL_SHA256" != "\$CFT_SHA256" \]\]/,
+    "the exact archive digest check must remain before extraction");
+  assert.match(preflight, /chrome-mac-arm64\/Google Chrome for Testing\.app\/Contents\/MacOS\/Google Chrome for Testing/,
+    "the expected executable path must remain checked in the archive");
+  assert.match(preflight, /chrome-mac-arm64\/Google Chrome for Testing\.app\/Contents\/Info\.plist/,
+    "the expected bundle metadata path must be checked in the archive");
+  assert.match(preflight, /case "\$CHROME_REAL_BINARY" in\s+"\$CHROME_EXTRACT_DIR"\/\*\)/,
+    "the executable must remain confined to the run-owned extraction directory");
+  assert.match(preflight, /(?:readonly\s+)?CHROME_INFO_PLIST="\$CHROME_APP\/Contents\/Info\.plist"/,
+    "the extracted Info.plist must be bound to the pinned bundle");
+  assert.match(preflight, /-L "\$CHROME_INFO_PLIST" \|\| ! -f "\$CHROME_INFO_PLIST"/,
+    "metadata must be a regular non-symlink file");
+  assert.match(preflight, /CHROME_REAL_INFO_PLIST/);
+  assert.match(preflight, /CHROME_REAL_CONTENTS/);
+  assert.match(preflight, /\/usr\/bin\/plutil -extract CFBundleShortVersionString raw -expect string -o - "\$CHROME_INFO_PLIST"/,
+    "the bundle version must be read as a string by the system plist parser");
+  assert.match(preflight, /if ! CHROME_BUNDLE_VERSION="\$\(/,
+    "plist parser failure must stop the route before the runner");
+  assert.match(preflight, /"\$CHROME_BUNDLE_VERSION" != "\$CFT_VERSION"/,
+    "the extracted version must match the pinned version by exact equality");
+
+  assert.equal((route.match(/\bspawn\(BINARY,/g) ?? []).length, 1,
+    "the visible runner must contain exactly one pinned Chrome launch");
+  const launch = route.match(/browserProcess = spawn\(BINARY, \[([\s\S]*?)\], \{([\s\S]*?)\}\);/);
+  assert.ok(launch, "the sole launch must use the validated binary path");
+  assert.match(launch[1], /--use-mock-keychain/);
+  assert.match(launch[1], /--user-data-dir=\$\{profile\}/);
+  assert.match(launch[2], /HOME:\s*browserHome/);
+  assert.match(route, /browserInfo\.Browser === `Chrome\/\$\{EXPECTED_VERSION\}`/,
+    "CDP must keep checking the running browser identity");
+});
+
+test("headless readiness diagnostic fallback uses the exact fixed-server route", async () => {
+  const helper = await readFile(path.join(PROJECT_ROOT, "tests/browser/api7-headless-readiness.mjs"), "utf8");
+  assert.match(helper, /await import\('\/player-wasm\.mjs'\)/,
+    "the fresh module instance must use the fixed server's allowlisted route");
+  assert.doesNotMatch(helper, /player-wasm\.mjs\?libfuturo-diagnostic=/,
+    "the fixed route rejects query strings, so diagnostics must not add one");
+});
+
 async function makeAssetRoot(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), "libfuturo-web-player-"));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -157,4 +211,54 @@ test("native qualification checks accessible names used by the product page", as
     assert.ok(html.includes(name), `product page is missing accessible name: ${name}`);
     assert.ok(route.includes(`axNames.includes("${name}")`), `native qualification is missing accessible name: ${name}`);
   }
+});
+
+test("console actions preserve the hidden attribute despite their flex layout", async () => {
+  const css = await readFile(path.join(PROJECT_ROOT, "examples/web-player/player.css"), "utf8");
+  assert.match(css, /\.console-actions\[hidden\]\s*\{\s*display:\s*none\s*;/);
+});
+
+test("native qualification activates and restores only already-running process IDs", async () => {
+  const route = await readFile(path.join(PROJECT_ROOT, "tests/browser/mac-player.mjs"), "utf8");
+  assert.match(route, /get unix id of first process whose frontmost is true/);
+  assert.match(route, /set frontmost of \(first process whose unix id is/);
+  assert.match(route, /bundle identifier of first process whose unix id is/);
+  assert.match(route, /browserProcess\.pid/);
+  assert.doesNotMatch(route, /tell application id/);
+});
+
+test("each native zoom shortcut checks the pinned PID in the same System Events script", async () => {
+  const route = await readFile(path.join(PROJECT_ROOT, "tests/browser/mac-player.mjs"), "utf8");
+  const helper = route.match(/function pressZoomShortcutForProcess\(pid\) \{([\s\S]*?)\n\}/)?.[1];
+  assert.ok(helper, "missing PID-guarded zoom helper");
+  assert.match(helper, /frontmost of \(first process whose unix id is \$\{pid\}\)/);
+  assert.match(helper, /keystroke "\+" using \{command down\}/);
+  assert.equal((route.match(/pressZoomShortcutForProcess\(browserProcess\.pid\)/g) ?? []).length, 2,
+    "the initial and repeated zoom keys must each use the guarded helper");
+});
+
+test("default browser screenshot is captured before changing zoom", async () => {
+  const route = await readFile(path.join(PROJECT_ROOT, "tests/browser/mac-player.mjs"), "utf8");
+  const defaultCapture = route.indexOf("report.screenshots.default =");
+  const zoomShortcut = route.indexOf("pressZoomShortcutForProcess(browserProcess.pid)");
+  assert.ok(defaultCapture >= 0 && zoomShortcut >= 0 && defaultCapture < zoomShortcut,
+    "the default screenshot must be captured before the real browser zoom shortcut");
+});
+
+test("native browser launch restores the process that was frontmost before launch", async () => {
+  const route = await readFile(path.join(PROJECT_ROOT, "tests/browser/mac-player.mjs"), "utf8");
+  const capture = route.indexOf("preLaunchFrontmostProcessId = frontmostProcessId();");
+  const launch = route.indexOf("browserProcess = spawn(BINARY");
+  assert.ok(capture >= 0 && launch >= 0 && capture < launch,
+    "capture the existing frontmost process before spawning Chrome for Testing");
+  assert.match(route, /prior_foreground_process_restored/);
+  assert.match(route, /activateExistingProcess\(preLaunchFrontmostProcessId,/);
+});
+
+test("worktree preservation leaves the browser-bound build report byte-identical", async () => {
+  const wrapper = await readFile(path.join(PROJECT_ROOT, "scripts/check-browser-host-worktree.sh"), "utf8");
+  assert.match(wrapper, /cp -pR? \"\$player_evidence\/\$report\" \"\$destination\/evidence\/\$report\"/);
+  assert.match(wrapper, /mac-player-assets-path\.txt/);
+  assert.doesNotMatch(wrapper, /preserved_assets_directory/);
+  assert.doesNotMatch(wrapper, /writeFileSync\(reportPath/);
 });
