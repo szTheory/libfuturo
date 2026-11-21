@@ -20,17 +20,18 @@ Requalify the exact selected Muhtari API 7 A78 and GabbaBoy DMG profiles through
 
 ### Consumer and relocation boundary
 - Follow existing CMake/public-package and installed-consumer patterns, adapting them only where Linux target evidence requires it.
-- Prove both a fresh source consumer and an installed consumer after prefix relocation; deny the relocated consumer access to checkout/build/original staging paths using the established per-process isolation approach.
+- Prove both a fresh source consumer and an installed consumer after prefix relocation; first prove a Linux per-process denial or isolated-scratch method on the actual runner. The existing macOS `sandbox-exec` adapter is not a Linux implementation. Fail closed before dependency builds if the denied-path proof is unavailable.
 - Keep generated diagnostic fixtures, oracle code, and reports out of installed/player assets.
 
 ### Behavior and negative controls
-- Compare bounded guest progress, profile-specific input, video, audio, and supported capabilities against independent generated-content oracles for both profiles.
+- Generate the A78 fixture once in run-owned scratch and record its exact byte count and SHA-256; a fixture label is not byte identity. Compare bounded guest progress, profile-specific input, video, audio, and supported capabilities against independent generated-content oracles for both profiles.
 - Check DMG battery-save capability only for its exact supported battery cartridge; do not imply an A78 persistent-save route.
 - Reject wrong profile/configuration, malformed/unsupported content, contradictory metadata, and any attempt to rely on fixture labels or filenames as profile identity.
 
 ### Evidence boundary
 - Keep this source/relocated-consumer report local and separate from future native Ubuntu desktop and hosted reports.
 - Bind the report to the exact package, fixtures, binaries, toolchain, and source tuple. Do not infer picker, window, event, physical audio, or hosted behavior.
+- The current Docker daemon probe reports `linux/aarch64`; Ubuntu x86_64 emulation and native Ubuntu desktop availability are not yet established. Any emulated result must be labeled as such.
 
 ### the agent's Discretion
 - Reuse the smallest existing probe, fixture, oracle, CMake, and relocation helpers that establish these criteria.
@@ -49,7 +50,7 @@ Requalify the exact selected Muhtari API 7 A78 and GabbaBoy DMG profiles through
 ### Established Patterns
 - Production consumers link only the installed public LibFuturo package; fixture generation and oracle checks remain separate.
 - Consumers record source/package/fixture/consumer identities and fail on mismatched profile metadata.
-- Use scratch-scoped permission/deny profiles; never chmod the live checkout or build tree to test isolation.
+- Use scratch-scoped permission/deny profiles or a strictly isolated test fixture; never chmod the live checkout or build tree to test isolation. Prove every denied path before running the relocated consumer.
 
 ### Integration Points
 - Root `CMakeLists.txt` and `cmake/` define pinned source builds and install/export the SDK.

@@ -322,3 +322,7 @@ No external source was needed: the contract is in the accepted phase context and
 
 **Research date:** 2026-11-21  
 **Valid until:** Recheck at plan/execution time; runner and tool availability are environment-sensitive.
+
+## Planning-time environment recheck
+
+On 2026-11-21, `docker info --format '{{.OSType}}/{{.Architecture}}'` returned `linux/aarch64` in the current tool environment. This establishes only the connected Docker daemon's platform identity. It does not establish Ubuntu 24.04 x86_64 emulation, successful pinned-source builds in that target, Linux path-denial behavior, or a native Ubuntu desktop. Probe those separately before relying on them.
