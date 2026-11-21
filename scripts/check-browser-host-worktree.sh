@@ -2,10 +2,10 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' 'Usage: scripts/check-browser-host-worktree.sh all|host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-saves|host-ui' >&2
+  printf '%s\n' 'Usage: scripts/check-browser-host-worktree.sh all|host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-saves|host-ui|mac-player-build|mac-player-smoke|mac-player' >&2
 }
 
-if [[ $# -ne 1 || ! "$1" =~ ^(all|host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-saves|host-ui)$ ]]; then
+if [[ $# -ne 1 || ! "$1" =~ ^(all|host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-saves|host-ui|mac-player-build|mac-player-smoke|mac-player)$ ]]; then
   usage
   exit 2
 fi
@@ -77,6 +77,19 @@ while IFS= read -r -d '' relative_path; do
 done < <(git -C "$ROOT_DIR" ls-files -z)
 
 for relative_path in \
+  tests/browser/mac-player.mjs \
+  tests/browser/mac-player-evidence.mjs \
+  tests/browser/mac-player-evidence.test.mjs \
+  tests/browser/mac-player-fixtures.c; do
+  if [[ -f "$ROOT_DIR/$relative_path" ]] &&
+     ! git -C "$ROOT_DIR" ls-files --error-unmatch -- "$relative_path" >/dev/null 2>&1; then
+    destination="$SNAPSHOT_DIR/$relative_path"
+    mkdir -p "$(dirname "$destination")"
+    cp -p "$ROOT_DIR/$relative_path" "$destination"
+  fi
+done
+
+for relative_path in \
   tests/web-consumer/consumer-host.js \
   tests/browser/qualification.mjs \
   tests/browser/qualification.test.mjs \
@@ -106,6 +119,16 @@ if [[ "$SCENARIO" == all ]]; then
     LIBFUTURO_SOURCE_SNAPSHOT=worktree-snapshot \
     LIBFUTURO_BROWSER_CACHE_DIR="$BROWSER_CACHE_DIR" \
     scripts/check-browser-package.sh)
+elif [[ "$SCENARIO" == mac-player-build || "$SCENARIO" == mac-player-smoke || "$SCENARIO" == mac-player ]]; then
+  player_mode=build-only
+  [[ "$SCENARIO" == mac-player-smoke ]] && player_mode=smoke
+  [[ "$SCENARIO" == mac-player ]] && player_mode=qualify
+  (cd "$SNAPSHOT_DIR" && \
+    LIBFUTURO_SOURCE_SNAPSHOT=worktree-snapshot \
+    LIBFUTURO_CHECKOUT_HEAD="$SOURCE_CHECKOUT_HEAD" \
+    LIBFUTURO_CHECKOUT_ROOT="$ROOT_DIR" \
+    LIBFUTURO_BROWSER_CACHE_DIR="$BROWSER_CACHE_DIR" \
+    scripts/check-browser-macos-player.sh "--$player_mode")
 else
   (cd "$SNAPSHOT_DIR" && \
     LIBFUTURO_SOURCE_SNAPSHOT=worktree-snapshot \
