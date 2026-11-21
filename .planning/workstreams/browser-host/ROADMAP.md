@@ -16,7 +16,7 @@ A Mac user can open a local reference player in visible Chrome, select an Atari 
 
 ## Phases
 
-- [ ] **Phase 10: API 7 Web Package and Relocated Consumer** - Prove the exact installed API 7 package can support a downstream Wasm consumer.
+- [x] **Phase 10: API 7 Web Package and Relocated Consumer** - Prove the exact installed API 7 package can support a downstream Wasm consumer. (completed 2026-11-21)
 - [ ] **Phase 11: Mac Browser Player and Qualification** - Deliver a local player and verify the visible Chrome journey while retaining the API 8 regression.
 
 ## Phase Details
@@ -35,7 +35,7 @@ A Mac user can open a local reference player in visible Chrome, select an Atari 
 2. A downstream C consumer configures and links against the relocated package with checkout, build and original staging paths denied. Running the generated A78 fixture through the public API verifies the exact profile and configuration, supported input mask and absence of PAL, battery-media and snapshot capabilities. Incorrect API/profile identity is rejected.
 3. The canonical Linux browser workflow builds each required package once, reuses setup and passes its API 7 feasibility result downstream without removing or weakening the API 8 route. Build and consumer results are attributable to their own exact source and artifacts, and hosted status stays pending unless the tested source, authorized ref, workflow and artifacts match.
 
-**Plans**: TBD
+**Plans**: [11-01 installed API 7 player](phases/11-mac-browser-player-and-qualification/11-01-PLAN.md), [11-02 lifecycle and accessible controls](phases/11-mac-browser-player-and-qualification/11-02-PLAN.md), [11-03 visible Chrome qualification](phases/11-mac-browser-player-and-qualification/11-03-PLAN.md), [11-04 docs and final regressions](phases/11-mac-browser-player-and-qualification/11-04-PLAN.md).
 
 **Feasibility gate.** Start with syntax and contract checks and a focused compile in the pinned SDK. Then run the full install, relocate, link and public consumer execution check. Player implementation starts after all package/consumer acceptance checks pass. If the route fails, isolate the first failing stage and make a focused correction when the cause is in scope. If completing API 7 would materially expand the effort or change the supported player contract, record the blocker and ask whether to scope an API 8 one-button diagnostic demo separately. Keep Phase 11 pending until the API 7 gate passes or the maintainer changes scope.
 
@@ -55,7 +55,11 @@ A Mac user can open a local reference player in visible Chrome, select an Atari 
 4. One unfiltered local run qualifies the installed player in visible, pinned Chrome for Testing on native macOS arm64 using a temporary browser profile. The validator binds source, core, profile/configuration, SDK and package, fixture and oracle, consumer and served digests, browser and OS, origin and MIME, and individual outcomes. It rejects missing, failed, skipped, cancelled, stale or mismatched results.
 5. The canonical Linux/amd64 API 8 Chrome regression executes all eight scenarios with their original independent oracles, including its profile and save coverage. Browser guidance lets a user reproduce the API 7 route and distinguishes its local-file and no-save contract, the exact macOS result, the separate Linux regression, pending hosted status where applicable, and remaining compatibility limits. The Firefox v2.2 stop remains in force.
 
-**Plans**: TBD
+**Plans**: 2/4 plans executed
+- [x] 11-01-PLAN.md
+- [x] 11-02-PLAN.md
+- [ ] 11-03-PLAN.md
+- [ ] 11-04-PLAN.md
 
 **UI hint**: yes
 
@@ -67,7 +71,7 @@ A Mac user can open a local reference player in visible Chrome, select an Atari 
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 10. API 7 Web Package and Relocated Consumer | 0/TBD | Not started | - |
-| 11. Mac Browser Player and Qualification | 0/TBD | Not started | - |
+| 10. API 7 Web Package and Relocated Consumer | 2/2 | Complete    | 2026-11-21 |
+| 11. Mac Browser Player and Qualification | 2/4 | In Progress |  |
 
-**Coverage:** All nine v2.3 requirements map to one phase each. Three are assigned to Phase 10 and six to Phase 11. All remain pending.
+**Coverage:** All nine v2.3 requirements map to one phase each. Phase 10's BUILD-05, HOST-11 and CI-03 criteria are complete locally: the API 7 relocated consumer and canonical API 7/API 8 route passed, and current-source hosted evidence tests enforce exact authorized run binding. Hosted CI itself remains pending without an authorized remote ref. Phase 11's six requirements remain pending; its API 7 prerequisite is satisfied. Four dependency-ordered plans passed independent goal-backward review; execution is underway.

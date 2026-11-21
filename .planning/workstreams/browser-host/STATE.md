@@ -2,15 +2,21 @@
 gsd_state_version: "1.0"
 milestone: v2.3
 milestone_name: Mac Browser Player
-status: planning
-last_updated: "2026-11-21T02:56:56.740Z"
-last_activity: 2026-11-20
+current_phase: 11
+current_phase_name: Mac Browser Player and Qualification
+current_plan: 3
+status: executing
+stopped_at: Completed 11-02-PLAN.md
+last_updated: "2026-11-21T12:44:06.304Z"
+last_activity: 2026-11-21
+last_activity_desc: Plan 11-02 source lifecycle tests passed; actual browser accessibility checks and smoke reconciliation continue in Plan 11-03.
+state_head: fd2f1db24214cf74f6ecd78ba8d0a881736c7337
 progress:
   total_phases: 2
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
-  percent: 0
+  completed_phases: 1
+  total_plans: 6
+  completed_plans: 4
+  percent: 50
 ---
 
 # Project State
@@ -20,25 +26,33 @@ progress:
 See the [project](../../PROJECT.md), [rolling product roadmap](../../PRODUCT-ROADMAP.md), [v2.3 context](milestones/v2.3-MILESTONE-CONTEXT.md), [research synthesis](research/v2.3-chrome-macos-player/SUMMARY.md), [requirements](REQUIREMENTS.md), and [roadmap](ROADMAP.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Prove Muhtari API 7 Web package feasibility through a relocated public consumer before building the local Mac browser player.
+**Current focus:** Phase 11 — Mac Browser Player and Qualification
 
 ## Current Position
 
-Phase: 10 (first of 2 in v2.3) — API 7 Web Package and Relocated Consumer
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-11-20 — v2.3 scope and roadmap recorded
+Phase: 11 — Mac Browser Player and Qualification
+Current Plan: 3
+Total Plans in Phase: 4
+Plan: 11-03 — Visible Chrome qualification
+Status: Ready to execute
+Last activity: 2026-11-21 — Plan 11-02 source lifecycle tests passed; actual browser accessibility checks and smoke reconciliation continue in Plan 11-03.
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
-**Velocity:** Zero v2.3 plans completed. Execution duration and trend are unmeasured.
+**Velocity:** Two v2.3 plans completed. Overall execution duration and trend remain unmeasured.
 
 | Phase | Completed plans | Duration |
 |-------|-----------------|----------|
-| 10 | 0/TBD | Not started |
-| 11 | 0/TBD | Not started |
+| 10 | 2/2 | Complete |
+| 11 | 1/4 | In progress |
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 11 P01 | 15min | 2 tasks | 8 files |
+| Phase 11 P02 | not recorded | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -47,6 +61,9 @@ Progress: [░░░░░░░░░░] 0%
 - The portfolio review selected the Mac browser player first. A profile-aware Linux desktop player is the next candidate when its target and proof are actionable. See the [rolling product roadmap](../../PRODUCT-ROADMAP.md).
 - The player uses exact Muhtari v0.10.0/API 7 `muhtari-ntsc-v1` and `muhtari-ntsc-joystick-default` for standard A78 two-button controls, Reset and Select. Selected files stay local and in session memory. The evidence covers one NTSC profile and generated A78 content.
 - Phase 10 gates Phase 11 with the pinned Emscripten build, distinct API 7 package identity, installation relocation and public consumer execution. Phase 11 needs its own visible pinned Chrome for Testing run on native macOS arm64, plus the full separate API 8 Linux/amd64 Chrome regression.
+- [Phase 11]: Built through the exact relocated Muhtari v0.10.0/API 7 public package tuple and kept the browser frame bridge bounded.
+- [Phase 11]: Kept fixture generation and browser report validation in the harness, outside shipped player assets.
+- [Phase 11]: A failed destroy keeps fixed refusal feedback visible and prevents retry until cleanup succeeds.
 
 ### Pending Todos
 
@@ -54,9 +71,12 @@ None for this milestone beyond the roadmap.
 
 ### Blockers/Concerns
 
-- API 7 Web feasibility is unproven. Diagnose the first failing stage and make an in-scope correction when supported. A materially disproportionate path requires a decision on scope. The API 8 one-button diagnostic demo would need its own scope decision.
+- Phase 10 passed its canonical local API 7 and API 8 route on the preserved synthetic worktree snapshot. The API 8 Linux/amd64 eight-scenario regression passed; hosted CI remains pending because this snapshot has no authorized remote ref binding. See [Phase 10 verification](phases/10-api-7-web-package-and-relocated-consumer/10-VERIFICATION.md) and [route evidence](phases/10-api-7-web-package-and-relocated-consumer/evidence/10-final-route.md).
+- The broad browser `*.test.mjs` diagnostic remains incomplete: it recorded 386 passes, one unrelated native-route digest mismatch for the existing dirty `scripts/check.sh`, and a lifecycle route canceled after about 90 seconds. The focused Phase 10 checks and canonical browser route passed; preserve the unrelated worktree failure and do not count the canceled test as passing.
+- The API 8 one-button diagnostic demo remains a separate weaker promise and is not substituted for API 7. The API 7 gate passed, so Phase 11 is unblocked.
 - Hosted CI acceptance needs exact tested source, authorized ref, workflow and artifact identity. Treat absent binding as pending and continue the local route.
-- Before the Phase 11 run, resolve and pin the Chrome for Testing mac-arm64 artifact, execution environment and checksum. Use a temporary browser profile and generated fixtures.
+- Phase 11 pins full Chrome for Testing 158.0.8127.36 / revision 1727472 for mac-arm64, archive SHA-256 `b86d3b393def1f87d369b022abff0a51acb015d6fcb79ddfd1c379c9d72fbbe2`. The route must recheck the digest at download and use a temporary browser profile with generated fixtures.
+- Plan 11-01's isolated browser smoke observed the expected generated frame and PCM, but its wrapper exits 1 because the runner emits five scenarios while the strict smoke validator expects four. Plan 11-03 owns reconciliation and a passing strict smoke rerun; keep the smoke preflight unqualified until then.
 
 ## Historical Browser Evidence
 
@@ -65,9 +85,10 @@ None for this milestone beyond the roadmap.
 
 ## Session Continuity
 
-Last session: 2026-11-20
-Milestone setup: v2.3 scope and roadmap saved. Package and browser acceptance remain unrun.
-Resume file: [v2.3 milestone context](milestones/v2.3-MILESTONE-CONTEXT.md)
-**Next actor:** The orchestrator starts Phase 10. No maintainer action is needed to begin.
-**Next command:** `$gsd-autonomous --ws browser-host` — discuss, plan and run Phase 10, then continue to Phase 11 when its package gate passes.
-**Clear to clear context:** Yes. The selected scope, research, traceability, phase order and Firefox stop are preserved in the workstream files.
+Last session: 2026-11-21
+Milestone setup: v2.3 scope and research are saved; Phase 10 package and separate API 7/API 8 local route passed. Phase 11 context, research, UI contract, patterns, four plans, coverage map and independent plan review are saved. Hosted CI remains pending.
+Stopped at: Completed 11-02-PLAN.md
+Resume file: phases/11-mac-browser-player-and-qualification/11-03-PLAN.md
+**Next actor:** The Phase 11 executor continues with Plan 11-03. No maintainer action is needed.
+**Next command:** $gsd-execute-phase 11 --ws browser-host
+**Clear to clear context:** No. Phase 11, the v2.3 milestone audit, cross-workstream roadmap refresh, and milestone close remain outstanding.
