@@ -4,18 +4,18 @@ milestone: v2.3
 milestone_name: Mac Browser Player
 current_phase: 11
 current_phase_name: Mac Browser Player and Qualification
-current_plan: 3
+current_plan: 4
 status: executing
-stopped_at: Completed 11-02-PLAN.md
-last_updated: "2026-11-21T12:44:06.304Z"
+stopped_at: Completed 11-03-PLAN.md
+last_updated: "2026-11-21T13:17:16.328Z"
 last_activity: 2026-11-21
-last_activity_desc: Plan 11-02 source lifecycle tests passed; actual browser accessibility checks and smoke reconciliation continue in Plan 11-03.
-state_head: fd2f1db24214cf74f6ecd78ba8d0a881736c7337
+last_activity_desc: Plan 11-03 pinned Chrome smoke and strict evidence checks passed; final native/API 8 qualification remains in Plan 11-04.
+state_head: 3cd2a4aac544bb976bdc5aa3cc25f9463c8ccdd2
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 6
-  completed_plans: 4
+  completed_plans: 5
   percent: 50
 ---
 
@@ -31,28 +31,29 @@ See the [project](../../PROJECT.md), [rolling product roadmap](../../PRODUCT-ROA
 ## Current Position
 
 Phase: 11 — Mac Browser Player and Qualification
-Current Plan: 3
+Current Plan: 4
 Total Plans in Phase: 4
-Plan: 11-03 — Visible Chrome qualification
+Plan: 11-04 — Documentation and final regressions
 Status: Ready to execute
-Last activity: 2026-11-21 — Plan 11-02 source lifecycle tests passed; actual browser accessibility checks and smoke reconciliation continue in Plan 11-03.
+Last activity: 2026-11-21 — Plan 11-03 pinned Chrome smoke and strict evidence checks passed; full qualification remains pending.
 
 Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
-**Velocity:** Two v2.3 plans completed. Overall execution duration and trend remain unmeasured.
+**Velocity:** Three v2.3 plans completed. Overall execution duration and trend remain unmeasured.
 
 | Phase | Completed plans | Duration |
 |-------|-----------------|----------|
 | 10 | 2/2 | Complete |
-| 11 | 1/4 | In progress |
+| 11 | 3/4 | In progress |
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 11 P01 | 15min | 2 tasks | 8 files |
 | Phase 11 P02 | not recorded | 2 tasks | 3 files |
+| Phase 11 P03 | 25min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -64,6 +65,9 @@ Progress: [█████░░░░░] 50%
 - [Phase 11]: Built through the exact relocated Muhtari v0.10.0/API 7 public package tuple and kept the browser frame bridge bounded.
 - [Phase 11]: Kept fixture generation and browser report validation in the harness, outside shipped player assets.
 - [Phase 11]: A failed destroy keeps fixed refusal feedback visible and prevents retry until cleanup succeeds.
+- [Phase 11]: Kept smoke as diagnostic evidence; the full unfiltered macOS and API 8 routes remain in Plan 11-04.
+- [Phase 11]: Required all five ordered smoke outcomes, including picker admission retry.
+- [Phase 11]: Record measured served-body digests before the smoke early return.
 
 ### Pending Todos
 
@@ -85,10 +89,11 @@ None for this milestone beyond the roadmap.
 
 ## Session Continuity
 
-Last session: 2026-11-21
+Last session: 2026-11-21T13:17:16.025Z
+
 Milestone setup: v2.3 scope and research are saved; Phase 10 package and separate API 7/API 8 local route passed. Phase 11 context, research, UI contract, patterns, four plans, coverage map and independent plan review are saved. Hosted CI remains pending.
-Stopped at: Completed 11-02-PLAN.md
-Resume file: phases/11-mac-browser-player-and-qualification/11-03-PLAN.md
-**Next actor:** The Phase 11 executor continues with Plan 11-03. No maintainer action is needed.
+Stopped at: Completed 11-03-PLAN.md
+Resume file: phases/11-mac-browser-player-and-qualification/11-04-PLAN.md
+**Next actor:** The Phase 11 executor continues with Plan 11-04. No maintainer action is needed.
 **Next command:** $gsd-execute-phase 11 --ws browser-host
 **Clear to clear context:** No. Phase 11, the v2.3 milestone audit, cross-workstream roadmap refresh, and milestone close remain outstanding.
