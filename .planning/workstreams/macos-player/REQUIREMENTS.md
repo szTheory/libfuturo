@@ -1,72 +1,64 @@
-# Requirements: macOS player v1.2 — Unified Reference Player: GabbaBoy DMG
+# Requirements: macOS player v1.3 — Linux Profile-Aware Reference Host
 
-**Defined:** 2026-11-19  
-**Workstream:** `macos-player`  
+**Defined:** 2026-11-21
+**Workstream:** `macos-player`
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
+
+This milestone qualifies one Linux target: Ubuntu 24.04 LTS x86_64. The exact pins, boundary, and evidence limits are in the [milestone context](MILESTONE-CONTEXT.md) and [research synthesis](research/v1.3-linux-profile-aware-host/SUMMARY.md). SDL 3.4.20 remains a candidate pending native feasibility evidence.
 
 ## v1 Requirements
 
 Each requirement maps to exactly one roadmap phase.
 
-### Exact-source qualification
+### Exact-source consumer qualification
 
-- [x] **QUAL-01**: A maintainer can run a fresh, reproducible qualification of the selected GabbaBoy v0.3.0 commit `a3f3390451f9a893aa47475f15a722ada86daaa6` and the `gabbaboy-dmg-v1` / `gabbaboy-dmg-default` profile against the current LibFuturo tree; the gate records source, package, fixture, consumer, and result identities and refuses mismatches.
-- [x] **VERIFY-04**: An independently checked, project-generated 32 KiB DMG MBC1 battery fixture (type `$03`, 8 KiB RAM, no RTC) proves the selected profile's expected input, video, and stereo-audio behavior through both a source consumer and a relocated installed consumer before app integration starts.
+- [ ] **QUAL-02**: A maintainer can freshly qualify the pinned Muhtari v0.10.0/API 7 A78 profile and GabbaBoy v0.3.0 DMG profile through source and relocated installed public consumers, with generated fixtures, independent behavior oracles, and recorded source/package/fixture/consumer identities.
+- [ ] **VERIFY-06**: The consumer gate detects incorrect profile/configuration, malformed or unsupported content, stale/original-prefix access, and contradictory results without relying on filenames or fixture labels.
 
-### Profile-aware macOS host
+### Linux profile-aware host
 
-- [ ] **HOST-05**: A user can open an A78 or supported DMG image in the same macOS reference app; the app selects the corresponding profile/session route and continues to support the existing A78 workflow.
-- [ ] **HOST-06**: A user sees the DMG profile's 160×144 image with the correct profile-defined pixel colors and scaling in the production view, while existing A78 presentation remains correct.
-- [ ] **HOST-07**: A user can control DMG directions, A, B, Start, and Select with the documented fixed keyboard map; held inputs are released when focus is lost or the session closes.
-- [ ] **HOST-08**: The macOS player submits GabbaBoy's signed 16-bit stereo, 48 kHz output through its audio path without channel loss or format misinterpretation, while preserving the existing A78 audio behavior.
-- [ ] **HOST-09**: A user can enter and leave standard macOS full-screen during active A78 or DMG play without replacing/resetting the session or losing guest progress.
-- [ ] **REG-02**: The player preserves its verified A78 controls, pause/resume, mute, reset, open/close, and ordered shutdown behavior, and does not claim or expose a GabbaBoy CGB route.
+- [ ] **HOST-11**: A user can choose local A78 or supported DMG content in one Linux reference app, and the app routes only after bounded content validation against the exact public profile; cancel and failed replacement leave the current session usable.
+- [ ] **HOST-12**: A user sees profile-correct A78 and DMG output and can use the documented fixed keyboard maps; held input is released on focus loss, replacement, and close.
+- [ ] **HOST-13**: A user receives the selected profile's audio through the qualified Linux stream path with the expected sample format, rate, and channels; unavailable or lost audio is reported truthfully, with no claim of physical audibility.
+- [ ] **HOST-14**: A user can pause/resume, mute, reset, and enter/leave standard fullscreen without corrupting guest progress; replacement, close, and quit stop callbacks and retire the serialized session in a safe order.
+- [ ] **SAVE-08**: A user's selected DMG battery-backed progress survives normal close and a fresh process using local XDG data storage bound to the exact profile and cartridge identity; restore precedes guest advance, export follows guest work, and refusal or write failure preserves the last valid record.
 
-### Local battery-backed game saves
+### Native Linux acceptance and guidance
 
-- [ ] **SAVE-07**: A user's progress in the selected battery-backed DMG route survives a normal app close and fresh process restart using local host-managed storage bound to the cartridge content and profile.
-- [ ] **VERIFY-05**: A generated guest independently proves the save survives a fresh process; wrong-content/profile identities are refused without replacing valid data, and failed writes preserve the prior committed save.
-
-### User guidance
-
-- [ ] **DOC-03**: The player guide explains how to open the supported A78 and DMG content, the fixed DMG keyboard map, local battery-save behavior, full-screen use, and the exact profile/fixture limits without making named-game or broad compatibility claims.
+- [ ] **QUAL-03**: A maintainer can qualify the complete player journey on Ubuntu 24.04 x86_64 with a real desktop window and picker, recording exact tool, package, source, fixture, binary, and result identities separately from headless or hosted evidence.
+- [ ] **DOC-04**: The player guide explains supported A78 and DMG profiles, fixed keyboard controls, local DMG save behavior, Ubuntu 24.04 x86_64 scope, recovery, and the limits of the evidence without implying broader compatibility.
+- [ ] **QUAL-04**: Hosted Linux acceptance is recorded only when the exact tested LibFuturo commit is present on an authorized remote ref containing the selected workflow and the result is bound to the exact cores, package, fixtures, consumers/player binary, and Ubuntu/tool identities.
 
 ## Future Requirements
 
-Acknowledged possible follow-ups; not part of this milestone.
-
-- **HOST-10**: Users can rebind keys or select physical controllers after a separate conflict, accessibility, and hardware scope decision.
-- **STATE-01**: Users can save and restore machine snapshots under an explicit identity-bound policy that protects newer game-save revisions from snapshot rewind.
-- **PROFILE-01**: The reference player can offer GabbaBoy CGB or another core/profile after its exact source, media, consumer, and host requirements are separately qualified.
-- **PORT-01**: A profile-aware reference host is qualified on Linux, Windows, browser, or constrained targets such as PSP through each target's own installed consumer route.
+- Linux support beyond Ubuntu 24.04 x86_64; other architectures, compositors, handhelds, or physical-audio qualification.
+- Windows profile-aware player qualification, promoted only when demand and feasibility evidence justify it.
+- Additional cores/profiles, CGB, physical controllers, user key remapping, settings UI, machine snapshots, rewind, save history, or cross-platform save interoperability.
+- Broader Linux launcher, library/catalogue, accounts, cloud sync, or Playstead integration.
 
 ## Out of Scope
 
 | Feature | Reason |
 |---|---|
-| Per-console application or bundle | The accepted product direction is one profile-aware player per supported platform to avoid duplicate UI, packaging, and release paths. |
-| Machine snapshots, rewind, run-ahead, rollback, or portable state files | Restoring a machine snapshot can rewind cartridge RAM. This needs a separate identity and save-revision policy; battery-backed game saves are the only persistence feature in this milestone. |
-| CGB profile, physical controllers, user key rebinding, or Settings UI | These need separate profile/hardware/accessibility scope. This milestone uses a fixed keyboard map for the selected DMG route. |
-| Library management, content import/catalogue, accounts, cloud sync, save history, advanced visual filters, plugins, or a universal host UI framework | These are richer frontend or separately evidenced host capabilities, outside the spartan reference player's accepted role. |
-| Playstead runtime integration or dependency | Playstead remains parked; future launchers integrate the public LibFuturo API directly. |
-| Linux, Windows, browser, PSP, Steam Deck, or any non-macOS qualification | Platform targets need their own evidence. A macOS result does not establish portability. |
-| Hardware testing, named-title compatibility, public release, tag, signing, or publication | The scope is local software behavior with generated fixtures. The separate v1.0 macOS release gates remain pending. |
-| Upstream/sibling repository writes, builds, CI, or operational runs | Prior project inspection was read-only; those repositories' own gates and workflows remain independent. |
+| Locking SDL 3.4.20 before its real desktop window/dialog/audio feasibility gate | Research identifies material callback, event-loop, XDG Portal/DBus, and audio-device questions that documentation and headless checks cannot settle. |
+| Linux distributions or architectures beyond Ubuntu 24.04 x86_64 | A single target keeps evidence supportable and prevents unsupported portability claims. |
+| Physical hardware, controller, or audible-output claims | The accepted evidence is generated software behavior and the tested stream path only. |
+| CGB, additional profiles, named-title compatibility, or arbitrary media | Each requires separate exact-source, fixture, consumer, and host qualification. |
+| Machine snapshots, rewind, save-history, or cross-platform battery-save interoperability | These change save semantics and need separate identity, revision, and portability decisions. |
+| Public release, tag, or publication | This milestone delivers local qualification; release remains behind its existing exact-source and authority gates. |
+| Sibling repository writes or operational runs | Their workflows and safety stops remain independent. |
 
 ## Traceability
 
 | Requirement | Phase | Status |
-|---|---|---|
-| QUAL-01 | Phase 4 | Complete |
-| VERIFY-04 | Phase 4 | Complete |
-| HOST-05 | Phase 5 | Pending |
-| HOST-06 | Phase 5 | Pending |
-| HOST-07 | Phase 5 | Pending |
-| HOST-08 | Phase 5 | Pending |
-| HOST-09 | Phase 5 | Pending |
-| REG-02 | Phase 5 | Pending |
-| SAVE-07 | Phase 6 | Pending |
-| VERIFY-05 | Phase 6 | Pending |
-| DOC-03 | Phase 6 | Pending |
-
-All 11 v1 requirements map to one phase each in the [roadmap](ROADMAP.md#phase-details).
+|---|---:|---|
+| QUAL-02 | — | Pending roadmap |
+| VERIFY-06 | — | Pending roadmap |
+| HOST-11 | — | Pending roadmap |
+| HOST-12 | — | Pending roadmap |
+| HOST-13 | — | Pending roadmap |
+| HOST-14 | — | Pending roadmap |
+| SAVE-08 | — | Pending roadmap |
+| QUAL-03 | — | Pending roadmap |
+| DOC-04 | — | Pending roadmap |
+| QUAL-04 | — | Pending roadmap |
