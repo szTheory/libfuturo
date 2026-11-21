@@ -308,7 +308,9 @@ const archive = process.argv[2];
 const entries = execFileSync("unzip", ["-Z1", archive], { encoding: "utf8" })
   .split("\n").filter(Boolean);
 const binary = "chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
+const infoPlist = "chrome-mac-arm64/Google Chrome for Testing.app/Contents/Info.plist";
 if (!entries.includes(binary)) throw new Error("pinned Chrome archive does not contain its expected native binary");
+if (!entries.includes(infoPlist)) throw new Error("pinned Chrome archive does not contain its expected bundle metadata");
 for (const entry of entries) {
   if (entry.startsWith("/") || entry.split("/").some(part => part === "..")) {
     throw new Error("pinned Chrome archive contains an unsafe extraction path");
@@ -321,15 +323,34 @@ NODE
   ditto -x -k "$CFT_ARCHIVE_PATH" "$CHROME_EXTRACT_DIR"
   readonly CHROME_APP="$CHROME_EXTRACT_DIR/chrome-mac-arm64/Google Chrome for Testing.app"
   readonly CHROME_BINARY="$CHROME_APP/Contents/MacOS/Google Chrome for Testing"
+  readonly CHROME_CONTENTS_DIR="$CHROME_APP/Contents"
+  readonly CHROME_INFO_PLIST="$CHROME_APP/Contents/Info.plist"
   readonly CHROME_REAL_BINARY="$(node -e 'process.stdout.write(require("node:fs").realpathSync(process.argv[1]))' "$CHROME_BINARY")"
   case "$CHROME_REAL_BINARY" in
     "$CHROME_EXTRACT_DIR"/*) ;;
     *) printf '%s\n' 'error: pinned Chrome binary escaped its extraction directory' >&2; exit 2 ;;
   esac
-  readonly CHROME_ACTUAL_VERSION="$("$CHROME_BINARY" --version)"
-  # This pinned macOS binary prints one trailing space before its newline.
-  if [[ "${CHROME_ACTUAL_VERSION% }" != "Google Chrome for Testing $CFT_VERSION" ]]; then
-    printf 'error: pinned Chrome version mismatch: %s\n' "$CHROME_ACTUAL_VERSION" >&2
+  if [[ -L "$CHROME_INFO_PLIST" || ! -f "$CHROME_INFO_PLIST" ]]; then
+    printf '%s\n' 'error: pinned Chrome Info.plist must be a regular non-symlink file' >&2
+    exit 2
+  fi
+  readonly CHROME_REAL_CONTENTS="$(node -e 'process.stdout.write(require("node:fs").realpathSync(process.argv[1]))' "$CHROME_CONTENTS_DIR")"
+  readonly CHROME_REAL_INFO_PLIST="$(node -e 'process.stdout.write(require("node:fs").realpathSync(process.argv[1]))' "$CHROME_INFO_PLIST")"
+  case "$CHROME_REAL_CONTENTS" in
+    "$CHROME_EXTRACT_DIR"/*/Contents) ;;
+    *) printf '%s\n' 'error: pinned Chrome Contents escaped its extraction directory' >&2; exit 2 ;;
+  esac
+  case "$CHROME_REAL_INFO_PLIST" in
+    "$CHROME_REAL_CONTENTS"/*) ;;
+    *) printf '%s\n' 'error: pinned Chrome Info.plist escaped its Contents directory' >&2; exit 2 ;;
+  esac
+  if ! CHROME_BUNDLE_VERSION="$(/usr/bin/plutil -extract CFBundleShortVersionString raw -expect string -o - "$CHROME_INFO_PLIST")"; then
+    printf '%s\n' 'error: could not read the pinned Chrome bundle version metadata' >&2
+    exit 2
+  fi
+  if [[ "$CHROME_BUNDLE_VERSION" != "$CFT_VERSION" ]]; then
+    printf 'error: pinned Chrome bundle version mismatch: expected=%s actual=%s\n' \
+      "$CFT_VERSION" "$CHROME_BUNDLE_VERSION" >&2
     exit 2
   fi
 
