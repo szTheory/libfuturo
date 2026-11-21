@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>LibFuturo Atari 7800 Player</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/player.css" />
+    <script type="module" src="/player.mjs"></script>
+  </head>
+  <body>
+    <main class="page">
+      <header class="page-header">
+        <h1>Atari 7800</h1>
+        <p class="profile">Muhtari · NTSC · two-button controls</p>
+      </header>
+
+      <p id="player-status" class="status" role="status" aria-live="polite" aria-atomic="true">
+        Preparing emulator…
+      </p>
+
+      <div class="player-layout">
+        <section class="controls-panel" aria-label="Game controls">
+          <h2>No cartridge selected</h2>
+          <p id="file-help" class="body-copy">
+            Choose a local .a78 file to begin. Its bytes stay in memory for this tab and are not uploaded or saved.
+          </p>
+          <label class="file-label" for="content-file">Choose local .a78 file</label>
+          <input
+            id="content-file"
+            class="file-input"
+            type="file"
+            accept=".a78"
+            aria-describedby="file-help file-error"
+            disabled
+          />
+          <p id="file-error" class="error" hidden></p>
+
+          <div class="session-actions" aria-label="Session actions">
+            <button id="start-session" class="button button-primary" type="button" disabled>
+              Start session
+            </button>
+            <button id="resume-session" class="button" type="button" hidden>
+              Resume session
+            </button>
+            <button id="pause-session" class="button" type="button" hidden>
+              Pause session
+            </button>
+            <button id="stop-session" class="button button-stop" type="button" hidden>
+              Stop session
+            </button>
+          </div>
+          <p id="stop-help" class="fine-print" hidden>
+            Stopping ends this in-memory game and discards gameplay progress. There are no saved files.
+          </p>
+
+          <div id="console-actions" class="console-actions" aria-label="Atari 7800 controls" hidden>
+            <button id="reset-console" class="button" type="button">Reset</button>
+            <button id="select-console" class="button" type="button">Select</button>
+          </div>
+
+          <div class="audio-status">
+            <p id="audio-copy">Audio starts when you start a session.</p>
+            <button id="resume-audio" class="button button-small" type="button" hidden>
+              Resume audio
+            </button>
+          </div>
+        </section>
+
+        <section class="screen-panel" aria-label="Game screen">
+          <div class="screen-frame">
+            <canvas
+              id="playfield"
+              width="320"
+              height="242"
+              tabindex="0"
+              aria-label="Atari 7800 game screen"
+              aria-describedby="play-instructions"
+            ></canvas>
+          </div>
+          <p id="play-instructions" class="play-instructions">
+            Focus the playfield to play: Arrow keys move, Z or Space is Button 1, and X is Button 2. Tab to leave.
+          </p>
+          <p class="fine-print">Audio is active in the browser when its status says running. Speaker output is not verified.</p>
+        </section>
+      </div>
+
+      <footer class="page-footer">
+        <p>This player supports one API 7 NTSC profile. It has no saves, PAL mode, or title compatibility guarantee.</p>
+        <a href="/NOTICE-palette.md">Palette and third-party notices</a>
+      </footer>
+    </main>
+  </body>
+</html>
