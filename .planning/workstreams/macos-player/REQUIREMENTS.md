@@ -25,7 +25,8 @@ Each requirement maps to exactly one roadmap phase.
 
 ### Native Linux acceptance and guidance
 
-- [ ] **QUAL-03**: A maintainer can qualify the complete player journey on Ubuntu 24.04 x86_64 with a real desktop window and picker, recording exact tool, package, source, fixture, binary, and result identities separately from headless or hosted evidence.
+- [ ] **QUAL-05**: A maintainer can run a bounded native Ubuntu 24.04 x86_64 backend qualification that records window/fullscreen, real picker open/cancel/retry/quit, and selected-profile audio-stream behavior; mocked or headless-only results are not reported as desktop acceptance.
+- [ ] **QUAL-03**: A maintainer can qualify the complete player journey on Ubuntu 24.04 x86_64, including real picker open/cancel/retry/replacement and orderly quit, recording exact tool, package, source, fixture, binary, and result identities separately from headless or hosted evidence.
 - [ ] **DOC-04**: The player guide explains supported A78 and DMG profiles, fixed keyboard controls, local DMG save behavior, Ubuntu 24.04 x86_64 scope, recovery, and the limits of the evidence without implying broader compatibility.
 - [ ] **QUAL-04**: Hosted Linux acceptance is recorded only when the exact tested LibFuturo commit is present on an authorized remote ref containing the selected workflow and the result is bound to the exact cores, package, fixtures, consumers/player binary, and Ubuntu/tool identities.
 
@@ -52,13 +53,14 @@ Each requirement maps to exactly one roadmap phase.
 
 | Requirement | Phase | Status |
 |---|---:|---|
-| QUAL-02 | — | Pending roadmap |
-| VERIFY-06 | — | Pending roadmap |
-| HOST-11 | — | Pending roadmap |
-| HOST-12 | — | Pending roadmap |
-| HOST-13 | — | Pending roadmap |
-| HOST-14 | — | Pending roadmap |
-| SAVE-08 | — | Pending roadmap |
-| QUAL-03 | — | Pending roadmap |
-| DOC-04 | — | Pending roadmap |
-| QUAL-04 | — | Pending roadmap |
+| QUAL-02 | Phase 7 | Pending |
+| VERIFY-06 | Phase 7 | Pending |
+| HOST-13 | Phase 8 | Pending |
+| HOST-11 | Phase 9 | Pending |
+| HOST-12 | Phase 9 | Pending |
+| HOST-14 | Phase 9 | Pending |
+| QUAL-05 | Phase 8 | Pending |
+| SAVE-08 | Phase 10 | Pending |
+| QUAL-03 | Phase 10 | Pending |
+| DOC-04 | Phase 10 | Pending |
+| QUAL-04 | Phase 10 | Pending |

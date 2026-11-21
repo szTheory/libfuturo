@@ -2,11 +2,16 @@
 gsd_state_version: "1.0"
 milestone: v1.3
 milestone_name: Linux Profile-Aware Reference Host
+current_phase: 7
+current_phase_name: Exact A78 and DMG Consumer Qualification
+current_plan: null
 status: planning
-last_updated: "2026-11-21T20:00:57.798Z"
+stopped_at: v1.3 roadmap created; Phase 7 not started
+last_updated: "2026-11-21T20:06:55Z"
 last_activity: 2026-11-21
+last_activity_desc: Selected and scoped v1.3 from the rolling roadmap; phase breakdown prepared from exact Linux research.
 progress:
-  total_phases: 0
+  total_phases: 4
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -17,24 +22,24 @@ progress:
 
 ## Project Reference
 
-See [project context](../../PROJECT.md), the [v1.2 milestone context](milestones/v1.2-MILESTONE-CONTEXT.md), and the [current roadmap](ROADMAP.md).
+See [project context](../../PROJECT.md), the [v1.3 milestone context](MILESTONE-CONTEXT.md), [requirements](REQUIREMENTS.md), [research synthesis](research/v1.3-linux-profile-aware-host/SUMMARY.md), and the [current roadmap](ROADMAP.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.2 is audited and archived. The Linux profile-aware player remains a proposed successor for the next milestone discussion; preserve the separate v1.0 release gates.
+**Current focus:** Qualify exact Muhtari A78 and GabbaBoy DMG profiles on Ubuntu 24.04 x86_64, beginning with relocated installed consumers. SDL 3.4.20 remains unselected until its native window, picker, and audio route passes. Browser-host v2.3 remains separately stopped on unattributed Keychain-dialog evidence.
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-11-21 — Milestone v1.3 started
+Phase: 7 — Exact A78 and DMG Consumer Qualification
+Plan: Not started
+Status: Planning
+Last activity: 2026-11-21 — v1.3 roadmap created with 11/11 requirements mapped across four phases.
 
 
 ## Progress
 
-**Phases Complete:** 3 of 3
-**Plans Complete:** 12 of 12 (Phase 4: 1/1; Phase 5: 8/8; Phase 6: 3/3)
-**Current Plan:** No active phase or implementation plan; v1.2 is archived
+**Phases Complete:** 0 of 4
+**Plans Complete:** 0 (plan counts are set as phases are planned)
+**Current Plan:** Phase 7 planning
 
 ## Performance Metrics
 
@@ -49,11 +54,11 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Session Continuity
 
-**Last session:** 2026-11-20 — v1.2 audit and archive complete
-**Stopped At:** All 3 phases and 12 plans verified and archived; the milestone audit passed.
-**Resume File:** .planning/workstreams/macos-player/milestones/v1.2-MILESTONE-AUDIT.md
-**Next actor:** The maintainer selects whether to start a new milestone.
-**Next command:** $gsd-new-milestone --ws macos-player
+**Last session:** 2026-11-21 — v1.3 selected and roadmapped
+**Stopped At:** Phase 7 planning
+**Resume File:** .planning/workstreams/macos-player/ROADMAP.md
+**Next actor:** The phase orchestrator continues with Phase 7 discussion, planning, implementation, and verification.
+**Next command:** `$gsd-autonomous --ws macos-player` — run each unfinished v1.3 phase through discussion, planning, execution, and verification.
 
 ## Decisions
 
@@ -65,6 +70,9 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - [v1.2]: Include local battery-backed game saves only; defer machine snapshots because restore can rewind cartridge RAM.
 - [v1.2]: Use arrows for DMG directions, Z=A, X=B, Return=Start, and Shift=Select; use standard macOS full-screen and defer rebind UI and physical controllers.
 - [v1.2]: Keep the reference player spartan and local; no library, sync, advanced-effect, cross-platform, Playstead, CGB, or release scope.
+- [v1.3]: Target only Ubuntu 24.04 LTS x86_64 with exact Muhtari API 7 A78 and GabbaBoy DMG profile commits; SDL 3.4.20 stays a candidate until native desktop feasibility passes.
+- [v1.3]: Keep relocated-consumer, native desktop, headless, and hosted evidence as distinct routes; hosted acceptance requires exact tested source/ref/workflow/artifact binding.
+- [v1.3]: Preserve DMG local battery-save identity and failure semantics; do not claim cross-platform save interoperability or power-loss durability.
 - [Phase 01-product-a78-playback-app]: Keep the product app fixture-free and consume only the installed public LibFuturo package.
 - [Phase 01-product-a78-playback-app]: Bundle only an explicit list of project, core, and palette notices; keep generated diagnostic content in build output.
 - [Phase 01-product-a78-playback-app]: Describe release signing, notarization, and Applications installation as pending release gates without exposing workflow phase labels in user documentation.
@@ -98,8 +106,9 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - v1.2 has no remaining milestone blocker. The audit records all 11 requirements, three passing phase verifications, complete integration paths, and scoped evidence limits; see [the audit](milestones/v1.2-MILESTONE-AUDIT.md).
 - Phase 5's 24/24 installed-host run and maintainer-confirmed A78/DMG full-screen transitions remain preserved under `milestones/v1.2-phases/`; Phase 6's focused current-source suite covers the shared session changes.
 - The separate v1.0 signing/notarization release gates remain pending as recorded above.
+- v1.3 has not yet run on Linux. Phase 8 requires a real Ubuntu 24.04 desktop window, picker, event loop, and audio stream; a macOS or headless result cannot substitute for this target evidence.
+- Hosted v1.3 acceptance remains pending until the exact tested LibFuturo source commit is present on an authorized remote ref containing the selected workflow and results are bound to the exact artifacts.
 
 ## Operator Next Steps
 
-
-- Start the next milestone discussion with `$gsd-new-milestone --ws macos-player`; the Linux reference host remains a candidate, not approved scope.
+- Start the authorized phase workflow with `$gsd-autonomous --ws macos-player`.
