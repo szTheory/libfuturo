@@ -629,15 +629,15 @@ async function main() {
     report.screenshots.at_320_css_pixels = { file: path.basename(narrowShotPath),
       sha256: sha256(Buffer.from(narrowShot.data, "base64")) };
     await pageCdp.send("Emulation.clearDeviceMetricsOverride");
-    const accessPass = axNames.includes("Choose a game") && axNames.includes("Game controls") && axNames.includes("Game screen") &&
+    const accessPass = axNames.includes("No cartridge selected") && axNames.includes("Game controls") && axNames.includes("Game screen") &&
       layout.controls.some(c => c.id === "content-file" && c.label.includes("Choose local")) && narrow.scroll <= narrow.width &&
       focusAndEscape.focusVisible;
-    assert(accessPass, "accessibility tree or 320 CSS pixel layout contract failed");
     report.observations.accessibility = { named_controls: layout.controls, tree_names: axNames.slice(0, 40),
       focus_indicator: focusAndEscape.focusVisible, status_role: statusRole };
     report.observations.viewport = { default: layout, at_320_css_pixels: narrow, browser_zoom_200: "not-yet-observed" };
     scenario("accessibility_layout", accessPass, { named_controls: layout.controls, at_320_css_pixels: narrow,
       visible_keyboard_focus: focusAndEscape.focusVisible, polite_status: true });
+    assert(accessPass, "accessibility tree or 320 CSS pixel layout contract failed");
 
     // This is a browser chrome zoom command sent through the real desktop key
     // path, not emulated DPR or CSS/page scale. This briefly activates the
@@ -648,6 +648,22 @@ async function main() {
     assert(frontmostResult.status === 0, "could not record the prior foreground application for the bounded zoom check");
     const priorBundleId = frontmostResult.stdout.trim();
     assert(/^[A-Za-z0-9.-]+$/.test(priorBundleId), "could not identify the prior foreground application");
+    const activateBrowser = spawnSync("/usr/bin/osascript", ["-e", `tell application id "${appBundleId}" to activate`],
+      { encoding: "utf8", timeout: 5_000 });
+    assert(activateBrowser.status === 0, "could not activate the pinned browser for the bounded zoom check");
+    let zoomFrontmostBundleId = "";
+    for (let index = 0; index < 20; index += 1) {
+      const frontmost = spawnSync("/usr/bin/osascript", ["-e", 'tell application "System Events" to get bundle identifier of first process whose frontmost is true'],
+        { encoding: "utf8", timeout: 5_000 });
+      if (frontmost.status === 0) zoomFrontmostBundleId = frontmost.stdout.trim();
+      if (zoomFrontmostBundleId === appBundleId) break;
+      await sleep(100);
+    }
+    report.observations.viewport.zoom_app_activation = { target_bundle_id: appBundleId,
+      frontmost_bundle_id: zoomFrontmostBundleId, target_process_id: browserProcess.pid,
+      matched: zoomFrontmostBundleId === appBundleId };
+    assert(zoomFrontmostBundleId === appBundleId,
+      "the pinned browser did not become frontmost for the bounded zoom check");
     const beforeZoom = await evaluate(pageCdp, "devicePixelRatio");
     const browserWindow = await browserCdp.send("Browser.getWindowForTarget", { targetId: pageTarget.id });
     const beforeBounds = browserWindow.bounds;
@@ -658,8 +674,8 @@ async function main() {
     let zoomPass = false;
     let actualBounds = browserWindow;
     try {
-      const zoomCommand = spawnSync("/usr/bin/osascript", ["-e", `tell application id "${appBundleId}" to activate`,
-        "-e", 'tell application "System Events" to keystroke "+" using {command down}'], { encoding: "utf8", timeout: 5_000 });
+      const zoomCommand = spawnSync("/usr/bin/osascript", ["-e", 'tell application "System Events" to keystroke "+" using {command down}'],
+        { encoding: "utf8", timeout: 5_000 });
       assert(zoomCommand.status === 0, "real browser zoom shortcut was unavailable; the zoom scenario cannot be qualified");
       afterZoom = await evaluate(pageCdp, "devicePixelRatio");
       for (let index = 0; index < 8 && afterZoom < beforeZoom * 1.9; index += 1) {

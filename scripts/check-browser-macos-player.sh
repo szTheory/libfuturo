@@ -340,6 +340,7 @@ NODE
     "$ROOT_DIR/tests/browser/mac-player-fixtures.c" -o "$FIXTURE_TOOL"
   (umask 077; "$FIXTURE_TOOL" "$FIXTURE_DIR")
   readonly BROWSER_REPORT="$EVIDENCE_DIR/mac-player-qualification.json"
+  set +e
   LIBFUTURO_MAC_PLAYER_MODE="$MODE" \
   LIBFUTURO_MAC_PLAYER_ASSET_DIR="$ASSET_DIR" \
   LIBFUTURO_MAC_PLAYER_FIXTURE_DIR="$FIXTURE_DIR" \
@@ -351,6 +352,8 @@ NODE
   LIBFUTURO_MAC_PLAYER_BROWSER_ARCHIVE="$CFT_ARCHIVE_PATH" \
   LIBFUTURO_MAC_PLAYER_BROWSER_ARCHIVE_SHA256="$CFT_ACTUAL_SHA256" \
   node "$ROOT_DIR/tests/browser/mac-player.mjs"
+  readonly BROWSER_STATUS="$?"
+  set -e
 
   rm -rf "$FIXTURE_DIR" "$CHROME_EXTRACT_DIR"
   readonly FIXTURE_CLEANUP_PATH="$FIXTURE_DIR"
@@ -367,6 +370,11 @@ const cleanupScenario = report.scenarios?.find(row => row.name === "cleanup" || 
 if (cleanupScenario) cleanupScenario.details = { ...report.cleanup };
 fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
 NODE
+  if (( BROWSER_STATUS != 0 )); then
+    printf 'error: Mac player browser route failed (status %s); cleaned report preserved at %s\n' \
+      "$BROWSER_STATUS" "${BROWSER_REPORT#"$ROOT_DIR"/}"
+    exit "$BROWSER_STATUS"
+  fi
   node "$ROOT_DIR/tests/browser/mac-player-evidence.mjs" \
     "$MODE" "$EVIDENCE_DIR/mac-player-build.json" "$BROWSER_REPORT"
   printf 'Mac player browser result: mode=%s status=%s report=%s browser=%s archive_sha256=%s\n' \
