@@ -55,7 +55,7 @@ coverage:
         ref: tests/browser/mac-player-evidence.test.mjs
         status: pass
     human_judgment: false
-duration: 25min
+duration: 32min
 completed: 2026-11-21
 status: complete
 ---
@@ -66,9 +66,9 @@ status: complete
 
 ## Performance
 
-- **Duration:** 25 minutes
+- **Duration:** 32 minutes
 - **Started:** 2026-11-21T12:49:13Z
-- **Completed:** 2026-11-21T13:14:09Z
+- **Completed:** 2026-11-21T13:21:07Z
 - **Tasks:** 2
 - **Files modified:** 7
 
