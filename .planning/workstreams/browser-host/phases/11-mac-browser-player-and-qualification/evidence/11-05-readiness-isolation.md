@@ -51,3 +51,42 @@ The required red test first failed against the old shell at its direct `"$CHROME
 ## Phase boundaries preserved
 
 This evidence is local diagnostic and source-contract evidence only. Native Mac qualification and rendered UI signoff remain `not-run`. The separate API 8 eight-scenario evidence and DOC-05 guidance remain separate from this API 7 diagnostic. The hosted exact-source/ref/workflow/artifact binding is pending. Firefox v2.2 remains at one attempt and zero retries; the NES release-receipt gate and Playstead pause are unchanged. The full project regression script remains unrun because it opens a macOS window. The native browser stop remains in force.
+
+## Saved Mac report correlation and the native stop
+
+The saved reports place several visible CFT runs near the prompt, but they do not identify the process that produced the reported Keychain dialog. The maintainer reported the prompt at about 06:05 local time on 2026-11-21 (about 11:05Z). The screenshot itself is not present in the relevant saved evidence bundle, and none of these reports records an OS dialog observation or independently captured process arguments.
+
+| Saved run | Recorded facts | What the report does not establish |
+|---|---|---|
+| `build/browser-host-worktree/mac-player-smoke-20261121T110548Z-19597/mac-player-build/evidence/mac-player-qualification.json`; run `20261121T110656706Z-a31d3b77` | Visible Chrome for Testing `158.0.8127.36`, expected revision `1727472`; failure `CDP Page.navigate timed out after 45000ms`; no `keychain_mode` field. The run directory begins at 11:05:48Z and the report run ID at 11:06:56Z. | No saved screenshot, OS dialog state, process argv, or evidence ties the screenshot to this run. Its timing and missing mock-mode record make it a plausible candidate, but attribution remains unknown. |
+| `build/browser-host-worktree/mac-player-smoke-20261121T112121Z-15192/mac-player-build/evidence/mac-player-qualification.json`; run `20261121T112240115Z-d5b01a77` | Visible pinned CFT `158.0.8127.36`, revision `1727472`, CDP version `Chrome/158.0.8127.36`, archive SHA-256 `b86d3b393def1f87d369b022abff0a51acb015d6fcb79ddfd1c379c9d72fbbe2`; report records `keychain_mode: mock`, temporary profile/HOME cleanup, and the Wasm-readiness timeout. | No screenshot or OS dialog observation; no independently captured argv; no proof about system Keychain reads or writes. The Linux helper's fallback-stage attribution is inconclusive as described above. |
+| `build/browser-host-worktree/mac-player-smoke-20261121T125348Z-86880/mac-player-build/evidence/mac-player-qualification.json`; run `20261121T125443721Z-aff8e9e6` | Report records mock mode and the pinned version/revision, but binary version is `not-checked`; Chrome exited before CDP with a Crashpad bootstrap handshake permission error. The report records process cleanup. | No browser identity check completed, no screenshot/dialog observation, and no evidence about Keychain effects. |
+| Nearby runs `20261121T125126966Z-f604f19d` and `20261121T125603425Z-af6366a5` | Both are visible smoke-pass reports with `keychain_mode: mock`; the later run reports temporary HOME/profile cleanup. | Neither records whether macOS displayed a Keychain prompt or captures subprocess argv; a smoke pass cannot prove absence of Keychain access. |
+| Historical qualification `build/browser-host-worktree/mac-player-20261121T134238Z-50862/mac-player-build/evidence/mac-player-qualification.json`; run `20261121T134341293Z-b55e9f31` | `qualified`, 10 scenarios, mock mode, and pinned CFT 158.0.8127.36. | It is bound to historical tree `f4202a07f4efe327fd9289177a4270ce1d553ca2`; current validation rejects it because it lacks `prior_foreground_process_restored`. The default screenshot was captured after the 200% zoom change. It is not current-source native or UI evidence and does not establish Keychain isolation. |
+
+The recorded `keychain_mode: mock` is a report/configuration value, not an independently captured child-process command line. Current runner source requests exactly one `spawn(BINARY, ...)` with `--use-mock-keychain`, `--user-data-dir=${profile}`, and `HOME: browserHome`; its CDP check validates the running browser version. That check establishes the identity of the browser endpoint that answered, not that no other browser process ran or that the operating system Keychain was untouched. The earlier source route also had an executable `"$CHROME_BINARY" --version` preflight before the isolated Node runner. That probe is now replaced with plist metadata validation. It remains a plausible prompt trigger for earlier runs, but the saved reports contain no per-process argv or OS-dialog evidence that rules it in or out.
+
+The CFT report identifies revision `1727472`; Chromium's [source refs index](https://chromium.googlesource.com/chromium/src.git/+/refs) includes tag `158.0.8127.36`. The exact-tag [`test_launcher_utils.cc`](https://chromium.googlesource.com/chromium/src/+/refs/tags/158.0.8127.36/chrome/test/base/test_launcher_utils.cc) is the matching source location. The available source lookup returned the [main-branch file](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/test/base/test_launcher_utils.cc), whose comment says the mock switch is used to prevent blocking permission dialogs. The web reader could not retrieve the exact-tag file during this pass, so this comment confirms Chromium's documented intent but is not an independent inspection of the pinned source implementation. Neither that intent nor the presence of the flag proves absence of Keychain access.
+
+## Final disposition
+
+| Area | Disposition |
+|---|---|
+| Wasm readiness | **Observed failure, precise cause inconclusive.** The historical Mac run timed out; the Linux page showed its startup refusal and served the exact measured assets. The diagnostic helper's query-string fallback could not reach the fixed route, so it did not discriminate module import from Wasm loading/instantiation. No current-source bundle was produced because offline FetchContent failed before player compilation. |
+| Prompt attribution | **Unknown.** The 11:06Z visible smoke is time-adjacent and lacks a mock-mode record; the 11:22Z report records mock mode but no prompt state. No saved screenshot, OS alert observation, or independent argv/process record links the prompt to either run or rules out the earlier version probe. If a dialog is currently open, the user action remains Cancel only; never reset or change the default Keychain. |
+| Native verification | **Stopped.** `HOST-12` and `HOST-13` remain partial; `VERIFY-07` remains unsatisfied. The next native decision requires a later workflow to explicitly determine, using attributable evidence, that the exact pinned launch path including preflight cannot access or change the maintainer's system Keychain. A suitably isolated native macOS arm64 environment with no route to that Keychain is only an option if that workflow independently establishes feasibility and accepts it. |
+| Rendered UI | **Not signed off.** `ACCESS-01` remains partial. After the native safety gate, required evidence is one current-source unfiltered visible pinned CFT run with the strict validator and prior-foreground restoration, plus current default-before-zoom capture and measured 320 CSS-pixel / actual 200% zoom rendered interaction evidence. |
+| Independent routes | **Preserved separately.** `VERIFY-08`'s API 8 eight-scenario result and `DOC-05` guidance remain separate from API 7/native acceptance. Hosted exact-source binding is pending. Firefox v2.2 remains one attempt with zero retries; the NES receipt gate and Playstead pause remain unchanged. No hardware, sibling-repository, hosted, publication, tag, or release route was run. |
+
+Assumption-delta: `no-change`. This plan diagnoses the existing environment and hardens its preflight within the existing player contract.
+
+Spec-less edge probe candidates remain flagged assumptions pending confirmation, without added requirements.
+
+- HOST-12: idempotency, concurrency.
+- HOST-13: concurrency.
+- ACCESS-01: unclassified.
+- VERIFY-07: concurrency.
+- VERIFY-08: concurrency.
+- DOC-05: adjacency, empty, ordering, idempotency, concurrency.
+
+**Next actor:** the maintainer or the next Phase 11 workflow must decide whether attributable Keychain-isolation evidence satisfies the stop before any native launch is planned. No user action is needed for this plan unless a Keychain dialog is currently present; if present, cancel it only.
