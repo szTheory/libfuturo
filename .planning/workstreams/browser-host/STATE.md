@@ -5,17 +5,17 @@ milestone_name: Mac Browser Player
 current_phase: 11
 current_phase_name: Mac Browser Player and Qualification
 current_plan: 4
-status: executing
-stopped_at: Completed 11-03-PLAN.md
-last_updated: "2026-11-21T13:21:43.058Z"
+status: verifying
+stopped_at: Completed 11-04-PLAN.md
+last_updated: "2026-11-21T14:04:40.323Z"
 last_activity: 2026-11-21
 last_activity_desc: Plan 11-03 pinned Chrome smoke and strict evidence checks passed; final native/API 8 qualification remains in Plan 11-04.
-state_head: 65c318b23f502a640c7ba83e23bc0fa740c2f4e4
+state_head: 85f95a3082d8ebe02a21f447023b539e8ecc3a0d
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 6
-  completed_plans: 5
+  completed_plans: 6
   percent: 50
 ---
 
@@ -34,7 +34,7 @@ Phase: 11 — Mac Browser Player and Qualification
 Current Plan: 4
 Total Plans in Phase: 4
 Plan: 11-04 — Documentation and final regressions
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-21 — Plan 11-03 pinned Chrome smoke and strict evidence checks passed; full qualification remains pending.
 
 Progress: [█████░░░░░] 50%
@@ -54,6 +54,7 @@ Progress: [█████░░░░░] 50%
 | Phase 11 P01 | 15min | 2 tasks | 8 files |
 | Phase 11 P02 | not recorded | 2 tasks | 3 files |
 | Phase 11 P03 | 32min | 2 tasks | 7 files |
+| Phase 11 P04 | 41m | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -68,6 +69,9 @@ Progress: [█████░░░░░] 50%
 - [Phase 11]: Kept smoke as diagnostic evidence; the full unfiltered macOS and API 8 routes remain in Plan 11-04.
 - [Phase 11]: Required all five ordered smoke outcomes, including picker admission retry.
 - [Phase 11]: Record measured served-body digests before the smoke early return.
+- [Phase 11]: Keep API 7 native Mac evidence and API 8 Linux regression results in separate rows and reports.
+- [Phase 11]: Keep hosted qualification pending until exact tested source, authorized ref, workflow, and artifact binding exists.
+- [Phase 11]: Verify the pinned browser is frontmost before issuing the real browser-zoom shortcut.
 
 ### Pending Todos
 
@@ -89,11 +93,11 @@ None for this milestone beyond the roadmap.
 
 ## Session Continuity
 
-Last session: 2026-11-21T13:21:42.726Z
+Last session: 2026-11-21T14:04:40.136Z
 
 Milestone setup: v2.3 scope and research are saved; Phase 10 package and separate API 7/API 8 local route passed. Phase 11 context, research, UI contract, patterns, four plans, coverage map and independent plan review are saved. Hosted CI remains pending.
-Stopped at: Completed 11-03-PLAN.md
-Resume file: phases/11-mac-browser-player-and-qualification/11-04-PLAN.md
-**Next actor:** The Phase 11 executor continues with Plan 11-04. No maintainer action is needed.
-**Next command:** $gsd-execute-phase 11 --ws browser-host
-**Clear to clear context:** No. Phase 11, the v2.3 milestone audit, cross-workstream roadmap refresh, and milestone close remain outstanding.
+Stopped at: Completed 11-04-PLAN.md
+Resume file: None
+**Next actor:** The phase orchestrator runs the independent adversarial, code, UI, security and verification reviews, then the v2.3 audit. No maintainer action is needed.
+**Next command:** $gsd-verify-work 11 --ws browser-host (after the orchestrator's independent reviews)
+**Clear to clear context:** No. Phase 11 reviews and verification, the v2.3 milestone audit, cross-workstream roadmap refresh, and milestone close remain outstanding.
