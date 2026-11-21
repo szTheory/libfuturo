@@ -1,5 +1,9 @@
 # Browser host qualification
 
+The separate local API 7 Mac player, its build/run instructions, and exact
+qualification boundary are described in the [browser player guide](browser-player.md).
+The route below remains the API 8 Linux/amd64 browser host and save regression.
+
 This guide describes one reproducible browser route through the installed
 `libfuturo::web` consumer. Its evidence applies to the exact source, project-
 generated Muhtari input/audio diagnostic, pinned Muhtari battery diagnostic,
