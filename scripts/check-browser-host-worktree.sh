@@ -52,6 +52,45 @@ preserve_evidence() {
       "${destination#"$ROOT_DIR"/}"
     break
   done
+  if [[ "$SCENARIO" == mac-player-build || "$SCENARIO" == mac-player-smoke || "$SCENARIO" == mac-player ]]; then
+    local player_run player_evidence player_assets destination
+    local -a player_runs=()
+    for player_run in "$SNAPSHOT_DIR"/build/browser-macos-player/*; do
+      [[ -d "$player_run" ]] || continue
+      player_runs+=("$player_run")
+    done
+    if (( ${#player_runs[@]} != 1 )); then
+      printf 'Mac player diagnostic: expected one build run, found %s\n' "${#player_runs[@]}" >&2
+      return 0
+    fi
+    player_run="${player_runs[0]}"
+    player_evidence="$player_run/evidence"
+    player_assets="$player_run/player-build/assets"
+    destination="$EVIDENCE_DIR/mac-player-build"
+    if [[ ! -s "$player_evidence/mac-player-build.json" || ! -d "$player_assets" ]]; then
+      printf '%s\n' 'error: the Mac player route did not preserve a build report and assets' >&2
+      return 1
+    fi
+    mkdir -p "$destination/assets" "$destination/evidence"
+    cp -pR "$player_assets"/. "$destination/assets/"
+    for report in mac-player-build.json mac-player-qualification.json api7-consumer-report.json \
+                  api7-package-route.log player-build.log artifact-sha256.txt mac-player-fixtures \
+                  chrome.log mac-player-default.png mac-player-320.png mac-player-200-percent.png; do
+      if [[ -f "$player_evidence/$report" ]]; then
+        cp -p "$player_evidence/$report" "$destination/evidence/$report"
+      fi
+    done
+    PLAYER_PRESERVED_ASSETS="${destination#"$ROOT_DIR"/}/assets" \
+      node - "$destination/evidence/mac-player-build.json" <<'NODE'
+const fs = require("node:fs");
+const reportPath = process.argv[2];
+const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+report.preserved_assets_directory = process.env.PLAYER_PRESERVED_ASSETS;
+fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
+NODE
+    printf 'Preserved Mac player assets and build report: %s\n' \
+      "${destination#"$ROOT_DIR"/}"
+  fi
 }
 cleanup() {
   preserve_evidence
