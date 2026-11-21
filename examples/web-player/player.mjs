@@ -356,7 +356,7 @@ function stopSession(message = "No cartridge selected.", clearSelection = true) 
     setFileError("The emulator could not stop safely. Reload this page before choosing another file.");
   }
   if (clearSelection) elements.file.value = "";
-  setFileError("");
+  if (destroyed) setFileError("");
   clearCanvas();
   closeAudioOutput();
   updateControls();
