@@ -1,12 +1,24 @@
 # Milestones
 
-## v2.2 Firefox Browser Host Qualification (Selected: 2026-11-12; not started; no software release)
+## v2.3 Mac Browser Player (Selected: 2026-11-20; planning; no software release)
 
-**Scope:** Add one exact Firefox/Gecko Linux/amd64 qualification row through the relocated Muhtari v0.12.0/API 8 NTSC/PAL consumer, preserve Chrome, and require the existing eight scenario outcomes with strict browser/source/artifact evidence.
+**Scope:** Build a local reference player using Muhtari v0.10.0/API 7 `muhtari-ntsc-v1` and its standard two-button controls, Reset and Select. Gate UI investment on an exact pinned Emscripten package, install/relocation, and public downstream consumer proof. Qualify the player through visible pinned Chrome for Testing on macOS arm64; preserve the existing Linux API 8 Chrome route as separate regression evidence. No persistent browser saves, PAL, public hosting/release, Firefox retry, or broad compatibility claim.
 
-**Phases:** Phase 8 owns the Firefox consumer and scenario route; Phase 9 owns exact evidence, recurring CI and guidance. Hosted source/ref/workflow binding is pending. Safari, mobile, hardware, other targets, release, tag and publication are out of scope.
+**Phases:** Phase 10 owns the API 7 Web package and relocated consumer feasibility gate. Phase 11 owns the local player, visible macOS Chrome journey, Linux API 8 regression, and aligned evidence/guidance. Phase numbers continue from v2.2.
+
+**Decision context:** [v2.3 milestone context](milestones/v2.3-MILESTONE-CONTEXT.md), [cross-role research synthesis](research/v2.3-chrome-macos-player/SUMMARY.md), and role-specific research artifacts record the API 7/API 8 tradeoff, exact product boundary, primary sources, and contingency.
+
+---
+
+## v2.2 Firefox Browser Host Qualification (Stopped: 2026-11-12; no software release)
+
+**Scope:** Add one exact Firefox/Gecko Linux/amd64 qualification row through the relocated Muhtari v0.12.0/API 8 NTSC/PAL consumer, preserve Chrome, and require the existing eight scenario outcomes with strict browser/source/artifact evidence. Phase 8 stopped at its single trusted-input attempt after a harness ordering defect; the correction passed local tests, Firefox was not retried, HOST-10/VERIFY-05 remain unqualified, and Phase 9 was not started.
+
+**Phases:** Phase 8 stopped at the feasibility gate; Phase 9 remains unstarted. Hosted source/ref/workflow binding remains pending. Safari, mobile, hardware, other targets, release, tag and publication are out of scope.
 
 **Decision context:** [v2.2 milestone context](milestones/v2.2-MILESTONE-CONTEXT.md) records the product/QA, harness, CI and primary-source review.
+
+**Archive:** [v2.2 requirements](milestones/v2.2-REQUIREMENTS.md), [roadmap](milestones/v2.2-ROADMAP.md), [state](milestones/v2.2-STATE.md), and [phase history](milestones/v2.2-phases/).
 
 ---
 

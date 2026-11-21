@@ -63,7 +63,7 @@ Run Chrome and Firefox serially inside the existing digest-pinned `linux/amd64` 
 ## Specific Ideas
 
 - Firefox 160.0 x86_64 en-US archive: `https://ftp.mozilla.org/pub/firefox/releases/160.0/linux-x86_64/en-US/firefox-160.0.tar.xz`; Mozilla's `SHA256SUMS` lists digest `fde774e9757c8878534c05ec210db592bf6a1b244c57941ffb2e364c04f35fcd`. Verify against the signed `SHA256SUMS.asc` as part of the artifact-pin task.
-- Geckodriver 0.37.1 is the latest official release found for this planning date and Mozilla documents support from Firefox 115 ESR upward, with no listed upper bound. Its official GitHub release metadata publishes the `linux64` archive digest above and an adjacent `.asc` signature asset; verify the signature/release identity during planning.
+- Geckodriver 0.37.1 is the latest official release found for this planning date and Mozilla documents support from Firefox 115 ESR upward, with no listed upper bound. Verify the `linux64` archive against its official GitHub release API digest and bind to its exact GitHub-verified source commit. Do not trust its detached artifact signature because Mozilla revoked the signing subkey in August 2026.
 - Mozilla's remote-protocol documentation says CDP support ended and WebDriver BiDi is the remaining remote protocol from Firefox 141. Mozilla also warns that geckodriver is not fully feature-complete; the bounded target-pair capability probe is therefore an acceptance prerequisite.
 - The top feasibility risk is genuine window visibility/lifecycle behavior in the selected container. A BiDi window-state command or headless mode is not itself proof that the page experienced the existing visibility transition; observe `document.hidden` and the product lifecycle state.
 </specifics>
