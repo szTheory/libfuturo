@@ -56,12 +56,90 @@ readonly EVIDENCE_DIR="$RUN_DIR/evidence"
 readonly SOURCE_CHECKOUT_HEAD="${LIBFUTURO_CHECKOUT_HEAD:-$SOURCE_REVISION}"
 FIXTURE_DIR=""
 CHROME_EXTRACT_DIR=""
+TEMPORARY_PLAYER_INPUTS_CLEANED=0
 cleanup_temporary_player_inputs() {
-  if [[ -n "$FIXTURE_DIR" && -d "$FIXTURE_DIR" ]]; then rm -rf "$FIXTURE_DIR"; fi
-  if [[ -n "$CHROME_EXTRACT_DIR" && -d "$CHROME_EXTRACT_DIR" ]]; then rm -rf "$CHROME_EXTRACT_DIR"; fi
-  if [[ -e "$CFT_DOWNLOAD_TEMP" ]]; then rm -f "$CFT_DOWNLOAD_TEMP"; fi
+  local cleanup_status=0 path status
+  if (( TEMPORARY_PLAYER_INPUTS_CLEANED != 0 )); then return 0; fi
+  for path in "$FIXTURE_DIR" "$CHROME_EXTRACT_DIR"; do
+    if [[ -n "$path" && ( -e "$path" || -L "$path" ) ]]; then
+      if rm -rf "$path"; then
+        :
+      else
+        status="$?"
+        printf 'error: could not remove temporary Mac player input: %s (status %s)\n' \
+          "$path" "$status" >&2
+        if (( cleanup_status == 0 )); then cleanup_status="$status"; fi
+      fi
+    fi
+  done
+  if [[ -e "$CFT_DOWNLOAD_TEMP" || -L "$CFT_DOWNLOAD_TEMP" ]]; then
+    if rm -f "$CFT_DOWNLOAD_TEMP"; then
+      :
+    else
+      status="$?"
+      printf "error: could not remove this run's partial Chrome archive: %s (status %s)\n" \
+        "$CFT_DOWNLOAD_TEMP" "$status" >&2
+      if (( cleanup_status == 0 )); then cleanup_status="$status"; fi
+    fi
+  fi
+  TEMPORARY_PLAYER_INPUTS_CLEANED=1
+  return "$cleanup_status"
 }
-trap cleanup_temporary_player_inputs EXIT
+cleanup_on_exit() {
+  local route_status="$?" cleanup_status=0
+  trap - EXIT
+  if cleanup_temporary_player_inputs; then
+    :
+  else
+    cleanup_status="$?"
+  fi
+  if (( route_status != 0 )); then exit "$route_status"; fi
+  exit "$cleanup_status"
+}
+finish_browser_route() {
+  local browser_status="$1" report_path="$2"
+  local fixture_cleanup_path="$FIXTURE_DIR" chrome_cleanup_path="$CHROME_EXTRACT_DIR"
+  local cleanup_status=0 report_status=0
+  if cleanup_temporary_player_inputs; then
+    :
+  else
+    cleanup_status="$?"
+  fi
+  FIXTURE_DIR=""
+  CHROME_EXTRACT_DIR=""
+  if node - "$report_path" "$fixture_cleanup_path" "$chrome_cleanup_path" <<'NODE'
+const fs = require("node:fs");
+const reportPath = process.argv[2];
+const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+const exists = target => {
+  try { fs.lstatSync(target); return true; }
+  catch (error) { if (error.code === "ENOENT") return false; throw error; }
+};
+report.cleanup.generated_fixtures_removed = !exists(process.argv[3]);
+report.cleanup.browser_extraction_removed = !exists(process.argv[4]);
+const cleanupScenario = report.scenarios?.find(row => row.name === "cleanup" || row.name === "smoke_cleanup");
+if (cleanupScenario) cleanupScenario.details = { ...report.cleanup };
+fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
+NODE
+  then
+    :
+  else
+    report_status="$?"
+    printf 'error: could not update Mac player cleanup evidence (status %s)\n' "$report_status" >&2
+  fi
+  if (( browser_status != 0 )); then
+    printf 'error: Mac player browser route failed (status %s); cleanup report is at %s\n' \
+      "$browser_status" "${report_path#"$ROOT_DIR"/}" >&2
+    return "$browser_status"
+  fi
+  if (( cleanup_status != 0 )); then
+    printf 'error: Mac player temporary-input cleanup failed (status %s)\n' "$cleanup_status" >&2
+    return "$cleanup_status"
+  fi
+  if (( report_status != 0 )); then return "$report_status"; fi
+  return 0
+}
+trap cleanup_on_exit EXIT
 
 if [[ "$SOURCE_SNAPSHOT" != worktree-snapshot &&
       -n "$(git -C "$ROOT_DIR" status --porcelain --untracked-files=all)" ]]; then
@@ -376,25 +454,11 @@ NODE
   readonly BROWSER_STATUS="$?"
   set -e
 
-  rm -rf "$FIXTURE_DIR" "$CHROME_EXTRACT_DIR"
-  readonly FIXTURE_CLEANUP_PATH="$FIXTURE_DIR"
-  readonly CHROME_CLEANUP_PATH="$CHROME_EXTRACT_DIR"
-  FIXTURE_DIR=""
-  CHROME_EXTRACT_DIR=""
-  node - "$BROWSER_REPORT" "$FIXTURE_CLEANUP_PATH" "$CHROME_CLEANUP_PATH" <<'NODE'
-const fs = require("node:fs");
-const reportPath = process.argv[2];
-const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
-report.cleanup.generated_fixtures_removed = !fs.existsSync(process.argv[3]);
-report.cleanup.browser_extraction_removed = !fs.existsSync(process.argv[4]);
-const cleanupScenario = report.scenarios?.find(row => row.name === "cleanup" || row.name === "smoke_cleanup");
-if (cleanupScenario) cleanupScenario.details = { ...report.cleanup };
-fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
-NODE
-  if (( BROWSER_STATUS != 0 )); then
-    printf 'error: Mac player browser route failed (status %s); cleaned report preserved at %s\n' \
-      "$BROWSER_STATUS" "${BROWSER_REPORT#"$ROOT_DIR"/}"
-    exit "$BROWSER_STATUS"
+  if finish_browser_route "$BROWSER_STATUS" "$BROWSER_REPORT"; then
+    :
+  else
+    readonly BROWSER_FINISH_STATUS="$?"
+    exit "$BROWSER_FINISH_STATUS"
   fi
   node "$ROOT_DIR/tests/browser/mac-player-evidence.mjs" \
     "$MODE" "$EVIDENCE_DIR/mac-player-build.json" "$BROWSER_REPORT"
