@@ -79,6 +79,12 @@ export function dockerCommandFailed(result) {
     !result.close_observed || Boolean(result.close_wait_expired) || result.code !== 0 || Boolean(result.signal);
 }
 
+export function dockerWorkerRuntimeOutcome(result, workerOutcome) {
+  if (!dockerCommandFailed(result)) return workerOutcome;
+  if (result.started) return "failed";
+  return workerOutcome === "ready" ? "not-run" : workerOutcome;
+}
+
 export function dockerExitDescription(result) {
   if (!result?.started) return "launch-error";
   const status = !result.exit_observed ? null : Number.isInteger(result.code)
