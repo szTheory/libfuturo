@@ -2,40 +2,36 @@
 gsd_state_version: "1.0"
 milestone: v2.4
 milestone_name: Browser Host Reliability Closeout
-current_phase: 13
-current_plan: Not started
-status: completed
+status: Awaiting next milestone
 stopped_at: Phase 13 complete — all phases complete
-last_updated: "2026-11-23T06:40:17.544Z"
+last_updated: "2026-11-23T11:09:30.559Z"
 last_activity: 2026-11-23
-last_activity_desc: Phase 13 complete
-state_head: f87a19a2fd1fe108d8a688f35fa3ec10d81ec255
+last_activity_desc: Milestone v2.4 completed and archived
+state_head: eb9d5c092377dbb5ca85939b58fa15c28bfb0bd9
 progress:
   total_phases: 1
   completed_phases: 1
   total_plans: 2
   completed_plans: 2
   percent: 100
+current_phase: 13
 ---
 
 # Project State
 
 ## Project Reference
 
-See the [project](../../PROJECT.md), [rolling product roadmap](../../PRODUCT-ROADMAP.md), [v2.4 requirements](REQUIREMENTS.md), [browser-host roadmap](ROADMAP.md), [v2.4 research](research/v2.4-browser-host-reliability/SUMMARY.md), and [v2.3 audit](milestones/v2.3-MILESTONE-AUDIT.md).
+See the [project](../../PROJECT.md), [rolling product roadmap](../../PRODUCT-ROADMAP.md), [v2.4 requirements archive](milestones/v2.4-REQUIREMENTS.md), [browser-host roadmap](ROADMAP.md), [v2.4 roadmap archive](milestones/v2.4-ROADMAP.md), and [v2.4 audit](milestones/v2.4-MILESTONE-AUDIT.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 13 is complete and verified. The v2.4 audit found no requirement or flow gaps and records one inherited, non-blocking process-lifetime risk for a closeout decision.
+**Current focus:** v2.4 is complete and archived. The selected closeout carries T-11-13 forward as medium, non-blocking debt; no blocking requirement or integration gaps remain.
 
 ## Current Position
 
-Phase: 13
-Current Plan: Not started
-Total Plans in Phase: 2
-Progress: 2/2 plans complete ([██████████] 100%)
-Plan: Phase 13 — Qualification Cleanup and Process Exit; goal verification passed 4/4
-Status: Phase complete; v2.4 milestone audit records T-11-13 as non-blocking tech debt
-Last activity: 2026-11-23 — Phase 13 passed goal verification; v2.4 integration audit found no wiring gaps
+Milestone: v2.4 complete and archived
+Phase 13: 2/2 plans complete; verification passed 4/4 truths
+Status: Awaiting a new portfolio trigger before selecting another milestone
+Last activity: 2026-11-23 — Milestone v2.4 completed and archived
 
 ## Performance Metrics
 
@@ -67,30 +63,28 @@ Last activity: 2026-11-23 — Phase 13 passed goal verification; v2.4 integratio
 - [Phase 13]: Normal and EXIT Mac cleanup share one idempotent finalizer; cleanup evidence uses lstat so dangling symlinks are not reported as removed.
 - [Phase 13]: A started Docker invocation with incomplete lifecycle evidence publishes `failed` even if the worker wrote `not-run`; prelaunch `not-run` remains `not-run` and the earlier failure stage is preserved.
 
-### Pending Todos
+### Open Items
 
-- Decide whether to complete v2.4 while carrying T-11-13 as medium, non-blocking tech debt, or add a bounded phase to investigate further mitigation.
+- T-11-13 remains medium and non-blocking by the accepted v2.4 closeout. Reassess only if new evidence or a practical mitigation changes the risk.
 - Keep hosted exact-source binding pending until the exact source/ref/workflow/artifact gate can be established.
-- WR-01 and WR-02 are closed by Phase 13. T-11-13 remains open: after bounded TERM/KILL and close waiting, the report fails closed if direct Docker CLI exit/close cannot be observed, but it cannot prove the OS retired that process.
 - Keep the previous full-check failure with its macOS product-bundle owner; do not repair or rerun it from browser-host scope.
 
 ### Blockers/Concerns
 
-- No blocking v2.3 requirement or integration gap remains.
-- The previous full `scripts/check.sh` run failed 89/90 CTests at the installed macOS bundle license-notice boundary, outside browser-host scope; it was not rerun here.
+- No blocking v2.4 requirement or integration gap remains.
+- The previous full `scripts/check.sh` run reached 89/90 CTests and failed at the installed macOS bundle license-notice boundary, outside browser-host scope; it was not rerun here.
 - Phase 13 closes WR-01 and WR-02. T-11-13 remains medium and non-blocking: the supervisor sends bounded TERM/KILL and fails closed when exit/close is unobserved, but cannot prove the OS retired the direct child in that exceptional case.
 - The native Mac report records mock-Keychain mode only; it does not establish OS-dialog state or system-Keychain isolation. No Keychain reset or permission change occurred.
 - The worktree remains mixed across workstreams. v2.3 planning and phase evidence are preserved in the milestone archive; unrelated source and planning changes remain untouched. Do not reset, checkout, discard, or broadly clean the worktree.
 
 ## Session Continuity
 
-Last session: 2026-11-23T06:53:59Z
-Stopped at: v2.4 milestone audit completed with status `tech_debt`; closeout choice is pending.
+Last session: 2026-11-23 — v2.4 archived with T-11-13 carried as accepted non-blocking debt.
+Stopped at: Milestone v2.4 complete; no unblocked successor is selected while the Linux desktop and exact-source gates remain unavailable.
 Resume file: .planning/workstreams/browser-host/milestones/v2.4-MILESTONE-AUDIT.md
-**Next actor:** Maintainer chooses whether to close v2.4 carrying T-11-13 or add another mitigation phase.
-**Clear to clear context:** No. Phase 13 and its verification are durable; the v2.4 debt/closure decision is not yet recorded.
+**Next actor:** No user action is needed now. Reassess portfolio priority when a documented target or source/ref gate changes.
+**Clear to clear context:** Yes. Phase implementation, verification, audit, accepted debt, and archive are recorded in the milestone files and commit; the mixed shared worktree remains preserved.
 
 ## Operator Next Steps
 
-- If accepting the bounded non-blocking debt and closing v2.4, run `$gsd-complete-milestone v2.4 --ws browser-host`.
-- If requiring additional T-11-13 mitigation, run `$gsd-phase --insert 13 "Investigate Docker CLI process retirement after bounded wait" --ws browser-host`.
+- When a target or source/ref gate changes, run `$gsd-new-milestone --ws browser-host` to rank the full portfolio and define the next milestone.

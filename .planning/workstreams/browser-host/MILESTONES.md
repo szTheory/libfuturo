@@ -1,5 +1,23 @@
 # Milestones
 
+## v2.4 Browser Host Reliability Closeout (Completed: 2026-11-23; OpenGSD milestone; no software release or tag)
+
+**Phases completed:** 1 phase, 2 plans, 4 tasks
+
+**Key accomplishments:**
+- Browser worktree and Mac player cleanup now attempt every owned cleanup operation without hiding the route result.
+- The API 7 supervisor now distinguishes Docker CLI exit from stdio closure and refuses to qualify incomplete or timed-out process evidence.
+
+**Verification and boundaries:** All three v2.4 requirements passed; Phase 13 verification passed 4/4 truths, Nyquist validation is compliant, and the integration audit found four connected flows with no blockers. The bounded Docker route observed both CLI exits and exact container removal, then failed browser readiness because the preserved bundle had no player factory export. It does not qualify the player. The unrelated 89/90 full-suite failure was not rerun.
+
+**Accepted technical debt:** T-11-13 remains medium and non-blocking. If Docker CLI exit/close cannot be observed after the bounded TERM/KILL wait, qualification fails closed, but the harness cannot prove the OS retired the direct child. See the [v2.4 audit](milestones/v2.4-MILESTONE-AUDIT.md). This OpenGSD milestone is complete with that limitation carried forward; no software release or tag was created.
+
+**Stats:** 1 phase, 2 plans, 4 tasks; 25 files changed in the phase commit range (2,688 insertions, 194 deletions). Source LOC totals are not reported separately.
+
+**What's next:** No unblocked successor is selected. Reassess the full portfolio when the Linux desktop target or an exact-source gate changes; then run `$gsd-new-milestone --ws browser-host`.
+
+---
+
 ## v2.3 Mac Browser Player (Completed: 2026-11-22; no software release or tag)
 
 **Delivered:** A local Muhtari v0.10.0/API 7 browser player and relocated package path, qualified in visible Chrome on native macOS arm64.
