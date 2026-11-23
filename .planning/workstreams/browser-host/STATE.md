@@ -72,7 +72,7 @@ Last activity: 2026-11-23 — Milestone v2.4 completed and archived
 ### Blockers/Concerns
 
 - No blocking v2.4 requirement or integration gap remains.
-- The previous full `scripts/check.sh` run reached 89/90 CTests and failed at the installed macOS bundle license-notice boundary, outside browser-host scope; it was not rerun here.
+- The previous full `scripts/check.sh` run failed at the installed macOS bundle license-notice boundary, outside browser-host scope; it was not rerun here.
 - Phase 13 closes WR-01 and WR-02. T-11-13 remains medium and non-blocking: the supervisor sends bounded TERM/KILL and fails closed when exit/close is unobserved, but cannot prove the OS retired the direct child in that exceptional case.
 - The native Mac report records mock-Keychain mode only; it does not establish OS-dialog state or system-Keychain isolation. No Keychain reset or permission change occurred.
 - The worktree remains mixed across workstreams. v2.3 planning and phase evidence are preserved in the milestone archive; unrelated source and planning changes remain untouched. Do not reset, checkout, discard, or broadly clean the worktree.

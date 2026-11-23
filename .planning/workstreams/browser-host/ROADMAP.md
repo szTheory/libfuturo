@@ -24,7 +24,7 @@ The browser-host workstream maintains bounded local qualification routes with ex
 
 **Accepted debt:** T-11-13 remains medium and non-blocking. If Docker CLI exit/close is unobserved after bounded termination, qualification fails closed but cannot prove the operating system retired the direct child.
 
-**Limits:** The bounded API 7 Docker route observed both CLI exits and exact container absence, then failed browser readiness because the preserved bundle lacked a player factory export. It does not qualify the player and was not repeated. Hosted exact-source binding remains pending; the Firefox stop remains in force; the previous full suite reached 89/90 CTests and failed at the unrelated app-bundle notice check, and was not rerun.
+**Limits:** The bounded API 7 Docker route observed both CLI exits and exact container absence, then failed browser readiness because the preserved bundle lacked a player factory export. It does not qualify the player and was not repeated. Hosted exact-source binding remains pending; the Firefox stop remains in force; the previous unrelated full-suite failure at the app-bundle notice check was not rerun.
 
 **Archive:** [roadmap](milestones/v2.4-ROADMAP.md), [requirements](milestones/v2.4-REQUIREMENTS.md), and [audit](milestones/v2.4-MILESTONE-AUDIT.md). No software release or tag was created.
 

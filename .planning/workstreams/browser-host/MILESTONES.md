@@ -8,7 +8,7 @@
 - Browser worktree and Mac player cleanup now attempt every owned cleanup operation without hiding the route result.
 - The API 7 supervisor now distinguishes Docker CLI exit from stdio closure and refuses to qualify incomplete or timed-out process evidence.
 
-**Verification and boundaries:** All three v2.4 requirements passed; Phase 13 verification passed 4/4 truths, Nyquist validation is compliant, and the integration audit found four connected flows with no blockers. The bounded Docker route observed both CLI exits and exact container removal, then failed browser readiness because the preserved bundle had no player factory export. It does not qualify the player. The unrelated 89/90 full-suite failure was not rerun.
+**Verification and boundaries:** All three v2.4 requirements passed; Phase 13 verification passed 4/4 truths, Nyquist validation is compliant, and the integration audit found four connected flows with no blockers. The bounded Docker route observed both CLI exits and exact container removal, then failed browser readiness because the preserved bundle had no player factory export. It does not qualify the player. The unrelated full-suite failure at the app-bundle notice boundary was not rerun.
 
 **Accepted technical debt:** T-11-13 remains medium and non-blocking. If Docker CLI exit/close cannot be observed after the bounded TERM/KILL wait, qualification fails closed, but the harness cannot prove the OS retired the direct child. See the [v2.4 audit](milestones/v2.4-MILESTONE-AUDIT.md). This OpenGSD milestone is complete with that limitation carried forward; no software release or tag was created.
 
