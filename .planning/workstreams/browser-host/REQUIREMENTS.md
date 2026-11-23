@@ -13,7 +13,7 @@
 
 ### Docker Process Lifecycle
 
-- [ ] **PROC-01**: The qualification supervisor records Docker CLI process exit separately from stdio closure. A signal request or container ID does not count as exit evidence, and a timed-out invocation cannot pass without the required exit and log evidence.
+- [x] **PROC-01**: The qualification supervisor records Docker CLI process exit separately from stdio closure. A signal request or container ID does not count as exit evidence, and a timed-out invocation cannot pass without the required exit and log evidence.
 
 ## Future Requirements
 
@@ -41,7 +41,7 @@
 |---|---|---|
 | CLEAN-01 | Phase 13 | Complete |
 | CLEAN-02 | Phase 13 | Complete |
-| PROC-01 | Phase 13 | Pending |
+| PROC-01 | Phase 13 | Complete |
 
 ---
 *Research basis: [v2.4 Browser Host Reliability Closeout summary](research/v2.4-browser-host-reliability/SUMMARY.md).*

@@ -1,33 +1,18 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v2.3 — Mac Browser Player",
+  "milestone": "v2.4 — Browser Host Reliability Closeout",
   "phases": [
     {
-      "number": "10",
-      "name": "API 7 Web Package and Relocated Consumer",
-      "status": "pending"
-    },
-    {
-      "number": "11",
-      "name": "Mac Browser Player and Qualification",
-      "status": "pending"
-    },
-    {
-      "number": "12",
-      "name": "Mac Browser Player UI Clarity Follow-up",
-      "status": "pending"
-    },
-    {
-      "number": "12.1",
-      "name": "Fix localized picker status at 320 CSS pixels",
-      "status": "pending"
+      "number": "13",
+      "name": "Qualification Cleanup and Process Exit",
+      "status": "complete"
     }
   ],
   "next": {
-    "command": "$gsd-progress",
-    "label": "Show progress",
-    "reason": "Unsure of state — showing progress"
+    "command": "$gsd-new-milestone",
+    "label": "Start a new milestone",
+    "reason": "All phases complete — start a new milestone"
   },
-  "updated_at": "2026-11-23T03:03:32.126Z"
+  "updated_at": "2026-11-23T06:40:17.552Z"
 }
