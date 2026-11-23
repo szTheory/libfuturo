@@ -438,6 +438,45 @@
 - The milestone audit passed all eight requirements, one phase, seven integration connection groups, and six end-to-end flows. UI review scored 22/24 with three advisory evidence improvements; none blocked requirements or flows.
 - No new production dependency, hosted CI run, hardware run, software release, product tag, or sibling-repository operation was added.
 
+## Milestone: v2.3 (browser-host) — Mac Browser Player
+
+**Completed:** 2026-11-22 (OpenGSD milestone; no software release or tag)
+**Phases:** 4 | **Plans:** 10 | **Tasks:** 17 | **Sessions:** not tracked
+
+### What Was Built
+- Added the pinned Muhtari v0.10.0/API 7 Web package and proved relocated public-API consumption with checkout/build/staging paths unavailable.
+- Delivered a local NTSC reference player through the installed API 7 package, with native file selection, refusal/retry behavior, and no upload or persistence.
+- Qualified the visible pinned Chrome route on native macOS arm64 (10/10 scenarios) and retained the separate Linux/amd64 API 8 regression route (8/8 scenarios on a different source tree).
+- Improved control grouping and profile guidance, then closed the localized picker clipping issue at 320 CSS pixels and actual 200% zoom.
+
+### What Worked
+- The API 7 package and relocated consumer gate ran before player implementation, reducing the risk of building UI on an unusable package boundary.
+- Local evidence bound source, package, browser, fixture, served assets, and per-scenario outcomes; separate API 7 and API 8 routes prevented cross-profile claims.
+- Phase verifiers, Nyquist records, and the integration audit all completed before closeout; the audit found no requirement or local-flow gaps.
+
+### What Was Inefficient
+- Early Linux/headless readiness and sandboxed native-launch diagnostics did not establish the final macOS user journey. The later host-authorized native run supplied that evidence; superseded attempts remain labeled historical.
+- Phase 12.1 required a follow-up after the main Phase 12 verification to close a locale-specific picker issue. Its separate phase kept the accessibility correction and evidence explicit.
+- The full project suite still has a previously recorded failure at the unrelated installed macOS product-bundle notice check; it was not rerun for this milestone.
+
+### Patterns Established
+- Prove the exact package identity and relocated consumer before investing in a platform player.
+- Keep API/profile/platform evidence rows separate and bind each result to its own source tree and artifacts.
+- Keep local browser content in memory and state no-upload/no-persistence boundaries in both tests and user guidance.
+
+### Key Lessons
+1. A package-level feasibility proof is an effective gate before browser UI work.
+2. Headless Linux startup does not establish a native macOS browser journey; qualify the actual target host and report environment-specific limits.
+3. Treat exact-source hosted status as pending until the tested source, authorized ref, workflow, and artifacts bind to the same run.
+4. Archive and carry unresolved cleanup debt forward explicitly; milestone closeout does not resolve it.
+
+### Cost Observations
+- Model mix and sessions: not tracked.
+- Local qualification: API 7 Mac Chrome 10/10; separate API 8 Linux/amd64 Chrome 8/8; focused picker checks 45/45. All four phase verifiers passed and all four Nyquist records are compliant.
+- The prior full scripts/check.sh result was 89/90 CTests because of the unrelated macOS product-bundle notice boundary; no full-suite rerun was performed here.
+- No dependency, hosted run, software release, tag, publication, hardware run, or sibling-repository operation was added.
+- File and LOC totals are not isolated because the shared checkout contains mixed workstream changes.
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -456,6 +495,7 @@
 | v2.0 (browser-host) | Not tracked | 2 | Added same-origin IndexedDB battery persistence and exact reload/restore qualification through the installed browser consumer. |
 | v1.4 (playstead-integration) | Not tracked | 1 | Recorded a reviewed runtime/state-identity decision while preserving mGBA records and the separate authorization needed for implementation discovery. |
 | v1.1 (macos-player) | Not tracked | 1 | Added API 7 NTSC console Select through generated source/installed consumer proof and the native AppKit player; no release or tag was produced. |
+| v2.3 (browser-host) | Not tracked | 4 | Added the local API 7 Mac player and its relocated package proof; retained the separate API 8 regression and localized responsive-picker qualification. |
 
 ### Cumulative Quality
 
@@ -471,6 +511,7 @@
 | v2.0 (browser-host) | 8 browser scenarios | 6/6 complete for the pinned Muhtari/API 8 route | No new dependency; reused the installed consumer and pinned browser. |
 | v1.4 (playstead-integration) | Not applicable — decision-only phase | 9/9 complete | No product or runtime dependency added. |
 | v1.1 (macos-player) | 90 passed | 8/8 complete for the pinned API 7 NTSC generated-fixture route | No new production dependency; existing Muhtari pin and installed-consumer pipeline reused. |
+| v2.3 (browser-host) | 10 API 7 Mac Chrome + 8 separate API 8 Linux Chrome scenarios; 45 focused picker checks | 9/9 complete for the scoped API 7 package/player requirements and separate API 8 regression | No new dependency; reused pinned Emscripten, installed-consumer, and Chrome routes. |
 
 ### Top Lessons (Verified Across Milestones)
 
@@ -480,3 +521,4 @@
 - Bind machine snapshots to a defined instance and load session, and prove their effects with literal continuation and refusal controls.
 - Keep restored guest media generation distinct from the host's durable-save revision and acknowledgment; test failed and successful replacement commits through the public consumer.
 - Continue authorized milestone work through its archive and next-candidate evaluation; treat source-review authority as a real boundary, not the commit count.
+- Gate platform-player work on a relocated package consumer, and keep qualification evidence separated by API, source tree, browser, and operating system.
