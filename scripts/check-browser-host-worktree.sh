@@ -23,37 +23,52 @@ if ! git -C "$ROOT_DIR" check-ignore -q build/browser-host-cache/browser-artifac
 fi
 mkdir -p "$BROWSER_CACHE_DIR"
 
-readonly SNAPSHOT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-browser-host.XXXXXX")"
+if ! SNAPSHOT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-browser-host.XXXXXX")"; then
+  printf '%s\n' 'error: could not allocate a temporary browser worktree snapshot' >&2
+  exit 1
+fi
+readonly SNAPSHOT_DIR
 readonly EVIDENCE_DIR="$ROOT_DIR/build/browser-host-worktree/${SCENARIO}-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+record_preservation_failure() {
+  local description="$1" status="$2"
+  printf 'error: browser evidence %s failed (status %s)\n' "$description" "$status" >&2
+  if (( preserve_status == 0 )); then preserve_status="$status"; fi
+  return 0
+}
+preserve_evidence_command() {
+  local description="$1" status
+  shift
+  if "$@"; then
+    return 0
+  else
+    status="$?"
+    record_preservation_failure "$description" "$status"
+    return 0
+  fi
+}
 preserve_evidence() {
-  local route_dir source_evidence destination
+  local preserve_status=0 route_dir source_evidence destination report write_status
+  preserve_evidence_command 'create the evidence directory' mkdir -p "$EVIDENCE_DIR"
   for route_dir in "$SNAPSHOT_DIR"/build/browser-package/*; do
     [[ -d "$route_dir/evidence" ]] || continue
     source_evidence="$route_dir/evidence"
     destination="$EVIDENCE_DIR"
-    mkdir -p "$destination"
+    preserve_evidence_command 'create browser evidence directory' mkdir -p "$destination"
     for report in image-pull.log compile-route.log consumer-report.json browser-report.json \
-                  browser-qualification.json \
-                  browser-process.log browser-runtime-packages.txt \
+                  browser-qualification.json browser-process.log browser-runtime-packages.txt \
                   host-ui-mobile.png host-ui-desktop.png; do
       if [[ -f "$source_evidence/$report" ]]; then
-        cp -p "$source_evidence/$report" "$destination/$report"
+        preserve_evidence_command "copy $report" cp -p "$source_evidence/$report" "$destination/$report"
       fi
     done
     if [[ -d "$source_evidence/qualification" ]]; then
-      cp -pR "$source_evidence/qualification" "$destination/qualification"
+      preserve_evidence_command 'copy qualification evidence' cp -pR "$source_evidence/qualification" "$destination/qualification"
     fi
-    printf 'scenario=%s snapshot_kind=worktree-snapshot checkout_head=%s synthetic_commit=%s synthetic_tree=%s\n' \
-      "$SCENARIO" "$SOURCE_CHECKOUT_HEAD" \
-      "$(git -C "$SNAPSHOT_DIR" rev-parse HEAD 2>/dev/null || printf unknown)" \
-      "$(git -C "$SNAPSHOT_DIR" rev-parse 'HEAD^{tree}' 2>/dev/null || printf unknown)" \
-      > "$destination/snapshot.txt"
-    printf 'Preserved browser scenario evidence: %s\n' \
-      "${destination#"$ROOT_DIR"/}"
+    printf 'Preserved browser scenario evidence: %s\n' "${destination#"$ROOT_DIR"/}"
     break
   done
   if [[ "$SCENARIO" == mac-player-build || "$SCENARIO" == mac-player-smoke || "$SCENARIO" == mac-player ]]; then
-    local player_run player_evidence player_assets destination
+    local player_run player_evidence player_assets player_destination
     local -a player_runs=()
     for player_run in "$SNAPSHOT_DIR"/build/browser-macos-player/*; do
       [[ -d "$player_run" ]] || continue
@@ -61,40 +76,76 @@ preserve_evidence() {
     done
     if (( ${#player_runs[@]} != 1 )); then
       printf 'Mac player diagnostic: expected one build run, found %s\n' "${#player_runs[@]}" >&2
-      return 0
-    fi
-    player_run="${player_runs[0]}"
-    player_evidence="$player_run/evidence"
-    player_assets="$player_run/player-build/assets"
-    destination="$EVIDENCE_DIR/mac-player-build"
-    if [[ ! -s "$player_evidence/mac-player-build.json" || ! -d "$player_assets" ]]; then
-      printf '%s\n' 'error: the Mac player route did not preserve a build report and assets' >&2
-      return 1
-    fi
-    mkdir -p "$destination/assets" "$destination/evidence"
-    cp -pR "$player_assets"/. "$destination/assets/"
-    for report in mac-player-build.json mac-player-qualification.json api7-consumer-report.json \
-                  api7-package-route.log player-build.log artifact-sha256.txt mac-player-fixtures \
-                  chrome.log mac-player-default.png mac-player-320.png mac-player-200-percent.png; do
-      if [[ -f "$player_evidence/$report" ]]; then
-        cp -p "$player_evidence/$report" "$destination/evidence/$report"
-      fi
-    done
-    PLAYER_PRESERVED_ASSETS="${destination#"$ROOT_DIR"/}/assets" \
-      node - "$destination/evidence/mac-player-build.json" <<'NODE'
+      record_preservation_failure 'identify the Mac player build evidence' 1
+    else
+      player_run="${player_runs[0]}"
+      player_evidence="$player_run/evidence"
+      player_assets="$player_run/player-build/assets"
+      player_destination="$EVIDENCE_DIR/mac-player-build"
+      if [[ ! -s "$player_evidence/mac-player-build.json" || ! -d "$player_assets" ]]; then
+        printf '%s\n' 'error: the Mac player route did not preserve a build report and assets' >&2
+        record_preservation_failure 'validate Mac player build evidence' 1
+      else
+        preserve_evidence_command 'create Mac player evidence directories' mkdir -p "$player_destination/assets" "$player_destination/evidence"
+        preserve_evidence_command 'copy Mac player assets' cp -pR "$player_assets"/. "$player_destination/assets/"
+        for report in mac-player-build.json mac-player-qualification.json api7-consumer-report.json \
+                      api7-package-route.log player-build.log artifact-sha256.txt mac-player-fixtures \
+                      chrome.log mac-player-default.png mac-player-320.png mac-player-200-percent.png; do
+          if [[ -f "$player_evidence/$report" ]]; then
+            preserve_evidence_command "copy Mac player $report" cp -p "$player_evidence/$report" "$player_destination/evidence/$report"
+          fi
+        done
+        if PLAYER_PRESERVED_ASSETS="${player_destination#"$ROOT_DIR"/}/assets" \
+          node - "$player_destination/evidence/mac-player-build.json" <<'NODE'
 const fs = require("node:fs");
 const reportPath = process.argv[2];
 const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
 report.preserved_assets_directory = process.env.PLAYER_PRESERVED_ASSETS;
 fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
 NODE
-    printf 'Preserved Mac player assets and build report: %s\n' \
-      "${destination#"$ROOT_DIR"/}"
+        then
+          :
+        else
+          write_status="$?"
+          record_preservation_failure 'update the Mac player build report' "$write_status"
+        fi
+        printf 'Preserved Mac player assets and build report: %s\n' "${player_destination#"$ROOT_DIR"/}"
+      fi
+    fi
   fi
+  if [[ -d "$SNAPSHOT_DIR/.git" ]]; then
+    if printf 'scenario=%s snapshot_kind=worktree-snapshot checkout_head=%s synthetic_commit=%s synthetic_tree=%s\n' \
+      "$SCENARIO" "$SOURCE_CHECKOUT_HEAD" \
+      "$(git -C "$SNAPSHOT_DIR" rev-parse HEAD 2>/dev/null || printf unknown)" \
+      "$(git -C "$SNAPSHOT_DIR" rev-parse 'HEAD^{tree}' 2>/dev/null || printf unknown)" \
+      > "$EVIDENCE_DIR/snapshot.txt"; then
+      :
+    else
+      write_status="$?"
+      record_preservation_failure 'write the snapshot identity' "$write_status"
+    fi
+  fi
+  return "$preserve_status"
 }
 cleanup() {
-  preserve_evidence
-  rm -rf "$SNAPSHOT_DIR"
+  local route_status="$?" preserve_status=0 snapshot_status=0
+  trap - EXIT
+  if preserve_evidence; then
+    :
+  else
+    preserve_status="$?"
+    printf 'error: evidence preservation failed (status %s)\n' "$preserve_status" >&2
+  fi
+  if rm -rf "$SNAPSHOT_DIR"; then
+    :
+  else
+    snapshot_status="$?"
+    printf 'error: browser snapshot removal failed (status %s): %s\n' \
+      "$snapshot_status" "$SNAPSHOT_DIR" >&2
+  fi
+  if (( route_status != 0 )); then exit "$route_status"; fi
+  if (( preserve_status != 0 )); then exit "$preserve_status"; fi
+  exit "$snapshot_status"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
