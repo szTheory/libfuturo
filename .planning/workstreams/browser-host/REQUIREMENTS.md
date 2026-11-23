@@ -39,9 +39,9 @@
 
 | Requirement | Phase | Status |
 |---|---|---|
-| CLEAN-01 | Pending roadmap | Pending |
-| CLEAN-02 | Pending roadmap | Pending |
-| PROC-01 | Pending roadmap | Pending |
+| CLEAN-01 | Phase 13 | Pending |
+| CLEAN-02 | Phase 13 | Pending |
+| PROC-01 | Phase 13 | Pending |
 
 ---
 *Research basis: [v2.4 Browser Host Reliability Closeout summary](research/v2.4-browser-host-reliability/SUMMARY.md).*
