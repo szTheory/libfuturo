@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
 milestone: v2.4
-milestone_name: Browser Host Reliability Closeout
-status: Awaiting next milestone
+status: completed
 stopped_at: Phase 13 complete — all phases complete
-last_updated: "2026-11-23T11:09:30.559Z"
+last_updated: "2026-11-23T11:25:08.837Z"
 last_activity: 2026-11-23
 last_activity_desc: Milestone v2.4 completed and archived
-state_head: eb9d5c092377dbb5ca85939b58fa15c28bfb0bd9
+state_head: 2f77bc637e1b5e4795146c69c64e1428d06bcb18
 progress:
   total_phases: 1
   completed_phases: 1
   total_plans: 2
   completed_plans: 2
   percent: 100
+milestone_name: Browser Host Reliability Closeout
 current_phase: 13
 ---
 
@@ -30,7 +30,7 @@ See the [project](../../PROJECT.md), [rolling product roadmap](../../PRODUCT-ROA
 
 Milestone: v2.4 complete and archived
 Phase 13: 2/2 plans complete; verification passed 4/4 truths
-Status: Awaiting a new portfolio trigger before selecting another milestone
+Status: v2.4 milestone complete
 Last activity: 2026-11-23 — Milestone v2.4 completed and archived
 
 ## Performance Metrics
