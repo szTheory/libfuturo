@@ -262,3 +262,42 @@ test("worktree preservation leaves the browser-bound build report byte-identical
   assert.doesNotMatch(wrapper, /preserved_assets_directory/);
   assert.doesNotMatch(wrapper, /writeFileSync\(reportPath/);
 });
+
+
+test("API 7 diagnostic cleanup requires direct exit, drained stdio, and exact retirement", async () => {
+  const caller = await readFile(path.join(PROJECT_ROOT, "tests/browser/api7-headless-readiness.mjs"), "utf8");
+  const cleanup = await readFile(path.join(PROJECT_ROOT, "tests/browser/docker-container-cleanup.mjs"), "utf8");
+  assert.match(caller, /docker-container-cleanup\.mjs/);
+  assert.match(caller, /await copyFile\(path\.join\(ROOT, "tests\/browser\/docker-container-cleanup\.mjs"/,
+    "the copied worker receives the same lifecycle helper as the host process");
+  assert.match(caller, /recordDockerChildLifecycle\(record, result\)/);
+  assert.match(caller, /recordDockerChildLifecycle\(containerRecord, exit\)/);
+  assert.match(caller, /"--cidfile", cidFilePath/);
+  assert.match(caller, /org\.libfuturo\.project=libfuturo/);
+  assert.match(caller, /org\.libfuturo\.task=browser-host-phase-13/);
+  assert.match(caller, /org\.libfuturo\.stage=/);
+  assert.match(caller, /org\.libfuturo\.run=/);
+  assert.match(cleanup, /container", "ls", "--all", "--no-trunc"/);
+  assert.match(cleanup, /"rm", "-f", id/);
+  assert.match(cleanup, /child\.once\("spawn", \(\) => \{\s*if \(settled\) return;\s*started = true;/);
+  assert.match(cleanup, /child\.once\("exit"/);
+  assert.match(cleanup, /child\.once\("close"/);
+  assert.match(cleanup, /code: exitObserved \? exitCode : null/);
+  assert.match(cleanup, /close_wait_expired: closeWaitExpired/);
+  assert.equal((caller.match(/waitForDockerChild\(child/g) ?? []).length, 2,
+    "both Docker invocations use the shared bounded child supervisor");
+  assert.match(caller, /const processFailure = dockerCommandFailed\(result\)/);
+  assert.match(caller, /base\.runtime_outcome = result\.started \? "failed" : "not-run"/);
+  assert.match(caller, /report\.first_stage\?\.name !== "linux-sdk-preflight"/,
+    "the setup catch does not erase a failed preflight lifecycle");
+  assert.match(caller, /const workerCommandFailed = dockerCommandFailed\(exit\)/);
+  assert.match(caller, /report\.runtime_outcome = exit\.started \? "failed" : "not-run"/,
+    "a launched worker without required evidence remains failed after a clean exit");
+  assert.match(caller, /report\.first_stage = \{ name: "setup", status: exit\.started \? "failed" : "not-run"/);
+  assert.match(caller, /worker report was withheld/);
+  assert.ok(caller.indexOf("applyContainerCleanup(report, cleanupResults)") < caller.indexOf("existsSync(workerReportPath)"),
+    "worker evidence is read only after exact-ID retirement has been confirmed");
+  assert.match(caller, /validateReport\(report, \{ requireContainerRetired: false \}\)/,
+    "a failed diagnostic can still be published when retirement cannot be confirmed");
+  assert.match(caller, /return 0;/, "the diagnostic publisher retains its established exit status");
+});
