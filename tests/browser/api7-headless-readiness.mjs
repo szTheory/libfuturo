@@ -8,6 +8,7 @@ import { createReadStream, existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { applyContainerCleanup, dockerCommandFailed, dockerExitDescription, recordDockerChildLifecycle, retireContainerRun, trackContainer, waitForDockerChild } from "./docker-container-cleanup.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SDK_IMAGE = "emscripten/emsdk:7.0.0@sha256:6bd7aef93408b10bf7b36642cb7c91119b302f720b9ec2d20439f73cf07fe894";
@@ -271,6 +272,7 @@ async function prepareInput(input, runDir, fixture, archivePath) {
   await copyFile(input.buildReportPath, path.join(evidenceRoot, "mac-player-build.json"));
   await copyFile(input.consumerReportPath, path.join(evidenceRoot, "api7-consumer-report.json"));
   await copyFile(fileURLToPath(import.meta.url), path.join(inputRoot, "api7-headless-readiness.mjs"));
+  await copyFile(path.join(ROOT, "tests/browser/docker-container-cleanup.mjs"), path.join(inputRoot, "docker-container-cleanup.mjs"));
   await copyFile(path.join(ROOT, "examples/web-player/serve.mjs"), path.join(sourceRoot, "serve.mjs"));
   await copyFile(path.join(ROOT, "tests/browser/mac-player-fixtures.c"), path.join(sourceRoot, "mac-player-fixtures.c"));
   const fixtureHeaders = ["muhtari_fixture.h", "muhtari_reset_fixture.h", "muhtari_select_fixture.h", "muhtari_two_button_fixture.h", "muhtari_web_fixture.h"];
@@ -282,49 +284,49 @@ async function prepareInput(input, runDir, fixture, archivePath) {
   return { inputRoot, resultRoot };
 }
 
-async function runDockerProbe(inputRoot, name, script) {
+function dockerRunOwnershipArgs(runDir, stage) {
+  return ["--label", "org.libfuturo.project=libfuturo",
+    "--label", "org.libfuturo.task=browser-host-phase-13",
+    "--label", "org.libfuturo.stage=" + stage,
+    "--label", "org.libfuturo.run=" + path.basename(runDir)];
+}
+
+async function runDockerProbe(inputRoot, runDir, report, name, script) {
   const inputReal = await realpath(inputRoot);
+  const cidFilePath = path.join(runDir, name + ".cid");
+  if (existsSync(cidFilePath)) throw new Error("refusing to replace an existing Docker cidfile");
+  const record = trackContainer(report, name, cidFilePath);
   const args = ["run", "--rm", "--init", "--pull=never", "--network", "none", "--platform", SDK_PLATFORM,
-    "--name", name, "--shm-size=256m", "--pids-limit=256", "--memory=2g", "--cap-drop=ALL",
+    ...dockerRunOwnershipArgs(runDir, name.includes("-preflight-") ? "preflight" : "readiness"), "--name", name, "--cidfile", cidFilePath, "--shm-size=256m", "--pids-limit=256", "--memory=2g", "--cap-drop=ALL",
     "--security-opt=no-new-privileges", "--tmpfs", "/tmp:rw,nosuid,nodev,size=384m",
-    "--mount", `type=bind,source=${inputReal},target=/input,readonly`,
+    "--mount", "type=bind,source=" + inputReal + ",target=/input,readonly",
     "--env", "HOME=/tmp/browser-home", "--env", "TMPDIR=/tmp", SDK_IMAGE, "bash", "-lc", script];
   const child = spawn("docker", args, { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] });
   let stdout = "";
   let stderr = "";
   child.stdout.on("data", chunk => { stdout = (stdout + chunk.toString()).slice(-250_000); });
   child.stderr.on("data", chunk => { stderr = (stderr + chunk.toString()).slice(-30_000); });
-  const result = await new Promise(resolve => {
-    const timer = setTimeout(() => {
-      child.kill("SIGTERM");
-      setTimeout(() => child.kill("SIGKILL"), 4_000).unref();
-    }, 180_000);
-    child.once("error", error => { clearTimeout(timer); resolve({ code: null, error, stdout, stderr }); });
-    child.once("close", code => { clearTimeout(timer); resolve({ code, stdout, stderr }); });
-  });
-  const inspect = docker("inspect", name);
-  let retired = inspect.status !== 0;
-  if (!retired) {
-    const remove = docker("rm", "-f", name);
-    retired = remove.status === 0;
-  }
-  return { ...result, retired };
+  record.attempted = true;
+  const result = await waitForDockerChild(child, { onPreSpawnError: () => { record.attempted = false; } });
+  recordDockerChildLifecycle(record, result);
+  const retirement = await retireContainerRun(record, runDir, docker);
+  return { ...result, stdout, stderr, retired: retirement.retired, retirement_reason: retirement.reason };
 }
 
-async function inspectContainerPrerequisites(inputRoot, base) {
-  const name = `lf-api7-preflight-${randomBytes(5).toString("hex")}`;
+async function inspectContainerPrerequisites(inputRoot, runDir, base) {
+  const name = "lf-api7-preflight-" + randomBytes(12).toString("hex");
   const script = [
     "set -eu",
-    `printf '%s\\n' 'sdk_arch='\"$(dpkg --print-architecture)\"`,
+    "printf '%s\\n' 'sdk_arch='\"$(dpkg --print-architecture)\"",
     "printf '%s\\n' 'node_version='\"$(node --version)\"",
-    `echo '${CFT_SHA256}  /input/${CFT_ARCHIVE}' | sha256sum -c - >/dev/null`,
+    "echo '" + CFT_SHA256 + "  /input/" + CFT_ARCHIVE + "' | sha256sum -c - >/dev/null",
     "mkdir -p /opt/chrome && unzip -q /input/" + CFT_ARCHIVE + " -d /opt/chrome",
     "if /lib64/ld-linux-x86-64.so.2 --list /opt/chrome/chrome-headless-shell-linux64/chrome-headless-shell >/tmp/loader-list 2>&1; then loader_status=0; else loader_status=$?; fi",
     "cat /tmp/loader-list",
     "printf 'loader_status=%s\\n' \"$loader_status\"",
   ].join("; ");
-  const result = await runDockerProbe(inputRoot, name, script);
-  const lines = `${result.stdout}\n${result.stderr}`.split(/\r?\n/);
+  const result = await runDockerProbe(inputRoot, runDir, base, name, script);
+  const lines = (result.stdout + "\n" + result.stderr).split(/\r?\n/);
   const arch = lines.find(line => line.startsWith("sdk_arch="))?.slice("sdk_arch=".length) ?? null;
   const missing = lines.filter(line => /=> not found/.test(line)).map(line => line.trim().slice(0, 180));
   for (const line of lines) {
@@ -333,9 +335,18 @@ async function inspectContainerPrerequisites(inputRoot, base) {
   }
   const nodeVersion = lines.find(line => line.startsWith("node_version="))?.slice("node_version=".length) ?? null;
   const loaderStatus = Number(lines.find(line => line.startsWith("loader_status="))?.slice("loader_status=".length));
-  if (!result.retired) throw new Error("preflight container could not be confirmed removed");
-  if (result.code !== 0 || arch !== "amd64" || !Number.isInteger(loaderStatus)) {
-    throw new Error(`pinned Linux SDK container preflight failed: ${safeMessage(lines.slice(-8).join(" "))}`);
+  const processFailure = dockerCommandFailed(result);
+  const preflightFailure = !result.retired
+    ? "preflight container could not be confirmed removed (" + dockerExitDescription(result) + ")"
+    : processFailure || arch !== "amd64" || !Number.isInteger(loaderStatus)
+      ? "pinned Linux SDK container preflight failed (" + dockerExitDescription(result) + "): " +
+        safeMessage(result.error?.message || lines.slice(-8).join(" "))
+      : null;
+  if (preflightFailure) {
+    base.runtime_outcome = result.started ? "failed" : "not-run";
+    base.first_stage = { name: "linux-sdk-preflight", status: result.started ? "failed" : "not-run", reason: preflightFailure };
+    base.diagnostic.reason = preflightFailure;
+    throw new Error(preflightFailure);
   }
   base.linux_tools.resolved_platform = "linux/amd64";
   base.linux_tools.daemon_platform = base.historical_bundle.sdk.daemon_platform;
@@ -343,7 +354,7 @@ async function inspectContainerPrerequisites(inputRoot, base) {
   return { missing, node_version: nodeVersion, resolved_platform: "linux/amd64", retired: result.retired };
 }
 
-function validateReport(report) {
+function validateReport(report, { requireContainerRetired = true } = {}) {
   const fail = message => { throw new Error(`diagnostic report invalid: ${message}`); };
   if (report?.schema_version !== 1 || report.status !== "api7-headless-readiness-diagnostic") fail("schema/status");
   if (report.evidence_scope !== "local Linux/amd64 headless API 7 readiness diagnostic") fail("evidence_scope");
@@ -355,7 +366,7 @@ function validateReport(report) {
     if (report.browser?.status !== "pass" || report.browser.version_observed !== `HeadlessChrome/${CFT_VERSION}`) fail("running CDP browser identity");
     if (!report.readiness?.observed || !report.fixture_admission?.accepted || report.fixture?.sha256 !== FIXTURE_SHA256) fail("ready and generated-fixture evidence");
   }
-  if (!report.cleanup?.container_retired) fail("container cleanup");
+  if (requireContainerRetired && !report.cleanup?.container_retired) fail("container cleanup");
   if (report.browser?.launch_count > 1) fail("more than one browser launch");
   for (const [name, asset] of Object.entries(report.historical_bundle?.assets ?? {})) {
     if (!Object.hasOwn(ASSETS, name) || !Number.isInteger(asset.bytes) || !digestShape(asset.sha256)) fail("asset digest inventory");
@@ -369,6 +380,7 @@ async function runOuter(bundleArg, reportArg) {
   let runDir;
   let outerContainerName = null;
   let resultRoot = null;
+  let pendingWorker = null;
   let fixture = null;
   try {
     input = await resolvePlanInputs(bundleArg, reportArg);
@@ -392,10 +404,10 @@ async function runOuter(bundleArg, reportArg) {
     report.linux_tools.chrome_archive_sha256_observed = actualArchiveHash;
     report.linux_tools.chrome_archive_entries = entryCount;
     const prepared = await prepareInput(input, runDir, fixture, archivePath);
-    report.cleanup.container_name = `lf-api7-ready-${randomBytes(5).toString("hex")}`;
+    report.cleanup.container_name = "lf-api7-ready-" + randomBytes(12).toString("hex");
     const image = docker("image", "inspect", "--format", "{{.Os}}/{{.Architecture}}", SDK_IMAGE);
     if (image.status !== 0 || image.stdout.trim() !== SDK_PLATFORM) throw new Error("pinned Emscripten image is unavailable locally at linux/amd64");
-    const preflight = await inspectContainerPrerequisites(prepared.inputRoot, report);
+    const preflight = await inspectContainerPrerequisites(prepared.inputRoot, runDir, report);
     report.linux_tools.preflight = { ...preflight, missing_runtime_libraries: preflight.missing };
     let aptCache = null;
     if (preflight.missing.length > 0) {
@@ -404,6 +416,7 @@ async function runOuter(bundleArg, reportArg) {
     }
     const inputReal = await realpath(prepared.inputRoot);
     const resultReal = await realpath(prepared.resultRoot);
+    const containerCidFile = path.join(runDir, report.cleanup.container_name + ".cid");
     const script = [
       "set -eu",
       "mkdir -p /tmp/browser-home",
@@ -417,52 +430,23 @@ async function runOuter(bundleArg, reportArg) {
       "node /input/api7-headless-readiness.mjs --inside /input /output",
     ].join("; ");
     const dockerArgs = ["run", "--rm", "--init", "--pull=never", "--network", "none", "--platform", SDK_PLATFORM,
-      "--name", report.cleanup.container_name, "--shm-size=256m", "--pids-limit=256", "--memory=2g", "--cap-drop=ALL",
+      ...dockerRunOwnershipArgs(runDir, "readiness"), "--name", report.cleanup.container_name, "--cidfile", containerCidFile, "--shm-size=256m", "--pids-limit=256", "--memory=2g", "--cap-drop=ALL",
       "--cap-add=CHOWN", "--cap-add=SETUID", "--cap-add=SETGID",
       "--security-opt=no-new-privileges", "--tmpfs", "/tmp:rw,nosuid,nodev,size=384m",
       "--mount", `type=bind,source=${inputReal},target=/input,readonly`,
       "--mount", `type=bind,source=${resultReal},target=/output`,
       "--env", "HOME=/tmp/browser-home", "--env", "TMPDIR=/tmp", "--env", `LF_CONTAINER_NAME=${report.cleanup.container_name}`,
       SDK_IMAGE, "bash", "-lc", script];
+    const containerRecord = trackContainer(report, report.cleanup.container_name, containerCidFile, { primary: true });
     const child = spawn("docker", dockerArgs, { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = ""; let stderr = "";
     child.stdout.on("data", chunk => { stdout = (stdout + chunk.toString()).slice(-250_000); process.stdout.write(chunk); });
     child.stderr.on("data", chunk => { stderr = (stderr + chunk.toString()).slice(-30_000); process.stderr.write(chunk); });
-    const exit = await new Promise(resolve => {
-      const timer = setTimeout(() => {
-        child.kill("SIGTERM");
-        setTimeout(() => child.kill("SIGKILL"), 4_000).unref();
-      }, 180_000);
-      child.once("error", error => { clearTimeout(timer); resolve({ code: null, error }); });
-      child.once("close", code => { clearTimeout(timer); resolve({ code }); });
-    });
-    const inspection = docker("inspect", report.cleanup.container_name);
-    let containerRetired = inspection.status !== 0;
-    if (!containerRetired) containerRetired = docker("rm", "-f", report.cleanup.container_name).status === 0;
-    report.cleanup.container_retired = containerRetired;
-    if (!containerRetired) throw new Error("run-owned diagnostic container remained after the probe");
-    const workerReportPath = path.join(prepared.resultRoot, "diagnostic.json");
-    if (existsSync(workerReportPath)) {
-      const workerReport = JSON.parse(await readFile(workerReportPath, "utf8"));
-      report = { ...workerReport, diagnostic_source: report.diagnostic_source, historical_bundle: report.historical_bundle,
-        linux_tools: { ...report.linux_tools, ...workerReport.linux_tools }, fixture: workerReport.fixture,
-        cleanup: { ...workerReport.cleanup, page_closed: true, cdp_closed: true, server_closed: true,
-          browser_processes_retired: true, container_name: report.cleanup.container_name, container_retired: true },
-        browser: { ...workerReport.browser, process_cleanup_confirmed: true, profile_cleanup_confirmed: true, home_cleanup_confirmed: true },
-        started_at: report.started_at, completed_at: new Date().toISOString() };
-    } else {
-      report.runtime_outcome = "not-run";
-      const packagesFile = path.join(prepared.resultRoot, "runtime-packages.txt");
-      if (existsSync(packagesFile)) report.linux_tools.runtime_packages = (await readFile(packagesFile, "utf8")).trim().split(/\r?\n/).filter(Boolean);
-      const workerError = safeMessage(stderr.split(/\r?\n/).filter(Boolean).slice(-1)[0] || stdout.split(/\r?\n/).filter(Boolean).slice(-1)[0] || exit.error?.message || "container worker failed before writing evidence");
-      report.first_stage = { name: "setup", status: "not-run", reason: `container worker produced no diagnostic report (exit=${exit.code ?? "launch-error"}): ${workerError}` };
-      report.diagnostic.reason = workerError;
-      report.cleanup.container_retired = true;
-    }
-    if (exit.code !== 0 && report.runtime_outcome === "ready") {
-      report.runtime_outcome = "failed";
-      report.first_stage = { name: "cleanup", status: "failed", reason: "container worker returned nonzero after reporting readiness" };
-    }
+    containerRecord.attempted = true;
+    const exit = await waitForDockerChild(child, { onPreSpawnError: () => { containerRecord.attempted = false; } });
+    recordDockerChildLifecycle(containerRecord, exit);
+    const retirement = await retireContainerRun(containerRecord, runDir, docker);
+    pendingWorker = { result_root: prepared.resultRoot, exit, stdout, stderr, retirement };
     resultRoot = prepared.resultRoot;
   } catch (error) {
     if (!input) throw error;
@@ -475,22 +459,66 @@ async function runOuter(bundleArg, reportArg) {
         snapshot_kind: "current worktree source; helper and server identified by measured SHA-256",
       };
     }
-    report.runtime_outcome = "not-run";
-    report.first_stage = { name: "setup", status: "not-run", reason: safeMessage(error.message) };
-    report.diagnostic.reason = safeMessage(error.message);
-    report.cleanup.container_retired = true;
+    if (report.first_stage?.name !== "linux-sdk-preflight") {
+      report.runtime_outcome = "not-run";
+      report.first_stage = { name: "setup", status: "not-run", reason: safeMessage(error.message) };
+      report.diagnostic.reason = safeMessage(error.message);
+    }
     report.started_at ??= new Date().toISOString();
   }
   if (!input || !report) throw new Error("diagnostic input validation failed before report construction");
-  if (report.cleanup.container_name && !report.cleanup.container_retired) {
-    const inspect = docker("inspect", report.cleanup.container_name);
-    if (inspect.status === 0) report.cleanup.container_retired = docker("rm", "-f", report.cleanup.container_name).status === 0;
-    else report.cleanup.container_retired = true;
+  const cleanupResults = [];
+  for (const record of report.cleanup.container_runs ?? []) {
+    cleanupResults.push(record.retired
+      ? { name: record.name, retired: true, reason: record.reason }
+      : { name: record.name, ...await retireContainerRun(record, runDir, docker) });
   }
-  if (!report.cleanup.container_retired) report.runtime_outcome = "not-run";
+  applyContainerCleanup(report, cleanupResults);
+  if (pendingWorker) {
+    const { result_root: workerResultRoot, exit, stdout, stderr } = pendingWorker;
+    const workerCommandFailed = dockerCommandFailed(exit);
+    const workerReportPath = path.join(workerResultRoot, "diagnostic.json");
+    if (!report.cleanup.container_retired) {
+      report.runtime_outcome = exit.started ? "failed" : "not-run";
+      report.first_stage = { name: "cleanup", status: "failed",
+        reason: "container retirement is unconfirmed; worker report was withheld (" + dockerExitDescription(exit) + ")" };
+      report.diagnostic.reason = "worker report was not read because container retirement is unconfirmed";
+    } else if (existsSync(workerReportPath)) {
+      try {
+        const workerReport = JSON.parse(await readFile(workerReportPath, "utf8"));
+        report = { ...workerReport, diagnostic_source: report.diagnostic_source, historical_bundle: report.historical_bundle,
+          linux_tools: { ...report.linux_tools, ...workerReport.linux_tools }, fixture: workerReport.fixture,
+          cleanup: { ...workerReport.cleanup, page_closed: true, cdp_closed: true, server_closed: true,
+            browser_processes_retired: true, container_name: report.cleanup.container_name,
+            container_runs: report.cleanup.container_runs.map(record => ({ ...record })), container_retired: report.cleanup.container_retired },
+          browser: { ...workerReport.browser, process_cleanup_confirmed: true, profile_cleanup_confirmed: true, home_cleanup_confirmed: true },
+          started_at: report.started_at, completed_at: new Date().toISOString() };
+      } catch (error) {
+        report.runtime_outcome = "failed";
+        report.first_stage = { name: "worker-report", status: "failed", reason: safeMessage(error.message) };
+        report.diagnostic.reason = "container worker report could not be read or parsed";
+      }
+    } else {
+      report.runtime_outcome = exit.started ? "failed" : "not-run";
+      const packagesFile = path.join(workerResultRoot, "runtime-packages.txt");
+      if (existsSync(packagesFile)) report.linux_tools.runtime_packages = (await readFile(packagesFile, "utf8")).trim().split(/\r?\n/).filter(Boolean);
+      const workerError = safeMessage(stderr.split(/\r?\n/).filter(Boolean).slice(-1)[0] ||
+        stdout.split(/\r?\n/).filter(Boolean).slice(-1)[0] || exit.error?.message || "container worker failed before writing evidence");
+      report.first_stage = { name: "setup", status: exit.started ? "failed" : "not-run",
+        reason: "container worker produced no diagnostic report (" + dockerExitDescription(exit) + "): " + workerError };
+      report.diagnostic.reason = workerError;
+    }
+    if (workerCommandFailed && report.runtime_outcome === "ready") {
+      report.runtime_outcome = "failed";
+      const reason = exit.timed_out
+        ? "container worker timed out after reporting readiness (" + dockerExitDescription(exit) + ")"
+        : "container worker failed after reporting readiness (" + dockerExitDescription(exit) + ")";
+      report.first_stage = { name: "cleanup", status: "failed", reason };
+    }
+  }
   report.diagnostic ??= { reason: null };
   report.completed_at = new Date().toISOString();
-  validateReport(report);
+  validateReport(report, { requireContainerRetired: false });
   await writeReport(input.reportPath, report);
   process.stdout.write(`api7_headless_readiness: outcome=${report.runtime_outcome} stage=${report.first_stage.name} report=${input.reportRelative}\n`);
   return 0;
