@@ -8,7 +8,7 @@ import { createReadStream, existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { applyContainerCleanup, dockerCommandFailed, dockerExitDescription, recordDockerChildLifecycle, retireContainerRun, trackContainer, waitForDockerChild } from "./docker-container-cleanup.mjs";
+import { applyContainerCleanup, dockerCommandFailed, dockerExitDescription, dockerWorkerRuntimeOutcome, recordDockerChildLifecycle, retireContainerRun, trackContainer, waitForDockerChild } from "./docker-container-cleanup.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SDK_IMAGE = "emscripten/emsdk:7.0.0@sha256:6bd7aef93408b10bf7b36642cb7c91119b302f720b9ec2d20439f73cf07fe894";
@@ -508,12 +508,19 @@ async function runOuter(bundleArg, reportArg) {
         reason: "container worker produced no diagnostic report (" + dockerExitDescription(exit) + "): " + workerError };
       report.diagnostic.reason = workerError;
     }
-    if (workerCommandFailed && report.runtime_outcome === "ready") {
-      report.runtime_outcome = "failed";
-      const reason = exit.timed_out
-        ? "container worker timed out after reporting readiness (" + dockerExitDescription(exit) + ")"
-        : "container worker failed after reporting readiness (" + dockerExitDescription(exit) + ")";
-      report.first_stage = { name: "cleanup", status: "failed", reason };
+    if (workerCommandFailed) {
+      const workerReportedReady = report.runtime_outcome === "ready";
+      report.runtime_outcome = dockerWorkerRuntimeOutcome(exit, report.runtime_outcome);
+      if (workerReportedReady && exit.started) {
+        const reason = exit.timed_out
+          ? "container worker timed out after reporting readiness (" + dockerExitDescription(exit) + ")"
+          : "container worker failed after reporting readiness (" + dockerExitDescription(exit) + ")";
+        report.first_stage = { name: "cleanup", status: "failed", reason };
+      } else if (workerReportedReady) {
+        const reason = "container worker did not start (" + dockerExitDescription(exit) + ")";
+        report.first_stage = { name: "setup", status: "not-run", reason };
+        report.diagnostic.reason = reason;
+      }
     }
   }
   report.diagnostic ??= { reason: null };

@@ -291,6 +291,8 @@ test("API 7 diagnostic cleanup requires direct exit, drained stdio, and exact re
   assert.match(caller, /report\.first_stage\?\.name !== "linux-sdk-preflight"/,
     "the setup catch does not erase a failed preflight lifecycle");
   assert.match(caller, /const workerCommandFailed = dockerCommandFailed\(exit\)/);
+  assert.match(caller, /report\.runtime_outcome = dockerWorkerRuntimeOutcome\(exit, report\.runtime_outcome\)/,
+    "every started worker lifecycle failure downgrades the worker's reported outcome");
   assert.match(caller, /report\.runtime_outcome = exit\.started \? "failed" : "not-run"/,
     "a launched worker without required evidence remains failed after a clean exit");
   assert.match(caller, /report\.first_stage = \{ name: "setup", status: exit\.started \? "failed" : "not-run"/);

@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { applyContainerCleanup, dockerCommandFailed, dockerExitDescription, recordDockerChildLifecycle, retireContainerRun, trackContainer, waitForDockerChild } from "./docker-container-cleanup.mjs";
+import { applyContainerCleanup, dockerCommandFailed, dockerExitDescription, dockerWorkerRuntimeOutcome, recordDockerChildLifecycle, retireContainerRun, trackContainer, waitForDockerChild } from "./docker-container-cleanup.mjs";
 
 const name = "lf-api7-ready-0123456789abcdef01234567";
 const id = "a".repeat(64);
@@ -195,6 +195,24 @@ test("Docker command classification requires observed exit, complete stdio, and 
   assert.equal(dockerExitDescription({ started: true, exit_observed: false, code: null, signal: null, timed_out: true }),
     "timed-out; exit-status-unobserved");
   assert.equal(dockerExitDescription({ started: true, exit_observed: true, code: 0, signal: null, close_observed: true }), "exit=0");
+});
+
+test("a started worker lifecycle failure downgrades every reported outcome", () => {
+  const failedLifecycle = { started: true, exit_observed: true, code: 0, signal: null,
+    close_observed: false, timed_out: true, close_wait_expired: true };
+  assert.equal(dockerWorkerRuntimeOutcome(failedLifecycle, "ready"), "failed");
+  assert.equal(dockerWorkerRuntimeOutcome(failedLifecycle, "not-run"), "failed");
+  assert.equal(dockerWorkerRuntimeOutcome(failedLifecycle, "failed"), "failed");
+});
+
+test("a prelaunch not-run outcome stays not-run and a complete worker keeps its result", () => {
+  const notStarted = { started: false, exit_observed: false, code: null, signal: null,
+    close_observed: false, timed_out: false, close_wait_expired: false };
+  const success = { started: true, exit_observed: true, code: 0, signal: null,
+    close_observed: true, timed_out: false, close_wait_expired: false };
+  assert.equal(dockerWorkerRuntimeOutcome(notStarted, "not-run"), "not-run");
+  assert.equal(dockerWorkerRuntimeOutcome(notStarted, "ready"), "not-run");
+  assert.equal(dockerWorkerRuntimeOutcome(success, "ready"), "ready");
 });
 
 test("container evidence serializes unknown exit separately from stdio closure", () => {
