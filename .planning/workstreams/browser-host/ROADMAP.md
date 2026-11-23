@@ -36,7 +36,9 @@ The local browser-host qualification tooling should clean up resources owned by 
 3. The supervisor reports Docker CLI exit and stdio closure separately. It can report a known exit with incomplete logs and never sends another signal once exit is observed. A signal request or container ID cannot establish process exit. Existing checks still require exact container identity and confirmed absence.
 4. After the termination deadline, missing exit evidence is reported as unknown and the result fails. A command that timed out remains failed even if exit is later observed, and missing required logs cannot yield a pass.
 
-**Plans**: TBD by OpenGSD. Keep shell cleanup and Docker CLI supervision in distinct plans or tasks so each has an independent check.
+**Plans**: 13-01 covers shell cleanup; 13-02 covers Docker child lifecycle. Each plan has focused local checks.
+- [x] 13-01-PLAN.md
+- [ ] 13-02-PLAN.md
 
 **Verification**: Start with shell and Node syntax checks. Use isolated scratch inputs and injected failures for shell cleanup, controlled process events for timeout and error paths, and one small real Node child to confirm exit before stdio closure. If integration wiring changes, consider a single bounded existing API 7 headless route only within the approved run scope. The focused checks establish the exceptional paths without a live Docker hang. The separate hosted gate, Firefox stop, visible browser and Keychain work, project-wide suite failure, and release remain outside v2.4.
 
@@ -44,7 +46,7 @@ The local browser-host qualification tooling should clean up resources owned by 
 
 | Phase | Plans Complete | Status | Completed |
 |---|---|---|---|
-| 13. Qualification Cleanup and Process Exit | 0/TBD | Not started | - |
+| 13. Qualification Cleanup and Process Exit | 1/2 | In Progress | - |
 
 ## Phase History
 

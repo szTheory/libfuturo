@@ -8,8 +8,8 @@
 
 ### Shell Cleanup
 
-- [ ] **CLEAN-01**: When the browser-host worktree check exits, the wrapper attempts snapshot deletion even if evidence preservation fails. It preserves an existing route failure, and reports preservation or cleanup failure if the route otherwise succeeded.
-- [ ] **CLEAN-02**: Mac player cleanup attempts each run-owned temporary path independently. It reports cleanup failures without hiding the route result or touching shared browser caches.
+- [x] **CLEAN-01**: When the browser-host worktree check exits, the wrapper attempts snapshot deletion even if evidence preservation fails. It preserves an existing route failure, and reports preservation or cleanup failure if the route otherwise succeeded.
+- [x] **CLEAN-02**: Mac player cleanup attempts each run-owned temporary path independently. It reports cleanup failures without hiding the route result or touching shared browser caches.
 
 ### Docker Process Lifecycle
 
@@ -39,8 +39,8 @@
 
 | Requirement | Phase | Status |
 |---|---|---|
-| CLEAN-01 | Phase 13 | Pending |
-| CLEAN-02 | Phase 13 | Pending |
+| CLEAN-01 | Phase 13 | Complete |
+| CLEAN-02 | Phase 13 | Complete |
 | PROC-01 | Phase 13 | Pending |
 
 ---

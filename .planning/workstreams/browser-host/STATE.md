@@ -4,17 +4,18 @@ milestone: v2.4
 milestone_name: Browser Host Reliability Closeout
 current_phase: 13
 current_phase_name: Qualification Cleanup and Process Exit
-status: planning
-stopped_at: v2.4 roadmap approved; Phase 13 is ready for discussion, planning, and execution.
-last_updated: "2026-11-23T05:00:48.851Z"
-last_activity: 2026-11-22
-last_activity_desc: Maintainer approved the v2.4 roadmap; Phase 13 is ready for autonomous execution
-state_head: 57dd57cbf30bcb28491a925f449489c1ece10325
+current_plan: 2
+status: executing
+stopped_at: Executing 13-02-PLAN.md
+last_updated: "2026-11-23T05:24:55.319Z"
+last_activity: 2026-11-23
+last_activity_desc: Plan 13-01 completed; CLEAN-01 and CLEAN-02 are verified and Plan 13-02 is active
+state_head: 9aa60bd5712b6cdf4a52f3bbd28dbd5e05ecd9a7
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 2
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -29,10 +30,13 @@ See the [project](../../PROJECT.md), [rolling product roadmap](../../PRODUCT-ROA
 
 ## Current Position
 
-Phase: 13 (Qualification Cleanup and Process Exit) — READY TO EXECUTE
-Plan: Not created
-Status: Roadmap approved; ready for autonomous execution
-Last activity: 2026-11-22 — Maintainer approved the v2.4 roadmap; Phase 13 is ready for autonomous execution
+Phase: 13 (Qualification Cleanup and Process Exit)
+Current Plan: 2
+Total Plans in Phase: 2
+Progress: 1/2 plans complete ([░░░░░░░░░░] 0%)
+Plan: 13-01 — shell cleanup complete; Docker process lifecycle remains
+Status: Executing Plan 13-02
+Last activity: 2026-11-23 — Plan 13-01 completed and CLEAN-01/CLEAN-02 verified
 
 ## Performance Metrics
 
@@ -44,6 +48,11 @@ Last activity: 2026-11-22 — Maintainer approved the v2.4 roadmap; Phase 13 is 
 | 11 | 6/6 | Passed 8/8 | Nyquist compliant |
 | 12 | 1/1 | Passed 15/15 | Nyquist compliant |
 | 12.1 | 1/1 | Passed 3/3 | Nyquist compliant |
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 13 P01 | 20min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -54,10 +63,11 @@ Last activity: 2026-11-22 — Maintainer approved the v2.4 roadmap; Phase 13 is 
 - Preserve the v2.2 Firefox one-attempt stop. Keep hosted exact-source binding pending until a matching source, ref, workflow, and artifact identity exists.
 - Verification defaults are recorded in [WORKFLOW.md](../../WORKFLOW.md): automate useful checks, avoid duplicate human UAT, preflight cheaply, assess CI timings, and name/clean only task-owned Docker resources.
 - v2.4 covers cleanup when evidence preservation fails, cleanup of every temporary input owned by a run, and separate Docker CLI exit and log completeness evidence. Phase 13 starts with focused local checks.
+- [Phase 13]: Normal and EXIT Mac cleanup share one idempotent finalizer; cleanup evidence uses lstat so dangling symlinks are not reported as removed.
 
 ### Pending Todos
 
-- Run the Phase 13 autonomous workflow to discuss, plan, execute, and verify the three accepted requirements.
+- Execute Plan 13-02 and verify PROC-01 before closing Phase 13.
 - Keep hosted exact-source binding pending until the exact source/ref/workflow/artifact gate can be established.
 - Verify WR-01, WR-02, and T-11-13 against the Phase 13 success criteria before closing those findings.
 - Keep the previous full-check failure with its macOS product-bundle owner; do not repair or rerun it from browser-host scope.
@@ -72,12 +82,12 @@ Last activity: 2026-11-22 — Maintainer approved the v2.4 roadmap; Phase 13 is 
 
 ## Session Continuity
 
-Last session: 2026-11-22
-Stopped at: v2.4 roadmap approved; Phase 13 is ready for discussion, planning, and execution.
-Resume file: ROADMAP.md
-**Next actor:** Maintainer, after clearing context, runs `$gsd-autonomous --ws browser-host`.
-**Clear to clear context:** Yes after the scoped planning commit. The research, requirements, roadmap, and current position are recorded. The shared product roadmap remains intentionally uncommitted with the existing mixed worktree; preserve it without cleanup or reset.
+Last session: 2026-11-23T05:24:55.305Z
+Stopped at: Executing 13-02-PLAN.md
+Resume file: .planning/workstreams/browser-host/phases/13-qualification-cleanup-and-process-exit/13-02-PLAN.md
+**Next actor:** Codex continues with Plan 13-02 under the maintainer's autonomous authorization.
+**Clear to clear context:** No. Phase 13 remains in progress; Plan 13-02 and final phase verification are outstanding.
 
 ## Operator Next Steps
 
-- Run `$gsd-autonomous --ws browser-host` to discuss, plan, and execute Phase 13.
+- Continue with `.planning/workstreams/browser-host/phases/13-qualification-cleanup-and-process-exit/13-02-PLAN.md`.
