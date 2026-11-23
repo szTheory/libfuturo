@@ -1,0 +1,7 @@
+dfe786a86c0f366021208b7207d072f1b3c4652e8c67090b560130c2cb1787ad  examples/web-player/index.html
+56557e6f35408efdb6c8ac3a3698a263b3a48ed43f14e625bd9b96cc0086ad6a  examples/web-player/player.css
+794c1b4360605727f35ba7d14b9704eaa24b116da6188f136bee2c8b649b9410  examples/web-player/player.mjs
+92aa143230c48f72af94ea35075b68c7b398a65c79bd1645f437fb70ce55a40b  tests/browser/mac-player-host.test.mjs
+6d96330cc0e8e6fa9f276afdca134c4d7eb8ee5f5801d26181b2132c17a14217  tests/browser/mac-player.mjs
+21c4bda7f8e14d3264aeeaf26c07f0d33424c1335eaab301bd85c068a20e66d6  tests/browser/mac-player-build.test.mjs
+2cee143fb9acd7121ac6bedbf44bee94f90a25a84eeff9f6a0645eccbe40b61f  scripts/check-browser-host-worktree.sh

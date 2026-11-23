@@ -1,12 +1,24 @@
 # Milestones
 
-## v2.3 Mac Browser Player (Selected: 2026-11-20; planning; no software release)
+## v2.3 Mac Browser Player (Completed: 2026-11-22; no software release or tag)
 
-**Scope:** Build a local reference player using Muhtari v0.10.0/API 7 `muhtari-ntsc-v1` and its standard two-button controls, Reset and Select. Gate UI investment on an exact pinned Emscripten package, install/relocation, and public downstream consumer proof. Qualify the player through visible pinned Chrome for Testing on macOS arm64; preserve the existing Linux API 8 Chrome route as separate regression evidence. No persistent browser saves, PAL, public hosting/release, Firefox retry, or broad compatibility claim.
+**Delivered:** A local Muhtari v0.10.0/API 7 browser player and relocated package path, qualified in visible Chrome on native macOS arm64.
 
-**Phases:** Phase 10 owns the API 7 Web package and relocated consumer feasibility gate. Phase 11 owns the local player, visible macOS Chrome journey, Linux API 8 regression, and aligned evidence/guidance. Phase numbers continue from v2.2.
+**Phases completed:** Phases 10–12.1 (4 phases, 10 plans, 17 tasks)
 
-**Decision context:** [v2.3 milestone context](milestones/v2.3-MILESTONE-CONTEXT.md), [cross-role research synthesis](research/v2.3-chrome-macos-player/SUMMARY.md), and role-specific research artifacts record the API 7/API 8 tradeoff, exact product boundary, primary sources, and contingency.
+**Key accomplishments:**
+- Added the distinct API 7 Web package and proved relocated public-API consumption while preserving the separate API 8 package identity.
+- Qualified the local API 7 player in pinned visible Chrome on native macOS arm64: 10/10 scenarios, with local file selection and no upload or persistence.
+- Preserved the separate Linux/amd64 API 8 Chrome regression route, which passed 8/8 scenarios on a different source tree.
+- Improved player controls and profile guidance, then closed the localized picker clipping issue at 320 CSS pixels and actual 200% zoom.
+
+**Verification and boundaries:** All four phase verifiers pass, all nine requirements are complete, all four Nyquist records are compliant, and the integration check connects six local flows. Hosted exact-source qualification remains pending. The Firefox one-attempt stop remains in force. The prior full scripts/check.sh run failed 89/90 CTests at the unrelated macOS product-bundle notice check and was not rerun.
+
+**Known debt retained at close:** WR-01 and WR-02 cleanup warnings and the open medium T-11-13 Docker close-observation limitation remain in the [audit](milestones/v2.3-MILESTONE-AUDIT.md). The native report records mock-Keychain mode but does not establish system-Keychain isolation.
+
+**Stats:** 4 phases, 10 plans, 17 tasks. File and LOC totals are not reported because the shared checkout contains mixed workstream changes and no isolated source diff is available.
+
+**What's next:** Run $gsd-new-milestone to rank the full portfolio and select the next outcome; no product release or tag was created.
 
 ---
 

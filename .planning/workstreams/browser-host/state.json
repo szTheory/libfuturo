@@ -12,12 +12,22 @@
       "number": "11",
       "name": "Mac Browser Player and Qualification",
       "status": "pending"
+    },
+    {
+      "number": "12",
+      "name": "Mac Browser Player UI Clarity Follow-up",
+      "status": "pending"
+    },
+    {
+      "number": "12.1",
+      "name": "Fix localized picker status at 320 CSS pixels",
+      "status": "pending"
     }
   ],
   "next": {
-    "command": "$gsd-progress --next",
-    "label": "Advance to the next step (plan phase 10)",
-    "reason": "Phase 1 of 2 — needs a plan"
+    "command": "$gsd-progress",
+    "label": "Show progress",
+    "reason": "Unsure of state — showing progress"
   },
-  "updated_at": "2026-11-21T03:02:59.368Z"
+  "updated_at": "2026-11-23T03:03:32.126Z"
 }

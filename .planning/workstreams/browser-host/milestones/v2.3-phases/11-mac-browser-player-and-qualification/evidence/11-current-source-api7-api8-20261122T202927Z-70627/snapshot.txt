@@ -1,0 +1,1 @@
+scenario=all snapshot_kind=worktree-snapshot checkout_head=0aa6378f4846598826c712e55cb4ade0b821b5d1 synthetic_commit=b700106b213bc5881614bd66d533e698990c30e2 synthetic_tree=f5a7397a7f7f9f53d178013a2f0ea09d2abc593a

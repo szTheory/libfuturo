@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "status": "smoke-failed",
+  "mode": "smoke",
+  "run_id": "20261122T131112385Z-079f5600",
+  "source": {
+    "revision": "f1824d3c341f2c6b1e99f940dc8b188b48c04c79",
+    "tree": "3ad0f4ec096012553cbe2bc0368dc0fe6e509bd6",
+    "snapshot_kind": "worktree-snapshot",
+    "checkout_head": "0aa6378f4846598826c712e55cb4ade0b821b5d1"
+  },
+  "build_run_id": "20261122T031436Z-83077",
+  "build_report_sha256": "76fc75df1dae49b969846f84db57e6aa2d3e83fd4dfa2f01efbf567169ef5853",
+  "package": {
+    "target": "libfuturo::web",
+    "core": "muhtari",
+    "version": "0.10.0",
+    "source_revision": "d5fd241e3f4d701d73867cc2e465c56a6fe6793d",
+    "api_revision": 7,
+    "abi_revision": 1,
+    "behavior_revision": 6,
+    "profile_id": "muhtari-ntsc-v1",
+    "configuration_id": "muhtari-ntsc-joystick-default",
+    "profile_ids": [
+      "muhtari-ntsc-v1"
+    ],
+    "configuration_ids": [
+      "muhtari-ntsc-joystick-default"
+    ],
+    "libfuturo_build_id": "sha256:f5cbbdb34fcc7287d356f0b47461160f2d6f786ff38f5eba2732f016b4efee98",
+    "config_sha256": "9bb1d465d713a7df15144ccb0b2ce799c8d1a0649eb57cc26a2832cfeee02da3",
+    "web_archive_sha256": "6c53d10baaf870c4d556ca3c4dcc66f4c3eb090b7cbd7785cbddca75d5dfc215",
+    "core_archive_sha256": "24077869d44d223f744ac06204ccd7029199bbc3a1ef79dd1eefca6eb523f2f4",
+    "consumer_report_sha256": "382d7fef8ccfa031854c7e2ffe81e5e1a70965fdd8b2aea5f3116d440d7ce72f"
+  },
+  "browser": {
+    "product": "Chrome for Testing",
+    "version_expected": "158.0.8127.36",
+    "revision": "1727472",
+    "binary_version": "not-checked",
+    "archive_sha256": "b86d3b393def1f87d369b022abff0a51acb015d6fcb79ddfd1c379c9d72fbbe2",
+    "requested_platform": "mac-arm64",
+    "visible": true,
+    "headless": false,
+    "launch_method": "pinned_binary_direct",
+    "keychain_mode": "mock",
+    "app_bundle": "Google Chrome for Testing.app"
+  },
+  "hosted_ci": "not-claimed",
+  "hardware": "not-run",
+  "release": "not-run",
+  "origin": "http://127.0.0.1:64985",
+  "assets": {
+    "index.html": {
+      "bytes": 3776,
+      "sha256": "601de3156c335d5f3850735f85ff1bc38d0ce424c1297701d81e8109c90b2488"
+    },
+    "player.mjs": {
+      "bytes": 17229,
+      "sha256": "5b39c3e126e55c399eea78ebc1eee8f6d1dc88394f061af6c459fd075c4c9768"
+    },
+    "player.css": {
+      "bytes": 4841,
+      "sha256": "56557e6f35408efdb6c8ac3a3698a263b3a48ed43f14e625bd9b96cc0086ad6a"
+    },
+    "player-wasm.mjs": {
+      "bytes": 5982,
+      "sha256": "15d10adae2e1b34742c2510cbe48ee4dfc01635a38850b6077d8f7b065a86333"
+    },
+    "player-wasm.wasm": {
+      "bytes": 109838,
+      "sha256": "f3fce10ca7bbc0caeecdca19f2bf7b37f600bde095e5b1db83c6c2b3a541e006"
+    },
+    "NOTICE-palette.md": {
+      "bytes": 4523,
+      "sha256": "411a664ea315120e3326142c740d6ab318deef32ab7e16a9da8a1f24c3c1790d"
+    }
+  },
+  "fixtures": {},
+  "scenarios": [],
+  "observations": {
+    "network": [],
+    "frames": [],
+    "accessibility": {},
+    "viewport": {},
+    "audio": {},
+    "cleanup": {}
+  },
+  "screenshots": {},
+  "cleanup": {
+    "browser_processes_retired": true,
+    "browser_profile_removed": true,
+    "browser_home_removed": true,
+    "generated_fixtures_removed": false,
+    "browser_extraction_removed": false,
+    "prior_foreground_process_restored": false,
+    "browser_process_group_present_before_cleanup": false
+  },
+  "failure": {
+    "message": "could not inspect the frontmost process ID"
+  }
+}

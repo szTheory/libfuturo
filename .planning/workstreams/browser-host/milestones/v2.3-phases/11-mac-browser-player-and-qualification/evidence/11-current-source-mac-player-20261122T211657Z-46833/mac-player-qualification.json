@@ -1,0 +1,861 @@
+{
+  "schema_version": 1,
+  "status": "qualified",
+  "mode": "qualify",
+  "run_id": "20261122T211747922Z-33dd1bcf",
+  "source": {
+    "revision": "1842f3195d2508b355a774c590791adc6872c9f7",
+    "tree": "af6ebd4b07c7640c7f90c28cab513d9e38d2b340",
+    "snapshot_kind": "worktree-snapshot",
+    "checkout_head": "0aa6378f4846598826c712e55cb4ade0b821b5d1"
+  },
+  "build_run_id": "20261122T211657Z-46833",
+  "build_report_sha256": "cf7e3a3307a374006571f5608ad54669f8bf9c2bffa43b7410193f08df764d19",
+  "package": {
+    "target": "libfuturo::web",
+    "core": "muhtari",
+    "version": "0.10.0",
+    "source_revision": "d5fd241e3f4d701d73867cc2e465c56a6fe6793d",
+    "api_revision": 7,
+    "abi_revision": 1,
+    "behavior_revision": 6,
+    "profile_id": "muhtari-ntsc-v1",
+    "configuration_id": "muhtari-ntsc-joystick-default",
+    "profile_ids": [
+      "muhtari-ntsc-v1"
+    ],
+    "configuration_ids": [
+      "muhtari-ntsc-joystick-default"
+    ],
+    "libfuturo_build_id": "sha256:4ab6916db6ce1c460eb07010e0e554284d7a29f99b053dc4bb27622186f40044",
+    "config_sha256": "0d0687ce1acc01f4db5a62553107c9047369599e2b694901fd20635707d1f66b",
+    "web_archive_sha256": "e19bf9f845beac536b01ca625e4299411a856f50592da4831f77e804cf6d0441",
+    "core_archive_sha256": "24077869d44d223f744ac06204ccd7029199bbc3a1ef79dd1eefca6eb523f2f4",
+    "consumer_report_sha256": "e687990d51560b3c1393f445ddf30bf2ed58cc7e5b73523d0f9a1994d558e820"
+  },
+  "browser": {
+    "product": "Chrome for Testing",
+    "version_expected": "158.0.8127.36",
+    "revision": "1727472",
+    "binary_version": "Chrome/158.0.8127.36",
+    "archive_sha256": "b86d3b393def1f87d369b022abff0a51acb015d6fcb79ddfd1c379c9d72fbbe2",
+    "requested_platform": "mac-arm64",
+    "visible": true,
+    "headless": false,
+    "launch_method": "pinned_binary_direct",
+    "keychain_mode": "mock",
+    "app_bundle": "Google Chrome for Testing.app"
+  },
+  "hosted_ci": "not-claimed",
+  "hardware": "not-run",
+  "release": "not-run",
+  "origin": "http://127.0.0.1:54580",
+  "assets": {
+    "index.html": {
+      "bytes": 4150,
+      "sha256": "6b5e507f3eed10af5deba44e7c8f148deeb94d42901c14a0f71fa96d7d9b7e02"
+    },
+    "player.mjs": {
+      "bytes": 18201,
+      "sha256": "1cdfbfece4003446efa80c9b528a504e4d090ab834c71ad235cad33d8f6ec1a1"
+    },
+    "player.css": {
+      "bytes": 4953,
+      "sha256": "dd222acb043268b833233dcf6285def077465fc15e3dd10f5ac9f8dbfe50fd8c"
+    },
+    "player-wasm.mjs": {
+      "bytes": 5982,
+      "sha256": "15d10adae2e1b34742c2510cbe48ee4dfc01635a38850b6077d8f7b065a86333"
+    },
+    "player-wasm.wasm": {
+      "bytes": 109838,
+      "sha256": "53ec5ef52fbb228b0ee40d1b0a4f96c1be415d289a51e5c60f3b4ce88fc2b2e1"
+    },
+    "NOTICE-palette.md": {
+      "bytes": 4523,
+      "sha256": "411a664ea315120e3326142c740d6ab318deef32ab7e16a9da8a1f24c3c1790d"
+    }
+  },
+  "fixtures": {
+    "controls.a78": {
+      "bytes": 16512,
+      "sha256": "783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256"
+    },
+    "buttons.a78": {
+      "bytes": 16512,
+      "sha256": "fafe9e0e2ac9d6d3f8cee0d3ed66c6579e76ba533d2256aa24cf75da480ca284"
+    },
+    "reset.a78": {
+      "bytes": 16512,
+      "sha256": "d30484e11e5e6292083ddfa319c869eb4871c3c537cbb89e09d8b8b5a682a4d4"
+    },
+    "select.a78": {
+      "bytes": 16512,
+      "sha256": "28661d3f210de627a4c856d32a338ccf01b47ebd4d73d4ae12a291aaa514ed84"
+    },
+    "wrong.bin": {
+      "bytes": 3,
+      "sha256": "ae4b3280e56e2faf83f414a6e3dabe9d5fbe18976544c05fed121accb85b53fc"
+    },
+    "empty.a78": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "malformed.a78": {
+      "bytes": 3,
+      "sha256": "39a0fa3e64ff8bab62b285ccf32dc8535f0cd1b66a3c8c2f0608e93cb8dfd6c9"
+    },
+    "oversized.a78": {
+      "bytes": 1048705,
+      "sha256": "95f7cf1c23b872770ba7a6ba8132714037b44f212a058bbdc86aee502f3083cc"
+    }
+  },
+  "scenarios": [
+    {
+      "name": "server_assets_identity",
+      "status": "pass",
+      "details": {
+        "assets": 6,
+        "network_requests": 5,
+        "only_fixed_assets": true,
+        "notice_direct_get": true
+      }
+    },
+    {
+      "name": "runtime_ready",
+      "status": "pass",
+      "details": {
+        "ready": true,
+        "audio_before_gesture": "inactive",
+        "profile": "Atari 7800 · NTSC"
+      }
+    },
+    {
+      "name": "picker_admission_retry",
+      "status": "pass",
+      "details": {
+        "rejected": [
+          "wrong.bin",
+          "empty.a78",
+          "malformed.a78",
+          "oversized.a78"
+        ],
+        "valid_retry": true,
+        "content_name_not_shown": true
+      }
+    },
+    {
+      "name": "frame_audio_oracle",
+      "status": "pass",
+      "details": {
+        "first_frame": "pass",
+        "dimensions": "320x242",
+        "first_partial_pcm_samples": 54,
+        "sample_rate": 48000,
+        "channels": 1,
+        "context_after_start": true,
+        "pcm_sha256": [
+          "fb41844364ec4a777d23f430416dd2ad5d8d4140824e9e56b96ded43b830854b",
+          "2c8ebfc099b8c89d6b332be438b0efe5a72a957582ffa273baf3f6b1de1e829e"
+        ]
+      }
+    },
+    {
+      "name": "keyboard_console_input",
+      "status": "pass",
+      "details": {
+        "port0_keys": [
+          "ArrowUp",
+          "ArrowDown",
+          "ArrowLeft",
+          "ArrowRight",
+          "KeyZ",
+          "Space",
+          "KeyX"
+        ],
+        "focused_key_events": 8,
+        "canvas_oracle_samples": {
+          "ArrowUp": {
+            "expected_rgba": [
+              91,
+              0,
+              71,
+              255
+            ],
+            "observed_rgba": [
+              91,
+              0,
+              71,
+              255
+            ]
+          },
+          "ArrowDown": {
+            "expected_rgba": [
+              107,
+              0,
+              89,
+              255
+            ],
+            "observed_rgba": [
+              107,
+              0,
+              89,
+              255
+            ]
+          },
+          "ArrowLeft": {
+            "expected_rgba": [
+              122,
+              17,
+              105,
+              255
+            ],
+            "observed_rgba": [
+              122,
+              17,
+              105,
+              255
+            ]
+          },
+          "ArrowRight": {
+            "expected_rgba": [
+              137,
+              40,
+              120,
+              255
+            ],
+            "observed_rgba": [
+              137,
+              40,
+              120,
+              255
+            ]
+          },
+          "KeyZ": {
+            "expected_rgba": [
+              58,
+              43,
+              0,
+              255
+            ],
+            "observed_rgba": [
+              58,
+              43,
+              0,
+              255
+            ]
+          },
+          "Space": {
+            "expected_rgba": [
+              58,
+              43,
+              0,
+              255
+            ],
+            "observed_rgba": [
+              58,
+              43,
+              0,
+              255
+            ]
+          },
+          "KeyX": {
+            "expected_rgba": [
+              119,
+              0,
+              24,
+              255
+            ],
+            "observed_rgba": [
+              119,
+              0,
+              24,
+              255
+            ]
+          }
+        },
+        "tab_escape": true,
+        "shift_tab_unhandled": true,
+        "shift_tab_target": "select-console",
+        "forward_tab_unhandled": true,
+        "escape_unhandled": true,
+        "modified_key_unhandled": true,
+        "visible_keyboard_focus": true
+      }
+    },
+    {
+      "name": "pause_visibility_resume_stop",
+      "status": "pass",
+      "details": {
+        "pause": "pass",
+        "hidden": "Session paused while this tab was hidden. Resume to continue.",
+        "explicit_resume": "pass",
+        "stop": {
+          "status": "Emulator ready.",
+          "inputEmpty": true,
+          "pending": 0
+        },
+        "audio_contexts_after_stop": [
+          "closed",
+          "closed",
+          "closed",
+          "closed"
+        ],
+        "clean_same_fixture_reopen": {
+          "sample": [
+            0,
+            0,
+            0,
+            255
+          ],
+          "state": "Session started."
+        }
+      }
+    },
+    {
+      "name": "privacy_network_storage",
+      "status": "pass",
+      "details": {
+        "storage_calls": 0,
+        "storage_entries": 0,
+        "content_names_absent": true,
+        "network_only_fixed_assets": true
+      }
+    },
+    {
+      "name": "accessibility_layout",
+      "status": "pass",
+      "details": {
+        "named_controls": [
+          {
+            "id": "",
+            "label": "Choose local .a78 file",
+            "tabindex": -1
+          },
+          {
+            "id": "content-file",
+            "label": "Choose local .a78 file",
+            "tabindex": 0
+          },
+          {
+            "id": "start-session",
+            "label": "Start session",
+            "tabindex": 0
+          },
+          {
+            "id": "resume-session",
+            "label": "Resume session",
+            "tabindex": 0
+          },
+          {
+            "id": "pause-session",
+            "label": "Pause session",
+            "tabindex": 0
+          },
+          {
+            "id": "stop-session",
+            "label": "Stop session",
+            "tabindex": 0
+          },
+          {
+            "id": "reset-console",
+            "label": "Reset",
+            "tabindex": 0
+          },
+          {
+            "id": "select-console",
+            "label": "Select",
+            "tabindex": 0
+          },
+          {
+            "id": "resume-audio",
+            "label": "Resume audio",
+            "tabindex": 0
+          },
+          {
+            "id": "playfield",
+            "label": "Atari 7800 game screen",
+            "tabindex": 0
+          }
+        ],
+        "at_320_css_pixels": {
+          "width": 320,
+          "scroll": 320
+        },
+        "visible_keyboard_focus": true,
+        "polite_status": true
+      }
+    },
+    {
+      "name": "browser_zoom_200",
+      "status": "pass",
+      "details": {
+        "before_dpr": 2,
+        "after_dpr": 4,
+        "ratio": 2,
+        "css_width": 320,
+        "scroll_width": 320,
+        "observed": true,
+        "window_before": {
+          "left": 22,
+          "top": 55,
+          "width": 1200,
+          "height": 839,
+          "windowState": "normal"
+        },
+        "window_after": {
+          "left": 22,
+          "top": 55,
+          "width": 640,
+          "height": 839,
+          "windowState": "normal"
+        },
+        "source": "real browser command-plus shortcut"
+      }
+    },
+    {
+      "name": "cleanup",
+      "status": "pass",
+      "details": {
+        "browser_processes_retired": true,
+        "browser_profile_removed": true,
+        "browser_home_removed": true,
+        "generated_fixtures_removed": true,
+        "browser_extraction_removed": true,
+        "prior_foreground_process_restored": true,
+        "browser_process_group_present_before_cleanup": true
+      }
+    }
+  ],
+  "observations": {
+    "network": [
+      {
+        "url": "http://127.0.0.1:54580/",
+        "method": "GET",
+        "status": 200,
+        "mime": "text/html",
+        "headers": {
+          "Cache-Control": "no-store",
+          "Connection": "keep-alive",
+          "Content-Length": "4150",
+          "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          "Content-Type": "text/html; charset=utf-8",
+          "Date": "Sun, 22 Nov 2026 21:17:49 GMT",
+          "Keep-Alive": "timeout=5",
+          "Referrer-Policy": "no-referrer",
+          "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "DENY"
+        }
+      },
+      {
+        "url": "http://127.0.0.1:54580/player.css",
+        "method": "GET",
+        "status": 200,
+        "mime": "text/css",
+        "headers": {
+          "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          "Cache-Control": "no-store",
+          "Connection": "keep-alive",
+          "Referrer-Policy": "no-referrer",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Length": "4953",
+          "Keep-Alive": "timeout=5",
+          "Date": "Sun, 22 Nov 2026 21:17:49 GMT",
+          "Content-Type": "text/css; charset=utf-8",
+          "X-Frame-Options": "DENY"
+        }
+      },
+      {
+        "url": "http://127.0.0.1:54580/player.mjs",
+        "method": "GET",
+        "status": 200,
+        "mime": "text/javascript",
+        "headers": {
+          "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          "Cache-Control": "no-store",
+          "Connection": "keep-alive",
+          "Referrer-Policy": "no-referrer",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Length": "18201",
+          "Keep-Alive": "timeout=5",
+          "Date": "Sun, 22 Nov 2026 21:17:49 GMT",
+          "Content-Type": "text/javascript; charset=utf-8",
+          "X-Frame-Options": "DENY"
+        }
+      },
+      {
+        "url": "http://127.0.0.1:54580/player-wasm.mjs",
+        "method": "GET",
+        "status": 200,
+        "mime": "text/javascript",
+        "headers": {
+          "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          "Cache-Control": "no-store",
+          "Connection": "keep-alive",
+          "Referrer-Policy": "no-referrer",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Length": "5982",
+          "Keep-Alive": "timeout=5",
+          "Date": "Sun, 22 Nov 2026 21:17:49 GMT",
+          "Content-Type": "text/javascript; charset=utf-8",
+          "X-Frame-Options": "DENY"
+        }
+      },
+      {
+        "url": "http://127.0.0.1:54580/player-wasm.wasm",
+        "method": "GET",
+        "status": 200,
+        "mime": "application/wasm",
+        "headers": {
+          "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          "Cache-Control": "no-store",
+          "Connection": "keep-alive",
+          "Referrer-Policy": "no-referrer",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Length": "109838",
+          "Keep-Alive": "timeout=5",
+          "Date": "Sun, 22 Nov 2026 21:17:50 GMT",
+          "Content-Type": "application/wasm",
+          "X-Frame-Options": "DENY"
+        }
+      }
+    ],
+    "frames": [
+      {
+        "width": 320,
+        "height": 242,
+        "samples": {
+          "top": [
+            0,
+            0,
+            0,
+            255
+          ],
+          "left": [
+            0,
+            0,
+            0,
+            255
+          ],
+          "first": [
+            0,
+            0,
+            0,
+            255
+          ],
+          "right": [
+            132,
+            39,
+            0,
+            255
+          ]
+        }
+      }
+    ],
+    "accessibility": {
+      "named_controls": [
+        {
+          "id": "",
+          "label": "Choose local .a78 file",
+          "tabindex": -1
+        },
+        {
+          "id": "content-file",
+          "label": "Choose local .a78 file",
+          "tabindex": 0
+        },
+        {
+          "id": "start-session",
+          "label": "Start session",
+          "tabindex": 0
+        },
+        {
+          "id": "resume-session",
+          "label": "Resume session",
+          "tabindex": 0
+        },
+        {
+          "id": "pause-session",
+          "label": "Pause session",
+          "tabindex": 0
+        },
+        {
+          "id": "stop-session",
+          "label": "Stop session",
+          "tabindex": 0
+        },
+        {
+          "id": "reset-console",
+          "label": "Reset",
+          "tabindex": 0
+        },
+        {
+          "id": "select-console",
+          "label": "Select",
+          "tabindex": 0
+        },
+        {
+          "id": "resume-audio",
+          "label": "Resume audio",
+          "tabindex": 0
+        },
+        {
+          "id": "playfield",
+          "label": "Atari 7800 game screen",
+          "tabindex": 0
+        }
+      ],
+      "tree_names": [
+        "LibFuturo Atari 7800 Player",
+        "Game controls",
+        "Game screen",
+        "Atari 7800",
+        "Emulator ready.",
+        "No cartridge selected",
+        "Choose local .a78 file",
+        "Session actions",
+        "Atari 7800 game screen",
+        "Palette and third-party notices",
+        "Atari 7800",
+        "Atari 7800 · NTSC",
+        "Emulator ready.",
+        "No cartridge selected",
+        "Choose a local .a78 file to begin. Its bytes stay in memory for this tab and are not uploaded or saved.",
+        "Choose local .a78 file",
+        "This player accepts local Atari 7800 NTSC .a78 content through its supported profile.",
+        "Audio starts when you start a session.",
+        "Focus the playfield to play: Arrow keys move, Z or Space is Button 1, and X is Button 2. Tab to leave.",
+        "Audio is active in the browser when its status says running. Speaker output is not verified.",
+        "This player supports one API 7 NTSC profile. It has no saves, PAL mode, or title compatibility guarantee.",
+        "Palette and third-party notices",
+        "Atari 7800",
+        "Atari 7800 · NTSC",
+        "No cartridge selected",
+        "Choose a local .a78 file to begin. Its ",
+        "bytes stay in memory for this tab and ",
+        "are not uploaded or saved.",
+        "Choose local .a78 file",
+        "This player accepts local Atari 7800 NTSC ",
+        ".a78 content through its supported profile.",
+        "Audio starts when you start a session.",
+        "Focus the playfield to play: Arrow keys move, Z or Space is Button 1, and X is Button 2. Tab to ",
+        "leave.",
+        "Audio is active in the browser when its status says running. Speaker output is not verified.",
+        "This player supports one API 7 NTSC profile. It has no saves, PAL mode, or title compatibility guarantee.",
+        "Palette and third-party notices"
+      ],
+      "focus_indicator": true,
+      "status_role": {
+        "role": "status",
+        "live": "polite"
+      }
+    },
+    "viewport": {
+      "default": {
+        "width": 1200,
+        "scrollWidth": 1200,
+        "canvasWidth": 671.5859375,
+        "canvasHeight": 507.8828125,
+        "dpr": 2,
+        "controls": [
+          {
+            "id": "",
+            "label": "Choose local .a78 file",
+            "tabindex": -1
+          },
+          {
+            "id": "content-file",
+            "label": "Choose local .a78 file",
+            "tabindex": 0
+          },
+          {
+            "id": "start-session",
+            "label": "Start session",
+            "tabindex": 0
+          },
+          {
+            "id": "resume-session",
+            "label": "Resume session",
+            "tabindex": 0
+          },
+          {
+            "id": "pause-session",
+            "label": "Pause session",
+            "tabindex": 0
+          },
+          {
+            "id": "stop-session",
+            "label": "Stop session",
+            "tabindex": 0
+          },
+          {
+            "id": "reset-console",
+            "label": "Reset",
+            "tabindex": 0
+          },
+          {
+            "id": "select-console",
+            "label": "Select",
+            "tabindex": 0
+          },
+          {
+            "id": "resume-audio",
+            "label": "Resume audio",
+            "tabindex": 0
+          },
+          {
+            "id": "playfield",
+            "label": "Atari 7800 game screen",
+            "tabindex": 0
+          }
+        ],
+        "focusVisible": false
+      },
+      "at_320_css_pixels": {
+        "width": 320,
+        "scroll": 320
+      },
+      "browser_zoom_200": {
+        "before_dpr": 2,
+        "after_dpr": 4,
+        "ratio": 2,
+        "css_width": 320,
+        "scroll_width": 320,
+        "observed": true,
+        "window_before": {
+          "left": 22,
+          "top": 55,
+          "width": 1200,
+          "height": 839,
+          "windowState": "normal"
+        },
+        "window_after": {
+          "left": 22,
+          "top": 55,
+          "width": 640,
+          "height": 839,
+          "windowState": "normal"
+        },
+        "source": "real browser command-plus shortcut"
+      },
+      "zoom_app_activation": {
+        "target_bundle_id": "com.google.chrome.for.testing",
+        "frontmost_bundle_id": "com.google.chrome.for.testing",
+        "target_process_id": 48314,
+        "frontmost_process_id": 48314,
+        "matched": true
+      }
+    },
+    "audio": {
+      "contexts": 1,
+      "states": [
+        "running",
+        "running"
+      ],
+      "first_sample_counts": [
+        54,
+        801,
+        801
+      ],
+      "starts": 7,
+      "physical_speaker_output": "not-observed"
+    },
+    "cleanup": {},
+    "served_body_hashes": {
+      "http://127.0.0.1:54580/": {
+        "bytes": 4150,
+        "sha256": "6b5e507f3eed10af5deba44e7c8f148deeb94d42901c14a0f71fa96d7d9b7e02"
+      },
+      "http://127.0.0.1:54580/player.css": {
+        "bytes": 4953,
+        "sha256": "dd222acb043268b833233dcf6285def077465fc15e3dd10f5ac9f8dbfe50fd8c"
+      },
+      "http://127.0.0.1:54580/player.mjs": {
+        "bytes": 18201,
+        "sha256": "1cdfbfece4003446efa80c9b528a504e4d090ab834c71ad235cad33d8f6ec1a1"
+      },
+      "http://127.0.0.1:54580/player-wasm.mjs": {
+        "bytes": 5982,
+        "sha256": "15d10adae2e1b34742c2510cbe48ee4dfc01635a38850b6077d8f7b065a86333"
+      },
+      "http://127.0.0.1:54580/player-wasm.wasm": {
+        "bytes": 109838,
+        "sha256": "53ec5ef52fbb228b0ee40d1b0a4f96c1be415d289a51e5c60f3b4ce88fc2b2e1"
+      },
+      "http://127.0.0.1:54580/NOTICE-palette.md": {
+        "bytes": 4523,
+        "sha256": "411a664ea315120e3326142c740d6ab318deef32ab7e16a9da8a1f24c3c1790d"
+      }
+    },
+    "network_clean": true,
+    "running_actions": {
+      "action_bounds": {
+        "left": 97,
+        "top": 520.1953125,
+        "right": 389.4140625,
+        "bottom": 760.1953125
+      },
+      "clip": {
+        "x": 89,
+        "y": 512.1953125,
+        "width": 308.4140625,
+        "height": 256,
+        "scale": 1
+      },
+      "picker_bottom": 504.1953125,
+      "stop_help_bounds": {
+        "left": 97,
+        "top": 572.1953125,
+        "right": 389.4140625,
+        "bottom": 635.1953125
+      },
+      "viewport": {
+        "left": 0,
+        "top": 202,
+        "right": 1200,
+        "bottom": 898
+      },
+      "checks": {
+        "finite_positive": true,
+        "encloses_action_groups": true,
+        "picker_row_excluded": true,
+        "stop_help_within_span": true,
+        "within_visible_surface": true
+      },
+      "hierarchy": {
+        "pause_visible_primary": true,
+        "stop_visible_secondary": true,
+        "session_actions_grouped": true,
+        "console_actions_separate": true,
+        "audio_status_separate": true
+      }
+    }
+  },
+  "screenshots": {
+    "running_actions": {
+      "file": "mac-player-running-actions.png",
+      "sha256": "480f2918b0e8dc9667faacd6e495244653487a9b3406842b8758d92e1b5431c8"
+    },
+    "at_320_css_pixels": {
+      "file": "mac-player-320.png",
+      "sha256": "39765f692f0f9adb78319171e9cec33b5df4530b5fc3642e9fb170533f8a9fef"
+    },
+    "default": {
+      "file": "mac-player-default.png",
+      "sha256": "6c4bc4e5143548950d75780d9275705729fea99bddb112fa2fd54dbab45f4e16"
+    },
+    "actual_200_percent": {
+      "file": "mac-player-200-percent.png",
+      "sha256": "29d0134d7b8430237b9b53b66291111135d02db9a7ecdb3bde2a4d3df1d6465a"
+    }
+  },
+  "cleanup": {
+    "browser_processes_retired": true,
+    "browser_profile_removed": true,
+    "browser_home_removed": true,
+    "generated_fixtures_removed": true,
+    "browser_extraction_removed": true,
+    "prior_foreground_process_restored": true,
+    "browser_process_group_present_before_cleanup": true
+  }
+}

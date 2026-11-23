@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "status": "api7-relocated-consumer-pass",
+  "evidence_scope": "local runner; worktree-snapshot source snapshot; API7 package/consumer only; browser not-run",
+  "runner": {
+    "kind": "local",
+    "os": "darwin",
+    "architecture": "arm64",
+    "runner_name": {
+      "applicability": "not-applicable",
+      "value": null
+    },
+    "image_version": {
+      "applicability": "not-applicable",
+      "value": null
+    },
+    "github_actions": {
+      "applicability": "not-applicable",
+      "sha": null,
+      "ref": null,
+      "workflow_ref": null,
+      "run_id": null,
+      "run_attempt": null,
+      "workflow": null,
+      "job": null,
+      "event_name": null
+    }
+  },
+  "source": {
+    "revision": "1842f3195d2508b355a774c590791adc6872c9f7",
+    "tree": "af6ebd4b07c7640c7f90c28cab513d9e38d2b340",
+    "snapshot_kind": "worktree-snapshot"
+  },
+  "sdk": {
+    "image": "emscripten/emsdk:7.0.0@sha256:6bd7aef93408b10bf7b36642cb7c91119b302f720b9ec2d20439f73cf07fe894",
+    "requested_platform": "linux/amd64",
+    "resolved_platform": "linux/amd64"
+  },
+  "package": {
+    "target": "libfuturo::web",
+    "core": "muhtari",
+    "version": "0.10.0",
+    "source_revision": "d5fd241e3f4d701d73867cc2e465c56a6fe6793d",
+    "api_revision": 7,
+    "abi_revision": 1,
+    "behavior_revision": 6,
+    "profile_id": "muhtari-ntsc-v1",
+    "configuration_id": "muhtari-ntsc-joystick-default",
+    "profile_ids": [
+      "muhtari-ntsc-v1"
+    ],
+    "configuration_ids": [
+      "muhtari-ntsc-joystick-default"
+    ],
+    "libfuturo_build_id": "sha256:4ab6916db6ce1c460eb07010e0e554284d7a29f99b053dc4bb27622186f40044",
+    "config_sha256": "0d0687ce1acc01f4db5a62553107c9047369599e2b694901fd20635707d1f66b",
+    "web_archive_sha256": "e19bf9f845beac536b01ca625e4299411a856f50592da4831f77e804cf6d0441",
+    "core_archive_sha256": "24077869d44d223f744ac06204ccd7029199bbc3a1ef79dd1eefca6eb523f2f4"
+  },
+  "fixture": {
+    "id": "generated-muhtari-a78-api7-v1",
+    "source": "project-owned-C-generator",
+    "bytes": 16512,
+    "sha256": "783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256",
+    "first_frame_samples": 54,
+    "first_frame_pcm_oracle": "fb41844364ec4a777d23f430416dd2ad5d8d4140824e9e56b96ded43b830854b",
+    "steady_frame_samples": 801,
+    "steady_frame_pcm_oracle": "2c8ebfc099b8c89d6b332be438b0efe5a72a957582ffa273baf3f6b1de1e829e",
+    "consumer_output": "api7_web_consumer: core=muhtari version=0.10.0 source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d api=7 behavior=6 profile=muhtari-ntsc-v1 configuration=muhtari-ntsc-joystick-default input_mask=0x3f3f3 fixture=generated-muhtari-a78-api7-v1 bytes=16512 sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256 first_samples=54 first_pcm=fb41844364ec4a777d23f430416dd2ad5d8d4140824e9e56b96ded43b830854b steady_samples=801 steady_pcm=2c8ebfc099b8c89d6b332be438b0efe5a72a957582ffa273baf3f6b1de1e829e input_cases=16 reset_guest=pass select_guest=pass media_copy=unsupported snapshot=unsupported pal=refused api8_profile=refused api8_pal_configuration=refused live_session_continued=pass result=pass"
+  },
+  "consumer": {
+    "source": "installed public headers only",
+    "source_sha256": "a54a0c9373d05c3400755d5956339102ca44e6b08e87770737ff5b72d9a47120",
+    "javascript_sha256": "47c62cd66f8a46bfc09ce06e58ce19fdeeb0145dbfc23a791cf5ce7ab55c0a94",
+    "wasm_sha256": "cfff6907407ece1984315d4426a13d99dfaaf7c4b506f9c7a53b69957f66bebf",
+    "compile_paths": "checkout/build/staging denied; relocated headers only",
+    "linked_archives": "both resolved from relocated prefix",
+    "isolation": {
+      "checkout_path": "not-mounted",
+      "package_build_path": "not-mounted",
+      "staging_path": "not-mounted",
+      "package_prefix": "/relocated:read-only",
+      "consumer_source": "/consumer-source:read-only"
+    },
+    "input_cases": 16,
+    "reset_guest": "guest-output-oracle-pass",
+    "select_guest": "guest-output-oracle-pass",
+    "first_and_steady_oracles": "pass",
+    "live_session_after_refusal": "pass"
+  },
+  "negative_controls": {
+    "api8_profile": "refused",
+    "pal_profile": "refused",
+    "api8_pal_configuration": "refused",
+    "api8_expected_package_metadata": "refused before consumer compile"
+  },
+  "unsupported_capabilities": {
+    "in_memory_media_copy_battery_media": "unsupported",
+    "snapshot": "unsupported"
+  },
+  "browser": "not-run",
+  "hosted_ci": "not-claimed-by-api7-package-route",
+  "hardware": "not-run",
+  "release": "not-run",
+  "timings_seconds": {
+    "package_configure": 7.909243,
+    "package_build": 17.282142,
+    "package_install_relocation": 0.397183,
+    "consumer_configure": 2.174872,
+    "consumer_build": 5.480175
+  }
+}

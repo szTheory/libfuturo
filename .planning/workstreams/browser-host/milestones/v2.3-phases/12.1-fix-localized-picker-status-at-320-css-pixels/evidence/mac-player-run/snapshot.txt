@@ -1,0 +1,1 @@
+scenario=mac-player snapshot_kind=worktree-snapshot checkout_head=0aa6378f4846598826c712e55cb4ade0b821b5d1 synthetic_commit=4da5c5e0c80f6e68937bd2eb6d7a7fce6c811662 synthetic_tree=7a00e620d22ebb7ad680571ef8e6d98cf0ed01c9

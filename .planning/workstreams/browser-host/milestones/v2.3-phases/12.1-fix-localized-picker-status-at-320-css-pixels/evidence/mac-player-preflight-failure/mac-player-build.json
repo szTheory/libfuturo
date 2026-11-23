@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "status": "mac-player-build-pass",
+  "evidence_scope": "local native macOS arm64 API 7 player build; browser qualification not-run",
+  "run_id": "20261122T234759Z-73226",
+  "source": {
+    "revision": "f4f1221549f6cf9ebb83b1a26468edb1b0807720",
+    "tree": "188cb5335aea0f70484766cc57cbaa06ee51a250",
+    "snapshot_kind": "worktree-snapshot",
+    "checkout_head": "0aa6378f4846598826c712e55cb4ade0b821b5d1"
+  },
+  "host": {
+    "os": "macOS",
+    "architecture": "arm64",
+    "browser": "not-run",
+    "hardware": "not-run"
+  },
+  "sdk": {
+    "image": "emscripten/emsdk:7.0.0@sha256:6bd7aef93408b10bf7b36642cb7c91119b302f720b9ec2d20439f73cf07fe894",
+    "requested_platform": "linux/amd64",
+    "resolved_platform": "linux/amd64",
+    "docker_daemon_platform": "linux/aarch64"
+  },
+  "package": {
+    "target": "libfuturo::web",
+    "core": "muhtari",
+    "version": "0.10.0",
+    "source_revision": "d5fd241e3f4d701d73867cc2e465c56a6fe6793d",
+    "api_revision": 7,
+    "abi_revision": 1,
+    "behavior_revision": 6,
+    "profile_id": "muhtari-ntsc-v1",
+    "configuration_id": "muhtari-ntsc-joystick-default",
+    "profile_ids": [
+      "muhtari-ntsc-v1"
+    ],
+    "configuration_ids": [
+      "muhtari-ntsc-joystick-default"
+    ],
+    "libfuturo_build_id": "sha256:7aeda373aa15fe6dc667a298b57a526a04ec544287afc79780b085526ccdb513",
+    "config_sha256": "bca7e65c24539590f52ef49c839eba6789088eaea3ef064fdcb5294f8912473c",
+    "web_archive_sha256": "acc8391493f576544b577fc8776190b4b95091be5a1fac8c2195b6791c885c44",
+    "core_archive_sha256": "24077869d44d223f744ac06204ccd7029199bbc3a1ef79dd1eefca6eb523f2f4",
+    "consumer_report_sha256": "e324231d4789c33f49370b3e19393844e66f0f8cc03ff6b503e2c1779fe0ad7d"
+  },
+  "player_source": {
+    "files": [
+      "examples/web-player/CMakeLists.txt",
+      "examples/web-player/player.c",
+      "examples/web-player/index.html",
+      "examples/web-player/player.mjs",
+      "examples/web-player/player.css",
+      "examples/web-player/serve.mjs",
+      "src/macos-host/MUHTARI-PALETTE-NOTICES.md"
+    ],
+    "bundle_sha256": "75f9408004b4c6fa0148845993728b3342fb11243f05857131ab71a620677cc1"
+  },
+  "assets": {
+    "directory": "build/browser-macos-player/20261122T234759Z-73226/player-build/assets",
+    "files": {
+      "index.html": {
+        "bytes": 4150,
+        "sha256": "6b5e507f3eed10af5deba44e7c8f148deeb94d42901c14a0f71fa96d7d9b7e02"
+      },
+      "player.mjs": {
+        "bytes": 18201,
+        "sha256": "1cdfbfece4003446efa80c9b528a504e4d090ab834c71ad235cad33d8f6ec1a1"
+      },
+      "player.css": {
+        "bytes": 4991,
+        "sha256": "871fd51930e04adb009ffd4c95130f43e83a5f5cc9ed3c7c2c510e09c4e6f08a"
+      },
+      "player-wasm.mjs": {
+        "bytes": 5982,
+        "sha256": "15d10adae2e1b34742c2510cbe48ee4dfc01635a38850b6077d8f7b065a86333"
+      },
+      "player-wasm.wasm": {
+        "bytes": 109838,
+        "sha256": "5cf88845ccf9d16fef776f2a7fd46d5bb52826af71de8b984e95c54ba226125a"
+      },
+      "NOTICE-palette.md": {
+        "bytes": 4523,
+        "sha256": "411a664ea315120e3326142c740d6ab318deef32ab7e16a9da8a1f24c3c1790d"
+      }
+    }
+  },
+  "boundaries": {
+    "relocated_prefix": "read-only",
+    "checkout_mount": "absent-in-player-container",
+    "package_build_path": "not-mounted",
+    "original_staging_path": "not-mounted",
+    "upload": "not-present",
+    "persistence": "not-present"
+  },
+  "browser": "not-run",
+  "hosted_ci": "not-claimed",
+  "hardware": "not-run",
+  "release": "not-run"
+}
