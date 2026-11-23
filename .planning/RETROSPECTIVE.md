@@ -477,6 +477,40 @@
 - No dependency, hosted run, software release, tag, publication, hardware run, or sibling-repository operation was added.
 - File and LOC totals are not isolated because the shared checkout contains mixed workstream changes.
 
+## Milestone: v2.4 (browser-host) — Browser Host Reliability Closeout
+
+**Completed:** 2026-11-23 (OpenGSD milestone; no software release or tag)
+**Phases:** 1 | **Plans:** 2 | **Tasks:** 4 | **Sessions:** not tracked
+
+### What Was Built
+- Worktree and Mac player wrappers now attempt all run-owned cleanup operations and preserve the original route result.
+- The API 7 supervisor distinguishes Docker CLI exit from stdio closure and fails closed for incomplete lifecycle evidence.
+- Started-worker failures can no longer retain a prelaunch `not-run` outcome; prelaunch skips remain distinct.
+
+### What Worked
+- Focused failure injection covered evidence-preservation failure, independent temporary-path cleanup, child lifecycle edges, and exact container retirement.
+- A reviewer caught an outcome-classification gap after a started worker failed; the regression was fixed and independently re-reviewed before closeout.
+- The one bounded Docker integration observed both CLI exits and exact container absence without repeating the route after its later browser-readiness failure.
+
+### What Was Inefficient
+- The first local browser-readiness report could not proceed because the preserved bundle lacked a player factory export. The lifecycle evidence remained useful, but it did not qualify player readiness.
+- The shared worktree contains unrelated changes, so milestone statistics are limited to the committed Phase 13 range; the unrelated full-suite failure at the app-bundle notice boundary was not rerun.
+
+### Patterns Established
+- Use one idempotent finalizer for normal and EXIT cleanup paths, and verify actual absence rather than signal or unlink intent.
+- Keep child process exit, stdio closure, timeout, and container retirement as separate observable facts.
+- A `not-run` result describes work that did not start; failures after launch must remain failures.
+
+### Key Lessons
+1. Model prelaunch skip and started-but-failed outcomes separately so cleanup failures cannot be hidden by earlier worker reporting.
+2. A bounded termination request is not proof that the operating system retired the child; preserve an explicit fail-closed result and carry the remaining limitation honestly.
+3. A local container lifecycle pass does not qualify a browser bundle when its player factory export is absent.
+
+### Cost Observations
+- Model mix and sessions: not tracked.
+- Plan execution time: 82 minutes; research, review, verification, and closeout overhead are excluded.
+- Focused checks passed 48 browser-host Node tests plus shell and Node syntax checks. No dependency, hosted run, software release, tag, publication, hardware run, or sibling-repository operation was added.
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -496,6 +530,7 @@
 | v1.4 (playstead-integration) | Not tracked | 1 | Recorded a reviewed runtime/state-identity decision while preserving mGBA records and the separate authorization needed for implementation discovery. |
 | v1.1 (macos-player) | Not tracked | 1 | Added API 7 NTSC console Select through generated source/installed consumer proof and the native AppKit player; no release or tag was produced. |
 | v2.3 (browser-host) | Not tracked | 4 | Added the local API 7 Mac player and its relocated package proof; retained the separate API 8 regression and localized responsive-picker qualification. |
+| v2.4 (browser-host) | Not tracked | 1 | Closed run-owned cleanup paths and tightened Docker process-exit evidence while carrying the fail-closed OS-retirement limit. |
 
 ### Cumulative Quality
 
@@ -512,6 +547,7 @@
 | v1.4 (playstead-integration) | Not applicable — decision-only phase | 9/9 complete | No product or runtime dependency added. |
 | v1.1 (macos-player) | 90 passed | 8/8 complete for the pinned API 7 NTSC generated-fixture route | No new production dependency; existing Muhtari pin and installed-consumer pipeline reused. |
 | v2.3 (browser-host) | 10 API 7 Mac Chrome + 8 separate API 8 Linux Chrome scenarios; 45 focused picker checks | 9/9 complete for the scoped API 7 package/player requirements and separate API 8 regression | No new dependency; reused pinned Emscripten, installed-consumer, and Chrome routes. |
+| v2.4 (browser-host) | 48 focused browser-host Node tests | 3/3 requirements; phase verifier 4/4 truths; integration 4/4 flows | No new dependency; reused shell and Node facilities. |
 
 ### Top Lessons (Verified Across Milestones)
 
@@ -522,3 +558,4 @@
 - Keep restored guest media generation distinct from the host's durable-save revision and acknowledgment; test failed and successful replacement commits through the public consumer.
 - Continue authorized milestone work through its archive and next-candidate evaluation; treat source-review authority as a real boundary, not the commit count.
 - Gate platform-player work on a relocated package consumer, and keep qualification evidence separated by API, source tree, browser, and operating system.
+- Distinguish prelaunch `not-run` from failure after a child starts; a bounded kill attempt does not prove process retirement.
