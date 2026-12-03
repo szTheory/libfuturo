@@ -6,10 +6,10 @@ current_phase: 8
 current_phase_name: Ubuntu Window, Picker, and Audio Feasibility
 current_plan: 08-04
 status: In Progress; Plans 08-04–08-06 are reviewed, with native qualification still gated on read-only delivery signals and a separate approval before any new send
-stopped_at: Phase 8 plans reviewed; 08-04 is next
-last_updated: "2026-12-03T23:21:23.035Z"
+stopped_at: Phase 8 plans reviewed; execute 08-04 next
+last_updated: "2026-12-03T23:26:08.613Z"
 last_activity: 2026-12-03
-state_head: db4a596b6dc87cb1b0876eb38b1ac16cf09d24e9
+state_head: 66da6e3063dddb17515eb9a321a64e4872a4930c
 progress:
   total_phases: 4
   completed_phases: 1
@@ -72,8 +72,8 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Session Continuity
 
-**Last session:** 2026-12-03T23:21:22.775Z
-**Stopped At:** Phase 8 plans reviewed; 08-04 is next
+**Last session:** 2026-12-03T23:26:08.338Z
+**Stopped At:** Phase 8 plans reviewed; execute 08-04 next
 **Resume File:** .planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility/08-04-PLAN.md
 **Next actor:** Assistant prepares the next reviewed Phase 8 scope. the maintainer acts only at the final approval gate for any new live SSM/guest operation.
 **Next command after context reset:** `$gsd-execute-phase 8 --ws macos-player` — execute offline diagnostics first, then use only existing read-only cloud routes; any unavailable required signal stops before a send. Any later send remains separately approval-gated.
