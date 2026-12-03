@@ -7,10 +7,12 @@
 - ✅ **v1.1 — A78 Console Select Support** — Phase 3 completed and archived 2026-11-19. See [audit](milestones/v1.1-MILESTONE-AUDIT.md) and [archive](milestones/v1.1-ROADMAP.md).
 - ⏸ **v1.0 — Native macOS A78 Dogfood App** — Phase 1 complete; Phase 2 exact-source and notarization release gates remain pending. See [archived roadmap](milestones/v1.0-ROADMAP.md).
 
+## 🚧 v1.3 — Linux Profile-Aware Reference Host
+
 ## Phases
 
-- [ ] **Phase 7: Exact A78 and DMG Consumer Qualification** - Freshly prove the exact source and relocated installed public consumers for both pinned profiles.
-- [ ] **Phase 8: Ubuntu Window, Picker, and Audio Feasibility** - Establish a real desktop service path before selecting a Linux UI/audio dependency.
+- [x] **Phase 7: Exact A78 and DMG Consumer Qualification** - Freshly prove the exact source and relocated installed public consumers for both pinned profiles. (completed 2026-11-21)
+- [ ] **Phase 8: Ubuntu Window, Picker, and Audio Feasibility** - Attempts 1 and 2 stopped at guest preflight; attempt 3 returned terminal `Failed`/`-1` with no guest result. The v2-to-v3 content update, stack/policy readback, and temporary transport cleanup passed. The one-send scope is consumed; SDL remains unselected and Phases 9–10 stay gated.
 - [ ] **Phase 9: Profile-Aware Linux Reference Player** - Deliver the shared A78/DMG player journey through the selected Linux backend.
 - [ ] **Phase 10: DMG Saves and Ubuntu Acceptance** - Preserve battery saves, document the qualified scope, and bind local/hosted evidence separately.
 
@@ -34,10 +36,10 @@
   2. A relocated installed consumer runs generated A78 and DMG fixtures and matches independent input, guest-progress, video, and audio oracles plus the profile-appropriate persistence result: no unsupported A78 save claim and exact supported DMG battery-cartridge capability only.
   3. Deliberate profile/configuration, malformed-content, contradictory-result, and original-prefix controls are rejected with the expected reason and without using filenames as profile identity.
   4. The report binds source, package, fixture, consumer binaries, toolchain, and outcomes for both profiles.
-**Plans**: 2 plans
+**Plans**: 2/2 plans complete
 Plans:
-- [ ] 07-01-PLAN.md — Preflight Ubuntu 24.04 x86_64 isolation and qualify one shared-fixture A78 source/relocated route with refusal controls.
-- [ ] 07-02-PLAN.md — Qualify DMG, update the 11-row API coverage matrix, and bind both profiles into local evidence.
+- [x] 07-01-PLAN.md — Preflight Ubuntu 24.04 x86_64 isolation and qualify one shared-fixture A78 source/relocated route with refusal controls.
+- [x] 07-02-PLAN.md — Qualify DMG, update the 11-row API coverage matrix, and bind both profiles into local evidence.
 
 ### Phase 8: Ubuntu Window, Picker, and Audio Feasibility
 **Goal**: A maintainer can choose a native Linux backend from observed Ubuntu desktop behavior before that backend is committed to the player.
@@ -48,7 +50,12 @@ Plans:
   2. The desktop's real picker can open, cancel, retry, and quit while the event loop remains responsive and callback-owned path data stays valid.
   3. The selected A78 and DMG sample format, rate, and channel layout pass through the candidate audio stream; device-unavailable/loss cases report degraded behavior without claiming physical audibility.
   4. A bounded decision record selects SDL 3.4.20 only if all required native paths pass; otherwise it records the failing contract and a narrowly scoped alternative or blocker without adding an unqualified dependency.
-**Plans**: TBD
+**Plans**: 1/3 plans passed; all three have execution summaries. Plan 08-01 recorded a time-bound readiness snapshot. Plan 08-02 recovered attempt 1 and used its one replacement send, which returned `Failed`/22 at `desktop_session_missing` before package setup or native probes. Plan 08-03 completed the approved v2-to-v3 content update and one further send on the same VM; that command returned terminal `Failed`/`-1` without guest output. The exact readback is validated as blocked. No package or native probe ran. Further SSM/guest work needs a new reviewed scope and explicit authorization; Phases 9 and 10 remain gated.
+- [x] 08-01-PLAN.md
+- [x] 08-02-PLAN.md
+- [x] 08-03-PLAN.md — Establish one verified Ubuntu X11 session and run the approved fixed feasibility probe once.
+
+**Environment snapshot (2026-12-02; not sufficient for current execution)**: The isolated Ubuntu 24.04 x86_64 VM previously reported compositor/display, session D-Bus, portal backend, audio server, one sink, and a working route. The sole later feasibility invocation found no active graphical user session. These readiness observations are time-bound; the native desktop criteria remain untested. Docker, Xvfb, headless, browser, and emulated results still do not satisfy them.
 
 ### Phase 9: Profile-Aware Linux Reference Player
 **Goal**: A user can play supported A78 and DMG content in one Ubuntu reference app with profile-correct controls, picture, and ordered lifecycle.
@@ -78,8 +85,8 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 7. Exact A78 and DMG Consumer Qualification | 0/TBD | Not started | - |
-| 8. Ubuntu Window, Picker, and Audio Feasibility | 0/TBD | Not started | - |
+| 7. Exact A78 and DMG Consumer Qualification | 2/2 | Complete    | 2026-11-21 |
+| 8. Ubuntu Window, Picker, and Audio Feasibility | 1/3 | In Progress, blocked. Attempt 3 ended `Failed`/`-1` without a guest result; the one-send scope is consumed. A new reviewed delivery/session-recovery scope is required. | - |
 | 9. Profile-Aware Linux Reference Player | 0/TBD | Not started | - |
 | 10. DMG Saves and Ubuntu Acceptance | 0/TBD | Not started | - |
 

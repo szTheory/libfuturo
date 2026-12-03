@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v1.3
 milestone_name: Linux Profile-Aware Reference Host
-current_phase: 7
-current_phase_name: Exact A78 and DMG Consumer Qualification
-current_plan: null
-status: planning
-stopped_at: v1.3 roadmap created; Phase 7 not started
-last_updated: "2026-11-21T20:06:55Z"
-last_activity: 2026-11-21
-last_activity_desc: Selected and scoped v1.3 from the rolling roadmap; phase breakdown prepared from exact Linux research.
+current_phase: 8
+current_phase_name: Ubuntu Window, Picker, and Audio Feasibility
+current_plan: 08-03
+status: Blocked after the sole Phase 8 Plan 08-03 SSM send returned Failed/-1 without a guest result
+stopped_at: Plan 08-03 recorded a terminal SSM Failed/-1 result with no guest output; its one-send scope is consumed.
+last_updated: "2026-12-03T21:19:36.881Z"
+last_activity: 2026-12-03
+state_head: 013b5021d106d5a2fd9f202c8c52bdb01a0b91f8
 progress:
   total_phases: 4
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
-  percent: 0
+  completed_phases: 1
+  total_plans: 5
+  completed_plans: 3
+  percent: 25
 ---
 
 # Project State
@@ -25,21 +25,37 @@ progress:
 See [project context](../../PROJECT.md), the [v1.3 milestone context](MILESTONE-CONTEXT.md), [requirements](REQUIREMENTS.md), [research synthesis](research/v1.3-linux-profile-aware-host/SUMMARY.md), and the [current roadmap](ROADMAP.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Qualify exact Muhtari A78 and GabbaBoy DMG profiles on Ubuntu 24.04 x86_64, beginning with relocated installed consumers. SDL 3.4.20 remains unselected until its native window, picker, and audio route passes. Browser-host v2.3 remains separately stopped on unattributed Keychain-dialog evidence.
+**Current focus:** Phase 8 — Ubuntu Window, Picker, and Audio Feasibility
+
+Keep AWS identifiers, account details, credentials, raw output, and certificate fingerprints out of this repository. See [08-TARGET-ACQUISITION.md](phases/08-ubuntu-window-picker-audio-feasibility/08-TARGET-ACQUISITION.md) and [AMI bootstrap research](phases/08-ubuntu-window-picker-audio-feasibility/08-AMI-BOOTSTRAP-RESEARCH.md).
 
 ## Current Position
 
-Phase: 7 — Exact A78 and DMG Consumer Qualification
-Plan: Not started
-Status: Planning
-Last activity: 2026-11-21 — v1.3 roadmap created with 11/11 requirements mapped across four phases.
+**Historical Phase 8 readiness and deployment checkpoint (2026-12-02):** Admin SSO was restored, readiness recorded the active compositor/session services and audio route, and the fixed feasibility document plus original-VM policy passed prior private readback. The 14-package allowlist was authorized inside one bounded feasibility invocation using existing package indexes only. That readiness snapshot did not guarantee an unlocked session at invocation time. Keep the VM and its state; no current guest operation is running.
+
+**Historical initial Phase 8 reconciliation (2026-12-02):** The first local result was inconclusive after the private helper and workspace used different envelope schemas. An earlier bounded lookup found no exact command, but the later complete read-only audit recovered the original command. The prior “not found” state is superseded. The original byte-pinned evidence and first reservation remain preserved in [the first-attempt summary](phases/08-ubuntu-window-picker-audio-feasibility/08-02-FIRST-ATTEMPT-SUMMARY.md).
+
+**Phase 8 result after attempt 2 (2026-12-03):** The authorized content-only stack update completed once. The fixed feasibility document reads back as version 2 with the expected digest; stack identity and effective IAM policy are unchanged, and temporary S3 transport cleanup passed. The sole approved replacement was then sent once after the complete prior-command and overlap audit. Its terminal result is `Failed`/22 with blocker `desktop_session_missing`; cleanup passed, package setup was `not_run`, SDL was not built, and the window, picker, event-loop, and audio probes did not run. Attempt-2 evidence is saved separately and validates as `blocked`, `candidate_selected=false`; the original byte-pinned evidence remains unchanged. The private helper's offline suite and the local Phase 8 preflight pass after fixing empty S3 responses, AWS CLI body-path handling, and operation-deadline budgeting. The one-replacement allowance from 08-02 is consumed. The 08-03 amendment separately authorizes one content update and one attempt on the same VM, subject to its gates. See [Plan 08-02 summary](phases/08-ubuntu-window-picker-audio-feasibility/08-02-SUMMARY.md), [attempt-2 evidence](phases/08-ubuntu-window-picker-audio-feasibility/evidence/desktop-feasibility-replacement-attempt-2.json), [validation](phases/08-ubuntu-window-picker-audio-feasibility/08-VALIDATION.md), and [plan check](phases/08-ubuntu-window-picker-audio-feasibility/08-PLAN-CHECK.md).
+
+**Phase 8 Plan 08-03 result (2026-12-03):** The owner restored the configured admin session; no further login is needed now. The authorized v2-to-v3 content-only update completed once. Exact document content/version readback passed, the existing stack identity and effective policy were unchanged, and temporary S3 transport cleanup passed. The sole attempt-3 SSM send then reached terminal `Failed` with response code `-1` and no guest result. The private reservation-aware readback recovered the sanitized terminal record without another send. The evidence validator now passes with `status=blocked`, `candidate_selected=false`, `send_count=1`; attempt-1/2 records remain pinned. AWS documents response `-1` as a command that has not started on the managed node or was not received. No package setup, SDL build, window, picker, event-loop or audio probe is evidenced. See [Plan 08-03 summary](phases/08-ubuntu-window-picker-audio-feasibility/08-03-SUMMARY.md), [attempt-3 evidence](phases/08-ubuntu-window-picker-audio-feasibility/evidence/desktop-feasibility-replacement-attempt-3.json), and [validation](phases/08-ubuntu-window-picker-audio-feasibility/08-VALIDATION.md).
+
+**Historical launch diagnostic (2026-11-30):** The filtered authorization decode succeeded. It reports `allowed=no`, `explicit_deny=no`, action `ec2:RunInstances`, and resource type `ec2:instance`. The launch-template context and `IsLaunchTemplateResource=true` condition matched, and the exact reviewed `RunInstances` Allow statement matched as a whole. This excludes that statement's action/resource/condition fields as the explanation, but does not identify another effective-policy layer. The persistent `GetRole` diagnostic passed its focused checker and full offline preflight. An earlier noninteractive SSO refresh succeeded; the SDK GetRole call then timed out before an IAM response, while a TLS-only endpoint probe succeeded. The corrected refresh-enabled CLI path passed offline tests but its single live attempt returned `invalid-request` during SSO refresh, before IAM GetRole. Static request/cache review found no reproducible local mismatch; because the server explanation was discarded, a fresh sign-in may be needed but is not proven necessary. No service-level result has been obtained, so boundary presence remains unknown. No browser login, policy change, or VM operation occurred; VM status is unverified. Temporary SDK and in-memory credential cleanup were verified.
+
+**Historical November 30 no-login stop (superseded for the authorized fixed-stack deployment):** The earlier DryRun still denies authorization without an explicit-deny marker, and its reviewed Allow statement matches; the effective-policy cause remains unknown. The exact-role SDK read timed out before a service response, and the corrected refresh-enabled CLI read stopped at SSO refresh with `invalid-request`. The no-refresh split-decoder route stopped at `sso.token` with `credentials-unavailable`, before role credentials, DryRun, or decode. Do not change policy or use the older policy-mutating decoder path. Preserve the no-login stop; once the maintainer explicitly chooses to restore identity, repeat the same no-write diagnostic. Do not launch a VM until the denial is concrete and reviewed.
+Phase: 8 (Ubuntu Window, Picker, and Audio Feasibility) — BLOCKED ON SSM DELIVERY / GUEST RESULT
+Plan: 08-03 of 3 (executed; blocked outcome)
+Status: One approved send returned Failed/-1 without a guest result; the one-send scope is consumed
+Last activity: 2026-12-03
+Owner direction (2026-11-29, refined 2026-12-02): Keep one VM running through the entire Phase 8 validation with no automatic guest shutdown or account-side expiry; explicitly terminate and verify cleanup only after all checks complete. Do not terminate/recreate for ordinary diagnostics. Do not repeat sign-in without local evidence. Keep least privilege, no public ingress/SSH, and keep all AWS identifiers, credentials, challenge material, and raw output out of this repository.
+Next action: Review a new bounded Phase 8 delivery/session-recovery scope with `$gsd-discuss-phase 8 --ws macos-player`. The assistant can prepare that plan and its local checks; the maintainer's explicit approval is required only before a new live SSM/guest operation. No sign-in, browser, Chrome, GUI, or manual workstation action is needed for planning.
 
 
 ## Progress
 
-**Phases Complete:** 0 of 4
-**Plans Complete:** 0 (plan counts are set as phases are planned)
-**Current Plan:** Phase 7 planning
+**Progress:** [███░░░░░░░] 25%
+**Phases Complete:** 1 of 4
+**Plans Complete:** 3 of 4 (Phase 7: 2; Phase 8 access gate: 1).
+**Current Plan:** 08-03
 
 ## Performance Metrics
 
@@ -54,11 +70,11 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Session Continuity
 
-**Last session:** 2026-11-21 — v1.3 selected and roadmapped
-**Stopped At:** Phase 7 planning
+**Last session:** 2026-12-03T21:18:49.481Z
+**Stopped At:** Plan 08-03 recorded a terminal SSM Failed/-1 result with no guest output; its one-send scope is consumed.
 **Resume File:** .planning/workstreams/macos-player/ROADMAP.md
-**Next actor:** The phase orchestrator continues with Phase 7 discussion, planning, implementation, and verification.
-**Next command:** `$gsd-autonomous --ws macos-player` — run each unfinished v1.3 phase through discussion, planning, execution, and verification.
+**Next actor:** Assistant prepares the next reviewed Phase 8 scope. the maintainer acts only at the final approval gate for any new live SSM/guest operation.
+**Next command after context reset:** `$gsd-discuss-phase 8 --ws macos-player` — review the SSM delivery failure and shape a fixed same-VM recovery proposal. This command does not run a guest operation.
 
 ## Decisions
 
@@ -73,9 +89,12 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - [v1.3]: Target only Ubuntu 24.04 LTS x86_64 with exact Muhtari API 7 A78 and GabbaBoy DMG profile commits; SDL 3.4.20 stays a candidate until native desktop feasibility passes.
 - [v1.3]: Keep relocated-consumer, native desktop, headless, and hosted evidence as distinct routes; hosted acceptance requires exact tested source/ref/workflow/artifact binding.
 - [v1.3]: Preserve DMG local battery-save identity and failure semantics; do not claim cross-platform save interoperability or power-loss durability.
+- [Phase 8]: Keep SDL 3.4.20 unselected until real Ubuntu desktop window/fullscreen, picker/event-loop, and A78/DMG audio paths pass in the accepted isolated VM session.
+- [Phase 8]: Do not substitute Docker, Xvfb, browser, headless, emulated, macOS, or physical-hardware evidence for the required Ubuntu desktop session.
 - [Phase 01-product-a78-playback-app]: Keep the product app fixture-free and consume only the installed public LibFuturo package.
 - [Phase 01-product-a78-playback-app]: Bundle only an explicit list of project, core, and palette notices; keep generated diagnostic content in build output.
 - [Phase 01-product-a78-playback-app]: Describe release signing, notarization, and Applications installation as pending release gates without exposing workflow phase labels in user documentation.
+- [Phase 8]: The v2-to-v3 content update and sole attempt-3 SSM send are consumed; response -1 with no guest output leaves Phase 8 blocked, and this plan must not retry. — The exact reservation readback and validated evidence record send_count=1, terminal Failed/-1, and no guest result. Any further guest operation requires a separately reviewed scope and explicit authorization.
 
 ## Verified Evidence and Remaining Gates
 
@@ -106,9 +125,10 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - v1.2 has no remaining milestone blocker. The audit records all 11 requirements, three passing phase verifications, complete integration paths, and scoped evidence limits; see [the audit](milestones/v1.2-MILESTONE-AUDIT.md).
 - Phase 5's 24/24 installed-host run and maintainer-confirmed A78/DMG full-screen transitions remain preserved under `milestones/v1.2-phases/`; Phase 6's focused current-source suite covers the shared session changes.
 - The separate v1.0 signing/notarization release gates remain pending as recorded above.
-- v1.3 has not yet run on Linux. Phase 8 requires a real Ubuntu 24.04 desktop window, picker, event loop, and audio stream; a macOS or headless result cannot substitute for this target evidence.
+- v1.3 has not qualified Linux desktop behavior. Phase 8 requires a real Ubuntu 24.04 desktop window, picker, event loop, and audio stream; a macOS or headless result cannot substitute.
+- Phase 8 attempt 1 and attempt 2 both stopped at guest preflight (`Failed`/22); attempt 3 returned `Failed`/`-1` with no guest result. Its exact sanitized record validates as blocked, and the sole Plan 08-03 send is consumed. No package changes or native probes are evidenced; SDL remains unselected. Do not retry under this plan. Any new SSM/guest operation requires a separately reviewed scope and explicit authorization.
 - Hosted v1.3 acceptance remains pending until the exact tested LibFuturo source commit is present on an authorized remote ref containing the selected workflow and results are bound to the exact artifacts.
 
 ## Operator Next Steps
 
-- Start the authorized phase workflow with `$gsd-autonomous --ws macos-player`.
+- Review the SSM delivery failure and prepare the smallest fixed same-VM recovery proposal. Preserve the current target, least privilege, no-SSH/no-ingress boundary, and package allowlist; do not send another command until a new scope is reviewed and authorized.

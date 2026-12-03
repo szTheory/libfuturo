@@ -1,28 +1,33 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v1.2 — Unified macOS Reference Player: GabbaBoy DMG",
+  "milestone": "v1.3 — Linux Profile-Aware Reference Host",
   "phases": [
     {
-      "number": "4",
-      "name": "GabbaBoy DMG Consumer Qualification",
+      "number": "7",
+      "name": "Exact A78 and DMG Consumer Qualification",
       "status": "complete"
     },
     {
-      "number": "5",
-      "name": "A78 and DMG in One macOS Player",
+      "number": "8",
+      "name": "Ubuntu Window, Picker, and Audio Feasibility",
       "status": "in_progress"
     },
     {
-      "number": "6",
-      "name": "Local DMG Battery Saves",
+      "number": "9",
+      "name": "Profile-Aware Linux Reference Player",
+      "status": "pending"
+    },
+    {
+      "number": "10",
+      "name": "DMG Saves and Ubuntu Acceptance",
       "status": "pending"
     }
   ],
   "next": {
-    "command": "$gsd-autonomous --ws macos-player",
-    "label": "Continue approved milestone workflow",
-    "reason": "Plan 05-04 is next; refresh Phase 4 exact-source evidence after Phase 5 source changes are complete."
+    "command": "$gsd-discuss-phase 8 --ws macos-player",
+    "label": "Review a new Phase 8 delivery recovery scope",
+    "reason": "Attempt 3 returned terminal Failed/-1 without a guest result; the approved one-send scope is consumed. Plan a bounded same-VM recovery before any further live guest operation."
   },
-  "updated_at": "2026-11-20T04:41:48.935Z"
+  "updated_at": "2026-12-03T21:17:32Z"
 }
