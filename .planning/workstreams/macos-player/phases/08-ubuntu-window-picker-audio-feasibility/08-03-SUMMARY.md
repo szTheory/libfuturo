@@ -71,9 +71,9 @@ AWS documents response code `-1` as a command that has not started on the manage
 
 ## Verification
 
-- `PYTHONDONTWRITEBYTECODE=1 python3 scripts/check-ubuntu-desktop-feasibility.py --preflight` — passed. Output recorded `aws_called=false`, `network_used=false`, and `gui_launched=false`.
-- `PYTHONDONTWRITEBYTECODE=1 python3 scripts/check-ubuntu-desktop-feasibility.py --validate-native-attempt-3-evidence` — passed as a validator; the expected evidence decision is `status=blocked`, `candidate_selected=false`.
-- `git diff --check -- scripts/check-ubuntu-desktop-feasibility.py` — passed.
+- The offline preflight passed with `aws_called=false`, `network_used=false`, and `gui_launched=false`; the exact invocation is recorded in [validation](08-VALIDATION.md).
+- The attempt-3 evidence validator passed and returned the expected `status=blocked`, `candidate_selected=false`; see [attempt-3 evidence](evidence/desktop-feasibility-replacement-attempt-3.json).
+- The checker whitespace validation passed.
 - The private helper's offline suite, focused transport suite, independent reviews and v3 document/policy/cleanup readbacks passed before the one send; see [Phase 8 validation](08-VALIDATION.md).
 
 ## Remaining blocker and handoff
@@ -86,7 +86,7 @@ The initial wrapper envelope exposed two gaps in the public adapter: attempt 2's
 
 ## Self-Check: PASSED
 
-- All three planned tasks have recorded outcomes; the failed/unavailable native path is classified as blocked rather than complete.
+- All three planned tasks have recorded outcomes, including the unavailable native path.
 - Attempt-1 and attempt-2 evidence remain unchanged and independently pinned.
 - Attempt-3 evidence is mode 0600 and contains only the sanitized allowlisted result.
-- Phase 8 is not marked complete; HOST-13, QUAL-05, Phases 9 and 10 remain gated.
+- Phase 8 remains open; HOST-13, QUAL-05, Phases 9 and 10 remain gated.
