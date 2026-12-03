@@ -12,7 +12,7 @@
 ## Phases
 
 - [x] **Phase 7: Exact A78 and DMG Consumer Qualification** - Freshly prove the exact source and relocated installed public consumers for both pinned profiles. (completed 2026-11-21)
-- [ ] **Phase 8: Ubuntu Window, Picker, and Audio Feasibility** - Attempts 1 and 2 stopped at guest preflight; attempt 3 returned terminal `Failed`/`-1` with no guest result. The v2-to-v3 content update, stack/policy readback, and temporary transport cleanup passed. The one-send scope is consumed; SDL remains unselected and Phases 9–10 stay gated.
+- [ ] **Phase 8: Ubuntu Window, Picker, and Audio Feasibility** - The first three plans are execution history. Attempt 3 returned terminal `Failed`/`-1` with no guest result and consumed its send allowance. The remaining plans cover local validation, read-only delivery diagnosis, and a conditional fixed attempt requiring separate approval. SDL remains unselected and Phases 9–10 stay gated.
 - [ ] **Phase 9: Profile-Aware Linux Reference Player** - Deliver the shared A78/DMG player journey through the selected Linux backend.
 - [ ] **Phase 10: DMG Saves and Ubuntu Acceptance** - Preserve battery saves, document the qualified scope, and bind local/hosted evidence separately.
 
@@ -50,10 +50,23 @@ Plans:
   2. The desktop's real picker can open, cancel, retry, and quit while the event loop remains responsive and callback-owned path data stays valid.
   3. The selected A78 and DMG sample format, rate, and channel layout pass through the candidate audio stream; device-unavailable/loss cases report degraded behavior without claiming physical audibility.
   4. A bounded decision record selects SDL 3.4.20 only if all required native paths pass; otherwise it records the failing contract and a narrowly scoped alternative or blocker without adding an unqualified dependency.
-**Plans**: 1/3 plans passed; all three have execution summaries. Plan 08-01 recorded a time-bound readiness snapshot. Plan 08-02 recovered attempt 1 and used its one replacement send, which returned `Failed`/22 at `desktop_session_missing` before package setup or native probes. Plan 08-03 completed the approved v2-to-v3 content update and one further send on the same VM; that command returned terminal `Failed`/`-1` without guest output. The exact readback is validated as blocked. No package or native probe ran. Further SSM/guest work needs a new reviewed scope and explicit authorization; Phases 9 and 10 remain gated.
-- [x] 08-01-PLAN.md
-- [x] 08-02-PLAN.md
-- [x] 08-03-PLAN.md — Establish one verified Ubuntu X11 session and run the approved fixed feasibility probe once.
+**Plans**: 6 plans. Three have execution summaries and are closed as history. The three remaining plans start with local validation and use existing read permissions only. A missing required signal stops the sequence before any send. Only the exact reviewed operation can reach the separate approval gate.
+Plans:
+**Wave 1**
+- [x] 08-01-PLAN.md — Historical, recorded the time-bound desktop readiness snapshot.
+- [x] 08-02-PLAN.md — Historical, recovered attempt 1 and recorded attempt 2's terminal `Failed`/22 at `desktop_session_missing`, before packages or native probes.
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 08-03-PLAN.md — Historical, verified the approved existing-document update and cleanup. Its sole send returned terminal `Failed`/`-1` without a guest result.
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 08-04-PLAN.md — Validate a separate delivery diagnostic locally, including refusal and redaction checks.
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 08-05-PLAN.md — Reconcile the exact invocation and confirm current EC2 health and fresh SSM heartbeat using already-approved read paths. Stop on any missing required signal.
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 08-06-PLAN.md — Review a distinct single fixed attempt if eligible. Run it only after explicit approval and fresh read-only rechecks. Select SDL only from complete native evidence.
 
 **Environment snapshot (2026-12-02; not sufficient for current execution)**: The isolated Ubuntu 24.04 x86_64 VM previously reported compositor/display, session D-Bus, portal backend, audio server, one sink, and a working route. The sole later feasibility invocation found no active graphical user session. These readiness observations are time-bound; the native desktop criteria remain untested. Docker, Xvfb, headless, browser, and emulated results still do not satisfy them.
 
@@ -86,7 +99,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 7. Exact A78 and DMG Consumer Qualification | 2/2 | Complete    | 2026-11-21 |
-| 8. Ubuntu Window, Picker, and Audio Feasibility | 1/3 | In Progress, blocked. Attempt 3 ended `Failed`/`-1` without a guest result; the one-send scope is consumed. A new reviewed delivery/session-recovery scope is required. | - |
+| 8. Ubuntu Window, Picker, and Audio Feasibility | 3/6 (history) | In Progress. Local validation and read-only delivery diagnosis are next. Native qualification remains blocked pending required signals and explicit approval of a separate one-shot operation. | - |
 | 9. Profile-Aware Linux Reference Player | 0/TBD | Not started | - |
 | 10. DMG Saves and Ubuntu Acceptance | 0/TBD | Not started | - |
 

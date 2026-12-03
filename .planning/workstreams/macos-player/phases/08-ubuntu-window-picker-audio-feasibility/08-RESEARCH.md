@@ -138,7 +138,7 @@ Do not combine, rewrite, overwrite, or reclassify these records. The delivery di
 
 ## Recommended Plan Sequence
 
-1. **Audit locally first.** Read the current reservation/readback adapter, its allowlisted output schema, and the active approved policy source. Confirm which already-permitted reads can run. Do not contact AWS during this local preflight and do not change the sibling repository. [VERIFIED: `AGENTS.md:29`; `08-CONTEXT.md:94-98`]
+1. **Audit locally first.** Confirm that the reservation/readback route is tracked, reviewed and already approved, and that each planned read falls within the existing permissions. Confirm only the available facts without contacting AWS during this local preflight or changing the sibling repository. [VERIFIED: `AGENTS.md:29`; `08-CONTEXT.md` D8-02 and D8-04]
 2. **Reconcile attempt 3 read-only.** Through the existing exact reservation, request the same command/plugin's terminal `StatusDetails` and reconcile it with the stored terminal result. Save only an allowlisted status in a separate sanitized diagnostic record. If the exact readback is missing or inconsistent, stop without a send. [VERIFIED: `08-CONTEXT.md:94`; `scripts/check-ubuntu-desktop-feasibility.py:1347-1353`] [CITED: https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetCommandInvocation.html]
 3. **Read current EC2 state.** Only if the existing permission permits, verify that the exact original instance is `running` and both status checks pass. A different, missing, ambiguous, or not-yet-healthy target is a stop condition. [VERIFIED: `08-CONTEXT.md:94,98`] [CITED: https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DescribeInstances.html] [CITED: https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DescribeInstanceStatus.html]
 4. **Read heartbeat under current permission only.** If the existing approved permission allows `DescribeInstanceInformation`, require one exact matching node with `PingStatus=Online` and a `LastPingDateTime` no more than five minutes old. If it is not permitted or the record is stale/missing/ambiguous, do not add IAM and do not send. [VERIFIED: `08-CONTEXT.md:94,98`] [CITED: https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_InstanceInformation.html] [CITED: https://docs.aws.amazon.com/service-authorization/latest/reference/list_ssm.html]
@@ -169,7 +169,7 @@ The diagnostic can explain only what the readback actually supports. `StatusDeta
 | Library / service | Version | Purpose | Why Standard |
 |-------------------|---------|---------|--------------|
 | Existing Phase 8 Python helper | Existing checkout version | Offline validation and sanitized diagnostic-envelope validation | It already owns the fixed payload and evidence validation seam; extend only through a separate diagnostic schema/path if needed. [VERIFIED: `scripts/check-ubuntu-desktop-feasibility.py:1-3,1347-1353`] |
-| Existing approved AWS read path | Current approved configuration; not probed in this research | Read exact invocation, EC2 status, and optional heartbeat/console fields | It preserves the accepted identity and least-privilege boundary. Do not add an action to make a row available. [VERIFIED: `08-CONTEXT.md:90-98`] |
+| Existing tracked, reviewed AWS read path | Current route and permissions unverified | Read exact invocation, EC2 status, required heartbeat and optional console fields | Use only verified routes and already approved permissions. Stop on a missing required read. [VERIFIED: `08-CONTEXT.md` D8-02 through D8-04] |
 
 ### Supporting
 
@@ -343,29 +343,26 @@ The exact source wording is: “a running EC2 instance with both status checks p
 
 | # | Claim | Section | Risk if Wrong |
 |---|-------|---------|---------------|
-| A1 | Existing approved helper permissions may include EC2 status reads; current active permissions were not queried in this research. [ASSUMED] | Environment Availability | The read path may be unavailable, which stops diagnosis without IAM expansion. |
-| A2 | Existing approved helper may permit SSM heartbeat read; this must be checked against its active policy and never assumed from older notes. [ASSUMED] | Pattern 2 | Without it, the later attempt gate cannot pass. |
-| A3 | Existing approved helper may permit EC2 console output; the current context permits its use only when it is in the active policy. [ASSUMED] | Pattern 3 | No markers can be collected; this is supplementary and does not substitute for heartbeat. |
-| A4 | The existing reservation/readback path can expose exact `StatusDetails`; the current public attempt-3 allowlist does not include it. [ASSUMED] | Pattern 1 | A local adapter or separate read-only diagnostic capture may be needed before planning is executable. |
-| A5 | The exact Ubuntu AMI forwards useful bootstrap markers into retrievable console output. [ASSUMED] | Pattern 3 | Marker absence has no diagnostic meaning; preserve as unresolved. |
+| A1 | Existing approved EC2 lifecycle and status permissions and a tracked, reviewed route are unverified. | Environment Availability | An unavailable read stops diagnosis before a send. |
+| A2 | Existing SSM heartbeat permission, reviewed route and actual VM heartbeat are unverified. | Pattern 2 | An unavailable, stale or ambiguous heartbeat blocks the later attempt. |
+| A3 | Active EC2 console-output permission and a tracked, reviewed route are unverified. | Pattern 3 | Skip the optional read if either is unavailable. |
+| A4 | A tracked, reviewed reservation-bound route exposing exact attempt-3 `StatusDetails` is unverified. The historical public schema omits the field. | Pattern 1 | If exact readback is unavailable, preserve attempt 3 and stop. |
+| A5 | Delivery and freshness of fixed markers from the exact Ubuntu image remain unverified. | Pattern 3 | Absent markers remain inconclusive. |
 | A6 | The five-minute heartbeat threshold is selected by the user; this research does not attribute it to AWS. [VERIFIED: `08-CONTEXT.md:98`] | Pattern 2 | Mislabeling it as AWS-defined could create false confidence about delivery readiness. |
 
-## Open Questions
+## Resolved Decisions and Execution Conditions
 
 1. **Can the existing approved helper read attempt-3 `StatusDetails` without changing its send behavior?**
-   - What we know: AWS `GetCommandInvocation` exposes `StatusDetails`; the current attempt-3 evidence schema's exact allowlist does not contain it. [CITED: https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetCommandInvocation.html] [VERIFIED: `scripts/check-ubuntu-desktop-feasibility.py:1347-1353`]
-   - What's unclear: Whether the private readback adapter already captures the field or needs a separate local-only diagnostic path.
-   - Recommendation: Inspect the existing path offline and test a separate sanitized record; do not change history or send.
+   - **Resolved in D8-01, D8-02 and D8-04.** Attempt 3 consumed its send, and its `Failed`/`-1` evidence stays byte-identical. Reconcile the command's exact `StatusDetails` only through an existing tracked, reviewed reservation-bound read route with already approved permissions. If the route or exact detail is unavailable, record the blocker and stop without a send or an IAM change. [VERIFIED: `08-CONTEXT.md` D8-01, D8-02 and D8-04]
+   - **Execution condition.** AWS exposes `StatusDetails`, and the historical public schema omits it. Availability of the requisite private route and the exact service detail remain unverified. [CITED: https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetCommandInvocation.html] [VERIFIED: `scripts/check-ubuntu-desktop-feasibility.py:1347-1353`]
 
 2. **Which of the EC2 status, SSM heartbeat, and optional console reads are already permitted?**
-   - What we know: The current decision allows only already-approved actions, and explicitly rejects adding SSM inventory permission. [VERIFIED: `08-CONTEXT.md:94`]
-   - What's unclear: Current active policy contents and whether each helper read is implemented.
-   - Recommendation: Review the exact active approved policy and local helper before any AWS call. If a required signal is unavailable, record it and stop.
+   - **Resolved in D8-02, D8-03 and D8-04.** Use only tracked, reviewed routes and permissions that are already approved. Require readable current EC2 lifecycle and both status checks, and a matching SSM heartbeat with `PingStatus=Online` and last ping at most five minutes old. Record an unavailable required read and stop before dispatch, with no IAM expansion, including no addition of `ssm:DescribeInstanceInformation`. Stale, ambiguous, inconsistent or failing required signals also stop dispatch. Console output is supplementary and optional. Continue to local preflight, independent review and the maintainer's explicit approval only if the required gates pass for a distinct one-shot attempt. [VERIFIED: `08-CONTEXT.md` D8-02 through D8-04]
+   - **Execution condition.** Current effective permissions, tracked private route availability, and the original VM's actual EC2 and heartbeat status remain unverified.
 
 3. **Does the exact Ubuntu image expose the fixed markers in `GetConsoleOutput`?**
-   - What we know: AWS console output is buffered; the prior research says the exact AMI path is unverified. [VERIFIED: `08-CONSOLE-DIAGNOSTIC-RESEARCH.md:7-13`]
-   - What's unclear: Actual marker delivery and freshness on this VM.
-   - Recommendation: Use the optional already-permitted read once; absent markers remain inconclusive.
+   - **Resolved in D8-03 and D8-04.** Use the buffered console read only through an existing tracked, reviewed route with `ec2:GetConsoleOutput` already authorized. Parse only fixed validated marker fields in memory. Persist no raw buffer and write it to no log. Absent markers remain inconclusive. The optional console read supplies no substitute for heartbeat or desktop evidence. [VERIFIED: `08-CONTEXT.md` D8-03 and D8-04]
+   - **Execution condition.** Actual marker delivery and freshness on the exact VM remain unverified. [VERIFIED: `08-CONSOLE-DIAGNOSTIC-RESEARCH.md:7-13`]
 
 ## Environment Availability
 
@@ -399,7 +396,7 @@ The exact source wording is: “a running EC2 instance with both status checks p
 |--------|----------|-----------|-------------------|-------------|
 | HOST-13 | Profile format/rate/channels and unavailable/lost device degradation on real Ubuntu stream | Native integration; only after delivery gates | Existing guest probe through the future single fixed invocation; exact current acceptance may need plan mapping | Yes, probe exists; audio behavior unrun after attempt 3. |
 | QUAL-05 | Real Ubuntu window/fullscreen, actual picker open/cancel/retry/quit, responsive event loop and stream observations | Native integration | `python3 scripts/check-ubuntu-desktop-feasibility.py --preflight` verifies local safety only; native acceptance requires the future approved guest path | Yes, feasibility probe exists; desktop acceptance unrun. |
-| Delivery diagnosis | Exact attempt-3 `StatusDetails`, current EC2 health, optional fresh heartbeat, sanitized markers, no-send refusal | Offline unit/model tests plus bounded read-only service reads | Add a focused offline diagnostic-validation command to the plan; no existing diagnostic-specific command verified | ❌ new schema/fixtures needed if no private helper path already handles it |
+| Delivery diagnosis | Exact attempt-3 `StatusDetails`, current EC2 health, required fresh heartbeat, optional sanitized markers, and no-send refusal | Offline unit/model tests plus bounded read-only service reads | Add a focused offline diagnostic-validation command to the plan; no existing diagnostic-specific command verified | New local schema and fixtures are planned. Availability of tracked, reviewed routes and existing permissions remains unverified. |
 
 ### Sampling Rate
 

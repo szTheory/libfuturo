@@ -4,17 +4,17 @@ milestone: v1.3
 milestone_name: Linux Profile-Aware Reference Host
 current_phase: 8
 current_phase_name: Ubuntu Window, Picker, and Audio Feasibility
-current_plan: 08-03
-status: Blocked after the sole Phase 8 Plan 08-03 SSM send returned Failed/-1 without a guest result
-stopped_at: Phase 8 context gathered; bounded delivery-diagnosis plan next
-last_updated: "2026-12-03T21:53:37.118Z"
+current_plan: 08-04
+status: In Progress; Plans 08-04–08-06 are reviewed, with native qualification still gated on read-only delivery signals and a separate approval before any new send
+stopped_at: Phase 8 plans reviewed; 08-04 is next
+last_updated: "2026-12-03T23:21:23.035Z"
 last_activity: 2026-12-03
-state_head: 7f1c0f1170c80905cdaa0f02d76e36fac8754c48
+state_head: db4a596b6dc87cb1b0876eb38b1ac16cf09d24e9
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 5
-  completed_plans: 3
+  total_plans: 8
+  completed_plans: 5
   percent: 25
 ---
 
@@ -39,23 +39,25 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 
 **Phase 8 Plan 08-03 result (2026-12-03):** The owner restored the configured admin session; no further login is needed now. The authorized v2-to-v3 content-only update completed once. Exact document content/version readback passed, the existing stack identity and effective policy were unchanged, and temporary S3 transport cleanup passed. The sole attempt-3 SSM send then reached terminal `Failed` with response code `-1` and no guest result. The private reservation-aware readback recovered the sanitized terminal record without another send. The evidence validator now passes with `status=blocked`, `candidate_selected=false`, `send_count=1`; attempt-1/2 records remain pinned. AWS documents response `-1` as a command that has not started on the managed node or was not received. No package setup, SDL build, window, picker, event-loop or audio probe is evidenced. See [Plan 08-03 summary](phases/08-ubuntu-window-picker-audio-feasibility/08-03-SUMMARY.md), [attempt-3 evidence](phases/08-ubuntu-window-picker-audio-feasibility/evidence/desktop-feasibility-replacement-attempt-3.json), and [validation](phases/08-ubuntu-window-picker-audio-feasibility/08-VALIDATION.md).
 
+**Phase 8 delivery-diagnosis replan (2026-12-03):** the maintainer selected read-only attempt-3/EC2/heartbeat diagnosis with existing approved permissions only. Console markers may be read only when already authorized, are supplementary, and are filtered in memory. Any missing, stale, ambiguous, or unavailable required signal blocks further dispatch. Plans 08-04–08-06 passed structure and independent review; the first review findings were resolved. No active AWS permissions, current VM health, heartbeat, or console marker availability have been checked in this planning work. Plan 08-04 is the next step: implement and validate the offline diagnostic evidence contract, followed by bounded read-only route diagnosis. Any additional guest operation still requires a separate explicit approval after fresh gates and independent review.
+
 **Historical launch diagnostic (2026-11-30):** The filtered authorization decode succeeded. It reports `allowed=no`, `explicit_deny=no`, action `ec2:RunInstances`, and resource type `ec2:instance`. The launch-template context and `IsLaunchTemplateResource=true` condition matched, and the exact reviewed `RunInstances` Allow statement matched as a whole. This excludes that statement's action/resource/condition fields as the explanation, but does not identify another effective-policy layer. The persistent `GetRole` diagnostic passed its focused checker and full offline preflight. An earlier noninteractive SSO refresh succeeded; the SDK GetRole call then timed out before an IAM response, while a TLS-only endpoint probe succeeded. The corrected refresh-enabled CLI path passed offline tests but its single live attempt returned `invalid-request` during SSO refresh, before IAM GetRole. Static request/cache review found no reproducible local mismatch; because the server explanation was discarded, a fresh sign-in may be needed but is not proven necessary. No service-level result has been obtained, so boundary presence remains unknown. No browser login, policy change, or VM operation occurred; VM status is unverified. Temporary SDK and in-memory credential cleanup were verified.
 
 **Historical November 30 no-login stop (superseded for the authorized fixed-stack deployment):** The earlier DryRun still denies authorization without an explicit-deny marker, and its reviewed Allow statement matches; the effective-policy cause remains unknown. The exact-role SDK read timed out before a service response, and the corrected refresh-enabled CLI read stopped at SSO refresh with `invalid-request`. The no-refresh split-decoder route stopped at `sso.token` with `credentials-unavailable`, before role credentials, DryRun, or decode. Do not change policy or use the older policy-mutating decoder path. Preserve the no-login stop; once the maintainer explicitly chooses to restore identity, repeat the same no-write diagnostic. Do not launch a VM until the denial is concrete and reviewed.
-Phase: 8 (Ubuntu Window, Picker, and Audio Feasibility) — BLOCKED ON SSM DELIVERY / GUEST RESULT
-Plan: 08-03 of 3 (executed; blocked outcome)
-Status: One approved send returned Failed/-1 without a guest result; the one-send scope is consumed
+Phase: 8 (Ubuntu Window, Picker, and Audio Feasibility) — IN PROGRESS
+Plan: 08-04 of 6 (next; prior 3 execution plans are closed history)
+Status: Plan 08-03's send is consumed. Offline delivery diagnostics and current read-only signal checks are planned; native behavior remains unqualified.
 Last activity: 2026-12-03
 Owner direction (2026-11-29, refined 2026-12-02): Keep one VM running through the entire Phase 8 validation with no automatic guest shutdown or account-side expiry; explicitly terminate and verify cleanup only after all checks complete. Do not terminate/recreate for ordinary diagnostics. Do not repeat sign-in without local evidence. Keep least privilege, no public ingress/SSH, and keep all AWS identifiers, credentials, challenge material, and raw output out of this repository.
-Next action: Replan Phase 8 from the updated context. Start with read-only delivery diagnosis using only permissions already present; require the exact attempt-3 invocation details, passing EC2 health, and a fresh SSM heartbeat when already authorized. Use sanitized EC2 console markers only if `ec2:GetConsoleOutput` is already in the active policy. If a required signal is missing or ambiguous, stop without adding IAM access or sending SSM. A new fixed same-VM attempt may be prepared only behind these gates and independent review; the maintainer's explicit approval is required before dispatch. No sign-in, browser, Chrome, GUI, or manual workstation action is needed for planning.
+Next action: Execute Plan 08-04's offline delivery-diagnostic implementation and validation, then perform Plan 08-05's read-only diagnosis only through existing tracked, reviewed routes and permissions. Require exact attempt-3 details, passing EC2 health, and a fresh SSM heartbeat; use sanitized console markers only if already authorized. If a required signal is unavailable or ambiguous, stop without IAM changes or SSM dispatch. Plan 08-06 may reach its final approval checkpoint only after all gates and independent review pass; the maintainer's explicit approval is still required before a new send. No sign-in, browser, Chrome, GUI, or manual workstation action is needed.
 
 
 ## Progress
 
 **Progress:** [███░░░░░░░] 25%
 **Phases Complete:** 1 of 4
-**Plans Complete:** 3 of 4 (Phase 7: 2; Phase 8 access gate: 1).
-**Current Plan:** 08-03
+**Plans Complete:** 5 of 8 unique plan summaries (Phase 7: 2; Phase 8: 3 historical execution plans).
+**Current Plan:** 08-04
 
 ## Performance Metrics
 
@@ -70,11 +72,11 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Session Continuity
 
-**Last session:** 2026-12-03T21:53:36.744Z
-**Stopped At:** Phase 8 context gathered; bounded delivery-diagnosis plan next
-**Resume File:** .planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility/08-CONTEXT.md
+**Last session:** 2026-12-03T23:21:22.775Z
+**Stopped At:** Phase 8 plans reviewed; 08-04 is next
+**Resume File:** .planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility/08-04-PLAN.md
 **Next actor:** Assistant prepares the next reviewed Phase 8 scope. the maintainer acts only at the final approval gate for any new live SSM/guest operation.
-**Next command after context reset:** `$gsd-plan-phase 8 --ws macos-player` — use the updated context to prepare a bounded read-only delivery diagnosis and a possible gated same-VM attempt. Prior plans and attempt records remain historical evidence; planning will not run a guest operation.
+**Next command after context reset:** `$gsd-execute-phase 8 --ws macos-player` — execute offline diagnostics first, then use only existing read-only cloud routes; any unavailable required signal stops before a send. Any later send remains separately approval-gated.
 
 ## Decisions
 
@@ -126,9 +128,9 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - Phase 5's 24/24 installed-host run and maintainer-confirmed A78/DMG full-screen transitions remain preserved under `milestones/v1.2-phases/`; Phase 6's focused current-source suite covers the shared session changes.
 - The separate v1.0 signing/notarization release gates remain pending as recorded above.
 - v1.3 has not qualified Linux desktop behavior. Phase 8 requires a real Ubuntu 24.04 desktop window, picker, event loop, and audio stream; a macOS or headless result cannot substitute.
-- Phase 8 attempt 1 and attempt 2 both stopped at guest preflight (`Failed`/22); attempt 3 returned `Failed`/`-1` with no guest result. Its exact sanitized record validates as blocked, and the sole Plan 08-03 send is consumed. No package changes or native probes are evidenced; SDL remains unselected. Do not retry under this plan. Any new SSM/guest operation requires a separately reviewed scope and explicit authorization.
+- Phase 8 attempt 1 and attempt 2 both stopped at guest preflight (`Failed`/22); attempt 3 returned `Failed`/`-1` with no guest result. Its exact sanitized record validates as blocked, and the Plan 08-03 send is consumed. No package changes or native probes are evidenced; SDL remains unselected. Plans 08-04–08-06 add offline validation and read-only diagnosis, followed by a conditional one-shot operation only after a separate review and explicit approval.
 - Hosted v1.3 acceptance remains pending until the exact tested LibFuturo source commit is present on an authorized remote ref containing the selected workflow and results are bound to the exact artifacts.
 
 ## Operator Next Steps
 
-- Review the SSM delivery failure and prepare the smallest fixed same-VM recovery proposal. Preserve the current target, least privilege, no-SSH/no-ingress boundary, and package allowlist; do not send another command until a new scope is reviewed and authorized.
+- Execute the reviewed Phase 8 plans in order. Preserve the original VM, least privilege, no-SSH/no-ingress boundary, and package allowlist; stop before any send if a required existing read route or signal is unavailable.
