@@ -69,7 +69,7 @@ The approved v3 document update completed, but the one SSM command ended `Failed
 
 AWS documents response code `-1` as a command that has not started on the managed node or was not received; see [GetCommandInvocation](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetCommandInvocation.html). No guest result means no package installation, SDL build, window/fullscreen, picker, event-loop or audio probe is evidenced. This invocation consumed Plan 08-03's one-send allowance.
 
-## Verification
+## Checks and evidence
 
 - The offline preflight passed with `aws_called=false`, `network_used=false`, and `gui_launched=false`; the exact invocation is recorded in [validation](08-VALIDATION.md).
 - The attempt-3 evidence validator passed and returned the expected `status=blocked`, `candidate_selected=false`; see [attempt-3 evidence](evidence/desktop-feasibility-replacement-attempt-3.json).
