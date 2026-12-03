@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 try:
@@ -33,6 +34,7 @@ EVIDENCE_PATH = PHASE_DIR / "evidence/desktop-feasibility.json"
 ORIGINAL_RECOVERY_EVIDENCE_PATH = PHASE_DIR / "evidence/desktop-feasibility-replacement.json"
 REPLACEMENT_EVIDENCE_PATH = PHASE_DIR / "evidence/desktop-feasibility-replacement-attempt-2.json"
 ATTEMPT3_EVIDENCE_PATH = PHASE_DIR / "evidence/desktop-feasibility-replacement-attempt-3.json"
+DELIVERY_DIAGNOSTIC_PATH = PHASE_DIR / "evidence/desktop-feasibility-delivery-diagnostic.json"
 PROBE_DIR = ROOT / "tests/ubuntu-desktop-feasibility"
 SDL_URL = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-3.4.20.tar.gz"
 SDL_SHA256 = "f3bb06f55bed9557227a700af2ea62e49497ebdf58037732a731a5fb3ef8581f"
@@ -54,6 +56,17 @@ ATTEMPT2_RESERVATION_SHA256 = "2c4f988575758510bf54447d6b03b4f5a741972b5cc98f9c2
 ATTEMPT3_SERVICE_SHA256 = "1f675cf6cca873d08d5530deb27d43ec30cb0afd1afa64acd72a80f07ede07f4"
 ORIGINAL_RECOVERY_EVIDENCE_SHA256 = "cb3e241c57152b3f5f7b3de53664a692b226dd9f7cc6c6a8d795fd6f3918b7fb"
 ATTEMPT3_EVIDENCE_SCHEMA = "libfuturo.phase8.attempt-3-evidence.v1"
+DELIVERY_DIAGNOSTIC_SCHEMA = "libfuturo.phase8.delivery-diagnostic.v1"
+DELIVERY_DIAGNOSTIC_SHA256 = "9c3bf461f26573ede372ba727d52c6ce3dc06fd67a5a17c8f67bc05531b97433"
+MAX_DELIVERY_DIAGNOSTIC_BYTES = 16 * 1024
+OBSERVATION_STATES = {
+    "verified", "not_observed", "unavailable", "denied", "mismatch", "ambiguous", "invalid", "timeout",
+}
+SSM_STATUS_DETAILS = {
+    "Pending", "In Progress", "Delayed", "Success", "Delivery Timed Out", "Execution Timed Out",
+    "Failed", "Cancelled", "Undeliverable", "Terminated",
+}
+SSM_NON_EXECUTION_TERMINAL_DETAILS = {"Delivery Timed Out", "Undeliverable"}
 ORIGINAL_DOCUMENT_SHA256 = "ac796ca34c102ccd3a87e7f7002155cb2b4d5e1c08d6e1fc271312f94110e167"
 MAX_DOCUMENT_BYTES = 51200
 MAX_GUEST_OUTPUT_BYTES = 4096
@@ -3141,6 +3154,228 @@ def validate_attempt3_evidence_file(path: Path = ATTEMPT3_EVIDENCE_PATH) -> dict
     return validate_attempt3_evidence_record(evidence)
 
 
+def _diagnostic_object(name: str, value: Any, keys: set[str]) -> dict[str, Any]:
+    if type(value) is not dict or set(value) != keys:
+        raise ValidationError(f"delivery diagnostic {name} fields are invalid")
+    return value
+
+
+def _nullable_string(value: Any, field: str) -> str | None:
+    if value is not None and type(value) is not str:
+        raise ValidationError(f"delivery diagnostic {field} is invalid")
+    return value
+
+
+def _utc_timestamp(value: Any, field: str) -> datetime:
+    if type(value) is not str or not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z", value,
+    ):
+        raise ValidationError(f"delivery diagnostic {field} is invalid")
+    try:
+        parsed = datetime.fromisoformat(value[:-1] + "+00:00")
+    except ValueError as error:
+        raise ValidationError(f"delivery diagnostic {field} is invalid") from error
+    if parsed.tzinfo != timezone.utc:
+        raise ValidationError(f"delivery diagnostic {field} is invalid")
+    return parsed
+
+
+def _delivery_diagnostic_blocker(
+    observed_at: datetime,
+    invocation: dict[str, Any],
+    ec2: dict[str, Any],
+    heartbeat: dict[str, Any],
+) -> str | None:
+    if invocation["state"] != "verified":
+        return f"invocation.{invocation['state']}"
+    if invocation["status"] != "Failed":
+        return "invocation.status_mismatch"
+    if invocation["response_code"] != -1:
+        return "invocation.response_code_mismatch"
+    details = invocation["status_details"]
+    if details not in SSM_STATUS_DETAILS:
+        return "invocation.status_details_missing"
+    if details not in SSM_NON_EXECUTION_TERMINAL_DETAILS:
+        return "invocation.status_details_conflict"
+
+    if ec2["state"] != "verified":
+        return f"ec2.{ec2['state']}"
+    if ec2["lifecycle"] != "running":
+        return "ec2.not_running"
+    if ec2["system_status"] != "ok":
+        return "ec2.system_status"
+    if ec2["instance_status"] != "ok":
+        return "ec2.instance_status"
+
+    if heartbeat["state"] != "verified":
+        return f"heartbeat.{heartbeat['state']}"
+    if heartbeat["ping_status"] != "Online":
+        return "heartbeat.not_online"
+    ping_at = _utc_timestamp(heartbeat["last_ping_at"], "heartbeat.last_ping_at")
+    age = observed_at - ping_at
+    if age < timedelta(0):
+        return "heartbeat.future"
+    if age > timedelta(seconds=300):
+        return "heartbeat.stale"
+    return None
+
+
+def validate_delivery_diagnostic_record(value: Any) -> dict[str, Any]:
+    """Validate fixed observation fields and derive eligibility from their values."""
+    keys = {
+        "schema", "observed_at", "attempt_3_evidence_sha256", "invocation", "ec2", "heartbeat",
+        "console", "outcome", "blocker", "send_count", "candidate_selected",
+    }
+    record = _diagnostic_object("record", value, keys)
+    if record["schema"] != DELIVERY_DIAGNOSTIC_SCHEMA:
+        raise ValidationError("delivery diagnostic schema is unsupported")
+    observed_at = _utc_timestamp(record["observed_at"], "observed_at")
+    if record["attempt_3_evidence_sha256"] != DELIVERY_DIAGNOSTIC_SHA256:
+        raise ValidationError("delivery diagnostic attempt-3 identity is invalid")
+    verify_historical_attempt_records()
+    attempt3 = validate_attempt3_evidence_file()
+    if attempt3 != {"status": "blocked", "candidate_selected": False}:
+        raise ValidationError("delivery diagnostic attempt-3 record is not the pinned blocked result")
+    if sha256_file(ATTEMPT3_EVIDENCE_PATH) != DELIVERY_DIAGNOSTIC_SHA256:
+        raise ValidationError("delivery diagnostic attempt-3 record differs from its pinned digest")
+
+    invocation = _diagnostic_object(
+        "invocation", record["invocation"], {"state", "status", "status_details", "response_code"},
+    )
+    ec2 = _diagnostic_object(
+        "ec2", record["ec2"], {"state", "lifecycle", "system_status", "instance_status"},
+    )
+    heartbeat = _diagnostic_object(
+        "heartbeat", record["heartbeat"], {"state", "ping_status", "last_ping_at"},
+    )
+    console = _diagnostic_object(
+        "console", record["console"], {"state", "buffer_observed_at", "marker"},
+    )
+    for name, observation in (("invocation", invocation), ("ec2", ec2), ("heartbeat", heartbeat)):
+        if observation["state"] not in OBSERVATION_STATES:
+            raise ValidationError(f"delivery diagnostic {name}.state is invalid")
+
+    for field in ("status", "status_details"):
+        invocation[field] = _nullable_string(invocation[field], f"invocation.{field}")
+    if invocation["status_details"] is not None and invocation["status_details"] not in SSM_STATUS_DETAILS:
+        raise ValidationError("delivery diagnostic invocation.status_details is invalid")
+    if invocation["response_code"] is not None and type(invocation["response_code"]) is not int:
+        raise ValidationError("delivery diagnostic invocation.response_code is invalid")
+    for field in ("lifecycle", "system_status", "instance_status"):
+        ec2[field] = _nullable_string(ec2[field], f"ec2.{field}")
+    heartbeat["ping_status"] = _nullable_string(heartbeat["ping_status"], "heartbeat.ping_status")
+    heartbeat["last_ping_at"] = _nullable_string(heartbeat["last_ping_at"], "heartbeat.last_ping_at")
+    if console["state"] not in {"not_observed", "unavailable", "denied"}:
+        raise ValidationError("delivery diagnostic console.state is invalid")
+    if console["buffer_observed_at"] is not None or console["marker"] is not None:
+        raise ValidationError("delivery diagnostic console fields are not allowlisted")
+
+    if type(record["send_count"]) is not int or record["send_count"] != 0:
+        raise ValidationError("delivery diagnostic cannot claim a send")
+    if record["candidate_selected"] is not False:
+        raise ValidationError("delivery diagnostic cannot select a candidate")
+    if record["outcome"] not in {"eligible", "blocked"}:
+        raise ValidationError("delivery diagnostic outcome is invalid")
+    blocker = _delivery_diagnostic_blocker(observed_at, invocation, ec2, heartbeat)
+    outcome = "blocked" if blocker is not None else "eligible"
+    if record["outcome"] != outcome or record["blocker"] != blocker:
+        raise ValidationError("delivery diagnostic outcome contradicts observed fields")
+    return {
+        "status": outcome,
+        "blocker": blocker,
+        "send_count": 0,
+        "candidate_selected": False,
+    }
+
+
+def _load_delivery_diagnostic_input() -> dict[str, Any]:
+    payload = sys.stdin.buffer.read(MAX_DELIVERY_DIAGNOSTIC_BYTES + 1)
+    if len(payload) > MAX_DELIVERY_DIAGNOSTIC_BYTES:
+        raise ValidationError("delivery diagnostic input exceeds the size limit")
+    try:
+        value = json.loads(payload.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+        raise ValidationError("delivery diagnostic input is invalid") from error
+    if type(value) is not dict:
+        raise ValidationError("delivery diagnostic input is invalid")
+    return value
+
+
+def _write_delivery_diagnostic(value: dict[str, Any]) -> None:
+    validate_delivery_diagnostic_record(value)
+    path = DELIVERY_DIAGNOSTIC_PATH
+    if path.exists() or path.is_symlink():
+        raise ValidationError("delivery diagnostic evidence already exists")
+    for directory in (path.parent, *path.parent.parents):
+        if ROOT == directory or ROOT in directory.parents:
+            if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
+                raise ValidationError("delivery diagnostic evidence directory is unsafe")
+        if directory == ROOT:
+            break
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if path.is_symlink() or path.exists():
+        raise ValidationError("delivery diagnostic evidence already exists")
+    fd = -1
+    temporary: Path | None = None
+    try:
+        fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+        temporary = Path(name)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            fd = -1
+            stream.write(canonical_json(value) + b"\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(temporary, path)
+        temporary.unlink()
+        directory_fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    finally:
+        if fd >= 0:
+            os.close(fd)
+        if temporary is not None:
+            try:
+                temporary.unlink()
+            except FileNotFoundError:
+                pass
+
+
+def record_delivery_diagnostic_evidence() -> dict[str, Any]:
+    value = _load_delivery_diagnostic_input()
+    result = validate_delivery_diagnostic_record(value)
+    _write_delivery_diagnostic(value)
+    return result
+
+
+def validate_delivery_diagnostic_evidence_file() -> dict[str, Any]:
+    path = DELIVERY_DIAGNOSTIC_PATH
+    if path.is_symlink():
+        raise ValidationError("delivery diagnostic evidence is missing or unsafe")
+    fd = -1
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_size < 1
+                or info.st_size > MAX_DELIVERY_DIAGNOSTIC_BYTES
+                or stat.S_IMODE(info.st_mode) != 0o600 or info.st_uid != os.getuid()):
+            raise OSError("unsafe delivery diagnostic file")
+        with os.fdopen(fd, "rb") as stream:
+            fd = -1
+            payload = stream.read(MAX_DELIVERY_DIAGNOSTIC_BYTES + 1)
+        if len(payload) != info.st_size or len(payload) > MAX_DELIVERY_DIAGNOSTIC_BYTES:
+            raise OSError("delivery diagnostic file size changed")
+        value = json.loads(payload.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+        raise ValidationError("delivery diagnostic evidence is unreadable or unsafe") from error
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    return validate_delivery_diagnostic_record(value)
+
+
 def _write_evidence(evidence: dict[str, Any], path: Path = EVIDENCE_PATH) -> None:
     if path in {REPLACEMENT_EVIDENCE_PATH, ATTEMPT3_EVIDENCE_PATH}:
         if path == REPLACEMENT_EVIDENCE_PATH:
@@ -3375,6 +3610,8 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--validate-native-original-recovery-evidence", action="store_true", help="Validate the immutable recovered-original record without promoting it to current-source acceptance")
     group.add_argument("--validate-native-replacement-evidence", action="store_true", help="Validate the saved replacement result offline")
     group.add_argument("--validate-native-attempt-3-evidence", action="store_true", help="Validate the saved attempt-3 result offline")
+    group.add_argument("--record-delivery-diagnostic-evidence", action="store_true", help="Record one sanitized read-only delivery snapshot from stdin")
+    group.add_argument("--validate-delivery-diagnostic-evidence", action="store_true", help="Validate the saved read-only delivery snapshot")
     args = parser.parse_args(argv)
     try:
         if args.preflight:
@@ -3398,6 +3635,10 @@ def main(argv: list[str] | None = None) -> int:
             result = validate_replacement_evidence_file()
         elif args.validate_native_attempt_3_evidence:
             result = validate_attempt3_evidence_file()
+        elif args.record_delivery_diagnostic_evidence:
+            result = record_delivery_diagnostic_evidence()
+        elif args.validate_delivery_diagnostic_evidence:
+            result = validate_delivery_diagnostic_evidence_file()
         elif args.validate_native_original_recovery_evidence:
             result = validate_replacement_evidence_file(
                 ORIGINAL_RECOVERY_EVIDENCE_PATH, allow_historical_source=True,
