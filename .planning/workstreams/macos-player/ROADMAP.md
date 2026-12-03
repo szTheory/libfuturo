@@ -50,22 +50,18 @@ Plans:
   2. The desktop's real picker can open, cancel, retry, and quit while the event loop remains responsive and callback-owned path data stays valid.
   3. The selected A78 and DMG sample format, rate, and channel layout pass through the candidate audio stream; device-unavailable/loss cases report degraded behavior without claiming physical audibility.
   4. A bounded decision record selects SDL 3.4.20 only if all required native paths pass; otherwise it records the failing contract and a narrowly scoped alternative or blocker without adding an unqualified dependency.
-**Plans**: 6 plans. Three have execution summaries and are closed as history. The three remaining plans start with local validation and use existing read permissions only. A missing required signal stops the sequence before any send. Only the exact reviewed operation can reach the separate approval gate.
+**Plans**: Six plan files are retained. 08-01 has its completed summary; 08-02 and 08-03 are retired after their one-send attempts ended blocked, with summaries and evidence preserved unchanged. Active Plans 08-04–08-06 start with local validation and use existing read permissions only. A missing required signal stops the sequence before any send. Only the exact reviewed operation can reach the separate approval gate. See the [plan retirement record](phases/08-ubuntu-window-picker-audio-feasibility/08-RETIREMENT.md).
 Plans:
 **Wave 1**
 - [x] 08-01-PLAN.md — Historical, recorded the time-bound desktop readiness snapshot.
-- [x] 08-02-PLAN.md — Historical, recovered attempt 1 and recorded attempt 2's terminal `Failed`/22 at `desktop_session_missing`, before packages or native probes.
-
-**Wave 2** *(blocked on Wave 1 completion)*
-- [x] 08-03-PLAN.md — Historical, verified the approved existing-document update and cleanup. Its sole send returned terminal `Failed`/`-1` without a guest result.
-
-**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 08-02-PLAN.md — Retired after its consumed attempt; the blocked `Failed`/22 result at `desktop_session_missing` remains historical, before packages or native probes.
 - [ ] 08-04-PLAN.md — Validate a separate delivery diagnostic locally, including refusal and redaction checks.
 
-**Wave 4** *(blocked on Wave 3 completion)*
+**Wave 2** *(depends on 08-04)*
+- [x] 08-03-PLAN.md — Retired after its consumed attempt; the terminal `Failed`/`-1` result without a guest result remains historical.
 - [ ] 08-05-PLAN.md — Reconcile the exact invocation and confirm current EC2 health and fresh SSM heartbeat using already-approved read paths. Stop on any missing required signal.
 
-**Wave 5** *(blocked on Wave 4 completion)*
+**Wave 3** *(depends on 08-05 and retains a separate approval gate)*
 - [ ] 08-06-PLAN.md — Review a distinct single fixed attempt if eligible. Run it only after explicit approval and fresh read-only rechecks. Select SDL only from complete native evidence.
 
 **Environment snapshot (2026-12-02; not sufficient for current execution)**: The isolated Ubuntu 24.04 x86_64 VM previously reported compositor/display, session D-Bus, portal backend, audio server, one sink, and a working route. The sole later feasibility invocation found no active graphical user session. These readiness observations are time-bound; the native desktop criteria remain untested. Docker, Xvfb, headless, browser, and emulated results still do not satisfy them.
