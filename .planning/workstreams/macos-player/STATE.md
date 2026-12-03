@@ -6,10 +6,10 @@ current_phase: 8
 current_phase_name: Ubuntu Window, Picker, and Audio Feasibility
 current_plan: 08-03
 status: Blocked after the sole Phase 8 Plan 08-03 SSM send returned Failed/-1 without a guest result
-stopped_at: Plan 08-03 recorded a terminal SSM Failed/-1 result with no guest output; its one-send scope is consumed.
-last_updated: "2026-12-03T21:19:36.881Z"
+stopped_at: Phase 8 context gathered; bounded delivery-diagnosis plan next
+last_updated: "2026-12-03T21:53:37.118Z"
 last_activity: 2026-12-03
-state_head: 013b5021d106d5a2fd9f202c8c52bdb01a0b91f8
+state_head: 7f1c0f1170c80905cdaa0f02d76e36fac8754c48
 progress:
   total_phases: 4
   completed_phases: 1
@@ -47,7 +47,7 @@ Plan: 08-03 of 3 (executed; blocked outcome)
 Status: One approved send returned Failed/-1 without a guest result; the one-send scope is consumed
 Last activity: 2026-12-03
 Owner direction (2026-11-29, refined 2026-12-02): Keep one VM running through the entire Phase 8 validation with no automatic guest shutdown or account-side expiry; explicitly terminate and verify cleanup only after all checks complete. Do not terminate/recreate for ordinary diagnostics. Do not repeat sign-in without local evidence. Keep least privilege, no public ingress/SSH, and keep all AWS identifiers, credentials, challenge material, and raw output out of this repository.
-Next action: Review a new bounded Phase 8 delivery/session-recovery scope with `$gsd-discuss-phase 8 --ws macos-player`. The assistant can prepare that plan and its local checks; the maintainer's explicit approval is required only before a new live SSM/guest operation. No sign-in, browser, Chrome, GUI, or manual workstation action is needed for planning.
+Next action: Replan Phase 8 from the updated context. Start with read-only delivery diagnosis using only permissions already present; require the exact attempt-3 invocation details, passing EC2 health, and a fresh SSM heartbeat when already authorized. Use sanitized EC2 console markers only if `ec2:GetConsoleOutput` is already in the active policy. If a required signal is missing or ambiguous, stop without adding IAM access or sending SSM. A new fixed same-VM attempt may be prepared only behind these gates and independent review; the maintainer's explicit approval is required before dispatch. No sign-in, browser, Chrome, GUI, or manual workstation action is needed for planning.
 
 
 ## Progress
@@ -70,11 +70,11 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Session Continuity
 
-**Last session:** 2026-12-03T21:18:49.481Z
-**Stopped At:** Plan 08-03 recorded a terminal SSM Failed/-1 result with no guest output; its one-send scope is consumed.
-**Resume File:** .planning/workstreams/macos-player/ROADMAP.md
+**Last session:** 2026-12-03T21:53:36.744Z
+**Stopped At:** Phase 8 context gathered; bounded delivery-diagnosis plan next
+**Resume File:** .planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility/08-CONTEXT.md
 **Next actor:** Assistant prepares the next reviewed Phase 8 scope. the maintainer acts only at the final approval gate for any new live SSM/guest operation.
-**Next command after context reset:** `$gsd-discuss-phase 8 --ws macos-player` — review the SSM delivery failure and shape a fixed same-VM recovery proposal. This command does not run a guest operation.
+**Next command after context reset:** `$gsd-plan-phase 8 --ws macos-player` — use the updated context to prepare a bounded read-only delivery diagnosis and a possible gated same-VM attempt. Prior plans and attempt records remain historical evidence; planning will not run a guest operation.
 
 ## Decisions
 
