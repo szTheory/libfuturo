@@ -3353,7 +3353,7 @@ def validate_delivery_diagnostic_record(value: Any) -> dict[str, Any]:
         "console", record["console"], {"state", "buffer_observed_at", "marker"},
     )
     for name, observation in (("invocation", invocation), ("ec2", ec2), ("heartbeat", heartbeat)):
-        if observation["state"] not in OBSERVATION_STATES:
+        if type(observation["state"]) is not str or observation["state"] not in OBSERVATION_STATES:
             raise ValidationError(f"delivery diagnostic {name}.state is invalid")
 
     for field in ("status", "status_details"):
@@ -3371,7 +3371,7 @@ def validate_delivery_diagnostic_record(value: Any) -> dict[str, Any]:
         if ping_at > observed_at:
             raise ValidationError("delivery diagnostic heartbeat.last_ping_at is in the future")
     console_states = {"not_observed", "unavailable", "denied", "not_permitted", "inconclusive", "verified"}
-    if console["state"] not in console_states:
+    if type(console["state"]) is not str or console["state"] not in console_states:
         raise ValidationError("delivery diagnostic console.state is invalid")
     console_at = _nullable_string(console["buffer_observed_at"], "console.buffer_observed_at")
     console_marker = console["marker"]
@@ -3384,7 +3384,7 @@ def validate_delivery_diagnostic_record(value: Any) -> dict[str, Any]:
         phase = console_marker["phase"]
         marker_state = console_marker["state"]
         exit_code = console_marker["exit"]
-        if phase not in CONSOLE_PHASES or type(marker_state) is not str:
+        if type(phase) is not str or phase not in CONSOLE_PHASES or type(marker_state) is not str:
             raise ValidationError("delivery diagnostic console.marker is invalid")
         if phase in {"apt_update", "dcv_install"}:
             valid_marker = (
@@ -3409,7 +3409,7 @@ def validate_delivery_diagnostic_record(value: Any) -> dict[str, Any]:
         raise ValidationError("delivery diagnostic cannot claim a send")
     if record["candidate_selected"] is not False:
         raise ValidationError("delivery diagnostic cannot select a candidate")
-    if record["outcome"] not in {"eligible", "blocked"}:
+    if type(record["outcome"]) is not str or record["outcome"] not in {"eligible", "blocked"}:
         raise ValidationError("delivery diagnostic outcome is invalid")
     blocker = _delivery_diagnostic_blocker(observed_at, invocation, ec2, heartbeat, pinned_attempt3)
     outcome = "blocked" if blocker is not None else "eligible"
