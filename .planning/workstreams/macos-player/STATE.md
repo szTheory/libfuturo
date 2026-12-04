@@ -4,17 +4,17 @@ milestone: v1.3
 milestone_name: Linux Profile-Aware Reference Host
 current_phase: 8
 current_phase_name: Ubuntu Window, Picker, and Audio Feasibility
-current_plan: 08-04
+current_plan: 5
 status: In Progress; Plans 08-04–08-06 are reviewed, with native qualification still gated on read-only delivery signals and a separate approval before any new send
-stopped_at: Phase 8 plans reviewed; execute 08-04 next
-last_updated: "2026-12-03T23:26:08.613Z"
+stopped_at: Completed 08-04 offline delivery diagnosis
+last_updated: "2026-12-04T00:12:58.890Z"
 last_activity: 2026-12-03
-state_head: 66da6e3063dddb17515eb9a321a64e4872a4930c
+state_head: 00070a15839691de2968605d361737e469b34f13
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 8
-  completed_plans: 5
+  total_plans: 6
+  completed_plans: 4
   percent: 25
 ---
 
@@ -30,6 +30,9 @@ See [project context](../../PROJECT.md), the [v1.3 milestone context](MILESTONE-
 Keep AWS identifiers, account details, credentials, raw output, and certificate fingerprints out of this repository. See [08-TARGET-ACQUISITION.md](phases/08-ubuntu-window-picker-audio-feasibility/08-TARGET-ACQUISITION.md) and [AMI bootstrap research](phases/08-ubuntu-window-picker-audio-feasibility/08-AMI-BOOTSTRAP-RESEARCH.md).
 
 ## Current Position
+
+Current Plan: 5
+Total Plans in Phase: 6
 
 **Historical Phase 8 readiness and deployment checkpoint (2026-12-02):** Admin SSO was restored, readiness recorded the active compositor/session services and audio route, and the fixed feasibility document plus original-VM policy passed prior private readback. The 14-package allowlist was authorized inside one bounded feasibility invocation using existing package indexes only. That readiness snapshot did not guarantee an unlocked session at invocation time. Keep the VM and its state; no current guest operation is running.
 
@@ -47,19 +50,19 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 
 **Historical November 30 no-login stop (superseded for the authorized fixed-stack deployment):** The earlier DryRun still denies authorization without an explicit-deny marker, and its reviewed Allow statement matches; the effective-policy cause remains unknown. The exact-role SDK read timed out before a service response, and the corrected refresh-enabled CLI read stopped at SSO refresh with `invalid-request`. The no-refresh split-decoder route stopped at `sso.token` with `credentials-unavailable`, before role credentials, DryRun, or decode. Do not change policy or use the older policy-mutating decoder path. Preserve the no-login stop; once the maintainer explicitly chooses to restore identity, repeat the same no-write diagnostic. Do not launch a VM until the denial is concrete and reviewed.
 Phase: 8 (Ubuntu Window, Picker, and Audio Feasibility) — IN PROGRESS
-Plan: 08-04 of 6 (next; prior 3 execution plans are closed history)
-Status: Plan 08-03's send is consumed. Offline delivery diagnostics and current read-only signal checks are planned; native behavior remains unqualified.
+Plan: 08-05 of 6 (next; read-only diagnosis after offline validation)
+Status: Plan 08-04's offline diagnostic checks pass. Current EC2/SSM delivery signals remain unverified; native behavior remains unqualified.
 Last activity: 2026-12-03
 Owner direction (2026-11-29, refined 2026-12-02): Keep one VM running through the entire Phase 8 validation with no automatic guest shutdown or account-side expiry; explicitly terminate and verify cleanup only after all checks complete. Do not terminate/recreate for ordinary diagnostics. Do not repeat sign-in without local evidence. Keep least privilege, no public ingress/SSH, and keep all AWS identifiers, credentials, challenge material, and raw output out of this repository.
-Next action: Execute Plan 08-04's offline delivery-diagnostic implementation and validation, then perform Plan 08-05's read-only diagnosis only through existing tracked, reviewed routes and permissions. Require exact attempt-3 details, passing EC2 health, and a fresh SSM heartbeat; use sanitized console markers only if already authorized. If a required signal is unavailable or ambiguous, stop without IAM changes or SSM dispatch. Plan 08-06 may reach its final approval checkpoint only after all gates and independent review pass; the maintainer's explicit approval is still required before a new send. No sign-in, browser, Chrome, GUI, or manual workstation action is needed.
+Next action: Execute Plan 08-05's bounded read-only diagnosis only through existing tracked, reviewed routes and permissions. Require exact attempt-3 details, passing EC2 health, and a fresh SSM heartbeat; use sanitized console markers only if already authorized. If a required signal is unavailable or ambiguous, stop without IAM changes or SSM dispatch. Plan 08-06 may reach its final approval checkpoint only after all gates and independent review pass; the maintainer's explicit approval is still required before a new send. No sign-in, browser, Chrome, GUI, or manual workstation action is needed.
 
 
 ## Progress
 
 **Progress:** [███░░░░░░░] 25%
 **Phases Complete:** 1 of 4
-**Plans Complete:** 5 of 8 unique plan summaries (Phase 7: 2; Phase 8: 3 historical execution plans).
-**Current Plan:** 08-04
+**Plans Complete:** 4 of 6 active plan summaries (Phase 7: 2; Phase 8: 08-01 and 08-04). Retired attempts 08-02 and 08-03 remain historical evidence, not live plans.
+**Active Plan:** 08-05
 
 ## Performance Metrics
 
@@ -71,12 +74,13 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 | Phase 5 P1 | 46min | 2 tasks | 8 files |
 | Phase 5 P2 | 17min | 2 tasks | 9 files |
 | Phase 5 P3 | 20min | 2 tasks | 8 files |
+| Phase 08 P04 | 21min | 2 tasks | 2 files |
 
 ## Session Continuity
 
-**Last session:** 2026-12-03T23:26:08.338Z
-**Stopped At:** Phase 8 plans reviewed; execute 08-04 next
-**Resume File:** .planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility/08-04-PLAN.md
+**Last session:** 2026-12-04T00:10:57.235Z
+**Stopped At:** Completed 08-04 offline delivery diagnosis
+**Resume File:** .planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility/08-05-PLAN.md
 **Next actor:** Assistant prepares the next reviewed Phase 8 scope. the maintainer acts only at the final approval gate for any new live SSM/guest operation.
 **Next command after context reset:** `$gsd-execute-phase 8 --ws macos-player` — execute offline diagnostics first, then use only existing read-only cloud routes; any unavailable required signal stops before a send. Any later send remains separately approval-gated.
 
@@ -99,6 +103,8 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - [Phase 01-product-a78-playback-app]: Bundle only an explicit list of project, core, and palette notices; keep generated diagnostic content in build output.
 - [Phase 01-product-a78-playback-app]: Describe release signing, notarization, and Applications installation as pending release gates without exposing workflow phase labels in user documentation.
 - [Phase 8]: The v2-to-v3 content update and sole attempt-3 SSM send are consumed; response -1 with no guest output leaves Phase 8 blocked, and this plan must not retry. — The exact reservation readback and validated evidence record send_count=1, terminal Failed/-1, and no guest result. Any further guest operation requires a separately reviewed scope and explicit authorization.
+- [Phase 08]: The delivery diagnosis is a timestamped observation snapshot and cannot authorize or dispatch a later send.
+- [Phase 08]: Optional console markers remain sanitized and non-authorizing; unavailable or ambiguous reads cannot replace the heartbeat gate.
 
 ## Verified Evidence and Remaining Gates
 
