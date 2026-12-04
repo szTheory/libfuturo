@@ -2,9 +2,9 @@
 
 > **Audit trail only.** Decisions are recorded in `08-CONTEXT.md`.
 
-**Date:** 2026-11-21; updated 2026-12-03
+**Date:** 2026-11-21; updated 2026-12-04
 **Phase:** 08-ubuntu-window-picker-audio-feasibility
-**Areas discussed:** target/evidence boundary, candidate backend, native desktop feasibility, SSM delivery diagnosis
+**Areas discussed:** target/evidence boundary, candidate backend, native desktop feasibility, SSM delivery diagnosis, response to impaired VM health
 
 ---
 
@@ -78,6 +78,20 @@ the maintainer authorized installing only missing Ubuntu prerequisites within th
 **User's choices:** Use existing permissions only; include console markers only when the permission is already active, with filtering; require all available health signals and stop if SSM heartbeat is unavailable; prepare one further fixed same-VM attempt behind the read-only gates and independent review, with explicit approval still required before dispatch.
 
 **Notes:** Attempt 3's existing exact terminal result is `Failed`/`-1`, `send_count=1`, with no guest result. The prior attempt and evidence remain immutable. The next plan must preserve the 14-package allowlist and the original VM, add no IAM action, and make no SSM send until the exact read-only gates pass and the user approves the concrete operation. If an existing permission or status is absent, stale, or ambiguous, stop before sending.
+
+## Read-only diagnostic continuation — 2026-12-04
+
+the maintainer clarified that repeated reads through already approved permissions do not need another approval. Use the fixed Phase 8 attempt-3 and VM bindings, collect invocation, EC2 lifecycle/health, and SSM heartbeat as independent signals, preserve valid allowlisted non-`ok` EC2 statuses, and repeat only signals whose state is transient or unavailable when another observation could resolve it. D8-08 supersedes D8-07's one-corrected-read stop. It does not authorize a new IAM action, console-output read without confirmed existing permission, guest command/send, attempt-4 reservation, SSH, GUI, guest-state mutation, or VM lifecycle change. See D8-08 in `08-CONTEXT.md`.
+
+## Response to impaired VM health — 2026-12-04
+
+| Option | Description | Selected |
+|--------|-------------|----------|
+| Keep the current read-only stop | Leave the original VM untouched; resume only after a useful fresh read shows both EC2 health checks `ok` and a fresh SSM `Online` heartbeat. | ✓ |
+| Prepare a same-VM recovery action | Add a separately reviewed recovery operation, such as a reboot, which would interrupt the guest and require new permission and later explicit approval. | |
+
+**User's choice:** Keep the current read-only stop.
+**Notes:** The two 08-08 snapshots both show the instance running, system status `ok`, instance status `impaired`, and SSM heartbeat `ConnectionLost` with a stale last ping. Do not add a VM or guest recovery operation, new permission, attempt-4 reservation, or polling loop. Attempt 4 remains separately gated; no recovery or qualification is claimed.
 
 ## the agent's Discretion
 
