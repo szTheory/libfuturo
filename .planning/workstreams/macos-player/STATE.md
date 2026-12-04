@@ -7,9 +7,9 @@ current_phase_name: Ubuntu Window, Picker, and Audio Feasibility
 current_plan: 5
 status: In Progress; Plans 08-04–08-06 are reviewed, with native qualification still gated on read-only delivery signals and a separate approval before any new send
 stopped_at: Completed 08-04 offline delivery diagnosis
-last_updated: "2026-12-04T00:12:58.890Z"
+last_updated: "2026-12-04T00:33:56.000Z"
 last_activity: 2026-12-03
-state_head: 00070a15839691de2968605d361737e469b34f13
+state_head: 1ccc503dc4fdb21cffbc13e80dff48ed56d43306
 progress:
   total_phases: 4
   completed_phases: 1
@@ -46,6 +46,8 @@ Total Plans in Phase: 6
 
 **Phase 8 plan graph repair (2026-12-03):** GSD correctly treated blocked summaries for the already-consumed 08-02/08-03 attempts as non-completion records, which left 08-04 not ready. Those two plans are now marked `status: superseded`; their blocked summaries and attempt evidence remain unchanged and hash-pinned in the [retirement record](phases/08-ubuntu-window-picker-audio-feasibility/08-RETIREMENT.md). The active graph is 08-04 → 08-05 → 08-06, with the separate explicit approval before any future send unchanged. This graph repair made no cloud or guest request.
 
+**Phase 8 Plan 08-04 code review follow-up (2026-12-04):** An independent review found that unhashable JSON field values could produce a traceback. Commit `1ccc503` adds exact string guards and CLI refusal cases; all 14 offline tests, preflight, and attempt-3 validation pass. See the [code review](phases/08-ubuntu-window-picker-audio-feasibility/08-04-CODE-REVIEW.md), [fix report](phases/08-ubuntu-window-picker-audio-feasibility/08-04-REVIEW-FIX.md), and [updated Plan 08-04 summary](phases/08-ubuntu-window-picker-audio-feasibility/08-04-SUMMARY.md). No AWS, SSM, guest, or GUI operation occurred. Plan 08-05 remains next.
+
 **Historical launch diagnostic (2026-11-30):** The filtered authorization decode succeeded. It reports `allowed=no`, `explicit_deny=no`, action `ec2:RunInstances`, and resource type `ec2:instance`. The launch-template context and `IsLaunchTemplateResource=true` condition matched, and the exact reviewed `RunInstances` Allow statement matched as a whole. This excludes that statement's action/resource/condition fields as the explanation, but does not identify another effective-policy layer. The persistent `GetRole` diagnostic passed its focused checker and full offline preflight. An earlier noninteractive SSO refresh succeeded; the SDK GetRole call then timed out before an IAM response, while a TLS-only endpoint probe succeeded. The corrected refresh-enabled CLI path passed offline tests but its single live attempt returned `invalid-request` during SSO refresh, before IAM GetRole. Static request/cache review found no reproducible local mismatch; because the server explanation was discarded, a fresh sign-in may be needed but is not proven necessary. No service-level result has been obtained, so boundary presence remains unknown. No browser login, policy change, or VM operation occurred; VM status is unverified. Temporary SDK and in-memory credential cleanup were verified.
 
 **Historical November 30 no-login stop (superseded for the authorized fixed-stack deployment):** The earlier DryRun still denies authorization without an explicit-deny marker, and its reviewed Allow statement matches; the effective-policy cause remains unknown. The exact-role SDK read timed out before a service response, and the corrected refresh-enabled CLI read stopped at SSO refresh with `invalid-request`. The no-refresh split-decoder route stopped at `sso.token` with `credentials-unavailable`, before role credentials, DryRun, or decode. Do not change policy or use the older policy-mutating decoder path. Preserve the no-login stop; once the maintainer explicitly chooses to restore identity, repeat the same no-write diagnostic. Do not launch a VM until the denial is concrete and reviewed.
@@ -78,10 +80,10 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Session Continuity
 
-**Last session:** 2026-12-04T00:10:57.235Z
+**Last session:** 2026-12-04T00:33:56.000Z
 **Stopped At:** Completed 08-04 offline delivery diagnosis
 **Resume File:** .planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility/08-05-PLAN.md
-**Next actor:** Assistant prepares the next reviewed Phase 8 scope. the maintainer acts only at the final approval gate for any new live SSM/guest operation.
+**Next actor:** Assistant proceeds with Plan 08-05's bounded read-only diagnosis through existing tracked, reviewed routes and permissions. the maintainer acts only at the final approval gate for any new live SSM/guest operation.
 **Next command after context reset:** `$gsd-execute-phase 8 --ws macos-player` — execute offline diagnostics first, then use only existing read-only cloud routes; any unavailable required signal stops before a send. Any later send remains separately approval-gated.
 
 ## Decisions

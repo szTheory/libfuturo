@@ -13,9 +13,9 @@ affects: [08-05-read-only-delivery-diagnosis, 08-06-gated-feasibility-attempt]
 actuals:
   tokens: 12185
   tasks: 2
-  commits: 5
+  commits: 6
 plan_head_before: 2cd6e44aa5b581a099ae0d53ac6ecdf39e5bef1e
-plan_head_after: 00070a15839691de2968605d361737e469b34f13
+plan_head_after: 1ccc503dc4fdb21cffbc13e80dff48ed56d43306
 
 tech-stack:
   added: []
@@ -83,10 +83,11 @@ status: complete
 3. **Task 2 test:** `8c3d7e9` — cover delivery diagnostic refusal controls.
 4. **Task 2 implementation:** `302e335` — add bounded delivery console diagnostics.
 5. **Review fix:** `00070a1` — reject invalid heartbeat times on blocked reads.
+6. **Code review fix:** `1ccc503` — reject unhashable diagnostic fields without tracebacks.
 
 ## Checks Run
 
-- Test command: PYTHONDONTWRITEBYTECODE=1 python3 tests/ubuntu-desktop-feasibility/delivery-diagnostic-test.py — passed all 13 tests, including zero process/network calls, tamper/refusal controls, marker validation, malformed/future timestamp rejection, and historical digest preservation.
+- Test command: PYTHONDONTWRITEBYTECODE=1 python3 tests/ubuntu-desktop-feasibility/delivery-diagnostic-test.py — passed all 14 tests, including zero process/network calls, tamper/refusal controls, marker validation, malformed/future/unhashable field rejection, and historical digest preservation.
 - Preflight command: PYTHONDONTWRITEBYTECODE=1 python3 scripts/check-ubuntu-desktop-feasibility.py --preflight — passed with `aws_called=false`, `network_used=false`, and `gui_launched=false`.
 - Attempt-3 validation command: PYTHONDONTWRITEBYTECODE=1 python3 scripts/check-ubuntu-desktop-feasibility.py --validate-native-attempt-3-evidence — passed; the immutable attempt remains blocked and candidate-unselected.
 - Temporary fixture directories were automatically removed by the tests.
@@ -117,8 +118,16 @@ status: complete
 - **Verification:** Full 13-test offline suite, preflight, and immutable attempt-3 validator passed.
 - **Committed in:** `00070a1`.
 
-**Total deviations:** 2 auto-fixed (Rule 1).
-**Impact on plan:** Both fixes close correctness gaps in the planned offline evidence contract; no live scope was added.
+**3. [Rule 1 - Bug] Reject unhashable JSON classification fields without a traceback**
+- **Found during:** Independent code review on 2026-12-04.
+- **Issue:** Arrays or objects in set-keyed fields raised an uncaught `TypeError` instead of the CLI's fixed blocked response.
+- **Fix:** Require exact string types before set membership and add CLI regressions for arrays and objects across six classification fields.
+- **Files modified:** `scripts/check-ubuntu-desktop-feasibility.py`, `tests/ubuntu-desktop-feasibility/delivery-diagnostic-test.py`.
+- **Verification:** Full 14-test offline suite, preflight, and immutable attempt-3 validator passed.
+- **Committed in:** `1ccc503`.
+
+**Total deviations:** 3 auto-fixed (Rule 1).
+**Impact on plan:** All three fixes close correctness gaps in the planned offline evidence contract; no live scope was added.
 
 ## Issues Encountered
 
@@ -127,6 +136,10 @@ Git required a narrowly scoped permission escalation to update its protected ind
 ## User Setup Required
 
 None. No external service, browser, GUI, or workstation action is required for this plan.
+
+## Post-completion code review follow-up
+
+The independent [code review](08-04-CODE-REVIEW.md) found that malformed unhashable JSON field values could escape the CLI's bounded error handling. This was fixed in `1ccc503`, covered by the 14-test offline suite, and recorded in the [review fix report](08-04-REVIEW-FIX.md). The fix changes only local validation behavior; it adds no cloud or guest operation.
 
 ## Next Phase Readiness
 
@@ -139,5 +152,5 @@ Plan 08-05 can collect only the reviewed read-only delivery signals and feed the
 ## Self-Check: PASSED
 
 - The checker, test file, and summary exist.
-- All five plan commits are ancestors of the current branch.
-- The measured plan commit count is 5; the saved plan head is `00070a15839691de2968605d361737e469b34f13`.
+- All six plan implementation and fix commits are ancestors of the current branch.
+- The measured plan implementation commit count is 6; the saved plan head is `1ccc503dc4fdb21cffbc13e80dff48ed56d43306`.
