@@ -91,7 +91,7 @@ the maintainer clarified that repeated reads through already approved permission
 | Prepare a same-VM recovery action | Add a separately reviewed recovery operation, such as a reboot, which would interrupt the guest and require new permission and later explicit approval. | |
 
 **User's choice:** Keep the current read-only stop.
-**Notes:** The two 08-08 snapshots both show the instance running, system status `ok`, instance status `impaired`, and SSM heartbeat `ConnectionLost` with a stale last ping. Do not add a VM or guest recovery operation, new permission, attempt-4 reservation, or polling loop. Attempt 4 remains separately gated; no recovery or qualification is claimed.
+**Notes:** The two 08-08 snapshots both show the instance running, system status `ok`, instance status `impaired`, and SSM heartbeat `ConnectionLost` with a stale last ping. Do not add a VM or guest recovery operation, new permission, or polling loop. Do not reserve or dispatch attempt 4 while the delivery gates remain blocked; it remains separately gated after fresh eligible evidence and independent review. No recovery or qualification is claimed.
 
 ## the agent's Discretion
 
