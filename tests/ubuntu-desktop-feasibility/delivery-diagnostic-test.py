@@ -391,6 +391,45 @@ class DeliveryDiagnosticRefusalTests(unittest.TestCase):
 
         self._with_checkout(check)
 
+    def test_unhashable_validation_fields_return_fixed_cli_blocker(self) -> None:
+        def check(checkout: Path) -> None:
+            invalid_fields = (
+                (("invocation", "state"), "delivery diagnostic invocation.state is invalid"),
+                (("ec2", "state"), "delivery diagnostic ec2.state is invalid"),
+                (("heartbeat", "state"), "delivery diagnostic heartbeat.state is invalid"),
+                (("console", "state"), "delivery diagnostic console.state is invalid"),
+                (("console", "marker", "phase"), "delivery diagnostic console.marker is invalid"),
+                (("outcome",), "delivery diagnostic outcome is invalid"),
+            )
+            evidence_path = checkout / DIAGNOSTIC_RELATIVE
+            for path, reason in invalid_fields:
+                for invalid_value in ([], {}):
+                    fixture = diagnostic_fixture()
+                    if path == ("console", "marker", "phase"):
+                        fixture["console"] = {
+                            "state": "inconclusive",
+                            "buffer_observed_at": "2026-12-03T22:59:00Z",
+                            "marker": {"phase": "desktop_ready", "state": "ready", "exit": None},
+                        }
+                    target = fixture
+                    for key in path[:-1]:
+                        next_value = target[key]
+                        self.assertIsInstance(next_value, dict)
+                        target = next_value
+                    target[path[-1]] = invalid_value
+
+                    result = run_cli(checkout, "--record-delivery-diagnostic-evidence", fixture)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual(
+                        result.stderr,
+                        json.dumps({"status": "blocked", "reason": reason}, sort_keys=True) + "\n",
+                    )
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertFalse(evidence_path.exists())
+
+        self._with_checkout(check)
+
     def test_required_observation_failures_report_the_first_fixed_blocker(self) -> None:
         def check(checkout: Path) -> None:
             checker = load_checker(checkout)
