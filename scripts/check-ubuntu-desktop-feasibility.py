@@ -59,6 +59,7 @@ ATTEMPT3_EVIDENCE_SCHEMA = "libfuturo.phase8.attempt-3-evidence.v1"
 DELIVERY_DIAGNOSTIC_SCHEMA = "libfuturo.phase8.delivery-diagnostic.v1"
 DELIVERY_DIAGNOSTIC_SHA256 = "9c3bf461f26573ede372ba727d52c6ce3dc06fd67a5a17c8f67bc05531b97433"
 MAX_DELIVERY_DIAGNOSTIC_BYTES = 16 * 1024
+MAX_CONSOLE_MARKER_BUFFER_BYTES = 8 * 1024
 OBSERVATION_STATES = {
     "verified", "not_observed", "unavailable", "denied", "mismatch", "ambiguous", "invalid", "timeout",
 }
@@ -67,6 +68,7 @@ SSM_STATUS_DETAILS = {
     "Failed", "Cancelled", "Undeliverable", "Terminated",
 }
 SSM_NON_EXECUTION_TERMINAL_DETAILS = {"Delivery Timed Out", "Undeliverable"}
+CONSOLE_PHASES = {"apt_update", "dcv_install", "desktop_ready"}
 ORIGINAL_DOCUMENT_SHA256 = "ac796ca34c102ccd3a87e7f7002155cb2b4d5e1c08d6e1fc271312f94110e167"
 MAX_DOCUMENT_BYTES = 51200
 MAX_GUEST_OUTPUT_BYTES = 4096
@@ -3180,18 +3182,122 @@ def _utc_timestamp(value: Any, field: str) -> datetime:
     return parsed
 
 
+def _pinned_attempt3_delivery_facts() -> dict[str, Any]:
+    """Bind the new snapshot to the immutable v3 command result it diagnoses."""
+    result = validate_attempt3_evidence_file()
+    if result != {"status": "blocked", "candidate_selected": False}:
+        raise ValidationError("delivery diagnostic attempt-3 record is not the pinned blocked result")
+    if sha256_file(ATTEMPT3_EVIDENCE_PATH) != DELIVERY_DIAGNOSTIC_SHA256:
+        raise ValidationError("delivery diagnostic attempt-3 record differs from its pinned digest")
+    try:
+        evidence = json.loads(
+            ATTEMPT3_EVIDENCE_PATH.read_text(encoding="utf-8"), object_pairs_hook=_unique_json_object,
+        )
+        envelope = evidence["private_envelope"]
+        if (evidence["schema"] != ATTEMPT3_EVIDENCE_SCHEMA
+                or evidence["attempt_number"] != 3
+                or evidence["send_count"] != 1
+                or evidence["candidate_selected"] is not False
+                or envelope["document_name"] != DOCUMENT_NAME
+                or envelope["document_version"] != 3
+                or envelope["document_hash_type"] != "Sha256"
+                or envelope["document_service_sha256"] != ATTEMPT3_SERVICE_SHA256
+                or envelope["readback_step_name"] != "fixedDesktopSDLFeasibility"
+                or envelope["target_scope"] != "original-desktop-instance"
+                or envelope["dispatch_state"] != "dispatched"
+                or envelope["readback_status"] != "complete"
+                or envelope["terminal_status"] != "Failed"
+                or envelope["guest_response_code"] != -1
+                or envelope["guest_result"] is not None
+                or envelope["send_count"] != 1):
+            raise ValueError("attempt-3 binding")
+    except (OSError, KeyError, TypeError, json.JSONDecodeError, ValueError) as error:
+        raise ValidationError("delivery diagnostic attempt-3 binding is invalid") from error
+    return {
+        "status": envelope["terminal_status"],
+        "response_code": envelope["guest_response_code"],
+        "guest_result": envelope["guest_result"],
+    }
+
+
+def parse_console_marker_buffer(
+    buffer: str | bytes,
+    *,
+    buffer_observed_at: str | None,
+    freshness_proven: bool,
+) -> dict[str, Any]:
+    """Retain at most one exact, sanitized bootstrap marker from a bounded buffer."""
+    if type(freshness_proven) is not bool:
+        raise ValidationError("console marker freshness flag is invalid")
+    observed = None
+    if buffer_observed_at is not None:
+        _utc_timestamp(buffer_observed_at, "console.buffer_observed_at")
+        observed = buffer_observed_at
+
+    try:
+        if type(buffer) is bytes:
+            if len(buffer) > MAX_CONSOLE_MARKER_BUFFER_BYTES:
+                raise ValueError("console marker buffer too large")
+            text = buffer.decode("utf-8", errors="strict")
+        elif type(buffer) is str:
+            encoded = buffer.encode("utf-8", errors="strict")
+            if len(encoded) > MAX_CONSOLE_MARKER_BUFFER_BYTES:
+                raise ValueError("console marker buffer too large")
+            text = buffer
+        else:
+            raise ValueError("console marker buffer is not text")
+    except (UnicodeError, ValueError):
+        return {"state": "inconclusive", "buffer_observed_at": observed, "marker": None}
+
+    marker_lines: list[str] = []
+    malformed_marker = False
+    for line in text.splitlines():
+        if line.startswith("LIBFUTURO_BOOTSTRAP"):
+            marker_lines.append(line)
+            if not line.startswith("LIBFUTURO_BOOTSTRAP "):
+                malformed_marker = True
+
+    marker: dict[str, Any] | None = None
+    if len(marker_lines) == 1 and not malformed_marker:
+        line = marker_lines[0]
+        match = re.fullmatch(
+            r"LIBFUTURO_BOOTSTRAP phase=(apt_update|dcv_install) state=(start|ok|failed)(?: exit=(0|[1-9][0-9]{0,2}))?"
+            r"|LIBFUTURO_BOOTSTRAP phase=(desktop_ready) state=(ready)",
+            line,
+        )
+        if match is not None:
+            if match.group(1) is not None:
+                phase, state, exit_text = match.group(1), match.group(2), match.group(3)
+                exit_code = int(exit_text) if exit_text is not None else None
+                valid = (
+                    (state == "start" and exit_code is None)
+                    or (state == "ok" and exit_code == 0)
+                    or (state == "failed" and exit_code is not None and 1 <= exit_code <= 255)
+                )
+                if valid:
+                    marker = {"phase": phase, "state": state, "exit": exit_code}
+            else:
+                marker = {"phase": match.group(4), "state": match.group(5), "exit": None}
+
+    state = "verified" if marker is not None and freshness_proven and observed is not None else "inconclusive"
+    return {"state": state, "buffer_observed_at": observed, "marker": marker}
+
+
 def _delivery_diagnostic_blocker(
     observed_at: datetime,
     invocation: dict[str, Any],
     ec2: dict[str, Any],
     heartbeat: dict[str, Any],
+    pinned_attempt3: dict[str, Any],
 ) -> str | None:
     if invocation["state"] != "verified":
         return f"invocation.{invocation['state']}"
-    if invocation["status"] != "Failed":
+    if invocation["status"] != pinned_attempt3["status"]:
         return "invocation.status_mismatch"
-    if invocation["response_code"] != -1:
+    if invocation["response_code"] != pinned_attempt3["response_code"]:
         return "invocation.response_code_mismatch"
+    if pinned_attempt3["guest_result"] is not None:
+        return "invocation.guest_result_mismatch"
     details = invocation["status_details"]
     if details not in SSM_STATUS_DETAILS:
         return "invocation.status_details_missing"
@@ -3232,12 +3338,7 @@ def validate_delivery_diagnostic_record(value: Any) -> dict[str, Any]:
     observed_at = _utc_timestamp(record["observed_at"], "observed_at")
     if record["attempt_3_evidence_sha256"] != DELIVERY_DIAGNOSTIC_SHA256:
         raise ValidationError("delivery diagnostic attempt-3 identity is invalid")
-    verify_historical_attempt_records()
-    attempt3 = validate_attempt3_evidence_file()
-    if attempt3 != {"status": "blocked", "candidate_selected": False}:
-        raise ValidationError("delivery diagnostic attempt-3 record is not the pinned blocked result")
-    if sha256_file(ATTEMPT3_EVIDENCE_PATH) != DELIVERY_DIAGNOSTIC_SHA256:
-        raise ValidationError("delivery diagnostic attempt-3 record differs from its pinned digest")
+    pinned_attempt3 = _pinned_attempt3_delivery_facts()
 
     invocation = _diagnostic_object(
         "invocation", record["invocation"], {"state", "status", "status_details", "response_code"},
@@ -3265,10 +3366,40 @@ def validate_delivery_diagnostic_record(value: Any) -> dict[str, Any]:
         ec2[field] = _nullable_string(ec2[field], f"ec2.{field}")
     heartbeat["ping_status"] = _nullable_string(heartbeat["ping_status"], "heartbeat.ping_status")
     heartbeat["last_ping_at"] = _nullable_string(heartbeat["last_ping_at"], "heartbeat.last_ping_at")
-    if console["state"] not in {"not_observed", "unavailable", "denied"}:
+    console_states = {"not_observed", "unavailable", "denied", "not_permitted", "inconclusive", "verified"}
+    if console["state"] not in console_states:
         raise ValidationError("delivery diagnostic console.state is invalid")
-    if console["buffer_observed_at"] is not None or console["marker"] is not None:
-        raise ValidationError("delivery diagnostic console fields are not allowlisted")
+    console_at = _nullable_string(console["buffer_observed_at"], "console.buffer_observed_at")
+    console_marker = console["marker"]
+    if console_at is not None:
+        _utc_timestamp(console_at, "console.buffer_observed_at")
+    if console_marker is not None:
+        console_marker = _diagnostic_object(
+            "console.marker", console_marker, {"phase", "state", "exit"},
+        )
+        phase = console_marker["phase"]
+        marker_state = console_marker["state"]
+        exit_code = console_marker["exit"]
+        if phase not in CONSOLE_PHASES or type(marker_state) is not str:
+            raise ValidationError("delivery diagnostic console.marker is invalid")
+        if phase in {"apt_update", "dcv_install"}:
+            valid_marker = (
+                (marker_state == "start" and exit_code is None)
+                or (marker_state == "ok" and type(exit_code) is int and exit_code == 0)
+                or (marker_state == "failed" and type(exit_code) is int and 1 <= exit_code <= 255)
+            )
+        else:
+            valid_marker = marker_state == "ready" and exit_code is None
+        if not valid_marker:
+            raise ValidationError("delivery diagnostic console.marker is invalid")
+    if console["state"] in {"not_observed", "unavailable", "denied", "not_permitted"}:
+        if console_at is not None or console_marker is not None:
+            raise ValidationError("delivery diagnostic console fields contradict its state")
+    elif console["state"] == "verified":
+        if console_at is None or console_marker is None:
+            raise ValidationError("verified console marker is incomplete")
+    elif console["state"] == "inconclusive":
+        pass
 
     if type(record["send_count"]) is not int or record["send_count"] != 0:
         raise ValidationError("delivery diagnostic cannot claim a send")
@@ -3276,7 +3407,7 @@ def validate_delivery_diagnostic_record(value: Any) -> dict[str, Any]:
         raise ValidationError("delivery diagnostic cannot select a candidate")
     if record["outcome"] not in {"eligible", "blocked"}:
         raise ValidationError("delivery diagnostic outcome is invalid")
-    blocker = _delivery_diagnostic_blocker(observed_at, invocation, ec2, heartbeat)
+    blocker = _delivery_diagnostic_blocker(observed_at, invocation, ec2, heartbeat, pinned_attempt3)
     outcome = "blocked" if blocker is not None else "eligible"
     if record["outcome"] != outcome or record["blocker"] != blocker:
         raise ValidationError("delivery diagnostic outcome contradicts observed fields")
