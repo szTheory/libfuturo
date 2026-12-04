@@ -211,9 +211,8 @@ class DeliveryDiagnosticRefusalTests(unittest.TestCase):
 
             future = copy.deepcopy(exact)
             future["heartbeat"]["last_ping_at"] = "2026-12-03T23:00:00.000001Z"
-            future["outcome"] = "blocked"
-            future["blocker"] = "heartbeat.future"
-            self.assertEqual(checker.validate_delivery_diagnostic_record(future)["blocker"], "heartbeat.future")
+            with self.assertRaises(checker.ValidationError):
+                checker.validate_delivery_diagnostic_record(future)
 
         self._with_checkout(check)
 
@@ -329,6 +328,9 @@ class DeliveryDiagnosticRefusalTests(unittest.TestCase):
 
             absent = parser("ordinary boot text", buffer_observed_at=None, freshness_proven=False)
             self.assertEqual(absent, {"state": "inconclusive", "buffer_observed_at": None, "marker": None})
+            for invalid_buffer in (b"\xff", "x" * (checker.MAX_CONSOLE_MARKER_BUFFER_BYTES + 1), 17):
+                invalid = parser(invalid_buffer, buffer_observed_at=None, freshness_proven=False)
+                self.assertEqual(invalid, {"state": "inconclusive", "buffer_observed_at": None, "marker": None})
 
         self._with_checkout(check)
 
@@ -395,12 +397,14 @@ class DeliveryDiagnosticRefusalTests(unittest.TestCase):
             cases = (
                 ("invocation", "status_details", None, "invocation.status_details_missing"),
                 ("invocation", "status_details", "In Progress", "invocation.status_details_conflict"),
+                ("invocation", "state", "timeout", "invocation.timeout"),
                 ("ec2", "lifecycle", "stopped", "ec2.not_running"),
                 ("ec2", "system_status", "impaired", "ec2.system_status"),
                 ("ec2", "instance_status", "impaired", "ec2.instance_status"),
                 ("heartbeat", "state", "denied", "heartbeat.denied"),
                 ("heartbeat", "state", "not_observed", "heartbeat.not_observed"),
                 ("heartbeat", "ping_status", "Offline", "heartbeat.not_online"),
+                ("heartbeat", "ping_status", "Unknown", "heartbeat.not_online"),
             )
             for section, field, value, expected_blocker in cases:
                 fixture = diagnostic_fixture()
@@ -415,6 +419,31 @@ class DeliveryDiagnosticRefusalTests(unittest.TestCase):
             extra_rows["heartbeat"]["target_rows"] = ["duplicate", "duplicate"]
             with self.assertRaises(checker.ValidationError):
                 checker.validate_delivery_diagnostic_record(extra_rows)
+
+        self._with_checkout(check)
+
+    def test_malformed_or_future_heartbeat_time_is_rejected_even_for_blocked_reads(self) -> None:
+        def check(checkout: Path) -> None:
+            checker = load_checker(checkout)
+            malformed = diagnostic_fixture(heartbeat_state="unavailable")
+            malformed["heartbeat"]["last_ping_at"] = "yesterday-ish"
+            with self.assertRaises(checker.ValidationError):
+                checker.validate_delivery_diagnostic_record(malformed)
+
+            future = diagnostic_fixture(heartbeat_state="unavailable")
+            future["heartbeat"]["last_ping_at"] = "2026-12-03T23:00:00.000001Z"
+            with self.assertRaises(checker.ValidationError):
+                checker.validate_delivery_diagnostic_record(future)
+
+            earlier_gate = diagnostic_fixture(heartbeat_state="unavailable")
+            earlier_gate["invocation"] = {
+                "state": "timeout", "status": None, "status_details": None, "response_code": None,
+            }
+            earlier_gate["heartbeat"]["last_ping_at"] = "2026-12-03T23:00:00.000001Z"
+            earlier_gate["outcome"] = "blocked"
+            earlier_gate["blocker"] = "invocation.timeout"
+            with self.assertRaises(checker.ValidationError):
+                checker.validate_delivery_diagnostic_record(earlier_gate)
 
         self._with_checkout(check)
 
@@ -477,6 +506,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--round-trip", action="store_true", help="Run only the Task 1 round-trip tracer")
     parser.add_argument("--marker-controls", action="store_true", help="Run only the Task 2 marker parser controls")
+    parser.add_argument("--timestamp-controls", action="store_true", help="Run only blocked timestamp refusal controls")
     args = parser.parse_args(argv)
     loader = unittest.TestLoader()
     if args.round_trip:
@@ -487,6 +517,11 @@ def main(argv: list[str] | None = None) -> int:
     elif args.marker_controls:
         suite = loader.loadTestsFromName(
             "test_console_markers_are_exact_allowlisted_and_non_authorizing",
+            DeliveryDiagnosticRefusalTests,
+        )
+    elif args.timestamp_controls:
+        suite = loader.loadTestsFromName(
+            "test_malformed_or_future_heartbeat_time_is_rejected_even_for_blocked_reads",
             DeliveryDiagnosticRefusalTests,
         )
     else:
