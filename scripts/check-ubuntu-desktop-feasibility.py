@@ -3366,6 +3366,10 @@ def validate_delivery_diagnostic_record(value: Any) -> dict[str, Any]:
         ec2[field] = _nullable_string(ec2[field], f"ec2.{field}")
     heartbeat["ping_status"] = _nullable_string(heartbeat["ping_status"], "heartbeat.ping_status")
     heartbeat["last_ping_at"] = _nullable_string(heartbeat["last_ping_at"], "heartbeat.last_ping_at")
+    if heartbeat["last_ping_at"] is not None:
+        ping_at = _utc_timestamp(heartbeat["last_ping_at"], "heartbeat.last_ping_at")
+        if ping_at > observed_at:
+            raise ValidationError("delivery diagnostic heartbeat.last_ping_at is in the future")
     console_states = {"not_observed", "unavailable", "denied", "not_permitted", "inconclusive", "verified"}
     if console["state"] not in console_states:
         raise ValidationError("delivery diagnostic console.state is invalid")
