@@ -26,8 +26,8 @@
   ],
   "next": {
     "command": "$gsd-resume-work",
-    "label": "Resume after delivery health changes",
-    "reason": "Plan 08-06 remains gated: the preserved snapshots show impaired instance health and a stale SSM heartbeat. Do not poll, alter the VM, or execute the plan. Revisit only after a concrete external health change makes one fresh read useful; execute only if its immutable follow-up-02 passes every D8-09 condition."
+    "label": "Resolve Phase 8 delivery health gate",
+    "reason": "The latest fixed read (2026-12-04T16:47:27Z) still shows impaired EC2 instance health and stale SSM ConnectionLost. D8-09 prohibits reboot, guest repair, new IAM permission, and attempt-4 dispatch. The maintainer must decide whether to authorize one same-VM recovery and verification. If recovery is declined, leave the phase blocked; if authorized, require fresh eligible signals, independent review, and the separate approval before attempt 4."
   },
-  "updated_at": "2026-12-04T16:16:27.573Z"
+  "updated_at": "2026-12-04T16:54:53Z"
 }

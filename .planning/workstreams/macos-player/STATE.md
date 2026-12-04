@@ -2,14 +2,15 @@
 gsd_state_version: "1.0"
 milestone: v1.3
 milestone_name: Linux Profile-Aware Reference Host
-current_phase: 8
+current_phase: 08
 current_phase_name: Ubuntu Window, Picker, and Audio Feasibility
 current_plan: 7
-status: In Progress; Plan 08-08 is complete with two reviewed blocked zero-send diagnostic snapshots; Plan 08-06 remains gated on eligible health observations and its separate approval
-stopped_at: Phase 8 context gathered
-last_updated: "2026-12-04T14:45:14.347Z"
+status: In Progress but blocked; Plan 08-08 has three reviewed blocked zero-send diagnostic snapshots; Plan 08-06 remains gated on eligible health observations and its separate approval
+stopped_at: Phase 8 delivery recovery decision
+last_updated: "2026-12-04T16:54:53Z"
 last_activity: 2026-12-04
-state_head: 4d25e80f059d6dfe0a1c5333caf212863a0ffecc
+last_activity_desc: Phase 08 delivery diagnosis still blocked
+state_head: 5c23be1694aa120bf236690fafe4af303a689be0
 progress:
   total_phases: 4
   completed_phases: 1
@@ -32,7 +33,7 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 ## Current Position
 
 Current Plan: 7
-Total Plans in Phase: 7
+Total Plans in Phase: 5
 
 **Historical Phase 8 readiness and deployment checkpoint (2026-12-02):** Admin SSO was restored, readiness recorded the active compositor/session services and audio route, and the fixed feasibility document plus original-VM policy passed prior private readback. The 14-package allowlist was authorized inside one bounded feasibility invocation using existing package indexes only. That readiness snapshot did not guarantee an unlocked session at invocation time. Keep the VM and its state; no current guest operation is running.
 
@@ -55,12 +56,12 @@ Total Plans in Phase: 7
 **Historical launch diagnostic (2026-11-30):** The filtered authorization decode succeeded. It reports `allowed=no`, `explicit_deny=no`, action `ec2:RunInstances`, and resource type `ec2:instance`. The launch-template context and `IsLaunchTemplateResource=true` condition matched, and the exact reviewed `RunInstances` Allow statement matched as a whole. This excludes that statement's action/resource/condition fields as the explanation, but does not identify another effective-policy layer. The persistent `GetRole` diagnostic passed its focused checker and full offline preflight. An earlier noninteractive SSO refresh succeeded; the SDK GetRole call then timed out before an IAM response, while a TLS-only endpoint probe succeeded. The corrected refresh-enabled CLI path passed offline tests but its single live attempt returned `invalid-request` during SSO refresh, before IAM GetRole. Static request/cache review found no reproducible local mismatch; because the server explanation was discarded, a fresh sign-in may be needed but is not proven necessary. No service-level result has been obtained, so boundary presence remains unknown. No browser login, policy change, or VM operation occurred; VM status is unverified. Temporary SDK and in-memory credential cleanup were verified.
 
 **Historical November 30 no-login stop (superseded for the authorized fixed-stack deployment):** The earlier DryRun still denies authorization without an explicit-deny marker, and its reviewed Allow statement matches; the effective-policy cause remains unknown. The exact-role SDK read timed out before a service response, and the corrected refresh-enabled CLI read stopped at SSO refresh with `invalid-request`. The no-refresh split-decoder route stopped at `sso.token` with `credentials-unavailable`, before role credentials, DryRun, or decode. Do not change policy or use the older policy-mutating decoder path. Preserve the no-login stop; once the maintainer explicitly chooses to restore identity, repeat the same no-write diagnostic. Do not launch a VM until the denial is concrete and reviewed.
-Phase: 8 (Ubuntu Window, Picker, and Audio Feasibility) — IN PROGRESS; native checks remain gated
+Phase: 08 (Ubuntu Window, Picker, and Audio Feasibility) — BLOCKED on same-VM delivery health
 Plan: 08-08 complete; 08-06 remains the next gated plan
-Status: Plan 08-05 and the Plan 08-07 snapshots are preserved. The approved invocation-read policy is installed on the existing machine role. Plan 08-08's base and follow-up snapshots independently observed the pinned invocation, EC2 lifecycle and health, and managed-node heartbeat; both remain blocked on impaired instance health and stale `ConnectionLost`, with zero sends. The local and private offline suites, Phase 8 preflight, historical validators, and independent review passed. No guest command or GUI action occurred. Native behavior remains unqualified.
-Last activity: 2026-12-04
+Status: Plan 08-05 and the Plan 08-07 snapshots are preserved. The approved invocation-read policy is installed on the existing machine role. Plan 08-08's base and two follow-up snapshots independently observed the pinned invocation, EC2 lifecycle and health, and managed-node heartbeat; all remain blocked on impaired instance health and stale `ConnectionLost`, with zero sends. The local and private offline suites, Phase 8 preflight, historical validators, and independent review passed. No guest command, reboot, or GUI action occurred. Native behavior remains unqualified.
+Last activity: 2026-12-04 — Phase 08 planning complete
 Owner direction (2026-11-29, refined 2026-12-02): Keep one VM running through the entire Phase 8 validation with no automatic guest shutdown or account-side expiry; explicitly terminate and verify cleanup only after all checks complete. Do not terminate/recreate for ordinary diagnostics. Do not repeat sign-in without local evidence. Keep least privilege, no public ingress/SSH, and keep all AWS identifiers, credentials, challenge material, and raw output out of this repository.
-Next action: No further D8-08 reads are planned; both snapshots remain blocked on impaired EC2 instance health and a stale `ConnectionLost` heartbeat. Plan 08-06 must not start unless a future fresh diagnostic is eligible, then it still requires its independent review and explicit operation approval. Do not make another AWS call or guest/VM operation under this completed plan. Keep SDL unselected and Phases 9/10 gated until native acceptance passes.
+Next action: A user-requested fixed read on 2026-12-04 confirmed the same blocker. D8-09 still prohibits reboot, guest repair, new IAM permission, or attempt-4 dispatch. The maintainer must decide whether to authorize a narrowly scoped same-VM recovery (one reboot and one health verification; add the exact instance-scoped IAM action only if the existing role lacks it). If recovery is declined, keep the VM untouched and the phase blocked. After recovery, require fresh eligible signals, independent review, and the existing separate approval before any attempt-4 guest command. Keep SDL unselected and Phases 9/10 gated until native acceptance passes.
 
 
 ## Progress
