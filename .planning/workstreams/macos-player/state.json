@@ -26,8 +26,8 @@
   ],
   "next": {
     "command": "$gsd-discuss-phase 8 --ws macos-player",
-    "label": "Scope a tracked read-only route",
-    "reason": "Plan 08-05 halted because no tracked reviewed route can read delivery signals under existing permissions. Keep IAM unchanged and resume 08-05 only after a reviewed route exists."
+    "label": "Resolve invocation-read permission gate",
+    "reason": "The approved adapter must use existing permissions, but the untracked local policy source omits ssm:GetCommandInvocation and effective permissions are unknown. Keep IAM unchanged and do not probe AWS; revisit the permission boundary before resuming Phase 8."
   },
-  "updated_at": "2026-12-04T00:50:42Z"
+  "updated_at": "2026-12-04T01:05:18Z"
 }

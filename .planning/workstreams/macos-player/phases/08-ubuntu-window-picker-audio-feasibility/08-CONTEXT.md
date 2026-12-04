@@ -1,7 +1,7 @@
 # Phase 8: Ubuntu Window, Picker, and Audio Feasibility - Context
 
-**Gathered:** 2026-11-21; scope amendments 2026-12-02 and 2026-12-03; delivery recovery updated 2026-12-03
-**Status:** Delivery-diagnosis decisions captured; Plan 08-05 halted because no tracked read-only route was available; Plan 08-06 and later phases remain gated
+**Gathered:** 2026-11-21; scope amendments 2026-12-02 and 2026-12-03; delivery recovery updated 2026-12-04
+**Status:** Delivery-diagnosis decisions captured; Plan 08-05 halted because no tracked read-only route was available; an adapter is authorized only within current permissions, which remain unverified; Plan 08-06 and later phases remain gated
 
 <domain>
 ## Phase Boundary
@@ -98,6 +98,8 @@ No new IAM action, general shell, caller-controlled command/arguments, SSH, publ
 - **D8-03:** Use EC2 console output only if `ec2:GetConsoleOutput` is already present in the active approved policy. Treat it as supplementary, buffered evidence; extract only validated fixed bootstrap marker fields in memory, never persist or log the raw buffer, and treat absent markers as inconclusive. The marker path is documented in [08-CONSOLE-DIAGNOSTIC-RESEARCH.md](08-CONSOLE-DIAGNOSTIC-RESEARCH.md).
 
 - **D8-04:** A later fixed guest attempt is eligible only after every available read-only signal is complete and consistent: exact prior invocation details, a running EC2 instance with both status checks passing, and a fresh SSM `PingStatus=Online`/last ping within five minutes when already permitted. Missing, stale, ambiguous, or unavailable evidence stops the plan without a send; console markers cannot substitute for an SSM heartbeat. The refreshed plan may prepare one additional fixed feasibility attempt on the same original VM, with its own durable one-shot reservation, but dispatch still requires completed local preflight and independent review followed by the maintainer's explicit approval. Any post-reservation failure, ambiguity, timeout, or missing terminal result consumes that one opportunity. No new IAM permission, package, guest capability, document update, general shell, SSH, public ingress, service restart, reboot, VM replacement, or GUI interaction is authorized by this amendment.
+
+- **D8-05 (2026-12-04):** the maintainer authorized a tracked, fixed read-only delivery adapter in the private AWS tooling repository only if it uses permissions already approved. No IAM change or cloud request is authorized by this adapter decision. The untracked local policy source inspected during follow-up does not list `ssm:GetCommandInvocation`, and does not prove effective permissions; therefore no adapter or AWS read was attempted. AWS's [Systems Manager service authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_ssm.html) lists no resource type for `GetCommandInvocation`; if the current identity lacks the action, adding it would require `Resource: "*"`, which is outside the existing-permissions decision. Keep Phase 8 stopped unless an already-approved grant is established or the maintainer separately changes that boundary.
 
 </decisions>
 

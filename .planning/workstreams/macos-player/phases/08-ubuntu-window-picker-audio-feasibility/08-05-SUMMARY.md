@@ -61,7 +61,14 @@ status: halted
 
 ## Resume condition
 
-Resume only after a tracked, reviewed read-only route using already-approved permissions is available for the required delivery signals. The active decision excludes IAM expansion, so a missing permission remains a blocker. Any later guest operation retains its separate review and explicit approval gate.
+Resume only after a tracked, reviewed read-only route and proof of its existing permissions are available for the required delivery signals. the maintainer authorized such an adapter only within the current permission boundary. The untracked local provisioner policy source inspected during follow-up does not list `ssm:GetCommandInvocation`, and does not establish the effective policy; no adapter was written and no API request was made. AWS lists no resource type for this action, so a new grant would require `Resource: "*"` ([Systems Manager service authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_ssm.html)); that remains outside the approved scope. Any later guest operation retains its separate review and explicit approval gate.
+
+## Follow-on authorization and permission gate
+
+- the maintainer approved a separate tracked delivery adapter, restricted to already-approved permissions.
+- The local permission source is untracked and omits the required exact invocation read action. It is not evidence of effective permission, so the adapter cannot safely be exercised or declared usable.
+- No helper source was changed, no AWS request was made, and no IAM or guest state was changed.
+- To continue under the current boundary, a reviewed source must establish that the exact invocation read is already permitted. Otherwise the phase remains stopped; changing IAM needs a separate scope decision.
 
 ## Checks
 

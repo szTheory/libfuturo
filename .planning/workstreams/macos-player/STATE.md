@@ -56,7 +56,7 @@ Plan: 08-05 of 6 (halted before cloud access)
 Status: The sanitized delivery record validates as blocked because no tracked, reviewed read-only invocation route could be proven. No AWS call, guest send, or GUI action occurred. Native behavior remains unqualified.
 Last activity: 2026-12-04
 Owner direction (2026-11-29, refined 2026-12-02): Keep one VM running through the entire Phase 8 validation with no automatic guest shutdown or account-side expiry; explicitly terminate and verify cleanup only after all checks complete. Do not terminate/recreate for ordinary diagnostics. Do not repeat sign-in without local evidence. Keep least privilege, no public ingress/SSH, and keep all AWS identifiers, credentials, challenge material, and raw output out of this repository.
-Next action: Establish a tracked, reviewed read-only route using already-approved permissions, then resume the 08-05 gates. IAM expansion is excluded. Until that route exists, do not start 08-06 or send a guest command; SDL stays unselected and Phases 9/10 stay gated. No sign-in, browser, Chrome, GUI, or manual workstation action is needed.
+Next action: The adapter is authorized only within existing permissions. The untracked local policy source omits `ssm:GetCommandInvocation`, and effective permission is unverified. Do not change IAM or make a cloud request to probe access. Keep 08-05 stopped until a reviewed source proves the exact read is already allowed; otherwise a separate scope decision is needed for any permission change. Do not start 08-06 or send a guest command; SDL stays unselected and Phases 9/10 stay gated. No sign-in, browser, Chrome, GUI, or manual workstation action is needed.
 
 
 ## Progress
@@ -80,11 +80,11 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Session Continuity
 
-**Last session:** 2026-12-04T00:33:56.000Z
+**Last session:** 2026-12-04T01:05:18.000Z
 **Stopped At:** 08-05 blocked before any AWS read; no tracked, reviewed invocation route exists in this checkout
 **Resume File:** .planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility/08-05-PLAN.md
-**Next actor:** the maintainer decides whether to authorize a separately scoped tracked helper route in the private AWS tooling repository, using only existing permissions; no AWS action is pending. After that route is implemented and reviewed, the assistant resumes the read-only 08-05 gates. Separate explicit approval remains required for any later guest send.
-**Next command after context reset:** `$gsd-discuss-phase 8 --ws macos-player` — define a tracked, reviewed read-only route within the existing-permission boundary; this does not authorize a cloud read or guest send.
+**Next actor:** the maintainer acts only if choosing to change the existing permission boundary. The authorized adapter is not implemented because the local permission source omits the exact invocation-read action and effective permissions are unknown. No cloud action is pending. If the maintainer retains the current boundary, work remains stopped; any later guest send still needs separate explicit approval.
+**Next command after context reset:** `$gsd-discuss-phase 8 --ws macos-player` — revisit whether to keep the current permission boundary or authorize the unscoped invocation-read action. No AWS call or guest send occurs in that discussion.
 
 ## Decisions
 
