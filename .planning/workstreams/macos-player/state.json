@@ -25,9 +25,9 @@
     }
   ],
   "next": {
-    "command": "$gsd-discuss-phase 8 --ws macos-player",
-    "label": "Resolve invocation-read permission gate",
-    "reason": "The approved adapter must use existing permissions, but the untracked local policy source omits ssm:GetCommandInvocation and effective permissions are unknown. Keep IAM unchanged and do not probe AWS; revisit the permission boundary before resuming Phase 8."
+    "command": "$gsd-resume-work",
+    "label": "Resume after delivery health changes",
+    "reason": "Plan 08-06 remains gated: the preserved snapshots show impaired instance health and a stale SSM heartbeat. Do not poll, alter the VM, or execute the plan. Revisit only after a concrete external health change makes one fresh read useful; execute only if its immutable follow-up-02 passes every D8-09 condition."
   },
-  "updated_at": "2026-12-04T01:05:18Z"
+  "updated_at": "2026-12-04T16:16:27.573Z"
 }
