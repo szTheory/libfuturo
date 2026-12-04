@@ -50,7 +50,7 @@ Plans:
   2. The desktop's real picker can open, cancel, retry, and quit while the event loop remains responsive and callback-owned path data stays valid.
   3. The selected A78 and DMG sample format, rate, and channel layout pass through the candidate audio stream; device-unavailable/loss cases report degraded behavior without claiming physical audibility.
   4. A bounded decision record selects SDL 3.4.20 only if all required native paths pass; otherwise it records the failing contract and a narrowly scoped alternative or blocker without adding an unqualified dependency.
-**Plans**: The active phase plan index has four canonical plans: 08-01, 08-04, 08-05, and 08-06. Plans 08-02 and 08-03 are retired attempt history; their summaries and evidence remain preserved, but they are not live plan entries. Plans 08-01 and 08-04 are summarized; 08-05 is next, and 08-06 depends on 08-05. The remaining plans use existing read permissions only. A missing required signal stops the sequence before any send. Only the exact reviewed operation can reach the separate approval gate. See the [plan retirement record](phases/08-ubuntu-window-picker-audio-feasibility/08-RETIREMENT.md).
+**Plans**: The active phase plan index has four canonical plans: 08-01, 08-04, 08-05, and 08-06. Plans 08-02 and 08-03 are retired attempt history; their summaries and evidence remain preserved, but they are not live plan entries. Plans 08-01 and 08-04 are complete. Plan 08-05 halted before cloud access because no tracked, reviewed read-only invocation route could be proven; its sanitized diagnosis records the blocker. Plan 08-06 remains unstarted and blocked by 08-05. The remaining plans use existing read permissions only; a missing required signal stops the sequence before any send. See the [plan retirement record](phases/08-ubuntu-window-picker-audio-feasibility/08-RETIREMENT.md) and [08-05 summary](phases/08-ubuntu-window-picker-audio-feasibility/08-05-SUMMARY.md).
 Plans:
 **Wave 1**
 - [x] 08-01-PLAN.md — Historical, recorded the time-bound desktop readiness snapshot.
@@ -59,7 +59,7 @@ Plans:
 
 **Wave 2** *(depends on 08-04)*
 - [x] 08-03-PLAN.md — Retired after its consumed attempt; the terminal `Failed`/`-1` result without a guest result remains historical.
-- [ ] 08-05-PLAN.md — Reconcile the exact invocation and confirm current EC2 health and fresh SSM heartbeat using already-approved read paths. Stop on any missing required signal.
+- [ ] 08-05-PLAN.md — **Halted:** no tracked, reviewed read-only invocation route was available; no AWS call or guest send occurred. Resume only when such a route using already-approved permissions is established.
 
 **Wave 3** *(depends on 08-05 and retains a separate approval gate)*
 - [ ] 08-06-PLAN.md — Review a distinct single fixed attempt if eligible. Run it only after explicit approval and fresh read-only rechecks. Select SDL only from complete native evidence.

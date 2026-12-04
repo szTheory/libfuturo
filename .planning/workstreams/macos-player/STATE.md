@@ -51,12 +51,12 @@ Total Plans in Phase: 6
 **Historical launch diagnostic (2026-11-30):** The filtered authorization decode succeeded. It reports `allowed=no`, `explicit_deny=no`, action `ec2:RunInstances`, and resource type `ec2:instance`. The launch-template context and `IsLaunchTemplateResource=true` condition matched, and the exact reviewed `RunInstances` Allow statement matched as a whole. This excludes that statement's action/resource/condition fields as the explanation, but does not identify another effective-policy layer. The persistent `GetRole` diagnostic passed its focused checker and full offline preflight. An earlier noninteractive SSO refresh succeeded; the SDK GetRole call then timed out before an IAM response, while a TLS-only endpoint probe succeeded. The corrected refresh-enabled CLI path passed offline tests but its single live attempt returned `invalid-request` during SSO refresh, before IAM GetRole. Static request/cache review found no reproducible local mismatch; because the server explanation was discarded, a fresh sign-in may be needed but is not proven necessary. No service-level result has been obtained, so boundary presence remains unknown. No browser login, policy change, or VM operation occurred; VM status is unverified. Temporary SDK and in-memory credential cleanup were verified.
 
 **Historical November 30 no-login stop (superseded for the authorized fixed-stack deployment):** The earlier DryRun still denies authorization without an explicit-deny marker, and its reviewed Allow statement matches; the effective-policy cause remains unknown. The exact-role SDK read timed out before a service response, and the corrected refresh-enabled CLI read stopped at SSO refresh with `invalid-request`. The no-refresh split-decoder route stopped at `sso.token` with `credentials-unavailable`, before role credentials, DryRun, or decode. Do not change policy or use the older policy-mutating decoder path. Preserve the no-login stop; once the maintainer explicitly chooses to restore identity, repeat the same no-write diagnostic. Do not launch a VM until the denial is concrete and reviewed.
-Phase: 8 (Ubuntu Window, Picker, and Audio Feasibility) — IN PROGRESS
-Plan: 08-05 of 6 (next; read-only diagnosis after offline validation)
-Status: Plan 08-04's offline diagnostic checks pass. Current EC2/SSM delivery signals remain unverified; native behavior remains unqualified.
-Last activity: 2026-12-03
+Phase: 8 (Ubuntu Window, Picker, and Audio Feasibility) — IN PROGRESS, BLOCKED
+Plan: 08-05 of 6 (halted before cloud access)
+Status: The sanitized delivery record validates as blocked because no tracked, reviewed read-only invocation route could be proven. No AWS call, guest send, or GUI action occurred. Native behavior remains unqualified.
+Last activity: 2026-12-04
 Owner direction (2026-11-29, refined 2026-12-02): Keep one VM running through the entire Phase 8 validation with no automatic guest shutdown or account-side expiry; explicitly terminate and verify cleanup only after all checks complete. Do not terminate/recreate for ordinary diagnostics. Do not repeat sign-in without local evidence. Keep least privilege, no public ingress/SSH, and keep all AWS identifiers, credentials, challenge material, and raw output out of this repository.
-Next action: Execute Plan 08-05's bounded read-only diagnosis only through existing tracked, reviewed routes and permissions. Require exact attempt-3 details, passing EC2 health, and a fresh SSM heartbeat; use sanitized console markers only if already authorized. If a required signal is unavailable or ambiguous, stop without IAM changes or SSM dispatch. Plan 08-06 may reach its final approval checkpoint only after all gates and independent review pass; the maintainer's explicit approval is still required before a new send. No sign-in, browser, Chrome, GUI, or manual workstation action is needed.
+Next action: Establish a tracked, reviewed read-only route using already-approved permissions, then resume the 08-05 gates. IAM expansion is excluded. Until that route exists, do not start 08-06 or send a guest command; SDL stays unselected and Phases 9/10 stay gated. No sign-in, browser, Chrome, GUI, or manual workstation action is needed.
 
 
 ## Progress
@@ -64,7 +64,7 @@ Next action: Execute Plan 08-05's bounded read-only diagnosis only through exist
 **Progress:** [███░░░░░░░] 25%
 **Phases Complete:** 1 of 4
 **Plans Complete:** 4 of 6 active plan summaries (Phase 7: 2; Phase 8: 08-01 and 08-04). Retired attempts 08-02 and 08-03 remain historical evidence, not live plans.
-**Active Plan:** 08-05
+**Active Plan:** 08-05 (halted; awaiting a tracked, reviewed read-only route)
 
 ## Performance Metrics
 
@@ -81,10 +81,10 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 ## Session Continuity
 
 **Last session:** 2026-12-04T00:33:56.000Z
-**Stopped At:** Completed 08-04 offline delivery diagnosis
+**Stopped At:** 08-05 blocked before any AWS read; no tracked, reviewed invocation route exists in this checkout
 **Resume File:** .planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility/08-05-PLAN.md
-**Next actor:** Assistant proceeds with Plan 08-05's bounded read-only diagnosis through existing tracked, reviewed routes and permissions. the maintainer acts only at the final approval gate for any new live SSM/guest operation.
-**Next command after context reset:** `$gsd-execute-phase 8 --ws macos-player` — execute offline diagnostics first, then use only existing read-only cloud routes; any unavailable required signal stops before a send. Any later send remains separately approval-gated.
+**Next actor:** the maintainer decides whether to authorize a separately scoped tracked helper route in the private AWS tooling repository, using only existing permissions; no AWS action is pending. After that route is implemented and reviewed, the assistant resumes the read-only 08-05 gates. Separate explicit approval remains required for any later guest send.
+**Next command after context reset:** `$gsd-discuss-phase 8 --ws macos-player` — define a tracked, reviewed read-only route within the existing-permission boundary; this does not authorize a cloud read or guest send.
 
 ## Decisions
 

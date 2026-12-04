@@ -1,7 +1,7 @@
 # Phase 8: Ubuntu Window, Picker, and Audio Feasibility - Context
 
 **Gathered:** 2026-11-21; scope amendments 2026-12-02 and 2026-12-03; delivery recovery updated 2026-12-03
-**Status:** Delivery-diagnosis decisions captured; refreshed plan and final live-operation gate pending
+**Status:** Delivery-diagnosis decisions captured; Plan 08-05 halted because no tracked read-only route was available; Plan 08-06 and later phases remain gated
 
 <domain>
 ## Phase Boundary
