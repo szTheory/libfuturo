@@ -34,7 +34,20 @@ EVIDENCE_PATH = PHASE_DIR / "evidence/desktop-feasibility.json"
 ORIGINAL_RECOVERY_EVIDENCE_PATH = PHASE_DIR / "evidence/desktop-feasibility-replacement.json"
 REPLACEMENT_EVIDENCE_PATH = PHASE_DIR / "evidence/desktop-feasibility-replacement-attempt-2.json"
 ATTEMPT3_EVIDENCE_PATH = PHASE_DIR / "evidence/desktop-feasibility-replacement-attempt-3.json"
+ATTEMPT4_EVIDENCE_PATH = PHASE_DIR / "evidence/desktop-feasibility-replacement-attempt-4.json"
+ATTEMPT4_REVIEW_PATH = PHASE_DIR / "08-06-REVIEW.md"
+ATTEMPT4_OPERATION_REVIEW_PATH = PHASE_DIR / "08-06-OPERATION-REVIEW.md"
+ATTEMPT4_READBACK_WRAPPER = ROOT.parent / "aws-personal/scripts/libfuturo-desktop-sdl-feasibility-attempt-4-readback"
+ATTEMPT5_EVIDENCE_PATH = PHASE_DIR / "evidence/desktop-feasibility-attempt-5.json"
+ATTEMPT5_REVIEW_PATH = PHASE_DIR / "08-10-REVIEW.md"
+ATTEMPT5_OPERATION_REVIEW_PATH = PHASE_DIR / "08-10-OPERATION-REVIEW.md"
+ATTEMPT5_PRIVATE_WRAPPER = ROOT.parent / "aws-personal/scripts/libfuturo-aws"
 DELIVERY_DIAGNOSTIC_PATH = PHASE_DIR / "evidence/desktop-feasibility-delivery-diagnostic.json"
+AUTHORIZED_DELIVERY_DIAGNOSTIC_PATH = PHASE_DIR / "evidence/desktop-feasibility-delivery-diagnostic-authorized-read.json"
+AUTHORIZED_DELIVERY_DIAGNOSTIC_RETRY_2_PATH = PHASE_DIR / "evidence/desktop-feasibility-delivery-diagnostic-authorized-read-retry-2.json"
+AUTHORIZED_DELIVERY_DIAGNOSTIC_08_08_PATH = PHASE_DIR / "evidence/desktop-feasibility-delivery-diagnostic-08-08.json"
+AUTHORIZED_DELIVERY_DIAGNOSTIC_08_08_FOLLOW_UP_PREFIX = "desktop-feasibility-delivery-diagnostic-08-08-follow-up-"
+AUTHORIZED_DELIVERY_DIAGNOSTIC_08_08_FOLLOW_UP_LIMIT = 16
 PROBE_DIR = ROOT / "tests/ubuntu-desktop-feasibility"
 SDL_URL = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-3.4.20.tar.gz"
 SDL_SHA256 = "f3bb06f55bed9557227a700af2ea62e49497ebdf58037732a731a5fb3ef8581f"
@@ -56,9 +69,14 @@ ATTEMPT2_RESERVATION_SHA256 = "2c4f988575758510bf54447d6b03b4f5a741972b5cc98f9c2
 ATTEMPT3_SERVICE_SHA256 = "1f675cf6cca873d08d5530deb27d43ec30cb0afd1afa64acd72a80f07ede07f4"
 ORIGINAL_RECOVERY_EVIDENCE_SHA256 = "cb3e241c57152b3f5f7b3de53664a692b226dd9f7cc6c6a8d795fd6f3918b7fb"
 ATTEMPT3_EVIDENCE_SCHEMA = "libfuturo.phase8.attempt-3-evidence.v1"
+ATTEMPT4_EVIDENCE_SCHEMA = "libfuturo.phase8.attempt-4-evidence.v1"
+ATTEMPT5_EVIDENCE_SCHEMA = "libfuturo.phase8.attempt-5-evidence.v1"
 DELIVERY_DIAGNOSTIC_SCHEMA = "libfuturo.phase8.delivery-diagnostic.v1"
+AUTHORIZED_DELIVERY_DIAGNOSTIC_SCHEMA = "libfuturo.phase8.authorized-delivery-diagnostic.v1"
 DELIVERY_DIAGNOSTIC_SHA256 = "9c3bf461f26573ede372ba727d52c6ce3dc06fd67a5a17c8f67bc05531b97433"
+PRIOR_DELIVERY_DIAGNOSTIC_SHA256 = "2677ebae9a6ea9d16a0e3bb6dc433e834b8a4bbd21463f185064c2dbeac16dd6"
 MAX_DELIVERY_DIAGNOSTIC_BYTES = 16 * 1024
+MAX_AUTHORIZED_DELIVERY_DIAGNOSTIC_BYTES = 8 * 1024
 MAX_CONSOLE_MARKER_BUFFER_BYTES = 8 * 1024
 OBSERVATION_STATES = {
     "verified", "not_observed", "unavailable", "denied", "mismatch", "ambiguous", "invalid", "timeout",
@@ -66,6 +84,10 @@ OBSERVATION_STATES = {
 SSM_STATUS_DETAILS = {
     "Pending", "In Progress", "Delayed", "Success", "Delivery Timed Out", "Execution Timed Out",
     "Failed", "Cancelled", "Undeliverable", "Terminated",
+}
+SSM_INVOCATION_STATUSES = {
+    "Pending", "InProgress", "Delayed", "Success", "Cancelled", "TimedOut", "Failed",
+    "Cancelling", "Undeliverable", "Terminated", "Unknown",
 }
 SSM_NON_EXECUTION_TERMINAL_DETAILS = {"Delivery Timed Out", "Undeliverable"}
 CONSOLE_PHASES = {"apt_update", "dcv_install", "desktop_ready"}
@@ -3156,6 +3178,1155 @@ def validate_attempt3_evidence_file(path: Path = ATTEMPT3_EVIDENCE_PATH) -> dict
     return validate_attempt3_evidence_record(evidence)
 
 
+ATTEMPT4_PRIVATE_FIELDS = {
+    "contract", "attempt_number", "outcome", "document_name", "document_sha256",
+    "document_service_sha256", "send_document_hash_sha256", "document_hash_type",
+    "document_version", "readback_step_name", "target_scope", "request_sha256",
+    "reservation_sha256", "diagnostic_sha256", "review_sha256", "operation_fingerprint",
+    "source_sha256", "package_allowlist_sha256", "dispatch_state", "send_count",
+    "readback_status", "terminal_status", "response_code", "guest_result",
+    "candidate_selected", "blocker",
+}
+ATTEMPT4_EVIDENCE_FIELDS = {
+    "schema", "attempt_number", "diagnostic_sha256", "review_sha256",
+    "source_sha256", "document", "target_scope", "reservation_sha256",
+    "live_diagnostic_sha256",
+    "request_sha256", "package_allowlist_sha256", "dispatch_state", "send_count",
+    "readback_status", "terminal_status", "response_code", "runner_process_exit",
+    "guest_result", "candidate_selected", "blocker",
+}
+ATTEMPT4_OPERATION_REVIEW_FIELDS = {
+    "schema", "verdict", "authorization", "operation_fingerprint",
+    "independent_review_sha256", "source_sha256", "document_sha256",
+    "target_scope", "package_allowlist_sha256", "one_shot_limit",
+}
+ATTEMPT4_OPERATION_REVIEW_BEGIN = "<!-- phase8-attempt-4-binding:BEGIN -->"
+ATTEMPT4_OPERATION_REVIEW_END = "<!-- phase8-attempt-4-binding:END -->"
+ATTEMPT4_OPERATION_REVIEW_SCHEMA = "libfuturo.phase8.attempt-4-operation-review.v1"
+ATTEMPT4_PRIVATE_SCHEMA = "libfuturo.desktop-sdl-feasibility-attempt-4.v1"
+ATTEMPT4_STATUS_FIELDS = {
+    "Success", "Cancelled", "Failed", "TimedOut", "DeliveryTimedOut",
+    "ExecutionTimedOut", "AccessDenied", "Undeliverable", "InvalidPlatform",
+    "Terminated", "NoInstancesInTag", "LimitExceeded", "Incomplete",
+}
+
+
+def _read_small_regular_file(path: Path, *, max_bytes: int, label: str) -> bytes:
+    fd = -1
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_size < 1
+                or info.st_size > max_bytes or info.st_uid != os.getuid()
+                or info.st_mode & 0o022):
+            raise OSError("unsafe file")
+        with os.fdopen(fd, "rb") as stream:
+            fd = -1
+            raw = stream.read(max_bytes + 1)
+        if len(raw) != info.st_size or len(raw) > max_bytes:
+            raise OSError("file size changed")
+        return raw
+    except OSError as error:
+        raise ValidationError(f"{label} is missing or unsafe") from error
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
+def attempt4_source_hashes() -> dict[str, str]:
+    """Bind native evidence to the reviewed guest, adapter, and fixed route sources."""
+    hashes = dict(source_hashes())
+    fixed_paths = {
+        "scripts/check-ubuntu-desktop-feasibility.py": ROOT / "scripts/check-ubuntu-desktop-feasibility.py",
+        "tests/ubuntu-desktop-feasibility/attempt-4-evidence-test.py": ROOT / "tests/ubuntu-desktop-feasibility/attempt-4-evidence-test.py",
+        "../aws-personal/scripts/libfuturo-rolesanywhere.py": ROOT.parent / "aws-personal/scripts/libfuturo-rolesanywhere.py",
+        "../aws-personal/scripts/libfuturo-aws": ROOT.parent / "aws-personal/scripts/libfuturo-aws",
+        "../aws-personal/scripts/libfuturo-desktop-sdl-feasibility-attempt-4-readback": ATTEMPT4_READBACK_WRAPPER,
+        "../aws-personal/tests/test_phase8_attempt4.py": ROOT.parent / "aws-personal/tests/test_phase8_attempt4.py",
+        "../aws-personal/infra/libfuturo-desktop-sdl-feasibility.json": ROOT.parent / "aws-personal/infra/libfuturo-desktop-sdl-feasibility.json",
+        "../aws-personal/infra/libfuturo-provisioner-policy.json": ROOT.parent / "aws-personal/infra/libfuturo-provisioner-policy.json",
+    }
+    for label, path in fixed_paths.items():
+        if not path.is_file() or path.is_symlink():
+            raise ValidationError(f"reviewed attempt-4 source is missing or unsafe: {label}")
+        hashes[label] = sha256_file(path)
+    return hashes
+
+
+def attempt4_operation_fingerprint(source_sha256: dict[str, str], document_sha256: str,
+                                   package_allowlist_sha256: str) -> str:
+    binding = {
+        "source_sha256": source_sha256,
+        "document_sha256": document_sha256,
+        "target_scope": "original-desktop-instance",
+        "package_allowlist_sha256": package_allowlist_sha256,
+        "one_shot_limit": 1,
+    }
+    return sha256_bytes(canonical_json(binding))
+
+
+def _attempt4_operation_binding() -> tuple[str, dict[str, Any]]:
+    raw = _read_small_regular_file(
+        ATTEMPT4_OPERATION_REVIEW_PATH, max_bytes=64 * 1024,
+        label="attempt-4 operation review",
+    )
+    try:
+        content = raw.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValidationError("attempt-4 operation review is not UTF-8") from error
+    if (content.count(ATTEMPT4_OPERATION_REVIEW_BEGIN) != 1
+            or content.count(ATTEMPT4_OPERATION_REVIEW_END) != 1):
+        raise ValidationError("attempt-4 operation review has no unique binding block")
+    block = content.split(ATTEMPT4_OPERATION_REVIEW_BEGIN, 1)[1].split(
+        ATTEMPT4_OPERATION_REVIEW_END, 1,
+    )[0].strip()
+    try:
+        value = json.loads(block, object_pairs_hook=_unique_json_object)
+    except (json.JSONDecodeError, ValueError) as error:
+        raise ValidationError("attempt-4 operation review binding is invalid") from error
+    if (not isinstance(value, dict) or set(value) != ATTEMPT4_OPERATION_REVIEW_FIELDS
+            or value.get("schema") != ATTEMPT4_OPERATION_REVIEW_SCHEMA
+            or value.get("verdict") != "pass"
+            or value.get("authorization") != "recorded"
+            or value.get("target_scope") != "original-desktop-instance"
+            or type(value.get("one_shot_limit")) is not int
+            or value["one_shot_limit"] != 1):
+        raise ValidationError("attempt-4 operation review is not authorized and passing")
+    for field in (
+        "operation_fingerprint", "independent_review_sha256", "document_sha256",
+        "package_allowlist_sha256",
+    ):
+        if not isinstance(value.get(field), str) or re.fullmatch(r"[0-9a-f]{64}", value[field]) is None:
+            raise ValidationError(f"attempt-4 operation review {field} is invalid")
+    review_raw = _read_small_regular_file(
+        ATTEMPT4_REVIEW_PATH, max_bytes=64 * 1024, label="attempt-4 independent review",
+    )
+    try:
+        review_text = review_raw.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValidationError("attempt-4 independent review is not UTF-8") from error
+    review_verdict_lines = []
+    for line in review_text.splitlines():
+        # Strip inline Markdown delimiters only for marker detection. Preserve
+        # the raw line so formatting, list/quote/heading prefixes, or extra
+        # markers cannot satisfy the exact review contract.
+        normalized_line = re.sub(r"[*_`~]", "", line)
+        if re.search(r"\bverdict\s*:", normalized_line, re.IGNORECASE):
+            review_verdict_lines.append(line)
+    review_verdict_is_exact = review_verdict_lines == ["Verdict: PASS"]
+    if (sha256_bytes(review_raw) != value["independent_review_sha256"]
+            or not review_verdict_is_exact):
+        raise ValidationError("attempt-4 independent review digest or verdict does not match")
+    source = value.get("source_sha256")
+    current_source = attempt4_source_hashes()
+    if not isinstance(source, dict) or source != current_source:
+        raise ValidationError("attempt-4 reviewed source hashes differ from the current fixed route")
+    expected_document = canonical_document_digest(fixed_document())
+    expected_packages = sha256_bytes(canonical_json(list(PACKAGE_ALLOWLIST)))
+    if (value["document_sha256"] != expected_document
+            or value["package_allowlist_sha256"] != expected_packages
+            or value["operation_fingerprint"] != attempt4_operation_fingerprint(
+                current_source, expected_document, expected_packages,
+            )):
+        raise ValidationError("attempt-4 operation fingerprint differs from its fixed source and scope")
+    return sha256_bytes(raw), value
+
+
+def _require_attempt4_eligible_follow_up04(records: list[dict[str, Any]]) -> None:
+    """Check the immutable record's outcome, not only its validator summary."""
+    if len(records) != 4:
+        raise ValidationError("attempt-4 evidence requires the complete follow-up sequence through 04")
+    path = _authorized_delivery_diagnostic_08_08_follow_up_paths()[3]
+    raw = _read_small_regular_file(
+        path, max_bytes=MAX_AUTHORIZED_DELIVERY_DIAGNOSTIC_BYTES,
+        label="attempt-4 follow-up 04",
+    )
+    try:
+        record = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+        raise ValidationError("attempt-4 follow-up 04 is invalid") from error
+    if not isinstance(record, dict) or record.get("outcome") != "eligible":
+        raise ValidationError("attempt-4 follow-up 04 does not record an eligible outcome")
+
+
+def normalize_attempt4_private_envelope(
+        value: Any, operation_review: dict[str, Any], operation_review_sha256: str) -> dict[str, Any]:
+    if (not isinstance(value, dict) or set(value) != ATTEMPT4_PRIVATE_FIELDS
+            or value.get("contract") != ATTEMPT4_PRIVATE_SCHEMA
+            or value.get("attempt_number") != 4
+            or value.get("outcome") not in {"preflight_blocked", "attempt_4_sent"}):
+        raise ValidationError("attempt-4 private readback contract is invalid")
+    expected_doc_hash = operation_review["document_sha256"]
+    if (value.get("document_name") != DOCUMENT_NAME
+            or value.get("document_sha256") != expected_doc_hash
+            or value.get("document_hash_type") != "Sha256"
+            or value.get("readback_step_name") != "fixedDesktopSDLFeasibility"):
+        raise ValidationError("attempt-4 private document identity differs from the reviewed fixed v3")
+    for field in (
+        "document_service_sha256", "send_document_hash_sha256", "reservation_sha256",
+        "request_sha256", "diagnostic_sha256", "review_sha256", "operation_fingerprint",
+        "package_allowlist_sha256",
+    ):
+        item = value.get(field)
+        if item is not None and (not isinstance(item, str) or re.fullmatch(r"[0-9a-f]{64}", item) is None):
+            raise ValidationError(f"attempt-4 private {field} is invalid")
+    if (value.get("document_service_sha256") not in {None, ATTEMPT3_SERVICE_SHA256}
+            or type(value.get("document_version")) is not int
+            or value.get("document_version") != 3
+            or (value.get("document_version") is None) != (value.get("document_service_sha256") is None)
+            or value.get("target_scope") not in {"unresolved", "original-desktop-instance"}
+            or (value.get("send_count") is not None
+                and (type(value["send_count"]) is not int or value["send_count"] not in {0, 1}))
+            or value.get("dispatch_state") not in {"not_sent", "reserved", "uncertain", "dispatched", "reconciled"}):
+        raise ValidationError("attempt-4 private dispatch state is invalid")
+    if (value.get("diagnostic_sha256") is None
+            or value.get("review_sha256") != operation_review_sha256
+            or value.get("operation_fingerprint") != operation_review["operation_fingerprint"]
+            or value.get("source_sha256") != operation_review["source_sha256"]
+            or value.get("package_allowlist_sha256") != operation_review["package_allowlist_sha256"]):
+        raise ValidationError("attempt-4 private authorization and source bindings differ from the review")
+    if value.get("readback_status") not in {
+        "not_attempted", "reconciliation-failed", "reconciliation-not-found", "complete", "invalid",
+    }:
+        raise ValidationError("attempt-4 private readback state is invalid")
+    terminal = value.get("terminal_status")
+    response = value.get("response_code")
+    if value["readback_status"] == "complete":
+        if (terminal not in ATTEMPT4_STATUS_FIELDS
+                or (response is not None and (type(response) is not int or not -1 <= response <= 2**31 - 1))):
+            raise ValidationError("attempt-4 private terminal result is invalid")
+    elif terminal != "not_observed" or response is not None:
+        raise ValidationError("attempt-4 private result claims an unobserved terminal result")
+    reservation_sha = value.get("reservation_sha256")
+    request_sha = value.get("request_sha256")
+    if (not isinstance(reservation_sha, str) or re.fullmatch(r"[0-9a-f]{64}", reservation_sha) is None
+            or not isinstance(request_sha, str) or re.fullmatch(r"[0-9a-f]{64}", request_sha) is None):
+        raise ValidationError("attempt-4 private output lacks durable reservation and request hashes")
+    blocker = value.get("blocker")
+    if blocker is not None and (not isinstance(blocker, str) or re.fullmatch(r"[a-z0-9_.-]{1,96}", blocker) is None):
+        raise ValidationError("attempt-4 private blocker category is invalid")
+    guest_value = value.get("guest_result")
+    guest = None
+    if guest_value is not None:
+        if not isinstance(guest_value, dict) or len(canonical_json(guest_value)) > MAX_GUEST_OUTPUT_BYTES:
+            raise ValidationError("attempt-4 private guest record is not bounded")
+        guest = validate_guest_record(guest_value, require_pass=False)
+        if (value["readback_status"] != "complete"
+                or (response is not None and guest["process_exit"] != response)):
+            raise ValidationError("attempt-4 guest record contradicts terminal readback")
+    if value["readback_status"] == "invalid" and (
+            terminal != "not_observed" or response is not None or guest is not None):
+        raise ValidationError("invalid attempt-4 readback claims terminal or guest evidence")
+    sent = value["send_count"] == 1
+    unknown_send = value["send_count"] is None
+    if sent:
+        if (value["outcome"] != "attempt_4_sent"
+                or value["dispatch_state"] not in {"uncertain", "dispatched", "reconciled"}
+                or value["target_scope"] != "original-desktop-instance"
+                or value["document_version"] != 3
+                or value["document_service_sha256"] != ATTEMPT3_SERVICE_SHA256
+                or value["send_document_hash_sha256"] != ATTEMPT3_SERVICE_SHA256):
+            raise ValidationError("attempt-4 send lacks exact target and pinned v3 binding")
+    elif unknown_send:
+        if (value["dispatch_state"] != "uncertain"
+                or value["readback_status"] == "complete"
+                or value["terminal_status"] != "not_observed"
+                or response is not None or guest is not None
+                or value["send_document_hash_sha256"] is not None
+                or not blocker):
+            raise ValidationError("attempt-4 unknown send count is not conservatively recorded")
+    elif (value["outcome"] != "preflight_blocked"
+          or value["dispatch_state"] not in {"not_sent", "reserved"}
+          or value["readback_status"] != "not_attempted"
+          or value["terminal_status"] != "not_observed"
+          or response is not None or guest is not None
+          or value["send_document_hash_sha256"] is not None):
+        raise ValidationError("attempt-4 zero-send result claims a dispatch or guest result")
+    normalized = {**value, "guest_result": guest}
+    if (type(value.get("candidate_selected")) is not bool
+            or value["candidate_selected"] is not _attempt4_candidate(normalized)):
+        raise ValidationError("attempt-4 private candidate decision contradicts exact evidence")
+    return normalized
+
+
+def _attempt4_candidate(envelope: dict[str, Any]) -> bool:
+    if (envelope["outcome"] != "attempt_4_sent"
+            or envelope["dispatch_state"] not in {"dispatched", "reconciled"}
+            or envelope["send_count"] != 1
+            or envelope["readback_status"] != "complete"
+            or envelope["terminal_status"] != "Success"
+            or envelope["response_code"] != 0
+            or envelope["document_service_sha256"] != ATTEMPT3_SERVICE_SHA256
+            or envelope["send_document_hash_sha256"] != ATTEMPT3_SERVICE_SHA256):
+        return False
+    guest = envelope["guest_result"]
+    if not isinstance(guest, dict):
+        return False
+    try:
+        passed = validate_guest_record(guest, require_pass=True)
+    except ValidationError:
+        return False
+    return bool(
+        passed["schema"] == GUEST_SCHEMA
+        and passed["stage"] == "native" and passed["process_exit"] == 0
+        and passed["cleanup"] == "pass"
+        and isinstance(passed.get("session_recovery"), dict)
+        and passed["session_recovery"].get("action") in {"reused", "created"}
+    )
+
+
+def _attempt4_evidence_record(envelope: dict[str, Any], diagnostic_sha256: str,
+                              review_sha256: str, source_sha256: dict[str, str],
+                              expected_doc_hash: str, wrapper_exit: int | None) -> dict[str, Any]:
+    guest = envelope["guest_result"]
+    candidate = _attempt4_candidate(envelope) and wrapper_exit == 0
+    return {
+        "schema": ATTEMPT4_EVIDENCE_SCHEMA,
+        "attempt_number": 4,
+        "diagnostic_sha256": diagnostic_sha256,
+        "live_diagnostic_sha256": envelope["diagnostic_sha256"],
+        "review_sha256": review_sha256,
+        "source_sha256": source_sha256,
+        "document": {
+            "name": DOCUMENT_NAME,
+            "version": 3 if envelope["document_version"] is not None else None,
+            "proposed_sha256": expected_doc_hash,
+            "service_sha256": envelope["document_service_sha256"],
+            "send_sha256": envelope["send_document_hash_sha256"],
+            "hash_type": "Sha256",
+            "step_name": "fixedDesktopSDLFeasibility",
+        },
+        "target_scope": envelope["target_scope"],
+        "reservation_sha256": envelope["reservation_sha256"],
+        "request_sha256": envelope["request_sha256"],
+        "package_allowlist_sha256": sha256_bytes(canonical_json(list(PACKAGE_ALLOWLIST))),
+        "dispatch_state": envelope["dispatch_state"],
+        "send_count": envelope["send_count"],
+        "readback_status": envelope["readback_status"],
+        "terminal_status": envelope["terminal_status"],
+        "response_code": envelope["response_code"],
+        "runner_process_exit": wrapper_exit,
+        "guest_result": guest,
+        "candidate_selected": candidate,
+        "blocker": None if candidate else envelope["blocker"] or (
+            "readback_wrapper_exit_nonzero" if wrapper_exit != 0
+            else "native_contract_not_passed" if guest is not None
+            else "readback_incomplete"
+        ),
+    }
+
+
+def validate_attempt4_evidence_record(evidence: Any) -> dict[str, Any]:
+    if (not isinstance(evidence, dict) or set(evidence) != ATTEMPT4_EVIDENCE_FIELDS
+            or evidence.get("schema") != ATTEMPT4_EVIDENCE_SCHEMA
+            or evidence.get("attempt_number") != 4):
+        raise ValidationError("attempt-4 evidence schema is invalid")
+    for field in (
+        "diagnostic_sha256", "live_diagnostic_sha256", "review_sha256",
+        "reservation_sha256", "request_sha256", "package_allowlist_sha256",
+    ):
+        if not isinstance(evidence.get(field), str) or re.fullmatch(r"[0-9a-f]{64}", evidence[field]) is None:
+            raise ValidationError(f"attempt-4 evidence {field} is invalid")
+    if evidence["source_sha256"] != attempt4_source_hashes():
+        raise ValidationError("attempt-4 evidence source hashes are stale")
+    review_sha, operation_review = _attempt4_operation_binding()
+    if evidence["review_sha256"] != review_sha:
+        raise ValidationError("attempt-4 evidence operation-review digest is stale")
+    records = _validate_authorized_delivery_diagnostic_08_08_follow_up_sequence()
+    _require_attempt4_eligible_follow_up04(records)
+    diagnostic_path = _authorized_delivery_diagnostic_08_08_follow_up_paths()[3]
+    if evidence["diagnostic_sha256"] != sha256_file(diagnostic_path):
+        raise ValidationError("attempt-4 evidence follow-up-04 digest is stale")
+    if evidence["package_allowlist_sha256"] != sha256_bytes(canonical_json(list(PACKAGE_ALLOWLIST))):
+        raise ValidationError("attempt-4 package allowlist digest is invalid")
+    document = evidence["document"]
+    expected_doc = canonical_document_digest(fixed_document())
+    if (not isinstance(document, dict)
+            or set(document) != {"name", "version", "proposed_sha256", "service_sha256", "send_sha256", "hash_type", "step_name"}
+            or document.get("name") != DOCUMENT_NAME
+            or type(document.get("version")) is not int
+            or document.get("version") != 3
+            or document.get("proposed_sha256") != expected_doc
+            or document.get("hash_type") != "Sha256"
+            or document.get("step_name") != "fixedDesktopSDLFeasibility"):
+        raise ValidationError("attempt-4 evidence document binding is invalid")
+    send_count = evidence["send_count"]
+    if (evidence["target_scope"] not in {"unresolved", "original-desktop-instance"}
+            or evidence["dispatch_state"] not in {"not_sent", "reserved", "uncertain", "dispatched", "reconciled"}
+            or evidence["readback_status"] not in {"not_attempted", "reconciliation-failed", "reconciliation-not-found", "complete", "invalid"}
+            or (send_count is not None
+                and (type(send_count) is not int or send_count not in {0, 1}))):
+        raise ValidationError("attempt-4 evidence dispatch state is invalid")
+    service_hash = document.get("service_sha256") if isinstance(document, dict) else None
+    send_hash = document.get("send_sha256") if isinstance(document, dict) else None
+    for item, label in ((service_hash, "service"), (send_hash, "send")):
+        if item is not None and (not isinstance(item, str) or re.fullmatch(r"[0-9a-f]{64}", item) is None):
+            raise ValidationError(f"attempt-4 evidence document {label} hash is invalid")
+    if (service_hash not in {None, ATTEMPT3_SERVICE_SHA256}
+            or send_hash not in {None, ATTEMPT3_SERVICE_SHA256}
+            or (document["version"] is None) != (service_hash is None)
+            or (send_hash is not None and send_hash != service_hash)):
+        raise ValidationError("attempt-4 evidence service and send hashes contradict v3")
+    response = evidence["response_code"]
+    if response is not None and (type(response) is not int or not -1 <= response <= 2**31 - 1):
+        raise ValidationError("attempt-4 evidence response code is invalid")
+    terminal = evidence["terminal_status"]
+    if evidence["readback_status"] == "complete":
+        if terminal not in ATTEMPT4_STATUS_FIELDS:
+            raise ValidationError("attempt-4 evidence terminal result is incomplete")
+    elif evidence["readback_status"] == "invalid":
+        if terminal != "not_observed" or response is not None:
+            raise ValidationError("invalid attempt-4 readback claims a terminal result")
+    elif terminal != "not_observed" or response is not None:
+        raise ValidationError("attempt-4 evidence claims an unobserved terminal result")
+    guest_value = evidence["guest_result"]
+    guest = None
+    if guest_value is not None:
+        if not isinstance(guest_value, dict) or len(canonical_json(guest_value)) > MAX_GUEST_OUTPUT_BYTES:
+            raise ValidationError("attempt-4 saved guest record is invalid")
+        guest = validate_guest_record(guest_value, require_pass=False)
+        if (evidence["readback_status"] != "complete"
+                or (response is not None and guest["process_exit"] != response)):
+            raise ValidationError("attempt-4 saved guest and terminal fields disagree")
+    if (evidence["runner_process_exit"] is not None
+            and (type(evidence["runner_process_exit"]) is not int
+                 or not -255 <= evidence["runner_process_exit"] <= 255)):
+        raise ValidationError("attempt-4 runner exit is invalid")
+    successful = bool(
+        send_count == 1
+        and evidence["dispatch_state"] in {"dispatched", "reconciled"}
+        and evidence["target_scope"] == "original-desktop-instance"
+        and document["version"] == 3
+        and document["service_sha256"] == ATTEMPT3_SERVICE_SHA256
+        and document["send_sha256"] == ATTEMPT3_SERVICE_SHA256
+        and evidence["readback_status"] == "complete"
+        and terminal == "Success" and response == 0
+        and guest is not None
+        and evidence["runner_process_exit"] == 0
+        and guest["schema"] == GUEST_SCHEMA
+        and guest["stage"] == "native" and guest["process_exit"] == 0
+        and guest["cleanup"] == "pass"
+        and isinstance(guest.get("session_recovery"), dict)
+        and guest["session_recovery"].get("action") in {"reused", "created"}
+    )
+    if evidence["candidate_selected"] is not successful:
+        raise ValidationError("attempt-4 candidate decision contradicts fixed native criteria")
+    blocker = evidence["blocker"]
+    if blocker is not None and (not isinstance(blocker, str) or re.fullmatch(r"[a-z0-9_.-]{1,96}", blocker) is None):
+        raise ValidationError("attempt-4 blocker category is invalid")
+    if successful and blocker is not None:
+        raise ValidationError("passing attempt-4 evidence unexpectedly has a blocker")
+    if not successful and not blocker:
+        raise ValidationError("blocked attempt-4 evidence lacks a safe blocker category")
+    if send_count == 0 and (
+            evidence["dispatch_state"] not in {"not_sent", "reserved", "uncertain"}
+            or evidence["readback_status"] == "complete"
+            or evidence["target_scope"] != "original-desktop-instance"
+            or send_hash is not None):
+        raise ValidationError("attempt-4 zero-send evidence contradicts dispatch or readback state")
+    if send_count is None and (
+            evidence["dispatch_state"] != "uncertain"
+            or evidence["readback_status"] == "complete"
+            or evidence["terminal_status"] != "not_observed"
+            or evidence["response_code"] is not None or guest is not None):
+        raise ValidationError("attempt-4 unknown send count is not conservatively recorded")
+    if send_count == 1 and (
+            evidence["target_scope"] != "original-desktop-instance"
+            or document["version"] != 3
+            or service_hash != ATTEMPT3_SERVICE_SHA256
+            or send_hash != ATTEMPT3_SERVICE_SHA256
+            or evidence["dispatch_state"] not in {"uncertain", "dispatched", "reconciled"}):
+        raise ValidationError("attempt-4 sent evidence lacks the exact reviewed v3 target binding")
+    if evidence["readback_status"] == "invalid" and guest is not None:
+        raise ValidationError("invalid attempt-4 readback must not include guest evidence")
+    return {"status": "pass" if successful else "blocked", "candidate_selected": successful}
+
+
+def validate_attempt4_evidence_file(path: Path = ATTEMPT4_EVIDENCE_PATH) -> dict[str, Any]:
+    if path != ATTEMPT4_EVIDENCE_PATH or path.is_symlink():
+        raise ValidationError("attempt-4 evidence path is unsafe")
+    raw = _read_small_regular_file(path, max_bytes=MAX_GUEST_OUTPUT_BYTES * 8, label="attempt-4 evidence")
+    try:
+        evidence = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+        raise ValidationError("attempt-4 evidence is invalid JSON") from error
+    return validate_attempt4_evidence_record(evidence)
+
+
+# Attempt 5 intentionally has a separate contract and evidence destination.
+# It does not append to or rewrite any part of the attempt-4 follow-up chain.
+ATTEMPT5_PRIVATE_SCHEMA = "libfuturo.desktop-sdl-feasibility-attempt-5.v1"
+ATTEMPT5_OPERATION_REVIEW_SCHEMA = "libfuturo.phase8.attempt-5-operation-review.v1"
+ATTEMPT5_OPERATION_REVIEW_BEGIN = "<!-- phase8-attempt-5-binding:BEGIN -->"
+ATTEMPT5_OPERATION_REVIEW_END = "<!-- phase8-attempt-5-binding:END -->"
+ATTEMPT5_STATUS_FIELDS = ATTEMPT4_STATUS_FIELDS
+ATTEMPT5_PRIVATE_FIELDS = set(ATTEMPT4_PRIVATE_FIELDS)
+ATTEMPT5_EVIDENCE_FIELDS = {
+    "schema", "attempt_number", "review_sha256", "source_sha256", "document",
+    "target_scope", "reservation_sha256", "request_sha256", "diagnostic_sha256",
+    "package_allowlist_sha256", "preserved_attempt4_public_evidence_sha256",
+    "dispatch_state", "send_count", "readback_status", "terminal_status",
+    "response_code", "runner_process_exit", "guest_result", "candidate_selected", "blocker",
+}
+ATTEMPT5_OPERATION_REVIEW_FIELDS = set(ATTEMPT4_OPERATION_REVIEW_FIELDS)
+ATTEMPT5_BLOCKER_CATEGORIES = {
+    "identity-not-ready", "review-or-source-drift", "source-review-mismatch",
+    "attempt4-reservation-missing", "attempt4-reservation-invalid",
+    "attempt4-has-send-marker", "attempt4-command-found", "attempt4-history-invalid",
+    "command-history-invalid", "command-history-pagination-invalid",
+    "command-history-page-limit", "command-history-window-invalid",
+    "active-target-command-overlap", "prior-target-overlap", "prior-target-ambiguous",
+    "attempt3-reservation-missing", "attempt3-invocation-mismatch",
+    "dispatch-document-version-mismatch", "dispatch-document-service-hash-mismatch",
+    "dispatch-document-changed", "dispatch-policy-mismatch", "delivery-diagnostic-stale",
+    "ec2-health-blocked", "heartbeat-blocked", "reservation-already-exists",
+    "reservation-invalid", "reservation-audit-invalid", "reservation-target-mismatch",
+    "send-intent-already-recorded", "send-window-invalid", "send-command-failed",
+    "readback-incomplete", "reconciliation-not-found", "reconciliation-ambiguous",
+    "terminal-status-invalid", "attempt-5-reservation-missing", "review-missing",
+    "operation-review-missing", "attempt4-history-not-clear", "attempt4-evidence-changed",
+    "readback_wrapper_exit_nonzero", "native_contract_not_passed", "readback_incomplete",
+    "internal-failure", "other",
+}
+ATTEMPT5_PRESERVED_EVIDENCE_PATHS = {
+    "attempt4_result": ATTEMPT4_EVIDENCE_PATH,
+    "delivery_follow_up_01": PHASE_DIR / "evidence/desktop-feasibility-delivery-diagnostic-08-08-follow-up-01.json",
+    "delivery_follow_up_02": PHASE_DIR / "evidence/desktop-feasibility-delivery-diagnostic-08-08-follow-up-02.json",
+    "delivery_follow_up_03": PHASE_DIR / "evidence/desktop-feasibility-delivery-diagnostic-08-08-follow-up-03.json",
+    "delivery_follow_up_04": PHASE_DIR / "evidence/desktop-feasibility-delivery-diagnostic-08-08-follow-up-04.json",
+}
+
+
+def attempt5_source_hashes() -> dict[str, str]:
+    """Return the closed, non-identifying source set reviewed for attempt 5."""
+    fixed_paths = {
+        "../aws-personal/scripts/libfuturo-phase8-attempt5.py": ROOT.parent / "aws-personal/scripts/libfuturo-phase8-attempt5.py",
+        "../aws-personal/scripts/libfuturo-aws": ROOT.parent / "aws-personal/scripts/libfuturo-aws",
+        "../aws-personal/scripts/libfuturo-rolesanywhere.py": ROOT.parent / "aws-personal/scripts/libfuturo-rolesanywhere.py",
+        "../aws-personal/tests/test_phase8_attempt5.py": ROOT.parent / "aws-personal/tests/test_phase8_attempt5.py",
+        "../aws-personal/infra/libfuturo-desktop-sdl-feasibility.json": ROOT.parent / "aws-personal/infra/libfuturo-desktop-sdl-feasibility.json",
+        "../aws-personal/infra/libfuturo-provisioner-policy.json": ROOT.parent / "aws-personal/infra/libfuturo-provisioner-policy.json",
+        "scripts/check-ubuntu-desktop-feasibility.py": ROOT / "scripts/check-ubuntu-desktop-feasibility.py",
+        "tests/ubuntu-desktop-feasibility/attempt-5-evidence-test.py": ROOT / "tests/ubuntu-desktop-feasibility/attempt-5-evidence-test.py",
+        "CMakeLists.txt": PROBE_DIR / "CMakeLists.txt",
+        "run-guest.sh": PROBE_DIR / "run-guest.sh",
+        "desktop_probe.c": PROBE_DIR / "desktop_probe.c",
+        "portal-control.py": PROBE_DIR / "portal-control.py",
+        "session-recovery.py": PROBE_DIR / "session-recovery.py",
+        "session-unlock.py": PROBE_DIR / "session-unlock.py",
+    }
+    hashes: dict[str, str] = {}
+    for label, path in fixed_paths.items():
+        try:
+            info = path.lstat()
+        except OSError:
+            raise ValidationError(f"reviewed attempt-5 source is missing or unsafe: {label}")
+        if not stat.S_ISREG(info.st_mode) or path.is_symlink() or info.st_size > 8_000_000:
+            raise ValidationError(f"reviewed attempt-5 source is missing or unsafe: {label}")
+        hashes[label] = sha256_file(path)
+    return hashes
+
+
+def attempt5_operation_fingerprint(source_sha256: dict[str, str], document_sha256: str,
+                                   package_allowlist_sha256: str) -> str:
+    binding = {
+        "source_sha256": source_sha256,
+        "document_sha256": document_sha256,
+        "target_scope": "original-desktop-instance",
+        "package_allowlist_sha256": package_allowlist_sha256,
+        "one_shot_limit": 1,
+    }
+    return sha256_bytes(canonical_json(binding))
+
+
+def _reject_attempt5_private_text(text: str, *, label: str) -> None:
+    """Keep account/target/credential/PII literals out of reviewed artifacts."""
+    forbidden = (
+        r"\barn:(?:aws|aws-us-gov|aws-cn):",
+        r"\bi-[0-9a-f]{8,32}\b",
+        r"\b[0-9]{12}\b",
+        r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
+        r"\b(?:aws_)?profile(?:_name)?\s*[:=]",
+        r"\bprincipal(?:_arn|_id)?\s*[:=]",
+        r"\b(?:secret_access_key|access_key_id|session_token|password)\s*[:=]",
+    )
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in forbidden):
+        raise ValidationError(f"attempt-5 {label} contains private cloud or personal data")
+
+
+def _attempt5_operation_binding(*, require_current_sources: bool = True) -> tuple[str, dict[str, Any]]:
+    raw = _read_small_regular_file(
+        ATTEMPT5_OPERATION_REVIEW_PATH, max_bytes=64 * 1024,
+        label="attempt-5 operation review",
+    )
+    try:
+        content = raw.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValidationError("attempt-5 operation review is not UTF-8") from error
+    _reject_attempt5_private_text(content, label="operation review")
+    if (content.count(ATTEMPT5_OPERATION_REVIEW_BEGIN) != 1
+            or content.count(ATTEMPT5_OPERATION_REVIEW_END) != 1):
+        raise ValidationError("attempt-5 operation review has no unique binding block")
+    block = content.split(ATTEMPT5_OPERATION_REVIEW_BEGIN, 1)[1].split(
+        ATTEMPT5_OPERATION_REVIEW_END, 1,
+    )[0].strip()
+    try:
+        value = json.loads(block, object_pairs_hook=_unique_json_object)
+    except (json.JSONDecodeError, ValueError) as error:
+        raise ValidationError("attempt-5 operation review binding is invalid") from error
+    if (not isinstance(value, dict) or set(value) != ATTEMPT5_OPERATION_REVIEW_FIELDS
+            or value.get("schema") != ATTEMPT5_OPERATION_REVIEW_SCHEMA
+            or value.get("verdict") != "pass"
+            or value.get("authorization") != "recorded"
+            or value.get("target_scope") != "original-desktop-instance"
+            or type(value.get("one_shot_limit")) is not int
+            or value["one_shot_limit"] != 1):
+        raise ValidationError("attempt-5 operation review is not authorized and passing")
+    for field in (
+        "operation_fingerprint", "independent_review_sha256", "document_sha256",
+        "package_allowlist_sha256",
+    ):
+        if not isinstance(value.get(field), str) or re.fullmatch(r"[0-9a-f]{64}", value[field]) is None:
+            raise ValidationError(f"attempt-5 operation review {field} is invalid")
+    review_raw = _read_small_regular_file(
+        ATTEMPT5_REVIEW_PATH, max_bytes=64 * 1024, label="attempt-5 independent review",
+    )
+    try:
+        review_text = review_raw.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValidationError("attempt-5 independent review is not UTF-8") from error
+    _reject_attempt5_private_text(review_text, label="independent review")
+    review_verdict_lines = []
+    for line in review_text.splitlines():
+        normalized_line = re.sub(r"[*_`~]", "", line)
+        if re.search(r"\bverdict\s*:", normalized_line, re.IGNORECASE):
+            review_verdict_lines.append(line)
+    if (sha256_bytes(review_raw) != value["independent_review_sha256"]
+            or review_verdict_lines != ["Verdict: PASS"]):
+        raise ValidationError("attempt-5 independent review digest or verdict does not match")
+    current_source = attempt5_source_hashes()
+    reviewed_source = value.get("source_sha256")
+    if (not isinstance(reviewed_source, dict)
+            or set(reviewed_source) != set(current_source)
+            or any(not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+                   for digest in reviewed_source.values())):
+        raise ValidationError("attempt-5 reviewed source map is invalid")
+    if require_current_sources and reviewed_source != current_source:
+        raise ValidationError("attempt-5 reviewed source hashes differ from the current fixed route")
+    expected_document = canonical_document_digest(fixed_document())
+    expected_packages = sha256_bytes(canonical_json(list(PACKAGE_ALLOWLIST)))
+    if (value["document_sha256"] != expected_document
+            or value["package_allowlist_sha256"] != expected_packages
+            or value["operation_fingerprint"] != attempt5_operation_fingerprint(
+                reviewed_source, expected_document, expected_packages,
+            )):
+        raise ValidationError("attempt-5 operation fingerprint differs from fixed source and scope")
+    return sha256_bytes(raw), value
+
+
+def _attempt5_preserved_public_evidence_snapshot() -> dict[str, str | None]:
+    """Hash fixed attempt-4-era files without reading or changing their contents semantically."""
+    snapshot: dict[str, str | None] = {}
+    for label, path in ATTEMPT5_PRESERVED_EVIDENCE_PATHS.items():
+        if not path.exists() and not path.is_symlink():
+            snapshot[label] = None
+            continue
+        try:
+            info = path.lstat()
+            if (not stat.S_ISREG(info.st_mode) or path.is_symlink()
+                    or info.st_uid != os.getuid() or info.st_size > 64 * 1024
+                    or info.st_mode & 0o022):
+                raise OSError("unsafe evidence")
+            snapshot[label] = sha256_file(path)
+        except OSError as error:
+            raise ValidationError("preserved Phase 8 evidence is missing or unsafe") from error
+    return snapshot
+
+
+def _attempt5_normalize_private_envelope(
+        value: Any, operation_review: dict[str, Any], operation_review_sha256: str) -> dict[str, Any]:
+    if not isinstance(operation_review_sha256, str) or re.fullmatch(r"[0-9a-f]{64}", operation_review_sha256) is None:
+        raise ValidationError("attempt-5 operation-review digest is invalid")
+    if (not isinstance(value, dict) or set(value) != ATTEMPT5_PRIVATE_FIELDS
+            or value.get("contract") != ATTEMPT5_PRIVATE_SCHEMA
+            or value.get("attempt_number") != 5
+            or not isinstance(value.get("outcome"), str)
+            or value.get("outcome") not in {"preflight_blocked", "attempt_5_sent"}):
+        raise ValidationError("attempt-5 private readback contract is invalid")
+    if (value.get("document_name") != DOCUMENT_NAME
+            or value.get("document_sha256") != operation_review["document_sha256"]
+            or value.get("document_hash_type") != "Sha256"
+            or value.get("readback_step_name") != "fixedDesktopSDLFeasibility"):
+        raise ValidationError("attempt-5 private document identity differs from the reviewed fixed v3")
+    for field in (
+        "document_service_sha256", "send_document_hash_sha256", "reservation_sha256",
+        "request_sha256", "diagnostic_sha256", "review_sha256", "operation_fingerprint",
+        "package_allowlist_sha256",
+    ):
+        item = value.get(field)
+        if item is not None and (not isinstance(item, str) or re.fullmatch(r"[0-9a-f]{64}", item) is None):
+            raise ValidationError(f"attempt-5 private {field} is invalid")
+    if ((value.get("document_service_sha256") is not None
+         and value.get("document_service_sha256") != ATTEMPT3_SERVICE_SHA256)
+            or (value.get("document_version") is not None
+                and (type(value["document_version"]) is not int or value["document_version"] != 3))
+            or (value.get("document_version") is None) != (value.get("document_service_sha256") is None)
+            or not isinstance(value.get("target_scope"), str)
+            or value.get("target_scope") not in {"unresolved", "original-desktop-instance"}
+            or (value.get("send_count") is not None
+                and (type(value["send_count"]) is not int or value["send_count"] not in {0, 1}))
+            or not isinstance(value.get("dispatch_state"), str)
+            or value.get("dispatch_state") not in {"not_sent", "reserved", "uncertain", "dispatched", "reconciled"}):
+        raise ValidationError("attempt-5 private dispatch state is invalid")
+    if (value.get("review_sha256") != operation_review["independent_review_sha256"]
+            or value.get("operation_fingerprint") != operation_review["operation_fingerprint"]
+            or value.get("source_sha256") != operation_review["source_sha256"]
+            or value.get("package_allowlist_sha256") != operation_review["package_allowlist_sha256"]):
+        raise ValidationError("attempt-5 private authorization and source bindings differ from review")
+    if not isinstance(value.get("readback_status"), str) or value.get("readback_status") not in {
+        "not_attempted", "reconciliation-failed", "reconciliation-not-found", "complete", "invalid",
+    }:
+        raise ValidationError("attempt-5 private readback state is invalid")
+    terminal = value.get("terminal_status")
+    response = value.get("response_code")
+    if value["readback_status"] == "complete":
+        if (not isinstance(terminal, str) or terminal not in ATTEMPT5_STATUS_FIELDS
+                or (response is not None and (type(response) is not int or not -1 <= response <= 2**31 - 1))):
+            raise ValidationError("attempt-5 private terminal result is invalid")
+    elif terminal != "not_observed" or response is not None:
+        raise ValidationError("attempt-5 private result claims an unobserved terminal result")
+    reservation_sha, request_sha = value.get("reservation_sha256"), value.get("request_sha256")
+    for item in (reservation_sha, request_sha):
+        if item is not None and (not isinstance(item, str) or re.fullmatch(r"[0-9a-f]{64}", item) is None):
+            raise ValidationError("attempt-5 private reservation or request hash is invalid")
+    if (reservation_sha is None) != (request_sha is None):
+        raise ValidationError("attempt-5 private reservation and request hashes are incomplete")
+    blocker = value.get("blocker")
+    if blocker is not None and (not isinstance(blocker, str) or blocker not in ATTEMPT5_BLOCKER_CATEGORIES):
+        blocker = "other"
+    guest = None
+    guest_value = value.get("guest_result")
+    if guest_value is not None:
+        if not isinstance(guest_value, dict) or len(canonical_json(guest_value)) > MAX_GUEST_OUTPUT_BYTES:
+            raise ValidationError("attempt-5 private guest record is not bounded")
+        guest = validate_guest_record(guest_value, require_pass=False)
+        if (value["readback_status"] != "complete"
+                or (response is not None and guest["process_exit"] != response)):
+            raise ValidationError("attempt-5 guest record contradicts terminal readback")
+    sent = value["send_count"] == 1
+    unknown_send = value["send_count"] is None
+    if sent:
+        if (value["outcome"] != "attempt_5_sent"
+                or value["dispatch_state"] not in {"uncertain", "dispatched", "reconciled"}
+                or value["target_scope"] != "original-desktop-instance"
+                or value["document_service_sha256"] != ATTEMPT3_SERVICE_SHA256
+                or value["send_document_hash_sha256"] != ATTEMPT3_SERVICE_SHA256):
+            raise ValidationError("attempt-5 send lacks exact target and pinned v3 binding")
+    elif unknown_send:
+        if (value["dispatch_state"] != "uncertain"
+                or reservation_sha is None
+                or value["readback_status"] == "complete"
+                or terminal != "not_observed" or response is not None or guest is not None
+                or value["send_document_hash_sha256"] is not None or not blocker):
+            raise ValidationError("attempt-5 unknown send count is not conservative")
+    elif (value["outcome"] != "preflight_blocked"
+          or value["dispatch_state"] not in {"not_sent", "reserved"}
+          or value["readback_status"] != "not_attempted"
+          or terminal != "not_observed" or response is not None or guest is not None
+          or value["send_document_hash_sha256"] is not None):
+        raise ValidationError("attempt-5 zero-send result claims dispatch or guest result")
+    normalized = {**value, "blocker": blocker, "guest_result": guest}
+    if (type(value.get("candidate_selected")) is not bool
+            or value["candidate_selected"] is not _attempt5_candidate(normalized)):
+        raise ValidationError("attempt-5 private candidate decision contradicts native criteria")
+    return normalized
+
+
+def _attempt5_candidate(envelope: dict[str, Any]) -> bool:
+    if (envelope.get("outcome") != "attempt_5_sent"
+            or envelope.get("dispatch_state") not in {"dispatched", "reconciled"}
+            or envelope.get("send_count") != 1
+            or envelope.get("target_scope") != "original-desktop-instance"
+            or envelope.get("document_version") != 3
+            or envelope.get("readback_status") != "complete"
+            or envelope.get("terminal_status") != "Success"
+            or envelope.get("response_code") != 0
+            or envelope.get("document_service_sha256") != ATTEMPT3_SERVICE_SHA256
+            or envelope.get("send_document_hash_sha256") != ATTEMPT3_SERVICE_SHA256):
+        return False
+    guest = envelope.get("guest_result")
+    if not isinstance(guest, dict):
+        return False
+    try:
+        passed = validate_guest_record(guest, require_pass=True)
+    except ValidationError:
+        return False
+    target = passed["target"]
+    session = passed["session_recovery"]
+    scenarios = passed["probe"]["scenarios"]
+    # The pinned probe opens the picker, cancels it, opens it again to accept,
+    # and opens it a third time to exercise quit. The exact source hash in the
+    # operation review binds this ordering; these pass markers plus event-loop
+    # progress prove open/cancel/retry/accept/quit and callback-owned path copy.
+    picker_lifecycle = all(scenarios[key] == "pass" for key in (
+        "portal_cancel", "portal_accept", "portal_quit", "callback_copy", "event_loop_progress",
+    ))
+    return bool(
+        passed["schema"] == GUEST_SCHEMA
+        and passed["stage"] == "native" and passed["process_exit"] == 0
+        and passed["cleanup"] == "pass"
+        and target["os"] in {"Ubuntu 24.04", "Ubuntu 24.04.5"}
+        and target["architecture"] == "x86_64" and target["session_type"] == "x11"
+        and target["portal"] == "available" and target["video_driver"] == "x11"
+        and target["audio_driver"] == "pulseaudio"
+        and passed["sdl"]["version"] == "3.4.20"
+        and session["action"] in {"reused", "created"}
+        and session["type"] in {"console", "virtual"}
+        and picker_lifecycle
+        # validate_guest_record(require_pass=True) enforces shown/resize/fullscreen
+        # enter/leave, exact S16/48 kHz A78 mono and DMG stereo tuples, independent
+        # queries, initial pause, drain/progress, unavailable/loss degradation,
+        # and cleanup. Keep this mapping explicit for future schema changes.
+        and all(scenarios[key] == "pass" for key in (
+            "window_shown", "window_resize", "fullscreen_enter", "fullscreen_exit",
+            "a78_audio", "dmg_audio", "device_loss", "device_unavailable",
+        ))
+    )
+
+
+def _attempt5_evidence_record(
+        envelope: dict[str, Any], review_sha256: str, source_map: dict[str, str],
+        expected_doc_hash: str, wrapper_exit: int | None,
+        preserved_attempt4: dict[str, str | None]) -> dict[str, Any]:
+    guest = envelope["guest_result"]
+    candidate = _attempt5_candidate(envelope) and wrapper_exit == 0
+    return {
+        "schema": ATTEMPT5_EVIDENCE_SCHEMA,
+        "attempt_number": 5,
+        "review_sha256": review_sha256,
+        "source_sha256": source_map,
+        "document": {
+            "name": DOCUMENT_NAME, "version": 3 if envelope["document_version"] is not None else None,
+            "proposed_sha256": expected_doc_hash,
+            "service_sha256": envelope["document_service_sha256"],
+            "send_sha256": envelope["send_document_hash_sha256"],
+            "hash_type": "Sha256", "step_name": "fixedDesktopSDLFeasibility",
+        },
+        "target_scope": envelope["target_scope"],
+        "reservation_sha256": envelope["reservation_sha256"],
+        "request_sha256": envelope["request_sha256"],
+        "diagnostic_sha256": envelope["diagnostic_sha256"],
+        "package_allowlist_sha256": sha256_bytes(canonical_json(list(PACKAGE_ALLOWLIST))),
+        "preserved_attempt4_public_evidence_sha256": preserved_attempt4,
+        "dispatch_state": envelope["dispatch_state"],
+        "send_count": envelope["send_count"],
+        "readback_status": envelope["readback_status"],
+        "terminal_status": envelope["terminal_status"],
+        "response_code": envelope["response_code"],
+        "runner_process_exit": wrapper_exit,
+        "guest_result": guest,
+        "candidate_selected": candidate,
+        "blocker": None if candidate else envelope["blocker"] or (
+            "readback_wrapper_exit_nonzero" if wrapper_exit != 0
+            else "native_contract_not_passed" if guest is not None
+            else "readback_incomplete"
+        ),
+    }
+
+
+def validate_attempt5_evidence_record(evidence: Any) -> dict[str, Any]:
+    if (not isinstance(evidence, dict) or set(evidence) != ATTEMPT5_EVIDENCE_FIELDS
+            or evidence.get("schema") != ATTEMPT5_EVIDENCE_SCHEMA
+            or type(evidence.get("attempt_number")) is not int or evidence["attempt_number"] != 5):
+        raise ValidationError("attempt-5 evidence schema is invalid")
+    for field in ("review_sha256", "package_allowlist_sha256"):
+        if not isinstance(evidence.get(field), str) or re.fullmatch(r"[0-9a-f]{64}", evidence[field]) is None:
+            raise ValidationError(f"attempt-5 evidence {field} is invalid")
+    for field in ("reservation_sha256", "request_sha256", "diagnostic_sha256"):
+        item = evidence.get(field)
+        if item is not None and (not isinstance(item, str) or re.fullmatch(r"[0-9a-f]{64}", item) is None):
+            raise ValidationError(f"attempt-5 evidence {field} is invalid")
+    if (evidence["reservation_sha256"] is None) != (evidence["request_sha256"] is None):
+        raise ValidationError("attempt-5 reservation and request hashes are incomplete")
+    review_sha, operation_review = _attempt5_operation_binding(require_current_sources=False)
+    if evidence["review_sha256"] != review_sha:
+        raise ValidationError("attempt-5 operation-review digest is stale")
+    if evidence["source_sha256"] != operation_review["source_sha256"]:
+        raise ValidationError("attempt-5 evidence source hashes differ from the reviewed send")
+    if evidence["preserved_attempt4_public_evidence_sha256"] != _attempt5_preserved_public_evidence_snapshot():
+        raise ValidationError("attempt-4 public evidence changed during attempt 5")
+    if evidence["package_allowlist_sha256"] != sha256_bytes(canonical_json(list(PACKAGE_ALLOWLIST))):
+        raise ValidationError("attempt-5 package allowlist digest is invalid")
+    document = evidence["document"]
+    expected_doc = canonical_document_digest(fixed_document())
+    if (not isinstance(document, dict)
+            or set(document) != {"name", "version", "proposed_sha256", "service_sha256", "send_sha256", "hash_type", "step_name"}
+            or document.get("name") != DOCUMENT_NAME
+            or (document.get("version") is not None
+                and (type(document["version"]) is not int or document["version"] != 3))
+            or document.get("proposed_sha256") != expected_doc
+            or document.get("hash_type") != "Sha256"
+            or document.get("step_name") != "fixedDesktopSDLFeasibility"):
+        raise ValidationError("attempt-5 evidence document binding is invalid")
+    service_hash, send_hash = document.get("service_sha256"), document.get("send_sha256")
+    if ((service_hash is not None and service_hash != ATTEMPT3_SERVICE_SHA256)
+            or (send_hash is not None and send_hash != ATTEMPT3_SERVICE_SHA256)
+            or (send_hash is not None and send_hash != service_hash)
+            or ((document["version"] is None) != (service_hash is None))):
+        raise ValidationError("attempt-5 evidence service and send hashes contradict v3")
+    send_count = evidence["send_count"]
+    if (not isinstance(evidence["target_scope"], str)
+            or evidence["target_scope"] not in {"unresolved", "original-desktop-instance"}
+            or not isinstance(evidence["dispatch_state"], str)
+            or evidence["dispatch_state"] not in {"not_sent", "reserved", "uncertain", "dispatched", "reconciled"}
+            or not isinstance(evidence["readback_status"], str)
+            or evidence["readback_status"] not in {"not_attempted", "reconciliation-failed", "reconciliation-not-found", "complete", "invalid"}
+            or (send_count is not None and (type(send_count) is not int or send_count not in {0, 1}))):
+        raise ValidationError("attempt-5 evidence dispatch state is invalid")
+    response = evidence["response_code"]
+    if response is not None and (type(response) is not int or not -1 <= response <= 2**31 - 1):
+        raise ValidationError("attempt-5 evidence response code is invalid")
+    terminal = evidence["terminal_status"]
+    if evidence["readback_status"] == "complete":
+        if not isinstance(terminal, str) or terminal not in ATTEMPT5_STATUS_FIELDS:
+            raise ValidationError("attempt-5 evidence terminal result is incomplete")
+    elif terminal != "not_observed" or response is not None:
+        raise ValidationError("attempt-5 evidence claims an unobserved terminal result")
+    guest_value = evidence["guest_result"]
+    guest = None
+    if guest_value is not None:
+        if not isinstance(guest_value, dict) or len(canonical_json(guest_value)) > MAX_GUEST_OUTPUT_BYTES:
+            raise ValidationError("attempt-5 saved guest record is invalid")
+        guest = validate_guest_record(guest_value, require_pass=False)
+        if evidence["readback_status"] != "complete" or (response is not None and guest["process_exit"] != response):
+            raise ValidationError("attempt-5 guest and terminal fields disagree")
+    if (evidence["runner_process_exit"] is not None
+            and (type(evidence["runner_process_exit"]) is not int
+                 or not -255 <= evidence["runner_process_exit"] <= 255)):
+        raise ValidationError("attempt-5 runner exit is invalid")
+    normalized = {
+        "outcome": "attempt_5_sent" if send_count == 1 else "preflight_blocked",
+        "document_version": document["version"],
+        "target_scope": evidence["target_scope"],
+        "dispatch_state": evidence["dispatch_state"], "send_count": send_count,
+        "readback_status": evidence["readback_status"], "terminal_status": terminal,
+        "response_code": response, "document_service_sha256": service_hash,
+        "send_document_hash_sha256": send_hash, "guest_result": guest,
+    }
+    successful = _attempt5_candidate(normalized) and evidence["runner_process_exit"] == 0
+    if evidence["candidate_selected"] is not successful:
+        raise ValidationError("attempt-5 candidate decision contradicts complete native criteria")
+    blocker = evidence["blocker"]
+    if blocker is not None and (not isinstance(blocker, str) or blocker not in ATTEMPT5_BLOCKER_CATEGORIES):
+        raise ValidationError("attempt-5 blocker category is not allowlisted")
+    if successful and blocker is not None:
+        raise ValidationError("passing attempt-5 evidence unexpectedly has a blocker")
+    if not successful and not blocker:
+        raise ValidationError("blocked attempt-5 evidence lacks a safe blocker category")
+    if send_count == 0 and (
+            evidence["dispatch_state"] not in {"not_sent", "reserved", "uncertain"}
+            or evidence["readback_status"] == "complete"
+            or send_hash is not None
+            or (evidence["dispatch_state"] == "reserved"
+                and (evidence["target_scope"] != "original-desktop-instance"
+                     or evidence["reservation_sha256"] is None))
+            or (evidence["dispatch_state"] == "not_sent"
+                and evidence["target_scope"] not in {"unresolved", "original-desktop-instance"})):
+        raise ValidationError("attempt-5 zero-send evidence contradicts dispatch or readback state")
+    if send_count is None and (
+            evidence["dispatch_state"] != "uncertain" or evidence["readback_status"] == "complete"
+            or evidence["reservation_sha256"] is None
+            or terminal != "not_observed" or response is not None or guest is not None):
+        raise ValidationError("attempt-5 unknown send count is not conservative")
+    if send_count == 1 and (
+            evidence["target_scope"] != "original-desktop-instance" or document["version"] != 3
+            or service_hash != ATTEMPT3_SERVICE_SHA256 or send_hash != ATTEMPT3_SERVICE_SHA256
+            or evidence["dispatch_state"] not in {"uncertain", "dispatched", "reconciled"}):
+        raise ValidationError("attempt-5 sent evidence lacks the exact reviewed v3 target binding")
+    return {"status": "pass" if successful else "blocked", "candidate_selected": successful}
+
+
+def validate_attempt5_evidence_file(path: Path = ATTEMPT5_EVIDENCE_PATH) -> dict[str, Any]:
+    if path != ATTEMPT5_EVIDENCE_PATH or path.is_symlink():
+        raise ValidationError("attempt-5 evidence path is unsafe")
+    raw = _read_small_regular_file(path, max_bytes=MAX_GUEST_OUTPUT_BYTES * 12, label="attempt-5 evidence")
+    try:
+        evidence = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+        raise ValidationError("attempt-5 evidence is invalid JSON") from error
+    return validate_attempt5_evidence_record(evidence)
+
+
+def _write_attempt5_evidence(evidence: dict[str, Any]) -> None:
+    path = ATTEMPT5_EVIDENCE_PATH
+    if path != PHASE_DIR / "evidence/desktop-feasibility-attempt-5.json" or path.is_symlink():
+        raise ValidationError("attempt-5 evidence destination is unsafe")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = -1
+    temporary: Path | None = None
+    try:
+        fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+        temporary = Path(name)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            fd = -1
+            stream.write(canonical_json(evidence) + b"\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        # Hard-link publication is exclusive: an existing one-shot result is
+        # never overwritten, even if another process races the initial check.
+        os.link(temporary, path)
+        temporary.unlink()
+        directory_fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    except FileExistsError as error:
+        raise ValidationError("attempt-5 evidence already exists; its one-shot result is immutable") from error
+    except OSError as error:
+        raise ValidationError("attempt-5 evidence could not be safely published") from error
+    finally:
+        if fd >= 0:
+            os.close(fd)
+        if temporary is not None:
+            try:
+                temporary.unlink()
+            except FileNotFoundError:
+                pass
+
+
+def run_native_attempt_5_readback() -> dict[str, Any]:
+    """Call only the fixed attempt-5 readback wrapper and publish a sanitized record."""
+    if ATTEMPT5_EVIDENCE_PATH.exists() or ATTEMPT5_EVIDENCE_PATH.is_symlink():
+        raise ValidationError("attempt-5 evidence already exists; its one-shot opportunity is consumed")
+    run_preflight()
+    verify_historical_attempt_records()
+    preserved_attempt4 = _attempt5_preserved_public_evidence_snapshot()
+    review_digest, operation_review = _attempt5_operation_binding()
+    expected_doc_hash = canonical_document_digest(fixed_document())
+    source_map = attempt5_source_hashes()
+    wrapper = ATTEMPT5_PRIVATE_WRAPPER
+    if (not wrapper.is_absolute() or not wrapper.is_file() or wrapper.is_symlink()
+            or not os.access(wrapper, os.X_OK)):
+        raise ValidationError("the fixed attempt-5 readback wrapper is missing or unsafe")
+    try:
+        wrapper_source = wrapper.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as error:
+        raise ValidationError("the fixed attempt-5 readback wrapper is unreadable") from error
+    if "desktop-sdl-feasibility-attempt-5-readback" not in wrapper_source:
+        raise ValidationError("the fixed AWS wrapper does not expose the attempt-5 readback-only selector")
+    environment = os.environ.copy()
+    environment[REPLACEMENT_EXPECTED_HASH_ENV] = expected_doc_hash
+    process = subprocess.Popen(
+        [str(wrapper), "desktop-sdl-feasibility-attempt-5-readback"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        env=environment, start_new_session=True,
+    )
+    try:
+        stdout, _stderr = process.communicate(timeout=1120)
+    except subprocess.TimeoutExpired as error:
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            process.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.communicate()
+        raise ValidationError("attempt-5 fixed readback timed out; no second send was attempted") from error
+    if len(stdout) > 16384:
+        raise ValidationError("attempt-5 readback output exceeded the fixed limit")
+    try:
+        lines = [line for line in stdout.decode("utf-8").splitlines() if line.strip()]
+        if len(lines) != 1:
+            raise ValueError("readback must be exactly one JSON record")
+        private_value = json.loads(lines[0], object_pairs_hook=_unique_json_object)
+        envelope = _attempt5_normalize_private_envelope(private_value, operation_review, review_digest)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError, ValidationError) as error:
+        raise ValidationError("attempt-5 fixed readback did not return a valid bounded envelope") from error
+    if _attempt5_preserved_public_evidence_snapshot() != preserved_attempt4:
+        raise ValidationError("attempt-4 public evidence changed during attempt 5")
+    evidence = _attempt5_evidence_record(
+        envelope, review_digest, source_map, expected_doc_hash, process.returncode, preserved_attempt4,
+    )
+    validate_attempt5_evidence_record(evidence)
+    _write_attempt5_evidence(evidence)
+    if _attempt5_preserved_public_evidence_snapshot() != preserved_attempt4:
+        raise ValidationError("attempt-4 public evidence changed during attempt-5 evidence publication")
+    return validate_attempt5_evidence_file()
+
+
+def run_native_attempt_4_readback() -> dict[str, Any]:
+    """Capture one fixed private readback; this function cannot dispatch or reserve."""
+    if ATTEMPT4_EVIDENCE_PATH.exists() or ATTEMPT4_EVIDENCE_PATH.is_symlink():
+        raise ValidationError("attempt-4 evidence already exists; the one-shot opportunity is consumed")
+    run_preflight()
+    verify_historical_attempt_records()
+    validate_attempt3_evidence_file()
+    followups = _validate_authorized_delivery_diagnostic_08_08_follow_up_sequence()
+    _require_attempt4_eligible_follow_up04(followups)
+    diagnostic_path = _authorized_delivery_diagnostic_08_08_follow_up_paths()[3]
+    diagnostic_digest = sha256_file(diagnostic_path)
+    review_digest, operation_review = _attempt4_operation_binding()
+    expected_doc_hash = canonical_document_digest(fixed_document())
+    source_map = attempt4_source_hashes()
+    wrapper = ATTEMPT4_READBACK_WRAPPER
+    if (not wrapper.is_absolute() or not wrapper.is_file() or wrapper.is_symlink()
+            or not os.access(wrapper, os.X_OK)):
+        raise ValidationError("the fixed attempt-4 readback wrapper is missing or unsafe")
+    try:
+        wrapper_source = wrapper.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as error:
+        raise ValidationError("the fixed attempt-4 readback wrapper is unreadable") from error
+    if "--desktop-sdl-feasibility-attempt-4-readback" not in wrapper_source:
+        raise ValidationError("the fixed attempt-4 wrapper does not select readback-only mode")
+    environment = os.environ.copy()
+    environment[REPLACEMENT_EXPECTED_HASH_ENV] = expected_doc_hash
+    process = subprocess.Popen(
+        [str(wrapper)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        env=environment, start_new_session=True,
+    )
+    try:
+        stdout, _stderr = process.communicate(timeout=1120)
+    except subprocess.TimeoutExpired as error:
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            process.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.communicate()
+        raise ValidationError("attempt-4 fixed readback timed out; no second send was attempted") from error
+    if len(stdout) > 16384:
+        raise ValidationError("attempt-4 readback output exceeded the fixed limit")
+    try:
+        lines = [line for line in stdout.decode("utf-8").splitlines() if line.strip()]
+        if len(lines) != 1:
+            raise ValueError("readback must be exactly one JSON record")
+        envelope_value = json.loads(lines[0], object_pairs_hook=_unique_json_object)
+        envelope = normalize_attempt4_private_envelope(
+            envelope_value, operation_review, review_digest,
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError, ValidationError) as error:
+        raise ValidationError("attempt-4 fixed readback did not return a valid bounded envelope") from error
+    evidence = _attempt4_evidence_record(
+        envelope, diagnostic_digest, review_digest, source_map, expected_doc_hash,
+        process.returncode,
+    )
+    validate_attempt4_evidence_record(evidence)
+    _write_evidence(evidence, ATTEMPT4_EVIDENCE_PATH)
+    return validate_attempt4_evidence_file()
+
+
 def _diagnostic_object(name: str, value: Any, keys: set[str]) -> dict[str, Any]:
     if type(value) is not dict or set(value) != keys:
         raise ValidationError(f"delivery diagnostic {name} fields are invalid")
@@ -3423,6 +4594,376 @@ def validate_delivery_diagnostic_record(value: Any) -> dict[str, Any]:
     }
 
 
+def _authorized_delivery_diagnostic_blocker(
+    observed_at: datetime,
+    invocation: dict[str, Any],
+    ec2: dict[str, Any],
+    heartbeat: dict[str, Any],
+    pinned_attempt3: dict[str, Any],
+) -> str | None:
+    """Derive the read-only eligibility gate without retaining service text."""
+    if invocation["state"] != "verified":
+        return f"invocation.{invocation['state']}"
+    if invocation["status"] != pinned_attempt3["status"]:
+        return "invocation.status_mismatch"
+    if invocation["response_code"] != pinned_attempt3["response_code"]:
+        return "invocation.response_code_mismatch"
+    if pinned_attempt3["guest_result"] is not None:
+        return "invocation.guest_result_mismatch"
+    details = invocation["status_details"]
+    if details is None:
+        return "invocation.status_details_missing"
+    if details not in SSM_NON_EXECUTION_TERMINAL_DETAILS:
+        return "invocation.status_details_conflict"
+
+    if ec2["state"] != "verified":
+        return f"ec2.{ec2['state']}"
+    if ec2["lifecycle"] != "running":
+        return "ec2.not_running"
+    if ec2["system_status"] != "ok":
+        return "ec2.system_status"
+    if ec2["instance_status"] != "ok":
+        return "ec2.instance_status"
+
+    if heartbeat["state"] != "verified":
+        return f"heartbeat.{heartbeat['state']}"
+    if heartbeat["ping_status"] != "Online":
+        return "heartbeat.not_online"
+    if heartbeat["last_ping_at"] is None:
+        return "heartbeat.last_ping_missing"
+    ping_at = _utc_timestamp(heartbeat["last_ping_at"], "heartbeat.last_ping_at")
+    age = observed_at - ping_at
+    if age < timedelta(0):
+        return "heartbeat.future"
+    if age > timedelta(seconds=300):
+        return "heartbeat.stale"
+    return None
+
+
+def _validate_authorized_delivery_observation(value: Any) -> dict[str, Any]:
+    """Validate the private adapter's exact sanitized stdout envelope.
+
+    D8-01/D8-02 bind the read to attempt 3 and require invocation, EC2, and
+    heartbeat gates. D8-04 keeps any later send separately authorized. D8-06
+    authorizes only the read route; this schema accepts no console data,
+    identifiers, raw output, or request controls.
+    """
+    keys = {
+        "schema", "observed_at", "invocation", "ec2", "heartbeat",
+    }
+    record = _diagnostic_object("authorized read observation", value, keys)
+    if record["schema"] != AUTHORIZED_DELIVERY_DIAGNOSTIC_SCHEMA:
+        raise ValidationError("authorized delivery diagnostic schema is unsupported")
+    observed_at = _utc_timestamp(record["observed_at"], "authorized observed_at")
+    pinned_attempt3 = _pinned_attempt3_delivery_facts()
+
+    invocation = _diagnostic_object(
+        "authorized invocation", record["invocation"],
+        {"state", "status", "status_details", "response_code"},
+    )
+    ec2 = _diagnostic_object(
+        "authorized EC2", record["ec2"],
+        {"state", "lifecycle", "system_status", "instance_status"},
+    )
+    heartbeat = _diagnostic_object(
+        "authorized heartbeat", record["heartbeat"],
+        {"state", "ping_status", "last_ping_at"},
+    )
+    for name, observation in (("invocation", invocation), ("ec2", ec2), ("heartbeat", heartbeat)):
+        if type(observation["state"]) is not str or observation["state"] not in OBSERVATION_STATES:
+            raise ValidationError(f"authorized delivery diagnostic {name}.state is invalid")
+
+    invocation["status"] = _nullable_string(invocation["status"], "authorized invocation.status")
+    if invocation["status"] is not None and invocation["status"] not in SSM_INVOCATION_STATUSES:
+        raise ValidationError("authorized delivery diagnostic invocation.status is invalid")
+    invocation["status_details"] = _nullable_string(
+        invocation["status_details"], "authorized invocation.status_details",
+    )
+    if invocation["status_details"] is not None and invocation["status_details"] not in SSM_STATUS_DETAILS:
+        raise ValidationError("authorized delivery diagnostic invocation.status_details is invalid")
+    if invocation["response_code"] is not None and (
+        type(invocation["response_code"]) is not int
+        or invocation["response_code"] < -1
+        or invocation["response_code"] > 2**31 - 1
+    ):
+        raise ValidationError("authorized delivery diagnostic invocation.response_code is invalid")
+
+    lifecycle_states = {"pending", "running", "shutting-down", "terminated", "stopping", "stopped"}
+    health_states = {"ok", "impaired", "insufficient-data", "initializing", "not-applicable"}
+    for field in ("lifecycle", "system_status", "instance_status"):
+        ec2[field] = _nullable_string(ec2[field], f"authorized ec2.{field}")
+    if ec2["lifecycle"] is not None and ec2["lifecycle"] not in lifecycle_states:
+        raise ValidationError("authorized delivery diagnostic ec2.lifecycle is invalid")
+    for field in ("system_status", "instance_status"):
+        if ec2[field] is not None and ec2[field] not in health_states:
+            raise ValidationError(f"authorized delivery diagnostic ec2.{field} is invalid")
+
+    heartbeat["ping_status"] = _nullable_string(
+        heartbeat["ping_status"], "authorized heartbeat.ping_status",
+    )
+    if heartbeat["ping_status"] is not None and heartbeat["ping_status"] not in {
+        "Online", "ConnectionLost", "Inactive",
+    }:
+        raise ValidationError("authorized delivery diagnostic heartbeat.ping_status is invalid")
+    heartbeat["last_ping_at"] = _nullable_string(
+        heartbeat["last_ping_at"], "authorized heartbeat.last_ping_at",
+    )
+    if heartbeat["last_ping_at"] is not None:
+        ping_at = _utc_timestamp(heartbeat["last_ping_at"], "authorized heartbeat.last_ping_at")
+        if ping_at > observed_at:
+            raise ValidationError("authorized delivery diagnostic heartbeat.last_ping_at is in the future")
+
+    blocker = _authorized_delivery_diagnostic_blocker(
+        observed_at, invocation, ec2, heartbeat, pinned_attempt3,
+    )
+    outcome = "blocked" if blocker is not None else "eligible"
+    return {
+        "status": outcome,
+        "blocker": blocker,
+        "send_count": 0,
+        "candidate_selected": False,
+    }
+
+
+def _verify_preserved_delivery_diagnostic() -> None:
+    """Ensure 08-05 remains the exact historical record before using this route."""
+    path = DELIVERY_DIAGNOSTIC_PATH
+    fd = -1
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_size < 1
+                or info.st_size > MAX_DELIVERY_DIAGNOSTIC_BYTES
+                or stat.S_IMODE(info.st_mode) != 0o600 or info.st_uid != os.getuid()):
+            raise OSError("unsafe historical delivery diagnostic")
+        with os.fdopen(fd, "rb") as stream:
+            fd = -1
+            payload = stream.read(MAX_DELIVERY_DIAGNOSTIC_BYTES + 1)
+        if (len(payload) != info.st_size or len(payload) > MAX_DELIVERY_DIAGNOSTIC_BYTES
+                or sha256_bytes(payload) != PRIOR_DELIVERY_DIAGNOSTIC_SHA256):
+            raise OSError("historical delivery diagnostic changed")
+    except OSError as error:
+        raise ValidationError("historical delivery diagnostic is missing, changed, or unsafe") from error
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
+def validate_authorized_delivery_diagnostic_record(value: Any) -> dict[str, Any]:
+    """Validate the recorded envelope and its locally pinned attempt-3 link."""
+    keys = {
+        "schema", "observed_at", "attempt_3_evidence_sha256", "invocation", "ec2",
+        "heartbeat", "outcome", "blocker", "send_count", "candidate_selected",
+    }
+    record = _diagnostic_object("authorized delivery record", value, keys)
+    if record["attempt_3_evidence_sha256"] != DELIVERY_DIAGNOSTIC_SHA256:
+        raise ValidationError("authorized delivery diagnostic attempt-3 identity is invalid")
+    observation = {
+        key: item for key, item in record.items()
+        if key not in {
+            "attempt_3_evidence_sha256", "outcome", "blocker", "send_count", "candidate_selected",
+        }
+    }
+    result = _validate_authorized_delivery_observation(observation)
+    if (record["outcome"] != result["status"] or record["blocker"] != result["blocker"]
+            or type(record["send_count"]) is not int or record["send_count"] != 0
+            or record["candidate_selected"] is not False):
+        raise ValidationError("authorized delivery diagnostic outcome or zero-send state is invalid")
+    _verify_preserved_delivery_diagnostic()
+    return result
+
+
+def _load_authorized_delivery_diagnostic_input() -> dict[str, Any]:
+    payload = sys.stdin.buffer.read(MAX_AUTHORIZED_DELIVERY_DIAGNOSTIC_BYTES + 1)
+    if len(payload) > MAX_AUTHORIZED_DELIVERY_DIAGNOSTIC_BYTES:
+        raise ValidationError("authorized delivery diagnostic input exceeds the size limit")
+    try:
+        value = json.loads(payload.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+        raise ValidationError("authorized delivery diagnostic input is invalid") from error
+    if type(value) is not dict:
+        raise ValidationError("authorized delivery diagnostic input is invalid")
+    return value
+
+
+def _write_authorized_delivery_diagnostic(
+    value: dict[str, Any],
+    path: Path = AUTHORIZED_DELIVERY_DIAGNOSTIC_PATH,
+) -> None:
+    validate_authorized_delivery_diagnostic_record(value)
+    if path.exists() or path.is_symlink():
+        raise ValidationError("authorized delivery diagnostic evidence already exists")
+    for directory in (path.parent, *path.parent.parents):
+        if ROOT == directory or ROOT in directory.parents:
+            if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
+                raise ValidationError("authorized delivery diagnostic evidence directory is unsafe")
+        if directory == ROOT:
+            break
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if path.is_symlink() or path.exists():
+        raise ValidationError("authorized delivery diagnostic evidence already exists")
+    fd = -1
+    temporary: Path | None = None
+    try:
+        fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+        temporary = Path(name)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            fd = -1
+            stream.write(canonical_json(value) + b"\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(temporary, path)
+        temporary.unlink()
+        directory_fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    finally:
+        if fd >= 0:
+            os.close(fd)
+        if temporary is not None:
+            try:
+                temporary.unlink()
+            except FileNotFoundError:
+                pass
+
+
+def record_authorized_delivery_diagnostic_evidence(
+    path: Path = AUTHORIZED_DELIVERY_DIAGNOSTIC_PATH,
+) -> dict[str, Any]:
+    observation = _load_authorized_delivery_diagnostic_input()
+    result = _validate_authorized_delivery_observation(observation)
+    # The adapter never receives or needs a checkout path or evidence digest.
+    # Bind its sanitized fields to the immutable local attempt-3 evidence here.
+    record = dict(observation)
+    record["attempt_3_evidence_sha256"] = DELIVERY_DIAGNOSTIC_SHA256
+    record["outcome"] = result["status"]
+    record["blocker"] = result["blocker"]
+    record["send_count"] = 0
+    record["candidate_selected"] = False
+    _write_authorized_delivery_diagnostic(record, path)
+    return result
+
+
+def validate_authorized_delivery_diagnostic_evidence_file(
+    path: Path = AUTHORIZED_DELIVERY_DIAGNOSTIC_PATH,
+) -> dict[str, Any]:
+    if path.is_symlink():
+        raise ValidationError("authorized delivery diagnostic evidence is missing or unsafe")
+    fd = -1
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_size < 1
+                or info.st_size > MAX_AUTHORIZED_DELIVERY_DIAGNOSTIC_BYTES
+                or stat.S_IMODE(info.st_mode) != 0o600 or info.st_uid != os.getuid()):
+            raise OSError("unsafe authorized delivery diagnostic")
+        with os.fdopen(fd, "rb") as stream:
+            fd = -1
+            payload = stream.read(MAX_AUTHORIZED_DELIVERY_DIAGNOSTIC_BYTES + 1)
+        if len(payload) != info.st_size or len(payload) > MAX_AUTHORIZED_DELIVERY_DIAGNOSTIC_BYTES:
+            raise OSError("authorized delivery diagnostic file size changed")
+        value = json.loads(payload.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+        raise ValidationError("authorized delivery diagnostic evidence is unreadable or unsafe") from error
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    return validate_authorized_delivery_diagnostic_record(value)
+
+
+def _authorized_delivery_diagnostic_08_08_follow_up_paths() -> tuple[Path, ...]:
+    return tuple(
+        AUTHORIZED_DELIVERY_DIAGNOSTIC_08_08_PATH.with_name(
+            f"{AUTHORIZED_DELIVERY_DIAGNOSTIC_08_08_FOLLOW_UP_PREFIX}{index:02}.json"
+        )
+        for index in range(1, AUTHORIZED_DELIVERY_DIAGNOSTIC_08_08_FOLLOW_UP_LIMIT + 1)
+    )
+
+
+def _validate_authorized_delivery_diagnostic_08_08_directory_chain(path: Path) -> None:
+    directory = path.parent
+    if not directory.is_absolute():
+        raise ValidationError("08-08 evidence path is not absolute")
+    try:
+        directory.relative_to(ROOT)
+    except ValueError as error:
+        raise ValidationError("08-08 evidence path escapes the checkout") from error
+    current = directory
+    while current != ROOT:
+        if ROOT not in current.parents:
+            raise ValidationError("08-08 evidence path escapes the checkout")
+        if current.is_symlink() or (current.exists() and not current.is_dir()):
+            raise ValidationError("08-08 evidence directory is unsafe")
+        current = current.parent
+
+
+def _validate_authorized_delivery_diagnostic_08_08_follow_up_sequence() -> list[dict[str, Any]]:
+    directory = AUTHORIZED_DELIVERY_DIAGNOSTIC_08_08_PATH.parent
+    _validate_authorized_delivery_diagnostic_08_08_directory_chain(
+        AUTHORIZED_DELIVERY_DIAGNOSTIC_08_08_PATH,
+    )
+    paths = _authorized_delivery_diagnostic_08_08_follow_up_paths()
+    expected_names = {path.name for path in paths}
+    if directory.exists():
+        for candidate in directory.glob(f"{AUTHORIZED_DELIVERY_DIAGNOSTIC_08_08_FOLLOW_UP_PREFIX}*.json"):
+            if candidate.name not in expected_names:
+                raise ValidationError("08-08 follow-up evidence sequence has an unexpected path")
+    records: list[dict[str, Any]] = []
+    gap = False
+    for path in paths:
+        present = path.exists() or path.is_symlink()
+        if path.is_symlink():
+            raise ValidationError("08-08 follow-up evidence path is unsafe")
+        if not present:
+            gap = True
+            continue
+        if gap:
+            raise ValidationError("08-08 follow-up evidence sequence has a gap")
+        records.append(validate_authorized_delivery_diagnostic_evidence_file(path))
+    return records
+
+
+def validate_authorized_delivery_diagnostic_08_08_evidence_file() -> dict[str, Any]:
+    _validate_authorized_delivery_diagnostic_08_08_directory_chain(
+        AUTHORIZED_DELIVERY_DIAGNOSTIC_08_08_PATH,
+    )
+    return validate_authorized_delivery_diagnostic_evidence_file(
+        AUTHORIZED_DELIVERY_DIAGNOSTIC_08_08_PATH,
+    )
+
+
+def record_authorized_delivery_diagnostic_08_08_evidence() -> dict[str, Any]:
+    return record_authorized_delivery_diagnostic_evidence(
+        AUTHORIZED_DELIVERY_DIAGNOSTIC_08_08_PATH,
+    )
+
+
+def record_authorized_delivery_diagnostic_08_08_follow_up_evidence() -> dict[str, Any]:
+    validate_authorized_delivery_diagnostic_08_08_evidence_file()
+    records = _validate_authorized_delivery_diagnostic_08_08_follow_up_sequence()
+    if len(records) >= AUTHORIZED_DELIVERY_DIAGNOSTIC_08_08_FOLLOW_UP_LIMIT:
+        raise ValidationError("08-08 follow-up evidence sequence is exhausted")
+    path = _authorized_delivery_diagnostic_08_08_follow_up_paths()[len(records)]
+    if path.exists() or path.is_symlink():
+        raise ValidationError("08-08 follow-up evidence path already exists")
+    return record_authorized_delivery_diagnostic_evidence(path)
+
+
+def validate_authorized_delivery_diagnostic_08_08_follow_ups() -> dict[str, Any]:
+    records = _validate_authorized_delivery_diagnostic_08_08_follow_up_sequence()
+    latest = records[-1] if records else None
+    return {
+        "status": "pass",
+        "count": len(records),
+        "latest_status": latest["status"] if latest is not None else None,
+        "send_count": 0,
+        "candidate_selected": False,
+    }
+
+
 def _load_delivery_diagnostic_input() -> dict[str, Any]:
     payload = sys.stdin.buffer.read(MAX_DELIVERY_DIAGNOSTIC_BYTES + 1)
     if len(payload) > MAX_DELIVERY_DIAGNOSTIC_BYTES:
@@ -3512,11 +5053,13 @@ def validate_delivery_diagnostic_evidence_file() -> dict[str, Any]:
 
 
 def _write_evidence(evidence: dict[str, Any], path: Path = EVIDENCE_PATH) -> None:
-    if path in {REPLACEMENT_EVIDENCE_PATH, ATTEMPT3_EVIDENCE_PATH}:
+    if path in {REPLACEMENT_EVIDENCE_PATH, ATTEMPT3_EVIDENCE_PATH, ATTEMPT4_EVIDENCE_PATH}:
         if path == REPLACEMENT_EVIDENCE_PATH:
             _load_preserved_first_attempt()
         else:
             verify_historical_attempt_records()
+            if path == ATTEMPT4_EVIDENCE_PATH:
+                validate_attempt3_evidence_file()
         if path.exists() or path.is_symlink():
             raise ValidationError("reserved Phase 8 evidence already exists; the one-shot opportunity is consumed")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -3531,13 +5074,15 @@ def _write_evidence(evidence: dict[str, Any], path: Path = EVIDENCE_PATH) -> Non
             stream.write(canonical_json(evidence) + b"\n")
             stream.flush()
             os.fsync(stream.fileno())
-        if path in {REPLACEMENT_EVIDENCE_PATH, ATTEMPT3_EVIDENCE_PATH}:
+        if path in {REPLACEMENT_EVIDENCE_PATH, ATTEMPT3_EVIDENCE_PATH, ATTEMPT4_EVIDENCE_PATH}:
             os.link(temporary, path)
             temporary.unlink()
             if path == REPLACEMENT_EVIDENCE_PATH:
                 _load_preserved_first_attempt()
             else:
                 verify_historical_attempt_records()
+                if path == ATTEMPT4_EVIDENCE_PATH:
+                    validate_attempt3_evidence_file()
         else:
             os.replace(temporary, path)
         directory_fd = os.open(path.parent, os.O_RDONLY)
@@ -3740,13 +5285,25 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--run-native", action="store_true", help="Call the configured fixed private runner once")
     group.add_argument("--run-native-replacement", action="store_true", help="Call the fixed private recovery/replacement wrapper once")
     group.add_argument("--run-native-attempt-3", action="store_true", help="Call the fixed private attempt-3 wrapper once")
+    group.add_argument("--capture-native-attempt-4-evidence", action="store_true", help="Read back and persist the one fixed attempt-4 result; never dispatch")
+    group.add_argument("--capture-native-attempt-5-evidence", action="store_true", help="Read back and persist the one fixed attempt-5 result; never dispatch")
     group.add_argument("--record-native-original-audit", type=Path, metavar="PATH", help="Persist a previously collected sanitized original-command audit result offline")
     group.add_argument("--validate-native-evidence", action="store_true", help="Validate the saved native result offline")
     group.add_argument("--validate-native-original-recovery-evidence", action="store_true", help="Validate the immutable recovered-original record without promoting it to current-source acceptance")
     group.add_argument("--validate-native-replacement-evidence", action="store_true", help="Validate the saved replacement result offline")
     group.add_argument("--validate-native-attempt-3-evidence", action="store_true", help="Validate the saved attempt-3 result offline")
+    group.add_argument("--validate-native-attempt-4-evidence", action="store_true", help="Validate the saved attempt-4 result offline")
+    group.add_argument("--validate-native-attempt-5-evidence", action="store_true", help="Validate the saved attempt-5 result offline")
     group.add_argument("--record-delivery-diagnostic-evidence", action="store_true", help="Record one sanitized read-only delivery snapshot from stdin")
     group.add_argument("--validate-delivery-diagnostic-evidence", action="store_true", help="Validate the saved read-only delivery snapshot")
+    group.add_argument("--record-authorized-delivery-diagnostic-evidence", action="store_true", help="Record one authorized-read observation from stdin and bind it to pinned attempt-3 evidence")
+    group.add_argument("--validate-authorized-delivery-diagnostic-evidence", action="store_true", help="Validate the separate authorized-read delivery snapshot")
+    group.add_argument("--record-authorized-delivery-diagnostic-retry-2-evidence", action="store_true", help="Record a corrected authorized-read observation to its separate fixed evidence path")
+    group.add_argument("--validate-authorized-delivery-diagnostic-retry-2-evidence", action="store_true", help="Validate the corrected authorized-read snapshot")
+    group.add_argument("--record-authorized-delivery-diagnostic-08-08-evidence", action="store_true", help="Record the fixed 08-08 authorized-read observation")
+    group.add_argument("--validate-authorized-delivery-diagnostic-08-08-evidence", action="store_true", help="Validate the fixed 08-08 authorized-read snapshot")
+    group.add_argument("--record-authorized-delivery-diagnostic-08-08-follow-up-evidence", action="store_true", help="Append one authorized observation to the fixed 08-08 follow-up sequence")
+    group.add_argument("--validate-authorized-delivery-diagnostic-08-08-follow-ups", action="store_true", help="Validate every present fixed 08-08 follow-up snapshot")
     args = parser.parse_args(argv)
     try:
         if args.preflight:
@@ -3761,6 +5318,10 @@ def main(argv: list[str] | None = None) -> int:
             result = run_native_replacement(canonical_document_digest(fixed_document()))
         elif args.run_native_attempt_3:
             result = run_native_attempt_3()
+        elif args.capture_native_attempt_4_evidence:
+            result = run_native_attempt_4_readback()
+        elif args.capture_native_attempt_5_evidence:
+            result = run_native_attempt_5_readback()
         elif args.record_native_original_audit:
             result = record_original_audit_evidence(
                 args.record_native_original_audit,
@@ -3770,10 +5331,34 @@ def main(argv: list[str] | None = None) -> int:
             result = validate_replacement_evidence_file()
         elif args.validate_native_attempt_3_evidence:
             result = validate_attempt3_evidence_file()
+        elif args.validate_native_attempt_4_evidence:
+            result = validate_attempt4_evidence_file()
+        elif args.validate_native_attempt_5_evidence:
+            result = validate_attempt5_evidence_file()
         elif args.record_delivery_diagnostic_evidence:
             result = record_delivery_diagnostic_evidence()
         elif args.validate_delivery_diagnostic_evidence:
             result = validate_delivery_diagnostic_evidence_file()
+        elif args.record_authorized_delivery_diagnostic_evidence:
+            result = record_authorized_delivery_diagnostic_evidence()
+        elif args.validate_authorized_delivery_diagnostic_evidence:
+            result = validate_authorized_delivery_diagnostic_evidence_file()
+        elif args.record_authorized_delivery_diagnostic_retry_2_evidence:
+            result = record_authorized_delivery_diagnostic_evidence(
+                AUTHORIZED_DELIVERY_DIAGNOSTIC_RETRY_2_PATH,
+            )
+        elif args.validate_authorized_delivery_diagnostic_retry_2_evidence:
+            result = validate_authorized_delivery_diagnostic_evidence_file(
+                AUTHORIZED_DELIVERY_DIAGNOSTIC_RETRY_2_PATH,
+            )
+        elif args.record_authorized_delivery_diagnostic_08_08_evidence:
+            result = record_authorized_delivery_diagnostic_08_08_evidence()
+        elif args.validate_authorized_delivery_diagnostic_08_08_evidence:
+            result = validate_authorized_delivery_diagnostic_08_08_evidence_file()
+        elif args.record_authorized_delivery_diagnostic_08_08_follow_up_evidence:
+            result = record_authorized_delivery_diagnostic_08_08_follow_up_evidence()
+        elif args.validate_authorized_delivery_diagnostic_08_08_follow_ups:
+            result = validate_authorized_delivery_diagnostic_08_08_follow_ups()
         elif args.validate_native_original_recovery_evidence:
             result = validate_replacement_evidence_file(
                 ORIGINAL_RECOVERY_EVIDENCE_PATH, allow_historical_source=True,
@@ -3790,6 +5375,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.validate_native_evidence and result.get("candidate_selected") is not True:
         return 2
     if args.run_native_attempt_3 and result.get("candidate_selected") is not True:
+        return 2
+    if (args.capture_native_attempt_4_evidence or args.validate_native_attempt_4_evidence) and result.get("candidate_selected") is not True:
+        return 2
+    if (args.capture_native_attempt_5_evidence or args.validate_native_attempt_5_evidence) and result.get("candidate_selected") is not True:
         return 2
     return 0
 
