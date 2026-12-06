@@ -1,21 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.3
-milestone_name: Linux Profile-Aware Reference Host
-status: Awaiting next milestone
-stopped_at: All v1.3 requirements, phase verifications, and integration checks passed the milestone audit.
-last_updated: "2026-12-06T18:08:33.209Z"
+milestone: v1.4
+milestone_name: Experimental Nesturbator Support in the macOS Player
+status: planning
+last_updated: "2026-12-06T22:14:20.998Z"
 last_activity: 2026-12-06
-last_activity_desc: Milestone v1.3 completed and archived
-state_head: 621411def5e40d03318d14dd1509221a468978ec
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 20
-  completed_plans: 17
-  percent: 100
-current_phase: null
-current_phase_name: null
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -31,10 +26,11 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 
 ## Current Position
 
-Phase: Milestone v1.3 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Planning next milestone
-Last activity: 2026-12-06 — Milestone v1.3 completed and archived
+Status: Defining requirements
+Last activity: 2026-12-06 — Milestone v1.4 started
+
 
 ## Progress
 
