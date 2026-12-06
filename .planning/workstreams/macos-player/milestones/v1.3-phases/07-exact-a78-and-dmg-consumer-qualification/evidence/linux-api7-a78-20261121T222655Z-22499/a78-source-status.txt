@@ -1,0 +1,4 @@
+status=failed
+exit_status=1
+source_fetch_started=yes
+relocated_status=failed

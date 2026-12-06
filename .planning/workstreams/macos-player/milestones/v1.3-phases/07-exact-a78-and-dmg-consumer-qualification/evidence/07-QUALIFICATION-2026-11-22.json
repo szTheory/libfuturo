@@ -1,0 +1,448 @@
+{
+  "coverage": [
+    {
+      "capability": "lf_get_profile",
+      "decision": "INTEGRATE",
+      "relocated_tests": [
+        "muhtari_installed_consumer",
+        "gabbaboy_installed_session"
+      ],
+      "source_tests": [
+        "muhtari_session",
+        "gabbaboy_source_session"
+      ],
+      "status": "passed"
+    },
+    {
+      "capability": "lf_get_capability",
+      "decision": "INTEGRATE",
+      "relocated_tests": [
+        "muhtari_installed_consumer",
+        "gabbaboy_installed_session"
+      ],
+      "source_tests": [
+        "muhtari_session",
+        "gabbaboy_source_session"
+      ],
+      "status": "passed"
+    },
+    {
+      "capability": "lf_create / lf_destroy",
+      "decision": "INTEGRATE",
+      "relocated_tests": [
+        "muhtari_installed_consumer",
+        "gabbaboy_installed_session"
+      ],
+      "source_tests": [
+        "muhtari_session",
+        "gabbaboy_source_session"
+      ],
+      "status": "passed"
+    },
+    {
+      "capability": "lf_set_input",
+      "decision": "INTEGRATE",
+      "relocated_tests": [
+        "muhtari_installed_consumer",
+        "gabbaboy_installed_session",
+        "gabbaboy_installed_input_stop"
+      ],
+      "source_tests": [
+        "muhtari_session",
+        "gabbaboy_source_session",
+        "gabbaboy_source_input_stop"
+      ],
+      "status": "passed"
+    },
+    {
+      "capability": "lf_load",
+      "decision": "INTEGRATE",
+      "relocated_tests": [
+        "muhtari_installed_consumer",
+        "muhtari_installed_load_refusals",
+        "muhtari_installed_frame_boundaries",
+        "gabbaboy_installed_session",
+        "gabbaboy_installed_refusals",
+        "gabbaboy_installed_boundaries"
+      ],
+      "source_tests": [
+        "muhtari_session",
+        "muhtari_load_refusals",
+        "muhtari_frame_boundaries",
+        "gabbaboy_source_session",
+        "gabbaboy_source_refusals",
+        "gabbaboy_source_boundaries"
+      ],
+      "status": "passed"
+    },
+    {
+      "capability": "lf_advance",
+      "decision": "INTEGRATE",
+      "relocated_tests": [
+        "muhtari_installed_consumer",
+        "muhtari_installed_frame_boundaries",
+        "gabbaboy_installed_session",
+        "gabbaboy_installed_input_stop",
+        "gabbaboy_installed_boundaries"
+      ],
+      "source_tests": [
+        "muhtari_session",
+        "muhtari_frame_boundaries",
+        "gabbaboy_source_session",
+        "gabbaboy_source_input_stop",
+        "gabbaboy_source_boundaries"
+      ],
+      "status": "passed"
+    },
+    {
+      "capability": "lf_copy_media / lf_import_media",
+      "decision": "INTEGRATE",
+      "relocated_tests": [
+        "muhtari_installed_consumer",
+        "gabbaboy_installed_session",
+        "gabbaboy_installed_battery_media",
+        "gabbaboy_installed_battery_refusals"
+      ],
+      "source_tests": [
+        "muhtari_session",
+        "gabbaboy_source_session",
+        "gabbaboy_source_battery_media",
+        "gabbaboy_source_battery_refusals"
+      ],
+      "status": "passed"
+    },
+    {
+      "capability": "lf_get_snapshot_size / lf_capture_snapshot / lf_restore_snapshot",
+      "decision": "OPT-OUT",
+      "reason": "Snapshot lifecycle is outside Phase 7. A78 reports snapshot unsupported; DMG reports snapshot supported, but size/capture/restore behavior was not exercised.",
+      "status": "not-run"
+    },
+    {
+      "capability": "lf_create_options custom allocators",
+      "decision": "OPT-OUT",
+      "reason": "Both routes use the documented default allocator; custom allocation and failure injection are separate coverage.",
+      "status": "not-run"
+    },
+    {
+      "capability": "LF_CAP_HARDWARE_VIDEO",
+      "decision": "OPT-OUT",
+      "reason": "Both selected software-only profiles report hardware video unsupported.",
+      "status": "unsupported"
+    },
+    {
+      "capability": "LF_CAP_CONCURRENT_USE",
+      "decision": "OPT-OUT",
+      "reason": "Both selected routes serialize an instance and report concurrent use unsupported.",
+      "status": "unsupported"
+    }
+  ],
+  "limitations": {
+    "browser_host_v2_3": "native Chrome remains stopped while Keychain prompt attribution is unknown",
+    "dmg_save_lifecycle": "not-run",
+    "dmg_snapshot_lifecycle": "not-run",
+    "firefox_v2_2": "one-attempt stop preserved; no retry",
+    "hardware": "not-run",
+    "hosted_ci": "not-run",
+    "native_linux_desktop_window_picker_audio": "not-run"
+  },
+  "mutation_controls": {
+    "binary": "rejected",
+    "fixture": "rejected",
+    "latest_attempt": "rejected",
+    "package": "rejected",
+    "preflight_target": "rejected",
+    "profile": "rejected",
+    "result": "rejected",
+    "source": "rejected",
+    "source_fingerprint": "rejected"
+  },
+  "profiles": {
+    "a78": {
+      "api_revision": 7,
+      "archives": {
+        "liblibfuturo.a": "4c55fe480ac0059254e7044be272fc5abb286a07db3fa4e1f755e7b4fa0e88e9",
+        "libmuhtari.a": "66a73faf7582a4adde9a25485dac6fec3211aeed3fffd218c23da1b01ae5bdb2",
+        "libnesturbator.a": "4562e04fd22f73e266fb185346b506e5f097a56f604b627186fc78d2ffe944bc"
+      },
+      "binaries": {
+        "relocated_consumer_sha256": "00c7532fdf68061efb6d6b6d04a9351a680cc414d02268dce2ca1be7b071ed67",
+        "source_consumer_sha256": "75a8dda21160d5c0ecab3dd3a9da3202c663bb3899e3b068f73c01ab17aa463e"
+      },
+      "capabilities": {
+        "audio": true,
+        "bounded_execution": true,
+        "concurrent_use": false,
+        "hardware_video": false,
+        "in_memory_media_copy": false,
+        "logical_input": true,
+        "snapshot": false,
+        "software_video": true
+      },
+      "configuration": "muhtari-ntsc-joystick-default",
+      "core": {
+        "origin": "https://github.com/szTheory/muhtari.git",
+        "revision": "d5fd241e3f4d701d73867cc2e465c56a6fe6793d",
+        "version": "0.10.0"
+      },
+      "desktop": "not-run",
+      "docker_context": "desktop-linux",
+      "evidence_path": "evidence/linux-api7-a78-20261122T003337Z-84957",
+      "execution": "local-emulated-Ubuntu-24.04-x86_64",
+      "fixture": {
+        "builder_oracle_source_sha256": {
+          "cmake/ExpectMuhtariOracleFailure.cmake": "e4bb3d10961c01c5768f9aa041a1d8fcdaa9b68c80c4910f49ddb1336bc1851b",
+          "tests/installed-consumer/muhtari_fixture.h": "ecf14481ff2f45d6a00487f21dc3eb1f5c13ee7d0414931b3e890ce9b8bf1e01",
+          "tests/installed-consumer/muhtari_oracle.h": "40e5cc460a1a6552be7c9fc3f912c3a06b7260c78c52bc2202697afd08f0d50c",
+          "tests/installed-consumer/muhtari_session.c": "e8c763e0c0bc8d3accafded24fc5f7995a9a50600d5492acfd3d865a245639d9"
+        },
+        "bytes": 16512,
+        "sha256": "783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256"
+      },
+      "hardware": "not-run",
+      "hosted": "not-run",
+      "media": {
+        "default_copy": "unsupported",
+        "default_import": "unsupported",
+        "refusal_output_mutation": "none"
+      },
+      "package_metadata": {
+        "files": [
+          {
+            "path": "libfuturoConfig.cmake",
+            "sha256": "f9974352d011b6583e0de28fa5f3bfab072de91091f3398d0a920e3e72604329"
+          },
+          {
+            "path": "libfuturoConfigVersion.cmake",
+            "sha256": "d9f95ead4f9d6d91365d659e872794aacbaa4262a60cdc268231920763e3cf87"
+          },
+          {
+            "path": "libfuturoTargets-debug.cmake",
+            "sha256": "022679d90a32c017370c3831105c959a806f8a0e12e0209159c365157d88dd40"
+          },
+          {
+            "path": "libfuturoTargets.cmake",
+            "sha256": "dbc2cbc8ea97f883532f79894983b2d081faf852d7775dbf8a2df15913a68d79"
+          }
+        ],
+        "manifest_sha256": "d656f2e7113a3d7af7c967ffb9de741d8c44b42577d08cf0658d5b97f8398c77",
+        "matched": true
+      },
+      "preflight": {
+        "allowlist_mounts": 1,
+        "build_read_denied": true,
+        "checkout_read_denied": true,
+        "docker_context_name": "desktop-linux",
+        "docker_daemon_platform": "linux/aarch64",
+        "docker_endpoint_kind": "unix",
+        "execution_mode": "emulated",
+        "image_id": "sha256:7da97f743f397971f35dd21cd2d19a7da070a150e0cfa3eda559e71891ec7533",
+        "image_platform": "linux/amd64",
+        "network": "none",
+        "probe_read": true,
+        "rootfs": "read-only",
+        "run_id": "linux-api7-a78-20261122T003337Z-84957",
+        "runner_scope": "local-host-docker-unix",
+        "schema": "libfuturo-linux-api7-preflight-v1",
+        "source_fetch": "not_started",
+        "stage_read_denied": true,
+        "status": "supported",
+        "target_arch": "x86_64",
+        "target_os": "ubuntu",
+        "target_version": "24.04",
+        "tool_install": "none"
+      },
+      "profile": "muhtari-ntsc-v1",
+      "routes": {
+        "relocated": {
+          "status": "passed",
+          "tests": [
+            "muhtari_installed_consumer",
+            "muhtari_installed_frame_boundaries",
+            "muhtari_installed_load_refusals",
+            "muhtari_installed_oracle_negative_control"
+          ]
+        },
+        "source": {
+          "status": "passed",
+          "tests": [
+            "muhtari_frame_boundaries",
+            "muhtari_load_refusals",
+            "muhtari_oracle_negative_control",
+            "muhtari_session"
+          ]
+        }
+      },
+      "run_id": "linux-api7-a78-20261122T003337Z-84957",
+      "save_lifecycle": "not-applicable",
+      "source_commit": "c3d5c53646f6f20e952bc1c15fa8991f66f60207",
+      "source_fingerprint": "1625a07eec958ea5c28c3d8e06e57ccb136c1678cfe4a6d07f57073e05cbc403",
+      "toolchain": {
+        "base_image_id": "sha256:7da97f743f397971f35dd21cd2d19a7da070a150e0cfa3eda559e71891ec7533",
+        "platform": "linux/amd64",
+        "provisioner": "apt-from-signed-Ubuntu-repositories",
+        "record_sha256": "0e9602cb6a66242fe2cb15764c4ff34e3753b4efbc08361de6b1d7724617606f",
+        "toolchain_image_id": "sha256:41af4faa1fb80ece04cf401bb607c70b906f75b1bed2e04035ef57d1b7d46d91",
+        "versions": {
+          "cmake": "cmake version 3.28.3",
+          "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+          "ctest": "ctest version 3.28.3",
+          "git": "git version 2.43.0",
+          "ninja": "1.11.1"
+        }
+      }
+    },
+    "dmg": {
+      "api_revision": 7,
+      "archives": {
+        "libgabbaboy_core.a": "004e7575f01ed68fd0f3246b16816c015425810f36ed3019da8daeee9cc0e12f",
+        "liblibfuturo.a": "d87f346e71eb2e7b7b8b31e8980821a99594fc1f684069fc399f6ec32bd71b58",
+        "libnesturbator.a": "4562e04fd22f73e266fb185346b506e5f097a56f604b627186fc78d2ffe944bc"
+      },
+      "binaries": {
+        "relocated_consumer_sha256": "ebb97b789d020e3cae4403c5b68898a4e6392d5ce87a65b4f38dcee0fe2e6216",
+        "source_consumer_sha256": "0ba96b3eba2adea4ed01761cc3cedbbcd466e9e66f12a9e5ef2564f54a579916"
+      },
+      "capabilities": {
+        "audio": true,
+        "bounded_execution": true,
+        "concurrent_use": false,
+        "hardware_video": false,
+        "in_memory_media_copy": true,
+        "logical_input": true,
+        "snapshot": true,
+        "software_video": true
+      },
+      "configuration": "gabbaboy-dmg-default",
+      "core": {
+        "origin": "https://github.com/szTheory/gabbaboy.git",
+        "revision": "a3f3390451f9a893aa47475f15a722ada86daaa6",
+        "version": "0.3.0"
+      },
+      "desktop": "not-run",
+      "docker_context": "desktop-linux",
+      "evidence_path": "evidence/linux-api7-dmg-20261122T003417Z-3119",
+      "execution": "local-emulated-Ubuntu-24.04-x86_64",
+      "fixture": {
+        "builder_oracle_source_sha256": {
+          "cmake/ExpectGabbaBoyOracleFailure.cmake": "77082f60b2094b0d830f370907904c5a1fe06438121c0fa435358667066a73a3",
+          "tests/installed-consumer/gabbaboy_fixture.h": "628210e96d21ef4cbcf7ea190c2429caefcd3a4877dd640225cc78b37f80f1a4",
+          "tests/installed-consumer/gabbaboy_oracle.h": "7bf48bb5a883eb14630e66bf2b217c22c12ca53a71ef6d8edf7c05b5a9fd222c",
+          "tests/installed-consumer/gabbaboy_session.c": "18bab0d9c252e763d6c7ba917dd12b69cbd11c912b8193e992d51ff6cb784562"
+        },
+        "bytes": 32768,
+        "sha256": "6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a"
+      },
+      "hardware": "not-run",
+      "hosted": "not-run",
+      "media": {
+        "battery_extent_bytes": 8192,
+        "copy": "supported",
+        "fixture_bytes": 32768,
+        "identity": "gabbaboy-dmg-mbc1-battery-v1",
+        "import": "supported",
+        "scope": "the selected generated cartridge only"
+      },
+      "package_metadata": {
+        "files": [
+          {
+            "path": "libfuturoConfig.cmake",
+            "sha256": "e72619ec8fb85867bccd2e165bd48dac652bbf4753de46340f28d53255a24818"
+          },
+          {
+            "path": "libfuturoConfigVersion.cmake",
+            "sha256": "d9f95ead4f9d6d91365d659e872794aacbaa4262a60cdc268231920763e3cf87"
+          },
+          {
+            "path": "libfuturoTargets-debug.cmake",
+            "sha256": "022679d90a32c017370c3831105c959a806f8a0e12e0209159c365157d88dd40"
+          },
+          {
+            "path": "libfuturoTargets.cmake",
+            "sha256": "3e7257dbd1d80f68df4dfee903f850d26fff5d7ee257654f4903fd24d4a6c750"
+          }
+        ],
+        "manifest_sha256": "2d36c54529f5d75dfa0ef5ed7a2892c62759fb67051f07bf434ea54fe51c76c9",
+        "matched": true
+      },
+      "preflight": {
+        "allowlist_mounts": 1,
+        "build_read_denied": true,
+        "checkout_read_denied": true,
+        "docker_context_name": "desktop-linux",
+        "docker_daemon_platform": "linux/aarch64",
+        "docker_endpoint_kind": "unix",
+        "execution_mode": "emulated",
+        "image_id": "sha256:7da97f743f397971f35dd21cd2d19a7da070a150e0cfa3eda559e71891ec7533",
+        "image_platform": "linux/amd64",
+        "network": "none",
+        "probe_read": true,
+        "rootfs": "read-only",
+        "run_id": "linux-api7-dmg-20261122T003417Z-3119",
+        "runner_scope": "local-host-docker-unix",
+        "schema": "libfuturo-linux-api7-preflight-v1",
+        "source_fetch": "not_started",
+        "stage_read_denied": true,
+        "status": "supported",
+        "target_arch": "x86_64",
+        "target_os": "ubuntu",
+        "target_version": "24.04",
+        "tool_install": "none"
+      },
+      "profile": "gabbaboy-dmg-v1",
+      "routes": {
+        "relocated": {
+          "status": "passed",
+          "tests": [
+            "gabbaboy_installed_battery_media",
+            "gabbaboy_installed_battery_oracle_controls",
+            "gabbaboy_installed_battery_refusals",
+            "gabbaboy_installed_boundaries",
+            "gabbaboy_installed_input_stop",
+            "gabbaboy_installed_refusals",
+            "gabbaboy_installed_session"
+          ]
+        },
+        "source": {
+          "status": "passed",
+          "tests": [
+            "gabbaboy_source_battery_media",
+            "gabbaboy_source_battery_oracle_controls",
+            "gabbaboy_source_battery_refusals",
+            "gabbaboy_source_boundaries",
+            "gabbaboy_source_input_stop",
+            "gabbaboy_source_refusals",
+            "gabbaboy_source_session"
+          ]
+        }
+      },
+      "run_id": "linux-api7-dmg-20261122T003417Z-3119",
+      "save_lifecycle": "not-run",
+      "source_commit": "c3d5c53646f6f20e952bc1c15fa8991f66f60207",
+      "source_fingerprint": "1625a07eec958ea5c28c3d8e06e57ccb136c1678cfe4a6d07f57073e05cbc403",
+      "toolchain": {
+        "base_image_id": "sha256:7da97f743f397971f35dd21cd2d19a7da070a150e0cfa3eda559e71891ec7533",
+        "platform": "linux/amd64",
+        "provisioner": "apt-from-signed-Ubuntu-repositories",
+        "record_sha256": "0e9602cb6a66242fe2cb15764c4ff34e3753b4efbc08361de6b1d7724617606f",
+        "toolchain_image_id": "sha256:41af4faa1fb80ece04cf401bb607c70b906f75b1bed2e04035ef57d1b7d46d91",
+        "versions": {
+          "cmake": "cmake version 3.28.3",
+          "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+          "ctest": "ctest version 3.28.3",
+          "git": "git version 2.43.0",
+          "ninja": "1.11.1"
+        }
+      }
+    }
+  },
+  "schema": "libfuturo-api7-profile-qualification-v1",
+  "source_commit": "c3d5c53646f6f20e952bc1c15fa8991f66f60207",
+  "source_fingerprint": "1625a07eec958ea5c28c3d8e06e57ccb136c1678cfe4a6d07f57073e05cbc403",
+  "status": "passed",
+  "target": {
+    "architecture": "x86_64",
+    "execution": "local Docker linux/amd64 under emulation",
+    "os": "Ubuntu",
+    "version": "24.04"
+  }
+}

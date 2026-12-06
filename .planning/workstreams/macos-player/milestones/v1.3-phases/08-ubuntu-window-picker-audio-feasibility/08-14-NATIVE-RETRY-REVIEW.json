@@ -1,0 +1,21 @@
+{
+  "assessment_sha256": "a601378b127c532f1571e53670e69a8aa52036b886ad7759437524971bc8eb9c",
+  "branch": "close_idle_console_create_virtual",
+  "grant_review_sha256": "7d155a73e4db43899d300973ad3b73817b895fd6e3507b62a287fd255536be55",
+  "guest_validator_sha256": "de7803f50bac839829e2995d6da89b2938d2f0de55071a25456cd7ee409d93dd",
+  "helper_sha256": "79b9292894a52e3f68ff9e28bcf9095afc9278e263af0bfdedc83a6e4c3fb7df",
+  "installed_sha256": "8476d784adc260f9e45ae591bbf4205b08748dd8a40bcceb3e1bf0dccd52db33",
+  "prior_result_sha256": "0096bf27c8ab07817d1f55e4b46c589e61317fd57f1e43940f860b25f24b1d9b",
+  "readiness_sha256": "2bf5bb2be7ac3acb2d87ade1bc257c1b48e65a8840b035835694e32b95b446ab",
+  "restored_console_sha256": "51e16d46f202a78f82387c5e31c732b219cd13b95ba060219f15bc00d7eef215",
+  "schema": "libfuturo.phase8.private-native-review.v1",
+  "source_sha256": {
+    "CMakeLists.txt": "9367d95f7bf5043369a109485dc30fc1ef641535e690fa1c644bc7a33ba8c6ce",
+    "desktop_probe.c": "37114257fc46df4a50663464d5f803e54f77b2e4799f477a077ebf3e391a0e3c",
+    "portal-control.py": "146b4188f07d6b0aaa7467e810ac65108870a77d417ad974c56a81ac19a99276",
+    "run-guest.sh": "bfbb46adb5a15fc4bbd756bdf4674466073ff8020b07dfb0f575b458a3e05e83",
+    "run-private-ssh-native.py": "e3778185ecbb2cf7b8c70eb18d47fbbd134f5d39c43cde528ad6cae602a0caf0",
+    "session-recovery.py": "503dfb423a8f49bac1cdc77a54bafdbd306bcefb04488897d0fc728caaac4823",
+    "session-unlock.py": "d1220139063a74efcb02f2d646f8312f16cc1d34ddb0340b2e0e98b4064ffde6"
+  }
+}

@@ -1,0 +1,3 @@
+fixture_path=run-owned/allowlist/gabbaboy-dmg-battery.bin
+fixture_bytes=32768
+fixture_sha256=6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a

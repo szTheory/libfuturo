@@ -1,0 +1,18 @@
+{
+  "relocated_archives": {
+    "liblibfuturo.a": "4c55fe480ac0059254e7044be272fc5abb286a07db3fa4e1f755e7b4fa0e88e9",
+    "libmuhtari.a": "66a73faf7582a4adde9a25485dac6fec3211aeed3fffd218c23da1b01ae5bdb2",
+    "libnesturbator.a": "4562e04fd22f73e266fb185346b506e5f097a56f604b627186fc78d2ffe944bc"
+  },
+  "required_archives": [
+    "liblibfuturo.a",
+    "libmuhtari.a",
+    "libnesturbator.a"
+  ],
+  "source_archives": {
+    "liblibfuturo.a": "4c55fe480ac0059254e7044be272fc5abb286a07db3fa4e1f755e7b4fa0e88e9",
+    "libmuhtari.a": "66a73faf7582a4adde9a25485dac6fec3211aeed3fffd218c23da1b01ae5bdb2",
+    "libnesturbator.a": "4562e04fd22f73e266fb185346b506e5f097a56f604b627186fc78d2ffe944bc"
+  },
+  "status": "matched"
+}

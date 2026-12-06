@@ -1,0 +1,16 @@
+status=passed
+execution=local-emulated-Ubuntu-24.04-x86_64
+source_commit=c3d5c53646f6f20e952bc1c15fa8991f66f60207
+source_fingerprint=605dfcf77a5c65c5fb13ad77cd7ed3adbd5b06f00553feee9b1ae901d0796e7b
+source_fingerprint_scope=CMakeLists.txt,cmake/,src/,include/,scripts/,tests/
+core_revision=d5fd241e3f4d701d73867cc2e465c56a6fe6793d
+fixture_identity=matched
+archive_identities=matched
+runner_scope=local-host-docker-unix
+docker_context_name=desktop-linux
+docker_endpoint_kind=unix
+source_tests=4/4-passed
+relocated_tests=4/4-passed
+hosted=not-run
+desktop=not-run
+hardware=not-run

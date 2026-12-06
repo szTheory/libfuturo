@@ -1,0 +1,10 @@
+status=passed
+execution=local-emulated-Ubuntu-24.04-x86_64
+source_commit=c3d5c53646f6f20e952bc1c15fa8991f66f60207
+source_fingerprint=4c59b79699dedc8ef10ea89d4193eade9c259652ee2afbbd0714e91ff6745b1e
+core_revision=d5fd241e3f4d701d73867cc2e465c56a6fe6793d
+source_tests=4/4-passed
+relocated_tests=4/4-passed
+hosted=not-run
+desktop=not-run
+hardware=not-run

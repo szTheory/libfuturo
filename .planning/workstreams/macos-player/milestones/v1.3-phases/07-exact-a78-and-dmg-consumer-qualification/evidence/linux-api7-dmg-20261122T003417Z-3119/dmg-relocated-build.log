@@ -1,0 +1,4 @@
+[ 50%] Building C object CMakeFiles/gabbaboy_installed_consumer_objects.dir/gabbaboy_session.c.o
+[ 50%] Built target gabbaboy_installed_consumer_objects
+[100%] Linking C executable gabbaboy_installed_consumer
+[100%] Built target gabbaboy_installed_consumer

@@ -511,6 +511,42 @@
 - Plan execution time: 82 minutes; research, review, verification, and closeout overhead are excluded.
 - Focused checks passed 48 browser-host Node tests plus shell and Node syntax checks. No dependency, hosted run, software release, tag, publication, hardware run, or sibling-repository operation was added.
 
+## Milestone: v1.3 — Linux Profile-Aware Reference Host (macos-player)
+
+**Completed:** 2026-12-06 (OpenGSD milestone; no software release or tag)
+**Phases:** 4 | **Plans:** 20 | **Tasks/operation steps:** 40 | **Sessions:** not tracked
+
+### What Was Built
+- Exact-source and relocated installed-consumer qualification for the pinned API 7 A78 and DMG profiles.
+- Native Ubuntu 24.04 x86_64 SDL 3.4.20 window, picker, audio, and cleanup qualification.
+- An installed-package Linux reference player for both profiles, with DMG save recovery and native desktop acceptance.
+- A separate hosted qualification result bound to its approved source, workflow, and artifacts.
+
+### What Worked
+- Source, relocated-consumer, native-desktop, and hosted evidence retained separate identities and limits.
+- The original Ubuntu target remained the native evidence route through the final player run; temporary grants were removed and verified afterward.
+- The milestone audit reused the recorded results and passed all 11 requirements, phase verifications, integration handoffs, and end-to-end flows.
+
+### What Was Inefficient
+- The GSD summary-only archive scan pulled historical blocked checkpoints into the generated accomplishment list and reported only five task markers. The approved archive was corrected from current milestone evidence and the structured plan tasks.
+- The shared worktree contained broad uncommitted changes, so a complete v1.3 file/LOC diff could not be separated from other workstreams.
+- Moving phase directories invalidated relative links in the audit, requirements, and roadmap archives; those links needed an explicit post-move repair.
+
+### Patterns Established
+- Treat native desktop, headless, relocated installed-consumer, and hosted results as separate qualification routes.
+- Preserve the immutable history of consumed operations while recording the later accepted route as the final phase outcome.
+- Repair archived relative links after moving phase directories, and record acknowledged closeout overrides in the workstream state and milestone index.
+
+### Key Lessons
+1. Reconcile historical blocked summaries with the final accepted result before archive generation; summary extraction alone is not a reliable milestone narrative.
+2. Use the goal-backward audit and readiness projection for completion, while preserving retired plans as historical evidence.
+3. An OpenGSD milestone close does not create a public software release; keep release and tag gates separate.
+
+### Cost Observations
+- Model mix and sessions: not tracked consistently.
+- Plan task/operation-step count: 40 from accepted phase plans; the runtime summary scan counted five summary markers.
+- File/LOC and commit-range statistics: not measured because unrelated tracked and untracked work remained in the shared checkout.
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -531,6 +567,7 @@
 | v1.1 (macos-player) | Not tracked | 1 | Added API 7 NTSC console Select through generated source/installed consumer proof and the native AppKit player; no release or tag was produced. |
 | v2.3 (browser-host) | Not tracked | 4 | Added the local API 7 Mac player and its relocated package proof; retained the separate API 8 regression and localized responsive-picker qualification. |
 | v2.4 (browser-host) | Not tracked | 1 | Closed run-owned cleanup paths and tightened Docker process-exit evidence while carrying the fail-closed OS-retirement limit. |
+| v1.3 (macos-player) | Not tracked | 4 | Added the qualified Ubuntu profile-aware player, native desktop route, DMG save recovery, and separately bound hosted acceptance. |
 
 ### Cumulative Quality
 
@@ -548,6 +585,7 @@
 | v1.1 (macos-player) | 90 passed | 8/8 complete for the pinned API 7 NTSC generated-fixture route | No new production dependency; existing Muhtari pin and installed-consumer pipeline reused. |
 | v2.3 (browser-host) | 10 API 7 Mac Chrome + 8 separate API 8 Linux Chrome scenarios; 45 focused picker checks | 9/9 complete for the scoped API 7 package/player requirements and separate API 8 regression | No new dependency; reused pinned Emscripten, installed-consumer, and Chrome routes. |
 | v2.4 (browser-host) | 48 focused browser-host Node tests | 3/3 requirements; phase verifier 4/4 truths; integration 4/4 flows | No new dependency; reused shell and Node facilities. |
+| v1.3 (macos-player) | Separate source/relocated, native Ubuntu, and hosted receipts; not combined into one test count | 11/11 for the exact generated-fixture Ubuntu 24.04 x86_64 scope | SDL 3.4.20 selected for the Linux host; no other package dependency added. |
 
 ### Top Lessons (Verified Across Milestones)
 

@@ -1,0 +1,1 @@
+{"blocker":"stack_readback_unavailable","credential_source":"rolesanywhere","expected_template_sha256":null,"observed_at":"2026-12-05T16:52:07Z","schema":"libfuturo.phase8.private-ssh-policy-reconciliation.v2","ssh_policy_sha256":null,"ssh_policy_status":"unknown","status":"blocked","template_sha256":null,"template_status":"unknown"}

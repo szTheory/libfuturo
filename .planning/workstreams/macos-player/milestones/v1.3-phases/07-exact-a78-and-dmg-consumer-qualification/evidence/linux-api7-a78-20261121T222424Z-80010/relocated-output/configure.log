@@ -1,0 +1,42 @@
+-- The C compiler identification is GNU 13.3.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Configuring done (1.3s)
+CMake Error at CMakeLists.txt:753 (add_executable):
+  Cannot find source file:
+
+    nesturbator_session.c
+
+
+CMake Error at CMakeLists.txt:897 (add_executable):
+  Cannot find source file:
+
+    muhtari_save.c
+
+
+CMake Error at CMakeLists.txt:992 (add_executable):
+  Cannot find source file:
+
+    nesturbator_load.c
+
+
+CMake Error at CMakeLists.txt:753 (add_executable):
+  No SOURCES given to target: nesturbator_installed_consumer
+
+
+CMake Error at CMakeLists.txt:808 (add_executable):
+  No SOURCES given to target: nesturbator_installed_link_check
+
+
+CMake Error at CMakeLists.txt:897 (add_executable):
+  No SOURCES given to target: muhtari_save_installed_consumer
+
+
+CMake Error at CMakeLists.txt:992 (add_executable):
+  No SOURCES given to target: nesturbator_installed_load
+
+
+CMake Generate step failed.  Build files cannot be regenerated correctly.

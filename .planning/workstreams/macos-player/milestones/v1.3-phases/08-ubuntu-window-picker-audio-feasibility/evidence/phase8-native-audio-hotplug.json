@@ -1,0 +1,14 @@
+{
+  "baseline": true,
+  "default_restored": true,
+  "explicit_reopen_rejected": true,
+  "logical_stream": true,
+  "loss_event": true,
+  "module_visible": true,
+  "physical_device": true,
+  "physical_event": true,
+  "schema": "libfuturo.phase8.native-audio-hotplug-diagnostic.v1",
+  "sdl_library_sha256": "c87da4040036abfe480f5721fb4f2b1bdbc46c98579d68dbe9410c82f1d8320e",
+  "source_sha256": "181c9b5ff152522decad41a6afe6813666dfb5fec26e56c63ff0664f2a774a93",
+  "stage": "pass"
+}

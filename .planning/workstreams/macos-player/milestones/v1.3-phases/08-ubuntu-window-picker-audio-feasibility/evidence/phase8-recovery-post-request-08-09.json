@@ -1,0 +1,32 @@
+{
+  "schema": "libfuturo.phase8.recovery-post-request.v1",
+  "plan": "08-09",
+  "reboot_request_at": "2026-12-04T18:41:49Z",
+  "reboot_request_status": "accepted-response-unverified",
+  "reboot_authorization_consumed": true,
+  "helper_sha256": "ed4ecb57ccdac8e6ea79a16cf123de182a9cf5246fb8534f1d32cd256b1070b7",
+  "post_request_diagnostic": {
+    "observed_at": "2026-12-04T18:45:33Z",
+    "invocation": {
+      "state": "verified",
+      "status": "Failed",
+      "status_details": "Undeliverable",
+      "response_code": -1
+    },
+    "ec2": {
+      "state": "verified",
+      "lifecycle": "running",
+      "system_status": "ok",
+      "instance_status": "impaired"
+    },
+    "heartbeat": {
+      "state": "verified",
+      "ping_status": "Online",
+      "last_ping_at": "2026-12-04T18:44:16Z",
+      "fresh_within_five_minutes": true
+    }
+  },
+  "recovery_result": "partial",
+  "attempt4_eligible": false,
+  "remaining_blocker": "ec2-instance-status-impaired"
+}

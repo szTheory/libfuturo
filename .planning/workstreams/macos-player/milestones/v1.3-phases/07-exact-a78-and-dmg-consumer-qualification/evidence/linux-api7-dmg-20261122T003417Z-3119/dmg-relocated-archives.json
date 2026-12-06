@@ -1,0 +1,17 @@
+{
+  "link_command": "/usr/bin/cc -g CMakeFiles/gabbaboy_installed_consumer_objects.dir/gabbaboy_session.c.o -o gabbaboy_installed_consumer  /run/moved/lib/liblibfuturo.a /run/moved/lib/libnesturbator.a /run/moved/lib/libgabbaboy_core.a",
+  "archives": [
+    {
+      "path": "/run/moved/lib/libgabbaboy_core.a",
+      "sha256": "004e7575f01ed68fd0f3246b16816c015425810f36ed3019da8daeee9cc0e12f"
+    },
+    {
+      "path": "/run/moved/lib/liblibfuturo.a",
+      "sha256": "d87f346e71eb2e7b7b8b31e8980821a99594fc1f684069fc399f6ec32bd71b58"
+    },
+    {
+      "path": "/run/moved/lib/libnesturbator.a",
+      "sha256": "4562e04fd22f73e266fb185346b506e5f097a56f604b627186fc78d2ffe944bc"
+    }
+  ]
+}

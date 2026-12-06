@@ -1,0 +1,44 @@
+[0/2] Re-checking globbed directories...
+[1/43] Building C object CMakeFiles/libfuturo.dir/src/synthetic.c.o
+[2/43] Building C object CMakeFiles/libfuturo.dir/src/nesturbator_adapter.c.o
+[3/43] Building C object CMakeFiles/libfuturo.dir/src/sha256.c.o
+[4/43] Building C object CMakeFiles/libfuturo.dir/src/muhtari_adapter.c.o
+[5/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator_cpu.dir/src/cpu.c.o
+[6/43] Building C object CMakeFiles/muhtari_session.dir/tests/installed-consumer/muhtari_session.c.o
+[7/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/instance.c.o
+[8/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/crc32.c.o
+[9/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/cartridge.c.o
+[10/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_nrom.c.o
+[11/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/state.c.o
+[12/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_uxrom.c.o
+[13/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_mmc1.c.o
+[14/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_cnrom.c.o
+[15/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_axrom.c.o
+[16/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/frame.c.o
+[17/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_mmc3.c.o
+[18/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/bus.c.o
+[19/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/apu.c.o
+[20/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/synth.c.o
+[21/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/ppu.c.o
+[22/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/palette_ntsc.c.o
+[23/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/palette.c.o
+[24/43] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/testcard.c.o
+[25/43] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/instance.c.o
+[26/43] Linking C static library _deps/nesturbator-build/libnesturbator.a
+[27/43] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/frame.c.o
+[28/43] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/synth.c.o
+[29/43] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/testcard.c.o
+[30/43] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/bus.c.o
+[31/43] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/tia.c.o
+[32/43] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/pokey.c.o
+[33/43] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/riot.c.o
+[34/43] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/maria.c.o
+[35/43] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/boot.c.o
+[36/43] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/sha1.c.o
+[37/43] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/cart.c.o
+[38/43] Building C object _deps/muhtari-build/CMakeFiles/muhtari_objs.dir/src/ports.c.o
+[39/43] Building C object _deps/muhtari-build/CMakeFiles/muhtari_cpu.dir/src/cpu.c.o
+[40/43] Building C object _deps/muhtari-build/CMakeFiles/muhtari_cartdb.dir/src/cartdb.c.o
+[41/43] Linking C static library _deps/muhtari-build/libmuhtari.a
+[42/43] Linking C static library liblibfuturo.a
+[43/43] Linking C executable muhtari_session

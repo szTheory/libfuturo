@@ -1,0 +1,13 @@
+status=passed
+execution=local-emulated-Ubuntu-24.04-x86_64
+source_commit=c3d5c53646f6f20e952bc1c15fa8991f66f60207
+source_fingerprint=de4b9821b8a4179087372c8d4cc42c2f3bd040f4cac046c9834588df3534e0ea
+source_fingerprint_scope=CMakeLists.txt,cmake/,src/,include/,scripts/,tests/
+core_revision=d5fd241e3f4d701d73867cc2e465c56a6fe6793d
+fixture_identity=matched
+archive_identities=matched
+source_tests=4/4-passed
+relocated_tests=4/4-passed
+hosted=not-run
+desktop=not-run
+hardware=not-run

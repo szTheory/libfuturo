@@ -1,0 +1,9 @@
+[ 50%] Building C object CMakeFiles/gabbaboy_installed_consumer_objects.dir/gabbaboy_session.c.o
+/run/allowlist/consumer-source/gabbaboy_session.c:23:10: fatal error: nesturbator_save_fixture.h: No such file or directory
+   23 | #include "nesturbator_save_fixture.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+gmake[3]: *** [CMakeFiles/gabbaboy_installed_consumer_objects.dir/build.make:76: CMakeFiles/gabbaboy_installed_consumer_objects.dir/gabbaboy_session.c.o] Error 1
+gmake[2]: *** [CMakeFiles/Makefile2:842: CMakeFiles/gabbaboy_installed_consumer_objects.dir/all] Error 2
+gmake[1]: *** [CMakeFiles/Makefile2:875: CMakeFiles/gabbaboy_installed_consumer.dir/rule] Error 2
+gmake: *** [Makefile:511: gabbaboy_installed_consumer] Error 2

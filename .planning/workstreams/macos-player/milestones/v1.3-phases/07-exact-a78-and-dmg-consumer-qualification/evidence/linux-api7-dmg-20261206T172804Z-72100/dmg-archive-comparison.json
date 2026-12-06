@@ -1,0 +1,18 @@
+{
+  "relocated_archives": {
+    "libgabbaboy_core.a": "004e7575f01ed68fd0f3246b16816c015425810f36ed3019da8daeee9cc0e12f",
+    "liblibfuturo.a": "0c0e24218e4068b66bbb5f30b3926207e246dde64972ca2b6d9c1d1d082510eb",
+    "libnesturbator.a": "4562e04fd22f73e266fb185346b506e5f097a56f604b627186fc78d2ffe944bc"
+  },
+  "required_archives": [
+    "libgabbaboy_core.a",
+    "liblibfuturo.a",
+    "libnesturbator.a"
+  ],
+  "source_archives": {
+    "libgabbaboy_core.a": "004e7575f01ed68fd0f3246b16816c015425810f36ed3019da8daeee9cc0e12f",
+    "liblibfuturo.a": "0c0e24218e4068b66bbb5f30b3926207e246dde64972ca2b6d9c1d1d082510eb",
+    "libnesturbator.a": "4562e04fd22f73e266fb185346b506e5f097a56f604b627186fc78d2ffe944bc"
+  },
+  "status": "matched"
+}

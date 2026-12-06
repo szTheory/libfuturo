@@ -1,0 +1,21 @@
+{
+  "files": [
+    {
+      "path": "libfuturoConfig.cmake",
+      "sha256": "f9974352d011b6583e0de28fa5f3bfab072de91091f3398d0a920e3e72604329"
+    },
+    {
+      "path": "libfuturoConfigVersion.cmake",
+      "sha256": "d9f95ead4f9d6d91365d659e872794aacbaa4262a60cdc268231920763e3cf87"
+    },
+    {
+      "path": "libfuturoTargets-debug.cmake",
+      "sha256": "022679d90a32c017370c3831105c959a806f8a0e12e0209159c365157d88dd40"
+    },
+    {
+      "path": "libfuturoTargets.cmake",
+      "sha256": "dbc2cbc8ea97f883532f79894983b2d081faf852d7775dbf8a2df15913a68d79"
+    }
+  ],
+  "schema": "libfuturo-cmake-package-metadata-v1"
+}

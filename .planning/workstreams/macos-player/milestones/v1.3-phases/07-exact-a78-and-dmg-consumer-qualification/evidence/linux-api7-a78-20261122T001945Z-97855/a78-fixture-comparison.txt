@@ -1,0 +1,4 @@
+status=matched
+fixture_bytes=16512
+source_fixture_sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+relocated_fixture_sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256

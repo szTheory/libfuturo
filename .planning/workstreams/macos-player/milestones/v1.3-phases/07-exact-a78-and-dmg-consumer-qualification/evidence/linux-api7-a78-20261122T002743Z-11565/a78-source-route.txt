@@ -1,0 +1,14 @@
+run_id=linux-api7-a78-20261122T002743Z-11565
+source_commit=c3d5c53646f6f20e952bc1c15fa8991f66f60207
+source_fingerprint_authority=host-selected-build-inputs
+workspace_mount=/workspace-read-only
+container_git_commit=c3d5c53646f6f20e952bc1c15fa8991f66f60207
+core_origin=https://github.com/szTheory/muhtari.git
+core_version=0.10.0
+core_revision=d5fd241e3f4d701d73867cc2e465c56a6fe6793d
+profile=muhtari-ntsc-v1
+configuration=muhtari-ntsc-joystick-default
+api_revision=7
+fixture_bytes=16512
+fixture_sha256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+source_consumer_sha256=75a8dda21160d5c0ecab3dd3a9da3202c663bb3899e3b068f73c01ab17aa463e

@@ -1,0 +1,9 @@
+{
+  "category": "credentials-unavailable",
+  "checked": "cached_administrator_identity",
+  "cloudformation_update_started": false,
+  "native_qualification": "passed",
+  "schema": "libfuturo.phase8.grant-cleanup-readiness.v1",
+  "stage": "sso.refresh",
+  "status": "blocked"
+}

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Linux-cc"
+	tests="4"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname="88b94e5665e9"
+	time="0"
+	timestamp="2026-11-22T00:20:20"
+	>
+	<testcase name="muhtari_installed_consumer" classname="muhtari_installed_consumer" time="0.124205" status="run">
+		<properties/>
+		<system-out>muhtari_select_consumer: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 select-pin=high,low,high result=pass
+muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass two-button-pins=16 result=pass
+muhtari_media_capability: default-copy=unsupported default-import=unsupported outputs=untouched result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_installed_load_refusals" classname="muhtari_installed_load_refusals" time="0.411184" status="run">
+		<properties/>
+		<system-out>muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_installed_frame_boundaries" classname="muhtari_installed_frame_boundaries" time="0.0669414" status="run">
+		<properties/>
+		<system-out>muhtari_frame_boundaries: rejected=14 unsupported-input-bits=4 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass
+</system-out>
+	</testcase>
+	<testcase name="muhtari_installed_oracle_negative_control" classname="muhtari_installed_oracle_negative_control" time="0.219987" status="run">
+		<properties/>
+		<system-out>-- muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1
+</system-out>
+	</testcase>
+</testsuite>

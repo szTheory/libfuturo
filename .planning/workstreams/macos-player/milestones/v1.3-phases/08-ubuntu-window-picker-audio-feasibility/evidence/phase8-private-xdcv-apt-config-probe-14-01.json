@@ -1,0 +1,1 @@
+{"apt_post_invoke":"absent","apt_pre_invoke":"absent","blocker":"none","dpkg_options":"absent","dpkg_path_override":"absent","dpkg_post_invoke":"present","dpkg_pre_invoke":"present","observed_at":"2026-12-06T01:44:41Z","schema":"libfuturo.phase8.xdcv-apt-config.v1","status":"observed"}

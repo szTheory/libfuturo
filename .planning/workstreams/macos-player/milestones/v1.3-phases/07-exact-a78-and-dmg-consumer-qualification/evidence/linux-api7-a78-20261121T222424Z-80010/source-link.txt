@@ -1,0 +1,1 @@
+: && /usr/bin/cc -g -fsanitize=address,undefined CMakeFiles/muhtari_session.dir/tests/installed-consumer/muhtari_session.c.o -o muhtari_session  liblibfuturo.a  _deps/nesturbator-build/libnesturbator.a  _deps/muhtari-build/libmuhtari.a && :

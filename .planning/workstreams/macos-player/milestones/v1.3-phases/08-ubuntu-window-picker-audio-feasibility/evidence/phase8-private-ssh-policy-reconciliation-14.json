@@ -1,0 +1,1 @@
+{"blocker":"administrator_credentials_unavailable","credential_source":"cached_administrator_profile","expected_template_sha256":null,"observed_at":"2026-12-05T05:30:15Z","schema":"libfuturo.phase8.private-ssh-policy-reconciliation.v1","ssh_policy_sha256":null,"ssh_policy_status":"unknown","status":"blocked","template_sha256":null,"template_status":"unknown"}

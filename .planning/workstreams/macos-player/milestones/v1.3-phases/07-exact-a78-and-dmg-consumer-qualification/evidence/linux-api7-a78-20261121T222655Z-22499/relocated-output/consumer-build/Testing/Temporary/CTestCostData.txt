@@ -1,0 +1,5 @@
+muhtari_installed_consumer 1 0.124196
+muhtari_installed_load_refusals 1 0.37857
+muhtari_installed_frame_boundaries 1 0.0618493
+muhtari_installed_oracle_negative_control 1 0.211615
+---

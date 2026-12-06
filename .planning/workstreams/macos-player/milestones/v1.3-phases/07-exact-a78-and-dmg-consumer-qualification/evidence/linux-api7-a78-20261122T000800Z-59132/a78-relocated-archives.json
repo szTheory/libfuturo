@@ -1,0 +1,17 @@
+{
+  "link_command": "/usr/bin/cc -g -fsanitize=address,undefined CMakeFiles/muhtari_installed_consumer.dir/muhtari_session.c.o -o muhtari_installed_consumer  /run/moved/lib/liblibfuturo.a /run/moved/lib/libnesturbator.a /run/moved/lib/libmuhtari.a",
+  "archives": [
+    {
+      "path": "/run/moved/lib/liblibfuturo.a",
+      "sha256": "4c55fe480ac0059254e7044be272fc5abb286a07db3fa4e1f755e7b4fa0e88e9"
+    },
+    {
+      "path": "/run/moved/lib/libmuhtari.a",
+      "sha256": "66a73faf7582a4adde9a25485dac6fec3211aeed3fffd218c23da1b01ae5bdb2"
+    },
+    {
+      "path": "/run/moved/lib/libnesturbator.a",
+      "sha256": "4562e04fd22f73e266fb185346b506e5f097a56f604b627186fc78d2ffe944bc"
+    }
+  ]
+}

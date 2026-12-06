@@ -1,0 +1,1 @@
+: && /usr/bin/cc -g  CMakeFiles/gabbaboy_source_consumer.dir/tests/installed-consumer/gabbaboy_session.c.o -o gabbaboy_source_consumer  liblibfuturo.a  _deps/nesturbator-build/libnesturbator.a  _deps/gabbaboy-build/libgabbaboy_core.a && :

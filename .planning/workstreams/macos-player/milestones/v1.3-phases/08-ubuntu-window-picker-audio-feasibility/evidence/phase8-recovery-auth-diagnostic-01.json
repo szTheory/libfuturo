@@ -1,0 +1,20 @@
+{
+  "schema": "libfuturo.phase8.recovery-auth-diagnostic.v1",
+  "plan": "08-09",
+  "recorded_at": "2026-12-04T18:05:49Z",
+  "admin_profile_resolved": true,
+  "exact_profile_cache_present": true,
+  "access_token_fresh": false,
+  "refresh_token_present": true,
+  "other_fresh_cache_count": 0,
+  "fixed_silent_refresh": {
+    "status": "invalid-request",
+    "cache_fresh": false
+  },
+  "permission_sync": {
+    "status": "stopped_before_cloudformation",
+    "stage": "sso.refresh",
+    "category": "credentials-unavailable"
+  },
+  "reboot_request": "not_sent"
+}

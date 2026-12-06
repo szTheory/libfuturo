@@ -1,0 +1,14 @@
+run_id=linux-api7-dmg-20261206T172804Z-72100
+source_commit=621411def5e40d03318d14dd1509221a468978ec
+source_fingerprint_authority=host-selected-build-inputs
+workspace_mount=/workspace-read-only
+container_git_commit=621411def5e40d03318d14dd1509221a468978ec
+core_origin=https://github.com/szTheory/gabbaboy.git
+core_version=0.3.0
+core_revision=a3f3390451f9a893aa47475f15a722ada86daaa6
+profile=gabbaboy-dmg-v1
+configuration=gabbaboy-dmg-default
+api_revision=7
+fixture_bytes=32768
+fixture_sha256=6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a
+source_consumer_sha256=df6bc8a0f4e0ad018d3985ef7d834dc68de99b282faefab99bc6b6978a9247c3

@@ -1,0 +1,1 @@
+/usr/bin/cc -g CMakeFiles/nesturbator_installed_load.dir/nesturbator_load.c.o -o nesturbator_installed_load  /run/moved/lib/liblibfuturo.a /run/moved/lib/libnesturbator.a /run/moved/lib/libmuhtari.a 

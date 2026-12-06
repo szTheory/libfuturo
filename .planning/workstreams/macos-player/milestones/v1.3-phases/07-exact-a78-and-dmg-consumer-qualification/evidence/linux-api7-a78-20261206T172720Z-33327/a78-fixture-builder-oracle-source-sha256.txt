@@ -1,0 +1,4 @@
+e8c763e0c0bc8d3accafded24fc5f7995a9a50600d5492acfd3d865a245639d9  /workspace/tests/installed-consumer/muhtari_session.c
+ecf14481ff2f45d6a00487f21dc3eb1f5c13ee7d0414931b3e890ce9b8bf1e01  /workspace/tests/installed-consumer/muhtari_fixture.h
+40e5cc460a1a6552be7c9fc3f912c3a06b7260c78c52bc2202697afd08f0d50c  /workspace/tests/installed-consumer/muhtari_oracle.h
+e4bb3d10961c01c5768f9aa041a1d8fcdaa9b68c80c4910f49ddb1336bc1851b  /workspace/cmake/ExpectMuhtariOracleFailure.cmake

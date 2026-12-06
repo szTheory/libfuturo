@@ -1,12 +1,24 @@
 # Native macOS player milestones
 
-## v1.3 Linux Profile-Aware Reference Host (In progress)
+## v1.3 Linux Profile-Aware Reference Host (Completed: 2026-12-06)
 
-**Status:** Selected 2026-11-21; scope is one Ubuntu 24.04 LTS x86_64 target. SDL 3.4.20 remains a candidate pending native feasibility evidence.
+**Status:** OpenGSD milestone complete. No public software release or product tag was created.
 
-**Goal:** Qualify the exact A78 and GabbaBoy DMG profiles through a relocated public consumer and one Linux C reference host, preserving profile-correct playback and DMG local battery saves.
+**Closeout:** Override closeout. The milestone audit passed 11/11 requirements, 4/4 phase verifications, 3/3 integration handoffs, and 3/3 end-to-end flows. Four open artifacts (one partial quick task and three dormant seeds) were acknowledged and deferred; see the workstream [state](STATE.md#deferred-items).
 
-See the [milestone context](MILESTONE-CONTEXT.md), [research synthesis](research/v1.3-linux-profile-aware-host/SUMMARY.md), and [requirements](REQUIREMENTS.md). Browser-host v2.3 remains independently audited with native Keychain and rendered UI gaps; resume when its safety trigger is resolved.
+**Known verification overrides:** 4 newly acknowledged, 0 carried forward (see [deferred items](STATE.md#deferred-items)).
+
+**Phases completed:** 4 phases, 20 plans, 17 completed summaries, and 40 declared plan tasks/operation steps. The runtime summary-only counter found five task markers; many operational summaries do not repeat their plan task counts.
+
+**Key accomplishments:**
+- Qualified the pinned API 7 A78 and DMG profiles through source and relocated installed consumers, including refusal controls and the coverage matrix.
+- Selected SDL 3.4.20 after the original Ubuntu desktop passed native window, picker, and audio probes; verified temporary access grants were removed.
+- Delivered an installed-package Linux player for both profiles, with tested content routing, controls, output, replacement, and shutdown behavior.
+- Passed DMG save recovery and the real Ubuntu desktop journey, then separately passed hosted qualification bound to its approved source and artifacts.
+
+**Evidence limits:** Qualification covers generated fixtures on Ubuntu 24.04 x86_64 and software audio submission. It does not establish physical audio audibility or wider Linux compatibility.
+
+See the [milestone audit](milestones/v1.3-MILESTONE-AUDIT.md), [archived roadmap](milestones/v1.3-ROADMAP.md), [archived requirements](milestones/v1.3-REQUIREMENTS.md), and [phase evidence](milestones/v1.3-phases/).
 
 ---
 
@@ -43,7 +55,7 @@ See the [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md), [archived roadmap
 
 ## Current direction
 
-v1.3 Linux Profile-Aware Reference Host is active for Ubuntu 24.04 x86_64; keep SDL unselected until the native feasibility slice passes. Browser-host v2.3 remains a separate higher-ranked outcome to resume when the Keychain stop is resolved. Playstead remains parked.
+v1.3 Linux Profile-Aware Reference Host is complete for the recorded Ubuntu 24.04 x86_64 profile, with SDL 3.4.20 selected from native evidence. The next milestone proposal is recorded in [PRODUCT-ROADMAP.md](../../PRODUCT-ROADMAP.md); selection still follows the normal portfolio review. Browser-host v2.3 and Playstead retain their independent status and gates.
 
 ## Earlier milestone still incomplete
 

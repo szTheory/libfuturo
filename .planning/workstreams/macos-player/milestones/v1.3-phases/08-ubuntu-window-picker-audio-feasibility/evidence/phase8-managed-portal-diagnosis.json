@@ -1,0 +1,16 @@
+{
+  "old_sdl_filechooser_compiled": false,
+  "old_sdl_sha256": "7bc33990dda9484e0c464a63c9382d515643fd4fad085b7def4fae3428fecf7d",
+  "post_probe": {
+    "a11y_bus": "present",
+    "a11y_enabled": false,
+    "file_chooser_v3_or_later": true,
+    "gnome_backend": "present",
+    "gtk_backend": "present",
+    "portal": "present",
+    "probe_picker_absent": true,
+    "probe_sink_absent": true,
+    "probe_window_absent": true
+  },
+  "schema": "libfuturo.phase8.native-portal-diagnosis.v1"
+}

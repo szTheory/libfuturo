@@ -1,0 +1,24 @@
+-- Install configuration: "Debug"
+-- Installing: /run/work/original-stage/lib/libnesturbator.a
+-- Installing: /run/work/original-stage/include/nesturbator.h
+-- Installing: /run/work/original-stage/lib/cmake/nesturbator/nesturbatorTargets.cmake
+-- Installing: /run/work/original-stage/lib/cmake/nesturbator/nesturbatorTargets-debug.cmake
+-- Installing: /run/work/original-stage/lib/cmake/nesturbator/nesturbatorConfig.cmake
+-- Installing: /run/work/original-stage/lib/cmake/nesturbator/nesturbatorConfigVersion.cmake
+-- Installing: /run/work/original-stage/lib/pkgconfig/nesturbator.pc
+-- Installing: /run/work/original-stage/./LICENSE
+-- Installing: /run/work/original-stage/lib/liblibfuturo.a
+-- Installing: /run/work/original-stage/include/libfuturo/libfuturo.h
+-- Installing: /run/work/original-stage/lib/cmake/libfuturo/libfuturoTargets.cmake
+-- Installing: /run/work/original-stage/lib/cmake/libfuturo/libfuturoTargets-debug.cmake
+-- Installing: /run/work/original-stage/lib/cmake/libfuturo/libfuturoConfig.cmake
+-- Installing: /run/work/original-stage/lib/cmake/libfuturo/libfuturoConfigVersion.cmake
+-- Installing: /run/work/original-stage/share/licenses/libfuturo/LICENSE
+-- Installing: /run/work/original-stage/lib/libmuhtari.a
+-- Installing: /run/work/original-stage/include/muhtari.h
+-- Installing: /run/work/original-stage/lib/cmake/muhtari/muhtariTargets.cmake
+-- Installing: /run/work/original-stage/lib/cmake/muhtari/muhtariTargets-debug.cmake
+-- Installing: /run/work/original-stage/lib/cmake/muhtari/muhtariConfig.cmake
+-- Installing: /run/work/original-stage/lib/cmake/muhtari/muhtariConfigVersion.cmake
+-- Installing: /run/work/original-stage/share/licenses/muhtari/LICENSE
+-- Installing: /run/work/original-stage/share/licenses/muhtari/THIRD-PARTY-NOTICES.md

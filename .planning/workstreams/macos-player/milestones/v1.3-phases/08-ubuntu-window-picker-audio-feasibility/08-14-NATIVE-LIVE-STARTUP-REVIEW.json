@@ -1,0 +1,21 @@
+{
+  "assessment_sha256": "a601378b127c532f1571e53670e69a8aa52036b886ad7759437524971bc8eb9c",
+  "branch": "observe_registered_login_and_desktop_startup",
+  "grant_review_sha256": "7d155a73e4db43899d300973ad3b73817b895fd6e3507b62a287fd255536be55",
+  "guest_validator_sha256": "53d83895f197d716a1f7f5b0afcdfa0c08b95cffff40d8669eab9a9387020dcf",
+  "helper_sha256": "088265ac937bda81b5d54182d427d7275b0955da96dd31e29b481e5eb813e392",
+  "installed_sha256": "8476d784adc260f9e45ae591bbf4205b08748dd8a40bcceb3e1bf0dccd52db33",
+  "readiness_sha256": "2bf5bb2be7ac3acb2d87ade1bc257c1b48e65a8840b035835694e32b95b446ab",
+  "schema": "libfuturo.phase8.private-native-review.v1",
+  "source_sha256": {
+    "CMakeLists.txt": "9367d95f7bf5043369a109485dc30fc1ef641535e690fa1c644bc7a33ba8c6ce",
+    "desktop_probe.c": "37114257fc46df4a50663464d5f803e54f77b2e4799f477a077ebf3e391a0e3c",
+    "portal-control.py": "146b4188f07d6b0aaa7467e810ac65108870a77d417ad974c56a81ac19a99276",
+    "run-guest.sh": "bfbb46adb5a15fc4bbd756bdf4674466073ff8020b07dfb0f575b458a3e05e83",
+    "run-private-ssh-native.py": "1fb7c6d912a35b7db48d72acad33cf4f360b2a6258707c3273d473ee005aa858",
+    "session-recovery.py": "442988ec33d17fe9f63dd04143060a3078a2905a6257f418eab0ecc3cadb142f",
+    "session-unlock.py": "d1220139063a74efcb02f2d646f8312f16cc1d34ddb0340b2e0e98b4064ffde6"
+  },
+  "startup_diagnostic_sha256": "d64ebcefedddc4ee58a106481d6540ca4c2489a4ab13fd23c84d5a7d93b05a56",
+  "startup_prior_sha256": "c12d258a88c60589932c8708c7cfb17d80a7b19fee500e41fc842243cf689a51"
+}

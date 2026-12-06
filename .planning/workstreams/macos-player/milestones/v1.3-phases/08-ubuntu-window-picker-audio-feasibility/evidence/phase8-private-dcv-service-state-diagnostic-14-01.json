@@ -1,0 +1,1 @@
+{"blocker":"service_state_unavailable","dcvserver_active":"active","dcvserver_enabled":"enabled","gdm3_active":"inactive","gdm3_enabled":"alias","observed_at":"2026-12-05T17:48:16Z","schema":"libfuturo.phase8.dcv-service-state-diagnostic.v1","status":"blocked"}

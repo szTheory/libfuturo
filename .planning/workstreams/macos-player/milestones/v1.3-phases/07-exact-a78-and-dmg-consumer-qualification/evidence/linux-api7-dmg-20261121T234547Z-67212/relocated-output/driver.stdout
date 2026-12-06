@@ -1,0 +1,1 @@
+relocated_path_probe: package=read fixture=read helper=read denied=checkout,source-build,original-stage result=pass

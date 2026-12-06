@@ -1,0 +1,1 @@
+{"missing":["build-essential","cmake","pkg-config","libpulse-dev","python3-pyatspi","libx11-dev","libxext-dev","libxrandr-dev","libxcursor-dev","libxfixes-dev","libxi-dev","libxss-dev"],"outside_allowlist":62,"schema":"libfuturo.phase8.private-native-toolchain-preflight.v1","status":"outside_allowlist"}

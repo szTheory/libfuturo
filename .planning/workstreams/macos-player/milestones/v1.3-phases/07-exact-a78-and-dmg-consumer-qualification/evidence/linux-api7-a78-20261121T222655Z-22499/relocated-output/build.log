@@ -1,0 +1,14 @@
+[ 50%] Building C object CMakeFiles/muhtari_installed_consumer.dir/muhtari_session.c.o
+/run/allowlist/consumer-source/muhtari_session.c: In function 'run_select_guest_diagnostic':
+/run/allowlist/consumer-source/muhtari_session.c:525:42: warning: unused variable 'expected' [-Wunused-variable]
+  525 |     const lf_muhtari_select_oracle_case *expected =
+      |                                          ^~~~~~~~
+[100%] Linking C executable muhtari_installed_consumer
+[100%] Built target muhtari_installed_consumer
+[ 50%] Building C object CMakeFiles/muhtari_installed_link_check.dir/muhtari_session.c.o
+/run/allowlist/consumer-source/muhtari_session.c: In function 'run_select_guest_diagnostic':
+/run/allowlist/consumer-source/muhtari_session.c:525:42: warning: unused variable 'expected' [-Wunused-variable]
+  525 |     const lf_muhtari_select_oracle_case *expected =
+      |                                          ^~~~~~~~
+[100%] Linking C executable muhtari_installed_link_check
+[100%] Built target muhtari_installed_link_check

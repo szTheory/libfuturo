@@ -1,0 +1,17 @@
+{
+  "archives": [
+    {
+      "path": "/run/work/source-build/_deps/gabbaboy-build/libgabbaboy_core.a",
+      "sha256": "004e7575f01ed68fd0f3246b16816c015425810f36ed3019da8daeee9cc0e12f"
+    },
+    {
+      "path": "/run/work/source-build/_deps/nesturbator-build/libnesturbator.a",
+      "sha256": "4562e04fd22f73e266fb185346b506e5f097a56f604b627186fc78d2ffe944bc"
+    },
+    {
+      "path": "/run/work/source-build/liblibfuturo.a",
+      "sha256": "0c0e24218e4068b66bbb5f30b3926207e246dde64972ca2b6d9c1d1d082510eb"
+    }
+  ],
+  "link_command": ": && /usr/bin/cc -g  CMakeFiles/gabbaboy_source_consumer.dir/tests/installed-consumer/gabbaboy_session.c.o -o gabbaboy_source_consumer  liblibfuturo.a  _deps/nesturbator-build/libnesturbator.a  _deps/gabbaboy-build/libgabbaboy_core.a && :"
+}

@@ -1,0 +1,1 @@
+/usr/bin/cc -g -fsanitize=address,undefined CMakeFiles/muhtari_save_installed_consumer.dir/muhtari_save.c.o -o muhtari_save_installed_consumer  /run/moved/lib/liblibfuturo.a /run/moved/lib/libnesturbator.a /run/moved/lib/libmuhtari.a 

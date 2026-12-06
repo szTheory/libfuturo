@@ -1,0 +1,10 @@
+status=failed
+stage=source-consumer
+exit_status=1
+reason=DMG source build or consumer route failed
+source_commit=c3d5c53646f6f20e952bc1c15fa8991f66f60207
+source_fingerprint_before=4a7517de0bfffddb1f1f3ced8f7bd3f7475e889153447ffa5762f1bdfc7856d7
+source_fingerprint_after_source_route=not-captured
+source_fingerprint_after_relocated_route=not-captured
+source_fetch_started=yes
+retained_scratch=/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T//libfuturo-linux-api7-dmg-20261121T234214Z-41958.0jOnf9

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Linux-cc"
+	tests="7"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname="9b7cf8bb46b6"
+	time="1"
+	timestamp="2026-11-21T23:47:22"
+	>
+	<testcase name="gabbaboy_installed_session" classname="gabbaboy_installed_session" time="0.0348647" status="run">
+		<properties/>
+		<system-out>gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass
+gabbaboy_build_id: sha256:6b11983485bd382edeff651052a2e7022b695c5779587c20125f79d7ba604702
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_installed_battery_media" classname="gabbaboy_installed_battery_media" time="0.0480425" status="run">
+		<properties/>
+		<system-out>gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_installed_battery_refusals" classname="gabbaboy_installed_battery_refusals" time="0.210528" status="run">
+		<properties/>
+		<system-out>gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_installed_input_stop" classname="gabbaboy_installed_input_stop" time="0.648648" status="run">
+		<properties/>
+		<system-out>gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_installed_refusals" classname="gabbaboy_installed_refusals" time="0.0552153" status="run">
+		<properties/>
+		<system-out>gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_installed_boundaries" classname="gabbaboy_installed_boundaries" time="0.135411" status="run">
+		<properties/>
+		<system-out>gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass
+</system-out>
+	</testcase>
+	<testcase name="gabbaboy_installed_battery_oracle_controls" classname="gabbaboy_installed_battery_oracle_controls" time="0.726949" status="run">
+		<properties/>
+		<system-out>-- gabbaboy_installed_battery_oracle_controls: route=installed wrong=progress,tail,identity ordinary-mismatch=1 refusal-failures=copy-import,replacement-matrix
+</system-out>
+	</testcase>
+</testsuite>

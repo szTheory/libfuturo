@@ -1,0 +1,33 @@
+{
+  "artifact_provenance": {
+    "build-image.txt": "dfdf6f837f2f6212e9c1de793245e25dfe6bb30c9f48eb6a0b1ac32d3c9b10fd",
+    "build-packages.txt": "3027315ef92f0a0e14980aa18c9c35bfa27c1ff87f68e75f1f7fc64fd8e2172e",
+    "runtime-libraries.txt": "1914c6051635281a5308a51d5319e93675a78c315cc0299a7ef819e9ff99ce87",
+    "runtime-sha256.txt": "cd8f838a556e215ca80f248d3637234c2709c9afbf65668c66bf7d3689abba94",
+    "source-sha256.txt": "afed80fd4e06230620df466c8d23d4458931d853a244989f14113c56007726ba"
+  },
+  "assessment_sha256": "a601378b127c532f1571e53670e69a8aa52036b886ad7759437524971bc8eb9c",
+  "audio_hotplug_sha256": "18076053dbdd4464948eb3e29b49fa2fa9dc0e5b442c93560ba856b741dab320",
+  "branch": "prebuilt_probe_on_managed_gdm_console",
+  "grant_review_sha256": "7d155a73e4db43899d300973ad3b73817b895fd6e3507b62a287fd255536be55",
+  "guest_toolchain_sha256": "a5b052f31e849864e448ae382bd82309278a1e9ea382b4c323402a52395bce85",
+  "guest_validator_sha256": "7470e6fe8d3f0054a288d4d85570d76a4c8ec9cea28fb199b6a7f3292a0a13d8",
+  "helper_sha256": "52cd127411f9deb37c57cf87de43f305bda3daeb4890fe54cf38af364cf9ca70",
+  "installed_sha256": "8476d784adc260f9e45ae591bbf4205b08748dd8a40bcceb3e1bf0dccd52db33",
+  "live_observation_sha256": "59689ed258cbc45bcdba7d5cfbfe759d36acc153f9cd834f0482e9eba33528e9",
+  "managed_prior_sha256": "96107e57655e087664943a5dae06b32f8cd54746efb037e1f5b0bf2bbf1bd640",
+  "managed_readiness_sha256": "c318d9b66b4ff4fd63b5417a8f464d3f6b64fbd01c886c69ddac2edd976749ee",
+  "probe_linker_image_sha256": "41af4faa1fb80ece04cf401bb607c70b906f75b1bed2e04035ef57d1b7d46d91",
+  "readiness_sha256": "2bf5bb2be7ac3acb2d87ade1bc257c1b48e65a8840b035835694e32b95b446ab",
+  "runtime_binary_sha256": "7b9e855cf82c04375bab8d703f6e794c8370f0401f0f2069b659d657fa4a5463",
+  "schema": "libfuturo.phase8.private-native-review.v1",
+  "source_sha256": {
+    "CMakeLists.txt": "9367d95f7bf5043369a109485dc30fc1ef641535e690fa1c644bc7a33ba8c6ce",
+    "desktop_probe.c": "58c582e75f2c029bb0c0e10367782f3a82a7a55685243fb25d5d5714179f7375",
+    "portal-control.py": "495507eb4ef016a50ec7e8578e410f1159c80dbf51e76aef8484df16e3e99482",
+    "run-guest.sh": "88816937975251c088ae2d54b1659de3a1efe94ef0a307d8675db2cd3e77f055",
+    "run-private-ssh-native.py": "93d6269241d37951ca7d1af9a684944419d03cfaa8b546062c119ac788562e0d",
+    "session-recovery.py": "5818d1095b1a6ecd5af7de0770369632559b3d3a4bdba4564b8d60c81d6172eb",
+    "session-unlock.py": "d1220139063a74efcb02f2d646f8312f16cc1d34ddb0340b2e0e98b4064ffde6"
+  }
+}

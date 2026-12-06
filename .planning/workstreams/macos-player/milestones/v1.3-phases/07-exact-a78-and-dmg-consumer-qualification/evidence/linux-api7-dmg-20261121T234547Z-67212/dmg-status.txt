@@ -1,0 +1,10 @@
+status=failed
+stage=relocated-consumer
+exit_status=2
+reason=relocated DMG consumer route failed
+source_commit=c3d5c53646f6f20e952bc1c15fa8991f66f60207
+source_fingerprint_before=499c21d162e0ac99007ec76ea5e56c60977126cd3a7628e8d0e3a2a49b370951
+source_fingerprint_after_source_route=499c21d162e0ac99007ec76ea5e56c60977126cd3a7628e8d0e3a2a49b370951
+source_fingerprint_after_relocated_route=not-captured
+source_fetch_started=yes
+retained_scratch=/var/folders/f3/f0clj9rd2zb85n2c849wcsrc0000gn/T//libfuturo-linux-api7-dmg-20261121T234547Z-67212.cldVRS

@@ -1,0 +1,30 @@
+[0/2] Re-checking globbed directories...
+[1/29] Building C object CMakeFiles/libfuturo.dir/src/synthetic.c.o
+[2/29] Building C object CMakeFiles/libfuturo.dir/src/nesturbator_adapter.c.o
+[3/29] Building C object CMakeFiles/libfuturo.dir/src/sha256.c.o
+[4/29] Building C object CMakeFiles/libfuturo.dir/src/gabbaboy_adapter.c.o
+[5/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator_cpu.dir/src/cpu.c.o
+[6/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/instance.c.o
+[7/29] Building C object CMakeFiles/gabbaboy_source_consumer.dir/tests/installed-consumer/gabbaboy_session.c.o
+[8/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/crc32.c.o
+[9/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/cartridge.c.o
+[10/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_nrom.c.o
+[11/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/state.c.o
+[12/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_mmc1.c.o
+[13/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_uxrom.c.o
+[14/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_cnrom.c.o
+[15/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_axrom.c.o
+[16/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/mapper_mmc3.c.o
+[17/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/frame.c.o
+[18/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/bus.c.o
+[19/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/apu.c.o
+[20/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/synth.c.o
+[21/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/ppu.c.o
+[22/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/palette_ntsc.c.o
+[23/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/palette.c.o
+[24/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator.dir/src/testcard.c.o
+[25/29] Linking C static library _deps/nesturbator-build/libnesturbator.a
+[26/29] Building C object _deps/gabbaboy-build/CMakeFiles/gabbaboy_core.dir/src/core/gabbaboy.c.o
+[27/29] Linking C static library _deps/gabbaboy-build/libgabbaboy_core.a
+[28/29] Linking C static library liblibfuturo.a
+[29/29] Linking C executable gabbaboy_source_consumer

@@ -1,0 +1,49 @@
+[0/2] Re-checking globbed directories...
+[1/29] Building C object CMakeFiles/libfuturo.dir/src/synthetic.c.o
+[2/29] Building C object CMakeFiles/libfuturo.dir/src/nesturbator_adapter.c.o
+[3/29] Building C object CMakeFiles/libfuturo.dir/src/sha256.c.o
+[4/29] Building C object CMakeFiles/libfuturo.dir/src/gabbaboy_adapter.c.o
+[5/29] Building C object CMakeFiles/gabbaboy_source_consumer.dir/tests/installed-consumer/gabbaboy_session.c.o
+FAILED: CMakeFiles/gabbaboy_source_consumer.dir/tests/installed-consumer/gabbaboy_session.c.o 
+/usr/bin/cc -DLIBFUTURO_GABBABOY_SOURCE_REVISION=\"a3f3390451f9a893aa47475f15a722ada86daaa6\" -I/workspace/include -g -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG -MD -MT CMakeFiles/gabbaboy_source_consumer.dir/tests/installed-consumer/gabbaboy_session.c.o -MF CMakeFiles/gabbaboy_source_consumer.dir/tests/installed-consumer/gabbaboy_session.c.o.d -o CMakeFiles/gabbaboy_source_consumer.dir/tests/installed-consumer/gabbaboy_session.c.o -c /workspace/tests/installed-consumer/gabbaboy_session.c
+/workspace/tests/installed-consumer/gabbaboy_session.c: In function 'save_commit_for':
+/workspace/tests/installed-consumer/gabbaboy_session.c:7480:19: error: 'PATH_MAX' undeclared (first use in this function)
+ 7480 |   char stage_path[PATH_MAX];
+      |                   ^~~~~~~~
+/workspace/tests/installed-consumer/gabbaboy_session.c:7480:19: note: each undeclared identifier is reported only once for each function it appears in
+/workspace/tests/installed-consumer/gabbaboy_session.c:7501:8: warning: implicit declaration of function 'mkstemp' [-Wimplicit-function-declaration]
+ 7501 |   fd = mkstemp(stage_path);
+      |        ^~~~~~~
+/workspace/tests/installed-consumer/gabbaboy_session.c:7480:8: warning: unused variable 'stage_path' [-Wunused-variable]
+ 7480 |   char stage_path[PATH_MAX];
+      |        ^~~~~~~~~~
+/workspace/tests/installed-consumer/gabbaboy_session.c: In function 'save_only_selected_file_remains':
+/workspace/tests/installed-consumer/gabbaboy_session.c:7640:23: error: 'PATH_MAX' undeclared (first use in this function)
+ 7640 |   char directory_path[PATH_MAX];
+      |                       ^~~~~~~~
+/workspace/tests/installed-consumer/gabbaboy_session.c:7640:8: warning: unused variable 'directory_path' [-Wunused-variable]
+ 7640 |   char directory_path[PATH_MAX];
+      |        ^~~~~~~~~~~~~~
+/workspace/tests/installed-consumer/gabbaboy_session.c: In function 'run_save_writer_for':
+/workspace/tests/installed-consumer/gabbaboy_session.c:7691:18: error: 'PATH_MAX' undeclared (first use in this function)
+ 7691 |   char save_path[PATH_MAX];
+      |                  ^~~~~~~~
+/workspace/tests/installed-consumer/gabbaboy_session.c:7691:8: warning: unused variable 'save_path' [-Wunused-variable]
+ 7691 |   char save_path[PATH_MAX];
+      |        ^~~~~~~~~
+/workspace/tests/installed-consumer/gabbaboy_session.c: In function 'run_snapshot_save_producer':
+/workspace/tests/installed-consumer/gabbaboy_session.c:7852:18: error: 'PATH_MAX' undeclared (first use in this function)
+ 7852 |   char save_path[PATH_MAX];
+      |                  ^~~~~~~~
+/workspace/tests/installed-consumer/gabbaboy_session.c:7852:8: warning: unused variable 'save_path' [-Wunused-variable]
+ 7852 |   char save_path[PATH_MAX];
+      |        ^~~~~~~~~
+/workspace/tests/installed-consumer/gabbaboy_session.c: In function 'run_save_envelope_refusals_for':
+/workspace/tests/installed-consumer/gabbaboy_session.c:8508:23: error: 'PATH_MAX' undeclared (first use in this function)
+ 8508 |   char oversized_path[PATH_MAX];
+      |                       ^~~~~~~~
+/workspace/tests/installed-consumer/gabbaboy_session.c:8508:8: warning: unused variable 'oversized_path' [-Wunused-variable]
+ 8508 |   char oversized_path[PATH_MAX];
+      |        ^~~~~~~~~~~~~~
+[6/29] Building C object _deps/nesturbator-build/CMakeFiles/nesturbator_cpu.dir/src/cpu.c.o
+ninja: build stopped: subcommand failed.

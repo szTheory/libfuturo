@@ -1,0 +1,1 @@
+{"agent_version":"minimum_met","blocker":"none","credential_source":"rolesanywhere","ec2_health":"both_checks_ok","observed_at":"2026-12-06T01:49:21Z","schema":"libfuturo.phase8.private-ssh-preflight.v1","ssm_heartbeat":"online_fresh","status":"ready","target_scope":"original_bound_instance"}

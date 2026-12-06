@@ -1,0 +1,25 @@
+-- Install configuration: "Debug"
+-- Installing: /run/work/original-stage/lib/libnesturbator.a
+-- Installing: /run/work/original-stage/include/nesturbator.h
+-- Installing: /run/work/original-stage/lib/cmake/nesturbator/nesturbatorTargets.cmake
+-- Installing: /run/work/original-stage/lib/cmake/nesturbator/nesturbatorTargets-debug.cmake
+-- Installing: /run/work/original-stage/lib/cmake/nesturbator/nesturbatorConfig.cmake
+-- Installing: /run/work/original-stage/lib/cmake/nesturbator/nesturbatorConfigVersion.cmake
+-- Installing: /run/work/original-stage/lib/pkgconfig/nesturbator.pc
+-- Installing: /run/work/original-stage/./LICENSE
+-- Installing: /run/work/original-stage/lib/liblibfuturo.a
+-- Installing: /run/work/original-stage/include/libfuturo/libfuturo.h
+-- Installing: /run/work/original-stage/lib/cmake/libfuturo/libfuturoTargets.cmake
+-- Installing: /run/work/original-stage/lib/cmake/libfuturo/libfuturoTargets-debug.cmake
+-- Installing: /run/work/original-stage/lib/cmake/libfuturo/libfuturoConfig.cmake
+-- Installing: /run/work/original-stage/lib/cmake/libfuturo/libfuturoConfigVersion.cmake
+-- Installing: /run/work/original-stage/share/licenses/libfuturo/LICENSE
+-- Installing: /run/work/original-stage/share/licenses/nesturbator/LICENSE
+-- Installing: /run/work/original-stage/share/licenses/nesturbator/THIRD-PARTY-NOTICES.md
+-- Installing: /run/work/original-stage/lib/libgabbaboy_core.a
+-- Installing: /run/work/original-stage/include/gabbaboy
+-- Installing: /run/work/original-stage/include/gabbaboy/gabbaboy.h
+-- Installing: /run/work/original-stage/lib/cmake/GabbaBoy/GabbaBoyConfig.cmake
+-- Installing: /run/work/original-stage/lib/cmake/GabbaBoy/GabbaBoyConfigVersion.cmake
+-- Installing: /run/work/original-stage/share/licenses/gabbaboy/LICENSE
+-- Installing: /run/work/original-stage/share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md

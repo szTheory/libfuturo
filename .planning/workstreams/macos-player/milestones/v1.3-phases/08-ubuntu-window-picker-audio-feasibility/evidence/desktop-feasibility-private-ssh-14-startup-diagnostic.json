@@ -1,0 +1,1 @@
+{"journal":{"signals":["logind"],"state":"available"},"launcher":{"signals":[],"state":"unavailable"},"pam_registration":"not_present","schema":"libfuturo.phase8.private-native-startup-diagnostic.v1","session":{"signals":[],"state":"unavailable"}}

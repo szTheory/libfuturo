@@ -1,0 +1,1 @@
+/usr/bin/cc -g -fsanitize=address,undefined CMakeFiles/nesturbator_installed_consumer.dir/nesturbator_session.c.o -o nesturbator_installed_consumer  /run/moved/lib/liblibfuturo.a /run/moved/lib/libnesturbator.a /run/moved/lib/libmuhtari.a 

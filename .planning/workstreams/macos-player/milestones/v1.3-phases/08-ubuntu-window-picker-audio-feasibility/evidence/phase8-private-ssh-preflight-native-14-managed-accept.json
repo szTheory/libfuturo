@@ -1,0 +1,1 @@
+{"agent_version":"unknown","blocker":"diagnosis_failed","credential_source":"unknown","ec2_health":"unknown","observed_at":"2026-12-06T05:07:35Z","schema":"libfuturo.phase8.private-ssh-preflight.v1","ssm_heartbeat":"unknown","status":"blocked","target_scope":"original_bound_instance"}

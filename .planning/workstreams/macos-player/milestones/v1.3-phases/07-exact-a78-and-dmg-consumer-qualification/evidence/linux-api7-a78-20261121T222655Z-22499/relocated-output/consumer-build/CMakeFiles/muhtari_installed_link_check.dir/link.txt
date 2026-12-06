@@ -1,0 +1,1 @@
+/usr/bin/cc -g CMakeFiles/muhtari_installed_link_check.dir/muhtari_session.c.o -o muhtari_installed_link_check  /run/moved/lib/liblibfuturo.a /run/moved/lib/libnesturbator.a /run/moved/lib/libmuhtari.a 

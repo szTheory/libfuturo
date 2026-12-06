@@ -1,0 +1,13 @@
+{
+  "schema": "libfuturo.phase8.recovery-permission-result.v1",
+  "plan": "08-09",
+  "applied_at": "2026-12-04T18:41:06Z",
+  "helper_sha256": "ed4ecb57ccdac8e6ea79a16cf123de182a9cf5246fb8534f1d32cd256b1070b7",
+  "status": "granted",
+  "stack_changed": true,
+  "stack_identity_unchanged": true,
+  "template_delta": "one-approved-instance-reboot-policy",
+  "iam_policy_readback": "exact",
+  "effective_existing_policy_unchanged": true,
+  "template_transport": "private-s3-verified-and-cleaned"
+}

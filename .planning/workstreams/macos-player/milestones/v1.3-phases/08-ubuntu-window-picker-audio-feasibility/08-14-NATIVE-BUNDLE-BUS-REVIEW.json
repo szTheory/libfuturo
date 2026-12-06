@@ -1,0 +1,30 @@
+{
+  "artifact_provenance": {
+    "build-image.txt": "dfdf6f837f2f6212e9c1de793245e25dfe6bb30c9f48eb6a0b1ac32d3c9b10fd",
+    "build-packages.txt": "c0a641bc976c9544585959742891d441b16040120087343615e03361f93b6f25",
+    "runtime-libraries.txt": "1914c6051635281a5308a51d5319e93675a78c315cc0299a7ef819e9ff99ce87",
+    "runtime-sha256.txt": "634fc942c9460b029ba0851b241b5cb93665307fc8cfabd8d4e821e71ffb2c14",
+    "source-sha256.txt": "d885d05d3e370fc61d6ab9c7e5625ab4977f0c1ff0dd50c05315479b6b6f99d3"
+  },
+  "assessment_sha256": "a601378b127c532f1571e53670e69a8aa52036b886ad7759437524971bc8eb9c",
+  "branch": "prebuilt_probe_with_dcv_display_identity",
+  "grant_review_sha256": "7d155a73e4db43899d300973ad3b73817b895fd6e3507b62a287fd255536be55",
+  "guest_toolchain_sha256": "a5b052f31e849864e448ae382bd82309278a1e9ea382b4c323402a52395bce85",
+  "guest_validator_sha256": "5ab25eb21085c0ae3269cb6d64fa2aed8cb25c96a137911e03ea73874385389b",
+  "handoff_prior_sha256": "688f9578fa55b28c2065cb5cd25a55f606474731a618bdc264edc4860ee66d32",
+  "helper_sha256": "09c52e0e10f98e959cba45d60dfcfba9c0f5e59caa20583462883b7a95655d92",
+  "installed_sha256": "8476d784adc260f9e45ae591bbf4205b08748dd8a40bcceb3e1bf0dccd52db33",
+  "live_observation_sha256": "59689ed258cbc45bcdba7d5cfbfe759d36acc153f9cd834f0482e9eba33528e9",
+  "readiness_sha256": "2bf5bb2be7ac3acb2d87ade1bc257c1b48e65a8840b035835694e32b95b446ab",
+  "runtime_binary_sha256": "66f1457cd33ee49b95d57b5a7d3089bc9f5ac4970b2a51f8a572c4159b0b07f7",
+  "schema": "libfuturo.phase8.private-native-review.v1",
+  "source_sha256": {
+    "CMakeLists.txt": "9367d95f7bf5043369a109485dc30fc1ef641535e690fa1c644bc7a33ba8c6ce",
+    "desktop_probe.c": "c624b7dc2acbacc6409159666861ac0a2bd7ad25a195241c708ef4a5a937fb33",
+    "portal-control.py": "146b4188f07d6b0aaa7467e810ac65108870a77d417ad974c56a81ac19a99276",
+    "run-guest.sh": "d85e4a66be75d1460167e456554147ad78fc1770aa298070e20e50997267ef69",
+    "run-private-ssh-native.py": "213a91301ab4babccca80d5d8929afb221f1353f2cee1fa7072ae0e306411cf7",
+    "session-recovery.py": "5818d1095b1a6ecd5af7de0770369632559b3d3a4bdba4564b8d60c81d6172eb",
+    "session-unlock.py": "d1220139063a74efcb02f2d646f8312f16cc1d34ddb0340b2e0e98b4064ffde6"
+  }
+}

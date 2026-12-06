@@ -1,0 +1,14 @@
+{
+  "schema": "libfuturo.phase8.recovery-permission-status.v1",
+  "plan": "08-09",
+  "recorded_at": "2026-12-04T17:41:41Z",
+  "helper_sha256": "79e11e24c0b1178b94445b0827e6605ccfcb3c779669c6c0f6596e75ccbdeca3",
+  "reboot_permission_dry_run": "missing",
+  "reboot_reservation": "absent",
+  "reboot_request": "not_sent",
+  "permission_sync": {
+    "status": "stopped_before_cloudformation",
+    "stage": "sso.refresh",
+    "category": "credentials-unavailable"
+  }
+}

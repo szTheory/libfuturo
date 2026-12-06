@@ -1,0 +1,15 @@
+libfuturo-archive=lib/liblibfuturo.a
+nesturbator-archive=lib/libnesturbator.a
+libfuturo-config=lib/cmake/libfuturo/libfuturoConfig.cmake
+nesturbator-config=lib/cmake/nesturbator/nesturbatorConfig.cmake
+public-include=include
+muhtari-enabled=FALSE
+gabbaboy-enabled=TRUE
+gabbaboy-version=0.3.0
+gabbaboy-source=a3f3390451f9a893aa47475f15a722ada86daaa6
+gabbaboy-archive=lib/libgabbaboy_core.a
+gabbaboy-config=lib/cmake/GabbaBoy/GabbaBoyConfig.cmake
+gabbaboy-version-config=lib/cmake/GabbaBoy/GabbaBoyConfigVersion.cmake
+gabbaboy-header=include/gabbaboy/gabbaboy.h
+gabbaboy-license=share/licenses/gabbaboy/LICENSE
+gabbaboy-notices=share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md

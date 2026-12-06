@@ -1,0 +1,1 @@
+{"architecture":"amd64","blocker":"none","observed_at":"2026-12-05T22:38:06Z","package_status":"not_installed","package_version":"unknown","release_build":"25174","release_mapping":"supported","release_stream":"2026.0","schema":"libfuturo.phase8.xdcv-apt-stage-diagnostic.v1","server_version":"2026.0.25174-1","stage":"complete","status":"observed","ubuntu_release":"ubuntu_24_04"}

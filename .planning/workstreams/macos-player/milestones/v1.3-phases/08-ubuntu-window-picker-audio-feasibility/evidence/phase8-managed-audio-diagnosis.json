@@ -1,0 +1,22 @@
+{
+  "baseline": {
+    "default_is_only_sink": true,
+    "default_kind": "auto_null",
+    "default_present": true,
+    "idle_playback": true,
+    "server": "pipewire_pulse"
+  },
+  "schema": "libfuturo.phase8.managed-audio-diagnosis.v1",
+  "temporary_sink": {
+    "default_present": true,
+    "default_preserved_during": false,
+    "default_restored_after": true,
+    "description_matches": true,
+    "description_property_matches": true,
+    "module_loaded": true,
+    "module_removed": true,
+    "server": "pipewire_pulse",
+    "sink_absent_after": true,
+    "sink_visible": true
+  }
+}

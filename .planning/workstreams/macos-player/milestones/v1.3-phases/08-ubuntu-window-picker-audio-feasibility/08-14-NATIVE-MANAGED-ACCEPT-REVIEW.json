@@ -1,0 +1,31 @@
+{
+  "artifact_provenance": {
+    "build-image.txt": "dfdf6f837f2f6212e9c1de793245e25dfe6bb30c9f48eb6a0b1ac32d3c9b10fd",
+    "build-packages.txt": "13bf6227cde56c8791cd2f6a3a25c316dda598a34e6e6698eda6b2a303bc0bee",
+    "runtime-libraries.txt": "1914c6051635281a5308a51d5319e93675a78c315cc0299a7ef819e9ff99ce87",
+    "runtime-sha256.txt": "32e361a85ed2a8af6a8e0186e60d50c6832b7665a067478eca9abb747673e617",
+    "source-sha256.txt": "6ace2a8e9553faf556536bcb80fb2049d387b382372583cbbf601aee4c2e8e40"
+  },
+  "assessment_sha256": "a601378b127c532f1571e53670e69a8aa52036b886ad7759437524971bc8eb9c",
+  "branch": "prebuilt_probe_on_managed_gdm_console",
+  "grant_review_sha256": "7d155a73e4db43899d300973ad3b73817b895fd6e3507b62a287fd255536be55",
+  "guest_toolchain_sha256": "a5b052f31e849864e448ae382bd82309278a1e9ea382b4c323402a52395bce85",
+  "guest_validator_sha256": "cbeacdd21681d0a1a5c0394f3551798d34e504f0c6f88e3de895d97dde440371",
+  "helper_sha256": "d88c3be38acf49753353934524e12180f2877e693420c420a05d8777665e920b",
+  "installed_sha256": "8476d784adc260f9e45ae591bbf4205b08748dd8a40bcceb3e1bf0dccd52db33",
+  "live_observation_sha256": "59689ed258cbc45bcdba7d5cfbfe759d36acc153f9cd834f0482e9eba33528e9",
+  "managed_prior_sha256": "c44b0968904e0de7ff25eef8af10efe372f0c54bc68436100d884dc3a0050d43",
+  "managed_readiness_sha256": "c318d9b66b4ff4fd63b5417a8f464d3f6b64fbd01c886c69ddac2edd976749ee",
+  "readiness_sha256": "2bf5bb2be7ac3acb2d87ade1bc257c1b48e65a8840b035835694e32b95b446ab",
+  "runtime_binary_sha256": "dad17589554bdd26dac635ff025ebe004a1212562dea9a5c2fb16dc836a2fd96",
+  "schema": "libfuturo.phase8.private-native-review.v1",
+  "source_sha256": {
+    "CMakeLists.txt": "9367d95f7bf5043369a109485dc30fc1ef641535e690fa1c644bc7a33ba8c6ce",
+    "desktop_probe.c": "92618241e6bfd66ca7d35f83b6636e7a54737c16ed6b7c8f1021cc593ce00816",
+    "portal-control.py": "495507eb4ef016a50ec7e8578e410f1159c80dbf51e76aef8484df16e3e99482",
+    "run-guest.sh": "d20b694a484fdb111af18468413d5706a12662289031bbe7c25c1e52c8dd4b99",
+    "run-private-ssh-native.py": "93d6269241d37951ca7d1af9a684944419d03cfaa8b546062c119ac788562e0d",
+    "session-recovery.py": "5818d1095b1a6ecd5af7de0770369632559b3d3a4bdba4564b8d60c81d6172eb",
+    "session-unlock.py": "d1220139063a74efcb02f2d646f8312f16cc1d34ddb0340b2e0e98b4064ffde6"
+  }
+}

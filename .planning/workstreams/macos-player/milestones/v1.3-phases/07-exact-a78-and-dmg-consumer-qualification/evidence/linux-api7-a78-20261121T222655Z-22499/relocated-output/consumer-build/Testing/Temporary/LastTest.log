@@ -1,0 +1,72 @@
+Start testing: Nov 21 22:27 UTC
+----------------------------------------------------------
+4/8 Testing: muhtari_installed_consumer
+4/8 Test: muhtari_installed_consumer
+Command: "/run/output/consumer-build/muhtari_installed_consumer" "--fixture" "/run/allowlist/a78.bin"
+Directory: /run/output/consumer-build
+"muhtari_installed_consumer" start time: Nov 21 22:27 UTC
+Output:
+----------------------------------------------------------
+muhtari_select_consumer: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 select-pin=high,low,high result=pass
+muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass two-button-pins=16 result=pass
+<end of output>
+Test time =   0.12 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass two-button-pins=16 result=pass]
+"muhtari_installed_consumer" end time: Nov 21 22:27 UTC
+"muhtari_installed_consumer" time elapsed: 00:00:00
+----------------------------------------------------------
+
+5/8 Testing: muhtari_installed_load_refusals
+5/8 Test: muhtari_installed_load_refusals
+Command: "/run/output/consumer-build/muhtari_installed_consumer" "--fixture" "/run/allowlist/a78.bin" "--load-refusals"
+Directory: /run/output/consumer-build
+"muhtari_installed_load_refusals" start time: Nov 21 22:27 UTC
+Output:
+----------------------------------------------------------
+muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass
+<end of output>
+Test time =   0.38 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass]
+"muhtari_installed_load_refusals" end time: Nov 21 22:27 UTC
+"muhtari_installed_load_refusals" time elapsed: 00:00:00
+----------------------------------------------------------
+
+6/8 Testing: muhtari_installed_frame_boundaries
+6/8 Test: muhtari_installed_frame_boundaries
+Command: "/run/output/consumer-build/muhtari_installed_consumer" "--fixture" "/run/allowlist/a78.bin" "--frame-boundaries"
+Directory: /run/output/consumer-build
+"muhtari_installed_frame_boundaries" start time: Nov 21 22:27 UTC
+Output:
+----------------------------------------------------------
+muhtari_frame_boundaries: rejected=14 unsupported-input-bits=4 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass
+<end of output>
+Test time =   0.06 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_frame_boundaries: rejected=14 unsupported-input-bits=4 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass]
+"muhtari_installed_frame_boundaries" end time: Nov 21 22:27 UTC
+"muhtari_installed_frame_boundaries" time elapsed: 00:00:00
+----------------------------------------------------------
+
+7/8 Testing: muhtari_installed_oracle_negative_control
+7/8 Test: muhtari_installed_oracle_negative_control
+Command: "/usr/bin/cmake" "-DMUHTARI_SESSION_EXE=/run/output/consumer-build/muhtari_installed_consumer" "-DMUHTARI_FIXTURE_FILE=/run/allowlist/a78.bin" "-P" "/run/allowlist/consumer-source/ExpectMuhtariOracleFailure.cmake"
+Directory: /run/output/consumer-build
+"muhtari_installed_oracle_negative_control" start time: Nov 21 22:27 UTC
+Output:
+----------------------------------------------------------
+-- muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1
+<end of output>
+Test time =   0.21 sec
+----------------------------------------------------------
+Test Pass Reason:
+Required regular expression found. Regex=[muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1]
+"muhtari_installed_oracle_negative_control" end time: Nov 21 22:27 UTC
+"muhtari_installed_oracle_negative_control" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Nov 21 22:27 UTC

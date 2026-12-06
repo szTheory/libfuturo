@@ -1,0 +1,2 @@
+relocated_path_probe: package=read fixture=read helper=read denied=checkout,source-build,original-stage result=pass
+relocated_consumer: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 configuration=muhtari-ntsc-joystick-default tests=4 result=pass

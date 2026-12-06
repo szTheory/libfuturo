@@ -1,0 +1,1 @@
+/usr/bin/cc -g CMakeFiles/gabbaboy_installed_link_check.dir/gabbaboy_session.c.o -o gabbaboy_installed_link_check  /run/moved/lib/liblibfuturo.a /run/moved/lib/libnesturbator.a /run/moved/lib/libgabbaboy_core.a 

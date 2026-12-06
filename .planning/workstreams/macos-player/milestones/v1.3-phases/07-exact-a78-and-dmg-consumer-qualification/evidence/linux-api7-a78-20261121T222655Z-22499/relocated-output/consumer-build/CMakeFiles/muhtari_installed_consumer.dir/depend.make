@@ -1,0 +1,2 @@
+# Empty dependencies file for muhtari_installed_consumer.
+# This may be replaced when dependencies are built.

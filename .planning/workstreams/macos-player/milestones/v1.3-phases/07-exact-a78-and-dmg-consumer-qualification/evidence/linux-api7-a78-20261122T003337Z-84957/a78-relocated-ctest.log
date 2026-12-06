@@ -1,0 +1,56 @@
+Internal ctest changing into directory: /run/output/consumer-build
+UpdateCTestConfiguration  from :/run/output/consumer-build/DartConfiguration.tcl
+Parse Config file:/run/output/consumer-build/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/run/output/consumer-build/DartConfiguration.tcl
+Parse Config file:/run/output/consumer-build/DartConfiguration.tcl
+Test project /run/output/consumer-build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 4
+    Start 4: muhtari_installed_consumer
+
+4: Test command: /run/output/consumer-build/muhtari_installed_consumer "--fixture" "/run/allowlist/a78.bin"
+4: Working Directory: /run/output/consumer-build
+4: Test timeout computed to be: 30
+4: muhtari_select_consumer: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 select-pin=high,low,high result=pass
+4: muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass two-button-pins=16 result=pass
+4: muhtari_media_capability: default-copy=unsupported default-import=unsupported outputs=untouched result=pass
+1/4 Test #4: muhtari_installed_consumer ..................   Passed    0.13 sec
+test 5
+    Start 5: muhtari_installed_load_refusals
+
+5: Test command: /run/output/consumer-build/muhtari_installed_consumer "--fixture" "/run/allowlist/a78.bin" "--load-refusals"
+5: Working Directory: /run/output/consumer-build
+5: Test timeout computed to be: 30
+5: muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass
+2/4 Test #5: muhtari_installed_load_refusals .............   Passed    0.40 sec
+test 6
+    Start 6: muhtari_installed_frame_boundaries
+
+6: Test command: /run/output/consumer-build/muhtari_installed_consumer "--fixture" "/run/allowlist/a78.bin" "--frame-boundaries"
+6: Working Directory: /run/output/consumer-build
+6: Test timeout computed to be: 90
+6: muhtari_frame_boundaries: rejected=14 unsupported-input-bits=4 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass
+3/4 Test #6: muhtari_installed_frame_boundaries ..........   Passed    0.07 sec
+test 7
+    Start 7: muhtari_installed_oracle_negative_control
+
+7: Test command: /usr/bin/cmake "-DMUHTARI_SESSION_EXE=/run/output/consumer-build/muhtari_installed_consumer" "-DMUHTARI_FIXTURE_FILE=/run/allowlist/a78.bin" "-P" "/run/allowlist/consumer-source/ExpectMuhtariOracleFailure.cmake"
+7: Working Directory: /run/output/consumer-build
+7: Test timeout computed to be: 50
+7: -- muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1
+4/4 Test #7: muhtari_installed_oracle_negative_control ...   Passed    0.22 sec
+
+The following tests passed:
+	muhtari_installed_consumer
+	muhtari_installed_load_refusals
+	muhtari_installed_frame_boundaries
+	muhtari_installed_oracle_negative_control
+
+100% tests passed, 0 tests failed out of 4
+
+Total Test time (real) =   0.84 sec

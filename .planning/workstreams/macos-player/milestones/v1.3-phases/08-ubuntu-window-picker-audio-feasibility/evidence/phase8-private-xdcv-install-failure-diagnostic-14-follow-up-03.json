@@ -1,0 +1,1 @@
+{"apt_failure_class":"unknown","apt_log_signal":"no_package_match","blocker":"none","dpkg_audit":"clean","dpkg_log_signal":"no_package_match","observed_at":"2026-12-05T20:45:17Z","package_status":"not_installed","package_version":"unknown","schema":"libfuturo.phase8.xdcv-install-failure-diagnostic.v2","status":"observed","xdcv_executable":"missing"}
