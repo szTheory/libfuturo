@@ -51,7 +51,13 @@ Add local experimental NES playback to the existing macOS arm64 player. First es
 4. Canceling the picker preserves the active session. An invalid or unsupported replacement leaves a retryable idle state with no stale picture, sound or held input. Feedback leaves out private paths and ROM bytes.
 5. The player and guide identify the route as **Experimental NES** and name the exact profile and package. The app bundle includes the required license and notices and contains no ROMs. The guide explains that NES battery saves and snapshots do not persist.
 
-**Plans**: TBD
+**Plans**: 12-01, 12-02, 12-03
+
+**Plan sequence**:
+
+- **Wave 1 — 12-01**: exact combined SDK, profile, display/timing path, and direct installed-session proof.
+- **Wave 2 — 12-02** *(depends on Wave 1)*: bounded content, audio, controls, picker recovery, and native AppKit playback proof.
+- **Wave 3 — 12-03** *(depends on Waves 1–2)*: user guide, final product checks, evidence, and local app installation.
 
 **UI hint**: yes
 
@@ -60,7 +66,7 @@ Add local experimental NES playback to the existing macOS arm64 player. First es
 | Phase | Plans Complete | Status | Completed |
 |---|---|---|---|
 | 11. Exact Nesturbator Package Consumer | 1/1 | Complete    | 2026-12-06 |
-| 12. Experimental NES Playback in the macOS Player | 0/TBD | Not started | — |
+| 12. Experimental NES Playback in the macOS Player | 0/3 | Ready to execute | — |
 
 ## Separate Earlier Release Gate
 

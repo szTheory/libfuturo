@@ -4,18 +4,18 @@ milestone: v1.4
 milestone_name: Experimental Nesturbator Support in the macOS Player
 current_phase: 12
 current_phase_name: Experimental NES Playback in the macOS Player
-status: planning
-stopped_at: Phase 12 UI-SPEC approved
-last_updated: "2026-12-07T04:15:45.249Z"
-last_activity: 2026-12-06
-last_activity_desc: Phase 11 complete, transitioned to Phase 12
-state_head: 826a897c39ce55577286f95829b16dc6a8a8d3d5
+status: executing
+stopped_at: Phase 12 plans validated
+last_updated: "2026-12-07T05:10:05Z"
+last_activity: 2026-12-07
+last_activity_desc: Phase 12 planning complete; ready to execute
+state_head: 1d6d8fba43cdbdb160fe3755759c14ad3398ee6e
 progress:
   total_phases: 2
   completed_phases: 1
-  total_plans: 1
+  total_plans: 4
   completed_plans: 1
-  percent: 50
+  percent: 25
 ---
 
 # Project State
@@ -31,18 +31,18 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 
 ## Current Position
 
-Phase: 12 — Experimental NES Playback in the macOS Player
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-06 — Phase 11 complete, transitioned to Phase 12
+Phase: 12 (Experimental NES Playback in the macOS Player) — READY TO EXECUTE
+Plan: 12-01 of 3 (Wave 1)
+Status: Ready to execute
+Last activity: 2026-12-07 — Phase 12 planning complete
 
 
 ## Progress
 
-**Progress:** [█████░░░░░] 50%
+**Progress:** [███░░░░░░░] 25%
 **Phases Complete:** 1 of 2
-**Plans Complete:** 1 of 1. Phase 11 is complete; Phase 12 is ready to plan.
-**Active Plan:** None. Phase 12 planning has not started.
+**Plans Complete:** 1 of 4. Phase 11 is complete; Phase 12 has 3 plans ready to execute.
+**Active Plan:** 12-01 — exact combined SDK and native playback foundation.
 
 ## Performance Metrics
 
@@ -61,11 +61,11 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Session Continuity
 
-**Last session:** 2026-12-07T04:15:45.227Z
-**Stopped At:** Phase 12 UI-SPEC approved
-**Resume File:** .planning/workstreams/macos-player/phases/12-experimental-nes-playback-in-the-macos-player/12-UI-SPEC.md
-**Next actor:** Codex carries the accepted playback scope into Phase 12 discussion and planning.
-**Next command:** `$gsd-discuss-phase 12 --ws macos-player`
+**Last session:** 2026-12-07T05:10:05Z
+**Stopped At:** Phase 12 plans validated
+**Resume File:** .planning/workstreams/macos-player/phases/12-experimental-nes-playback-in-the-macos-player/12-01-PLAN.md
+**Next actor:** Codex executes the accepted local NES playback plans.
+**Next command:** `$gsd-execute-phase 12 --ws macos-player`
 
 ## Decisions
 
