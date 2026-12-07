@@ -267,6 +267,10 @@ add_executable(host_input_session
   "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
 target_compile_definitions(host_input_session PRIVATE LF_HOST_SESSION_TESTING=1)
+lf_macos_host_enable_experimental_nes(host_input_session)
+if(LF_HOST_DUAL_PROFILE)
+  target_compile_definitions(host_input_session PRIVATE LF_HOST_DUAL_PROFILE=1)
+endif()
 target_include_directories(host_input_session PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}"
   "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
@@ -450,6 +454,14 @@ if(BUILD_TESTING)
       PASS_REGULAR_EXPRESSION
         "host_nes_timing: core-cadence=0/0 host-rate=60/1 deadlines=1..120,long-ordinal drift=none rounding=ceil bounded result=pass"
       TIMEOUT 30)
+
+    add_test(NAME host_nes_input
+      COMMAND "$<TARGET_FILE:host_input_session>" --nes-input
+        "${_lf_nes_fixture_emitter}")
+    set_tests_properties(host_nes_input PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_nes_input: controls=z,x,return,arrows,shift repeated=pass simultaneous=pass release=pass focus-loss=app,view installed-session=pass result=pass"
+      TIMEOUT 45)
   endif()
 
   add_test(NAME host_input COMMAND "$<TARGET_FILE:host_input>")
