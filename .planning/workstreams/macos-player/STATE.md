@@ -4,16 +4,16 @@ milestone: v1.4
 milestone_name: Experimental Nesturbator Support in the macOS Player
 current_phase: 11
 current_phase_name: Exact Nesturbator Package Consumer
-status: planning
-stopped_at: Phase 11 context gathered
-last_updated: "2026-12-07T00:49:06.717Z"
+status: executing
+stopped_at: Phase 11 plan approved; execution active
+last_updated: "2026-12-07T01:59:52.366Z"
 last_activity: 2026-12-06
-last_activity_desc: v1.4 requirements and roadmap drafted
-state_head: fbc163085b98dfc6b8256ad584eab60b61e2bfc2
+last_activity_desc: Phase 11 plan approved after independent review; execution started
+state_head: 88bcf3e07c0708eaa2b90cef07391344a6269fe0
 progress:
   total_phases: 2
   completed_phases: 0
-  total_plans: 0
+  total_plans: 1
   completed_plans: 0
   percent: 0
 ---
@@ -25,24 +25,24 @@ progress:
 See the [v1.4 roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [due diligence](research/v1.4-nesturbator-experimental-package/DECISIONS.md). The [project context](../../PROJECT.md) and [archived v1.3 milestone context](milestones/v1.3-MILESTONE-CONTEXT.md) preserve prior decisions.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Plan the exact Nesturbator v0.1.15 package proof first, then experimental NES playback in the existing macOS arm64 player.
+**Current focus:** Verify the exact Nesturbator v0.1.15 package through the relocated public consumer, then add experimental NES playback in the existing macOS arm64 player.
 
 Keep AWS identifiers, account details, credentials, raw output, and certificate fingerprints out of this repository. See [08-TARGET-ACQUISITION.md](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-TARGET-ACQUISITION.md) and [AMI bootstrap research](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-AMI-BOOTSTRAP-RESEARCH.md).
 
 ## Current Position
 
-Phase: 11 of 12 (Exact Nesturbator Package Consumer)
-Plan: —
-Status: Planning
-Last activity: 2026-12-06 — v1.4 requirements and roadmap drafted
+Phase: 11 (Exact Nesturbator Package Consumer) — READY TO EXECUTE
+Plan: 11-01
+Status: Ready to execute
+Last activity: 2026-12-06 — Phase 11 plan approved after independent review; execution started
 
 
 ## Progress
 
 **Progress:** [░░░░░░░░░░] 0%
 **Phases Complete:** 0 of 2
-**Plans Complete:** 0. Detailed phase planning has yet to begin.
-**Active Plan:** None.
+**Plans Complete:** 0 of 1. Phase planning is complete.
+**Active Plan:** 11-01 — Run the pinned core through a moved public installation.
 
 ## Performance Metrics
 
@@ -60,11 +60,11 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Session Continuity
 
-**Last session:** 2026-12-07T00:49:06.702Z
-**Stopped At:** Phase 11 context gathered
-**Resume File:** .planning/workstreams/macos-player/phases/11-exact-nesturbator-package-consumer/11-CONTEXT.md
-**Next actor:** Codex will prepare Phase 11 after roadmap approval.
-**Next command after roadmap approval:** `$gsd-discuss-phase 11 --ws macos-player`
+**Last session:** 2026-12-06 — Phase 11 plan review and execution start
+**Stopped At:** Phase 11 plan approved; execution active
+**Resume File:** .planning/workstreams/macos-player/phases/11-exact-nesturbator-package-consumer/11-01-PLAN.md
+**Next actor:** Codex executes Plan 11-01 and its local verification.
+**Next command:** `$gsd-execute-phase 11 --ws macos-player`
 
 ## Decisions
 
@@ -131,7 +131,7 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Operator Next Steps
 
-- After roadmap approval, run `$gsd-discuss-phase 11 --ws macos-player` to pin the exact package proof and prepare the relocated consumer plan.
+- Run `$gsd-execute-phase 11 --ws macos-player` to build and verify the pinned relocated consumer.
 
 
 ## Deferred Items

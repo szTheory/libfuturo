@@ -33,7 +33,7 @@ Add local experimental NES playback to the existing macOS arm64 player. First es
 2. A fresh consumer opens generated NROM content and produces the expected video and audio through the public LibFuturo API. Both imported packages resolve inside the moved installation, and checks detect stale install paths or the wrong package identity.
 3. The result records the release, source commit, downloaded archive digest, imported target and archive, fixture and consumer identity. The public consumer reports the exact profile contract needed for host admission, buffers and pacing.
 
-**Plans**: TBD
+**Plans**: 11-01
 
 ### Phase 12: Experimental NES Playback in the macOS Player
 
@@ -59,7 +59,7 @@ Add local experimental NES playback to the existing macOS arm64 player. First es
 
 | Phase | Plans Complete | Status | Completed |
 |---|---|---|---|
-| 11. Exact Nesturbator Package Consumer | 0/TBD | Not started | — |
+| 11. Exact Nesturbator Package Consumer | 0/1 | In progress | — |
 | 12. Experimental NES Playback in the macOS Player | 0/TBD | Not started | — |
 
 ## Separate Earlier Release Gate
