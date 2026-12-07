@@ -132,13 +132,15 @@ static int video_padding_untouched(void) {
 }
 
 static int frame_is_valid(const lf_run_result *result, uint32_t buttons,
-                          uint64_t previous_ticks) {
+                          uint64_t previous_units, uint64_t previous_ticks) {
   size_t sample = 0U;
   if (result == NULL || result->struct_size != sizeof(*result) ||
       result->requested_units != 1U || result->actual_units != 1U ||
       result->overshoot_units != 0U || result->sampled_buttons != buttons ||
       result->video_valid != 1U || result->audio_valid != 1U ||
-      result->cumulative_units == 0U || result->core_ticks_valid != 1U ||
+      previous_units == UINT64_MAX ||
+      result->cumulative_units != previous_units + 1U ||
+      result->core_ticks_valid != 1U ||
       result->cumulative_core_ticks <= previous_ticks ||
       result->time_unit != LF_TIME_FRAME ||
       result->core_tick_time_unit != LF_TIME_NES_HALF_MASTER_TICK ||
@@ -174,6 +176,7 @@ static int advance_until_color(lf_instance *instance, uint32_t buttons,
                                const uint8_t rgb[3], uint64_t *frames_out,
                                uint64_t *ticks_out, size_t *samples_out) {
   lf_input input = {.struct_size = sizeof(input), .buttons = buttons};
+  uint64_t previous_units = *frames_out;
   uint64_t previous_ticks = *ticks_out;
   uint32_t attempt = 0U;
   if (lf_set_input(instance, &input) != LF_OK) {
@@ -202,7 +205,7 @@ static int advance_until_color(lf_instance *instance, uint32_t buttons,
             (int)status, buttons);
         return 0;
       }
-      if (!frame_is_valid(&result, buttons, previous_ticks)) {
+      if (!frame_is_valid(&result, buttons, previous_units, previous_ticks)) {
         (void)fprintf(stderr,
             "nesturbator_package_consumer: frame_contract buttons=0x%08" PRIx32
             " units=%" PRIu64 " ticks=%" PRIu64 " audio_count=%" PRIuMAX
@@ -213,6 +216,7 @@ static int advance_until_color(lf_instance *instance, uint32_t buttons,
         return 0;
       }
     }
+    previous_units = result.cumulative_units;
     previous_ticks = result.cumulative_core_ticks;
     *frames_out = result.cumulative_units;
     *ticks_out = result.cumulative_core_ticks;
