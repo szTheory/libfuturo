@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <signal.h>
 
 typedef struct {
   unsigned short keyCode;
@@ -135,8 +136,220 @@ static int fail(const char *message) {
   return EXIT_FAILURE;
 }
 
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+static NSEvent *nes_shift_event(unsigned short keyCode, BOOL shiftActive) {
+  return [NSEvent keyEventWithType:NSEventTypeFlagsChanged
+                           location:NSZeroPoint
+                      modifierFlags:shiftActive ? NSEventModifierFlagShift : 0U
+                          timestamp:0.0
+                       windowNumber:0
+                            context:nil
+                        characters:@""
+       charactersIgnoringModifiers:@""
+                         isARepeat:NO
+                            keyCode:keyCode];
+}
+
+static BOOL emit_nes_input_fixture(NSString *emitter, NSString *fixturePath) {
+  NSTask *task = [[NSTask alloc] init];
+  NSPipe *output = [NSPipe pipe];
+  dispatch_semaphore_t exited = dispatch_semaphore_create(0);
+  task.executableURL = [NSURL fileURLWithPath:emitter];
+  task.arguments = @[@"--emit-nrom-file", fixturePath];
+  task.standardOutput = output;
+  task.standardError = output;
+  task.terminationHandler = ^(NSTask *finished) {
+    (void)finished;
+    dispatch_semaphore_signal(exited);
+  };
+  NSError *launchError = nil;
+  if (![task launchAndReturnError:&launchError]) return NO;
+  if (dispatch_semaphore_wait(exited,
+      dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5U * NSEC_PER_SEC))) != 0) {
+    [task terminate];
+    if (dispatch_semaphore_wait(exited,
+        dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1U * NSEC_PER_SEC))) != 0) {
+      (void)kill(task.processIdentifier, SIGKILL);
+      (void)dispatch_semaphore_wait(exited,
+          dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1U * NSEC_PER_SEC)));
+    }
+    return NO;
+  }
+  NSData *diagnostic = [output.fileHandleForReading readDataToEndOfFile];
+  NSString *text = [[NSString alloc] initWithData:diagnostic
+                                         encoding:NSUTF8StringEncoding];
+  NSDictionary *attributes = [[NSFileManager defaultManager]
+      attributesOfItemAtPath:fixturePath error:nil];
+  return task.terminationStatus == 0 &&
+      [attributes[NSFileSize] unsignedLongLongValue] == 24592U &&
+      [text containsString:
+          @"nesturbator_fixture_emitter: bytes=24592 storage=temporary output=build-only result=pass"];
+}
+
+static int run_nes_input_guest_session(const char *emitterArgument) {
+  static const LFNativeKey controls[] = {
+      {6U, @"z", UINT32_C(0x01)}, {7U, @"x", UINT32_C(0x02)},
+      {36U, @"\r", UINT32_C(0x08)}, {126U, @"\uF700", UINT32_C(0x10)},
+      {125U, @"\uF701", UINT32_C(0x20)}, {123U, @"\uF702", UINT32_C(0x40)},
+      {124U, @"\uF703", UINT32_C(0x80)},
+  };
+  const char *failedStage = "fixture-emission";
+  NSUInteger controlIndex = 0U;
+  if (emitterArgument == NULL || emitterArgument[0] == '\0')
+    return fail("NES fixture emitter argument");
+  NSString *emitter = [NSString stringWithUTF8String:emitterArgument];
+  NSString *directory = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[NSString stringWithFormat:
+          @"libfuturo-nes-input-%@", NSUUID.UUID.UUIDString]];
+  NSString *fixturePath = [directory stringByAppendingPathComponent:@"generated.nes"];
+  NSError *directoryError = nil;
+  if (![[NSFileManager defaultManager] createDirectoryAtPath:directory
+      withIntermediateDirectories:NO attributes:@{NSFilePosixPermissions : @0700}
+      error:&directoryError] || !emit_nes_input_fixture(emitter, fixturePath)) {
+    (void)[[NSFileManager defaultManager] removeItemAtPath:directory error:nil];
+    return fail("bounded project-authored NROM emission");
+  }
+
+  __block uint32_t sampled = UINT32_MAX;
+  __block NSUInteger sampleCount = 0U;
+  __block LFHostSession *session = nil;
+  LFHostSessionObserver observer = ^(LFHostSessionEvent event,
+                                     LFHostFrame *frame, NSData *audioSamples,
+                                     NSUInteger capacity, uint32_t buttons) {
+    (void)frame; (void)audioSamples; (void)capacity;
+    if (event == LFHostSessionEventInputSampled) {
+      sampled = buttons;
+      ++sampleCount;
+    }
+  };
+  session = [[LFHostSession alloc]
+      initWithFrameHandler:^(LFHostFrame *frame) { (void)frame; }
+        callbackQueue:dispatch_get_main_queue() clock:nil observer:observer];
+  LFInputState *state = [[LFInputState alloc]
+      initWithButtonsHandler:^(uint32_t buttons) {
+        [session setInputButtons:buttons];
+      }];
+  [state selectProfileKind:LFInputProfileKindNES];
+  LFInputView *view = [[LFInputView alloc] initWithFrame:NSZeroRect];
+  view.inputState = state;
+  [state observeWindow:nil application:NSApp];
+  __block BOOL openFinished = NO;
+  __block BOOL opened = NO;
+  if (session != nil) {
+    [session openSelectedContentAtPath:fixturePath
+                            completion:^(BOOL success, NSError *error) {
+      (void)error; opened = success; openFinished = YES;
+    }];
+  }
+  BOOL passed = session != nil && view.acceptsFirstResponder &&
+      state.profileKind == LFInputProfileKindNES &&
+      state.supportedButtonsMask == UINT32_C(0x0000FFFF) &&
+      run_loop_until(^{ return openFinished; }, 5.0) && opened &&
+      session.selectedProfileKind == LFHostProfileKindNES &&
+      wait_for_select_start(session);
+  if (passed) {
+    NSUInteger previous = sampleCount;
+    passed = run_loop_until(^{ return (BOOL)(sampleCount > previous && sampled == 0U); }, 2.0);
+  }
+
+  if (passed) failedStage = "fixed-key-map";
+  for (NSUInteger index = 0U; passed &&
+       index < sizeof(controls) / sizeof(controls[0]); ++index) {
+    controlIndex = index;
+    const LFNativeKey *key = &controls[index];
+    NSUInteger previous = sampleCount;
+    send_key(view, key, YES, NO);
+    passed = run_loop_until(^{ return (BOOL)(sampleCount > previous && sampled == key->bit); }, 2.0);
+    if (!passed) break;
+    previous = sampleCount;
+    send_key(view, key, YES, YES);
+    passed = state.buttons == key->bit &&
+        run_loop_until(^{ return (BOOL)(sampleCount > previous && sampled == key->bit); }, 2.0);
+    if (!passed) break;
+    previous = sampleCount;
+    send_key(view, key, NO, NO);
+    passed = run_loop_until(^{ return (BOOL)(sampleCount > previous && sampled == 0U); }, 2.0);
+  }
+
+  if (passed) {
+    failedStage = "simultaneous-release";
+    const LFNativeKey up = {126U, @"\uF700", UINT32_C(0x10)};
+    const LFNativeKey a = {6U, @"z", UINT32_C(0x01)};
+    NSUInteger previous = sampleCount;
+    send_key(view, &up, YES, NO); send_key(view, &a, YES, NO);
+    passed = run_loop_until(^{ return (BOOL)(sampleCount > previous && sampled == 0x11U); }, 2.0);
+    if (passed) {
+      previous = sampleCount; send_key(view, &up, NO, NO);
+      passed = run_loop_until(^{ return (BOOL)(sampleCount > previous && sampled == 0x01U); }, 2.0);
+    }
+    if (passed) {
+      previous = sampleCount; send_key(view, &a, NO, NO);
+      passed = run_loop_until(^{ return (BOOL)(sampleCount > previous && sampled == 0U); }, 2.0);
+    }
+  }
+  if (passed) {
+    failedStage = "shift-release";
+    NSUInteger previous = sampleCount;
+    [view flagsChanged:nes_shift_event(56U, YES)];
+    passed = run_loop_until(^{ return (BOOL)(sampleCount > previous && sampled == 0x04U); }, 2.0);
+    if (passed) {
+      [view flagsChanged:nes_shift_event(60U, YES)];
+      [view flagsChanged:nes_shift_event(56U, YES)];
+      passed = state.buttons == 0x04U;
+    }
+    if (passed) {
+      previous = sampleCount; [view flagsChanged:nes_shift_event(60U, NO)];
+      passed = run_loop_until(^{ return (BOOL)(sampleCount > previous && sampled == 0U); }, 2.0);
+    }
+  }
+  if (passed) {
+    failedStage = "focus-loss-release";
+    const LFNativeKey z = {6U, @"z", UINT32_C(0x01)};
+    NSUInteger previous = sampleCount; send_key(view, &z, YES, NO);
+    passed = run_loop_until(^{ return (BOOL)(sampleCount > previous && sampled == 0x01U); }, 2.0);
+    if (passed) {
+      previous = sampleCount;
+      [[NSNotificationCenter defaultCenter]
+          postNotificationName:NSApplicationDidResignActiveNotification object:NSApp];
+      passed = run_loop_until(^{ return (BOOL)(sampleCount > previous && sampled == 0U); }, 2.0);
+    }
+    if (passed) {
+      previous = sampleCount; send_key(view, &z, YES, NO);
+      passed = run_loop_until(^{ return (BOOL)(sampleCount > previous && sampled == 0x01U); }, 2.0);
+      if (passed) {
+        previous = sampleCount; (void)[view resignFirstResponder];
+        passed = run_loop_until(^{ return (BOOL)(sampleCount > previous && sampled == 0U); }, 2.0);
+      }
+    }
+  }
+
+  if (passed) failedStage = "session-stop";
+  [state stopObserving];
+  __block BOOL stopped = NO;
+  if (session != nil) {
+    [session stopWithCompletion:^{ stopped = YES; }];
+    passed = run_loop_until(^{ return stopped; }, 5.0) && passed;
+  }
+  if (![[NSFileManager defaultManager] removeItemAtPath:directory error:nil])
+    passed = NO;
+  if (!passed) {
+    (void)fprintf(stderr, "host_nes_input: stage=%s control=%lu state=0x%08x sampled=0x%08x samples=%lu profile=%ld\n",
+        failedStage, (unsigned long)controlIndex, state.buttons, sampled,
+        (unsigned long)sampleCount, (long)(session == nil ? -1 : session.selectedProfileKind));
+    return fail("NES fixed keys, independent releases, and installed-session input");
+  }
+  (void)printf("host_nes_input: controls=z,x,return,arrows,shift repeated=pass simultaneous=pass release=pass focus-loss=app,view installed-session=pass result=pass\n");
+  return EXIT_SUCCESS;
+}
+
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+    if (argc == 3 && strcmp(argv[1], "--nes-input") == 0) {
+      (void)[NSApplication sharedApplication];
+      return run_nes_input_guest_session(argv[2]);
+    }
+#endif
     if (argc != 2 || argv[1] == NULL || argv[1][0] == '\0') {
       return fail("fixture argument");
     }
