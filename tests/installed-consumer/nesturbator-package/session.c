@@ -1,9 +1,13 @@
 #include <CommonCrypto/CommonDigest.h>
 
 #include <inttypes.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include <libfuturo/libfuturo.h>
 
@@ -245,7 +249,47 @@ static void digest_hex(const uint8_t digest[CC_SHA256_DIGEST_LENGTH],
   output[(size_t)CC_SHA256_DIGEST_LENGTH * 2U] = '\0';
 }
 
-int main(void) {
+static int emit_fixture_file(const char *path) {
+  int descriptor = -1;
+  size_t offset = 0U;
+  if (path == NULL || path[0] == '\0' ||
+      build_fixture(k_fixture, sizeof(k_fixture)) != sizeof(k_fixture)) {
+    return 0;
+  }
+  descriptor = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+                    S_IRUSR | S_IWUSR);
+  if (descriptor < 0) {
+    return 0;
+  }
+  while (offset < sizeof(k_fixture)) {
+    const ssize_t written = write(descriptor, k_fixture + offset,
+                                  sizeof(k_fixture) - offset);
+    if (written < 0 && errno == EINTR) {
+      continue;
+    }
+    if (written <= 0) {
+      (void)close(descriptor);
+      (void)unlink(path);
+      return 0;
+    }
+    offset += (size_t)written;
+  }
+  if (close(descriptor) != 0) {
+    (void)unlink(path);
+    return 0;
+  }
+  (void)puts("nesturbator_fixture_emitter: bytes=24592 storage=temporary output=build-only result=pass");
+  return 1;
+}
+
+int main(int argc, char *argv[]) {
+  if (argc == 3 && argv[1] != NULL &&
+      strcmp(argv[1], "--emit-nrom-file") == 0) {
+    return emit_fixture_file(argv[2]) ? 0 : fail("fixture-emission");
+  }
+  if (argc != 1) {
+    return fail("arguments");
+  }
   lf_profile profile = {.struct_size = sizeof(profile)};
   lf_instance *instance = NULL;
   lf_load_request load_request = {.struct_size = sizeof(load_request)};

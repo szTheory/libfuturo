@@ -78,6 +78,53 @@ static const uint32_t kWarmNTSCPalette[256] = {
 
 @implementation LFDisplayAdapter
 
++ (LFDisplaySurface *)surfaceForRGB24:(NSData *)rgbBytes
+                                width:(NSUInteger)width
+                               height:(NSUInteger)height
+                             rowBytes:(NSUInteger)rowBytes
+                           generation:(uint64_t)generation {
+  if (rgbBytes == nil || width == 0U || height == 0U ||
+      width > NSUIntegerMax / 3U || rowBytes < width * 3U ||
+      rowBytes > NSUIntegerMax / height) {
+    return nil;
+  }
+  const NSUInteger sourceRowBytes = width * 3U;
+  const NSUInteger lastRowStart = (height - 1U) * rowBytes;
+  if (lastRowStart > NSUIntegerMax - sourceRowBytes ||
+      rgbBytes.length < lastRowStart + sourceRowBytes ||
+      width > NSUIntegerMax / LFDisplayBytesPerPixel ||
+      width * LFDisplayBytesPerPixel > NSUIntegerMax / height) {
+    return nil;
+  }
+
+  NSData *sourceSnapshot = [rgbBytes copy];
+  NSMutableData *rgba = [NSMutableData dataWithLength:
+      width * height * LFDisplayBytesPerPixel];
+  if (rgba == nil) {
+    return nil;
+  }
+  const uint8_t *source = sourceSnapshot.bytes;
+  uint8_t *destination = rgba.mutableBytes;
+  const NSUInteger outputStride = width * LFDisplayBytesPerPixel;
+  for (NSUInteger y = 0U; y < height; ++y) {
+    const uint8_t *sourceRow = source + y * rowBytes;
+    uint8_t *destinationRow = destination + y * outputStride;
+    for (NSUInteger x = 0U; x < width; ++x) {
+      const NSUInteger sourcePixel = x * 3U;
+      const NSUInteger destinationPixel = x * LFDisplayBytesPerPixel;
+      destinationRow[destinationPixel] = sourceRow[sourcePixel];
+      destinationRow[destinationPixel + 1U] = sourceRow[sourcePixel + 1U];
+      destinationRow[destinationPixel + 2U] = sourceRow[sourcePixel + 2U];
+      destinationRow[destinationPixel + 3U] = UINT8_MAX;
+    }
+  }
+  return [[LFDisplaySurface alloc] initWithGeneration:generation
+                                                 width:width
+                                                height:height
+                                           bytesPerRow:outputStride
+                                             rgbaBytes:[rgba copy]];
+}
+
 + (LFDisplaySurface *)surfaceForRawIndices:(NSData *)rawIndices
                                   rowBytes:(NSUInteger)rowBytes
                                 generation:(uint64_t)generation {

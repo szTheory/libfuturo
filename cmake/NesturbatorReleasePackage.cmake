@@ -61,10 +61,14 @@ if(DEFINED CMAKE_OSX_ARCHITECTURES AND
    NOT "${CMAKE_OSX_ARCHITECTURES}" STREQUAL "arm64")
   _lf_nesturbator_package_fail("CMAKE_OSX_ARCHITECTURES must be unset or arm64")
 endif()
-if(LIBFUTURO_BUILD_WEB OR LIBFUTURO_ENABLE_MUHTARI OR
-   LIBFUTURO_ENABLE_GABBABOY)
+if(LIBFUTURO_BUILD_WEB)
+  _lf_nesturbator_package_fail("the native release package is not a web route")
+endif()
+if((LIBFUTURO_ENABLE_MUHTARI OR LIBFUTURO_ENABLE_GABBABOY) AND
+   (NOT LIBFUTURO_ENABLE_MUHTARI OR NOT LIBFUTURO_ENABLE_GABBABOY OR
+    NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "7"))
   _lf_nesturbator_package_fail(
-    "the exact package route enables only the Nesturbator profile")
+    "the combined player route requires Muhtari API 7 and the selected GabbaBoy profile together")
 endif()
 
 foreach(_source_override
