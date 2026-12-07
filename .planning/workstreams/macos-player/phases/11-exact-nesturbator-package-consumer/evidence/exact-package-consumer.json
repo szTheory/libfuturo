@@ -18,7 +18,7 @@
   },
   "consumer": {
     "buffer_observation": "bytes=67108864 input_sample=start-of-frame video=RGB24/256x240 bpp=3 stride_min=768 extent=185515 padding=untouched audio=s16-native-mono/48000/1 capacity=799 produced=798 tail=untouched",
-    "executable_sha256": "dc27e12a6f1e9275f61aca63fa2769e4935d76e857ce9f44b280810a829e4735",
+    "executable_sha256": "649a8b3a8b6f8877358121cb29e9db50ef9fd7692ebb88cc23be774e696f647f",
     "fixture": {
       "bytes": 24592,
       "generator_provenance": "project-authored iNES header and 6502 PRG; 8 KiB zeroed CHR; assembled in the consumer process from the existing conformance recipe",
@@ -31,9 +31,9 @@
     "isolation": "checkout, package build tree and original staging path denied; moved prefix used",
     "profile_observation": "id=nesturbator-ntsc-v1 core=nesturbator core_build_id=nesturbator-9bc313fcf4e128fb1655ec2d68759f0f33a82734 api=1 behavior=10 config=nesturbator-default input_mask=0x0000ffff work=1/4294967295 overshoot=0 time=frame ticks=half-master-clock frame_rate=0/0",
     "result": "pass",
-    "source_sha256": "858d06e2af36ae65eb7b616942ffcdfeb941590aca5b3c9b8de362bf0f07da96"
+    "source_sha256": "bc4590f1f4967ebcc49809d963a2296e40f1b82efa48683cd7e744fddbd91464"
   },
-  "duration_seconds": 23,
+  "duration_seconds": 22,
   "environment": {
     "architecture": "arm64",
     "cmake": "cmake version 4.4.3",
@@ -42,8 +42,8 @@
     "os": "Darwin"
   },
   "libfuturo_source": {
-    "head_commit": "171651e44799965c68fe1f3991a427d20885a7c9",
-    "tested_source_manifest_sha256": "451d4ce02cda16bc3e46d886d2a4545adbb7f206142a7cb09419a41f2b2b1ef4",
+    "head_commit": "2e23de023c70fc2dde1811e13545bfb1482c94e2",
+    "tested_source_manifest_sha256": "9300581977bdd04a4a677200647e9de015c093d5b86cd38fdade0c4f504be0a3",
     "worktree": "dirty"
   },
   "provider_package": {
@@ -82,9 +82,9 @@
       "nesturbator_archive": "lib/libnesturbator.a",
       "nesturbator_config": "lib/cmake/nesturbator/nesturbatorConfig.cmake"
     },
-    "libfuturo_archive_sha256": "4e955990f87237b0c3f13e3797324943249dc736c6425b9c1e5fb4fd2c54f7f8",
-    "libfuturo_build_id": "sha256:07983ac43c894c4080c7581a84de4a69a7f7d9840c32f5785357a0e8b0cec9f9",
-    "libfuturo_config_sha256": "d3852657aa3f0897a1a55e58e5ad56cfed57a17aba09bb527dca98a77a649fda",
+    "libfuturo_archive_sha256": "5e3da1fee698425f9fe83730196b21e598086095fcdecb762c2b045f6c74cb49",
+    "libfuturo_build_id": "sha256:a2a41396c579284443ef36c2833b1f5c36646631fd52fc344d7839d33fe319d6",
+    "libfuturo_config_sha256": "9a63daea85767b509487c7c8ae3574b701fa8c0d0ba6f6b57fba48f0bd269722",
     "license_sha256": "4cb11312555fd29cd753da2c92771282efbba5287d9b7167038146f57e869ca6",
     "native_audio": {
       "channels": 1,

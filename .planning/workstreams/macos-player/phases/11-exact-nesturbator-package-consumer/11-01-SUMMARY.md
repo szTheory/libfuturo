@@ -99,6 +99,8 @@ The final command, `bash scripts/check-nesturbator-package.sh --verify --evidenc
 - Every deliberate control passed: modified exact-named ZIP, native arm64 architecture positive, synthetic x86_64 architecture refusal, altered provider metadata, replaced colocated provider archive, legacy LibFuturo config, foreign preloaded target, and stale imported location. Ambient and redirected provider configs were not selected.
 - `bash -n`, embedded Python syntax checks, and the task-owned whitespace checks passed. The final driver cleanup removed its private run directory and temporary evidence file.
 
+The standard code review found two warnings, both fixed in follow-up commits: evidence destinations are now canonicalized and checked before directory creation (`7f243e9`), and the public consumer asserts that cumulative frame units advance on every successful frame (`2e23de0`). The escaped-path control refused before creating an out-of-tree directory. The full package and relocated-consumer gate passed again after both fixes; [refreshed evidence](evidence/exact-package-consumer.json) binds that run to commit `2e23de023c70fc2dde1811e13545bfb1482c94e2`. The follow-up standard review is clean; see [review](11-REVIEW.md) and [fix report](11-REVIEW-FIX.md).
+
 ## Task Commits
 
 1. **Task 1: Add exact package route** — `cb005b3` (`feat`)

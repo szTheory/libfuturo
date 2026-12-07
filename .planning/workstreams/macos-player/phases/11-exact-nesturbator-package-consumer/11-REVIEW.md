@@ -1,6 +1,6 @@
 ---
 phase: 11-exact-nesturbator-package-consumer
-reviewed: 2026-12-07T03:21:02Z
+reviewed: 2026-12-07T03:29:01Z
 depth: standard
 files_reviewed: 8
 files_reviewed_list:
@@ -14,48 +14,46 @@ files_reviewed_list:
   - docs/nesturbator-profile.md
 findings:
   critical: 0
-  warning: 2
+  warning: 0
   info: 0
-  total: 2
+  total: 0
   necessity: 0
-status: issues_found
+status: clean
 ---
 
 # Phase 11: Code Review Report
 
-**Reviewed:** 2026-12-07T03:21:02Z  
+**Reviewed:** 2026-12-07T03:29:01Z  
 **Depth:** standard  
 **Files Reviewed:** 8  
-**Status:** issues_found
+**Status:** clean
 
 ## Summary
 
-The exact package route keeps the v0.1.15 package digest-pinned and preserves the explicit experimental boundary. I found two warnings: the evidence writer can create a directory outside the repository before rejecting an escaped destination, and the consumer does not verify that its cumulative frame counter advances with completed work. No critical issues were found. v0.1.15 remains unqualified for formal NES support because it has no release-bound receipt.
+The follow-up review covered the original eight-file Phase 11 scope. The two prior warnings are resolved in the current source. The exact v0.1.15 route remains explicitly experimental; the absent release-bound receipt still prevents a formal NES support claim. No remaining bugs, security issues, or code quality findings were identified. No tests were run during this review.
 
-## Warnings
+## Resolved Historical Findings
 
-### WR-01: Canonical evidence-path validation happens after directory creation
+### WR-01: Evidence path is canonicalized before directory creation
 
-**Severity:** WARNING  
-**File:** `scripts/check-nesturbator-package.sh:469-480`  
-**Category:** security
+**Status:** Resolved in `7f243e9`.  
+**File:** `scripts/check-nesturbator-package.sh:51-71,482-497`
 
-**Issue:** The initial prefix check at line 463 is lexical. `mkdir -p "$evidence_parent"` runs before the code resolves that parent and checks its canonical location. For example, `--evidence ../outside/newdir/record.json` is prefixed with the checkout path and passes the lexical case, then `mkdir -p` creates `newdir` outside the repository. The later canonical check rejects the destination, but the out-of-tree side effect has already happened. An in-repository symlink to an external directory has the same ordering problem.
+The script now resolves the destination through symlinks and missing path components and checks containment before `mkdir -p`. It repeats that check before writing evidence. The recorded fix verification says an escaping `..` destination was refused without creating the out-of-tree directory.
 
-**Fix:** Resolve the parent through its deepest existing ancestor and append any missing path components, then verify the resolved destination is inside the repository before creating directories. Reject `..` escapes early; only call `mkdir -p` after canonical containment passes.
+### WR-02: Consumer verifies cumulative frame progression
 
-### WR-02: Consumer accepts a stale cumulative frame count
+**Status:** Resolved in `2e23de0`.  
+**File:** `tests/installed-consumer/nesturbator-package/session.c:134-158,175-223`
 
-**Severity:** WARNING  
-**File:** `tests/installed-consumer/nesturbator-package/session.c:134-143`  
-**Category:** test reliability
+Each result must now report exactly one more cumulative frame than the prior result, with an overflow guard. The recorded fix verification says the final package consumer gate passed after this change.
 
-**Issue:** `frame_is_valid` checks only that `cumulative_units` is nonzero, even though each request has `work_units=1` and a successful result must report `actual_units=1`. It never compares the cumulative count to the previous result. A regression that repeatedly reports the same positive `cumulative_units` can therefore pass while the evidence reports a stale frame total; the separate core-tick monotonicity check does not validate completed frame units.
+## Narrative Findings (AI reviewer)
 
-**Fix:** Carry the prior cumulative unit count into `frame_is_valid` and require the new value to equal the prior value plus `actual_units` (with an overflow check), or assert that equality in `advance_until_color` before updating its outputs.
+All reviewed files meet the reviewed quality bar. No current findings remain.
 
 ---
 
-_Reviewed: 2026-12-07T03:21:02Z_  
+_Reviewed: 2026-12-07T03:29:01Z_  
 _Reviewer: the agent (gsd-code-reviewer)_  
 _Depth: standard_
