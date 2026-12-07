@@ -113,12 +113,12 @@ The standard code review found two warnings, both fixed in follow-up commits: ev
 - `cmake/libfuturoConfig.cmake.in` — validates installed package identity, pinned provider files, and colocated target paths.
 - `scripts/check-nesturbator-package.sh` and `scripts/check-nesturbator-archive-architecture.sh` — bounded acquisition, relocation, refusal controls, attestation check, and evidence capture.
 - `tests/installed-consumer/nesturbator-package/` — generated fixture and consumer assertions through the public API.
-- `docs/nesturbator-profile.md` and `evidence/exact-package-consumer.json` — observed profile facts, limits, and sanitized run record.
+- `docs/nesturbator-profile.md` and the phase evidence record — observed profile facts, limits, and sanitized run record.
 
 ## Decisions Made
 
 - The archive is digest-pinned for local experimental use. Its source tag resolves to `9bc313fcf4e128fb1655ec2d68759f0f33a82734`, but that does not independently bind the ZIP to the source.
-- v0.1.15 declares `candidate-only` qualification and `release_binding=pending`; `docs/provider-ntsc-release.json` is absent. The GitHub CLI verifier returned `unavailable` with `gh-verifier-could-not-confirm`, so no artifact attestation claim is made.
+- v0.1.15 declares `candidate-only` qualification and `release_binding=pending`; its release-bound provider receipt is absent. The GitHub CLI verifier returned `unavailable` with `gh-verifier-could-not-confirm`, so no artifact attestation claim is made.
 - The source-based v0.1.12 profile and qualification records remain scoped to their existing route. This package experiment does not claim broad NES compatibility or formal NES support.
 - No additional dependency, upstream write, player-app change, or ROM file was introduced.
 

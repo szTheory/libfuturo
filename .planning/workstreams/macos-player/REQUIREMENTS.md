@@ -10,8 +10,8 @@ This milestone adds a local experimental NES route to the existing macOS referen
 
 ### Exact released-package consumer
 
-- [ ] **PKG-01**: A maintainer can configure and build the NES adapter against exactly Nesturbator v0.1.15 from the immutable macOS arm64 library archive `nesturbator-0.1.15-library-macos-arm64.zip`, pinned to source commit `9bc313fcf4e128fb1655ec2d68759f0f33a82734` and archive SHA-256 `886e5a4ac71e0243f4ae02f5446c0441896a52256a8ba6c924e6bafd4028f50c`; a mismatched archive, architecture, or package identity fails before use, with no floating version or silent source fallback.
-- [ ] **PKG-02**: A fresh consumer using the public LibFuturo API can run generated/licensed NROM content through the exact v0.1.15 archive from a relocated installation; evidence binds the release, source commit, downloaded archive digest, imported target/archive, fixture and consumer, proves both packages resolve within the moved prefix, and rejects stale-path or wrong-identity use.
+- [x] **PKG-01**: A maintainer can configure and build the NES adapter against exactly Nesturbator v0.1.15 from the immutable macOS arm64 library archive `nesturbator-0.1.15-library-macos-arm64.zip`, pinned to source commit `9bc313fcf4e128fb1655ec2d68759f0f33a82734` and archive SHA-256 `886e5a4ac71e0243f4ae02f5446c0441896a52256a8ba6c924e6bafd4028f50c`; a mismatched archive, architecture, or package identity fails before use, with no floating version or silent source fallback.
+- [x] **PKG-02**: A fresh consumer using the public LibFuturo API can run generated/licensed NROM content through the exact v0.1.15 archive from a relocated installation; evidence binds the release, source commit, downloaded archive digest, imported target/archive, fixture and consumer, proves both packages resolve within the moved prefix, and rejects stale-path or wrong-identity use.
 
 ### Experimental macOS NES playback
 
@@ -43,8 +43,8 @@ This milestone adds a local experimental NES route to the existing macOS referen
 
 | Requirement | Phase | Status |
 |---|---|---|
-| PKG-01 | Phase 11 | Pending |
-| PKG-02 | Phase 11 | Pending |
+| PKG-01 | Phase 11 | Complete |
+| PKG-02 | Phase 11 | Complete |
 | PLAYER-01 | Phase 12 | Pending |
 | PLAYER-02 | Phase 12 | Pending |
 | PLAYER-03 | Phase 12 | Pending |

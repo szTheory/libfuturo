@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v1.4
 milestone_name: Experimental Nesturbator Support in the macOS Player
-current_phase: 11
-current_phase_name: Exact Nesturbator Package Consumer
-status: executing
-stopped_at: Phase 11 plan approved; execution active
-last_updated: "2026-12-07T01:59:52.366Z"
+current_phase: 12
+current_phase_name: Experimental NES Playback in the macOS Player
+status: planning
+stopped_at: Phase 11 complete, ready to plan Phase 12
+last_updated: "2026-12-07T03:47:28Z"
 last_activity: 2026-12-06
-last_activity_desc: Phase 11 plan approved after independent review; execution started
-state_head: 88bcf3e07c0708eaa2b90cef07391344a6269fe0
+last_activity_desc: Phase 11 complete, transitioned to Phase 12
+state_head: 9f221a12be2f1a5b920555872eed9c2d9dd978ca
 progress:
   total_phases: 2
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 1
-  completed_plans: 0
-  percent: 0
+  completed_plans: 1
+  percent: 50
 ---
 
 # Project State
@@ -25,24 +25,24 @@ progress:
 See the [v1.4 roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [due diligence](research/v1.4-nesturbator-experimental-package/DECISIONS.md). The [project context](../../PROJECT.md) and [archived v1.3 milestone context](milestones/v1.3-MILESTONE-CONTEXT.md) preserve prior decisions.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Verify the exact Nesturbator v0.1.15 package through the relocated public consumer, then add experimental NES playback in the existing macOS arm64 player.
+**Current focus:** Phase 12 — Experimental NES Playback in the macOS Player
 
 Keep AWS identifiers, account details, credentials, raw output, and certificate fingerprints out of this repository. See [08-TARGET-ACQUISITION.md](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-TARGET-ACQUISITION.md) and [AMI bootstrap research](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-AMI-BOOTSTRAP-RESEARCH.md).
 
 ## Current Position
 
-Phase: 11 (Exact Nesturbator Package Consumer) — READY TO EXECUTE
-Plan: 11-01
-Status: Ready to execute
-Last activity: 2026-12-06 — Phase 11 plan approved after independent review; execution started
+Phase: 12 — Experimental NES Playback in the macOS Player
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-06 — Phase 11 complete, transitioned to Phase 12
 
 
 ## Progress
 
-**Progress:** [░░░░░░░░░░] 0%
-**Phases Complete:** 0 of 2
-**Plans Complete:** 0 of 1. Phase planning is complete.
-**Active Plan:** 11-01 — Run the pinned core through a moved public installation.
+**Progress:** [█████░░░░░] 50%
+**Phases Complete:** 1 of 2
+**Plans Complete:** 1 of 1. Phase 11 is complete; Phase 12 is ready to plan.
+**Active Plan:** None. Phase 12 planning has not started.
 
 ## Performance Metrics
 
@@ -57,14 +57,15 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 | Phase 08 P04 | 21min | 2 tasks | 2 files |
 | Phase 8 P08 | not-measured | 2 tasks | 10 files |
 | Phase 08 P08-10 | 35 | 3 tasks | 10 files |
+| Phase 11 P01 | 64min | 3 tasks | 9 files |
 
 ## Session Continuity
 
-**Last session:** 2026-12-06 — Phase 11 plan review and execution start
-**Stopped At:** Phase 11 plan approved; execution active
-**Resume File:** .planning/workstreams/macos-player/phases/11-exact-nesturbator-package-consumer/11-01-PLAN.md
-**Next actor:** Codex executes Plan 11-01 and its local verification.
-**Next command:** `$gsd-execute-phase 11 --ws macos-player`
+**Last session:** 2026-12-06 — Phase 11 verified and closed
+**Stopped At:** Phase 11 complete; Phase 12 ready to plan
+**Resume File:** .planning/workstreams/macos-player/ROADMAP.md
+**Next actor:** Codex carries the accepted playback scope into Phase 12 discussion and planning.
+**Next command:** `$gsd-discuss-phase 12 --ws macos-player`
 
 ## Decisions
 

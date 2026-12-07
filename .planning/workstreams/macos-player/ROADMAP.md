@@ -14,7 +14,7 @@ Add local experimental NES playback to the existing macOS arm64 player. First es
 
 ## Phases
 
-- [ ] **Phase 11: Exact Nesturbator Package Consumer** - Verify the pinned package and exercise it through a relocated public LibFuturo consumer.
+- [x] **Phase 11: Exact Nesturbator Package Consumer** - Verify the pinned package and exercise it through a relocated public LibFuturo consumer. (completed 2026-12-06)
 - [ ] **Phase 12: Experimental NES Playback in the macOS Player** - Play local NES content with native video, audio, keyboard controls and clear experimental limits.
 
 ## Phase Details
@@ -59,7 +59,7 @@ Add local experimental NES playback to the existing macOS arm64 player. First es
 
 | Phase | Plans Complete | Status | Completed |
 |---|---|---|---|
-| 11. Exact Nesturbator Package Consumer | 0/1 | In progress | — |
+| 11. Exact Nesturbator Package Consumer | 1/1 | Complete    | 2026-12-06 |
 | 12. Experimental NES Playback in the macOS Player | 0/TBD | Not started | — |
 
 ## Separate Earlier Release Gate

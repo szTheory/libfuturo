@@ -176,7 +176,7 @@ The pinned A78 and DMG profiles passed source and relocated installed-consumer q
 
 **Nesturbator gate refresh (2026-12-06):** v0.1.15 is immutable and its macOS arm64 library archive has a published SHA-256, but the release-bound provider receipt is absent. PR #79 is open and draft with green checks; the next normal release still needs its ordinary upstream approval. macos-player v1.4 uses this exact package only for the approved local experiment. This does not close or weaken the separate NES-through-LibFuturo formal-support gate. See the [v0.1.15 release](https://github.com/szTheory/nesturbator/releases/tag/v0.1.15) and [PR #79](https://github.com/szTheory/nesturbator/pull/79).
 
-Phase 11 has one independently approved plan and is now executing. The package has not yet been downloaded or validated; Phase 12 remains gated on the relocated consumer evidence.
+**Phase 11 closeout (2026-12-06):** The exact v0.1.15 macOS arm64 archive passed the relocated public consumer, isolation checks, generated NROM A/V assertions, and package-refusal controls. A standard code review found two warnings; both were fixed and the follow-up review is clean. The security and Nyquist audits record the existing in-process risk and the passing automated coverage. The release-bound receipt is still absent, so the experiment does not claim formal NES support. Phase 12 is the current workstream phase for the already approved local player integration.
 
 
 
