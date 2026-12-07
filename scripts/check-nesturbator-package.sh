@@ -48,6 +48,28 @@ ROOT_DIR=$(cd "$(dirname "$0")/.." && pwd -P)
 if [[ -n "$EVIDENCE_PATH" && "$EVIDENCE_PATH" != /* ]]; then
   EVIDENCE_PATH="$ROOT_DIR/$EVIDENCE_PATH"
 fi
+resolve_evidence_path() {
+  python3 - "$ROOT_DIR" "$1" <<'PY'
+import os
+import sys
+
+root = os.path.realpath(sys.argv[1])
+destination = os.path.realpath(os.path.abspath(sys.argv[2]))
+try:
+    contained = os.path.commonpath((root, destination)) == root
+except ValueError:
+    contained = False
+if not contained or destination == root:
+    raise SystemExit(1)
+print(destination)
+PY
+}
+if [[ -n "$EVIDENCE_PATH" ]]; then
+  if ! EVIDENCE_PATH=$(resolve_evidence_path "$EVIDENCE_PATH"); then
+    printf 'nesturbator exact package: evidence destination escapes this repository\n' >&2
+    exit 2
+  fi
+fi
 if [[ -n "$EVIDENCE_PATH" && ( -e "$EVIDENCE_PATH" || -L "$EVIDENCE_PATH" ) ]]; then
   printf 'nesturbator exact package: evidence destination already exists result=refused\n' >&2
   exit 2
@@ -459,29 +481,19 @@ PY
 
 write_evidence() {
   [[ -n "$EVIDENCE_PATH" ]] || return 0
-  case "$EVIDENCE_PATH" in
-    "$ROOT_DIR"/*) ;;
-    *)
-      printf 'nesturbator exact package: evidence must be inside this repository\n' >&2
-      return 1
-      ;;
-  esac
-  local evidence_parent
-  evidence_parent=$(dirname "$EVIDENCE_PATH")
-  mkdir -p "$evidence_parent"
+  local evidence_destination_real
+  if ! evidence_destination_real=$(resolve_evidence_path "$EVIDENCE_PATH"); then
+    printf 'nesturbator exact package: evidence destination escapes this repository\n' >&2
+    return 1
+  fi
+  EVIDENCE_PATH=$evidence_destination_real
   local evidence_parent_real
-  evidence_parent_real=$(cd "$evidence_parent" && pwd -P)
-  case "$evidence_parent_real/$(basename "$EVIDENCE_PATH")" in
-    "$ROOT_DIR"/*) EVIDENCE_PATH="$evidence_parent_real/$(basename "$EVIDENCE_PATH")" ;;
-    *)
-      printf 'nesturbator exact package: evidence parent escapes this repository\n' >&2
-      return 1
-      ;;
-  esac
+  evidence_parent_real=$(dirname "$EVIDENCE_PATH")
   [[ ! -e "$EVIDENCE_PATH" && ! -L "$EVIDENCE_PATH" ]] || {
     printf 'nesturbator exact package: evidence destination already exists result=refused\n' >&2
     return 1
   }
+  mkdir -p "$evidence_parent_real"
   EVIDENCE_TEMP=$(mktemp "$evidence_parent_real/.exact-package-consumer.XXXXXX")
 
   local libfuturo_archive_relative
