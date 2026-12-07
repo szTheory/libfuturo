@@ -1,7 +1,8 @@
 ---
 phase: "12"
 slug: "experimental-nes-playback-in-the-macos-player"
-status: draft
+status: approved
+reviewed_at: "2026-12-07T04:15:23Z"
 shadcn_initialized: false
 preset: none
 created: "2026-12-06"
@@ -89,12 +90,12 @@ Accent reserved for: native focus rings, selected menu rows, and active control 
 |---------|------|
 | Primary CTA | `Open…`; accessible action name `Open content`; File menu and Command-O invoke the same action |
 | Empty state heading | `libfuturo — No content` |
-| Empty state body | `No content is open. Choose Open… to select a supported local file.` Keep `Open…` available. |
+| Empty state body | No extra visible body. Announce `No content is open.` to assistive technology and keep `Open…` available, matching the existing Phase 5 contract. |
 | Opening state | Title `libfuturo — Opening`; announce `Opening content.` Disable duplicate Open actions until completion. |
 | Ready state | `libfuturo — Ready: <basename>`; announce readiness after the first frame is presented. The profile footer identifies `Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.15`. |
 | Malformed or unreadable content | Heading `Could not open content`; body `The selected file could not be read as supported NES content. Choose a valid .nes file and try again.` Action `Dismiss Error`. |
 | Unsupported content or profile mismatch | Heading `Content not supported`; body `Experimental NES cannot open this content. Choose a supported local .nes file and try again.` Action `Dismiss Error`. |
-| Oversized content | Heading `Content exceeds limit`; body `This file is larger than the Experimental NES content limit. Choose a smaller supported .nes file and try again.` Action `Dismiss Error`. Do not invent or display an unverified numeric limit. |
+| Oversized content | Heading `Content exceeds limit`; body `This file exceeds the Experimental NES 64 MiB content limit. Choose a smaller .nes file and try again.` Action `Dismiss Error`. |
 | Destructive confirmation | None. Opening, replacing, closing, and full-screen transitions do not delete persistent data. |
 
 Use the existing native AppKit error sheet. After dismissal, return to an idle retryable state with `Open…` available and no stale frame, sound, or held input. Error copy must not expose selected paths, ROM bytes, or core-internal details. Keep the title limited to the selected basename; never put a private path in the title or status.
@@ -115,16 +116,16 @@ Use the existing native AppKit error sheet. After dismissal, return to an idle r
 
 ## UI Considerations
 
-Applicable state considerations resolved: 6 covered, 0 backstop, 0 unresolved. The game display is media; Open/menu actions are interactive controls and navigation; route and keyboard help are static content. Partial and zero/one/many collection states do not apply.
+Automatic state-coverage probe: 16 applicable element/category combinations across 6 categories resolved explicitly; 0 unclassified and 0 unresolved. The game display is media; Open/menu actions are interactive controls and navigation; route and keyboard help are static content. Partial and zero/one/many collection states do not apply.
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
-| empty | Game display | ✅ covered | Show a black idle viewport, `libfuturo — No content`, the documented empty-state body, and an available Open action. |
-| loading | Game display, Open/menu controls | ✅ covered | Announce Opening and prevent duplicate Open actions. Canceling the picker retains the active session; after selection, clear old display/audio/input before opening the replacement and keep the viewport black until its first frame. |
-| error | Game display, Open/menu controls | ✅ covered | Use the native error sheet and category-specific malformed, unsupported/profile-mismatch, or oversized copy above. Dismissal returns to idle with Open available and no stale output or held input. |
-| populated | Game display | ✅ covered | Present the verified 256×240 RGB24 output through AppKit/CoreGraphics, preserve aspect ratio with nearest-neighbor scaling, keep letterboxing black, and retain the native audio path. |
-| overflow | Route footer, keyboard help, native controls | ✅ covered | Allow compact help to wrap while keeping the existing footer controls visible at minimum window geometry and in full-screen. Preserve the raster as the primary visual anchor. |
-| long-text | Window title, route/help text | ✅ covered | Show only the content basename in the native title; let AppKit truncate long titles and wrap help without clipping controls. Never show a private path. |
+| empty | Game display | ✅ resolved — explicit | Show the black idle viewport, `libfuturo — No content`, and available `Open…`; announce `No content is open.` to assistive technology without adding visible empty-state copy. |
+| loading | Game display, Open/menu actions, error retry | ✅ resolved — explicit | Announce Opening and disable duplicate Open actions. Canceling the picker preserves the active session. After a selected replacement, clear old display/audio/input before opening and keep the viewport black until its first frame. |
+| error | Game display, Open/menu actions, error retry | ✅ resolved — explicit | Use the native error sheet and category-specific malformed, unsupported/profile-mismatch, or oversized copy above. Dismissal returns to idle with Open available and no stale output or held input. |
+| populated | Game display | ✅ resolved — explicit | Present verified 256×240 RGB24 output through AppKit/CoreGraphics, preserve aspect ratio with nearest-neighbor scaling, keep letterboxing black, and retain the native audio path. |
+| overflow | Open/menu actions, profile footer/help, window title, error retry | ✅ resolved — explicit | Keep native controls available, allow footer/help and error copy to wrap, and keep footer controls visible at minimum geometry and in full-screen. Preserve the raster as the primary visual anchor. |
+| long-text | Open/menu actions, profile footer/help, window title, error retry | ✅ resolved — explicit | Show only the content basename in the title; allow AppKit title truncation and help/error wrapping without clipping controls. Never show a private path. |
 
 ---
 
@@ -139,14 +140,14 @@ Applicable state considerations resolved: 6 covered, 0 backstop, 0 unresolved. T
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS — no design-system package is used; Component Inventory is omitted per template.
+- [x] Dimension 1 Copywriting: FLAG — preserve the established `Open…` visible label and accessible action name `Open content`.
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: FLAG — preserve the existing AppKit-owned interface palette; do not add fixed ratios.
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS — no design-system package is used; Component Inventory is omitted per template.
 
-**Approval:** pending
+**Approval:** approved
 
 ---

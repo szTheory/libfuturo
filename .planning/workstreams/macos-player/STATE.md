@@ -5,11 +5,11 @@ milestone_name: Experimental Nesturbator Support in the macOS Player
 current_phase: 12
 current_phase_name: Experimental NES Playback in the macOS Player
 status: planning
-stopped_at: Phase 12 context gathered
-last_updated: "2026-12-07T03:54:03.924Z"
+stopped_at: Phase 12 UI-SPEC approved
+last_updated: "2026-12-07T04:15:45.249Z"
 last_activity: 2026-12-06
 last_activity_desc: Phase 11 complete, transitioned to Phase 12
-state_head: 32b6a9e3243e0f7f7a5f25389cfe7cc144abbcc1
+state_head: 826a897c39ce55577286f95829b16dc6a8a8d3d5
 progress:
   total_phases: 2
   completed_phases: 1
@@ -61,9 +61,9 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Session Continuity
 
-**Last session:** 2026-12-07T03:54:03.891Z
-**Stopped At:** Phase 12 context gathered
-**Resume File:** .planning/workstreams/macos-player/phases/12-experimental-nes-playback-in-the-macos-player/12-CONTEXT.md
+**Last session:** 2026-12-07T04:15:45.227Z
+**Stopped At:** Phase 12 UI-SPEC approved
+**Resume File:** .planning/workstreams/macos-player/phases/12-experimental-nes-playback-in-the-macos-player/12-UI-SPEC.md
 **Next actor:** Codex carries the accepted playback scope into Phase 12 discussion and planning.
 **Next command:** `$gsd-discuss-phase 12 --ws macos-player`
 
