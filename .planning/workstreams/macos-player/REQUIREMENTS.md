@@ -41,4 +41,12 @@ This milestone adds a local experimental NES route to the existing macOS referen
 
 ## Traceability
 
-Roadmap phase assignments will be added after the phase structure is approved.
+| Requirement | Phase | Status |
+|---|---|---|
+| PKG-01 | Phase 11 | Pending |
+| PKG-02 | Phase 11 | Pending |
+| PLAYER-01 | Phase 12 | Pending |
+| PLAYER-02 | Phase 12 | Pending |
+| PLAYER-03 | Phase 12 | Pending |
+| PLAYER-04 | Phase 12 | Pending |
+| PLAYER-05 | Phase 12 | Pending |

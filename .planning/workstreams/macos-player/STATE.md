@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v1.4
 milestone_name: Experimental Nesturbator Support in the macOS Player
 status: planning
-last_updated: "2026-12-06T22:14:20.998Z"
+last_updated: "2026-12-07T00:00:20.000Z"
 last_activity: 2026-12-06
 progress:
-  total_phases: 0
+  total_phases: 2
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -17,27 +17,27 @@ progress:
 
 ## Project Reference
 
-See [project context](../../PROJECT.md), the [v1.3 milestone context](MILESTONE-CONTEXT.md), [archived requirements](milestones/v1.3-REQUIREMENTS.md), [research synthesis](research/v1.3-linux-profile-aware-host/SUMMARY.md), and the [current roadmap](ROADMAP.md).
+See the [v1.4 roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [due diligence](research/v1.4-nesturbator-experimental-package/DECISIONS.md). The [project context](../../PROJECT.md) and [archived v1.3 milestone context](milestones/v1.3-MILESTONE-CONTEXT.md) preserve prior decisions.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.3 is complete and archived. Select the next milestone through the project-wide portfolio review; the Windows player remains a proposal, not accepted scope.
+**Current focus:** Plan the exact Nesturbator v0.1.15 package proof first, then experimental NES playback in the existing macOS arm64 player.
 
 Keep AWS identifiers, account details, credentials, raw output, and certificate fingerprints out of this repository. See [08-TARGET-ACQUISITION.md](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-TARGET-ACQUISITION.md) and [AMI bootstrap research](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-AMI-BOOTSTRAP-RESEARCH.md).
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 11 of 12 (Exact Nesturbator Package Consumer)
 Plan: —
-Status: Defining requirements
-Last activity: 2026-12-06 — Milestone v1.4 started
+Status: Planning
+Last activity: 2026-12-06 — v1.4 requirements and roadmap drafted
 
 
 ## Progress
 
-**Progress:** [██████████] 100%
-**Phases Complete:** 4 of 4
-**Plans Complete:** 17 completion summaries across 20 plan files; retired and superseded Phase 8 routes remain preserved in the archive.
-**Active Plan:** None; v1.3 is archived.
+**Progress:** [░░░░░░░░░░] 0%
+**Phases Complete:** 0 of 2
+**Plans Complete:** 0. Detailed phase planning has yet to begin.
+**Active Plan:** None.
 
 ## Performance Metrics
 
@@ -56,13 +56,16 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 ## Session Continuity
 
 **Last session:** 2026-12-06
-**Stopped At:** v1.3 was archived after all milestone requirements and phase verifications passed; four open artifacts were acknowledged and recorded as deferred.
-**Resume File:** [v1.3 roadmap archive](milestones/v1.3-ROADMAP.md), [audit](milestones/v1.3-MILESTONE-AUDIT.md), and [project-wide rolling roadmap](../../PRODUCT-ROADMAP.md).
-**Next actor:** Codex can start project-wide milestone selection. No new milestone scope is approved yet.
-**Next command after context reset:** $gsd-new-milestone
+**Stopped At:** The v1.4 scope is approved and the two-phase roadmap is ready for review. Phase 11 implementation has yet to begin.
+**Resume File:** [v1.4 roadmap](ROADMAP.md) and [v1.4 decision record](research/v1.4-nesturbator-experimental-package/DECISIONS.md).
+**Next actor:** Codex will prepare Phase 11 after roadmap approval.
+**Next command after roadmap approval:** `$gsd-discuss-phase 11 --ws macos-player`
 
 ## Decisions
 
+- [v1.4]: Use only the pinned Nesturbator v0.1.15 macOS arm64 release archive for the local experiment. The relocated public consumer must pass before the player adopts it.
+- [v1.4]: Label the player route Experimental NES. The host owns nominal 60/1 Hz pacing and the guide states the limits on save persistence.
+- [v1.4]: Formal NES support still requires a later immutable release with the provider receipt and LibFuturo qualification. The local experiment does not advance the independent NES workstream gate.
 - [v1.1]: Add end-to-end A78 console Select through the API 7 profile and native macOS player; require exact pinned-source and generated-fixture proof before exposing the capability.
 - [v1.1 roadmap]: Use one end-to-end phase. The first plan establishes the generated guest oracle on the exact pinned core, gating all public and native menu support.
 - [v1.1]: Keep work independent of Playstead.
@@ -123,8 +126,7 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Operator Next Steps
 
-
-- Start project-wide milestone selection with `$gsd-new-milestone`.
+- After roadmap approval, run `$gsd-discuss-phase 11 --ws macos-player` to pin the exact package proof and prepare the relocated consumer plan.
 
 
 ## Deferred Items
