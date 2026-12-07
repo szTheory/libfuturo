@@ -170,6 +170,12 @@ The pinned A78 and DMG profiles passed source and relocated installed-consumer q
 
 ## Immediate
 
+**Selected milestone — macos-player v1.4 Experimental Nesturbator Support in the macOS Player:** Add the exact immutable Nesturbator v0.1.15 macOS arm64 library archive to the existing native app through the public LibFuturo API. Phase 11 establishes the relocated package consumer; Phase 12 adds experimental NES playback. The current release has no provider receipt, so the app will make no formal NES support claim. That publisher-owned gate remains separate. See the [v1.4 requirements](workstreams/macos-player/REQUIREMENTS.md), [roadmap](workstreams/macos-player/ROADMAP.md), and [upstream due diligence](workstreams/macos-player/research/v1.4-nesturbator-experimental-package/DECISIONS.md).
+
+**Successor proposal (not selected):** Recheck Genewhip (Genesis) first and Cogmaster (Master System/Game Gear) second for an exact current package, rights/notices, public profile contract, and a bounded playable-game route. Current local project notes suggest these are stronger than cores that have not yet demonstrated playable games; they are not LibFuturo qualification evidence. Promote one candidate only after a fresh upstream/package review. The [read-only local scan](workstreams/macos-player/research/v1.4-nesturbator-experimental-package/PORTFOLIO-SCAN.md) records the basis and other candidates.
+
+**Nesturbator gate refresh (2026-12-06):** v0.1.15 is immutable and its macOS arm64 library archive has a published SHA-256, but the release-bound provider receipt is absent. PR #79 is open and draft with green checks; the next normal release still needs its ordinary upstream approval. macos-player v1.4 uses this exact package only for the approved local experiment. This does not close or weaken the separate NES-through-LibFuturo formal-support gate. See the [v0.1.15 release](https://github.com/szTheory/nesturbator/releases/tag/v0.1.15) and [PR #79](https://github.com/szTheory/nesturbator/pull/79).
+
 
 
 

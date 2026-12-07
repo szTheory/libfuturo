@@ -1,5 +1,15 @@
 # Native macOS player milestones
 
+## v1.4 Experimental Nesturbator Support in the macOS Player (Active; roadmap approval pending)
+
+Add local experimental NES playback to the existing macOS arm64 reference player using only Nesturbator v0.1.15's immutable macOS arm64 library archive. Phase 11 proves the exact package through a relocated public LibFuturo consumer; Phase 12 adds NES routing, RGB24 video, audio, keyboard controls, documented host pacing, and truthful experimental limits.
+
+**Support boundary:** This is local experimental dogfooding, not formal NES support. The v0.1.15 release has no provider receipt. Formal support remains gated on a later immutable receipt-bearing upstream release and LibFuturo's independent qualification. No NES saves/snapshots, bundled ROM, sibling-repository changes, other platforms, hosted qualification, or public release are included.
+
+See the [v1.4 requirements](REQUIREMENTS.md), [roadmap](ROADMAP.md), [upstream and integration decision record](research/v1.4-nesturbator-experimental-package/DECISIONS.md), and [future core-candidate screen](research/v1.4-nesturbator-experimental-package/PORTFOLIO-SCAN.md).
+
+---
+
 ## v1.3 Linux Profile-Aware Reference Host (Completed: 2026-12-06)
 
 **Status:** OpenGSD milestone complete. No public software release or product tag was created.
