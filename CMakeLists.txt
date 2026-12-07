@@ -13,6 +13,10 @@ option(LIBFUTURO_ENABLE_MUHTARI
   "Build and install the optional Muhtari profile" OFF)
 option(LIBFUTURO_ENABLE_GABBABOY
   "Build and install the optional GabbaBoy DMG profile" OFF)
+option(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE
+  "Use the exact Nesturbator v0.1.15 macOS arm64 release package experimentally" OFF)
+set(LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE "" CACHE FILEPATH
+  "Exact Nesturbator v0.1.15 macOS arm64 release ZIP")
 option(LIBFUTURO_BUILD_WEB
   "Build the opt-in Emscripten package for the exact Muhtari API 8 profile" OFF)
 set(LIBFUTURO_WEB_SDK_IMAGE "" CACHE STRING
@@ -48,6 +52,12 @@ if(GIT_FOUND)
      LIBFUTURO_GIT_REVISION STREQUAL "")
     set(LIBFUTURO_GIT_REVISION "unversioned")
   endif()
+endif()
+
+if(NOT LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE AND
+   NOT "${LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE}" STREQUAL "")
+  message(FATAL_ERROR
+    "LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE requires LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE=ON")
 endif()
 
 # Keep the browser graph separate at configure time. The selected static
@@ -284,6 +294,113 @@ set(LIBFUTURO_WEB_PACKAGE_LIBFUTURO_SOURCE_REVISION
     "libfuturo web package: core=Muhtari ${_muhtari_verified_version} API=${_muhtari_verified_api_revision} source=${_muhtari_verified_revision}")
   message(STATUS "libfuturo web toolchain identity: ${LIBFUTURO_WEB_TOOLCHAIN_ID}")
   message(STATUS "libfuturo web build identity: ${LIBFUTURO_WEB_BUILD_ID}")
+  return()
+endif()
+
+if(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE)
+  include(cmake/NesturbatorReleasePackage.cmake)
+
+  add_library(libfuturo STATIC
+    src/synthetic.c
+    src/nesturbator_adapter.c
+    src/sha256.c)
+  add_library(libfuturo::libfuturo ALIAS libfuturo)
+  target_link_libraries(libfuturo PRIVATE nesturbator::nesturbator)
+  target_include_directories(libfuturo PUBLIC
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+    "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>")
+  target_compile_definitions(libfuturo PRIVATE
+    "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
+
+  set(_nesturbator_identity_manifest
+    "route=release-package\nversion=${LIBFUTURO_NESTURBATOR_PACKAGE_VERSION}\nsource=${LIBFUTURO_NESTURBATOR_SOURCE_REVISION}\nzip=${LIBFUTURO_NESTURBATOR_ZIP_SHA256}\nprovider-archive=${LIBFUTURO_NESTURBATOR_ARCHIVE_SHA256}\nprofile=${LIBFUTURO_NESTURBATOR_PROFILE_ID}\nbase-revision=${LIBFUTURO_GIT_REVISION}\n")
+  set(_nesturbator_identity_files
+    CMakeLists.txt
+    cmake/NesturbatorReleasePackage.cmake
+    scripts/check-nesturbator-archive-architecture.sh
+    cmake/libfuturoConfig.cmake.in
+    include/libfuturo/libfuturo.h
+    src/synthetic.c
+    src/nesturbator_adapter.c
+    src/sha256.c)
+  file(GLOB _nesturbator_private_headers CONFIGURE_DEPENDS
+    RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h")
+  list(APPEND _nesturbator_identity_files ${_nesturbator_private_headers})
+  list(REMOVE_DUPLICATES _nesturbator_identity_files)
+  list(SORT _nesturbator_identity_files)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    ${_nesturbator_identity_files})
+  foreach(_identity_file IN LISTS _nesturbator_identity_files)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_identity_file}")
+      message(FATAL_ERROR "Missing experimental package build input: ${_identity_file}")
+    endif()
+    file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/${_identity_file}"
+      _identity_file_sha)
+    string(APPEND _nesturbator_identity_manifest
+      "file/${_identity_file}=${_identity_file_sha}\n")
+  endforeach()
+  foreach(_toolchain_variable CMAKE_C_COMPILER_ID CMAKE_C_COMPILER_VERSION
+      CMAKE_C_COMPILER_TARGET CMAKE_SYSTEM_NAME CMAKE_SYSTEM_PROCESSOR
+      CMAKE_OSX_ARCHITECTURES CMAKE_OSX_DEPLOYMENT_TARGET CMAKE_BUILD_TYPE
+      CMAKE_C_FLAGS CMAKE_C_FLAGS_RELEASE)
+    if(DEFINED ${_toolchain_variable})
+      string(APPEND _nesturbator_identity_manifest
+        "${_toolchain_variable}=${${_toolchain_variable}}\n")
+    endif()
+  endforeach()
+  string(SHA256 _nesturbator_build_fingerprint
+    "${_nesturbator_identity_manifest}")
+  set(_nesturbator_build_id "sha256:${_nesturbator_build_fingerprint}")
+  set(LIBFUTURO_BUILD_ID "${_nesturbator_build_id}")
+  target_compile_definitions(libfuturo PRIVATE
+    "LF_BUILD_ID=\"${_nesturbator_build_id}\"")
+
+  set(LIBFUTURO_NESTURBATOR_ENABLED TRUE)
+  set(LIBFUTURO_MUHTARI_ENABLED FALSE)
+  set(LIBFUTURO_MUHTARI_PACKAGE_API_REVISION "0")
+  set(LIBFUTURO_MUHTARI_PACKAGE_VERSION "")
+  set(LIBFUTURO_MUHTARI_PACKAGE_SOURCE_REVISION "")
+  set(LIBFUTURO_GABBABOY_ENABLED FALSE)
+  set(LIBFUTURO_GABBABOY_PACKAGE_VERSION "")
+  set(LIBFUTURO_GABBABOY_PACKAGE_SOURCE_REVISION "")
+
+  set(_libfuturo_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/libfuturo")
+  set(LIBFUTURO_NESTURBATOR_CMAKE_DIR
+    "${CMAKE_INSTALL_LIBDIR}/cmake/nesturbator")
+  set(LIBFUTURO_MUHTARI_CMAKE_DIR
+    "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
+  set(LIBFUTURO_GABBABOY_CMAKE_DIR
+    "${CMAKE_INSTALL_LIBDIR}/cmake/GabbaBoy")
+  configure_package_config_file(
+    cmake/libfuturoConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfig.cmake"
+    INSTALL_DESTINATION "${_libfuturo_cmake_dir}"
+    PATH_VARS LIBFUTURO_NESTURBATOR_CMAKE_DIR
+      LIBFUTURO_MUHTARI_CMAKE_DIR LIBFUTURO_GABBABOY_CMAKE_DIR)
+  write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfigVersion.cmake"
+    VERSION "${PROJECT_VERSION}" COMPATIBILITY ExactVersion)
+  install(TARGETS libfuturo EXPORT libfuturoTargets
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+  install(FILES include/libfuturo/libfuturo.h
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/libfuturo")
+  install(EXPORT libfuturoTargets FILE libfuturoTargets.cmake
+    NAMESPACE libfuturo:: DESTINATION "${_libfuturo_cmake_dir}")
+  install(FILES
+      "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfig.cmake"
+      "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfigVersion.cmake"
+    DESTINATION "${_libfuturo_cmake_dir}")
+  install(FILES LICENSE
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/libfuturo")
+  install(DIRECTORY "${LIBFUTURO_NESTURBATOR_PACKAGE_ROOT}/"
+    DESTINATION ".")
+
+  message(STATUS
+    "libfuturo experimental Nesturbator package: v${LIBFUTURO_NESTURBATOR_PACKAGE_VERSION} profile=${LIBFUTURO_NESTURBATOR_PROFILE_ID} source=${LIBFUTURO_NESTURBATOR_SOURCE_REVISION}")
+  message(STATUS
+    "Nesturbator release receipt: unavailable; formal support remains unqualified")
   return()
 endif()
 

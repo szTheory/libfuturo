@@ -99,8 +99,73 @@ function(_libfuturo_validate_colocated_archive target package_cmake_dir
   set("${out_message}" "" PARENT_SCOPE)
 endfunction()
 
+function(_libfuturo_validate_pinned_file prefix relative_path expected_sha256
+    out_valid out_message)
+  set(_candidate "${prefix}/${relative_path}")
+  if(NOT EXISTS "${_candidate}" OR IS_DIRECTORY "${_candidate}")
+    set("${out_valid}" FALSE PARENT_SCOPE)
+    set("${out_message}" "required pinned file is missing: ${relative_path}"
+      PARENT_SCOPE)
+    return()
+  endif()
+  file(REAL_PATH "${prefix}" _prefix_real)
+  file(REAL_PATH "${_candidate}" _candidate_real)
+  string(FIND "${_candidate_real}" "${_prefix_real}/" _prefix_index)
+  if(NOT _prefix_index EQUAL 0 OR IS_SYMLINK "${_candidate}")
+    set("${out_valid}" FALSE PARENT_SCOPE)
+    set("${out_message}" "pinned file escapes or links outside the installation: ${relative_path}"
+      PARENT_SCOPE)
+    return()
+  endif()
+  file(SHA256 "${_candidate_real}" _actual_sha256)
+  if(NOT _actual_sha256 STREQUAL expected_sha256)
+    set("${out_valid}" FALSE PARENT_SCOPE)
+    set("${out_message}" "pinned file digest differs: ${relative_path}"
+      PARENT_SCOPE)
+    return()
+  endif()
+  set("${out_valid}" TRUE PARENT_SCOPE)
+  set("${out_message}" "" PARENT_SCOPE)
+endfunction()
+
+set(libfuturo_NESTURBATOR_PACKAGE_MODE
+  "@LIBFUTURO_NESTURBATOR_PACKAGE_MODE@")
+set(libfuturo_NESTURBATOR_VERSION
+  "@LIBFUTURO_NESTURBATOR_PACKAGE_VERSION@")
+set(libfuturo_NESTURBATOR_SOURCE_REVISION
+  "@LIBFUTURO_NESTURBATOR_SOURCE_REVISION@")
+set(libfuturo_NESTURBATOR_ZIP_SHA256
+  "@LIBFUTURO_NESTURBATOR_ZIP_SHA256@")
+set(libfuturo_NESTURBATOR_PROFILE_ID
+  "@LIBFUTURO_NESTURBATOR_PROFILE_ID@")
+set(libfuturo_BUILD_ID "@LIBFUTURO_BUILD_ID@")
+
 set(_libfuturo_nesturbator_cmake_dir
   "@PACKAGE_LIBFUTURO_NESTURBATOR_CMAKE_DIR@")
+if(libfuturo_NESTURBATOR_PACKAGE_MODE STREQUAL "release-package")
+  set(_libfuturo_exact_package_files
+    "lib/libnesturbator.a|@LIBFUTURO_NESTURBATOR_ARCHIVE_SHA256@"
+    "include/nesturbator.h|@LIBFUTURO_NESTURBATOR_HEADER_SHA256@"
+    "docs/provider-ntsc.json|@LIBFUTURO_NESTURBATOR_PROVIDER_JSON_SHA256@"
+    "lib/cmake/nesturbator/nesturbatorConfig.cmake|@LIBFUTURO_NESTURBATOR_CONFIG_SHA256@"
+    "lib/cmake/nesturbator/nesturbatorConfigVersion.cmake|@LIBFUTURO_NESTURBATOR_CONFIG_VERSION_SHA256@"
+    "lib/cmake/nesturbator/nesturbatorTargets.cmake|@LIBFUTURO_NESTURBATOR_TARGETS_SHA256@"
+    "lib/cmake/nesturbator/nesturbatorTargets-release.cmake|@LIBFUTURO_NESTURBATOR_TARGETS_RELEASE_SHA256@")
+  foreach(_pinned_file IN LISTS _libfuturo_exact_package_files)
+    string(REPLACE "|" ";" _pinned_parts "${_pinned_file}")
+    list(GET _pinned_parts 0 _pinned_relative_path)
+    list(GET _pinned_parts 1 _pinned_expected_sha256)
+    _libfuturo_validate_pinned_file("${PACKAGE_PREFIX_DIR}"
+      "${_pinned_relative_path}" "${_pinned_expected_sha256}"
+      _pinned_valid _pinned_message)
+    if(NOT _pinned_valid)
+      set(libfuturo_FOUND FALSE)
+      set(libfuturo_NOT_FOUND_MESSAGE "${_pinned_message}")
+      return()
+    endif()
+  endforeach()
+  set(libfuturo_NESTURBATOR_EXPERIMENTAL TRUE)
+endif()
 if(NOT EXISTS "${_libfuturo_nesturbator_cmake_dir}/nesturbatorConfig.cmake")
   set(libfuturo_FOUND FALSE)
   set(libfuturo_NOT_FOUND_MESSAGE
@@ -111,9 +176,13 @@ endif()
 # CMake package redirects run before ordinary package search paths, including
 # PATHS and NO_DEFAULT_PATH. Include the colocated config directly so neither a
 # caller-provided nesturbator_DIR nor a redirect can substitute another core.
-set(nesturbator_DIR "${_libfuturo_nesturbator_cmake_dir}")
-set(nesturbator_FOUND TRUE)
-include("${_libfuturo_nesturbator_cmake_dir}/nesturbatorConfig.cmake")
+if(NOT TARGET nesturbator::nesturbator)
+  set(nesturbator_DIR "${_libfuturo_nesturbator_cmake_dir}")
+  set(nesturbator_FOUND TRUE)
+  include("${_libfuturo_nesturbator_cmake_dir}/nesturbatorConfig.cmake")
+else()
+  set(nesturbator_FOUND TRUE)
+endif()
 if(NOT TARGET nesturbator::nesturbator OR NOT nesturbator_FOUND)
   set(libfuturo_FOUND FALSE)
   set(libfuturo_NOT_FOUND_MESSAGE
@@ -128,6 +197,20 @@ if(NOT _libfuturo_nesturbator_identity_valid)
   set(libfuturo_NOT_FOUND_MESSAGE
     "${_libfuturo_nesturbator_identity_message}")
   return()
+endif()
+if(libfuturo_NESTURBATOR_PACKAGE_MODE STREQUAL "release-package")
+  if(NOT libfuturo_NESTURBATOR_VERSION STREQUAL "0.1.15" OR
+     NOT libfuturo_NESTURBATOR_SOURCE_REVISION STREQUAL
+       "9bc313fcf4e128fb1655ec2d68759f0f33a82734" OR
+     NOT libfuturo_NESTURBATOR_ZIP_SHA256 STREQUAL
+       "886e5a4ac71e0243f4ae02f5446c0441896a52256a8ba6c924e6bafd4028f50c" OR
+     NOT libfuturo_NESTURBATOR_PROFILE_ID STREQUAL "nesturbator-ntsc-v1")
+    set(libfuturo_FOUND FALSE)
+    set(libfuturo_NOT_FOUND_MESSAGE
+      "Installed Nesturbator release metadata differs from the exact experimental package")
+    return()
+  endif()
+  set(libfuturo_NESTURBATOR_RELEASE_RECEIPT "unavailable")
 endif()
 unset(_libfuturo_nesturbator_cmake_dir)
 
