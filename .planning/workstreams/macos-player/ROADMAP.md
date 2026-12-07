@@ -52,6 +52,9 @@ Add local experimental NES playback to the existing macOS arm64 player. First es
 5. The player and guide identify the route as **Experimental NES** and name the exact profile and package. The app bundle includes the required license and notices and contains no ROMs. The guide explains that NES battery saves and snapshots do not persist.
 
 **Plans**: 12-01, 12-02, 12-03
+- [x] 12-01-PLAN.md
+- [ ] 12-02-PLAN.md
+- [ ] 12-03-PLAN.md
 
 **Plan sequence**:
 
@@ -66,7 +69,7 @@ Add local experimental NES playback to the existing macOS arm64 player. First es
 | Phase | Plans Complete | Status | Completed |
 |---|---|---|---|
 | 11. Exact Nesturbator Package Consumer | 1/1 | Complete    | 2026-12-06 |
-| 12. Experimental NES Playback in the macOS Player | 0/3 | Ready to execute | — |
+| 12. Experimental NES Playback in the macOS Player | 1/3 | In Progress | — |
 
 ## Separate Earlier Release Gate
 
