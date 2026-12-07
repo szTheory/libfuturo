@@ -419,6 +419,39 @@ if(BUILD_TESTING)
     TIMEOUT 15
   )
 
+  if(LF_HOST_EXPERIMENTAL_NES)
+    set(_lf_nes_fixture_emitter
+      "${CMAKE_BINARY_DIR}/nesturbator-fixture-emitter/nesturbator_package_consumer")
+    add_test(NAME host_nes_admission
+      COMMAND "$<TARGET_FILE:host_content>" --nes-admission)
+    set_tests_properties(host_nes_admission PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_nes_admission: byte-boundary=67108863,67108864,67108865 oversize=preallocation,preread result=pass"
+      TIMEOUT 120)
+
+    add_test(NAME host_nes_session
+      COMMAND "$<TARGET_FILE:host_tracer>" --nes-session
+        "${_lf_nes_fixture_emitter}")
+    set_tests_properties(host_nes_session PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_nes_session: profile=nesturbator-ntsc-v1 core-build=nesturbator-9bc313fcf4e128fb1655ec2d68759f0f33a82734 first-frame=public-api-oracle rgb24=matched pcm=mono-s16-48000 samples=[0-9]+/799 neutral=ba3100 steady=observed mutation=rejected-before-create result=pass"
+      TIMEOUT 30)
+
+    add_test(NAME host_nes_display
+      COMMAND "$<TARGET_FILE:host_display>" --nes-display)
+    set_tests_properties(host_nes_display PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_nes_display: rgb24=padded-asymmetric literal=opaque geometry=fit malformed=extent,stride,overflow-rejected result=pass"
+      TIMEOUT 30)
+
+    add_test(NAME host_nes_timing
+      COMMAND "$<TARGET_FILE:host_timing>" --nes-timing)
+    set_tests_properties(host_nes_timing PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_nes_timing: core-cadence=0/0 host-rate=60/1 deadlines=1..120,long-ordinal drift=none rounding=ceil bounded result=pass"
+      TIMEOUT 30)
+  endif()
+
   add_test(NAME host_input COMMAND "$<TARGET_FILE:host_input>")
   set_tests_properties(host_input PROPERTIES
     PASS_REGULAR_EXPRESSION

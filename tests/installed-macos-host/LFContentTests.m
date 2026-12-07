@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 static const size_t kMaximumBytes = 1048704U;
+static const size_t kNESMaximumBytes = 67108864U;
 
 typedef struct ReaderProbe {
   size_t openCalls;
@@ -147,6 +148,36 @@ static int checkSizeCases(NSString *directory) {
       return fail("empty and exact extent boundaries");
     }
     (void)unlink(path.fileSystemRepresentation);
+  }
+  return EXIT_SUCCESS;
+}
+
+static int checkNESAdmissionCases(NSString *directory) {
+  const size_t sizes[] = {kNESMaximumBytes - 1U, kNESMaximumBytes,
+                          kNESMaximumBytes + 1U};
+  for (size_t index = 0U; index < sizeof(sizes) / sizeof(sizes[0]); ++index) {
+    NSString *path = temporaryPath(
+        directory, [NSString stringWithFormat:@"nes-%lu", (unsigned long)index]);
+    if (!writeSizedFile(path, sizes[index])) {
+      return fail("create NES content-boundary fixture");
+    }
+    const BOOL withinLimit = sizes[index] <= kNESMaximumBytes;
+    ReaderProbe probe = {0};
+    NSError *error = nil;
+    NSData *content = [readerWithProbe(&probe)
+        readAtPath:path maximumBytes:kNESMaximumBytes error:&error];
+    const BOOL exactOutcome =
+        withinLimit
+            ? content != nil && content.length == sizes[index] && error == nil &&
+                  probe.allocationCalls == 1U && probe.freeCalls == 1U &&
+                  probe.readCalls >= 2U && probe.statCalls == 2U
+            : content == nil && error.code == LFContentReaderErrorTooLarge &&
+                  probe.allocationCalls == 0U && probe.freeCalls == 0U &&
+                  probe.readCalls == 0U && probe.statCalls == 1U;
+    (void)unlink(path.fileSystemRepresentation);
+    if (!exactOutcome || probe.openCalls != 1U || probe.closeCalls != 1U) {
+      return fail("NES 64 MiB preallocation admission boundary");
+    }
   }
   return EXIT_SUCCESS;
 }
@@ -295,13 +326,26 @@ static int checkInjectedFailures(NSString *directory) {
   return EXIT_SUCCESS;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *directory = [NSTemporaryDirectory()
         stringByAppendingPathComponent:[NSString stringWithFormat:
             @"libfuturo-reader-%@", NSUUID.UUID.UUIDString]];
     if (mkdir(directory.fileSystemRepresentation, S_IRWXU) != 0) {
       return fail("create scratch directory");
+    }
+    if (argc == 2 && strcmp(argv[1], "--nes-admission") == 0) {
+      const int nesResult = checkNESAdmissionCases(directory);
+      (void)rmdir(directory.fileSystemRepresentation);
+      if (nesResult != EXIT_SUCCESS) {
+        return nesResult;
+      }
+      (void)printf("host_nes_admission: byte-boundary=67108863,67108864,67108865 oversize=preallocation,preread result=pass\n");
+      return EXIT_SUCCESS;
+    }
+    if (argc != 1) {
+      (void)rmdir(directory.fileSystemRepresentation);
+      return fail("unexpected content-reader test arguments");
     }
     int result = checkSizeCases(directory);
     if (result == EXIT_SUCCESS) {
