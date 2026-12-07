@@ -1,0 +1,153 @@
+{
+  "artifact": {
+    "archive_to_source_binding": "not established by provider receipt",
+    "asset": "nesturbator-0.1.15-library-macos-arm64.zip",
+    "bytes": 126460,
+    "release": "Nesturbator v0.1.15",
+    "sha256": "886e5a4ac71e0243f4ae02f5446c0441896a52256a8ba6c924e6bafd4028f50c",
+    "tag": "v0.1.15",
+    "tag_commit": "9bc313fcf4e128fb1655ec2d68759f0f33a82734",
+    "tag_commit_check": "passed",
+    "url": "https://github.com/szTheory/nesturbator/releases/download/v0.1.15/nesturbator-0.1.15-library-macos-arm64.zip"
+  },
+  "attestation": {
+    "claims": "none",
+    "provider_receipt": "unavailable in v0.1.15; later receipt-bearing release remains required",
+    "reason": "gh-verifier-could-not-confirm",
+    "status": "unavailable"
+  },
+  "consumer": {
+    "buffer_observation": "bytes=67108864 input_sample=start-of-frame video=RGB24/256x240 bpp=3 stride_min=768 extent=185515 padding=untouched audio=s16-native-mono/48000/1 capacity=799 produced=798 tail=untouched",
+    "executable_sha256": "dc27e12a6f1e9275f61aca63fa2769e4935d76e857ce9f44b280810a829e4735",
+    "fixture": {
+      "bytes": 24592,
+      "generator_provenance": "project-authored iNES header and 6502 PRG; 8 KiB zeroed CHR; assembled in the consumer process from the existing conformance recipe",
+      "id": "generated-project-nrom",
+      "license": "Apache-2.0",
+      "sha256": "e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235",
+      "storage": "memory-only"
+    },
+    "frame_observation": "input=0x00000001 frames=4 core_ticks=2859048 pcm_samples=798 neutral_rgb=ba3100 pressed_rgb=690a00 audio_oracle=silence result=pass",
+    "isolation": "checkout, package build tree and original staging path denied; moved prefix used",
+    "profile_observation": "id=nesturbator-ntsc-v1 core=nesturbator core_build_id=nesturbator-9bc313fcf4e128fb1655ec2d68759f0f33a82734 api=1 behavior=10 config=nesturbator-default input_mask=0x0000ffff work=1/4294967295 overshoot=0 time=frame ticks=half-master-clock frame_rate=0/0",
+    "result": "pass",
+    "source_sha256": "858d06e2af36ae65eb7b616942ffcdfeb941590aca5b3c9b8de362bf0f07da96"
+  },
+  "duration_seconds": 23,
+  "environment": {
+    "architecture": "arm64",
+    "cmake": "cmake version 4.4.3",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+    "macos_sdk": "26.5",
+    "os": "Darwin"
+  },
+  "libfuturo_source": {
+    "head_commit": "171651e44799965c68fe1f3991a427d20885a7c9",
+    "tested_source_manifest_sha256": "451d4ce02cda16bc3e46d886d2a4545adbb7f206142a7cb09419a41f2b2b1ef4",
+    "worktree": "dirty"
+  },
+  "provider_package": {
+    "abi": 1,
+    "archive_architectures": "arm64",
+    "archive_sha256": "55b4e067d08dd323b454a90bd653adea4373bd491679a1e4da490c4dd534f620",
+    "behavior_revision": 10,
+    "cmake_sha256": {
+      "config": "dd79da551aa2b0df7ad37913a978f2e8cfdbe0fe8dc892df4fbf1eac3fed25ed",
+      "config_version": "f8e1f9bd855a40ba180348992885b314289dd8fba3d87ac05f54fe99a82c10f5",
+      "targets": "cfcd54cf082ca0a076f01f97f50d99e3883434adc480fd45b2be84b0efc352bf",
+      "targets_release": "374f390bb63153b0d32974b19fba0d156bd91597b5824314e7fabb6eb82208ed"
+    },
+    "dabg_license_sha256": "06fa223afb2949c20e030910d7010af2100a9e42ffa3d3f3c1c0307ec2903fdc",
+    "header_sha256": "51b3dc0f8a48e125cf084e02c51178b7c0dd5bdbff2242bc7a326ab4a28b55c9",
+    "input": {
+      "button_bits": {
+        "a": 1,
+        "b": 2,
+        "down": 32,
+        "left": 64,
+        "right": 128,
+        "select": 4,
+        "start": 8,
+        "up": 16
+      },
+      "logical_ports": 2,
+      "physical_device_mapping": "host-owned",
+      "port_one_address": "0x4017",
+      "port_zero_address": "0x4016",
+      "sampling": "latest masks sampled at the start of each successful frame call"
+    },
+    "installed_import_paths_relative_to_moved_prefix": {
+      "libfuturo_archive": "lib/liblibfuturo.a",
+      "libfuturo_config": "lib/cmake/libfuturo/libfuturoConfig.cmake",
+      "nesturbator_archive": "lib/libnesturbator.a",
+      "nesturbator_config": "lib/cmake/nesturbator/nesturbatorConfig.cmake"
+    },
+    "libfuturo_archive_sha256": "4e955990f87237b0c3f13e3797324943249dc736c6425b9c1e5fb4fd2c54f7f8",
+    "libfuturo_build_id": "sha256:07983ac43c894c4080c7581a84de4a69a7f7d9840c32f5785357a0e8b0cec9f9",
+    "libfuturo_config_sha256": "d3852657aa3f0897a1a55e58e5ad56cfed57a17aba09bb527dca98a77a649fda",
+    "license_sha256": "4cb11312555fd29cd753da2c92771282efbba5287d9b7167038146f57e869ca6",
+    "native_audio": {
+      "channels": 1,
+      "consume_audio_count_only_after_ok": true,
+      "format": "signed int16 PCM",
+      "initial_remainder": 0,
+      "maximum_samples_per_ntsc_frame": 799,
+      "minimum_capacity_samples": 799,
+      "minimum_samples_per_ntsc_frame": 798,
+      "remainder_is_carried_between_calls": true,
+      "sample_rate_den": 1,
+      "sample_rate_num": 48000,
+      "samples_per_ntsc_frame_den": 13125,
+      "samples_per_ntsc_frame_num": 10482736,
+      "samples_per_tick_den": 315000,
+      "samples_per_tick_num": 352
+    },
+    "native_video": {
+      "display_palette_entries": 512,
+      "display_palette_format": "XRGB8888",
+      "emphasis_mask": 448,
+      "format": "caller-owned uint16_t native pixels",
+      "height": 240,
+      "minimum_pitch_pixels": 256,
+      "palette_index_mask": 63,
+      "reserved_mask": 65024,
+      "width": 256
+    },
+    "ntsc_timing": {
+      "fps_den": 655171,
+      "fps_num": 39375000,
+      "nominal_ticks_per_frame": 714732,
+      "tick_unit": "half-master-clock periods"
+    },
+    "profile_id": "nesturbator-ntsc-v1",
+    "provider_json_sha256": "a19aac248592c16db93b35ee7410239ff9c2049ad0847c058cd3c64c7e2b15da",
+    "source_revision_pin": "9bc313fcf4e128fb1655ec2d68759f0f33a82734",
+    "state_format": 4,
+    "third_party_notice_sha256": "c0f0359b44283a423e754c02a63e6fdce03b65e51f309ab2b9c647e3862d7c61",
+    "version": "0.1.15"
+  },
+  "refusal_controls": {
+    "altered_provider_version_profile_metadata": "expected:pinned file digest differs: docs/provider-ntsc.json",
+    "ambient_or_redirected_provider": "not-selected",
+    "arm64_archive_control": "expected:arm64 actual:arm64 result=pass",
+    "foreign_preloaded_provider_target": "expected:does not resolve to the colocated archive",
+    "legacy_libfuturo_config": "expected:lacks the exact experimental package identity",
+    "modified_exact_named_zip": "expected:archive SHA-256 differs from the selected release asset",
+    "same_path_provider_archive_replacement": "expected:pinned file digest differs: lib/libnesturbator.a",
+    "stale_imported_location": "expected:does not resolve to the colocated archive",
+    "x86_64_archive_control": "expected:expected=arm64 actual=x86_64 result=refused"
+  },
+  "schema_version": 1,
+  "scope": {
+    "claim": "experimental local consumer only",
+    "formal_nes_support": false,
+    "formal_support_gate": "later immutable release with provider receipt plus independent LibFuturo qualification",
+    "platform": "macOS arm64 local",
+    "receipt": {
+      "published_receipt": "docs/provider-ntsc-release.json",
+      "release_binding": "pending",
+      "status": "candidate-only"
+    }
+  },
+  "status": "exact-package-moved-consumer-pass"
+}

@@ -14,6 +14,36 @@ Shared obligations are defined in the [native contract](contract.md):
 [LC-HOST-01](contract.md#lc-host-01). This file remains authoritative for
 Nesturbator-specific values and profile behavior.
 
+## Exact v0.1.15 release-package experiment
+
+The source-based v0.1.12 profile and qualification records below remain scoped
+to that source route. A separate local macOS arm64 consumer experiment uses the
+exact Nesturbator v0.1.15 library archive (`886e5a4ac71e0243f4ae02f5446c0441896a52256a8ba6c924e6bafd4028f50c`)
+and its public NTSC profile. Its pinned tag resolves to
+`9bc313fcf4e128fb1655ec2d68759f0f33a82734`, but v0.1.15 has no
+release-bound provider receipt, so that tag-to-archive relationship is not
+independently established. This is experimental local package-consumer
+evidence, not formal NES support or a broad compatibility claim.
+
+The package declares API 1, behavior revision 10, state format 4, and profile
+`nesturbator-ntsc-v1`. Its declared NTSC cadence is 39,375,000/655,171 frames
+per second, with 714,732 nominal half-master-clock ticks per frame. The public
+consumer reports a 64 MiB content limit, a one-frame work quantum, and a
+16-bit input mask sampled at frame start. The provider emits caller-owned
+`uint16_t` native palette pixels; the LibFuturo adapter exposes RGB24
+256 × 240 output with 768-byte minimum stride. Audio is native-endian signed
+16-bit mono at 48 kHz with 799 sample capacity and 798 or 799 produced
+samples. The generated, in-memory NROM consumer observed input-dependent
+colors and deterministic silence while preserving video padding and the
+unused audio tail.
+
+The exact command is
+`bash scripts/check-nesturbator-package.sh --verify --evidence .planning/workstreams/macos-player/phases/11-exact-nesturbator-package-consumer/evidence/exact-package-consumer.json`.
+The [sanitized run record](../.planning/workstreams/macos-player/phases/11-exact-nesturbator-package-consumer/evidence/exact-package-consumer.json)
+contains the observed package digests, profile values, refusal controls and
+attestation disposition. Formal support still requires a later immutable
+receipt-bearing release and independent LibFuturo qualification.
+
 ## Identity and effective configuration
 
 | Field | Value |
