@@ -1,7 +1,8 @@
 # Phase 12: Experimental NES Playback — Pattern Map
 
-**Mapped:** 2026-12-06  
-**Files analyzed:** 16 candidate source, test, build, and guide areas  
+**Mapped:** 2026-12-06
+
+**Files analyzed:** 16 candidate source, test, build, and guide areas
 **Analog coverage:** Strong patterns exist for host sessions, bounded reads, AppKit states, input, audio, packaging, and native checks. No direct RGB24-to-AppKit conversion or NES profile host path exists yet.
 
 ## File Classification
@@ -94,6 +95,7 @@ Use the native host guide’s profile sections for build/run behavior and user-f
 
 ## Metadata
 
-**Analog search scope:** tracked `src/macos-host/`, `cmake/`, `tests/installed-macos-host/`, `tests/installed-consumer/nesturbator-package/`, `scripts/`, and `docs/`.  
-**Tracked-source check:** all analog paths named above are tracked.  
+**Analog search scope:** tracked `src/macos-host/`, `cmake/`, `tests/installed-macos-host/`, `tests/installed-consumer/nesturbator-package/`, `scripts/`, and `docs/`.
+
+**Tracked-source check:** all analog paths named above are tracked.
 **Worktree note:** several listed source/test/build files are already modified in the shared worktree. Treat the excerpts as current analogs, inspect each existing diff before editing, and preserve all pre-existing changes.
