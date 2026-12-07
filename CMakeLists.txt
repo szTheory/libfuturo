@@ -298,7 +298,221 @@ set(LIBFUTURO_WEB_PACKAGE_LIBFUTURO_SOURCE_REVISION
 endif()
 
 if(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE)
+  set(_libfuturo_combined_release_package FALSE)
+  if(LIBFUTURO_ENABLE_MUHTARI OR LIBFUTURO_ENABLE_GABBABOY)
+    if(NOT LIBFUTURO_ENABLE_MUHTARI OR NOT LIBFUTURO_ENABLE_GABBABOY OR
+       NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "7")
+      message(FATAL_ERROR
+        "combined Nesturbator package mode requires Muhtari API 7 and GabbaBoy together")
+    endif()
+    set(_libfuturo_combined_release_package TRUE)
+  endif()
   include(cmake/NesturbatorReleasePackage.cmake)
+
+  if(_libfuturo_combined_release_package)
+    include(cmake/MuhtariProbe.cmake)
+    include(cmake/GabbaBoyProbe.cmake)
+
+    add_library(libfuturo STATIC
+      src/synthetic.c
+      src/nesturbator_adapter.c
+      src/muhtari_adapter.c
+      src/gabbaboy_adapter.c
+      src/sha256.c)
+    add_library(libfuturo::libfuturo ALIAS libfuturo)
+    target_link_libraries(libfuturo PRIVATE
+      nesturbator::nesturbator muhtari::muhtari GabbaBoy::core)
+    target_include_directories(libfuturo PUBLIC
+      "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+      "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>")
+    target_compile_definitions(libfuturo PRIVATE
+      LF_HAS_MUHTARI=1
+      LF_HAS_GABBABOY=1
+      "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\""
+      "LF_MUHTARI_API_REVISION=${_muhtari_verified_api_revision}"
+      "LF_MUHTARI_SOURCE_REVISION=\"${_muhtari_verified_revision}\""
+      "LF_GABBABOY_SOURCE_REVISION=\"${_gabbaboy_verified_revision}\""
+      "LF_GABBABOY_VERSION=\"${_gabbaboy_verified_version}\"")
+
+    # These pinned consumer executables are build-only fixture generators for
+    # the experimental macOS player route. The exact-package build does not
+    # register the legacy source and instrumentation test suite.
+    add_executable(muhtari_session
+      tests/installed-consumer/muhtari_session.c
+      tests/installed-consumer/muhtari_two_button_fixture.h)
+    target_link_libraries(muhtari_session PRIVATE libfuturo)
+    target_compile_definitions(muhtari_session PRIVATE
+      "LIBFUTURO_MUHTARI_SOURCE_REVISION=\"${_muhtari_verified_revision}\"")
+    target_compile_options(muhtari_session PRIVATE
+      -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+
+    add_executable(gabbaboy_source_consumer
+      tests/installed-consumer/gabbaboy_session.c
+      tests/installed-consumer/gabbaboy_fixture.h
+      tests/installed-consumer/gabbaboy_oracle.h
+      tests/installed-consumer/gabbaboy_mbc5_fixture.h
+      tests/installed-consumer/gabbaboy_mbc5_oracle.h
+      tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h
+      tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h
+      tests/installed-consumer/gabbaboy_cgb_mbc1_fixture.h
+      tests/installed-consumer/gabbaboy_cgb_mbc1_oracle.h)
+    target_link_libraries(gabbaboy_source_consumer PRIVATE libfuturo)
+    target_compile_definitions(gabbaboy_source_consumer PRIVATE
+      "LIBFUTURO_GABBABOY_SOURCE_REVISION=\"${_gabbaboy_verified_revision}\"")
+    target_compile_options(gabbaboy_source_consumer PRIVATE
+      -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+
+    set(LIBFUTURO_NESTURBATOR_ENABLED TRUE)
+    set(LIBFUTURO_MUHTARI_ENABLED TRUE)
+    set(LIBFUTURO_MUHTARI_PACKAGE_API_REVISION
+      "${_muhtari_verified_api_revision}")
+    set(LIBFUTURO_MUHTARI_PACKAGE_VERSION "${_muhtari_verified_version}")
+    set(LIBFUTURO_MUHTARI_PACKAGE_SOURCE_REVISION
+      "${_muhtari_verified_revision}")
+    set(LIBFUTURO_GABBABOY_ENABLED TRUE)
+    set(LIBFUTURO_GABBABOY_PACKAGE_VERSION "${_gabbaboy_verified_version}")
+    set(LIBFUTURO_GABBABOY_PACKAGE_SOURCE_REVISION
+      "${_gabbaboy_verified_revision}")
+
+    set(_combined_identity
+      "route=release-package\nversion=${LIBFUTURO_NESTURBATOR_PACKAGE_VERSION}\nsource=${LIBFUTURO_NESTURBATOR_SOURCE_REVISION}\nzip=${LIBFUTURO_NESTURBATOR_ZIP_SHA256}\nprovider-archive=${LIBFUTURO_NESTURBATOR_ARCHIVE_SHA256}\nprofile=${LIBFUTURO_NESTURBATOR_PROFILE_ID}\nmuhtari-api=${_muhtari_verified_api_revision}\nmuhtari-version=${_muhtari_verified_version}\nmuhtari-source=${_muhtari_verified_revision}\ngabbaboy-version=${_gabbaboy_verified_version}\ngabbaboy-source=${_gabbaboy_verified_revision}\nbase-revision=${LIBFUTURO_GIT_REVISION}\n")
+    set(_combined_identity_files
+      CMakeLists.txt
+      cmake/NesturbatorReleasePackage.cmake
+      cmake/MuhtariProbe.cmake
+      cmake/GabbaBoyProbe.cmake
+      cmake/libfuturoConfig.cmake.in
+      include/libfuturo/libfuturo.h
+      src/synthetic.c
+      src/nesturbator_adapter.c
+      src/muhtari_adapter.c
+      src/gabbaboy_adapter.c
+      src/sha256.c)
+    file(GLOB_RECURSE _combined_headers CONFIGURE_DEPENDS
+      RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h"
+      "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
+    list(APPEND _combined_identity_files ${_combined_headers})
+    list(REMOVE_DUPLICATES _combined_identity_files)
+    list(SORT _combined_identity_files)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+      ${_combined_identity_files})
+    foreach(_identity_file IN LISTS _combined_identity_files)
+      if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_identity_file}")
+        message(FATAL_ERROR "Missing combined release build input: ${_identity_file}")
+      endif()
+      file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/${_identity_file}"
+        _identity_file_sha)
+      string(APPEND _combined_identity
+        "file/${_identity_file}=${_identity_file_sha}\n")
+    endforeach()
+    foreach(_toolchain_variable CMAKE_C_COMPILER_ID CMAKE_C_COMPILER_VERSION
+        CMAKE_C_COMPILER_TARGET CMAKE_SYSTEM_NAME CMAKE_SYSTEM_PROCESSOR
+        CMAKE_OSX_ARCHITECTURES CMAKE_OSX_DEPLOYMENT_TARGET CMAKE_BUILD_TYPE
+        CMAKE_C_FLAGS CMAKE_C_FLAGS_RELEASE)
+      if(DEFINED ${_toolchain_variable})
+        string(APPEND _combined_identity
+          "${_toolchain_variable}=${${_toolchain_variable}}\n")
+      endif()
+    endforeach()
+    string(SHA256 _combined_build_fingerprint "${_combined_identity}")
+    set(LIBFUTURO_BUILD_ID "sha256:${_combined_build_fingerprint}")
+    target_compile_definitions(libfuturo PRIVATE
+      "LF_BUILD_ID=\"${LIBFUTURO_BUILD_ID}\"")
+
+    set(LIBFUTURO_NESTURBATOR_CMAKE_DIR
+      "${CMAKE_INSTALL_LIBDIR}/cmake/nesturbator")
+    set(LIBFUTURO_MUHTARI_CMAKE_DIR
+      "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
+    set(LIBFUTURO_GABBABOY_CMAKE_DIR
+      "${CMAKE_INSTALL_LIBDIR}/cmake/GabbaBoy")
+    set(_libfuturo_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/libfuturo")
+    configure_package_config_file(
+      cmake/libfuturoConfig.cmake.in
+      "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfig.cmake"
+      INSTALL_DESTINATION "${_libfuturo_cmake_dir}"
+      PATH_VARS LIBFUTURO_NESTURBATOR_CMAKE_DIR
+        LIBFUTURO_MUHTARI_CMAKE_DIR LIBFUTURO_GABBABOY_CMAKE_DIR)
+    write_basic_package_version_file(
+      "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfigVersion.cmake"
+      VERSION "${PROJECT_VERSION}" COMPATIBILITY ExactVersion)
+    install(TARGETS libfuturo EXPORT libfuturoTargets
+      ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+      INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+    install(FILES include/libfuturo/libfuturo.h
+      DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/libfuturo")
+    install(EXPORT libfuturoTargets FILE libfuturoTargets.cmake
+      NAMESPACE libfuturo:: DESTINATION "${_libfuturo_cmake_dir}")
+    install(FILES
+        "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfig.cmake"
+        "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfigVersion.cmake"
+      DESTINATION "${_libfuturo_cmake_dir}")
+    install(FILES LICENSE
+      DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/libfuturo")
+    install(DIRECTORY "${LIBFUTURO_NESTURBATOR_PACKAGE_ROOT}/"
+      DESTINATION ".")
+    install(FILES
+        "${LIBFUTURO_NESTURBATOR_PACKAGE_ROOT}/LICENSE"
+        "${LIBFUTURO_NESTURBATOR_PACKAGE_ROOT}/THIRD-PARTY-NOTICES.md"
+        "${LIBFUTURO_NESTURBATOR_PACKAGE_ROOT}/docs/licenses/DABG-ZLIB-LICENSE.txt"
+      DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/nesturbator")
+
+    set(_muhtari_cmake_dir "${LIBFUTURO_MUHTARI_CMAKE_DIR}")
+    configure_package_config_file(
+      cmake/muhtariConfig.cmake.in
+      "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfig.cmake"
+      INSTALL_DESTINATION "${_muhtari_cmake_dir}")
+    write_basic_package_version_file(
+      "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfigVersion.cmake"
+      VERSION "${LIBFUTURO_MUHTARI_PACKAGE_VERSION}"
+      COMPATIBILITY ExactVersion)
+    install(TARGETS muhtari EXPORT muhtariTargets
+      ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+      INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+    install(FILES "${muhtari_SOURCE_DIR}/include/muhtari.h"
+      DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+    install(EXPORT muhtariTargets FILE muhtariTargets.cmake
+      NAMESPACE muhtari:: DESTINATION "${_muhtari_cmake_dir}")
+    install(FILES
+        "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfig.cmake"
+        "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfigVersion.cmake"
+      DESTINATION "${_muhtari_cmake_dir}")
+    install(FILES
+        "${muhtari_SOURCE_DIR}/LICENSE"
+        "${muhtari_SOURCE_DIR}/THIRD-PARTY-NOTICES.md"
+      DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/muhtari")
+
+    set(LIBFUTURO_GABBABOY_ARCHIVE_RELATIVE
+      "${CMAKE_INSTALL_LIBDIR}/${CMAKE_STATIC_LIBRARY_PREFIX}gabbaboy_core${CMAKE_STATIC_LIBRARY_SUFFIX}")
+    set(LIBFUTURO_GABBABOY_INCLUDE_RELATIVE
+      "${CMAKE_INSTALL_INCLUDEDIR}")
+    configure_package_config_file(
+      cmake/GabbaBoyConfig.cmake.in
+      "${CMAKE_CURRENT_BINARY_DIR}/GabbaBoyConfig.cmake"
+      INSTALL_DESTINATION "${LIBFUTURO_GABBABOY_CMAKE_DIR}")
+    write_basic_package_version_file(
+      "${CMAKE_CURRENT_BINARY_DIR}/GabbaBoyConfigVersion.cmake"
+      VERSION "${LIBFUTURO_GABBABOY_PACKAGE_VERSION}"
+      COMPATIBILITY ExactVersion)
+    install(TARGETS gabbaboy_core
+      ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+    install(DIRECTORY "${gabbaboy_SOURCE_DIR}/include/gabbaboy"
+      DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+    install(FILES
+        "${CMAKE_CURRENT_BINARY_DIR}/GabbaBoyConfig.cmake"
+        "${CMAKE_CURRENT_BINARY_DIR}/GabbaBoyConfigVersion.cmake"
+      DESTINATION "${LIBFUTURO_GABBABOY_CMAKE_DIR}")
+    install(FILES
+        "${gabbaboy_SOURCE_DIR}/LICENSE"
+        "${gabbaboy_SOURCE_DIR}/THIRD_PARTY_NOTICES.md"
+      DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/gabbaboy")
+
+    message(STATUS
+      "libfuturo combined experimental package: Nesturbator ${LIBFUTURO_NESTURBATOR_PACKAGE_VERSION}, Muhtari API ${_muhtari_verified_api_revision}, GabbaBoy ${_gabbaboy_verified_version}")
+    message(STATUS
+      "Nesturbator release receipt: unavailable; formal support remains unqualified")
+    return()
+  endif()
 
   add_library(libfuturo STATIC
     src/synthetic.c

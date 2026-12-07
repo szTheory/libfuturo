@@ -28,6 +28,11 @@ enum {
 + (nullable LFDisplaySurface *)surfaceForRawIndices:(NSData *)rawIndices
                                             rowBytes:(NSUInteger)rowBytes
                                           generation:(uint64_t)generation;
++ (nullable LFDisplaySurface *)surfaceForRGB24:(NSData *)rgbBytes
+                                         width:(NSUInteger)width
+                                        height:(NSUInteger)height
+                                      rowBytes:(NSUInteger)rowBytes
+                                    generation:(uint64_t)generation;
 + (nullable CGImageRef)copyCGImageForSurface:(LFDisplaySurface *)surface
     CF_RETURNS_RETAINED;
 + (CGRect)destinationRectForBounds:(CGRect)bounds
