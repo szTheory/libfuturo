@@ -28,6 +28,12 @@ case "$PROFILE" in
     [ "$#" -eq 4 ] || { echo "native host smoke: $PROFILE requires the build-only Nesturbator fixture emitter" >&2; exit 2; }
     NES_FIXTURE_EMITTER=$CONTENT_PATH
     [ -x "$NES_FIXTURE_EMITTER" ] || { echo 'native host smoke: Nesturbator fixture emitter is missing or not executable' >&2; exit 2; }
+    if [ "$PROFILE" = nes-playback ] && [ -n "${LIBFUTURO_REPLAY_CONTEXT:-}" ]; then
+      REPLAY_CONTEXT_SOURCE=$LIBFUTURO_REPLAY_CONTEXT
+    elif [ -n "${LIBFUTURO_REPLAY_CONTEXT:-}" ]; then
+      echo 'native host smoke: replay context is valid only for nes-playback' >&2
+      exit 2
+    fi
     ;;
   full-screen-a78|full-screen-dmg|full-screen-nes)
     [ "$#" -eq 4 ] || { echo "native host smoke: full-screen mode accepts exactly four arguments" >&2; exit 2; }
@@ -56,6 +62,9 @@ SUPERVISOR_STATUS=$SCRATCH/supervisor-status
 NES_FIXTURE_DIR=$(native_smoke_nes_fixture_dir "$SCRATCH")
 SUPERVISOR_PID=
 SUPERVISOR_SEQUENCE=0
+REPLAY_EVIDENCE_OUTPUT=
+REPLAY_CONTEXT=
+REPLAY_SUPERVISOR_STATUS=
 test_app_is_running() {
   native_smoke_supervisor_app_is_running "$SUPERVISOR_STATUS"
 }
@@ -121,6 +130,7 @@ remove_smoke_scratch() {
 }
 reap_supervisor() {
   if wait "$1" 2>/dev/null; then
+    REPLAY_SUPERVISOR_STATUS=0
     return 0
   else
     REAP_STATUS=$?
@@ -197,6 +207,28 @@ if [ "$PROFILE" = nes-playback ] || [ "$PROFILE" = nes-interaction ] ||
   NES_OVERSIZED_FIXTURE=$NES_FIXTURE_DIR/oversized.nes
   NES_PROFILE_MISMATCH_FIXTURE=$NES_FIXTURE_DIR/profile-mismatch.nes
   "$NES_FIXTURE_EMITTER" --emit-nrom-file "$NES_VALID_FIXTURE" >/dev/null
+  if [ -n "${REPLAY_CONTEXT_SOURCE:-}" ]; then
+    REPLAY_CONTEXT=$SCRATCH/replay-context.json
+    /usr/bin/python3 - "$SCRIPT_DIR/replay_evidence.py" \
+      "$REPLAY_CONTEXT_SOURCE" "$REPLAY_CONTEXT" <<'PY'
+import importlib.util, os, pathlib, sys
+helper, source, destination = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("replay_evidence", helper)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+info = os.stat(source, follow_symlinks=False)
+if info.st_uid != os.getuid() or info.st_mode & 0o077:
+    raise SystemExit("replay context is not private")
+module.read_replay_context(source)
+data = pathlib.Path(source).read_bytes()
+fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+with os.fdopen(fd, "wb") as output:
+    output.write(data)
+    output.flush()
+    os.fsync(output.fileno())
+module.read_replay_context(destination)
+PY
+  fi
   /usr/bin/printf 'not an NES image\n' > "$NES_MALFORMED_FIXTURE"
   /usr/bin/python3 -c 'import pathlib, sys; p=pathlib.Path(sys.argv[1]); data=bytearray(16 + 16384 + 8192); data[:4]=b"NES\x1a"; data[4]=1; data[6]=0x10; p.write_bytes(data); q=pathlib.Path(sys.argv[2]); q.write_bytes(b"NES\x1a" + bytes(12)); q.open("r+b").truncate(67108865)' "$NES_UNSUPPORTED_FIXTURE" "$NES_OVERSIZED_FIXTURE"
   /bin/cp "$NES_VALID_FIXTURE" "$NES_PROFILE_MISMATCH_FIXTURE"
@@ -217,10 +249,25 @@ case "$PROFILE" in
     PRODUCTION_VIEW_EXPECTED=
     ;;
   nes-playback)
-    launch_app --test-nes-playback "$NES_VALID_FIXTURE" \
-      --test-close-after-presentations 2 --test-result-file "$RESULT_FILE"
-    EXPECTED='installed_macos_host: nes-playback=picker,experimental,oracle,pcm,neutral result=pass'
-    PRODUCTION_VIEW_EXPECTED='installed_macos_host: production-view=LFHostView profile=nesturbator-ntsc-v1 geometry=256:240 rgb24=public-api-oracle pcm=mono-s16-48000 audio=scheduled neutral=ba3100 controls=help,focus result=pass'
+    if [ -n "$REPLAY_CONTEXT" ]; then
+      APP_EXECUTABLE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' \
+        "$APP_BUNDLE/Contents/Info.plist")
+      APP_BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
+        "$APP_BUNDLE/Contents/Info.plist")
+      APP_EXECUTABLE=$APP_BUNDLE/Contents/MacOS/$APP_EXECUTABLE_NAME
+      [ -x "$APP_EXECUTABLE" ] || { echo 'native host smoke: replay executable is missing' >&2; exit 1; }
+      APP_EXECUTABLE_SHA256_BEFORE=$(/usr/bin/shasum -a 256 "$APP_EXECUTABLE" | /usr/bin/awk '{print $1}')
+      launch_app --test-nes-playback "$NES_VALID_FIXTURE" \
+        --test-nes-replay "$REPLAY_CONTEXT" \
+        --test-close-after-presentations 2 --test-result-file "$RESULT_FILE"
+      EXPECTED='installed_macos_host: nes-replay=checkpoints,shutdown result=pass'
+      PRODUCTION_VIEW_EXPECTED='installed_macos_host: production-view=LFHostView profile=nesturbator-ntsc-v1 geometry=256:240 rgb24=public-api-oracle pcm=mono-s16-48000 audio=scheduled replay=pass controls=help,focus result=pass'
+    else
+      launch_app --test-nes-playback "$NES_VALID_FIXTURE" \
+        --test-close-after-presentations 2 --test-result-file "$RESULT_FILE"
+      EXPECTED='installed_macos_host: nes-playback=picker,experimental,oracle,pcm,neutral result=pass'
+      PRODUCTION_VIEW_EXPECTED='installed_macos_host: production-view=LFHostView profile=nesturbator-ntsc-v1 geometry=256:240 rgb24=public-api-oracle pcm=mono-s16-48000 audio=scheduled neutral=ba3100 controls=help,focus result=pass'
+    fi
     ;;
   nes-interaction)
     launch_app --test-nes-interaction "$NES_VALID_FIXTURE" \
@@ -330,8 +377,13 @@ case "$PROFILE" in
     /usr/bin/grep -E -q 'full-screen-geometry: .*ratio=1\.066[0-9]' "$PROGRESS_FILE" || exit 1
     ;;
   nes-playback)
-    /usr/bin/grep -Fq 'production-view: nes-public-api-oracle=matched first-pcm=mono-s16-48000 neutral=ba3100' "$PROGRESS_FILE" || exit 1
-    /usr/bin/grep -Fq 'nes-playback: app-frame-neutral=ba3100 observed' "$PROGRESS_FILE" || exit 1
+    if [ -n "$REPLAY_CONTEXT" ]; then
+      /usr/bin/grep -Fq 'nes-replay: checkpoints=3 ordered-events=pass' "$PROGRESS_FILE" || exit 1
+      /usr/bin/grep -Fq 'nes-replay: profile=nesturbator-ntsc-v1 core=nesturbator-939bfbed1c72586fa101959794b60039f31754e8' "$PROGRESS_FILE" || exit 1
+    else
+      /usr/bin/grep -Fq 'production-view: nes-public-api-oracle=matched first-pcm=mono-s16-48000 neutral=ba3100' "$PROGRESS_FILE" || exit 1
+      /usr/bin/grep -Fq 'nes-playback: app-frame-neutral=ba3100 observed' "$PROGRESS_FILE" || exit 1
+    fi
     ;;
   nes-interaction)
     /usr/bin/grep -Fq 'nes-interaction: initial-idle-cancel=pass' "$PROGRESS_FILE" || exit 1
@@ -362,6 +414,58 @@ else
   esac
   exit 1
 fi
+
+if [ "$PROFILE" = nes-playback ] && [ -n "$REPLAY_CONTEXT" ]; then
+  APP_EXECUTABLE_SHA256_AFTER=$(/usr/bin/shasum -a 256 "$APP_EXECUTABLE" | /usr/bin/awk '{print $1}')
+  [ "$APP_EXECUTABLE_SHA256_BEFORE" = "$APP_EXECUTABLE_SHA256_AFTER" ] || {
+    echo 'native host smoke: replay executable changed during the run' >&2
+    exit 1
+  }
+  if ! REPLAY_EVIDENCE_OUTPUT=$(/usr/bin/python3 - "$SCRIPT_DIR/replay_evidence.py" "$REPLAY_CONTEXT" \
+      "$RESULT_FILE" "$APP_BUNDLE_ID" "$APP_EXECUTABLE_SHA256_BEFORE" \
+      "$APP_EXECUTABLE_SHA256_AFTER" "$APP_TERMINATION_CONFIRMED" <<'PY'
+import importlib.util, json, pathlib, sys
+helper, context_path, result_path = sys.argv[1:4]
+bundle_id, executable_before, executable_after = sys.argv[4:7]
+terminated = sys.argv[7]
+spec = importlib.util.spec_from_file_location("replay_evidence", helper)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+context = module.read_replay_context(context_path)
+lines = [line.split("nes-replay-result: ", 1)[1]
+         for line in pathlib.Path(result_path).read_text().splitlines()
+         if line.startswith("nes-replay-result: ")]
+if len(lines) != 1:
+    raise SystemExit("app replay record missing or duplicated")
+payload = json.loads(lines[0])
+if set(payload) != {"schema_version", "scenario_sha256", "run_id", "observations"}:
+    raise SystemExit("app replay record fields invalid")
+if (payload["schema_version"] != 1 or
+    payload["scenario_sha256"] != context["scenario_sha256"] or
+    payload["run_id"] != context["run_id"]):
+    raise SystemExit("app replay identity mismatch")
+observations = payload["observations"]
+boundary = {
+    "run_id": payload["run_id"], "proof": "nes-replay", "status": "pass",
+    "observations": observations,
+    "artifact": {"bundle_id": bundle_id,
+                 "executable_sha256_before": executable_before,
+                 "executable_sha256_after": executable_after},
+    "clean_exit": {"app_result": "pass", "supervisor_status": 0,
+                   "termination": "confirmed" if terminated == "1" else "unknown"},
+}
+if not module._boundary_valid(boundary, "app", context["scenario"], {
+    "profile_id": module.PROFILE_ID,
+    "core_build_id": "nesturbator-939bfbed1c72586fa101959794b60039f31754e8",
+}):
+    raise SystemExit("app replay observations do not match the scenario")
+print(json.dumps(boundary, sort_keys=True, separators=(",", ":")))
+PY
+  ); then
+    echo 'native host smoke: replay evidence failed validation' >&2
+    exit 1
+  fi
+fi
 [ "$APP_TERMINATION_CONFIRMED" -eq 1 ] || {
   echo 'native host smoke: success requires confirmed exact-instance termination' >&2
   exit 1
@@ -377,6 +481,9 @@ fi
 # result markers above and isTerminated confirmation for its returned instance.
 report_smoke_success() {
   printf '%s\n' "$SMOKE_RESULT_OUTPUT" "$PRODUCTION_VIEW_OUTPUT"
+  if [ -n "$REPLAY_EVIDENCE_OUTPUT" ]; then
+    printf 'native_replay_evidence: %s\n' "$REPLAY_EVIDENCE_OUTPUT"
+  fi
   echo 'native_smoke: cleanup=confirmed scratch=removed result=pass'
 }
 if native_smoke_cleanup_successful_run \

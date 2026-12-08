@@ -24,6 +24,7 @@ Usage:
   ./scripts/check-macos-player.sh --build
   ./scripts/check-macos-player.sh --package [--skip-launch]
   ./scripts/check-macos-player.sh --tests REGEX
+  ./scripts/check-macos-player.sh --replay REPORT_PATH
   ./scripts/check-macos-player.sh --docs
 USAGE
 }
@@ -548,6 +549,144 @@ assert data[0x14D] == checksum' "$cgb_fixture" ||
   printf '%s\n' 'macos_player_build: product-only=pass installed-consumer=pass notices=pass content-free=pass'
 }
 
+run_replay() {
+  local report_path=$1
+  local report_helper="$ROOT_DIR/tests/installed-macos-host/replay_evidence.py"
+  local replay_scratch consumer_evidence context_path ctest_log consumer_status app_status
+  [[ "${LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES:-}" = 1 ]] ||
+    fail "--replay requires LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1"
+  [[ -n "$report_path" ]] || fail "--replay requires a report path"
+
+  python3 - "$report_helper" "$report_path" <<'PY' || exit 1
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("replay_evidence", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+module.validate_report_destination(sys.argv[2])
+PY
+
+  local app_bundle="$NES_HOST_BUILD/installed_macos_host.app"
+  local app_executable="$app_bundle/Contents/MacOS/installed_macos_host"
+  local fixture_emitter="$NES_HOST_BUILD/nesturbator-fixture-emitter/nesturbator_package_consumer"
+  local supervisor="$NES_HOST_BUILD/native_smoke_supervisor"
+  [[ -d "$app_bundle" && -x "$app_executable" &&
+      -x "$fixture_emitter" && -x "$supervisor" &&
+      -f "$NES_HOST_BUILD/CTestTestfile.cmake" ]] ||
+    fail "replay requires the prebuilt experimental test app, fixture emitter, supervisor, and CTest configuration"
+
+  replay_scratch=$(mktemp -d "$NES_HOST_BUILD/replay-evidence.XXXXXX") ||
+    fail "could not create private replay scratch under the ignored build directory"
+  chmod 700 "$replay_scratch"
+  consumer_evidence="$replay_scratch/consumer.json"
+  context_path="$replay_scratch/context.json"
+  ctest_log="$replay_scratch/ctest.log"
+  local consumer_run_id app_run_id
+  consumer_run_id=$(python3 -c 'import uuid; print("consumer:" + uuid.uuid4().hex)')
+  app_run_id=$(python3 -c 'import uuid; print("app:" + uuid.uuid4().hex)')
+
+  if ! python3 - "$report_helper" "$context_path" "$app_run_id" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("replay_evidence", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+module.write_replay_context(sys.argv[2], sys.argv[3])
+PY
+  then
+    rm -rf -- "$replay_scratch"
+    fail "could not create a validated replay context"
+  fi
+
+  local fixture="$replay_scratch/generated-nrom.nes"
+  "$fixture_emitter" --emit-nrom-file "$fixture" > "$replay_scratch/fixture.log" || {
+    rm -rf -- "$replay_scratch"
+    fail "the project fixture emitter failed"
+  }
+  local fixture_digest fixture_bytes
+  fixture_digest=$(shasum -a 256 "$fixture" | awk '{print $1}')
+  fixture_bytes=$(stat -f '%z' "$fixture")
+  [[ "$fixture_digest" = e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235 &&
+     "$fixture_bytes" = 24592 ]] || {
+    rm -rf -- "$replay_scratch"
+    fail "the generated NROM fixture differs from the pinned scenario"
+  }
+
+  consumer_status=0
+  "$ROOT_DIR/scripts/check-nesturbator-package.sh" --verify \
+    --evidence "$consumer_evidence" > "$replay_scratch/consumer.log" 2>&1 ||
+    consumer_status=$?
+
+  app_status=0
+  LIBFUTURO_REPLAY_CONTEXT="$context_path" \
+    ctest --test-dir "$NES_HOST_BUILD" --no-tests=error --verbose \
+      --output-on-failure -R '^native_nes_playback$' > "$ctest_log" 2>&1 ||
+    app_status=$?
+
+  local report_status=0
+  python3 - "$report_helper" "$report_path" "$consumer_evidence" \
+    "$consumer_status" "$ctest_log" "$app_status" "$consumer_run_id" \
+    "$app_run_id" <<'PY' || report_status=$?
+import hashlib, importlib.util, json, os, pathlib, stat, sys
+helper, report_path, consumer_path = sys.argv[1:4]
+consumer_status, ctest_path, app_status = int(sys.argv[4]), sys.argv[5], int(sys.argv[6])
+consumer_run_id, app_run_id = sys.argv[7:9]
+spec = importlib.util.spec_from_file_location("replay_evidence", helper)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+consumer = None
+release = {
+    "package_asset_sha256": "a9d148778738d3946b03d9bfbfa3942ec456df709e4ce5c0607d87216994194f",
+    "receipt_sha256": "1cc746f36378156af9a089072b8bf90c4846c04b8f77ac19dea926f0bedd8a66",
+    "release_tag": "v0.1.20",
+    "core_build_id": "nesturbator-939bfbed1c72586fa101959794b60039f31754e8",
+    "profile_id": "nesturbator-ntsc-v1",
+}
+try:
+    info = os.lstat(consumer_path)
+    if consumer_status == 0 and stat.S_ISREG(info.st_mode) and info.st_size <= module.MAX_REPORT_BYTES:
+        raw = pathlib.Path(consumer_path).read_bytes()
+        if len(raw) <= module.MAX_REPORT_BYTES:
+            item = json.loads(raw)
+            projected = module.consumer_boundary_from_evidence(
+                item, hashlib.sha256(raw).hexdigest(), consumer_run_id, release)
+            if projected is not None:
+                release, consumer = projected
+except (OSError, ValueError, UnicodeError):
+    consumer = None
+app = None
+if app_status == 0 and pathlib.Path(ctest_path).is_file():
+    text = pathlib.Path(ctest_path).read_text(errors="replace")
+    lines = [line.split("native_replay_evidence: ", 1)[1]
+             for line in text.splitlines() if "native_replay_evidence: " in line]
+    if len(lines) == 1:
+        try:
+            app = json.loads(lines[0])
+            if app.get("run_id") != app_run_id:
+                app = None
+        except (ValueError, TypeError):
+            app = None
+failure = None if consumer is not None and app is not None else (
+    "consumer" if consumer is None else "app-check")
+report = module.prepare_replay(release=release, consumer=consumer, app=app,
+                               expected_consumer_run_id=consumer_run_id,
+                               expected_app_run_id=app_run_id,
+                               failure_stage=failure)
+module.write_replay_report(report_path, report)
+if report["outcome"] != "pass":
+    print("replay_report: status=fail stage=" + (report["failure_stage"] or "evidence"),
+          file=sys.stderr)
+    raise SystemExit(1)
+print("replay_report: status=pass consumer=package-oracle app=nes-replay checkpoints=3")
+PY
+
+  if [[ "$report_status" -eq 0 ]]; then
+    rm -rf -- "$replay_scratch"
+  else
+    printf 'replay_diagnostics: preserved=%s\n' "$replay_scratch" >&2
+    exit "$report_status"
+  fi
+  return 0
+}
+
 configure_experimental_nes_product() {
   local build_dir=$1 prefix=$2 clang_path=$3 sdk_path=$4
   cmake -S "$ROOT_DIR/src/macos-host" -B "$build_dir" \
@@ -836,6 +975,10 @@ fi
 mode="$1"
 shift
 case "$mode" in
+  --replay)
+    [[ $# -eq 1 ]] || { usage >&2; exit 2; }
+    run_replay "$1"
+    ;;
   --build)
     [[ $# -eq 0 ]] || { usage >&2; exit 2; }
     build_player

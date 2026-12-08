@@ -17,11 +17,13 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/QuartzCore.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <CommonCrypto/CommonDigest.h>
 
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <math.h>
+#include <sys/stat.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,6 +44,10 @@ static NSUInteger lf_test_dmg_battery_stage = 0U;
 static BOOL lf_test_production_view_passed = NO;
 static BOOL lf_test_nes_playback = NO;
 static BOOL lf_test_nes_interaction = NO;
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+static BOOL lf_test_nes_replay = NO;
+static NSString *lf_test_nes_replay_result = nil;
+#endif
 #if defined(LF_HOST_PROFILE_PAL)
 static const char *lf_production_view_marker =
     "installed_macos_host: production-view=LFHostView profile=muhtari-pal-v1 "
@@ -58,6 +64,12 @@ static const char *lf_nes_production_view_marker =
     "installed_macos_host: production-view=LFHostView profile=nesturbator-ntsc-v1 "
     "geometry=256:240 rgb24=public-api-oracle pcm=mono-s16-48000 "
     "audio=scheduled neutral=ba3100 controls=help,focus result=pass\n";
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+static const char *lf_nes_replay_production_view_marker =
+    "installed_macos_host: production-view=LFHostView profile=nesturbator-ntsc-v1 "
+    "geometry=256:240 rgb24=public-api-oracle pcm=mono-s16-48000 "
+    "audio=scheduled replay=pass controls=help,focus result=pass\n";
+#endif
 #endif
 static LFAudioOutput *lf_live_audio_output = nil;
 
@@ -116,6 +128,197 @@ static void lf_append_test_progress(NSString *line);
 static const char *lf_test_result_marker(void);
 #else
 #define lf_append_test_progress(...) ((void)0)
+#endif
+
+#if defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_EXPERIMENTAL_NES)
+static BOOL lf_nes_replay_number_is_integer(NSNumber *number) {
+  return number != nil &&
+      CFGetTypeID((__bridge CFTypeRef)number) != CFBooleanGetTypeID();
+}
+
+static NSString *lf_nes_replay_sha256(NSData *bytes) {
+  unsigned char digest[CC_SHA256_DIGEST_LENGTH] = {0};
+  if (bytes == nil ||
+      CC_SHA256(bytes.bytes, (CC_LONG)bytes.length, digest) == NULL) {
+    return nil;
+  }
+  NSMutableString *hex = [NSMutableString stringWithCapacity:64U];
+  for (NSUInteger index = 0U; index < sizeof(digest); ++index) {
+    [hex appendFormat:@"%02x", digest[index]];
+  }
+  return [hex copy];
+}
+
+static BOOL lf_nes_replay_context_is_valid(NSDictionary *context) {
+  if (![context isKindOfClass:[NSDictionary class]] ||
+      ![[NSSet setWithArray:context.allKeys] isEqualToSet:
+          [NSSet setWithArray:@[@"schema_version", @"scenario_sha256",
+                                @"run_id", @"scenario"]]]) {
+    return NO;
+  }
+  NSNumber *version = context[@"schema_version"];
+  NSString *claimedDigest = context[@"scenario_sha256"];
+  NSString *runID = context[@"run_id"];
+  NSDictionary *scenario = context[@"scenario"];
+  if (!lf_nes_replay_number_is_integer(version) || version.integerValue != 1 ||
+      ![claimedDigest isKindOfClass:[NSString class]] ||
+      claimedDigest.length != 64U ||
+      ![runID isKindOfClass:[NSString class]] ||
+      ![runID hasPrefix:@"app:"] || runID.length < 12U || runID.length > 128U ||
+      ![scenario isKindOfClass:[NSDictionary class]]) {
+    return NO;
+  }
+  NSCharacterSet *invalidRunID =
+      [[NSCharacterSet characterSetWithCharactersInString:
+          @"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._:-"]
+          invertedSet];
+  if ([runID rangeOfCharacterFromSet:invalidRunID].location != NSNotFound) {
+    return NO;
+  }
+  NSArray<NSString *> *scenarioKeys = @[
+    @"schema_version", @"scenario_id", @"profile_id", @"fixture", @"steps"
+  ];
+  if (![[NSSet setWithArray:scenario.allKeys]
+          isEqualToSet:[NSSet setWithArray:scenarioKeys]] ||
+      !lf_nes_replay_number_is_integer(scenario[@"schema_version"]) ||
+      [scenario[@"schema_version"] integerValue] != 1 ||
+      ![scenario[@"scenario_id"] isEqualToString:
+          @"nes-generated-nrom-a-button"] ||
+      ![scenario[@"profile_id"] isEqualToString:@"nesturbator-ntsc-v1"]) {
+    return NO;
+  }
+  NSDictionary *fixture = scenario[@"fixture"];
+  if (![fixture isKindOfClass:[NSDictionary class]] ||
+      ![fixture[@"id"] isEqualToString:@"generated-project-nrom"] ||
+      !lf_nes_replay_number_is_integer(fixture[@"bytes"]) ||
+      [fixture[@"bytes"] unsignedIntegerValue] != 24592U ||
+      ![fixture[@"sha256"] isEqualToString:
+          @"e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235"] ||
+      ![[NSSet setWithArray:fixture.allKeys] isEqualToSet:
+          [NSSet setWithArray:@[@"id", @"bytes", @"sha256"]]]) {
+    return NO;
+  }
+  NSArray *steps = scenario[@"steps"];
+  NSArray *expectedSteps = @[
+    @{@"through_advance": @8, @"buttons": @0,
+      @"expected": @{@"rgb": @[@186, @49, @0], @"pcm_capacity": @799,
+                      @"pcm_produced": @[@798, @799], @"pcm_signal": @"silence"}},
+    @{@"through_advance": @16, @"buttons": @1,
+      @"expected": @{@"rgb": @[@105, @10, @0], @"pcm_capacity": @799,
+                      @"pcm_produced": @[@798, @799], @"pcm_signal": @"silence"}},
+    @{@"through_advance": @24, @"buttons": @0,
+      @"expected": @{@"rgb": @[@186, @49, @0], @"pcm_capacity": @799,
+                      @"pcm_produced": @[@798, @799], @"pcm_signal": @"silence"}},
+  ];
+  if (![steps isKindOfClass:[NSArray class]] ||
+      ![steps isEqualToArray:expectedSteps]) {
+    return NO;
+  }
+  NSData *canonical = [NSJSONSerialization dataWithJSONObject:scenario
+                                                       options:NSJSONWritingSortedKeys
+                                                         error:nil];
+  return canonical != nil &&
+      [lf_nes_replay_sha256(canonical) isEqualToString:claimedDigest];
+}
+
+static NSDictionary *lf_read_nes_replay_context(NSString *path) {
+  if (![path isKindOfClass:[NSString class]] || path.length == 0U) {
+    return nil;
+  }
+  int descriptor = open(path.fileSystemRepresentation,
+                        O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+  if (descriptor < 0) {
+    return nil;
+  }
+  struct stat info;
+  if (fstat(descriptor, &info) != 0 || !S_ISREG(info.st_mode) ||
+      info.st_uid != getuid() || (info.st_mode & 0077) != 0 ||
+      info.st_size <= 0 || info.st_size > 16384) {
+    (void)close(descriptor);
+    return nil;
+  }
+  NSMutableData *bytes = [NSMutableData dataWithLength:(NSUInteger)info.st_size];
+  size_t offset = 0U;
+  while (offset < bytes.length) {
+    const ssize_t count = read(descriptor, (uint8_t *)bytes.mutableBytes + offset,
+                               bytes.length - offset);
+    if (count < 0 && errno == EINTR) {
+      continue;
+    }
+    if (count <= 0) {
+      (void)close(descriptor);
+      return nil;
+    }
+    offset += (size_t)count;
+  }
+  (void)close(descriptor);
+  id parsed = [NSJSONSerialization JSONObjectWithData:bytes options:0 error:nil];
+  if (![parsed isKindOfClass:[NSDictionary class]] ||
+      !lf_nes_replay_context_is_valid(parsed)) {
+    return nil;
+  }
+  return [parsed copy];
+}
+
+static BOOL lf_nes_replay_live_profile_matches(NSString **profileID,
+                                               NSString **coreBuildID) {
+  lf_profile profile = {.struct_size = sizeof(profile)};
+  if (lf_get_profile("nesturbator-ntsc-v1", NULL, &profile) != LF_OK ||
+      profile.struct_size != sizeof(profile) || profile.profile_id == NULL ||
+      profile.core_id == NULL || profile.build_id == NULL ||
+      strcmp(profile.profile_id, "nesturbator-ntsc-v1") != 0 ||
+      strcmp(profile.core_id, "nesturbator") != 0 ||
+      strcmp(profile.build_id,
+             "nesturbator-939bfbed1c72586fa101959794b60039f31754e8") != 0 ||
+      profile.video_format != LF_VIDEO_RGB24 || profile.video_width != 256U ||
+      profile.video_height != 240U || profile.audio_channels != 1U ||
+      profile.max_audio_samples_per_call != 799U) {
+    return NO;
+  }
+  if (profileID != NULL) {
+    *profileID = [NSString stringWithUTF8String:profile.profile_id];
+  }
+  if (coreBuildID != NULL) {
+    *coreBuildID = [NSString stringWithUTF8String:profile.build_id];
+  }
+  return YES;
+}
+
+static NSDictionary *lf_nes_replay_checkpoint_record(
+    LFHostFrame *frame, NSData *audioSamples, NSUInteger capacity,
+    NSUInteger advance, uint32_t buttons, NSDictionary *expected) {
+  NSArray *rgbExpected = expected[@"rgb"];
+  const NSUInteger pixelCount = 256U * 240U;
+  NSData *rgb = frame.rawIndices;
+  if (frame == nil || ![rgbExpected isKindOfClass:[NSArray class]] ||
+      rgbExpected.count != 3U || rgb.length != pixelCount * 3U ||
+      capacity != 799U || audioSamples == nil ||
+      (frame.audioProducedSamples != 798U &&
+       frame.audioProducedSamples != 799U) ||
+      audioSamples.length != frame.audioProducedSamples * sizeof(int16_t)) {
+    return nil;
+  }
+  const uint8_t *pixels = rgb.bytes;
+  const uint8_t red = [rgbExpected[0] unsignedCharValue];
+  const uint8_t green = [rgbExpected[1] unsignedCharValue];
+  const uint8_t blue = [rgbExpected[2] unsignedCharValue];
+  for (NSUInteger pixel = 0U; pixel < pixelCount; ++pixel) {
+    const NSUInteger offset = pixel * 3U;
+    if (pixels[offset] != red || pixels[offset + 1U] != green ||
+        pixels[offset + 2U] != blue) {
+      return nil;
+    }
+  }
+  const int16_t *samples = audioSamples.bytes;
+  for (NSUInteger sample = 0U; sample < frame.audioProducedSamples; ++sample) {
+    if (samples[sample] != 0) {
+      return nil;
+    }
+  }
+  return @{@"advance" : @(advance), @"buttons" : @(buttons),
+           @"rgb" : rgbExpected, @"pcm_count" : @(frame.audioProducedSamples),
+           @"pcm_signal" : @"silence"};
+}
 #endif
 
 @interface LFHostView : LFInputView
@@ -879,6 +1082,9 @@ cleanup:
 #if defined(LF_MACOS_HOST_TESTING)
 @property(nonatomic, copy) NSString *contentPath;
 @property(nonatomic, copy) NSString *testNESFixturePath;
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+@property(nonatomic, copy) NSString *testNESReplayPath;
+#endif
 @property(nonatomic, copy) NSString *testNESProfileMismatchPath;
 @property(nonatomic, copy) NSArray<NSString *> *testFailurePaths;
 @property(nonatomic, copy) NSString *testRetryPath;
@@ -1040,6 +1246,21 @@ cleanup:
   BOOL _productionInputSampled;
   BOOL _productionInputSeedSeen;
   BOOL _testNESAudioFrameValid;
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+  NSDictionary *_testNESReplayContext;
+  NSDictionary *_testNESReplayScenario;
+  NSMutableArray<NSDictionary *> *_testNESReplayCheckpoints;
+  NSDictionary *_testNESReplayObservations;
+  NSString *_testNESReplayProfileID;
+  NSString *_testNESReplayCoreBuildID;
+  LFHostSession *_testNESReplaySession;
+  NSUInteger _testNESReplayAdvanceOrdinal;
+  NSUInteger _testNESReplayEventStage;
+  uint32_t _testNESReplayExpectedButtons;
+  uint64_t _testNESReplayGeneration;
+  BOOL _testNESReplayFailed;
+  BOOL _testNESReplayCompleted;
+#endif
   BOOL _testNESNeutralFrameObserved;
   BOOL _testNESOraclePassed;
   BOOL _testNESInitialCancelCompleted;
@@ -1611,7 +1832,8 @@ cleanup:
   }
 #if defined(LF_HOST_EXPERIMENTAL_NES) && defined(LF_HOST_DUAL_PROFILE) && \
     !defined(LF_HOST_PROFILE_PAL)
-  if (profileKind == LFHostProfileKindNES) {
+  if (profileKind == LFHostProfileKindNES &&
+      self.testNESReplayPath.length == 0U) {
     NSData *oracleRGB = nil;
     LFDisplaySurface *oracleSurface = nil;
     NSUInteger oracleSamples = 0U;
@@ -2055,7 +2277,11 @@ cleanup:
   _inputState = [[LFInputState alloc]
       initWithButtonsHandler:^(uint32_t buttons) {
         LFHostApplicationDelegate *strongSelf = weakSelf;
-        if (strongSelf != nil && strongSelf->_session != nil) {
+        if (strongSelf != nil && strongSelf->_session != nil
+#if defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_EXPERIMENTAL_NES)
+            && strongSelf.testNESReplayPath.length == 0U
+#endif
+            ) {
           [strongSelf->_session setInputButtons:buttons];
         }
       }
@@ -2064,7 +2290,11 @@ cleanup:
   _inputState = [[LFInputState alloc]
       initWithButtonsHandler:^(uint32_t buttons) {
         LFHostApplicationDelegate *strongSelf = weakSelf;
-        if (strongSelf != nil && strongSelf->_session != nil) {
+        if (strongSelf != nil && strongSelf->_session != nil
+#if defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_EXPERIMENTAL_NES)
+            && strongSelf.testNESReplayPath.length == 0U
+#endif
+            ) {
           [strongSelf->_session setInputButtons:buttons];
         }
       }];
@@ -2677,12 +2907,28 @@ cleanup:
          strongSelf->_testFullScreenPhase != 5U)) {
       return;
     }
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+    if (strongSelf.testNESReplayPath.length > 0U &&
+        !strongSelf->_testNESReplayCompleted &&
+        !strongSelf->_testNESReplayFailed) {
+      return;
+    }
+#endif
     if ((strongSelf.testProductionView || strongSelf.testNESPlayback) &&
         ![lf_live_audio_output hasDataPlayedBack]) {
-      if (strongSelf.testNESPlayback &&
+      BOOL replay = NO;
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+      replay = strongSelf.testNESReplayPath.length > 0U;
+#endif
+      const BOOL replayFailed = replay &&
+          (!strongSelf->_testNESReplayCompleted ||
+           strongSelf->_testNESReplayFailed);
+      const BOOL legacyPlaybackFailed = !replay &&
           (!strongSelf->_testNESOraclePassed ||
            !strongSelf->_testNESNeutralFrameObserved ||
-           !strongSelf->_testNESAudioFrameValid ||
+           !strongSelf->_testNESAudioFrameValid);
+      if (strongSelf.testNESPlayback &&
+          (replayFailed || legacyPlaybackFailed ||
            strongSelf->_testFlowFailed)) {
         strongSelf.exitCode = EXIT_FAILURE;
       }
@@ -4616,7 +4862,39 @@ cleanup:
         strongSelf->_contentAttempt != openAttempt) {
       return;
     }
+    __block __weak LFHostSession *weakSession = nil;
 #if defined(LF_MACOS_HOST_TESTING)
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+    if (strongSelf.testNESReplayPath.length > 0U) {
+      NSDictionary *context =
+          lf_read_nes_replay_context(strongSelf.testNESReplayPath);
+      NSString *profileID = nil;
+      NSString *coreBuildID = nil;
+      if (context == nil ||
+          !lf_nes_replay_live_profile_matches(&profileID, &coreBuildID)) {
+        strongSelf->_testFlowFailed = YES;
+        strongSelf.exitCode = EXIT_FAILURE;
+        lf_append_test_progress(
+            @"nes-replay: context-or-profile=invalid result=fail\n");
+        [strongSelf requestDrainWithCompletion:^{
+          [strongSelf->_window performClose:nil];
+        }];
+        return;
+      }
+      strongSelf->_testNESReplayContext = context;
+      strongSelf->_testNESReplayScenario = context[@"scenario"];
+      strongSelf->_testNESReplayCheckpoints = [NSMutableArray array];
+      strongSelf->_testNESReplayObservations = nil;
+      strongSelf->_testNESReplayProfileID = profileID;
+      strongSelf->_testNESReplayCoreBuildID = coreBuildID;
+      strongSelf->_testNESReplayAdvanceOrdinal = 0U;
+      strongSelf->_testNESReplayEventStage = 0U;
+      strongSelf->_testNESReplayExpectedButtons = 0U;
+      strongSelf->_testNESReplayGeneration = 0U;
+      strongSelf->_testNESReplayFailed = NO;
+      strongSelf->_testNESReplayCompleted = NO;
+    }
+#endif
     BOOL failOutputAllocation = strongSelf->_testFailOutputAllocationOnNextOpen;
     strongSelf->_testFailOutputAllocationOnNextOpen = NO;
     LFHostSessionObserver observer = nil;
@@ -4970,6 +5248,196 @@ cleanup:
         if (observedSelf == nil) {
           return;
         }
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+        if (observedSelf.testNESReplayPath.length > 0U) {
+          LFHostSession *replaySession = weakSession;
+          BOOL failed = NO;
+          BOOL finished = NO;
+          NSUInteger ordinal = 0U;
+          uint32_t expectedButtons = 0U;
+          uint64_t generation = 0U;
+          NSArray<NSDictionary *> *checkpointSnapshot = nil;
+          NSDictionary *observations = nil;
+          @synchronized(observedSelf) {
+            if (replaySession == nil ||
+                replaySession != observedSelf->_testNESReplaySession ||
+                replaySession != observedSelf->_session) {
+              observedSelf->_testNESReplayFailed = YES;
+            }
+            switch (event) {
+              case LFHostSessionEventAdvanceStarted:
+                if (observedSelf->_testNESReplayEventStage != 0U) {
+                  observedSelf->_testNESReplayFailed = YES;
+                }
+                ordinal = ++observedSelf->_testNESReplayAdvanceOrdinal;
+                expectedButtons = ordinal <= 8U ? 0U :
+                    ordinal <= 16U ? UINT32_C(0x0001) : 0U;
+                observedSelf->_testNESReplayExpectedButtons = expectedButtons;
+                observedSelf->_testNESReplayEventStage = 1U;
+                if (replaySession != nil) {
+                  [replaySession setInputButtons:expectedButtons];
+                }
+                break;
+              case LFHostSessionEventInputSampled:
+                if (observedSelf->_testNESReplayEventStage != 1U ||
+                    inputButtons !=
+                        observedSelf->_testNESReplayExpectedButtons) {
+                  observedSelf->_testNESReplayFailed = YES;
+                }
+                if (observedSelf->_testNESReplayAdvanceOrdinal == 1U) {
+                  observedSelf->_productionInputSampled = YES;
+                  observedSelf->_productionInputSeedSeen = inputButtons == 0U;
+                }
+                observedSelf->_testNESReplayEventStage = 2U;
+                break;
+              case LFHostSessionEventCoreAdvanceStarted:
+                if (observedSelf->_testNESReplayEventStage != 2U ||
+                    inputButtons !=
+                        observedSelf->_testNESReplayExpectedButtons) {
+                  observedSelf->_testNESReplayFailed = YES;
+                }
+                observedSelf->_testNESReplayEventStage = 3U;
+                break;
+              case LFHostSessionEventAdvanceFinished: {
+                ordinal = observedSelf->_testNESReplayAdvanceOrdinal;
+                expectedButtons =
+                    observedSelf->_testNESReplayExpectedButtons;
+                if (observedSelf->_testNESReplayEventStage != 3U ||
+                    frame == nil || inputButtons != expectedButtons ||
+                    frame.sequence != ordinal || frame.generation == 0U ||
+                    replaySession.selectedProfileKind != LFHostProfileKindNES) {
+                  observedSelf->_testNESReplayFailed = YES;
+                }
+                if (frame != nil) {
+                  if (observedSelf->_testNESReplayGeneration == 0U) {
+                    observedSelf->_testNESReplayGeneration = frame.generation;
+                  } else if (observedSelf->_testNESReplayGeneration !=
+                             frame.generation) {
+                    observedSelf->_testNESReplayFailed = YES;
+                  }
+                }
+                if (ordinal == 8U || ordinal == 16U || ordinal == 24U) {
+                  const NSUInteger checkpointIndex = ordinal / 8U - 1U;
+                  NSArray *steps = observedSelf->_testNESReplayScenario[@"steps"];
+                  NSDictionary *step = checkpointIndex < steps.count
+                      ? steps[checkpointIndex]
+                      : nil;
+                  NSDictionary *record = lf_nes_replay_checkpoint_record(
+                      frame, audioSamples, capacity, ordinal, expectedButtons,
+                      step[@"expected"]);
+                  if (record == nil ||
+                      observedSelf->_testNESReplayCheckpoints.count !=
+                          checkpointIndex) {
+                    observedSelf->_testNESReplayFailed = YES;
+                  } else {
+                    [observedSelf->_testNESReplayCheckpoints addObject:record];
+                  }
+                }
+                observedSelf->_testNESReplayEventStage = 0U;
+                if (ordinal >= 24U &&
+                    observedSelf->_testNESReplayCheckpoints.count != 3U) {
+                  observedSelf->_testNESReplayFailed = YES;
+                }
+                checkpointSnapshot =
+                    [observedSelf->_testNESReplayCheckpoints copy];
+                generation = observedSelf->_testNESReplayGeneration;
+                if (ordinal >= 24U && checkpointSnapshot.count == 3U &&
+                    !observedSelf->_testNESReplayFailed) {
+                  observedSelf->_testNESReplayCompleted = YES;
+                  observations = @{
+                    @"profile_id" : observedSelf->_testNESReplayProfileID,
+                    @"core_build_id" : observedSelf->_testNESReplayCoreBuildID,
+                    @"generation" : @(generation),
+                    @"video_format" : @"rgb24",
+                    @"audio_format" : @"pcm_s16le",
+                    @"checkpoints" : checkpointSnapshot,
+                  };
+                  observedSelf->_testNESReplayObservations = observations;
+                }
+                finished = YES;
+                break;
+              }
+              default:
+                break;
+            }
+            if (observedSelf->_testNESReplayFailed) {
+              failed = YES;
+            }
+          }
+          if (event == LFHostSessionEventAdvanceStarted && !failed) {
+            return;
+          }
+          if (!finished && !failed) {
+            return;
+          }
+          dispatch_async(dispatch_get_main_queue(), ^{
+            LFHostApplicationDelegate *mainSelf = observerSelf;
+            if (mainSelf == nil || mainSelf->_session != replaySession ||
+                mainSelf->_testNESReplaySession != replaySession) {
+              return;
+            }
+            if (failed) {
+              mainSelf->_testNESReplayFailed = YES;
+              mainSelf->_testFlowFailed = YES;
+              mainSelf.exitCode = EXIT_FAILURE;
+              lf_append_test_progress(
+                  @"nes-replay: ordered-events-or-checkpoint=failed\n");
+              [mainSelf requestDrainWithCompletion:^{
+                [mainSelf->_window performClose:nil];
+              }];
+              return;
+            }
+            if (observations != nil) {
+              mainSelf->_testNESReplayObservations = observations;
+              NSDictionary *payload = @{
+                @"schema_version" : @1,
+                @"scenario_sha256" :
+                    mainSelf->_testNESReplayContext[@"scenario_sha256"],
+                @"run_id" : mainSelf->_testNESReplayContext[@"run_id"],
+                @"observations" : observations,
+              };
+              NSData *json = [NSJSONSerialization
+                  dataWithJSONObject:payload
+                             options:NSJSONWritingSortedKeys
+                               error:nil];
+              NSString *serialized = json != nil
+                  ? [[NSString alloc] initWithData:json
+                                          encoding:NSUTF8StringEncoding]
+                  : nil;
+              if (serialized == nil) {
+                mainSelf->_testNESReplayFailed = YES;
+                mainSelf->_testFlowFailed = YES;
+                mainSelf.exitCode = EXIT_FAILURE;
+                [mainSelf requestDrainWithCompletion:^{
+                  [mainSelf->_window performClose:nil];
+                }];
+                return;
+              }
+              lf_test_nes_replay_result = [NSString
+                  stringWithFormat:@"nes-replay-result: %@\n", serialized];
+              lf_append_test_progress(
+                  @"nes-replay: checkpoints=3 ordered-events=pass\n");
+              lf_append_test_progress([NSString
+                  stringWithFormat:@"nes-replay: profile=%@ core=%@\n",
+                                       mainSelf->_testNESReplayProfileID,
+                                       mainSelf->_testNESReplayCoreBuildID]);
+              for (NSDictionary *record in checkpointSnapshot) {
+                NSArray *rgb = record[@"rgb"];
+                lf_append_test_progress([NSString
+                    stringWithFormat:
+                        @"nes-replay: advance=%lu buttons=%u rgb=%02lx%02lx%02lx pcm=%lu silence=pass\n",
+                        (unsigned long)[record[@"advance"] unsignedIntegerValue],
+                        [record[@"buttons"] unsignedIntValue],
+                        (unsigned long)[rgb[0] unsignedLongValue],
+                        (unsigned long)[rgb[1] unsignedLongValue],
+                        (unsigned long)[rgb[2] unsignedLongValue],
+                        (unsigned long)[record[@"pcm_count"] unsignedIntegerValue]]);
+              }
+            }
+          });
+          return;
+        }
+#endif
         if (observedSelf.testNESPlayback || observedSelf.testNESInteraction) {
           if (event == LFHostSessionEventInputSampled &&
               !observedSelf->_productionInputSampled) {
@@ -5076,7 +5544,6 @@ cleanup:
     }
 #endif
     lf_live_audio_output = audioOutput;
-    __block __weak LFHostSession *weakSession = nil;
 #if defined(LF_MACOS_HOST_TESTING)
     LFHostClock clock = nil;
     if (strongSelf.testSchedulerRetry &&
@@ -5252,6 +5719,11 @@ cleanup:
 #endif
     weakSession = session;
     strongSelf->_session = session;
+#if defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_EXPERIMENTAL_NES)
+    if (strongSelf.testNESReplayPath.length > 0U) {
+      strongSelf->_testNESReplaySession = session;
+    }
+#endif
     strongSelf->_batterySaveWarningText = nil;
     ++strongSelf->_batterySaveWarningGeneration;
     __weak LFHostApplicationDelegate *batteryOutcomeSelf = strongSelf;
@@ -6719,7 +7191,11 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
                                NSString **testResultPath,
                                BOOL *testProductionView,
                                LFHostTestDMGBatteryStage *testDMGBatteryStage,
-                               NSString **testBatterySaveRootPath) {
+                                NSString **testBatterySaveRootPath
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+                                , NSString **testNESReplayPath
+#endif
+                                ) {
   BOOL foundContent = NO;
   BOOL foundResultPath = NO;
   BOOL foundRetryPath = NO;
@@ -6732,6 +7208,9 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   BOOL foundBatterySaveRoot = NO;
   BOOL foundNESPlayback = NO;
   BOOL foundNESInteraction = NO;
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+  BOOL foundNESReplay = NO;
+#endif
   NSMutableArray<NSString *> *failurePaths = [NSMutableArray array];
   NSUInteger closeCount = 0U;
   for (int index = 1; index < argc; ++index) {
@@ -6761,6 +7240,20 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
       }
       foundNESPlayback = YES;
       lf_test_nes_playback = YES;
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+    } else if (strcmp(argv[index], "--test-nes-replay") == 0 &&
+               index + 1 < argc) {
+      if (!foundNESPlayback || foundNESReplay || foundNESInteraction) {
+        return NO;
+      }
+      *testNESReplayPath = [NSString stringWithUTF8String:argv[++index]];
+      if (*testNESReplayPath == nil || (*testNESReplayPath).length == 0U ||
+          lf_read_nes_replay_context(*testNESReplayPath) == nil) {
+        return NO;
+      }
+      foundNESReplay = YES;
+      lf_test_nes_replay = YES;
+#endif
     } else if (strcmp(argv[index], "--test-nes-interaction") == 0 &&
                index + 5 < argc) {
       if (foundNESPlayback || foundNESInteraction || foundContent ||
@@ -7044,6 +7537,11 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
 }
 
 static const char *lf_test_result_marker(void) {
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+  if (lf_test_nes_replay) {
+    return "installed_macos_host: nes-replay=checkpoints,shutdown result=pass\n";
+  }
+#endif
   if (lf_test_dmg_battery_stage ==
       (NSUInteger)LFHostTestDMGBatteryStageFirstProcess) {
     return "installed_macos_host: dmg-battery-save=checkpoint-1 "
@@ -7136,10 +7634,18 @@ static BOOL lf_write_test_result(NSString *path) {
   }
   const char *marker = lf_test_result_marker();
   const size_t markerLength = strlen(marker);
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+  const char *viewMarker = lf_test_nes_replay
+      ? lf_nes_replay_production_view_marker
+      : lf_test_nes_playback || lf_test_nes_interaction
+          ? lf_nes_production_view_marker
+          : lf_production_view_marker;
+#else
   const char *viewMarker =
       lf_test_nes_playback || lf_test_nes_interaction
           ? lf_nes_production_view_marker
           : lf_production_view_marker;
+#endif
   const size_t productionMarkerLength =
       lf_test_production_view ? strlen(viewMarker) : 0U;
   const char *audioMarkerBytes = audioMarker.UTF8String;
@@ -7156,10 +7662,28 @@ static BOOL lf_write_test_result(NSString *path) {
     }
     return NO;
   }
-  const char *markers[] = {marker, viewMarker, audioMarkerBytes};
-  const size_t lengths[] = {markerLength, productionMarkerLength,
-                            audioMarkerLength};
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+  const char *replayResultBytes = lf_test_nes_replay_result.UTF8String;
+  const size_t replayResultLength =
+      replayResultBytes != NULL ? strlen(replayResultBytes) : 0U;
+  const size_t markerCount = lf_test_nes_replay
+      ? 4U
+      : (lf_test_production_view ? 3U : 1U);
+#else
+  const char *replayResultBytes = NULL;
+  const size_t replayResultLength = 0U;
   const size_t markerCount = lf_test_production_view ? 3U : 1U;
+#endif
+  const char *markers[] = {marker, viewMarker, audioMarkerBytes,
+                           replayResultBytes};
+  const size_t lengths[] = {markerLength, productionMarkerLength,
+                            audioMarkerLength, replayResultLength};
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+  if (lf_test_nes_replay && replayResultLength == 0U) {
+    (void)close(descriptor);
+    return NO;
+  }
+#endif
   for (size_t markerIndex = 0U; markerIndex < markerCount; ++markerIndex) {
     size_t offset = 0U;
     while (offset < lengths[markerIndex]) {
@@ -7277,6 +7801,9 @@ int LFHostTestMain(int argc, const char *argv[]) {
         LFHostTestDMGBatteryStageNone;
     LFHostTestDrainMode testDrainMode = LFHostTestDrainModeNone;
     NSUInteger closeAfterPresentations = 0U;
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+    NSString *testNESReplayPath = nil;
+#endif
     if (!lf_parse_arguments(argc, argv, &contentPath,
                             &testFailurePaths, &testNESFixturePath,
                             &testRetryPath, &testCGBOnlyPath, &testDMGPath,
@@ -7287,7 +7814,11 @@ int LFHostTestMain(int argc, const char *argv[]) {
                             &testDrainMode,
                             &closeAfterPresentations, &testResultPath,
                             &testProductionView, &testDMGBatteryStage,
-                            &testBatterySaveRootPath)) {
+                             &testBatterySaveRootPath
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+                             , &testNESReplayPath
+#endif
+                             )) {
       lf_append_test_progress([NSString
           stringWithFormat:@"app-start: arguments=rejected argc=%d\n", argc]);
       (void)fprintf(stderr,
@@ -7366,6 +7897,9 @@ int LFHostTestMain(int argc, const char *argv[]) {
     delegate.contentPath = contentPath;
     delegate.testFailurePaths = testFailurePaths;
     delegate.testNESFixturePath = testNESFixturePath;
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+    delegate.testNESReplayPath = testNESReplayPath;
+#endif
     delegate.testNESProfileMismatchPath =
         lf_test_nes_interaction ? testFailurePaths.lastObject : nil;
     delegate.testNESPlayback = lf_test_nes_playback;
