@@ -11,25 +11,41 @@ import re
 import stat
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 from typing import Any
 
 
 SCHEMA_VERSION = 1
+REPORT_SCHEMA_VERSION = 2
 PROFILE_ID = "nesturbator-ntsc-v1"
 TEST_APP_BUNDLE_ID = "org.libfuturo.installed-host"
 FIXTURE_ID = "generated-project-nrom"
 FIXTURE_BYTES = 24592
 FIXTURE_SHA256 = "e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235"
-MAX_REPORT_BYTES = 64 * 1024
+MAX_REPORT_BYTES = 512 * 1024
+MAX_CONSUMER_EVIDENCE_BYTES = 64 * 1024
 MAX_CONTEXT_BYTES = 16 * 1024
 MAX_SCENARIO_BYTES = 16 * 1024
 MAX_SCENARIO_STEPS = 16
 MAX_SCENARIO_ADVANCE = 120
+MAX_REPLAY_DURATION_SECONDS = 15
+MAX_EVENT_COUNT = 2048
+MAX_FRAME_PAIRS = 3
+MAX_IMAGE_DIMENSION = 1024
+MAX_IMAGE_BYTES = 2 * 1024 * 1024
+MAX_EVIDENCE_BYTES = 16 * 1024 * 1024
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _SCENARIO_ID = re.compile(r"^[a-z0-9-]{1,64}$")
 _FAILURE_STAGE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
+_EVENT_TYPES = {
+    "input-received", "input-sampled", "advance-started",
+    "core-advance-started", "audio-output", "audio-submitted",
+    "advance-completed", "frame-output", "invalidation-scheduled",
+    "render-started", "render-completed",
+}
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
 def default_definition() -> dict[str, Any]:
@@ -82,6 +98,384 @@ def canonical_json_bytes(value: Any) -> bytes:
     return json.dumps(
         value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
     ).encode("utf-8")
+
+
+def _png_dimensions_and_metadata_free(data: bytes) -> tuple[int, int]:
+    if len(data) < 45 or not data.startswith(_PNG_SIGNATURE):
+        raise ValueError("frame-png-signature")
+    offset = len(_PNG_SIGNATURE)
+    width = height = 0
+    saw_idat = False
+    saw_iend = False
+    compressed = bytearray()
+    while offset < len(data):
+        if len(data) - offset < 12:
+            raise ValueError("frame-png-truncated-chunk")
+        length = int.from_bytes(data[offset:offset + 4], "big")
+        chunk_type = data[offset + 4:offset + 8]
+        end = offset + 12 + length
+        if length > len(data) or end > len(data):
+            raise ValueError("frame-png-truncated-chunk")
+        chunk_data = data[offset + 8:offset + 8 + length]
+        crc = int.from_bytes(data[offset + 8 + length:end], "big")
+        if zlib.crc32(chunk_type + chunk_data) & 0xFFFFFFFF != crc:
+            raise ValueError("frame-png-crc")
+        if chunk_type == b"IHDR":
+            if width or length != 13 or offset != len(_PNG_SIGNATURE):
+                raise ValueError("frame-png-ihdr")
+            width = int.from_bytes(chunk_data[0:4], "big")
+            height = int.from_bytes(chunk_data[4:8], "big")
+            if (
+                not 1 <= width <= MAX_IMAGE_DIMENSION
+                or not 1 <= height <= MAX_IMAGE_DIMENSION
+                or chunk_data[8:] != b"\x08\x06\x00\x00\x00"
+            ):
+                raise ValueError("frame-png-format-or-dimensions")
+        elif chunk_type == b"IDAT":
+            if not width or saw_iend:
+                raise ValueError("frame-png-order")
+            saw_idat = True
+            compressed.extend(chunk_data)
+        elif chunk_type == b"IEND":
+            if length != 0 or not saw_idat or end != len(data):
+                raise ValueError("frame-png-iend")
+            saw_iend = True
+        else:
+            raise ValueError("frame-png-metadata-or-unsupported-chunk")
+        offset = end
+    if not saw_iend:
+        raise ValueError("frame-png-missing-iend")
+    try:
+        decoded = zlib.decompress(compressed)
+    except zlib.error as error:
+        raise ValueError("frame-png-image-data") from error
+    if len(decoded) != (width * 4 + 1) * height:
+        raise ValueError("frame-png-image-extent")
+    return width, height
+
+
+def _validate_event_stream(events: Any, scenario: dict[str, Any],
+                           capture_status: str) -> None:
+    if (not isinstance(events, list) or len(events) > MAX_EVENT_COUNT
+            or (capture_status == "complete" and not events)):
+        raise ValueError("event-count")
+    if not events:
+        return
+    required = {
+        "event_seq", "event_type", "monotonic_ns", "guest_advance_id",
+        "guest_frame_sequence", "host_callback_id",
+    }
+    previous_time = -1
+    seen_host_callbacks: set[int] = set()
+    advances: dict[int, set[str]] = {}
+    render_started: dict[int, tuple[int, int]] = {}
+    render_completed: set[int] = set()
+    invalidation_seen = False
+    for expected_seq, event in enumerate(events, 1):
+        if not isinstance(event, dict) or set(event) != required:
+            raise ValueError("event-fields")
+        if type(event["event_seq"]) is not int or event["event_seq"] != expected_seq:
+            raise ValueError("event-sequence")
+        event_type = event["event_type"]
+        if not isinstance(event_type, str) or event_type not in _EVENT_TYPES:
+            raise ValueError("event-type")
+        timestamp = event["monotonic_ns"]
+        if type(timestamp) is not int or timestamp <= 0 or timestamp < previous_time:
+            raise ValueError("event-time-order")
+        previous_time = timestamp
+        guest = event["guest_advance_id"]
+        frame = event["guest_frame_sequence"]
+        callback = event["host_callback_id"]
+        for value, field in ((guest, "guest_advance_id"),
+                             (frame, "guest_frame_sequence"),
+                             (callback, "host_callback_id")):
+            if value is not None and (type(value) is not int or value <= 0):
+                raise ValueError("event-" + field)
+        if event_type.startswith("render-"):
+            if guest is None or frame != guest or callback is None:
+                raise ValueError("event-render-identity")
+            pair = (guest, callback)
+            if event_type == "render-started":
+                if callback in render_started or callback in seen_host_callbacks:
+                    raise ValueError("event-render-callback-duplicate")
+                render_started[callback] = pair
+                seen_host_callbacks.add(callback)
+            else:
+                if callback not in render_started or render_started[callback] != pair:
+                    raise ValueError("event-render-callback-link")
+                render_completed.add(callback)
+        elif event_type == "invalidation-scheduled":
+            if guest is None or frame != guest or callback is None:
+                raise ValueError("event-invalidation-identity")
+            if callback in seen_host_callbacks:
+                raise ValueError("event-host-callback-duplicate")
+            seen_host_callbacks.add(callback)
+            invalidation_seen = True
+        elif event_type == "audio-submitted":
+            if guest is None or frame != guest or callback is None:
+                raise ValueError("event-audio-callback-identity")
+            if callback in seen_host_callbacks:
+                raise ValueError("event-host-callback-duplicate")
+            seen_host_callbacks.add(callback)
+        else:
+            if callback is not None:
+                raise ValueError("event-guest-has-host-callback")
+            if guest is None or (frame is not None and frame != guest):
+                raise ValueError("event-guest-identity")
+        if guest is not None:
+            advances.setdefault(guest, set()).add(event_type)
+    if (capture_status == "complete" and not invalidation_seen) or \
+            set(render_started) != render_completed:
+        raise ValueError("event-render-evidence")
+    final_advance = scenario["steps"][-1]["through_advance"]
+    required_types = {
+        "input-received", "input-sampled", "advance-started",
+        "core-advance-started", "audio-output", "audio-submitted",
+        "advance-completed", "frame-output",
+    }
+    if capture_status == "complete" and any(
+            not required_types.issubset(advances.get(advance, set()))
+            for advance in range(1, final_advance + 1)):
+        raise ValueError("event-missing-guest-progress")
+    if capture_status == "complete" and \
+            previous_time - events[0]["monotonic_ns"] > \
+            MAX_REPLAY_DURATION_SECONDS * 1_000_000_000:
+        raise ValueError("event-duration")
+
+
+def _validate_frame_records(frames: Any, scenario: dict[str, Any],
+                            capture_status: Any) -> None:
+    if capture_status not in {"complete", "incomplete"}:
+        raise ValueError("capture-status")
+    if not isinstance(frames, list) or len(frames) > MAX_FRAME_PAIRS * 2:
+        raise ValueError("frame-count")
+    if capture_status == "complete" and len(frames) != MAX_FRAME_PAIRS * 2:
+        raise ValueError("frame-pair-count")
+    expected_advances = [step["through_advance"] for step in scenario["steps"]]
+    if len(expected_advances) != MAX_FRAME_PAIRS:
+        raise ValueError("frame-scenario-checkpoints")
+    required = {
+        "artifact_id", "file", "boundary", "monotonic_ns",
+        "guest_advance_id", "guest_frame_sequence", "host_callback_id",
+        "width", "height", "pixel_format", "byte_length", "sha256",
+    }
+    seen: set[tuple[str, int]] = set()
+    for item in frames:
+        if not isinstance(item, dict) or set(item) != required:
+            raise ValueError("frame-fields")
+        boundary = item["boundary"]
+        advance = item["guest_advance_id"]
+        if boundary not in {"core", "app"} or type(advance) is not int:
+            raise ValueError("frame-identity")
+        pair = (boundary, advance)
+        if pair in seen or advance not in expected_advances:
+            raise ValueError("frame-duplicate-or-unselected")
+        seen.add(pair)
+        index = expected_advances.index(advance) + 1
+        expected_name = f"{boundary}-frame-{index:02d}.png"
+        if item["file"] != expected_name or item["artifact_id"] != f"{boundary}-{index:02d}":
+            raise ValueError("frame-file-identity")
+        if (type(item["monotonic_ns"]) is not int or item["monotonic_ns"] <= 0
+                or type(item["guest_frame_sequence"]) is not int
+                or item["guest_frame_sequence"] != advance
+                or item["pixel_format"] != "rgba8"
+                or not _sha256(item["sha256"])):
+            raise ValueError("frame-metadata")
+        if (type(item["width"]) is not int or type(item["height"]) is not int
+                or not 1 <= item["width"] <= MAX_IMAGE_DIMENSION
+                or not 1 <= item["height"] <= MAX_IMAGE_DIMENSION
+                or type(item["byte_length"]) is not int
+                or not 45 <= item["byte_length"] <= MAX_IMAGE_BYTES):
+            raise ValueError("frame-limits")
+        callback = item["host_callback_id"]
+        if boundary == "core":
+            if callback is not None or (item["width"], item["height"]) != (256, 240):
+                raise ValueError("frame-core-identity")
+        elif type(callback) is not int or callback <= 0:
+            raise ValueError("frame-app-callback")
+    if capture_status == "complete" and seen != {
+        (boundary, advance)
+        for advance in expected_advances for boundary in ("core", "app")
+    }:
+        raise ValueError("frame-pairs-incomplete")
+
+
+def _validate_frame_event_links(events: list[dict[str, Any]],
+                                frames: list[dict[str, Any]]) -> None:
+    event_index = {
+        (event["event_type"], event["guest_advance_id"],
+         event["guest_frame_sequence"], event["host_callback_id"]): event
+        for event in events
+    }
+    for frame in frames:
+        if frame["boundary"] == "core":
+            event = event_index.get(("frame-output", frame["guest_advance_id"],
+                                     frame["guest_frame_sequence"], None))
+        else:
+            event = event_index.get(("render-completed", frame["guest_advance_id"],
+                                     frame["guest_frame_sequence"],
+                                     frame["host_callback_id"]))
+        if event is None or event["monotonic_ns"] != frame["monotonic_ns"]:
+            raise ValueError("frame-event-link")
+
+
+def _validate_png_artifacts(report: dict[str, Any], root: Path) -> int:
+    total = 0
+    for frame in report["frames"]:
+        name = frame["file"]
+        if (not isinstance(name, str) or Path(name).name != name
+                or "/" in name or "\\" in name):
+            raise ValueError("frame-path")
+        path = root / name
+        try:
+            info = os.lstat(path)
+        except OSError as error:
+            raise ValueError("frame-missing") from error
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_IMAGE_BYTES:
+            raise ValueError("frame-file-type-or-size")
+        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError("frame-file-permissions")
+        data = path.read_bytes()
+        if (len(data) != frame["byte_length"]
+                or hashlib.sha256(data).hexdigest() != frame["sha256"]
+                or _png_dimensions_and_metadata_free(data) !=
+                    (frame["width"], frame["height"])):
+            raise ValueError("frame-file-integrity")
+        total += len(data)
+    return total
+
+
+def _publish_frame_artifacts(
+    source_root: Path | None, destination_root: Path, frames: list[dict[str, Any]]
+) -> list[Path]:
+    if not frames:
+        return []
+    if source_root is None:
+        raise ValueError("frame-source-required")
+    source_info = os.lstat(source_root)
+    if (not stat.S_ISDIR(source_info.st_mode) or source_info.st_uid != os.getuid()
+            or source_info.st_mode & 0o077):
+        raise ValueError("frame-source-not-private")
+    created: list[Path] = []
+    try:
+        for frame in frames:
+            name = frame["file"]
+            if not isinstance(name, str) or Path(name).name != name:
+                raise ValueError("frame-path")
+            source = source_root / name
+            descriptor = os.open(
+                source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                | getattr(os, "O_CLOEXEC", 0),
+            )
+            try:
+                info = os.fstat(descriptor)
+                if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                        or info.st_mode & 0o077 or info.st_size > MAX_IMAGE_BYTES):
+                    raise ValueError("frame-source-file-type-or-size")
+                chunks: list[bytes] = []
+                remaining = MAX_IMAGE_BYTES + 1
+                while remaining:
+                    block = os.read(descriptor, min(remaining, 65536))
+                    if not block:
+                        break
+                    chunks.append(block)
+                    remaining -= len(block)
+                data = b"".join(chunks)
+            finally:
+                os.close(descriptor)
+            if (len(data) != frame["byte_length"]
+                    or len(data) > MAX_IMAGE_BYTES
+                    or hashlib.sha256(data).hexdigest() != frame["sha256"]
+                    or _png_dimensions_and_metadata_free(data) !=
+                        (frame["width"], frame["height"])):
+                raise ValueError("frame-source-integrity")
+            destination = destination_root / name
+            out = os.open(
+                destination,
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                | getattr(os, "O_NOFOLLOW", 0)
+                | getattr(os, "O_CLOEXEC", 0),
+                0o600,
+            )
+            created.append(destination)
+            try:
+                view = memoryview(data)
+                offset = 0
+                while offset < len(data):
+                    offset += os.write(out, view[offset:])
+                os.fsync(out)
+            finally:
+                os.close(out)
+        if sum(frame["byte_length"] for frame in frames) > MAX_EVIDENCE_BYTES:
+            raise ValueError("evidence-bundle-too-large")
+        return created
+    except Exception:
+        for path in created:
+            try:
+                path.unlink()
+            except FileNotFoundError:
+                pass
+        raise
+
+
+def validate_capture_evidence(evidence: Any, scenario: dict[str, Any]) -> None:
+    if not isinstance(evidence, dict) or set(evidence) != {
+        "schema_version", "events", "frames", "capture_status"
+    }:
+        raise ValueError("capture-evidence-fields")
+    if not _is_int(evidence["schema_version"]) or evidence["schema_version"] != 1:
+        raise ValueError("capture-evidence-version")
+    status = evidence["capture_status"]
+    if not isinstance(status, str) or status not in {"complete", "incomplete"}:
+        raise ValueError("capture-status")
+    _validate_event_stream(evidence["events"], scenario, status)
+    _validate_frame_records(evidence["frames"], scenario, status)
+    _validate_frame_event_links(evidence["events"], evidence["frames"])
+
+
+def validate_capture_artifacts(
+    source_root: str | os.PathLike[str], frames: list[dict[str, Any]]
+) -> None:
+    root = Path(source_root)
+    info = os.lstat(root)
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
+            or info.st_mode & 0o077):
+        raise ValueError("frame-source-not-private")
+    total = 0
+    for frame in frames:
+        name = frame["file"]
+        if not isinstance(name, str) or Path(name).name != name:
+            raise ValueError("frame-path")
+        descriptor = os.open(
+            root / name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_CLOEXEC", 0),
+        )
+        try:
+            file_info = os.fstat(descriptor)
+            if (not stat.S_ISREG(file_info.st_mode)
+                    or file_info.st_uid != os.getuid()
+                    or file_info.st_mode & 0o077
+                    or file_info.st_size > MAX_IMAGE_BYTES):
+                raise ValueError("frame-file-type-or-size")
+            chunks: list[bytes] = []
+            remaining = MAX_IMAGE_BYTES + 1
+            while remaining:
+                chunk = os.read(descriptor, min(remaining, 65536))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                remaining -= len(chunk)
+            data = b"".join(chunks)
+        finally:
+            os.close(descriptor)
+        if (len(data) != frame["byte_length"]
+                or hashlib.sha256(data).hexdigest() != frame["sha256"]
+                or _png_dimensions_and_metadata_free(data) !=
+                    (frame["width"], frame["height"])):
+            raise ValueError("frame-file-integrity")
+        total += len(data)
+    if total > MAX_EVIDENCE_BYTES:
+        raise ValueError("evidence-bundle-too-large")
 
 
 def scenario_sha256(definition: dict[str, Any]) -> str:
@@ -476,11 +870,14 @@ def consumer_boundary_from_evidence(
 
 def validate_report(report: Any, expect_app_checkpoints: int | None = None) -> None:
     if not isinstance(report, dict) or set(report) != {
-        "schema_version", "scenario_sha256", "scenario", "release",
-        "consumer", "app", "outcome", "failure_stage",
+        "schema_version", "monotonic_time_unit", "scenario_sha256",
+        "scenario", "release", "consumer", "app", "events", "frames",
+        "capture_status", "outcome", "failure_stage",
     }:
         raise ValueError("report-fields")
-    if not _is_int(report["schema_version"]) or report["schema_version"] != SCHEMA_VERSION:
+    if (not _is_int(report["schema_version"])
+            or report["schema_version"] != REPORT_SCHEMA_VERSION
+            or report["monotonic_time_unit"] != "ns"):
         raise ValueError("report-version")
     definition = report["scenario"]
     validate_definition(definition)
@@ -502,12 +899,19 @@ def validate_report(report: Any, expect_app_checkpoints: int | None = None) -> N
         raise ValueError("release-identity")
     if not _safe_stage(report["failure_stage"]):
         raise ValueError("failure-stage")
+    capture_status = report["capture_status"]
+    _validate_event_stream(report["events"], definition, capture_status)
+    _validate_frame_records(report["frames"], definition, capture_status)
+    _validate_frame_event_links(report["events"], report["frames"])
     consumer_ok = _boundary_valid(report["consumer"], "consumer", definition, release)
     app_ok = _boundary_valid(report["app"], "app", definition, release)
     if consumer_ok and app_ok and report["outcome"] == "pass":
         if report["consumer"]["run_id"] == report["app"]["run_id"]:
             raise ValueError("duplicate-run-id")
-    expected_outcome = "pass" if consumer_ok and app_ok and report["failure_stage"] is None else "fail"
+    expected_outcome = "pass" if (
+        consumer_ok and app_ok and capture_status == "complete"
+        and report["failure_stage"] is None
+    ) else "fail"
     if report["outcome"] != expected_outcome:
         raise ValueError("report-outcome")
     if expect_app_checkpoints is not None:
@@ -534,6 +938,9 @@ def prepare_replay(
     expected_consumer_run_id: str | None = None,
     expected_app_run_id: str | None = None,
     failure_stage: str | None = None,
+    events: list[dict[str, Any]] | None = None,
+    frames: list[dict[str, Any]] | None = None,
+    capture_status: str = "incomplete",
 ) -> dict[str, Any]:
     """Assemble a report whose outcome is derived from both proof boundaries."""
     scenario = default_definition() if definition is None else definition
@@ -549,16 +956,22 @@ def prepare_replay(
     if not _safe_stage(failure_stage):
         raise ValueError("failure-stage")
     report: dict[str, Any] = {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": REPORT_SCHEMA_VERSION,
+        "monotonic_time_unit": "ns",
         "scenario_sha256": scenario_sha256(scenario),
         "scenario": scenario,
         "release": release,
         "consumer": consumer,
         "app": app,
+        "events": [] if events is None else events,
+        "frames": [] if frames is None else frames,
+        "capture_status": capture_status,
         "outcome": "fail",
         "failure_stage": failure_stage,
     }
     try:
+        if capture_status != "complete":
+            raise ValueError("capture-incomplete")
         validate_report({**report, "outcome": "pass", "failure_stage": None})
         if consumer["run_id"] != expected_consumer_run_id:
             raise ValueError("consumer-run-id")
@@ -566,7 +979,9 @@ def prepare_replay(
             raise ValueError("app-run-id")
     except (ValueError, TypeError, KeyError):
         report["outcome"] = "fail"
-        report["failure_stage"] = failure_stage or "evidence"
+        report["failure_stage"] = failure_stage or (
+            "capture" if capture_status != "complete" else "evidence"
+        )
     else:
         report["outcome"] = "pass"
         report["failure_stage"] = None
@@ -574,9 +989,11 @@ def prepare_replay(
     return report
 
 
-def write_replay_report(path: str | os.PathLike[str], report: dict[str, Any]) -> None:
-    """Atomically publish a validated report without following a destination link."""
-    validate_report(report)
+def write_replay_report(
+    path: str | os.PathLike[str], report: dict[str, Any],
+    frame_source_dir: str | os.PathLike[str] | None = None,
+) -> None:
+    """Publish a private report and its validated selected PNG artifacts."""
     destination = Path(path)
     parent = destination.parent
     parent_info = os.lstat(parent)
@@ -588,11 +1005,21 @@ def write_replay_report(path: str | os.PathLike[str], report: dict[str, Any]) ->
         raise ValueError("report-parent-not-private")
     if destination.exists() or destination.is_symlink():
         raise FileExistsError("report-destination-exists")
-    payload = canonical_json_bytes(report) + b"\n"
-    if len(payload) > MAX_REPORT_BYTES:
-        raise ValueError("report-too-large")
-    fd, temporary = tempfile.mkstemp(prefix=".replay-report.", dir=parent)
+    created_frames: list[Path] = []
+    published_report = False
     try:
+        validate_report(report)
+        created_frames = _publish_frame_artifacts(
+            None if frame_source_dir is None else Path(frame_source_dir),
+            parent, report["frames"],
+        )
+        frame_bytes = _validate_png_artifacts(report, parent)
+        payload = canonical_json_bytes(report) + b"\n"
+        if len(payload) > MAX_REPORT_BYTES:
+            raise ValueError("report-too-large")
+        if frame_bytes + len(payload) > MAX_EVIDENCE_BYTES:
+            raise ValueError("evidence-bundle-too-large")
+        fd, temporary = tempfile.mkstemp(prefix=".replay-report.", dir=parent)
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "wb", closefd=True) as output:
             output.write(payload)
@@ -600,6 +1027,7 @@ def write_replay_report(path: str | os.PathLike[str], report: dict[str, Any]) ->
             os.fsync(output.fileno())
         # link() is an atomic no-replace publication, including for symlinks.
         os.link(temporary, destination, follow_symlinks=False)
+        published_report = True
         os.unlink(temporary)
         directory_fd = os.open(parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
         try:
@@ -607,14 +1035,16 @@ def write_replay_report(path: str | os.PathLike[str], report: dict[str, Any]) ->
         finally:
             os.close(directory_fd)
     except Exception:
-        try:
-            os.close(fd)
-        except OSError:
-            pass
-        try:
-            os.unlink(temporary)
-        except FileNotFoundError:
-            pass
+        if published_report:
+            try:
+                destination.unlink()
+            except FileNotFoundError:
+                pass
+        for frame_path in created_frames:
+            try:
+                frame_path.unlink()
+            except FileNotFoundError:
+                pass
         raise
 
 
@@ -639,7 +1069,8 @@ def write_replay_context(path: str | os.PathLike[str], run_id: str) -> str:
 
 
 def write_replay_context_for_definition(
-    path: str | os.PathLike[str], run_id: str, definition: dict[str, Any]
+    path: str | os.PathLike[str], run_id: str, definition: dict[str, Any],
+    capture_directory: str | os.PathLike[str] | None = None,
 ) -> str:
     """Write a private app context for one validated scenario snapshot."""
     validate_definition(definition)
@@ -653,6 +1084,13 @@ def write_replay_context_for_definition(
         "run_id": run_id,
         "scenario": definition,
     }
+    if capture_directory is not None:
+        capture_root = Path(capture_directory)
+        capture_info = os.lstat(capture_root)
+        if (not capture_root.is_absolute() or not stat.S_ISDIR(capture_info.st_mode)
+                or capture_info.st_uid != os.getuid() or capture_info.st_mode & 0o077):
+            raise ValueError("capture-directory-not-private")
+        context["capture_directory"] = str(capture_root)
     payload = canonical_json_bytes(context) + b"\n"
     if len(payload) > MAX_CONTEXT_BYTES:
         raise ValueError("context-too-large")
@@ -746,9 +1184,12 @@ def read_replay_context(path: str | os.PathLike[str]) -> dict[str, Any]:
     context = json.loads(content.decode("utf-8"), object_pairs_hook=unique_json_object,
                          parse_int=_scenario_integer, parse_float=_scenario_fraction,
                          parse_constant=_scenario_fraction)
-    if not isinstance(context, dict) or set(context) != {
+    if not isinstance(context, dict) or set(context) not in ({
         "schema_version", "scenario_sha256", "run_id", "scenario"
-    }:
+    }, {
+        "schema_version", "scenario_sha256", "run_id", "scenario",
+        "capture_directory",
+    }):
         raise ValueError("context-fields")
     validate_definition(context["scenario"])
     if (
@@ -758,6 +1199,15 @@ def read_replay_context(path: str | os.PathLike[str]) -> dict[str, Any]:
         or context["scenario_sha256"] != scenario_sha256(context["scenario"])
     ):
         raise ValueError("context-identity")
+    if "capture_directory" in context:
+        capture_root = Path(context["capture_directory"])
+        try:
+            info = os.lstat(capture_root)
+        except OSError as error:
+            raise ValueError("capture-directory-invalid") from error
+        if (not capture_root.is_absolute() or not stat.S_ISDIR(info.st_mode)
+                or info.st_uid != os.getuid() or info.st_mode & 0o077):
+            raise ValueError("capture-directory-not-private")
     return context
 
 
@@ -790,6 +1240,10 @@ def verify_report(path: str | os.PathLike[str],
                   expect_app_checkpoints: int | None = None) -> dict[str, Any]:
     report = read_report(path)
     validate_report(report, expect_app_checkpoints)
+    frame_bytes = _validate_png_artifacts(report, Path(path).parent)
+    report_bytes = Path(path).stat().st_size
+    if report_bytes + frame_bytes > MAX_EVIDENCE_BYTES:
+        raise ValueError("evidence-bundle-too-large")
     return report
 
 

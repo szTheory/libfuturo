@@ -552,7 +552,7 @@ assert data[0x14D] == checksum' "$cgb_fixture" ||
 run_replay() {
   local report_path=$1 scenario_path=${2:-}
   local report_helper="$ROOT_DIR/tests/installed-macos-host/replay_evidence.py"
-  local replay_scratch consumer_evidence app_context consumer_context ctest_log
+  local replay_scratch consumer_evidence app_context consumer_context ctest_log frame_dir
   local consumer_status app_status app_skipped=0 report_status=0
   [[ "${LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES:-}" = 1 ]] ||
     fail "--replay requires LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1"
@@ -569,6 +569,8 @@ PY
   replay_scratch=$(mktemp -d "$NES_HOST_BUILD/replay-evidence.XXXXXX") ||
     fail "could not create private replay scratch under the ignored build directory"
   chmod 700 "$replay_scratch"
+  frame_dir="$replay_scratch/frames"
+  mkdir -m 700 "$frame_dir"
   local definition_path="$replay_scratch/scenario.json"
   app_context="$replay_scratch/app-context.json"
   consumer_context="$replay_scratch/consumer-context.json"
@@ -617,14 +619,14 @@ PY
 
   if ! python3 - "$report_helper" "$definition_path" "$app_context" \
       "$app_run_id" "$consumer_context" "$consumer_run_id" \
-      "$scenario_digest" "$checkpoint_count" <<'PY'
+      "$scenario_digest" "$checkpoint_count" "$frame_dir" <<'PY'
 import importlib.util, sys
-helper_path, definition_path, app_path, app_run_id, consumer_path, consumer_run_id, digest, count = sys.argv[1:]
+helper_path, definition_path, app_path, app_run_id, consumer_path, consumer_run_id, digest, count, frame_dir = sys.argv[1:]
 spec = importlib.util.spec_from_file_location("replay_evidence", helper_path)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 definition = module.load_definition(definition_path)
-module.write_replay_context_for_definition(app_path, app_run_id, definition)
+module.write_replay_context_for_definition(app_path, app_run_id, definition, frame_dir)
 module.write_replay_context_for_definition(consumer_path, consumer_run_id, definition)
 for path, run_id in ((app_path, app_run_id), (consumer_path, consumer_run_id)):
     context = module.read_replay_context(path)
@@ -670,11 +672,11 @@ PY
   local report_status=0
   python3 - "$report_helper" "$report_path" "$consumer_evidence" \
     "$consumer_status" "$ctest_log" "$app_status" "$consumer_run_id" \
-    "$app_run_id" "$definition_path" <<'PY' || report_status=$?
+    "$app_run_id" "$definition_path" "$frame_dir" <<'PY' || report_status=$?
 import hashlib, importlib.util, json, os, pathlib, stat, sys
 helper, report_path, consumer_path = sys.argv[1:4]
 consumer_status, ctest_path, app_status = int(sys.argv[4]), sys.argv[5], int(sys.argv[6])
-consumer_run_id, app_run_id, definition_path = sys.argv[7:10]
+consumer_run_id, app_run_id, definition_path, frame_dir = sys.argv[7:11]
 spec = importlib.util.spec_from_file_location("replay_evidence", helper)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -689,9 +691,9 @@ release = {
 }
 try:
     info = os.lstat(consumer_path)
-    if consumer_status == 0 and stat.S_ISREG(info.st_mode) and info.st_size <= module.MAX_REPORT_BYTES:
+    if consumer_status == 0 and stat.S_ISREG(info.st_mode) and info.st_size <= module.MAX_CONSUMER_EVIDENCE_BYTES:
         raw = pathlib.Path(consumer_path).read_bytes()
-        if len(raw) <= module.MAX_REPORT_BYTES:
+        if len(raw) <= module.MAX_CONSUMER_EVIDENCE_BYTES:
             item = json.loads(raw, object_pairs_hook=module.unique_json_object)
             projected = module.consumer_boundary_from_evidence(
                 item, hashlib.sha256(raw).hexdigest(), consumer_run_id, release,
@@ -701,6 +703,7 @@ try:
 except (OSError, ValueError, UnicodeError):
     consumer = None
 app = None
+events, frames, capture_status = [], [], "incomplete"
 if app_status == 0 and pathlib.Path(ctest_path).is_file():
     text = pathlib.Path(ctest_path).read_text(errors="replace")
     lines = [line.split("native_replay_evidence: ", 1)[1]
@@ -725,14 +728,34 @@ if app_status == 0 and pathlib.Path(ctest_path).is_file():
                 app = None
         except (ValueError, TypeError):
             app = None
+    event_path = pathlib.Path(frame_dir) / "replay-events.json"
+    try:
+        event_info = os.lstat(event_path)
+        if (not stat.S_ISREG(event_info.st_mode) or
+            event_info.st_uid != os.getuid() or event_info.st_mode & 0o077 or
+            event_info.st_size <= 0 or event_info.st_size > module.MAX_REPORT_BYTES):
+            raise ValueError("event-report-file")
+        event_bundle = json.loads(
+            event_path.read_text(), object_pairs_hook=module.unique_json_object
+        )
+        module.validate_capture_evidence(event_bundle, definition)
+        module.validate_capture_artifacts(frame_dir, event_bundle["frames"])
+        events = event_bundle["events"]
+        frames = event_bundle["frames"]
+        capture_status = event_bundle["capture_status"]
+    except (OSError, ValueError, TypeError, UnicodeError):
+        events, frames, capture_status = [], [], "incomplete"
 failure = None if consumer is not None and app is not None else (
     "consumer" if consumer is None else "app-check")
+if capture_status != "complete" and failure is None:
+    failure = "capture"
 report = module.prepare_replay(definition=definition, release=release,
                                consumer=consumer, app=app,
                                expected_consumer_run_id=consumer_run_id,
                                expected_app_run_id=app_run_id,
-                               failure_stage=failure)
-module.write_replay_report(report_path, report)
+                               failure_stage=failure, events=events,
+                               frames=frames, capture_status=capture_status)
+module.write_replay_report(report_path, report, frame_dir)
 if report["outcome"] != "pass":
     print("replay_report: status=fail stage=" + (report["failure_stage"] or "evidence"),
           file=sys.stderr)
