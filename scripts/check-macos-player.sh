@@ -3,12 +3,20 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$ROOT_DIR/scripts/nesturbator-package-acquisition.sh"
 SDK_BUILD="$ROOT_DIR/build/macos-player-sdk"
 PRODUCT_PREFIX="$ROOT_DIR/build/macos-player-prefix"
 PRODUCT_ONLY_BUILD="$ROOT_DIR/build/macos-player-product-only"
 HOST_BUILD="$ROOT_DIR/build/macos-player"
+NES_SDK_BUILD="$ROOT_DIR/build/macos-player-nes-sdk"
+NES_PRODUCT_PREFIX="$ROOT_DIR/build/macos-player-nes-prefix"
+NES_PRODUCT_ONLY_BUILD="$ROOT_DIR/build/macos-player-product-only-nes"
+NES_HOST_BUILD="$ROOT_DIR/build/macos-player-nes"
 DOC_PATH="$ROOT_DIR/docs/native-macos-host.md"
 FIXTURE_SHA256=783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256
+DMG_FIXTURE_SHA256=6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a
+NES_PACKAGE_SCRATCH_DIR=''
+INSTALLER_STAGING_ROOT=''
 
 usage() {
   cat <<'USAGE'
@@ -31,28 +39,119 @@ require_doc_text() {
     fail "product documentation is missing a required instruction: $text"
 }
 
+require_dmg_save_text() {
+  local paragraph="$1"
+  local text="$2"
+  grep -Fq -- "$text" <<< "$paragraph" ||
+    fail "selected DMG save paragraph is missing a required instruction: $text"
+}
+
 check_docs() {
   [[ -f "$DOC_PATH" ]] || fail "product documentation is missing"
   require_doc_text './scripts/check-macos-player.sh --build'
-  require_doc_text 'libfuturo_player.app'
+  require_doc_text 'LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1'
+  require_doc_text 'LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL=1'
+  require_doc_text 'Nesturbator v0.1.20'
+  require_doc_text 'a9d148778738d3946b03d9bfbfa3942ec456df709e4ce5c0607d87216994194f'
+  require_doc_text '939bfbed1c72586fa101959794b60039f31754e8'
+  require_doc_text '1cc746f36378156af9a089072b8bf90c4846c04b8f77ac19dea926f0bedd8a66'
+  require_doc_text 'nesturbator-ntsc-v1'
+  require_doc_text 'up to 64 MiB'
+  require_doc_text 'nominal 60/1-Hz presentation pacing'
+  require_doc_text 'NES battery RAM and machine snapshots are not'
+  require_doc_text 'release-bound provider receipt'
+  require_doc_text 'Upstream and local attestation results are recorded separately'
+  require_doc_text 'formal NES support'
+  require_doc_text 'private generated fixtures and do not retain ROM bytes'
+  require_doc_text '~/Applications/LibFuturo.app'
   require_doc_text 'caller-selected local A78'
+  require_doc_text 'caller-selected local A78 files and DMG cartridges'
+  require_doc_text 'CGB-only content is not supported'
   require_doc_text 'canceling the initial picker leaves the app idle'
   require_doc_text 'canceling a replacement picker preserves the active session'
+  require_doc_text 'The A78 route provides no persistent game saves.'
+  local dmg_save_paragraph
+  dmg_save_paragraph="$(awk '
+    /^The (selected )?DMG route/ { capture = 1 }
+    capture && NF == 0 { exit }
+    capture { print }
+  ' "$DOC_PATH" | tr '\n' ' ')"
+  [[ -n "$dmg_save_paragraph" ]] ||
+    fail "product documentation is missing its selected DMG save paragraph"
+  require_dmg_save_text "$dmg_save_paragraph" '`gabbaboy-dmg-v1` profile'
+  require_dmg_save_text "$dmg_save_paragraph" '`gabbaboy-dmg-default` configuration'
+  require_dmg_save_text "$dmg_save_paragraph" '8 KiB MBC1'
+  require_dmg_save_text "$dmg_save_paragraph" 'Application Support folder'
+  require_dmg_save_text "$dmg_save_paragraph" 'same profile, configuration, and cartridge bytes'
+  require_dmg_save_text "$dmg_save_paragraph" \
+    'orderly window close, application quit, or cartridge replacement'
+  require_dmg_save_text "$dmg_save_paragraph" \
+    'a stale session cannot replace that record'
+  require_dmg_save_text "$dmg_save_paragraph" \
+    'reported as not saved'
+  require_dmg_save_text "$dmg_save_paragraph" 'machine snapshots remain unsupported'
+  if grep -Eiq 'has no battery save|no battery-save workflow|no battery save workflow|battery save.*unsupported' \
+      <<< "$dmg_save_paragraph"; then
+    fail "selected DMG save paragraph contains an obsolete no-save claim"
+  fi
+  require_doc_text 'Only the generated 8 KiB MBC1 battery fixture is qualified'
+  require_doc_text 'Generated fixture checks do not establish named-game compatibility'
+  require_doc_text 'power-loss durability'
   require_doc_text 'Arrow keys'
   require_doc_text 'Space'
+  require_doc_text '| 1 | Arrow keys | Z (Space alias) | X |'
+  require_doc_text "Z is Player 1's primary right-fire key"
+  require_doc_text 'A78 keyboard controls are available only while an A78 session is active'
+  require_doc_text 'Space remains an equivalent alias for Button 1'
+  require_doc_text '| 2 | W / A / S / D | F | G |'
+  require_doc_text 'Arrows Move · Z A · X B · Return Start · Shift Select'
+  require_doc_text '160 × 144'
+  require_doc_text '#E0F8D0'
+  require_doc_text 'View menu and standard macOS full-screen action'
+  require_doc_text 'Both profiles keep their current session, controls, audio state, and guest'
+  require_doc_text 'A78 output is mono and DMG output is'
+  require_doc_text 'Right fire (Button 1)'
+  require_doc_text 'Left fire (Button 2)'
+  require_doc_text 'default maps Button 1 to right fire'
+  require_doc_text 'Button 2 to left fire on both ProLine'
+  require_doc_text 'X fires'
+  require_doc_text 'Z throws a grenade'
+  require_doc_text 'X punches'
+  require_doc_text 'Z kicks'
+  require_doc_text 'Space remains an equivalent alias for Player 1 right fire'
+  require_doc_text 'retail-title compatibility test'
+  require_doc_text 'Quit LibFuturo (⌘Q)'
+  require_doc_text '**Game > Pause**'
+  require_doc_text '**Game > Resume**'
+  require_doc_text '**Game > Select**'
+  require_doc_text 'normal API 7 NTSC session is ready and actively'
+  require_doc_text 'disabled while idle, loading, in error, paused, or stopping'
+  require_doc_text 'Selecting it queues one console Select'
+  require_doc_text 'pulse for the next successful guest advance.'
+  require_doc_text 'Generated-fixture checks confirm'
+  require_doc_text 'high/low/high signal'
+  require_doc_text 'does not qualify named retail titles'
+  require_doc_text 'PAL Game menu has no Reset or Select command'
+  require_doc_text 'fresh monotonic deadline'
+  require_doc_text 'command has no keyboard shortcut'
+  require_doc_text "guest-visible Pause switch"
+  require_doc_text 'stops guest updates and reports a retryable error'
   require_doc_text 'W / A / S / D'
   require_doc_text 'Mute'
   require_doc_text 'Unmute'
   require_doc_text 'MUHTARI-PALETTE-NOTICES.md'
   require_doc_text 'macOS arm64'
-  require_doc_text 'save-media or snapshot support'
   require_doc_text 'trusted in-process core'
   require_doc_text 'local development bundle'
-  require_doc_text 'public distribution'
+  require_doc_text 'Public distribution'
   require_doc_text 'signing'
   require_doc_text 'notarization'
   # shellcheck disable=SC2088 # Check the literal documentation path.
   require_doc_text '~/Applications'
+  require_doc_text 'A successful local `--build` auto-updates'
+  require_doc_text 'CI skips this side effect'
+  require_doc_text 'If the player is running, the install is deferred'
+  require_doc_text 'home directory is resolved at runtime'
   require_doc_text 'pending'
   if grep -Eq '^open .*--args.*--content|--args[[:space:]]+--content' \
       "$DOC_PATH"; then
@@ -65,6 +164,49 @@ cmake_cache_value() {
   local cache_path="$1"
   local key="$2"
   sed -n "s/^${key}:[^=]*=//p" "$cache_path" | tail -n 1
+}
+
+verify_experimental_staged_install() {
+  local candidate="$1"
+  local target="$2"
+  local candidate_id target_id candidate_executable target_executable
+  local candidate_hash target_hash notice
+  [[ -d "$target" && ! -L "$target" ]] ||
+    fail "isolated installer did not leave a real app bundle"
+  candidate_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
+    "$candidate/Contents/Info.plist" 2>/dev/null)" ||
+    fail "isolated installer candidate identity is unreadable"
+  target_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
+    "$target/Contents/Info.plist" 2>/dev/null)" ||
+    fail "isolated installed bundle identity is unreadable"
+  [[ "$candidate_id" = org.libfuturo.player && "$target_id" = "$candidate_id" ]] ||
+    fail "isolated installed bundle identity differs from the candidate"
+  candidate_executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' \
+    "$candidate/Contents/Info.plist" 2>/dev/null)" ||
+    fail "isolated candidate executable identity is unreadable"
+  target_executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' \
+    "$target/Contents/Info.plist" 2>/dev/null)" ||
+    fail "isolated installed executable identity is unreadable"
+  [[ "$target_executable" = "$candidate_executable" &&
+      -x "$candidate/Contents/MacOS/$candidate_executable" &&
+      -x "$target/Contents/MacOS/$target_executable" ]] ||
+    fail "isolated installed executable is missing or differs by identity"
+  candidate_hash="$(shasum -a 256 \
+    "$candidate/Contents/MacOS/$candidate_executable" | awk '{print $1}')"
+  target_hash="$(shasum -a 256 \
+    "$target/Contents/MacOS/$target_executable" | awk '{print $1}')"
+  [[ "$target_hash" = "$candidate_hash" ]] ||
+    fail "isolated installed executable digest differs from the candidate"
+  for notice in \
+    Nesturbator/LICENSE \
+    Nesturbator/THIRD-PARTY-NOTICES.md \
+    Nesturbator/DABG-ZLIB-LICENSE.txt; do
+    cmp -s "$candidate/Contents/Resources/Notices/$notice" \
+      "$target/Contents/Resources/Notices/$notice" ||
+      fail "isolated installed notice differs from the candidate"
+  done
+  /usr/bin/codesign --verify --deep --strict "$target" >/dev/null 2>&1 ||
+    fail "isolated installed app signature verification failed"
 }
 
 prepare_dedicated_build() {
@@ -89,7 +231,177 @@ prepare_dedicated_build() {
   fi
 }
 
+verify_experimental_installer_staging() {
+  local candidate="$1"
+  local source_installer="$ROOT_DIR/scripts/install-macos-player-local.sh"
+  INSTALLER_STAGING_ROOT="$NES_PACKAGE_SCRATCH_DIR/installer-stage"
+  local staged_installer="$INSTALLER_STAGING_ROOT/scripts/install-macos-player-local.sh"
+  local staged_candidate="$INSTALLER_STAGING_ROOT/build/macos-player-product-only/libfuturo_player.app"
+  local fake_home="$NES_PACKAGE_SCRATCH_DIR/installer-test-home"
+  local fail_root="$NES_PACKAGE_SCRATCH_DIR/installer-failure-stage"
+  local fail_installer="$fail_root/scripts/install-macos-player-local.sh"
+  local fail_candidate="$fail_root/build/macos-player-product-only/libfuturo_player.app"
+  local fail_home="$fake_home"
+  local fail_target="$fail_home/Applications/LibFuturo.app"
+  local sentinel="$fail_home/Applications/.libfuturo-staging-sentinel"
+  local sentinel_before sentinel_after executable_before executable_after
+  local app_id executable_name
+
+  mkdir -p "$(dirname "$staged_installer")" "$(dirname "$staged_candidate")"
+  cp "$source_installer" "$staged_installer"
+  chmod u+x "$staged_installer"
+  ditto "$candidate" "$staged_candidate"
+  cmp -s "$source_installer" "$staged_installer" ||
+    fail "the task-local installer copy differs from the pre-existing installer"
+
+  mkdir -p "$fake_home"
+  env -u CI -u LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL HOME="$fake_home" \
+    "$staged_installer" > "$NES_PACKAGE_SCRATCH_DIR/installer-first.log" 2>&1 ||
+    fail "isolated first installer staging run failed"
+  grep -Fq 'macos_player_install: result=pass location=~/Applications/LibFuturo.app' \
+    "$NES_PACKAGE_SCRATCH_DIR/installer-first.log" ||
+    fail "isolated first installer staging result is missing"
+  verify_experimental_staged_install "$staged_candidate" \
+    "$fake_home/Applications/LibFuturo.app"
+  env -u CI -u LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL HOME="$fake_home" \
+    "$staged_installer" > "$NES_PACKAGE_SCRATCH_DIR/installer-repeat.log" 2>&1 ||
+    fail "isolated repeated installer staging run failed"
+  grep -Fq 'macos_player_install: result=pass location=~/Applications/LibFuturo.app' \
+    "$NES_PACKAGE_SCRATCH_DIR/installer-repeat.log" ||
+    fail "isolated repeated installer staging result is missing"
+  verify_experimental_staged_install "$staged_candidate" \
+    "$fake_home/Applications/LibFuturo.app"
+
+  mkdir -p "$(dirname "$fail_installer")" "$(dirname "$fail_candidate")" \
+    "$(dirname "$sentinel")"
+  cp "$source_installer" "$fail_installer"
+  chmod u+x "$fail_installer"
+  ditto "$candidate" "$fail_candidate"
+  printf '%s\n' 'preserve-existing-app' > "$sentinel"
+  sentinel_before="$(shasum -a 256 "$sentinel" | awk '{print $1}')"
+  app_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
+    "$fail_target/Contents/Info.plist" 2>/dev/null)"
+  executable_name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' \
+    "$fail_target/Contents/Info.plist" 2>/dev/null)"
+  [[ "$app_id" = org.libfuturo.player && -x \
+      "$fail_target/Contents/MacOS/$executable_name" ]] ||
+    fail "isolated failed-candidate control lacks a valid existing app"
+  executable_before="$(shasum -a 256 \
+    "$fail_target/Contents/MacOS/$executable_name" | awk '{print $1}')"
+  printf 'x' >> "$fail_candidate/Contents/MacOS/libfuturo_player"
+  if env -u CI -u LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL HOME="$fail_home" \
+      "$fail_installer" > "$NES_PACKAGE_SCRATCH_DIR/installer-failure.log" 2>&1; then
+    fail "isolated invalid-candidate install was unexpectedly accepted"
+  fi
+  grep -Fq 'macos_player_install: built app identity or signature is invalid result=fail' \
+    "$NES_PACKAGE_SCRATCH_DIR/installer-failure.log" ||
+    fail "invalid candidate did not fail at source identity/signature preflight"
+  sentinel_after="$(shasum -a 256 "$sentinel" | awk '{print $1}')"
+  executable_after="$(shasum -a 256 \
+    "$fail_target/Contents/MacOS/$executable_name" | awk '{print $1}')"
+  [[ -d "$fail_target" && "$sentinel_before" = "$sentinel_after" &&
+      "$executable_before" = "$executable_after" ]] ||
+    fail "failed isolated staging changed the existing app"
+  verify_experimental_staged_install "$candidate" "$fail_target"
+  [[ -z "$(find "$fail_home/Applications" -maxdepth 1 \
+      -name '.libfuturo-player-update.*' -print -quit)" ]] ||
+    fail "preflight-refused install left an update directory behind"
+
+  [[ "$(id -u)" != 0 ]] ||
+    fail "staging-permission failure injection requires a non-root test user"
+  local applications_dir="$fake_home/Applications"
+  chmod a-w "$applications_dir"
+  if env -u CI -u LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL HOME="$fake_home" \
+      "$staged_installer" > "$NES_PACKAGE_SCRATCH_DIR/installer-stage-failure.log" 2>&1; then
+    chmod u+w "$applications_dir"
+    fail "isolated read-only staging directory was unexpectedly accepted"
+  fi
+  chmod u+w "$applications_dir"
+  grep -Fq 'macos_player_install: user Applications directory is not writable result=fail' \
+    "$NES_PACKAGE_SCRATCH_DIR/installer-stage-failure.log" ||
+    fail "the installer did not refuse read-only Applications before staging"
+  sentinel_after="$(shasum -a 256 "$sentinel" | awk '{print $1}')"
+  [[ "$sentinel_before" = "$sentinel_after" ]] ||
+    fail "staging-directory failure changed the existing-app sentinel"
+  verify_experimental_staged_install "$candidate" "$fail_target"
+  [[ -z "$(find "$applications_dir" -maxdepth 1 \
+      -name '.libfuturo-player-update.*' -print -quit)" ]] ||
+    fail "staging-directory failure left an update directory behind"
+  printf '%s\n' 'experimental_installer_staging: repeat=readback-pass failed-candidate=preflight-preserved read-only-applications-refusal=existing-preserved cleanup=pass result=pass'
+}
+
+run_experimental_local_install() {
+  local staged_installer="$INSTALLER_STAGING_ROOT/scripts/install-macos-player-local.sh"
+  local target="${HOME:?HOME must be set for the local Applications install}/Applications/LibFuturo.app"
+  local candidate="$INSTALLER_STAGING_ROOT/build/macos-player-product-only/libfuturo_player.app"
+  local source_executable="$candidate/Contents/MacOS/libfuturo_player"
+  local installed_executable="$target/Contents/MacOS/libfuturo_player"
+  local notice
+  local before after
+  local installer_output
+
+  [[ -x "$staged_installer" && -d "$candidate" ]] ||
+    fail "the verified task-local installer source is missing"
+  case "${LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL:-}" in
+    1|true|yes)
+      "$staged_installer"
+      return 0
+      ;;
+  esac
+  case "${CI:-}" in
+    1|true|TRUE|yes|YES)
+      "$staged_installer"
+      return 0
+      ;;
+  esac
+  if [[ -e "$target" || -L "$target" ]]; then
+    [[ -d "$target" && ! -L "$target" ]] ||
+      fail "existing Applications item is not a LibFuturo app bundle"
+    [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
+        "$target/Contents/Info.plist" 2>/dev/null)" = "org.libfuturo.player" ]] ||
+      fail "existing Applications bundle identity is not LibFuturo"
+    if [[ -n "$(lsof -nP -t "$installed_executable" 2>/dev/null || true)" ]]; then
+      printf '%s\n' 'experimental_install_preflight: existing-player=running installer=will-defer'
+    fi
+  fi
+  installer_output="$(env -u CI HOME="$HOME" "$staged_installer")" ||
+    fail "the unchanged local installer failed"
+  printf '%s\n' "$installer_output"
+  if grep -Fq 'macos_player_install: result=deferred reason=player-running' \
+      <<< "$installer_output"; then
+    return 0
+  fi
+  [[ -d "$target" && ! -L "$target" ]] ||
+    fail "local installer returned success without a real app bundle"
+  [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
+      "$target/Contents/Info.plist" 2>/dev/null)" = "org.libfuturo.player" ]] ||
+    fail "installed Applications bundle identity is not LibFuturo"
+  [[ -f "$installed_executable" && -x "$installed_executable" ]] ||
+    fail "local installer returned success without an executable player"
+  before="$(shasum -a 256 "$source_executable" | awk '{print $1}')"
+  after="$(shasum -a 256 "$installed_executable" | awk '{print $1}')"
+  [[ "$before" = "$after" ]] ||
+    fail "installed product executable differs from the verified candidate"
+  for notice in \
+    Nesturbator/LICENSE \
+    Nesturbator/THIRD-PARTY-NOTICES.md \
+    Nesturbator/DABG-ZLIB-LICENSE.txt; do
+    cmp -s "$candidate/Contents/Resources/Notices/$notice" \
+      "$target/Contents/Resources/Notices/$notice" ||
+      fail "installed upstream notice differs from the verified candidate"
+  done
+  /usr/bin/codesign --verify --deep --strict "$target" >/dev/null 2>&1 ||
+    fail "installed app signature verification failed"
+  printf '%s\n' 'experimental_install_identity: executable=match notices=match signature=pass result=pass'
+}
+
 build_player() {
+  if [[ "${LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES:-}" = 1 ]]; then
+    build_experimental_nes_player
+    return
+  fi
+  [[ "$(uname -s)" = Darwin && "$(uname -m)" = arm64 ]] ||
+    fail "the canonical native player build requires macOS arm64"
   command -v cmake >/dev/null 2>&1 || fail "cmake is unavailable"
   command -v ctest >/dev/null 2>&1 || fail "ctest is unavailable"
   command -v xcrun >/dev/null 2>&1 || fail "xcrun is unavailable"
@@ -113,19 +425,22 @@ build_player() {
     -DBUILD_TESTING=ON \
     -DLIBFUTURO_ENABLE_MUHTARI=ON \
     -DLIBFUTURO_MUHTARI_API_REVISION=7 \
-    -DLIBFUTURO_ENABLE_GABBABOY=OFF
+    -DLIBFUTURO_ENABLE_GABBABOY=ON
   grep -Fqx 'LIBFUTURO_ENABLE_MUHTARI:BOOL=ON' "$SDK_BUILD/CMakeCache.txt" ||
     fail "the SDK build did not enable the Muhtari profile"
   grep -Fqx 'LIBFUTURO_MUHTARI_API_REVISION:STRING=7' \
     "$SDK_BUILD/CMakeCache.txt" ||
     fail "the SDK build did not select Muhtari API 7"
-  grep -Fqx 'LIBFUTURO_ENABLE_GABBABOY:BOOL=OFF' \
+  grep -Fqx 'LIBFUTURO_ENABLE_GABBABOY:BOOL=ON' \
     "$SDK_BUILD/CMakeCache.txt" ||
-    fail "the SDK build unexpectedly enabled GabbaBoy"
-  cmake --build "$SDK_BUILD" --target libfuturo muhtari_session --parallel 2
+    fail "the SDK build did not enable the selected GabbaBoy profile"
+  cmake --build "$SDK_BUILD" --target libfuturo muhtari_session \
+    gabbaboy_source_consumer --parallel 2
   cmake --install "$SDK_BUILD" --prefix "$PRODUCT_PREFIX"
 
-  local fixture fixture_log fixture_bytes fixture_digest
+  local fixture fixture_log fixture_bytes fixture_digest dmg_fixture
+  local dmg_fixture_log dmg_fixture_digest cgb_fixture stop_fixture
+  local dmg_audio_fixture
   fixture="$HOST_BUILD/muhtari-diagnostic.a78"
   fixture_log="$HOST_BUILD/muhtari-fixture-generation.log"
   mkdir -p "$HOST_BUILD"
@@ -139,6 +454,30 @@ build_player() {
   [[ "$fixture_digest" = "$FIXTURE_SHA256" ]] ||
     fail "generated diagnostic digest does not match the checked source fixture"
 
+  dmg_fixture="$HOST_BUILD/dmg-mbc1-battery.gb"
+  dmg_fixture_log="$HOST_BUILD/dmg-fixture-generation.log"
+  cgb_fixture="$HOST_BUILD/dmg-cgb-only-negative.gb"
+  stop_fixture="$HOST_BUILD/dmg-stop-wake.gb"
+  dmg_audio_fixture="$HOST_BUILD/dmg-audio-diagnostic.gb"
+  "$SDK_BUILD/gabbaboy_source_consumer" --emit-battery-fixture \
+    "$dmg_fixture" > "$dmg_fixture_log"
+  grep -Fqx \
+    'gabbaboy_source_battery_fixture: bytes=32768 result=pass' \
+    "$dmg_fixture_log" || fail "generated DMG fixture provenance is invalid"
+  dmg_fixture_bytes="$(wc -c < "$dmg_fixture" | tr -d '[:space:]')"
+  dmg_fixture_digest="$(shasum -a 256 "$dmg_fixture" | awk '{print $1}')"
+  [[ "$dmg_fixture_bytes" = 32768 &&
+     "$dmg_fixture_digest" = "$DMG_FIXTURE_SHA256" ]] ||
+    fail "generated DMG fixture differs from the selected Phase 4 evidence"
+  python3 -c 'import pathlib, sys; source = bytearray(pathlib.Path(sys.argv[1]).read_bytes()); assert len(source) == 32768; source[0x143] = 0xC0; checksum = 0
+for value in source[0x134:0x14D]: checksum = (checksum - value - 1) & 0xFF
+source[0x14D] = checksum; pathlib.Path(sys.argv[2]).write_bytes(source)' \
+    "$dmg_fixture" "$cgb_fixture"
+  python3 -c 'import pathlib, sys; data = pathlib.Path(sys.argv[1]).read_bytes(); assert len(data) == 32768 and data[0x143] == 0xC0; checksum = 0
+for value in data[0x134:0x14D]: checksum = (checksum - value - 1) & 0xFF
+assert data[0x14D] == checksum' "$cgb_fixture" ||
+    fail "generated CGB-only negative fixture is invalid"
+
   cmake -S "$ROOT_DIR/src/macos-host" -B "$PRODUCT_ONLY_BUILD" \
     -DLF_MACOS_HOST_INSTALL_PREFIX="$PRODUCT_PREFIX" \
     -DCMAKE_PREFIX_PATH="$PRODUCT_PREFIX" \
@@ -146,9 +485,10 @@ build_player() {
     -DCMAKE_OBJC_COMPILER="$clang_path" \
     -DCMAKE_OSX_SYSROOT="$sdk_path" \
     -DBUILD_TESTING=OFF \
+    -DLF_HOST_DUAL_PROFILE=ON \
     -DCMAKE_BUILD_TYPE=Debug \
     -DCMAKE_OSX_ARCHITECTURES=arm64
-  cmake --build "$PRODUCT_ONLY_BUILD" --target libfuturo_player --parallel 2
+  cmake --build "$PRODUCT_ONLY_BUILD" --target sign_libfuturo_player --parallel 2
   if grep -Eq '^(MUHTARI_FIXTURE_PATH|MUHTARI_ORACLE_INCLUDE_DIR):' \
       "$PRODUCT_ONLY_BUILD/CMakeCache.txt"; then
     fail "product-only configuration unexpectedly depends on test fixture inputs"
@@ -159,6 +499,11 @@ build_player() {
     -DLF_MACOS_HOST_PROJECT_ROOT="$ROOT_DIR" \
     -DEXPECTED_INSTALL_PREFIX="$PRODUCT_PREFIX" \
     -DMUHTARI_FIXTURE_PATH="$fixture" \
+    -DDMG_FIXTURE_PATH="$dmg_fixture" \
+    -DDMG_STOP_FIXTURE_PATH="$stop_fixture" \
+    -DDMG_CGB_ONLY_FIXTURE_PATH="$cgb_fixture" \
+    -DDMG_AUDIO_FIXTURE_PATH="$dmg_audio_fixture" \
+    -DLF_HOST_DUAL_PROFILE=ON \
     -DMUHTARI_ORACLE_INCLUDE_DIR="$ROOT_DIR/tests/installed-consumer" \
     -DCMAKE_PREFIX_PATH="$PRODUCT_PREFIX" \
     -DCMAKE_C_COMPILER="$clang_path" \
@@ -167,6 +512,19 @@ build_player() {
     -DCMAKE_BUILD_TYPE=Debug \
     -DCMAKE_OSX_ARCHITECTURES=arm64
   cmake --build "$HOST_BUILD" --parallel 2
+
+  "$HOST_BUILD/host_tracer" --emit-dmg-stop-fixture "$stop_fixture" \
+    > "$HOST_BUILD/dmg-stop-fixture-generation.log"
+  grep -Fqx \
+    'host_dmg_fixture: kind=stop-wake bytes=32768 output=build-only result=pass' \
+    "$HOST_BUILD/dmg-stop-fixture-generation.log" ||
+    fail "generated STOP/wake fixture provenance is invalid"
+  "$HOST_BUILD/host_tracer" --emit-dmg-audio-fixture "$dmg_audio_fixture" \
+    > "$HOST_BUILD/dmg-audio-fixture-generation.log"
+  grep -Fqx \
+    'host_dmg_fixture: kind=audio bytes=32768 output=build-only result=pass' \
+    "$HOST_BUILD/dmg-audio-fixture-generation.log" ||
+    fail "generated DMG audio fixture provenance is invalid"
 
   local app_bundle
   app_bundle="$HOST_BUILD/libfuturo_player.app"
@@ -177,12 +535,297 @@ build_player() {
     fail "Muhtari license is missing from the product bundle"
   [[ -f "$app_bundle/Contents/Resources/Notices/Muhtari/THIRD-PARTY-NOTICES.md" ]] ||
     fail "Muhtari third-party notices are missing from the product bundle"
+  [[ -f "$app_bundle/Contents/Resources/Notices/GabbaBoy/LICENSE" ]] ||
+    fail "GabbaBoy license is missing from the product bundle"
+  [[ -f "$app_bundle/Contents/Resources/Notices/GabbaBoy/THIRD_PARTY_NOTICES.md" ]] ||
+    fail "GabbaBoy third-party notices are missing from the product bundle"
   [[ -f "$app_bundle/Contents/Resources/Notices/MUHTARI-PALETTE-NOTICES.md" ]] ||
     fail "palette provenance notice is missing from the product bundle"
   if find "$app_bundle" -type f -name '*.a78' -print -quit | grep -q .; then
     fail "generated or user A78 content entered the product bundle"
   fi
+  "$ROOT_DIR/scripts/install-macos-player-local.sh"
   printf '%s\n' 'macos_player_build: product-only=pass installed-consumer=pass notices=pass content-free=pass'
+}
+
+configure_experimental_nes_product() {
+  local build_dir=$1 prefix=$2 clang_path=$3 sdk_path=$4
+  cmake -S "$ROOT_DIR/src/macos-host" -B "$build_dir" \
+    -DLF_MACOS_HOST_INSTALL_PREFIX="$prefix" \
+    -DCMAKE_PREFIX_PATH="$prefix" \
+    -DCMAKE_C_COMPILER="$clang_path" -DCMAKE_OBJC_COMPILER="$clang_path" \
+    -DCMAKE_OSX_SYSROOT="$sdk_path" -DBUILD_TESTING=OFF \
+    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+    -DLF_HOST_DUAL_PROFILE=ON -DLF_HOST_EXPERIMENTAL_NES=ON \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
+}
+
+verify_experimental_notice_rebuild() {
+  local clang_path=$1 sdk_path=$2
+  local prefix="$NES_PACKAGE_SCRATCH_DIR/notice-signing-prefix"
+  local build_dir="$NES_PACKAGE_SCRATCH_DIR/notice-signing-build"
+  local notice_directory="$prefix/share/licenses/nesturbator"
+  local app="$build_dir/libfuturo_player.app"
+  local bundled_notices="$app/Contents/Resources/Notices/Nesturbator"
+  local log="$NES_PACKAGE_SCRATCH_DIR/notice-signing.log"
+  local notice
+  cp -R "$NES_PRODUCT_PREFIX" "$prefix"
+  configure_experimental_nes_product "$build_dir" "$prefix" "$clang_path" "$sdk_path"
+  cmake --build "$build_dir" --target sign_libfuturo_player --parallel 2
+  /usr/bin/codesign --verify --deep --strict "$app"
+  for notice in LICENSE THIRD-PARTY-NOTICES.md DABG-ZLIB-LICENSE.txt; do
+    # Ensure the edit is newer even with build tools using whole-second times.
+    touch -t 200001010000 "$bundled_notices/$notice"
+    printf '\nmutation control\n' >> "$notice_directory/$notice"
+    if cmake --build "$build_dir" --target sign_libfuturo_player --parallel 2 > "$log" 2>&1; then
+      fail "the signing target accepted the altered Nesturbator $notice"
+    fi
+    tr '\r\n' '  ' < "$log" | tr -s ' ' | \
+      grep -F "Nesturbator bundled notice does not match receipt-bound hash: $notice" >/dev/null || {
+      cat "$log" >&2
+      fail "the signing target failed before checking the altered Nesturbator $notice"
+    }
+    cmp -s "$notice_directory/$notice" "$bundled_notices/$notice" ||
+      fail "the control did not copy the changed Nesturbator $notice into the bundle"
+    if /usr/bin/codesign --verify --deep --strict "$app" > /dev/null 2>&1; then
+      fail "the changed Nesturbator $notice has a valid bundle signature"
+    fi
+    cp "$NES_PRODUCT_PREFIX/share/licenses/nesturbator/$notice" "$notice_directory/$notice"
+    # Force the next build to copy the restored resource even if the original
+    # source timestamp is older than the destination in the bundle.
+    rm "$bundled_notices/$notice"
+  done
+  cmake --build "$build_dir" --target sign_libfuturo_player --parallel 2
+  /usr/bin/codesign --verify --deep --strict "$app"
+  printf '%s\n' 'experimental_notice_rebuild: mutated=three-refused restored=signature-valid result=pass'
+}
+
+build_experimental_nes_player() {
+  [[ "$(uname -s)" = Darwin && "$(uname -m)" = arm64 ]] ||
+    fail "the experimental player build requires native macOS arm64"
+  command -v cmake >/dev/null 2>&1 || fail "cmake is unavailable"
+  command -v ctest >/dev/null 2>&1 || fail "ctest is unavailable"
+  command -v xcrun >/dev/null 2>&1 || fail "xcrun is unavailable"
+  command -v curl >/dev/null 2>&1 || fail "curl is unavailable"
+  local clang_path sdk_path archive_name archive_sha archive_url archive
+  local receipt_name receipt_sha receipt_url receipt archive_source receipt_source
+  local archive_bytes=126686 receipt_bytes=77596
+  local fixture fixture_log fixture_digest dmg_fixture dmg_log cgb_fixture
+  local stop_fixture audio_fixture consumer_build app_bundle product_only_app resolved
+  local consumer_log package_smoke_log boundary_log product_launch_log
+  clang_path="$(xcrun --find clang)"
+  sdk_path="$(xcrun --show-sdk-path)"
+  [[ -x "$clang_path" && -d "$sdk_path" ]] ||
+    fail "the selected Apple clang or macOS SDK is unavailable"
+  archive_name='nesturbator-0.1.20-library-macos-arm64.zip'
+  archive_sha='a9d148778738d3946b03d9bfbfa3942ec456df709e4ce5c0607d87216994194f'
+  archive_url="https://github.com/szTheory/nesturbator/releases/download/v0.1.20/${archive_name}"
+  receipt_name='provider-ntsc-release.json'
+  receipt_sha='1cc746f36378156af9a089072b8bf90c4846c04b8f77ac19dea926f0bedd8a66'
+  receipt_url='https://github.com/szTheory/nesturbator/releases/download/v0.1.20/provider-ntsc-release.json'
+  NES_PACKAGE_SCRATCH_DIR="$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-nes.XXXXXX")" ||
+    fail "could not create task-owned package scratch"
+  trap 'if [[ -n "${NES_PACKAGE_SCRATCH_DIR:-}" ]]; then rm -rf -- "$NES_PACKAGE_SCRATCH_DIR"; fi' EXIT
+  bash -n "$ROOT_DIR/scripts/check-macos-player.sh" ||
+    fail "the canonical player build script does not parse"
+  PYTHONPYCACHEPREFIX="$NES_PACKAGE_SCRATCH_DIR/python-cache" \
+    python3 -m py_compile "$ROOT_DIR/tests/installed-macos-host/check-product-boundary.py" ||
+    fail "the product-boundary checker does not parse"
+  check_docs
+  printf '%s\n' 'experimental_preflight: syntax=pass product-documentation=pass'
+  archive="$NES_PACKAGE_SCRATCH_DIR/$archive_name"
+  receipt="$NES_PACKAGE_SCRATCH_DIR/$receipt_name"
+  archive_source="${LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE:-}"
+  receipt_source="${LIBFUTURO_NESTURBATOR_PACKAGE_RECEIPT:-}"
+  if [[ -n "$archive_source" || -n "$receipt_source" ]]; then
+    [[ -n "$archive_source" && -n "$receipt_source" ]] ||
+      fail "both exact Nesturbator package inputs must be supplied together"
+    lf_acquire_nesturbator_asset local "$archive_source" "$archive" "$archive_bytes" archive ||
+      fail "could not copy the exact Nesturbator archive into task scratch"
+    lf_acquire_nesturbator_asset local "$receipt_source" "$receipt" "$receipt_bytes" receipt ||
+      fail "could not copy the exact Nesturbator receipt into task scratch"
+  else
+    lf_acquire_nesturbator_asset download "$archive_url" "$archive" "$archive_bytes" archive
+    lf_acquire_nesturbator_asset download "$receipt_url" "$receipt" "$receipt_bytes" receipt
+  fi
+  [[ "$(wc -c < "$archive" | tr -d '[:space:]')" = "$archive_bytes" &&
+     "$(shasum -a 256 "$archive" | awk '{print $1}')" = "$archive_sha" ]] ||
+    fail "the Nesturbator archive size or digest differs from the approved pin"
+  [[ "$(wc -c < "$receipt" | tr -d '[:space:]')" = "$receipt_bytes" &&
+     "$(shasum -a 256 "$receipt" | awk '{print $1}')" = "$receipt_sha" ]] ||
+    fail "the Nesturbator receipt size or digest differs from the approved pin"
+
+  prepare_dedicated_build "$NES_SDK_BUILD" no
+  prepare_dedicated_build "$NES_PRODUCT_ONLY_BUILD" yes
+  prepare_dedicated_build "$NES_HOST_BUILD" yes
+  case "$NES_SDK_BUILD" in
+    "$ROOT_DIR"/build/macos-player-nes-sdk) ;;
+    *) fail "refusing to clear package scratch outside the experimental SDK build directory" ;;
+  esac
+  if [[ -L "$NES_SDK_BUILD/_libfuturo_nesturbator_v0.1.20" ||
+        -L "$NES_SDK_BUILD/$archive_name" ]]; then
+    fail "refusing to clear symlinked experimental package scratch"
+  fi
+  rm -rf -- "$NES_SDK_BUILD/_libfuturo_nesturbator_v0.1.20"
+  rm -f -- "$NES_SDK_BUILD/$archive_name" \
+    "$NES_SDK_BUILD/provider-ntsc-release.json"
+  case "$NES_PRODUCT_PREFIX" in
+    "$ROOT_DIR"/build/macos-player-nes-prefix) rm -rf "$NES_PRODUCT_PREFIX" ;;
+    *) fail "refusing to reset a prefix outside the experimental player build tree" ;;
+  esac
+  cmake -S "$ROOT_DIR" -B "$NES_SDK_BUILD" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_COMPILER="$clang_path" \
+    -DCMAKE_OSX_ARCHITECTURES=arm64 \
+    -DCMAKE_OSX_SYSROOT="$sdk_path" \
+    -DBUILD_TESTING=OFF \
+    -DLIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE=ON \
+    -DLIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE="$archive" \
+    -DLIBFUTURO_NESTURBATOR_PACKAGE_RECEIPT="$receipt" \
+    -DLIBFUTURO_ENABLE_MUHTARI=ON \
+    -DLIBFUTURO_MUHTARI_API_REVISION=7 \
+    -DLIBFUTURO_ENABLE_GABBABOY=ON
+  grep -Fqx 'LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE:BOOL=ON' "$NES_SDK_BUILD/CMakeCache.txt" ||
+    fail "the combined SDK did not enable the exact experimental package mode"
+  cmake --build "$NES_SDK_BUILD" --target libfuturo muhtari_session \
+    gabbaboy_source_consumer --parallel 2
+  cmake --install "$NES_SDK_BUILD" --prefix "$NES_PRODUCT_PREFIX"
+  for notice in LICENSE THIRD-PARTY-NOTICES.md DABG-ZLIB-LICENSE.txt; do
+    installed_notice="$NES_PRODUCT_PREFIX/share/licenses/nesturbator/$notice"
+    [[ -f "$installed_notice" && ! -L "$installed_notice" ]] ||
+      fail "a required Nesturbator package notice is missing or symlinked"
+    # Archive timestamps can predate an older app bundle. Make CMake refresh
+    # those exact package resources before the product is re-signed.
+    touch "$installed_notice"
+  done
+
+  mkdir -p "$NES_HOST_BUILD"
+  fixture="$NES_HOST_BUILD/muhtari-diagnostic.a78"
+  fixture_log="$NES_HOST_BUILD/muhtari-fixture-generation.log"
+  "$NES_SDK_BUILD/muhtari_session" --emit-fixture "$fixture" > "$fixture_log"
+  grep -Fqx \
+    'muhtari_fixture: bytes=16512 source=project-authored-C-generator license=Apache-2.0 output=build-only result=pass' \
+    "$fixture_log" || fail "generated A78 fixture provenance is invalid"
+  fixture_digest="$(shasum -a 256 "$fixture" | awk '{print $1}')"
+  [[ "$fixture_digest" = "$FIXTURE_SHA256" ]] ||
+    fail "generated A78 fixture differs from the selected player evidence"
+  dmg_fixture="$NES_HOST_BUILD/dmg-mbc1-battery.gb"
+  dmg_log="$NES_HOST_BUILD/dmg-fixture-generation.log"
+  cgb_fixture="$NES_HOST_BUILD/dmg-cgb-only-negative.gb"
+  stop_fixture="$NES_HOST_BUILD/dmg-stop-wake.gb"
+  audio_fixture="$NES_HOST_BUILD/dmg-audio-diagnostic.gb"
+  "$NES_SDK_BUILD/gabbaboy_source_consumer" --emit-battery-fixture \
+    "$dmg_fixture" > "$dmg_log"
+  grep -Fqx \
+    'gabbaboy_source_battery_fixture: bytes=32768 result=pass' "$dmg_log" ||
+    fail "generated DMG fixture provenance is invalid"
+  python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); b=bytearray(p.read_bytes()); assert len(b)==32768; b[0x143]=0xC0; c=0
+for x in b[0x134:0x14D]: c=(c-x-1)&255
+b[0x14D]=c; pathlib.Path(sys.argv[2]).write_bytes(b)' "$dmg_fixture" "$cgb_fixture"
+
+  consumer_build="$NES_HOST_BUILD/nesturbator-fixture-emitter"
+  cmake -S "$ROOT_DIR/tests/installed-consumer/nesturbator-package" \
+    -B "$consumer_build" -DCMAKE_BUILD_TYPE=Release \
+    -Dlibfuturo_DIR="$NES_PRODUCT_PREFIX/lib/cmake/libfuturo" \
+    -DCMAKE_PREFIX_PATH="$NES_PRODUCT_PREFIX" \
+    -DCMAKE_C_COMPILER="$clang_path" -DCMAKE_OSX_SYSROOT="$sdk_path" \
+    -DCMAKE_OSX_ARCHITECTURES=arm64
+  cmake --build "$consumer_build" --target nesturbator_package_consumer --parallel 2
+  resolved="$consumer_build/resolved-targets.txt"
+  grep -Fqx 'nesturbator_archive=lib/libnesturbator.a' "$resolved" ||
+    fail "the installed public consumer did not resolve the colocated provider archive"
+  consumer_log="$NES_PACKAGE_SCRATCH_DIR/consumer-run.log"
+  "$consumer_build/nesturbator_package_consumer" > "$consumer_log" ||
+    fail "the installed public Nesturbator consumer failed"
+  grep -Fq 'nesturbator_public_consumer: route=installed-prefix result=pass' \
+    "$consumer_log" || fail "the installed consumer success result is missing"
+  configure_experimental_nes_product "$NES_PRODUCT_ONLY_BUILD" "$NES_PRODUCT_PREFIX" \
+    "$clang_path" "$sdk_path"
+  cmake --build "$NES_PRODUCT_ONLY_BUILD" --target sign_libfuturo_player --parallel 2
+  verify_experimental_notice_rebuild "$clang_path" "$sdk_path"
+  if grep -Eq '^(MUHTARI_FIXTURE_PATH|MUHTARI_ORACLE_INCLUDE_DIR):' \
+      "$NES_PRODUCT_ONLY_BUILD/CMakeCache.txt"; then
+    fail "product-only configuration unexpectedly depends on test fixtures"
+  fi
+
+  cmake -S "$ROOT_DIR/tests/installed-macos-host" -B "$NES_HOST_BUILD" \
+    -DLF_MACOS_HOST_SOURCE_ROOT="$ROOT_DIR/src/macos-host" \
+    -DLF_MACOS_HOST_PROJECT_ROOT="$ROOT_DIR" \
+    -DEXPECTED_INSTALL_PREFIX="$NES_PRODUCT_PREFIX" \
+    -DMUHTARI_FIXTURE_PATH="$fixture" -DDMG_FIXTURE_PATH="$dmg_fixture" \
+    -DDMG_STOP_FIXTURE_PATH="$stop_fixture" \
+    -DDMG_CGB_ONLY_FIXTURE_PATH="$cgb_fixture" \
+    -DDMG_AUDIO_FIXTURE_PATH="$audio_fixture" \
+    -DMUHTARI_ORACLE_INCLUDE_DIR="$ROOT_DIR/tests/installed-consumer" \
+    -DLF_HOST_DUAL_PROFILE=ON -DLF_HOST_EXPERIMENTAL_NES=ON \
+    -DCMAKE_PREFIX_PATH="$NES_PRODUCT_PREFIX" \
+    -DCMAKE_C_COMPILER="$clang_path" -DCMAKE_OBJC_COMPILER="$clang_path" \
+    -DCMAKE_OSX_SYSROOT="$sdk_path" -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_OSX_ARCHITECTURES=arm64
+  cmake --build "$NES_HOST_BUILD" --parallel 2
+  "$NES_HOST_BUILD/host_tracer" --emit-dmg-stop-fixture "$stop_fixture" \
+    > "$NES_HOST_BUILD/dmg-stop-fixture-generation.log"
+  "$NES_HOST_BUILD/host_tracer" --emit-dmg-audio-fixture "$audio_fixture" \
+    > "$NES_HOST_BUILD/dmg-audio-fixture-generation.log"
+
+  app_bundle="$NES_HOST_BUILD/libfuturo_player.app"
+  [[ -d "$app_bundle" ]] || fail "experimental player bundle was not built"
+  product_only_app="$NES_PRODUCT_ONLY_BUILD/libfuturo_player.app"
+  [[ -d "$product_only_app" ]] || fail "the product-only experimental bundle is missing"
+  [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
+      "$product_only_app/Contents/Info.plist" 2>/dev/null)" = \
+      "org.libfuturo.player" ]] || fail "the experimental product bundle identity is invalid"
+  [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' \
+      "$product_only_app/Contents/Info.plist" 2>/dev/null)" = \
+      "libfuturo_player" ]] || fail "the experimental product executable identity is invalid"
+  /usr/bin/codesign --verify --deep --strict "$product_only_app" >/dev/null 2>&1 ||
+    fail "the experimental product-only signature is invalid"
+  for notice in \
+    LICENSE \
+    THIRD-PARTY-NOTICES.md \
+    DABG-ZLIB-LICENSE.txt; do
+    source_notice="$NES_PRODUCT_PREFIX/share/licenses/nesturbator/$notice"
+    [[ -s "$source_notice" ]] || fail "a required Nesturbator package notice is missing"
+    cmp -s "$source_notice" \
+      "$product_only_app/Contents/Resources/Notices/Nesturbator/$notice" ||
+      fail "a Nesturbator product notice differs byte-for-byte from the package"
+  done
+  if find "$product_only_app" -type f \( -name '*.nes' -o -name '*.a78' \
+      -o -name '*.gb' -o -name '*.gbc' -o -name '*.rom' \) -print -quit | grep -q .; then
+    fail "generated or user game content entered the experimental product bundle"
+  fi
+  boundary_log="$NES_PACKAGE_SCRATCH_DIR/product-only-boundary.log"
+  python3 "$ROOT_DIR/tests/installed-macos-host/check-product-boundary.py" \
+    --profile nes-experimental --bundle "$product_only_app" \
+    --compile-commands "$NES_PRODUCT_ONLY_BUILD/compile_commands.json" \
+    --product-only > "$boundary_log" || {
+      /bin/cat "$boundary_log" >&2
+      fail "the product-only experimental bundle failed its boundary review"
+    }
+  grep -Fq 'product_bundle_boundary: profile=nes-experimental identity=org.libfuturo.player notices=complete test-surface=absent compile-boundary=pass result=pass' \
+    "$boundary_log" || fail "the product-only boundary success marker is missing"
+  "$NES_HOST_BUILD/product_app_supervisor" "$product_only_app" \
+    > "$NES_PACKAGE_SCRATCH_DIR/product-only-launch.log" 2>&1 ||
+    fail "the signed product-only player failed its bounded picker launch and clean termination"
+  grep -Fq 'product_app_supervisor: profile=api7 identity=org.libfuturo.player picker=visible termination=clean result=pass' \
+    "$NES_PACKAGE_SCRATCH_DIR/product-only-launch.log" ||
+    fail "the exact product-only launch success marker is missing"
+  python3 "$ROOT_DIR/tests/installed-macos-host/check-product-boundary.py" \
+    --profile nes-experimental --bundle "$product_only_app" \
+    --compile-commands "$NES_PRODUCT_ONLY_BUILD/compile_commands.json" \
+    --product-only --controls --supervisor "$NES_HOST_BUILD/product_app_supervisor" \
+    --product-executable "$product_only_app/Contents/MacOS/libfuturo_player" \
+    > "$NES_PACKAGE_SCRATCH_DIR/product-only-controls.log" 2>&1 || {
+      /bin/cat "$NES_PACKAGE_SCRATCH_DIR/product-only-controls.log" >&2
+      fail "the product-only argument and contamination controls failed"
+    }
+
+  ctest --test-dir "$NES_HOST_BUILD" --no-tests=error --output-on-failure
+  verify_experimental_installer_staging "$product_only_app"
+  # The separate package verifier moves the prefix and denies access to the original paths.
+  printf '%s\n' 'macos_player_nes_relocation_evidence: .planning/workstreams/macos-player/phases/12-experimental-nes-playback-in-the-macos-player/evidence/nesturbator-v0120-consumer.json'
+  printf '%s\n' 'macos_player_experimental_nes: package=v0.1.20 source=939bfbed1c72586fa101959794b60039f31754e8 profile=nesturbator-ntsc-v1 receipt=verified installed-prefix-consumer=pass product-only=pass controls=pass notices=exact content-free=pass tests=pass installer-staging=pass'
+  run_experimental_local_install
 }
 
 if [[ $# -lt 1 ]]; then
@@ -198,6 +841,8 @@ case "$mode" in
     build_player
     ;;
   --package)
+    [[ "${LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES:-}" != 1 ]] ||
+      fail "release packaging is unavailable in experimental NES mode"
     [[ $# -eq 0 || ( $# -eq 1 && "$1" = --skip-launch ) ]] || { usage >&2; exit 2; }
     [[ -d "$PRODUCT_ONLY_BUILD/libfuturo_player.app" ]] ||
       fail "product app is unavailable; run --build first"
@@ -207,8 +852,12 @@ case "$mode" in
     ;;
   --tests)
     [[ $# -eq 1 && -n "$1" ]] || { usage >&2; exit 2; }
-    [[ -d "$HOST_BUILD" ]] || fail "build output is unavailable; run --build first"
-    ctest --test-dir "$HOST_BUILD" --no-tests=error \
+    selected_host_build="$HOST_BUILD"
+    if [[ "${LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES:-}" = 1 ]]; then
+      selected_host_build="$NES_HOST_BUILD"
+    fi
+    [[ -d "$selected_host_build" ]] || fail "build output is unavailable; run --build first"
+    ctest --test-dir "$selected_host_build" --no-tests=error \
       -R "$1" --output-on-failure
     ;;
   --docs)

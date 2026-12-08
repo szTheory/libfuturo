@@ -28,7 +28,7 @@ enum {
 
 static const char k_profile_id[] = "nesturbator-ntsc-v1";
 static const char k_core_build_id[] =
-    "nesturbator-9bc313fcf4e128fb1655ec2d68759f0f33a82734";
+    "nesturbator-939bfbed1c72586fa101959794b60039f31754e8";
 static const uint8_t k_neutral_rgb[3] = {0xBAU, 0x31U, 0x00U};
 static const uint8_t k_pressed_rgb[3] = {0x69U, 0x0AU, 0x00U};
 
@@ -384,7 +384,7 @@ cleanup:
     result = fail("success-before-destroy");
   }
   if (result == 0) {
-    (void)puts("nesturbator_public_consumer: route=moved-prefix result=pass");
+    (void)puts("nesturbator_public_consumer: route=installed-prefix result=pass");
   }
   return result;
 }

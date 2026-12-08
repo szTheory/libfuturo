@@ -1,15 +1,43 @@
 #!/bin/sh
 set -eu
 
-if [ "$#" -ne 3 ]; then
-  echo "native host smoke: expected app bundle, fixture path, and supervisor path" >&2
+SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+if [ "${1:-}" = "--test-failed-nes-fixture-cleanup" ]; then
+  exec /bin/sh "$SCRIPT_DIR/test-native-smoke-cleanup.sh"
+fi
+
+if [ "$#" -lt 3 ] || [ "$#" -gt 6 ]; then
+  echo "native host smoke: expected app bundle, fixture path, supervisor path, and optional mode inputs" >&2
   exit 2
 fi
 
 APP_BUNDLE=$1
 CONTENT_PATH=$2
 SUPERVISOR=$3
-SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
+PROFILE=${4:-ntsc}
+case "$PROFILE" in
+  ntsc|pal)
+    [ "$#" -le 4 ] || { echo "native host smoke: legacy mode accepts at most four arguments" >&2; exit 2; }
+    ;;
+  profile-player)
+    [ "$#" -eq 6 ] || { echo "native host smoke: profile-player requires DMG and CGB-only fixture paths" >&2; exit 2; }
+    DMG_FIXTURE=$5
+    CGB_ONLY_FIXTURE=$6
+    ;;
+  nes-playback|nes-interaction)
+    [ "$#" -eq 4 ] || { echo "native host smoke: $PROFILE requires the build-only Nesturbator fixture emitter" >&2; exit 2; }
+    NES_FIXTURE_EMITTER=$CONTENT_PATH
+    [ -x "$NES_FIXTURE_EMITTER" ] || { echo 'native host smoke: Nesturbator fixture emitter is missing or not executable' >&2; exit 2; }
+    ;;
+  full-screen-a78|full-screen-dmg|full-screen-nes)
+    [ "$#" -eq 4 ] || { echo "native host smoke: full-screen mode accepts exactly four arguments" >&2; exit 2; }
+    if [ "$PROFILE" = full-screen-nes ]; then
+      NES_FIXTURE_EMITTER=$CONTENT_PATH
+      [ -x "$NES_FIXTURE_EMITTER" ] || { echo 'native host smoke: Nesturbator fixture emitter is missing or not executable' >&2; exit 2; }
+    fi
+    ;;
+  *) echo "native host smoke: unsupported mode: $PROFILE" >&2; exit 2 ;;
+esac
 . "$SCRIPT_DIR/native-smoke-cleanup.sh"
 if [ ! -d "$APP_BUNDLE" ]; then
   echo "native host smoke: app bundle is missing: $APP_BUNDLE" >&2
@@ -25,9 +53,7 @@ RESULT_FILE=$SCRATCH/result.txt
 PROGRESS_FILE=$RESULT_FILE.progress
 SUPERVISOR_CONTROL=$SCRATCH/supervisor-control
 SUPERVISOR_STATUS=$SCRATCH/supervisor-status
-# Keep a harness marker so early app exits are distinguishable from a
-# supervisor-only launch failure in hosted runner logs.
-printf 'native-smoke: app-launch-requested\n' > "$PROGRESS_FILE"
+NES_FIXTURE_DIR=$(native_smoke_nes_fixture_dir "$SCRATCH")
 SUPERVISOR_PID=
 SUPERVISOR_SEQUENCE=0
 test_app_is_running() {
@@ -145,6 +171,10 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# Keep a harness marker so early app exits are distinguishable from a
+# supervisor-only launch failure in hosted runner logs.
+printf 'native-smoke: app-launch-requested\n' > "$PROGRESS_FILE"
+
 if ! /bin/sh "$SCRIPT_DIR/native-app-bundle-preflight.sh" \
     "$APP_BUNDLE" "$SCRATCH/bundle-preflight.txt"; then
   echo 'native host smoke: app bundle failed its no-launch preflight' >&2
@@ -152,19 +182,86 @@ if ! /bin/sh "$SCRIPT_DIR/native-app-bundle-preflight.sh" \
   exit 1
 fi
 
-/bin/sh "$SCRIPT_DIR/test-native-smoke-cleanup.sh"
+/bin/sh "$SCRIPT_DIR/test-native-smoke-cleanup.sh" --protocol-only
+
+if [ "$PROFILE" = nes-playback ] || [ "$PROFILE" = nes-interaction ] ||
+   [ "$PROFILE" = full-screen-nes ]; then
+  /bin/mkdir -p "$NES_FIXTURE_DIR"
+  if [ "$PROFILE" = full-screen-nes ]; then
+    NES_VALID_FIXTURE=$NES_FIXTURE_DIR/generated-nesturbator-fixture-with-long-basename-for-full-screen-layout-check.nes
+  else
+    NES_VALID_FIXTURE=$NES_FIXTURE_DIR/nesturbator-generated-nrom-picker-fixture.nes
+  fi
+  NES_MALFORMED_FIXTURE=$NES_FIXTURE_DIR/malformed.nes
+  NES_UNSUPPORTED_FIXTURE=$NES_FIXTURE_DIR/unsupported-mapper.nes
+  NES_OVERSIZED_FIXTURE=$NES_FIXTURE_DIR/oversized.nes
+  NES_PROFILE_MISMATCH_FIXTURE=$NES_FIXTURE_DIR/profile-mismatch.nes
+  "$NES_FIXTURE_EMITTER" --emit-nrom-file "$NES_VALID_FIXTURE" >/dev/null
+  /usr/bin/printf 'not an NES image\n' > "$NES_MALFORMED_FIXTURE"
+  /usr/bin/python3 -c 'import pathlib, sys; p=pathlib.Path(sys.argv[1]); data=bytearray(16 + 16384 + 8192); data[:4]=b"NES\x1a"; data[4]=1; data[6]=0x10; p.write_bytes(data); q=pathlib.Path(sys.argv[2]); q.write_bytes(b"NES\x1a" + bytes(12)); q.open("r+b").truncate(67108865)' "$NES_UNSUPPORTED_FIXTURE" "$NES_OVERSIZED_FIXTURE"
+  /bin/cp "$NES_VALID_FIXTURE" "$NES_PROFILE_MISMATCH_FIXTURE"
+fi
 
 /usr/bin/mkfifo "$SUPERVISOR_CONTROL"
 exec 3<> "$SUPERVISOR_CONTROL"
-"$SUPERVISOR" "$SUPERVISOR_STATUS" "$APP_BUNDLE" -- \
-  --content "$CONTENT_PATH" \
-  --test-production-view \
-  --test-close-after-presentations 2 \
-  --test-result-file "$RESULT_FILE" <&3 &
-SUPERVISOR_PID=$!
+launch_app() {
+  "$SUPERVISOR" "$SUPERVISOR_STATUS" "$APP_BUNDLE" -- "$@" <&3 &
+  SUPERVISOR_PID=$!
+}
+case "$PROFILE" in
+  profile-player)
+    launch_app --test-profile-player "$DMG_FIXTURE" "$CGB_ONLY_FIXTURE" \
+      "$CONTENT_PATH" --test-close-after-presentations 2 \
+      --test-result-file "$RESULT_FILE"
+    EXPECTED='installed_macos_host: profile-player=picker,cgb-retry,dmg,a78,dmg replacement-cancel=preserved controls=pass result=pass'
+    PRODUCTION_VIEW_EXPECTED=
+    ;;
+  nes-playback)
+    launch_app --test-nes-playback "$NES_VALID_FIXTURE" \
+      --test-close-after-presentations 2 --test-result-file "$RESULT_FILE"
+    EXPECTED='installed_macos_host: nes-playback=picker,experimental,oracle,pcm,neutral result=pass'
+    PRODUCTION_VIEW_EXPECTED='installed_macos_host: production-view=LFHostView profile=nesturbator-ntsc-v1 geometry=256:240 rgb24=public-api-oracle pcm=mono-s16-48000 audio=scheduled neutral=ba3100 controls=help,focus result=pass'
+    ;;
+  nes-interaction)
+    launch_app --test-nes-interaction "$NES_VALID_FIXTURE" \
+      "$NES_MALFORMED_FIXTURE" "$NES_UNSUPPORTED_FIXTURE" \
+      "$NES_OVERSIZED_FIXTURE" "$NES_PROFILE_MISMATCH_FIXTURE" \
+      --test-close-after-presentations 2 --test-result-file "$RESULT_FILE"
+    EXPECTED='installed_macos_host: nes-interaction=native-cancel,input-release,errors=4,retry,live-audio result=pass'
+    PRODUCTION_VIEW_EXPECTED='installed_macos_host: production-view=LFHostView profile=nesturbator-ntsc-v1 geometry=256:240 rgb24=public-api-oracle pcm=mono-s16-48000 audio=scheduled neutral=ba3100 controls=help,focus result=pass'
+    ;;
+  full-screen-a78|full-screen-dmg)
+    launch_app --content "$CONTENT_PATH" --test-player-full-screen \
+      --test-close-after-presentations 2 --test-result-file "$RESULT_FILE"
+    EXPECTED='installed_macos_host: full-screen=entered,exited session=preserved guest-advanced=pass result=pass'
+    PRODUCTION_VIEW_EXPECTED=
+    ;;
+  full-screen-nes)
+    launch_app --content "$NES_VALID_FIXTURE" --test-player-full-screen \
+      --test-close-after-presentations 2 --test-result-file "$RESULT_FILE"
+    EXPECTED='installed_macos_host: full-screen=entered,exited session=preserved guest-advanced=pass result=pass'
+    PRODUCTION_VIEW_EXPECTED=
+    ;;
+  *)
+    launch_app --content "$CONTENT_PATH" --test-production-view \
+      --test-close-after-presentations 2 --test-result-file "$RESULT_FILE"
+    ;;
+esac
 
-EXPECTED='installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass'
-PRODUCTION_VIEW_EXPECTED='installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass'
+if [ "$PROFILE" = profile-player ] ||
+   [ "$PROFILE" = nes-playback ] ||
+   [ "$PROFILE" = nes-interaction ] ||
+   [ "$PROFILE" = full-screen-a78 ] ||
+   [ "$PROFILE" = full-screen-dmg ] ||
+   [ "$PROFILE" = full-screen-nes ]; then
+  :
+elif [ "$PROFILE" = pal ]; then
+  EXPECTED='installed_macos_host: profile=muhtari-pal-v1 native-window=pass presentation=320x292 close=pass result=pass'
+  PRODUCTION_VIEW_EXPECTED='installed_macos_host: production-view=LFHostView profile=muhtari-pal-v1 geometry=320:292 input-mask=0xF1F1 sampled=0x0000 rows=0,146,291 palette=approximate controls=directions,button1 reset=absent help=present checks=rgb,geometry result=pass'
+else
+  EXPECTED='installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass'
+  PRODUCTION_VIEW_EXPECTED='installed_macos_host: production-view=LFHostView input=port0-fire startup-rgb=pass geometry=320:242,fit,letterbox capture=backing-rgba controls=rgb,geometry result=pass'
+fi
 ATTEMPT=0
 while [ ! -f "$RESULT_FILE" ] && [ "$ATTEMPT" -lt 200 ]; do
   if [ -f "$SUPERVISOR_STATUS" ]; then
@@ -197,10 +294,62 @@ if [ ! -f "$RESULT_FILE" ]; then
   fi
   exit 1
 fi
-if ! native_smoke_validate_app_result "$RESULT_FILE" "$EXPECTED" \
-    "$PRODUCTION_VIEW_EXPECTED"; then
+if [ "$PROFILE" = nes-playback ] || [ "$PROFILE" = nes-interaction ] ||
+   [ "$PROFILE" = full-screen-nes ]; then
+  if /usr/bin/grep -Fq "$native_smoke_nes_path_marker" \
+      "$RESULT_FILE" "$PROGRESS_FILE"; then
+    echo 'native host smoke: private-path sentinel leaked into app evidence' >&2
+    exit 1
+  fi
+fi
+if [ -n "$PRODUCTION_VIEW_EXPECTED" ]; then
+  if ! native_smoke_validate_app_result "$RESULT_FILE" "$EXPECTED" \
+      "$PRODUCTION_VIEW_EXPECTED"; then
+    exit 1
+  fi
+elif ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT_FILE"; then
+  echo 'native host smoke: app produced an unexpected result' >&2
+  /bin/cat "$RESULT_FILE" >&2
+  [ ! -f "$PROGRESS_FILE" ] || /bin/cat "$PROGRESS_FILE" >&2
   exit 1
 fi
+case "$PROFILE" in
+  profile-player)
+    /usr/bin/grep -Fq 'profile-player: cgb-only=refused retryable-alert=exact' "$PROGRESS_FILE" || exit 1
+    /usr/bin/grep -Fq 'profile-replacement-cancel: result=pass' "$PROGRESS_FILE" || exit 1
+    /usr/bin/grep -Fq 'profile-player: final-dmg-ready controls=pass view=pass' "$PROGRESS_FILE" || exit 1
+    ;;
+  full-screen-a78|full-screen-dmg)
+    /usr/bin/grep -Fq 'full-screen: entry-preserved-session guest-advanced=pass' "$PROGRESS_FILE" || exit 1
+    /usr/bin/grep -Fq 'full-screen: exit-preserved-session guest-advanced=pass result=pass' "$PROGRESS_FILE" || exit 1
+    ;;
+  full-screen-nes)
+    /usr/bin/grep -Fq 'full-screen: nes-help=visible,accessible long-basename=complete' "$PROGRESS_FILE" || exit 1
+    /usr/bin/grep -Fq 'full-screen: entry-preserved-session guest-advanced=pass' "$PROGRESS_FILE" || exit 1
+    /usr/bin/grep -Fq 'full-screen: exit-preserved-session guest-advanced=pass result=pass' "$PROGRESS_FILE" || exit 1
+    /usr/bin/grep -E -q 'full-screen-geometry: .*ratio=1\.066[0-9]' "$PROGRESS_FILE" || exit 1
+    ;;
+  nes-playback)
+    /usr/bin/grep -Fq 'production-view: nes-public-api-oracle=matched first-pcm=mono-s16-48000 neutral=ba3100' "$PROGRESS_FILE" || exit 1
+    /usr/bin/grep -Fq 'nes-playback: app-frame-neutral=ba3100 observed' "$PROGRESS_FILE" || exit 1
+    ;;
+  nes-interaction)
+    /usr/bin/grep -Fq 'nes-interaction: initial-idle-cancel=pass' "$PROGRESS_FILE" || exit 1
+    /usr/bin/grep -Fq 'nes-interaction: fixture-selection-sheet-after-turn attached=0 visible=0 result=detached' "$PROGRESS_FILE" || exit 1
+    /usr/bin/grep -Fq 'nes-interaction: fixture-selection-sheet=detached-before-replacement' "$PROGRESS_FILE" || exit 1
+    /usr/bin/grep -Fq 'nes-interaction: native-panel-cancel=appkit-callback' "$PROGRESS_FILE" || exit 1
+    /usr/bin/grep -Fq 'nes-interaction: replacement-cancel=native-callback,session,picture,audio,focus=preserved' "$PROGRESS_FILE" || exit 1
+    /usr/bin/grep -Fq 'nes-interaction: replacement-input=nes-a-held' "$PROGRESS_FILE" || exit 1
+    /usr/bin/grep -Fq 'nes-interaction: replacement-input=released-at-boundary' "$PROGRESS_FILE" || exit 1
+    /usr/bin/grep -Fq 'nes-interaction: dismissed=blank,open-enabled,focus-restored' "$PROGRESS_FILE" || exit 1
+    /usr/bin/grep -Fq 'nes-interaction: retry=ready errors=typed,retryable audio=scheduled result=pass' "$PROGRESS_FILE" || exit 1
+    NES_ALERT_COUNT=$(/usr/bin/grep -Fc 'nes-interaction: error-alert=exact,safe,retryable index=' "$PROGRESS_FILE" || true)
+    [ "$NES_ALERT_COUNT" -eq 4 ] || exit 1
+    for index in 0 1 2 3; do
+      /usr/bin/grep -Fqx "nes-interaction: error-alert=exact,safe,retryable index=$index" "$PROGRESS_FILE" || exit 1
+    done
+    ;;
+esac
 # The exact instance can still be stopping after its result is written. Keep
 # this wait bounded, with enough grace for the ordered audio teardown to finish.
 if native_smoke_wait_for_app_termination test_app_is_running cleanup_sleep 200; then
@@ -219,12 +368,16 @@ fi
 }
 
 SMOKE_RESULT_OUTPUT=$(/bin/cat "$RESULT_FILE")
-PRODUCTION_VIEW_OUTPUT=$(/usr/bin/grep '^production-view-observation ' "$PROGRESS_FILE")
+if [ -n "$PRODUCTION_VIEW_EXPECTED" ]; then
+  PRODUCTION_VIEW_OUTPUT=$(/usr/bin/grep '^production-view-observation ' "$PROGRESS_FILE")
+else
+  PRODUCTION_VIEW_OUTPUT=$(/usr/bin/grep -E '^(profile-player:|profile-replacement-cancel:|full-screen:|full-screen-geometry:)' "$PROGRESS_FILE" || true)
+fi
 # LaunchServices exposes no child exit code. Passing requires both exact app
 # result markers above and isTerminated confirmation for its returned instance.
 report_smoke_success() {
   printf '%s\n' "$SMOKE_RESULT_OUTPUT" "$PRODUCTION_VIEW_OUTPUT"
-  echo 'native_window_smoke: cleanup=confirmed scratch=removed result=pass'
+  echo 'native_smoke: cleanup=confirmed scratch=removed result=pass'
 }
 if native_smoke_cleanup_successful_run \
     stop_supervised_app preserve_smoke_scratch remove_smoke_scratch \
