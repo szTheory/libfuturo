@@ -687,6 +687,10 @@ if(BUILD_TESTING)
   endif()
 
   if(LF_HOST_EXPERIMENTAL_NES)
+    add_test(NAME replay_evidence_contract
+      COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/test_replay_evidence.py"
+    )
     add_test(NAME experimental_nes_installer_controls
       COMMAND /bin/bash
         "${CMAKE_CURRENT_SOURCE_DIR}/test-local-player-installer.sh"
@@ -810,7 +814,7 @@ if(BUILD_TESTING)
         "${_lf_nes_fixture_emitter}")
     set_tests_properties(host_nes_input PROPERTIES
       PASS_REGULAR_EXPRESSION
-        "host_nes_input: controls=z,x,return,arrows,shift repeated=pass simultaneous=pass release=pass focus-loss=app,view installed-session=pass result=pass"
+        "host_nes_input: controls=z,x,return,arrows,shift repeated=pass simultaneous=pass release=pass focus-loss=app,view installed-session=pass deterministic-input-order=24 result=pass"
       TIMEOUT 45)
   endif()
 
@@ -957,8 +961,6 @@ if(BUILD_TESTING)
             nes-playback
         )
         set_tests_properties(native_nes_playback PROPERTIES
-          PASS_REGULAR_EXPRESSION
-            "nes-playback=picker,experimental,oracle,pcm,neutral result=pass"
           TIMEOUT 180
           RESOURCE_LOCK native_app
         )

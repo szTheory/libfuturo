@@ -1309,6 +1309,172 @@ static BOOL emit_nes_input_fixture(NSString *emitter, NSString *fixturePath) {
           @"nesturbator_fixture_emitter: bytes=24592 storage=temporary output=build-only result=pass"];
 }
 
+static uint32_t nes_replay_input_mask(NSUInteger attempt) {
+  return attempt >= 9U && attempt <= 16U ? UINT32_C(0x0001) : 0U;
+}
+
+static BOOL verify_nes_replay_input_order(NSString *fixturePath) {
+  NSObject *traceLock = [[NSObject alloc] init];
+  __block LFHostSession * __weak weakSession = nil;
+  __block NSUInteger currentAttempt = 0U;
+  __block NSUInteger finishedAdvances = 0U;
+  __block NSUInteger eventPhase = 0U;
+  __block NSUInteger startEvents = 0U;
+  __block NSUInteger sampleEvents = 0U;
+  __block NSUInteger coreEvents = 0U;
+  __block NSUInteger finishEvents = 0U;
+  __block uint64_t activeSequence = 0U;
+  __block uint64_t sessionGeneration = 0U;
+  __block uint64_t latestSequence = 0U;
+  __block uint32_t activeMask = UINT32_MAX;
+  __block uint32_t sampledMask = UINT32_MAX;
+  __block BOOL traceGood = YES;
+  BOOL passed = NO;
+  __block BOOL stopped = NO;
+
+  LFHostSessionObserver observer = ^(LFHostSessionEvent event,
+                                     LFHostFrame *frame, NSData *audioSamples,
+                                     NSUInteger capacity, uint32_t buttons) {
+    (void)audioSamples;
+    (void)capacity;
+    if (event == LFHostSessionEventAdvanceStarted) {
+      uint32_t mask = 0U;
+      @synchronized(traceLock) {
+        if (eventPhase != 0U || currentAttempt > 24U ||
+            finishedAdvances != currentAttempt) {
+          traceGood = NO;
+        }
+        activeSequence = (uint64_t)currentAttempt + 1U;
+        activeMask = nes_replay_input_mask(currentAttempt);
+        sampledMask = UINT32_MAX;
+        mask = activeMask;
+        eventPhase = 1U;
+        ++startEvents;
+      }
+      [weakSession setInputButtons:mask];
+    } else if (event == LFHostSessionEventInputSampled) {
+      @synchronized(traceLock) {
+        if (eventPhase != 1U || buttons != activeMask ||
+            activeSequence != (uint64_t)currentAttempt + 1U) {
+          traceGood = NO;
+        }
+        sampledMask = buttons;
+        eventPhase = 2U;
+        ++sampleEvents;
+      }
+    } else if (event == LFHostSessionEventCoreAdvanceStarted) {
+      @synchronized(traceLock) {
+        if (eventPhase != 2U || buttons != activeMask ||
+            sampledMask != activeMask) {
+          traceGood = NO;
+        }
+        eventPhase = 3U;
+        ++coreEvents;
+      }
+    } else if (event == LFHostSessionEventAdvanceFinished) {
+      @synchronized(traceLock) {
+        if (eventPhase != 3U || frame == nil ||
+            frame.sequence != activeSequence ||
+            activeSequence != (uint64_t)currentAttempt + 1U) {
+          traceGood = NO;
+        }
+        if (frame != nil) {
+          if (sessionGeneration == 0U) {
+            sessionGeneration = frame.generation;
+          } else if (frame.generation != sessionGeneration) {
+            traceGood = NO;
+          }
+          latestSequence = frame.sequence;
+        }
+        eventPhase = 0U;
+        ++finishedAdvances;
+        ++finishEvents;
+      }
+    }
+  };
+
+  LFHostSession *session = [[LFHostSession alloc]
+      initWithFrameHandler:^(LFHostFrame *frame) { (void)frame; }
+        callbackQueue:dispatch_get_main_queue() clock:nil observer:observer];
+  weakSession = session;
+  if (session != nil && [session enableManualTimerDeliveryForTesting]) {
+    __block BOOL openCompleted = NO;
+    __block BOOL openSucceeded = NO;
+    [session openSelectedContentAtPath:fixturePath
+        completion:^(BOOL success, NSError *error) {
+          (void)error;
+          openSucceeded = success;
+          openCompleted = YES;
+        }];
+    passed = run_loop_until(^{ return openCompleted; }, 5.0) && openSucceeded &&
+        session.selectedProfileKind == LFHostProfileKindNES;
+    @synchronized(traceLock) {
+      passed = passed && traceGood && eventPhase == 0U &&
+          finishedAdvances == 1U && startEvents == 1U && sampleEvents == 1U &&
+          coreEvents == 1U && finishEvents == 1U && latestSequence == 1U &&
+          sessionGeneration != 0U;
+    }
+    if (passed) {
+      passed = wait_for_select_start(session);
+    }
+
+    for (NSUInteger attempt = 1U; passed && attempt <= 24U; ++attempt) {
+      const uint32_t expectedMask = nes_replay_input_mask(attempt);
+      @synchronized(traceLock) {
+        if (!traceGood || eventPhase != 0U || finishedAdvances != attempt) {
+          passed = NO;
+        }
+        currentAttempt = attempt;
+      }
+      if (!passed) break;
+
+      __block BOOL attemptCompleted = NO;
+      __block BOOL advanced = NO;
+      __block lf_status inputStatus = LF_INVALID_ARGUMENT;
+      __block lf_status advanceStatus = LF_INVALID_ARGUMENT;
+      __block lf_run_result result = {.struct_size = sizeof(lf_run_result)};
+      __block uint32_t completionSampledMask = UINT32_MAX;
+      [session attemptAdvanceForTestingWithRequestMutation:nil
+          completion:^(BOOL didAdvance, lf_status didSetInput,
+                       lf_status didAdvanceStatus, lf_run_result didResult,
+                       uint32_t didSample, BOOL selectPending) {
+            (void)selectPending;
+            advanced = didAdvance;
+            inputStatus = didSetInput;
+            advanceStatus = didAdvanceStatus;
+            result = didResult;
+            completionSampledMask = didSample;
+            attemptCompleted = YES;
+          }];
+      passed = run_loop_until(^{ return attemptCompleted; }, 5.0) && advanced &&
+          inputStatus == LF_OK && advanceStatus == LF_OK &&
+          result.cumulative_units == (uint64_t)attempt + 1U &&
+          result.sampled_buttons == expectedMask &&
+          completionSampledMask == expectedMask;
+      @synchronized(traceLock) {
+        passed = passed && traceGood && eventPhase == 0U &&
+            finishedAdvances == attempt + 1U &&
+            startEvents == attempt + 1U && sampleEvents == attempt + 1U &&
+            coreEvents == attempt + 1U && finishEvents == attempt + 1U &&
+            latestSequence == (uint64_t)attempt + 1U;
+        currentAttempt = 0U;
+      }
+    }
+    @synchronized(traceLock) {
+      passed = passed && traceGood && eventPhase == 0U &&
+          finishedAdvances == 25U && startEvents == 25U &&
+          sampleEvents == 25U && coreEvents == 25U && finishEvents == 25U &&
+          latestSequence == 25U;
+    }
+  }
+
+  if (session != nil) {
+    [session stopWithCompletion:^{ stopped = YES; }];
+    passed = run_loop_until(^{ return stopped; }, 5.0) && passed;
+  }
+  return passed;
+}
+
 static int run_nes_input_guest_session(const char *emitterArgument) {
   static const LFNativeKey controls[] = {
       {6U, @"z", UINT32_C(0x01)}, {7U, @"x", UINT32_C(0x02)},
@@ -1453,6 +1619,10 @@ static int run_nes_input_guest_session(const char *emitterArgument) {
     [session stopWithCompletion:^{ stopped = YES; }];
     passed = run_loop_until(^{ return stopped; }, 5.0) && passed;
   }
+  if (passed) {
+    failedStage = "deterministic-replay-input-order";
+    passed = verify_nes_replay_input_order(fixturePath);
+  }
   if (![[NSFileManager defaultManager] removeItemAtPath:directory error:nil])
     passed = NO;
   if (!passed) {
@@ -1461,7 +1631,7 @@ static int run_nes_input_guest_session(const char *emitterArgument) {
         (unsigned long)sampleCount, (long)(session == nil ? -1 : session.selectedProfileKind));
     return fail("NES fixed keys, independent releases, and installed-session input");
   }
-  (void)printf("host_nes_input: controls=z,x,return,arrows,shift repeated=pass simultaneous=pass release=pass focus-loss=app,view installed-session=pass result=pass\n");
+  (void)printf("host_nes_input: controls=z,x,return,arrows,shift repeated=pass simultaneous=pass release=pass focus-loss=app,view installed-session=pass deterministic-input-order=24 result=pass\n");
   return EXIT_SUCCESS;
 }
 #endif
