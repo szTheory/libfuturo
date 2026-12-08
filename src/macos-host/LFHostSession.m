@@ -255,6 +255,7 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
   LFHostClock _clock;
   LFHostSessionObserver _observer;
   LFHostOutputAllocator _outputAllocator;
+  BOOL _replayEvidenceEnabled;
 #endif
   LFAudioOutput *_audioOutput;
   LFHostAudioOutputFactory _audioOutputFactory;
@@ -749,11 +750,27 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
 }
 
 - (void)setInputButtons:(uint32_t)buttons {
+  BOOL received = NO;
+#if defined(LF_HOST_SESSION_TESTING)
+  BOOL recordReplayEvidence = NO;
+#endif
   @synchronized(self) {
     if (!_stopping) {
       _inputButtons = buttons;
+      received = YES;
+#if defined(LF_HOST_SESSION_TESTING)
+      recordReplayEvidence = _replayEvidenceEnabled;
+#endif
     }
   }
+#if defined(LF_HOST_SESSION_TESTING)
+  if (received && recordReplayEvidence) {
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventInputReceived, nil, nil,
+                            _audioCapacity, buttons);
+  }
+#else
+  (void)received;
+#endif
 }
 
 - (void)queueConsoleResetPulse {
@@ -774,6 +791,18 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
     }
   }
 }
+
+#if defined(LF_HOST_SESSION_TESTING)
+- (BOOL)enableReplayEvidenceForTesting {
+  @synchronized(self) {
+    if (_instance != NULL || _opened || _stopping || _stopQueued) {
+      return NO;
+    }
+    _replayEvidenceEnabled = YES;
+    return YES;
+  }
+}
+#endif
 
 - (void)setAudioMuted:(BOOL)muted {
   dispatch_async(_queue, ^{
@@ -949,6 +978,24 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
     return LFHostAdvanceRejected;
   }
 #if defined(LF_HOST_SESSION_TESTING)
+  if (_replayEvidenceEnabled && result.audio_produced_samples > 0U) {
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAudioOutputReady, nil, nil,
+                            _audioCapacity, latestButtons);
+  }
+#endif
+  if (_audioOutput != nil && result.audio_produced_samples > 0U &&
+      ![_audioOutput scheduleSamples:_audio
+                               count:result.audio_produced_samples]) {
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAdvanceFinished, nil, nil,
+                            _audioCapacity, latestButtons);
+    return NO;
+  }
+#if defined(LF_HOST_SESSION_TESTING)
+  if (_replayEvidenceEnabled && _audioOutput != nil &&
+      result.audio_produced_samples > 0U) {
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAudioSubmitted, nil, nil,
+                            _audioCapacity, latestButtons);
+  }
   LFHostSessionVideoMutation videoMutation = nil;
   @synchronized(self) {
     videoMutation = _testingVideoMutation;

@@ -41,6 +41,9 @@ typedef NS_ENUM(NSUInteger, LFHostSessionEvent) {
   LFHostSessionEventFrameInvalidationScheduled = 13,
   LFHostSessionEventBatteryImportFinished = 14,
   LFHostSessionEventBatteryExportFinished = 15,
+  LFHostSessionEventInputReceived = 16,
+  LFHostSessionEventAudioOutputReady = 17,
+  LFHostSessionEventAudioSubmitted = 18,
 };
 
 typedef void (^LFHostSessionObserver)(LFHostSessionEvent event,
@@ -76,6 +79,7 @@ typedef void (^LFHostSessionResultMutation)(lf_run_result *result);
 - (void)deliverTimerForTestingWithCompletion:(nullable dispatch_block_t)completion;
 - (void)readTimingStateForTesting:
     (void (^)(uint64_t nextIndex, uint64_t deadline, BOOL active))completion;
+- (BOOL)enableReplayEvidenceForTesting;
 - (void)readPauseStateForTesting:(void (^)(BOOL paused))completion;
 - (void)barrierOwnerForTesting:(dispatch_block_t)completion;
 - (BOOL)armResultMutationForTesting:(LFHostSessionResultMutation)resultMutation;
