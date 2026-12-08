@@ -177,6 +177,96 @@ player failures, not unsupported cartridges.
 The app bundles the required upstream notices and no game content. Tests use
 private generated fixtures and do not retain ROM bytes.
 
+### Deterministic generated NES replay
+
+The local replay command runs the same bounded generated NROM scenario through
+two separate checks: a public consumer linked to the exact v0.1.20 package
+after its prefix has been moved, and the test app bundle built by the host
+checks. The consumer run is isolated from the checkout, package build tree,
+and original install location. The app report records its bundle and unchanged
+executable digest, plus confirmed shutdown. This does not launch or replace the
+app in `~/Applications`.
+
+Build the experimental test app without updating the local development app,
+then create a private directory for reports:
+
+```sh
+LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 \
+LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL=1 \
+  ./scripts/check-macos-player.sh --build
+report_dir=$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-replay.XXXXXX")
+chmod 700 "$report_dir"
+LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 \
+  ./scripts/check-macos-player.sh --replay "$report_dir/replay.json"
+python3 -B tests/installed-macos-host/replay_evidence.py verify \
+  "$report_dir/replay.json" --expect-app-checkpoints 3 --require-fixed-consumer
+```
+
+The default version-1 scenario is `nes-generated-nrom-a-button` for profile
+`nesturbator-ntsc-v1` and fixture `generated-project-nrom` (24,592 bytes,
+SHA-256 `e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235`).
+It checks neutral input at guest advance 8, A pressed at 16, and A released at
+24. Expected full-frame RGB values are `186,49,0`, `105,10,0`, and `186,49,0`;
+each frame has capacity 799, 798 or 799 produced silent PCM samples.
+
+You can supply a JSON scenario with the same schema and fixture identity:
+
+```json
+{
+  "schema_version": 1,
+  "scenario_id": "nes-generated-nrom-a-button",
+  "profile_id": "nesturbator-ntsc-v1",
+  "fixture": {
+    "id": "generated-project-nrom",
+    "bytes": 24592,
+    "sha256": "e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235"
+  },
+  "steps": [
+    {"through_advance": 8, "buttons": 0,
+     "expected": {"rgb": [186,49,0], "pcm_capacity": 799,
+                  "pcm_produced": [798,799], "pcm_signal": "silence"}},
+    {"through_advance": 16, "buttons": 1,
+     "expected": {"rgb": [105,10,0], "pcm_capacity": 799,
+                  "pcm_produced": [798,799], "pcm_signal": "silence"}},
+    {"through_advance": 24, "buttons": 0,
+     "expected": {"rgb": [186,49,0], "pcm_capacity": 799,
+                  "pcm_produced": [798,799], "pcm_signal": "silence"}}
+  ]
+}
+```
+
+Scenarios are limited to 16 KiB, 1–16 checkpoints, strictly increasing guest
+advances from 1 through 120, integer A-button masks 0 or 1, and integer RGB
+components from 0 through 255. The expected PCM facts are fixed to the
+supported Nesturbator output. The command validates the file and takes one
+canonical snapshot before package or app work. Invalid definitions stop with
+`replay_scenario: status=refused`; a well-formed but incorrect expected output
+fails at the consumer checkpoint and skips the app run.
+
+Each passing report binds the canonical scenario and its digest to distinct
+consumer and app run IDs. `consumer.proof` must be `fixed-guest-replay` and
+includes observed checkpoints plus package isolation; the app has separate
+checkpoints, its test bundle identity, executable digest, and clean-exit
+record. Reports contain facts and hashes only, not ROM or PCM bytes. To repeat
+the same scenario twice and compare guest outcomes:
+
+```sh
+LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 \
+  ./scripts/check-macos-player.sh --replay "$report_dir/first.json" \
+  --scenario ./scenario.json
+LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 \
+  ./scripts/check-macos-player.sh --replay "$report_dir/second.json" \
+  --scenario ./scenario.json
+python3 -B tests/installed-macos-host/replay_evidence.py compare \
+  "$report_dir/first.json" "$report_dir/second.json"
+```
+
+The comparison requires both reports to pass, the same scenario and guest
+observations, and fresh IDs for both proof boundaries. It ignores app
+generation counters and transport-specific evidence digests. The package
+qualification builds use only the project-generated fixture; they do not
+install or distribute it.
+
 When a DMG profile is active, the fixed keys are Arrow keys to move, Z for A,
 X for B, Return for Start, and Shift for Select. The footer shows
 `Arrows Move · Z A · X B · Return Start · Shift Select`; the complete mapping

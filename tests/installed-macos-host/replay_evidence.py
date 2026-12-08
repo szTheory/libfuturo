@@ -23,8 +23,12 @@ FIXTURE_BYTES = 24592
 FIXTURE_SHA256 = "e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235"
 MAX_REPORT_BYTES = 64 * 1024
 MAX_CONTEXT_BYTES = 16 * 1024
+MAX_SCENARIO_BYTES = 16 * 1024
+MAX_SCENARIO_STEPS = 16
+MAX_SCENARIO_ADVANCE = 120
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_SCENARIO_ID = re.compile(r"^[a-z0-9-]{1,64}$")
 _FAILURE_STAGE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
 
 
@@ -102,6 +106,56 @@ def _safe_stage(value: Any) -> bool:
     )
 
 
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    value: dict[str, Any] = {}
+    for key, item in pairs:
+        if key in value:
+            raise ValueError("scenario-duplicate-key")
+        value[key] = item
+    return value
+
+
+def _scenario_integer(token: str) -> int:
+    digits = token[1:] if token.startswith("-") else token
+    if len(digits) > 20:
+        raise ValueError("scenario-number-overflow")
+    return int(token, 10)
+
+
+def _scenario_fraction(_token: str) -> Any:
+    raise ValueError("scenario-number-fraction")
+
+
+def load_definition(path: str | os.PathLike[str]) -> dict[str, Any]:
+    """Read one bounded scenario from a nonsymlink regular file."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    descriptor = os.open(path, flags)
+    try:
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_SCENARIO_BYTES:
+            raise ValueError("scenario-file-type-or-size")
+        chunks: list[bytes] = []
+        remaining = MAX_SCENARIO_BYTES + 1
+        while remaining:
+            block = os.read(descriptor, min(remaining, 8192))
+            if not block:
+                break
+            chunks.append(block)
+            remaining -= len(block)
+        content = b"".join(chunks)
+        if len(content) > MAX_SCENARIO_BYTES:
+            raise ValueError("scenario-too-large")
+    finally:
+        os.close(descriptor)
+    definition = json.loads(
+        content.decode("utf-8"), object_pairs_hook=_unique_object,
+        parse_int=_scenario_integer, parse_float=_scenario_fraction,
+        parse_constant=_scenario_fraction,
+    )
+    validate_definition(definition)
+    return definition
+
+
 def validate_definition(definition: Any) -> None:
     """Reject unbounded or unsupported scenario descriptors."""
     if not isinstance(definition, dict):
@@ -116,22 +170,21 @@ def validate_definition(definition: Any) -> None:
         raise ValueError("scenario-fields")
     if not _is_int(definition["schema_version"]) or definition["schema_version"] != SCHEMA_VERSION:
         raise ValueError("scenario-version")
-    if definition["scenario_id"] != "nes-generated-nrom-a-button":
+    if (not isinstance(definition["scenario_id"], str)
+            or _SCENARIO_ID.fullmatch(definition["scenario_id"]) is None):
         raise ValueError("scenario-id")
     if definition["profile_id"] != PROFILE_ID:
-        raise ValueError("scenario-profile")
+        raise ValueError("unsupported-scenario-profile")
     fixture = definition["fixture"]
     if not isinstance(fixture, dict) or fixture != {
         "id": FIXTURE_ID,
         "bytes": FIXTURE_BYTES,
         "sha256": FIXTURE_SHA256,
     }:
-        raise ValueError("scenario-fixture")
+        raise ValueError("unsupported-scenario-fixture")
     steps = definition["steps"]
-    if not isinstance(steps, list) or len(steps) != 3:
+    if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_SCENARIO_STEPS:
         raise ValueError("scenario-steps")
-    if definition != default_definition():
-        raise ValueError("scenario-expectations")
     previous = 0
     for step in steps:
         if not isinstance(step, dict) or set(step) != {
@@ -141,7 +194,7 @@ def validate_definition(definition: Any) -> None:
         }:
             raise ValueError("scenario-step-fields")
         advance, buttons = step["through_advance"], step["buttons"]
-        if not _is_int(advance) or not previous < advance <= 24:
+        if not _is_int(advance) or not previous < advance <= MAX_SCENARIO_ADVANCE:
             raise ValueError("scenario-advance")
         if not _is_int(buttons) or buttons not in (0, 1):
             raise ValueError("scenario-buttons")
@@ -159,8 +212,9 @@ def validate_definition(definition: Any) -> None:
             or not all(_is_int(component) and 0 <= component <= 255
                        for component in expected["rgb"])
             or not _is_int(expected["pcm_capacity"])
+            or expected["pcm_capacity"] != 799
             or not isinstance(expected["pcm_produced"], list)
-            or not all(_is_int(count) for count in expected["pcm_produced"])
+            or expected["pcm_produced"] != [798, 799]
             or expected["pcm_signal"] != "silence"
         ):
             raise ValueError("scenario-output")
@@ -174,6 +228,8 @@ def _boundary_valid(boundary: Any, kind: str, definition: dict[str, Any],
     required = {"run_id", "proof", "status", "observations", "artifact"}
     if kind == "app":
         required.add("clean_exit")
+    else:
+        required.update({"package_verification", "isolation"})
     if set(boundary) != required:
         return False
     if not _identifier(boundary["run_id"]):
@@ -184,20 +240,30 @@ def _boundary_valid(boundary: Any, kind: str, definition: dict[str, Any],
     if not isinstance(observations, dict) or not isinstance(artifact, dict):
         return False
     if kind == "consumer":
-        if boundary["proof"] != "package-oracle":
+        if boundary["proof"] != "fixed-guest-replay":
             return False
-        if set(observations) != {"fixture_id", "fixture_bytes", "fixture_sha256",
-                                 "profile_id", "video_format", "audio_format",
-                                 "checkpoints"}:
+        if set(observations) != {
+            "scenario_sha256", "fixture_id", "fixture_bytes", "fixture_sha256",
+            "profile_id", "core_build_id", "video_format", "audio_format",
+            "checkpoints",
+        }:
             return False
         if set(artifact) != {"evidence_sha256", "executable_sha256",
                             "installed_build_id"}:
             return False
         if (
-            observations.get("fixture_id") != definition["fixture"]["id"]
+            boundary["package_verification"] != "exact-package-moved-consumer-pass"
+            or boundary["isolation"] != {
+                "checkout": "denied", "build": "denied",
+                "original_stage": "absent", "moved_prefix": "used",
+                "replay_stage": "passed",
+            }
+            or observations.get("scenario_sha256") != scenario_sha256(definition)
+            or observations.get("fixture_id") != definition["fixture"]["id"]
             or observations.get("fixture_bytes") != definition["fixture"]["bytes"]
             or observations.get("fixture_sha256") != definition["fixture"]["sha256"]
             or observations.get("profile_id") != release.get("profile_id")
+            or observations.get("core_build_id") != release.get("core_build_id")
             or observations.get("video_format") != "rgb24"
             or observations.get("audio_format") != "pcm_s16le"
             or not _sha256(artifact.get("evidence_sha256"))
@@ -205,10 +271,31 @@ def _boundary_valid(boundary: Any, kind: str, definition: dict[str, Any],
             or not _identifier(artifact.get("installed_build_id"))
         ):
             return False
-        # The package oracle is intentionally a distinct proof; it can report its
-        # own stable pixels without claiming fixed-step app replay.
         checkpoints = observations.get("checkpoints")
-        return isinstance(checkpoints, list) and len(checkpoints) >= 1
+        if not isinstance(checkpoints, list) or len(checkpoints) != len(definition["steps"]):
+            return False
+        for record, step in zip(checkpoints, definition["steps"]):
+            expected = step["expected"]
+            if not isinstance(record, dict) or set(record) != {
+                "advance", "buttons", "rgb", "pcm_count", "pcm_signal"
+            }:
+                return False
+            if (
+                not _is_int(record.get("advance"))
+                or not _is_int(record.get("buttons"))
+                or not isinstance(record.get("rgb"), list)
+                or len(record["rgb"]) != 3
+                or not all(_is_int(component) and 0 <= component <= 255
+                           for component in record["rgb"])
+                or not _is_int(record.get("pcm_count"))
+                or record.get("advance") != step["through_advance"]
+                or record.get("buttons") != step["buttons"]
+                or record.get("rgb") != expected["rgb"]
+                or record.get("pcm_count") not in expected["pcm_produced"]
+                or record.get("pcm_signal") != expected["pcm_signal"]
+            ):
+                return False
+        return True
 
     if boundary["proof"] != "nes-replay":
         return False
@@ -240,7 +327,7 @@ def _boundary_valid(boundary: Any, kind: str, definition: dict[str, Any],
     ):
         return False
     records = observations.get("checkpoints")
-    if not isinstance(records, list) or len(records) != 3:
+    if not isinstance(records, list) or len(records) != len(definition["steps"]):
         return False
     for record, step in zip(records, definition["steps"]):
         expected = step["expected"]
@@ -271,6 +358,7 @@ def consumer_boundary_from_evidence(
     evidence_sha256: str,
     run_id: str,
     expected_release: dict[str, Any],
+    definition: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]] | None:
     """Project only verified consumer facts into the bounded replay contract."""
     if (
@@ -290,6 +378,11 @@ def consumer_boundary_from_evidence(
     if not isinstance(package, dict) or not isinstance(receipt, dict):
         return None
     if not isinstance(provider, dict) or not isinstance(result, dict):
+        return None
+    definition = default_definition() if definition is None else definition
+    try:
+        validate_definition(definition)
+    except ValueError:
         return None
     fixture = result.get("fixture")
     profile = result.get("profile_observation")
@@ -328,18 +421,47 @@ def consumer_boundary_from_evidence(
         return None
 
     release = dict(expected_release)
+    replay = result.get("replay")
+    if not isinstance(replay, dict) or set(replay) != {
+        "status", "run_id", "scenario_sha256", "fixture", "profile_id",
+        "core_build_id", "video_format", "audio_format", "checkpoints",
+        "isolation",
+    }:
+        return None
+    replay_fixture = replay.get("fixture")
+    if (
+        replay.get("status") != "fixed-guest-replay-pass"
+        or replay.get("run_id") != run_id
+        or replay.get("scenario_sha256") != scenario_sha256(definition)
+        or not isinstance(replay_fixture, dict)
+        or replay_fixture != definition["fixture"]
+        or replay.get("profile_id") != expected_profile
+        or replay.get("core_build_id") != expected_core
+        or replay.get("video_format") != "rgb24"
+        or replay.get("audio_format") != "pcm_s16le"
+        or replay.get("isolation") != {
+            "checkout": "denied", "build": "denied",
+            "original_stage": "absent", "moved_prefix": "used",
+            "replay_stage": "passed",
+        }
+    ):
+        return None
     boundary = {
         "run_id": run_id,
-        "proof": "package-oracle",
+        "proof": "fixed-guest-replay",
         "status": "pass",
+        "package_verification": "exact-package-moved-consumer-pass",
+        "isolation": replay["isolation"],
         "observations": {
-            "fixture_id": fixture["id"],
-            "fixture_bytes": fixture["bytes"],
-            "fixture_sha256": fixture["sha256"],
-            "profile_id": provider["profile_id"],
-            "video_format": "rgb24",
-            "audio_format": "pcm_s16le",
-            "checkpoints": ["relocated-package-oracle"],
+            "scenario_sha256": replay["scenario_sha256"],
+            "fixture_id": replay_fixture["id"],
+            "fixture_bytes": replay_fixture["bytes"],
+            "fixture_sha256": replay_fixture["sha256"],
+            "profile_id": replay["profile_id"],
+            "core_build_id": replay["core_build_id"],
+            "video_format": replay["video_format"],
+            "audio_format": replay["audio_format"],
+            "checkpoints": replay["checkpoints"],
         },
         "artifact": {
             "evidence_sha256": evidence_sha256,
@@ -347,7 +469,7 @@ def consumer_boundary_from_evidence(
             "installed_build_id": provider["libfuturo_build_id"],
         },
     }
-    if not _boundary_valid(boundary, "consumer", default_definition(), release):
+    if not _boundary_valid(boundary, "consumer", definition, release):
         return None
     return release, boundary
 
@@ -505,7 +627,13 @@ def validate_report_destination(path: str | os.PathLike[str]) -> None:
 
 def write_replay_context(path: str | os.PathLike[str], run_id: str) -> str:
     """Write a private context file for one supervised app instance."""
-    definition = default_definition()
+    return write_replay_context_for_definition(path, run_id, default_definition())
+
+
+def write_replay_context_for_definition(
+    path: str | os.PathLike[str], run_id: str, definition: dict[str, Any]
+) -> str:
+    """Write a private app context for one validated scenario snapshot."""
     validate_definition(definition)
     if not _identifier(run_id):
         raise ValueError("run-id")
@@ -539,26 +667,85 @@ def write_replay_context(path: str | os.PathLike[str], run_id: str) -> str:
     return context["scenario_sha256"]
 
 
+def write_consumer_arguments(
+    context_path: str | os.PathLike[str],
+    destination_path: str | os.PathLike[str],
+) -> None:
+    """Materialize only validated primitive argv for the relocated consumer."""
+    context = read_replay_context(context_path)
+    definition = context["scenario"]
+    fixture = definition["fixture"]
+    argv = [
+        "--replay", context["run_id"], context["scenario_sha256"],
+        definition["profile_id"],
+        "nesturbator-939bfbed1c72586fa101959794b60039f31754e8",
+        fixture["id"], str(fixture["bytes"]), fixture["sha256"],
+        str(len(definition["steps"])),
+    ]
+    for step in definition["steps"]:
+        expected = step["expected"]
+        argv.extend([
+            str(step["through_advance"]), str(step["buttons"]),
+            *(str(component) for component in expected["rgb"]),
+            str(expected["pcm_capacity"]),
+            *(str(count) for count in expected["pcm_produced"]),
+        ])
+    destination = Path(destination_path)
+    descriptor = os.open(
+        destination,
+        os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_CLOEXEC", 0),
+        0o600,
+    )
+    try:
+        with os.fdopen(descriptor, "w", encoding="ascii", closefd=True) as output:
+            output.write("".join(value + "\n" for value in argv))
+            output.flush()
+            os.fsync(output.fileno())
+    except Exception:
+        try:
+            os.unlink(destination)
+        except FileNotFoundError:
+            pass
+        raise
+
+
 def read_replay_context(path: str | os.PathLike[str]) -> dict[str, Any]:
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
     descriptor = os.open(path, flags)
     try:
         info = os.fstat(descriptor)
-        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_CONTEXT_BYTES:
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.getuid()
+            or info.st_mode & 0o077
+            or info.st_size <= 0
+            or info.st_size > MAX_CONTEXT_BYTES
+        ):
             raise ValueError("context-file-type-or-size")
-        content = os.read(descriptor, MAX_CONTEXT_BYTES + 1)
+        chunks: list[bytes] = []
+        remaining = MAX_CONTEXT_BYTES + 1
+        while remaining:
+            block = os.read(descriptor, min(remaining, 8192))
+            if not block:
+                break
+            chunks.append(block)
+            remaining -= len(block)
+        content = b"".join(chunks)
         if len(content) > MAX_CONTEXT_BYTES:
             raise ValueError("context-too-large")
     finally:
         os.close(descriptor)
-    context = json.loads(content.decode("utf-8"))
+    context = json.loads(content.decode("utf-8"), object_pairs_hook=_unique_object,
+                         parse_int=_scenario_integer, parse_float=_scenario_fraction,
+                         parse_constant=_scenario_fraction)
     if not isinstance(context, dict) or set(context) != {
         "schema_version", "scenario_sha256", "run_id", "scenario"
     }:
         raise ValueError("context-fields")
     validate_definition(context["scenario"])
     if (
-        context["schema_version"] != SCHEMA_VERSION
+        not _is_int(context["schema_version"])
+        or context["schema_version"] != SCHEMA_VERSION
         or not _identifier(context["run_id"])
         or context["scenario_sha256"] != scenario_sha256(context["scenario"])
     ):
@@ -598,12 +785,43 @@ def verify_report(path: str | os.PathLike[str],
     return report
 
 
+def _guest_observations(report: dict[str, Any]) -> dict[str, Any]:
+    consumer = report["consumer"]
+    app = report["app"]
+    return {
+        "scenario_sha256": report["scenario_sha256"],
+        "scenario": report["scenario"],
+        "consumer": consumer["observations"],
+        "app": {
+            key: value for key, value in app["observations"].items()
+            if key != "generation"
+        },
+    }
+
+
+def compare_reports(first: dict[str, Any], second: dict[str, Any]) -> None:
+    """Require equivalent passing guest outcomes and fresh boundary IDs."""
+    validate_report(first)
+    validate_report(second)
+    if first["outcome"] != "pass" or second["outcome"] != "pass":
+        raise ValueError("compare-requires-passing-reports")
+    if _guest_observations(first) != _guest_observations(second):
+        raise ValueError("compare-guest-observations-differ")
+    for kind in ("consumer", "app"):
+        if first[kind]["run_id"] == second[kind]["run_id"]:
+            raise ValueError(f"compare-reused-{kind}-run-id")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     verify = commands.add_parser("verify", help="validate an existing report")
     verify.add_argument("report")
     verify.add_argument("--expect-app-checkpoints", type=int)
+    verify.add_argument("--require-fixed-consumer", action="store_true")
+    compare = commands.add_parser("compare", help="compare two passing replay reports")
+    compare.add_argument("first")
+    compare.add_argument("second")
     args = parser.parse_args(argv)
     if args.command == "verify":
         try:
@@ -612,8 +830,24 @@ def main(argv: list[str] | None = None) -> int:
             stage = str(error).split(":", 1)[0].replace(" ", "-")[:48]
             print(f"replay_evidence: status=fail stage={stage}", file=sys.stderr)
             return 1
+        consumer = report.get("consumer")
+        if args.require_fixed_consumer and (
+            not isinstance(consumer, dict)
+            or consumer.get("proof") != "fixed-guest-replay"
+        ):
+            print("replay_evidence: status=fail stage=fixed-consumer-required", file=sys.stderr)
+            return 1
         print(f"replay_evidence: status={report['outcome']} schema={SCHEMA_VERSION}")
         return 0 if report["outcome"] == "pass" else 1
+    if args.command == "compare":
+        try:
+            compare_reports(read_report(args.first), read_report(args.second))
+        except (OSError, ValueError, UnicodeError, json.JSONDecodeError) as error:
+            stage = str(error).split(":", 1)[0].replace(" ", "-")[:48]
+            print(f"replay_evidence: status=fail stage={stage}", file=sys.stderr)
+            return 1
+        print(f"replay_evidence: status=pass comparison=guest-observations schema={SCHEMA_VERSION}")
+        return 0
     return 2
 
 

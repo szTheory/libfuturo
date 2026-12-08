@@ -378,7 +378,17 @@ case "$PROFILE" in
     ;;
   nes-playback)
     if [ -n "$REPLAY_CONTEXT" ]; then
-      /usr/bin/grep -Fq 'nes-replay: checkpoints=3 ordered-events=pass' "$PROGRESS_FILE" || exit 1
+      REPLAY_CHECKPOINT_COUNT=$(/usr/bin/python3 - "$SCRIPT_DIR/replay_evidence.py" \
+        "$REPLAY_CONTEXT" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("replay_evidence", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+context = module.read_replay_context(sys.argv[2])
+print(len(context["scenario"]["steps"]))
+PY
+      )
+      /usr/bin/grep -Fq "nes-replay: checkpoints=$REPLAY_CHECKPOINT_COUNT ordered-events=pass" "$PROGRESS_FILE" || exit 1
       /usr/bin/grep -Fq 'nes-replay: profile=nesturbator-ntsc-v1 core=nesturbator-939bfbed1c72586fa101959794b60039f31754e8' "$PROGRESS_FILE" || exit 1
     else
       /usr/bin/grep -Fq 'production-view: nes-public-api-oracle=matched first-pcm=mono-s16-48000 neutral=ba3100' "$PROGRESS_FILE" || exit 1

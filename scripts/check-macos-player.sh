@@ -24,7 +24,7 @@ Usage:
   ./scripts/check-macos-player.sh --build
   ./scripts/check-macos-player.sh --package [--skip-launch]
   ./scripts/check-macos-player.sh --tests REGEX
-  ./scripts/check-macos-player.sh --replay REPORT_PATH
+  ./scripts/check-macos-player.sh --replay REPORT_PATH [--scenario PATH]
   ./scripts/check-macos-player.sh --docs
 USAGE
 }
@@ -550,9 +550,10 @@ assert data[0x14D] == checksum' "$cgb_fixture" ||
 }
 
 run_replay() {
-  local report_path=$1
+  local report_path=$1 scenario_path=${2:-}
   local report_helper="$ROOT_DIR/tests/installed-macos-host/replay_evidence.py"
-  local replay_scratch consumer_evidence context_path ctest_log consumer_status app_status
+  local replay_scratch consumer_evidence app_context consumer_context ctest_log
+  local consumer_status app_status app_skipped=0 report_status=0
   [[ "${LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES:-}" = 1 ]] ||
     fail "--replay requires LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1"
   [[ -n "$report_path" ]] || fail "--replay requires a report path"
@@ -565,6 +566,40 @@ spec.loader.exec_module(module)
 module.validate_report_destination(sys.argv[2])
 PY
 
+  replay_scratch=$(mktemp -d "$NES_HOST_BUILD/replay-evidence.XXXXXX") ||
+    fail "could not create private replay scratch under the ignored build directory"
+  chmod 700 "$replay_scratch"
+  local definition_path="$replay_scratch/scenario.json"
+  app_context="$replay_scratch/app-context.json"
+  consumer_context="$replay_scratch/consumer-context.json"
+  consumer_evidence="$replay_scratch/consumer.json"
+  ctest_log="$replay_scratch/ctest.log"
+  local consumer_log="$replay_scratch/consumer.log"
+  local scenario_info scenario_id scenario_digest checkpoint_count
+  if ! scenario_info=$(python3 - "$report_helper" "$scenario_path" "$definition_path" \
+      2>"$replay_scratch/scenario-validation.err" <<'PY'
+import importlib.util, json, os, sys
+helper_path, supplied_path, destination = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("replay_evidence", helper_path)
+helper = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(helper)
+definition = helper.load_definition(supplied_path) if supplied_path else helper.default_definition()
+helper.validate_definition(definition)
+fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+with os.fdopen(fd, "wb") as output:
+    output.write(helper.canonical_json_bytes(definition) + b"\n")
+    output.flush()
+    os.fsync(output.fileno())
+snapshot = helper.load_definition(destination)
+print(" ".join((snapshot["scenario_id"], helper.scenario_sha256(snapshot),
+                str(len(snapshot["steps"])))))
+PY
+  ); then
+    /bin/rm -rf -- "$replay_scratch"
+    printf 'replay_scenario: status=refused stage=definition\n' >&2
+    return 2
+  fi
+  read -r scenario_id scenario_digest checkpoint_count <<< "$scenario_info"
   local app_bundle="$NES_HOST_BUILD/installed_macos_host.app"
   local app_executable="$app_bundle/Contents/MacOS/installed_macos_host"
   local fixture_emitter="$NES_HOST_BUILD/nesturbator-fixture-emitter/nesturbator_package_consumer"
@@ -574,26 +609,30 @@ PY
       -f "$NES_HOST_BUILD/CTestTestfile.cmake" ]] ||
     fail "replay requires the prebuilt experimental test app, fixture emitter, supervisor, and CTest configuration"
 
-  replay_scratch=$(mktemp -d "$NES_HOST_BUILD/replay-evidence.XXXXXX") ||
-    fail "could not create private replay scratch under the ignored build directory"
-  chmod 700 "$replay_scratch"
-  consumer_evidence="$replay_scratch/consumer.json"
-  context_path="$replay_scratch/context.json"
-  ctest_log="$replay_scratch/ctest.log"
   local consumer_run_id app_run_id
   consumer_run_id=$(python3 -c 'import uuid; print("consumer:" + uuid.uuid4().hex)')
   app_run_id=$(python3 -c 'import uuid; print("app:" + uuid.uuid4().hex)')
 
-  if ! python3 - "$report_helper" "$context_path" "$app_run_id" <<'PY'
+  if ! python3 - "$report_helper" "$definition_path" "$app_context" \
+      "$app_run_id" "$consumer_context" "$consumer_run_id" \
+      "$scenario_digest" "$checkpoint_count" <<'PY'
 import importlib.util, sys
-spec = importlib.util.spec_from_file_location("replay_evidence", sys.argv[1])
+helper_path, definition_path, app_path, app_run_id, consumer_path, consumer_run_id, digest, count = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("replay_evidence", helper_path)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
-module.write_replay_context(sys.argv[2], sys.argv[3])
+definition = module.load_definition(definition_path)
+module.write_replay_context_for_definition(app_path, app_run_id, definition)
+module.write_replay_context_for_definition(consumer_path, consumer_run_id, definition)
+for path, run_id in ((app_path, app_run_id), (consumer_path, consumer_run_id)):
+    context = module.read_replay_context(path)
+    if context["scenario_sha256"] != digest or context["run_id"] != run_id or \
+       len(context["scenario"]["steps"]) != int(count):
+        raise SystemExit("derived replay contexts do not match the canonical scenario")
 PY
   then
     rm -rf -- "$replay_scratch"
-    fail "could not create a validated replay context"
+    fail "could not create validated replay contexts"
   fi
 
   local fixture="$replay_scratch/generated-nrom.nes"
@@ -612,26 +651,32 @@ PY
 
   consumer_status=0
   "$ROOT_DIR/scripts/check-nesturbator-package.sh" --verify \
-    --evidence "$consumer_evidence" > "$replay_scratch/consumer.log" 2>&1 ||
-    consumer_status=$?
+    --replay-context "$consumer_context" --evidence "$consumer_evidence" \
+    > "$consumer_log" 2>&1 || consumer_status=$?
 
-  app_status=0
-  LIBFUTURO_REPLAY_CONTEXT="$context_path" \
-    ctest --test-dir "$NES_HOST_BUILD" --no-tests=error --verbose \
-      --output-on-failure -R '^native_nes_playback$' > "$ctest_log" 2>&1 ||
-    app_status=$?
+  app_status=125
+  if [[ "$consumer_status" -eq 0 ]]; then
+    app_status=0
+    LIBFUTURO_REPLAY_CONTEXT="$app_context" \
+      ctest --test-dir "$NES_HOST_BUILD" --no-tests=error --verbose \
+        --output-on-failure -R '^native_nes_playback$' > "$ctest_log" 2>&1 ||
+      app_status=$?
+  else
+    app_skipped=1
+  fi
 
   local report_status=0
   python3 - "$report_helper" "$report_path" "$consumer_evidence" \
     "$consumer_status" "$ctest_log" "$app_status" "$consumer_run_id" \
-    "$app_run_id" <<'PY' || report_status=$?
+    "$app_run_id" "$definition_path" <<'PY' || report_status=$?
 import hashlib, importlib.util, json, os, pathlib, stat, sys
 helper, report_path, consumer_path = sys.argv[1:4]
 consumer_status, ctest_path, app_status = int(sys.argv[4]), sys.argv[5], int(sys.argv[6])
-consumer_run_id, app_run_id = sys.argv[7:9]
+consumer_run_id, app_run_id, definition_path = sys.argv[7:10]
 spec = importlib.util.spec_from_file_location("replay_evidence", helper)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+definition = module.load_definition(definition_path)
 consumer = None
 release = {
     "package_asset_sha256": "a9d148778738d3946b03d9bfbfa3942ec456df709e4ce5c0607d87216994194f",
@@ -647,7 +692,8 @@ try:
         if len(raw) <= module.MAX_REPORT_BYTES:
             item = json.loads(raw)
             projected = module.consumer_boundary_from_evidence(
-                item, hashlib.sha256(raw).hexdigest(), consumer_run_id, release)
+                item, hashlib.sha256(raw).hexdigest(), consumer_run_id, release,
+                definition)
             if projected is not None:
                 release, consumer = projected
 except (OSError, ValueError, UnicodeError):
@@ -657,16 +703,28 @@ if app_status == 0 and pathlib.Path(ctest_path).is_file():
     text = pathlib.Path(ctest_path).read_text(errors="replace")
     lines = [line.split("native_replay_evidence: ", 1)[1]
              for line in text.splitlines() if "native_replay_evidence: " in line]
-    if len(lines) == 1:
+    result_lines = [line.split("nes-replay-result: ", 1)[1]
+                    for line in text.splitlines()
+                    if "nes-replay-result: " in line]
+    if len(lines) == 1 and len(result_lines) == 1:
         try:
             app = json.loads(lines[0])
-            if app.get("run_id") != app_run_id:
+            app_result = json.loads(result_lines[0])
+            if (set(app_result) != {
+                    "schema_version", "scenario_sha256", "run_id", "observations"
+                } or type(app_result.get("schema_version")) is not int or
+                app_result.get("schema_version") != 1 or
+                app.get("run_id") != app_run_id or
+                app_result.get("run_id") != app_run_id or
+                app_result.get("scenario_sha256") != module.scenario_sha256(definition) or
+                app_result.get("observations") != app.get("observations")):
                 app = None
         except (ValueError, TypeError):
             app = None
 failure = None if consumer is not None and app is not None else (
     "consumer" if consumer is None else "app-check")
-report = module.prepare_replay(release=release, consumer=consumer, app=app,
+report = module.prepare_replay(definition=definition, release=release,
+                               consumer=consumer, app=app,
                                expected_consumer_run_id=consumer_run_id,
                                expected_app_run_id=app_run_id,
                                failure_stage=failure)
@@ -675,14 +733,27 @@ if report["outcome"] != "pass":
     print("replay_report: status=fail stage=" + (report["failure_stage"] or "evidence"),
           file=sys.stderr)
     raise SystemExit(1)
-print("replay_report: status=pass consumer=package-oracle app=nes-replay checkpoints=3")
+print("replay_report: status=pass consumer=fixed-guest-replay app=nes-replay "
+      f"checkpoints={len(definition['steps'])} scenario={definition['scenario_id']}")
 PY
 
-  if [[ "$report_status" -eq 0 ]]; then
+  if [[ "$report_status" -eq 0 && "$consumer_status" -eq 0 && "$app_status" -eq 0 ]]; then
     rm -rf -- "$replay_scratch"
   else
+    if [[ "$app_skipped" -eq 1 ]]; then
+      local mismatch_index
+      mismatch_index=$(sed -n 's/.*replay_checkpoint=\([0-9][0-9]*\).*/\1/p' \
+        "$consumer_log" | head -1)
+      if [[ -n "$mismatch_index" ]]; then
+        printf 'replay_report: status=fail stage=consumer checkpoint=%s app=skipped\n' \
+          "$mismatch_index" >&2
+      else
+        printf 'replay_report: status=fail stage=consumer app=skipped\n' >&2
+      fi
+    fi
     printf 'replay_diagnostics: preserved=%s\n' "$replay_scratch" >&2
-    exit "$report_status"
+    [[ "$report_status" -eq 0 ]] || return "$report_status"
+    return 1
   fi
   return 0
 }
@@ -976,8 +1047,16 @@ mode="$1"
 shift
 case "$mode" in
   --replay)
-    [[ $# -eq 1 ]] || { usage >&2; exit 2; }
-    run_replay "$1"
+    [[ $# -ge 1 ]] || { usage >&2; exit 2; }
+    replay_report_path=$1
+    shift
+    replay_scenario_path=
+    if [[ $# -eq 2 && "$1" == --scenario ]]; then
+      replay_scenario_path=$2
+      shift 2
+    fi
+    [[ $# -eq 0 ]] || { usage >&2; exit 2; }
+    run_replay "$replay_report_path" "$replay_scenario_path"
     ;;
   --build)
     [[ $# -eq 0 ]] || { usage >&2; exit 2; }

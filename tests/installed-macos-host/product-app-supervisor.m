@@ -59,9 +59,18 @@ static void lf_run_loop_for(double seconds) {
   }
 }
 
-static BOOL lf_stop_exact_application(NSRunningApplication *application) {
+static BOOL lf_stop_exact_application(NSRunningApplication *application,
+                                      pid_t expectedPID,
+                                      NSString *expectedBundleIdentifier,
+                                      NSURL *expectedBundleURL) {
   if (application == nil || application.isTerminated) {
     return YES;
+  }
+  if (expectedPID <= 0 || application.processIdentifier != expectedPID ||
+      ![application.bundleIdentifier
+          isEqualToString:expectedBundleIdentifier] ||
+      !lf_same_bundle_path(application.bundleURL, expectedBundleURL)) {
+    return NO;
   }
   (void)[application terminate];
   NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:5.0];
@@ -176,6 +185,7 @@ static int lf_probe_product_arguments(NSString *executable) {
     @[@"--test-production-view", @"--content", contentPath,
       @"--test-result-file", progressTarget],
     @[@"--test-drain-quit"],
+    @[@"--test-nes-replay", progressTarget],
   ];
   BOOL allRejected = YES;
   for (NSArray<NSString *> *probe in probes) {
@@ -193,7 +203,7 @@ static int lf_probe_product_arguments(NSString *executable) {
                   allRejected, cleaned);
     return 1;
   }
-  (void)printf("product_argument_controls: rejected=5 cleanup=confirmed result=pass\n");
+  (void)printf("product_argument_controls: rejected=6 cleanup=confirmed result=pass\n");
   return 0;
 }
 
@@ -206,18 +216,44 @@ int main(int argc, char **argv) {
       }
       return lf_probe_product_arguments(executable);
     }
-    if (argc != 2) {
+    BOOL palProfile = NO;
+    const char *bundlePathArgument = NULL;
+    if (argc == 2) {
+      bundlePathArgument = argv[1];
+    } else if (argc == 4 && strcmp(argv[1], "--profile") == 0) {
+      if (strcmp(argv[2], "api7") == 0) {
+        bundlePathArgument = argv[3];
+      } else if (strcmp(argv[2], "pal") == 0) {
+        palProfile = YES;
+        bundlePathArgument = argv[3];
+      }
+    }
+    if (bundlePathArgument == NULL) {
       (void)fprintf(stderr,
-                    "usage: product_app_supervisor <app-bundle> | --probe-arguments <executable>\n");
+                    "usage: product_app_supervisor [--profile api7|pal] <app-bundle> | --probe-arguments <executable>\n");
       return 2;
     }
-    NSString *bundlePath = [NSString stringWithUTF8String:argv[1]];
+    NSString *expectedBundleIdentifier = palProfile
+        ? @"org.libfuturo.player.pal"
+        : @"org.libfuturo.player";
+    NSString *expectedBundleName = palProfile ? @"LibFuturo PAL" : @"LibFuturo";
+    NSString *expectedBundleDirectory = palProfile
+        ? @"LibFuturo PAL.app"
+        : @"libfuturo_player.app";
+    NSString *expectedExecutable = palProfile
+        ? @"LibFuturo PAL"
+        : @"libfuturo_player";
+    NSString *bundlePath = [NSString stringWithUTF8String:bundlePathArgument];
     NSBundle *bundle = [NSBundle bundleWithURL:
         [NSURL fileURLWithPath:bundlePath isDirectory:YES]];
     if (bundle == nil ||
-        ![bundle.bundleIdentifier isEqualToString:@"org.libfuturo.player"] ||
+        ![bundle.bundleIdentifier isEqualToString:expectedBundleIdentifier] ||
+        ![bundle.infoDictionary[@"CFBundleName"]
+            isEqualToString:expectedBundleName] ||
+        ![bundle.bundleURL.lastPathComponent
+            isEqualToString:expectedBundleDirectory] ||
         ![bundle.executableURL.lastPathComponent
-            isEqualToString:@"libfuturo_player"]) {
+            isEqualToString:expectedExecutable]) {
       (void)fprintf(stderr,
                     "product_app_supervisor: unexpected bundle identity\n");
       return 2;
@@ -248,7 +284,7 @@ int main(int argc, char **argv) {
     if (!launchCompleted || launchError != nil || application == nil ||
         application.processIdentifier <= 0 ||
         ![application.bundleIdentifier
-            isEqualToString:@"org.libfuturo.player"] ||
+            isEqualToString:expectedBundleIdentifier] ||
         !lf_same_bundle_path(application.bundleURL, bundle.bundleURL)) {
       const char *appID = application.bundleIdentifier.UTF8String;
       const char *appPath = application.bundleURL.path.UTF8String;
@@ -267,7 +303,12 @@ int main(int argc, char **argv) {
                         ? "(none)"
                         : bundle.bundleURL.path.UTF8String,
                     application.isTerminated);
-      (void)lf_stop_exact_application(application);
+      if (application != nil) {
+        (void)lf_stop_exact_application(application,
+                                        application.processIdentifier,
+                                        expectedBundleIdentifier,
+                                        bundle.bundleURL);
+      }
       return 1;
     }
 
@@ -290,7 +331,7 @@ int main(int argc, char **argv) {
     if (launchedApplication.isTerminated ||
         launchedApplication.processIdentifier != launchedPID ||
         ![launchedApplication.bundleIdentifier
-            isEqualToString:@"org.libfuturo.player"] ||
+            isEqualToString:expectedBundleIdentifier] ||
         !lf_same_bundle_path(launchedApplication.bundleURL,
                              bundle.bundleURL)) {
       (void)fprintf(stderr,
@@ -298,7 +339,9 @@ int main(int argc, char **argv) {
                     (int)launchedPID, launchedApplication.isTerminated,
                     launchedApplication.bundleIdentifier.UTF8String ?: "(none)",
                     launchedApplication.bundleURL.path.UTF8String ?: "(none)");
-      (void)lf_stop_exact_application(launchedApplication);
+      (void)lf_stop_exact_application(launchedApplication, launchedPID,
+                                      expectedBundleIdentifier,
+                                      bundle.bundleURL);
       return 1;
     }
 
@@ -316,20 +359,26 @@ int main(int argc, char **argv) {
       (void)poll(NULL, 0U, 20);
     }
     if (!hasWindow || !openPanelVisible || launchedApplication.isTerminated) {
-      (void)lf_stop_exact_application(launchedApplication);
+      (void)lf_stop_exact_application(launchedApplication, launchedPID,
+                                      expectedBundleIdentifier,
+                                      bundle.bundleURL);
       (void)fprintf(stderr,
                     "product_app_supervisor: app window or initial picker was not observed\n");
       return 1;
     }
 
-    const BOOL terminated = lf_stop_exact_application(launchedApplication);
+    const BOOL terminated = lf_stop_exact_application(
+        launchedApplication, launchedPID, expectedBundleIdentifier,
+        bundle.bundleURL);
     if (!terminated ||
         lf_process_has_window(launchedApplication.processIdentifier, NULL)) {
       (void)fprintf(stderr,
                     "product_app_supervisor: launched process or window survived cleanup\n");
       return 1;
     }
-    (void)printf("product_app_supervisor: identity=org.libfuturo.player picker=visible termination=clean result=pass\n");
+    (void)printf("product_app_supervisor: profile=%s identity=%s picker=visible termination=clean result=pass\n",
+                  palProfile ? "pal" : "api7",
+                  expectedBundleIdentifier.UTF8String);
     return 0;
   }
 }
