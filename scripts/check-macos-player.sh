@@ -130,6 +130,11 @@ check_docs() {
   require_doc_text 'Selecting it queues one console Select'
   require_doc_text 'pulse for the next successful guest advance.'
   require_doc_text 'Generated-fixture checks confirm'
+  require_doc_text 'sibling `replay.diagnostics` directory'
+  require_doc_text 'caps each log at 128 KiB'
+  require_doc_text 'uploads the validated bundle only when that replay step'
+  require_doc_text 'artifact expires after three days'
+  require_doc_text 'Local reports are never uploaded'
   require_doc_text 'high/low/high signal'
   require_doc_text 'does not qualify named retail titles'
   require_doc_text 'PAL Game menu has no Reset or Select command'
@@ -552,7 +557,7 @@ assert data[0x14D] == checksum' "$cgb_fixture" ||
 run_replay() {
   local report_path=$1 scenario_path=${2:-}
   local report_helper="$ROOT_DIR/tests/installed-macos-host/replay_evidence.py"
-  local replay_scratch consumer_evidence app_context consumer_context ctest_log frame_dir
+  local replay_scratch consumer_evidence app_context consumer_context app_log frame_dir
   local consumer_status app_status app_skipped=0 report_status=0
   [[ "${LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES:-}" = 1 ]] ||
     fail "--replay requires LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1"
@@ -569,13 +574,14 @@ PY
   replay_scratch=$(mktemp -d "$NES_HOST_BUILD/replay-evidence.XXXXXX") ||
     fail "could not create private replay scratch under the ignored build directory"
   chmod 700 "$replay_scratch"
+  umask 077
   frame_dir="$replay_scratch/frames"
   mkdir -m 700 "$frame_dir"
   local definition_path="$replay_scratch/scenario.json"
   app_context="$replay_scratch/app-context.json"
   consumer_context="$replay_scratch/consumer-context.json"
   consumer_evidence="$replay_scratch/consumer.json"
-  ctest_log="$replay_scratch/ctest.log"
+  app_log="$replay_scratch/app.log"
   local consumer_log="$replay_scratch/consumer.log"
   local scenario_info scenario_id scenario_digest checkpoint_count
   if ! scenario_info=$(python3 - "$report_helper" "$scenario_path" "$definition_path" \
@@ -663,7 +669,7 @@ PY
     app_status=0
     LIBFUTURO_REPLAY_CONTEXT="$app_context" \
       ctest --test-dir "$NES_HOST_BUILD" --no-tests=error --verbose \
-        --output-on-failure -R '^native_nes_playback$' > "$ctest_log" 2>&1 ||
+        --output-on-failure -R '^native_nes_playback$' > "$app_log" 2>&1 ||
       app_status=$?
   else
     app_skipped=1
@@ -671,7 +677,7 @@ PY
 
   local report_status=0
   python3 - "$report_helper" "$report_path" "$consumer_evidence" \
-    "$consumer_status" "$ctest_log" "$app_status" "$consumer_run_id" \
+    "$consumer_status" "$app_log" "$app_status" "$consumer_run_id" \
     "$app_run_id" "$definition_path" "$frame_dir" <<'PY' || report_status=$?
 import hashlib, importlib.util, json, os, pathlib, stat, sys
 helper, report_path, consumer_path = sys.argv[1:4]
@@ -704,7 +710,7 @@ except (OSError, ValueError, UnicodeError):
     consumer = None
 app = None
 events, frames, capture_status = [], [], "incomplete"
-if app_status == 0 and pathlib.Path(ctest_path).is_file():
+if pathlib.Path(ctest_path).is_file():
     text = pathlib.Path(ctest_path).read_text(errors="replace")
     lines = [line.split("native_replay_evidence: ", 1)[1]
              for line in text.splitlines() if "native_replay_evidence: " in line]
@@ -728,25 +734,31 @@ if app_status == 0 and pathlib.Path(ctest_path).is_file():
                 app = None
         except (ValueError, TypeError):
             app = None
-    event_path = pathlib.Path(frame_dir) / "replay-events.json"
-    try:
-        event_info = os.lstat(event_path)
-        if (not stat.S_ISREG(event_info.st_mode) or
-            event_info.st_uid != os.getuid() or event_info.st_mode & 0o077 or
-            event_info.st_size <= 0 or event_info.st_size > module.MAX_REPORT_BYTES):
-            raise ValueError("event-report-file")
-        event_bundle = json.loads(
-            event_path.read_text(), object_pairs_hook=module.unique_json_object
-        )
-        module.validate_capture_evidence(event_bundle, definition)
-        module.validate_capture_artifacts(frame_dir, event_bundle["frames"])
-        events = event_bundle["events"]
-        frames = event_bundle["frames"]
-        capture_status = event_bundle["capture_status"]
-    except (OSError, ValueError, TypeError, UnicodeError):
-        events, frames, capture_status = [], [], "incomplete"
-failure = None if consumer is not None and app is not None else (
-    "consumer" if consumer is None else "app-check")
+event_path = pathlib.Path(frame_dir) / "replay-events.json"
+try:
+    event_info = os.lstat(event_path)
+    if (not stat.S_ISREG(event_info.st_mode) or
+        event_info.st_uid != os.getuid() or event_info.st_mode & 0o077 or
+        event_info.st_size <= 0 or event_info.st_size > module.MAX_REPORT_BYTES):
+        raise ValueError("event-report-file")
+    event_bundle = json.loads(
+        event_path.read_text(), object_pairs_hook=module.unique_json_object
+    )
+    module.validate_capture_evidence(event_bundle, definition)
+    module.validate_capture_artifacts(frame_dir, event_bundle["frames"])
+    events = event_bundle["events"]
+    frames = event_bundle["frames"]
+    capture_status = event_bundle["capture_status"]
+except (OSError, ValueError, TypeError, UnicodeError):
+    events, frames, capture_status = [], [], "incomplete"
+consumer_ok = consumer is not None and module._boundary_valid(
+    consumer, "consumer", definition, release
+)
+app_ok = app is not None and module._boundary_valid(
+    app, "app", definition, release
+)
+failure = None if consumer_ok and app_ok and app_status == 0 else (
+    "consumer" if not consumer_ok else "app-check")
 if capture_status != "complete" and failure is None:
     failure = "capture"
 report = module.prepare_replay(definition=definition, release=release,
@@ -766,6 +778,7 @@ PY
 
   if [[ "$report_status" -eq 0 && "$consumer_status" -eq 0 && "$app_status" -eq 0 ]]; then
     rm -rf -- "$replay_scratch"
+    printf '%s\n' 'replay_scratch: removed'
   else
     if [[ "$app_skipped" -eq 1 ]]; then
       local mismatch_index
@@ -778,8 +791,11 @@ PY
         printf 'replay_report: status=fail stage=consumer app=skipped\n' >&2
       fi
     fi
-    printf 'replay_diagnostics: preserved=%s\n' "$replay_scratch" >&2
+    python3 "$report_helper" retain-failure "$report_path" "$replay_scratch" || true
+    rm -rf -- "$replay_scratch"
     [[ "$report_status" -eq 0 ]] || return "$report_status"
+    [[ "$consumer_status" -eq 0 ]] || return "$consumer_status"
+    [[ "$app_status" -eq 0 ]] || return "$app_status"
     return 1
   fi
   return 0
