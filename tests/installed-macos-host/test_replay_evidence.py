@@ -364,6 +364,221 @@ def write_capture_source(root, artifacts):
         path.chmod(0o600)
 
 
+def _mutate_app_checkpoint_output(text):
+    expected_markers = {"native_replay_evidence: ", "nes-replay-result: "}
+    seen_markers = set()
+    rewritten = []
+    for line in text.splitlines(keepends=True):
+        for marker in expected_markers:
+            offset = line.find(marker)
+            if offset < 0:
+                continue
+            prefix = line[:offset]
+            if prefix and re.fullmatch(r"\s*[0-9]+:\s*", prefix) is None:
+                continue
+            if marker in seen_markers:
+                raise RuntimeError("app replay marker was duplicated")
+            payload = json.loads(line[offset + len(marker):])
+            observations = payload.get("observations", {})
+            checkpoints = observations.get("checkpoints", [])
+            if not checkpoints:
+                raise RuntimeError("app replay checkpoints were missing")
+            checkpoints[0]["rgb"] = [0, 0, 0]
+            newline = "\n" if line.endswith("\n") else ""
+            line = prefix + marker + json.dumps(payload, separators=(",", ":")) + newline
+            seen_markers.add(marker)
+            break
+        rewritten.append(line)
+    if seen_markers != expected_markers:
+        raise RuntimeError("CTest output did not contain both app replay records")
+    return "".join(rewritten)
+
+
+class ReplayDiagnosticBundleTests(unittest.TestCase):
+    def test_app_checkpoint_mismatch_control_rewrites_both_correlated_records(self):
+        observations = {
+            "checkpoints": [{"advance": 8, "rgb": [186, 49, 0]}]
+        }
+        native_record = {"run_id": "app:test", "observations": observations}
+        result_record = {"run_id": "app:test", "observations": deepcopy(observations)}
+        output = (
+            "1: native_replay_evidence: " + json.dumps(native_record) + "\n"
+            "1: nes-replay-result: " + json.dumps(result_record) + "\n"
+        )
+
+        mutated = _mutate_app_checkpoint_output(output)
+        native_line, result_line = mutated.splitlines()
+        self.assertEqual(
+            [0, 0, 0],
+            json.loads(native_line.split("native_replay_evidence: ", 1)[1])
+            ["observations"]["checkpoints"][0]["rgb"],
+        )
+        self.assertEqual(
+            [0, 0, 0],
+            json.loads(result_line.split("nes-replay-result: ", 1)[1])
+            ["observations"]["checkpoints"][0]["rgb"],
+        )
+
+    def create_failure_inputs(self, root):
+        definition = replay_evidence.default_definition()
+        capture, artifacts = complete_capture_evidence(definition)
+        report = report_with_capture(
+            definition, capture, consumer=None, failure_stage="consumer"
+        )
+        report_root = root / "report"
+        report_root.mkdir(mode=0o700)
+        source = root / "frame-source"
+        write_capture_source(source, artifacts)
+        report_path = report_root / "replay.json"
+        replay_evidence.write_replay_report(report_path, report, source)
+
+        scratch = root / "private-scratch"
+        scratch.mkdir(mode=0o700)
+        (scratch / "consumer.log").write_text(
+            "nesturbator_exact_package: mode=replay result=fail "
+            "/private/test/project/build/macos-player-nes/replay.log\n"
+            "unrecognized diagnostic with /private/other/host/path\n"
+            "replay_report: host=192.0.2.1 user=alex@example.test account_id=123456789012\n"
+            "ROM bytes=private-content\n"
+        )
+        (scratch / "consumer.log").chmod(0o600)
+        (scratch / "app.log").write_text(
+            "replay_report: status=fail stage=consumer\n"
+        )
+        (scratch / "app.log").chmod(0o600)
+        (scratch / "generated-nrom.nes").write_bytes(b"must never be retained")
+        (scratch / "generated-nrom.nes").chmod(0o600)
+        return report_path, scratch, report_root
+
+    def test_installed_player_checkpoint_mismatch_is_retained_as_failed_evidence(self):
+        with TemporaryDirectory(prefix="libfuturo-replay-bundle-test-") as temporary:
+            root = Path(temporary)
+            definition = replay_evidence.default_definition()
+            capture, artifacts = complete_capture_evidence(definition)
+            app = app_boundary(definition=definition)
+            app["observations"]["checkpoints"][0]["rgb"] = [0, 0, 0]
+            report = report_with_capture(
+                definition,
+                capture,
+                app=app,
+                failure_stage="app-check",
+            )
+            report_root = root / "report"
+            report_root.mkdir(mode=0o700)
+            source = root / "frame-source"
+            write_capture_source(source, artifacts)
+            report_path = report_root / "replay.json"
+            replay_evidence.write_replay_report(report_path, report, source)
+            scratch = root / "private-scratch"
+            scratch.mkdir(mode=0o700)
+
+            diagnostics = replay_evidence.write_failure_bundle(report_path, scratch)
+            retained = replay_evidence.verify_failure_bundle(diagnostics)
+            self.assertEqual("fail", retained["outcome"])
+            self.assertEqual("app-check", retained["failure_stage"])
+            self.assertEqual(
+                [0, 0, 0], retained["app"]["observations"]["checkpoints"][0]["rgb"]
+            )
+            self.assertFalse(replay_evidence._boundary_valid(
+                retained["app"], "app", definition, retained["release"]
+            ))
+            self.assertTrue(replay_evidence._boundary_evidence_valid(
+                retained["app"], "app", definition, retained["release"]
+            ))
+
+            malformed = deepcopy(retained["app"])
+            malformed["observations"]["checkpoints"][0]["rgb"] = "unbounded"
+            self.assertFalse(replay_evidence._boundary_evidence_valid(
+                malformed, "app", definition, retained["release"]
+            ))
+
+    def test_failure_bundle_contains_only_validated_report_frames_and_redacted_logs(self):
+        with TemporaryDirectory(prefix="libfuturo-replay-bundle-test-") as temporary:
+            root = Path(temporary)
+            report_path, scratch, report_root = self.create_failure_inputs(root)
+            diagnostics = replay_evidence.write_failure_bundle(
+                report_path,
+                scratch,
+                path_labels={"/private/test/project": "[checkout]"},
+            )
+
+            report = replay_evidence.verify_failure_bundle(diagnostics)
+            self.assertEqual("fail", report["outcome"])
+            self.assertEqual("consumer", report["failure_stage"])
+            allowed = {"report.json", "consumer.log", "app.log"} | {
+                frame["file"] for frame in report["frames"]
+            }
+            self.assertEqual(allowed, {path.name for path in diagnostics.iterdir()})
+            consumer_log = (diagnostics / "consumer.log").read_text()
+            self.assertIn("[checkout]/build/macos-player-nes/replay.log", consumer_log)
+            self.assertNotIn("/private/", consumer_log)
+            self.assertNotIn("ROM bytes", consumer_log)
+            self.assertNotIn("192.0.2.1", consumer_log)
+            self.assertNotIn("alex@example.test", consumer_log)
+            self.assertNotIn("123456789012", consumer_log)
+            self.assertNotIn("generated-nrom.nes", " ".join(allowed))
+            self.assertEqual(report_root / "replay.diagnostics", diagnostics)
+            self.assertEqual(0o700, diagnostics.stat().st_mode & 0o777)
+
+    def test_success_report_cannot_be_packaged(self):
+        with TemporaryDirectory(prefix="libfuturo-replay-bundle-test-") as temporary:
+            root = Path(temporary)
+            definition = replay_evidence.default_definition()
+            report = make_report()
+            capture, artifacts = complete_capture_evidence(definition)
+            report_root = root / "report"
+            report_root.mkdir(mode=0o700)
+            report_path = report_root / "replay.json"
+            source = root / "frame-source"
+            write_capture_source(source, artifacts)
+            replay_evidence.write_replay_report(report_path, report, source)
+            scratch = root / "private-scratch"
+            scratch.mkdir(mode=0o700)
+
+            with self.assertRaisesRegex(ValueError, "diagnostic-report-not-failed"):
+                replay_evidence.write_failure_bundle(report_path, scratch)
+            self.assertEqual("pass", replay_evidence.verify_report(report_path)["outcome"])
+
+    def test_existing_destination_is_preserved(self):
+        with TemporaryDirectory(prefix="libfuturo-replay-bundle-test-") as temporary:
+            root = Path(temporary)
+            report_path, scratch, report_root = self.create_failure_inputs(root)
+            destination = report_root / "replay.diagnostics"
+            destination.mkdir(mode=0o700)
+            marker = destination / "owner-file"
+            marker.write_text("preserve")
+            marker.chmod(0o600)
+
+            with self.assertRaisesRegex(ValueError, "diagnostic-destination-exists"):
+                replay_evidence.write_failure_bundle(report_path, scratch)
+            self.assertEqual("preserve", marker.read_text())
+
+    def test_oversized_log_is_refused_without_publishing_a_partial_bundle(self):
+        with TemporaryDirectory(prefix="libfuturo-replay-bundle-test-") as temporary:
+            root = Path(temporary)
+            report_path, scratch, report_root = self.create_failure_inputs(root)
+            oversized = scratch / "consumer.log"
+            oversized.write_bytes(b"x" * (replay_evidence.MAX_DIAGNOSTIC_LOG_BYTES + 1))
+            oversized.chmod(0o600)
+
+            with self.assertRaisesRegex(ValueError, "diagnostic-log-too-large"):
+                replay_evidence.write_failure_bundle(report_path, scratch)
+            self.assertFalse((report_root / "replay.diagnostics").exists())
+            self.assertEqual("fail", replay_evidence.verify_report(report_path)["outcome"])
+
+    def test_unexpected_bundle_entry_fails_verification(self):
+        with TemporaryDirectory(prefix="libfuturo-replay-bundle-test-") as temporary:
+            root = Path(temporary)
+            report_path, scratch, report_root = self.create_failure_inputs(root)
+            diagnostics = replay_evidence.write_failure_bundle(report_path, scratch)
+            unexpected = diagnostics / "generated-nrom.nes"
+            unexpected.write_bytes(b"not allowed")
+            unexpected.chmod(0o600)
+
+            with self.assertRaisesRegex(ValueError, "diagnostic-entry-allowlist"):
+                replay_evidence.verify_failure_bundle(diagnostics)
+
+
 class ReplayEvidenceContractTests(unittest.TestCase):
     def assert_report_fails_closed(self, *, consumer=DEFAULT, app=DEFAULT):
         report = make_report(consumer=consumer, app=app)
@@ -1017,7 +1232,8 @@ class ReplayEvidenceContractTests(unittest.TestCase):
 
 
 def _run_canonical_replay(root: Path, report: Path, scenario: Path,
-                          log_path: Path, timeout_seconds: int = 900) -> int:
+                          log_path: Path, timeout_seconds: int = 900,
+                          extra_environment=None) -> int:
     command = [
         str(root / "scripts/check-macos-player.sh"), "--replay", str(report),
         "--scenario", str(scenario),
@@ -1025,6 +1241,8 @@ def _run_canonical_replay(root: Path, report: Path, scenario: Path,
     environment = os.environ.copy()
     environment["LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES"] = "1"
     environment["LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL"] = "1"
+    if extra_environment:
+        environment.update(extra_environment)
     with log_path.open("wb") as log:
         process = subprocess.Popen(
             command, cwd=root, env=environment, stdout=log, stderr=subprocess.STDOUT,
@@ -1043,19 +1261,45 @@ def _run_canonical_replay(root: Path, report: Path, scenario: Path,
     return return_code
 
 
-def _remove_reported_replay_diagnostics(root: Path, log_path: Path) -> None:
+def _verify_and_remove_reported_replay_diagnostics(
+    report_path: Path, log_path: Path
+) -> dict | None:
     log = log_path.read_text(errors="replace")
-    preserved = re.search(r"replay_diagnostics: preserved=(\S+)", log)
-    if preserved is None:
-        return
-    diagnostics = Path(preserved.group(1))
-    expected_build = (root / "build/macos-player-nes").resolve()
-    if diagnostics.resolve().parent != expected_build or \
-       not diagnostics.name.startswith("replay-evidence."):
-        raise RuntimeError("canonical replay reported an unexpected diagnostics path")
+    if "replay_diagnostics: status=preserved location=report-directory" not in log:
+        if "replay_diagnostics: status=refused stage=retention" in log:
+            return None
+        if (report_path.parent / "replay.diagnostics").exists():
+            raise RuntimeError("canonical replay left an unreported diagnostics bundle")
+        return None
+    diagnostics = report_path.parent / "replay.diagnostics"
+    report = replay_evidence.verify_failure_bundle(diagnostics)
+    if report["failure_stage"] == "app-check" and not (
+            diagnostics / "app.log").is_file():
+        raise RuntimeError("installed-player failure bundle omitted app.log")
     shutil.rmtree(diagnostics)
     if diagnostics.exists():
         raise RuntimeError("canonical replay diagnostics were not removed")
+    return report
+
+
+def _make_app_checkpoint_mismatch_wrapper(root: Path, destination: Path) -> Path:
+    ctest = shutil.which("ctest")
+    if ctest is None:
+        raise RuntimeError("ctest is unavailable for app-checkpoint mismatch control")
+    wrapper = destination / "ctest"
+    wrapper.write_text(
+        "#!/usr/bin/env python3\n"
+        "import subprocess, sys\n"
+        f"sys.path.insert(0, {str(Path(__file__).resolve().parent)!r})\n"
+        "sys.dont_write_bytecode = True\n"
+        "from test_replay_evidence import _mutate_app_checkpoint_output\n"
+        f"result = subprocess.run([{ctest!r}, *sys.argv[1:]], "
+        "text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)\n"
+        "sys.stdout.write(_mutate_app_checkpoint_output(result.stdout))\n"
+        "raise SystemExit(result.returncode or 8)\n"
+    )
+    wrapper.chmod(0o700)
+    return wrapper
 
 
 def run_integration() -> int:
@@ -1074,7 +1318,9 @@ def run_integration() -> int:
             reports = []
             logs = []
             for index in (1, 2):
-                report_path = scratch / f"passing-{index}.json"
+                report_root = scratch / f"passing-{index}"
+                report_root.mkdir(mode=0o700)
+                report_path = report_root / "replay.json"
                 log_path = scratch / f"passing-{index}.log"
                 status = _run_canonical_replay(root, report_path, scenario_path, log_path)
                 if status != 0:
@@ -1085,6 +1331,9 @@ def run_integration() -> int:
                    report["consumer"].get("proof") != "fixed-guest-replay" or \
                    report["app"].get("clean_exit", {}).get("termination") != "confirmed":
                     raise RuntimeError(f"canonical passing run {index} lacks both fixed proofs or shutdown")
+                if (report_path.parent / "replay.diagnostics").exists() or \
+                   "replay_scratch: removed" not in log_path.read_text(errors="replace"):
+                    raise RuntimeError(f"successful replay {index} left scratch or diagnostics")
                 reports.append(report)
                 logs.append(log_path)
             helper.compare_reports(*reports)
@@ -1103,26 +1352,66 @@ def run_integration() -> int:
             wrong["steps"][1]["expected"]["rgb"] = [0, 0, 0]
             wrong_path = scratch / "wrong-output.json"
             wrong_path.write_bytes(helper.canonical_json_bytes(wrong) + b"\n")
-            wrong_report_path = scratch / "wrong-output-report.json"
+            wrong_report_root = scratch / "wrong-output"
+            wrong_report_root.mkdir(mode=0o700)
+            wrong_report_path = wrong_report_root / "replay.json"
             wrong_log_path = scratch / "wrong-output.log"
             wrong_status = _run_canonical_replay(
                 root, wrong_report_path, wrong_path, wrong_log_path
             )
-            _remove_reported_replay_diagnostics(root, wrong_log_path)
+            wrong_diagnostics = _verify_and_remove_reported_replay_diagnostics(
+                wrong_report_path, wrong_log_path
+            )
             wrong_log = wrong_log_path.read_text(errors="replace")
             wrong_report = helper.verify_report(wrong_report_path)
             if wrong_status == 0 or wrong_report["outcome"] != "fail" or \
                wrong_report["failure_stage"] != "consumer" or \
                wrong_report["consumer"] is not None or wrong_report["app"] is not None or \
-               "checkpoint=1 app=skipped" not in wrong_log:
+               "checkpoint=1 app=skipped" not in wrong_log or \
+               wrong_diagnostics is None or \
+               wrong_diagnostics["failure_stage"] != "consumer":
                 tail = "\n".join(wrong_log.splitlines()[-80:])
                 raise RuntimeError(f"wrong RGB control did not fail at checkpoint 1 and skip app:\n{tail}")
+
+            mismatch_wrapper_root = scratch / "app-mismatch-bin"
+            mismatch_wrapper_root.mkdir(mode=0o700)
+            _make_app_checkpoint_mismatch_wrapper(root, mismatch_wrapper_root)
+            mismatch_report_root = scratch / "app-mismatch"
+            mismatch_report_root.mkdir(mode=0o700)
+            mismatch_report_path = mismatch_report_root / "replay.json"
+            mismatch_log_path = scratch / "app-mismatch.log"
+            mismatch_status = _run_canonical_replay(
+                root, mismatch_report_path, scenario_path, mismatch_log_path,
+                extra_environment={
+                    "PATH": str(mismatch_wrapper_root) + os.pathsep + os.environ["PATH"]
+                },
+            )
+            mismatch_diagnostics = _verify_and_remove_reported_replay_diagnostics(
+                mismatch_report_path, mismatch_log_path
+            )
+            mismatch_report = helper.verify_report(mismatch_report_path)
+            if mismatch_status == 0 or mismatch_report["outcome"] != "fail" or \
+               mismatch_report["failure_stage"] != "app-check" or \
+               not isinstance(mismatch_report["consumer"], dict) or \
+               mismatch_report["consumer"].get("proof") != "fixed-guest-replay" or \
+               not isinstance(mismatch_report["app"], dict) or \
+               replay_evidence._boundary_valid(
+                   mismatch_report["app"], "app", scenario, mismatch_report["release"]
+               ) or mismatch_diagnostics is None or \
+               mismatch_diagnostics["failure_stage"] != "app-check":
+                tail = "\n".join(mismatch_log_path.read_text(errors="replace").splitlines()[-80:])
+                raise RuntimeError(
+                    "consumer-pass/installed-player-checkpoint mismatch was not retained as failure:\n"
+                    + tail
+                )
 
             invalid = deepcopy(scenario)
             invalid["profile_id"] = "unsupported-profile"
             invalid_path = scratch / "invalid-scenario.json"
             invalid_path.write_bytes(helper.canonical_json_bytes(invalid) + b"\n")
-            invalid_report = scratch / "invalid-report.json"
+            invalid_report_root = scratch / "invalid"
+            invalid_report_root.mkdir(mode=0o700)
+            invalid_report = invalid_report_root / "replay.json"
             invalid_log_path = scratch / "invalid-scenario.log"
             invalid_status = _run_canonical_replay(
                 root, invalid_report, invalid_path, invalid_log_path
@@ -1138,7 +1427,8 @@ def run_integration() -> int:
             raise RuntimeError(f"integration scratch remains after cleanup: {scratch}")
         print(
             "macos_replay_integration: repeated=2 compare=pass app-shutdown=confirmed "
-            "wrong-checkpoint=1 app=skipped invalid=refused scratch=removed result=pass"
+            "wrong-checkpoint=1 app=skipped app-checkpoint-mismatch=failed "
+            "failure-bundles=validated success-scratch=removed invalid=refused result=pass"
         )
         return 0
     except (OSError, ValueError, RuntimeError) as error:
