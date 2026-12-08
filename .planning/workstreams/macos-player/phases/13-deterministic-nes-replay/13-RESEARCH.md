@@ -197,10 +197,9 @@ No new platform API or test dependency is required for the accepted Phase 13 out
 
 ## Open Questions
 
-1. **How should the new replay-level report relate to the existing consumer-only JSON report?**
+1. **RESOLVED — How should the new replay-level report relate to the existing consumer-only JSON report?**
    - What we know: The consumer report uses `schema_version: 1` and has no app run or input-script fields.
-   - What's unclear: Whether it should be nested unchanged or replaced with a new replay-level schema.
-   - Recommendation: Keep the consumer result independently attributable and define one explicit versioned replay-level format; only bump/change the consumer schema if its own contract is intentionally altered.
+   - Decision: Use a separate versioned replay report with independently attributable app and relocated consumer evidence. The pinned verifier preserves its consumer-only JSON schema and semantics for ordinary invocations and includes `consumer.replay` only in replay mode. See plan 13-02, task 1.
 
 ## Environment Availability
 
