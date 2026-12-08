@@ -1,22 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.4
-milestone_name: Experimental Nesturbator Support in the macOS Player
-current_phase: 12
-current_phase_name: Experimental NES Playback in the macOS Player
-current_plan: 2
-status: executing
-stopped_at: Completed 12-01-PLAN.md; starting Plan 12-02
-last_updated: "2026-12-07T06:49:02.811Z"
+milestone: v1.5
+milestone_name: Player Repro and Diagnostics
+status: planning
+last_updated: "2026-12-08T01:31:36.375Z"
 last_activity: 2026-12-07
-last_activity_desc: Plan 12-01 complete; executing Plan 12-02
-state_head: 26d61b5c214729e7894acabbebf952d74b748201
 progress:
-  total_phases: 2
-  completed_phases: 1
-  total_plans: 4
-  completed_plans: 2
-  percent: 50
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -26,25 +20,24 @@ progress:
 See the [v1.4 roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [due diligence](research/v1.4-nesturbator-experimental-package/DECISIONS.md). The [project context](../../PROJECT.md) and [archived v1.3 milestone context](milestones/v1.3-MILESTONE-CONTEXT.md) preserve prior decisions.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 12 — Experimental NES Playback in the macOS Player
+**Current focus:** v1.4 is complete and archived; the v1.5 Player Repro and Diagnostics scope is approved and recorded, but its milestone workflow has not started.
 
 Keep AWS identifiers, account details, credentials, raw output, and certificate fingerprints out of this repository. See [08-TARGET-ACQUISITION.md](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-TARGET-ACQUISITION.md) and [AMI bootstrap research](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-AMI-BOOTSTRAP-RESEARCH.md).
 
 ## Current Position
 
-Phase: 12 (Experimental NES Playback in the macOS Player) — EXECUTING
-Current Plan: 2
-Total Plans in Phase: 3
-Status: Executing Plan 12-02 — bounded content, audio, controls and picker recovery
-Last activity: 2026-12-07 — Plan 12-01 complete; executing Plan 12-02
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-12-07 — Milestone v1.5 started
 
 
 ## Progress
 
-**Progress:** [█████░░░░░] 50%
-**Phases Complete:** 1 of 2
-**Plans Complete:** 2 of 4. Phase 11 is complete; Phase 12 has 1 of 3 plans complete and 2 remaining.
-**Active Plan:** 12-02 — bounded content, audio, controls and picker recovery.
+**Progress:** [██████████] 100%
+**Phases Complete:** 2 of 2
+**Plans Complete:** 6 of 6 across Phases 11–12.
+**Current Plan:** None. Both phases and all six plans are complete; the v1.4 audit passed and its records are archived.
 
 ## Performance Metrics
 
@@ -61,20 +54,22 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 | Phase 08 P08-10 | 35 | 3 tasks | 10 files |
 | Phase 11 P01 | 64min | 3 tasks | 9 files |
 | Phase 12 P12-01 | 6h15m | 2 tasks | 13 files |
+| Phase 12 P12-02 | 115min | 3 tasks | 6 files |
+| Phase 12 P03 | 83min | 2 tasks | 8 files |
 
 ## Session Continuity
 
-**Last session:** 2026-12-07T06:49:02.761Z
-**Stopped At:** Completed 12-01-PLAN.md; starting Plan 12-02
-**Resume File:** .planning/workstreams/macos-player/phases/12-experimental-nes-playback-in-the-macos-player/12-02-PLAN.md
-**Next actor:** Codex executes the accepted local NES playback plans.
-**Next command:** `$gsd-execute-phase 12 --ws macos-player`
+**Last session:** 2026-12-07
+**Stopped At:** v1.4 audit passed and milestone archive completed; v1.5 scope approved and handoff recorded, but the milestone has not started.
+**Resume File:** .planning/workstreams/macos-player/MILESTONE-CONTEXT.md
+**Next actor:** A fresh Codex context starts the approved v1.5 GSD milestone workflow. No upstream Nesturbator follow-up is needed.
+**Next command:** $gsd-new-milestone --ws macos-player
 
 ## Decisions
 
-- [v1.4]: Use only the pinned Nesturbator v0.1.15 macOS arm64 release archive for the local experiment. The relocated public consumer must pass before the player adopts it.
+- [v1.4]: The final local experiment uses the pinned immutable Nesturbator v0.1.20 macOS arm64 release archive and paired provider receipt. Phase 11's v0.1.15 consumer result is historical; the v0.1.20 relocated consumer passed before player adoption.
 - [v1.4]: Label the player route Experimental NES. The host owns nominal 60/1 Hz pacing and the guide states the limits on save persistence.
-- [v1.4]: Formal NES support still requires a later immutable release with the provider receipt and LibFuturo qualification. The local experiment does not advance the independent NES workstream gate.
+- [v1.4, superseding initial package research]: Nesturbator v0.1.20's published receipt, LibFuturo relocated-consumer checks, and native macOS host qualification all passed. Keep this one-profile/generated-NROM route experimental because broad game/board compatibility and NES save behavior were not qualified. The separate NES workstream must assess its own package pin and acceptance scope; no upstream receipt wait remains.
 - [v1.1]: Add end-to-end A78 console Select through the API 7 profile and native macOS player; require exact pinned-source and generated-fixture proof before exposing the capability.
 - [v1.1 roadmap]: Use one end-to-end phase. The first plan establishes the generated guest oracle on the exact pinned core, gating all public and native menu support.
 - [v1.1]: Keep work independent of Playstead.
@@ -101,8 +96,11 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - [Phase 08]: Keep attempt 5 as the final SSM guest attempt; use D8-14 for a reviewed private access path.
 - [Phase 8, D8-17]: On the original Ubuntu VM only, install only matching Amazon DCV `nice-xdcv` after checksum/package/apt simulation checks; use one reviewed SSH operation and capture fresh strict readiness.
 - [Phase 8, D8-18]: Add a temporary policy with `GetTemplate` on the exact physical Roles Anywhere stack and IAM policy reads on its exact AgentRole. Require the exact Roles Anywhere credential process and identity, preserve the resource through normal syncs, require a fresh reconciliation before the package route, and remove the temporary resource through a separately reviewed exact cleanup after Phase 8 SSH/reboot grants are removed.
+- [Phase 12]: Keep NES explicitly experimental after the v0.1.20 receipt, relocated consumer, host suite and installed-app checks pass. Those checks prove the generated cartridge and the local host path, not broad title/board compatibility or persistent NES saves.
 
 ## Verified Evidence and Remaining Gates
+
+- Phase 12 passed all six requirements: exact v0.1.20 release/receipt and relocated consumer checks, 39/39 host-capable native CTests, 14/14 installer controls, and matching signed candidate/installed-app readback. The installed app was opened to its no-content screen and closed. Earlier restricted-workspace Cocoa/AVFAudio failures are historical and superseded. See [verification](milestones/v1.4-phases/12-experimental-nes-playback-in-the-macos-player/12-VERIFICATION.md), [Plan 12-05 summary](milestones/v1.4-phases/12-experimental-nes-playback-in-the-macos-player/12-05-SUMMARY.md), [UI review](milestones/v1.4-phases/12-experimental-nes-playback-in-the-macos-player/12-UI-REVIEW.md), and [final evidence](milestones/v1.4-phases/12-experimental-nes-playback-in-the-macos-player/evidence/experimental-nes-v0120-native.json).
 
 - v1.2 Phase 4's current-source exact-pin, generated-fixture, source and relocated installed-consumer gate passed after Phase 6. See [the current qualification refresh](milestones/v1.2-phases/04-gabbaboy-dmg-consumer-qualification/04-POST-PHASE6-REFRESH.md), [manifest](milestones/v1.2-phases/04-gabbaboy-dmg-consumer-qualification/evidence/qualification-manifest.json), and [verification](milestones/v1.2-phases/04-gabbaboy-dmg-consumer-qualification/04-VERIFICATION.md).
 - GSD's post-archive verification lookup reports stale because each report's `covered_files` still points at its former active-phase path. The reports themselves remain passed and unchanged under `milestones/v1.2-phases/`; do not repeat phase checks just to compensate for the archive move. See the [milestone audit](milestones/v1.2-MILESTONE-AUDIT.md).
@@ -135,7 +133,8 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Operator Next Steps
 
-- Run `$gsd-execute-phase 11 --ws macos-player` to build and verify the pinned relocated consumer.
+- In a fresh context, start with `$gsd-new-milestone --ws macos-player`.
+- After the v1.5 requirements and roadmap are created and approved, run `$gsd-autonomous`.
 
 
 ## Deferred Items
@@ -148,3 +147,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 | seeds | SEED-261203-268 | dormant | 2026-12-06 | v1.3 |
 | seeds | SEED-261203-ddq | dormant | 2026-12-06 | v1.3 |
 | seeds | SEED-261203-lqx | dormant | 2026-12-06 | v1.3 |
+
+### Blockers
+
+No Phase 12 blockers remain. The restricted-workspace LaunchServices/CoreAudio errors were superseded by the complete host-capable suite, and the exact signed candidate is installed and verified. The project still does not claim broad NES title/board compatibility, persistent NES saves, or public-release qualification.
