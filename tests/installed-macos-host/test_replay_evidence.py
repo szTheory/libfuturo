@@ -200,6 +200,36 @@ def report_for(definition, consumer_id, app_id):
     )
 
 
+def partial_frame_capture(definition):
+    advance = definition["steps"][0]["through_advance"]
+    return {
+        "schema_version": 1,
+        "events": [{
+            "event_seq": 1,
+            "event_type": "frame-output",
+            "monotonic_ns": 1,
+            "guest_advance_id": advance,
+            "guest_frame_sequence": advance,
+            "host_callback_id": None,
+        }],
+        "frames": [{
+            "artifact_id": "core-01",
+            "file": "core-frame-01.png",
+            "boundary": "core",
+            "monotonic_ns": 1,
+            "guest_advance_id": advance,
+            "guest_frame_sequence": advance,
+            "host_callback_id": None,
+            "width": 256,
+            "height": 240,
+            "pixel_format": "rgba8",
+            "byte_length": 45,
+            "sha256": "a" * 64,
+        }],
+        "capture_status": "incomplete",
+    }
+
+
 class ReplayEvidenceContractTests(unittest.TestCase):
     def assert_report_fails_closed(self, *, consumer=DEFAULT, app=DEFAULT):
         report = make_report(consumer=consumer, app=app)
@@ -399,6 +429,13 @@ class ReplayEvidenceContractTests(unittest.TestCase):
         report["schema_version"] = True
         with self.assertRaisesRegex(ValueError, "report-version"):
             replay_evidence.validate_report(report)
+
+    def test_frame_sequence_rejects_boolean_alias_for_guest_advance(self):
+        definition = scenario_with_steps(3)
+        capture = partial_frame_capture(definition)
+        capture["frames"][0]["guest_frame_sequence"] = True
+        with self.assertRaisesRegex(ValueError, "frame-metadata"):
+            replay_evidence.validate_capture_evidence(capture, definition)
 
     def test_scenario_byte_limit_is_inclusive_and_rejects_the_next_byte(self):
         payload = replay_evidence.canonical_json_bytes(
