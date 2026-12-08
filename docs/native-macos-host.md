@@ -236,6 +236,18 @@ PNG files in the chosen report directory. These software frames are diagnostic
 evidence only: they do not measure the compositor, physical display, or
 input-to-photon latency, and they do not use an external capture API.
 
+When a replay fails after publishing its report, the command validates a
+sibling `replay.diagnostics` directory containing only `report.json`, the
+selected core/app PNGs, and compact `consumer.log` or `app.log` files when
+available. It replaces checkout, build, and home path prefixes with stable
+labels, omits unrecognized or sensitive log lines, caps each log at 128 KiB,
+and caps the complete bundle at 16 MiB. Fixture bytes, scenario snapshots,
+replay contexts, and raw logs are removed with the run scratch. A successful
+replay leaves no diagnostics directory. The native GitHub workflow invokes
+this same command and uploads the validated bundle only when that replay step
+fails; the artifact expires after three days. Local reports are never uploaded
+automatically.
+
 You can supply a JSON scenario with the same schema and fixture identity:
 
 ```json
