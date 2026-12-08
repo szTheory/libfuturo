@@ -953,6 +953,16 @@ if(BUILD_TESTING)
         RESOURCE_LOCK native_app
       )
       if(LF_HOST_EXPERIMENTAL_NES)
+        add_test(NAME native_nes_replay_context_validation
+          COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/test_replay_app_context.py"
+            "$<TARGET_FILE:installed_macos_host>"
+        )
+        set_tests_properties(native_nes_replay_context_validation PROPERTIES
+          PASS_REGULAR_EXPRESSION
+            "native_nes_replay_context: valid=pass malformed=8 types=string,null,array,dictionary,boolean,float refused=pass result=pass"
+          TIMEOUT 30
+        )
         add_test(NAME native_nes_playback
           COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-smoke.sh"
             "$<TARGET_BUNDLE_DIR:installed_macos_host>"

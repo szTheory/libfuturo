@@ -106,11 +106,11 @@ def _safe_stage(value: Any) -> bool:
     )
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+def unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     value: dict[str, Any] = {}
     for key, item in pairs:
         if key in value:
-            raise ValueError("scenario-duplicate-key")
+            raise ValueError("json-duplicate-key")
         value[key] = item
     return value
 
@@ -148,7 +148,7 @@ def load_definition(path: str | os.PathLike[str]) -> dict[str, Any]:
     finally:
         os.close(descriptor)
     definition = json.loads(
-        content.decode("utf-8"), object_pairs_hook=_unique_object,
+        content.decode("utf-8"), object_pairs_hook=unique_json_object,
         parse_int=_scenario_integer, parse_float=_scenario_fraction,
         parse_constant=_scenario_fraction,
     )
@@ -513,7 +513,15 @@ def validate_report(report: Any, expect_app_checkpoints: int | None = None) -> N
     if expect_app_checkpoints is not None:
         if not _is_int(expect_app_checkpoints) or expect_app_checkpoints < 0:
             raise ValueError("checkpoint-limit")
-        records = (report.get("app") or {}).get("observations", {}).get("checkpoints", [])
+        app = report.get("app")
+        if not isinstance(app, dict):
+            raise ValueError("checkpoint-app")
+        observations = app.get("observations")
+        if not isinstance(observations, dict):
+            raise ValueError("checkpoint-observations")
+        records = observations.get("checkpoints")
+        if not isinstance(records, list):
+            raise ValueError("checkpoint-records")
         if len(records) != expect_app_checkpoints:
             raise ValueError("checkpoint-count")
 
@@ -735,7 +743,7 @@ def read_replay_context(path: str | os.PathLike[str]) -> dict[str, Any]:
             raise ValueError("context-too-large")
     finally:
         os.close(descriptor)
-    context = json.loads(content.decode("utf-8"), object_pairs_hook=_unique_object,
+    context = json.loads(content.decode("utf-8"), object_pairs_hook=unique_json_object,
                          parse_int=_scenario_integer, parse_float=_scenario_fraction,
                          parse_constant=_scenario_fraction)
     if not isinstance(context, dict) or set(context) != {
@@ -773,7 +781,7 @@ def read_report(path: str | os.PathLike[str]) -> dict[str, Any]:
             raise ValueError("report-too-large")
     finally:
         os.close(descriptor)
-    value = json.loads(content.decode("utf-8"))
+    value = json.loads(content.decode("utf-8"), object_pairs_hook=unique_json_object)
     validate_report(value)
     return value
 

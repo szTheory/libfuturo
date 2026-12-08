@@ -10,6 +10,8 @@ import shutil
 import signal
 import subprocess
 import sys
+from contextlib import redirect_stderr
+from io import StringIO
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -347,6 +349,41 @@ class ReplayEvidenceContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "release-identity"):
             replay_evidence.validate_report(report)
 
+    def test_report_reader_rejects_duplicate_top_level_and_nested_json_keys(self):
+        encoded = replay_evidence.canonical_json_bytes(make_report())
+        consumer_id = b'"run_id":"consumer:unit-001"'
+        status = b'"status":"pass"'
+        cases = (
+            b'{"outcome":"fail",' + encoded[1:],
+            encoded.replace(consumer_id,
+                            b'"run_id":"consumer:conflict",' + consumer_id,
+                            1),
+            encoded.replace(status, b'"status":"fail",' + status, 1),
+        )
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "report.json"
+            for index, payload in enumerate(cases):
+                with self.subTest(index=index):
+                    path.write_bytes(payload)
+                    with self.assertRaisesRegex(ValueError, "json-duplicate-key"):
+                        replay_evidence.read_report(path)
+
+    def test_checkpoint_count_cli_fails_cleanly_for_malformed_failed_report(self):
+        report = make_report()
+        report["app"] = []
+        report["outcome"] = "fail"
+        report["failure_stage"] = "app-check"
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "failed-report.json"
+            path.write_text(json.dumps(report), encoding="utf-8")
+            stderr = StringIO()
+            with redirect_stderr(stderr):
+                result = replay_evidence.main([
+                    "verify", str(path), "--expect-app-checkpoints", "3"
+                ])
+            self.assertEqual(1, result)
+            self.assertIn("stage=checkpoint-app", stderr.getvalue())
+
     def test_duplicate_boundary_run_ids_cannot_produce_a_passing_report(self):
         app = app_boundary(run_id=CONSUMER_RUN_ID)
         report = make_report(app=app)
@@ -428,7 +465,7 @@ class ReplayEvidenceContractTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "scenario.json"
             path.write_bytes(duplicate)
-            with self.assertRaisesRegex(ValueError, "scenario-duplicate-key"):
+            with self.assertRaisesRegex(ValueError, "json-duplicate-key"):
                 replay_evidence.load_definition(path)
             too_wide = default.replace(b'"buttons":0', b'"buttons":18446744073709551615', 1)
             path.write_bytes(too_wide)

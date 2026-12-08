@@ -41,6 +41,7 @@ FORBIDDEN_ARGUMENTS = (
     "--test-player-full-screen",
     "--test-nes-playback",
     "--test-nes-replay",
+    "--test-validate-nes-replay-context",
     "--test-nes-interaction",
 )
 FORBIDDEN_SELECTORS = (
@@ -571,7 +572,7 @@ def run_argument_controls(supervisor: Path, executable: Path) -> None:
         timeout=45,
         check=False,
     )
-    if result.returncode != 0 or "product_argument_controls: rejected=6 cleanup=confirmed result=pass" not in result.stdout:
+    if result.returncode != 0 or "product_argument_controls: rejected=7 cleanup=confirmed result=pass" not in result.stdout:
         raise BoundaryFailure("argument-controls", "external supervisor did not confirm argument rejection and cleanup")
 
 
@@ -605,7 +606,7 @@ def main() -> int:
             print(
                 f"product_bundle_boundary_controls: profile={args.profile} "
                 f"identity={expected['bundle_identifier']} "
-                f"mutations={mutations} arguments=6 cleanup=confirmed result=pass"
+                f"mutations={mutations} arguments=7 cleanup=confirmed result=pass"
             )
         else:
             print(
