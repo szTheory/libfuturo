@@ -1,0 +1,8 @@
+{
+  "session_id": "01a25341-6421-7a22-823a-1e7f79116373",
+  "role": null,
+  "role_id": null,
+  "stopped_at": "Paused at 13-01 Task 1 of 2: replay tracer code is partially implemented; resume only after macOS launch/security assessment recovers, then rerun the canonical --build gate.",
+  "last_session": "2026-12-08T05:03:05.248Z",
+  "resume_file": null
+}
