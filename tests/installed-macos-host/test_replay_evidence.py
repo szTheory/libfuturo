@@ -2,18 +2,22 @@
 """Regression checks for the versioned installed-app replay report."""
 
 from copy import deepcopy
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 from contextlib import redirect_stderr
 from io import StringIO
 from tempfile import TemporaryDirectory
 import unittest
+import zlib
+from unittest.mock import patch
 
 import replay_evidence
 
@@ -115,6 +119,7 @@ def make_report(consumer=DEFAULT, app=DEFAULT, failure_stage=None, definition=No
         consumer = consumer_boundary(definition=definition)
     if app is DEFAULT:
         app = app_boundary(definition=definition)
+    capture, _ = complete_capture_evidence(definition)
     return replay_evidence.prepare_replay(
         definition=definition,
         release=deepcopy(RELEASE),
@@ -123,6 +128,9 @@ def make_report(consumer=DEFAULT, app=DEFAULT, failure_stage=None, definition=No
         expected_consumer_run_id=CONSUMER_RUN_ID,
         expected_app_run_id=APP_RUN_ID,
         failure_stage=failure_stage,
+        events=capture["events"],
+        frames=capture["frames"],
+        capture_status=capture["capture_status"],
     )
 
 
@@ -190,6 +198,7 @@ def scenario_with_steps(count):
 
 
 def report_for(definition, consumer_id, app_id):
+    capture, _ = complete_capture_evidence(definition)
     return replay_evidence.prepare_replay(
         definition=definition,
         release=deepcopy(RELEASE),
@@ -197,6 +206,9 @@ def report_for(definition, consumer_id, app_id):
         app=app_boundary(run_id=app_id, definition=definition),
         expected_consumer_run_id=consumer_id,
         expected_app_run_id=app_id,
+        events=capture["events"],
+        frames=capture["frames"],
+        capture_status=capture["capture_status"],
     )
 
 
@@ -228,6 +240,128 @@ def partial_frame_capture(definition):
         }],
         "capture_status": "incomplete",
     }
+
+
+def _png_chunk(kind, data):
+    return (
+        len(data).to_bytes(4, "big") + kind + data
+        + (zlib.crc32(kind + data) & 0xFFFFFFFF).to_bytes(4, "big")
+    )
+
+
+def _png_image(width, height, *, metadata=False):
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    scanline = b"\0" + bytes(width * 4)
+    pixels = zlib.compress(scanline * height)
+    chunks = [_png_chunk(b"IHDR", header)]
+    if metadata:
+        chunks.append(_png_chunk(b"tEXt", b"Comment\0fixture metadata"))
+    chunks.extend((_png_chunk(b"IDAT", pixels), _png_chunk(b"IEND", b"")))
+    return b"\x89PNG\r\n\x1a\n" + b"".join(chunks)
+
+
+def complete_capture_evidence(definition):
+    events = []
+    frames = []
+    artifacts = {}
+    current_ns = 0
+    callback_id = 0
+    checkpoint_numbers = {
+        step["through_advance"]: index + 1
+        for index, step in enumerate(definition["steps"])
+    }
+
+    def add_event(event_type, advance, frame=None, callback=None):
+        nonlocal current_ns
+        current_ns += 1000
+        event = {
+            "event_seq": len(events) + 1,
+            "event_type": event_type,
+            "monotonic_ns": current_ns,
+            "guest_advance_id": advance,
+            "guest_frame_sequence": frame,
+            "host_callback_id": callback,
+        }
+        events.append(event)
+        return event
+
+    for advance in range(1, definition["steps"][-1]["through_advance"] + 1):
+        add_event("input-received", advance)
+        add_event("input-sampled", advance)
+        add_event("advance-started", advance)
+        add_event("core-advance-started", advance)
+        add_event("audio-output", advance, advance)
+        callback_id += 1
+        add_event("audio-submitted", advance, advance, callback_id)
+        frame_output = add_event("advance-completed", advance, advance)
+        frame_output = add_event("frame-output", advance, advance)
+        callback_id += 1
+        add_event("invalidation-scheduled", advance, advance, callback_id)
+
+        checkpoint = checkpoint_numbers.get(advance)
+        if checkpoint is None:
+            continue
+        callback_id += 1
+        render_callback = callback_id
+        add_event("render-started", advance, advance, render_callback)
+        render_completed = add_event(
+            "render-completed", advance, advance, render_callback
+        )
+        for boundary, width, height, timestamp, host_callback in (
+            ("core", 256, 240, frame_output["monotonic_ns"], None),
+            ("app", 320, 300, render_completed["monotonic_ns"], render_callback),
+        ):
+            file_name = f"{boundary}-frame-{checkpoint:02d}.png"
+            data = _png_image(width, height)
+            artifacts[file_name] = data
+            frames.append({
+                "artifact_id": f"{boundary}-{checkpoint:02d}",
+                "file": file_name,
+                "boundary": boundary,
+                "monotonic_ns": timestamp,
+                "guest_advance_id": advance,
+                "guest_frame_sequence": advance,
+                "host_callback_id": host_callback,
+                "width": width,
+                "height": height,
+                "pixel_format": "rgba8",
+                "byte_length": len(data),
+                "sha256": hashlib.sha256(data).hexdigest(),
+            })
+    return {
+        "schema_version": 1,
+        "events": events,
+        "frames": frames,
+        "capture_status": "complete",
+    }, artifacts
+
+
+def report_with_capture(definition, capture, consumer=DEFAULT, app=DEFAULT,
+                        failure_stage=None):
+    if consumer is DEFAULT:
+        consumer = consumer_boundary(definition=definition)
+    if app is DEFAULT:
+        app = app_boundary(definition=definition)
+    return replay_evidence.prepare_replay(
+        definition=definition,
+        release=deepcopy(RELEASE),
+        consumer=consumer,
+        app=app,
+        expected_consumer_run_id=CONSUMER_RUN_ID,
+        expected_app_run_id=APP_RUN_ID,
+        failure_stage=failure_stage,
+        events=capture["events"],
+        frames=capture["frames"],
+        capture_status=capture["capture_status"],
+    )
+
+
+def write_capture_source(root, artifacts):
+    root.mkdir(mode=0o700)
+    for name, data in artifacts.items():
+        path = root / name
+        path.write_bytes(data)
+        path.chmod(0o600)
 
 
 class ReplayEvidenceContractTests(unittest.TestCase):
@@ -437,6 +571,237 @@ class ReplayEvidenceContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "frame-metadata"):
             replay_evidence.validate_capture_evidence(capture, definition)
 
+    def test_complete_capture_has_three_linked_private_frame_pairs(self):
+        definition = replay_evidence.default_definition()
+        capture, _ = complete_capture_evidence(definition)
+        replay_evidence.validate_capture_evidence(capture, definition)
+        self.assertEqual(222, len(capture["events"]))
+        self.assertEqual(6, len(capture["frames"]))
+        for frame in capture["frames"]:
+            self.assertEqual(Path(frame["file"]).name, frame["file"])
+            self.assertNotIn("/", frame["file"])
+            self.assertNotIn("\\", frame["file"])
+
+    def test_event_timestamps_must_be_monotonic(self):
+        definition = replay_evidence.default_definition()
+        capture, _ = complete_capture_evidence(definition)
+        capture["events"][1]["monotonic_ns"] = capture["events"][0]["monotonic_ns"] - 1
+        with self.assertRaisesRegex(ValueError, "event-time-order"):
+            replay_evidence.validate_capture_evidence(capture, definition)
+
+    def test_event_guest_advance_identity_must_be_positive(self):
+        definition = replay_evidence.default_definition()
+        capture, _ = complete_capture_evidence(definition)
+        capture["events"][0]["guest_advance_id"] = 0
+        with self.assertRaisesRegex(ValueError, "event-guest_advance_id"):
+            replay_evidence.validate_capture_evidence(capture, definition)
+
+    def test_duplicate_event_sequence_is_rejected(self):
+        definition = replay_evidence.default_definition()
+        capture, _ = complete_capture_evidence(definition)
+        capture["events"][1]["event_seq"] = capture["events"][0]["event_seq"]
+        with self.assertRaisesRegex(ValueError, "event-sequence"):
+            replay_evidence.validate_capture_evidence(capture, definition)
+
+    def test_guest_frame_links_and_host_callbacks_cannot_claim_guest_progress(self):
+        definition = replay_evidence.default_definition()
+        capture, _ = complete_capture_evidence(definition)
+        sampled = next(e for e in capture["events"] if e["event_type"] == "input-sampled")
+        sampled["guest_frame_sequence"] = sampled["guest_advance_id"] + 1
+        with self.assertRaisesRegex(ValueError, "event-guest-identity"):
+            replay_evidence.validate_capture_evidence(capture, definition)
+
+        capture, _ = complete_capture_evidence(definition)
+        completed = next(e for e in capture["events"] if e["event_type"] == "advance-completed")
+        completed["host_callback_id"] = 900
+        with self.assertRaisesRegex(ValueError, "event-guest-has-host-callback"):
+            replay_evidence.validate_capture_evidence(capture, definition)
+
+    def test_capture_schema_event_count_and_duration_limits_are_enforced(self):
+        definition = replay_evidence.default_definition()
+        capture, _ = complete_capture_evidence(definition)
+        capture["schema_version"] = 2
+        with self.assertRaisesRegex(ValueError, "capture-evidence-version"):
+            replay_evidence.validate_capture_evidence(capture, definition)
+
+        capture, _ = complete_capture_evidence(definition)
+        last = capture["events"][-1]
+        while len(capture["events"]) <= replay_evidence.MAX_EVENT_COUNT:
+            capture["events"].append({
+                "event_seq": len(capture["events"]) + 1,
+                "event_type": "input-received",
+                "monotonic_ns": last["monotonic_ns"] + 1000,
+                "guest_advance_id": 1,
+                "guest_frame_sequence": None,
+                "host_callback_id": None,
+            })
+            last = capture["events"][-1]
+        with self.assertRaisesRegex(ValueError, "event-count"):
+            replay_evidence.validate_capture_evidence(capture, definition)
+
+        capture, _ = complete_capture_evidence(definition)
+        capture["events"][-1]["monotonic_ns"] = (
+            capture["events"][0]["monotonic_ns"]
+            + replay_evidence.MAX_REPLAY_DURATION_SECONDS * 1_000_000_000 + 1
+        )
+        with self.assertRaisesRegex(ValueError, "event-duration"):
+            replay_evidence.validate_capture_evidence(capture, definition)
+
+    def test_selected_frame_pairs_and_dimension_limits_are_enforced(self):
+        definition = replay_evidence.default_definition()
+        capture, _ = complete_capture_evidence(definition)
+        capture["frames"].pop()
+        with self.assertRaisesRegex(ValueError, "frame-pair-count"):
+            replay_evidence.validate_capture_evidence(capture, definition)
+
+        capture, _ = complete_capture_evidence(definition)
+        capture["frames"][1]["width"] = replay_evidence.MAX_IMAGE_DIMENSION + 1
+        with self.assertRaisesRegex(ValueError, "frame-limits"):
+            replay_evidence.validate_capture_evidence(capture, definition)
+
+    def test_png_metadata_digest_file_and_bundle_limits_are_rejected(self):
+        definition = replay_evidence.default_definition()
+        capture, artifacts = complete_capture_evidence(definition)
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            write_capture_source(source, artifacts)
+
+            metadata_frame = deepcopy(capture["frames"][0])
+            metadata_png = _png_image(256, 240, metadata=True)
+            (source / metadata_frame["file"]).write_bytes(metadata_png)
+            (source / metadata_frame["file"]).chmod(0o600)
+            metadata_frame["byte_length"] = len(metadata_png)
+            metadata_frame["sha256"] = hashlib.sha256(metadata_png).hexdigest()
+            with self.assertRaisesRegex(ValueError, "frame-png-metadata-or-unsupported-chunk"):
+                replay_evidence.validate_capture_artifacts(source, [metadata_frame])
+
+            write_capture_source(root / "digest-source", artifacts)
+            digest_frame = deepcopy(capture["frames"][0])
+            digest_frame["sha256"] = "0" * 64
+            with self.assertRaisesRegex(ValueError, "frame-file-integrity"):
+                replay_evidence.validate_capture_artifacts(root / "digest-source", [digest_frame])
+
+            size_source = root / "size-source"
+            write_capture_source(size_source, artifacts)
+            size_frame = deepcopy(capture["frames"][0])
+            oversized = size_source / size_frame["file"]
+            oversized.write_bytes(b"x" * (replay_evidence.MAX_IMAGE_BYTES + 1))
+            oversized.chmod(0o600)
+            with self.assertRaisesRegex(ValueError, "frame-file-type-or-size"):
+                replay_evidence.validate_capture_artifacts(size_source, [size_frame])
+
+            bundle_source = root / "bundle-source"
+            write_capture_source(bundle_source, artifacts)
+            total_bytes = sum(len(data) for data in artifacts.values())
+            with patch.object(replay_evidence, "MAX_EVIDENCE_BYTES", total_bytes - 1):
+                with self.assertRaisesRegex(ValueError, "evidence-bundle-too-large"):
+                    replay_evidence.validate_capture_artifacts(bundle_source, capture["frames"])
+
+    def test_report_version_and_private_fields_are_refused(self):
+        report = make_report()
+        report["schema_version"] = replay_evidence.SCHEMA_VERSION
+        with self.assertRaisesRegex(ValueError, "report-version"):
+            replay_evidence.validate_report(report)
+
+        private_fields = {
+            "raw_content": "generated-fixture-bytes",
+            "save_bytes": "synthetic-save-bytes",
+            "capture_directory": "/private/tmp/diagnostic",
+            "credential": "redacted-test-token",
+            "machine_identifier": "synthetic-device-id",
+        }
+        for field, value in private_fields.items():
+            with self.subTest(field=field):
+                report = make_report()
+                report[field] = value
+                with self.assertRaisesRegex(ValueError, "report-fields"):
+                    replay_evidence.validate_report(report)
+
+    def test_consumer_and_app_mismatches_stay_failed_with_valid_pngs(self):
+        definition = replay_evidence.default_definition()
+        capture, artifacts = complete_capture_evidence(definition)
+
+        wrong_consumer = consumer_boundary(definition=definition)
+        wrong_consumer["observations"]["checkpoints"][0]["rgb"] = [0, 0, 0]
+        consumer_report = report_with_capture(
+            definition, capture, consumer=wrong_consumer, failure_stage="consumer"
+        )
+        self.assertEqual("fail", consumer_report["outcome"])
+        self.assertEqual("consumer", consumer_report["failure_stage"])
+
+        wrong_app = app_boundary(definition=definition)
+        wrong_app["observations"]["checkpoints"][1]["rgb"] = [0, 0, 0]
+        app_report = report_with_capture(
+            definition, capture, app=wrong_app, failure_stage="app-check"
+        )
+        self.assertEqual("fail", app_report["outcome"])
+        self.assertEqual("app-check", app_report["failure_stage"])
+
+        skipped_report = report_with_capture(
+            definition, capture, app=None, failure_stage="app-check"
+        )
+        self.assertEqual("fail", skipped_report["outcome"])
+        self.assertEqual("app-check", skipped_report["failure_stage"])
+
+        absent_capture_report = replay_evidence.prepare_replay(
+            definition=definition,
+            release=deepcopy(RELEASE),
+            consumer=consumer_boundary(definition=definition),
+            app=app_boundary(definition=definition),
+            expected_consumer_run_id=CONSUMER_RUN_ID,
+            expected_app_run_id=APP_RUN_ID,
+        )
+        self.assertEqual("fail", absent_capture_report["outcome"])
+        self.assertEqual("capture", absent_capture_report["failure_stage"])
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            write_capture_source(source, artifacts)
+            destination = root / "consumer-failure.json"
+            replay_evidence.write_replay_report(destination, consumer_report, source)
+            verified = replay_evidence.verify_report(destination, 3)
+            self.assertEqual("fail", verified["outcome"])
+            self.assertEqual("consumer", verified["failure_stage"])
+            self.assertEqual(6, len(list(root.glob("*-frame-*.png"))))
+
+    def test_report_and_combined_evidence_byte_limits_are_enforced(self):
+        definition = replay_evidence.default_definition()
+        capture, artifacts = complete_capture_evidence(definition)
+        report = report_with_capture(definition, capture)
+        payload_size = len(replay_evidence.canonical_json_bytes(report)) + 1
+        frame_size = sum(len(data) for data in artifacts.values())
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            write_capture_source(source, artifacts)
+            destination = root / "report.json"
+            with patch.object(replay_evidence, "MAX_REPORT_BYTES", payload_size - 1):
+                with self.assertRaisesRegex(ValueError, "report-too-large"):
+                    replay_evidence.write_replay_report(destination, report, source)
+            self.assertFalse(destination.exists())
+            self.assertEqual([], list(root.glob("*-frame-*.png")))
+
+            combined_limit = payload_size + frame_size - 1
+            with patch.object(replay_evidence, "MAX_EVIDENCE_BYTES", combined_limit):
+                with self.assertRaisesRegex(ValueError, "evidence-bundle-too-large"):
+                    replay_evidence.write_replay_report(destination, report, source)
+            self.assertFalse(destination.exists())
+            self.assertEqual([], list(root.glob("*-frame-*.png")))
+
+        for name, expected in (
+            ("MAX_REPLAY_DURATION_SECONDS", 15),
+            ("MAX_EVENT_COUNT", 2048),
+            ("MAX_FRAME_PAIRS", 3),
+            ("MAX_IMAGE_DIMENSION", 1024),
+            ("MAX_IMAGE_BYTES", 2 * 1024 * 1024),
+            ("MAX_REPORT_BYTES", 512 * 1024),
+            ("MAX_EVIDENCE_BYTES", 16 * 1024 * 1024),
+        ):
+            with self.subTest(limit=name):
+                self.assertEqual(expected, getattr(replay_evidence, name))
+
     def test_scenario_byte_limit_is_inclusive_and_rejects_the_next_byte(self):
         payload = replay_evidence.canonical_json_bytes(
             replay_evidence.default_definition()
@@ -566,6 +931,7 @@ class ReplayEvidenceContractTests(unittest.TestCase):
         definition = replay_evidence.default_definition()
         expected_guest = replay_evidence.default_definition()
         definition["steps"][1]["expected"]["rgb"] = [0, 0, 0]
+        capture, _ = complete_capture_evidence(definition)
         report = replay_evidence.prepare_replay(
             definition=definition,
             release=deepcopy(RELEASE),
@@ -573,6 +939,9 @@ class ReplayEvidenceContractTests(unittest.TestCase):
             app=app_boundary(definition=expected_guest),
             expected_consumer_run_id=CONSUMER_RUN_ID,
             expected_app_run_id=APP_RUN_ID,
+            events=capture["events"],
+            frames=capture["frames"],
+            capture_status=capture["capture_status"],
         )
         self.assertEqual("fail", report["outcome"])
         self.assertEqual("evidence", report["failure_stage"])
@@ -635,9 +1004,13 @@ class ReplayEvidenceContractTests(unittest.TestCase):
 
     def test_writer_publishes_a_private_verifiable_report_once(self):
         report = make_report()
+        _, artifacts = complete_capture_evidence(report["scenario"])
         with TemporaryDirectory() as directory:
-            destination = Path(directory) / "replay.json"
-            replay_evidence.write_replay_report(destination, report)
+            root = Path(directory)
+            destination = root / "replay.json"
+            source = root / "source"
+            write_capture_source(source, artifacts)
+            replay_evidence.write_replay_report(destination, report, source)
             self.assertEqual(0o600, destination.stat().st_mode & 0o777)
             loaded = replay_evidence.verify_report(destination, 3)
             self.assertEqual("pass", loaded["outcome"])
