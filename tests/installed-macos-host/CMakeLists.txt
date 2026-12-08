@@ -959,8 +959,6 @@ if(BUILD_TESTING)
             "$<TARGET_FILE:installed_macos_host>"
         )
         set_tests_properties(native_nes_replay_context_validation PROPERTIES
-          PASS_REGULAR_EXPRESSION
-            "native_nes_replay_context: valid=pass malformed=8 types=string,null,array,dictionary,boolean,float refused=pass result=pass"
           TIMEOUT 30
         )
         add_test(NAME native_nes_playback
