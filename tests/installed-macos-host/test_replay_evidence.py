@@ -214,16 +214,15 @@ def report_for(definition, consumer_id, app_id):
 
 def partial_frame_capture(definition):
     advance = definition["steps"][0]["through_advance"]
+    complete, _ = complete_capture_evidence(definition)
+    last_event = next(
+        index for index, event in enumerate(complete["events"])
+        if event["event_type"] == "frame-output"
+        and event["guest_advance_id"] == advance
+    )
     return {
         "schema_version": 1,
-        "events": [{
-            "event_seq": 1,
-            "event_type": "frame-output",
-            "monotonic_ns": 1,
-            "guest_advance_id": advance,
-            "guest_frame_sequence": advance,
-            "host_callback_id": None,
-        }],
+        "events": complete["events"][:last_event + 1],
         "frames": [{
             "artifact_id": "core-01",
             "file": "core-frame-01.png",
@@ -286,9 +285,9 @@ def complete_capture_evidence(definition):
         return event
 
     for advance in range(1, definition["steps"][-1]["through_advance"] + 1):
+        add_event("advance-started", advance)
         add_event("input-received", advance)
         add_event("input-sampled", advance)
-        add_event("advance-started", advance)
         add_event("core-advance-started", advance)
         add_event("audio-output", advance, advance)
         callback_id += 1
@@ -491,6 +490,54 @@ class ReplayDiagnosticBundleTests(unittest.TestCase):
             self.assertFalse(replay_evidence._boundary_evidence_valid(
                 malformed, "app", definition, retained["release"]
             ))
+
+    def test_incomplete_capture_retains_valid_partial_events_and_frames(self):
+        with TemporaryDirectory(prefix="libfuturo-replay-partial-bundle-test-") as temporary:
+            root = Path(temporary)
+            definition = replay_evidence.default_definition()
+            capture, artifacts = complete_capture_evidence(definition)
+            first_checkpoint = definition["steps"][0]["through_advance"]
+            render_completion = next(
+                index for index, event in enumerate(capture["events"])
+                if event["event_type"] == "render-completed"
+                and event["guest_advance_id"] == first_checkpoint
+            )
+            partial_capture = {
+                **capture,
+                "events": capture["events"][:render_completion + 1],
+                "frames": capture["frames"][:2],
+                "capture_status": "incomplete",
+            }
+            replay_evidence.validate_capture_evidence(partial_capture, definition)
+            report = report_with_capture(
+                definition,
+                partial_capture,
+                consumer=None,
+                app=None,
+                failure_stage="app-check",
+            )
+            report_root = root / "report"
+            report_root.mkdir(mode=0o700)
+            frame_source = root / "frame-source"
+            write_capture_source(frame_source, artifacts)
+            report_path = report_root / "replay.json"
+            replay_evidence.write_replay_report(report_path, report, frame_source)
+            scratch = root / "private-scratch"
+            scratch.mkdir(mode=0o700)
+            (scratch / "app.log").write_text(
+                "nes-replay: checkpoint=20 result=fail\n"
+            )
+            (scratch / "app.log").chmod(0o600)
+
+            diagnostics = replay_evidence.write_failure_bundle(report_path, scratch)
+            retained = replay_evidence.verify_failure_bundle(diagnostics)
+            self.assertEqual("incomplete", retained["capture_status"])
+            self.assertEqual(2, len(retained["frames"]))
+            self.assertGreater(len(retained["events"]), 0)
+            self.assertEqual(
+                {"report.json", "app.log", "core-frame-01.png", "app-frame-01.png"},
+                {entry.name for entry in diagnostics.iterdir()},
+            )
 
     def test_failure_bundle_contains_only_validated_report_frames_and_redacted_logs(self):
         with TemporaryDirectory(prefix="libfuturo-replay-bundle-test-") as temporary:
@@ -803,6 +850,46 @@ class ReplayEvidenceContractTests(unittest.TestCase):
         capture["events"][1]["monotonic_ns"] = capture["events"][0]["monotonic_ns"] - 1
         with self.assertRaisesRegex(ValueError, "event-time-order"):
             replay_evidence.validate_capture_evidence(capture, definition)
+
+    def test_guest_event_lifecycle_rejects_reordering_and_duplicates(self):
+        definition = replay_evidence.default_definition()
+        capture, _ = complete_capture_evidence(definition)
+        capture["events"][0]["event_type"], capture["events"][2]["event_type"] = (
+            capture["events"][2]["event_type"], capture["events"][0]["event_type"]
+        )
+        with self.assertRaisesRegex(ValueError, "event-lifecycle-order"):
+            replay_evidence.validate_capture_evidence(capture, definition)
+
+        capture, _ = complete_capture_evidence(definition)
+        duplicate = deepcopy(capture["events"][2])
+        duplicate["event_seq"] = len(capture["events"]) + 1
+        duplicate["monotonic_ns"] = capture["events"][-1]["monotonic_ns"] + 1000
+        capture["events"].append(duplicate)
+        with self.assertRaisesRegex(ValueError, "event-lifecycle-duplicate"):
+            replay_evidence.validate_capture_evidence(capture, definition)
+
+    def test_png_decompression_is_bounded_and_rejects_trailing_stream_data(self):
+        header = struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0)
+
+        def png_for(compressed):
+            chunks = [
+                _png_chunk(b"IHDR", header),
+                _png_chunk(b"IDAT", compressed),
+                _png_chunk(b"IEND", b""),
+            ]
+            return b"\x89PNG\r\n\x1a\n" + b"".join(chunks)
+
+        expansion = zlib.compress(b"\0" + bytes(4) + bytes(1024 * 1024))
+        with self.assertRaisesRegex(ValueError, "frame-png-image-extent"):
+            replay_evidence._png_dimensions_and_metadata_free(png_for(expansion))
+
+        trailing = zlib.compress(b"\0" + bytes(4)) + b"trailing"
+        with self.assertRaisesRegex(ValueError, "frame-png-image-data"):
+            replay_evidence._png_dimensions_and_metadata_free(png_for(trailing))
+
+        truncated = zlib.compress(b"\0" + bytes(4))[:-1]
+        with self.assertRaisesRegex(ValueError, "frame-png-image-data"):
+            replay_evidence._png_dimensions_and_metadata_free(png_for(truncated))
 
     def test_event_guest_advance_identity_must_be_positive(self):
         definition = replay_evidence.default_definition()
@@ -1302,6 +1389,33 @@ def _make_app_checkpoint_mismatch_wrapper(root: Path, destination: Path) -> Path
     return wrapper
 
 
+def _make_app_partial_capture_failure_wrapper(root: Path, destination: Path) -> Path:
+    ctest = shutil.which("ctest")
+    if ctest is None:
+        raise RuntimeError("ctest is unavailable for partial app-capture control")
+    wrapper = destination / "ctest"
+    wrapper.write_text(
+        "#!/usr/bin/env python3\n"
+        "import os, subprocess, sys\n"
+        "from pathlib import Path\n"
+        f"sys.path.insert(0, {str(Path(__file__).resolve().parent)!r})\n"
+        "sys.dont_write_bytecode = True\n"
+        "import replay_evidence\n"
+        "context_path = Path(os.environ['LIBFUTURO_REPLAY_CONTEXT'])\n"
+        "context = replay_evidence.read_replay_context(context_path)\n"
+        "context['scenario']['steps'][1]['expected']['rgb'] = [0, 0, 0]\n"
+        "context['scenario_sha256'] = replay_evidence.scenario_sha256(context['scenario'])\n"
+        "context_path.write_bytes(replay_evidence.canonical_json_bytes(context) + b'\\n')\n"
+        "context_path.chmod(0o600)\n"
+        f"result = subprocess.run([{ctest!r}, *sys.argv[1:]], "
+        "text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)\n"
+        "sys.stdout.write(result.stdout)\n"
+        "raise SystemExit(result.returncode or 8)\n"
+    )
+    wrapper.chmod(0o700)
+    return wrapper
+
+
 def run_integration() -> int:
     root = Path(__file__).resolve().parents[2]
     helper = replay_evidence
@@ -1405,6 +1519,38 @@ def run_integration() -> int:
                     + tail
                 )
 
+            partial_wrapper_root = scratch / "app-partial-bin"
+            partial_wrapper_root.mkdir(mode=0o700)
+            _make_app_partial_capture_failure_wrapper(root, partial_wrapper_root)
+            partial_report_root = scratch / "app-partial"
+            partial_report_root.mkdir(mode=0o700)
+            partial_report_path = partial_report_root / "replay.json"
+            partial_log_path = scratch / "app-partial.log"
+            partial_status = _run_canonical_replay(
+                root, partial_report_path, scenario_path, partial_log_path,
+                extra_environment={
+                    "PATH": str(partial_wrapper_root) + os.pathsep + os.environ["PATH"]
+                },
+            )
+            partial_diagnostics = _verify_and_remove_reported_replay_diagnostics(
+                partial_report_path, partial_log_path
+            )
+            partial_report = helper.verify_report(partial_report_path)
+            if partial_status == 0 or partial_report["outcome"] != "fail" or \
+               partial_report["failure_stage"] != "app-check" or \
+               partial_report["capture_status"] != "incomplete" or \
+               not isinstance(partial_report["consumer"], dict) or \
+               partial_report["consumer"].get("proof") != "fixed-guest-replay" or \
+               len(partial_report["frames"]) < 2 or \
+               partial_diagnostics is None or \
+               partial_diagnostics["capture_status"] != "incomplete" or \
+               len(partial_diagnostics["frames"]) < 2:
+                tail = "\n".join(partial_log_path.read_text(errors="replace").splitlines()[-80:])
+                raise RuntimeError(
+                    "failed installed-player replay did not retain its earlier frames and events:\n"
+                    + tail
+                )
+
             invalid = deepcopy(scenario)
             invalid["profile_id"] = "unsupported-profile"
             invalid_path = scratch / "invalid-scenario.json"
@@ -1428,6 +1574,7 @@ def run_integration() -> int:
         print(
             "macos_replay_integration: repeated=2 compare=pass app-shutdown=confirmed "
             "wrong-checkpoint=1 app=skipped app-checkpoint-mismatch=failed "
+            "app-partial-evidence=retained "
             "failure-bundles=validated success-scratch=removed invalid=refused result=pass"
         )
         return 0
