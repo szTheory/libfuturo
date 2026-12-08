@@ -2,6 +2,7 @@
 #import "LFHost.h"
 #import "LFContentReader.h"
 #import "LFAudioOutput.h"
+#import "LFHostBatterySave.h"
 #if defined(LF_HOST_SESSION_TESTING)
 #import "LFHostSessionTesting.h"
 #endif
@@ -31,6 +32,35 @@ NSString *const LFHostSessionErrorDomain =
     @"org.libfuturo.installed-host.session";
 NSString *const LFHostSessionCoreStatusKey = @"lf_core_status";
 
+NSString *LFHostContentOpenAlertMessage(NSError *error, BOOL experimentalNES) {
+  if (![error.domain isEqualToString:LFHostSessionErrorDomain]) {
+    return nil;
+  }
+  NSNumber *coreStatus = error.userInfo[LFHostSessionCoreStatusKey];
+  const BOOL coreResourceFailure =
+      (error.code == LFHostSessionErrorCreate ||
+       error.code == LFHostSessionErrorLoad) &&
+      [coreStatus isKindOfClass:NSNumber.class] &&
+      coreStatus.intValue == LF_RESOURCE_EXHAUSTED;
+  if (error.code == LFHostSessionErrorContentAllocation ||
+      (experimentalNES &&
+       (error.code == LFHostSessionErrorOutputAllocation ||
+        coreResourceFailure))) {
+    return @"The player could not allocate the resources needed to open this file. Close other apps and try again.";
+  }
+  if (experimentalNES) {
+    switch (error.code) {
+      case LFHostSessionErrorContentExtent:
+        return @"The selected file has an invalid size or file type. Choose a complete .nes cartridge and try again.";
+      case LFHostSessionErrorContentChanged:
+        return @"The selected file changed while the player was reading it. Wait until it stops changing, then try again.";
+      case LFHostSessionErrorReader:
+        return @"The selected file could not be read by the player. Check file access and try again.";
+    }
+  }
+  return nil;
+}
+
 static NSError *lf_session_error(LFHostSessionErrorCode code,
                                  NSString *description,
                                  NSNumber *coreStatus,
@@ -46,6 +76,49 @@ static NSError *lf_session_error(LFHostSessionErrorCode code,
   return [NSError errorWithDomain:LFHostSessionErrorDomain
                              code:code
                          userInfo:userInfo];
+}
+
+static NSError *lf_session_content_read_error(NSError *underlyingError,
+                                               BOOL experimentalNES) {
+  if (underlyingError.code == LFContentReaderErrorAllocation) {
+    return lf_session_error(LFHostSessionErrorContentAllocation,
+                            @"The selected content could not be allocated.",
+                            nil, underlyingError);
+  }
+  LFHostSessionErrorCode code = LFHostSessionErrorReader;
+  if (experimentalNES) {
+    switch (underlyingError.code) {
+      case LFContentReaderErrorTooLarge:
+        code = LFHostSessionErrorContentTooLarge;
+        break;
+      case LFContentReaderErrorExtent:
+        code = LFHostSessionErrorContentExtent;
+        break;
+      case LFContentReaderErrorChanged:
+        code = LFHostSessionErrorContentChanged;
+        break;
+    }
+  }
+  return lf_session_error(code,
+                          @"The selected content is invalid or unavailable.",
+                          nil, underlyingError);
+}
+
+typedef NS_ENUM(NSUInteger, LFHostAdvanceOutcome) {
+  LFHostAdvanceRejected,
+  LFHostAdvanceContinued,
+  LFHostAdvanceHalted,
+};
+
+static NSError *lf_session_advance_end_error(LFHostAdvanceOutcome outcome,
+                                             NSString *failureDescription) {
+  if (outcome == LFHostAdvanceHalted) {
+    return lf_session_error(LFHostSessionErrorPlaybackStopped,
+                            @"The console stopped running this game.",
+                            nil, nil);
+  }
+  return lf_session_error(LFHostSessionErrorAdvance, failureDescription,
+                          nil, nil);
 }
 
 @implementation LFHostFrame
@@ -75,16 +148,103 @@ static uint64_t lf_monotonic_nanoseconds(void) {
   return (uint64_t)now.tv_sec * UINT64_C(1000000000) + (uint64_t)now.tv_nsec;
 }
 
-static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
-  const __uint128_t scaled = (__uint128_t)index * UINT64_C(656711) *
+static BOOL lf_deadline(uint64_t origin, uint64_t index,
+                        uint32_t rateNumerator, uint32_t rateDenominator,
+                        uint64_t *deadline) {
+  if (rateNumerator == 0U || rateDenominator == 0U || deadline == NULL) {
+    return NO;
+  }
+  const __uint128_t scaled = (__uint128_t)index * rateDenominator *
                               UINT64_C(1000000000);
   const __uint128_t offset =
-      (scaled + UINT64_C(39375000) - 1U) / UINT64_C(39375000);
+      (scaled + rateNumerator - 1U) / rateNumerator;
   if (offset > UINT64_MAX || offset + origin > UINT64_MAX) {
     return NO;
   }
   *deadline = origin + (uint64_t)offset;
   return YES;
+}
+
+static uint32_t lf_host_rate_numerator(LFHostProfileKind kind,
+                                       const lf_profile *profile) {
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+  if (kind == LFHostProfileKindNES) {
+    return LFHostNESPresentationRate;
+  }
+#else
+  (void)kind;
+#endif
+  return profile->frame_rate_numerator;
+}
+
+static uint32_t lf_host_rate_denominator(LFHostProfileKind kind,
+                                         const lf_profile *profile) {
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+  if (kind == LFHostProfileKindNES) {
+    return 1U;
+  }
+#else
+  (void)kind;
+#endif
+  return profile->frame_rate_denominator;
+}
+
+static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
+                                                      NSString *path,
+                                                      BOOL *cgbOnly) {
+  if (cgbOnly != NULL) {
+    *cgbOnly = NO;
+  }
+  const uint8_t *bytes = (const uint8_t *)content.bytes;
+  const size_t size = content.length;
+  const BOOL nesExtension =
+      [path.pathExtension caseInsensitiveCompare:@"nes"] == NSOrderedSame;
+  if (nesExtension) {
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+    return size >= 4U && memcmp(bytes, "NES\x1a", 4U) == 0
+               ? LFHostProfileKindNES
+               : LFHostProfileKindUnknown;
+#else
+    return LFHostProfileKindUnknown;
+#endif
+  }
+  if (size >= 128U && memcmp(bytes + 1U, "ATARI7800", 9U) == 0) {
+    return LFHostProfileKindA78;
+  }
+  if (size < 0x150U) {
+    return LFHostProfileKindUnknown;
+  }
+  uint8_t checksum = 0U;
+  for (size_t index = 0x134U; index <= 0x14CU; ++index) {
+    checksum = (uint8_t)(checksum - bytes[index] - 1U);
+  }
+  if (checksum != bytes[0x14DU]) {
+    return LFHostProfileKindUnknown;
+  }
+  size_t declaredBytes = 0U;
+  const uint8_t romSizeCode = bytes[0x148U];
+  if (romSizeCode <= 8U) {
+    declaredBytes = (size_t)32768U << romSizeCode;
+  } else if (romSizeCode == 0x52U) {
+    declaredBytes = (size_t)72U * 16384U;
+  } else if (romSizeCode == 0x53U) {
+    declaredBytes = (size_t)80U * 16384U;
+  } else if (romSizeCode == 0x54U) {
+    declaredBytes = (size_t)96U * 16384U;
+  }
+  if (declaredBytes != size) {
+    return LFHostProfileKindUnknown;
+  }
+  const uint8_t cgbFlag = bytes[0x143U];
+  if (cgbFlag == 0xC0U) {
+    if (cgbOnly != NULL) {
+      *cgbOnly = YES;
+    }
+    return LFHostProfileKindDMG;
+  }
+  return cgbFlag == 0x00U || cgbFlag == 0x80U
+             ? LFHostProfileKindDMG
+             : LFHostProfileKindUnknown;
 }
 
 
@@ -97,23 +257,31 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   LFHostOutputAllocator _outputAllocator;
 #endif
   LFAudioOutput *_audioOutput;
+  LFHostAudioOutputFactory _audioOutputFactory;
+  LFHostProfileKind _selectedProfileKind;
   dispatch_source_t _timer;
   lf_instance *_instance;
   lf_profile _profile;
   uint8_t *_video;
   int16_t *_audio;
   size_t _videoBytes;
+  size_t _videoStrideBytes;
   size_t _audioCapacity;
   uint64_t _generation;
   uint64_t _sequence;
   uint64_t _clockOrigin;
   uint64_t _nextDeadlineIndex;
+  uint64_t _lastCumulativeCoreTicks;
+  uint64_t _queuedResetPulseGeneration;
+  uint64_t _consumedResetPulseGeneration;
   uint32_t _inputButtons;
+  BOOL _consoleSelectPulsePending;
   BOOL _stopping;
   BOOL _stopQueued;
   BOOL _stopFinished;
   BOOL _callReserved;
   BOOL _timerStarted;
+  BOOL _paused;
 #if defined(LF_HOST_SESSION_TESTING)
   BOOL _manualTimerDelivery;
   BOOL _testAdvanceOneOverdueDeadline;
@@ -122,12 +290,28 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   BOOL _opening;
   BOOL _opened;
   BOOL _mainInvalidationPending;
+  BOOL _audioMuted;
+  BOOL _steadyUpdateFailureDelivered;
+  LFHostSteadyUpdateFailureHandler _steadyUpdateFailureHandler;
   LFHostFrame *_latestFrame;
   NSMutableArray<LFHostStopCompletion> *_stopCompletions;
   LFContentReader *_contentReader;
+  LFHostBatterySaveStore *_batterySaveStore;
+  LFHostBatterySaveIdentity *_batterySaveIdentity;
+  NSData *_batterySaveExpectedRecordVersion;
+  LFHostBatterySaveOutcomeHandler _batterySaveOutcomeHandler;
+  NSURL *_batterySaveRootURLForTesting;
+  BOOL _batterySavePersistenceEnabled;
+  BOOL _batterySaveOutcomeDelivered;
 #if defined(LF_HOST_SESSION_TESTING)
   LFHostSessionProfileMutation _testingProfileMutation;
   LFHostSessionResultMutation _testingResultMutation;
+  LFHostSessionRequestMutation _testingRequestMutation;
+  LFHostSessionVideoMutation _testingVideoMutation;
+  lf_status _testingLastInputStatus;
+  lf_status _testingLastAdvanceStatus;
+  lf_run_result _testingLastRunResult;
+  uint32_t _testingLastSampledButtons;
   BOOL _testingConfigurationSet;
 #endif
 }
@@ -253,17 +437,88 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   }
 }
 
+- (BOOL)setBatterySaveRootURLForTesting:(NSURL *)rootURL {
+  if (rootURL == nil || !rootURL.isFileURL || rootURL.path.length == 0U) {
+    return NO;
+  }
+  @synchronized(self) {
+    if (_opening || _opened || _stopping || _instance != NULL) {
+      return NO;
+    }
+    _batterySaveRootURLForTesting = [rootURL URLByStandardizingPath];
+  }
+  return YES;
+}
+
+- (void)copyBatteryMediaForTestingWithCompletion:
+    (LFHostSessionBatteryMediaCompletion)completion {
+  if (completion == nil) {
+    return;
+  }
+  dispatch_async(_queue, ^{
+    NSMutableData *payload = nil;
+    NSString *mediaIdentity = nil;
+    NSUInteger mediaExtent = 0U;
+    if (self->_instance != NULL &&
+        self->_selectedProfileKind == LFHostProfileKindDMG &&
+        [self reserveCoreCall]) {
+      NSMutableData *candidate =
+          [NSMutableData dataWithLength:LFHostBatterySaveDMGExtent];
+      lf_media_info mediaInfo = {.struct_size = sizeof(mediaInfo)};
+      const lf_status status = lf_copy_media(
+          self->_instance, candidate.mutableBytes, candidate.length, &mediaInfo);
+      [self releaseCoreCall];
+      if (status == LF_OK && mediaInfo.identity != NULL &&
+          mediaInfo.struct_size == sizeof(mediaInfo) &&
+          mediaInfo.extent_bytes == LFHostBatterySaveDMGExtent) {
+        payload = candidate;
+        mediaIdentity = [NSString stringWithUTF8String:mediaInfo.identity];
+        mediaExtent = mediaInfo.extent_bytes;
+      }
+    }
+    dispatch_async(self->_callbackQueue, ^{
+      completion(payload, mediaIdentity, mediaExtent);
+    });
+  });
+}
+
 - (BOOL)armResultMutationForTesting:
     (LFHostSessionResultMutation)resultMutation {
   @synchronized(self) {
     if (resultMutation == nil || !_opened || _opening || _stopping ||
-        _stopQueued || _stopFinished || !_manualTimerDelivery ||
-        _timerStarted || _testingResultMutation != nil) {
+        _stopQueued || _stopFinished || _timerStarted ||
+        _testingResultMutation != nil) {
       return NO;
     }
     _testingResultMutation = [resultMutation copy];
     return YES;
   }
+}
+
+- (BOOL)armRequestMutationForTesting:
+    (LFHostSessionRequestMutation)requestMutation {
+  @synchronized(self) {
+    if (requestMutation == nil || !_opened || _opening || !_timerStarted ||
+        _paused || _stopping || _stopQueued || _stopFinished ||
+        !_manualTimerDelivery || _testingRequestMutation != nil) {
+      return NO;
+    }
+    _testingRequestMutation = [requestMutation copy];
+    return YES;
+  }
+}
+
+- (BOOL)armVideoMutationForTesting:
+    (LFHostSessionVideoMutation)videoMutation {
+  @synchronized(self) {
+    if (videoMutation == nil || !_opened || !_timerStarted ||
+        !_manualTimerDelivery || _paused || _stopping || _stopQueued ||
+        _stopFinished || _testingVideoMutation != nil) {
+      return NO;
+    }
+    _testingVideoMutation = [videoMutation copy];
+  }
+  return YES;
 }
 #endif
 
@@ -273,6 +528,57 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   }
 }
 
+- (LFHostProfileKind)selectedProfileKind {
+  @synchronized(self) {
+    return _selectedProfileKind;
+  }
+}
+
+#if defined(LF_HOST_SESSION_TESTING) && defined(LF_HOST_EXPERIMENTAL_NES)
+- (BOOL)verifyExperimentalNESCadenceForTesting {
+  lf_profile profile = {.struct_size = sizeof(profile)};
+  if (lf_get_profile("nesturbator-ntsc-v1", NULL, &profile) != LF_OK ||
+      profile.frame_rate_numerator != 0U ||
+      profile.frame_rate_denominator != 0U) {
+    return NO;
+  }
+  const uint32_t numerator =
+      lf_host_rate_numerator(LFHostProfileKindNES, &profile);
+  const uint32_t denominator =
+      lf_host_rate_denominator(LFHostProfileKindNES, &profile);
+  if (numerator != 60U || denominator != 1U) {
+    return NO;
+  }
+  const uint64_t origin = UINT64_C(3000000000);
+  uint64_t previous = origin;
+  for (uint64_t index = 1U; index <= 120U; ++index) {
+    uint64_t actual = 0U;
+    const __uint128_t scaled = (__uint128_t)index * denominator *
+                               UINT64_C(1000000000);
+    const uint64_t offset = (uint64_t)((scaled + numerator - 1U) / numerator);
+    const uint64_t expected = origin + offset;
+    if (!lf_deadline(origin, index, numerator, denominator, &actual) ||
+        actual != expected ||
+        (actual - previous != UINT64_C(16666666) &&
+         actual - previous != UINT64_C(16666667))) {
+      return NO;
+    }
+    previous = actual;
+  }
+  const uint64_t longIndex = UINT64_C(1000000000);
+  const __uint128_t longScaled = (__uint128_t)longIndex * denominator *
+                                 UINT64_C(1000000000);
+  const uint64_t longExpected = origin +
+      (uint64_t)((longScaled + numerator - 1U) / numerator);
+  uint64_t longActual = 0U;
+  uint64_t overflowDeadline = 0U;
+  return lf_deadline(origin, longIndex, numerator, denominator, &longActual) &&
+      longActual == longExpected &&
+      !lf_deadline(UINT64_MAX - 1U, 1U, numerator, denominator,
+                   &overflowDeadline);
+}
+#endif
+
 - (BOOL)reserveCoreCall {
   @synchronized(self) {
     if (_stopping || _callReserved) {
@@ -280,6 +586,15 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     }
     _callReserved = YES;
     return YES;
+  }
+}
+
+- (BOOL)canQueueConsoleSelectPulse {
+  @synchronized(self) {
+    return _opened && _timerStarted && !_paused && !_stopping &&
+           !_stopQueued && !_stopFinished &&
+           (_profile.input_mask &
+            LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT) != 0U;
   }
 }
 
@@ -301,22 +616,136 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
 }
 
 - (BOOL)profileIsSupported:(NSString **)message {
-  if (!lf_host_profile_audio_is_supported(&_profile) ||
-      _profile.profile_id == NULL ||
-      strcmp(_profile.profile_id, "muhtari-ntsc-v1") != 0 ||
-      _profile.core_id == NULL || strcmp(_profile.core_id, "muhtari") != 0 ||
-      _profile.input_mask != UINT32_C(0xF1F1) ||
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+  if (_selectedProfileKind == LFHostProfileKindNES) {
+    const BOOL supported =
+        _profile.profile_id != NULL &&
+        strcmp(_profile.profile_id, "nesturbator-ntsc-v1") == 0 &&
+        _profile.core_id != NULL && strcmp(_profile.core_id, "nesturbator") == 0 &&
+        _profile.build_id != NULL &&
+        strcmp(_profile.build_id,
+               "nesturbator-939bfbed1c72586fa101959794b60039f31754e8") == 0 &&
+        _profile.effective_configuration_id != NULL &&
+        strcmp(_profile.effective_configuration_id, "nesturbator-default") == 0 &&
+        _profile.api_revision == 1U && _profile.behavior_revision == 10U &&
+        _profile.input_mask == UINT32_C(0x0000FFFF) &&
+        _profile.max_work_units == 1U && _profile.max_guest_units == UINT32_MAX &&
+        _profile.atomic_quantum_units == 1U &&
+        _profile.max_overshoot_units == 0U &&
+        _profile.time_unit == LF_TIME_FRAME &&
+        _profile.input_sampling == LF_INPUT_AT_ADVANCE_START &&
+        _profile.video_format == LF_VIDEO_RGB24 &&
+        _profile.video_width == 256U && _profile.video_height == 240U &&
+        _profile.video_bytes_per_pixel == 3U &&
+        _profile.min_video_stride_bytes == 768U &&
+        lf_host_profile_audio_is_supported(&_profile, 1U) &&
+        _profile.audio_rate_numerator == 48000U &&
+        _profile.audio_rate_denominator == 1U &&
+        _profile.max_audio_samples_per_call == 799U &&
+        _profile.media_extent_bytes == 0U &&
+        _profile.max_content_bytes == (size_t)67108864U &&
+        _profile.frame_rate_numerator == 0U &&
+        _profile.frame_rate_denominator == 0U &&
+        (_audioOutput == nil ||
+         (_audioOutput.maximumSampleCount == 799U &&
+          _audioOutput.channelCount == 1U));
+    if (!supported) {
+      *message = @"The installed Nesturbator profile does not match the experimental host contract.";
+    }
+    return supported;
+  }
+#endif
+#if defined(LF_HOST_DUAL_PROFILE)
+  const BOOL isDMG = _selectedProfileKind == LFHostProfileKindDMG;
+  const char *expectedProfileID =
+      isDMG ? "gabbaboy-dmg-v1" : "muhtari-ntsc-v1";
+  const char *expectedCoreID = isDMG ? "gabbaboy" : "muhtari";
+  const char *expectedConfigurationID =
+      isDMG ? "gabbaboy-dmg-default" : "muhtari-ntsc-joystick-default";
+  const uint32_t expectedInputMask = isDMG ? UINT32_C(0x000000FF)
+                                           : UINT32_C(0x0003F3F3);
+  const uint32_t expectedHeight = isDMG ? 144U : 242U;
+  const uint32_t expectedAudioCapacity = isDMG ? 1608U : 801U;
+  const uint32_t expectedRateNumerator = isDMG ? 262144U : 39375000U;
+  const uint32_t expectedRateDenominator = isDMG ? 4389U : 656711U;
+  const uint32_t expectedAPIRevision = isDMG ? 1U : 7U;
+  const uint32_t expectedBehaviorRevision = isDMG ? 4U : 6U;
+  const uint32_t expectedWidth = isDMG ? 160U : 320U;
+  const uint32_t expectedChannels = isDMG ? 2U : 1U;
+  const size_t expectedContentBytes = isDMG ? 32768U : 1048704U;
+#elif defined(LF_HOST_PROFILE_PAL)
+  const char *expectedProfileID = "muhtari-pal-v1";
+  const char *expectedCoreID = "muhtari";
+  const char *expectedConfigurationID = "muhtari-pal-joystick-default";
+  const uint32_t expectedInputMask = UINT32_C(0x0000F1F1);
+  const uint32_t expectedHeight = 292U;
+  const uint32_t expectedAudioCapacity = 962U;
+  const uint32_t expectedRateNumerator = 3546894U;
+  const uint32_t expectedRateDenominator = 71051U;
+  const uint32_t expectedAPIRevision = 8U;
+  const uint32_t expectedBehaviorRevision = 0U;
+  const uint32_t expectedWidth = 320U;
+  const uint32_t expectedChannels = 1U;
+  const size_t expectedContentBytes = 1048704U;
+#else
+  const char *expectedProfileID = "muhtari-ntsc-v1";
+  const char *expectedCoreID = "muhtari";
+  const char *expectedConfigurationID = "muhtari-ntsc-joystick-default";
+  const uint32_t expectedInputMask = UINT32_C(0x0003F3F3);
+  const uint32_t expectedHeight = 242U;
+  const uint32_t expectedAudioCapacity = 801U;
+  const uint32_t expectedRateNumerator = 39375000U;
+  const uint32_t expectedRateDenominator = 656711U;
+  const uint32_t expectedAPIRevision = 7U;
+  const uint32_t expectedBehaviorRevision = 6U;
+  const uint32_t expectedWidth = 320U;
+  const uint32_t expectedChannels = 1U;
+  const size_t expectedContentBytes = 1048704U;
+#endif
+  if (_profile.profile_id == NULL ||
+      strcmp(_profile.profile_id, expectedProfileID) != 0 ||
+      _profile.core_id == NULL || strcmp(_profile.core_id, expectedCoreID) != 0 ||
+      _profile.effective_configuration_id == NULL ||
+      strcmp(_profile.effective_configuration_id, expectedConfigurationID) != 0 ||
+      _profile.api_revision != expectedAPIRevision ||
+      (expectedBehaviorRevision != 0U &&
+       _profile.behavior_revision != expectedBehaviorRevision) ||
+      _profile.input_mask != expectedInputMask ||
       _profile.max_work_units != 1U ||
+      _profile.max_guest_units != UINT32_MAX ||
+      _profile.atomic_quantum_units != 1U ||
+      _profile.max_overshoot_units != 0U ||
+      _profile.time_unit != LF_TIME_FRAME ||
+      _profile.input_sampling != LF_INPUT_AT_ADVANCE_START ||
       _profile.video_format != LF_VIDEO_INDEX8 ||
-      _profile.video_width != 320U || _profile.video_height != 242U ||
-      _profile.max_audio_samples_per_call != 801U ||
-      _profile.max_content_bytes != 1048704U ||
-      _profile.frame_rate_numerator != 39375000U ||
-      _profile.frame_rate_denominator != 656711U) {
+      _profile.video_width != expectedWidth ||
+      _profile.video_height != expectedHeight ||
+      _profile.video_bytes_per_pixel != 1U ||
+      _profile.min_video_stride_bytes != expectedWidth ||
+      !lf_host_profile_audio_is_supported(&_profile, expectedChannels) ||
+      _profile.max_audio_samples_per_call != expectedAudioCapacity ||
+      _profile.max_content_bytes != expectedContentBytes ||
+      _profile.frame_rate_numerator != expectedRateNumerator ||
+      _profile.frame_rate_denominator != expectedRateDenominator ||
+      (_audioOutput != nil &&
+       (_audioOutput.maximumSampleCount != expectedAudioCapacity ||
+        _audioOutput.channelCount != expectedChannels))) {
     *message = @"The installed profile does not match the host's supported format.";
     return NO;
   }
   return YES;
+}
+
+- (BOOL)configureAudioOutputFactoryBeforeOpen:
+    (LFHostAudioOutputFactory)factory {
+  @synchronized(self) {
+    if (factory == nil || _stopping || _opening || _opened ||
+        _audioOutputFactory != nil || _audioOutput != nil) {
+      return NO;
+    }
+    _audioOutputFactory = [factory copy];
+    return YES;
+  }
 }
 
 - (void)setInputButtons:(uint32_t)buttons {
@@ -327,27 +756,50 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   }
 }
 
+- (void)queueConsoleResetPulse {
+  @synchronized(self) {
+    if (!_stopping && _queuedResetPulseGeneration < UINT64_MAX) {
+      ++_queuedResetPulseGeneration;
+    }
+  }
+}
+
+- (void)queueConsoleSelectPulse {
+  @synchronized(self) {
+    if (_opened && _timerStarted && !_paused && !_stopping &&
+        !_stopQueued && !_stopFinished &&
+        (_profile.input_mask &
+         LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT) != 0U) {
+      _consoleSelectPulsePending = YES;
+    }
+  }
+}
+
 - (void)setAudioMuted:(BOOL)muted {
   dispatch_async(_queue, ^{
     @synchronized(self) {
       if (self->_stopping || self->_stopQueued || self->_stopFinished) {
         return;
       }
+      self->_audioMuted = muted;
       [self->_audioOutput setMuted:muted];
     }
   });
 }
 
-- (BOOL)advanceOne {
+- (LFHostAdvanceOutcome)advanceOneWithResult:(lf_run_result *)observedResult
+                 inputStatus:(lf_status *)observedInputStatus
+               advanceStatus:(lf_status *)observedAdvanceStatus
+              sampledButtons:(uint32_t *)observedSampledButtons {
   if (_instance == NULL || ![self reserveCoreCall]) {
-    return NO;
+    return LFHostAdvanceRejected;
   }
   lf_run_request request = {
       .struct_size = sizeof(request),
       .work_units = 1U,
       .video_data = _video,
       .video_capacity_bytes = _videoBytes,
-      .video_stride_bytes = 320U,
+      .video_stride_bytes = _videoStrideBytes,
       .audio_data = _audio,
       .audio_capacity_samples = _audioCapacity,
   };
@@ -355,8 +807,25 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAdvanceStarted, nil, nil,
                           _audioCapacity, 0U);
   uint32_t latestButtons = 0U;
+  uint64_t resetPulseGeneration = 0U;
+  BOOL resetPulsePending = NO;
+  BOOL selectPulsePending = NO;
   @synchronized(self) {
-    latestButtons = _inputButtons;
+    latestButtons = _inputButtons & _profile.input_mask;
+    latestButtons &= ~LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT;
+    resetPulseGeneration = _queuedResetPulseGeneration;
+    resetPulsePending =
+        resetPulseGeneration != _consumedResetPulseGeneration &&
+        (_profile.input_mask & LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_RESET) != 0U;
+    if (resetPulsePending) {
+      latestButtons |= LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_RESET;
+    }
+    selectPulsePending = _consoleSelectPulsePending &&
+        (_profile.input_mask &
+         LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT) != 0U;
+    if (selectPulsePending) {
+      latestButtons |= LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT;
+    }
   }
   lf_input input = {.struct_size = sizeof(input), .buttons = latestButtons};
   LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventInputSampled, nil, nil,
@@ -366,7 +835,24 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   if (inputStatus == LF_OK) {
     LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventCoreAdvanceStarted, nil,
                             nil, _audioCapacity, latestButtons);
+#if defined(LF_HOST_SESSION_TESTING)
+    LFHostSessionRequestMutation requestMutation = nil;
+    @synchronized(self) {
+      requestMutation = _testingRequestMutation;
+      _testingRequestMutation = nil;
+    }
+    if (requestMutation != nil) {
+      requestMutation(&request);
+    }
+#endif
     advanceStatus = lf_advance(_instance, &request, &result);
+    if (advanceStatus == LF_OK && resetPulsePending) {
+      @synchronized(self) {
+        if (_consumedResetPulseGeneration < resetPulseGeneration) {
+          _consumedResetPulseGeneration = resetPulseGeneration;
+        }
+      }
+    }
   }
   [self releaseCoreCall];
 #if defined(LF_HOST_SESSION_TESTING)
@@ -381,35 +867,134 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     }
   }
 #endif
+  if (inputStatus == LF_OK && advanceStatus == LF_OK &&
+      result.actual_units == 1U && selectPulsePending) {
+    @synchronized(self) {
+      _consoleSelectPulsePending = NO;
+    }
+  }
+  if (observedResult != NULL) {
+    *observedResult = result;
+  }
+  if (observedInputStatus != NULL) {
+    *observedInputStatus = inputStatus;
+  }
+  if (observedAdvanceStatus != NULL) {
+    *observedAdvanceStatus = advanceStatus;
+  }
+  if (observedSampledButtons != NULL) {
+    *observedSampledButtons = latestButtons;
+  }
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+  const BOOL isNES = _selectedProfileKind == LFHostProfileKindNES;
+#else
+  const BOOL isNES = NO;
+#endif
+  const BOOL isDMG = _selectedProfileKind == LFHostProfileKindDMG;
+  const BOOL zeroWorkHalt =
+      (isDMG || isNES) &&
+      inputStatus == LF_OK && advanceStatus == LF_OK &&
+      result.struct_size == sizeof(result) && result.requested_units == 1U &&
+      result.actual_units == 0U && result.overshoot_units == 0U &&
+      result.stop_reason == LF_STOP_CORE_HALTED &&
+      result.sampled_buttons == 0U &&
+      result.video_valid == 0U && result.audio_valid == 0U &&
+      result.video_extent_bytes == 0U &&
+      result.audio_produced_samples == 0U &&
+      result.cumulative_units == _sequence &&
+      result.time_unit == _profile.time_unit &&
+      result.video_format == _profile.video_format &&
+      result.video_width == _profile.video_width &&
+      result.video_height == _profile.video_height &&
+      result.video_stride_bytes == _videoStrideBytes &&
+      lf_host_result_audio_is_supported(&result, _profile.audio_channels) &&
+      result.core_ticks_valid == 0U &&
+      (isNES ? result.core_tick_time_unit == LF_TIME_NES_HALF_MASTER_TICK &&
+                   result.cumulative_core_ticks == _lastCumulativeCoreTicks
+             : result.cumulative_core_ticks == 0U);
+  if (zeroWorkHalt) {
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAdvanceFinished, nil, nil,
+                            _audioCapacity, latestButtons);
+    return isNES ? LFHostAdvanceHalted : LFHostAdvanceContinued;
+  }
+  const BOOL completedStopReasonAllowed =
+      result.stop_reason == LF_STOP_BUDGET_REACHED ||
+      (isDMG && result.stop_reason == LF_STOP_CORE_HALTED);
+  const BOOL videoFormatSupported =
+      result.video_format == (isNES ? LF_VIDEO_RGB24 : LF_VIDEO_INDEX8);
+  const BOOL coreTicksSupported =
+      isNES ? (result.core_ticks_valid == 1U &&
+               result.core_tick_time_unit == LF_TIME_NES_HALF_MASTER_TICK &&
+               result.cumulative_core_ticks > _lastCumulativeCoreTicks)
+            : (result.core_ticks_valid == 0U &&
+               result.cumulative_core_ticks == 0U);
   if (inputStatus != LF_OK || advanceStatus != LF_OK ||
+      result.struct_size != sizeof(result) ||
       result.requested_units != 1U || result.actual_units != 1U ||
       result.overshoot_units != 0U || result.video_valid != 1U ||
-      result.audio_valid != 1U || result.video_format != LF_VIDEO_INDEX8 ||
-      !lf_host_result_audio_is_supported(&result) ||
-      result.video_width != 320U || result.video_height != 242U ||
-      result.video_stride_bytes != 320U || result.video_extent_bytes != _videoBytes ||
+      result.audio_valid != 1U || !videoFormatSupported ||
+      !completedStopReasonAllowed || result.sampled_buttons != latestButtons ||
+      result.time_unit != _profile.time_unit ||
+      result.video_width != _profile.video_width ||
+      result.video_height != _profile.video_height ||
+      !lf_host_result_audio_is_supported(&result, _profile.audio_channels) ||
+      result.video_stride_bytes != _videoStrideBytes ||
+      result.video_extent_bytes != _videoBytes ||
       result.audio_produced_samples > _audioCapacity ||
-      result.core_ticks_valid != 0U || result.cumulative_core_ticks != 0U) {
+      (isNES && result.audio_produced_samples < 798U) ||
+      result.audio_produced_samples % _profile.audio_channels != 0U ||
+      result.cumulative_units != _sequence + 1U || !coreTicksSupported) {
     LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAdvanceFinished, nil, nil,
                             _audioCapacity, latestButtons);
-    return NO;
+    return LFHostAdvanceRejected;
   }
-  if (_audioOutput != nil && result.audio_produced_samples > 0U &&
-      ![_audioOutput scheduleSamples:_audio
-                               count:result.audio_produced_samples]) {
-    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAdvanceFinished, nil, nil,
-                            _audioCapacity, latestButtons);
-    return NO;
+#if defined(LF_HOST_SESSION_TESTING)
+  LFHostSessionVideoMutation videoMutation = nil;
+  @synchronized(self) {
+    videoMutation = _testingVideoMutation;
+    _testingVideoMutation = nil;
   }
+  if (videoMutation != nil) {
+    videoMutation(_video, _videoBytes);
+  }
+#endif
   NSData *raw = [NSData dataWithBytes:_video length:_videoBytes];
-  LFDisplaySurface *displaySurface =
-      [LFDisplayAdapter surfaceForRawIndices:raw
-                                    rowBytes:(NSUInteger)LFDisplayWidth
-                                  generation:_generation];
+  LFDisplaySurface *displaySurface = nil;
+  if (isNES) {
+    displaySurface = [LFDisplayAdapter surfaceForRGB24:raw
+                                                 width:(NSUInteger)_profile.video_width
+                                                height:(NSUInteger)_profile.video_height
+                                              rowBytes:(NSUInteger)_videoStrideBytes
+                                            generation:_generation];
+  } else {
+    displaySurface =
+        [LFDisplayAdapter surfaceForRawIndices:raw
+                                         width:(NSUInteger)_profile.video_width
+                                        height:(NSUInteger)_profile.video_height
+                                      rowBytes:(NSUInteger)_videoStrideBytes
+                                       palette:_selectedProfileKind ==
+                                                       LFHostProfileKindDMG
+                                                   ? LFDisplayPaletteDMG
+                                                   : LFDisplayPaletteA78
+                                    generation:_generation];
+  }
   if (displaySurface == nil) {
     LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAdvanceFinished, nil, nil,
                             _audioCapacity, latestButtons);
-    return NO;
+    return LFHostAdvanceRejected;
+  }
+  if (_audioOutput != nil && result.audio_produced_samples > 0U) {
+    const BOOL scheduled = isNES
+        ? [_audioOutput scheduleNESFrameSamples:_audio count:result.audio_produced_samples]
+        : [_audioOutput scheduleSamples:_audio count:result.audio_produced_samples];
+    if (!scheduled) {
+      LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAdvanceFinished, nil, nil,
+                              _audioCapacity, latestButtons);
+      return LFHostAdvanceRejected;
+    }
+  }
+  if (isNES) {
+    _lastCumulativeCoreTicks = result.cumulative_core_ticks;
   }
   LFHostFrame *frame = [[LFHostFrame alloc]
       initWithGeneration:_generation
@@ -426,8 +1011,70 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   }
 #endif
   [self publishFrame:frame];
-  return YES;
+  return LFHostAdvanceContinued;
 }
+
+- (LFHostAdvanceOutcome)advanceOne {
+  return [self advanceOneWithResult:NULL
+                        inputStatus:NULL
+                      advanceStatus:NULL
+                     sampledButtons:NULL];
+}
+
+#if defined(LF_HOST_SESSION_TESTING)
+- (void)readConsoleSelectPulseForTesting:(void (^)(BOOL pending))completion {
+  dispatch_async(_queue, ^{
+    BOOL pending = NO;
+    @synchronized(self) {
+      pending = self->_consoleSelectPulsePending;
+    }
+    dispatch_async(self->_callbackQueue, ^{
+      completion(pending);
+    });
+  });
+}
+
+- (void)attemptAdvanceForTestingWithRequestMutation:
+            (LFHostSessionRequestMutation)requestMutation
+    completion:(LFHostSessionAdvanceAttemptCompletion)completion {
+  if (completion == nil) {
+    return;
+  }
+  dispatch_async(_queue, ^{
+    BOOL canAttempt = NO;
+    @synchronized(self) {
+      canAttempt = self->_manualTimerDelivery && self->_opened &&
+                   self->_timerStarted && !self->_paused &&
+                   !self->_stopping && !self->_stopQueued &&
+                   !self->_stopFinished && self->_instance != NULL &&
+                   self->_testingRequestMutation == nil;
+      if (canAttempt) {
+        self->_testingRequestMutation = [requestMutation copy];
+      }
+    }
+    lf_run_result result = {.struct_size = sizeof(result)};
+    lf_status inputStatus = LF_INVALID_ARGUMENT;
+    lf_status advanceStatus = LF_INVALID_ARGUMENT;
+    uint32_t sampledButtons = 0U;
+    BOOL advanced = NO;
+    if (canAttempt) {
+      advanced = [self advanceOneWithResult:&result
+                                inputStatus:&inputStatus
+                              advanceStatus:&advanceStatus
+                             sampledButtons:&sampledButtons] ==
+                 LFHostAdvanceContinued;
+    }
+    BOOL selectPending = NO;
+    @synchronized(self) {
+      selectPending = self->_consoleSelectPulsePending;
+    }
+    dispatch_async(self->_callbackQueue, ^{
+      completion(advanced, inputStatus, advanceStatus, result,
+                 sampledButtons, selectPending);
+    });
+  });
+}
+#endif
 
 - (void)publishFrame:(LFHostFrame *)frame {
   BOOL scheduleMain = NO;
@@ -499,10 +1146,19 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     const uint64_t deadline = self->_testScheduledDeadline;
     BOOL active = NO;
     @synchronized(self) {
-      active = self->_timerStarted && !self->_stopping;
+      active = self->_timerStarted && !self->_paused && !self->_stopping;
     }
     dispatch_async(self->_callbackQueue, ^{
       completion(nextIndex, deadline, active);
+    });
+  });
+}
+
+- (void)readPauseStateForTesting:(void (^)(BOOL paused))completion {
+  dispatch_async(_queue, ^{
+    const BOOL paused = self->_paused;
+    dispatch_async(self->_callbackQueue, ^{
+      completion(paused);
     });
   });
 }
@@ -518,6 +1174,7 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       return NO;
     }
     _timerStarted = YES;
+    _paused = NO;
     BOOL createTimer = YES;
 #if defined(LF_HOST_SESSION_TESTING)
     createTimer = !_manualTimerDelivery;
@@ -546,7 +1203,7 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   BOOL active = NO;
   BOOL manual = NO;
   @synchronized(self) {
-    active = _timerStarted && !_stopping;
+    active = _timerStarted && !_paused && !_stopping;
 #if defined(LF_HOST_SESSION_TESTING)
     manual = _manualTimerDelivery;
 #endif
@@ -555,8 +1212,13 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     return NO;
   }
   const uint64_t now = [self currentTime];
+  const uint32_t rateNumerator =
+      lf_host_rate_numerator(_selectedProfileKind, &_profile);
+  const uint32_t rateDenominator =
+      lf_host_rate_denominator(_selectedProfileKind, &_profile);
   uint64_t deadline = 0U;
-  if (!lf_deadline(_clockOrigin, _nextDeadlineIndex, &deadline)) {
+  if (!lf_deadline(_clockOrigin, _nextDeadlineIndex,
+                   rateNumerator, rateDenominator, &deadline)) {
     return NO;
   }
   if (deadline <= now) {
@@ -573,8 +1235,9 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       const __uint128_t elapsed =
           now >= _clockOrigin ? now - _clockOrigin : 0U;
       const __uint128_t periodDenominator =
-          (__uint128_t)656711U * UINT64_C(1000000000);
-      __uint128_t next = (elapsed * UINT64_C(39375000)) /
+          (__uint128_t)rateDenominator * UINT64_C(1000000000);
+      __uint128_t next =
+                         (elapsed * rateNumerator) /
                              periodDenominator +
                          1U;
       if (next <= _nextDeadlineIndex) {
@@ -585,7 +1248,8 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       }
       _nextDeadlineIndex = (uint64_t)next;
     }
-    if (!lf_deadline(_clockOrigin, _nextDeadlineIndex, &deadline)) {
+    if (!lf_deadline(_clockOrigin, _nextDeadlineIndex,
+                     rateNumerator, rateDenominator, &deadline)) {
       return NO;
     }
   }
@@ -607,41 +1271,256 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
 - (void)handleTimer {
   BOOL active = NO;
   @synchronized(self) {
-    active = _timerStarted && !_stopping;
+    active = _timerStarted && !_paused && !_stopping;
   }
   if (!active) {
     return;
   }
   const uint64_t now = [self currentTime];
+  const uint32_t rateNumerator =
+      lf_host_rate_numerator(_selectedProfileKind, &_profile);
+  const uint32_t rateDenominator =
+      lf_host_rate_denominator(_selectedProfileKind, &_profile);
   uint64_t deadline = 0U;
-  if (!lf_deadline(_clockOrigin, _nextDeadlineIndex, &deadline)) {
-    [self stopWithCompletion:nil];
+  if (!lf_deadline(_clockOrigin, _nextDeadlineIndex,
+                   rateNumerator, rateDenominator, &deadline)) {
+    [self failSteadyUpdatesWithError:lf_session_error(
+        LFHostSessionErrorScheduler,
+        @"The profile scheduler could not continue.", nil, nil)];
     return;
   }
   if (now < deadline) {
     if (![self scheduleNextDeadline]) {
-      [self stopWithCompletion:nil];
+      [self failSteadyUpdatesWithError:lf_session_error(
+          LFHostSessionErrorScheduler,
+          @"The profile scheduler could not continue.", nil, nil)];
     }
     return;
   }
-  if (![self advanceOne]) {
-    [self stopWithCompletion:nil];
+  const LFHostAdvanceOutcome outcome = [self advanceOne];
+  if (outcome != LFHostAdvanceContinued) {
+    [self failSteadyUpdatesWithError:lf_session_advance_end_error(
+        outcome, @"A profile interval failed during playback.")];
     return;
   }
   if (_nextDeadlineIndex < UINT64_MAX) {
     ++_nextDeadlineIndex;
   }
   if (![self scheduleNextDeadline]) {
-    [self stopWithCompletion:nil];
+    [self failSteadyUpdatesWithError:lf_session_error(
+        LFHostSessionErrorScheduler,
+        @"The profile scheduler could not continue.", nil, nil)];
   }
 }
 
-- (void)openContentAtPath:(NSString *)path completion:(LFHostCompletion)completion {
+- (void)failSteadyUpdatesWithError:(NSError *)error {
+  LFHostSteadyUpdateFailureHandler handler = nil;
+  @synchronized(self) {
+    if (_steadyUpdateFailureDelivered || _stopping) {
+      return;
+    }
+    _steadyUpdateFailureDelivered = YES;
+    handler = _steadyUpdateFailureHandler;
+    _steadyUpdateFailureHandler = nil;
+  }
+  [self stopWithCompletion:^{
+    if (handler != nil) {
+      handler(error);
+    }
+  }];
+}
+
+- (void)reportBatterySaveOutcome:(LFHostBatterySaveOutcome)outcome
+                            error:(NSError *)error {
+  LFHostBatterySaveOutcomeHandler handler = nil;
+  @synchronized(self) {
+    if (_batterySaveOutcomeDelivered) {
+      return;
+    }
+    _batterySaveOutcomeDelivered = YES;
+    handler = [_batterySaveOutcomeHandler copy];
+  }
+  if (handler != nil) {
+    dispatch_async(_callbackQueue, ^{
+      handler(outcome, error);
+    });
+  }
+}
+
+- (void)prepareBatterySaveForLoadedContent:(NSData *)contentBytes {
+#if defined(LF_HOST_DUAL_PROFILE)
+  if (_selectedProfileKind != LFHostProfileKindDMG) {
+    return;
+  }
+  NSMutableData *currentPayload =
+      [NSMutableData dataWithLength:LFHostBatterySaveDMGExtent];
+  lf_media_info mediaInfo = {.struct_size = sizeof(mediaInfo)};
+  if (![self reserveCoreCall]) {
+    NSError *error = [NSError errorWithDomain:LFHostSessionErrorDomain
+                                         code:LFHostSessionErrorInvalidRequest
+                                     userInfo:@{NSLocalizedDescriptionKey :
+                                                    @"DMG battery persistence could not inspect loaded media."}];
+    [self reportBatterySaveOutcome:LFHostBatterySaveOutcomeRejected
+                             error:error];
+    return;
+  }
+  const lf_status mediaStatus = lf_copy_media(
+      _instance, currentPayload.mutableBytes, currentPayload.length, &mediaInfo);
+  [self releaseCoreCall];
+  if (mediaStatus != LF_OK || mediaInfo.identity == NULL ||
+      mediaInfo.struct_size != sizeof(mediaInfo) ||
+      mediaInfo.extent_bytes != LFHostBatterySaveDMGExtent) {
+    NSError *error = [NSError errorWithDomain:LFHostSessionErrorDomain
+                                         code:LFHostSessionErrorProfile
+                                     userInfo:@{NSLocalizedDescriptionKey :
+                                                    @"The selected DMG media is not eligible for battery saves."}];
+    [self reportBatterySaveOutcome:LFHostBatterySaveOutcomeRejected
+                             error:error];
+    return;
+  }
+  NSString *profileID = _profile.profile_id != NULL
+      ? [NSString stringWithUTF8String:_profile.profile_id]
+      : nil;
+  NSString *configurationID = _profile.effective_configuration_id != NULL
+      ? [NSString stringWithUTF8String:_profile.effective_configuration_id]
+      : nil;
+  NSString *mediaIdentity = [NSString stringWithUTF8String:mediaInfo.identity];
+  NSError *error = nil;
+  LFHostBatterySaveIdentity *identity =
+      [[LFHostBatterySaveIdentity alloc]
+          initWithProfileID:profileID
+          configurationID:configurationID
+          contentBytes:contentBytes
+          mediaIdentity:mediaIdentity
+          mediaExtent:mediaInfo.extent_bytes
+          error:&error];
+  if (identity == nil) {
+    [self reportBatterySaveOutcome:LFHostBatterySaveOutcomeRejected
+                             error:error];
+    return;
+  }
+  NSURL *testRoot = nil;
+#if defined(LF_HOST_SESSION_TESTING)
+  @synchronized(self) {
+    testRoot = _batterySaveRootURLForTesting;
+  }
+#endif
+  LFHostBatterySaveStore *store = testRoot != nil
+      ? [[LFHostBatterySaveStore alloc] initWithRootURL:testRoot error:&error]
+      : [LFHostBatterySaveStore applicationStoreWithError:&error];
+  if (store == nil) {
+    [self reportBatterySaveOutcome:LFHostBatterySaveOutcomeRejected
+                             error:error];
+    return;
+  }
+  NSData *recordVersion = nil;
+  NSData *savedPayload = [store readPayloadForIdentity:identity
+                                        recordVersion:&recordVersion
+                                                error:&error];
+  if (error != nil) {
+    [self reportBatterySaveOutcome:LFHostBatterySaveOutcomeRejected
+                             error:error];
+    return;
+  }
+  if (savedPayload != nil) {
+    if (![self reserveCoreCall]) {
+      error = [NSError errorWithDomain:LFHostSessionErrorDomain
+                                  code:LFHostSessionErrorInvalidRequest
+                              userInfo:@{NSLocalizedDescriptionKey :
+                                             @"The saved DMG battery RAM could not be restored."}];
+      [self reportBatterySaveOutcome:LFHostBatterySaveOutcomeRejected
+                               error:error];
+      return;
+    }
+    const lf_status importStatus = lf_import_media(
+        _instance, identity.mediaIdentity.UTF8String,
+        savedPayload.bytes, savedPayload.length);
+    [self releaseCoreCall];
+    if (importStatus != LF_OK) {
+      error = [NSError errorWithDomain:LFHostSessionErrorDomain
+                                  code:LFHostSessionErrorProfile
+                              userInfo:@{NSLocalizedDescriptionKey :
+                                             @"The saved DMG battery RAM was rejected by the selected profile."}];
+      [self reportBatterySaveOutcome:LFHostBatterySaveOutcomeRejected
+                               error:error];
+      return;
+    }
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventBatteryImportFinished, nil,
+                            nil, 0U, 0U);
+  }
+  _batterySaveIdentity = identity;
+  _batterySaveExpectedRecordVersion = recordVersion;
+  _batterySaveStore = store;
+  _batterySavePersistenceEnabled = YES;
+#else
+  (void)contentBytes;
+#endif
+}
+
+- (void)saveBatteryMediaBeforeDestroy {
+#if defined(LF_HOST_DUAL_PROFILE)
+  if (!_batterySavePersistenceEnabled || _batterySaveStore == nil ||
+      _batterySaveIdentity == nil || _instance == NULL) {
+    return;
+  }
+  _batterySavePersistenceEnabled = NO;
+  NSMutableData *payload =
+      [NSMutableData dataWithLength:LFHostBatterySaveDMGExtent];
+  lf_media_info mediaInfo = {.struct_size = sizeof(mediaInfo)};
+  const lf_status copyStatus = lf_copy_media(
+      _instance, payload.mutableBytes, payload.length, &mediaInfo);
+  if (copyStatus != LF_OK || mediaInfo.identity == NULL ||
+      mediaInfo.struct_size != sizeof(mediaInfo) ||
+      mediaInfo.extent_bytes != _batterySaveIdentity.mediaExtent ||
+      strcmp(mediaInfo.identity,
+             _batterySaveIdentity.mediaIdentity.UTF8String) != 0) {
+    NSError *error = [NSError errorWithDomain:LFHostSessionErrorDomain
+                                         code:LFHostSessionErrorProfile
+                                     userInfo:@{NSLocalizedDescriptionKey :
+                                                    @"The DMG battery media changed before it could be saved."}];
+    [self reportBatterySaveOutcome:LFHostBatterySaveOutcomeWriteFailed
+                             error:error];
+    return;
+  }
+  NSError *error = nil;
+  if (![_batterySaveStore writePayload:payload
+                           forIdentity:_batterySaveIdentity
+                 expectedRecordVersion:_batterySaveExpectedRecordVersion
+                                  error:&error]) {
+    const LFHostBatterySaveOutcome outcome =
+        [error.domain isEqualToString:LFHostBatterySaveErrorDomain] &&
+                error.code == LFHostBatterySaveErrorConflict
+            ? LFHostBatterySaveOutcomeConflict
+            : LFHostBatterySaveOutcomeWriteFailed;
+    [self reportBatterySaveOutcome:outcome
+                             error:error];
+  } else {
+    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventBatteryExportFinished, nil,
+                            nil, 0U, 0U);
+  }
+#endif
+}
+
+- (void)setBatterySaveOutcomeHandler:
+    (LFHostBatterySaveOutcomeHandler)handler {
+  @synchronized(self) {
+    _batterySaveOutcomeHandler = [handler copy];
+  }
+}
+
+- (void)openContentAtPath:(NSString *)path
+   selectProfileFromContent:(BOOL)selectProfileFromContent
+                completion:(LFHostCompletion)completion {
   BOOL canOpen = NO;
   @synchronized(self) {
     canOpen = path.length > 0U && !_stopping && !_opening && !_opened;
     if (canOpen) {
       _opening = YES;
+      _batterySaveStore = nil;
+      _batterySaveIdentity = nil;
+      _batterySaveExpectedRecordVersion = nil;
+      _batterySavePersistenceEnabled = NO;
+      _batterySaveOutcomeDelivered = NO;
     }
 #if defined(LF_HOST_SESSION_TESTING)
     else if (path.length == 0U && !_stopping && !_opening && !_opened) {
@@ -674,6 +1553,83 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       return;
     }
     self->_profile = (lf_profile){.struct_size = sizeof(self->_profile)};
+    NSData *contentBytes = nil;
+    if (selectProfileFromContent) {
+      NSError *readerError = nil;
+      const BOOL nesExtension =
+          [path.pathExtension caseInsensitiveCompare:@"nes"] == NSOrderedSame;
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+      const size_t maximumContentBytes =
+          nesExtension ? (size_t)67108864U : (size_t)1048704U;
+#else
+      if (nesExtension) {
+        [self stopWithCompletion:^{
+          [self deliverOpenCompletion:completion success:NO
+                                error:lf_session_error(
+                                          LFHostSessionErrorLoad,
+                                          @"The selected content could not be loaded.",
+                                          nil, nil)];
+        }];
+        return;
+      }
+      const size_t maximumContentBytes = 1048704U;
+#endif
+      contentBytes = [self->_contentReader
+          readAtPath:path
+        maximumBytes:maximumContentBytes
+               error:&readerError];
+      if (contentBytes == nil) {
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+        const BOOL experimentalNES = nesExtension;
+#else
+        const BOOL experimentalNES = NO;
+#endif
+        NSError *error =
+            lf_session_content_read_error(readerError, experimentalNES);
+        [self stopWithCompletion:^{
+          [self deliverOpenCompletion:completion success:NO error:error];
+        }];
+        return;
+      }
+      BOOL cgbOnly = NO;
+      const LFHostProfileKind kind =
+          lf_profile_kind_for_content(contentBytes, path, &cgbOnly);
+      if (cgbOnly) {
+        contentBytes = nil;
+        [self stopWithCompletion:^{
+          [self deliverOpenCompletion:completion success:NO
+                                error:lf_session_error(
+                                          LFHostSessionErrorUnsupportedCGB,
+                                          @"Color handheld content is not supported.",
+                                          nil, nil)];
+        }];
+        return;
+      }
+      if (kind == LFHostProfileKindUnknown) {
+        contentBytes = nil;
+        [self stopWithCompletion:^{
+          [self deliverOpenCompletion:completion success:NO
+                                error:lf_session_error(
+                                          LFHostSessionErrorLoad,
+                                          @"The selected content could not be loaded.",
+                                          nil, nil)];
+        }];
+        return;
+      }
+      @synchronized(self) {
+        self->_selectedProfileKind = kind;
+      }
+    } else {
+#if defined(LF_HOST_PROFILE_PAL)
+      @synchronized(self) {
+        self->_selectedProfileKind = LFHostProfileKindPAL;
+      }
+#else
+      @synchronized(self) {
+        self->_selectedProfileKind = LFHostProfileKindA78;
+      }
+#endif
+    }
     if (![self reserveCoreCall]) {
       [self stopWithCompletion:^{
         [self deliverOpenCompletion:completion success:NO
@@ -684,8 +1640,57 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       }];
       return;
     }
-    const lf_status profileStatus =
-        lf_get_profile("muhtari-ntsc-v1", NULL, &self->_profile);
+    const char *profileID = NULL;
+    const char *configurationID = NULL;
+    const char *profileQueryConfigurationID = NULL;
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+    if (self->_selectedProfileKind == LFHostProfileKindNES) {
+      profileID = "nesturbator-ntsc-v1";
+      configurationID = "nesturbator-default";
+    } else
+#endif
+    if (self->_selectedProfileKind == LFHostProfileKindDMG) {
+      profileID = "gabbaboy-dmg-v1";
+      configurationID = "gabbaboy-dmg-default";
+    } else if (self->_selectedProfileKind == LFHostProfileKindPAL) {
+      profileID = "muhtari-pal-v1";
+      configurationID = "muhtari-pal-joystick-default";
+    } else {
+      profileID = "muhtari-ntsc-v1";
+      configurationID = "muhtari-ntsc-joystick-default";
+    }
+    profileQueryConfigurationID = configurationID;
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+    if (self->_selectedProfileKind == LFHostProfileKindNES) {
+      /* API 1 queries Nesturbator metadata at profile scope; its named default
+         configuration is checked through effective_configuration_id and load. */
+      profileQueryConfigurationID = NULL;
+    }
+#endif
+    lf_status profileStatus =
+        lf_get_profile(profileID, profileQueryConfigurationID, &self->_profile);
+    static const lf_capability requiredCapabilities[] = {
+        LF_CAP_LOGICAL_INPUT,
+        LF_CAP_BOUNDED_EXECUTION,
+        LF_CAP_SOFTWARE_VIDEO,
+        LF_CAP_AUDIO,
+    };
+    BOOL capabilitiesSupported = profileStatus == LF_OK;
+    if (capabilitiesSupported) {
+      for (size_t index = 0U;
+           index < sizeof(requiredCapabilities) / sizeof(requiredCapabilities[0]);
+           ++index) {
+        uint32_t supported = 0U;
+        const lf_status capabilityStatus = lf_get_capability(
+            profileID, profileQueryConfigurationID, requiredCapabilities[index],
+            &supported);
+        if (capabilityStatus != LF_OK || supported != 1U) {
+          profileStatus = capabilityStatus;
+          capabilitiesSupported = NO;
+          break;
+        }
+      }
+    }
     [self releaseCoreCall];
 #if defined(LF_HOST_SESSION_TESTING)
     if (profileStatus == LF_OK) {
@@ -700,9 +1705,12 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     }
 #endif
     NSString *message = nil;
-    if (profileStatus != LF_OK || ![self profileIsSupported:&message]) {
+    if (profileStatus != LF_OK || !capabilitiesSupported ||
+        ![self profileIsSupported:&message]) {
       if (message == nil) {
-        message = @"The installed profile is unavailable.";
+        message = capabilitiesSupported
+                      ? @"The installed profile is unavailable."
+                      : @"The installed profile lacks required capabilities.";
       }
       [self stopWithCompletion:^{
         [self deliverOpenCompletion:completion
@@ -713,18 +1721,43 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       }];
       return;
     }
+    if (self->_audioOutputFactory != nil) {
+      self->_audioOutput = self->_audioOutputFactory(
+          self->_profile.audio_channels,
+          self->_profile.max_audio_samples_per_call);
+      self->_audioOutputFactory = nil;
+      if (self->_audioOutput == nil ||
+          self->_audioOutput.maximumSampleCount !=
+              self->_profile.max_audio_samples_per_call ||
+          self->_audioOutput.channelCount != self->_profile.audio_channels) {
+        [self stopWithCompletion:^{
+          [self deliverOpenCompletion:completion success:NO
+                                error:lf_session_error(
+                                          LFHostSessionErrorOutputAllocation,
+                                          @"The session audio output could not be created.",
+                                          nil, nil)];
+        }];
+        return;
+      }
+      [self->_audioOutput setMuted:self->_audioMuted];
+    }
     NSError *readerError = nil;
-    NSData *contentBytes = [self->_contentReader
-        readAtPath:path
-      maximumBytes:self->_profile.max_content_bytes
-             error:&readerError];
     if (contentBytes == nil) {
+      contentBytes = [self->_contentReader
+          readAtPath:path
+        maximumBytes:self->_profile.max_content_bytes
+               error:&readerError];
+    } else if (contentBytes.length > self->_profile.max_content_bytes) {
+      readerError = [NSError errorWithDomain:LFHostSessionErrorDomain
+                                         code:LFHostSessionErrorReader
+                                     userInfo:@{NSLocalizedDescriptionKey :
+                                                    @"The selected content exceeds the profile limit."}];
+      contentBytes = nil;
+    }
+    if (contentBytes == nil) {
+      NSError *error = lf_session_content_read_error(readerError, NO);
       [self stopWithCompletion:^{
-        [self deliverOpenCompletion:completion success:NO
-                              error:lf_session_error(
-                                        LFHostSessionErrorReader,
-                                        @"The selected content is invalid or unavailable.",
-                                        nil, readerError)];
+        [self deliverOpenCompletion:completion success:NO error:error];
       }];
       return;
     }
@@ -739,7 +1772,7 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       }];
       return;
     }
-    lf_status status = lf_create("muhtari-ntsc-v1", NULL, &self->_instance);
+    lf_status status = lf_create(profileID, NULL, &self->_instance);
     [self releaseCoreCall];
     if (self->_instance != NULL) {
       LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventInstanceCreated, nil,
@@ -760,7 +1793,7 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
         .struct_size = sizeof(load),
         .content_data = contentBytes.bytes,
         .content_size_bytes = contentBytes.length,
-        .configuration_id = NULL,
+        .configuration_id = configurationID,
     };
     lf_load_result loaded = {.struct_size = sizeof(loaded)};
     if (![self reserveCoreCall]) {
@@ -778,13 +1811,18 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
                             0U);
     status = lf_load(self->_instance, &load, &loaded);
     [self releaseCoreCall];
+    const BOOL loadAccepted =
+        status == LF_OK && loaded.loaded == 1U &&
+        loaded.content_size_bytes == load.content_size_bytes;
+    if (loadAccepted) {
+      [self prepareBatterySaveForLoadedContent:contentBytes];
+    }
     contentBytes = nil;
     LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventContentReleased, nil, nil,
                             0U, 0U);
     LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventLoadFinished, nil, nil, 0U,
                             0U);
-    if (status != LF_OK || loaded.loaded != 1U ||
-        loaded.content_size_bytes != load.content_size_bytes) {
+    if (!loadAccepted) {
       [self stopWithCompletion:^{
         [self deliverOpenCompletion:completion success:NO
                               error:lf_session_error(
@@ -796,8 +1834,28 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     }
     LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventLoadAccepted, nil, nil, 0U,
                             0U);
-    self->_videoBytes = (size_t)self->_profile.video_width *
-                        (size_t)self->_profile.video_height;
+    const size_t videoWidth = (size_t)self->_profile.video_width;
+    const size_t videoHeight = (size_t)self->_profile.video_height;
+    const size_t bytesPerPixel =
+        (size_t)self->_profile.video_bytes_per_pixel;
+    const size_t minimumStride =
+        self->_profile.min_video_stride_bytes;
+    if (videoWidth == 0U || videoHeight == 0U || bytesPerPixel == 0U ||
+        videoWidth > SIZE_MAX / bytesPerPixel ||
+        minimumStride < videoWidth * bytesPerPixel ||
+        minimumStride > SIZE_MAX / videoHeight) {
+      contentBytes = nil;
+      [self stopWithCompletion:^{
+        [self deliverOpenCompletion:completion success:NO
+                              error:lf_session_error(
+                                        LFHostSessionErrorProfile,
+                                        @"The installed profile has invalid video dimensions.",
+                                        nil, nil)];
+      }];
+      return;
+    }
+    self->_videoStrideBytes = minimumStride;
+    self->_videoBytes = self->_videoStrideBytes * videoHeight;
     self->_audioCapacity = self->_profile.max_audio_samples_per_call;
     self->_video = (uint8_t *)[self allocateOutputCount:self->_videoBytes
                                                    size:sizeof(*self->_video)];
@@ -821,18 +1879,34 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     }
     self->_clockOrigin = [self currentTime];
     self->_nextDeadlineIndex = 1U;
-    if (![self advanceOne]) {
+    const LFHostAdvanceOutcome outcome = [self advanceOne];
+    if (outcome != LFHostAdvanceContinued) {
+      NSError *error = lf_session_advance_end_error(
+          outcome, @"The first profile interval failed.");
       [self stopWithCompletion:^{
-        [self deliverOpenCompletion:completion success:NO
-                              error:lf_session_error(
-                                        LFHostSessionErrorAdvance,
-                                        @"The first profile interval failed.",
-                                        nil, nil)];
+        [self deliverOpenCompletion:completion success:NO error:error];
       }];
       return;
     }
     [self deliverOpenCompletion:completion success:YES error:nil];
   });
+}
+
+- (void)openContentAtPath:(NSString *)path completion:(LFHostCompletion)completion {
+  [self openContentAtPath:path
+      selectProfileFromContent:NO
+                   completion:completion];
+}
+
+- (void)openSelectedContentAtPath:(NSString *)path
+                       completion:(LFHostCompletion)completion {
+#if defined(LF_HOST_DUAL_PROFILE)
+  [self openContentAtPath:path
+      selectProfileFromContent:YES
+                   completion:completion];
+#else
+  [self openContentAtPath:path completion:completion];
+#endif
 }
 
 - (void)startSteadyUpdatesWithCompletion:(LFHostCompletion)completion {
@@ -858,12 +1932,109 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
   });
 }
 
+- (BOOL)setSteadyUpdateFailureHandler:
+    (LFHostSteadyUpdateFailureHandler)handler {
+  if (handler == nil) {
+    return NO;
+  }
+  @synchronized(self) {
+    if (_stopping || _stopQueued || _stopFinished || _timerStarted ||
+        _steadyUpdateFailureHandler != nil ||
+        _steadyUpdateFailureDelivered) {
+      return NO;
+    }
+    _steadyUpdateFailureHandler = [handler copy];
+  }
+  return YES;
+}
+
+- (void)setSteadyUpdatesPaused:(BOOL)paused
+                    completion:(LFHostCompletion)completion {
+  dispatch_async(_queue, ^{
+    BOOL schedulerActive = NO;
+    BOOL currentlyPaused = NO;
+    @synchronized(self) {
+      schedulerActive = self->_opened && self->_timerStarted &&
+                        !self->_stopping;
+      currentlyPaused = self->_paused;
+    }
+    if (!schedulerActive) {
+      [self deliverOpenCompletion:completion
+                          success:NO
+                            error:lf_session_error(
+                                      LFHostSessionErrorScheduler,
+                                      @"The profile scheduler is not running.",
+                                      nil, nil)];
+      return;
+    }
+    if (currentlyPaused == paused) {
+      [self deliverOpenCompletion:completion success:YES error:nil];
+      return;
+    }
+    if (paused) {
+      if (self->_audioOutput != nil &&
+          ![self->_audioOutput pausePlayback]) {
+        NSError *error = lf_session_error(
+            LFHostSessionErrorScheduler,
+            @"Native audio could not pause; guest updates have stopped.",
+            nil, nil);
+        [self stopWithCompletion:^{
+          [self deliverOpenCompletion:completion success:NO error:error];
+        }];
+        return;
+      }
+      @synchronized(self) {
+        self->_paused = YES;
+      }
+      if (self->_timer != nil) {
+        dispatch_source_set_timer(self->_timer, DISPATCH_TIME_FOREVER,
+                                  0U, 0U);
+      }
+#if defined(LF_HOST_SESSION_TESTING)
+      self->_testScheduledDeadline = 0U;
+#endif
+      [self deliverOpenCompletion:completion success:YES error:nil];
+      return;
+    }
+
+    NSError *audioError = nil;
+    if (self->_audioOutput != nil &&
+        ![self->_audioOutput resumePlayback:&audioError]) {
+      NSError *error = lf_session_error(
+          LFHostSessionErrorScheduler,
+          @"Native audio could not resume; guest updates have stopped.",
+          nil, audioError);
+      [self stopWithCompletion:^{
+        [self deliverOpenCompletion:completion success:NO error:error];
+      }];
+      return;
+    }
+    self->_clockOrigin = [self currentTime];
+    self->_nextDeadlineIndex = 1U;
+    @synchronized(self) {
+      self->_paused = NO;
+    }
+    if (![self scheduleNextDeadline]) {
+      NSError *error = lf_session_error(
+          LFHostSessionErrorScheduler,
+          @"The profile scheduler could not resume.", nil, nil);
+      [self stopWithCompletion:^{
+        [self deliverOpenCompletion:completion success:NO error:error];
+      }];
+      return;
+    }
+    [self deliverOpenCompletion:completion success:YES error:nil];
+  });
+}
+
 - (void)stopWithCompletion:(LFHostStopCompletion)completion {
   dispatch_source_t timer = nil;
   BOOL enqueueStop = NO;
   BOOL finishImmediately = NO;
   @synchronized(self) {
     _stopping = YES;
+    _latestFrame = nil;
+    _consoleSelectPulsePending = NO;
     _timerStarted = NO;
 #if defined(LF_HOST_SESSION_TESTING)
     _testScheduledDeadline = 0U;
@@ -894,6 +2065,7 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
       (void)[self->_audioOutput stop];
     }
     if (self->_instance != NULL) {
+      [self saveBatteryMediaBeforeDestroy];
       (void)lf_destroy(&self->_instance);
       LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventInstanceDestroyed, nil,
                               nil, 0U, 0U);
@@ -908,9 +2080,12 @@ static BOOL lf_deadline(uint64_t origin, uint64_t index, uint64_t *deadline) {
     @synchronized(self) {
       self->_testingProfileMutation = nil;
       self->_testingResultMutation = nil;
+      self->_testingRequestMutation = nil;
+      self->_testingVideoMutation = nil;
     }
 #endif
     self->_videoBytes = 0U;
+    self->_videoStrideBytes = 0U;
     self->_audioCapacity = 0U;
     NSArray<LFHostStopCompletion> *completions = nil;
     @synchronized(self) {

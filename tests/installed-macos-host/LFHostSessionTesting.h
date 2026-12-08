@@ -15,6 +15,15 @@ NS_ASSUME_NONNULL_BEGIN
 
 typedef uint64_t (^LFHostClock)(void);
 typedef void * _Nullable (^LFHostOutputAllocator)(size_t count, size_t size);
+typedef void (^LFHostSessionRequestMutation)(lf_run_request *request);
+typedef void (^LFHostSessionVideoMutation)(uint8_t *videoData,
+                                           size_t videoLength);
+typedef void (^LFHostSessionAdvanceAttemptCompletion)(
+    BOOL advanced, lf_status inputStatus, lf_status advanceStatus,
+    lf_run_result result, uint32_t sampledButtons, BOOL selectPending);
+typedef void (^LFHostSessionBatteryMediaCompletion)(
+    NSData *_Nullable payload, NSString *_Nullable mediaIdentity,
+    NSUInteger mediaExtent);
 
 typedef NS_ENUM(NSUInteger, LFHostSessionEvent) {
   LFHostSessionEventAdvanceStarted = 1,
@@ -30,6 +39,8 @@ typedef NS_ENUM(NSUInteger, LFHostSessionEvent) {
   LFHostSessionEventCoreAdvanceStarted = 11,
   LFHostSessionEventOutputBuffersReleased = 12,
   LFHostSessionEventFrameInvalidationScheduled = 13,
+  LFHostSessionEventBatteryImportFinished = 14,
+  LFHostSessionEventBatteryExportFinished = 15,
 };
 
 typedef void (^LFHostSessionObserver)(LFHostSessionEvent event,
@@ -65,12 +76,24 @@ typedef void (^LFHostSessionResultMutation)(lf_run_result *result);
 - (void)deliverTimerForTestingWithCompletion:(nullable dispatch_block_t)completion;
 - (void)readTimingStateForTesting:
     (void (^)(uint64_t nextIndex, uint64_t deadline, BOOL active))completion;
+- (void)readPauseStateForTesting:(void (^)(BOOL paused))completion;
 - (void)barrierOwnerForTesting:(dispatch_block_t)completion;
 - (BOOL)armResultMutationForTesting:(LFHostSessionResultMutation)resultMutation;
+- (BOOL)armRequestMutationForTesting:
+    (LFHostSessionRequestMutation)requestMutation;
+- (BOOL)armVideoMutationForTesting:
+    (LFHostSessionVideoMutation)videoMutation;
+- (void)readConsoleSelectPulseForTesting:(void (^)(BOOL pending))completion;
+- (void)attemptAdvanceForTestingWithRequestMutation:
+            (nullable LFHostSessionRequestMutation)requestMutation
+    completion:(LFHostSessionAdvanceAttemptCompletion)completion;
 - (BOOL)configureTestingBeforeOpenWithProfileMutation:
             (nullable LFHostSessionProfileMutation)profileMutation
     resultMutation:(nullable LFHostSessionResultMutation)resultMutation
       contentReader:(nullable LFContentReader *)contentReader;
+- (BOOL)setBatterySaveRootURLForTesting:(NSURL *)rootURL;
+- (void)copyBatteryMediaForTestingWithCompletion:
+    (LFHostSessionBatteryMediaCompletion)completion;
 @end
 
 NS_ASSUME_NONNULL_END

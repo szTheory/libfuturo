@@ -24,6 +24,17 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Preflight PAL checks
+        run: |
+          bash -n scripts/check-macos-player-pal.sh scripts/check-macos-player.sh
+          ./scripts/check-macos-player-pal.sh --docs
+          ./scripts/check-macos-player.sh --docs
+      - name: Record source and workflow identity
+        run: |
+          test -n "${GITHUB_SHA:-}"
+          test -n "${GITHUB_REF:-}"
+          test -n "${GITHUB_WORKFLOW_REF:-}"
+          printf 'source_sha=%s\nsource_ref=%s\nworkflow_ref=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_WORKFLOW_REF"
       - name: Run canonical checks
         run: ./scripts/check.sh
 
@@ -34,3 +45,9 @@ jobs:
           bash tests/installed-macos-host/check-product-archive-controls.sh
           ./scripts/check-macos-player.sh --tests 'product_bundle_boundary|product_bundle_boundary_controls'
           ./scripts/check-macos-player.sh --docs
+
+      - name: Qualify the PAL host product
+        run: |
+          ./scripts/check-macos-player-pal.sh --prepare-ci
+          ./scripts/check-macos-player-pal.sh --relocated-tests '^(pal_product_bundle_boundary|pal_product_launch_smoke|host_pal_session|host_pal_timing|host_audio_pal|host_display|host_pal_controls|host_pal_view|native_lifecycle)$'
+          ./scripts/check-macos-player-pal.sh --docs
