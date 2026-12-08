@@ -2,7 +2,7 @@
   "session_id": "01a25341-6421-7a22-823a-1e7f79116373",
   "role": null,
   "role_id": null,
-  "stopped_at": "Paused at 13-01 Task 1 of 2: replay tracer code is partially implemented; resume only after macOS launch/security assessment recovers, then rerun the canonical --build gate.",
-  "last_session": "2026-12-08T05:03:05.248Z",
+  "stopped_at": "Resumed Phase 13 after confirming the sandbox caused the spctl error; the targeted native_profile_player retry passed. Re-running the full canonical build gate outside the sandbox before replay verification.",
+  "last_session": "2026-12-08T14:37:39.494Z",
   "resume_file": null
 }
