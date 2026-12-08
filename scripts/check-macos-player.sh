@@ -604,10 +604,12 @@ PY
   local app_executable="$app_bundle/Contents/MacOS/installed_macos_host"
   local fixture_emitter="$NES_HOST_BUILD/nesturbator-fixture-emitter/nesturbator_package_consumer"
   local supervisor="$NES_HOST_BUILD/native_smoke_supervisor"
-  [[ -d "$app_bundle" && -x "$app_executable" &&
-      -x "$fixture_emitter" && -x "$supervisor" &&
-      -f "$NES_HOST_BUILD/CTestTestfile.cmake" ]] ||
+  if [[ ! -d "$app_bundle" || ! -x "$app_executable" ||
+        ! -x "$fixture_emitter" || ! -x "$supervisor" ||
+        ! -f "$NES_HOST_BUILD/CTestTestfile.cmake" ]]; then
+    /bin/rm -rf -- "$replay_scratch"
     fail "replay requires the prebuilt experimental test app, fixture emitter, supervisor, and CTest configuration"
+  fi
 
   local consumer_run_id app_run_id
   consumer_run_id=$(python3 -c 'import uuid; print("consumer:" + uuid.uuid4().hex)')
