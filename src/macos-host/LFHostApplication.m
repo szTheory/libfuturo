@@ -1477,6 +1477,8 @@ cleanup:
 #endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)
 - (void)completeNESReplayIfReadyForSession:(LFHostSession *)session;
+- (BOOL)publishNESReplayCaptureStatus:(NSString *)captureStatus
+                           forSession:(LFHostSession *)session;
 #endif
 #endif
 - (BOOL)canOpenContent;
@@ -1599,6 +1601,7 @@ cleanup:
   BOOL _testNESReplayFailed;
   BOOL _testNESReplayCompleted;
   BOOL _testNESReplayGuestCompleted;
+  BOOL _testNESReplayCapturePublished;
 #endif
   BOOL _testNESNeutralFrameObserved;
   BOOL _testNESOraclePassed;
@@ -1769,6 +1772,54 @@ cleanup:
 #endif
 }
 #if defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_EXPERIMENTAL_NES)
+- (BOOL)publishNESReplayCaptureStatus:(NSString *)captureStatus
+                           forSession:(LFHostSession *)session {
+  @synchronized(self) {
+    if (self->_testNESReplayCapturePublished) {
+      return YES;
+    }
+    if ((![captureStatus isEqualToString:@"complete"] &&
+         ![captureStatus isEqualToString:@"incomplete"]) ||
+        session == nil || session != self->_session ||
+        session != self->_testNESReplaySession ||
+        self->_testNESReplayCaptureDirectory.length == 0U ||
+        self->_testNESReplayEvents.count == 0U ||
+        self->_testNESReplayEvents.count > 2048U ||
+        self->_testNESReplayFrames.count > 6U ||
+        ([captureStatus isEqualToString:@"complete"] &&
+         (self->_testNESReplayFrames.count != 6U ||
+          self->_testNESReplayFailed || !self->_testNESReplayGuestCompleted))) {
+      return NO;
+    }
+    NSArray<NSDictionary *> *events = [self->_testNESReplayEvents copy];
+    NSArray<NSDictionary *> *frames = [self->_testNESReplayFrames copy];
+    const uint64_t firstNS = [events.firstObject[@"monotonic_ns"]
+        unsignedLongLongValue];
+    const uint64_t lastNS = [events.lastObject[@"monotonic_ns"]
+        unsignedLongLongValue];
+    if (firstNS == 0U || lastNS < firstNS ||
+        lastNS - firstNS > UINT64_C(15000000000)) {
+      return NO;
+    }
+    NSDictionary *eventPayload = @{
+      @"schema_version" : @1,
+      @"events" : events,
+      @"frames" : frames,
+      @"capture_status" : captureStatus,
+    };
+    NSData *eventJSON = [NSJSONSerialization
+        dataWithJSONObject:eventPayload options:NSJSONWritingSortedKeys error:nil];
+    if (eventJSON == nil || eventJSON.length > 512U * 1024U ||
+        !lf_nes_replay_write_private_file(
+            self->_testNESReplayCaptureDirectory, @"replay-events.json",
+            eventJSON)) {
+      return NO;
+    }
+    self->_testNESReplayCapturePublished = YES;
+    return YES;
+  }
+}
+
 - (void)completeNESReplayIfReadyForSession:(LFHostSession *)session {
   NSArray<NSDictionary *> *events = nil;
   NSArray<NSDictionary *> *frames = nil;
@@ -1804,27 +1855,18 @@ cleanup:
       self->_testFlowFailed = YES;
       self.exitCode = EXIT_FAILURE;
     }
+    (void)[self publishNESReplayCaptureStatus:@"incomplete" forSession:session];
     lf_append_test_progress(@"nes-replay: evidence-duration=invalid result=fail\n");
     [self requestDrainWithCompletion:^{ [self->_window performClose:nil]; }];
     return;
   }
-  NSDictionary *eventPayload = @{
-    @"schema_version" : @1,
-    @"events" : events,
-    @"frames" : frames,
-    @"capture_status" : @"complete",
-  };
-  NSData *eventJSON = [NSJSONSerialization
-      dataWithJSONObject:eventPayload options:NSJSONWritingSortedKeys error:nil];
-  if (eventJSON == nil || eventJSON.length > 512U * 1024U ||
-      !lf_nes_replay_write_private_file(
-          self->_testNESReplayCaptureDirectory, @"replay-events.json",
-          eventJSON)) {
+  if (![self publishNESReplayCaptureStatus:@"complete" forSession:session]) {
     @synchronized(self) {
       self->_testNESReplayFailed = YES;
       self->_testFlowFailed = YES;
       self.exitCode = EXIT_FAILURE;
     }
+    (void)[self publishNESReplayCaptureStatus:@"incomplete" forSession:session];
     lf_append_test_progress(@"nes-replay: event-report-publication=failed result=fail\n");
     [self requestDrainWithCompletion:^{ [self->_window performClose:nil]; }];
     return;
@@ -3010,10 +3052,12 @@ cleanup:
         }
       }
       if (checkpointIndex != NSNotFound) {
+        BOOL replayFailedBeforeCapture = NO;
         NSUInteger callbackID = 0U;
         uint64_t renderStartNS = 0U;
         @synchronized(strongSelf) {
-          if (strongSelf->_testNESReplayFrames.count !=
+          if (strongSelf->_testNESReplayFailed ||
+              strongSelf->_testNESReplayFrames.count !=
                   2U * checkpointIndex + 1U ||
               strongSelf->_testNESReplayEvents.count >= 2048U) {
             strongSelf->_testNESReplayFailed = YES;
@@ -3030,16 +3074,19 @@ cleanup:
               strongSelf->_testNESReplayFailed = YES;
             }
           }
+          replayFailedBeforeCapture = strongSelf->_testNESReplayFailed;
         }
         LFProductionViewCapture capture = {0};
-        const BOOL captured = !strongSelf->_testNESReplayFailed &&
+        const BOOL captured = !replayFailedBeforeCapture &&
             [strongSelf->_gameView captureProductionViewForFrame:frame
                                            boundedLogicalRaster:YES
                                                          result:&capture];
+        BOOL replayFailedAfterCapture = NO;
         @synchronized(strongSelf) {
           const uint64_t renderCompleteNS =
               lf_nes_replay_monotonic_nanoseconds();
-          NSDictionary *appFrame = captured
+          NSDictionary *appFrame =
+              captured && !strongSelf->_testNESReplayFailed
               ? lf_nes_replay_write_frame(
                     strongSelf->_testNESReplayCaptureDirectory, @"app",
                     checkpointIndex + 1U, capture.rgbaBytes,
@@ -3058,10 +3105,15 @@ cleanup:
                     @(frame.sequence), @(frame.sequence), @(callbackID))];
             [strongSelf->_testNESReplayFrames addObject:appFrame];
           }
+          replayFailedAfterCapture = strongSelf->_testNESReplayFailed;
         }
-        if (strongSelf->_testNESReplayFailed) {
-          strongSelf->_testFlowFailed = YES;
-          strongSelf.exitCode = EXIT_FAILURE;
+        if (replayFailedAfterCapture) {
+          @synchronized(strongSelf) {
+            strongSelf->_testFlowFailed = YES;
+            strongSelf.exitCode = EXIT_FAILURE;
+          }
+          (void)[strongSelf publishNESReplayCaptureStatus:@"incomplete"
+                                               forSession:strongSelf->_session];
           lf_append_test_progress(
               @"nes-replay: app-frame-capture=failed result=fail\n");
           [strongSelf requestDrainWithCompletion:^{
@@ -3442,10 +3494,16 @@ cleanup:
       return;
     }
 #if defined(LF_HOST_EXPERIMENTAL_NES)
-    if (strongSelf.testNESReplayPath.length > 0U &&
-        !strongSelf->_testNESReplayCompleted &&
-        !strongSelf->_testNESReplayFailed) {
-      return;
+    BOOL replayCompletedSnapshot = NO;
+    BOOL replayFailedSnapshot = NO;
+    if (strongSelf.testNESReplayPath.length > 0U) {
+      @synchronized(strongSelf) {
+        replayCompletedSnapshot = strongSelf->_testNESReplayCompleted;
+        replayFailedSnapshot = strongSelf->_testNESReplayFailed;
+      }
+      if (!replayCompletedSnapshot && !replayFailedSnapshot) {
+        return;
+      }
     }
 #endif
     if ((strongSelf.testProductionView || strongSelf.testNESPlayback) &&
@@ -3454,9 +3512,11 @@ cleanup:
 #if defined(LF_HOST_EXPERIMENTAL_NES)
       replay = strongSelf.testNESReplayPath.length > 0U;
 #endif
-      const BOOL replayFailed = replay &&
-          (!strongSelf->_testNESReplayCompleted ||
-           strongSelf->_testNESReplayFailed);
+      BOOL replayFailed = NO;
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+      replayFailed = replay &&
+          (!replayCompletedSnapshot || replayFailedSnapshot);
+#endif
       const BOOL legacyPlaybackFailed = !replay &&
           (!strongSelf->_testNESOraclePassed ||
            !strongSelf->_testNESNeutralFrameObserved ||
@@ -5430,9 +5490,12 @@ cleanup:
       strongSelf->_testNESReplayHostCallbackSequence = 0U;
       strongSelf->_testNESReplayExpectedButtons = 0U;
       strongSelf->_testNESReplayGeneration = 0U;
-      strongSelf->_testNESReplayFailed = NO;
-      strongSelf->_testNESReplayCompleted = NO;
-      strongSelf->_testNESReplayGuestCompleted = NO;
+      @synchronized(strongSelf) {
+        strongSelf->_testNESReplayFailed = NO;
+        strongSelf->_testNESReplayCompleted = NO;
+        strongSelf->_testNESReplayGuestCompleted = NO;
+        strongSelf->_testNESReplayCapturePublished = NO;
+      }
     }
 #endif
     BOOL failOutputAllocation = strongSelf->_testFailOutputAllocationOnNextOpen;
@@ -5814,10 +5877,14 @@ cleanup:
           uint64_t replayEventNS = 0U;
           @synchronized(observedSelf) {
             replayEventNS = lf_nes_replay_monotonic_nanoseconds();
-            if (replaySession == nil ||
-                replaySession != observedSelf->_testNESReplaySession ||
-                replaySession != observedSelf->_session) {
+            const BOOL replaySessionMatches = replaySession != nil &&
+                replaySession == observedSelf->_testNESReplaySession &&
+                replaySession == observedSelf->_session;
+            if (!replaySessionMatches) {
               observedSelf->_testNESReplayFailed = YES;
+            } else if (observedSelf->_testNESReplayGuestCompleted &&
+                event != LFHostSessionEventFrameInvalidationScheduled) {
+              return;
             }
             switch (event) {
               case LFHostSessionEventAdvanceStarted: {
@@ -6033,9 +6100,13 @@ cleanup:
               return;
             }
             if (failed) {
-              mainSelf->_testNESReplayFailed = YES;
-              mainSelf->_testFlowFailed = YES;
-              mainSelf.exitCode = EXIT_FAILURE;
+              @synchronized(mainSelf) {
+                mainSelf->_testNESReplayFailed = YES;
+                mainSelf->_testFlowFailed = YES;
+                mainSelf.exitCode = EXIT_FAILURE;
+              }
+              (void)[mainSelf publishNESReplayCaptureStatus:@"incomplete"
+                                                forSession:replaySession];
               lf_append_test_progress(
                   @"nes-replay: ordered-events-or-checkpoint=failed\n");
               [mainSelf requestDrainWithCompletion:^{
@@ -6276,12 +6347,6 @@ cleanup:
                  audioOutput:audioOutput];
 #endif
 #if defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_EXPERIMENTAL_NES)
-    if (strongSelf.testNESReplayPath.length > 0U &&
-        ![session enableReplayEvidenceForTesting]) {
-      strongSelf->_testNESReplayFailed = YES;
-      strongSelf->_testFlowFailed = YES;
-      strongSelf.exitCode = EXIT_FAILURE;
-    }
     if (strongSelf.testNESInteraction &&
         [path isEqualToString:strongSelf.testNESProfileMismatchPath]) {
       const BOOL mutationConfigured =
@@ -6392,6 +6457,16 @@ cleanup:
                                        : strongSelf->_inputState.buttons];
 #else
     [session setInputButtons:strongSelf->_inputState.buttons];
+#endif
+#if defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_EXPERIMENTAL_NES)
+    if (strongSelf.testNESReplayPath.length > 0U &&
+        ![session enableReplayEvidenceForTesting]) {
+      @synchronized(strongSelf) {
+        strongSelf->_testNESReplayFailed = YES;
+        strongSelf->_testFlowFailed = YES;
+        strongSelf.exitCode = EXIT_FAILURE;
+      }
+    }
 #endif
 #if defined(LF_MACOS_HOST_TESTING)
     if (strongSelf.testSteadyFailure) {

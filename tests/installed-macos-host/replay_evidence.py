@@ -170,11 +170,17 @@ def _png_dimensions_and_metadata_free(data: bytes) -> tuple[int, int]:
         offset = end
     if not saw_iend:
         raise ValueError("frame-png-missing-iend")
+    expected_size = (width * 4 + 1) * height
     try:
-        decoded = zlib.decompress(compressed)
+        decoder = zlib.decompressobj()
+        decoded = decoder.decompress(compressed, expected_size + 1)
     except zlib.error as error:
         raise ValueError("frame-png-image-data") from error
-    if len(decoded) != (width * 4 + 1) * height:
+    if len(decoded) > expected_size or decoder.unconsumed_tail:
+        raise ValueError("frame-png-image-extent")
+    if not decoder.eof or decoder.unused_data:
+        raise ValueError("frame-png-image-data")
+    if len(decoded) != expected_size:
         raise ValueError("frame-png-image-extent")
     return width, height
 
@@ -193,9 +199,32 @@ def _validate_event_stream(events: Any, scenario: dict[str, Any],
     previous_time = -1
     seen_host_callbacks: set[int] = set()
     advances: dict[int, set[str]] = {}
+    advance_ranks: dict[int, int] = {}
+    last_started_advance = 0
     render_started: dict[int, tuple[int, int]] = {}
     render_completed: set[int] = set()
     invalidation_seen = False
+    final_advance = scenario["steps"][-1]["through_advance"]
+    lifecycle_rank = {
+        "advance-started": 1,
+        "input-received": 2,
+        "input-sampled": 3,
+        "core-advance-started": 4,
+        "audio-output": 5,
+        "audio-submitted": 6,
+        "advance-completed": 7,
+        "frame-output": 8,
+    }
+    lifecycle_predecessor = {
+        "input-received": "advance-started",
+        "input-sampled": "input-received",
+        "core-advance-started": "input-sampled",
+        "audio-output": "core-advance-started",
+        "audio-submitted": "audio-output",
+        # A failed input or core advance may complete with no audio event.
+        "advance-completed": "input-sampled",
+        "frame-output": "advance-completed",
+    }
     for expected_seq, event in enumerate(events, 1):
         if not isinstance(event, dict) or set(event) != required:
             raise ValueError("event-fields")
@@ -216,9 +245,15 @@ def _validate_event_stream(events: Any, scenario: dict[str, Any],
                              (callback, "host_callback_id")):
             if value is not None and (type(value) is not int or value <= 0):
                 raise ValueError("event-" + field)
+        if guest is not None and guest > final_advance:
+            raise ValueError("event-guest_advance_id")
         if event_type.startswith("render-"):
             if guest is None or frame != guest or callback is None:
                 raise ValueError("event-render-identity")
+            if (advances.get(guest) is None
+                    or "frame-output" not in advances[guest]
+                    or not invalidation_seen):
+                raise ValueError(f"event-lifecycle-order-render-{event_type}-{guest}")
             pair = (guest, callback)
             if event_type == "render-started":
                 if callback in render_started or callback in seen_host_callbacks:
@@ -228,10 +263,14 @@ def _validate_event_stream(events: Any, scenario: dict[str, Any],
             else:
                 if callback not in render_started or render_started[callback] != pair:
                     raise ValueError("event-render-callback-link")
+                if callback in render_completed:
+                    raise ValueError("event-render-callback-duplicate")
                 render_completed.add(callback)
         elif event_type == "invalidation-scheduled":
             if guest is None or frame != guest or callback is None:
                 raise ValueError("event-invalidation-identity")
+            if "frame-output" not in advances.get(guest, set()):
+                raise ValueError(f"event-lifecycle-order-invalidation-{guest}")
             if callback in seen_host_callbacks:
                 raise ValueError("event-host-callback-duplicate")
             seen_host_callbacks.add(callback)
@@ -248,11 +287,27 @@ def _validate_event_stream(events: Any, scenario: dict[str, Any],
             if guest is None or (frame is not None and frame != guest):
                 raise ValueError("event-guest-identity")
         if guest is not None:
-            advances.setdefault(guest, set()).add(event_type)
-    if (capture_status == "complete" and not invalidation_seen) or \
-            set(render_started) != render_completed:
+            seen = advances.setdefault(guest, set())
+            rank = lifecycle_rank.get(event_type)
+            if rank is not None:
+                if event_type in seen:
+                    raise ValueError("event-lifecycle-duplicate")
+                if event_type == "advance-started":
+                    if guest != last_started_advance + 1:
+                        raise ValueError(f"event-lifecycle-order-start-{guest}")
+                    last_started_advance = guest
+                elif "advance-started" not in seen:
+                    raise ValueError(f"event-lifecycle-order-before-start-{event_type}-{guest}")
+                predecessor = lifecycle_predecessor.get(event_type)
+                if predecessor is not None and predecessor not in seen:
+                    raise ValueError(f"event-lifecycle-order-missing-{event_type}-{guest}")
+                if rank <= advance_ranks.get(guest, 0):
+                    raise ValueError(f"event-lifecycle-order-rank-{event_type}-{guest}")
+                advance_ranks[guest] = rank
+            seen.add(event_type)
+    if (capture_status == "complete" and
+            (not invalidation_seen or set(render_started) != render_completed)):
         raise ValueError("event-render-evidence")
-    final_advance = scenario["steps"][-1]["through_advance"]
     required_types = {
         "input-received", "input-sampled", "advance-started",
         "core-advance-started", "audio-output", "audio-submitted",
