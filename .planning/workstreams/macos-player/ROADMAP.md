@@ -43,7 +43,10 @@ Use structured events and bounded core-output and app-render frame sequences fir
 **Plans**: 2 plans
 
 Plans:
+**Wave 1**
 - [ ] 13-01-PLAN.md — Connect the installed player replay to independent package and app evidence.
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 13-02-PLAN.md — Run the same supplied scenario at both boundaries and verify repeatability.
 
 ### Phase 14: Correlated Replay and CI Evidence
