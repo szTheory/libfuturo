@@ -35,6 +35,31 @@ MAX_FRAME_PAIRS = 3
 MAX_IMAGE_DIMENSION = 1024
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 MAX_EVIDENCE_BYTES = 16 * 1024 * 1024
+MAX_DIAGNOSTIC_LOG_BYTES = 128 * 1024
+_DIAGNOSTIC_LOG_PREFIX = re.compile(
+    r"^(?:nesturbator_(?:exact_package|public_consumer|replay_result|profile|media|frame_result)|"
+    r"consumer\.positive|replay_(?:report|evidence|diagnostics)|"
+    r"native_replay_evidence|nes-replay-result|nes-replay:|"
+    r"installed_macos_host:|native host smoke:|Test #[0-9]+:|Start [0-9]+:|"
+    r"[0-9]+/[0-9]+ Test #[0-9]+|[0-9]+% tests passed|"
+    r"The following tests FAILED|Errors while running CTest|"
+    r"macos_player_[a-z_]+:|[0-9]+: )"
+)
+_DIAGNOSTIC_SENSITIVE = re.compile(
+    r"(?i)\b(?:password|token|secret|credential|authorization|cookie|"
+    r"rom|save|cartridge|filename|hostname|serial|mac address|content bytes|"
+    r"username|account[_ -]?id|machine[_ -]?id|device[_ -]?id)\b"
+)
+_DIAGNOSTIC_ABSOLUTE_PATH = re.compile(
+    r"(?<![A-Za-z0-9_\[\]])\/(?:[A-Za-z0-9._ -]+\/)+[A-Za-z0-9._ -]+"
+)
+_DIAGNOSTIC_HOME_PATH = re.compile(r"(?<![A-Za-z0-9_])~(?:/|\\)")
+_DIAGNOSTIC_PRIVATE_IDENTIFIER = re.compile(
+    r"(?i)(?<!\d)\d{12}(?!\d)|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|"
+    r"\b(?:\d{1,3}\.){3}\d{1,3}\b|"
+    r"\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b"
+)
+_DIAGNOSTIC_ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))")
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _SCENARIO_ID = re.compile(r"^[a-z0-9-]{1,64}$")
@@ -747,6 +772,44 @@ def _boundary_valid(boundary: Any, kind: str, definition: dict[str, Any],
     return True
 
 
+def _boundary_evidence_valid(boundary: Any, kind: str,
+                             definition: dict[str, Any],
+                             release: dict[str, Any]) -> bool:
+    """Accept valid failure observations while allowing bounded oracle mismatches."""
+    if _boundary_valid(boundary, kind, definition, release):
+        return True
+    if not isinstance(boundary, dict):
+        return False
+    observations = boundary.get("observations")
+    records = observations.get("checkpoints") if isinstance(observations, dict) else None
+    if not isinstance(records, list) or len(records) != len(definition["steps"]):
+        return False
+    candidate = dict(boundary)
+    candidate_observations = dict(observations)
+    normalized_records = []
+    for record, step in zip(records, definition["steps"]):
+        if not isinstance(record, dict) or set(record) != {
+                "advance", "buttons", "rgb", "pcm_count", "pcm_signal"}:
+            return False
+        rgb = record.get("rgb")
+        pcm_count = record.get("pcm_count")
+        if (not isinstance(rgb, list) or len(rgb) != 3
+                or not all(_is_int(component) and 0 <= component <= 255
+                           for component in rgb)
+                or not _is_int(pcm_count)
+                or not 0 <= pcm_count <= step["expected"]["pcm_capacity"]
+                or record.get("pcm_signal") not in {"silence", "non-silence"}):
+            return False
+        normalized = dict(record)
+        normalized["rgb"] = step["expected"]["rgb"]
+        normalized["pcm_count"] = step["expected"]["pcm_produced"][0]
+        normalized["pcm_signal"] = step["expected"]["pcm_signal"]
+        normalized_records.append(normalized)
+    candidate_observations["checkpoints"] = normalized_records
+    candidate["observations"] = candidate_observations
+    return _boundary_valid(candidate, kind, definition, release)
+
+
 def consumer_boundary_from_evidence(
     evidence: Any,
     evidence_sha256: str,
@@ -1247,6 +1310,205 @@ def verify_report(path: str | os.PathLike[str],
     return report
 
 
+def _read_private_regular_file(path: Path, maximum: int, reason: str) -> bytes:
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    descriptor = os.open(path, flags)
+    try:
+        info = os.fstat(descriptor)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_mode & 0o077 or info.st_size > maximum):
+            raise ValueError(reason)
+        chunks: list[bytes] = []
+        remaining = maximum + 1
+        while remaining:
+            chunk = os.read(descriptor, min(remaining, 65536))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        data = b"".join(chunks)
+        if len(data) > maximum:
+            raise ValueError(reason)
+        return data
+    finally:
+        os.close(descriptor)
+
+
+def _diagnostic_path_labels(path_labels: dict[str, str] | None) -> dict[str, str]:
+    if path_labels is None:
+        root = Path(__file__).resolve().parents[2]
+        path_labels = {
+            str(Path.home()): "[home]",
+            str(root): "[checkout]",
+            str(root / "build"): "[build]",
+        }
+    labels: dict[str, str] = {}
+    for prefix, label in path_labels.items():
+        if (not isinstance(prefix, str) or not Path(prefix).is_absolute()
+                or not isinstance(label, str)
+                or re.fullmatch(r"\[[a-z-]{1,24}\]", label) is None):
+            raise ValueError("diagnostic-path-label")
+        labels[prefix.rstrip("/")] = label
+    return labels
+
+
+def _sanitize_diagnostic_log(data: bytes, path_labels: dict[str, str]) -> bytes:
+    if len(data) > MAX_DIAGNOSTIC_LOG_BYTES:
+        raise ValueError("diagnostic-log-too-large")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValueError("diagnostic-log-not-utf8") from error
+    output: list[str] = []
+    labels = sorted(path_labels.items(), key=lambda item: len(item[0]), reverse=True)
+    for raw_line in text.splitlines():
+        line = _DIAGNOSTIC_ANSI.sub("", raw_line).rstrip()
+        if not line or len(line.encode("utf-8")) > 4096:
+            continue
+        for prefix, label in labels:
+            line = line.replace(prefix, label)
+        if (not _DIAGNOSTIC_LOG_PREFIX.match(line)
+                or _DIAGNOSTIC_SENSITIVE.search(line)
+                or _DIAGNOSTIC_ABSOLUTE_PATH.search(line)
+                or _DIAGNOSTIC_HOME_PATH.search(line)
+                or _DIAGNOSTIC_PRIVATE_IDENTIFIER.search(line)
+                or any(ord(character) < 32 and character not in "\t" for character in line)):
+            continue
+        output.append(line)
+    sanitized = ("\n".join(output) + ("\n" if output else "")).encode("utf-8")
+    if len(sanitized) > MAX_DIAGNOSTIC_LOG_BYTES:
+        raise ValueError("diagnostic-log-too-large")
+    return sanitized
+
+
+def _diagnostic_expected_entries(report: dict[str, Any]) -> set[str]:
+    entries = {"report.json"}
+    entries.update(frame["file"] for frame in report["frames"])
+    return entries
+
+
+def _validate_failed_report(report: dict[str, Any]) -> None:
+    if report["outcome"] != "fail" or not report["failure_stage"]:
+        raise ValueError("diagnostic-report-not-failed")
+    for kind in ("consumer", "app"):
+        boundary = report[kind]
+        if boundary is not None and not _boundary_evidence_valid(
+                boundary, kind, report["scenario"], report["release"]):
+            raise ValueError("diagnostic-boundary-invalid")
+    if (isinstance(report["consumer"], dict) and isinstance(report["app"], dict)
+            and report["consumer"]["run_id"] == report["app"]["run_id"]):
+        raise ValueError("diagnostic-run-identity")
+
+
+def verify_failure_bundle(path: str | os.PathLike[str]) -> dict[str, Any]:
+    """Verify the exact allowlist and all report/frame/privacy bounds in a bundle."""
+    root = Path(path)
+    info = os.lstat(root)
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
+            or info.st_mode & 0o077):
+        raise ValueError("diagnostic-directory-not-private")
+    report_path = root / "report.json"
+    report = verify_report(report_path)
+    _validate_failed_report(report)
+
+    expected = _diagnostic_expected_entries(report)
+    allowed = expected | {"consumer.log", "app.log"}
+    entries = {item.name for item in root.iterdir()}
+    if "report.json" not in entries or not entries <= allowed:
+        raise ValueError("diagnostic-entry-allowlist")
+    total = 0
+    path_labels = _diagnostic_path_labels({})
+    for item in root.iterdir():
+        data = _read_private_regular_file(
+            item, MAX_REPORT_BYTES if item.name == "report.json" else
+            MAX_DIAGNOSTIC_LOG_BYTES if item.name in {"consumer.log", "app.log"}
+            else MAX_IMAGE_BYTES,
+            "diagnostic-file-type-or-size",
+        )
+        if item.name in {"consumer.log", "app.log"}:
+            if not data or _sanitize_diagnostic_log(data, path_labels) != data:
+                raise ValueError("diagnostic-log-redaction")
+        total += len(data)
+    if total > MAX_EVIDENCE_BYTES:
+        raise ValueError("diagnostic-bundle-too-large")
+    validate_capture_artifacts(root, report["frames"])
+    return report
+
+
+def write_failure_bundle(
+    report_path: str | os.PathLike[str],
+    scratch_path: str | os.PathLike[str],
+    *,
+    destination: str | os.PathLike[str] | None = None,
+    path_labels: dict[str, str] | None = None,
+) -> Path:
+    """Atomically retain only a failed report, verified frames, and redacted logs."""
+    source_report = Path(report_path)
+    report = verify_report(source_report)
+    _validate_failed_report(report)
+    source_root = source_report.parent
+    validate_capture_artifacts(source_root, report["frames"])
+    scratch = Path(scratch_path)
+    scratch_info = os.lstat(scratch)
+    if (not stat.S_ISDIR(scratch_info.st_mode) or scratch_info.st_uid != os.getuid()
+            or scratch_info.st_mode & 0o077):
+        raise ValueError("diagnostic-scratch-not-private")
+
+    target = (Path(destination) if destination is not None
+              else source_root / "replay.diagnostics")
+    if os.path.lexists(target):
+        raise ValueError("diagnostic-destination-exists")
+    parent_info = os.lstat(target.parent)
+    if (not stat.S_ISDIR(parent_info.st_mode) or parent_info.st_uid != os.getuid()
+            or parent_info.st_mode & 0o077):
+        raise ValueError("diagnostic-parent-not-private")
+    labels = _diagnostic_path_labels(path_labels)
+
+    report_data = _read_private_regular_file(source_report, MAX_REPORT_BYTES,
+                                             "diagnostic-report-file")
+    selected_files: dict[str, bytes] = {"report.json": report_data}
+    for frame in report["frames"]:
+        name = frame["file"]
+        selected_files[name] = _read_private_regular_file(
+            source_root / name, MAX_IMAGE_BYTES, "diagnostic-frame-file"
+        )
+    for name in ("consumer.log", "app.log"):
+        candidate = scratch / name
+        if not os.path.lexists(candidate):
+            continue
+        raw = _read_private_regular_file(candidate, MAX_DIAGNOSTIC_LOG_BYTES,
+                                         "diagnostic-log-too-large")
+        sanitized = _sanitize_diagnostic_log(raw, labels)
+        if sanitized:
+            selected_files[name] = sanitized
+    if sum(map(len, selected_files.values())) > MAX_EVIDENCE_BYTES:
+        raise ValueError("diagnostic-bundle-too-large")
+
+    temporary = Path(tempfile.mkdtemp(prefix=".replay.diagnostics.", dir=target.parent))
+    os.chmod(temporary, 0o700)
+    try:
+        for name, data in selected_files.items():
+            output = temporary / name
+            descriptor = os.open(
+                output, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                | getattr(os, "O_NOFOLLOW", 0), 0o600,
+            )
+            with os.fdopen(descriptor, "wb") as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+        verify_failure_bundle(temporary)
+        if os.path.lexists(target):
+            raise ValueError("diagnostic-destination-exists")
+        os.rename(temporary, target)
+        temporary = Path()
+        return target
+    finally:
+        if temporary != Path() and temporary.exists():
+            import shutil
+            shutil.rmtree(temporary)
+
+
 def _guest_observations(report: dict[str, Any]) -> dict[str, Any]:
     consumer = report["consumer"]
     app = report["app"]
@@ -1281,6 +1543,11 @@ def main(argv: list[str] | None = None) -> int:
     verify.add_argument("report")
     verify.add_argument("--expect-app-checkpoints", type=int)
     verify.add_argument("--require-fixed-consumer", action="store_true")
+    retain = commands.add_parser(
+        "retain-failure", help="retain a validated redacted failure bundle"
+    )
+    retain.add_argument("report")
+    retain.add_argument("scratch")
     compare = commands.add_parser("compare", help="compare two passing replay reports")
     compare.add_argument("first")
     compare.add_argument("second")
@@ -1301,6 +1568,14 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"replay_evidence: status={report['outcome']} schema={SCHEMA_VERSION}")
         return 0 if report["outcome"] == "pass" else 1
+    if args.command == "retain-failure":
+        try:
+            write_failure_bundle(args.report, args.scratch)
+        except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
+            print("replay_diagnostics: status=refused stage=retention", file=sys.stderr)
+            return 1
+        print("replay_diagnostics: status=preserved location=report-directory")
+        return 0
     if args.command == "compare":
         try:
             compare_reports(read_report(args.first), read_report(args.second))
