@@ -1,12 +1,18 @@
 # Native macOS player milestones
 
-## v1.4 Experimental Nesturbator Support in the macOS Player (Active; roadmap approval pending)
+## v1.4 Experimental Nesturbator Support in the macOS Player (Complete: 2026-12-07)
 
-Add local experimental NES playback to the existing macOS arm64 reference player using only Nesturbator v0.1.15's immutable macOS arm64 library archive. Phase 11 proves the exact package through a relocated public LibFuturo consumer; Phase 12 adds NES routing, RGB24 video, audio, keyboard controls, documented host pacing, and truthful experimental limits.
+**Phases completed:** 2 phases, 6 plans, 11 tasks
 
-**Support boundary:** This is local experimental dogfooding, not formal NES support. The v0.1.15 release has no provider receipt. Formal support remains gated on a later immutable receipt-bearing upstream release and LibFuturo's independent qualification. No NES saves/snapshots, bundled ROM, sibling-repository changes, other platforms, hosted qualification, or public release are included.
+**Key accomplishments:**
+- Phase 11's historical v0.1.15 package consumer established the exact-release and relocation pattern.
+- Phase 12 refreshed that route to Nesturbator v0.1.20, whose published receipt and archive passed digest, attestation, relocated-consumer, and refusal checks.
+- The installed macOS player uses that v0.1.20 package; generated NROM playback passed 39 native tests, and all 14 installer controls passed.
+- The signed app at `~/Applications/LibFuturo.app` passed exact install readback and launch checks.
 
-See the [v1.4 requirements](REQUIREMENTS.md), [roadmap](ROADMAP.md), [upstream and integration decision record](research/v1.4-nesturbator-experimental-package/DECISIONS.md), and [future core-candidate screen](research/v1.4-nesturbator-experimental-package/PORTFOLIO-SCAN.md).
+**Support boundary:** The app remains **Experimental NES**. The acceptance scope covers generated NROM content and one NTSC profile, not broad game/board compatibility or persistent NES saves. No public software release or product tag was created.
+
+See the [milestone audit](milestones/v1.4-MILESTONE-AUDIT.md), [archived roadmap](milestones/v1.4-ROADMAP.md), [archived requirements](milestones/v1.4-REQUIREMENTS.md), and [phase evidence](milestones/v1.4-phases/).
 
 ---
 
@@ -65,7 +71,7 @@ See the [milestone audit](milestones/v1.1-MILESTONE-AUDIT.md), [archived roadmap
 
 ## Current direction
 
-v1.3 Linux Profile-Aware Reference Host is complete for the recorded Ubuntu 24.04 x86_64 profile, with SDL 3.4.20 selected from native evidence. The next milestone proposal is recorded in [PRODUCT-ROADMAP.md](../../PRODUCT-ROADMAP.md); selection still follows the normal portfolio review. Browser-host v2.3 and Playstead retain their independent status and gates.
+v1.4 Experimental Nesturbator Support in the macOS Player is complete and archived. v1.5 Player Repro and Diagnostics is now active, with approved requirements and a three-phase roadmap awaiting approval in [ROADMAP.md](ROADMAP.md); its accepted research and capture boundary remain in [due diligence](research/v1.5-player-repro-diagnostics/DUE-DILIGENCE.md). Browser-host, Playstead, machine-state, and core-profiles retain their independent status and gates.
 
 ## Earlier milestone still incomplete
 

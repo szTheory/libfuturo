@@ -1,52 +1,67 @@
-# Requirements: macOS player v1.4 — Experimental Nesturbator Support
+# Requirements: LibFuturo macOS Player
 
-**Defined:** 2026-12-06  
-**Workstream:** `macos-player`  
+**Workstream:** `macos-player`
+
+**Defined:** 2026-12-07
+
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
 
-This milestone adds a local experimental NES route to the existing macOS reference player. It uses only Nesturbator v0.1.15's immutable macOS arm64 library archive. It does not claim formal NES support: that remains gated on a later immutable release-bound provider receipt and LibFuturo's independent qualification. See the [due diligence and decision record](research/v1.4-nesturbator-experimental-package/DECISIONS.md).
+## Milestone v1.5 Requirements
 
-## v1.4 Requirements
+### Replay
 
-### Exact released-package consumer
+- [ ] **RPLY-01**: A maintainer can run a bounded deterministic input script through the installed macOS player using the exact Nesturbator v0.1.20 `nesturbator-ntsc-v1` profile and a generated NROM fixture; an independent fixture oracle checks expected core output through the public installed-consumer boundary.
+- [ ] **RPLY-02**: The replay workflow accepts profile-specific fixture, input-script, and expected-result definitions while emitting one versioned evidence format, so a later core can reuse the harness without adding a core in this milestone.
 
-- [x] **PKG-01**: A maintainer can configure and build the NES adapter against exactly Nesturbator v0.1.15 from the immutable macOS arm64 library archive `nesturbator-0.1.15-library-macos-arm64.zip`, pinned to source commit `9bc313fcf4e128fb1655ec2d68759f0f33a82734` and archive SHA-256 `886e5a4ac71e0243f4ae02f5446c0441896a52256a8ba6c924e6bafd4028f50c`; a mismatched archive, architecture, or package identity fails before use, with no floating version or silent source fallback.
-- [x] **PKG-02**: A fresh consumer using the public LibFuturo API can run generated/licensed NROM content through the exact v0.1.15 archive from a relocated installation; evidence binds the release, source commit, downloaded archive digest, imported target/archive, fixture and consumer, proves both packages resolve within the moved prefix, and rejects stale-path or wrong-identity use.
+### Timing and frames
 
-### Experimental macOS NES playback
+- [ ] **TIME-01**: A replay or diagnostic report records bounded monotonic timestamps for input receipt and sampling, advance start and completion, frame and audio output, invalidation, rendering, and audio submission, with identifiers that distinguish guest frame/advance events from host callbacks.
+- [ ] **FRAME-01**: A diagnostic run can save selected core-output frames and, when useful, LibFuturo app-rendered frames as bounded timestamped images or a frame sequence correlated with the event report. The evidence describes the core/render path and does not claim WindowServer, physical-display, or input-to-photon results.
 
-- [ ] **PLAYER-01**: A user can open local `.nes` content through the exact `nesturbator-ntsc-v1` profile after bounded content validation up to the verified v0.1.15 limit; malformed, unsupported, oversized, or mismatched-profile content receives truthful retryable feedback.
-- [ ] **PLAYER-02**: The macOS player presents the verified Nesturbator video format and audio stream correctly through AppKit/CoreGraphics and the existing native audio path; the exact profile metadata, first-frame pixels, raster geometry, audio format/capacity and generated-fixture output are checked before the player claims the route works.
-- [ ] **PLAYER-03**: A user can control NES directions, A, B, Start and Select with an accessible, documented fixed keyboard map; focus loss, replacement, error and close release held input, and the host uses an explicit nominal 60/1-Hz pacing policy identified as host presentation timing rather than a core-reported cadence.
-- [ ] **PLAYER-04**: A user can distinguish the **Experimental NES** route from formally supported profiles; the guide and app bundle identify the exact profile and package, include its required license/notices, explain the host-timing and no-persistent-save limits, and do not bundle ROM content.
-- [ ] **PLAYER-05**: Canceling the content picker preserves the active session; an invalid or unsupported replacement leaves the player in a retryable idle/error state with no stale video, audio, or held input, and error feedback does not disclose the selected path or ROM bytes.
+### Local diagnostics
+
+- [ ] **DIAG-01**: A user can explicitly start and stop a bounded local diagnostic session in the macOS player and create an inspectable bundle containing a human-readable summary, versioned machine-readable events, relevant build/core/profile identity, failure details, and selected visual evidence.
+- [ ] **DIAG-02**: Diagnostic events are written incrementally so an abnormal player exit can leave the bounded session evidence already recorded; this is best-effort correlation, not an operating-system crash-dump or crash-handler service.
+
+### Privacy and recurring checks
+
+- [ ] **PRIV-01**: Diagnostic output excludes ROM/save bytes, raw local content paths, credentials, and unrelated machine identifiers by default; user-selected content is identified without exposing its path, and the bundle stays local until the user inspects and chooses to share it.
+- [ ] **CI-01**: The canonical local replay check is reusable in CI with generated or rights-cleared content, and a failing run preserves compact redacted logs, structured events, and selected frames as workflow artifacts without requiring system screen-recording permission.
 
 ## Future Requirements
 
-- Formal Nesturbator/NES support after a later immutable upstream release publishes the provider receipt and LibFuturo passes its independent exact-package consumer and macOS-host qualification.
-- Additional NES profiles, boards, named titles, PAL behavior, save persistence, snapshots, controllers, platforms or launchers, each with their own selected scope and acceptance evidence.
-- A broader local core-candidate portfolio assessment for other maintainer-owned emulators; it remains separate from this already selected v1.4 NES route.
+- System-level exact-window capture, only if a reproduced issue remains unresolved by core-output, app-render, and timing evidence and the added capture answers a specific question.
+- Encoded video, only if the bounded timestamped frame sequence proves insufficient for a concrete diagnostic workflow.
+- Additional core profiles, platforms, and their independent package, rights, installed-consumer, and host qualification after this reusable replay/report foundation.
 
 ## Out of Scope
 
 | Feature | Reason |
-|---|---|
-| Claiming formal Nesturbator or broad NES support | v0.1.15 has no published release-bound receipt; this is only the explicitly approved local experiment. |
-| Editing Nesturbator or approving, merging, tagging, or publishing its PR/release | These are upstream-owner actions; this milestone only consumes the immutable v0.1.15 package. |
-| Floating “latest”, an unpinned source checkout, or silent fallback to another package | The experimental result must stay tied to the exact immutable package bytes. |
-| NES save persistence, battery RAM continuity, snapshots, rewind, or cross-core save compatibility | Existing v0.1.12 evidence does not transfer to v0.1.15; the player has no accepted v0.1.15 persistence contract yet. |
-| Bundling ROMs or storing commercial ROM/BIOS bytes in source, fixtures, logs, app bundles, or evidence | The app opens user-selected local content; automated behavior uses generated/licensed NROM data. |
-| Linux, Windows, browser, public release, notarization, hosted qualification, physical controllers, remapping, or broad title/board compatibility | These are independent qualification or product outcomes, not prerequisites to local macOS dogfooding. |
-| Player diagnostics/crash reporting | Captured as a future seed; not part of the approved v1.4 scope. |
+|---------|--------|
+| Automatic uploads, network listeners, remote control, or a persistent background recorder | The accepted workflow is local and explicitly user-triggered; these add separate security and operational boundaries. |
+| Raw ROM/save data or raw local content paths in reports | Diagnostics must not expose user content or filesystem details by default. |
+| Default macOS desktop/window recording or a screen-capture permission prompt | Core-output and app-render evidence are the default; system capture is reconsidered only under the decision rule above. |
+| A new emulator core, broad NES/title compatibility, hardware latency claims, another platform, or a public release | This milestone builds reusable diagnostics around the existing qualified Experimental NES route. |
+| A required third-party codec or logging dependency | Existing host and platform facilities should be evaluated first; dependencies need a concrete demonstrated benefit. |
 
 ## Traceability
 
 | Requirement | Phase | Status |
-|---|---|---|
-| PKG-01 | Phase 11 | Complete |
-| PKG-02 | Phase 11 | Complete |
-| PLAYER-01 | Phase 12 | Pending |
-| PLAYER-02 | Phase 12 | Pending |
-| PLAYER-03 | Phase 12 | Pending |
-| PLAYER-04 | Phase 12 | Pending |
-| PLAYER-05 | Phase 12 | Pending |
+|-------------|-------|--------|
+| RPLY-01 | Phase 13 | Pending |
+| RPLY-02 | Phase 13 | Pending |
+| TIME-01 | Phase 14 | Pending |
+| FRAME-01 | Phase 14 | Pending |
+| DIAG-01 | Phase 15 | Pending |
+| DIAG-02 | Phase 15 | Pending |
+| PRIV-01 | Phase 15 | Pending |
+| CI-01 | Phase 14 | Pending |
+
+**Coverage:**
+- Milestone v1.5 requirements: 8 total
+- Mapped to phases: 8
+- Unmapped: 0
+
+---
+*Requirements defined: 2026-12-07*
+*Last updated: 2026-12-07 after mapping the approved v1.5 requirements to the proposed roadmap*
