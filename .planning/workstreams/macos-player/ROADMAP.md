@@ -40,11 +40,11 @@ Use structured events and bounded core-output and app-render frame sequences fir
 3. The installed-player check independently confirms that scripted input reaches the active session, guest progress and software output agree with the fixture's expected checkpoints, and playback ends cleanly. Player evidence identifies the checked app and is independently attributable to that run.
 4. A maintainer can supply a profile-specific fixture, script, and expected-result definition and read the resulting evidence through one versioned format. The NES definition supplies its own expected values. An invalid definition or identity mismatch fails explicitly.
 
-**Plans**: 2 plans
+**Plans**: 1/2 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 13-01-PLAN.md — Connect the installed player replay to independent package and app evidence.
+- [x] 13-01-PLAN.md — Connect the installed player replay to independent package and app evidence.
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 13-02-PLAN.md — Run the same supplied scenario at both boundaries and verify repeatability.
@@ -90,6 +90,6 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 13. Deterministic NES Replay | 0/TBD | Not started | - |
+| 13. Deterministic NES Replay | 1/2 | In Progress | - |
 | 14. Correlated Replay and CI Evidence | 0/TBD | Not started | - |
 | 15. Local Player Diagnostics | 0/TBD | Not started | - |
