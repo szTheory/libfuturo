@@ -1292,7 +1292,7 @@ if os.environ.get("LIBFUTURO_REPLAY_CONTEXT_PATH"):
              if line.startswith("nesturbator_replay_result: ")]
     if len(lines) != 1:
         raise SystemExit("fixed guest replay result missing or duplicated")
-    payload = json.loads(lines[0])
+    payload = json.loads(lines[0], object_pairs_hook=helper.unique_json_object)
     if set(payload) != {
         "run_id", "scenario_sha256", "fixture", "profile_id", "core_build_id",
         "video_format", "audio_format", "checkpoints",

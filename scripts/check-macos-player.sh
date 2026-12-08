@@ -690,7 +690,7 @@ try:
     if consumer_status == 0 and stat.S_ISREG(info.st_mode) and info.st_size <= module.MAX_REPORT_BYTES:
         raw = pathlib.Path(consumer_path).read_bytes()
         if len(raw) <= module.MAX_REPORT_BYTES:
-            item = json.loads(raw)
+            item = json.loads(raw, object_pairs_hook=module.unique_json_object)
             projected = module.consumer_boundary_from_evidence(
                 item, hashlib.sha256(raw).hexdigest(), consumer_run_id, release,
                 definition)
@@ -708,8 +708,10 @@ if app_status == 0 and pathlib.Path(ctest_path).is_file():
                     if "nes-replay-result: " in line]
     if len(lines) == 1 and len(result_lines) == 1:
         try:
-            app = json.loads(lines[0])
-            app_result = json.loads(result_lines[0])
+            app = json.loads(lines[0], object_pairs_hook=module.unique_json_object)
+            app_result = json.loads(
+                result_lines[0], object_pairs_hook=module.unique_json_object
+            )
             if (set(app_result) != {
                     "schema_version", "scenario_sha256", "run_id", "observations"
                 } or type(app_result.get("schema_version")) is not int or

@@ -131,13 +131,13 @@ static const char *lf_test_result_marker(void);
 #endif
 
 #if defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_EXPERIMENTAL_NES)
-static BOOL lf_nes_replay_number_is_integer(NSNumber *number) {
-  if (number == nil ||
-      CFGetTypeID((__bridge CFTypeRef)number) == CFBooleanGetTypeID()) {
+static BOOL lf_nes_replay_number_is_integer(id value) {
+  if (![value isKindOfClass:[NSNumber class]]) {
     return NO;
   }
-  return CFGetTypeID((__bridge CFTypeRef)number) != CFNumberGetTypeID() ||
-      !CFNumberIsFloatType((__bridge CFNumberRef)number);
+  CFTypeID typeID = CFGetTypeID((__bridge CFTypeRef)value);
+  return typeID == CFNumberGetTypeID() &&
+      !CFNumberIsFloatType((__bridge CFNumberRef)value);
 }
 
 static NSString *lf_nes_replay_sha256(NSData *bytes) {
@@ -243,12 +243,19 @@ static BOOL lf_nes_replay_context_is_valid(NSDictionary *context) {
     NSArray *rgb = expected[@"rgb"];
     NSArray *pcm = expected[@"pcm_produced"];
     if (![rgb isKindOfClass:[NSArray class]] || rgb.count != 3U ||
-        ![pcm isKindOfClass:[NSArray class]] ||
-        ![pcm isEqualToArray:@[@798, @799]] ||
+        ![pcm isKindOfClass:[NSArray class]] || pcm.count != 2U ||
         !lf_nes_replay_number_is_integer(expected[@"pcm_capacity"]) ||
         [expected[@"pcm_capacity"] unsignedLongLongValue] != 799U ||
         ![expected[@"pcm_signal"] isKindOfClass:[NSString class]] ||
         ![expected[@"pcm_signal"] isEqualToString:@"silence"]) {
+      return NO;
+    }
+    NSNumber *firstPCMCount = pcm[0];
+    NSNumber *secondPCMCount = pcm[1];
+    if (!lf_nes_replay_number_is_integer(firstPCMCount) ||
+        !lf_nes_replay_number_is_integer(secondPCMCount) ||
+        firstPCMCount.unsignedLongLongValue != 798U ||
+        secondPCMCount.unsignedLongLongValue != 799U) {
       return NO;
     }
     for (NSNumber *component in rgb) {
@@ -7856,6 +7863,18 @@ static void lf_configure_early_test_progress(int argc,
 
 int LFHostTestMain(int argc, const char *argv[]) {
   @autoreleasepool {
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+    if (argc == 3 && strcmp(argv[1],
+                            "--test-validate-nes-replay-context") == 0) {
+      NSString *contextPath = [NSString stringWithUTF8String:argv[2]];
+      const BOOL valid = contextPath != nil &&
+          lf_read_nes_replay_context(contextPath) != nil;
+      (void)fputs(valid ? "nes_replay_context_probe: valid\n"
+                        : "nes_replay_context_probe: refused\n",
+                  valid ? stdout : stderr);
+      return valid ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
+#endif
     lf_configure_early_test_progress(argc, argv);
     NSString *contentPath = nil;
     NSArray<NSString *> *testFailurePaths = nil;

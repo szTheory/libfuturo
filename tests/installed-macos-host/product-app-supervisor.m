@@ -186,6 +186,7 @@ static int lf_probe_product_arguments(NSString *executable) {
       @"--test-result-file", progressTarget],
     @[@"--test-drain-quit"],
     @[@"--test-nes-replay", progressTarget],
+    @[@"--test-validate-nes-replay-context", progressTarget],
   ];
   BOOL allRejected = YES;
   for (NSArray<NSString *> *probe in probes) {
@@ -203,7 +204,7 @@ static int lf_probe_product_arguments(NSString *executable) {
                   allRejected, cleaned);
     return 1;
   }
-  (void)printf("product_argument_controls: rejected=6 cleanup=confirmed result=pass\n");
+  (void)printf("product_argument_controls: rejected=7 cleanup=confirmed result=pass\n");
   return 0;
 }
 
