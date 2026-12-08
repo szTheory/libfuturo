@@ -10,8 +10,8 @@
 
 ### Replay
 
-- [ ] **RPLY-01**: A maintainer can run a bounded deterministic input script through the installed macOS player using the exact Nesturbator v0.1.20 `nesturbator-ntsc-v1` profile and a generated NROM fixture; an independent fixture oracle checks expected core output through the public installed-consumer boundary.
-- [ ] **RPLY-02**: The replay workflow accepts profile-specific fixture, input-script, and expected-result definitions while emitting one versioned evidence format, so a later core can reuse the harness without adding a core in this milestone.
+- [x] **RPLY-01**: A maintainer can run a bounded deterministic input script through the installed macOS player using the exact Nesturbator v0.1.20 `nesturbator-ntsc-v1` profile and a generated NROM fixture; an independent fixture oracle checks expected core output through the public installed-consumer boundary.
+- [x] **RPLY-02**: The replay workflow accepts profile-specific fixture, input-script, and expected-result definitions while emitting one versioned evidence format, so a later core can reuse the harness without adding a core in this milestone.
 
 ### Timing and frames
 
@@ -48,8 +48,8 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| RPLY-01 | Phase 13 | Pending |
-| RPLY-02 | Phase 13 | Pending |
+| RPLY-01 | Phase 13 | Complete |
+| RPLY-02 | Phase 13 | Complete |
 | TIME-01 | Phase 14 | Pending |
 | FRAME-01 | Phase 14 | Pending |
 | DIAG-01 | Phase 15 | Pending |

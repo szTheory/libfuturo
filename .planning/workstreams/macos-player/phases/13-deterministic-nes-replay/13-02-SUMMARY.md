@@ -116,6 +116,10 @@ status: complete
 - **Reject malformed replay evidence and app contexts** — `ebfc188` (`fix`)
 - **Honor the replay context test's exit status** — `863e973` (`fix`)
 
+## Review Follow-Up
+
+- **Remove replay scratch on missing-build preflight refusal** — `e8770c9` (`fix`). A failure-path review found that `run_replay` created its private scratch directory before checking the prebuilt app and helpers. It now removes that directory before reporting the preflight failure. A disposable probe reached the missing-build branch and confirmed the directory was removed; shell syntax validation passed.
+
 ## Verification
 
 - `/usr/bin/python3 -B tests/installed-macos-host/test_replay_evidence.py` — 30 contract tests passed, including duplicate-key and malformed failed-report controls.

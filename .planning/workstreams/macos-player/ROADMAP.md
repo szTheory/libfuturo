@@ -2,7 +2,7 @@
 
 ## Milestones
 
-- 🚧 **v1.5 Player Repro and Diagnostics** — proposed phases pending roadmap approval.
+- 🚧 **v1.5 Player Repro and Diagnostics** — approved 2026-12-08; Phase 13 complete, Phases 14–15 remain.
 - ✅ **v1.4 — Experimental Nesturbator Support in the macOS Player** — completed and archived 2026-12-07. See the [archived roadmap](milestones/v1.4-ROADMAP.md) and [milestone audit](milestones/v1.4-MILESTONE-AUDIT.md).
 - ✅ **v1.3 — Linux Profile-Aware Reference Host** — completed and archived 2026-12-06. See the [archived roadmap](milestones/v1.3-ROADMAP.md) and [milestone audit](milestones/v1.3-MILESTONE-AUDIT.md).
 - ✅ **v1.2 — Unified macOS Reference Player: GabbaBoy DMG** — completed and archived 2026-11-20. See the [archived roadmap](milestones/v1.2-ROADMAP.md).
@@ -19,7 +19,7 @@ Use structured events and bounded core-output and app-render frame sequences fir
 
 ## Phases
 
-- [ ] **Phase 13: Deterministic NES Replay** - Run a repeatable generated input scenario at the relocated public consumer and installed player boundaries.
+- [x] **Phase 13: Deterministic NES Replay** - Run a repeatable generated input scenario at the relocated public consumer and installed player boundaries. (completed 2026-12-08)
 - [ ] **Phase 14: Correlated Replay and CI Evidence** - Trace input, advance, audio, and rendering with selected frames and retain useful evidence on CI failure.
 - [ ] **Phase 15: Local Player Diagnostics** - Start and stop an opt-in capture in the installed app, inspect a private local report, and recover partial evidence after an abnormal exit.
 
@@ -40,14 +40,14 @@ Use structured events and bounded core-output and app-render frame sequences fir
 3. The installed-player check independently confirms that scripted input reaches the active session, guest progress and software output agree with the fixture's expected checkpoints, and playback ends cleanly. Player evidence identifies the checked app and is independently attributable to that run.
 4. A maintainer can supply a profile-specific fixture, script, and expected-result definition and read the resulting evidence through one versioned format. The NES definition supplies its own expected values. An invalid definition or identity mismatch fails explicitly.
 
-**Plans**: 1/2 plans executed
+**Plans**: 2/2 plans complete
 
 Plans:
 **Wave 1**
 - [x] 13-01-PLAN.md — Connect the installed player replay to independent package and app evidence.
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 13-02-PLAN.md — Run the same supplied scenario at both boundaries and verify repeatability.
+- [x] 13-02-PLAN.md — Run the same supplied scenario at both boundaries and verify repeatability.
 
 ### Phase 14: Correlated Replay and CI Evidence
 
@@ -90,6 +90,6 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 13. Deterministic NES Replay | 1/2 | In Progress | - |
+| 13. Deterministic NES Replay | 2/2 | Complete    | 2026-12-08 |
 | 14. Correlated Replay and CI Evidence | 0/TBD | Not started | - |
 | 15. Local Player Diagnostics | 0/TBD | Not started | - |

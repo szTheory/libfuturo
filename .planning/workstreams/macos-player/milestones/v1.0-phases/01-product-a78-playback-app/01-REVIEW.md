@@ -1,16 +1,10 @@
 ---
 phase: 01-product-a78-playback-app
-reviewed: 2026-11-16T15:23:47Z
+reviewed: 2026-12-08T17:08:51Z
 depth: standard
-files_reviewed: 7
+files_reviewed: 1
 files_reviewed_list:
-  - src/macos-host/LFInputState.m
-  - src/macos-host/LFHostSession.m
-  - src/macos-host/LFHostApplication.m
-  - src/macos-host/LFHost.h
-  - tests/installed-macos-host/LFInputTests.m
-  - tests/installed-macos-host/LFHostInputTests.m
-  - docs/native-macos-host.md
+  - scripts/check-macos-player.sh
 findings:
   critical: 0
   warning: 0
@@ -20,23 +14,23 @@ findings:
 status: clean
 ---
 
-# Phase 01: Code Review Report
+# Phase 01: Current-Source Review Report
 
-**Reviewed:** 2026-11-16T15:23:47Z
+**Reviewed:** 2026-12-08T17:08:51Z
 **Depth:** standard
-**Files Reviewed:** 7
+**Files Reviewed:** 1
 **Status:** clean
 
 ## Summary
 
-Rechecked all seven scoped files, including the input mappings and release behavior, Reset pulse/session path, installed-session checks, and control guidance. Both the guide and in-app accessibility help now state that typed letters win when typed-character and US physical-position mappings conflict. The earlier finding is resolved, and no other issues remain in this scope.
+Re-review of the Phase 13 replay entry point against Phase 01's bounded test-process and cleanup expectations confirms the scratch leak is fixed. Commit `e8770c9` removes the private replay directory before reporting a missing-build preflight failure. The focused disposable probe reported by the orchestrator reached that refusal path and confirmed the directory was removed. No residual issue remains in this path. The broader current replay implementation is reviewed in [Phase 13's review report](../../../phases/13-deterministic-nes-replay/13-REVIEW.md).
 
 ## Narrative Findings (AI reviewer)
 
-All reviewed files meet quality standards. No issues found.
+No remaining findings.
 
 ---
 
-_Reviewed: 2026-11-16T15:23:47Z_
+_Reviewed: 2026-12-08T17:08:51Z_
 _Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_

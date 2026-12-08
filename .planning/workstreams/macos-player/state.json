@@ -1,33 +1,28 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v1.3 — Linux Profile-Aware Reference Host",
+  "milestone": "v1.5 — Player Repro and Diagnostics",
   "phases": [
     {
-      "number": "7",
-      "name": "Exact A78 and DMG Consumer Qualification",
+      "number": "13",
+      "name": "Deterministic NES Replay",
       "status": "complete"
     },
     {
-      "number": "8",
-      "name": "Ubuntu Window, Picker, and Audio Feasibility",
-      "status": "in_progress"
-    },
-    {
-      "number": "9",
-      "name": "Profile-Aware Linux Reference Player",
+      "number": "14",
+      "name": "Correlated Replay and CI Evidence",
       "status": "pending"
     },
     {
-      "number": "10",
-      "name": "DMG Saves and Ubuntu Acceptance",
+      "number": "15",
+      "name": "Local Player Diagnostics",
       "status": "pending"
     }
   ],
   "next": {
-    "command": "$gsd-resume-work",
-    "label": "Resolve Phase 8 delivery health gate",
-    "reason": "The latest fixed read (2026-12-04T16:47:27Z) still shows impaired EC2 instance health and stale SSM ConnectionLost. D8-09 prohibits reboot, guest repair, new IAM permission, and attempt-4 dispatch. The maintainer must decide whether to authorize one same-VM recovery and verification. If recovery is declined, leave the phase blocked; if authorized, require fresh eligible signals, independent review, and the separate approval before attempt 4."
+    "command": "/gsd-plan-phase 14 --ws macos-player",
+    "label": "Plan Phase 14",
+    "reason": "Phase 13 is verified; Phase 14 is next in the approved v1.5 roadmap"
   },
-  "updated_at": "2026-12-04T16:54:53Z"
+  "updated_at": "2026-12-08T18:00:38Z"
 }

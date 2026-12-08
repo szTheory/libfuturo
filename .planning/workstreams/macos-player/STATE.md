@@ -2,21 +2,21 @@
 gsd_state_version: "1.0"
 milestone: v1.5
 milestone_name: Player Repro and Diagnostics
-current_phase: 13
-current_phase_name: Deterministic NES Replay
-current_plan: 2
-status: executing
-stopped_at: Completed 13-01-PLAN.md
-last_updated: "2026-12-08T15:19:46.659Z"
-last_activity: 2026-12-07
-last_activity_desc: Phase 13 execution started
-state_head: e01ab1ac9ec41d10b84f8ede54cdd49acad86545
+current_phase: 14
+current_phase_name: Correlated Replay and CI Evidence
+current_plan: 0
+status: planning
+stopped_at: Phase 13 complete, ready to plan Phase 14
+last_updated: "2026-12-08T18:00:38Z"
+last_activity: 2026-12-08
+last_activity_desc: Phase 13 complete, transitioned to Phase 14
+state_head: e8770c9bfb2aaf54d883b921442f7948b33bfbc3
 progress:
   total_phases: 3
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 2
-  completed_plans: 1
-  percent: 0
+  completed_plans: 2
+  percent: 33
 ---
 
 # Project State
@@ -26,24 +26,24 @@ progress:
 See the [v1.5 roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [accepted due diligence](research/v1.5-player-repro-diagnostics/DUE-DILIGENCE.md). The [project context](../../PROJECT.md) and [v1.4 milestone audit](milestones/v1.4-MILESTONE-AUDIT.md) preserve the existing project direction and installed Experimental NES baseline.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 13 — Deterministic NES Replay
+**Current focus:** Phase 14 — Correlated Replay and CI Evidence
 
 Keep AWS identifiers, account details, credentials, raw output, and certificate fingerprints out of this repository. See [08-TARGET-ACQUISITION.md](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-TARGET-ACQUISITION.md) and [AMI bootstrap research](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-AMI-BOOTSTRAP-RESEARCH.md).
 
 ## Current Position
 
-Phase: 13 (Deterministic NES Replay) — EXECUTING
-Plan: 2 of 2
-Status: Ready to execute
-Last activity: 2026-12-07 — Phase 13 execution started
+Phase: 14 — Correlated Replay and CI Evidence
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-08 — Phase 13 complete, transitioned to Phase 14
 
 
 ## Progress
 
-**Progress:** [░░░░░░░░░░] 0%
-**Phases Complete:** 0 of 3
-**Plans Complete:** 0, with plan counts pending phase planning.
-**Current Plan:** 2
+**Progress:** [███░░░░░░░] 33%
+**Phases Complete:** 1 of 3
+**Plans Complete:** 2 of 2 currently planned; Phase 14 has not been planned yet.
+**Current Plan:** Not started
 
 ## Performance Metrics
 
@@ -63,14 +63,15 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 | Phase 12 P12-02 | 115min | 3 tasks | 6 files |
 | Phase 12 P03 | 83min | 2 tasks | 8 files |
 | Phase 13 P1 | not-measured | 2 tasks | 7 files |
+| Phase 13 P02 | not-measured | 3 tasks | 12 files |
 
 ## Session Continuity
 
-**Last session:** 2026-12-08T15:19:46.644Z
-**Stopped At:** Completed 13-01-PLAN.md
+**Last session:** 2026-12-08T16:42:51.690Z
+**Stopped At:** Phase 13 complete, ready to plan Phase 14
 **Resume File:** None
-**Next actor:** The maintainer reviews the proposed roadmap. Codex starts the accepted phase sequence after approval.
-**Next command:** $gsd-autonomous --ws macos-player (after roadmap approval)
+**Next actor:** The maintainer starts Phase 14 planning when ready; the v1.5 roadmap is already approved.
+**Next command:** $gsd-plan-phase 14 --ws macos-player
 
 ## Decisions
 
@@ -107,6 +108,9 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - [Phase 8, D8-17]: On the original Ubuntu VM only, install only matching Amazon DCV `nice-xdcv` after checksum/package/apt simulation checks; use one reviewed SSH operation and capture fresh strict readiness.
 - [Phase 8, D8-18]: Add a temporary policy with `GetTemplate` on the exact physical Roles Anywhere stack and IAM policy reads on its exact AgentRole. Require the exact Roles Anywhere credential process and identity, preserve the resource through normal syncs, require a fresh reconciliation before the package route, and remove the temporary resource through a separately reviewed exact cleanup after Phase 8 SSH/reboot grants are removed.
 - [Phase 12]: Keep NES explicitly experimental after the v0.1.20 receipt, relocated consumer, host suite and installed-app checks pass. Those checks prove the generated cartridge and the local host path, not broad title/board compatibility or persistent NES saves.
+- [Phase 13]: Keep Phase 13 replay scenarios on the exact Nesturbator v0.1.20 profile and generated NROM fixture. — This gives both independent boundaries fixture-owned expected outcomes without expanding compatibility claims.
+- [Phase 13]: Use one validated scenario snapshot with distinct consumer and app run IDs; skip the app when the relocated consumer fails. — Exact identities and ordered observations prevent stale or mismatched evidence from producing a passing replay report.
+- [Phase 13]: Treat visible error alerts during refusal and retry controls as expected negative-test behavior; a successful replay should not show one. — Native checks deliberately trigger an error path, validate the alert copy, dismiss it, and then verify recovery.
 
 ## Verified Evidence and Remaining Gates
 
