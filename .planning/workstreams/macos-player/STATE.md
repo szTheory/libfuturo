@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v1.5
 milestone_name: Player Repro and Diagnostics
 status: planning
-last_updated: "2026-12-08T01:31:36.375Z"
+last_updated: "2026-12-08T01:36:44Z"
 last_activity: 2026-12-07
 progress:
-  total_phases: 0
+  total_phases: 3
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -17,27 +17,27 @@ progress:
 
 ## Project Reference
 
-See the [v1.4 roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [due diligence](research/v1.4-nesturbator-experimental-package/DECISIONS.md). The [project context](../../PROJECT.md) and [archived v1.3 milestone context](milestones/v1.3-MILESTONE-CONTEXT.md) preserve prior decisions.
+See the [v1.5 roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [accepted due diligence](research/v1.5-player-repro-diagnostics/DUE-DILIGENCE.md). The [project context](../../PROJECT.md) and [v1.4 milestone audit](milestones/v1.4-MILESTONE-AUDIT.md) preserve the existing project direction and installed Experimental NES baseline.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.4 is complete and archived; the v1.5 Player Repro and Diagnostics scope is approved and recorded, but its milestone workflow has not started.
+**Current focus:** Approve the v1.5 roadmap, then start Phase 13 with deterministic replay through the public installed consumer and macOS player.
 
 Keep AWS identifiers, account details, credentials, raw output, and certificate fingerprints out of this repository. See [08-TARGET-ACQUISITION.md](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-TARGET-ACQUISITION.md) and [AMI bootstrap research](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-AMI-BOOTSTRAP-RESEARCH.md).
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-12-07 — Milestone v1.5 started
+Phase: 13 (Deterministic NES Replay)
+Plan: Not yet planned
+Status: Planning, pending roadmap approval
+Last activity: 2026-12-07 — Drafted the v1.5 roadmap and mapped all eight approved requirements.
 
 
 ## Progress
 
-**Progress:** [██████████] 100%
-**Phases Complete:** 2 of 2
-**Plans Complete:** 6 of 6 across Phases 11–12.
-**Current Plan:** None. Both phases and all six plans are complete; the v1.4 audit passed and its records are archived.
+**Progress:** [░░░░░░░░░░] 0%
+**Phases Complete:** 0 of 3
+**Plans Complete:** 0, with plan counts pending phase planning.
+**Current Plan:** None. Phase 13 is first to plan after roadmap approval.
 
 ## Performance Metrics
 
@@ -60,13 +60,16 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 ## Session Continuity
 
 **Last session:** 2026-12-07
-**Stopped At:** v1.4 audit passed and milestone archive completed; v1.5 scope approved and handoff recorded, but the milestone has not started.
-**Resume File:** .planning/workstreams/macos-player/MILESTONE-CONTEXT.md
-**Next actor:** A fresh Codex context starts the approved v1.5 GSD milestone workflow. No upstream Nesturbator follow-up is needed.
-**Next command:** $gsd-new-milestone --ws macos-player
+**Stopped At:** The v1.5 requirements are approved and their phase mappings are saved. The proposed roadmap awaits approval before phase work starts.
+**Resume File:** .planning/workstreams/macos-player/ROADMAP.md
+**Next actor:** The maintainer reviews the proposed roadmap. Codex starts the accepted phase sequence after approval.
+**Next command:** $gsd-autonomous --ws macos-player (after roadmap approval)
 
 ## Decisions
 
+- [v1.5]: Start with generated NROM and the exact Nesturbator v0.1.20 `nesturbator-ntsc-v1` profile. Keep independent fixture expectations at the relocated public consumer and installed player boundaries, and use a versioned evidence format reusable by later profiles.
+- [v1.5]: Use bounded structured timing and selected core-output and app-render frames for diagnosis. Consider an encoded clip or new dependency only if the available evidence leaves a concrete need.
+- [v1.5]: Keep user-content diagnostics opt-in, local, bounded, and redacted, including partial sidecars after abnormal exits. Retain generated-fixture failure evidence in CI and verify cleanup of run-owned resources.
 - [v1.4]: The final local experiment uses the pinned immutable Nesturbator v0.1.20 macOS arm64 release archive and paired provider receipt. Phase 11's v0.1.15 consumer result is historical; the v0.1.20 relocated consumer passed before player adoption.
 - [v1.4]: Label the player route Experimental NES. The host owns nominal 60/1 Hz pacing and the guide states the limits on save persistence.
 - [v1.4, superseding initial package research]: Nesturbator v0.1.20's published receipt, LibFuturo relocated-consumer checks, and native macOS host qualification all passed. Keep this one-profile/generated-NROM route experimental because broad game/board compatibility and NES save behavior were not qualified. The separate NES workstream must assess its own package pin and acceptance scope; no upstream receipt wait remains.
@@ -133,8 +136,7 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Operator Next Steps
 
-- In a fresh context, start with `$gsd-new-milestone --ws macos-player`.
-- After the v1.5 requirements and roadmap are created and approved, run `$gsd-autonomous`.
+After the maintainer approves the roadmap, run `$gsd-autonomous --ws macos-player` to plan and execute the v1.5 phases, starting with Phase 13.
 
 
 ## Deferred Items
@@ -150,4 +152,4 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ### Blockers
 
-No Phase 12 blockers remain. The restricted-workspace LaunchServices/CoreAudio errors were superseded by the complete host-capable suite, and the exact signed candidate is installed and verified. The project still does not claim broad NES title/board compatibility, persistent NES saves, or public-release qualification.
+Roadmap approval is pending. Phase 12's installed Experimental NES route provides the starting baseline for v1.5.
