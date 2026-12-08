@@ -1,9 +1,9 @@
 ---
 phase: "13"
 slug: "deterministic-nes-replay"
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-07"
 ---
 
@@ -20,7 +20,7 @@ created: "2026-12-07"
 | **Framework** | CMake + CTest; C public consumer and Objective-C/AppKit host tests |
 | **Config file** | `tests/installed-consumer/nesturbator-package/CMakeLists.txt`; `tests/installed-macos-host/CMakeLists.txt` |
 | **Quick run command** | `LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 ./scripts/check-macos-player.sh --tests 'host_nes_session|host_nes_input'` after the test build exists |
-| **Full suite command** | `LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL=1 ./scripts/check-macos-player.sh --build`, followed by the relocated consumer verifier and NES playback/interaction smoke checks |
+| **Full suite command** | `LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL=1 ./scripts/check-macos-player.sh --build`, `python3 -B tests/installed-macos-host/test_replay_evidence.py --integration`, and the focused replay-context CTest |
 | **Estimated runtime** | Focused tests under 30 seconds after build; native build and package qualification are longer, bounded phase-gate checks |
 
 ---
@@ -38,18 +38,20 @@ created: "2026-12-07"
 
 | Requirement | Behavior | Test Type | Automated Command | File Exists | Status |
 |-------------|----------|-----------|-------------------|-------------|--------|
-| RPLY-01 | Exact pinned consumer independently checks generated NROM output; relocated prefix cannot use checkout/build; installed app replays bounded inputs at fixed guest advances, matches expected checkpoints, and exits cleanly. | Consumer integration + native app smoke | `./scripts/check-nesturbator-package.sh --verify --evidence <task-temp>/consumer.json`; `LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 ./scripts/check-macos-player.sh --tests 'native_nes_playback|native_nes_interaction'` | Consumer and smoke exist; fixed-step app replay is Wave 0 work | ⬜ pending |
-| RPLY-02 | Valid profile-specific fixture/script/expected-checkpoint definitions emit one versioned replay report that preserves independent consumer/app results; malformed and mismatched inputs fail before success evidence is written. | Contract + integration | Add and run a focused report/scenario contract test, then run both RPLY-01 boundary commands | Existing consumer JSON exists; shared scenario/report contract is Wave 0 work | ⬜ pending |
+| RPLY-01 | Exact pinned consumer independently checks generated NROM output; relocated prefix cannot use checkout/build; installed app replays bounded inputs at fixed guest advances, matches expected checkpoints, and exits cleanly. | Consumer integration + native app smoke | `LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 python3 -B tests/installed-macos-host/test_replay_evidence.py --integration`; canonical CTests `native_nes_playback` and `native_nes_interaction` | Yes | ✅ covered |
+| RPLY-02 | Valid profile-specific scenarios emit one versioned report; malformed, ambiguous, and mismatched inputs fail before a passing report is written. | Contract + integration + native context probe | `/usr/bin/python3 -B tests/installed-macos-host/test_replay_evidence.py`; `ctest --test-dir build/macos-player-nes --output-on-failure -R '^native_nes_replay_context_validation$'`; replay integration | Yes | ✅ covered |
 
 ---
 
 ## Wave 0 Requirements
 
-- [ ] Define a small bounded input-script and expected-checkpoint representation shared by the profile consumer and app smoke.
-- [ ] Add fixed guest-advance input and output assertions to the installed-player replay path.
-- [ ] Define and validate the versioned replay-level report with exact package/profile/build and fixture identity, script/checkpoints, separate consumer/app results, and overall outcome.
-- [ ] Add negative controls for malformed or oversized scenario input and mismatched identity/output; verify no success report is emitted.
-- [ ] Extend the canonical local check path to run the relocated consumer and native replay smoke without a parallel acceptance runner.
+- [x] Define a small bounded input-script and expected-checkpoint representation shared by the profile consumer and app smoke.
+- [x] Add fixed guest-advance input and output assertions to the installed-player replay path.
+- [x] Define and validate the versioned replay-level report with exact package/profile/build and fixture identity, script/checkpoints, separate consumer/app results, and overall outcome.
+- [x] Add negative controls for malformed or oversized scenario input and mismatched identity/output; verify no success report is emitted.
+- [x] Extend the canonical local check path to run the relocated consumer and native replay smoke without a parallel acceptance runner.
+
+The canonical 41-test build passed 40 tests on its first run; one full-screen test missed window activation and its isolated retry passed. The replay integration then passed its two repeated success runs, wrong-output failure, and early invalid-definition refusal. The focused context-validation CTest passed after removing the output-regex override so a nonzero script exit cannot be masked.
 
 ---
 
@@ -61,11 +63,19 @@ All Phase 13 behaviors have automated verification. Physical display output, sys
 
 ## Validation Sign-Off
 
-- [ ] All tasks have an automated verification command or a Wave 0 dependency
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verification
-- [ ] Wave 0 covers all missing validation references
-- [ ] No watch-mode flags
-- [ ] Feedback latency remains bounded by the existing focused-test and smoke timeouts
-- [ ] `nyquist_compliant: true` set in frontmatter after completed validation
+- [x] All tasks have an automated verification command or a Wave 0 dependency
+- [x] Sampling continuity: no 3 consecutive tasks without automated verification
+- [x] Wave 0 covers all missing validation references
+- [x] No watch-mode flags
+- [x] Feedback latency remains bounded by the existing focused-test and smoke timeouts
+- [x] `nyquist_compliant: true` set in frontmatter after completed validation
 
-**Approval:** pending
+**Approval:** automated coverage reviewed; no human-only Phase 13 checks remain.
+
+## Validation Audit 2026-12-08
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
