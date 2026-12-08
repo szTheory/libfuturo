@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -36,6 +37,10 @@ FORBIDDEN_ARGUMENTS = (
     "--test-drain-quit",
     "--test-result-file",
     "--test-production-view",
+    "--test-profile-player",
+    "--test-player-full-screen",
+    "--test-nes-playback",
+    "--test-nes-interaction",
 )
 FORBIDDEN_SELECTORS = (
     "initWithManualRendering:requirePlaybackEvidence:lockFreeCheckOverride:",
@@ -54,12 +59,76 @@ FORBIDDEN_WRITER_MARKERS = (
     "installed_macos_host: scheduler=",
     "installed_macos_host: audio=system",
 )
+FORBIDDEN_HOST_TEST_PROPERTY = re.compile(
+    r"(?<![A-Za-z0-9_])(?:"
+    r"test[A-Z][A-Za-z0-9_]*|setTest[A-Z][A-Za-z0-9_]*|"
+    r"contentPath|setContentPath|closeAfterPresentations|"
+    r"setCloseAfterPresentations|exitCode|setExitCode|"
+    r"completedPresentations"
+    r")(?![A-Za-z0-9_])|"
+    r"(?<![A-Za-z0-9_])V_(?:"
+    r"test[A-Z][A-Za-z0-9_]*|contentPath|closeAfterPresentations|exitCode"
+    r")(?![A-Za-z0-9_])"
+)
+FORBIDDEN_HOST_TEST_IVAR = re.compile(
+    r"(?<![A-Za-z0-9_])_(?:test[A-Z][A-Za-z0-9_]*|"
+    r"productionViewCheckFinished|productionViewFailureStarted|"
+    r"productionInputSampled|productionInputSeedSeen|"
+    r"audioPlaybackWaitScheduled|audioPlaybackWaitDeadline|"
+    r"completedPresentations)(?![A-Za-z0-9_])"
+)
+FORBIDDEN_TEST_PROGRESS_MARKERS = (
+    "announcement: count=%lu text=%@",
+    "app-start: ",
+    "drain-barrier: ",
+    "drain-request: ",
+    "drain-open-action: ",
+    "production-view: ",
+    "test-assertion-failed: ",
+    "test-assertion-passed: ",
+    "panel-result: ",
+    "replacement-",
+    "profile-replacement-",
+    "installed_macos_host: ",
+)
 REQUIRED_NOTICES = (
     "Resources/Notices/LibFuturo/LICENSE",
     "Resources/Notices/Muhtari/LICENSE",
     "Resources/Notices/Muhtari/THIRD-PARTY-NOTICES.md",
     "Resources/Notices/MUHTARI-PALETTE-NOTICES.md",
 )
+DUAL_PROFILE_NOTICES = (
+    "Resources/Notices/GabbaBoy/LICENSE",
+    "Resources/Notices/GabbaBoy/THIRD_PARTY_NOTICES.md",
+)
+EXPERIMENTAL_NES_NOTICES = (
+    "Resources/Notices/Nesturbator/LICENSE",
+    "Resources/Notices/Nesturbator/THIRD-PARTY-NOTICES.md",
+    "Resources/Notices/Nesturbator/DABG-ZLIB-LICENSE.txt",
+)
+PRODUCT_PROFILES = {
+    "api7": {
+        "bundle_name": "LibFuturo",
+        "bundle_directory": "libfuturo_player.app",
+        "bundle_identifier": "org.libfuturo.player",
+        "executable": "libfuturo_player",
+        "target": "libfuturo_player",
+    },
+    "pal": {
+        "bundle_name": "LibFuturo PAL",
+        "bundle_directory": "LibFuturo PAL.app",
+        "bundle_identifier": "org.libfuturo.player.pal",
+        "executable": "LibFuturo PAL",
+        "target": "libfuturo_pal_player",
+    },
+    "nes-experimental": {
+        "bundle_name": "LibFuturo",
+        "bundle_directory": "libfuturo_player.app",
+        "bundle_identifier": "org.libfuturo.player",
+        "executable": "libfuturo_player",
+        "target": "libfuturo_player",
+    },
+}
 PRODUCT_SOURCES = (
     "LFHostApplication.m",
     "LFHostSession.m",
@@ -73,7 +142,109 @@ def require(condition: bool, category: str, detail: str) -> None:
         raise BoundaryFailure(category, detail)
 
 
-def inspect_bundle(bundle: Path, binary_strings_override: bytes | None = None) -> None:
+def method_disassembly(disassembly: str, selector: str) -> str | None:
+    label = f"-[LFHostApplicationDelegate {selector}]:"
+    start = disassembly.find(label)
+    if start < 0:
+        return None
+    body_start = start + len(label)
+    next_method = re.search(
+        r"(?m)^-\[LFHostApplicationDelegate .+\]:$", disassembly[body_start:]
+    )
+    body_end = body_start + next_method.start() if next_method else len(disassembly)
+    return disassembly[body_start:body_end]
+
+
+def require_call(method: str | None, selector: str, category: str,
+                 detail: str) -> None:
+    require(method is not None and f"_objc_msgSend${selector}" in method,
+            category, detail)
+
+
+def inspect_product_behavior(executable: Path, binary_strings: bytes,
+                             dual_profile: bool,
+                             experimental_nes: bool) -> None:
+    disassembly_result = subprocess.run(
+        ["/usr/bin/otool", "-tvV", str(executable)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    require(disassembly_result.returncode == 0,
+            "product-disassembly", "could not inspect product executable methods")
+    disassembly = disassembly_result.stdout
+    strings = binary_strings.decode("utf-8", errors="replace")
+
+    show_error = method_disassembly(disassembly, "showOpenError:")
+    require(show_error is not None and
+            len(re.findall(r"(?m)^[0-9a-fA-F]{16}\s+", show_error)) >= 30,
+            "product-alert", "showOpenError: has no compiled alert implementation")
+    for copy in ("Could not open content", "Dismiss Error"):
+        require(copy in strings, "product-alert-copy",
+                "approved failed-open title or button copy is missing")
+    if dual_profile:
+        expected_refusal = (
+            "This app supports the selected Atari 7800, DMG, and experimental NES profiles. "
+            "CGB-only content is not supported."
+            if experimental_nes else
+            "This app supports the selected Atari 7800 and DMG profiles. "
+            "CGB-only content is not supported."
+        )
+        require("Content not supported" in strings and expected_refusal in strings,
+                "product-alert-copy", "dual-profile CGB refusal copy is missing")
+    if experimental_nes:
+        for marker in (
+            "Experimental NES",
+            "nesturbator-ntsc-v1",
+            "Nesturbator v0.1.20",
+            "nominal 60/1-Hz",
+        ):
+            require(marker in strings, "product-profile",
+                    "experimental NES profile label or host-timing limit is missing")
+
+    require_call(show_error, "publishContentFeedback:generation:basename:announcement:",
+                 "product-alert", "showOpenError: does not reset failed-open feedback")
+    require_call(show_error, "postAccessibilityAnnouncement:priority:",
+                 "product-alert", "showOpenError: does not announce its visible alert")
+    require_call(show_error, "beginSheetModalForWindow:completionHandler:",
+                 "product-alert", "showOpenError: does not present an AppKit sheet")
+    require(show_error.count("_objc_msgSend$updateOpenAction") >= 2,
+            "product-alert", "alert dismissal does not disable and re-enable Open")
+    require_call(show_error, "restoreGameViewFocus", "product-alert",
+                 "alert dismissal does not restore game-view focus")
+
+    announcement = method_disassembly(
+        disassembly, "postAccessibilityAnnouncement:priority:"
+    )
+    require(announcement is not None and
+            "_NSAccessibilityPostNotificationWithUserInfo" in announcement,
+            "product-accessibility",
+            "accessibility helper does not post the native announcement")
+
+    window_should_close = method_disassembly(disassembly, "windowShouldClose:")
+    require_call(window_should_close, "requestDrainWithCompletion:",
+                 "product-lifecycle",
+                 "windowShouldClose: does not defer close for the session drain")
+    window_will_close = method_disassembly(disassembly, "windowWillClose:")
+    require_call(window_will_close, "stopObserving", "product-lifecycle",
+                 "windowWillClose: does not release held input")
+    should_terminate = method_disassembly(disassembly, "applicationShouldTerminate:")
+    require_call(should_terminate, "requestDrainWithCompletion:",
+                 "product-lifecycle",
+                 "applicationShouldTerminate: does not defer quit for the session drain")
+    require_call(should_terminate, "replyToApplicationShouldTerminate:",
+                 "product-lifecycle",
+                 "applicationShouldTerminate: does not reply after the drain")
+    will_terminate = method_disassembly(disassembly, "applicationWillTerminate:")
+    require_call(will_terminate, "stopObserving", "product-lifecycle",
+                 "applicationWillTerminate: does not release held input")
+    require_call(will_terminate, "clearFrame", "product-lifecycle",
+                 "applicationWillTerminate: does not clear the rendered frame")
+
+
+def inspect_bundle(bundle: Path, profile: str = "api7",
+                   binary_strings_override: bytes | None = None) -> None:
+    expected = PRODUCT_PROFILES[profile]
     contents = bundle / "Contents"
     plist_path = contents / "Info.plist"
     require(plist_path.is_file(), "bundle-plist", "Info.plist is missing")
@@ -83,10 +254,12 @@ def inspect_bundle(bundle: Path, binary_strings_override: bytes | None = None) -
     except (OSError, plistlib.InvalidFileException) as error:
         raise BoundaryFailure("bundle-plist", "Info.plist is unreadable") from error
 
-    require(info.get("CFBundleIdentifier") == "org.libfuturo.player",
+    require(info.get("CFBundleName") == expected["bundle_name"],
+            "bundle-identity", "unexpected CFBundleName")
+    require(info.get("CFBundleIdentifier") == expected["bundle_identifier"],
             "bundle-identity", "unexpected CFBundleIdentifier")
     executable_name = info.get("CFBundleExecutable")
-    require(executable_name == "libfuturo_player",
+    require(executable_name == expected["executable"],
             "bundle-identity", "unexpected CFBundleExecutable")
     executable = contents / "MacOS" / executable_name
     require(executable.is_file() and os.access(executable, os.X_OK),
@@ -101,7 +274,15 @@ def inspect_bundle(bundle: Path, binary_strings_override: bytes | None = None) -
     require(file_result.returncode == 0 and "Mach-O" in file_result.stdout,
             "bundle-executable", "named executable is not a readable Mach-O file")
 
-    for notice in REQUIRED_NOTICES:
+    executable_bytes = executable.read_bytes()
+    dual_profile = (any((contents / notice).exists()
+                        for notice in DUAL_PROFILE_NOTICES) or
+                    b"gabbaboy-dmg-v1" in executable_bytes)
+    experimental_nes = profile == "nes-experimental"
+    notices = REQUIRED_NOTICES + (DUAL_PROFILE_NOTICES if dual_profile else ()) + (
+        EXPERIMENTAL_NES_NOTICES if experimental_nes else ()
+    )
+    for notice in notices:
         require((contents / notice).is_file(), "bundle-notice", "required notice is missing")
 
     paths = [path for path in bundle.rglob("*") if path.is_file()]
@@ -109,8 +290,19 @@ def inspect_bundle(bundle: Path, binary_strings_override: bytes | None = None) -
                path.name in {"installed_macos_host", "product_app_supervisor"} or
                path.name.startswith("host_") or path.name.startswith("native_smoke_")]
     require(not harness, "bundle-harness", "test harness executable entered the product bundle")
-    content = [path for path in paths if path.suffix.lower() == ".a78"]
-    require(not content, "bundle-content", "A78 content entered the product bundle")
+    allowed_inventory = {
+        "Contents/Info.plist",
+        "Contents/PkgInfo",
+        f"Contents/MacOS/{expected['executable']}",
+        "Contents/_CodeSignature/CodeResources",
+        *(f"Contents/{notice}" for notice in notices),
+    }
+    inventory = {path.relative_to(bundle).as_posix() for path in paths}
+    content = [path for path in paths if path.suffix.lower() in
+               {".a78", ".nes", ".rom", ".gb", ".gbc"}]
+    require(not content, "bundle-content", "game content entered the product bundle")
+    require(inventory <= allowed_inventory, "bundle-content",
+            "unexpected resource entered the content-free product bundle")
 
     if binary_strings_override is None:
         strings_result = subprocess.run(
@@ -132,6 +324,33 @@ def inspect_bundle(bundle: Path, binary_strings_override: bytes | None = None) -
     for marker in FORBIDDEN_WRITER_MARKERS:
         require(marker.encode() not in binary_strings,
                 "binary-test-writer", "product binary contains a test evidence-writer marker")
+    strings = binary_strings.decode("utf-8", errors="replace")
+    require(FORBIDDEN_HOST_TEST_PROPERTY.search(strings) is None,
+            "binary-host-test-property",
+            "product binary contains a host test property or accessor")
+    require(FORBIDDEN_HOST_TEST_IVAR.search(strings) is None,
+            "binary-host-test-ivar",
+            "product binary contains a host test ivar")
+    require(not any(marker in strings
+                    for marker in FORBIDDEN_TEST_PROGRESS_MARKERS),
+            "binary-test-progress",
+            "product binary contains a host test progress marker")
+
+    inspect_product_behavior(executable, binary_strings, dual_profile,
+                             experimental_nes)
+
+    signature_result = subprocess.run(
+        ["/usr/bin/codesign", "--verify", "--deep", "--strict", str(bundle)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    signature_detail = (signature_result.stderr or signature_result.stdout).strip()
+    if signature_detail:
+        signature_detail = f": {signature_detail}"
+    require(signature_result.returncode == 0, "bundle-signature",
+            "product bundle signature does not cover its final resources" +
+            signature_detail)
 
     linked = subprocess.run(
         ["/usr/bin/otool", "-L", str(executable)],
@@ -157,7 +376,10 @@ def compile_command_text(entry: dict[str, object]) -> str:
     return ""
 
 
-def inspect_compile_commands(path: Path) -> None:
+def inspect_compile_commands(path: Path, profile: str,
+                             dual_profile: bool = False,
+                             product_only: bool = False) -> None:
+    expected = PRODUCT_PROFILES[profile]
     require(path.is_file(), "compile-records", "compile_commands.json is missing")
     try:
         entries = json.loads(path.read_text(encoding="utf-8"))
@@ -171,7 +393,7 @@ def inspect_compile_commands(path: Path) -> None:
         output = str(entry.get("output", ""))
         target_record = output or command
         source = Path(str(entry.get("file", ""))).name
-        if "CMakeFiles/libfuturo_player.dir" in target_record:
+        if f"CMakeFiles/{expected['target']}.dir" in target_record:
             product_records.append((source, command))
         for target in ("installed_macos_host", "host_tracer", "host_content", "host_audio"):
             if f"CMakeFiles/{target}.dir" in target_record:
@@ -183,7 +405,24 @@ def inspect_compile_commands(path: Path) -> None:
         for definition in TEST_DEFINITIONS:
             require(definition not in record,
                     "compile-boundary", "product compile record enables a test-only definition")
+        if profile == "pal":
+            require("LF_HOST_PROFILE_PAL" in record,
+                    "compile-profile", "PAL product compile record lacks the PAL profile definition")
+        if dual_profile:
+            require("LF_HOST_DUAL_PROFILE" in record,
+                    "compile-profile", "dual-profile product compile record lacks its profile definition")
+        else:
+            require("LF_HOST_DUAL_PROFILE" not in record,
+                    "compile-profile", "single-profile product compile record enables the dual route")
+        if profile == "nes-experimental":
+            require("LF_HOST_EXPERIMENTAL_NES" in record,
+                    "compile-profile", "experimental product compile record lacks its explicit NES flag")
+        else:
+            require("LF_HOST_EXPERIMENTAL_NES" not in record,
+                    "compile-profile", "non-experimental product compile record enables NES")
 
+    if product_only:
+        return
     test_targets = {
         "LFHostApplication.m": "installed_macos_host",
         "LFHostSession.m": "host_tracer",
@@ -204,19 +443,24 @@ def inspect_compile_commands(path: Path) -> None:
         for definition in expected:
             require(definition in record,
                     "compile-boundary", "test target does not enable a required test-only definition")
+        if source == "LFHostSession.m" and dual_profile:
+            require("LF_HOST_DUAL_PROFILE" in record,
+                    "compile-profile", "dual-profile host test lacks its profile definition")
 
 
-def expect_mutation(bundle: Path, label: str, category: str,
+def expect_mutation(bundle: Path, profile: str, label: str, category: str,
                     binary_strings_override: bytes | None = None) -> None:
     try:
-        inspect_bundle(bundle, binary_strings_override)
+        inspect_bundle(bundle, profile, binary_strings_override)
     except BoundaryFailure as error:
         require(error.category == category, "calibration", "mutation failed in the wrong diagnostic category")
         return
     raise BoundaryFailure("calibration", f"intentional {label} contamination was accepted")
 
 
-def calibrate(bundle: Path) -> None:
+def calibrate(bundle: Path, profile: str) -> int:
+    expected = PRODUCT_PROFILES[profile]
+    mutation_count = 0
     with tempfile.TemporaryDirectory(prefix="libfuturo-product-boundary-") as temporary:
         root = Path(temporary)
 
@@ -228,41 +472,94 @@ def calibrate(bundle: Path) -> None:
         info["CFBundleIdentifier"] = "org.libfuturo.mutated"
         with plist_path.open("wb") as stream:
             plistlib.dump(info, stream)
-        expect_mutation(wrong_identity, "wrong identity", "bundle-identity")
+        expect_mutation(wrong_identity, profile, "wrong identity", "bundle-identity")
+        mutation_count += 1
+
+        if profile == "pal":
+            wrong_api7_identity = root / "api7-identity-on-pal.app"
+            shutil.copytree(bundle, wrong_api7_identity)
+            wrong_pal_plist = wrong_api7_identity / "Contents" / "Info.plist"
+            with wrong_pal_plist.open("rb") as stream:
+                info = plistlib.load(stream)
+            info["CFBundleIdentifier"] = PRODUCT_PROFILES["api7"]["bundle_identifier"]
+            with wrong_pal_plist.open("wb") as stream:
+                plistlib.dump(info, stream)
+            expect_mutation(wrong_api7_identity, profile,
+                            "API 7 identity on PAL", "bundle-identity")
+            mutation_count += 1
 
         missing_executable = root / "missing-executable.app"
         shutil.copytree(bundle, missing_executable)
-        (missing_executable / "Contents" / "MacOS" / "libfuturo_player").unlink()
-        expect_mutation(missing_executable, "missing executable", "bundle-executable")
+        (missing_executable / "Contents" / "MacOS" / expected["executable"]).unlink()
+        expect_mutation(missing_executable, profile, "missing executable", "bundle-executable")
+        mutation_count += 1
 
         missing_notice = root / "missing-notice.app"
         shutil.copytree(bundle, missing_notice)
         (missing_notice / "Contents" / REQUIRED_NOTICES[0]).unlink()
-        expect_mutation(missing_notice, "missing notice", "bundle-notice")
+        expect_mutation(missing_notice, profile, "missing notice", "bundle-notice")
+        mutation_count += 1
 
         injected_surface = root / "injected-surface.app"
         shutil.copytree(bundle, injected_surface)
-        executable = injected_surface / "Contents" / "MacOS" / "libfuturo_player"
         injected_strings = (
             b"initWithManualRendering:requirePlaybackEvidence:"
             b"lockFreeCheckOverride: injected-test-marker"
         )
-        executable.with_name("injected-selector-inspection-input").write_bytes(injected_strings)
-        expect_mutation(injected_surface, "injected test surface", "binary-test-selector",
+        expect_mutation(injected_surface, profile, "injected test surface", "binary-test-selector",
                         injected_strings)
+        mutation_count += 1
+
+        expect_mutation(
+            bundle,
+            profile,
+            "host test property",
+            "binary-host-test-property",
+            b"TB,N,V_testPanelFlow\x00setTestPanelFlow:",
+        )
+        mutation_count += 1
+
+        expect_mutation(
+            bundle,
+            profile,
+            "host test ivar",
+            "binary-host-test-ivar",
+            b"_testDrainCompletionSeen",
+        )
+        mutation_count += 1
+
+        expect_mutation(
+            bundle,
+            profile,
+            "host test progress",
+            "binary-test-progress",
+            b"announcement: count=%lu text=%@",
+        )
+        mutation_count += 1
 
         extra_harness = root / "extra-harness.app"
         shutil.copytree(bundle, extra_harness)
         harness = extra_harness / "Contents" / "MacOS" / "host_audio"
         harness.write_bytes(b"harness")
-        expect_mutation(extra_harness, "extra harness", "bundle-harness")
+        expect_mutation(extra_harness, profile, "extra harness", "bundle-harness")
+        mutation_count += 1
 
         generated_content = root / "generated-content.app"
         shutil.copytree(bundle, generated_content)
         resource = generated_content / "Contents" / "Resources" / "diagnostic.a78"
         resource.parent.mkdir(parents=True, exist_ok=True)
         resource.write_bytes(b"generated diagnostic")
-        expect_mutation(generated_content, "generated content", "bundle-content")
+        expect_mutation(generated_content, profile, "generated content", "bundle-content")
+        mutation_count += 1
+
+        generated_dmg = root / "generated-dmg-content.app"
+        shutil.copytree(bundle, generated_dmg)
+        resource = generated_dmg / "Contents" / "Resources" / "diagnostic.gb"
+        resource.parent.mkdir(parents=True, exist_ok=True)
+        resource.write_bytes(b"generated DMG content")
+        expect_mutation(generated_dmg, profile, "generated DMG content", "bundle-content")
+        mutation_count += 1
+    return mutation_count
 
 
 def run_argument_controls(supervisor: Path, executable: Path) -> None:
@@ -279,24 +576,42 @@ def run_argument_controls(supervisor: Path, executable: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--profile", choices=tuple(PRODUCT_PROFILES), default="api7")
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--compile-commands", type=Path, required=True)
     parser.add_argument("--controls", action="store_true")
     parser.add_argument("--supervisor", type=Path)
     parser.add_argument("--product-executable", type=Path)
+    parser.add_argument("--product-only", action="store_true")
     args = parser.parse_args()
 
     try:
-        inspect_bundle(args.bundle)
-        inspect_compile_commands(args.compile_commands)
+        expected = PRODUCT_PROFILES[args.profile]
+        require(args.bundle.name == expected["bundle_directory"],
+                "bundle-identity", "unexpected application bundle directory name")
+        inspect_bundle(args.bundle, args.profile)
+        dual_profile = any(
+            (args.bundle / "Contents" / notice).exists()
+            for notice in DUAL_PROFILE_NOTICES
+        )
+        inspect_compile_commands(args.compile_commands, args.profile, dual_profile,
+                                 args.product_only)
         if args.controls:
-            calibrate(args.bundle)
+            mutations = calibrate(args.bundle, args.profile)
             require(args.supervisor is not None and args.product_executable is not None,
                     "argument-controls", "external argument supervisor inputs are missing")
             run_argument_controls(args.supervisor, args.product_executable)
-            print("product_bundle_boundary_controls: mutations=6 arguments=5 cleanup=confirmed result=pass")
+            print(
+                f"product_bundle_boundary_controls: profile={args.profile} "
+                f"identity={expected['bundle_identifier']} "
+                f"mutations={mutations} arguments=5 cleanup=confirmed result=pass"
+            )
         else:
-            print("product_bundle_boundary: identity=product notices=complete test-surface=absent compile-boundary=pass result=pass")
+            print(
+                f"product_bundle_boundary: profile={args.profile} "
+                f"identity={expected['bundle_identifier']} notices=complete "
+                "test-surface=absent compile-boundary=pass result=pass"
+            )
     except BoundaryFailure as error:
         print(f"product_bundle_boundary: {error.category}: {error}", file=sys.stderr)
         return 1

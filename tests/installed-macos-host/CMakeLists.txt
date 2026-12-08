@@ -2,6 +2,13 @@ cmake_minimum_required(VERSION 3.25)
 project(libfuturo_installed_macos_host LANGUAGES C OBJC)
 include(CTest)
 
+option(LF_HOST_PAL_PROFILE
+  "Compile the host tests and product against the API 8 PAL profile" OFF)
+option(LF_HOST_DUAL_PROFILE
+  "Enable the selected A78 and DMG session route in dual-profile tests" OFF)
+option(LF_HOST_EXPERIMENTAL_NES
+  "Enable the exact locally selected experimental Nesturbator session route" OFF)
+
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
@@ -20,6 +27,20 @@ endif()
 if(NOT DEFINED MUHTARI_ORACLE_INCLUDE_DIR OR
    NOT EXISTS "${MUHTARI_ORACLE_INCLUDE_DIR}/muhtari_oracle.h")
   message(FATAL_ERROR "MUHTARI_ORACLE_INCLUDE_DIR must contain muhtari_oracle.h")
+endif()
+if(LF_HOST_DUAL_PROFILE)
+  foreach(_dmg_path DMG_FIXTURE_PATH DMG_STOP_FIXTURE_PATH
+      DMG_CGB_ONLY_FIXTURE_PATH DMG_AUDIO_FIXTURE_PATH)
+    if(NOT DEFINED ${_dmg_path} OR "${${_dmg_path}}" STREQUAL "")
+      message(FATAL_ERROR "${_dmg_path} is required for dual-profile tests")
+    endif()
+  endforeach()
+  foreach(_dmg_header gabbaboy_fixture.h gabbaboy_oracle.h)
+    if(NOT EXISTS "${MUHTARI_ORACLE_INCLUDE_DIR}/${_dmg_header}")
+      message(FATAL_ERROR
+        "MUHTARI_ORACLE_INCLUDE_DIR must contain ${_dmg_header}")
+    endif()
+  endforeach()
 endif()
 
 file(REAL_PATH "${EXPECTED_INSTALL_PREFIX}" _expected_prefix)
@@ -41,6 +62,18 @@ endif()
 if(NOT libfuturo_MUHTARI_ENABLED)
   message(FATAL_ERROR "installed package does not enable the Muhtari profile")
 endif()
+if(LF_HOST_PAL_PROFILE)
+  if(NOT libfuturo_MUHTARI_API_REVISION STREQUAL "8" OR
+     NOT libfuturo_MUHTARI_VERSION STREQUAL "0.12.0" OR
+     NOT libfuturo_MUHTARI_SOURCE_REVISION STREQUAL
+       "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a")
+    message(FATAL_ERROR
+      "PAL host requires the exact Muhtari API 8 0.12.0 package identity")
+  endif()
+elseif(NOT libfuturo_MUHTARI_API_REVISION STREQUAL "7")
+  message(FATAL_ERROR
+    "non-PAL installed macOS host requires the API 7 package identity")
+endif()
 
 function(assert_under_prefix candidate description)
   if(NOT EXISTS "${candidate}")
@@ -54,6 +87,7 @@ function(assert_under_prefix candidate description)
 endfunction()
 
 function(assert_imported_archive target description output_variable)
+  set(_found_archive FALSE)
   foreach(property IMPORTED_LOCATION IMPORTED_LOCATION_NOCONFIG
       IMPORTED_LOCATION_DEBUG IMPORTED_LOCATION_RELEASE
       IMPORTED_LOCATION_RELWITHDEBINFO IMPORTED_LOCATION_MINSIZEREL)
@@ -61,10 +95,28 @@ function(assert_imported_archive target description output_variable)
     if(candidate AND NOT candidate MATCHES "-NOTFOUND$")
       assert_under_prefix("${candidate}" "${description} archive")
       set("${output_variable}" "${candidate}" PARENT_SCOPE)
-      return()
+      set(_found_archive TRUE)
     endif()
   endforeach()
-  message(FATAL_ERROR "${target} has no imported archive location")
+  if(NOT _found_archive)
+    message(FATAL_ERROR "${target} has no imported archive location")
+  endif()
+endfunction()
+
+function(assert_target_include_paths target description)
+  get_target_property(include_directories "${target}"
+    INTERFACE_INCLUDE_DIRECTORIES)
+  if(NOT include_directories)
+    message(FATAL_ERROR "${target} has no imported public include directories")
+  endif()
+  foreach(include_directory IN LISTS include_directories)
+    if(NOT IS_ABSOLUTE "${include_directory}")
+      message(FATAL_ERROR
+        "${target} has a non-absolute installed include path: ${include_directory}")
+    endif()
+    assert_under_prefix("${include_directory}"
+      "${description} public include directory")
+  endforeach()
 endfunction()
 
 assert_under_prefix("${libfuturo_DIR}/libfuturoConfig.cmake"
@@ -76,10 +128,31 @@ assert_under_prefix("${muhtari_DIR}/muhtariConfig.cmake"
 assert_imported_archive(libfuturo::libfuturo libfuturo _libfuturo_archive)
 assert_imported_archive(nesturbator::nesturbator Nesturbator _nesturbator_archive)
 assert_imported_archive(muhtari::muhtari Muhtari _muhtari_archive)
+assert_target_include_paths(libfuturo::libfuturo libfuturo)
+assert_target_include_paths(nesturbator::nesturbator Nesturbator)
+assert_target_include_paths(muhtari::muhtari Muhtari)
 assert_under_prefix("${_expected_prefix}/include/libfuturo/libfuturo.h"
   "libfuturo public header")
 assert_under_prefix("${_expected_prefix}/include/muhtari.h"
   "Muhtari public header")
+if(LF_HOST_DUAL_PROFILE)
+  if(NOT TARGET GabbaBoy::core OR NOT libfuturo_GABBABOY_ENABLED OR
+     NOT libfuturo_GABBABOY_VERSION STREQUAL "0.3.0" OR
+     NOT libfuturo_GABBABOY_SOURCE_REVISION STREQUAL
+       "a3f3390451f9a893aa47475f15a722ada86daaa6" OR
+     NOT GabbaBoy_VERSION STREQUAL "0.3.0" OR
+     NOT GabbaBoy_SOURCE_REVISION STREQUAL
+       "a3f3390451f9a893aa47475f15a722ada86daaa6")
+    message(FATAL_ERROR
+      "dual-profile host requires the selected GabbaBoy 0.3.0 source pin")
+  endif()
+  assert_under_prefix("${GabbaBoy_DIR}/GabbaBoyConfig.cmake"
+    "GabbaBoy package config")
+  assert_imported_archive(GabbaBoy::core GabbaBoy _gabbaboy_archive)
+  assert_target_include_paths(GabbaBoy::core GabbaBoy)
+  assert_under_prefix("${_expected_prefix}/include/gabbaboy"
+    "GabbaBoy public headers")
+endif()
 
 get_target_property(_nesturbator_includes nesturbator::nesturbator
   INTERFACE_INCLUDE_DIRECTORIES)
@@ -113,6 +186,12 @@ file(WRITE "${CMAKE_BINARY_DIR}/package-resolution.txt"
   "libfuturo=${_libfuturo_package_relative}\n"
   "nesturbator=${_nesturbator_package_relative}\n"
   "muhtari=${_muhtari_package_relative}\n")
+if(LF_HOST_DUAL_PROFILE)
+  file(RELATIVE_PATH _gabbaboy_package_relative
+    "${_expected_prefix}" "${GabbaBoy_DIR}")
+  file(APPEND "${CMAKE_BINARY_DIR}/package-resolution.txt"
+    "gabbaboy=${_gabbaboy_package_relative}\n")
+endif()
 
 find_library(APPKIT_FRAMEWORK AppKit REQUIRED)
 find_library(FOUNDATION_FRAMEWORK Foundation REQUIRED)
@@ -132,6 +211,10 @@ include("${LF_MACOS_HOST_SOURCE_ROOT}/CMakeLists.txt")
 
 add_executable(installed_macos_host MACOSX_BUNDLE
   main.m ${LF_MACOS_HOST_PRODUCTION_SOURCES})
+if(LF_HOST_PAL_PROFILE)
+  target_compile_definitions(installed_macos_host PRIVATE
+    LF_HOST_PROFILE_PAL=1)
+endif()
 set_target_properties(installed_macos_host PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.installed-host
   MACOSX_BUNDLE_BUNDLE_NAME libfuturo
@@ -161,27 +244,49 @@ target_compile_definitions(installed_macos_host PRIVATE
   LF_MACOS_HOST_TESTING=1
   LF_HOST_SESSION_TESTING=1
   LF_AUDIO_OUTPUT_TESTING=1)
+lf_macos_host_enable_experimental_nes(installed_macos_host)
+if(LF_HOST_DUAL_PROFILE)
+  target_compile_definitions(installed_macos_host PRIVATE
+    LF_HOST_DUAL_PROFILE=1)
+endif()
 target_include_directories(installed_macos_host PRIVATE
   "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
   "${CMAKE_CURRENT_SOURCE_DIR}")
+if(LF_HOST_DUAL_PROFILE)
+  target_include_directories(installed_macos_host PRIVATE
+    "${MUHTARI_ORACLE_INCLUDE_DIR}")
+endif()
 
-add_executable(libfuturo_player MACOSX_BUNDLE
+if(LF_HOST_PAL_PROFILE)
+  set(_lf_product_target libfuturo_pal_player)
+  set(_lf_product_bundle_name "LibFuturo PAL")
+  set(_lf_product_bundle_identifier org.libfuturo.player.pal)
+else()
+  set(_lf_product_target libfuturo_player)
+  set(_lf_product_bundle_name LibFuturo)
+  set(_lf_product_bundle_identifier org.libfuturo.player)
+endif()
+add_executable(${_lf_product_target} MACOSX_BUNDLE
   ${LF_MACOS_HOST_PRODUCTION_SOURCES})
-set_target_properties(libfuturo_player PROPERTIES
-  MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.player
-  MACOSX_BUNDLE_BUNDLE_NAME LibFuturo
+if(LF_HOST_PAL_PROFILE)
+  target_compile_definitions(${_lf_product_target} PRIVATE
+    LF_HOST_PROFILE_PAL=1)
+endif()
+set_target_properties(${_lf_product_target} PROPERTIES
+  MACOSX_BUNDLE_GUI_IDENTIFIER ${_lf_product_bundle_identifier}
+  MACOSX_BUNDLE_BUNDLE_NAME "${_lf_product_bundle_name}"
   MACOSX_BUNDLE_SHORT_VERSION_STRING 0.1.0
   MACOSX_BUNDLE_BUNDLE_VERSION 0.1.0
 )
-lf_macos_host_add_notice_resources(libfuturo_player
+if(LF_HOST_PAL_PROFILE)
+  set_target_properties(${_lf_product_target} PROPERTIES
+    OUTPUT_NAME "${_lf_product_bundle_name}")
+endif()
+lf_macos_host_add_notice_resources(${_lf_product_target}
   "${EXPECTED_INSTALL_PREFIX}")
-add_custom_command(TARGET libfuturo_player POST_BUILD
-  COMMAND "${CODESIGN_EXECUTABLE}" --force --sign -
-    "$<TARGET_BUNDLE_DIR:libfuturo_player>"
-  COMMENT "Signing the local development player bundle"
-  VERBATIM
-)
-target_link_libraries(libfuturo_player PRIVATE
+lf_macos_host_add_signing_target(${_lf_product_target}
+  "${EXPECTED_INSTALL_PREFIX}")
+target_link_libraries(${_lf_product_target} PRIVATE
   libfuturo::libfuturo
   "${APPKIT_FRAMEWORK}"
   "${FOUNDATION_FRAMEWORK}"
@@ -190,12 +295,17 @@ target_link_libraries(libfuturo_player PRIVATE
   "${UNIFORMTYPEIDENTIFIERS_FRAMEWORK}"
   "${AVFAUDIO_FRAMEWORK}"
 )
-target_compile_definitions(libfuturo_player PRIVATE
+target_compile_definitions(${_lf_product_target} PRIVATE
   LF_MACOS_HOST_PRODUCT_ENTRY=1)
-target_include_directories(libfuturo_player PRIVATE
+lf_macos_host_enable_experimental_nes(${_lf_product_target})
+if(LF_HOST_DUAL_PROFILE)
+  target_compile_definitions(${_lf_product_target} PRIVATE
+    LF_HOST_DUAL_PROFILE=1)
+endif()
+target_include_directories(${_lf_product_target} PRIVATE
   "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
   "${CMAKE_CURRENT_SOURCE_DIR}")
-target_compile_options(libfuturo_player PRIVATE
+target_compile_options(${_lf_product_target} PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
@@ -213,11 +323,18 @@ target_compile_options(product_app_supervisor PRIVATE
 
 add_executable(host_tracer
   LFHostTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
+  "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
   "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
-target_compile_definitions(host_tracer PRIVATE LF_HOST_SESSION_TESTING=1)
+target_compile_definitions(host_tracer PRIVATE
+  LF_HOST_SESSION_TESTING=1 LF_AUDIO_OUTPUT_TESTING=1
+  LF_HOST_BATTERY_SAVE_TESTING=1)
+lf_macos_host_enable_experimental_nes(host_tracer)
+if(LF_HOST_DUAL_PROFILE)
+  target_compile_definitions(host_tracer PRIVATE LF_HOST_DUAL_PROFILE=1)
+endif()
 target_include_directories(host_tracer PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}"
   "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
@@ -232,6 +349,84 @@ target_compile_options(host_tracer PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
+
+if(LF_HOST_PAL_PROFILE)
+  add_executable(host_audio_pal LFHostAudioTests.m
+    "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
+    "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
+  target_compile_definitions(host_audio_pal PRIVATE
+    LF_AUDIO_OUTPUT_TESTING=1 LF_HOST_PROFILE_PAL=1)
+  target_link_libraries(host_audio_pal PRIVATE
+    "${FOUNDATION_FRAMEWORK}"
+    "${AVFAUDIO_FRAMEWORK}")
+  target_include_directories(host_audio_pal PRIVATE
+    "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_compile_options(host_audio_pal PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+    $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>)
+
+  add_executable(host_pal_session
+    LFHostTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
+    "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
+    "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
+    "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
+    "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
+    "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
+  target_compile_definitions(host_pal_session PRIVATE
+    LF_HOST_SESSION_TESTING=1 LF_HOST_PROFILE_PAL=1)
+  target_include_directories(host_pal_session PRIVATE
+    "${MUHTARI_ORACLE_INCLUDE_DIR}"
+    "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(host_pal_session PRIVATE
+    libfuturo::libfuturo
+    "${FOUNDATION_FRAMEWORK}"
+    "${COREGRAPHICS_FRAMEWORK}"
+    "${AVFAUDIO_FRAMEWORK}")
+  target_compile_options(host_pal_session PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+    $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>)
+
+  add_executable(host_pal_timing LFHostTimingTests.m
+    "${LF_MACOS_HOST_SESSION_SOURCE}"
+    "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
+    "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
+    "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
+    "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
+    "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
+  target_compile_definitions(host_pal_timing PRIVATE
+    LF_HOST_SESSION_TESTING=1 LF_AUDIO_OUTPUT_TESTING=1
+    LF_HOST_PROFILE_PAL=1)
+  target_include_directories(host_pal_timing PRIVATE
+    "${MUHTARI_ORACLE_INCLUDE_DIR}"
+    "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(host_pal_timing PRIVATE
+    libfuturo::libfuturo
+    "${APPKIT_FRAMEWORK}"
+    "${FOUNDATION_FRAMEWORK}"
+    "${COREGRAPHICS_FRAMEWORK}"
+    "${AVFAUDIO_FRAMEWORK}")
+  target_compile_options(host_pal_timing PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+    $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>)
+
+  add_executable(host_pal_controls LFInputTests.m
+    "${LF_MACOS_HOST_INPUT_STATE_SOURCE}")
+  target_compile_definitions(host_pal_controls PRIVATE
+    LF_HOST_PROFILE_PAL=1)
+  target_include_directories(host_pal_controls PRIVATE
+    "${EXPECTED_INSTALL_PREFIX}/include"
+    "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(host_pal_controls PRIVATE
+    "${APPKIT_FRAMEWORK}"
+    "${FOUNDATION_FRAMEWORK}")
+  target_compile_options(host_pal_controls PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+    $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>)
+endif()
 
 add_executable(host_content LFContentTests.m
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}")
@@ -252,6 +447,7 @@ target_link_libraries(host_input PRIVATE
   "${FOUNDATION_FRAMEWORK}"
 )
 target_include_directories(host_input PRIVATE
+  "${EXPECTED_INSTALL_PREFIX}/include"
   "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
   "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_options(host_input PRIVATE
@@ -259,8 +455,40 @@ target_compile_options(host_input PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
+if(LF_HOST_DUAL_PROFILE)
+  add_executable(host_dmg_input
+    LFHostInputTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
+    "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
+    "${MUHTARI_ORACLE_INCLUDE_DIR}/gabbaboy_fixture.h"
+    "${MUHTARI_ORACLE_INCLUDE_DIR}/gabbaboy_oracle.h"
+    "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
+    "${LF_MACOS_HOST_INPUT_STATE_SOURCE}"
+    "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
+    "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
+    "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
+  target_compile_definitions(host_dmg_input PRIVATE
+    LF_HOST_SESSION_TESTING=1 LF_HOST_DUAL_PROFILE=1)
+  target_include_directories(host_dmg_input PRIVATE
+    "${MUHTARI_ORACLE_INCLUDE_DIR}"
+    "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(host_dmg_input PRIVATE
+    libfuturo::libfuturo
+    "${APPKIT_FRAMEWORK}"
+    "${FOUNDATION_FRAMEWORK}"
+    "${COREGRAPHICS_FRAMEWORK}"
+    "${AVFAUDIO_FRAMEWORK}")
+  target_compile_options(host_dmg_input PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+    $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>)
+endif()
+
 add_executable(host_input_session
   LFHostInputTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
+  "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
+  "${MUHTARI_ORACLE_INCLUDE_DIR}/muhtari_select_fixture.h"
+  "${MUHTARI_ORACLE_INCLUDE_DIR}/muhtari_select_oracle.h"
+  "${MUHTARI_ORACLE_INCLUDE_DIR}/muhtari_two_button_fixture.h"
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
   "${LF_MACOS_HOST_INPUT_STATE_SOURCE}"
   "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
@@ -289,9 +517,11 @@ target_compile_options(host_input_session PRIVATE
 
 add_executable(host_timing LFHostTimingTests.m
   "${LF_MACOS_HOST_SESSION_SOURCE}"
+  "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}")
 target_compile_definitions(host_timing PRIVATE LF_HOST_SESSION_TESTING=1)
 target_compile_definitions(host_timing PRIVATE LF_AUDIO_OUTPUT_TESTING=1)
+lf_macos_host_enable_experimental_nes(host_timing)
 target_sources(host_timing PRIVATE "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
@@ -313,11 +543,19 @@ target_compile_options(host_timing PRIVATE
 
 add_executable(host_display
   LFDisplayTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
+  "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
   "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
 target_compile_definitions(host_display PRIVATE LF_HOST_SESSION_TESTING=1)
+lf_macos_host_enable_experimental_nes(host_display)
+if(LF_HOST_DUAL_PROFILE)
+  target_compile_definitions(host_display PRIVATE LF_HOST_DUAL_PROFILE=1)
+endif()
+if(LF_HOST_PAL_PROFILE)
+  target_compile_definitions(host_display PRIVATE LF_HOST_PROFILE_PAL=1)
+endif()
 target_include_directories(host_display PRIVATE
   "${MUHTARI_ORACLE_INCLUDE_DIR}"
   "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
@@ -356,6 +594,19 @@ target_link_libraries(native_smoke_supervisor PRIVATE
   "${APPKIT_FRAMEWORK}"
   "${FOUNDATION_FRAMEWORK}"
 )
+
+add_executable(host_dmg_battery_save
+  LFHostBatterySaveTests.m "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}")
+target_compile_definitions(host_dmg_battery_save PRIVATE
+  LF_HOST_BATTERY_SAVE_TESTING=1)
+target_link_libraries(host_dmg_battery_save PRIVATE "${FOUNDATION_FRAMEWORK}")
+target_include_directories(host_dmg_battery_save PRIVATE
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(host_dmg_battery_save PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
+)
 target_compile_options(native_smoke_supervisor PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
@@ -375,41 +626,134 @@ if(BUILD_TESTING)
     get_filename_component(LF_MACOS_HOST_PROJECT_ROOT
       "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
   endif()
-  add_test(NAME product_launch_smoke
-    COMMAND "$<TARGET_FILE:product_app_supervisor>"
-      "$<TARGET_BUNDLE_DIR:libfuturo_player>"
-  )
   add_test(NAME product_documentation
     COMMAND /bin/bash
       "${LF_MACOS_HOST_PROJECT_ROOT}/scripts/check-macos-player.sh" --docs
   )
-  add_test(NAME product_bundle_boundary
-    COMMAND "${Python3_EXECUTABLE}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/check-product-boundary.py"
-      --bundle "$<TARGET_BUNDLE_DIR:libfuturo_player>"
-      --compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json"
-  )
-  add_test(NAME product_bundle_boundary_controls
-    COMMAND "${Python3_EXECUTABLE}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/check-product-boundary.py"
-      --bundle "$<TARGET_BUNDLE_DIR:libfuturo_player>"
-      --compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json"
-      --controls
-      --supervisor "$<TARGET_FILE:product_app_supervisor>"
-      --product-executable "$<TARGET_FILE:libfuturo_player>"
-  )
-  set_tests_properties(product_launch_smoke PROPERTIES
-    TIMEOUT 45
-    RESOURCE_LOCK native_app
-  )
-  set_tests_properties(product_bundle_boundary_controls PROPERTIES
-    TIMEOUT 90
-    RESOURCE_LOCK native_app
-  )
+  if(LF_HOST_PAL_PROFILE)
+    add_test(NAME pal_product_launch_smoke
+      COMMAND "$<TARGET_FILE:product_app_supervisor>"
+        --profile pal
+        "$<TARGET_BUNDLE_DIR:libfuturo_pal_player>"
+    )
+    add_test(NAME pal_product_bundle_boundary
+      COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/check-product-boundary.py"
+        --profile pal
+        --bundle "$<TARGET_BUNDLE_DIR:libfuturo_pal_player>"
+        --compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json"
+        --controls
+        --supervisor "$<TARGET_FILE:product_app_supervisor>"
+        --product-executable "$<TARGET_FILE:libfuturo_pal_player>"
+    )
+    set_tests_properties(pal_product_launch_smoke PROPERTIES
+      TIMEOUT 45
+      RESOURCE_LOCK native_app
+    )
+    set_tests_properties(pal_product_bundle_boundary PROPERTIES
+      TIMEOUT 90
+      RESOURCE_LOCK native_app
+    )
+  else()
+    add_test(NAME product_launch_smoke
+      COMMAND "$<TARGET_FILE:product_app_supervisor>"
+        "$<TARGET_BUNDLE_DIR:libfuturo_player>"
+    )
+    add_test(NAME product_bundle_boundary
+      COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/check-product-boundary.py"
+        --profile "$<IF:$<BOOL:${LF_HOST_EXPERIMENTAL_NES}>,nes-experimental,api7>"
+        --bundle "$<TARGET_BUNDLE_DIR:libfuturo_player>"
+        --compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json"
+    )
+    add_test(NAME product_bundle_boundary_controls
+      COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/check-product-boundary.py"
+        --profile "$<IF:$<BOOL:${LF_HOST_EXPERIMENTAL_NES}>,nes-experimental,api7>"
+        --bundle "$<TARGET_BUNDLE_DIR:libfuturo_player>"
+        --compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json"
+        --controls
+        --supervisor "$<TARGET_FILE:product_app_supervisor>"
+        --product-executable "$<TARGET_FILE:libfuturo_player>"
+    )
+    set_tests_properties(product_launch_smoke PROPERTIES
+      TIMEOUT 45
+      RESOURCE_LOCK native_app
+    )
+    set_tests_properties(product_bundle_boundary_controls PROPERTIES
+      TIMEOUT 90
+      RESOURCE_LOCK native_app
+    )
+  endif()
+
+  if(LF_HOST_EXPERIMENTAL_NES)
+    add_test(NAME experimental_nes_installer_controls
+      COMMAND /bin/bash
+        "${CMAKE_CURRENT_SOURCE_DIR}/test-local-player-installer.sh"
+        "$<TARGET_BUNDLE_DIR:libfuturo_player>"
+    )
+    set_tests_properties(experimental_nes_installer_controls PROPERTIES
+      TIMEOUT 60
+    )
+  endif()
 
   add_test(NAME host_tracer
     COMMAND "$<TARGET_FILE:host_tracer>" "${MUHTARI_FIXTURE_PATH}"
   )
+
+  add_test(NAME host_dmg_battery_save
+    COMMAND "$<TARGET_FILE:host_dmg_battery_save>")
+  set_tests_properties(host_dmg_battery_save PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "host_dmg_battery_save: version=1 profile,configuration,rom,media=checked extent=8192 roundtrip=pass rom-key=distinct malformed=11-preserved stale=preserved fifo=refused post-rename-readback=rollback-preserved write-failure=pre-rename-preserved missing=default result=pass"
+    TIMEOUT 15)
+
+  if(LF_HOST_DUAL_PROFILE)
+    if(NOT LF_HOST_EXPERIMENTAL_NES)
+      add_test(NAME host_regular_nes_admission
+        COMMAND "$<TARGET_FILE:host_tracer>" --regular-nes-admission)
+      set_tests_properties(host_regular_nes_admission PROPERTIES
+        PASS_REGULAR_EXPRESSION
+          "host_regular_nes_admission: unsupported-extension=refused reader-calls=0 result=pass"
+        TIMEOUT 30)
+    endif()
+    add_test(NAME host_dmg_battery_session
+      COMMAND "$<TARGET_FILE:host_tracer>" --dmg-battery-session
+        "${DMG_FIXTURE_PATH}")
+    set_tests_properties(host_dmg_battery_session PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_dmg_battery_session: import-before-advance=pass export-before-destroy=pass extent=8192 readback=pass refusal=default,no-import,one-warning result=pass"
+      TIMEOUT 30)
+    add_test(NAME host_dmg_session
+      COMMAND "$<TARGET_FILE:host_tracer>" --dmg-session
+        "${DMG_FIXTURE_PATH}" "${DMG_STOP_FIXTURE_PATH}"
+        "${DMG_CGB_ONLY_FIXTURE_PATH}" "${MUHTARI_FIXTURE_PATH}"
+        "${DMG_AUDIO_FIXTURE_PATH}")
+    set_tests_properties(host_dmg_session PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_dmg_session: profiles=muhtari-ntsc-v1,gabbaboy-dmg-v1 a78=pass battery=pass dmg=pass extension=pass stop=pass cgb=pass malformed=pass metadata=channels,odd-samples-rejected result=pass"
+      TIMEOUT 45)
+    add_test(NAME host_dmg_audio COMMAND "$<TARGET_FILE:host_audio>" --dmg)
+    set_tests_properties(host_dmg_audio PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_dmg_audio: capacity=1608 scalar frames=804 channels=2 graph=s16-interleaved-stereo,float32-planar-stereo-48000 signed=boundaries,independent zero=noop malformed=odd,oversized rejected mute=stereo-silent,restored pool=capacity5,drop-newest,drained result=pass"
+      TIMEOUT 30)
+  endif()
+
+  if(LF_HOST_PAL_PROFILE)
+    add_test(NAME host_pal_session
+      COMMAND "$<TARGET_FILE:host_pal_session>" "${MUHTARI_FIXTURE_PATH}")
+    set_tests_properties(host_pal_session PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_pal_session: profile=muhtari-pal-v1 configuration=muhtari-pal-joystick-default geometry=320x292 cadence=3546894/71051 lifecycle=cleanup-once,reopen=pass input=0xF1F1 unsupported=filtered result=pass"
+      TIMEOUT 30)
+    add_test(NAME host_pal_timing
+      COMMAND "$<TARGET_FILE:host_pal_timing>" "${MUHTARI_FIXTURE_PATH}")
+    set_tests_properties(host_pal_timing PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_pal_timing: cadence=3546894/71051 boundary=minus-one,equal,plus-one overdue=skip rational=exact steady-failure=cleanup-once stale=none result=pass"
+      TIMEOUT 30)
+  endif()
   set_tests_properties(host_tracer PROPERTIES
     PASS_REGULAR_EXPRESSION
       "host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass"
@@ -438,7 +782,7 @@ if(BUILD_TESTING)
         "${_lf_nes_fixture_emitter}")
     set_tests_properties(host_nes_session PROPERTIES
       PASS_REGULAR_EXPRESSION
-        "host_nes_session: profile=nesturbator-ntsc-v1 core-build=nesturbator-9bc313fcf4e128fb1655ec2d68759f0f33a82734 first-frame=public-api-oracle rgb24=matched pcm=mono-s16-48000 samples=[0-9]+/799 neutral=ba3100 steady=observed mutation=rejected-before-create result=pass"
+        "host_nes_session: profile=nesturbator-ntsc-v1 core-build=nesturbator-939bfbed1c72586fa101959794b60039f31754e8 first-frame=public-api-oracle rgb24=matched pcm=mono-s16-48000 samples=[0-9]+/799 neutral=ba3100 steady=observed mutation=rejected-before-create result=pass"
       TIMEOUT 30)
 
     add_test(NAME host_nes_display
@@ -455,6 +799,12 @@ if(BUILD_TESTING)
         "host_nes_timing: core-cadence=0/0 host-rate=60/1 deadlines=1..120,long-ordinal drift=none rounding=ceil bounded result=pass"
       TIMEOUT 30)
 
+    add_test(NAME host_nes_audio COMMAND "$<TARGET_FILE:host_audio>" --nes)
+    set_tests_properties(host_nes_audio PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_nes_audio_clock: simulated-seconds=180 input=alternating-798,799 output=800-per-interval signal=ramp queue-drift=0 gaps=0 result=pass"
+      TIMEOUT 30)
+
     add_test(NAME host_nes_input
       COMMAND "$<TARGET_FILE:host_input_session>" --nes-input
         "${_lf_nes_fixture_emitter}")
@@ -467,18 +817,42 @@ if(BUILD_TESTING)
   add_test(NAME host_input COMMAND "$<TARGET_FILE:host_input>")
   set_tests_properties(host_input PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "host_input: mappings=10 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=pass"
+      "host_input: mappings=12 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=pass"
     TIMEOUT 15
   )
 
-  add_test(NAME host_input_session
-    COMMAND "$<TARGET_FILE:host_input_session>" "${MUHTARI_FIXTURE_PATH}"
-  )
-  set_tests_properties(host_input_session PROPERTIES
-    PASS_REGULAR_EXPRESSION
-      "host_input_session: expected-steps=16 samples=[0-9]+ delivered-frames=16 native=10 release=pass both=pass mixed=pass held=pass later-change=pass queue-barrier=pass focus-loss=pass call-order=pass main-sentinel=2 pcm=valid coalescing=allowed result=pass"
-    TIMEOUT 20
-  )
+  if(LF_HOST_DUAL_PROFILE)
+    add_test(NAME host_dmg_input_controls
+      COMMAND "$<TARGET_FILE:host_input>" --dmg)
+    set_tests_properties(host_dmg_input_controls PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_dmg_input_controls: buttons=arrows,z,x,return,shift shift=both-independent repeat=pass release=pass command-combo=inert focus-loss=pass transition-clear=pass result=pass"
+      TIMEOUT 15)
+    add_test(NAME host_dmg_input
+      COMMAND "$<TARGET_FILE:host_dmg_input>" --dmg-input)
+    set_tests_properties(host_dmg_input PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_dmg_input: buttons=8 guest=pass release=pass shift=both-independent focus-loss=pass fixture=generated result=pass"
+      TIMEOUT 45)
+  endif()
+
+  if(NOT LF_HOST_PAL_PROFILE)
+    add_test(NAME host_input_session
+      COMMAND "$<TARGET_FILE:host_input_session>" "${MUHTARI_FIXTURE_PATH}"
+    )
+    set_tests_properties(host_input_session PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_input_session: expected-steps=20 samples=20 delivered-frames=20 native=11 reset=keyboard,menu-pulse,one-frame-release=pass release=pass both=pass mixed=pass held=pass later-change=pass queue-barrier=pass focus-loss=pass call-order=pass main-sentinel=2 pcm=valid coalescing=allowed two-button-pin-session=16 keys=x,space,g,f releases=pass select-pulse=pass result=pass"
+      TIMEOUT 20
+    )
+  endif()
+  if(LF_HOST_PAL_PROFILE)
+    add_test(NAME host_pal_controls COMMAND "$<TARGET_FILE:host_pal_controls>")
+    set_tests_properties(host_pal_controls PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_pal_controls: mask=0xF1F1 directions=pass button1=pass button2=blocked reset=blocked focus-loss=pass result=pass"
+      TIMEOUT 15)
+  endif()
 
   add_test(NAME host_timing
     COMMAND "$<TARGET_FILE:host_timing>" "${MUHTARI_FIXTURE_PATH}"
@@ -492,33 +866,176 @@ if(BUILD_TESTING)
   add_test(NAME host_display
     COMMAND "$<TARGET_FILE:host_display>" "${MUHTARI_FIXTURE_PATH}"
   )
-  set_tests_properties(host_display PROPERTIES
-    PASS_REGULAR_EXPRESSION
-      "host_display: indices=13 channels=RGBA8 alpha=opaque raw=unchanged startup=partial capture=layer-scale1,2 geometry=fit,letterbox,nonmultiple,downscale,nearest mailbox=latest,one-invalidation raw-control=detected rgb-control=detected result=pass"
-    TIMEOUT 30
-  )
+  if(LF_HOST_DUAL_PROFILE)
+    add_test(NAME host_dmg_display
+      COMMAND "$<TARGET_FILE:host_display>" --dmg-display
+        "${DMG_FIXTURE_PATH}")
+    set_tests_properties(host_dmg_display PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_dmg_display: actual-profile=pass literal=pass geometry=wide,tall-scale1,2 letterbox=black nearest=pass raw-control=detected result=pass"
+      TIMEOUT 45)
+  endif()
+  if(LF_HOST_PAL_PROFILE)
+    set_tests_properties(host_display PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_display: profile=muhtari-pal-v1 rows=0,146,291 surface=rgba8 capture=layer-scale1,2 geometry=320x292 raw-control=detected truncation-control=detected result=pass"
+      TIMEOUT 30
+    )
+  else()
+    set_tests_properties(host_display PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_display: indices=13 channels=RGBA8 alpha=opaque raw=unchanged startup=partial capture=layer-scale1,2 geometry=fit,letterbox,nonmultiple,downscale,nearest mailbox=latest,one-invalidation raw-control=detected rgb-control=detected result=pass"
+      TIMEOUT 30
+    )
+  endif()
 
-  add_test(NAME host_audio COMMAND "$<TARGET_FILE:host_audio>")
-  set_tests_properties(host_audio PROPERTIES
-    PASS_REGULAR_EXPRESSION
-      "host_audio: pool=capacity5 frames=54,800,801 bounds=checked drop=newest tokens=duplicate,stale rejected retirement=concurrent lock-free=10/10 graph=s16-core-input,float32-mono-48000 blocks=54,800,801 order=pass mute-output=silent,restored-source restore-transition=bounded,stable-after=[0-2]-of-3-blocks duplicate=stable completion=retired callback=pool-only close=lease-drained forbidden-controls=guest,player-stop-rejected result=pass"
-    TIMEOUT 30
-  )
+  if(LF_HOST_PAL_PROFILE)
+    add_test(NAME host_audio_pal COMMAND "$<TARGET_FILE:host_audio_pal>")
+    set_tests_properties(host_audio_pal PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_audio: pool=capacity5 frames=54,961,962 bounds=checked drop=newest tokens=duplicate,stale rejected retirement=concurrent lock-free=10/10 graph=s16-core-input,float32-mono-48000"
+      TIMEOUT 30
+    )
+  else()
+    add_test(NAME host_audio COMMAND "$<TARGET_FILE:host_audio>")
+    set_tests_properties(host_audio PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "host_audio: pool=capacity5 frames=54,800,801 bounds=checked drop=newest tokens=duplicate,stale rejected retirement=concurrent lock-free=10/10 graph=s16-core-input,float32-mono-48000 blocks=54,800,801 order=pass mute-output=silent,restored-source restore-transition=bounded,stable-after=[0-2]-of-3-blocks duplicate=stable completion=retired callback=pool-only close=lease-drained forbidden-controls=guest,player-stop-rejected result=pass"
+      TIMEOUT 30
+    )
+  endif()
 
   # Launch a fresh bundle instance through LaunchServices and retain its exact
   # NSRunningApplication for normal and forced termination.
-  add_test(NAME native_window_smoke
-    COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-smoke.sh"
-      "$<TARGET_BUNDLE_DIR:installed_macos_host>"
-      "${MUHTARI_FIXTURE_PATH}"
-      "$<TARGET_FILE:native_smoke_supervisor>"
-  )
-  set_tests_properties(native_window_smoke PROPERTIES
-    # Inner bounds are 30 s for LaunchServices, 20 s for the result, and 14 s
-    # for cleanup (two 2 s acknowledgement waits and two 5 s termination waits).
-    # Keep 56 s beyond that 64 s sum for setup, scheduling, and process teardown.
-    TIMEOUT 120
-  )
+  if(LF_HOST_PAL_PROFILE)
+    add_test(NAME host_pal_view
+      COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-smoke.sh"
+        "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+        "${MUHTARI_FIXTURE_PATH}"
+        "$<TARGET_FILE:native_smoke_supervisor>"
+        pal
+    )
+    set_tests_properties(host_pal_view PROPERTIES
+      PASS_REGULAR_EXPRESSION
+        "profile=muhtari-pal-v1 native-window=pass presentation=320x292 close=pass result=pass"
+      TIMEOUT 120
+    )
+  else()
+    add_test(NAME native_window_smoke
+      COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-smoke.sh"
+        "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+        "${MUHTARI_FIXTURE_PATH}"
+        "$<TARGET_FILE:native_smoke_supervisor>"
+    )
+    set_tests_properties(native_window_smoke PROPERTIES
+      # Inner bounds are 30 s for LaunchServices, 20 s for the result, and 14 s
+      # for cleanup (two 2 s acknowledgement waits and two 5 s termination waits).
+      # Keep 56 s beyond that 64 s sum for setup, scheduling, and process teardown.
+      TIMEOUT 120
+    )
+    if(LF_HOST_DUAL_PROFILE)
+      add_test(NAME native_profile_player
+        COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-smoke.sh"
+          "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+          "${MUHTARI_FIXTURE_PATH}"
+          "$<TARGET_FILE:native_smoke_supervisor>"
+          profile-player "${DMG_FIXTURE_PATH}"
+          "${DMG_CGB_ONLY_FIXTURE_PATH}"
+      )
+      set_tests_properties(native_profile_player PROPERTIES
+        PASS_REGULAR_EXPRESSION
+          "profile-player=picker,cgb-retry,dmg,a78,dmg replacement-cancel=preserved controls=pass result=pass"
+        TIMEOUT 120
+        RESOURCE_LOCK native_app
+      )
+      if(LF_HOST_EXPERIMENTAL_NES)
+        add_test(NAME native_nes_playback
+          COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-smoke.sh"
+            "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+            "${_lf_nes_fixture_emitter}"
+            "$<TARGET_FILE:native_smoke_supervisor>"
+            nes-playback
+        )
+        set_tests_properties(native_nes_playback PROPERTIES
+          PASS_REGULAR_EXPRESSION
+            "nes-playback=picker,experimental,oracle,pcm,neutral result=pass"
+          TIMEOUT 180
+          RESOURCE_LOCK native_app
+        )
+        add_test(NAME native_nes_interaction
+          COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-smoke.sh"
+            "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+            "${_lf_nes_fixture_emitter}"
+            "$<TARGET_FILE:native_smoke_supervisor>"
+            nes-interaction
+        )
+        set_tests_properties(native_nes_interaction PROPERTIES
+          PASS_REGULAR_EXPRESSION
+            "nes-interaction=native-cancel,input-release,errors=4,retry,live-audio result=pass"
+          TIMEOUT 180
+          RESOURCE_LOCK native_app
+        )
+        add_test(NAME native_full_screen_nes
+          COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-smoke.sh"
+            "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+            "${_lf_nes_fixture_emitter}"
+            "$<TARGET_FILE:native_smoke_supervisor>"
+            full-screen-nes
+        )
+        set_tests_properties(native_full_screen_nes PROPERTIES
+          PASS_REGULAR_EXPRESSION
+            "full-screen=entered,exited session=preserved guest-advanced=pass result=pass"
+          TIMEOUT 120
+          RESOURCE_LOCK native_app
+        )
+      endif()
+      add_test(NAME native_dmg_save_restart
+        COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-dmg-save-restart.sh"
+          "$<TARGET_FILE:host_tracer>"
+          "${DMG_FIXTURE_PATH}"
+          "${CMAKE_BINARY_DIR}/phase6"
+      )
+      set_tests_properties(native_dmg_save_restart PROPERTIES
+        PASS_REGULAR_EXPRESSION
+          "native_dmg_save_restart: processes=3 headless=no-gui isolated-save-root=pass failure=old-save-preserved shutdown=pass recovery=pass result=pass"
+        TIMEOUT 30
+      )
+      add_test(NAME native_dmg_save_app_restart
+        COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-dmg-save-app-restart.sh"
+          "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+          "${DMG_FIXTURE_PATH}"
+          "${CMAKE_BINARY_DIR}/phase6"
+      )
+      set_tests_properties(native_dmg_save_app_restart PROPERTIES
+        PASS_REGULAR_EXPRESSION
+          "native_dmg_save_app_restart: processes=2 hidden=pass save-recovered=pass result=pass"
+        TIMEOUT 90
+        RESOURCE_LOCK native_app
+      )
+      add_test(NAME native_full_screen_a78
+        COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-smoke.sh"
+          "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+          "${MUHTARI_FIXTURE_PATH}"
+          "$<TARGET_FILE:native_smoke_supervisor>"
+          full-screen-a78
+      )
+      add_test(NAME native_full_screen_dmg
+        COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-smoke.sh"
+          "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+          "${DMG_FIXTURE_PATH}"
+          "$<TARGET_FILE:native_smoke_supervisor>"
+          full-screen-dmg
+      )
+      foreach(_full_screen_test native_full_screen_a78 native_full_screen_dmg)
+        set_tests_properties(${_full_screen_test} PROPERTIES
+          PASS_REGULAR_EXPRESSION
+            "full-screen=entered,exited session=preserved guest-advanced=pass result=pass"
+          TIMEOUT 90
+          RESOURCE_LOCK native_app
+        )
+      endforeach()
+    endif()
+  endif()
 
   add_test(NAME native_smoke_cleanup_controls
     COMMAND /bin/sh
@@ -545,17 +1062,27 @@ if(BUILD_TESTING)
   set_tests_properties(native_open_retry PROPERTIES
     PASS_REGULAR_EXPRESSION
       "native_host_ui: result=pass"
-    TIMEOUT 60
+    # Four serial app journeys allow 14 s for a result and 2 s for exit each.
+    # Keep 26 s beyond that 64 s budget for setup, scheduling, and cleanup.
+    TIMEOUT 90
   )
 
+  set(_native_lifecycle_args
+    "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+    "${MUHTARI_FIXTURE_PATH}"
+  )
+  if(LF_HOST_DUAL_PROFILE)
+    list(APPEND _native_lifecycle_args "${DMG_FIXTURE_PATH}")
+  endif()
   add_test(NAME native_lifecycle
     COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-lifecycle.sh"
-      "$<TARGET_BUNDLE_DIR:installed_macos_host>"
-      "${MUHTARI_FIXTURE_PATH}"
+      ${_native_lifecycle_args}
   )
   set_tests_properties(native_lifecycle PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "native_lifecycle: cases=advance-close,advance-quit,load-error-close result=pass"
-    TIMEOUT 90
+      "native_lifecycle: cases=advance-close,advance-quit,load-error-close,replacement-close,replacement-quit result=pass"
+    # Five sequential native cases each have a 20-second watchdog. Leave room
+    # for all case budgets plus process startup and cleanup diagnostics.
+    TIMEOUT 130
   )
 endif()

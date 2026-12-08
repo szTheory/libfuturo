@@ -2,10 +2,19 @@
 # Native macOS player
 
 The LibFuturo player is a local macOS arm64 app built from the installed
-`libfuturo` package and the `muhtari-ntsc-v1` profile. The native AppKit picker
-opens caller-selected local A78 files; it is the product app's only content
-entry path, with no content-path command-line option. The app does not bundle,
-copy, or log the selected file's contents or private path.
+`libfuturo` package. Its native AppKit picker opens caller-selected local A78 files and DMG cartridges through the `muhtari-ntsc-v1` and `gabbaboy-dmg-v1`
+profiles. The `.a78`, `.gb`, and `.gbc` filters are conveniences; the selected
+profile validates the content. CGB-only content is not supported. The picker
+is the product app's only content entry path, with no content-path command-line
+option. The app does not bundle, copy, or log the selected file's contents or
+private path.
+
+An explicit macOS arm64 opt-in build also carries the experimental NES profile
+from the receipt-bound Nesturbator v0.1.20 package. LibFuturo's exact public
+consumer, generated-cartridge native playback, and local install checks have
+passed. The route remains explicitly experimental because this demonstrates
+the generated test cartridge, not broad title or board compatibility; a
+formal support decision and wider game coverage are separate work.
 
 The window title and accessible title show **No content**, **Opening**, or
 **Ready: _filename_**. Ready appears after the active content's first frame has
@@ -14,10 +23,9 @@ state changes. The Open button, File > Open… menu item, and Command-O shortcut
 share one availability rule; they are disabled during loading, while a picker
 or error sheet is open, and during shutdown.
 
-The minimum content size keeps a 320 × 242 point display viewport and the full
-controller legend plus Open button visible. Its height is 302 points; its
-width is derived from the larger of the display with margins and the measured
-legend width with the existing footer spacing.
+The resizable viewport preserves the selected profile's raster ratio. The
+minimum content size keeps the active display, full controller legend, and
+Open button visible, with width derived from the measured footer legend.
 
 ## Build and launch a local development app
 
@@ -29,17 +37,39 @@ helper:
 ```
 
 The helper builds the product-only app and the focused installed-consumer test
-configuration. The app bundle to launch is
-`build/macos-player/libfuturo_player.app`. Launch it without blocking the
-terminal or taking foreground focus:
+configuration. A successful local `--build` auto-updates the local development
+app at `~/Applications/LibFuturo.app` after all build and bundle checks pass. It
+stages and checks the product-only bundle before replacing the previous copy.
+CI skips this side effect. If the player is running, the install is deferred to avoid
+replacing files under an active app; quit it and rerun `--build` to apply the
+update. Set `LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL=1` to skip the local install.
+The installer's home directory is resolved at runtime; account names and
+absolute home paths are not stored in the repository.
+
+To build and verify the experimental NES candidate, set
+`LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1` for `--build`. Add
+`LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL=1` to run the complete preinstall checks
+without replacing the local app. The NES path pins the v0.1.20 macOS arm64
+library archive and provider receipt by SHA-256 and source commit; it never
+follows a floating latest release. A successful experimental build can update the same local app
+only after its package, consumer, product-boundary, native playback, recovery,
+and A78/DMG regression checks pass.
+
+This local install is an ad-hoc development build for dogfooding, not a public
+release or release-gate evidence. The release workflow still installs only the
+exact gated, signed and notarized artifact. Launch the local app without
+blocking the terminal or taking foreground focus:
 
 ```sh
-open -g "$PWD/build/macos-player/libfuturo_player.app"
+open -g "$HOME/Applications/LibFuturo.app"
 ```
 
-On launch the app presents the native file picker. Select an A78 file there;
-the `.a78` filter is a convenience and the selected file is still validated by
-the bounded reader. Picker cancellation behaves as follows:
+On launch the app presents the native file picker. Select an A78 or DMG file
+there; the file filters are conveniences and the selected file is still
+validated by the bounded reader. CGB-only content shows **Content not
+supported** with the message, “This app supports the selected Atari 7800 and
+DMG profiles. CGB-only content is not supported.” Dismiss it to return to the
+picker and retry. Picker cancellation behaves as follows:
 
 - canceling the initial picker leaves the app idle
 - canceling a replacement picker preserves the active session
@@ -54,27 +84,121 @@ prevent shutdown from finishing.
 
 ## Controls and display
 
-The visible legend maps the two ports as follows:
+When an A78 profile is active, the visible legend maps the two ports as follows:
 
-| Port | Directions | Button 1 |
-| --- | --- | --- |
-| 0 | Arrow keys | Space |
-| 1 | W / A / S / D | F |
+| Player | Directions | Right fire (Button 1) | Left fire (Button 2) |
+| --- | --- | --- | --- |
+| 1 | Arrow keys | Z (Space alias) | X |
+| 2 | W / A / S / D | F | G |
 
-The host recognizes W / A / S / D / F by typed letter and by the matching US
-physical key position, so the letter controls work across keyboard layouts.
-Other keys are consumed by the game view without reaching AppKit's text-input
-handler. Repeated key events are consumed, and held input clears when the view,
-window, or application loses focus. The game view regains keyboard focus after
-the picker or an error sheet closes. Input is sampled immediately before each
-serialized `lf_advance`; a tap shorter than one frame can be missed.
+The visible legend and accessible help identify both fire actions for each
+player. Z is Player 1's primary right-fire key.
 
-The display preserves the profile's 320 × 242 raster ratio, letterboxes when
-needed, and uses nearest-neighbor scaling. Raw INDEX8 output remains separate
-from the RGBA presentation surface. The warm NTSC palette is an emulator
-approximation, not calibrated Atari hardware output. Its provenance and
-required MIT/BSD-3-Clause notices are in
+A78 keyboard controls are available only while an A78 session is active.
+Space remains an equivalent alias for Button 1. Z, X, G, W / A / S / D, and F
+work by typed letter and by the matching US physical key position. If one key
+event matches different controls by those two interpretations, the typed letter
+takes priority. This keeps letter controls usable across keyboard layouts, while
+the US physical positions remain available when the typed character is unmapped.
+The API 7 default maps Button 1 to right fire
+and Button 2 to left fire on both ProLine ports. Other keys are consumed by the game view
+without reaching AppKit's text-input handler. Repeated key events are
+consumed, and held input clears when the view, window, or application loses
+focus. The game view regains keyboard focus after the picker or an error sheet
+closes. Input is sampled immediately before each serialized `lf_advance`; a tap
+shorter than one frame can be missed.
+
+Hold **R** for the console Reset switch. **Game > Reset (⌘R)** sends Reset for
+one normal frame and releases it automatically. The menu command is enabled
+only after content reaches Ready.
+
+**Game > Select** is an accessible native menu item with no keyboard shortcut.
+It is available only while a normal API 7 NTSC session is ready and actively
+advancing; it is disabled while idle, loading, in error, paused, or stopping,
+and is absent from the PAL companion. Selecting it queues one console Select
+pulse for the next successful guest advance. That advance releases Select on
+the following successful advance, and repeated activation while the pulse is
+pending coalesces into the same pulse. Generated-fixture checks confirm the
+guest-visible high/low/high signal; this does not qualify named retail titles
+or physical hardware.
+
+**Game > Pause** stops guest frame scheduling and pauses host audio while
+retaining audio already queued for playback. **Game > Resume** starts from a
+fresh monotonic deadline, so time spent paused is not replayed as a frame burst.
+The menu title and enabled state expose the current host action to assistive
+technology; the command has no keyboard shortcut. This host control is separate
+from the Atari console's guest-visible Pause switch, which this player does not
+currently expose.
+
+The game manuals describe examples for these bindings: in
+[Commando](https://atariage.com/manual_html_page.php?SoftwareID=2166), X fires
+and Z throws a grenade; in
+[Double Dragon](https://atariage.com/manual_html_page.php?SoftwareID=2167), X punches and Z kicks. Space remains an equivalent alias for Player 1 right fire. These are documented actions, not a completed retail-title compatibility test.
+
+The standard LibFuturo application menu provides **Quit LibFuturo (⌘Q)** for a
+normal application exit.
+
+## Experimental NES local route
+
+The opt-in local route uses the exact Nesturbator v0.1.20 macOS arm64 library
+archive, SHA-256
+`a9d148778738d3946b03d9bfbfa3942ec456df709e4ce5c0607d87216994194f`, pinned
+to source commit `939bfbed1c72586fa101959794b60039f31754e8`, together with
+`provider-ntsc-release.json`, SHA-256
+`1cc746f36378156af9a089072b8bf90c4846c04b8f77ac19dea926f0bedd8a66`, and
+profile `nesturbator-ntsc-v1`. The release-bound provider receipt binds the published archive and
+source identity. The embedded provider profile still reports
+`candidate-only` and `release_binding=pending`; the receipt does not establish
+LibFuturo host behavior, formal NES support, or broad title compatibility.
+
+The published release-source workflow run `47748491756` completed successfully
+and reported both asset attestations verified. A local Sigstore verification
+separately verified the archive and receipt; an earlier local attempt could
+not initialize Sigstore. Upstream and local attestation results are recorded separately
+in the [final package-consumer evidence](../.planning/workstreams/macos-player/phases/12-experimental-nes-playback-in-the-macos-player/evidence/nesturbator-v0120-consumer-postreview.json).
+LibFuturo's exact public consumer, native playback path, and local installation
+have now passed their qualification checks. The player remains explicitly
+experimental: this proves the generated test cartridge through the exact
+package, not broad title or board compatibility. Formal support and broader
+game coverage remain a separate project decision.
+
+The profile accepts up to 64 MiB. Its player controls are Arrow keys for
+directions, Z for A, X for B, Return for Start, and Shift for Select. The host
+uses nominal 60/1-Hz presentation pacing; this is a host policy, not cadence
+reported by Nesturbator. NES battery RAM and machine snapshots are not
+persisted by the player, so game-written progress can be lost when the
+session closes. The visible footer identifies the exact experimental profile
+and package and shows `Arrows Move · Z A · X B · Return Start · Shift Select`;
+the complete map is also available to assistive technology. An unreadable file
+gets a read-access message. A cartridge refusal uses generic copy because the
+public status cannot distinguish every malformed image from an unsupported
+board. Resource exhaustion and internal session failures are reported as
+player failures, not unsupported cartridges.
+The app bundles the required upstream notices and no game content. Tests use
+private generated fixtures and do not retain ROM bytes.
+
+When a DMG profile is active, the fixed keys are Arrow keys to move, Z for A,
+X for B, Return for Start, and Shift for Select. The footer shows
+`Arrows Move · Z A · X B · Return Start · Shift Select`; the complete mapping
+is also available to assistive technology. The Atari console Reset and Select
+commands remain available for A78 sessions and are disabled for DMG sessions.
+
+The View menu and standard macOS full-screen action enter and exit full-screen.
+Both profiles keep their current session, controls, audio state, and guest
+progress through those window transitions.
+
+The A78 display preserves its 320 × 242 raster ratio, letterboxes when needed,
+and uses nearest-neighbor scaling. Raw INDEX8 output remains separate from the
+RGBA presentation surface. The warm NTSC palette is an emulator approximation,
+not calibrated Atari hardware output. Its provenance and required
+MIT/BSD-3-Clause notices are in
 [`src/macos-host/MUHTARI-PALETTE-NOTICES.md`](../src/macos-host/MUHTARI-PALETTE-NOTICES.md).
+
+The DMG display preserves its 160 × 144 raster ratio with nearest-neighbor
+scaling and black letterboxing. The player maps raw shade indices 0–3 to its
+fixed host palette `#E0F8D0`, `#88C070`, `#346856`, and `#081820`. Those colors
+are player presentation choices; the SDK reports shade indices rather than
+RGB metadata.
 
 The first partial guest interval runs immediately after load. The schedule
 then targets exactly 39,375,000 / 656,711 frames per second using monotonic
@@ -83,17 +207,54 @@ rather than replayed in a catch-up burst; macOS scheduling does not guarantee
 real-time delivery. Each positive call receives host-owned capacity for up to
 801 PCM samples.
 
-The selected `muhtari-ntsc-v1` profile has no save-media or snapshot support;
-it provides no persistent game saves. The app does not claim support for named
-games or broad retail-game compatibility; the generated diagnostic used by
-automated checks is not a game compatibility qualification.
+The A78 route provides no persistent game saves.
+
+The selected DMG route uses the `gabbaboy-dmg-v1` profile and the
+`gabbaboy-dmg-default` configuration. It stores the cartridge's 8 KiB MBC1
+battery-backed RAM in the user's Application Support folder. Reopening the same
+profile, configuration, and cartridge bytes restores that RAM. The player
+saves it on orderly window close, application quit, or cartridge replacement.
+If another player session has already saved newer progress for the same
+cartridge, a stale session cannot replace that record and is reported as not
+saved.
+Battery RAM is separate from machine snapshots; machine snapshots remain
+unsupported.
+
+Only the generated 8 KiB MBC1 battery fixture is qualified for this save path.
+Generated fixture checks do not establish named-game compatibility or support
+for another platform. A staged same-directory replacement preserves the prior
+save on the tested ordinary write failures; this is not a power-loss durability
+guarantee.
+
+## PAL companion
+
+The API 8 `muhtari-pal-v1` companion is a separate local development app under
+`build/macos-player-pal/host/`. It is not installed into Applications. Its
+320 × 292 display keeps the complete PAL raster visible and uses nearest-neighbor
+scaling.
+
+The supported controls are directional input and Button 1: Arrow keys and Z or
+Space for Player 1; W / A / S / D and F for Player 2. Button 2 and console Reset
+are unsupported; the PAL Game menu has no Reset or Select command, and X, G, and
+R do not send those inputs. **Help > PAL Capabilities…** repeats the companion's limits.
+
+External media import, persistent game saves, and machine snapshots are
+unsupported. The display palette is approximate and uncalibrated; it is not a
+measurement of PAL hardware or CRT output. Automated content evidence is limited
+to the generated diagnostic. It does not establish hardware calibration or
+retail-game compatibility.
 
 ## Audio
 
-The host schedules generated native-endian signed-16 mono PCM at 48 kHz through
-preallocated `AVAudioPlayerNode` buffers. The generated diagnostic is the only
-audio source used by the required smoke. The host does not log or persist PCM
-or caller content; its fixed pool holds audio blocks only for playback. Pool
+The host schedules generated native-endian signed-16 PCM at 48 kHz through
+preallocated `AVAudioPlayerNode` buffers. A78 output is mono and DMG output is
+stereo; the selected profile determines the channel layout. The NES provider
+emits 798 or 799 mono samples per frame. To match the host's nominal 60/1-Hz
+presentation cadence, the NES output linearly resamples each packet to 800 sink
+frames. This keeps the queue from drifting and changes pitch by at most 0.25%
+relative to the provider packet. The generated diagnostics are the only audio
+sources used by the required smoke. The host does not log or persist PCM or
+caller content; its fixed pool holds audio blocks only for playback. Pool
 exhaustion drops a whole newest packet and records the count. Pool size, startup
 prime delay, and observed drop count are measurements rather than latency or
 quality targets.
@@ -105,6 +266,11 @@ same state. Muting changes only the engine mixer's output gain: guest advances,
 PCM generation, buffer scheduling, and retirement continue. The choice belongs
 to the current window/process and carries into newly opened or replacement
 content; a fresh process starts with audio on.
+
+Host Pause suspends the player node's sample-time progression and the audio
+engine without clearing queued PCM. Resume preserves that queue and the current
+mute setting. If the native audio engine or player cannot resume, the session
+stops guest updates and reports a retryable error.
 
 The automated native-output smoke succeeds only after a `.dataPlayedBack`
 completion, a nonzero active system output-node format, and separate checks that
@@ -150,10 +316,11 @@ signing, and notarization readiness without signing, publishing, tagging, or
 installing the app.
 
 This is a local development bundle, not a public release. The bundle is
-ad-hoc signed for local launch; public distribution, Developer ID signing,
-hardened runtime, notarization, and Applications installation in
-`~/Applications` remain pending their release gates. Local evidence is limited
-to macOS arm64, the
+ad-hoc signed for local launch; successful local builds update the maintainer's
+`~/Applications/LibFuturo.app` copy for dogfooding. Public distribution,
+Developer ID signing, hardened runtime, notarization, and installation of the
+exact gated release remain pending their release gates. Local evidence is
+limited to macOS arm64, the
 selected profile, and generated diagnostic content. It does not establish
 audible speaker output, calibrated hardware colors, named-title
 compatibility, support for another platform, browser support, or bounded
