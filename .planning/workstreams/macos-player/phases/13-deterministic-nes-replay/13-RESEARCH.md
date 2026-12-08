@@ -1,7 +1,7 @@
 # Phase 13: Deterministic NES Replay — Research
 
-**Researched:** 2026-12-07  
-**Domain:** C public consumer, CMake/CTest, Objective-C/AppKit installed-player replay  
+**Researched:** 2026-12-07
+**Domain:** C public consumer, CMake/CTest, Objective-C/AppKit installed-player replay
 **Confidence:** HIGH for current repository behavior; MEDIUM for the recommended shared report boundary until its schema is planned
 
 <user_constraints>
@@ -153,25 +153,25 @@ The package verifier's JSON already uses `"schema_version": 1`, reports `"status
 
 ### Polling output instead of asserting a fixed replay
 
-**What goes wrong:** Two runs may eventually find the same output while the input-to-advance sequence differs.  
-**Why:** `advance_until_color` loops up to the frame limit and exits only when the color matches.  
-**How to avoid:** Define a bounded ordered input sequence; assert submitted/sampled buttons, guest advance number, and the expected output after each prescribed advance. Preserve the consumer's independent fixture oracle.  
+**What goes wrong:** Two runs may eventually find the same output while the input-to-advance sequence differs.
+**Why:** `advance_until_color` loops up to the frame limit and exits only when the color matches.
+**How to avoid:** Define a bounded ordered input sequence; assert submitted/sampled buttons, guest advance number, and the expected output after each prescribed advance. Preserve the consumer's independent fixture oracle.
 **Warning signs:** The app path waits for a color or presentation count without asserting the same script step and guest sequence.
 
 ### Treating separate checks as one proof
 
-**What goes wrong:** A passing public C consumer gets reported as proof that scripted input reached the installed app.  
-**Why:** The relocated package script and AppKit smoke currently produce different evidence.  
+**What goes wrong:** A passing public C consumer gets reported as proof that scripted input reached the installed app.
+**Why:** The relocated package script and AppKit smoke currently produce different evidence.
 **How to avoid:** Report consumer and app verdicts as distinct fields, then calculate overall replay pass only when both pass and their fixture/script identities agree.
 
 ### Leaking local content or treating a build-tree app as the installed consumer
 
-**What goes wrong:** The app test may include an absolute temporary path or accidentally resolve a dependency from the checkout/build tree.  
+**What goes wrong:** The app test may include an absolute temporary path or accidentally resolve a dependency from the checkout/build tree.
 **How to avoid:** Preserve the current private-path sentinel checks, use task-owned scratch, and retain the relocated consumer's `sandbox-exec` denial of checkout/build/original staging paths. Do not change shared path permissions.
 
 ### Overstating presentation or compatibility
 
-**What goes wrong:** App-layer output or a generated fixture becomes a broad NES/title-compatibility claim.  
+**What goes wrong:** App-layer output or a generated fixture becomes a broad NES/title-compatibility claim.
 **How to avoid:** Use only generated NROM content, name the exact package/profile, and describe the app capture as app-render evidence. System capture, broad title compatibility and input-to-photon claims are outside this phase.
 
 ## Code Examples
@@ -283,5 +283,5 @@ Security enforcement is enabled in `.planning/config.json`. There is no authenti
 - Architecture: HIGH — consumer, session, app smoke and reporting seams were read directly.
 - Pitfalls: HIGH — gaps are grounded in present test behavior; report-level design is discretionary and remains to be planned.
 
-**Research date:** 2026-12-07  
+**Research date:** 2026-12-07
 **Valid until:** 2027-01-06 for repository architecture; toolchain versions are host observations and should be re-read before native execution.
