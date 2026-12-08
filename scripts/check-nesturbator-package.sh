@@ -5,7 +5,7 @@ usage() {
   cat <<'USAGE'
 Usage:
   scripts/check-nesturbator-package.sh --smoke
-  scripts/check-nesturbator-package.sh --verify [--evidence PATH]
+  scripts/check-nesturbator-package.sh --verify [--evidence PATH] [--replay-context PATH]
 
 Builds the exact Nesturbator v0.1.20 macOS arm64 release package, installs
 LibFuturo, moves the prefix, and verifies a public consumer without repository,
@@ -16,6 +16,9 @@ USAGE
 
 MODE=
 EVIDENCE_PATH=
+REPLAY_CONTEXT_PATH=
+REPLAY_ARGUMENTS_PATH=
+REPLAY_OUTPUT_PATH=
 while (($#)); do
   case "$1" in
     --smoke|--verify)
@@ -26,6 +29,11 @@ while (($#)); do
     --evidence)
       [[ $# -ge 2 && -z "$EVIDENCE_PATH" ]] || { usage >&2; exit 2; }
       EVIDENCE_PATH=$2
+      shift 2
+      ;;
+    --replay-context)
+      [[ $# -ge 2 && -z "$REPLAY_CONTEXT_PATH" ]] || { usage >&2; exit 2; }
+      REPLAY_CONTEXT_PATH=$2
       shift 2
       ;;
     -h|--help)
@@ -43,10 +51,17 @@ done
   printf '%s\n' '--evidence requires --verify' >&2
   exit 2
 }
+[[ -z "$REPLAY_CONTEXT_PATH" || ( "$MODE" == verify && -n "$EVIDENCE_PATH" ) ]] || {
+  printf '%s\n' '--replay-context requires --verify and --evidence' >&2
+  exit 2
+}
 
 ROOT_DIR=$(cd "$(dirname "$0")/.." && pwd -P)
 if [[ -n "$EVIDENCE_PATH" && "$EVIDENCE_PATH" != /* ]]; then
   EVIDENCE_PATH="$ROOT_DIR/$EVIDENCE_PATH"
+fi
+if [[ -n "$REPLAY_CONTEXT_PATH" && "$REPLAY_CONTEXT_PATH" != /* ]]; then
+  REPLAY_CONTEXT_PATH="$ROOT_DIR/$REPLAY_CONTEXT_PATH"
 fi
 resolve_evidence_path() {
   python3 - "$ROOT_DIR" "$1" <<'PY'
@@ -124,6 +139,9 @@ RECEIPT_PARTIAL="$SCRATCH/$EXPECTED_RECEIPT.partial"
 RECEIPT_PATH="$SCRATCH/$EXPECTED_RECEIPT"
 PROFILE_PATH="$SCRATCH/path-isolation.sb"
 REPORT_PATH="$SCRATCH/report.txt"
+REPORT_TMP="$REPORT_PATH"
+REPLAY_ARGUMENTS_PATH="$SCRATCH/consumer-replay-arguments.txt"
+REPLAY_OUTPUT_PATH="$SCRATCH/consumer-replay.log"
 KEEP_SCRATCH=0
 EVIDENCE_TEMP=
 RUN_READY=0
@@ -961,6 +979,8 @@ PY
   LIBFUTURO_PROFILE_LINE="$profile_line" \
   LIBFUTURO_MEDIA_LINE="$media_line" \
   LIBFUTURO_FRAME_LINE="$frame_line" \
+  LIBFUTURO_REPLAY_CONTEXT_PATH="$REPLAY_CONTEXT_PATH" \
+  LIBFUTURO_REPLAY_OUTPUT_PATH="$REPLAY_OUTPUT_PATH" \
   LIBFUTURO_CMAKE_VERSION="$cmake_version" \
   LIBFUTURO_COMPILER_VERSION="$compiler_version" \
   LIBFUTURO_SDK_VERSION="$sdk_version" \
@@ -977,6 +997,46 @@ PY
   LIBFUTURO_ELAPSED_SECONDS="$elapsed_seconds" \
   LIBFUTURO_REPORT_PATH="$REPORT_PATH" \
   write_verified_evidence
+}
+
+prepare_consumer_replay_arguments() {
+  [[ -n "$REPLAY_CONTEXT_PATH" ]] || return 0
+  if ! python3 - "$ROOT_DIR/tests/installed-macos-host/replay_evidence.py" \
+      "$REPLAY_CONTEXT_PATH" "$REPLAY_ARGUMENTS_PATH" >/dev/null <<'PY'
+import importlib.util, sys
+helper_path, context_path, arguments_path = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("replay_evidence", helper_path)
+helper = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(helper)
+context = helper.read_replay_context(context_path)
+if not context["run_id"].startswith("consumer:"):
+    raise SystemExit("consumer replay context has the wrong boundary identity")
+helper.write_consumer_arguments(context_path, arguments_path)
+print(context["run_id"])
+PY
+  then
+    printf 'nesturbator exact package: replay context refused before package verification\n' >&2
+    return 1
+  fi
+}
+
+run_consumer_replay() {
+  [[ -n "$REPLAY_CONTEXT_PATH" ]] || return 0
+  local -a replay_arguments=()
+  local argument
+  while IFS= read -r argument || [[ -n "$argument" ]]; do
+    [[ -n "$argument" ]] || {
+      printf 'nesturbator exact package: replay argument file contains an empty token\n' >&2
+      return 1
+    }
+    replay_arguments+=("$argument")
+  done < "$REPLAY_ARGUMENTS_PATH"
+  [[ ${#replay_arguments[@]} -ge 17 ]] || {
+    printf 'nesturbator exact package: replay argument file is incomplete\n' >&2
+    return 1
+  }
+  run_isolated_stage consumer-replay 60 \
+    "$CONSUMER_BUILD/nesturbator_package_consumer" "${replay_arguments[@]}"
 }
 
 verify_missing_refusal_blocks_evidence() {
@@ -1003,7 +1063,7 @@ verify_missing_refusal_blocks_evidence() {
 write_verified_evidence() {
   local writer="$SCRATCH/evidence-writer.py"
   cat > "$writer" <<'PY'
-import json, os, pathlib, re
+import importlib.util, json, os, pathlib, re, sys
 
 destination = pathlib.Path(os.environ["LIBFUTURO_EVIDENCE_PATH"])
 temporary = pathlib.Path(os.environ["LIBFUTURO_EVIDENCE_TEMP"])
@@ -1220,6 +1280,55 @@ evidence = {
     },
     "duration_seconds": int(os.environ["LIBFUTURO_ELAPSED_SECONDS"]),
 }
+if os.environ.get("LIBFUTURO_REPLAY_CONTEXT_PATH"):
+    helper_path = root / "tests/installed-macos-host/replay_evidence.py"
+    spec = importlib.util.spec_from_file_location("replay_evidence", helper_path)
+    helper = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(helper)
+    context = helper.read_replay_context(os.environ["LIBFUTURO_REPLAY_CONTEXT_PATH"])
+    replay_log = pathlib.Path(os.environ["LIBFUTURO_REPLAY_OUTPUT_PATH"])
+    lines = [line.split("nesturbator_replay_result: ", 1)[1]
+             for line in replay_log.read_text().splitlines()
+             if line.startswith("nesturbator_replay_result: ")]
+    if len(lines) != 1:
+        raise SystemExit("fixed guest replay result missing or duplicated")
+    payload = json.loads(lines[0])
+    if set(payload) != {
+        "run_id", "scenario_sha256", "fixture", "profile_id", "core_build_id",
+        "video_format", "audio_format", "checkpoints",
+    }:
+        raise SystemExit("fixed guest replay fields differ from the allowlist")
+    replay = {
+        "status": "fixed-guest-replay-pass",
+        **payload,
+        "isolation": {
+            "checkout": "denied", "build": "denied",
+            "original_stage": "absent", "moved_prefix": "used",
+            "replay_stage": "passed",
+        },
+    }
+    if payload.get("run_id") != context["run_id"] or \
+       payload.get("scenario_sha256") != context["scenario_sha256"]:
+        raise SystemExit("fixed guest replay identity differs from its private context")
+    replay_stage = report.get("isolation_stage", "")
+    if replay_stage != (
+        "consumer-replay checked_paths=checkout,build,staging "
+        "availability=unavailable,unavailable,unavailable result=passed"
+    ):
+        raise SystemExit("fixed guest replay isolation stage did not pass")
+    evidence["consumer"]["replay"] = replay
+    expected_release = {
+        "package_asset_sha256": "a9d148778738d3946b03d9bfbfa3942ec456df709e4ce5c0607d87216994194f",
+        "receipt_sha256": "1cc746f36378156af9a089072b8bf90c4846c04b8f77ac19dea926f0bedd8a66",
+        "release_tag": "v0.1.20",
+        "core_build_id": "nesturbator-939bfbed1c72586fa101959794b60039f31754e8",
+        "profile_id": "nesturbator-ntsc-v1",
+    }
+    if helper.consumer_boundary_from_evidence(
+        evidence, "0" * 64, context["run_id"], expected_release,
+        context["scenario"],
+    ) is None:
+        raise SystemExit("fixed guest replay observations do not match the validated scenario")
 destination.parent.mkdir(parents=True, exist_ok=True)
 if destination.exists() or destination.is_symlink():
     raise SystemExit("evidence destination already exists")
@@ -1233,6 +1342,10 @@ PY
   verify_missing_refusal_blocks_evidence "$writer"
   python3 "$writer"
 }
+
+if [[ -n "$REPLAY_CONTEXT_PATH" ]] && ! prepare_consumer_replay_arguments; then
+  exit 2
+fi
 
 started=$(date +%s)
 lf_acquire_nesturbator_asset download "$EXPECTED_URL" "$ARCHIVE_PARTIAL" "$EXPECTED_ARCHIVE_BYTES" archive
@@ -1381,6 +1494,7 @@ if [[ "$MODE" == verify ]]; then
   verify_refusals
   verify_attestation_policy_controls
   verify_attestation
+  run_consumer_replay
   write_evidence
 fi
 RUN_READY=1

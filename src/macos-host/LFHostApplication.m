@@ -132,8 +132,12 @@ static const char *lf_test_result_marker(void);
 
 #if defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_EXPERIMENTAL_NES)
 static BOOL lf_nes_replay_number_is_integer(NSNumber *number) {
-  return number != nil &&
-      CFGetTypeID((__bridge CFTypeRef)number) != CFBooleanGetTypeID();
+  if (number == nil ||
+      CFGetTypeID((__bridge CFTypeRef)number) == CFBooleanGetTypeID()) {
+    return NO;
+  }
+  return CFGetTypeID((__bridge CFTypeRef)number) != CFNumberGetTypeID() ||
+      !CFNumberIsFloatType((__bridge CFNumberRef)number);
 }
 
 static NSString *lf_nes_replay_sha256(NSData *bytes) {
@@ -182,13 +186,25 @@ static BOOL lf_nes_replay_context_is_valid(NSDictionary *context) {
           isEqualToSet:[NSSet setWithArray:scenarioKeys]] ||
       !lf_nes_replay_number_is_integer(scenario[@"schema_version"]) ||
       [scenario[@"schema_version"] integerValue] != 1 ||
-      ![scenario[@"scenario_id"] isEqualToString:
-          @"nes-generated-nrom-a-button"] ||
+      ![scenario[@"scenario_id"] isKindOfClass:[NSString class]] ||
+      ![scenario[@"profile_id"] isKindOfClass:[NSString class]] ||
       ![scenario[@"profile_id"] isEqualToString:@"nesturbator-ntsc-v1"]) {
+    return NO;
+  }
+  NSString *scenarioID = scenario[@"scenario_id"];
+  if (scenarioID.length == 0U || scenarioID.length > 64U) {
+    return NO;
+  }
+  NSCharacterSet *invalidScenarioID =
+      [[NSCharacterSet characterSetWithCharactersInString:
+          @"abcdefghijklmnopqrstuvwxyz0123456789-"] invertedSet];
+  if ([scenarioID rangeOfCharacterFromSet:invalidScenarioID].location != NSNotFound) {
     return NO;
   }
   NSDictionary *fixture = scenario[@"fixture"];
   if (![fixture isKindOfClass:[NSDictionary class]] ||
+      ![fixture[@"id"] isKindOfClass:[NSString class]] ||
+      ![fixture[@"sha256"] isKindOfClass:[NSString class]] ||
       ![fixture[@"id"] isEqualToString:@"generated-project-nrom"] ||
       !lf_nes_replay_number_is_integer(fixture[@"bytes"]) ||
       [fixture[@"bytes"] unsignedIntegerValue] != 24592U ||
@@ -199,20 +215,50 @@ static BOOL lf_nes_replay_context_is_valid(NSDictionary *context) {
     return NO;
   }
   NSArray *steps = scenario[@"steps"];
-  NSArray *expectedSteps = @[
-    @{@"through_advance": @8, @"buttons": @0,
-      @"expected": @{@"rgb": @[@186, @49, @0], @"pcm_capacity": @799,
-                      @"pcm_produced": @[@798, @799], @"pcm_signal": @"silence"}},
-    @{@"through_advance": @16, @"buttons": @1,
-      @"expected": @{@"rgb": @[@105, @10, @0], @"pcm_capacity": @799,
-                      @"pcm_produced": @[@798, @799], @"pcm_signal": @"silence"}},
-    @{@"through_advance": @24, @"buttons": @0,
-      @"expected": @{@"rgb": @[@186, @49, @0], @"pcm_capacity": @799,
-                      @"pcm_produced": @[@798, @799], @"pcm_signal": @"silence"}},
-  ];
-  if (![steps isKindOfClass:[NSArray class]] ||
-      ![steps isEqualToArray:expectedSteps]) {
+  if (![steps isKindOfClass:[NSArray class]] || steps.count == 0U ||
+      steps.count > 16U) {
     return NO;
+  }
+  uint64_t previousAdvance = 0U;
+  for (NSDictionary *step in steps) {
+    if (![step isKindOfClass:[NSDictionary class]] ||
+        ![[NSSet setWithArray:step.allKeys] isEqualToSet:
+            [NSSet setWithArray:@[@"through_advance", @"buttons", @"expected"]]]) {
+      return NO;
+    }
+    NSNumber *advance = step[@"through_advance"];
+    NSNumber *buttons = step[@"buttons"];
+    NSDictionary *expected = step[@"expected"];
+    if (!lf_nes_replay_number_is_integer(advance) ||
+        !lf_nes_replay_number_is_integer(buttons) ||
+        advance.unsignedLongLongValue <= previousAdvance ||
+        advance.unsignedLongLongValue > 120U ||
+        buttons.unsignedLongLongValue > 1U ||
+        ![expected isKindOfClass:[NSDictionary class]] ||
+        ![[NSSet setWithArray:expected.allKeys] isEqualToSet:
+            [NSSet setWithArray:@[@"rgb", @"pcm_capacity", @"pcm_produced",
+                                  @"pcm_signal"]]]) {
+      return NO;
+    }
+    NSArray *rgb = expected[@"rgb"];
+    NSArray *pcm = expected[@"pcm_produced"];
+    if (![rgb isKindOfClass:[NSArray class]] || rgb.count != 3U ||
+        ![pcm isKindOfClass:[NSArray class]] ||
+        ![pcm isEqualToArray:@[@798, @799]] ||
+        !lf_nes_replay_number_is_integer(expected[@"pcm_capacity"]) ||
+        [expected[@"pcm_capacity"] unsignedLongLongValue] != 799U ||
+        ![expected[@"pcm_signal"] isKindOfClass:[NSString class]] ||
+        ![expected[@"pcm_signal"] isEqualToString:@"silence"]) {
+      return NO;
+    }
+    for (NSNumber *component in rgb) {
+      if (![component isKindOfClass:[NSNumber class]] ||
+          !lf_nes_replay_number_is_integer(component) ||
+          component.unsignedLongLongValue > 255U) {
+        return NO;
+      }
+    }
+    previousAdvance = advance.unsignedLongLongValue;
   }
   NSData *canonical = [NSJSONSerialization dataWithJSONObject:scenario
                                                        options:NSJSONWritingSortedKeys
@@ -288,11 +334,15 @@ static NSDictionary *lf_nes_replay_checkpoint_record(
     LFHostFrame *frame, NSData *audioSamples, NSUInteger capacity,
     NSUInteger advance, uint32_t buttons, NSDictionary *expected) {
   NSArray *rgbExpected = expected[@"rgb"];
+  NSArray *pcmExpected = expected[@"pcm_produced"];
   const NSUInteger pixelCount = 256U * 240U;
   NSData *rgb = frame.rawIndices;
   if (frame == nil || ![rgbExpected isKindOfClass:[NSArray class]] ||
       rgbExpected.count != 3U || rgb.length != pixelCount * 3U ||
-      capacity != 799U || audioSamples == nil ||
+      capacity != 799U ||
+      [expected[@"pcm_capacity"] unsignedIntegerValue] != capacity ||
+      ![pcmExpected containsObject:@(frame.audioProducedSamples)] ||
+      audioSamples == nil ||
       (frame.audioProducedSamples != 798U &&
        frame.audioProducedSamples != 799U) ||
       audioSamples.length != frame.audioProducedSamples * sizeof(int16_t)) {
@@ -315,8 +365,9 @@ static NSDictionary *lf_nes_replay_checkpoint_record(
       return nil;
     }
   }
+  NSArray *observedRGB = @[@(pixels[0]), @(pixels[1]), @(pixels[2])];
   return @{@"advance" : @(advance), @"buttons" : @(buttons),
-           @"rgb" : rgbExpected, @"pcm_count" : @(frame.audioProducedSamples),
+           @"rgb" : observedRGB, @"pcm_count" : @(frame.audioProducedSamples),
            @"pcm_signal" : @"silence"};
 }
 #endif
@@ -5265,19 +5316,34 @@ cleanup:
               observedSelf->_testNESReplayFailed = YES;
             }
             switch (event) {
-              case LFHostSessionEventAdvanceStarted:
+              case LFHostSessionEventAdvanceStarted: {
                 if (observedSelf->_testNESReplayEventStage != 0U) {
                   observedSelf->_testNESReplayFailed = YES;
                 }
                 ordinal = ++observedSelf->_testNESReplayAdvanceOrdinal;
-                expectedButtons = ordinal <= 8U ? 0U :
-                    ordinal <= 16U ? UINT32_C(0x0001) : 0U;
+                NSArray *steps = observedSelf->_testNESReplayScenario[@"steps"];
+                NSDictionary *scheduledStep = nil;
+                for (NSDictionary *candidate in steps) {
+                  NSNumber *through = candidate[@"through_advance"];
+                  if (ordinal <= through.unsignedLongLongValue) {
+                    scheduledStep = candidate;
+                    break;
+                  }
+                }
+                if (scheduledStep == nil) {
+                  observedSelf->_testNESReplayFailed = YES;
+                  expectedButtons = 0U;
+                } else {
+                  expectedButtons =
+                      [scheduledStep[@"buttons"] unsignedIntValue];
+                }
                 observedSelf->_testNESReplayExpectedButtons = expectedButtons;
                 observedSelf->_testNESReplayEventStage = 1U;
                 if (replaySession != nil) {
                   [replaySession setInputButtons:expectedButtons];
                 }
                 break;
+              }
               case LFHostSessionEventInputSampled:
                 if (observedSelf->_testNESReplayEventStage != 1U ||
                     inputButtons !=
@@ -5316,12 +5382,17 @@ cleanup:
                     observedSelf->_testNESReplayFailed = YES;
                   }
                 }
-                if (ordinal == 8U || ordinal == 16U || ordinal == 24U) {
-                  const NSUInteger checkpointIndex = ordinal / 8U - 1U;
-                  NSArray *steps = observedSelf->_testNESReplayScenario[@"steps"];
-                  NSDictionary *step = checkpointIndex < steps.count
-                      ? steps[checkpointIndex]
-                      : nil;
+                NSArray *steps = observedSelf->_testNESReplayScenario[@"steps"];
+                NSUInteger checkpointIndex = NSNotFound;
+                for (NSUInteger index = 0U; index < steps.count; ++index) {
+                  if ([steps[index][@"through_advance"] unsignedLongLongValue] ==
+                      ordinal) {
+                    checkpointIndex = index;
+                    break;
+                  }
+                }
+                if (checkpointIndex != NSNotFound) {
+                  NSDictionary *step = steps[checkpointIndex];
                   NSDictionary *record = lf_nes_replay_checkpoint_record(
                       frame, audioSamples, capacity, ordinal, expectedButtons,
                       step[@"expected"]);
@@ -5334,14 +5405,18 @@ cleanup:
                   }
                 }
                 observedSelf->_testNESReplayEventStage = 0U;
-                if (ordinal >= 24U &&
-                    observedSelf->_testNESReplayCheckpoints.count != 3U) {
+                const NSUInteger finalAdvance =
+                    [steps.lastObject[@"through_advance"] unsignedIntegerValue];
+                if (ordinal > finalAdvance ||
+                    (ordinal == finalAdvance &&
+                     observedSelf->_testNESReplayCheckpoints.count != steps.count)) {
                   observedSelf->_testNESReplayFailed = YES;
                 }
                 checkpointSnapshot =
                     [observedSelf->_testNESReplayCheckpoints copy];
                 generation = observedSelf->_testNESReplayGeneration;
-                if (ordinal >= 24U && checkpointSnapshot.count == 3U &&
+                if (ordinal == finalAdvance &&
+                    checkpointSnapshot.count == steps.count &&
                     !observedSelf->_testNESReplayFailed) {
                   observedSelf->_testNESReplayCompleted = YES;
                   observations = @{
@@ -5415,8 +5490,9 @@ cleanup:
               }
               lf_test_nes_replay_result = [NSString
                   stringWithFormat:@"nes-replay-result: %@\n", serialized];
-              lf_append_test_progress(
-                  @"nes-replay: checkpoints=3 ordered-events=pass\n");
+              lf_append_test_progress([NSString
+                  stringWithFormat:@"nes-replay: checkpoints=%lu ordered-events=pass\n",
+                      (unsigned long)checkpointSnapshot.count]);
               lf_append_test_progress([NSString
                   stringWithFormat:@"nes-replay: profile=%@ core=%@\n",
                                        mainSelf->_testNESReplayProfileID,

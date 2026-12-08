@@ -2,7 +2,14 @@
 """Regression checks for the versioned installed-app replay report."""
 
 from copy import deepcopy
+import json
+import os
 from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -21,20 +28,39 @@ APP_RUN_ID = "app:unit-001"
 DEFAULT = object()
 
 
-def consumer_boundary(run_id=CONSUMER_RUN_ID):
-    definition = replay_evidence.default_definition()
+ISOLATION = {
+    "checkout": "denied", "build": "denied", "original_stage": "absent",
+    "moved_prefix": "used", "replay_stage": "passed",
+}
+
+
+def consumer_boundary(run_id=CONSUMER_RUN_ID, definition=None):
+    definition = replay_evidence.default_definition() if definition is None else definition
     return {
         "run_id": run_id,
-        "proof": "package-oracle",
+        "proof": "fixed-guest-replay",
         "status": "pass",
+        "package_verification": "exact-package-moved-consumer-pass",
+        "isolation": deepcopy(ISOLATION),
         "observations": {
+            "scenario_sha256": replay_evidence.scenario_sha256(definition),
             "fixture_id": definition["fixture"]["id"],
             "fixture_bytes": definition["fixture"]["bytes"],
             "fixture_sha256": definition["fixture"]["sha256"],
             "profile_id": definition["profile_id"],
+            "core_build_id": RELEASE["core_build_id"],
             "video_format": "rgb24",
             "audio_format": "pcm_s16le",
-            "checkpoints": ["relocated-package-oracle"],
+            "checkpoints": [
+                {
+                    "advance": step["through_advance"],
+                    "buttons": step["buttons"],
+                    "rgb": step["expected"]["rgb"],
+                    "pcm_count": 798,
+                    "pcm_signal": "silence",
+                }
+                for step in definition["steps"]
+            ],
         },
         "artifact": {
             "evidence_sha256": "c" * 64,
@@ -45,8 +71,8 @@ def consumer_boundary(run_id=CONSUMER_RUN_ID):
 
 
 def app_boundary(bundle_id=replay_evidence.TEST_APP_BUNDLE_ID,
-                 run_id=APP_RUN_ID):
-    definition = replay_evidence.default_definition()
+                 run_id=APP_RUN_ID, definition=None):
+    definition = replay_evidence.default_definition() if definition is None else definition
     return {
         "run_id": run_id,
         "proof": "nes-replay",
@@ -81,12 +107,14 @@ def app_boundary(bundle_id=replay_evidence.TEST_APP_BUNDLE_ID,
     }
 
 
-def make_report(consumer=DEFAULT, app=DEFAULT, failure_stage=None):
+def make_report(consumer=DEFAULT, app=DEFAULT, failure_stage=None, definition=None):
+    definition = replay_evidence.default_definition() if definition is None else definition
     if consumer is DEFAULT:
-        consumer = consumer_boundary()
+        consumer = consumer_boundary(definition=definition)
     if app is DEFAULT:
-        app = app_boundary()
+        app = app_boundary(definition=definition)
     return replay_evidence.prepare_replay(
+        definition=definition,
         release=deepcopy(RELEASE),
         consumer=consumer,
         app=app,
@@ -97,6 +125,8 @@ def make_report(consumer=DEFAULT, app=DEFAULT, failure_stage=None):
 
 
 def consumer_evidence_record():
+    definition = replay_evidence.default_definition()
+    boundary = consumer_boundary()
     return {
         "schema_version": 1,
         "status": "exact-package-moved-consumer-pass",
@@ -129,8 +159,43 @@ def consumer_evidence_record():
                 "audio_oracle=silence result=pass"
             ),
             "executable_sha256": "d" * 64,
+            "replay": {
+                "status": "fixed-guest-replay-pass",
+                "run_id": CONSUMER_RUN_ID,
+                "scenario_sha256": replay_evidence.scenario_sha256(definition),
+                "fixture": deepcopy(definition["fixture"]),
+                "profile_id": definition["profile_id"],
+                "core_build_id": RELEASE["core_build_id"],
+                "video_format": "rgb24",
+                "audio_format": "pcm_s16le",
+                "checkpoints": deepcopy(boundary["observations"]["checkpoints"]),
+                "isolation": deepcopy(ISOLATION),
+            },
         },
     }
+
+
+def scenario_with_steps(count):
+    definition = replay_evidence.default_definition()
+    template = definition["steps"][0]
+    definition["steps"] = []
+    for index in range(count):
+        step = deepcopy(template)
+        step["through_advance"] = index + 1
+        step["buttons"] = index % 2
+        definition["steps"].append(step)
+    return definition
+
+
+def report_for(definition, consumer_id, app_id):
+    return replay_evidence.prepare_replay(
+        definition=definition,
+        release=deepcopy(RELEASE),
+        consumer=consumer_boundary(consumer_id, definition),
+        app=app_boundary(run_id=app_id, definition=definition),
+        expected_consumer_run_id=consumer_id,
+        expected_app_run_id=app_id,
+    )
 
 
 class ReplayEvidenceContractTests(unittest.TestCase):
@@ -155,7 +220,7 @@ class ReplayEvidenceContractTests(unittest.TestCase):
         )
         self.assertEqual(RELEASE, release)
         self.assertEqual("pass", boundary["status"])
-        self.assertEqual("package-oracle", boundary["proof"])
+        self.assertEqual("fixed-guest-replay", boundary["proof"])
         self.assertTrue(
             replay_evidence._boundary_valid(
                 boundary, "consumer", replay_evidence.default_definition(), RELEASE
@@ -181,7 +246,8 @@ class ReplayEvidenceContractTests(unittest.TestCase):
         self.assert_report_fails_closed(app=None)
 
     def test_missing_required_consumer_evidence_is_rejected(self):
-        for field in ("proof", "status", "observations", "artifact"):
+        for field in ("proof", "status", "observations", "artifact",
+                      "package_verification", "isolation"):
             with self.subTest(field=field):
                 boundary = consumer_boundary()
                 boundary.pop(field)
@@ -297,6 +363,165 @@ class ReplayEvidenceContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "report-version"):
             replay_evidence.validate_report(report)
 
+    def test_scenario_byte_limit_is_inclusive_and_rejects_the_next_byte(self):
+        payload = replay_evidence.canonical_json_bytes(
+            replay_evidence.default_definition()
+        )
+        self.assertLess(len(payload), replay_evidence.MAX_SCENARIO_BYTES)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "scenario.json"
+            path.write_bytes(payload + b" " * (replay_evidence.MAX_SCENARIO_BYTES - len(payload)))
+            self.assertEqual(
+                replay_evidence.default_definition(), replay_evidence.load_definition(path)
+            )
+            path.write_bytes(path.read_bytes() + b" ")
+            with self.assertRaisesRegex(ValueError, "scenario-file-type-or-size|scenario-too-large"):
+                replay_evidence.load_definition(path)
+
+    def test_scenario_step_count_bounds_are_inclusive(self):
+        for count in (1, 16):
+            with self.subTest(count=count):
+                replay_evidence.validate_definition(scenario_with_steps(count))
+        for count in (0, 17):
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "scenario-steps"):
+                replay_evidence.validate_definition(scenario_with_steps(count))
+
+    def test_scenario_advance_bounds_and_order_are_exact(self):
+        for advance in (1, 120):
+            definition = scenario_with_steps(1)
+            definition["steps"][0]["through_advance"] = advance
+            replay_evidence.validate_definition(definition)
+        for advance in (0, 121):
+            definition = scenario_with_steps(1)
+            definition["steps"][0]["through_advance"] = advance
+            with self.subTest(advance=advance), self.assertRaisesRegex(ValueError, "scenario-advance"):
+                replay_evidence.validate_definition(definition)
+        definition = scenario_with_steps(2)
+        definition["steps"][1]["through_advance"] = definition["steps"][0]["through_advance"]
+        with self.assertRaisesRegex(ValueError, "scenario-advance"):
+            replay_evidence.validate_definition(definition)
+
+    def test_rgb_bounds_and_integer_input_masks_are_exact(self):
+        for component in (0, 255):
+            definition = scenario_with_steps(1)
+            definition["steps"][0]["expected"]["rgb"] = [component] * 3
+            replay_evidence.validate_definition(definition)
+        for component in (-1, 256):
+            definition = scenario_with_steps(1)
+            definition["steps"][0]["expected"]["rgb"] = [component, 0, 0]
+            with self.subTest(component=component), self.assertRaisesRegex(ValueError, "scenario-output"):
+                replay_evidence.validate_definition(definition)
+
+        for buttons in (0, 1):
+            definition = scenario_with_steps(1)
+            definition["steps"][0]["buttons"] = buttons
+            replay_evidence.validate_definition(definition)
+        for buttons in ("0", True, 0.5, -1, 2, 2**64):
+            definition = scenario_with_steps(1)
+            definition["steps"][0]["buttons"] = buttons
+            with self.subTest(buttons=buttons), self.assertRaisesRegex(ValueError, "scenario-buttons"):
+                replay_evidence.validate_definition(definition)
+
+    def test_scenario_reader_rejects_duplicate_and_overflowing_json_numbers(self):
+        default = replay_evidence.canonical_json_bytes(replay_evidence.default_definition())
+        duplicate = default.replace(b'"buttons":0', b'"buttons":0,"buttons":1', 1)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "scenario.json"
+            path.write_bytes(duplicate)
+            with self.assertRaisesRegex(ValueError, "scenario-duplicate-key"):
+                replay_evidence.load_definition(path)
+            too_wide = default.replace(b'"buttons":0', b'"buttons":18446744073709551615', 1)
+            path.write_bytes(too_wide)
+            with self.assertRaisesRegex(ValueError, "scenario-buttons"):
+                replay_evidence.load_definition(path)
+            overflow = default.replace(b'"buttons":0', b'"buttons":999999999999999999999', 1)
+            path.write_bytes(overflow)
+            with self.assertRaisesRegex(ValueError, "scenario-number-overflow"):
+                replay_evidence.load_definition(path)
+
+    def test_scenario_reader_rejects_symlink_and_nonregular_inputs(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target.json"
+            target.write_bytes(replay_evidence.canonical_json_bytes(
+                replay_evidence.default_definition()
+            ))
+            link = root / "scenario-link.json"
+            link.symlink_to(target)
+            with self.assertRaises(OSError):
+                replay_evidence.load_definition(link)
+            with self.assertRaisesRegex(ValueError, "scenario-file-type-or-size"):
+                replay_evidence.load_definition(root)
+
+    def test_consumer_arguments_are_primitive_tokens_from_the_canonical_context(self):
+        definition = replay_evidence.default_definition()
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            context = root / "consumer-context.json"
+            arguments = root / "consumer-arguments.txt"
+            replay_evidence.write_replay_context_for_definition(
+                context, CONSUMER_RUN_ID, definition
+            )
+            replay_evidence.write_consumer_arguments(context, arguments)
+            tokens = arguments.read_text(encoding="ascii").splitlines()
+            self.assertEqual(9 + 8 * len(definition["steps"]), len(tokens))
+            self.assertEqual("--replay", tokens[0])
+            self.assertEqual(CONSUMER_RUN_ID, tokens[1])
+            self.assertEqual(replay_evidence.scenario_sha256(definition), tokens[2])
+            self.assertTrue(all("/" not in token and " " not in token for token in tokens))
+
+    def test_durations_and_scenario_identity_can_vary_in_the_same_profile(self):
+        definition = scenario_with_steps(3)
+        definition["scenario_id"] = "repeat-at-10-20-30"
+        definition["steps"][0]["through_advance"] = 10
+        definition["steps"][1]["through_advance"] = 20
+        definition["steps"][2]["through_advance"] = 30
+        replay_evidence.validate_definition(definition)
+
+    def test_unknown_profile_and_fixture_have_explicit_refusals(self):
+        definition = replay_evidence.default_definition()
+        definition["profile_id"] = "unknown-profile"
+        with self.assertRaisesRegex(ValueError, "unsupported-scenario-profile"):
+            replay_evidence.validate_definition(definition)
+        definition = replay_evidence.default_definition()
+        definition["fixture"]["id"] = "foreign-fixture"
+        with self.assertRaisesRegex(ValueError, "unsupported-scenario-fixture"):
+            replay_evidence.validate_definition(definition)
+
+    def test_changed_expectation_does_not_relabel_old_guest_observation_as_pass(self):
+        definition = replay_evidence.default_definition()
+        expected_guest = replay_evidence.default_definition()
+        definition["steps"][1]["expected"]["rgb"] = [0, 0, 0]
+        report = replay_evidence.prepare_replay(
+            definition=definition,
+            release=deepcopy(RELEASE),
+            consumer=consumer_boundary(definition=expected_guest),
+            app=app_boundary(definition=expected_guest),
+            expected_consumer_run_id=CONSUMER_RUN_ID,
+            expected_app_run_id=APP_RUN_ID,
+        )
+        self.assertEqual("fail", report["outcome"])
+        self.assertEqual("evidence", report["failure_stage"])
+
+    def test_compare_requires_same_guest_facts_and_fresh_boundary_ids(self):
+        first = report_for(replay_evidence.default_definition(),
+                           "consumer:unit-001", "app:unit-001")
+        same = report_for(replay_evidence.default_definition(),
+                          "consumer:unit-002", "app:unit-002")
+        replay_evidence.compare_reports(first, same)
+
+        changed = replay_evidence.default_definition()
+        changed["scenario_id"] = "different-expected-output"
+        changed["steps"][0]["expected"]["rgb"] = [0, 0, 0]
+        changed_report = report_for(changed, "consumer:unit-003", "app:unit-003")
+        with self.assertRaisesRegex(ValueError, "compare-guest-observations-differ"):
+            replay_evidence.compare_reports(first, changed_report)
+
+        reused = report_for(replay_evidence.default_definition(),
+                            "consumer:unit-001", "app:unit-004")
+        with self.assertRaisesRegex(ValueError, "compare-reused-consumer-run-id"):
+            replay_evidence.compare_reports(first, reused)
+
     def test_writer_refuses_existing_regular_file_and_symlink(self):
         report = make_report()
         with TemporaryDirectory() as directory:
@@ -344,5 +569,137 @@ class ReplayEvidenceContractTests(unittest.TestCase):
             self.assertEqual("pass", loaded["outcome"])
 
 
+def _run_canonical_replay(root: Path, report: Path, scenario: Path,
+                          log_path: Path, timeout_seconds: int = 900) -> int:
+    command = [
+        str(root / "scripts/check-macos-player.sh"), "--replay", str(report),
+        "--scenario", str(scenario),
+    ]
+    environment = os.environ.copy()
+    environment["LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES"] = "1"
+    environment["LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL"] = "1"
+    with log_path.open("wb") as log:
+        process = subprocess.Popen(
+            command, cwd=root, env=environment, stdout=log, stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        try:
+            return_code = process.wait(timeout=timeout_seconds)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGTERM)
+            try:
+                process.wait(timeout=35)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+            raise RuntimeError(f"canonical replay exceeded {timeout_seconds}s; log={log_path}")
+    return return_code
+
+
+def _remove_reported_replay_diagnostics(root: Path, log_path: Path) -> None:
+    log = log_path.read_text(errors="replace")
+    preserved = re.search(r"replay_diagnostics: preserved=(\S+)", log)
+    if preserved is None:
+        return
+    diagnostics = Path(preserved.group(1))
+    expected_build = (root / "build/macos-player-nes").resolve()
+    if diagnostics.resolve().parent != expected_build or \
+       not diagnostics.name.startswith("replay-evidence."):
+        raise RuntimeError("canonical replay reported an unexpected diagnostics path")
+    shutil.rmtree(diagnostics)
+    if diagnostics.exists():
+        raise RuntimeError("canonical replay diagnostics were not removed")
+
+
+def run_integration() -> int:
+    root = Path(__file__).resolve().parents[2]
+    helper = replay_evidence
+    try:
+        with TemporaryDirectory(prefix="libfuturo-replay-integration-") as temporary:
+            scratch = Path(temporary)
+            scenario = helper.default_definition()
+            scenario["scenario_id"] = "nes-generated-nrom-10-20-30"
+            for step, advance in zip(scenario["steps"], (10, 20, 30)):
+                step["through_advance"] = advance
+            scenario_path = scratch / "scenario.json"
+            scenario_path.write_bytes(helper.canonical_json_bytes(scenario) + b"\n")
+
+            reports = []
+            logs = []
+            for index in (1, 2):
+                report_path = scratch / f"passing-{index}.json"
+                log_path = scratch / f"passing-{index}.log"
+                status = _run_canonical_replay(root, report_path, scenario_path, log_path)
+                if status != 0:
+                    tail = "\n".join(log_path.read_text(errors="replace").splitlines()[-80:])
+                    raise RuntimeError(f"canonical passing run {index} exited {status}:\n{tail}")
+                report = helper.verify_report(report_path, expect_app_checkpoints=3)
+                if report["outcome"] != "pass" or \
+                   report["consumer"].get("proof") != "fixed-guest-replay" or \
+                   report["app"].get("clean_exit", {}).get("termination") != "confirmed":
+                    raise RuntimeError(f"canonical passing run {index} lacks both fixed proofs or shutdown")
+                reports.append(report)
+                logs.append(log_path)
+            helper.compare_reports(*reports)
+            for key in ("bundle_id", "executable_sha256_before", "executable_sha256_after"):
+                if reports[0]["app"]["artifact"][key] != reports[1]["app"]["artifact"][key]:
+                    raise RuntimeError(f"app artifact identity changed between runs: {key}")
+            if reports[0]["app"]["artifact"]["executable_sha256_before"] != \
+               reports[0]["app"]["artifact"]["executable_sha256_after"]:
+                raise RuntimeError("app executable changed during the first replay")
+            if reports[1]["app"]["artifact"]["executable_sha256_before"] != \
+               reports[1]["app"]["artifact"]["executable_sha256_after"]:
+                raise RuntimeError("app executable changed during the second replay")
+
+            wrong = deepcopy(scenario)
+            wrong["scenario_id"] = "nes-generated-nrom-wrong-checkpoint"
+            wrong["steps"][1]["expected"]["rgb"] = [0, 0, 0]
+            wrong_path = scratch / "wrong-output.json"
+            wrong_path.write_bytes(helper.canonical_json_bytes(wrong) + b"\n")
+            wrong_report_path = scratch / "wrong-output-report.json"
+            wrong_log_path = scratch / "wrong-output.log"
+            wrong_status = _run_canonical_replay(
+                root, wrong_report_path, wrong_path, wrong_log_path
+            )
+            _remove_reported_replay_diagnostics(root, wrong_log_path)
+            wrong_log = wrong_log_path.read_text(errors="replace")
+            wrong_report = helper.verify_report(wrong_report_path)
+            if wrong_status == 0 or wrong_report["outcome"] != "fail" or \
+               wrong_report["failure_stage"] != "consumer" or \
+               wrong_report["consumer"] is not None or wrong_report["app"] is not None or \
+               "checkpoint=1 app=skipped" not in wrong_log:
+                tail = "\n".join(wrong_log.splitlines()[-80:])
+                raise RuntimeError(f"wrong RGB control did not fail at checkpoint 1 and skip app:\n{tail}")
+
+            invalid = deepcopy(scenario)
+            invalid["profile_id"] = "unsupported-profile"
+            invalid_path = scratch / "invalid-scenario.json"
+            invalid_path.write_bytes(helper.canonical_json_bytes(invalid) + b"\n")
+            invalid_report = scratch / "invalid-report.json"
+            invalid_log_path = scratch / "invalid-scenario.log"
+            invalid_status = _run_canonical_replay(
+                root, invalid_report, invalid_path, invalid_log_path
+            )
+            invalid_log = invalid_log_path.read_text(errors="replace")
+            if invalid_status == 0 or invalid_report.exists() or \
+               "replay_scenario: status=refused stage=definition" not in invalid_log or \
+               "nesturbator_exact_package:" in invalid_log or \
+               "native_smoke:" in invalid_log:
+                raise RuntimeError("invalid scenario was not refused before package/app work")
+
+        if scratch.exists():
+            raise RuntimeError(f"integration scratch remains after cleanup: {scratch}")
+        print(
+            "macos_replay_integration: repeated=2 compare=pass app-shutdown=confirmed "
+            "wrong-checkpoint=1 app=skipped invalid=refused scratch=removed result=pass"
+        )
+        return 0
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f"macos_replay_integration: result=fail reason={error}", file=sys.stderr)
+        return 1
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--integration"]:
+        raise SystemExit(run_integration())
     unittest.main()
