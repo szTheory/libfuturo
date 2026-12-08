@@ -27,6 +27,7 @@ jobs:
       - name: Preflight PAL checks
         run: |
           bash -n scripts/check-macos-player-pal.sh scripts/check-macos-player.sh
+          /usr/bin/ruby tests/installed-macos-host/check_replay_workflow.rb .github/workflows/native.yml
           ./scripts/check-macos-player-pal.sh --docs
           ./scripts/check-macos-player.sh --docs
       - name: Record source and workflow identity
@@ -45,6 +46,45 @@ jobs:
           bash tests/installed-macos-host/check-product-archive-controls.sh
           ./scripts/check-macos-player.sh --tests 'product_bundle_boundary|product_bundle_boundary_controls'
           ./scripts/check-macos-player.sh --docs
+
+      - name: Replay generated NROM and retain failure diagnostics
+        id: phase14_replay
+        run: |
+          set -euo pipefail
+          report_root=$(mktemp -d "${RUNNER_TEMP:-/tmp}/libfuturo-replay.XXXXXX")
+          chmod 700 "$report_root"
+          diagnostics_dir="$report_root/replay.diagnostics"
+          cleanup_report_root() {
+            status=$?
+            trap - EXIT
+            if [[ -d "$report_root" ]]; then
+              if [[ -d "$diagnostics_dir" && ! -L "$diagnostics_dir" ]]; then
+                find "$report_root" -mindepth 1 -maxdepth 1 \
+                  ! -name replay.diagnostics -exec rm -rf -- {} + || status=1
+              else
+                rm -rf -- "$report_root" || status=1
+              fi
+            fi
+            exit "$status"
+          }
+          trap cleanup_report_root EXIT
+          echo "diagnostics_dir=$diagnostics_dir" >> "$GITHUB_OUTPUT"
+          replay_status=0
+          LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 ./scripts/check-macos-player.sh --replay "$report_root/replay.json" || replay_status=$?
+          verify_status=0
+          python3 -B tests/installed-macos-host/replay_evidence.py verify "$report_root/replay.json" --expect-app-checkpoints 3 --require-fixed-consumer || verify_status=$?
+          if [[ "$replay_status" -ne 0 || "$verify_status" -ne 0 ]]; then
+            exit 1
+          fi
+
+      - name: Upload failed replay diagnostics
+        if: ${{ failure() && steps.phase14_replay.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-player-replay-diagnostics
+          path: ${{ steps.phase14_replay.outputs.diagnostics_dir }}
+          if-no-files-found: error
+          retention-days: 3
 
       - name: Qualify the PAL host product
         run: |
