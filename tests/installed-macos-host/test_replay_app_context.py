@@ -11,14 +11,18 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import replay_evidence  # noqa: E402
 
+_OMIT = object()
 
-def _write_context(path: Path, scenario: dict) -> None:
+def _write_context(path: Path, scenario: dict,
+                   capture_directory: object = _OMIT) -> None:
     context = {
         "schema_version": 1,
         "scenario_sha256": replay_evidence.scenario_sha256(scenario),
         "run_id": "app:context-probe",
         "scenario": scenario,
     }
+    if capture_directory is not _OMIT:
+        context["capture_directory"] = capture_directory
     path.write_text(
         json.dumps(context, separators=(",", ":"), allow_nan=False),
         encoding="utf-8",
@@ -54,8 +58,12 @@ def main() -> int:
     executable = sys.argv[1]
     scenario = replay_evidence.default_definition()
     with TemporaryDirectory(prefix="libfuturo-replay-app-context-") as directory:
-        path = Path(directory) / "context.json"
-        _write_context(path, deepcopy(scenario))
+        root = Path(directory)
+        path = root / "context.json"
+        capture_directory = root / "capture"
+        capture_directory.mkdir(mode=0o700)
+        capture_directory.chmod(0o700)
+        _write_context(path, deepcopy(scenario), str(capture_directory))
         _probe(executable, path, valid=True)
 
         malformed = []
@@ -80,12 +88,29 @@ def main() -> int:
         malformed.append(("pcm-count-float", invalid_pcm))
 
         for _, invalid in malformed:
-            _write_context(path, invalid)
+            _write_context(path, invalid, str(capture_directory))
+            _probe(executable, path, valid=False)
+
+        unsafe_contexts = [
+            ("missing", _OMIT),
+            ("relative", "relative/capture"),
+            ("null", None),
+        ]
+        capture_link = root / "capture-link"
+        capture_link.symlink_to(capture_directory, target_is_directory=True)
+        unsafe_contexts.append(("symlink", str(capture_link)))
+        public_capture = root / "public-capture"
+        public_capture.mkdir(mode=0o755)
+        public_capture.chmod(0o755)
+        unsafe_contexts.append(("world-readable", str(public_capture)))
+        for _, value in unsafe_contexts:
+            _write_context(path, deepcopy(scenario), value)
             _probe(executable, path, valid=False)
 
     print(
-        "native_nes_replay_context: valid=pass malformed=8 "
-        "types=string,null,array,dictionary,boolean,float refused=pass result=pass"
+        "native_nes_replay_context: valid=private-capture malformed=8 "
+        "types=string,null,array,dictionary,boolean,float unsafe-capture=5 "
+        "refused=pass result=pass"
     )
     return 0
 

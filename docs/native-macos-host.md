@@ -209,6 +209,33 @@ It checks neutral input at guest advance 8, A pressed at 16, and A released at
 24. Expected full-frame RGB values are `186,49,0`, `105,10,0`, and `186,49,0`;
 each frame has capacity 799, 798 or 799 produced silent PCM samples.
 
+The emitted report uses schema version 2 and records event and frame times in
+monotonic nanoseconds (`monotonic_time_unit: "ns"`). Its `events` records carry
+an ordered `event_seq`, `event_type`, timestamp, guest advance and frame
+identities, and a separate host callback identity. The `frames` array has one
+core-output PNG and one production `LFHostView` app-render PNG at each of the
+three selected advances. Filenames are fixed and relative:
+`core-frame-01.png` through `core-frame-03.png` and
+`app-frame-01.png` through `app-frame-03.png`. Each frame record includes its
+boundary, linked guest identities, callback identity when applicable, pixel
+dimensions and format, byte length, and SHA-256 digest; it contains no local
+filesystem path. The PNGs are lossless, metadata-free, reopened by ImageIO,
+and checked again for dimensions, length, and digest by the verifier.
+
+Capture must finish within 15 seconds and is bounded to 2,048 events, three
+image pairs, 1,024 pixels per dimension, 2 MiB per PNG, 512 KiB per report, and
+16 MiB for the report plus its image files. A missing record, pair, or cap
+failure sets `capture_status` to `incomplete` and fails the report. Replay
+success also requires independent passes from the relocated consumer and the
+installed player, each tied to its own run identity and generated-fixture
+expectations. A passing image capture cannot change either oracle's result.
+
+The capture directory and files are private to the current user. Successful
+runs remove their local staging scratch while leaving the published report and
+PNG files in the chosen report directory. These software frames are diagnostic
+evidence only: they do not measure the compositor, physical display, or
+input-to-photon latency, and they do not use an external capture API.
+
 You can supply a JSON scenario with the same schema and fixture identity:
 
 ```json
