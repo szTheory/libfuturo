@@ -15,8 +15,8 @@
 
 ### Timing and frames
 
-- [ ] **TIME-01**: A replay or diagnostic report records bounded monotonic timestamps for input receipt and sampling, advance start and completion, frame and audio output, invalidation, rendering, and audio submission, with identifiers that distinguish guest frame/advance events from host callbacks.
-- [ ] **FRAME-01**: A diagnostic run can save selected core-output frames and, when useful, LibFuturo app-rendered frames as bounded timestamped images or a frame sequence correlated with the event report. The evidence describes the core/render path and does not claim WindowServer, physical-display, or input-to-photon results.
+- [x] **TIME-01**: A replay or diagnostic report records bounded monotonic timestamps for input receipt and sampling, advance start and completion, frame and audio output, invalidation, rendering, and audio submission, with identifiers that distinguish guest frame/advance events from host callbacks.
+- [x] **FRAME-01**: A diagnostic run can save selected core-output frames and, when useful, LibFuturo app-rendered frames as bounded timestamped images or a frame sequence correlated with the event report. The evidence describes the core/render path and does not claim WindowServer, physical-display, or input-to-photon results.
 
 ### Local diagnostics
 
@@ -50,8 +50,8 @@
 |-------------|-------|--------|
 | RPLY-01 | Phase 13 | Complete |
 | RPLY-02 | Phase 13 | Complete |
-| TIME-01 | Phase 14 | Pending |
-| FRAME-01 | Phase 14 | Pending |
+| TIME-01 | Phase 14 | Complete |
+| FRAME-01 | Phase 14 | Complete |
 | DIAG-01 | Phase 15 | Pending |
 | DIAG-02 | Phase 15 | Pending |
 | PRIV-01 | Phase 15 | Pending |

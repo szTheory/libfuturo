@@ -64,8 +64,8 @@ Plans:
 3. The same canonical replay command runs locally and in CI against generated NROM content without requesting screen-recording permission. A deliberate replay failure stays failed and retains compact redacted logs, structured events, and the selected frames recorded before the failure, bound to the checked build and profile. Missing required evidence or an unexpected skip is visible as a failed check.
 4. Automated checks reject inconsistent event/frame evidence and confirm the failure artifact contains only the intended diagnostic files. The harness cleans up its own temporary files and app processes after each run while preserving selected evidence.
 
-**Plans**: 0/2 plans executed
-- [ ] 14-01-PLAN.md
+**Plans**: 1/2 plans executed
+- [x] 14-01-PLAN.md
 - [ ] 14-02-PLAN.md
 
 ### Phase 15: Local Player Diagnostics
@@ -93,5 +93,5 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 13. Deterministic NES Replay | 2/2 | Complete    | 2026-12-08 |
-| 14. Correlated Replay and CI Evidence | 0/2 | Planned     | - |
+| 14. Correlated Replay and CI Evidence | 1/2 | In Progress | - |
 | 15. Local Player Diagnostics | 0/TBD | Not started | - |

@@ -4,18 +4,18 @@ milestone: v1.5
 milestone_name: Player Repro and Diagnostics
 current_phase: 14
 current_phase_name: Correlated Replay and CI Evidence
-current_plan: 0
-status: planning
-stopped_at: Phase 13 complete, ready to plan Phase 14
-last_updated: "2026-12-08T18:00:38Z"
+current_plan: 2 of 2
+status: executing
+stopped_at: Completed 14-01; Plan 14-02 remains
+last_updated: "2026-12-08T21:52:11.434Z"
 last_activity: 2026-12-08
-last_activity_desc: Phase 13 complete, transitioned to Phase 14
-state_head: e8770c9bfb2aaf54d883b921442f7948b33bfbc3
+last_activity_desc: Plan 14-01 complete; Plan 14-02 remains.
+state_head: b56db782e2e1f2d8603a68c8a84fc1ef804d511a
 progress:
   total_phases: 3
   completed_phases: 1
-  total_plans: 2
-  completed_plans: 2
+  total_plans: 4
+  completed_plans: 3
   percent: 33
 ---
 
@@ -33,17 +33,17 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 ## Current Position
 
 Phase: 14 — Correlated Replay and CI Evidence
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-08 — Phase 13 complete, transitioned to Phase 14
+Plan: 2 of 2
+Status: Ready to execute
+Last activity: 2026-12-08 — Plan 14-01 complete; Plan 14-02 remains.
 
 
 ## Progress
 
 **Progress:** [███░░░░░░░] 33%
 **Phases Complete:** 1 of 3
-**Plans Complete:** 2 of 2 currently planned; Phase 14 has not been planned yet.
-**Current Plan:** Not started
+**Plans Complete:** 3 of 4 total v1.5 plans; Phase 14 Plan 14-02 pending.
+**Current Plan:** 2 of 2
 
 ## Performance Metrics
 
@@ -64,14 +64,15 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 | Phase 12 P03 | 83min | 2 tasks | 8 files |
 | Phase 13 P1 | not-measured | 2 tasks | 7 files |
 | Phase 13 P02 | not-measured | 3 tasks | 12 files |
+| Phase 14 P01 | not-measured | 2 tasks | 10 files |
 
 ## Session Continuity
 
-**Last session:** 2026-12-08T16:42:51.690Z
-**Stopped At:** Phase 13 complete, ready to plan Phase 14
+**Last session:** 2026-12-08T21:51:28.187Z
+**Stopped At:** Completed 14-01; Plan 14-02 remains
 **Resume File:** None
-**Next actor:** The maintainer starts Phase 14 planning when ready; the v1.5 roadmap is already approved.
-**Next command:** $gsd-plan-phase 14 --ws macos-player
+**Next actor:** Executor continues with Plan 14-02 after this receipt commit.
+**Next command:** $gsd-execute-phase 14 --ws macos-player
 
 ## Decisions
 
@@ -111,6 +112,9 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - [Phase 13]: Keep Phase 13 replay scenarios on the exact Nesturbator v0.1.20 profile and generated NROM fixture. — This gives both independent boundaries fixture-owned expected outcomes without expanding compatibility claims.
 - [Phase 13]: Use one validated scenario snapshot with distinct consumer and app run IDs; skip the app when the relocated consumer fails. — Exact identities and ordered observations prevent stale or mismatched evidence from producing a passing replay report.
 - [Phase 13]: Treat visible error alerts during refusal and retry controls as expected negative-test behavior; a successful replay should not show one. — Native checks deliberately trigger an error path, validate the alert copy, dismiss it, and then verify recovery.
+- [Phase 14]: Keep the first-frame production oracle at native backing scale; use bounded 1x raster only for selected replay evidence PNGs.
+- [Phase 14]: Keep images diagnostic; require independent relocated-consumer and installed-player fixture oracles.
+- [Phase 14]: Leave CI-01 pending until Plan 14-02 implements failure-artifact retention.
 
 ## Verified Evidence and Remaining Gates
 
