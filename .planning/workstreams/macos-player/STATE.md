@@ -187,4 +187,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ### Blockers
 
-No active blockers. Phases 13 and 14 are verified and complete; Phase 15 (Local Player Diagnostics) is ready to discuss and plan.
+No active product blockers. Phases 13 and 14 are verified and complete.
+
+**Phase 15 execution paused on a provider rate limit (2026-12-09):** plans 15-01 and 15-03 are complete and committed; 15-02 was interrupted by repeated HTTP 429 rate-limit errors before it could commit or verify, and its partial work is preserved in the WIP commit `d508a81` (no 15-02-SUMMARY.md). Plan 15-04 is not started. Resume with the executor, which must inspect and finish the WIP: `/gsd-execute-phase 15 --ws macos-player` (or `/gsd-autonomous --ws macos-player --from 15`).
