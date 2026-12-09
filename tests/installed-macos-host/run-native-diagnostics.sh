@@ -332,6 +332,12 @@ assert_complete_bundle "$QUIT_BUNDLE"
 [ ! -e "$QUIT_BUNDLE/INCOMPLETE" ] || fail_mode 'quit-finalize left INCOMPLETE'
 verify_bundle "$QUIT_BUNDLE"
 
+run_mode close-finalize
+CLOSE_BUNDLE=$(single_bundle "$SCRATCH/root-close-finalize")
+assert_complete_bundle "$CLOSE_BUNDLE"
+[ ! -e "$CLOSE_BUNDLE/INCOMPLETE" ] || fail_mode 'close-finalize left INCOMPLETE'
+verify_bundle "$CLOSE_BUNDLE"
+
 run_mode open-while-recording
 OPEN_ROOTS=$(bundles_under "$SCRATCH/root-open-while-recording")
 OPEN_COUNT=$(printf '%s\n' "$OPEN_ROOTS" | /usr/bin/grep -c . || true)
