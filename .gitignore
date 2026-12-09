@@ -1,1 +1,10 @@
 /build/
+__pycache__/
+*.py[cod]
+.DS_Store
+.playwright-mcp/
+.claude/
+gabbaboy-result-controls-*/
+macos-host-evidence-controls/
+.planning/research/.cache/
+.planning/sessions/
