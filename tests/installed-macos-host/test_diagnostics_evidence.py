@@ -7,6 +7,7 @@ import copy
 import hashlib
 import json
 import os
+import re
 import struct
 import tempfile
 import unittest
@@ -21,18 +22,24 @@ PROFILE = "Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.20"
 CONTENT_SHA = "a" * 64
 WIDTH = 4
 HEIGHT = 3
+DIGIT_RUN = re.compile(r"(?<!\d)\d{12}(?!\d)")
 
 
-def png_image(width=WIDTH, height=HEIGHT):
+def png_image(width=WIDTH, height=HEIGHT, seed=0):
     def chunk(kind, data):
         return (len(data).to_bytes(4, "big") + kind + data
                 + (zlib.crc32(kind + data) & 0xFFFFFFFF).to_bytes(4, "big"))
 
     header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
-    scanline = b"\0" + bytes(width * 4)
-    pixels = zlib.compress(scanline * height)
+    pixels = bytearray(width * 4)
+    if seed:
+        pixels[0] = seed & 0xFF
+        pixels[1] = (seed >> 8) & 0xFF
+    scanline = b"\0" + bytes(pixels)
+    compressed = zlib.compress(scanline * height)
     return b"\x89PNG\r\n\x1a\n" + b"".join((
-        chunk(b"IHDR", header), chunk(b"IDAT", pixels), chunk(b"IEND", b"")))
+        chunk(b"IHDR", header), chunk(b"IDAT", compressed),
+        chunk(b"IEND", b"")))
 
 
 def event(seq, event_type, advance=1, frame=1, callback=None):
@@ -137,6 +144,16 @@ def complete_with_frames():
         "frames/core-frame-01.png": core_png,
         "frames/app-frame-01.png": app_png,
     }
+
+
+def png_with_digit_run():
+    """Return a valid PNG whose SHA-256 contains a maximal 12-digit run."""
+    for seed in range(1, 5001):
+        candidate = png_image(seed=seed)
+        digest = hashlib.sha256(candidate).hexdigest()
+        if DIGIT_RUN.search(digest) is not None:
+            return candidate, digest
+    raise AssertionError("no PNG digest with a 12-digit run was found")
 
 
 def complete_zero_frames():
@@ -365,6 +382,27 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
         value["content"]["sha256"] = "mario.nes"
         files["manifest.json"] = json.dumps(value).encode("utf-8")
         self.assert_rejected(files, "manifest-content")
+
+    def test_sha256_digit_run_is_not_a_machine_identifier(self):
+        # A 64-hex digest can contain a maximal run of twelve decimal digits.
+        # That is data, not a machine identifier, and must not be rejected.
+        files = complete_with_frames()
+        core_png, core_digest = png_with_digit_run()
+        self.assertIsNotNone(DIGIT_RUN.search(core_digest))
+        document = json.loads(files["events.json"])
+        core_record = document["frames"][0]
+        core_record["byte_length"] = len(core_png)
+        core_record["sha256"] = core_digest
+        value = json.loads(files["manifest.json"])
+        value["content"]["sha256"] = "a" * 52 + "123456789012"
+        self.assertIsNotNone(DIGIT_RUN.search(value["content"]["sha256"]))
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        files["summary.txt"] = summary(value, 2, 2).encode("utf-8")
+        files["events.json"] = json.dumps(document).encode("utf-8")
+        files["frames/core-frame-01.png"] = core_png
+        result = self.verify(files)
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["frames"], 2)
 
     def test_absolute_path_scanner(self):
         with self.assertRaisesRegex(ValueError, "privacy-absolute-path"):
