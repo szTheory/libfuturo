@@ -152,6 +152,7 @@ typedef NS_ENUM(NSUInteger, LFHostTestDiagnosticsMode) {
   LFHostTestDiagnosticsModeStartFailure = 5,
   LFHostTestDiagnosticsModeQuitFinalize = 6,
   LFHostTestDiagnosticsModeOpenWhileRecording = 7,
+  LFHostTestDiagnosticsModeCloseFinalize = 8,
 };
 #endif
 
@@ -5695,6 +5696,35 @@ cleanup:
       }
       return;
     }
+    case LFHostTestDiagnosticsModeCloseFinalize: {
+      if (_diagnosticsTestPhase == 0U) {
+        if (![self canStartDiagnostics]) {
+          return;
+        }
+        [self toggleDiagnostics:nil];
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        NSUInteger events = 0U;
+        @synchronized(self) {
+          events = _diagnosticsEventSequence;
+        }
+        if (events >= 5U || phaseElapsed >= 1.0) {
+          _diagnosticsTestPhase = 2U;
+          _diagnosticsTestPhaseStartNS = now;
+          lf_append_test_progress(
+              @"diagnostics-test: mode=close-finalize close=requested\n");
+          /* Close the window through the ordinary AppKit path (not
+             NSApp terminate:) so applicationShouldTerminate: runs with
+             _closeReady already set and must still finalize the capture. */
+          [_window performClose:nil];
+        }
+        return;
+      }
+      return;
+    }
     case LFHostTestDiagnosticsModeNone:
       return;
   }
@@ -8472,13 +8502,11 @@ cleanup:
   return YES;
 }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
-  if (_closeReady) {
-    return NSTerminateNow;
-  }
-  if (_terminationReplyPending) {
-    return NSTerminateLater;
-  }
 #if defined(LF_HOST_DIAGNOSTICS)
+  /* Finalize before the close-ready short circuit below. The red-button close
+     path sets _closeReady and then terminates, so a normal window close would
+     otherwise leave an active capture INCOMPLETE. finalizeDiagnosticsWithReason:
+     is idempotent (it clears _diagnosticsActive), so a later Cmd-Q still works. */
   if (_diagnosticsActive) {
     [self finalizeDiagnosticsWithReason:LFHostDiagnosticsStopQuit
                                  status:@"complete"
@@ -8486,7 +8514,8 @@ cleanup:
                                  reveal:YES
                           clearObserver:YES];
 #if defined(LF_MACOS_HOST_TESTING)
-    if (self.testDiagnosticsMode == LFHostTestDiagnosticsModeQuitFinalize) {
+    if (self.testDiagnosticsMode == LFHostTestDiagnosticsModeQuitFinalize ||
+        self.testDiagnosticsMode == LFHostTestDiagnosticsModeCloseFinalize) {
       const BOOL passed =
           _diagnosticsLastFinalizeSucceeded &&
           [self diagnosticsBundleIsCompleteAtURL:_diagnosticsLastBundleURL
@@ -8501,6 +8530,12 @@ cleanup:
 #endif
   }
 #endif
+  if (_closeReady) {
+    return NSTerminateNow;
+  }
+  if (_terminationReplyPending) {
+    return NSTerminateLater;
+  }
   _terminationReplyPending = YES;
 #if defined(LF_MACOS_HOST_TESTING)
   if (self.testDrainMode ==
@@ -9453,6 +9488,8 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testDiagnosticsMode = LFHostTestDiagnosticsModeQuitFinalize;
       } else if (strcmp(mode, "open-while-recording") == 0) {
         *testDiagnosticsMode = LFHostTestDiagnosticsModeOpenWhileRecording;
+      } else if (strcmp(mode, "close-finalize") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeCloseFinalize;
       } else {
         return NO;
       }
@@ -9820,6 +9857,8 @@ static NSString *lf_diagnostics_test_mode_name(LFHostTestDiagnosticsMode mode) {
       return @"quit-finalize";
     case LFHostTestDiagnosticsModeOpenWhileRecording:
       return @"open-while-recording";
+    case LFHostTestDiagnosticsModeCloseFinalize:
+      return @"close-finalize";
     case LFHostTestDiagnosticsModeNone:
       return @"none";
   }
@@ -9960,7 +9999,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
       lf_append_test_progress([NSString
           stringWithFormat:@"app-start: arguments=rejected argc=%d\n", argc]);
       (void)fprintf(stderr,
-                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path] [--content path --test-diagnostics success|limit|write-failure|interrupt|start-failure|quit-finalize|open-while-recording [--test-diagnostics-root path] --test-result-file path]\n");
+                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path] [--content path --test-diagnostics success|limit|write-failure|interrupt|start-failure|quit-finalize|open-while-recording|close-finalize [--test-diagnostics-root path] --test-result-file path]\n");
       return EXIT_FAILURE;
     }
     lf_test_result_path = testResultPath;

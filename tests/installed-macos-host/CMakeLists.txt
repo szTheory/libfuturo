@@ -1046,10 +1046,11 @@ if(BUILD_TESTING)
         )
         set_tests_properties(native_diagnostics PROPERTIES
           PASS_REGULAR_EXPRESSION "native_diagnostics: result=pass"
-          # Seven serial supervised journeys (success, limit, write-failure,
-          # interrupt, start-failure, quit-finalize, open-while-recording) each
+          # Eight serial supervised journeys (success, limit, write-failure,
+          # interrupt, start-failure, quit-finalize, close-finalize,
+          # open-while-recording) each
           # allow up to 30 s for a result plus termination/cleanup.
-          TIMEOUT 300
+          TIMEOUT 360
           RESOURCE_LOCK native_app
         )
         add_test(NAME native_full_screen_nes
