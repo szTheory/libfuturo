@@ -277,9 +277,12 @@ You can supply a JSON scenario with the same schema and fixture identity:
 }
 ```
 
-Scenarios are limited to 16 KiB, 1–16 checkpoints, strictly increasing guest
-advances from 1 through 120, integer A-button masks 0 or 1, and integer RGB
-components from 0 through 255. The expected PCM facts are fixed to the
+Scenarios are limited to 16 KiB, strictly increasing guest advances from 1
+through 120, integer A-button masks 0 or 1, and integer RGB components from 0
+through 255. The canonical replay command requires exactly 3 checkpoints,
+matching the installed app's 3 checkpoint pairs; a definition with any other
+count is refused before launch (`replay_scenario: status=refused`). The
+expected PCM facts are fixed to the
 supported Nesturbator output. The command validates the file and takes one
 canonical snapshot before package or app work. Invalid definitions stop with
 `replay_scenario: status=refused`; a well-formed but incorrect expected output

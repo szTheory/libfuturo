@@ -1066,6 +1066,12 @@ def prepare_replay(
     """Assemble a report whose outcome is derived from both proof boundaries."""
     scenario = default_definition() if definition is None else definition
     validate_definition(scenario)
+    # The installed-app capture contract publishes exactly MAX_FRAME_PAIRS
+    # checkpoint pairs. A schema-valid definition with any other count can
+    # never produce or verify a report, so refuse it here rather than failing
+    # deep in the frame-record validation after guest work has run.
+    if len(scenario["steps"]) != MAX_FRAME_PAIRS:
+        raise ValueError("scenario-step-count")
     if release is None:
         raise ValueError("release-required")
     if (
@@ -1128,6 +1134,8 @@ def write_replay_report(
         raise FileExistsError("report-destination-exists")
     created_frames: list[Path] = []
     published_report = False
+    temporary: str | None = None
+    fd: int | None = None
     try:
         validate_report(report)
         created_frames = _publish_frame_artifacts(
@@ -1143,6 +1151,7 @@ def write_replay_report(
         fd, temporary = tempfile.mkstemp(prefix=".replay-report.", dir=parent)
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "wb", closefd=True) as output:
+            fd = None  # ownership transferred to the file object
             output.write(payload)
             output.flush()
             os.fsync(output.fileno())
@@ -1150,12 +1159,23 @@ def write_replay_report(
         os.link(temporary, destination, follow_symlinks=False)
         published_report = True
         os.unlink(temporary)
+        temporary = None
         directory_fd = os.open(parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
         try:
             os.fsync(directory_fd)
         finally:
             os.close(directory_fd)
     except Exception:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
         if published_report:
             try:
                 destination.unlink()

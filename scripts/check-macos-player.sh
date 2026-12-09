@@ -593,6 +593,8 @@ helper = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(helper)
 definition = helper.load_definition(supplied_path) if supplied_path else helper.default_definition()
 helper.validate_definition(definition)
+if len(definition["steps"]) != helper.MAX_FRAME_PAIRS:
+    raise ValueError("scenario-step-count")
 fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
 with os.fdopen(fd, "wb") as output:
     output.write(helper.canonical_json_bytes(definition) + b"\n")
