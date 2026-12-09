@@ -1,0 +1,338 @@
+#!/bin/sh
+# Supervised native diagnostics journeys for the installed macOS host.
+#
+# Each mode launches one installed_macos_host instance through the exact
+# native_smoke_supervisor LaunchServices protocol. The app drives the journey
+# itself and reports a per-mode result marker; this script validates the
+# observable bundle shape with the Phase 15 verifier after the exact instance
+# terminates.
+set -eu
+
+SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+
+if [ "$#" -ne 3 ]; then
+  echo "native diagnostics: expected app bundle, Nesturbator fixture emitter, and supervisor path" >&2
+  exit 2
+fi
+
+APP_BUNDLE=$1
+FIXTURE_EMITTER=$2
+SUPERVISOR=$3
+
+if [ ! -d "$APP_BUNDLE" ]; then
+  echo "native diagnostics: app bundle is missing: $APP_BUNDLE" >&2
+  exit 2
+fi
+if [ ! -x "$FIXTURE_EMITTER" ]; then
+  echo "native diagnostics: fixture emitter is missing or not executable: $FIXTURE_EMITTER" >&2
+  exit 2
+fi
+if [ ! -x "$SUPERVISOR" ]; then
+  echo "native diagnostics: supervisor is missing or not executable: $SUPERVISOR" >&2
+  exit 2
+fi
+
+. "$SCRIPT_DIR/native-smoke-cleanup.sh"
+
+TEMP_ROOT=${TMPDIR:-/tmp}
+SCRATCH=$(/usr/bin/mktemp -d "$TEMP_ROOT/libfuturo-native-diagnostics.XXXXXX")
+FIXTURE=$SCRATCH/nesturbator-generated-nrom-diagnostics.nes
+FIFO=$SCRATCH/supervisor-control
+STATUS=$SCRATCH/supervisor-status
+SUPERVISOR_PID=
+SUPERVISOR_SEQUENCE=0
+CURRENT_MODE=
+
+fail_mode() {
+  printf 'native_diagnostics: fail mode=%s detail=%s\n' "$CURRENT_MODE" "$1" >&2
+  exit 1
+}
+
+test_app_is_running() {
+  native_smoke_supervisor_app_is_running "$STATUS"
+}
+
+cleanup_sleep() {
+  /bin/sleep "$1"
+}
+
+reap_supervisor() {
+  if wait "$1" 2>/dev/null; then
+    return 0
+  fi
+  echo "native diagnostics: supervisor exited with status $?" >&2
+  return 2
+}
+
+request_test_app_termination() {
+  case "${1:-}" in
+    TERMINATE) ACTION=TERMINATE ;;
+    FORCE_TERMINATE) ACTION=FORCE_TERMINATE ;;
+    *) echo 'native diagnostics: invalid termination request' >&2; return 2 ;;
+  esac
+  if test_app_is_running; then
+    :
+  else
+    TEST_APP_STATUS=$?
+    [ "$TEST_APP_STATUS" -eq 1 ] && return 0
+    return 2
+  fi
+  SUPERVISOR_SEQUENCE=$((SUPERVISOR_SEQUENCE + 1))
+  if ! printf '%s %s\n' "$ACTION" "$SUPERVISOR_SEQUENCE" >&3; then
+    echo 'native diagnostics: could not send a termination request' >&2
+    return 2
+  fi
+  ATTEMPT=0
+  while [ "$ATTEMPT" -lt 20 ]; do
+    if native_smoke_read_supervisor_state "$STATUS" && \
+        [ "$smoke_supervisor_ack" -ge "$SUPERVISOR_SEQUENCE" ]; then
+      return 0
+    fi
+    /bin/sleep 0.1
+    ATTEMPT=$((ATTEMPT + 1))
+  done
+  echo 'native diagnostics: supervisor did not acknowledge termination' >&2
+  return 2
+}
+
+stop_current_app() {
+  if [ -z "$SUPERVISOR_PID" ]; then
+    return 0
+  fi
+  if native_smoke_stop_supervised_app \
+      "$SUPERVISOR_PID" request_test_app_termination test_app_is_running \
+      cleanup_sleep 50 50 reap_supervisor; then
+    SUPERVISOR_PID=
+    return 0
+  fi
+  return $?
+}
+
+cleanup() {
+  STATUS_CODE=$?
+  trap - EXIT
+  exec 3>&- 2>/dev/null || true
+  if [ "$STATUS_CODE" -ne 0 ]; then
+    if ! stop_current_app; then
+      echo "native diagnostics: preserving scratch after cleanup uncertainty: $SCRATCH" >&2
+      exit "$STATUS_CODE"
+    fi
+    echo "native diagnostics: preserving scratch for diagnosis: $SCRATCH" >&2
+  else
+    if ! stop_current_app; then
+      echo "native diagnostics: preserving scratch after cleanup uncertainty: $SCRATCH" >&2
+      exit 1
+    fi
+    /bin/rm -rf "$SCRATCH"
+  fi
+  exit "$STATUS_CODE"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+if ! "$FIXTURE_EMITTER" --emit-nrom-file "$FIXTURE" >/dev/null; then
+  echo 'native diagnostics: could not generate the Nesturbator fixture' >&2
+  exit 1
+fi
+
+/usr/bin/mkfifo "$FIFO"
+exec 3<> "$FIFO"
+
+launch_mode() {
+  MODE=$1
+  ROOT=$2
+  RESULT=$3
+  CURRENT_MODE=$MODE
+  /bin/mkdir -p "$ROOT"
+  SUPERVISOR_PID=
+  : > "$STATUS"
+  "$SUPERVISOR" "$STATUS" "$APP_BUNDLE" -- \
+    --content "$FIXTURE" \
+    --test-diagnostics "$MODE" \
+    --test-diagnostics-root "$ROOT" \
+    --test-result-file "$RESULT" <&3 &
+  SUPERVISOR_PID=$!
+}
+
+wait_for_result() {
+  RESULT=$1
+  ATTEMPT=0
+  while [ ! -f "$RESULT" ] && [ "$ATTEMPT" -lt 300 ]; do
+    if [ -f "$STATUS" ] && native_smoke_read_supervisor_state "$STATUS"; then
+      case "$smoke_supervisor_state" in
+        terminated)
+          fail_mode 'app terminated before writing its result'
+          ;;
+        unknown)
+          fail_mode 'supervisor reported an unknown app state'
+          ;;
+      esac
+    fi
+    /bin/sleep 0.1
+    ATTEMPT=$((ATTEMPT + 1))
+  done
+  [ -f "$RESULT" ] || fail_mode 'app produced no result within 30 seconds'
+}
+
+wait_for_termination() {
+  if native_smoke_wait_for_app_termination \
+      test_app_is_running cleanup_sleep 300; then
+    return 0
+  fi
+  fail_mode 'exact app termination was not confirmed'
+}
+
+reap_mode() {
+  if ! reap_supervisor "$SUPERVISOR_PID"; then
+    fail_mode 'supervisor did not exit successfully after termination'
+  fi
+  SUPERVISOR_PID=
+}
+
+bundles_under() {
+  ROOT=$1
+  /usr/bin/find "$ROOT" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | LC_ALL=C sort
+}
+
+bundle_count() {
+  COUNT=0
+  for BUNDLE in $(bundles_under "$1"); do
+    COUNT=$((COUNT + 1))
+  done
+  printf '%s\n' "$COUNT"
+}
+
+single_bundle() {
+  ROOT=$1
+  BUNDLES=$(bundles_under "$ROOT")
+  COUNT=$(printf '%s\n' "$BUNDLES" | /usr/bin/grep -c . || true)
+  [ "$COUNT" -eq 1 ] || fail_mode "expected one bundle, found $COUNT"
+  printf '%s\n' "$BUNDLES"
+}
+
+verify_bundle() {
+  BUNDLE=$1
+  if ! /usr/bin/python3 -B "$SCRIPT_DIR/diagnostics_evidence.py" verify "$BUNDLE"; then
+    fail_mode "verifier rejected bundle $(basename "$BUNDLE")"
+  fi
+}
+
+manifest_field() {
+  BUNDLE=$1
+  FIELD=$2
+  /usr/bin/python3 -B - "$BUNDLE/manifest.json" "$FIELD" <<'PY'
+import json, sys
+with open(sys.argv[1], "r", encoding="utf-8") as stream:
+    manifest = json.load(stream)
+value = manifest.get(sys.argv[2])
+if value is None:
+    raise SystemExit(1)
+sys.stdout.write(str(value))
+PY
+}
+
+assert_complete_bundle() {
+  BUNDLE=$1
+  STATUS_VALUE=$(manifest_field "$BUNDLE" status || true)
+  [ "$STATUS_VALUE" = "complete" ] || fail_mode "bundle status is not complete"
+  [ ! -e "$BUNDLE/INCOMPLETE" ] || fail_mode 'complete bundle retains INCOMPLETE'
+  [ ! -e "$BUNDLE/events.jsonl" ] || fail_mode 'complete bundle retains events.jsonl'
+  [ -f "$BUNDLE/summary.txt" ] || fail_mode 'complete bundle is missing summary.txt'
+  [ -f "$BUNDLE/events.json" ] || fail_mode 'complete bundle is missing events.json'
+  FRAME_COUNT=$(manifest_field "$BUNDLE" frames || true)
+  [ "${FRAME_COUNT:-0}" -gt 0 ] || fail_mode 'complete bundle captured no frames'
+  PNG_COUNT=$(/usr/bin/find "$BUNDLE/frames" -maxdepth 1 -name '*.png' -type f | /usr/bin/grep -c . || true)
+  [ "$PNG_COUNT" -gt 0 ] || fail_mode 'complete bundle has no frame PNG'
+  SIZE_BEFORE=$(/usr/bin/wc -c < "$BUNDLE/events.json")
+  /bin/sleep 0.2
+  SIZE_AFTER=$(/usr/bin/wc -c < "$BUNDLE/events.json")
+  [ "$SIZE_BEFORE" = "$SIZE_AFTER" ] || fail_mode 'events.json changed after finalize'
+}
+
+assert_interrupted_bundle() {
+  BUNDLE=$1
+  STATUS_VALUE=$(manifest_field "$BUNDLE" status || true)
+  [ "$STATUS_VALUE" = "recording" ] || fail_mode "interrupted bundle status is $STATUS_VALUE"
+  [ -f "$BUNDLE/INCOMPLETE" ] || fail_mode 'interrupted bundle is missing INCOMPLETE'
+  [ -f "$BUNDLE/events.jsonl" ] || fail_mode 'interrupted bundle is missing events.jsonl'
+  [ ! -e "$BUNDLE/summary.txt" ] || fail_mode 'interrupted bundle unexpectedly has summary.txt'
+  [ ! -e "$BUNDLE/events.json" ] || fail_mode 'interrupted bundle unexpectedly has events.json'
+  SIDECAR_LINES=$(/usr/bin/grep -c '^' "$BUNDLE/events.jsonl" || true)
+  [ "$SIDECAR_LINES" -gt 0 ] || fail_mode 'interrupted sidecar has no events'
+  verify_bundle "$BUNDLE"
+}
+
+run_mode() {
+  MODE=$1
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  launch_mode "$MODE" "$ROOT" "$RESULT"
+
+  case "$MODE" in
+    interrupt)
+      # The app exits abnormally without a result file; the supervisor still
+      # confirms exact-instance termination.
+      wait_for_termination
+      reap_mode
+      BUNDLE=$(single_bundle "$ROOT")
+      assert_interrupted_bundle "$BUNDLE"
+      ;;
+    *)
+      wait_for_result "$RESULT"
+      EXPECTED="installed_macos_host: native-diagnostics mode=$MODE result=pass"
+      if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT"; then
+        [ ! -f "$RESULT.progress" ] || /bin/cat "$RESULT.progress" >&2
+        fail_mode 'app result marker is missing or unexpected'
+      fi
+      wait_for_termination
+      reap_mode
+      ;;
+  esac
+}
+
+run_mode success
+SUCCESS_BUNDLE=$(single_bundle "$SCRATCH/root-success")
+assert_complete_bundle "$SUCCESS_BUNDLE"
+verify_bundle "$SUCCESS_BUNDLE"
+
+run_mode limit
+LIMIT_BUNDLE=$(single_bundle "$SCRATCH/root-limit")
+LIMIT_STATUS=$(manifest_field "$LIMIT_BUNDLE" status || true)
+LIMIT_REASON=$(manifest_field "$LIMIT_BUNDLE" limit || true)
+[ "$LIMIT_STATUS" = "stopped-at-limit" ] || fail_mode 'limit bundle is not stopped-at-limit'
+[ "$LIMIT_REASON" = "duration" ] || fail_mode "limit bundle reason is $LIMIT_REASON"
+[ "$(manifest_field "$LIMIT_BUNDLE" frames || true)" -gt 0 ] || fail_mode 'limit bundle captured no frames'
+verify_bundle "$LIMIT_BUNDLE"
+
+run_mode write-failure
+WRITE_BUNDLE=$(single_bundle "$SCRATCH/root-write-failure")
+assert_interrupted_bundle "$WRITE_BUNDLE"
+
+run_mode interrupt
+INTERRUPT_BUNDLE=$(single_bundle "$SCRATCH/root-interrupt")
+assert_interrupted_bundle "$INTERRUPT_BUNDLE"
+
+run_mode start-failure
+START_COUNT=$(bundle_count "$SCRATCH/root-start-failure")
+[ "$START_COUNT" -eq 0 ] || fail_mode "start-failure created $START_COUNT bundle(s)"
+
+run_mode quit-finalize
+QUIT_BUNDLE=$(single_bundle "$SCRATCH/root-quit-finalize")
+assert_complete_bundle "$QUIT_BUNDLE"
+[ ! -e "$QUIT_BUNDLE/INCOMPLETE" ] || fail_mode 'quit-finalize left INCOMPLETE'
+verify_bundle "$QUIT_BUNDLE"
+
+run_mode open-while-recording
+OPEN_ROOTS=$(bundles_under "$SCRATCH/root-open-while-recording")
+OPEN_COUNT=$(printf '%s\n' "$OPEN_ROOTS" | /usr/bin/grep -c . || true)
+[ "$OPEN_COUNT" -eq 2 ] || fail_mode "open-while-recording produced $OPEN_COUNT bundles"
+FIRST_BUNDLE=$(printf '%s\n' "$OPEN_ROOTS" | /usr/bin/sed -n '1p')
+SECOND_BUNDLE=$(printf '%s\n' "$OPEN_ROOTS" | /usr/bin/sed -n '2p')
+assert_complete_bundle "$FIRST_BUNDLE"
+assert_complete_bundle "$SECOND_BUNDLE"
+verify_bundle "$FIRST_BUNDLE"
+verify_bundle "$SECOND_BUNDLE"
+
+printf 'native_diagnostics: result=pass\n'
