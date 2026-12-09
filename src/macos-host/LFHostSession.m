@@ -6,6 +6,9 @@
 #if defined(LF_HOST_SESSION_TESTING)
 #import "LFHostSessionTesting.h"
 #endif
+#if defined(LF_HOST_DIAGNOSTICS)
+#import <CommonCrypto/CommonDigest.h>
+#endif
 
 #include "LFHostAudioMetadata.h"
 #include <libfuturo/libfuturo.h>
@@ -17,15 +20,38 @@
 #include <string.h>
 #include <time.h>
 
-#if defined(LF_HOST_SESSION_TESTING)
+#if defined(LF_HOST_SESSION_TESTING) && defined(LF_HOST_DIAGNOSTICS)
+#define LF_HOST_SESSION_OBSERVE(owner, ...)                                 \
+  do {                                                                      \
+    if ((owner)->_diagnosticsObserver != nil) {                             \
+      (owner)->_diagnosticsObserver(__VA_ARGS__);                           \
+    }                                                                       \
+    if ((owner)->_observer != nil) {                                        \
+      (owner)->_observer(__VA_ARGS__);                                      \
+    }                                                                       \
+  } while (0)
+#define LF_HOST_SESSION_HAS_OBSERVER(owner)                                 \
+  ((owner)->_diagnosticsObserver != nil || (owner)->_observer != nil)
+#elif defined(LF_HOST_DIAGNOSTICS)
+#define LF_HOST_SESSION_OBSERVE(owner, ...)                                 \
+  do {                                                                      \
+    if ((owner)->_diagnosticsObserver != nil) {                             \
+      (owner)->_diagnosticsObserver(__VA_ARGS__);                           \
+    }                                                                       \
+  } while (0)
+#define LF_HOST_SESSION_HAS_OBSERVER(owner)                                 \
+  ((owner)->_diagnosticsObserver != nil)
+#elif defined(LF_HOST_SESSION_TESTING)
 #define LF_HOST_SESSION_OBSERVE(owner, ...)                                 \
   do {                                                                      \
     if ((owner)->_observer != nil) {                                        \
       (owner)->_observer(__VA_ARGS__);                                      \
     }                                                                       \
   } while (0)
+#define LF_HOST_SESSION_HAS_OBSERVER(owner) ((owner)->_observer != nil)
 #else
 #define LF_HOST_SESSION_OBSERVE(owner, ...) ((void)0)
+#define LF_HOST_SESSION_HAS_OBSERVER(owner) NO
 #endif
 
 NSString *const LFHostSessionErrorDomain =
@@ -148,6 +174,21 @@ static uint64_t lf_monotonic_nanoseconds(void) {
   return (uint64_t)now.tv_sec * UINT64_C(1000000000) + (uint64_t)now.tv_nsec;
 }
 
+#if defined(LF_HOST_DIAGNOSTICS)
+static NSString *lf_session_sha256(NSData *bytes) {
+  unsigned char digest[CC_SHA256_DIGEST_LENGTH] = {0};
+  if (bytes == nil ||
+      CC_SHA256(bytes.bytes, (CC_LONG)bytes.length, digest) == NULL) {
+    return nil;
+  }
+  NSMutableString *hex = [NSMutableString stringWithCapacity:64U];
+  for (NSUInteger index = 0U; index < sizeof(digest); ++index) {
+    [hex appendFormat:@"%02x", digest[index]];
+  }
+  return [hex copy];
+}
+#endif
+
 static BOOL lf_deadline(uint64_t origin, uint64_t index,
                         uint32_t rateNumerator, uint32_t rateDenominator,
                         uint64_t *deadline) {
@@ -256,6 +297,17 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
   LFHostSessionObserver _observer;
   LFHostOutputAllocator _outputAllocator;
   BOOL _replayEvidenceEnabled;
+#endif
+#if defined(LF_HOST_DIAGNOSTICS)
+#if defined(LF_HOST_SESSION_TESTING)
+  /* The dual installed-test build reuses the test observer block type so it
+     need not add the production typedef to the test-only header. */
+  LFHostSessionObserver _diagnosticsObserver;
+#else
+  LFHostDiagnosticsObserver _diagnosticsObserver;
+#endif
+  NSString *_retainedContentDigest;
+  NSUInteger _retainedContentByteLength;
 #endif
   LFAudioOutput *_audioOutput;
   LFHostAudioOutputFactory _audioOutputFactory;
@@ -400,6 +452,33 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
     }
   }
   return self;
+}
+#endif
+
+#if defined(LF_HOST_DIAGNOSTICS)
+- (NSString *)contentDigest {
+  @synchronized(self) {
+    return _retainedContentDigest;
+  }
+}
+
+- (NSUInteger)contentByteLength {
+  @synchronized(self) {
+    return _retainedContentByteLength;
+  }
+}
+
+- (void)setDiagnosticsObserver:
+#if defined(LF_HOST_SESSION_TESTING)
+    (LFHostSessionObserver)observer {
+#else
+    (LFHostDiagnosticsObserver)observer {
+#endif
+  dispatch_sync(_queue, ^{
+    @synchronized(self) {
+      self->_diagnosticsObserver = [observer copy];
+    }
+  });
 }
 #endif
 
@@ -751,26 +830,24 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
 
 - (void)setInputButtons:(uint32_t)buttons {
   BOOL received = NO;
-#if defined(LF_HOST_SESSION_TESTING)
-  BOOL recordReplayEvidence = NO;
-#endif
+  BOOL replayDelivery = NO;
+  BOOL diagnosticsDelivery = NO;
   @synchronized(self) {
     if (!_stopping) {
       _inputButtons = buttons;
       received = YES;
 #if defined(LF_HOST_SESSION_TESTING)
-      recordReplayEvidence = _replayEvidenceEnabled;
+      replayDelivery = _replayEvidenceEnabled;
+#endif
+#if defined(LF_HOST_DIAGNOSTICS)
+      diagnosticsDelivery = _diagnosticsObserver != nil;
 #endif
     }
   }
-#if defined(LF_HOST_SESSION_TESTING)
-  if (received && recordReplayEvidence) {
+  if (received && (replayDelivery || diagnosticsDelivery)) {
     LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventInputReceived, nil, nil,
                             _audioCapacity, buttons);
   }
-#else
-  (void)received;
-#endif
 }
 
 - (void)queueConsoleResetPulse {
@@ -977,18 +1054,31 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
                             _audioCapacity, latestButtons);
     return LFHostAdvanceRejected;
   }
+  BOOL deliverAudioOutputReady = NO;
+  BOOL deliverAudioSubmitted = NO;
 #if defined(LF_HOST_SESSION_TESTING)
-  if (_replayEvidenceEnabled && result.audio_produced_samples > 0U) {
+  const BOOL replayAudio =
+      _replayEvidenceEnabled && result.audio_produced_samples > 0U;
+  deliverAudioOutputReady = deliverAudioOutputReady || replayAudio;
+  deliverAudioSubmitted =
+      deliverAudioSubmitted || (replayAudio && _audioOutput != nil);
+#endif
+#if defined(LF_HOST_DIAGNOSTICS)
+  const BOOL diagnosticsAudio =
+      _diagnosticsObserver != nil && result.audio_produced_samples > 0U;
+  deliverAudioOutputReady = deliverAudioOutputReady || diagnosticsAudio;
+  deliverAudioSubmitted =
+      deliverAudioSubmitted || (diagnosticsAudio && _audioOutput != nil);
+#endif
+  if (deliverAudioOutputReady) {
     LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAudioOutputReady, nil, nil,
                             _audioCapacity, latestButtons);
   }
-#endif
-#if defined(LF_HOST_SESSION_TESTING)
-  if (_replayEvidenceEnabled && _audioOutput != nil &&
-      result.audio_produced_samples > 0U) {
+  if (deliverAudioSubmitted) {
     LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAudioSubmitted, nil, nil,
                             _audioCapacity, latestButtons);
   }
+#if defined(LF_HOST_SESSION_TESTING)
   LFHostSessionVideoMutation videoMutation = nil;
   @synchronized(self) {
     videoMutation = _testingVideoMutation;
@@ -1042,14 +1132,14 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
      audioProducedSamples:result.audio_produced_samples
                rawIndices:raw
           displaySurface:displaySurface];
-#if defined(LF_HOST_SESSION_TESTING)
-  if (_observer != nil) {
-    NSData *audioSamples = [NSData dataWithBytes:_audio
-                                           length:result.audio_produced_samples * sizeof(*_audio)];
-    _observer(LFHostSessionEventAdvanceFinished, frame, audioSamples,
-              _audioCapacity, latestButtons);
+  NSData *audioSamples = nil;
+  if (LF_HOST_SESSION_HAS_OBSERVER(self)) {
+    audioSamples = [NSData dataWithBytes:_audio
+                                  length:result.audio_produced_samples *
+                                         sizeof(*_audio)];
   }
-#endif
+  LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAdvanceFinished, frame,
+                          audioSamples, _audioCapacity, latestButtons);
   [self publishFrame:frame];
   return LFHostAdvanceContinued;
 }
@@ -1561,6 +1651,10 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
       _batterySaveExpectedRecordVersion = nil;
       _batterySavePersistenceEnabled = NO;
       _batterySaveOutcomeDelivered = NO;
+#if defined(LF_HOST_DIAGNOSTICS)
+      _retainedContentDigest = nil;
+      _retainedContentByteLength = 0U;
+#endif
     }
 #if defined(LF_HOST_SESSION_TESTING)
     else if (path.length == 0U && !_stopping && !_opening && !_opened) {
@@ -1825,6 +1919,19 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
       }];
       return;
     }
+#if defined(LF_HOST_DIAGNOSTICS)
+    {
+      /* Retain a one-time digest of the already-read bounded bytes whether or
+         not diagnostics is active, so a later Start can identify the content
+         without re-reading it or recording a path. */
+      NSString *digest = lf_session_sha256(contentBytes);
+      const NSUInteger byteLength = contentBytes.length;
+      @synchronized(self) {
+        self->_retainedContentDigest = digest;
+        self->_retainedContentByteLength = digest != nil ? byteLength : 0U;
+      }
+    }
+#endif
     if (![self reserveCoreCall]) {
       contentBytes = nil;
       [self stopWithCompletion:^{

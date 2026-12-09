@@ -40,6 +40,38 @@ typedef NS_ENUM(NSInteger, LFHostProfileKind) {
 typedef LFAudioOutput *_Nullable (^LFHostAudioOutputFactory)(
     uint32_t channelCount, size_t maximumScalarCapacity);
 
+#if defined(LF_HOST_DIAGNOSTICS) && !defined(LF_HOST_SESSION_TESTING)
+/* Production copy of the installed-host observation vocabulary. The installed
+   test host gets these names from LFHostSessionTesting.h instead; the product
+   build must never import the test-only header. */
+typedef NS_ENUM(NSUInteger, LFHostSessionEvent) {
+  LFHostSessionEventAdvanceStarted = 1,
+  LFHostSessionEventAdvanceFinished = 2,
+  LFHostSessionEventInstanceDestroyed = 3,
+  LFHostSessionEventContentReleased = 4,
+  LFHostSessionEventInstanceCreated = 5,
+  LFHostSessionEventLoadStarted = 6,
+  LFHostSessionEventLoadFinished = 7,
+  LFHostSessionEventOutputBuffersAllocated = 8,
+  LFHostSessionEventLoadAccepted = 9,
+  LFHostSessionEventInputSampled = 10,
+  LFHostSessionEventCoreAdvanceStarted = 11,
+  LFHostSessionEventOutputBuffersReleased = 12,
+  LFHostSessionEventFrameInvalidationScheduled = 13,
+  LFHostSessionEventBatteryImportFinished = 14,
+  LFHostSessionEventBatteryExportFinished = 15,
+  LFHostSessionEventInputReceived = 16,
+  LFHostSessionEventAudioOutputReady = 17,
+  LFHostSessionEventAudioSubmitted = 18,
+};
+
+typedef void (^LFHostDiagnosticsObserver)(LFHostSessionEvent event,
+                                          LFHostFrame *_Nullable frame,
+                                          NSData *_Nullable audioSamples,
+                                          NSUInteger audioCapacitySamples,
+                                          uint32_t inputButtons);
+#endif
+
 FOUNDATION_EXPORT NSString *const LFHostSessionErrorDomain;
 FOUNDATION_EXPORT NSString *const LFHostSessionCoreStatusKey;
 typedef NS_ENUM(NSInteger, LFHostSessionErrorCode) {
@@ -99,6 +131,18 @@ FOUNDATION_EXPORT NSString *_Nullable LFHostContentOpenAlertMessage(
 - (BOOL)setSteadyUpdateFailureHandler:
     (LFHostSteadyUpdateFailureHandler)handler;
 - (void)stopWithCompletion:(nullable LFHostStopCompletion)completion;
+#if defined(LF_HOST_DIAGNOSTICS) && !defined(LF_HOST_SESSION_TESTING)
+/* Install the off-by-default production diagnostics observer. Safe to call at
+   any time; the slot change is serialized against the owner queue. */
+- (void)setDiagnosticsObserver:
+    (nullable LFHostDiagnosticsObserver)observer;
+#endif
+#if defined(LF_HOST_DIAGNOSTICS)
+/* SHA-256 of the bounded content bytes read at open, retained even when
+   diagnostics was inactive, plus that bounded byte count. Never a path. */
+@property(nonatomic, readonly, copy, nullable) NSString *contentDigest;
+@property(nonatomic, readonly) NSUInteger contentByteLength;
+#endif
 @end
 
 NS_ASSUME_NONNULL_END
