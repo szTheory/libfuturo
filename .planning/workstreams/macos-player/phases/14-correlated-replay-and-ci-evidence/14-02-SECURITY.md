@@ -24,7 +24,7 @@ created: "2026-12-08"
 |-----------|----------|-----------|----------|-------------|------------|--------|
 | T-14-03 | Tampering | Failure bundle and replay status | high | mitigate | `replay_evidence.py` revalidates report schema, run identity, selected frame digests, exact entry allowlist, and status before publication. Atomic no-replace publication prevents overwriting an existing bundle. Unit and integration controls confirm wrong checkpoints remain failed. | closed |
 | T-14-04 | Information Disclosure | Native CI artifact | high | mitigate | Bundle validation permits only the report, report-selected frames, and sanitized bounded logs. The workflow uploads the exact replay-step diagnostics output only when both the workflow and replay step fail; upload uses the existing pinned action with three-day retention. | closed |
-| T-14-05 | Denial of Service | Event, frame, and log collector | medium | mitigate | The contract caps replay duration at 15 seconds, events at 2,048, frame pairs at three, image dimensions at 1,024 pixels, each image at 2 MiB, each diagnostic log at 128 KiB, and the total evidence bundle at 16 MiB. | closed |
+| T-14-05 | Denial of Service | Event, frame, and log collector | medium | mitigate | The contract caps replay duration at 15 seconds, events at 2,048, frame pairs at three, image dimensions at 1,024 pixels, each image at 2 MiB, each diagnostic log at 128 KiB, and the total evidence bundle at 16 MiB. Incomplete captures over the duration bound are trimmed to the in-limit event prefix, and only frame records linked to retained frame events are published. | closed |
 | T-14-SC | Tampering | Dependency acquisition | high | mitigate | No package or logging dependency was added. The standard-library workflow checker validates the existing upload action SHA; the workflow preflight runs the checker before native setup. | closed |
 
 *Status: open · closed · open — below high threshold (non-blocking)*
@@ -43,6 +43,7 @@ No accepted risks.
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-12-08 | 4 | 4 | 0 | Codex, ASVS Level 1 |
+| 2026-12-08 | 4 | 4 | 0 | Claude Code, revalidated after duration-overrun trim and advance-lifecycle review fixes |
 
 ## Sign-Off
 
