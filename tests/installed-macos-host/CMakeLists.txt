@@ -199,6 +199,7 @@ find_library(QUARTZCORE_FRAMEWORK QuartzCore REQUIRED)
 find_library(COREGRAPHICS_FRAMEWORK CoreGraphics REQUIRED)
 find_library(UNIFORMTYPEIDENTIFIERS_FRAMEWORK UniformTypeIdentifiers REQUIRED)
 find_library(AVFAUDIO_FRAMEWORK AVFAudio REQUIRED)
+find_library(IMAGEIO_FRAMEWORK ImageIO REQUIRED)
 find_library(APPLICATIONSERVICES_FRAMEWORK ApplicationServices REQUIRED)
 find_program(CODESIGN_EXECUTABLE codesign REQUIRED)
 
@@ -234,6 +235,7 @@ target_link_libraries(installed_macos_host PRIVATE
   "${QUARTZCORE_FRAMEWORK}"
   "${COREGRAPHICS_FRAMEWORK}"
   "${UNIFORMTYPEIDENTIFIERS_FRAMEWORK}"
+  "${IMAGEIO_FRAMEWORK}"
   "${AVFAUDIO_FRAMEWORK}"
 )
 target_compile_options(installed_macos_host PRIVATE
@@ -243,7 +245,9 @@ target_compile_options(installed_macos_host PRIVATE
 target_compile_definitions(installed_macos_host PRIVATE
   LF_MACOS_HOST_TESTING=1
   LF_HOST_SESSION_TESTING=1
-  LF_AUDIO_OUTPUT_TESTING=1)
+  LF_HOST_DIAGNOSTICS=1
+  LF_AUDIO_OUTPUT_TESTING=1
+  ${LF_HOST_BUILD_REVISION_DEFINITION})
 lf_macos_host_enable_experimental_nes(installed_macos_host)
 if(LF_HOST_DUAL_PROFILE)
   target_compile_definitions(installed_macos_host PRIVATE
@@ -293,10 +297,13 @@ target_link_libraries(${_lf_product_target} PRIVATE
   "${QUARTZCORE_FRAMEWORK}"
   "${COREGRAPHICS_FRAMEWORK}"
   "${UNIFORMTYPEIDENTIFIERS_FRAMEWORK}"
+  "${IMAGEIO_FRAMEWORK}"
   "${AVFAUDIO_FRAMEWORK}"
 )
 target_compile_definitions(${_lf_product_target} PRIVATE
-  LF_MACOS_HOST_PRODUCT_ENTRY=1)
+  LF_MACOS_HOST_PRODUCT_ENTRY=1
+  LF_HOST_DIAGNOSTICS=1
+  ${LF_HOST_BUILD_REVISION_DEFINITION})
 lf_macos_host_enable_experimental_nes(${_lf_product_target})
 if(LF_HOST_DUAL_PROFILE)
   target_compile_definitions(${_lf_product_target} PRIVATE
@@ -346,6 +353,39 @@ target_link_libraries(host_tracer PRIVATE
   "${AVFAUDIO_FRAMEWORK}"
 )
 target_compile_options(host_tracer PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
+)
+
+add_executable(host_diagnostics
+  LFHostDiagnosticsTests.m
+  "${LF_MACOS_HOST_DIAGNOSTICS_SOURCE}"
+  "${LF_MACOS_HOST_SESSION_SOURCE}"
+  "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
+  "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
+  "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
+  "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
+  "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
+target_compile_definitions(host_diagnostics PRIVATE
+  LF_HOST_DIAGNOSTICS=1 LF_MACOS_HOST_TESTING=1 LF_HOST_SESSION_TESTING=1
+  LF_HOST_BATTERY_SAVE_TESTING=1 ${LF_HOST_BUILD_REVISION_DEFINITION})
+lf_macos_host_enable_experimental_nes(host_diagnostics)
+if(LF_HOST_DUAL_PROFILE)
+  target_compile_definitions(host_diagnostics PRIVATE LF_HOST_DUAL_PROFILE=1)
+endif()
+target_include_directories(host_diagnostics PRIVATE
+  "${MUHTARI_ORACLE_INCLUDE_DIR}"
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(host_diagnostics PRIVATE
+  libfuturo::libfuturo
+  "${FOUNDATION_FRAMEWORK}"
+  "${COREGRAPHICS_FRAMEWORK}"
+  "${UNIFORMTYPEIDENTIFIERS_FRAMEWORK}"
+  "${IMAGEIO_FRAMEWORK}"
+  "${AVFAUDIO_FRAMEWORK}"
+)
+target_compile_options(host_diagnostics PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
@@ -704,6 +744,11 @@ if(BUILD_TESTING)
   add_test(NAME host_tracer
     COMMAND "$<TARGET_FILE:host_tracer>" "${MUHTARI_FIXTURE_PATH}"
   )
+
+  add_test(NAME host_diagnostics COMMAND "$<TARGET_FILE:host_diagnostics>")
+  set_tests_properties(host_diagnostics PROPERTIES
+    PASS_REGULAR_EXPRESSION "result=pass"
+    TIMEOUT 30)
 
   add_test(NAME host_dmg_battery_save
     COMMAND "$<TARGET_FILE:host_dmg_battery_save>")
