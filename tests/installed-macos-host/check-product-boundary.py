@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import plistlib
@@ -43,6 +44,7 @@ FORBIDDEN_ARGUMENTS = (
     "--test-nes-replay",
     "--test-validate-nes-replay-context",
     "--test-nes-interaction",
+    "--test-diagnostics",
 )
 FORBIDDEN_SELECTORS = (
     "initWithManualRendering:requirePlaybackEvidence:lockFreeCheckOverride:",
@@ -60,6 +62,42 @@ FORBIDDEN_WRITER_MARKERS = (
     "installed_macos_host: cli=",
     "installed_macos_host: scheduler=",
     "installed_macos_host: audio=system",
+    "diagnostics-test: ",
+)
+REQUIRED_DIAGNOSTICS_COPY = (
+    "Start Diagnostics",
+    "Stop Diagnostics",
+    "Diagnostics: Recording",
+    "libfuturo/diagnostics",
+    "Dismiss Error",
+)
+REQUIRED_DIAGNOSTICS_SELECTORS = (
+    "toggleDiagnostics:",
+    "setDiagnosticsObserver:",
+)
+CAPTURE_FRAMEWORK_MARKERS = (
+    "ScreenCaptureKit",
+    "AVFoundation.framework",
+)
+CAPTURE_SYMBOL_MARKERS = (
+    "ScreenCaptureKit",
+    "CGDisplayStream",
+    "AVCaptureScreenInput",
+)
+NETWORK_SYMBOL_MARKERS = (
+    "nw_listener",
+    "nw_connection",
+    "CFNetwork",
+    "NSURLSession",
+    "URLSession",
+    "uploadTask",
+    "downloadTask",
+    "dataTask",
+    "NSURLConnection",
+    "_socket",
+    "_listen",
+    "_accept",
+    "_bind",
 )
 FORBIDDEN_HOST_TEST_PROPERTY = re.compile(
     r"(?<![A-Za-z0-9_])(?:"
@@ -136,6 +174,7 @@ PRODUCT_SOURCES = (
     "LFHostSession.m",
     "LFContentReader.m",
     "LFAudioOutput.m",
+    "LFHostDiagnostics.m",
 )
 
 
@@ -163,9 +202,30 @@ def require_call(method: str | None, selector: str, category: str,
             category, detail)
 
 
+def binary_contains(binary: bytes, text: str) -> bool:
+    """Match an Objective-C literal stored as UTF-8 or UTF-16 (either byte order)."""
+    return (text.encode("utf-8") in binary or
+            text.encode("utf-16-le") in binary or
+            text.encode("utf-16-be") in binary)
+
+
+def require_absent_capture_network(linked_text: str,
+                                   symbols_text: str) -> None:
+    for marker in CAPTURE_FRAMEWORK_MARKERS:
+        require(marker not in linked_text, "binary-capture-network",
+                "product links a system screen-capture framework")
+    for marker in CAPTURE_SYMBOL_MARKERS:
+        require(marker not in symbols_text, "binary-capture-network",
+                "product references a system screen-capture symbol")
+    for marker in NETWORK_SYMBOL_MARKERS:
+        require(marker not in symbols_text, "binary-capture-network",
+                "product references a network or socket listener symbol")
+
+
 def inspect_product_behavior(executable: Path, binary_strings: bytes,
                              dual_profile: bool,
-                             experimental_nes: bool) -> None:
+                             experimental_nes: bool,
+                             literal_bytes: bytes | None = None) -> None:
     disassembly_result = subprocess.run(
         ["/usr/bin/otool", "-tvV", str(executable)],
         capture_output=True,
@@ -176,6 +236,44 @@ def inspect_product_behavior(executable: Path, binary_strings: bytes,
             "product-disassembly", "could not inspect product executable methods")
     disassembly = disassembly_result.stdout
     strings = binary_strings.decode("utf-8", errors="replace")
+    literal_bytes = literal_bytes if literal_bytes is not None else binary_strings
+
+    for copy in REQUIRED_DIAGNOSTICS_COPY:
+        require(binary_contains(literal_bytes, copy),
+                "binary-diagnostics-copy",
+                f"approved diagnostics copy is missing: {copy}")
+    for selector in REQUIRED_DIAGNOSTICS_SELECTORS:
+        require(binary_contains(literal_bytes, selector),
+                "binary-diagnostics-selector",
+                f"required diagnostics selector is missing: {selector}")
+
+    toggle = method_disassembly(disassembly, "toggleDiagnostics:")
+    require(toggle is not None, "binary-diagnostics-method",
+            "toggleDiagnostics: has no compiled implementation")
+    require_call(toggle, "stopDiagnosticsByUser", "binary-diagnostics-method",
+                 "toggleDiagnostics: does not stop an active capture")
+    require_call(toggle, "startDiagnosticsCapture", "binary-diagnostics-method",
+                 "toggleDiagnostics: does not start a capture")
+    stop = method_disassembly(disassembly, "stopDiagnosticsByUser")
+    require(stop is not None and
+            "_objc_msgSend$finalizeDiagnosticsWithReason:status:announce:reveal:clearObserver:"
+            in stop,
+            "binary-diagnostics-method",
+            "stopDiagnosticsByUser does not finalize and reveal the bundle")
+    menu = method_disassembly(disassembly, "validateMenuItem:")
+    require_call(menu, "canStopDiagnostics", "binary-diagnostics-method",
+                 "validateMenuItem: does not validate the Stop Diagnostics item")
+    require_call(menu, "canStartDiagnostics", "binary-diagnostics-method",
+                 "validateMenuItem: does not validate the Start Diagnostics item")
+    require(menu is not None and "_objc_msgSend$setTitle:" in menu,
+            "binary-diagnostics-method",
+            "validateMenuItem: does not update the diagnostics menu title")
+    require("_objc_msgSend$setDiagnosticsObserver:" in disassembly,
+            "binary-diagnostics-method",
+            "the diagnostics observer seam is not reachable from the product")
+    require("initWithFrameHandler:callbackQueue:clock:observer:outputAllocator:audioOutput:"
+            not in disassembly, "binary-test-selector",
+            "product disassembly references the forbidden test initializer")
 
     show_error = method_disassembly(disassembly, "showOpenError:")
     require(show_error is not None and
@@ -313,8 +411,10 @@ def inspect_bundle(bundle: Path, profile: str = "api7",
         require(strings_result.returncode == 0,
                 "binary-inspection", "could not inspect product executable strings")
         binary_strings = strings_result.stdout
+        literal_bytes = executable.read_bytes()
     else:
         binary_strings = binary_strings_override
+        literal_bytes = binary_strings_override
     for marker in FORBIDDEN_ARGUMENTS:
         require(marker.encode() not in binary_strings,
                 "binary-argument-control", "product binary contains an application-specific argument")
@@ -337,7 +437,7 @@ def inspect_bundle(bundle: Path, profile: str = "api7",
             "product binary contains a host test progress marker")
 
     inspect_product_behavior(executable, binary_strings, dual_profile,
-                             experimental_nes)
+                             experimental_nes, literal_bytes)
 
     signature_result = subprocess.run(
         ["/usr/bin/codesign", "--verify", "--deep", "--strict", str(bundle)],
@@ -364,6 +464,17 @@ def inspect_bundle(bundle: Path, profile: str = "api7",
         path = line.strip().split(" (", 1)[0]
         require(path.startswith(("/System/Library/Frameworks/", "/usr/lib/", "@rpath/")),
                 "linked-path", "product has a non-system load path")
+
+    symbols_result = subprocess.run(
+        ["/usr/bin/nm", "-u", str(executable)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    require(symbols_result.returncode == 0,
+            "binary-inspection",
+            "could not inspect product imported symbols")
+    require_absent_capture_network(linked.stdout, symbols_result.stdout)
 
 
 def compile_command_text(entry: dict[str, object]) -> str:
@@ -405,6 +516,10 @@ def inspect_compile_commands(path: Path, profile: str,
         for definition in TEST_DEFINITIONS:
             require(definition not in record,
                     "compile-boundary", "product compile record enables a test-only definition")
+        if source == "LFHostDiagnostics.m":
+            require("LF_HOST_DIAGNOSTICS" in record,
+                    "compile-diagnostics",
+                    "product LFHostDiagnostics.m record lacks LF_HOST_DIAGNOSTICS")
         if profile == "pal":
             require("LF_HOST_PROFILE_PAL" in record,
                     "compile-profile", "PAL product compile record lacks the PAL profile definition")
@@ -428,12 +543,18 @@ def inspect_compile_commands(path: Path, profile: str,
         "LFHostSession.m": "host_tracer",
         "LFContentReader.m": "host_content",
         "LFAudioOutput.m": "host_audio",
+        "LFHostDiagnostics.m": "installed_macos_host",
     }
     for source, target in test_targets.items():
         record = next((command for name, command in test_records.get(target, [])
                        if name == source), None)
         require(record is not None, "compile-records", "test target compile record is missing")
-        expected = ["LF_MACOS_HOST_TESTING"] if source == "LFHostApplication.m" else []
+        if source == "LFHostDiagnostics.m":
+            expected = ["LF_MACOS_HOST_TESTING", "LF_HOST_DIAGNOSTICS"]
+        elif source == "LFHostApplication.m":
+            expected = ["LF_MACOS_HOST_TESTING"]
+        else:
+            expected = []
         if source == "LFHostSession.m":
             expected.append("LF_HOST_SESSION_TESTING")
         if source == "LFContentReader.m":
@@ -458,7 +579,19 @@ def expect_mutation(bundle: Path, profile: str, label: str, category: str,
     raise BoundaryFailure("calibration", f"intentional {label} contamination was accepted")
 
 
-def calibrate(bundle: Path, profile: str) -> int:
+def expect_check_failure(label: str, category: str, check) -> None:
+    try:
+        check()
+    except BoundaryFailure as error:
+        require(error.category == category, "calibration",
+                "mutation failed in the wrong diagnostic category")
+        return
+    raise BoundaryFailure("calibration",
+                          f"intentional {label} contamination was accepted")
+
+
+def calibrate(bundle: Path, profile: str, compile_commands: Path,
+              dual_profile: bool = False, product_only: bool = False) -> int:
     expected = PRODUCT_PROFILES[profile]
     mutation_count = 0
     with tempfile.TemporaryDirectory(prefix="libfuturo-product-boundary-") as temporary:
@@ -559,6 +692,51 @@ def calibrate(bundle: Path, profile: str) -> int:
         resource.write_bytes(b"generated DMG content")
         expect_mutation(generated_dmg, profile, "generated DMG content", "bundle-content")
         mutation_count += 1
+
+        executable = bundle / "Contents" / "MacOS" / expected["executable"]
+        product_binary = executable.read_bytes()
+        expect_mutation(bundle, profile, "missing diagnostics copy",
+                        "binary-diagnostics-copy",
+                        product_binary.replace(b"Start Diagnostics", b""))
+        mutation_count += 1
+
+        expect_mutation(bundle, profile, "stripped diagnostics selector",
+                        "binary-diagnostics-selector",
+                        product_binary.replace(b"toggleDiagnostics:", b""))
+        mutation_count += 1
+
+        require(compile_commands.is_file(), "calibration",
+                "compile_commands.json is unavailable for calibration")
+        entries = json.loads(compile_commands.read_text(encoding="utf-8"))
+        mutated_entries = copy.deepcopy(entries)
+        injected = False
+        for entry in mutated_entries:
+            command = compile_command_text(entry)
+            target_record = str(entry.get("output", "")) or command
+            if (f"CMakeFiles/{expected['target']}.dir" in target_record and
+                    Path(str(entry.get("file", ""))).name == "LFHostDiagnostics.m"):
+                if isinstance(entry.get("command"), str):
+                    entry["command"] = f"{entry['command']} -DLF_MACOS_HOST_TESTING=1"
+                else:
+                    entry.setdefault("arguments", []).append("-DLF_MACOS_HOST_TESTING=1")
+                injected = True
+                break
+        require(injected, "calibration",
+                "could not locate the product LFHostDiagnostics.m compile record")
+        mutated_compile_commands = root / "compile_commands.json"
+        mutated_compile_commands.write_text(json.dumps(mutated_entries), encoding="utf-8")
+        expect_check_failure(
+            "reintroduced test macro",
+            "compile-boundary",
+            lambda: inspect_compile_commands(mutated_compile_commands, profile,
+                                             dual_profile, product_only))
+        mutation_count += 1
+
+        expect_check_failure(
+            "reintroduced capture symbol",
+            "binary-capture-network",
+            lambda: require_absent_capture_network("", "_CGDisplayStream"))
+        mutation_count += 1
     return mutation_count
 
 
@@ -597,7 +775,9 @@ def main() -> int:
         inspect_compile_commands(args.compile_commands, args.profile, dual_profile,
                                  args.product_only)
         if args.controls:
-            mutations = calibrate(args.bundle, args.profile)
+            mutations = calibrate(args.bundle, args.profile,
+                                  args.compile_commands, dual_profile,
+                                  args.product_only)
             require(args.supervisor is not None and args.product_executable is not None,
                     "argument-controls", "external argument supervisor inputs are missing")
             run_argument_controls(args.supervisor, args.product_executable)
