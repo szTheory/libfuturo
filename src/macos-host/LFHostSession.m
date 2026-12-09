@@ -983,13 +983,6 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
                             _audioCapacity, latestButtons);
   }
 #endif
-  if (_audioOutput != nil && result.audio_produced_samples > 0U &&
-      ![_audioOutput scheduleSamples:_audio
-                               count:result.audio_produced_samples]) {
-    LF_HOST_SESSION_OBSERVE(self, LFHostSessionEventAdvanceFinished, nil, nil,
-                            _audioCapacity, latestButtons);
-    return NO;
-  }
 #if defined(LF_HOST_SESSION_TESTING)
   if (_replayEvidenceEnabled && _audioOutput != nil &&
       result.audio_produced_samples > 0U) {
