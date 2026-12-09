@@ -22,8 +22,11 @@ Deliver an opt-in, bounded, local diagnostics session in the installed macOS pla
 - The user inspects the files directly in Finder: `summary.txt`, versioned events, identity, and selected frames. No in-app viewer.
 
 ### Capture format and bounds
-- Reuse the Phase 14 versioned event/frame evidence format and report schema 2, with a diagnostics-session envelope/manifest. — **Reversibility:** costly — the bundle format is persisted evidence a later tool or support flow may read.
+- Reuse the Phase 14 event/frame record shape and bounds (`events.json`), and add a diagnostics-session manifest with its own schema version. The literal Phase 14 report-schema-2 validator is scoped to generated replay scenarios (fixed scenario, release, consumer boundary, final advance) and cannot validate an arbitrary user session; reusing it would force fabricated evidence. — **Reversibility:** costly — the bundle format is persisted evidence a later tool or support flow may read.
 - Reuse the established bounds (duration, event count, frame pairs, image size, report/bundle size) and stop automatically at any limit.
+- Select at most 3 frame pairs per session (target: first frame, ~5 s, ~10 s; capped by the frame/size limits).
+- Keep the bundle under `~/Library/Application Support/libfuturo/diagnostics/`, deliberately separate from the battery-save root `org.libfuturo.player` so diagnostics are not mixed with save state.
+- Use the existing CMake git revision for a short build hash, with an `unknown` fallback when unavailable.
 
 ### Incremental evidence and abnormal exit
 - Append events to a bounded sidecar as the session runs; finalize into the bundle on a clean stop. — **Reversibility:** costly — recovery tooling depends on the on-disk shape.
@@ -37,7 +40,7 @@ Deliver an opt-in, bounded, local diagnostics session in the installed macOS pla
 - Extend the native host test route to exercise a user-selected test file and inspect successful, failed, and interrupted output; assert opt-in, local output, cleanup, no screen-recording prompt, no network listener, and no background capture after the session ends.
 
 ### Decided autonomously
-- [Capture format] Q: "Which evidence format should diagnostics reuse?" → Selected: "Phase 14 versioned events/frames, report schema 2, plus a session manifest" — cheap to undo before any bundle is published, and it avoids a second format.
+- [Capture format] Q: "Which evidence format should diagnostics reuse?" → Selected: "Phase 14 event/frame record shape and bounds, plus a diagnostics manifest schema" — the replay validator is scenario-specific; reused records avoid a second event/frame format.
 - [Bounds] Q: "New limits or reuse the replay limits?" → Selected: "Reuse the Phase 14 duration/event/frame/size caps" — local constants, cheap to change.
 - [Identity] Q: "How to identify user content?" → Selected: "Generic label plus SHA-256 digest; no path or filename" — reversible metadata detail.
 - [Menu wiring] Q: "How to expose start/stop?" → Selected: "Game menu items toggling with the footer status line" — reversible UI wiring.
