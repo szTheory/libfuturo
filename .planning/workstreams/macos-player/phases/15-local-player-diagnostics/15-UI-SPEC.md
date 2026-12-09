@@ -127,7 +127,7 @@ The recording state is never conveyed by color alone: the same footer text alway
 | Empty state (no content) | The diagnostics menu item is **disabled** until a session is Ready. There is no empty-state message and no explanation text. |
 | Empty state (summary, no frames) | `No frames were captured in this session.` |
 | Empty state (summary, no events) | `No diagnostics events were recorded before the session ended.` |
-| Partial/incomplete state | `Status: Incomplete` plus `This session did not finish cleanly. The files here are best-effort partial evidence.` |
+| Partial/incomplete state | An interrupted capture has no `summary.txt`. Its partial indicator is the `INCOMPLETE` marker plus the `manifest.json` status `recording`; recovery tools read the `events.jsonl` sidecar. When a completed bundle has no frames, the `summary.txt` no-frames line applies. |
 | Destructive confirmation | None — this phase has no destructive action. Stop and Quit finalize evidence; they do not delete anything. |
 
 ### Bundle summary (`summary.txt`) copy contract
@@ -135,7 +135,7 @@ The recording state is never conveyed by color alone: the same footer text alway
 The summary is the primary inspection surface and therefore user-facing copy. Plain UTF-8 text, 13 pt equivalent, line-wrapped at 80 columns. Required lines, in this order:
 
 1. `LibFuturo Diagnostics`
-2. `Status: Complete` / `Status: Incomplete` / `Status: Stopped at limit`
+2. `Status: Complete` / `Status: Stopped at limit` (an interrupted capture has no summary; see the partial-state row)
 3. `Started: <local ISO-8601 time with offset>`
 4. `Ended: <local ISO-8601 time with offset>` (or `Ended: unknown` when incomplete)
 5. `Duration: <seconds>s` (bounded)
@@ -146,7 +146,7 @@ The summary is the primary inspection surface and therefore user-facing copy. Pl
 10. `This bundle contains no ROM or save bytes, content filenames or paths, credentials, or unrelated machine identifiers. It stays on this Mac until you choose to share it.`
 11. `To share, attach this folder to your report.`
 
-When the session stopped at a bound, add `Limit: <duration|events|frames|size> reached` immediately after the status line. When incomplete, include the partial-evidence line from the table above. No emoji, no terminal color codes, no absolute content paths.
+When the session stopped at a bound, add `Limit: <duration|events|frames|size> reached` immediately after the status line. An interrupted capture has no `summary.txt`; its partial indicator is the `INCOMPLETE` marker plus the manifest status `recording`. No emoji, no terminal color codes, no absolute content paths.
 
 ---
 
@@ -214,7 +214,7 @@ Applicable state considerations resolved: 7 covered, 0 backstop, 0 unresolved. `
 | loading | Start Diagnostics menu item | ✅ covered | No spinner: the item stays disabled until Ready; start is a synchronous local directory/writer setup with immediate failure feedback. |
 | error | Alerts and footer | ✅ covered | Start, write, and reveal failures use the exact copy above; the footer segment clears on any stop path and the menu returns to `Start Diagnostics`. |
 | populated | summary.txt and footer | ✅ covered | Complete session shows status, identity, counts, privacy line, and sharing line; recording footer shows `Diagnostics: Recording` with the full existing legend retained. |
-| partial | bundle after abnormal exit | ✅ covered | `INCOMPLETE` marker plus `Status: Incomplete` and the best-effort line; no reveal, no recovery prompt. |
+| partial | bundle after abnormal exit | ✅ covered | `INCOMPLETE` marker plus the manifest status `recording`; no `summary.txt`, no reveal, no recovery prompt. |
 | overflow | footer status label | ✅ covered | Longest diagnostics segment is included in `maximumAudioFooterWidth` at window creation, so the single-line label never clips or wraps and minimum width does not change mid-session. |
 | long-text | footer status label | ✅ covered | Fixed vocabulary (`Recording`) plus three-space separator keeps the segment bounded; the existing content-name truncation rules are unchanged. |
 
