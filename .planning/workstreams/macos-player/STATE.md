@@ -4,19 +4,19 @@ milestone: v1.5
 milestone_name: Player Repro and Diagnostics
 current_phase: 15
 current_phase_name: Local Player Diagnostics
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 15-01-PLAN.md
-last_updated: "2026-12-09T21:50:40.956Z"
+stopped_at: Completed 15-03-PLAN.md
+last_updated: "2026-12-09T22:04:13.069Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 15 execution started
-state_head: 621838a8e5e686cb37201a963ba05880921cc7a2
+state_head: 9f9857b18cc0125c6f838a5ca7f114ff05b3cffa
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 8
-  completed_plans: 5
-  percent: 63
+  completed_plans: 6
+  percent: 67
 ---
 
 # Project State
@@ -33,17 +33,17 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 ## Current Position
 
 Phase: 15 (Local Player Diagnostics) — EXECUTING
-Plan: 2 of 4
+Plan: 3 of 4
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 15 execution started
 
 
 ## Progress
 
-**Progress:** [██████░░░░] 63%
+**Progress:** [███████░░░] 67%
 **Phases Complete:** 2 of 3
 **Plans Complete:** 4 of 4 total v1.5 plans; Phases 13 and 14 complete.
-**Current Plan:** 2
+**Current Plan:** 3
 
 ## Performance Metrics
 
@@ -67,11 +67,12 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 | Phase 14 P01 | not-measured | 2 tasks | 10 files |
 | Phase 14 P02 | not-measured | 2 tasks | 10 files |
 | Phase 15 P01 | not-measured | 2 tasks | 7 files |
+| Phase 15 P03 | not-measured | 2 tasks | 3 files |
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T21:50:40.814Z
-**Stopped At:** Completed 15-01-PLAN.md
+**Last session:** 2026-12-09T22:04:12.857Z
+**Stopped At:** Completed 15-03-PLAN.md
 **Resume File:** None
 **Next actor:** Discussion/planner starts Phase 15.
 **Next command:** $gsd-discuss-phase 15 --ws macos-player
@@ -129,6 +130,9 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - [Phase 15]: Promoted the Phase 14 PNG/SHA-256/replay-record mechanics into an always-compiled LF_HOST_DIAGNOSTICS writer, not a test seam.
 - [Phase 15]: Retained the at-open content SHA-256 and bounded byte length even when capture is inactive, so Start can identify content without re-reading.
 - [Phase 15]: Typed the dual installed-test diagnostics slot with the existing test observer block, avoiding a change to LFHostSessionTesting.h.
+- [Phase 15]: Branch the diagnostics bundle shape on manifest status plus INCOMPLETE/events.jsonl cross-checks so inconsistent marker/status combinations fail both ways.
+- [Phase 15]: Mirror the writer's exact event-record contract without replay lifecycle ordering because an arbitrary user session has no fixed scenario.
+- [Phase 15]: Verifier is self-contained stdlib-only and reuses only the PNG-reopen approach, not the schema-2 replay report validator.
 
 ## Verified Evidence and Remaining Gates
 

@@ -25,7 +25,7 @@
 
 ### Privacy and recurring checks
 
-- [ ] **PRIV-01**: Diagnostic output excludes ROM/save bytes, raw local content paths, credentials, and unrelated machine identifiers by default; user-selected content is identified without exposing its path, and the bundle stays local until the user inspects and chooses to share it.
+- [x] **PRIV-01**: Diagnostic output excludes ROM/save bytes, raw local content paths, credentials, and unrelated machine identifiers by default; user-selected content is identified without exposing its path, and the bundle stays local until the user inspects and chooses to share it.
 - [x] **CI-01**: The canonical local replay check is reusable in CI with generated or rights-cleared content, and a failing run preserves compact redacted logs, structured events, and selected frames as workflow artifacts without requiring system screen-recording permission.
 
 ## Future Requirements
@@ -54,7 +54,7 @@
 | FRAME-01 | Phase 14 | Complete |
 | DIAG-01 | Phase 15 | Complete |
 | DIAG-02 | Phase 15 | Complete |
-| PRIV-01 | Phase 15 | Pending |
+| PRIV-01 | Phase 15 | Complete |
 | CI-01 | Phase 14 | Complete |
 
 **Coverage:**
