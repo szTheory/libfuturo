@@ -20,8 +20,8 @@
 
 ### Local diagnostics
 
-- [ ] **DIAG-01**: A user can explicitly start and stop a bounded local diagnostic session in the macOS player and create an inspectable bundle containing a human-readable summary, versioned machine-readable events, relevant build/core/profile identity, failure details, and selected visual evidence.
-- [ ] **DIAG-02**: Diagnostic events are written incrementally so an abnormal player exit can leave the bounded session evidence already recorded; this is best-effort correlation, not an operating-system crash-dump or crash-handler service.
+- [x] **DIAG-01**: A user can explicitly start and stop a bounded local diagnostic session in the macOS player and create an inspectable bundle containing a human-readable summary, versioned machine-readable events, relevant build/core/profile identity, failure details, and selected visual evidence.
+- [x] **DIAG-02**: Diagnostic events are written incrementally so an abnormal player exit can leave the bounded session evidence already recorded; this is best-effort correlation, not an operating-system crash-dump or crash-handler service.
 
 ### Privacy and recurring checks
 
@@ -52,8 +52,8 @@
 | RPLY-02 | Phase 13 | Complete |
 | TIME-01 | Phase 14 | Complete |
 | FRAME-01 | Phase 14 | Complete |
-| DIAG-01 | Phase 15 | Pending |
-| DIAG-02 | Phase 15 | Pending |
+| DIAG-01 | Phase 15 | Complete |
+| DIAG-02 | Phase 15 | Complete |
 | PRIV-01 | Phase 15 | Pending |
 | CI-01 | Phase 14 | Complete |
 
