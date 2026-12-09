@@ -1038,6 +1038,20 @@ if(BUILD_TESTING)
           TIMEOUT 180
           RESOURCE_LOCK native_app
         )
+        add_test(NAME native_diagnostics
+          COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-diagnostics.sh"
+            "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+            "${_lf_nes_fixture_emitter}"
+            "$<TARGET_FILE:native_smoke_supervisor>"
+        )
+        set_tests_properties(native_diagnostics PROPERTIES
+          PASS_REGULAR_EXPRESSION "native_diagnostics: result=pass"
+          # Seven serial supervised journeys (success, limit, write-failure,
+          # interrupt, start-failure, quit-finalize, open-while-recording) each
+          # allow up to 30 s for a result plus termination/cleanup.
+          TIMEOUT 300
+          RESOURCE_LOCK native_app
+        )
         add_test(NAME native_full_screen_nes
           COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-smoke.sh"
             "$<TARGET_BUNDLE_DIR:installed_macos_host>"

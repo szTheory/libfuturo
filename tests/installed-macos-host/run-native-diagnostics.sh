@@ -111,7 +111,6 @@ stop_current_app() {
 cleanup() {
   STATUS_CODE=$?
   trap - EXIT
-  exec 3>&- 2>/dev/null || true
   if [ "$STATUS_CODE" -ne 0 ]; then
     if ! stop_current_app; then
       echo "native diagnostics: preserving scratch after cleanup uncertainty: $SCRATCH" >&2
@@ -125,6 +124,7 @@ cleanup() {
     fi
     /bin/rm -rf "$SCRATCH"
   fi
+  exec 3>&- || true
   exit "$STATUS_CODE"
 }
 trap cleanup EXIT
@@ -177,10 +177,19 @@ wait_for_result() {
 }
 
 wait_for_termination() {
-  if native_smoke_wait_for_app_termination \
-      test_app_is_running cleanup_sleep 300; then
-    return 0
-  fi
+  # The supervisor writes its first status asynchronously after launch, so the
+  # freshly truncated status file can still be empty for one scheduling window.
+  ATTEMPT=0
+  while [ "$ATTEMPT" -lt 300 ]; do
+    if native_smoke_read_supervisor_state "$STATUS"; then
+      case "$smoke_supervisor_state" in
+        terminated) return 0 ;;
+        unknown) fail_mode 'supervisor reported an unknown app state' ;;
+      esac
+    fi
+    /bin/sleep 0.1
+    ATTEMPT=$((ATTEMPT + 1))
+  done
   fail_mode 'exact app termination was not confirmed'
 }
 
@@ -273,11 +282,10 @@ run_mode() {
   case "$MODE" in
     interrupt)
       # The app exits abnormally without a result file; the supervisor still
-      # confirms exact-instance termination.
+      # confirms exact-instance termination. The bundle is asserted once by the
+      # caller after this mode returns.
       wait_for_termination
       reap_mode
-      BUNDLE=$(single_bundle "$ROOT")
-      assert_interrupted_bundle "$BUNDLE"
       ;;
     *)
       wait_for_result "$RESULT"
