@@ -4,12 +4,12 @@ milestone: v1.5
 milestone_name: Player Repro and Diagnostics
 current_phase: 15
 current_phase_name: Local Player Diagnostics
-current_plan: 2 of 2
+current_plan: not started
 status: planning
-stopped_at: Phase 14 complete, ready to plan Phase 15
+stopped_at: Phases 13 and 14 complete, ready to discuss Phase 15
 last_updated: "2026-12-09T18:43:22.637Z"
-last_activity: 2026-12-08
-last_activity_desc: Phase 14 complete, transitioned to Phase 15
+last_activity: 2026-12-09
+last_activity_desc: Phase 13 verification refreshed and complete; clean baseline green
 state_head: 472d555fd7580f0a5869b4409acdf5bcd7e8d33a
 progress:
   total_phases: 3
@@ -35,14 +35,14 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 Phase: 15 — Local Player Diagnostics
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-08 — Phase 14 complete, transitioned to Phase 15
+Last activity: 2026-12-09 — Phase 13 verification refreshed and complete; clean baseline green
 
 
 ## Progress
 
 **Progress:** [███████░░░] 67%
 **Phases Complete:** 2 of 3
-**Plans Complete:** 4 of 4 total v1.5 plans; Phase 14 complete.
+**Plans Complete:** 4 of 4 total v1.5 plans; Phases 13 and 14 complete.
 **Current Plan:** Not started
 
 ## Performance Metrics
@@ -69,13 +69,19 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T00:55:56Z
-**Stopped At:** Phase 14 verified and complete; ready to plan Phase 15.
+**Last session:** 2026-12-09T18:45:00Z
+**Stopped At:** Phases 13 and 14 verified and complete; ready to discuss Phase 15.
 **Resume File:** None
 **Next actor:** Discussion/planner starts Phase 15.
 **Next command:** $gsd-discuss-phase 15 --ws macos-player
 
 ## Decisions
+
+- [2026-12-09, reconciliation]: Committed the in-progress working tree in three recovery commits (ignore rules, planning archive/state, source/build/tests checkpoint) before resuming phase work. The tree is clean and the canonical check passes 103/103.
+- [Phase 13]: Refresh verification on the reconciled tree. Fixed the open/load path to reject content that cannot match the selected profile before creating a core, restoring the panel oracle's no-core-on-detection-error invariant.
+- [Phase 13]: Non-3-step replay scenarios are now refused before launch (`replay_scenario: status=refused`) instead of crashing the report path after guest work. The definition schema keeps 1–16 for forward compatibility; the command layer enforces the installed app's exact-3 checkpoint contract.
+- [Phase 13]: Fixed the staging temp-file/fd leak on report publication failure and the Python 3.9 annotation regression; the canonical `/usr/bin/python3` contract suite passes 56/56.
+- [Phase 13]: Three info-level review items remain open and non-blocking (log-cap wording, `schema=1` diagnostic, consumer-skip capture message).
 
 - [Phase 14]: Accepted the producer-side overrun-trim test gap (WR-05) as fail-closed and non-blocking. The validator rejects any over-limit stream, so a broken trim cannot produce a false pass. Follow-up: extract the trim into a testable helper when the shared host test source is next edited.
 - [Phase 14]: Native CI now builds the experimental NES replay host before the replay step; the plan's assumption that the existing build produced it was falsified. A clean local build measured 80 s, so the 20-minute job timeout is retained.
@@ -173,4 +179,4 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ### Blockers
 
-No active blockers. Phase 14 is verified and complete; Phase 15 (Local Player Diagnostics) is ready to discuss and plan.
+No active blockers. Phases 13 and 14 are verified and complete; Phase 15 (Local Player Diagnostics) is ready to discuss and plan.

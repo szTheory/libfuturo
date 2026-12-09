@@ -191,4 +191,4 @@ At milestone selection and audit/close:
 4. Refresh the rolling product roadmap within the actual lifecycle step, preserving the distinction between accepted immediate scope and proposed future direction.
 
 ---
-*Last updated: 2026-11-12 after selecting the macOS dogfood app and refreshing the Nesturbator gate; software release 0.1.0 remains unpublished.*
+*Last updated: 2026-12-09 after refreshing Phase 13 verification on a reconciled clean tree; v1.5 Phase 15 remains.*
