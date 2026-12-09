@@ -4,19 +4,19 @@ milestone: v1.5
 milestone_name: Player Repro and Diagnostics
 current_phase: 15
 current_phase_name: Local Player Diagnostics
-current_plan: 3
-status: executing
-stopped_at: Completed 15-03-PLAN.md
-last_updated: "2026-12-09T22:04:13.069Z"
+current_plan: 4
+status: ready-to-execute
+stopped_at: Completed 15-02-PLAN.md
+last_updated: "2026-12-09T23:08:37Z"
 last_activity: 2026-12-09
-last_activity_desc: Phase 15 execution started
-state_head: 9f9857b18cc0125c6f838a5ca7f114ff05b3cffa
+last_activity_desc: Completed 15-02 (diagnostics UI, capture, native journeys)
+state_head: a5bd0f74defd504ecb62622bd41cc3cd6f44f2e6
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 8
-  completed_plans: 6
-  percent: 67
+  completed_plans: 7
+  percent: 88
 ---
 
 # Project State
@@ -33,17 +33,17 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 ## Current Position
 
 Phase: 15 (Local Player Diagnostics) — EXECUTING
-Plan: 3 of 4
+Plan: 4 of 4
 Status: Ready to execute
-Last activity: 2026-12-09 — Phase 15 execution started
+Last activity: 2026-12-09 — Completed 15-02 (diagnostics UI, capture, native journeys)
 
 
 ## Progress
 
-**Progress:** [███████░░░] 67%
+**Progress:** [█████████░] 88%
 **Phases Complete:** 2 of 3
-**Plans Complete:** 4 of 4 total v1.5 plans; Phases 13 and 14 complete.
-**Current Plan:** 3
+**Plans Complete:** 7 of 8 total v1.5 plans; Phases 13 and 14 complete.
+**Current Plan:** 4
 
 ## Performance Metrics
 
@@ -68,14 +68,15 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 | Phase 14 P02 | not-measured | 2 tasks | 10 files |
 | Phase 15 P01 | not-measured | 2 tasks | 7 files |
 | Phase 15 P03 | not-measured | 2 tasks | 3 files |
+| Phase 15 P02 | not-measured | 2 tasks | 3 files |
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T22:04:12.857Z
-**Stopped At:** Completed 15-03-PLAN.md
+**Last session:** 2026-12-09T23:08:37Z
+**Stopped At:** Completed 15-02-PLAN.md
 **Resume File:** None
-**Next actor:** Discussion/planner starts Phase 15.
-**Next command:** $gsd-discuss-phase 15 --ws macos-player
+**Next actor:** Planner/executor for Phase 15 Plan 04 (product boundary and docs).
+**Next command:** $gsd-execute-phase 15 --ws macos-player
 
 ## Decisions
 
@@ -87,6 +88,8 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 - [Phase 14]: Accepted the producer-side overrun-trim test gap (WR-05) as fail-closed and non-blocking. The validator rejects any over-limit stream, so a broken trim cannot produce a false pass. Follow-up: extract the trim into a testable helper when the shared host test source is next edited.
 - [Phase 14]: Native CI now builds the experimental NES replay host before the replay step; the plan's assumption that the existing build produced it was falsified. A clean local build measured 80 s, so the 20-minute job timeout is retained.
+
+- [Phase 15]: Diagnostics frame pairs are written together from the presented frame so core and app identities match despite main-queue coalescing; the bounded logical raster is scaled down when the recording-reserved footer pushes the window past 1024 px.
 
 - [v1.5]: Start with generated NROM and the exact Nesturbator v0.1.20 `nesturbator-ntsc-v1` profile. Keep independent fixture expectations at the relocated public consumer and installed player boundaries, and use a versioned evidence format reusable by later profiles.
 - [v1.5]: Use bounded structured timing and selected core-output and app-render frames for diagnosis. Consider an encoded clip or new dependency only if the available evidence leaves a concrete need.

@@ -84,7 +84,7 @@ Plans:
 4. Automated controls exercise a user-selected test file and inspect successful, failed, and interrupted output. Summaries, logs, sidecars, and artifact metadata omit raw ROM and save bytes, content filenames and paths, content-derived identifiers, credentials, and unrelated machine identifiers. User-selected content is identified generically.
 5. The installed-player check confirms explicit opt-in, local output, and cleanup. Diagnostics do not prompt for system screen recording, upload automatically, start a network listener, or continue recording in the background after the session ends.
 
-**Plans**: 2/4 plans executed
+**Plans**: 3/4 plans executed
 
 Plans:
 **Wave 1**
@@ -94,7 +94,7 @@ Plans:
 - [x] 15-03-PLAN.md — Python bundle verifier, bounds, redaction scanner, and contract tests.
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 15-02-PLAN.md — Game-menu toggle, footer state, alerts, reveal, lifecycle finalize, and native test journeys.
+- [x] 15-02-PLAN.md — Game-menu toggle, footer state, alerts, reveal, lifecycle finalize, and native test journeys.
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 15-04-PLAN.md — Product-boundary assertions and local diagnostics documentation.
@@ -107,4 +107,4 @@ Plans:
 |-------|----------------|--------|-----------|
 | 13. Deterministic NES Replay | 2/2 | Complete    | 2026-12-08 |
 | 14. Correlated Replay and CI Evidence | 2/2 | Complete    | 2026-12-08 |
-| 15. Local Player Diagnostics | 2/4 | In Progress | - |
+| 15. Local Player Diagnostics | 3/4 | In Progress | - |
