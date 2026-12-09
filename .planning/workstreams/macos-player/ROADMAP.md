@@ -91,10 +91,12 @@ Plans:
 - [ ] 15-01-PLAN.md — Production diagnostics writer, observer seam, content digest, and headless end-to-end test.
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 15-02-PLAN.md — Game-menu toggle, footer state, alerts, reveal, lifecycle finalize, and native test journeys.
+- [ ] 15-03-PLAN.md — Python bundle verifier, bounds, redaction scanner, and contract tests.
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 15-03-PLAN.md — Python bundle verifier, bounds, redaction scanner, and contract tests.
+- [ ] 15-02-PLAN.md — Game-menu toggle, footer state, alerts, reveal, lifecycle finalize, and native test journeys.
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 15-04-PLAN.md — Product-boundary assertions and local diagnostics documentation.
 
 **UI hint**: yes
