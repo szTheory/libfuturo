@@ -2,21 +2,21 @@
 gsd_state_version: "1.0"
 milestone: v1.5
 milestone_name: Player Repro and Diagnostics
-current_phase: 14
-current_phase_name: Correlated Replay and CI Evidence
+current_phase: 15
+current_phase_name: Local Player Diagnostics
 current_plan: 2 of 2
-status: executing
-stopped_at: "Paused at Phase 14 Plan14-02 closeout: run elevated replay integration, finish review and phase verification."
-last_updated: "2026-12-09T00:08:59.785Z"
+status: planning
+stopped_at: Phase 14 complete, ready to plan Phase 15
+last_updated: "2026-12-09T00:55:36.053Z"
 last_activity: 2026-12-08
-last_activity_desc: Plan 14-01 complete; Plan 14-02 remains.
-state_head: a23e4b584366898e9a2ac2f6ade4cd18352b0f45
+last_activity_desc: Phase 14 complete, transitioned to Phase 15
+state_head: 66944875c318e843fbcfd3bc624306dfb65d8702
 progress:
   total_phases: 3
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 4
   completed_plans: 4
-  percent: 33
+  percent: 67
 ---
 
 # Project State
@@ -26,24 +26,24 @@ progress:
 See the [v1.5 roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [accepted due diligence](research/v1.5-player-repro-diagnostics/DUE-DILIGENCE.md). The [project context](../../PROJECT.md) and [v1.4 milestone audit](milestones/v1.4-MILESTONE-AUDIT.md) preserve the existing project direction and installed Experimental NES baseline.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 14 — Correlated Replay and CI Evidence
+**Current focus:** Phase 15 — Local Player Diagnostics
 
 Keep AWS identifiers, account details, credentials, raw output, and certificate fingerprints out of this repository. See [08-TARGET-ACQUISITION.md](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-TARGET-ACQUISITION.md) and [AMI bootstrap research](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-AMI-BOOTSTRAP-RESEARCH.md).
 
 ## Current Position
 
-Phase: 14 — Correlated Replay and CI Evidence
-Plan: 2 of 2
-Status: Ready to execute
-Last activity: 2026-12-08 — Plan 14-01 complete; Plan 14-02 remains.
+Phase: 15 — Local Player Diagnostics
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-08 — Phase 14 complete, transitioned to Phase 15
 
 
 ## Progress
 
-**Progress:** [███░░░░░░░] 33%
-**Phases Complete:** 1 of 3
-**Plans Complete:** 3 of 4 total v1.5 plans; Phase 14 Plan 14-02 pending.
-**Current Plan:** 2 of 2
+**Progress:** [███████░░░] 67%
+**Phases Complete:** 2 of 3
+**Plans Complete:** 4 of 4 total v1.5 plans; Phase 14 complete.
+**Current Plan:** Not started
 
 ## Performance Metrics
 
@@ -65,16 +65,20 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 | Phase 13 P1 | not-measured | 2 tasks | 7 files |
 | Phase 13 P02 | not-measured | 3 tasks | 12 files |
 | Phase 14 P01 | not-measured | 2 tasks | 10 files |
+| Phase 14 P02 | not-measured | 2 tasks | 10 files |
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T00:08:59.681Z
-**Stopped At:** Paused at Phase 14 Plan14-02 closeout: run elevated replay integration, finish review and phase verification.
+**Last session:** 2026-12-09T00:55:56Z
+**Stopped At:** Phase 14 verified and complete; ready to plan Phase 15.
 **Resume File:** None
-**Next actor:** Executor continues with Plan 14-02 after this receipt commit.
-**Next command:** $gsd-execute-phase 14 --ws macos-player
+**Next actor:** Discussion/planner starts Phase 15.
+**Next command:** $gsd-discuss-phase 15 --ws macos-player
 
 ## Decisions
+
+- [Phase 14]: Accepted the producer-side overrun-trim test gap (WR-05) as fail-closed and non-blocking. The validator rejects any over-limit stream, so a broken trim cannot produce a false pass. Follow-up: extract the trim into a testable helper when the shared host test source is next edited.
+- [Phase 14]: Native CI now builds the experimental NES replay host before the replay step; the plan's assumption that the existing build produced it was falsified. A clean local build measured 80 s, so the 20-minute job timeout is retained.
 
 - [v1.5]: Start with generated NROM and the exact Nesturbator v0.1.20 `nesturbator-ntsc-v1` profile. Keep independent fixture expectations at the relocated public consumer and installed player boundaries, and use a versioned evidence format reusable by later profiles.
 - [v1.5]: Use bounded structured timing and selected core-output and app-render frames for diagnosis. Consider an encoded clip or new dependency only if the available evidence leaves a concrete need.
@@ -117,6 +121,8 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - [Phase 14]: Leave CI-01 pending until Plan 14-02 implements failure-artifact retention.
 
 ## Verified Evidence and Remaining Gates
+
+- Phase 14 passed goal verification with all four roadmap success criteria met. 55/55 replay contract tests, the canonical replay integration (`result=pass`), the exact canonical replay command, `host_nes_input`, the workflow contract checker (15 negative controls), docs, and actionlint passed. The clean experimental build measured 80 s. See [verification](phases/14-correlated-replay-and-ci-evidence/14-VERIFICATION.md), [review disposition](phases/14-correlated-replay-and-ci-evidence/14-02-REVIEW-DISPOSITION.md), and [Plan 14-02 summary](phases/14-correlated-replay-and-ci-evidence/14-02-SUMMARY.md). The hosted native workflow has not been run in this session; its wiring is contract-checked and the same commands pass locally.
 
 - Phase 12 passed all six requirements: exact v0.1.20 release/receipt and relocated consumer checks, 39/39 host-capable native CTests, 14/14 installer controls, and matching signed candidate/installed-app readback. The installed app was opened to its no-content screen and closed. Earlier restricted-workspace Cocoa/AVFAudio failures are historical and superseded. See [verification](milestones/v1.4-phases/12-experimental-nes-playback-in-the-macos-player/12-VERIFICATION.md), [Plan 12-05 summary](milestones/v1.4-phases/12-experimental-nes-playback-in-the-macos-player/12-05-SUMMARY.md), [UI review](milestones/v1.4-phases/12-experimental-nes-playback-in-the-macos-player/12-UI-REVIEW.md), and [final evidence](milestones/v1.4-phases/12-experimental-nes-playback-in-the-macos-player/evidence/experimental-nes-v0120-native.json).
 
@@ -167,4 +173,4 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ### Blockers
 
-Roadmap approval is pending. Phase 12's installed Experimental NES route provides the starting baseline for v1.5.
+No active blockers. Phase 14 is verified and complete; Phase 15 (Local Player Diagnostics) is ready to discuss and plan.

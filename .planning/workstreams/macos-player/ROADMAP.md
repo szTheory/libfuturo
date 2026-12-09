@@ -20,7 +20,7 @@ Use structured events and bounded core-output and app-render frame sequences fir
 ## Phases
 
 - [x] **Phase 13: Deterministic NES Replay** - Run a repeatable generated input scenario at the relocated public consumer and installed player boundaries. (completed 2026-12-08)
-- [ ] **Phase 14: Correlated Replay and CI Evidence** - Trace input, advance, audio, and rendering with selected frames and retain useful evidence on CI failure.
+- [x] **Phase 14: Correlated Replay and CI Evidence** - Trace input, advance, audio, and rendering with selected frames and retain useful evidence on CI failure. (completed 2026-12-08)
 - [ ] **Phase 15: Local Player Diagnostics** - Start and stop an opt-in capture in the installed app, inspect a private local report, and recover partial evidence after an abnormal exit.
 
 ## Phase Details
@@ -64,9 +64,9 @@ Plans:
 3. The same canonical replay command runs locally and in CI against generated NROM content without requesting screen-recording permission. A deliberate replay failure stays failed and retains compact redacted logs, structured events, and the selected frames recorded before the failure, bound to the checked build and profile. Missing required evidence or an unexpected skip is visible as a failed check.
 4. Automated checks reject inconsistent event/frame evidence and confirm the failure artifact contains only the intended diagnostic files. The harness cleans up its own temporary files and app processes after each run while preserving selected evidence.
 
-**Plans**: 1/2 plans executed
+**Plans**: 2/2 plans complete
 - [x] 14-01-PLAN.md
-- [ ] 14-02-PLAN.md
+- [x] 14-02-PLAN.md
 
 ### Phase 15: Local Player Diagnostics
 
@@ -93,5 +93,5 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 13. Deterministic NES Replay | 2/2 | Complete    | 2026-12-08 |
-| 14. Correlated Replay and CI Evidence | 1/2 | In Progress | - |
+| 14. Correlated Replay and CI Evidence | 2/2 | Complete    | 2026-12-08 |
 | 15. Local Player Diagnostics | 0/TBD | Not started | - |
