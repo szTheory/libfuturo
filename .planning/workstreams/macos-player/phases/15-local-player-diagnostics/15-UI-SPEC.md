@@ -120,9 +120,9 @@ The recording state is never conveyed by color alone: the same footer text alway
 | Start announcement | `Diagnostics recording started.` — `NSAccessibilityPriorityLevel` medium |
 | Clean-stop announcement | `Diagnostics saved. Showing the bundle in Finder.` — medium |
 | Limit-stop announcement | `Diagnostics stopped at the capture limit. Saved and shown in Finder.` — medium |
-| Start failure alert | Title `Could not start diagnostics`; body `The player could not create the diagnostics folder in Application Support. Check that your home folder is writable and try again.`; button `OK` |
-| Write failure alert | Title `Diagnostics stopped`; body `The player could not finish writing the diagnostics bundle. Any evidence that was recorded has been kept and shown in Finder.`; button `OK` |
-| Reveal failure alert | Title `Diagnostics saved`; body `The bundle was saved, but Finder could not open it. In Finder, choose Go > Go to Folder… and enter ~/Library/Application Support/libfuturo/diagnostics.`; button `OK` |
+| Start failure alert | Title `Could not start diagnostics`; body `The player could not create the diagnostics folder in Application Support. Check that your home folder is writable and try again.`; button `Dismiss Error` |
+| Write failure alert | Title `Diagnostics stopped`; body `The player could not finish writing the diagnostics bundle. Any evidence that was recorded has been kept and shown in Finder.`; button `Dismiss Error` |
+| Reveal failure alert | Title `Diagnostics saved`; body `The bundle was saved, but Finder could not open it. In Finder, choose Go > Go to Folder… and enter ~/Library/Application Support/libfuturo/diagnostics.`; button `Dismiss Error` |
 | Empty state (no content) | The diagnostics menu item is **disabled** until a session is Ready. There is no empty-state message and no explanation text. |
 | Empty state (summary, no frames) | `No frames were captured in this session.` |
 | Empty state (summary, no events) | `No diagnostics events were recorded before the session ended.` |
@@ -198,7 +198,7 @@ When the session stopped at a bound, add `Limit: <duration|events|frames|size> r
 
 ### Alerts
 
-- Reuse the existing alert presentation path and center the alert on the player window. One `OK` button. Do not add `Reveal`, `Retry`, or `Share` buttons.
+- Reuse the existing alert presentation path and center the alert on the player window. One `Dismiss Error` button. Do not add `Reveal`, `Retry`, or `Share` buttons.
 - Errors never contain a content filename, content path, raw bytes, or credentials. The failure alert may name only the app-owned diagnostics folder.
 
 ---
