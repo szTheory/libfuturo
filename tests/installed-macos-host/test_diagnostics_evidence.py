@@ -1,0 +1,516 @@
+#!/usr/bin/env python3
+"""Regression contract for the local player diagnostics bundle verifier."""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import os
+import struct
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+
+import diagnostics_evidence as de
+
+STARTED = "2026-12-09T10:00:00-08:00"
+ENDED = "2026-12-09T10:00:05-08:00"
+PROFILE = "Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.20"
+CONTENT_SHA = "a" * 64
+WIDTH = 4
+HEIGHT = 3
+
+
+def png_image(width=WIDTH, height=HEIGHT):
+    def chunk(kind, data):
+        return (len(data).to_bytes(4, "big") + kind + data
+                + (zlib.crc32(kind + data) & 0xFFFFFFFF).to_bytes(4, "big"))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    scanline = b"\0" + bytes(width * 4)
+    pixels = zlib.compress(scanline * height)
+    return b"\x89PNG\r\n\x1a\n" + b"".join((
+        chunk(b"IHDR", header), chunk(b"IDAT", pixels), chunk(b"IEND", b"")))
+
+
+def event(seq, event_type, advance=1, frame=1, callback=None):
+    return {
+        "event_seq": seq,
+        "event_type": event_type,
+        "monotonic_ns": seq * 1000,
+        "guest_advance_id": advance,
+        "guest_frame_sequence": frame,
+        "host_callback_id": callback,
+    }
+
+
+def frame_record(boundary, checkpoint, png, advance=1, callback=None):
+    return {
+        "artifact_id": "%s-%02d" % (boundary, checkpoint),
+        "file": "frames/%s-frame-%02d.png" % (boundary, checkpoint),
+        "boundary": boundary,
+        "monotonic_ns": 1000 if boundary == "core" else 2000,
+        "guest_advance_id": advance,
+        "guest_frame_sequence": advance,
+        "host_callback_id": callback,
+        "width": WIDTH,
+        "height": HEIGHT,
+        "pixel_format": "rgba8",
+        "byte_length": len(png),
+        "sha256": hashlib.sha256(png).hexdigest(),
+    }
+
+
+def manifest(status="complete", events=2, frames=2,
+             limit=None, frame_selection=True):
+    value = {
+        "schema_version": 1,
+        "status": status,
+        "started": STARTED,
+        "ended": "unknown" if status == "recording" else ENDED,
+        "duration": 0.0 if status == "recording" else 5.0,
+        "app": {"version": "1.0", "build_revision": "abc1234"},
+        "profile": PROFILE,
+        "content": {"kind": "user-selected-file", "sha256": CONTENT_SHA,
+                    "byte_length": 24592},
+        "events": 0 if status == "recording" else events,
+        "frames": 0 if status == "recording" else frames,
+    }
+    if limit is not None:
+        value["limit"] = limit
+    if frame_selection and frames > 0 and status != "recording":
+        value["frame_selection"] = {
+            "rule": de.FRAME_SELECTION_RULE,
+            "elapsed_seconds": [0.0],
+        }
+    return value
+
+
+def summary(manifest_value, events, frames):
+    lines = [de.SUMMARY_HEADER]
+    if manifest_value["status"] == "stopped-at-limit":
+        lines.append(de.SUMMARY_STATUS_STOPPED)
+        lines.append("Limit: %s reached" % manifest_value["limit"])
+    else:
+        lines.append(de.SUMMARY_STATUS_COMPLETE)
+    lines.extend((
+        "Started: %s" % manifest_value["started"],
+        "Ended: %s" % manifest_value["ended"],
+        "Duration: %ds" % int(manifest_value["duration"]),
+        "App: LibFuturo %s (%s)" % (manifest_value["app"]["version"],
+                                    manifest_value["app"]["build_revision"]),
+        "Profile: %s" % manifest_value["profile"],
+        "Content: user-selected file · SHA-256 %s"
+        % manifest_value["content"]["sha256"],
+        "Events: %d" % events,
+        "Frames: %d (core-output, app-rendered)" % frames,
+    ))
+    if events == 0:
+        lines.append(de.SUMMARY_NO_EVENTS)
+    if frames == 0:
+        lines.append(de.SUMMARY_NO_FRAMES)
+    lines.extend((de.SUMMARY_PRIVACY, de.SUMMARY_SHARE))
+    return "\n".join(lines) + "\n"
+
+
+def complete_with_frames():
+    core_png = png_image()
+    app_png = png_image()
+    events = [event(1, "input-received"), event(2, "frame-output")]
+    records = [
+        frame_record("core", 1, core_png),
+        frame_record("app", 1, app_png, callback=7),
+    ]
+    value = manifest()
+    document = {
+        "schema_version": 1,
+        "events": events,
+        "frames": records,
+        "capture_status": "complete",
+    }
+    return {
+        "manifest.json": json.dumps(value).encode("utf-8"),
+        "summary.txt": summary(value, 2, 2).encode("utf-8"),
+        "events.json": json.dumps(document).encode("utf-8"),
+        "frames/core-frame-01.png": core_png,
+        "frames/app-frame-01.png": app_png,
+    }
+
+
+def complete_zero_frames():
+    value = manifest(events=0, frames=0, frame_selection=False)
+    document = {
+        "schema_version": 1,
+        "events": [],
+        "frames": [],
+        "capture_status": "complete",
+    }
+    return {
+        "manifest.json": json.dumps(value).encode("utf-8"),
+        "summary.txt": summary(value, 0, 0).encode("utf-8"),
+        "events.json": json.dumps(document).encode("utf-8"),
+    }
+
+
+def interrupted(partial_tail=False):
+    value = manifest(status="recording")
+    lines = [json.dumps(event(1, "input-received")),
+             json.dumps(event(2, "advance-started"))]
+    text = "\n".join(lines) + "\n"
+    if partial_tail:
+        text += '{"event_seq": 3, "event_type": "input-samp'
+    return {
+        "manifest.json": json.dumps(value).encode("utf-8"),
+        "INCOMPLETE": b"incomplete\n",
+        "events.jsonl": text.encode("utf-8"),
+    }
+
+
+def write_bundle(root, files):
+    os.chmod(root, 0o700)
+    for relative, data in files.items():
+        path = Path(root) / relative
+        if path.parent != Path(root):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            os.chmod(path.parent, 0o700)
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+        os.chmod(path, 0o600)
+
+
+class DiagnosticsEvidenceContractTests(unittest.TestCase):
+    def setUp(self):
+        self._temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self._temporary.name) / "bundle"
+        self.root.mkdir()
+
+    def tearDown(self):
+        self._temporary.cleanup()
+
+    def verify(self, files, **kwargs):
+        write_bundle(self.root, files)
+        return de.verify_bundle(self.root, **kwargs)
+
+    def assert_rejected(self, files, *needles, **kwargs):
+        with self.assertRaises((ValueError, OSError)) as caught:
+            self.verify(files, **kwargs)
+        message = str(caught.exception)
+        for needle in needles:
+            self.assertIn(needle, message)
+
+    # Test 1: the three writer-possible shapes are accepted.
+    def test_complete_with_frames_passes(self):
+        result = self.verify(complete_with_frames())
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["events"], 2)
+        self.assertEqual(result["frames"], 2)
+
+    def test_complete_zero_frames_passes(self):
+        result = self.verify(complete_zero_frames())
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["frames"], 0)
+
+    def test_interrupted_passes(self):
+        result = self.verify(interrupted())
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["events"], 2)
+
+    def test_interrupted_tolerates_single_trailing_partial_line(self):
+        result = self.verify(interrupted(partial_tail=True))
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["events"], 2)
+
+    def test_interrupted_rejects_malformed_middle_line(self):
+        files = interrupted()
+        text = files["events.jsonl"].decode("utf-8")
+        files["events.jsonl"] = ("not-json-line\n" + text).encode("utf-8")
+        self.assert_rejected(files, "events-sidecar-record")
+
+    def test_stopped_at_limit_summary_passes(self):
+        files = complete_with_frames()
+        value = manifest(status="stopped-at-limit", limit="duration")
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        files["summary.txt"] = summary(value, 2, 2).encode("utf-8")
+        document = json.loads(files["events.json"])
+        document["capture_status"] = "stopped-at-limit"
+        files["events.json"] = json.dumps(document).encode("utf-8")
+        self.assertTrue(self.verify(files)["complete"])
+
+    # Test 2: every bound is enforced.
+    def test_duration_bound(self):
+        files = complete_with_frames()
+        value = manifest()
+        value["duration"] = de.MAX_DURATION_SECONDS + 1
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        self.assert_rejected(files, "manifest-duration")
+
+    def test_event_count_bound(self):
+        files = complete_with_frames()
+        events = [event(index, "input-received")
+                  for index in range(1, de.MAX_EVENT_COUNT + 2)]
+        value = manifest(events=len(events))
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        files["summary.txt"] = summary(value, len(events), 2).encode("utf-8")
+        document = json.loads(files["events.json"])
+        document["events"] = events
+        files["events.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "event-count")
+
+    def test_frame_count_bound(self):
+        files = complete_with_frames()
+        records = json.loads(files["events.json"])["frames"]
+        records = records * 4  # eight records exceeds MAX_FRAME_PAIRS * 2
+        value = manifest(frames=len(records))
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        document = json.loads(files["events.json"])
+        document["frames"] = records
+        files["events.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "frame")
+
+    def test_image_dimension_bound(self):
+        files = complete_with_frames()
+        document = json.loads(files["events.json"])
+        document["frames"][0]["width"] = de.MAX_IMAGE_DIMENSION + 1
+        files["events.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "frame-metadata")
+
+    def test_per_image_byte_bound(self):
+        files = complete_with_frames()
+        document = json.loads(files["events.json"])
+        document["frames"][0]["byte_length"] = de.MAX_IMAGE_BYTES + 1
+        files["events.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "frame-metadata")
+
+    def test_events_document_byte_bound(self):
+        files = complete_with_frames()
+        files["events.json"] = b"x" * (de.MAX_EVENTS_BYTES + 1)
+        self.assert_rejected(files, "events-file")
+
+    def test_total_bundle_byte_bound(self):
+        original = de.MAX_BUNDLE_BYTES
+        de.MAX_BUNDLE_BYTES = 64
+        try:
+            self.assert_rejected(complete_with_frames(), "bundle-too-large")
+        finally:
+            de.MAX_BUNDLE_BYTES = original
+
+    # Test 3: manifest and summary contract.
+    def test_missing_manifest(self):
+        files = complete_with_frames()
+        del files["manifest.json"]
+        self.assert_rejected(files, "manifest")
+
+    def test_malformed_manifest(self):
+        files = complete_with_frames()
+        files["manifest.json"] = b"{not json"
+        self.assert_rejected(files, "manifest-json")
+
+    def test_unknown_manifest_status(self):
+        files = complete_with_frames()
+        value = json.loads(files["manifest.json"])
+        value["status"] = "bogus"
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        self.assert_rejected(files, "manifest-status")
+
+    def test_summary_missing_fixed_line(self):
+        files = complete_with_frames()
+        text = files["summary.txt"].decode("utf-8")
+        files["summary.txt"] = text.replace(
+            "Profile: %s\n" % PROFILE, "").encode("utf-8")
+        self.assert_rejected(files, "summary-profile")
+
+    def test_summary_wrong_order(self):
+        files = complete_with_frames()
+        lines = files["summary.txt"].decode("utf-8").splitlines()
+        lines[2], lines[3] = lines[3], lines[2]
+        files["summary.txt"] = ("\n".join(lines) + "\n").encode("utf-8")
+        self.assert_rejected(files, "summary-")
+
+    def test_manifest_count_mismatch(self):
+        files = complete_with_frames()
+        value = json.loads(files["manifest.json"])
+        value["events"] = 99
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        self.assert_rejected(files, "manifest-counts-mismatch")
+
+    # Test 4: privacy.
+    def test_content_filename_sentinel_rejected(self):
+        files = complete_with_frames()
+        value = json.loads(files["manifest.json"])
+        value["content"]["kind"] = "mario.nes"
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        self.assert_rejected(files, "privacy-content-sentinel",
+                             content_sentinel="mario.nes")
+
+    def test_credential_token_rejected(self):
+        files = complete_with_frames()
+        value = json.loads(files["manifest.json"])
+        value["content"]["kind"] = "credential"
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        self.assert_rejected(files, "privacy-credential")
+
+    def test_machine_identifier_rejected(self):
+        files = complete_with_frames()
+        value = json.loads(files["manifest.json"])
+        value["content"]["kind"] = "session123456789012"
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        self.assert_rejected(files, "privacy-machine-identifier")
+
+    def test_digest_is_the_only_content_identity(self):
+        files = complete_with_frames()
+        value = json.loads(files["manifest.json"])
+        value["content"]["sha256"] = "mario.nes"
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        self.assert_rejected(files, "manifest-content")
+
+    def test_absolute_path_scanner(self):
+        with self.assertRaisesRegex(ValueError, "privacy-absolute-path"):
+            de._scan_text("see $HOME/secret.nes now", set())
+
+    def test_home_path_scanner(self):
+        with self.assertRaisesRegex(ValueError, "privacy-home-path"):
+            de._scan_text("open ~/secret.nes", set())
+
+    def test_ansi_scanner(self):
+        with self.assertRaisesRegex(ValueError, "privacy-ansi"):
+            de._scan_text("\x1b[31mred\x1b[0m", set())
+
+    def test_control_character_scanner(self):
+        with self.assertRaisesRegex(ValueError, "privacy-control-character"):
+            de._scan_text("bad\x00byte", set())
+
+    def test_raw_content_sentinel_scanner(self):
+        with self.assertRaisesRegex(ValueError, "privacy-raw-content"):
+            de._scan_raw("bundle.bin", b"NES\x1a" + b"\0" * 16, set(), False)
+
+    def test_binary_content_rejected(self):
+        files = interrupted()
+        files["events.jsonl"] = b"\xff\xfe\x00binary"
+        self.assert_rejected(files, "privacy-binary-content")
+
+    # Test 5: entries, permissions, and image integrity.
+    def test_foreign_entry_rejected(self):
+        files = complete_with_frames()
+        files["notes.txt"] = b"hello"
+        self.assert_rejected(files, "bundle-unexpected-entry")
+
+    def test_events_sidecar_on_complete_rejected(self):
+        files = complete_with_frames()
+        files["events.jsonl"] = b"{}\n"
+        self.assert_rejected(files, "bundle-incomplete-marker-on-complete")
+
+    def test_incomplete_marker_on_complete_rejected(self):
+        files = complete_with_frames()
+        files["INCOMPLETE"] = b"incomplete\n"
+        self.assert_rejected(files, "bundle-incomplete-marker-on-complete")
+
+    def test_symlinked_entry_rejected(self):
+        files = complete_with_frames()
+        write_bundle(self.root, files)
+        target = self.root / "summary.txt"
+        swapped = self.root / "summary-real.txt"
+        target.rename(swapped)
+        os.symlink(swapped, target)
+        with self.assertRaisesRegex(ValueError, "bundle-symlink"):
+            de.verify_bundle(self.root)
+
+    def test_group_readable_file_rejected(self):
+        files = complete_with_frames()
+        write_bundle(self.root, files)
+        os.chmod(self.root / "summary.txt", 0o644)
+        with self.assertRaisesRegex(ValueError, "bundle-entry-not-private"):
+            de.verify_bundle(self.root)
+
+    def test_non_private_bundle_directory_rejected(self):
+        files = complete_with_frames()
+        write_bundle(self.root, files)
+        os.chmod(self.root, 0o755)
+        with self.assertRaisesRegex(ValueError, "bundle-directory-not-private"):
+            de.verify_bundle(self.root)
+
+    def test_mismatched_png_digest_rejected(self):
+        files = complete_with_frames()
+        document = json.loads(files["events.json"])
+        document["frames"][0]["sha256"] = "b" * 64
+        files["events.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "frame-file-integrity")
+
+    def test_unopenable_png_rejected(self):
+        files = complete_with_frames()
+        bogus = b"not-a-png" + b"\0" * 100
+        files["frames/core-frame-01.png"] = bogus
+        document = json.loads(files["events.json"])
+        document["frames"][0]["byte_length"] = len(bogus)
+        document["frames"][0]["sha256"] = hashlib.sha256(bogus).hexdigest()
+        files["events.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "frame-png-signature")
+
+    def test_duplicate_frame_record_rejected(self):
+        files = complete_with_frames()
+        document = json.loads(files["events.json"])
+        document["frames"].append(copy.deepcopy(document["frames"][0]))
+        value = json.loads(files["manifest.json"])
+        value["frames"] = len(document["frames"])
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        files["events.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "frame-duplicate")
+
+    # Test 6: complete vs incomplete and frame selection.
+    def test_missing_incomplete_marker_rejected(self):
+        files = interrupted()
+        del files["INCOMPLETE"]
+        self.assert_rejected(files, "bundle-missing-incomplete-marker")
+
+    def test_interrupted_with_summary_rejected(self):
+        files = interrupted()
+        value = json.loads(files["manifest.json"])
+        files["summary.txt"] = summary(value, 2, 0).encode("utf-8")
+        self.assert_rejected(files, "bundle-entry-allowlist")
+
+    def test_frames_without_frame_selection_rejected(self):
+        files = complete_with_frames()
+        value = json.loads(files["manifest.json"])
+        del value["frame_selection"]
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        self.assert_rejected(files, "frame-selection-fields")
+
+    def test_frames_with_wrong_selection_rule_rejected(self):
+        files = complete_with_frames()
+        value = json.loads(files["manifest.json"])
+        value["frame_selection"]["rule"] = "arbitrary"
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        self.assert_rejected(files, "frame-selection-rule")
+
+    def test_zero_frames_with_selection_rejected(self):
+        files = complete_zero_frames()
+        value = json.loads(files["manifest.json"])
+        value["frame_selection"] = {
+            "rule": de.FRAME_SELECTION_RULE, "elapsed_seconds": [0.0]}
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        self.assert_rejected(files, "frame-selection-unexpected")
+
+    # Test 7: the event vocabulary contract.
+    def test_every_emitter_event_type_passes(self):
+        for index, event_type in enumerate(sorted(de.EVENT_TYPES), start=1):
+            callback = 5 if event_type in {
+                "audio-submitted", "invalidation-scheduled",
+                "render-started", "render-completed"} else None
+            de._validate_event_records(
+                [event(index, event_type, callback=callback)])
+
+    def test_unknown_event_type_rejected(self):
+        with self.assertRaisesRegex(ValueError, "event-record"):
+            de._validate_event_records([event(1, "screen-captured")])
+
+    def test_event_field_set_is_exact(self):
+        record = event(1, "input-received")
+        record["extra"] = 1
+        with self.assertRaisesRegex(ValueError, "event-fields"):
+            de._validate_event_records([record])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
