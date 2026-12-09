@@ -276,10 +276,8 @@ def inspect_bundle(bundle: Path, profile: str = "api7",
     require(file_result.returncode == 0 and "Mach-O" in file_result.stdout,
             "bundle-executable", "named executable is not a readable Mach-O file")
 
-    executable_bytes = executable.read_bytes()
-    dual_profile = (any((contents / notice).exists()
-                        for notice in DUAL_PROFILE_NOTICES) or
-                    b"gabbaboy-dmg-v1" in executable_bytes)
+    dual_profile = any((contents / notice).exists()
+                       for notice in DUAL_PROFILE_NOTICES)
     experimental_nes = profile == "nes-experimental"
     notices = REQUIRED_NOTICES + (DUAL_PROFILE_NOTICES if dual_profile else ()) + (
         EXPERIMENTAL_NES_NOTICES if experimental_nes else ()
