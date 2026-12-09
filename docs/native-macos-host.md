@@ -361,6 +361,35 @@ for another platform. A staged same-directory replacement preserves the prior
 save on the tested ordinary write failures; this is not a power-loss durability
 guarantee.
 
+## Local diagnostics
+
+**Game > Start Diagnostics** begins a bounded capture for the current
+playback session, and **Game > Stop Diagnostics** ends it early. Capture is
+off by default: ordinary playback never records, and the footer shows
+`● Diagnostics: Recording` only while a capture is active.
+
+A capture writes a private bundle under
+`~/Library/Application Support/libfuturo/diagnostics/<timestamp>/` and
+reveals it in Finder. The bundle holds a readable `summary.txt`, a versioned
+`manifest.json`, `events.json`, and the selected core-output and app-rendered
+frame PNGs. It reuses the same bounds as generated replay: 15 seconds, 2,048
+events, three image pairs, 1,024 pixels per dimension, 2 MiB per PNG, 512 KiB
+per report, and 16 MiB in total. Capture stops automatically at any limit, and
+the summary and manifest name the limit that ended it.
+
+User-selected content is identified only by a SHA-256 digest; the bundle
+contains no filename or path for that content. The bundle contains no ROM or save bytes,
+content filenames or paths, credentials, or unrelated machine identifiers.
+It stays on the Mac until the user chooses to share it. There is
+no screen capture, no system screen-recording permission, no upload,
+no network listener, and no background capture after the session ends.
+
+If the player exits abnormally during a capture, the bundle remains marked
+`INCOMPLETE` with the manifest status `recording` and the bounded
+`events.jsonl` sidecar that already reached disk. Recovery is local and best effort:
+it retains the available evidence and distinguishes a partial capture from a
+completed one.
+
 ## PAL companion
 
 The API 8 `muhtari-pal-v1` companion is a separate local development app under
