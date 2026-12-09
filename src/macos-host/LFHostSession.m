@@ -1801,6 +1801,30 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
       }];
       return;
     }
+    /* Reject content that cannot match the selected profile before any core
+       instance exists. The explicit-profile route has no prior detection step,
+       so without this a malformed or unsupported file still allocates a core
+       and only fails at load. The panel oracle expects profile-detection
+       errors to stop before core creation. */
+    const LFHostProfileKind detectedKind =
+        lf_profile_kind_for_content(contentBytes, path, NULL);
+    const BOOL selectedIsA78 =
+        self->_selectedProfileKind == LFHostProfileKindA78 ||
+        self->_selectedProfileKind == LFHostProfileKindPAL;
+    const BOOL contentMatchesSelected =
+        selectedIsA78 ? detectedKind == LFHostProfileKindA78
+                      : detectedKind == self->_selectedProfileKind;
+    if (!contentMatchesSelected) {
+      contentBytes = nil;
+      [self stopWithCompletion:^{
+        [self deliverOpenCompletion:completion success:NO
+                              error:lf_session_error(
+                                        LFHostSessionErrorLoad,
+                                        @"The selected content could not be loaded.",
+                                        nil, nil)];
+      }];
+      return;
+    }
     if (![self reserveCoreCall]) {
       contentBytes = nil;
       [self stopWithCompletion:^{

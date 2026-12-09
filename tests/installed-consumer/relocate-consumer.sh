@@ -902,10 +902,12 @@ if [ "$HOST_MODE" -eq 1 ]; then
     echo 'relocation consumer: host CTest reported a skipped or failed case' >&2
     exit 1
   fi
-  for host_test in product_documentation product_launch_smoke \
+  for host_test in macos_host_experimental_nes_requires_dual_profile \
+      product_documentation product_launch_smoke \
       product_bundle_boundary product_bundle_boundary_controls \
-      host_tracer host_content host_input host_input_session host_timing \
-      host_display host_audio native_window_smoke native_smoke_cleanup_controls \
+      host_tracer host_dmg_battery_save host_content host_input \
+      host_input_session host_timing host_display host_audio \
+      native_window_smoke native_smoke_cleanup_controls \
       native_smoke_protocol_controls native_open_retry native_lifecycle; do
     if ! grep -Eq "\"name\"[[:space:]]*:[[:space:]]*\"$host_test\"" \
         "$SCRATCH/macos-host-inventory.json" ||
@@ -927,8 +929,8 @@ if [ "$HOST_MODE" -eq 1 ]; then
   AUDIO_TEST_MARKER='host_audio: pool=capacity5 frames=54,800,801 bounds=checked drop=newest tokens=duplicate,stale rejected retirement=concurrent lock-free=10/10 graph=s16-core-input,float32-mono-48000 blocks=54,800,801 order=pass mute-output=silent,restored-source restore-transition=bounded,stable-after=2-of-3-blocks duplicate=stable completion=retired callback=pool-only close=lease-drained forbidden-controls=guest,player-stop-rejected result=pass'
   LIFECYCLE_CLOSE_MARKER='installed_macos_host: lifecycle=close phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass'
   LIFECYCLE_QUIT_MARKER='installed_macos_host: lifecycle=quit phase=advance owner-drained=pass main-sentinel=pass destroy=once result=pass'
-  LIFECYCLE_ERROR_MARKER='installed_macos_host: lifecycle=close phase=load-error owner-drained=pass main-sentinel=pass error-suppressed=pass destroy=once result=pass'
-  LIFECYCLE_MARKER='native_lifecycle: cases=advance-close,advance-quit,load-error-close result=pass'
+  LIFECYCLE_ERROR_MARKER='installed_macos_host: lifecycle=close phase=load-error cleanup=pass error-suppressed=pass result=pass'
+  LIFECYCLE_MARKER='native_lifecycle: cases=advance-close,advance-quit,load-error-close,replacement-close,replacement-quit result=pass'
   if ! grep -Fq "$HOST_MARKER" "$SCRATCH/macos-host.log"; then
     echo 'relocation consumer: installed native host did not emit its exact smoke marker' >&2
     cat "$SCRATCH/macos-host.log" >&2
@@ -1033,10 +1035,12 @@ if [ "$HOST_MODE" -eq 1 ]; then
   printf 'macos-host-ctest-result=passed\n' >> "$REPORT_TMP"
   printf 'macos-host-ctest-exit=0\nmacos-host-ctest-signal=none\nmacos-host-ctest-timed-out=no\n' \
     >> "$REPORT_TMP"
-  for host_test in product_documentation product_launch_smoke \
+  for host_test in macos_host_experimental_nes_requires_dual_profile \
+      product_documentation product_launch_smoke \
       product_bundle_boundary product_bundle_boundary_controls \
-      host_tracer host_content host_input host_input_session \
-      host_timing host_display host_audio native_window_smoke native_smoke_cleanup_controls \
+      host_tracer host_dmg_battery_save host_content host_input \
+      host_input_session host_timing host_display host_audio \
+      native_window_smoke native_smoke_cleanup_controls \
       native_smoke_protocol_controls native_open_retry native_lifecycle; do
     printf 'macos-host-ctest-test=%s|passed\n' "$host_test" >> "$REPORT_TMP"
   done
