@@ -4,6 +4,9 @@
 #import "LFHostBatterySave.h"
 #import "LFInputState.h"
 #import "LFAudioOutput.h"
+#if defined(LF_HOST_DIAGNOSTICS)
+#import "LFHostDiagnostics.h"
+#endif
 #include <libfuturo/libfuturo.h>
 #if defined(LF_MACOS_HOST_TESTING)
 #import "LFAudioOutputTesting.h"
@@ -31,6 +34,17 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+
+#if defined(LF_HOST_DIAGNOSTICS)
+#if defined(LF_MACOS_HOST_TESTING)
+typedef LFHostSessionObserver LFHostAppDiagnosticsObserver;
+@interface LFHostSession (LFHostApplicationDiagnostics)
+- (void)setDiagnosticsObserver:(nullable LFHostSessionObserver)observer;
+@end
+#else
+typedef LFHostDiagnosticsObserver LFHostAppDiagnosticsObserver;
+#endif
+#endif
 
 #if defined(LF_MACOS_HOST_TESTING)
 static NSString *lf_test_result_path = nil;
@@ -75,7 +89,7 @@ static const char *lf_nes_replay_production_view_marker =
 #endif
 static LFAudioOutput *lf_live_audio_output = nil;
 
-#if defined(LF_MACOS_HOST_TESTING)
+#if defined(LF_MACOS_HOST_TESTING) || defined(LF_HOST_DIAGNOSTICS)
 typedef enum {
   LFProductionViewMatch = 0,
   LFProductionViewRGBMismatch = 1,
@@ -120,6 +134,27 @@ typedef NS_ENUM(NSUInteger, LFHostContentFeedbackState) {
   LFHostContentFeedbackStopped = 4,
 };
 
+#if defined(LF_HOST_DIAGNOSTICS)
+typedef NS_ENUM(NSUInteger, LFDiagnosticsAlertKind) {
+  LFDiagnosticsAlertStartFailure = 0,
+  LFDiagnosticsAlertWriteFailure = 1,
+  LFDiagnosticsAlertRevealFailure = 2,
+};
+#endif
+
+#if defined(LF_MACOS_HOST_TESTING)
+typedef NS_ENUM(NSUInteger, LFHostTestDiagnosticsMode) {
+  LFHostTestDiagnosticsModeNone = 0,
+  LFHostTestDiagnosticsModeSuccess = 1,
+  LFHostTestDiagnosticsModeLimit = 2,
+  LFHostTestDiagnosticsModeWriteFailure = 3,
+  LFHostTestDiagnosticsModeInterrupt = 4,
+  LFHostTestDiagnosticsModeStartFailure = 5,
+  LFHostTestDiagnosticsModeQuitFinalize = 6,
+  LFHostTestDiagnosticsModeOpenWhileRecording = 7,
+};
+#endif
+
 #if defined(LF_MACOS_HOST_TESTING)
 static LFHostTestDrainMode lf_test_drain_mode = LFHostTestDrainModeNone;
 #endif
@@ -128,8 +163,23 @@ static LFHostTestDrainMode lf_test_drain_mode = LFHostTestDrainModeNone;
 static BOOL lf_write_test_result(NSString *path);
 static void lf_append_test_progress(NSString *line);
 static const char *lf_test_result_marker(void);
+static NSString *lf_diagnostics_test_mode_name(LFHostTestDiagnosticsMode mode);
+static BOOL lf_write_diagnostics_test_result(NSString *path, NSString *mode);
 #else
 #define lf_append_test_progress(...) ((void)0)
+#endif
+
+#if defined(LF_HOST_DIAGNOSTICS) && \
+    !(defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_EXPERIMENTAL_NES))
+static uint64_t lf_nes_replay_monotonic_nanoseconds(void) {
+  struct timespec now = {0, 0};
+  if (clock_gettime(CLOCK_MONOTONIC, &now) != 0 || now.tv_sec < 0 ||
+      now.tv_nsec < 0) {
+    return 0U;
+  }
+  return (uint64_t)now.tv_sec * UINT64_C(1000000000) +
+         (uint64_t)now.tv_nsec;
+}
 #endif
 
 #if defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_EXPERIMENTAL_NES)
@@ -641,7 +691,7 @@ static NSDictionary *lf_nes_replay_checkpoint_record(
 - (void)showFrame:(LFHostFrame *)frame;
 - (void)clearFrame;
 - (CGRect)videoFrame;
-#if defined(LF_MACOS_HOST_TESTING)
+#if defined(LF_MACOS_HOST_TESTING) || defined(LF_HOST_DIAGNOSTICS)
 - (BOOL)captureProductionViewForFrame:(LFHostFrame *)frame
                  boundedLogicalRaster:(BOOL)boundedLogicalRaster
                               result:(LFProductionViewCapture *)capture;
@@ -806,10 +856,12 @@ static NSDictionary *lf_nes_replay_checkpoint_record(
   }
 #endif
 }
+#if defined(LF_MACOS_HOST_TESTING) || defined(LF_HOST_DIAGNOSTICS)
 #if defined(LF_MACOS_HOST_TESTING)
 - (uint64_t)completedPresentations {
   return _completedPresentations;
 }
+#endif
 - (BOOL)captureProductionViewForFrame:(LFHostFrame *)frame
                  boundedLogicalRaster:(BOOL)boundedLogicalRaster
                               result:(LFProductionViewCapture *)capture {
@@ -1433,6 +1485,8 @@ cleanup:
 @property(nonatomic) LFHostTestDMGBatteryStage testDMGBatteryStage;
 @property(nonatomic, copy) NSString *testBatterySaveRootPath;
 @property(nonatomic) LFHostTestDrainMode testDrainMode;
+@property(nonatomic) LFHostTestDiagnosticsMode testDiagnosticsMode;
+@property(nonatomic, copy) NSString *testDiagnosticsRootPath;
 @property(nonatomic) NSUInteger closeAfterPresentations;
 @property(nonatomic) int exitCode;
 @property(nonatomic, readonly) BOOL testCloseCompleted;
@@ -1442,6 +1496,9 @@ cleanup:
 - (void)resetGame:(nullable id)sender;
 - (void)selectGame:(nullable id)sender;
 - (void)toggleGamePause:(nullable id)sender;
+#if defined(LF_HOST_DIAGNOSTICS)
+- (void)toggleDiagnostics:(nullable id)sender;
+#endif
 #if defined(LF_HOST_PROFILE_PAL)
 - (void)showPALCapabilities:(nullable id)sender;
 #endif
@@ -1466,6 +1523,19 @@ cleanup:
 - (BOOL)verifyGameResetMenuForTest;
 - (BOOL)verifyGamePauseMenuForTest;
 - (BOOL)verifyGameSelectMenuForTest;
+#if defined(LF_HOST_DIAGNOSTICS)
+- (void)startDiagnosticsTestDriver;
+- (void)diagnosticsTestTick:(NSTimer *)timer;
+- (void)finishDiagnosticsTestWithSuccess:(BOOL)success;
+- (NSString *)diagnosticsMenuTitleForTest;
+- (BOOL)diagnosticsMenuValidatedForTest;
+- (NSString *)diagnosticsFooterAccessibilityLabelForTest;
+- (NSString *)lastAccessibilityAnnouncementForTest;
+- (NSDictionary *)diagnosticsManifestAtURL:(nullable NSURL *)url;
+- (BOOL)diagnosticsBundleIsCompleteAtURL:(nullable NSURL *)url
+                          expectedStatus:(NSString *)status;
+- (BOOL)diagnosticsBundleIsInterruptedAtURL:(nullable NSURL *)url;
+#endif
 - (BOOL)verifyProfilePresentationForTest;
 - (void)continueSelectMenuTestWhilePaused:(LFHostSession *)session;
 - (void)continueFullScreenTestAfterFrame:(LFHostFrame *)frame;
@@ -1486,6 +1556,34 @@ cleanup:
 - (BOOL)canResetGame;
 - (BOOL)canSelectGame;
 - (BOOL)canPauseGame;
+#if defined(LF_HOST_DIAGNOSTICS)
+- (BOOL)canStartDiagnostics;
+- (BOOL)canStopDiagnostics;
+- (void)startDiagnosticsCapture;
+- (void)stopDiagnosticsByUser;
+- (void)finalizeDiagnosticsWithReason:(LFHostDiagnosticsStopReason)reason
+                               status:(NSString *)status
+                             announce:(BOOL)announce
+                               reveal:(BOOL)reveal
+                        clearObserver:(BOOL)clearObserver;
+- (void)diagnosticsDidReachStopReason:(LFHostDiagnosticsStopReason)reason;
+- (void)diagnosticsObserverEvent:(LFHostSessionEvent)event
+                           frame:(nullable LFHostFrame *)frame
+                    audioSamples:(nullable NSData *)audioSamples
+           audioCapacitySamples:(NSUInteger)audioCapacitySamples
+                    inputButtons:(uint32_t)inputButtons;
+- (void)diagnosticsHandleAdvanceFinishedFrame:(LFHostFrame *)frame;
+- (void)diagnosticsCaptureAppFrameIfNeeded:(LFHostFrame *)frame;
+- (void)diagnosticsAppendEventType:(NSString *)type
+                      guestAdvance:(nullable NSNumber *)guestAdvanceID
+                        guestFrame:(nullable NSNumber *)guestFrameSequence
+                      hostCallback:(nullable NSNumber *)hostCallbackID;
+- (nullable NSURL *)diagnosticsRootURLCreatingIfNeeded:
+    (NSError *_Nullable *_Nullable)error;
+- (void)refreshDiagnosticsFooter;
+- (void)revealDiagnosticsBundleURL:(nullable NSURL *)bundleURL;
+- (void)presentDiagnosticsAlert:(LFDiagnosticsAlertKind)kind;
+#endif
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem;
 - (void)postAccessibilityAnnouncement:(NSString *)announcement
                               priority:(NSAccessibilityPriorityLevel)priority;
@@ -1548,6 +1646,24 @@ cleanup:
   NSMenuItem *_selectMenuItem;
   NSMenuItem *_pauseMenuItem;
   NSMenuItem *_fullScreenMenuItem;
+#if defined(LF_HOST_DIAGNOSTICS)
+  NSMenuItem *_diagnosticsMenuItem;
+  LFHostDiagnostics *_diagnostics;
+  LFHostAppDiagnosticsObserver _diagnosticsObserverBlock;
+  BOOL _diagnosticsActive;
+  BOOL _diagnosticsRecording;
+  uint64_t _diagnosticsStartMonotonicNS;
+  NSUInteger _diagnosticsNextCheckpoint;
+  NSUInteger _diagnosticsAdvanceOrdinal;
+  NSUInteger _diagnosticsEventSequence;
+  NSUInteger _diagnosticsPendingAppCheckpoint;
+  uint64_t _diagnosticsPendingAppGeneration;
+  uint64_t _diagnosticsPendingAppSequence;
+  NSURL *_diagnosticsLastBundleURL;
+  BOOL _diagnosticsLastFinalizeSucceeded;
+  NSString *_diagnosticsLastStatus;
+  void (^_diagnosticsRevealRecorder)(NSString *path);
+#endif
 #if defined(LF_HOST_PROFILE_PAL)
   NSMenuItem *_palCapabilitiesMenuItem;
 #endif
@@ -1574,6 +1690,16 @@ cleanup:
   NSString *_contentBasename;
 #if defined(LF_MACOS_HOST_TESTING)
   BOOL _testCloseCompleted;
+  NSString *_diagnosticsTestModeName;
+  NSTimer *_diagnosticsTestTimer;
+  NSUInteger _diagnosticsTestPhase;
+  uint64_t _diagnosticsTestPhaseStartNS;
+  BOOL _diagnosticsTestFinished;
+  BOOL _diagnosticsTestSawAlert;
+  BOOL _diagnosticsTestBundleVerified;
+  NSURL *_diagnosticsTestFirstBundleURL;
+  CGFloat _diagnosticsTestFooterWidthBefore;
+  NSUInteger _diagnosticsTestEventsBefore;
   BOOL _testCancelWasIdle;
   BOOL _testFlowFailed;
   BOOL _productionViewCheckFinished;
@@ -2521,29 +2647,38 @@ cleanup:
 }
 #endif
 - (NSString *)audioFooterTextForMutedState:(BOOL)muted {
+  return [self audioFooterTextForMutedState:muted recording:NO];
+}
+- (NSString *)audioFooterTextForMutedState:(BOOL)muted recording:(BOOL)recording {
+  NSString *base = nil;
 #if defined(LF_HOST_PROFILE_PAL)
-  return [NSString stringWithFormat:
+  base = [NSString stringWithFormat:
       @"Player 1: Arrows; Z / Space Button 1     Player 2: W/A/S/D; F Button 1     Audio: %@",
       muted ? @"Muted" : @"On"];
 #else
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   if (_presentationProfileKind == LFHostProfileKindNES) {
-    return [NSString stringWithFormat:
+    base = [NSString stringWithFormat:
         @"Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.20   Arrows Move · Z A · X B · Return Start · Shift Select   Audio: %@",
         muted ? @"Muted" : @"On"];
-  }
+  } else
 #endif
   if (_presentationProfileKind == LFHostProfileKindDMG) {
-    return [NSString
+    base = [NSString
         stringWithFormat:
             @"Arrows Move · Z A · X B · Return Start · Shift Select     Audio: %@",
             muted ? @"Muted" : @"On"];
+  } else {
+    base = [NSString
+        stringWithFormat:
+            @"Player 1: Arrows; Z right (Space alias), X left     Player 2: W/A/S/D; F right, G left     Audio: %@",
+            muted ? @"Muted" : @"On"];
   }
-  return [NSString
-      stringWithFormat:
-          @"Player 1: Arrows; Z right (Space alias), X left     Player 2: W/A/S/D; F right, G left     Audio: %@",
-          muted ? @"Muted" : @"On"];
 #endif
+  if (!recording) {
+    return base;
+  }
+  return [base stringByAppendingString:@"   ● Diagnostics: Recording"];
 }
 - (void)applyPresentationForSession:(LFHostSession *)session {
 #if !defined(LF_HOST_PROFILE_PAL)
@@ -2608,12 +2743,14 @@ cleanup:
     return 0.0;
   }
   NSString *savedText = _statusLabel.stringValue;
-  _statusLabel.stringValue = [self audioFooterTextForMutedState:NO];
+  _statusLabel.stringValue = [self audioFooterTextForMutedState:NO recording:NO];
   const CGFloat onWidth = ceil(_statusLabel.fittingSize.width);
-  _statusLabel.stringValue = [self audioFooterTextForMutedState:YES];
+  _statusLabel.stringValue = [self audioFooterTextForMutedState:YES recording:NO];
   const CGFloat mutedWidth = ceil(_statusLabel.fittingSize.width);
+  _statusLabel.stringValue = [self audioFooterTextForMutedState:NO recording:YES];
+  const CGFloat recordingWidth = ceil(_statusLabel.fittingSize.width);
   _statusLabel.stringValue = savedText;
-  return MAX(onWidth, mutedWidth);
+  return MAX(MAX(onWidth, mutedWidth), recordingWidth);
 }
 - (CGFloat)minimumMuteButtonWidth {
   if (_muteButton == nil) {
@@ -2658,10 +2795,31 @@ cleanup:
           ? @"Audio is muted. Click to restore output; gameplay and audio generation continue."
           : @"Audio is on. Click to mute output; gameplay and audio generation continue.";
   if (_statusLabel != nil) {
-    _statusLabel.stringValue = _batterySaveWarningText != nil
-                                   ? _batterySaveWarningText
-                                   : [self audioFooterTextForMutedState:_audioMuted];
-    _statusLabel.accessibilityLabel = _statusLabel.stringValue;
+    NSString *base = _batterySaveWarningText != nil
+                         ? _batterySaveWarningText
+                         : [self audioFooterTextForMutedState:_audioMuted
+                                                   recording:NO];
+    if (_diagnosticsRecording) {
+      NSString *plain =
+          [base stringByAppendingString:@"   ● Diagnostics: Recording"];
+      _statusLabel.stringValue = plain;
+      NSMutableAttributedString *attributed = [[NSMutableAttributedString alloc]
+          initWithString:plain
+              attributes:@{NSForegroundColorAttributeName :
+                               [NSColor labelColor]}];
+      const NSRange dot = [plain rangeOfString:@"●"];
+      if (dot.location != NSNotFound) {
+        [attributed addAttribute:NSForegroundColorAttributeName
+                           value:[NSColor systemRedColor]
+                           range:dot];
+      }
+      _statusLabel.attributedStringValue = attributed;
+      _statusLabel.accessibilityLabel =
+          [base stringByAppendingString:@"   Diagnostics: Recording"];
+    } else {
+      _statusLabel.stringValue = base;
+      _statusLabel.accessibilityLabel = base;
+    }
     _statusLabel.accessibilityValue = audioStatus;
   }
   if (_muteButton != nil) {
@@ -2690,9 +2848,7 @@ cleanup:
       break;
   }
   const NSUInteger warningGeneration = ++_batterySaveWarningGeneration;
-  _statusLabel.stringValue = _batterySaveWarningText;
-  _statusLabel.accessibilityLabel = _batterySaveWarningText;
-  _statusLabel.accessibilityValue = _audioMuted ? @"Muted" : @"On";
+  [self updateAudioMuteControl];
   __weak LFHostApplicationDelegate *weakSelf = self;
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
                                (int64_t)(8U * NSEC_PER_SEC)),
@@ -3029,6 +3185,15 @@ cleanup:
   pauseItem.target = self;
   _pauseMenuItem = pauseItem;
   [_gameMenu addItem:pauseItem];
+#if defined(LF_HOST_DIAGNOSTICS)
+  [_gameMenu addItem:[NSMenuItem separatorItem]];
+  _diagnosticsMenuItem = [[NSMenuItem alloc]
+      initWithTitle:@"Start Diagnostics"
+             action:@selector(toggleDiagnostics:)
+      keyEquivalent:@""];
+  _diagnosticsMenuItem.target = self;
+  [_gameMenu addItem:_diagnosticsMenuItem];
+#endif
   gameItem.submenu = _gameMenu;
   [mainMenu addItem:gameItem];
 #if defined(LF_HOST_PROFILE_PAL)
@@ -3209,6 +3374,9 @@ cleanup:
                                   attempt:presentedAttempt]) {
       return;
     }
+#if defined(LF_HOST_DIAGNOSTICS)
+    [strongSelf diagnosticsCaptureAppFrameIfNeeded:frame];
+#endif
 #if defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_EXPERIMENTAL_NES)
     if ((strongSelf.testNESPlayback || strongSelf.testNESInteraction) &&
         frame.sequence == 1U &&
@@ -3605,6 +3773,11 @@ cleanup:
   } else {
     [self showOpenPanel];
   }
+#if defined(LF_HOST_DIAGNOSTICS)
+  if (self.testDiagnosticsMode != LFHostTestDiagnosticsModeNone) {
+    [self startDiagnosticsTestDriver];
+  }
+#endif
 #else
   [self showOpenPanel];
 #endif
@@ -3621,7 +3794,8 @@ cleanup:
 #if defined(LF_MACOS_HOST_TESTING)
   if (self.testPanelFlow || self.testProfilePlayer || self.testPlayerFullScreen ||
       self.testNESPlayback || self.testNESInteraction || self.testCliRetry ||
-      self.testSchedulerRetry || self.testSteadyFailure) {
+      self.testSchedulerRetry || self.testSteadyFailure ||
+      self.testDiagnosticsMode != LFHostTestDiagnosticsModeNone) {
     ++_testAccessibilityAnnouncements;
     _testLastAccessibilityAnnouncement = [announcement copy];
     lf_append_test_progress([NSString
@@ -3739,6 +3913,15 @@ cleanup:
   return [self canOperateGame] && _steadyUpdatesRunning &&
          !_pauseRequestPending;
 }
+#if defined(LF_HOST_DIAGNOSTICS)
+- (BOOL)canStartDiagnostics {
+  return [self canOperateGame] && _steadyUpdatesRunning && !_sessionPaused &&
+         !_diagnosticsActive;
+}
+- (BOOL)canStopDiagnostics {
+  return _diagnosticsActive;
+}
+#endif
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem {
   if (menuItem.action == @selector(openContent:)) {
     return [self canOpenContent];
@@ -3752,6 +3935,16 @@ cleanup:
   if (menuItem.action == @selector(toggleGamePause:)) {
     return [self canPauseGame];
   }
+#if defined(LF_HOST_DIAGNOSTICS)
+  if (menuItem.action == @selector(toggleDiagnostics:)) {
+    if (_diagnosticsActive) {
+      menuItem.title = @"Stop Diagnostics";
+      return [self canStopDiagnostics];
+    }
+    menuItem.title = @"Start Diagnostics";
+    return [self canStartDiagnostics];
+  }
+#endif
   return YES;
 }
 #if defined(LF_MACOS_HOST_TESTING)
@@ -4479,7 +4672,1019 @@ cleanup:
                        attempt:attempt];
   }];
 }
+#if defined(LF_HOST_DIAGNOSTICS)
+- (void)toggleDiagnostics:(id)sender {
+  (void)sender;
+  if (_diagnosticsActive) {
+    [self stopDiagnosticsByUser];
+    return;
+  }
+  if (![self canStartDiagnostics]) {
+    return;
+  }
+  [self startDiagnosticsCapture];
+}
+
+- (void)stopDiagnosticsByUser {
+  [self finalizeDiagnosticsWithReason:LFHostDiagnosticsStopUser
+                               status:@"complete"
+                             announce:YES
+                               reveal:YES
+                        clearObserver:YES];
+}
+
+- (void)diagnosticsAppendEventType:(NSString *)type
+                      guestAdvance:(NSNumber *)guestAdvanceID
+                        guestFrame:(NSNumber *)guestFrameSequence
+                      hostCallback:(NSNumber *)hostCallbackID {
+  if (type.length == 0U || !_diagnosticsActive || _diagnostics == nil) {
+    return;
+  }
+  const uint64_t monotonicNS = lf_nes_replay_monotonic_nanoseconds();
+  if (monotonicNS == 0U) {
+    return;
+  }
+  NSUInteger sequence = 0U;
+  @synchronized(self) {
+    sequence = ++_diagnosticsEventSequence;
+  }
+  NSDictionary<NSString *, id> *event = @{
+    @"event_seq" : @(sequence),
+    @"event_type" : type,
+    @"monotonic_ns" : @(monotonicNS),
+    @"guest_advance_id" : guestAdvanceID != nil ? guestAdvanceID
+                                                : (id)[NSNull null],
+    @"guest_frame_sequence" : guestFrameSequence != nil
+        ? guestFrameSequence
+        : (id)[NSNull null],
+    @"host_callback_id" : hostCallbackID != nil ? hostCallbackID
+                                                : (id)[NSNull null],
+  };
+  NSError *error = nil;
+  if (![_diagnostics appendEvent:event error:&error]) {
+    if (_diagnostics.hasReachedStopReason) {
+      [self diagnosticsDidReachStopReason:_diagnostics.reachedStopReason];
+    }
+  }
+}
+
+- (void)diagnosticsHandleAdvanceFinishedFrame:(LFHostFrame *)frame {
+  if (!_diagnosticsActive || _diagnostics == nil || frame == nil) {
+    return;
+  }
+  const uint64_t now = lf_nes_replay_monotonic_nanoseconds();
+  uint64_t started = 0U;
+  NSUInteger nextCheckpoint = 0U;
+  @synchronized(self) {
+    started = _diagnosticsStartMonotonicNS;
+    nextCheckpoint = _diagnosticsNextCheckpoint;
+  }
+  if (now == 0U || started == 0U || now < started) {
+    return;
+  }
+  const double elapsedSeconds =
+      (double)(now - started) / (double)UINT64_C(1000000000);
+  NSUInteger checkpoint = 0U;
+  if (nextCheckpoint == 1U) {
+    checkpoint = 1U;
+  } else if (nextCheckpoint == 2U && elapsedSeconds >= 5.0) {
+    checkpoint = 2U;
+  } else if (nextCheckpoint == 3U && elapsedSeconds >= 10.0) {
+    checkpoint = 3U;
+  }
+  if (checkpoint == 0U) {
+    return;
+  }
+  LFDisplaySurface *surface = frame.displaySurface;
+  if (surface == nil || surface.width == 0U || surface.height == 0U) {
+    return;
+  }
+  const NSUInteger width = surface.width;
+  const NSUInteger height = surface.height;
+  NSData *rgba = surface.rgbaBytes;
+  const NSUInteger stride = surface.bytesPerRow;
+  if (rgba.length < stride * height || stride < width * 4U) {
+    return;
+  }
+  NSData *packed = rgba;
+  if (stride != width * 4U) {
+    NSMutableData *tight = [NSMutableData dataWithLength:width * height * 4U];
+    uint8_t *destination = tight.mutableBytes;
+    const uint8_t *source = rgba.bytes;
+    for (NSUInteger row = 0U; row < height; ++row) {
+      memcpy(destination + row * width * 4U, source + row * stride,
+             width * 4U);
+    }
+    packed = tight;
+  }
+  [self diagnosticsAppendEventType:@"frame-output"
+                      guestAdvance:@(frame.sequence)
+                        guestFrame:@(frame.sequence)
+                      hostCallback:nil];
+  NSError *error = nil;
+  if (![_diagnostics writeFrameForBoundary:@"core"
+                                checkpoint:checkpoint
+                                      rgba:packed
+                                     width:width
+                                    height:height
+                               monotonicNS:now
+                            guestAdvanceID:frame.sequence
+                            hostCallbackID:nil
+                                     error:&error]) {
+    if (_diagnostics.hasReachedStopReason) {
+      [self diagnosticsDidReachStopReason:_diagnostics.reachedStopReason];
+    }
+    return;
+  }
+  @synchronized(self) {
+    _diagnosticsNextCheckpoint = checkpoint + 1U;
+    _diagnosticsPendingAppCheckpoint = checkpoint;
+    _diagnosticsPendingAppGeneration = frame.generation;
+    _diagnosticsPendingAppSequence = frame.sequence;
+  }
+}
+
+- (void)diagnosticsCaptureAppFrameIfNeeded:(LFHostFrame *)frame {
+  if (!_diagnosticsActive || _diagnostics == nil || frame == nil ||
+      _gameView == nil) {
+    return;
+  }
+  NSUInteger checkpoint = 0U;
+  @synchronized(self) {
+    if (_diagnosticsPendingAppCheckpoint == 0U ||
+        _diagnosticsPendingAppGeneration != frame.generation ||
+        _diagnosticsPendingAppSequence != frame.sequence) {
+      return;
+    }
+    checkpoint = _diagnosticsPendingAppCheckpoint;
+    _diagnosticsPendingAppCheckpoint = 0U;
+  }
+  [self diagnosticsAppendEventType:@"render-started"
+                      guestAdvance:@(frame.sequence)
+                        guestFrame:@(frame.sequence)
+                      hostCallback:nil];
+  LFProductionViewCapture capture = {0};
+  const BOOL captured = [_gameView captureProductionViewForFrame:frame
+                                            boundedLogicalRaster:YES
+                                                          result:&capture];
+  const uint64_t now = lf_nes_replay_monotonic_nanoseconds();
+  if (captured && now != 0U) {
+    NSError *error = nil;
+    if (![_diagnostics writeFrameForBoundary:@"app"
+                                  checkpoint:checkpoint
+                                        rgba:capture.rgbaBytes
+                                       width:capture.pixelWidth
+                                      height:capture.pixelHeight
+                                 monotonicNS:now
+                              guestAdvanceID:frame.sequence
+                              hostCallbackID:nil
+                                       error:&error]) {
+      if (_diagnostics.hasReachedStopReason) {
+        [self diagnosticsDidReachStopReason:_diagnostics.reachedStopReason];
+      }
+    }
+  }
+  [self diagnosticsAppendEventType:@"render-completed"
+                      guestAdvance:@(frame.sequence)
+                        guestFrame:@(frame.sequence)
+                      hostCallback:nil];
+}
+
+- (void)diagnosticsObserverEvent:(LFHostSessionEvent)event
+                           frame:(LFHostFrame *)frame
+                    audioSamples:(NSData *)audioSamples
+           audioCapacitySamples:(NSUInteger)audioCapacitySamples
+                    inputButtons:(uint32_t)inputButtons {
+  (void)audioSamples;
+  (void)audioCapacitySamples;
+  (void)inputButtons;
+  if (!_diagnosticsActive || _diagnostics == nil) {
+    return;
+  }
+  NSUInteger advanceOrdinal = 0U;
+  if (event == LFHostSessionEventAdvanceStarted) {
+    @synchronized(self) {
+      advanceOrdinal = ++_diagnosticsAdvanceOrdinal;
+    }
+  } else {
+    @synchronized(self) {
+      advanceOrdinal = _diagnosticsAdvanceOrdinal;
+    }
+  }
+  NSNumber *advanceID = advanceOrdinal > 0U ? @(advanceOrdinal) : nil;
+  NSString *type = nil;
+  switch (event) {
+    case LFHostSessionEventInputReceived:
+      type = @"input-received";
+      break;
+    case LFHostSessionEventInputSampled:
+      type = @"input-sampled";
+      break;
+    case LFHostSessionEventAdvanceStarted:
+      type = @"advance-started";
+      break;
+    case LFHostSessionEventCoreAdvanceStarted:
+      type = @"core-advance-started";
+      break;
+    case LFHostSessionEventAudioOutputReady:
+      type = @"audio-output";
+      break;
+    case LFHostSessionEventAudioSubmitted:
+      type = @"audio-submitted";
+      break;
+    case LFHostSessionEventFrameInvalidationScheduled:
+      type = @"invalidation-scheduled";
+      break;
+    case LFHostSessionEventAdvanceFinished:
+      if (frame != nil) {
+        [self diagnosticsAppendEventType:@"advance-completed"
+                            guestAdvance:@(frame.sequence)
+                              guestFrame:@(frame.sequence)
+                            hostCallback:nil];
+        [self diagnosticsHandleAdvanceFinishedFrame:frame];
+      } else {
+        [self diagnosticsAppendEventType:@"advance-completed"
+                            guestAdvance:advanceID
+                              guestFrame:nil
+                            hostCallback:nil];
+      }
+      return;
+    default:
+      /* Lifecycle events are not part of the diagnostics stream. */
+      return;
+  }
+  [self diagnosticsAppendEventType:type
+                      guestAdvance:advanceID
+                        guestFrame:frame != nil ? @(frame.sequence) : nil
+                      hostCallback:nil];
+}
+
+- (void)diagnosticsDidReachStopReason:(LFHostDiagnosticsStopReason)reason {
+  @synchronized(self) {
+    if (!_diagnosticsActive) {
+      return;
+    }
+    _diagnosticsActive = NO;
+    _diagnosticsPendingAppCheckpoint = 0U;
+  }
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (self->_diagnostics == nil) {
+      return;
+    }
+    if (reason == LFHostDiagnosticsStopWriteFailure) {
+      [self finalizeDiagnosticsWithReason:reason
+                                   status:@"recording"
+                                 announce:NO
+                                   reveal:YES
+                            clearObserver:YES];
+    } else if (reason == LFHostDiagnosticsStopDuration ||
+               reason == LFHostDiagnosticsStopEvents ||
+               reason == LFHostDiagnosticsStopFrames ||
+               reason == LFHostDiagnosticsStopSize) {
+      [self finalizeDiagnosticsWithReason:reason
+                                   status:@"stopped-at-limit"
+                                 announce:YES
+                                   reveal:YES
+                            clearObserver:YES];
+    } else {
+      [self finalizeDiagnosticsWithReason:reason
+                                   status:@"complete"
+                                 announce:NO
+                                   reveal:YES
+                            clearObserver:YES];
+    }
+  });
+}
+
+- (void)finalizeDiagnosticsWithReason:(LFHostDiagnosticsStopReason)reason
+                               status:(NSString *)status
+                             announce:(BOOL)announce
+                               reveal:(BOOL)reveal
+                        clearObserver:(BOOL)clearObserver {
+  if (_diagnostics == nil) {
+    return;
+  }
+  NSError *error = nil;
+  BOOL finalized = NO;
+  if (_diagnostics.isActive) {
+    finalized = [_diagnostics finalizeWithReason:reason
+                                          status:status
+                                           error:&error];
+  }
+  NSURL *bundleURL = _diagnostics.bundleURL;
+  _diagnosticsLastBundleURL = bundleURL;
+  _diagnosticsLastFinalizeSucceeded = finalized;
+  _diagnosticsLastStatus = finalized ? status : @"recording";
+  _diagnosticsActive = NO;
+  _diagnosticsRecording = NO;
+  _diagnosticsPendingAppCheckpoint = 0U;
+  if (clearObserver && _session != nil) {
+    [_session setDiagnosticsObserver:nil];
+  }
+  _diagnostics = nil;
+  _diagnosticsObserverBlock = nil;
+  [self refreshDiagnosticsFooter];
+  if (finalized) {
+    if (announce) {
+      NSString *text = (reason == LFHostDiagnosticsStopUser ||
+                        reason == LFHostDiagnosticsStopQuit)
+                           ? @"Diagnostics saved. Showing the bundle in Finder."
+                           : @"Diagnostics stopped at the capture limit. Saved and shown in Finder.";
+      [self postAccessibilityAnnouncement:text
+                                 priority:NSAccessibilityPriorityMedium];
+    }
+    if (reveal) {
+      [self revealDiagnosticsBundleURL:bundleURL];
+    }
+  } else {
+    [self presentDiagnosticsAlert:LFDiagnosticsAlertWriteFailure];
+    if (reveal) {
+      [self revealDiagnosticsBundleURL:bundleURL];
+    }
+  }
+}
+
+- (void)refreshDiagnosticsFooter {
+  [self updateAudioMuteControl];
+  if (_statusLabel != nil) {
+    NSAccessibilityPostNotification(
+        _statusLabel, NSAccessibilityValueChangedNotification);
+  }
+  if (_diagnosticsMenuItem != nil) {
+    _diagnosticsMenuItem.title =
+        _diagnosticsActive ? @"Stop Diagnostics" : @"Start Diagnostics";
+  }
+  [self updateOpenAction];
+}
+
+- (NSURL *)diagnosticsRootURLCreatingIfNeeded:(NSError **)error {
+  NSString *path = nil;
 #if defined(LF_MACOS_HOST_TESTING)
+  if (self.testDiagnosticsRootPath.length > 0U) {
+    path = self.testDiagnosticsRootPath;
+  }
+#endif
+  if (path.length == 0U) {
+    NSArray<NSString *> *paths = NSSearchPathForDirectoriesInDomains(
+        NSApplicationSupportDirectory, NSUserDomainMask, YES);
+    if (paths.count == 0U) {
+      if (error != NULL) {
+        *error = [NSError
+            errorWithDomain:LFHostDiagnosticsErrorDomain
+                       code:LFHostDiagnosticsErrorWriteFailure
+                   userInfo:@{
+                     NSLocalizedDescriptionKey : @"The Application Support "
+                                                 @"folder is unavailable."
+                   }];
+      }
+      return nil;
+    }
+    path = [[paths.firstObject stringByAppendingPathComponent:@"libfuturo"]
+        stringByAppendingPathComponent:@"diagnostics"];
+  }
+  NSMutableString *current = [NSMutableString string];
+  for (NSString *component in path.pathComponents) {
+    if ([component isEqualToString:@"/"]) {
+      [current appendString:@"/"];
+      continue;
+    }
+    if (current.length > 0U && ![current hasSuffix:@"/"]) {
+      [current appendString:@"/"];
+    }
+    [current appendString:component];
+    struct stat info = {0};
+    if (lstat(current.fileSystemRepresentation, &info) != 0) {
+      if (errno != ENOENT ||
+          (mkdir(current.fileSystemRepresentation, 0700) != 0 &&
+           errno != EEXIST)) {
+        if (error != NULL) {
+          *error = [NSError
+              errorWithDomain:LFHostDiagnosticsErrorDomain
+                         code:LFHostDiagnosticsErrorWriteFailure
+                     userInfo:@{
+                       NSLocalizedDescriptionKey :
+                           @"The diagnostics folder could not be created."
+                     }];
+        }
+        return nil;
+      }
+    }
+  }
+  if (chmod(path.fileSystemRepresentation, 0700) != 0) {
+    if (error != NULL) {
+      *error = [NSError
+          errorWithDomain:LFHostDiagnosticsErrorDomain
+                     code:LFHostDiagnosticsErrorWriteFailure
+                 userInfo:@{
+                   NSLocalizedDescriptionKey :
+                       @"The diagnostics folder is not private."
+                 }];
+    }
+    return nil;
+  }
+  struct stat info = {0};
+  if (lstat(path.fileSystemRepresentation, &info) != 0 ||
+      !S_ISDIR(info.st_mode) || info.st_uid != getuid() ||
+      (info.st_mode & (mode_t)077) != 0) {
+    if (error != NULL) {
+      *error = [NSError
+          errorWithDomain:LFHostDiagnosticsErrorDomain
+                     code:LFHostDiagnosticsErrorWriteFailure
+                 userInfo:@{
+                   NSLocalizedDescriptionKey :
+                       @"The diagnostics folder is not private."
+                 }];
+    }
+    return nil;
+  }
+  return [NSURL fileURLWithPath:path isDirectory:YES];
+}
+
+- (void)startDiagnosticsCapture {
+  if (_session == nil) {
+    [self presentDiagnosticsAlert:LFDiagnosticsAlertStartFailure];
+    return;
+  }
+  NSString *digest = _session.contentDigest;
+  const NSUInteger contentByteLength = _session.contentByteLength;
+  if (digest.length != 64U || contentByteLength == 0U) {
+    [self presentDiagnosticsAlert:LFDiagnosticsAlertStartFailure];
+    return;
+  }
+  NSError *error = nil;
+  NSURL *rootURL = [self diagnosticsRootURLCreatingIfNeeded:&error];
+  if (rootURL == nil) {
+    [self presentDiagnosticsAlert:LFDiagnosticsAlertStartFailure];
+    return;
+  }
+  NSString *appVersion =
+      NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"];
+  if (appVersion.length == 0U) {
+    appVersion = @"0.1";
+  }
+  static NSString *const profileIdentity =
+      @"Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.20";
+  LFHostDiagnostics *writer = [[LFHostDiagnostics alloc]
+      initWithRootURL:rootURL
+           appVersion:appVersion
+             buildRev:@LF_HOST_BUILD_REVISION
+      profileIdentity:profileIdentity
+          contentKind:@"user-selected"
+        contentDigest:digest
+  contentByteLength:contentByteLength
+               error:&error];
+  if (writer == nil) {
+    [self presentDiagnosticsAlert:LFDiagnosticsAlertStartFailure];
+    return;
+  }
+  _diagnostics = writer;
+  @synchronized(self) {
+    _diagnosticsActive = YES;
+    _diagnosticsStartMonotonicNS = lf_nes_replay_monotonic_nanoseconds();
+    _diagnosticsNextCheckpoint = 1U;
+    _diagnosticsAdvanceOrdinal = 0U;
+    _diagnosticsEventSequence = 0U;
+    _diagnosticsPendingAppCheckpoint = 0U;
+  }
+  _diagnosticsRecording = YES;
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  LFHostAppDiagnosticsObserver observer = ^(
+      LFHostSessionEvent event, LFHostFrame *_Nullable frame,
+      NSData *_Nullable audioSamples, NSUInteger audioCapacitySamples,
+      uint32_t inputButtons) {
+    [weakSelf diagnosticsObserverEvent:event
+                                 frame:frame
+                          audioSamples:audioSamples
+                 audioCapacitySamples:audioCapacitySamples
+                          inputButtons:inputButtons];
+  };
+  _diagnosticsObserverBlock = [observer copy];
+  [_session setDiagnosticsObserver:_diagnosticsObserverBlock];
+  [self refreshDiagnosticsFooter];
+  [self postAccessibilityAnnouncement:@"Diagnostics recording started."
+                             priority:NSAccessibilityPriorityMedium];
+}
+
+- (void)revealDiagnosticsBundleURL:(NSURL *)bundleURL {
+  if (bundleURL == nil) {
+    return;
+  }
+  NSFileManager *manager = [NSFileManager defaultManager];
+  BOOL isDirectory = NO;
+  const BOOL exists =
+      [manager fileExistsAtPath:bundleURL.path isDirectory:&isDirectory];
+  const BOOL finderRunning = [NSRunningApplication
+      runningApplicationsWithBundleIdentifier:@"com.apple.finder"]
+      .count > 0U;
+  if (_diagnosticsRevealRecorder != nil) {
+    _diagnosticsRevealRecorder(bundleURL.path);
+  }
+  if (exists && isDirectory && finderRunning) {
+    [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ bundleURL ]];
+    return;
+  }
+  [self presentDiagnosticsAlert:LFDiagnosticsAlertRevealFailure];
+}
+
+- (void)presentDiagnosticsAlert:(LFDiagnosticsAlertKind)kind {
+  if (_window == nil || _errorAlert != nil) {
+    return;
+  }
+  NSAlert *alert = [[NSAlert alloc] init];
+  switch (kind) {
+    case LFDiagnosticsAlertStartFailure:
+      alert.messageText = @"Could not start diagnostics";
+      alert.informativeText =
+          @"The player could not create the diagnostics folder in "
+          @"Application Support. Check that your home folder is writable and "
+          @"try again.";
+      break;
+    case LFDiagnosticsAlertWriteFailure:
+      alert.messageText = @"Diagnostics stopped";
+      alert.informativeText =
+          @"The player could not finish writing the diagnostics bundle. Any "
+          @"evidence that was recorded has been kept and shown in Finder.";
+      break;
+    case LFDiagnosticsAlertRevealFailure:
+      alert.messageText = @"Diagnostics saved";
+      alert.informativeText =
+          @"The bundle was saved, but Finder could not open it. In Finder, "
+          @"choose Go > Go to Folder… and enter ~/Library/Application "
+          @"Support/libfuturo/diagnostics.";
+      break;
+  }
+  [alert addButtonWithTitle:@"Dismiss Error"];
+  _errorAlert = alert;
+#if defined(LF_MACOS_HOST_TESTING)
+  if (self.testDiagnosticsMode == LFHostTestDiagnosticsModeWriteFailure ||
+      self.testDiagnosticsMode == LFHostTestDiagnosticsModeStartFailure) {
+    _diagnosticsTestSawAlert = YES;
+  }
+#endif
+  [self postAccessibilityAnnouncement:alert.messageText
+                             priority:NSAccessibilityPriorityHigh];
+  [self updateOpenAction];
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  [alert beginSheetModalForWindow:_window
+               completionHandler:^(NSModalResponse response) {
+                 (void)response;
+                 LFHostApplicationDelegate *strongSelf = weakSelf;
+                 if (strongSelf == nil) {
+                   return;
+                 }
+                 if (strongSelf->_errorAlert == alert) {
+                   strongSelf->_errorAlert = nil;
+                 }
+                 [strongSelf updateOpenAction];
+                 [strongSelf restoreGameViewFocus];
+               }];
+}
+#endif
+#if defined(LF_MACOS_HOST_TESTING)
+#if defined(LF_HOST_DIAGNOSTICS)
+- (NSString *)diagnosticsMenuTitleForTest {
+  return _diagnosticsMenuItem != nil ? _diagnosticsMenuItem.title : nil;
+}
+
+- (BOOL)diagnosticsMenuValidatedForTest {
+  return _diagnosticsMenuItem != nil && [self validateMenuItem:_diagnosticsMenuItem];
+}
+
+- (NSString *)diagnosticsFooterAccessibilityLabelForTest {
+  return _statusLabel.accessibilityLabel;
+}
+
+- (NSString *)lastAccessibilityAnnouncementForTest {
+  return _testLastAccessibilityAnnouncement;
+}
+
+- (NSDictionary *)diagnosticsManifestAtURL:(NSURL *)url {
+  if (url == nil) {
+    return nil;
+  }
+  NSData *data = [NSData
+      dataWithContentsOfFile:[url.path stringByAppendingPathComponent:@"manifest.json"]];
+  if (data == nil) {
+    return nil;
+  }
+  id object = [NSJSONSerialization JSONObjectWithData:data
+                                              options:0
+                                                error:nil];
+  return [object isKindOfClass:[NSDictionary class]] ? object : nil;
+}
+
+- (BOOL)diagnosticsBundleIsCompleteAtURL:(NSURL *)url
+                          expectedStatus:(NSString *)status {
+  if (url == nil || status.length == 0U) {
+    return NO;
+  }
+  NSFileManager *manager = [NSFileManager defaultManager];
+  NSString *path = url.path;
+  if ([manager fileExistsAtPath:
+                   [path stringByAppendingPathComponent:@"INCOMPLETE"]] ||
+      ![manager fileExistsAtPath:
+                      [path stringByAppendingPathComponent:@"summary.txt"]] ||
+      ![manager fileExistsAtPath:
+                      [path stringByAppendingPathComponent:@"events.json"]]) {
+    return NO;
+  }
+  NSDictionary *manifest = [self diagnosticsManifestAtURL:url];
+  return [manifest[@"status"] isEqualToString:status];
+}
+
+- (BOOL)diagnosticsBundleIsInterruptedAtURL:(NSURL *)url {
+  if (url == nil) {
+    return NO;
+  }
+  NSFileManager *manager = [NSFileManager defaultManager];
+  NSString *path = url.path;
+  if (![manager fileExistsAtPath:
+                     [path stringByAppendingPathComponent:@"INCOMPLETE"]] ||
+      ![manager fileExistsAtPath:
+                      [path stringByAppendingPathComponent:@"events.jsonl"]] ||
+      [manager fileExistsAtPath:
+                   [path stringByAppendingPathComponent:@"summary.txt"]] ||
+      [manager fileExistsAtPath:
+                   [path stringByAppendingPathComponent:@"events.json"]]) {
+    return NO;
+  }
+  NSDictionary *manifest = [self diagnosticsManifestAtURL:url];
+  return [manifest[@"status"] isEqualToString:@"recording"];
+}
+
+- (void)startDiagnosticsTestDriver {
+  if (_diagnosticsTestTimer != nil) {
+    return;
+  }
+  _diagnosticsTestModeName =
+      lf_diagnostics_test_mode_name(self.testDiagnosticsMode);
+  _diagnosticsTestPhase = 0U;
+  _diagnosticsTestPhaseStartNS = lf_nes_replay_monotonic_nanoseconds();
+  NSTimer *timer = [NSTimer timerWithTimeInterval:0.1
+                                           target:self
+                                         selector:@selector(diagnosticsTestTick:)
+                                         userInfo:nil
+                                          repeats:YES];
+  [[NSRunLoop mainRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
+  _diagnosticsTestTimer = timer;
+  lf_append_test_progress([NSString
+      stringWithFormat:@"diagnostics-test: mode=%@ phase=start\n",
+                       _diagnosticsTestModeName]);
+}
+
+- (void)finishDiagnosticsTestWithSuccess:(BOOL)success {
+  if (_diagnosticsTestFinished) {
+    return;
+  }
+  _diagnosticsTestFinished = YES;
+  [_diagnosticsTestTimer invalidate];
+  _diagnosticsTestTimer = nil;
+  if (success) {
+    if (_errorAlert != nil && _errorAlert.buttons.count > 0U) {
+      [_errorAlert.buttons.firstObject performClick:nil];
+    }
+    (void)lf_write_diagnostics_test_result(lf_test_result_path,
+                                           _diagnosticsTestModeName);
+    lf_append_test_progress([NSString
+        stringWithFormat:@"diagnostics-test: mode=%@ result=pass\n",
+                         _diagnosticsTestModeName]);
+  } else {
+    lf_append_test_progress([NSString
+        stringWithFormat:
+            @"test-assertion-failed: diagnostics mode=%@ phase=%lu\n",
+            _diagnosticsTestModeName,
+            (unsigned long)_diagnosticsTestPhase]);
+    self.exitCode = EXIT_FAILURE;
+  }
+  [self requestDrainWithCompletion:^{
+    [self->_window performClose:nil];
+  }];
+}
+
+- (void)diagnosticsTestTick:(NSTimer *)timer {
+  (void)timer;
+  if (_diagnosticsTestFinished) {
+    [_diagnosticsTestTimer invalidate];
+    _diagnosticsTestTimer = nil;
+    return;
+  }
+  if (_closeRequested) {
+    return;
+  }
+  const uint64_t now = lf_nes_replay_monotonic_nanoseconds();
+  const double phaseElapsed =
+      now > _diagnosticsTestPhaseStartNS
+          ? (double)(now - _diagnosticsTestPhaseStartNS) /
+                (double)UINT64_C(1000000000)
+          : 0.0;
+  switch (self.testDiagnosticsMode) {
+    case LFHostTestDiagnosticsModeSuccess: {
+      if (_diagnosticsTestPhase == 0U) {
+        if (![self canStartDiagnostics]) {
+          return;
+        }
+        _diagnosticsTestFooterWidthBefore = [self maximumAudioFooterWidth];
+        [self toggleDiagnostics:nil];
+        if (!_diagnosticsActive ||
+            ![[self diagnosticsMenuTitleForTest]
+                isEqualToString:@"Stop Diagnostics"] ||
+            ![self diagnosticsMenuValidatedForTest] ||
+            ![[self diagnosticsFooterAccessibilityLabelForTest]
+                containsString:@"Diagnostics: Recording"] ||
+            fabs([self maximumAudioFooterWidth] -
+                 _diagnosticsTestFooterWidthBefore) > 0.5) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        NSUInteger next = 0U;
+        @synchronized(self) {
+          next = _diagnosticsNextCheckpoint;
+        }
+        if (next > 1U || phaseElapsed >= 3.0) {
+          [self toggleDiagnostics:nil];
+          _diagnosticsTestPhase = 2U;
+          _diagnosticsTestPhaseStartNS = now;
+        }
+        return;
+      }
+      if (_diagnosticsTestPhase == 2U) {
+        NSDictionary *manifest =
+            [self diagnosticsManifestAtURL:_diagnosticsLastBundleURL];
+        const BOOL passed =
+            !_diagnosticsActive && _diagnosticsLastFinalizeSucceeded &&
+            [[self diagnosticsMenuTitleForTest]
+                isEqualToString:@"Start Diagnostics"] &&
+            ![[self diagnosticsFooterAccessibilityLabelForTest]
+                containsString:@"Diagnostics: Recording"] &&
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:
+                    @"Diagnostics saved. Showing the bundle in Finder."] &&
+            [self diagnosticsBundleIsCompleteAtURL:_diagnosticsLastBundleURL
+                                    expectedStatus:@"complete"] &&
+            [manifest[@"frames"] unsignedIntegerValue] > 0U;
+        [self finishDiagnosticsTestWithSuccess:passed];
+        _diagnosticsTestPhase = 3U;
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeLimit: {
+      if (_diagnosticsTestPhase == 0U) {
+        if (![self canStartDiagnostics]) {
+          return;
+        }
+        [self toggleDiagnostics:nil];
+        if (!_diagnosticsActive) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        [_diagnostics setDurationLimitNanosecondsForTesting:
+                          UINT64_C(300000000)];
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        if (!_diagnosticsActive) {
+          NSDictionary *manifest =
+              [self diagnosticsManifestAtURL:_diagnosticsLastBundleURL];
+          const BOOL passed =
+              _diagnosticsLastFinalizeSucceeded &&
+              [[self lastAccessibilityAnnouncementForTest]
+                  isEqualToString:
+                      @"Diagnostics stopped at the capture limit. Saved and "
+                      @"shown in Finder."] &&
+              [self diagnosticsBundleIsCompleteAtURL:_diagnosticsLastBundleURL
+                                      expectedStatus:@"stopped-at-limit"] &&
+              [manifest[@"limit"] isEqualToString:@"duration"];
+          [self finishDiagnosticsTestWithSuccess:passed];
+          _diagnosticsTestPhase = 2U;
+        } else if (phaseElapsed >= 5.0) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+        }
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeWriteFailure: {
+      if (_diagnosticsTestPhase == 0U) {
+        if (![self canStartDiagnostics]) {
+          return;
+        }
+        [self toggleDiagnostics:nil];
+        if (!_diagnosticsActive) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        if (_diagnosticsActive && phaseElapsed >= 0.25) {
+          [_diagnostics failNextWriteForTesting];
+          _diagnosticsTestPhase = 2U;
+          _diagnosticsTestPhaseStartNS = now;
+        }
+        return;
+      }
+      if (_diagnosticsTestPhase == 2U) {
+        if (!_diagnosticsActive) {
+          const BOOL passed =
+              _diagnosticsTestSawAlert && _errorAlert != nil &&
+              [_errorAlert.messageText isEqualToString:@"Diagnostics stopped"] &&
+              [self diagnosticsBundleIsInterruptedAtURL:
+                        _diagnosticsLastBundleURL];
+          [self finishDiagnosticsTestWithSuccess:passed];
+          _diagnosticsTestPhase = 3U;
+        } else if (phaseElapsed >= 5.0) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+        }
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeStartFailure: {
+      if (_diagnosticsTestPhase == 0U) {
+        if (![self canStartDiagnostics]) {
+          return;
+        }
+        [LFHostDiagnostics
+            setDiagnosticsRootURLForTesting:
+                [NSURL fileURLWithPath:
+                           @"/dev/null/libfuturo-diagnostics-invalid"]];
+        [self toggleDiagnostics:nil];
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        if (_errorAlert != nil) {
+          const BOOL passed =
+              [_errorAlert.messageText
+                  isEqualToString:@"Could not start diagnostics"] &&
+              [_errorAlert.informativeText
+                  isEqualToString:
+                      @"The player could not create the diagnostics folder in "
+                      @"Application Support. Check that your home folder is "
+                      @"writable and try again."] &&
+              _errorAlert.buttons.count == 1U &&
+              [_errorAlert.buttons.firstObject.title
+                  isEqualToString:@"Dismiss Error"] &&
+              !_diagnosticsActive && _diagnostics == nil &&
+              _diagnosticsLastBundleURL == nil &&
+              [[self diagnosticsMenuTitleForTest]
+                  isEqualToString:@"Start Diagnostics"] &&
+              ![[self diagnosticsFooterAccessibilityLabelForTest]
+                  containsString:@"Diagnostics: Recording"];
+          [self finishDiagnosticsTestWithSuccess:passed];
+          _diagnosticsTestPhase = 2U;
+        } else if (phaseElapsed >= 3.0) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+        }
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeInterrupt: {
+      if (_diagnosticsTestPhase == 0U) {
+        if (![self canStartDiagnostics]) {
+          return;
+        }
+        [self toggleDiagnostics:nil];
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        NSUInteger events = 0U;
+        @synchronized(self) {
+          events = _diagnosticsEventSequence;
+        }
+        if (events >= 5U || phaseElapsed >= 1.0) {
+          NSString *bundlePath =
+              _diagnostics.bundleURL.path != nil ? _diagnostics.bundleURL.path
+                                                 : @"";
+          lf_append_test_progress([NSString
+              stringWithFormat:
+                  @"diagnostics-test: mode=interrupt events=%lu bundle=%@\n",
+                  (unsigned long)events, bundlePath]);
+          _exit(events > 0U ? EXIT_SUCCESS : EXIT_FAILURE);
+        }
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeQuitFinalize: {
+      if (_diagnosticsTestPhase == 0U) {
+        if (![self canStartDiagnostics]) {
+          return;
+        }
+        [self toggleDiagnostics:nil];
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        NSUInteger events = 0U;
+        @synchronized(self) {
+          events = _diagnosticsEventSequence;
+        }
+        if (events >= 5U || phaseElapsed >= 1.0) {
+          _diagnosticsTestPhase = 2U;
+          [_diagnosticsTestTimer invalidate];
+          _diagnosticsTestTimer = nil;
+          lf_append_test_progress(
+              @"diagnostics-test: mode=quit-finalize terminate=requested\n");
+          [NSApp terminate:nil];
+        }
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeOpenWhileRecording: {
+      if (_diagnosticsTestPhase == 0U) {
+        if (![self canStartDiagnostics]) {
+          return;
+        }
+        [self toggleDiagnostics:nil];
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        NSUInteger events = 0U;
+        @synchronized(self) {
+          events = _diagnosticsEventSequence;
+        }
+        if (events >= 5U || phaseElapsed >= 1.0) {
+          _diagnosticsTestFirstBundleURL = _diagnostics.bundleURL;
+          [self beginOpenContentAtPath:self.contentPath];
+          _diagnosticsTestPhase = 2U;
+          _diagnosticsTestPhaseStartNS = now;
+        }
+        return;
+      }
+      if (_diagnosticsTestPhase == 2U) {
+        if (![self diagnosticsBundleIsCompleteAtURL:
+                           _diagnosticsTestFirstBundleURL
+                                    expectedStatus:@"complete"]) {
+          if (phaseElapsed >= 3.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        if ([self canStartDiagnostics]) {
+          [self toggleDiagnostics:nil];
+          _diagnosticsTestPhase = 3U;
+          _diagnosticsTestPhaseStartNS = now;
+        } else if (phaseElapsed >= 8.0) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+        }
+        return;
+      }
+      if (_diagnosticsTestPhase == 3U) {
+        NSUInteger events = 0U;
+        @synchronized(self) {
+          events = _diagnosticsEventSequence;
+        }
+        if (events >= 5U || phaseElapsed >= 1.0) {
+          [self toggleDiagnostics:nil];
+          _diagnosticsTestPhase = 4U;
+          _diagnosticsTestPhaseStartNS = now;
+        }
+        return;
+      }
+      if (_diagnosticsTestPhase == 4U) {
+        const BOOL firstComplete =
+            [self diagnosticsBundleIsCompleteAtURL:
+                      _diagnosticsTestFirstBundleURL
+                                  expectedStatus:@"complete"];
+        const BOOL secondComplete =
+            _diagnosticsLastBundleURL != nil &&
+            ![_diagnosticsLastBundleURL isEqual:_diagnosticsTestFirstBundleURL] &&
+            [self diagnosticsBundleIsCompleteAtURL:_diagnosticsLastBundleURL
+                                    expectedStatus:@"complete"];
+        if (firstComplete && secondComplete) {
+          [self finishDiagnosticsTestWithSuccess:YES];
+          _diagnosticsTestPhase = 5U;
+        } else if (phaseElapsed >= 3.0) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+        }
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeNone:
+      return;
+  }
+}
+#endif
 - (void)configureTestPanelResponseQueue {
   _testPanelResponses = [NSMutableArray array];
   if (self.testNESPlayback) {
@@ -5428,6 +6633,15 @@ cleanup:
   if (_opening || _closeRequested || path.length == 0U) {
     return;
   }
+#if defined(LF_HOST_DIAGNOSTICS)
+  if (_diagnosticsActive) {
+    [self finalizeDiagnosticsWithReason:LFHostDiagnosticsStopUser
+                                 status:@"complete"
+                               announce:NO
+                                 reveal:YES
+                          clearObserver:YES];
+  }
+#endif
 #if defined(LF_MACOS_HOST_TESTING)
   if (self.testProductionView) {
     lf_append_test_progress(@"production-view: open-started\n");
@@ -7249,6 +8463,29 @@ cleanup:
   if (_terminationReplyPending) {
     return NSTerminateLater;
   }
+#if defined(LF_HOST_DIAGNOSTICS)
+  if (_diagnosticsActive) {
+    [self finalizeDiagnosticsWithReason:LFHostDiagnosticsStopQuit
+                                 status:@"complete"
+                               announce:NO
+                                 reveal:YES
+                          clearObserver:YES];
+#if defined(LF_MACOS_HOST_TESTING)
+    if (self.testDiagnosticsMode == LFHostTestDiagnosticsModeQuitFinalize) {
+      const BOOL passed =
+          _diagnosticsLastFinalizeSucceeded &&
+          [self diagnosticsBundleIsCompleteAtURL:_diagnosticsLastBundleURL
+                                  expectedStatus:@"complete"];
+      if (passed) {
+        (void)lf_write_diagnostics_test_result(lf_test_result_path,
+                                               _diagnosticsTestModeName);
+      } else {
+        self.exitCode = EXIT_FAILURE;
+      }
+    }
+#endif
+  }
+#endif
   _terminationReplyPending = YES;
 #if defined(LF_MACOS_HOST_TESTING)
   if (self.testDrainMode ==
@@ -7945,7 +9182,9 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
                                NSString **testResultPath,
                                BOOL *testProductionView,
                                LFHostTestDMGBatteryStage *testDMGBatteryStage,
-                                NSString **testBatterySaveRootPath
+                                NSString **testBatterySaveRootPath,
+                                LFHostTestDiagnosticsMode *testDiagnosticsMode,
+                                NSString **testDiagnosticsRootPath
 #if defined(LF_HOST_EXPERIMENTAL_NES)
                                 , NSString **testNESReplayPath
 #endif
@@ -7962,6 +9201,8 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   BOOL foundBatterySaveRoot = NO;
   BOOL foundNESPlayback = NO;
   BOOL foundNESInteraction = NO;
+  BOOL foundDiagnosticsMode = NO;
+  BOOL foundDiagnosticsRoot = NO;
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   BOOL foundNESReplay = NO;
 #endif
@@ -8177,6 +9418,42 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
       }
       foundProductionView = YES;
       *testProductionView = YES;
+    } else if (strcmp(argv[index], "--test-diagnostics") == 0 &&
+               index + 1 < argc) {
+      if (foundDiagnosticsMode) {
+        return NO;
+      }
+      const char *mode = argv[++index];
+      if (strcmp(mode, "success") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeSuccess;
+      } else if (strcmp(mode, "limit") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeLimit;
+      } else if (strcmp(mode, "write-failure") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeWriteFailure;
+      } else if (strcmp(mode, "interrupt") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeInterrupt;
+      } else if (strcmp(mode, "start-failure") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeStartFailure;
+      } else if (strcmp(mode, "quit-finalize") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeQuitFinalize;
+      } else if (strcmp(mode, "open-while-recording") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeOpenWhileRecording;
+      } else {
+        return NO;
+      }
+      foundDiagnosticsMode = YES;
+    } else if (strcmp(argv[index], "--test-diagnostics-root") == 0 &&
+               index + 1 < argc) {
+      if (foundDiagnosticsRoot || !foundDiagnosticsMode) {
+        return NO;
+      }
+      *testDiagnosticsRootPath =
+          [NSString stringWithUTF8String:argv[++index]];
+      if (*testDiagnosticsRootPath == nil ||
+          (*testDiagnosticsRootPath).length == 0U) {
+        return NO;
+      }
+      foundDiagnosticsRoot = YES;
     } else {
       return NO;
     }
@@ -8272,10 +9549,24 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
            isEqualToString:@"gb"])) {
     return NO;
   }
+  if (*testDiagnosticsMode != LFHostTestDiagnosticsModeNone) {
+    if (!foundContent || !foundResultPath || *testPanelFlow ||
+        *testCliRetry || *testSchedulerRetry || *testSteadyFailure ||
+        *testProfilePlayer || *testPlayerFullScreen || foundDrainMode ||
+        *testProductionView ||
+        *testDMGBatteryStage != LFHostTestDMGBatteryStageNone ||
+        foundBatterySaveRoot || foundCGBOnlyPath || foundDMGPath ||
+        failurePaths.count != 0U || foundRetryPath || nesMode) {
+      return NO;
+    }
+  } else if (foundDiagnosticsRoot) {
+    return NO;
+  }
   *testFailurePaths = [failurePaths copy];
   *closeAfterPresentations = closeCount;
   if ((foundResultPath && closeCount == 0U && !foundDrainMode &&
-       *testDMGBatteryStage == LFHostTestDMGBatteryStageNone) ||
+       *testDMGBatteryStage == LFHostTestDMGBatteryStageNone &&
+       *testDiagnosticsMode == LFHostTestDiagnosticsModeNone) ||
       ((*testPanelFlow || *testCliRetry || *testProfilePlayer ||
         *testPlayerFullScreen || *testSteadyFailure || nesMode) &&
        (!foundResultPath || closeCount == 0U)) ||
@@ -8498,6 +9789,66 @@ static void lf_append_test_progress(NSString *line) {
   (void)close(descriptor);
 }
 
+static NSString *lf_diagnostics_test_mode_name(LFHostTestDiagnosticsMode mode) {
+  switch (mode) {
+    case LFHostTestDiagnosticsModeSuccess:
+      return @"success";
+    case LFHostTestDiagnosticsModeLimit:
+      return @"limit";
+    case LFHostTestDiagnosticsModeWriteFailure:
+      return @"write-failure";
+    case LFHostTestDiagnosticsModeInterrupt:
+      return @"interrupt";
+    case LFHostTestDiagnosticsModeStartFailure:
+      return @"start-failure";
+    case LFHostTestDiagnosticsModeQuitFinalize:
+      return @"quit-finalize";
+    case LFHostTestDiagnosticsModeOpenWhileRecording:
+      return @"open-while-recording";
+    case LFHostTestDiagnosticsModeNone:
+      return @"none";
+  }
+  return @"none";
+}
+
+static BOOL lf_write_diagnostics_test_result(NSString *path, NSString *mode) {
+  if (path == nil || path.length == 0U || mode == nil) {
+    return NO;
+  }
+  NSString *line = [NSString
+      stringWithFormat:
+          @"installed_macos_host: native-diagnostics mode=%@ result=pass\n",
+          mode];
+  NSData *bytes = [line dataUsingEncoding:NSUTF8StringEncoding];
+  if (bytes == nil) {
+    return NO;
+  }
+  int descriptor = open(path.fileSystemRepresentation,
+                        O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, S_IRUSR | S_IWUSR);
+  if (descriptor < 0) {
+    return NO;
+  }
+  size_t offset = 0U;
+  BOOL written = YES;
+  while (offset < bytes.length) {
+    const ssize_t count =
+        write(descriptor, (const uint8_t *)bytes.bytes + offset,
+              bytes.length - offset);
+    if (count < 0 && errno == EINTR) {
+      continue;
+    }
+    if (count <= 0) {
+      written = NO;
+      break;
+    }
+    offset += (size_t)count;
+  }
+  if (close(descriptor) != 0) {
+    written = NO;
+  }
+  return written;
+}
+
 static void lf_configure_early_test_progress(int argc,
                                              const char *argv[]) {
   BOOL isProductionViewSmoke = NO;
@@ -8509,7 +9860,8 @@ static void lf_configure_early_test_progress(int argc,
         strcmp(argv[index], "--test-dmg-save-first") == 0 ||
         strcmp(argv[index], "--test-dmg-save-restart") == 0 ||
         strcmp(argv[index], "--test-nes-playback") == 0 ||
-        strcmp(argv[index], "--test-nes-interaction") == 0) {
+        strcmp(argv[index], "--test-nes-interaction") == 0 ||
+        strcmp(argv[index], "--test-diagnostics") == 0) {
       isProductionViewSmoke = YES;
       break;
     }
@@ -8567,6 +9919,9 @@ int LFHostTestMain(int argc, const char *argv[]) {
         LFHostTestDMGBatteryStageNone;
     LFHostTestDrainMode testDrainMode = LFHostTestDrainModeNone;
     NSUInteger closeAfterPresentations = 0U;
+    LFHostTestDiagnosticsMode testDiagnosticsMode =
+        LFHostTestDiagnosticsModeNone;
+    NSString *testDiagnosticsRootPath = nil;
 #if defined(LF_HOST_EXPERIMENTAL_NES)
     NSString *testNESReplayPath = nil;
 #endif
@@ -8580,7 +9935,9 @@ int LFHostTestMain(int argc, const char *argv[]) {
                             &testDrainMode,
                             &closeAfterPresentations, &testResultPath,
                             &testProductionView, &testDMGBatteryStage,
-                             &testBatterySaveRootPath
+                             &testBatterySaveRootPath,
+                             &testDiagnosticsMode,
+                             &testDiagnosticsRootPath
 #if defined(LF_HOST_EXPERIMENTAL_NES)
                              , &testNESReplayPath
 #endif
@@ -8588,7 +9945,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
       lf_append_test_progress([NSString
           stringWithFormat:@"app-start: arguments=rejected argc=%d\n", argc]);
       (void)fprintf(stderr,
-                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path]\n");
+                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path] [--content path --test-diagnostics success|limit|write-failure|interrupt|start-failure|quit-finalize|open-while-recording [--test-diagnostics-root path] --test-result-file path]\n");
       return EXIT_FAILURE;
     }
     lf_test_result_path = testResultPath;
@@ -8607,7 +9964,8 @@ int LFHostTestMain(int argc, const char *argv[]) {
          testProfilePlayer || testPlayerFullScreen || testProductionView ||
          lf_test_nes_playback || lf_test_nes_interaction ||
          testDMGBatteryStage != LFHostTestDMGBatteryStageNone ||
-         testDrainMode != LFHostTestDrainModeNone) &&
+         testDrainMode != LFHostTestDrainModeNone ||
+         testDiagnosticsMode != LFHostTestDiagnosticsModeNone) &&
         testResultPath != nil) {
       lf_test_progress_path =
           [testResultPath stringByAppendingString:@".progress"];
@@ -8685,6 +10043,8 @@ int LFHostTestMain(int argc, const char *argv[]) {
     delegate.testProductionView = testProductionView;
     delegate.testDrainMode = testDrainMode;
     delegate.closeAfterPresentations = closeAfterPresentations;
+    delegate.testDiagnosticsMode = testDiagnosticsMode;
+    delegate.testDiagnosticsRootPath = testDiagnosticsRootPath;
 #if defined(LF_MACOS_HOST_TESTING)
     [delegate configureTestPanelResponseQueue];
 #endif
