@@ -1797,9 +1797,69 @@ cleanup:
         unsignedLongLongValue];
     const uint64_t lastNS = [events.lastObject[@"monotonic_ns"]
         unsignedLongLongValue];
-    if (firstNS == 0U || lastNS < firstNS ||
-        lastNS - firstNS > UINT64_C(15000000000)) {
+    const uint64_t durationLimitNS = UINT64_C(15000000000);
+    if (firstNS == 0U || lastNS < firstNS) {
       return NO;
+    }
+    if (lastNS - firstNS > durationLimitNS) {
+      if ([captureStatus isEqualToString:@"complete"]) {
+        return NO;
+      }
+      NSMutableArray<NSDictionary *> *boundedEvents =
+          [NSMutableArray arrayWithCapacity:events.count];
+      for (NSDictionary *event in events) {
+        const uint64_t eventNS = [event[@"monotonic_ns"] unsignedLongLongValue];
+        if (eventNS < firstNS) {
+          return NO;
+        }
+        if (eventNS - firstNS > durationLimitNS) {
+          break;
+        }
+        [boundedEvents addObject:event];
+      }
+      if (boundedEvents.count == 0U) {
+        return NO;
+      }
+      NSMutableSet<NSString *> *linkedFrames = [NSMutableSet set];
+      for (NSDictionary *event in boundedEvents) {
+        NSString *type = event[@"event_type"];
+        NSString *boundary = nil;
+        if ([type isEqualToString:@"frame-output"]) {
+          boundary = @"core";
+        } else if ([type isEqualToString:@"render-completed"]) {
+          boundary = @"app";
+        }
+        if (boundary == nil) {
+          continue;
+        }
+        id callback = event[@"host_callback_id"];
+        NSString *callbackText = [callback isEqual:[NSNull null]]
+            ? @"-" : [callback description];
+        [linkedFrames addObject:[NSString stringWithFormat:@"%@|%@|%@|%@|%@",
+            boundary, event[@"guest_advance_id"],
+            event[@"guest_frame_sequence"], callbackText,
+            event[@"monotonic_ns"]]];
+      }
+      NSMutableArray<NSDictionary *> *boundedFrames =
+          [NSMutableArray arrayWithCapacity:frames.count];
+      for (NSDictionary *frame in frames) {
+        const uint64_t frameNS = [frame[@"monotonic_ns"] unsignedLongLongValue];
+        if (frameNS < firstNS || frameNS - firstNS > durationLimitNS) {
+          continue;
+        }
+        id callback = frame[@"host_callback_id"];
+        NSString *callbackText = [callback isEqual:[NSNull null]]
+            ? @"-" : [callback description];
+        NSString *key = [NSString stringWithFormat:@"%@|%@|%@|%@|%@",
+            frame[@"boundary"], frame[@"guest_advance_id"],
+            frame[@"guest_frame_sequence"], callbackText,
+            frame[@"monotonic_ns"]];
+        if ([linkedFrames containsObject:key]) {
+          [boundedFrames addObject:frame];
+        }
+      }
+      events = [boundedEvents copy];
+      frames = [boundedFrames copy];
     }
     NSDictionary *eventPayload = @{
       @"schema_version" : @1,

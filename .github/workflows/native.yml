@@ -47,6 +47,9 @@ jobs:
           ./scripts/check-macos-player.sh --tests 'product_bundle_boundary|product_bundle_boundary_controls'
           ./scripts/check-macos-player.sh --docs
 
+      - name: Build the experimental NES replay host
+        run: LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 ./scripts/check-macos-player.sh --build
+
       - name: Replay generated NROM and retain failure diagnostics
         id: phase14_replay
         run: |
