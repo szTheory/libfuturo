@@ -877,7 +877,20 @@ static NSDictionary *lf_nes_replay_checkpoint_record(
 
   const CGRect bounds = self.layer.bounds;
   const CGFloat backingScale = self.window.backingScaleFactor;
-  const CGFloat rasterScale = boundedLogicalRaster ? 1.0 : backingScale;
+  CGFloat rasterScale = boundedLogicalRaster ? 1.0 : backingScale;
+  if (boundedLogicalRaster && isfinite(bounds.size.width) &&
+      isfinite(bounds.size.height) && bounds.size.width > 0.0 &&
+      bounds.size.height > 0.0) {
+    /* The diagnostics recording segment reserves footer width, which can make
+       the player window wider than the 1024 px bounded-raster cap. Scale the
+       logical raster down to stay within the cap rather than refusing the app
+       frame; the core/app pair is only useful when both frames exist. */
+    const double largestDimension =
+        MAX((double)bounds.size.width, (double)bounds.size.height);
+    if (largestDimension > 1023.0) {
+      rasterScale = (CGFloat)(1023.0 / largestDimension);
+    }
+  }
   if (!isfinite(bounds.origin.x) || !isfinite(bounds.origin.y) ||
       !isfinite(bounds.size.width) || !isfinite(bounds.size.height) ||
       !isfinite(backingScale) || backingScale <= 0.0 ||
@@ -1530,6 +1543,8 @@ cleanup:
 - (NSString *)diagnosticsMenuTitleForTest;
 - (BOOL)diagnosticsMenuValidatedForTest;
 - (NSString *)diagnosticsFooterAccessibilityLabelForTest;
+- (void)setDiagnosticsRevealRecorderForTesting:
+    (nullable void (^)(NSString *path))recorder;
 - (NSString *)lastAccessibilityAnnouncementForTest;
 - (NSDictionary *)diagnosticsManifestAtURL:(nullable NSURL *)url;
 - (BOOL)diagnosticsBundleIsCompleteAtURL:(nullable NSURL *)url
@@ -1572,7 +1587,6 @@ cleanup:
                     audioSamples:(nullable NSData *)audioSamples
            audioCapacitySamples:(NSUInteger)audioCapacitySamples
                     inputButtons:(uint32_t)inputButtons;
-- (void)diagnosticsHandleAdvanceFinishedFrame:(LFHostFrame *)frame;
 - (void)diagnosticsCaptureAppFrameIfNeeded:(LFHostFrame *)frame;
 - (void)diagnosticsAppendEventType:(NSString *)type
                       guestAdvance:(nullable NSNumber *)guestAdvanceID
@@ -1656,9 +1670,6 @@ cleanup:
   NSUInteger _diagnosticsNextCheckpoint;
   NSUInteger _diagnosticsAdvanceOrdinal;
   NSUInteger _diagnosticsEventSequence;
-  NSUInteger _diagnosticsPendingAppCheckpoint;
-  uint64_t _diagnosticsPendingAppGeneration;
-  uint64_t _diagnosticsPendingAppSequence;
   NSURL *_diagnosticsLastBundleURL;
   BOOL _diagnosticsLastFinalizeSucceeded;
   NSString *_diagnosticsLastStatus;
@@ -4728,8 +4739,9 @@ cleanup:
   }
 }
 
-- (void)diagnosticsHandleAdvanceFinishedFrame:(LFHostFrame *)frame {
-  if (!_diagnosticsActive || _diagnostics == nil || frame == nil) {
+- (void)diagnosticsCaptureAppFrameIfNeeded:(LFHostFrame *)frame {
+  if (!_diagnosticsActive || _diagnostics == nil || frame == nil ||
+      _gameView == nil) {
     return;
   }
   const uint64_t now = lf_nes_replay_monotonic_nanoseconds();
@@ -4755,6 +4767,11 @@ cleanup:
   if (checkpoint == 0U) {
     return;
   }
+  /* Both frames in a pair come from the same presented frame: the core-output
+     surface the session advanced and the app-rendered view for that same
+     frame. Capturing the pair here, on the presented frame, preserves frame
+     identity even when the main-queue invalidation coalesces intermediate
+     frames. */
   LFDisplaySurface *surface = frame.displaySurface;
   if (surface == nil || surface.width == 0U || surface.height == 0U) {
     return;
@@ -4796,29 +4813,6 @@ cleanup:
     }
     return;
   }
-  @synchronized(self) {
-    _diagnosticsNextCheckpoint = checkpoint + 1U;
-    _diagnosticsPendingAppCheckpoint = checkpoint;
-    _diagnosticsPendingAppGeneration = frame.generation;
-    _diagnosticsPendingAppSequence = frame.sequence;
-  }
-}
-
-- (void)diagnosticsCaptureAppFrameIfNeeded:(LFHostFrame *)frame {
-  if (!_diagnosticsActive || _diagnostics == nil || frame == nil ||
-      _gameView == nil) {
-    return;
-  }
-  NSUInteger checkpoint = 0U;
-  @synchronized(self) {
-    if (_diagnosticsPendingAppCheckpoint == 0U ||
-        _diagnosticsPendingAppGeneration != frame.generation ||
-        _diagnosticsPendingAppSequence != frame.sequence) {
-      return;
-    }
-    checkpoint = _diagnosticsPendingAppCheckpoint;
-    _diagnosticsPendingAppCheckpoint = 0U;
-  }
   [self diagnosticsAppendEventType:@"render-started"
                       guestAdvance:@(frame.sequence)
                         guestFrame:@(frame.sequence)
@@ -4827,18 +4821,18 @@ cleanup:
   const BOOL captured = [_gameView captureProductionViewForFrame:frame
                                             boundedLogicalRaster:YES
                                                           result:&capture];
-  const uint64_t now = lf_nes_replay_monotonic_nanoseconds();
-  if (captured && now != 0U) {
-    NSError *error = nil;
+  const uint64_t appNow = lf_nes_replay_monotonic_nanoseconds();
+  if (captured && appNow != 0U && _diagnosticsActive && _diagnostics != nil) {
+    NSError *appError = nil;
     if (![_diagnostics writeFrameForBoundary:@"app"
                                   checkpoint:checkpoint
                                         rgba:capture.rgbaBytes
                                        width:capture.pixelWidth
                                       height:capture.pixelHeight
-                                 monotonicNS:now
+                                 monotonicNS:appNow
                               guestAdvanceID:frame.sequence
                               hostCallbackID:nil
-                                       error:&error]) {
+                                       error:&appError]) {
       if (_diagnostics.hasReachedStopReason) {
         [self diagnosticsDidReachStopReason:_diagnostics.reachedStopReason];
       }
@@ -4848,6 +4842,9 @@ cleanup:
                       guestAdvance:@(frame.sequence)
                         guestFrame:@(frame.sequence)
                       hostCallback:nil];
+  @synchronized(self) {
+    _diagnosticsNextCheckpoint = checkpoint + 1U;
+  }
 }
 
 - (void)diagnosticsObserverEvent:(LFHostSessionEvent)event
@@ -4901,7 +4898,6 @@ cleanup:
                             guestAdvance:@(frame.sequence)
                               guestFrame:@(frame.sequence)
                             hostCallback:nil];
-        [self diagnosticsHandleAdvanceFinishedFrame:frame];
       } else {
         [self diagnosticsAppendEventType:@"advance-completed"
                             guestAdvance:advanceID
@@ -4925,7 +4921,6 @@ cleanup:
       return;
     }
     _diagnosticsActive = NO;
-    _diagnosticsPendingAppCheckpoint = 0U;
   }
   dispatch_async(dispatch_get_main_queue(), ^{
     if (self->_diagnostics == nil) {
@@ -4977,7 +4972,6 @@ cleanup:
   _diagnosticsLastStatus = finalized ? status : @"recording";
   _diagnosticsActive = NO;
   _diagnosticsRecording = NO;
-  _diagnosticsPendingAppCheckpoint = 0U;
   if (clearObserver && _session != nil) {
     [_session setDiagnosticsObserver:nil];
   }
@@ -5144,7 +5138,6 @@ cleanup:
     _diagnosticsNextCheckpoint = 1U;
     _diagnosticsAdvanceOrdinal = 0U;
     _diagnosticsEventSequence = 0U;
-    _diagnosticsPendingAppCheckpoint = 0U;
   }
   _diagnosticsRecording = YES;
   __weak LFHostApplicationDelegate *weakSelf = self;
@@ -5252,6 +5245,11 @@ cleanup:
 
 - (NSString *)diagnosticsFooterAccessibilityLabelForTest {
   return _statusLabel.accessibilityLabel;
+}
+
+- (void)setDiagnosticsRevealRecorderForTesting:
+    (void (^)(NSString *))recorder {
+  _diagnosticsRevealRecorder = [recorder copy];
 }
 
 - (NSString *)lastAccessibilityAnnouncementForTest {
@@ -5451,6 +5449,15 @@ cleanup:
       }
       if (_diagnosticsTestPhase == 1U) {
         if (!_diagnosticsActive) {
+          /* DiagnosticsDidReachStopReason clears the active flag before the
+             dispatched finalize runs on the main queue. Wait for the writer to
+             be released so the manifest and announcement reflect the stop. */
+          if (_diagnostics != nil) {
+            if (phaseElapsed >= 5.0) {
+              [self finishDiagnosticsTestWithSuccess:NO];
+            }
+            return;
+          }
           NSDictionary *manifest =
               [self diagnosticsManifestAtURL:_diagnosticsLastBundleURL];
           const BOOL passed =
@@ -5495,6 +5502,14 @@ cleanup:
       }
       if (_diagnosticsTestPhase == 2U) {
         if (!_diagnosticsActive) {
+          /* Wait for the dispatched write-failure finalize to present its
+             alert before asserting the alert and interrupted bundle. */
+          if (_diagnostics != nil) {
+            if (phaseElapsed >= 5.0) {
+              [self finishDiagnosticsTestWithSuccess:NO];
+            }
+            return;
+          }
           const BOOL passed =
               _diagnosticsTestSawAlert && _errorAlert != nil &&
               [_errorAlert.messageText isEqualToString:@"Diagnostics stopped"] &&
